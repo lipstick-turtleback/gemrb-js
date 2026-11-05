@@ -1,1 +1,15 @@
 /_blobs_/gemrb-master
+/_blobs_/gemrb-master.zip
+
+node_modules/
+dist/
+.DS_Store
+*.log
+bun.lock
+coverage/
+
+# Never commit commercial game data
+/games/
+/Games/
+_data_/
+/_blobs_/*.zip

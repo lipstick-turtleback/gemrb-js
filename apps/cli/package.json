@@ -1,0 +1,14 @@
+{
+	"name": "@grb/cli",
+	"version": "0.0.1",
+	"description": "GemRB.js developer CLI (inspect)",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"bin": {
+		"grb": "./index.js"
+	},
+	"dependencies": {
+		"@grb/core": "workspace:*",
+		"@grb/platform-node": "workspace:*"
+	}
+}

@@ -1,0 +1,14 @@
+{
+	"name": "@grb/platform-node",
+	"version": "0.0.1",
+	"description": "Node.js host adapters for GemRB.js (filesystem, compression)",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"exports": {
+		"./filesystem": "./src/filesystem.js",
+		"./compression": "./src/compression.js"
+	},
+	"peerDependencies": {
+		"@grb/core": "workspace:*"
+	}
+}

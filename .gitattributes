@@ -1,2 +1,35 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# BioWare engine binary formats — never run EOL normalization on them
+*.key binary
+*.bif binary
+*.tlk binary
+*.are binary
+*.bam binary
+*.mos binary
+*.tis binary
+*.cre binary
+*.itm binary
+*.spl binary
+*.bcs binary
+*.wed binary
+*.wav binary
+*.ogg binary
+*.chu binary
+*.pvrz binary
+*.bmp binary
+*.jpg binary
+*.png binary
+*.mp3 binary
+*.sin binary
+*.pro binary
+*.shd binary
+*.vvc binary
+*.vms binary
+*.eff binary
+
+# Text-ish engine tables keep normalizing (they are whitespace-tokenized)
+*.2da text eol=lf
+*.ids text eol=lf
+*.txt text eol=lf

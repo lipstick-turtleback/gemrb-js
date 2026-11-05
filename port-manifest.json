@@ -1,0 +1,64 @@
+{
+	"$comment": "Source-to-target port manifest. See _plan_/plan.md §11. status: not-started | in-progress | ported | verified",
+	"reference": {
+		"project": "gemrb",
+		"upstream": "https://github.com/gemrb/gemrb",
+		"checkout": "_blobs_/gemrb-master",
+		"license": "GPL-2.0-or-later"
+	},
+	"entries": [
+		{
+			"source": "core/Streams/FileStream.h (reader semantics)",
+			"target": "packages/core/src/binary/reader.js",
+			"status": "ported",
+			"tests": ["packages/core/test/reader.test.js"]
+		},
+		{
+			"source": "core/ResourceManager.cpp (TypeExt table)",
+			"target": "packages/core/src/resources/resource-types.js",
+			"status": "ported",
+			"tests": ["packages/core/test/resource-types.test.js"]
+		},
+		{
+			"source": "plugins/KEYImporter/KEYImporter.cpp",
+			"target": "packages/core/src/formats/key.js",
+			"status": "ported",
+			"tests": ["packages/core/test/key.test.js"]
+		},
+		{
+			"source": "plugins/BIFImporter/BIFImporter.cpp",
+			"target": "packages/core/src/formats/bif.js",
+			"status": "ported",
+			"tests": ["packages/core/test/bif.test.js"]
+		},
+		{
+			"source": "plugins/TLKImporter/TLKImporter.cpp",
+			"target": "packages/core/src/formats/tlk.js",
+			"status": "ported",
+			"tests": ["packages/core/test/tlk.test.js"]
+		},
+		{
+			"source": "plugins/TreeLoader2DA/TableMgr.cpp",
+			"target": "packages/core/src/formats/table-2da.js",
+			"status": "ported",
+			"tests": ["packages/core/test/table-2da.test.js"]
+		},
+		{
+			"source": "plugins/IDSImporter/IDSImporter.cpp",
+			"target": "packages/core/src/formats/ids.js",
+			"status": "ported",
+			"tests": ["packages/core/test/ids.test.js"]
+		},
+		{
+			"source": "core/ResourceManager.cpp + plugins/DirectoryImporter + KEYImporter combination",
+			"target": "packages/core/src/resources/scheduler.js (directory-source.js, key-source.js)",
+			"status": "in-progress",
+			"notes": "override > loose data dir > chitin.key ordering per Interface.cpp:InitAddResourceSources"
+		},
+		{
+			"source": "plugins/GAMImporter / SAVImporter",
+			"target": "packages/core/src/formats/gam.js, sav.js",
+			"status": "not-started"
+		}
+	]
+}

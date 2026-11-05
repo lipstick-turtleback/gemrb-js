@@ -1,0 +1,24 @@
+{
+	"name": "grb-js",
+	"version": "0.0.1",
+	"description": "GemRB.js — a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
+	"private": true,
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"workspaces": [
+		"packages/*",
+		"apps/*"
+	],
+	"scripts": {
+		"test": "bun test packages apps",
+		"check": "biome check .",
+		"check:fix": "biome check --write .",
+		"inspect": "node apps/cli/index.js inspect"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.3.0"
+	},
+	"engines": {
+		"node": ">=20"
+	}
+}

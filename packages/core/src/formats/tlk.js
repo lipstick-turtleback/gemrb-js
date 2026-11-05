@@ -1,0 +1,101 @@
+/**
+ * TLK dialog strings — port of GemRB `plugins/TLKImporter/TLKImporter.cpp`.
+ *
+ * Layout (original v1.0):
+ *   0:  "TLK V1  "
+ *   8:  u16 language flags, 10: u32 entry count, 14: u32 string data offset
+ *   18: entries, 26 bytes each:
+ *       u16 flags, 8-byte sound ResRef, u32 volume, u32 pitch,
+ *       u32 text offset (relative to string data), u32 text length
+ * Text encoding: Windows-1252.
+ *
+ * Tag resolution ([CHARNAME], [PLAYER1], …) is a dialog-layer feature and
+ * deliberately not implemented here yet; raw strings are returned.
+ */
+
+import { BinaryFormatError } from "../binary/errors.js";
+import { BinaryReader } from "../binary/reader.js";
+
+const TLK_SIGNATURE = "TLK V1  ";
+const TLK_HEADER_SIZE = 18;
+const TLK_ENTRY_SIZE = 26;
+
+/** TLK entry flags. */
+export const TLK_FLAG_PRESENT = 1;
+export const TLK_FLAG_SOUND = 2;
+export const TLK_FLAG_WILD_SURROUND = 4;
+
+export class Tlk {
+	/**
+	 * @param {import("../resources/contracts.js").RandomAccessFile} file
+	 * @param {{ count: number, stringsOffset: number, language: number }} header
+	 */
+	constructor(file, header) {
+		this.file = file;
+		this.count = header.count;
+		this.stringsOffset = header.stringsOffset;
+		this.language = header.language;
+	}
+
+	/**
+	 * Decode the fixed entry at `strref`.
+	 * @param {number} strref
+	 * @returns {Promise<{ flags: number, soundRef: string, offset: number, length: number } | null>}
+	 *   null when the strref is out of range
+	 */
+	async getEntry(strref) {
+		if (strref < 0 || strref >= this.count) return null;
+		const at = TLK_HEADER_SIZE + strref * TLK_ENTRY_SIZE;
+		const raw = await this.file.read(at, TLK_ENTRY_SIZE);
+		const r = new BinaryReader(raw, this.file.name);
+		const flags = r.readU16();
+		const soundRef = r.readResRef();
+		r.skip(8); // volume + pitch variance, unused by BG2
+		const offset = r.readU32();
+		const length = r.readU32();
+		return { flags, soundRef, offset, length };
+	}
+
+	/**
+	 * @param {number} strref
+	 * @returns {Promise<string>} empty string for missing/unset entries
+	 */
+	async getString(strref) {
+		const entry = await this.getEntry(strref);
+		if (!entry || entry.length === 0 || !(entry.flags & TLK_FLAG_PRESENT)) return "";
+		const text = await this.file.read(this.stringsOffset + entry.offset, entry.length);
+		return new BinaryReader(text, this.file.name).readText(entry.length);
+	}
+}
+
+/**
+ * @param {import("../resources/contracts.js").RandomAccessFile} file
+ * @returns {Promise<Tlk>}
+ */
+export async function parseTlk(file) {
+	const head = new BinaryReader(
+		await file.read(0, Math.min(TLK_HEADER_SIZE, file.size)),
+		file.name,
+	);
+	if (!head.checkSignature(0, TLK_SIGNATURE)) {
+		throw new BinaryFormatError("Not a valid TLK file (missing 'TLK V1  ')", {
+			file: file.name,
+			offset: 0,
+		});
+	}
+	head.seek(8);
+	const language = head.readU16();
+	const count = head.readU32();
+	const stringsOffset = head.readU32();
+	if (TLK_HEADER_SIZE + count * TLK_ENTRY_SIZE > file.size) {
+		throw new BinaryFormatError(`TLK entry table (${count} entries) exceeds file size`, {
+			file: file.name,
+		});
+	}
+	if (stringsOffset > file.size) {
+		throw new BinaryFormatError("TLK string data offset exceeds file size", {
+			file: file.name,
+		});
+	}
+	return new Tlk(file, { count, stringsOffset, language });
+}
