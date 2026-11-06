@@ -21,6 +21,7 @@ export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./mova
 export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
 export { createRng, roll } from "./rng.js";
 export { bindActionIds, registerAction, registerCoreActions } from "./script-actions.js";
+export { buildScriptRegistry } from "./script-registry.js";
 export {
 	blockFires,
 	CompiledScript,

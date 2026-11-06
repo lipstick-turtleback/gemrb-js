@@ -23,6 +23,7 @@ export class Game extends Scriptable {
 		time = timeStruct(),
 		maxMapsLoaded = MAX_MAPS_LOADED,
 		saveHook,
+		scriptRegistry = null,
 	} = {}) {
 		super({ type: TYPE.NONE });
 		/** @type {() => number} deterministic RNG; hosts inject (mock rule). */
@@ -39,6 +40,17 @@ export class Game extends Scriptable {
 		this.combatCounter = 0;
 		this.partyAttack = false;
 		this.lastHour = 0;
+		/** Opcode handlers shared by every Scriptable here; built from the
+		 * game's TRIGGER.ids/ACTION.ids by the host (buildScriptRegistry). */
+		this.scriptRegistry = scriptRegistry;
+		/** Script-facing world hooks (CreateCreature lands in spawns;
+		 * DisplayString logs). GemRB's equivalents live in Game. */
+		this.spawns = [];
+		this.log = [];
+		this.party = [];
+		// Scriptable script ctx arrives as the Game itself; CompiledScript and
+		// the opcode handlers read their world off ctx.world.
+		Object.defineProperty(this, "world", { get: () => this, enumerable: false });
 		/**
 		 * Async pathfinding drain (GemRB master deviation, Game.cpp:1606
 		 * DrainCompletedPathsEarly). Movement is phase 4; hook kept for
@@ -115,7 +127,7 @@ export class Game extends Scriptable {
 	 * counter; eviction.
 	 */
 	updateScripts() {
-		this.update({ game: this }); // game script (inherited Scriptable::update)
+		this.update({ game: this, world: this }); // game script (inherited Scriptable::update)
 		this.drainCompletedPaths(this);
 		this.partyAttack = false;
 		for (const map of this.maps) map.updateScripts(this);
