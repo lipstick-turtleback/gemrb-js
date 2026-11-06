@@ -1,0 +1,20 @@
+BG1: TotS Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG1: TotS Identifiers 
+90
+1 FORCE
+2 PLAY
+3 QUICK_FADE
+4 SLOW_FADE
+ Edit this page

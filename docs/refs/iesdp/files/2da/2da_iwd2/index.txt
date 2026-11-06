@@ -1,0 +1,207 @@
+IWD2 2da file list 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2 2da file list 
+ A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+ abclasrq 
+ abclsmod 
+ abdcdsrq 
+ abdcscrq 
+ abracead 
+ abracerq 
+ adead 
+ adeadl 
+ alignmnt 
+ arealink 
+ areaload 
+ asummxx 
+ avalanch 
+ baatfgt 
+ baatmag 
+ baatmku 
+ baatnfg 
+ backstab 
+ cachvald 
+ cdoom 
+ ceelemm 
+ ceelemp 
+ ceelemw 
+ cfelemp 
+ cfelemw 
+ chapters 
+ charsnd 
+ charstr 
+ chptxtxx 
+ chrmodst 
+ clabxx00 
+ clasweap 
+ clssrsmd 
+ crehidem 
+ crelight 
+ csound 
+ cwelemw 
+ donarumr 
+ drmtxtx 
+ dsmonst 
+ dualclas 
+ efftext 
+ encmod 
+ end 
+ exptable 
+ fatigmod 
+ featclas 
+ featlvl 
+ feats 
+ ginsect 
+ hairaasm 
+ hairdark 
+ hairgold 
+ hairgray 
+ hairnorm 
+ hairtief 
+ hairwood 
+ happy 
+ helpxx 
+ howdrag 
+ howseer 
+ hpconbon 
+ hpxxx 
+ igeffect (unused) 
+ intmod 
+ intoxcon 
+ intoxmod 
+ intro 
+ istalke 
+ itemabil 
+ itemexcl 
+ itemtext 
+ k_x_x 
+ kitlist 
+ kittable 
+ layhands 
+ listdomn 
+ listinnt 
+ listmage (unused)
+ listshap 
+ listsong 
+ listspll 
+ loadhint 
+ lore 
+ lvlfeat 
+ mastarea 
+ middle 
+ moncrate 
+ months 
+ movidesc 
+ msummxx 
+ msummom 
+ music 
+ mxdrdshp 
+ mxsplbon 
+ mxsplxxx 
+ pdialog 
+ portcolr 
+ portrait 
+ profs 
+ profsmax 
+ qslots 
+ racersmd 
+ racespab 
+ racexpmd (unused)
+ raisdead 
+ repmodst 
+ repstart 
+ reptxt 
+ reputati 
+ return 
+ reverb 
+ rmodchr 
+ rmodrep 
+ rndtreas 
+ rt_fury 
+ rt_norm 
+ savebrd 
+ savecndh (unused) 
+ savecng (unused) 
+ savemonk 
+ saveprs 
+ saverace 
+ saverog 
+ savewar 
+ savewiz 
+ scrpdesc 
+ scry 
+ shades 
+ skilcost 
+ skillbrd 
+ skillcls 
+ skilldex 
+ skillpts 
+ skillrac 
+ skillrng 
+ skills 
+ skillskd 
+ skinaasm 
+ skindark 
+ skingold 
+ skingray 
+ skinnorm 
+ skintief 
+ skinwood 
+ slizard 
+ smonste 
+ sndchann 
+ spcd_gr 
+ spce_d 
+ spcg_d 
+ spch_a 
+ spch_t 
+ spchf_gw 
+ speldesc 
+ spells 
+ splautop 
+ splbrdkn 
+ splsrckn 
+ sponcast 
+ sprklclr 
+ sr_d 
+ sr_e 
+ sr_g 
+ sr_h 
+ sr_he 
+ sr_hf 
+ sr_ho 
+ srlist 
+ srtable 
+ sshadow 
+ startare 
+ startpos 
+ statdesc 
+ strmod 
+ strmodex 
+ strolls 
+ strtxp 
+ strtgold 
+ subraces 
+ thac0 
+ tooltip 
+ tower 
+ tracking 
+ trapsave 
+ worlde 
+ wspatck 
+ wspecial 
+ xpcap 
+ xplevel 
+ years 
+ Edit this page

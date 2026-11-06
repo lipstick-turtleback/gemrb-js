@@ -1,0 +1,22 @@
+clearair.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ clearair.2da
+This file defines which projectiles are cleared by the Zone of Sweet Air effect (#273).
+In BG2 ToB we have:
+2DA V1.0
+0 
+ Projectile Number
+Stinking Cloud 94
+Cloudkill 186 *
+ Edit this page

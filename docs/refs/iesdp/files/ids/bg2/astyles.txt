@@ -1,0 +1,23 @@
+BG2: ToB Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG2: ToB Identifiers 
+For use with the AttackedBy() trigger.
+4
+ 0 DEFAULT 
+Any damage type.
+ 1 MELEE 
+Melee damage type. This value does not work.
+ 2 RANGED 
+Ranged damage type. This value does not work.
+ Edit this page

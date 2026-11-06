@@ -1,0 +1,22 @@
+BG(2):EE 2DA Files : racecolr.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ racecolr.2da
+This file defines the default hair and skin color for each playable race.
+In BG2EE we have:
+2DA V1.0
+12
+ HUMAN ELF HALF_ELF GNOME HALFLING DWARF HALFORC 
+HAIR 2 98 0 99 4 107 112 
+SKIN 12 152 157 157 13 84 15 
+ Edit this page

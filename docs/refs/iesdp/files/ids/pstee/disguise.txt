@@ -1,0 +1,19 @@
+PSTEE Identifiers : disguise.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ disguise.ids 
+Referenced by the SetNamelessDisguise() action.
+0 NONE
+1 ZOMBIE
+2 DUSTMAN
+ Edit this page

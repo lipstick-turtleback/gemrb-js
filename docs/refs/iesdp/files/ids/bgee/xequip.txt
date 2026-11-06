@@ -1,0 +1,18 @@
+BG(2)EE Identifiers : xequip.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the XEquipItem() action.
+ 0 UNEQUIP 
+ 1 EQUIP 
+ Edit this page

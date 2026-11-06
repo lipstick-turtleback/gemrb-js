@@ -1,0 +1,33 @@
+BG(2):EE 2DA Files : traplimt.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ traplimt.2da
+This file externalizes the trap cap.
+In BG2EE we have:
+2DA V1.0
+0
+ LIMIT
+THIEF 6
+FIGHTER_THIEF 6
+FIGHTER_MAGE_THIEF 6
+MAGE_THIEF 6
+CLERIC_THIEF 6
+ASSASIN 6
+BOUNTY_HUNTER 6
+SWASHBUCKLER 6
+SHADOWDANCER 6
+BARD 6
+SKALD 6
+JESTER 6
+BLADE 6
+ Edit this page

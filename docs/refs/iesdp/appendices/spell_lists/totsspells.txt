@@ -1,0 +1,148 @@
+BG:TotS SPL Files List 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG:TotS SPL Files List 
+ Mage:
+ Level 1 || Level 2 || Level 3 || Level 4 || Level 5 || Level 6 
+ Priest:
+ Level 1 || Level 2 || Level 3 || Level 4 || Level 5 
+ SPWI101 Grease
+ SPWI102 Armor
+ SPWI103 Burning Hands
+ SPWI104 Charm Person
+ SPWI105 Colour Spray
+ SPWI106 Blindness
+ SPWI107 Friends
+ SPWI108 Protection from Petrification
+ SPWI110 Identify
+ SPWI111 Infravision
+ SPWI112 Magic Missile
+ SPWI113 Protection from Evil
+ SPWI114 Shield
+ SPWI115 Shocking Grasp
+ SPWI116 Sleep
+ SPWI117 Chill Touch
+ SPWI118 Chromatic Orb
+ SPWI119 Larloch's Minor Drain
+ SPWI201 Blur
+ SPWI202 Detect Evil
+ SPWI203 Detect Invisibility
+ SPWI205 Horror
+ SPWI206 Invisibility
+ SPWI207 Knock
+ SPWI208 Know Alignment
+ SPWI209 Luck
+ SPWI210 Resist Fear
+ SPWI211 Melf's Acid Arrow
+ SPWI212 Mirror Image
+ SPWI213 Stinking Cloud
+ SPWI214 Strength
+ SPWI215 Web
+ SPWI217 Agannazar's Scorcher
+ SPWI218 Ghoul Touch
+ SPWI219 Vocalise
+ SPWI301 Clairvoyance
+ SPWI302 Dispel Magic
+ SPWI303 Flame Arrow
+ SPWI304 Fireball
+ SPWI305 Haste
+ SPWI306 Hold Person
+ SPWI308 Lightning Bolt
+ SPWI309 Monster Summoning I
+ SPWI310 Non-Detection
+ SPWI311 Protection from Normal Missiles
+ SPWI312 Slow
+ SPWI313 Skull Trap
+ SPWI314 Vampiric Touch
+ SPWI315 Wraith Form
+ SPWI316 Dire Charm
+ SPWI317 Ghost Armor
+ SPWI401 Confusion
+ SPWI402 Dimension Door
+ SPWI404 Ice Storm
+ SPWI405 Improved Invisibility
+ SPWI406 Minor Globe of Invulneribility
+ SPWI407 Monster Summoning II
+ SPWI409 Wall of Fire
+ SPWI410 Remove Curse
+ SPWI411 Emotion
+ SPWI412 Greater Malison
+ SPWI413 Otilukes Resilient Sphere
+ SPWI414 Spirit Armor
+ SPWI415 Polymorph Other
+ SPWI416 Polymorph Self
+ SPWI501 Animate Dead
+ SPWI502 Cloudkill
+ SPWI503 Cone of Cold
+ SPWI504 Monster Summoing III
+ SPWI505 Shadow Door
+ SPWI506 Domination
+ SPWI507 Hold Monster
+ SPWI508 Chaos
+ SPWI509 Feeblemind
+ SPWI601 Invisible Stalker
+ SPWI602 Globe of Invulneribility
+ SPWI603 Tenser's Transformation
+ SPWI604 Flesh to Stone
+ SPWI605 Death Spell
+ SPPR101 Bless
+ SPPR102 Command
+ SPPR103 Cure Light Wounds
+ SPPR104 Detect Evil
+ SPPR105 Entangle
+ SPPR106 Magic Stone
+ SPPR107 Protection from Evil
+ SPPR108 Remove Fear
+ SPPR109 Sanctuary
+ SPPR110 Shillelagh
+ SPPR201 Aid
+ SPPR202 Barkskin
+ SPPR203 Chant
+ SPPR204 Charm Person or Mammal
+ SPPR205 Find Traps
+ SPPR206 Flame Blade
+ SPPR207 Goodberries
+ SPPR208 Hold Person
+ SPPR209 Know Alignment
+ SPPR210 Resist Fire/Cold
+ SPPR211 Silence 15' Radius
+ SPPR212 Slow Person
+ SPPR213 Spiritual Hammer
+ SPPR214 Draw Upon Holy Might
+ SPPR301 Animate Dead
+ SPPR302 Call Lightning
+ SPPR303 Dispel Magic
+ SPPR304 Glyph of Warding
+ SPPR305 Hold Animal
+ SPPR306 Protection from Fire
+ SPPR307 Remove Curse
+ SPPR308 Remove Paralysis
+ SPPR309 Invisibility Purge
+ SPPR310 Miscast Magic
+ SPPR311 Rigid Thinking
+ SPPR312 Strength of One
+ SPPR401 Cure Serious Wounds
+ SPPR402 Animal Summoning I
+ SPPR403 Free Action
+ SPPR404 Neutralize Poison
+ SPPR405 Mental Dominaion
+ SPPR406 Defensive Harmony
+ SPPR407 Protection from Lightning
+ SPPR408 Protection from Evil 10' Radius
+ SPPR501 Animal Summoning II
+ SPPR502 Cure Critical Wounds
+ SPPR503 Flame Strike
+ SPPR504 Raise Dead
+ SPPR507 Champions Strength
+ SPPR508 Chaotic Commands
+ Edit this page

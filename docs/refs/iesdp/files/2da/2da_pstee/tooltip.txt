@@ -1,0 +1,25 @@
+PST:EE 2DA Files : tooltip.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ tooltip.2da
+This file defines the text of the "special powers" extended headers (Haste and Invisibility of the Ring of Gaax, etc...)
+First column consists of ITM filenames
+The following columns define the strrefs consisting of the name of special abilities.
+-1 means that there are no special ability.
+NB. Extra columns can be added, and will work correctly for item abilities available via the "Use Item" button.
+In PSTEE we have:
+2DA V1.0
+-1
+ 1 2 3
+BBWAND 54117 54118 -1
+ Edit this page

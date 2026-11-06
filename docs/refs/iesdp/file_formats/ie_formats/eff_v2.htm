@@ -1,0 +1,1378 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">
+
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>EFF file format</title>
+  <meta name="description" content="The IESDP (Infinity Engine Structures Description Project) is an effort to research the workings of the Bioware Infinity Engine(R), and act as a collective resource for those interested in such workings.
+">
+
+  
+  <link rel="stylesheet" href="../../css/main.css">
+
+<!--
+  <link rel="canonical" href="https://gibberlings3.github.io/iesdp/file_formats/ie_formats/eff_v2.htm">
+  <link rel="alternate" type="application/rss+xml" title="IESDP" href="https://gibberlings3.github.io/iesdp/feed.xml">
+-->
+</head>
+
+
+<body>
+
+<header class="site-header">
+
+
+
+    <hr />
+    <div id="buttonboxtop">
+      <div id="buttonstriptop">
+        <a href="../../index.htm">Index</a> &nbsp;&bull;&nbsp;
+        <a href="../../files/2da/index.htm">2DA</a> &nbsp;&bull;&nbsp;
+        <a href="../../opcodes/index.htm">Effects</a> &nbsp;&bull;&nbsp;
+        <a href="../../file_formats/index.htm">File Formats</a> &nbsp;&bull;&nbsp;
+        <a href="../../scripting/actions/index.htm">Actions</a> &nbsp;&bull;&nbsp;
+        <a href="../../files/ids/index.htm">Identifiers</a> &nbsp;&bull;&nbsp;
+        <a href="../../scripting/triggers/index.htm">Triggers</a> &nbsp;&bull;&nbsp;
+        <a href="../../appendices/index.htm">Appendices</a> &nbsp;&bull;&nbsp;
+        <a href="../../site_info/index.htm">Site Info</a> &nbsp;&bull;&nbsp;
+        <a href="../../site_info/legal.htm">Legal</a> &nbsp;&bull;&nbsp;
+        <a href="https://www.gibberlings3.net/forums/forum/54-iesdp-updates-and-info/" target="_blank">Forum</a>
+      </div>
+    </div>
+    <hr />
+    <div id="logo">
+      <a href="../../main.htm">
+        <img src="../../images/iesdp_logo.gif" alt="IESDP Logo" width="120" height="120" />
+      </a>
+    </div>
+
+</header>
+
+
+<div id="nonFooter">
+  <div id="content">
+
+    
+    <div class="title_main">EFF file format</div>
+    <br />
+    <div class="fileHeader">Applies to:</div>
+    <div class="indent1">BG1: TotS, BG2, BG2: ToB, IWD, IWD:HoW, IWD:TotL, BGEE</div><br />
+    
+    <div class="fileHeader">General Description</div>
+    <div class="indent1">
+      This file format describes an effect (opcode) and its parameters. The format is an extended version of that found embedded in creatures, items and spells, and is a replacement for the version 1 embedded effects used in BG1. The engine appears to roll a probability for each valid target type, rather than one probability per attack.<br />
+    </div>
+    <br />
+    
+    <div class="fileHeader"><a name="effv2">EFF V2.0</a></div>
+    <div class="indent1">
+      Overall structure:<br />
+      <div class="indent1">
+        <li><a href="#effv2_Header">Header</a>
+        <li><a href="#effv2_Body">Body</a></li>
+      </div>
+      <br />
+    </div>
+  
+    
+    
+    
+    <div class="fileHeader">
+  <a name="effv2_Header">EFF V2.0 Header</a>
+</div>
+<br />
+<div class="indent1">
+  
+  <table border="1" width="98%" class="offset_table">
+    <colgroup>
+      <col width="5%" />
+      <col width="12%" />
+      <col width="*" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Offset</th>
+        <th>Size (datatype)</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0000</td>
+  <td>4 (char array)</td>
+  <td><p>Signature (‘EFF ‘)</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0004</td>
+  <td>4 (char array)</td>
+  <td><p>Version (‘V2.0’)</p>
+</td>
+</tr>
+
+
+
+
+    </tbody>
+  </table>
+</div>
+<br />
+
+
+    
+    
+    
+    
+    
+    <div class="fileHeader">
+  <a name="effv2_Body">EFF V2.0 Body</a>
+</div>
+<br />
+<div class="indent1">
+  
+    When an effect is called via an eff, several of the fields (including duration and timing mode) are overridden by the calling SPL/ITM. Other fields are copied directly from the calling SPL/ITEM and overwrite the values defined in the EFF.<br /><br />
+    
+  
+  <table border="1" width="98%" class="offset_table">
+    <colgroup>
+      <col width="5%" />
+      <col width="12%" />
+      <col width="*" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Offset</th>
+        <th>Size (datatype)</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0008</td>
+  <td>4 (char array)</td>
+  <td><p>External EFFs - the field is the same as the signature field from the header<br />
+<a href="../ie_formats/cre_v1.htm#CREV1_0_Header_0x33_1">Embedded EFF</a>s - this field is zeroed out</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x000c</td>
+  <td>4 (char array)</td>
+  <td><p>External EFFs - the field is the same as the version field from the header<br />
+<a href="../ie_formats/cre_v1.htm#CREV1_0_Header_0x33_1">Embedded EFF</a>s - this field is zeroed out</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0010</td>
+  <td>4 (dword)</td>
+  <td><p>Opcode number</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0014</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x14">Target type</a></b></p>
+
+<ul>
+  <li>0 ⟶ <b><a name="effv2_Body_0x14_0">None</a></b></li>
+  <li>1 ⟶ <b><a name="effv2_Body_0x14_1">Self</a></b></li>
+  <li>2 ⟶ <b><a name="effv2_Body_0x14_2">Projectile target</a></b></li>
+  <li>3 ⟶ <b><a name="effv2_Body_0x14_3">Party</a></b></li>
+  <li>4 ⟶ <b><a name="effv2_Body_0x14_4">Everyone</a></b></li>
+  <li>5 ⟶ <b><a name="effv2_Body_0x14_5">Everyone except party</a></b></li>
+  <li>6 ⟶ <b><a name="effv2_Body_0x14_6">Caster group</a></b></li>
+  <li>7 ⟶ <b><a name="effv2_Body_0x14_7">Target group</a></b></li>
+  <li>8 ⟶ <b><a name="effv2_Body_0x14_8">Everyone except self</a></b></li>
+  <li>9 ⟶ <b><a name="effv2_Body_0x14_9">Original caster</a></b></li>
+</ul>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+<ul>
+  <li>If called via <a href="../../opcodes/bgee.htm#op177">opcode #177</a>/<a href="../../opcodes/bgee.htm#op283">opcode #283</a>/<a href="../../opcodes/bgee.htm#op183">opcode #183</a>/<a href="../../opcodes/bgee.htm#op272">opcode #272</a>, this field is irrelevant (it will affect whatever creature the <a href="../../opcodes/bgee.htm#op177">opcode #177</a>/<a href="../../opcodes/bgee.htm#op283">opcode #283</a>/<a href="../../opcodes/bgee.htm#op183">opcode #183</a>/<a href="../../opcodes/bgee.htm#op272">opcode #272</a> effect is attached to).</li>
+  <li>If called via <a href="../../opcodes/bgee.htm#op248">opcode #248</a>, this field is irrelevant (it will affect whatever creature was attacked).</li>
+  <li>If called via <a href="../../opcodes/bgee.htm#op249">opcode #249</a>, this field will function same as in <code><a href="../ie_formats/eff_v1.htm#effv1_Header_0x2">SPL/ITM</a></code> effects, except that <code><a href="#effv2_Body_0x14_0">None</a></code> will default to <code><a href="#effv2_Body_0x14_2">Projectile target</a></code>.</li>
+  <li>If attached directly to a <a href="../ie_formats/cre_v1.htm">CRE</a> file, this field is irrelevant (it will affect whatever creature it’s attached to). Also applies to <a href="../ie_formats/cre_v1.htm#CREV1_0_Header_0x33_0">V1 effects</a> attached directly to <a href="../ie_formats/cre_v1.htm">CRE</a> files.</li>
+</ul>
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0018</td>
+  <td>4 (dword)</td>
+  <td><p>Power</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x001c</td>
+  <td>4 (dword)</td>
+  <td><p>Parameter 1</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0020</td>
+  <td>4 (dword)</td>
+  <td><p>Parameter 2</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0024</td>
+  <td>2 (word)</td>
+  <td><p><a name="effv2_Body_0x24"><strong>Timing mode</strong></a></p>
+
+<ul>
+  <li>0 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_0">Instant/Limited</a></li>
+  <li>1 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_1">Instant/Permanent</a></li>
+  <li>2 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_2">Instant/While equipped</a></li>
+  <li>3 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_3">Delay/Limited</a></li>
+  <li>4 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_4">Delay/Permanent</a></li>
+  <li>5 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_5">Delay/While equipped</a></li>
+  <li>6 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_6">Limited after duration</a></li>
+  <li>7 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_7">Permanent after duration</a></li>
+  <li>8 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_8">Equipped after duration</a></li>
+  <li>9 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_9">Instant/Permanent</a> (after Death)</li>
+  <li>10 ⟶ <a href="../ie_formats/eff_v1.htm#effv1_Header_0xC_10">Instant/Limited</a></li>
+  <li>4096 ⟶ <a name="effv2_Body_0x24_4096"><strong>Absolute duration</strong></a>
+    <ul>
+      <li>Effect is applied instantly.</li>
+      <li>This timing mode treats the <a href="#effv2_Body_0x28">Duration</a> field as the effect’s expiration time (in ticks). Expires at <a href="../ie_formats/gam_v2.0.htm#GAMEV2_0_Header_GameTime">Gametime</a><code class="language-plaintext highlighter-rouge">(ticks) &gt;= </code><a href="#effv2_Body_0x28">Duration</a><code class="language-plaintext highlighter-rouge">(ticks)</code>.<br />
+If the <a href="#effv2_Body_0x28">Duration</a> field is <code class="language-plaintext highlighter-rouge">108000</code>, the effect will expire when the game timer reaches 24 hours, or instantly if the game timer has already passed that point. <code class="language-plaintext highlighter-rouge">108000 = 300(1 hour) * 24 * 15 (ticks ➔ seconds)</code>.</li>
+    </ul>
+  </li>
+</ul>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+If called via <a href="../../opcodes/bgee.htm#op177">opcode #177</a>/<a href="../../opcodes/bgee.htm#op183">opcode #183</a>/<a href="../../opcodes/bgee.htm#op283">opcode #283</a>, this field is ignored.
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0026</td>
+  <td>2 (word)</td>
+  <td><p><span class="unknown">Timing ?</span></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0028</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x28">Duration</a></b></p>
+
+<ul>
+  <li>This field is measured in seconds or ticks (<small><sup>1</sup>⁄<sub>15</sub></small> second), depending on <code><a href="#effv2_Body_0x24">Timing mode</a></code>.</li>
+</ul>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+If called via <a href="../../opcodes/bgee.htm#op177">opcode #177</a>/<a href="../../opcodes/bgee.htm#op183">opcode #183</a>/<a href="../../opcodes/bgee.htm#op283">opcode #283</a>, this field is ignored.
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x002c</td>
+  <td>2 (word)</td>
+  <td><p><b><a name="effv2_Body_0x2C">Probability 1</a></b></p>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+If called via <a href="../../opcodes/bgee.htm#op183">opcode #183</a>, this field is ignored.
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x002e</td>
+  <td>2 (word)</td>
+  <td><p><b><a name="effv2_Body_0x2E">Probability 2</a></b></p>
+
+<div class="note info">
+  <div>
+    <strong>Info:</strong> 
+See <a href="../ie_formats/eff_v1.htm#effv1_Header_0x13">here</a> for further details.
+
+  </div>
+</div>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+If called via <a href="../../opcodes/bgee.htm#op183">opcode #183</a>, this field is ignored.
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0030</td>
+  <td>8 (resref)</td>
+  <td><p><b><a name="effv2_Body_Resource">Resource</a></b></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0038</td>
+  <td>4 (dword)</td>
+  <td><p>Dice Thrown</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x003c</td>
+  <td>4 (dword)</td>
+  <td><p>Dice Sides</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0040</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x40">Saving throw type</a></b></p>
+
+<ul>
+  <li>bit 0 ⟶ <b><a name="effv2_Body_0x40_BIT0">Spells</a></b></li>
+  <li>bit 1 ⟶ <b><a name="effv2_Body_0x40_BIT1">Breath</a></b></li>
+  <li>bit 2 ⟶ <b><a name="effv2_Body_0x40_BIT2">Paralyze / Poison / Death</a></b></li>
+  <li>bit 3 ⟶ <b><a name="effv2_Body_0x40_BIT3">Wands</a></b></li>
+  <li>bit 4 ⟶ <b><a name="effv2_Body_0x40_BIT4">Petrify / Polymorph</a></b></li>
+  <li>bit 5 ⟶ <b id="effv2_Body_0x40_BIT5_EE">Spells</b> (EE only)
+    <ul>
+      <li>see <b><a href="../../opcodes/bgee.htm#op322">opcode #322</a></b></li>
+    </ul>
+  </li>
+  <li>bit 6 ⟶ <b id="effv2_Body_0x40_BIT6_EE">Breath</b> (EE only)
+    <ul>
+      <li>see <b><a href="../../opcodes/bgee.htm#op322">opcode #322</a></b></li>
+    </ul>
+  </li>
+  <li>bit 7 ⟶ <b id="effv2_Body_0x40_BIT7_EE">Paralyze / Poison / Death</b> (EE only)
+    <ul>
+      <li>see <b><a href="../../opcodes/bgee.htm#op322">opcode #322</a></b></li>
+    </ul>
+  </li>
+  <li>bit 8 ⟶ <b id="effv2_Body_0x40_BIT8_EE">Wands</b> (EE only)
+    <ul>
+      <li>see <b><a href="../../opcodes/bgee.htm#op322">opcode #322</a></b></li>
+    </ul>
+  </li>
+  <li>bit 9 ⟶ <b id="effv2_Body_0x40_BIT9_EE">Petrify / Polymorph</b> (EE only)
+    <ul>
+      <li>see <b><a href="../../opcodes/bgee.htm#op322">opcode #322</a></b></li>
+    </ul>
+  </li>
+  <li>bit 10 ⟶ <b><a name="effv2_Body_0x40_BIT10">Ignore primary target</a></b> (EE only)</li>
+  <li>bit 11 ⟶ <b><a name="effv2_Body_0x40_BIT11">Ignore secondary target</a></b> (EE only)</li>
+  <li>bit 24 ⟶ <b><a name="effv2_Body_0x40_BIT24">Bypass mirror image</a></b> (EE/TobEx only)</li>
+  <li>bit 25 ⟶
+    <ul>
+      <li><b><a name="effv2_Body_0x40_BIT25_EE">Ignore difficulty</a></b> (EE only)</li>
+      <li><b><a name="effv2_Body_0x40_BIT25_ToBEx">Limit effect stacking</a></b> (ToBEx only)</li>
+    </ul>
+  </li>
+  <li>bit 26 ⟶ TobEx internal (don’t use)</li>
+</ul>
+
+<div class="note info">
+  <div>
+    <strong>Info:</strong> 
+See <a href="../ie_formats/eff_v1.htm#effv1_Header_0x24">here</a> for further details.
+
+  </div>
+</div>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+If called via <a href="../../opcodes/bgee.htm#op183">opcode #183</a>, this field is ignored.
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0044</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x44">Save bonus</a></b></p>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+If called via <a href="../../opcodes/bgee.htm#op183">opcode #183</a>, this field is ignored.
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0048</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_Special">Special</a></b> (EE games)</p>
+
+<p>TobEx: Stacking ID. Checked when bit 25 of the Saving Throw Type is set.</p>
+
+<p>If two effects of the same opcode are applied, both have Limit Effect Stacking bit set, and both have the same stacking ID, then the latter applied effect is suspended in application until the former effect expires. Regardless of whether it is applied, the latter effect will expire at the same time that it would expire if it was applied. In other words, the total duration of some non-stacking effect opcode is not extended because more than one copy of the effect was applied.</p>
+
+<p>Stacking IDs are unique to the opcode being applied. To maintain uniqueness of stacking IDs between different mods, one recommendation is to use the higher word of Special as the modder’s Infinity Engine Community Prefix, then use the lower word as an identifying ID. For example, 0x41360001 (‘A6’ 0x0001).</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x004c</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x4C">Primary Type (School)</a></b></p>
+
+<ul>
+  <li>See <code><a href="../../files/2da/2da_bgee/mschool.htm">MSCHOOL.2DA</a></code>.</li>
+</ul>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0050</td>
+  <td>4 (dword)</td>
+  <td><p><span class="unknown">Unknown</span></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0054</td>
+  <td>4 (dword)</td>
+  <td><p><span class="unknown">Parent resource lowest affected level</span></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0058</td>
+  <td>4 (dword)</td>
+  <td><p><span class="unknown">Parent resource highest affected level</span></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x005c</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x5C">Dispel/Resistance</a></b></p>
+
+<p>The default behaviour is that effects cannot be dispelled and ignore resistance.</p>
+<ul>
+  <li>bit 0 ⟶ <b><a name="effv2_Body_0x5C_BIT0">Dispel</a></b>
+    <ul>
+      <li>Can be dispelled, affected by Magic Resistance.</li>
+    </ul>
+  </li>
+  <li>bit 1 ⟶ <b><a name="effv2_Body_0x5C_BIT1">Bypass resistance</a></b>
+    <ul>
+      <li>Ignores Magic Resistance.</li>
+    </ul>
+  </li>
+  <li>bit 2 ⟶
+<b name="effv2_Body_0x5C_BIT2">Bypasses
+  <a href="../../opcodes/bgee.htm#op199">opcode #199</a>,
+  <a href="../../opcodes/bgee.htm#op200">opcode #200</a>,
+  <a href="../../opcodes/bgee.htm#op201">opcode #201</a>,
+  and <a href="../../opcodes/bgee.htm#op259">opcode #259</a>
+</b> (only in EE games patched to v2.0+)
+    <div style="margin-top: 0.5em">Set automatically by the engine in the following circumstances:</div>
+    <ul style="margin-bottom: 0.5em">
+  <li style="margin-top: 0.5em">
+    An effect has one of the following <a href="../../file_formats/ie_formats/eff_v2.htm#effv2_Body_0x14"><code>Target type</code></a> values:
+    <ul>
+      <li><code>Party (3)</code></li>
+      <li><code>Everyone (4)</code></li>
+      <li><code>Everyone except party (5)</code></li>
+      <li><code>Caster group (6)</code></li>
+      <li><code>Target group (7)</code></li>
+      <li><code>Everyone except self (8)</code></li>
+    </ul>
+  </li>
+  <li style="margin-top: 0.5em">
+    An effect is delivered via:
+    <ul>
+      <li style="margin-top: 0.5em">
+        The hardcoded <a href="../../file_formats/ie_formats/spl_v1.htm#splv1_Extended_Header_0x26">projectiles</a>
+        <code>25/26/189</code>
+      </li>
+      <li style="margin-top: 0.5em">
+        <b>or</b> a <a href="../../file_formats/ie_formats/pro_v1.htm"><code>PRO</code></a> file's
+        <a href="../../file_formats/ie_formats/pro_v1.htm#0x214"><code>Secondary Projectile</code></a>
+      </li>
+    </ul>
+    <div style="margin-top: 0.5em">
+      <b>and</b> uses a non-<code>Original caster (9)</code> <a href="../../file_formats/ie_formats/eff_v2.htm#effv2_Body_0x14"><code>Target type</code></a>.
+    </div>
+  </li>
+</ul>
+  </li>
+  <li>bit 3 ⟶ <b><a name="effv2_Body_0x5C_BIT3">Self-targeted</a></b> (only in EE games patched to v2.6+)
+    <ul>
+      <li>Targeting yourself with an ability (Extended Header) will internally set this bit on all effects applied by that ability.
+        <ul>
+          <li>For the caster, it will allow a Magic Resistance check for any effect that has both <code><a href="#effv2_Body_0x5C_BIT0">Dispel</a></code> set and offers some saving throw.
+            <ul>
+              <li>The saving throw doesn’t have to succeed, it just has to be offered.</li>
+            </ul>
+          </li>
+          <li>For anyone else hit by the ability, it will allow a Magic Resistance check for any effect that also has <code><a href="#effv2_Body_0x5C_BIT0">Dispel</a></code> set.</li>
+        </ul>
+      </li>
+      <li>Either way, this bit is still overridden by <code><a href="#effv2_Body_0x5C_BIT1">Bypass Resistance</a></code>.</li>
+      <li>This feature should eliminate the bug/exploit of bypassing other’s Magic Resistance by targeting yourself with an <code><a href="../ie_formats/pro_v1.htm#0x8_3">area-effect</a></code> ability.</li>
+    </ul>
+  </li>
+  <li>bit 31 ⟶ <b><a name="effv2_Body_0x5C_BIT31">Effect applied by item</a></b>
+    <ul>
+      <li>Effect was applied by an <a href="../ie_formats/itm_v1.htm">ITM</a> (only present in EE games patched to v2.0+).</li>
+      <li>It is set by the engine if the effect’s source <a href="../ie_formats/itm_v1.htm">ITM</a> is identified.
+        <ul>
+          <li>This bit is only used by <a href="../../opcodes/bgee.htm#op324">opcode #324</a> which checks it to determine whether it should set <code><a href="../../files/2da/2da_bgee/enginest.htm#128">STRREF_FEEDBACK_IMMUNE_RESOURCE</a></code> to the ITM’s general or identified name.</li>
+        </ul>
+      </li>
+    </ul>
+  </li>
+</ul>
+
+<p>This can also be presented in the more traditional way:</p>
+<ul>
+  <li>0 ⟶ Nonmagical</li>
+  <li>1 ⟶ Can be dispelled/Affected by resistance</li>
+  <li>2 ⟶ Cannot be dispelled/Ignores resistance</li>
+  <li>3 ⟶ Can be dispelled/Ignores resistance</li>
+</ul>
+
+<div class="note info">
+  <div>
+    <strong>Note:</strong> 
+If called via <a href="../../opcodes/bgee.htm#op183">opcode #183</a>, this field is ignored.
+
+  </div>
+</div>
+
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0060</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x60">Parameter 3</a></b></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0064</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x64">Parameter 4</a></b></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0068</td>
+  <td>4 (dword)</td>
+  <td><p>Parameter 5</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x006c</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x6C">Time applied</a></b> (ticks)</p>
+
+<ul>
+  <li>It stores the gametime (ticks) at which the effect was originally applied.</li>
+</ul>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0070</td>
+  <td>8 (resref)</td>
+  <td><p><b><a name="effv2_Body_0x70">Resource 2</a></b> (<a href="../ie_formats/vvc_v1.htm">VVC</a> in many effects)</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0078</td>
+  <td>8 (resref)</td>
+  <td><p><b><a name="effv2_Body_0x78">Resource 3</a></b></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0080</td>
+  <td>4 (dword)</td>
+  <td><p>Caster X coordinate</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0084</td>
+  <td>4 (dword)</td>
+  <td><p>Caster Y coordinate</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0088</td>
+  <td>4 (dword)</td>
+  <td><p>Target X coordinate</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x008c</td>
+  <td>4 (dword)</td>
+  <td><p>Target Y coordinate</p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0090</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x90">Parent resource type</a></b></p>
+<ul>
+  <li>0 ⟶ <b><a name="effv2_Body_0x90_0">None</a></b></li>
+  <li>1 ⟶ <b><a name="effv2_Body_0x90_1">Spell</a></b></li>
+  <li>2 ⟶ <b><a name="effv2_Body_0x90_2">Item</a></b></li>
+</ul>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x0094</td>
+  <td>8 (resref)</td>
+  <td><p><b><a name="effv2_Body_0x94">Parent resource</a></b></p>
+
+<div class="note important">
+  <div>
+    <strong>Important:</strong> 
+This specific field always needs to be in <u><b>ALLCAPS</b></u>.<br />
+<br />
+
+Be careful checking it in <a href="https://github.com/Argent77/NearInfinity">Near Infinity</a>, it displays <code>resource</code> fields in ALLCAPS regardless of the actual characters. However, it also always saves those fields in ALLCAPS as well.
+
+  </div>
+</div>
+
+<div class="note info">
+  <div>
+    <strong>Info:</strong> 
+<ul>
+  <li><a href="../ie_formats/spl_v1.htm#splv1_Feature_Block">Global/Casting effects</a> on <a href="../ie_formats/spl_v1.htm"><code class="language-plaintext highlighter-rouge">SPL</code></a> files have an empty/blank <a href="#effv2_Body_0x94"><code class="language-plaintext highlighter-rouge">Parent resource</code></a> field, allowing them to safely ignore <a href="../../opcodes/bgee.htm#op206">opcode #206</a>/<a href="../../opcodes/bgee.htm#op318">opcode #318</a>/<a href="../../opcodes/bgee.htm#op324">opcode #324</a>, as such effects are designed to affect the caster (or the global environment) even when the <a href="../ie_formats/spl_v1.htm"><code class="language-plaintext highlighter-rouge">SPL</code></a> fails.</li>
+  <li>When attaching passive kit bonuses (labeled as <code class="language-plaintext highlighter-rouge">AP_XXXXXXXX</code> in <code><a href="../../files/2da/2da_bgee/clabxx00.htm">CLAB</a></code> files) to joinable CRE files as <a href="../ie_formats/cre_v1.htm#CREV1_0_Header_0x33_1">V2 Effects</a>, this field should be set to the SPL applying such bonuses.
+    <ul>
+      <li>In so doing, such bonuses will not be applied a second time (due to <code><a href="../../files/2da/2da_bgee/clabxx00.htm">CLAB</a></code> processing) when those creatures join the Party.</li>
+      <li>So for instance, when applying +10％ <a href="../../opcodes/bgee.htm#op87">Crushing Resistance</a> to a CRE file whose <code><a href="../ie_formats/cre_v1.htm#CREV1_0_Header_0x244">Kit</a></code> is <code class="language-plaintext highlighter-rouge">BARBARIAN</code>, set this field to <code class="language-plaintext highlighter-rouge">"SPCL153"</code>.</li>
+    </ul>
+  </li>
+</ul>
+
+  </div>
+</div>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x009c</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0x9C">Parent resource flags</a></b></p>
+
+<ul>
+  <li>bit 10 ⟶ <b><a name="effv2_Body_0x9C_BIT10">Hostile</a></b></li>
+  <li>bit 11 ⟶ No LOS required</li>
+  <li>bit 12 ⟶ Allow spotting</li>
+  <li>bit 13 ⟶ Outdoors only</li>
+  <li>bit 14 ⟶ Non-magical ability</li>
+  <li>bit 15 ⟶ Ignore Wild Surge</li>
+  <li>bit 16 ⟶ Non-combat ability</li>
+</ul>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x00a0</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0xA0">Projectile</a></b></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x00a4</td>
+  <td>4 (dword)</td>
+  <td><p><span class="unknown">Parent resource slot</span></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x00a8</td>
+  <td>32 (bytes)</td>
+  <td><p><b><a name="effv2_Body_0xA8">Variable name</a></b></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x00c8</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0xC8">Caster level</a></b></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x00cc</td>
+  <td>4 (dword)</td>
+  <td><p><span class="unknown">FirstApply (internal flag)</span></p>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x00d0</td>
+  <td>4 (dword)</td>
+  <td><p><b><a name="effv2_Body_0xD0">Secondary Type</a></b></p>
+
+<ul>
+  <li>See <code><a href="../../files/2da/2da_bgee/msectype.htm">MSECTYPE.2DA</a></code>.</li>
+</ul>
+</td>
+</tr>
+
+
+
+<tr>
+
+
+
+
+
+
+
+
+
+
+  <td>0x00d4</td>
+  <td>4*15 (dword)</td>
+  <td><p><span class="unknown">Unknown</span></p>
+</td>
+</tr>
+
+
+
+
+    </tbody>
+  </table>
+</div>
+<br />
+
+
+  </div>
+</div>
+
+<a href="#" class="go-up">
+  &nbsp;
+</a>
+
+
+  </div>
+</div>
+
+<script>
+window.addEventListener("scroll", (event) => {
+  var top = window.pageYOffset || document.documentElement.scrollTop;
+  var arrow = document.getElementsByClassName("go-up")[0];
+  if (top > 100) {
+    arrow.style.visibility = "visible";
+  } else {
+    arrow.style.visibility = "hidden";
+  }
+});
+</script>
+
+<footer class="site-footer">
+  <hr />
+  <div id="footer">
+
+    <div class="">
+      <a class="gh-icon-container" href="https://github.com/gibberlings3/iesdp/">
+  <span class="icon icon--github"><svg viewBox="0 0 16 16"><path d="M7.999,0.431c-4.285,0-7.76,3.474-7.76,7.761 c0,3.428,2.223,6.337,5.307,7.363c0.388,0.071,0.53-0.168,0.53-0.374c0-0.184-0.007-0.672-0.01-1.32 c-2.159,0.469-2.614-1.04-2.614-1.04c-0.353-0.896-0.862-1.135-0.862-1.135c-0.705-0.481,0.053-0.472,0.053-0.472 c0.779,0.055,1.189,0.8,1.189,0.8c0.692,1.186,1.816,0.843,2.258,0.645c0.071-0.502,0.271-0.843,0.493-1.037 C4.86,11.425,3.049,10.76,3.049,7.786c0-0.847,0.302-1.54,0.799-2.082C3.768,5.507,3.501,4.718,3.924,3.65 c0,0,0.652-0.209,2.134,0.796C6.677,4.273,7.34,4.187,8,4.184c0.659,0.003,1.323,0.089,1.943,0.261 c1.482-1.004,2.132-0.796,2.132-0.796c0.423,1.068,0.157,1.857,0.077,2.054c0.497,0.542,0.798,1.235,0.798,2.082 c0,2.981-1.814,3.637-3.543,3.829c0.279,0.24,0.527,0.713,0.527,1.437c0,1.037-0.01,1.874-0.01,2.129 c0,0.208,0.14,0.449,0.534,0.373c3.081-1.028,5.302-3.935,5.302-7.362C15.76,3.906,12.285,0.431,7.999,0.431z"/></svg>
+</span>
+</a>
+
+      <a href="https://github.com/gibberlings3/iesdp//blob/master/file_formats/ie_formats/eff_v2.htm">Edit this page</a>
+    </div>
+
+    <div class="">
+      <form method="get" action="https://www.google.com/search">
+        <div style="margin: 0px; padding: 0px; text-align: center">
+          <input type="hidden" name="ie" value="UTF-8" />
+          <input type="hidden" name="oe" value="UTF-8" />
+          <input class="form_text" type="text" name="q" size="30" maxlength="255" value="" />
+          <input class="form_button" type="submit" name="btnG" value="Search" />
+          <input type="hidden" name="domains" value="https://gibberlings3.github.io/iesdp" />
+          <input type="hidden" name="sitesearch" value="https://gibberlings3.github.io/iesdp" />
+        </div>
+      </form>
+    </div>
+
+  </div>
+  <hr />
+</footer>
+
+
+</body>
+</html>

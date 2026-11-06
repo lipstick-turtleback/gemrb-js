@@ -1,0 +1,22 @@
+IWD2: Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2: Identifiers 
+0 OVERRIDE
+1 SPECIAL_1
+2 TEAM
+4 SPECIAL_2
+5 COMBAT
+6 SPECIAL_3
+7 MOVEMENT
+ Edit this page

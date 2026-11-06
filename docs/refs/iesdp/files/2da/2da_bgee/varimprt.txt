@@ -1,0 +1,23 @@
+BG(2):EE 2DA Files : varimprt.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ varimprt.2da
+This file controls which global variables will be imported from another game.
+In BG2EE we have:
+2DA V1.0
+NONE
+1 NEERA_ROMANCE
+2 DORN_ROMANCE_2
+3 RASAAD_ROMANCE
+4 BD_HAVE_SOD
+ Edit this page

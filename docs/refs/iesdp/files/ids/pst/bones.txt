@@ -1,0 +1,27 @@
+PST Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ PST Identifiers 
+ 11
+ 0x1640 1D100
+ 0x1320 1D50
+ 0x1140 1D20
+ 0x10C0 1D12
+ 0x10A0 1D10
+ 0x10A5 1D10PLUS5
+ 0X1080 1D8
+ 0X1060 1D6
+ 0X1061 1D6PLUS1
+ 0X1040 1D4
+ 0X1020 1D2
+ Edit this page

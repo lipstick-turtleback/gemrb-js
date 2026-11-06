@@ -1,0 +1,29 @@
+importxx.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ importxx.2da
+This file is used by the scripting action TakeItemListParty(S:ResRef*) (#220).
+In BG2 ToB we have:
+2DA V1.0
+CHAN03
+ ITEMS 
+1 LEAT03 
+2 CHAN03 
+3 PLAT02 
+4 LEAT06 
+5 CHAN07 
+Description applies to:
+import01.2da
+import02.2da
+import03.2da
+ Edit this page

@@ -1,0 +1,21 @@
+BG(2)EE Identifiers : ascrlev.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+IDS
+0 DEFAULT
+1 GENERAL
+2 RACE
+3 CLASS
+4 OVERRIDE
+ Edit this page

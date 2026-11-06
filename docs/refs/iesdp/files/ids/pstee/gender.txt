@@ -1,0 +1,24 @@
+PSTEE Identifiers : gender.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ gender.ids 
+Relates to offset 0x275 in the CRE file format.
+For use with the ChangeGender() action.
+For use with the Gender() trigger.
+5
+1 MALE
+2 FEMALE
+3 OTHER
+4 NIETHER
+5 BOTH
+ Edit this page

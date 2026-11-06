@@ -1,0 +1,23 @@
+PST:EE 2DA Files : 25ecred.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ 25rcred.2da
+This file defines how the credits window is shown and also texts with associated pictures (for ToB only). 
+Appears to be unused in PSTEE.
+2DA V1.0
+*credi_01
+ 0 1 2 3 4 5 6 7 8 9
+SWITCH DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT
+DEFAULT 0 0 0 0 0 0 0 0 0 0
+BMP credi_02 credi_03 credi_04 credi_05 credi_06 credi_07 credi_08 credi_09 credi_10 credi_01
+ Edit this page

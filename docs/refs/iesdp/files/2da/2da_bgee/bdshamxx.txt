@@ -1,0 +1,23 @@
+BG(2):EE 2DA Files : bdshamxx.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ bdshamxx.2da
+Defines spirit animals that can be summoned by the Shamanic Dance.
+In BG2EE we have (bdsham01.2da):
+2DA V1.0
+0
+ RESREF HitAnimation AreaHitAnimation
+1 BDSHA01A MSumm1H BDSHSUM
+2 BDSHA01B MSumm1H BDSHSUM
+3 BDSHA01C MSumm1H BDSHSUM
+ Edit this page

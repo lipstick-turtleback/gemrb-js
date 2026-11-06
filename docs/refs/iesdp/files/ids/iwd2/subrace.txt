@@ -1,0 +1,26 @@
+IWD2: Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2: Identifiers 
+11
+0x0 PURERACE
+0x10001 HUMAN_AASIMAR
+0x10002 HUMAN_TIEFLING
+0x20001 ELF_DROW
+0x20002 ELF_WILD
+0x40001 DWARF_GOLD
+0x40002 DWARF_GRAY
+0x50001 HALFLING_STRONGHEART
+0x50002 HALFLING_GHOSTWISE
+0x60001 GNOME_DEEP
+ Edit this page

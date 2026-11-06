@@ -1,0 +1,51 @@
+BG1: TotS Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG1: TotS Identifiers 
+ A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+ action 
+ align 
+ alignmen 
+ animate 
+ astyles 
+ boolean 
+ class 
+ damages 
+ ea 
+ gender 
+ general 
+ gtimes 
+ happy 
+ hotkey 
+ instant 
+ mflags 
+ nodecode 
+ npc 
+ object 
+ projectl 
+ race 
+ reaction 
+ scrlev 
+ scroll 
+ slots 
+ soundoff 
+ specific 
+ spell 
+ state 
+ stats 
+ svtriobj 
+ time 
+ timeoday 
+ trigger 
+ weather 
+ Edit this page

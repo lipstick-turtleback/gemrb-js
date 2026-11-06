@@ -1,0 +1,16 @@
+BG(2):EE 2DA Files : loadhint.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ loadhint.2da
+This file was used to define hints shown on the area/game loading screens. It doesn't appear to be used in the Enhanced Editions anymore.
+ Edit this page

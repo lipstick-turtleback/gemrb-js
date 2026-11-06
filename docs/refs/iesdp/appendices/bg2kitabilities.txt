@@ -1,0 +1,139 @@
+BG2: ToB Kit SPL Files 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG2: ToB Kit SPL Files
+ NB.
+ GA_ = Gain Ability, the spl is given as a castable abilitiy (usually an innate spell).
+ AP_ = Apply Spell, the spl is cast on the character.
+ Berserker
+ GA_spcl321 Enrage
+ AP_spcl322 Disable Magic casting button
+ Wizard Slayer
+ AP_spcl131 +1% Magic Resistance
+ GA_spcl132 Cumulatie 25% spell failure
+ AP_spcl133 (give item effect spcl132)
+ Kensai
+ AP_spcl141 +1 to hit/damage
+ AP_spcl142 -2 AC
+ AP_spcl143 +1 Attack
+ GA_spcl144 KAI
+ Barbarian
+ AP_spcl151 -2 Movement Modifier
+ GA_spcl152 Barbaric Rage
+ AP_spcl153 +10% Resistance to damage (slash,crush,piercing & missile)
+ AP_spcl154 +5% Resistance to damage (slash,crush,piercing & missile)
+ Ranger
+ GA_spcl311 Charm Person or Mammal
+ Archer
+ AP_spcl121 Called Shot
+ AP_spcl122 +1 THACO bonus with missile weapons
+ AP_spcl141 +1 to hit/damage
+ Stalker
+ GA_spcl331 +20 Stealth & Hide in Shadows
+ AP_spcl332 BackStab 1
+ GA_spra301 Haste
+ GA_spra302 Minor Spell Deflection
+ GA_spra303 Protection from normal missiles
+ Beast Master
+ GA_spcl341 +15 Stealth & Hide in Shadows
+ AP_spcl342 Find Familiar
+ GA_spra304 Animal Summoning 1
+ GA_spra305 Animal Summoning 2
+ GA_spra306 Animal Summoning 3
+ AP_spcl351 Disable Steath Button
+ AP_spcl234 Disable Spell Select Button
+ AP_spcl235 Disable Turn Undead Button
+ Paladin
+ GA_spcl211 Lay on Hands
+ GA_spcl212 Detect Evil
+ GA_spcl213 Protection Against Evil
+ Cavalier
+ AP_spcl221 +20% Fire & Acid resistanse/ Protection agains Charm/ +4 to hit & damage to dragons
+ GA_spcl222 Remove Fear
+ Inquisitor
+ GA_spcl231 Dispel Magic
+ GA_spcl232 True Sight
+ AP_spcl233 Immunity to Hold and Charm
+ AP_spcl234 Disable Spell Select Button
+ AP_spcl235 Disable turn Undead Button
+ Undead Hunter
+ AP_spcl241 +3 to hit & damage vs. Undead
+ AP_spcl242 Immunity to hold & level drain
+ Thief
+ GA_spcl412 Set Trap (normal trap)
+ Assassin
+ AP_spcl421 +1 Damage Bonus
+ GA_spcl423 Give item Effect SPCL422
+ GA_spcl422 Poison Weapon 
+ AP_spcl332 Backstab
+ Bounty Hunter
+ GA_spcl414 Set Trap (BH trap)
+ AP_spcl417 +15 Set Trap Bonus
+ GA_SPCL801 10% Spell Failure (Target)
+ Swashbuckler
+ AP_spcl441 -1 to AC
+ AP_spcl141 +1 to hit/damage
+ Priest of Talos
+ GA_spcl721 Storm Shield
+ GA_spcl722 Lightning bolt
+ Priest of Helm
+ GA_spcl731 Seeking sword
+ GA_spcl732 True sight
+ Priest of Lathlander
+ GA_spcl741 Boon of Lathander
+ GA_spcl742 Hold Undead
+ Druid
+ GA_spcl611 Shapeshifts Brown Bear
+ GA_spcl612 Shapeshifts Wolf
+ GA_spcl613 Shapeshifts Black Bear
+ AP_splcl924 Poison immunity
+ AP_splcl925 Elemental resistance +10%
+ AP_splcl926 Elemental resistance +10%
+ AP_splcl927 Elemental resistance +10%
+ Totemic Druid
+ GA_spcl621 Summon Spirit Animal
+ Shapeshifter
+ GA_spcl643 Shapeshifts Werewolf
+ GA_spcl644 Shapeshifts Greater Werewolf
+ Avenger
+ GA_spdr101 Chromatic Orb
+ AP_spcl642 Strength/Constitution bonus (unknown)
+ GA_spdr201 Web
+ GA_spdr301 Lightning Bolt
+ GA_spdr401 Improved Invisibility
+ GA_spcl632 Shapeshifts Spider
+ GA_spcl633 Shapeshifts Baby Wyvern
+ GA_spcl634 Shapeshifts Fire Salamander
+ GA_spdr501 Chaos
+ GA_spdr601 Chain Lightning
+ Blade
+ GA_spcl521 Offensive Spin
+ GA_spcl522 Defensive Spin
+ Jester
+ AP_spcl751 Change bard song effect (JESTER)
+ Skald
+ AP_spcl541 Bonus damage +1
+ AP_spcl542 Change bard song effect (SKALD)
+ Monk
+ GA_spcl811 Stunning blow
+ AP_spcl812 Movement modifier (2)
+ AP_spcl813 Movement modifier (1)
+ AP_spcl814 Immunity to Disease, haste & slow
+ GA_spcl815 Lay On Hands
+ GA_spcl816 Attack speed factor
+ AP_spcl817 Immunity to charm
+ AP_spcl818 Immunity to poison
+ GA_spcl820 Quivering palm
+ AP_spcl819 Magic resistance 3%
+ AP_spcl821 Immunity to non-magical weapons
+ Edit this page

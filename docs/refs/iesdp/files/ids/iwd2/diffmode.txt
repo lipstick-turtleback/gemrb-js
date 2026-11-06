@@ -1,0 +1,19 @@
+IWD2: Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2: Identifiers 
+3
+1 EQUAL
+2 LESS_THAN
+3 GREATER_THAN
+ Edit this page

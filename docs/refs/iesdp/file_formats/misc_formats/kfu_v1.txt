@@ -1,0 +1,92 @@
+KFU File Format 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ KFU File Format 
+ Applies to:
+ Winbiff
+ General Description
+ This file format describes data to be added to chitin.key and dialog.tlk.
+ Detailed Description
+ Overall Structure:
+ KFU V1 Header 
+ KFU V1 Biff Entry 
+ KFU V1 Resource Entry 
+ KFU V1 Strref Entry 
+ KFU V1 Header 
+ Offset 
+ Size (data type) 
+ Description 
+ 0x0000 
+ 4(char array) 
+ Signature 
+ 0x0004 
+ 4(char array) 
+ Version 
+ 0x0008 
+ 4(dword) 
+ Count of BIFF entries 
+ 0x000c 
+ 4(dword) 
+ Offset to BIFF entries 
+ 0x0010 
+ 4(dword) 
+ Count of strrefs to add to dialog.tlk 
+ 0x0014 
+ 4(dword) 
+ Offset to strref entries 
+ KFU V1 Biff Entry 
+ Offset 
+ Datatype 
+ Description 
+ 0x0000 
+ 4(dword) 
+ Size of BIFF 
+ 0x0004 
+ 4(dword) 
+ Length of filename 
+ 0x0008 
+ 4(dword) 
+ Offset to filename 
+ 0x000c 
+ 4(dword) 
+ Count of resources 
+ 0x0010 
+ 4(dword) 
+ Offset to resources 
+ KFU V1 Resource Entry 
+ Offset 
+ Datatype 
+ Description 
+ 0x0000 
+ 8(resref) 
+ Resource name 
+ 0x0008 
+ 2(word) 
+ Resource type 
+ KFU V1 Strref Entry 
+ Offset 
+ Datatype 
+ Description 
+ 0x0000 
+ 4(dword) 
+ Length of string 
+ 0x0004 
+ 4(dword) 
+ Offset to string 
+ 0x0008 
+ 4(dword) 
+ Offset in BIFF file to change to new strref 
+ 0x000c 
+ 4(dword) 
+ Bif Index 
+ Edit this page

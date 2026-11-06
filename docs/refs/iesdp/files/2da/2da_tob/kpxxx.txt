@@ -1,0 +1,34 @@
+kpxxx.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ kpxxx.2da
+This file is related to the fighter stronghold (the Keep). It is unused! 
+It controls the text box that perhaps could appear in some earlier version informing you of your progess through the Textscreen action, since it has the same format as dream 2das.
+The first column contains identifiers.
+The second column contains the spl file to be given at the end of the sequence.
+The third column lists the strrefs to be used in the text box.
+In BG2 ToB we have (kprevolt):
+2DA V1.0
+9
+ 0 1
+SWITCH DEFAULT REPUTATION
+DEFAULT -1 -1
+GOOD_REPUTATION -1 40104
+BAD_REPUTATION -1 40104
+GOOD_POWER NONE NONE
+BAD_POWER NONE NONE
+Description applies to:
+ kplose.2da
+ kprevolt.2da
+ kpwin.2da
+ Edit this page

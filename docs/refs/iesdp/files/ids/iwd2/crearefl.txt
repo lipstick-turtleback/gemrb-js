@@ -1,0 +1,23 @@
+IWD2: Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2: Identifiers 
+4
+0x8000 ENABLED
+0x10000 HAS_SEEN_PARTY
+0x20000 INVULNERABLE
+0x40000 NON_THREATING_ENEMY
+0x80000 NO_TALK
+0x100000 IGNORE_RETURN_TO_START_POS
+0x200000 IGNORE_AI_INHIBIT
+ Edit this page

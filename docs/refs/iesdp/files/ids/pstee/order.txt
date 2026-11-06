@@ -1,0 +1,19 @@
+PSTEE Identifiers : order.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ order.ids 
+For use with the ReceivedOrder() trigger.
+0 NAMELESS_ATTACKED_ANYONE
+1 NAMELESS_ATTACKED_ABISHAI
+2 NAMELESS_ATTACKED_GLABREZU
+ Edit this page

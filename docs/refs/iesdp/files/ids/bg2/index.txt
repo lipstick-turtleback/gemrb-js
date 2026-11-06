@@ -1,0 +1,68 @@
+BG2: ToB Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG2: ToB Identifiers 
+ A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+ action 
+ actsleep 
+ align 
+ alignmen 
+ animate 
+ anisnd 
+ areaflag 
+ areatype 
+ astyles 
+ boolean 
+ chase 
+ class 
+ damages 
+ difflev 
+ dmgtype 
+ ea 
+ fireball 
+ gender 
+ general 
+ gtimes 
+ happy 
+ hotkey 
+ instant 
+ jourtype 
+ kit 
+ mflags 
+ missile 
+ modal 
+ moraleai - empty file
+ nodecode 
+ npc 
+ object 
+ projectl 
+ race 
+ reaction 
+ scrlev 
+ scroll 
+ seq 
+ shoutids 
+ slots 
+ sndslot 
+ soundoff 
+ specific 
+ spell 
+ state 
+ stats 
+ svtriobj 
+ time 
+ timeoday 
+ trigger 
+ vefproj - empty file
+ weather 
+ Edit this page

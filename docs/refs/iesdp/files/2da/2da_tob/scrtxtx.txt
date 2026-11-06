@@ -1,0 +1,35 @@
+scrtxt01.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ scrtxt01.2da
+Defines the textbox shown at each chapter.
+First name (in our example ch04ashp) determines BMP reference for text screen.
+The first column is filled only by identifiers.
+The second column lists the title of the textbox screen.
+The third column lists the main text of the textbox screen.
+In BG2 ToB we have (scrtxt01.2da):
+2DA V1.0
+ch04ashp
+ 0 1 
+SWITCH DEFAULT DEFAULT 
+DEFAULT 8632 55714 
+Description applies to:
+scrtxt01.2da
+scrtxt02.2da
+scrtxt03.2da
+scrtxt04.2da
+scrtxt05.2da
+scrtxt06.2da
+scrtxt07.2da
+scrtxt08.2da
+ Edit this page

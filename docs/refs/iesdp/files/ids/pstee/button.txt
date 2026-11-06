@@ -1,0 +1,30 @@
+PSTEE Identifiers : button.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ button.ids 
+For use with the ButtonDisabled() trigger.
+14
+0 BUTTON_STEALTH
+1 BUTTON_THIEVING
+2 BUTTON_CASTSPELL
+3 BUTTON_QUICKSPELL0
+4 BUTTON_QUICKSPELL1
+5 BUTTON_QUICKSPELL2
+6 BUTTON_TURNUNDEAD
+7 BUTTON_DIALOG
+8 BUTTON_USEITEM
+9 BUTTON_QUICKITEM1
+11 BUTTON_QUICKITEM2
+12 BUTTON_QUICKITEM3
+13 BUTTON_INNATEBUTTON
+ Edit this page

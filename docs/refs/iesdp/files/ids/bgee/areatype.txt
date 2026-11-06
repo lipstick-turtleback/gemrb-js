@@ -1,0 +1,26 @@
+BG(2)EE Identifiers : areatype.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the AddAreaType() and RemoveAreaType() actions.
+For use with the AreaType() trigger.
+33
+1 OUTDOOR 
+2 DAYNIGHT 
+4 WEATHER 
+8 CITY 
+16 FOREST 
+32 DUNGEON 
+64 EXTENDEDNIGHT 
+128 CANRESTOTHER
+ Edit this page

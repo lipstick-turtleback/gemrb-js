@@ -1,0 +1,20 @@
+BG(2)EE Identifiers : nodecode.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+Actions listed in this file do not decode any object.ids identifiers when loading a new action in the queue.
+90
+134 AttackReevaluate(O:Target*,I:ReevaluationPeriod*)
+140 GiveItemCreate(S:ResRef*,O:Object*,I:Usage1*,I:Usage2*,I:Usage3*)
+152 ChangeAIType(O:Object*)
+ Edit this page

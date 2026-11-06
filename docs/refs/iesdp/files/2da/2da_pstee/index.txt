@@ -1,0 +1,188 @@
+PSTEE 2DA Files 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ PSTEE 2da file list
+ A 
+ B 
+ C 
+ D 
+ E 
+ F 
+G 
+ H 
+ I 
+J 
+K 
+ L 
+ M 
+ N 
+O 
+ P 
+Q 
+ R 
+ S 
+ T 
+U 
+V 
+ W 
+ X 
+ Y 
+Z
+ 25ecred 
+ abclasrq 
+ abclsmod 
+ abcomm 
+ abdcdsrq 
+ abdcscrq 
+ abracead 
+ abracerq 
+ achievem 
+ alignmnt 
+ anisum01 
+ anisum02 
+ arealink 
+ backstab 
+ banttimg 
+ bntychnc 
+ cachvald 
+ campaign 
+ charsnd 
+ chptxt0 
+ chptxt1 
+ chptxt2 
+ chptxt3 
+ chptxt4 
+ chptxt5 
+ chptxt6 
+ chptxt7 
+ chptxt8 
+ chrmodst 
+ clastext 
+ clasweap 
+ clssplab 
+ clswpbon 
+ csound 
+ death 
+ dexmod 
+ dmgtypes 
+ donarumr 
+ drmtxt2 
+ drmtxt3 
+ drmtxt4 
+ drmtxt5 
+ drmtxt6 
+ drmtxt7 
+ efftext 
+ enginest 
+ entries 
+ extspeed 
+ fatigmod 
+ happy 
+ hidespl 
+ hpclass 
+ hpconbon 
+ hpinit 
+ hpprs 
+ hprog 
+ hpwar 
+ hpwiz 
+ interact 
+ interdia 
+ intmod 
+ intoxcon 
+ intoxmod 
+ itemdial 
+ itemexcl 
+ itemspec 
+ itemtype 
+ itmslots 
+ layhands 
+ lore 
+ lorebon 
+ lvl21pls 
+ mapname 
+ mastarea 
+ monsum01 
+ monsum02 
+ monsum03 
+ months 
+ movidesc 
+ mxsplbrd 
+ mxsplpal 
+ mxsplprs 
+ mxsplran 
+ mxsplwis 
+ mxsplwiz 
+ nocharge 
+ npclevel 
+ numwslot 
+ pdialog 
+ portrait 
+ ppbehave 
+ profs 
+ profsmax 
+ pstchar 
+ racefeat 
+ raisdead 
+ repmodst 
+ repstart 
+ reptxt 
+ reputati 
+ reverb 
+ rmodchr 
+ rmodrep 
+ rndmagic 
+ rndscrol 
+ rndtreas 
+ savecndh 
+ savecng 
+ savename 
+ savemonk 
+ saveprs 
+ saverog 
+ savewar 
+ savewiz 
+ scrpdesc 
+ skillbrd 
+ skilldex 
+ skillrac 
+ skillrng 
+ sltsteal 
+ sndchann 
+ songlist 
+ speech 
+ speldesc 
+ spells 
+ splprot 
+ sprklclr 
+ startare 
+ startpos 
+ statdesc 
+ strmod 
+ strmodex 
+ strtgold 
+ thac0 
+ thiefscl 
+ thiefskl 
+ tooltip 
+ weapprof 
+ wisxpbon 
+ wmaplay 
+ wspatck 
+ wspecial 
+ xpbonus 
+ xpcap 
+ xplevel 
+ xplist 
+ years 
+ Edit this page

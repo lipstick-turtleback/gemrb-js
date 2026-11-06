@@ -1,0 +1,29 @@
+BG(2):EE 2DA Files : racetext.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ racetext.2da
+This file externalizes name and description for playable races.
+In BG2EE we have:
+2DA V1.0
+-1
+ ID NAME DESCSTR UPPERCASE BIOGRAPHY 
+HUMAN 1 7193 9550 1096 15895
+ELF 2 7194 9552 1097 15891
+HALF_ELF 3 7197 9555 1098 15892
+DWARF 4 7182 9551 1100 15890
+HALFLING 5 7195 9554 1101 15893
+GNOME 6 7196 9553 1099 15894
+HALF_ORC 7 53186 53191 53212 31709
+VAMPIRE 125 85097 -1 54779 -1
+TIEFLING 153 8332 -1 8330 15891
+ Edit this page

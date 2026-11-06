@@ -1,0 +1,25 @@
+PSTEE Identifiers : difflev.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ difflev.ids 
+For use with the following script triggers:
+ Difficulty() 
+ DifficultyGT() 
+ DifficultyLT() 
+IDS
+1 EASIEST
+2 EASY
+3 NORMAL
+4 HARD
+5 HARDEST
+ Edit this page

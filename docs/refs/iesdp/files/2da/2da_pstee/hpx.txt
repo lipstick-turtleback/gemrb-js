@@ -1,0 +1,49 @@
+PST:EE 2DA Files : hpx.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ hpx.2da
+Defines HP rolls and bonus per creature level.
+First column is the creature level.
+Second column is the number of sides per dice.
+Third column is the number of dice.
+Fourth column is the modifier value.
+In PSTEE we have (hpwar.2da):
+2DA V1.0
+0
+ SIDES ROLLS MODIFIER
+1 10 1 0
+2 10 1 0
+3 10 1 0
+4 10 1 0
+5 10 1 0
+6 10 1 0
+7 10 1 0
+8 10 1 0
+9 10 1 0
+10 10 0 3
+11 10 0 3
+12 10 0 3
+13 10 0 3
+14 10 0 3
+15 10 0 3
+16 10 0 3
+17 10 0 3
+18 10 0 3
+19 10 0 3
+20 10 0 3
+Description applies to:
+hpprs.2da - Cleric
+hprog.2da - Thief
+hpwar.2da - Fighter
+hpwiz.2da - Mage
+ Edit this page

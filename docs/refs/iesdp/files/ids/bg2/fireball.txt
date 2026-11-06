@@ -1,0 +1,34 @@
+BG2: ToB Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG2: ToB Identifiers 
+IDS
+255 NONE
+0 FIRE
+1 CLOUD
+2 CLOUDKILL
+3 STORM
+4 GREASE
+5 WEB
+6 METEOR
+7 WILTING
+8 WEIRD
+9 ENTANGLE
+10 COLORSPRAY
+11 CONECOLD
+12 HOLYSMITE
+13 UNHOLYSMITE
+14 PRISMATICSPRAY
+15 DRAGONFIRE
+16 STORMOFVENGEANCE
+ Edit this page

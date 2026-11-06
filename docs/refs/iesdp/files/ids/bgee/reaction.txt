@@ -1,0 +1,25 @@
+BG(2)EE Identifiers : reaction.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the following script triggers:
+ Reaction() 
+ ReactionGT() 
+ ReactionLT() 
+15 FRIENDLY_LOWER
+20 FRIENDLY_UPPER
+14 NEUTRAL_UPPER
+8 NEUTRAL_LOWER
+7 HOSTILE_UPPER
+2 HOSTILE_LOWER
+ Edit this page

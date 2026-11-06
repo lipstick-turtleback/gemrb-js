@@ -1,0 +1,27 @@
+BG1: TotS Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG1: TotS Identifiers 
+7200 ONE_DAY
+14400 TWO_DAYS
+21600 THREE_DAYS
+28800 FOUR_DAYS
+36000 FIVE_DAYS
+43200 SIX_DAYS
+50400 SEVEN_DAYS
+57600 EIGHT_DAYS
+64800 NINE_DAYS
+72000 TEN_DAYS
+79200 ELEVEN_DAYS
+86400 TWELVE_DAYS
+ Edit this page

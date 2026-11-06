@@ -1,0 +1,34 @@
+IWD: TotL Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD: TotL Identifiers 
+0 unaligned
+1 unknown
+2 DUSTMAN
+3 DABUS
+4 HARLOTS
+5 THUGS
+6 TOWNSFOLK
+7 MERCHANTS
+8 MERCYKILLERS
+9 SC_PATRONS
+10 ABISHAI
+11 GLABREZU
+12 ALLEY_GANG_GOOD
+13 ALLEY_GANG_BAD
+14 STARVED_DOGS
+15 DRUNK_HARLOT
+16 BARIAUR
+17 GITHZERAI
+18 FWORKER
+ Edit this page

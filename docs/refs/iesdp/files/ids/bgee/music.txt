@@ -1,0 +1,27 @@
+BG(2)EE Identifiers : music.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the StartMusic() and SetMusic() actions.
+xx
+0 DAY
+1 NIGHT
+2 COMBAT_WIN
+3 COMBAT_NORMAL
+4 COMBAT_LOSE
+5 MISC0
+6 MISC1
+7 MISC2
+8 MISC3
+9 MISC4
+ Edit this page

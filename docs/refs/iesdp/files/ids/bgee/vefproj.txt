@@ -1,0 +1,17 @@
+BG(2)EE Identifiers : vefproj.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the Limited Path Count flag.
+IDS V1.0
+ Edit this page

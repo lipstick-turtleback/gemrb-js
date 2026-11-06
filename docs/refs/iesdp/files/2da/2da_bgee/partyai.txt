@@ -1,0 +1,44 @@
+BG(2):EE 2DA Files : partyai.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ partyai.2da
+This file defines the default AI script for specific NPCs, which is assigned by the scripting action ResetPlayerAI() . The default value is assigned to unlisted NPCs, including the protagonist and generated party members.
+In BG2EE we have:
+2DA V1.0
+BDDEFAI
+ AI_SCRIPT
+AERIE BDAERIEC
+ANOMEN BDANOMEC
+CERND BDCERNDC
+DORN BDDORNC
+EDWIN BDEDWINC
+HAERDALIS BDHAERC
+HEXXAT BDHEXXAC
+IMOEN BDIMOENC
+IMOEN2 BDIMOENC
+JAHEIRA BDJAHEIC
+JAN BDJANC
+KELDORN BDKELDOC
+KORGAN BDKORGAC
+MAZZY BDMAZZYC
+MINSC BDMINSCC
+NALIA BDNALIAC
+NEERA BDNEERAC
+OHHFAK BDHEXXAC
+RASAAD BDRASAAC
+SAREVOK BDSAREVC
+VALYGAR BDVALYGC
+VICONIA BDVICONC
+WILSON BDWILSOC
+YOSHIMO BDYOSHIC
+ Edit this page

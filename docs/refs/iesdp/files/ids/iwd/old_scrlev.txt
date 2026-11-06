@@ -1,0 +1,23 @@
+IWD: TotL Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD: TotL Identifiers 
+This is the original, incorrect scrlev.ids file provided with the game. An updated version can be found here .
+0 OVERRIDE
+1 AREA
+2 SPECIFICS
+4 CLASS
+5 RACE
+6 GENERAL
+7 DEFAULT
+ Edit this page

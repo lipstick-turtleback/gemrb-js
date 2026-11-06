@@ -1,0 +1,18 @@
+PSTEE Identifiers : nodecode.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ nodecode.ids 
+Actions listed in this file do not decode any object.ids identifiers when loading a new action in the queue.
+90
+134 AttackReevaluate(O:Target*,I:ReevaluationPeriod*)
+ Edit this page

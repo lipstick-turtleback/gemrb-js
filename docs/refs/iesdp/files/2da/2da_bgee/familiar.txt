@@ -1,0 +1,28 @@
+BG(2):EE 2DA Files : familiar.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ familiar.2da
+This file lets you designate familiars per alignment.
+In BGEE we have:
+2DA V1.0
+ FAMILIAR
+L_G FAMPSD
+N_G FAMPSD
+C_G FAMFAIR
+L_N FAMFER
+N_N FAMRAB
+C_N FAMCAT
+L_E FAMIMP
+N_E FAMDUST
+C_E FAMQUAS
+ Edit this page

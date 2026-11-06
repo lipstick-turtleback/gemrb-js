@@ -1,0 +1,20 @@
+PST:EE 2DA Files : strtgold.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ strtgold.2da
+This file defines the gold the player starts with, based on the protagonist class.
+In PSTEE we have:
+2DA V1.0
+0
+ SIDES ROLLS MODIFIER MULTIPLIER
+ Edit this page

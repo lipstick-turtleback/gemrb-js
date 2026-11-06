@@ -1,0 +1,416 @@
+BG2: ToB HLA Files List 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG2: ToB HLA Files List 
+ Mage:
+ Level 1 || Level 2 || Level 3 || Level 4 || Level 5 || Level 6 || Level 7 || Level 8 || Level 9 
+ Priest:
+ Level 1 || Level 2 || Level 3 || Level 4 || Level 5 || Level 6 || Level 7 
+ Wish Spells 
+ Wild Magic Spells 
+ SPWI101 Grease
+ SPWI102 Armor
+ SPWI103 Burning Hands
+ SPWI104 Charm Person
+ SPWI105 Colour Spray
+ SPWI106 Blindness
+ SPWI107 Friends
+ SPWI108 Protection from Petrification
+ SPWI110 Identify
+ SPWI111 Infravision
+ SPWI112 Magic Missile
+ SPWI113 Protection from Evil
+ SPWI114 Shield
+ SPWI115 Shocking Grasp
+ SPWI116 Sleep
+ SPWI117 Chill Touch
+ SPWI118 Chromatic Orb
+ SPWI119 Larloch's Minor Drain
+ SPWI120 Reflected Image
+ SPWI123 Find Familiar
+ SPWI124 Nahal's Reckless Dweomer
+ SPWI125 Spook
+ SPWI201 Blur
+ SPWI202 Detect Evil
+ SPWI203 Detect Invisibility
+ SPWI205 Horror
+ SPWI206 Invisibility
+ SPWI207 Knock
+ SPWI208 Know Alignment
+ SPWI209 Luck
+ SPWI210 Resist Fear
+ SPWI211 Melf's Acid Arrow
+ SPWI212 Mirror Image
+ SPWI213 Stinking Cloud
+ SPWI214 Strength
+ SPWI215 Web
+ SPWI217 Agannazar's Scorcher
+ SPWI218 Ghoul Touch
+ SPWI219 Vocalise
+ SPWI220 Power Word Sleep
+ SPWI221 Ray of Enfeeblement
+ SPWI222 Chaos Shield*
+ SPWI223 Deafness
+ SPWI224 Gliterdust
+ SPWI301 Clairvoyance
+ SPWI302 Remove Magic
+ SPWI303 Flame Arrow
+ SPWI304 Fireball
+ SPWI305 Haste
+ SPWI306 Hold Person
+ SPWI307 Invisibility 10' Radius
+ SPWI308 Lightning Bolt
+ SPWI309 Monster Summoning I
+ SPWI310 Non-Detection
+ SPWI311 Protection from Normal Missiles
+ SPWI312 Slow
+ SPWI313 Skull Trap
+ SPWI314 Vampiric Touch
+ SPWI316 Dire Charm
+ SPWI317 Ghost Armor
+ SPWI318 Minor Spell Deflection
+ SPWI319 Protection from Fire
+ SPWI320 Protection from Cold
+ SPWI321 Spell Thrust
+ SPWI322 Detect Illusion
+ SPWI324 Hold Undead
+ SPWI325 Melf's Minute Meteors
+ SPWI326 Dispell Magic
+ SPWI401 Confusion
+ SPWI402 Dimension Door
+ SPWI403 Fire Shield (Blue)
+ SPWI404 Ice Storm
+ SPWI405 Improved Invisibility
+ SPWI406 Minor Globe of Invulneribility
+ SPWI407 Monster Summoning II
+ SPWI408 Stoneskin
+ SPWI409 Contagion
+ SPWI410 Remove Curse
+ SPWI411 Emotion
+ SPWI412 Greater Malison
+ SPWI413 Otilukes Resilient Sphere
+ SPWI414 Spirit Armor
+ SPWI415 Polymorph Other
+ SPWI416 Polymorph Self
+ SPWI417 Enchanted Weapon
+ SPWI418 Fire Sheild (Red)
+ SPWI419 Secret Word
+ SPWI420 Minor Sequencer
+ SPWI421 Teleport Field
+ SPWI423 Spider Spawn
+ SPWI424 Farsight
+ SPWI425 Wizard Eye
+ SPWI501 Animate Dead
+ SPWI502 Cloudkill
+ SPWI503 Cone of Cold
+ SPWI504 Monster Summoning III
+ SPWI505 Shadow Door
+ SPWI506 Domination
+ SPWI507 Hold Monster
+ SPWI508 Chaos
+ SPWI509 Feeblemind
+ SPWI510 Spell Immunity
+ SPWI511 Protection from Normal Weapons
+ SPWI512 Protection from Electricity
+ SPWI513 Breach
+ SPWI514 Lower Resistance
+ SPWI515 Oracle
+ SPWI516 Conjure Lesser Fire Elemental
+ SPWI517 Protection from Acid
+ SPWI518 Phantom Blade
+ SPWI519 Spell Shield
+ SPWI520 Conjure Lesser Air Elemental
+ SPWI521 Conjure Lesser Earth Elemental
+ SPWI522 Minor Spell Turning
+ SPWI523 Sunfire
+ SPWI601 Invisible Stalker
+ SPWI602 Globe of Invulneribility
+ SPWI603 Tenser's Transformation
+ SPWI604 Flesh to Stone
+ SPWI605 Death Spell
+ SPWI606 Protection from Magic Energy
+ SPWI607 Mislead
+ SPWI608 Pierce Magic
+ SPWI609 True Sight
+ SPWI611 Protection from Magic Weapons
+ SPWI612 Power Word Silence
+ SPWI613 Improved Haste
+ SPWI614 Death Fog
+ SPWI615 Chain Lightning
+ SPWI616 Disintegrate
+ SPWI617 Contingency
+ SPWI618 Spell Deflection
+ SPWI619 Wyvern Call
+ SPWI620 Conjure Fire Elemental
+ SPWI621 Conjure Air Elemental
+ SPWI622 Conjure Earth Elemental
+ SPWI623 Carrion Summons
+ SPWI624 Summon Nishru
+ SPWI625 Stone to Flesh
+ SPWI701 Spell Turning
+ SPWI702 Protection from the Elements
+ SPWI703 Project Image
+ SPWI704 Ruby Ray of Reversal
+ SPWI705 Khelben's Warding Whip
+ SPWI707 Cacofiend
+ SPWI708 Manlte
+ SPWI710 Spell Sequencer
+ SPWI711 Sphere of Chaos
+ SPWI712 Delayed Blast Fireball
+ SPWI713 Finger of Death
+ SPWI714 Prismatic Spray
+ SPWI715 Powerword Stun
+ SPWI716 Mordenkainen's Sword
+ SPWI717 Summon Efreeti
+ SPWI718 Summon Djinni
+ SPWI719 Summon Hakeashar
+ SPWI720 Control Undead
+ SPWI721 Mass Invisibility
+ SPWI722 Limited Wish
+ SPWI723 Improved Chaos Shield*
+ SPWI802 Spell Deflection
+ SPWI803 Protection from Energy
+ SPWI804 Simulacrum
+ SPWI805 Pierce Shield
+ SPWI807 Summon Fiend
+ SPWI808 Improved Mantle
+ SPWI809 Spell Trigger
+ SPWI810 Incendiary Cloud
+ SPWI811 Symbol Fear
+ SPWI812 Abi-Dalzim's Horrid Wilting
+ SPWI813 Maze
+ SPWI815 Power Word Blind
+ SPWI816 Symbol Stun
+ SPWI817 Symbol Death
+ SPWI818 Bigby's Clenched Fist
+ SPWI902 Spell Trap
+ SPWI903 Spellstrike
+ SPWI905 Gate
+ SPWI907 Absolute Immunity
+ SPWI908 Chain Contingency
+ SPWI909 Time Stop
+ SPWI910 Imprisonment
+ SPWI911 Meteor Swarm
+ SPWI912 Power Word Kill
+ SPWI913 Wail of the Banshee
+ SPWI914 Energy Drain
+ SPWI915 Black Blade of Disaster
+ SPWI916 Shapechange
+ SPWI917 Freedom
+ SPWI918 Bigby's Crushing Hand
+ SPWI919 Wish
+ SPPR101 Bless
+ SPPR102 Command
+ SPPR103 Cure Light Wounds
+ SPPR104 Detect Evil
+ SPPR105 Entangle
+ SPPR106 Magic Stone
+ SPPR107 Protection from Evil
+ SPPR108 Remove Fear
+ SPPR109 Sanctuary
+ SPPR110 Shillelagh
+ SPPR111 Armor of Faith
+ SPPR113 Doom
+ SPPR201 Aid
+ SPPR202 Barkskin
+ SPPR203 Chant
+ SPPR204 Charm Person or Mammal
+ SPPR205 Find Traps
+ SPPR206 Flame Blade
+ SPPR207 Goodberries
+ SPPR208 Hold Person
+ SPPR209 Know Alignment
+ SPPR210 Resist Fire/Cold
+ SPPR211 Silence 15' Radius
+ SPPR212 Slow Poisen
+ SPPR213 Spiritual Hammer
+ SPPR214 Draw Upon Holy Might
+ SPPR301 Animate Dead
+ SPPR302 Call Lightning
+ SPPR303 Dispel Magic
+ SPPR304 Glyph of Warding
+ SPPR305 Hold Animal
+ SPPR306 Protection from Fire
+ SPPR307 Remove Curse
+ SPPR308 Remove Paralysis
+ SPPR309 Invisibility Purge
+ SPPR310 Miscast Magic
+ SPPR311 Rigid Thinking
+ SPPR312 Strength of One
+ SPPR313 Holy Smite
+ SPPR314 Unholy Blight
+ SPPR315 Cure Medium Wounds
+ SPPR317 Cure Disease
+ SPPR318 Zone of Sweet Air
+ SPPR319 Summon Insects
+ SPPR401 Cure Serious Wounds
+ SPPR402 Animal Summoning I
+ SPPR403 Free Action
+ SPPR404 Neutralize Poison
+ SPPR405 Mental Dominaion
+ SPPR406 Defensive Harmony
+ SPPR407 Protection from Lightning
+ SPPR408 Protection from Evil 10' Radius
+ SPPR409 Death Ward
+ SPPR410 Call Woodland Beings
+ SPPR411 Poison
+ SPPR412 Holy Power
+ SPPR413 Negative Plain Protection
+ SPPR414 Cause Serious Wounds
+ SPPR415 Farsight
+ SPPR416 Cloak of Fear
+ SPPR417 Lesser Restoration
+ SPPR501 Animal Summoning II
+ SPPR502 Cure Critical Wounds
+ SPPR503 Flame Strike
+ SPPR504 Raise Dead
+ SPPR505 True Seeing
+ SPPR506 Ironskins
+ SPPR507 Champions Strength
+ SPPR508 Chaotic Commands
+ SPPR509 Magic Resistance
+ SPPR510 Cause Critical Wounds
+ SPPR511 Slay Living
+ SPPR512 Greater Command
+ SPPR513 Righteous Magic
+ SPPR514 Mass Cure
+ SPPR515 Repulse Undead
+ SPPR516 Pixie Dust
+ SPPR517 Insect Plague
+ SPPR601 Aerial Servant
+ SPPR602 Animal Summoning III
+ SPPR603 Blade Barrier
+ SPPR604 Conjure Animals
+ SPPR605 Conjure Fire Elemental
+ SPPR606 Fire Seeds
+ SPPR607 Heal
+ SPPR608 Harm
+ SPPR609 False Dawn
+ SPPR610 Dolorous Decay
+ SPPR611 Wonderous Recall
+ SPPR612 Bolt of Glory
+ SPPR613 Physical Mirror
+ SPPR614 Sol's Searing Orb
+ SPPR701 Shield of the Archons
+ SPPR702 Conjure Earth Elemental
+ SPPR703 Gate
+ SPPR704 Nature's Beauty
+ SPPR705 Fire Storm
+ SPPR706 Symbol Fear
+ SPPR707 Sunray
+ SPPR708 Finger of Death
+ SPPR709 Confusion
+ SPPR710 Holy Word
+ SPPR711 Regeneration
+ SPPR712 Resurrection
+ SPPR713 Greater Restoration
+ SPPR715 Unholy Word
+ SPPR717 Creeping Doom
+ SPPR718 Symbol Stun
+ SPPR719 Symbol Death
+ SPPR720 Earthquake
+ SPWISH01 Strength Modifier (+1)
+ SPWISH02 Intelligence Modifier (+1)
+ SPWISH03 Dexterity Modifier (+1)
+ SPWISH04 Constitution Modifier (+1)
+ SPWISH05 Wisdom Modifier (+1)
+ SPWISH06 Charisma Modifier (+1)
+ SPWISH07 Greater Restoration
+ SPWISH08 Set Stats to 25
+ SPWISH09 Globe of Blades (via SPPR725)
+ SPWISH10 Mass Raise Dead
+ SPWISH11 Greater Deahblow
+ SPWISH12 Hardiness
+ SPWISH13 Alchemy
+ SPWISH14 Create Wand
+ SPWISH15 Wealth
+ SPWISH16 Rest
+ SPWISH17 Time Stop
+ SPWISH18 Summon Dark Planetar
+ SPWISH19 Energy Drain
+ SPWISH20 Max Hit Points Lowered (by 50%)
+ SPWISH21 Max Hit Points Lowered (by 15%)
+ SPWISH22 Spell Memorisation Drained
+ SPWISH23 Ruin (Loose Gold)
+ SPWISH24 Meteor Swarm
+ SPWISH25 Slow
+ SPWISH26 Breach
+ SPWISH27 Knockback
+ SPWISH28 Heal
+ SPWISH29 Strength (Set to 18)
+ SPWISH30 Miscast Magic
+ SPWISH31 Magic Resistance (Set to 40%)
+ SPWISH32 Abi-Dalzim's Horrod Wiling
+ SPWISH33 Intoxification
+ SPWISH34 Bad Luck
+ SPWISH35 Power Word Silence
+ SPWISH36 Improved Haste
+ SPWISH37 Improved Haste
+ SPWISH38 Breach
+ SPWISH39 Heal
+ SPWISH40 Improved Haste
+ SPWISH41 Strength Modifier (Set to 3)
+ SPWISH42 Wisdom Modifier (Set to 3)
+ SPWISH43 Constitution Modifier (Set to 3)
+ SPWISH44 Dexterity Modifier (Set to 3)
+ SPWISH45 Intelligence Modifier (Set to 3)
+ SPWISH46 Greater Restoration
+ SPWM101 Repulse Undead
+ SPWM102 Colour Pulse
+ SPWM103 Summon Squirrels
+ SPWM104 Casting Time/Attack Speed Bonus
+ SPWM105 Colour Pulse
+ SPWM107 Sex Change
+ SPWM108 Colour Change
+ SPWM109 Finger of Death (Animation)
+ SPWM110 Play Fire Damage Animation
+ SPWM111 Entangle
+ SPWM112 Slow
+ SPWM113 Polymorph: Wolf
+ SPWM114 Hold
+ SPWM115 Haste
+ SPWM117 Lose Gold
+ SPWM118 Strength Modifier (-6)
+ SPWM120 Movement Modifier (Slower)
+ SPWM122 Hold
+ SPWM123 Symbol, Fear
+ SPWM125 Clairvoyance 
+ SPWM126 Minor Globe of Invulnerability 
+ SPWM128 Dizziness
+ SPWM130 Pretty Animations
+ SPWM134 Summon Birds
+ SPWM136 Creates Minor Gem
+ SPWM140 Drain Item Charges
+ SPWM141 Creates Random Treasure
+ SPWM142 THAC0 / Damage Modifier
+ SPWM143 Teleport Field
+ SPWM145 Hiccups
+ SPWM152 Stunned
+ SPWM153 Max Hit Points Doubled
+ SPWM154 Summon Cacofiend
+ SPWM155 Sound Effect
+ SPWM157 Animation
+ SPWM159 Colour Pulse
+ SPWM162 Reveal Magic
+ SPWM164 Slow
+ SPWM167 Strength Modifier (+6)
+ SPWM168 Heal
+ SPWM178 Blindness
+ SPWM179 Charm
+ SPWM183 Polymorph Squirrel ?
+ SPWM186 Play Flame Strike Animation
+ SPWM187 Stinking Cloud
+ SPWM188 Drops Cow
+ SPWM191 Attack Speed Bonus
+ SPWM198 Colour Change
+ Edit this page

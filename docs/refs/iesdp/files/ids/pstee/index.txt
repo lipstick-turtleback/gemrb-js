@@ -1,0 +1,130 @@
+PSTEE Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ PSTEE Identifiers 
+ A 
+ B 
+ C 
+ D 
+ E 
+ F 
+ G 
+ H 
+ I 
+ J 
+ K 
+L 
+ M 
+ N 
+ O 
+ P 
+Q 
+ R 
+ S 
+ T 
+U 
+V 
+ W 
+X 
+Y 
+Z 
+ action 
+ actsleep 
+ aitime 
+ align 
+ alignmen 
+ animate 
+ animstat 
+ areaflag 
+ areatype 
+ ascrlev 
+ astyles 
+ biocolor 
+ bits 
+ bones 
+ boolean 
+ button 
+ chase 
+ class 
+ clownclr 
+ clownrge 
+ clownval 
+ color 
+ damages 
+ delta 
+ diety 
+ difflev 
+ dir 
+ disguise 
+ dmgtype 
+ ea 
+ eaxenvir 
+ extstate 
+ eyesight 
+ faction 
+ fireball 
+ gender 
+ general 
+ gtimes 
+ hand 
+ happy 
+ hotkey 
+ instant 
+ internal 
+ invitem 
+ itemcat 
+ itemflag 
+ jourtype 
+ killstat 
+ kit 
+ magespec 
+ mapnotes 
+ mflags 
+ missile 
+ modal 
+ movval 
+ music 
+ nodecode 
+ npc 
+ object 
+ order 
+ portal 
+ projectl 
+ race 
+ reaction 
+ scrlev 
+ scroll 
+ seq 
+ shoutids 
+ slots 
+ sndslot 
+ songflag 
+ songlist 
+ songs 
+ soundoff 
+ specific 
+ spell 
+ splstate 
+ state 
+ statmod 
+ stats 
+ svtriobj 
+ takeitm 
+ team 
+ time 
+ timeoday 
+ trigger 
+ weather 
+ wmpflag 
+ wprof 
+ Edit this page

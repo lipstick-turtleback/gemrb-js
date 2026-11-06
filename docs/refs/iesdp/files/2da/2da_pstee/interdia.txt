@@ -1,0 +1,29 @@
+PST:EE 2DA Files : interdia.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ interdia.2da
+This file is used to assign dialogue files to PNPCs in game . The dialogues consist of interactions with main character or between party members.
+The first column indicates the name of NPC (death variable).
+The second one assigns the DLG file with needed dialogues.
+In PSTEE we have:
+2DA V1.0
+NONE
+ FILE
+ANNAH BANNAH
+DAKKON NONE
+GRACE BGRACE
+IGNUS NONE
+MORTE BMORTE
+NORDOM BNORDOM
+VHAILOR BVHAILOR
+ Edit this page

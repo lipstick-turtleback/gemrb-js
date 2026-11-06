@@ -1,0 +1,9 @@
+Offset | Size (data type) | Description
+0x0000 | 4 (char array) | Signature ('SAV ')
+0x0004 | 4 (char array) | Version ('V1.0')
+Offset | Size (data type) | Description
+0x0000 | 4 (dword) | Length of filename
+0x0004 | variable (ASCIIZ char array) | Filename (length specified by previous field)
+sizeof(filename)+0x0004 | 4 (dword) | Uncompressed data length
+sizeof(filename)+0x0008 | 4 (dword) | Compressed data length
+sizeof(filename)+0x000c | variable (raw data) | Compressed data (length in bytes specified by previous field)

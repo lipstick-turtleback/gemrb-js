@@ -1,0 +1,29 @@
+BG2: ToB Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG2: ToB Identifiers 
+IDS V1.0
+0x10000 ACID
+0x20000 COLD
+0x0 CRUSHING
+0x40000 ELECTRICITY
+0x80000 FIRE
+0x100000 PIERCING
+0x200000 POISON
+0x400000 MAGIC
+0x800000 MISSILE
+0x1000000 SLASHING
+0x2000000 MAGICFIRE
+0x4000000 MAGICCOLD
+0x8000000 STUNNING
+ Edit this page

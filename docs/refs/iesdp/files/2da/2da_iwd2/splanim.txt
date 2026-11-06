@@ -1,0 +1,46 @@
+splanim.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ splanim.2da
+ Seems to link summoning spells with the animation appearing when creature are summoned.
+ Not fully researched.
+ Description applies to:
+ adead - Animate Dead
+ adeadl - Animate Dead
+ asumm01 - Animal Summoning
+ asumm02 - Animal Summoning
+ asumm03 - Animal Summoning
+ cdoom - Creeping Doom
+ ceelemm
+ ceelemp
+ ceelemw
+ cfelemp
+ cfelemw
+ cwelemw
+ dsmonst
+ ginsect
+ istalke - Summon Invisible Stalker
+ msumm01 - Summon Monster
+ msumm02 - Summon Monster
+ msumm03 - Summon Monster
+ msumm04 - Summon Monster
+ msumm05 - Summon Monster
+ msumm06 - Summon Monster
+ msumm07 - Summon Monster
+ msummom
+ shades
+ slizard
+ smonste
+ sshadow
+ strolls 
+ Edit this page

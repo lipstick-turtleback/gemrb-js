@@ -1,0 +1,38 @@
+IWD: TotL Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD: TotL Identifiers 
+Relates to offset 0x270 in the .cre file format.
+10
+ 1 INANIMATE 
+rngsta01.cre - Sun Statue (Temple of Aumanator)
+ 2 PC 
+Player Character, ie. directly controlled by the Player (set for players when they join the party)
+ 3 FAMILIAR 
+E31.cre, boo.cre 
+4 ALLY
+5 CONTROLLED
+6 CHARMED
+28 GOODBUTRED
+29 GOODBUTBLUE
+30 GOODCUTOFF
+31 NOTGOOD
+126 ANYTHING
+128 NEUTRAL
+198 NOTNEUTRAL
+199 NOTEVIL
+200 EVILCUTOFF
+201 EVILBUTGREEN
+202 EVILBUTBLUE
+255 ENEMY
+ Edit this page

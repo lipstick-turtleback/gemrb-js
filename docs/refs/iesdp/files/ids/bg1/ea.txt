@@ -1,0 +1,30 @@
+BG1: TotS Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG1: TotS Identifiers 
+10
+1 INANIMATE
+2 PC
+3 FAMILIAR
+4 ALLY
+5 CONTROLLED
+6 CHARMED
+30 GOODCUTOFF
+31 NOTGOOD
+126 ANYTHING
+128 NEUTRAL
+198 NOTNEUTRAL
+199 NOTEVIL
+200 EVILCUTOFF
+255 ENEMY
+ Edit this page

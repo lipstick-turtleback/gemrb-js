@@ -1,0 +1,24 @@
+IWD2: Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2: Identifiers 
+8
+0 INSTANT
+1 SLOW
+2 STANDARD
+3 FAST
+4 VERY_FAST
+5 VERY_VERY_FAST
+6 SUPA_FAST
+10 FASTEST
+ Edit this page

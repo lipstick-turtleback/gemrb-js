@@ -1,0 +1,33 @@
+BG1: TotS Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG1: TotS Identifiers 
+This is the original, incorrect align.ids file provided with the game. An updated version can be found here .
+15
+0x0 NONE
+0x11 LAWFUL_GOOD
+0x12 LAWFUL_NEUTRAL
+0x14 LAWFUL_EVIL
+0x21 NEUTRAL_GOOD
+0x22 NEUTRAL
+0x24 NEUTRAL_EVIL
+0x41 CHAOTIC_GOOD
+0x42 CHAOTIC_NEUTRAL
+0x44 CHAOTIC_EVIL
+0x1 MASK_GOOD
+0x2 MASK_GENEUTRAL
+0x3 MASK_EVIL
+0x10 MASK_LAWFUL
+0x20 MASK_LCNEUTRAL
+0x30 MASK_CHAOTIC
+ Edit this page

@@ -1,0 +1,25 @@
+PST:EE 2DA Files : bountychnc.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ bntychnc.2da
+This file is unused in PSTEE.
+In PSTEE we have:
+2DA V1.0
+0
+ VALUE
+0 100
+1 100
+2 100
+3 75
+4 50
+ Edit this page

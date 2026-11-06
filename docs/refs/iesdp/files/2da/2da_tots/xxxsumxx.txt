@@ -1,0 +1,31 @@
+xxxsumxx.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ xxxsumxx.2da
+Used by the Monster Summoning effect (#127), specified by the second parameter.
+The first column is an identifer.
+The second column contains the filename of cre files. These are the creatures that can be summoned by the spell referencing this 2da.
+In BG1 TotS we have:
+2DA V1.0
+0
+ RESREF 
+1 wolfsu 
+2 dogwisu 
+3 dogwasu 
+Description applies to:
+ anisum01.2da - Animal Summoning I
+ anisum02.2da - Animal Summoning II
+ monsum1.2da - Monster Summoning I
+ monsum2.2da - Monster Summoning II
+ monsum3.2da - Monster Summoning III
+ Edit this page

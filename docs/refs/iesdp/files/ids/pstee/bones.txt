@@ -1,0 +1,29 @@
+PSTEE Identifiers : bones.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ bones.ids 
+Referenced by the Damage() and PermanentStatChange() actions.
+Values are interpreted as follows: The first (lowest) hexadecimal digit defines the fixed part of the value. The second and third digit defines the dice size. The fourth and higher digits define the number of dice. For instance, 0x1d8+2 is represented by 0x1082 .
+11
+0x1640 1D100
+0x1320 1D50
+0x1140 1D20
+0x10C0 1D12
+0x10A0 1D10
+0x10A5 1D10PLUS5
+0X1080 1D8
+0X1060 1D6
+0X1061 1D6PLUS1
+0X1040 1D4
+0X1020 1D2
+ Edit this page

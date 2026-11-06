@@ -1,0 +1,106 @@
+BG1: TotS 2da file list 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG1: TotS 2da file list
+ A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+ abclasrq 
+ abdcdsrq 
+ abdcscrq 
+ abracead 
+ abracerq 
+ alignmnt 
+ anisum01 
+ anisum02 
+ arealink 
+ backstab 
+ bntychnc 
+ cachvald 
+ chaptxtx 
+ charsnd 
+ chrmodst 
+ clasweap 
+ csound 
+ death 
+ dexmod 
+ donarumr 
+ drmtxtx 
+ efftext 
+ fatigmod 
+ happy 
+ hpconbon 
+ hpxxx 
+ interact 
+ interdia 
+ intmod 
+ intoxcon 
+ intoxmod 
+ isloff 
+ islon 
+ itemexcl 
+ layhands 
+ lore 
+ lorebon 
+ mastarea 
+ monsum1 
+ monsum2 
+ monsum3 
+ months 
+ movidesc 
+ mxsplxxx 
+ npclevel 
+ pdialog 
+ portrait 
+ profs 
+ profsmax 
+ raisdead 
+ repmodst 
+ repstart 
+ reptxt 
+ reputati 
+ rmodchr 
+ rmodrep 
+ rndequip 
+ rndmagic 
+ rndscrol 
+ rndtreas 
+ savecndh 
+ savecng 
+ saveprs 
+ saverog 
+ savewar 
+ savewiz 
+ scrpdesc 
+ skillbrd 
+ skilldex 
+ skillrac 
+ skillrng 
+ sndchann 
+ speldesc 
+ spells 
+ sprklclr 
+ startare 
+ startpos 
+ statdesc 
+ strmod 
+ strmodex 
+ strtgold 
+ thac0 
+ tooltip 
+ toscend 
+ toscst 
+ wspatck 
+ wspecial 
+ xpcap 
+ xplevel 
+ years 
+ Edit this page

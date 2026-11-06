@@ -1,0 +1,45 @@
+BG(2):EE 2DA Files : npclevel.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ npclevel.2da
+This file defines PNPC level when they are met first time by PC.
+The first column is filled by NPCs death variables names.
+The first row is filled by PC's level in the moment of encountering NPC.
+On the crossing of these two there are names of CRE files that are used for given NPC for given level of PC.
+NB. This files is used in the ToB portion of the game.
+In BG2EE we have:
+2DA V1.0
+****
+ 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40
+Minsc Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7 Minsc7
+Jaheira Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7 Jaheir7
+Edwin Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7 Edwin7
+Viconia **** Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6 Viconi6
+Imoen Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10 Imoen10
+Yoshimo Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7 Yoshi7
+Valygar Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8 Valyg8
+Nalia Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8 Nalia8
+Mazzy Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8 Mazzy8
+Korgan Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8 Korgan8
+Keldorn Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8 Keldor8
+Jan Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8 Jan8
+HaerDalis Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10 Haer10
+Cernd Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10 Cernd10
+Anomen Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 Anomen6 
+Aerie Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6 Aerie6
+Imoen2 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211 Imoen211
+RASAAD RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8 RASAAD8
+WILSON WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 WILSON9 
+DORN DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8 DORN8
+NEERA NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8 NEERA8
+ Edit this page

@@ -1,0 +1,123 @@
+BG(2)EE Identifiers : songlist.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the SetMusic() action.
+IDS V1.0
+0 G3Blank
+1 Area0011
+2 Area0012
+3 Area0013
+4 Area0015
+5 Area0020
+6 Area0021
+7 Area0202
+8 Area0204
+9 Area0300
+10 Area0313
+11 Area0400
+12 Area0404
+13 Area0410
+14 Area0414
+15 Area0500
+16 Area0512
+17 Area0516
+18 Area0602
+19 Area0700
+20 Area0900
+21 Area1100
+22 Area1200
+23 Area1201
+24 Area1300
+25 Area1304
+26 Area1400
+27 Area1500
+28 Area1600
+29 Area1900
+30 Area2000
+31 Area2100
+32 Area2300
+33 BG2Theme
+34 Aerie
+35 Anomen
+36 Jaheira
+37 Kalah
+38 Khalid
+39 ShadowThief
+40 Viconia
+41 Tavern1
+42 Tavern2
+43 Tavern3
+44 Tavern4
+45 Area0400n
+46 BC1
+47 BC2
+48 BD1
+49 BD2
+50 BD3
+51 BF1
+52 BF2
+53 BJR
+54 BM1
+55 BM2
+56 BP1
+57 BP2
+58 BRD
+59 BSD
+60 BST
+61 Area0406
+62 Harp_V2
+63 Harp_V6
+64 Area1602
+65 Area2202
+66 Tavern5
+67 Tavern6
+68 Dream1
+69 Dream2
+70 Mb
+71 Mx4000
+72 Mx4500
+73 Mx5000
+74 Mx5200
+75 Mx5500
+76 Mx6000
+77 Mx6100
+78 Mx6200
+79 MxMelis
+80 Vb
+81 ThemeT
+82 Cred
+83 NPC
+84 Neera1
+85 Neera2
+86 Dorn1
+87 Dorn2
+88 Neera
+89 Rasaad
+90 Hexxat
+91 OH4000
+92 OH4101
+93 OH4220
+94 OH5100
+95 OH5200
+96 OH6100
+97 OH6200
+98 OH7000
+99 OH7100
+100 OH7200
+101 OH7300
+102 BPC1
+103 BPC2
+104 BPC3
+105 BPSTG
+ Edit this page

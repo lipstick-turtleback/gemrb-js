@@ -1,0 +1,21 @@
+skillpts.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ skillpts.2da
+This file sets the number of skill points available at each level for each class (the column). It does not set the intelligence bonus.
+In IWD2 we have:
+2DA V1.0
+0
+ BBN BRD CLR DRD FTR MNK PAL RGR ROG SOR WIZ
+1 2 2 1 2 1 2 1 2 4 1 1
+ Edit this page

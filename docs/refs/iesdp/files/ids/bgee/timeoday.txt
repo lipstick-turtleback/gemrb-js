@@ -1,0 +1,21 @@
+BG(2)EE Identifiers : timeoday.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the TimeOfDay() trigger.
+15
+0 DAY
+1 DUSK
+2 NIGHT
+3 MORNING
+ Edit this page

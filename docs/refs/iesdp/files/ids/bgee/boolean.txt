@@ -1,0 +1,44 @@
+BG(2)EE Identifiers : boolean.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the following script triggers:
+ HasItemType() 
+ OpenState() 
+ HasItemCategory() 
+ SecretDoorDetected() 
+For use with the following script actions:
+ SetInterrupt() 
+ StartCutSceneEx() 
+ ChangeTileState() 
+ TriggerActivation() 
+ DialogInterrupt() , DialogueInterrupt() 
+ RestPartyEx() 
+ ContainerEnable() 
+ BanterBlockFlag() 
+ AmbientActivate() 
+ StateOverrideFlag() 
+ SoundActivate() 
+ SetCutSceneLite() , SetCursorState() 
+ ResetMorale() 
+ SetNoWaitX() 
+ AddXPWorthOnce() 
+ SetCutSceneBreakable() 
+ SetItemFlags() 
+ DisableAI() 
+ ContinueGame() 
+ ZoomLock() 
+5
+0 FALSE
+1 TRUE
+ Edit this page

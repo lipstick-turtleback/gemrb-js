@@ -1,0 +1,88 @@
+BG(2)EE Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+ A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+ action 
+ actsleep 
+ align 
+ alignmen 
+ animate 
+ anisnd 
+ areaflag 
+ areatype 
+ ascrlev 
+ astyles 
+ bits 
+ boolean 
+ button 
+ chase 
+ class 
+ classcat 
+ clownclr 
+ damages 
+ difflev 
+ dir 
+ dmgtype 
+ ea 
+ extstate 
+ fireball 
+ gender 
+ general 
+ gtimes 
+ hand 
+ happy 
+ hotkey 
+ instant 
+ invitem 
+ itemcat 
+ itemflag 
+ jourtype 
+ kit 
+ mapnotes 
+ mflags 
+ missile 
+ modal 
+moraleai - empty file
+ music 
+ nodecode 
+ npc 
+ object 
+ projectl 
+ race 
+ reaction 
+ scrlev 
+ scroll 
+ seq 
+ shoutids 
+ slots 
+ sndslot 
+ songlist 
+ soundoff 
+ specific 
+ spell 
+ splstate 
+ state 
+ statmod 
+ stats 
+ svtriobj 
+ takeitm 
+ time 
+ timeoday 
+ trigger 
+ vefproj 
+ weather 
+ wmpflag 
+ wprof 
+ xequip 
+ Edit this page

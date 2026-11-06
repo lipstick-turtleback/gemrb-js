@@ -1,0 +1,35 @@
+Appendices 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ Appendices
+ Avatar Naming Schemes 
+ Character Creation 
+ CLUA Console 
+ BG1: TotS || BG2: ToB || BG(2): EE || IWD1: TotL || IWD2 || PST 
+ Colour Gradients 
+ BG2: Monk Fist Data 
+ Tokens 
+ BG1 || BG2 || BG(2): EE || IWD1 || IWD2 
+ Filename Mappings: 
+ Areas 
+ BG1: TotS || BG2: ToB || IWD1: TotL || PST || IWD2 
+ Misc. Abilities 
+ BG2: Kit Abilities || BG2: HLA's 
+ Spells 
+ BG1: TotS || BG2: ToB || PST || IWD: TotL || IWD2 
+ Traps 
+ BG1: TotS || BG2 
+ Misc. 
+ Effect Application Order || Override Folders || Timing Modes || Understanding Timers || Search map colours || Height map explanation || Stealing & Pick Pockets pseudocode || Variables 
+ Glossary 
+ Edit this page

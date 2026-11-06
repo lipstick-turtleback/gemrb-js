@@ -1,0 +1,91 @@
+IWD2 Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2 Identifiers 
+ A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+ action 
+ alignmnt 
+ animate 
+ areadiff 
+ areaflag 
+ attstyl 
+ bardsong 
+ bitmode 
+ boolean 
+ class 
+ class20 
+ classmsk 
+ clownclr 
+ clownrng 
+ clownval 
+ crearfel 
+ damages 
+ diety - empty file
+ diffmode 
+ dir 
+ dlginst 
+ doorflag 
+ ea 
+ eaxenvr 
+ eyesight 
+ faction 
+ feats 
+ gender 
+ general 
+ gtimes 
+ happy 
+ helptype 
+ hotkey 
+ hpflags 
+ instant 
+ kit 
+ magespec 
+ mflags 
+ modal 
+ music 
+ musics 
+ nodecode 
+ npc 
+ object 
+ prefab 
+ proftype 
+ race 
+ reaction 
+ reverb 
+ sceffect 
+ school 
+ scrinst 
+ scrlev 
+ scroll 
+ sectype 
+ sequence 
+ sheffect 
+ skills 
+ slots 
+ soundoff 
+ specific 
+ spell 
+ splcast 
+ splstate 
+ state 
+ statmod 
+ stats 
+ subrace 
+ svtriobj 
+ team 
+ teambit 
+ time 
+ timeoday 
+ trigger 
+ weather 
+ Edit this page

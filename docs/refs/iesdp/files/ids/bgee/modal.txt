@@ -1,0 +1,23 @@
+BG(2)EE Identifiers : modal.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the ModalState() and ModalStateObject() triggers.
+IDS
+0 NONE
+1 BATTLESONG
+2 DETECTTRAPS
+3 STEALTH
+4 TURNUNDEAD
+5 SHAMANDANCE
+ Edit this page

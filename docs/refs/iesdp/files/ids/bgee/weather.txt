@@ -1,0 +1,20 @@
+BG(2)EE Identifiers : weather.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+For use with the Weather() action.
+0 NOWEATHER
+1 RAIN
+2 SNOW
+3 FOG
+ Edit this page

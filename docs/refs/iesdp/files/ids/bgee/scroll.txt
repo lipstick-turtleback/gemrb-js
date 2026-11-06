@@ -1,0 +1,29 @@
+BG(2)EE Identifiers : scroll.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG(2)EE Identifiers 
+8
+0 INSTANT
+1 SLOW
+2 STANDARD
+3 FAST
+4 VERY_FAST
+1 BD_CRAWL
+2 BD_VERY_SLOW
+3 BD_SLOW
+4 BD_NORMAL
+6 BD_WALK
+15 BD_SWIFT
+50 BD_FAST
+150 BD_QUICK
+ Edit this page

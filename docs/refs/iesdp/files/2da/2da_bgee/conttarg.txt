@@ -1,0 +1,27 @@
+BG(2):EE 2DA Files : conttarg.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ conttarg.2da
+This file details the possible targets for contingencies.
+The first column is a numerical identifier.
+The second column is the strref containing the target name.
+The third column is the strref containing the target description.
+The fourth column is a comment, containing the target.
+In BG2EE we have:
+2DA V1.0
+4294967296
+ STRREF DESCRIPTION TARGET 
+1 30992 30993 MYSELF 
+2 30990 30991 LASTHITBY 
+3 30994 30995 NEARESTENEMY 
+ Edit this page

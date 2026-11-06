@@ -1,0 +1,67 @@
+BG2: ToB HLA Files List 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ BG2: ToB HLA Files List 
+ NB.
+ GA_ = Gain Ability - the SPL is given as a castable ability (usually an innate spell).
+ AP_ = Apply Spell - the SPL is cast on the character.
+ Fighter:
+ GA_spcl900 Whirlwind Attack
+ GA_spcl901 Greater Whirlwind Attack
+ GA_spcl902 Deathblow
+ GA_spcl903 Greater Deathblow
+ GA_spcl904 Resist Magic
+ GA_spcl905 Critical Strike
+ GA_spcl906 Power Attack
+ GA_spcl907 Hardiness
+ GA_spcl908 War Cry
+ GA_spcl909 Smite
+ Thief:
+ GA_spcl910 Set Spike Trap
+ GA_spcl911 Set Exploding Trap
+ GA_spcl912 Set Time Trap
+ GA_spcl913 Evasion
+ GA_spcl914 Greater Evasion
+ GA_spcl915 Use Any Item
+ GA_spcl916 Assassination
+ GA_spcl917 Avoid Death
+ GA_spcl918 Alchemy
+ GA_spcl919 Scribe Scrolls
+ Bard:
+ GA_spcl920 Enhanced Bard Song
+ GA_spcl921 Magic Flute
+ Ranger:
+ GA_spcl922 Tracking
+ GA_spcl923 Summon Deva
+ Mage:
+ GA_spwi920 Energy Blades
+ GA_spwi921 Improved Alacrity
+ GA_spwi922 Dragon's Breath
+ GA_spwi923 Summon Planetar
+ AP_spcl928 Extra Level 6 Spell
+ AP_spcl929 Extra Level 7 Spell
+ AP_spcl930 Extra Level 8 Spell
+ Cleric:
+ GA_sppr721 Energy Blades
+ GA_sppr722 Storm of Vengeance
+ GA_sppr723 Elemental Summoning
+ GA_sppr724 Greater Elemental Summoning
+ GA_sppr725 Globe of Blades
+ GA_sppr726 Summon Deva
+ GA_sppr727 Summon Fallen Deva
+ GA_sppr728 Implosion
+ GA_sppr729 Mass Raise Dead
+ GA_sppr730 Aura of Flaming Death
+ GA_sppr731 Fire Elemental Transformation
+ GA_sppr732 Earth Elemental Transformation
+ Edit this page

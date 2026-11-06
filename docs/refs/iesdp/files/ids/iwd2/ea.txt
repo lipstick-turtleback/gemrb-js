@@ -1,0 +1,34 @@
+IWD2: Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2: Identifiers 
+10
+0 ALL
+1 INANIMATE
+2 PC
+3 FAMILIAR
+4 ALLY
+5 CONTROLLED
+6 CHARMED
+20 ENEMY_OF_EVIL
+30 GOODCUTOFF
+31 NOTGOOD
+126 ANYTHING
+128 NEUTRAL
+198 NOTNEUTRAL
+199 NOTEVIL
+200 EVILCUTOFF
+253 ARENA_PC
+254 CHARMED_PC
+255 ENEMY
+ Edit this page

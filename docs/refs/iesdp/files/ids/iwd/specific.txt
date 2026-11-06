@@ -1,0 +1,33 @@
+IWD: TotL Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD: TotL Identifiers 
+Relates to offset 0x273 in the .cre file format. 
+Used by the Specifics(O:Object*,I:Specifics*Specific) trigger and the ChangeSpecifics(O:Object*,I:Value*Specific) action.
+The file is extensible, and new entries can be added for example, adding 55 MYSPECIFIC will allow MYSPECIFIC to be used in scripts.
+5
+1 NORMAL
+101 MAGIC
+102 NO_MAGIC
+103 PERSON_1
+104 PERSON_2
+105 PERSON_3
+106 PERSON_4
+107 PERSON_5
+108 PERSON_6
+109 PERSON_7
+110 PERSON_8
+111 PERSON_9
+112 PERSON_10
+113 SQUIRREL
+ Edit this page

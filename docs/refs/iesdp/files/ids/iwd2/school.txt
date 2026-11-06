@@ -1,0 +1,25 @@
+IWD2: Identifiers 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ IWD2: Identifiers 
+9
+1 Abjurer
+2 Conjurer
+3 Diviner
+4 Enchanter
+5 Illusionist
+6 Evoker
+7 Necromancer
+8 Transmuter
+9 Generalist
+ Edit this page

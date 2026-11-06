@@ -1,0 +1,19 @@
+PSTEE Identifiers : statmod.ids 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ statmod.ids 
+For use with the ChangeStat() action.
+2
+1 ADD
+2 SET
+ Edit this page

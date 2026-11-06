@@ -1,0 +1,98 @@
+PST 2da file list 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ PST 2da file list
+ A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
+ abclasrq 
+ abdcdsrq 
+ abdcscrq 
+ abracead 
+ abracerq 
+ alignmnt 
+anisum0* (where * is the number, 01 or 02)
+ arealink 
+ backstab 
+ bntychnc 
+ cachvald 
+ charsnd 
+ chrmodst 
+ clasweap 
+ csound 
+ death 
+ dexmod 
+donarumr
+ drmtxt* 
+ efftext 
+ fatigmod 
+ happy 
+ hpconbon 
+ hpinit 
+ hp*** 
+ interact 
+ interdia 
+ intmod 
+ intoxcon 
+ intoxmod 
+ layhands 
+ lore 
+ lorebon 
+lvl21pls
+ mapname 
+mastarea
+monsum** (where ** is the number)
+ months 
+ movidesc 
+ mxspl*** 
+ (where *** is npc class identifier) 
+ npclevel 
+ pdialog 
+ portrait 
+ profs 
+ profsmax 
+ raisdead 
+repmodst
+ repstart 
+ reptxt 
+ reputati 
+reverb
+ rmodchr 
+ rmodrep 
+rndmagic
+rndscrol
+rndtreas
+save****
+ scrpdesc 
+ skillbrd 
+ skilldex 
+ skillrac 
+ skillrng 
+ sndchann 
+ speldesc 
+spells
+ sprklclr 
+ startare 
+ startpos 
+ statdesc 
+ strmod 
+ strmodex 
+ strtgold 
+ thac0 
+ tooltip 
+wisxpbon
+ wmaplay 
+ wspatck 
+ wspecial 
+ xpcap 
+ xplevel 
+ years 
+ Edit this page

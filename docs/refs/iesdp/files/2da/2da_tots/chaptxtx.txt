@@ -1,0 +1,34 @@
+chaptxtx.2da 
+-->
+ Index &bull; 
+ 2DA &bull; 
+ Effects &bull; 
+ File Formats &bull; 
+ Actions &bull; 
+ Identifiers &bull; 
+ Triggers &bull; 
+ Appendices &bull; 
+ Site Info &bull; 
+ Legal &bull; 
+ Forum 
+ chaptxtx.2da
+This file defines how to show chapter introduction text.
+First name (in our example none) determines BMP reference for chapter screen.
+In BG1 TotS we have (chptxt0.2da):
+2DA V1.0
+NONE
+ 0 1 2 3 4
+SWITCH DEFAULT DEFAULT DEFAULT DEFAULT DEFAULT
+TICKS 100 0 0 0 0
+DEFAULT 16202 15879 15880 15896 15898
+Description applies to:
+chptxt0 
+chptxt1 
+chptxt2 
+chptxt3 
+chptxt4 
+chptxt5 
+chptxt6 
+chptxt7 
+chptxt8 
+ Edit this page
