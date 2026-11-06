@@ -5,15 +5,22 @@
 // headless runs are deterministic and hosts supply the real rules later.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { PATH_MAP_FLAGS } from "@grb/core";
+
 import { STATE_HELPLESS } from "./constants.js";
+import { doStepForActor } from "./movable.js";
 import { Scriptable } from "./scriptable.js";
 
 export class AreaMap {
-	/** @param {{ id?: string, script?: Scriptable, game?: import("./game.js").Game }} [opts] */
-	constructor({ id = "", script = null } = {}) {
+	/** @param {{ id?: string, script?: Scriptable, searchmap?: import("./searchmap.js").Searchmap }} [opts] */
+	constructor({ id = "", script = null, searchmap = null } = {}) {
 		this.id = id;
 		/** area script (ST_AREA); may be absent. */
 		this.script = script;
+		/** nav grid for this area; null until the host attaches it (searchmap.js). */
+		this.searchmap = searchmap;
+		/** exposed so movable.js/tests reference the same constants (@grb/core). */
+		this.searchmapFlags = PATH_MAP_FLAGS;
 		/** @type {Scriptable[]} actors, in creation order (GlobalID order). */
 		this.actors = [];
 		/** @type {{ update?: (game: any) => void }[]} */
@@ -37,7 +44,39 @@ export class AreaMap {
 		if (!game) throw new Error("Map.addActor requires the owning Game (GlobalID assignment)");
 		actor.globalId = game.nextGlobalId();
 		this.actors.push(actor);
+		if (actor.movable) actor.movable.stamp(); // GemRB Map::AddActor → BlockSearchMapFor
 		return actor;
+	}
+
+	/**
+	 * GemRB Map::GetBlocked(px, py) — PathMapFlags at a nav pixel.
+	 */
+	blockedFlagsAt(px, py) {
+		if (!this.searchmap) return 0;
+		const { cx, cy } = this.searchmap.cellFromPixels(px, py);
+		return this.searchmap.cellFlags(cx, cy);
+	}
+
+	/** GemRB wall-face query used by the four-corner DoStep probe. */
+	wallFaceAt(px, py, sideWallBit) {
+		return (this.blockedFlagsAt(px, py) & sideWallBit) !== 0;
+	}
+
+	/**
+	 * GemRB Map::GetActor(point, flags): the actor whose circle covers the
+	 * point (radius: GemRB CircleSize2Radius ≈ 12 px per circle unit on the
+	 * 16×12 nav grid — approximation until CIRCLES.2DA templates land).
+	 */
+	blockingActorAt(px, py, self) {
+		for (const a of this.actors) {
+			if (a === self || a.blocksSearchMap === false || a.dead) continue;
+			if (!a.pos) continue;
+			const r = (a.circleSize ?? 1) * 12;
+			const dx = px - a.pos.x;
+			const dy = py - a.pos.y;
+			if (dx * dx + dy * dy <= r * r) return a;
+		}
+		return null;
 	}
 
 	/**
@@ -81,10 +120,10 @@ export class AreaMap {
 		}
 		for (const a of run) {
 			a.fxqueue?.cleanup(); // expire effects first (Map.cpp:424)
-			if (((a.state ?? 0) & STATE_HELPLESS) !== 0) continue; // frozen/stoned/pacified: no scripts
+			if (((a.state ?? 0) & STATE_HELPLESS) !== 0) continue; // frozen/stoned/pacified: no scripts, no movement
 			a.update(ctx); // → TickScripting → script slots
 			a.updateActorState?.(game);
-			// Repath + DoStepForActor (Map.cpp:678) arrive with movement (phase 4).
+			doStepForActor(a, game.gameTime); // DoStepForActor (Map.cpp:678)
 		}
 		for (const a of display) a.animate?.(game);
 		for (const d of this.doors) d.update?.(game);

@@ -1,0 +1,194 @@
+// ScaleDeltas/NormalizeDeltas tables + A* over synthetic searchmaps
+// (docs/engine/specs/movement-pathfinding.md §8).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { PATH_MAP_FLAGS } from "@grb/core";
+import { findPath, normalizeDeltas, scaleDeltas } from "../src/pathfinder.js";
+import { createRng } from "../src/rng.js";
+import { actorFootprintOffsets, circleOffsets, Searchmap } from "../src/searchmap.js";
+
+const { PASSABLE } = PATH_MAP_FLAGS;
+
+/** Build an all-passable w×h map; walls is a list of "x,y" cells. */
+function openMap(width, height, walls = []) {
+	const flags = new Uint8Array(width * height).fill(PASSABLE);
+	for (const c of walls) {
+		const [x, y] = c.split(",").map(Number);
+		flags[y * width + x] = 0;
+	}
+	return new Searchmap({ width, height, flags });
+}
+
+test("ScaleDeltas (PathFinder.cpp:611) table", () => {
+	// straight +x, one tile long, factor 1 → exactly STEP_RADIUS px (2)
+	assert.deepEqual(scaleDeltas(16, 0, 1), [2, 0]);
+	// longer legs stay capped at the step radius per tick
+	assert.deepEqual(scaleDeltas(160, 0, 1), [2, 0]);
+	// diagonal tile step (16,12): measured in tiles ⇒ length √2
+	const [dx, dy] = scaleDeltas(16, 12, 1);
+	assert.ok(Math.abs(dx - 2 / Math.SQRT2) < 1e-9);
+	assert.ok(Math.abs(dy - (2 * (12 / 16)) / Math.SQRT2) < 1e-9);
+	// anisotropy: same px length in x vs y costs different tile lengths
+	const [ex, ey] = scaleDeltas(0, 16, 1);
+	assert.ok(Math.abs(ex) < 1e-12);
+	assert.ok(Math.abs(ey - 16 * (2 / 16 / (16 / 12))) < 1e-9); // q=0.09375 → 1.5px
+	// huge factor: never overshoot the aimed node (scale clamps to 1)
+	assert.deepEqual(scaleDeltas(3, 4, 1000), [3, 4]);
+	// zero delta stays zero (no NaN)
+	assert.deepEqual(scaleDeltas(0, 0, 10), [0, 0]);
+});
+
+test("NormalizeDeltas snaps components out to ±1 px", () => {
+	// 2px/tick steps already integral → unchanged
+	assert.deepEqual(normalizeDeltas(16, 0, 1), [2, 0]);
+	assert.deepEqual(normalizeDeltas(-16, 0, 1), [-2, 0]);
+	assert.deepEqual(normalizeDeltas(0, -16, 1), [0, -2]);
+	// sub-pixel deltas snap outward (P-regulator quantization)
+	assert.deepEqual(normalizeDeltas(16, 12, 0.1), [1, 1]);
+	assert.deepEqual(normalizeDeltas(-0.3, -0.3, 0.5), [-1, -1]);
+	// zero axes don't get nudged
+	assert.deepEqual(normalizeDeltas(16, 0, 0.01), [1, 0]);
+});
+
+test("A*: straight corridor, nodes are adjacent cell centers", () => {
+	const m = openMap(20, 5);
+	const path = findPath(m, { x: 8, y: 30 }, { x: 312, y: 30 }, { circleSize: 1 });
+	assert.ok(path && path.length >= 18);
+	// first node next to the start cell, last node is the goal cell center
+	assert.equal(path[0].x, 24); // cell 1 center
+	assert.equal(path.at(-1).x, 19 * 16 + 8);
+	for (const n of path) assert.equal(n.y, 2 * 12 + 6);
+	for (let i = 1; i < path.length; i++) {
+		assert.equal(Math.abs(path[i].x - path[i - 1].x) <= 16, true);
+	}
+});
+
+test("A*: maze detour around a blocked column", () => {
+	// 10×8 wall at x=5 except a gap at y=6
+	const walls = [];
+	for (let y = 0; y < 8; y++) if (y !== 6) walls.push(`5,${y}`);
+	const m = openMap(10, 8, walls);
+	const path = findPath(m, { x: 16, y: 18 }, { x: 160, y: 6 }, { circleSize: 1 });
+	assert.ok(path, "path exists through the gap");
+	// every visited cell passable — walk back from centers to cells
+	for (const n of path) {
+		const c = m.cellFromPixels(n.x, n.y);
+		assert.ok((m.cellFlags(c.cx, c.cy) & PASSABLE) !== 0, `path hit wall ${c.cx},${c.cy}`);
+		// must cross the wall line only at the gap row
+		if (c.cx === 5) assert.equal(c.cy, 6);
+	}
+});
+
+test("A*: blocked target relocates toward the source; unreachable → null", () => {
+	// Movement spec §4 (GemRB PathFinder.cpp:311-318 AdjustPositionDirected):
+	// "walk to the blocked point" still walks as close as possible, inside a
+	// cone pointing from the goal toward the source — closest candidate wins.
+	const m = openMap(9, 9, ["4,4"]); // goal cell itself walled
+	const p = findPath(m, { x: 8, y: 8 }, { x: 4 * 16 + 8, y: 4 * 12 + 6 }, { circleSize: 1 });
+	assert.ok(p, "blocked goal relocates inside the cone instead of failing");
+	const last = m.cellFromPixels(p.at(-1).x, p.at(-1).y);
+	assert.deepEqual(last, { cx: 4, cy: 3 }, "closest passable neighbor on the source side");
+	// destination unreachable (wall seam between source and goal) → null
+	const seam = Array.from({ length: 9 }, (_, y) => `4,${y}`);
+	const m1 = openMap(9, 9, seam);
+	assert.equal(
+		findPath(m1, { x: 8, y: 8 }, { x: 7 * 16 + 8, y: 4 * 12 + 6 }, { circleSize: 1 }),
+		null,
+	);
+	// start inside a 3×3 wall block → spiral to nearest walkable, still succeeds
+	const walls = [];
+	for (let y = 2; y <= 4; y++) for (let x = 1; x <= 3; x++) walls.push(`${x},${y}`);
+	const m2 = openMap(9, 9, walls);
+	const p2 = findPath(m2, { x: 2 * 16 + 8, y: 3 * 12 + 6 }, { x: 80, y: 30 }, { circleSize: 1 });
+	assert.ok(p2);
+});
+
+test("A*: goalDistance stops short of the target", () => {
+	const m = openMap(20, 5);
+	const p1 = findPath(
+		m,
+		{ x: 8, y: 30 },
+		{ x: 300, y: 30 },
+		{ circleSize: 1, goalDistanceCells: 3 },
+	);
+	const p2 = findPath(m, { x: 8, y: 30 }, { x: 300, y: 30 }, { circleSize: 1 });
+	assert.ok(p1.length < p2.length);
+	const last = p1.at(-1);
+	assert.ok(300 - last.x <= 4 * 16);
+});
+
+test("A*: stamped actors block unless allowActors (approach mode)", () => {
+	const m = openMap(12, 1);
+	m.stampCircle(5, 0, 1, PATH_MAP_FLAGS.NPC, 77); // wall-spanning NPC (circle 1)
+	const blocked = findPath(m, { x: 8, y: 6 }, { x: 180, y: 6 }, { circleSize: 1 });
+	assert.equal(blocked, null, "1-cell-high map fully stamped → no path");
+	const approach = findPath(
+		m,
+		{ x: 8, y: 6 },
+		{ x: 180, y: 6 },
+		{ circleSize: 1, allowActors: true },
+	);
+	assert.ok(approach, "allowActors walks through actors (approaching)");
+	m.clearCircle(5, 0, 1, 77);
+	const free = findPath(m, { x: 8, y: 6 }, { x: 180, y: 6 }, { circleSize: 1 });
+	assert.ok(free, "unstamp restores the corridor");
+});
+
+test("A*: closed door blocks, opening it restores the path (doorBits repainting)", () => {
+	const m = openMap(10, 1);
+	const start = { x: 8, y: 6 };
+	const dest = { x: 9 * 16 + 8, y: 6 };
+	m.setDoorBlocked(5, 0, true); // GemRB Door::SetBlocked → repaint door cells IMPASSABLE
+	assert.equal(findPath(m, start, dest, { circleSize: 1 }), null, "closed door seals the corridor");
+	m.setDoorBlocked(5, 0, false); // SetOpen clears DOOR_IMPASSABLE from base+current
+	assert.ok(findPath(m, start, dest, { circleSize: 1 }), "open door lets the corridor through");
+});
+
+test("Searchmap stamp/unstamp bookkeeping (PathFinder.cpp:668/701)", () => {
+	const m = openMap(4, 4);
+	m.stampCircle(1, 1, 1, PATH_MAP_FLAGS.PC, 1);
+	m.stampCircle(1, 1, 1, PATH_MAP_FLAGS.NPC, 2); // overlapping actors
+	m.clearCircle(1, 1, 1, 1); // remove first actor only
+	const c = m.cellFlags(1, 1);
+	assert.ok(c & PATH_MAP_FLAGS.NPC, "remaining actor still stamped");
+	assert.ok(!(c & PATH_MAP_FLAGS.PC), "removed actor cleared");
+	m.clearCircle(1, 1, 1, 2);
+	assert.equal(m.cellFlags(1, 1), PASSABLE, "back to base terrain");
+});
+
+test("property: A* never steps on blocked cells (random maps, seeded)", () => {
+	const rng = createRng(4242);
+	for (let trial = 0; trial < 40; trial++) {
+		const w = 16;
+		const h = 10;
+		const flags = new Uint8Array(w * h);
+		for (let i = 0; i < flags.length; i++) flags[i] = rng() < 0.35 ? 0 : PASSABLE;
+		const m = new Searchmap({ width: w, height: h, flags });
+		const start = { x: 8, y: 6 };
+		const dest = { x: (w - 1) * 16 + 8, y: (h - 1) * 12 + 6 };
+		const path = findPath(m, start, dest, { circleSize: 1, maxExpansions: 5000 });
+		if (!path) continue;
+		for (const n of path) {
+			const c = m.cellFromPixels(n.x, n.y);
+			assert.ok(m.cellFlags(c.cx, c.cy) & PASSABLE, `trial ${trial}: wall at ${c.cx},${c.cy}`);
+		}
+	}
+});
+
+test("circle footprints: gate uses size-2, stamping uses full size", () => {
+	// PathFinder.cpp:719 — radius size-2: sizes 1 and 2 check the cell alone.
+	assert.deepEqual(circleOffsets(1), [{ dx: 0, dy: 0 }]);
+	assert.deepEqual(circleOffsets(2), [{ dx: 0, dy: 0 }]);
+	const o = circleOffsets(4); // radius 2
+	assert.deepEqual(o.length, actorFootprintOffsets(2).length);
+	assert.ok(o.some(({ dx, dy }) => dx === 2 && dy === 0));
+	assert.ok(!o.some(({ dx, dy }) => dx === 3 && dy === 0));
+	const set = new Set(o.map(({ dx, dy }) => `${dx},${dy}`));
+	for (const { dx, dy } of o) {
+		assert.ok(set.has(`${-dx},${dy}`));
+		assert.ok(set.has(`${dx},${-dy}`));
+	}
+});

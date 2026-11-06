@@ -10,13 +10,17 @@ export {
 	MAX_MAPS_LOADED,
 	MAX_SCRIPTS,
 	STAGGER_TICKS,
+	STATE_CANTMOVE,
 	STATE_HELPLESS,
 	TRIGGER_COUNTDOWN,
 	TYPE,
 } from "./constants.js";
 export { Game } from "./game.js";
 export { AreaMap } from "./map.js";
+export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
+export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
 export { createRng, roll } from "./rng.js";
 export { Scriptable } from "./scriptable.js";
+export { circleOffsets, Searchmap } from "./searchmap.js";
 export { DEFAULT_TICKS_PER_SEC, GlobalTimer, getHour, timeStruct } from "./time.js";
 export { World } from "./world.js";

@@ -40,17 +40,18 @@ DoStepForActor(actor, ticks):
 DoStep(ticks):
   if movementState != Moving: return         # GemRB async states; sync port:
                                              # just "have path / not"
-  if speed == 0: Stop(); return              # movement rate 0
-  walkScale = speed/10 (1.5 when running if IE_RUNNING ok)  # Movable.cpp
-  stepTime  = gamedata->GetStepTime()        # px/tick, from WED/game flags
+  speed = actor->GetSpeed() = 1500 / movementRate   # inverted (Actor.cpp:5343)
+  if speed == 0: hold stance, keep path       # zero speed (Movable.cpp:330)
+  stepTime  = gamedata->GetStepTime()        # BG2 gemrb.ini StepTime = 566
   if stepTime == 0: Stop(); return           # areas without walking anims
   if no path:
       if (ticks % 15) == 0: WalkTo(Destination, requestedGoalDistance)  # retry
       return
-  while stepTime and at-current-node: AdvancePastReachedStep()
+  while at-current-node: AdvancePastReachedStep()   # idx++; frac=0 (new leg);
+                                                    # if path end: finish/Stop
   step = path.currentStep
   dx = step.x - (Pos.x + stepFractionX);  dy = step.y - (Pos.y + stepFractionY)
-  ScaleDeltas(dx, dy, stepTime / walkScale)          # §3
+  ScaleDeltas(dx, dy, stepTime / speed)              # §3
   exact = Pos + frac + (dx,dy);  move = floor(exact) - Pos
   stepFraction = exact - (Pos + move)                # sub-pixel carry
   # collision lookahead along the step:
@@ -73,27 +74,35 @@ DoStep(ticks):
 ```
 
 `Stop()` clears path, sets `IE_ANI_HEAD_TURN`. `RunTo` = WalkTo +
-`IF_RUNNING` (speed ×1.5, running anim). Facing during move comes from
+`IF_RUNNING` — in BG2's rate-mode movement this changes **only the run
+animation/stance** (speed comes from `GetSpeed()` = 1500/rate regardless;
+Movable.cpp:319). Facing during move comes from
 `GetNextFaceCore` on each 8-way direction change.
 
 ## 3. ScaleDeltas — anisotropic speed (PathFinder.cpp:611)
 
 ```
-ScaleDeltas(dx, dy, scale):
-  if scale < 1: dx*=scale; dy*=scale; return     # slow: straight scale
-  if dx == dy: dx *= scale; dy *= scale/1.35      # exact diagonal
-  else:
-    length = hypot(dx/16, dy/12)                  # ⚠ measured in CELLS
-    if length == 0: return                        # no motion — no scale!
-    q = (length + scale - 1) / length             # steps to cover
-    s = min(q * scale, 1);  dx *= s; dy *= s
-  NormalizeDeltas(dx, dy)                         # snap to 8 directions
+ScaleDeltas(dx, dy, factor):                      # master PathFinder.cpp:611
+  STEP_RADIUS = 2.0                               # px, = 1/8 tile along x
+  if dx == 0 and dy == 0: return                  # no motion — no scale!
+  length = hypot(dx/16, dy/12)                    # ⚠ measured in TILES
+  q = (STEP_RADIUS/16) / length                   # = 0.125 / length
+  scale = min(q * factor, 1)                      # never overshoot the node
+  dx *= scale; dy *= scale
 ```
 
-The length is in searchmap cells (`/16`, `/12`) while deltas are pixels —
-a deliberate BG2 artifact (diagonals feel like the grid, not the screen).
-`q*scale` > 1 means the step covers the node in one tick. Port verbatim;
-tests must include sub-pixel frames (`scale < 1`, the BG2 15-tick rate).
+The length is in searchmap tiles (`/16`, `/12`) while deltas are pixels —
+a deliberate BG2 artifact: the navmap is anisotropic, so normalizing in
+tile space keeps the walk _isotropic in ground covered_, not on screen.
+`factor = stepTime / speed` (DoStep, Movable.cpp:397); for BG2 (StepTime
+566, human rate 15 → speed 100) a straight leg scales to 0.7075 → **11.32
+px/tick** (16-px tile ≈ 15 ticks of walking via the fraction carry), and a
+one-tile diagonal scales to exactly 0.5 → (8,6) px/tick. `scale < 1` on
+full legs happens only at extreme rates (`speed > 1132`, e.g. rate 1),
+which is the sub-pixel carry case; on the final short remainder of any leg
+the scale clamps to 1, landing the actor exactly on the node.
+`NormalizeDeltas` (8-way snapping) is only used by GemRB's spell/cone code,
+not DoStep — the port omits it here.
 
 ## 4. A* (PathFinder::FindPath, PathFinder.cpp:970, sync spec)
 
@@ -101,11 +110,16 @@ tests must include sub-pixel frames (`scale < 1`, the BG2 15-tick rate).
   scaled to `circleSize` (creature size 1–10; BG2 PC = circle 4?).
 - Open list = **priority queue** ordered by `f + g/1000` (tie-break
   prefers deeper nodes); closed = hash of cells expanded.
-- Start = `GetNearestMatchingCell(Pos)` (nearest walkable to current
-  cell), end = `GetTargetInPath(dest)` (nearest cell to dest **along the
-  straight line**, so "walk to blocked point" still walks as close as
-  possible) — and the goal test accepts any cell within the caller's
-  `distance` (`goalDistance`, feet→cells) of the destination.
+- Start = nearest passable cell to the actor's current position
+  (`nearestPassable`, Chebyshev spiral), end = `AdjustPositionDirected`
+  (PathFinder.cpp:938): if the goal cell is blocked, relocate it with a
+  **sparse cone** — 5 rays (target→actor direction, ±2 and ±1 steps) at
+  radii `circle-1 … 2·circle-1`, closest-to-original passable candidate —
+  so "walk to a blocked point" still walks as close as possible; the cone
+  applies to wall/door/sidewall blocking only, not actor stamps (passable
+  under the actor approach gate). The goal test accepts any cell within
+  the caller's `distance` (`goalDistanceCells`, feet→cells) of the
+  destination.
 - Neighbors = 8 directions with cost `DIAGONAL=20` diag, `16`/`12`…:
   heuristic = octile in cell units × DIAGONAL.
 - Terrain gate per step: target cell cost must match `searchMapType`
@@ -162,8 +176,11 @@ until the defender moves away. `PersonalDistance` combines the two
   (path to a blocked door stops just outside).
 - stamp/door interaction: actor in a room with closed door → path fails;
   door opens (DOOR_IMPASSABLE cleared) → path found (re-path path).
-- DoStep golden trace: straight 1-px/tick walk, 15-tick sub-pixel walk
-  (fraction carry across ticks), diagonal speed.
-- collision lookahead: two actors converging → both wait, one path
-  re-issued every 15 ticks (assert tick counts).
+- DoStep golden trace: BG2 rate-15 straight walk (11.32 px/tick folded to
+  integer px — 11 then the 5-px clamped finish per 16-px tile), rate-1
+  sub-pixel walk (0.7546 px/tick, fraction carry across ticks), diagonal
+  walk at exactly (8,6) px/tick.
+- collision lookahead: actor walking into a parked actor → held short of
+  it, path re-issued every 15 ticks (assert tick counts); parked actor
+  leaves → walk resumes on the next retry boundary.
 - property: A* never passes an IMPASSABLE/UNREACHABLE cell (random maps).

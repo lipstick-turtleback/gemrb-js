@@ -31,6 +31,9 @@ export const IF_NOINT = 0x8; // Scriptable.cpp:288 — non-interruptible action
 // with the effects/actor port.
 export const STATE_HELPLESS = 0x00000020; // ie_stats.h:92 — no scripts while set
 
+/** Feeble/helpless/sleep/stunned/dead/deactivated — cannot move (ie_stats.h:137). */
+export const STATE_CANTMOVE = 0x180fe9;
+
 /** Scriptable types (Scriptable.h ST_*). */
 export const TYPE = Object.freeze({
 	NONE: 0,
