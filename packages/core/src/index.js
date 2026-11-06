@@ -4,10 +4,16 @@
 
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
+export { Bam, parseBam } from "./formats/bam.js";
 export { openBifArchive } from "./formats/bif.js";
 export { parseIds } from "./formats/ids.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
+export { Mos, parseMos } from "./formats/mos.js";
+export { applyPalette, Palette } from "./formats/palette.js";
+export { encodePng } from "./formats/png.js";
+export { decodeRLEData, findRLEPos } from "./formats/rle.js";
 export { parse2da, queryRow } from "./formats/table-2da.js";
+export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk } from "./formats/tlk.js";
 export { DirectorySource } from "./resources/directory-source.js";
 export { createGameSources } from "./resources/game-sources.js";

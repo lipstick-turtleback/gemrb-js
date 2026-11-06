@@ -29,7 +29,9 @@
  * @typedef {Object} CompressionService
  * @property {(deflateBytes: Uint8Array) => Promise<Uint8Array>} inflate
  *   zlib (RFC 1950) inflate — the format GemRB's zlib compressor plugin uses
- *   for `BIF V1.0` / `BIFCV1.0` archives.
+ *   for `BIF V1.0` / `BIFCV1.0` archives, BAMCV1/MOSCV1 containers, etc.
+ * @property {((bytes: Uint8Array) => Promise<Uint8Array>)?} [deflate]
+ *   zlib deflate — used by the PNG encoder for smaller IDAT chunks.
  */
 
 /**

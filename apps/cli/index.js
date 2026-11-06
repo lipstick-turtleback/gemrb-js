@@ -3,20 +3,48 @@
  * grb — GemRB.js developer CLI.
  *
  *   grb inspect <game-path>
+ *   grb export <game-path> <resref.ext> [out.png] [--frame N]
  *
- * Validates installation discovery and the full resource pipeline against a
- * directory containing a chitin.key (the GemRB demo data works and is a good
- * smoke test; a purchased BG2 install is the real target).
+ * `inspect` validates installation discovery and the full resource pipeline
+ * against a directory containing a chitin.key (the GemRB demo data works and
+ * is a good smoke test; a purchased BG2 install is the real target).
+ * `export` decodes a graphics resource to PNG for visual inspection.
  */
 
-import { createGameSources, EXT_BY_TYPE, extToType, parse2da, parseTlk } from "@grb/core";
+import {
+	createGameSources,
+	EXT_BY_TYPE,
+	encodePng,
+	extToType,
+	parse2da,
+	parseBam,
+	parseMos,
+	parseTis,
+	parseTlk,
+} from "@grb/core";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { NodeFilesystem } from "@grb/platform-node/filesystem";
 
-const [, , command, gamePath] = process.argv;
+const [, , command, ...rest] = process.argv;
 
+if (command === "export") {
+	const [gamePath, resref, ...tail] = rest;
+	if (!gamePath || !resref) {
+		console.error("usage: grb export <game-path> <resref.ext> [out.png] [--frame N]");
+		process.exit(2);
+	}
+	let frame = 0;
+	const out = tail.find((a) => !a.startsWith("--")) ?? null;
+	const fi = rest.indexOf("--frame");
+	if (fi !== -1) frame = Number(rest[fi + 1]);
+	await runExport(gamePath, resref, out, frame);
+	process.exit(0);
+}
+
+const gamePath = rest[0];
 if (command !== "inspect" || !gamePath) {
 	console.error("usage: grb inspect <game-path>");
+	console.error("       grb export <game-path> <resref.ext> [out.png] [--frame N]");
 	process.exit(2);
 }
 
@@ -116,3 +144,68 @@ if (tlkFile) {
 }
 
 console.log("Resource pipeline OK.");
+
+/**
+ * Decode a graphics resource through the game pipeline and write it as PNG.
+ * @param {string} gamePath
+ * @param {string} resref e.g. `btnsqr.bam`, `ar0100.mos`, `ar0100.tis#12`
+ * @param {string | null} outPath
+ * @param {number} frameOrTile Frame (BAM) or tile (TIS) index.
+ */
+async function runExport(gamePath, resref, outPath, frameOrTile) {
+	const filesystem = new NodeFilesystem(gamePath);
+	const { scheduler } = await createGameSources(
+		filesystem,
+		{ gamePath: filesystem.root },
+		{
+			compression: nodeCompression,
+		},
+	);
+
+	let name = resref;
+	let tile = frameOrTile;
+	const hash = name.lastIndexOf("#");
+	if (hash !== -1) {
+		tile = Number(name.slice(hash + 1));
+		name = name.slice(0, hash);
+	}
+	const dot = name.lastIndexOf(".");
+	if (dot <= 0) {
+		console.error("resref must include an extension, e.g. btnsqr.bam");
+		process.exit(1);
+	}
+	const base = name.slice(0, dot);
+	const ext = name.slice(dot + 1).toLowerCase();
+	const type = extToType(ext);
+	const bytes = await scheduler.getBytes(base, type);
+	if (!bytes) {
+		console.error(`${name}: not found in ${filesystem.root}`);
+		process.exit(1);
+	}
+
+	let image;
+	let suffix = "";
+	if (ext === "bam") {
+		const bam = await parseBam({ name, bytes }, { compression: nodeCompression });
+		const f = bam.decodeFrame(tile);
+		image = { width: f.w, height: f.h, rgba: f.rgba };
+		suffix = `_f${tile}`;
+	} else if (ext === "mos") {
+		const mos = await parseMos({ name, bytes }, { compression: nodeCompression });
+		image = mos.decode();
+	} else if (ext === "tis") {
+		const tis = parseTis({ name, bytes });
+		const t = tis.decodeTile(tile);
+		image = { width: t.size, height: t.size, rgba: t.rgba };
+		suffix = `_t${tile}`;
+	} else {
+		console.error(`export: unsupported graphics extension .${ext} (bam, mos, tis)`);
+		process.exit(1);
+	}
+
+	const out = outPath ?? `${base}${suffix}.png`;
+	const png = await encodePng(image, nodeCompression);
+	const { writeFile } = await import("node:fs/promises");
+	await writeFile(out, png);
+	console.log(`${name}: ${image.width}×${image.height} → ${out} (${png.length} bytes)`);
+}
