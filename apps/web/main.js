@@ -2,8 +2,8 @@
 // list areas from mastarea.2da, render each area floor (ARE → WED → TIS)
 // through the same core pipeline the CLI uses, then pan/zoom it.
 //
-// No bundler: every core module is relative-path ESM, served as-is by
-// scripts/serve-web.js. SPDX-License-Identifier: GPL-2.0-or-later
+// Bundled by esbuild: `npm run dev` (watch + live reload) or `npm run build:web`.
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 import { composeAreaView, extToType, parse2da } from "../../packages/core/src/index.js";
 import { createGameSources } from "../../packages/core/src/resources/game-sources.js";
@@ -162,3 +162,10 @@ view.addEventListener("wheel", (e) => {
 el("fit").addEventListener("click", fit);
 view.addEventListener("dblclick", fit);
 window.addEventListener("resize", draw);
+
+// Live reload for the dev server only: scripts/dev-web.js defines __GRB_DEV__
+// as true; production builds define it as false and esbuild folds this away.
+// esbuild's serve exposes an SSE stream at /esbuild emitting "change" events.
+if (typeof __GRB_DEV__ !== "undefined" && __GRB_DEV__) {
+	new EventSource("/esbuild").addEventListener("change", () => location.reload());
+}

@@ -48,12 +48,14 @@ npm install
 npm test                       # all unit tests (node --test)
 npm run check                  # biome lint + format
 node apps/cli/index.js inspect _blobs_/gemrb-master/demo   # inspect the GemRB demo game data
-npm run dev:web                # browser host → http://127.0.0.1:8080/ (esbuild watch + serve)
+npm run dev                    # browser host → http://127.0.0.1:8080/ (esbuild watch + serve)
 ```
 
-`npm run build:web` produces a single `apps/web/dist/main.js` bundle; `dev:web`
-bundles the same way on every change and serves `apps/web` from memory/disk.
-Open it in
+`npm run build:web` produces a single `apps/web/dist/main.js` bundle; `npm run dev`
+bundles the same way on every change (esbuild watch), serves `apps/web` only — the
+repo and `_blobs_` stay out of reach — and reloads the browser via esbuild's
+`/esbuild` SSE endpoint. Game data never crosses HTTP: the page reads your picked
+folder through the File System Access API. Open it in
 Chrome/Edge, click **Open game folder…**, and select an extracted game root —
 the same one `scripts/extract-bg2-demo.sh` publishes (e.g. `_blobs_/bg2-demo/game`).
 Areas are listed from `mastarea.2da`; floor tiles compose via the same

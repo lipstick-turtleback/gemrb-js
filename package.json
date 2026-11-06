@@ -14,9 +14,9 @@
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"inspect": "node apps/cli/index.js inspect",
-		"build:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js",
-		"dev:web": "node scripts/dev-web.js",
-		"watch:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --watch=forever"
+		"build:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --define:__GRB_DEV__=false",
+		"dev": "node scripts/dev-web.js",
+		"watch:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --define:__GRB_DEV__=false --watch=forever"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",
