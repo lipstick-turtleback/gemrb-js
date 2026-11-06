@@ -47,3 +47,16 @@ node apps/cli/index.js inspect _blobs_/gemrb-master/demo   # inspect the GemRB d
 
 To point it at a real (purchased) BG2 installation, pass its directory — never
 commit game data to this repository.
+
+## Test data locations (local only, never committed)
+
+- `_blobs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures
+  are copied from here into `packages/core/test/fixtures/gemrb-demo/`).
+- `_blobs_/bg2-demo` — a real BG2 demo disc installation used to exercise the
+  loaders against shipped data: `extracted/hd0_cab/Chitin.key`, BIF archives
+  in `extracted/hd0_data/`, loose overrides in `extracted/hd0_override/`,
+  plus `CD2/data/*.bif` and `Extra/override/` straight off the disc. Diff
+  runs use these files locally; their bytes must stay out of git. The ISO
+  source (`_blobs_/Computer_Gaming_World_CD_...iso`) and the full
+  `7zz`/`unshield` extraction recipe live in
+  [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md).
