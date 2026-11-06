@@ -10,10 +10,10 @@ The new engine should share 100% of its game simulation and file-format code bet
 
 I recommend:
 
-- JavaScript ES modules + JSDoc, without TypeScript compilation.
+- JavaScript ES modules + JSDoc as the default; TypeScript is allowed only where it genuinely helps (host/app shells with typed IPC boundaries), kept minimal — basic types only, no generics-heavy type gymnastics. Engine core stays plain JS + JSDoc.
 - Zero mandatory third-party runtime dependencies in the engine core.
 - Canvas2D first, WebGL2 later, using a renderer abstraction from day one.
-- Node.js as the development and test runtime, with browsers as an equally important deployment target.
+- Browser-first: the engine must run in the browser; Node.js is the development and test runtime. Desktop is deferred and will later wrap the same web build with minimal engine changes (Electrobun is the current candidate — decide when the web build works, not before).
 - GemRB as the behavioral oracle, not a codebase to translate mechanically.
 - Original BG2 only for the initial release, postponing BG1, IWD, PST, and Enhanced Edition compatibility.
 
@@ -483,7 +483,7 @@ Start with an internal JSON or structured binary snapshot format for development
 
 Keep internal snapshots and Infinity Engine save files as distinct formats. A convenient internal save format is not a substitute for compatible `.GAM`, `.SAV`, and related resource serialization.
 
-Desktop and browser packaging come last, once the shared engine passes the same functional tests in both environments.
+Browser packaging comes first — a game that runs in the browser from a directory-picked game folder is the milestone. Desktop packaging (Electrobun or similar thin webview wrapper) is explored only afterwards, and must be achievable without engine changes; keep platform APIs behind the adapter boundary so this stays cheap.
 
 ## 8. Test strategy — the most important part of the project
 
