@@ -14,6 +14,7 @@ import { parseAre, parseAreEntities, parseBcs, parseCre, TYPE_BY_EXT } from "@gr
 
 import { TYPE } from "./constants.js";
 import { AreaMap } from "./map.js";
+import { Movable } from "./movable.js";
 import { CompiledScript } from "./script-runner.js";
 import { Scriptable } from "./scriptable.js";
 
@@ -117,6 +118,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 				scripted++;
 			}
 		}
+		// Every ARE actor walks: GemRB creates them as movable (the CRE
+		// immobile flag is not yet parsed — movement spec §3).
+		actor.movable = new Movable({ actor, map });
 		map.addActor(actor, game);
 	}
 

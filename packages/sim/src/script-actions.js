@@ -57,6 +57,21 @@ export function registerCoreActions(registry) {
 	});
 	// GameScript.cpp Deactivate(): the target script leaves the scheduler;
 	// no object arg means "myself", which is how area scripts switch off.
+	// GameScript.cpp MoveToObject(O): walk to the target; the action holds
+	// until the walk ends. GemRB bumps its way into contact; our collision
+	// model holds short and retries (movement spec §8), so being held by the
+	// target itself is the ported equivalent of arrival — stop and drain.
+	registerAction(registry, "MoveToObject", ({ action, owner, world }) => {
+		const mv = owner.movable;
+		const target = world.resolveObject?.(action.object ?? null, owner);
+		if (!mv || !target) return "done"; // GemRB R_ERROR ends the action too
+		if (!mv.hasPath && !mv.inMove && !mv.walkTo({ x: target.x, y: target.y })) return "done";
+		if (mv.blockedBy === target) {
+			mv.stop();
+			return "done";
+		}
+		return mv.inMove ? undefined : "done";
+	});
 	// GameScript.cpp IncrementGlobal(S,S,I): adds, creating from 0.
 	registerAction(registry, "IncrementGlobal", ({ action, world }) => {
 		const current = world.getVariable?.(action.str0, action.str1) ?? 0;

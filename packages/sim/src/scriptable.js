@@ -24,6 +24,10 @@ export class Scriptable {
 	 *   it fixes the stagger phase and therefore the tick trace.
 	 */
 	constructor({ type = TYPE.NONE, globalId = 0, scriptName = "" } = {}) {
+		/** GemRB Pos: the single source of truth for position;
+		 * .x/.y below are views so scripts, ARE boot data and movable.js
+		 * never drift. */
+		this.pos = { x: 0, y: 0 };
 		this.type = type;
 		this.globalId = globalId;
 		this.scriptName = scriptName;
@@ -76,6 +80,24 @@ export class Scriptable {
 	 * @param {object} [ctx] passed through to script slots
 	 * @returns {boolean} whether scripts ran this tick
 	 */
+	// .x/.y views over pos — GemRB code paths address Pos.x/Pos.y
+	// interchangeably (Actor.h), and both ARE boot and scripts use them.
+	get x() {
+		return this.pos.x;
+	}
+
+	set x(v) {
+		this.pos.x = v;
+	}
+
+	get y() {
+		return this.pos.y;
+	}
+
+	set y(v) {
+		this.pos.y = v;
+	}
+
 	update(ctx = {}) {
 		// ScriptScheduler::Remove equivalent: a scriptable turned off by
 		// Deactivate() (GameScript.cpp) no longer runs actions or scripts.

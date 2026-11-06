@@ -194,6 +194,7 @@ const BATCH_TRIG_IDS = [
 	"0x4035 GlobalLT(S:NAME*,S:AREA*,I:VALUE*)",
 ].join("\n");
 const BATCH_ACT_IDS = [
+	"22 MoveToObject(O:OBJECT*)",
 	"36 Continue()",
 	"63 Wait(I:SECS*)",
 	"106 Shout(I:ID*)",
@@ -337,4 +338,49 @@ test("Class and Range read the actor's CRE class and map positions", () => {
 	const tooFar = { ...near, int0: 4 };
 	assert.equal(evaluateTrigger(near, self, game), 1);
 	assert.equal(evaluateTrigger(tooFar, self, game), 0);
+});
+
+test("MoveToObject walks toward the actor and drains when held by it", async () => {
+	const { PATH_MAP_FLAGS } = await import("@grb/core");
+	const { Movable, Searchmap } = await import("@grb/sim");
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const grid = new Searchmap({
+		width: 12,
+		height: 1,
+		flags: new Uint8Array(12).fill(PATH_MAP_FLAGS.PASSABLE),
+	});
+	const map = new AreaMap({ id: "corridor", searchmap: grid });
+	game.addMap(map);
+	const walkable = (x) => {
+		const a = new Scriptable({ type: 1 });
+		a.pos = { x, y: 6 };
+		a.movementRate = 15;
+		a.circleSize = 1;
+		a.movable = new Movable({ actor: a, map });
+		return a;
+	};
+	const owner = walkable(8); // cell (0,0), walks east
+	map.addActor(owner, game);
+	owner.movable.stamp();
+	const target = walkable(152); // cell (9,0), parked
+	map.addActor(target, game);
+	target.movable.stamp();
+
+	owner.queueActions([ac(22, { object: { fields: [target.globalId] } })], game);
+	let heldTicks = 0;
+	for (let t = 0; t < 40; t++) {
+		game.advanceTicks(1);
+		owner.update({ world: game });
+		if (owner.movable.inMove) heldTicks++;
+	}
+	assert.ok(owner.x > 8, `A must have walked toward B, ended at x=${owner.x}`);
+	assert.ok(owner.x <= 152 - 60, "collision hold stops short (movable golden cadence)");
+	assert.ok(heldTicks > 2, "the walk held the action queue for several ticks");
+	assert.equal(owner.movable.inMove, false, "held-by-target stops the walk (no ping-pong)");
+	assert.equal(owner.actionQueue.length, 0);
+	assert.equal(owner.currentAction, null, "held by target drains the action");
 });

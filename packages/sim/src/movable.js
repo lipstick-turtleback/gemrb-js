@@ -46,6 +46,8 @@ export class Movable {
 		this.stepFractionX = 0;
 		this.stepFractionY = 0;
 		this.pathAbandoned = false;
+		/** last actor that stopped the probe (MoveToObject arrival check) */
+		this.blockedBy = null;
 		this.lastTickStep = -1;
 		this.inMove = false;
 	}
@@ -73,6 +75,12 @@ export class Movable {
 	 * @param {number} [goalDistancePx] stop within this many px of dest
 	 */
 	walkTo(dest, goalDistancePx = 0) {
+		if (!this.map.searchmap) {
+			// pathfinding needs the nav grid (movement spec §4); GemRB walks
+			// freely in gridless areas — not modeled yet.
+			this.pathAbandoned = true;
+			return false;
+		}
 		const goalDistanceCells = Math.round(goalDistancePx / PX_PER_FOOT_Y);
 		const path = findPath(this.map.searchmap, this.actor.pos, dest, {
 			circleSize: this.actor.circleSize ?? 1,
@@ -93,10 +101,13 @@ export class Movable {
 		return true;
 	}
 
-	/** GemRB Stop(): clears path, resets walk stance (actor layer decides). */
+	/** GemRB Stop(): clears path and destination (ResetDestination) — a
+	 * cancelled walk must not be resurrected by the retry window. */
 	stop() {
 		this.clearPath();
 		this.inMove = false;
+		this.destination = null;
+		this.requestedGoalDistance = 0;
 	}
 
 	clearPath() {
@@ -110,6 +121,7 @@ export class Movable {
 	 */
 	doStep(ticks) {
 		const a = this.actor;
+		this.blockedBy = null;
 		if (a.immobile || !this.hasPath) {
 			// pathless window: re-issue the lost walk every PATH_RETRY_TICKS
 			// (our documented stand-in for GemRB's scheduler retry; see header)
@@ -207,7 +219,10 @@ export class Movable {
 		}
 		for (let r = radius; r > 0; r--) {
 			const other = this.map.blockingActorAt(a.pos.x + dx * r, a.pos.y + dy * r, a);
-			if (other && other.blocksSearchMap !== false && a.blocksSearchMap !== false) return true;
+			if (other && other.blocksSearchMap !== false && a.blocksSearchMap !== false) {
+				this.blockedBy = other;
+				return true;
+			}
 		}
 		return false;
 	}
@@ -230,6 +245,7 @@ export class Movable {
 	}
 
 	stamp() {
+		if (!this.map.searchmap) return; // no nav grid (host hasn't attached one)
 		const a = this.actor;
 		const { cx, cy } = this.map.searchmap.cellFromPixels(a.pos.x, a.pos.y);
 		this.map.searchmap.stampCircle(
@@ -242,6 +258,7 @@ export class Movable {
 	}
 
 	unstamp() {
+		if (!this.map.searchmap) return;
 		const a = this.actor;
 		const { cx, cy } = this.map.searchmap.cellFromPixels(a.oldPos ?? a.pos);
 		this.map.searchmap.clearCircle(cx, cy, a.circleSize ?? 1, a.globalId);
