@@ -13,6 +13,16 @@ export {
 } from "./formats/are.js";
 export { serializeAre } from "./formats/are-writer.js";
 export { Bam, parseBam } from "./formats/bam.js";
+export {
+	Action,
+	Condition,
+	NEXT_TRIGGER_OBJECT_ID,
+	parseBcs,
+	Response,
+	ResponseBlock,
+	ScriptObject,
+	Trigger,
+} from "./formats/bcs.js";
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
 export {
