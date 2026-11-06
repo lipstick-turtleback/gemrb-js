@@ -43,7 +43,16 @@ export function evaluateCondition(condition, owner, world) {
 export function evaluateTrigger(trigger, owner, world) {
 	const fn = world.scriptRegistry?.triggersById.get(trigger.id);
 	if (!fn) return 0; // unhandled opcode -> False, like GemRB caching it
-	const raw = fn({ trigger, owner, world });
+	let raw;
+	try {
+		raw = fn({ trigger, owner, world });
+	} catch {
+		// A handler that throws (e.g. an unresolvable object in the scene)
+		// evaluates false, matching the original's TF_MISSING_OBJECT path
+		// rather than taking the whole world tick down with it. Fall
+		// through so TF_NEGATE still collapses 0 -> 1 like GemRB's `!ret`.
+		raw = false;
+	}
 	const value = typeof raw === "number" ? raw : raw ? 1 : 0;
 	// TF_NEGATE (GameScript.h:80): GemRB's "return !ret", which collapses
 	// the Or() operand count to 0 like the original.

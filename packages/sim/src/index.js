@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export { bootArea } from "./area-boot.js";
 export {
 	COMBAT_COUNTER,
 	IDLE_TICKS_THRESHOLD,

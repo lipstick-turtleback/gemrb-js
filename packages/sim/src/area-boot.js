@@ -1,0 +1,117 @@
+// Area boot port: the data half of Game::LoadArea (Game.cpp) without
+// visuals — ARE entities become Scriptables, ARE/CRE script resrefs become
+// CompiledScript slots. The host supplies a scheduler (KEY + override) and
+// a Game already carrying scriptRegistry; the resulting AreaMap is
+// tickable by game.worldTick() immediately.
+//
+// Script slots follow the ARE ACTR order (scrlev.ids): 0 override,
+// 1 general, 2 class, 3 race, 4 default, 5 specifics. Empty ARE slots fall
+// back to the CRE's own list (order: override, class, race, general,
+// default — GemRB GameScript::AddScripts order), so area overrides win.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { parseAre, parseAreEntities, parseBcs, parseCre, TYPE_BY_EXT } from "@grb/core";
+
+import { TYPE } from "./constants.js";
+import { AreaMap } from "./map.js";
+import { CompiledScript } from "./script-runner.js";
+import { Scriptable } from "./scriptable.js";
+
+/** ARE ACTR slot name → position in the CRE script list (0x248). */
+const CRE_INDEX_BY_SLOT = { override: 0, class: 1, race: 2, general: 3, default: 4 };
+const ACTR_SLOTS = ["override", "general", "class", "race", "default", "specifics"];
+
+function isRealResRef(ref) {
+	return typeof ref === "string" && ref !== "" && ref !== "0";
+}
+
+/**
+ * @param {{
+ *   scheduler: import("@grb/core").ResourceScheduler,
+ *   game: import("./game.js").Game,
+ *   areaResRef: string,
+ *   searchmap?: import("./searchmap.js").Searchmap,
+ *   log?: (msg: string) => void,
+ * }} opts
+ * @returns {Promise<{ map: AreaMap, header: object, entities: object }>}
+ */
+export async function bootArea({ scheduler, game, areaResRef, searchmap = null, log = () => {} }) {
+	const name = areaResRef.toUpperCase();
+	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
+	const header = parseAre({ name, bytes: areBytes });
+	const entities = parseAreEntities(areBytes, header);
+
+	// One BCS parse per resRef shared by all actors (GemRB ScriptScheduler
+	// hands the same CompiledScript instance to every scriptable).
+	const cache = new Map();
+	async function loadCompiled(resRef) {
+		if (!isRealResRef(resRef)) return null;
+		const key = resRef.toUpperCase();
+		if (cache.has(key)) return cache.get(key);
+		let compiled = null;
+		try {
+			const bytes = await scheduler.getBytes(key, TYPE_BY_EXT.bcs);
+			const parsed = parseBcs({ name: key, bytes });
+			if (parsed.blocks.length > 0) compiled = new CompiledScript(parsed);
+		} catch (err) {
+			// a dangling script ref is inert (GemRB logs "not found" and moves on)
+			log(`script ${key} not loaded: ${err.message}`);
+		}
+		cache.set(key, compiled);
+		return compiled;
+	}
+
+	let areaScript = null;
+	if (isRealResRef(header.scriptName)) {
+		areaScript = new Scriptable({ type: TYPE.AREA, scriptName: header.scriptName });
+		const compiled = await loadCompiled(header.scriptName);
+		if (compiled) areaScript.addScript(0, compiled);
+	}
+	const map = new AreaMap({ id: name, script: areaScript, searchmap });
+
+	let scripted = 0;
+	for (const entry of entities.actors) {
+		// ARE embeds the CRE unless AF_CRE_NOT_LOADED; otherwise fetch by resRef.
+		let cre = null;
+		let creSource = null;
+		if (entry.embedded) {
+			creSource = areBytes.subarray(entry.creOffset, entry.creOffset + entry.creSize);
+		} else if (isRealResRef(entry.creResRef)) {
+			try {
+				creSource = await scheduler.getBytes(entry.creResRef, TYPE_BY_EXT.cre);
+			} catch {
+				// GemRB: CRE not found → the ARE entry gets no actor; log + skip.
+				log(`cre ${entry.creResRef} not found for ${entry.name}`);
+			}
+		}
+		if (creSource) {
+			try {
+				cre = parseCre({ name: entry.creResRef || entry.name, bytes: creSource });
+			} catch (err) {
+				log(`cre ${entry.creResRef || entry.name} failed to parse: ${err.message}`);
+			}
+		}
+
+		const actor = new Scriptable({ type: TYPE.ACTOR, scriptName: entry.name || entry.creResRef });
+		actor.x = entry.pos.x;
+		actor.y = entry.pos.y;
+		actor.facing = entry.orientation;
+
+		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
+			let resRef = entry.scripts[ACTR_SLOTS[slot]];
+			// CRE fallback for empty ARE slots (ARE override semantics).
+			if (!isRealResRef(resRef) && cre) {
+				const creIndex = CRE_INDEX_BY_SLOT[ACTR_SLOTS[slot]];
+				if (creIndex !== undefined) resRef = cre.scripts[creIndex];
+			}
+			const compiled = await loadCompiled(resRef);
+			if (compiled) {
+				actor.addScript(slot, compiled);
+				scripted++;
+			}
+		}
+		map.addActor(actor, game);
+	}
+
+	return { map, header, entities, scriptedActorCount: scripted };
+}

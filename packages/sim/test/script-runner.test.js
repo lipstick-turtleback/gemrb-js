@@ -9,10 +9,13 @@ import test from "node:test";
 
 import { parseBcs } from "@grb/core";
 import {
+	AreaMap,
 	bindActionIds,
 	bindTriggerIds,
 	blockFires,
 	CompiledScript,
+	evaluateTrigger,
+	Game,
 	registerCoreActions,
 	registerCoreTriggers,
 	Scriptable,
@@ -193,4 +196,47 @@ test("weighted response selection rolls over the weight sum", () => {
 	const n75 = picks.get(responses[2]);
 	assert.ok(n25 > 0);
 	assert.ok(n75 > n25 * 2);
+});
+
+test("Game.resolveObject maps the common GemRB selectors", () => {
+	const game = new Game();
+	const map = new AreaMap({ id: "ARTEST" });
+	game.addMap(map);
+	const bob = new Scriptable({ type: 1, scriptName: "Bob" });
+	map.addActor(bob, game);
+	bob.globalId = 2000; // GIDs live well clear of the special id range
+	const owner = new Scriptable({ type: 1, scriptName: "owner" });
+	const obj = (field0) => {
+		const fields = new Array(13).fill(0);
+		fields[0] = field0;
+		return { fields, name: "" };
+	};
+	assert.equal(game.resolveObject(obj(-1), owner), owner); // SPECIAL_SELF
+	assert.equal(game.resolveObject(obj(0), owner), owner); // OBJECT0-9
+	assert.equal(game.resolveObject(obj(2000)), bob); // GlobalID lookup
+	game.party = [bob];
+	assert.equal(game.resolveObject(obj(13), owner), bob); // SPECIAL_PLAYER1
+	assert.equal(game.resolveObject("MYSELF", owner), owner);
+	assert.equal(game.resolveObject("BOB"), bob);
+	assert.equal(game.resolveObject(null), null);
+	assert.equal(game.resolveObject(obj(9999)), null);
+});
+
+test("a throwing trigger handler evaluates False (TF_MISSING_OBJECT path)", () => {
+	const registry = {
+		triggersById: new Map([
+			[
+				42,
+				() => {
+					throw new Error("missing world hook");
+				},
+			],
+		]),
+		triggersByName: new Map(),
+		actionsById: new Map(),
+		actionsByName: new Map(),
+	};
+	const world = { scriptRegistry: registry };
+	assert.equal(evaluateTrigger({ id: 42, flags: 0 }, {}, world), 0);
+	assert.equal(evaluateTrigger({ id: 42, flags: 0x1 }, {}, world), 1); // negated False -> 1
 });

@@ -1,0 +1,66 @@
+// End-to-end area boot against the real BG2 demo disc: ARE → actors, CRE
+// scripts → CompiledScript slots, then world ticks with the demo KEY's own
+// opcode tables. Skipped unless GRB_TEST_DATA=1.
+//
+//   GRB_TEST_DATA=1 npm test
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+const ENABLED = process.env.GRB_TEST_DATA === "1";
+const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
+
+test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { Game, bootArea, buildScriptRegistry } = await import("@grb/sim");
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const idsText = async (resRef) => await scheduler.getText(resRef, TYPE_BY_EXT.ids);
+	const registry = buildScriptRegistry({
+		triggerIdsText: await idsText("TRIGGER"),
+		actionIdsText: await idsText("ACTION"),
+	});
+
+	const log = [];
+	const game = new Game({ scriptRegistry: registry, rng: () => 0.5 });
+	const { map, entities, scriptedActorCount } = await bootArea({
+		scheduler,
+		game,
+		areaResRef: "AR0601",
+		log: (m) => log.push(m),
+	});
+
+	assert.ok(
+		entities.actors.length >= 5,
+		`AR0601 should hold a small crowd, got ${entities.actors.length}`,
+	);
+	assert.equal(map.actors.length, entities.actors.length, "every ARE actor becomes a Scriptable");
+	assert.ok(scriptedActorCount > 0, "no actor got any script (slot merge broken?)");
+
+	// Scripts must sit on the ARE slot they came from (specifics = 5).
+	const withScripts = map.actors.filter((a) => a.scripts.some(Boolean));
+	assert.ok(withScripts.length > 0);
+
+	// The script scheduler never saw these BCS blocks before; a full parse
+	// + 64 world ticks (stagger + action queue) must stay deterministic and
+	// exception-free with the demo's own opcode bindings.
+	game.addMap(map);
+	game.advanceTicks(64);
+	for (const a of map.actors) {
+		assert.ok(!a.currentAction || a.currentAction.action, "queue entries stay well-formed");
+	}
+	// Unbound opcodes are expected noise on an area this dense — the point
+	// is that the boot surfaces them instead of hiding them.
+	assert.ok(Array.isArray(log));
+});

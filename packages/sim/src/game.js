@@ -100,6 +100,46 @@ export class Game extends Scriptable {
 	}
 
 	/**
+	 * GameScript::GetGameScriptObject (ScriptObject.cpp) for the common
+	 * selectors; unknown refs resolve to null (the original's
+	 * TF_MISSING_OBJECT path makes dependant triggers evaluate false).
+	 * @param {import("@grb/core").ScriptObject | number | string | null} ref
+	 * @param {Scriptable} [owner]
+	 */
+	resolveObject(ref, owner = null) {
+		if (ref === null || ref === undefined) return null;
+		if (typeof ref === "string") {
+			const key = ref.toUpperCase();
+			if (key === "MYSELF") return owner;
+			if (key === "PLAYER1") return this.party[0] ?? null;
+			return this.findActorByScriptName(key);
+		}
+		const id = typeof ref === "object" && ref.fields ? ref.fields[0] : ref;
+		if (id === -1) return owner; // SPECIAL_SELF
+		if (Number.isInteger(id) && id >= 0 && id <= 9) return owner; // OBJECT0-9
+		if (id === 12) return this.party[0] ?? null; // SPECIAL_PARTY (first member)
+		if (Number.isInteger(id) && id >= 13 && id <= 14) {
+			return this.party[id - 13] ?? null; // PLAYER1/PLAYER2
+		}
+		if (Number.isInteger(id) && id > 1024) {
+			for (const map of this.maps) {
+				const hit = map.actors.find((a) => a.globalId === id);
+				if (hit) return hit;
+			}
+		}
+		return null;
+	}
+
+	/** Script-name lookup like Game::FindActor's by-name pass. */
+	findActorByScriptName(name) {
+		for (const map of this.maps) {
+			const hit = map.actors.find((a) => a.scriptName.toUpperCase() === name);
+			if (hit) return hit;
+		}
+		return null;
+	}
+
+	/**
 	 * Game::AdvanceTime (Game.cpp:1429) — GameTime++ plus day/night
 	 * rollover detection (hosts reload area visuals on isDayNightChange).
 	 */

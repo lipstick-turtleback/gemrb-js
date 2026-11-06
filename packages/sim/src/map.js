@@ -107,7 +107,7 @@ export class AreaMap {
 	 * @param {import("./game.js").Game} game
 	 */
 	updateScripts(game) {
-		const ctx = { game, map: this };
+		const ctx = { game, map: this, world: game };
 		this.script?.update(ctx);
 		// Scripts may have added actors; iterate a snapshot (Map.cpp:424).
 		const snapshot = [...this.actors];
