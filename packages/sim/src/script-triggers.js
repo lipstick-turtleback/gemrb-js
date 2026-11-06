@@ -111,6 +111,19 @@ export function registerCoreTriggers(registry) {
 	// Combat-event predicates: GemRB records "who did what to whom" on the
 	// actor when the event happens (Actor.cpp OnAttackedBy etc.); until
 	// combat exists these fields simply stay unset and the trigger is false.
+	// Triggers.cpp Range(O,R): GemRB uses Manhattan PosDistance, and the
+	// IDS units are feet — 10 px/foot in BG2 world coordinates.
+	registerTrigger(registry, "Range", ({ trigger, owner, world }) => {
+		const target = world.resolveObject?.(trigger.object ?? null, owner);
+		if (!target || target === owner) return 0;
+		const dist = Math.abs(target.x - owner.x) + Math.abs(target.y - owner.y);
+		return dist <= trigger.int0 * 10 ? 1 : 0;
+	});
+	// Triggers.cpp Class(O,I): CRE header class byte vs IDS value.
+	registerTrigger(registry, "Class", ({ trigger, owner, world }) => {
+		const target = world.resolveObject?.(trigger.object ?? null, owner) ?? owner;
+		return target.classId === trigger.int0 ? 1 : 0;
+	});
 	registerTrigger(registry, "AttackedBy", ({ trigger, owner, world }) => {
 		const attacker = world.resolveObject?.(trigger.object ?? null, owner);
 		return (

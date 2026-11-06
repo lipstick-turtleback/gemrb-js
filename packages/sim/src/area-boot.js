@@ -102,6 +102,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		actor.x = entry.pos.x;
 		actor.y = entry.pos.y;
 		actor.facing = entry.orientation;
+		if (cre) actor.classId = cre.class; // Class(O,I) reads this
 
 		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
 			let resRef = entry.scripts[ACTR_SLOTS[slot]];

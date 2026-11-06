@@ -184,6 +184,8 @@ test("Global(int0=0) tests existence only; OnCreation is per-owner", () => {
 const BATCH_TRIG_IDS = [
 	"0x4023 TRUE()",
 	"0x4002 AttackedBy(O:OBJECT*,I:STYLE*ASTYLES)",
+	"0x400C Class(O:OBJECT*,I:CLASS*CLASSTYPE)",
+	"0x4018 Range(O:OBJECT*,I:RANGE*)",
 	"0x4020 HitBy(O:OBJECT*,I:DAMETYPE*DAMAGES)",
 	"0x4027 Delay(I:DELAY*)",
 	"0x402B ActionListEmpty()",
@@ -301,4 +303,38 @@ test("IncrementGlobal accumulates; Continue drains the action queue and ActionLi
 	assert.equal(owner.actionQueue.length, 0);
 	assert.equal(owner.currentAction, null);
 	assert.equal(evaluateTrigger(tr(0x402b & 0x3fff), owner, game), 1);
+});
+
+test("Class and Range read the actor's CRE class and map positions", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const map = new AreaMap({ id: "ARTST" });
+	const self = new Scriptable({ type: 1 });
+	const far = new Scriptable({ type: 1 });
+	self.classId = 4; // CRE header class byte
+	map.addActor(self, game);
+	map.addActor(far, game);
+	game.addMap(map);
+
+	assert.equal(evaluateTrigger(tr(0x400c & 0x3fff, 4), self, game), 1);
+	assert.equal(evaluateTrigger(tr(0x400c & 0x3fff, 5), self, game), 0);
+
+	self.x = 100;
+	self.y = 100;
+	far.x = 150;
+	far.y = 100; // Manhattan distance 50 = exactly Range(5)
+	const near = {
+		id: 0x4018 & 0x3fff,
+		int0: 5,
+		flags: 0,
+		str0: "",
+		str1: "",
+		object: { fields: [far.globalId] },
+	};
+	const tooFar = { ...near, int0: 4 };
+	assert.equal(evaluateTrigger(near, self, game), 1);
+	assert.equal(evaluateTrigger(tooFar, self, game), 0);
 });
