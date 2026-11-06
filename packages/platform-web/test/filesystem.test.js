@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { WebFilesystem } from "../src/filesystem.js";
+
+/**
+ * Minimal File System Access API mock: a tree of plain objects that
+ * implements just the surface WebFilesystem touches (entries(),
+ * getDirectoryHandle, getFileHandle, File.slice().arrayBuffer()).
+ */
+class MockFile {
+	/** @param {string} name @param {Uint8Array} bytes */
+	constructor(name, bytes) {
+		this.name = name;
+		this.size = bytes.length;
+		this._bytes = bytes;
+	}
+	slice(start, end) {
+		const bytes = this._bytes.slice(start, Math.min(end, this.size));
+		const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+		return { arrayBuffer: async () => buf };
+	}
+}
+
+class NotFoundError extends Error {
+	constructor(name) {
+		super(`A requested file or directory could not be found: ${name}`);
+		this.name = "NotFoundError";
+	}
+}
+
+class MockDirectoryHandle {
+	/** @param {string} name @param {Map<string, MockDirectoryHandle|MockFileHandle>} children */
+	constructor(name, children = new Map()) {
+		this.name = name;
+		this.children = children;
+	}
+	/** @param {string} name @param {{kind: string}} [opts] */
+	async getDirectoryHandle(name, opts) {
+		const child = this.children.get(name);
+		if (!(child instanceof MockDirectoryHandle)) {
+			if (opts?.create) throw new Error("create:true unsupported in mock");
+			throw new NotFoundError(name);
+		}
+		return child;
+	}
+	async getFileHandle(name) {
+		const child = this.children.get(name);
+		if (!(child instanceof MockFileHandle)) throw new NotFoundError(name);
+		return child;
+	}
+	async *entries() {
+		for (const [name, child] of this.children) {
+			yield [name, child];
+		}
+	}
+}
+
+class MockFileHandle {
+	/** @param {MockFile} file */
+	constructor(file) {
+		this.name = file.name;
+		this._file = file;
+	}
+	async getFile() {
+		return this._file;
+	}
+}
+
+/**
+ * Build:
+ *   Chitin.key (root file)
+ *   data/Areas.BIF
+ *   override/Helmit.BAM
+ * with a deliberately mixed-case tree so resolution must be
+ * case-insensitive.
+ */
+function mockRoot() {
+	return new MockDirectoryHandle(
+		"game",
+		new Map([
+			[
+				"Chitin.key",
+				new MockFileHandle(new MockFile("Chitin.key", new TextEncoder().encode("KEYKEY"))),
+			],
+			[
+				"data",
+				new MockDirectoryHandle(
+					"data",
+					new Map([
+						[
+							"Areas.BIF",
+							new MockFileHandle(
+								new MockFile("Areas.BIF", new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])),
+							),
+						],
+					]),
+				),
+			],
+			[
+				"override",
+				new MockDirectoryHandle(
+					"override",
+					new Map([
+						["Helmit.BAM", new MockFileHandle(new MockFile("Helmit.BAM", new Uint8Array([9])))],
+					]),
+				),
+			],
+		]),
+	);
+}
+
+test("resolves paths case-insensitively and reads positionally", async () => {
+	const fs = new WebFilesystem(mockRoot());
+	assert.equal(await fs.resolve("DATA/areas.bif"), "data/Areas.BIF");
+	const raf = await fs.open("Data/AREAS.BIF");
+	assert.equal(raf.name, "Areas.BIF");
+	assert.equal(raf.size, 8); // eager, like the Node adapter
+	assert.deepEqual(Array.from(await raf.read(2, 3)), [3, 4, 5]);
+	await raf.close();
+});
+
+test("open() rejects missing paths with err.code === ENOENT", async () => {
+	const fs = new WebFilesystem(mockRoot());
+	for (const bad of ["data/nope.bif", "nodir/file.bif", "data"]) {
+		await assert.rejects(
+			() => fs.open(bad),
+			(err) => err.code === "ENOENT",
+			bad,
+		);
+	}
+});
+
+test("exists() and list()", async () => {
+	const fs = new WebFilesystem(mockRoot());
+	assert.equal(await fs.exists("chitin.key"), true);
+	assert.equal(await fs.exists("chitin.tlk"), false);
+	assert.deepEqual(await fs.list("override"), ["Helmit.BAM"]);
+	assert.deepEqual(await fs.list("data"), ["Areas.BIF"]);
+	assert.deepEqual(await fs.list("missing-dir"), []);
+});
+
+test("reads enforce bounds and reject after close", async () => {
+	const fs = new WebFilesystem(mockRoot());
+	const raf = await fs.open("data/areas.bif");
+	await assert.rejects(() => raf.read(6, 4), RangeError);
+	await raf.close();
+	await assert.rejects(() => raf.read(0, 1), /after close/);
+});
+
+test("invalidate() drops the cached listing", async () => {
+	const root = mockRoot();
+	const fs = new WebFilesystem(root);
+	assert.equal(await fs.exists("override/later.bam"), false);
+	root.children
+		.get("override")
+		.children.set("Later.bam", new MockFileHandle(new MockFile("Later.bam", new Uint8Array([1]))));
+	assert.equal(await fs.exists("override/later.bam"), false); // still cached
+	fs.invalidate();
+	assert.equal(await fs.exists("override/later.bam"), true);
+});

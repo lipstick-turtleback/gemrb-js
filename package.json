@@ -10,7 +10,7 @@
 		"apps/*"
 	],
 	"scripts": {
-		"test": "bun test packages apps",
+		"test": "node --test \"packages/**/*.test.js\" \"apps/**/*.test.js\"",
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"inspect": "node apps/cli/index.js inspect"
