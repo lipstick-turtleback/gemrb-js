@@ -1,0 +1,90 @@
+# Implementation & testing plan — crucial engine parts first
+
+Companion to (not a copy of) [`_plan_/plan.md`](../../_plan_/plan.md):
+that document is the high-level architecture and milestones; this one is
+the **execution order driven by the behavior specs in
+[`specs/`](./specs/)** — what to build, in what order, what to mock, and
+how each step is proven. Every step lands with tests and its own commit.
+
+## 0. Where we are
+
+M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
+2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in
+`apps/web`, `node --test` fixtures + real-disc checks. Everything below
+builds on it.
+
+Selection principle: **the sim must reach "an actor walks, sees, casts,
+dies, and the game can save/load around it" with zero rendering, zero
+audio, zero Python GUI.** Everything else is a mock that records calls.
+
+## 1. Phase order
+
+| #   | Deliverable                                                                         | Spec                                         | Mocks used                                                   | Proof                                                                                                                                     |
+| --- | ----------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | ARE entity decode (`parseAREEntities`) + entity overlay in the web viewer           | [are-entities.md](./specs/are-entities.md)   | none (pure decode)                                           | golden offsets on AR0601/AR0500; synthetic ARE writer round-trip                                                                          |
+| 2   | CRE V1.0/V1.1 codec (stats, items, effects, script slots)                           | effects.md §1 + savegame.md §4               | none                                                         | round-trip on real CREs from demo BIFs; field spot-checks vs IESDP                                                                        |
+| 3   | Tick loop + World/Game/Map skeletons, `advanceTicks(n)`, freeze/pause ref-count     | tick-loop.md                                 | renderer (no-op), audio (recorder), GUI (event queue)        | clock math unit tests; determinism trace (two runs identical)                                                                             |
+| 4   | Searchmap + A* + DoStep/ScaleDeltas movement                                        | movement-pathfinding.md                      | door _state_ kept but door _scripts_ stubbed                 | maze fixtures; golden sub-pixel walk traces                                                                                               |
+| 5   | BCS subset: parse → slots → staggered TickScripting → action queue with ~30 actions | bcs-interpreter.md                           | unimplemented triggers/actions = logged stubs with allowlist | CI: every trigger/action id in demo BCS files resolves or is allowlisted; scripted scenarios (guard chases intruder) as integration tests |
+| 6   | EffectQueue + RefreshEffects + ~25 opcodes; ITM/SPL decode                          | effects.md                                   | remaining opcodes = allowlisted no-ops                       | golden stat snapshots; delayed-mode transitions; dispel tests                                                                             |
+| 7   | Combat & projectiles subset (melee swing, one projectile spell end-to-end)          | effects.md §4 + Projectile facts in overview | GUI targeting click → direct `CastSpell()` call in harness   | `Magic Missile` hits scripted dummy: HP change + trace                                                                                    |
+| 8   | Dialog: DLG decode → DialogHandler state machine → JS overlay                       | dialog.md                                    | TextArea → DOM overlay (web) / headless driver (node)        | scripted conversation changes journal/globals; external-link retarget test                                                                |
+| 9   | Save/load: SAV archive, GAM, area swap-out round-trip                               | savegame.md                                  | BMP preview (skip), stores (no-op)                           | synthetic Game → save → load → deep-equal; swap-out idempotence                                                                           |
+| 10  | Rest-time pass, spawn reactivation, day/night swap                                  | tick-loop.md §spawns, are-entities.md §3.9   | none left                                                    | scripted rest interrupted by spawn (fixture area)                                                                                         |
+
+Each phase's tests are listed at the bottom of its spec — the specs _are_
+the test plans; this table only sequences them.
+
+## 2. Mock table (less-important subsystems)
+
+| Subsystem                 | GemRB has                              | Mock for phases 1–10                                                                                                            |
+| ------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Video/OpenGL renderer     | full SDL/OpenGL pipeline               | **none** — headless sim; `apps/web` viewer reads state, never writes it                                                         |
+| Audio (OpenAL)            | positional mixer                       | `packages/sim/src/adapters/audio-recorder.js` — collects `{resref, pos, channel}` events, assertible in tests                   |
+| GUIScript (Python)        | embedded interpreter + 100s of scripts | JS event bus: `dialog:open`, `gui:button`; the web overlay implements the handful we need; scripts' logic lives in sim, not GUI |
+| Movie/AVI, MVE audio      | cutscene players                       | skipped; `PlayMovie` action = allowlogged stub                                                                                  |
+| Pathfinding worker thread | async queue                            | sync A* (see movement spec); Web Worker later behind same interface if needed                                                   |
+| BMPWriter portraits       | save previews                          | omitted in saves (GAM/SAV carry everything playable)                                                                            |
+| Plugins/loader            | runtime dlopen-ish                     | plain ES imports + object-map opcode/action tables                                                                              |
+| Steam/cloud, ini config   | platform glue                          | `SaveWriter`/`SaveReader` interfaces; node-fs + memory adapters only                                                            |
+
+The rule that keeps mocks honest: **a mock records and never decides.**
+If a mocked subsystem can change sim state, it's not a mock anymore and
+must move up the phase table.
+
+## 3. Cross-cutting test strategy
+
+1. **Golden fixtures** (committed, synthetic, generated by repo
+   scripts): tiny KEY/BIF wrappers around hand-built ARE/CRE/BCS/SPL
+   files — deterministic, reviewable, no game data in git.
+2. **Real-disc checks** (run only when `_blobs_/bg2-demo` present,
+   `GRB_TEST_DATA=1`): stride/count assertions on AR0601, AR0500,
+   real CREs, real BCS compile-whole-file tests.
+3. **Differential traces vs GemRB** (phase 5+): run the _same_ scripted
+   scenario under a stock GemRB build with `DEBUG` pathfinder/script logs
+   (manual, out-of-band), diff tick-by-tick actor positions/decisions.
+   We keep expected traces as fixtures; GemRB itself never enters the
+   test harness.
+4. **Determinism fuzz**: seeded splitmix64 injected everywhere RNG is
+   touched; any `Math.random`/`Date.now` in `packages/sim` fails lint —
+   same-seed reruns must match byte-for-byte on state dumps.
+5. **Property tests** for pure math: ScaleDeltas, A* never crosses
+   IMPASSABLE, explored-bitmap round-trip, fx record offsets.
+
+## 4. Definition of "engine core done" (exit criteria for this plan)
+
+A scripted, headless scenario — party enters `AR0601` (Waukeen's
+Promenade), an actor runs a real BCS script, walks a path, a hostile
+action starts dialog, a spell with a projectile damages and applies an
+effect, the game saves, reloads, and the world continues — with **all**
+assertions above green on Node 20+ and the web build merely watching the
+same state. That is the moment this becomes "an engine capable of
+running old classics", and everything after is breadth (opcodes, GUI
+coverage, other engines' variants), not architecture.
+
+## 5. Deferred (deliberately)
+
+PixiJS renderer swap (Canvas2D viewer suffices until sprites/animations),
+combat rules depth (critical hits, THAC0 tables beyond the subset),
+stores, worldmap travel, PST/IWD format drift, WASM acceleration (only
+if A*/effects profiling demands it), multiplayer.

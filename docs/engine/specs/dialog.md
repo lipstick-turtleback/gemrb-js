@@ -1,0 +1,190 @@
+# Spec: dialog (DLG format + DialogHandler runtime)
+
+Ground truth: `plugins/DLGImporter/DLGImporter.cpp`, `core/Dialog.h`,
+`core/Dialog.cpp`, `core/DialogHandler.cpp` (all read verbatim this round),
+plus the `StartDialogue` script action (`GameScript/GSUtils.cpp` ~:1109).
+The original engine runs the same conversation-graph model; GemRB's Python
+GUI draws the window — that part we replace with a JS overlay.
+
+## 1. DLG V1.0 file format (verified)
+
+```
+"DLG V1.0"(8)
+dword StatesCount
+dword StatesOffset          # BG2 sets 0x34 → version 104 (has Flags);
+dword TransitionsCount          # else version 100 (no Flags field)
+dword TransitionsOffset
+dword StateTriggersOffset
+dword StateTriggersCount
+dword TransitionTriggersOffset
+dword TransitionTriggersCount
+dword ActionsOffset
+dword ActionsCount
+dword Flags                 # BG2 only: dialog-level flags
+```
+
+**State record — 16 B** at `StatesOffset + i*16`:
+`strRef`(player-visible state text), `firstTransitionIndex`,
+`transitionsCount`, `triggerIndex` (→ state condition; the `Order` map is
+built as `Order[triggerIndex] = i`, so triggerIndex doubles as the
+"trigger state" ordering).
+
+**Transition record — 32 B** at `TransitionsOffset + i*32`:
+`flags`, `textStrRef` (the player's answer; INVALID unless `IE_DLG_TR_TEXT`),
+`journalStrRef` (unless `IE_DLG_TR_JOURNAL`), `triggerIndex`,
+`actionIndex`, `dialogResRef`(8 — **external link**), `stateIndex`.
+
+**Trigger/action sections** are `VarOffset{offset,length}` 8-byte arrays
+pointing to **plain text, one BCS-style line per trigger/action**
+(`"Global(\"foo\",\"GLOBAL\",1)"`…), compiled at load with the _same_
+`GenerateTrigger`/`GenerateAction` compilers the BCS interpreter uses.
+Zero-length state trigger = no condition (nullptr).
+
+Transition flag bits (`IE_DLG_TR_*`, from `Dialog.h`/`Scriptable.h`
+adjacent headers — use `plugins/DLGImporter` + `core/Dialog.h` as the
+port's table source): `TR_FINAL`, `TR_TEXT`, `TR_JOURNAL`, `TR_TRIGGER`,
+`TR_ACTION`, `TR_UNSOLVED`, `TR_SOLVED`, `TR_IMMEDIATE`, `TR_ADDJOURNAL`;
+journal section sub-bits live at `flags >> 16`. Dialog-level flags:
+`IE_DLG_IMMEDIATE` and the 3 pause bits (§3).
+
+## 2. Runtime objects
+
+`Dialog{ resRef, Flags, TopLevelCount, Order[], initialStates[] }`,
+`DialogState{ strRef, condition, transitions[], transitionsCount, weight }`,
+`DialogTransition{ Flags, textStrRef, journalStrRef, condition, actions[],
+Dialog, stateIndex }` — `core/Dialog.h:36-70`. Triggers/actions are the
+**same compiled objects** as in the BCS interpreter: reuse them.
+
+## 3. Starting a dialog (`BeginDialog` action → `InitDialog`, DialogHandler.cpp:51)
+
+```
+BeginDialog(dialogRef | actor.dialog(GD_NORMAL)):
+  # spoken-by click: GUI Interact → engine 'StartDialogue' action,
+  #   actor's dialog field selected by talkCount bucket (GD_NORMAL/
+  #   GD_SPECIFIC/…); DF_TALKCOUNT/DF_INTERACT set beforehand
+  load DLG; fail → no-op (game continues)
+  SetSpeaker(spk); SetTarget(tgt); remember originalTargetID
+  both sides: objects.LastTalker = other
+  initialState == -1 → dlg.FindFirstState(target):
+      for i in 0..TopLevelCount:
+          cond = GetState(Order[i])->condition
+          if cond && cond.Evaluate(target): return Order[i]
+      return -1                      # NOTE: nullptr condition does NOT
+                                     # match as an initial state (as-is in
+                                     # GemRB master; BG2 data always gives
+                                     # top-level states a trigger) — port
+                                     # verbatim, verify in fixture tests
+  no state → dialog silently fails (that's why some NPCs say nothing)
+  core->ToggleViewsEnabled(false)       # freeze panning
+  viewport pan to target at DIALOG_MOVE_SPEED
+  flags = DF_IN_DIALOG | (dlg.Flags&7)==0 ? DF_FREEZE_SCRIPTS : 0
+      # dialog-level pause bits: bit0 Enemy(), bit1 EscapeArea(),
+      # bit2 nothing — and all-zero ⇒ scripts freeze during dialog
+  gc.SetDialogueFlags(flags)
+```
+
+`DF_FREEZE_SCRIPTS` here is the _same_ ref-counted freeze as pause — a
+dialog with no pause bits keeps the world running while the window is
+open (BG2's "game continues behind dialog").
+
+## 4. Presenting a state (`DialogChoose(choose)`, DialogHandler.cpp:369)
+
+`choose == -1` is the initial entry:
+`DialogChooseInitial`: consume `DF_TALKCOUNT` → `target->TalkCount++`
+(else `DF_INTERACT` → `InteractCount++`); then (BG2, not IWD2 rules)
+`target->Stop()` — the NPC abandons its current action unless `IF_NOINT`.
+
+Then:
+
+```
+ds = dlg.GetState(si)
+display: speaker portrait + state strRef in DIALOG color with
+         SPEECH|SOUND flags (the sfx inside the tlk entry plays)
+GetDialogOptions:            # DialogHandler.cpp:195
+  for x = transitionsCount-1 … 0:          # IE order is REVERSED
+      if TR_TRIGGER && condition && !Evaluate(target): skip
+      idx++
+      if textStrRef == INVALID:            # an "END"/"CONTINUE" node
+          dict["DialogOption"] = x
+          FINAL → DF_OPENENDWINDOW, break
+          else  → DF_OPENCONTINUEWINDOW, break
+      else options.push( x → GetString(textStrRef) )
+  reverse(options)             # so display order matches file order
+  zero options → DF_OPENENDWINDOW (malformed/unimplemented triggers)
+GUI: show options; player pick → DialogChoose(x); END/CONTINUE windows
+     auto-pick dict["DialogOption"]
+```
+
+## 5. Executing a transition (`DialogChooseTransition`, :259)
+
+```
+tr = ds->transitions[choose]
+journal: if TR_JOURNAL → AddJournalEntry(journalStrRef, section, time)
+         section = unsolved|solved bits → 1|2 (+ADDJOURNAL at flags>>16)
+display player's text (DIALOGPARTY color, ALLOW_ZERO for PST)
+target.ImmediateEvent(); target.ProcessActions()    # drain queue first
+if tr.actions:
+    unless IF_NOINT: target.ReleaseCurrentAction()
+    target.AddAction("SetInterrupt(FALSE)")
+    unless IWD2/PST or TR_IMMEDIATE: AddAction("BreakInstants()")
+    for a in actions: AddAction(a)   # last one gets ACF_REALLOW_SCRIPTS
+    target.AddAction("SetInterrupt(TRUE)")
+if TR_FINAL:
+    if actions: DF_POSTPONE_SCRIPTS   # let the last action finish
+    EndDialog(); return
+SetCutSceneMode(false)              # dialogs can't spawn cutscenes mid-way
+next state = tr.stateIndex
+if tr.dialog not empty && != current dialog:      # EXTERNAL LINK
+    target.LeftDialog()
+    retarget: originalTarget (if its dialog matches) → area
+        GetScriptableByDialog → banter actor → (PST) item with dialog
+    none → EndDialog
+    InitDialog(speaker, newTarget, tr.dialog, si)   # recursion
+```
+
+`EndDialog(try_to_break)`: restores viewport enable, clears
+`DF_IN_DIALOG`/`DF_OPEN*WINDOW`, releases `DF_FREEZE_SCRIPTS`, actors
+resume (`ACF_REALLOW_SCRIPTS` on the final action gates the NPC
+re-enabling its scripts).
+
+## 6. Interlocks with the rest of the engine
+
+- `TalkCount` (ARE stub field → `Actor.TalkCount`) selects the dialog
+  variant (`GD_NORMAL`/`GD_SPECIFIC`/`GD_BANTER`/`GD_HOSTILE`/`GD_JOINED`)
+  and resets via `ResetTalkCount()` action / `TalkCountReset` timer.
+- Hostile action during dialog: per the dialog pause bits → `Enemy()` /
+  `EscapeArea()` (handled at the _script_ level — the dialog just records
+  the flags; `LastAttacker` checks snap charm, see effects spec).
+- `DF_POSTPONE_SCRIPTS` + the scriptable `IF_NOINT`/freeze interaction is
+  exactly the interrupt matrix in the BCS spec.
+- Journal is pure game state: entries `{strRef, section, gameTime}` with a
+  per-entry "seen" bit — lives in `Game`, saved in the GAM journal block
+  (savegame spec).
+
+## 7. Port mapping
+
+| GemRB                   | grb-js                                                                                                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DLGImporter             | `packages/core/src/formats/dlg.js` — decode to plain objects, **compile triggers/actions with the sim's BCS compilers via injection** (core stays format-only: decode to `{triggerText, actionText}` string lines; sim compiles) |
+| Dialog/State/Transition | `packages/sim/src/dialog.js`                                                                                                                                                                                                     |
+| DialogHandler           | `packages/sim/src/dialog-handler.js` — a small state machine, _no DOM_: emits `{stateText, options[]}` events, consumes `choose(n)`                                                                                              |
+| TextArea/GUI window     | `apps/web` overlay: portrait, text, option buttons; END/CONTINUE handled by the harness in tests                                                                                                                                 |
+
+The headless test harness drives dialogs exactly like a player:
+`start → choose(i) → …` asserting journal/game-state side effects.
+
+## 8. Tests
+
+- DLG golden fixtures: decode `c-jail.dlg`-class demo dialogs — counts +
+  first-state resolution; every trigger/action line compiles (CI check,
+  same whitelist pattern as BCS).
+- FindFirstState: two states, first condition false → second chosen;
+  no-condition state skipped (documented quirk).
+- Options ordering: 5 transitions → displayed order == file order after
+  the double reversal; condition-false transition hidden.
+- FINAL + actions: `SetGlobal` action executes, `DF_POSTPONE_SCRIPTS`
+  gate respected, scripts resume next tick.
+- External link: two actors sharing `dlgref` → original target wins.
+- TalkCount increment exactly once per dialog start.
+- Freeze accounting: nested dialog inside freeze doesn't underflow the
+  freeze counter.

@@ -1,0 +1,187 @@
+# Spec: ARE area files and their entity records
+
+Ground truth: `plugins/AREImporter/AREImporter.cpp` (GemRB master) plus
+strides **measured against real BG2 data** (`AR0601`, `AR0500` from the demo
+install). Status: verified this round by reading the importer end-to-end.
+
+## 1. File-level layout
+
+`AREAV1.0` (BG2) or `AREAV9.1` (IWD2, 4-byte coords, extra header).
+The header is a fixed preamble plus a **section offset table**; every
+section is a fixed-stride array addressed as `offset + idx * stride`.
+Our `packages/core/src/formats/are.js` already decodes the preamble +
+offsets; entity decoding is the next port.
+
+Preamble (V1.0): signature(8), `WEDResRef`(8), `LastSave`(4),
+`AreaFlags`(4), 0x48 bytes of BG1 link fields (skipped), `AreaType`
+(`MapEnv`: Out/Day/Night… — **day/night area swap** appends `N` to the WED
+resref, `AREImporter::ChangeMap`), weather words (`WRain/WSnow/WFog/
+WLightning/WUnknown`, 2 each), then the offset table:
+`ActorStubOffset` (the ARE file's **embedded-CRE blob** region),
+`ActorCount`, `InfoPointsOffset/Count`, `SpawnOffset/Count`,
+`EntrancesOffset/Count`, `ContainersOffset/Count`, `ItemsOffset/Count`,
+`VerticesOffset/Count`, `AmbiOffset/Count`, `VariablesOffset/Count`,
+(tiled-object flags — skipped), area `Script` resref,
+`ExploredBitmapSize/Offset`, `DoorsOffset/Count`, `AnimOffset/Count`,
+`TileOffset/Count`, `SongHeader`, `RestHeader`, `NoteOffset/Count`,
+`TrapOffset/Count`, `Dream1/Dream2` resrefs, 56 reserved bytes.
+
+`Map::UpdateFog`/explored bit: explored bitmap is 1 bit per searchmap
+16×12 cell; the save writes it back.
+
+## 2. Verified record strides (BG2 V1.0)
+
+| Section        | Stride       | Notes                                                                                                     |
+| -------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
+| Actor stub     | **272 B**    | GemRB sequential-read length is exactly 272 — the earlier "272 vs 280" open question is **resolved: 272** |
+| InfoPoint      | 196 = `0xC4` | explicit stride in `GetInfoPoint`                                                                         |
+| Entrance       | 104 B        | name(32) + pos(4) + face word(2) + 66 B garbage                                                           |
+| Container      | 192 = `0xC0` | explicit stride in `GetContainer`                                                                         |
+| Spawn point    | 200 = `0xC8` | explicit stride in `GetSpawnPoint`                                                                        |
+| Ground item    | 20 = `0x14`  | `ReadItem` (Interface.cpp:3229)                                                                           |
+| Vertex         | 4 B          | 2× i16, shared vertex pool                                                                                |
+| Ambient        | 212 B        | `GetAmbient` read length                                                                                  |
+| Area animation | 76 B         | `GetAreaAnimation` read length                                                                            |
+| Automap note   | 48 B         | `GetAutomapNotes` (BG2 path)                                                                              |
+| Rest header    | 192 B        | strref×10 + cre×10 + words (see §4)                                                                       |
+| Variables      | 44 B         | name(32) + 8 (type, resreftype) + dword value                                                             |
+
+`ReadRegion(bbox, asPoints=true)` converts max-coords → `x,y,w,h`
+(`w -= x; h -= y`, `core/Streams/DataStream.cpp:99`). All polygons reference
+the shared vertex pool: `VerticesOffset + firstVertex * 4`.
+
+## 3. Entity records
+
+### 3.1 Actor stub (272 B, `GetActor` AREImporter.cpp:1041)
+
+Sequential read (BG2): name `ieVariable`(32), pos(4), destination(4),
+flags dword, `spawned` word, `maybeStar` byte, `difficultyMargin` byte
+(BG2 padding / iwd2 align), skip 4 (anim), `orientation` dword,
+`removalTime` dword, `maxDistance` word (hunting range), skip 2 (follow
+range), `schedule` dword (appearance bits), `talkCount` dword,
+dialog resref(8), scripts in **file order** `[OVERRIDE, GENERAL, CLASS,
+RACE, DEFAULT, SPECIFICS, SCR_AREA?]`… careful: the read order is
+`OVERRIDE, GENERAL, CLASS, RACE, DEFAULT, SPECIFICS, CRE-resref` — the
+7th resref is the **CRE file**, then `creOffset`(4), `creSize`(4), then
+altName(32) + skip 96. (For V9.1: SCR_AREA resref + skip 120.)
+
+Embedded CRE rule: `embedded = creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)`
+→ the CRE blob lives **inside the ARE at `ActorStubOffset + creOffset`**,
+otherwise `creResRef` loads from BIF/override. `AF_NAME_OVERRIDE` (8): use
+stub name as script name. Post-load overrides applied to the CRE actor:
+pos, destination/home, `maxWalkDistance`, `Spawned`, `appearance=schedule`,
+script slots 0–7 (`SetScript`), dialog, orientation, `TalkCount`,
+`Timers.removalTime`; finally `RefreshEffects()` (`Map::InitActors`
+then adds via `map->AddActor(act, false)`).
+
+ARE flag bits (BG2): bit0 `AF_CRE_NOT_LOADED`, bit3 `AF_NAME_OVERRIDE`;
+IWD2 adds `AF_SEEN_PARTY/AF_INVULNERABLE/AF_ENABLED`.
+
+### 3.2 InfoPoint (`GetInfoPoint` :545, stride 0xC4)
+
+name(32), type word, bbox region(8, asPoints), vertexCount word,
+firstVertex dword, triggerValue dword, cursor dword, destination ResRef(8),
+entrance `ieVariable`(32), flags dword, overhead strref, trapDetectDiff,
+trapRemDiff, trapped, trapDetected (4× word), trap launchPoint(4),
+key ResRef(8), script ResRef(8); then **BG2**: walk-to point(4) + skip 36.
+(PST additionally: wav, talkPos, dialogName, dialog resref — `INFOPOINT_
+DIALOGS` games only.) Polygon: `vertexCount ≤ 1` → approx bbox
+`(usePoint.x-7, usePoint.y-5, 16×12)`; `== 2` is treated as corrupt
+(error/fatal); otherwise read N vertices and compute the real bbox.
+`cursor == IE_CURSOR_DOOR(21)` is remapped to `IE_CURSOR_PASS`.
+Types: 1 entrance, 2 container?, 3 info (overhead text on hover),
+4 exit… (`IE_INFOPOINT_*`); flags include `INFO_DOOR` (door-linked —
+`Door::UpdateDoor` toggles it so the cursor changes when the door opens).
+
+### 3.3 Container (`GetContainer` :703, stride 0xC0)
+
+name(32), pos(4), type word, lockDiff word, flags dword, trapDetect/
+trapRem/trapped/trapDetected (4× word), launchPoint(4), bbox(8 asPoints),
+itemIndex dword, itemCount dword, **trap script ResRef(8)**, firstVertex
+dword, vertexCount word + unknown word (trigger range), skip 32 (owner
+scriptname), key ResRef(8), skip 4 (break difficulty), openFail strref,
+14 reserved dwords. Items: `ItemsOffset + itemIndex*0x14` — `ReadItem` =
+resref(8) + expired word + charges[3] + flags dword. Vertices like IP.
+**Ground pile = type 4**, zero vertices, invalid bbox → the 16×12 box.
+Flags (docs/en/Engine/Containers.txt): 1=locked, 8=script not removed on
+trigger, 0x20=disabled (polygon active, container inaccessible).
+
+### 3.4 Spawn point (`GetSpawnPoint` :996, stride 0xC8)
+
+name(32), pos(4), CRE resrefs ×10 (80), creatureCount word, difficulty
+word, spawningFrequency word (`0 → 1`!), method word (`SPF_NOSPAWN`/
+`SPF_WAIT`/`SPF_BGT`…), `sduration` dword (despawn time), `rwdist`
+word (hunting walk), `owdist` word (follow), `Maximum` word, `Enabled`
+word, `appearance` dword, DayChance word, NightChance word, 14 reserved
+dwords. Reactivation: `UpdateSpawns` (Map.cpp:2915) — only when no
+`SpawnsAlive()`, then per-spawn: skip if `SPF_NOSPAWN`/`SPF_WAIT`, and
+reactivate (`Method &= ~SPF_WAIT`) only when
+`NextSpawn < GameTime && !IsVisible(Pos) && no actor within SPAWN_RANGE*2`.
+
+### 3.5 Entrance (:1567, 104 B)
+
+name(32), pos(4), face word, 66 B of garbage (preserved for save round-trip
+as `IgnoredGarbage` — we must **store raw bytes** to re-save saves that
+match the original).
+
+### 3.6 Ambient (:1225, 212 B)
+
+name 32 raw, origin(4), radius word, pad 2, pitchVariance dword,
+gainVariance word, gain word, sound resrefs ×10 (80), soundCount word,
+pad 2, interval dword (×1000 ms), intervalVariance dword (×1000 ms),
+appearance dword (schedule/day-night bits), flags dword, skip 64.
+Audio mock keeps these as data + logs playback.
+
+### 3.7 Area animation (:1184, 76 B)
+
+name(32), pos(4), appearance dword, BAM resref(8), sequence word, frame
+word, flags word, height byte (`ANI_PRI_*`), transparency word,
+startFrameRange word, startchance byte, skipcycle byte, palette ResRef(8),
+unknown dword.
+
+### 3.8 Automap notes (:1262, 48 B)
+
+point(4), strref, location word, color word, 40 B reserved (BG2 editable
+builtin notes).
+
+### 3.9 Rest header (:522, 192 B)
+
+Strref×10 (80), CreResRef×10 (80), CreatureNum word, Difficulty word,
+Duration dword, RandomWalkDistance word, FollowDistance word, Maximum word,
+Enabled word, DayChance word, NightChance word, 14 reserved dwords.
+Used by `Map::CheckRestInterruptsAndPassTime` (Map.cpp:2944): on rest, roll
+day/night chance, spawn CREs until `sum(difficulty) ≥ partyLevel *
+RestHeader.Difficulty`, advance time in hour-chunks.
+
+### 3.10 Doors
+
+Full record: `docs/en/Engine/Doors.txt` (area_door + wed_door) +
+`GetDoor` (:802). Door state lives in WED tile sets (closed/open tile
+indices + impede blocks) and the ARE record adds traps/key/opening
+sounds/lock info. Door→InfoPoint linking: `LinkedInfo` by **name**, the
+linked IP gets `INFO_DOOR` so its cursor opens only when the door opens;
+`Door::UpdateDoor` (core/Scriptable/Door.cpp:65) repaints the searchmap:
+open door → closed impede-blocks active; closed door → open state's blocks
+(`DOOR_OPAQUE|DOOR_IMPASSABLE` vs `DOOR_IMPASSABLE`). Traps launch from
+`launchPoint` with the door's script.
+
+## 4. Port mapping (grb-js)
+
+- decode: `packages/core/src/formats/are.js` gains `parseAREEntities(buf,
+  header)` returning typed arrays per section (raw `Uint8Array` garbage
+  fields preserved verbatim for save round-trip — the whole point of the
+  stride table above).
+- entity objects land in `packages/sim/src/map.js` (InfoPoint/Container/
+  Spawn with the runtime fields GemRB computes: bbox fixes, poly lookup).
+- tests: golden fixtures from `AR0601`/`AR0500` (offset+stride spot checks,
+  embedded-CRE slicing: `SliceStream(str, ActorStubOffset + creOffset,
+  creSize)` must start with `CRE V1.0`/`CRE V1.1`), synthetic writer that
+  round-trips a hand-built ARE (this writer is the same one the savegame
+  ARE-exporter will reuse).
+
+## 5. Known open questions (track in issue notes, not blockers)
+
+- 66 B entrance garbage + 40 B note reserved + 56 B spawn reserved: keep
+  raw; original saves byte-identical.
+- V9.1 (IWD2) variants only when IWD2 support starts — all our specs are
+  V1.0/BG2.

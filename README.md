@@ -23,6 +23,10 @@ what is actually built.
 - Engine core (`packages/core`) has **zero runtime dependencies** and must not import
   `node:*` or browser APIs — everything platform-specific is injected (filesystem,
   compression, clock, …).
+- Engine behavior specs (tick loop, scripts, effects, movement, dialog, saves)
+  live in [`docs/engine/`](docs/engine/) — grounded in verified GemRB source
+  behavior; [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md)
+  sequences what gets ported next and what stays mocked until it matters.
 - Hosts: Node.js CLI first; browser and Electron/Apple-silicon shells come with M2+.
 - License: GPL-2.0-or-later (behavioral port of GemRB, GPL-2.0-or-later). Upstream
   reference checkout is pinned at `_blobs_/gemrb-master` (read-only, never shipped).
