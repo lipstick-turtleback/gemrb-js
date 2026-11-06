@@ -101,10 +101,14 @@ test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async 
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 
-	const { wed, canvas } = await composeAreaView({ scheduler, name: "AR0100" });
+	const { wed, canvas, searchmap } = await composeAreaView({ scheduler, name: "AR0100" });
 	assert.equal(canvas.width, wed.width * TILE_SIZE);
 	assert.equal(canvas.height, wed.height * TILE_SIZE);
 	assert.equal(`${canvas.width}x${canvas.height}`, "1600x1152");
+	// The demo fixture ships no AR0100SR.bmp — the contract is an explicit
+	// null (walk-sim disabled), not a crash. Real-decode coverage lives in
+	// searchmap.test.js (synthetic + gated real-disc AR0601SR).
+	assert.equal(searchmap, null);
 
 	// Spot check: tile (5,5) frame 0 must be exactly the decoded TIS tile.
 	const tis = parseTis({ name: "AR0100.TIS", bytes: fixture("ar0100.tis") });

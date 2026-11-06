@@ -8,6 +8,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { parseAre, parseAreEntities } from "../formats/are.js";
+import { parseSearchmap } from "../formats/searchmap.js";
 import { parseTis } from "../formats/tis.js";
 import { parseWed, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
 import { RgbaCanvas } from "../render/canvas.js";
@@ -22,6 +23,7 @@ const OVERLAY_ALPHA = 0.5;
  * @property {import("../formats/wed.js").Wed} wed
  * @property {RgbaCanvas} canvas floor + overlay layers, wed.width*64 × wed.height*64
  * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
+ * @property {?ReturnType<typeof parseSearchmap>} searchmap PathMapFlags grid (null when the area ships no SR.bmp)
  */
 
 /**
@@ -48,6 +50,19 @@ export async function composeAreaView({ scheduler, name }) {
 	const wed = parseWed({ name: wedName, bytes: wedBytes });
 	if (wed.overlays.length === 0) {
 		throw new Error(`WED ${wedName} has no overlay layers`);
+	}
+
+	// Search/terrain map: `<wedref>SR.bmp` (AREImporter buildTileProps).
+	// Optional — areas without it cannot pathfind; the caller gets null.
+	let searchmap = null;
+	const srName = `${wedName}SR`;
+	const srBytes = await scheduler.getBytes(srName, TYPE_BY_EXT.bmp);
+	if (srBytes) {
+		try {
+			searchmap = parseSearchmap({ name: srName, bytes: srBytes });
+		} catch {
+			// malformed / unexpected BMP variant — pathfinding simply absent
+		}
 	}
 
 	// Tilesets, parsed once and cached by resref (day variants).
@@ -171,5 +186,5 @@ export async function composeAreaView({ scheduler, name }) {
 		}
 	}
 
-	return { are, wed, canvas, entities };
+	return { are, wed, canvas, entities, searchmap };
 }

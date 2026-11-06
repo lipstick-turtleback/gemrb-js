@@ -5,10 +5,10 @@
 // Bundled by esbuild: `npm run dev` (watch + live reload) or `npm run build:web`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView, extToType, parse2da } from "../../packages/core/src/index.js";
-import { createGameSources } from "../../packages/core/src/resources/game-sources.js";
-import { webCompression } from "../../packages/platform-web/src/compression.js";
-import { WebFilesystem } from "../../packages/platform-web/src/filesystem.js";
+import { composeAreaView, createGameSources, extToType, parse2da } from "@grb/core";
+import { webCompression } from "@grb/platform-web/compression";
+import { WebFilesystem } from "@grb/platform-web/filesystem";
+import { AreaMap, createRng, Game, Movable, Scriptable, Searchmap, TYPE } from "@grb/sim";
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("status");
@@ -22,6 +22,10 @@ let game = null; // { scheduler, areas: string[] }
 let bitmap = null;
 /** @type {Awaited<ReturnType<typeof composeAreaView>>["entities"]|null} */
 let entities = null;
+/** @type {Awaited<ReturnType<typeof composeAreaView>>|null} */
+let areaData = null; // last composeAreaView result (searchmap feeds the sim)
+/** @type {Sim|null} */
+let sim = null; // headless @grb/sim walk demo
 const camera = { scale: 1, tx: 0, ty: 0 };
 
 function status(msg, isError = false) {
@@ -76,21 +80,26 @@ areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value
 
 async function loadArea(name) {
 	if (!game) return;
+	stopSim();
 	status(`Rendering ${name}…`);
 	const t0 = performance.now();
 	try {
-		const { canvas, entities: ents } = await composeAreaView({
-			scheduler: game.scheduler,
-			name,
-		});
-		entities = ents;
+		const area = await composeAreaView({ scheduler: game.scheduler, name });
+		entities = area.entities;
+		areaData = area;
 		el("entswrap").hidden = false;
+		el("walkwrap").hidden = !area.searchmap;
+		if (!area.searchmap) el("walk").checked = false;
 		bitmap?.close?.();
-		bitmap = await createImageBitmap(new ImageData(canvas.data, canvas.width, canvas.height));
+		bitmap = await createImageBitmap(
+			new ImageData(area.canvas.data, area.canvas.width, area.canvas.height),
+		);
 		status(
-			`${name}: ${canvas.width}×${canvas.height}px — ${Math.round(performance.now() - t0)} ms`,
+			`${name}: ${area.canvas.width}×${area.canvas.height}px — ${Math.round(performance.now() - t0)} ms` +
+				(area.searchmap ? " · walk sim available" : ""),
 		);
 		fit();
+		if (el("walk").checked) startSim();
 	} catch (err) {
 		status(`${name}: ${err.message}`, true);
 	}
@@ -132,6 +141,7 @@ function draw() {
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(bitmap, 0, 0);
 		if (entities && el("ents").checked) drawEntities(ctx);
+		if (sim) drawSim(ctx);
 	}
 }
 
@@ -216,6 +226,138 @@ function drawEntities(ctx) {
 	ctx.restore();
 }
 
+// ---------------------------------------------------------------- walk sim
+// The M2 demo: a headless @grb/sim world runs behind this canvas at GemRB's
+// 10 Hz world-tick cadence. Clicking the floor calls Movable::WalkTo (sync
+// A*), and the same DoStep/ScaleDeltas pacing the node tests pin drives the
+// dot — the browser is only a renderer and an input source ("a mock records
+// and never decides").
+
+const SIM_TICK_MS = 100; // 10 Hz (GemRB GlobalTimer cadence)
+const SIM_SEED = 0xc0ffee; // any fixed seed: sim must be reproducible
+
+/**
+ * @typedef {{
+ *   game: Game, map: AreaMap, pc: Scriptable,
+ *   raf: number, last: number, acc: number, face: number
+ * }} Sim
+ */
+
+function startSim() {
+	stopSim();
+	const sr = areaData?.searchmap;
+	if (!sr) {
+		el("walk").checked = false;
+		return;
+	}
+	const grid = new Searchmap(sr);
+	const g = new Game({ rng: createRng(SIM_SEED) });
+	const map = new SimAreaMap({ id: areasEl.value, searchmap: grid });
+	g.addMap(map);
+	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
+	pc.isPC = true;
+	pc.pos = spawnPixel(grid);
+	pc.oldPos = { ...pc.pos };
+	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
+	pc.circleSize = 1;
+	pc.movable = new Movable({ actor: pc, map });
+	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
+	sim = { game: g, map, pc, raf: 0, last: 0, acc: 0, face: 0 };
+	sim.raf = requestAnimationFrame(function frame(t) {
+		if (!sim) return;
+		sim.raf = requestAnimationFrame(frame);
+		const dt = Math.min(500, t - (sim.last || t));
+		sim.last = t;
+		sim.acc += dt;
+		const n = Math.floor(sim.acc / SIM_TICK_MS);
+		if (n <= 0) return;
+		sim.acc -= n * SIM_TICK_MS;
+		const bx = sim.pc.pos.x;
+		const by = sim.pc.pos.y;
+		sim.game.advanceTicks(n);
+		const dx = sim.pc.pos.x - bx;
+		const dy = sim.pc.pos.y - by;
+		if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
+		draw();
+	});
+	status("walk sim: click the floor to walk (A* + DoStep at 10 Hz)");
+}
+
+function stopSim() {
+	if (!sim) return;
+	cancelAnimationFrame(sim.raf);
+	sim = null;
+	draw();
+}
+
+/** Spawn = first ARE actor slot (party start), else map center; both
+ *  spiral-scanned to the nearest PASSABLE searchmap cell. */
+function spawnPixel(sm) {
+	const p = entities?.actors?.[0]?.pos ?? {
+		x: (sm.width * 16) / 2,
+		y: (sm.height * 12) / 2,
+	};
+	const { cx, cy } = sm.cellFromPixels(p.x, p.y);
+	for (let r = 0; r < 64; r++) {
+		for (let dy = -r; dy <= r; dy++) {
+			for (let dx = -r; dx <= r; dx++) {
+				if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+				if (sm.inBounds(cx + dx, cy + dy) && sm.cellFlags(cx + dx, cy + dy) & 1) {
+					return { x: (cx + dx) * 16 + 8, y: (cy + dy) * 12 + 6 };
+				}
+			}
+		}
+	}
+	return { ...p };
+}
+
+function walkToScreen(sx, sy) {
+	const wx = (sx - camera.tx) / camera.scale;
+	const wy = (sy - camera.ty) / camera.scale;
+	const ok = sim.pc.movable.walkTo({ x: wx, y: wy });
+	status(
+		ok
+			? `walking → (${Math.round(wx)}, ${Math.round(wy)}) · ticks ${sim.game.gameTime}`
+			: "no walkable path there",
+	);
+}
+
+function drawSim(ctx) {
+	const k = 1 / camera.scale; // screen-constant factor
+	const pc = sim.pc;
+	const mv = pc.movable;
+	ctx.save();
+	if (mv.hasPath) {
+		ctx.strokeStyle = "rgba(0,255,144,0.55)";
+		ctx.lineWidth = 1.5 * k;
+		ctx.beginPath();
+		ctx.moveTo(pc.pos.x, pc.pos.y);
+		for (const n of mv.path.slice(mv.pathIndex)) ctx.lineTo(n.x, n.y);
+		ctx.stroke();
+	}
+	if (mv.destination && mv.inMove) {
+		ctx.strokeStyle = "rgba(0,255,144,0.9)";
+		ctx.lineWidth = 1.5 * k;
+		ctx.beginPath();
+		ctx.arc(mv.destination.x, mv.destination.y, 8 * k, 0, Math.PI * 2);
+		ctx.stroke();
+	}
+	// the "PC": flat green dot + facing tail (sprite anims land later)
+	ctx.fillStyle = "#39ff5a";
+	ctx.beginPath();
+	ctx.arc(pc.pos.x, pc.pos.y, 5, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.lineWidth = 2 * k;
+	ctx.strokeStyle = "#0c0";
+	ctx.stroke();
+	ctx.strokeStyle = "#39ff5a";
+	ctx.beginPath();
+	ctx.moveTo(pc.pos.x, pc.pos.y);
+	ctx.lineTo(pc.pos.x + Math.cos(sim.face) * 12, pc.pos.y + Math.sin(sim.face) * 12);
+	ctx.stroke();
+	ctx.restore();
+}
+
 view.addEventListener("wheel", (e) => {
 	if (!bitmap) return;
 	e.preventDefault();
@@ -231,7 +373,7 @@ view.addEventListener("wheel", (e) => {
 {
 	let drag = null;
 	view.addEventListener("pointerdown", (e) => {
-		drag = { x: e.offsetX, y: e.offsetY };
+		drag = { x: e.offsetX, y: e.offsetY, moved: 0 };
 		view.classList.add("dragging");
 		view.setPointerCapture(e.pointerId);
 	});
@@ -239,10 +381,14 @@ view.addEventListener("wheel", (e) => {
 		if (!drag) return;
 		camera.tx += e.offsetX - drag.x;
 		camera.ty += e.offsetY - drag.y;
-		drag = { x: e.offsetX, y: e.offsetY };
+		drag.moved += Math.abs(e.offsetX - drag.x) + Math.abs(e.offsetY - drag.y);
+		drag = { ...drag, x: e.offsetX, y: e.offsetY };
 		draw();
 	});
-	view.addEventListener("pointerup", () => {
+	view.addEventListener("pointerup", (e) => {
+		// A near-stationary release while the sim runs is a walk order; a
+		// drag was a pan. (GemRB right-click-walk is the same idea.)
+		if (sim && drag && drag.moved <= 4) walkToScreen(e.offsetX, e.offsetY);
 		drag = null;
 		view.classList.remove("dragging");
 	});
@@ -250,6 +396,7 @@ view.addEventListener("wheel", (e) => {
 
 el("fit").addEventListener("click", fit);
 el("ents").addEventListener("change", draw);
+el("walk").addEventListener("change", () => (el("walk").checked ? startSim() : stopSim()));
 view.addEventListener("dblclick", fit);
 window.addEventListener("resize", draw);
 
