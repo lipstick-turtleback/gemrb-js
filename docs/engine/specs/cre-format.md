@@ -1,0 +1,205 @@
+# Spec: CRE V1.0 (classic BG2/BG1 creature files)
+
+Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
+`GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP
+(`docs/refs/iesdp/file_formats/ie_formats/cre_v1.tables.txt`) and against
+**all 3154 `CRE V1.0` files in the BG2 demo `Creature.bif`**, which the codec
+(`packages/core/src/formats/cre.js`) round-trips **byte-identically**
+(`cre-real-disc.test.js`, GRB_TEST_DATA-gated). Status: verified end-to-end.
+
+The classic layout is version-tolerant: BG1 `CRE V1.0` with `TotSCEFF==1`
+(0x33) is read as "V1.1" by GemRB (`CREImporter.cpp:861-866`) — same layout,
+264 B instead of 48 B effect entries. We branch on the flag, not the
+signature. Other signatures (`CRE V1.2` = PST, `CRE V2.2` = IWD2,
+`CRE V9.0` = IWD1, `CHR ` = saved character) are not supported by this
+codec and throw `UnsupportedFormatError`.
+
+## 1. Top-level layout
+
+```
+0x0000  fixed header           724 bytes (0x2d4)
+0x02d4  sections, in file order — contiguous, last ends at EOF
+```
+
+Sections live in the order their offsets appear in the file (ascending),
+which on real data is `known, memorization, memorized, items, effects,
+itemSlots` or `…, effects, itemSlots` — **not** table order. Empty
+sections share the next non-empty section's offset (a 0-count section is a
+0-byte region; `fxOff == itemsOff` when `fxCnt == 0`). `serializeCre`
+re-derives all offsets from the decoded layout order, so edits that grow a
+section re-flow the rest automatically while keeping bytes stable.
+
+## 2. Fixed header (0x0000–0x02d3)
+
+Field order is GemRB's; offsets/sizes are the verified on-disk ones (IESDP
+agrees except where noted). All strings are ResRef(N) NUL-padded, all
+numbers little-endian. "signed" = GemRB treats it as signed (storage is the
+same bytes).
+
+| Off   | Size  | Field                                                                                                                                                   | Cite / notes                                                                                        |
+| ----- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| 0x00  | 8     | signature `CRE V1.0`                                                                                                                                    | `:813`                                                                                              |
+| 0x08  | 4     | long name strref                                                                                                                                        | `:817`                                                                                              |
+| 0x0c  | 4     | short name strref                                                                                                                                       | `:821`; GemRB replaces `-1` with the long name (`:822-823`) — engine-side, codec keeps the raw `-1` |
+| 0x10  | 4     | flags (MC_FLAGS)                                                                                                                                        | `:829`                                                                                              |
+| 0x14  | 4     | XP value (negative = hostile → STATE_DEAD when HP≤0)                                                                                                    | `:832-844`; dead derivation is engine-side                                                          |
+| 0x18  | 4     | XP                                                                                                                                                      | `:837`                                                                                              |
+| 0x1c  | 4     | gold (loot on kill)                                                                                                                                     | `:838`                                                                                              |
+| 0x20  | 4     | permanent state flags (STATE.IDS)                                                                                                                       | `:839`                                                                                              |
+| 0x24  | 2     | current HP (signed)                                                                                                                                     | `:841-845`                                                                                          |
+| 0x26  | 2     | max HP                                                                                                                                                  | `:846`                                                                                              |
+| 0x28  | 4     | animation ID                                                                                                                                            | `:847`                                                                                              |
+| 0x2c  | 7     | colours: metal, minor, major, skin, leather, armor, hair                                                                                                | `:849`; engine applies RANDCOLR.2DA (`SetupColor`, `:761`) — not the codec                          |
+| 0x33  | 1     | TotSCEFF: effect entry format (0 = 48 B V1, 1 = 264 B V2)                                                                                               | `:861-866`                                                                                          |
+| 0x34  | 8     | small portrait resref                                                                                                                                   | `:870`                                                                                              |
+| 0x3c  | 8     | large portrait resref                                                                                                                                   | `:871`                                                                                              |
+| 0x44  | 1     | reputation (signed byte)                                                                                                                                | `:1288`                                                                                             |
+| 0x45  | 1     | hide in shadows                                                                                                                                         | `:1289`                                                                                             |
+| 0x46  | 2     | AC natural (signed)                                                                                                                                     | `:1291-1294`                                                                                        |
+| 0x48  | 2     | AC effective / last computed (signed)                                                                                                                   | `:1293-1294` (GemRB skips 0x46 as "last computed value"; both are stored)                           |
+| 0x4a  | 8     | AC mods: crushing, missile, piercing, slashing (signed)                                                                                                 | `:1295-1298`                                                                                        |
+| 0x52  | 1     | THAC0                                                                                                                                                   | `:1300-1301`                                                                                        |
+| 0x53  | 1     | attacks/round — engine doubles (`*2`, mod 11)                                                                                                           | `:1303-1306`; codec keeps raw                                                                       |
+| 0x54  | 5     | saves: death, wands, polymorph, breath, spells                                                                                                          | `:1307-1311`                                                                                        |
+| 0x59  | 11    | resistances: fire, cold, electricity, acid, magic, magic fire, magic cold, slashing, crushing, piercing, missile                                        | `:1312-1322`                                                                                        |
+| 0x64  | 10    | thief skills + luck (luck signed): detect illusions, set traps, lore, lockpicking, move silently, find traps, pick pockets, fatigue, intoxication, luck | `:1323-1332`                                                                                        |
+| 0x6e  | 20    | weapon proficiencies                                                                                                                                    | `:1332-1334` (see quirk below)                                                                      |
+| 0x82  | 1     | turn undead                                                                                                                                             |                                                                                                     |
+| 0x83  | 1     | tracking skill                                                                                                                                          | `:1336`                                                                                             |
+| 0x84  | 32    | reserved (BG1 "tracking target"; raw-preserved)                                                                                                         | `:1337` (GemRB `Seek(32)`)                                                                          |
+| 0xa4  | 4×100 | creature strref block (sounds etc.); `0xffffffff` = unset                                                                                               | `:1338-1340`                                                                                        |
+| 0x234 | 3     | levels (class 1/2/3, multi/dual split)                                                                                                                  | `:1341-1343`                                                                                        |
+| 0x237 | 1     | sex byte (ignored; `:1344`)                                                                                                                             | engine uses 0x275 for SEX                                                                           |
+| 0x238 | 10    | STR, STR% (extra), INT, WIS, DEX, CON, CHR, morale, morale break, racial enemy                                                                          | `:1346-1354`                                                                                        |
+| 0x242 | 1     | morale recovery time (byte)                                                                                                                             | `:1356`                                                                                             |
+| 0x243 | 1     | reserved ("MageSpecUpperWorld"; raw-preserved)                                                                                                          | `:1357-1358`                                                                                        |
+| 0x244 | 4     | **kit — stored word-swapped**                                                                                                                           | `:1359-1361`; see quirk below                                                                       |
+| 0x248 | 5×8   | scripts: Override, Class, Race, General, Default                                                                                                        | `:1362-1366` (`ReadScript`, `:757`)                                                                 |
+| 0x270 | 6     | EA, general, race, class, specific, sex (IDS values)                                                                                                    | `:1368-1373`                                                                                        |
+| 0x276 | 5     | SpecialCase bytes (raw-preserved)                                                                                                                       | `:1374`                                                                                             |
+| 0x27b | 1     | alignment                                                                                                                                               | `:1375`                                                                                             |
+| 0x27c | 2     | global ID                                                                                                                                               | `:1376`                                                                                             |
+| 0x27e | 2     | local ID                                                                                                                                                | `:1377`                                                                                             |
+| 0x280 | 32    | script name (area-script identity; NUL-terminated + trailing garbage possible; raw kept, string is the NUL-truncated prefix)                            | `:1378-1382`                                                                                        |
+| 0x2a0 | —     | section table (below), then dialog ResRef at 0x2cc                                                                                                      | `:1383-1397`, `:1398` (`ReadDialog`, `:802`)                                                        |
+
+### Quirks ported into the codec
+
+- **KIT word swap**: GemRB swaps the two 16-bit words on read
+  (`CREImporter.cpp:1360-1361`) and again on write, so the swap is
+  self-inverse; the codec normalises to the logical kit value in
+  `cre.kit` and restores the swapped form on serialize (`swapKitWords`).
+  IESDP confirms: "the values of this offset are written in big endian
+  style" (cre_v1 table, 0x244).
+- **Proficiencies: 20 bytes, not 21.** GemRB's loop reads 21 bytes
+  (`:1332-1334`); its 21st "proficiency" slot lands on the turn-undead byte
+  at 0x82, and the subsequent tracking read lands correctly at 0x83 only by
+  absorption. On disk it is 20 proficiency bytes (0x6e–0x81) + turn undead
+  (0x82); the codec models that directly.
+
+## 3. Section table (0x2a0, eleven dwords)
+
+| Off   | Field                                                      |
+| ----- | ---------------------------------------------------------- |
+| 0x2a0 | known spells offset                                        |
+| 0x2a4 | known spells count                                         |
+| 0x2a8 | spell memorization pages offset                            |
+| 0x2ac | page count                                                 |
+| 0x2b0 | memorized spells offset                                    |
+| 0x2b4 | memorized spells count                                     |
+| 0x2b8 | item slots region offset (always 80 B, no count)           |
+| 0x2bc | items offset                                               |
+| 0x2c0 | items count                                                |
+| 0x2c4 | effects offset                                             |
+| 0x2c8 | effects count                                              |
+| 0x2cc | dialog file ResRef(8) — `NONE` unless a `.DLG` is attached |
+
+GemRB reads exactly this sequence (`:1383-1397`); the fixed block ends at
+0x2d4 = start of the first section.
+
+## 4. Section entries
+
+### Known spells — 12 B each (`GetKnownSpell`, `:721`)
+
+| Off  | Size | Field                                                |
+| ---- | ---- | ---------------------------------------------------- |
+| 0x00 | 8    | spell ResRef                                         |
+| 0x08 | 2    | spell level − 1                                      |
+| 0x0a | 2    | type: 0 = priest (priest list), 1 = mage, 2 = innate |
+
+### Spell memorization pages — 16 B each (`GetSpellMemorization`, `:745`)
+
+| Off  | Size | Field                                            |
+| ---- | ---- | ------------------------------------------------ |
+| 0x00 | 2    | spell level − 1                                  |
+| 0x02 | 2    | slots memorizable at this level                  |
+| 0x04 | 2    | slots after spell-slot bonuses (unused by GemRB) |
+| 0x06 | 2    | spellbook type (0 priest, 1 mage, 2 innate)      |
+| 0x08 | 4    | index into the memorized-spells array            |
+| 0x0c | 4    | count of entries belonging to this page          |
+
+Pages address the flat memorized-spells array by (index, count); real
+files (MONTARS: 17 pages, 970 memorized) stay in bounds.
+
+### Memorized spells — 12 B each (`GetMemorizedSpell`, `:711`)
+
+| Off  | Size | Field        |
+| ---- | ---- | ------------ |
+| 0x00 | 8    | spell ResRef |
+| 0x08 | 4    | flags        |
+
+GemRB's comment: "was split into flags word and two alignment bytes" —
+treated as an opaque dword.
+
+### Item slots region — exactly 80 B (`ReadInventory`, `:1088`)
+
+`inventorySize = 38` classic BG2 (`:898`): 38 slot-index words (0xffff =
+empty, else index into the items array) at 0x00–0x4b, then equipped slot
+(signed word: 0–3 weapon slots, 1000 = fist, −24…−21 quiver, −1 = plain
+slot) at 0x4c, and equipped header (selected ability of the equipped slot)
+at 0x4e. GemRB resets equipped slot 0xffff/−1 and lets `EquipBestWeapon`
+decide (`:1139-1145`) — engine-side.
+
+### Items — 20 B each (`Interface::ReadItem`, `Interface.cpp:3229`; size
+
+comment `CREImporter.cpp:1125`)
+
+| Off  | Size | Field                                                                   |
+| ---- | ---- | ----------------------------------------------------------------------- |
+| 0x00 | 8    | item ResRef                                                             |
+| 0x08 | 2    | expiry days (0 = permanent)                                             |
+| 0x0a | 2    | charge / usage 1                                                        |
+| 0x0c | 2    | charge / usage 2 (gold: extra loot roll — engine-side)                  |
+| 0x0e | 2    | charge / usage 3                                                        |
+| 0x10 | 4    | flags: bit0 identified, bit1 unstealable, bit2 stolen, bit3 undroppable |
+
+Slot indices may reference the same item entry more than once (GemRB reads
+by index, `:1123-1133`) — the codec keeps indices and entries independent.
+
+### Effects — 48 B (TotSCEFF=0) or 264 B (TotSCEFF=1), opaque in the codec
+
+The codec stores each entry as exact bytes and exposes `decodeCreEffect`
+as a typed view: V1 per `EFFImporter::GetEffectV1` (`EFFImporter.cpp:77`),
+V2 per `GetEffectV20` (`:117`). V2 = 8 B signature echo, 196 B of fields
+through `inventorySlot` (layout mirrors the standalone `EFF V2.0` table,
+`eff_v2.tables.txt`, shifted by the 8 B echo), a **conditional** 32 B
+variable name — present iff `isVariable || opcode == 187` (the fake
+variable opcode), otherwise the 32 B are raw filler
+(`EFFImporter.cpp:169-173`) — then caster level, first-apply, secondary
+type, and 60 B padding (`:176-183`). This is what makes the entry
+264 B; anything less (the oft-quoted 192/144) breaks the stride — measured
+stride 264 holds for all 3154 demo CREs.
+
+Engine-side only: the opcode ≥ 396 legacy fix (`:186-192`), save-flag
+fixes, `ResolveRandomItem`/`SanitizeCharges` on items, gold loot roll.
+
+## 5. Round-trip contract
+
+`serializeCre(parseCre(x)) === x` byte-for-byte. Guarantees: every
+uninterpreted byte region (0x84 block, 0x243 byte, 0x276 bytes, script-name
+trailing bytes, effect filler) is kept verbatim; sections re-flow in
+decoded layout order with recomputed offsets; edits (add spell, change
+flags, …) are legitimate and re-serialize deterministically. The codec
+never applies engine transforms, so a save→load→save loop in the engine
+layer stays stable only as long as the engine layer is likewise pure —
+transforms belong to the actor/fx code, not here.

@@ -1,0 +1,670 @@
+// CRE V1.0 (BG2 "classic") reader/writer — the mirror of GemRB's
+// CREImporter::GetActorBG (plugins/CREImporter/CREImporter.cpp:1286).
+//
+// Layout-preserving: parse decodes the fixed header, the eleven section
+// table entries and the six section arrays, keeping every uninterpreted
+// byte (reserved blocks, string-ref table, script-name block, opaque effect
+// entries) verbatim, so serializeCre(parseCre(x)) is byte-identical for
+// every classic CRE. Verified against all 3154 CREs in the BG2 demo's
+// Creature.bif (GRB_TEST_DATA=1 suite).
+//
+// Engine-side transforms are deliberately NOT applied here (they belong to
+// the actor/fx layer and would break byte-identical round-trips):
+//   - SetupColor / RANDCOLR.2DA colour remap (GetActorBG colours loop)
+//   - numAttacks ×2 encoding (CREImporter.cpp:1308)
+//   - STATE_DEAD derivation from HP<=0 && xpValue<0 (CREImporter.cpp:851)
+//   - shortStrRef == -1 → longStrRef fallback (CREImporter.cpp:821)
+//   - gold loot roll / ResolveRandomItem / SanitizeCharges (Interface.cpp)
+//   - opcode ≥ 396 legacy fix (EFFImporter.cpp:192)
+// The one GemRB read/write quirk we DO port is the KIT dword's high/low
+// word swap: it is applied when reading and reversed (same self-inverse
+// swap) when writing, so the on-disk bytes never change.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { BinaryFormatError, UnsupportedFormatError } from "../binary/errors.js";
+import { BinaryReader } from "../binary/reader.js";
+import { ByteWriter, writeFixed } from "../binary/writer.js";
+
+export const CRE_V1_0 = "CRE V1.0";
+
+/** Fixed header (signature … section table … dialog resref) size. */
+export const CRE_FIXED_SIZE = 0x2d4;
+
+/** String-ref block: 100 dwords at 0xa4; 0xffffffff means "unset". */
+export const CRE_STRREF_COUNT = 100;
+export const CRE_STRREF_OFFSET = 0xa4;
+export const CRE_STRREF_UNSET = 0xffffffff;
+
+/** Classic BG2 has 38 item slots (CREImporter.cpp:909 inventorySize). */
+export const CRE_ITEM_SLOTS = 38;
+/** Slot region: 38 slot-index words + equipped slot + equipped header. */
+export const CRE_SLOT_REGION_SIZE = 80;
+export const CRE_EMPTY_SLOT = 0xffff;
+
+export const CRE_EFFECT_V1_SIZE = 48;
+export const CRE_EFFECT_V2_SIZE = 264;
+
+/** @typedef {"known"|"memorization"|"memorized"|"itemSlots"|"items"|"effects"} CreSectionKind */
+
+/** KIT dwords are stored with the two words swapped (IESDP + CREImporter.cpp:1375). */
+export function swapKitWords(kit) {
+	return (((kit & 0xffff) << 16) | ((kit & 0xffff0000) >>> 16)) >>> 0;
+}
+
+/**
+ * Decode one effect entry from its raw bytes without owning them.
+ * V1 (BG1-style, 48 B) per EFFImporter::GetEffectV1 (EFFImporter.cpp:77);
+ * V2 (264 B, totSCEFF=1) per GetEffectV20 (EFFImporter.cpp:117) — the
+ * conditional variable name and the trailing 60 B of padding are returned
+ * raw; the opcode ≥ 396 fix and save-flag fixes stay in the fx layer.
+ *
+ * @param {Uint8Array} bytes exact effect entry (48 or 264 bytes)
+ * @returns {object} typed view; fields mirror GemRB's Effect struct
+ */
+export function decodeCreEffect(bytes) {
+	const r = new BinaryReader(bytes, "cre-effect");
+	if (bytes.length === CRE_EFFECT_V1_SIZE) {
+		return {
+			version: 1,
+			opcode: r.readU16(),
+			target: r.readU8(),
+			power: r.readU8(),
+			parameter1: r.readU32(),
+			parameter2: r.readU32(),
+			timingMode: r.readU8(),
+			resistance: r.readU8(),
+			duration: r.readU32(),
+			probabilityMax: r.readU8(),
+			probabilityMin: r.readU8(),
+			resource: r.readResRef(),
+			diceThrown: r.readU32(),
+			diceSides: r.readU32(),
+			savingThrowType: r.readU32(),
+			savingThrowBonus: r.readU32(),
+			isVariable: r.readU16(),
+			saveForHalf: r.readU16(),
+		};
+	}
+	if (bytes.length !== CRE_EFFECT_V2_SIZE) {
+		throw new BinaryFormatError(`unexpected CRE effect entry size ${bytes.length}`);
+	}
+	r.skip(8); // signature/padding echo the standalone "EFF V2.0" file header
+	const out = {
+		version: 2,
+		opcode: r.readU32(),
+		target: r.readU32(),
+		power: r.readU32(),
+		parameter1: r.readU32(),
+		parameter2: r.readU32(),
+		timingMode: r.readU16(),
+		unknown2: r.readU16(), // high half of the timing-mode dword
+		duration: r.readU32(),
+		probabilityMax: r.readU16(),
+		probabilityMin: r.readU16(),
+		resource: r.readResRef(),
+		diceThrown: r.readU32(),
+		diceSides: r.readU32(),
+		savingThrowType: r.readU32(),
+		savingThrowBonus: r.readU32(),
+		isVariable: r.readU16(),
+		saveForHalf: r.readU16(),
+		primaryType: r.readU32(),
+		jeremyIsAnIdiot: r.readU32(), // GemRB's name for the unused field at 0x1c
+		minAffectedLevel: r.readU32(),
+		maxAffectedLevel: r.readU32(),
+		resistance: r.readU32(),
+		parameter3: r.readU32(),
+		parameter4: r.readU32(),
+		parameter5: r.readU32(),
+		parameter6: r.readU32(), // IESDP: gametime ticks at first application
+		resource2: r.readResRef(),
+		resource3: r.readResRef(),
+		sourceX: r.readU32(),
+		sourceY: r.readU32(),
+		posX: r.readU32(),
+		posY: r.readU32(),
+		sourceType: r.readU32(),
+		sourceRef: r.readResRef(),
+		sourceFlags: r.readU32(),
+		projectile: r.readU32(),
+		inventorySlot: r.readU32(),
+	};
+	// FAKE_VARIABLE_OPCODE 187 forces the variable name even when the flag is off.
+	const hasVariable = out.isVariable !== 0 || out.opcode === 187;
+	const varStart = r.pos;
+	out.variableRaw = r.readBytes(32); // view — caller owns `bytes`
+	r.seek(varStart);
+	out.variableName = hasVariable ? r.readFixed(32) : "";
+	r.seek(varStart + 32);
+	out.casterLevel = r.readU32();
+	out.firstApply = r.readU32(); // GemRB re-reads this as parameter5 in library mode
+	out.secondaryType = r.readU32();
+	out.trailingRaw = r.readBytes(60); // padding, uninterpreted
+	return out;
+}
+
+/**
+ * Decode a NUL-terminated fixed char array (windows-1252), mirroring
+ * BinaryReader.readFixed without re-advancing the reader (raw bytes are
+ * preserved separately).
+ * @param {Uint8Array} raw
+ */
+function decodeFixed(raw) {
+	const text = new TextDecoder("windows-1252", { fatal: false }).decode(raw);
+	const nul = text.indexOf("\0");
+	return nul === -1 ? text : text.slice(0, nul);
+}
+
+/**
+ * @typedef {object} CreKnownSpell 12 B — GetKnownSpell (CREImporter.cpp:738)
+ * @property {string} resRef
+ * @property {number} level stored spell level (spell level − 1)
+ * @property {number} type 0 = priority (priest), 1 = mage, 2 = innate
+ */
+
+/**
+ * @typedef {object} CreSpellPage 16 B — GetSpellMemorization (CREImporter.cpp:745)
+ * @property {number} level spell level − 1
+ * @property {number} slotCount memorizable slots at this level
+ * @property {number} afterEffects slots after spell-slot bonuses (unused by GemRB)
+ * @property {number} type spellbook type (0 priest, 1 mage, 2 innate)
+ * @property {number} memorizedIndex index into the memorized-spells array
+ * @property {number} memorizedCount number of entries for this page
+ */
+
+/**
+ * @typedef {object} CreMemorizedSpell 12 B — GetMemorizedSpell (CREImporter.cpp:729)
+ * @property {string} resRef
+ * @property {number} flags
+ */
+
+/**
+ * @typedef {object} CreItem 20 B — Interface::ReadItem (Interface.cpp:3229)
+ * @property {string} resRef
+ * @property {number} expiredDays
+ * @property {number} charge1
+ * @property {number} charge2
+ * @property {number} charge3
+ * @property {number} flags bit0 Identified, bit1 Unstealable, bit2 Stolen, bit3 Undroppable
+ */
+
+/**
+ * @typedef {object} CreEffect raw-preserving entry; see decodeCreEffect.
+ * @property {1|2} version
+ * @property {Uint8Array} bytes exact entry bytes (48 or 264 B)
+ */
+
+export class Cre {
+	constructor() {
+		/** @type {"CRE V1.0"} */
+		this.version = CRE_V1_0;
+		this.longStrRef = 0;
+		this.shortStrRef = 0;
+		this.flags = 0; // MC_FLAGS / miscellaneous flags dword
+		this.xpValue = 0;
+		this.xp = 0;
+		this.gold = 0;
+		this.state = 0; // STATE.IDS bitmask
+		/** @type {number} signed as stored */
+		this.hp = 0;
+		this.maxHp = 0;
+		this.animId = 0;
+		/** @type {number[]} metal, minor, major, skin, leather, armor, hair */
+		this.colors = [0, 0, 0, 0, 0, 0, 0];
+		/** @type {0|1} effect entry format: 0 = V1 (48 B), 1 = V2 (264 B) */
+		this.totSceff = 0;
+		this.smallPortrait = "";
+		this.largePortrait = "";
+		this.reputation = 0; // signed byte
+		this.hideInShadows = 0;
+		/** @type {number} natural AC, signed (0x46) */
+		this.naturalAc = 0;
+		/** @type {number} effective/last-computed AC, signed (0x48) */
+		this.effectiveAc = 0;
+		/** @type {number[]} crushing, missile, piercing, slashing AC modifiers */
+		this.acMods = [0, 0, 0, 0];
+		this.thac0 = 0;
+		/** stored attacks/round value; the engine applies ×2 (CREImporter.cpp:1308) */
+		this.numAttacks = 0;
+		/** @type {number[]} vs death, wands, polymorph, breath, spells */
+		this.saves = [0, 0, 0, 0, 0];
+		/** @type {number[]} 11 resistances: fire, cold, elec, acid, magic, magfire, magcold, slash, crush, pierce, missile */
+		this.resistances = new Array(11).fill(0);
+		/** @type {number[]} detect illusions … luck (luck is signed) */
+		this.skills = new Array(10).fill(0);
+		/** @type {number[]} 20 weapon-proficiency bytes (0x6e–0x81).
+		 * Note: GemRB reads 21 bytes here; its 21st "proficiency" is actually
+		 * the turn-undead byte at 0x82, then tracking lands correctly at 0x83
+		 * again (CREImporter.cpp:1349). We model the real layout instead. */
+		this.proficiencies = new Array(20).fill(0);
+		this.turnUndead = 0;
+		this.tracking = 0;
+		/** @type {Uint8Array} 32 B at 0x84 (BG1 tracking target / BGEE split XP) */
+		this.reserved84 = new Uint8Array(32);
+		/** @type {Uint32Array} 100 strrefs at 0xa4; 0xffffffff = unset */
+		this.strrefs = new Uint32Array(CRE_STRREF_COUNT);
+		this.level = 0; // first class
+		this.level2 = 0;
+		this.level3 = 0;
+		/** @type {number} byte at 0x237; GemRB ignores it (uses the 0x275 field as SEX) */
+		this.sexByte = 0;
+		this.strength = 0;
+		this.strengthExtra = 0;
+		this.intelligence = 0;
+		this.wisdom = 0;
+		this.dexterity = 0;
+		this.constitution = 0;
+		this.charisma = 0;
+		this.morale = 0;
+		this.moraleBreak = 0;
+		this.racialEnemy = 0;
+		this.moraleRecovery = 0; // byte at 0x242 (GemRB's form; IESDP tables it as a word)
+		/** @type {number} reserved byte at 0x243 ("MageSpecUpperWorld") */
+		this.mageSpecByte = 0;
+		/** @type {number} kit, word-swapped to engine form (swapKitWords reverses) */
+		this.kit = 0;
+		/** @type {string[]} override, class, race, general, default scripts (0x248) */
+		this.scripts = ["", "", "", "", ""];
+		this.ea = 0;
+		this.general = 0;
+		this.race = 0;
+		this.class = 0;
+		this.specific = 0;
+		this.sex = 0;
+		/** @type {Uint8Array} 5 B at 0x276 (BG2 "SpecialCase" bytes) */
+		this.specialCases = new Uint8Array(5);
+		this.alignment = 0;
+		this.globalId = 0;
+		this.localId = 0;
+		/** @type {string} area-script name at 0x280, NUL-truncated (raw kept in scriptNameRaw) */
+		this.scriptName = "";
+		/** @type {Uint8Array} exact 32 B at 0x280 */
+		this.scriptNameRaw = new Uint8Array(32);
+		this.dialogResRef = "";
+		/** @type {CreKnownSpell[]} */
+		this.knownSpells = [];
+		/** @type {CreSpellPage[]} */
+		this.spellPages = [];
+		/** @type {CreMemorizedSpell[]} */
+		this.memorizedSpells = [];
+		/** @type {number[]} 38 slot→item indices (0xffff = empty) + equipped slot + equipped header */
+		this.itemSlots = new Array(CRE_ITEM_SLOTS + 2).fill(CRE_EMPTY_SLOT);
+		/** @type {CreItem[]} */
+		this.items = [];
+		/** @type {CreEffect[]} */
+		this.effects = [];
+		/** @type {CreSectionKind[]} sections in on-disk order (offset-ascending) */
+		this.layout = [];
+	}
+}
+
+/** @param {CreSectionKind} kind @param {Cre} cre */
+function sectionCount(kind, cre) {
+	switch (kind) {
+		case "known":
+			return cre.knownSpells.length;
+		case "memorization":
+			return cre.spellPages.length;
+		case "memorized":
+			return cre.memorizedSpells.length;
+		case "itemSlots":
+			return 1;
+		case "items":
+			return cre.items.length;
+		case "effects":
+			return cre.effects.length;
+		default:
+			throw new BinaryFormatError(`unknown CRE section ${kind}`);
+	}
+}
+
+/** @param {CreSectionKind} kind @param {Cre} cre */
+function sectionSize(kind, cre) {
+	if (kind === "itemSlots") return CRE_SLOT_REGION_SIZE;
+	if (kind === "effects") {
+		return cre.effects.reduce((n, e) => n + e.bytes.length, 0);
+	}
+	const stride =
+		kind === "known" ? 12 : kind === "memorization" ? 16 : kind === "memorized" ? 12 : 20;
+	return sectionCount(kind, cre) * stride;
+}
+
+/**
+ * Parse a classic BG2/BG1 CRE file.
+ *
+ * @param {{ name: string, bytes: Uint8Array }} resource
+ * @returns {Cre}
+ */
+export function parseCre({ name, bytes }) {
+	const reader = new BinaryReader(bytes, name);
+	const version = reader.readText(8);
+	if (version !== CRE_V1_0) {
+		throw new UnsupportedFormatError(`Unsupported CRE version ${JSON.stringify(version)}`, {
+			file: name,
+		});
+	}
+	const cre = new Cre();
+	cre.version = version;
+	cre.longStrRef = reader.readU32();
+	cre.shortStrRef = reader.readU32();
+	cre.flags = reader.readU32();
+	cre.xpValue = reader.readU32();
+	cre.xp = reader.readU32();
+	cre.gold = reader.readU32();
+	cre.state = reader.readU32();
+	cre.hp = reader.readI16(); // signed as GemRB treats HP
+	cre.maxHp = reader.readU16();
+	cre.animId = reader.readU32();
+	for (let i = 0; i < 7; i++) cre.colors[i] = reader.readU8();
+	cre.totSceff = reader.readU8() ? 1 : 0;
+	cre.smallPortrait = reader.readResRef();
+	cre.largePortrait = reader.readResRef();
+	cre.reputation = reader.readI8();
+	cre.hideInShadows = reader.readU8();
+	cre.naturalAc = reader.readI16();
+	cre.effectiveAc = reader.readI16();
+	for (let i = 0; i < 4; i++) cre.acMods[i] = reader.readI16();
+	cre.thac0 = reader.readU8();
+	cre.numAttacks = reader.readU8();
+	for (let i = 0; i < 5; i++) cre.saves[i] = reader.readU8();
+	for (let i = 0; i < 11; i++) cre.resistances[i] = reader.readU8();
+	for (let i = 0; i < 10; i++) cre.skills[i] = reader.readU8();
+	for (let i = 0; i < 20; i++) cre.proficiencies[i] = reader.readU8(); // 0x6e–0x81
+	cre.turnUndead = reader.readU8();
+	cre.tracking = reader.readU8();
+	cre.reserved84 = new Uint8Array(reader.readBytes(32)); // 0x84
+	// 0xa4: the per-creature strref block (sounds, death variable, etc.)
+	for (let i = 0; i < CRE_STRREF_COUNT; i++) cre.strrefs[i] = reader.readU32();
+	// 0x234: levels, gender byte, ability scores, morale, kit
+	cre.level = reader.readU8();
+	cre.level2 = reader.readU8();
+	cre.level3 = reader.readU8();
+	cre.sexByte = reader.readU8();
+	cre.strength = reader.readU8();
+	cre.strengthExtra = reader.readU8();
+	cre.intelligence = reader.readU8();
+	cre.wisdom = reader.readU8();
+	cre.dexterity = reader.readU8();
+	cre.constitution = reader.readU8();
+	cre.charisma = reader.readU8();
+	cre.morale = reader.readU8();
+	cre.moraleBreak = reader.readU8();
+	cre.racialEnemy = reader.readU8();
+	// GemRB reads morale recovery as a byte then skips the 0x243 byte
+	// ("MageSpecUpperWorld") before the kit dword (CREImporter.cpp:1372).
+	cre.moraleRecovery = reader.readU8();
+	cre.mageSpecByte = reader.readU8(); // 0x243, reserved
+	cre.kit = swapKitWords(reader.readU32());
+	for (let i = 0; i < 5; i++) cre.scripts[i] = reader.readResRef();
+	cre.ea = reader.readU8();
+	cre.general = reader.readU8();
+	cre.race = reader.readU8();
+	cre.class = reader.readU8();
+	cre.specific = reader.readU8();
+	cre.sex = reader.readU8();
+	cre.specialCases = new Uint8Array(reader.readBytes(5)); // 0x276
+	cre.alignment = reader.readU8();
+	cre.globalId = reader.readU16();
+	cre.localId = reader.readU16();
+	cre.scriptNameRaw = new Uint8Array(reader.readBytes(32)); // 0x280
+	cre.scriptName = decodeFixed(cre.scriptNameRaw); // reader is now at 0x2a0
+	cre.dialogResRef = ""; // set below after section table (0x2cc)
+
+	// Section table 0x2a0 … 0x2cb, dialog resref 0x2cc, fixed block ends 0x2d4.
+	/** @type {Record<CreSectionKind, number>} */
+	const off = {};
+	const counts = {};
+	off.known = reader.readU32();
+	counts.known = reader.readU32();
+	off.memorization = reader.readU32();
+	counts.memorization = reader.readU32();
+	off.memorized = reader.readU32();
+	counts.memorized = reader.readU32();
+	off.itemSlots = reader.readU32();
+	off.items = reader.readU32();
+	counts.items = reader.readU32();
+	off.effects = reader.readU32();
+	counts.effects = reader.readU32();
+	cre.dialogResRef = reader.readResRef();
+
+	// Sections are strictly contiguous from CRE_FIXED_SIZE to EOF, laid out
+	// in offset order; empty sections may share the next section's offset.
+	const effStride = cre.totSceff === 1 ? CRE_EFFECT_V2_SIZE : CRE_EFFECT_V1_SIZE;
+	const sizes = {
+		known: counts.known * 12,
+		memorization: counts.memorization * 16,
+		memorized: counts.memorized * 12,
+		itemSlots: CRE_SLOT_REGION_SIZE,
+		items: counts.items * 20,
+		effects: counts.effects * effStride,
+	};
+	const layout = Object.keys(sizes)
+		.map((kind) => ({
+			kind: /** @type {CreSectionKind} */ (kind),
+			offset: off[/** @type {CreSectionKind} */ (kind)],
+			size: sizes[kind],
+		}))
+		.sort((a, b) => a.offset - b.offset || a.size - b.size);
+	let cursor = CRE_FIXED_SIZE;
+	for (const s of layout) {
+		if (s.offset !== cursor) {
+			throw new BinaryFormatError(
+				`CRE section ${s.kind} expected at 0x${cursor.toString(16)}, found 0x${s.offset.toString(16)}`,
+				{ file: name, offset: s.offset },
+			);
+		}
+		cursor = s.offset + s.size;
+	}
+	if (cursor !== bytes.length) {
+		throw new BinaryFormatError(
+			`CRE sections end at 0x${cursor.toString(16)}, file is 0x${bytes.length.toString(16)}`,
+			{ file: name, offset: cursor },
+		);
+	}
+	cre.layout = layout.map((s) => s.kind);
+
+	for (const s of layout) {
+		reader.seek(s.offset);
+		switch (s.kind) {
+			case "known":
+				for (let i = 0; i < counts.known; i++) {
+					cre.knownSpells.push({
+						resRef: reader.readResRef(),
+						level: reader.readU16(),
+						type: reader.readU16(),
+					});
+				}
+				break;
+			case "memorization":
+				for (let i = 0; i < counts.memorization; i++) {
+					cre.spellPages.push({
+						level: reader.readU16(),
+						slotCount: reader.readU16(),
+						afterEffects: reader.readU16(),
+						type: reader.readU16(),
+						memorizedIndex: reader.readU32(),
+						memorizedCount: reader.readU32(),
+					});
+				}
+				break;
+			case "memorized":
+				for (let i = 0; i < counts.memorized; i++) {
+					cre.memorizedSpells.push({
+						resRef: reader.readResRef(),
+						flags: reader.readU32(),
+					});
+				}
+				break;
+			case "itemSlots":
+				for (let i = 0; i < CRE_ITEM_SLOTS + 2; i++) cre.itemSlots[i] = reader.readU16();
+				break;
+			case "items":
+				for (let i = 0; i < counts.items; i++) {
+					cre.items.push({
+						resRef: reader.readResRef(),
+						expiredDays: reader.readU16(),
+						charge1: reader.readU16(),
+						charge2: reader.readU16(),
+						charge3: reader.readU16(),
+						flags: reader.readU32(),
+					});
+				}
+				break;
+			case "effects":
+				for (let i = 0; i < counts.effects; i++) {
+					cre.effects.push({
+						version: cre.totSceff === 1 ? 2 : 1,
+						bytes: new Uint8Array(reader.readBytes(effStride)),
+					});
+				}
+				break;
+			default:
+				break;
+		}
+	}
+	return cre;
+}
+
+/**
+ * Serialize a CRE; with no edits this is byte-identical to the input.
+ *
+ * @param {Cre} cre
+ * @returns {Uint8Array}
+ */
+export function serializeCre(cre) {
+	if (cre.version !== CRE_V1_0) {
+		throw new UnsupportedFormatError(`Cannot serialize CRE version ${cre.version}`);
+	}
+	const w = new ByteWriter();
+	writeFixed(w, CRE_V1_0, 8);
+	w.u32(cre.longStrRef);
+	w.u32(cre.shortStrRef);
+	w.u32(cre.flags);
+	w.u32(cre.xpValue);
+	w.u32(cre.xp);
+	w.u32(cre.gold);
+	w.u32(cre.state);
+	w.i16(cre.hp);
+	w.u16(cre.maxHp);
+	w.u32(cre.animId);
+	for (const c of cre.colors) w.u8(c);
+	w.u8(cre.totSceff ? 1 : 0);
+	w.resRef(cre.smallPortrait);
+	w.resRef(cre.largePortrait);
+	w.u8(cre.reputation);
+	w.u8(cre.hideInShadows);
+	w.i16(cre.naturalAc);
+	w.i16(cre.effectiveAc);
+	for (const m of cre.acMods) w.i16(m);
+	w.u8(cre.thac0);
+	w.u8(cre.numAttacks);
+	for (const s of cre.saves) w.u8(s);
+	for (const r of cre.resistances) w.u8(r);
+	for (const s of cre.skills) w.u8(s);
+	for (const p of cre.proficiencies) w.u8(p);
+	w.u8(cre.turnUndead);
+	w.u8(cre.tracking);
+	w.bytes(cre.reserved84); // 32 B reserved
+	for (let i = 0; i < CRE_STRREF_COUNT; i++) w.u32(cre.strrefs[i]);
+	w.u8(cre.level);
+	w.u8(cre.level2);
+	w.u8(cre.level3);
+	w.u8(cre.sexByte);
+	w.u8(cre.strength);
+	w.u8(cre.strengthExtra);
+	w.u8(cre.intelligence);
+	w.u8(cre.wisdom);
+	w.u8(cre.dexterity);
+	w.u8(cre.constitution);
+	w.u8(cre.charisma);
+	w.u8(cre.morale);
+	w.u8(cre.moraleBreak);
+	w.u8(cre.racialEnemy);
+	w.u8(cre.moraleRecovery);
+	w.u8(cre.mageSpecByte); // reserved byte at 0x243 ("MageSpecUpperWorld")
+	w.u32(swapKitWords(cre.kit));
+	for (const s of cre.scripts) w.resRef(s);
+	w.u8(cre.ea);
+	w.u8(cre.general);
+	w.u8(cre.race);
+	w.u8(cre.class);
+	w.u8(cre.specific);
+	w.u8(cre.sex);
+	w.bytes(cre.specialCases); // 5 B
+	w.u8(cre.alignment);
+	w.u16(cre.globalId);
+	w.u16(cre.localId);
+	w.bytes(cre.scriptNameRaw); // exact 32 B script-name block
+	if (w.size !== CRE_FIXED_SIZE - 52) {
+		// -52 = 11 table dwords (44) + dialog resref (8)
+		throw new BinaryFormatError(`CRE fixed block drift: wrote 0x${w.size.toString(16)}`);
+	}
+
+	// Patch section table + dialog resref against the layout order.
+	const offsets = {};
+	let cursor = CRE_FIXED_SIZE;
+	for (const kind of cre.layout) {
+		offsets[kind] = cursor;
+		cursor += sectionSize(kind, cre);
+	}
+	for (const kind of ["known", "memorization", "memorized"]) {
+		w.u32(offsets[kind]);
+		w.u32(sectionCount(kind, cre));
+	}
+	w.u32(offsets.itemSlots);
+	w.u32(offsets.items);
+	w.u32(cre.items.length);
+	w.u32(offsets.effects);
+	w.u32(cre.effects.length);
+	writeFixed(w, cre.dialogResRef, 8);
+	if (w.size !== CRE_FIXED_SIZE) {
+		throw new BinaryFormatError(`CRE fixed block drift: wrote 0x${w.size.toString(16)}`);
+	}
+
+	for (const kind of cre.layout) {
+		switch (kind) {
+			case "known":
+				for (const s of cre.knownSpells) {
+					w.resRef(s.resRef);
+					w.u16(s.level);
+					w.u16(s.type);
+				}
+				break;
+			case "memorization":
+				for (const p of cre.spellPages) {
+					w.u16(p.level);
+					w.u16(p.slotCount);
+					w.u16(p.afterEffects);
+					w.u16(p.type);
+					w.u32(p.memorizedIndex);
+					w.u32(p.memorizedCount);
+				}
+				break;
+			case "memorized":
+				for (const s of cre.memorizedSpells) {
+					w.resRef(s.resRef);
+					w.u32(s.flags);
+				}
+				break;
+			case "itemSlots":
+				for (let i = 0; i < CRE_ITEM_SLOTS + 2; i++) w.u16(cre.itemSlots[i]);
+				break;
+			case "items":
+				for (const it of cre.items) {
+					w.resRef(it.resRef);
+					w.u16(it.expiredDays);
+					w.u16(it.charge1);
+					w.u16(it.charge2);
+					w.u16(it.charge3);
+					w.u32(it.flags);
+				}
+				break;
+			case "effects":
+				for (const e of cre.effects) w.bytes(e.bytes);
+				break;
+			default:
+				break;
+		}
+	}
+	return w.build();
+}

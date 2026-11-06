@@ -15,6 +15,13 @@ export { serializeAre } from "./formats/are-writer.js";
 export { Bam, parseBam } from "./formats/bam.js";
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
+export {
+	Cre,
+	decodeCreEffect,
+	parseCre,
+	serializeCre,
+	swapKitWords,
+} from "./formats/cre.js";
 export { parseIds } from "./formats/ids.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
 export { Mos, parseMos } from "./formats/mos.js";

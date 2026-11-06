@@ -102,6 +102,15 @@ export class BinaryReader {
 	}
 
 	/**
+	 * Read a signed 8-bit integer.
+	 * @returns {number}
+	 */
+	readI8() {
+		const v = this.readU8();
+		return v > 0x7f ? v - 0x100 : v;
+	}
+
+	/**
 	 * Read a signed 16-bit little-endian integer.
 	 * @returns {number}
 	 */

@@ -11,60 +11,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { BinaryFormatError } from "../binary/errors.js";
+import { ByteWriter, writeFixed as fixed } from "../binary/writer.js";
 import { MAX_RESCOUNT } from "./are.js";
 
 const ARE_V1_0 = "AREAV1.0";
-
-class ByteWriter {
-	constructor() {
-		/** @type {number[]} */
-		this.b = [];
-	}
-	get size() {
-		return this.b.length;
-	}
-	u8(v) {
-		this.b.push(v & 0xff);
-		return this;
-	}
-	u16(v) {
-		return this.u8(v).u8(v >>> 8);
-	}
-	i16(v) {
-		return this.u16(v);
-	}
-	u32(v) {
-		return this.u8(v)
-			.u8(v >>> 8)
-			.u8(v >>> 16)
-			.u8(v >>> 24);
-	}
-	i32(v) {
-		return this.u32(v);
-	}
-	bytes(data) {
-		for (const x of data) this.u8(x);
-		return this;
-	}
-	resRef(s) {
-		fixed(this, s, 8);
-		return this;
-	}
-	pad(n, fill = 0) {
-		for (let i = 0; i < n; i++) this.u8(fill);
-		return this;
-	}
-	build() {
-		return Uint8Array.from(this.b);
-	}
-}
-
-const fixed = (w, s, n) => {
-	const chars = [...s];
-	if (chars.length > n) throw new BinaryFormatError(`field too long for ${n}: ${s}`);
-	for (const ch of chars) w.u8(ch.charCodeAt(0));
-	w.pad(n - chars.length);
-};
 
 /** Max-corner bbox → the stored (x, y, maxX, maxY) region form. */
 const region = (w, bbox) => {

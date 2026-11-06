@@ -324,6 +324,7 @@ except the _tick hooks_ they share; ported as silent recording mocks.
 | [specs/tick-loop.md](./specs/tick-loop.md)                       | host loop, ticks, clocks, pause/fade, update order, actor scheduling   |
 | [specs/bcs-interpreter.md](./specs/bcs-interpreter.md)           | BCS format, slots, block/trigger/action evaluation, action queue       |
 | [specs/are-entities.md](./specs/are-entities.md)                 | ARE layout + every entity record (verified strides from real BG2 data) |
+| [specs/cre-format.md](./specs/cre-format.md)                     | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)     |
 | [specs/effects.md](./specs/effects.md)                           | effect record, timing modes, queue lifecycle, opcode dispatch          |
 | [specs/movement-pathfinding.md](./specs/movement-pathfinding.md) | DoStep math, navmap, searchmap flags, pathfinding, doors               |
 | [specs/dialog.md](./specs/dialog.md)                             | DLG runtime model + DialogHandler flow                                 |
