@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildScriptRegistry, CompiledScript, Game } from "@grb/sim";
+import { buildScriptRegistry, CompiledScript, Game, Scriptable } from "@grb/sim";
 
 const skipDisc =
 	process.env.GRB_TEST_DATA === "1" ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -82,4 +82,94 @@ test("demo KEY ships parseable TRIGGER.ids/ACTION.ids that bind the runner", {
 	assert.equal(reg.actionsById.get(63), reg.actionsByName.get("wait"));
 	assert.ok(reg.actionsById.get(151), "DISPLAYSTRING binds");
 	assert.ok(reg.actionsById.get(7), "CREATECREATURE binds");
+});
+
+const AREA_IDS = {
+	triggers: ["0x4036 OnCreation()", "0x400F Global(S:NAME*,S:AREA*,I:VALUE*)"].join("\n"),
+	actions: ["30 SetGlobal(S:NAME*,S:AREA*,I:VALUE*)", "125 Deactivate(O:OBJECT*)"].join("\n"),
+};
+const tr = (id, int0 = 0, str0 = "", str1 = "") => ({ id, int0, flags: 0, str0, str1 });
+const ac = (id, extra = {}) => ({
+	id,
+	int0: 0,
+	x: 0,
+	y: 0,
+	int1: 0,
+	int2: 0,
+	str0: "",
+	str1: "",
+	objects: [],
+	...extra,
+});
+
+test("area bootstrap: OnCreation → SetGlobal, then Global → Deactivate switches the script off", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: AREA_IDS.triggers,
+		actionIdsText: AREA_IDS.actions,
+	});
+	const game = new Game({ scriptRegistry: registry, rng: () => 0 });
+	const script = new CompiledScript({
+		blocks: [
+			{
+				conditions: [{ triggers: [tr(54)] }],
+				responses: [{ weight: 100, actions: [ac(30, { str0: "quest", str1: "GLOBAL", int0: 1 })] }],
+			},
+			{
+				conditions: [{ triggers: [tr(15, 1, "quest", "GLOBAL")] }],
+				responses: [{ weight: 100, actions: [ac(125)] }],
+			},
+		],
+	});
+	const actor = new Scriptable({ type: 1 });
+	actor.addScript(0, script);
+	const ctx = { world: game };
+
+	// Stagger slot 0 evaluates every 16 ticks: 16th tick OnCreation fires,
+	// SetGlobal drains the same tick; 32nd tick Global(...) now passes and
+	// Deactivate turns the scriptable off like the original's scheduler.
+	for (let i = 0; i < 16; i++) actor.update(ctx);
+	assert.equal(game.getVariable("quest", "GLOBAL"), 1);
+	assert.equal(script.firedCount, 1, "OnCreation fired once");
+	for (let i = 0; i < 16; i++) actor.update(ctx);
+	assert.equal(script.firedCount, 2, "Global block fired once");
+	assert.equal(actor.deactivated, true);
+	for (let i = 0; i < 48; i++) assert.equal(actor.update(ctx), false);
+	assert.equal(script.firedCount, 2, "deactivated scriptables never re-evaluate");
+});
+
+test("Global(int0=0) tests existence only; OnCreation is per-owner", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: AREA_IDS.triggers,
+		actionIdsText: AREA_IDS.actions,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	assert.equal(game.getVariable("nope", "GLOBAL"), undefined);
+	assert.equal(game.getVariable("nope", "area"), undefined);
+	game.setVariable("Flag", "ar0601", 7);
+	assert.equal(game.getVariable("flag", "AR0601"), 7, "scope and name are case-insensitive");
+	assert.equal(game.getVariable("flag", ""), undefined, "area scope does not leak into GLOBAL");
+
+	// Two owners sharing one compiled script each get their own OnCreation.
+	const script = new CompiledScript({
+		blocks: [
+			{
+				conditions: [{ triggers: [tr(54)] }],
+				responses: [{ weight: 100, actions: [] }],
+			},
+		],
+	});
+	const a = new Scriptable({ type: 1 });
+	const b = new Scriptable({ type: 1 });
+	a.addScript(0, script);
+	b.addScript(0, script);
+	for (let i = 0; i < 16; i++) {
+		a.update({ world: game });
+		b.update({ world: game });
+	}
+	assert.equal(script.firedCount, 2, "each owner saw its own creation");
+	for (let i = 0; i < 16; i++) {
+		a.update({ world: game });
+		b.update({ world: game });
+	}
+	assert.equal(script.firedCount, 2, "neither re-fires");
 });

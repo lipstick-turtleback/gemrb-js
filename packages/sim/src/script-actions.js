@@ -49,6 +49,19 @@ export function registerCoreActions(registry) {
 		world.log?.(`DisplayString ${action.str0} ${action.int0}`);
 		return "done";
 	});
+	// GameScript.cpp SetGlobal(S:NAME, S:AREA, I:VALUE) — the whole quest
+	// flag machinery hangs off this one action.
+	registerAction(registry, "SetGlobal", ({ action, world }) => {
+		world.setVariable?.(action.str0, action.str1, action.int0);
+		return "done";
+	});
+	// GameScript.cpp Deactivate(): the target script leaves the scheduler;
+	// no object arg means "myself", which is how area scripts switch off.
+	registerAction(registry, "Deactivate", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(action.object ?? null, owner) ?? owner;
+		if (target) target.deactivated = true;
+		return "done";
+	});
 	registerAction(registry, "CreateCreature", ({ action, world }) => {
 		// area spawning lands with the CRE layer; queue a spawn request so
 		// hosts can observe it without the sim needing CRE support.

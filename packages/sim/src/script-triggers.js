@@ -68,6 +68,22 @@ export function registerCoreTriggers(registry) {
 		"InParty",
 		({ trigger, world }) => !!world.party?.has?.(trigger.object?.name ?? trigger.str0),
 	);
+	// Triggers.cpp OnCreation(): true only the very first time this
+	// trigger instance evaluates for this scriptable (TRG_ONCE). Compiled
+	// scripts are shared between actors, so the once-flags live per owner.
+	registerTrigger(registry, "OnCreation", ({ trigger, owner }) => {
+		const once = (owner.onCreationSeen ??= new Map());
+		if (once.get(trigger)) return 0;
+		once.set(trigger, true);
+		return 1;
+	});
+	// Triggers.cpp Global(S:NAME, S:AREA, I:VALUE): value comparison;
+	// int0 == 0 asks only whether the variable exists at all.
+	registerTrigger(registry, "Global", ({ trigger, world }) => {
+		const actual = world.getVariable?.(trigger.str0, trigger.str1);
+		if (trigger.int0 === 0) return actual !== undefined;
+		return actual === trigger.int0 ? 1 : 0;
+	});
 	registerTrigger(registry, "Entered", ({ trigger, owner, world }) => {
 		const actor = world.resolveObject(trigger.object);
 		return (

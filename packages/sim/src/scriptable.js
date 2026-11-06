@@ -77,6 +77,9 @@ export class Scriptable {
 	 * @returns {boolean} whether scripts ran this tick
 	 */
 	update(ctx = {}) {
+		// ScriptScheduler::Remove equivalent: a scriptable turned off by
+		// Deactivate() (GameScript.cpp) no longer runs actions or scripts.
+		if (this.deactivated) return false;
 		this.ticks++;
 		const ran = this.tickScripting(ctx);
 		this.processActions(ctx);

@@ -48,6 +48,13 @@ export class Game extends Scriptable {
 		this.spawns = [];
 		this.log = [];
 		this.party = [];
+		/**
+		 * Script variables by scope (GemRB VariableScope): key is
+		 * `SCOPE:NAME`, game scope spelled "GLOBAL"; area scripts pass
+		 * their own area resref for area-scoped globals.
+		 * @type {Map<string, number>}
+		 */
+		this.variables = new Map();
 		// Scriptable script ctx arrives as the Game itself; CompiledScript and
 		// the opcode handlers read their world off ctx.world.
 		Object.defineProperty(this, "world", { get: () => this, enumerable: false });
@@ -128,6 +135,21 @@ export class Game extends Scriptable {
 			}
 		}
 		return null;
+	}
+
+	/** GemRB Game::GetScriptableVariable / SetScriptableVariable (Game.cpp). */
+	variableKey(name, area = "GLOBAL") {
+		const a = area?.toUpperCase?.() ?? "GLOBAL";
+		const scope = !a || a === "0" || a === "GLOBAL" ? "GLOBAL" : a;
+		return `${scope}:${String(name).toUpperCase()}`;
+	}
+
+	getVariable(name, area) {
+		return this.variables.get(this.variableKey(name, area));
+	}
+
+	setVariable(name, area, value) {
+		this.variables.set(this.variableKey(name, area), value);
 	}
 
 	/** Script-name lookup like Game::FindActor's by-name pass. */

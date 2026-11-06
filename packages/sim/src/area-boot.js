@@ -21,8 +21,12 @@ import { Scriptable } from "./scriptable.js";
 const CRE_INDEX_BY_SLOT = { override: 0, class: 1, race: 2, general: 3, default: 4 };
 const ACTR_SLOTS = ["override", "general", "class", "race", "default", "specifics"];
 
+// ARE/CRE script slots spell "no script" three ways: empty, "0", and
+// (in GemRB-authored data) "NONE".
+const NO_SCRIPT = new Set(["", "0", "NONE"]);
+
 function isRealResRef(ref) {
-	return typeof ref === "string" && ref !== "" && ref !== "0";
+	return typeof ref === "string" && !NO_SCRIPT.has(ref.toUpperCase());
 }
 
 /**
@@ -51,6 +55,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		let compiled = null;
 		try {
 			const bytes = await scheduler.getBytes(key, TYPE_BY_EXT.bcs);
+			if (!bytes || bytes.length === 0) return null; // scheduler miss is silent
 			const parsed = parseBcs({ name: key, bytes });
 			if (parsed.blocks.length > 0) compiled = new CompiledScript(parsed);
 		} catch (err) {
@@ -79,6 +84,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		} else if (isRealResRef(entry.creResRef)) {
 			try {
 				creSource = await scheduler.getBytes(entry.creResRef, TYPE_BY_EXT.cre);
+				if (!creSource || creSource.length === 0) creSource = null;
 			} catch {
 				// GemRB: CRE not found → the ARE entry gets no actor; log + skip.
 				log(`cre ${entry.creResRef} not found for ${entry.name}`);
