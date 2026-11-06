@@ -13,8 +13,12 @@ M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 `apps/web`, `node --test` fixtures + real-disc checks. In `packages/sim`,
 phases 1–4 are done: ARE entity decode, CRE V1.0 codec, the tick loop, and
 Searchmap + A* + `Movable::DoStep` with GemRB-master pacing (StepTime 566,
-speed = 1500/movementRate, golden walk traces). Everything below builds on
-it.
+speed = 1500/movementRate, golden walk traces). The viewer now runs the
+first end-to-end sim slice: a "walk sim" toggle boots a headless `@grb/sim`
+world at the 10 Hz world-tick cadence behind the Canvas2D area, the ARE
+actor slot spawns the PC, and clicking the floor issues `WalkTo` — A* path,
+DoStep pacing, and facing rendered over the real searchmap. Everything below
+builds on it.
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
