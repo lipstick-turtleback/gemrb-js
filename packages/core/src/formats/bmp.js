@@ -12,7 +12,9 @@ import { applyPalette, Palette } from "./palette.js";
  * negative heights (top-down rows) are handled too.
  *
  * @param {{ name: string, bytes: Uint8Array }} resource
- * @returns {{width: number, height: number, rgba: Uint8Array}}
+ * @returns {{width: number, height: number, rgba: Uint8Array, indices?: Uint8Array}}
+ *   `indices` (top-left origin) is included for palettized files — the
+ *   area search/height/light maps need raw palette indices.
  */
 export function decodeBmp(resource) {
 	const { name, bytes } = resource;
@@ -135,7 +137,7 @@ export function decodeBmp(resource) {
 	if (indices) {
 		// Color-key alpha in BMP palettes is stored as 0 and treated as opaque
 		// (BMPImporter.cpp); everything is opaque after that fix-up.
-		return { width, height, rgba: applyPalette(indices, palette, -1) };
+		return { width, height, indices, rgba: applyPalette(indices, palette, -1) };
 	}
 	return { width, height, rgba: out };
 }

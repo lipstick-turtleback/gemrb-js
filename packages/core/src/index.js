@@ -29,6 +29,14 @@ export { GamePalette, parsePal } from "./formats/pal.js";
 export { applyPalette, Palette } from "./formats/palette.js";
 export { encodePng } from "./formats/png.js";
 export { decodeRLEData, findRLEPos } from "./formats/rle.js";
+export {
+	DEFAULT_TERRAIN_FLAGS,
+	PATH_MAP_FLAGS,
+	parseSearchmap,
+	SEARCHMAP_DIAGONAL,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+} from "./formats/searchmap.js";
 export { parse2da, queryRow } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk } from "./formats/tlk.js";
