@@ -57,6 +57,26 @@ export function registerCoreActions(registry) {
 	});
 	// GameScript.cpp Deactivate(): the target script leaves the scheduler;
 	// no object arg means "myself", which is how area scripts switch off.
+	// GameScript.cpp IncrementGlobal(S,S,I): adds, creating from 0.
+	registerAction(registry, "IncrementGlobal", ({ action, world }) => {
+		const current = world.getVariable?.(action.str0, action.str1) ?? 0;
+		world.setVariable?.(action.str0, action.str1, current + action.int0);
+		return "done";
+	});
+	// GameScript.cpp Continue(): drop everything queued (the creature
+	// "finishes thinking"), the action doing the dropping is done already.
+	registerAction(registry, "Continue", ({ owner }) => {
+		owner.actionQueue.length = 0;
+		owner.currentAction = null;
+		return "done";
+	});
+	// GameScript.cpp Shout(I:ID*): everyone on any loaded map hears it;
+	// Heard() is the matching predicate.
+	registerAction(registry, "Shout", ({ action, world }) => {
+		for (const map of world.maps ?? [])
+			for (const actor of map.actors) (actor.lastHeard ??= new Set()).add(action.int0);
+		return "done";
+	});
 	registerAction(registry, "Deactivate", ({ action, owner, world }) => {
 		const target = world.resolveObject?.(action.object ?? null, owner) ?? owner;
 		if (target) target.deactivated = true;

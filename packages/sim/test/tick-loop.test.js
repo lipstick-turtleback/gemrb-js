@@ -47,11 +47,12 @@ test("golden tick trace is identical under different wall-clock pacing", () => {
 	assert.ok(a.world.game.gameTime > 60);
 	assert.deepEqual(a.log, b.log);
 	assert.ok(a.log.length >= 8, "scripts evaluated across many ticks (phase-gated)");
-	// GlobalIDs pin the stagger phase and follow creation order; the area
-	// scriptable consumed id 0, so actors are 1 and 2 (deterministic).
+	// GlobalIDs pin the stagger phase and follow creation order; they start
+	// at GemRB's GAMEID_MIN (1000), the area scriptable consumed 1000, so
+	// actors are 1001 and 1002 (deterministic).
 	assert.deepEqual(
 		a.map.actors.map((x) => x.globalId),
-		[1, 2],
+		[1001, 1002],
 	);
 });
 
@@ -85,35 +86,35 @@ test("stagger phases differ per GlobalID when actors stay busy (idle>15 forces),
 		});
 		return a;
 	};
-	const a1 = mk(); // globalId 1
-	const a2 = mk(); // globalId 2 — idle forces one eval at phase+256 each
+	const a1 = mk(); // globalId 1001 → phase 1001%16 = 9
+	const a2 = mk(); // globalId 1002 → phase 10
 	// IdleTicks counts only phase-gated ticks (Scriptable.cpp:260), so the
-	// idle>15 force fires on the 17th phase visit: tick 17*16 + globalId%16.
+	// idle>15 force fires on the 17th phase visit: tick 256 + globalId%16.
 	world.game.advanceTicks(256);
 	assert.deepEqual(phases, [], "no evaluation before the idle force point");
 	assert.equal(a1.idleTicks, 16, "16 phase visits without action");
-	world.game.advanceTicks(2); // tick 257 (a1 phase) and 258 (a2 phase)
+	world.game.advanceTicks(10); // tick 265 (a1 phase 9) and 266 (a2 phase 10)
 	assert.deepEqual(
 		phases,
 		[
-			[1, 1],
-			[2, 2],
+			[1001, 9],
+			[1002, 10],
 		],
 		"forced exactly on phase ticks",
 	);
 	assert.equal(a1.idleTicks, 0);
 	assert.equal(a2.idleTicks, 0);
 	// The idle cycle is 17 phase visits (idle 0..16) = 17×16 = 272 ticks, so
-	// the second force point lands at 257+272 / 258+272 — phases unchanged.
+	// the second force point lands at 265+272 / 266+272 — phases unchanged.
 	phases.length = 0;
-	world.game.advanceTicks(270); // → tick 528
+	world.game.advanceTicks(270); // → tick 536
 	assert.deepEqual(phases, []);
-	world.game.advanceTicks(2); // → 529/530
+	world.game.advanceTicks(2); // → 537/538
 	assert.deepEqual(
 		phases,
 		[
-			[1, 1],
-			[2, 2],
+			[1001, 9],
+			[1002, 10],
 		],
 		"second cycle, same phases",
 	);

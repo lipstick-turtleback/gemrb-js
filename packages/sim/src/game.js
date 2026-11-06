@@ -9,6 +9,10 @@ import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
 import { getHour, timeStruct } from "./time.js";
 
+// GemRB Game.h GAMEID_MIN: real actors live at/above this, so the special
+// selectors (-1, 0..9, 12..14) can never collide with them.
+const GAMEID_MIN = 1000;
+
 export class Game extends Scriptable {
 	/**
 	 * @param {{
@@ -65,10 +69,10 @@ export class Game extends Scriptable {
 		 */
 		this.drainCompletedPaths = () => {};
 		/** @private */
-		this.#globalIdCounter = 0;
+		this.#globalIdCounter = GAMEID_MIN;
 	}
 
-	#globalIdCounter = 0;
+	#globalIdCounter = GAMEID_MIN;
 
 	/** GlobalIDs are assigned in creation/load order (stagger-phase pin). */
 	nextGlobalId() {
@@ -128,7 +132,7 @@ export class Game extends Scriptable {
 		if (Number.isInteger(id) && id >= 13 && id <= 14) {
 			return this.party[id - 13] ?? null; // PLAYER1/PLAYER2
 		}
-		if (Number.isInteger(id) && id > 1024) {
+		if (Number.isInteger(id) && id >= GAMEID_MIN) {
 			for (const map of this.maps) {
 				const hit = map.actors.find((a) => a.globalId === id);
 				if (hit) return hit;

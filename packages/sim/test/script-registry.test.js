@@ -6,7 +6,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildScriptRegistry, CompiledScript, Game, Scriptable } from "@grb/sim";
+import {
+	AreaMap,
+	buildScriptRegistry,
+	CompiledScript,
+	evaluateTrigger,
+	Game,
+	Scriptable,
+} from "@grb/sim";
 
 const skipDisc =
 	process.env.GRB_TEST_DATA === "1" ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -172,4 +179,126 @@ test("Global(int0=0) tests existence only; OnCreation is per-owner", () => {
 		b.update({ world: game });
 	}
 	assert.equal(script.firedCount, 2, "neither re-fires");
+});
+
+const BATCH_TRIG_IDS = [
+	"0x4023 TRUE()",
+	"0x4002 AttackedBy(O:OBJECT*,I:STYLE*ASTYLES)",
+	"0x4020 HitBy(O:OBJECT*,I:DAMETYPE*DAMAGES)",
+	"0x4027 Delay(I:DELAY*)",
+	"0x402B ActionListEmpty()",
+	"0x402F Heard(O:OBJECT*,I:ID*)",
+	"0x4034 GlobalGT(S:NAME*,S:AREA*,I:VALUE*)",
+	"0x4035 GlobalLT(S:NAME*,S:AREA*,I:VALUE*)",
+].join("\n");
+const BATCH_ACT_IDS = [
+	"36 Continue()",
+	"63 Wait(I:SECS*)",
+	"106 Shout(I:ID*)",
+	"109 IncrementGlobal(S:NAME*,S:AREA*,I:VALUE*)",
+].join("\n");
+
+test("Delay gates by seconds at 10 Hz; GlobalGT/LT ignore missing variables", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const owner = new Scriptable({ type: 1 });
+	const delay = tr(0x4027 & 0x3fff, 2); // Delay(2 s)
+	assert.equal(evaluateTrigger(delay, owner, game), 1, "true on first evaluation");
+	game.ticks = 5;
+	assert.equal(evaluateTrigger(delay, owner, game), 0);
+	game.ticks = 20; // 2 s elapsed
+	assert.equal(evaluateTrigger(delay, owner, game), 1);
+
+	game.setVariable("count", "GLOBAL", 5);
+	assert.equal(evaluateTrigger(tr(0x4034 & 0x3fff, 4, "count", "GLOBAL"), {}, game), 1);
+	assert.equal(evaluateTrigger(tr(0x4034 & 0x3fff, 6, "count", "GLOBAL"), {}, game), 0);
+	assert.equal(evaluateTrigger(tr(0x4035 & 0x3fff, 6, "count", "GLOBAL"), {}, game), 1);
+	assert.equal(evaluateTrigger(tr(0x4034 & 0x3fff, 0, "missing", "GLOBAL"), {}, game), 0);
+});
+
+test("Shout reaches every actor; AttackedBy/HitBy/Heard read combat state", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const map = new AreaMap({ id: "ARTEST" });
+	const a = new Scriptable({ type: 1 });
+	const b = new Scriptable({ type: 1 });
+	map.addActor(a, game);
+	map.addActor(b, game);
+	game.addMap(map);
+	registry.actionsById.get(106)({ action: ac(106, { int0: 1234 }), owner: a, world: game });
+	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 1234), a, game), 1);
+	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 9999), a, game), 0);
+	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 1234), b, game), 1);
+
+	// AttackedBy: GemRB records the attacker on the actor; until combat
+	// exists the field is simply unset and the trigger reads false.
+	const attacker = new Scriptable({ type: 1 });
+	map.addActor(attacker, game); // needs a real globalId resolveObject can find
+	assert.equal(
+		evaluateTrigger(
+			{
+				id: 0x4002 & 0x3fff,
+				int0: 0,
+				flags: 0,
+				str0: "",
+				str1: "",
+				object: { fields: [attacker.globalId] },
+			},
+			a,
+			game,
+		),
+		0,
+	);
+	a.lastAttacker = attacker.globalId;
+	const hit = {
+		id: 0x4002 & 0x3fff,
+		int0: 0,
+		flags: 0,
+		str0: "",
+		str1: "",
+		object: { fields: [attacker.globalId] },
+	};
+	assert.equal(evaluateTrigger(hit, a, game), 1);
+
+	// HitBy: 0xffff means any damage type.
+	assert.equal(evaluateTrigger(tr(0x4020 & 0x3fff, 5), a, game), 0);
+	a.lastHitByType = 5;
+	assert.equal(evaluateTrigger(tr(0x4020 & 0x3fff, 5), a, game), 1);
+	assert.equal(evaluateTrigger(tr(0x4020 & 0x3fff, 3), a, game), 0);
+	assert.equal(
+		evaluateTrigger({ id: 0x4020 & 0x3fff, int0: 0xffff, flags: 0, str0: "", str1: "" }, a, game),
+		1,
+	);
+});
+
+test("IncrementGlobal accumulates; Continue drains the action queue and ActionListEmpty confirms", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry, rng: () => 0 });
+	registry.actionsById.get(109)({
+		action: ac(109, { str0: "killed", str1: "AR0601", int0: 5 }),
+		owner: {},
+		world: game,
+	});
+	registry.actionsById.get(109)({
+		action: ac(109, { str0: "killed", str1: "AR0601", int0: 2 }),
+		owner: {},
+		world: game,
+	});
+	assert.equal(game.getVariable("killed", "AR0601"), 7);
+
+	const owner = new Scriptable({ type: 1 });
+	owner.queueActions([ac(63, { int1: 2 }), ac(36)], game); // Wait 2 s, then Continue
+	for (let i = 0; i < 30; i++) owner.update({ world: game });
+	assert.equal(owner.actionQueue.length, 0);
+	assert.equal(owner.currentAction, null);
+	assert.equal(evaluateTrigger(tr(0x402b & 0x3fff), owner, game), 1);
 });

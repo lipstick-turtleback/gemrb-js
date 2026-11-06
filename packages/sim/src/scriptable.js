@@ -107,7 +107,8 @@ export class Scriptable {
 			// Re-evaluate until the opcode releases it; without a resolvable
 			// opcode the action keeps holding (fake/foreign owners included).
 			if (fn) this.currentAction.done = fn({ action, owner: this, world }) === "done";
-			if (this.currentAction.done) this.currentAction = null;
+			// The opcode itself may drop the slot (Continue clears the queue).
+			if (this.currentAction?.done) this.currentAction = null;
 		}
 		if (!this.currentAction && this.actionQueue.length > 0) {
 			const entry = this.actionQueue.shift();

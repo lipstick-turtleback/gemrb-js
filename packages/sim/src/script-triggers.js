@@ -84,6 +84,49 @@ export function registerCoreTriggers(registry) {
 		if (trigger.int0 === 0) return actual !== undefined;
 		return actual === trigger.int0 ? 1 : 0;
 	});
+	// Triggers.cpp Delay(I:DELAY*): true once `int0` seconds have passed
+	// since the trigger last returned true. Countdowns are per scriptable
+	// (compiled scripts are shared), and the sim clock is 10 Hz.
+	registerTrigger(registry, "Delay", ({ trigger, owner, world }) => {
+		const delays = (owner.delays ??= new Map());
+		const now = world.ticks ?? owner.ticks;
+		const last = delays.get(trigger);
+		if (last !== undefined && now - last < trigger.int0 * 10) return 0;
+		delays.set(trigger, now);
+		return 1;
+	});
+	// Triggers.cpp GlobalLT / GlobalGT: a missing variable never compares.
+	for (const [name, cmp] of [
+		["GlobalLT", (a, b) => a < b],
+		["GlobalGT", (a, b) => a > b],
+	]) {
+		registerTrigger(registry, name, ({ trigger, world }) => {
+			const actual = world.getVariable?.(trigger.str0, trigger.str1);
+			return actual !== undefined && cmp(actual, trigger.int0) ? 1 : 0;
+		});
+	}
+	registerTrigger(registry, "ActionListEmpty", ({ owner }) =>
+		owner.actionQueue.length === 0 && !owner.currentAction ? 1 : 0,
+	);
+	// Combat-event predicates: GemRB records "who did what to whom" on the
+	// actor when the event happens (Actor.cpp OnAttackedBy etc.); until
+	// combat exists these fields simply stay unset and the trigger is false.
+	registerTrigger(registry, "AttackedBy", ({ trigger, owner, world }) => {
+		const attacker = world.resolveObject?.(trigger.object ?? null, owner);
+		return (
+			!!attacker && (owner.lastAttacker === attacker || owner.lastAttacker === attacker.globalId)
+		);
+	});
+	registerTrigger(registry, "HitBy", ({ trigger, owner }) => {
+		// I:DAMETYPE* with 0/-1 meaning "any damage type" (Triggers.cpp HitBy).
+		return (trigger.int0 & 0xffff) === 0xffff || owner.lastHitByType === trigger.int0 ? 1 : 0;
+	});
+	// Triggers.cpp Heard(O,I): did Shout() broadcast this string-ref lately?
+	registerTrigger(
+		registry,
+		"Heard",
+		({ trigger, owner }) => !!owner.lastHeard?.has?.(trigger.int0),
+	);
 	registerTrigger(registry, "Entered", ({ trigger, owner, world }) => {
 		const actor = world.resolveObject(trigger.object);
 		return (
