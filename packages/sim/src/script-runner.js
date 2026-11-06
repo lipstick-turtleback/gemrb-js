@@ -1,0 +1,111 @@
+// BCS runner — the compiled-script half of GemRB's script execution:
+// walk the response blocks in order; when a block's condition passes
+// (GameScript.cpp:2020 Condition::Evaluate), execute its response set
+// (GameScript.cpp:2095 ResponseSet::Execute). Actions are queued on the
+// owner instead of executing synchronously, matching AddAction's semantics.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+/** Condition::Evaluate port. Trigger results >1 open an OR(n) group; an
+ * OR group passes when any of its n triggers is true. Empty condition is
+ * true (:2026). AND short-circuits on the first false outside groups. */
+export function evaluateCondition(condition, owner, world) {
+	const triggers = condition.triggers;
+	if (triggers.length === 0) return true;
+	let orCount = 0;
+	let subResult = true;
+	for (const t of triggers) {
+		const result = evaluateTrigger(t, owner, world);
+		if (result > 1) {
+			// an Or(n) block starts here (result = n, the operand count)
+			if (orCount && !subResult) return false; // unfinished block, GemRB :2038-2043
+			orCount = result;
+			subResult = false;
+			continue;
+		}
+		if (orCount) {
+			subResult ||= result !== 0;
+			if (--orCount) continue;
+			// group finished: AND the combined result
+			if (!subResult) return false;
+			continue;
+		}
+		if (!result) return false;
+	}
+	return true; // :2063 (orCount left over would return subResult; finished groups already ANDed)
+}
+
+/**
+ * Trigger::Evaluate port (:2067): unknown opcode => 0 (the original caches
+ * a False and logs); TF_NEGATE (flags & 1) inverts. The numeric return may
+ * exceed 1: the Or() pseudo-trigger returns its operand count, which is
+ * what drives Condition::Evaluate's OR(n) grouping.
+ */
+export function evaluateTrigger(trigger, owner, world) {
+	const fn = world.scriptRegistry?.triggersById.get(trigger.id);
+	if (!fn) return 0; // unhandled opcode -> False, like GemRB caching it
+	const raw = fn({ trigger, owner, world });
+	const value = typeof raw === "number" ? raw : raw ? 1 : 0;
+	// TF_NEGATE (GameScript.h:80): GemRB's "return !ret", which collapses
+	// the Or() operand count to 0 like the original.
+	return (trigger.flags & 0x1) !== 0 ? (value ? 0 : 1) : value;
+}
+
+/**
+ * ResponseSet::Execute port (:2095): one response fires; for >1 responses
+ * roll 0..(sum-1) and take the first whose weight exceeds the running roll.
+ */
+export function selectResponse(responses, rng) {
+	if (responses.length === 0) return null;
+	if (responses.length === 1) return responses[0];
+	let total = 0;
+	for (const r of responses) total += r.weight;
+	if (total === 0) return null;
+	let roll = Math.floor(rng() * total);
+	for (const r of responses) {
+		if (r.weight > roll) return r;
+		roll -= r.weight;
+	}
+	return null;
+}
+
+/**
+ * True when the block would fire. GemRB: !rB->condition || !rB->responseSet
+ * => block is skipped (GameScript.cpp:1948); an empty trigger list inside a
+ * condition is true (Condition::Evaluate:2026).
+ */
+export function blockFires(block, owner, world) {
+	if (!block.conditions?.length) return false;
+	return block.conditions.every((c) => evaluateCondition(c, owner, world));
+}
+
+/**
+ * A script slot for Scriptable.addScript(): holds parsed BCS blocks
+ * (from @grb/core parseBcs) and runs the evaluate/select/queue cycle once
+ * per script pass, like GameScript::EvaluateAllBlocks in its normal
+ * (non-cutscene) mode — except the original does NOT stop after a fired
+ * block, every passing block executes.
+ */
+export class CompiledScript {
+	/** @param {{ blocks: import("@grb/core").ResponseBlock[] }} script */
+	constructor(script) {
+		this.blocks = script.blocks ?? [];
+		/** diagnostics: number of blocks that fired across all passes */
+		this.firedCount = 0;
+	}
+
+	update(owner, ctx) {
+		const world = ctx.world ?? {};
+		const rng = ctx.rng ?? Math.random;
+		let fired = false;
+		for (const block of this.blocks) {
+			if (!block.responses?.length) continue;
+			if (!blockFires(block, owner, world)) continue;
+			const response = selectResponse(block.responses, rng);
+			if (!response) continue;
+			this.firedCount++;
+			fired = true;
+			owner.queueActions?.(response.actions, world);
+		}
+		return fired ? { fired } : undefined;
+	}
+}

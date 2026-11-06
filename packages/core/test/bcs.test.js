@@ -24,7 +24,7 @@ test("parses a real compiled script from the BG2 demo (ACT01.bcs)", () => {
 	assert.equal(block.conditions.length, 1);
 	assert.equal(block.conditions[0].triggers.length, 4);
 	// 16412 = 0x401C → OR() flag in the top two bits.
-	assert.equal(block.conditions[0].triggers[1].orFlag, 1);
+	assert.equal(block.conditions[0].triggers[1].isCondition, true);
 	assert.equal(block.conditions[0].triggers[1].id, 16412 & 0x3fff);
 	// selectors with a non-empty name survive, all-zero ones are null
 	const obj17 = block.conditions[0].triggers[2].object;

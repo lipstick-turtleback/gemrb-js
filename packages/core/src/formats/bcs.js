@@ -63,7 +63,12 @@ export class Trigger {
 	}) {
 		this.rawId = rawId;
 		this.id = rawId & TRIGGER_ID_MASK;
-		this.orFlag = (rawId & 0xc000) >> 14; // 0 = plain, 2/3 = OR() blocks
+		// 0x4000 on a compiled trigger id marks TF_CONDITION — "this is a
+		// condition, not a plain trigger" (GameScript.h:253, ParseBCS.cpp:127
+		// masks it away). OR(N) is not encoded here: it is a real opcode
+		// (demo ids: OR(I:ORCOUNT*) = 16521) whose int0 counts the operands
+		// (Triggers.cpp GameScript::Or returns int0).
+		this.isCondition = (rawId & 0x4000) !== 0;
 		this.int0 = int0;
 		this.flags = flags;
 		this.int1 = int1;
@@ -74,7 +79,7 @@ export class Trigger {
 	}
 }
 
-/** A condition = AND() of triggers; a block OR()s several conditions. */
+/** One condition per response block (GemRB ResponseBlock::condition). */
 export class Condition {
 	constructor(triggers = []) {
 		this.triggers = triggers;
@@ -137,7 +142,7 @@ class LineCursor {
 	/** Two-letter tag match (tags may be glued to data, e.g. "100AC"). */
 	peekTag(tag) {
 		const line = this.peek();
-		return line !== null && line.startsWith(tag);
+		return line?.startsWith(tag) ?? false;
 	}
 
 	next() {
@@ -168,8 +173,9 @@ class LineCursor {
 function parseTokens(line) {
 	const tokens = [];
 	const re = /"([^"]*)"|([^\s"]+)/g;
-	let m;
-	while ((m = re.exec(line)) !== null) {
+	for (;;) {
+		const m = re.exec(line);
+		if (m === null) break;
 		tokens.push(m[1] !== undefined ? { str: m[1] } : { word: m[2] });
 	}
 	return tokens;
@@ -223,7 +229,7 @@ function decodeObject(cursor) {
 	return o.isNull() ? null : o;
 }
 
-function readTrigger(cursor, name) {
+function readTrigger(cursor, _name) {
 	cursor.consume(TAG_TR); // opener
 	const tokens = parseTokens(cursor.next());
 	let i = 0;
@@ -273,7 +279,7 @@ function readCondition(cursor, name) {
 	return new Condition(triggers);
 }
 
-function readAction(cursor, name) {
+function readAction(cursor, _name) {
 	const idLine = cursor.next(); // e.g. "151OB" — GemRB strtouint16s the prefix
 	const id = parseLeadingInt(idLine);
 	const objects = [];

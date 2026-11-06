@@ -29,6 +29,9 @@ export class Scriptable {
 		this.scriptName = scriptName;
 		/** world ticks this scriptable has existed (stagger phase source). */
 		this.ticks = 0;
+		/** Pending queued actions (Scriptable::actionQueue). Entries are
+		 * { action, world } pairs placed by CompiledScript slots. */
+		this.actionQueue = [];
 		/** @type {Array<null | { update(owner: any, ctx: any): {fired?: boolean, done?: boolean} | void }>} */
 		this.scripts = new Array(MAX_SCRIPTS).fill(null);
 		this.currentAction = null;
@@ -76,8 +79,43 @@ export class Scriptable {
 	update(ctx = {}) {
 		this.ticks++;
 		const ran = this.tickScripting(ctx);
-		// ProcessActions() is the action-queue port (phase 5+) — no-op today.
+		this.processActions(ctx);
 		return ran;
+	}
+
+	/**
+	 * CompiledScript slots push fired-response actions here. Each entry
+	 * becomes a { action, world } pair so processActions can resolve the
+	 * opcode without the runner owning world state.
+	 */
+	queueActions(actions, world) {
+		for (const action of actions) this.actionQueue.push({ action, world });
+	}
+
+	/**
+	 * Scriptable::ProcessActions port: at most one action runs at a time and
+	 * is re-evaluated every tick until its opcode releases it (undefined =
+	 * keep holding, "done" = finished); then the next queued action starts.
+	 */
+	processActions(_ctx = {}) {
+		if (this.currentAction) {
+			const { action, world } = this.currentAction;
+			const fn = world?.scriptRegistry?.actionsById.get(action.id);
+			// Re-evaluate until the opcode releases it; without a resolvable
+			// opcode the action keeps holding (fake/foreign owners included).
+			if (fn) this.currentAction.done = fn({ action, owner: this, world }) === "done";
+			if (this.currentAction.done) this.currentAction = null;
+		}
+		if (!this.currentAction && this.actionQueue.length > 0) {
+			const entry = this.actionQueue.shift();
+			const fn = entry.world.scriptRegistry?.actionsById.get(entry.action.id);
+			if (!fn) {
+				this.currentAction = { ...entry, done: true };
+			} else {
+				const res = fn({ action: entry.action, owner: this, world: entry.world });
+				this.currentAction = { ...entry, done: res === "done" };
+			}
+		}
 	}
 
 	/** @returns {boolean} whether scripts ran */

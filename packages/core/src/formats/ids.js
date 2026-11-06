@@ -67,7 +67,12 @@ export function parseIds(text, name = "<memory>") {
 			// GemRB tolerates value-only lines by ignoring them.
 			continue;
 		}
-		const value = Number.parseInt(line.slice(0, sep), 10);
+		const token = line.slice(0, sep);
+		// Original-game IDS are decimal; GemRB's bundled ones (demo ships a
+		// TRIGGER.ids in that style) use 0x-prefixed hex.
+		const value = token.toLowerCase().startsWith("0x")
+			? Number.parseInt(token, 16)
+			: Number.parseInt(token, 10);
 		if (Number.isNaN(value)) {
 			throw new BinaryFormatError(`Malformed IDS line ${i + 1}: ${line}`, { file: name });
 		}

@@ -20,6 +20,15 @@ export { AreaMap } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
 export { createRng, roll } from "./rng.js";
+export { bindActionIds, registerAction, registerCoreActions } from "./script-actions.js";
+export {
+	blockFires,
+	CompiledScript,
+	evaluateCondition,
+	evaluateTrigger,
+	selectResponse,
+} from "./script-runner.js";
+export { bindTriggerIds, registerCoreTriggers, registerTrigger } from "./script-triggers.js";
 export { Scriptable } from "./scriptable.js";
 export { circleOffsets, Searchmap } from "./searchmap.js";
 export { DEFAULT_TICKS_PER_SEC, GlobalTimer, getHour, timeStruct } from "./time.js";

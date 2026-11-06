@@ -1,0 +1,78 @@
+// Trigger registry for the script runner. GemRB resolves trigger opcodes
+// by looking the *name* up in the game's trigger.ids (IdsMgr); we mirror
+// that: implementations register under a name, and the runner asks the
+// active IdsTable (demo ships GemRB's own TRIGGER.ids in the KEY) for the
+// numeric ids to bind. Without a table (synthetic tests) callers bind
+// explicit ids.
+//
+//   registerTrigger(registry, "See", fn)          // name-keyed contract
+//   bindTriggerIds(registry, triggerIdsTable)     // name -> numeric id(s)
+//
+// fn({ trigger, owner, world }) -> boolean. Missing implementations log and
+// evaluate false, like GemRB's "trigger not found" path.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+/**
+ * @param {{ triggersByName: Map<string, fn>, triggersById: Map<number, fn> }} registry
+ * @param {string} name  trigger name, case-insensitive ("See")
+ * @param {(ctx: { trigger: object, owner: object, world: object }) => boolean} fn
+ */
+export function registerTrigger(registry, name, fn) {
+	registry.triggersByName.set(name.toLowerCase(), fn);
+	return registry;
+}
+
+/**
+ * Bind numeric ids for every registered name found in an IdsTable-like
+ * object ({ symbolToValue: Map<string, number> }). One name can map to
+ * several ids in the wild (EE aliases); all get bound.
+ */
+export function bindTriggerIds(registry, ids) {
+	for (const [symbol, value] of ids.symbolToValue ?? []) {
+		const fn = registry.triggersByName.get(symbol.split("(")[0].toLowerCase());
+		if (fn) registry.triggersById.set(value & 0x3fff, fn);
+	}
+	return registry;
+}
+
+/**
+ * The core BG2 subset needed to run area/actor scripts in the demo world:
+ * enough to evaluate the real scripts of AR0601 without a "missing opcode"
+ * for the common case. Grows as more triggers land.
+ */
+export function registerCoreTriggers(registry) {
+	registerTrigger(registry, "True", () => true);
+	// Or(N) pseudo-trigger: returns its operand count so the condition
+	// evaluator groups the next N triggers as one OR (Triggers.cpp Or()).
+	registerTrigger(registry, "Or", ({ trigger }) => trigger.int0);
+	registerTrigger(
+		registry,
+		"Dead",
+		({ trigger, world }) => !!world.resolveObject(trigger.object ?? trigger.str0)?.dead,
+	);
+	registerTrigger(registry, "See", ({ trigger, owner, world }) => {
+		const target = world.resolveObject(trigger.object);
+		return !!target && (owner.canSee ? owner.canSee(target, world) : true);
+	});
+	registerTrigger(registry, "Allegiance", ({ trigger, owner, world }) => {
+		const target = world.resolveObject(trigger.object) ?? owner;
+		return target.allegiance === trigger.int0;
+	});
+	registerTrigger(
+		registry,
+		"RealTime",
+		({ trigger, owner }) => (owner.realtime ?? 0) >= trigger.int0,
+	);
+	registerTrigger(
+		registry,
+		"InParty",
+		({ trigger, world }) => !!world.party?.has?.(trigger.object?.name ?? trigger.str0),
+	);
+	registerTrigger(registry, "Entered", ({ trigger, owner, world }) => {
+		const actor = world.resolveObject(trigger.object);
+		return (
+			!!actor && actor.currentArea === world.area?.name && owner.entered?.has?.(actor.globalId)
+		);
+	});
+	return registry;
+}
