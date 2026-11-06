@@ -52,11 +52,10 @@ commit game data to this repository.
 
 - `_blobs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures
   are copied from here into `packages/core/test/fixtures/gemrb-demo/`).
-- `_blobs_/bg2-demo` — a real BG2 demo disc installation used to exercise the
-  loaders against shipped data: `extracted/hd0_cab/Chitin.key`, BIF archives
-  in `extracted/hd0_data/`, loose overrides in `extracted/hd0_override/`,
-  plus `CD2/data/*.bif` and `Extra/override/` straight off the disc. Diff
-  runs use these files locally; their bytes must stay out of git. The ISO
-  source (`_blobs_/Computer_Gaming_World_CD_...iso`) and the full
-  `7zz`/`unshield` extraction recipe live in
-  [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md).
+- `_blobs_/bg2-demo/game` — canonical BG2 demo data root (chitin.key,
+  dialog.tlk, `data/*.bif`, `override/`) used to exercise the loaders against
+  shipped data. Build it from the original ISO with
+  [`scripts/extract-bg2-demo.sh`](scripts/extract-bg2-demo.sh); the ISO
+  source and layout rationale are documented in
+  [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md). Its bytes must stay out
+  of git.

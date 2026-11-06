@@ -1,84 +1,70 @@
-# Obtaining and extracting the original BG2 demo data
+# Original BG2 demo data — obtaining, extracting, and layout
 
-We develop against two datasets, neither of which is committed to git:
+We develop against two datasets, **neither ever committed to git**:
 
-| Path (local only) | What it is |
-| --- | --- |
-| `_blobs_/gemrb-master/demo` | GemRB's redistributable demo game (GPL). Safe fixtures get copied into `packages/core/test/fixtures/gemrb-demo/`. |
-| `_blobs_/bg2-demo` | Extracted contents of the original BG2 demo CD — real Infinity Engine data (`Chitin.key`, `data/*.bif`, `override/`) for validating loaders against shipped formats. |
+| Path (local only)           | What it is                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `_blobs_/gemrb-master/demo` | GemRB's redistributable demo game (GPL). Safe fixtures are copied into `packages/core/test/fixtures/gemrb-demo/` and committed.         |
+| `_blobs_/bg2-demo/game`     | Canonical data root extracted from the original BG2 demo CD — real Infinity Engine data for validating loaders against shipped formats. |
 
-The CD image itself is the **Computer Gaming World cover CD: "Baldur's Gate II —
-Shadows of Amn, Disc 1 (BG2 DEMO, November 2000)"**, kept locally as
+## Where data should live
+
+The `chitin.key` resource index addresses archives as `data/foo.bif` relative
+to a **game root**, with `override/` and `dialog.tlk` beside it — the same
+layout GemRB calls `GamePath`. So the extraction produces exactly one thing
+loaders need to know about:
+
+```
+_blobs_/bg2-demo/game/          ← pass this path to apps/cli & hosts
+  chitin.key                    ← resource index
+  dialog.tlk                    ← strings
+  data/*.bif                    ← BIFF archives
+  override/                     ← loose unpacked resources (highest priority)
+  movies/ scripts/ sounds/ music/ characters/ save/ portal/
+```
+
+Everything above `game/` (ISO, installer staging) is build input, not game
+data — never point loaders at staging dirs or wire up symlink farms; the
+extractor flattens staging (`hd0_*`, `_Engine_*`, …) into the canonical root
+instead.
+
+## Obtaining the ISO
+
+The CD image is the **Computer Gaming World cover disc: "Baldur's Gate II —
+Shadows of Amn, Disc 1 (BG2 DEMO, November 2000)"**, freely available on
+archive.org. We keep it locally as:
 
 ```
 _blobs_/Computer_Gaming_World_CD_Baldurs_Gate_II_Shadows_of_Amn_Disc_1_BG2_DEMO_November_2000.iso
 ```
 
-It is freely available on archive.org. Do not commit it or its contents.
-
-## Extract the ISO
+## Extracting
 
 ```sh
-brew install p7zip
-mkdir -p _blobs_/bg2-demo
-7zz x _blobs_/Computer_Gaming_World_CD_*.iso -o'_blobs_/bg2-demo'
+brew install sevenzip unshield
+scripts/extract-bg2-demo.sh \
+  _blobs_/Computer_Gaming_World_CD_Baldurs_Gate_II_Shadows_of_Amn_Disc_1_BG2_DEMO_November_2000.iso
+# → _blobs_/bg2-demo/game   (validated: KEY/TLK/BIFF signatures, KEY stats)
 ```
 
-## Extract the InstallShield cabinets
+The script builds in a temp dir, replaces `game/` atomically, and prints a
+warning that the KEY indexes more BIFs than the demo ships (expected — the
+demo disc carries ~35 of the 111 retail archives).
 
-The Windows installer payload is `data1.hdr` + `data1.cab` + `data2.cab`
-(InstallShield, not plain Microsoft CABs — use `unshield`, which follows the
-volume set through the `.hdr`):
+## Verifying against the loaders
 
 ```sh
-brew install unshield
-cd _blobs_/bg2-demo
-unshield l data1.cab              # list the file set
-mkdir -p extracted
-unshield -d extracted x data1.cab # writes the _Engine_*/hd0_* staging dirs
-```
-
-Already-present on this machine, this step yielded the game layout under
-`extracted/`:
-
-```
-hd0_cab/Chitin.key   resource index (paths inside are relative to the root,
-hd0_data/*.bif         e.g. "data/*.bif" — see the symlink view below)
-hd0_override/          loose override resources
-_Engine_* / _Support_* / hd0_cache, hd0_music, hd0_sounds, hd0_scripts, ...
-```
-
-The CD root also holds loose engine data that can be used directly:
-
-```
-CD2/data/*.bif         real ARE/area archives (AREA060A.bif, AREA070C.bif)
-CD2/movies/Movies.bif
-Extra/override/        individual override resources
-```
-
-## Verify the game data loads
-
-```sh
-xxd -l 16 _blobs_/bg2-demo/extracted/hd0_cab/Chitin.key   # "KEY V1  "
-find _blobs_/bg2-demo/extracted -type f \
-  | grep -Ei '\.(key|tlk|bif|are|wed|cre|itm|spl|2da|bcs)$'
-```
-
-To use the extracted tree with `apps/cli`, the KEY expects `data/*.bif`
-relative to the game root, so expose it with the layout the KEY wants
-(symlinks, never copies — keeps the tree single-sourced):
-
-```sh
-mkdir -p _blobs_/bg2-demo/game
-ln -sf ../extracted/hd0_cab/Chitin.key _blobs_/bg2-demo/game/chitin.key
-ln -sf ../extracted/hd0_data           _blobs_/bg2-demo/game/data
-ln -sf ../extracted/hd0_override       _blobs_/bg2-demo/game/override
-
 bun apps/cli/index.js inspect _blobs_/bg2-demo/game
 ```
 
-## Caveat
+Expected: `chitin.key: 111 BIF(s), 31024 resources`, `Archives found: 35/111`.
 
-This is the **demo disc**, not the retail BG2 release: the resource coverage
-and installation layout differ from the full game. It is still the closest
-dataset we have to production BG2 data for format validation.
+## Caveats
+
+- **Demo ≠ retail.** The demo KEY omits whole resource classes — notably
+  every area tileset (`.tis`): the ARE/WED geometry of areas like `AR0601`
+  parses fine, but no floor tiles exist on the disc, so area _rendering_
+  stays covered by the GemRB demo fixture, while KEY/BIF/ARE/WED/TLK/2DA
+  parsing is validated on real BG2 data.
+- The ISO itself is not redistributable via the repo either; keep it under
+  `_blobs_/` (gitignored along with everything extracted).
