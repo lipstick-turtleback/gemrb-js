@@ -72,7 +72,8 @@ export function registerCoreTriggers(registry) {
 	// trigger instance evaluates for this scriptable (TRG_ONCE). Compiled
 	// scripts are shared between actors, so the once-flags live per owner.
 	registerTrigger(registry, "OnCreation", ({ trigger, owner }) => {
-		const once = (owner.onCreationSeen ??= new Map());
+		if (!owner.onCreationSeen) owner.onCreationSeen = new Map();
+		const once = owner.onCreationSeen;
 		if (once.get(trigger)) return 0;
 		once.set(trigger, true);
 		return 1;
@@ -88,7 +89,8 @@ export function registerCoreTriggers(registry) {
 	// since the trigger last returned true. Countdowns are per scriptable
 	// (compiled scripts are shared), and the sim clock is 10 Hz.
 	registerTrigger(registry, "Delay", ({ trigger, owner, world }) => {
-		const delays = (owner.delays ??= new Map());
+		if (!owner.delays) owner.delays = new Map();
+		const delays = owner.delays;
 		const now = world.ticks ?? owner.ticks;
 		const last = delays.get(trigger);
 		if (last !== undefined && now - last < trigger.int0 * 10) return 0;

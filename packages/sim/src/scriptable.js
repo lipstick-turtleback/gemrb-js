@@ -121,6 +121,9 @@ export class Scriptable {
 	 * Scriptable::ProcessActions port: at most one action runs at a time and
 	 * is re-evaluated every tick until its opcode releases it (undefined =
 	 * keep holding, "done" = finished); then the next queued action starts.
+	 * Finished opcodes never occupy a tick — GemRB advances through completed
+	 * actions in the same ProcessActions pass (including unknown ids it logs
+	 * and skips), so one instant action drains on the tick it was queued.
 	 */
 	processActions(_ctx = {}) {
 		if (this.currentAction) {
@@ -132,15 +135,13 @@ export class Scriptable {
 			// The opcode itself may drop the slot (Continue clears the queue).
 			if (this.currentAction?.done) this.currentAction = null;
 		}
-		if (!this.currentAction && this.actionQueue.length > 0) {
+		while (!this.currentAction && this.actionQueue.length > 0) {
 			const entry = this.actionQueue.shift();
 			const fn = entry.world.scriptRegistry?.actionsById.get(entry.action.id);
-			if (!fn) {
-				this.currentAction = { ...entry, done: true };
-			} else {
-				const res = fn({ action: entry.action, owner: this, world: entry.world });
-				this.currentAction = { ...entry, done: res === "done" };
-			}
+			if (!fn) continue; // unbindable opcode: no-op and advance (GemRB R_ERROR-ish)
+			const res = fn({ action: entry.action, owner: this, world: entry.world });
+			this.currentAction = { ...entry, done: res === "done" };
+			if (this.currentAction.done) this.currentAction = null;
 		}
 	}
 

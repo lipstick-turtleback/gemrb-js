@@ -72,6 +72,50 @@ export function registerCoreActions(registry) {
 		}
 		return mv.inMove ? undefined : "done";
 	});
+	// GemRB turns to face the target before attacking (Actor::Attack does
+	// Stop + SetOrientation). 16 compass dirs, 0 = north, clockwise
+	// (GetHeadingFromVector maps the same way).
+	function faceTarget(owner, target) {
+		const dx = target.x - owner.x;
+		const dy = target.y - owner.y;
+		if (dx || dy) {
+			owner.facing = ((Math.round((Math.atan2(dx, -dy) * 180) / Math.PI / 22.5) % 16) + 16) % 16;
+		}
+	}
+	// Combat *resolution* — THAC0 rolls, per-round damage, animations
+	// (Actor::CombatRound) — is not ported yet. These actions port the
+	// attack setup scripts rely on: stand ground, face, remember the
+	// target; AttackReevaluate then holds the queue the way GemRB does
+	// (endless re-check until the target goes invalid).
+	function beginAttack(owner, target) {
+		owner.movable?.stop(); // GemRB Stop() before turning to attack
+		faceTarget(owner, target);
+		owner.currentTarget = target;
+		owner.inCombat = true;
+	}
+	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
+	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style
+	// AI checks; no target involved.
+	registerAction(registry, "Enemy", ({ owner }) => {
+		owner.hostile = true;
+		return "done";
+	});
+	// GameScript.cpp AttackOneRound(O): one attack pass at a resolved
+	// target; drains immediately (the round itself is the combat loop's).
+	registerAction(registry, "AttackOneRound", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(action.object ?? null, owner);
+		if (!target || isDead(target)) return "done"; // GemRB R_ERROR
+		beginAttack(owner, target);
+		return "done";
+	});
+	// GameScript.cpp AttackReevaluate(O,I): attack, re-checked every
+	// reevaluation pass; held until the target is gone or dead.
+	registerAction(registry, "AttackReevaluate", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(action.object ?? null, owner);
+		if (!target || isDead(target)) return "done";
+		beginAttack(owner, target); // re-face every pass so it tracks the target
+		return undefined;
+	});
 	// GameScript.cpp IncrementGlobal(S,S,I): adds, creating from 0.
 	registerAction(registry, "IncrementGlobal", ({ action, world }) => {
 		const current = world.getVariable?.(action.str0, action.str1) ?? 0;
@@ -88,8 +132,12 @@ export function registerCoreActions(registry) {
 	// GameScript.cpp Shout(I:ID*): everyone on any loaded map hears it;
 	// Heard() is the matching predicate.
 	registerAction(registry, "Shout", ({ action, world }) => {
-		for (const map of world.maps ?? [])
-			for (const actor of map.actors) (actor.lastHeard ??= new Set()).add(action.int0);
+		for (const map of world.maps ?? []) {
+			for (const actor of map.actors) {
+				if (!actor.lastHeard) actor.lastHeard = new Set();
+				actor.lastHeard.add(action.int0);
+			}
+		}
 		return "done";
 	});
 	registerAction(registry, "Deactivate", ({ action, owner, world }) => {

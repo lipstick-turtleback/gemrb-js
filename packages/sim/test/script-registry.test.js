@@ -12,6 +12,7 @@ import {
 	CompiledScript,
 	evaluateTrigger,
 	Game,
+	IF_REALLYDIED,
 	Scriptable,
 } from "@grb/sim";
 
@@ -195,6 +196,9 @@ const BATCH_TRIG_IDS = [
 ].join("\n");
 const BATCH_ACT_IDS = [
 	"22 MoveToObject(O:OBJECT*)",
+	"10 Enemy()",
+	"105 AttackOneRound(O:Target*)",
+	"134 AttackReevaluate(O:Target*,I:Recheck*)",
 	"36 Continue()",
 	"63 Wait(I:SECS*)",
 	"106 Shout(I:ID*)",
@@ -383,4 +387,62 @@ test("MoveToObject walks toward the actor and drains when held by it", async () 
 	assert.equal(owner.movable.inMove, false, "held-by-target stops the walk (no ping-pong)");
 	assert.equal(owner.actionQueue.length, 0);
 	assert.equal(owner.currentAction, null, "held by target drains the action");
+});
+
+test("Enemy flips the hostile stance and drains; AttackOneRound faces the target", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const map = new AreaMap({ id: "room" });
+	game.addMap(map);
+	const owner = new Scriptable({ type: 1 });
+	owner.pos = { x: 0, y: 0 };
+	map.addActor(owner, game);
+	const target = new Scriptable({ type: 1 });
+	target.pos = { x: 64, y: 0 }; // due east
+	map.addActor(target, game);
+
+	owner.queueActions([ac(10)], game);
+	owner.update({ world: game });
+	assert.equal(owner.hostile, true);
+	assert.equal(owner.currentAction, null, "Enemy is instant");
+
+	owner.queueActions([ac(105, { object: { fields: [target.globalId] } })], game);
+	owner.update({ world: game });
+	assert.equal(owner.facing, 4, "east is dir 4 of 16 (0 = north, clockwise)");
+	assert.equal(owner.currentTarget, target);
+	assert.equal(owner.inCombat, true);
+	assert.equal(owner.currentAction, null, "one round sets up and drains");
+});
+
+test("AttackReevaluate tracks the target until it dies", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const map = new AreaMap({ id: "room" });
+	game.addMap(map);
+	const owner = new Scriptable({ type: 1 });
+	owner.pos = { x: 0, y: 0 };
+	map.addActor(owner, game);
+	const target = new Scriptable({ type: 1 });
+	target.pos = { x: 64, y: 0 };
+	map.addActor(target, game);
+
+	owner.queueActions([ac(134, { object: { fields: [target.globalId] } })], game);
+	for (let t = 0; t < 3; t++) {
+		game.advanceTicks(1);
+		owner.update({ world: game });
+	}
+	assert.equal(owner.currentAction?.action.id, 134, "held while the target lives");
+	target.pos = { x: 0, y: 64 }; // south
+	owner.update({ world: game });
+	assert.equal(owner.facing, 8, "reevaluation re-faces as the target moves");
+
+	target.internalFlags = IF_REALLYDIED;
+	owner.update({ world: game });
+	assert.equal(owner.currentAction, null, "invalid target releases the action");
 });
