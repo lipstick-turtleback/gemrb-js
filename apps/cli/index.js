@@ -13,12 +13,14 @@
 
 import {
 	createGameSources,
+	decodeBmp,
 	EXT_BY_TYPE,
 	encodePng,
 	extToType,
 	parse2da,
 	parseBam,
 	parseMos,
+	parsePal,
 	parseTis,
 	parseTlk,
 } from "@grb/core";
@@ -176,8 +178,15 @@ async function runExport(gamePath, resref, outPath, frameOrTile) {
 	}
 	const base = name.slice(0, dot);
 	const ext = name.slice(dot + 1).toLowerCase();
-	const type = extToType(ext);
-	const bytes = await scheduler.getBytes(base, type);
+	let bytes;
+	if (ext === "pal") {
+		// The original engine stores palettes as loose files; there is no KEY type.
+		bytes =
+			(await readLoose(filesystem, `override/${name}`)) ?? (await readLoose(filesystem, name));
+	} else {
+		const type = extToType(ext);
+		bytes = await scheduler.getBytes(base, type);
+	}
 	if (!bytes) {
 		console.error(`${name}: not found in ${filesystem.root}`);
 		process.exit(1);
@@ -198,8 +207,17 @@ async function runExport(gamePath, resref, outPath, frameOrTile) {
 		const t = tis.decodeTile(tile);
 		image = { width: t.size, height: t.size, rgba: t.rgba };
 		suffix = `_t${tile}`;
+	} else if (ext === "bmp") {
+		image = decodeBmp({ name, bytes });
+	} else if (ext === "pal") {
+		const gp = parsePal({ name, bytes });
+		// Render the 256-color table as a 16×16 swatch.
+		const rgba = new Uint8Array(16 * 16 * 4);
+		for (let i = 0; i < 256; i++) rgba.set(gp.palette.rgba.subarray(i * 4, i * 4 + 4), i * 4);
+		image = { width: 16, height: 16, rgba };
+		suffix = "_swatch";
 	} else {
-		console.error(`export: unsupported graphics extension .${ext} (bam, mos, tis)`);
+		console.error(`export: unsupported graphics extension .${ext} (bam, mos, tis, bmp, pal)`);
 		process.exit(1);
 	}
 
@@ -208,4 +226,18 @@ async function runExport(gamePath, resref, outPath, frameOrTile) {
 	const { writeFile } = await import("node:fs/promises");
 	await writeFile(out, png);
 	console.log(`${name}: ${image.width}×${image.height} → ${out} (${png.length} bytes)`);
+}
+
+/** Read a loose (non-KEY) file case-insensitively; null when absent. */
+async function readLoose(filesystem, relPosix) {
+	const file = await filesystem.open(relPosix).catch((err) => {
+		if (err.code === "ENOENT") return null;
+		throw err;
+	});
+	if (!file) return null;
+	try {
+		return await file.read(0, file.size);
+	} finally {
+		await file.close();
+	}
 }

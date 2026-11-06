@@ -34,6 +34,22 @@ export class Palette {
 	}
 
 	/**
+	 * 3-byte-per-entry BGR table (IE .pal files, BMP color tables).
+	 * @param {Uint8Array} bytes At least 768 bytes.
+	 * @returns {Palette}
+	 */
+	static fromBGR(bytes) {
+		const rgba = new Uint8Array(1024);
+		for (let i = 0; i < 256; i++) {
+			rgba[i * 4] = bytes[i * 3 + 2];
+			rgba[i * 4 + 1] = bytes[i * 3 + 1];
+			rgba[i * 4 + 2] = bytes[i * 3];
+			rgba[i * 4 + 3] = 255;
+		}
+		return new Palette(rgba);
+	}
+
+	/**
 	 * RGB0 table as stored by TIS tile palettes (fourth byte unused).
 	 * @param {Uint8Array} bytes At least 1024 bytes.
 	 * @returns {Palette}
