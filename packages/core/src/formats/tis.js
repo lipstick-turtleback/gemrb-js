@@ -104,10 +104,19 @@ export function parseTis(resource) {
 	const { name, bytes } = resource;
 	const reader = new BinaryReader(bytes, name);
 	if (!reader.checkSignature(0, TIS_V1)) {
-		throw new BinaryFormatError(
-			`Not a TIS file (signature ${JSON.stringify(reader.readText(8))})`,
-			{ file: name },
-		);
+		// KEY'd archives store TISs as BIF *tile entries*, which slice out the
+		// tile array without the 24-byte header (BIFImporter::GetStream:
+		// tileSize * tilesCount from dataOffset). GemRB reads headerless data
+		// fine because GetTilePaletted ignores the header fields and seeks by
+		// the fixed 1024+4096 stride; mirror that here. A buffer smaller than
+		// one tile can't be a tile array either way.
+		if (bytes.length < TILE_PALLETED_SECTION) {
+			throw new BinaryFormatError(
+				`Not a TIS file (signature ${JSON.stringify(reader.readText(8))})`,
+				{ file: name },
+			);
+		}
+		return new Tis(name, Math.floor(bytes.length / TILE_PALLETED_SECTION), 0, bytes);
 	}
 	reader.seek(8);
 	const tileCount = reader.readU32();
