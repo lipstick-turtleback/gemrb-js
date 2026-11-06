@@ -8,7 +8,7 @@
 		"grb": "./index.js"
 	},
 	"dependencies": {
-		"@grb/core": "workspace:*",
-		"@grb/platform-node": "workspace:*"
+		"@grb/core": "*",
+		"@grb/platform-node": "*"
 	}
 }

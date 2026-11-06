@@ -10,6 +10,6 @@
 	},
 	"sideEffects": false,
 	"devDependencies": {
-		"@grb/platform-node": "workspace:*"
+		"@grb/platform-node": "*"
 	}
 }

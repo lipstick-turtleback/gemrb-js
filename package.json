@@ -14,10 +14,13 @@
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"inspect": "node apps/cli/index.js inspect",
-		"serve:web": "node scripts/serve-web.js"
+		"build:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js",
+		"dev:web": "node scripts/dev-web.js",
+		"watch:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --watch=forever"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.3.0"
+		"@biomejs/biome": "^2.3.0",
+		"esbuild": "^0.28.2"
 	},
 	"engines": {
 		"node": ">=20"

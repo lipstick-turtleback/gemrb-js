@@ -9,6 +9,6 @@
 		"./compression": "./src/compression.js"
 	},
 	"peerDependencies": {
-		"@grb/core": "workspace:*"
+		"@grb/core": "*"
 	}
 }
