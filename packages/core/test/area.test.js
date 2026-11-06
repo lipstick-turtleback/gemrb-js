@@ -3,7 +3,15 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseAre } from "../src/formats/are.js";
 import { parseTis } from "../src/formats/tis.js";
-import { parseWed, readTileCell, readTileIndices, TILE_SIZE } from "../src/formats/wed.js";
+import {
+	parseWed,
+	readDoor,
+	readPolygon,
+	readTileCell,
+	readTileIndices,
+	readWallGroups,
+	TILE_SIZE,
+} from "../src/formats/wed.js";
 import { createGameSources } from "../src/resources/game-sources.js";
 import { composeAreaView } from "../src/world/area.js";
 
@@ -48,6 +56,35 @@ test("WED AR0100: tilemap cells and index pool", () => {
 
 	// Out-of-range access must be bounds-checked.
 	assert.throws(() => readTileCell(wed, 0, 25, 0), /outside/);
+});
+
+test("WED AR0100: wall polygons, door entry, and spatial groups", () => {
+	const wed = parseWed({ name: "AR0100.WED", bytes: fixture("AR0100.WED") });
+	const { wallPolygonsCount } = wed.secondary;
+	assert.equal(wallPolygonsCount, 6);
+
+	const poly = readPolygon(wed, 0);
+	assert.ok(poly);
+	assert.equal(poly.flags, 1 | 8); // WF_BASELINE | WF_COVERANIMS
+	assert.equal(poly.height, 255);
+	assert.equal(poly.points.length, 8);
+	assert.ok(poly.base0, "baseline polygon exposes its base segment");
+	// The six spire/wall polygons all reference disjoint vertex runs.
+	for (let i = 1; i < wallPolygonsCount; i++) assert.ok(readPolygon(wed, i)?.points.length >= 3);
+	// Door open/closed polygon table slots exist beyond the wall count.
+	assert.equal(readPolygon(wed, wallPolygonsCount), null); // empty door slot
+
+	const door = readDoor(wed, 0);
+	assert.equal(door.name, "DOOR0001");
+	assert.equal(door.closed, true);
+	assert.equal(door.openPolyCount, 1);
+	assert.equal(door.closedPolyCount, 1);
+
+	const groups = readWallGroups(wed);
+	// ceil(25/10) × ceil(36/15) = 9 buckets, some referencing the spires.
+	assert.equal(groups.length, 9);
+	const referenced = new Set(groups.flat());
+	assert.ok(referenced.has(0) && referenced.has(5));
 });
 
 test("ARE AR0100: header resolves its WED", () => {

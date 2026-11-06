@@ -16,6 +16,19 @@ const OVERLAY_ENTRY_SIZE = 24;
 const TILEMAP_ENTRY_SIZE = 10;
 /** Tile grid cell size in pixels (engine-wide constant). */
 export const TILE_SIZE = 64;
+/** Size of one wall polygon header: fv, cv, flags, height, 4 rect words. */
+const POLYGON_HEADER_SIZE = 18;
+/** Size of one WED door entry (GemRB uses 0x1A). */
+const DOOR_ENTRY_SIZE = 0x1a;
+
+/** Polygon flags (core/Polygon.h). */
+export const WALL_FLAGS = Object.freeze({
+	BASELINE: 1,
+	DITHER: 2,
+	HOVER: 4,
+	COVERANIMS: 8,
+	DISABLED: 0x80,
+});
 
 export class Wed {
 	constructor(name, overlays, secondary) {
@@ -169,4 +182,138 @@ export function readTileIndices(wed, overlayIndex, cell) {
 	const out = new Uint16Array(cell.count);
 	for (let i = 0; i < cell.count; i++) out[i] = reader.readU16();
 	return out;
+}
+
+/**
+ * One wall polygon — WEDImporter::ReadWallPolygons. Header layout note:
+ * the bounding rectangle is stored minX, maxX, minY, maxY (not min/min).
+ * HOVER polygons store their baseline as two leading vertices.
+ *
+ * The table continues past `wallPolygonsCount` with the door open/closed
+ * polygons; entries with fewer than three vertices are the empty
+ * placeholders GemRB keeps as null table slots (returned here as null).
+ *
+ * @param {Wed} wed
+ * @param {number} index polygon number within the secondary section
+ * @returns {{
+ *   flags: number, height: number,
+ *   rect: { x: number, y: number, w: number, h: number },
+ *   base0: { x: number, y: number } | null,
+ *   base1: { x: number, y: number } | null,
+ *   points: Array<{ x: number, y: number }>,
+ * } | null}
+ */
+export function readPolygon(wed, index) {
+	const { polygonsOffset, verticesOffset } = wed.secondary;
+	if (index < 0 || polygonsOffset + (index + 1) * POLYGON_HEADER_SIZE > wed.bytes.length) {
+		throw new BinaryFormatError(`WED polygon ${index} out of range`, { file: wed.name });
+	}
+	const reader = new BinaryReader(wed.bytes, wed.name);
+	reader.seek(polygonsOffset + index * POLYGON_HEADER_SIZE);
+	const firstVertex = reader.readU32();
+	const countVertex = reader.readU32();
+	const flags = reader.readU8();
+	const height = reader.readU8();
+	const minX = reader.readI16();
+	const maxX = reader.readI16();
+	const minY = reader.readI16();
+	const maxY = reader.readI16();
+
+	if (countVertex < 3) return null; // GemRB: null table slot
+
+	reader.seek(verticesOffset + firstVertex * 4);
+	let count = countVertex;
+	let base0 = null;
+	let base1 = null;
+	if (flags & WALL_FLAGS.HOVER) {
+		count -= 2;
+		base0 = { x: reader.readI16(), y: reader.readI16() };
+		base1 = { x: reader.readI16(), y: reader.readI16() };
+	}
+	const points = [];
+	for (let i = 0; i < count; i++) {
+		points.push({ x: reader.readI16(), y: reader.readI16() });
+	}
+	if (!base0 && flags & WALL_FLAGS.BASELINE) {
+		base0 = points[0];
+		base1 = points[1];
+	}
+	return {
+		flags,
+		height,
+		rect: { x: minX, y: minY, w: maxX - minX, h: maxY - minY },
+		base0,
+		base1,
+		points,
+	};
+}
+
+/**
+ * One WED door entry — WEDImporter::GetDoorTiles. The open/closed polygon
+ * offsets are relative to DoorsOffset (as used by ReadWallPolygons).
+ *
+ * @param {Wed} wed
+ * @param {number} index
+ * @returns {{
+ *   name: string, closed: boolean,
+ *   openPolyCount: number, closedPolyCount: number,
+ *   openPolyOffset: number, closedPolyOffset: number,
+ *   tiles: Uint16Array,
+ * }}
+ */
+export function readDoor(wed, index) {
+	const reader = new BinaryReader(wed.bytes, wed.name);
+	reader.seek(wed.doorsOffset + index * DOOR_ENTRY_SIZE);
+	const name = reader.readResRef();
+	const closed = reader.readU16() !== 0;
+	const tileStart = reader.readU16();
+	const tileCount = reader.readU16();
+	const openPolyCount = reader.readU16();
+	const closedPolyCount = reader.readU16();
+	const openPolyOffset = reader.readU32();
+	const closedPolyOffset = reader.readU32();
+
+	reader.seek(wed.doorTilesOffset + tileStart * 2);
+	const tiles = new Uint16Array(tileCount);
+	for (let i = 0; i < tileCount; i++) tiles[i] = reader.readU16();
+	return { name, closed, openPolyCount, closedPolyCount, openPolyOffset, closedPolyOffset, tiles };
+}
+
+/**
+ * Wall polygon groups (spatial buckets for occlusion checks) —
+ * WEDImporter::GetWallGroups. Each group maps to PLT entries which are
+ * polygon indices; resolved here into plain index arrays.
+ *
+ * @param {Wed} wed
+ * @returns {number[][]} one polygon-index list per grid bucket
+ */
+export function readWallGroups(wed) {
+	const { pltOffset, verticesOffset, wallGroupsOffset } = wed.secondary;
+	const pltSize = Math.abs(verticesOffset - pltOffset) / 2;
+	const reader = new BinaryReader(wed.bytes, wed.name);
+	reader.seek(pltOffset);
+	const plt = new Uint16Array(pltSize);
+	for (let i = 0; i < pltSize; i++) plt[i] = reader.readU16();
+
+	// Bucket grid: ceil(w/10) columns × ceil(2h/15) rows (GemRB's
+	// corrected integer form of the original float arithmetic).
+	const w = wed.overlays[0].size.w;
+	const h = wed.overlays[0].size.h * 2;
+	const cols = Math.ceil(w / 10);
+	const rows = Math.ceil(h / 15);
+	const groupSize = cols * rows;
+
+	const groups = [];
+	reader.seek(wallGroupsOffset);
+	for (let i = 0; i < groupSize; i++) {
+		const start = reader.readU16();
+		const count = reader.readU16();
+		const group = [];
+		for (let j = start; j < start + count; j++) {
+			const polyIndex = plt[j];
+			if (polyIndex !== undefined) group.push(polyIndex);
+		}
+		groups.push(group);
+	}
+	return groups;
 }

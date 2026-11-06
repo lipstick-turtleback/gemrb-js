@@ -20,9 +20,13 @@ export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk } from "./formats/tlk.js";
 export {
 	parseWed,
+	readDoor,
+	readPolygon,
 	readTileCell,
 	readTileIndices,
+	readWallGroups,
 	TILE_SIZE,
+	WALL_FLAGS,
 	Wed,
 	WedOverlay,
 } from "./formats/wed.js";
