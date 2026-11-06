@@ -20,6 +20,8 @@ const ctx = view.getContext("2d", { alpha: false });
 let game = null; // { scheduler, areas: string[] }
 /** @type {ImageBitmap|null} */
 let bitmap = null;
+/** @type {Awaited<ReturnType<typeof composeAreaView>>["entities"]|null} */
+let entities = null;
 const camera = { scale: 1, tx: 0, ty: 0 };
 
 function status(msg, isError = false) {
@@ -77,7 +79,12 @@ async function loadArea(name) {
 	status(`Rendering ${name}…`);
 	const t0 = performance.now();
 	try {
-		const { canvas } = await composeAreaView({ scheduler: game.scheduler, name });
+		const { canvas, entities: ents } = await composeAreaView({
+			scheduler: game.scheduler,
+			name,
+		});
+		entities = ents;
+		el("entswrap").hidden = false;
 		bitmap?.close?.();
 		bitmap = await createImageBitmap(new ImageData(canvas.data, canvas.width, canvas.height));
 		status(
@@ -124,7 +131,89 @@ function draw() {
 		);
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(bitmap, 0, 0);
+		if (entities && el("ents").checked) drawEntities(ctx);
 	}
+}
+
+// ------------------------------------------------------------- entity overlay
+
+// ARE coordinates share the tilemap pixel grid (64 px tiles), so markers go
+// straight onto the world space. Sizes divide out camera.scale so strokes and
+// labels keep a constant screen size. Ground items have no position of their
+// own (they hang off container piles), so they are not drawn.
+function drawEntities(ctx) {
+	const k = 1 / camera.scale; // screen-constant factor
+	ctx.save();
+	ctx.lineWidth = 1.5 * k;
+	ctx.font = `${11 * k}px system-ui, sans-serif`;
+	ctx.textBaseline = "bottom";
+
+	const stroke = (color) => {
+		ctx.strokeStyle = color;
+		ctx.fillStyle = color;
+	};
+	const label = (text, x, y) => {
+		if (text) ctx.fillText(text, x + 3 * k, y - 3 * k);
+	};
+	const cross = (x, y, r) => {
+		ctx.beginPath();
+		ctx.moveTo(x - r, y);
+		ctx.lineTo(x + r, y);
+		ctx.moveTo(x, y - r);
+		ctx.lineTo(x, y + r);
+		ctx.stroke();
+	};
+	const poly = (points, x0, y0, w, h) => {
+		ctx.beginPath();
+		if (points) {
+			ctx.moveTo(points[0].x, points[0].y);
+			for (const p of points.slice(1)) ctx.lineTo(p.x, p.y);
+			ctx.closePath();
+		} else {
+			ctx.rect(x0, y0, w, h);
+		}
+		ctx.stroke();
+	};
+
+	for (const ip of entities.infoPoints) {
+		if (ip.bogus) continue; // GemRB skips these too
+		stroke(ip.destination ? "#00c8ff" : "#ffb000");
+		poly(ip.polygon, ip.bbox.x, ip.bbox.y, ip.bbox.w, ip.bbox.h);
+		label(ip.name || ip.destination, ip.bbox.x, ip.bbox.y);
+	}
+	for (const c of entities.containers) {
+		stroke("#40ff80");
+		poly(c.polygon, c.bbox.x, c.bbox.y, c.bbox.w, c.bbox.h);
+		label(`${c.name}${c.itemCount ? ` ×${c.itemCount}` : ""}`, c.pos.x, c.pos.y);
+	}
+	for (const s of entities.spawns) {
+		stroke("#ff4040");
+		ctx.beginPath();
+		ctx.arc(s.pos.x, s.pos.y, Math.max(8, s.otherWalkDistance), 0, Math.PI * 2);
+		ctx.stroke();
+		label(`${s.name} (${s.enabled ? "on" : "off"})`, s.pos.x, s.pos.y);
+	}
+	for (const e of entities.entrances) {
+		stroke("#ffffff");
+		cross(e.pos.x, e.pos.y, 6 * k);
+		label(e.name, e.pos.x, e.pos.y);
+	}
+	for (const a of entities.actors) {
+		stroke("#ff40ff");
+		cross(a.pos.x, a.pos.y, 6 * k);
+		label(a.name || a.creResRef, a.pos.x, a.pos.y);
+	}
+	for (const an of entities.animations) {
+		stroke("#8080ff");
+		ctx.beginPath();
+		ctx.moveTo(an.pos.x, an.pos.y - 5 * k);
+		ctx.lineTo(an.pos.x + 5 * k, an.pos.y);
+		ctx.lineTo(an.pos.x, an.pos.y + 5 * k);
+		ctx.lineTo(an.pos.x - 5 * k, an.pos.y);
+		ctx.closePath();
+		ctx.stroke();
+	}
+	ctx.restore();
 }
 
 view.addEventListener("wheel", (e) => {
@@ -160,6 +249,7 @@ view.addEventListener("wheel", (e) => {
 }
 
 el("fit").addEventListener("click", fit);
+el("ents").addEventListener("change", draw);
 view.addEventListener("dblclick", fit);
 window.addEventListener("resize", draw);
 

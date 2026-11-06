@@ -27,6 +27,9 @@
 			}
 			select { max-width: 340px; }
 			button:hover, select:hover { border-color: var(--accent); }
+			#entswrap { display: flex; align-items: center; gap: 5px; color: var(--dim);
+				cursor: pointer; user-select: none; }
+			#entswrap[hidden] { display: none; }
 			#status { color: var(--dim); margin-left: auto; white-space: nowrap; overflow: hidden;
 				text-overflow: ellipsis; }
 			#status.error { color: #e05d44; }
@@ -47,6 +50,9 @@
 			<button type="button" id="pick">Open game folder…</button>
 			<select id="areas" disabled><option>no game loaded</option></select>
 			<button type="button" id="fit" disabled>Fit</button>
+			<label id="entswrap" hidden
+				><input type="checkbox" id="ents" /> entities</label
+			>
 			<span id="status">Pick a game root (folder containing chitin.key).</span>
 		</header>
 		<div id="stage">

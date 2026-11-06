@@ -67,11 +67,24 @@ export class Are {
 		this.animationCount = header.animationCount;
 		this.tileCount = header.tileCount;
 		this.tileOffset = header.tileOffset;
+		this.songHeader = header.songHeader;
+		this.restHeader = header.restHeader;
+		this.noteOffset = header.noteOffset;
+		this.noteCount = header.noteCount;
+		this.trapOffset = header.trapOffset;
+		this.trapCount = header.trapCount;
+		this.dream1 = header.dream1;
+		this.dream2 = header.dream2;
 	}
 
 	/** GemRB checks AT_EXTENDED_NIGHT against AreaFlags in GetMap/ChangeMap. */
 	get isExtendedNight() {
 		return (this.areaFlags & AREA_TYPE.EXTENDED_NIGHT) !== 0;
+	}
+
+	/** Region where the ARE's embedded CRE blobs start (AREImporter.cpp:346). */
+	get embeddedCreOffset() {
+		return this.exploredBitmapOffset + this.exploredBitmapSize;
 	}
 }
 
@@ -137,5 +150,460 @@ export function parseAre(resource) {
 	header.animationOffset = reader.readU32();
 	header.tileCount = reader.readU32();
 	header.tileOffset = reader.readU32();
+	header.songHeader = reader.readU32();
+	header.restHeader = reader.readU32();
+	header.noteOffset = reader.readU32();
+	header.noteCount = reader.readU32();
+	header.trapOffset = reader.readU32();
+	header.trapCount = reader.readU32();
+	header.dream1 = reader.readResRef();
+	header.dream2 = reader.readResRef();
 	return new Are(name, header);
+}
+
+// --- entity sections -------------------------------------------------------
+// Port of AREImporter::Get* readers. Strides verified against ar0100.are
+// (actor gap 816/3=272, ip 196, entrance 104, container 192, item 20,
+// anim 76 — see docs/engine/specs/are-entities.md). Raw garbage fields the
+// original engine round-trips are preserved verbatim.
+
+export const MAX_RESCOUNT = 10; // core/Map.h:122
+
+/** Flags&1 in an actor stub: the CRE is NOT embedded (loaded by resref). */
+export const AF_CRE_NOT_LOADED = 1;
+
+/**
+ * @typedef {Object} Pointish
+ * @property {number} x
+ * @property {number} y
+ */
+
+/**
+ * @param {Uint8Array} bytes whole ARE file
+ * @param {Are} are parsed header
+ */
+export function parseAreEntities(bytes, are) {
+	const r = new BinaryReader(bytes, are.name);
+	/** Shared vertex pool: polygons reference VerticesOffset + i*4. */
+	const vertices = [];
+	r.seek(are.verticesOffset);
+	for (let i = 0; i < are.verticesCount; i++) {
+		vertices.push({ x: r.readI16(), y: r.readI16() });
+	}
+	const polygon = (first, count) => vertices.slice(first, first + count);
+
+	const section = (offset, count, stride, decode) => {
+		const out = [];
+		for (let i = 0; i < count; i++) {
+			r.seek(offset + i * stride);
+			out.push(decode(r, i));
+		}
+		return out;
+	};
+
+	// Actors (GetActor, AREImporter.cpp:1041) — sequential, stride 272.
+	const actors = section(are.actorStubOffset, are.actorCount, 272, (rd) => {
+		const name = rd.readFixed(32);
+		const pos = { x: rd.readI16(), y: rd.readI16() };
+		const destination = { x: rd.readI16(), y: rd.readI16() };
+		const flags = rd.readU32();
+		const spawned = rd.readU16();
+		const maybeStar = String.fromCharCode(rd.readU8());
+		const difficultyMargin = rd.readU8();
+		rd.skip(4); // actor animation, unused
+		const orientation = rd.readU32();
+		const removalTime = rd.readU32();
+		const maxDistance = rd.readU16(); // hunting range
+		rd.skip(2); // follow range, unused
+		const schedule = rd.readU32();
+		const talkCount = rd.readU32();
+		const dialog = rd.readResRef();
+		// scrlev.ids order: OVERRIDE, GENERAL, CLASS, RACE, DEFAULT, SPECIFICS
+		const scripts = [];
+		for (let s = 0; s < 6; s++) scripts.push(rd.readResRef());
+		const creResRef = rd.readResRef();
+		const creOffset = rd.readU32();
+		const creSize = rd.readU32();
+		const altName = rd.readFixed(32); // iwd2: SCR_AREA slot instead
+		rd.skip(96); // reserved (V1.0)
+		const embedded = creOffset !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
+		return {
+			name,
+			pos,
+			destination,
+			flags,
+			spawned,
+			maybeStar,
+			difficultyMargin,
+			orientation,
+			removalTime,
+			maxDistance,
+			schedule,
+			talkCount,
+			dialog,
+			scripts: Object.assign(Object.create(null), {
+				override: scripts[0],
+				general: scripts[1],
+				class: scripts[2],
+				race: scripts[3],
+				default: scripts[4],
+				specifics: scripts[5],
+			}),
+			creResRef,
+			creOffset, // absolute file offset when embedded
+			creSize,
+			altName,
+			embedded,
+		};
+	});
+
+	// InfoPoints (GetInfoPoint, AREImporter.cpp:545) — stride 0xC4.
+	const infoPoints = section(are.infoPointsOffset, are.infoPointsCount, 0xc4, (rd) => {
+		const name = rd.readFixed(32);
+		const type = rd.readU16();
+		const bboxOrigin = { x: rd.readI16(), y: rd.readI16() };
+		// ReadRegion(asPoints): size holds the max corner, not extent
+		const bboxMax = { x: rd.readI16(), y: rd.readI16() };
+		const vertexCount = rd.readU16();
+		const firstVertex = rd.readU32();
+		const triggerValue = rd.readU32(); // "named triggerValue in the IE source"
+		const cursor = rd.readU32();
+		const destination = rd.readResRef();
+		const entrance = rd.readFixed(32);
+		const flags = rd.readU32();
+		const overheadText = rd.readU32();
+		const trapDetectionDifficulty = rd.readU16();
+		const trapRemovalDifficulty = rd.readU16();
+		const trapped = rd.readU16();
+		const trapDetected = rd.readU16();
+		const infoLaunchPoint = { x: rd.readI16(), y: rd.readI16() };
+		const keyResRef = rd.readResRef();
+		const script = rd.readResRef();
+		const usePoint = { x: rd.readI16(), y: rd.readI16() }; // TransitionWalkTo
+		rd.skip(36); // bg2 reserved (stride-padded to 0xC4)
+		// Port of the vertex/bbox handling at AREImporter.cpp:615-644.
+		const bbox = {
+			x: bboxOrigin.x,
+			y: bboxOrigin.y,
+			w: bboxMax.x - bboxOrigin.x,
+			h: bboxMax.y - bboxOrigin.y,
+		};
+		let poly = null;
+		let bogus = false;
+		if (vertexCount <= 1) {
+			if (bbox.w <= 0 || bbox.h <= 0) {
+				// originals approximate a small clickable radius
+				bbox.x = usePoint.x - 7;
+				bbox.y = usePoint.y - 5;
+				bbox.w = 16;
+				bbox.h = 12;
+			}
+		} else if (vertexCount === 2) {
+			bogus = true; // GemRB aborts loading this record
+		} else {
+			poly = polygon(firstVertex, vertexCount);
+		}
+		return {
+			name,
+			type,
+			bbox,
+			vertexCount,
+			firstVertex,
+			polygon: poly,
+			bogus,
+			triggerValue,
+			cursor,
+			destination,
+			entrance,
+			flags,
+			overheadText,
+			trapDetectionDifficulty,
+			trapRemovalDifficulty,
+			trapped,
+			trapDetected,
+			infoLaunchPoint,
+			keyResRef,
+			script,
+			usePoint,
+		};
+	});
+
+	// Containers (GetContainer, AREImporter.cpp:703) — stride 0xC0.
+	const containers = section(are.containersOffset, are.containersCount, 0xc0, (rd) => {
+		const name = rd.readFixed(32);
+		const pos = { x: rd.readI16(), y: rd.readI16() };
+		const type = rd.readU16();
+		const lockDifficulty = rd.readU16();
+		const flags = rd.readU32();
+		const trapDetectionDifficulty = rd.readU16();
+		const trapRemovalDifficulty = rd.readU16();
+		const trapped = rd.readU16();
+		const trapDetected = rd.readU16();
+		const launchPos = { x: rd.readI16(), y: rd.readI16() };
+		const bboxOrigin = { x: rd.readI16(), y: rd.readI16() };
+		const bboxMax = { x: rd.readI16(), y: rd.readI16() };
+		const itemIndex = rd.readU32();
+		const itemCount = rd.readU32();
+		const script = rd.readResRef();
+		const firstIndex = rd.readU32();
+		const vertexCount = rd.readU16();
+		const triggerRange = rd.readU16(); // "weird flag", usually 0/1
+		rd.skip(32); // owner's scriptname (unused)
+		const keyResRef = rd.readResRef();
+		rd.skip(4); // break difficulty (unused)
+		const openFailureText = rd.readU32();
+		rd.skip(56); // 14 reserved dwords
+		// AREImporter.cpp:748-774: piles (no polygon) get an approximate bbox.
+		const bbox = {
+			x: bboxOrigin.x,
+			y: bboxOrigin.y,
+			w: bboxMax.x - bboxOrigin.x,
+			h: bboxMax.y - bboxOrigin.y,
+		};
+		let poly = null;
+		if (vertexCount === 0) {
+			if (bbox.w <= 0 || bbox.h <= 0) {
+				bbox.x = pos.x - 7;
+				bbox.y = pos.y - 5;
+				bbox.w = 16;
+				bbox.h = 12;
+			}
+		} else {
+			poly = polygon(firstIndex, vertexCount);
+		}
+		return {
+			name,
+			pos,
+			type,
+			lockDifficulty,
+			flags,
+			trapDetectionDifficulty,
+			trapRemovalDifficulty,
+			trapped,
+			trapDetected,
+			launchPos,
+			bbox,
+			itemIndex,
+			itemCount,
+			script,
+			firstIndex,
+			vertexCount,
+			triggerRange,
+			polygon: poly,
+			keyResRef,
+			openFailureText,
+		};
+	});
+
+	// Spawn points (GetSpawnPoint, AREImporter.cpp:996) — stride 0xC8.
+	const spawns = section(are.spawnOffset, are.spawnCount, 0xc8, (rd) => {
+		const name = rd.readFixed(32);
+		const pos = { x: rd.readI16(), y: rd.readI16() };
+		const creatures = [];
+		for (let c = 0; c < MAX_RESCOUNT; c++) creatures.push(rd.readResRef());
+		const creatureCount = rd.readU16();
+		const difficulty = rd.readU16();
+		// used in a division; GemRB clamps 0 → 1 for save compat
+		const frequency = rd.readU16() || 1;
+		const method = rd.readU16();
+		const spawnDuration = rd.readU32();
+		const randomWalkDistance = rd.readU16(); // hunting range
+		const otherWalkDistance = rd.readU16(); // follow range (inactive)
+		const maximum = rd.readU16();
+		const enabled = rd.readU16();
+		const appearance = rd.readU32(); // schedule bits
+		const dayChance = rd.readU16();
+		const nightChance = rd.readU16();
+		rd.skip(56);
+		creatures.length = creatureCount;
+		return {
+			name,
+			pos,
+			creatures,
+			difficulty,
+			frequency,
+			method,
+			spawnDuration,
+			randomWalkDistance,
+			otherWalkDistance,
+			maximum,
+			enabled,
+			appearance,
+			dayChance,
+			nightChance,
+		};
+	});
+
+	// Entrances (inline loop, AREImporter.cpp:1567) — stride 104.
+	const entrances = section(are.entrancesOffset, are.entrancesCount, 104, (rd) => {
+		const name = rd.readFixed(32);
+		const pos = { x: rd.readI16(), y: rd.readI16() };
+		const face = rd.readU16();
+		return { name, pos, face, ignoredGarbage: rd.readBytes(66) };
+	});
+
+	// Ground/container items (Interface::ReadItem, Interface.cpp:3229) — 20 B.
+	const items = section(are.itemsOffset, are.itemsCount, 20, (rd) => {
+		const resref = rd.readResRef();
+		const expired = rd.readU16();
+		const usages = [rd.readU16(), rd.readU16(), rd.readU16()];
+		const flags = rd.readU32();
+		return { resref, expired, usages, flags };
+	});
+
+	// Area animations (GetAreaAnimation, AREImporter.cpp:1184) — 76 B.
+	const animations = section(are.animationOffset, are.animationCount, 76, (rd) => {
+		const name = rd.readFixed(32);
+		const pos = { x: rd.readI16(), y: rd.readI16() };
+		const appearance = rd.readU32();
+		const bamResRef = rd.readResRef();
+		const sequence = rd.readU16();
+		const frame = rd.readU16();
+		const flags = rd.readU32();
+		const height = rd.readI16();
+		const transparency = rd.readU16();
+		const startFrameRange = rd.readU16();
+		const startChance = rd.readU8();
+		const skipCycle = rd.readU8();
+		const paletteRef = rd.readResRef();
+		const unknown48 = rd.readU32();
+		return {
+			name,
+			pos,
+			appearance,
+			bamResRef,
+			sequence,
+			frame,
+			flags,
+			height,
+			transparency,
+			startFrameRange,
+			startChance,
+			skipCycle,
+			paletteRef,
+			unknown48,
+		};
+	});
+
+	// Ambients (GetAmbient, AREImporter.cpp:1225) — 212 B.
+	const ambients = section(are.ambientOffset, are.ambientCount, 212, (rd) => {
+		const name = rd.readFixed(32);
+		const origin = { x: rd.readI16(), y: rd.readI16() };
+		const radius = rd.readU16();
+		rd.skip(2); // alignment padding
+		const pitchVariance = rd.readU32();
+		const gainVariance = rd.readU16();
+		const gain = rd.readU16();
+		const sounds = [];
+		for (let s = 0; s < MAX_RESCOUNT; s++) sounds.push(rd.readResRef());
+		const soundCount = rd.readU16();
+		rd.skip(2);
+		const interval = rd.readU32() * 1000; // ms in the engine
+		const intervalVariance = rd.readU32() * 1000;
+		const appearance = rd.readU32(); // schedule bits
+		const flags = rd.readU32();
+		rd.skip(64); // reserved
+		sounds.length = Math.min(soundCount, MAX_RESCOUNT);
+		return {
+			name,
+			origin,
+			radius,
+			pitchVariance,
+			gainVariance,
+			gain,
+			sounds,
+			interval,
+			intervalVariance,
+			appearance,
+			flags,
+		};
+	});
+
+	// Automap notes (GetAutomapNotes BG2 path, AREImporter.cpp:1262) — 52 B.
+	const notes = section(are.noteOffset, are.noteCount, 52, (rd) => {
+		const point = { x: rd.readI16(), y: rd.readI16() };
+		const strref = rd.readU32();
+		const location = rd.readU16(); // 0=external (TOH/TOT), 1=internal (TLK)
+		const color = rd.readU16();
+		rd.skip(40); // bg2 note ID + reserved
+		return { point, strref, location, color };
+	});
+
+	// Area-local variables — 44 B. GemRB seeds defaults from var.var when
+	// count is 0 (core/LoadInitialValues); that belongs to the Game layer.
+	const variables = section(are.variablesOffset, are.variablesCount, 44, (rd) => {
+		const name = rd.readFixed(32);
+		rd.skip(8); // type + resreftype
+		const value = rd.readU32();
+		rd.skip(40);
+		return { name, value };
+	});
+
+	// Song header block at SongHeader: 10 indices + day/night main ambients.
+	let songs = null;
+	if (are.songHeader !== 0) {
+		r.seek(are.songHeader);
+		const songList = [];
+		for (let s = 0; s < MAX_RESCOUNT; s++) songList.push(r.readU32());
+		const mainAmbients = () => ({
+			ambient1: r.readResRef(),
+			ambient2: r.readResRef(),
+			volume: r.readU32(),
+		});
+		songs = {
+			songList,
+			dayAmbients: mainAmbients(),
+			nightAmbients: mainAmbients(),
+		};
+	}
+
+	// Rest encounter header at RestHeader (GetRestHeader, AREImporter.cpp:522).
+	let restHeader = null;
+	if (are.restHeader !== 0) {
+		r.seek(are.restHeader);
+		const strrefs = [];
+		for (let s = 0; s < MAX_RESCOUNT; s++) strrefs.push(r.readU32());
+		const creatureRefs = [];
+		for (let c = 0; c < MAX_RESCOUNT; c++) creatureRefs.push(r.readResRef());
+		restHeader = {
+			strrefs,
+			creatureRefs,
+			creatureNum: r.readU16(),
+			difficulty: r.readU16(),
+			duration: r.readU32(),
+			randomWalkDistance: r.readU16(),
+			followDistance: r.readU16(),
+			maximum: r.readU16(),
+			enabled: r.readU16(),
+			dayChance: r.readU16(),
+			nightChance: r.readU16(),
+		};
+	}
+
+	return {
+		vertices,
+		actors,
+		infoPoints,
+		containers,
+		spawns,
+		entrances,
+		items,
+		animations,
+		ambients,
+		notes,
+		variables,
+		songs,
+		restHeader,
+	};
+}
+
+/**
+ * Embedded CRE blob for one decoded actor stub (null when the CRE is
+ * loaded from its own resource instead). SliceStream semantics: absolute.
+ * @param {Uint8Array} bytes
+ * @param {ReturnType<typeof parseAreEntities>["actors"][number]} actor
+ */
+export function actorCreBytes(bytes, actor) {
+	if (!actor.embedded) return null;
+	return bytes.subarray(actor.creOffset, actor.creOffset + actor.creSize);
 }

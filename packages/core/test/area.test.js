@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { parseAre } from "../src/formats/are.js";
+import { actorCreBytes, parseAre, parseAreEntities } from "../src/formats/are.js";
 import { parseTis } from "../src/formats/tis.js";
 import {
 	parseWed,
@@ -122,4 +122,57 @@ test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async 
 	let opaque = 0;
 	for (let i = 3; i < canvas.data.length; i += 4) if (canvas.data[i] > 0) opaque++;
 	assert.ok(opaque > canvas.width * canvas.height * 0.9);
+});
+
+test("ARE AR0100: entity sections decode with verified strides", () => {
+	const bytes = fixture("ar0100.are");
+	const are = parseAre({ name: "AR0100.ARE", bytes });
+	const ents = parseAreEntities(bytes, are);
+
+	assert.equal(ents.vertices.length, 65);
+	assert.equal(ents.actors.length, 3);
+	assert.equal(ents.infoPoints.length, 7);
+	assert.equal(ents.containers.length, 1);
+	assert.equal(ents.items.length, 1);
+	assert.equal(ents.entrances.length, 2);
+	assert.equal(ents.animations.length, 1);
+
+	// Actor stubs: BG2 AREs reference external CREs (AF_CRE_NOT_LOADED set),
+	// embedding is a GemRB save-format feature (SliceStream semantics).
+	assert.deepEqual(
+		ents.actors.map((a) => a.creResRef),
+		["RIDDLER", "RABBIT", "RABBIT"],
+	);
+	for (const actor of ents.actors) {
+		assert.ok(!actor.embedded);
+		assert.equal(actorCreBytes(bytes, actor), null);
+	}
+
+	// InfoPoints: bbox max-corner → w/h transform; polygons resolved from pool.
+	const ip = ents.infoPoints[0];
+	assert.ok(ip.bbox.w > 0 && ip.bbox.h > 0);
+	for (const p of ents.infoPoints) {
+		if (p.vertexCount > 2) {
+			assert.equal(p.polygon.length, p.vertexCount);
+			for (const v of p.polygon) assert.ok(Number.isInteger(v.x));
+		} else if (p.vertexCount === 1) {
+			// single vertex == bbox origin, or the ±7/±5 fallback bbox
+			assert.equal(p.polygon, null);
+		}
+	}
+
+	// Container 0xC0 stride: first section gap-verified, pile fallback applied
+	// exactly when the stored bbox is degenerate.
+	const cont = ents.containers[0];
+	assert.ok(cont.bbox.w > 0 && cont.bbox.h > 0);
+	const items = ents.items.slice(cont.itemIndex, cont.itemIndex + cont.itemCount);
+	assert.equal(items.length, cont.itemCount);
+
+	// Entrances keep the 66 B garbage blob verbatim for lossless re-export.
+	for (const ent of ents.entrances) assert.equal(ent.ignoredGarbage.length, 66);
+
+	// Animation record (76 B): the demo's single "Swirl" overlay.
+	const anim = ents.animations[0];
+	assert.equal(anim.name, "Swirl");
+	assert.equal(anim.bamResRef, "SWIRL");
 });

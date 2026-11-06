@@ -1,0 +1,228 @@
+// ARE writer round-trip: decode(serialize(decoded)) must equal the decoded
+// input, both for a synthetic file exercising every section and for the real
+// demo fixture. This is the Phase 1 "synthetic ARE writer round-trip" proof
+// (docs/engine/implementation-plan.md).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { parseAre, parseAreEntities } from "../src/formats/are.js";
+import { serializeAre } from "../src/formats/are-writer.js";
+
+/** Helper: one full decode pass over serialized bytes. */
+function reparse(bytes) {
+	const are = parseAre({ name: "rt", bytes });
+	return { are, entities: parseAreEntities(bytes, are) };
+}
+
+test("ARE writer: synthetic file with every section round-trips exactly", () => {
+	const vertices = [
+		{ x: 100, y: 200 },
+		{ x: 101, y: 201 },
+		{ x: 102, y: 202 },
+		{ x: 103, y: 203 },
+	];
+	const entities = {
+		vertices,
+		actors: [
+			{
+				name: "Actor One",
+				pos: { x: 111, y: 222 },
+				destination: { x: 111, y: 222 },
+				flags: 1, // AF_CRE_NOT_LOADED: loaded by creResRef
+				spawned: 1,
+				maybeStar: "!",
+				difficultyMargin: 2,
+				orientation: 45,
+				removalTime: 0,
+				maxDistance: 5,
+				schedule: 127,
+				talkCount: 3,
+				dialog: "DLG01",
+				scripts: Object.assign(Object.create(null), {
+					override: "AR01OVR",
+					general: "AR01GEN",
+					class: "",
+					race: "",
+					default: "",
+					specifics: "",
+				}),
+				creResRef: "FOO",
+				creOffset: 0,
+				creSize: 0,
+				altName: "",
+				embedded: false,
+			},
+		],
+		infoPoints: [
+			{
+				name: "Exit North",
+				type: 2,
+				bbox: { x: 10, y: 20, w: 30, h: 40 },
+				vertexCount: 3,
+				firstVertex: 0,
+				polygon: vertices.slice(0, 3),
+				bogus: false,
+				triggerValue: 7,
+				cursor: 50,
+				destination: "AR0200",
+				entrance: "FromSouth",
+				flags: 0,
+				overheadText: 123,
+				trapDetectionDifficulty: 0,
+				trapRemovalDifficulty: 0,
+				trapped: 0,
+				trapDetected: 0,
+				infoLaunchPoint: { x: 11, y: 22 },
+				keyResRef: "KEY01",
+				script: "IP0001",
+				usePoint: { x: 15, y: 25 },
+			},
+		],
+		containers: [
+			{
+				name: "Chest 1",
+				pos: { x: 50, y: 60 },
+				type: 0,
+				lockDifficulty: 10,
+				flags: 0,
+				trapDetectionDifficulty: 0,
+				trapRemovalDifficulty: 0,
+				trapped: 0,
+				trapDetected: 0,
+				launchPos: { x: 55, y: 65 },
+				bbox: { x: 40, y: 50, w: 100, h: 100 },
+				itemIndex: 0,
+				itemCount: 1,
+				script: "CN0001",
+				firstIndex: 1,
+				vertexCount: 3,
+				triggerRange: 30,
+				polygon: vertices.slice(1, 4),
+				keyResRef: "",
+				openFailureText: 55,
+			},
+		],
+		spawns: [
+			{
+				name: "Spawn Zone",
+				pos: { x: 300, y: 300 },
+				creatures: ["CRE00001", "CRE00002"],
+				difficulty: 15,
+				frequency: 2,
+				method: 0,
+				spawnDuration: 3600,
+				randomWalkDistance: 20,
+				otherWalkDistance: 25,
+				maximum: 1,
+				enabled: 1,
+				appearance: 0xffff,
+				dayChance: 100,
+				nightChance: 100,
+			},
+		],
+		entrances: [
+			{
+				name: "Entry 1",
+				pos: { x: 300, y: 400 },
+				face: 3,
+				ignoredGarbage: Uint8Array.from({ length: 66 }, (_, i) => i),
+			},
+		],
+		items: [{ resref: "SW1H01", expired: 0, usages: [0, 0, 0], flags: 0 }],
+		animations: [
+			{
+				name: "Swirl FX",
+				pos: { x: 600, y: 600 },
+				appearance: 0,
+				bamResRef: "SWIRL",
+				sequence: 0,
+				frame: 0,
+				flags: 0,
+				height: 120,
+				transparency: 0,
+				startFrameRange: 0,
+				startChance: 0,
+				skipCycle: 0,
+				paletteRef: "",
+				unknown48: 0,
+			},
+		],
+		ambients: [
+			{
+				name: "Birds",
+				origin: { x: 500, y: 500 },
+				radius: 120,
+				pitchVariance: 10,
+				gainVariance: 100,
+				gain: 0,
+				sounds: ["AMBIRD01", "AMBIRD02"],
+				interval: 20000, // ms; stored as 20 s on disk
+				intervalVariance: 5000,
+				appearance: 0xffff,
+				flags: 0,
+			},
+		],
+		notes: [{ point: { x: 700, y: 800 }, strref: 1234, location: 1, color: 2 }],
+		variables: [{ name: "MYVAR", value: 42 }],
+		songs: {
+			songList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+			dayAmbients: { ambient1: "DAYAMB01", ambient2: "", volume: 0 },
+			nightAmbients: { ambient1: "NGTAMB01", ambient2: "", volume: 0 },
+		},
+		restHeader: {
+			strrefs: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+			creatureRefs: ["REST01", "REST02", "", "", "", "", "", "", "", ""],
+			creatureNum: 2,
+			difficulty: 10,
+			duration: 3600,
+			randomWalkDistance: 20,
+			followDistance: 25,
+			maximum: 1,
+			enabled: 1,
+			dayChance: 100,
+			nightChance: 100,
+		},
+	};
+
+	const bytes = serializeAre({
+		wedResRef: "AR9000",
+		areaType: 7,
+		scriptName: "AR9000",
+		entities,
+	});
+	const { are, entities: back } = reparse(bytes);
+
+	assert.equal(are.version, "AREAV1.0");
+	assert.equal(are.wedResRef, "AR9000");
+	assert.equal(are.scriptName, "AR9000");
+	assert.equal(are.areaType, 7);
+	assert.equal(are.exploredBitmapSize, 0); // writer emits no explored bitmap
+	assert.deepEqual(back, entities);
+});
+
+test("ARE writer: real fixture ar0100 survives serialize → re-decode unchanged", async () => {
+	const path = fileURLToPath(new URL("./fixtures/gemrb-demo/override/ar0100.are", import.meta.url));
+	const original = new Uint8Array(await fs.readFile(path));
+	const are = parseAre({ name: "ar0100", bytes: original });
+	const entities = parseAreEntities(original, are);
+
+	const bytes = serializeAre({
+		wedResRef: are.wedResRef,
+		areaFlags: are.areaFlags,
+		areaType: are.areaType,
+		rainProbability: are.rainProbability,
+		snowProbability: are.snowProbability,
+		fogProbability: are.fogProbability,
+		lightningProbability: are.lightningProbability,
+		scriptName: are.scriptName,
+		dream1: are.dream1,
+		dream2: are.dream2,
+		entities,
+	});
+	const back = parseAreEntities(bytes, parseAre({ name: "ar0100rt", bytes }));
+	assert.deepEqual(back, entities);
+});

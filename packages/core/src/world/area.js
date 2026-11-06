@@ -7,7 +7,7 @@
 // work), wall occlusion/stencils deferred with the WED geometry commit.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parseAre } from "../formats/are.js";
+import { parseAre, parseAreEntities } from "../formats/are.js";
 import { parseTis } from "../formats/tis.js";
 import { parseWed, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
 import { RgbaCanvas } from "../render/canvas.js";
@@ -21,6 +21,7 @@ const OVERLAY_ALPHA = 0.5;
  * @property {import("../formats/are.js").Are} are
  * @property {import("../formats/wed.js").Wed} wed
  * @property {RgbaCanvas} canvas floor + overlay layers, wed.width*64 × wed.height*64
+ * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
  */
 
 /**
@@ -37,6 +38,7 @@ export async function composeAreaView({ scheduler, name }) {
 		throw new Error(`Area resource ${name} not found`);
 	}
 	const are = parseAre({ name, bytes: areBytes });
+	const entities = parseAreEntities(areBytes, are);
 
 	const wedName = are.wedResRef || name;
 	const wedBytes = await scheduler.getBytes(wedName, TYPE_BY_EXT.wed);
@@ -169,5 +171,5 @@ export async function composeAreaView({ scheduler, name }) {
 		}
 	}
 
-	return { are, wed, canvas };
+	return { are, wed, canvas, entities };
 }

@@ -4,7 +4,14 @@
 
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
-export { AREA_TYPE, Are, parseAre } from "./formats/are.js";
+export {
+	AF_CRE_NOT_LOADED,
+	AREA_TYPE,
+	Are,
+	parseAre,
+	parseAreEntities,
+} from "./formats/are.js";
+export { serializeAre } from "./formats/are-writer.js";
 export { Bam, parseBam } from "./formats/bam.js";
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";

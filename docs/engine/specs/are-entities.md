@@ -17,7 +17,7 @@ Preamble (V1.0): signature(8), `WEDResRef`(8), `LastSave`(4),
 (`MapEnv`: Out/Day/Night… — **day/night area swap** appends `N` to the WED
 resref, `AREImporter::ChangeMap`), weather words (`WRain/WSnow/WFog/
 WLightning/WUnknown`, 2 each), then the offset table:
-`ActorStubOffset` (the ARE file's **embedded-CRE blob** region),
+`ActorStubOffset`,
 `ActorCount`, `InfoPointsOffset/Count`, `SpawnOffset/Count`,
 `EntrancesOffset/Count`, `ContainersOffset/Count`, `ItemsOffset/Count`,
 `VerticesOffset/Count`, `AmbiOffset/Count`, `VariablesOffset/Count`,
@@ -25,6 +25,13 @@ WLightning/WUnknown`, 2 each), then the offset table:
 `ExploredBitmapSize/Offset`, `DoorsOffset/Count`, `AnimOffset/Count`,
 `TileOffset/Count`, `SongHeader`, `RestHeader`, `NoteOffset/Count`,
 `TrapOffset/Count`, `Dream1/Dream2` resrefs, 56 reserved bytes.
+When any actor embeds a CRE, the blob region starts right after the
+explored bitmap (`EmbeddedCreOffset = ExploredBitmapOffset +
+ExploredBitmapSize`, `AREImporter.cpp:346`); `creOffset` values inside
+stubs address that region **absolutely in the file** — see §3.1.
+The `SongHeader` block is 80 B: `SongList` = **10 dwords** (`MAX_RESCOUNT`,
+`core/Map.h:122`), then day `{Ambient1, Ambient2, Volume}` and night
+`{Ambient1, Ambient2, Volume}`.
 
 `Map::UpdateFog`/explored bit: explored bitmap is 1 bit per searchmap
 16×12 cell; the save writes it back.
@@ -42,8 +49,8 @@ WLightning/WUnknown`, 2 each), then the offset table:
 | Vertex         | 4 B          | 2× i16, shared vertex pool                                                                                |
 | Ambient        | 212 B        | `GetAmbient` read length                                                                                  |
 | Area animation | 76 B         | `GetAreaAnimation` read length                                                                            |
-| Automap note   | 48 B         | `GetAutomapNotes` (BG2 path)                                                                              |
-| Rest header    | 192 B        | strref×10 + cre×10 + words (see §4)                                                                       |
+| Automap note   | 52 B         | `GetAutomapNotes` (BG2 path): pt+strref+2×w+skip40                                                        |
+| Rest header    | 196 B        | strref×10 + cre×10 + words (see §4)                                                                       |
 | Variables      | 44 B         | name(32) + 8 (type, resreftype) + dword value                                                             |
 
 `ReadRegion(bbox, asPoints=true)` converts max-coords → `x,y,w,h`
@@ -66,8 +73,13 @@ RACE, DEFAULT, SPECIFICS, SCR_AREA?]`… careful: the read order is
 altName(32) + skip 96. (For V9.1: SCR_AREA resref + skip 120.)
 
 Embedded CRE rule: `embedded = creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)`
-→ the CRE blob lives **inside the ARE at `ActorStubOffset + creOffset`**,
-otherwise `creResRef` loads from BIF/override. `AF_NAME_OVERRIDE` (8): use
+→ `SliceStream(str, creOffset, creSize, true)` slices `creOffset` as an
+**absolute offset in the ARE file** (`core/Streams/SlicedStream.cpp:82`;
+`startpos` is absolute in the parent, the 4th arg is `preservepos`).
+Original-engine AREs always keep bit0 set — verified empirically on every
+actor of `AR0601`/`AR0500` — so embedding is only produced by AREs saved by
+GemRB itself. Otherwise `creResRef` loads from BIF/override.
+`AF_NAME_OVERRIDE` (8): use
 stub name as script name. Post-load overrides applied to the CRE actor:
 pos, destination/home, `maxWalkDistance`, `Spawned`, `appearance=schedule`,
 script slots 0–7 (`SetScript`), dialog, orientation, `TalkCount`,
@@ -139,14 +151,14 @@ word, flags word, height byte (`ANI_PRI_*`), transparency word,
 startFrameRange word, startchance byte, skipcycle byte, palette ResRef(8),
 unknown dword.
 
-### 3.8 Automap notes (:1262, 48 B)
+### 3.8 Automap notes (:1262, 52 B)
 
 point(4), strref, location word, color word, 40 B reserved (BG2 editable
 builtin notes).
 
-### 3.9 Rest header (:522, 192 B)
+### 3.9 Rest header (:522, 196 B)
 
-Strref×10 (80), CreResRef×10 (80), CreatureNum word, Difficulty word,
+Strref×10 (40), CreResRef×10 (80), CreatureNum word, Difficulty word,
 Duration dword, RandomWalkDistance word, FollowDistance word, Maximum word,
 Enabled word, DayChance word, NightChance word, 14 reserved dwords.
 Used by `Map::CheckRestInterruptsAndPassTime` (Map.cpp:2944): on rest, roll
@@ -167,17 +179,21 @@ open door → closed impede-blocks active; closed door → open state's blocks
 
 ## 4. Port mapping (grb-js)
 
-- decode: `packages/core/src/formats/are.js` gains `parseAREEntities(buf,
-  header)` returning typed arrays per section (raw `Uint8Array` garbage
-  fields preserved verbatim for save round-trip — the whole point of the
-  stride table above).
+- decode: **implemented** — `packages/core/src/formats/are.js`
+  `parseAreEntities(bytes, are)` returns typed arrays per section (raw
+  `Uint8Array` garbage fields preserved verbatim for save round-trip — the
+  whole point of the stride table above); `actorCreBytes` does the embedded
+  slice.
 - entity objects land in `packages/sim/src/map.js` (InfoPoint/Container/
   Spawn with the runtime fields GemRB computes: bbox fixes, poly lookup).
-- tests: golden fixtures from `AR0601`/`AR0500` (offset+stride spot checks,
-  embedded-CRE slicing: `SliceStream(str, ActorStubOffset + creOffset,
-  creSize)` must start with `CRE V1.0`/`CRE V1.1`), synthetic writer that
-  round-trips a hand-built ARE (this writer is the same one the savegame
-  ARE-exporter will reuse).
+- encode: **implemented** — `packages/core/src/formats/are-writer.js`
+  `serializeAre(input)` writes a byte-layout-faithful V1.0 ARE (offsets
+  recomputed, raw garbage preserved, per-section stride asserts); the
+  savegame ARE-exporter will reuse it.
+- tests: golden checks against the GemRB-demo `ar0100.are` plus real-disc
+  `AR0601`/`AR0500` stride/reference spot checks (`GRB_TEST_DATA=1`), and
+  writer round-trip tests (synthetic hand-built ARE covering every section,
+  and the real `ar0100` through serialize → re-decode → strict deep-equal).
 
 ## 5. Known open questions (track in issue notes, not blockers)
 
