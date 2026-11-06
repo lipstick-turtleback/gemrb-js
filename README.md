@@ -17,7 +17,8 @@ what is actually built.
 ## Stack decisions
 
 - Plain JavaScript ES modules + JSDoc types — **no TypeScript compilation**, no transpiling.
-- Bun as package manager and test runner (`bun test`), Biome as linter/formatter (`bun run check`).
+- **Node.js first**: `node --test` runs the whole suite; Bun is optional tooling (may return
+  if we later pick Electrobun). Biome as linter/formatter (`bun run check`).
 - Engine core (`packages/core`) has **zero runtime dependencies** and must not import
   `node:*` or browser APIs — everything platform-specific is injected (filesystem,
   compression, clock, …).
@@ -30,7 +31,10 @@ what is actually built.
 ```
 packages/core            dependency-free engine (formats, resources, …)
 packages/platform-node   Node filesystem + compression adapters
+packages/platform-web    browser adapters (File System Access API, CompressionStream)
 apps/cli                 inspect/developer CLI
+apps/web                 browser host: area floor viewer (pan/zoom, no bundler)
+scripts/                 data extraction (BG2 demo ISO) + web static server
 tests/fixtures           synthetic + GPL demo fixtures
 docs/                    architecture, compatibility, milestones notes
 port-manifest.json       source-to-target porting status (machine-readable)
@@ -40,10 +44,17 @@ port-manifest.json       source-to-target porting status (machine-readable)
 
 ```sh
 bun install
-bun test                       # all unit tests
+npm test                       # all unit tests (node --test)
 bun run check                  # biome lint + format
 node apps/cli/index.js inspect _blobs_/gemrb-master/demo   # inspect the GemRB demo game data
+npm run serve:web              # browser host → http://127.0.0.1:8080/
 ```
+
+The web host serves the repo as plain ES modules (no bundler). Open it in
+Chrome/Edge, click **Open game folder…**, and select an extracted game root —
+the same one `scripts/extract-bg2-demo.sh` publishes (e.g. `_blobs_/bg2-demo/game`).
+Areas are listed from `mastarea.2da`; floor tiles compose via the same
+ARE→WED→TIS pipeline as the CLI.
 
 To point it at a real (purchased) BG2 installation, pass its directory — never
 commit game data to this repository.
