@@ -187,16 +187,13 @@ function syntheticCre({
 	const effBytes = effects.length * effStride;
 	const slotBytes = 80;
 	// order: known, pages, memo, items, effects, slots
-	let cur = CRE_FIXED_SIZE;
-	const off = {
-		known: cur,
-		pages: (cur += knownBytes),
-		memo: (cur += pageBytes),
-		items: (cur += memoBytes),
-		effects: (cur += itemBytes),
-		slots: (cur += effBytes),
-	};
-	cur += slotBytes;
+	const off = { known: CRE_FIXED_SIZE };
+	off.pages = off.known + knownBytes;
+	off.memo = off.pages + pageBytes;
+	off.items = off.memo + memoBytes;
+	off.effects = off.items + itemBytes;
+	off.slots = off.effects + effBytes;
+	const cur = off.slots + slotBytes;
 
 	w.u32(off.known).u32(knownSpells.length);
 	w.u32(off.pages).u32(spellPages.length);

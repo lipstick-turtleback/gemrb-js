@@ -1,0 +1,11 @@
+{
+	"name": "@grb/sim",
+	"version": "0.0.1",
+	"description": "GemRB.js simulation core — deterministic tick loop, clocks, script scheduling (no renderer, no host APIs)",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"exports": {
+		".": "./src/index.js"
+	},
+	"sideEffects": false
+}

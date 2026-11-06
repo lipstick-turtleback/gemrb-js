@@ -1,0 +1,120 @@
+// Scriptable port: the per-tick script scheduling GemRB does in
+// core/Scriptable/Scriptable.cpp. This is the phase-stagger + "should I
+// evaluate scripts this tick" layer; BCS execution itself arrives with the
+// interpreter (phase 5), so slots here accept any object with
+// `update(owner, ctx) -> { fired?, done? }`.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import {
+	IDLE_TICKS_THRESHOLD,
+	IF_FORCEUPDATE,
+	IF_JUSTDIED,
+	IF_REALLYDIED,
+	MAX_SCRIPTS,
+	STAGGER_TICKS,
+	TRIGGER_COUNTDOWN,
+	TYPE,
+} from "./constants.js";
+
+export class Scriptable {
+	/**
+	 * @param {{ type?: number, globalId?: number, scriptName?: string }} [opts]
+	 *   `type` mirrors GemRB ST_* (see constants.js); `globalId` is the
+	 *   creation-order id the host must assign (ScriptScheduler port) since
+	 *   it fixes the stagger phase and therefore the tick trace.
+	 */
+	constructor({ type = TYPE.NONE, globalId = 0, scriptName = "" } = {}) {
+		this.type = type;
+		this.globalId = globalId;
+		this.scriptName = scriptName;
+		/** world ticks this scriptable has existed (stagger phase source). */
+		this.ticks = 0;
+		/** @type {Array<null | { update(owner: any, ctx: any): {fired?: boolean, done?: boolean} | void }>} */
+		this.scripts = new Array(MAX_SCRIPTS).fill(null);
+		this.currentAction = null;
+		this.nextAction = null;
+		this.triggerCountdown = 0;
+		this.idleTicks = 0;
+		this.scriptTicks = 0;
+		/** internal flags (IF_* in constants.js). */
+		this.internalFlags = 0;
+		/**
+		 * Viewport/explore/EA forced-evaluation rule (Scriptable.cpp:211-255
+		 * `forced_conditions`); the host injects it, sim never decides on
+		 * its own. Returning true forces evaluation this tick.
+		 * @type {(scriptable: Scriptable) => boolean}
+		 */
+		this.forcedConditions = () => false;
+		/**
+		 * Dialog/cutscene suppression per slot (Scriptable.cpp:282+ rules);
+		 * host injects, default no suppression.
+		 * @type {(slotIndex: number) => boolean}
+		 */
+		this.suppressed = () => false;
+	}
+
+	addScript(slotIndex, script) {
+		if (slotIndex < 0 || slotIndex >= MAX_SCRIPTS) {
+			throw new RangeError(`script slot ${slotIndex} outside 0..${MAX_SCRIPTS - 1}`);
+		}
+		this.scripts[slotIndex] = script;
+		return this;
+	}
+
+	get dead() {
+		// REALLYDIED set and JUSTDIED already cleared (Scriptable.cpp:199).
+		return (this.internalFlags & (IF_REALLYDIED | IF_JUSTDIED)) === IF_REALLYDIED;
+	}
+
+	/**
+	 * One world tick: Scriptable::Update (Scriptable.cpp:155). Advances the
+	 * personal tick clock, then decides (and possibly runs) script work.
+	 *
+	 * @param {object} [ctx] passed through to script slots
+	 * @returns {boolean} whether scripts ran this tick
+	 */
+	update(ctx = {}) {
+		this.ticks++;
+		const ran = this.tickScripting(ctx);
+		// ProcessActions() is the action-queue port (phase 5+) — no-op today.
+		return ran;
+	}
+
+	/** @returns {boolean} whether scripts ran */
+	tickScripting(ctx = {}) {
+		// Script stagger; freshly loaded area scripts always run (Scriptable.cpp:187).
+		if (this.ticks % STAGGER_TICKS !== this.globalId % STAGGER_TICKS) {
+			if (!(this.type === TYPE.AREA && this.ticks > 1)) return false;
+		}
+		if (this.dead) return false; // Scriptable.cpp:199
+		this.scriptTicks++;
+
+		let needsUpdate =
+			!this.currentAction || this.triggerCountdown > 0 || this.idleTicks > IDLE_TICKS_THRESHOLD; // :211
+		if ((this.internalFlags & IF_FORCEUPDATE) !== 0) {
+			needsUpdate = true;
+			this.internalFlags &= ~IF_FORCEUPDATE; // :214-217
+		}
+		if (!needsUpdate && this.forcedConditions(this)) needsUpdate = true;
+		if (!needsUpdate) {
+			this.idleTicks++;
+			return false;
+		}
+
+		let fired = false;
+		for (let i = 0; i < MAX_SCRIPTS; i++) {
+			const script = this.scripts[i];
+			if (!script) continue;
+			if (this.suppressed(i)) break;
+			const result = script.update(this, ctx) ?? {};
+			if (result.fired) fired = true;
+			if (result.done) break;
+		}
+		if (fired) this.triggerCountdown = TRIGGER_COUNTDOWN; // :265
+		if (this.triggerCountdown > 0) this.triggerCountdown--; // :269-271 (same tick)
+		this.idleTicks = 0; // :267
+		return true;
+	}
+}
+
+export * from "./constants.js";
