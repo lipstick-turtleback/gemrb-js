@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { parseAre } from "../src/formats/are.js";
+import { parseTis } from "../src/formats/tis.js";
+import { parseWed, readTileCell, readTileIndices, TILE_SIZE } from "../src/formats/wed.js";
+import { createGameSources } from "../src/resources/game-sources.js";
+import { composeAreaView } from "../src/world/area.js";
+
+const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);
+const fixture = (name) =>
+	readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));
+
+test("WED AR0100: header and overlay sections", () => {
+	const wed = parseWed({ name: "AR0100.WED", bytes: fixture("AR0100.WED") });
+	assert.equal(wed.overlays.length, 5);
+	assert.equal(wed.doorsCount, 1);
+
+	const base = wed.overlays[0];
+	assert.equal(base.size.w, 25);
+	assert.equal(base.size.h, 18); // → 1600×1152 px floor, as the BMP maps expect
+	assert.equal(base.tileset, "AR0100");
+	assert.equal(wed.width, 25);
+	assert.equal(wed.height, 18);
+
+	// Secondary header (wall geometry offsets — decoded in the geometry commit).
+	assert.equal(wed.secondary.wallPolygonsCount, 6);
+});
+
+test("WED AR0100: tilemap cells and index pool", () => {
+	const wed = parseWed({ name: "AR0100.WED", bytes: fixture("AR0100.WED") });
+	const cell = readTileCell(wed, 0, 0, 0);
+	assert.deepEqual(cell, {
+		start: 0,
+		count: 1,
+		secondary: 0xffff,
+		overlayMask: 0,
+		animSpeed: 0,
+	});
+	const indices = readTileIndices(wed, 0, cell);
+	assert.equal(indices.length, 1);
+	assert.ok(indices[0] < 450);
+
+	// A far corner cell still lands inside the index pool.
+	const far = readTileCell(wed, 0, 20, 12);
+	const farIndices = readTileIndices(wed, 0, far);
+	assert.equal(farIndices.length, far.count);
+
+	// Out-of-range access must be bounds-checked.
+	assert.throws(() => readTileCell(wed, 0, 25, 0), /outside/);
+});
+
+test("ARE AR0100: header resolves its WED", () => {
+	const are = parseAre({ name: "AR0100.ARE", bytes: fixture("ar0100.are") });
+	assert.equal(are.version, "AREAV1.0");
+	assert.equal(are.wedResRef, "AR0100");
+	assert.equal(are.doorsCount, 1);
+	// Tilemap geometry lives in the WED for original-format areas.
+	assert.equal(are.tileCount, 0);
+});
+
+test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const filesystem = new NodeFilesystem(DEMO.pathname);
+	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
+
+	const { wed, canvas } = await composeAreaView({ scheduler, name: "AR0100" });
+	assert.equal(canvas.width, wed.width * TILE_SIZE);
+	assert.equal(canvas.height, wed.height * TILE_SIZE);
+	assert.equal(`${canvas.width}x${canvas.height}`, "1600x1152");
+
+	// Spot check: tile (5,5) frame 0 must be exactly the decoded TIS tile.
+	const tis = parseTis({ name: "AR0100.TIS", bytes: fixture("ar0100.tis") });
+	const cell = readTileCell(wed, 0, 5, 5);
+	const tileRgba = tis.decodeTile(readTileIndices(wed, 0, cell)[0]).rgba;
+	const cx = 5 * TILE_SIZE + 31;
+	const cy = 5 * TILE_SIZE + 31;
+	for (let c = 0; c < 4; c++) {
+		const got = canvas.data[(cy * canvas.width + cx) * 4 + c];
+		const want = tileRgba[(31 * TILE_SIZE + 31) * 4 + c];
+		assert.equal(got, want, `channel ${c} at tile(5,5) center`);
+	}
+
+	// The floor must not be blank anywhere.
+	let opaque = 0;
+	for (let i = 3; i < canvas.data.length; i += 4) if (canvas.data[i] > 0) opaque++;
+	assert.ok(opaque > canvas.width * canvas.height * 0.9);
+});

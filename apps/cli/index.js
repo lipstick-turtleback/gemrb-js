@@ -12,6 +12,7 @@
  */
 
 import {
+	composeAreaView,
 	createGameSources,
 	decodeBmp,
 	EXT_BY_TYPE,
@@ -43,10 +44,21 @@ if (command === "export") {
 	process.exit(0);
 }
 
+if (command === "area") {
+	const [gamePath, areaResref, outPath] = rest;
+	if (!gamePath || !areaResref) {
+		console.error("usage: grb area <game-path> <area.are> [out.png]");
+		process.exit(2);
+	}
+	await runArea(gamePath, areaResref, outPath);
+	process.exit(0);
+}
+
 const gamePath = rest[0];
 if (command !== "inspect" || !gamePath) {
 	console.error("usage: grb inspect <game-path>");
 	console.error("       grb export <game-path> <resref.ext> [out.png] [--frame N]");
+	console.error("       grb area <game-path> <area.are> [out.png]");
 	process.exit(2);
 }
 
@@ -226,6 +238,34 @@ async function runExport(gamePath, resref, outPath, frameOrTile) {
 	const { writeFile } = await import("node:fs/promises");
 	await writeFile(out, png);
 	console.log(`${name}: ${image.width}×${image.height} → ${out} (${png.length} bytes)`);
+}
+
+/**
+ * Compose an area's floor (ARE → WED → TIS) and write it as PNG.
+ * @param {string} gamePath
+ * @param {string} areaResref e.g. `ar0100.are`
+ * @param {string | undefined} outPath
+ */
+async function runArea(gamePath, areaResref, outPath) {
+	const filesystem = new NodeFilesystem(gamePath);
+	const { scheduler } = await createGameSources(
+		filesystem,
+		{ gamePath: filesystem.root },
+		{ compression: nodeCompression },
+	);
+	const name = areaResref.replace(/\.are$/i, "");
+	const { are, wed, canvas } = await composeAreaView({ scheduler, name });
+	const base = wed.overlays[0].tileset || wed.name;
+	const out = outPath ?? `${name}_floor.png`;
+	const png = await encodePng(
+		{ width: canvas.width, height: canvas.height, rgba: canvas.data },
+		nodeCompression,
+	);
+	const { writeFile } = await import("node:fs/promises");
+	await writeFile(out, png);
+	console.log(
+		`${name}: ${wed.width}×${wed.height} tiles (${canvas.width}×${canvas.height}px), wed=${are.wedResRef}, tis=${base} → ${out} (${png.length} bytes)`,
+	);
 }
 
 /** Read a loose (non-KEY) file case-insensitively; null when absent. */

@@ -4,6 +4,7 @@
 
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
+export { AREA_TYPE, Are, parseAre } from "./formats/are.js";
 export { Bam, parseBam } from "./formats/bam.js";
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
@@ -17,9 +18,19 @@ export { decodeRLEData, findRLEPos } from "./formats/rle.js";
 export { parse2da, queryRow } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk } from "./formats/tlk.js";
+export {
+	parseWed,
+	readTileCell,
+	readTileIndices,
+	TILE_SIZE,
+	Wed,
+	WedOverlay,
+} from "./formats/wed.js";
+export { RgbaCanvas } from "./render/canvas.js";
 export { DirectorySource } from "./resources/directory-source.js";
 export { createGameSources } from "./resources/game-sources.js";
 export { KeySource } from "./resources/key-source.js";
 export { MemoryFilesystem } from "./resources/memory-fs.js";
 export { EXT_BY_TYPE, extToType, TYPE_BY_EXT, typeExt } from "./resources/resource-types.js";
 export { ResourceScheduler } from "./resources/scheduler.js";
+export { composeAreaView } from "./world/area.js";
