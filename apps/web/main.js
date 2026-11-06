@@ -2,12 +2,18 @@
 // list areas from mastarea.2da, render each area floor (ARE → WED → TIS)
 // through the same core pipeline the CLI uses, then pan/zoom it.
 //
+// Automation/CI: `?game=<url>` loads a game root over HTTP instead of the
+// folder picker — the url is mounted by scripts/dev-web.js with GRB_DEV_GAME;
+// `&area=AR0601` renders that area as soon as the boot finishes. This is how
+// the Playwright e2e tests drive the viewer without a user gesture.
+//
 // Bundled by esbuild: `npm run dev` (watch + live reload) or `npm run build:web`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView, createGameSources, extToType, parse2da } from "@grb/core";
+import { composeAreaView, createGameSources, extToType } from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
+import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import { AreaMap, createRng, Game, Movable, Scriptable, Searchmap, TYPE } from "@grb/sim";
 
 const el = (id) => document.getElementById(id);
@@ -46,34 +52,75 @@ el("pick").addEventListener("click", async () => {
 	} catch {
 		return; // user cancelled
 	}
-	status(`Opening ${dir.name}…`);
+	await boot(new WebFilesystem(dir), dir.name);
+});
+
+/**
+ * Shared boot for both game sources: build the resource pipeline, then fill
+ * the area dropdown with the areas this viewer can actually draw (ARE + WED +
+ * TIS in chitin.key). mastarea.2da is not the source: the BG2 demo lists
+ * dozens of areas it does not ship, and omits renderable ones like AR0601 —
+ * offering the listed-but-missing ones is what looked like "broken for any
+ * area".
+ * @param {import("@grb/core").GameFilesystem} filesystem
+ * @param {string} label shown in the status line
+ * @param {string} [autoArea] area to render right away (URL mode)
+ */
+async function boot(filesystem, label, autoArea) {
+	status(`Opening ${label}…`);
 	try {
-		const filesystem = new WebFilesystem(dir);
 		const { scheduler, key } = await createGameSources(
 			filesystem,
 			{},
 			{ compression: webCompression },
 		);
 		if (!key) throw new Error("no chitin.key in this folder");
-		game = { scheduler, areas: await listAreas(scheduler) };
+		const renderable = renderableAreas(key);
+		game = { scheduler, areas: renderable };
 		areasEl.disabled = false;
 		el("fit").disabled = false;
 		areasEl.replaceChildren(
-			new Option(`— ${game.areas.length} areas from mastarea.2da —`, ""),
-			...game.areas.map((a) => new Option(a, a)),
+			new Option(`— ${renderable.length} renderable areas in this install —`, ""),
+			...renderable.map((a) => new Option(a, a)),
 		);
 		status(`chitin.key: ${key.bifs.length} BIF(s), ${key.resourceCount} resources`);
 		el("empty")?.remove();
+		if (autoArea) {
+			const match = renderable.find((a) => a.toUpperCase() === autoArea.toUpperCase());
+			if (match) await loadArea(match);
+			else status(`${autoArea}: no ARE+WED+TIS data in this install`, true);
+		}
 	} catch (err) {
 		status(`Failed: ${err.message}`, true);
 	}
-});
+}
 
-async function listAreas(scheduler) {
-	const text = await scheduler.getText("mastarea", extToType("2da"));
-	if (!text) return [];
-	const table = parse2da(text, "mastarea");
-	return [...table.rowNames].sort();
+/**
+ * Areas the viewer can actually draw: every resRef in the KEY that has an ARE,
+ * a WED tilemap and a same-named TIS tileset. mastarea.2da is useless here —
+ * the BG2 demo ships only a handful of its areas' tile data, while some
+ * renderable ones (AR0601) are not listed there at all.
+ * @param {import("@grb/core").ChitinKey} key
+ */
+function renderableAreas(key) {
+	const areType = extToType("are");
+	const wedType = extToType("wed");
+	const tisType = extToType("tis");
+	const out = [];
+	for (const entry of key.resources.values()) {
+		if (entry.type !== areType) continue;
+		const a = entry.resRef;
+		if (key.has(a, wedType) && key.has(a, tisType)) out.push(a);
+	}
+	out.sort();
+	return out;
+}
+
+// URL mode: ?game=/game&area=AR0601 — drives the e2e tests without a click.
+const bootParams = new URLSearchParams(location.search);
+if (bootParams.has("game")) {
+	const area = bootParams.get("area")?.toUpperCase();
+	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
 }
 
 areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value));
@@ -252,7 +299,7 @@ function startSim() {
 	}
 	const grid = new Searchmap(sr);
 	const g = new Game({ rng: createRng(SIM_SEED) });
-	const map = new SimAreaMap({ id: areasEl.value, searchmap: grid });
+	const map = new AreaMap({ id: areasEl.value, searchmap: grid });
 	g.addMap(map);
 	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
 	pc.isPC = true;

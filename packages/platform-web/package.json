@@ -6,7 +6,8 @@
 	"license": "GPL-2.0-or-later",
 	"exports": {
 		"./filesystem": "./src/filesystem.js",
-		"./compression": "./src/compression.js"
+		"./compression": "./src/compression.js",
+		"./http-filesystem": "./src/http-filesystem.js"
 	},
 	"peerDependencies": {
 		"@grb/core": "*"
