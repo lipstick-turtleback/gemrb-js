@@ -63,16 +63,17 @@ test("parses headerless tile-entry TIS data (BIF tile slices)", () => {
 	const buf = new Uint8Array(TILE * 2);
 	for (let t = 0; t < 2; t++) {
 		const base = t * TILE;
-		const o = base + 3 * 4; // palette entry 3
-		buf[o] = 10 * t + 1;
-		buf[o + 1] = 20;
-		buf[o + 2] = 30;
+		const o = base + 3 * 4; // palette entry 3, stored BGR0
+		buf[o] = 30; // blue
+		buf[o + 1] = 20; // green
+		buf[o + 2] = 10 * t + 1; // red
 		buf[o + 3] = 0; // zero alpha means opaque in TIS
 		buf.fill(3, base + 1024, base + TILE); // every pixel uses index 3
 	}
 	const tis = parseTis({ name: "AR0601", bytes: buf });
 	assert.equal(tis.tileCount, 2);
 	assert.equal(tis.headerShift, 0);
+	// BGR0 storage + GemRB's r/b swap (TISImporter::GetTilePaletted) = RGBA out.
 	assert.deepEqual([...tis.decodeTile(0).rgba.slice(0, 4)], [1, 20, 30, 255]);
 	assert.deepEqual([...tis.decodeTile(1).rgba.slice(0, 4)], [11, 20, 30, 255]);
 	assert.throws(() => tis.decodeTile(2), /exceeds file size/);

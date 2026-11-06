@@ -54,7 +54,7 @@ export class Tis {
 				{ file: this.name, offset: pos },
 			);
 		}
-		const palette = Palette.fromRGBX(this.data.subarray(pos, pos + 1024));
+		const palette = Palette.fromBGRX(this.data.subarray(pos, pos + 1024));
 		let indices = this.data.slice(pos + 1024, end);
 
 		// AR1700 workaround: detect the green-screen entry, replace it with

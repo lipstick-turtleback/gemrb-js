@@ -50,16 +50,18 @@ export class Palette {
 	}
 
 	/**
-	 * RGB0 table as stored by TIS tile palettes (fourth byte unused).
+	 * BGR0 table as stored by TIS tile palettes (fourth byte unused). Like
+	 * every other IE palette the colors sit in BGR order on disk — GemRB
+	 * applies the same swap in TISImporter::GetTilePaletted.
 	 * @param {Uint8Array} bytes At least 1024 bytes.
 	 * @returns {Palette}
 	 */
-	static fromRGBX(bytes) {
+	static fromBGRX(bytes) {
 		const rgba = new Uint8Array(1024);
 		for (let i = 0; i < 256; i++) {
-			rgba[i * 4] = bytes[i * 4];
+			rgba[i * 4] = bytes[i * 4 + 2];
 			rgba[i * 4 + 1] = bytes[i * 4 + 1];
-			rgba[i * 4 + 2] = bytes[i * 4 + 2];
+			rgba[i * 4 + 2] = bytes[i * 4];
 			const a = bytes[i * 4 + 3];
 			rgba[i * 4 + 3] = a === 0 ? 255 : a;
 		}
