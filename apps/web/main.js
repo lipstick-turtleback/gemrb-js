@@ -409,7 +409,7 @@ async function startSim(enterVia) {
 			? "run"
 			: "display"; // animate, but no scripts/movement (BG2 off-screen idle)
 	};
-	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0 };
+	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0, paused: false };
 	window.__grbSim = sim; // e2e hook
 	window.__grbCamera = camera;
 	status(
@@ -420,6 +420,7 @@ async function startSim(enterVia) {
 		sim.raf = requestAnimationFrame(frame);
 		const dt = Math.min(500, t - (sim.last || t));
 		sim.last = t;
+		if (sim.paused) return; // BG2 Pause: the clock stops, so no ticks are fed
 		sim.acc += dt;
 		const n = Math.floor(sim.acc / SIM_TICK_MS);
 		if (n <= 0) return;
@@ -610,6 +611,15 @@ view.addEventListener("mousemove", (e) => {
 		}
 	}
 });
+// Space pauses/resumes the world — GemRB's Pause is "stop feeding ticks"
+// (the scheduler freezes; actors and scripts idle in place).
+window.addEventListener("keydown", (e) => {
+	if (e.code !== "Space" || !sim) return;
+	e.preventDefault(); // the page must not scroll
+	sim.paused = !sim.paused;
+	status(statusEl.textContent.replace(/ · PAUSED$/, "") + (sim.paused ? " · PAUSED" : ""));
+});
+
 view.addEventListener("wheel", (e) => {
 	if (!bitmap) return;
 	e.preventDefault();

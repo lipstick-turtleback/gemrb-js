@@ -86,6 +86,37 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// bootArea integration: the walk sim must run the real ARE/CRE script
 	// world, not just the synthetic PC. window.__grbSim is the viewer's
 	// e2e handle onto the live sim.
+
+	test("space pauses the world and the walking player freezes in place", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(page.locator("#status")).toContainText(/walking → .*ticks \d+/i, {
+			timeout: 10_000,
+		});
+		await page.keyboard.press("Space");
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.paused), { timeout: 5_000 })
+			.toBe(true);
+		await expect(page.locator("#status")).toContainText(/PAUSED/);
+		// A full second of wall clock with the clock stopped: no tick reached
+		// the sim, so the walking player cannot have moved a subpixel.
+		const frozen = await page.evaluate(() => ({ ...window.__grbSim.pc.pos }));
+		await page.waitForTimeout(1000);
+		expect(await page.evaluate(() => ({ ...window.__grbSim.pc.pos }))).toEqual(frozen);
+		// Resume: the player moves again.
+		await page.keyboard.press("Space");
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.paused), { timeout: 5_000 })
+			.toBe(false);
+		await expect
+			.poll(() => page.evaluate(() => JSON.stringify(window.__grbSim.pc.pos)), { timeout: 10_000 })
+			.not.toBe(JSON.stringify(frozen));
+	});
 	test("walk sim boots scripted ARE/CRE actors from real game data", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
