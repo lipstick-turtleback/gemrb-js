@@ -36,6 +36,14 @@ export class Scriptable {
 		/** Pending queued actions (Scriptable::actionQueue). Entries are
 		 * { action, world } pairs placed by CompiledScript slots. */
 		this.actionQueue = [];
+		/** Stored one-shot script events (Scriptable::triggers) — port of
+		 * GemRB's TriggerEntry list (Scriptable.h:195: {triggerID, param1,
+		 * param2}). Shout() fills these via addTrigger() for every listener
+		 * that can hear the shouter; the Heard()/Help() triggers consume them
+		 * through MatchTriggerWithObject-style scans. ClearTriggers() is
+		 * called after any script pass that fires (Scriptable.cpp:361), so
+		 * shout events live at most until the listener's next fired pass. */
+		this.triggers = [];
 		/** @type {Array<null | { update(owner: any, ctx: any): {fired?: boolean, done?: boolean} | void }>} */
 		this.scripts = new Array(MAX_SCRIPTS).fill(null);
 		this.currentAction = null;
@@ -118,6 +126,23 @@ export class Scriptable {
 	}
 
 	/**
+	 * Scriptable::AddTrigger port (Scriptable.cpp:634): store the event and
+	 * flag the scriptable for immediate evaluation — ImmediateEvent sets
+	 * IF_FORCEUPDATE (Scriptable.cpp:150), so the listener's scripts run this
+	 * very stagger cycle instead of waiting for the next idle-triggered pass.
+	 */
+	addTrigger(id, param1 = 0, param2 = 0) {
+		this.triggers.push({ id, param1, param2 });
+		this.internalFlags |= IF_FORCEUPDATE;
+	}
+
+	/** Scriptable::ClearTriggers (Scriptable.cpp:629). Called after a fired
+	 * script pass (Scriptable.cpp:361 `if (changed) ClearTriggers()`). */
+	clearTriggers() {
+		this.triggers.length = 0;
+	}
+
+	/**
 	 * Scriptable::ProcessActions port: at most one action runs at a time and
 	 * is re-evaluated every tick until its opcode releases it (undefined =
 	 * keep holding, "done" = finished); then the next queued action starts.
@@ -175,7 +200,13 @@ export class Scriptable {
 			if (result.fired) fired = true;
 			if (result.done) break;
 		}
-		if (fired) this.triggerCountdown = TRIGGER_COUNTDOWN; // :265
+		if (fired) {
+			this.triggerCountdown = TRIGGER_COUNTDOWN; // :265
+			// Scriptable.cpp:361: stored triggers are consumed by the pass that
+			// acted on them; a non-firing pass leaves them pending (this is what
+			// lets a Shout reach a staggered listener).
+			this.clearTriggers();
+		}
 		if (this.triggerCountdown > 0) this.triggerCountdown--; // :269-271 (same tick)
 		this.idleTicks = 0; // :267
 		return true;

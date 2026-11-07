@@ -8,7 +8,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { attackPass } from "./combat.js";
-import { IF_REALLYDIED } from "./constants.js";
+import { IF_REALLYDIED, TYPE } from "./constants.js";
 
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
@@ -42,6 +42,86 @@ export function bindActionIds(registry, ids) {
 const TICKS_PER_SECOND = 10; // sim runs at 10 Hz (M2)
 
 /** The first slice of the action table: enough to run ACT01-style area scripts. */
+/**
+ * Resolve a trigger opcode's numeric id the way the disc does: the runner
+ * dispatches by id from the game's TRIGGER.ids, so stored events must carry
+ * the same id the evaluator will look up. Reverse-scan triggersById for the
+ * named handler. Returns undefined when the registry has no binding (the
+ * event is then simply never stored, matching GemRB's never-arriving
+ * TriggerEntry when the opcode table is missing).
+ */
+function triggerIdByName(registry, name) {
+	const fn = registry?.triggersByName?.get(name.toLowerCase());
+	if (!fn) return undefined;
+	for (const [id, f] of registry.triggersById ?? new Map()) if (f === fn) return id;
+	return undefined;
+}
+
+// GemRB audible distance for BG2 (Core.cpp:188 WithinAudibleRange):
+// BETTER_OF_HEARING gives (3 * GetVisualRange()) / 2. GetVisualRange reads
+// the IE_VISUALRANGE stat (Scriptable.cpp:1644), 28 for BG2 actors — same
+// as the Scriptable.cpp:34 VOODOO_VISUAL_RANGE default — so 42 feet.
+const AUDIBLE_RANGE_FT = 42;
+
+/**
+ * Core.cpp:175 Feet2Pixels — the isometric "foot" is an ellipse:
+ * 1/( (cos a / 16)^2 + (sin a / 12)^2 ) is the squared pixel radius for
+ * one foot at angle a (radians; GemRB's trig calls take radians and the
+ * angle here comes from atan2 in Geometry.cpp pseudoAtan2).
+ */
+function feetToPixels(feet, angle) {
+	const sin2 = (Math.sin(angle) / 12) ** 2;
+	const cos2 = (Math.cos(angle) / 16) ** 2;
+	return Math.sqrt(1 / (cos2 + sin2)) * feet;
+}
+
+/**
+ * Core.cpp:201 WithinRange(shouter, listenerPos, 42): Euclidean pixel
+ * distance must not exceed Feet2Pixels at the connecting angle. The angle
+ * sign is irrelevant because only sin²/cos² enter Feet2Pixels.
+ */
+function withinAudibleRange(shouter, listener) {
+	const dx = shouter.x - listener.x;
+	const dy = shouter.y - listener.y;
+	return Math.hypot(dx, dy) <= feetToPixels(AUDIBLE_RANGE_FT, Math.atan2(dy, dx));
+}
+
+/**
+ * Map::Shout port (Map.cpp:1623), shared by Shout/GlobalShout/Help
+ * (Actions.cpp:5140/5153/5166). Broadcast is scoped to the shouter's area
+ * (Sender->GetCurrentArea()), the shouter itself is skipped (so
+ * LastHeardBy(Myself) can distinguish actors, Map.cpp:1626), and listeners
+ * outside the 42-foot ellipse are skipped unless the shout is "global"
+ * (GlobalShout passes global=true only to cancel the distance gate — it is
+ * still one map). shoutID!=0 stores TriggerEntry(trigger_heard, shouter,
+ * shoutID) + objects.LastHeard; shoutID==0 (Help()) stores
+ * TriggerEntry(trigger_help, shouter) + objects.LastHelp. There is no
+ * dead-listener filter — dead actors "hear" too (Map.cpp:1628).
+ */
+function broadcastShout(owner, world, shoutID, unlimitedRange) {
+	// Actions.cpp:5142-5144: Scriptable::As<Actor> fails for non-actors, and
+	// STATE_DEAD shouters are skipped ("skip dead ones or the paladin ogres
+	// turn Garren hostile").
+	if (owner?.type !== TYPE.ACTOR || owner.dead) return;
+	const map = owner.map ?? world.maps?.find((m) => m.actors?.includes(owner)); // GetCurrentArea()
+	if (!map) return;
+	const heardId = triggerIdByName(world.scriptRegistry, "Heard");
+	const helpId = triggerIdByName(world.scriptRegistry, "Help");
+	for (const listener of map.actors) {
+		if (listener === owner) continue; // Map.cpp:1626 skip the shouter
+		if (!unlimitedRange && !withinAudibleRange(owner, listener)) continue; // :1632
+		if (shoutID) {
+			if (heardId === undefined) continue;
+			listener.addTrigger?.(heardId, owner.globalId, shoutID); // :1635
+			listener.lastHeard = owner.globalId; // :1636 objects.LastHeard
+		} else {
+			if (helpId === undefined) continue;
+			listener.addTrigger?.(helpId, owner.globalId); // :1638
+			listener.lastHelp = owner.globalId; // :1639 objects.LastHelp
+		}
+	}
+}
+
 export function registerCoreActions(registry) {
 	registerAction(registry, "Wait", ({ action, owner }) => {
 		// Set the deadline once on start; re-evaluations only check it.
@@ -191,15 +271,22 @@ export function registerCoreActions(registry) {
 		owner.currentAction = null;
 		return "done";
 	});
-	// GameScript.cpp Shout(I:ID*): everyone on any loaded map hears it;
-	// Heard() is the matching predicate.
-	registerAction(registry, "Shout", ({ action, world }) => {
-		for (const map of world.maps ?? []) {
-			for (const actor of map.actors) {
-				if (!actor.lastHeard) actor.lastHeard = new Set();
-				actor.lastHeard.add(action.int0);
-			}
-		}
+	// ACTION.ids 106 Shout(I:ID*): area-local, distance-gated broadcast;
+	// Heard() is the matching predicate (see broadcastShout).
+	registerAction(registry, "Shout", ({ action, owner, world }) => {
+		broadcastShout(owner, world, action.int0, false);
+		return "done";
+	});
+	// ACTION.ids 212 GlobalShout(I:ID*): same as Shout with the distance
+	// limit cancelled (Actions.cpp:5153; still the shouter's area only).
+	registerAction(registry, "GlobalShout", ({ action, owner, world }) => {
+		broadcastShout(owner, world, action.int0, true);
+		return "done";
+	});
+	// ACTION.ids 17 Help(): Map::Shout(actor, 0, false) (Actions.cpp:5166)
+	// — the shoutID==0 path stores trigger_help instead of trigger_heard.
+	registerAction(registry, "Help", ({ owner, world }) => {
+		broadcastShout(owner, world, 0, false);
 		return "done";
 	});
 	registerAction(registry, "Deactivate", ({ action, owner, world }) => {

@@ -81,6 +81,10 @@ export class AreaMap {
 		if (!game) throw new Error("Map.addActor requires the owning Game (GlobalID assignment)");
 		actor.globalId = game.nextGlobalId();
 		this.actors.push(actor);
+		// Scriptable::GetCurrentArea() backlink — Map::AddActor calls
+		// actor->SetMap(this) (Map.cpp:1751), and Shout() broadcasts to the
+		// shouter's area only (Map.cpp:1623).
+		actor.map = this;
 		if (actor.movable) actor.movable.stamp(); // GemRB Map::AddActor → BlockSearchMapFor
 		return actor;
 	}

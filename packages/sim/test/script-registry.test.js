@@ -12,8 +12,10 @@ import {
 	CompiledScript,
 	evaluateTrigger,
 	Game,
+	IF_FORCEUPDATE,
 	IF_REALLYDIED,
 	Scriptable,
+	TYPE,
 } from "@grb/sim";
 
 const skipDisc =
@@ -226,7 +228,7 @@ test("Delay gates by seconds at 10 Hz; GlobalGT/LT ignore missing variables", ()
 	assert.equal(evaluateTrigger(tr(0x4034 & 0x3fff, 0, "missing", "GLOBAL"), {}, game), 0);
 });
 
-test("Shout reaches every actor; AttackedBy/HitBy/Heard read combat state", () => {
+test("Shout reaches same-map listeners (not the shouter); AttackedBy/HitBy/Heard read combat state", () => {
 	const registry = buildScriptRegistry({
 		triggerIdsText: BATCH_TRIG_IDS,
 		actionIdsText: BATCH_ACT_IDS,
@@ -239,9 +241,11 @@ test("Shout reaches every actor; AttackedBy/HitBy/Heard read combat state", () =
 	map.addActor(b, game);
 	game.addMap(map);
 	registry.actionsById.get(106)({ action: ac(106, { int0: 1234 }), owner: a, world: game });
-	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 1234), a, game), 1);
-	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 9999), a, game), 0);
-	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 1234), b, game), 1);
+	// GemRB's Map::Shout skips the shouter (Map.cpp:1626) so that
+	// InMyGroup(LastHeardBy(Myself)) can distinguish two distinct actors.
+	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 1234), a, game), 0, "shouter is skipped");
+	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 1234), b, game), 1, "listener in earshot");
+	assert.equal(evaluateTrigger(tr(0x402f & 0x3fff, 9999), b, game), 0, "shout id must match");
 
 	// AttackedBy: GemRB records the attacker on the actor; until combat
 	// exists the field is simply unset and the trigger reads false.
@@ -486,4 +490,131 @@ test("DisplayString emits the strref through world.onDisplayString", () => {
 		world,
 	});
 	assert.equal(seen[1].text, "hello");
+});
+
+// ————— Shout/Heard (ACTION.ids 106/212/17 → TRIGGER.ids 0x2F/0x03) —————
+const SHOUT_IDS = {
+	triggers: ["0x402F Heard(O:Object*,I:ID*)", "0x4003 Help(O:Object*)"].join("\n"),
+	actions: ["106 Shout(I:ID*)", "212 GlobalShout(I:ID*)", "17 Help()"].join("\n"),
+};
+
+function shoutFixture() {
+	const registry = buildScriptRegistry({
+		triggerIdsText: SHOUT_IDS.triggers,
+		actionIdsText: SHOUT_IDS.actions,
+	});
+	const game = new Game({ scriptRegistry: registry, rng: () => 0 });
+	const map = new AreaMap({ id: "AR-SHOUT" });
+	const otherMap = new AreaMap({ id: "AR-OTHER" });
+	game.maps.push(map, otherMap);
+	const mk = (m, x = 0, y = 0) => {
+		const a = new Scriptable({ type: TYPE.ACTOR });
+		a.x = x;
+		a.y = y;
+		m.addActor(a, game);
+		return a;
+	};
+	const shouter = mk(map);
+	const near = mk(map, 600, 0); // inside Feet2Pixels(42 ft) = 672 px
+	const far = mk(map, 700, 0); // outside the ellipse
+	const elsewhere = mk(otherMap, 0, 0);
+	const run = (name, actor, extra = {}) =>
+		registry.actionsByName.get(name)({ action: ac(0, extra), owner: actor, world: game });
+	return { registry, game, map, otherMap, shouter, near, far, elsewhere, run };
+}
+
+test("Shout stores a Heard trigger for same-map listeners in earshot only", () => {
+	const { shouter, near, far, elsewhere, run } = shoutFixture();
+	run("shout", shouter, { int0: 89 });
+	assert.deepEqual(near.triggers, [{ id: 0x402f & 0x3fff, param1: shouter.globalId, param2: 89 }]);
+	assert.equal(near.lastHeard, shouter.globalId, "objects.LastHeard (Map.cpp:1636)");
+	assert.ok(near.internalFlags & IF_FORCEUPDATE, "AddTrigger → ImmediateEvent IF_FORCEUPDATE");
+	assert.equal(far.triggers.length, 0, "outside 42-ft audible ellipse (Core.cpp:188)");
+	assert.equal(elsewhere.triggers.length, 0, "area-local broadcast (Map.cpp:1623)");
+	assert.equal(shouter.triggers.length, 0, "shouter is skipped (Map.cpp:1626)");
+});
+
+test("Heard matches shout id; entries survive until a fired pass clears them", () => {
+	const { registry, game, shouter, near, far, run } = shoutFixture();
+	const heard = registry.triggersByName.get("heard");
+	run("shout", shouter, { int0: 89 });
+	assert.ok(heard({ trigger: { id: 47, int0: 89, object: null }, owner: near, world: game }));
+	assert.ok(!heard({ trigger: { id: 47, int0: 88, object: null }, owner: near, world: game }));
+	assert.equal(far.triggers.length, 0);
+	// Triggers persist across passes that do not fire (staggered scripts
+	// can hear late); GemRB clears them after a changed pass (
+	// Scriptable.cpp:361 `if (changed) ClearTriggers()`).
+	assert.equal(near.triggers.length, 1, "still stored");
+	near.clearTriggers();
+	assert.ok(!heard({ trigger: { id: 47, int0: 89, object: null }, owner: near, world: game }));
+});
+
+test("Heard object selector filters the shouter", () => {
+	const { registry, game, map, shouter, near, run } = shoutFixture();
+	const other = new Scriptable({ type: TYPE.ACTOR });
+	map.addActor(other, game);
+	const heard = registry.triggersByName.get("heard");
+	run("shout", other, { int0: 89 }); // someone else shouts
+	// EE-compiled selector: object id at fields[8] (globalId of the shouter)
+	const sel = { fields: [0, 0, 0, 0, 0, 0, 0, 0, shouter.globalId], name: "", extra: [] };
+	assert.ok(!heard({ trigger: { id: 47, int0: 89, object: sel }, owner: near, world: game }));
+	run("shout", shouter, { int0: 90 });
+	assert.ok(heard({ trigger: { id: 47, int0: 90, object: sel }, owner: near, world: game }));
+});
+
+test("dead/non-actor shouters are a no-op; GlobalShout ignores range; Help stores help", () => {
+	const { registry, game, shouter, near, far, elsewhere, run } = shoutFixture();
+	shouter.internalFlags |= IF_REALLYDIED; // dead (Scriptable.dead contract)
+	run("shout", shouter, { int0: 89 });
+	assert.equal(near.triggers.length, 0, "STATE_DEAD shouter is a no-op (Actions.cpp:5143)");
+	shouter.internalFlags = 0;
+	run("globalshout", shouter, { int0: 89 });
+	assert.equal(near.triggers.length, 1);
+	assert.equal(far.triggers.length, 1, "GlobalShout cancels only the distance gate");
+	assert.equal(elsewhere.triggers.length, 0, "still one map (Actions.cpp:5161)");
+	run("help", shouter);
+	const t = near.triggers.find((x) => x.id === 3);
+	assert.ok(t && t.param1 === shouter.globalId, "trigger_help entry (Map.cpp:1638)");
+	assert.equal(near.lastHelp, shouter.globalId, "objects.LastHelp (Map.cpp:1639)");
+	const help = registry.triggersByName.get("help");
+	assert.ok(help({ trigger: { id: 3, int0: 0, object: null }, owner: near, world: game }));
+	assert.ok(
+		!help({ trigger: { id: 3, int0: 0, object: null }, owner: far, world: game }) ||
+			far.triggers.length === 0,
+		"help never reaches other maps",
+	);
+});
+
+test("shout reaches a staggered listener's Heard script exactly once", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: SHOUT_IDS.triggers,
+		actionIdsText: SHOUT_IDS.actions,
+	});
+	const game = new Game({ scriptRegistry: registry, rng: () => 0 });
+	const map = new AreaMap({ id: "AR-SHOUT" });
+	game.maps.push(map);
+	const shouter = new Scriptable({ type: TYPE.ACTOR });
+	map.addActor(shouter, game);
+	const listener = new Scriptable({ type: TYPE.ACTOR });
+	map.addActor(listener, game);
+	listener.x = 600;
+	const script = new CompiledScript({
+		blocks: [
+			{
+				conditions: [{ triggers: [tr(47, 89)] }],
+				responses: [{ weight: 100, actions: [ac(0)] }],
+			},
+		],
+	});
+	listener.addScript(0, script);
+	for (let i = 0; i < 16; i++) game.worldTick(); // no shout yet
+	assert.equal(script.firedCount, 0);
+	registry.actionsByName.get("shout")({
+		action: ac(0, { int0: 89 }),
+		owner: shouter,
+		world: game,
+	});
+	for (let i = 0; i < 32; i++) game.worldTick();
+	assert.equal(script.firedCount, 1, "fired once on the next stagger pass");
+	assert.equal(listener.triggers.length, 0, "consumed by ClearTriggers after firing");
 });

@@ -145,12 +145,33 @@ export function registerCoreTriggers(registry) {
 		// I:DAMETYPE* with 0/-1 meaning "any damage type" (Triggers.cpp HitBy).
 		return (trigger.int0 & 0xffff) === 0xffff || owner.lastHitByType === trigger.int0 ? 1 : 0;
 	});
-	// Triggers.cpp Heard(O,I): did Shout() broadcast this string-ref lately?
-	registerTrigger(
-		registry,
-		"Heard",
-		({ trigger, owner }) => !!owner.lastHeard?.has?.(trigger.int0),
-	);
+	// Triggers.cpp:339 Heard(O:Object*,I:ID*) → Scriptable::
+	// MatchTriggerWithObject (Scriptable.cpp:672): scan the listener's stored
+	// TriggerEntries for trigger_heard; the shout id must equal int0 unless
+	// int0==0 (wildcard shout id), and MatchActor (Matching.cpp:393) must
+	// accept the stored shouter. A null/unresolved selector matches ANY
+	// shouter (Matching.cpp:404 `if (!oC) return true`; on this disc the
+	// Heard objects are all null or selector "Nothing" (fields[0]==0), and a
+	// missing IDS-targeting table degrades to no-op in GemRB too —
+	// DoObjectIDSCheck skips null idtargets entries).
+	registerTrigger(registry, "Heard", ({ trigger, owner, world }) => {
+		const obj = trigger.object ? (world.resolveObject?.(trigger.object, owner) ?? null) : null;
+		return !!owner.triggers?.some?.(
+			(t) =>
+				t.id === trigger.id &&
+				(trigger.int0 === 0 || t.param2 === trigger.int0) &&
+				(!obj || obj.globalId === t.param1),
+		);
+	});
+	// Triggers.cpp:3501 Help(O:Object*) — same MatchTriggerWithObject scan
+	// for trigger_help (stored by Shout(shoutID==0)/Help()); the default
+	// param cancels the shout-id gate, only the object selector filters.
+	registerTrigger(registry, "Help", ({ trigger, owner, world }) => {
+		const obj = trigger.object ? (world.resolveObject?.(trigger.object, owner) ?? null) : null;
+		return !!owner.triggers?.some?.(
+			(t) => t.id === trigger.id && (!obj || obj.globalId === t.param1),
+		);
+	});
 	registerTrigger(registry, "Entered", ({ trigger, owner, world }) => {
 		const actor = world.resolveObject(trigger.object, owner);
 		return (
