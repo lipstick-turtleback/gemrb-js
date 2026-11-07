@@ -28,7 +28,10 @@ surface today; the end state is an engine portable to other hosts.
 2. **License hygiene.** GPL-2.0-or-later everywhere (behavioral port of a GPL
    engine). Game data must never enter git: everything under `_blobs_/**`
    stays local only; fixtures are synthetic or from GemRB's redistributable
-   GPL demo.
+   GPL demo. Two sanctioned exceptions, both free-software bytes (see README
+   "Upstream GemRB"): the committed oracle backup `_blobs_/gemrb-master.zip`,
+   and GemRB's own `unhardcoded/` engine tables vendored under
+   `packages/core/src/data/` (provenance noted in `docs/engine/decisions.md`).
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
 4. **`packages/core` has zero runtime dependencies** and must not import

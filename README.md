@@ -120,7 +120,7 @@ ARE→WED→TIS pipeline as the CLI.
 To point it at a real (purchased) BG2 installation, pass its directory — never
 commit game data to this repository.
 
-## Test data locations (local only, never committed)
+## Test data locations
 
 - `_blobs_/gemrb-master/demo` — GemRB's redistributable demo game (GPL fixtures
   are copied from here into `packages/core/test/fixtures/gemrb-demo/`).
@@ -131,3 +131,33 @@ commit game data to this repository.
   source and layout rationale are documented in
   [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md). Its bytes must stay out
   of git.
+- Everything above is commercial or extractable data and is **local only,
+  never committed**. One exception: the GemRB source backup below — free
+  software, not game data.
+
+## Upstream GemRB — our oracle, and our thanks
+
+This project is a behavioral port of [GemRB](https://gemrb.org), the free
+(open-source, GPL-2.0-or-later) Infinity Engine runtime. Every mechanic in
+these packages was first read out of GemRB's C++ and re-expressed in
+JavaScript; when we hit a question about how the engine *actually* behaves,
+GemRB's source is the answer.
+
+To keep that oracle durable, the exact upstream checkout we port from is
+committed at [`_blobs_/gemrb-master.zip`](_blobs_/gemrb-master.zip) —
+GitHub archive of `gemrb/gemrb` at commit
+`cf82209b9b668ffb3ff888dc64080214044cc304` (master, 2026-11-05). Extract it
+to `_blobs_/gemrb-master/` (the path all `File.cpp:NNNN` citations resolve
+against); the extracted tree stays untracked, the zip is the source of
+truth. GemRB's own GPL-2.0-or-later license (in `COPYING` inside the archive)
+also covers any vendored GemRB asset — e.g. `gemrb/unhardcoded/` engine
+configuration tables, which are part of GemRB's own distribution, not of the
+game install; those may be vendored into `packages/core/src/data/` with a
+provenance note in [`docs/engine/decisions.md`](docs/engine/decisions.md).
+
+We owe this project's existence to the GemRB team and contributors —
+a couple of decades of patient reverse engineering of the Infinity Engine,
+documented in the open, plus the IESDP community behind
+[the file-format documentation](https://gemrb.org/iesdp/) this port leans on
+every day (mirrored at [`docs/refs/iesdp`](docs/refs/iesdp)). Thank you —
+this port exists because you made the originals free.
