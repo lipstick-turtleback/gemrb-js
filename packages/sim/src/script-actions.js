@@ -138,20 +138,44 @@ export function registerCoreActions(registry) {
 		owner.hostile = true;
 		return "done";
 	});
-	// GameScript.cpp AttackOneRound(O): one attack pass at a resolved
-	// target; drains immediately (the round itself is the combat loop's).
+	// GameScript/Actions.cpp:5197 AttackOneRound: the stored object is
+	// re-resolved every pass (invalid → release, GA_NO_DEAD); the first
+	// pass opens CurrentActionState = core->Time.round_size (60), AttackCore
+	// runs every pass, and the action releases when the round drains.
+	// beginAttack's nextAttackTick clock is the swing gate, mirroring
+	// Actor::Attack's round check under GemRB's per-pass AttackCore.
 	registerAction(registry, "AttackOneRound", ({ action, owner, world }) => {
 		const target = world.resolveObject?.(actionObject(action), owner);
-		if (!target || isDead(target)) return "done"; // GemRB R_ERROR
+		if (!target || isDead(target)) return "done"; // R_ERROR
+		const state = owner.currentActionState ?? 0;
 		beginAttack(owner, target, world);
-		return "done";
+		const next = state === 0 ? ROUND_TICKS - 1 : state - 1; // open round_size, then drain
+		if (next <= 0) {
+			owner.currentActionState = 0;
+			return "done";
+		}
+		owner.currentActionState = next;
+		return undefined;
 	});
-	// GameScript.cpp AttackReevaluate(O,I): attack, re-checked every
-	// reevaluation pass; held until the target is gone or dead.
+	// GameScript/Actions.cpp:5340 AttackReevaluate(O, I:Recheck): the hold
+	// window is int0 ticks (30 on disc). Each pass re-resolves the object —
+	// GemRB drops the cached CurrentActionTarget when the stored actor fails
+	// ValidTarget(GA_NO_DEAD|GA_NO_UNSCHEDULED|GA_NO_HIDDEN), letting the
+	// selector re-evaluate (e.g. to a fresh NearestEnemyOf). On window
+	// expiry it releases *even if the target lives*: the script itself then
+	// re-runs and re-issues the action, and that re-issue is the
+	// reevaluation loop. int0 = 0 degenerates to a single pass.
 	registerAction(registry, "AttackReevaluate", ({ action, owner, world }) => {
+		const state = owner.currentActionState ?? 0;
 		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target)) return "done";
 		beginAttack(owner, target, world); // re-face every pass so it tracks the target
+		const next = state === 0 ? action.int0 - 1 : state - 1;
+		if (next <= 0) {
+			owner.currentActionState = 0;
+			return "done";
+		}
+		owner.currentActionState = next;
 		return undefined;
 	});
 	// GameScript.cpp IncrementGlobal(S,S,I): adds, creating from 0.

@@ -632,25 +632,26 @@ view.addEventListener("mousemove", (e) => {
 	}
 });
 // A stationary click on a creature is BG2's "click an enemy to fight":
-// order the PC through ACTION 105 (AttackOneRound) in the action registry,
-// the exact path scripted creatures use — so the victim's own script
+// queue ACTION 105 (AttackOneRound) on the PC exactly as a script would —
+// ProcessActions owns the one-action-at-a-time rule and the opcode holds
+// for the round itself (Actions.cpp:5197) — so the victim's script
 // (AttackedBy/See → AttackReevaluate) answers back organically.
 function orderAttack(target) {
-	const attack = sim?.game?.scriptRegistry?.actionsByName?.get("attackoneround");
-	if (!attack || !sim.pc || target === sim.pc) return;
-	attack({
-		action: {
-			id: 105,
-			int0: 0,
-			int1: 0,
-			int2: 0,
-			str0: "",
-			str1: "",
-			object: { fields: [target.globalId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], name: "" },
-		},
-		owner: sim.pc,
-		world: sim.game,
-	});
+	if (!sim?.pc || target === sim.pc) return;
+	sim.pc.queueActions(
+		[
+			{
+				id: 105,
+				int0: 0,
+				int1: 0,
+				int2: 0,
+				str0: "",
+				str1: "",
+				object: { fields: [target.globalId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], name: "" },
+			},
+		],
+		sim.game,
+	);
 	status(`attack ${target.shortName ?? `#${target.globalId}`} · space pauses`);
 }
 // Space pauses/resumes the world — GemRB's Pause is "stop feeding ticks"

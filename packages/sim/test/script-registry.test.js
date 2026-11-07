@@ -415,7 +415,14 @@ test("Enemy flips the hostile stance and drains; AttackOneRound faces the target
 	assert.equal(owner.facing, 4, "east is dir 4 of 16 (0 = north, clockwise)");
 	assert.equal(owner.currentTarget, target);
 	assert.equal(owner.inCombat, true);
-	assert.equal(owner.currentAction, null, "one round sets up and drains");
+	// Actions.cpp:5197 — AttackOneRound opens CurrentActionState at
+	// round_size and releases only after the round drains (60 passes).
+	assert.equal(owner.currentAction?.action.id, 105, "held for the round");
+	assert.equal(owner.currentActionState, 59, "first pass opened round_size and drained one");
+	for (let t = 0; t < 58; t++) owner.update({ world: game });
+	assert.equal(owner.currentAction?.action.id, 105, "still swinging on pass 59");
+	owner.update({ world: game });
+	assert.equal(owner.currentAction, null, "released when the round ends");
 });
 
 test("AttackReevaluate tracks the target until it dies", () => {
@@ -433,17 +440,29 @@ test("AttackReevaluate tracks the target until it dies", () => {
 	target.pos = { x: 64, y: 0 };
 	map.addActor(target, game);
 
-	owner.queueActions([ac(134, { object: { fields: [target.globalId] } })], game);
+	owner.queueActions([ac(134, { int0: 30, object: { fields: [target.globalId] } })], game);
 	for (let t = 0; t < 3; t++) {
 		game.advanceTicks(1);
 		owner.update({ world: game });
 	}
-	assert.equal(owner.currentAction?.action.id, 134, "held while the target lives");
+	assert.equal(owner.currentAction?.action.id, 134, "held inside the 30-pass window");
 	target.pos = { x: 0, y: 64 }; // south
 	owner.update({ world: game });
 	assert.equal(owner.facing, 8, "reevaluation re-faces as the target moves");
 
+	// Actions.cpp:5340 — the int0 window expires and the action releases
+	// even while the target lives; the owning script then re-runs and
+	// re-issues AttackReevaluate, which is the reevaluation loop.
+	for (let t = 0; t < 26; t++) {
+		game.advanceTicks(1);
+		owner.update({ world: game });
+	}
+	assert.equal(owner.currentAction, null, "window expiry releases even with a live target");
+
+	// A fresh issue against a dead target resolves invalid and releases at
+	// once (GetStoredActorFromObject GA_NO_DEAD → R_ERROR).
 	target.internalFlags = IF_REALLYDIED;
+	owner.queueActions([ac(134, { int0: 30, object: { fields: [target.globalId] } })], game);
 	owner.update({ world: game });
 	assert.equal(owner.currentAction, null, "invalid target releases the action");
 });
