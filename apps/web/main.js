@@ -419,7 +419,7 @@ async function startSim(enterVia) {
 	window.__grbSim = sim; // e2e hook
 	window.__grbCamera = camera;
 	status(
-		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · click the floor to walk`,
+		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · click floor to walk, creature to attack`,
 	);
 	sim.raf = requestAnimationFrame(function frame(t) {
 		if (!sim) return;
@@ -591,11 +591,11 @@ function drawSim(ctx) {
 }
 
 // BG2 shows the hovered creature's health bar; record the picked actor so
-// drawSim can paint it and e2e can assert the pick.
-view.addEventListener("mousemove", (e) => {
-	if (!sim) return;
-	const wx = (e.offsetX - camera.tx) / camera.scale;
-	const wy = (e.offsetY - camera.ty) / camera.scale;
+// drawSim can paint it and e2e can assert the pick. Proximity radius stands
+// in for GemRB's sprite-rectangle pick until sprite anims land.
+function pickActor(offsetX, offsetY) {
+	const wx = (offsetX - camera.tx) / camera.scale;
+	const wy = (offsetY - camera.ty) / camera.scale;
 	let best = null;
 	let bestD = 12 / camera.scale; // screen-constant tolerance
 	for (const a of sim.map.actors) {
@@ -606,6 +606,11 @@ view.addEventListener("mousemove", (e) => {
 			bestD = d;
 		}
 	}
+	return best;
+}
+view.addEventListener("mousemove", (e) => {
+	if (!sim) return;
+	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
 	if (best?.longName === undefined && game?.tlk) {
 		const a = best;
@@ -617,6 +622,28 @@ view.addEventListener("mousemove", (e) => {
 		}
 	}
 });
+// A stationary click on a creature is BG2's "click an enemy to fight":
+// order the PC through ACTION 105 (AttackOneRound) in the action registry,
+// the exact path scripted creatures use — so the victim's own script
+// (AttackedBy/See → AttackReevaluate) answers back organically.
+function orderAttack(target) {
+	const attack = sim?.game?.scriptRegistry?.actionsByName?.get("attackoneround");
+	if (!attack || !sim.pc || target === sim.pc) return;
+	attack({
+		action: {
+			id: 105,
+			int0: 0,
+			int1: 0,
+			int2: 0,
+			str0: "",
+			str1: "",
+			object: { fields: [target.globalId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], name: "" },
+		},
+		owner: sim.pc,
+		world: sim.game,
+	});
+	status(`attack ${target.shortName ?? `#${target.globalId}`} · space pauses`);
+}
 // Space pauses/resumes the world — GemRB's Pause is "stop feeding ticks"
 // (the scheduler freezes; actors and scripts idle in place).
 window.addEventListener("keydown", (e) => {
@@ -654,9 +681,14 @@ view.addEventListener("wheel", (e) => {
 		draw();
 	});
 	view.addEventListener("pointerup", (e) => {
-		// A near-stationary release while the sim runs is a walk order; a
-		// drag was a pan. (GemRB right-click-walk is the same idea.)
-		if (drag && drag.moved <= 4 && (sim || el("walk").checked)) orderWalk(e.offsetX, e.offsetY); // else the drag was a pan
+		// A near-stationary release while the sim runs orders a walk or an
+		// attack (BG2 left-click semantics: creature = fight, floor = move);
+		// a drag was a pan.
+		if (drag && drag.moved <= 4 && (sim || el("walk").checked)) {
+			const target = sim ? pickActor(e.offsetX, e.offsetY) : null;
+			if (target) orderAttack(target);
+			else orderWalk(e.offsetX, e.offsetY);
+		}
 		drag = null;
 		view.classList.remove("dragging");
 	});

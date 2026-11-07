@@ -211,6 +211,46 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(hp.pc).toBe(200); // synthetic host PC
 	});
 
+	// Click-to-attack is host sugar for the scripted ACTION 105, so the
+	// whole brawl runs through the engine: the PC swings (FIST 1d2), the
+	// mephit's own script re-locks on (See/AttackReevaluate) and hits back.
+	test("clicking a creature starts a real brawl", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		// Zoom to 3× so the 12 px pick tolerance is ~4 world px: only the
+		// clicked actor can be the attack target.
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.wheel(0, -400);
+		await page.waitForTimeout(1200); // camera settles before the pick is computed
+		const pt = await page.evaluate(() => {
+			const a = window.__grbSim.map.actors[0];
+			// Deterministic damage for the smoke test: THAC0 20 vs AC 10
+			// needs natural 20s, which the rate-limited browser clock can
+			// starve. THAC0 1 makes the PC hit on every roll but natural 1.
+			window.__grbSim.pc.thac0 = 1;
+			const c = window.__grbCamera;
+			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
+		});
+		await page.mouse.click(box.x + pt.x, box.y + pt.y);
+		await expect(page.locator("#status")).toContainText(/attack /i, { timeout: 5_000 });
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						() => 27 - window.__grbSim.map.actors[0].hp + (200 - window.__grbSim.pc.hp),
+					),
+				{ timeout: 30_000 },
+			)
+			.toBeGreaterThan(0); // the PC's first pass connects within 6 sim s
+	});
+
 	test("hovering an actor reveals its health bar", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
