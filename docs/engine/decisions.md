@@ -8,6 +8,40 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-07 — EffectQueue ported as one module (`packages/sim/src/effects.js`); spells.js stops dropping delayed/persistent effects
+
+The old spell path accepted only INSTANT_\* modes and logOnce-dropped every
+delayed/persistent effect (a documented stub). Now the fx store itself is a
+port: `EffectQueue` class with GemRB's five static timing tables, the
+`ApplyEffect` state machine (first-apply duration prep, delayed onset →
+triggered mode, expiry → JUST_EXPIRED tombstone, result bookkeeping), and
+`Cleanup`. Full law + cites in [`specs/effects.md`](specs/effects.md) §2.
+Decisions:
+
+- **Handlers are injected, not imported.** `EffectQueue(handlers, owner)`
+  takes GemRB's `globals.Opcodes` table (`OPCODE_HANDLERS` stays in
+  `spells.js`); spells.js → effects.js is a one-way import (no cycle), and
+  the queue module keeps zero coupling to opcodes/stats.
+- **Per-tick re-apply is law, idempotence is the contract.** Map.cpp:1602 →
+  `refresh()` re-runs every live handler each tick (RefreshEffects model),
+  so persistent handlers must be idempotent — documented in the constructor
+  JSDoc. Only self-expiring effects (damage returns FX_NOT_APPLIED per
+  FXOpcodes.cpp:1412) flow through today, so the loop is inert in practice.
+- **Two first-apply bugs caught by testing against the C++ structure:**
+  GemRB's duration prep is TWO INDEPENDENT if-chains (:1168–1194) — the
+  mode-0→ABSOLUTE rewrite at :1173 deliberately falls through to
+  `PrepareDuration`; flattening them into one chain broke 0-duration
+  effects. And `TriggeredEffect` takes an _ieByte_ (:301–306), so the 0x1000
+  ABSOLUTE flag dies on the transition; a refreshed mode-3 effect lives on
+  as mode 0 with an absolute Duration, never re-prepared (first_apply=0).
+- **Deviations:** queue attaches lazily to the target (`Actor` ctor in GemRB
+  always owns one); removal by object identity instead of GemRB's record
+  `operator==` (single-writer call sites); no CheckImmunity/MR/saves (stat
+  system pending) and no target fan-out (Interface::ApplyEffectQueue copy
+  semantics pending — the fx moves onto the preset target's queue).
+- Damage stays applied exactly once: NOT_APPLIED → tombstone → never
+  persisted; e2e spell-damage passes unchanged.
+
 ## 2026-11-07 — Creature animation bugs: BAM V1 FLT remap in core, probed layout families in view, art fallback
 
 "Actors use sprites of other creatures, walk-cycle while standing" was three

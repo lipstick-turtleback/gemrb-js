@@ -35,36 +35,95 @@ opcode table (`fx_opcode` EE / hard-coded pre-EE). Field order (V2,
 ## 2. Timing modes (`core/Effect.h:33-48`)
 
 ```
-0  INSTANT_LIMITED               apply now, expire after `duration`
+0  INSTANT_LIMITED               apply now, expire after `duration` (→11 at expiry)
 1  INSTANT_PERMANENT             apply now, never expire
 2  INSTANT_WHILE_EQUIPPED        apply/expire with equipped item
 3  DELAY_LIMITED                 onset delay == duration; becomes 0 on fire
-4  DELAY_PERMANENT               → becomes 9 on fire
+4  DELAY_PERMANENT               → becomes 1 on fire
 5  DELAY_UNSAVED                 → becomes 8 on fire (skips save)
-6  DELAY_LIMITED_PENDING         absolute onset GameTime + duration
-7  AFTER_EXPIRES                 fires when a paired effect expires (→11)
+6  DELAY_LIMITED_PENDING         absolute onset GameTime; →0 on fire
+7  AFTER_EXPIRES                 absolute onset too; →11 on fire
 8  PERMANENT_UNSAVED             permanent, immune to dispel
 9  INSTANT_PERMANENT_AFTER_BONUSES  special permanent (reapplies last)
-10 INSTANT_LIMITED_TICKS         like 0 but duration unit = ticks
+10 INSTANT_LIMITED_TICKS         like 0 but duration unit = ticks; →11 on first pass
 11 JUST_EXPIRED                  internal tombstone for removal
 mode |= 0x1000 (FX_DURATION_ABSOLUTE): duration field is absolute GameTime
 ```
 
-### `Cleanup` (per actor, per tick — Map.cpp:424 calls it per actor)
+### The static timing tables (all in `core/EffectQueue.cpp`)
+
+The whole state machine is driven by five compile-time tables — indexed with
+three DIFFERENT masking rules, which is the subtlest part of the law:
+
+| Table                      | Line     | Index rule                                                                                                 | Values                                                            |
+| -------------------------- | -------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `fx_relative`              | :259     | **full** mode word, out-of-range → `false` (`NeedPrepare` :263–267 — so `0x1000` ABSOLUTE is NOT relative) | `T F F T T T F F F F T F` (0,3,4,5,10 relative)                   |
+| `fx_prepared` (TimingType) | :270–277 | `DelayType(mode & 0xff)` (:279–282)                                                                        | Duration: 0,10 · Delayed: 3–7 · Permanent: 1,2,8,9,11             |
+| `fx_triggered`             | :290–294 | `TriggeredEffect()` takes an **ieByte** (:301–306) → the 0x1000 flag is silently dropped on transition     | `[11,1,2,0,1,8,0,11,8,9,11,11]` → 3→0, 4→1, 5→8, 6→0, 7→11, 10→11 |
+| `fx_removable`             | :286–289 | full mode word, out-of-range → **true**                                                                    | governs dispel eligibility                                        |
+| `fx_live`                  | :1300    | (IsLive, used by stat/opcode queries)                                                                      | live: 0,1,2,8,9,10                                                |
+
+`Effect::PrepareDuration` (`core/Effect.cpp:181`): `Duration = (Duration ?
+Duration*tps : 1) + GameTime` — the `+1`/`? :1` makes a 0-duration effect
+live exactly one tick, i.e. apply exactly once (tps = `Interface.h:101`, 15).
+
+### `ApplyEffect` — the state machine (`EffectQueue.cpp:1127`)
+
+Per effect, per pass (`firstApply=1` only at application; `RefreshEffects`
+→ `ApplyAllEffects` re-runs every live effect with `firstApply=0`):
 
 ```
-for fx in effects:
-  if fx.isDelayed(): if GameTime >= onset: apply (transition mode 3→0,4→9,5→8)
-                     else continue
-  else: continue
-  if GameTime >= fx.expiry (or duration 0 semantics): remove via
-      opcode's RemoveFunc (undo modifiers) + special opcode 11 (remove
-      effects applied by the *same* source — feedback loops)
-probability gate on add: roll d100 in [prob1, prob2]
+first_apply:
+  FirstApply=1; SetPosition(target->Pos)
+  ProbabilityRangeMin==100 → roll vs stat (:1149–1151, stat-gated)
+  CheckResistances (:1161)  [MR pending]; SF_HOSTILE → AttackedBy (:1174)
+  if NeedPrepare(full mode):                      # :1168–1194
+    SecondaryDelay = Duration                     # onset kept for re-prepare
+    # TWO INDEPENDENT if-chains — mode 0 → ABSOLUTE at :1173 still falls
+    # through to PrepareDuration below. Get this structure wrong and
+    # 0-duration effects never prepare (found in round-3 testing).
+    if mode == 0: mode = ABSOLUTE                 # :1173–1174
+    if mode == 10: mode = ABSOLUTE; inTicks = true  # :1180–1182
+    inTicks ? Duration = (Duration?:1) + GameTime : PrepareDuration(GameTime)
+# trigger/expire switch, DelayType(mode & 0xff)     # :1195–1223
+Delayed:   if Duration > GameTime: return FX_NOT_APPLIED   # :1200–1202 no tombstone!
+           if NeedPrepare: Duration = SecondaryDelay; PrepareDuration  # :1204–1209
+           mode = TriggeredEffect(mode)                     # :1210
+Duration:  if Duration <= GameTime: mode = JUST_EXPIRED     # :1212–1216
+           # handler STILL runs this pass (comment there: "add a return here
+           # if 0-duration effects shouldn't work")
+Permanent: pass
+res = globals.Opcodes[fx->Opcode](owner, target, fx)         # :1228–1233
+switch res:                                                  # :1240–1283
+  FX_ABORT(0) / FX_NOT_APPLIED(3) → mode = JUST_EXPIRED      # "instant, pending removal" — the fx_damage law, FXOpcodes.cpp:1412
+  FX_INSERT(4)    → push at queue FRONT (all inserts are permanent)
+  FX_PERMANENT(2) / INSERT with mode==1 → JUST_EXPIRED       # "don't stick around", :1264–1268
+  FX_APPLIED(1)   → keep as-is
 ```
 
-Delayed effects are the spell "spinning orb then hits" path: the projectile
-delays the effect (see §5), then Cleanup converts to instant on onset.
+FX_RESULT codes (`EffectQueue.h:31–40`): ABORT 0, APPLIED 1, PERMANENT 2,
+NOT_APPLIED 3, INSERT 4 — note NOT_APPLIED from the _Delayed_ pre-check
+returns before the result switch, so a not-yet-due effect is NOT tombstoned.
+
+### `Cleanup` / persistence / per-tick passes
+
+- `Cleanup` (`EffectQueue.cpp:446–453`) is **only** a tombstone sweep — it
+  erases effects already marked `FX_DURATION_JUST_EXPIRED`. Nothing else.
+- Persistence decision: `Interface::ApplyEffectQueue` (Interface.cpp:3659 +
+  3701–3717) copies surviving (non-JUST_EXPIRED) effects onto the target's
+  queue via `CreateEffectCopy`. Direct queue pushes set absolute times
+  themselves, e.g. `Actor.cpp:4275` (insert-front, absolute Duration).
+- Per-tick driver order: `Map::UpdateScripts` (Map.cpp:424) → per active
+  actor `fxqueue.Cleanup()` (:501; dead/display-queue actors too, :570);
+  `Map::UpdateEffects` (Map.cpp:1602–1609) → `Actor::RefreshEffects` →
+  `fxqueue.ApplyAllEffects` re-applies every live effect. **Therefore every
+  persistent handler must be idempotent** (GemRB stat bonuses work off a
+  reset baseline for exactly this reason).
+- `ApplyAllEffects` (:432) on game load re-applies ALL effects
+  (`EFFECT_REINIT_ON_LOAD` → pretend `firstApply=1`) — relevant when saves land.
+- Probability gate (`CheckProbability`, :739): `RandomValue` 0–99 must
+  satisfy `ProbabilityRangeMin ≤ v ≤ ProbabilityRangeMax` else the effect
+  is dropped on add. The roll stays in the spell layer (RNG-stream parity).
 
 ### Saving throws (EffectQueue.cpp, around ApplyEffect:1127)
 
@@ -115,11 +174,11 @@ states are themselves effects (opcodes 3/18/…), which is how
 
 ## 4. Magic item / spell → effect application (what we must port)
 
-1. **ITM decoding** (not yet done — the `itm` format port): ITM V1 has
-   `flags`, per-equipment `usage` features, and `enchantment` features
-   (all "features" are fx records; ITM header lists `offsetToAbilities`
-   with the same V1/V2 feature struct). Port after ARE entities; the
-   struct is shared with the fx spec above (`docs/en/Engine/Effects.txt`).
+1. **ITM decoding** — DONE: `packages/core/src/formats/itm.js` (V1/V2
+   features: `flags`, per-equipment `usage` and `enchantment` features are
+   the shared fx record). What is missing is the _application_ side: equipped
+   items pushing their enchantment fx onto the actor queue (opcodes 20/320
+   style "apply while equipped", mode 2).
 2. **SPL → cast:** `Spellbook::CastSpell` → target resolution → if a
    projectile field is set: `Map::CreateProjectile`, else immediate
    `ApplyAllEffects(spell.fxlist, caster, target)`.
@@ -144,23 +203,29 @@ implementation or is explicitly whitelisted-stubbed.
 
 ## 5. Port mapping
 
-| GemRB                       | grb-js                                                                                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fx V2` record              | `packages/core/src/formats/fx.js` (read/write, shared ITM/SPL/CRE)                                                                              |
-| opcode table                | `packages/sim/src/effects/opcodes.js` object map `opcode → {apply, remove, flags}` (replaces the FXOpcodes plugin; plain JS, no plugin loading) |
-| `EffectQueue`               | `packages/sim/src/effects/effect-queue.js`                                                                                                      |
-| `RefreshEffects`            | `packages/sim/src/actor.js`                                                                                                                     |
-| spellbook/cast              | `packages/sim/src/spellbook.js`                                                                                                                 |
-| `Projectile::Update/Impact` | `packages/sim/src/projectile.js`                                                                                                                |
+| GemRB                       | grb-js (status)                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `fx V2` record              | decoded by the owners: `spl.js` (SPL), `itm.js` (ITM), `cre.js` (CRE); shared `fx.js` module still open                            |
+| opcode table                | `OPCODE_HANDLERS` map in `packages/sim/src/spells.js` (replaces the FXOpcodes plugin; grows per opcode)                            |
+| `EffectQueue`               | `packages/sim/src/effects.js` — **ported round 19**: tables, PrepareDuration, ApplyEffect state machine, Cleanup, per-tick refresh |
+| `RefreshEffects`            | `refresh()` in `effects.js` is the fx pass; the full stats pipeline (stat array, pcf_* hooks) pending — needs the stat system      |
+| spellbook/cast              | `packages/sim/src/spells.js` (spellCoreAction + ApplyEffectQueue-equivalent attach; spellbook depletion pending)                   |
+| `Projectile::Update/Impact` | `packages/sim/src/projectile.js` pending (the `map.updateProjectiles` driver hook is already wired in `game.js`)                   |
+
+The planned `packages/sim/src/effects/` directory was flattened into the
+single `effects.js` module (one file for the queue + law tables is enough
+until the opcode set grows past one screen).
 
 Pure-data `fx` decode lives in core (no state); application logic in sim
 (needs world + RNG).
 
 ## 6. Tests
 
+- ✔ delayed-effect transitions 3→0/4→1/5→8 at onset GameTime, 0-duration
+  once-only semantics, NOT_APPLIED tombstoning, Cleanup sweep —
+  `packages/sim/test/effects.test.js` (round 19).
 - fx V2 read/write round-trip on synthetic record; cross-check field
   offsets against `docs/en/Engine/Effects.txt` table.
-- delayed-effect transitions 3→0/4→9/5→8 at onset GameTime.
 - save-success transitions (power-based roll with seeded RNG).
 - RefreshEffects golden: synthetic CRE + effect list → `stats[IE_*]`
   snapshot at tick 0/N (ordering test: swap two same-opcode effects,

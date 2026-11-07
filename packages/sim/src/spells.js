@@ -34,7 +34,9 @@
  *
  * Known unported subsystems (each documented at its use site): stat system
  * (concentration, MR, spell-failure, saving throws, caster level), spellbook
- * depletion, area scripts, fxqueue persistence, stance/animation. None of
+ * depletion, area scripts, stance/animation; the fx store itself is ported
+ * (effects.js — timing modes, expiry, per-tick re-apply), only GemRB's
+ * stat-gated effect checks around it are pending. None of
  * them gates the brawl spells: ForceSpell passes SC_NOINTERRUPT|SC_SETLEVEL
  * only (Actions.cpp:2721–2729), so HandleCastingStance always succeeds
  * (deplete=false → Actor.cpp:4201) and CanCast's stat gates fall through at
@@ -50,6 +52,7 @@ import {
 } from "@grb/core";
 import { die } from "./combat.js";
 import { describeActor } from "./debug-label.js";
+import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
 import { roll } from "./rng.js";
 import { triggerIdByName } from "./script-actions.js";
 
@@ -78,20 +81,12 @@ export const FX_TARGET = {
 	ORIGINAL: 9,
 };
 
-/** Effect timing modes — Effect.h:34–44. */
-export const FX_DURATION = {
-	INSTANT_LIMITED: 0,
-	INSTANT_PERMANENT: 1,
-	INSTANT_WHILE_EQUIPPED: 2,
-	DELAY_LIMITED: 3,
-	DELAY_PERMANENT: 4,
-	DELAY_UNSAVED: 5,
-	DELAY_LIMITED_PENDING: 6,
-	AFTER_EXPIRES: 7,
-	PERMANENT_UNSAVED: 8,
-	INSTANT_PERMANENT_AFTER_BONUSES: 9,
-	INSTANT_LIMITED_TICKS: 10,
-};
+/**
+ * Effect timing modes — the full table (incl. JUST_EXPIRED and the
+ * FX_DURATION_ABSOLUTE flag) now lives in effects.js (Effect.h:33–48);
+ * re-exported here for the sim's public surface.
+ */
+export { FX_DURATION };
 
 /** Resistance modes — Effect.h:45–47 (only CAN_RESIST_CAN_DISPEL rolls MR). */
 export const FX_RESISTANCE = {
@@ -203,6 +198,10 @@ function applyDamageEffect(fx, caster, target, world) {
 	let modType = fx.parameter2 & 3; // :1376
 	if (modType === 3) modType &= ~3; // :1377 (MOD_ADDITIVE special)
 	damageActor(target, fx.parameter1, damageType, caster, modType, world);
+	// FXOpcodes.cpp:1412 `return FX_NOT_APPLIED` — "this effect doesn't
+	// stick": the queue turns the result into a JUST_EXPIRED tombstone
+	// (EffectQueue.cpp:1250–1257) so damage never re-applies on refresh.
+	return FX_RESULT.NOT_APPLIED;
 }
 
 const OPCODE_HANDLERS = {
@@ -416,8 +415,8 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
 	}
 
 	// EffectQueue.cpp:746–762 CheckOpcodeImmunity consults the target's
-	// fxqueue — no persistence layer in this build, so nothing can carry an
-	// immunity; GemRB would return false (not immune).
+	// fxqueue — the queue exists (effects.js) but no immunity opcode is
+	// ported yet, so nothing can carry one; GemRB returns false (not immune).
 	// CheckMagicResistance: only FX_CAN_RESIST_CAN_DISPEL rolls MR; MR reads
 	// 0 on the unported stat system and GemRB returns "not resisted" before
 	// any roll (`if (!MR) return false`).
@@ -445,34 +444,12 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
 		attackedBy(fxTarget, caster, world);
 	}
 
-	// EffectQueue.cpp:1195–1215 NeedPrepare timing switch. This port applies
-	// the immediate ("apply now") modes and drops delayed/persistent ones —
-	// the target has no fxqueue to hold them (GemRB would re-apply over the
-	// duration; documented subsystem, not a silent stub: the drop is logged
-	// once per mode).
-	switch (fx.timingMode) {
-		case FX_DURATION.INSTANT_LIMITED: // :1197 (duration already resolved ≤ now)
-		case FX_DURATION.INSTANT_PERMANENT: // :1201
-		case FX_DURATION.INSTANT_WHILE_EQUIPPED: // :1204
-		case FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES: // :1207
-		case FX_DURATION.INSTANT_LIMITED_TICKS: // :1210
-			break;
-		default:
-			logOnce(
-				`timing-${fx.timingMode}`,
-				"EffectQueue",
-				`timing mode ${fx.timingMode} needs fxqueue persistence (unported); effect dropped — EffectQueue.cpp:1195`,
-			);
-			return;
-	}
-
 	// EffectQueue.cpp:1228–1233: `globals.Opcodes[fx->Opcode]` dispatch, and
 	// `if (!ed) return res(FX_ABORT)` for unknown opcodes — GemRB aborts the
 	// rest of the queue. Unported opcodes here are skipped individually
 	// (GemRB would have applied them) and logged once per opcode so nothing
 	// vanishes silently.
-	const handler = OPCODE_HANDLERS[fx.opcode];
-	if (!handler) {
+	if (!OPCODE_HANDLERS[fx.opcode]) {
 		logOnce(
 			`opcode-${fx.opcode}`,
 			"EffectQueue",
@@ -480,7 +457,17 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
 		);
 		return;
 	}
-	handler(fx, caster, fxTarget, world);
+
+	// EffectQueue.cpp:1195–1265: the timing-mode state machine (first_apply
+	// duration preparation, delayed onset → triggered mode, duration expiry →
+	// JUST_EXPIRED tombstone) lives in the target's EffectQueue (effects.js).
+	// GemRB persists live effects by copying them to the target's queue
+	// (Interface.cpp:3701–3717); we attach the queue lazily on the target's
+	// first effect (deviation: GemRB's Actor ctor always owns one).
+	if (!fxTarget.fxqueue) fxTarget.fxqueue = new EffectQueue(OPCODE_HANDLERS, fxTarget);
+	fx.caster = caster; // carried on the record so the queue's per-tick
+	// re-apply can pass the original caster (GemRB resolves sourceID/sourceRef)
+	fxTarget.fxqueue.applyEffectOnTarget(fx, fxTarget, world);
 	mainLogger.debug(
 		"EffectQueue",
 		"op {} (p1={} p2={}) applied to {} by {}",

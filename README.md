@@ -17,7 +17,8 @@ specification. This README tracks what is actually built.
 | M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells | in progress |
 | M4        | Dialog sessions + quest journal (engine-side)                                               | done (core) |
 | M5        | GUI layer: Preact overlay windows, display strings, world text popups                       | in progress |
-| —         | Saves/loads, effects, projectiles, inventory                                                | not started |
+| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats) | in progress |
+| —         | Saves/loads, projectiles, containers/inventory                                              | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal
 window, and world-space speech bubbles all live in `apps/web/ui/` under a

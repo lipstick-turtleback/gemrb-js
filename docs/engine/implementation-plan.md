@@ -84,6 +84,18 @@ placeholder-only stance blocks. New background-free harness
 `apps/web/anim-harness.html` (+ `e2e/anim-harness.spec.js`, `?creatures=ALL`
 sweep). Law + cites: [`specs/actor-animations.md`](./specs/actor-animations.md).
 
+Landed (round 19): effect-queue foundation — `packages/sim/src/effects.js`:
+GemRB's five static timing tables (fx_relative/fx_prepared/fx_triggered/
+fx_removable/fx_live, `EffectQueue.cpp:259–306`), `PrepareDuration`
+(`Effect.cpp:181`), the `ApplyEffect` state machine (first-apply duration
+prep :1168–1194, delayed onset → triggered mode, expiry → JUST_EXPIRED,
+result bookkeeping :1240–1283), `Cleanup` (:446) and the per-tick re-apply
+pass. `spells.js` no longer drops delayed/persistent effects; damage now
+follows the `FX_NOT_APPLIED` "doesn't stick" law (FXOpcodes.cpp:1412). Law
+rewritten in [`specs/effects.md`](./specs/effects.md) §2 (the old pseudo-code
+was wrong: Cleanup is tombstone-only, transitions are 3→0/4→1/5→8). Opcodes
+remain ~1 (damage) + STATE/HASTE/stat-mod handlers pending the stat system.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

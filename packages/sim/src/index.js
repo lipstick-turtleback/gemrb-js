@@ -39,6 +39,14 @@ export {
 	registerDialogActions,
 } from "./dialog.js";
 export { displayStringCore, isRealStrRef } from "./display.js";
+export {
+	delayType,
+	EffectQueue,
+	FX_RESULT,
+	needPrepare,
+	prepareDuration,
+	triggeredEffect,
+} from "./effects.js";
 export { Game } from "./game.js";
 export {
 	JOURNAL_SECTION_MAIN,
