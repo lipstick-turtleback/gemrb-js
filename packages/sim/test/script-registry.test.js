@@ -382,7 +382,8 @@ test("MoveToObject walks toward the actor and drains when held by it", async () 
 		if (owner.movable.inMove) heldTicks++;
 	}
 	assert.ok(owner.x > 8, `A must have walked toward B, ended at x=${owner.x}`);
-	assert.ok(owner.x <= 152 - 60, "collision hold stops short (movable golden cadence)");
+	assert.ok(152 - owner.x >= 12, "collision hold stops short (never overlaps)");
+	assert.ok(152 - owner.x <= 48, "single-step probe lets A close to arm's reach");
 	assert.ok(heldTicks > 2, "the walk held the action queue for several ticks");
 	assert.equal(owner.movable.inMove, false, "held-by-target stops the walk (no ping-pong)");
 	assert.equal(owner.actionQueue.length, 0);

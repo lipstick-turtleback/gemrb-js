@@ -43,6 +43,7 @@ function isRealResRef(ref) {
 export async function bootArea({ scheduler, game, areaResRef, searchmap = null, log = () => {} }) {
 	const name = areaResRef.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
+	if (!areBytes) throw new Error(`${name}: ARE not found in this install`);
 	const header = parseAre({ name, bytes: areBytes });
 	const entities = parseAreEntities(areBytes, header);
 
@@ -74,6 +75,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		if (compiled) areaScript.addScript(0, compiled);
 	}
 	const map = new AreaMap({ id: name, script: areaScript, searchmap });
+	// GemRB Game::LoadMap → AddMap: the map must live on the game for
+	// worldTick() (UpdateScripts → DoStepForActor) to tick its actors.
+	game.addMap(map);
 
 	let scripted = 0;
 	for (const entry of entities.actors) {

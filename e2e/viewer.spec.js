@@ -83,4 +83,46 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			true,
 		]);
 	});
+	// bootArea integration: the walk sim must run the real ARE/CRE script
+	// world, not just the synthetic PC. window.__grbSim is the viewer's
+	// e2e handle onto the live sim.
+	test("walk sim boots scripted ARE/CRE actors from real game data", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+
+		const info = await page.evaluate(() => {
+			const s = window.__grbSim;
+			const reg = s.game.scriptRegistry;
+			// triggersByName stores lowercase name → handler; find the numeric
+			// id the KEY files assigned to OnCreation by identity.
+			const onCreation = reg.triggersByName.get("oncreation");
+			let onCreationId = -1;
+			for (const [id, fn] of reg.triggersById) if (fn === onCreation) onCreationId = id;
+			return {
+				actors: s.map.actors.length,
+				entities: s.booted.entities.actors.length,
+				scripted: s.booted.scriptedActorCount,
+				triggers: reg.triggersById.size,
+				actions: reg.actionsById.size,
+				onCreationId,
+			};
+		});
+		// AR0601 ships 9 actors whose CRE scripts are GemRB-authored; every
+		// ARE entity is a map actor, plus the synthetic PC on top.
+		expect(info.scripted).toBeGreaterThanOrEqual(1);
+		expect(info.actors).toBe(info.entities + 1);
+		// The registry binds only implemented handlers, so count proves wiring,
+		// and a real numeric id for OnCreation proves the bindings came from
+		// the shipped KEY tables (BG2 KEY TRIGGER.ids has OnCreation at 0x36;
+		// the synthetic GemRB fallback would leave it unbound here).
+		expect(info.triggers).toBeGreaterThan(10);
+		expect(info.actions).toBeGreaterThan(5);
+		expect(info.onCreationId).toBeGreaterThanOrEqual(0);
+	});
 });

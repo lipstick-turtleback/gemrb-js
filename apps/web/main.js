@@ -10,11 +10,20 @@
 // Bundled by esbuild: `npm run dev` (watch + live reload) or `npm run build:web`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView, createGameSources, extToType } from "@grb/core";
+import { composeAreaView, createGameSources, extToType, TYPE_BY_EXT } from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
-import { AreaMap, createRng, Game, Movable, Scriptable, Searchmap, TYPE } from "@grb/sim";
+import {
+	bootArea,
+	buildScriptRegistry,
+	createRng,
+	Game,
+	Movable,
+	Scriptable,
+	Searchmap,
+	TYPE,
+} from "@grb/sim";
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("status");
@@ -77,6 +86,7 @@ async function boot(filesystem, label, autoArea) {
 		if (!key) throw new Error("no chitin.key in this folder");
 		const renderable = renderableAreas(key);
 		game = { scheduler, areas: renderable };
+		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
 		el("fit").disabled = false;
 		areasEl.replaceChildren(
@@ -128,6 +138,8 @@ areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value
 async function loadArea(name) {
 	if (!game) return;
 	stopSim();
+	// Sync the dropdown for ?area= auto-loads; bootArea reads areasEl.value.
+	areasEl.value = name;
 	status(`Rendering ${name}…`);
 	const t0 = performance.now();
 	try {
@@ -283,33 +295,71 @@ function drawEntities(ctx) {
 const SIM_TICK_MS = 100; // 10 Hz (GemRB GlobalTimer cadence)
 const SIM_SEED = 0xc0ffee; // any fixed seed: sim must be reproducible
 
+/** @type {{ x: number, y: number }|null} walk order given before boot finished */
+let pendingWalk = null;
+let simGen = 0; // invalidates in-flight async boots when the toggle flips
+
 /**
  * @typedef {{
- *   game: Game, map: AreaMap, pc: Scriptable,
+ *   game: Game, map: AreaMap, pc: Scriptable, booted: any,
  *   raf: number, last: number, acc: number, face: number
  * }} Sim
  */
 
-function startSim() {
+async function startSim() {
 	stopSim();
+	const gen = ++simGen;
 	const sr = areaData?.searchmap;
 	if (!sr) {
 		el("walk").checked = false;
 		return;
 	}
+	status("booting area scripts…");
 	const grid = new Searchmap(sr);
-	const g = new Game({ rng: createRng(SIM_SEED) });
-	const map = new AreaMap({ id: areasEl.value, searchmap: grid });
-	g.addMap(map);
+	// KEY ids → numeric opcodes, exactly like GemRB loads TRIGGER.ids /
+	// ACTION.ids at startup. Missing ids fall back to empty text, so the
+	// sim still runs (unbound opcodes just no-op).
+	const [triggerIdsText, actionIdsText] = await Promise.all([
+		game.scheduler.getText("TRIGGER", TYPE_BY_EXT.ids).catch(() => ""),
+		game.scheduler.getText("ACTION", TYPE_BY_EXT.ids).catch(() => ""),
+	]);
+	const g = new Game({
+		rng: createRng(SIM_SEED),
+		scriptRegistry: buildScriptRegistry({ triggerIdsText, actionIdsText }),
+	});
+	let booted = null;
+	try {
+		booted = await bootArea({
+			scheduler: game.scheduler,
+			game: g,
+			areaResRef: areasEl.value,
+			searchmap: grid,
+			log: (m) => g.log.push(m),
+		});
+	} catch (err) {
+		if (gen === simGen) {
+			el("walk").checked = false;
+			status(`area scripts failed: ${err.message}`, true);
+		}
+		return;
+	}
+	if (gen !== simGen) return; // toggle flipped while CREs/BCSs streamed in
+	const map = booted.map;
+	// The click-to-walk "PC" stays a synthetic scriptless actor on top of
+	// the scripted world (sprite anims + a real party member land later).
 	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
 	pc.isPC = true;
-	pc.pos = spawnPixel(grid);
+	pc.pos = spawnPixel(grid, { actors: map.actors });
 	pc.oldPos = { ...pc.pos };
 	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
 	pc.circleSize = 1;
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
-	sim = { game: g, map, pc, raf: 0, last: 0, acc: 0, face: 0 };
+	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0 };
+	window.__grbSim = sim; // e2e hook
+	status(
+		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · click the floor to walk`,
+	);
 	sim.raf = requestAnimationFrame(function frame(t) {
 		if (!sim) return;
 		sim.raf = requestAnimationFrame(frame);
@@ -327,30 +377,42 @@ function startSim() {
 		if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
 		draw();
 	});
-	status("walk sim: click the floor to walk (A* + DoStep at 10 Hz)");
+	if (pendingWalk) {
+		const w = pendingWalk;
+		pendingWalk = null;
+		orderWalk(w.sx, w.sy); // honor a click made while CREs streamed in
+	}
 }
 
 function stopSim() {
+	simGen++; // invalidate in-flight boots
 	if (!sim) return;
 	cancelAnimationFrame(sim.raf);
+	window.__grbSim = null;
 	sim = null;
 	draw();
 }
 
 /** Spawn = first ARE actor slot (party start), else map center; both
  *  spiral-scanned to the nearest PASSABLE searchmap cell. */
-function spawnPixel(sm) {
+function spawnPixel(sm, { actors = [] } = {}) {
 	const p = entities?.actors?.[0]?.pos ?? {
 		x: (sm.width * 16) / 2,
 		y: (sm.height * 12) / 2,
 	};
 	const { cx, cy } = sm.cellFromPixels(p.x, p.y);
+	// ARE actor 0 may be a creature that spawns overlapping (GemRB has
+	// MoveAway; we simply spawn away), so candidates within 30px of
+	// another actor are skipped.
 	for (let r = 0; r < 64; r++) {
 		for (let dy = -r; dy <= r; dy++) {
 			for (let dx = -r; dx <= r; dx++) {
 				if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
 				if (sm.inBounds(cx + dx, cy + dy) && sm.cellFlags(cx + dx, cy + dy) & 1) {
-					return { x: (cx + dx) * 16 + 8, y: (cy + dy) * 12 + 6 };
+					const x = (cx + dx) * 16 + 8;
+					const y = (cy + dy) * 12 + 6;
+					if (actors.some((a) => Math.hypot(a.pos.x - x, a.pos.y - y) < 30)) continue;
+					return { x, y };
 				}
 			}
 		}
@@ -358,9 +420,15 @@ function spawnPixel(sm) {
 	return { ...p };
 }
 
-function walkToScreen(sx, sy) {
+function orderWalk(sx, sy) {
 	const wx = (sx - camera.tx) / camera.scale;
 	const wy = (sy - camera.ty) / camera.scale;
+	if (!sim) {
+		// boot still streaming ARE/CRE/BCS — hold the order until the world is up
+		pendingWalk = { sx, sy };
+		status(`walking → (${Math.round(wx)}, ${Math.round(wy)}) · queued, booting area`);
+		return;
+	}
 	const ok = sim.pc.movable.walkTo({ x: wx, y: wy });
 	status(
 		ok
@@ -402,6 +470,23 @@ function drawSim(ctx) {
 	ctx.moveTo(pc.pos.x, pc.pos.y);
 	ctx.lineTo(pc.pos.x + Math.cos(sim.face) * 12, pc.pos.y + Math.sin(sim.face) * 12);
 	ctx.stroke();
+	// Scripted ARE/CRE actors from bootArea: cyan dots; ones the scripts put
+	// in motion get a destination ring (no sprite anims yet, but movement
+	// from real BCS opcodes is visible without opening devtools).
+	ctx.fillStyle = "#4dd2ff";
+	for (const a of sim.map.actors) {
+		if (a === pc || a.isPC) continue;
+		ctx.beginPath();
+		ctx.arc(a.pos.x, a.pos.y, 4, 0, Math.PI * 2);
+		ctx.fill();
+		if (a.movable?.inMove && a.movable.destination) {
+			ctx.strokeStyle = "rgba(77,210,255,0.6)";
+			ctx.lineWidth = 1 * k;
+			ctx.beginPath();
+			ctx.arc(a.movable.destination.x, a.movable.destination.y, 6 * k, 0, Math.PI * 2);
+			ctx.stroke();
+		}
+	}
 	ctx.restore();
 }
 
@@ -435,7 +520,7 @@ view.addEventListener("wheel", (e) => {
 	view.addEventListener("pointerup", (e) => {
 		// A near-stationary release while the sim runs is a walk order; a
 		// drag was a pan. (GemRB right-click-walk is the same idea.)
-		if (sim && drag && drag.moved <= 4) walkToScreen(e.offsetX, e.offsetY);
+		if (drag && drag.moved <= 4 && (sim || el("walk").checked)) orderWalk(e.offsetX, e.offsetY); // else the drag was a pan
 		drag = null;
 		view.classList.remove("dragging");
 	});

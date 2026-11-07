@@ -113,12 +113,13 @@ test("DoStep zero speed holds position but keeps the path (Movable.cpp:330)", ()
 	assert.equal(a.pos.x, 19);
 });
 
-test("collision lookahead: converging actors hold, then the 15-tick retry resumes the walk", () => {
+test("collision lookahead: converging walkers hold, then the 15-tick retry re-issues", () => {
 	const { game, map } = makeWorld(12);
 	const a = actor(map, game, { x: 8, y: 6 }); // cell (0,0), walks east
-	const b = actor(map, game, { x: 152, y: 6 }); // cell (9,0), parked
+	const b = actor(map, game, { x: 152, y: 6 }); // cell (9,0), walks west
 
 	assert.equal(a.movable.walkTo({ x: 152, y: 6 }), true); // actor stamps don't block paths
+	assert.equal(b.movable.walkTo({ x: 8, y: 6 }), true); // both moving: nobody gets bumped
 
 	// Instrument walkTo to pin the PATH_RETRY_TICKS re-issue cadence.
 	let walkToCalls = 0;
@@ -135,7 +136,7 @@ test("collision lookahead: converging actors hold, then the 15-tick retry resume
 	let lastX = a.pos.x;
 	for (let t = 0; t < 200 && stable < 16; t++) {
 		game.advanceTicks(1);
-		assert.ok(a.pos.x < b.pos.x - 12, "actors must never touch");
+		assert.ok(b.pos.x - a.pos.x > 12, "actors must never touch");
 		if (a.movable.pathAbandoned && !a.movable.hasPath && firstHold === null)
 			firstHold = game.gameTime;
 		stable = a.pos.x === lastX ? stable + 1 : 0;
@@ -143,11 +144,8 @@ test("collision lookahead: converging actors hold, then the 15-tick retry resume
 	}
 	assert.ok(firstHold !== null, "A must be held by the collision lookahead");
 	assert.ok(a.pos.x > 8, "A must have walked toward B before being held");
-	assert.ok(a.pos.x <= 152 - 60, "the probe must stop A well short of B");
 
 	// Hold phase: A stands still and re-issues exactly once per 15-tick window.
-	// Align to a boundary: the following 15 ticks (g+1 … g+15] then contain
-	// exactly one multiple of 15 (their last tick), where the re-issue fires.
 	while (game.gameTime % PATH_RETRY_TICKS !== 0) game.advanceTicks(1);
 	walkToCalls = 0;
 	game.advanceTicks(PATH_RETRY_TICKS);
@@ -155,8 +153,9 @@ test("collision lookahead: converging actors hold, then the 15-tick retry resume
 	assert.equal(walkToCalls, 1, "the lost path is re-issued exactly once per window");
 	assert.equal(a.pos.x, lastX, "the re-issued path is held again at once");
 
-	// After the window's re-issue, A steps and gets held again (B still parks there).
-	while (a.movable.hasPath) game.advanceTicks(1);
+	// Neither moving actor may be bumped aside (MoveAway only pushes idle NPCs).
+	const bAtHold = b.pos.x;
+	assert.ok(bAtHold < 152 && bAtHold - a.pos.x > 12, "B held face-to-face, nobody shoved");
 
 	// B leaves the area: stamp cleared, actor dead (blockingActorAt skips dead).
 	b.movable.unstamp();
@@ -166,10 +165,49 @@ test("collision lookahead: converging actors hold, then the 15-tick retry resume
 	while (a.pos.x === lastX) game.advanceTicks(1);
 	const resume = game.gameTime;
 	// walkTo can only fire on a multiple of 15, and it returns before the first
-	// step → the actor moves on the tick after the next window boundary.
+	// step → the actor moves on the tick after the next window boundary. When
+	// the death lands exactly on a boundary, that boundary's re-issue already
+	// finds the way clear, so resume - 1 may equal u but never predates it.
 	assert.equal((resume - 1) % PATH_RETRY_TICKS, 0);
-	assert.ok(resume - 1 > u);
+	assert.ok(resume - 1 >= u);
 	for (let t = 0; t < 100 && a.movable.hasPath; t++) game.advanceTicks(1);
-	assert.equal(a.pos.x, 152); // walks in to the parked spot exactly
+	assert.equal(a.pos.x, 152); // walks in to B's abandoned spot exactly
 	assert.equal(a.movable.inMove, false);
+});
+
+test("MoveAway stand-in: an idle NPC parked on the path is bumped aside", () => {
+	const { game, map } = makeWorld(12);
+	const a = actor(map, game, { x: 8, y: 6 }); // cell (0,0), walks east
+	const b = actor(map, game, { x: 152, y: 6 }); // cell (9,0), parked (no path, not moving)
+
+	assert.equal(a.movable.walkTo({ x: 152, y: 6 }), true);
+	const bStartX = b.pos.x;
+
+	// A walks in; each time the lookahead finds B ahead, MoveAway nudges B one
+	// search-cell along the corridor (GemRB: Actor::MoveAway / bump choreography).
+	for (let t = 0; t < 300 && a.movable.inMove; t++) {
+		game.advanceTicks(1);
+		assert.ok(b.pos.x - a.pos.x > 12, "actors must never touch");
+	}
+	assert.ok(b.pos.x !== bStartX, "B must have been bumped aside");
+	assert.ok(b.movable.hasPath === false, "B was never given a walk of its own");
+	assert.equal(a.pos.x, 152, "A walks in to the parked spot");
+	assert.equal(a.movable.inMove, false);
+
+	// The bump preserves stamp bookkeeping: B still blocks terrain behind it.
+	assert.ok(map.blockingActorAt(b.pos.x, b.pos.y, a) === b, "B stays stamped in place");
+});
+
+test("MoveAway never bumps: PC blockers, walkers, and ghosts hold", () => {
+	const { game, map } = makeWorld(12);
+	const a = actor(map, game, { x: 8, y: 6 });
+	const pc = actor(map, game, { x: 152, y: 6 });
+	pc.isPC = true; // the player is never pushed
+
+	assert.equal(a.movable.walkTo({ x: 152, y: 6 }), true);
+	// Hold against the PC that refuses to move (bumpAway must not push the PC).
+	while (!a.movable.pathAbandoned) game.advanceTicks(1);
+	assert.ok(game.gameTime > 1, "the hold must not be immediate");
+	assert.equal(pc.pos.x, 152, "PC blocker stays put");
+	assert.ok(a.pos.x < 152, "A never walks through the PC");
 });

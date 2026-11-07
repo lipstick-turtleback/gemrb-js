@@ -162,11 +162,14 @@ export class Movable {
 		}
 
 		// Collision hold (documented stub of GemRB's BumpAway/Backoff,
-		// Movable.cpp:473-495): drop the path and let the PATH_RETRY_TICKS
-		// window re-issue the walk instead of playing bump choreography.
-		if (this.blockerAhead(exactX, exactY, dx, dy)) {
-			this.clearPath();
-			this.pathAbandoned = true;
+		// Movable.cpp:473-495): an idle NPC squatting on our path is
+		// nudged aside (MoveAway stand-in); anything else drops the path
+		// and lets the PATH_RETRY_TICKS window re-issue the walk.
+		if (this.blockerAhead(exactX, exactY)) {
+			if (!this.bumpAway(this.blockedBy)) {
+				this.clearPath();
+				this.pathAbandoned = true;
+			}
 			return;
 		}
 		if (this.insideWall(exactX, exactY)) {
@@ -207,24 +210,71 @@ export class Movable {
 	 * Collision lookahead (Movable.cpp:441-455): probe along the step
 	 * vector; if a blocking actor sits on the line, hold this tick.
 	 */
-	blockerAhead(exactX, exactY, dx, dy) {
+	blockerAhead(exactX, exactY) {
 		const a = this.actor;
-		const circleSize = a.circleSize ?? 1;
-		let radius = (circleSize < 3 ? 3 : circleSize - 1) * 3;
-		const lastLeg = this.pathIndex + 1 >= this.path.length;
-		if (lastLeg) {
-			const stepLength = Math.hypot(dx, dy);
-			const legLeft = Math.hypot(exactX - a.pos.x, exactY - a.pos.y);
-			if (stepLength > 0) radius = Math.min(radius, Math.floor(legLeft / stepLength));
-		}
-		for (let r = radius; r > 0; r--) {
-			const other = this.map.blockingActorAt(a.pos.x + dx * r, a.pos.y + dy * r, a);
-			if (other && other.blocksSearchMap !== false && a.blocksSearchMap !== false) {
-				this.blockedBy = other;
-				return true;
-			}
+		// GemRB probes exactly the next movement point (IsActorCollision on
+		// Mov1, Movable.cpp) — not a multi-step corridor. Actors collide,
+		// hold (walkers) or move away (idle NPCs, see bumpAway), then retry.
+		const other = this.map.blockingActorAt(exactX, exactY, a);
+		if (other && other.blocksSearchMap !== false && a.blocksSearchMap !== false) {
+			this.blockedBy = other;
+			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * MoveAway stand-in (Actor::MoveAway, Movable.cpp:441-466): nudge an
+	 * idle NPC one search-cell toward free space so our step is no longer
+	 * blocked. GemRB plays scripted bump choreography; relocating the
+	 * blocker is the behavioral minimum. The PC, walking actors, and
+	 * non-blocking ghosts are never pushed.
+	 * @param {object|null} other the blocking actor
+	 * @returns {boolean} true if the way was cleared for a retry
+	 */
+	bumpAway(other) {
+		if (
+			!other ||
+			other === this.actor ||
+			other.isPC ||
+			other.blocksSearchMap === false ||
+			!other.movable ||
+			other.movable.inMove ||
+			other.movable.hasPath
+		) {
+			return false;
+		}
+		const sm = this.map.searchmap;
+		if (!sm) return false;
+		const mv = other.movable;
+		mv.unstamp();
+		const { cx, cy } = sm.cellFromPixels(other.pos.x, other.pos.y);
+		const startPos = other.pos; // reference-compared below: success replaces it
+		const mx = this.actor.pos.x;
+		const my = this.actor.pos.y;
+		const startDist = Math.hypot(other.pos.x - mx, other.pos.y - my);
+		try {
+			for (let r = 1; r <= 4; r++) {
+				for (let dy = -r; dy <= r; dy++) {
+					for (let dx = -r; dx <= r; dx++) {
+						if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+						if (!sm.inBounds(cx + dx, cy + dy)) continue;
+						const { x: nx, y: ny } = sm.cellCenter(cx + dx, cy + dy);
+						if (sm.isBlocked(nx, ny)) continue;
+						// only ever farther from the mover: prevents ping-pong
+						if (Math.hypot(nx - mx, ny - my) <= startDist) continue;
+						other.pos = { x: nx, y: ny };
+						other.oldPos = { ...other.pos };
+						mv.stamp();
+						return true;
+					}
+				}
+			}
+			return false; // nowhere to go: hold (retry window handles it)
+		} finally {
+			// if we failed to move it, the unstamp must be undone
+			if (other.pos === startPos) mv.stamp();
+		}
 	}
 
 	/**
@@ -260,7 +310,8 @@ export class Movable {
 	unstamp() {
 		if (!this.map.searchmap) return;
 		const a = this.actor;
-		const { cx, cy } = this.map.searchmap.cellFromPixels(a.oldPos ?? a.pos);
+		const p = a.oldPos ?? a.pos;
+		const { cx, cy } = this.map.searchmap.cellFromPixels(p.x, p.y);
 		this.map.searchmap.clearCircle(cx, cy, a.circleSize ?? 1, a.globalId);
 	}
 }
