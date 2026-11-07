@@ -1,0 +1,689 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+/**
+ * Spell casting pipeline — the GemRB behavioral port that lets scripted
+ * creatures (AR0601's mephits: ForceSpell(O:NearestEnemyOf, I:spellNum))
+ * actually cast. Every semantic traces to a GemRB C++ line reference:
+ *
+ * - SpellCore action state machine:      GameScript/GSUtils.cpp:2236–2403
+ * - spell number → ResRef:               GameScript/GSUtils.cpp:147–165
+ * - Scriptable::CastSpell:               Scriptable/Scriptable.cpp:1301–1340
+ * - Scriptable::SpellCast (casting time):Scriptable/Scriptable.cpp:1346–1390
+ * - Scriptable::CanCast:                 Scriptable/Scriptable.cpp:1100–1169
+ * - Scriptable::CastSpellEnd:            Scriptable/Scriptable.cpp:1021–1090
+ * - Actor::HandleCastingStance:          Scriptable/Actor.cpp:4201–4211
+ * - Spell::GetEffectBlock:               Spell.cpp:189–284
+ * - Interface::ApplySpell precedent:     Interface.cpp:3648–3660
+ * - EffectQueue::AddAllEffects:          EffectQueue.cpp:657–670
+ * - EffectQueue::ApplyEffect:            EffectQueue.cpp:1127–1260
+ * - CheckProbability / CheckLevel:       EffectQueue.cpp:737 / 690–720
+ * - fx_damage:                           FXOpcodes.cpp:1372–1412
+ * - Actor::Damage:                       Scriptable/Actor.cpp:4296–4580
+ * - Actor::AttackedBy:                   Scriptable/Actor.cpp:4570–4578
+ * - Spell::GetHeaderIndexFromLevel:      Spell.cpp:62–75
+ * - SC_* action flags:                   GameScript/GameScript.h ("spell core flags")
+ *
+ * The projectile path is intentionally absent: PRODIR.2da is not on the BG2
+ * demo disc, so GemRB's GetProjectileByIndex (and thus CreateProjectile /
+ * Projectile::Add→ApplySpell) cannot run. The port therefore applies the
+ * extended-header effect block directly to the target, exactly the way
+ * Interface::ApplySpell (Interface.cpp:3648) does it for the console/debug
+ * path. Damage lives in spell op12 effects, never in .PRO files. The cast
+ * time itself is honored; only the cast-end-vs-projectile-impact ordering
+ * differs (documented at castSpellEnd).
+ *
+ * Known unported subsystems (each documented at its use site): stat system
+ * (concentration, MR, spell-failure, saving throws, caster level), spellbook
+ * depletion, area scripts, fxqueue persistence, stance/animation. None of
+ * them gates the brawl spells: ForceSpell passes SC_NOINTERRUPT|SC_SETLEVEL
+ * only (Actions.cpp:2721–2729), so HandleCastingStance always succeeds
+ * (deplete=false → Actor.cpp:4201) and CanCast's stat gates fall through at
+ * zero.
+ */
+
+import {
+	LOG_LEVEL,
+	mainLogger,
+	parseSpl,
+	spellNumberToResRef,
+	spellResRefToNumber,
+} from "@grb/core";
+import { die } from "./combat.js";
+import { describeActor } from "./debug-label.js";
+import { roll } from "./rng.js";
+import { triggerIdByName } from "./script-actions.js";
+
+/** SC_* flags from GameScript/GameScript.h ("//SpellCore() flags"). */
+export const SC = {
+	NO_DEAD: 1,
+	RANGE_CHECK: 2,
+	DEPLETE: 4,
+	SETLEVEL: 8,
+	INSTANT: 16,
+	AURA_CHECK: 32,
+	NOINTERRUPT: 64,
+};
+
+/** Effect target types — Effect.h:21–31. */
+export const FX_TARGET = {
+	UNKNOWN: 0,
+	SELF: 1,
+	PRESET: 2,
+	PARTY: 3,
+	ALL: 4,
+	ALL_BUT_PARTY: 5,
+	OWN_SIDE: 6,
+	OTHER_SIDE: 7,
+	ALL_BUT_SELF: 8,
+	ORIGINAL: 9,
+};
+
+/** Effect timing modes — Effect.h:34–44. */
+export const FX_DURATION = {
+	INSTANT_LIMITED: 0,
+	INSTANT_PERMANENT: 1,
+	INSTANT_WHILE_EQUIPPED: 2,
+	DELAY_LIMITED: 3,
+	DELAY_PERMANENT: 4,
+	DELAY_UNSAVED: 5,
+	DELAY_LIMITED_PENDING: 6,
+	AFTER_EXPIRES: 7,
+	PERMANENT_UNSAVED: 8,
+	INSTANT_PERMANENT_AFTER_BONUSES: 9,
+	INSTANT_LIMITED_TICKS: 10,
+};
+
+/** Resistance modes — Effect.h:45–47 (only CAN_RESIST_CAN_DISPEL rolls MR). */
+export const FX_RESISTANCE = {
+	NOT_RESISTABLE: 1,
+	CAN_RESIST: 2,
+	CAN_RESIST_CAN_DISPEL: 3,
+};
+
+/** Opcode 12 = Damage (IESDP table; GemRB registers it as "Damage"). */
+export const OPCODE_DAMAGE = 12;
+
+/** Local hostility bit, the port's stand-in for GemRB's SF_HOSTILE. */
+const SF_HOSTILE = 1;
+
+/** core->Time.round_size — Interface.cpp:905 `round_sec * defaultTicksPerSec`
+ * = 6 s × 10 Hz = 60 ticks (one BG2 round). */
+export const ROUND_SIZE_TICKS = 60;
+
+/** Deviation notices: one line per distinct key for the whole process —
+ * verbose mode repeats real events, not the same "unported X" notice. */
+function logOnce(key, owner, message) {
+	mainLogger.once(`sim:${key}`, LOG_LEVEL.WARNING, owner, message);
+}
+
+/**
+ * Spell::GetHeaderIndexFromLevel port (Spell.cpp:62–75): pick the extended
+ * header whose RequiredLevel bracket contains the caster level. GemRB's
+ * SF_SIMPLIFIED_DURATION shortcut (flags & 0x10000) is honored too; the
+ * brawl spells are single-header so the loop is trivially index 0.
+ * @returns {number} header index, or -1 when the spell has no headers
+ */
+export function getHeaderIndexFromLevel(extHeaders, level, spellFlags = 0) {
+	if (level < 0 || !extHeaders?.length) return -1; // Spell.cpp:64
+	if (spellFlags & 0x10000) return level < extHeaders.length ? level : extHeaders.length - 1; // :66-69
+	for (let i = 0; i < extHeaders.length - 1; i++) {
+		if (extHeaders[i + 1].requiredLevel > level) return i; // :71
+	}
+	return extHeaders.length - 1; // :74
+}
+
+/**
+ * Scriptable::SpellCast casting-time port (Scriptable.cpp:1346–1390).
+ * GemRB: casting_time = Clamp(header->CastingTime − actor->GetModified(
+ * IE_MENTALSPEED), 0, 10); duration = casting_time * round_size / 10;
+ * instant casts skip the countdown. IE_MENTALSPEED is a stat-system field
+ * (unported; reads 0 like GemRB does for actors without stats).
+ */
+export function spellCastingTicks(header, instant) {
+	if (instant) return 0; // Scriptable.cpp:1369 (instant → 0 ticks)
+	const castingTime = Math.min(Math.max(header.castingTime, 0), 10); // :1359–1360
+	return Math.floor((castingTime * ROUND_SIZE_TICKS) / 10); // :1361
+}
+
+/**
+ * Scriptable::CanCast port (Scriptable.cpp:1100–1169). The gates GemRB
+ * checks are listed honestly instead of silently assumed away; each one
+ * evaluates to "allow" on this build for the reason stated:
+ * - area AF_DEADMAGIC / SF_NOT_INDOORS (:1105–1116): AreaMap carries no
+ *   script-visible flags field yet → allowed.
+ * - STATE_SILENCED (:1118–1124): state system unported → not silenced.
+ * - miscast magic (:1136–1152): only for innate spells with a nonzero
+ *   Modified[IE_SPELLFAILUREINNATE]; the unported stat reads 0 and GemRB
+ *   rolls only `if (chance > 0)` → no RNG draw, never fails.
+ * - ConcentrationCheck (:1154–1168): no concentration stat → passes.
+ * Kept as a function so the gate order is testable when stats land.
+ * @returns {true}
+ */
+export function canCast(_owner, _spell, _world) {
+	return true;
+}
+
+/**
+ * Actor::HandleCastingStance port (Actor.cpp:4201–4211):
+ * GemRB aborts the cast (returns true) only when deplete=true and the
+ * spellbook lacks the spell. ForceSpell/ReallyForceSpell never pass
+ * SC_DEPLETE (Actions.cpp:2721/2745), so every cast this port can start
+ * passes; a deplete cast is refused at spellCoreAction. The stance write
+ * itself (IE_ANI_CAST) is animation state the sim does not model.
+ */
+export function handleCastingStance(_owner, deplete) {
+	return Boolean(deplete); // Actor.cpp:4203 abort arm; spellbook unported
+}
+
+/**
+ * Scriptable::AttackedBy-side helper — Actor::AttackedBy port
+ * (Actor.cpp:4570–4578): stores TriggerEntry(trigger_attackedby,
+ * attacker->GetGlobalID()) and records the attacker so the AttackedBy
+ * predicate can read it back (script-triggers.js:135). GemRB's PC-only
+ * objects.LastAttacker filter and InParty Autopause need the EA stat / UI
+ * and are skipped here (documented, not silently dropped).
+ */
+export function attackedBy(target, attacker, world) {
+	const id = triggerIdByName(world?.scriptRegistry, "AttackedBy");
+	if (id !== undefined) target.addTrigger?.(id, attacker.globalId);
+	target.lastAttacker = attacker;
+}
+
+/**
+ * fx_damage port (FXOpcodes.cpp:1372–1412):
+ * `damageType = fx->Parameter2 >> 16`, `modType = fx->Parameter2 & 3` with
+ * the `modType == 3 → &= ~3` (MOD_ADDITIVE) special case, then
+ * `target->Damage(fx->Parameter1, damageType, hitter, modType, ...)`. The
+ * header dice were already folded into parameter1 by the CheckLevel pass.
+ * Returns FX_NOT_APPLIED semantics: damage leaves no lingering effect, which
+ * is exactly what this apply-now model does.
+ */
+function applyDamageEffect(fx, caster, target, world) {
+	const damageType = fx.parameter2 >> 16; // FXOpcodes.cpp:1375
+	let modType = fx.parameter2 & 3; // :1376
+	if (modType === 3) modType &= ~3; // :1377 (MOD_ADDITIVE special)
+	damageActor(target, fx.parameter1, damageType, caster, modType, world);
+}
+
+const OPCODE_HANDLERS = {
+	[OPCODE_DAMAGE]: applyDamageEffect,
+};
+
+/**
+ * Actor::Damage port (Actor.cpp:4296–4580) — the behavioral subset this sim
+ * can run without the stat system, in GemRB's order:
+ * - :4299 REALLDYDIED → return 0 (dead targets take nothing);
+ * - :4320–4335 modtype switch (MOD_ADDITIVE / MOD_ABSOLUTE / MOD_PERCENT,
+ *   anything else: Log(ERROR) + return 0);
+ * - :4345 mirror images — IE_MIRROR_IMAGE reads 0 on the unported stat
+ *   system, GemRB skips the redirect roll (no RNG drawn);
+ * - :4432–4434 `if (act && objects.LastHitter == 0) objects.LastHitter =
+ *   act->GetGlobalID()` (repeating-damage / XP attribution, HitBy param);
+ * - :4440–4495 difficulty damage modifier (CFGCache.difficultyDamageMod):
+ *   zero-scaled at Normal difficulty (the sim's operating point);
+ * - ModifyDamage → HandleDamageTypeMods (Actor.cpp:7815–7864) consults
+ *   core->DamageInfoMap, built from DAMAGE.2da. That table is ABSENT from
+ *   the BG2 demo disc, so GemRB's map lookup fails and the handler logs
+ *   "Unhandled damagetype" and returns reduction 0 — full damage stands,
+ *   and GemRB draws no reduction RNG in that path;
+ * - :4500–4501 trigger_tookdamage(damage) + trigger_hitby(LastHitter, type)
+ *   (GemRB's own FIXME about LastHitter on spell damage stands verbatim);
+ * - :4572 `SetBase(IE_HITPOINTS, GetBase(IE_HITPOINTS) − damage)`. HP can
+ *   go negative (chunking threshold and death-on-negative are not modeled;
+ *   the sim's existing combat.die() runs when HP reaches ≤ 0, matching
+ *   GemRB's GetHit(0) path at :4560–4570).
+ * @returns {number} damage applied
+ */
+export function damageActor(target, damage, damageType, hitter, modType = 0, world = undefined) {
+	// Actor.cpp:4318–4331 scales the local `damage` in place per modType;
+	// we mirror that with a local (biome noParameterAssign).
+	let dmg = damage;
+	// Actor.cpp:4299: `if (internalFlags & IF_REALLYDIED) return 0;`
+	if (target.dead) return 0;
+
+	switch (modType) {
+		case 0: // MOD_ADDITIVE (:4322)
+			break;
+		case 1: // MOD_ABSOLUTE (:4326): damage = GetBase(IE_HITPOINTS) - damage
+			dmg = (target.hp ?? 0) - dmg;
+			break;
+		case 2: // MOD_PERCENT (:4329): damage = GetStat(IE_MAXHITPOINTS)*damage/100
+			dmg = Math.floor(((target.hpMax ?? target.hp ?? 0) * dmg) / 100);
+			break;
+		default:
+			// Actor.cpp:4332: Log(ERROR, "Invalid modtype") + return 0.
+			logOnce(`modtype-${modType}`, "Actor", `invalid modType ${modType} — Actor.cpp:4332`);
+			return 0;
+	}
+
+	// Actor.cpp:4432–4434: mark LastHitter (only when empty, GemRB's
+	// "repeating damage effects" guard).
+	const hitterId = hitter?.globalId ?? 0;
+	if (hitterId && !target.lastHitter) target.lastHitter = hitterId;
+
+	// :4500–4501 triggers.
+	const registry = world?.scriptRegistry;
+	const tookId = triggerIdByName(registry, "TookDamage");
+	if (tookId !== undefined) target.addTrigger?.(tookId, dmg);
+	const hitById = triggerIdByName(registry, "HitBy");
+	if (hitById !== undefined) target.addTrigger?.(hitById, target.lastHitter ?? 0, damageType);
+	target.lastHitByType = damageType; // HitBy predicate input (script-triggers.js:144)
+
+	// Actor.cpp:4497 `if (damage == 0) return 0` precedes the HP write.
+	if (dmg === 0) return 0;
+
+	// Actor.cpp:4572. GemRB logs the damage line right around the HP write
+	// (Actor.cpp:4604 `Log(COMBAT, "Actor", "{} {} damage taken.", …)`).
+	const hpBefore = target.hp ?? 0;
+	target.hp = hpBefore - dmg;
+	mainLogger.combat(
+		"Actor",
+		"{} takes {} damage (type {}){} — HP {} → {}",
+		describeActor(target),
+		dmg,
+		damageType,
+		hitter ? ` from ${describeActor(hitter)}` : "",
+		hpBefore,
+		target.hp,
+	);
+	if (target.hp <= 0) die(target);
+	return dmg;
+}
+
+/**
+ * Scriptable::CastSpellEnd port (Scriptable.cpp:1021–1090):
+ * - stance + completion sound (animation/audio subsystems, not modeled);
+ * - SendTriggerToAll SpellCast/SpellCastPriest/SpellCastInnate keyed on
+ *   SpellType (:1029–1042); the area script is skipped (area script
+ *   scheduler unported — documented);
+ * - objects.LastTargetPos re-lookup replaced by the stored cast target:
+ *   GemRB looks up whoever occupies LastTargetPos at fire time (:1070–1083),
+ *   which is the preset target we resolved when the cast started;
+ * - target->AddTrigger(trigger_spellcastonme, caster, spellID) and
+ *   objects.LastSpellOnMe = spellID (:1087–1090);
+ * - the effect block lands on the target via applySpellEffects — the
+ *   projectile-less Interface::ApplySpell route (Interface.cpp:3648), the
+ *   documented deviation from GemRB's CreateProjectile→impact ordering.
+ */
+export function castSpellEnd(caster, cast, world) {
+	const spell = cast.spell;
+	const spellID = spellResRefToNumber(cast.resRef) ?? 0;
+	const registry = world.scriptRegistry;
+	mainLogger.combat(
+		"Spell",
+		"{} finishes casting {} (#{}) on {}",
+		describeActor(caster),
+		cast.resRef,
+		spellID,
+		cast.target ? describeActor(cast.target) : "no target",
+	);
+	// Scriptable.cpp:1029–1042: SpellType 1 → trigger_spellcast, 2 →
+	// trigger_spellcastpriest, default (innate, SPIN spells included) →
+	// trigger_spellcastinnate.
+	const triggerName =
+		spell.spellType === 1
+			? "SpellCast"
+			: spell.spellType === 2
+				? "SpellCastPriest"
+				: "SpellCastInnate";
+	const castId = triggerIdByName(registry, triggerName);
+	const map = caster.map ?? world.maps?.find((m) => m.actors?.includes(caster));
+	if (castId !== undefined && map) {
+		for (const listener of map.actors) {
+			// GemRB's SendTriggerToAll reaches area scripts too (unported);
+			// the caster's own spell triggers fire through its own script
+			// state the same way combat records work.
+			listener.addTrigger?.(castId, caster.globalId, spellID);
+		}
+	}
+	if (cast.target) {
+		const onMeId = triggerIdByName(registry, "SpellCastOnMe");
+		if (onMeId !== undefined) cast.target.addTrigger?.(onMeId, caster.globalId, spellID);
+		cast.target.lastSpellOnMe = spellID; // Scriptable.cpp:1090 objects.LastSpellOnMe
+		applySpellEffects(caster, spell, cast.headerIndex, cast.level, cast.target, world);
+	}
+	// ResetCastingState (Scriptable.cpp:1190): clears SpellResRef +
+	// casting glow; the JS analog owner.currentSpell is cleared by the
+	// caller. The glow FX is animation state (not modeled).
+}
+
+/**
+ * Spell::GetEffectBlock + EffectQueue::AddAllEffects/ApplyEffect port.
+ * GemRB stamps each effect with CasterID/CasterLevel/SpellLevel/SourceFlags
+ * (Spell.cpp:240–242), forces SF_HOSTILE on Damage effects on non-PST
+ * builds (Spell.cpp:234–236), sends FX_TARGET_SELF effects to the caster's
+ * selfqueue and everything else with the projectile to the hit target
+ * (Spell.cpp:265–278). With no projectile subsystem the preset target
+ * receives its effects here, once.
+ * @param {object} caster Scriptable caster
+ * @param {object} spell parsed SPL
+ * @param {number} headerIndex header chosen by getHeaderIndexFromLevel
+ * @param {number} level caster level (fx.CasterLevel)
+ * @param {object} target FX_TARGET_PRESET target
+ * @param {object} world sim world (rng + scriptRegistry)
+ */
+export function applySpellEffects(caster, spell, headerIndex, level, target, world) {
+	const header = spell.extHeaders?.[headerIndex];
+	if (!header) return;
+	// EffectQueue.cpp:657: `ieDword randomValue = core->Roll(1, 100, -1)` —
+	// ONE shared 0..99 roll for the whole queue, consumed even when every
+	// effect covers the full probability window (RNG-stream parity).
+	const randomValue = roll(world.rng, 1, 100, -1);
+	for (const raw of header.effects) {
+		applyEffect(caster, spell, raw, level, target, randomValue, world);
+	}
+}
+
+/**
+ * One EffectQueue::ApplyEffect pass (first_apply, :1127–1260). GemRB's gate
+ * order: SF_HOSTILE/AttackedBy (:1163–1166) → NeedPrepare timing switch
+ * (:1195) → opcode dispatch — but CheckResistances (probability, dice, MR,
+ * saves) is a static run called ahead of the timing check for the first
+ * application (AddAllEffects → ApplyEffect → `if (res != FX_NOT_APPLIED)
+ * ...` path through :1141–1160). We follow the same order so the dice/RNG
+ * consumption lines up with GemRB.
+ */
+function applyEffect(caster, spell, raw, level, target, randomValue, world) {
+	const fx = { ...raw };
+
+	// Spell.cpp:240–242 (CasterID/CasterLevel/SpellLevel; SourceFlags).
+	fx.casterLevel = level;
+	fx.spellLevel = spell.spellLevel;
+	fx.sourceFlags = spell.flags;
+	// Spell.cpp:234–236: the Damage opcode always carries SF_HOSTILE on BG2
+	// (pstFriendly is false on this build).
+	if (fx.opcode === OPCODE_DAMAGE) fx.sourceFlags |= SF_HOSTILE;
+
+	// Spell.cpp:262–264: FX_TARGET_UNKNOWN → PRESET.
+	if (fx.target === FX_TARGET.UNKNOWN) fx.target = FX_TARGET.PRESET;
+	// Spell.cpp:265–271: self-target effects skip the projectile and hit the
+	// caster immediately; all other resolvable types route to the preset
+	// target (the queue-based target fan-out needs the fxqueue, unported).
+	const fxTarget = fx.target === FX_TARGET.SELF ? caster : target;
+
+	// EffectQueue.cpp:737 CheckProbability: the shared queue roll must land
+	// inside [ProbabilityRangeMin, ProbabilityRangeMax], or GemRB skips.
+	if (randomValue < fx.probabilityRangeMin || randomValue > fx.probabilityRangeMax) return;
+
+	// EffectQueue.cpp:690–720 CheckLevel (EFFECT_DICED; Damage is one):
+	// `if (fx->IsVariable) DiceThrown += CasterLevel;` then Parameter1 =
+	// DICE_ROLL(Parameter1), DICE_ROLL(a) = core->Roll(DiceThrown,
+	// DiceSides, a) (EffectQueue.h:80). DiceThrown 0 consumes no RNG
+	// (core->Roll(0,...) draws nothing), so fixed damage stays fixed.
+	if (fx.opcode === OPCODE_DAMAGE) {
+		const diceThrown = fx.diceThrown + (fx.isVariable ? level : 0);
+		fx.parameter1 = roll(world.rng, diceThrown, fx.diceSides, fx.parameter1);
+	}
+
+	// EffectQueue.cpp:746–762 CheckOpcodeImmunity consults the target's
+	// fxqueue — no persistence layer in this build, so nothing can carry an
+	// immunity; GemRB would return false (not immune).
+	// CheckMagicResistance: only FX_CAN_RESIST_CAN_DISPEL rolls MR; MR reads
+	// 0 on the unported stat system and GemRB returns "not resisted" before
+	// any roll (`if (!MR) return false`).
+	if (
+		fx.resistance === FX_RESISTANCE.CAN_RESIST_CAN_DISPEL &&
+		(target.magicResistance ?? 0) === 0
+	) {
+		// apply (GemRB: not resisted, no RNG)
+	}
+
+	// CheckSaves: needs d20 save stats; unported → the effect applies
+	// un-resisted (worst case for the target). Logged once so the deviation
+	// is visible in a run.
+	if (fx.savingThrowType !== 0) {
+		logOnce(
+			"saves",
+			"EffectQueue",
+			`saving throws not modeled (stat system pending); type-${fx.savingThrowType} effect applied un-resisted — EffectQueue.cpp CheckSaves`,
+		);
+	}
+
+	// EffectQueue.cpp:1163–1166: SF_HOSTILE effects make the victim hostile
+	// toward the caster (Actor::AttackedBy) before the opcode runs.
+	if (fx.sourceFlags & SF_HOSTILE && fxTarget !== caster) {
+		attackedBy(fxTarget, caster, world);
+	}
+
+	// EffectQueue.cpp:1195–1215 NeedPrepare timing switch. This port applies
+	// the immediate ("apply now") modes and drops delayed/persistent ones —
+	// the target has no fxqueue to hold them (GemRB would re-apply over the
+	// duration; documented subsystem, not a silent stub: the drop is logged
+	// once per mode).
+	switch (fx.timingMode) {
+		case FX_DURATION.INSTANT_LIMITED: // :1197 (duration already resolved ≤ now)
+		case FX_DURATION.INSTANT_PERMANENT: // :1201
+		case FX_DURATION.INSTANT_WHILE_EQUIPPED: // :1204
+		case FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES: // :1207
+		case FX_DURATION.INSTANT_LIMITED_TICKS: // :1210
+			break;
+		default:
+			logOnce(
+				`timing-${fx.timingMode}`,
+				"EffectQueue",
+				`timing mode ${fx.timingMode} needs fxqueue persistence (unported); effect dropped — EffectQueue.cpp:1195`,
+			);
+			return;
+	}
+
+	// EffectQueue.cpp:1228–1233: `globals.Opcodes[fx->Opcode]` dispatch, and
+	// `if (!ed) return res(FX_ABORT)` for unknown opcodes — GemRB aborts the
+	// rest of the queue. Unported opcodes here are skipped individually
+	// (GemRB would have applied them) and logged once per opcode so nothing
+	// vanishes silently.
+	const handler = OPCODE_HANDLERS[fx.opcode];
+	if (!handler) {
+		logOnce(
+			`opcode-${fx.opcode}`,
+			"EffectQueue",
+			`opcode ${fx.opcode} unported; effect skipped (GemRB applies it via its opcode table) — EffectQueue.cpp:1228`,
+		);
+		return;
+	}
+	handler(fx, caster, fxTarget, world);
+	mainLogger.debug(
+		"EffectQueue",
+		"op {} (p1={} p2={}) applied to {} by {}",
+		fx.opcode,
+		fx.parameter1,
+		fx.parameter2,
+		describeActor(fxTarget),
+		describeActor(caster),
+	);
+}
+
+/**
+ * The SpellCore action body (GSUtils.cpp:2236–2403), parameterized by the
+ * SC_* flags its wrappers pass (Actions.cpp:2689/2721/2745):
+ *
+ * - Spell:            SC_NO_DEAD|SC_RANGE_CHECK|SC_DEPLETE|SC_AURA_CHECK
+ * - ForceSpell:       SC_NOINTERRUPT|SC_SETLEVEL  (no range check!)
+ * - ReallyForceSpell: SC_NOINTERRUPT|SC_SETLEVEL|SC_INSTANT
+ *
+ * The two Force variants are registered by script-actions.js; casts with
+ * unported flags (range/deplete/aura) are refused here instead of faked.
+ *
+ * State lives on owner.currentSpell — the JS analog of the Caster's
+ * SpellResRef + CurrentActionState. GemRB runs one pass per scheduler tick
+ * (Scriptable::processActions): first pass resolves the spell and starts the
+ * cast, later passes decrement the countdown and fire when it reads zero.
+ */
+export function spellCoreAction(flags) {
+	const unportedFlags = SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK;
+	if (flags & unportedFlags) {
+		// No range/LOS, spellbook depletion, or aura-check arm yet; the
+		// "Spell" wrapper is intentionally unregistered until they land.
+		throw new Error(`spellCoreAction: unported SC flags 0x${(flags & unportedFlags).toString(16)}`);
+	}
+	return ({ action, owner, world }) => {
+		const cast = owner.currentSpell;
+		if (!cast) {
+			// GSUtils.cpp:2246–2262 ResolveSpellName: ResRef form
+			// (ForceSpellRES; int0 = level) or number form (int0 = spell
+			// number; int1 = level under SC_SETLEVEL — SpellCore.cpp:2271–
+			// 2281). Spell number → 3-digit suffixed ResRef
+			// (GSUtils.cpp:151–165); an invalid number releases the action.
+			const level = flags & SC.SETLEVEL ? (action.str0 ? action.int0 : action.int1) : 0;
+			const resRef = action.str0 ? action.str0.toUpperCase() : spellNumberToResRef(action.int0);
+			if (!resRef) return "done";
+			// GSUtils.cpp:2290–2294 GetStoredActorFromObject: a null target
+			// releases the action (plus SetStance(IE_ANI_READY), unported).
+			// ForceSpell carries no SC_NO_DEAD, so dead targets remain legal.
+			const target = world.resolveObject?.(actionObjectOf(action), owner);
+			if (!target) return "done";
+			// GemRB's gamedata->GetSpell blocks synchronously; the scheduler
+			// is async (area-boot.js precedent), so the cast holds in a
+			// "loading" phase while the SPL resource resolves. A hot-cache
+			// peek starts the cast on the same pass.
+			const loader = world.spellLoader;
+			const cached = loader?.peek?.(resRef);
+			if (cached !== undefined && cached !== null) {
+				owner.currentSpell = makeCast(resRef, level, target, cached);
+				return continueCast(owner, world, flags);
+			}
+			if (!loader) return "done"; // no resource backend → Exists false
+			const placeholder = { pending: true, resRef, level, target };
+			owner.currentSpell = placeholder;
+			loader
+				.load(resRef)
+				.then((spell) => {
+					placeholder.loaded = spell ?? null;
+					placeholder.settled = true;
+				})
+				.catch(() => {
+					placeholder.loaded = null;
+					placeholder.settled = true;
+				});
+			return undefined; // first pass only starts the load
+		}
+
+		if (cast.pending) {
+			if (!cast.settled) return undefined; // resource still resolving
+			if (!cast.loaded?.extHeaders?.length) {
+				// Exists false / unparseable → ReleaseCurrentAction.
+				owner.currentSpell = null;
+				return "done";
+			}
+			owner.currentSpell = makeCast(cast.resRef, cast.level, cast.target, cast.loaded);
+			return continueCast(owner, world, flags);
+		}
+
+		// GSUtils.cpp:2386–2394: `duration = CurrentActionState--`; hold the
+		// action while the countdown reads > 0, fire when it reads 0.
+		const duration = cast.state;
+		cast.state = duration - 1;
+		if (duration > 0) return undefined;
+		mainLogger.debug(
+			"Spell",
+			"{} cast timer elapsed ({} → fire)",
+			describeActor(owner),
+			cast.resRef,
+		);
+		castSpellEnd(owner, cast, world);
+		owner.currentSpell = null;
+		return "done";
+	};
+}
+
+function makeCast(resRef, level, target, spell) {
+	return { resRef, level, target, spell, headerIndex: -1, state: -1, pending: false };
+}
+
+/**
+ * The "spell is available, start the cast" arm (Scriptable::CastSpell,
+ * Scriptable.cpp:1301–1340). Returns the action's verdict for this pass.
+ */
+function continueCast(owner, world, flags) {
+	const cast = owner.currentSpell;
+	// Scriptable.cpp:1311 HandleCastingStance — deplete only (never set by
+	// the registered wrappers): aborts without a spellbook (Actor.cpp:4203).
+	if (handleCastingStance(owner, Boolean(flags & SC.DEPLETE))) {
+		owner.currentSpell = null;
+		return "done";
+	}
+	// Scriptable.cpp:1315 AuraCooldown is skipped by GemRB itself: every
+	// registered wrapper passes SC_NOINTERRUPT (`!instant && !noInterrupt`
+	// never holds).
+	if (!canCast(owner, cast.spell, world)) {
+		owner.currentSpell = null;
+		return "done";
+	}
+	// Scriptable.cpp:1332 LastSpellTarget = target->GetGlobalID().
+	owner.lastSpellTarget = cast.target.globalId;
+	// Scriptable.cpp:1346–1390 SpellCast. The `if (!level) level =
+	// actor->GetCasterLevel(...)` fallback needs the class stat system
+	// (unported → stays 0); the brawl spells are single-header so header 0
+	// is correct for level 0 and for the SC_SETLEVEL values on disc.
+	cast.headerIndex = getHeaderIndexFromLevel(cast.spell.extHeaders, cast.level, cast.spell.flags);
+	const header = cast.spell.extHeaders[cast.headerIndex];
+	const duration = spellCastingTicks(header, Boolean(flags & SC.INSTANT));
+	// Gameplay event: visible at MESSAGE level. GemRB shows this via the
+	// casting animation/sound (unmodeled), the console line is the port's
+	// debug-logger affordance.
+	mainLogger.message(
+		"Spell",
+		"{} begins casting {} → {} ({} ticks, header {})",
+		describeActor(owner),
+		cast.resRef,
+		describeActor(cast.target),
+		duration,
+		cast.headerIndex,
+	);
+	if (duration > 0) {
+		// GSUtils.cpp:2367–2371: CurrentActionState = duration; action holds.
+		cast.state = duration;
+		return undefined;
+	}
+	// duration 0 → CastSpellEnd on this same pass (GSUtils.cpp:2373–2377,
+	// the instant/CastingTime-0 arm).
+	castSpellEnd(owner, cast, world);
+	owner.currentSpell = null;
+	return "done";
+}
+
+function actionObjectOf(action) {
+	if (!action?.objects) return null;
+	for (const object of action.objects) if (object != null) return object;
+	return null;
+}
+
+/**
+ * Build a scheduler-backed spell loader for ForceSpell. GemRB resolves
+ * spells through a synchronous Gamedata cache; the ResourceScheduler is
+ * async, so `load` resolves once per ResRef (cache hit after that) and
+ * `peek` exposes the cache for same-pass starts. A load failure returns
+ * null, mirroring GemRB's gamedata->Exists → ReleaseCurrentAction path
+ * (GSUtils.cpp:2254–2260).
+ * @param {{ getBytes: (ref: string, type: number) => Promise<Uint8Array|null> }} scheduler
+ * @param {Record<string, number>} typeByExt TYPE_BY_EXT from @grb/core
+ * @returns {{ load: (ref: string) => Promise<object|null>, peek: (ref: string) => object|null|undefined }}
+ */
+export function createSpellLoader(scheduler, typeByExt) {
+	const cache = new Map();
+	const load = async (resRef) => {
+		const key = resRef.toUpperCase();
+		if (cache.has(key)) return cache.get(key);
+		let entry = null;
+		try {
+			const bytes = await scheduler.getBytes(key, typeByExt.spl);
+			if (bytes) entry = parseSpl({ name: key, bytes });
+		} catch (err) {
+			// Missing/unparseable spell: GemRB's GetSpell logs and returns null.
+			mainLogger.warning("Resources", "spell {} could not be loaded: {}", key, err.message);
+			entry = null;
+		}
+		mainLogger.debug(
+			"Resources",
+			"spell {} loaded ({} ext headers)",
+			key,
+			entry?.extHeaders?.length ?? 0,
+		);
+		cache.set(key, entry);
+		return entry;
+	};
+	return {
+		load,
+		peek: (resRef) => cache.get(resRef.toUpperCase()),
+		exists: async (resRef) => (await load(resRef)) !== null,
+	};
+}

@@ -17,12 +17,18 @@ export {
 	TRIGGER_COUNTDOWN,
 	TYPE,
 } from "./constants.js";
+export { describeActor } from "./debug-label.js";
 export { Game } from "./game.js";
 export { AreaMap } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
 export { createRng, roll } from "./rng.js";
-export { bindActionIds, registerAction, registerCoreActions } from "./script-actions.js";
+export {
+	actionNameById,
+	bindActionIds,
+	registerAction,
+	registerCoreActions,
+} from "./script-actions.js";
 export { buildScriptRegistry } from "./script-registry.js";
 export {
 	blockFires,
@@ -34,5 +40,23 @@ export {
 export { bindTriggerIds, registerCoreTriggers, registerTrigger } from "./script-triggers.js";
 export { Scriptable } from "./scriptable.js";
 export { circleOffsets, Searchmap } from "./searchmap.js";
+export {
+	applySpellEffects,
+	attackedBy,
+	canCast,
+	castSpellEnd,
+	createSpellLoader,
+	damageActor,
+	FX_DURATION,
+	FX_RESISTANCE,
+	FX_TARGET,
+	getHeaderIndexFromLevel,
+	handleCastingStance,
+	OPCODE_DAMAGE,
+	ROUND_SIZE_TICKS,
+	SC,
+	spellCastingTicks,
+	spellCoreAction,
+} from "./spells.js";
 export { DEFAULT_TICKS_PER_SEC, GlobalTimer, getHour, timeStruct } from "./time.js";
 export { World } from "./world.js";

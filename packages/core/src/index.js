@@ -48,6 +48,14 @@ export {
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 } from "./formats/searchmap.js";
+export {
+	parseSpl,
+	SPL_EFFECT_V1_SIZE,
+	SPL_EXT_HEADER_SIZE,
+	SPL_HEADER_SIZE,
+	spellNumberToResRef,
+	spellResRefToNumber,
+} from "./formats/spl.js";
 export { parse2da, queryRow } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk } from "./formats/tlk.js";
@@ -63,6 +71,7 @@ export {
 	Wed,
 	WedOverlay,
 } from "./formats/wed.js";
+export { createLogger, LOG_LEVEL, logFormat, mainLogger, parseLogLevel } from "./logging.js";
 export { RgbaCanvas } from "./render/canvas.js";
 export { DirectorySource } from "./resources/directory-source.js";
 export { createGameSources } from "./resources/game-sources.js";

@@ -5,8 +5,16 @@
 // window instead of playing the bump animation.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { LOG_LEVEL, mainLogger } from "@grb/core";
+
 import { STATE_CANTMOVE } from "./constants.js";
+import { describeActor } from "./debug-label.js";
 import { findPath, scaleDeltas } from "./pathfinder.js";
+
+/** doStep runs per actor per tick; gate the label work behind the level. */
+function mvdbg(fmt, ...args) {
+	if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) mainLogger.debug("Movable", fmt, ...args);
+}
 
 /** IE flags (Scriptable.h); in BG2 rate-mode walking speed is unaffected by
  * IF_RUNNING (Movable.cpp:319 takes walkScale from GetSpeed only) — it only
@@ -79,6 +87,12 @@ export class Movable {
 			// pathfinding needs the nav grid (movement spec §4); GemRB walks
 			// freely in gridless areas — not modeled yet.
 			this.pathAbandoned = true;
+			mvdbg(
+				"{} walkTo({},{}) abandoned: no searchmap (nav grid unported)",
+				describeActor(this.actor),
+				dest.x,
+				dest.y,
+			);
 			return false;
 		}
 		const goalDistanceCells = Math.round(goalDistancePx / PX_PER_FOOT_Y);
@@ -90,6 +104,12 @@ export class Movable {
 		if (!path) {
 			this.pathAbandoned = true;
 			this.clearPath();
+			mvdbg(
+				"{} walkTo({},{}) → no path found, path dropped",
+				describeActor(this.actor),
+				dest.x,
+				dest.y,
+			);
 			return false;
 		}
 		this.pathAbandoned = false;
@@ -98,12 +118,29 @@ export class Movable {
 		this.destination = dest;
 		this.requestedGoalDistance = goalDistancePx;
 		this.inMove = true;
+		mvdbg(
+			"{} walkTo({},{}) → {} path legs (goal within {} px)",
+			describeActor(this.actor),
+			dest.x,
+			dest.y,
+			path.length,
+			goalDistancePx,
+		);
 		return true;
 	}
 
 	/** GemRB Stop(): clears path and destination (ResetDestination) — a
 	 * cancelled walk must not be resurrected by the retry window. */
-	stop() {
+	stop(reason = "stopped") {
+		if (this.destination) {
+			mvdbg(
+				"{} walk to ({},{}) {}",
+				describeActor(this.actor),
+				this.destination.x,
+				this.destination.y,
+				reason,
+			);
+		}
 		this.clearPath();
 		this.inMove = false;
 		this.destination = null;
@@ -158,6 +195,12 @@ export class Movable {
 		if (dx === 0 && dy === 0) {
 			this.clearPath();
 			this.pathAbandoned = true;
+			mvdbg(
+				"{} stalled short of ({},{}) (zero step), path dropped",
+				describeActor(a),
+				step.x,
+				step.y,
+			);
 			return;
 		}
 
@@ -169,6 +212,13 @@ export class Movable {
 			if (!this.bumpAway(this.blockedBy)) {
 				this.clearPath();
 				this.pathAbandoned = true;
+				mvdbg(
+					"{} blocked by {} — bump failed, path dropped",
+					describeActor(a),
+					describeActor(this.blockedBy),
+				);
+			} else {
+				mvdbg("{} blocked by {} — nudged aside", describeActor(a), describeActor(this.blockedBy));
 			}
 			return;
 		}
@@ -176,6 +226,14 @@ export class Movable {
 			this.clearPath();
 			this.pathAbandoned = true;
 			this.inMove = false;
+			mvdbg(
+				"{} walked into wall at ({},{}) — walk to ({},{}) dropped",
+				describeActor(a),
+				exactX,
+				exactY,
+				this.destination?.x,
+				this.destination?.y,
+			);
 			return;
 		}
 
@@ -192,7 +250,7 @@ export class Movable {
 			if (d > this.requestedGoalDistance) {
 				this.walkTo(this.destination, this.requestedGoalDistance);
 			} else {
-				this.stop();
+				this.stop("arrived");
 			}
 		}
 	}

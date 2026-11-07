@@ -10,13 +10,23 @@
 // default — GemRB GameScript::AddScripts order), so area overrides win.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parseAre, parseAreEntities, parseBcs, parseCre, parseItm, TYPE_BY_EXT } from "@grb/core";
+import {
+	LOG_LEVEL,
+	mainLogger,
+	parseAre,
+	parseAreEntities,
+	parseBcs,
+	parseCre,
+	parseItm,
+	TYPE_BY_EXT,
+} from "@grb/core";
 
 import { TYPE } from "./constants.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { CompiledScript } from "./script-runner.js";
 import { Scriptable } from "./scriptable.js";
+import { createSpellLoader } from "./spells.js";
 
 /** ARE ACTR slot name → position in the CRE script list (0x248). */
 const CRE_INDEX_BY_SLOT = { override: 0, class: 1, race: 2, general: 3, default: 4 };
@@ -41,7 +51,17 @@ function isRealResRef(ref) {
  * @returns {Promise<{ map: AreaMap, header: object, entities: object }>}
  */
 export async function bootArea({ scheduler, game, areaResRef, searchmap = null, log = () => {} }) {
+	// Console sink (debug logger) + the caller's UI callback in one call;
+	// failures default to WARNING, progress lines to MESSAGE.
+	const emit = (msg, level = LOG_LEVEL.WARNING) => {
+		log(msg);
+		mainLogger.log(level, "Area", "{}", msg);
+	};
 	const name = areaResRef.toUpperCase();
+	// ForceSpell/ReallyForceSpell resolve SPLs through the scheduler — the
+	// ported stand-in for GemRB's gamedata->GetSpell (the scheduler is async;
+	// casts hold in a "loading" phase, see spells.js).
+	game.spellLoader ??= createSpellLoader(scheduler, TYPE_BY_EXT);
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) throw new Error(`${name}: ARE not found in this install`);
 	const header = parseAre({ name, bytes: areBytes });
@@ -62,7 +82,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			if (parsed.blocks.length > 0) compiled = new CompiledScript(parsed);
 		} catch (err) {
 			// a dangling script ref is inert (GemRB logs "not found" and moves on)
-			log(`script ${key} not loaded: ${err.message}`);
+			emit(`script ${key} not loaded: ${err.message}`, LOG_LEVEL.WARNING);
 		}
 		cache.set(key, compiled);
 		return compiled;
@@ -83,7 +103,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// resolved once WED area-link polygons are ported.
 	for (const e of entities.entrances ?? [])
 		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
-	log(`entrances: ${map.entrances.length}`);
+	emit(`entrances: ${map.entrances.length}`, LOG_LEVEL.MESSAGE);
 
 	// Rest of the area data mounts on the map like GemRB's AddMap. Ground
 	// items (entities.items) stay unmounted: GemRB turns them into ITEM
@@ -104,8 +124,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	}
 	for (const c of entities.containers ?? []) map.containers.push(c);
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);
-	log(
+	emit(
 		`infoPoints ${map.infoPoints.length} containers ${map.containers.length} spawns ${map.spawnPoints.length}`,
+		LOG_LEVEL.MESSAGE,
 	);
 
 	let scripted = 0;
@@ -121,14 +142,17 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 				if (!creSource || creSource.length === 0) creSource = null;
 			} catch {
 				// GemRB: CRE not found → the ARE entry gets no actor; log + skip.
-				log(`cre ${entry.creResRef} not found for ${entry.name}`);
+				emit(`cre ${entry.creResRef} not found for ${entry.name}`, LOG_LEVEL.WARNING);
 			}
 		}
 		if (creSource) {
 			try {
 				cre = parseCre({ name: entry.creResRef || entry.name, bytes: creSource });
 			} catch (err) {
-				log(`cre ${entry.creResRef || entry.name} failed to parse: ${err.message}`);
+				emit(
+					`cre ${entry.creResRef || entry.name} failed to parse: ${err.message}`,
+					LOG_LEVEL.WARNING,
+				);
 			}
 		}
 
@@ -156,7 +180,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// BG2 slot order, cre_v1.txt); its first ITM ability is the
 			// weapon ability per iesdp, regardless of the ability's own
 			// type field. Missing/unparsable ⇒ bare fists (combat.FIST).
-			actor.weapon = await loadWeapon(scheduler, cre, log);
+			actor.weapon = await loadWeapon(scheduler, cre, (msg) => emit(msg, LOG_LEVEL.WARNING));
 			// dialog.tlk key for the nameplate ("Air Mephit"); GemRB's
 			// Actor keeps this strref for its name display.
 			actor.longNameStrRef = cre.longStrRef;
@@ -181,6 +205,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		map.addActor(actor, game);
 	}
 
+	emit(
+		`${name} booted: ${map.actors.length} actors (${scripted} scripted), ${map.entrances.length} exits, ${map.infoPoints.length} regions`,
+		LOG_LEVEL.MESSAGE,
+	);
 	return { map, header, entities, scriptedActorCount: scripted };
 }
 

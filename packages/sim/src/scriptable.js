@@ -5,6 +5,7 @@
 // `update(owner, ctx) -> { fired?, done? }`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { LOG_LEVEL, mainLogger } from "@grb/core";
 import {
 	IDLE_TICKS_THRESHOLD,
 	IF_FORCEUPDATE,
@@ -15,6 +16,13 @@ import {
 	TRIGGER_COUNTDOWN,
 	TYPE,
 } from "./constants.js";
+import { describeActor } from "./debug-label.js";
+import { actionNameById } from "./script-actions.js";
+
+/** Verbose-mode gate: debug lines only build their args when DEBUG is on. */
+function dbg(owner, fmt, ...args) {
+	if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) mainLogger.debug(owner, fmt, ...args);
+}
 
 export class Scriptable {
 	/**
@@ -122,7 +130,16 @@ export class Scriptable {
 	 * opcode without the runner owning world state.
 	 */
 	queueActions(actions, world) {
-		for (const action of actions) this.actionQueue.push({ action, world });
+		for (const action of actions) {
+			this.actionQueue.push({ action, world });
+			dbg(
+				"Scripting",
+				"{} queued action {} (queue depth {})",
+				describeActor(this),
+				actionNameById(world?.scriptRegistry, action.id),
+				this.actionQueue.length,
+			);
+		}
 	}
 
 	/**
@@ -134,6 +151,14 @@ export class Scriptable {
 	addTrigger(id, param1 = 0, param2 = 0) {
 		this.triggers.push({ id, param1, param2 });
 		this.internalFlags |= IF_FORCEUPDATE;
+		dbg(
+			"Scripting",
+			"{} trigger #{} ({}, {}) stored, force-update set",
+			describeActor(this),
+			id,
+			param1,
+			param2,
+		);
 	}
 
 	/** Scriptable::ClearTriggers (Scriptable.cpp:629). Called after a fired
@@ -158,15 +183,48 @@ export class Scriptable {
 			// opcode the action keeps holding (fake/foreign owners included).
 			if (fn) this.currentAction.done = fn({ action, owner: this, world }) === "done";
 			// The opcode itself may drop the slot (Continue clears the queue).
-			if (this.currentAction?.done) this.currentAction = null;
+			if (this.currentAction?.done) {
+				dbg(
+					"Scripting",
+					"{} finished action {}",
+					describeActor(this),
+					actionNameById(world?.scriptRegistry, action.id),
+				);
+				this.currentAction = null;
+			}
 		}
 		while (!this.currentAction && this.actionQueue.length > 0) {
 			const entry = this.actionQueue.shift();
 			const fn = entry.world.scriptRegistry?.actionsById.get(entry.action.id);
-			if (!fn) continue; // unbindable opcode: no-op and advance (GemRB R_ERROR-ish)
+			if (!fn) {
+				// unbindable opcode: no-op and advance (GemRB R_ERROR-ish)
+				mainLogger.once(
+					`action-${entry.action.id}`,
+					LOG_LEVEL.WARNING,
+					"GameScript",
+					"no handler for action id {} (owner {}); action dropped",
+					entry.action.id,
+					describeActor(this),
+				);
+				continue;
+			}
+			dbg(
+				"Scripting",
+				"{} starts action {}",
+				describeActor(this),
+				actionNameById(entry.world.scriptRegistry, entry.action.id),
+			);
 			const res = fn({ action: entry.action, owner: this, world: entry.world });
 			this.currentAction = { ...entry, done: res === "done" };
-			if (this.currentAction.done) this.currentAction = null;
+			if (this.currentAction.done) {
+				dbg(
+					"Scripting",
+					"{} action {} completed same tick",
+					describeActor(this),
+					actionNameById(entry.world.scriptRegistry, entry.action.id),
+				);
+				this.currentAction = null;
+			}
 		}
 	}
 
@@ -202,6 +260,12 @@ export class Scriptable {
 		}
 		if (fired) {
 			this.triggerCountdown = TRIGGER_COUNTDOWN; // :265
+			dbg(
+				"Scripting",
+				"{} script pass FIRED ({} pending trigger(s) consumed)",
+				describeActor(this),
+				this.triggers.length,
+			);
 			// Scriptable.cpp:361: stored triggers are consumed by the pass that
 			// acted on them; a non-firing pass leaves them pending (this is what
 			// lets a Shout reach a staggered listener).

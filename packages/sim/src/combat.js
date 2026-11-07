@@ -13,7 +13,10 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { mainLogger } from "@grb/core";
+
 import { IF_REALLYDIED } from "./constants.js";
+import { describeActor } from "./debug-label.js";
 import { roll } from "./rng.js";
 
 /** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
@@ -37,6 +40,7 @@ export function die(target) {
 	target.movable?.stop();
 	target.currentTarget = null;
 	target.inCombat = false;
+	mainLogger.combat("Actor", "{} died", describeActor(target));
 }
 
 /**
@@ -51,13 +55,49 @@ export function attackRoll({ game, attacker, target }) {
 	const d20 = 1 + Math.floor(rng() * 20);
 	const natural = d20 === 20 || d20 === 1; // GemRB CombatRound.cpp overrides
 	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) + (weapon.thac0Bonus ?? 0);
-	if (!natural && d20 < thac0 - (target.ac ?? DEFAULT_AC)) return null;
-	if (natural && d20 === 1) return null;
+	const ac = target.ac ?? DEFAULT_AC;
+	if (!natural && d20 < thac0 - ac) {
+		mainLogger.combat(
+			"Combat",
+			"{} swings at {}: d20={} vs THAC0 {} (AC {}), miss",
+			describeActor(attacker),
+			describeActor(target),
+			d20,
+			thac0,
+			ac,
+		);
+		return null;
+	}
+	if (natural && d20 === 1) {
+		mainLogger.combat(
+			"Combat",
+			"{} critical miss (nat 1) on {}",
+			describeActor(attacker),
+			describeActor(target),
+		);
+		return null;
+	}
 	const damage = Math.max(
 		0,
 		roll(rng, weapon.diceThrown, weapon.diceSides, weapon.damageBonus ?? 0),
 	);
-	target.hp = Math.max(0, (target.hp ?? 0) - damage);
+	const hpBefore = target.hp ?? 0;
+	target.hp = Math.max(0, hpBefore - damage);
+	mainLogger.combat(
+		"Combat",
+		"{} hits {}: d20={} vs THAC0 {} (AC {}), {} damage ({}d{}+{}) — HP {} → {}",
+		describeActor(attacker),
+		describeActor(target),
+		d20,
+		thac0,
+		ac,
+		damage,
+		weapon.diceThrown,
+		weapon.diceSides,
+		weapon.damageBonus ?? 0,
+		hpBefore,
+		target.hp,
+	);
 	if (target.hp <= 0) die(target);
 	return { damage, weapon };
 }

@@ -7,8 +7,12 @@
 // no-ops (GemRB logs and skips).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { mainLogger } from "@grb/core";
+
 import { attackPass } from "./combat.js";
 import { IF_REALLYDIED, TYPE } from "./constants.js";
+import { describeActor } from "./debug-label.js";
+import { SC, spellCoreAction } from "./spells.js";
 
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
@@ -50,11 +54,32 @@ const TICKS_PER_SECOND = 10; // sim runs at 10 Hz (M2)
  * event is then simply never stored, matching GemRB's never-arriving
  * TriggerEntry when the opcode table is missing).
  */
-function triggerIdByName(registry, name) {
+export function triggerIdByName(registry, name) {
 	const fn = registry?.triggersByName?.get(name.toLowerCase());
 	if (!fn) return undefined;
 	for (const [id, f] of registry.triggersById ?? new Map()) if (f === fn) return id;
 	return undefined;
+}
+
+/**
+ * Debug aid: human name for a numeric action opcode. Aliases share one impl
+ * fn (e.g. ForceSpell/ReallyForceSpell), so we cache a fn→name map built
+ * from actionsByName and take the first name seen for the handler; unknown
+ * ids print as "#id".
+ */
+const nameMaps = new WeakMap();
+export function actionNameById(registry, id) {
+	if (!registry) return `#${id}`;
+	let entry = nameMaps.get(registry);
+	const source = registry.actionsByName ?? new Map();
+	if (!entry || entry.size !== source.size) {
+		const byFn = new Map();
+		for (const [name, fn] of source) if (!byFn.has(fn)) byFn.set(fn, name);
+		entry = { size: source.size, byFn };
+		nameMaps.set(registry, entry);
+	}
+	const name = entry.byFn.get(registry.actionsById.get(id));
+	return name ? `${name}#${id}` : `#${id}`;
 }
 
 // GemRB audible distance for BG2 (Core.cpp:188 WithinAudibleRange):
@@ -107,6 +132,7 @@ function broadcastShout(owner, world, shoutID, unlimitedRange) {
 	if (!map) return;
 	const heardId = triggerIdByName(world.scriptRegistry, "Heard");
 	const helpId = triggerIdByName(world.scriptRegistry, "Help");
+	let reached = 0;
 	for (const listener of map.actors) {
 		if (listener === owner) continue; // Map.cpp:1626 skip the shouter
 		if (!unlimitedRange && !withinAudibleRange(owner, listener)) continue; // :1632
@@ -119,7 +145,15 @@ function broadcastShout(owner, world, shoutID, unlimitedRange) {
 			listener.addTrigger?.(helpId, owner.globalId); // :1638
 			listener.lastHelp = owner.globalId; // :1639 objects.LastHelp
 		}
+		reached++;
 	}
+	mainLogger.debug(
+		"GameScript",
+		"{} shout({}) reached {} listener(s)",
+		describeActor(owner),
+		shoutID ?? "help",
+		reached,
+	);
 }
 
 export function registerCoreActions(registry) {
@@ -306,5 +340,15 @@ export function registerCoreActions(registry) {
 		});
 		return "done";
 	});
+	// Spell-casting wrappers of SpellCore (GSUtils.cpp:2236). Flags per
+	// Actions.cpp: ForceSpell (:2721) = SC_NOINTERRUPT|SC_SETLEVEL — no
+	// range check, no spellbook; ReallyForceSpell (:2745) adds SC_INSTANT.
+	// Both run the multi-pass state machine in spells.js.
+	registerAction(registry, "ForceSpell", spellCoreAction(SC.NOINTERRUPT | SC.SETLEVEL));
+	registerAction(
+		registry,
+		"ReallyForceSpell",
+		spellCoreAction(SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT),
+	);
 	return registry;
 }

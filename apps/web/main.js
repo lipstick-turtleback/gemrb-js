@@ -10,7 +10,15 @@
 // Bundled by esbuild: `npm run dev` (watch + live reload) or `npm run build:web`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView, createGameSources, extToType, parseTlk, TYPE_BY_EXT } from "@grb/core";
+import {
+	composeAreaView,
+	createGameSources,
+	extToType,
+	mainLogger,
+	parseLogLevel,
+	parseTlk,
+	TYPE_BY_EXT,
+} from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -42,6 +50,13 @@ let areaData = null; // last composeAreaView result (searchmap feeds the sim)
 /** @type {Sim|null} */
 let sim = null; // headless @grb/sim walk demo
 const camera = { scale: 1, tx: 0, ty: 0 };
+
+// Engine debug stream: `?grbLog=debug` (or =5) turns the walking/script/
+// spell/combat event lines on in the browser console; `grbLogger` is
+// exposed for runtime retuning from DevTools (grbLogger.setLevel("debug")).
+// Default stays at WARNING so clean runs stay quiet.
+mainLogger.setLevel(parseLogLevel(new URLSearchParams(location.search).get("grbLog")));
+globalThis.grbLogger = mainLogger;
 
 function status(msg, isError = false) {
 	statusEl.textContent = msg;
