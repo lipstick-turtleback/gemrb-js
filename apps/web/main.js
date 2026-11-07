@@ -14,6 +14,7 @@ import {
 	composeAreaView,
 	createGameSources,
 	extToType,
+	LOG_LEVEL,
 	mainLogger,
 	PATH_MAP_FLAGS,
 	parseBam,
@@ -126,6 +127,23 @@ const camera = { scale: 1, tx: 0, ty: 0 };
 mainLogger.setLevel(parseLogLevel(new URLSearchParams(location.search).get("grbLog")));
 globalThis.grbLogger = mainLogger;
 
+// #loglevel dropdown: runtime log filter. The logger is the source of
+// truth; the select is a projection of it and writes through on change.
+// ?grbLog= still wins at boot (the select syncs to whatever that produced).
+{
+	const levelSel = /** @type {HTMLSelectElement} */ (el("loglevel"));
+	levelSel.value = String(mainLogger.getLevel());
+	levelSel.addEventListener("change", () => {
+		mainLogger.setLevel(Number(levelSel.value));
+		mainLogger.message(
+			"Logger",
+			"log level → {} ({})",
+			levelSel.value,
+			levelSel.options[levelSel.selectedIndex]?.text ?? "?",
+		);
+	});
+}
+
 function status(msg, isError = false) {
 	statusEl.textContent = msg;
 	statusEl.classList.toggle("error", isError);
@@ -159,6 +177,7 @@ el("pick").addEventListener("click", async () => {
  * @param {string} [autoArea] area to render right away (URL mode)
  */
 async function boot(filesystem, label, autoArea) {
+	mainLogger.message("UI", "mounting game root: {}", label);
 	status(`Opening ${label}…`);
 	try {
 		const { scheduler, key } = await createGameSources(
@@ -235,6 +254,7 @@ areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value
 async function loadArea(name, enterVia) {
 	if (!game) return;
 	stopSim();
+	mainLogger.message("UI", "area switch → {} (via {})", name, enterVia ?? "dropdown");
 	// Sync the dropdown for ?area= auto-loads; bootArea reads areasEl.value.
 	areasEl.value = name;
 	status(`Rendering ${name}…`);
@@ -692,6 +712,7 @@ function spawnPixel(sm, { actors = [] } = {}) {
 function orderWalk(sx, sy) {
 	const wx = (sx - camera.tx) / camera.scale;
 	const wy = (sy - camera.ty) / camera.scale;
+	mainLogger.message("UI", "walk order → ({}, {})", Math.round(wx), Math.round(wy));
 	if (!sim) {
 		// boot still streaming ARE/CRE/BCS — hold the order until the world is up
 		pendingWalk = { sx, sy };
@@ -743,6 +764,13 @@ function attachActorSprites(actors) {
 		loadActorSprite(a)
 			.then((s) => actorSprites.set(a, s))
 			.catch((err) => {
+				mainLogger.error(
+					"Sprite",
+					"actor {} (cre {}) sprite load threw: {}",
+					a.scriptName || a.name || `#${a.globalId ?? "?"}`,
+					a.creResRef || "?",
+					err.message,
+				);
 				pushMessage(`sprite ${a.creResRef || a.longNameStrRef}: ${err.message}`);
 				actorSprites.set(a, null);
 			});
@@ -750,13 +778,45 @@ function attachActorSprites(actors) {
 }
 
 async function loadActorSprite(actor) {
+	const who = () => actor.scriptName || actor.name || `#${actor.globalId ?? "?"}`;
 	const body = await resolveActorBody(game.scheduler, actor);
-	if (!body) return null;
+	if (!body) {
+		mainLogger.once(
+			`sprite-nobody:${actor.animId ?? actor.creResRef ?? "?"}`,
+			LOG_LEVEL.WARNING,
+			"Sprite",
+			"{}: no body animation (animId {}, creResRef {}) — stays a dot",
+			who(),
+			actor.animId ?? "?",
+			actor.creResRef || "(none)",
+		);
+		return null;
+	}
 	const bytes = await game.scheduler.getBytes(body.resRef, TYPE_BY_EXT.bam).catch(() => null);
-	if (!bytes) return null;
+	if (!bytes) {
+		mainLogger.once(
+			`sprite-nobam:${body.resRef}`,
+			LOG_LEVEL.WARNING,
+			"Sprite",
+			"{}: body {} — BAM not found in install — stays a dot",
+			who(),
+			body.resRef,
+		);
+		return null;
+	}
 	const bam = await parseBam({ name: body.resRef, bytes }, { compression: webCompression });
 	const stand = stanceCycle(bam, false);
-	if (!stand) return null;
+	if (!stand) {
+		mainLogger.once(
+			`sprite-nostand:${body.resRef}`,
+			LOG_LEVEL.WARNING,
+			"Sprite",
+			"{}: body {} has no standing cycle — stays a dot",
+			who(),
+			body.resRef,
+		);
+		return null;
+	}
 	const walk = stanceCycle(bam, true) ?? stand;
 	/** @type {SpriteEntry} */
 	const entry = {
@@ -772,6 +832,14 @@ async function loadActorSprite(actor) {
 	// Eagerly decode one stand cycle so the first draw has frames immediately
 	// and the `__grbView.spriteFrames` probe has a stable value.
 	entry.frames = await decodeCycleFrames(entry, orientationCycle(bam, stand, actor.facing ?? 0));
+	mainLogger.debug(
+		"Sprite",
+		"{} → {} (stand cycle {}, {} frames decoded)",
+		who(),
+		body.resRef,
+		stand.firstFrame,
+		entry.frames?.length ?? 0,
+	);
 	return entry;
 }
 
@@ -798,6 +866,16 @@ function decodeCycleFrames(entry, cycle) {
 			} catch {
 				/* corrupt frame pointer — skip this frame, keep the cycle */
 			}
+		}
+		if (out.length < cycle.framesCount) {
+			mainLogger.debug(
+				"Sprite",
+				"{} cycle {} decoded {} of {} frames (placeholder/corrupt slots skipped)",
+				entry.resRef,
+				cycle.firstFrame,
+				out.length,
+				cycle.framesCount,
+			);
 		}
 		return out;
 	})();
@@ -1004,6 +1082,12 @@ view.addEventListener("mousemove", (e) => {
 // (AttackedBy/See → AttackReevaluate) answers back organically.
 function orderAttack(target) {
 	if (!sim?.pc || target === sim.pc) return;
+	mainLogger.message(
+		"UI",
+		"attack order → {} (#{})",
+		target.scriptName || target.name || "?",
+		target.globalId,
+	);
 	sim.pc.queueActions(
 		[
 			{
@@ -1137,6 +1221,14 @@ function toggleJournal(open = !journal.get().open) {
 // is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
 window.addEventListener("keydown", (e) => {
 	if (!sim) return;
+	if (!e.repeat) {
+		mainLogger.debug(
+			"UI",
+			"key {} (dialog {}",
+			e.key,
+			sim.game.activeDialog && !sim.game.activeDialog.ended ? "open" : "closed",
+		);
+	}
 	const active = sim.game.activeDialog;
 	if (active && !active.ended) {
 		e.preventDefault();
@@ -1215,15 +1307,28 @@ view.addEventListener("wheel", (e) => {
 }
 
 el("fit").addEventListener("click", fit);
-el("ents").addEventListener("change", draw);
-el("walk").addEventListener("change", () => (el("walk").checked ? startSim() : stopSim()));
-el("grid").addEventListener("change", draw);
+el("ents").addEventListener("change", () => {
+	mainLogger.debug("UI", "toggle entities = {}", el("ents").checked);
+	draw();
+});
+el("walk").addEventListener("change", () => {
+	mainLogger.message("UI", "walk sim = {} ({} engine ticks/sec)", el("walk").checked, 60);
+	el("walk").checked ? startSim() : stopSim();
+});
+el("grid").addEventListener("change", () => {
+	mainLogger.debug("UI", "toggle grid dots = {}", el("grid").checked);
+	draw();
+});
 el("follow").addEventListener("change", () => {
+	mainLogger.debug("UI", "toggle follow PC = {}", el("follow").checked);
 	// re-enable: snap the PC back to center once, then resume following
 	if (sim && el("follow").checked) followCamera(1000);
 });
 for (const g of ["portals", "actors", "enemies", "chests", "areas"]) {
-	el(`hl-${g}`).addEventListener("change", draw);
+	el(`hl-${g}`).addEventListener("change", () => {
+		mainLogger.debug("UI", "toggle highlight {} = {}", g, el(`hl-${g}`).checked);
+		draw();
+	});
 }
 view.addEventListener("dblclick", fit);
 window.addEventListener("resize", draw);

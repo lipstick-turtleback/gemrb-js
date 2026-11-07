@@ -26,6 +26,13 @@ mouse-resizable by edge handles, with per-window geometry persisted. Script
 `DisplayString*` actions route by GemRB's `DS_*` flags; `Scriptable.overHead`
 is engine state projected through the camera transform to DOM bubbles.
 
+Recent (diagnostics): the engine is a flight recorder — variable writes,
+area switches, dialog open/close, walk/attack orders, combat, world ticks,
+and every resource hit/miss/recovered-breakage are logged synchronously on
+GemRB's severity levels with an `[Owner]` taxonomy (`Logger.h:33–38`,
+`Logging.cpp:40`); the viewer's `#loglevel` dropdown (also `?grbLog=debug`
+or `grbLogger` in DevTools) filters the stream live.
+
 Recent (viewer): ARE/CRE actors draw their real body BAMs — animated at
 GemRB's 15 fps `Animation::NextFrame` clock (ported literally, pinned by
 tests) with idle/walk stance-block cycles per compass orientation — with TLK

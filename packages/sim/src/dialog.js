@@ -30,6 +30,7 @@ import {
 	mainLogger,
 } from "@grb/core";
 
+import { describeActor } from "./debug-label.js";
 import {
 	JOURNAL_SECTION_MAIN,
 	JOURNAL_SECTION_SOLVED,
@@ -352,6 +353,13 @@ export class DialogSession {
 	 */
 	async chooseOption(slot) {
 		if (this.ended) return { ended: true };
+		mainLogger.debug(
+			"Dialog",
+			"{} choose option {} (state {})",
+			this.resRef,
+			slot,
+			this.stateIndex,
+		);
 		const t = this.validTransitions[slot];
 		if (t === undefined) {
 			// GemRB DialogChoose: an invalid selection warns and ends the
@@ -475,11 +483,19 @@ export class DialogSession {
 		// SET) — our world derives the freeze from activeDialog === null),
 		// originalTargetID, TextArea teardown, and the selection-circle
 		// refresh (the renderer reads activeDialog directly).
+		if (this.ended) return; // repeat end() calls must not re-fire scripts or logs
 		this.speaker?.leftDialog?.();
 		this.target?.leftDialog?.();
 		this.stateIndex = null;
 		this.validTransitions = [];
 		if (this.game.activeDialog === this) this.game.activeDialog = null;
+		mainLogger.message(
+			"Dialog",
+			"{} ended ({} ↔ {})",
+			this.resRef,
+			this.speaker ? describeActor(this.speaker) : "none",
+			describeActor(this.target),
+		);
 	}
 
 	/**
@@ -529,7 +545,15 @@ export async function openDialog({ game, speaker, target, dialogRef = "", initia
 		return null;
 	}
 	const dlg = await game.dlgLoader?.load(resRef);
-	if (!dlg) return null;
+	if (!dlg) {
+		mainLogger.warning(
+			"Dialog",
+			"{}: dialog resource not found — conversation with {} aborted",
+			resRef,
+			describeActor(target),
+		);
+		return null;
+	}
 
 	const session = new DialogSession({ game, speaker, target, resRef, dlg });
 
@@ -550,6 +574,14 @@ export async function openDialog({ game, speaker, target, dialogRef = "", initia
 	}
 
 	game.activeDialog = session;
+	mainLogger.message(
+		"Dialog",
+		"{} started ({} ↔ {}) — state {}",
+		resRef,
+		speaker ? describeActor(speaker) : "none",
+		describeActor(target),
+		stateIndex,
+	);
 	session.setState(stateIndex);
 	await session.displayState();
 	return session;

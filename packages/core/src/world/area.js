@@ -11,6 +11,7 @@ import { parseAre, parseAreEntities } from "../formats/are.js";
 import { parseSearchmap } from "../formats/searchmap.js";
 import { parseTis } from "../formats/tis.js";
 import { parseWed, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
+import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { RgbaCanvas } from "../render/canvas.js";
 import { TYPE_BY_EXT } from "../resources/resource-types.js";
 
@@ -32,11 +33,14 @@ const OVERLAY_ALPHA = 0.5;
  * @param {object} options
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
  * @param {string} options.name area resref (e.g. "AR0100")
+ * @param {ReturnType<typeof import("../logging.js").createLogger>} [options.logger]
  * @returns {Promise<AreaView>}
  */
-export async function composeAreaView({ scheduler, name }) {
+export async function composeAreaView({ scheduler, name, logger = mainLogger }) {
+	const ref = name.toUpperCase();
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) {
+		logger.error("ARE", "{}: area resource not found anywhere in this install", ref);
 		throw new Error(`Area resource ${name} not found`);
 	}
 	const are = parseAre({ name, bytes: areBytes });
@@ -45,10 +49,18 @@ export async function composeAreaView({ scheduler, name }) {
 	const wedName = are.wedResRef || name;
 	const wedBytes = await scheduler.getBytes(wedName, TYPE_BY_EXT.wed);
 	if (!wedBytes) {
+		logger.error(
+			"ARE",
+			"{}: tilemap {} (wed of {}) not found — floor cannot be built",
+			ref,
+			wedName,
+			ref,
+		);
 		throw new Error(`Area tilemap ${wedName} (wed of ${name}) not found`);
 	}
 	const wed = parseWed({ name: wedName, bytes: wedBytes });
 	if (wed.overlays.length === 0) {
+		logger.error("ARE", "WED {} has no overlay layers — not composable", wedName);
 		throw new Error(`WED ${wedName} has no overlay layers`);
 	}
 
@@ -60,9 +72,19 @@ export async function composeAreaView({ scheduler, name }) {
 	if (srBytes) {
 		try {
 			searchmap = parseSearchmap({ name: srName, bytes: srBytes });
-		} catch {
+		} catch (err) {
 			// malformed / unexpected BMP variant — pathfinding simply absent
+			logger.warning(
+				"ARE",
+				"{}: searchmap {} ({}) failed to parse — actors will not pathfind here: {}",
+				ref,
+				srName,
+				srBytes.length,
+				err.message,
+			);
 		}
+	} else {
+		logger.message("ARE", "{}: no searchmap {} — pathfinding disabled for this area", ref, srName);
 	}
 
 	// Tilesets, parsed once and cached by resref (day variants).
@@ -77,16 +99,38 @@ export async function composeAreaView({ scheduler, name }) {
 		if (bytes) {
 			try {
 				tis = parseTis({ name: resRef, bytes });
-			} catch {
+			} catch (err) {
 				tis = null; // PVR-page tilesets: metadata-only for now
+				logger.warning(
+					"ARE",
+					"tileset {} failed to parse ({} B) — tiles using it are skipped: {}",
+					resRef,
+					bytes.length,
+					err.message,
+				);
 			}
+		} else {
+			logger.warning("ARE", "tileset {} not found — tiles using it are skipped", resRef);
 		}
 		tilesets.set(resRef, tis);
 		return tis;
 	}
 	async function tileRgba(resRef, index) {
 		const tis = await loadTis(resRef);
-		if (!tis || index >= tis.tileCount) return null;
+		if (!tis) return null;
+		if (index >= tis.tileCount) {
+			logger.once(
+				`are-tile-oob:${ref}:${resRef}:${index}`,
+				LOG_LEVEL.WARNING,
+				"ARE",
+				"{} tile cell references tile {} of {} which has only {} tiles — cell left blank",
+				ref,
+				index,
+				resRef,
+				tis.tileCount,
+			);
+			return null;
+		}
 		let cache = tileCache.get(resRef);
 		if (!cache) {
 			cache = new Map();
@@ -104,6 +148,13 @@ export async function composeAreaView({ scheduler, name }) {
 	// map fails); mirror that by requiring overlay 0's tileset.
 	const baseTisName = wed.overlays[0].tileset || wedName;
 	if (!(await loadTis(baseTisName))) {
+		logger.error(
+			"ARE",
+			"{}: tileset {} (overlay 0 of {}) not found — floor cannot be built",
+			ref,
+			baseTisName,
+			wedName,
+		);
 		throw new Error(`Area tileset ${baseTisName} (overlay 0 of ${wedName}) not found`);
 	}
 
@@ -143,6 +194,7 @@ export async function composeAreaView({ scheduler, name }) {
 	}
 
 	const canvas = new RgbaCanvas(wed.width * TILE_SIZE, wed.height * TILE_SIZE);
+	let blankBaseTiles = 0;
 	for (let y = 0; y < wed.height; y++) {
 		for (let x = 0; x < wed.width; x++) {
 			const cell = readTileCell(wed, 0, x, y);
@@ -155,6 +207,8 @@ export async function composeAreaView({ scheduler, name }) {
 				const rgba = await tileRgba(baseTisName, indices[0]);
 				if (rgba) {
 					canvas.blit({ width: TILE_SIZE, height: TILE_SIZE, rgba }, dx, dy);
+				} else {
+					blankBaseTiles++;
 				}
 			}
 
@@ -185,6 +239,26 @@ export async function composeAreaView({ scheduler, name }) {
 			}
 		}
 	}
+
+	if (blankBaseTiles > 0) {
+		logger.warning(
+			"ARE",
+			"{}: {} of {} base tiles blank (tileset gaps) — see tileset warnings above",
+			ref,
+			blankBaseTiles,
+			wed.width * wed.height,
+		);
+	}
+	logger.message(
+		"ARE",
+		"composed {}: {}×{} px floor, {} active overlay layer(s) of {}, searchmap {}",
+		ref,
+		canvas.width,
+		canvas.height,
+		activeOverlays.filter((o) => o !== null).length,
+		wed.overlays.length - 1,
+		searchmap ? "loaded" : "absent",
+	);
 
 	return { are, wed, canvas, entities, searchmap };
 }

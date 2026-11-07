@@ -4,6 +4,8 @@
 // wall clock (the host feeds ticks through advanceTicks()/step()).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { mainLogger } from "@grb/core";
+
 import { COMBAT_COUNTER, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
 import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
 import { createRng } from "./rng.js";
@@ -36,6 +38,8 @@ export class Game extends Scriptable {
 		this.time = time;
 		/** World tick counter — all timing in the sim hangs off this. */
 		this.gameTime = 0;
+		/** Pure flight-recorder counter for log lines ("tick N"). Not engine state. */
+		this.worldTicks = 0;
 		/** @type {Array<import("./map.js").AreaMap>} load order; MRU last. */
 		this.maps = [];
 		this.maxMapsLoaded = maxMapsLoaded;
@@ -97,6 +101,13 @@ export class Game extends Scriptable {
 		this.maps.push(map);
 		this.currentMap = map;
 		this.#evict();
+		mainLogger.debug(
+			"Engine",
+			"map {} mounted (globalId {}, {} loaded)",
+			map.id,
+			map.globalId,
+			this.maps.length,
+		);
 		return map;
 	}
 
@@ -114,6 +125,12 @@ export class Game extends Scriptable {
 		while (this.maps.length > this.maxMapsLoaded) {
 			const [oldest, ...rest] = this.maps;
 			this.maps = rest;
+			mainLogger.message(
+				"Engine",
+				"unloading area {} (LRU: over {} loaded)",
+				oldest.id,
+				this.maxMapsLoaded,
+			);
 			this.saveHook(oldest);
 		}
 	}
@@ -331,7 +348,12 @@ export class Game extends Scriptable {
 	}
 
 	setVariable(name, area, value) {
-		this.variables.set(this.variableKey(name, area), value);
+		const key = this.variableKey(name, area);
+		const prev = this.variables.get(key);
+		this.variables.set(key, value);
+		// Quest/flag writes are world-state changes the user asked to see
+		// (MESSAGE tier): "qdlad01 = 1 (was unset)" reads like a quest trace.
+		mainLogger.message("Vars", "{} = {} (was {})", key, value, prev === undefined ? "unset" : prev);
 	}
 
 	/**
@@ -440,12 +462,31 @@ export class Game extends Scriptable {
 		// projectiles, or scripts (GlobalTimer.cpp:168–177; Map.cpp:472 and
 		// Interface.cpp:1898 gate the same condition). BG2 dialog freezes.
 		const dlg = this.activeDialog;
-		if (dlg && !dlg.ended && dlg.freezeScripts) return;
+		if (dlg && !dlg.ended && dlg.freezeScripts) {
+			this.worldTicks++;
+			mainLogger.debug(
+				"Engine",
+				"tick {} frozen (dialog {} holds the world)",
+				this.worldTicks,
+				dlg.resRef ?? "?",
+			);
+			return;
+		}
+		this.worldTicks++;
 		for (const map of this.maps) map.updateFog(this);
 		for (const map of this.maps) map.updateEffects(this);
 		for (const map of this.maps) map.updateProjectiles(this);
 		this.advanceTime(1);
 		this.updateScripts();
+		mainLogger.debug(
+			"Engine",
+			"tick {} gameTime {} map {} maps {} actors {}",
+			this.worldTicks,
+			this.gameTime,
+			this.currentMap?.id ?? "-",
+			this.maps.length,
+			this.currentMap?.actors?.length ?? 0,
+		);
 	}
 
 	/**

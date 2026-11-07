@@ -581,4 +581,44 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			)
 			.toEqual({ x: 2236, y: 1693 });
 	});
+
+	test("#loglevel dropdown filters the engine log live", async ({ page }) => {
+		// Flight recorder: the select is a projection of the logger and
+		// writes through on change; DEBUG tick chatter must appear/disappear
+		// with the level, and the switch itself must be a visible event.
+		const logs = [];
+		page.on("console", (m) => logs.push(m.text()));
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+
+		// Start the walk sim: worldTick only runs once the sim is booted.
+		await expect(page.locator("#walkwrap")).toBeVisible();
+		await page.check("#walk");
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+
+		const bootLevel = await page.evaluate(() => window.grbLogger.getLevel());
+		await expect(page.locator("#loglevel")).toHaveValue(String(bootLevel));
+		await expect(page.locator("#loglevel")).toHaveValue("2"); // default WARNING
+
+		await page.selectOption("#loglevel", "5");
+		await expect(page.locator("#loglevel")).toHaveValue("5");
+		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(5);
+		const tickLines = () => logs.filter((t) => /\[Engine\] tick \d+ gameTime/.test(t));
+		await expect.poll(tickLines, { timeout: 15_000 }).not.toHaveLength(0);
+		expect(
+			logs.some((t) => /log level → 5 \(debug\)/.test(t)),
+			"the switch is a [Logger] MESSAGE line",
+		).toBe(true);
+
+		// Back to WARNING: no NEW tick lines arrive; the counter freezes.
+		await page.selectOption("#loglevel", "2");
+		const frozen = tickLines().length;
+		await page.waitForTimeout(1200); // ~70 ticks would have logged at DEBUG
+		expect(tickLines().length).toBe(frozen);
+		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(2);
+	});
 });

@@ -3,7 +3,15 @@
  * `ResourceManager`/`GameData`. Resolves `RESREF:TYPE` against an ordered
  * list of sources (first match wins, which reproduces GemRB's override >
  * loose data > chitin.key ordering) with a bounded LRU byte cache.
+ *
+ * Logging policy (port-level, see logging.js): every lookup outcome is a
+ * DEBUG line (the chatty "which file answered me" stream GemRB gets from
+ * ResourceManager debug); a source that claims a resource then returns no
+ * bytes is a real anomaly and logs WARNING. Required-vs-optional decisions
+ * stay with the caller, which escalates misses it actually cares about.
  */
+
+import { LOG_LEVEL, mainLogger } from "../logging.js";
 
 const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
 
@@ -16,7 +24,7 @@ const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
 
 export class ResourceScheduler {
 	/**
-	 * @param {{ maxCachedBytes?: number, maxCachedEntries?: number }} [limits]
+	 * @param {{ maxCachedBytes?: number, maxCachedEntries?: number, logger?: ReturnType<typeof import("../logging.js").createLogger> }} [limits]
 	 */
 	constructor(limits = {}) {
 		/** @type {ResourceSourceLike[]} first match wins */
@@ -26,6 +34,7 @@ export class ResourceScheduler {
 		/** @type {Map<string, Uint8Array>} insertion-order LRU */
 		this.cache = new Map();
 		this.cachedBytes = 0;
+		this.logger = limits.logger ?? mainLogger;
 	}
 
 	/** @param {ResourceSourceLike} source lowest priority appended last, call first for overrides */
@@ -58,9 +67,12 @@ export class ResourceScheduler {
 	/**
 	 * @param {string} resRef name without extension (any case)
 	 * @param {number} type SClassID
+	 * @param {{ logMiss?: boolean }} [opts] logMiss=false silences the miss
+	 *   line for probes that are expected to miss most of the time (e.g.
+	 *   optional per-tile lookups inside a hot loop).
 	 * @returns {Promise<Uint8Array|null>} raw resource bytes or null
 	 */
-	async getBytes(resRef, type) {
+	async getBytes(resRef, type, opts = {}) {
 		const ref = ResourceScheduler.normalize(resRef);
 		const key = `${ref}:${type}`;
 		const cached = this.cache.get(key);
@@ -68,14 +80,45 @@ export class ResourceScheduler {
 			// LRU bump
 			this.cache.delete(key);
 			this.cache.set(key, cached);
+			this.logger.debug("Scheduler", "cache hit {} ({} B)", key, cached.length);
 			return cached;
 		}
 		for (const source of this.sources) {
 			if (await source.has(ref, type)) {
 				const bytes = await source.getBytes(ref, type);
-				if (bytes) this.#touch(key, bytes);
-				return bytes;
+				if (bytes) {
+					this.#touch(key, bytes);
+					this.logger.debug(
+						"Scheduler",
+						"hit {} from {} ({} B)",
+						key,
+						source.description ?? "source",
+						bytes.length,
+					);
+					return bytes;
+				}
+				// A source that claims a resource then returns nothing is a
+				// broken index/archive entry, not a normal miss: report it
+				// once (the lookup repeats for every consumer).
+				this.logger.once(
+					`broken-claim:${key}`,
+					LOG_LEVEL.WARNING,
+					"Scheduler",
+					"{}:{} claimed by {} but returned no bytes",
+					ref,
+					type,
+					source.description ?? "source",
+				);
 			}
+		}
+		if (opts.logMiss !== false) {
+			this.logger.debug(
+				"Scheduler",
+				"miss {} ({} source{} checked)",
+				key,
+				this.sources.length,
+				this.sources.length === 1 ? "" : "s",
+			);
 		}
 		return null;
 	}

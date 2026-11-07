@@ -126,6 +126,18 @@
 				<label><input type="checkbox" id="hl-chests" checked /> chests</label>
 				<label><input type="checkbox" id="hl-areas" checked /> areas</label>
 			</span>
+			<label id="logwrap"
+				>log:
+				<select id="loglevel" title="Engine log level (also ?grbLog=)">
+					<option value="-1">all (internal)</option>
+					<option value="0">fatal</option>
+					<option value="1">error</option>
+					<option value="2">warning</option>
+					<option value="3" selected>message</option>
+					<option value="4">combat</option>
+					<option value="5">debug</option>
+				</select></label
+			>
 			<span id="status">Pick a game root (folder containing chitin.key).</span>
 		</header>
 		<div id="stage">

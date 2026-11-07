@@ -38,8 +38,8 @@ surface today; the end state is an engine portable to other hosts.
    never decides presentation; hosts render engine state (`onDisplayString`
    seam, `Scriptable.overHead`, …) but never mutate it as a side effect.
 6. **Existing e2e DOM ids are API.** `#pick #areas #fit #ents #walk #status
-   #view #hint #dlg #dlg-text #dlg-opts #journal #empty` must keep working
-   when UI frameworks are introduced; migrate incrementally.
+   #view #hint #dlg #dlg-text #dlg-opts #journal #empty #loglevel` must keep
+   working when UI frameworks are introduced; migrate incrementally.
 7. **Docs ride the code.** When a subsystem lands or a design choice is made,
    update the README status table, `docs/engine/implementation-plan.md` §0,
    and [`docs/engine/decisions.md`](docs/engine/decisions.md) (append dated

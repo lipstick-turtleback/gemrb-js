@@ -8,6 +8,41 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-07 — Flight-recorder logging: owner taxonomy, level policy, once() dedupe, #loglevel dropdown
+
+Debugging the port means reading the log and knowing _what the world did_,
+so the engine became a flight recorder: every event that can change world
+state — variable writes, area switches and boots, dialog open/close,
+walk/attack orders, combat results, ticks, resource hits/misses/recovered
+breakage — is logged synchronously through the `mainLogger` singleton.
+Levels follow GemRB's severity scale (`Logger.h:33–38` INTERNAL…DEBUG) and
+its threshold semantics (`Logging.cpp:40`: everything above the set level is
+dropped, INTERNAL never; runtime retuning is `SetMainLogLevel`,
+`Logging.h:24` → our `logger.setLevel(name|number)`). Policy: ERROR =
+required data missing/broken and a recovery that failed; WARNING = recovered
+or degraded (BIF entry claimed-but-empty, tile index out of bounds, searchmap
+parse failure); MESSAGE = world-visible events (`Vars k = v (was p)`, area
+switch/boot, dialog start/end, walk/attack orders, LRU area unload, log-level
+change); COMBAT = combat results and deaths; DEBUG = 60 Hz chatter (ticks,
+scheduler cache hits/misses, exec'd actions, fired rules, sprite frames).
+Owner taxonomy `[Scheduler KEY Sources ARE Sprite UI Engine Scripting Script
+Action Vars Dialog Area Logger Movement]` mirrors GemRB's log-owner strings.
+
+Two port additions, both documented deviations. (1) `logger.once(key,
+level, …)` — per-key dedupe of repeated per-resource misses; GemRB has no
+LogOnce (its importers rely on per-file caches, `Logging.cpp`), but the
+biffless demo KEY alone indexes ~31k resources and a single frame's worth of
+sprite misses would drown every other line, so the dedupe belongs at the
+sink's door; the key is consumed even when the line is filtered. (2) GemRB
+does **not** log scriptable-variable writes; our `Game.setVariable` records
+`k = v (was p)` at MESSAGE anyway — the quest-state recorder is the difference
+between reading a log and re-running the game to find a logic bug. The web
+host exposes `#loglevel` (the select is a projection of the logger and writes
+through on change; `?grbLog=` wins at boot), plus the `grbLogger` DevTools
+handle. Pinning: `packages/core/test/logging.test.js` and
+`packages/sim/test/logging.test.js` swap `logger.sink` (mutable by design)
+and restore level+sink in `finally`.
+
 ## 2026-11-07 — Dig-once law: GemRB findings go to docs the same session
 
 The same upstream questions (draw order, depth key, stance→cycle mapping)

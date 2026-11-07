@@ -69,7 +69,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	game.dlgLoader ??= createDlgLoader(scheduler, TYPE_BY_EXT);
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
-	if (!areBytes) throw new Error(`${name}: ARE not found in this install`);
+	if (!areBytes) {
+		emit(`${name}: ARE not found in this install`, LOG_LEVEL.ERROR);
+		throw new Error(`${name}: ARE not found in this install`);
+	}
 	const header = parseAre({ name, bytes: areBytes });
 	const entities = parseAreEntities(areBytes, header);
 
@@ -136,6 +139,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	);
 
 	let scripted = 0;
+	let creEmbedded = 0;
+	let creLoaded = 0;
+	let creMissing = 0;
 	for (const entry of entities.actors) {
 		// ARE embeds the CRE unless AF_CRE_NOT_LOADED; otherwise fetch by resRef.
 		let cre = null;
@@ -145,20 +151,28 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		} else if (isRealResRef(entry.creResRef)) {
 			try {
 				creSource = await scheduler.getBytes(entry.creResRef, TYPE_BY_EXT.cre);
-				if (!creSource || creSource.length === 0) creSource = null;
+				if (!creSource || creSource.length === 0) {
+					creSource = null;
+					emit(`cre ${entry.creResRef} not found for ${entry.name}`, LOG_LEVEL.WARNING);
+					creMissing++;
+				}
 			} catch {
 				// GemRB: CRE not found → the ARE entry gets no actor; log + skip.
 				emit(`cre ${entry.creResRef} not found for ${entry.name}`, LOG_LEVEL.WARNING);
+				creMissing++;
 			}
 		}
 		if (creSource) {
 			try {
 				cre = parseCre({ name: entry.creResRef || entry.name, bytes: creSource });
+				if (entry.embedded) creEmbedded++;
+				else creLoaded++;
 			} catch (err) {
 				emit(
 					`cre ${entry.creResRef || entry.name} failed to parse: ${err.message}`,
 					LOG_LEVEL.WARNING,
 				);
+				creMissing++;
 			}
 		}
 
@@ -226,7 +240,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	}
 
 	emit(
-		`${name} booted: ${map.actors.length} actors (${scripted} scripted), ${map.entrances.length} exits, ${map.infoPoints.length} regions`,
+		`${name} booted: ${map.actors.length} actors (${scripted} scripted; cre: ${creEmbedded} embedded, ${creLoaded} loaded, ${creMissing} missing/broken), ${map.entrances.length} exits, ${map.infoPoints.length} regions`,
 		LOG_LEVEL.MESSAGE,
 	);
 	return { map, header, entities, scriptedActorCount: scripted };

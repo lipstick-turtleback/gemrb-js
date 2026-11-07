@@ -5,6 +5,10 @@
 // owner instead of executing synchronously, matching AddAction's semantics.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { LOG_LEVEL, mainLogger } from "@grb/core";
+
+import { describeActor } from "./debug-label.js";
+
 /** Condition::Evaluate port. Trigger results >1 open an OR(n) group; an
  * OR group passes when any of its n triggers is true. Empty condition is
  * true (:2026). AND short-circuits on the first false outside groups. */
@@ -121,6 +125,14 @@ export class CompiledScript {
 			if (!response) continue;
 			this.firedCount++;
 			fired = true;
+			if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) {
+				mainLogger.debug(
+					"Script",
+					"rule fired on {} → queue {} action(s)",
+					describeActor(owner),
+					response.actions.length,
+				);
+			}
 			owner.queueActions?.(response.actions, world);
 		}
 		return fired ? { fired } : undefined;

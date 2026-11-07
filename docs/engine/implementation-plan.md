@@ -52,6 +52,20 @@ animation selection — is mined once and documented in
 [`specs/rendering-order.md`](./specs/rendering-order.md) under new AGENTS
 rule 10 ("dig once").
 
+Landed (round 16): flight-recorder logging. Every world-state-affecting
+event — `Vars` writes, area switch/boot, dialog open/close, walk/attack
+orders, combat, world ticks, resource hits/misses/recovered breakage — is
+logged synchronously through `mainLogger` with GemRB's severity scale and
+threshold (`Logger.h:33–38`, `Logging.cpp:40`) and an owner taxonomy
+(`[Scheduler KEY Sources ARE Sprite UI Engine Scripting Script Action Vars
+Dialog Area Logger Movement]`): MESSAGE = world-visible events, DEBUG = the
+60 Hz chatter (ticks, cache hits, exec'd actions, fired rules), WARNING =
+recovered breakage, ERROR = broken data. Repeated per-resource misses dedupe
+via `logger.once()`. The web host gained the `#loglevel` runtime filter (a
+projection of the logger; also `?grbLog=` and the `grbLogger` handle), pinned
+by a new Playwright spec; level policies per subsystem live in
+[`decisions.md`](./decisions.md).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

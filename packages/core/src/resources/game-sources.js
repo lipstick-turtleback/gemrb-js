@@ -9,6 +9,7 @@
  */
 
 import { parseChitinKey } from "../formats/key.js";
+import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { DirectorySource } from "./directory-source.js";
 import { KeySource } from "./key-source.js";
 import { ResourceScheduler } from "./scheduler.js";
@@ -22,19 +23,22 @@ import { ResourceScheduler } from "./scheduler.js";
 /**
  * @param {import("./contracts.js").GameFilesystem} filesystem
  * @param {import("./contracts.js").GameConfig} config
- * @param {{ compression?: import("./contracts.js").CompressionService }} [services]
+ * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../logging.js").createLogger> }} [services]
  * @returns {Promise<GameSources>}
  */
 export async function createGameSources(filesystem, config, services = {}) {
-	const scheduler = new ResourceScheduler();
+	const logger = services.logger ?? mainLogger;
+	const scheduler = new ResourceScheduler({ logger });
 	const dataPath = config.dataPath ?? "data";
 
 	// Highest priority first (see file header).
 	scheduler.addSource(
 		new DirectorySource("Override", filesystem, config.overridePath ?? "override"),
 	);
+	logger.debug("Sources", "mounted source Override ({})", config.overridePath ?? "override");
 	if (await filesystem.exists(dataPath)) {
 		scheduler.addSource(new DirectorySource("Data", filesystem, dataPath));
+		logger.debug("Sources", "mounted source Data ({})", dataPath);
 	}
 
 	/** @type {import("../formats/key.js").ChitinKey|null} */
@@ -44,9 +48,18 @@ export async function createGameSources(filesystem, config, services = {}) {
 		const keyFile = await filesystem.open(keyPath);
 		try {
 			key = await parseChitinKey(keyFile);
+		} catch (err) {
+			logger.error("Sources", "chitin.key is unreadable: {}", err.message);
+			throw err;
 		} finally {
 			await keyFile.close();
 		}
+		logger.message(
+			"Sources",
+			"chitin.key parsed: {} resources indexed, {} archives",
+			key.resourceCount,
+			key.bifs.length,
+		);
 
 		const candidates = [
 			"", // archives stored relative to the game root
@@ -65,7 +78,22 @@ export async function createGameSources(filesystem, config, services = {}) {
 			}
 			return null;
 		};
-		scheduler.addSource(new KeySource(key, { bifResolver, compression: services.compression }));
+		scheduler.addSource(
+			new KeySource(key, { bifResolver, compression: services.compression, logger }),
+		);
+	} else {
+		logger.warning(
+			"Sources",
+			"no chitin.key at the game root — running on loose data/override only (area and animation resources may be missing)",
+		);
+	}
+	if (logger.getLevel() >= LOG_LEVEL.DEBUG) {
+		logger.debug(
+			"Sources",
+			"resource pipeline ready: {} source(s){}",
+			scheduler.sources.length,
+			key ? "" : " (no KEY)",
+		);
 	}
 
 	return { scheduler, key };

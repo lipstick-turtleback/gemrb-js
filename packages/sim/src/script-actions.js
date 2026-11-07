@@ -7,7 +7,7 @@
 // no-ops (GemRB logs and skips).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { mainLogger } from "@grb/core";
+import { LOG_LEVEL, mainLogger } from "@grb/core";
 
 import { attackPass } from "./combat.js";
 import {
@@ -27,9 +27,19 @@ import { SC, spellCoreAction } from "./spells.js";
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
  * current action so the next queued one may start.
+ *
+ * The wrapper is the engine-wide "an opcode ran on an actor" flight
+ * recorder line (DEBUG tier); SetGlobal & friends add their own
+ * world-state-visible lines on top of it.
  */
 export function registerAction(registry, name, fn) {
-	registry.actionsByName.set(name.toLowerCase(), fn);
+	const traced = (ctx) => {
+		if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) {
+			mainLogger.debug("Action", "exec {} on {}", name, describeActor(ctx.owner));
+		}
+		return fn(ctx);
+	};
+	registry.actionsByName.set(name.toLowerCase(), traced);
 	return registry;
 }
 
