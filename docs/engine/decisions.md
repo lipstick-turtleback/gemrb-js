@@ -8,6 +8,44 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-07 — AR0602 body sprites: probed demo map + `AM` actor-anims fallback + cached avatars table
+
+The flight recorder's `sprite-nobody` warnings exposed that all 22 AR0602
+monsters stayed dots. Measured facts from the demo KEY (probes deleted, rule
+10): `AVATARS.2DA` is absent from the bundle; 11 544 BAMs ship, of which 196
+match classic monster-body naming `^[A-Z]{4}G[0-9]$`; the animation BIFs
+(`CHAAnim.bif`, `CREAnim1.bif`, `NPCAnim.bif`, …) live under `data/`, not
+`override/`; and the demo ships **no humanoid/skeleton body art at all**
+(no DROW/HUMN/SKEL-family resrefs — the Duergar, Shadow Thieves and SKELDED
+stay dots, honestly warned). `resolveActorBody` (apps/web/sprites.js) became
+a three-step ladder:
+
+1. **avatars.2da floor lookup** — GemRB's real path, rows are hex animIDs
+   and the body is the highest row ≤ the CRE's animation ID
+   (`CharAnimations.cpp:616–637`, loader `:55–96`). The parse is now cached
+   per scheduler (the table is static for a game lifetime).
+2. **Demo body map**, keyed by CRE resref, extended with entries verified by
+   decoding each candidate BAM (standing cycle with real frames): djinni/
+   aasimar→MAIS (549 f), otyugh→MOTY, generic golems→MOGM / flesh
+   golems→MOGH, Rielev→MEAE (earth elemental, 594 f), Ooze/Radiant mephits
+   →MMST. Golems share animID 32519, which is why flesh vs medium is keyed
+   on the CRE, not the animID.
+3. **`AM`+4-hex-animID actor anims** (deviation: GemRB has no such fallback,
+   it requires avatars.2da): the demo dryad family (animID 0x2000) ships
+   `AM2000A1..A4/B1..B4` (192×150) and the howler (0x2300) `AM2300A`; we try
+   `AM<hex>A1` then `AM<hex>A`. Guarded at animID ≥ 0x2000 because
+   `AM0xxx`/`AM1xxx` resrefs in the demo are area spell-effect animations
+   (AM0202A…), not actor bodies.
+
+Monster body BAMs ship long 9–11-orientation blocks (MOGMG1 48 cycles) while
+MMSTG1 has a single 40-frame block; `stanceBlocks`/`orientationCycle`
+already tolerate both, and placeholder (1×1) frames inside a cycle are
+skipped at decode (`MAISG1` orientation 22 decoded 1 of 11 — a static
+genie). Browser-verified: the otyugh draws its three-tentacled art
+feet-anchored at the sim position.
+
+---
+
 ## 2026-11-07 — Flight-recorder logging: owner taxonomy, level policy, once() dedupe, #loglevel dropdown
 
 Debugging the port means reading the log and knowing _what the world did_,

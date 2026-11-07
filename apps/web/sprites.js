@@ -12,6 +12,8 @@
 //     for the Air Mephit) do not appear in the EE-era GemRB table, so we map
 //     the demo CRE resrefs to body prefixes established by probing the demo
 //     KEY/CREAnim1.bif and eyeballing the decoded bitmaps against BG2 art.
+//  3. `AM` + 4-hex-animID actor anims (demo dryads/howler), last-resort
+//     heuristic; see the comment at the path.
 //
 // This module stays browser-free so its resolution logic is unit-testable;
 // frame rasterisation into canvases happens in main.js.
@@ -20,11 +22,16 @@ import { parse2da, TYPE_BY_EXT } from "@grb/core";
 
 /**
  * BG2-demo-only CRE → body-prefix map (deviation: see docs/engine/decisions.md).
- * Prefixes verified by probing CREAnim1.bif and rendering the decoded cycles:
- * MAIR = blue mist cloud, MFIE = flame blob, MSIR = green humanoid smoke,
- * MMST = grey mist swirl. The Steam Mephit reuses the Mist Mephit body, as
- * classic BG2 animations.2da does; Smoke shares animID 1020 with Air, which
- * is why this map keys on the CRE resref, not the animID.
+ * Prefixes verified by probing the demo KEY index and decoding each candidate
+ * BAM: standing cycle present with real frames (e.g. MAISG1 549 frames,
+ * MOTYG1 116x106, MOGHG1 57x84, MEAEG1 101x142). MAIR = blue mist cloud,
+ * MFIE = flame blob, MSIR = green humanoid smoke, MMST = grey mist swirl,
+ * MOG* = the four golem bodies (Medium for the generic IGOLEM actors, Flesh
+ * for the IGOLFLE "golem, flesh" ones), MAIS = genie (djinni/aasimar),
+ * MOTY = otyugh, MEAE = earth elemental (the RIELEV summons). The Steam and
+ * Ooze/Power-Rank mephits reuse the Mist Mephit body, as classic BG2
+ * animations do; Smoke shares animID with Air, which is why this map keys on
+ * the CRE resref, not the animID.
  */
 export const DEMO_BODY_PREFIXES = Object.freeze({
 	MEPAIR01: "MAIR",
@@ -32,6 +39,16 @@ export const DEMO_BODY_PREFIXES = Object.freeze({
 	MEPSMO01: "MSIR",
 	MEPMIS01: "MMST",
 	MEPSTE01: "MMST",
+	MEPOOZ01: "MMST",
+	MEPRAD01: "MMST",
+	AATAQAH: "MAIS",
+	IDJINNI: "MAIS",
+	IOTYUGH: "MOTY",
+	IGOLFLE1: "MOGH",
+	IGOLFLE2: "MOGH",
+	IGOLEM01: "MOGM",
+	IGOLEM02: "MOGM",
+	RIELEV: "MEAE",
 });
 
 /**
@@ -67,30 +84,58 @@ export function demoBodyPrefix(creResRef) {
 	return DEMO_BODY_PREFIXES[creResRef.toUpperCase()] ?? null;
 }
 
+/** Parsed avatars.2da cache per scheduler: path 1 is static for a game lifetime. */
+const avatarTableCache = new WeakMap();
+
 /**
  * Resolve which body BAM an actor should draw. Returns the BAM resref to
- * load (prefix + "G1" per GemRB's monster body naming), or null to keep the
- * fallback dot rendering.
+ * load (`prefix + "G1"` per GemRB's monster body naming, or a literal
+ * `AM…` resref on path 3), or null to keep the fallback dot rendering.
  * @param {{ getBytes(resRef: string, type: number): Promise<Uint8Array | null> }} scheduler
  * @param {{ creResRef?: string | null, animId?: number | null }} actor
  */
 export async function resolveActorBody(scheduler, actor) {
 	// Path 1: GemRB's table (full games ship avatars.2da; the demo does not).
+	// Parsed once per scheduler — the table is static for a game's lifetime.
 	if (actor.animId > 0) {
-		const bytes = await scheduler.getBytes("AVATARS", TYPE_BY_EXT["2da"]).catch(() => null);
-		if (bytes) {
-			try {
-				const table = parse2da(new TextDecoder().decode(bytes), "AVATARS");
-				const prefix = avatarPrefixForAnim(actor.animId, table);
-				if (prefix) return { resRef: `${prefix}G1`.slice(0, 8), source: "avatars" };
-			} catch {
-				/* fall through to the demo map */
+		let table = avatarTableCache.get(scheduler);
+		if (table === undefined) {
+			table = null;
+			const bytes = await scheduler.getBytes("AVATARS", TYPE_BY_EXT["2da"]).catch(() => null);
+			if (bytes) {
+				try {
+					table = parse2da(new TextDecoder().decode(bytes), "AVATARS");
+				} catch {
+					/* fall through to the demo map */
+				}
 			}
+			avatarTableCache.set(scheduler, table);
+		}
+		if (table) {
+			const prefix = avatarPrefixForAnim(actor.animId, table);
+			if (prefix) return { resRef: `${prefix}G1`.slice(0, 8), source: "avatars" };
 		}
 	}
 	// Path 2: BG2-demo fallback map, verified by empirical probing.
 	const prefix = demoBodyPrefix(actor.creResRef);
 	if (prefix) return { resRef: `${prefix}G1`, source: "demo-map" };
+	// Path 3: EE-style "AM" actor animations. The BG2 demo lacks avatars.2da
+	// for such actors (dryads animID 0x2000, howler 0x2300); their bodies ship
+	// as literal resrefs `AM` + 4 uppercase hex animID + animation-group
+	// letter(+body digit): AM2000A1..A4/B1..B4 (dryad, 192x150), AM2300A
+	// (howler). GemRB has no such fallback (it requires avatars.2da,
+	// CharAnimations.cpp:55–96) — documented deviation in
+	// docs/engine/decisions.md. Guarded at 0x2000 because the demo's
+	// AM0xxx/AM1xxx files are area spell-effect animations (AM0202A…), not
+	// actor bodies.
+	if (actor.animId >= 0x2000) {
+		const hex = actor.animId.toString(16).toUpperCase().padStart(4, "0");
+		for (const suffix of ["A1", "A"]) {
+			const resRef = `AM${hex}${suffix}`;
+			const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.bam).catch(() => null);
+			if (bytes) return { resRef, source: "demo-am" };
+		}
+	}
 	return null;
 }
 

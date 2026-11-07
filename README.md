@@ -36,7 +36,11 @@ or `grbLogger` in DevTools) filters the stream live.
 Recent (viewer): ARE/CRE actors draw their real body BAMs — animated at
 GemRB's 15 fps `Animation::NextFrame` clock (ported literally, pinned by
 tests) with idle/walk stance-block cycles per compass orientation — with TLK
-long-name labels above each sprite. Canvas z-order law: art → debug grid
+long-name labels above each sprite. Body resolution follows a three-step
+ladder — avatars.2da floor lookup (GemRB's path, `CharAnimations.cpp:616–637`)
+→ probed BG2-demo body map → `AM`+4-hex-animID actor anims — so every AR0602
+creature with art in the demo bundle draws (the demo ships no humanoid art;
+those stay warned dots). Canvas z-order law: art → debug grid
 dots → sprites (painter-sorted by feet-row `Pos.y`, like GemRB) → markers →
 system text; HUD DOM above all. New view toggles (`#follow` free-scroll,
 `#grid` passable-cell dots with room-scale fade, `#hl-*` per-type highlight

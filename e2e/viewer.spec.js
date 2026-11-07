@@ -621,4 +621,34 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(tickLines().length).toBe(frozen);
 		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(2);
 	});
+
+	test("AR0602 monsters resolve real body sprites (demo-map + AM paths)", async ({ page }) => {
+		// The demo ships no avatars.2da; these bodies come from the probed
+		// demo body map and the `AM`+hex actor-anims fallback
+		// (apps/web/sprites.js). Debug stream names each resolution.
+		const logs = [];
+		page.on("console", (m) => logs.push(m.text()));
+		await page.goto(`/?game=/game&area=AR0602&grbLog=debug`);
+		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk"); // sprites attach when the sim boots the area
+		await expect
+			.poll(
+				() =>
+					logs.filter((t) =>
+						/\[Sprite\] .* → (MEAEG1|MOGMG1|MOGHG1|MAISG1|MOTYG1|MSIRG1|MMSTG1|AM2000A1|AM2300A) /.test(
+							t,
+						),
+					).length,
+				{ timeout: 30_000 },
+			)
+			.toBeGreaterThanOrEqual(15);
+		// Humanoid/skeleton art is absent from the demo bundle; the flight
+		// recorder names the exact actor instead of silently drawing dots.
+		expect(
+			logs.some((t) => /\[Sprite\] .*: no body animation \(animId 25344/.test(t)),
+			"DSTHIEF (25344) warned, not silent",
+		).toBe(true);
+	});
 });

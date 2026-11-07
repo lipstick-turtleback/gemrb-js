@@ -66,6 +66,15 @@ projection of the logger; also `?grbLog=` and the `grbLogger` handle), pinned
 by a new Playwright spec; level policies per subsystem live in
 [`decisions.md`](./decisions.md).
 
+Landed (round 17): AR0602 monster bodies. `resolveActorBody` now walks a
+three-step ladder — avatars.2da floor lookup (cached per scheduler, the real
+GemRB table path, `CharAnimations.cpp:616–637`), the probed demo body map
+(djinni/otyugh/golems/earth elemental/mephits), and an `AM`+4-hex-animID
+actor-anim fallback (dryads, howler) — resolving 15/22 AR0602 actors to real
+sprites; the rest are humanoids whose art the demo bundle does not ship
+(flight recorder names them). Verified by unit tests and a new Playwright
+spec. See [`decisions.md`](./decisions.md).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

@@ -76,6 +76,51 @@ test("resolveActorBody prefers avatars.2da, falls back to the demo map", async (
 	assert.equal(c, null);
 });
 
+test("demoBodyPrefix covers the AR0602 monster actors (probed against demo BAMs)", () => {
+	assert.equal(demoBodyPrefix("igolfle1"), "MOGH"); // golem, flesh
+	assert.equal(demoBodyPrefix("IGOLEM01"), "MOGM"); // generic golem → medium
+	assert.equal(demoBodyPrefix("idjinni"), "MAIS"); // genie family
+	assert.equal(demoBodyPrefix("IOTYUGH"), "MOTY");
+	assert.equal(demoBodyPrefix("rielev"), "MEAE"); // summoned earth elemental
+	assert.equal(demoBodyPrefix("meprad01"), "MMST");
+	assert.equal(demoBodyPrefix("DSTHIEF"), null); // demo ships no humanoid art
+});
+
+test("resolveActorBody finds EE-style AM actor anims and guards the range", async () => {
+	const noTable = schedulerWith({ AM2000A1: new Uint8Array(1), AM2300A: new Uint8Array(1) });
+	// Dryad animID 0x2000 → AM2000A1 (probed in the demo KEY: 192x150 frames).
+	const dryad = await resolveActorBody(noTable, { animId: 8192, creResRef: "IDRYAD01" });
+	assert.deepEqual(dryad, { resRef: "AM2000A1", source: "demo-am" });
+	// Howler 0x2300 ships only the single-group variant.
+	const howler = await resolveActorBody(noTable, { animId: 8960, creResRef: "IDEMON01" });
+	assert.deepEqual(howler, { resRef: "AM2300A", source: "demo-am" });
+	// Below 0x2000 the AM files are spell effects → never actor bodies.
+	const guarded = await resolveActorBody(schedulerWith({ AM0202A1: new Uint8Array(1) }), {
+		animId: 0x202,
+		creResRef: "",
+	});
+	assert.equal(guarded, null);
+	// A real body map entry beats the AM heuristic.
+	const both = schedulerWith({ AM2000A1: new Uint8Array(1) });
+	const body = await resolveActorBody(both, { animId: 8192, creResRef: "MEPAIR01" });
+	assert.deepEqual(body, { resRef: "MAIRG1", source: "demo-map" });
+});
+
+test("resolveActorBody parses the avatars table once per scheduler", async () => {
+	let calls = 0;
+	const scheduler = {
+		async getBytes(resRef) {
+			if (resRef.toUpperCase() !== "AVATARS") return null;
+			calls++;
+			return new TextEncoder().encode(AVATARS_TEXT);
+		},
+	};
+	await resolveActorBody(scheduler, { animId: 0x7320, creResRef: "" });
+	await resolveActorBody(scheduler, { animId: 0x7321, creResRef: "" });
+	await resolveActorBody(scheduler, { animId: 0x2000, creResRef: "" });
+	assert.equal(calls, 1);
+});
+
 test("standingCycle skips 1x1 placeholder cycles", () => {
 	const bam = {
 		frames: [

@@ -830,14 +830,17 @@ async function loadActorSprite(actor) {
 		frames: null,
 	};
 	// Eagerly decode one stand cycle so the first draw has frames immediately
-	// and the `__grbView.spriteFrames` probe has a stable value.
-	entry.frames = await decodeCycleFrames(entry, orientationCycle(bam, stand, actor.facing ?? 0));
+	// and the `__grbView.spriteFrames` probe has a stable value. stanceCycle
+	// spans several orientation cycles and has no firstFrame, so the log
+	// names the orientation cycle we actually decoded.
+	const firstOrient = orientationCycle(bam, stand, actor.facing ?? 0);
+	entry.frames = await decodeCycleFrames(entry, firstOrient);
 	mainLogger.debug(
 		"Sprite",
-		"{} → {} (stand cycle {}, {} frames decoded)",
+		"{} → {} (orient cycle {}, {} frames decoded)",
 		who(),
 		body.resRef,
-		stand.firstFrame,
+		firstOrient.firstFrame,
 		entry.frames?.length ?? 0,
 	);
 	return entry;
