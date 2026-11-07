@@ -66,6 +66,26 @@
 			"status": "ported",
 			"tests": ["packages/sim/test/effects.test.js"],
 			"notes": "timing-mode state machine complete; opcodes via OPCODE_HANDLERS in spells.js (damage only); saves ApplyAllEffects path pending"
+		},
+		{
+			"source": "plugins/PROImporter/PROImporter.cpp (base record :36–91 + GetAreaExtension :93–131)",
+			"target": "packages/core/src/formats/pro.js",
+			"status": "ported",
+			"tests": [
+				"packages/core/test/pro.test.js",
+				"packages/sim/test/projectiles-real-disc.test.js"
+			],
+			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx −−, ConeWidth clamp 359, tileCoord 0→64/64)"
+		},
+		{
+			"source": "core/ProjectileServer.{h,cpp} + core/Projectile.{h,cpp} (extensionless flight, DoStep, Payload; Map.cpp:2485 AddProjectile)",
+			"target": "packages/sim/src/projectiles.js (+ map.addProjectile/updateProjectiles, spells.js cast-through-projectile)",
+			"status": "in-progress",
+			"tests": [
+				"packages/sim/test/projectiles.test.js",
+				"packages/sim/test/projectiles-real-disc.test.js"
+			],
+			"notes": "registry + straight-line Speed/2 flight + payload; area-extension explosion spawning decoded but unsimulated — specs/projectiles.md §7"
 		}
 	]
 }

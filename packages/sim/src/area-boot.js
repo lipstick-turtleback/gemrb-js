@@ -25,6 +25,7 @@ import { TYPE } from "./constants.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
+import { createProjectileServer } from "./projectiles.js";
 import { CompiledScript } from "./script-runner.js";
 import { Scriptable } from "./scriptable.js";
 import { createSpellLoader } from "./spells.js";
@@ -63,6 +64,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// ported stand-in for GemRB's gamedata->GetSpell (the scheduler is async;
 	// casts hold in a "loading" phase, see spells.js).
 	game.spellLoader ??= createSpellLoader(scheduler, TYPE_BY_EXT);
+	// Spell casts ride a .PRO projectile (projectl.ids + per-index .pro,
+	// ProjectileServer.cpp:24–64). GemRB loads the registry at startup; the
+	// port resolves lazily per cast (async scheduler, see projectiles.js).
+	game.projectiles ??= createProjectileServer(scheduler, TYPE_BY_EXT);
 	// DialogHandler loads .dlg through gamedata->GetResourceHolder → our
 	// scheduler + parseDlg (see dialog.js createDlgLoader). interdia.2da
 	// backs the banter redirect (FindBanter, DialogHandler.cpp:183).

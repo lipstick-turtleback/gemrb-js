@@ -8,6 +8,41 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-07 — Projectiles: spells cast-end through a real `.PRO` flight; area explosions deferred
+
+`spells.js` blamed "PRODIR.2da missing on the demo disc" for applying spell
+effects at cast end. Digging disproved it: GemRB externalized the table into
+**`projectl.ids`** (`core/ProjectileServer.cpp:55–82`, demo ships it, 154
+rows) and loads `.pro` records through PROImporter; missing resrefs fall back
+to a blank default at Speed 20 (`:78–92`, `Projectile.h:232`). `Scriptable::SpellCast`
+**always** spawns a projectile at cast end (`Scriptable.cpp:834–859`) — even
+`ProjectileAnimation 0` flies the invisible default — and the effect block
+lands at impact via `Payload`/`ProcessEffects` (`Projectile.cpp:411–517`).
+Law + layout in [`specs/projectiles.md`](specs/projectiles.md). Decisions:
+
+- **`pro.js` lives in core, the server + runtime in sim.** Decode is
+  platform-free (mirrors PROImporter field order incl. its two `seek(172)`
+  hops); `projectl.ids` loading goes through the async scheduler, so the
+  registry belongs where resources are injected. `parseIds` already exposes
+  `valueToSymbol` — the `0xNNNN RESREF` rows map index→resref with no new
+  parser.
+- **Tick-resolution motion instead of GemRB's ms lerp.** We accumulate
+  `Speed/2` px/tick (the importer-side `slowDownFactor = 2`,
+  `Projectile.cpp:746–751`) on a float; GemRB's sub-pixel lerp only affects
+  drawn positions between ticks, not impact timing at constant ticksPerSec.
+  Documented in spec §7.
+- **Cast-end wiring is opt-in per map.** `castSpellEnd` spawns the projectile
+  only when the caster is on a map and the cast is target-actor-directed;
+  worlds without a projectile server (unit harnesses) keep the round-3
+  direct-apply, so existing suites run unchanged. Area-extension projectiles
+  (fireball et al., `SpawnChildren` law `Projectile.cpp:1490–2044`) also take
+  the old route — the explosion fan-out lands next.
+- **RNG roll moves to impact.** Deliberate correction: GemRB rolls the queue
+  probability when the queue reaches the target (`AddAllEffects` on impact),
+  which is exactly where we now roll.
+
+---
+
 ## 2026-11-07 — EffectQueue ported as one module (`packages/sim/src/effects.js`); spells.js stops dropping delayed/persistent effects
 
 The old spell path accepted only INSTANT_\* modes and logOnce-dropped every

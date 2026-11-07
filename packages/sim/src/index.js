@@ -58,6 +58,12 @@ export {
 export { AreaMap } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
+export {
+	createProjectileServer,
+	DEFAULT_PROJECTILE,
+	PROJECTILE_STATE,
+	Projectile,
+} from "./projectiles.js";
 export { createRng, roll } from "./rng.js";
 export {
 	actionNameById,

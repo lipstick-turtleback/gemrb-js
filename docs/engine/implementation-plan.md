@@ -96,6 +96,20 @@ rewritten in [`specs/effects.md`](./specs/effects.md) §2 (the old pseudo-code
 was wrong: Cleanup is tombstone-only, transitions are 3→0/4→1/5→8). Opcodes
 remain ~1 (damage) + STATE/HASTE/stat-mod handlers pending the stat system.
 
+Landed (round 20): projectiles — `packages/core/src/formats/pro.js` decodes
+`.PRO V1.0` records (PROImporter.cpp), extension block and all, with GemRB's
+fixups (ExplProjIdx −−, ConeWidth clamp, tileCoord 0→64/64);
+`packages/sim/src/projectiles.js` ports ProjectileServer (`projectl.ids` +
+`gemprjtl` lazy `.pro` cache, out-of-range → default, Speed 20 default) and
+the extensionless flight (`DoStep` half-speed travel — 10 px/tick at tps 15
+for Speed 20 — per-tick target re-plan, target vanished → EXPIRED without
+payload, payload once at impact) behind `Map::AddProjectile`/
+`Map::UpdateProjectiles`. `spells.js` now casts through the real projectile:
+the effect block lands at impact, FX_TARGET_SELF effects are applied at cast
+end (Spell.cpp:271–277). Area-extension spells (fireball-style explosions)
+still take the direct-apply path; child spawning is deferred. Law in
+[`specs/projectiles.md`](./specs/projectiles.md).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

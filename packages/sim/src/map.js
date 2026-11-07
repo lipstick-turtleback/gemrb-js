@@ -30,6 +30,12 @@ export class AreaMap {
 		/** @type {{ flags?: number }[]} spawn points (phase 10 rest/spawn work). */
 		this.spawnPoints = [];
 		/**
+		 * Live projectiles (GemRB Map::projectiles, Map.h) — drained each
+		 * tick by updateProjectiles (Map.cpp:1610–1620).
+		 * @type {import("./projectiles.js").Projectile[]}
+		 */
+		this.projectiles = [];
+		/**
 		 * ARE Entrance records { name, pos, face } (GemRB Map::entrances) —
 		 * where the party materializes when a travel region names this area.
 		 */
@@ -129,6 +135,16 @@ export class AreaMap {
 	/** Effects expire/refresh here (phase 6 lands the EffectQueue). */
 	updateEffects(game) {
 		for (const a of this.actors) a.fxqueue?.refresh(game);
+	}
+
+	/** Map::AddProjectile append (see body; GemRB Map.cpp:2485–2501). */
+	addProjectile(pro) {
+		// GemRB Map::AddProjectile (Map.cpp:2485–2501) chains
+		// MoveTo(this, source) + SetupZPos + SetTarget(actorID) before
+		// appending; our Projectile ctor performs the MoveTo/SetTarget work
+		// (SetupZPos is display-only, unmodeled), so this is just the append.
+		this.projectiles.push(pro);
+		return pro;
 	}
 
 	/** Projectile::Update equivalents (phase 7). */

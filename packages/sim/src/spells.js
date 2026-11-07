@@ -23,14 +23,15 @@
  * - Spell::GetHeaderIndexFromLevel:      Spell.cpp:62–75
  * - SC_* action flags:                   GameScript/GameScript.h ("spell core flags")
  *
- * The projectile path is intentionally absent: PRODIR.2da is not on the BG2
- * demo disc, so GemRB's GetProjectileByIndex (and thus CreateProjectile /
- * Projectile::Add→ApplySpell) cannot run. The port therefore applies the
- * extended-header effect block directly to the target, exactly the way
- * Interface::ApplySpell (Interface.cpp:3648) does it for the console/debug
- * path. Damage lives in spell op12 effects, never in .PRO files. The cast
- * time itself is honored; only the cast-end-vs-projectile-impact ordering
- * differs (documented at castSpellEnd).
+ * Projectiles: spells cast through the `.PRO` flight in
+ * `projectiles.js` (docs/engine/specs/projectiles.md) when the world has a
+ * projectile server and the actor stands on a map — GemRB always calls
+ * Spell::GetProjectile at SpellCast (Spell.cpp:271–290). Without a server
+ * (unit tests) the effect block is applied directly, the way
+ * Interface::ApplySpell (Interface.cpp:3648) does for the console path.
+ * Damage lives in spell op12 effects, never in .PRO files. The cast time
+ * itself is honored; the cast-end-vs-projectile-impact ordering follows
+ * GemRB once a server is present (and is the documented deviation without).
  *
  * Known unported subsystems (each documented at its use site): stat system
  * (concentration, MR, spell-failure, saving throws, caster level), spellbook
@@ -53,6 +54,7 @@ import {
 import { die } from "./combat.js";
 import { describeActor } from "./debug-label.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
+import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
 import { triggerIdByName } from "./script-actions.js";
 
@@ -300,9 +302,11 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
  *   which is the preset target we resolved when the cast started;
  * - target->AddTrigger(trigger_spellcastonme, caster, spellID) and
  *   objects.LastSpellOnMe = spellID (:1087–1090);
- * - the effect block lands on the target via applySpellEffects — the
- *   projectile-less Interface::ApplySpell route (Interface.cpp:3648), the
- *   documented deviation from GemRB's CreateProjectile→impact ordering.
+ * - the effect block either rides a projectile to impact (projectiles.js,
+ *   docs/engine/specs/projectiles.md — GemRB CreateProjectile→Payload law)
+ *   or, without a projectile server / map, lands directly via
+ *   applySpellEffects — the Interface::ApplySpell route (Interface.cpp:3648),
+ *   the documented no-server deviation.
  */
 export function castSpellEnd(caster, cast, world) {
 	const spell = cast.spell;
@@ -339,7 +343,37 @@ export function castSpellEnd(caster, cast, world) {
 		const onMeId = triggerIdByName(registry, "SpellCastOnMe");
 		if (onMeId !== undefined) cast.target.addTrigger?.(onMeId, caster.globalId, spellID);
 		cast.target.lastSpellOnMe = spellID; // Scriptable.cpp:1090 objects.LastSpellOnMe
-		applySpellEffects(caster, spell, cast.headerIndex, cast.level, cast.target, world);
+		const header = spell.extHeaders?.[cast.headerIndex];
+		const proDef = header ? world.projectiles?.get(header.projectileAnimation) : undefined;
+		if (proDef && map && !proDef.extension) {
+			// Spell.cpp:271–277: FX_TARGET_SELF effects skip the projectile
+			// and reach the caster at cast end; the payload carries the rest.
+			applySpellEffects(caster, spell, cast.headerIndex, cast.level, cast.target, world, {
+				selfOnly: true,
+			});
+			// Spell::GetProjectile + Map::AddProjectile (Spell.cpp:279–290,
+			// Map.cpp:2485–2501): the block lands when the flight arrives.
+			map.addProjectile(
+				new Projectile({
+					def: proDef,
+					caster,
+					map,
+					target: cast.target,
+					onImpact: (t) =>
+						applySpellEffects(caster, spell, cast.headerIndex, cast.level, t, world, {
+							skipSelf: true,
+						}),
+				}),
+			);
+		} else {
+			// No server (tests), no map, area-extension .PRO (unported —
+			// spec §7), or a cold .pro cache: direct-apply route. Kick the
+			// cache load so later casts ride the projectile.
+			applySpellEffects(caster, spell, cast.headerIndex, cast.level, cast.target, world);
+			if (header && proDef === undefined && world.projectiles) {
+				world.projectiles.ensure(header.projectileAnimation);
+			}
+		}
 	}
 	// ResetCastingState (Scriptable.cpp:1190): clears SpellResRef +
 	// casting glow; the JS analog owner.currentSpell is cleared by the
@@ -361,14 +395,24 @@ export function castSpellEnd(caster, cast, world) {
  * @param {object} target FX_TARGET_PRESET target
  * @param {object} world sim world (rng + scriptRegistry)
  */
-export function applySpellEffects(caster, spell, headerIndex, level, target, world) {
+export function applySpellEffects(caster, spell, headerIndex, level, target, world, opts = {}) {
 	const header = spell.extHeaders?.[headerIndex];
 	if (!header) return;
+	// Spell.cpp:271–277 split: a projectile payload pass excludes the
+	// self-target effects that were already delivered at cast end (and vice
+	// versa). A pass with nothing to deliver consumes no RNG (GemRB's
+	// AddEffect/queue-add arms don't roll).
+	let effects = header.effects;
+	const { selfOnly = false, skipSelf = false } = opts;
+	if (selfOnly || skipSelf) {
+		effects = effects.filter((fx) => (fx.target === FX_TARGET.SELF) === selfOnly);
+		if (effects.length === 0) return;
+	}
 	// EffectQueue.cpp:657: `ieDword randomValue = core->Roll(1, 100, -1)` —
 	// ONE shared 0..99 roll for the whole queue, consumed even when every
 	// effect covers the full probability window (RNG-stream parity).
 	const randomValue = roll(world.rng, 1, 100, -1);
-	for (const raw of header.effects) {
+	for (const raw of effects) {
 		applyEffect(caster, spell, raw, level, target, randomValue, world);
 	}
 }
@@ -603,6 +647,15 @@ function continueCast(owner, world, flags) {
 	// is correct for level 0 and for the SC_SETLEVEL values on disc.
 	cast.headerIndex = getHeaderIndexFromLevel(cast.spell.extHeaders, cast.level, cast.spell.flags);
 	const header = cast.spell.extHeaders[cast.headerIndex];
+	// Spell::GetProjectile (Spell.cpp:271–290, reached from SpellCast) loads
+	// the .PRO synchronously; the scheduler is async (spellLoader precedent),
+	// so the cast holds in a "loading" pass until the definition is cached.
+	// GemRB's casting timer is never stretched by the load.
+	const projServer = world.projectiles;
+	if (projServer && projServer.get(header.projectileAnimation) === undefined) {
+		projServer.ensure(header.projectileAnimation);
+		return undefined;
+	}
 	const duration = spellCastingTicks(header, Boolean(flags & SC.INSTANT));
 	// Gameplay event: visible at MESSAGE level. GemRB shows this via the
 	// casting animation/sound (unmodeled), the console line is the port's
