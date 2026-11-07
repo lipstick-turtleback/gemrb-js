@@ -90,3 +90,85 @@ test("AR0601: attacking the group leader satisfies its AttackedBy blocks", { ski
 	// And the whole brawl keeps running: 64 more ticks, no exceptions.
 	game.advanceTicks(64);
 });
+
+// Verified against the real disc (probe round 39): a mephit (MEPAIR01, EA
+// 255) that gets hit by a hostile starts striking back on its own — no
+// synthetic attacker loop, no faked combat. The chain is:
+//   attack lands → lastAttacker/attackers bookkeeping (attackPass)
+//   → MEPAIR01 slot 4 b2 `See(NearestEnemyOf(Myself))` (EE-layout object,
+//     selector at fields[8], subject at fields[7]) evaluates true,
+//     See resolving through the script owner
+//   → AttackReevaluate(NearestEnemyOf(Myself)) is held and re-resolves the
+//     target on every pass, so currentTarget re-locks to the PC each time
+//   → beginAttack paces one attackPass per 6 s round (60 ticks).
+test("AR0601: a hit mephit retaliates against the PC organically", { skip }, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { bootArea, buildScriptRegistry, createRng, Game, Movable, Scriptable } = await import(
+		"@grb/sim"
+	);
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const idsText = async (resRef) => await scheduler.getText(resRef, TYPE_BY_EXT.ids);
+	const registry = buildScriptRegistry({
+		triggerIdsText: await idsText("TRIGGER"),
+		actionIdsText: await idsText("ACTION"),
+	});
+	const game = new Game({ scriptRegistry: registry, rng: createRng(7) });
+	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0601", log: () => {} });
+	game.addMap(map);
+
+	// The first booted actor is a MEPAIR01 with disc EA 255 (ENEMY); the
+	// synthetic PC stands within See range (no LOS model yet: same map +
+	// alive is the current approximation, see script-triggers.js).
+	const mephit = map.actors[0];
+	assert.equal(mephit.allegiance, 255, "CRE EA @0x270 must reach the actor");
+	const pc = new Scriptable({ scriptName: "Player1" });
+	pc.x = mephit.x - 20;
+	pc.y = mephit.y;
+	pc.hp = 200;
+	pc.hpMax = 200;
+	pc.ac = 10;
+	pc.thac0 = 20;
+	pc.numAttacks = 1;
+	pc.allegiance = 2; // EA PC
+	pc.movable = new Movable({ actor: pc, map });
+	map.addActor(pc, game);
+	game.party.push(pc);
+
+	// The PC throws one AttackOneRound at the mephit.
+	registry.actionsByName.get("attackoneround")({
+		action: {
+			id: 105,
+			int0: 0,
+			int1: 0,
+			int2: 0,
+			str0: "",
+			str1: "",
+			object: { fields: [mephit.globalId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], name: "" },
+		},
+		owner: pc,
+		world: game,
+	});
+	assert.equal(mephit.lastAttacker, pc);
+
+	// 70 s of world time — far more than the 30-tick AttackReevaluate
+	// reevaluation period the disc uses; several 6 s rounds must land.
+	game.advanceTicks(700);
+	assert.ok(
+		mephit.scripts.some((s) => s && s.firedCount > 0),
+		"the mephit's own scripts must fire without any synthetic pump",
+	);
+	assert.equal(
+		mephit.currentTarget,
+		pc,
+		"AttackReevaluate must re-lock NearestEnemyOf onto the PC",
+	);
+	assert.ok(pc.hp < 200, `the PC must take retaliatory damage, got hp=${pc.hp}`);
+	assert.ok(pc.hp > 0, "one mephit must not kill a 200-hp PC within 70 s");
+});

@@ -391,9 +391,15 @@ async function startSim(enterVia) {
 	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
 	pc.circleSize = 1;
 	// Synthetic demo HP only — the real party member's stats arrive with
-	// savegame/party loading; this just keeps HP triggers sane on the PC.
-	pc.hp = 20;
-	pc.hpMax = 20;
+	// savegame/party loading. HP is generous on purpose: the AR0601 mephit
+	// grove now rolls real combat damage, and the engine test host must not
+	// die mid-run. AC/THAC0/attacks mirror combat.js defaults for a level-1
+	// commoner, kept explicit so the numbers are visible.
+	pc.hp = 200;
+	pc.hpMax = 200;
+	pc.ac = 10;
+	pc.thac0 = 20;
+	pc.numAttacks = 1;
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]

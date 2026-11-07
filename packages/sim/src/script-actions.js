@@ -7,6 +7,7 @@
 // no-ops (GemRB logs and skips).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { attackPass } from "./combat.js";
 import { IF_REALLYDIED } from "./constants.js";
 
 /**
@@ -19,6 +20,17 @@ export function registerAction(registry, name, fn) {
 }
 
 /** Bind numeric ids for every registered name found in an IdsTable. */
+/**
+ * The first real selector of a compiled action. parseBcs stores an EE .bcs
+ * action's up-to-three object operands in `action.objects`; the operand the
+ * opcode acts on is the first non-null one (verified on AR0601: AttackReevaluate
+ * keeps NearestEnemyOf(Myself) in objects[1], objects[0] is the null
+ * placeholder). `action.object` is kept for the hand-built actions tests.
+ */
+export function actionObject(action) {
+	return action.objects?.find((o) => o !== null && o !== undefined) ?? action.object ?? null;
+}
+
 export function bindActionIds(registry, ids) {
 	for (const [symbol, value] of ids.symbolToValue ?? []) {
 		const fn = registry.actionsByName.get(symbol.split("(")[0].toLowerCase());
@@ -63,7 +75,7 @@ export function registerCoreActions(registry) {
 	// target itself is the ported equivalent of arrival — stop and drain.
 	registerAction(registry, "MoveToObject", ({ action, owner, world }) => {
 		const mv = owner.movable;
-		const target = world.resolveObject?.(action.object ?? null, owner);
+		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!mv || !target) return "done"; // GemRB R_ERROR ends the action too
 		if (!mv.hasPath && !mv.inMove && !mv.walkTo({ x: target.x, y: target.y })) return "done";
 		if (mv.blockedBy === target) {
@@ -82,25 +94,31 @@ export function registerCoreActions(registry) {
 			owner.facing = ((Math.round((Math.atan2(dx, -dy) * 180) / Math.PI / 22.5) % 16) + 16) % 16;
 		}
 	}
-	// Combat *resolution* — THAC0 rolls, per-round damage, animations
-	// (Actor::CombatRound) — is not ported yet. These actions port the
-	// attack setup scripts rely on: stand ground, face, remember the
-	// target; AttackReevaluate then holds the queue the way GemRB does
-	// (endless re-check until the target goes invalid).
+	// Combat resolution runs through beginAttack: the action queues stand
+	// the actor, face the target and record GemRB's combat bookkeeping on
+	// every pass (AttackedBy/LastAttackerOf keep firing while the actor is
+	// held in AttackReevaluate), and once per combat round it rolls real
+	// THAC0 swings + weapon damage through combat.attackPass.
+	const ROUND_TICKS = 60; // one 6 s GemRB combat round at the 10 Hz sim tick
 	function beginAttack(owner, target, world) {
 		owner.movable?.stop(); // GemRB Stop() before turning to attack
 		faceTarget(owner, target);
 		owner.currentTarget = target;
 		owner.inCombat = true;
 		// GemRB combat bookkeeping: the victim records its attacker so
-		// AttackedBy/LastHitter/LastAttackerOf can fire. Damage/THAC0
-		// resolution is not ported yet, so this is recorded when the
-		// attack *starts* (the real chain fires on the attack roll).
+		// AttackedBy/LastAttackerOf/LastHitter can fire. The real chain
+		// fires on the attack roll; our pass-based pacing records the
+		// latest hit, close enough for the scripts that read it.
 		owner.lastAttackTarget = target;
 		target.lastAttacker = owner;
 		if (!target.attackers) target.attackers = new Set();
 		target.attackers.add(owner);
 		target.lastAttackedTick = world?.gameTime ?? 0;
+		const now = world?.gameTime ?? 0;
+		if (owner.nextAttackTick === undefined || now >= owner.nextAttackTick) {
+			owner.nextAttackTick = now + ROUND_TICKS;
+			attackPass({ game: world, attacker: owner, target });
+		}
 	}
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
 	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style
@@ -112,7 +130,7 @@ export function registerCoreActions(registry) {
 	// GameScript.cpp AttackOneRound(O): one attack pass at a resolved
 	// target; drains immediately (the round itself is the combat loop's).
 	registerAction(registry, "AttackOneRound", ({ action, owner, world }) => {
-		const target = world.resolveObject?.(action.object ?? null, owner);
+		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target)) return "done"; // GemRB R_ERROR
 		beginAttack(owner, target, world);
 		return "done";
@@ -120,7 +138,7 @@ export function registerCoreActions(registry) {
 	// GameScript.cpp AttackReevaluate(O,I): attack, re-checked every
 	// reevaluation pass; held until the target is gone or dead.
 	registerAction(registry, "AttackReevaluate", ({ action, owner, world }) => {
-		const target = world.resolveObject?.(action.object ?? null, owner);
+		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target)) return "done";
 		beginAttack(owner, target, world); // re-face every pass so it tracks the target
 		return undefined;
@@ -150,7 +168,7 @@ export function registerCoreActions(registry) {
 		return "done";
 	});
 	registerAction(registry, "Deactivate", ({ action, owner, world }) => {
-		const target = world.resolveObject?.(action.object ?? null, owner) ?? owner;
+		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
 		if (target) target.deactivated = true;
 		return "done";
 	});

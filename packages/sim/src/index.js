@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export { bootArea } from "./area-boot.js";
+export { attackPass, attackRoll, die, FIST } from "./combat.js";
 export {
 	COMBAT_COUNTER,
 	IDLE_TICKS_THRESHOLD,

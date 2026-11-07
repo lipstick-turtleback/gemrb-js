@@ -50,14 +50,18 @@ export function registerCoreTriggers(registry) {
 	registerTrigger(
 		registry,
 		"Dead",
-		({ trigger, world }) => !!world.resolveObject(trigger.object ?? trigger.str0)?.dead,
+		({ trigger, owner, world }) =>
+			!!world.resolveObject(trigger.object ?? trigger.str0, owner)?.dead,
 	);
 	registerTrigger(registry, "See", ({ trigger, owner, world }) => {
-		const target = world.resolveObject(trigger.object);
+		// GemRB GetTriggerObject defaults the object to the script owner;
+		// without it EE-layout selectors (Myself-subject at fields[7])
+		// resolve to nothing and See(NearestEnemyOf) never sees anyone.
+		const target = world.resolveObject(trigger.object, owner);
 		return !!target && (owner.canSee ? owner.canSee(target, world) : true);
 	});
 	registerTrigger(registry, "Allegiance", ({ trigger, owner, world }) => {
-		const target = world.resolveObject(trigger.object) ?? owner;
+		const target = world.resolveObject(trigger.object, owner) ?? owner;
 		return target.allegiance === trigger.int0;
 	});
 	registerTrigger(
@@ -148,7 +152,7 @@ export function registerCoreTriggers(registry) {
 		({ trigger, owner }) => !!owner.lastHeard?.has?.(trigger.int0),
 	);
 	registerTrigger(registry, "Entered", ({ trigger, owner, world }) => {
-		const actor = world.resolveObject(trigger.object);
+		const actor = world.resolveObject(trigger.object, owner);
 		return (
 			!!actor && actor.currentArea === world.area?.name && owner.entered?.has?.(actor.globalId)
 		);

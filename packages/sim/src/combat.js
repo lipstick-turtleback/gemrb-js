@@ -1,0 +1,84 @@
+// Melee combat resolution. GemRB's Actor::CombatRound (Combat.cpp) rolls one
+// THAC0 attack per attack-per-round per pass and applies the weapon ability's
+// damage dice; this is the same math condensed into attackPass(), invoked from
+// the AttackOneRound/AttackReevaluate actions (script-actions.js beginAttack).
+//
+//   hit:  d20 >= attacker.thac0 - target.ac        (natural 20 hits, 1 misses)
+//   dmg:  roll(diceThrown, diceSides, damageBonus) from the held ITM's first
+//         ability, falling back to bare fists (1d2) like GemRB's unarmed
+//         monster ability (MONSTABIL/1HAND).
+//
+// The dice come from the world RNG (createRng/roll, rng.js) — never
+// Math.random, so replays stay deterministic.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { IF_REALLYDIED } from "./constants.js";
+import { roll } from "./rng.js";
+
+/** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
+export const FIST = { diceThrown: 1, diceSides: 2, damageBonus: 0, damageType: 1 };
+
+/** Defaults when an actor predates combat stats (synthetic PCs in hosts). */
+const DEFAULT_THAC0 = 20;
+const DEFAULT_AC = 10;
+
+/**
+ * Die() — GemRB's death effect: HP 0 plus REALLYDIED, which stops scripts
+ * (Scriptable.cpp:199, via the Scriptable dead getter) and clears the
+ * movement engine's target. The corpse stays in the map like GemRB's until
+ * area unload.
+ *
+ * @param {any} target
+ */
+export function die(target) {
+	target.hp = 0;
+	target.internalFlags = (target.internalFlags ?? 0) | IF_REALLYDIED;
+	target.movable?.stop();
+	target.currentTarget = null;
+	target.inCombat = false;
+}
+
+/**
+ * One THAC0 swing plus damage roll. Returns null on a miss.
+ * GemRB adds weapon THAC0/damage bonuses and spell effects here; the weapon
+ * ITM's ability carries the weapon part (mounted as actor.weapon).
+ */
+export function attackRoll({ game, attacker, target }) {
+	if (target.dead || (target.hp ?? 0) <= 0) return null;
+	const weapon = attacker.weapon ?? FIST;
+	const rng = game.rng;
+	const d20 = 1 + Math.floor(rng() * 20);
+	const natural = d20 === 20 || d20 === 1; // GemRB CombatRound.cpp overrides
+	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) + (weapon.thac0Bonus ?? 0);
+	if (!natural && d20 < thac0 - (target.ac ?? DEFAULT_AC)) return null;
+	if (natural && d20 === 1) return null;
+	const damage = Math.max(
+		0,
+		roll(rng, weapon.diceThrown, weapon.diceSides, weapon.damageBonus ?? 0),
+	);
+	target.hp = Math.max(0, (target.hp ?? 0) - damage);
+	if (target.hp <= 0) die(target);
+	return { damage, weapon };
+}
+
+/**
+ * One combat round's worth of swings: numAttacks (CRE @0x53, GemRB
+ * GetNumberAttacksPerRound) hits at the weapon. Pacing is the caller's job —
+ * beginAttack gates passes on a nextAttackTick deadline so one pass lands
+ * per 6 s round (GemRB's combat round, 60 sim ticks at 10 Hz), exactly like
+ * CombatRound firing all of a round's attacks at once.
+ */
+export function attackPass({ game, attacker, target }) {
+	const total = { hits: 0, damage: 0 };
+	const swings = Math.max(1, attacker.numAttacks ?? 1);
+	for (let i = 0; i < swings; i++) {
+		if (target.dead || (target.hp ?? 0) <= 0) break;
+		const res = attackRoll({ game, attacker, target });
+		if (res) {
+			total.hits++;
+			total.damage += res.damage;
+		}
+	}
+	return total;
+}

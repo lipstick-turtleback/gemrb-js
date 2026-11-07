@@ -55,8 +55,13 @@ export function evaluateTrigger(trigger, owner, world) {
 	}
 	const value = typeof raw === "number" ? raw : raw ? 1 : 0;
 	// TF_NEGATE (GameScript.h:80): GemRB's "return !ret", which collapses
-	// the Or() operand count to 0 like the original.
-	return (trigger.flags & 0x1) !== 0 ? (value ? 0 : 1) : value;
+	// the Or() operand count to 0 like the original. Real negations live in
+	// the trigger entry's own flags word (verified on this disc: MEPAIR01
+	// carries !See(NearestEnemyOf) and !Allegiance(155) with flags=1); the
+	// opcode's 0x4000 bit is TF_CONDITION, shared by OR() — negating on it
+	// would invert every plain condition and break OR(N) counts.
+	const negated = (trigger.flags & 0x1) !== 0;
+	return negated ? (value ? 0 : 1) : value;
 }
 
 /**

@@ -208,7 +208,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(hp.n).toBeGreaterThan(0);
 		expect(hp.all).toBe(true);
 		expect(hp.first).toBe(27); // Air Mephit MEPAIR01
-		expect(hp.pc).toBe(20); // synthetic host PC
+		expect(hp.pc).toBe(200); // synthetic host PC
 	});
 
 	test("hovering an actor reveals its health bar", async ({ page }) => {

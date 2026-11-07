@@ -128,7 +128,14 @@ export class Game extends Scriptable {
 			return this.findActorByScriptName(key);
 		}
 		const fields = typeof ref === "object" && Array.isArray(ref.fields) ? ref.fields : null;
-		const id = fields ? fields[0] : ref;
+		// EE-compiled scripts (this disc) use two selector layouts in one
+		// format: trigger selectors keep the classic GemRB placement
+		// (id=fields[0], subject=fields[1]), while action selectors put the
+		// subject at fields[7] and the object id at fields[8] — verified on
+		// AR0601, where MEPAIR01's Attack(NearestEnemyOf(Myself)) compiles to
+		// f7=1 (Myself), f8=12 (NEARESTENEMYOF from the disc OBJECT.ids).
+		const eeLayout = fields !== null && fields.length > 8 && fields[0] === 0 && fields[8] !== 0;
+		const id = fields ? (eeLayout ? fields[8] : fields[0]) : ref;
 		if (id === -1) return owner; // SPECIAL_SELF
 		if (Number.isInteger(id) && id >= GAMEID_MIN) {
 			for (const map of this.maps) {
@@ -141,8 +148,10 @@ export class Game extends Scriptable {
 		// next token; a 0 there (Nothing) means "implicit Myself" in EE
 		// compiled scripts (e.g. LeaderOf() == LeaderOf(Myself)).
 		const subjectOf = () => {
-			if (!fields?.[1]) return owner;
-			return this.resolveObject({ fields: fields.slice(1) }, owner);
+			if (!fields) return owner;
+			const subj = eeLayout ? fields[7] : fields[1];
+			if (!subj) return owner;
+			return this.resolveObject({ fields: eeLayout ? [subj] : fields.slice(1) }, owner);
 		};
 		const nearest = (subject, rank, hostileOnly) => {
 			if (!subject) return null;
@@ -189,11 +198,25 @@ export class Game extends Scriptable {
 				const subject = subjectOf() ?? owner;
 				return subject?.lastAttacker ?? null;
 			}
+			// Selector ids are the demo disc's own OBJECT.ids, verified by
+			// dumping it: 12 = NearestEnemyOf, 29–37 = Second…TenthNearest
+			// EnemyOf (hostile, rank id−28), 14 = Nearest, 38–46 = Second…
+			// TenthNearest (any actor, rank id−37).
 			case 14: // Nearest
 				return nearest(owner, 0, false);
 			case 12: // NearestEnemyOf
 				return nearest(subjectOf() ?? owner, 0, true);
-			case 29: // SecondNearestEnemyOf … 37 = Tenth
+			case 38: // SecondNearest … 46 = TenthNearest (not hostile-filtered)
+			case 39:
+			case 40:
+			case 41:
+			case 42:
+			case 43:
+			case 44:
+			case 45:
+			case 46:
+				return nearest(owner, id - 37, false);
+			case 29: // SecondNearestEnemyOf … 37 = TenthNearestEnemyOf
 			case 30:
 			case 31:
 			case 32:

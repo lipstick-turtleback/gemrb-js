@@ -33,6 +33,7 @@ export {
 	swapKitWords,
 } from "./formats/cre.js";
 export { parseIds } from "./formats/ids.js";
+export { ITM_V1, ITM_V2, parseItm } from "./formats/itm.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
 export { Mos, parseMos } from "./formats/mos.js";
 export { GamePalette, parsePal } from "./formats/pal.js";

@@ -1,0 +1,144 @@
+// combat.js: THAC0 hit math, natural 20/1 overrides, weapon dice, per-round
+// swing count, death. Rolls come from a scripted RNG so every case is exact.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { attackPass, attackRoll, createRng, die, FIST, Scriptable } from "../src/index.js";
+
+// rng() values map to d20 = 1 + floor(v * 20): 0 → 1, 0.995 → 20.
+const rngFrom = (...values) => {
+	let i = 0;
+	return () => {
+		assert.ok(i < values.length, "scripted rng ran out of values");
+		return values[i++];
+	};
+};
+
+const liveTarget = (hp = 100, ac = 10) => {
+	const t = new Scriptable({});
+	t.hp = hp;
+	t.ac = ac;
+	return t;
+};
+
+test("THAC0 hit line: d20 >= thac0 - target.ac decides normal swings", () => {
+	// thac0 15 vs ac 10 needs d20 >= 5; d20 4 misses, d20 5 hits.
+	const miss = attackRoll({
+		game: { rng: rngFrom(0.15) }, // d20 = 4
+		attacker: { thac0: 15, numAttacks: 1 },
+		target: liveTarget(100, 10),
+	});
+	assert.equal(miss, null);
+	const hit = attackRoll({
+		game: { rng: rngFrom(0.2, 0.5) }, // d20 = 5, then the damage roll
+		attacker: { thac0: 15, numAttacks: 1, weapon: { diceThrown: 1, diceSides: 4, damageBonus: 0 } },
+		target: liveTarget(100, 10),
+	});
+	assert.ok(hit && hit.damage >= 1 && hit.damage <= 4);
+});
+
+test("natural 20 always hits, even a mathematically impossible AC", () => {
+	const target = liveTarget(100, -50); // needs d20 >= 70
+	const res = attackRoll({
+		game: { rng: rngFrom(0.995, 0.5) }, // d20 = 20, then the damage roll
+		attacker: { thac0: 20, numAttacks: 1 },
+		target,
+	});
+	assert.ok(res, "natural 20 must hit");
+	assert.ok(target.hp < 100, "natural 20 must damage");
+});
+
+test("natural 1 always misses, even a guaranteed hit", () => {
+	const target = liveTarget(100, 100); // needs d20 >= -80: everything hits
+	const res = attackRoll({
+		game: { rng: rngFrom(0) }, // d20 = 1
+		attacker: { thac0: 0, numAttacks: 1 },
+		target,
+	});
+	assert.equal(res, null);
+	assert.equal(target.hp, 100);
+});
+
+test("attackPass swings numAttacks times per round", () => {
+	const attacker = {
+		thac0: 10,
+		numAttacks: 3,
+		weapon: { diceThrown: 1, diceSides: 4, damageBonus: 0 },
+	};
+	const target = liveTarget(1000, 0);
+	// Every swing a natural 20: d20=20 and then one damage roll each.
+	const total = attackPass({
+		game: { rng: rngFrom(0.995, 0.5, 0.995, 0.5, 0.995, 0.5) },
+		attacker,
+		target,
+	});
+	assert.equal(total.hits, 3);
+	assert.ok(total.damage >= 3 && total.damage <= 12);
+});
+
+test("weapon dice respect thrown/sides/bonus within bounds", () => {
+	const attacker = {
+		thac0: 0, // hits on any d20 >= -10
+		numAttacks: 1,
+		weapon: { diceThrown: 2, diceSides: 3, damageBonus: 1 },
+	};
+	const rng = createRng(1234);
+	let total = 0;
+	const swings = 400;
+	for (let i = 0; i < swings; i++) {
+		const t = liveTarget(1000, 50);
+		const res = attackRoll({ game: { rng }, attacker, target: t });
+		if (res) total += res.damage;
+	}
+	// ac 50 ⇒ thac0 0 - 50 = -50, so every d20 connects: total must sit
+	// inside the strict dice envelope 2d3+1 ∈ [3, 7] per swing.
+	assert.ok(total >= 3 * swings, `damage floor breached: ${total}`);
+	assert.ok(total <= 7 * swings, `damage ceiling breached: ${total}`);
+});
+
+test("no weapon falls back to bare fists (1d2)", () => {
+	const attacker = { thac0: 0, numAttacks: 1 }; // weapon: undefined → FIST
+	let min = Infinity;
+	let max = 0;
+	const rng = createRng(99);
+	for (let i = 0; i < 200; i++) {
+		const t = liveTarget(1000, 50);
+		const res = attackRoll({ game: { rng }, attacker, target: t });
+		if (res) {
+			min = Math.min(min, res.damage);
+			max = Math.max(max, res.damage);
+		}
+	}
+	assert.equal(min, 1);
+	assert.equal(max, FIST.diceSides);
+});
+
+test("death zeroes HP, flags REALLYDIED and stops further swings", () => {
+	const target = liveTarget(1, 50);
+	const attacker = {
+		thac0: 0,
+		numAttacks: 1,
+		weapon: { diceThrown: 1, diceSides: 1, damageBonus: 0 },
+	};
+	const total = attackPass({ game: { rng: rngFrom(0.995, 0) }, attacker, target }); // d20 20 + 1d1
+	assert.ok(total.hits >= 1);
+	assert.equal(target.hp, 0);
+	assert.equal(target.dead, true, "Scriptable dead getter must flip on REALLYDIED");
+	// Subsequent passes against the corpse do nothing.
+	assert.equal(attackPass({ game: { rng: rngFrom() }, attacker, target }).hits, 0);
+	assert.equal(target.hp, 0);
+});
+
+test("die() stops movement and drops the current target", () => {
+	const target = liveTarget(10, 10);
+	let stopped = false;
+	target.movable = { stop: () => (stopped = true) };
+	target.currentTarget = {};
+	die(target);
+	assert.equal(target.hp, 0);
+	assert.ok(target.internalFlags & 0x1, "IF_REALLYDIED set");
+	assert.equal(stopped, true);
+	assert.equal(target.currentTarget, null);
+});

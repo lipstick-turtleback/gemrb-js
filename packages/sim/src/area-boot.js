@@ -10,7 +10,7 @@
 // default — GemRB GameScript::AddScripts order), so area overrides win.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parseAre, parseAreEntities, parseBcs, parseCre, TYPE_BY_EXT } from "@grb/core";
+import { parseAre, parseAreEntities, parseBcs, parseCre, parseItm, TYPE_BY_EXT } from "@grb/core";
 
 import { TYPE } from "./constants.js";
 import { AreaMap } from "./map.js";
@@ -145,6 +145,18 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// current HP signed, exactly like GemRB's CREImporter.
 			actor.hp = cre.hp;
 			actor.hpMax = cre.maxHp;
+			// Combat stats for the THAC0 math in combat.js: CRE V1 stores
+			// effective AC, THAC0 and attacks/round directly (cre_v1.txt
+			// 0x46/0x52/0x53), so ARE creatures need no derivation.
+			actor.allegiance = cre.ea; // Enemy-Ally (EA.IDS); drives Allegiance() triggers
+			actor.ac = cre.effectiveAc;
+			actor.thac0 = cre.thac0;
+			actor.numAttacks = cre.numAttacks;
+			// Right-hand weapon = items[itemSlots[9]] ("Weapon 1" in the
+			// BG2 slot order, cre_v1.txt); its first ITM ability is the
+			// weapon ability per iesdp, regardless of the ability's own
+			// type field. Missing/unparsable ⇒ bare fists (combat.FIST).
+			actor.weapon = await loadWeapon(scheduler, cre, log);
 			// dialog.tlk key for the nameplate ("Air Mephit"); GemRB's
 			// Actor keeps this strref for its name display.
 			actor.longNameStrRef = cre.longStrRef;
@@ -170,4 +182,33 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	}
 
 	return { map, header, entities, scriptedActorCount: scripted };
+}
+
+/**
+ * Equipped weapon → combat dice. Slot 9 of the BG2 CRE slot array is
+ * "Weapon 1" (cre_v1.txt slot order); the first ITM ability is the weapon
+ * ability regardless of its own type field (iesdp). null = bare fists.
+ */
+async function loadWeapon(scheduler, cre, log) {
+	const idx = cre.itemSlots[9];
+	const resRef = idx === undefined ? "" : cre.items[idx]?.resRef;
+	if (!isRealResRef(resRef)) return null;
+	try {
+		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.itm);
+		if (!bytes || bytes.length === 0) return null;
+		const itm = parseItm({ bytes, name: resRef });
+		const ability = itm.abilities[0];
+		if (!ability?.diceSides) return null; // non-damage ability: fists
+		return {
+			diceThrown: ability.diceThrown,
+			diceSides: ability.diceSides,
+			damageBonus: ability.damageBonus,
+			damageType: ability.damageType,
+			thac0Bonus: ability.thac0Bonus,
+		};
+	} catch (err) {
+		// GemRB keeps walking a creature whose weapon cannot be read.
+		log(`itm ${resRef} failed to parse: ${err.message}`);
+		return null;
+	}
 }
