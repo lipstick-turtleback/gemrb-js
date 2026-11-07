@@ -1,0 +1,135 @@
+# AGENTS.md — working rules for this project
+
+Guidance for anyone (human or agent) working in this repo. It states the idea,
+the non-negotiable rules, the tech stack, and where the authoritative docs
+live. Keep this file current; deeper and evolving material lives under
+[`docs/`](docs/).
+
+## What this project is
+
+**grb-js** is a pure-JavaScript behavioral reimplementation of the
+[GemRB](https://gemrb.org) Infinity Engine runtime: it loads **original,
+unconverted** Baldur's Gate II data (BG2:SoA first) on Node.js and the web,
+with one shared engine core. GemRB (C++) is the **behavioral oracle** — we
+port behavior and structure, not code lines. The web build is the primary
+surface today; the end state is an engine portable to other hosts.
+
+- Upstream reference checkout: `_blobs_/gemrb-master` — read-only, never
+  edited, never shipped. Cite it as paths relative to its `gemrb/` dir
+  (e.g. `core/Scriptable/Scriptable.cpp:187`).
+- IESDP reference mirror: [`docs/refs/iesdp`](docs/refs/iesdp).
+
+## Non-negotiable rules
+
+1. **GemRB parity is design law.** Every ported behavior cites the upstream
+   source (`// DisplayMessage.cpp:151` style comments in code). Where we
+   knowingly deviate (no Python GUI, web-native conveniences, missing feature
+   dictionaries), the deviation and its reason are stated in the same comment.
+2. **License hygiene.** GPL-2.0-or-later everywhere (behavioral port of a GPL
+   engine). Game data must never enter git: everything under `_blobs_/**`
+   stays local only; fixtures are synthetic or from GemRB's redistributable
+   GPL demo.
+3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
+   step for packages; esbuild is only the web host's bundler.
+4. **`packages/core` has zero runtime dependencies** and must not import
+   `node:*` or browser APIs. Everything platform-specific is injected via the
+   `@grb/platform-node` / `@grb/platform-web` adapters.
+5. **Sim is model, host is view.** `packages/sim` never touches DOM/canvas and
+   never decides presentation; hosts render engine state (`onDisplayString`
+   seam, `Scriptable.overHead`, …) but never mutate it as a side effect.
+6. **Existing e2e DOM ids are API.** `#pick #areas #fit #ents #walk #status
+   #view #hint #dlg #dlg-text #dlg-opts #journal #empty` must keep working
+   when UI frameworks are introduced; migrate incrementally.
+7. **Docs ride the code.** When a subsystem lands or a design choice is made,
+   update the README status table, `docs/engine/implementation-plan.md` §0,
+   and [`docs/engine/decisions.md`](docs/engine/decisions.md) (append dated
+   entries; never rewrite history there).
+8. **Verify before every commit** (all green, from repo root):
+   ```sh
+   npm test                          # unit tests (node --test)
+   GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
+   npm run check:fix && npm run check # biome lint+format
+   npm run build:web                 # web bundle builds
+   npx playwright test               # e2e on the viewer
+   ```
+   The commit message body ends with a `Totals:` line carrying the test
+   counts (`Totals: unit X/Y/Z, e2e A/B`).
+9. **npm package installs are pre-approved** by the project owner — install
+   what is needed; prefer zero-dep and small, well-known libraries.
+
+## Rendering layer split — pixels vs DOM
+
+The one rule that decides where any new visual belongs:
+
+> **Glyphs and UI chrome → DOM. Bitmap art and world raster → canvas.**
+
+- **Canvas (world raster)** — everything the original engine drew from asset
+  bytes: area backgrounds (WED/TIS→MOS), actor/item sprites (BAM animation,
+  searchmap depth sorting), spell effects/overlays, day/night tint.
+- **DOM (Preact overlay above the canvas)** — all windows and all text:
+  message/log window, journal, dialog panel, stats/inventory/spells/combat
+  windows, tooltips, **and world-space text popups** (overhead speech bubbles,
+  damage floats, trap/label/status popups anchored by the world→screen
+  transform) plus debug controls. Window chrome is mouse-draggable and
+  mouse-resizable, position persisted per window.
+- **Why this is parity, not deviation:** GemRB itself separates
+  `core/World`+viewport rasterization from `core/GUI`/`WindowManager` — the
+  message window, journal, dialog and tooltips were never world pixels. The
+  DOM layer is our GUI layer; it gets crisp fonts, hit-testing, a11y and CSS
+  animation for free, while the canvas stays 1:1 faithful to the original's
+  pixel output.
+- World popups are still **engine state** projected by the view (e.g.
+  `Scriptable.overHead` mirrors `OverHeadText`), so Node/headless parity is
+  preserved: the DOM is a projection, never a source of truth.
+
+## Tech stack
+
+- Runtime: Node.js **≥ 26 (current LTS)** (`node --test`), browser
+  (Chromium-first, ESM). `.nvmrc` pins the line.
+- Language: plain JS ES2022 + JSDoc; Biome for lint+format (tabs, double
+  quotes — see `biome.json`).
+- Web UI: **Preact** + esbuild JSX (`jsx: automatic`, `jsxImportSource:
+  preact`); UI components live in `apps/web/ui/`. No component framework in
+  packages — hosts only.
+- Bundling: esbuild for `apps/web` (`npm run build:web`, `npm run dev` serves
+  + watches; `GRB_DEV_GAME=<root>` mounts game data at `/game` for e2e).
+- E2E: Playwright (`e2e/`, `playwright.config.js`).
+- Workspaces: `packages/*` (`@grb/core`, `@grb/sim`, `@grb/platform-node`,
+  `@grb/platform-web`, `@grb/cli`). `apps/web` is intentionally not a
+  workspace — it is an esbuild bundle.
+
+## Doc map
+
+| Path | Purpose |
+| --- | --- |
+| [`_plan_/plan.md`](_plan_/plan.md) | original high-level architecture + milestones (spec) |
+| [`README.md`](README.md) | what is actually built; status table; usage |
+| [`docs/engine/overview.md`](docs/engine/overview.md) | how the Infinity Engine works (behavioral model) |
+| [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria |
+| [`docs/engine/specs/`](docs/engine/specs/) | per-subsystem behavior specs (the law for each port) |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md) | dated log of design decisions |
+| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md) | BG2 demo data provenance + extraction |
+| [`docs/refs/iesdp`](docs/refs/iesdp) | IESDP mirror |
+| [`port-manifest.json`](port-manifest.json) | machine-readable porting status |
+
+## Repo layout
+
+```
+packages/core            dependency-free formats/resource pipeline (KEY BIF TLK BAM MOS TIS PAL IDS 2DA WED …)
+packages/sim             simulation: world, actors, scripts (BCS), actions/triggers, movement, dialog, journal, spells
+packages/platform-node   Node adapters (filesystem, compression)
+packages/platform-web    browser adapters (File System Access, CompressionStream)
+apps/cli                 inspect CLI
+apps/web                 browser host: canvas viewer + Preact overlay windows + walk-sim harness
+apps/web/ui              Preact components (window chrome, message window, world popups)
+e2e                      Playwright specs against the viewer
+scripts                  demo extraction + web dev server + one-off probes (delete probes before commit)
+tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
+```
+
+## Current focus (next)
+
+Display subsystem (`DS_*` flags, `displayStringCore`, overhead text) + Preact
+window layer (draggable/resizable chrome, message window, world text popups).
+After it: effects/opcodes, projectiles, containers & trade, automatic banter
+timer, then migrating `#dlg`/`#status` onto the window layer.

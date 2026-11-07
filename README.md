@@ -4,15 +4,24 @@ A pure-JavaScript reimplementation of the [GemRB](https://gemrb.org) Infinity En
 runtime, capable of loading and playing original Baldur's Gate II data files
 (starting with GemRB's own redistributable `demo/` game) without converting them.
 
-See `_plan_/plan.md` for the full architecture specification. This README tracks
-what is actually built.
+See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
+rendering-layer split, links), and `_plan_/plan.md` for the full architecture
+specification. This README tracks what is actually built.
 
 ## Status
 
-| Milestone | Area                                                          | Status      |
-| --------- | ------------------------------------------------------------- | ----------- |
-| M1        | Resource system: KEY, BIF, TLK, 2DA, IDS + Node CLI `inspect` | in progress |
-| M2+       | Area rendering, simulation, rules, scripting, GUI             | not started |
+| Milestone | Area                                                          | Status        |
+| --------- | ------------------------------------------------------------- | ------------- |
+| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect` | done |
+| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim | done |
+| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells | in progress |
+| M4        | Dialog sessions + quest journal (engine-side)                   | done (core)   |
+| M5        | GUI layer: Preact overlay windows, display strings, world text popups | in progress |
+| —         | Saves/loads, effects, projectiles, inventory                    | not started   |
+
+See [`docs/engine/decisions.md`](docs/engine/decisions.md) for the dated log
+of design decisions and [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) §0
+for the current position in the execution order.
 
 ## Stack decisions
 

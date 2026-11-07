@@ -13,12 +13,25 @@ M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 `apps/web`, `node --test` fixtures + real-disc checks. In `packages/sim`,
 phases 1–4 are done: ARE entity decode, CRE V1.0 codec, the tick loop, and
 Searchmap + A* + `Movable::DoStep` with GemRB-master pacing (StepTime 566,
-speed = 1500/movementRate, golden walk traces). The viewer now runs the
-first end-to-end sim slice: a "walk sim" toggle boots a headless `@grb/sim`
-world at the 10 Hz world-tick cadence behind the Canvas2D area, the ARE
-actor slot spawns the PC, and clicking the floor issues `WalkTo` — A* path,
-DoStep pacing, and facing rendered over the real searchmap. Everything below
-builds on it.
+speed = 1500/movementRate, golden walk traces). The viewer runs the sim
+end-to-end: a "walk sim" toggle boots a headless `@grb/sim` world at the
+10 Hz cadence behind the Canvas2D area, the ARE actor slot spawns the PC,
+clicking the floor issues `WalkTo`, and ARE/CRE actors run their real
+compiled `.bcs` scripts through the runner (triggers, `Wait`/`MoveToObject`/
+`DisplayString`/`SetGlobal`/… actions). Phase 5 landed on top: the DLG parser,
+the dialog script-text compiler, `DialogSession` (hover-to-talk with
+transition validation, continue/end auto-option, journal + party lines,
+LeftDialog/LastTalkedToBy handoff), the quest journal
+(`Game.addJournalEntry`, `GAMJournalEntry` layout), spell casting
+(`ForceSpell`/`ReallyForceSpell` + SPL parse) and the attack pass. DOM
+overlays exist for dialog + journal.
+
+Currently in flight (round 13): the display subsystem — `DS_*` flag model
+(`GameScript.h:30–43`), `displayStringCore`, overhead speech bubbles as
+engine state — plus the Preact overlay layer: reusable mouse-draggable +
+mouse-resizable window chrome, the message/log window, and world-space text
+popups. See [`decisions.md`](./decisions.md) for the layering law (pixels vs
+DOM) that governs it. Everything below builds on it.
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
