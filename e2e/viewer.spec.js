@@ -212,6 +212,51 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe("Air Mephit");
 	});
 
+	test("scripts run only inside the viewport; off-screen actors idle", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 30_000 });
+		// Count rMode partitions the host's runModeFor returns for one tick.
+		const partition = () =>
+			page.evaluate(() => {
+				const sim = window.__grbSim;
+				const orig = sim.map.runModeFor;
+				const counts = { run: 0, display: 0 };
+				sim.map.runModeFor = (a) => {
+					const m = orig(a);
+					counts[m] = (counts[m] ?? 0) + 1;
+					return m;
+				};
+				sim.game.advanceTicks(1);
+				sim.map.runModeFor = orig;
+				return { counts, scripted: sim.map.actors.length - 1 }; // minus synthetic PC
+			});
+		// Fitted camera: the whole map is on screen, so nothing idles.
+		await expect.poll(() => partition().then((p) => p.counts.display), { timeout: 30_000 }).toBe(0);
+		// Deep zoom on the PC: every scripted actor falls outside the
+		// viewport + 128 px margin, so only the PC keeps running scripts.
+		// Teleport the PC to an empty map corner; followCamera drags the view
+		// there with it (a mephit wanders within ~50 px of the spawn point).
+		await page.evaluate(() => {
+			const sim = window.__grbSim;
+			sim.pc.pos = { x: 300, y: 300 };
+			sim.pc.oldPos = { ...sim.pc.pos };
+			window.__grbCamera.scale = 60;
+		});
+		await expect
+			.poll(
+				() =>
+					partition().then(
+						(p) => p.counts.run === 1 && p.scripted > 0 && p.counts.display === p.scripted,
+					),
+				{ timeout: 30_000 },
+			)
+			.toBe(true);
+	});
+
 	test("crossing an ARE travel region loads the destination area", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {

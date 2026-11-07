@@ -397,6 +397,18 @@ async function startSim(enterVia) {
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
+	// GemRB Map::UpdateOnMove lets only in-viewport actors run their
+	// scripts (the rMode partition at Map.cpp:424); the viewer's stand-in
+	// is screen containment with a 128 px margin, so actors a hair off the
+	// edge keep ticking and the party never sees stutter at the boundary.
+	map.runModeFor = (a) => {
+		if (a.isPC) return "run"; // the player always ticks
+		const sx = a.pos.x * camera.scale + camera.tx;
+		const sy = a.pos.y * camera.scale + camera.ty;
+		return sx > -128 && sx < view.clientWidth + 128 && sy > -128 && sy < view.clientHeight + 128
+			? "run"
+			: "display"; // animate, but no scripts/movement (BG2 off-screen idle)
+	};
 	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0 };
 	window.__grbSim = sim; // e2e hook
 	window.__grbCamera = camera;
