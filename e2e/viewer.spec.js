@@ -156,6 +156,49 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(info.actions).toBeGreaterThan(5);
 		expect(info.onCreationId).toBeGreaterThanOrEqual(0);
 	});
+
+	// Talk UI: "t" on a hovered actor drives the real @grb/sim DialogSession
+	// against the demo's DLG + dialog.tlk. The hovered actor gets a forced
+	// dialogResRef (BRUS2 ships an always-selectable state, so FindFirstState
+	// cannot fail against the disc's TRIGGER.ids).
+	test("t opens a real .dlg conversation and esc closes it", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		// The walk sim is up only once its scripted-world boot finished;
+		// __grbSim appears in the same synchronous block as this status line.
+		await expect(page.locator("#status")).toContainText(/walk sim: \d+/i, {
+			timeout: 60_000,
+		});
+		const pinned = await page.evaluate(() => {
+			const s = window.__grbSim;
+			const actor = s.map.actors.find((a) => a !== s.pc && a.hp !== undefined);
+			if (!actor) return false;
+			actor.dialogResRef = "brus2";
+			s.hover = actor;
+			return true;
+		});
+		expect(pinned).toBe(true);
+
+		await page.keyboard.press("KeyT");
+		const dlg = page.locator("#dlg");
+		await expect(dlg).toBeVisible({ timeout: 10_000 });
+		// Full openDialog path: resRef is the forced CRE dialog, and the
+		// speaker line resolved through the real dialog.tlk.
+		expect(await page.evaluate(() => window.__grbSim.game.activeDialog?.resRef)).toBe("brus2");
+		await expect(dlg.locator("#dlg-text")).not.toHaveText(/^(\(\.\.\.\)|)$/, { timeout: 10_000 });
+		await expect(page.locator("#status")).toContainText(/talking to/i);
+
+		await page.keyboard.press("Escape");
+		await expect(dlg).toBeHidden();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.ended ?? true), {
+				timeout: 5_000,
+			})
+			.toBe(true);
+	});
 	// Camera follow (GemRB UpdateViewportScrolls port): at fit zoom the map
 	// spans the full width and scrolling is clamped to a no-op, so zoom in
 	// first, let the viewport recenter on the player, then send the player

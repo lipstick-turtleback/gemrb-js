@@ -28,6 +28,7 @@ import {
 	createRng,
 	Game,
 	Movable,
+	openDialog,
 	Scriptable,
 	Searchmap,
 	TYPE,
@@ -436,7 +437,11 @@ async function startSim(enterVia) {
 	// Script DisplayString() messages land on the status line. GemRB routes
 	// them to the chat window by category; the browser host has the TLK, so
 	// it resolves the strref here while the sim keeps it numeric.
-	g.onDisplayString = ({ strref, category, text }) => {
+	g.onDisplayString = ({ strref, category, text, kind }) => {
+		// Speaker lines are painted by the dialog panel itself (renderDialog
+		// is the single source of truth there); journal/party/dialog chatter
+		// from DisplayString() still lands on the status line.
+		if (kind === "speaker") return;
 		if (text) return status(`💬 ${text}`);
 		const tlk = game?.tlk;
 		if (!tlk) return;
@@ -484,6 +489,7 @@ function stopSim() {
 	simGen++; // invalidate in-flight boots
 	if (!sim) return;
 	cancelAnimationFrame(sim.raf);
+	closeDialog(); // the dialog panel must never outlive its sim
 	window.__grbSim = null;
 	sim = null;
 	draw();
@@ -673,13 +679,93 @@ function orderAttack(target) {
 	);
 	status(`attack ${target.shortName ?? `#${target.globalId}`} · space pauses`);
 }
+
+// ── Talk UI ───────────────────────────────────────────────────────────────
+// "t" starts a DialogSession with the hovered creature: openDialog absorbs
+// the target's CRE dialogResRef exactly like GemRB's InitDialog fallback
+// (Dialog.cpp:51–60). Deviation: GemRB freezes world scripts behind the
+// dialog window (DF_FREEZE_SCRIPTS); here the sim keeps ticking.
+const dlgEl = el("dlg");
+const dlgTextEl = el("dlg-text");
+const dlgOptsEl = el("dlg-opts");
+let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
+
+async function renderDialog() {
+	const session = sim?.game.activeDialog ?? null;
+	const gen = ++dlgGen;
+	if (!session || session.ended) {
+		dlgEl.hidden = true;
+		return;
+	}
+	const text = await session.currentText();
+	const opts = await session.options();
+	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
+	dlgTextEl.textContent = text ?? "(…)";
+	dlgOptsEl.replaceChildren();
+	// GemRB's auto continue/end pseudo-options (DialogHandler.cpp:195–226)
+	// are not modelled yet; keys 1–9 map to the real replies, as in BG2.
+	for (const o of opts.slice(0, 9)) {
+		const b = document.createElement("button");
+		b.type = "button";
+		b.textContent = `${o.slot + 1}. ${o.text ?? "(…)"}`;
+		b.addEventListener("click", () => void chooseDialogOption(o.slot));
+		dlgOptsEl.append(b);
+	}
+	dlgEl.hidden = false;
+}
+
+async function chooseDialogOption(slot) {
+	const session = sim?.game.activeDialog;
+	if (!session || session.ended) return;
+	await session.chooseOption(slot);
+	// renderDialog shows the new state, a redirect's fresh session (the
+	// activeDialog was swapped inside chooseOption), or closes the panel.
+	await renderDialog();
+}
+
+async function startTalk() {
+	if (!sim?.pc) return;
+	const active = sim.game.activeDialog;
+	if (active && !active.ended) return;
+	const target = sim.hover;
+	if (!target || target === sim.pc) return status("nothing to talk to (hover a creature)");
+	if (!target.dialogResRef) {
+		return status(`${target.shortName ?? `#${target.globalId}`} has nothing to say`);
+	}
+	const session = await openDialog({ game: sim.game, speaker: sim.pc, target });
+	if (!session) return status(`dialog "${target.dialogResRef}" not found`);
+	status(`talking to ${target.shortName ?? `#${target.globalId}`} · 1-9 choose · esc ends`);
+	await renderDialog();
+}
+
+function closeDialog() {
+	dlgGen++; // cancel in-flight renders
+	if (sim?.game.activeDialog) sim.game.activeDialog.end();
+	dlgEl.hidden = true;
+}
+
 // Space pauses/resumes the world — GemRB's Pause is "stop feeding ticks"
-// (the scheduler freezes; actors and scripts idle in place).
+// (the scheduler freezes; actors and scripts idle in place). While a dialog
+// is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
 window.addEventListener("keydown", (e) => {
-	if (e.code !== "Space" || !sim) return;
-	e.preventDefault(); // the page must not scroll
-	sim.paused = !sim.paused;
-	status(statusEl.textContent.replace(/ · PAUSED$/, "") + (sim.paused ? " · PAUSED" : ""));
+	if (!sim) return;
+	const active = sim.game.activeDialog;
+	if (active && !active.ended) {
+		e.preventDefault();
+		if (e.key === "Escape") closeDialog();
+		else if (/^[1-9]$/.test(e.key)) void chooseDialogOption(Number(e.key) - 1);
+		return;
+	}
+	if (e.code === "Space") {
+		e.preventDefault(); // the page must not scroll
+		sim.paused = !sim.paused;
+		status(statusEl.textContent.replace(/ · PAUSED$/, "") + (sim.paused ? " · PAUSED" : ""));
+		return;
+	}
+	if (e.key === "t" || e.key === "T") {
+		e.preventDefault();
+		void startTalk();
+	}
 });
 
 view.addEventListener("wheel", (e) => {
@@ -712,8 +798,10 @@ view.addEventListener("wheel", (e) => {
 	view.addEventListener("pointerup", (e) => {
 		// A near-stationary release while the sim runs orders a walk or an
 		// attack (BG2 left-click semantics: creature = fight, floor = move);
-		// a drag was a pan.
-		if (drag && drag.moved <= 4 && (sim || el("walk").checked)) {
+		// a drag was a pan. GemRB's GUIWindow swallows viewport clicks while
+		// a dialog is up, so we do too.
+		const talking = sim?.game.activeDialog && !sim.game.activeDialog.ended;
+		if (!talking && drag && drag.moved <= 4 && (sim || el("walk").checked)) {
 			const target = sim ? pickActor(e.offsetX, e.offsetY) : null;
 			if (target) orderAttack(target);
 			else orderWalk(e.offsetX, e.offsetY);

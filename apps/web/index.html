@@ -39,6 +39,17 @@
 			#view.dragging { cursor: grabbing; }
 			#hint { position: absolute; left: 12px; bottom: 10px; color: var(--dim);
 				background: #0009; padding: 3px 8px; border-radius: 5px; pointer-events: none; }
+			/* Dialog panel: GemRB's GUIWindow (speaker text + numbered replies).
+			   BG2's window has no countdown; here a keyboard-less user picks via
+			   the same buttons the 1-9 keys map to. */
+			#dlg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 40px;
+				width: min(640px, 94%); background: #000c; border: 1px solid var(--edge);
+				border-radius: 8px; padding: 10px 12px; }
+			#dlg[hidden] { display: none; }
+			#dlg-text { white-space: pre-wrap; margin-bottom: 8px; }
+			#dlg-opts { display: flex; flex-direction: column; gap: 4px; }
+			#dlg-opts button { text-align: left; cursor: pointer; }
+			#dlg-opts button:hover { border-color: var(--accent); color: #fff; }
 			#empty { position: absolute; inset: 0; display: grid; place-items: center;
 				color: var(--dim); text-align: center; }
 			#empty .big { font-size: 18px; margin-bottom: 6px; color: var(--text); }
@@ -60,7 +71,11 @@
 		</header>
 		<div id="stage">
 			<canvas id="view"></canvas>
-			<div id="hint">drag: pan · wheel: zoom · double-click: fit</div>
+			<div id="hint">drag: pan · wheel: zoom · double-click: fit · t: talk (hover)</div>
+			<div id="dlg" hidden>
+				<div id="dlg-text"></div>
+				<div id="dlg-opts"></div>
+			</div>
 			<div id="empty">
 				<div>
 					<div class="big">BG2 area floor renderer</div>
