@@ -80,6 +80,40 @@ export function createDlgLoader(scheduler, typeByExt) {
 	};
 }
 
+/**
+ * Lazy 2DA loader — GemRB's gamedata->LoadTable (which itself caches
+ * TableMgr instances). Today only the banter lookup needs it (interdia.2da
+ * via FindBanter, DialogHandler.cpp:183).
+ * @param {{ getText: (ref: string, type: number) => Promise<string|null|undefined> }} scheduler
+ * @param {Record<string, number>} typeByExt TYPE_BY_EXT from @grb/core
+ */
+export function createTableLoader(scheduler, typeByExt) {
+	const cache = new Map();
+	const load = async (resRef) => {
+		const key = resRef.toUpperCase();
+		if (cache.has(key)) return cache.get(key);
+		let entry = null;
+		try {
+			const text = await scheduler.getText(key, typeByExt["2da"]);
+			if (text) {
+				const { parse2da } = await import("@grb/core");
+				entry = parse2da(text, key);
+			}
+		} catch (err) {
+			mainLogger.warning(
+				"Resources",
+				"table {} could not be loaded: {}",
+				key,
+				err instanceof BinaryFormatError ? err.message : String(err?.message ?? err),
+			);
+			entry = null;
+		}
+		cache.set(key, entry);
+		return entry;
+	};
+	return { load, peek: (resRef) => cache.get(resRef.toUpperCase()) };
+}
+
 /** Text cache + await-safe tlk access (getString may be sync or async). */
 async function resolveText(game, strRef) {
 	if (typeof strRef !== "number" || strRef === INVALID || strRef < 0) return null;
@@ -369,7 +403,12 @@ export class DialogSession {
 		// External dialog link: a non-empty Dialog resref different from the
 		// current one redirects the conversation (DialogChooseTransition).
 		if (trans.dialog !== "" && trans.dialog.toUpperCase() !== this.resRef.toUpperCase()) {
-			const newTarget = this.game.findActorByDialogResRef?.(trans.dialog) ?? null;
+			// GemRB's resolution chain (DialogHandler.cpp:330–348): current
+			// area by dialog resref, then interdia.2da's banter mapping.
+			// (PST's inventory-item dialog search needs AREA_OVERRIDE — out
+			// of scope for BG2-era data.)
+			let newTarget = this.game.findActorByDialogResRef?.(trans.dialog) ?? null;
+			if (!newTarget) newTarget = await this.findBanterOwner(trans.dialog);
 			if (!newTarget) {
 				// GemRB: "Can't redirect dialog" + EndDialog.
 				mainLogger.warning(
@@ -410,6 +449,24 @@ export class DialogSession {
 		this.stateIndex = null;
 		this.validTransitions = [];
 		if (this.game.activeDialog === this) this.game.activeDialog = null;
+	}
+
+	/**
+	 * DialogHandler::FindBanter port (DialogHandler.cpp:180–194): when no
+	 * area actor owns a redirect dialog, interdia.2da may still assign it —
+	 * the FILE column holds the dialog resref and the row name is the
+	 * owning actor's script name (GemRB reads 25FILE for ToB; BG2/SOA here).
+	 * The engine lets banter dialogs ride normal conversations, so this is
+	 * a legitimate redirect target, not an error path.
+	 */
+	async findBanterOwner(dialog) {
+		const table = await this.game.tableLoader?.load?.("interdia");
+		if (!table) return null;
+		const row = table.findRowByColumn("FILE", dialog);
+		if (row < 0) return null;
+		const scriptName = String(table.rowNames[row] ?? "");
+		if (scriptName === "") return null;
+		return this.game.findActorByScriptName?.(scriptName.toUpperCase()) ?? null;
 	}
 }
 

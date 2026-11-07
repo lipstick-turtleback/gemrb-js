@@ -20,6 +20,7 @@ export {
 export { describeActor } from "./debug-label.js";
 export {
 	createDlgLoader,
+	createTableLoader,
 	DialogSession,
 	DLG_DISPLAY_DIALOG,
 	openDialog,

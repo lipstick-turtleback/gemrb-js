@@ -2,8 +2,8 @@
 // conditions are NOT selectable, comment-only blobs are TRUE),
 // GetDialogOptions trigger filtering, the DialogChooseTransition path
 // (journal → party line → queued actions → FINAL), external dialog
-// redirects through findActorByDialogResRef, the StartDialogue name-dispatch
-// entry point, and the createDlgLoader cache/failure behavior.
+// redirects (area owner + interdia.2da banter fallback), the StartDialogue
+// name-dispatch entry point, and the dialog/table loader cache behavior.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -17,7 +17,15 @@ import {
 	DLG_TR_TEXT,
 	DLG_TR_TRIGGER,
 } from "@grb/core";
-import { buildScriptRegistry, createDlgLoader, Game, openDialog, Scriptable, TYPE } from "@grb/sim";
+import {
+	buildScriptRegistry,
+	createDlgLoader,
+	createTableLoader,
+	Game,
+	openDialog,
+	Scriptable,
+	TYPE,
+} from "@grb/sim";
 
 const INVALID = 0xffffffff;
 
@@ -284,6 +292,77 @@ test("redirect to a missing dialog actor warns and ends", async () => {
 	const res = await session.chooseOption(0); // state 2 → dialog NOBODY
 	assert.deepEqual(res, { ended: true });
 	assert.equal(game.activeDialog, null);
+});
+
+// interdia.2da banter fallback (FindBanter, DialogHandler.cpp:180–194): a
+// redirect resref nobody owns can still resolve through the table, which
+// maps FILE → owning actor's script name.
+const BANTER_TABLE = ["2DA V2.0", "", "\tFILE", "brj\tBRUBANT"].join("\r\n");
+
+test("redirect falls back to interdia.2da's banter owner", async () => {
+	const { game, target } = makeGame();
+	const banter = new Scriptable({ type: TYPE.ACTOR, globalId: 1002, scriptName: "brj" });
+	game.maps[0].actors.push(banter); // no dialogResRef — banter owns it via table
+	const banterDlg = {
+		version: 104,
+		flags: 1,
+		states: [st({ strRef: 121, triggerText: "true", firstTransition: 0, transitionsCount: 1 })],
+		transitions: [tr({ flags: DLG_TR_TEXT, textStrRef: 230 })],
+		stateTriggers: [],
+		transitionTriggers: [],
+		actions: [],
+		order: [0],
+	};
+	const dlg = makeDlg();
+	dlg.transitions[2].flags &= ~DLG_TR_FINAL;
+	dlg.transitions[2].dialog = "BRUBANT";
+	game.dlgLoader = {
+		load: async (r) => (r === "TESTDLG" ? dlg : r === "BRUBANT" ? banterDlg : null),
+	};
+	game.tableLoader = createTableLoader(
+		{ getText: async (r, t) => (r === "INTERDIA" && t === 0x03f4 ? BANTER_TABLE : null) },
+		{ "2da": 0x03f4 },
+	);
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "TESTDLG" });
+	await session.chooseOption(0); // state 1 → 2
+	const res = await session.chooseOption(0); // state 2 → banter dialog
+	assert.deepEqual(res, { ended: false, redirectedTo: "BRUBANT" });
+	assert.equal(game.activeDialog.resRef, "BRUBANT");
+	assert.equal(game.activeDialog.target, banter);
+});
+
+test("banter table miss still ends the redirect (no owner anywhere)", async () => {
+	const { game, target } = makeGame();
+	const dlg = makeDlg();
+	dlg.transitions[2].flags &= ~DLG_TR_FINAL;
+	dlg.transitions[2].dialog = "NOBODY";
+	game.dlgLoader = { load: async () => dlg };
+	game.tableLoader = createTableLoader({ getText: async () => BANTER_TABLE }, { "2da": 0x03f4 });
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "X" });
+	await session.chooseOption(0);
+	const res = await session.chooseOption(0);
+	assert.deepEqual(res, { ended: true });
+	assert.equal(game.activeDialog, null);
+});
+
+test("createTableLoader caches parses and nulls, survives scheduler errors", async () => {
+	const calls = [];
+	const scheduler = {
+		getText: async (r) => {
+			calls.push(r);
+			if (r === "BOOM") throw new Error("boom");
+			return r === "INTERDIA" ? BANTER_TABLE : null;
+		},
+	};
+	const loader = createTableLoader(scheduler, { "2da": 0x03f4 });
+	const t = await loader.load("interdia");
+	assert.deepEqual(t.rowNames, ["BRJ"], "parse2da uppercases row names");
+	assert.equal(t.findRowByColumn("FILE", "brubant"), 0);
+	assert.equal(await loader.load("INTERDIA"), t); // cache hit, same object
+	assert.equal(await loader.load("missing"), null);
+	assert.equal(await loader.load("boom"), null);
+	assert.equal(calls.filter((c) => c === "INTERDIA").length, 1, "parsed once");
+	assert.equal(loader.peek("missing"), null);
 });
 
 test("openDialog fails on missing resource or no resolvable target dialog", async () => {

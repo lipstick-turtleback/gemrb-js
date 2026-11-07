@@ -22,7 +22,7 @@ import {
 } from "@grb/core";
 
 import { TYPE } from "./constants.js";
-import { createDlgLoader } from "./dialog.js";
+import { createDlgLoader, createTableLoader } from "./dialog.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { CompiledScript } from "./script-runner.js";
@@ -64,8 +64,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// casts hold in a "loading" phase, see spells.js).
 	game.spellLoader ??= createSpellLoader(scheduler, TYPE_BY_EXT);
 	// DialogHandler loads .dlg through gamedata->GetResourceHolder → our
-	// scheduler + parseDlg (see dialog.js createDlgLoader).
+	// scheduler + parseDlg (see dialog.js createDlgLoader). interdia.2da
+	// backs the banter redirect (FindBanter, DialogHandler.cpp:183).
 	game.dlgLoader ??= createDlgLoader(scheduler, TYPE_BY_EXT);
+	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) throw new Error(`${name}: ARE not found in this install`);
 	const header = parseAre({ name, bytes: areBytes });
