@@ -57,8 +57,19 @@ export function registerCoreActions(registry) {
 		owner.internalFlags = (owner.internalFlags ?? 0) | IF_REALLYDIED;
 		return "done";
 	});
-	registerAction(registry, "DisplayString", ({ action, world }) => {
-		world.log?.(`DisplayString ${action.str0} ${action.int0}`);
+	// GameScript.cpp DisplayString(I:STRREF*,I:CATEGORY*): GemRB hands the
+	// strref to the GUI (Game::PrintMessage → TextWindow/ChatWindow); the
+	// strref stays a number on the wire — hosts that hold dialog.tlk resolve
+	// it, so the sim never needs the TLK itself. int1 is the message
+	// category (0=Normal, 1=Combat, 2=Overlay, 3=FailedRoll, 4=Scroll).
+	// Compiled text scripts can inline the literal into str0; prefer it.
+	registerAction(registry, "DisplayString", ({ action, owner, world }) => {
+		world.onDisplayString?.({
+			owner,
+			strref: action.int0,
+			category: action.int1,
+			text: action.str0 || undefined,
+		});
 		return "done";
 	});
 	// GameScript.cpp SetGlobal(S:NAME, S:AREA, I:VALUE) — the whole quest

@@ -416,6 +416,15 @@ async function startSim(enterVia) {
 			: "display"; // animate, but no scripts/movement (BG2 off-screen idle)
 	};
 	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0, paused: false };
+	// Script DisplayString() messages land on the status line. GemRB routes
+	// them to the chat window by category; the browser host has the TLK, so
+	// it resolves the strref here while the sim keeps it numeric.
+	g.onDisplayString = ({ strref, category, text }) => {
+		if (text) return status(`💬 ${text}`);
+		const tlk = game?.tlk;
+		if (!tlk) return;
+		tlk.getString(strref).then((s) => s && status(`💬 ${s}${category === 1 ? " (combat)" : ""}`));
+	};
 	window.__grbSim = sim; // e2e hook
 	window.__grbCamera = camera;
 	status(

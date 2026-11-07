@@ -447,3 +447,24 @@ test("AttackReevaluate tracks the target until it dies", () => {
 	owner.update({ world: game });
 	assert.equal(owner.currentAction, null, "invalid target releases the action");
 });
+
+test("DisplayString emits the strref through world.onDisplayString", () => {
+	const registry = buildScriptRegistry({ triggerIdsText: IDS, actionIdsText: ACT_IDS });
+	const seen = [];
+	const world = { onDisplayString: (m) => seen.push(m) };
+	const owner = { scriptName: "speaker" };
+	// GemRB keeps the strref numeric on the wire; the literal form only
+	// appears in compiled text scripts and wins when present.
+	registry.actionsByName.get("displaystring")({
+		action: { int0: 151, int1: 1, str0: "" },
+		owner,
+		world,
+	});
+	assert.deepEqual(seen[0], { owner, strref: 151, category: 1, text: undefined });
+	registry.actionsByName.get("displaystring")({
+		action: { int0: 151, int1: 0, str0: "hello" },
+		owner,
+		world,
+	});
+	assert.equal(seen[1].text, "hello");
+});
