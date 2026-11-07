@@ -52,6 +52,13 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	const withScripts = map.actors.filter((a) => a.scripts.some(Boolean));
 	assert.ok(withScripts.length > 0);
 
+	// CRE HP lands on the actor for the HP triggers/combat: AR0601 is all
+	// mephit variants, full HP (Air Mephit MEPAIR01 opens at 27/27).
+	for (const a of map.actors) {
+		assert.ok(a.hp > 0 && a.hp === a.hpMax, `actor ${a.scriptName} has no mounted HP`);
+	}
+	assert.equal(map.actors[0].hp, 27);
+
 	// ARE exits are mounted on the map (GemRB Map::entrances): AR0601 has
 	// exactly one, "Exit0602", and the area it names really is on the disc.
 	assert.equal(map.entrances.length, 1);

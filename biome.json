@@ -9,6 +9,7 @@
 			"!**/_plan_",
 			"!**/dist",
 			"!**/.tmp",
+			"!test-results",
 			"!docs/refs"
 		]
 	},

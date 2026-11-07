@@ -142,7 +142,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.mouse.wheel(0, -500); // ~2.1× zoom in → map no longer fits
 		await page.waitForTimeout(3000); // viewport settles onto the player
 		const screenX = () =>
-			page.evaluate(() => window.__grbSim.pc.pos.x * window.__grbCamera.scale + window.__grbCamera.tx);
+			page.evaluate(
+				() => window.__grbSim.pc.pos.x * window.__grbCamera.scale + window.__grbCamera.tx,
+			);
 		const cw = await page.evaluate(() => document.getElementById("view").clientWidth);
 		expect(Math.abs((await screenX()) - cw / 2)).toBeLessThan(cw * 0.1); // precondition
 		const startX = await page.evaluate(() => window.__grbSim.pc.pos.x);
@@ -152,5 +154,29 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.waitForTimeout(5000);
 		expect(await page.evaluate(() => window.__grbSim.pc.pos.x)).toBeGreaterThan(startX + 200);
 		expect(Math.abs((await screenX()) - cw / 2)).toBeLessThan(cw * 0.2);
+	});
+
+	test("CRE HP lands on actors through the browser boot", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		const hp = await page.evaluate(() => {
+			const actors = window.__grbSim.map.actors;
+			return {
+				n: actors.length,
+				all: actors.every((a) => a.hp > 0 && a.hp === a.hpMax),
+				first: actors[0]?.hp,
+				pc: window.__grbSim.pc.hp,
+			};
+		});
+		expect(hp.n).toBeGreaterThan(0);
+		expect(hp.all).toBe(true);
+		expect(hp.first).toBe(27); // Air Mephit MEPAIR01
+		expect(hp.pc).toBe(20); // synthetic host PC
 	});
 });

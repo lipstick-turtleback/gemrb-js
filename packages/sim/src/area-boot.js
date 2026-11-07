@@ -81,7 +81,8 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 
 	// ARE exits ride on the map (GemRB AddEntranceToMap); destinations get
 	// resolved once WED area-link polygons are ported.
-	for (const e of entities.entrances ?? []) map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
+	for (const e of entities.entrances ?? [])
+		map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
 	log(`entrances: ${map.entrances.length}`);
 
 	// Rest of the area data mounts on the map like GemRB's AddMap. Ground
@@ -90,7 +91,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	for (const ip of entities.infoPoints ?? []) map.infoPoints.push(ip);
 	for (const c of entities.containers ?? []) map.containers.push(c);
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);
-	log(`infoPoints ${map.infoPoints.length} containers ${map.containers.length} spawns ${map.spawnPoints.length}`);
+	log(
+		`infoPoints ${map.infoPoints.length} containers ${map.containers.length} spawns ${map.spawnPoints.length}`,
+	);
 
 	let scripted = 0;
 	for (const entry of entities.actors) {
@@ -123,7 +126,13 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		actor.x = entry.pos.x;
 		actor.y = entry.pos.y;
 		actor.facing = entry.orientation;
-		if (cre) actor.classId = cre.class; // Class(O,I) reads this
+		if (cre) {
+			actor.classId = cre.class; // Class(O,I) reads this
+			// HPEQ/HPGT/HPLT and later combat read the HP stats; core keeps
+			// current HP signed, exactly like GemRB's CREImporter.
+			actor.hp = cre.hp;
+			actor.hpMax = cre.maxHp;
+		}
 
 		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
 			let resRef = entry.scripts[ACTR_SLOTS[slot]];

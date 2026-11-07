@@ -373,6 +373,10 @@ async function startSim() {
 	pc.oldPos = { ...pc.pos };
 	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
 	pc.circleSize = 1;
+	// Synthetic demo HP only — the real party member's stats arrive with
+	// savegame/party loading; this just keeps HP triggers sane on the PC.
+	pc.hp = 20;
+	pc.hpMax = 20;
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]

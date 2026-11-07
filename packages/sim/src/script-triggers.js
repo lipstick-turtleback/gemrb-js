@@ -12,6 +12,8 @@
 // evaluate false, like GemRB's "trigger not found" path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { IF_REALLYDIED } from "./constants.js";
+
 /**
  * @param {{ triggersByName: Map<string, fn>, triggersById: Map<number, fn> }} registry
  * @param {string} name  trigger name, case-insensitive ("See")
@@ -151,5 +153,21 @@ export function registerCoreTriggers(registry) {
 			!!actor && actor.currentArea === world.area?.name && owner.entered?.has?.(actor.globalId)
 		);
 	});
+	// Triggers.cpp HitPoints{EQ,GT,LT}(O,I): compare the target's HP stat;
+	// GetTriggerObject defaults the object to Self. GemRB reports a dead
+	// actor at 0 HP (death zeroes the stat), so we treat IF_REALLYDIED as 0
+	// here too; objects without an HP stat compare as 0. Unresolvable
+	// objects are false like the other O: triggers (R_ERROR).
+	const effectiveHp = (a) => (!a || (a.internalFlags ?? 0) & IF_REALLYDIED ? 0 : (a.hp ?? 0));
+	for (const [name, cmp] of [
+		["HPEQ", (a, b) => a === b],
+		["HPGT", (a, b) => a > b],
+		["HPLT", (a, b) => a < b],
+	]) {
+		registerTrigger(registry, name, ({ trigger, owner, world }) => {
+			const target = world.resolveObject?.(trigger.object ?? null, owner) ?? owner;
+			return cmp(effectiveHp(target), trigger.int0) ? 1 : 0;
+		});
+	}
 	return registry;
 }
