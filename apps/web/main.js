@@ -41,10 +41,11 @@ import {
 } from "@grb/sim";
 import {
 	advanceAnimation,
+	bodyLayout,
 	createAnimation,
-	orientationCycle,
+	cycleForStance,
 	resolveActorBody,
-	stanceCycle,
+	STANCE,
 } from "./sprites.js";
 import { mountUI } from "./ui/overlays.jsx";
 import { journal, popups, pushMessage } from "./ui/store.js";
@@ -739,12 +740,11 @@ function orderWalk(sx, sy) {
  * @typedef {object} SpriteEntry
  * @property {string} resRef
  * @property {object} bam parsed BAM (frame metadata + decodeFrame)
- * @property {{ realCycles: number[], framesCount: number }} stand
- * @property {{ realCycles: number[], framesCount: number }} walk
+ * @property {{ orientations: number, blocks: number }} layout inferred cycle grid (bodyLayout in sprites.js)
  * @property {Record<string, any>} anims GemRB Animation clocks, one per stance (createAnimation in sprites.js)
  * @property {Map<number, RasterFrame[] | Promise<RasterFrame[]>>} cycles firstFrame → frames (pending = Promise)
  * @property {RasterFrame[] | null} last last frames array actually drawn (fallback while a new orientation decodes)
- * @property {RasterFrame[] | null} frames eagerly decoded first stand cycle (probe anchor for `__grbView.spriteFrames`)
+ * @property {RasterFrame[] | null} frames eagerly decoded READY-stance cycle (probe anchor for `__grbView.spriteFrames`)
  */
 /** @type {WeakMap<object, SpriteEntry | null>} */
 const actorSprites = new WeakMap();
@@ -805,52 +805,60 @@ async function loadActorSprite(actor) {
 		return null;
 	}
 	const bam = await parseBam({ name: body.resRef, bytes }, { compression: webCompression });
-	const stand = stanceCycle(bam, false);
-	if (!stand) {
+	// GemRB stance law (CharAnimations.cpp:1242/1281 via cycleForStance):
+	// standing actors use stance READY (Actor.cpp:10713), walking ones WALK —
+	// both resolve to the same ONE_FILE block 1 on monsters, which is why a
+	// standing monster looks like it is walking: it plays the walk art (law,
+	// not bug). The cycle is block*orientations + folded facing.
+	const layout = bodyLayout(bam.cycles.length);
+	const first = cycleForStance(bam, STANCE.READY, actor.facing ?? 0, layout);
+	if (!first) {
 		mainLogger.once(
 			`sprite-nostand:${body.resRef}`,
 			LOG_LEVEL.WARNING,
 			"Sprite",
-			"{}: body {} has no standing cycle — stays a dot",
+			"{}: body {} ({} cycles = {} blocks × {} orient) has no READY cycle — stays a dot",
 			who(),
 			body.resRef,
+			bam.cycles.length,
+			layout.blocks,
+			layout.orientations,
 		);
 		return null;
 	}
-	const walk = stanceCycle(bam, true) ?? stand;
 	/** @type {SpriteEntry} */
 	const entry = {
 		resRef: body.resRef,
 		bam,
-		stand,
-		walk,
+		layout,
 		anims: {},
 		cycles: new Map(),
 		last: null,
 		frames: null,
 	};
-	// Eagerly decode one stand cycle so the first draw has frames immediately
-	// and the `__grbView.spriteFrames` probe has a stable value. stanceCycle
-	// spans several orientation cycles and has no firstFrame, so the log
-	// names the orientation cycle we actually decoded.
-	const firstOrient = orientationCycle(bam, stand, actor.facing ?? 0);
-	entry.frames = await decodeCycleFrames(entry, firstOrient);
+	// Eagerly decode the READY cycle at the actor's facing so the first draw
+	// has frames immediately and the `__grbView.spriteFrames` probe is stable.
+	entry.frames = await decodeCycleFrames(entry, first.cycle);
 	mainLogger.debug(
 		"Sprite",
-		"{} → {} (orient cycle {}, {} frames decoded)",
+		"{} → {} ({} cycles = {} blocks × {} orient; READY block {} orient cycle {}, {} frames decoded)",
 		who(),
 		body.resRef,
-		firstOrient.firstFrame,
+		bam.cycles.length,
+		layout.blocks,
+		layout.orientations,
+		first.block,
+		first.cycle.firstFrame,
 		entry.frames?.length ?? 0,
 	);
 	return entry;
 }
 
 /**
- * Decode (cache) the real frames of one BAM cycle as ImageBitmaps. Placeholder
- * 1×1 slots (MFIEG1 ships ~5/6 of its slots empty) and out-of-range frame
- * pointers (MAIRG1 cycles 43–47 point past the frame array) drop individual
- * frames instead of failing the cycle.
+ * Decode (cache) the real frames of one BAM cycle as ImageBitmaps. Cycle
+ * entries index the FLT (BAMImporter.cpp:233); Bam.decodeFrame resolves
+ * logical→physical. Placeholder 1×1 slots (MFIEG1 ships ~5/6 of its slots
+ * empty) and corrupt slots drop individual frames instead of failing the cycle.
  * @returns {RasterFrame[] | Promise<RasterFrame[]>}
  */
 function decodeCycleFrames(entry, cycle) {
@@ -888,28 +896,38 @@ function decodeCycleFrames(entry, cycle) {
 }
 
 /**
- * Pick the frame to draw for one actor right now: stance block from movement
- * state, orientation cycle from facing, GemRB 15 fps clock per stance
- * (Animation.cpp:78–121 — see advanceAnimation in sprites.js). While a new
- * orientation's cycle is still decoding the actor keeps animating on the
- * previous cycle's frames.
+ * Pick the frame to draw for one actor right now: stance from sim state
+ * (dead → DIE plays once and holds; moving → WALK; else READY — the ONE_FILE
+ * block table in sprites.js maps READY/WALK to the same idle block, CharAnimations.cpp:1242),
+ * orientation cycle from facing, GemRB 15 fps clock per stance
+ * (Animation.cpp:78–121 — see advanceAnimation in sprites.js). Once-stance
+ * clocks (DIE/ATTACK/…, CharAnimations.cpp:1030–1056) stop on the last
+ * frame; looping ones (READY/WALK) wrap. While a new orientation's cycle is
+ * still decoding the actor keeps animating on the previous cycle's frames.
  * @returns {RasterFrame | null} null → dot fallback
  */
 function actorFrameToDraw(entry, actor, walking, now) {
-	const stance = walking ? entry.walk : entry.stand;
-	const cycle = orientationCycle(entry.bam, stance, actor.facing ?? 0);
-	const hit = entry.cycles.get(cycle.firstFrame);
-	let frames = Array.isArray(hit) ? hit : null;
-	if (!frames) {
-		if (hit === undefined) void decodeCycleFrames(entry, cycle); // kick off async decode
-		frames = entry.last; // motion continuity while loading
+	// Movable.cpp:49–91: death is a sticky stance write; we mirror the view
+	// side of that (the sim owns hp/dead, we only pick art for it).
+	const stance = actor.dead ? STANCE.DIE : walking ? STANCE.WALK : STANCE.READY;
+	const resolved = cycleForStance(entry.bam, stance, actor.facing ?? 0, entry.layout);
+	let frames = null;
+	if (resolved) {
+		const hit = entry.cycles.get(resolved.cycle.firstFrame);
+		frames = Array.isArray(hit) ? hit : null;
+		if (!frames && hit === undefined) void decodeCycleFrames(entry, resolved.cycle);
 	}
+	if (!frames) frames = entry.last; // motion continuity while loading
 	if (!frames || frames.length === 0) return null;
 	entry.last = frames;
-	const key = walking ? "w" : "s";
+	const key = String(stance);
 	let anim = entry.anims[key];
 	if (!anim || anim.count !== frames.length) {
-		anim = createAnimation({ count: frames.length, rng: Math.random }); // Animation.cpp:19 random start
+		anim = createAnimation({
+			count: frames.length,
+			once: resolved ? resolved.once : false,
+			rng: Math.random, // Animation.cpp:19 random start
+		});
 		entry.anims[key] = anim;
 	}
 	const idx = advanceAnimation(anim, now);

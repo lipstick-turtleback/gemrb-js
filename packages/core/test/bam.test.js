@@ -58,6 +58,48 @@ test("BAM V2 metadata parses; pixels report unsupported (PVRZ pages)", async () 
 	assert.throws(() => bam.decodeFrame(0), UnsupportedFormatError);
 });
 
+test("parses the FLT (frame lookup table); V1 cycles index it, not frames (CacheFLT BAMImporter.cpp:233)", async () => {
+	// btnsqr ships a 2-entry identity FLT.
+	const btnsqr = await parseBam({ name: "btnsqr.bam", bytes: load("btnsqr.bam") }, { compression });
+	assert.deepEqual(Array.from(btnsqr.flt ?? []), [0, 1]);
+	assert.equal(btnsqr.logicalFrameCount, 2);
+
+	// Synthetic V1 with a non-identity FLT: cycle {ff:0,fc:2} with FLT [1,0]
+	// must decode logical frame 0 as physical frame 1 (AnimationFactory.cpp:36).
+	// Layout: header(24) frames 2×12(24..48) cycle(48..52) FLT(52..56) pixels(56..64).
+	const data = new Uint8Array(64);
+	const dv = new DataView(data.buffer);
+	for (let i = 0; i < 8; i++) dv.setUint8(i, "BAM V1  ".charCodeAt(i));
+	dv.setUint16(8, 2, true); // frameCount
+	dv.setUint8(10, 1); // cycleCount
+	dv.setUint8(11, 0); // compressedColorIndex
+	dv.setUint32(12, 24, true); // framesOffset
+	dv.setUint32(16, 0, true); // paletteOffset (none)
+	dv.setUint32(20, 52, true); // fltOffset
+	for (let i = 0; i < 2; i++) {
+		const base = 24 + i * 12;
+		dv.setUint16(base, 2, true); // w
+		dv.setUint16(base + 2, 2, true); // h
+		dv.setUint16(base + 4, 0, true); // x
+		dv.setUint16(base + 6, 0, true); // y
+		// Bit 31 set = uncompressed; data at 56/60.
+		dv.setUint32(base + 8, 0x80000000 | (56 + i * 4), true);
+	}
+	dv.setUint16(48, 2, true); // cycle framesCount
+	dv.setUint16(50, 0, true); // cycle firstFrame
+	dv.setUint16(52, 1, true); // FLT: logical 0 → physical 1
+	dv.setUint16(54, 0, true); // FLT: logical 1 → physical 0
+	for (let i = 0; i < 4; i++) {
+		data[56 + i] = 0xaa; // physical frame 0 pixels
+		data[60 + i] = 0x55; // physical frame 1 pixels
+	}
+	const bam = await parseBam({ name: "flt-synth.bam", bytes: data });
+	assert.deepEqual(Array.from(bam.flt), [1, 0]);
+	assert.equal(bam.logicalFrameCount, 2);
+	assert.deepEqual(Array.from(bam.decodeFrameIndices(0).indices), [0x55, 0x55, 0x55, 0x55]);
+	assert.deepEqual(Array.from(bam.decodeFrameIndices(1).indices), [0xaa, 0xaa, 0xaa, 0xaa]);
+});
+
 test("rejects non-BAM data", async () => {
 	await assert.rejects(parseBam({ name: "junk", bytes: new Uint8Array(100) }), /Not a BAM file/);
 });

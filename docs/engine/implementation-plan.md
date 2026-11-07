@@ -75,6 +75,15 @@ sprites; the rest are humanoids whose art the demo bundle does not ship
 (flight recorder names them). Verified by unit tests and a new Playwright
 spec. See [`decisions.md`](./decisions.md).
 
+Landed (round 18): creature-animation correctness. BAM V1 cycles resolve
+through the FLT (`BAMImporter.cpp:233`, `AnimationFactory.cpp:36`) in core —
+the wrong-actor-art bug source; the stance→block law got its probed layout
+families (16/9/8-orientation + single-loop; avatars.2da absent in the demo —
+deviation), `ReduceToHalf` facing folding, and the art fallback for
+placeholder-only stance blocks. New background-free harness
+`apps/web/anim-harness.html` (+ `e2e/anim-harness.spec.js`, `?creatures=ALL`
+sweep). Law + cites: [`specs/actor-animations.md`](./specs/actor-animations.md).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

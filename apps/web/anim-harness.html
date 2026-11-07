@@ -1,0 +1,57 @@
+<!doctype html>
+<!--
+	Creature animation harness (apps/web/anim-harness.js): renders every
+	body-BAM cycle block × orientation for a creature set from the BG2 demo,
+	background-free, for visual verification of the stance law ported in
+	apps/web/sprites.js. Open with ?game=/game (dev server) and optionally
+	?creatures=MOGMG1,MOTYG1 or ?creatures=ALL.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>grb-js — creature animation harness</title>
+		<style>
+			:root {
+				color-scheme: dark;
+				font-family: ui-monospace, "SF Mono", Menlo, monospace;
+			}
+			body {
+				margin: 0;
+				background: #101014;
+				color: #d8dee9;
+			}
+			#status {
+				position: sticky;
+				top: 0;
+				z-index: 2;
+				padding: 6px 10px;
+				background: #1b1f27;
+				border-bottom: 1px solid #2e3440;
+				font-size: 12px;
+			}
+			section {
+				margin: 12px;
+				padding: 8px;
+				background: #171a21;
+				border: 1px solid #2e3440;
+			}
+			h2 {
+				margin: 0 0 6px;
+				font-size: 13px;
+				color: #8fbcff;
+			}
+			canvas {
+				display: block;
+				image-rendering: pixelated;
+			}
+			.err {
+				color: #e06c75;
+			}
+		</style>
+	</head>
+	<body>
+		<div id="status">booting…</div>
+		<div id="out"></div>
+		<script type="module" src="dist/anim-harness.js"></script>
+	</body>
+</html>

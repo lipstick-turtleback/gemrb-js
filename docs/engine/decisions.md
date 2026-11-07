@@ -8,6 +8,35 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-07 — Creature animation bugs: BAM V1 FLT remap in core, probed layout families in view, art fallback
+
+"Actors use sprites of other creatures, walk-cycle while standing" was three
+separate things, dug and fixed in one session (full law + cites in
+[`specs/actor-animations.md`](specs/actor-animations.md)):
+
+1. **Core format bug (fixed in `packages/core`):** BAM V1 cycle `firstFrame`
+   indexes the FLT, not the frame array (`BAMImporter.cpp:233–247` CacheFLT;
+   `AnimationFactory.cpp:36/:54` resolves `frames[FLTable[i]]`; BAM V2 =
+   identity). Reading physical indices mis-slotted frames across cycles —
+   wrong art per actor. `Bam.frameIndexOf`/`logicalFrameCount` now resolve
+   every frame access internally; consumers keep logical indices.
+2. **View layout law:** the ONE_FILE block law (`CharAnimations.cpp:1242/:1281`)
+   applies per `avatars.2da` animation type (`CharAnimations.cpp:248`), absent
+   from the demo → deviation: `bodyLayout` infers the family from the cycle
+   count over a probe-verified ladder `[16, 9, 8, 5, 2, 1]`. The 54/63-cycle
+   large-monster files store **9 orientations** (art probed into 9-cycle blocks;
+   an 18/21 reading put the idle block on placeholder art — invisible otyughs).
+3. **Walk-cycling standing actors is GemRB law** (READY/WALK share ONE_FILE
+   block 1; spawn stance READY, `Actor.cpp:10713`), kept as-is. Demo monsters
+   with art in a single block get the documented fallback idle → block 0 →
+   first block with real art (`cycleForStance`) where GemRB would draw nothing.
+
+New test surface: background-free creature sheet harness
+`apps/web/anim-harness.html` + `e2e/anim-harness.spec.js` (layout family per
+representative file, art per block, zero decode warnings, `?creatures=ALL`
+sweep); `bam.test.js` FLT cases (btnsqr fixture + synthetic V1 with permuted
+FLT).
+
 ## 2026-11-07 — AR0602 body sprites: probed demo map + `AM` actor-anims fallback + cached avatars table
 
 The flight recorder's `sprite-nobody` warnings exposed that all 22 AR0602

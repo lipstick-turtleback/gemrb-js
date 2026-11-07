@@ -35,8 +35,10 @@ export class Bam {
 	 * @param {{framesCount: number, firstFrame: number}[]} cycles
 	 * @param {number} compressedColorIndex Palette index drawn transparent for RLE frames.
 	 * @param {Palette | null} palette V1 embedded palette; V2 uses the global palette.
+	 * @param {Uint16Array | null} [flt] Frame Lookup Table (V1): cycle entries index this
+	 *   table, not the physical frame array. Null means identity.
 	 */
-	constructor(name, version, data, frames, cycles, compressedColorIndex, palette) {
+	constructor(name, version, data, frames, cycles, compressedColorIndex, palette, flt = null) {
 		this.name = name;
 		this.version = version;
 		this.data = data;
@@ -44,15 +46,37 @@ export class Bam {
 		this.cycles = cycles;
 		this.compressedColorIndex = compressedColorIndex;
 		this.palette = palette;
+		this.flt = flt;
 	}
 
 	/**
-	 * Decode one frame to palette indices.
+	 * Resolve a cycle-logical frame index to its physical frame slot.
+	 * Parity: `frames[FLTable[i]]` (AnimationFactory.cpp:36, :54).
+	 * @param {number} index Cycle-relative (FLT) frame index.
+	 * @returns {number} Physical index into `this.frames`.
+	 */
+	frameIndexOf(index) {
+		return this.flt ? this.flt[index] : index;
+	}
+
+	/**
+	 * Total cycle-logical frame slots: the FLT length, else the frame array.
+	 * @returns {number}
+	 */
+	get logicalFrameCount() {
+		return this.flt ? this.flt.length : this.frames.length;
+	}
+
+	/**
+	 * Decode one frame to palette indices. Takes a cycle-logical frame index
+	 * (as produced by `cycle.firstFrame + i`) and resolves it through the FLT,
+	 * mirroring AnimationFactory::GetFrame (AnimationFactory.cpp:42–57).
 	 * @param {number} index
 	 * @returns {{w: number, h: number, x: number, y: number, indices: Uint8Array}}
 	 */
 	decodeFrameIndices(index) {
-		const frame = this.frames[index];
+		const physical = this.frameIndexOf(index);
+		const frame = this.frames[physical];
 		if (!frame) throw new BinaryFormatError(`No frame ${index}`, { file: this.name });
 		if (this.version === "V2") {
 			throw new UnsupportedFormatError("BAM V2 frame pixels (EE PVRZ pages) are not decoded yet");
@@ -145,19 +169,21 @@ function readBamV1(name, data, reader) {
 	const compressedColorIndex = reader.readU8();
 	const framesOffset = reader.readU32();
 	const paletteOffset = reader.readU32();
-	// FLTOffset (frame ordering table) follows; animation ordering is handled
-	// by the scheduler, so it is parsed only for inspection.
+	// FLTOffset: the Animation Pointer Table (Frame Lookup Table). Cycle entries
+	// index the FLT, and the FLT maps to physical frames (CacheFLT,
+	// BAMImporter.cpp:233-247; frames[FLTable[i]], AnimationFactory.cpp:36).
 	const fltOffset = reader.readU32();
 
 	const frames = readFrames(reader, frameCount, framesOffset, "V1");
 	const cycles = readCycles(reader, cycleCount);
+	const flt = readFlt(reader, data, fltOffset, cycles);
 
 	let palette = null;
 	if (paletteOffset !== 0 && paletteOffset + 1024 <= data.length) {
 		palette = Palette.fromBGRA(data.subarray(paletteOffset, paletteOffset + 1024));
 	}
 
-	const bam = new Bam(name, "V1", data, frames, cycles, compressedColorIndex, palette);
+	const bam = new Bam(name, "V1", data, frames, cycles, compressedColorIndex, palette, flt);
 	bam.fltOffset = fltOffset === 0 ? null : fltOffset;
 	return bam;
 }
@@ -206,6 +232,36 @@ function readFrames(reader, frameCount, framesOffset, version) {
 		}
 	}
 	return frames;
+}
+
+/**
+ * Frame Lookup Table (FLT / Animation Pointer Table). Parity: CacheFLT
+ * (BAMImporter.cpp:233-247): entry count is max(firstFrame + framesCount)
+ * across all cycles, entries are `index_t` = uint16 (Animation.h:23).
+ * Cycle `firstFrame` indexes the FLT, not the frame array; the FLT maps to
+ * physical frames, so many logical slots can share one frame (BAMs reuse
+ * frames across orientations). Deviation: GemRB reads unconditionally from
+ * FLTOffset; a missing or out-of-range table falls back to identity (null).
+ *
+ * @param {BinaryReader} reader
+ * @param {Uint8Array} data
+ * @param {number} fltOffset
+ * @param {{framesCount: number, firstFrame: number}[]} cycles
+ * @returns {Uint16Array | null} null means identity mapping.
+ */
+function readFlt(reader, data, fltOffset, cycles) {
+	if (fltOffset === 0) return null;
+	let count = 0;
+	for (const cycle of cycles) {
+		const end = cycle.firstFrame + cycle.framesCount;
+		if (end > count) count = end;
+	}
+	if (count === 0) return null;
+	if (fltOffset + count * 2 > data.length) return null;
+	reader.seek(fltOffset);
+	const flt = new Uint16Array(count);
+	for (let i = 0; i < count; i++) flt[i] = reader.readU16();
+	return flt;
 }
 
 /** Cycles directly follow the frame table in V1; V2 seeks first. */

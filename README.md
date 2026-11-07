@@ -47,6 +47,19 @@ system text; HUD DOM above all. New view toggles (`#follow` free-scroll,
 filters); default boot area is AR0602. The full upstream draw/z-order stack
 is documented in [`docs/engine/specs/rendering-order.md`](docs/engine/specs/rendering-order.md).
 
+Recent (animation): BAM V1 cycle indices now resolve through the **FLT**
+(Frame Lookup Table) exactly like GemRB's `CacheFLT`/`GetCycle`
+(`BAMImporter.cpp:233`, `AnimationFactory.cpp:36`) — previously cycles indexed
+the physical frame array and creatures drew each other's art. Stance→cycle
+selection follows the ONE_FILE block law (`CharAnimations.cpp:1242/:1281`)
+with a probed layout ladder for the demo (no avatars.2da — deviation): 16-,
+9-, 8-orientation families + single-loop bodies, facing folded
+`ReduceToHalf`-style; standing creatures gliding on walk art is GemRB law
+(READY/WALK share a block). A background-free creature sheet harness
+(`apps/web/anim-harness.html`, e2e-tested; `?creatures=ALL` sweeps the whole
+bundle) proves every block × orientation decodes real art. The full law is in
+[`docs/engine/specs/actor-animations.md`](docs/engine/specs/actor-animations.md).
+
 See [`docs/engine/decisions.md`](docs/engine/decisions.md) for the dated log
 of design decisions and [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) §0
 for the current position in the execution order.

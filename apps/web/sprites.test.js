@@ -6,13 +6,16 @@ import { test } from "node:test";
 import {
 	advanceAnimation,
 	avatarPrefixForAnim,
+	bodyLayout,
 	createAnimation,
+	cycleForStance,
 	demoBodyPrefix,
-	orientationFrame,
+	foldOrientation,
+	ONE_FILE_STANCE_BLOCK,
 	resolveActorBody,
-	stanceBlocks,
-	stanceCycle,
-	standingCycle,
+	STANCE,
+	stanceBlockFor,
+	stancePlaysOnce,
 } from "./sprites.js";
 
 // Minimal avatars table: hex row names, RESREF second (CharAnimations.cpp
@@ -121,38 +124,28 @@ test("resolveActorBody parses the avatars table once per scheduler", async () =>
 	assert.equal(calls, 1);
 });
 
-test("standingCycle skips 1x1 placeholder cycles", () => {
-	const bam = {
-		frames: [
-			{ w: 1, h: 1 },
-			{ w: 1, h: 1 },
-			{ w: 89, h: 110 },
-			{ w: 86, h: 92 },
-		],
-		cycles: [
-			{ firstFrame: 0, framesCount: 2 },
-			{ firstFrame: 2, framesCount: 2 },
-		],
-	};
-	assert.deepEqual(standingCycle(bam), { firstFrame: 2, framesCount: 2 });
-	// A single-frame cycle is not a standing animation.
-	assert.equal(
-		standingCycle({ frames: [{ w: 9, h: 9 }], cycles: [{ firstFrame: 0, framesCount: 1 }] }),
-		null,
-	);
+test("foldOrientation: 16-orientation BAMs take the facing verbatim", () => {
+	for (let f = 0; f < 16; f++) assert.equal(foldOrientation(f, 16), f);
+	// Garbage orientations from AREs (e.g. 1702428676 in AR0601) stay in range.
+	assert.ok(foldOrientation(1702428676, 16) >= 0);
+	assert.equal(foldOrientation(-1, 16), 15);
+	assert.ok(foldOrientation(-1, 9) >= 0 && foldOrientation(-1, 9) < 9);
 });
 
-test("orientationFrame maps 16 dirs onto 11 orientations and folds garbage", () => {
-	const count = 11;
-	const frames = new Set();
-	for (let f = 0; f < 16; f++) frames.add(orientationFrame(f, count));
-	assert.equal(orientationFrame(0, count), 0);
-	assert.equal(orientationFrame(15, count), 10); // last dir → last orientation
-	for (const f of frames) assert.ok(f >= 0 && f < count);
-	// Garbage orientations from AREs (e.g. 1702428676 in AR0601) stay in range.
-	assert.ok(orientationFrame(1702428676, count) >= 0);
-	assert.ok(orientationFrame(-3, count) >= 0);
-	assert.equal(orientationFrame(4, 0), 0); // degenerate count
+test("foldOrientation mirrors the south half like GemRB's ReduceToHalf", () => {
+	// 9 orientations (SixteenToNine = [0..8, 7..1]): 0..8 verbatim, 9..15 mirror.
+	const nine = [];
+	for (let f = 0; f < 16; f++) nine.push(foldOrientation(f, 9));
+	assert.deepEqual(nine, [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1]);
+	// More orientations than the engine's 16 dirs: never out of range.
+	assert.equal(foldOrientation(15, 18), 15);
+	assert.equal(foldOrientation(15, 21), 15);
+	// Odd axis (8): mirror folds back inside the range.
+	const eight = [];
+	for (let f = 0; f < 16; f++) eight.push(foldOrientation(f, 8));
+	for (const v of eight) assert.ok(v >= 0 && v < 8);
+	assert.equal(eight[8], 6); // 14−8 mirror
+	assert.equal(eight[15], 0); // clamped tail
 });
 
 // ---------------------------------------------------------------------------
@@ -238,100 +231,122 @@ test("advanceAnimation: a frozen (paused) game holds the clock (Animation.cpp:86
 	assert.equal(advanceAnimation(a, 650), 3);
 });
 
-test("stanceBlocks groups consecutive cycles by equal framesCount", () => {
-	// MAIRG1-shaped: blocks of 9 cycles at 11, 10, 20, 6 frames + 1 cycle at 40.
-	const mk = (counts, dims) => {
-		let off = 0;
-		const frames = [];
-		const cycles = counts.map((n) => {
-			const c = { firstFrame: off, framesCount: n };
-			for (let i = 0; i < n; i++) frames.push({ w: 90, h: 90 });
-			off += n;
-			return c;
-		});
-		if (dims) for (const [i, d] of dims) frames[i] = d;
-		return { frames, cycles };
-	};
-	const bam = mk([11, 11, 11, 10, 10, 40]);
-	const blocks = stanceBlocks(bam);
-	assert.equal(blocks.length, 3);
+// ---------------------------------------------------------------------------
+// Stance → cycle law — one_file table and cycle math pinned from
+// core/CharAnimations.cpp:1242/:1281 (see docs/engine/specs/actor-animations.md).
+
+test("ONE_FILE_STANCE_BLOCK equals GemRB's one_file[MAX_ANIMS] (CharAnimations.cpp:1242)", () => {
 	assert.deepEqual(
-		blocks.map((b) => b.cycles.length),
-		[3, 2, 1],
+		[...ONE_FILE_STANCE_BLOCK],
+		[2, 1, 0, 0, 2, 3, 0, 1, 0, 4, 1, 0, 0, 0, 3, 1, 4, 4, 4],
 	);
-	assert.equal(blocks[0].framesCount, 11);
-	assert.deepEqual(blocks[1].cycles, [3, 4]);
+	// The stances the viewer cares about, spelled out (CharAnimations.h:38–55).
+	assert.equal(stanceBlockFor(STANCE.READY), 1);
+	assert.equal(stanceBlockFor(STANCE.WALK), 1); // idle and walk share a block
+	assert.equal(stanceBlockFor(STANCE.AWAKE), 1);
+	assert.equal(stanceBlockFor(STANCE.ATTACK), 2);
+	assert.equal(stanceBlockFor(STANCE.DAMAGE), 2);
+	assert.equal(stanceBlockFor(STANCE.DIE), 3);
+	assert.equal(stanceBlockFor(STANCE.CAST), 0);
+	assert.equal(stanceBlockFor(STANCE.SHOOT), 0);
 });
 
-test("stanceBlocks skips cycles whose frame range runs past the frame array", () => {
-	// MAIRG1 cycles 43–44 have firstFrame pointers beyond the 549-frame array.
-	const bam = {
-		frames: Array.from({ length: 4 }, () => ({ w: 90, h: 90 })),
-		cycles: [
-			{ firstFrame: 0, framesCount: 2 },
-			{ firstFrame: 2, framesCount: 2 },
-			{ firstFrame: 4, framesCount: 2 }, // starts at the array end → dead
-		],
-	};
-	const blocks = stanceBlocks(bam);
-	assert.equal(blocks.length, 1);
-	assert.equal(blocks[0].cycles.length, 2);
+test("stancePlaysOnce follows the Flags::Once writes (CharAnimations.cpp:1030–1056)", () => {
+	assert.equal(stancePlaysOnce(STANCE.WALK), false);
+	assert.equal(stancePlaysOnce(STANCE.READY), false);
+	assert.equal(stancePlaysOnce(STANCE.AWAKE), false);
+	for (const s of [
+		STANCE.ATTACK,
+		STANCE.ATTACK_SLASH,
+		STANCE.ATTACK_BACKSLASH,
+		STANCE.ATTACK_JAB,
+		STANCE.DIE,
+		STANCE.DAMAGE,
+		STANCE.CONJURE,
+		STANCE.SHOOT,
+		STANCE.TWITCH,
+		STANCE.SLEEP,
+		STANCE.HEAD_TURN,
+	])
+		assert.equal(stancePlaysOnce(s), true, `stance ${s} must play once`);
 });
 
-test("stanceBlocks marks placeholder-only blocks as not real", () => {
-	// MFIEG1 ships most orientation cycles as 1×1 placeholders.
-	const tiny = { w: 1, h: 1 };
-	const bam = {
-		frames: [tiny, tiny, tiny, tiny, { w: 90, h: 90 }, { w: 90, h: 90 }, tiny, tiny],
-		cycles: [
-			{ firstFrame: 0, framesCount: 2 },
-			{ firstFrame: 2, framesCount: 2 },
-			{ firstFrame: 4, framesCount: 2 },
-			{ firstFrame: 6, framesCount: 2 },
-		],
-	};
-	const blocks = stanceBlocks(bam);
-	assert.equal(blocks.length, 1); // all four share framesCount 2
-	assert.equal(blocks[0].cycles.length, 4);
-	assert.deepEqual(blocks[0].realCycles, [2]); // only the third holds art
+test("bodyLayout tiles the demo's body cycle counts (probed families)", () => {
+	// 16-orientation ONE_FILE bodies: golems/mephits/… (48 cycles), MMSTG1 etc.
+	assert.deepEqual(bodyLayout(48), { orientations: 16, blocks: 3 });
+	assert.deepEqual(bodyLayout(32), { orientations: 16, blocks: 2 });
+	assert.deepEqual(bodyLayout(16), { orientations: 16, blocks: 1 });
+	assert.deepEqual(bodyLayout(80), { orientations: 16, blocks: 5 });
+	// Large-monster family: the 9-orientation storage (art probed to sit in
+	// one 9-cycle block; an 18/21 reading puts the idle block on empty art).
+	assert.deepEqual(bodyLayout(54), { orientations: 9, blocks: 6 }); // MOTYG1/MRAVG1
+	assert.deepEqual(bodyLayout(63), { orientations: 9, blocks: 7 }); // MOTYG2
+	assert.deepEqual(bodyLayout(45), { orientations: 9, blocks: 5 });
+	assert.deepEqual(bodyLayout(24), { orientations: 8, blocks: 3 }); // MOGMG2
+	// Single-loop bodies (MMSTG1: 1 cycle) and non-rectangular leftovers.
+	assert.deepEqual(bodyLayout(1), { orientations: 1, blocks: 1 });
+	assert.deepEqual(bodyLayout(62), { orientations: 1, blocks: 1 }); // no sane tiling
 });
 
-test("stanceCycle: stand = first real block, walk = the next real block", () => {
-	const art = { w: 90, h: 90 };
-	const mk = (counts) => {
-		let off = 0;
-		const frames = [];
-		const cycles = counts.map((n) => {
-			const c = { firstFrame: off, framesCount: n };
-			for (let i = 0; i < n; i++) frames.push(art);
-			off += n;
-			return c;
-		});
-		return { frames, cycles };
-	};
-	const bam = mk([11, 11, 10, 10]); // block0 = stand (9→2 here), block1 = walk
-	assert.equal(stanceCycle(bam, false).framesCount, 11);
-	assert.equal(stanceCycle(bam, true).framesCount, 10);
-	// Single-cycle BAMs (MMSTG1: one 40-frame loop) animate in every stance.
-	const one = mk([4]);
-	assert.equal(stanceCycle(one, false).framesCount, 4);
-	assert.equal(stanceCycle(one, true).framesCount, 4);
-	// Degenerate: no cycles at all.
-	assert.equal(stanceCycle({ frames: [], cycles: [] }, false), null);
-});
-
-test("stanceCycle exposes the real orientation cycles of the chosen block", () => {
-	const tiny = { w: 1, h: 1 };
-	const art = { w: 90, h: 90 };
+/** Flat N cycles × K frames with real dims, like a parsed BAM. */
+function synthBam(cycleCount, framesCount = 2) {
 	const frames = [];
 	const cycles = [];
-	// block0: 3 cycles × 2 frames, only cycle index 1 has art
-	for (let c = 0; c < 3; c++) {
-		cycles.push({ firstFrame: frames.length, framesCount: 2 });
-		frames.push(c === 1 ? art : tiny, c === 1 ? art : tiny);
+	for (let c = 0; c < cycleCount; c++) {
+		cycles.push({ firstFrame: frames.length, framesCount });
+		for (let i = 0; i < framesCount; i++) frames.push({ w: 90, h: 90 });
 	}
-	const bam = { frames, cycles };
-	const stand = stanceCycle(bam, false);
-	assert.equal(stand.framesCount, 2);
-	assert.deepEqual(stand.realCycles, [1]); // orientation picks from real only
+	return { frames, cycles };
+}
+
+test("cycleForStance indexes one_file[stance] * orientations + orient (CharAnimations.cpp:1281)", () => {
+	const bam = synthBam(48); // 3 blocks × 16 orientations (MOGMG1-shaped)
+	const ready = cycleForStance(bam, STANCE.READY, 3);
+	assert.equal(ready.block, 1);
+	assert.equal(ready.cycle.firstFrame, (1 * 16 + 3) * 2);
+	assert.equal(ready.once, false);
+	// WALK hits the same cycle — standing monsters "glide" (law, not bug).
+	assert.deepEqual(cycleForStance(bam, STANCE.WALK, 3), ready);
+	// 3-block file: there is no die block, so it falls back to block 1 (idle).
+	const die = cycleForStance(bam, STANCE.DIE, 5);
+	assert.equal(die.block, 1);
+	// …but on a 5-block file (one_file block 4 fits) DIE is a once-stance:
+	const big = cycleForStance(synthBam(80), STANCE.DIE, 5);
+	assert.equal(big.block, 3);
+	assert.equal(big.cycle.firstFrame, (3 * 16 + 5) * 2);
+	assert.equal(big.once, true);
+	const attack = cycleForStance(bam, STANCE.ATTACK, 0);
+	assert.equal(attack.block, 2);
+	assert.equal(attack.once, true);
+});
+
+test("cycleForStance folds facing for small orientation grids", () => {
+	const bam = synthBam(54); // 6 × 9 (MOTYG1 — probe: art lives in 9-cycle blocks)
+	const o15 = cycleForStance(bam, STANCE.READY, 15);
+	// facing 15 → orientation 16−15 = 1 (ReduceToHalf), block 1 (idle/walk).
+	assert.equal(o15.block, 1);
+	assert.equal(o15.cycle.firstFrame, (1 * 9 + 1) * 2);
+	const bam8 = synthBam(24); // 3 × 8
+	// facing 15 mirrors back onto 0 for an 8-orientation axis (ReduceToHalf-style).
+	assert.equal(cycleForStance(bam8, STANCE.READY, 15).cycle.firstFrame, 1 * 8 * 2);
+});
+
+test("cycleForStance: dead/empty cycles fall back to a block with art", () => {
+	// MAIRG1 cycles 43–44 have firstFrame pointers beyond the 549-frame array.
+	// Deviation (documented in sprites.js): GemRB would select the dead cycle
+	// and draw nothing for that facing; we fall back to idle, then the first
+	// block holding real art so demo monsters with one-block-of-art stay visible.
+	const bam = synthBam(32); // 2 blocks × 16 orientations
+	bam.cycles[1 * 16].firstFrame = bam.frames.length + 1; // READY orientation 0 dead
+	const fb = cycleForStance(bam, STANCE.READY, 0);
+	assert.deepEqual(fb, { cycle: bam.cycles[0], block: 0, once: false }); // block 1 empty → block 0
+	// Orientation 1 never falls back.
+	assert.equal(cycleForStance(bam, STANCE.READY, 1).block, 1);
+	// Placeholder-only cycles (demo empty art) count as no art and fall back.
+	const ph = synthBam(48); // 3 blocks × 16 orientations
+	for (let c = 16; c < 32; c++)
+		for (let i = 0; i < ph.cycles[c].framesCount; i++)
+			ph.frames[ph.cycles[c].firstFrame + i] = { w: 1, h: 1 };
+	assert.equal(cycleForStance(ph, STANCE.WALK, 0).block, 0);
+	assert.equal(cycleForStance({ frames: [], cycles: [] }, STANCE.READY, 0), null);
 });
