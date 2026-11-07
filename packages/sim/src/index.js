@@ -27,6 +27,13 @@ export {
 	registerDialogActions,
 } from "./dialog.js";
 export { Game } from "./game.js";
+export {
+	JOURNAL_SECTION_MAIN,
+	JOURNAL_SECTION_SOLVED,
+	JOURNAL_SECTION_UNSOLVED,
+	JOURNAL_SECTION_USER,
+	JOURNAL_SECTION_USER_BIT,
+} from "./journal.js";
 export { AreaMap } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";

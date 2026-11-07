@@ -222,6 +222,46 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			)
 			.toBe(true);
 	});
+	// Journal overlay (Game.journal + the AddJournalEntry port): entries are
+	// recorded engine-side; the browser host renders GemRB's section split.
+	test("j toggles the journal overlay and renders engine journal sections", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		const journal = page.locator("#journal");
+		await expect(journal).toBeHidden();
+		// The sim handle exists only after the scripted-world boot ("__grbSim
+		// appears in the same synchronous block as this status line").
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/walk sim: \d+/i, {
+			timeout: 60_000,
+		});
+
+		// Record before opening: quest (Unsolved=1) + completed (Solved=2).
+		await page.evaluate(() => {
+			const g = window.__grbSim.game;
+			g.addJournalEntry(555000, 1, 3);
+			g.addJournalEntry(555001, 2, 3);
+			return g.journal.length;
+		});
+		await page.keyboard.press("j");
+		await expect(journal).toBeVisible();
+		await expect(journal).toContainText(/quests/i);
+		await expect(journal).toContainText("(555000)");
+		await expect(journal).toContainText(/completed quests/i);
+		await expect(journal).toContainText("(555001)");
+
+		// Escape closes; after an engine-side wipe the panel says so.
+		await page.keyboard.press("Escape");
+		await expect(journal).toBeHidden();
+		await page.evaluate(() => window.__grbSim.game.deleteJournalEntry(-1));
+		await page.keyboard.press("j");
+		await expect(journal).toContainText(/journal is empty/i);
+		await page.keyboard.press("j");
+		await expect(journal).toBeHidden();
+	});
+
 	// Camera follow (GemRB UpdateViewportScrolls port): at fit zoom the map
 	// spans the full width and scrolling is clamped to a no-op, so zoom in
 	// first, let the viewport recenter on the player, then send the player

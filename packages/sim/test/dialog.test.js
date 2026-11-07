@@ -16,12 +16,14 @@ import {
 	DLG_TR_JOURNAL,
 	DLG_TR_TEXT,
 	DLG_TR_TRIGGER,
+	DLG_TR_UNSOLVED,
 } from "@grb/core";
 import {
 	buildScriptRegistry,
 	createDlgLoader,
 	createTableLoader,
 	Game,
+	JOURNAL_SECTION_UNSOLVED,
 	openDialog,
 	Scriptable,
 	TYPE,
@@ -197,6 +199,12 @@ test("chooseOption: journal, party line, queued SetGlobal, then FINAL ends", asy
 	drain(target);
 	assert.equal(game.getVariable("chatted", "global"), 1);
 	assert.equal(target.actionQueue.length, 0);
+	// Engine-side record (Game::AddJournalEntry port): no UNSOLVED/SOLVED
+	// bits → sectionMap[0] = UserBit, the BG2 "journal" tab
+	// (DialogHandler.cpp:29–31); group 0 from the flags' high word.
+	assert.deepEqual(game.journal, [
+		{ strRef: 301, gameTime: game.gameTime, chapter: 0, section: 4, group: 0 },
+	]);
 
 	const opts = await session.options();
 	assert.equal(opts.length, 1);
@@ -220,6 +228,20 @@ test("IMMEDIATE actions run before the dialog continues", async () => {
 	// No manual drain: IMMEDIATE forced processActions right away.
 	assert.equal(target.actionQueue.length, 0, "queue flushed by ImmediateEvent");
 	assert.equal(game.getVariable("chatted", "global"), 1);
+});
+
+test("journal transition flags pick section and quest group (DialogHandler.cpp:38–47)", async () => {
+	const { game, target } = makeGame();
+	const dlg = makeDlg();
+	// IE_DLG_UNSOLVED | quest group 7 in the flags' high word.
+	dlg.transitions[1].flags |= DLG_TR_UNSOLVED | (7 << 16);
+	game.dlgLoader = { load: async () => dlg };
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "X" });
+	await session.chooseOption(0);
+	assert.deepEqual(
+		game.journal.map((e) => [e.strRef, e.section, e.group]),
+		[[301, JOURNAL_SECTION_UNSOLVED, 7]],
+	);
 });
 
 test("invalid option slot ends the dialog (GemRB no-valid-options path)", async () => {

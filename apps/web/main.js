@@ -27,6 +27,8 @@ import {
 	buildScriptRegistry,
 	createRng,
 	Game,
+	JOURNAL_SECTION_SOLVED,
+	JOURNAL_SECTION_UNSOLVED,
 	Movable,
 	openDialog,
 	Scriptable,
@@ -688,7 +690,9 @@ function orderAttack(target) {
 const dlgEl = el("dlg");
 const dlgTextEl = el("dlg-text");
 const dlgOptsEl = el("dlg-opts");
+const journalEl = el("journal");
 let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
+let journalOpen = false;
 
 async function renderDialog() {
 	const session = sim?.game.activeDialog ?? null;
@@ -738,6 +742,7 @@ async function chooseDialogOption(slot) {
 	// renderDialog shows the new state, a redirect's fresh session (the
 	// activeDialog was swapped inside chooseOption), or closes the panel.
 	await renderDialog();
+	if (journalOpen) void renderJournal(); // journal options record mid-talk
 }
 
 async function startTalk() {
@@ -763,6 +768,54 @@ function closeDialog() {
 	dlgEl.hidden = true;
 }
 
+// Journal overlay: Game.journal (the AddJournalEntry port) laid out in
+// GemRB's BG2 section split — quests (Unsolved), completed (Solved), the
+// rest as personal notes (Main/User/UserBit). GemRB's window also filters
+// by chapter and shows quest-group headers; entry text + day are the v1.
+async function renderJournal() {
+	const game = sim?.game;
+	journalEl.replaceChildren();
+	if (!game) return;
+	const tlk = game.tlk;
+	const resolve = async (s) => {
+		const t = tlk ? await tlk.getString(s) : null;
+		// GemRB prints nothing on a TLK miss; the strref keeps it debuggable.
+		return t || `(${s})`;
+	};
+	const sections = [
+		["quests", (e) => e.section === JOURNAL_SECTION_UNSOLVED],
+		["completed quests", (e) => e.section === JOURNAL_SECTION_SOLVED],
+		[
+			"personal",
+			(e) => e.section !== JOURNAL_SECTION_UNSOLVED && e.section !== JOURNAL_SECTION_SOLVED,
+		],
+	];
+	for (const [title, sel] of sections) {
+		const entries = game.journal.filter(sel);
+		if (!entries.length) continue;
+		const h = document.createElement("h3");
+		h.textContent = title;
+		journalEl.append(h);
+		for (const e of entries) {
+			const p = document.createElement("p");
+			p.textContent = `day ${Math.floor(e.gameTime / 86400) + 1}: ${await resolve(e.strRef)}`;
+			journalEl.append(p);
+		}
+	}
+	if (!game.journal.length) {
+		const p = document.createElement("p");
+		p.className = "dim";
+		p.textContent = "the journal is empty";
+		journalEl.append(p);
+	}
+}
+
+function toggleJournal(open = !journalOpen) {
+	journalOpen = open;
+	journalEl.hidden = !open;
+	if (open) void renderJournal();
+}
+
 // Space pauses/resumes the world — GemRB's Pause is "stop feeding ticks"
 // (the scheduler freezes; actors and scripts idle in place). While a dialog
 // is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
@@ -779,6 +832,15 @@ window.addEventListener("keydown", (e) => {
 			const auto = active.autoOption();
 			void chooseDialogOption(auto ? auto.slot : -1);
 		} else if (/^[1-9]$/.test(e.key)) void chooseDialogOption(Number(e.key) - 1);
+		return;
+	}
+	if (e.key === "j" || e.key === "J") {
+		e.preventDefault();
+		toggleJournal();
+		return;
+	}
+	if (e.key === "Escape" && journalOpen) {
+		toggleJournal(false);
 		return;
 	}
 	if (e.code === "Space") {

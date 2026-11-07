@@ -50,6 +50,16 @@
 			#dlg-opts { display: flex; flex-direction: column; gap: 4px; }
 			#dlg-opts button { text-align: left; cursor: pointer; }
 			#dlg-opts button:hover { border-color: var(--accent); color: #fff; }
+			/* Journal overlay: Game.journal (GAMJournalEntry, Game.h:122–131)
+			   laid out in GemRB's BG2 section split — quests (Unsolved),
+			   completed (Solved), and everything else as personal notes. */
+			#journal { position: absolute; left: 50%; transform: translateX(-50%); bottom: 40px;
+				width: min(640px, 94%); max-height: 60%; overflow-y: auto; background: #000c;
+				border: 1px solid var(--edge); border-radius: 8px; padding: 10px 12px; }
+			#journal[hidden] { display: none; }
+			#journal h3 { margin: 6px 0 2px; color: var(--accent); font-size: 13px; }
+			#journal p { margin: 2px 0; }
+			#journal .dim { color: var(--dim); }
 			#empty { position: absolute; inset: 0; display: grid; place-items: center;
 				color: var(--dim); text-align: center; }
 			#empty .big { font-size: 18px; margin-bottom: 6px; color: var(--text); }
@@ -71,11 +81,12 @@
 		</header>
 		<div id="stage">
 			<canvas id="view"></canvas>
-			<div id="hint">drag: pan · wheel: zoom · double-click: fit · t: talk (hover)</div>
+			<div id="hint">drag: pan · wheel: zoom · double-click: fit · t: talk (hover) · j: journal</div>
 			<div id="dlg" hidden>
 				<div id="dlg-text"></div>
 				<div id="dlg-opts"></div>
 			</div>
+			<div id="journal" hidden></div>
 			<div id="empty">
 				<div>
 					<div class="big">BG2 area floor renderer</div>

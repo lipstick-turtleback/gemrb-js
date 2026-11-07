@@ -5,6 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { COMBAT_COUNTER, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
+import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
 import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
 import { getHour, timeStruct } from "./time.js";
@@ -59,6 +60,13 @@ export class Game extends Scriptable {
 		 * @type {Map<string, number>}
 		 */
 		this.variables = new Map();
+		/**
+		 * Journal entries — GemRB Game::Journals (Game.h:218) of
+		 * GAMJournalEntry (Game.h:122–131); the reserved unknown09 field
+		 * (save-game padding) is not modeled.
+		 * @type {Array<{strRef: number, gameTime: number, chapter: number, section: number, group: number}>}
+		 */
+		this.journal = [];
 		// Scriptable script ctx arrives as the Game itself; CompiledScript and
 		// the opcode handlers read their world off ctx.world.
 		Object.defineProperty(this, "world", { get: () => this, enumerable: false });
@@ -321,6 +329,67 @@ export class Game extends Scriptable {
 
 	setVariable(name, area, value) {
 		this.variables.set(this.variableKey(name, area), value);
+	}
+
+	/**
+	 * GemRB Game::AddJournalEntry (Game.cpp:1029–1100). Returns true when the
+	 * journal was modified or extended (dedupe rules inline). The
+	 * "Journal changed" feedback markup (Game.cpp:1077–1099) belongs to the
+	 * message-window subsystem, not wired yet; dialog.js keeps reporting the
+	 * entry through its display hook.
+	 * @param {number} strRef
+	 * @param {number} [section] JOURNAL_SECTION_* from ./journal.js
+	 * @param {number} [group] quest group (GemRB extension, Game.h:130)
+	 */
+	addJournalEntry(strRef, section = JOURNAL_SECTION_MAIN, group = 0) {
+		const je = this.findJournalEntry(strRef);
+		if (je) {
+			// don't set this entry again in the same section (Game.cpp:1033)
+			if (je.section === section) return false;
+			if (section === JOURNAL_SECTION_SOLVED && group !== 0) {
+				// removing all of this group and adding a new entry (:1037)
+				this.deleteJournalGroup(group);
+			} else {
+				// modifying existing entry (:1042–1049)
+				je.section = section;
+				je.group = group;
+				je.chapter = this.journalChapter();
+				je.gameTime = this.gameTime;
+				return true;
+			}
+		}
+		this.journal.push({
+			strRef,
+			gameTime: this.gameTime,
+			chapter: this.journalChapter(),
+			section,
+			group,
+		});
+		return true;
+	}
+
+	/** Game::FindJournalEntry (Game.cpp:1110–1119). */
+	findJournalEntry(strRef) {
+		return this.journal.find((e) => e.strRef === strRef) ?? null;
+	}
+
+	/**
+	 * Game::DeleteJournalEntry (Game.cpp:1009–1017). The strRef -1/INVALID
+	 * sentinel clears the whole journal.
+	 */
+	deleteJournalEntry(strRef) {
+		const del = strRef >>> 0;
+		this.journal = this.journal.filter((e) => !(e.strRef === strRef || del === 0xffffffff));
+	}
+
+	/** Game::DeleteJournalGroup (Game.cpp:1019–1027). */
+	deleteJournalGroup(group) {
+		this.journal = this.journal.filter((e) => e.group !== group);
+	}
+
+	/** CHAPTER global at write time (Game.cpp:1044–1046; BG2 has no PST's NO_NEW_VARIABLES). */
+	journalChapter() {
+		return this.getVariable("CHAPTER", "GLOBAL") ?? 0;
 	}
 
 	/** Script-name lookup like Game::FindActor's by-name pass. */

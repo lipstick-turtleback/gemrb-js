@@ -13,8 +13,8 @@
 //    the whole tick while such a dialog is open (GlobalTimer.cpp:168–177);
 //    dialog actions still land on the target's normal action queue, which is
 //    GemRB's AddAction path anyway.
-//  * Journal entries (IE_DLG_TR_JOURNAL) are reported through display hooks
-//    only until a quest journal subsystem lands.
+//  * Journal entries (IE_DLG_TR_JOURNAL) record into Game.journal (the
+//    AddJournalEntry port) and are also reported through display hooks.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
@@ -23,12 +23,31 @@ import {
 	DLG_TR_FINAL,
 	DLG_TR_IMMEDIATE,
 	DLG_TR_JOURNAL,
+	DLG_TR_SOLVED,
 	DLG_TR_TEXT,
+	DLG_TR_UNSOLVED,
 	LOG_LEVEL,
 	mainLogger,
 } from "@grb/core";
 
+import {
+	JOURNAL_SECTION_MAIN,
+	JOURNAL_SECTION_SOLVED,
+	JOURNAL_SECTION_UNSOLVED,
+	JOURNAL_SECTION_USER_BIT,
+} from "./journal.js";
 import { compileTextActions, compileTextCondition } from "./script-text.js";
+
+// DialogHandler ctor (DialogHandler.cpp:28–32): on games with
+// JOURNAL_HAS_SECTIONS (BG2, globals.h:94) the transition's section bits
+// (UpdateJournalForTransition :38–43, index = UNSOLVED | SOLVED<<1) map
+// onto the JournalSection enum; plain games use all-Main (skipped here).
+const JOURNAL_SECTION_MAP_BG2 = [
+	JOURNAL_SECTION_USER_BIT,
+	JOURNAL_SECTION_UNSOLVED,
+	JOURNAL_SECTION_SOLVED,
+	JOURNAL_SECTION_MAIN,
+];
 
 const INVALID = 0xffffffff;
 /** DisplayString category for dialog lines (GemRB `Game.h` DIALOG). */
@@ -346,8 +365,15 @@ export class DialogSession {
 		}
 		const trans = this.dlg.transitions[t];
 
-		// Journal (DialogChooseTransition: IE_DLG_TR_JOURNAL ⇒ AddQuotient).
+		// Journal (UpdateJournalForTransition, DialogHandler.cpp:35–50):
+		// section bits → enum, quest group in the transition flags' high
+		// word, then the engine-side AddJournalEntry.
 		if ((trans.flags & DLG_TR_JOURNAL) !== 0) {
+			const sectionBits =
+				((trans.flags & DLG_TR_UNSOLVED) !== 0 ? 1 : 0) |
+				((trans.flags & DLG_TR_SOLVED) !== 0 ? 2 : 0);
+			const group = (trans.flags >>> 16) & 0xffff; // ieByte(tr->Flags >> 16)
+			this.game.addJournalEntry?.(trans.journalStrRef, JOURNAL_SECTION_MAP_BG2[sectionBits], group);
 			const text = await resolveText(this.game, trans.journalStrRef);
 			this.game.onDisplayString?.({
 				owner: this.target,
