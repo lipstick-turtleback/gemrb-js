@@ -202,5 +202,13 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		expect(hover.isActor0).toBe(true);
 		expect(hover.hp).toBe(27); // Air Mephit MEPAIR01
+		// dialog.tlk resolves the CRE long-name strref on hover: the real
+		// name string lands on the actor (cached there, so wandering off
+		// does not race the poll).
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.map.actors[0].longName), {
+				timeout: 15_000,
+			})
+			.toBe("Air Mephit");
 	});
 });

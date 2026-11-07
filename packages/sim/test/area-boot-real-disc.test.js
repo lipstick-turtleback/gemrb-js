@@ -58,6 +58,9 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 		assert.ok(a.hp > 0 && a.hp === a.hpMax, `actor ${a.scriptName} has no mounted HP`);
 	}
 	assert.equal(map.actors[0].hp, 27);
+	// The long-name strref rides along for dialog.tlk nameplates:
+	// MEPAIR01 @ long 17757 = "Air Mephit" (see core tlk-real-disc test).
+	assert.equal(map.actors[0].longNameStrRef, 17757);
 
 	// ARE exits are mounted on the map (GemRB Map::entrances): AR0601 has
 	// exactly one, "Exit0602", and the area it names really is on the disc.

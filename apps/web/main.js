@@ -10,7 +10,7 @@
 // Bundled by esbuild: `npm run dev` (watch + live reload) or `npm run build:web`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { composeAreaView, createGameSources, extToType, TYPE_BY_EXT } from "@grb/core";
+import { composeAreaView, createGameSources, extToType, parseTlk, TYPE_BY_EXT } from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
@@ -85,7 +85,16 @@ async function boot(filesystem, label, autoArea) {
 		);
 		if (!key) throw new Error("no chitin.key in this folder");
 		const renderable = renderableAreas(key);
-		game = { scheduler, areas: renderable };
+		// Game strings: dialog.tlk sits in the install root, not the KEY —
+		// GemRB loads it straight from the VFS too. Trimmed installs may
+		// lack it; the viewer then simply has no actor names.
+		let tlk = null;
+		try {
+			tlk = await parseTlk(await filesystem.open("dialog.tlk"));
+		} catch {
+			/* no game strings in this install */
+		}
+		game = { scheduler, areas: renderable, tlk };
 		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
 		el("fit").disabled = false;
@@ -537,6 +546,12 @@ function drawSim(ctx) {
 		ctx.fillRect(hv.pos.x - 11, hv.pos.y - 15, 22, 3);
 		ctx.fillStyle = "#39ff5a";
 		ctx.fillRect(hv.pos.x - 11, hv.pos.y - 15, 22 * frac, 3);
+		if (hv.longName) {
+			ctx.fillStyle = "#e8e8e8";
+			ctx.font = `${10 * k}px ui-sans-serif, system-ui`;
+			ctx.textAlign = "center";
+			ctx.fillText(hv.longName, hv.pos.x, hv.pos.y - 20);
+		}
 	}
 	ctx.restore();
 }
@@ -558,6 +573,15 @@ view.addEventListener("mousemove", (e) => {
 		}
 	}
 	sim.hover = best;
+	if (best?.longName === undefined && game?.tlk) {
+		const a = best;
+		a.longName = null; // cache the miss too — resolve each actor once
+		if (a.longNameStrRef !== undefined) {
+			game.tlk.getString(a.longNameStrRef).then((s) => {
+				a.longName = s;
+			});
+		}
+	}
 });
 view.addEventListener("wheel", (e) => {
 	if (!bitmap) return;

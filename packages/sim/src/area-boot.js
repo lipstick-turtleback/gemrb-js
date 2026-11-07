@@ -132,6 +132,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// current HP signed, exactly like GemRB's CREImporter.
 			actor.hp = cre.hp;
 			actor.hpMax = cre.maxHp;
+			// dialog.tlk key for the nameplate ("Air Mephit"); GemRB's
+			// Actor keeps this strref for its name display.
+			actor.longNameStrRef = cre.longStrRef;
 		}
 
 		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
