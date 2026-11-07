@@ -61,6 +61,12 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	const destBytes = await scheduler.getBytes("AR0602", TYPE_BY_EXT.are);
 	assert.ok(destBytes.length > 0, "exit destination area missing from the disc");
 
+	// The rest of the ARE entity sections mount on the map: AR0601 ships
+	// one container and six info points, zero spawn points.
+	assert.equal(map.containers.length, 1);
+	assert.equal(map.infoPoints.length, 6);
+	assert.equal(map.spawnPoints.length, 0);
+
 	// The script scheduler never saw these BCS blocks before; a full parse
 	// + 64 world ticks (stagger + action queue) must stay deterministic and
 	// exception-free with the demo's own opcode bindings.

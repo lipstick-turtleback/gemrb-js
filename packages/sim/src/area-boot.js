@@ -84,6 +84,14 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	for (const e of entities.entrances ?? []) map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
 	log(`entrances: ${map.entrances.length}`);
 
+	// Rest of the area data mounts on the map like GemRB's AddMap. Ground
+	// items (entities.items) stay unmounted: GemRB turns them into ITEM
+	// actors, which needs the object-type machinery first.
+	for (const ip of entities.infoPoints ?? []) map.infoPoints.push(ip);
+	for (const c of entities.containers ?? []) map.containers.push(c);
+	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);
+	log(`infoPoints ${map.infoPoints.length} containers ${map.containers.length} spawns ${map.spawnPoints.length}`);
+
 	let scripted = 0;
 	for (const entry of entities.actors) {
 		// ARE embeds the CRE unless AF_CRE_NOT_LOADED; otherwise fetch by resRef.
