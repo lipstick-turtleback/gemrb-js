@@ -210,7 +210,7 @@ export function parseAreEntities(bytes, are) {
 		const spawned = rd.readU16();
 		const maybeStar = String.fromCharCode(rd.readU8());
 		const difficultyMargin = rd.readU8();
-		rd.skip(4); // actor animation, unused
+		const animationID = rd.readU32(); // GetActor: AREImporter.cpp:1041
 		const orientation = rd.readU32();
 		const removalTime = rd.readU32();
 		const maxDistance = rd.readU16(); // hunting range
@@ -235,6 +235,7 @@ export function parseAreEntities(bytes, are) {
 			spawned,
 			maybeStar,
 			difficultyMargin,
+			animationID,
 			orientation,
 			removalTime,
 			maxDistance,

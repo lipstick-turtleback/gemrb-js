@@ -58,6 +58,14 @@ surface today; the end state is an engine portable to other hosts.
    counts (`Totals: unit X/Y/Z, e2e A/B`).
 9. **npm package installs are pre-approved** by the project owner — install
    what is needed; prefer zero-dep and small, well-known libraries.
+10. **Dig once — GemRB findings must be documented.** Anything dug out of the
+    `gemrb-master` checkout (mechanics, z-order/draw rules, stance/animation
+    selection, data-layout answers, magic constants) is written **in the same
+    session** into the right doc with `File.cpp:NNNN` cites: behavior detail
+    → `docs/engine/specs/`, porting choices → dated entry in
+    `docs/engine/decisions.md`. The checkout exists for first-time digging;
+    later work cites the docs and must not re-read upstream C++ for questions
+    the docs already answer (example: [`docs/engine/specs/rendering-order.md`](docs/engine/specs/rendering-order.md)).
 
 ## Rendering layer split — pixels vs DOM
 

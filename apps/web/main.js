@@ -15,8 +15,12 @@ import {
 	createGameSources,
 	extToType,
 	mainLogger,
+	PATH_MAP_FLAGS,
+	parseBam,
 	parseLogLevel,
 	parseTlk,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
 	TYPE_BY_EXT,
 } from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
@@ -34,6 +38,13 @@ import {
 	Searchmap,
 	TYPE,
 } from "@grb/sim";
+import {
+	advanceAnimation,
+	createAnimation,
+	orientationCycle,
+	resolveActorBody,
+	stanceCycle,
+} from "./sprites.js";
 import { mountUI } from "./ui/overlays.jsx";
 import { journal, popups, pushMessage } from "./ui/store.js";
 
@@ -98,6 +109,12 @@ let bitmap = null;
 let entities = null;
 /** @type {Awaited<ReturnType<typeof composeAreaView>>|null} */
 let areaData = null; // last composeAreaView result (searchmap feeds the sim)
+/** @type {Searchmap|null} area nav grid; the grid-dots overlay reads its base flags */
+let searchGrid = null;
+// Default zone when the URL asks for no specific area: the richest demo area
+// for testing (objects/triggers/portals/enemies/scripts). e2e pins AR0601 via
+// an explicit ?area= and is unaffected.
+const DEFAULT_AREA = "AR0602";
 /** @type {Sim|null} */
 let sim = null; // headless @grb/sim walk demo
 const camera = { scale: 1, tx: 0, ty: 0 };
@@ -171,10 +188,14 @@ async function boot(filesystem, label, autoArea) {
 		);
 		status(`chitin.key: ${key.bifs.length} BIF(s), ${key.resourceCount} resources`);
 		el("empty")?.remove();
-		if (autoArea) {
-			const match = renderable.find((a) => a.toUpperCase() === autoArea.toUpperCase());
+		// Default area for a fresh boot: AR0602 (the demo's richest test area —
+		// objects, triggers, portals, scripted enemies). An explicit ?area= or
+		// dropdown choice always wins; a missing default is not an error.
+		const want = autoArea ?? DEFAULT_AREA;
+		if (want) {
+			const match = renderable.find((a) => a.toUpperCase() === want.toUpperCase());
 			if (match) await loadArea(match);
-			else status(`${autoArea}: no ARE+WED+TIS data in this install`, true);
+			else if (autoArea) status(`${autoArea}: no ARE+WED+TIS data in this install`, true);
 		}
 	} catch (err) {
 		status(`Failed: ${err.message}`, true);
@@ -223,6 +244,9 @@ async function loadArea(name, enterVia) {
 		entities = area.entities;
 		areaData = area;
 		el("entswrap").hidden = false;
+		el("hlwrap").hidden = false;
+		el("gridwrap").hidden = !area.searchmap;
+		searchGrid = area.searchmap ? new Searchmap(area.searchmap) : null;
 		el("walkwrap").hidden = !area.searchmap;
 		if (!area.searchmap) el("walk").checked = false;
 		bitmap?.close?.();
@@ -264,11 +288,29 @@ function scrollAxis(t, target, span, screen, step) {
 }
 
 function followCamera(ticks) {
+	// HUD "follow PC" off = free scroll: the camera stays exactly where the
+	// user dragged it, the sim keeps walking on regardless.
+	if (!el("follow").checked) return;
 	const { width: cw, height: ch } = view.getBoundingClientRect();
 	const s = camera.scale;
 	const step = (150 * ticks * SIM_TICK_MS) / 1000; // px moved this burst
 	camera.tx = scrollAxis(camera.tx, cw / 2 - sim.pc.pos.x * s, bitmap.width * s, cw, step);
 	camera.ty = scrollAxis(camera.ty, ch / 2 - sim.pc.pos.y * s, bitmap.height * s, ch, step);
+}
+
+/** Run one overlay draw layer, isolated: a throw in one layer logs once and
+ *  skips that layer only, so every overlay toggle stays independently live. */
+const layerErrors = new Set();
+function layer(name, run) {
+	try {
+		run();
+	} catch (err) {
+		const key = `${name}:${err.message}`;
+		if (!layerErrors.has(key)) {
+			layerErrors.add(key);
+			mainLogger.error(`draw layer ${name}: ${err.stack || err}`);
+		}
+	}
 }
 
 function draw() {
@@ -296,8 +338,50 @@ function draw() {
 		);
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(bitmap, 0, 0);
-		if (entities && el("ents").checked) drawEntities(ctx);
-		if (sim) drawSim(ctx);
+		// Canvas z-order law (docs/engine/decisions.md): area art → world
+		// overlays (grid) → sprites → system overlays (paths, rings, labels)
+		// → ARE debug overlay. All system text/polygons draw above sprites
+		// and below the DOM HUD; DOM text (overhead popups) is above all.
+		// Each overlay layer is isolated: a bug in one must not blank the
+		// others (the toggles are independent features by design).
+		layer("grid", () => drawGrid(ctx, rect));
+		layer("sim", () => sim && drawSim(ctx));
+		layer("entities", () => entities && el("ents").checked && drawEntities(ctx));
+	}
+}
+
+// --------------------------------------------------------------- grid dots
+
+// Subtle dots at the PASSABLE searchmap cells — the 16×12 px grid the
+// pathfinder and actor footprints actually live on (Region.h:88–90 via
+// SEARCHMAP_TILE_*; GemRB reads the same array in PathFinder.cpp). Base
+// terrain only: actor stamps (current[]) must not leak into the picture.
+// Only useful when the view is room-scaled; it fades out gradually as zoom
+// drops and never draws when the whole map fits the viewport.
+function drawGrid(ctx, rect) {
+	if (!searchGrid || !el("grid").checked || !bitmap) return;
+	const s = camera.scale;
+	const W = SEARCHMAP_TILE_WIDTH;
+	const H = SEARCHMAP_TILE_HEIGHT;
+	if (bitmap.width * s <= rect.width && bitmap.height * s <= rect.height) return; // whole map fits: skip
+	// Density fade: the grid only makes sense at room scale — one or two rooms
+	// filling the viewport (GemRB cell spacing ≥ ~38 screen px, zoom ≥ 2.4×).
+	// It fades out linearly between there and 1.2× zoom and is gone below.
+	const spacing = W * s;
+	const alpha = Math.max(0, Math.min(1, (spacing - 19) / 19)) * 0.34;
+	if (alpha < 0.015) return;
+	const g = searchGrid;
+	const cx0 = Math.max(0, Math.floor(-camera.tx / s / W));
+	const cx1 = Math.min(g.width - 1, Math.ceil((rect.width - camera.tx) / s / W));
+	const cy0 = Math.max(0, Math.floor(-camera.ty / s / H));
+	const cy1 = Math.min(g.height - 1, Math.ceil((rect.height - camera.ty) / s / H));
+	const r = 1.1 / s; // ≈1 screen px in world units
+	ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+	for (let cy = cy0; cy <= cy1; cy++) {
+		for (let cx = cx0; cx <= cx1; cx++) {
+			if (!(g.base[cy * g.width + cx] & PATH_MAP_FLAGS.PASSABLE)) continue;
+			ctx.fillRect(cx * W + W / 2 - r, cy * H + H / 2 - r, 2 * r, 2 * r);
+		}
 	}
 }
 
@@ -309,6 +393,10 @@ function draw() {
 // own (they hang off container piles), so they are not drawn.
 function drawEntities(ctx) {
 	const k = 1 / camera.scale; // screen-constant factor
+	// HUD highlight filters (#hl-*): each ARE entity group has its own toggle;
+	// entrances/information-point destinations count as portals, trigger
+	// regions and spawn circles as areas, animations as actors.
+	const hl = (group) => el(`hl-${group}`).checked;
 	ctx.save();
 	ctx.lineWidth = 1.5 * k;
 	ctx.font = `${11 * k}px system-ui, sans-serif`;
@@ -343,16 +431,19 @@ function drawEntities(ctx) {
 
 	for (const ip of entities.infoPoints) {
 		if (ip.bogus) continue; // GemRB skips these too
+		if (!hl(ip.destination ? "portals" : "areas")) continue;
 		stroke(ip.destination ? "#00c8ff" : "#ffb000");
 		poly(ip.polygon, ip.bbox.x, ip.bbox.y, ip.bbox.w, ip.bbox.h);
 		label(ip.name || ip.destination, ip.bbox.x, ip.bbox.y);
 	}
 	for (const c of entities.containers) {
+		if (!hl("chests")) continue;
 		stroke("#40ff80");
 		poly(c.polygon, c.bbox.x, c.bbox.y, c.bbox.w, c.bbox.h);
 		label(`${c.name}${c.itemCount ? ` ×${c.itemCount}` : ""}`, c.pos.x, c.pos.y);
 	}
 	for (const s of entities.spawns) {
+		if (!hl("areas")) continue;
 		stroke("#ff4040");
 		ctx.beginPath();
 		ctx.arc(s.pos.x, s.pos.y, Math.max(8, s.otherWalkDistance), 0, Math.PI * 2);
@@ -360,16 +451,19 @@ function drawEntities(ctx) {
 		label(`${s.name} (${s.enabled ? "on" : "off"})`, s.pos.x, s.pos.y);
 	}
 	for (const e of entities.entrances) {
+		if (!hl("portals")) continue;
 		stroke("#ffffff");
 		cross(e.pos.x, e.pos.y, 6 * k);
 		label(e.name, e.pos.x, e.pos.y);
 	}
 	for (const a of entities.actors) {
+		if (!hl("actors")) continue;
 		stroke("#ff40ff");
 		cross(a.pos.x, a.pos.y, 6 * k);
 		label(a.name || a.creResRef, a.pos.x, a.pos.y);
 	}
 	for (const an of entities.animations) {
+		if (!hl("actors")) continue;
 		stroke("#8080ff");
 		ctx.beginPath();
 		ctx.moveTo(an.pos.x, an.pos.y - 5 * k);
@@ -486,6 +580,7 @@ async function startSim(enterVia) {
 			: "display"; // animate, but no scripts/movement (BG2 off-screen idle)
 	};
 	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0, paused: false };
+	attachActorSprites(map.actors); // async; dots keep showing until frames land
 	// Script DisplayString() messages route by their DS_* flags (the
 	// displayStringCore port of GSUtils.cpp:468–521 passes them verbatim):
 	// speaker lines are painted by the dialog panel (renderDialog is the
@@ -505,7 +600,16 @@ async function startSim(enterVia) {
 		if (strref >= 0) tlkStr(strref).then(push);
 	};
 	window.__grbSim = sim; // e2e hook
+	// View-side e2e hook: camera (screen↔world maths for click tests), a
+	// probe for resolved actor body sprites (WeakMap is not enumerable), and
+	// the host-side TLK name cache (rule 5: names never mutate sim actors).
+	window.__grbView = {
+		camera,
+		spriteFrames: (a) => actorSprites.get(a)?.frames?.length ?? 0,
+		actorName: (a) => actorNames.get(a) ?? null,
+	};
 	window.__grbCamera = camera;
+	el("followwrap").hidden = false; // camera-follow only means something with a sim
 	status(
 		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · click floor to walk, creature to attack`,
 	);
@@ -514,25 +618,29 @@ async function startSim(enterVia) {
 		sim.raf = requestAnimationFrame(frame);
 		const dt = Math.min(500, t - (sim.last || t));
 		sim.last = t;
-		if (sim.paused) return; // BG2 Pause: the clock stops, so no ticks are fed
+		if (sim.paused) return; // BG2 Pause: the clock stops — sim AND animation clocks hold (Animation.cpp:86 IsFreezed)
 		sim.acc += dt;
 		const n = Math.floor(sim.acc / SIM_TICK_MS);
-		if (n <= 0) return;
-		sim.acc -= n * SIM_TICK_MS;
-		const bx = sim.pc.pos.x;
-		const by = sim.pc.pos.y;
-		sim.game.advanceTicks(n);
-		const dx = sim.pc.pos.x - bx;
-		const dy = sim.pc.pos.y - by;
-		if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
-		// ARE travel region (are_v1 Regions type 2): the destination area's
-		// ARE/WED load is host-side I/O; the sim only detects the crossing.
-		const travel = sim.map.findTravelTarget(sim.pc.pos);
-		if (travel) {
-			void loadArea(travel.dest, travel.entrance || undefined);
-			return;
+		if (n > 0) {
+			sim.acc -= n * SIM_TICK_MS;
+			const bx = sim.pc.pos.x;
+			const by = sim.pc.pos.y;
+			sim.game.advanceTicks(n);
+			const dx = sim.pc.pos.x - bx;
+			const dy = sim.pc.pos.y - by;
+			if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
+			// ARE travel region (are_v1 Regions type 2): the destination area's
+			// ARE/WED load is host-side I/O; the sim only detects the crossing.
+			const travel = sim.map.findTravelTarget(sim.pc.pos);
+			if (travel) {
+				void loadArea(travel.dest, travel.entrance || undefined);
+				return;
+			}
+			followCamera(n);
 		}
-		followCamera(n);
+		// Draw every display frame: the 10 Hz sim feeds the world, but
+		// animation clocks run on wall time (GemRB's GetMilliseconds too),
+		// so sprites need ~60 fps rasterisation to look smooth.
 		draw();
 	});
 	if (pendingWalk) {
@@ -548,7 +656,9 @@ function stopSim() {
 	cancelAnimationFrame(sim.raf);
 	closeDialog(); // the dialog panel must never outlive its sim
 	window.__grbSim = null;
+	window.__grbView = null;
 	sim = null;
+	el("followwrap").hidden = true;
 	draw();
 }
 
@@ -596,11 +706,194 @@ function orderWalk(sx, sy) {
 	);
 }
 
+// Actor body sprites (view state only — the sim is never mutated, AGENTS.md
+// rule 5). Resolved per actor: CRE resref/animId → body BAM (apps/web/sprites
+// .js resolution ladder) → stance block (stand = first animated block, walk =
+// next; classic BG2 monster BAM layout, see decisions.md) → the cycle matching
+// the actor's compass orientation, animated on a GemRB-accurate 15 fps clock
+// (Animation::NextFrame port in sprites.js). Clocks and rasters live in these
+// view-side entries only.
+/** @typedef {{ image: ImageBitmap, x: number, y: number }} RasterFrame */
+/**
+ * @typedef {object} SpriteEntry
+ * @property {string} resRef
+ * @property {object} bam parsed BAM (frame metadata + decodeFrame)
+ * @property {{ realCycles: number[], framesCount: number }} stand
+ * @property {{ realCycles: number[], framesCount: number }} walk
+ * @property {Record<string, any>} anims GemRB Animation clocks, one per stance (createAnimation in sprites.js)
+ * @property {Map<number, RasterFrame[] | Promise<RasterFrame[]>>} cycles firstFrame → frames (pending = Promise)
+ * @property {RasterFrame[] | null} last last frames array actually drawn (fallback while a new orientation decodes)
+ * @property {RasterFrame[] | null} frames eagerly decoded first stand cycle (probe anchor for `__grbView.spriteFrames`)
+ */
+/** @type {WeakMap<object, SpriteEntry | null>} */
+const actorSprites = new WeakMap();
+
+/** Host-side display-name cache: TLK long name, else CRE resref, else null. */
+const actorNames = new WeakMap();
+
+/** Kick off async sprite + name resolution for all ARE-placed actors (idempotent). */
+function attachActorSprites(actors) {
+	for (const a of actors) {
+		if (!actorNames.has(a)) {
+			actorNames.set(a, null); // claim; resolve once
+			void tlkStr(a.longNameStrRef ?? -1).then((s) => actorNames.set(a, s ?? a.creResRef ?? null));
+		}
+		if (actorSprites.has(a)) continue;
+		actorSprites.set(a, null); // claim: resolve once, null = keep the dot
+		loadActorSprite(a)
+			.then((s) => actorSprites.set(a, s))
+			.catch((err) => {
+				pushMessage(`sprite ${a.creResRef || a.longNameStrRef}: ${err.message}`);
+				actorSprites.set(a, null);
+			});
+	}
+}
+
+async function loadActorSprite(actor) {
+	const body = await resolveActorBody(game.scheduler, actor);
+	if (!body) return null;
+	const bytes = await game.scheduler.getBytes(body.resRef, TYPE_BY_EXT.bam).catch(() => null);
+	if (!bytes) return null;
+	const bam = await parseBam({ name: body.resRef, bytes }, { compression: webCompression });
+	const stand = stanceCycle(bam, false);
+	if (!stand) return null;
+	const walk = stanceCycle(bam, true) ?? stand;
+	/** @type {SpriteEntry} */
+	const entry = {
+		resRef: body.resRef,
+		bam,
+		stand,
+		walk,
+		anims: {},
+		cycles: new Map(),
+		last: null,
+		frames: null,
+	};
+	// Eagerly decode one stand cycle so the first draw has frames immediately
+	// and the `__grbView.spriteFrames` probe has a stable value.
+	entry.frames = await decodeCycleFrames(entry, orientationCycle(bam, stand, actor.facing ?? 0));
+	return entry;
+}
+
+/**
+ * Decode (cache) the real frames of one BAM cycle as ImageBitmaps. Placeholder
+ * 1×1 slots (MFIEG1 ships ~5/6 of its slots empty) and out-of-range frame
+ * pointers (MAIRG1 cycles 43–47 point past the frame array) drop individual
+ * frames instead of failing the cycle.
+ * @returns {RasterFrame[] | Promise<RasterFrame[]>}
+ */
+function decodeCycleFrames(entry, cycle) {
+	const cached = entry.cycles.get(cycle.firstFrame);
+	if (cached) return cached;
+	const p = (async () => {
+		const out = [];
+		for (let i = 0; i < cycle.framesCount; i++) {
+			try {
+				const f = entry.bam.decodeFrame(cycle.firstFrame + i); // embedded V1 palette
+				if (f.w < 5 || f.h < 5) continue; // placeholder slot
+				const image = await createImageBitmap(
+					new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h),
+				);
+				out.push({ image, x: f.x, y: f.y }); // anchor: frame.x/y is the feet hotspot
+			} catch {
+				/* corrupt frame pointer — skip this frame, keep the cycle */
+			}
+		}
+		return out;
+	})();
+	entry.cycles.set(cycle.firstFrame, p);
+	void p.then((frames) => entry.cycles.set(cycle.firstFrame, frames));
+	return p;
+}
+
+/**
+ * Pick the frame to draw for one actor right now: stance block from movement
+ * state, orientation cycle from facing, GemRB 15 fps clock per stance
+ * (Animation.cpp:78–121 — see advanceAnimation in sprites.js). While a new
+ * orientation's cycle is still decoding the actor keeps animating on the
+ * previous cycle's frames.
+ * @returns {RasterFrame | null} null → dot fallback
+ */
+function actorFrameToDraw(entry, actor, walking, now) {
+	const stance = walking ? entry.walk : entry.stand;
+	const cycle = orientationCycle(entry.bam, stance, actor.facing ?? 0);
+	const hit = entry.cycles.get(cycle.firstFrame);
+	let frames = Array.isArray(hit) ? hit : null;
+	if (!frames) {
+		if (hit === undefined) void decodeCycleFrames(entry, cycle); // kick off async decode
+		frames = entry.last; // motion continuity while loading
+	}
+	if (!frames || frames.length === 0) return null;
+	entry.last = frames;
+	const key = walking ? "w" : "s";
+	let anim = entry.anims[key];
+	if (!anim || anim.count !== frames.length) {
+		anim = createAnimation({ count: frames.length, rng: Math.random }); // Animation.cpp:19 random start
+		entry.anims[key] = anim;
+	}
+	const idx = advanceAnimation(anim, now);
+	return frames[idx % frames.length];
+}
+
+// Canvas z-order inside the sim layer (per the draw() order comment):
+// sprites → world markers → system text. The ARE debug overlay (drawEntities)
+// runs after this whole function, so debug polys/labels sit above everything
+// the sim draws — and the DOM HUD stays above all of it.
 function drawSim(ctx) {
 	const k = 1 / camera.scale; // screen-constant factor
 	const pc = sim.pc;
 	const mv = pc.movable;
+	const now = performance.now();
 	ctx.save();
+
+	// --- phase 1: sprites (bottom system layer, above art + grid dots) ---
+	// Scripted ARE/CRE actors get the animated body frame for their current
+	// stance block (idle vs walk) and compass orientation; unresolved bodies
+	// keep the old cyan dot.
+	// Draw order = ascending Pos.y: GemRB's depth key is the feet-row on
+	// screen (SelectObject Map.cpp:88–92; queues sorted by Pos.y
+	// SortQueues Map.cpp:2465–2471 and walked top→bottom GetNextActor
+	// Map.cpp:790–808), so actors lower on screen paint over higher ones.
+	const spriteOrder = sim.map.actors
+		.filter((a) => a !== pc && !a.isPC)
+		.sort((a, b) => a.pos.y - b.pos.y);
+	for (const a of spriteOrder) {
+		const entry = actorSprites.get(a);
+		const f = entry ? actorFrameToDraw(entry, a, Boolean(a.movable?.inMove), now) : null;
+		if (f) {
+			ctx.drawImage(f.image, a.pos.x - f.x, a.pos.y - f.y);
+		} else {
+			ctx.fillStyle = "#4dd2ff";
+			ctx.beginPath();
+			ctx.arc(a.pos.x, a.pos.y, 4, 0, Math.PI * 2);
+			ctx.fill();
+		}
+		// HUD highlight "enemies": every non-party actor. BG2 hostility lives
+		// in factions/scripts not parsed for this demo host, so all scripted
+		// creatures count as hostile here — documented deviation.
+		if (el("hl-enemies").checked) {
+			ctx.strokeStyle = "rgba(255,70,70,0.45)";
+			ctx.lineWidth = 1.5 * k;
+			ctx.beginPath();
+			ctx.arc(a.pos.x, a.pos.y - 1, 13 * k, 0, Math.PI * 2);
+			ctx.stroke();
+		}
+	}
+	// the "PC": flat green dot + facing tail (party sprite sheets land later)
+	ctx.fillStyle = "#39ff5a";
+	ctx.beginPath();
+	ctx.arc(pc.pos.x, pc.pos.y, 5, 0, Math.PI * 2);
+	ctx.fill();
+	ctx.lineWidth = 2 * k;
+	ctx.strokeStyle = "#0c0";
+	ctx.stroke();
+	ctx.strokeStyle = "#39ff5a";
+	ctx.beginPath();
+	ctx.moveTo(pc.pos.x, pc.pos.y);
+	ctx.lineTo(pc.pos.x + Math.cos(sim.face) * 12, pc.pos.y + Math.sin(sim.face) * 12);
+	ctx.stroke();
+
+	// --- phase 2: world markers (paths, destination rings, exits) ---
 	if (mv.hasPath) {
 		ctx.strokeStyle = "rgba(0,255,144,0.55)";
 		ctx.lineWidth = 1.5 * k;
@@ -616,28 +909,7 @@ function drawSim(ctx) {
 		ctx.arc(mv.destination.x, mv.destination.y, 8 * k, 0, Math.PI * 2);
 		ctx.stroke();
 	}
-	// the "PC": flat green dot + facing tail (sprite anims land later)
-	ctx.fillStyle = "#39ff5a";
-	ctx.beginPath();
-	ctx.arc(pc.pos.x, pc.pos.y, 5, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.lineWidth = 2 * k;
-	ctx.strokeStyle = "#0c0";
-	ctx.stroke();
-	ctx.strokeStyle = "#39ff5a";
-	ctx.beginPath();
-	ctx.moveTo(pc.pos.x, pc.pos.y);
-	ctx.lineTo(pc.pos.x + Math.cos(sim.face) * 12, pc.pos.y + Math.sin(sim.face) * 12);
-	ctx.stroke();
-	// Scripted ARE/CRE actors from bootArea: cyan dots; ones the scripts put
-	// in motion get a destination ring (no sprite anims yet, but movement
-	// from real BCS opcodes is visible without opening devtools).
-	ctx.fillStyle = "#4dd2ff";
 	for (const a of sim.map.actors) {
-		if (a === pc || a.isPC) continue;
-		ctx.beginPath();
-		ctx.arc(a.pos.x, a.pos.y, 4, 0, Math.PI * 2);
-		ctx.fill();
 		if (a.movable?.inMove && a.movable.destination) {
 			ctx.strokeStyle = "rgba(77,210,255,0.6)";
 			ctx.lineWidth = 1 * k;
@@ -659,24 +931,47 @@ function drawSim(ctx) {
 		ctx.closePath();
 		ctx.stroke();
 	}
-	// Hovered actor: green health bar over the dot, like BG2's cursor-hover
-	// HP display. GemRB picks sprites by their rectangle; the proximity
-	// radius stands in until sprite anims land.
+
+	// --- phase 3: system text (name labels, hover HP) — top of the canvas ---
+	// Name above every actor: TLK long name, CRE resref fallback (BG2 shows
+	// no labels on un-hovered creatures; this is a test-host affordance).
+	ctx.textAlign = "center";
+	ctx.font = `${11 * k}px ui-sans-serif, system-ui`;
+	for (const a of sim.map.actors) {
+		if (a === pc || a.isPC) continue;
+		const name = actorNames.get(a);
+		if (!name) continue;
+		const up = labelAnchor(a) + 2; // hotspot height above the feet (world px)
+		ctx.fillStyle = "rgba(0,0,0,0.55)"; // halo keeps glyphs readable on art
+		ctx.fillText(name, a.pos.x + 1 * k, a.pos.y - up - 1 * k);
+		ctx.fillStyle = "rgba(232,232,232,0.8)";
+		ctx.fillText(name, a.pos.x, a.pos.y - up);
+	}
+	// Hovered actor: green health bar + name over the head, like BG2's
+	// cursor-hover HP display.
 	const hv = sim.hover;
 	if (hv?.hp !== undefined) {
 		const frac = Math.max(0, Math.min(1, hv.hp / hv.hpMax));
+		const up = labelAnchor(hv) + 4;
 		ctx.fillStyle = "rgba(0,0,0,0.65)";
-		ctx.fillRect(hv.pos.x - 11, hv.pos.y - 15, 22, 3);
+		ctx.fillRect(hv.pos.x - 11, hv.pos.y - up, 22, 3);
 		ctx.fillStyle = "#39ff5a";
-		ctx.fillRect(hv.pos.x - 11, hv.pos.y - 15, 22 * frac, 3);
-		if (hv.longName) {
+		ctx.fillRect(hv.pos.x - 11, hv.pos.y - up, 22 * frac, 3);
+		const name = actorNames.get(hv); // preloaded at attach time
+		if (name) {
 			ctx.fillStyle = "#e8e8e8";
-			ctx.font = `${10 * k}px ui-sans-serif, system-ui`;
-			ctx.textAlign = "center";
-			ctx.fillText(hv.longName, hv.pos.x, hv.pos.y - 20);
+			ctx.font = `${11 * k}px ui-sans-serif, system-ui`;
+			ctx.fillText(name, hv.pos.x, hv.pos.y - up - 5);
 		}
 	}
 	ctx.restore();
+}
+
+/** Sprite hotspot height (px above the feet) for head-level text anchors. */
+function labelAnchor(actor) {
+	const entry = actorSprites.get(actor);
+	const f = entry?.last?.[0] ?? entry?.frames?.[0];
+	return f ? f.y + 4 : 15; // dots keep the old offset
 }
 
 // BG2 shows the hovered creature's health bar; record the picked actor so
@@ -701,17 +996,6 @@ view.addEventListener("mousemove", (e) => {
 	if (!sim) return;
 	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
-	// Note: best?.longName === undefined is ALSO true when nothing was
-	// picked (best === null) — guard best itself before caching into it.
-	if (best && best.longName === undefined && game?.tlk) {
-		const a = best;
-		a.longName = null; // cache the miss too — resolve each actor once
-		if (a.longNameStrRef !== undefined) {
-			game.tlk.getString(a.longNameStrRef).then((s) => {
-				a.longName = s;
-			});
-		}
-	}
 });
 // A stationary click on a creature is BG2's "click an enemy to fight":
 // queue ACTION 105 (AttackOneRound) on the PC exactly as a script would —
@@ -933,6 +1217,14 @@ view.addEventListener("wheel", (e) => {
 el("fit").addEventListener("click", fit);
 el("ents").addEventListener("change", draw);
 el("walk").addEventListener("change", () => (el("walk").checked ? startSim() : stopSim()));
+el("grid").addEventListener("change", draw);
+el("follow").addEventListener("change", () => {
+	// re-enable: snap the PC back to center once, then resume following
+	if (sim && el("follow").checked) followCamera(1000);
+});
+for (const g of ["portals", "actors", "enemies", "chests", "areas"]) {
+	el(`hl-${g}`).addEventListener("change", draw);
+}
 view.addEventListener("dblclick", fit);
 window.addEventListener("resize", draw);
 

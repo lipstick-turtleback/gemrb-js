@@ -8,6 +8,76 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-07 — Dig-once law: GemRB findings go to docs the same session
+
+The same upstream questions (draw order, depth key, stance→cycle mapping)
+kept costing fresh greps of `_blobs_/gemrb-master`. New AGENTS.md rule 10:
+anything dug out of the checkout is documented in-session with `File.cpp`
+cites — mechanics → `specs/`, porting choices → this file — so future work
+cites the docs instead of re-reading C++. First product:
+[`specs/rendering-order.md`](specs/rendering-order.md) (full `Map::DrawMap`
+layer stack incl. its verbatim strategy comment at `Map.cpp:941–950`).
+Measured ground truth that corrected assumptions: depth key is the actor's
+**feet row `Pos.y`** (`Map.cpp:88–92`), not the searchmap cell row; overhead
+text is drawn _after_ fog ("This must go AFTER the fog!", `Map.cpp:1172`);
+ground item piles sit under living actors (`Map.cpp:125–131`). Consequence
+applied: `drawSim` now painter-sorts actor sprites by ascending `pos.y`
+(was: sim array order).
+
+## 2026-11-07 — Animation clock: literal 15 fps `NextFrame` port; stance-block heuristic for body cycles
+
+Two separate decisions. (1) The frame clock is ported near-literally from
+`Animation::NextFrame` (`Animation.cpp:71–121`): `delta = 1000/fps` unsigned
+int, `starttime = time` resync (not `+= inc*delta`), random first frame,
+`Once` clamp — pinned by `apps/web/sprites.test.js` before use; our host
+ticks these clocks on wall time (`performance.now()`), because GemRB animates
+on `GetMilliseconds` even while scripts are frozen. (2) avatars.2da is absent
+from the demo, so stance→BAM-cycle cannot come from the 2da; instead each
+body BAM's cycles are grouped into **stance blocks** (same-`framesCount`
+runs of 9 orientation cycles; block order stand→walk→attack→spell→die) — a
+heuristic, visually confirmed on MAIRG1/MFIEG1/MMSTG1. If real avatars.2da
+lands later, the 2da wins; the heuristic stays marked as such in `sprites.js`.
+
+## 2026-11-07 — Canvas z-order law + per-layer error isolation
+
+User-stated law, now encoded in `draw()`: **art bitmap → debug/grid dots →
+sim sprites → world markers → system text**, all canvas; all DOM (HUD,
+popups) above the canvas. Mirrors GemRB's own ordering (entities, debug
+overlays, text last: `Map.cpp:1150–1173`). Each canvas stage runs inside a
+`layer()` wrapper that catches and logs once per message: a throw in one
+overlay must never blank the others (walk-sim once killed grid+entities by
+being the only thrower).
+
+## 2026-11-07 — Host HUD: grid dots on passable cells, room-scale fade; default area AR0602
+
+Grid = subtle dots at **passable** searchmap cell centers (`base[]` terrain
+flags only, never `current[]` stamps — the actor-free promise), 16×12 px cells
+(`core/formats/searchmap.js` ← `Region.h:88–90`); alpha ramps with on-screen
+cell spacing so the grid is only legible at room scale (≈1–2 rooms in view)
+and fully gone when the whole map fits. New checkbox ids are API (rule 6):
+`#follow` (free-scroll camera), `#grid`, `#hl-portals/#hl-actors/#hl-enemies/
+#hl-chests/#hl-areas` (per-type highlight filters). Default boot area is now
+AR0602 (richest object/trigger/enemy content) when no `?area=` is given. The
+`hl-enemies` classifier treats **every non-party actor as hostile** — the
+demo's hostility lives in factions/scripts we don't parse for the host;
+documented deviation, replace when faction port lands.
+
+## 2026-11-07 — Port order: literal structure first, tests lock it, then idiomatize
+
+Asked whether wholesale transliterating GemRB's C++ (~199 k LOC core) to JS
+would avoid logical drift. No: most of it is driver/GUI-scripting/plumbing
+the browser gives us for free, its singleton state (`core->`, `gamedata->`)
+violates the sim/host split (rules 4–5), and a line-for-line copy would
+smuggle latent upstream bugs in as opaque JS. Every blocker hit so far was a
+**data** problem (no avatars.2da in the demo, ARE orientation garbage, 1×1
+placeholder cycles) — which a copy would hit too, since GemRB itself needs
+those tables. What we _do_ adopt from the idea, as the per-subsystem order:
+(1) port the upstream function near-literally — same control flow, same step
+order, cites; (2) write careful tests pinning GemRB behavior against
+GemRB/GPL fixtures or real demo data; (3) only then refactor toward idiomatic
+JS/architecture. Decided while starting the sprite-animation port; already
+the implicit practice, now explicit.
+
 ## 2026-11-07 — UI stack: Preact overlay windows; chrome is drag + resize by law
 
 The web host's GUI layer is **Preact** (host-only — no component framework

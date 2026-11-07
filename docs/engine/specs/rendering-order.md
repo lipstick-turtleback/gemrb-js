@@ -1,0 +1,157 @@
+# Rendering order & z-order (GemRB ground truth)
+
+How the original engine composes one world frame — background → entities →
+fog → text — and how actors/enemies/objects/items/spell effects are depth
+sorted. Dug once from `_blobs_/gemrb-master` on 2026-11-07 (cite paths are
+relative to its `gemrb/` dir). Per AGENTS.md rule 10 this replaces re-reading
+the C++ for these questions.
+
+## Entry point
+
+The viewport's per-frame draw is `GameControl::DrawSelf`
+(`GUI/GameControl.cpp:577`), whose world part is a single call
+`area->DrawMap(viewport, fogRenderer, debugFlags)` — "drawmap should be here
+so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects and
+on-screen display text come after (`GUI/GameControl.cpp:603–620`) — in grb-js
+those are DOM/HUD, which already sits above the canvas.
+
+## Map::DrawMap — the authoritative layer stack
+
+`Map::DrawMap` (`core/Map.cpp:920`) carries a verbatim strategy comment at
+`core/Map.cpp:941–950` ("1. Draw background … 9. draw text"); the code
+matches it. Bottom → top:
+
+1. **Fullscreen background override** when an area video background is active
+   (`Map.cpp:953–958`) — replaces all terrain art.
+2. **Terrain + wall/roof overlays**: `TMap->DrawOverlays(viewport, rain, flags)`
+   (`Map.cpp:975`); timestop tints everything GREY, dream areas SEPIA
+   (`Map.cpp:959–966`); weather phase is passed in so overlays can pick
+   rain/snow sheets.
+3. **Target reticles** — "draw reticles before actors" (`Map.cpp:981`):
+   waypoint/destination markers of the selected party go _under_ the sprite
+   stack.
+4. **Wall stencils** are rebuilt (`Map.cpp:983–985`), then **background area
+   animations** — every `AreaAnimation` whose `GetHeight() ==
+   ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
+   Background flag `AreaAnimation.cpp:126`) — are drawn before anything
+   else (`Map.cpp:987`, `1013–1019`). Other area animations do _not_ get a
+   pass here; they join the depth sort below.
+5. **Info-point / container / door / trap outlines** (`Map.cpp:1021`,
+   colors + "traps always take precedence" `GUI/GameControl.cpp:540–556`).
+6. **The interleaved entity loop** (`Map.cpp:1024–1143`): actors, ground
+   piles, area animations, scripted animations (spell VVC cells), projectiles
+   and particles are merged **by height into a single painter pass** by
+   `SelectObject` (`Map.cpp:86–140`):
+   - Actor depth key = **`Pos.y` — the feet row in world pixels**
+     (`Map.cpp:88–92`). _Not_ the searchmap cell row, _not_ the sprite top.
+   - Area animation key = `Pos.y + GetHeight()` (`Map.cpp:95–98`); a positive
+     height (canopy trees, roofs) lets it cover actors standing south of it.
+   - Scripted (spell) animation key = `Pos.y` (`Map.cpp:101–104`); its
+     `XOffset/YOffset/ZOffset` are orientation/height-relative
+     (`ScriptedAnimation.h:110`) — e.g. `ZOffset = -1` puts an effect under
+     an actor, `ZOffset = height` over it (`Scriptable/Actor.cpp:1347`,
+     `2325`), `circleSize*20` for ground-sized glows
+     (`Scriptable/Actions.cpp:7378`), the PST `±9999` twins force a strict
+     under/over pair (`Scriptable/PSTOpcodes.cpp:267–279`).
+   - Projectile / particle key = `GetHeight()` (`Map.cpp:107–118`);
+     projectiles are inserted into the list already sorted by height
+     (`Map.cpp:2473–2480`).
+   - **Ground piles (items) are drawn near the very bottom** — the pick
+     order is "dead actor first, then pile, then lowest key" with the
+     comment "piles should always be drawn last, except if there is a corpse
+     in the way" (`Map.cpp:125–131`): items sit under living actors, and a
+     corpse under the item pile.
+   - Actor iteration: two priority queues — `Priority::RunScripts` (active)
+     and `Priority::Display` (dead/idle, draw-only) (`Map.h:220–226`,
+     `Map.cpp:2438–2463`). Each queue is sorted by `Pos.y` descending
+     (`SortQueues` `Map.cpp:2465–2471`) and walked from its tail — i.e.
+     **ascending y, top of screen first** — Display queue exhausted before
+     active actors (`GetNextActor` `Map.cpp:790–808`; loop setup
+     `Map.cpp:1027–1030`), display-only actors counting as key 0 while their
+     queue runs. Net effect: dead/inert actors are the entity floor, active
+     ones interleave by feet-row with effects and animations.
+7. **Weather particles** after all entities (`Map.cpp:1145–1148`).
+8. **Debug overlays** (searchmap, lightmap, …) (`Map.cpp:1150–1153`) — this
+   is the debug class our HUD dots/markers belong to.
+9. **Fog of war** (`Map.cpp:1155–1170`).
+10. **Overhead text — "This must go AFTER the fog!"** (`Map.cpp:1172–1173`),
+    so speech/HP floats are never buried by fog or sprites; iteration order
+    info points → containers → doors → actors (`DrawOverheadText`
+    `Map.cpp:1182–1199`).
+11. Debug wall polygons, last of all (`Map.cpp:1175–1180`).
+
+## What one actor draw contains (`Actor::Draw`, `Scriptable/Actor.cpp:8670–8848`)
+
+Inside its depth slot, bottom → top:
+
+1. Attached VVC effects with `YOffset < 0` (under the actor — shadows,
+   ground glows) (`Actor.cpp:8714–8719`); world-space VVCs don't live here,
+   they sort in the map loop above.
+2. Selection ground circle / reticle (`Actor.cpp:8721–8729`).
+3. Mirror-image copies behind + motion-blur copies behind
+   (`Actor.cpp:8762–8792`).
+4. **Shadow animation parts** (`Actor.cpp:8794–8796`).
+5. **The actor itself**: `currentStance.anim` parts (body + per-equipment
+   parts such as weapon/shield) drawn in the part z-order for the current
+   orientation (`GetZOrder` `CharAnimations.cpp:1389`, applied
+   `Actor.cpp:8423–8431`) so a weapon flips between behind/in-front of the
+   torso as the actor turns. Draw position is `Pos - viewport.origin`, then
+   `y -= GetElevation()` for flying/offset actors (`Actor.cpp:8761`).
+6. Blur/mirror copies in front, then attached VVC effects with
+   `YOffset ≥ 0` (over the actor) (`Actor.cpp:8818–8850`).
+
+Tints (`Actor.cpp:8687–8707`): translucency, invisibility, blur, per-position
+lighting, global tint.
+
+## How the frame for an actor is picked and ticked
+
+`Map::DrawMap` calls `actor->UpdateDrawingState()` before every draw
+(`Map.cpp:1050`; `Actor.cpp:8568–8602`), which runs `Actor::AdvanceAnimations`
+(`Actor.cpp:8402–8470`) once per displayed frame:
+
+- **Stance** (`GetStance()`, `IE_ANI_*` 0–17, `CharAnimations.h:31–50`) is
+  set by actions: `IE_ANI_WALK` on move (`Scriptable/Movable.cpp:529`), attack
+  slash/backslash/jab per weapon prof (`Actor.cpp:7479`), `IE_ANI_CAST`,
+  `IE_ANI_DAMAGE` (`4119`), `IE_ANI_DIE` (`5667–5668`); idle creatures sit
+  in `IE_ANI_AWAKE` with a random 1-in-25 `IE_ANI_HEAD_TURN` per tick
+  (`HandleActorStance` `Actor.cpp:8852–8868`); `autoSwitchOnEnd` snaps back
+  to `nextStanceID` after one-shot stances (`Actor.cpp:8856–8859`).
+- **ResRef + cycle per (stance, orientation)** via
+  `CharAnimations::GetAnimation` (`CharAnimations.cpp:813`): avatars.2da
+  gives the animation mode for `IE_ANIMATION_ID`; mode-specific suffix code
+  builds the BAM name (`GetAnimResRef` `CharAnimations.cpp:1244–1340`) — in
+  `IE_ANI_ONE_FILE` mode the cycle index is literally
+  `Cycle = one_file[stance] * 16 + Orient` (`CharAnimations.cpp:1281`).
+- **Frame clock**: the first (body) part calls `Animation::NextFrame()`
+  (`Animation.cpp:71–121` — 15 fps default `ANI_DEFAULT_FRAMERATE 15.0f`,
+  `Animation.h:19`; ported literally in `apps/web/sprites.js`), every other
+  part follows with `GetSyncedNextFrame(*first)` (`Animation.cpp:126`);
+  immobile actors hold the last frame (`Actor.cpp:8445–8451`). Clocks are
+  wall-time (`GetMilliseconds`) — animation advances even while scripts are
+  frozen, which is why our host ticks animation clocks on
+  `performance.now()`, not sim ticks.
+
+## Mapping to grb-js (host view, `apps/web/main.js` `draw()`)
+
+| GemRB                          | grb-js                                             |
+| ------------------------------ | -------------------------------------------------- |
+| terrain + wall overlays        | WED/TIS→MOS bitmap (`drawImage`)                   |
+| debug overlays class           | grid dots, `#ents` markers, enemy rings, paths     |
+| entity painter pass by `Pos.y` | `drawSim` phase 1 sprites sorted by `pos.y` asc    |
+| overhead text after fog        | labels + hover HP (`drawSim` phase 3) — top canvas |
+| GUI window layer               | DOM/Preact HUD above the canvas                    |
+
+Known deviations (all deliberate, test-host scope):
+
+- No fog of war, timestop grey/dream sepia tints, or wall stencils yet —
+  the BG2-demo host draws fully-explored areas and has no wall occlusion
+  renderer; when fog lands it goes between entities and text, per step 9–10.
+- Grid dots / destination rings / enemy rings are debug-class: GemRB draws
+  the analogous things only under `DS_*` flags (`Map.cpp:1150–1153`) or as
+  selection circles (`Actor.cpp:8721–8729`); we draw them always-on behind
+  text as a harness affordance.
+- Name labels above every actor are a harness feature (BG2 shows labels only
+  on hover/tab; see the overhead-text spec); anchor is the sprite hotspot
+  (`f.y`), not a fixed offset.
+- Body animation resolution uses the **stance-block heuristic** on BAM cycle
+  blocks (no avatars.2da in the demo) — see decisions.md 2026-11-07 entries.

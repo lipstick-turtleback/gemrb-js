@@ -57,6 +57,26 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(areas.map((a) => a.toLowerCase())).toContain(AR0601.toLowerCase());
 	});
 
+	test("no ?area= boots the rich default area AR0602; view toggles default on", async ({
+		page,
+	}) => {
+		await page.goto("/?game=/game");
+		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		// rule-6 API: grid + per-type highlight filters exist and start on.
+		await expect(page.locator("#gridwrap")).toBeVisible();
+		await expect(page.locator("#grid")).toBeChecked();
+		for (const id of ["portals", "actors", "enemies", "chests", "areas"]) {
+			await expect(page.locator(`#hl-${id}`)).toBeChecked();
+		}
+		// camera-follow only exists once the walk sim owns the camera.
+		await expect(page.locator("#followwrap")).toBeHidden();
+		await page.check("#walk");
+		await expect(page.locator("#followwrap")).toBeVisible();
+		await expect(page.locator("#follow")).toBeChecked();
+	});
+
 	test("walk sim ticks and the moving player repaints the canvas", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
@@ -447,11 +467,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		expect(hover.isActor0).toBe(true);
 		expect(hover.hp).toBe(27); // Air Mephit MEPAIR01
-		// dialog.tlk resolves the CRE long-name strref on hover: the real
-		// name string lands on the actor (cached there, so wandering off
-		// does not race the poll).
+		// dialog.tlk resolves the CRE long-name strref into the host-side
+		// name cache (rule 5: names never mutate sim actors); every scripted
+		// actor's name is preloaded at walk-sim attach, so the label and the
+		// hover read the same WeakMap.
 		await expect
-			.poll(() => page.evaluate(() => window.__grbSim.map.actors[0].longName), {
+			.poll(() => page.evaluate(() => window.__grbView.actorName(window.__grbSim.map.actors[0])), {
 				timeout: 15_000,
 			})
 			.toBe("Air Mephit");

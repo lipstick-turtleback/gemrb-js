@@ -138,7 +138,10 @@ export function serializeAre(input) {
 		w.i16(a.pos.x).i16(a.pos.y).i16(a.destination.x).i16(a.destination.y);
 		w.u32(a.flags).u16(a.spawned);
 		w.u8(a.maybeStar ? a.maybeStar.charCodeAt(0) : 0);
-		w.u8(a.difficultyMargin ?? 0).pad(4); // animation: unused
+		// "actor animation" dword (AREImporter.cpp:1041): GemRB ignores it
+		// ("unused", AREImporter.cpp:1066), but the parser keeps it, so the
+		// writer must echo it for exact round-trips.
+		w.u8(a.difficultyMargin ?? 0).u32(a.animationID ?? 0);
 		w.u32(a.orientation).u32(a.removalTime).u16(a.maxDistance).pad(2);
 		w.u32(a.schedule).u32(a.talkCount);
 		w.resRef(a.dialog);

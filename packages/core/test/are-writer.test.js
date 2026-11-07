@@ -36,6 +36,7 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 				spawned: 1,
 				maybeStar: "!",
 				difficultyMargin: 2,
+				animationID: 1020, // "unused" by GemRB, kept for round-trip fidelity
 				orientation: 45,
 				removalTime: 0,
 				maxDistance: 5,

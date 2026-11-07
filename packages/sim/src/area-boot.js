@@ -194,7 +194,17 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// used by Dialogue()/StartDialogue() and by dialog redirects
 			// (Map::GetScriptableByDialog compares exactly this).
 			actor.dialogResRef = String(cre.dialogResRef ?? "").trim();
+			// CRE header animation ID (cre.js reads it at 0x2c4). GemRB resolves
+			// animId -> body prefix in CharAnimations::AvatarTableLoader
+			// (CharAnimations.cpp:55-96) and picks orientation/frame from it.
+			// The ARE copy of this field is "unused" per AREImporter.cpp:1066,
+			// so the CRE value is authoritative. Hosts read it for sprites;
+			// simulation logic does not.
+			actor.animId = cre.animId;
 		}
+		// ARE-placed actors keep their CRE resref so the host can resolve body
+		// sprites; embedded CRE blobs have none. Presentation aid only.
+		actor.creResRef = entry.embedded ? "" : String(entry.creResRef ?? "").trim();
 
 		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
 			let resRef = entry.scripts[ACTR_SLOTS[slot]];

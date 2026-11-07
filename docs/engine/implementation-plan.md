@@ -37,6 +37,21 @@ camera. Dialog + `#status` stay vanilla DOM until migrated. See
 [`decisions.md`](./decisions.md) for the layering law (pixels vs DOM) and
 the Preact/window decisions. Everything below builds on it.
 
+Landed (round 15): actor sprite rendering + the draw-order law. ARE/CRE
+actors draw their actual body BAMs animated on GemRB's literal
+`Animation::NextFrame` 15 fps clock (`Animation.cpp:71–121`, pinned by
+`apps/web/sprites.test.js`); stance→cycle selection uses a documented
+demo-data heuristic (avatars.2da is absent — see decisions.md). TLK names
+float above sprites from a host-side cache (`__grbView.actorName`). The
+canvas now layers strictly art → grid dots → sprites (painter-sorted by
+feet-row `Pos.y`, matching `Map.cpp:88–92`) → markers → system text, each
+stage error-isolated; new view toggles `#follow #grid #hl-*` are API (rule
+6); default boot area is AR0602. The full upstream pipeline — `Map::DrawMap`
+stack, the interleaved entity sort, `Actor::Draw` internal order, stance/
+animation selection — is mined once and documented in
+[`specs/rendering-order.md`](./specs/rendering-order.md) under new AGENTS
+rule 10 ("dig once").
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

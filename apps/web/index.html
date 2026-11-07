@@ -30,6 +30,13 @@
 			#entswrap { display: flex; align-items: center; gap: 5px; color: var(--dim);
 				cursor: pointer; user-select: none; }
 			#entswrap[hidden] { display: none; }
+			#followwrap, #gridwrap { display: flex; align-items: center; gap: 5px; color: var(--dim);
+				cursor: pointer; user-select: none; }
+			#followwrap[hidden], #gridwrap[hidden] { display: none; }
+			#hlwrap { display: flex; align-items: center; gap: 8px; color: var(--dim); user-select: none; }
+			#hlwrap[hidden] { display: none; }
+			#hlwrap label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+			#hlwrap .hl-title { opacity: 0.6; }
 			#status { color: var(--dim); margin-left: auto; white-space: nowrap; overflow: hidden;
 				text-overflow: ellipsis; }
 			#status.error { color: #e05d44; }
@@ -105,6 +112,20 @@
 			<label id="walkwrap" hidden
 				><input type="checkbox" id="walk" /> walk sim</label
 			>
+			<label id="followwrap" hidden
+				><input type="checkbox" id="follow" checked /> follow PC</label
+			>
+			<label id="gridwrap" hidden
+				><input type="checkbox" id="grid" checked /> grid dots</label
+			>
+			<span id="hlwrap" hidden
+				><span class="hl-title">highlight:</span>
+				<label><input type="checkbox" id="hl-portals" checked /> portals</label>
+				<label><input type="checkbox" id="hl-actors" checked /> actors</label>
+				<label><input type="checkbox" id="hl-enemies" checked /> enemies</label>
+				<label><input type="checkbox" id="hl-chests" checked /> chests</label>
+				<label><input type="checkbox" id="hl-areas" checked /> areas</label>
+			</span>
 			<span id="status">Pick a game root (folder containing chitin.key).</span>
 		</header>
 		<div id="stage">

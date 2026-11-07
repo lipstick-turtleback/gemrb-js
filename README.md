@@ -26,6 +26,16 @@ mouse-resizable by edge handles, with per-window geometry persisted. Script
 `DisplayString*` actions route by GemRB's `DS_*` flags; `Scriptable.overHead`
 is engine state projected through the camera transform to DOM bubbles.
 
+Recent (viewer): ARE/CRE actors draw their real body BAMs — animated at
+GemRB's 15 fps `Animation::NextFrame` clock (ported literally, pinned by
+tests) with idle/walk stance-block cycles per compass orientation — with TLK
+long-name labels above each sprite. Canvas z-order law: art → debug grid
+dots → sprites (painter-sorted by feet-row `Pos.y`, like GemRB) → markers →
+system text; HUD DOM above all. New view toggles (`#follow` free-scroll,
+`#grid` passable-cell dots with room-scale fade, `#hl-*` per-type highlight
+filters); default boot area is AR0602. The full upstream draw/z-order stack
+is documented in [`docs/engine/specs/rendering-order.md`](docs/engine/specs/rendering-order.md).
+
 See [`docs/engine/decisions.md`](docs/engine/decisions.md) for the dated log
 of design decisions and [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) §0
 for the current position in the execution order.
