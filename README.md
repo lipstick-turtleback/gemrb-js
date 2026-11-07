@@ -4,6 +4,25 @@ A pure-JavaScript reimplementation of the [GemRB](https://gemrb.org) Infinity En
 runtime, capable of loading and playing original Baldur's Gate II data files
 (starting with GemRB's own redistributable `demo/` game) without converting them.
 
+## Why this exists — preservation
+
+Games like Baldur's Gate II are legendary, but the *software that runs them*
+is mortal: 25-year-old executables rot on modern operating systems, 32-bit
+support quietly disappears, old DRM dies with its activation servers, and
+native builds get abandoned one platform at a time. The game *content*, in
+contrast, is immortal — the original data files (`chitin.key`, the `data/`
+BIF archives, `dialog.tlk`, every sprite and script) are platform-independent
+bytes that read exactly the same in 2001 and in 2031.
+
+So this project reimplements the **engine**, not the game, and loads the
+original data untouched. The goal: anyone, on any device with a browser or
+Node.js, points the engine at their **original, unmodified game files** and
+plays — no conversion, no patches, no platform-specific binaries, nothing to
+re-buy or lose when a store closes. Only the platform-independent original
+data is needed for the nostalgia to work. Classic gems keep running on modern
+hardware, indefinitely; we can show our kids — and theirs — what they missed,
+and just press Play.
+
 See [`AGENTS.md`](AGENTS.md) for the working rules (parity law, verify chain,
 rendering-layer split, links), and `_plan_/plan.md` for the full architecture
 specification. This README tracks what is actually built.

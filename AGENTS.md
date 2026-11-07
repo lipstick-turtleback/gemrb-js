@@ -14,6 +14,13 @@ with one shared engine core. GemRB (C++) is the **behavioral oracle** — we
 port behavior and structure, not code lines. The web build is the primary
 surface today; the end state is an engine portable to other hosts.
 
+The intent is **preservation**: original game data files are platform-agnostic
+and will outlive every executable, while engine binaries rot. Reimplementing
+the engine once, portably, means these legendary games run on any platform
+without problems for the foreseeable future — needing nothing but the
+player's original data files. (Full mission statement: README "Why this
+exists".)
+
 - Upstream reference checkout: `_blobs_/gemrb-master` — read-only, never
   edited, never shipped. Cite it as paths relative to its `gemrb/` dir
   (e.g. `core/Scriptable/Scriptable.cpp:187`).
