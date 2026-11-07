@@ -488,6 +488,19 @@ function drawSim(ctx) {
 			ctx.stroke();
 		}
 	}
+	// ARE exits (GemRB Map::entrances): hollow cyan diamonds. Destinations
+	// need WED area-link polygons — ported once their layout is mirrored.
+	ctx.strokeStyle = "#4dd2ff";
+	ctx.lineWidth = 1.5 * k;
+	for (const e of sim.map.entrances) {
+		ctx.beginPath();
+		ctx.moveTo(e.pos.x, e.pos.y - 8 * k);
+		ctx.lineTo(e.pos.x + 8 * k, e.pos.y);
+		ctx.lineTo(e.pos.x, e.pos.y + 8 * k);
+		ctx.lineTo(e.pos.x - 8 * k, e.pos.y);
+		ctx.closePath();
+		ctx.stroke();
+	}
 	ctx.restore();
 }
 

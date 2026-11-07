@@ -30,6 +30,12 @@ export class AreaMap {
 		/** @type {{ flags?: number }[]} spawn points (phase 10 rest/spawn work). */
 		this.spawnPoints = [];
 		/**
+		 * ARE Entrance records { name, pos, face } (GemRB Map::entrances).
+		 * Destination lookup still needs WED area-link polygons, whose
+		 * polygon-type layout is not in the local IESDP mirror yet.
+		 */
+		this.entrances = [];
+		/**
 		 * Actor scheduling partition — returns "run" (scripts + movement),
 		 * "display" (animation only; GemRB: visible-but-unexplored or
 		 * off-screen neutral), or "ignore". Hook so hosts can wire real

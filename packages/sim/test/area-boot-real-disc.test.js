@@ -52,6 +52,15 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	const withScripts = map.actors.filter((a) => a.scripts.some(Boolean));
 	assert.ok(withScripts.length > 0);
 
+	// ARE exits are mounted on the map (GemRB Map::entrances): AR0601 has
+	// exactly one, "Exit0602", and the area it names really is on the disc.
+	assert.equal(map.entrances.length, 1);
+	const [exit] = map.entrances;
+	assert.equal(exit.name, "Exit0602");
+	assert.ok(Number.isFinite(exit.pos.x) && Number.isFinite(exit.pos.y));
+	const destBytes = await scheduler.getBytes("AR0602", TYPE_BY_EXT.are);
+	assert.ok(destBytes.length > 0, "exit destination area missing from the disc");
+
 	// The script scheduler never saw these BCS blocks before; a full parse
 	// + 64 world ticks (stagger + action queue) must stay deterministic and
 	// exception-free with the demo's own opcode bindings.

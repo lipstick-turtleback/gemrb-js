@@ -79,6 +79,11 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// worldTick() (UpdateScripts → DoStepForActor) to tick its actors.
 	game.addMap(map);
 
+	// ARE exits ride on the map (GemRB AddEntranceToMap); destinations get
+	// resolved once WED area-link polygons are ported.
+	for (const e of entities.entrances ?? []) map.entrances.push({ name: e.name, pos: e.pos, face: e.face });
+	log(`entrances: ${map.entrances.length}`);
+
 	let scripted = 0;
 	for (const entry of entities.actors) {
 		// ARE embeds the CRE unless AF_CRE_NOT_LOADED; otherwise fetch by resRef.
