@@ -22,10 +22,12 @@ import {
 	buildScriptRegistry,
 	createDlgLoader,
 	createTableLoader,
+	evaluateTrigger,
 	Game,
 	JOURNAL_SECTION_UNSOLVED,
 	openDialog,
 	Scriptable,
+	TRIGGER_WASINDIALOG,
 	TYPE,
 } from "@grb/sim";
 
@@ -165,8 +167,32 @@ test("openDialog runs FindFirstState and displays the opening line", async () =>
 		displays.map((d) => [d.kind, d.strref, d.category]),
 		[["speaker", 100, 4]],
 	);
-	assert.equal(target.lastTalker, game.party[0]);
-	assert.equal(game.party[0].lastTalker, target);
+	// objects.LastTalker holds globalIds (DialogHandler.cpp:80–81).
+	assert.equal(target.lastTalker, game.party[0].globalId);
+	assert.equal(game.party[0].lastTalker, target.globalId);
+});
+
+test("end() runs LeftDialog for both sides (DialogHandler.cpp:148–151)", async () => {
+	const { game, target } = makeGame();
+	const pc = game.party[0];
+	const session = await openDialog({ game, speaker: pc, target, dialogRef: "testdlg" });
+	assert.ok(session);
+	session.end();
+	// Scriptable::LeftDialog (Scriptable.cpp:577–580) stores the event;
+	// addTrigger also forces the script pass that will read it.
+	for (const actor of [pc, target]) {
+		assert.deepEqual(
+			actor.triggers.at(-1),
+			{ id: TRIGGER_WASINDIALOG, param1: 0, param2: 0 },
+			`${actor.scriptName} stored trigger_wasindialog`,
+		);
+	}
+	// The WasInDialog handler (Triggers.cpp:849) reads the stored entry back
+	// until a fired pass clears it (Scriptable.cpp:361).
+	const wasInDialog = { id: -1, name: "wasindialog" };
+	assert.equal(evaluateTrigger(wasInDialog, pc, game), 1);
+	pc.clearTriggers();
+	assert.equal(evaluateTrigger(wasInDialog, pc, game), 0);
 });
 
 test("options() filters by trigger condition and resolves TLK text", async () => {

@@ -11,6 +11,12 @@ export const STAGGER_TICKS = 16;
 /** Extra evaluation window after a trigger fires (Scriptable.cpp:265). */
 export const TRIGGER_COUNTDOWN = 5;
 
+/** LeftDialog event id (Scriptable.h:178 trigger_wasindialog = 0xa5). The
+ * trigger is marked `// pst` there and the BG2 demo KEY's TRIGGER.ids does
+ * not list WasInDialog, so BG2 scripts never bind it — but GemRB still
+ * stores the entry for both dialog parties (DialogHandler.cpp:148–151). */
+export const TRIGGER_WASINDIALOG = 0xa5;
+
 /** Idle scriptables force-evaluate above this many idle ticks (Scriptable.cpp:211). */
 export const IDLE_TICKS_THRESHOLD = 15;
 

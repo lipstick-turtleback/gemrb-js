@@ -472,6 +472,16 @@ export class DialogSession {
 
 	/** EndDialog port: clear state and detach from the world. */
 	end() {
+		// Scriptable-visible half of DialogHandler::EndDialog
+		// (DialogHandler.cpp:131–172): both sides call LeftDialog(), storing
+		// trigger_wasindialog for their next forced script pass
+		// (DialogHandler.cpp:148–151). The rest of EndDialog is GemRB host
+		// state we do not model here: dialog-flag clear (SetDialogueFlags(0,
+		// SET) — our world derives the freeze from activeDialog === null),
+		// originalTargetID, TextArea teardown, and the selection-circle
+		// refresh (the renderer reads activeDialog directly).
+		this.speaker?.leftDialog?.();
+		this.target?.leftDialog?.();
 		this.stateIndex = null;
 		this.validTransitions = [];
 		if (this.game.activeDialog === this) this.game.activeDialog = null;
@@ -502,9 +512,10 @@ import { evaluateCondition } from "./script-runner.js";
 const evaluate = (cond, owner, world) => evaluateCondition(cond, owner, world);
 
 /**
- * Dialog::InitDialog port (Dialog.cpp:51–100): load the .dlg, cross-set
- * LastTalker, and pick the opening state via FindFirstState unless an
- * `initialState` is given (external dialog links). An empty/"*" dialogRef
+ * Dialog::InitDialog + DialogHandler::StartDialog port (Dialog.cpp:51–100,
+ * DialogHandler.cpp:55–128): load the .dlg, cross-set LastTalker, and pick
+ * the opening state via FindFirstState unless an `initialState` is given
+ * (external dialog links). An empty/"*" dialogRef
  * falls back to the target's CRE dialog field — GemRB does that lookup in
  * the callers (e.g. GameScript::StartDialogue), we absorb it here.
  * @returns {Promise<DialogSession|null>}
@@ -527,9 +538,12 @@ export async function openDialog({ game, speaker, target, dialogRef = "", initia
 
 	const session = new DialogSession({ game, speaker, target, resRef, dlg });
 
-	// LastTalker cross-set (InitDialog :75-77): each side remembers the other.
-	if (speaker) speaker.lastTalker = target;
-	target.lastTalker = speaker ?? null;
+	// LastTalker cross-set (DialogHandler.cpp:77–82, inside StartDialog):
+	// each side remembers the other's *globalId* (objects.LastTalker feeds
+	// the LastTalkedToBy object selector, Objects.cpp:424–437). GemRB only
+	// does it for actor targets, which every dialog here has.
+	if (speaker) speaker.lastTalker = target.globalId;
+	target.lastTalker = speaker?.globalId ?? 0;
 
 	const stateIndex =
 		initialState !== undefined && initialState < dlg.states.length

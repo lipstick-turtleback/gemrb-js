@@ -12,7 +12,7 @@
 // evaluate false, like GemRB's "trigger not found" path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { IF_REALLYDIED } from "./constants.js";
+import { IF_REALLYDIED, TRIGGER_WASINDIALOG } from "./constants.js";
 
 /**
  * @param {{ triggersByName: Map<string, fn>, triggersById: Map<number, fn> }} registry
@@ -172,6 +172,16 @@ export function registerCoreTriggers(registry) {
 			(t) => t.id === trigger.id && (!obj || obj.globalId === t.param1),
 		);
 	});
+	// Triggers.cpp:849 WasInDialog() → MatchTrigger(trigger_wasindialog):
+	// true while the entry stored by Scriptable::LeftDialog survives; both
+	// conversation participants get one at EndDialog (DialogHandler.cpp:148–151).
+	// GemRB matches the fixed enum (Scriptable.h:178, 0xa5 `// pst`), and the
+	// BG2 demo KEY's TRIGGER.ids verified here has no WasInDialog row — BG2
+	// scripts cannot bind this id, so only text-compiled scripts (and a future
+	// PST install) ever evaluate it.
+	registerTrigger(registry, "WasInDialog", ({ owner }) =>
+		owner.triggers?.some?.((t) => t.id === TRIGGER_WASINDIALOG) ? 1 : 0,
+	);
 	registerTrigger(registry, "Entered", ({ trigger, owner, world }) => {
 		const actor = world.resolveObject(trigger.object, owner);
 		return (

@@ -212,16 +212,19 @@ export class Game extends Scriptable {
 				return subject?.lastAttacker ?? null;
 			}
 			// Disc OBJECT.ids (dumped from the demo KEY): 16 = LastHelp,
-			// 20 = LastHeardBy. Objects.cpp:231/:247: resolve the actor
-			// recorded in the subject's objects.LastHelp/LastHeard (a
-			// globalId written by Map::Shout, Map.cpp:1636/1639) through
-			// the subject's current area; an empty record (0) or an
-			// off-area subject resolves to Nothing (null).
+			// 19 = LastTalkedToBy, 20 = LastHeardBy. Objects.cpp:231/:424/
+			// :247: resolve the actor recorded in the subject's
+			// objects.LastHelp/LastTalker/LastHeard (a globalId written by
+			// Map::Shout, Map.cpp:1636/1639, and DialogHandler::StartDialog,
+			// DialogHandler.cpp:80–81) through the subject's current area; an
+			// empty record (0) or an off-area subject resolves to Nothing.
 			case 16: // LastHelp
+			case 19: // LastTalkedToBy
 			case 20: {
 				// LastHeardBy
 				const subject = subjectOf() ?? owner;
-				const lastId = id === 16 ? subject?.lastHelp : subject?.lastHeard;
+				const lastId =
+					id === 16 ? subject?.lastHelp : id === 19 ? subject?.lastTalker : subject?.lastHeard;
 				if (!lastId) return null;
 				const area = subject?.map ?? this.#mapOfActor(subject);
 				return area?.actors.find((a) => a.globalId === lastId) ?? null;

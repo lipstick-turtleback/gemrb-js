@@ -60,7 +60,7 @@ test("resolveObject maps OBJECT.ids selectors incl. group fallbacks", () => {
 	assert.equal(game.resolveObject(obj(47), npc1), null);
 });
 
-test("LastHeardBy/LastHelp resolve the recorded globalId through the area", () => {
+test("LastHeardBy/LastHelp/LastTalkedToBy resolve recorded globalIds through the area", () => {
 	const game = newGame();
 	const map = new AreaMap({ id: "ARTEST" });
 	game.addMap(map);
@@ -76,6 +76,13 @@ test("LastHeardBy/LastHelp resolve the recorded globalId through the area", () =
 	listener.lastHelp = shouter.globalId;
 	assert.equal(game.resolveObject(obj(20), listener), shouter);
 	assert.equal(game.resolveObject(obj(16), listener), shouter);
+	// DialogHandler::StartDialog records objects.LastTalker the same way
+	// (DialogHandler.cpp:80–81); OBJECT.ids 19 = LastTalkedToBy, verified
+	// against the demo KEY.
+	listener.lastTalker = shouter.globalId;
+	assert.equal(game.resolveObject(obj(19), listener), shouter);
+	listener.lastTalker = 0;
+	assert.equal(game.resolveObject(obj(19), listener), null);
 	// A dangling id (actor left the area) misses the lookup → Nothing.
 	listener.lastHeard = 9999;
 	assert.equal(game.resolveObject(obj(20), listener), null);

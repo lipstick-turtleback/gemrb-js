@@ -14,6 +14,7 @@ import {
 	MAX_SCRIPTS,
 	STAGGER_TICKS,
 	TRIGGER_COUNTDOWN,
+	TRIGGER_WASINDIALOG,
 	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
@@ -165,6 +166,16 @@ export class Scriptable {
 	 * script pass (Scriptable.cpp:361 `if (changed) ClearTriggers()`). */
 	clearTriggers() {
 		this.triggers.length = 0;
+	}
+
+	/**
+	 * Scriptable::LeftDialog port (Scriptable.cpp:577–580): store
+	 * trigger_wasindialog so the actor's scripts can react with WasInDialog()
+	 * on the pass this event forces; DialogHandler::EndDialog runs it for both
+	 * conversation participants (DialogHandler.cpp:148–151).
+	 */
+	leftDialog() {
+		this.addTrigger(TRIGGER_WASINDIALOG);
 	}
 
 	/**

@@ -15,6 +15,7 @@ export {
 	STATE_CANTMOVE,
 	STATE_HELPLESS,
 	TRIGGER_COUNTDOWN,
+	TRIGGER_WASINDIALOG,
 	TYPE,
 } from "./constants.js";
 export { describeActor } from "./debug-label.js";
