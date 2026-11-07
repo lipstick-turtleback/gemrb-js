@@ -636,7 +636,9 @@ view.addEventListener("mousemove", (e) => {
 	if (!sim) return;
 	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
-	if (best?.longName === undefined && game?.tlk) {
+	// Note: best?.longName === undefined is ALSO true when nothing was
+	// picked (best === null) — guard best itself before caching into it.
+	if (best && best.longName === undefined && game?.tlk) {
 		const a = best;
 		a.longName = null; // cache the miss too — resolve each actor once
 		if (a.longNameStrRef !== undefined) {
