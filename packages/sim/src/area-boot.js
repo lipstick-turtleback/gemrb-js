@@ -88,7 +88,20 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// Rest of the area data mounts on the map like GemRB's AddMap. Ground
 	// items (entities.items) stay unmounted: GemRB turns them into ITEM
 	// actors, which needs the object-type machinery first.
-	for (const ip of entities.infoPoints ?? []) map.infoPoints.push(ip);
+	for (const ip of entities.infoPoints ?? []) {
+		map.infoPoints.push(ip);
+		// Type 2 = travel region (are_v1 "V1.0 Regions"): destination area
+		// at 0x38, destination entrance name at 0x40 — the documented,
+		// open-area way to change maps (AR0601's Tran0602 → AR0602).
+		if (ip.type === 2 && !ip.bogus && ip.polygon?.length >= 3 && ip.destination) {
+			map.travelRegions.push({
+				name: ip.name.trim(),
+				dest: ip.destination.trim(),
+				entrance: ip.entrance.trim(),
+				polygon: ip.polygon,
+			});
+		}
+	}
 	for (const c of entities.containers ?? []) map.containers.push(c);
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);
 	log(

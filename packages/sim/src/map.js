@@ -30,11 +30,16 @@ export class AreaMap {
 		/** @type {{ flags?: number }[]} spawn points (phase 10 rest/spawn work). */
 		this.spawnPoints = [];
 		/**
-		 * ARE Entrance records { name, pos, face } (GemRB Map::entrances).
-		 * Destination lookup still needs WED area-link polygons, whose
-		 * polygon-type layout is not in the local IESDP mirror yet.
+		 * ARE Entrance records { name, pos, face } (GemRB Map::entrances) —
+		 * where the party materializes when a travel region names this area.
 		 */
 		this.entrances = [];
+		/**
+		 * ARE travel regions (infoPoints type 2, GemRB AreaImporter):
+		 * { name, dest, entrance, polygon: {x,y}[] }. Stepping inside one
+		 * transfers the actor to `dest`, at its entrance named `entrance`.
+		 */
+		this.travelRegions = [];
 		/**
 		 * Actor scheduling partition — returns "run" (scripts + movement),
 		 * "display" (animation only; GemRB: visible-but-unexplored or
@@ -43,6 +48,32 @@ export class AreaMap {
 		 * @type {(actor: Scriptable) => "run" | "display" | "ignore"}
 		 */
 		this.runModeFor = () => "run";
+	}
+
+	/**
+	 * Which travel region (if any) contains this world point. GemRB checks
+	 * travel regions against the moving actor each tick; the host performs
+	 * the actual area swap (loading ARE/WED/TIS is I/O, above the sim).
+	 * Ray-casting point-in-polygon, standard even-odd rule.
+	 * @param {{ x: number, y: number }} pos
+	 * @returns {{ name: string, dest: string, entrance: string } | null}
+	 */
+	findTravelTarget(pos) {
+		for (const t of this.travelRegions) {
+			let inside = false;
+			for (let i = 0, j = t.polygon.length - 1; i < t.polygon.length; j = i++) {
+				const a = t.polygon[i];
+				const b = t.polygon[j];
+				if (
+					a.y > pos.y !== b.y > pos.y &&
+					pos.x < ((b.x - a.x) * (pos.y - a.y)) / (b.y - a.y) + a.x
+				) {
+					inside = !inside;
+				}
+			}
+			if (inside) return t;
+		}
+		return null;
 	}
 
 	/** Actors must be added through the game so GlobalID order is global. */

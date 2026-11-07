@@ -71,6 +71,23 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	const destBytes = await scheduler.getBytes("AR0602", TYPE_BY_EXT.are);
 	assert.ok(destBytes.length > 0, "exit destination area missing from the disc");
 
+	// ARE travel region (Regions type 2, destination at 0x38, destination
+	// entrance name at 0x40): Tran0602 sends the party to AR0602's
+	// entrance "Exit0601". Stepping into it must answer AR0602; the PC
+	// spawn (936,786) and the entrance itself must be outside (no ping-pong).
+	assert.equal(map.travelRegions.length, 1);
+	const [travel] = map.travelRegions;
+	assert.equal(travel.name, "Tran0602");
+	assert.equal(travel.dest, "AR0602");
+	assert.equal(travel.entrance, "Exit0601");
+	assert.ok(map.findTravelTarget({ x: 2370, y: 1801 }), "region interior misses");
+	assert.equal(map.findTravelTarget({ x: 936, y: 786 }), null, "PC spawn inside a travel region");
+	assert.equal(
+		map.findTravelTarget({ x: 2236, y: 1693 }),
+		null,
+		"destination inside a travel region",
+	);
+
 	// The rest of the ARE entity sections mount on the map: AR0601 ships
 	// one container and six info points, zero spawn points.
 	assert.equal(map.containers.length, 1);

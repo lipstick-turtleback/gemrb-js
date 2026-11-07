@@ -211,4 +211,63 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			})
 			.toBe("Air Mephit");
 	});
+
+	test("crossing an ARE travel region loads the destination area", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 30_000 });
+		// Teleport onto a point known to be inside Tran0602 (5-vertex travel
+		// region, destination AR0602/entrance Exit0601 — area-boot-real-disc
+		// pins both); the frame loop's findTravelTarget drives the swap.
+		await page.evaluate(() => {
+			const pc = window.__grbSim.pc;
+			pc.pos = { x: 2370, y: 1801 };
+			pc.oldPos = { ...pc.pos };
+		});
+		await expect
+			.poll(() => page.locator("#areas").inputValue(), { timeout: 90_000 })
+			.toBe("AR0602");
+		// Re-entry lands on the destination ARE entrance: Exit0601 @ (1993,316)
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() => ({ x: window.__grbSim?.pc?.pos.x, y: window.__grbSim?.pc?.pos.y })),
+				{
+					timeout: 90_000,
+				},
+			)
+			.toEqual({ x: 1993, y: 316 });
+
+		// Hop back: AR0602's Tran0601 names AR0601's entrance "Exit0602",
+		// so the party must materialize at (2236,1693), not (1993,316).
+		// Poll the teleport until the new sim has booted its scripted actors.
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() => {
+						const sim = window.__grbSim;
+						if (!sim?.pc) return false;
+						sim.pc.pos = { x: 1968, y: 255 };
+						sim.pc.oldPos = { ...sim.pc.pos };
+						return true;
+					}),
+				{ timeout: 30_000 },
+			)
+			.toBe(true);
+		await expect
+			.poll(() => page.locator("#areas").inputValue(), { timeout: 90_000 })
+			.toBe("AR0601");
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() => ({ x: window.__grbSim?.pc?.pos.x, y: window.__grbSim?.pc?.pos.y })),
+				{
+					timeout: 90_000,
+				},
+			)
+			.toEqual({ x: 2236, y: 1693 });
+	});
 });

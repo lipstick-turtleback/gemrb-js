@@ -144,7 +144,7 @@ if (bootParams.has("game")) {
 
 areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value));
 
-async function loadArea(name) {
+async function loadArea(name, enterVia) {
 	if (!game) return;
 	stopSim();
 	// Sync the dropdown for ?area= auto-loads; bootArea reads areasEl.value.
@@ -167,7 +167,7 @@ async function loadArea(name) {
 				(area.searchmap ? " · walk sim available" : ""),
 		);
 		fit();
-		if (el("walk").checked) startSim();
+		if (el("walk").checked) startSim(enterVia);
 	} catch (err) {
 		status(`${name}: ${err.message}`, true);
 	}
@@ -335,7 +335,9 @@ let simGen = 0; // invalidates in-flight async boots when the toggle flips
  * }} Sim
  */
 
-async function startSim() {
+/** @param {string} [enterVia] ARE entrance name to materialize at
+ *  (travel-region transition); defaults to the click-walk spawn. */
+async function startSim(enterVia) {
 	stopSim();
 	const gen = ++simGen;
 	const sr = areaData?.searchmap;
@@ -378,8 +380,14 @@ async function startSim() {
 	// the scripted world (sprite anims + a real party member land later).
 	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
 	pc.isPC = true;
-	pc.pos = spawnPixel(grid, { actors: map.actors });
+	// Traveling in lands on the ARE entrance the previous area named
+	// (GemRB's TriggerEntrance placement); unknown name → first entrance.
+	const enterAt = enterVia
+		? (map.entrances.find((e) => e.name === enterVia) ?? map.entrances[0])
+		: null;
+	pc.pos = enterAt ? { ...enterAt.pos } : spawnPixel(grid, { actors: map.actors });
 	pc.oldPos = { ...pc.pos };
+	if (enterAt) pc.facing = enterAt.face;
 	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
 	pc.circleSize = 1;
 	// Synthetic demo HP only — the real party member's stats arrive with
@@ -410,6 +418,13 @@ async function startSim() {
 		const dx = sim.pc.pos.x - bx;
 		const dy = sim.pc.pos.y - by;
 		if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
+		// ARE travel region (are_v1 Regions type 2): the destination area's
+		// ARE/WED load is host-side I/O; the sim only detects the crossing.
+		const travel = sim.map.findTravelTarget(sim.pc.pos);
+		if (travel) {
+			void loadArea(travel.dest, travel.entrance || undefined);
+			return;
+		}
 		followCamera(n);
 		draw();
 	});
