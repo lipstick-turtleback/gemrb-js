@@ -26,15 +26,16 @@ import {
 	bootArea,
 	buildScriptRegistry,
 	createRng,
+	DS_NONAME,
 	Game,
-	JOURNAL_SECTION_SOLVED,
-	JOURNAL_SECTION_UNSOLVED,
 	Movable,
 	openDialog,
 	Scriptable,
 	Searchmap,
 	TYPE,
 } from "@grb/sim";
+import { mountUI } from "./ui/overlays.jsx";
+import { journal, popups, pushMessage } from "./ui/store.js";
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("status");
@@ -44,6 +45,53 @@ const ctx = view.getContext("2d", { alpha: false });
 
 /** @type {any} */
 let game = null; // { scheduler, areas: string[] }
+
+// ── Preact overlay helpers ─────────────────────────────────────────────────
+// The host resolves TLK text before it reaches the stores: sim state stays
+// numeric, stores hold view-ready strings (AGENTS.md model/view rule).
+let msgSeq = 0;
+const tlkCache = new Map();
+/** @returns {Promise<string|null>} */
+async function tlkStr(strref) {
+	if (tlkCache.has(strref)) return tlkCache.get(strref);
+	const tlk = game?.tlk;
+	const s = tlk ? (await tlk.getString(strref)) || null : null;
+	tlkCache.set(strref, s);
+	return s;
+}
+
+// OverHeadText lifetime: 6 s on screen, last 2.56 s fading out
+// (OverHeadText.cpp:134–159, reproduced in ms for the 10 Hz sim clock).
+const OVERHEAD_LIFE_MS = 6000;
+function pushPopups() {
+	if (!sim) {
+		if (popups.get().length) popups.set([]);
+		return;
+	}
+	const items = [];
+	const now = sim.game.gameTime;
+	for (const a of sim.map.actors) {
+		const oh = a.overHead;
+		if (!oh) continue;
+		const ageMs = (now - oh.since) * 100;
+		if (ageMs < 0 || ageMs >= OVERHEAD_LIFE_MS) continue;
+		const text = oh.text ?? tlkCache.get(oh.strref) ?? null;
+		if (text == null) {
+			if (oh.strref >= 0 && game?.tlk) void tlkStr(oh.strref); // warm cache
+			continue;
+		}
+		const t = (OVERHEAD_LIFE_MS - ageMs) / 10; // OverHeadText.cpp fade ramp
+		items.push({
+			key: a.globalId,
+			sx: a.pos.x * camera.scale + camera.tx,
+			sy: a.pos.y * camera.scale + camera.ty - 24, // float above the sprite
+			alpha: t < 256 ? (255 - t) / 255 : 1,
+			text,
+		});
+	}
+	popups.set(items);
+}
+mountUI(el("ui"));
 /** @type {ImageBitmap|null} */
 let bitmap = null;
 /** @type {Awaited<ReturnType<typeof composeAreaView>>["entities"]|null} */
@@ -113,6 +161,7 @@ async function boot(filesystem, label, autoArea) {
 			/* no game strings in this install */
 		}
 		game = { scheduler, areas: renderable, tlk };
+		tlkCache.clear(); // new game root → strrefs mean different things
 		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
 		el("fit").disabled = false;
@@ -223,6 +272,7 @@ function followCamera(ticks) {
 }
 
 function draw() {
+	pushPopups(); // world-space text popups track the camera each frame
 	const dpr = window.devicePixelRatio || 1;
 	const rect = view.getBoundingClientRect();
 	if (
@@ -436,18 +486,23 @@ async function startSim(enterVia) {
 			: "display"; // animate, but no scripts/movement (BG2 off-screen idle)
 	};
 	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0, paused: false };
-	// Script DisplayString() messages land on the status line. GemRB routes
-	// them to the chat window by category; the browser host has the TLK, so
-	// it resolves the strref here while the sim keeps it numeric.
-	g.onDisplayString = ({ strref, category, text, kind }) => {
-		// Speaker lines are painted by the dialog panel itself (renderDialog
-		// is the single source of truth there); journal/party/dialog chatter
-		// from DisplayString() still lands on the status line.
+	// Script DisplayString() messages route by their DS_* flags (the
+	// displayStringCore port of GSUtils.cpp:468–521 passes them verbatim):
+	// speaker lines are painted by the dialog panel (renderDialog is the
+	// single source of truth there), everything else goes to the message
+	// window. The browser host owns the TLK, so strrefs are resolved here
+	// while the sim keeps them numeric.
+	g.onDisplayString = ({ owner, strref, text, kind, flags }) => {
 		if (kind === "speaker") return;
-		if (text) return status(`💬 ${text}`);
-		const tlk = game?.tlk;
-		if (!tlk) return;
-		tlk.getString(strref).then((s) => s && status(`💬 ${s}${category === 1 ? " (combat)" : ""}`));
+		// GemRB's message window draws the sender ("Name:" in palette16[4])
+		// unless DS_NONAME (DisplayMessage.cpp) — same rule via longNameStrRef.
+		let name = null;
+		if ((flags & DS_NONAME) === 0 && owner?.longNameStrRef !== undefined) {
+			name = tlkStr(owner.longNameStrRef); // cached or null for now
+		}
+		const push = (t) => t && pushMessage({ key: ++msgSeq, name, text: t });
+		if (text) return push(text);
+		if (strref >= 0) tlkStr(strref).then(push);
 	};
 	window.__grbSim = sim; // e2e hook
 	window.__grbCamera = camera;
@@ -690,9 +745,7 @@ function orderAttack(target) {
 const dlgEl = el("dlg");
 const dlgTextEl = el("dlg-text");
 const dlgOptsEl = el("dlg-opts");
-const journalEl = el("journal");
 let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
-let journalOpen = false;
 
 async function renderDialog() {
 	const session = sim?.game.activeDialog ?? null;
@@ -742,7 +795,7 @@ async function chooseDialogOption(slot) {
 	// renderDialog shows the new state, a redirect's fresh session (the
 	// activeDialog was swapped inside chooseOption), or closes the panel.
 	await renderDialog();
-	if (journalOpen) void renderJournal(); // journal options record mid-talk
+	if (journal.get().open) void refreshJournal(); // journal options record mid-talk
 }
 
 async function startTalk() {
@@ -768,52 +821,31 @@ function closeDialog() {
 	dlgEl.hidden = true;
 }
 
-// Journal overlay: Game.journal (the AddJournalEntry port) laid out in
-// GemRB's BG2 section split — quests (Unsolved), completed (Solved), the
-// rest as personal notes (Main/User/UserBit). GemRB's window also filters
-// by chapter and shows quest-group headers; entry text + day are the v1.
-async function renderJournal() {
-	const game = sim?.game;
-	journalEl.replaceChildren();
-	if (!game) return;
-	const tlk = game.tlk;
-	const resolve = async (s) => {
-		const t = tlk ? await tlk.getString(s) : null;
-		// GemRB prints nothing on a TLK miss; the strref keeps it debuggable.
-		return t || `(${s})`;
-	};
-	const sections = [
-		["quests", (e) => e.section === JOURNAL_SECTION_UNSOLVED],
-		["completed quests", (e) => e.section === JOURNAL_SECTION_SOLVED],
-		[
-			"personal",
-			(e) => e.section !== JOURNAL_SECTION_UNSOLVED && e.section !== JOURNAL_SECTION_SOLVED,
-		],
-	];
-	for (const [title, sel] of sections) {
-		const entries = game.journal.filter(sel);
-		if (!entries.length) continue;
-		const h = document.createElement("h3");
-		h.textContent = title;
-		journalEl.append(h);
-		for (const e of entries) {
-			const p = document.createElement("p");
-			p.textContent = `day ${Math.floor(e.gameTime / 86400) + 1}: ${await resolve(e.strRef)}`;
-			journalEl.append(p);
+// Journal window: Game.journal (the AddJournalEntry port) pushed through the
+// journal store; JournalWindow (ui/overlays.jsx) lays it out in GemRB's BG2
+// section split — quests (Unsolved), completed (Solved), the rest as personal
+// notes (Main/User/UserBit). GemRB's window also filters by chapter and shows
+// quest-group headers; entry text + day are the v1.
+async function refreshJournal() {
+	const g = sim?.game;
+	const open = journal.get().open;
+	const entries = [];
+	if (g) {
+		for (const e of g.journal) {
+			entries.push({
+				section: e.section,
+				day: Math.floor(e.gameTime / 86400) + 1,
+				// GemRB prints nothing on a TLK miss; the strref keeps it debuggable.
+				text: (await tlkStr(e.strRef)) ?? `(${e.strRef})`,
+			});
 		}
 	}
-	if (!game.journal.length) {
-		const p = document.createElement("p");
-		p.className = "dim";
-		p.textContent = "the journal is empty";
-		journalEl.append(p);
-	}
+	journal.set({ open, entries });
 }
 
-function toggleJournal(open = !journalOpen) {
-	journalOpen = open;
-	journalEl.hidden = !open;
-	if (open) void renderJournal();
+function toggleJournal(open = !journal.get().open) {
+	journal.set({ ...journal.get(), open });
+	if (open) void refreshJournal();
 }
 
 // Space pauses/resumes the world — GemRB's Pause is "stop feeding ticks"
@@ -839,7 +871,7 @@ window.addEventListener("keydown", (e) => {
 		toggleJournal();
 		return;
 	}
-	if (e.key === "Escape" && journalOpen) {
+	if (e.key === "Escape" && journal.get().open) {
 		toggleJournal(false);
 		return;
 	}

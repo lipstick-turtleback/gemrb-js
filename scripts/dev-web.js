@@ -30,6 +30,8 @@ const ctx = await esbuild.context({
 	sourcemap: true,
 	outfile: join(WEB, "dist", "main.js"),
 	target: "es2022",
+	jsx: "automatic",
+	jsxImportSource: "preact",
 	define: { __GRB_DEV__: "true" },
 	plugins: [
 		{

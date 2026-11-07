@@ -1,7 +1,7 @@
 {
 	"name": "grb-js",
 	"version": "0.0.1",
-	"description": "GemRB.js \u2014 a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
+	"description": "GemRB.js — a pure-JavaScript Infinity Engine runtime, ported from GemRB, targeting BG2 original data on web and desktop",
 	"private": true,
 	"type": "module",
 	"license": "GPL-2.0-or-later",
@@ -14,9 +14,9 @@
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"inspect": "node apps/cli/index.js inspect",
-		"build:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --define:__GRB_DEV__=false",
+		"build:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact",
 		"dev": "node scripts/dev-web.js",
-		"watch:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --define:__GRB_DEV__=false --watch=forever",
+		"watch:web": "esbuild apps/web/main.js --bundle --format=esm --sourcemap --outfile=apps/web/dist/main.js --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact --watch=forever",
 		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
@@ -26,5 +26,8 @@
 	},
 	"engines": {
 		"node": ">=26"
+	},
+	"dependencies": {
+		"preact": "^11.2.0"
 	}
 }

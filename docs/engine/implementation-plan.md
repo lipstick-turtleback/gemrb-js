@@ -26,12 +26,16 @@ LeftDialog/LastTalkedToBy handoff), the quest journal
 (`ForceSpell`/`ReallyForceSpell` + SPL parse) and the attack pass. DOM
 overlays exist for dialog + journal.
 
-Currently in flight (round 13): the display subsystem — `DS_*` flag model
-(`GameScript.h:30–43`), `displayStringCore`, overhead speech bubbles as
-engine state — plus the Preact overlay layer: reusable mouse-draggable +
-mouse-resizable window chrome, the message/log window, and world-space text
-popups. See [`decisions.md`](./decisions.md) for the layering law (pixels vs
-DOM) that governs it. Everything below builds on it.
+Landed (round 14): the display subsystem — `DS_*` flag model
+(`GameScript.h:30–43`), `displayStringCore`, `DisplayString{,Head,NoName,
+Wait}` actions, overhead speech bubbles as engine state
+(`Scriptable.overHead`) — plus the Preact overlay layer: reusable mouse-
+draggable + mouse-resizable window chrome with persisted geometry
+(`apps/web/ui/windows.jsx`), the message/log window, the journal migrated
+onto the window layer, and world-space text popups projected through the
+camera. Dialog + `#status` stay vanilla DOM until migrated. See
+[`decisions.md`](./decisions.md) for the layering law (pixels vs DOM) and
+the Preact/window decisions. Everything below builds on it.
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero

@@ -475,15 +475,16 @@ test("DisplayString emits the strref through world.onDisplayString", () => {
 	const registry = buildScriptRegistry({ triggerIdsText: IDS, actionIdsText: ACT_IDS });
 	const seen = [];
 	const world = { onDisplayString: (m) => seen.push(m) };
-	const owner = { scriptName: "speaker" };
+	const owner = { scriptName: "speaker", type: TYPE.ACTOR };
 	// GemRB keeps the strref numeric on the wire; the literal form only
-	// appears in compiled text scripts and wins when present.
+	// appears in compiled text scripts and wins when present. Actor senders
+	// get DS_CONSOLE only (Actions.cpp:1756); non-actors add DS_AREA.
 	registry.actionsByName.get("displaystring")({
 		action: { int0: 151, int1: 1, str0: "" },
 		owner,
 		world,
 	});
-	assert.deepEqual(seen[0], { owner, strref: 151, category: 1, text: undefined });
+	assert.deepEqual(seen[0], { owner, strref: 151, flags: 4, text: undefined });
 	registry.actionsByName.get("displaystring")({
 		action: { int0: 151, int1: 0, str0: "hello" },
 		owner,

@@ -45,6 +45,7 @@ surface today; the end state is an engine portable to other hosts.
    and [`docs/engine/decisions.md`](docs/engine/decisions.md) (append dated
    entries; never rewrite history there).
 8. **Verify before every commit** (all green, from repo root):
+
    ```sh
    npm test                          # unit tests (node --test)
    GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
@@ -52,6 +53,7 @@ surface today; the end state is an engine portable to other hosts.
    npm run build:web                 # web bundle builds
    npx playwright test               # e2e on the viewer
    ```
+
    The commit message body ends with a `Totals:` line carrying the test
    counts (`Totals: unit X/Y/Z, e2e A/B`).
 9. **npm package installs are pre-approved** by the project owner — install
@@ -92,7 +94,7 @@ The one rule that decides where any new visual belongs:
   preact`); UI components live in `apps/web/ui/`. No component framework in
   packages — hosts only.
 - Bundling: esbuild for `apps/web` (`npm run build:web`, `npm run dev` serves
-  + watches; `GRB_DEV_GAME=<root>` mounts game data at `/game` for e2e).
+  - watches; `GRB_DEV_GAME=<root>` mounts game data at `/game` for e2e).
 - E2E: Playwright (`e2e/`, `playwright.config.js`).
 - Workspaces: `packages/*` (`@grb/core`, `@grb/sim`, `@grb/platform-node`,
   `@grb/platform-web`, `@grb/cli`). `apps/web` is intentionally not a
@@ -100,17 +102,17 @@ The one rule that decides where any new visual belongs:
 
 ## Doc map
 
-| Path | Purpose |
-| --- | --- |
-| [`_plan_/plan.md`](_plan_/plan.md) | original high-level architecture + milestones (spec) |
-| [`README.md`](README.md) | what is actually built; status table; usage |
-| [`docs/engine/overview.md`](docs/engine/overview.md) | how the Infinity Engine works (behavioral model) |
+| Path                                                                       | Purpose                                               |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [`_plan_/plan.md`](_plan_/plan.md)                                         | original high-level architecture + milestones (spec)  |
+| [`README.md`](README.md)                                                   | what is actually built; status table; usage           |
+| [`docs/engine/overview.md`](docs/engine/overview.md)                       | how the Infinity Engine works (behavioral model)      |
 | [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria |
-| [`docs/engine/specs/`](docs/engine/specs/) | per-subsystem behavior specs (the law for each port) |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md) | dated log of design decisions |
-| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md) | BG2 demo data provenance + extraction |
-| [`docs/refs/iesdp`](docs/refs/iesdp) | IESDP mirror |
-| [`port-manifest.json`](port-manifest.json) | machine-readable porting status |
+| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port)  |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions                         |
+| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                 |
+| [`docs/refs/iesdp`](docs/refs/iesdp)                                       | IESDP mirror                                          |
+| [`port-manifest.json`](port-manifest.json)                                 | machine-readable porting status                       |
 
 ## Repo layout
 

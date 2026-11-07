@@ -50,8 +50,6 @@ const JOURNAL_SECTION_MAP_BG2 = [
 ];
 
 const INVALID = 0xffffffff;
-/** DisplayString category for dialog lines (GemRB `Game.h` DIALOG). */
-export const DLG_DISPLAY_DIALOG = 4;
 
 /**
  * Loader with parse cache, mirroring createSpellLoader (spells.js:661):
@@ -336,7 +334,6 @@ export class DialogSession {
 			owner: this.target,
 			strRef: strRef ?? INVALID,
 			strref: strRef ?? INVALID,
-			category: DLG_DISPLAY_DIALOG,
 			kind: "speaker",
 			text: text ?? undefined,
 		});
@@ -378,7 +375,6 @@ export class DialogSession {
 			this.game.onDisplayString?.({
 				owner: this.target,
 				strref: trans.journalStrRef,
-				category: DLG_DISPLAY_DIALOG,
 				kind: "journal",
 				text: text ?? undefined,
 			});
@@ -389,7 +385,6 @@ export class DialogSession {
 			this.game.onDisplayString?.({
 				owner: this.target,
 				strref: trans.textStrRef,
-				category: DLG_DISPLAY_DIALOG,
 				kind: "party",
 				text: text ?? undefined,
 			});

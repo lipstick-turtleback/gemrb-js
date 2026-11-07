@@ -164,8 +164,8 @@ test("openDialog runs FindFirstState and displays the opening line", async () =>
 	assert.equal(session.stateIndex, 1);
 	assert.equal(game.activeDialog, session);
 	assert.deepEqual(
-		displays.map((d) => [d.kind, d.strref, d.category]),
-		[["speaker", 100, 4]],
+		displays.map((d) => [d.kind, d.strref]),
+		[["speaker", 100]],
 	);
 	// objects.LastTalker holds globalIds (DialogHandler.cpp:80–81).
 	assert.equal(target.lastTalker, game.party[0].globalId);

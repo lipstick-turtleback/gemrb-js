@@ -2,9 +2,39 @@
 
 Append-only, newest at top. Short entries: the decision, why, and the
 authority (GemRB source or measured data). Deep behavioral detail belongs in
-[`specs/`](specs/); this file records *why we chose* a porting approach.
+[`specs/`](specs/); this file records _why we chose_ a porting approach.
 
 ---
+
+---
+
+## 2026-11-07 — UI stack: Preact overlay windows; chrome is drag + resize by law
+
+The web host's GUI layer is **Preact** (host-only — no component framework
+in `packages/`), bundled by esbuild with automatic JSX
+(`jsx: "automatic"`, `jsxImportSource: "preact"` on all three build paths:
+`build:web`, `watch:web`, `scripts/dev-web.js`). Components live in
+`apps/web/ui/`: `store.js` (tiny pub-sub stores; the host resolves TLK text
+before pushing, so stores hold view-ready strings — the sim stays numeric),
+`windows.jsx` (`WindowPanel`: title-bar pointer drag, eight resize handles,
+viewport clamping, z-raise on focus, geometry persisted in
+`localStorage["grb-win-<id>"]`), `overlays.jsx` (message window, journal
+window, world-space bubbles).
+
+- **Deviation (owner directive):** GemRB's `WindowManager` lays out fixed,
+  per-GUIScript windows; here **every** UI window is mouse-draggable and
+  mouse-resizable with per-window persisted geometry. Position memory keeps
+  the behavioral intent (windows stay where the player put them) while the
+  web build gains a convenience the original lacked.
+- Preact 11's `hooks` bundle no longer ships `useSyncExternalStore`; we use
+  a ~5-line `useStore` (`useState` + subscribe-in-`useEffect`) instead of
+  pinning an older major for one hook.
+- Message window = host-side twin of GemRB's chat window: sender name shown
+  unless `DS_NONAME` (`DisplayMessage.cpp`). GemRB tints the name with
+  palette16[4] from `colors.2da`; the CSS accent color is a documented
+  stand-in until the palette is decoded.
+- `#journal` keeps its e2e contract (id + BG2 section split) while moving
+  onto `WindowPanel`; `#dlg`/`#status` stay vanilla DOM until migrated.
 
 ## 2026-11-07 — Node.js ≥ 26 (current LTS) is the supported runtime
 
@@ -69,7 +99,7 @@ text. Decided while porting the dialog lifecycle; formalized here.
 
 AddJournalEntry port lives in `packages/sim` (`Game.addJournalEntry`,
 `GAMJournalEntry` per `Game.h:122–131`); section enum mapping BG2-style; the
-browser overlay renders it in DOM. No journal *presentation* logic in the sim.
+browser overlay renders it in DOM. No journal _presentation_ logic in the sim.
 
 ## 2026-10 — GemRB parity law, behavioral port only
 

@@ -18,6 +18,7 @@ import {
 	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
+import { isRealStrRef } from "./display.js";
 import { actionNameById } from "./script-actions.js";
 
 /** Verbose-mode gate: debug lines only build their args when DEBUG is on. */
@@ -45,6 +46,13 @@ export class Scriptable {
 		/** Pending queued actions (Scriptable::actionQueue). Entries are
 		 * { action, world } pairs placed by CompiledScript slots. */
 		this.actionQueue = [];
+		/** Overhead speech bubble — port of GemRB's per-scriptable
+		 * OverHeadText (Scriptable.h owns it; BG2 runs a single message
+		 * slot). Shape: { strref, text, since } while displayed, null
+		 * otherwise. Engine state only: the view projects it over the
+		 * actor and stops drawing after expiry (OverHeadText.cpp:134–159)
+		 * without ever mutating it. */
+		this.overHead = null;
 		/** Stored one-shot script events (Scriptable::triggers) — port of
 		 * GemRB's TriggerEntry list (Scriptable.h:195: {triggerID, param1,
 		 * param2}). Shout() fills these via addTrigger() for every listener
@@ -83,6 +91,26 @@ export class Scriptable {
 		}
 		this.scripts[slotIndex] = script;
 		return this;
+	}
+
+	/**
+	 * OverHeadText::SetText port (OverHeadText.cpp:21–28): an empty entry
+	 * invalidates the slot and hides the bubble ("Display(false)"), any
+	 * non-empty one replaces slot 0 — GemRB's append path exists only under
+	 * the PST-only ONSCREEN_TEXT feature. `since` is the world-gameTime
+	 * tick of the call.
+	 * @param {{ strref?: number, text?: string, since?: number } | null} [entry]
+	 */
+	setOverHeadText(entry) {
+		if (!entry || (!isRealStrRef(entry.strref) && !entry.text)) {
+			this.overHead = null;
+			return;
+		}
+		this.overHead = {
+			strref: entry.strref ?? -1,
+			text: entry.text || null,
+			since: entry.since ?? 0,
+		};
 	}
 
 	get dead() {

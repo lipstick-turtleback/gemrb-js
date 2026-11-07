@@ -10,8 +10,18 @@
 import { mainLogger } from "@grb/core";
 
 import { attackPass } from "./combat.js";
-import { IF_REALLYDIED, TYPE } from "./constants.js";
+import {
+	DS_AREA,
+	DS_CONSOLE,
+	DS_HEAD,
+	DS_NONAME,
+	DS_SPEECH,
+	DS_WAIT,
+	IF_REALLYDIED,
+	TYPE,
+} from "./constants.js";
 import { describeActor } from "./debug-label.js";
+import { displayStringCore } from "./display.js";
 import { SC, spellCoreAction } from "./spells.js";
 
 /**
@@ -171,19 +181,73 @@ export function registerCoreActions(registry) {
 		owner.internalFlags = (owner.internalFlags ?? 0) | IF_REALLYDIED;
 		return "done";
 	});
-	// GameScript.cpp DisplayString(I:STRREF*,I:CATEGORY*): GemRB hands the
-	// strref to the GUI (Game::PrintMessage → TextWindow/ChatWindow); the
-	// strref stays a number on the wire — hosts that hold dialog.tlk resolve
-	// it, so the sim never needs the TLK itself. int1 is the message
-	// category (0=Normal, 1=Combat, 2=Overlay, 3=FailedRoll, 4=Scroll).
-	// Compiled text scripts can inline the literal into str0; prefer it.
+	// DisplayString(O:OBJECT,I:STRREF*) — Actions.cpp:1749–1764. The strref
+	// is int0Parameter; the object operand names the message target and
+	// falls back to the sender — compiled BG2 leaves it empty (verified on
+	// all 2 725 demo .bcs), so in practice every line hangs off the sender.
+	// Flags: DS_CONSOLE, plus DS_AREA for a non-actor sender (:1757). The
+	// previous in-file comment claiming int1 was a "message category" was
+	// fabricated — the compiled format carries no category int, DS_* flags
+	// are the whole story (display.js; docs/engine/decisions.md).
 	registerAction(registry, "DisplayString", ({ action, owner, world }) => {
-		world.onDisplayString?.({
-			owner,
+		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
+		let flags = DS_CONSOLE;
+		if (owner.type !== TYPE.ACTOR) flags |= DS_AREA; // Actions.cpp:1757 Sender->Type
+		displayStringCore(world, target, {
 			strref: action.int0,
-			category: action.int1,
 			text: action.str0 || undefined,
+			flags,
 		});
+		return "done";
+	});
+	// DisplayStringHead(O:OBJECT,I:STRREF*) — Actions.cpp:1656–1670: the
+	// speaker's words go to the overhead bubble only (DS_HEAD|DS_SPEECH).
+	// GemRB's Subtitles console echo for on-screen speakers is skipped —
+	// documented deviation in display.js.
+	registerAction(registry, "DisplayStringHead", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
+		displayStringCore(world, target, {
+			strref: action.int0,
+			text: action.str0 || undefined,
+			flags: DS_HEAD | DS_SPEECH,
+		});
+		return "done";
+	});
+	// DisplayStringNoName(O:OBJECT,I:STRREF*) — Actions.cpp:1624–1638:
+	// actor sender → DS_CONSOLE|DS_NONAME; non-actor sender adds DS_AREA
+	// (area chatter like "you hear a noise" has no name to print).
+	registerAction(registry, "DisplayStringNoName", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
+		let flags = DS_CONSOLE | DS_NONAME;
+		if (owner.type !== TYPE.ACTOR) flags |= DS_AREA;
+		displayStringCore(world, target, {
+			strref: action.int0,
+			text: action.str0 || undefined,
+			flags,
+		});
+		return "done";
+	});
+	// DisplayStringWait(O:OBJECT,I:STRREF*) — Actions.cpp:1767–1786, the
+	// two-phase cutscene line: first pass displays with
+	// DS_CONSOLE|DS_WAIT|DS_SPEECH|DS_HEAD and holds the action until the
+	// deadline. GemRB stores the deadline in int2Parameter (GameTime minus
+	// the target's GetWait() stat); we keep it on the owner because
+	// compiled action records are shared between scriptables here, unlike
+	// GemRB's per-scriptable Action copies. GetWait() is unmodeled → the
+	// full ROUND_TICKS hold.
+	registerAction(registry, "DisplayStringWait", ({ action, owner, world }) => {
+		if (owner.displayStringWaitUntil === undefined) {
+			const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
+			displayStringCore(world, target, {
+				strref: action.int0,
+				text: action.str0 || undefined,
+				flags: DS_CONSOLE | DS_WAIT | DS_SPEECH | DS_HEAD,
+			});
+			owner.displayStringWaitUntil = (world.gameTime ?? 0) + ROUND_TICKS;
+			return undefined; // hold: current action stays occupied
+		}
+		if ((world.gameTime ?? 0) < owner.displayStringWaitUntil) return undefined;
+		owner.displayStringWaitUntil = undefined;
 		return "done";
 	});
 	// GameScript.cpp SetGlobal(S:NAME, S:AREA, I:VALUE) — the whole quest

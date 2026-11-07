@@ -1,0 +1,51 @@
+// DisplayStringCore port — the one funnel every script message goes
+// through (core/GameScript/GSUtils.cpp:468–521). The flag int decides the
+// routes (constants.js DS_*): DS_CONSOLE hands the string to the message
+// log (GemRB: displaymsg->DisplayString[Name] — a GUI object, our host
+// seam `world.onDisplayString`), DS_HEAD|DS_AREA write the per-scriptable
+// overhead bubble (OverHeadText). Audio (char sound channel, DS_CONST/
+// DS_SILENT) is mocked: no playback, flags preserved on the wire.
+//
+// Deviations documented in-file: (1) the Subtitles dictionary console echo
+// (GSUtils.cpp:476–479) is skipped — BG2 runs Subtitles=ON and the host
+// decides presentation from flags, no user-dictionary gate exists yet;
+// (2) the PST ONSCREEN_TEXT append branch (:505–517) never exists in BG2.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { DS_AREA, DS_CONSOLE, DS_HEAD } from "./constants.js";
+
+/** An strref is "not real" exactly where GemRB tests `== INVALID` (-1). */
+export function isRealStrRef(strref) {
+	return typeof strref === "number" && strref >= 0;
+}
+
+/**
+ * @param {object} world world/game object (carries gameTime + the
+ *   onDisplayString sink injected by the host)
+ * @param {object} target the scriptable the message belongs to (GemRB
+ *   resolves the action's object operand to this; falls back to Sender)
+ * @param {{ strref?: number, text?: string, flags: number }} msg text is an
+ *   optional pre-resolved string (host/tests convenience); the wire keeps
+ *   strrefs numeric.
+ */
+export function displayStringCore(world, target, { strref, text, flags }) {
+	// GSUtils.cpp:470 — nothing to show and no sound → drop silently.
+	if (!isRealStrRef(strref) && !text) return;
+
+	// GSUtils.cpp:491–501: the console route. GemRB picks DisplayString vs
+	// DisplayStringName from DS_NONAME (DisplayMessage.cpp:110–149) — the
+	// host reads flags instead, so it gets the exact same information the
+	// GUI would.
+	if ((flags & DS_CONSOLE) !== 0) {
+		world.onDisplayString?.({ owner: target, strref, text, flags });
+	}
+
+	// GSUtils.cpp:497: overhead bubble. The write itself is the
+	// OverHeadText::SetText port on Scriptable (OverHeadText.cpp:21–28):
+	// empty invalidates (hides), BG2 always replaces slot 0.
+	// since = gameTime in world ticks (10 Hz); the view computes
+	// ms = ticks*100 for the 6000 ms life (OverHeadText.cpp:103–136).
+	if ((flags & (DS_HEAD | DS_AREA)) !== 0) {
+		target.setOverHeadText?.({ strref, text, since: world.gameTime });
+	}
+}

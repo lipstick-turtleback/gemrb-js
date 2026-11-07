@@ -4,6 +4,18 @@ export { bootArea } from "./area-boot.js";
 export { attackPass, attackRoll, die, FIST } from "./combat.js";
 export {
 	COMBAT_COUNTER,
+	DS_APPEND,
+	DS_AREA,
+	DS_CIRCLE,
+	DS_CONSOLE,
+	DS_CONST,
+	DS_HEAD,
+	DS_NONAME,
+	DS_QUEUE,
+	DS_RESOLVED,
+	DS_SILENT,
+	DS_SPEECH,
+	DS_WAIT,
 	IDLE_TICKS_THRESHOLD,
 	IF_FORCEUPDATE,
 	IF_JUSTDIED,
@@ -23,10 +35,10 @@ export {
 	createDlgLoader,
 	createTableLoader,
 	DialogSession,
-	DLG_DISPLAY_DIALOG,
 	openDialog,
 	registerDialogActions,
 } from "./dialog.js";
+export { displayStringCore, isRealStrRef } from "./display.js";
 export { Game } from "./game.js";
 export {
 	JOURNAL_SECTION_MAIN,

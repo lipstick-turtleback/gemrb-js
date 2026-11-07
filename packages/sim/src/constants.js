@@ -40,6 +40,26 @@ export const STATE_HELPLESS = 0x00000020; // ie_stats.h:92 — no scripts while 
 /** Feeble/helpless/sleep/stunned/dead/deactivated — cannot move (ie_stats.h:137). */
 export const STATE_CANTMOVE = 0x180fe9;
 
+// DisplayStringCore flags (GameScript.h:30–43). One int per call decides
+// where a message goes; hosts receive this int verbatim on the
+// onDisplayString seam (never a legacy "message category"). DS_CONST (sound
+// via char audio channel) and DS_APPEND (PST-only onscreen append) are
+// declared for the wire but unused while audio/on-screen dialogs are
+// mocked. DS_RESOLVED is GemRB's internal "already resolved a queued
+// string" marker — queue handling arrives with DS_QUEUE.
+export const DS_WAIT = 1; // blocks the scriptable for one round (Actions.cpp:1767)
+export const DS_HEAD = 2; // overhead speech bubble (OverHeadText)
+export const DS_CONSOLE = 4; // message log window (displaymsg)
+export const DS_CONST = 8; // verbal constant — audio mock, no-op
+export const DS_NONAME = 16; // no speaker name in the console line
+export const DS_SILENT = 32; // no sound (audio mock treats all as silent)
+export const DS_SPEECH = 64; // speech; audible-range check arrives with volume
+export const DS_AREA = 128; // area-level message (no named speaker actor)
+export const DS_QUEUE = 256; // queue until the scriptable is free (later)
+export const DS_CIRCLE = 512; // circular fade — overlay GUI, later
+export const DS_RESOLVED = 1024;
+export const DS_APPEND = 2048; // PST onscreen_dialog_append — never BG2
+
 /** Scriptable types (Scriptable.h ST_*). */
 export const TYPE = Object.freeze({
 	NONE: 0,

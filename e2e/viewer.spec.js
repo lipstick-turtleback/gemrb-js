@@ -357,6 +357,74 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBeGreaterThan(0); // the PC's first pass connects within 6 sim s
 	});
 
+	// Preact overlay layer (AGENTS.md pixels-vs-DOM law): the message window
+	// renders the onDisplayString seam (DS_CONSOLE), windows drag by their
+	// title bar and resize by edge handles, and engine state (Scriptable.
+	// overHead) projects as a DOM bubble — the sim never touches the DOM.
+	test("message window shows displayString messages and drags + resizes", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk"); // __grbSim only exists once the walk sim boots
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		await page.evaluate(() =>
+			window.__grbSim.game.onDisplayString({
+				owner: null,
+				strref: -1,
+				text: "the e2e goblin says hello",
+				flags: 4 /* DS_CONSOLE */,
+			}),
+		);
+		const win = page.locator("#messages");
+		await expect(win).toContainText("the e2e goblin says hello");
+
+		// drag by the title bar: the box follows the pointer exactly
+		const before = await win.boundingBox();
+		const title = await page.locator("#messages .grb-title").boundingBox();
+		await page.mouse.move(title.x + 40, title.y + 8);
+		await page.mouse.down();
+		await page.mouse.move(title.x + 140, title.y + 90, { steps: 5 });
+		await page.mouse.up();
+		const moved = await win.boundingBox();
+		expect(moved.x).toBeCloseTo(before.x + 100, -1);
+		expect(moved.y).toBeCloseTo(before.y + 82, -1);
+
+		// resize via the south-east handle
+		const se = await page.locator("#messages .grb-rz-se").boundingBox();
+		await page.mouse.move(se.x + 2, se.y + 2);
+		await page.mouse.down();
+		await page.mouse.move(se.x + 122, se.y + 82, { steps: 5 });
+		await page.mouse.up();
+		const grown = await win.boundingBox();
+		expect(grown.width).toBeGreaterThan(before.width + 80);
+		expect(grown.height).toBeGreaterThan(before.height + 60);
+	});
+
+	test("overhead text projects as a world-space DOM bubble", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		await page.evaluate(() => {
+			const a = window.__grbSim.map.actors[0];
+			a.setOverHeadText({
+				strref: -1,
+				text: "bubble over me",
+				since: window.__grbSim.game.gameTime,
+			});
+		});
+		// scripted actors may have their own bubbles up — assert ours
+		const bubble = page.locator(".grb-bubble", { hasText: "bubble over me" });
+		await expect(bubble).toHaveCount(1);
+	});
+
 	test("hovering an actor reveals its health bar", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
