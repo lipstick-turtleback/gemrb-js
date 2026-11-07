@@ -60,6 +60,31 @@ test("resolveObject maps OBJECT.ids selectors incl. group fallbacks", () => {
 	assert.equal(game.resolveObject(obj(47), npc1), null);
 });
 
+test("LastHeardBy/LastHelp resolve the recorded globalId through the area", () => {
+	const game = newGame();
+	const map = new AreaMap({ id: "ARTEST" });
+	game.addMap(map);
+	const shouter = new Scriptable({ type: 1, scriptName: "shouter" });
+	const listener = new Scriptable({ type: 1, scriptName: "listener" });
+	for (const a of [shouter, listener]) map.addActor(a, game);
+	// Empty records resolve to Nothing (Objects.cpp:247 falls through with
+	// an empty Targets list when GetActorByGlobalID misses).
+	assert.equal(game.resolveObject(obj(20), listener), null);
+	// Map::Shout records objects.LastHeard/LastHelp as globalIds
+	// (Map.cpp:1636/1639); the selectors map them back to the actor.
+	listener.lastHeard = shouter.globalId;
+	listener.lastHelp = shouter.globalId;
+	assert.equal(game.resolveObject(obj(20), listener), shouter);
+	assert.equal(game.resolveObject(obj(16), listener), shouter);
+	// A dangling id (actor left the area) misses the lookup → Nothing.
+	listener.lastHeard = 9999;
+	assert.equal(game.resolveObject(obj(20), listener), null);
+	// The subject parameter (fields[1]) selects whose record to read.
+	assert.equal(game.resolveObject(obj(20, shouter.globalId), listener), null);
+	shouter.lastHeard = listener.globalId;
+	assert.equal(game.resolveObject(obj(20, shouter.globalId), listener), listener);
+});
+
 test("NearestEnemyOf ranks only hostile actors, Nearest any actor", () => {
 	const game = newGame();
 	const map = new AreaMap({ id: "ARTEST" });
@@ -163,4 +188,54 @@ test("AttackOneRound records the attack; AttackedBy reads it back", () => {
 		),
 		0,
 	);
+});
+
+// The disc's own OBJECT.ids (found via the scheduler's BIF index) must
+// agree with the hardcoded selector codes in Game.resolveObject.
+const ENABLED = process.env.GRB_TEST_DATA === "1";
+const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const skipDisc = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
+
+test("demo KEY OBJECT.ids agrees with the hardcoded selector codes", {
+	skip: skipDisc,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const text = await scheduler.getText("OBJECT", TYPE_BY_EXT.ids);
+	const byCode = new Map();
+	for (const line of text.split("\n")) {
+		const m = line.match(/^(\d+)\s+(\S+)/);
+		if (m) byCode.set(Number(m[1]), m[2].trim().toUpperCase());
+	}
+	const pairs = {
+		1: "MYSELF",
+		2: "LEADEROF",
+		3: "GROUPOF",
+		4: "WEAKESTOF",
+		5: "STRONGESTOF",
+		6: "MOSTDAMAGEDOF",
+		7: "LEASTDAMAGEDOF",
+		10: "LASTATTACKEROF",
+		12: "NEARESTENEMYOF",
+		14: "NEAREST",
+		15: "LASTHITTER",
+		16: "LASTHELP",
+		20: "LASTHEARDBY",
+		21: "PLAYER1",
+		26: "PLAYER6",
+		27: "PROTAGONIST",
+		29: "SECONDNEARESTENEMYOF",
+		37: "TENTHNEARESTENEMYOF",
+		38: "SECONDNEAREST",
+		46: "TENTHNEAREST",
+	};
+	for (const [code, name] of Object.entries(pairs)) {
+		assert.equal(byCode.get(Number(code)), name, `OBJECT.ids code ${code}`);
+	}
 });

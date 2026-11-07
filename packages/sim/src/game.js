@@ -198,6 +198,21 @@ export class Game extends Scriptable {
 				const subject = subjectOf() ?? owner;
 				return subject?.lastAttacker ?? null;
 			}
+			// Disc OBJECT.ids (dumped from the demo KEY): 16 = LastHelp,
+			// 20 = LastHeardBy. Objects.cpp:231/:247: resolve the actor
+			// recorded in the subject's objects.LastHelp/LastHeard (a
+			// globalId written by Map::Shout, Map.cpp:1636/1639) through
+			// the subject's current area; an empty record (0) or an
+			// off-area subject resolves to Nothing (null).
+			case 16: // LastHelp
+			case 20: {
+				// LastHeardBy
+				const subject = subjectOf() ?? owner;
+				const lastId = id === 16 ? subject?.lastHelp : subject?.lastHeard;
+				if (!lastId) return null;
+				const area = subject?.map ?? this.#mapOfActor(subject);
+				return area?.actors.find((a) => a.globalId === lastId) ?? null;
+			}
 			// Selector ids are the demo disc's own OBJECT.ids, verified by
 			// dumping it: 12 = NearestEnemyOf, 29–37 = Second…TenthNearest
 			// EnemyOf (hostile, rank id−28), 14 = Nearest, 38–46 = Second…
