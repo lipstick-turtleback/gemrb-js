@@ -4,7 +4,7 @@
 // wall clock (the host feeds ticks through advanceTicks()/step()).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { COMBAT_COUNTER, MAX_MAPS_LOADED } from "./constants.js";
+import { COMBAT_COUNTER, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
 import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
 import { getHour, timeStruct } from "./time.js";
@@ -112,8 +112,10 @@ export class Game extends Scriptable {
 
 	/**
 	 * GameScript::GetGameScriptObject (ScriptObject.cpp) for the common
-	 * selectors; unknown refs resolve to null (the original's
-	 * TF_MISSING_OBJECT path makes dependant triggers evaluate false).
+	 * selectors, keyed by the demo KEY's own OBJECT.ids table (0=Nothing,
+	 * 1=Myself, 2=LeaderOf, … 21=Player1 …). Unknown refs resolve to null
+	 * (the original's TF_MISSING_OBJECT path makes dependant triggers
+	 * evaluate false).
 	 * @param {import("@grb/core").ScriptObject | number | string | null} ref
 	 * @param {Scriptable} [owner]
 	 */
@@ -125,20 +127,142 @@ export class Game extends Scriptable {
 			if (key === "PLAYER1") return this.party[0] ?? null;
 			return this.findActorByScriptName(key);
 		}
-		const id = typeof ref === "object" && ref.fields ? ref.fields[0] : ref;
+		const fields = typeof ref === "object" && Array.isArray(ref.fields) ? ref.fields : null;
+		const id = fields ? fields[0] : ref;
 		if (id === -1) return owner; // SPECIAL_SELF
-		if (Number.isInteger(id) && id >= 0 && id <= 9) return owner; // OBJECT0-9
-		if (id === 12) return this.party[0] ?? null; // SPECIAL_PARTY (first member)
-		if (Number.isInteger(id) && id >= 13 && id <= 14) {
-			return this.party[id - 13] ?? null; // PLAYER1/PLAYER2
-		}
 		if (Number.isInteger(id) && id >= GAMEID_MIN) {
 			for (const map of this.maps) {
 				const hit = map.actors.find((a) => a.globalId === id);
 				if (hit) return hit;
 			}
 		}
+		if (!Number.isInteger(id)) return null;
+		// Chain subjects: GemRB ObjectFields serialize the parameter as the
+		// next token; a 0 there (Nothing) means "implicit Myself" in EE
+		// compiled scripts (e.g. LeaderOf() == LeaderOf(Myself)).
+		const subjectOf = () => {
+			if (!fields?.[1]) return owner;
+			return this.resolveObject({ fields: fields.slice(1) }, owner);
+		};
+		const nearest = (subject, rank, hostileOnly) => {
+			if (!subject) return null;
+			const map = this.#mapOfActor(subject);
+			if (!map) return null;
+			const cands = map.actors
+				.filter(
+					(a) =>
+						a !== subject &&
+						!((a.internalFlags ?? 0) & IF_REALLYDIED) &&
+						!a.dead &&
+						(!hostileOnly || this.#isEnemyOf(a, subject)),
+				)
+				.sort(
+					(a, b) =>
+						Math.abs(a.x - subject.x) +
+						Math.abs(a.y - subject.y) -
+						(Math.abs(b.x - subject.x) + Math.abs(b.y - subject.y)),
+				);
+			return cands[rank] ?? null;
+		};
+		switch (id) {
+			case 0: // Nothing
+				return null;
+			case 1: // Myself
+				return owner;
+			case 2: // LeaderOf(GroupOf(…)): the group's first member.
+				return this.#groupLeader(subjectOf());
+			case 3: // GroupOf(…): single-object actions take a group member.
+				return this.#groupOf(subjectOf())[0] ?? null;
+			case 4: // WeakestOf
+			case 5: // StrongestOf
+			case 6: // MostDamagedOf
+			case 7: {
+				// LeastDamagedOf
+				// All four rank by hit points, which CRE stats parsing does
+				// not provide yet; until then fall back to the group leader
+				// (documented approximation, not a GemRB value).
+				return this.#groupLeader(subjectOf());
+			}
+			case 10: // LastAttackerOf
+			case 15: {
+				// LastHitter — GemRB stores it on the victim
+				const subject = subjectOf() ?? owner;
+				return subject?.lastAttacker ?? null;
+			}
+			case 14: // Nearest
+				return nearest(owner, 0, false);
+			case 12: // NearestEnemyOf
+				return nearest(subjectOf() ?? owner, 0, true);
+			case 29: // SecondNearestEnemyOf … 37 = Tenth
+			case 30:
+			case 31:
+			case 32:
+			case 33:
+			case 34:
+			case 35:
+			case 36:
+			case 37:
+				return nearest(subjectOf() ?? owner, id - 28, true);
+			case 21: // Player1 … 26 = Player6
+			case 22:
+			case 23:
+			case 24:
+			case 25:
+			case 26:
+				return this.party[id - 21] ?? null;
+			case 27: // Protagonist
+				return this.party[0] ?? null;
+			default:
+				return null;
+		}
+	}
+
+	#mapOfActor(actor) {
+		for (const map of this.maps) {
+			if (map.actors.includes(actor)) return map;
+		}
 		return null;
+	}
+
+	/**
+	 * GemRB groups actors by allegiance (Actor::GetGroupID); allegiance is
+	 * not parsed yet, so locally: the party is its own group, everyone
+	 * else on the same map shares one (area scripts like the AR0601 brawl
+	 * reference their group leader).
+	 */
+	#groupOf(subject) {
+		if (!subject) return [];
+		if (subject.isPC || this.party.includes(subject)) {
+			return this.party.filter((p) => !p.dead && !((p.internalFlags ?? 0) & IF_REALLYDIED));
+		}
+		const map = this.#mapOfActor(subject);
+		if (!map) return [];
+		return map.actors
+			.filter(
+				(a) =>
+					!a.isPC &&
+					!this.party.includes(a) &&
+					!a.dead &&
+					!((a.internalFlags ?? 0) & IF_REALLYDIED),
+			)
+			.sort((a, b) => a.globalId - b.globalId);
+	}
+
+	#groupLeader(subject) {
+		return this.#groupOf(subject)[0] ?? null;
+	}
+
+	/**
+	 * Minimal hostility relation for NearestEnemyOf: GemRB's full model
+	 * (allegiance + reaction + stance tables) needs stats parsing; for now
+	 * two actors are enemies when either recorded an attack by the other,
+	 * or either stands in the hostile stance (Enemy() flips it — a brawler
+	 * like the AR0601 crowd is at war with everyone nearby).
+	 */
+	#isEnemyOf(a, b) {
+		if (a === b) return false;
+		if (a.attackers?.has(b) || b.attackers?.has(a)) return true;
+		return !!(a.hostile || b.hostile);
 	}
 
 	/** GemRB Game::GetScriptableVariable / SetScriptableVariable (Game.cpp). */

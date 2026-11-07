@@ -355,6 +355,7 @@ async function startSim() {
 	pc.circleSize = 1;
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
+	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
 	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0 };
 	window.__grbSim = sim; // e2e hook
 	status(

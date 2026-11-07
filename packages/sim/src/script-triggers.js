@@ -129,7 +129,10 @@ export function registerCoreTriggers(registry) {
 	registerTrigger(registry, "AttackedBy", ({ trigger, owner, world }) => {
 		const attacker = world.resolveObject?.(trigger.object ?? null, owner);
 		return (
-			!!attacker && (owner.lastAttacker === attacker || owner.lastAttacker === attacker.globalId)
+			!!attacker &&
+			(owner.lastAttacker === attacker ||
+				owner.lastAttacker === attacker.globalId ||
+				owner.attackers?.has(attacker))
 		);
 	});
 	registerTrigger(registry, "HitBy", ({ trigger, owner }) => {

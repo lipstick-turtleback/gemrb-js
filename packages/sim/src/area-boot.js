@@ -104,6 +104,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		}
 
 		const actor = new Scriptable({ type: TYPE.ACTOR, scriptName: entry.name || entry.creResRef });
+		// GemRB: isPC means party membership (party[]), not actor type —
+		// ARE-placed creatures are NPCs until a script recruits them.
+		actor.isPC = false;
 		actor.x = entry.pos.x;
 		actor.y = entry.pos.y;
 		actor.facing = entry.orientation;

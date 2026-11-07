@@ -212,10 +212,12 @@ test("Game.resolveObject maps the common GemRB selectors", () => {
 		return { fields, name: "" };
 	};
 	assert.equal(game.resolveObject(obj(-1), owner), owner); // SPECIAL_SELF
-	assert.equal(game.resolveObject(obj(0), owner), owner); // OBJECT0-9
+	assert.equal(game.resolveObject(obj(0), owner), null); // OBJECT.ids: 0 = Nothing
+	assert.equal(game.resolveObject(obj(1), owner), owner); // OBJECT.ids: 1 = Myself
 	assert.equal(game.resolveObject(obj(2000)), bob); // GlobalID lookup
 	game.party = [bob];
-	assert.equal(game.resolveObject(obj(13), owner), bob); // SPECIAL_PLAYER1
+	assert.equal(game.resolveObject(obj(21), owner), bob); // OBJECT.ids: 21 = Player1
+	assert.equal(game.resolveObject(obj(27), owner), bob); // OBJECT.ids: 27 = Protagonist
 	assert.equal(game.resolveObject("MYSELF", owner), owner);
 	assert.equal(game.resolveObject("BOB"), bob);
 	assert.equal(game.resolveObject(null), null);

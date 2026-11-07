@@ -87,11 +87,20 @@ export function registerCoreActions(registry) {
 	// attack setup scripts rely on: stand ground, face, remember the
 	// target; AttackReevaluate then holds the queue the way GemRB does
 	// (endless re-check until the target goes invalid).
-	function beginAttack(owner, target) {
+	function beginAttack(owner, target, world) {
 		owner.movable?.stop(); // GemRB Stop() before turning to attack
 		faceTarget(owner, target);
 		owner.currentTarget = target;
 		owner.inCombat = true;
+		// GemRB combat bookkeeping: the victim records its attacker so
+		// AttackedBy/LastHitter/LastAttackerOf can fire. Damage/THAC0
+		// resolution is not ported yet, so this is recorded when the
+		// attack *starts* (the real chain fires on the attack roll).
+		owner.lastAttackTarget = target;
+		target.lastAttacker = owner;
+		if (!target.attackers) target.attackers = new Set();
+		target.attackers.add(owner);
+		target.lastAttackedTick = world?.gameTime ?? 0;
 	}
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
 	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style
@@ -105,7 +114,7 @@ export function registerCoreActions(registry) {
 	registerAction(registry, "AttackOneRound", ({ action, owner, world }) => {
 		const target = world.resolveObject?.(action.object ?? null, owner);
 		if (!target || isDead(target)) return "done"; // GemRB R_ERROR
-		beginAttack(owner, target);
+		beginAttack(owner, target, world);
 		return "done";
 	});
 	// GameScript.cpp AttackReevaluate(O,I): attack, re-checked every
@@ -113,7 +122,7 @@ export function registerCoreActions(registry) {
 	registerAction(registry, "AttackReevaluate", ({ action, owner, world }) => {
 		const target = world.resolveObject?.(action.object ?? null, owner);
 		if (!target || isDead(target)) return "done";
-		beginAttack(owner, target); // re-face every pass so it tracks the target
+		beginAttack(owner, target, world); // re-face every pass so it tracks the target
 		return undefined;
 	});
 	// GameScript.cpp IncrementGlobal(S,S,I): adds, creating from 0.
