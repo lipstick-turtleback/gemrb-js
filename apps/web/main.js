@@ -527,9 +527,38 @@ function drawSim(ctx) {
 		ctx.closePath();
 		ctx.stroke();
 	}
+	// Hovered actor: green health bar over the dot, like BG2's cursor-hover
+	// HP display. GemRB picks sprites by their rectangle; the proximity
+	// radius stands in until sprite anims land.
+	const hv = sim.hover;
+	if (hv?.hp !== undefined) {
+		const frac = Math.max(0, Math.min(1, hv.hp / hv.hpMax));
+		ctx.fillStyle = "rgba(0,0,0,0.65)";
+		ctx.fillRect(hv.pos.x - 11, hv.pos.y - 15, 22, 3);
+		ctx.fillStyle = "#39ff5a";
+		ctx.fillRect(hv.pos.x - 11, hv.pos.y - 15, 22 * frac, 3);
+	}
 	ctx.restore();
 }
 
+// BG2 shows the hovered creature's health bar; record the picked actor so
+// drawSim can paint it and e2e can assert the pick.
+view.addEventListener("mousemove", (e) => {
+	if (!sim) return;
+	const wx = (e.offsetX - camera.tx) / camera.scale;
+	const wy = (e.offsetY - camera.ty) / camera.scale;
+	let best = null;
+	let bestD = 12 / camera.scale; // screen-constant tolerance
+	for (const a of sim.map.actors) {
+		if (a.hp === undefined) continue;
+		const d = Math.hypot(a.pos.x - wx, a.pos.y - wy);
+		if (d <= bestD) {
+			best = a;
+			bestD = d;
+		}
+	}
+	sim.hover = best;
+});
 view.addEventListener("wheel", (e) => {
 	if (!bitmap) return;
 	e.preventDefault();

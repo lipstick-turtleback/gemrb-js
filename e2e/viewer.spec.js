@@ -179,4 +179,28 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(hp.first).toBe(27); // Air Mephit MEPAIR01
 		expect(hp.pc).toBe(20); // synthetic host PC
 	});
+
+	test("hovering an actor reveals its health bar", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		const box = await page.locator("#view").boundingBox();
+		const pt = await page.evaluate(() => {
+			const a = window.__grbSim.map.actors[0];
+			const c = window.__grbCamera;
+			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
+		});
+		await page.mouse.move(box.x + pt.x, box.y + pt.y);
+		const hover = await page.evaluate(() => {
+			const s = window.__grbSim;
+			return { hp: s.hover?.hp, isActor0: s.hover === s.map.actors[0] };
+		});
+		expect(hover.isActor0).toBe(true);
+		expect(hover.hp).toBe(27); // Air Mephit MEPAIR01
+	});
 });
