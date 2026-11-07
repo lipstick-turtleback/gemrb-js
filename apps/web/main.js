@@ -175,6 +175,26 @@ function fit() {
 	draw();
 }
 
+// GemRB Game::UpdateViewportScrolls: while the sim walks, scroll toward
+// centering the selected actor at ScrollSpeed screen px/s (GemRB default
+// 150), clamped so the map never leaves the viewport. A map smaller than
+// the viewport simply stays centered (it never scrolls away from fit()).
+function scrollAxis(t, target, span, screen, step) {
+	if (span <= screen) return (screen - span) / 2; // fits: pinned centered
+	const lo = screen - span;
+	const want = Math.max(lo, Math.min(0, target));
+	const d = want - t;
+	return Math.max(lo, Math.min(0, t + Math.sign(d) * Math.min(Math.abs(d), step)));
+}
+
+function followCamera(ticks) {
+	const { width: cw, height: ch } = view.getBoundingClientRect();
+	const s = camera.scale;
+	const step = (150 * ticks * SIM_TICK_MS) / 1000; // px moved this burst
+	camera.tx = scrollAxis(camera.tx, cw / 2 - sim.pc.pos.x * s, bitmap.width * s, cw, step);
+	camera.ty = scrollAxis(camera.ty, ch / 2 - sim.pc.pos.y * s, bitmap.height * s, ch, step);
+}
+
 function draw() {
 	const dpr = window.devicePixelRatio || 1;
 	const rect = view.getBoundingClientRect();
@@ -358,6 +378,7 @@ async function startSim() {
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
 	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0 };
 	window.__grbSim = sim; // e2e hook
+	window.__grbCamera = camera;
 	status(
 		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · click the floor to walk`,
 	);
@@ -376,6 +397,7 @@ async function startSim() {
 		const dx = sim.pc.pos.x - bx;
 		const dy = sim.pc.pos.y - by;
 		if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
+		followCamera(n);
 		draw();
 	});
 	if (pendingWalk) {

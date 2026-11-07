@@ -125,4 +125,32 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(info.actions).toBeGreaterThan(5);
 		expect(info.onCreationId).toBeGreaterThanOrEqual(0);
 	});
+	// Camera follow (GemRB UpdateViewportScrolls port): at fit zoom the map
+	// spans the full width and scrolling is clamped to a no-op, so zoom in
+	// first, let the viewport recenter on the player, then send the player
+	// to the right edge: with following they stay near center; a static
+	// camera would leave them ~300 screen px away.
+	test("camera follows the walking player when zoomed in", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await expect(page.locator("#walkwrap")).toBeVisible();
+		await page.check("#walk");
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.wheel(0, -500); // ~2.1× zoom in → map no longer fits
+		await page.waitForTimeout(3000); // viewport settles onto the player
+		const screenX = () =>
+			page.evaluate(() => window.__grbSim.pc.pos.x * window.__grbCamera.scale + window.__grbCamera.tx);
+		const cw = await page.evaluate(() => document.getElementById("view").clientWidth);
+		expect(Math.abs((await screenX()) - cw / 2)).toBeLessThan(cw * 0.1); // precondition
+		const startX = await page.evaluate(() => window.__grbSim.pc.pos.x);
+		// Send the player off to the right; they keep walking for ~10s.
+		await page.mouse.click(box.x + box.width * 0.95, box.y + box.height * 0.5);
+		await expect(page.locator("#status")).toContainText(/walking →/i, { timeout: 10_000 });
+		await page.waitForTimeout(5000);
+		expect(await page.evaluate(() => window.__grbSim.pc.pos.x)).toBeGreaterThan(startX + 200);
+		expect(Math.abs((await screenX()) - cw / 2)).toBeLessThan(cw * 0.2);
+	});
 });
