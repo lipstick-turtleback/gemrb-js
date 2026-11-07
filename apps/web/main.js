@@ -363,15 +363,17 @@ async function startSim(enterVia) {
 	status("booting area scripts…");
 	const grid = new Searchmap(sr);
 	// KEY ids → numeric opcodes, exactly like GemRB loads TRIGGER.ids /
-	// ACTION.ids at startup. Missing ids fall back to empty text, so the
-	// sim still runs (unbound opcodes just no-op).
-	const [triggerIdsText, actionIdsText] = await Promise.all([
+	// ACTION.ids at startup. OBJECT.ids feeds ParseText's GetIdsValue for
+	// dialog text selectors (NearestEnemyOf(…), Player1). Missing ids fall
+	// back to empty text, so the sim still runs (unbound opcodes just no-op).
+	const [triggerIdsText, actionIdsText, objectIdsText] = await Promise.all([
 		game.scheduler.getText("TRIGGER", TYPE_BY_EXT.ids).catch(() => ""),
 		game.scheduler.getText("ACTION", TYPE_BY_EXT.ids).catch(() => ""),
+		game.scheduler.getText("OBJECT", TYPE_BY_EXT.ids).catch(() => ""),
 	]);
 	const g = new Game({
 		rng: createRng(SIM_SEED),
-		scriptRegistry: buildScriptRegistry({ triggerIdsText, actionIdsText }),
+		scriptRegistry: buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsText }),
 	});
 	let booted = null;
 	try {

@@ -18,6 +18,13 @@ export {
 	TYPE,
 } from "./constants.js";
 export { describeActor } from "./debug-label.js";
+export {
+	createDlgLoader,
+	DialogSession,
+	DLG_DISPLAY_DIALOG,
+	openDialog,
+	registerDialogActions,
+} from "./dialog.js";
 export { Game } from "./game.js";
 export { AreaMap } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
@@ -37,6 +44,14 @@ export {
 	evaluateTrigger,
 	selectResponse,
 } from "./script-runner.js";
+export {
+	compileTextAction,
+	compileTextActions,
+	compileTextCondition,
+	compileTextTrigger,
+	isCommentOnlyTrigger,
+	splitStatements,
+} from "./script-text.js";
 export { bindTriggerIds, registerCoreTriggers, registerTrigger } from "./script-triggers.js";
 export { Scriptable } from "./scriptable.js";
 export { circleOffsets, Searchmap } from "./searchmap.js";

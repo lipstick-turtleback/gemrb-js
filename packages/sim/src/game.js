@@ -128,6 +128,11 @@ export class Game extends Scriptable {
 			return this.findActorByScriptName(key);
 		}
 		const fields = typeof ref === "object" && Array.isArray(ref.fields) ? ref.fields : null;
+		// ParseText.cpp ParseObject case '"': a quoted "ScriptableName"
+		// stored on the object, matched case-insensitively at runtime.
+		if (typeof ref === "object" && !fields && typeof ref.name === "string" && ref.name) {
+			return this.findActorByScriptName(ref.name.toUpperCase());
+		}
 		// EE-compiled scripts (this disc) use two selector layouts in one
 		// format: trigger selectors keep the classic GemRB placement
 		// (id=fields[0], subject=fields[1]), while action selectors put the
@@ -322,6 +327,22 @@ export class Game extends Scriptable {
 	findActorByScriptName(name) {
 		for (const map of this.maps) {
 			const hit = map.actors.find((a) => a.scriptName.toUpperCase() === name);
+			if (hit) return hit;
+		}
+		return null;
+	}
+
+	/**
+	 * Map::GetScriptableByDialog (Map.cpp:2098–2110) for BG2-style discs:
+	 * first actor whose CRE dialog field matches, checked across loaded maps
+	 * (GemRB only searches the current area; we keep the game-wide scan our
+	 * findActorByScriptName already does).
+	 */
+	findActorByDialogResRef(resRef) {
+		const key = String(resRef ?? "").toUpperCase();
+		if (!key || key === "*") return null;
+		for (const map of this.maps) {
+			const hit = map.actors.find((a) => String(a.dialogResRef ?? "").toUpperCase() === key);
 			if (hit) return hit;
 		}
 		return null;

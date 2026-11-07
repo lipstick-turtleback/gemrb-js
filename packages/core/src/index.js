@@ -32,6 +32,19 @@ export {
 	serializeCre,
 	swapKitWords,
 } from "./formats/cre.js";
+export {
+	DLG_TR_ACTION,
+	DLG_TR_ADDJOURNAL,
+	DLG_TR_FINAL,
+	DLG_TR_IMMEDIATE,
+	DLG_TR_JOURNAL,
+	DLG_TR_QUESTGROUP,
+	DLG_TR_SOLVED,
+	DLG_TR_TEXT,
+	DLG_TR_TRIGGER,
+	DLG_TR_UNSOLVED,
+	parseDlg,
+} from "./formats/dlg.js";
 export { parseIds } from "./formats/ids.js";
 export { ITM_V1, ITM_V2, parseItm } from "./formats/itm.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";

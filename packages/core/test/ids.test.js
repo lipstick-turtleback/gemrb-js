@@ -53,6 +53,22 @@ test("wildcard suffixes match by prefix like IDSImporter", () => {
 	assert.equal(ids.valueOf("EQUIP_ANY"), undefined);
 });
 
+test("valueOf finds the bare name of a stored prototype-suffixed symbol", () => {
+	// TRIGGER.ids stores keys WITH the prototype suffix; the text compiler
+	// looks them up by bare name ("NumTimesTalkedTo"). Before the scan loop,
+	// every prototype-bearing symbol resolved as undefined → script-text
+	// silently compiled to id 0 (0xffffffff & 0x3fff style collision).
+	const ids = parseIds(
+		"0x4039 NUMTIMESTALKEDTO(I:NUM*)\r\n0x400F GLOBAL(S:NAME*,S:AREA*,I:VALUE*)",
+		"TRIGGER.ids",
+	);
+	assert.equal(ids.valueOf("NUMTIMESTALKEDTO"), 0x4039);
+	assert.equal(ids.valueOf("NumTimesTalkedTo"), 0x4039);
+	assert.equal(ids.valueOf("GLOBAL"), 0x400f);
+	assert.equal(ids.valueOf("Global(S:Name*,S:Area*,I:Value*)"), 0x400f); // full key too
+	assert.equal(ids.valueOf("NOSUCHTRIGGER"), undefined);
+});
+
 test("rejects malformed value tokens", () => {
 	assert.throws(() => parseIds("notanumber SYMBOL", "bad.ids"), BinaryFormatError);
 });

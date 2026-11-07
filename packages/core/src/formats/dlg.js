@@ -1,0 +1,253 @@
+/**
+ * DLG dialog resources — port of GemRB `plugins/DLGImporter/DLGImporter.cpp`
+ * (v1.0 = BG1 style, v1.0.4 = BG2 style adds a header Flags dword).
+ *
+ * Binary layout, little-endian throughout:
+ *   8 B  signature "DLG V1.0" (case-insensitive)
+ *   header dwords: StatesCount, StatesOffset, TransitionsCount,
+ *     TransitionsOffset, StateTriggersOffset, StateTriggersCount,
+ *     TransitionTriggersOffset, TransitionTriggersCount, ActionsOffset,
+ *     ActionsCount, [v1.0.4 only] Flags
+ *   state (16 B):     StrRef, FirstTransition, TransitionsCount, TriggerIndex
+ *   transition (32 B): Flags, TextStrRef, JournalStrRef, TriggerIndex,
+ *     ActionIndex, Dialog ResRef (8 B), StateIndex
+ *   trigger / action table entries (8 B): Offset, Length — each entry points
+ *   at RAW SCRIPT TEXT (not compiled BCS), compiled at import time; see
+ *   `compileTextTrigger`/`compileTextAction` in `@grb/sim` script-text.js.
+ *
+ * GemRB's version quirk: v1.0.0 is detected by `StatesOffset === 0x34` for
+ * BG2 files carrying the extra Flags dword; anything else is treated as the
+ * 48-byte v1.0 header (DLGImporter.cpp:100–110).
+ */
+
+import { BinaryFormatError } from "../binary/errors.js";
+
+/** Transition flags — GemRB `Dialog.h` IE_DLG_TR_* (BG2 EE-style bits). */
+export const DLG_TR_TEXT = 0x01;
+export const DLG_TR_TRIGGER = 0x02;
+export const DLG_TR_ACTION = 0x04;
+export const DLG_TR_FINAL = 0x08;
+export const DLG_TR_JOURNAL = 0x10;
+export const DLG_TR_UNSOLVED = 0x40;
+export const DLG_TR_ADDJOURNAL = 0x80;
+export const DLG_TR_SOLVED = 0x100;
+export const DLG_TR_IMMEDIATE = 0x200;
+export const DLG_TR_QUESTGROUP = 0x4000;
+
+const SIGNATURE = "DLG V1.0";
+const HEADER_V100 = 48;
+const HEADER_V104 = 52;
+const STATE_SIZE = 16;
+const TRANSITION_SIZE = 32;
+const ENTRY_SIZE = 8;
+const INVALID = 0xffffffff;
+
+/**
+ * @param {Uint8Array} bytes full .dlg file contents
+ * @param {string} [name] resource name for error messages
+ * @returns {{
+ *   version: 100 | 104,
+ *   flags: number,
+ *   states: Array<{strRef: number, firstTransition: number, transitionsCount: number, triggerIndex: number, triggerText: string|null}>,
+ *   transitions: Array<{flags: number, textStrRef: number, journalStrRef: number, triggerIndex: number, actionIndex: number, dialog: string, stateIndex: number, conditionText: string|null, actionText: string|null}>,
+ *   stateTriggers: Array<string|null>,
+ *   transitionTriggers: Array<string|null>,
+ *   actions: Array<string|null>,
+ *   order: number[]
+ * }}
+ */
+export function parseDlg({ name = "<memory>", bytes } = {}) {
+	if (!(bytes instanceof Uint8Array)) {
+		throw new BinaryFormatError(`DLG ${name}: expected Uint8Array`);
+	}
+	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	if (bytes.byteLength < HEADER_V100) {
+		throw new BinaryFormatError(`DLG ${name}: truncated header`, { name });
+	}
+	const signature = readAscii(bytes, 0, 8);
+	// strnicmp comparison (DLGImporter.cpp:92).
+	if (signature.toUpperCase() !== SIGNATURE.toUpperCase()) {
+		throw new BinaryFormatError(`DLG ${name}: bad signature "${signature}"`, {
+			name,
+		});
+	}
+
+	// Header dwords after the 8-byte signature.
+	const statesCount = dv.getUint32(8, true);
+	const statesOffset = dv.getUint32(12, true);
+	const transitionsCount = dv.getUint32(16, true);
+	const transitionsOffset = dv.getUint32(20, true);
+	const stateTriggersOffset = dv.getUint32(24, true);
+	const stateTriggersCount = dv.getUint32(28, true);
+	const transitionTriggersOffset = dv.getUint32(32, true);
+	const transitionTriggersCount = dv.getUint32(36, true);
+	const actionsOffset = dv.getUint32(40, true);
+	const actionsCount = dv.getUint32(44, true);
+
+	// GemRB: BG2 v1.04 files are identified by StatesOffset === 0x34 (the
+	// extra Flags dword shifts the state table past 48). v1.0 files get
+	// Flags=1 so dialog does not freeze scripts unless the game says so
+	// (DLGImporter.cpp:100–110).
+	const version = statesOffset === HEADER_V104 ? 104 : 100;
+	let flags = 1;
+	if (version === 104) {
+		if (bytes.byteLength < HEADER_V104) {
+			throw new BinaryFormatError(`DLG ${name}: truncated v1.0.4 header`, {
+				name,
+			});
+		}
+		flags = dv.getUint32(48, true);
+	}
+
+	// Read the raw script-text tables first: states and transitions resolve
+	// their condition/action text through these slots at import (DLGImporter).
+	const stateTriggers = readTextTable(
+		bytes,
+		stateTriggersOffset,
+		stateTriggersCount,
+		name,
+		"state trigger",
+	);
+	const transitionTriggers = readTextTable(
+		bytes,
+		transitionTriggersOffset,
+		transitionTriggersCount,
+		name,
+		"transition trigger",
+	);
+	const actions = readTextTable(bytes, actionsOffset, actionsCount, name, "action");
+
+	const states = new Array(statesCount);
+	for (let i = 0; i < statesCount; i++) {
+		const off = statesOffset + i * STATE_SIZE;
+		checkRange(bytes, off, STATE_SIZE, name, "state record");
+		const triggerIndex = dv.getUint32(off + 12, true);
+		states[i] = {
+			strRef: dv.getUint32(off + 0, true),
+			firstTransition: dv.getUint32(off + 4, true),
+			transitionsCount: dv.getUint32(off + 8, true),
+			triggerIndex,
+			// GetStateTrigger (DLGImporter.cpp:145–169): (signed)-1 → slot 0,
+			// out-of-range or zero length → no condition at all.
+			triggerText: readTriggerText(stateTriggers, triggerIndex === INVALID ? 0 : triggerIndex),
+		};
+	}
+
+	const transitions = new Array(transitionsCount);
+	for (let i = 0; i < transitionsCount; i++) {
+		const off = transitionsOffset + i * TRANSITION_SIZE;
+		checkRange(bytes, off, TRANSITION_SIZE, name, "transition record");
+		const flagsT = dv.getUint32(off + 0, true);
+		let textStrRef = dv.getUint32(off + 4, true);
+		let journalStrRef = dv.getUint32(off + 8, true);
+		// Invalidated strRefs mirror Dialog.cpp — a transition without the
+		// matching flag carries no text (IE_DLG_TR_TEXT/JOURNAL).
+		if (!(flagsT & DLG_TR_TEXT)) textStrRef = INVALID;
+		if (!(flagsT & DLG_TR_JOURNAL)) journalStrRef = INVALID;
+		const triggerIndex = dv.getUint32(off + 12, true);
+		const actionIndex = dv.getUint32(off + 16, true);
+		transitions[i] = {
+			flags: flagsT,
+			textStrRef,
+			journalStrRef,
+			triggerIndex,
+			actionIndex,
+			dialog: readResRef(bytes, off + 20),
+			stateIndex: dv.getUint32(off + 28, true),
+			// GetTransition (DLGImporter.cpp:105–127): condition and actions
+			// exist only when their flags demand them (IE_DLG_TR_TRIGGER /
+			// IE_DLG_TR_ACTION); otherwise they are absent entirely.
+			conditionText:
+				flagsT & DLG_TR_TRIGGER ? readTriggerText(transitionTriggers, triggerIndex) : null,
+			actionText: flagsT & DLG_TR_ACTION ? (actions[actionIndex] ?? null) : null,
+		};
+	}
+
+	// GemRB builds `Order` while importing states: `dlg.Order[TriggerIndex] =
+	// stateIndex` guarded by `TriggerIndex < StatesCount` (DLGImporter.cpp:81–83).
+	// The vector is zero-filled, so states whose trigger index is out of that
+	// range simply never appear (their Order slot still resolves to state 0 —
+	// FindFirstState re-evaluates state 0 harmlessly).
+	const order = new Array(statesCount).fill(0);
+	for (let i = 0; i < statesCount; i++) {
+		const ti = states[i].triggerIndex;
+		if (ti < statesCount) {
+			order[ti] = i;
+		}
+	}
+
+	return {
+		version,
+		flags,
+		states,
+		transitions,
+		stateTriggers,
+		transitionTriggers,
+		actions,
+		order,
+	};
+}
+
+/** Table access mirroring GetStateTrigger/GetTransitionTrigger out-of-range → null. */
+function readTriggerText(table, index) {
+	return index >= 0 && index < table.length ? (table[index] ?? null) : null;
+}
+
+/**
+ * Raw script text table: (Offset,Length) entry pairs → latin1 strings.
+ * GemRB compiles each non-empty blob with GenerateTrigger/GenerateAction;
+ * a zero-length blob means "no trigger". A blob that only holds `//`
+ * comments compiles to a trigger that always fires (DLGImporter.cpp:147–170).
+ * @returns {Array<string|null>} null for zero-length entries
+ */
+function readTextTable(bytes, offset, count, name, kind) {
+	/** @type {Array<string|null>} */
+	const out = new Array(count).fill(null);
+	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	for (let i = 0; i < count; i++) {
+		const entry = offset + i * ENTRY_SIZE;
+		checkRange(bytes, entry, ENTRY_SIZE, name, `${kind} table entry`);
+		const textOffset = dv.getUint32(entry, true);
+		const length = dv.getUint32(entry + 4, true);
+		if (length === 0) continue;
+		checkRange(bytes, textOffset, length, name, kind);
+		// latin1 keeps the bytes byte-for-byte; script text is ASCII in
+		// practice, strlow is applied by the compiler like GemRB does.
+		out[i] = latin1(bytes.subarray(textOffset, textOffset + length));
+	}
+	return out;
+}
+
+function checkRange(bytes, offset, length, name, what) {
+	if (offset < 0 || offset + length > bytes.byteLength) {
+		throw new BinaryFormatError(`DLG ${name}: truncated ${what}`, {
+			name,
+			offset,
+		});
+	}
+}
+
+function readAscii(bytes, offset, length) {
+	let out = "";
+	for (let i = 0; i < length; i++) out += String.fromCharCode(bytes[offset + i]);
+	return out;
+}
+
+function latin1(bytes) {
+	// Trim trailing NULs: some tools pad script blobs.
+	let end = bytes.length;
+	while (end > 0 && bytes[end - 1] === 0) end--;
+	let out = "";
+	for (let i = 0; i < end; i++) out += String.fromCharCode(bytes[i]);
+	return out;
+}
+
+function readResRef(bytes, offset) {
+	let out = "";
+	for (let i = 0; i < 8; i++) {
+		const c = bytes[offset + i];
+		if (c === 0) break;
+		out += String.fromCharCode(c);
+	}
+	return out.trim();
+}

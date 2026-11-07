@@ -1,0 +1,447 @@
+// Dialog runtime — port of GemRB `core/Dialog.cpp` + `core/DialogHandler.cpp`
+// (InitDialog :51, EndDialog :131, FindFirstState, DialogChoose :369,
+// DialogChooseTransition). A dialog is a resource loaded from a .dlg file;
+// states (speaker lines) hold transition lists (player options), each with a
+// trigger condition (compiled from raw script text — see script-text.js), an
+// action list and an optional link to another dialog/state.
+//
+// Deviations from GemRB, by design:
+//  * Resource loading is async (scheduler/tlk return promises), so
+//    openDialog/chooseOption are async where GemRB is synchronous.
+//  * DF_FREEZE_SCRIPTS is not modelled: area/actor scripts keep running
+//    during a dialog (dialog actions land on the target's normal action
+//    queue, which is GemRB's AddAction path anyway).
+//  * Journal entries (IE_DLG_TR_JOURNAL) are reported through display hooks
+//    only until a quest journal subsystem lands.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import {
+	BinaryFormatError,
+	DLG_TR_ACTION,
+	DLG_TR_FINAL,
+	DLG_TR_IMMEDIATE,
+	DLG_TR_JOURNAL,
+	DLG_TR_TEXT,
+	LOG_LEVEL,
+	mainLogger,
+} from "@grb/core";
+
+import { compileTextActions, compileTextCondition } from "./script-text.js";
+
+const INVALID = 0xffffffff;
+/** DisplayString category for dialog lines (GemRB `Game.h` DIALOG). */
+export const DLG_DISPLAY_DIALOG = 4;
+
+/**
+ * Loader with parse cache, mirroring createSpellLoader (spells.js:661):
+ * scheduler bytes → parseDlg, `null` on any failure (GemRB GetDialog).
+ * @param {{ getBytes: (ref: string, type: number) => Promise<Uint8Array|null|undefined> }} scheduler
+ * @param {Record<string, number>} typeByExt TYPE_BY_EXT from @grb/core
+ */
+export function createDlgLoader(scheduler, typeByExt) {
+	const cache = new Map();
+	/** @returns {Promise<import("@grb/core").parseDlg extends any ? any : any>|null} */
+	const load = async (resRef) => {
+		const key = resRef.toUpperCase();
+		if (cache.has(key)) return cache.get(key);
+		let entry = null;
+		try {
+			const bytes = await scheduler.getBytes(key, typeByExt.dlg);
+			if (bytes) {
+				const { parseDlg } = await import("@grb/core");
+				entry = parseDlg({ name: key, bytes });
+			}
+		} catch (err) {
+			mainLogger.warning(
+				"Resources",
+				"dialog {} could not be loaded: {}",
+				key,
+				err instanceof BinaryFormatError ? err.message : String(err?.message ?? err),
+			);
+			entry = null;
+		}
+		mainLogger.log(
+			LOG_LEVEL.DEBUG,
+			"Dialog",
+			"dialog {} loaded ({} states, {} transitions)",
+			key,
+			entry?.states?.length ?? 0,
+			entry?.transitions?.length ?? 0,
+		);
+		cache.set(key, entry);
+		return entry;
+	};
+	return {
+		load,
+		peek: (resRef) => cache.get(resRef.toUpperCase()),
+		exists: async (resRef) => (await load(resRef)) !== null,
+	};
+}
+
+/** Text cache + await-safe tlk access (getString may be sync or async). */
+async function resolveText(game, strRef) {
+	if (typeof strRef !== "number" || strRef === INVALID || strRef < 0) return null;
+	const tlk = game?.tlk;
+	if (!tlk?.getString) return null;
+	try {
+		return (await tlk.getString(strRef)) ?? null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * A dialog session — the ported shape of GemRB's Dialog + DialogHandler
+ * state. Exactly one is `game.activeDialog` while a conversation runs.
+ */
+export class DialogSession {
+	/**
+	 * @param {{ game: object, speaker: object|null, target: object, resRef: string, dlg: object }} init
+	 */
+	constructor({ game, speaker, target, resRef, dlg }) {
+		this.game = game;
+		/** the player-controlled scriptable driving the conversation */
+		this.speaker = speaker;
+		/** NPC the dialog belongs to (conditions/actions evaluate on it) */
+		this.target = target;
+		this.resRef = resRef;
+		this.dlg = dlg;
+		/** current state record index, null once ended */
+		this.stateIndex = null;
+		/** transition indices currently selectable (DialogChoose's list) */
+		this.validTransitions = [];
+		/** per-dialog compile caches (GemRB compiles once at import) */
+		this._conditions = new Map();
+		this._actions = new Map();
+	}
+
+	get ended() {
+		return this.stateIndex === null;
+	}
+
+	/**
+	 * Compile+cache a script-text blob into a condition record, or null when
+	 * it means "no trigger" (missing/zero-length blob). GemRB semantics:
+	 * a missing condition is skipped by FindFirstState and treated as always
+	 * valid by GetDialogOptions; comment-only or all-uncompilable blobs
+	 * compile to an empty trigger list, which evaluates TRUE
+	 * (GameScript.cpp:2026, "a // comment counts as true()").
+	 */
+	conditionFor(text) {
+		if (text === null || text === undefined || text === "") return null;
+		if (this._conditions.has(text)) return this._conditions.get(text);
+		const cond = compileTextCondition(text, this.game.scriptRegistry);
+		this._conditions.set(text, cond);
+		return cond;
+	}
+
+	actionsFor(text) {
+		if (text === null || text === undefined || text.trim() === "") return null;
+		if (this._actions.has(text)) return this._actions.get(text);
+		const actions = compileTextActions(text, this.game.scriptRegistry);
+		this._actions.set(text, actions);
+		return actions;
+	}
+
+	/**
+	 * Dialog::FindFirstState port: walk the import Order table; a state
+	 * without a (valid) trigger condition is NOT selectable here, matching
+	 * GemRB's `state->condition && …->Evaluate` check.
+	 * @returns {number|null} state record index
+	 */
+	findFirstState() {
+		const { order, states } = this.dlg;
+		// Order slots for unreachable states stay 0 (zero-filled Order), so a
+		// duplicate first-state candidate may be evaluated twice — same as
+		// GemRB. No FindRandomState fallback here: GemRB's InitDialog path
+		// only reports failure.
+		for (let i = 0; i < order.length; i++) {
+			const stateIdx = order[i];
+			if (stateIdx < 0 || stateIdx >= states.length) continue;
+			const cond = this.conditionFor(states[stateIdx].triggerText);
+			if (!cond) continue;
+			if (evaluate(cond, this.target, this.game)) return stateIdx;
+		}
+		return null;
+	}
+
+	/** Set the current state: display its line and compute selectable options. */
+	setState(stateIndex) {
+		this.stateIndex = stateIndex;
+		const state = this.dlg.states[stateIndex];
+		const first = state.firstTransition;
+		const end = Math.min(first + state.transitionsCount, this.dlg.transitions.length);
+		this.validTransitions = [];
+		for (let t = first; t < end; t++) {
+			const trans = this.dlg.transitions[t];
+			// GetDialogOptions (DialogHandler.cpp:203–209): a transition is
+			// selectable unless it has a trigger condition that evaluates
+			// false — missing or empty conditions are always true.
+			const cond = this.conditionFor(trans.conditionText);
+			if (!cond || evaluate(cond, this.target, this.game)) this.validTransitions.push(t);
+		}
+		mainLogger.log(
+			LOG_LEVEL.DEBUG,
+			"Dialog",
+			"{} state {} ({} options)",
+			this.resRef,
+			stateIndex,
+			this.validTransitions.length,
+		);
+	}
+
+	/**
+	 * DialogChoose(-1)/options port: the selectable transitions of the current
+	 * state with their (resolved) text. Transitions without IE_DLG_TR_TEXT
+	 * carry no clickable line (textStrRef invalidated at import), like GemRB.
+	 * @returns {Promise<Array<{slot: number, transition: number, text: string|null, textStrRef: number, journalStrRef: number, final: boolean, flags: number}>>}
+	 */
+	async options() {
+		if (this.ended) return [];
+		const out = [];
+		for (let slot = 0; slot < this.validTransitions.length; slot++) {
+			const t = this.validTransitions[slot];
+			const trans = this.dlg.transitions[t];
+			const text = await resolveText(this.game, trans.textStrRef);
+			out.push({
+				slot,
+				transition: t,
+				text,
+				textStrRef: trans.textStrRef,
+				journalStrRef: trans.journalStrRef,
+				final: (trans.flags & DLG_TR_FINAL) !== 0,
+				flags: trans.flags,
+			});
+		}
+		return out;
+	}
+
+	/** Current speaker line (state StrRef), resolved through the TLK. */
+	async currentText() {
+		if (this.ended) return null;
+		return resolveText(this.game, this.dlg.states[this.stateIndex].strRef);
+	}
+
+	/** Display the current state's line (InitDialog's DisplayString call). */
+	async displayState() {
+		const strRef = this.dlg.states[this.stateIndex]?.strRef;
+		const text = await resolveText(this.game, strRef);
+		mainLogger.log(
+			LOG_LEVEL.DEBUG,
+			"Dialog",
+			"{} speaks {} {} {}",
+			this.resRef,
+			this.stateIndex,
+			strRef,
+			JSON.stringify(text ?? "<no tlk>"),
+		);
+		this.game.onDisplayString?.({
+			owner: this.target,
+			strRef: strRef ?? INVALID,
+			strref: strRef ?? INVALID,
+			category: DLG_DISPLAY_DIALOG,
+			kind: "speaker",
+			text: text ?? undefined,
+		});
+		return text;
+	}
+
+	/**
+	 * DialogChooseTransition port: apply the chosen option — journal text,
+	 * party line, transition actions queued on the target (GemRB AddAction),
+	 * FINAL/external-link/next-state handling.
+	 * Deviation: GemRB's GUI passes the raw transition index into
+	 * DialogChoose; this API takes a slot into options() instead, and the
+	 * auto continue/end option (DialogHandler.cpp:195–226) is not modelled.
+	 * @param {number} slot index into options()
+	 * @returns {Promise<{ended: boolean, stateIndex?: number, redirectedTo?: string}>}
+	 */
+	async chooseOption(slot) {
+		if (this.ended) return { ended: true };
+		const t = this.validTransitions[slot];
+		if (t === undefined) {
+			// GemRB DialogChoose: an invalid selection warns and ends the
+			// dialog ("There were no valid dialog options!" + OpenEndWindow).
+			mainLogger.warning("Dialog", "There were no valid dialog options! ({})", slot);
+			this.end();
+			return { ended: true };
+		}
+		const trans = this.dlg.transitions[t];
+
+		// Journal (DialogChooseTransition: IE_DLG_TR_JOURNAL ⇒ AddQuotient).
+		if ((trans.flags & DLG_TR_JOURNAL) !== 0) {
+			const text = await resolveText(this.game, trans.journalStrRef);
+			this.game.onDisplayString?.({
+				owner: this.target,
+				strref: trans.journalStrRef,
+				category: DLG_DISPLAY_DIALOG,
+				kind: "journal",
+				text: text ?? undefined,
+			});
+		}
+		// Party line: the transition's own text (player's chosen answer).
+		if ((trans.flags & DLG_TR_TEXT) !== 0) {
+			const text = await resolveText(this.game, trans.textStrRef);
+			this.game.onDisplayString?.({
+				owner: this.target,
+				strref: trans.textStrRef,
+				category: DLG_DISPLAY_DIALOG,
+				kind: "party",
+				text: text ?? undefined,
+			});
+		}
+
+		// Actions run on the dialog target's script queue (AddAction path).
+		const actions = this.actionsFor(trans.actionText);
+		if (actions?.length) {
+			mainLogger.log(
+				LOG_LEVEL.DEBUG,
+				"Dialog",
+				"{} transition {} queues {} actions",
+				this.resRef,
+				t,
+				actions.length,
+			);
+			this.target.queueActions?.(actions, this.game);
+			// IE_DLG_TR_IMMEDIATE: run before the dialog continues
+			// (DialogChooseTransition: target->ImmediateEvent()).
+			if ((trans.flags & DLG_TR_IMMEDIATE) !== 0) this.target.processActions?.({});
+		} else if ((trans.flags & DLG_TR_ACTION) !== 0) {
+			mainLogger.log(
+				LOG_LEVEL.DEBUG,
+				"Dialog",
+				"{} transition {} action failed to compile",
+				this.resRef,
+				t,
+			);
+		}
+
+		// FINAL ends the conversation (checked after actions, like GemRB).
+		if ((trans.flags & DLG_TR_FINAL) !== 0) {
+			this.end();
+			return { ended: true };
+		}
+
+		// External dialog link: a non-empty Dialog resref different from the
+		// current one redirects the conversation (DialogChooseTransition).
+		if (trans.dialog !== "" && trans.dialog.toUpperCase() !== this.resRef.toUpperCase()) {
+			const newTarget = this.game.findActorByDialogResRef?.(trans.dialog) ?? null;
+			if (!newTarget) {
+				// GemRB: "Can't redirect dialog" + EndDialog.
+				mainLogger.warning(
+					"Dialog",
+					"can't redirect dialog {} (no actor with dialog {})",
+					this.resRef,
+					trans.dialog,
+				);
+				this.end();
+				return { ended: true };
+			}
+			this.end();
+			const session = await openDialog({
+				game: this.game,
+				speaker: this.speaker,
+				target: newTarget,
+				dialogRef: trans.dialog,
+				initialState: trans.stateIndex !== INVALID ? trans.stateIndex : undefined,
+			});
+			return session ? { ended: false, redirectedTo: trans.dialog } : { ended: true };
+		}
+
+		// Same-dialog continuation.
+		const next = trans.stateIndex;
+		if (next === INVALID || next >= this.dlg.states.length) {
+			// No state to continue to: the conversation runs out (GemRB would
+			// show an empty transcript and close).
+			this.end();
+			return { ended: true };
+		}
+		this.setState(next);
+		await this.displayState();
+		return { ended: false, stateIndex: next };
+	}
+
+	/** EndDialog port: clear state and detach from the world. */
+	end() {
+		this.stateIndex = null;
+		this.validTransitions = [];
+		if (this.game.activeDialog === this) this.game.activeDialog = null;
+	}
+}
+
+/** evaluateCondition indirection keeps the import surface small for tests. */
+import { evaluateCondition } from "./script-runner.js";
+
+const evaluate = (cond, owner, world) => evaluateCondition(cond, owner, world);
+
+/**
+ * Dialog::InitDialog port (Dialog.cpp:51–100): load the .dlg, cross-set
+ * LastTalker, and pick the opening state via FindFirstState unless an
+ * `initialState` is given (external dialog links). An empty/"*" dialogRef
+ * falls back to the target's CRE dialog field — GemRB does that lookup in
+ * the callers (e.g. GameScript::StartDialogue), we absorb it here.
+ * @returns {Promise<DialogSession|null>}
+ */
+export async function openDialog({ game, speaker, target, dialogRef = "", initialState } = {}) {
+	if (!target) {
+		// GemRB: "invalid dialog object"
+		mainLogger.warning("Dialog", "InitDialog without a target");
+		return null;
+	}
+	let resRef = String(dialogRef ?? "").trim();
+	if (resRef === "" || resRef === "*") resRef = String(target.dialogResRef ?? "").trim();
+	if (resRef === "") {
+		// GemRB: "no dialog object specified, dialog will not run"
+		mainLogger.log(LOG_LEVEL.DEBUG, "Dialog", "no dialog specified for target; aborting");
+		return null;
+	}
+	const dlg = await game.dlgLoader?.load(resRef);
+	if (!dlg) return null;
+
+	const session = new DialogSession({ game, speaker, target, resRef, dlg });
+
+	// LastTalker cross-set (InitDialog :75-77): each side remembers the other.
+	if (speaker) speaker.lastTalker = target;
+	target.lastTalker = speaker ?? null;
+
+	const stateIndex =
+		initialState !== undefined && initialState < dlg.states.length
+			? initialState
+			: session.findFirstState();
+	if (stateIndex === null || stateIndex === undefined) {
+		mainLogger.warning("Dialog", "{}: could not find a proper state to run!", resRef);
+		return null;
+	}
+
+	game.activeDialog = session;
+	session.setState(stateIndex);
+	await session.displayState();
+	return session;
+}
+
+/**
+ * Register the dialog-only opcodes. These names exist nowhere in ACTION.ids
+ * (verified: no "EndDialogue"/"Dialogue" string in GemRB's C++ either — they
+ * are GemRB GUIScript-side names), so they dispatch through the executor's
+ * name fallback (scriptable.js processActions).
+ * @param {object} registry buildScriptRegistry result
+ */
+export function registerDialogActions(registry) {
+	const start = ({ action, owner, world }) => {
+		// Dialogue()/StartDialogue(o:object): talk to the action's object
+		// using its own CRE dialog field; the first party member is the
+		// speaker (GemRB: the dialogue is started from the party side).
+		const ref = action.objects?.find((o) => o !== null && o !== undefined);
+		const target = world.resolveObject?.(ref ?? { fields: [1] }, owner) ?? owner;
+		const speaker = world.party?.[0] ?? null;
+		openDialog({ game: world, speaker, target, dialogRef: action.str0 ?? "" }).catch(() => {});
+		return "done";
+	};
+	for (const name of ["dialogue", "startdialogue", "startdialoguenoset"]) {
+		registry.actionsByName.set(name, start);
+	}
+	registry.actionsByName.set("enddialogue", ({ world }) => {
+		world.activeDialog?.end();
+		return "done";
+	});
+}

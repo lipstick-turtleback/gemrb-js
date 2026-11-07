@@ -41,7 +41,10 @@ export function evaluateCondition(condition, owner, world) {
  * what drives Condition::Evaluate's OR(n) grouping.
  */
 export function evaluateTrigger(trigger, owner, world) {
-	const fn = world.scriptRegistry?.triggersById.get(trigger.id);
+	// Text-compiled dialog triggers carry no numeric id (id === -1); their
+	// handler is resolved by name, same fallback as processActions.
+	const registry = world.scriptRegistry;
+	const fn = registry?.triggersById.get(trigger.id) ?? registry?.triggersByName.get(trigger.name);
 	if (!fn) return 0; // unhandled opcode -> False, like GemRB caching it
 	let raw;
 	try {

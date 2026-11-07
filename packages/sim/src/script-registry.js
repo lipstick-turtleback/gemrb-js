@@ -5,27 +5,59 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { parseIds } from "@grb/core";
-
+import { registerDialogActions } from "./dialog.js";
 import { bindActionIds, registerCoreActions } from "./script-actions.js";
 import { bindTriggerIds, registerCoreTriggers } from "./script-triggers.js";
 
 /**
- * @param {{ triggerIdsText?: string, actionIdsText?: string }} [tables]
+ * @param {{ triggerIdsText?: string, actionIdsText?: string, objectIdsText?: string }} [tables]
  *   IDS file contents; core opcodes are registered either way, an absent
  *   table just means hosts must bind names themselves.
- * @returns {{ triggersByName: Map, triggersById: Map, actionsByName: Map, actionsById: Map }}
+ * @returns {{ triggersByName: Map, triggersById: Map, actionsByName: Map,
+ *   actionsById: Map, triggerPrototypes: Map, actionPrototypes: Map,
+ *   idsTables: Map, objectIds: import("@grb/core").IdsTable|null }}
  */
-export function buildScriptRegistry({ triggerIdsText, actionIdsText } = {}) {
+export function buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsText } = {}) {
 	const registry = {
 		triggersByName: new Map(),
 		triggersById: new Map(),
 		actionsByName: new Map(),
 		actionsById: new Map(),
+		// name(lower) → { value, proto } from the IDS prototype suffixes
+		// ("ForceSpell(O:OBJECT*,I:SPELL*)" → proto "o:object*,i:spell*");
+		// consumed by script-text.js like GemRB's triggersTable/actionTable.
+		triggerPrototypes: new Map(),
+		actionPrototypes: new Map(),
+		// named IDS tables for GetIdsValue(src, tableName) (ParseText.cpp):
+		// "object" at minimum; hosts may add "spell", "state", ...
+		idsTables: new Map(),
+		objectIds: null,
 	};
 	registerCoreTriggers(registry);
 	registerCoreActions(registry);
-	if (triggerIdsText !== undefined)
-		bindTriggerIds(registry, parseIds(triggerIdsText, "TRIGGER.ids"));
-	if (actionIdsText !== undefined) bindActionIds(registry, parseIds(actionIdsText, "ACTION.ids"));
+	if (triggerIdsText !== undefined) {
+		const ids = parseIds(triggerIdsText, "TRIGGER.ids");
+		bindTriggerIds(registry, ids);
+		registry.idsTables.set("trigger", ids);
+		for (const [name, proto] of ids.prototypes) {
+			registry.triggerPrototypes.set(name.toLowerCase(), { value: ids.valueOf(name), proto });
+		}
+	}
+	if (actionIdsText !== undefined) {
+		const ids = parseIds(actionIdsText, "ACTION.ids");
+		bindActionIds(registry, ids);
+		registry.idsTables.set("action", ids);
+		for (const [name, proto] of ids.prototypes) {
+			registry.actionPrototypes.set(name.toLowerCase(), { value: ids.valueOf(name), proto });
+		}
+	}
+	if (objectIdsText !== undefined) {
+		const ids = parseIds(objectIdsText, "OBJECT.ids");
+		registry.objectIds = ids;
+		registry.idsTables.set("object", ids);
+	}
+	// Dialog opcodes dispatch through the name fallback (no ACTION.ids
+	// entries exist for them); registered last so disc bindings win.
+	registerDialogActions(registry);
 	return registry;
 }

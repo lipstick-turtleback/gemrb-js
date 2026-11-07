@@ -176,45 +176,82 @@ export class Scriptable {
 	 * and skips), so one instant action drains on the tick it was queued.
 	 */
 	processActions(_ctx = {}) {
-		if (this.currentAction) {
+		// Text-compiled dialog actions have no numeric id (GemRB resolves
+		// names like EndDialogue through its GUIScript override table, not
+		// ACTION.ids); the name binding is the fallback dispatch key.
+		const handlerFor = (registry, action) =>
+			registry?.actionsById.get(action.id) ?? registry?.actionsByName.get(action.name);
+		// ActionOverride port: the override target takes the helm for this
+		// one action (GemRB reserves objects[0]; we carry the target in an
+		// explicit field). Unresolvable target ⇒ action dropped.
+		const executorFor = (entry, owner) =>
+			entry.action.ownerOverride
+				? (entry.world.resolveObject?.(entry.action.ownerOverride, owner) ?? null)
+				: owner;
+		// A fake/placeholder currentAction without an action record (tests use
+		// {busy:true}) just holds the slot, like GemRB's unowned action.
+		if (this.currentAction?.action) {
 			const { action, world } = this.currentAction;
-			const fn = world?.scriptRegistry?.actionsById.get(action.id);
+			const fn = handlerFor(world?.scriptRegistry, action);
+			const executor = executorFor(this.currentAction, this);
 			// Re-evaluate until the opcode releases it; without a resolvable
 			// opcode the action keeps holding (fake/foreign owners included).
-			if (fn) this.currentAction.done = fn({ action, owner: this, world }) === "done";
+			if (executor && fn) {
+				this.currentAction.done = fn({ action, owner: executor, world }) === "done";
+			} else if (action.ownerOverride) {
+				mainLogger.once(
+					`override-${action.name ?? action.id}`,
+					LOG_LEVEL.WARNING,
+					"GameScript",
+					"ActionOverride target unresolvable for {}; action dropped",
+					describeActor(this),
+				);
+				this.currentAction = null;
+			}
 			// The opcode itself may drop the slot (Continue clears the queue).
 			if (this.currentAction?.done) {
 				dbg(
 					"Scripting",
 					"{} finished action {}",
-					describeActor(this),
-					actionNameById(world?.scriptRegistry, action.id),
+					describeActor(executor ?? this),
+					action.name ?? actionNameById(world?.scriptRegistry, action.id),
 				);
 				this.currentAction = null;
 			}
 		}
 		while (!this.currentAction && this.actionQueue.length > 0) {
 			const entry = this.actionQueue.shift();
-			const fn = entry.world.scriptRegistry?.actionsById.get(entry.action.id);
-			if (!fn) {
-				// unbindable opcode: no-op and advance (GemRB R_ERROR-ish)
-				mainLogger.once(
-					`action-${entry.action.id}`,
-					LOG_LEVEL.WARNING,
-					"GameScript",
-					"no handler for action id {} (owner {}); action dropped",
-					entry.action.id,
-					describeActor(this),
-				);
+			const fn = handlerFor(entry.world.scriptRegistry, entry.action);
+			const executor = executorFor(entry, this);
+			if (!fn || !executor) {
+				// unbindable opcode / dead override: no-op and advance (GemRB R_ERROR-ish)
+				if (!fn) {
+					mainLogger.once(
+						`action-${entry.action.name ?? entry.action.id}`,
+						LOG_LEVEL.WARNING,
+						"GameScript",
+						"no handler for action {} (owner {}); action dropped",
+						entry.action.name ?? `#${entry.action.id}`,
+						describeActor(this),
+					);
+				} else {
+					mainLogger.once(
+						`override-${entry.action.name ?? entry.action.id}`,
+						LOG_LEVEL.WARNING,
+						"GameScript",
+						"ActionOverride target unresolvable for {}; action dropped",
+						describeActor(this),
+					);
+				}
 				continue;
 			}
 			dbg(
 				"Scripting",
 				"{} starts action {}",
-				describeActor(this),
-				actionNameById(entry.world.scriptRegistry, entry.action.id),
+				describeActor(executor),
+				entry.action.name ?? actionNameById(entry.world.scriptRegistry, entry.action.id),
 			);
-			const res = fn({ action: entry.action, owner: this, world: entry.world });
+			const res = fn({ action: entry.action, owner: executor, world: entry.world });
 			this.currentAction = { ...entry, done: res === "done" };
 			if (this.currentAction.done) {
 				dbg(

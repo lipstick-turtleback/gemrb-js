@@ -22,6 +22,7 @@ import {
 } from "@grb/core";
 
 import { TYPE } from "./constants.js";
+import { createDlgLoader } from "./dialog.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { CompiledScript } from "./script-runner.js";
@@ -62,6 +63,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// ported stand-in for GemRB's gamedata->GetSpell (the scheduler is async;
 	// casts hold in a "loading" phase, see spells.js).
 	game.spellLoader ??= createSpellLoader(scheduler, TYPE_BY_EXT);
+	// DialogHandler loads .dlg through gamedata->GetResourceHolder → our
+	// scheduler + parseDlg (see dialog.js createDlgLoader).
+	game.dlgLoader ??= createDlgLoader(scheduler, TYPE_BY_EXT);
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) throw new Error(`${name}: ARE not found in this install`);
 	const header = parseAre({ name, bytes: areBytes });
@@ -184,6 +188,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// dialog.tlk key for the nameplate ("Air Mephit"); GemRB's
 			// Actor keeps this strref for its name display.
 			actor.longNameStrRef = cre.longStrRef;
+			// CRE dialog field (0x2cc): the target's own dialog resref,
+			// used by Dialogue()/StartDialogue() and by dialog redirects
+			// (Map::GetScriptableByDialog compares exactly this).
+			actor.dialogResRef = String(cre.dialogResRef ?? "").trim();
 		}
 
 		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
