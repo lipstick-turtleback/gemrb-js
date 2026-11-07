@@ -334,3 +334,131 @@ test("createDlgLoader parses bytes once, returns null on failure, caches", async
 	assert.equal(await loader.exists("TESTDLG"), true);
 	assert.equal(await loader.exists("EMPTY"), false);
 });
+
+// ——— GetDialogOptions auto continue/end (DialogHandler.cpp:195–226) ———
+
+/**
+ * BG2-structured dialog: state 0 = textless transition at slot 0 (the
+ * BG2 "exit dialogue" / continue transition) with two text options above
+ * it; state 1 is the farewell.
+ */
+function makeAutoDlg({ final = false } = {}) {
+	return {
+		version: 104,
+		flags: 0x7, // opt out of DF_FREEZE_SCRIPTS so worldTick stays live here
+		states: [
+			st({ strRef: 120, triggerText: "True()", firstTransition: 0, transitionsCount: 3 }),
+			st({ strRef: 102 }),
+		],
+		transitions: [
+			tr({ flags: final ? DLG_TR_FINAL : 0, stateIndex: 1 }), // textless → auto
+			tr({ flags: DLG_TR_TEXT, textStrRef: 200, stateIndex: 1 }),
+			tr({ flags: DLG_TR_TEXT, textStrRef: 201, stateIndex: 1 }),
+		],
+		stateTriggers: ["True()", null],
+		transitionTriggers: [],
+		actions: [],
+		order: [0, 0],
+	};
+}
+
+const autoGame = (dlg) => {
+	const g = makeGame();
+	g.game.dlgLoader = { load: async () => dlg };
+	return g;
+};
+
+test("textless top transition is the auto continue option, options sit above it", async () => {
+	const { game, target } = autoGame(makeAutoDlg());
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "X" });
+	assert.deepEqual(session.autoOption(), {
+		slot: 0,
+		transition: 0,
+		kind: "continue",
+		final: false,
+	});
+	const opts = await session.options();
+	assert.deepEqual(
+		opts.map((o) => o.text),
+		["Not for you.", "Tell me the rumors."],
+	);
+	// Picking the auto transition advances like any other DialogChoose.
+	assert.deepEqual(await session.chooseOption(0), { ended: false, stateIndex: 1 });
+	assert.equal(session.stateIndex, 1);
+});
+
+test("FINAL textless transition is the end-dialogue option", async () => {
+	const { game, target } = autoGame(makeAutoDlg({ final: true }));
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "X" });
+	assert.deepEqual(session.autoOption(), { slot: 0, transition: 0, kind: "end", final: true });
+	assert.equal((await session.options()).length, 2);
+	assert.deepEqual(await session.chooseOption(0), { ended: true });
+	assert.equal(game.activeDialog, null);
+});
+
+test("descending scan hides text options below the textless barrier", async () => {
+	const dlg = makeAutoDlg();
+	// slot 0 text A, slot 1 textless continue, slot 2 text B: only B shows.
+	dlg.transitions[0].flags = DLG_TR_TEXT;
+	dlg.transitions[0].textStrRef = 220;
+	dlg.transitions[1].flags = 0; // textless barrier at slot 1
+	dlg.transitions[1].textStrRef = INVALID; // as parseDlg invalidates without DLG_TR_TEXT
+	dlg.transitions[2].flags = DLG_TR_TEXT;
+	dlg.transitions[2].textStrRef = 200;
+	const { game, target } = autoGame(dlg);
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "X" });
+	assert.deepEqual(session.autoOption(), {
+		slot: 1,
+		transition: 1,
+		kind: "continue",
+		final: false,
+	});
+	const opts = await session.options();
+	assert.deepEqual(
+		opts.map((o) => o.text),
+		["Not for you."],
+	);
+});
+
+test("DLG header pause bits drive DF_FREEZE_SCRIPTS (DialogHandler.cpp:118–124)", async () => {
+	const { game, target } = makeGame(); // makeDlg's flags: 1 → pause bit 0 set → no freeze
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "TESTDLG" });
+	assert.equal(session.freezeScripts, false);
+	session.end();
+	const dlg = makeDlg();
+	dlg.flags = 0; // all three pause bits clear → the conversation freezes scripts
+	game.dlgLoader = { load: async () => dlg };
+	const frozen = await openDialog({ game, speaker: game.party[0], target, dialogRef: "X" });
+	assert.equal(frozen.freezeScripts, true);
+	assert.equal(frozen.ended, false);
+	frozen.end();
+	assert.equal(frozen.ended, true);
+});
+
+test("worldTick freezes while a non-pausing dialog is open (DF_FREEZE_SCRIPTS)", async () => {
+	const { game, target } = makeGame();
+	const dlg = makeDlg();
+	dlg.flags = 0; // freeze
+	game.dlgLoader = { load: async () => dlg };
+	// makeGame's stub map only carries actors; worldTick also wants update*.
+	const noop = () => {};
+	game.maps = [
+		{
+			actors: [target],
+			resref: "AR0000",
+			updateFog: noop,
+			updateEffects: noop,
+			updateProjectiles: noop,
+			updateScripts: noop,
+		},
+	];
+	const before = game.gameTime;
+	await game.advanceTicks(2);
+	assert.equal(game.gameTime, before + 2, "no dialog: time flows");
+	const session = await openDialog({ game, speaker: game.party[0], target, dialogRef: "X" });
+	await game.advanceTicks(3);
+	assert.equal(game.gameTime, before + 2, "dialog open: no time, no scripts");
+	session.end();
+	await game.advanceTicks(2);
+	assert.equal(game.gameTime, before + 4, "unfrozen after EndDialog");
+});

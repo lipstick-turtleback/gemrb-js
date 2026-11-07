@@ -127,7 +127,7 @@ test("v1.00 header: states at 48, Flags forced to 1", () => {
 	});
 	const dlg = parseDlg({ name: "TEST", bytes });
 	assert.equal(dlg.version, 100);
-	assert.equal(dlg.flags, 1); // v1.0 files default (DLGImporter.cpp:100-110)
+	assert.equal(dlg.flags, 0); // v1.0 default: BG2 FORCE_DIALOGPAUSE (DLGImporter.cpp:42–46)
 	assert.deepEqual(dlg.states[0], {
 		strRef: 100,
 		firstTransition: 0,

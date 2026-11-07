@@ -85,11 +85,13 @@ export function parseDlg({ name = "<memory>", bytes } = {}) {
 	const actionsCount = dv.getUint32(44, true);
 
 	// GemRB: BG2 v1.04 files are identified by StatesOffset === 0x34 (the
-	// extra Flags dword shifts the state table past 48). v1.0 files get
-	// Flags=1 so dialog does not freeze scripts unless the game says so
-	// (DLGImporter.cpp:100–110).
+	// extra Flags dword shifts the state table past 48). v1.0 files have no
+	// Flags field: BG2 sets FORCE_DIALOGPAUSE (globals.h:113 "all except if
+	// using v1.04 DLG files"), so the importer defaults them to 0 — all
+	// unset pause bits mean the conversation freezes scripts
+	// (DLGImporter.cpp:42–46 → DialogHandler.cpp:118–124).
 	const version = statesOffset === HEADER_V104 ? 104 : 100;
-	let flags = 1;
+	let flags = 0;
 	if (version === 104) {
 		if (bytes.byteLength < HEADER_V104) {
 			throw new BinaryFormatError(`DLG ${name}: truncated v1.0.4 header`, {

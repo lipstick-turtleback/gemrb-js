@@ -8,9 +8,11 @@
 // Deviations from GemRB, by design:
 //  * Resource loading is async (scheduler/tlk return promises), so
 //    openDialog/chooseOption are async where GemRB is synchronous.
-//  * DF_FREEZE_SCRIPTS is not modelled: area/actor scripts keep running
-//    during a dialog (dialog actions land on the target's normal action
-//    queue, which is GemRB's AddAction path anyway).
+//  * DF_FREEZE_SCRIPTS is modelled on the session: freezeScripts mirrors the
+//    dialog-start check (DialogHandler.cpp:118–124) and Game.worldTick skips
+//    the whole tick while such a dialog is open (GlobalTimer.cpp:168–177);
+//    dialog actions still land on the target's normal action queue, which is
+//    GemRB's AddAction path anyway.
 //  * Journal entries (IE_DLG_TR_JOURNAL) are reported through display hooks
 //    only until a quest journal subsystem lands.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -120,6 +122,17 @@ export class DialogSession {
 	}
 
 	/**
+	 * DF_FREEZE_SCRIPTS start condition port (DialogHandler.cpp:118–124):
+	 * the conversation freezes the world unless the DLG header pause bits
+	 * (low 3 — which also pick hostile-speaker behaviour) are set. GemRB
+	 * ORs this into the GameControl dialogue flags when the dialog begins;
+	 * the session is our GameControl, so it is exposed as a getter.
+	 */
+	get freezeScripts() {
+		return (this.dlg.flags & 7) === 0;
+	}
+
+	/**
 	 * Compile+cache a script-text blob into a condition record, or null when
 	 * it means "no trigger" (missing/zero-length blob). GemRB semantics:
 	 * a missing condition is skipped by FindFirstState and treated as always
@@ -191,15 +204,46 @@ export class DialogSession {
 	}
 
 	/**
-	 * DialogChoose(-1)/options port: the selectable transitions of the current
-	 * state with their (resolved) text. Transitions without IE_DLG_TR_TEXT
-	 * carry no clickable line (textStrRef invalidated at import), like GemRB.
+	 * GemRB DialogHandler.cpp:195–226 (GetDialogOptions): scan the current
+	 * state's selectable transitions from the top (descending slot order,
+	 * "the order is descending (a la IE)"); the first one without text
+	 * (textStrRef INVALID — textless transitions are never a clickable
+	 * choice) ends the scan and *is* the pseudo option: FINAL becomes the
+	 * end window (DF_OPENENDWINDOW), anything else the continue window
+	 * (DF_OPENCONTINUEWINDOW). Clicking it selects that transition itself
+	 * (DialogOption = x → DialogChoose). GemRB signals this through GUI
+	 * flags; here it is returned as data so any host can present it.
+	 * @returns {{slot: number, transition: number, kind: "end"|"continue", final: boolean}|null}
+	 */
+	autoOption() {
+		if (this.ended) return null;
+		for (let slot = this.validTransitions.length - 1; slot >= 0; slot--) {
+			const t = this.validTransitions[slot];
+			if (this.dlg.transitions[t].textStrRef === INVALID) {
+				const final = (this.dlg.transitions[t].flags & DLG_TR_FINAL) !== 0;
+				return { slot, transition: t, kind: final ? "end" : "continue", final };
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * DialogChoose(-1)/options port: the selectable text options of the
+	 * current state with their (resolved) text. Transitions without
+	 * IE_DLG_TR_TEXT carry no clickable line (textStrRef invalidated at
+	 * import), and like GemRB's descending scan the option list stops at the
+	 * first textless transition — anything below it is never presented.
 	 * @returns {Promise<Array<{slot: number, transition: number, text: string|null, textStrRef: number, journalStrRef: number, final: boolean, flags: number}>>}
 	 */
 	async options() {
 		if (this.ended) return [];
+		const auto = this.autoOption();
+		// The descending scan breaks at the highest-slot textless transition,
+		// so only text transitions above it are shown (BG2 authors put the
+		// textless exit/continue transition at slot 0, options above it).
+		const start = auto ? auto.slot + 1 : 0;
 		const out = [];
-		for (let slot = 0; slot < this.validTransitions.length; slot++) {
+		for (let slot = start; slot < this.validTransitions.length; slot++) {
 			const t = this.validTransitions[slot];
 			const trans = this.dlg.transitions[t];
 			const text = await resolveText(this.game, trans.textStrRef);
@@ -249,10 +293,10 @@ export class DialogSession {
 	/**
 	 * DialogChooseTransition port: apply the chosen option — journal text,
 	 * party line, transition actions queued on the target (GemRB AddAction),
-	 * FINAL/external-link/next-state handling.
-	 * Deviation: GemRB's GUI passes the raw transition index into
-	 * DialogChoose; this API takes a slot into options() instead, and the
-	 * auto continue/end option (DialogHandler.cpp:195–226) is not modelled.
+	 * FINAL/external-link/next-state handling. Deviation: GemRB's GUI passes
+	 * the raw transition index into DialogChoose (the "DialogOption"
+	 * dictionary set by GetDialogOptions); this API takes a slot into
+	 * options()/autoOption()'s validTransitions list instead.
 	 * @param {number} slot index into options()
 	 * @returns {Promise<{ended: boolean, stateIndex?: number, redirectedTo?: string}>}
 	 */

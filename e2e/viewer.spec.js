@@ -190,6 +190,18 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(await page.evaluate(() => window.__grbSim.game.activeDialog?.resRef)).toBe("brus2");
 		await expect(dlg.locator("#dlg-text")).not.toHaveText(/^(\(\.\.\.\)|)$/, { timeout: 10_000 });
 		await expect(page.locator("#status")).toContainText(/talking to/i);
+		// GetDialogOptions (DialogHandler.cpp:195–226): every state exposes at
+		// least the auto continue/end bar (or the no-valid-options exit bar).
+		await expect(dlg.locator("#dlg-opts button").last()).toContainText(/(continue|exit dialogue)/i);
+		// DF_FREEZE_SCRIPTS: with the dialog open the world clock must not move.
+		const frozen = await page.evaluate(async () => {
+			const g = window.__grbSim.game;
+			if (!(g.activeDialog?.freezeScripts ?? false)) return true; // dialog opts out of pause
+			const t0 = g.gameTime;
+			await new Promise((r) => setTimeout(r, 600));
+			return g.gameTime === t0;
+		});
+		expect(frozen).toBe(true);
 
 		await page.keyboard.press("Escape");
 		await expect(dlg).toBeHidden();
@@ -197,6 +209,17 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.ended ?? true), {
 				timeout: 5_000,
 			})
+			.toBe(true);
+		await expect
+			.poll(
+				async () => {
+					const a = await page.evaluate(() => window.__grbSim.game.gameTime);
+					await new Promise((r) => setTimeout(r, 200));
+					const b = await page.evaluate(() => window.__grbSim.game.gameTime);
+					return b > a;
+				},
+				{ timeout: 5_000 },
+			)
 			.toBe(true);
 	});
 	// Camera follow (GemRB UpdateViewportScrolls port): at fit zoom the map

@@ -683,8 +683,8 @@ function orderAttack(target) {
 // ── Talk UI ───────────────────────────────────────────────────────────────
 // "t" starts a DialogSession with the hovered creature: openDialog absorbs
 // the target's CRE dialogResRef exactly like GemRB's InitDialog fallback
-// (Dialog.cpp:51–60). Deviation: GemRB freezes world scripts behind the
-// dialog window (DF_FREEZE_SCRIPTS); here the sim keeps ticking.
+// (Dialog.cpp:51–60). DF_FREEZE_SCRIPTS (DialogHandler.cpp:118–124) holds the
+// sim loop's ticks until the conversation ends; keys drive the dialog panel.
 const dlgEl = el("dlg");
 const dlgTextEl = el("dlg-text");
 const dlgOptsEl = el("dlg-opts");
@@ -702,8 +702,10 @@ async function renderDialog() {
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
 	dlgTextEl.textContent = text ?? "(…)";
 	dlgOptsEl.replaceChildren();
-	// GemRB's auto continue/end pseudo-options (DialogHandler.cpp:195–226)
-	// are not modelled yet; keys 1–9 map to the real replies, as in BG2.
+	// GetDialogOptions (DialogHandler.cpp:195–226): the numbered 1–9 keys
+	// map to the text options; the state's top textless transition is the
+	// auto option — Enter picks it, shown as a Continue/Exit bar like BG2's
+	// DF_OPENCONTINUEWINDOW / DF_OPENENDWINDOW windows.
 	for (const o of opts.slice(0, 9)) {
 		const b = document.createElement("button");
 		b.type = "button";
@@ -711,6 +713,21 @@ async function renderDialog() {
 		b.addEventListener("click", () => void chooseDialogOption(o.slot));
 		dlgOptsEl.append(b);
 	}
+	const auto = session.autoOption();
+	const bar = document.createElement("button");
+	bar.type = "button";
+	if (auto) {
+		bar.textContent = auto.kind === "end" ? "↵ exit dialogue" : "↵ continue";
+		bar.addEventListener("click", () => void chooseDialogOption(auto.slot));
+	} else {
+		// No textless transition: BG2's reply bar still ends in a hardcoded
+		// "exit dialogue" entry, which is GemRB's DialogChoose(-1) path
+		// (DialogHandler.cpp:442–445: "There were no valid dialog options!"
+		// when the state had none to begin with).
+		bar.textContent = "↵ exit dialogue";
+		bar.addEventListener("click", () => void chooseDialogOption(-1));
+	}
+	dlgOptsEl.append(bar);
 	dlgEl.hidden = false;
 }
 
@@ -734,7 +751,9 @@ async function startTalk() {
 	}
 	const session = await openDialog({ game: sim.game, speaker: sim.pc, target });
 	if (!session) return status(`dialog "${target.dialogResRef}" not found`);
-	status(`talking to ${target.shortName ?? `#${target.globalId}`} · 1-9 choose · esc ends`);
+	status(
+		`talking to ${target.shortName ?? `#${target.globalId}`} · 1-9 reply · enter cont/exit · esc ends`,
+	);
 	await renderDialog();
 }
 
@@ -753,7 +772,13 @@ window.addEventListener("keydown", (e) => {
 	if (active && !active.ended) {
 		e.preventDefault();
 		if (e.key === "Escape") closeDialog();
-		else if (/^[1-9]$/.test(e.key)) void chooseDialogOption(Number(e.key) - 1);
+		else if (e.key === "Enter") {
+			// Enter confirms the trailing bar: the auto continue/end option
+			// from GetDialogOptions, else the hardcoded "exit dialogue"
+			// (DialogChoose(-1), DialogHandler.cpp:442–445).
+			const auto = active.autoOption();
+			void chooseDialogOption(auto ? auto.slot : -1);
+		} else if (/^[1-9]$/.test(e.key)) void chooseDialogOption(Number(e.key) - 1);
 		return;
 	}
 	if (e.code === "Space") {

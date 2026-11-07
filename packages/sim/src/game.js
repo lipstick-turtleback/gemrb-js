@@ -362,6 +362,13 @@ export class Game extends Scriptable {
 
 	/** One world tick, GemRB's exact order (GlobalTimer.cpp:122 → §3). */
 	worldTick() {
+		// DF_FREEZE_SCRIPTS port: a conversation whose DLG header doesn't opt
+		// out of pausing (pause bits 0–2 unset, DialogHandler.cpp:118–124)
+		// skips the whole map/timer update — no time, fog, effects,
+		// projectiles, or scripts (GlobalTimer.cpp:168–177; Map.cpp:472 and
+		// Interface.cpp:1898 gate the same condition). BG2 dialog freezes.
+		const dlg = this.activeDialog;
+		if (dlg && !dlg.ended && dlg.freezeScripts) return;
 		for (const map of this.maps) map.updateFog(this);
 		for (const map of this.maps) map.updateEffects(this);
 		for (const map of this.maps) map.updateProjectiles(this);
