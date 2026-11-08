@@ -89,6 +89,14 @@ export class Game extends Scriptable {
 		 * (docs/engine/specs/banter.md "Banter tables"). */
 		this.banterTables = null;
 		this._banterLoading = false;
+		/** DamageInfoMap port: damage bit → {strref, resistStat}, lazily
+		 * built by ensureDmgInfo() (area-boot kick + damageActor fallback,
+		 * dmginfo.js ≙ Interface::ReadDamageTypeTable Interface.cpp:
+		 * 937–952) from GemRB's dmginfo.2da, or injected for tests
+		 * (docs/engine/specs/stat-mods.md "dmginfo"). null ⇒ hits take no
+		 * reduction and one logOnce line. */
+		this.dmgInfo = null;
+		this._dmgInfoLoading = false;
 		/** "Subtitles" GUI dictionary var (GSUtils.cpp:472): with it off,
 		 * an actor's verbal constant is audio-only — the sim has no audio,
 		 * so off means genuinely invisible chatter (BG2 default off; the

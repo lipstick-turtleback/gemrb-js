@@ -55,6 +55,25 @@ export const STAT = Object.freeze({
 	// combat.js subtracts it from the THAC0 threshold.
 	TOHIT: 7, // :224
 	APR: 8, // IE_NUMBEROFATTACKS :225
+	// Damage-resistance percentage slots — the dmginfo.2da RESIST_STAT
+	// column names them and HandleDamageTypeMods (Actor.cpp:7839) consumes
+	// them via GetSafeStat; opcodes 27–30 + 84–89 write them through
+	// NewBase/NewStat, op 31 writes MAGICDAMAGERESISTANCE. The same
+	// RAW_MAXIMUM_VALUES table doubles as the "avoid buggy data" guard of
+	// HandleDamageTypeMods:7857–7860 (resists capped 200/100 there).
+	RESISTFIRE: 14, // ie_stats.h:234
+	RESISTCOLD: 15, // :235
+	RESISTELECTRICITY: 16, // :236
+	RESISTACID: 17, // :237
+	RESISTMAGIC: 18, // :238 (MagicResistance op 166 writes it — unported)
+	RESISTMAGICFIRE: 19, // :239
+	RESISTMAGICCOLD: 20, // :240
+	RESISTSLASHING: 21, // :241
+	RESISTCRUSHING: 22, // :242
+	RESISTPIERCING: 23, // :243
+	RESISTMISSILE: 24, // :244
+	MAGICDAMAGERESISTANCE: 73, // :297 (op 31; the DAMAGE_MAGIC dmginfo row)
+	RESISTPOISON: 74, // :298 (dmginfo DAMAGE_POISON row; poison op 56 unported)
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MENTALSPEED: 77, // :301
 	PHYSICALSPEED: 78, // :302

@@ -162,6 +162,10 @@ silent on the disc; the web host now turns `game.subtitles` on (BG2 ships
 the var on via initvar; the engine fallback is off — rule 5); and op 54
 ToHitModifier feeds the hit check through the `STAT.TOHIT` stack + `thac0`
 base rewrite (`specs/stat-mods.md` "ToHitModifier", the
-bonus↔THAC0 form flip). Next: the elemental resistances (ops 27–34 +
-`resists.2da`/`dmgtypes.2da` — they pair with the damage-type plumbing
-that per-damage-type AC already uses).
+bonus↔THAC0 form flip); and damage-type resistances — opcodes 27–31/84–89 +
+`dmginfo.2da`-driven reduction inside `damageActor` (`Actor::HandleDamageTypeMods`),
+with melee rerouted through `damageActor` so every hit respects them
+(`specs/stat-mods.md`; the old "resists.2da/dmgtypes.2da" note was a lore
+error — `dmginfo.2da` is the real table). Next in this vein: CRE
+resistance-byte seeding (`CREImporter.cpp:958+`), then the remaining combat
+backlog (chunky-death, sleep-on-fists, op 56).

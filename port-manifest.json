@@ -79,7 +79,7 @@
 			"target": "packages/sim/src/effects.js",
 			"status": "ported-partial",
 			"tests": ["packages/sim/test/effects.test.js", "packages/sim/test/stat-mods.test.js"],
-			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies \u2014 stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602\u20131609); saves pending"
+			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies \u2014 stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type \u2014 **opcode 0**, unhardcoded/bg2/effects.ids \u2014 regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396\u20131408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602\u20131609); saves pending"
 		},
 		{
 			"source": "plugins/PROImporter/PROImporter.cpp (base record :36\u201391 + GetAreaExtension :93\u2013131)",
@@ -136,7 +136,7 @@
 			"tests": ["packages/sim/test/stat-mods.test.js"]
 		},
 		{
-			"source": "FXOpcodes.cpp:1410 (Damage), 1547\u20131589 (Haste), 2247\u20132270 (Slow), 2340\u20132368 (*Modifier), 2551\u20132579 (ToHitModifier) + CombatInfo.cpp:278\u2013295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127\u20131260 (ApplyEffect first-apply gates)",
+			"source": "FXOpcodes.cpp:1410 (Damage), 1547\u20131589 (Haste), 2105\u20132125 (resistances), 2247\u20132270 (Slow), 2340\u20132368 (*Modifier), 2551\u20132579 (ToHitModifier) + CombatInfo.cpp:278\u2013295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127\u20131260 (ApplyEffect first-apply gates) + Actor.cpp:4401\u20134586 (Actor::Damage: LastHitter gate :4412, HP write :4528, zero-exit :4586)",
 			"target": "packages/sim/src/spells.js (OPCODE_HANDLERS stat-mod subset)",
 			"status": "ported-partial",
 			"tests": [
@@ -144,7 +144,14 @@
 				"packages/sim/test/stat-mods.test.js",
 				"packages/sim/test/combat.test.js"
 			],
-			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check); others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted \u2014 specs/stat-mods.md Deviations"
+			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check) + 27\u201331/84\u201389 resistances (makeMainStatModifier; op 31 always Modified + stored) + damageActor port of Actor::Damage incl. HandleDamageTypeMods; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted \u2014 specs/stat-mods.md Deviations"
+		},
+		{
+			"source": "Interface.cpp:938\u2013950 (LoadTable dmginfo) + includes/damages.h (DAMAGE_* bits) + Actor.cpp:4729\u20134782 (ConvertDamageType) + Actor.cpp:7811\u20137871 (Actor::HandleDamageTypeMods: guard :7857, trunc :7862, DR_IMMUNE :7867)",
+			"target": "packages/sim/src/dmginfo.js (parseDamageInfoTable, ensureDmgInfo, convertDamageType, DAMAGE_TYPE) + spells.js damageActor reduction + combat.js melee routing",
+			"status": "ported",
+			"tests": ["packages/sim/test/damage-resistance.test.js"],
+			"notes": "dmginfo.2da (vendored, UNHARDCODED_SHARED) keyed by base-16 VALUE; RESIST_STAT 0 rows skip; heal uncapped (Heal() :8166 unported); 'Unhandled damagetype' logged once not per-hit (:7821) \u2014 specs/stat-mods.md"
 		},
 		{
 			"source": "plugins/CREImporter/CREImporter.cpp:1303\u20131305 (APR \u00d72/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
@@ -168,21 +175,21 @@
 			"notes": "lists DLGs referenced by ARE actor dialog slots per area (demo census: only AR0700/AR1201/AR2201/AR2401), or any resref via ?dlg=; renders states with raw script triggers, TLK-resolved lines, transitions with IE_DLG_TR_* decode and cross-dialog/state targets; INVALID_STRREF rendered as em-dash, excluded from TLK totals"
 		},
 		{
-			"source": "core/TileMap.cpp:175–197 (GetContainer pick law) + core/Scriptable/Container.h:19–24 (flags) + plugins/AREImporter/AREImporter.cpp:755–790 (pile bbox + ITEM-as-contents) + includes/TileMap.h IE_CONTAINER_PILE",
+			"source": "core/TileMap.cpp:175\u2013197 (GetContainer pick law) + core/Scriptable/Container.h:19\u201324 (flags) + plugins/AREImporter/AREImporter.cpp:755\u2013790 (pile bbox + ITEM-as-contents) + includes/TileMap.h IE_CONTAINER_PILE",
 			"target": "packages/sim/src/containers.js (GroundContainer, containerAt) + packages/sim/src/map.js (AreaMap.containerAt) + packages/sim/src/area-boot.js (mount)",
 			"status": "ported",
 			"tests": ["packages/sim/test/containers.test.js"],
 			"notes": "half-open bbox, even-odd polygon, pile skip-if-empty, insertion order; specs/containers.md; opened-state ours (OpenContainer trade UI unported)"
 		},
 		{
-			"source": "core/Interface.cpp:3158–3407 (ReadItemTable/ReadRandomItems/ResolveRandomItem/ReadItem random-treasure law, WeightOdds, gold→MISC07, no_drop)",
+			"source": "core/Interface.cpp:3158\u20133407 (ReadItemTable/ReadRandomItems/ResolveRandomItem/ReadItem random-treasure law, WeightOdds, gold\u2192MISC07, no_drop)",
 			"target": "packages/sim/src/random-treasure.js",
 			"status": "ported",
 			"tests": ["packages/sim/test/containers.test.js (random-treasure suite)"],
 			"notes": "resolved at ARE mount (same moment as GemRB's ReadItem-at-load); hasItem probe replaces the GameScript::Items registry; IWD UP/gold-bonus/nightmare-difflev paths kept or noted"
 		},
 		{
-			"source": "core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkability), :2282–2294 (left-click cursor mode), :1820–1841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20–40 (EA table)",
+			"source": "core/GUI/GameControl.cpp:1435\u20131462 (hover hostility/talkability), :2282\u20132294 (left-click cursor mode), :1820\u20131841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20\u201340 (EA table)",
 			"target": "packages/sim/src/interaction.js (hoverTarget, availableActions, defaultActionFor, INTERACT_RANGE_PX)",
 			"status": "ported-partial",
 			"tests": [
@@ -192,14 +199,14 @@
 			"notes": "deviations in specs/interaction.md: left click never attacks (menu-only); 48 px walk-then-act gate (GemRB has none); float menu = PST precedent, BG2 uses cursor modes; lockpick/bash/steal rolls deferred (sltlock/sltsteal)"
 		},
 		{
-			"source": "core/Map.cpp:258–338 (MoveToNewArea: entrance lookup → ERROR fall-through → ADIRF direction edges → invalid-direction corner+WARNING; Map.cpp:323–326 entrance ±32 px compass offset; Map.h:105–109 ADIRF_*; AREImporter.cpp:996–1020 spawnPoints are monster spawners)",
+			"source": "core/Map.cpp:258\u2013338 (MoveToNewArea: entrance lookup \u2192 ERROR fall-through \u2192 ADIRF direction edges \u2192 invalid-direction corner+WARNING; Map.cpp:323\u2013326 entrance \u00b132 px compass offset; Map.h:105\u2013109 ADIRF_*; AREImporter.cpp:996\u20131020 spawnPoints are monster spawners)",
 			"target": "packages/sim/src/entrance.js (resolveEntrancePlacement, ADIRF, ORIENT) + apps/web/main.js startSim (deviation: ADIRF.CENTER for dropdown/first load, replaces random spawnPixel heuristic)",
 			"status": "ported",
 			"tests": ["packages/sim/test/entrance.test.js"],
 			"notes": "specs/area-placement.md; door/travel transitions pass the region's entrance name so the full law runs; dropdown/first-load CENTER deviation documented (no WMP travel yet)"
 		},
 		{
-			"source": "core/Scriptable/Container.cpp:83–88/:133–145/:168–177 + core/Scriptable/Highlightable.cpp:53–316 (TriggerTrap/TryUnlock/TryBashLock/TryPickLock/DetectTrap/SetTrapDetected/TryDisarm) + core/GameScript/Actions.cpp:4647–4790 (Pickpockets)/:5820–5862 (UseContainer tail) + core/Interface.cpp:138–164/:3955–3970 + core/Actor.cpp:10866–10917 (LuckyRoll) + core/Inventory.cpp:2094–2118 (FindStealableItem) + core/GameData.cpp:1019–1037 + core/Game.cpp:1228–1248",
+			"source": "core/Scriptable/Container.cpp:83\u201388/:133\u2013145/:168\u2013177 + core/Scriptable/Highlightable.cpp:53\u2013316 (TriggerTrap/TryUnlock/TryBashLock/TryPickLock/DetectTrap/SetTrapDetected/TryDisarm) + core/GameScript/Actions.cpp:4647\u20134790 (Pickpockets)/:5820\u20135862 (UseContainer tail) + core/Interface.cpp:138\u2013164/:3955\u20133970 + core/Actor.cpp:10866\u201310917 (LuckyRoll) + core/Inventory.cpp:2094\u20132118 (FindStealableItem) + core/GameData.cpp:1019\u20131037 + core/Game.cpp:1228\u20131248",
 			"target": "packages/sim/src/thieving.js + apps/web/main.js (executeAction dispatch, consumeThieving, stealSlot, tables at area boot; Game.feedbackLevel seam in packages/sim/src/game.js; interaction.js menu gating reads actor.thieving)",
 			"status": "ported",
 			"tests": [
@@ -209,8 +216,8 @@
 			"notes": "specs/thieving.md; deviations: model returns {triggers,events} plain data (GroundContainer not a Scriptable), no audio/PC-inventory subsystem (events), host raises feedbackLevel to FT_ACTIONS|FT_MISC (engine default 0, Interface.h:697), 3ED/IWD2 branches out of scope; BG2 laws kept verbatim (key never consumed, gold quirk, AttackedBy-no-trigger)"
 		},
 		{
-			"source": "plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267–330 (56-byte GetExtHeader) + core/Item.cpp:119–138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
-			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
+			"source": "plugins/ITMImporter/ITMImporter.cpp:137\u2013188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267\u2013330 (56-byte GetExtHeader) + core/Item.cpp:119\u2013138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130\u2013135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155\u20132167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
+			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM\u2192BAM\u2192PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
 			"status": "ported-partial",
 			"tests": [
 				"packages/core/test/itm.test.js",
@@ -218,7 +225,7 @@
 				"packages/sim/test/inventory.test.js",
 				"e2e/viewer.spec.js (chest/inventory transfer with real icons)"
 			],
-			"notes": "specs/inventory.md; equipping feature block parsed (ITMImporter.cpp:185–188/245–252: FeatureBlockOffset 0x6a, EquippingFeatureOffset 0x6e, Count 0x70; V2 records → UnsupportedFormatError); extended headers parsed exactly (56-byte, findWeaponExtHeader = Item.cpp:119–138 melee header; disc-verified dice tables BLUN01/DAGG01/BLUN17 + mephit claws) and wired into sim/combat.js swings; paperdoll-lite: no slot grid/40-slot cap/encumbrance/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); V2 header chase + item props/V3 still open"
+			"notes": "specs/inventory.md; equipping feature block parsed (ITMImporter.cpp:185\u2013188/245\u2013252: FeatureBlockOffset 0x6a, EquippingFeatureOffset 0x6e, Count 0x70; V2 records \u2192 UnsupportedFormatError); extended headers parsed exactly (56-byte, findWeaponExtHeader = Item.cpp:119\u2013138 melee header; disc-verified dice tables BLUN01/DAGG01/BLUN17 + mephit claws) and wired into sim/combat.js swings; paperdoll-lite: no slot grid/40-slot cap/encumbrance/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script \u2014 GroundContainer not a Scriptable), hotkey g (I taken by inspector); V2 header chase + item props/V3 still open"
 		},
 		{
 			"source": "core/Interface.cpp:2676\u20132790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328\u2013401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173\u2013200 (AddEffect on equip)/:205\u2013214 (RemoveEquippingEffects) + core/Item.cpp:59\u201362 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979\u20131035 (AC, opcode 0)/:3477\u20133535  + FXOpcodes.cpp:1022\u20131033 (per-type bits)/:876\u2013890 (HandleBonus) + core/Scriptable/Actor.cpp:7219\u20137300 (GetDefense)/:4729\u20134779 (ConvertDamageType)(regen 98)",
@@ -229,7 +236,7 @@
 				"packages/sim/test/equip-effects.test.js",
 				"packages/sim/test/equip-real-disc.test.js (GRB_TEST_DATA)"
 			],
-			"notes": "specs/inventory.md extended + specs/equipment-effects.md; slot matrix + masks/exists flags + swap-on-equip ported; equipping blocks now reach the fx queue (Item.cpp stamps incl. ITEM_CASTERLEVEL=10, shared/miscrule.2da:11) with handlers for AC (opcode 0: generic bonus + natural cap p2=16 as deflection-analog additive mod — LEAT01 10→8 — + per-damage-type bits 1/2/4/8 onto AC modifier stats 3–6, consumed per swing by the hit check's GetDefense collapse: 1→piercing/3→slashing/4→missile/else→crushing, fists pierce) and regen 98 (RPD_SECONDS only, record-held clock deviation); unported equipping opcodes log once (debug console, never game log) and stay queued inert; spell-firing-from-items (op 7/101/173/206), resistances (op 27=AcidResistanceModifier, effects.ids:28) + op 54 fx_to_hit_modifier (THAC0, FXOpcodes.cpp:2550–2577), ranged ammo consumption and two-weapon behavior deferred; autoEquip skips SLOT_EFFECT_MAGIC"
+			"notes": "specs/inventory.md extended + specs/equipment-effects.md; slot matrix + masks/exists flags + swap-on-equip ported; equipping blocks now reach the fx queue (Item.cpp stamps incl. ITEM_CASTERLEVEL=10, shared/miscrule.2da:11) with handlers for AC (opcode 0: generic bonus + natural cap p2=16 as deflection-analog additive mod \u2014 LEAT01 10\u21928 \u2014 + per-damage-type bits 1/2/4/8 onto AC modifier stats 3\u20136, consumed per swing by the hit check's GetDefense collapse: 1\u2192piercing/3\u2192slashing/4\u2192missile/else\u2192crushing, fists pierce) and regen 98 (RPD_SECONDS only, record-held clock deviation); unported equipping opcodes log once (debug console, never game log) and stay queued inert; spell-firing-from-items (op 7/101/173/206), resistances (op 27=AcidResistanceModifier, effects.ids:28) + op 54 fx_to_hit_modifier (THAC0, FXOpcodes.cpp:2550\u20132577), ranged ammo consumption and two-weapon behavior deferred; autoEquip skips SLOT_EFFECT_MAGIC"
 		},
 		{
 			"source": "no upstream source \u2014 deviation: BG2's CharGen is a GUI screen (not in this port); rolls follow classic thief progression (1d6 HD, thieving skill budget)",

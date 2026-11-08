@@ -6,6 +6,43 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Damage-type resistances ride `dmginfo.2da`, not the mythical `resists.2da`; melee rerouted through `damageActor`
+
+Round 42. The plan line "ops 27–34 + `resists.2da`/`dmgtypes.2da`" was
+**wrong on both halves** — those two tables do not exist anywhere in GemRB
+(grep-verified against the upstream checkout), and op 34 is DehydrationDeath,
+not a resistance. The real driver is **`dmginfo.2da`** (already vendored in
+`UNHARDCODED_SHARED`): `GameScript::Init` loads it (`Interface.cpp:938–950`)
+keyed by the base-16 `VALUE` column — the hex damage bits of
+`includes/damages.h` — and `Actor::HandleDamageTypeMods` (`Actor.cpp:7811–7871`)
+reduces every incoming damage by `GetSafeStat(RESIST_STAT)` percent, with a
+"buggy-data" guard zeroing resistances above the `maximum_values` slot
+maximum (`:7857–7861`). All ten resistance opcodes (27–30 acid/cold/electric/
+fire, 84–89 magicfire/magiccold/slashing/crushing/piercing/missile) landed as
+one `makeMainStatModifier` template; op 31 (`MagicDamageResistance`) is the
+documented odd one — always the Modified stack, `FX_APPLIED`, effect stored.
+
+- **Melee now goes through `damageActor`** (the port of `Actor::Damage`).
+  Resistances live at the damage-application layer, so a hit path that wrote
+  HP directly would have made the whole feature cosmetic. The weapon's
+  header damage-type also runs through `ConvertDamageType`
+  (`Actor.cpp:4729–4782`) first — headers 6/7/8 flip to the sibling bit the
+  victim resists less, pairing with the per-damage-type AC work.
+- **Ordering laws dug from `Actor::Damage`** (citation drift audited in the
+  same pass: HP write is `:4528`, not `:4572`; the zero-exit is `:4586`,
+  _after_ triggers and the HP write): `LastHitter` is set only when
+  **post-resist** damage > 0 (`:4412`/`:4432`) — a fully absorbed hit leaves
+  no "last hitter" — while `TRIGGER_TOOKDAMAGE`/`TRIGGER_HITBY` fire
+  unconditionally. Law + tests in [`specs/stat-mods.md`](specs/stat-mods.md).
+- **`HEAL_ON_100PLUS = 1`** (BG2 default, `gemrb.ini:120`): >100 %
+  resistance _reverses_ the blow into a heal (`DR_IMMUNE = 999999` marks the
+  absorb). The 100 % cap upstream applies lives in `Heal()` (`:8166`), which
+  our sim lacks — heals via `damageActor` stay uncapped (deviation).
+- **Expiry-pass law** (found while testing): on the tick an effect expires,
+  `refresh()` tombstones it `JUST_EXPIRED` **but still runs its handler that
+  pass** (`EffectQueue.cpp:1212–1216`); the cleanup sweep happens one tick
+  later. Our tests pin both ticks.
+
 ## 2026-11-09 — ToHitModifier (op 54) landed as the bonus↔threshold form flip; Subtitles turned on in the web host
 
 Round 41. op 54 `ToHitModifier` is the first opcode that feeds a **stack we

@@ -428,6 +428,23 @@ ships that engine var on via initvar, the engine fallback is off
 (`GSUtils.cpp:473`), and the demo disc has no initvar table, so the host
 configures it (rule 5) while the sim default stays Node-faithful.
 
+Landed (round 42): **damage-type resistances**. All ten per-damage-type
+resistance opcodes (27–30, 84–89 → the `RESIST*` slots; 31
+MagicDamageResistance always writes the Modified stack and stays queued)
+landed in `spells.js`, and — the point — `damageActor` now consults them: a
+port of `Actor::HandleDamageTypeMods` (`Actor.cpp:7811–7871`) reads the
+`dmginfo.2da` row for the damage bit and reduces by that stat's percent
+(truncating), with the `maximum_values` buggy-data guard, `DR_IMMUNE`, and
+BG2's `HEAL_ON_100PLUS` heal-back. The plan's "`resists.2da`/`dmgtypes.2da`"
+were lore errors — neither exists upstream; `dmginfo.2da` is the real table
+(`Interface.cpp:938–950`, already vendored). **Melee was rerouted through
+`damageActor`** (with `ConvertDamageType` for the header type) so hits and
+spells share the one HP-write path — that rerouting also pins two ordering
+laws: `LastHitter` is post-resist (`:4412`), took-damage/hit-by fire even at
+0. Tests: `damage-resistance.test.js` (17). (Next in this vein: CRE
+resistance-byte seeding — `CREImporter.cpp:958+` — so disc creatures carry
+their real resists.)
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

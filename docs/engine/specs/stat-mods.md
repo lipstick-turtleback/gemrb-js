@@ -185,6 +185,79 @@ subtracts `getSignedStat(STAT.TOHIT)`. `ToHitStats::HandleGenericBonus`
 (`:297+`, the `IE_GENERIC_BONUS` line Actor.cpp:7139–7142 feeds) has no
 writer yet — backlog.
 
+## Damage-type resistances (ops 27–31, 84–89) + `dmginfo.2da`
+
+**Handler shape.** Ops 27/28/29/30/84–89 (`FXOpcodes.cpp:2105–2114`, all
+mapped via `makeMainStatModifier` in `sim/spells.js`) are one template:
+`if (TimingMode == INSTANT_PERMANENT) BASE_MOD(stat) else STAT_MOD(stat);
+return FX_PERMANENT;`. Resistances are **bonus-form percentages consumed
+directly** — no sign flip anywhere (unlike the THAC0 stack). `FX_PERMANENT`
+from a _timed_ effect does not prevent storing: the effect rides the queue,
+is re-applied every `refresh()`, and expires by its duration (idempotency
+via the `newStat` reset law). Op 31 `MagicDamageResistance` is the odd one
+(`FXOpcodes.cpp:2118–2125`): it **always** writes the Modified stack
+(never BaseStats) and returns `FX_APPLIED`.
+
+**Expiry-pass law.** On the tick an effect's prepared `duration <=
+gameTime`, `refresh()` marks it `JUST_EXPIRED` **and the handler still runs
+that pass** (`EffectQueue.cpp:1212–1216` comment: "add a return here if
+0-duration shouldn't work"); the tombstone is swept by `cleanup()` on the
+_next_ tick. Tests encode both ticks separately.
+
+**The table is `dmginfo.2da` — not `resists.2da`/`dmgtypes.2da`.** Those two
+do not exist in GemRB (verified against the upstream checkout; the earlier
+plan note was wrong). `GameScript::Init` loads `dmginfo`
+(`Interface.cpp:938–950`) into a dict keyed by the `VALUE` column parsed
+base-16 (the hex damage bits of `includes/damages.h`); each row names the
+`RESIST_STAT` column that provides the resistance (row name → stat name,
+`Interface.cpp:944–946`). Rows with `RESIST_STAT = 0` (STUNNING, SOULEATER,
+DISEASE, CHUNKING) provide no resistance. The table is already vendored in
+`UNHARDCODED_SHARED`; `sim/dmginfo.js` parses it (`parseDamageInfoTable`)
+and loads it lazily once per game (`ensureDmgInfo` → `tableLoader.load
+("dmginfo")`, mirroring the `gamedata->LoadTable` call site).
+
+**`ConvertDamageType` (`Actor.cpp:4729–4782`)** collapses an extended-header
+damage-type field to a damage bit before anything consumes it: 0/2/default→
+CRUSHING, 1→PIERCING, 3→SLASHING, 4→MISSILE, 5→STUNNING, 9→MAGICCOLD; 6/7/8
+are mixed bits that **flip to the other bit when the target resists the
+primary better** (6: crushing→piercing if resistPIERCING < resistCRUSHING?
+no — flip to PIERCING when `resistCRUSH > resistPIERC`; 7: SLASHING flips to
+PIERCING when resistSLASH > resistPIERC; 8: CRUSHING flips to SLASHING when
+resistCRUSH > resistSLASH). A `dmgInfo` miss reads resistance 0, so misses
+never flip. Melee now runs the header type through it before applying AC
+modifiers and before damage (`combat.js`, pairing with per-damage-type AC).
+
+**`Actor::HandleDamageTypeMods` (`Actor.cpp:7811–7871`) inside
+`damageActor`:**
+
+1. row lookup by damage bit; miss → no reduction (GemRB logs
+   "Unhandled damagetype" **per hit** `:7821` — we log once, deviation);
+2. `!row.resistStat` → return damage unchanged (`:7825–7826`);
+3. `resistance = GetSafeStat(row.resistStat)`;
+4. **buggy-data guard**: `if (abs(resistance) > maximum_values[resistStat])
+   resistance = 0` (`:7857–7861`) — defends against out-of-range values in
+   old saves; live `SetStat` clamps make it normally unreachable, so tests
+   seed it through the raw `prevStats` array;
+5. `resisted = damage * resistance / 100` (integer truncation `:7862`),
+   `damage -= resisted`; when the result `<= 0`, `resisted = DR_IMMUNE
+   (999999)` (`:7867`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
+   the negative damage **heals** the target; the 100 % cap lives in
+   `Heal()` (`Actor.cpp:8166`), so heals arriving via `damageActor` are
+   uncapped there too (deviation noted in `spells.js`).
+6. The COMBAT log prints the **original** damage value (`:7850–7855`).
+
+**Ordering laws inside `Actor::Damage` (verified line by line, ported in
+`spells.js damageActor`):** the modType switch runs first, then
+`if (damage) ModifyDamage` + combat feedback, then everything gated
+`if (damage > 0)`: **`LastHitter` is set only inside that gate
+(`:4412`/`:4432`)** — a fully resisted hit leaves `LastHitter` untouched —
+while `TRIGGER_TOOKDAMAGE`/`TRIGGER_HITBY` fire **unconditionally** below it
+(`:4433–4441`). The HP write is `:4528` (not `:4572`); the zero-exit
+`if (damage == 0 && resisted == 0) return` sits **after** triggers and the
+HP write at `:4586`. Melee (`combat.js`) no longer writes HP directly:
+`damageActor` is the single HP-write path on the damage path, which is what
+makes resistances real instead of cosmetic.
+
 ## CRE → stat seeding
 
 CRE V1 stores effective AC/THAC0/APR directly (already ported, `cre_v1.txt`
@@ -213,3 +286,18 @@ animation id with a walk-frame-count fallback, `Actor.cpp:403–427`); until
    bonus↔threshold offset is unmodeled and no BG2 disc record uses op54
    p2=1/2. op 54's `EFFECT_SPECIAL_UNDO` (`FXOpcodes.cpp:760`) and
    `ToHitStats::HandleGenericBonus` (`CombatInfo.cpp:297+`) are not modeled.
+
+Resistances round (ops 27–31/84–89 + `dmginfo.2da` reduction):
+
+6. `HandleDamageTypeMods`'s "Unhandled damagetype" error is logged **once**
+   per damage type instead of per hit (`Actor.cpp:7821` logs every hit).
+7. `damageActor`'s heal path is uncapped; upstream caps >100 %-resistance
+   heals at `hpMax` inside `Heal()` (`Actor.cpp:8166`), a function our sim
+   does not have yet. HP may therefore exceed `hpMax` past the cap for now.
+8. `ConvertDamageType` header types 6/7/8 flips consult
+   `getSafeStat`-based resistances — but with no `dmgInfo` loaded (first
+   frames before the async table load resolves) every read is 0 and no flip
+   fires, exactly matching the upstream miss branch (`Actor.cpp:4731–4737`).
+9. The buggy-data guard is reachable only via raw stat arrays; `SetStat`
+   clamping (`:2524–2543`) prevents out-of-range live values, so the guard
+   only matters for legacy save data — tests inject it via `prevStats`.

@@ -94,6 +94,7 @@ export {
 	registerDialogActions,
 } from "./dialog.js";
 export { displayStringCore, isRealStrRef } from "./display.js";
+export { convertDamageType, DAMAGE_TYPE, ensureDmgInfo, parseDamageInfoTable } from "./dmginfo.js";
 export {
 	delayType,
 	EffectQueue,
@@ -208,9 +209,11 @@ export {
 	OPCODE_DAMAGE,
 	OPCODE_HASTE,
 	OPCODE_HASTE2,
+	OPCODE_MAGICDAMAGERESISTANCE,
 	OPCODE_REGENERATION,
 	OPCODE_SLOW,
 	OPCODE_TOHIT,
+	RESISTANCE_OPCODES,
 	ROUND_SIZE_TICKS,
 	RPD_MODE,
 	SC,

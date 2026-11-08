@@ -24,7 +24,9 @@ import { mainLogger } from "@grb/core";
 
 import { IF_REALLYDIED } from "./constants.js";
 import { describeActor } from "./debug-label.js";
+import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { roll } from "./rng.js";
+import { damageActor } from "./spells.js";
 import { STAT } from "./stats.js";
 
 /** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
@@ -38,35 +40,33 @@ const DEFAULT_AC = 10;
  * Per-damage-type AC modifier lookup, the modifier-stat half of
  * Actor::GetDefense (Actor.cpp:7219–7242): the switch adds
  * Modified[IE_ACCRUSHINGMOD/ACPIERCINGMOD/ACSLASHINGMOD/ACMISSILEMOD]
- * (:220–223) keyed by ConvertDamageType(weapon header damageType)
- * (Actor.cpp:4729–4779). BG2 (non-`third`) collapse of the two switches:
- * 1→piercing, 3→slashing, 4→missile, 0/2/default→crushing; stun (5) and
- * crushing-missile (9) contribute nothing (no GetDefense case / IWD2-only).
- * Deviations: the resistance-driven headers 6/7/8 take their *initial*
- * conversion (crushing/slashing/crushing — getResistance yields 0 for
- * everyone because resistances are unported, which is exactly the
- * `getResistance(A) > getResistance(B)` false branch); weapon-style bonuses
+ * (:220–223) keyed by ConvertDamageType(weapon header damageType) — the
+ * callers pass the converted bits (:7223, :7257; dmginfo.js
+ * convertDamageType, Actor.cpp:4729–4782). BG2 collapse of the two
+ * switches: crushing/piercing/slashing/missile get their modifier, stun
+ * and the rest hit no case. Headers 6/7/8 are the weapon hybrids whose
+ * conversion redirects toward the damage bit the *victim* resists least
+ * (:4757–4771) — with a resolved dmgInfo the victim's resist slots drive
+ * the flip; without one every getResistance reads 0 and only header 7 can
+ * fire (slashing 0 > piercing 0 is false, so it stays slashing, same as
+ * the pre-resistance behavior). Deviations: weapon-style bonuses
  * (WSB::ACBase, :7243–7256), WEAPON_BYPASS (armor/shield exclusion,
  * :7260–7270) and the invisibility/DEX terms (:7272–7299) are unported.
  */
-function defenseModVsDamageType(target, headerDamageType) {
+function defenseModVsDamageType(target, headerDamageType, dmgInfo) {
 	const stats = target.stats;
 	if (!stats) return 0;
-	switch (headerDamageType) {
-		case 1:
+	switch (convertDamageType(headerDamageType, target, dmgInfo)) {
+		case DAMAGE_TYPE.CRUSHING:
+			return stats.getSignedStat(STAT.ACCRUSHINGMOD); // :7225–7226
+		case DAMAGE_TYPE.PIERCING:
 			return stats.getSignedStat(STAT.ACPIERCINGMOD); // :7227–7228 DAMAGE_PIERCING
-		case 3:
-		case 7:
-			// :7229–7230 DAMAGE_SLASHING; header 7's resistance flip is
-			// unported, so it keeps its initial slashing conversion.
-			return stats.getSignedStat(STAT.ACSLASHINGMOD);
-		case 4:
+		case DAMAGE_TYPE.SLASHING:
+			return stats.getSignedStat(STAT.ACSLASHINGMOD); // :7229–7230
+		case DAMAGE_TYPE.MISSILE:
 			return stats.getSignedStat(STAT.ACMISSILEMOD); // :7231–7232 DAMAGE_MISSILE
-		case 5:
-		case 9:
-			return 0; // stun: no case in the switch; crush-missile: IWD2-only
 		default:
-			return stats.getSignedStat(STAT.ACCRUSHINGMOD); // :7225–7226 DAMAGE_CRUSHING
+			return 0; // stun and the rest: no case in the upstream switch
 	}
 }
 
@@ -133,7 +133,7 @@ export function attackRoll({ game, attacker, target }) {
 	// (spells.js opcode 0 damage-type bits, :1022–1033) to the AC total, then
 	// compares `roll + rollMod > defense` (:7574). We keep the THAC0 form, so
 	// the whole defense lands on the right-hand side of the threshold.
-	const defense = ac + defenseModVsDamageType(target, weapon.damageType);
+	const defense = ac + defenseModVsDamageType(target, weapon.damageType, game?.dmgInfo);
 	if (!natural && d20 < thac0 - defense) {
 		mainLogger.combat(
 			"Combat",
@@ -164,30 +164,38 @@ export function attackRoll({ game, attacker, target }) {
 		1,
 		roll(rng, weapon.diceThrown, weapon.diceSides, weapon.damageBonus ?? 0),
 	);
-	const hpBefore = target.hp ?? 0;
-	target.hp = Math.max(0, hpBefore - damage);
 	mainLogger.combat(
 		"Combat",
-		"{} hits {}: d20={} vs THAC0 {} (AC {}), {} damage ({}d{}+{}) — HP {} → {}",
+		"{} hits {}: d20={} vs THAC0 {} (AC {}), dmg roll {}d{}+{}",
 		describeActor(attacker),
 		describeActor(target),
 		d20,
 		thac0,
 		defense,
-		damage,
 		weapon.diceThrown,
 		weapon.diceSides,
 		weapon.damageBonus ?? 0,
-		hpBefore,
-		target.hp,
 	);
-	if (target.hp <= 0) {
-		die(target);
-		game?.onCombatEvent?.({ kind: "kill", attacker, target, damage });
+	// The landed swing rides the same op-3 damage effect the spells use —
+	// PerformAttack builds `CreateEffect(fx_damage, damage,
+	// ConvertDamageType(weaponType) << 16)` (Actor.cpp:9888;
+	// Item::GetDamageOpcodesDetails, Item.cpp:257–261, splits the bits back
+	// out), so the hit check and the damage write agree on the damage bits,
+	// and the dmginfo resistance reduction happens inside Actor::Damage.
+	// This replaces round 40's direct-HP deviation: damageActor is again
+	// the sim's only HP write on the damage path (die() rides with it).
+	const damageType = convertDamageType(weapon.damageType ?? 1, target, game?.dmgInfo);
+	const dealt = damageActor(target, damage, damageType, attacker, 0, game);
+	// `dealt` can be ≤ 0: ≥ 100 % resistance to the weapon's damage bit
+	// absorbs the blow outright (and > 100 % reverses it into a heal,
+	// HealOn100Plus) — the swing connected, yet nothing was lost.
+	const hpAfter = target.hp ?? 0;
+	if (hpAfter <= 0) {
+		game?.onCombatEvent?.({ kind: "kill", attacker, target, damage: dealt });
 	} else {
-		game?.onCombatEvent?.({ kind: "hit", attacker, target, damage });
+		game?.onCombatEvent?.({ kind: "hit", attacker, target, damage: dealt });
 	}
-	return { damage, weapon };
+	return { damage: dealt, weapon };
 }
 
 /**

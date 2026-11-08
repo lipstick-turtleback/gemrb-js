@@ -25,6 +25,7 @@ import {
 import { TYPE } from "./constants.js";
 import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
+import { ensureDmgInfo } from "./dmginfo.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { createProjectileServer } from "./projectiles.js";
@@ -77,6 +78,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// backs the banter redirect (FindBanter, DialogHandler.cpp:183).
 	game.dlgLoader ??= createDlgLoader(scheduler, TYPE_BY_EXT);
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
+	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) {
 		emit(`${name}: ARE not found in this install`, LOG_LEVEL.ERROR);
@@ -150,6 +152,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// (Interface.cpp:3229 → ResolveRandomItem Interface.cpp:3407), and a
 	// null resolution is silently dropped by AddItem.
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
+	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
 	const rt = new RandomTreasure({
 		tableLoader: game.tableLoader,
 		rng: game.rng,

@@ -53,11 +53,12 @@ import {
 } from "@grb/core";
 import { die } from "./combat.js";
 import { describeActor } from "./debug-label.js";
+import { ensureDmgInfo } from "./dmginfo.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
 import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
 import { triggerIdByName } from "./script-actions.js";
-import { MOD_TYPE, STAT, STATE } from "./stats.js";
+import { MAXIMUM_VALUES, MOD_TYPE, STAT, STATE } from "./stats.js";
 import { DEFAULT_TICKS_PER_SEC } from "./time.js";
 
 /** SC_* flags from GameScript/GameScript.h ("//SpellCore() flags"). */
@@ -124,6 +125,46 @@ export const OPCODE_REGENERATION = 98;
  * bonus (Bless-style +1). Payload is Parameter1 in bonus form, Parameter2
  * the MOD_TYPE (additive / absolute / percent). */
 export const OPCODE_TOHIT = 54;
+
+/**
+ * MagicDamageResistanceModifier #31 (`//0x1f`, FXOpcodes.cpp:78 prototype;
+ * registered in the FX table) — the odd one of the resistance family: no
+ * INSTANT_PERMANENT branch, always the Modified-stat stack, and
+ * FX_APPLIED instead of FX_PERMANENT ("This stat has no saved basestat
+ * variant, so this effect is always stored", FXOpcodes.cpp:2123–2125).
+ * Writes STAT.MAGICDAMAGERESISTANCE, the slot of dmginfo's DAMAGE_MAGIC
+ * row — percentage reduction of magic damage, *not* Magic Resistance
+ * (op 166, unported).
+ */
+export const OPCODE_MAGICDAMAGERESISTANCE = 31;
+
+/**
+ * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
+ * 27–30 + 84–89; upstream prototypes tagged `//1b`–`//1e`, `//54`–`//59`,
+ * FXOpcodes.cpp:74–77, 132–137). All ten handlers share the identical
+ * body `if (TimingMode == FX_DURATION_INSTANT_PERMANENT) BASE_MOD(stat);
+ * else STAT_MOD(stat); return FX_PERMANENT` — FXOpcodes.cpp:2066–2075
+ * (acid 27), 2079–2088 (cold 28), 2092–2101 (electricity 29), 2105–2114
+ * (fire 30), 3325–3334 (magical fire 84), 3336–3345 (magical cold 85),
+ * 3347–3356 (slashing 86), 3358–3367 (crushing 87), 3369–3378 (piercing
+ * 88), 3380–3389 (missiles 89) — so they ride makeMainStatModifier
+ * (EffectQueue.h:101/108 BASE_MOD/STAT_MOD). Deviation: each EffectDesc
+ * carries EFFECT_SPECIAL_UNDO (e.g. "AcidResistanceModifier" :405)
+ * marking the effect reversible via GemRB's reverse-effect table; that
+ * table has no consumer here yet.
+ */
+export const RESISTANCE_OPCODES = Object.freeze({
+	27: STAT.RESISTACID,
+	28: STAT.RESISTCOLD,
+	29: STAT.RESISTELECTRICITY,
+	30: STAT.RESISTFIRE,
+	84: STAT.RESISTMAGICFIRE,
+	85: STAT.RESISTMAGICCOLD,
+	86: STAT.RESISTSLASHING,
+	87: STAT.RESISTCRUSHING,
+	88: STAT.RESISTPIERCING,
+	89: STAT.RESISTMISSILE,
+});
 
 /** RPD_* interval modes for opcode 98's Parameter2 (includes/opcode_params.h:21–29;
  * RPD_ROUNDS/TURNSTABLE only appear on poison/disease opcodes upstream). */
@@ -573,10 +614,25 @@ function fxToHitModifier(fx, _caster, target) {
 	return FX_RESULT.PERMANENT; // :2578
 }
 
+/**
+ * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
+ * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
+ * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
+ * base-stat variant to rewrite (:2123 comment). Idempotent through the
+ * same reset law as every other newStat bonus.
+ */
+function fxMagicDamageResistance(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.newStat(STAT.MAGICDAMAGERESISTANCE, fx.parameter1, fx.parameter2);
+	return FX_RESULT.APPLIED; // :2125
+}
+
 const OPCODE_HANDLERS = {
 	[OPCODE_DAMAGE]: applyDamageEffect,
 	[OPCODE_AC]: fxAcVsDamageType,
 	[OPCODE_TOHIT]: fxToHitModifier,
+	[OPCODE_MAGICDAMAGERESISTANCE]: fxMagicDamageResistance,
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_HASTE]: fxSetHastedState,
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
@@ -585,31 +641,111 @@ const OPCODE_HANDLERS = {
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);
 }
+for (const [opcode, stat] of Object.entries(RESISTANCE_OPCODES)) {
+	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat); // FXOpcodes.cpp:2066+ family
+}
+
+/** DR_IMMUNE — Actor.h:220. HandleDamageTypeMods substitutes it into the
+ * `resisted` output when the reduction fully absorbs the hit (:7867–7869);
+ * GemRB feeds it to DisplayCombatFeedback only, we fold it into the one
+ * COMBAT log line standing in for that feedback. */
+const DR_IMMUNE = 999999;
 
 /**
- * Actor::Damage port (Actor.cpp:4296–4580) — the behavioral subset this sim
- * can run without the stat system, in GemRB's order:
- * - :4299 REALLDYDIED → return 0 (dead targets take nothing);
+ * Actor::HandleDamageTypeMods, BG2 branch (Actor.cpp:7816–7875) — the
+ * percentage reduction keyed on the damage bit's dmginfo row
+ * (Map<number, {resistStat}>, see dmginfo.js). GemRB's ModifyDamage entry
+ * (:7723–7811) also holds the stone-skin absorption step (:7779–7807):
+ * opcode 115 Stoneskin has no handler, so IE_STONESKIN never exists and
+ * the absorption is a dead step we skip (documented deviation).
+ * Resistances are percentage *bonuses* consumed directly — no THAC0-style
+ * sign flip; a negative resistance (weakness) correctly adds damage.
+ * @returns {number} post-reduction damage; ≤ 0 means HealOn100Plus (BG2
+ *   ships it ON: unhardcoded/bg2/gemrb.ini:120 HEAL_ON_100PLUS=1) turned
+ *   the hit into a heal, applied by the HP write below
+ */
+function handleDamageTypeMods(target, dmgInfo, damageType, damage) {
+	const row = dmgInfo?.get(damageType);
+	if (!row) {
+		// :7820–7823 Log(ERROR, "Unhandled damagetype") + return 0 (no
+		// change). GemRB logs every hit; logOnce keeps the sim log sane.
+		logOnce(
+			`dmgtype-${damageType}`,
+			"ModifyDamage",
+			`unhandled damagetype ${damageType} (no dmginfo row) — Actor.cpp:7821`,
+		);
+		return damage;
+	}
+	if (!row.resistStat) return damage; // :7825–7826 (stun/souleater/disease/chunking rows carry 0)
+	// SPECIFIC_DMG_BONUS (IWD2 only, :7830–7846) is dead on BG2.
+	let resistance = target.stats ? target.stats.getSafeStat(row.resistStat) | 0 : 0; // :7839 GetSafeStat
+	// :7856–7861 "avoid buggy data": |resistance| above the slot's
+	// maximum_values entry (the same table as the ClampStat law,
+	// Actor.cpp:1504 — resists cap 200/100) is treated as 0.
+	if (Math.abs(resistance) > MAXIMUM_VALUES[row.resistStat]) resistance = 0;
+	// :7862 `static_cast<int>(damage * resistance / 100.0)` — float divide,
+	// C++ truncation toward zero (Math.trunc), so −12.5 → −12.
+	const resisted0 = Math.trunc((damage * resistance) / 100);
+	const dmg = damage - resisted0; // :7863
+	// :7864 Log(COMBAT, "Resisted {} of {} at {}% …") — GemRB prints the
+	// true resisted value here and only later swaps DR_IMMUNE into the
+	// feedback tail (:7867–7871); we collapse the feedback into this line,
+	// so DR_IMMUNE surfaces here when the hit is fully absorbed.
+	// DamageTypeToReadable is display-side and unported — bit value.
+	const resisted = dmg <= 0 ? DR_IMMUNE : resisted0;
+	mainLogger.combat(
+		"ModifyDamage",
+		"Resisted {} of {} at {}% resistance to {}",
+		resisted,
+		damage,
+		resistance,
+		damageType,
+	);
+	// :7869–7871 `if (!core->HasFeature(GFFlags::HEAL_ON_100PLUS)) damage
+	// = 0;` — BG2 has the feature, so a negative result survives as a heal.
+	return dmg;
+}
+
+/**
+ * Actor::Damage port (Actor.cpp:4296–4620) — the behavioral subset this sim
+ * can run without the animation/casting subsystems, in GemRB's order:
+ * - :4299 IF_REALLYDIED → return 0 (dead targets take nothing);
  * - :4320–4335 modtype switch (MOD_ADDITIVE / MOD_ABSOLUTE / MOD_PERCENT,
  *   anything else: Log(ERROR) + return 0);
  * - :4345 mirror images — IE_MIRROR_IMAGE reads 0 on the unported stat
  *   system, GemRB skips the redirect roll (no RNG drawn);
- * - :4432–4434 `if (act && objects.LastHitter == 0) objects.LastHitter =
- *   act->GetGlobalID()` (repeating-damage / XP attribution, HitBy param);
+ * - :4403–4406 `if (damage) ModifyDamage(hitter, damage, resisted,
+ *   damagetype)` — the BG2 branch is handleDamageTypeMods (Actor.cpp:
+ *   7816–7875) reading world.dmgInfo, GemRB's DamageInfoMap built from
+ *   its own dmginfo.2da (Interface.cpp:937–952, dmginfo.js — an engine
+ *   table, so it answers on every install including the BG2 demo);
+ * - :4412–4436 `if (damage > 0)` wraps the chunky-death thresholds
+ *   (unported — no LastDamageType) and :4432–4435 LastHitter marking
+ *   (repeating-damage / XP attribution, HitBy param) — so a fully
+ *   resisted hit marks nothing;
  * - :4440–4495 difficulty damage modifier (CFGCache.difficultyDamageMod):
  *   zero-scaled at Normal difficulty (the sim's operating point);
- * - ModifyDamage → HandleDamageTypeMods (Actor.cpp:7815–7864) consults
- *   core->DamageInfoMap, built from DAMAGE.2da. That table is ABSENT from
- *   the BG2 demo disc, so GemRB's map lookup fails and the handler logs
- *   "Unhandled damagetype" and returns reduction 0 — full damage stands,
- *   and GemRB draws no reduction RNG in that path;
- * - :4500–4501 trigger_tookdamage(damage) + trigger_hitby(LastHitter, type)
- *   (GemRB's own FIXME about LastHitter on spell damage stands verbatim);
- * - :4572 `SetBase(IE_HITPOINTS, GetBase(IE_HITPOINTS) − damage)`. HP can
- *   go negative (chunking threshold and death-on-negative are not modeled;
- *   the sim's existing combat.die() runs when HP reaches ≤ 0, matching
- *   GemRB's GetHit(0) path at :4560–4570).
- * @returns {number} damage applied
+ * - :4496 Actor::GetHit (damage stance/sound/sleep-break/
+ *   spell-disruption — animation + casting subsystems unported), then
+ *   :4499–4501 LastDamage + trigger_tookdamage(damage) +
+ *   trigger_hitby(LastHitter, type) (GemRB's own FIXME about LastHitter
+ *   on spell damage stands verbatim); GemRB queues them after the HP
+ *   write at :4528 and we fire them before — AddTrigger only appends to
+ *   the queue, so the order is unobservable;
+ * - :4528 `SetBase(IE_HITPOINTS, GetBase(IE_HITPOINTS) − damage)`. HP can
+ *   go negative (chunking thresholds and death-on-negative are not
+ *   modeled; the sim's existing combat.die() runs when HP reaches ≤ 0,
+ *   standing in for GemRB's killed-blow path). A negative damage (resist
+ *   > 100 %) heals; upstream SetBase→ClampStat caps nothing for IE_HITPOINTS
+ *   (the max-HP cap lives in Actor::Heal :8166, a different path), and HP
+ *   is not on the StatTable here yet (backlog), so the uncapped behavior
+ *   stands;
+ * - :4586 `if (damage == 0 && resisted == 0) return` guards the death/
+ *   morale tail — a fully resisted hit changes no engine state either
+ *   way, so our early return (which also skips the no-op HP write and
+ *   log line) is equivalent; a *heal* (dmg < 0) passes the guard in both
+ *   engines and fires its triggers.
+ * @returns {number} damage applied (negative = healed)
  */
 export function damageActor(target, damage, damageType, hitter, modType = 0, world = undefined) {
 	// Actor.cpp:4318–4331 scales the local `damage` in place per modType;
@@ -633,10 +769,20 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 			return 0;
 	}
 
-	// Actor.cpp:4432–4434: mark LastHitter (only when empty, GemRB's
-	// "repeating damage effects" guard).
+	// Actor.cpp:4403–4406 `if (damage) ModifyDamage(hitter, damage,
+	// resisted, damagetype)`. GemRB holds DamageInfoMap from interface init
+	// (Interface.cpp:937–952); we kick the lazy table load and reduce once
+	// it resolves. Deviation: a hit landing before the load answers takes
+	// no reduction (dmginfo.2da is an engine table — every install has it;
+	// only the scheduler can miss).
+	if (world && !world.dmgInfo) ensureDmgInfo(world);
+	dmg = handleDamageTypeMods(target, world?.dmgInfo, damageType, dmg);
+
+	// :4412 `if (damage > 0)` gates the chunky-death block, and its
+	// :4432–4435 tail marks LastHitter (only when empty, GemRB's
+	// "repeating damage effects" guard) — post-resistance damage only.
 	const hitterId = hitter?.globalId ?? 0;
-	if (hitterId && !target.lastHitter) target.lastHitter = hitterId;
+	if (dmg > 0 && hitterId && !target.lastHitter) target.lastHitter = hitterId;
 
 	// :4500–4501 triggers.
 	const registry = world?.scriptRegistry;
@@ -646,11 +792,15 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 	if (hitById !== undefined) target.addTrigger?.(hitById, target.lastHitter ?? 0, damageType);
 	target.lastHitByType = damageType; // HitBy predicate input (script-triggers.js:144)
 
-	// Actor.cpp:4497 `if (damage == 0) return 0` precedes the HP write.
+	// Actor.cpp:4586 `if (damage == 0 && resisted == 0) return` guards the
+	// death/morale tail — after the (no-op at 0) HP write at :4528, which
+	// our early return skips along with the log line.
 	if (dmg === 0) return 0;
 
-	// Actor.cpp:4572. GemRB logs the damage line right around the HP write
-	// (Actor.cpp:4604 `Log(COMBAT, "Actor", "{} {} damage taken.", …)`).
+	// Actor.cpp:4528 `SetBase(IE_HITPOINTS, GetBase(IE_HITPOINTS) − damage)`.
+	// Our COMBAT line stands in for DisplayCombatFeedback's damage print
+	// (the :4586–4620 display path is unported; the resist line came from
+	// handleDamageTypeMods).
 	const hpBefore = target.hp ?? 0;
 	target.hp = hpBefore - dmg;
 	mainLogger.combat(
