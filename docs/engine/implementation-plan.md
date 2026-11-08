@@ -183,6 +183,14 @@ unknown ids highlighted and tallied with occurrence counts. First measured
 scripting coverage: AR0601 = 7 scripts, 23 blocks, 55/55 triggers + 52/52
 actions resolved. e2e: `e2e/scripts-harness.spec.js`.
 
+Landed (round 27): the **dialog harness** — `apps/web/dlg-harness.html`
+(header **dialogs…** button): per-area list of every DLG referenced by ARE
+actor dialog slots (plus `?dlg=`/free-text load of any resref), rendering
+states with raw script triggers, NPC lines through `dialog.tlk`, transitions
+with `IE_DLG_TR_*` flag decode, and cross-dialog/state targets. Demo dialogue
+census (only 4 areas reference actor dialogs): AR0700→HAQUATG, AR1201→HGFLEE,
+AR2201→UDDROW01, AR2401→UDELF01..03. e2e: `e2e/dlg-harness.spec.js`.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

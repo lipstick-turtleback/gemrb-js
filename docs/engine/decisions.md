@@ -6,6 +6,33 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — Dialog harness page, and where the demo's dialogue actually lives
+
+Second debug page from the same request: `apps/web/dlg-harness.html` (header
+**dialogs…** button) renders every DLG an area references — parsed by
+`parseDlg` (`plugins/DLGImporter/DLGImporter.cpp`, v1.0 vs v1.0.4 header
+quirk already ported) with NPC/player text resolved through `dialog.tlk` and
+transition flags decoded from `Dialog.h` `IE_DLG_TR_*`. It decides nothing
+(law 5) — it exists so the dialog-system port can be pointed at real
+dialogue instead of hand-made fixtures, and so TLK rendering can be eyeballed
+per state.
+
+Measured (BG2 demo, whole install): **only four areas reference actor
+dialogs** at all — AR0700→`HAQUATG`, AR1201→`HGFLEE`, AR2201→`UDDROW01`,
+AR2401→`UDELF01`/`02`/`03`; the remaining renderable areas' ARE actors have
+empty dialog slots (the swamp/mephit start areas are all `0`/`NONE` — the
+same "no resref" law as scripts, `Scriptable.cpp:120–136`). So the harness
+defaults to AR0200 (demo start, deliberately showing an empty census) and
+`?dlg=NAME` loads any DLG directly; e2e uses AR0700. `HAQUATG` (Candlekeep
+storekeeper, v1.0.4) decodes 3 states / 3 transitions with 3/3 TLK lines and
+zero errors — good enough as the standing parse smoke-test until the
+dialog-runner itself lands.
+
+`INVALID_STRREF` (0xffffffff) cells render as `—` and are excluded from TLK
+totals: it means "no string field here", not "string missing".
+
+---
+
 ## 2026-11-08 — Script harness page, and the 0x4000 law inside TRIGGER.ids
 
 User request: "maybe we need several more debug/test pages in web to actually

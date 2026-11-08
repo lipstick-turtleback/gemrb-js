@@ -165,6 +165,12 @@ el("scripts").addEventListener("click", () => {
 	window.open(`./scripts-harness.html${q ? `?${q}` : ""}`, "_blank");
 });
 
+// #dlgs: same for the dialog (DLG/TLK) inspection page.
+el("dlgs").addEventListener("click", () => {
+	const q = new URLSearchParams(location.search).toString();
+	window.open(`./dlg-harness.html${q ? `?${q}` : ""}`, "_blank");
+});
+
 function status(msg, isError = false) {
 	statusEl.textContent = msg;
 	statusEl.classList.toggle("error", isError);

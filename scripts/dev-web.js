@@ -28,6 +28,7 @@ const ctx = await esbuild.context({
 		join(WEB, "main.js"),
 		join(WEB, "anim-harness.js"),
 		join(WEB, "scripts-harness.js"),
+		join(WEB, "dlg-harness.js"),
 	],
 	bundle: true,
 	format: "esm",

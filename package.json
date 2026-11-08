@@ -14,9 +14,9 @@
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"inspect": "node apps/cli/index.js inspect",
-		"build:web": "esbuild apps/web/main.js apps/web/anim-harness.js apps/web/scripts-harness.js --bundle --format=esm --sourcemap --outdir=apps/web/dist --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact",
+		"build:web": "esbuild apps/web/main.js apps/web/anim-harness.js apps/web/scripts-harness.js apps/web/dlg-harness.js --bundle --format=esm --sourcemap --outdir=apps/web/dist --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact",
 		"dev": "node scripts/dev-web.js",
-		"watch:web": "esbuild apps/web/main.js apps/web/anim-harness.js apps/web/scripts-harness.js --bundle --format=esm --sourcemap --outdir=apps/web/dist --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact --watch=forever",
+		"watch:web": "esbuild apps/web/main.js apps/web/anim-harness.js apps/web/scripts-harness.js apps/web/dlg-harness.js --bundle --format=esm --sourcemap --outdir=apps/web/dist --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact --watch=forever",
 		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
