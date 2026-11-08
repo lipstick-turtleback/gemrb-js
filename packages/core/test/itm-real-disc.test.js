@@ -1,6 +1,7 @@
 // The mephit claws off the real BG2 demo disc: CRE slot 9 ("Weapon 1")
-// points at an ITM whose first ability holds the dice we verified by hand
-// (air/fire mephit 1d3, smoke mephit 1d2). Skipped unless GRB_TEST_DATA=1.
+// points at an ITM whose melee extended header (Item::GetWeaponHeaderNumber,
+// Item.cpp:119–138) holds the dice GemRB swings with (air/fire mephit 1d3,
+// smoke mephit 1d2). Skipped unless GRB_TEST_DATA=1.
 //
 //   GRB_TEST_DATA=1 npm test
 //
@@ -22,7 +23,9 @@ const CLAWS = [
 test("mephit CREs equip claws whose ITM dice match the CRE weapon slot", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, parseCre, parseItm, TYPE_BY_EXT } = await import("@grb/core");
+	const { createGameSources, findWeaponExtHeader, parseCre, parseItm, TYPE_BY_EXT } = await import(
+		"@grb/core"
+	);
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
 		{ gamePath: GAME_PATH },
@@ -41,9 +44,63 @@ test("mephit CREs equip claws whose ITM dice match the CRE weapon slot", { skip 
 			bytes: (await scheduler.getBytes(itmRef, TYPE_BY_EXT.itm)).slice(),
 			name: itmRef,
 		});
-		assert.equal(itm.abilities.length, 1, `${itmRef} has the single claw ability`);
-		const { diceThrown, diceSides, damageBonus } = itm.abilities[0];
+		assert.equal(itm.extHeaders.length, 1, `${itmRef} has the single claw header`);
+		const header = findWeaponExtHeader(itm);
+		assert.ok(header, `${itmRef} claw header is the melee weapon header (Item.cpp:119–138)`);
+		const { diceThrown, diceSides, damageBonus } = header;
 		assert.deepEqual({ diceThrown, diceSides, damageBonus }, expected, `${creRef} claw dice`);
+	}
+});
+
+// Stock weapons' melee extended headers, read straight off the disc. These
+// pin the 56-byte record layout (ITMImporter.cpp GetExtHeader, :267–330):
+// the mace's 1d6 and the dagger's 1d4 sit at DiceSides u16@0x16 /
+// DiceThrown u16@0x18 exactly as GemRB reads them, and "+N" items carry
+// POSITIVE thac0Bonus/damageBonus in the file (BLUN17: +2/+2) — GemRB sums
+// them as to-hit bonuses (Actor.cpp:6994–6996), so sim/combat.js subtracts
+// thac0Bonus from its THAC0 threshold to keep "higher bonus = easier hit".
+test("stock weapon headers carry the combat dice and bonuses", { skip }, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, findWeaponExtHeader, parseItm, TYPE_BY_EXT } = await import(
+		"@grb/core"
+	);
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const WEAPONS = [
+		// [ref, { thac0Bonus, damageBonus, diceThrown, diceSides, damageType, speed }]
+		[
+			"BLUN01",
+			{ thac0Bonus: 0, damageBonus: 0, diceThrown: 1, diceSides: 6, damageType: 2, speed: 4 },
+		], // mace 1d6
+		[
+			"DAGG01",
+			{ thac0Bonus: 0, damageBonus: 0, diceThrown: 1, diceSides: 4, damageType: 1, speed: 2 },
+		], // dagger 1d4
+		[
+			"BLUN17",
+			{ thac0Bonus: 2, damageBonus: 2, diceThrown: 2, diceSides: 4, damageType: 2, speed: 5 },
+		], // +2, 2d4+2
+	];
+	for (const [ref, expected] of WEAPONS) {
+		const itm = parseItm({
+			bytes: (await scheduler.getBytes(ref, TYPE_BY_EXT.itm)).slice(),
+			name: ref,
+		});
+		const header = findWeaponExtHeader(itm);
+		assert.ok(header, `${ref} has a melee weapon header`);
+		const got = {
+			thac0Bonus: header.thac0Bonus,
+			damageBonus: header.damageBonus,
+			diceThrown: header.diceThrown,
+			diceSides: header.diceSides,
+			damageType: header.damageType,
+			speed: header.speed,
+		};
+		assert.deepEqual(got, expected, `${ref} weapon header`);
 	}
 });
 
@@ -140,7 +197,10 @@ test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–2
 	assert.equal(ring.equippingEffects[9].resource, "SPPR704");
 	assert.equal(ring.equippingEffects[10].opcode, 206);
 	assert.equal(ring.equippingEffects[10].duration, 100);
-	// blun17.ITM — three op-7 (projectile-spell-removal immunity) records.
+	// blun17.ITM — the +2 hammer's equipping block is three op-7 records,
+	// which bg2 effects.ids:8 names Color:SetPalette (palette tints on the
+	// wielder); the sim treats palette tints as unimplemented (backlog),
+	// while the weapon's +2/+2 bonuses ride the extended header above.
 	const mace = parseItm({
 		bytes: (await scheduler.getBytes("BLUN17", TYPE_BY_EXT.itm)).slice(),
 		name: "BLUN17",

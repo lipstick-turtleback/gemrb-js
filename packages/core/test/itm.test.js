@@ -1,14 +1,25 @@
-// ITM weapon parsing against synthesized bytes: header fields, ability dice
-// offsets, V2 stride. The real-disc side lives in itm-real-disc.test.js.
+// ITM parsing against synthesized bytes: header fields, 56-byte extended
+// headers (the weapon combat stats), equipping feature block. The real-disc
+// side lives in itm-real-disc.test.js.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BinaryFormatError, ITM_V1, ITM_V2, parseItm, UnsupportedFormatError } from "@grb/core";
+import {
+	BinaryFormatError,
+	findWeaponExtHeader,
+	ITEM_AT_MELEE,
+	ITEM_LOC_WEAPON,
+	ITM_V1,
+	ITM_V2,
+	parseItm,
+	UnsupportedFormatError,
+} from "@grb/core";
 
-const AB_V1 = 28;
+// Extended header record size — ITMImporter.cpp:227 (`i * 56`), unconditional.
+const EXT = 56;
 
 // 48-byte effect record writer mirroring readEffectV1 (EFFImporter.cpp:82–100).
 function writeEffect(d, offset, fx) {
@@ -41,13 +52,13 @@ function itmBytes({
 	inventoryIcon = "ICONS01\u0000",
 	groundIcon = "GROUN01\u0000",
 	weight = 30,
-	abilities = [],
+	extHeaders = [],
 	equippingOffset = 0,
 	equipping = [],
 	equippingCount = equipping.length,
 }) {
-	const abOff = 0x72;
-	const fxOff = abOff + abilities.length * (version === ITM_V2 ? 48 : AB_V1);
+	const exOff = 0x72;
+	const fxOff = exOff + extHeaders.length * EXT;
 	const fxCount = equipping.length + equippingOffset;
 	const buf = new Uint8Array(fxOff + fxCount * 48);
 	const d = new DataView(buf.buffer);
@@ -62,20 +73,38 @@ function itmBytes({
 	text(0x3a, inventoryIcon);
 	text(0x44, groundIcon);
 	d.setUint32(0x4c, weight, true);
-	d.setUint32(0x64, abOff, true);
-	d.setUint16(0x68, abilities.length, true);
+	d.setUint32(0x64, exOff, true); // ExtHeaderOffset (ITMImporter.cpp:183)
+	d.setUint16(0x68, extHeaders.length, true); // number of ext headers (:185)
 	d.setUint32(0x6a, fxOff, true); // FeatureBlockOffset
 	d.setUint16(0x6e, equippingOffset, true); // EquippingFeatureOffset (records)
 	d.setUint16(0x70, equippingCount, true); // EquippingFeatureCount
-	abilities.forEach((a, i) => {
-		const o = abOff + i * (version === ITM_V2 ? 48 : AB_V1);
-		d.setUint8(o + 0x00, a.type ?? 0);
-		d.setUint8(o + 0x01, a.location ?? 1);
-		d.setInt16(o + 0x14, a.thac0Bonus ?? 0, true);
-		d.setUint8(o + 0x16, a.diceSides ?? 0);
-		d.setUint8(o + 0x17, a.damageType ?? 0);
-		d.setUint8(o + 0x18, a.diceThrown ?? 0);
-		d.setInt16(o + 0x1a, a.damageBonus ?? 0, true);
+	// Extended header writer, fields at the GetExtHeader offsets
+	// (ITMImporter.cpp:267–330).
+	extHeaders.forEach((h, i) => {
+		const o = exOff + i * EXT;
+		d.setUint8(o + 0x00, h.attackType ?? 0);
+		d.setUint8(o + 0x01, h.idReq ?? 0);
+		d.setUint8(o + 0x02, h.location ?? 0);
+		d.setUint8(o + 0x03, h.altDiceSides ?? 0);
+		text(o + 0x04, h.useIcon ?? "");
+		d.setUint8(o + 0x0c, h.target ?? 0);
+		d.setUint8(o + 0x0d, h.targetNumber ?? 0);
+		d.setUint16(o + 0x0e, h.range ?? 0, true);
+		d.setUint8(o + 0x10, h.projectileType ?? 0);
+		d.setUint8(o + 0x11, h.altDiceThrown ?? 0);
+		d.setUint8(o + 0x12, h.speed ?? 0);
+		d.setUint8(o + 0x13, h.altDamageBonus ?? 0);
+		d.setInt16(o + 0x14, h.thac0Bonus ?? 0, true);
+		d.setUint16(o + 0x16, h.diceSides ?? 0, true);
+		d.setUint16(o + 0x18, h.diceThrown ?? 0, true);
+		d.setInt16(o + 0x1a, h.damageBonus ?? 0, true);
+		d.setUint16(o + 0x1c, h.damageType ?? 0, true);
+		d.setUint16(o + 0x1e, h.featureCount ?? 0, true);
+		d.setUint16(o + 0x20, h.featureOffset ?? 0, true);
+		d.setUint16(o + 0x22, h.charges ?? 0, true);
+		d.setUint16(o + 0x24, h.chargeDepletion ?? 0, true);
+		d.setUint32(o + 0x26, h.rechargeFlags ?? 0, true);
+		d.setUint16(o + 0x2a, h.projectileAnimation ?? 0, true);
 	});
 	equipping.forEach((fx, i) => {
 		writeEffect(d, fxOff + (equippingOffset + i) * 48, fx);
@@ -83,58 +112,137 @@ function itmBytes({
 	return buf;
 }
 
-test("parseItm reads the weapon ability dice from the V1 layout", () => {
+test("parseItm reads a full extended header from the V1 layout", () => {
 	const itm = parseItm({
 		bytes: itmBytes({
-			abilities: [
+			extHeaders: [
 				{
-					type: 0,
+					attackType: ITEM_AT_MELEE,
+					location: ITEM_LOC_WEAPON,
+					useIcon: "IAXE17",
+					target: 1,
+					range: 1,
+					speed: 4,
 					thac0Bonus: -1,
 					diceSides: 6,
-					damageType: 2,
 					diceThrown: 1,
 					damageBonus: 2,
+					damageType: 2,
+					featureCount: 1,
+					featureOffset: 3,
+					charges: 10,
+					chargeDepletion: 1,
+					rechargeFlags: 1,
+					projectileAnimation: 78,
 				},
 			],
 		}),
 	});
 	assert.equal(itm.version, ITM_V1);
 	assert.equal(itm.itemType, 1);
-	// Header fields outside the ability block (itm_v1.txt offsets, the
-	// 0x10 region is the ReplacementItem resref — the old wrong offsets).
+	// Header fields outside the extended-header block (the sequential
+	// ITMImporter::GetItem read order, ITMImporter.cpp:137–188).
 	assert.equal(itm.flags, 0x2c);
 	assert.equal(itm.price, 123456);
 	assert.equal(itm.stackAmount, 20);
 	assert.equal(itm.inventoryIcon, "ICONS01");
 	assert.equal(itm.groundIcon, "GROUN01");
 	assert.equal(itm.weight, 30);
-	assert.equal(itm.abilities.length, 1);
-	assert.deepEqual(itm.abilities[0], {
-		type: 0,
+	assert.equal(itm.extHeaders.length, 1);
+	// targetNumber 0 is stored as 1 ("0 is one target", ITMImporter.cpp:276).
+	assert.deepEqual(itm.extHeaders[0], {
+		attackType: 1,
+		idReq: 0,
 		location: 1,
+		altDiceSides: 0,
+		useIcon: "IAXE17",
+		target: 1,
+		targetNumber: 1,
+		range: 1,
+		projectileType: 0,
+		altDiceThrown: 0,
+		speed: 4,
+		altDamageBonus: 0,
 		thac0Bonus: -1,
 		diceSides: 6,
-		damageType: 2,
 		diceThrown: 1,
 		damageBonus: 2,
+		damageType: 2,
+		featureCount: 1,
+		featureOffset: 3,
+		charges: 10,
+		chargeDepletion: 1,
+		rechargeFlags: 1,
+		projectileAnimation: 78,
 	});
 });
 
-test("parseItm strides abilities by 48 in ITM V2.0 with the same dice offsets", () => {
+test("parseItm strides extended headers by 56 in every version", () => {
+	// The GetExtHeader loop is unconditional (ITMImporter.cpp:226–234), so a
+	// V2.0 item's second header sits at +56 — a 28/48-byte stride would read
+	// garbage here.
 	const itm = parseItm({
 		bytes: itmBytes({
 			version: ITM_V2,
-			abilities: [
-				{ diceSides: 4, diceThrown: 2 },
-				{ diceSides: 8, diceThrown: 1, damageBonus: -1 },
+			extHeaders: [
+				{ attackType: ITEM_AT_MELEE, location: ITEM_LOC_WEAPON, diceSides: 4, diceThrown: 2 },
+				{
+					attackType: ITEM_AT_MELEE,
+					location: ITEM_LOC_WEAPON,
+					diceSides: 8,
+					diceThrown: 1,
+					damageBonus: -1,
+				},
 			],
 		}),
 	});
 	assert.equal(itm.version, ITM_V2);
-	assert.equal(itm.abilities.length, 2);
-	assert.equal(itm.abilities[1].diceSides, 8);
-	assert.equal(itm.abilities[1].diceThrown, 1);
-	assert.equal(itm.abilities[1].damageBonus, -1);
+	assert.equal(itm.extHeaders.length, 2);
+	assert.equal(itm.extHeaders[0].diceSides, 4);
+	assert.equal(itm.extHeaders[1].diceSides, 8);
+	assert.equal(itm.extHeaders[1].diceThrown, 1);
+	assert.equal(itm.extHeaders[1].damageBonus, -1);
+});
+
+test("findWeaponExtHeader picks the first weapon+melee header (Item.cpp:119–138)", () => {
+	const itm = parseItm({
+		bytes: itmBytes({
+			extHeaders: [
+				// Distractors: a spell-like usage (location 6/ITEM_AT_MAGIC 3)
+				// and a ranged weapon header (AttackType 4).
+				{ attackType: 3, location: 6, diceSides: 6, diceThrown: 1 },
+				{
+					attackType: 4,
+					location: ITEM_LOC_WEAPON,
+					diceSides: 6,
+					diceThrown: 1,
+					damageBonus: 1,
+				},
+				{
+					attackType: ITEM_AT_MELEE,
+					location: ITEM_LOC_WEAPON,
+					thac0Bonus: 1,
+					diceSides: 8,
+					diceThrown: 1,
+					damageBonus: 1,
+					damageType: 4,
+				},
+				{ attackType: ITEM_AT_MELEE, location: ITEM_LOC_WEAPON, diceSides: 2 },
+			],
+		}),
+	});
+	const w = findWeaponExtHeader(itm);
+	assert.equal(w?.diceSides, 8); // the first match, not the last
+	assert.equal(w?.thac0Bonus, 1);
+	assert.equal(w?.damageType, 4);
+});
+
+test("findWeaponExtHeader returns null for non-weapons (fists fallback)", () => {
+	const itm = parseItm({
+		bytes: itmBytes({ extHeaders: [{ attackType: 3, location: 6, diceSides: 6 }] }),
+	});
+	assert.equal(findWeaponExtHeader(itm), null);
+	assert.equal(findWeaponExtHeader(parseItm({ bytes: itmBytes({}) })), null);
 });
 
 test("parseItm rejects unknown ITM versions", () => {
@@ -207,9 +315,10 @@ test("parseItm exposes equipping header fields and an empty block when count is 
 	assert.equal(itm.equippingOffset, 0);
 	assert.equal(itm.equippingCount, 0);
 	assert.deepEqual(itm.equippingEffects, []);
+	assert.deepEqual(itm.extHeaders, []);
 });
 
-test("parseItm throws on a V2 item with equipping effects (64-byte records, not ported)", () => {
+test("parseItm throws on a V2.0 item with equipping effects (record size not ported)", () => {
 	assert.throws(
 		() =>
 			parseItm({

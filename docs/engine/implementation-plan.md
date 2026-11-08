@@ -326,6 +326,30 @@ ITM equipping decode (core `itm.test.js` + disc), LEAT01/vampreg disc
 equip tests. Deferred: per-type AC stats (p2 bits 1/2/4/8), op 27 THAC0,
 spell-firing from items (vampreg op 101/173/206, LEAT01/SW1H01 op 7).
 
+Landed (round 37): the **weapon dice round**. Digging "which dice does an
+equipped sword actually swing?" found a latent misport: `core/formats/itm.js`
+had been decoding 28/48-byte "abilities", but `ITMImporter::GetItem`
+(:137–188) reads **56-byte extended headers** unconditionally
+(`GetExtHeader`, :267–330) — no abilities concept exists upstream, and the
+coinciding early-field offsets had kept the mephit claw tests green on
+single-header items. `parseItm` now follows the record layout exactly
+(`DiceSides u16@0x22` before `DiceThrown u16@0x24`; signed
+`DamageBonus i16` "this must be signed!!!", `Item.h:138`), disc-proved by
+`BLUN01` reading 1d6 spd4 (`itm-real-disc.test.js` now asserts the header
+tables for BLUN01/DAGG01/BLUN17 and the mephit claws through
+`findWeaponExtHeader`). `sim/combat.js` got the sign law from
+`PerformAttack` (bonus-summed to-hit, `roll + tohit > defense`,
+:6994–6996/:7553): in our THAC0 form a "+N" weapon **subtracts** from the
+threshold (old code added — a +2 weapon had been making mephits _worse_),
+and a landed hit now floors at 1 damage (:7559). CRE weapons ride CRE slot 9
+at area boot with `resRef` for the inspector; the web host re-derives
+`sim.pc.weapon` from the equipped weapon-slot mask on every equip/unequip
+click, so equipping BLUN17 shows `2d4+2` swings in the combat log. op 7's
+"spell-level immunity" label was also corrected to its real name from
+`unhardcoded/bg2/effects.ids:8` — `Color:SetPalette`, a wearer tint (still
+an unimplemented FX). Law + measured tables:
+[`specs/equipment-effects.md`](./specs/equipment-effects.md) §10.
+
 Landed (round 36): the **UI consolidation round** (user request: wider
 movable resizable bottom-docked dialog; vitals in their own window; debug
 panel layout). `#dlg` completed its migration to the window layer —

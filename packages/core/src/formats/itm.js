@@ -1,12 +1,15 @@
-// ITM (item) reader — the weapon-relevant subset. GemRB's ITMImporter reads
-// the full header; the sim only consumes ability dice for combat, so this
-// parses the header fields we can name from iesdp itm_v1.txt plus every
-// ability block (a weapon's first ability is always the weapon ability —
-// documented quirk: "the first ability header of an item equipped in a
-// weapon/off-hand slot is treated as the weapon ability").
+// ITM (item) reader — the combat-relevant subset. GemRB's ITMImporter reads
+// the full header; this parses the header fields we can name from iesdp
+// itm_v1.txt plus every **extended header** — the per-damage/usage block that
+// carries the weapon stats GemRB actually swings with:
+//   Item::GetWeaponHeader → the first extended header with Location =
+//   ITEM_LOC_WEAPON and AttackType = ITEM_AT_MELEE (Item.cpp:119–138), then
+//   Actor::GetCombatDetails takes THAC0Bonus/DamageBonus/dice straight from
+//   that header (Actor.cpp:6994–7004, 7557).
 //
 // Offsets verified against iesdp itm_v1.txt, GemRB's ITMImporter::GetItem
-// read order (ITMImporter.cpp:137–178) AND the real BG2 demo disc:
+// sequential read order (ITMImporter.cpp:137–188 — the field order below is
+// that read order) AND the real BG2 demo disc:
 //   0x0000  signature+version (8 bytes, "ITM V1  " / "ITM V2.0")
 //   0x0008  long name strref
 //   0x000c  identified name strref
@@ -21,17 +24,27 @@
 //   0x0042  lore to identify (word)
 //   0x0044  ground icon resref (8)
 //   0x004c  weight (dword)
-//   0x0064  offset to ability headers (dword)
-//   0x0068  number of ability headers (word)
+//   0x0064  offset to the extended headers (dword — :183)
+//   0x0068  number of extended headers (word — :185)
 //   0x006a  offset to the feature (effect) block (dword — unaligned, read
 //           mid-stream like GemRB's importer does; ITMImporter.cpp:185–186)
 //   0x006e  equipping feature offset (word, in 48-byte records; :187)
 //   0x0070  equipping feature count (word; :188) — effects applied while the
 //           item is equipped (Inventory.cpp:173–200, Item.cpp:45–108)
-// Ability block, dice fields (identical in V1 and V2 — V2 appends at 0x1c+):
-//   0x00    type, 0x01 location, 0x14 THAC0 bonus (word), 0x16 dice sides,
-//   0x17    damage type, 0x18 dice thrown, 0x1a damage bonus (word)
-// Ability stride: V1 = 28, V2.0 = 48 bytes.
+// Extended header, 56 bytes each (`ExtHeaderOffset + i * 56` —
+// ITMImporter.cpp:227; the loop is unconditional, no version branch), fields
+// in GemRB's read order (GetExtHeader, ITMImporter.cpp:267–330):
+//   0x00 attackType, 0x01 idReq, 0x02 location, 0x03 altDiceSides,
+//   0x04 useIcon resref(8), 0x0c target, 0x0d targetNumber (0 ⇒ 1, :276–279),
+//   0x0e range, 0x10 projectileType, 0x11 altDiceThrown, 0x12 speed,
+//   0x13 altDamageBonus, 0x14 thac0Bonus, 0x16 diceSides, 0x18 diceThrown,
+//   0x1a damageBonus (signed — "this must be signed!!!", Item.h:138),
+//   0x1c damageType, 0x1e featureCount, 0x20 featureOffset, 0x22 charges,
+//   0x24 chargeDepletion, 0x26 rechargeFlags, 0x2a projectileAnimation.
+// Fields past 0x2c (melee/missile animation slots) are not sim-consumed.
+// Deviation: GemRB keeps thac0Bonus unsigned (Item.h:135) and negates via the
+// ReverseToHit stat (Actor.cpp:6995); we read it signed so cursed (-to-hit)
+// weapons work without porting that stat — BG2 never sets ReverseToHit.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -42,21 +55,22 @@ import { EFFECT_V1_SIZE, readEffectV1 } from "./effect.js";
 export const ITM_V1 = "ITM V1  ";
 export const ITM_V2 = "ITM V2.0";
 
-const STRIDES = new Map([
-	[ITM_V1, 28],
-	[ITM_V2, 48],
-]);
+/** Extended header record size (ITMImporter.cpp:227: `i * 56`). */
+export const EXT_HEADER_SIZE = 56;
+/** ITEM_LOC_WEAPON — "this is a weapon slot (uses thac0 etc)" (Item.h:69). */
+export const ITEM_LOC_WEAPON = 1;
+/** ITEM_AT_MELEE (Item.h:74); ITEM_AT_BOW=4/PROJECTILE=2/MAGIC=3 (:75–77). */
+export const ITEM_AT_MELEE = 1;
 
-/** @typedef {{ type: number, location: number, thac0Bonus: number, diceSides: number, damageType: number, diceThrown: number, damageBonus: number }} ItmAbility */
+/** @typedef {{ attackType: number, idReq: number, location: number, altDiceSides: number, useIcon: string, target: number, targetNumber: number, range: number, projectileType: number, altDiceThrown: number, speed: number, altDamageBonus: number, thac0Bonus: number, diceSides: number, diceThrown: number, damageBonus: number, damageType: number, featureCount: number, featureOffset: number, charges: number, chargeDepletion: number, rechargeFlags: number, projectileAnimation: number }} ItmExtHeader */
 
-/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, price: number, stackAmount: number, inventoryIcon: string, groundIcon: string, weight: number, itemType: number, abilitiesOffset: number, abilities: ItmAbility[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
+/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, price: number, stackAmount: number, inventoryIcon: string, groundIcon: string, weight: number, itemType: number, extHeadersOffset: number, extHeaders: ItmExtHeader[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
 
 /** @param {{ bytes: Uint8Array, name?: string }} source */
 export function parseItm({ bytes, name = "itm" }) {
 	const reader = new BinaryReader(bytes, name);
 	const version = reader.readText(8);
-	const stride = STRIDES.get(version);
-	if (!stride) {
+	if (version !== ITM_V1 && version !== ITM_V2) {
 		throw new UnsupportedFormatError(`Unsupported ITM version ${JSON.stringify(version)}`, {
 			file: name,
 		});
@@ -81,8 +95,8 @@ export function parseItm({ bytes, name = "itm" }) {
 	itm.groundIcon = reader.readResRef(); // 0x44 (Container.cpp:128 pile sprite)
 	itm.weight = reader.readU32(); // 0x4c
 	reader.skip(0x64 - 0x50); // descriptions, description icon, enchantment
-	itm.abilitiesOffset = reader.readU32(); // 0x64
-	const abilityCount = reader.readU16(); // 0x68
+	itm.extHeadersOffset = reader.readU32(); // 0x64
+	const extHeaderCount = reader.readU16(); // 0x68
 	// Feature (effect) block offset — an unaligned dword read mid-stream,
 	// exactly as GemRB's importer reads it sequentially
 	// (ITMImporter.cpp:185–188), then the equipping feature offset/count.
@@ -90,21 +104,39 @@ export function parseItm({ bytes, name = "itm" }) {
 	itm.equippingOffset = reader.readU16(); // 0x6e
 	itm.equippingCount = reader.readU16(); // 0x70
 
-	itm.abilities = [];
-	for (let i = 0; i < abilityCount; i++) {
-		reader.seek(itm.abilitiesOffset + i * stride);
-		itm.abilities.push({
-			type: reader.readU8(),
-			location: reader.readU8(),
+	// Extended headers, 56 bytes each (ITMImporter.cpp:227 — the loop runs
+	// for every version, there is no "abilities" branch). Fields in GemRB's
+	// read order (GetExtHeader, ITMImporter.cpp:267–330); everything past
+	// projectileAnimation (melee animation slots, :316+) is not sim-consumed.
+	itm.extHeaders = [];
+	for (let i = 0; i < extHeaderCount; i++) {
+		reader.seek(itm.extHeadersOffset + i * EXT_HEADER_SIZE);
+		itm.extHeaders.push({
+			attackType: reader.readU8(), // 0x00
+			idReq: reader.readU8(), // 0x01
+			location: reader.readU8(), // 0x02
+			altDiceSides: reader.readU8(), // 0x03
+			useIcon: reader.readResRef(), // 0x04
+			target: reader.readU8(), // 0x0c
+			targetNumber: reader.readU8() || 1, // 0x0d — "0 is one target" (:276)
+			range: reader.readU16(), // 0x0e
+			projectileType: reader.readU8(), // 0x10
+			altDiceThrown: reader.readU8(), // 0x11
+			speed: reader.readU8(), // 0x12
+			altDamageBonus: reader.readU8(), // 0x13
+			// Weapon combat stats (GetWeaponHeaderNumber/GetCombatDetails):
+			thac0Bonus: reader.readI16(), // 0x14 — signed, see header deviation
+			diceSides: reader.readU16(), // 0x16
+			diceThrown: reader.readU16(), // 0x18
+			damageBonus: reader.readI16(), // 0x1a — signed (Item.h:138)
+			damageType: reader.readU16(), // 0x1c
+			featureCount: reader.readU16(), // 0x1e
+			featureOffset: reader.readU16(), // 0x20
+			charges: reader.readU16(), // 0x22
+			chargeDepletion: reader.readU16(), // 0x24
+			rechargeFlags: reader.readU32(), // 0x26
+			projectileAnimation: reader.readU16(), // 0x2a
 		});
-		const ability = itm.abilities[itm.abilities.length - 1];
-		reader.skip(0x14 - 2); // target/speed/range/proficiency/weapon-type fields
-		ability.thac0Bonus = reader.readI16();
-		ability.diceSides = reader.readU8(); // 0x16
-		ability.damageType = reader.readU8(); // 0x17
-		ability.diceThrown = reader.readU8(); // 0x18
-		reader.skip(1); // 0x19 secondary type
-		ability.damageBonus = reader.readI16(); // 0x1a
 	}
 
 	// Equipping feature block — the item-level effects that run while the
@@ -113,14 +145,14 @@ export function parseItm({ bytes, name = "itm" }) {
 	// `FeatureBlockOffset + 48 * EquippingFeatureOffset` and reads
 	// `EquippingFeatureCount` consecutive 48-byte feature records
 	// (ITMImporter.cpp:245–252, "48 is the size of the feature block" :245).
-	// Deviation: V2 items would carry 64-byte EFF V2 records here; nothing
-	// on the supported discs has equipping features in a V2 item, and the
-	// V2 record reader is not ported, so a V2 with equippingCount>0 throws.
+	// Deviation: V2.0 (IWD2) items store differently-sized records here;
+	// nothing on the supported discs has equipping features in such an item
+	// and the reader is not ported, so a V2 with equippingCount>0 throws.
 	itm.equippingEffects = [];
 	if (itm.equippingCount > 0) {
-		if (stride !== 28) {
+		if (version !== ITM_V1) {
 			throw new UnsupportedFormatError(
-				"equipping feature blocks are only parsed for ITM V1 (V2 stores 64-byte EFF V2 records; no supported disc uses them)",
+				"equipping feature blocks are only parsed for ITM V1 (V2.0 stores differently-sized records; no supported disc uses them)",
 				{ file: name },
 			);
 		}
@@ -136,4 +168,21 @@ export function parseItm({ bytes, name = "itm" }) {
 		}
 	}
 	return itm;
+}
+
+/**
+ * The weapon extended header — GemRB `Item::GetWeaponHeaderNumber`
+ * (Item.cpp:119–138): the first header with Location = ITEM_LOC_WEAPON and
+ * AttackType = ITEM_AT_MELEE; `GetWeaponHeader` then hands combat that record
+ * (Actor.cpp:6994–7004 swings with its THAC0Bonus/DamageBonus/dice). Returns
+ * null when the item is no weapon — exactly when GemRB reports 0xffff and
+ * Actor::GetCombatDetails falls through to the fist item.
+ * @param {Itm} itm
+ * @returns {ItmExtHeader | null}
+ */
+export function findWeaponExtHeader(itm) {
+	return (
+		itm.extHeaders.find((h) => h.location === ITEM_LOC_WEAPON && h.attackType === ITEM_AT_MELEE) ??
+		null
+	);
 }

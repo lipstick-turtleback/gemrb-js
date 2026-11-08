@@ -11,6 +11,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
+	findWeaponExtHeader,
 	LOG_LEVEL,
 	mainLogger,
 	parseAre,
@@ -247,9 +248,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			actor.thac0 = cre.thac0;
 			actor.numAttacks = cre.numAttacks;
 			// Right-hand weapon = items[itemSlots[9]] ("Weapon 1" in the
-			// BG2 slot order, cre_v1.txt); its first ITM ability is the
-			// weapon ability per iesdp, regardless of the ability's own
-			// type field. Missing/unparsable ⇒ bare fists (combat.FIST).
+			// BG2 slot order, cre_v1.txt); its combat stats are the item's
+			// melee weapon extended header (Item::GetWeaponHeaderNumber,
+			// Item.cpp:119–138; loadWeapon below). Missing/unparsable ⇒ bare
+			// fists (combat.FIST), like GemRB's fist-item fallback.
 			actor.weapon = await loadWeapon(scheduler, cre, (msg) => emit(msg, LOG_LEVEL.WARNING));
 			// dialog.tlk key for the nameplate ("Air Mephit"); GemRB's
 			// Actor keeps this strref for its name display.
@@ -360,8 +362,13 @@ function makeItemProbe(scheduler) {
 
 /**
  * Equipped weapon → combat dice. Slot 9 of the BG2 CRE slot array is
- * "Weapon 1" (cre_v1.txt slot order); the first ITM ability is the weapon
- * ability regardless of its own type field (iesdp). null = bare fists.
+ * "Weapon 1" (cre_v1.txt slot order); its stats come from the extended
+ * header GemRB swings with: the first ITMExtHeader with Location =
+ * ITEM_LOC_WEAPON and AttackType = ITEM_AT_MELEE
+ * (Item::GetWeaponHeaderNumber, Item.cpp:119–138; Actor.cpp:6994–7004
+ * applies its THAC0Bonus/DamageBonus at attack time). null = bare fists,
+ * exactly when GemRB's header lookup fails and GetCombatDetails falls back
+ * to the fist item (Actor.cpp:7125–7133).
  */
 async function loadWeapon(scheduler, cre, log) {
 	const idx = cre.itemSlots[9];
@@ -371,14 +378,15 @@ async function loadWeapon(scheduler, cre, log) {
 		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.itm);
 		if (!bytes || bytes.length === 0) return null;
 		const itm = parseItm({ bytes, name: resRef });
-		const ability = itm.abilities[0];
-		if (!ability?.diceSides) return null; // non-damage ability: fists
+		const header = findWeaponExtHeader(itm);
+		if (!header?.diceSides) return null; // no weapon header: fists
 		return {
-			diceThrown: ability.diceThrown,
-			diceSides: ability.diceSides,
-			damageBonus: ability.damageBonus,
-			damageType: ability.damageType,
-			thac0Bonus: ability.thac0Bonus,
+			resRef, // creature-info.js shows `weapon?.resRef || "fists"`
+			diceThrown: header.diceThrown,
+			diceSides: header.diceSides,
+			damageBonus: header.damageBonus,
+			damageType: header.damageType,
+			thac0Bonus: header.thac0Bonus,
 		};
 	} catch (err) {
 		// GemRB keeps walking a creature whose weapon cannot be read.

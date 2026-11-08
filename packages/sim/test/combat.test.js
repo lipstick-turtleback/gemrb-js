@@ -39,6 +39,34 @@ test("THAC0 hit line: d20 >= thac0 - target.ac decides normal swings", () => {
 	assert.ok(hit && hit.damage >= 1 && hit.damage <= 4);
 });
 
+test("a +N weapon lowers the THAC0 threshold (disc stores positive file bonuses)", () => {
+	// BLUN17 on the disc carries thac0Bonus=2 (real-disc test pins it); GemRB
+	// sums such bonuses additively (ToHit.SetWeaponBonus, Actor.cpp:6994–6996)
+	// and checks roll + tohit > defense (:7553). In our THAC0 form the same
+	// bonus subtracts from the threshold: thac0 15 − 2 − ac 10 needs d20 >= 3,
+	// so a 4 connects with the weapon and misses bare-handed.
+	const thac0 = 15;
+	assert.equal(
+		attackRoll({
+			game: { rng: rngFrom(0.15) }, // d20 = 4
+			attacker: { thac0, numAttacks: 1 },
+			target: liveTarget(100, 10),
+		}),
+		null,
+		"without the weapon the same roll still misses",
+	);
+	const res = attackRoll({
+		game: { rng: rngFrom(0.15, 0.5) }, // d20 = 4, then the damage roll
+		attacker: {
+			thac0,
+			numAttacks: 1,
+			weapon: { thac0Bonus: 2, diceThrown: 1, diceSides: 4, damageBonus: 0 },
+		},
+		target: liveTarget(100, 10),
+	});
+	assert.ok(res, "the +2 bonus must turn the same roll into a hit");
+});
+
 test("natural 20 always hits, even a mathematically impossible AC", () => {
 	const target = liveTarget(100, -50); // needs d20 >= 70
 	const res = attackRoll({

@@ -1,10 +1,14 @@
 # Spec: equipment effects — the ITM equipping feature block
 
 Ground truth: `core/Inventory.cpp` (EquipItem/RemoveSlotEffects/AddSlotEffects),
-`core/Item.cpp` (`GetEffectBlock`), `core/EffectQueue.cpp` (timing law,
-`RemoveEquippingEffects`), `plugins/ITMImporter/ITMImporter.cpp` (block
-layout), `plugins/FXOpcodes/FXOpcodes.cpp` (op 2, op 98). Ported in
-`packages/sim/src/equip-effects.js` + the equip/unequip handlers in
+`core/Item.cpp` (`GetEffectBlock`, `GetWeaponHeaderNumber`),
+`core/Scriptable/Actor.cpp` (combat bonus application),
+`core/Scriptable/CombatInfo.h` (`ToHitStats`),
+`core/EffectQueue.cpp` (timing law, `RemoveEquippingEffects`),
+`plugins/ITMImporter/ITMImporter.cpp` (block + extended-header layout),
+`plugins/FXOpcodes/FXOpcodes.cpp` (op 2, op 98). Ported in
+`packages/sim/src/equip-effects.js`, `packages/core/src/formats/itm.js`,
+`packages/sim/src/combat.js` + the equip/unequip handlers in
 `apps/web/main.js`.
 
 Equipping effects are how an **item sitting in a slot** changes gameplay
@@ -36,8 +40,8 @@ Disc-verified: `VAMPREG.ITM` itemType 10, offset 0, **11 records** — first
 op 98 p1=2 p2=3, then op 101s, op 173 p1=100, op 101 `SPPR704`, op 206
 `SPPR208` (duration 100); `BLUN17.ITM` itemType 22, **3 records**, all op 7
 p1=7 p2∈{21,20,16}; `LEAT01.ITM` itemType 2, **7 records** — op0 p1=8 p2=16
-(AC cap 8, §5), op0 p1=-2 p2=2/4 (per-type), op7 immunities (×3 incl.
-p1=22/23/30) and op145; `SW1H01.ITM` itemType 20, **3 records**, all op 7.
+(AC cap 8, §5), op0 p1=-2 p2=2/4 (per-type), op7 palette tints (×3 incl.
+p1=22/23/30 — §7) and op145; `SW1H01.ITM` itemType 20, **3 records**, all op 7.
 Every equipping record on the disc carries timing 2 (see §3).
 
 ## 2. Equip: AddSlotEffects → GetEffectBlock(−1) → AddEffects
@@ -167,11 +171,14 @@ TURNS are logged once and left inert.
 
 ## 7. Not ported, and how the port says so
 
-- Op 7 (immunity to spell level; BLUN17's block), op 101, op 173, op 206 —
-  no handlers. Upstream: no registered opcode ⇒ `FX_ABORT` ⇒ record persists
+- Op 7 (`Color:SetPalette` per `unhardcoded/bg2/effects.ids:8`; BLUN17's
+  block, LEAT01's three, SW1H01's three) — a palette tint on the wearer,
+  no handler. Upstream: no registered opcode ⇒ `FX_ABORT` ⇒ record persists
   silently on the queue (`EffectQueue.cpp:1228`). Port: same, plus a
   `mainLogger.once` warning per opcode so the debug console says why nothing
-  happens (game log stays world-events-only).
+  happens (game log stays world-events-only). An earlier note called these
+  "immunity to spell level" — wrong; the opcode names ride the game's own
+  `effects.ids`, not the C++ handler names.
 - Op 27 (THAC0 bonus) would land as `newStat(IE_THAC0...)` — trivially
   covered by the stat pipeline once the handler is registered; deferred.
 - `AddSlotEffects`' ItemExcl/ItemTypes bitmaps and armor gradient/armor-type
@@ -214,3 +221,60 @@ Port answers:
 - Unequip's recompute is unconditional (the map tick _is_ the RefreshEffects
   upstream only calls on `true`); `refreshEquipPass` sweeps tombstones first
   to reproduce `UpdateOnMove`'s (`Map.cpp:424`) same-frame sweep.
+
+## 10. Weapon dice and bonuses — the ITM extended header
+
+Equipment stats are not the only bonuses an item carries: the weapon's dice
+and "+N" bonuses live in the ITM's **extended headers**, a fixed **56-byte**
+record array at `ExtHeaderOffset u32@0x64` × `count u16@0x68`
+(`ITMImporter.cpp:171–188`; the loop at :226–234 reads them
+unconditionally for V1 and V2 — there is no version branch and no "abilities"
+block anywhere in the importer; an early port of ours that decoded 28-byte
+"abilities" was a misport). `GetExtHeader` (`ITMImporter.cpp:267–330`) read
+order (offsets inside the record): `AttackType u8@0`, `IDReq u8@1`,
+`Location u8@2`, `AltDiceSides u8@3`, `UseIcon resref@4`, `Target u8@12`,
+`TargetNumber u8@13` (`0→1`, :276–279), `Range u16@14`, `ProjectileType u8@16`,
+`AltDiceThrown u8@17`, `Speed u8@18`, `AltDamageBonus u8@19`,
+`THAC0Bonus i16@20`, `DiceSides u16@22` (:289) then `DiceThrown u16@24`
+(:290) — **sides before thrown**, the reverse of how we spell dice;
+`DamageBonus i16@26` ("this must be signed!!!", `Item.h:138`),
+`DamageType u16@28`, `FeatureCount u16@30`, `FeatureOffset u16@32`,
+`Charges u16@34`, `ChargeDepletion u16@36`, `RechargeFlags u32@38`,
+`ProjectileAnimation u16@42`. V2 readers then chase melee-animation words
+past the 56-byte record — harmless because the loop re-seeks each header.
+
+Which header is swung: `Item::GetWeaponHeaderNumber` (`Item.cpp:119–138`)
+returns the first header with `Location == ITEM_LOC_WEAPON (1)` and
+`AttackType == ITEM_AT_MELEE (1)` — ported as
+`findWeaponExtHeader` in `packages/core/src/formats/itm.js`. No such header
+⇒ 0xffff ⇒ GemRB swings the fist item (`Actor.cpp:7125–7133`; our
+`combat.js` `FIST` fallback, 1d2).
+
+Bonus sign: a "+2" weapon stores **positive** `THAC0Bonus=2` on the disc
+(BLUN17, disc test). GemRB treats it as a to-hit bonus: `SetWeaponBonus`
+into `ToHitStats` (`Actor.cpp:6994–6996`, `CombatInfo.h`) and the hit check
+is `roll + tohit > defense` in `PerformAttack` (`:7553`). Our hit check keeps
+the classic THAC0 form (`d20 >= thac0 − ac`, §[`stat-mods.md`](./stat-mods.md)
+neighbors), so the same file bonus **subtracts** from the threshold
+(`packages/sim/src/combat.js`) — deviation documented at the read site.
+`DamageBonus` is additive in both models (`LuckyRoll(header->DiceThrown,
+header->DiceSides, DamageBonus, LR_DAMAGELUCK)`, `:7557`); the `if (damage
+<= 0) damage = 1` floor at :7559 is ours as `Math.max(1, …)` in
+`packages/sim/src/combat.js`.
+
+Disc-verified headers (`itm-real-disc.test.js`; order
+thac0/dmg/dice/type/speed): `BLUN01` (mace) `0/0 1d6 blunt spd4`,
+`DAGG01` `0/0 1d4 pierce spd2`, `BLUN17` `+2/+2 2d4+2 blunt spd5`,
+mephit claws `S1-3`/`MEPFIR` `1d3`, `S1-2` `1d2` (all
+loc=1/at=1 single headers). The "sides-first" order is what makes `BLUN01`
+read 1d6: u16@0x16=6, u16@0x18=1.
+
+Wiring (deviation): the sim mounts CRE weapons at area boot
+(`area-boot.js loadWeapon`, slot 9 = CRE "Weapon 1", `cre_v1.txt`), the web
+host re-derives `sim.pc.weapon` on each equip/unequip click from the lowest
+existing SLOTTYPE.2DA slot whose col0 mask carries `SLOT.weapon`
+(0x0100). GemRB recomputes per attack and supports the off-hand
+(`IsDualWielding`, `IE_DAMAGEBONUSLEFT/RIGHT`); we keep the main hand only —
+dual-wield, ranged launcher bonuses (`wi.launcherTHAC0Bonus`,
+:6994), proficiency `GetWSpecialBonus`, and `ReverseToHit` (never set on
+BG2 discs; we read `THAC0Bonus` signed instead) are backlog.

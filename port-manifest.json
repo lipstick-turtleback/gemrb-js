@@ -205,7 +205,7 @@
 			"notes": "specs/thieving.md; deviations: model returns {triggers,events} plain data (GroundContainer not a Scriptable), no audio/PC-inventory subsystem (events), host raises feedbackLevel to FT_ACTIONS|FT_MISC (engine default 0, Interface.h:697), 3ED/IWD2 branches out of scope; BG2 laws kept verbatim (key never consumed, gold quirk, AttackedBy-no-trigger)"
 		},
 		{
-			"source": "plugins/ITMImporter/ITMImporter.cpp:130–178 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
+			"source": "plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267–330 (56-byte GetExtHeader) + core/Item.cpp:119–138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
 			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
 			"status": "ported-partial",
 			"tests": [
@@ -214,7 +214,7 @@
 				"packages/sim/test/inventory.test.js",
 				"e2e/viewer.spec.js (chest/inventory transfer with real icons)"
 			],
-			"notes": "specs/inventory.md; equipping feature block parsed (ITMImporter.cpp:185–188/245–252: FeatureBlockOffset 0x6a, EquippingFeatureOffset 0x6e, Count 0x70; V2 records → UnsupportedFormatError); paperdoll-lite: no slot grid/40-slot cap/encumbrance/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); ITM abilities/props V2 parsing still open"
+			"notes": "specs/inventory.md; equipping feature block parsed (ITMImporter.cpp:185–188/245–252: FeatureBlockOffset 0x6a, EquippingFeatureOffset 0x6e, Count 0x70; V2 records → UnsupportedFormatError); extended headers parsed exactly (56-byte, findWeaponExtHeader = Item.cpp:119–138 melee header; disc-verified dice tables BLUN01/DAGG01/BLUN17 + mephit claws) and wired into sim/combat.js swings; paperdoll-lite: no slot grid/40-slot cap/encumbrance/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); V2 header chase + item props/V3 still open"
 		},
 		{
 			"source": "core/Interface.cpp:2676\u20132790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328\u2013401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173\u2013200 (AddEffect on equip)/:205\u2013214 (RemoveEquippingEffects) + core/Item.cpp:59\u201362 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979\u20131035 (AC, opcode 0)/:3477\u20133535 (regen 98)",

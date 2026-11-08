@@ -51,8 +51,19 @@ export function die(target) {
 
 /**
  * One THAC0 swing plus damage roll. Returns null on a miss.
- * GemRB adds weapon THAC0/damage bonuses and spell effects here; the weapon
- * ITM's ability carries the weapon part (mounted as actor.weapon).
+ * The weapon part is the ITM's melee extended header (first header with
+ * Location=ITEM_LOC_WEAPON && AttackType=ITEM_AT_MELEE,
+ * Item::GetWeaponHeaderNumber, Item.cpp:119–138), mounted by the host/sim
+ * boot as actor.weapon; null falls back to FIST, mirroring GemRB's
+ * fist-item fallback when the header lookup fails (Actor.cpp:7125–7133).
+ * Bonus sign: GemRB keeps to-hit as a summed bonus — the file's
+ * `THAC0Bonus` (positive on the disc for a "+N" weapon) goes into
+ * ToHit.SetWeaponBonus (:6994–6996, launcher bonus deferred) and the check
+ * is `roll + tohit > defense` in PerformAttack (:7553). We keep the classic
+ * THAC0 form (lower threshold = easier hit), so the same file bonus is
+ * SUBTRACTED from the threshold here. DamageBonus is additive in both
+ * models (LuckyRoll(header->DiceThrown, header->DiceSides, DamageBonus,
+ * …), :7557).
  */
 export function attackRoll({ game, attacker, target }) {
 	if (target.dead || (target.hp ?? 0) <= 0) return null;
@@ -60,7 +71,7 @@ export function attackRoll({ game, attacker, target }) {
 	const rng = game.rng;
 	const d20 = 1 + Math.floor(rng() * 20);
 	const natural = d20 === 20 || d20 === 1; // GemRB CombatRound.cpp overrides
-	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) + (weapon.thac0Bonus ?? 0);
+	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) - (weapon.thac0Bonus ?? 0);
 	// Effective AC: GemRB's hit check reads the ArmorClass line, which is
 	// signed int totals — `int total`/`int natural` (CombatInfo.h:44–45,
 	// HandleFxBonus takes `int`, :42) recomputed by ArmorClass::RefreshTotal
@@ -94,8 +105,11 @@ export function attackRoll({ game, attacker, target }) {
 		game?.onCombatEvent?.({ kind: "miss", attacker, target, critical: true });
 		return null;
 	}
+	// GemRB floors a landed hit at 1 damage ("bad luck, effects and/or profs
+	// on lowlevel chars", Actor.cpp:7559) — a cursed weapon's negative bonus
+	// never turns a successful swing into a scratch.
 	const damage = Math.max(
-		0,
+		1,
 		roll(rng, weapon.diceThrown, weapon.diceSides, weapon.damageBonus ?? 0),
 	);
 	const hpBefore = target.hp ?? 0;

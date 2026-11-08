@@ -6,6 +6,56 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — ITM extended headers re-ported (56-byte, not "abilities"); equipped weapons now swing real dice; op 7 corrected to Color:SetPalette
+
+Follow-up to the equipment-effects round: "which numbers does a weapon
+actually swing?" turned up a latent misport, so the round went oracle-first.
+
+- **The ITM parser's 28/48-byte "abilities" block was a misport.**
+  `ITMImporter::GetItem` (`ITMImporter.cpp:137–188`) reads
+  `ExtHeaderOffset u32@0x64`/`count u16@0x68` and `GetExtHeader` (:267–330)
+  reads **56-byte** records at that stride, unconditionally for V1 and V2 —
+  no version branch, no abilities concept anywhere. The old field offsets
+  (thac0@0x14, dice@0x16/0x18, dmg@0x1a) coincided with the real record for
+  single-header items, which is why the mephit claw tests never caught it.
+  `parseItm` now follows GemRB's read order exactly, including the two traps:
+  `DiceSides u16@0x22` **before** `DiceThrown u16@0x24` (the record spells
+  dice sides-first) and `DamageBonus i16` ("this must be signed!!!",
+  `Item.h:138`). Disc proof: `BLUN01` (mace) reads 1d6 spd4 — u16@0x16=6 —
+  while the old order would have read 6d1; pinned in `itm.test.js` +
+  `itm-real-disc.test.js`.
+- **Deviation kept and documented: `THAC0Bonus` is read as signed i16**
+  instead of unsigned + `ReverseToHit` flag arithmetic (`Item.h:135`); BG2
+  discs never set ReverseToHit, and the signed read plus our THAC0-form
+  combat gives the same answer for every disc weapon.
+- **Sign law settled before flipping the formula.** GemRB sums to-hit
+  bonuses: `SetWeaponBonus(header->THAC0Bonus …)` (`Actor.cpp:6994–6996`)
+  into `ToHitStats` (`Scriptable/CombatInfo.h`) and the hit check is
+  `roll + tohit > defense` in `PerformAttack` (:7553) — so the disc's
+  **positive** `THAC0Bonus=2` (BLUN17, measured) makes hits easier. Our hit
+  check stays in classic THAC0 form (`d20 >= thac0 − ac`), so
+  `combat.js` now **subtracts** `weapon.thac0Bonus`; a new
+  `combat.test.js` case pins that a +2 weapon converts d20=4 from miss to
+  hit. While there, a landed hit now floors at 1 damage like upstream
+  (:7559; our old floor was 0).
+- **Wiring:** `findWeaponExtHeader` (first header with `Location=1
+  ITEM_LOC_WEAPON && AttackType=1 ITEM_AT_MELEE`, `Item.cpp:119–138`)
+  selects the swung header; CREs get theirs at area boot (slot 9, was
+  already reading through the — now correct — parser), and the web host
+  re-derives `sim.pc.weapon` from the equipped weapon-slot mask on each
+  equip/unequip click. Deviations: per-click re-derivation instead of
+  per-attack, main hand only (dual-wield off-hand, ranged launcher bonus,
+  `GetWSpecialBonus` proficiency bonus = backlog). Law + measured tables
+  now live in [`specs/equipment-effects.md`](specs/equipment-effects.md) §10.
+- **op 7 correction:** an earlier note called the BLUN17/LEAT01/SW1H01
+  equipping op-7 records "immunity to spell level". Wrong — the opcode
+  names ride the game's own tables, and `unhardcoded/bg2/effects.ids:8`
+  says op 7 is `Color:SetPalette` (a palette tint on the wearer; still an
+  unimplemented handler ⇒ FX_ABORT persists on the queue, same law). Fixed
+  in the spec §1/§7 and the disc-test comment. The "+N" bonuses that
+  motivated looking at those blocks ride the extended header instead —
+  which is what this round wired.
+
 ## 2026-11-08 — talk window joins the window layer (wide, bottom-docked, draggable); vitals split from the paperdoll; chest e2e walks at a boosted rate (documented e2e convenience)
 
 User request: "dialog should be wider, maybe movable resizeable and at the
