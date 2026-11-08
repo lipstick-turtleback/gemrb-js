@@ -5,11 +5,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
 	advanceAnimation,
-	avatarPrefixForAnim,
 	bodyLayout,
 	createAnimation,
 	cycleForStance,
-	demoBodyPrefix,
 	foldOrientation,
 	ONE_FILE_STANCE_BLOCK,
 	resolveActorBody,
@@ -18,110 +16,87 @@ import {
 	stancePlaysOnce,
 } from "./sprites.js";
 
-// Minimal avatars table: hex row names, RESREF second (CharAnimations.cpp
-// loads GemRB's unhardcoded avatars.2da the same way).
-const AVATARS_TEXT = `2DA V2.0
-
-    RESREF
-0x2000  MSIR
-0x7320  MAIR
-0x7F35  MMIS
-`;
-
 const schedulerWith = (files) => ({
 	async getBytes(resRef) {
-		const hit = files[resRef.toUpperCase()];
+		const hit = files[String(resRef).toUpperCase()];
 		if (!hit) return null;
 		return typeof hit === "string" ? new TextEncoder().encode(hit) : hit;
 	},
 });
 
-test("avatarPrefixForAnim floors to the highest row <= animId", () => {
-	// Build the parsed table through the real resolver path via resolveActorBody
-	// below; here we test the pure lookup with a hand-built Table2da-like stub.
-	const rows = new Map([
-		["0X2000", ["", "MSIR"]],
-		["0X7320", ["", "MAIR"]],
-		["0X7F35", ["", "MMIS"]],
-	]);
-	const table = {
-		rowNames: [...rows.keys()],
-		rows,
-		columns: ["", "RESREF"],
-	};
-	assert.equal(avatarPrefixForAnim(0x7320, table), "MAIR");
-	assert.equal(avatarPrefixForAnim(0x7321, table), "MAIR"); // floor, not exact
-	assert.equal(avatarPrefixForAnim(0x7319, table), "MSIR"); // highest <= target
-	assert.equal(avatarPrefixForAnim(0x1fff, table), null); // below every row
-	assert.equal(avatarPrefixForAnim(0, table), null);
+test("resolveActorBody resolves demo creatures through the vendored avatar table", async () => {
+	// The BG2 demo KEY ships no avatars.2da; GemRB would still load its own
+	// (Interface.cpp:393–401), which is what we vendor — same rows now name
+	// the real bodies (the old hand-written map picked rainbow MOG*/MAIS art).
+	const empty = schedulerWith({});
+	const golem = await resolveActorBody(empty, { animId: 0x7f07, creResRef: "IGOLEM01" });
+	assert.equal(golem.resRef, "MGLCG1");
+	assert.equal(golem.source, "avatars");
+	assert.equal(golem.row.animType, 4); // IE_ANI_CODE_MIRROR_2 (VHR2)
+	assert.equal((await resolveActorBody(empty, { animId: 0x2300 })).resRef, "MDKNG1"); // Cambion
+	assert.equal((await resolveActorBody(empty, { animId: 0x6405 })).resRef, "MDGU1G1"); // elemental
+	assert.equal((await resolveActorBody(empty, { animId: 0x6300 })).resRef, "CHMB1G1"); // thief
+	assert.equal(await resolveActorBody(empty, { animId: 0, creResRef: "" }), null);
 });
 
-test("demoBodyPrefix maps the AR0601 mephits, case-insensitive", () => {
-	assert.equal(demoBodyPrefix("mepair01"), "MAIR");
-	assert.equal(demoBodyPrefix("MEPSMO01"), "MSIR");
-	assert.equal(demoBodyPrefix("mepste01"), "MMST");
-	assert.equal(demoBodyPrefix("UNKNOWN1"), null);
-	assert.equal(demoBodyPrefix(""), null);
+test("an install-shipped AVATARS table wins over the vendored engine one", async () => {
+	// Scheduler precedence (Interface.cpp:328–421): game override first.
+	// The override replaces the table wholesale, so a floor miss on it can
+	// still fall through to the `AM`+hex last resort below.
+	const OVERRIDE = `2DA V2.0
+
+     AT_1
+0X100 PFX
+`;
+	const sched = schedulerWith({ AVATARS: OVERRIDE });
+	const a = await resolveActorBody(sched, { animId: 0x101 });
+	assert.equal(a.resRef, "PFXG1");
+	assert.equal(a.source, "avatars");
 });
 
-test("resolveActorBody prefers avatars.2da, falls back to the demo map", async () => {
-	const withTable = schedulerWith({ AVATARS: AVATARS_TEXT });
-	// animId lands on the MAIR row → table path wins regardless of resref.
-	const a = await resolveActorBody(withTable, { animId: 0x7320, creResRef: "" });
-	assert.deepEqual(a, { resRef: "MAIRG1", source: "avatars" });
+test("resolveActorBody falls through to EE-style AM actor anims only when the table misses", async () => {
+	// Vendored rows start at 0x100, so any demo animId finds a row; with a
+	// custom override table whose only row is above the animID (a floor miss),
+	// the `AM`+hex last resort (the only demo-known path for 0x2000-range
+	// actor anims) still resolves it.
+	const OVERRIDE = `2DA V2.0
 
-	// Demo has no avatars.2da → resref-keyed demo map.
-	const noTable = schedulerWith({});
-	const b = await resolveActorBody(noTable, { animId: 1020, creResRef: "MEPAIR01" });
-	assert.deepEqual(b, { resRef: "MAIRG1", source: "demo-map" });
-
-	const c = await resolveActorBody(noTable, { animId: 0, creResRef: "" });
-	assert.equal(c, null);
-});
-
-test("demoBodyPrefix covers the AR0602 monster actors (probed against demo BAMs)", () => {
-	assert.equal(demoBodyPrefix("igolfle1"), "MOGH"); // golem, flesh
-	assert.equal(demoBodyPrefix("IGOLEM01"), "MOGM"); // generic golem → medium
-	assert.equal(demoBodyPrefix("idjinni"), "MAIS"); // genie family
-	assert.equal(demoBodyPrefix("IOTYUGH"), "MOTY");
-	assert.equal(demoBodyPrefix("rielev"), "MEAE"); // summoned earth elemental
-	assert.equal(demoBodyPrefix("meprad01"), "MMST");
-	assert.equal(demoBodyPrefix("DSTHIEF"), null); // demo ships no humanoid art
-});
-
-test("resolveActorBody finds EE-style AM actor anims and guards the range", async () => {
-	const noTable = schedulerWith({ AM2000A1: new Uint8Array(1), AM2300A: new Uint8Array(1) });
+     AT_1
+0X3000 PFX
+`;
+	const noTable = schedulerWith({
+		AVATARS: OVERRIDE,
+		AM2000A1: new Uint8Array(1),
+		AM2300A: new Uint8Array(1),
+	});
 	// Dryad animID 0x2000 → AM2000A1 (probed in the demo KEY: 192x150 frames).
-	const dryad = await resolveActorBody(noTable, { animId: 8192, creResRef: "IDRYAD01" });
+	const dryad = await resolveActorBody(noTable, { animId: 0x2000, creResRef: "IDRYAD01" });
 	assert.deepEqual(dryad, { resRef: "AM2000A1", source: "demo-am" });
 	// Howler 0x2300 ships only the single-group variant.
-	const howler = await resolveActorBody(noTable, { animId: 8960, creResRef: "IDEMON01" });
+	const howler = await resolveActorBody(noTable, { animId: 0x2300, creResRef: "IDEMON01" });
 	assert.deepEqual(howler, { resRef: "AM2300A", source: "demo-am" });
 	// Below 0x2000 the AM files are spell effects → never actor bodies.
-	const guarded = await resolveActorBody(schedulerWith({ AM0202A1: new Uint8Array(1) }), {
-		animId: 0x202,
-		creResRef: "",
-	});
+	const guarded = await resolveActorBody(
+		schedulerWith({ AVATARS: OVERRIDE, AM0202A1: new Uint8Array(1) }),
+		{ animId: 0x1ff, creResRef: "" },
+	);
 	assert.equal(guarded, null);
-	// A real body map entry beats the AM heuristic.
-	const both = schedulerWith({ AM2000A1: new Uint8Array(1) });
-	const body = await resolveActorBody(both, { animId: 8192, creResRef: "MEPAIR01" });
-	assert.deepEqual(body, { resRef: "MAIRG1", source: "demo-map" });
 });
 
-test("resolveActorBody parses the avatars table once per scheduler", async () => {
+test("avatar tables are fetched once per scheduler", async () => {
 	let calls = 0;
-	const scheduler = {
-		async getBytes(resRef) {
-			if (resRef.toUpperCase() !== "AVATARS") return null;
-			calls++;
-			return new TextEncoder().encode(AVATARS_TEXT);
+	const counting = {
+		async getBytes(_resRef) {
+			calls += 1;
+			return null; // the vendored tables inside @grb/core still answer
 		},
 	};
-	await resolveActorBody(scheduler, { animId: 0x7320, creResRef: "" });
-	await resolveActorBody(scheduler, { animId: 0x7321, creResRef: "" });
-	await resolveActorBody(scheduler, { animId: 0x2000, creResRef: "" });
-	assert.equal(calls, 1);
+	await resolveActorBody(counting, { animId: 0x7f07, creResRef: "" });
+	// AVATARS + STANCES + BLOODCLR, once; the WeakMap cache absorbs the rest.
+	assert.equal(calls, 3);
+	await resolveActorBody(counting, { animId: 0x6405, creResRef: "" });
+	await resolveActorBody(counting, { animId: 0x2300, creResRef: "" });
+	assert.equal(calls, 3);
 });
 
 test("foldOrientation: 16-orientation BAMs take the facing verbatim", () => {

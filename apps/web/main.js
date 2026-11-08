@@ -11,6 +11,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
+	avatarStance,
 	composeAreaView,
 	createGameSources,
 	extToType,
@@ -22,6 +23,7 @@ import {
 	parseTlk,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
+	stanceAnimRef,
 	TYPE_BY_EXT,
 } from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
@@ -46,6 +48,7 @@ import {
 	cycleForStance,
 	resolveActorBody,
 	STANCE,
+	stancePlaysOnce,
 } from "./sprites.js";
 import { mountUI } from "./ui/overlays.jsx";
 import { journal, popups, pushMessage } from "./ui/store.js";
@@ -737,12 +740,20 @@ function orderWalk(sx, sy) {
 // view-side entries only.
 /** @typedef {{ image: ImageBitmap, x: number, y: number }} RasterFrame */
 /**
+ * One entry of `SpriteEntry.bams`: `"loading"` while in flight, parsed
+ * {bam, layout} on success, `null` when absent from the install.
+ * @typedef {"loading" | null | { bam: object, layout: { orientations: number, blocks: number } }} StanceBamSlot
+ */
+/**
  * @typedef {object} SpriteEntry
- * @property {string} resRef
- * @property {object} bam parsed BAM (frame metadata + decodeFrame)
- * @property {{ orientations: number, blocks: number }} layout inferred cycle grid (bodyLayout in sprites.js)
- * @property {Record<string, any>} anims GemRB Animation clocks, one per stance (createAnimation in sprites.js)
- * @property {Map<number, RasterFrame[] | Promise<RasterFrame[]>>} cycles firstFrame → frames (pending = Promise)
+ * @property {string} resRef primary body file resref (prefix + "G1", part 0)
+ * @property {object | null} bam parsed primary BAM (frame metadata + decodeFrame)
+ * @property {{ orientations: number, blocks: number } | null} layout structural cycle grid for the primary BAM (bodyLayout in sprites.js)
+ * @property {import("@grb/core").AvatarRow | null} row avatars.2da row driving stance→file selection (null → structural fallback only)
+ * @property {Map<string, StanceBamSlot>} bams stance-file resref → parsed BAM (null = absent from install, never retried)
+ * @property {Map<string, Promise<StanceBamSlot>>} loadingBams in-flight loadStanceBam promises (renderer and initial load share one)
+ * @property {Record<string, any>} anims GemRB Animation clocks, one per stance cycle (createAnimation in sprites.js)
+ * @property {Map<string, RasterFrame[] | Promise<RasterFrame[]>>} cycles "resRef:firstFrame" → frames (pending = Promise)
  * @property {RasterFrame[] | null} last last frames array actually drawn (fallback while a new orientation decodes)
  * @property {RasterFrame[] | null} frames eagerly decoded READY-stance cycle (probe anchor for `__grbView.spriteFrames`)
  */
@@ -777,6 +788,74 @@ function attachActorSprites(actors) {
 	}
 }
 
+/**
+ * Load (once) a stance-file BAM into `entry.bams`: `"loading"` while in
+ * flight, parsed slot on success, `null` when the install lacks the file
+ * (never retried — the renderer falls back to the structural scan).
+ * @returns {Promise<StanceBamSlot>}
+ */
+async function loadStanceBam(entry, resRef) {
+	if (entry.bams.has(resRef)) {
+		const done = entry.bams.get(resRef);
+		if (done !== "loading") return done;
+		// The renderer's fire-and-forget already started this load: hand back
+		// its promise so a waiting caller actually waits for the parse.
+		return entry.loadingBams.get(resRef) ?? Promise.resolve(null);
+	}
+	entry.bams.set(resRef, "loading");
+	const p = (async () => {
+		const bytes = await game.scheduler.getBytes(resRef, TYPE_BY_EXT.bam).catch(() => null);
+		/** @type {StanceBamSlot} */
+		let slot = null;
+		if (bytes) {
+			const bam = await parseBam({ name: resRef, bytes }, { compression: webCompression });
+			slot = { bam, layout: bodyLayout(bam.cycles.length) };
+		}
+		entry.bams.set(resRef, slot);
+		return slot;
+	})();
+	entry.loadingBams.set(resRef, p);
+	return p;
+}
+
+/**
+ * The BAM cycle to animate for a stance + facing. Law path first: the
+ * avatars row's animation type decides which file and cycle
+ * (`stanceAnimRef`, CharAnimations.cpp:1245 GetAnimResRef dispatcher;
+ * docs/engine/specs/avatar-animation.md). Returns null while the stance
+ * file is still loading (the actor keeps its previous frames) or when the
+ * law points at a cycle the file lacks — the latter falls through to the
+ * structural block scan so creatures stay visible (deviation: GemRB would
+ * draw nothing, AnimationFactory.cpp:26–38).
+ * @returns {{ bam: object, resRef: string, cycle: { firstFrame: number, framesCount: number }, once: boolean } | null}
+ */
+function stanceCycleFor(entry, stance, facing) {
+	if (entry.row) {
+		const st = avatarStance(entry.row, stance);
+		const ref = stanceAnimRef(entry.row, st, facing);
+		if (ref) {
+			const slot = entry.bams.get(ref.resRef);
+			if (slot === undefined) {
+				void loadStanceBam(entry, ref.resRef);
+				return null; // keep last frames while the stance file loads
+			}
+			if (slot && slot !== "loading") {
+				const c = slot.bam.cycles[ref.cycle];
+				const logical = slot.bam.logicalFrameCount ?? slot.bam.frames.length;
+				if (c && c.framesCount > 0 && c.firstFrame + c.framesCount <= logical) {
+					return { bam: slot.bam, resRef: ref.resRef, cycle: c, once: stancePlaysOnce(st) };
+				}
+				// law points at an empty/dead cycle — fall to structural scan
+			}
+			// slot === null: file absent from the install → structural scan
+		}
+		// weapon-dependent stances + unported types → structural scan
+	}
+	const fb = cycleForStance(entry.bam, stance, facing, entry.layout);
+	if (!fb) return null;
+	return { bam: entry.bam, resRef: entry.resRef, cycle: fb.cycle, once: fb.once };
+}
+
 async function loadActorSprite(actor) {
 	const who = () => actor.scriptName || actor.name || `#${actor.globalId ?? "?"}`;
 	const body = await resolveActorBody(game.scheduler, actor);
@@ -792,8 +871,23 @@ async function loadActorSprite(actor) {
 		);
 		return null;
 	}
-	const bytes = await game.scheduler.getBytes(body.resRef, TYPE_BY_EXT.bam).catch(() => null);
-	if (!bytes) {
+	/** @type {SpriteEntry} */
+	const entry = {
+		resRef: body.resRef,
+		bam: null,
+		layout: null,
+		row: body.row ?? null,
+		bams: new Map(),
+		loadingBams: new Map(),
+		anims: {},
+		cycles: new Map(),
+		last: null,
+		frames: null,
+	};
+	// Primary body file (part-0 bare torso `prefixG1`) doubles as a stance
+	// file for several animation types, so it lives in the stance map too.
+	const slot = await loadStanceBam(entry, body.resRef);
+	if (!slot || slot === "loading") {
 		mainLogger.once(
 			`sprite-nobam:${body.resRef}`,
 			LOG_LEVEL.WARNING,
@@ -804,50 +898,49 @@ async function loadActorSprite(actor) {
 		);
 		return null;
 	}
-	const bam = await parseBam({ name: body.resRef, bytes }, { compression: webCompression });
-	// GemRB stance law (CharAnimations.cpp:1242/1281 via cycleForStance):
-	// standing actors use stance READY (Actor.cpp:10713), walking ones WALK —
-	// both resolve to the same ONE_FILE block 1 on monsters, which is why a
-	// standing monster looks like it is walking: it plays the walk art (law,
-	// not bug). The cycle is block*orientations + folded facing.
-	const layout = bodyLayout(bam.cycles.length);
-	const first = cycleForStance(bam, STANCE.READY, actor.facing ?? 0, layout);
+	entry.bam = slot.bam;
+	entry.layout = slot.layout;
+	// GemRB stance law (CharAnimations.cpp:1245 GetAnimResRef + per-type
+	// suffix laws via stanceCycleFor): standing actors use stance READY
+	// (Actor.cpp:10713), walking ones WALK — for the ported types they live
+	// in different files (e.g. MGLCG1 vs MGLCG11), which fixes the old
+	// "standing monster plays the walk art" artifact.
+	let first = stanceCycleFor(entry, STANCE.READY, actor.facing ?? 0);
+	if (!first && entry.row) {
+		// The law for this facing points at a stance file we have not loaded
+		// yet (orient > 9 selects the "E" half of LR/LR3/TWENTYTWO files,
+		// CharAnimations.cpp:1322/:1430/:2107). Await it once so the actor
+		// does not have to wait a frame just to exist.
+		const ref = stanceAnimRef(entry.row, avatarStance(entry.row, STANCE.READY), actor.facing ?? 0);
+		if (ref && ref.resRef !== body.resRef) {
+			await loadStanceBam(entry, ref.resRef);
+			first = stanceCycleFor(entry, STANCE.READY, actor.facing ?? 0);
+		}
+	}
 	if (!first) {
 		mainLogger.once(
 			`sprite-nostand:${body.resRef}`,
 			LOG_LEVEL.WARNING,
 			"Sprite",
-			"{}: body {} ({} cycles = {} blocks × {} orient) has no READY cycle — stays a dot",
+			"{}: body {} ({} cycles) has no READY cycle — stays a dot",
 			who(),
 			body.resRef,
-			bam.cycles.length,
-			layout.blocks,
-			layout.orientations,
+			slot.bam.cycles.length,
 		);
 		return null;
 	}
-	/** @type {SpriteEntry} */
-	const entry = {
-		resRef: body.resRef,
-		bam,
-		layout,
-		anims: {},
-		cycles: new Map(),
-		last: null,
-		frames: null,
-	};
 	// Eagerly decode the READY cycle at the actor's facing so the first draw
 	// has frames immediately and the `__grbView.spriteFrames` probe is stable.
-	entry.frames = await decodeCycleFrames(entry, first.cycle);
+	entry.frames = await decodeCycleFrames(entry, first);
 	mainLogger.debug(
 		"Sprite",
-		"{} → {} ({} cycles = {} blocks × {} orient; READY block {} orient cycle {}, {} frames decoded)",
+		"{} → {} ({} cycles; avatars {}{} → READY {} cycle {}, {} frames decoded)",
 		who(),
 		body.resRef,
-		bam.cycles.length,
-		layout.blocks,
-		layout.orientations,
-		first.block,
+		slot.bam.cycles.length,
+		body.row ? `type ${body.row.animType}` : "(no row)",
+		body.row ? ` ${body.row.prefixes[0]}` : "",
+		first.resRef,
 		first.cycle.firstFrame,
 		entry.frames?.length ?? 0,
 	);
@@ -859,16 +952,20 @@ async function loadActorSprite(actor) {
  * entries index the FLT (BAMImporter.cpp:233); Bam.decodeFrame resolves
  * logical→physical. Placeholder 1×1 slots (MFIEG1 ships ~5/6 of its slots
  * empty) and corrupt slots drop individual frames instead of failing the cycle.
+ * Cached per "resRef:firstFrame" because one entry now spans several BAMs.
+ * @param {SpriteEntry} entry
+ * @param {{ bam: object, resRef: string, cycle: { firstFrame: number, framesCount: number } }} resolved
  * @returns {RasterFrame[] | Promise<RasterFrame[]>}
  */
-function decodeCycleFrames(entry, cycle) {
-	const cached = entry.cycles.get(cycle.firstFrame);
+function decodeCycleFrames(entry, resolved) {
+	const key = `${resolved.resRef}:${resolved.cycle.firstFrame}`;
+	const cached = entry.cycles.get(key);
 	if (cached) return cached;
 	const p = (async () => {
 		const out = [];
-		for (let i = 0; i < cycle.framesCount; i++) {
+		for (let i = 0; i < resolved.cycle.framesCount; i++) {
 			try {
-				const f = entry.bam.decodeFrame(cycle.firstFrame + i); // embedded V1 palette
+				const f = resolved.bam.decodeFrame(resolved.cycle.firstFrame + i); // embedded V1 palette
 				if (f.w < 5 || f.h < 5) continue; // placeholder slot
 				const image = await createImageBitmap(
 					new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h),
@@ -878,49 +975,49 @@ function decodeCycleFrames(entry, cycle) {
 				/* corrupt frame pointer — skip this frame, keep the cycle */
 			}
 		}
-		if (out.length < cycle.framesCount) {
+		if (out.length < resolved.cycle.framesCount) {
 			mainLogger.debug(
 				"Sprite",
 				"{} cycle {} decoded {} of {} frames (placeholder/corrupt slots skipped)",
-				entry.resRef,
-				cycle.firstFrame,
+				resolved.resRef,
+				resolved.cycle.firstFrame,
 				out.length,
-				cycle.framesCount,
+				resolved.cycle.framesCount,
 			);
 		}
 		return out;
 	})();
-	entry.cycles.set(cycle.firstFrame, p);
-	void p.then((frames) => entry.cycles.set(cycle.firstFrame, frames));
+	entry.cycles.set(key, p);
+	void p.then((frames) => entry.cycles.set(key, frames));
 	return p;
 }
 
 /**
  * Pick the frame to draw for one actor right now: stance from sim state
- * (dead → DIE plays once and holds; moving → WALK; else READY — the ONE_FILE
- * block table in sprites.js maps READY/WALK to the same idle block, CharAnimations.cpp:1242),
- * orientation cycle from facing, GemRB 15 fps clock per stance
+ * (dead → DIE plays once and holds; moving → WALK; else READY), file +
+ * cycle from the avatars law via stanceCycleFor (CharAnimations.cpp:1245;
+ * docs/engine/specs/avatar-animation.md), GemRB 15 fps clock per stance
  * (Animation.cpp:78–121 — see advanceAnimation in sprites.js). Once-stance
  * clocks (DIE/ATTACK/…, CharAnimations.cpp:1030–1056) stop on the last
- * frame; looping ones (READY/WALK) wrap. While a new orientation's cycle is
- * still decoding the actor keeps animating on the previous cycle's frames.
+ * frame; looping ones (READY/WALK) wrap. While a new cycle is still loading
+ * or decoding the actor keeps animating on the previous cycle's frames.
  * @returns {RasterFrame | null} null → dot fallback
  */
 function actorFrameToDraw(entry, actor, walking, now) {
 	// Movable.cpp:49–91: death is a sticky stance write; we mirror the view
 	// side of that (the sim owns hp/dead, we only pick art for it).
 	const stance = actor.dead ? STANCE.DIE : walking ? STANCE.WALK : STANCE.READY;
-	const resolved = cycleForStance(entry.bam, stance, actor.facing ?? 0, entry.layout);
+	const resolved = stanceCycleFor(entry, stance, actor.facing ?? 0);
 	let frames = null;
 	if (resolved) {
-		const hit = entry.cycles.get(resolved.cycle.firstFrame);
+		const hit = entry.cycles.get(`${resolved.resRef}:${resolved.cycle.firstFrame}`);
 		frames = Array.isArray(hit) ? hit : null;
-		if (!frames && hit === undefined) void decodeCycleFrames(entry, resolved.cycle);
+		if (!frames && hit === undefined) void decodeCycleFrames(entry, resolved);
 	}
 	if (!frames) frames = entry.last; // motion continuity while loading
 	if (!frames || frames.length === 0) return null;
 	entry.last = frames;
-	const key = String(stance);
+	const key = resolved ? `${resolved.resRef}:${resolved.cycle.firstFrame}` : `none:${stance}`;
 	let anim = entry.anims[key];
 	if (!anim || anim.count !== frames.length) {
 		anim = createAnimation({

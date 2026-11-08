@@ -110,6 +110,34 @@ end (Spell.cpp:271–277). Area-extension spells (fireball-style explosions)
 still take the direct-apply path; child spawning is deferred. Law in
 [`specs/projectiles.md`](./specs/projectiles.md).
 
+Landed (round 21): stat mods — `packages/sim/src/stats.js` `StatTable` ports
+the reset-and-reapply law (`ResetStats` `Actor.cpp:2669–2699`, `NewStat`
+`:3404–3457`, `NewBase` `:3459–3512`, `MOD_*` formulas with DIVISIVE/MODULUS
+zero-guards). Law in [`specs/stat-mods.md`](./specs/stat-mods.md). Wiring —
+the per-tick reset pass in `map.updateEffects`, haste/slow (16/40) spell
+factories, `Movable.speed()` consuming MOVEMENTRATE (251), ability-score
+seeding — lands next round.
+
+Landed (round 22): the **avatars law**. GemRB's own `unhardcoded/` engine
+tables (BG2EE + shared, via `scripts/vendor-unhardcoded.mjs`) are vendored
+under `packages/core/src/data/unhardcoded/` and mounted as the last,
+lowest-precedence sources of the scheduler (`StaticSource`, mirroring
+`Interface.cpp:393–401`); `packages/core/src/avatars.js` ports the
+`AvatarTableLoader` (column layout, bloodclr range merge, stances.2da
+override), the floor row lookup (`:615–641`, PST `ONE_BYTE_ANIMID` gated
+off) and the VHR2/LR/LR3/TWENTYTWO stance→suffix laws. The viewer now
+resolves every body animation through the table (`resolveActorBody` +
+per-stance BAM slots in `main.js`), which fixes the rainbow golems/mephits
+(wrong family had corrupt embedded palettes) and the dot creatures (Cambion,
+Shadow Thieves, Ulvaryl — their animIDs were never in the old hand-written
+demo map, which is deleted). The CODE_MIRROR (type 0) `AddVHRSuffix` law
+landed too — duergars/shadow thieves/dryad mages that only existed as dots
+now draw — and `loadStanceBam` shares in-flight loads with the initial-load
+retry so orient > 9 actors (READY in the `E` half-circle files, e.g. Rielev
+→ `MDGU1G1E`) render on the first frame. AR0602's full 28-actor census
+resolves through the law; the e2e asserts it. Law + probes in
+[`specs/avatar-animation.md`](./specs/avatar-animation.md).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

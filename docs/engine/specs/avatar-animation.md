@@ -1,0 +1,195 @@
+# Avatar tables → body animation files (the avatars.2da law)
+
+How a creature's CRE `AnimID` selects a body animation file and cycle: the
+`avatars.2da` row, the stance→suffix laws (`AddVHR2Suffix` / `AddLRSuffix` /
+`AddLR3Suffix` / `AddMHRSuffix`), and where the table data comes from. Dug
+from `_blobs_/gemrb-master` on 2026-11-08 while fixing "lesser clay golems
+render rainbow / Cambion & Shadow Thieves render as dots" (cite paths
+relative to its `gemrb/` dir; port: `packages/core/src/avatars.js`, host
+ladder: `apps/web/sprites.js`, multi-BAM rendering: `apps/web/main.js`;
+tests: `packages/core/test/avatars.test.js`, `apps/web/sprites.test.js`).
+This **supersedes** the structural `bodyLayout` inference called for in
+[actor-animations.md](actor-animations.md) §"Animation type" — the
+`GetAnimType`-equivalent lookup has now landed; `bodyLayout` remains only as
+fallback for unported types.
+
+## Why the table matters (rainbow-golem root cause)
+
+Without the real table we used a hand-written demo body-prefix map that
+picked `MOHG_G1`-family art for golems; that family decodes to a corrupt
+embedded palette (rainbow) for these actors, while the correct avatar row
+(0x7f07 → `MGLC`, VHR2) renders brown clay golems through the _same_
+embedded-palette decode path. No palette post-processing was involved — the
+only bug was resource selection. The table also fixed actors whose animIDs
+were 0 or unknown to the map (they stayed dots): the demo CREs use real
+BG2 animIDs (Shadow Thief 0x6300, Cambion 0x2300, Ulvaryl 0x7f22 …) that
+the table resolves.
+
+## Where the data lives
+
+GemRB loads `avatars.2da` via `LoadTable("avatars")` — **required**
+(`CharAnimations.cpp:55–58`). The Infinity Engine install does not ship it;
+it is part of the engine's own data dir (`gemrb/unhardcoded/<gameType>` then
+`gemrb/unhardcoded/shared`, consulted at the _lowest_ precedence,
+`Interface.cpp:393–401`). grb-js vendors those tables
+(`packages/core/src/data/unhardcoded/`, vendored by
+`scripts/vendor-unhardcoded.mjs`) and mounts them as the last sources of the
+`ResourceScheduler` (`resources/unhardcoded-source.js`
+`StaticSource`), so a mod/game override legitimately wins. The BG2 demo KEY
+has no avatars.2da — the vendored copy answers.
+
+`avatarTablesFromUnhardcoded(overrides)`
+(`packages/core/src/avatars.js:361–371`) replaces each table _individually_
+(`overrides.avatarsText ?? vendored("avatars.2da")`, same for `stances` and
+`bloodclr`). Hosts with a scheduler should fetch `AVATARS`/`STANCES`/
+`BLOODCLR` (type `0x03f4`) through it and pass decoded text as overrides —
+`apps/web/sprites.js` `avatarRows()` does exactly that, cached per scheduler
+in a `WeakMap`.
+
+## Table layout + load law (`CharAnimations.cpp:55–218`)
+
+Columns (`AV_*`, `CharAnimations.h:20–27`): `AT_1..AT_4` = 0–3 (prefixes;
+`Prefixes[0]` = body, others = equipment parts), `ANIMTYPE` = 4,
+`CIRCLESIZE` = 5, `USE_PALETTE` = 6, `SIZE` = 7, table ends at `MAX_ANIMS`
+= 19. Row name = AnimID, hex (`0x20`) or decimal — `strtoul` base 0
+(`num()` in the port). `SIZE` is the first char of col 7; `*` → 0. Rows are
+sorted by AnimID ascending before any lookup (`:124–126`).
+
+Post-load merges, in GemRB's order:
+
+- **bloodclr.2da** (`:127–157`): rows `[value, rmin, rmax, flags]`; applied
+  over every avatar row with `rmin ≤ AnimID ≤ rmax`; skip if `rmin > rmax`
+  or `rmax > 0xffff`. Ported (`mergeBloodColors`).
+- **walksnd.2da**: walk sound resref only — not animation geometry, **not
+  ported** (sounds deferred).
+- **stances.2da** (`:158–180`): row name = animID (exact match only), col0
+  = from-stance, col1 = to-stance; stored per-row in `stanceOverride[19]`
+  (identity default). Applied by `avatarStance(row, stance)` **before** the
+  suffix law (`GetStance`-side equivalent, `:275`). Ported.
+- **shadows.2da**: absent from upstream data → tolerated. **Not ported.**
+- **wingbuff.2da** (`:181–216`): wing animations — **not ported** (wings
+  deferred).
+- walkscale/runscale/bestiary columns from GemRB's `resdata.ini` are desktop
+  config; **not modeled** (deviation).
+
+## Row lookup law (`CharAnimations.cpp:615–641`)
+
+Scan from the largest row down; first row with `AnimID ≤ animId` wins — a
+**floor** lookup over the sorted table (`while (AvatarsRowNum--)`). Miss →
+GemRB logs "Invalid or nonexistent avatar entry" and draws nothing
+(`:641`); our `findAvatarRow` returns `null` and the host keeps its
+fallback. The `ONE_BYTE_ANIMID` quirk (`:628–633`: `id &= 0xff` when the
+high nibble is `0x6`/`0xE`) is a **PST-only** feature (`globals.h:48`); it
+is ported behind the opt-in `{ oneByteAnimId }` and never set for BG2.
+
+## Suffix laws — stance + facing → `(resRef, cycle)`
+
+`stanceAnimRef(row, stance, facing)` returns the body file + cycle index
+(`null` = no ported law → host falls back to its structural `bodyLayout` /
+`cycleForStance` scan). Caller resolves `stances.2da` first. Laws per
+`avatars.2da` TYPE (`IE_ANI_*` type codes, `CharAnimations.h:53–76`):
+
+### VHR2 (type 4 = `IE_ANI_CODE_MIRROR_2`, golems/mephits e.g. MGLC, MIMP)
+
+`AddVHR2Suffix` `:1490–1566`. Nine orientations per file:
+`cycle = SIXTEEN_TO_NINE[orient] + cycleBase` (`SixteenToNine` at
+`core/Orientation.h:55`). Suffix → base-cycle (from the ported table):
+WALK `G11`:0 · READY `G1`:9 · AWAKE/HEAD_TURN `G12`:18 · DAMAGE `G13`:27 ·
+DIE/EMERGE/GET_UP/PST_START `G14`:36 · SLEEP/TWITCH `G15`:45 ·
+ATTACK/ATTACK_BACKSLASH `G21`:9 · ATTACK_SLASH `G2`:0 · ATTACK_JAB `G22`:18 ·
+HIDE `G22`:0 · SHOOT `G24`:27 · CAST `G25`:45 · CONJURE `G26`:54.
+
+### LR (type 2 = `IE_ANI_FOUR_FILES`, "MDKN…E" e.g. MDKN, MSIR)
+
+`AddLRSuffix` `:2369–2437`. `cycle = (orient >> 1) + cycleBase`; when
+`orient > 9` append `E` (mirrored half-circle files, `:2433–2436`).
+WALK/HIDE `G1`:0 · AWAKE `G1`:8 · READY/HEAD_TURN `G1`:16 · DAMAGE `G1`:24 ·
+DIE/EMERGE/GET_UP/PST_START `G1`:32 · SLEEP/TWITCH `G1`:40 ·
+ATTACK/ATTACK_BACKSLASH `G2`:0 · ATTACK_SLASH/CAST/CONJURE `G2`:8 ·
+ATTACK_JAB/SHOOT `G2`:16.
+
+### LR3 (type 5 = `IE_ANI_SIX_FILES_2`, e.g. MOGR)
+
+`AddLR3Suffix` `:2447–2503`. Same fold/`E` rule. WALK `G1`:16 · READY `G1`:8
+· HEAD_TURN/AWAKE/HIDE `G1`:0 ("could be wrong" — upstream comment) ·
+ATTACK/ATTACK_BACKSLASH `G2`:0 · ATTACK_SLASH/ATTACK_JAB `G2`:8 (no third
+attack anim) · CAST/CONJURE/SHOOT `G3`:0 · DAMAGE `G3`:8 ·
+DIE/GET_UP/EMERGE/PST_START/SLEEP `G3`:16 · TWITCH `G3`:24.
+
+### TWENTYTWO (type 6 = `IE_ANI_TWENTYTWO` "5+3", MDGU1, MSKL1)
+
+`AddMHRSuffix` `:2015–2142`. Orient is halved (`:2019`); `E` files apply
+when the halved value ≥ 5 (`:2134–2137`) ⇔ raw `orient > 9` — same test as
+LR/LR3. All G1-based: WALK :0 · READY :8 (two-weapon style would use 24;
+weapon parsing deferred) · AWAKE :16 · HEAD_TURN :32 · DAMAGE :40 ·
+DIE/GET_UP/PST_START/EMERGE :48 ("Die reversed" comment) · TWITCH :56 ·
+SLEEP :64. HIDE has no sprite (transparency only, `:2106–2107`) → null.
+Weapon/ranged stances (ATTACK*, CAST/CONJURE/SHOOT variants) pick weapon-
+prefix files via `SlashPrefix[WeaponType]` / `RangedPrefixOld[RangedType]`
+from CRE **equipment**, which we do not parse yet → null there (documented
+deviation; the host's structural fallback keeps the creature visible).
+
+### CODE_MIRROR (type 0 = `IE_ANI_CODE_MIRROR`, humanoid paperdoll)
+
+`AddVHRSuffix` `:1779–1879` — the humanoid law (duergars `CDMB1`/`CDMW1`,
+Shadow Thieves `CHMB1`, …). Half-circle folded **inside one suffixed file**:
+`cycle = SIXTEEN_TO_NINE[orient] + cycleBase` (`:1782`); no `E` files. Suffix
+→ base-cycle: WALK `G11`:0 · READY `G1`:9 · DAMAGE `G14`:36 · DIE `G15`:45 ·
+SLEEP/TWITCH `G16`:54 · AWAKE `G17`:63 · GET_UP/EMERGE/PST_START `G19`:81 ·
+CAST `CA`:0 · CONJURE `CA`:9 · HEAD_TURN `G12`:18. Deviations (deviation
+notes in `avatars.js` `VHR_SUFFIXES`): ATTACK*/SHOOT need
+`Slash/Back/Jab/RangedPrefix[WeaponType]` from CRE equipment → null; READY's
+two-handed branch (`g13`:27, `:1853–1862`) always takes one-handed `g1`:9;
+HEAD_TURN's `RandomFlip()` g12/g18 coin (`:1838–1847`) deterministically
+picks `g12`:18; HIDE keeps the previous suffix upstream (`:1850–1851`) — a
+stateless lookup picks `G1`:0 (the engine fades the sprite during hiding
+anyway).
+
+### Not ported
+
+`ONE_FILE` (1), `FOUR_FILES_3` (18, civilians `AddHLSuffix`), and the rest of
+the type enum → `stanceAnimRef` returns `null`; the host falls back to the
+structural `bodyLayout`/`cycleForStance` scan. GemRB would draw _nothing_ for
+an unported row; we draw the structural guess instead (deviation: visibility
+during the port; revisit per-type as equipment/paperdoll work lands).
+
+## Host integration
+
+- `apps/web/sprites.js` `resolveActorBody`: (1) `animId > 0` →
+  `findAvatarRow` → `{ resRef: prefixes[0] + "G1", source: "avatars", row }`
+  (the bare-torso first file; e.g. type-0 rows like 0x6300 → `CHMB1`
+  already carry the body digit so `CHMB1G1` exists); (2) last-resort
+  `AM`+4-hex+`A1|A` probe, guarded `animId ≥ 0x2000` because lower AM files
+  are spell effects — with the vendored table present this is reachable
+  only when an override table misses the floor (deviation documented in
+  decisions 2026-11-08).
+- `apps/web/main.js` keeps a **per-stance BAM slot cache** on the sprite
+  entry (`bams: Map<resRef, slot>`), so WALK (`MGLCG11`), READY (`MGLCG1`)
+  etc. can be different files, unlike the single-BAM old path. Cycles are
+  resolved with `stanceAnimRef`; a null law falls back to
+  `cycleForStance(entry.bam, …)` on the READY file. Frames are decoded per
+  `"resRef:firstFrame"` key; anim clocks re-key per resolved cycle.
+  `loadStanceBam` keeps the primary `prefixG1` file in the same map (several
+  laws return it as a stance file, e.g. VHR READY) and shares **in-flight
+  promises** (`loadingBams`) between the renderer's fire-and-forget load and
+  the initial `loadActorSprite` retry, so an orient > 9 actor whose READY
+  lives in an `E` half-circle file is drawn on the first frame instead of
+  waiting for the second call.
+- Debug log (used by e2e): `… → RES (N cycles; avatars TYPE → READY s c …)`.
+
+## Verified probes (BG2 demo, 2026-11-08)
+
+animID → row/prefix → law. AR0601: 9 mephits 0x7f03 → `MIMP` (VHR2).
+AR0602 (28 non-PC actors, all resolve; e2e asserts the count): 0x7f07 →
+`MGLC` ×4 (golems), 0x7f05 → `MDJI` ×2, 0x7f08 → `MOTY`, 0x7f03 → `MIMP` ×3,
+0x2300 → `MDKN` (LR; READY@o10 → `MDKNG1E`:21, WALK@o10 → `MDKNG1E`:5),
+0x2000 → `MSIR` ×3 (LR), 0x6405 → `MDGU1` (MHR; the duergar mage Rielev
+faces > 9 → READY from `MDGU1G1E` — this is the actor that exposed the
+in-flight-load race above), 0x6403 → `MSKL1` (MHR), 0x6102 → `CDMB1` ×5 +
+0x5202 → `CDMW1` (duergars, CODE_MIRROR), 0x6300 → `CHMB1` ×6 (shadow
+thieves, CODE_MIRROR). AR0603: 0x6300 → `CHMB1` (Shadow Thief/Assassin),
+0x7f22 → `MVAF` (LR3; READY@o0 → `MVAFG1`:8, WALK@o0 → `MVAFG1`:16 —
+Ulvaryl), 0x6102/0x5102 → `CDMB1`, 0x6210 → `CHFW1`, 0xc800 → type 18
+(fallback path). Law vectors encoded as tests in
+`packages/core/test/avatars.test.js`; e2e poll: `e2e/viewer.spec.js`
+"AR0602 monsters resolve real body sprites (avatars table law)".

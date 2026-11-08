@@ -2,8 +2,21 @@
  * GemRB.js engine core public surface.
  */
 
+export {
+	AV_TYPE,
+	avatarStance,
+	avatarTablesFromUnhardcoded,
+	findAvatarRow,
+	IE_ANI,
+	MAX_ANIMS,
+	parseAvatarTables,
+	SIXTEEN_TO_NINE,
+	stanceAnimRef,
+} from "./avatars.js";
+export { decodeBase64, encodeBase64 } from "./binary/base64.js";
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
+export { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
 export {
 	AF_CRE_NOT_LOADED,
 	AREA_TYPE,
@@ -102,4 +115,5 @@ export { KeySource } from "./resources/key-source.js";
 export { MemoryFilesystem } from "./resources/memory-fs.js";
 export { EXT_BY_TYPE, extToType, TYPE_BY_EXT, typeExt } from "./resources/resource-types.js";
 export { ResourceScheduler } from "./resources/scheduler.js";
+export { StaticSource } from "./resources/unhardcoded-source.js";
 export { composeAreaView } from "./world/area.js";

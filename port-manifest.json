@@ -86,6 +86,32 @@
 				"packages/sim/test/projectiles-real-disc.test.js"
 			],
 			"notes": "registry + straight-line Speed/2 flight + payload; area-extension explosion spawning decoded but unsimulated — specs/projectiles.md §7"
+		},
+		{
+			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
+			"target": "packages/core/src/avatars.js",
+			"status": "ported-partial",
+			"tests": ["packages/core/test/avatars.test.js", "apps/web/sprites.test.js"],
+			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
+		},
+		{
+			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393–401 (source priority bottom)",
+			"target": "packages/core/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/core/src/resources/unhardcoded-source.js (StaticSource)",
+			"status": "ported",
+			"tests": ["packages/core/test/unhardcoded.test.js"],
+			"notes": "text tables latin1, binaries {b64} lazy-decoded; .pal skipped; game-shipped overrides win over vendored copy"
+		},
+		{
+			"source": "(no upstream equivalent — host-free helper for the vendored {b64} blobs; AGENTS.md #4 forbids node:*/browser APIs in core)",
+			"target": "packages/core/src/binary/base64.js",
+			"status": "ported",
+			"tests": ["packages/core/test/unhardcoded.test.js"]
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:2669–2699 (ResetStats), 3404–3512 (NewStat/NewBase), Actor.h:62–73 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
+			"target": "packages/sim/src/stats.js",
+			"status": "ported-partial",
+			"notes": "StatTable port landed unwired (map-tick reset pass + MOVEMENTRATE consumption next) — specs/stat-mods.md"
 		}
 	]
 }

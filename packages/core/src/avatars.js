@@ -1,0 +1,409 @@
+/**
+ * Avatar table + animation-file selection — the port of GemRB's
+ * `CharAnimations::AvatarTableLoader` and the per-stance suffix laws
+ * (`AddVHR2Suffix` / `AddLRSuffix` / `AddLR3Suffix`).
+ *
+ * An actor's `AnimID` (from CRE header) selects a row of `avatars.2da`;
+ * the row's prefix + animation type then decide which BAM resource names
+ * exist for each stance and which cycle inside them. The real engine ships
+ * `avatars.2da` in its own `unhardcoded/` data (see
+ * `resources/unhardcoded-source.js`); the demo game KEY has none.
+ *
+ * Parity citations (upstream CharAnimations.cpp):
+ *   - table load + column layout  :55-126 (AV_* columns CharAnimations.h:20-27)
+ *   - sort by AnimID ascending    :124-126
+ *   - bloodclr range merge        :127-157
+ *   - stances.2da override        :158-180
+ *   - wingbuff/shadows            :181-216 (NOT ported — wings/shadows deferred)
+ *   - floor lookup                :615-641 (`while (AvatarsRowNum--) { if
+ *     (AvatarTable[AvatarsRowNum].AnimID <= AnimID) ... }`)
+ *   - ONE_BYTE_ANIMID quirk       :628-633 — a *PST* feature
+ *     (globals.h:48), never set for BG2; ported but gated off.
+ *   - stance override getter      :275
+ *   - VHR2 suffix law             :1490-1566
+ *   - LR suffix law               :2369-2437
+ *   - LR3 suffix law              :2447-2503
+ *   - TWENTYTWO (type 6) law      :2015-2142 (`AddMHRSuffix`; weapon-prefix
+ *     attack files need CRE equipment parsing → null there)
+ *
+ * Deviations (documented): equipment part suffixes (`GetLREquipmentRef`)
+ * are not ported — equipment art comes later; `Prefixes[0]` (bare body)
+ * only. walkscale/runscale/bestiary from GemRB's resdata INI are desktop
+ * config we do not model.
+ *
+ * @module avatars
+ */
+
+import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
+import { parse2da } from "./formats/table-2da.js";
+
+/** Stance codes `IE_ANI_*` (CharAnimations.h:31-49). */
+export const IE_ANI = Object.freeze({
+	ATTACK: 0,
+	AWAKE: 1,
+	CAST: 2,
+	CONJURE: 3,
+	DAMAGE: 4,
+	DIE: 5,
+	HEAD_TURN: 6,
+	READY: 7,
+	SHOOT: 8,
+	TWITCH: 9,
+	WALK: 10,
+	ATTACK_SLASH: 11,
+	ATTACK_BACKSLASH: 12,
+	ATTACK_JAB: 13,
+	EMERGE: 14,
+	HIDE: 15,
+	SLEEP: 16,
+	GET_UP: 17,
+	PST_START: 18,
+});
+
+/** `MAX_ANIMS` (CharAnimations.h:29). */
+export const MAX_ANIMS = 19;
+
+/** Avatar animation types (`avatars.2da` TYPE column, `IE_ANI_*` at CharAnimations.h:53-76). */
+export const AV_TYPE = Object.freeze({
+	CODE_MIRROR: 0, // humanoid paperdoll, half-circle mirroring
+	ONE_FILE: 1,
+	LR: 2, // IE_ANI_FOUR_FILES, left/right, 9+9 orientations ("MDKN…E" files)
+	TWO_FILES: 3,
+	VHR2: 4, // IE_ANI_CODE_MIRROR_2, very-high-res 9-orientation files ("MGLCG11"…)
+	LR3: 5, // IE_ANI_SIX_FILES_2, e.g. MOGR
+	TWENTYTWO: 6, // IE_ANI_TWENTYTWO "5+3", e.g. MDGU1/MSKL1 (AddMHRSuffix :2015)
+	BIRD: 7,
+});
+
+/** `SixteenToNine` (core/Orientation.h:55). */
+export const SIXTEEN_TO_NINE = Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1]);
+
+/**
+ * GemRB `valid_signednumber`/`valid_unsignednumber` parsing (strtoul, base
+ * 0): accepts both `0x20` hex and `42` decimal; invalid → fallback.
+ */
+function num(str, fallback = 0) {
+	if (typeof str !== "string") return fallback;
+	const t = str.trim();
+	const v = /^0x[0-9a-f]+$/i.test(t) ? Number.parseInt(t.slice(2), 16) : Number.parseInt(t, 10);
+	return Number.isNaN(v) ? fallback : v;
+}
+
+/**
+ * @typedef {Object} AvatarRow
+ * @property {number} animId
+ * @property {string[]} prefixes AT_1..AT_4 (Prefixes[0]=body; others = equipment parts, not used yet)
+ * @property {number} animType AV_TYPE value
+ * @property {number} circleSize SPACE column
+ * @property {string} paletteType PALETTE column
+ * @property {string} size SIZE column ("*" normalized to "", first char, :74-77)
+ * @property {Uint8Array} stanceOverride identity by default; stances.2da remaps (:80, :176)
+ * @property {number} bloodColor bloodclr merge result (:145-152)
+ * @property {number} bloodFlags bloodclr merge result
+ */
+
+/**
+ * Parse `avatars.2da` text (required) plus optional `stances.2da` and
+ * `bloodclr.2da` (both vendored; absence is tolerated like GemRB's
+ * `LoadTable()` null checks).
+ *
+ * @param {{ avatarsText: string, stancesText?: string|null, bloodclrText?: string|null }} input
+ * @returns {AvatarRow[]} rows sorted by animId ascending (:124-126)
+ */
+export function parseAvatarTables({ avatarsText, stancesText = null, bloodclrText = null }) {
+	const avatars = parse2da(avatarsText);
+	/** @type {AvatarRow[]} */
+	const rows = [];
+	for (let i = 0; i < avatars.rowNames.length; i++) {
+		const name = avatars.rowNames[i];
+		const fields = avatars.getRowByIndex(i) ?? [];
+		// AnimID from the row name: strtounsigned(hex/decimal) (:63). Row
+		// names are table row keys, not numeric columns — reject junk.
+		const animId = num(name, Number.NaN);
+		if (Number.isNaN(animId)) continue;
+		const sizeRaw = fields[7] ?? "*";
+		/** @type {AvatarRow} */
+		const row = {
+			animId,
+			prefixes: [fields[0] ?? "", fields[1] ?? "", fields[2] ?? "", fields[3] ?? ""],
+			animType: num(fields[4], 0),
+			circleSize: num(fields[5], 0),
+			paletteType: fields[6] ?? "0",
+			size: sizeRaw === "*" ? "" : (sizeRaw[0] ?? ""),
+			// StanceOverride[j] = j (:80-82)
+			stanceOverride: Uint8Array.from({ length: MAX_ANIMS }, (_, j) => j),
+			bloodColor: 0,
+			bloodFlags: 0,
+		};
+		rows.push(row);
+	}
+	rows.sort((a, b) => a.animId - b.animId);
+
+	if (stancesText) mergeStanceOverrides(rows, parse2da(stancesText));
+	if (bloodclrText) mergeBloodColors(rows, parse2da(bloodclrText));
+	return rows;
+}
+
+/** `stances.2da`: row name = animId, col0 = from stance, col1 = to stance (:158-180). */
+function mergeStanceOverrides(rows, stances) {
+	for (const name of stances.rowNames) {
+		const id = num(name, -1);
+		const f = stances.getRow(name);
+		if (!f) continue;
+		const s1 = num(f[0], -1);
+		const s2 = num(f[1], -1);
+		if (Number.isNaN(id) || s1 >= MAX_ANIMS || s2 >= MAX_ANIMS) continue;
+		for (const row of rows) {
+			if (id < row.animId) break; // rows sorted
+			if (id === row.animId) {
+				row.stanceOverride[s1] = s2;
+				break;
+			}
+		}
+	}
+}
+
+/** `bloodclr.2da`: [value, rmin, rmax, flags] applied over [rmin..rmax] (:127-157). */
+function mergeBloodColors(rows, bloodclr) {
+	for (const f of bloodclr.rowNames.map((n) => bloodclr.getRow(n))) {
+		if (!f) continue;
+		const value = num(f[0], 0);
+		const rmin = num(f[1], 0);
+		const rmax = num(f[2], 0);
+		const flags = num(f[3], 0);
+		if (rmin > rmax || rmax > 0xffff) continue;
+		for (const row of rows) {
+			if (rmax < row.animId) break;
+			if (rmin > row.animId) continue;
+			row.bloodColor = value;
+			row.bloodFlags = flags;
+		}
+	}
+}
+
+/**
+ * Row lookup: scan from the largest row down and take the first
+ * `AnimID <= animId` (:634-640) — i.e. a floor lookup over the sorted
+ * table. `null` on miss (GemRB logs "Invalid or nonexistent avatar
+ * entry" :641; callers decide how to report).
+ *
+ * @param {AvatarRow[]} rows sorted ascending (parseAvatarTables output)
+ * @param {number} animId
+ * @param {{ oneByteAnimId?: boolean }} [opts] PST-only quirk (:628-633), false for BG2
+ */
+export function findAvatarRow(rows, animId, { oneByteAnimId = false } = {}) {
+	let id = animId;
+	if (oneByteAnimId) {
+		const hi = id & 0xf000;
+		if (hi === 0x6000 || hi === 0xe000) id &= 0xff;
+	}
+	for (let i = rows.length - 1; i >= 0; i--) {
+		if (rows[i].animId <= id) return rows[i];
+	}
+	return null;
+}
+
+/** Resolve a stance through the row's stances.2da override first (:275). */
+export function avatarStance(row, stance) {
+	return stance >= 0 && stance < MAX_ANIMS ? row.stanceOverride[stance] : stance;
+}
+
+// { suffix, cycleBase } per stance, uppercase BAM suffix.
+const VHR2_SUFFIXES = [
+	/* ATTACK          */ { s: "G21", c: 9 }, // :1528-1530
+	/* AWAKE           */ { s: "G12", c: 18 }, // :1505
+	/* CAST            */ { s: "G25", c: 45 }, // :1549-1551
+	/* CONJURE         */ { s: "G26", c: 54 }, // :1553-1555
+	/* DAMAGE          */ { s: "G13", c: 27 }, // :1519
+	/* DIE             */ { s: "G14", c: 36 }, // :1521-1523
+	/* HEAD_TURN       */ { s: "G12", c: 18 }, // :1505 (same as AWAKE)
+	/* READY           */ { s: "G1", c: 9 }, // :1499-1501
+	/* SHOOT           */ { s: "G24", c: 27 }, // :1545-1547
+	/* TWITCH          */ { s: "G15", c: 45 }, // :1533 (same as SLEEP)
+	/* WALK            */ { s: "G11", c: 0 }, // :1497
+	/* ATTACK_SLASH    */ { s: "G2", c: 0 }, // :1557-1559
+	/* ATTACK_BACKSLASH*/ { s: "G21", c: 9 }, // :1537-1539
+	/* ATTACK_JAB      */ { s: "G22", c: 18 }, // :1561-1563
+	/* EMERGE          */ { s: "G14", c: 36 }, // :1521-1523
+	/* HIDE            */ { s: "G22", c: 0 }, // :1541-1543
+	/* SLEEP           */ { s: "G15", c: 45 }, // :1531
+	/* GET_UP          */ { s: "G14", c: 36 }, // :1521-1523
+	/* PST_START       */ { s: "G14", c: 36 }, // :1521-1523
+];
+
+const LR_SUFFIXES = [
+	/* ATTACK          */ { s: "G2", c: 0 }, // :2391-2393
+	/* AWAKE           */ { s: "G1", c: 8 }, // :2383
+	/* CAST            */ { s: "G2", c: 8 }, // :2405-2407
+	/* CONJURE         */ { s: "G2", c: 8 }, // :2405-2407
+	/* DAMAGE          */ { s: "G1", c: 24 }, // :2397
+	/* DIE             */ { s: "G1", c: 32 }, // :2399-2401
+	/* HEAD_TURN       */ { s: "G1", c: 16 }, // :2385
+	/* READY           */ { s: "G1", c: 16 }, // :2385 (same as HEAD_TURN)
+	/* SHOOT           */ { s: "G2", c: 16 }, // :2409-2411
+	/* TWITCH          */ { s: "G1", c: 40 }, // :2413 (same as SLEEP)
+	/* WALK            */ { s: "G1", c: 0 }, // :2379-2381
+	/* ATTACK_SLASH    */ { s: "G2", c: 8 }, // :2405-2407
+	/* ATTACK_BACKSLASH*/ { s: "G2", c: 0 }, // :2391-2393
+	/* ATTACK_JAB      */ { s: "G2", c: 16 }, // :2409-2411
+	/* EMERGE          */ { s: "G1", c: 32 }, // :2399-2401
+	/* HIDE            */ { s: "G1", c: 0 }, // :2379-2381
+	/* SLEEP           */ { s: "G1", c: 40 }, // :2413
+	/* GET_UP          */ { s: "G1", c: 32 }, // :2399-2401
+	/* PST_START       */ { s: "G1", c: 32 }, // :2399-2401
+];
+
+// LR3 (AddLR3Suffix :2447-2503) — full law.
+const LR3_SUFFIXES = new Map([
+	[IE_ANI.ATTACK, { s: "G2", c: 0 }], // :2451-2454
+	[IE_ANI.ATTACK_BACKSLASH, { s: "G2", c: 0 }], // :2451-2454
+	[IE_ANI.ATTACK_SLASH, { s: "G2", c: 8 }], // :2456-2458
+	[IE_ANI.ATTACK_JAB, { s: "G2", c: 8 }], // :2456-2458 "no third attack animation"
+	[IE_ANI.CAST, { s: "G3", c: 0 }], // :2460-2463
+	[IE_ANI.CONJURE, { s: "G3", c: 0 }], // :2460-2463
+	[IE_ANI.SHOOT, { s: "G3", c: 0 }], // :2460-2463
+	[IE_ANI.WALK, { s: "G1", c: 16 }], // :2464-2466
+	[IE_ANI.READY, { s: "G1", c: 8 }], // :2467-2469
+	[IE_ANI.HEAD_TURN, { s: "G1", c: 0 }], // :2470-2473 "could be wrong" (upstream comment)
+	[IE_ANI.AWAKE, { s: "G1", c: 0 }], // :2470-2473
+	[IE_ANI.HIDE, { s: "G1", c: 0 }], // :2470-2473
+	[IE_ANI.DAMAGE, { s: "G3", c: 8 }], // :2475-2477
+	[IE_ANI.DIE, { s: "G3", c: 16 }], // :2478-2483 (same group as SLEEP)
+	[IE_ANI.GET_UP, { s: "G3", c: 16 }], // :2478-2483
+	[IE_ANI.EMERGE, { s: "G3", c: 16 }], // :2478-2483
+	[IE_ANI.PST_START, { s: "G3", c: 16 }], // :2478-2483
+	[IE_ANI.SLEEP, { s: "G3", c: 16 }], // :2478-2483
+	[IE_ANI.TWITCH, { s: "G3", c: 24 }], // :2485-2487
+]);
+
+// TWENTYTWO / LR2-style "5+3" (AddMHRSuffix :2015-2142) — the G1-file stances.
+// Attack stances pick weapon-prefix files (SlashPrefix[WeaponType], "ca",
+// RangedPrefixOld[RangedType]) from CRE equipment we do not parse yet →
+// null there (documented deviation); cycleForStance fallback covers the host.
+const MHR_SUFFIXES = new Map([
+	[IE_ANI.WALK, { s: "G1", c: 0 }], // :2128-2131
+	[IE_ANI.READY, { s: "G1", c: 8 }], // :2043-2049 (2W style would use 24; not parsed)
+	[IE_ANI.AWAKE, { s: "G1", c: 16 }], // :2110-2113
+	[IE_ANI.HEAD_TURN, { s: "G1", c: 32 }], // :2098-2101
+	[IE_ANI.DAMAGE, { s: "G1", c: 40 }], // :2066-2069
+	[IE_ANI.DIE, { s: "G1", c: 48 }], // :2070-2076
+	[IE_ANI.GET_UP, { s: "G1", c: 48 }], // :2070-2076
+	[IE_ANI.PST_START, { s: "G1", c: 48 }], // :2070-2076
+	[IE_ANI.EMERGE, { s: "G1", c: 48 }], // :2070-2076 "Die reversed" (upstream comment)
+	[IE_ANI.TWITCH, { s: "G1", c: 56 }], // :2120-2123
+	[IE_ANI.SLEEP, { s: "G1", c: 64 }], // :2115-2118
+	// IE_ANI_HIDE: no sprite, transparency only (:2106-2107) — keep last frame.
+]);
+
+// CODE_MIRROR / VHR (AddVHRSuffix :1779-1879) — the BG2 humanoid paperdoll
+// law. Cycle = SixteenToNine[Orient] + block offset inside the suffixed file.
+// Deviations (same reason as MHR): the weapon-dependent stances (ATTACK*/
+// SHOOT pick SlashPrefix/BackPrefix/JabPrefix/RangedPrefix files from CRE
+// equipment we do not parse) return null; READY's 2H branch (g13 c27,
+// :1853-1862) always takes the one-handed branch (g1 c9); HEAD_TURN's
+// RandomFlip g12/g18 coin (:1838-1847) deterministically picks g12 c18;
+// HIDE leaves the previous suffix upstream (:1850-1851) — a stateless
+// lookup picks the READY file with no block offset.
+const VHR_SUFFIXES = [
+	/* ATTACK           */ null, // :1784-1788 (SlashPrefix[WeaponType])
+	/* AWAKE            */ { s: "G17", c: 63 }, // :1800-1804
+	/* CAST             */ { s: "CA", c: 0 }, // :1806-1809 (looping)
+	/* CONJURE          */ { s: "CA", c: 9 }, // :1811-1815 (ending)
+	/* DAMAGE           */ { s: "G14", c: 36 }, // :1817-1821
+	/* DIE              */ { s: "G15", c: 45 }, // :1823-1827
+	/* HEAD_TURN        */ { s: "G12", c: 18 }, // :1838-1847
+	/* READY            */ { s: "G1", c: 9 }, // :1853-1862
+	/* SHOOT            */ null, // :1864-1867 (RangedPrefix[RangedType])
+	/* TWITCH           */ { s: "G16", c: 54 }, // :1869-1874 (same as SLEEP)
+	/* WALK             */ { s: "G11", c: 0 }, // :1876-1879
+	/* ATTACK_SLASH     */ null, // :1784-1788
+	/* ATTACK_BACKSLASH */ null, // :1790-1793 (BackPrefix[WeaponType])
+	/* ATTACK_JAB       */ null, // :1795-1798 (JabPrefix[WeaponType])
+	/* EMERGE           */ { s: "G19", c: 81 }, // :1830-1836 "Die reversed"
+	/* HIDE             */ { s: "G1", c: 0 }, // :1850-1851 (deviation above)
+	/* SLEEP            */ { s: "G16", c: 54 }, // :1869-1874
+	/* GET_UP           */ { s: "G19", c: 81 }, // :1830-1836
+	/* PST_START        */ { s: "G19", c: 81 }, // :1830-1836
+];
+
+/**
+ * Map (avatar row, stance, facing 0..15) → concrete BAM resRef + cycle
+ * index for the body (prefixes[0]). `null` = no law ported for this
+ * animation type/stance — host should fall back to its cycle scan.
+ *
+ * @param {AvatarRow} row
+ * @param {number} stance raw stance (IE_ANI_*; caller resolves the
+ *   stances.2da override via avatarStance() first, or passes it in)
+ * @param {number} facing 0..15 (folded to 9 orientations as the law dictates)
+ * @returns {{ resRef: string, cycle: number }|null}
+ */
+export function stanceAnimRef(row, stance, facing) {
+	const orient = facing & 15;
+	const base = row.prefixes[0];
+	if (!base) return null;
+	switch (row.animType) {
+		case AV_TYPE.CODE_MIRROR: {
+			// AddVHRSuffix :1779-1879 — the half-circle is folded via
+			// SixteenToNine (:1782) inside one suffixed file; no "e" files.
+			const m = VHR_SUFFIXES[stance];
+			if (!m) return null;
+			return { resRef: `${base}${m.s}`.toUpperCase(), cycle: SIXTEEN_TO_NINE[orient] + m.c };
+		}
+		case AV_TYPE.VHR2: {
+			// AddVHR2Suffix :1490-1566
+			const m = VHR2_SUFFIXES[stance];
+			if (!m) return null;
+			return { resRef: `${base}${m.s}`.toUpperCase(), cycle: SIXTEEN_TO_NINE[orient] + m.c };
+		}
+		case AV_TYPE.LR: {
+			// AddLRSuffix :2369-2437
+			const m = LR_SUFFIXES[stance];
+			if (!m) return null;
+			// 'e' files hold the mirrored half-circle (:2433-2436)
+			const resRef = `${base}${m.s}${orient > 9 ? "E" : ""}`.toUpperCase();
+			return { resRef, cycle: (orient >> 1) + m.c };
+		}
+		case AV_TYPE.LR3: {
+			// AddLR3Suffix :2447-2503
+			const m = LR3_SUFFIXES.get(stance);
+			if (!m) return null;
+			// 'e' files hold the mirrored half-circle (:2500-2502)
+			const resRef = `${base}${m.s}${orient > 9 ? "E" : ""}`.toUpperCase();
+			return { resRef, cycle: (orient >> 1) + m.c };
+		}
+		case AV_TYPE.TWENTYTWO: {
+			// AddMHRSuffix :2015-2142. Orient is halved (:2019); "e" files
+			// take orientations whose halved value is >= 5 (:2134-2137),
+			// i.e. raw orient > 9 — the same threshold as LR/LR3.
+			const m = MHR_SUFFIXES.get(stance);
+			if (!m) return null; // weapon/ranged-dependent suffixes: deferred
+			const resRef = `${base}${m.s}${orient > 9 ? "E" : ""}`.toUpperCase();
+			return { resRef, cycle: (orient >> 1) + m.c };
+		}
+		default:
+			return null;
+	}
+}
+
+/**
+ * The full avatar table for this build straight from the vendored engine
+ * data — `avatars.2da` + `stances.2da` + `bloodclr.2da`, each resolved
+ * `bg2ee` first then `shared` (the same order GemRB's LoadTable walks its
+ * sources in). Hosts holding a `ResourceScheduler` should prefer fetching
+ * "AVATARS"/"STANCES"/"BLOODCLR" through it (a game override legitimately
+ * wins over the engine default) and pass the decoded text as `avatarsText`.
+ *
+ * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null }} [overrides]
+ * @returns {AvatarRow[]}
+ */
+export function avatarTablesFromUnhardcoded(overrides = {}) {
+	const vendored = (name) => {
+		const v = UNHARDCODED_BG2EE[name] ?? UNHARDCODED_SHARED[name];
+		return typeof v === "string" ? v : null;
+	};
+	return parseAvatarTables({
+		avatarsText: overrides.avatarsText ?? vendored("avatars.2da"),
+		stancesText: overrides.stancesText ?? vendored("stances.2da"),
+		bloodclrText: overrides.bloodclrText ?? vendored("bloodclr.2da"),
+	});
+}

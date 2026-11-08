@@ -6,10 +6,10 @@ runtime, capable of loading and playing original Baldur's Gate II data files
 
 ## Why this exists — preservation
 
-Games like Baldur's Gate II are legendary, but the *software that runs them*
+Games like Baldur's Gate II are legendary, but the _software that runs them_
 is mortal: 25-year-old executables rot on modern operating systems, 32-bit
 support quietly disappears, old DRM dies with its activation servers, and
-native builds get abandoned one platform at a time. The game *content*, in
+native builds get abandoned one platform at a time. The game _content_, in
 contrast, is immortal — the original data files (`chitin.key`, the `data/`
 BIF archives, `dialog.tlk`, every sprite and script) are platform-independent
 bytes that read exactly the same in 2001 and in 2031.
@@ -29,16 +29,17 @@ specification. This README tracks what is actually built.
 
 ## Status
 
-| Milestone | Area                                                                                                    | Status      |
-| --------- | ------------------------------------------------------------------------------------------------------- | ----------- |
-| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                     | done        |
-| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                          | done        |
-| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells             | in progress |
-| M4        | Dialog sessions + quest journal (engine-side)                                                           | done (core) |
-| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                   | in progress |
-| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats)             | in progress |
-| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later) | in progress |
-| —         | Saves/loads, containers/inventory                                                                       | not started |
+| Milestone | Area                                                                                                     | Status      |
+| --------- | -------------------------------------------------------------------------------------------------------- | ----------- |
+| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                      | done        |
+| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                           | done        |
+| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells              | in progress |
+| M4        | Dialog sessions + quest journal (engine-side)                                                            | done (core) |
+| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                    | in progress |
+| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats)              | in progress |
+| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)  | in progress |
+| M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art | done        |
+| —         | Saves/loads, containers/inventory                                                                        | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal
 window, and world-space speech bubbles all live in `apps/web/ui/` under a
@@ -56,12 +57,15 @@ or `grbLogger` in DevTools) filters the stream live.
 
 Recent (viewer): ARE/CRE actors draw their real body BAMs — animated at
 GemRB's 15 fps `Animation::NextFrame` clock (ported literally, pinned by
-tests) with idle/walk stance-block cycles per compass orientation — with TLK
-long-name labels above each sprite. Body resolution follows a three-step
-ladder — avatars.2da floor lookup (GemRB's path, `CharAnimations.cpp:616–637`)
-→ probed BG2-demo body map → `AM`+4-hex-animID actor anims — so every AR0602
-creature with art in the demo bundle draws (the demo ships no humanoid art;
-those stay warned dots). Canvas z-order law: art → debug grid
+tests) with idle/walk stance cycles per compass orientation — with TLK
+long-name labels above each sprite. Body resolution now follows GemRB's own
+law: CRE `AnimID` → floor row of **`avatars.2da`** (GemRB's engine data,
+vendored under `packages/core/src/data/unhardcoded/` and mounted as the
+lowest-precedence resource sources) → per-animation-type stance suffix law
+(CODE_MIRROR/VHR2/LR/LR3/TWENTYTWO) picks the exact BAM file and cycle, so
+golems draw brown clay (`MGLCG11`) instead of a rainbow-corrupt family, and
+creatures whose animIDs are real BG2 values (Cambion, Shadow Thieves,
+duergars, Ulvaryl) draw instead of staying dots. Canvas z-order law: art → debug grid
 dots → sprites (painter-sorted by feet-row `Pos.y`, like GemRB) → markers →
 system text; HUD DOM above all. New view toggles (`#follow` free-scroll,
 `#grid` passable-cell dots with room-scale fade, `#hl-*` per-type highlight
@@ -72,10 +76,11 @@ Recent (animation): BAM V1 cycle indices now resolve through the **FLT**
 (Frame Lookup Table) exactly like GemRB's `CacheFLT`/`GetCycle`
 (`BAMImporter.cpp:233`, `AnimationFactory.cpp:36`) — previously cycles indexed
 the physical frame array and creatures drew each other's art. Stance→cycle
-selection follows the ONE_FILE block law (`CharAnimations.cpp:1242/:1281`)
-with a probed layout ladder for the demo (no avatars.2da — deviation): 16-,
-9-, 8-orientation families + single-loop bodies, facing folded
-`ReduceToHalf`-style; standing creatures gliding on walk art is GemRB law
+selection follows the real avatars.2da laws (round 22, above); the probed
+ONE_FILE block law (`CharAnimations.cpp:1242/:1281`) and layout ladder
+(16-, 9-, 8-orientation families + single-loop bodies, facing folded
+`ReduceToHalf`-style) remain as the fallback for animation types the table
+law does not cover yet; standing creatures gliding on walk art is GemRB law
 (READY/WALK share a block). A background-free creature sheet harness
 (`apps/web/anim-harness.html`, e2e-tested; `?creatures=ALL` sweeps the whole
 bundle) proves every block × orientation decodes real art. The full law is in
@@ -159,7 +164,7 @@ commit game data to this repository.
 This project is a behavioral port of [GemRB](https://gemrb.org), the free
 (open-source, GPL-2.0-or-later) Infinity Engine runtime. Every mechanic in
 these packages was first read out of GemRB's C++ and re-expressed in
-JavaScript; when we hit a question about how the engine *actually* behaves,
+JavaScript; when we hit a question about how the engine _actually_ behaves,
 GemRB's source is the answer.
 
 To keep that oracle durable, the exact upstream checkout we port from is

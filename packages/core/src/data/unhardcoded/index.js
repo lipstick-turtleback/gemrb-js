@@ -1,0 +1,10 @@
+/**
+ * Vendored GemRB unhardcoded/ engine tables (see sibling files for
+ * provenance; scripts/vendor-unhardcoded.mjs regenerates them).
+ * Mounted as lowest-priority resource sources by createGameSources().
+ *
+ * @module data/unhardcoded
+ */
+
+export { UNHARDCODED_BG2EE } from "./bg2ee.js";
+export { UNHARDCODED_SHARED } from "./shared.js";

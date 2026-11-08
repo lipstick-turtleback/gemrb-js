@@ -43,8 +43,12 @@ filled and whether the south half is mirrored via `ReduceToHalf` +
 
 The demo bundle ships **no avatars.2da**, so grb-js infers the layout from the
 BAM cycle count — a documented deviation (see `apps/web/sprites.js`
-`bodyLayout`). When real avatars.2da data becomes available (full game),
-`GetAnimType`-equivalent lookup should replace the ladder.
+`bodyLayout`). **Landed 2026-11-08:** GemRB's own `unhardcoded/` tables are
+vendored and the real `GetAnimType`-equivalent lookup exists
+(`packages/core/src/avatars.js`; row lookup + the VHR2/LR/LR3/TWENTYTWO
+suffix laws in [avatar-animation.md](avatar-animation.md)). `bodyLayout` /
+`cycleForStance` remain only as the fallback for animation types not ported
+there.
 
 ### ONE_FILE (the law most body files exhibit)
 

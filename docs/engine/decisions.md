@@ -8,6 +8,90 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — Vendored `unhardcoded/` tables + the real avatar law replace the demo-prefix ladder
+
+The viewer picked body animations from a hand-written per-area prefix map
+plus an `AM`-fallback guess. Measured against BG2 demo data that ladder was
+wrong twice over: clay golems rendered as the corrupt-palette `MOHG` family
+(the user's "rainbow characters"), and every humanoid paperdoll creature
+(duergars, shadow thieves, mages) fell off the map entirely. Root cause is
+that the real selection data **shipped inside the original executable** —
+GemRB vendors it as `unhardcoded/`. Decisions:
+
+- **Vendor `unhardcoded/{bg2ee,shared}` into `packages/core/src/data/` and
+  commit it.** Second sanctioned license exception (AGENTS.md #2): GemRB's
+  own GPL-2.0+ engine tables, provenance pinned to upstream commit
+  `cf82209b…` in the file headers. Text tables ride as latin1 template
+  strings, binaries (`.pro`, `.itm`, …) as `{b64}` decoded lazily; `.pal`
+  files are skipped (not needed, would balloon the diff). Update script:
+  `scripts/vendor-unhardcoded.mjs` (kept, rerunnable).
+- **`StaticSource` mounts last** (`Interface.cpp:393–401`: `unhardcoded/
+  <gameType>` then `unhardcoded/shared` sit at the very bottom of the
+  source-priority stack), so any game/override-shipped `AVATARS.2DA` wins
+  over the vendored copy — verified by a test that installs an override
+  table.
+- **`stanceAnimRef` implements GemRB's stance→(file, cycle) laws** — VHR2
+  (type 4), LR (2), LR3 (5), TWENTYTWO (6) and CODE_MIRROR (0) — with the
+  table-load path (`LoadTable` + `stances`/`bloodclr` merges) and the
+  AnimID floor-scan (`CharAnimations.cpp:615–641`). Full law tables in
+  [`specs/avatar-animation.md`](specs/avatar-animation.md). Deviations, each
+  commented in `packages/core/src/avatars.js`: weapon-dependent stances need
+  CRE equipment parsing (deferred) → `null` → host structural fallback keeps
+  the creature visible where GemRB would draw nothing; CODE_MIRROR's
+  HEAD_TURN coin flip is deterministic; the two-handed READY branch and the
+  `ONE_BYTE_ANIMID` quirk (PST-only) are handled/noted; `walksnd`/`shadows`/
+  `wingbuff` merges and the desktop `resdata.ini` pass are skipped (audio/
+  cosmetic). This supersedes “AR0602 body sprites: probed demo map + `AM`
+  actor-anims fallback” (2026-11-07): the `AM` probe survives only as the documented
+  last-resort fall-through, effectively unreachable with the vendored table.
+- **Unported types fall through to the host's structural scan, not to
+  invisibility.** GemRB draws nothing for a row whose law it can't satisfy;
+  we keep drawing the old `bodyLayout` guess (deviation: visibility during
+  the port, revisit as types/paperdolls land).
+
+## 2026-11-07 — Stat mods: port the per-tick recompute, not an undo stack
+
+Every "timed bonus" engine has a bookkeeping problem: how does the bonus
+disappear. GemRB answers: **it never undoes anything.** Every map tick
+`Actor::RefreshEffects` resets `Modified = BaseStats` and re-applies all live
+effects from scratch (`ResetStats` `Actor.cpp:2669–2699` + `ApplyAllEffects`
+`:2767`), so `Modified` is always `Base + Σ(live contributions)` and expiry is
+just "not re-applied anymore". Law in [`specs/stat-mods.md`](specs/stat-mods.md).
+Decisions:
+
+- **Port the reset pass into `map.updateEffects`, keep `EffectQueue` as-is.**
+  The queue was already the storage-of-truth; adding `StatTable.resetStats()`
+  before `fxqueue.refresh(game)` mirrors `Map::UpdateEffects`
+  (`Map.cpp:1602–1609`) without touching effect bookkeeping. Handlers get
+  idempotency for free (they re-run at full strength every tick) and
+  save/loads only serialize the queue (`Actor::AddEffects`,
+  `Actor.cpp:2703–2721`).
+- **The oracle checkout disagrees with public-GemRB memory; trust the
+  checkout.** `ModifyStat`, the `ModType` enum and the `0xAE/0xB2` "stacking"
+  handlers do not exist here — stat mods are `Actor::NewStat/NewBase` with
+  the `MOD_*` table from `Actor.h:62–73`, dispatched by the `STAT_MOD`/
+  `BASE_MOD` macros (`EffectQueue.h:101/108`; `Parameter2` _is_ the
+  ModifierType). Opcode numbers likewise come from the IESDP mirror
+  (`docs/refs/iesdp/opcodes/bg2tob.txt`): STR 44 / CHR 6 / CON 10 / DEX 15 /
+  INT 19 / WIS 49 / **Haste 16 / Slow 40** — upstream's `//10`/`//28`
+  declaration comments are hex and match.
+- **Haste works by multiplying MOVEMENTRATE (stat 251) by 200% every tick**
+  (`FXOpcodes.cpp:1564`); this is the showcase for the recompute law, and it
+  plugs straight into `Movable.speed()`'s `1500/rate` inversion. APR bonuses
+  (`Actor.cpp:2838–2848`) are recorded in stats but not consumed — the sim has
+  no attack pipeline yet (declared deviation, same for reverse-to-hit,
+  RULES_3ED exclusion logic, strength dice rolls, and PCF side effects).
+- **Haste↔Slow cancellation is ported by opcode, and Slow's two-pass
+  semantics are kept verbatim**: applying Slow to a Hasted target cures the
+  state, removes the haste effects, and returns without slowing — the queued
+  Slow applies next tick (`FXOpcodes.cpp:2247–2270`). ResRef-based spell undo
+  (`EffectQueue.cpp:1421–1470`, the `0xffffffff - Parameter1` inversion)
+  stays backlog with item/spell removal.
+- **CRE V1 abilities (0x28–0x2e) seed `BaseStats[36–42]`** at actor boot so
+  `+1 Sword of Sharpness`-class data has something to modify;
+  MOVEMENTRATE seeds the documented fallback 9 (`Actor.cpp:403–427` law)
+  pending `moverate.2da` wiring.
+
 ## 2026-11-07 — Projectiles: spells cast-end through a real `.PRO` flight; area explosions deferred
 
 `spells.js` blamed "PRODIR.2da missing on the demo disc" for applying spell

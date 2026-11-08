@@ -622,10 +622,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(2);
 	});
 
-	test("AR0602 monsters resolve real body sprites (demo-map + AM paths)", async ({ page }) => {
-		// The demo ships no avatars.2da; these bodies come from the probed
-		// demo body map and the `AM`+hex actor-anims fallback
-		// (apps/web/sprites.js). Debug stream names each resolution.
+	test("AR0602 monsters resolve real body sprites (avatars table law)", async ({ page }) => {
+		// Body selection now follows GemRB's real path: avatars.2da floor
+		// lookup + per-stance suffix law (@grb/core stanceAnimRef; the table
+		// is vendored from the engine's unhardcoded data because the demo KEY
+		// ships none). Debug stream names each resolution.
 		const logs = [];
 		page.on("console", (m) => logs.push(m.text()));
 		await page.goto(`/?game=/game&area=AR0602&grbLog=debug`);
@@ -637,18 +638,27 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(
 				() =>
 					logs.filter((t) =>
-						/\[Sprite\] .* → (MEAEG1|MOGMG1|MOGHG1|MAISG1|MOTYG1|MSIRG1|MMSTG1|AM2000A1|AM2300A) /.test(
+						/\[Sprite\] .* → (MGLCG1|MDJIG1|MOTYG1|MDGU1G1|MDGU1G1E|MIMPG1|MIMPG1E|MSIRG1|MSIRG1E|MDKNG1|MDKNG1E|MSKL1G1|MSKL1G1E|CHMB1G1|CDMB1G1|CDMW1G1) /.test(
 							t,
 						),
 					).length,
 				{ timeout: 30_000 },
 			)
-			.toBeGreaterThanOrEqual(15);
-		// Humanoid/skeleton art is absent from the demo bundle; the flight
-		// recorder names the exact actor instead of silently drawing dots.
+			// Full AR0602 census (2026-11-08 probe): every non-PC ARE actor
+			// (4 golems, 2 genies, 3 mephits, 3 dryads, otyugh, cambion,
+			// Rielev, skeleton, 5 duergar warriors/chief, duergar mage,
+			// 6 shadow thieves) now resolves via the avatars law incl.
+			// CODE_MIRROR.
+			.toBeGreaterThanOrEqual(28);
+		// The old demo-map/AM ladder resolved clay golems to MOG*/MAIS bodies
+		// (the "rainbow characters"); the table names the real ones (MGLC).
 		expect(
-			logs.some((t) => /\[Sprite\] .*: no body animation \(animId 25344/.test(t)),
-			"DSTHIEF (25344) warned, not silent",
-		).toBe(true);
+			logs.some((t) => /\[Sprite\] .* → (MOGMG1|MOGHG1|MAISG1|MEAEG1|MMSTG1) /.test(t)),
+			"no hand-written demo body map anymore",
+		).toBe(false);
+		expect(
+			logs.some((t) => / → AM2000A1 /.test(t)),
+			"dryads now on MSIR via table",
+		).toBe(false);
 	});
 });

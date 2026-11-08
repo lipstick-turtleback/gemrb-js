@@ -2,17 +2,24 @@
  * Wires the resource pipeline for a game installation, porting the source
  * order from GemRB `Interface.cpp::InitAddResourceSources`:
  *
- *   override  >  loose data dir  >  chitin.key (BIF archives)
+ *   override  >  loose data dir  >  chitin.key (BIF archives)  >  GemRB
+ *   unhardcoded engine data
  *
  * (Movies/Sounds/Scripts/Cache/Mod sources are desktop-install specifics we
- * add as their milestones require.)
+ * add as their milestones require.) The unhardcoded sources carry GemRB's own
+ * distribution tables — the engine files that are not part of any game
+ * install — and are last, so modded game files always win (Interface.cpp
+ * :393-401). GameType selection is not ported yet: we always mount the BG2
+ * set (`bg2ee`, our target data), a documented deviation.
  */
 
+import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
 import { parseChitinKey } from "../formats/key.js";
 import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { DirectorySource } from "./directory-source.js";
 import { KeySource } from "./key-source.js";
 import { ResourceScheduler } from "./scheduler.js";
+import { StaticSource } from "./unhardcoded-source.js";
 
 /**
  * @typedef {Object} GameSources
@@ -87,6 +94,16 @@ export async function createGameSources(filesystem, config, services = {}) {
 			"no chitin.key at the game root — running on loose data/override only (area and animation resources may be missing)",
 		);
 	}
+
+	// GemRB's own distribution data, lowest priority (Interface.cpp:395-401):
+	// first unhardcoded/<gameType>, then unhardcoded/shared.
+	scheduler.addSource(new StaticSource("GemRB Unhardcoded data", UNHARDCODED_BG2EE));
+	scheduler.addSource(new StaticSource("shared GemRB Unhardcoded data", UNHARDCODED_SHARED));
+	logger.debug(
+		"Sources",
+		"mounted source GemRB Unhardcoded data ({} files)",
+		Object.keys(UNHARDCODED_BG2EE).length,
+	);
 	if (logger.getLevel() >= LOG_LEVEL.DEBUG) {
 		logger.debug(
 			"Sources",
