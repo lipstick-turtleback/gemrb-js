@@ -27,6 +27,10 @@ export class ByteWriter {
 		this.b.push(v & 0xff);
 		return this;
 	}
+	/** Signed byte: two's-complement, same single byte as u8 of the wrap. */
+	i8(v) {
+		return this.u8(v);
+	}
 	u16(v) {
 		return this.u8(v).u8(v >>> 8);
 	}

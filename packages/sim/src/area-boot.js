@@ -312,6 +312,32 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		// legacy field carried. Upstream builds the full table at CRE import
 		// (Actor.cpp:401+); the natural/armor split arrives with equipping.
 		stats.setBase(STAT.AC, cre ? cre.effectiveAc : 0);
+		// The eleven resistance bytes (actor block 0x59–0x63, signed
+		// ieByteSigned — GetActorBG: CREImporter.cpp:1311–1321; IESDP
+		// cre_v1) seed the RESIST* slots so damageActor's
+		// HandleDamageTypeMods reads the creature's real numbers instead
+		// of 0. Seeded via seedBase, the raw import-time write: the data
+		// path bypasses ClampStat upstream, so negative bytes stay signed
+		// (uint32 wrap + `| 0` read law) where setBase's clamp would
+		// mangle them.
+		if (cre) {
+			const resistStats = [
+				STAT.RESISTFIRE, // :234
+				STAT.RESISTCOLD,
+				STAT.RESISTELECTRICITY,
+				STAT.RESISTACID,
+				STAT.RESISTMAGIC,
+				STAT.RESISTMAGICFIRE,
+				STAT.RESISTMAGICCOLD,
+				STAT.RESISTSLASHING,
+				STAT.RESISTCRUSHING,
+				STAT.RESISTPIERCING,
+				STAT.RESISTMISSILE, // :244
+			];
+			for (let i = 0; i < 11; i++) {
+				stats.seedBase(resistStats[i], cre.resistances[i] ?? 0);
+			}
+		}
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.
 		actor.creResRef = entry.embedded ? "" : String(entry.creResRef ?? "").trim();

@@ -19,7 +19,7 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
-	const { Game, bootArea, buildScriptRegistry } = await import("@grb/sim");
+	const { Game, bootArea, buildScriptRegistry, STAT } = await import("@grb/sim");
 
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -61,6 +61,19 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	// The long-name strref rides along for dialog.tlk nameplates:
 	// MEPAIR01 @ long 17757 = "Air Mephit" (see core tlk-real-disc test).
 	assert.equal(map.actors[0].longNameStrRef, 17757);
+
+	// CRE resistance bytes seed the RESIST* stats (GetActorBG:
+	// CREImporter.cpp:1311–1321) so damageActor sees the creature's real
+	// numbers. Ground truth on this disc: Fire Mephit resists fire and
+	// magic-fire 125, Steam Mephit 100, Air/Mist/Smoke 0 (all 11 slots).
+	const resistOf = (creRef) => {
+		const actor = map.actors.find((a) => a.creResRef === creRef);
+		assert.ok(actor, `${creRef} not placed in AR0601`);
+		return Array.from({ length: 11 }, (_, i) => actor.stats.getSafeStat(STAT.RESISTFIRE + i) | 0);
+	};
+	assert.deepEqual(resistOf("MEPFIR01"), [125, 0, 0, 0, 0, 125, 0, 0, 0, 0, 0]);
+	assert.deepEqual(resistOf("MEPSTE01"), [100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0]);
+	assert.deepEqual(resistOf("MEPAIR01"), new Array(11).fill(0));
 
 	// ARE exits are mounted on the map (GemRB Map::entrances): AR0601 has
 	// exactly one, "Exit0602", and the area it names really is on the disc.

@@ -321,3 +321,28 @@ test("no dmgInfo table → full damage, no HP surprise (deviation: GemRB logs un
 	assert.equal(dealt, 25);
 	assert.equal(target.hp, 25);
 });
+
+test("seedBase is the raw import-time write: a negative CRE byte survives the clamp and boosts damage (CREImporter.cpp:1306–1321)", () => {
+	const target = makeActor(50);
+	target.stats.seedBase(STAT.RESISTFIRE, -50);
+	// BaseStats storage is unsigned — −50 lands as 0xFFFFFFCE and every
+	// consumer reads back with `| 0` (spec deviation 1). The data path
+	// bypasses ClampStat because upstream's importer does (ReadScalar
+	// straight into BaseStats), so the −50 is not maximized to 200.
+	assert.equal(target.stats.getBase(STAT.RESISTFIRE) | 0, -50);
+	assert.equal(target.stats.getSafeStat(STAT.RESISTFIRE) | 0, -50);
+	// −50%: reduction = trunc(25 × −50 / 100) = −12 → the hit deals 25+12
+	// (Actor.cpp:7840–7855, trunc toward zero).
+	const dealt = damageActor(target, 25, DAMAGE_TYPE.FIRE, null, 0, worldWith());
+	assert.equal(dealt, 37);
+	assert.equal(target.hp, 50 - 37);
+});
+
+test("runtime setBase of a negative byte: ClampStat's signed bypass keeps the wrap (Actor.cpp:2515–2519)", () => {
+	const actor = makeActor();
+	actor.stats.setBase(STAT.RESISTFIRE, -50); // runtime path, not import
+	// Upstream ClampStat maximizes only values that read positive as
+	// signed, so a negative base rides through uint32-wrapped — the
+	// `| 0` read law then sees −50 again (spec deviation 1).
+	assert.equal(actor.stats.getBase(STAT.RESISTFIRE) | 0, -50);
+});

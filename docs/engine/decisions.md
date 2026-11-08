@@ -6,6 +6,30 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — CRE byte fields follow GemRB's `ieByteSigned`, not IESDP's unsigned labels; import-time seeding bypasses `ClampStat`
+
+Round 43. Seeding CRE resistances onto `BaseStats` exposed a signedness
+split: IESDP's `cre_v1.tables.txt` labels saves `0-20` and resistances
+`0-100` as if unsigned, but GemRB reads the whole block
+**`ieByteSigned`** — saves `:1306–1310`, the eleven resistances
+`:1311–1321`, luck `:1331` (`GetActorBG`, `CREImporter.cpp`). Negative
+saves/resists are real data, and `HandleDamageTypeMods` depends on the
+sign: a −50 resist **increases** damage, while our old `readU8` turned
+that byte into 206 and the buggy-data guard silently zeroed it. So the
+CRE decoder now reads `readI8` there (parity law: upstream code governs
+format docs, deviation 10 in `specs/stat-mods.md`).
+
+The second finding is about the clamp. `Actor::SetBase` clamps
+(`Actor.cpp:2563`), but the importer's `ReadScalar` into `BaseStats`
+bypasses `ClampStat` entirely — raw signed bytes land uint32-wrapped.
+Feeding resistances through `setBase` would have mixed those paths, so
+`StatTable` gained `seedBase`, the import-time raw write (documented:
+**not** a general unclamped `setBase`), which also seeds `Modified` so
+values are readable before the first map tick's `resetStats`. Ground
+truth from the demo disc proves the plumbing end-to-end: Fire Mephit
+125 fire / 125 magic-fire, Steam Mephit 100/100 — asserted live in
+`area-boot-real-disc.test.js`.
+
 ## 2026-11-09 — Damage-type resistances ride `dmginfo.2da`, not the mythical `resists.2da`; melee rerouted through `damageActor`
 
 Round 42. The plan line "ops 27–34 + `resists.2da`/`dmgtypes.2da`" was

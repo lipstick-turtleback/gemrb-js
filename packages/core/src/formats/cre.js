@@ -366,9 +366,15 @@ export function parseCre({ name, bytes }) {
 	for (let i = 0; i < 4; i++) cre.acMods[i] = reader.readI16();
 	cre.thac0 = reader.readU8();
 	cre.numAttacks = reader.readU8();
-	for (let i = 0; i < 5; i++) cre.saves[i] = reader.readU8();
-	for (let i = 0; i < 11; i++) cre.resistances[i] = reader.readU8();
-	for (let i = 0; i < 10; i++) cre.skills[i] = reader.readU8();
+	// The save + resist block is SIGNED upstream (ieByteSigned —
+	// CREImporter.cpp:1306–1310 saves, :1311–1321 resistances; negative
+	// saves/resists are real in shipped data, so a 0xCE byte reads as −50,
+	// not 206 — damageActor's resistance guard must see the sign). Skills
+	// are ieByte except luck, ieByteSigned (:1322–1331).
+	for (let i = 0; i < 5; i++) cre.saves[i] = reader.readI8();
+	for (let i = 0; i < 11; i++) cre.resistances[i] = reader.readI8();
+	for (let i = 0; i < 9; i++) cre.skills[i] = reader.readU8();
+	cre.skills[9] = reader.readI8(); // luck
 	for (let i = 0; i < 20; i++) cre.proficiencies[i] = reader.readU8(); // 0x6e–0x81
 	cre.turnUndead = reader.readU8();
 	cre.tracking = reader.readU8();
@@ -558,9 +564,10 @@ export function serializeCre(cre) {
 	for (const m of cre.acMods) w.i16(m);
 	w.u8(cre.thac0);
 	w.u8(cre.numAttacks);
-	for (const s of cre.saves) w.u8(s);
-	for (const r of cre.resistances) w.u8(r);
-	for (const s of cre.skills) w.u8(s);
+	for (const s of cre.saves) w.i8(s); // signed, see decoder :1306–1331
+	for (const r of cre.resistances) w.i8(r);
+	for (let i = 0; i < 9; i++) w.u8(cre.skills[i]);
+	w.i8(cre.skills[9]); // luck
 	for (const p of cre.proficiencies) w.u8(p);
 	w.u8(cre.turnUndead);
 	w.u8(cre.tracking);

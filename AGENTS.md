@@ -166,6 +166,9 @@ bonus↔THAC0 form flip); and damage-type resistances — opcodes 27–31/84–8
 `dmginfo.2da`-driven reduction inside `damageActor` (`Actor::HandleDamageTypeMods`),
 with melee rerouted through `damageActor` so every hit respects them
 (`specs/stat-mods.md`; the old "resists.2da/dmgtypes.2da" note was a lore
-error — `dmginfo.2da` is the real table). Next in this vein: CRE
-resistance-byte seeding (`CREImporter.cpp:958+`), then the remaining combat
-backlog (chunky-death, sleep-on-fists, op 56).
+error — `dmginfo.2da` is the real table); and CRE resistance-byte seeding
+into `RESIST* 14–24` at ARE boot via the raw `StatTable.seedBase` import
+write, with the saves/resists/luck block decoded signed (GemRB
+`ieByteSigned` beats IESDP's unsigned labels, `CREImporter.cpp:1306–1331`).
+Next in this vein: the CRE save bytes (decoded signed, no stat slots yet),
+then the remaining combat backlog (chunky-death, sleep-on-fists, op 56).

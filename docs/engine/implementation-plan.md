@@ -441,9 +441,23 @@ were lore errors — neither exists upstream; `dmginfo.2da` is the real table
 `damageActor`** (with `ConvertDamageType` for the header type) so hits and
 spells share the one HP-write path — that rerouting also pins two ordering
 laws: `LastHitter` is post-resist (`:4412`), took-damage/hit-by fire even at
-0. Tests: `damage-resistance.test.js` (17). (Next in this vein: CRE
-resistance-byte seeding — `CREImporter.cpp:958+` — so disc creatures carry
-their real resists.)
+0. Tests: `damage-resistance.test.js` (17).
+
+Landed (round 43): **CRE resistance-byte seeding** — disc creatures now
+carry their real resists into combat. The eleven resistance bytes seed
+`RESIST* 14–24` in GetActorBG order (`CREImporter.cpp:1311–1321`), and
+two format laws came out of the dig: the saves/resists/luck block decodes
+**signed** (GemRB reads `ieByteSigned` — IESDP's unsigned `0-100` labels
+lose the parity contest; a −50 resist _raises_ damage, and reading the
+byte unsigned silently zeroed it through the buggy-data guard), and the
+import path **bypasses `ClampStat`** (the importer writes straight into
+`BaseStats`; `SetBase` clamps `Actor.cpp:2563`) — hence the new
+`StatTable.seedBase` raw import write. Real-disc assertions: Fire Mephit
+125 fire/magic-fire, Steam Mephit 100/100. Tests: +3 (+1 core signed
+CRE byte round-trip, +2 `seedBase`/clamp laws; the disc seeding assertion
+rides the existing AR0601 boot test). (Next in this
+vein: the CRE save bytes are decoded signed but still have no stat slot —
+save-vs-* seeding is the nearest follow-up, then op 56 poison resist.)
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero

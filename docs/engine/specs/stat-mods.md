@@ -270,6 +270,25 @@ animation id with a walk-frame-count fallback, `Actor.cpp:403–427`); until
 2da wiring (phase 6) we seed the documented fallback 9, matching
 `Movable.speed()`'s existing `?? 9` law.
 
+The eleven **resistance bytes** (actor block `0x59–0x63`, right after the
+five save bytes at `0x54–0x58`) seed `RESISTFIRE 14 … RESISTMISSILE 24`
+(`ie_stats.h:234–244`) in the GetActorBG order fire, cold, electric, acid,
+magic, magicfire, magiccold, slashing, crushing, piercing, missile
+(`CREImporter.cpp:1311–1321`), so `damageActor`'s `HandleDamageTypeMods`
+sees real creature numbers. **The whole saves+resists+luck block is read
+`ieByteSigned` upstream** (`:1306–1331`) — negative values are real (a
+0xCE byte is −50), and the import writes straight into `BaseStats`
+**bypassing `ClampStat`**: raw negative bytes stay signed (uint32 wrap +
+the `| 0` read law, deviation 1), where a `SetBase` runtime write would
+pass through `ClampStat` (`Actor.cpp:2563`; its signed bypass `:2517`
+keeps negatives from being maximized either way). Seeding therefore uses
+`StatTable.seedBase`, the import-time raw write that also mirrors
+upstream's `Modified` sync (normally done by the first `resetStats` pass,
+`Actor.cpp:2890+` — we seed both arrays so combat before the first tick
+already sees the values). Ground truth on the BG2 demo disc (AR0601):
+Fire Mephit carries fire 125 + magic-fire 125, Steam Mephit 100/100,
+Air/Mist/Smoke all zero — asserted in `area-boot-real-disc.test.js`.
+
 ## Deviations summary (this round)
 
 1. Haste↔Slow mutual removal by **opcode**, not by the other spell's ResRef
@@ -301,3 +320,9 @@ Resistances round (ops 27–31/84–89 + `dmginfo.2da` reduction):
 9. The buggy-data guard is reachable only via raw stat arrays; `SetStat`
    clamping (`:2524–2543`) prevents out-of-range live values, so the guard
    only matters for legacy save data — tests inject it via `prevStats`.
+10. CRE seeding round: the saves/resists/luck block decodes **signed**,
+    following GemRB's `ieByteSigned` reads (`CREImporter.cpp:1306–1331`)
+    over IESDP's unsigned `0-100` column labels (`cre_v1.tables.txt`) —
+    parity law: upstream code governs the format docs. `seedBase` exists
+    because the import path bypasses `ClampStat` upstream; it is not a
+    general "unclamped setBase".

@@ -280,6 +280,22 @@ test("V1 effects (totSceff=0, 48 B entries) round-trip", () => {
 	assertIdentical(serializeCre(cre), src);
 });
 
+test("saves, resistances and luck decode signed — negative bytes survive", () => {
+	// GemRB reads this whole block ieByteSigned (CREImporter.cpp:1306–1331);
+	// shipped creatures carry negative saves/resists (a 0xCE byte is −50,
+	// and damageActor's resistance guard must see the sign).
+	const src = Uint8Array.from(syntheticCre());
+	src[0x54] = 0xf6; // save vs death −10
+	src[0x59] = 0xce; // resist fire −50
+	src[0x6d] = 0xf0; // luck −16
+	const cre = parseCre({ name: "signed.cre", bytes: src });
+	assert.equal(cre.saves[0], -10);
+	assert.equal(cre.resistances[0], -50);
+	assert.equal(cre.skills[9], -16);
+	// re-encode writes the same bytes (writer i8 wraps like upstream)
+	assertIdentical(serializeCre(cre), src);
+});
+
 test("fixed-block fields decode with correct semantics", () => {
 	const nameBytes = [..."BELHIF"].map((c) => c.charCodeAt(0));
 	const rawName = Uint8Array.from([...nameBytes, 0, ...new Array(24).fill(0xde), 0]);

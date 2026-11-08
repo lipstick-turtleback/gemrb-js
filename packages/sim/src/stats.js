@@ -484,6 +484,24 @@ export class StatTable {
 		return this.setStat(stat, v + diff, 1);
 	}
 
+	/**
+	 * Import-time raw seeding — NOT the runtime SetBaseStat. The CRE
+	 * importer writes straight into BaseStats via
+	 * `ReadScalar<stat_t, ieByteSigned>` (CREImporter.cpp:1306–1321) —
+	 * ClampStat is never consulted on the data path, so signed bytes
+	 * land uint32-wrapped (−50 → 0xFFFFFFCE, read back signed by every
+	 * `| 0` consumer) even beyond the slot's maximum. Modified is
+	 * seeded too so values are visible before the first tick's
+	 * resetStats() (upstream syncs Modified at InitStatsOnLoad /
+	 * ResetStats time — Actor.cpp:2890+).
+	 */
+	seedBase(stat, value) {
+		if (stat >= MAX_STATS) return false;
+		this.base[stat] = value | 0;
+		this.modified[stat] = value | 0;
+		return true;
+	}
+
 	/** SetBaseBit, Actor.cpp:2587+: OR/clear one bit of BaseStats, refresh Modified. */
 	setBaseBit(stat, bit, setreset) {
 		const old = this.getBase(stat);

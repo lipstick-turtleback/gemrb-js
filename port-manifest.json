@@ -132,8 +132,12 @@
 			"source": "core/Scriptable/Actor.cpp:2669\u20132699 (ResetStats), 3404\u20133512 (NewStat/NewBase), Actor.h:62\u201373 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
 			"target": "packages/sim/src/stats.js",
 			"status": "ported",
-			"notes": "StatTable wired: map tick bracket resetStats\u2192refresh\u2192endPass (map.js), CRE BaseStats + MOVEMENTRATE=9 seeding (area-boot.js), consumed by Movable.speed(); moverate.2da fallback table deferred \u2014 specs/stat-mods.md",
-			"tests": ["packages/sim/test/stat-mods.test.js"]
+			"notes": "StatTable wired: map tick bracket resetStats\u2192refresh\u2192endPass (map.js), CRE BaseStats + MOVEMENTRATE=9 seeding + RESIST* seeding (area-boot.js), seedBase = raw import write bypassing ClampStat (deviation, specs/stat-mods.md 10), consumed by Movable.speed() + damageActor resistances; moverate.2da fallback table deferred \u2014 specs/stat-mods.md",
+			"tests": [
+				"packages/sim/test/stat-mods.test.js",
+				"packages/sim/test/damage-resistance.test.js",
+				"packages/sim/test/area-boot-real-disc.test.js"
+			]
 		},
 		{
 			"source": "FXOpcodes.cpp:1410 (Damage), 1547\u20131589 (Haste), 2105\u20132125 (resistances), 2247\u20132270 (Slow), 2340\u20132368 (*Modifier), 2551\u20132579 (ToHitModifier) + CombatInfo.cpp:278\u2013295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127\u20131260 (ApplyEffect first-apply gates) + Actor.cpp:4401\u20134586 (Actor::Damage: LastHitter gate :4412, HP write :4528, zero-exit :4586)",
@@ -251,6 +255,17 @@
 			"status": "ported-partial",
 			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
 			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) \u2014 engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
+		},
+		{
+			"source": "plugins/CREImporter/CREImporter.cpp:1306\u20131331 (GetActorBG: saves+resistances+luck read ieByteSigned) + Actor.cpp:2505\u20132520 (ClampStat signed bypass), 2563 (SetBase clamps), importer writes BaseStats raw",
+			"target": "packages/core/src/formats/cre.js (signed saves/resistances/luck decode + encode) + packages/core/src/binary/writer.js (i8) + packages/sim/src/stats.js (seedBase) + packages/sim/src/area-boot.js (RESIST 14\u201324 seeding, GetActorBG order)",
+			"status": "ported",
+			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0\u2013100 \u2014 GemRB signed reads govern (specs/stat-mods.md 10). CRE saves decoded but not yet slotted.",
+			"tests": [
+				"packages/core/test/cre.test.js",
+				"packages/sim/test/damage-resistance.test.js",
+				"packages/sim/test/area-boot-real-disc.test.js"
+			]
 		}
 	]
 }
