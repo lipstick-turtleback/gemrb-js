@@ -220,6 +220,16 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// so the CRE value is authoritative. Hosts read it for sprites;
 			// simulation logic does not.
 			actor.animId = cre.animId;
+			// CRE body colors (7 bytes at 0x2c8, cre.js:358) — GemRB keeps
+			// them in BaseStats[IE_COLORS+i] (CREImporter.cpp:849-857) and
+			// CharAnimations turns them into the paperdoll palette for
+			// avatars rows with PALETTE column "0" (SetupPaperdollColours,
+			// CharAnimations.cpp:2930; slot meanings per docs/en/Engine/
+			// Charcolors.txt). Model data; only the view consumes it today.
+			// Deviation: GemRB's randcolr.2da randomization (SetupColor,
+			// CREImporter.cpp:761) is a pass-through — the table is optional
+			// and the BG2 demo install does not ship it.
+			actor.colors = cre.colors;
 		}
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.

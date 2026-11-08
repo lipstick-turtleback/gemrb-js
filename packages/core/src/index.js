@@ -64,6 +64,7 @@ export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js"
 export { Mos, parseMos } from "./formats/mos.js";
 export { GamePalette, parsePal } from "./formats/pal.js";
 export { applyPalette, Palette } from "./formats/palette.js";
+export { palettesFromImageRows, setupPaperdollPalette } from "./formats/paperdoll.js";
 export { encodePng } from "./formats/png.js";
 export {
 	PAF_FLAGS,

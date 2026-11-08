@@ -44,6 +44,7 @@ import {
 import {
 	advanceAnimation,
 	bodyLayout,
+	bodyPaletteFor,
 	createAnimation,
 	cycleForStance,
 	resolveActorBody,
@@ -877,6 +878,10 @@ async function loadActorSprite(actor) {
 		bam: null,
 		layout: null,
 		row: body.row ?? null,
+		// Body palette for decodeFrame (SetupColors, CharAnimations.cpp:496–553):
+		// null → embedded BAM palette (PALETTE "1"), Palette → paperdoll
+		// (PALETTE "0", the BG2 creature case — rainbow fix).
+		palette: await bodyPaletteFor(game.scheduler, body.row, actor.colors),
 		bams: new Map(),
 		loadingBams: new Map(),
 		anims: {},
@@ -965,7 +970,12 @@ function decodeCycleFrames(entry, resolved) {
 		const out = [];
 		for (let i = 0; i < resolved.cycle.framesCount; i++) {
 			try {
-				const f = resolved.bam.decodeFrame(resolved.cycle.firstFrame + i); // embedded V1 palette
+				// Paperdoll palette for PALETTE "0" bodies, else the BAM's own
+				// V1 palette (entry.palette, SetupColors CharAnimations.cpp:496–553).
+				const f = resolved.bam.decodeFrame(
+					resolved.cycle.firstFrame + i,
+					entry.palette ?? undefined,
+				);
 				if (f.w < 5 || f.h < 5) continue; // placeholder slot
 				const image = await createImageBitmap(
 					new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h),

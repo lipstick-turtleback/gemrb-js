@@ -6,11 +6,17 @@
 // sprites.js says they should be drawn.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { createGameSources, mainLogger, parseBam, TYPE_BY_EXT } from "@grb/core";
+import {
+	createGameSources,
+	mainLogger,
+	parseBam,
+	setupPaperdollPalette,
+	TYPE_BY_EXT,
+} from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 
-import { bodyLayout, foldOrientation } from "./sprites.js";
+import { avatarRows, bodyLayout, foldOrientation, palettes16 } from "./sprites.js";
 
 const params = new URLSearchParams(location.search);
 const GAME = params.get("game") ?? "/game";
@@ -81,9 +87,9 @@ async function listCreatures(key) {
 }
 
 /** Decode one frame to an ImageBitmap; null for placeholder/corrupt slots. */
-async function realFrame(bam, index) {
+async function realFrame(bam, index, palette) {
 	try {
-		const f = await bam.decodeFrame(index);
+		const f = await bam.decodeFrame(index, palette ?? undefined);
 		if (f.w < 5 || f.h < 5) return null; // 1×1 placeholder slot
 		const image = await createImageBitmap(new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h));
 		return { image, w: f.w, h: f.h };
@@ -118,6 +124,22 @@ async function drawCreature(scheduler, resRef) {
 	if (!bytes) throw new Error("BAM not in install");
 	const bam = await parseBam({ name: resRef, bytes }, { compression: webCompression });
 	const layout = bodyLayout(bam.cycles.length);
+	// Body-palette law (SetupColors, CharAnimations.cpp:496–553 — see the
+	// comment above bodyPaletteFor in sprites.js): sheets of PALETTE "0"
+	// avatars decode with the paperdoll palette. The harness has no actor,
+	// so CRE colors default to 0 — GemRB's own default for tableless colors.
+	let palette = null;
+	const rows = await avatarRows(scheduler);
+	const row = rows.find((r) => r.prefixes[0] === resRef.slice(0, 5));
+	if (row && row.paletteType !== "1") {
+		const p16 = await palettes16(scheduler);
+		if (p16)
+			palette = setupPaperdollPalette({
+				colors: [0, 0, 0, 0, 0, 0, 0],
+				palettes16: p16,
+				type: 0,
+			});
+	}
 	const cell = { w: 0, h: 0 };
 	// Measure pass: decode the first frame each block×facing draws (same
 	// block*orientations + fold(Orient) index sprites.js uses), find max size.
@@ -129,7 +151,7 @@ async function drawCreature(scheduler, resRef) {
 				firstFrames.push(null);
 				continue;
 			}
-			const fr = await realFrame(bam, c.firstFrame);
+			const fr = await realFrame(bam, c.firstFrame, palette);
 			firstFrames.push(fr);
 			if (fr) {
 				cell.w = Math.max(cell.w, fr.w);

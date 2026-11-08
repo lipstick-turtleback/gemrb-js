@@ -95,6 +95,13 @@
 			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
 		},
 		{
+			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
+			"target": "packages/core/src/formats/paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
+			"status": "ported-partial",
+			"tests": ["packages/core/test/paperdoll.test.js", "apps/web/sprites.test.js"],
+			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
+		},
+		{
 			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393–401 (source priority bottom)",
 			"target": "packages/core/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/core/src/resources/unhardcoded-source.js (StaticSource)",
 			"status": "ported",

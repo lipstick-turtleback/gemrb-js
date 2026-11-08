@@ -17,7 +17,14 @@
 // This module stays browser-free so its resolution logic is unit-testable;
 // frame rasterisation into canvases happens in main.js.
 
-import { avatarTablesFromUnhardcoded, findAvatarRow, TYPE_BY_EXT } from "@grb/core";
+import {
+	avatarTablesFromUnhardcoded,
+	decodeBmp,
+	findAvatarRow,
+	palettesFromImageRows,
+	setupPaperdollPalette,
+	TYPE_BY_EXT,
+} from "@grb/core";
 
 /** @typedef {import("@grb/core").AvatarRow} AvatarRow */
 
@@ -355,4 +362,63 @@ export function cycleForStance(bam, stance, facing, layout) {
 		}
 	}
 	return null;
+}
+
+/**
+ * Body palette law (CharAnimations.cpp:496–553, SetupColors): the avatars
+ * row's PALETTE column decides where a body's 256-color palette comes from.
+ *  - "1"  → keep the palette embedded in the BAM file (what GemRB does for
+ *    MGLC golems, MIMP imps, MDKN cambions; our decodeFrame default).
+ *  - "0"/"" (BG2 creatures: CHMB1 thieves, CDMB1/MDGU1 duergar) → the palette
+ *    is *replaced* with SetupPaperdollColours(Colors, MAIN) built from the
+ *    actor's 7 CRE color bytes and the "palettes16" gradient table.
+ *  - other values → GemRB loads a special `{Base}_{PAL}.pal` file
+ *    (:528–547); those files are absent from the demo data, so we keep the
+ *    embedded palette (deviation — census shows the demo only uses 0/1).
+ */
+
+/** palettes16 cache per scheduler, same lifetime as avatarRowsCache. */
+const palettes16Cache = new WeakMap();
+
+/**
+ * GemRB `LoadPalette<16>(Palette16, palettes16)` (Interface.cpp:537), where
+ * the resref comes from the game ini `[resources] Palette16` — `MPALETTE`
+ * for BG2 (unhardcoded/bg2ee/gemrb.ini:56). Deviation: we hardcode that one
+ * ini key instead of parsing the full game ini; the BG2 demo install ships
+ * mpalette.bmp (12×120 24bpp → 120 gradients). Null result is cached too
+ * (missing table → callers keep embedded palettes).
+ * @param {{ getBytes(resRef: string, type: number): Promise<Uint8Array | null> }} scheduler
+ * @returns {Promise<import("@grb/core").Palette[] | null>}
+ */
+export async function palettes16(scheduler) {
+	if (!palettes16Cache.has(scheduler)) {
+		palettes16Cache.set(
+			scheduler,
+			(async () => {
+				try {
+					const bytes = await scheduler.getBytes("mpalette", TYPE_BY_EXT.bmp);
+					if (!bytes) return null;
+					return palettesFromImageRows(decodeBmp({ name: "mpalette", bytes }));
+				} catch {
+					return null;
+				}
+			})(),
+		);
+	}
+	return palettes16Cache.get(scheduler);
+}
+
+/**
+ * The body palette to decode an actor's frames with, or null to use the
+ * embedded one (PALETTE "1" rows / palette-table-less installs).
+ * @param {{ getBytes(resRef: string, type: number): Promise<Uint8Array | null> }} scheduler
+ * @param {AvatarRow | null | undefined} row The actor's avatar row.
+ * @param {ArrayLike<number> | null | undefined} colors Actor body colors (actor.colors).
+ * @returns {Promise<import("@grb/core").Palette | null>}
+ */
+export async function bodyPaletteFor(scheduler, row, colors) {
+	if (!row || row.paletteType === "1") return null;
+	const pal16 = await palettes16(scheduler);
+	if (!pal16) return null;
+	return setupPaperdollPalette({ colors: colors ?? [], palettes16: pal16, type: 0 });
 }

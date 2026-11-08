@@ -29,17 +29,18 @@ specification. This README tracks what is actually built.
 
 ## Status
 
-| Milestone | Area                                                                                                     | Status      |
-| --------- | -------------------------------------------------------------------------------------------------------- | ----------- |
-| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                      | done        |
-| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                           | done        |
-| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells              | in progress |
-| M4        | Dialog sessions + quest journal (engine-side)                                                            | done (core) |
-| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                    | in progress |
-| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats)              | in progress |
-| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)  | in progress |
-| M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art | done        |
-| —         | Saves/loads, containers/inventory                                                                        | not started |
+| Milestone | Area                                                                                                              | Status      |
+| --------- | ----------------------------------------------------------------------------------------------------------------- | ----------- |
+| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                               | done        |
+| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                                    | done        |
+| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells                       | in progress |
+| M4        | Dialog sessions + quest journal (engine-side)                                                                     | done (core) |
+| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                             | in progress |
+| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats)                       | in progress |
+| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)           | in progress |
+| M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art          | done        |
+| M2        | Paperdoll palettes: `USE_PALETTE=0` bodies rebuilt from CRE colors via `mpalette.bmp` (no more rainbow humanoids) | done        |
+| —         | Saves/loads, containers/inventory                                                                                 | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal
 window, and world-space speech bubbles all live in `apps/web/ui/` under a

@@ -5,9 +5,11 @@ How a creature's CRE `AnimID` selects a body animation file and cycle: the
 `AddLR3Suffix` / `AddMHRSuffix`), and where the table data comes from. Dug
 from `_blobs_/gemrb-master` on 2026-11-08 while fixing "lesser clay golems
 render rainbow / Cambion & Shadow Thieves render as dots" (cite paths
-relative to its `gemrb/` dir; port: `packages/core/src/avatars.js`, host
-ladder: `apps/web/sprites.js`, multi-BAM rendering: `apps/web/main.js`;
-tests: `packages/core/test/avatars.test.js`, `apps/web/sprites.test.js`).
+relative to its `gemrb/` dir; port: `packages/core/src/avatars.js` +
+`packages/core/src/formats/paperdoll.js`, host ladder:
+`apps/web/sprites.js`, multi-BAM rendering: `apps/web/main.js`; tests:
+`packages/core/test/avatars.test.js`, `packages/core/test/paperdoll.test.js`,
+`apps/web/sprites.test.js`).
 This **supersedes** the structural `bodyLayout` inference called for in
 [actor-animations.md](actor-animations.md) §"Animation type" — the
 `GetAnimType`-equivalent lookup has now landed; `bodyLayout` remains only as
@@ -177,6 +179,72 @@ during the port; revisit per-type as equipment/paperdoll work lands).
   waiting for the second call.
 - Debug log (used by e2e): `… → RES (N cycles; avatars TYPE → READY s c …)`.
 
+## Body palette law (`USE_PALETTE` column, `SetupColors`)
+
+The avatar row's col 6 (`USE_PALETTE`) decides how the body BAM's palette is
+chosen (`SetupColors(type)`, `CharAnimations.cpp:496–553`):
+
+- **`"1"`** → keep the embedded BAM palette (`:508–517`). Correct for the
+  monster families (`MGLC`/`MIMP`/`MDKN` …) — their art ships with its own
+  colors.
+- **any other non-`"0"`** → GemRB loads a special gradient palette file
+  `"{Base4}_{pal2}"` (`:518–548`). **Not ported** — the BG2 demo census
+  contains only `0` and `1` for visible creatures, so this branch is
+  unreachable there (deviation).
+- **`"0"`** (humanoid paperdolls: `CHMB1`, `CDMB1`, `MDGU1` …) → the embedded
+  palette is **replaced**: `*pal = SetupPaperdollColours(Colors, UnderType
+  (type))` (`:551`). Ignoring this is exactly why Shadow Thieves and duergars
+  rendered as rainbow garbage: their embedded palette is dummy gradient bytes
+  meant to be overwritten.
+
+`SetupPaperdollColours` (`:2930–2986`) rebuilds a 256-entry palette from the
+CRE per-slot color indices (`Colors`, see below):
+
+- shift `s = Clamp(8 * type, 0, 31)`; every entry is `palette >> s` — a
+  per-actor brightness/dark-skin multiplier (BG2 uses `type` 0; the demo has
+  no nonzero paperdoll types).
+- buffer starts 256× transparent black. Seven groups — `METAL 0`, `MINOR 1`,
+  `MAJOR 2`, `SKIN 3`, `LEATHER 4`, `ARMOR 5`, `HAIR 6` — take
+  `pal16 = GetPalette16(Colors[idx] >> s)` and copy its first **12** colors
+  to `0x04 + idx*12`. `GetPalette16` (`Interface.h:400`) = gradient-table row
+  index, out-of-range clamps to row 0.
+- then fixed 8-entry patch blocks: `0x58←0x11`, `0x60←0x1d`, `0x68←0x11`,
+  `0x70←0x05`, `0x78←0x35`, `0x80←0x35`, `0x88←0x11`; the **first** leather
+  loop `for (i = 0x90; i < 0xa8; i += 8) ← 0x35` (note the gap at `0xa8..0xaf`
+  that stays default); `0xb0←0x29`; the **second** loop
+  `for (i = 0xb8; i < 0xff; i += 8) ← 0x35`.
+- finally `buffer[1] = (0,0,0,255)` — the shadow slot, opaque black; entry 0
+  stays the transparent color key.
+
+The gradient table is `mpalette.bmp` (`[resources] Palette16 = MPALETTE`,
+vendored `packages/core/src/data/unhardcoded/bg2ee/gemrb.ini:56`), loaded by
+`LoadPalette<16>`-style code (`Interface.h:643–662`): one palette per **BMP
+row**, clipped to `size` entries — the file is 12×120 @24bpp → 120 gradients
+× 12 colors. Row order is a direct top-down mapping, **no flip** (empirically
+confirmed: row 0 = dark reds, which is what makes the Shadow Thief render
+correctly). `decodeBmp` already yields top-left-origin RGBA.
+
+CRE colors: four palettes (body/weapon/shield/helmet) × seven slots; BG2 CREs
+store the **body** palette as 7 bytes at `0x2C8` (`CREImporter.cpp:849–858`;
+our `cre.js` parses exactly that). `SetupColor`'s `randcolr.2da`
+randomization (`:761–798`) is a **pass-through** — the table is absent from
+the demo install, so colors arrive verbatim (documented deviation; same in
+GemRB with this install).
+
+Port: `packages/core/src/formats/paperdoll.js` (`palettesFromImageRows`,
+`setupPaperdollPalette` — pure core, no I/O); host glue `apps/web/sprites.js`
+`palettes16()` (fetches+decodes `mpalette.bmp` through the scheduler, cached
+per scheduler; null on miss → embedded palette, a deviation from GemRB's UB)
+and `bodyPaletteFor()` (null = keep embedded; otherwise the override passed to
+`Bam.decodeFrame`); sim carries the data (`actor.colors` seeded in
+`packages/sim/src/area-boot.js`). Deviations: `MaybeUpdateMainPalette`'s
+reseed (`:281–292`) skipped; PC actors have no GAM colors → all-zero defaults
+(matching GemRB's zero-initialized `Colors`). Tests:
+`packages/core/test/paperdoll.test.js` (golden buffer incl. the `0xa8` gap)
+and the `bodyPaletteFor` case in `apps/web/sprites.test.js`; visually verified
+on AR0602 (Shadow Thief `CHMB1` + duergars render paperdoll colors instead of
+rainbow).
+
 ## Verified probes (BG2 demo, 2026-11-08)
 
 animID → row/prefix → law. AR0601: 9 mephits 0x7f03 → `MIMP` (VHR2).
@@ -185,9 +253,13 @@ AR0602 (28 non-PC actors, all resolve; e2e asserts the count): 0x7f07 →
 0x2300 → `MDKN` (LR; READY@o10 → `MDKNG1E`:21, WALK@o10 → `MDKNG1E`:5),
 0x2000 → `MSIR` ×3 (LR), 0x6405 → `MDGU1` (MHR; the duergar mage Rielev
 faces > 9 → READY from `MDGU1G1E` — this is the actor that exposed the
-in-flight-load race above), 0x6403 → `MSKL1` (MHR), 0x6102 → `CDMB1` ×5 +
-0x5202 → `CDMW1` (duergars, CODE_MIRROR), 0x6300 → `CHMB1` ×6 (shadow
-thieves, CODE_MIRROR). AR0603: 0x6300 → `CHMB1` (Shadow Thief/Assassin),
+in-flight-load race above; note the whole `MDGU1*` family ships as 2×2
+placeholder frames in the demo install — `MDGU1G1` is 180/180 2×2,
+`MDGU1G11`/`G11E` missing — so even upstream GemRB draws a 2×2 blank there;
+Rielev's dot is a demo-data limitation, not a port defect, while the law
+itself resolves and is exercised), 0x6403 → `MSKL1` (MHR), 0x6102 →
+`CDMB1` ×5 + 0x5202 → `CDMW1` (duergars, CODE_MIRROR), 0x6300 → `CHMB1` ×6
+(shadow thieves, CODE_MIRROR). AR0603: 0x6300 → `CHMB1` (Shadow Thief/Assassin),
 0x7f22 → `MVAF` (LR3; READY@o0 → `MVAFG1`:8, WALK@o0 → `MVAFG1`:16 —
 Ulvaryl), 0x6102/0x5102 → `CDMB1`, 0x6210 → `CHFW1`, 0xc800 → type 18
 (fallback path). Law vectors encoded as tests in

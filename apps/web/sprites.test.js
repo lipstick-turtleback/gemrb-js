@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
 	advanceAnimation,
 	bodyLayout,
+	bodyPaletteFor,
 	createAnimation,
 	cycleForStance,
 	foldOrientation,
@@ -324,4 +325,57 @@ test("cycleForStance: dead/empty cycles fall back to a block with art", () => {
 			ph.frames[ph.cycles[c].firstFrame + i] = { w: 1, h: 1 };
 	assert.equal(cycleForStance(ph, STANCE.WALK, 0).block, 0);
 	assert.equal(cycleForStance({ frames: [], cycles: [] }, STANCE.READY, 0), null);
+});
+
+/** Minimal 24bpp BI_RGB BMP (bottom-up rows) for the mpalette fetch test. */
+function bmp24(rows) {
+	const h = rows.length;
+	const w = rows[0].length;
+	const stride = (w * 3 + 3) & ~3;
+	const size = 54 + stride * h;
+	const bytes = new Uint8Array(size);
+	const dv = new DataView(bytes.buffer);
+	bytes[0] = 0x42;
+	bytes[1] = 0x4d; // "BM"
+	dv.setUint32(2, size, true);
+	dv.setUint32(10, 54, true);
+	dv.setUint32(14, 40, true); // BITMAPINFOHEADER
+	dv.setInt32(18, w, true);
+	dv.setInt32(22, h, true); // positive → bottom-up rows
+	dv.setUint16(26, 1, true);
+	dv.setUint16(28, 24, true);
+	dv.setUint32(30, 0, true); // BI_RGB
+	for (let y = 0; y < h; y++) {
+		for (let x = 0; x < w; x++) {
+			const v = rows[y][x];
+			const o = 54 + (h - 1 - y) * stride + x * 3;
+			bytes[o] = v;
+			bytes[o + 1] = v;
+			bytes[o + 2] = v; // BGR
+		}
+	}
+	return bytes;
+}
+
+test("bodyPaletteFor: PALETTE 0 bodies get the paperdoll palette (CharAnimations.cpp:549–551)", async () => {
+	// 16-wide BMP → two gradient rows like a miniature MPALETTE.BMP.
+	const sched = schedulerWith({
+		MPALETTE: bmp24([
+			[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+			[16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+		]),
+	});
+	const row = { paletteType: "0" };
+	const pal = await bodyPaletteFor(sched, row, [0, 1, 0, 0, 0, 0, 0]);
+	assert.ok(pal, "PALETTE 0 body must get a paperdoll palette");
+	assert.deepEqual(pal.get(0), [0, 0, 0, 0]); // color key stays transparent
+	assert.deepEqual(pal.get(1), [0, 0, 0, 255]); // shadow slot opaque black
+	assert.deepEqual(pal.get(0x04), [0, 0, 0, 255]); // metal←colors[0]=0 row0 entry0
+	assert.deepEqual(pal.get(0x10), [16, 16, 16, 255]); // minor←colors[1]=1 row1 entry0
+	// PALETTE "1" rows keep the embedded BAM palette → null override (:508–517).
+	assert.equal(await bodyPaletteFor(sched, { paletteType: "1" }, [0, 0, 0, 0, 0, 0, 0]), null);
+	// Missing gradient table → null (embedded fallback, documented deviation).
+	assert.equal(await bodyPaletteFor(schedulerWith({}), row, [0, 0, 0, 0, 0, 0, 0]), null);
+	// No avatar row at all (AM fallback path) → embedded.
+	assert.equal(await bodyPaletteFor(sched, null, [0, 0, 0, 0, 0, 0, 0]), null);
 });

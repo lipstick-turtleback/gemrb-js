@@ -138,6 +138,24 @@ retry so orient > 9 actors (READY in the `E` half-circle files, e.g. Rielev
 resolves through the law; the e2e asserts it. Law + probes in
 [`specs/avatar-animation.md`](./specs/avatar-animation.md).
 
+Landed (round 23): the **paperdoll palette** law. `USE_PALETTE = "0"` bodies
+(Shadow Thieves `CHMB1`, duergars `CDMB1`/`CDMW1`, mages `MDGU1` — the second
+family of "rainbow" reports) never use their embedded palette: `SetupColors`
+(`CharAnimations.cpp:496–553`) replaces it with `SetupPaperdollColours`
+(`:2930–2986`) rebuilt from the CRE's seven body color indices. Core port:
+`packages/core/src/formats/paperdoll.js` (`palettesFromImageRows` =
+`LoadPalette`-style row-per-gradient from `mpalette.bmp`, `Interface.h:643–
+662`; `setupPaperdollPalette` = the 256-entry rebuild incl. the fixed patch
+blocks and the `0xa8` gap). Host glue `palettes16()`/`bodyPaletteFor()` in
+`apps/web/sprites.js` hands the result to `Bam.decodeFrame` as a palette
+override (also used by `anim-harness.js`); `actor.colors` (7 bytes at CRE
+`0x2C8`, `CREImporter.cpp:849–858`) is seeded in `area-boot.js`. Deviations:
+the `{Base4}_{pal2}` special-palette branch unported (demo census uses only
+0/1), `MaybeUpdateMainPalette` reseed and `randcolr.2da` `SetupColor`
+skipped, missing `mpalette.bmp` → embedded palette kept. Law, BMP row-order
+finding and census in [`specs/avatar-animation.md`](./specs/avatar-animation.md);
+golden-buffer tests in `packages/core/test/paperdoll.test.js`.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

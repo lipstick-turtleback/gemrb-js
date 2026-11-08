@@ -8,6 +8,46 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — PALETTE=0 bodies rebuild a paperdoll palette (root cause #2 of the "rainbow" reports)
+
+With the avatar table law in place, Shadow Thieves (`CHMB1`), duergars
+(`CDMB1`/`CDMW1`) and the mage `MDGU1` were still rainbow on AR0602. Dig:
+their avatar rows carry `USE_PALETTE = "0"`, and `SetupColors`
+(`CharAnimations.cpp:496–553`) then **replaces** the embedded BAM palette with
+`SetupPaperdollColours(Colors, type)` (`:551`, full law in
+[`specs/avatar-animation.md`](specs/avatar-animation.md)). Those embedded
+palettes are dummy gradient bytes by design — decoding with them is the
+rainbow. Decisions:
+
+- **Rebuild in pure core, fetch in the host.** `packages/core/src/formats/
+  paperdoll.js` (`palettesFromImageRows` + `setupPaperdollPalette`) has no
+  I/O; `apps/web/sprites.js` resolves `mpalette.bmp` through the scheduler
+  (`palettes16()`, cached per scheduler) and hands the result to
+  `Bam.decodeFrame` as a palette override (`bodyPaletteFor`). Keeps rule 4
+  and lets Node/headless hosts reuse the same core math.
+- **Gradient table = `mpalette.bmp` via `decodeBmp`, one palette per BMP row**
+  (clipped to 12 entries, `Interface.h:643–662`); the ini key `Palette16` is
+  read from the vendored `bg2ee/gemrb.ini` by convention and hardcoded in the
+  host fetch (deviation). Row order is a **direct top-down mapping, no flip** —
+  settled empirically against the Shadow Thief's colors.
+- **Non-`"0"`/non-`"1"` palette types are not ported** (GemRB's
+  `"{Base4}_{pal2}"` special file, `:518–548`): the demo census only uses 0/1
+  (deviation, unreachable there). Missing `mpalette.bmp` → `null` → keep the
+  embedded palette (deviation from GemRB's UB).
+- **CRE colors ride the sim actor.** `cre.colors` (7 body-palette bytes at
+  `0x2C8`, `CREImporter.cpp:849–858`) is seeded onto `actor.colors` in
+  `packages/sim/src/area-boot.js`; the `randcolr.2da` `SetupColor`
+  randomization is a pass-through because the table is absent from the demo
+  (same observable behavior as upstream on this install). PCs have no GAM
+  colors → zero defaults, matching GemRB's zero-initialized `Colors`.
+- `MaybeUpdateMainPalette`'s periodic reseed (`:281–292`) is skipped (deviation:
+  nothing in grb-js mutates `Colors` at runtime yet).
+
+Tests: `packages/core/test/paperdoll.test.js` (golden 256-entry buffer incl.
+the `0xa8..0xaf` gap the first leather loop leaves) + `bodyPaletteFor` in
+`apps/web/sprites.test.js`. Visually verified on AR0602: Shadow Thief and
+duergars render in paperdoll colors.
+
 ## 2026-11-08 — Vendored `unhardcoded/` tables + the real avatar law replace the demo-prefix ladder
 
 The viewer picked body animations from a hand-written per-area prefix map
