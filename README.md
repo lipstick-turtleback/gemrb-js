@@ -84,7 +84,8 @@ ONE_FILE block law (`CharAnimations.cpp:1242/:1281`) and layout ladder
 law does not cover yet; standing creatures gliding on walk art is GemRB law
 (READY/WALK share a block). A background-free creature sheet harness
 (`apps/web/anim-harness.html`, e2e-tested; `?creatures=ALL` sweeps the whole
-bundle) proves every block × orientation decodes real art. The full law is in
+bundle; the header's **harness…** button opens it against the same install)
+proves every block × orientation decodes real art. The full law is in
 [`docs/engine/specs/actor-animations.md`](docs/engine/specs/actor-animations.md).
 
 See [`docs/engine/decisions.md`](docs/engine/decisions.md) for the dated log

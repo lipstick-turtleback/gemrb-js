@@ -149,6 +149,15 @@ globalThis.grbLogger = mainLogger;
 	});
 }
 
+// #harness: open the creature/animation inspection page (apps/web/
+// anim-harness.html) in a new tab. All query params are forwarded — the
+// harness reads `game`, `scale`, `creatures=ALL` and ignores the rest, so a
+// dev-mounted viewer opens a harness against the same install.
+el("harness").addEventListener("click", () => {
+	const q = new URLSearchParams(location.search).toString();
+	window.open(`./anim-harness.html${q ? `?${q}` : ""}`, "_blank");
+});
+
 function status(msg, isError = false) {
 	statusEl.textContent = msg;
 	statusEl.classList.toggle("error", isError);
