@@ -29,27 +29,46 @@ specification. This README tracks what is actually built.
 
 ## Status
 
-| Milestone | Area                                                                                                                                                                                                   | Status      |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                                                                                                                    | done        |
-| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                                                                                                                         | done        |
-| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells                                                                                                            | in progress |
-| M4        | Dialog sessions + quest journal (engine-side)                                                                                                                                                          | done (core) |
-| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                                                                                                                  | in progress |
-| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law; stat-mods live (haste/slow, main-ability modifiers, MOVEMENTRATE → walk speed)                                                      | in progress |
-| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)                                                                                                | in progress |
-| M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art                                                                                               | done        |
-| M2        | Paperdoll palettes: `USE_PALETTE=0` bodies rebuilt from CRE colors via `mpalette.bmp` (no more rainbow humanoids)                                                                                      | done        |
-| M2        | Creature inspector: `i`/shift-click/right-click `#inspect` window — parsed CRE + live sim state (APR law, IDS names, inventory, scripts, FX queue)                                                     | done        |
-| M2        | Script harness: `scripts…` page — decodes every BCS an area references, resolves TRIGGER/ACTION ids, tallies unresolved                                                                                | done        |
-| M2        | Dialog harness: `dialogs…` page — decodes every DLG an area references (or any resref), resolves TLK text, decodes transition flags                                                                    | done        |
-| M1        | Transparent XOR resource encryption (`0xFFFF` + GemRB key, `encr.js`) + GemRB unit-test oracle fixtures for 2DA/IDS parsers                                                                            | done        |
-| M3        | Ground containers: ARE CONTAINER blocks mounted, ITEM contents + random-treasure resolution, `TileMap` pick law (`specs/containers.md`)                                                                | done        |
-| M5        | Interaction: GemRB click law as data (`sim/interaction.js`), right-click float menu (`#ctx-menu`), walk-then-act range gate                                                                            | done        |
-| M3        | Area-entry placement: entrance → pos/face law (`sim/entrance.js`, `Map.cpp:258–338`), no more random PC spawn; failure logs carry area+actor                                                           | done        |
-| M3        | Thieving: lockpick/bash/trap-detect/disarm/pickpocket laws (`sim/thieving.js`, `specs/thieving.md`), real STRMOD/STRMODEX/XPBONUS/STRINGS/SLOTTYPE tables                                              | done        |
-| M4        | Inventory & trade: stack model (`sim/inventory.js`, push-back law), real item icons (ITM `inventoryIcon` BAM→PNG, V1 embedded palette), paperdoll + chest windows with take/put (`specs/inventory.md`) | done        |
-| —         | Saves/loads, equipment slots, stores                                                                                                                                                                   | not started |
+| Milestone | Area                                                                                                                                                                                                                        | Status      |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                                                                                                                                         | done        |
+| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                                                                                                                                              | done        |
+| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells                                                                                                                                 | in progress |
+| M4        | Dialog sessions + quest journal (engine-side)                                                                                                                                                                               | done (core) |
+| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                                                                                                                                       | in progress |
+| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law; stat-mods live (haste/slow, main-ability modifiers, MOVEMENTRATE → walk speed)                                                                           | in progress |
+| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)                                                                                                                     | in progress |
+| M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art                                                                                                                    | done        |
+| M2        | Paperdoll palettes: `USE_PALETTE=0` bodies rebuilt from CRE colors via `mpalette.bmp` (no more rainbow humanoids)                                                                                                           | done        |
+| M2        | Creature inspector: `i`/shift-click/right-click `#inspect` window — parsed CRE + live sim state (APR law, IDS names, inventory, scripts, FX queue)                                                                          | done        |
+| M2        | Script harness: `scripts…` page — decodes every BCS an area references, resolves TRIGGER/ACTION ids, tallies unresolved                                                                                                     | done        |
+| M2        | Dialog harness: `dialogs…` page — decodes every DLG an area references (or any resref), resolves TLK text, decodes transition flags                                                                                         | done        |
+| M1        | Transparent XOR resource encryption (`0xFFFF` + GemRB key, `encr.js`) + GemRB unit-test oracle fixtures for 2DA/IDS parsers                                                                                                 | done        |
+| M3        | Ground containers: ARE CONTAINER blocks mounted, ITEM contents + random-treasure resolution, `TileMap` pick law (`specs/containers.md`)                                                                                     | done        |
+| M5        | Interaction: GemRB click law as data (`sim/interaction.js`), right-click float menu (`#ctx-menu`), walk-then-act range gate                                                                                                 | done        |
+| M3        | Area-entry placement: entrance → pos/face law (`sim/entrance.js`, `Map.cpp:258–338`), no more random PC spawn; failure logs carry area+actor                                                                                | done        |
+| M3        | Thieving: lockpick/bash/trap-detect/disarm/pickpocket laws (`sim/thieving.js`, `specs/thieving.md`), real STRMOD/STRMODEX/XPBONUS/STRINGS/SLOTTYPE tables                                                                   | done        |
+| M4        | Inventory & trade: stack model (`sim/inventory.js`, push-back law), real item icons (ITM `inventoryIcon` BAM→PNG, V1 embedded palette), paperdoll + chest windows with take/put (`specs/inventory.md`)                      | done        |
+| M5        | Character sheet + equipment: pseudo-random PC (`sim/chargen.js`), slot matrix law (`sim/equip.js` + vendored `unhardcoded/bg2/itemtype.2da`), equip/unequip UI, `c` sheet window                                            | done        |
+| M6        | Game log as game-world log: categorized ⚔💬🗨🧰✨ events with timestamps + filter chips; all windows clamped to the viewport; dialog near the talker with name/race/type header; combat events via `game.onCombatEvent` seam | done        |
+| —         | Saves/loads, stores, equipment stat bonuses                                                                                                                                                                                 | not started |
+
+Recent (characters & equipment): the walk sim now boots a
+**pseudo-random default PC** (`sim/chargen.js`: 3d6 ability lines, a thief
+kit, a starting pack, `CHMB1G1` body palette slots), and the paperdoll can
+actually equip it: `sim/equip.js` ports the slot-matrix law (vendored
+`unhardcoded/bg2/itemtype.2da` × disc `SLOTTYPE.2DA`, `Interface.cpp:2676–2972`)
+with an `autoEquip` verb and a worn-items strip on `c`/the character sheet.
+Combat facts reach the log through the new `game.onCombatEvent` seam.
+
+Recent (game log): the message window is the **game log** — world events
+only (⚔ combat, 💬 dialogue, 🧰 trade, ✨ status, 🗨 story, 🌍 travel) with
+`HH:MM:SS.mmm` timestamps, per-category colors and filter chips; engine
+errors stay in the debug console. Every window clamps to the live viewport
+(re-clamped on resize), dialogs anchor beside the talking creature (with
+its name/race/type from the IDS tables) without blocking map clicks, and
+the trade pair opens at the click point with a "⌖ center pair" verb and
+"You"/"Container" side tags.
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal
 window, and world-space speech bubbles all live in `apps/web/ui/` under a

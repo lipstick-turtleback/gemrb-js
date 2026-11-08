@@ -7,15 +7,20 @@
 // touches engine state.
 //
 // Deviation: BG2's paperdoll is a fixed 40-slot grid with equipment slots;
-// we render a wrapped tile grid of stacks, since equipment/equipping is
-// not ported yet and stacks are the engine-level truth (Inventory::AddItem
-// appends entries — Inventory.cpp:130).
+// we render a wrapped tile grid of stacks + an equipment strip; stacks are
+// the engine-level truth (Inventory::AddItem appends entries —
+// Inventory.cpp:130). Equipment slots follow SLOTTYPE.2DA, rendered from
+// the host-pushed equipped snapshot (equip.js does the mutation).
+//
+// Trade placement law (user request): while trading, the pair sits left
+// (You) / right (Container) — the chest opens where the map click landed,
+// and the "center pair" button snaps the two panes to the view center.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useState } from "preact/hooks";
 
-import { getTradeActions, trade } from "./store.js";
+import { getEquipActions, getTradeActions, trade } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 /** Subscribe a component to a makeStore() store (same shim as overlays.jsx;
@@ -26,16 +31,16 @@ function useStore(store) {
 	return value;
 }
 
-/** @param {{ stacks: {resref: string, count: number, name: string, url: string | null}[], onClick?: (index: number) => void }} props */
-function StackGrid({ stacks, onClick }) {
+/** @param {{ stacks: {resref: string, count: number, name: string, url: string | null, equipable?: boolean}[], onClick?: (index: number) => void, actionHint?: string }} props */
+function StackGrid({ stacks, onClick, actionHint }) {
 	return (
 		<div class="grb-stackgrid">
 			{stacks.map((s, i) => (
 				<button
 					type="button"
 					key={`${s.resref}-${i}`}
-					class="grb-tile"
-					title={s.name}
+					class={`grb-tile${onClick && s.equipable ? " grb-tile-equipable" : ""}`}
+					title={onClick ? `${s.name} — ${actionHint}` : s.name}
 					onClick={onClick ? () => onClick(i) : undefined}
 				>
 					{s.url ? (
@@ -51,25 +56,58 @@ function StackGrid({ stacks, onClick }) {
 	);
 }
 
+/** Equipment strip: one chip per real SLOTTYPE slot with an item on it
+ * (main.js resolves the names/icons; clicking sends the unequip action). */
+function EquipStrip() {
+	const state = useStore(trade);
+	const actions = getEquipActions();
+	if (!state.equipped.length) return null;
+	return (
+		<section class="grb-equipped" aria-label="equipped">
+			{state.equipped.map((e) => (
+				<button
+					type="button"
+					key={e.slot}
+					class="grb-tile grb-tile-worn"
+					title={`${e.name} — ${e.label} (unequip)`}
+					onClick={() => actions.unequip?.(e.slot)}
+				>
+					{e.url ? (
+						<img src={e.url} alt="" draggable="false" />
+					) : (
+						<span class="grb-tile-ghost">{e.resref.slice(0, 3)}</span>
+					)}
+					<span class="grb-tile-slot">{e.label}</span>
+				</button>
+			))}
+		</section>
+	);
+}
+
 export function InventoryWindow() {
 	const state = useStore(trade);
 	const actions = getTradeActions();
+	const trading = state.container !== null;
 	return (
 		<WindowPanel
 			id="inventory"
-			title="inventory"
+			title="Your Backpack"
+			sideLabel={trading ? "You" : null}
 			class="grb-inventory"
 			open={state.invOpen}
 			defaultGeom={{ x: 40, y: 56, w: 340, h: 300 }}
+			hint={state.invHint}
 			onClose={() => trade.set({ ...trade.get(), invOpen: false })}
 		>
+			{trading ? <EquipStrip /> : null}
 			<StackGrid
 				stacks={state.invStacks}
-				// With a container open the inventory is the right pane of the
+				// With a container open the inventory is the left pane of the
 				// trade view: a click moves the stack into the container.
-				onClick={state.container && actions.put ? (i) => actions.put(i) : undefined}
+				onClick={trading && actions.put ? (i) => actions.put(i) : undefined}
+				actionHint="put into container"
 			/>
-			<p class="grb-gold">gold: {state.gold}</p>
+			<p class="grb-gold">💰 gold: {state.gold}</p>
 		</WindowPanel>
 	);
 }
@@ -77,20 +115,33 @@ export function InventoryWindow() {
 export function ContainerWindow() {
 	const state = useStore(trade);
 	const actions = getTradeActions();
+	const equip = getEquipActions();
 	return (
 		<WindowPanel
 			id="chest"
-			title={state.container ? `container · ${state.container.name}` : "container"}
+			title={state.container ? `Chest — ${state.container.name}` : "Container"}
+			sideLabel={state.container ? "Container" : null}
 			class="grb-chest"
 			open={state.container !== null}
 			defaultGeom={{ x: 420, y: 56, w: 340, h: 300 }}
+			hint={state.chestHint}
+			centerSeq={state.centerSeq}
 			onClose={() => actions.close?.()}
 		>
 			{state.container ? (
-				<StackGrid
-					stacks={state.container.stacks}
-					onClick={actions.take ? (i) => actions.take(i) : undefined}
-				/>
+				<>
+					<StackGrid
+						stacks={state.container.stacks}
+						onClick={actions.take ? (i) => actions.take(i) : undefined}
+						actionHint="take into backpack"
+					/>
+					<p class="grb-trade-hint">
+						click a tile to move it ·{" "}
+						<button type="button" class="grb-center-btn" onClick={() => equip.center?.()}>
+							⌖ center pair
+						</button>
+					</p>
+				</>
 			) : null}
 		</WindowPanel>
 	);

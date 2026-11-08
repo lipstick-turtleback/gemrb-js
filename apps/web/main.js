@@ -20,6 +20,7 @@ import {
 	PATH_MAP_FLAGS,
 	parse2da,
 	parseBam,
+	parseItm,
 	parseLogLevel,
 	parseTlk,
 	SEARCHMAP_TILE_HEIGHT,
@@ -34,21 +35,30 @@ import {
 	ADIRF,
 	addGold,
 	addItem,
+	autoEquip,
 	availableActions,
 	bootArea,
 	buildScriptRegistry,
+	buildSlotMatrix,
+	canEquipType,
 	createRng,
 	DS_NONAME,
 	defaultActionFor,
+	deriveSlotLayout,
+	deriveSlotTypes,
+	equipEntry,
+	equippedBySlot,
 	equippedSlots,
 	FT_ACTIONS,
 	FT_MISC,
 	findStealableItem,
 	Game,
 	hoverTarget,
+	IF_REALLYDIED,
 	INTERACT_RANGE_PX,
 	inInteractRange,
 	Movable,
+	makeDefaultPC,
 	makeInventory,
 	makeStack,
 	openContainer,
@@ -59,6 +69,7 @@ import {
 	resolveEntrancePlacement,
 	Scriptable,
 	Searchmap,
+	SLOT_ANY,
 	snapToWalkable,
 	stackCount,
 	TYPE,
@@ -66,8 +77,9 @@ import {
 	tryBashLock,
 	tryDisarm,
 	tryPickLock,
+	unequipSlot,
 } from "@grb/sim";
-import { creatureSnapshot, loadIdsTables } from "./creature-info.js";
+import { creatureIdentity, creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import { createIconService } from "./icons.js";
 import {
 	advanceAnimation,
@@ -80,7 +92,21 @@ import {
 	stancePlaysOnce,
 } from "./sprites.js";
 import { mountUI } from "./ui/overlays.jsx";
-import { bindTradeHandlers, inspect, journal, popups, pushMessage, trade } from "./ui/store.js";
+import { slotLabel } from "./ui/slots.js";
+import {
+	bindDialogHandlers,
+	bindEquipHandlers,
+	bindTradeHandlers,
+	char,
+	dialog,
+	gameLog,
+	getDialogActions,
+	inspect,
+	journal,
+	popups,
+	pushMessage,
+	trade,
+} from "./ui/store.js";
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("status");
@@ -97,7 +123,6 @@ let icons = null; // created per game root in loadGame() — see icons.js
 // ── Preact overlay helpers ─────────────────────────────────────────────────
 // The host resolves TLK text before it reaches the stores: sim state stays
 // numeric, stores hold view-ready strings (AGENTS.md model/view rule).
-let msgSeq = 0;
 const tlkCache = new Map();
 /** @returns {Promise<string|null>} */
 async function tlkStr(strref) {
@@ -339,6 +364,7 @@ async function loadArea(name, enterVia) {
 				(area.searchmap ? " · walk sim available" : ""),
 		);
 		fit();
+		gameLog("world", enterVia ? `You travel to ${name} via ${enterVia}.` : `You enter ${name}.`);
 		if (el("walk").checked) startSim(enterVia);
 	} catch (err) {
 		status(`${name}: ${err.message}`, true);
@@ -565,6 +591,7 @@ function drawEntities(ctx) {
 // and never decides").
 
 const SIM_TICK_MS = 100; // 10 Hz (GemRB GlobalTimer cadence)
+const REGEN_TICKS = 30; // host-only PC regeneration: 1 HP / 30 ticks (frame-loop seam note)
 const SIM_SEED = 0xc0ffee; // any fixed seed: sim must be reproducible
 
 /** @type {{ x: number, y: number }|null} walk order given before boot finished */
@@ -602,18 +629,22 @@ async function startSim(enterVia) {
 	// Thieving tables, loaded once per area boot (GemRB loads them lazily in
 	// Core::Bootstrap — Interface.cpp:138–164 ability tables,
 	// DisplayMessage.cpp:45–75 STRINGS.2DA, Inventory SLOTTYPE). Missing
-	// tables degrade gracefully inside prepareThievingTables.
+	// tables degrade gracefully inside prepareThievingTables. ITEMTYPE.2DA
+	// (InitItemTypes, Interface.cpp:2676–2700) is vendored from GemRB's
+	// unhardcoded/ tables — GemRB's loader requires it, so it is required
+	// here too (equip.js header).
 	const twoDa = (n) =>
 		game.scheduler
 			.getBytes(n, TYPE_BY_EXT["2da"])
 			.then((b) => parse2da(new TextDecoder().decode(b), n))
 			.catch(() => null);
-	const [strmod, strmodex, xpbonus, strings2da, slottype] = await Promise.all([
+	const [strmod, strmodex, xpbonus, strings2da, slottype, itemtype] = await Promise.all([
 		twoDa("STRMOD"),
 		twoDa("STRMODEX"),
 		twoDa("XPBONUS"),
 		twoDa("STRINGS"),
 		twoDa("SLOTTYPE"),
+		twoDa("ITEMTYPE"),
 	]);
 	const g = new Game({
 		rng: createRng(SIM_SEED),
@@ -647,10 +678,46 @@ async function startSim(enterVia) {
 	}
 	if (gen !== simGen) return; // toggle flipped while CREs/BCSs streamed in
 	const map = booted.map;
-	// The click-to-walk "PC" stays a synthetic scriptless actor on top of
-	// the scripted world (sprite anims + a real party member land later).
+	// The click-to-walk player character: a scriptless party member on top
+	// of the scripted world (sprite anims + savegame party land later). Its
+	// look and numbers are pseudo-randomized per run by chargen.js rolled on
+	// the game RNG stream (user request: "default character / pseudorandomized
+	// look/stats") — see packages/sim/src/chargen.js for the BG2 shape and the
+	// deviations (no CharGen.py, no CONMOD).
 	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
 	pc.isPC = true;
+	const gen0 = makeDefaultPC({ rng: g.rng });
+	pc.name = gen0.name;
+	pc.animId = gen0.animId; // human paperdoll body 0x6100/0x6110 (AVATARS.2DA)
+	pc.sex = gen0.sex;
+	pc.colors = gen0.colors; // 7 color bytes [metal,minor,major,skin,leather,armor,hair]
+	pc.hp = gen0.hpMax;
+	pc.hpMax = gen0.hpMax; // thief d6 hit die, no CON bonus (CONMOD.2DA absent)
+	pc.ac = gen0.ac;
+	pc.thac0 = gen0.thac0;
+	pc.numAttacks = gen0.numAttacks;
+	pc.level = gen0.level;
+	pc.xp = gen0.xp;
+	pc.className = gen0.class;
+	// Explicit model stats (thieving.js seam — never the legacy ×10 CRE
+	// bytes): strength feeds the bash bonus (strengthBonus col 2,
+	// Interface.cpp:3955–3970); level feeds XP tables (XPBONUS.2DA); the
+	// thieving spread keeps lockpick/bash/disarm/steal exercisable.
+	pc.strength = gen0.stats.strength;
+	pc.dexterity = gen0.stats.dexterity;
+	pc.constitution = gen0.stats.constitution;
+	pc.intelligence = gen0.stats.intelligence;
+	pc.wisdom = gen0.stats.wisdom;
+	pc.charisma = gen0.stats.charisma;
+	pc.strengthExtra = 0;
+	pc.thieving = gen0.thieving;
+	// Party inventory (makeInventory → {items, gold} — packages/sim/src/
+	// inventory.js): stacks are engine-shaped entries ({resref, usages…}),
+	// gold is the party pool steal events pay into. The host places the
+	// model on the PC; every mutation goes through inventory.js.
+	pc.inv = makeInventory();
+	for (const it of gen0.items) addItem(pc.inv, makeStack({ resref: it.resref, count: it.count }));
+	addGold(pc.inv, gen0.gold);
 	// Traveling in lands per the MoveToNewArea law (Map.cpp:258–338,
 	// sim/entrance.js): the destination ARE entrance named by the travel
 	// region, else direction flags, else a logged fall-through. Dropdown /
@@ -674,31 +741,6 @@ async function startSim(enterVia) {
 	if (placement.face >= 0) pc.facing = placement.face;
 	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
 	pc.circleSize = 1;
-	// Synthetic demo HP only — the real party member's stats arrive with
-	// savegame/party loading. HP is generous on purpose: the AR0601 mephit
-	// grove now rolls real combat damage, and the engine test host must not
-	// die mid-run. AC/THAC0/attacks mirror combat.js defaults for a level-1
-	// commoner, kept explicit so the numbers are visible.
-	pc.hp = 200;
-	pc.hpMax = 200;
-	pc.ac = 10;
-	pc.thac0 = 20;
-	pc.numAttacks = 1;
-	// SYNTHETIC stats (same note as HP above): thieving skills per the
-	// thievingOf seam (packages/sim/src/thieving.js — explicit model stats,
-	// never the legacy ×10 CRE bytes); a thief-ish demo PC so lockpick /
-	// bash / disarm / steal are exercisable. strength feeds the bash bonus
-	// (strengthBonus column 2, Interface.cpp:3955–3970); level feeds XP
-	// tables (XPBONUS.2DA); gold is the party pool our steal events pay into.
-	pc.thieving = { lockpicking: 18, traps: 15, pickpocket: 18, luck: 0 };
-	pc.strength = 18;
-	pc.strengthExtra = 0;
-	pc.level = 1;
-	// Party inventory (makeInventory → {items, gold} — packages/sim/src/
-	// inventory.js): stacks are engine-shaped entries ({resref, usages…}),
-	// gold is the party pool steal events pay into. The host places the
-	// model on the synthetic PC; every mutation goes through inventory.js.
-	pc.inv = makeInventory();
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
@@ -714,6 +756,35 @@ async function startSim(enterVia) {
 			? "run"
 			: "display"; // animate, but no scripts/movement (BG2 off-screen idle)
 	};
+	// Equipment law context (packages/sim/src/equip.js): the ITEMTYPE.2DA
+	// slotmatrix × SLOTTYPE per-slot facts. ITEMTYPE is vendored, so the
+	// matrix must exist for the equip path to be offered at all; SLOTTYPE
+	// rides the demo disc. slotEffect (col 4) lets AUTOEQUIP skip the
+	// wand/scroll magic slots (Interface.h:222) — same loader as the
+	// thieving slot layout.
+	const equipCtx = slottype
+		? (() => {
+				const { slotTypes, slotExists } = deriveSlotTypes(slottype);
+				const { slotEffect } = deriveSlotLayout(slottype);
+				const matrix = itemtype ? buildSlotMatrix(itemtype) : [];
+				/** resref → ITM header 0x1c itemType, parsed once per resref.
+				 * Missing/failed items report -1 and never equip (unknown type
+				 * fails CanEquipMask like GemRB's WrongItemType, :2948). */
+				const typeCache = new Map();
+				const itemTypeOf = (resref) => {
+					if (typeCache.has(resref)) return typeCache.get(resref);
+					typeCache.set(resref, -1); // claim; resolve once
+					game.scheduler
+						.getBytes(resref, TYPE_BY_EXT.itm)
+						.then((bytes) => {
+							typeCache.set(resref, parseItm({ name: resref, bytes }).itemType);
+						})
+						.catch(() => {}); // stays -1: never equippable
+					return typeCache.get(resref);
+				};
+				return { inv: pc.inv, slotTypes, slotExists, slotEffect, matrix, itemTypeOf };
+			})()
+		: null;
 	sim = {
 		game: g,
 		map,
@@ -723,11 +794,38 @@ async function startSim(enterVia) {
 		// bash bonuses, XPBONUS shares, STRINGS.2DA HC→game-strref resolver,
 		// SLOTTYPE equip layout (steal-slot search).
 		thieving: prepareThievingTables({ strmod, strmodex, xpbonus, strings: strings2da, slottype }),
+		// Equip law context (equip.js) — {inv, slotTypes, slotExists,
+		// slotEffect, matrix, itemTypeOf} or null when SLOTTYPE is missing.
+		equip: equipCtx,
+		// PC endurance clock (host deviation, decisions.md 2026-11-08): GemRB
+		// heals through spells/rest only; our walk-sim has no rest screen, so
+		// the viewer regenerates 1 HP every REGEN_TICKS and revives the fallen
+		// PC a few seconds after IF_REALLYDIED — a dead demo PC would be a
+		// dead-end demo. Documented as a deviation, not engine behavior.
+		regen: { tick: 0, deadTicks: 0 },
 		raf: 0,
 		last: 0,
 		acc: 0,
 		face: 0,
 		paused: false,
+	};
+	bindTradeUi(); // equip + trade handlers bound after sim exists (idempotent per area)
+	// Combat facts → the game log (⚔ tab). The sim only emits model events
+	// (packages/sim/src/combat.js seam); the host phrases and paints them.
+	g.onCombatEvent = ({ kind, attacker, target, damage, critical }) => {
+		const who = (a) => a?.name ?? actorNames.get(a) ?? a?.creResRef ?? a?.scriptName ?? "something";
+		if (kind === "hit") {
+			gameLog("combat", `${who(attacker)} hits ${who(target)} for ${damage} damage.`);
+		} else if (kind === "miss") {
+			gameLog(
+				"combat",
+				critical
+					? `${who(attacker)} makes a critical mistake at ${who(target)}.`
+					: `${who(attacker)} attacks ${who(target)} — miss.`,
+			);
+		} else if (kind === "kill") {
+			gameLog("combat", `${who(target)} falls to ${who(attacker)}.`);
+		}
 	};
 	attachActorSprites(map.actors); // async; dots keep showing until frames land
 	// Script DisplayString() messages route by their DS_* flags (the
@@ -738,13 +836,15 @@ async function startSim(enterVia) {
 	// while the sim keeps them numeric.
 	g.onDisplayString = ({ owner, strref, text, kind, flags }) => {
 		if (kind === "speaker") return;
-		// GemRB's message window draws the sender ("Name:" in palette16[4])
+		// The message window shows the sender ("Name:" in palette16[4])
 		// unless DS_NONAME (DisplayMessage.cpp) — same rule via longNameStrRef.
 		let name = null;
 		if ((flags & DS_NONAME) === 0 && owner?.longNameStrRef !== undefined) {
 			name = tlkStr(owner.longNameStrRef); // cached or null for now
 		}
-		const push = (t) => t && pushMessage({ key: ++msgSeq, name, text: t });
+		// Scripted speech is a world event → the game log as `story`
+		// (the log narrates the game world — see ui/store.js header).
+		const push = (t) => t && pushMessage({ cat: "story", name, text: t });
 		if (text) return push(text);
 		if (strref >= 0) tlkStr(strref).then(push);
 	};
@@ -774,7 +874,37 @@ async function startSim(enterVia) {
 			sim.acc -= n * SIM_TICK_MS;
 			const bx = sim.pc.pos.x;
 			const by = sim.pc.pos.y;
+			const hpAtTick = sim.pc.hp;
 			sim.game.advanceTicks(n);
+			// PC endurance seam (host deviation — decisions.md 2026-11-08):
+			// GemRB HP only moves through spells/rest (no regen anywhere in
+			// the core), but the walk-sim demo has no rest screen and a dead
+			// PC is a dead-end demo (the AR0601 mephit grove rolls real
+			// damage at us), so the host regenerates and revives. 30 engine
+			// ticks ≈ 5 s per HP; revive 6 s after IF_REALLYDIED
+			// (Scriptable.cpp:199), always to hp 1.
+			const regen = sim.regen;
+			const pcDead = (sim.pc.internalFlags ?? 0) & IF_REALLYDIED;
+			regen.tick += n;
+			if (pcDead) {
+				if (!regen.deadTicks) gameLog("status", `${sim.pc.name} has fallen.`);
+				regen.deadTicks += n;
+				if (regen.deadTicks >= 36) {
+					sim.pc.internalFlags &= ~IF_REALLYDIED;
+					sim.pc.hp = 1;
+					regen.deadTicks = 0;
+					gameLog("status", `${sim.pc.name} rises again.`);
+				}
+			} else {
+				regen.deadTicks = 0;
+				while (regen.tick >= REGEN_TICKS && sim.pc.hp < sim.pc.hpMax && sim.pc.hp > 0) {
+					regen.tick -= REGEN_TICKS;
+					sim.pc.hp++;
+				}
+			}
+			// keep an open character sheet live (HP regens and falls happen
+			// in the frame loop; the sheet is a read-only projection)
+			if (char.get().open && sim.pc.hp !== hpAtTick) pushChar();
 			const dx = sim.pc.pos.x - bx;
 			const dy = sim.pc.pos.y - by;
 			if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
@@ -821,6 +951,7 @@ function stopSim() {
 	pendingAction = null; // queued walk-then-act dies with it too
 	closeCtxMenu();
 	resetTradeUi(); // the paperdoll/chest windows die with the sim too
+	char.set({ ...char.get(), snapshot: null }); // the sheet dies with its PC too
 	if (!sim) return;
 	cancelAnimationFrame(sim.raf);
 	closeDialog(); // the dialog panel must never outlive its sim
@@ -913,7 +1044,8 @@ function attachActorSprites(actors) {
 					a.creResRef || "?",
 					err.message,
 				);
-				pushMessage(`sprite ${a.creResRef || a.longNameStrRef}: ${err.message}`);
+				// (engine errors stay in the debug console — the game log is
+				// for world events only, per its stated purpose)
 				actorSprites.set(a, null);
 			});
 	}
@@ -1365,6 +1497,10 @@ view.addEventListener("mousemove", (e) => {
 // problem).
 /** {target, actionId} queued when an action is issued out of reach. */
 let pendingAction = null;
+/** Screen px of the most recent viewport click / menu point; the chest
+ * window appears here (user request: "chest loot can appear near the
+ * mouse click"), carried through the queued walk-then-act path too. */
+let lastClick = null;
 
 function pickTarget(offsetX, offsetY) {
 	const wx = (offsetX - camera.tx) / camera.scale;
@@ -1413,7 +1549,7 @@ function executeAction(target, actionId) {
 		if (r.ok) {
 			c.opened = true; // our addition: open state for the view
 			status(`opened ${c.name || "container"} · ${c.items.length} item(s)`);
-			openContainerView(c);
+			openContainerView(c, lastClick);
 		} else {
 			status(`locked: ${c.name || "container"} (lock difficulty ${c.lockDifficulty})`);
 		}
@@ -1447,7 +1583,7 @@ function executeAction(target, actionId) {
 	}
 	if (actionId === "steal") {
 		const r = pickpocket({ sender: sim.pc, victim: target.actor, ...tctx, findSlot: stealSlot });
-		consumeThieving(r);
+		consumeThieving(r, target.actor);
 		status(
 			r.ok
 				? `stole ${r.gold > 0 ? `${r.gold} gold` : "an item"}`
@@ -1502,7 +1638,10 @@ function stealSlot(victim) {
  * only — GroundContainer is not a Scriptable, so no container script exists
  * to receive them (documented deviation, docs/engine/specs/thieving.md).
  */
-function consumeThieving(result) {
+function consumeThieving(result, victim = null) {
+	// World-log phrasing helper: TLK display name once cached, else resref.
+	const who = (a) => a?.name ?? actorNames.get(a) ?? a?.creResRef ?? a?.scriptName ?? "the victim";
+	const subject = victim ? who(victim) : "the container";
 	for (const ev of result.events ?? []) {
 		switch (ev.kind) {
 			case "display":
@@ -1517,11 +1656,15 @@ function consumeThieving(result) {
 			case "xp":
 				sim.game.log.push(`xp +${ev.individual} (share of ${ev.xp})`);
 				status(`+${ev.individual} XP (shared ${ev.xp})`);
+				gameLog("status", `You gain ${ev.individual} XP (shared ${ev.xp}).`);
+				pushChar();
 				break;
 			case "steal-gold":
 				addGold(sim.pc.inv, ev.amount); // party pool (Game::GoldTotal analogue)
 				sim.game.log.push(`steal: ${ev.amount} gold`);
+				gameLog("trade", `You lift ${ev.amount} gold from ${subject}.`);
 				void pushTrade();
+				pushChar();
 				break;
 			case "steal-item":
 				// Host-side AddSlotItem (thieving.js deviation 5): the sim
@@ -1538,7 +1681,12 @@ function consumeThieving(result) {
 					}),
 				);
 				sim.game.log.push(`steal: ${ev.item?.resRef ?? "?"} (slot ${ev.slot})`);
+				gameLog(
+					"trade",
+					`You steal ${ev.item?.resRef ?? "an item"} from ${subject} (slot ${ev.slot}).`,
+				);
 				void pushTrade();
+				pushChar();
 				break;
 			case "attacked":
 				// BG2 Actions.cpp:4730–4736 AttackedBy: victim turns hostile on
@@ -1546,6 +1694,7 @@ function consumeThieving(result) {
 				// as hostile, so this is recorded; hostility tables land with
 				// the combat round.
 				sim.game.log.push(`attacked: victim turns hostile on the thief`);
+				gameLog("status", `${subject} turns hostile on your theft!`);
 				break;
 			default:
 				// sound / verbal / autopause / ui — recorded only (no subsystem)
@@ -1578,6 +1727,10 @@ function consumeThieving(result) {
 /** @type {object | null} the container whose chest window is open */
 let activeContainer = null;
 
+/** Placement-hint sequence: a window adopts {x,y,seq} only when seq is new,
+ * so re-opening a chest at a new click re-places it even after drags. */
+let hintSeq = 0;
+
 /** @returns {Promise<{resref: string, count: number, name: string, url: string|null}[]>} */
 async function tradeStacks(items) {
 	return Promise.all(
@@ -1596,29 +1749,191 @@ async function tradeStacks(items) {
 /** Push the current inventory + container models into the trade store. */
 async function pushTrade() {
 	if (!icons || !sim?.pc?.inv) {
-		trade.set({ invOpen: false, container: null, invStacks: [], gold: 0 });
+		trade.set({ invOpen: false, container: null, invStacks: [], gold: 0, equipped: [] });
 		return;
 	}
 	const inv = sim.pc.inv;
 	const c = activeContainer;
+	// equipable view: which backpack entries the slot matrix says may be worn
+	// anywhere (CanEquipMask law, Interface.cpp:2972); the -1 cache miss in
+	// itemTypeOf reads as "not yet equippable", the async fill fixes it.
+	const ctx = sim.equip;
+	const stacks = await Promise.all(
+		inv.items.map(async (it) => {
+			const meta = await icons.itemMeta(it.resref);
+			let equipable = false;
+			if (ctx?.matrix) {
+				const t = ctx.itemTypeOf(it.resref);
+				if (t === -1) {
+					// cold cache: re-push once the ITM header resolves
+					ctx.itemTypeOf(it.resref); // kicks the fetch (fills cache)
+				} else {
+					equipable = canEquipType(ctx.matrix, t, SLOT_ANY);
+				}
+			}
+			return {
+				resref: it.resref,
+				count: stackCount(it),
+				name: meta.name,
+				url: await icons.iconUrl(meta.icon),
+				equipable,
+			};
+		}),
+	);
+	// Equipped strip / char-sheet tiles: paperdoll slots that hold an entry.
+	const eq = ctx ? equippedBySlot(inv) : {};
+	const equipped = [];
+	for (const [slotStr, entry] of Object.entries(eq)) {
+		const slot = Number(slotStr);
+		const meta = await icons.itemMeta(entry.resref);
+		equipped.push({
+			slot,
+			label: slotLabel(slot),
+			resref: entry.resref,
+			name: meta.name,
+			url: await icons.iconUrl(meta.icon),
+		});
+	}
+	equipped.sort((a, b) => a.slot - b.slot);
 	trade.set({
 		...trade.get(),
-		invStacks: await tradeStacks(inv.items),
+		invStacks: stacks,
+		equipped,
 		gold: inv.gold,
 		container: c ? { name: c.name || "container", stacks: await tradeStacks(c.items) } : null,
 	});
 }
 
-function openContainerView(c) {
+/** Push the character sheet snapshot from live PC state (rule 5: read-only). */
+function pushChar() {
+	const pc = sim?.pc;
+	if (!pc) {
+		char.set({ ...char.get(), snapshot: null });
+		return;
+	}
+	char.set({
+		...char.get(),
+		snapshot: {
+			name: pc.name ?? "player",
+			class: pc.className ?? "thief",
+			level: pc.level ?? 1,
+			xp: pc.xp ?? 0,
+			hp: pc.hp,
+			hpMax: pc.hpMax,
+			ac: pc.ac,
+			thac0: pc.thac0,
+			attacks: pc.numAttacks ?? 1,
+			gold: pc.inv?.gold ?? 0,
+			stats: {
+				strength: pc.strength,
+				dexterity: pc.dexterity,
+				constitution: pc.constitution,
+				intelligence: pc.intelligence,
+				wisdom: pc.wisdom,
+				charisma: pc.charisma,
+			},
+			thieving: pc.thieving ?? null,
+		},
+	});
+}
+
+function toggleChar(open = !char.get().open) {
+	char.set({ ...char.get(), open });
+	if (open) pushChar();
+}
+
+// Equip actions bound once at boot (the windows call them through the store;
+// sim/equip.js owns the law, we project results into the game log).
+function bindTradeUi() {
+	bindEquipHandlers({
+		equip: (index) => {
+			const ctx = sim?.equip;
+			if (!ctx) return status("equipment tables unavailable");
+			const target = ctx.inv.items[index]; // capture before the move
+			if (!target) return;
+			const r = autoEquip({ ...ctx, index });
+			if (!r.ok) {
+				void icons.itemMeta(target.resref).then((m) => status(`${m.name} cannot be equipped`));
+				return;
+			}
+			void (async () => {
+				const m = await icons.itemMeta(target.resref);
+				status(`equipped ${m.name} → ${slotLabel(r.slot)}`);
+				gameLog("trade", `You equip ${m.name} (${slotLabel(r.slot)}).`);
+				if (r.swapped) {
+					const s = await icons.itemMeta(r.swapped.resref);
+					gameLog("trade", `${s.name} goes back to your backpack.`);
+				}
+				await pushTrade();
+				pushChar();
+			})();
+		},
+		unequip: (slot) => {
+			const ctx = sim?.equip;
+			if (!ctx) return;
+			const r = unequipSlot({ inv: ctx.inv, slot });
+			if (!r.ok) return;
+			void (async () => {
+				const m = await icons.itemMeta(r.entry.resref);
+				status(`unequipped ${m.name}`);
+				gameLog("trade", `You unequip ${m.name} (${slotLabel(slot)}).`);
+				await pushTrade();
+				pushChar();
+			})();
+		},
+		// "⌖ center pair": the user asked the two trade panes to always be
+		// findable — bumping centerSeq asks windows.jsx to snap them to a
+		// centered left/right pair (web convenience, no GemRB precedent).
+		center: () => {
+			trade.set({
+				...trade.get(),
+				chestHint: null,
+				invHint: null,
+				centerSeq: trade.get().centerSeq + 1,
+			});
+		},
+	});
+}
+
+function openContainerView(c, at = null) {
 	activeContainer = c;
+	// Chest appears at the click that opened it (user request); a fresh seq
+	// each open so windows.jsx adopts the new hint even when it was dragged.
+	const seq = ++hintSeq;
+	trade.set({
+		...trade.get(),
+		invOpen: true,
+		chestHint: at ? { x: at.x, y: at.y, seq } : null,
+		invHint: at ? { x: Math.max(8, at.x - 380), y: at.y, seq } : null,
+	});
 	bindTradeHandlers({
 		take: (i) => {
-			takeFromContainer(c, sim.pc.inv, i);
-			void pushTrade();
+			const r = takeFromContainer(c, sim.pc.inv, i);
+			void (async () => {
+				if (r) {
+					const m = await icons.itemMeta(r.resref);
+					gameLog(
+						"trade",
+						`You take ${stackCount(r)} × ${m.name} from ${c.name || "the container"}.`,
+					);
+				}
+				await pushTrade();
+				pushChar();
+			})();
 		},
 		put: (i) => {
-			putIntoContainer(sim.pc.inv, c, i);
-			void pushTrade();
+			const r = putIntoContainer(sim.pc.inv, c, i);
+			void (async () => {
+				if (r) {
+					const m = await icons.itemMeta(r.resref);
+					gameLog(
+						"trade",
+						`You place ${stackCount(r)} × ${m.name} into ${c.name || "the container"}.`,
+					);
+				}
+				await pushTrade();
+				pushChar();
+			})();
 		},
 		close: closeContainerView,
 	});
@@ -1678,6 +1993,7 @@ function closeCtxMenu() {
 	ctxMenu.replaceChildren();
 }
 function openCtxMenu(sx, sy, target) {
+	lastClick = { x: sx, y: sy }; // menu-issued actions anchor their window here
 	closeCtxMenu();
 	const actions = availableActions({ actor: sim.pc, target });
 	if (target.kind === "actor") {
@@ -1781,56 +2097,82 @@ function orderAttack(target) {
 // "t" starts a DialogSession with the hovered creature: openDialog absorbs
 // the target's CRE dialogResRef exactly like GemRB's InitDialog fallback
 // (Dialog.cpp:51–60). DF_FREEZE_SCRIPTS (DialogHandler.cpp:118–124) holds the
-// sim loop's ticks until the conversation ends; keys drive the dialog panel.
-const dlgEl = el("dlg");
-const dlgTextEl = el("dlg-text");
-const dlgOptsEl = el("dlg-opts");
+// sim loop's ticks until the conversation ends; keys drive the talk window
+// (DialogHandler.cpp 1–9/Enter/Esc, below). The window itself is a store-
+// driven Preact layer (ui/overlays.jsx DialogWindow root-mounted in #dlg —
+// AGENTS.md "next focus: migrate #dlg onto the window layer"): it anchors
+// near the speaker (world→screen, camera transform), keeps speaker identity
+// in its header, and its buttons stay clickable while the panel is
+// pointer-events:none so map clicks pass through behind it (user request).
 let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
+let dlgLogText = null; // last line pushed to the game log (dedupe re-renders)
+
+/** Actor position in stage px (screen = world × scale + t; see pointer code). */
+function screenPosOf(actor) {
+	const p = actor?.pos;
+	return p
+		? {
+				x: Math.round(p.x * camera.scale + camera.tx),
+				y: Math.round(p.y * camera.scale + camera.ty),
+			}
+		: null;
+}
 
 async function renderDialog() {
 	const session = sim?.game.activeDialog ?? null;
 	const gen = ++dlgGen;
 	if (!session || session.ended) {
-		dlgEl.hidden = true;
+		if (dialog.get().open) {
+			gameLog("dialog", "conversation ended.");
+			dlgLogText = null;
+		}
+		dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
 		return;
 	}
 	const text = await session.currentText();
 	const opts = await session.options();
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
-	dlgTextEl.textContent = text ?? "(…)";
-	dlgOptsEl.replaceChildren();
-	// GetDialogOptions (DialogHandler.cpp:195–226): the numbered 1–9 keys
-	// map to the text options; the state's top textless transition is the
-	// auto option — Enter picks it, shown as a Continue/Exit bar like BG2's
-	// DF_OPENCONTINUEWINDOW / DF_OPENENDWINDOW windows.
-	for (const o of opts.slice(0, 9)) {
-		const b = document.createElement("button");
-		b.type = "button";
-		b.textContent = `${o.slot + 1}. ${o.text ?? "(…)"}`;
-		b.addEventListener("click", () => void chooseDialogOption(o.slot));
-		dlgOptsEl.append(b);
-	}
 	const auto = session.autoOption();
-	const bar = document.createElement("button");
-	bar.type = "button";
-	if (auto) {
-		bar.textContent = auto.kind === "end" ? "↵ exit dialogue" : "↵ continue";
-		bar.addEventListener("click", () => void chooseDialogOption(auto.slot));
-	} else {
-		// No textless transition: BG2's reply bar still ends in a hardcoded
-		// "exit dialogue" entry, which is GemRB's DialogChoose(-1) path
-		// (DialogHandler.cpp:442–445: "There were no valid dialog options!"
-		// when the state had none to begin with).
-		bar.textContent = "↵ exit dialogue";
-		bar.addEventListener("click", () => void chooseDialogOption(-1));
+	// Host-resolves-text law: the header names the talker (TLK long name)
+	// plus race/type IDS symbols (creature-info.js) — who am I talking to.
+	const name =
+		((await tlkStr(session.target?.longNameStrRef ?? -1)) ?? "").trim() ||
+		session.target?.shortName ||
+		session.target?.scriptName ||
+		`#${session.target?.globalId ?? "?"}`;
+	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
+	// The talk window narrates itself into the game log too (world-event law:
+	// the log holds the conversation, not just the window).
+	if (text && text !== dlgLogText) {
+		dlgLogText = text;
+		gameLog("dialog", text, name);
 	}
-	dlgOptsEl.append(bar);
-	dlgEl.hidden = false;
+	dialog.set({
+		open: true,
+		speaker: creatureIdentity(session.target, {
+			tlk: (id) => tlkCache.get(id) ?? null,
+			ids: inspectIds ?? undefined,
+		}),
+		text: text ?? "(…)",
+		options: opts.slice(0, 9).map((o) => ({ slot: o.slot, text: o.text ?? "(…)" })),
+		// GetDialogOptions (DialogHandler.cpp:195–226): numbered 1–9 keys map
+		// to the text options; the top textless transition is the auto option
+		// (Enter picks it), and with none BG2's reply bar still ends in the
+		// hardcoded "exit dialogue" entry (DialogChoose(-1), :442–445).
+		auto: auto ? { kind: auto.kind, slot: auto.slot } : { kind: "end", slot: -1 },
+		anchor: screenPosOf(session.target),
+		seq: dialog.get().seq + 1,
+	});
 }
 
 async function chooseDialogOption(slot) {
 	const session = sim?.game.activeDialog;
 	if (!session || session.ended) return;
+	if (slot >= 0) {
+		const opts = await session.options();
+		const chosen = opts.find((o) => o.slot === slot);
+		if (chosen?.text) gameLog("dialog", chosen.text, sim?.pc?.name ?? "You");
+	}
 	await session.chooseOption(slot);
 	// renderDialog shows the new state, a redirect's fresh session (the
 	// activeDialog was swapped inside chooseOption), or closes the panel.
@@ -1849,6 +2191,7 @@ async function startTalk() {
 	}
 	const session = await openDialog({ game: sim.game, speaker: sim.pc, target });
 	if (!session) return status(`dialog "${target.dialogResRef}" not found`);
+	gameLog("dialog", `You begin a conversation with ${target.shortName ?? `#${target.globalId}`}.`);
 	status(
 		`talking to ${target.shortName ?? `#${target.globalId}`} · 1-9 reply · enter cont/exit · esc ends`,
 	);
@@ -1858,8 +2201,11 @@ async function startTalk() {
 function closeDialog() {
 	dlgGen++; // cancel in-flight renders
 	if (sim?.game.activeDialog) sim.game.activeDialog.end();
-	dlgEl.hidden = true;
+	if (dialog.get().open) gameLog("dialog", "conversation ended.");
+	dlgLogText = null;
+	dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
 }
+bindDialogHandlers({ act: chooseDialogOption, close: closeDialog });
 
 // Journal window: Game.journal (the AddJournalEntry port) pushed through the
 // journal store; JournalWindow (ui/overlays.jsx) lays it out in GemRB's BG2
@@ -1931,6 +2277,10 @@ window.addEventListener("keydown", (e) => {
 		closeInspect();
 		return;
 	}
+	if (e.key === "Escape" && char.get().open) {
+		toggleChar(false);
+		return;
+	}
 	if (e.key === "Escape" && trade.get().container) {
 		closeContainerView();
 		return;
@@ -1967,6 +2317,13 @@ window.addEventListener("keydown", (e) => {
 	if (e.key === "g" || e.key === "G") {
 		e.preventDefault();
 		toggleInventory();
+		return;
+	}
+	// Character sheet hotkey: c (web-native; BG2 reaches the sheet through
+	// the portrait "examine" button). Live stats of the pseudo-random PC.
+	if (e.key === "c" || e.key === "C") {
+		e.preventDefault();
+		toggleChar();
 		return;
 	}
 });
@@ -2006,12 +2363,15 @@ view.addEventListener("wheel", (e) => {
 		// unlocked container = open (walk into reach first, :2313); a drag
 		// was a pan. Deviation: hostile or locked targets walk only — attack
 		// and lockpick are menu-only (docs/engine/specs/interaction.md).
-		// GemRB's GUIWindow swallows viewport clicks while a dialog is up,
-		// so we do too. Other buttons do not order anything here; right-click
+		// GemRB's GUIWindow swallows viewport clicks while a dialog is up.
+		// Deviation (user request, decisions.md 2026-11-08): our talk window
+		// is click-through and must never block travel — the world is
+		// frozen by DF_FREEZE_SCRIPTS anyway, so clicks here can't move
+		// actors. Other buttons do not order anything here; right-click
 		// opens the action menu (see contextmenu below) — GemRB maps it to
 		// run-toggle (not ported).
-		const talking = sim?.game.activeDialog && !sim.game.activeDialog.ended;
-		if (!talking && e.button === 0 && drag && drag.moved <= 4 && (sim || el("walk").checked)) {
+		if (e.button === 0 && drag && drag.moved <= 4 && (sim || el("walk").checked)) {
+			lastClick = { x: e.offsetX, y: e.offsetY };
 			if (!sim) {
 				orderWalk(e.offsetX, e.offsetY); // pre-boot: plain walk only
 			} else {

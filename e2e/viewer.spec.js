@@ -233,7 +233,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#status")).toContainText(/talking to/i);
 		// GetDialogOptions (DialogHandler.cpp:195–226): every state exposes at
 		// least the auto continue/end bar (or the no-valid-options exit bar).
-		await expect(dlg.locator("#dlg-opts button").last()).toContainText(/(continue|exit dialogue)/i);
+		// The bar sits before the trailing "leave · Esc" button, so filter.
+		const autoBar = dlg.locator("#dlg-opts button").filter({ hasText: /continue|exit dialogue/i });
+		await expect(autoBar.first()).toBeVisible();
 		// DF_FREEZE_SCRIPTS: with the dialog open the world clock must not move.
 		const frozen = await page.evaluate(async () => {
 			const g = window.__grbSim.game;
@@ -347,15 +349,23 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const actors = window.__grbSim.map.actors;
 			return {
 				n: actors.length,
-				all: actors.every((a) => a.hp > 0 && a.hp === a.hpMax),
+				// The synthetic PC's HP is pseudo-random (chargen: 1d6, so it
+				// may already have regen'd past hpMax — check the others).
+				all: actors
+					.filter((a) => a !== window.__grbSim.pc)
+					.every((a) => a.hp > 0 && a.hp === a.hpMax),
 				first: actors[0]?.hp,
 				pc: window.__grbSim.pc.hp,
+				pcMax: window.__grbSim.pc.hpMax,
 			};
 		});
 		expect(hp.n).toBeGreaterThan(0);
 		expect(hp.all).toBe(true);
 		expect(hp.first).toBe(27); // Air Mephit MEPAIR01
-		expect(hp.pc).toBe(200); // synthetic host PC
+		expect(hp.pc).toBeGreaterThanOrEqual(1); // chargen 1d6, regen can top it over
+		expect(hp.pc).toBeLessThanOrEqual(hp.pcMax);
+		expect(hp.pcMax).toBeGreaterThanOrEqual(1);
+		expect(hp.pcMax).toBeLessThanOrEqual(6);
 	});
 
 	// Attack is menu-only now (left click never attacks — deviation,
@@ -385,6 +395,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			// needs natural 20s, which the rate-limited browser clock can
 			// starve. THAC0 1 makes the PC hit on every roll but natural 1.
 			window.__grbSim.pc.thac0 = 1;
+			// chargen HP is pseudo-random; pin both so damage arithmetic is
+			// stable and regen (1 HP / 30 ticks) cannot mask a hit.
+			window.__grbSim.pc.hp = window.__grbSim.pc.hpMax = 200;
+			window.__grbInitialHp = 200;
 			const c = window.__grbCamera;
 			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 		});
@@ -398,7 +412,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(
 				() =>
 					page.evaluate(
-						() => 27 - window.__grbSim.map.actors[0].hp + (200 - window.__grbSim.pc.hp),
+						() =>
+							27 -
+							window.__grbSim.map.actors[0].hp +
+							(window.__grbInitialHp - window.__grbSim.pc.hp),
 					),
 				{ timeout: 45_000 },
 			)
@@ -620,8 +637,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			timeout: 30_000,
 		});
 		await page.keyboard.press("g");
-		await expect(page.locator("#inventory .grb-gold")).toContainText("gold: 0");
-		await expect(page.locator("#inventory .grb-stackgrid-empty")).toBeVisible();
+		// The paperdoll opens on the chargen kit: pseudo-random gold (20+1d30)
+		// and the starting pack (sword, leather, amulet, potions, arrows).
+		await expect(page.locator("#inventory .grb-gold")).toContainText(/gold: \d+/);
+		await expect(page.locator("#inventory .grb-tile img").first()).toBeVisible({ timeout: 15_000 });
 		// Pick a chest with contents (ARE ITEM section / resolved random
 		// treasure), center it with follow-PC off and 3× zoom (same pick
 		// tolerance reasoning as the attack test), then open it via the

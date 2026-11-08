@@ -63,16 +63,28 @@
 				padding: 3px 8px; border-radius: 5px; pointer-events: none; }
 			/* Dialog panel: GemRB's GUIWindow (speaker text + numbered replies).
 			   BG2's window has no countdown; here a keyboard-less user picks via
-			   the same buttons the 1-9 keys map to. */
-			#dlg { position: absolute; left: 50%; transform: translateX(-50%); bottom: 40px;
-				width: min(640px, 94%); background: var(--glass-strong);
+			   the same buttons the 1-9 keys map to. The panel floats next to the
+			   talking creature (anchor pushed through ui/store.js), names the
+			   speaker (💬 Name · race · type) and must never block travel: the
+			   layer itself is click-through, only the window's buttons take
+			   input. #dlg is the fixed host layer (AGENTS.md rule 6); the
+			   anchored window is Preact-rendered into it (ui/overlays.jsx). */
+			#dlg { position: absolute; inset: 0; pointer-events: none; }
+			#dlg:empty { display: none; }
+			#dlg .grb-dialog { position: absolute; width: 340px;
+				background: var(--glass-strong);
 				backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
 				border: var(--hair); border-radius: 8px; padding: 10px 12px; }
-			#dlg[hidden] { display: none; }
+			#dlg button { pointer-events: auto; cursor: pointer; }
+			#dlg .grb-dlg-head { display: flex; align-items: baseline; gap: 8px;
+				margin-bottom: 6px; }
+			#dlg .grb-dlg-name { color: var(--accent); font-weight: 600; }
+			#dlg .grb-dlg-meta { color: var(--dim); font-size: 12px; text-transform: capitalize; }
 			#dlg-text { white-space: pre-wrap; margin-bottom: 8px; }
 			#dlg-opts { display: flex; flex-direction: column; gap: 4px; }
-			#dlg-opts button { text-align: left; cursor: pointer; }
+			#dlg-opts button { text-align: left; }
 			#dlg-opts button:hover { border-color: var(--accent); color: #fff; }
+			#dlg-opts .grb-dlg-leave { color: var(--dim); }
 			/* Context action menu (interaction spec): GemRB has no popup menu —
 			   the TargetMode law (GameControl.cpp:2282–2294) is presented as a
 			   web-native list; the decision law lives in sim/interaction.js. */
@@ -113,10 +125,57 @@
 			.grb-rz-ne { right: 0; top: 0; width: 12px; height: 12px; cursor: ne-resize; }
 			.grb-rz-sw { left: 0; bottom: 0; width: 12px; height: 12px; cursor: sw-resize; }
 			.grb-rz-se { right: 0; bottom: 0; width: 12px; height: 12px; cursor: se-resize; }
-			/* Message window lines (DisplayMessage model): sender name then
-			   the text; the name color is a stand-in for palette16[4]. */
+			/* Game log lines: ⏱ time + category emoji + sender + text. The log
+			   narrates game-world events (user law), categories color-coded:
+			   story/dialog/combat/world/trade/status (+ chat feed rows). */
 			.grb-msg { margin: 2px 0; }
+			.grb-msg-time { color: var(--dim); font-size: 11px;
+				font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 			.grb-msg-name { color: var(--accent); }
+			.grb-msg-story .grb-msg-name { color: #d8cfc0; }
+			.grb-msg-dialog .grb-msg-name { color: #7fb3ff; }
+			.grb-msg-combat { color: #e8b0a4; }
+			.grb-msg-world .grb-msg-name { color: #9ecf9e; }
+			.grb-msg-trade { color: #c9a227; }
+			.grb-msg-status .grb-msg-text { color: var(--dim); }
+			.grb-msg-chat .grb-msg-text { color: #b8d8b8; }
+			.grb-logscroll { flex: 1; min-height: 0; overflow-y: auto; }
+			.grb-msg-filters { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
+			.grb-chip { border-radius: 999px; padding: 1px 8px; font-size: 11px; }
+			.grb-chip-off { opacity: 0.4; text-decoration: line-through; }
+			.grb-chatline { display: flex; gap: 4px; margin-top: 6px; }
+			.grb-chat-input { flex: 1; min-width: 0; background: var(--glass-fill);
+				color: var(--text); border: var(--hair); border-radius: 6px; padding: 3px 8px;
+				font: inherit; pointer-events: auto; }
+			.grb-chat-send { padding: 3px 8px; }
+			.grb-chatfeed { margin-top: 4px; }
+			/* Window side badges (trade clarity: which pane is whose). */
+			.grb-side { border-radius: 999px; padding: 0 8px; font-size: 11px;
+				font-weight: 400; color: var(--dim); border: var(--hair); }
+			.grb-side-you { color: #9ecf9e; }
+			.grb-side-container { color: #d8b45c; }
+			.grb-side-npc { color: #7fb3ff; }
+			.grb-trade-hint { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
+			.grb-center-btn { padding: 1px 8px; font-size: 12px; }
+			/* Equipment strip + character sheet. */
+			.grb-equipped { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+			.grb-tile-worn { border-color: rgba(201, 162, 39, 0.55); }
+			.grb-tile-slot { position: absolute; left: 2px; bottom: 0; font-size: 9px;
+				color: var(--dim); text-shadow: 0 1px 2px #000, 0 0 4px #000; }
+			.grb-tile-equipable::after { content: "⚔"; position: absolute; right: 2px; top: 0;
+				font-size: 10px; color: var(--accent); text-shadow: 0 1px 2px #000; }
+			.grb-char-grid { display: flex; gap: 10px; align-items: flex-start; }
+			.grb-char-col { flex: 1; min-width: 0; }
+			.grb-char-name { margin: 0; font-weight: 600; color: var(--accent); font-size: 15px; }
+			.grb-char-head { margin: 8px 0 2px; color: var(--accent); font-size: 12px;
+				text-transform: uppercase; letter-spacing: 0.04em; }
+			.grb-char-table { border-collapse: collapse; width: 100%; font-size: 12px; }
+			.grb-char-table td { padding: 1px 4px; }
+			.grb-char-table td:last-child { text-align: right;
+				font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+			.grb-char-slots { display: flex; flex-wrap: wrap; gap: 4px; }
+			.grb-char-slot { width: 40px; height: 40px; opacity: 0.75; }
+			.grb-char-slot.grb-tile-worn { opacity: 1; }
 			/* Journal window body (entries come from Game.journal via the store). */
 			.grb-journal h3 { margin: 6px 0 2px; color: var(--accent); font-size: 13px; }
 			.grb-journal p { margin: 2px 0; }
@@ -208,11 +267,8 @@
 		</header>
 		<div id="stage">
 			<canvas id="view"></canvas>
-			<div id="hint">drag: pan · wheel: zoom · double-click: fit · left click: walk / talk / open · right click: actions · t: talk · j: journal</div>
-			<div id="dlg" hidden>
-				<div id="dlg-text"></div>
-				<div id="dlg-opts"></div>
-			</div>
+			<div id="hint">drag: pan · wheel: zoom · double-click: fit · left click: walk / talk / open · right click: actions · t: talk · g: inventory · c: character · j: journal</div>
+			<div id="dlg"></div>
 			<!-- Context action menu (main.js openCtxMenu): entries from
 			     sim/interaction.js availableActions; verbs decided in the sim. -->
 			<div id="ctx-menu" hidden></div>

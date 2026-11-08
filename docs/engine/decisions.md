@@ -6,6 +6,74 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — default PC + equipment: chargen stands in, slot matrix vendored, combat/log/seam laws from user requests
+
+Task: pseudo-random default character with a real look, equip-able items,
+a stats window; every window inside the viewport; the message window
+rebuilt as a filterable **game-world log**; chest-at-click, anchored
+dialogs with speaker identity, centered labeled trade pair (user requests,
+rounds 2–3).
+
+- **`makeDefaultPC` is a host convenience, not engine behavior.** BG2's
+  chargen is a GUI screen we do not have; without any PC there is no demo.
+  `sim/chargen.js` keeps the _rolling_ in the sim (3d6 lines + dex+1,
+  thieving sum 27–32, `hpMax = 1d6` thief HD, gold 20+1d30, standard kit
+  SW1H01/LEAT01/AMUL01/POTN54×2/MISC01×3) driven only by `game.rng`, so the
+  PC is reproducible per seed; the animId `0x6100|0x6110` + `colors[7]`
+  follow the palette law already used for sprites (CHMB1G1 rows). Deviation
+  stated in-file.
+- **Equipment law: two tables, one mask.** `Interface.cpp:2676–2790` builds
+  `slotmatrix[itemType]` from `ITEMTYPE.2DA` (row per item class, bit per
+  column that maps through SLOTTYPE) and the per-slot masks/flags from
+  `SLOTTYPE.2DA` (col0 mask, col2 EFFECT, col5 FLAGS bit0 = exists);
+  `CanEquipMask` is the AND (`Interface.cpp:2972`). Classic BG2's
+  `itemtype.2da` ships with **GemRB, not the disc**, so we vendor it
+  verbatim (`packages/core/src/data/unhardcoded/bg2.js`, allowlisted by
+  `vendor-unhardcoded.mjs`, mounted as a third `StaticSource` matching
+  `Interface.cpp:328–401`'s `unhardcoded/<gameType>` rule) — the same
+  sanctioned GPL unhardcoded channel as bg2ee/shared. `sim/equip.js` is
+  pure data-in/mutation-out; `autoEquip` skips `SLOT_EFFECT_MAGIC` slots.
+  Equipment stat bonuses (the item FX queue on equip) stay deferred.
+- **`game.onCombatEvent` seam.** `attackRoll` now emits `{kind:
+  "miss"|"hit"|"kill", attacker, target, damage?, natural?, critical?}` —
+  model facts only, same host-projection pattern as `onDisplayString`
+  (AGENTS rule 5). Phrasing, names (TLK cache) and colors are host-side;
+  Node parity keeps the seam optional (`?.`).
+- **Game log law (user rule).** The `#ui` message window is the _game log_:
+  story/dialog/combat/world/trade/status events with
+  `HH:MM:SS.mmm` timestamps, per-category colors, emojis and filter chips.
+  Engine/internal errors never enter it — they go to `mainLogger` (the
+  `#log` debug console), so "what does the log mean?" always has the same
+  answer: the game world. `gameLog(cat, text, name)` in `ui/store.js`.
+- **Viewport clamping is a window-layer invariant.** Every `WindowPanel`
+  clamps x/y into `[8, W - sliver]` on mount, on every drag/resize, on
+  geometry restore, and on `window` resize (persisted geometry stays
+  clamped). The viewport is the browser minus chrome and can change at any
+  time, so restore alone is not enough — the re-clamp listens.
+- **Dialog anchored to the talker, click-through.** `#dlg` (kept as the
+  fixed-id layer, AGENTS rule 6) now renders a `DialogWindow` anchored near
+  the speaker's projected screen position (clamped), with the talker's
+  name/race/type header resolved through the IDS tables
+  (`creatureIdentity` — the `idsName` "7 ELP"-style values). **Deviation:**
+  GemRB's dialog GUIWindow swallows viewport clicks while open; we do not,
+  because world movement is frozen by `DF_FREEZE_SCRIPTS` anyway and
+  camera/panning stays usable. Clicking the map never advances the dialog.
+- **Trade pair: click-point placement + centering + side tags.** The chest
+  opens beside the click (same window as the backpack), since "what did I
+  just click?" is answered by placing the loot where the cursor is; a
+  `⌖ center pair` verb snaps both panes to the view center, and title-bar
+  chips tag the sides **You** vs **Container** — the same identity law the
+  ⚔/🧰 log categories serve for fight/loot lines. Web conveniences (no
+  GemRB equivalent for our floating-window layout), not engine claims.
+- **Regen + revive are viewer conveniences, stated as deviations.** BG2
+  heals via rest/spells; the walk-sim has no rest screen, so the host
+  regenerates 1 HP per 30 ticks and revives the PC (`hp=1`, clear
+  `IF_REALLYDIED`) a few seconds after it falls — a dead demo PC would be
+  a dead-end demo. The sim itself keeps the literal `die()`/IF_REALLYDIED
+  law; the host never pretends otherwise.
+
+---
+
 ## 2026-11-08 — inventory & trade: ITM icons need no palette file; stacks move whole-entry; glass is presentation
 
 Task: inventory view + real item icons + open-chest trade view, all as DOM

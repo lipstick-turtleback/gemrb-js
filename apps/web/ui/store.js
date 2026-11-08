@@ -22,7 +22,18 @@ export function makeStore(initial) {
 	};
 }
 
-/** Message log window entries: { key, name, text } (displaymsg model). */
+/**
+ * Game-log window entries (DisplayMessage model, world events only — the
+ * user's law: the log narrates the game world, not engine bugs; engine
+ * diagnostics live in the debug console `#log` instead).
+ * { key, t: epoch ms, cat, name, text } where cat ∈
+ *   story   — scripted dialogue / creature speech (DisplayString)
+ *   dialog  — the talk window's own lines (choices, ends)
+ *   combat  — attacks, hits, wounds
+ *   world   — environment events (doors, traps, area travel)
+ *   trade   — items, gold, containers, equip/unequip
+ *   status  — PC state lines (the `status()` toolbar mirror)
+ */
 export const messages = makeStore([]);
 
 /** Journal window: { open, entries: [{ section, day, text }] }. */
@@ -38,31 +49,109 @@ export const inspect = makeStore({ open: false, snapshot: null });
 
 /**
  * Inventory & trade (chest) windows. Host-pushes snapshots law: the store
- * holds view-ready stacks {resref, count, name, url} (TLK names and PNG
- * data URLs resolved by apps/web/icons.js before pushing), never sim
+ * holds view-ready stacks {resref, count, name, url, equipable} (TLK names
+ * and PNG data URLs resolved by apps/web/icons.js before pushing), never sim
  * objects. main.js binds the transfer handlers; the components only call
- * them with a stack index (mutations stay in @grb/sim inventory.js).
+ * them with a stack index (mutations stay in @grb/sim inventory.js/equip.js).
+ * `chestHint` is a placement hint {x,y,seq}: opening a container from a
+ * mouse click anchors the chest window at the click (user request); the
+ * window adopts the hint only on a new seq, so drags in between stick.
+ * `centerSeq` bumps ask both trade panes to snap to a centered pair.
  */
 export const trade = makeStore({
 	invOpen: false,
 	container: null, // null | { name, stacks }
 	invStacks: [],
 	gold: 0,
+	// placement hints — {x, y, seq}: the window moves on a NEW seq only, so
+	// drags between opens stick (chest near the click, pairs centered)
+	chestHint: null,
+	invHint: null,
+	centerSeq: 0,
+	equipped: [], // view-ready [{ slot, label, name, url, resref }]
 });
 
-/** @type {{ take: null | ((index: number) => void), put: null | ((index: number) => void), close: null | (() => void) }} */
-let tradeActions = { take: null, put: null, close: null };
+/**
+ * Character sheet window: { open, snapshot } where snapshot is host-resolved
+ * { name, class, level, xp, hp, hpMax, ac, thac0, attacks, stats, thieving,
+ * gold } (chargen.js shape + live HP). The "c" key (BG2 CharScreen.py)
+ * toggles it; main.js refreshes while open.
+ */
+export const char = makeStore({ open: false, snapshot: null });
 
+/**
+ * Chat window: [{ name, text, t }] — the world-talk feed typed into the
+ * panel. Host state by design (BG2 chat has no engine model), shown beside
+ * the game log so both read like one message stream.
+ */
+export const chat = makeStore([]);
+
+/**
+ * The talk window (migrated #dlg onto the window layer — AGENTS.md "next
+ * focus"). Host pushes { open, speaker: { name, race, type } | null, text,
+ * options: [{ slot, text }], auto: { kind, slot } | null, anchor: {x,y} |
+ * null, seq } — text stays TLK-resolved strings. anchor is the speaker's
+ * screen position for the "dialog near the talker" rule; the keyboard path
+ * (DialogHandler.cpp 1–9/Enter/Esc) stays in main.js via getDialogActions.
+ */
+export const dialog = makeStore({
+	open: false,
+	speaker: null,
+	text: "",
+	options: [],
+	auto: null,
+	anchor: null,
+	seq: 0,
+});
+
+/** @type {{ act: (slot: number) => void, close: () => void } | null} */
+let dialogActions = null;
+/** @param {typeof dialogActions} h */
+export function bindDialogHandlers(h) {
+	dialogActions = h;
+}
+export function getDialogActions() {
+	return dialogActions;
+}
+
+/**
+ * Equip actions bound by main.js: index targets a backpack stack, slot a
+ * SLOTTYPE slot index (mutations stay in @grb/sim equip.js).
+ */
+/** @type {{ equip: null | ((index: number) => void), unequip: null | ((slot: number) => void), center: null | (() => void) }} */
+let equipActions = { equip: null, unequip: null, center: null };
+/** @param {Partial<typeof equipActions>} h */
+export function bindEquipHandlers(h) {
+	equipActions = { ...equipActions, ...h };
+}
+export function getEquipActions() {
+	return equipActions;
+}
+
+/**
+ * Trade (transfer) actions bound by main.js: index targets a stack in the
+ * respective side's item list — stacks move only via @grb/sim inventory.js.
+ */
+/** @type {{ take: null | ((index: number) => void), put: null | ((index: number) => void) }} */
+let tradeActions = { take: null, put: null };
 /** @param {Partial<typeof tradeActions>} h */
 export function bindTradeHandlers(h) {
 	tradeActions = { ...tradeActions, ...h };
 }
-
 export function getTradeActions() {
 	return tradeActions;
 }
 
-/** Append a message, keeping the last `max` (GemRB chat window scrollback). */
-export function pushMessage(entry, max = 60) {
-	messages.set([...messages.get().slice(-(max - 1)), entry]);
+let msgSeq = 0;
+/** Append a message, keeping the last `max` (GemRB chat window scrollback).
+ * Accepts a raw string (→ world event) or { cat?, name?, text, t?, key? }. */
+export function pushMessage(entry, max = 120) {
+	const e = typeof entry === "string" ? { cat: "world", text: entry } : entry;
+	const full = { cat: "world", t: Date.now(), key: ++msgSeq, ...e };
+	messages.set([...messages.get().slice(-(max - 1)), full]);
+}
+
+/** pushMessage with the game-world shape: { cat, name?, text }. */
+export function gameLog(cat, text, name = null) {
+	pushMessage({ cat, name, text });
 }

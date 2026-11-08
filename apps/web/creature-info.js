@@ -13,7 +13,7 @@ import { parseIds, TYPE_BY_EXT } from "@grb/core";
 
 /** Ids files we can name-resolve from the install; missing files degrade to
  * raw numbers rather than erroring. */
-const IDS_FILES = ["class", "race", "sex", "alignment", "ea"];
+const IDS_FILES = ["class", "race", "sex", "alignment", "ea", "type"];
 
 /** CRE paperdoll slot names (cre_v1.txt / IESDP slot list, slots 0–37). */
 const CRE_SLOT_NAMES = [
@@ -81,6 +81,26 @@ export async function loadIdsTables(game) {
 function idsName(tables, kind, value) {
 	const sym = tables?.get(kind)?.symbolOf(value);
 	return sym ? `${value} ${sym}` : `${value}`;
+}
+
+/**
+ * Compact identity for the dialog window header ("who is talking"):
+ * TLK name + race/creature-type IDS symbols, host-resolved law as usual.
+ * @param {any} actor sim Scriptable (with .cre when the CRE parsed)
+ * @param {{ tlk?: (id: number|null) => string|null, ids?: Map<string, any> }} opts
+ */
+export function creatureIdentity(actor, { tlk = () => null, ids } = {}) {
+	const cre = actor.cre ?? null;
+	const name =
+		(tlk(actor.longNameStrRef ?? -1) ?? "").trim() ||
+		actor.shortName ||
+		actor.scriptName ||
+		`#${actor.globalId}`;
+	return {
+		name,
+		race: cre ? idsName(ids, "race", cre.race) : null,
+		type: cre ? idsName(ids, "type", cre.type) : null,
+	};
 }
 
 const hex4 = (n) => `0x${(n >>> 0).toString(16).padStart(4, "0").toUpperCase()}`;

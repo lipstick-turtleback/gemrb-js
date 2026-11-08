@@ -275,6 +275,32 @@ fixed DOM ids untouched. Tests: `itm.test.js` + `itm-real-disc.test.js` +
 through the right-click menu, transfers stacks both ways with PNG `<img>`
 icons, and closes with Escape.
 
+Landed (round 34): the **default PC + equipment + game-log round** (user
+requests). `sim/chargen.js` `makeDefaultPC({rng})` seeds a pseudo-random
+thief PC from the sim RNG (3d6 lines, dex+1, `hpMax = 1d6`, 20+1d30 gold,
+SW1H01/LEAT01/AMUL01/POTN54×2/MISC01×3, palette+animId for the `CHMB1G1`
+`0x6100` body) — a web-host convenience standing in for the chargen UI
+(deviation, decisions.md). `sim/equip.js` ports the equipment law:
+`buildSlotMatrix` from the **vendored `unhardcoded/bg2/itemtype.2da`**
+(mounted as a third static source, `Interface.cpp:328–401`) × disc
+`SLOTTYPE.2DA` masks/flags (`Interface.cpp:2676–2790`), `canEquipType` =
+`slotmatrix[itemType] & slottype` (`:2972`), `equipEntry`/`unequipSlot`/
+`autoEquip` verbs; the host equips via click and `c` opens the character
+sheet with the worn-slot grid. Combat emits model facts through the new
+`game.onCombatEvent` seam (same pattern as `onDisplayString`); the host
+narrates hits/misses/kills into the log. The message window became the
+**game log**: world-event categories (⚔💬🧰✨🗨🌍) with timestamps, colors,
+filter chips — engine errors never enter it (debug console only). Window
+placement law: every window clamps into the live viewport (drag, persist,
+re-clamp on resize); the dialog anchors beside the speaker (name/race/type
+from IDS via `creatureIdentity`) and stays click-through (documented
+deviation from GemRB's GUIWindow swallow); the chest opens at the click
+with the pair centerable ("⌖ center pair") and sides tagged You/Container.
+Also host-side: 1 HP/30-tick regen + revive after `IF_REALLYDIED`
+(deviation — no rest screen in the viewer). Tests: `chargen.test.js`,
+`equip.test.js`, `equip-real-disc.test.js` + e2e updates (chargen HP/gold,
+dialog auto-bar filter).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

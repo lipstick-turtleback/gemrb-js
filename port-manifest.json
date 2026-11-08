@@ -215,6 +215,30 @@
 				"e2e/viewer.spec.js (chest/inventory transfer with real icons)"
 			],
 			"notes": "specs/inventory.md; paperdoll-lite: no slot grid/40-slot cap/encumbrance/equipment/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); ITM abilities/props V2 parsing still open"
+		},
+		{
+			"source": "core/Interface.cpp:2676\u20132790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328\u2013401 unhardcoded/<gameType> source rule)",
+			"target": "packages/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + packages/core/src/data/unhardcoded/bg2.js + packages/core/src/resources/game-sources.js (mount) + apps/web/ui/slots.js (labels) + apps/web/ui/{inventory,stats}.jsx (equip UI)",
+			"status": "ported-partial",
+			"tests": [
+				"packages/sim/test/equip.test.js",
+				"packages/sim/test/equip-real-disc.test.js (GRB_TEST_DATA)"
+			],
+			"notes": "specs/inventory.md extended; slot matrix + masks/exists flags + swap-on-equip ported; equipment stat bonuses (item FX on equip), ranged ammo consumption and two-weapon behavior deferred; autoEquip skips SLOT_EFFECT_MAGIC"
+		},
+		{
+			"source": "no upstream source \u2014 deviation: BG2's CharGen is a GUI screen (not in this port); rolls follow classic thief progression (1d6 HD, thieving skill budget)",
+			"target": "packages/sim/src/chargen.js (makeDefaultPC: 3d6 stats, dex+1, hpMax=1d6, thieving sum 27\u201332, gold 20+1d30, kit SW1H01/LEAT01/AMUL01/POTN54x2/MISC01x3, animId 0x6100/0x6110 + colors[7]) + apps/web/main.js startSim (boot)",
+			"status": "ported",
+			"tests": ["packages/sim/test/chargen.test.js"],
+			"notes": "web-host convenience so the demo boots a playable, reproducible-per-seed PC; chargen UI not ported; class fixed to thief for now"
+		},
+		{
+			"source": "core/GameScript.cpp DisplayString (seam pattern) + GUIWindow click swallow (deviated: dialog stays click-through; DF_FREEZE_SCRIPTS already freezes the world) + DialogHandler.cpp speaker panel",
+			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + apps/web/ui/store.js (gameLog categories) + apps/web/ui/overlays.jsx (Game Log chips/timestamps + anchored DialogWindow w/ name\u00b7race\u00b7type header) + apps/web/ui/windows.jsx (viewport clamp + resize re-clamp + centerSeq + sideLabel) + apps/web/creature-info.js (creatureIdentity via IDS)",
+			"status": "ported-partial",
+			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
+			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) \u2014 engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
 		}
 	]
 }

@@ -6,7 +6,7 @@
 // decisions.md 2026-11-07).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 const LS_PREFIX = "grb-win-";
 const MIN_W = 160;
@@ -25,6 +25,14 @@ function loadGeom(id, def) {
 	return def;
 }
 
+function persist(id, g) {
+	try {
+		localStorage.setItem(LS_PREFIX + id, JSON.stringify(g));
+	} catch {
+		/* private mode: session-only geometry is fine */
+	}
+}
+
 function clamp(g) {
 	const W = window.innerWidth;
 	const H = window.innerHeight;
@@ -39,6 +47,9 @@ function clamp(g) {
  * @param {{
  *   id: string, title: string, defaultGeom: {x:number,y:number,w:number,h:number},
  *   open?: boolean, onClose?: () => void, class?: string, children?: any,
+ *   hint?: { x: number, y: number, seq: number } | null, // reposition on new seq
+ *   centerSeq?: number, // center the window (titlebar button bumps it)
+ *   sideLabel?: string, // e.g. "You" / "NPC" for trade panes (user request)
  * }} props
  */
 export function WindowPanel({
@@ -49,11 +60,57 @@ export function WindowPanel({
 	onClose,
 	class: cls,
 	children,
+	hint = null,
+	centerSeq = 0,
+	sideLabel = null,
 }) {
 	const [geom, setGeom] = useState(() => clamp(loadGeom(id, defaultGeom)));
 	const [z, setZ] = useState(() => ++Z.top);
 	const geomRef = useRef(geom);
 	geomRef.current = geom;
+
+	// Browser resizes re-clamp every open window (user request: panels must
+	// never strand outside the viewport — the engine has no such law; this
+	// is pure window-manager hygiene for a resizable web viewport).
+	useEffect(() => {
+		const onResize = () => {
+			setGeom((g) => {
+				const c = clamp({ ...g });
+				if (c.x !== g.x || c.y !== g.y || c.w !== g.w || c.h !== g.h) persist(id, c);
+				return c.x === g.x && c.y === g.y && c.w === g.w && c.h === g.h ? g : c;
+			});
+		};
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, [id]);
+
+	// Placement hint: a NEW seq moves the window's top-left to (x, y)
+	// (chest opens at the map click, pairs snap together on open).
+	const hintSeq = hint?.seq ?? 0;
+	useEffect(() => {
+		if (!hintSeq) return;
+		setGeom((g) => {
+			const c = clamp({ ...g, x: hint.x, y: hint.y });
+			persist(id, c);
+			return c;
+		});
+		// biome-ignore lint: react-hooks/exhaustive-deps
+	}, [hintSeq]);
+
+	// Center-on-request (host bumps centerSeq, e.g. the pair-center button).
+	useEffect(() => {
+		if (!centerSeq) return;
+		setGeom((g) => {
+			const c = clamp({
+				...g,
+				x: (window.innerWidth - g.w) / 2,
+				y: Math.max(0, (window.innerHeight - g.h) / 3),
+			});
+			persist(id, c);
+			return c;
+		});
+		// biome-ignore lint: react-hooks/exhaustive-deps
+	}, [centerSeq]);
 
 	function begin(kind, edges) {
 		return (e) => {
@@ -94,11 +151,7 @@ export function WindowPanel({
 			const onUp = () => {
 				window.removeEventListener("pointermove", onMove);
 				window.removeEventListener("pointerup", onUp);
-				try {
-					localStorage.setItem(LS_PREFIX + id, JSON.stringify(geomRef.current));
-				} catch {
-					/* private mode: session-only geometry is fine */
-				}
+				persist(id, geomRef.current);
 			};
 			window.addEventListener("pointermove", onMove);
 			window.addEventListener("pointerup", onUp);
@@ -121,6 +174,9 @@ export function WindowPanel({
 		>
 			<div class="grb-title" onPointerDown={begin("move")}>
 				<span class="grb-title-text">{title}</span>
+				{sideLabel ? (
+					<span class={`grb-side grb-side-${sideLabel.toLowerCase()}`}>{sideLabel}</span>
+				) : null}
 				{onClose ? (
 					<button
 						type="button"
