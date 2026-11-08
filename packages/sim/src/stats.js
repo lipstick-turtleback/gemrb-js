@@ -1,0 +1,590 @@
+/**
+ * Actor stat tables (BaseStats/Modified + the per-tick recompute law).
+ *
+ * The behavioral law lives in docs/engine/specs/stat-mods.md — short version:
+ * GemRB never undoes timed stat mods; every map tick it resets
+ * `Modified = BaseStats` (`Actor::ResetStats`, Actor.cpp:2669–2699) and
+ * re-applies all live effects (`fxqueue.ApplyAllEffects`, Actor.cpp:2767), so
+ * `Modified` is always `Base + Σ(live effects)`. Callers must wrap the effect
+ * refresh in `resetStats()` … `endPass()` (mirrors Actor::RefreshEffects,
+ * Actor.cpp:2890–2894 + 2740–2775).
+ *
+ * Deviations (see spec §Deviations): unsigned 32 storage + `|0` for the
+ * upstream signed comparisons; PCF dispatch is an optional hook only; the
+ * BG2 MaximumAbility=25 ability override (Actor.cpp:1771–1774,
+ * Interface.cpp:1581) is baked into MAXIMUM_VALUES.
+ */
+
+/** Actor.h:41 */
+export const MAX_STATS = 256;
+/** Actor.h:42 */
+export const MAX_LEVEL = 128;
+
+/** MOD_* table, Actor.h:62–73 (numeric values are part of EFF Parameter2). */
+export const MOD_TYPE = Object.freeze({
+	ADDITIVE: 0,
+	ABSOLUTE: 1,
+	PERCENT: 2,
+	MULTIPLICATIVE: 3,
+	DIVISIVE: 4,
+	MODULUS: 5,
+	LOGAND: 6,
+	LOGOR: 7,
+	BITAND: 8,
+	OR: 9, // MOD_BITOR
+	INVERSE: 10,
+});
+
+/** IE_* stat indices from includes/ie_stats.h (only the ones the sim uses). */
+export const STAT = Object.freeze({
+	AC: 0, // ie_stats.h:217
+	MAXHP: 1, // :218
+	APR: 8, // IE_NUMBEROFATTACKS :225
+	SANCTUARY: 63, // :285 (never clamped — bit field)
+	MENTALSPEED: 77, // :301
+	PHYSICALSPEED: 78, // :302
+	STR: 36, // IE_STR
+	STREXTRA: 37, // IE_STREXTRA (18/xx strength)
+	INT: 38,
+	WIS: 39,
+	DEX: 40,
+	CON: 41,
+	CHR: 42,
+	IMPROVEDHASTE: 155, // :421 (haste flavor rank, signed: -2/-1/0/1)
+	STATE_ID: 206, // IE_STATE_ID, ie_stats.h:503
+	EXTSTATE_ID: 207, // :504
+	MOVEMENTRATE: 251, // :557
+});
+
+/** STATE_* bits (ie_stats.h:103/105, only the haste pair is ported). */
+export const STATE = Object.freeze({
+	HASTED: 0x8000,
+	SLOWED: 0x10000,
+});
+
+/**
+ * maximum_values, Actor.cpp:1504–1525 verbatim (MAX_LEVEL=128,
+ * MAX_FEATV=0xffffffff, Actor.cpp:54); 0 means "never clamp". The BG2
+ * ability override (Actor.cpp:1771–1774: STR/INT/DEX/CON/CHR/WIS =
+ * GetMaximumAbility(), BG2 default 25, Interface.cpp:1581) is applied on top.
+ */
+const RAW_MAXIMUM_VALUES = [
+	32767,
+	32767,
+	20,
+	100,
+	100,
+	100,
+	100,
+	25,
+	10,
+	25,
+	25,
+	25,
+	25,
+	25,
+	200,
+	200, // 0f
+	200,
+	200,
+	200,
+	200,
+	200,
+	100,
+	100,
+	100,
+	100,
+	100,
+	255,
+	255,
+	255,
+	255,
+	100,
+	100, // 1f
+	200,
+	200,
+	MAX_LEVEL,
+	255,
+	25,
+	100,
+	25,
+	25,
+	25,
+	25,
+	25,
+	999999999,
+	999999999,
+	999999999,
+	25,
+	25, // 2f
+	200,
+	255,
+	200,
+	100,
+	100,
+	200,
+	200,
+	25,
+	10,
+	100,
+	1,
+	1,
+	255,
+	1,
+	1,
+	0, // 3f
+	1023,
+	1,
+	1,
+	1,
+	MAX_LEVEL,
+	MAX_LEVEL,
+	1,
+	9999,
+	25,
+	200,
+	200,
+	255,
+	1,
+	20,
+	20,
+	25, // 4f
+	25,
+	1,
+	1,
+	255,
+	25,
+	25,
+	255,
+	255,
+	25,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255, // 5f
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255, // 6f
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255, // 7f
+	255,
+	255,
+	255,
+	4294967295,
+	4294967295,
+	4294967295,
+	255,
+	100,
+	100,
+	100,
+	999999,
+	5,
+	5,
+	999999,
+	1,
+	1, // 8f
+	1,
+	25,
+	25,
+	255,
+	1,
+	1,
+	1,
+	25,
+	0,
+	100,
+	100,
+	1,
+	255,
+	255,
+	255,
+	255, // 9f
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	20,
+	255,
+	255,
+	1,
+	20,
+	255,
+	999999999,
+	999999999,
+	1,
+	1, // af
+	999999999,
+	999999999,
+	0,
+	0,
+	20,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0, // bf
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	25,
+	25,
+	255,
+	255,
+	255,
+	65535,
+	65535,
+	0,
+	0, // cf - 207
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0,
+	MAX_LEVEL,
+	255,
+	65535,
+	3,
+	255,
+	255,
+	255,
+	255, // df - 223
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	255,
+	65535,
+	65535,
+	15,
+	0, // ef - 239
+	MAX_LEVEL,
+	MAX_LEVEL,
+	MAX_LEVEL,
+	MAX_LEVEL,
+	MAX_LEVEL,
+	MAX_LEVEL,
+	MAX_LEVEL,
+	MAX_LEVEL, // 0xf7 - 247
+	MAX_LEVEL,
+	MAX_LEVEL,
+	0,
+	0,
+	0,
+	0,
+	0,
+	0, // ff
+];
+
+const ABILITY_STATS = [STAT.STR, STAT.INT, STAT.DEX, STAT.CON, STAT.CHR, STAT.WIS];
+
+/**
+ * @returns {Uint32Array} copy of maximum_values with the BG2 ability override
+ * @param {number} maximumAbility BG2 default 25 (Interface.cpp:1581)
+ */
+export function buildMaximumValues(maximumAbility = 25) {
+	const values = Uint32Array.from(RAW_MAXIMUM_VALUES);
+	for (const stat of ABILITY_STATS) values[stat] = maximumAbility;
+	return values;
+}
+
+export const MAXIMUM_VALUES = buildMaximumValues();
+
+/**
+ * ClampStat, Actor.cpp:2505–2522: out-of-range passes through, IE_SANCTUARY
+ * is never clamped ("it's a bit field"), and only the upper bound exists —
+ * `maximum_values[i] > 0 && (signed)value > 0 && value > max`.
+ * @param {number} stat
+ * @param {number} value
+ */
+export function clampStat(stat, value, maximumValues = MAXIMUM_VALUES) {
+	if (stat >= MAX_STATS || stat === STAT.SANCTUARY) return value;
+	const max = maximumValues[stat];
+	if (max > 0 && (value | 0) > 0 && value > max) return max;
+	return value;
+}
+
+/**
+ * One actor's stat tables: BaseStats + Modified + the PrevStats snapshot that
+ * makes GetSafeStat return "final, not partially calculated" values while the
+ * per-tick effect pass runs (Actor.cpp:441–460).
+ */
+export class StatTable {
+	/**
+	 * @param {{logger?: {warn?: (msg: string) => void}, maximumAbility?: number}} [options]
+	 */
+	constructor(options = {}) {
+		/** @type {Uint32Array} */
+		this.base = new Uint32Array(MAX_STATS);
+		/** @type {Uint32Array} */
+		this.modified = new Uint32Array(MAX_STATS);
+		/** Snapshot taken by resetStats(); non-null only during an effect pass (Actor.h:453). */
+		this.prevStats = null;
+		this.maximumValues = buildMaximumValues(options.maximumAbility ?? 25);
+		this.logger = options.logger ?? null;
+		/** Optional post-change-function hook (Actor.cpp:1527+ table); see spec deviation 2. */
+		this.postChange = null;
+	}
+
+	/** GetStat, Actor.cpp:441–448 (out of range: upstream logs an error and yields 0). */
+	getStat(stat) {
+		if (stat >= MAX_STATS) {
+			this.logger?.warn(`GetStat out of range: ${stat}`);
+			return 0;
+		}
+		return this.modified[stat];
+	}
+
+	/** GetSafeStat, Actor.cpp:451–460. */
+	getSafeStat(stat) {
+		if (stat >= MAX_STATS) return this.getStat(stat);
+		return this.prevStats ? this.prevStats[stat] : this.modified[stat];
+	}
+
+	/**
+	 * SetStat, Actor.cpp:2524–2543: clamp, write Modified, fire the PCF hook
+	 * when the "safe" (final) value changed and pcf is requested.
+	 * @param {boolean} pcf post-change functions
+	 */
+	setStat(stat, value, pcf = 0) {
+		if (stat >= MAX_STATS) return false;
+		const v = clampStat(stat, value, this.maximumValues);
+		const previous = this.getSafeStat(stat);
+		this.modified[stat] = v;
+		if (previous !== v && pcf) {
+			this.postChange?.(stat, previous, v);
+		}
+		return true;
+	}
+
+	/** GetBase, Actor.cpp:2545–2551 (out of range → 0xffff). */
+	getBase(stat) {
+		return stat >= MAX_STATS ? 0xffff : this.base[stat];
+	}
+
+	/**
+	 * SetBase, Actor.cpp:2555–2570: carry the current (Modified − Base) bonus
+	 * over so live effects survive a base change.
+	 */
+	setBase(stat, value) {
+		if (stat >= MAX_STATS) return false;
+		const diff = this.modified[stat] - this.base[stat];
+		const v = clampStat(stat, value, this.maximumValues);
+		this.base[stat] = v;
+		return this.setStat(stat, v + diff, 1);
+	}
+
+	/** SetBaseBit, Actor.cpp:2587+: OR/clear one bit of BaseStats, refresh Modified. */
+	setBaseBit(stat, bit, setreset) {
+		const old = this.getBase(stat);
+		const value = setreset ? old | bit : old & ~bit;
+		return this.setBase(stat, value);
+	}
+
+	/**
+	 * NewStat, Actor.cpp:3404–3457. Returns the change in Modified (the
+	 * "delta" GemRB uses for e.g. HP heal tracking). Note PERCENT,
+	 * MULTIPLICATIVE, DIVISIVE, MODULUS and the bitwise ops all derive from
+	 * BaseStats — the replacement-not-delta semantics that makes the
+	 * per-tick recompute idempotent.
+	 */
+	newStat(stat, modifierValue, modifierType) {
+		const oldmod = this.getStat(stat);
+		switch (modifierType) {
+			case MOD_TYPE.ADDITIVE:
+				this.setStat(stat, this.getStat(stat) + modifierValue, 1);
+				break;
+			case MOD_TYPE.ABSOLUTE:
+				this.setStat(stat, modifierValue, 1);
+				break;
+			case MOD_TYPE.PERCENT:
+				this.setStat(stat, (this.getBase(stat) * modifierValue) / 100, 1);
+				break;
+			case MOD_TYPE.MULTIPLICATIVE:
+				this.setStat(stat, this.getBase(stat) * modifierValue, 1);
+				break;
+			case MOD_TYPE.DIVISIVE:
+				if (modifierValue === 0) break; // upstream logs an error; Modified untouched
+				this.setStat(stat, this.getBase(stat) / modifierValue, 1);
+				break;
+			case MOD_TYPE.MODULUS:
+				if (modifierValue === 0) break;
+				this.setStat(stat, this.getBase(stat) % modifierValue, 1);
+				break;
+			case MOD_TYPE.LOGAND:
+				this.setStat(stat, this.getBase(stat) && modifierValue ? 1 : 0, 1);
+				break;
+			case MOD_TYPE.LOGOR:
+				this.setStat(stat, this.getBase(stat) || modifierValue ? 1 : 0, 1);
+				break;
+			case MOD_TYPE.BITAND:
+				this.setStat(stat, this.getBase(stat) & modifierValue, 1);
+				break;
+			case MOD_TYPE.OR:
+				this.setStat(stat, this.getBase(stat) | modifierValue, 1);
+				break;
+			case MOD_TYPE.INVERSE:
+				this.setStat(stat, this.getBase(stat) ? 0 : 1, 1);
+				break;
+			default:
+				this.logger?.warn(`Invalid modifier type passed to newStat: ${modifierType}`);
+		}
+		return (this.getStat(stat) - oldmod) | 0;
+	}
+
+	/** NewBase, Actor.cpp:3459–3512. Returns the change in BaseStats. */
+	newBase(stat, modifierValue, modifierType) {
+		const oldmod = this.getBase(stat);
+		switch (modifierType) {
+			case MOD_TYPE.ADDITIVE:
+				this.setBase(stat, this.getBase(stat) + modifierValue);
+				break;
+			case MOD_TYPE.ABSOLUTE:
+				this.setBase(stat, modifierValue);
+				break;
+			case MOD_TYPE.PERCENT:
+				this.setBase(stat, (this.getBase(stat) * modifierValue) / 100);
+				break;
+			case MOD_TYPE.MULTIPLICATIVE:
+				this.setBase(stat, this.getBase(stat) * modifierValue);
+				break;
+			case MOD_TYPE.DIVISIVE:
+				if (modifierValue === 0) break;
+				this.setBase(stat, this.getBase(stat) / modifierValue);
+				break;
+			case MOD_TYPE.MODULUS:
+				if (modifierValue === 0) break;
+				this.setBase(stat, this.getBase(stat) % modifierValue);
+				break;
+			case MOD_TYPE.LOGAND:
+				this.setBase(stat, this.getBase(stat) && modifierValue ? 1 : 0);
+				break;
+			case MOD_TYPE.LOGOR:
+				this.setBase(stat, this.getBase(stat) || modifierValue ? 1 : 0);
+				break;
+			case MOD_TYPE.BITAND:
+				this.setBase(stat, this.getBase(stat) & modifierValue);
+				break;
+			case MOD_TYPE.OR:
+				this.setBase(stat, this.getBase(stat) | modifierValue);
+				break;
+			case MOD_TYPE.INVERSE:
+				this.setBase(stat, this.getBase(stat) ? 0 : 1);
+				break;
+			default:
+				this.logger?.warn(`Invalid modifier type passed to newBase: ${modifierType}`);
+		}
+		return (this.getBase(stat) - oldmod) | 0;
+	}
+
+	// --- STAT_*/STATE_* macro mirrors (EffectQueue.h:87–119) ---
+
+	/** STAT_ADD: SetStat(Modified + mod, pcf=0) — EffectQueue.h:88. */
+	statAdd(stat, mod) {
+		this.setStat(stat, this.getStat(stat) + mod, 0);
+	}
+
+	/** STAT_SUB — EffectQueue.h:89. */
+	statSub(stat, mod) {
+		this.setStat(stat, this.getStat(stat) - mod, 0);
+	}
+
+	/** STAT_SET — EffectQueue.h:90. */
+	statSet(stat, mod) {
+		this.setStat(stat, mod, 0);
+	}
+
+	/** STAT_MUL (percent of current Modified) — EffectQueue.h:94. */
+	statMul(stat, percent) {
+		this.setStat(stat, (this.getStat(stat) * percent) / 100, 0);
+	}
+
+	/** STATE_GET / STATE_SET / STATE_CURE: direct bit ops on Modified[IE_STATE_ID]. */
+	stateGet(bit) {
+		return this.getStat(STAT.STATE_ID) & bit;
+	}
+
+	stateSet(bit) {
+		this.modified[STAT.STATE_ID] |= bit;
+	}
+
+	stateCure(bit) {
+		this.modified[STAT.STATE_ID] &= ~bit;
+	}
+
+	/** BASE_STATE_SET / BASE_STATE_CURE (EffectQueue.h:118–119). */
+	baseStateSet(bit) {
+		this.setBaseBit(STAT.STATE_ID, bit, true);
+	}
+
+	baseStateCure(bit) {
+		this.setBaseBit(STAT.STATE_ID, bit, false);
+	}
+
+	/**
+	 * The ResetStats half of the per-tick pass (Actor.cpp:2669–2699): snapshot
+	 * the current Modified into PrevStats, then `Modified = BaseStats` so live
+	 * effects re-apply onto the clean base. Call resetStats() → fxqueue
+	 * refresh → endPass() (mirrors Actor::RefreshEffects, Actor.cpp:2890/2740).
+	 */
+	resetStats() {
+		this.prevStats = Uint32Array.from(this.modified);
+		this.modified.set(this.base);
+	}
+
+	/** The tail of the pass: PrevStats = nullptr (Actor.cpp:2775). */
+	endPass() {
+		this.prevStats = null;
+	}
+}
