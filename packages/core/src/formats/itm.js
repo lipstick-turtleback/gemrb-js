@@ -5,14 +5,22 @@
 // documented quirk: "the first ability header of an item equipped in a
 // weapon/off-hand slot is treated as the weapon ability").
 //
-// Offsets verified against iesdp itm_v1.txt AND the real BG2 demo disc:
+// Offsets verified against iesdp itm_v1.txt, GemRB's ITMImporter::GetItem
+// read order (ITMImporter.cpp:137–178) AND the real BG2 demo disc:
 //   0x0000  signature+version (8 bytes, "ITM V1  " / "ITM V2.0")
 //   0x0008  long name strref
 //   0x000c  identified name strref
-//   0x0010  flags (word)
-//   0x0012  weight (word)
-//   0x0014  price (dword)
+//   0x0010  replacement item resref (8) — never parsed here
+//   0x0018  flags (dword)
 //   0x001c  item category (word) — "ITEMCAT is offset 0x1C" (iesdp)
+//   0x0034  price (dword)
+//   0x0038  stack amount (word) — max per stack; GemRB's importer quirk:
+//           a value of 1 means "not stackable" (ITMImporter.cpp:171–173)
+//   0x003a  inventory icon resref (8) — the 80×80-ish BAM drawn in
+//           inventory/trade slots (Item.h ItemIcon; GUIInventory uses it)
+//   0x0042  lore to identify (word)
+//   0x0044  ground icon resref (8)
+//   0x004c  weight (dword)
 //   0x0064  offset to ability headers (dword)
 //   0x0068  number of ability headers (word)
 // Ability block, dice fields (identical in V1 and V2 — V2 appends at 0x1c+):
@@ -35,7 +43,7 @@ const STRIDES = new Map([
 
 /** @typedef {{ type: number, location: number, thac0Bonus: number, diceSides: number, damageType: number, diceThrown: number, damageBonus: number }} ItmAbility */
 
-/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, weight: number, price: number, itemType: number, groundIcon: string, abilitiesOffset: number, abilities: ItmAbility[] }} Itm */
+/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, price: number, stackAmount: number, inventoryIcon: string, groundIcon: string, weight: number, itemType: number, abilitiesOffset: number, abilities: ItmAbility[] }} Itm */
 
 /** @param {{ bytes: Uint8Array, name?: string }} source */
 export function parseItm({ bytes, name = "itm" }) {
@@ -52,21 +60,21 @@ export function parseItm({ bytes, name = "itm" }) {
 		version,
 		longNameStrRef: reader.readU32(),
 		identifiedNameStrRef: reader.readU32(),
-		flags: reader.readU16(),
-		weight: reader.readU16(),
-		price: reader.readU32(),
 	};
-	// 0x18 item level + 0x1a unknown are not consumed by the sim; 0x1c is
-	// the item category (ITEMCAT.IDS), the only header stat combat cares about.
-	reader.skip(4);
-	itm.itemType = reader.readU16();
-	// Header bytes 0x1e–0x43 are not consumed by the sim; 0x44 is the
-	// Ground Icon resref (itm_v1.txt "Ground icon (BAM)", same in v2.0;
-	// ITMImporter.cpp:177 ReadResRef) — the sprite drawn for items lying on
-	// a pile (Container.cpp:128 GetBAMSprite(itm->GroundIcon, 0, 0)).
-	reader.skip(0x44 - 0x1e);
-	itm.groundIcon = reader.readResRef();
-	reader.skip(0x64 - 0x4c); // Weight/descriptions/enchantment
+	// 0x10 ReplacementItem resref (ITMImporter.cpp:139) is not consumed.
+	reader.skip(0x18 - 0x10);
+	itm.flags = reader.readU32(); // 0x18
+	// 0x1e usability bitmask + 0x20–0x33 minimum-ability bytes are not
+	// consumed by the sim; the item category (ITEMCAT.IDS) sits at 0x1c.
+	itm.itemType = reader.readU16(); // 0x1c
+	reader.skip(0x34 - 0x1e);
+	itm.price = reader.readU32(); // 0x34
+	itm.stackAmount = reader.readU16(); // 0x38 — GemRB maps 1 → 0 (see header)
+	itm.inventoryIcon = reader.readResRef(); // 0x3a
+	reader.skip(0x44 - 0x42); // Lore to ID (word)
+	itm.groundIcon = reader.readResRef(); // 0x44 (Container.cpp:128 pile sprite)
+	itm.weight = reader.readU32(); // 0x4c
+	reader.skip(0x64 - 0x50); // descriptions, description icon, enchantment
 	itm.abilitiesOffset = reader.readU32();
 	const abilityCount = reader.readU16();
 

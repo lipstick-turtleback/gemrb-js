@@ -203,6 +203,18 @@
 				"packages/sim/test/thieving-real-disc.test.js"
 			],
 			"notes": "specs/thieving.md; deviations: model returns {triggers,events} plain data (GroundContainer not a Scriptable), no audio/PC-inventory subsystem (events), host raises feedbackLevel to FT_ACTIONS|FT_MISC (engine default 0, Interface.h:697), 3ED/IWD2 branches out of scope; BG2 laws kept verbatim (key never consumed, gold quirk, AttackedBy-no-trigger)"
+		},
+		{
+			"source": "plugins/ITMImporter/ITMImporter.cpp:130–178 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
+			"target": "packages/core/src/formats/itm.js + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
+			"status": "ported-partial",
+			"tests": [
+				"packages/core/test/itm.test.js",
+				"packages/core/test/itm-real-disc.test.js",
+				"packages/sim/test/inventory.test.js",
+				"e2e/viewer.spec.js (chest/inventory transfer with real icons)"
+			],
+			"notes": "specs/inventory.md; paperdoll-lite: no slot grid/40-slot cap/encumbrance/equipment/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); ITM abilities/props V2 parsing still open"
 		}
 	]
 }

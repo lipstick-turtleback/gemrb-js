@@ -32,6 +32,8 @@ import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import {
 	ADIRF,
+	addGold,
+	addItem,
 	availableActions,
 	bootArea,
 	buildScriptRegistry,
@@ -47,20 +49,26 @@ import {
 	INTERACT_RANGE_PX,
 	inInteractRange,
 	Movable,
+	makeInventory,
+	makeStack,
 	openContainer,
 	openDialog,
 	pickpocket,
 	prepareThievingTables,
+	putIntoContainer,
 	resolveEntrancePlacement,
 	Scriptable,
 	Searchmap,
 	snapToWalkable,
+	stackCount,
 	TYPE,
+	takeFromContainer,
 	tryBashLock,
 	tryDisarm,
 	tryPickLock,
 } from "@grb/sim";
 import { creatureSnapshot, loadIdsTables } from "./creature-info.js";
+import { createIconService } from "./icons.js";
 import {
 	advanceAnimation,
 	bodyLayout,
@@ -72,7 +80,7 @@ import {
 	stancePlaysOnce,
 } from "./sprites.js";
 import { mountUI } from "./ui/overlays.jsx";
-import { inspect, journal, popups, pushMessage } from "./ui/store.js";
+import { bindTradeHandlers, inspect, journal, popups, pushMessage, trade } from "./ui/store.js";
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("status");
@@ -82,6 +90,9 @@ const ctx = view.getContext("2d", { alpha: false });
 
 /** @type {any} */
 let game = null; // { scheduler, areas: string[] }
+
+/** @type {{ itemMeta: Function, iconUrl: Function, describe: Function } | null} */
+let icons = null; // created per game root in loadGame() — see icons.js
 
 // ── Preact overlay helpers ─────────────────────────────────────────────────
 // The host resolves TLK text before it reaches the stores: sim state stays
@@ -244,6 +255,10 @@ async function boot(filesystem, label, autoArea) {
 		}
 		game = { scheduler, areas: renderable, tlk };
 		tlkCache.clear(); // new game root → strrefs mean different things
+		// Item icon pipeline for the inventory/trade windows (icons.js):
+		// real ITM inventoryIcon BAMs decoded with the same core+BAM path
+		// the sprites use, PNG data URLs for <img>.
+		icons = createIconService(scheduler, { tlk: tlkStr });
 		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
 		el("fit").disabled = false;
@@ -679,7 +694,11 @@ async function startSim(enterVia) {
 	pc.strength = 18;
 	pc.strengthExtra = 0;
 	pc.level = 1;
-	pc.gold = 0;
+	// Party inventory (makeInventory → {items, gold} — packages/sim/src/
+	// inventory.js): stacks are engine-shaped entries ({resref, usages…}),
+	// gold is the party pool steal events pay into. The host places the
+	// model on the synthetic PC; every mutation goes through inventory.js.
+	pc.inv = makeInventory();
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
@@ -801,6 +820,7 @@ function stopSim() {
 	closeInspect(); // the inspected actor dies with the sim (new area = new actors)
 	pendingAction = null; // queued walk-then-act dies with it too
 	closeCtxMenu();
+	resetTradeUi(); // the paperdoll/chest windows die with the sim too
 	if (!sim) return;
 	cancelAnimationFrame(sim.raf);
 	closeDialog(); // the dialog panel must never outlive its sim
@@ -1392,7 +1412,8 @@ function executeAction(target, actionId) {
 		consumeThieving(r);
 		if (r.ok) {
 			c.opened = true; // our addition: open state for the view
-			status(`opened ${c.name || "container"} · ${c.items.length} item(s) · trade UI not ported`);
+			status(`opened ${c.name || "container"} · ${c.items.length} item(s)`);
+			openContainerView(c);
 		} else {
 			status(`locked: ${c.name || "container"} (lock difficulty ${c.lockDifficulty})`);
 		}
@@ -1498,13 +1519,26 @@ function consumeThieving(result) {
 				status(`+${ev.individual} XP (shared ${ev.xp})`);
 				break;
 			case "steal-gold":
-				sim.pc.gold += ev.amount; // party pool (Game::GoldTotal analogue)
+				addGold(sim.pc.inv, ev.amount); // party pool (Game::GoldTotal analogue)
 				sim.game.log.push(`steal: ${ev.amount} gold`);
+				void pushTrade();
 				break;
 			case "steal-item":
-				sim.game.log.push(
-					`steal: ${ev.item?.resRef ?? "?"} (slot ${ev.slot}) — no PC inventory yet`,
+				// Host-side AddSlotItem (thieving.js deviation 5): the sim
+				// already spliced the entry off the victim's CRE items; the
+				// stack rides into the party inventory (usages[0]=count per
+				// Inventory.cpp:550).
+				addItem(
+					sim.pc.inv,
+					makeStack({
+						resref: ev.item?.resRef ?? "??????",
+						count: stackCount(ev.item),
+						expired: ev.item?.expired ?? 0,
+						flags: ev.item?.flags ?? 0,
+					}),
 				);
+				sim.game.log.push(`steal: ${ev.item?.resRef ?? "?"} (slot ${ev.slot})`);
+				void pushTrade();
 				break;
 			case "attacked":
 				// BG2 Actions.cpp:4730–4736 AttackedBy: victim turns hostile on
@@ -1525,6 +1559,88 @@ function consumeThieving(result) {
 			`trigger 0x${t.id.toString(16)} param ${t.param} (no container script listener yet)`,
 		);
 	}
+}
+
+// ── inventory & trade (chest) UI ─────────────────────────────────────────────
+// The paperdoll/chest projection: pc.inv and the container's items (sim
+// model, @grb/sim inventory.js) are the truth; the Preact windows render
+// host-pushed view-ready stacks — TLK names and PNG icons resolved by
+// apps/web/icons.js through the real ITM→BAM pipeline (host-resolves-text
+// law, same as tlkStr for messages). Transfer handlers below are the only
+// code path that moves stacks, and only via inventory.js functions — the
+// host never splices model arrays itself (AGENTS.md rule 5).
+// Deviation: BG2's paperdoll is a 40-slot grid with equipment slots and
+// mouse drag-drop, and closing a container runs CloseContainer (Actions.cpp)
+// against the container script; GroundContainer is not a Scriptable here,
+// so close is view-only. Equipment and drop-to-ground land with their own
+// rounds; see docs/engine/specs/inventory.md.
+
+/** @type {object | null} the container whose chest window is open */
+let activeContainer = null;
+
+/** @returns {Promise<{resref: string, count: number, name: string, url: string|null}[]>} */
+async function tradeStacks(items) {
+	return Promise.all(
+		items.map(async (it) => {
+			const meta = await icons.itemMeta(it.resref);
+			return {
+				resref: it.resref,
+				count: stackCount(it),
+				name: meta.name,
+				url: await icons.iconUrl(meta.icon),
+			};
+		}),
+	);
+}
+
+/** Push the current inventory + container models into the trade store. */
+async function pushTrade() {
+	if (!icons || !sim?.pc?.inv) {
+		trade.set({ invOpen: false, container: null, invStacks: [], gold: 0 });
+		return;
+	}
+	const inv = sim.pc.inv;
+	const c = activeContainer;
+	trade.set({
+		...trade.get(),
+		invStacks: await tradeStacks(inv.items),
+		gold: inv.gold,
+		container: c ? { name: c.name || "container", stacks: await tradeStacks(c.items) } : null,
+	});
+}
+
+function openContainerView(c) {
+	activeContainer = c;
+	bindTradeHandlers({
+		take: (i) => {
+			takeFromContainer(c, sim.pc.inv, i);
+			void pushTrade();
+		},
+		put: (i) => {
+			putIntoContainer(sim.pc.inv, c, i);
+			void pushTrade();
+		},
+		close: closeContainerView,
+	});
+	void pushTrade();
+}
+
+function closeContainerView() {
+	if (activeContainer) activeContainer.opened = false; // view state (our addition)
+	activeContainer = null;
+	trade.set({ ...trade.get(), container: null });
+}
+
+/** Trade windows die with the sim (new area → new synthetic PC, new map). */
+function resetTradeUi() {
+	closeContainerView();
+	trade.set({ invOpen: false, container: null, invStacks: [], gold: 0 });
+}
+
+function toggleInventory() {
+	const open = !trade.get().invOpen;
+	trade.set({ ...trade.get(), invOpen: open });
+	if (open) void pushTrade();
 }
 
 /**
@@ -1815,6 +1931,14 @@ window.addEventListener("keydown", (e) => {
 		closeInspect();
 		return;
 	}
+	if (e.key === "Escape" && trade.get().container) {
+		closeContainerView();
+		return;
+	}
+	if (e.key === "Escape" && trade.get().invOpen) {
+		toggleInventory();
+		return;
+	}
 	if (e.code === "Space") {
 		e.preventDefault(); // the page must not scroll
 		sim.paused = !sim.paused;
@@ -1833,6 +1957,16 @@ window.addEventListener("keydown", (e) => {
 		e.preventDefault();
 		if (inspect.get().open) closeInspect();
 		else if (sim.hover) openInspect(sim.hover);
+		return;
+	}
+	// Paperdoll hotkey: g toggles the inventory window. BG2 binds I, which
+	// this viewer already uses for the inspector — deviation noted in
+	// docs/engine/specs/inventory.md. With a container open the two windows
+	// form the trade view: click a chest stack to take it, click an
+	// inventory stack to put it back.
+	if (e.key === "g" || e.key === "G") {
+		e.preventDefault();
+		toggleInventory();
 		return;
 	}
 });

@@ -603,6 +603,94 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#inspect")).toBeVisible();
 	});
 
+	// Inventory & trade (docs/engine/specs/inventory.md): g opens the
+	// paperdoll window; opening a real ARE chest opens the container window
+	// with real engine item icons (ITM inventoryIcon BAM → PNG <img>), and
+	// clicking a stack transfers the whole entry between the two sim models
+	// through @grb/sim inventory.js only. e2e convenience: the picked
+	// container is force-unlocked so the test exercises the transfer law,
+	// not the lock table (the lockpick path is unit-tested in sim).
+	test("chest opens the trade windows; stacks transfer with real item icons", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		await page.keyboard.press("g");
+		await expect(page.locator("#inventory .grb-gold")).toContainText("gold: 0");
+		await expect(page.locator("#inventory .grb-stackgrid-empty")).toBeVisible();
+		// Pick a chest with contents (ARE ITEM section / resolved random
+		// treasure), center it with follow-PC off and 3× zoom (same pick
+		// tolerance reasoning as the attack test), then open it via the
+		// right-click menu like a player.
+		const box = await page.locator("#view").boundingBox();
+		await page.uncheck("#follow"); // free scroll: the camera stays where we set it
+		const center = await page.evaluate(() => {
+			const c = window.__grbSim.map.containers.find((c) => c.items.length > 0);
+			if (!c) return null;
+			c.flags &= ~1; // drop CONT_LOCKED (TileMap.h:13) — e2e convenience
+			// Find a world point the engine's own pick law agrees is inside
+			// this container: polygon centroid → vertices → bbox center.
+			// (The block anchor `pos` is NOT guaranteed inside the outline.)
+			const pts = c.polygon ?? [];
+			const bboxC = { x: c.bbox.x + c.bbox.w / 2, y: c.bbox.y + c.bbox.h / 2 };
+			const mean = pts.length
+				? pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), {
+						x: 0,
+						y: 0,
+					})
+				: bboxC;
+			const hit = [mean, ...pts, bboxC].find((p) => window.__grbSim.map.containerAt(p) === c);
+			if (!hit) return { err: "no pickable point in this container" };
+			const cam = window.__grbCamera;
+			cam.scale = 3;
+			const { width: cw, height: ch } = document.getElementById("view").getBoundingClientRect();
+			cam.tx = cw / 2 - hit.x * cam.scale;
+			cam.ty = ch / 2 - hit.y * cam.scale;
+			return { x: cw / 2, y: ch / 2 };
+		});
+		expect(center, "AR0601 must have a pickable container with items").toBeTruthy();
+		expect(center.err, center.err ?? "").toBeUndefined();
+		await page.mouse.click(box.x + center.x, box.y + center.y, { button: "right" });
+		const openBtn = page.locator("#ctx-menu button").filter({ hasText: /^open/i }); // not "Bash open"
+		await expect(openBtn).toBeVisible({ timeout: 5_000 });
+		await openBtn.click();
+		await expect(page.locator("#chest")).toBeVisible({ timeout: 30_000 }); // walk-then-open
+		// Real BAM icon proof: the tile <img> is a PNG data URL off the ITM
+		// pipeline, not a CSS placeholder.
+		await expect(page.locator("#chest .grb-tile img").first()).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator("#chest .grb-tile img").first()).toHaveAttribute(
+			"src",
+			/^data:image\/png/,
+		);
+		const counts = () =>
+			page.evaluate(() => ({
+				chest: window.__grbSim.map.containers.find((c) => c.opened)?.items.length ?? -1,
+				inv: window.__grbSim.pc.inv.items.length,
+			}));
+		const before = await counts();
+		expect(before.chest).toBeGreaterThan(0);
+		await page.locator("#chest .grb-tile").first().click(); // take → inventory
+		await expect(page.locator("#inventory .grb-tile img").first()).toBeVisible({ timeout: 5_000 });
+		await expect
+			.poll(
+				async () =>
+					(await counts()).inv === before.inv + 1 && (await counts()).chest === before.chest - 1,
+			)
+			.toBeTruthy();
+		// Return it: with a container open, a paperdoll click is the put verb.
+		await page.locator("#inventory .grb-tile").first().click();
+		await expect.poll(counts).toEqual({ chest: before.chest, inv: before.inv });
+		// Escape closes the windows (chest first, then the paperdoll).
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#chest")).toBeHidden();
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#inventory")).toBeHidden();
+	});
+
 	test("scripts run only inside the viewport; off-screen actors idle", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {

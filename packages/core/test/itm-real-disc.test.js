@@ -64,3 +64,36 @@ test("mephit CREs carry the combat stats the sim mounts", { skip }, async () => 
 	assert.equal(air.thac0, 17); // 0x52
 	assert.equal(air.numAttacks, 2); // 0x53
 });
+
+test("real items carry inventory+ground icons that resolve as BAMs", { skip }, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, parseItm, TYPE_BY_EXT } = await import("@grb/core");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	// Short sword +1, header fields verified by hand against the disc.
+	const sword = parseItm({
+		bytes: (await scheduler.getBytes("SW1H20", TYPE_BY_EXT.itm)).slice(),
+		name: "SW1H20",
+	});
+	assert.equal(sword.inventoryIcon, "ISW1H20"); // itm_v1.txt 0x3a
+	assert.equal(sword.groundIcon, "GSW1H01"); // 0x44
+	assert.equal(sword.weight, 4); // 0x4c
+	assert.equal(sword.price, 55); // 0x34
+	// Non-stackable items on disc carry stackAmount == 1, which the GemRB
+	// importer maps to 0 ("not stackable", ITMImporter.cpp:171–173).
+	assert.equal(sword.stackAmount, 1);
+	for (const ref of [sword.inventoryIcon, sword.groundIcon]) {
+		const bam = await scheduler.getBytes(ref, TYPE_BY_EXT.bam);
+		assert.ok(bam && bam.length > 0, `${ref} resolves as a BAM`);
+	}
+	const misc = parseItm({
+		bytes: (await scheduler.getBytes("MISC01", TYPE_BY_EXT.itm)).slice(),
+		name: "MISC01",
+	});
+	assert.equal(misc.inventoryIcon, "IMISC01");
+	assert.equal(misc.groundIcon, "GMISC01");
+});

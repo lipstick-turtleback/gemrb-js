@@ -257,6 +257,24 @@ deviation raising it to `FT_ACTIONS|FT_MISC`; SLOTTYPE **EFFECT is column 4** (r
 the round-31 note); synthetic PC gets explicit `thieving` stats and `interaction.js` gating now reads
 the seam. Tests: `packages/sim/test/thieving.test.js` + `thieving-real-disc.test.js` (demo disc).
 
+Landed (round 33): the **inventory & trade round** (spec
+[`specs/inventory.md`](./specs/inventory.md)). `sim/inventory.js` is the stack
+model (`makeStack`, `addItem` = bare `push_back` — `Inventory.cpp:130–135`,
+count in `usages[0]`, `takeFromContainer`/`putIntoContainer` whole-entry
+moves, gold pool); `itm.js` V1 header corrected against `ITMImporter.cpp:130–178`
+(**`inventoryIcon` at `0x3a`**, weight `0x4c`, price `0x34`), and the icon
+pipeline `apps/web/icons.js` needs **no palette file** — BG2 icons are BAM V1
+with the 256×4 palette embedded, so `decodeFrame(0)` is what GemRB draws (the
+disc ships zero `.pal` files). Host: `g` toggles the paperdoll window (`i` is
+the inspector), opening a container opens the chest window, tile clicks call
+exactly one `inventory.js` function then re-push snapshots into the `trade`
+store. All dialogs/controls/journals/logs restyled as semi-transparent glass
+(`--glass*` tokens + `backdrop-filter`) — CSS presentation only, canvas and
+fixed DOM ids untouched. Tests: `itm.test.js` + `itm-real-disc.test.js` +
+`inventory.test.js` + an e2e that force-unlocks an AR0601 chest, opens it
+through the right-click menu, transfers stacks both ways with PNG `<img>`
+icons, and closes with Escape.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

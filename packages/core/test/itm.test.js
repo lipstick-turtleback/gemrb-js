@@ -10,7 +10,17 @@ import { ITM_V1, ITM_V2, parseItm, UnsupportedFormatError } from "@grb/core";
 
 const AB_V1 = 28;
 
-function itmBytes({ version = ITM_V1, itemType = 1, abilities = [] }) {
+function itmBytes({
+	version = ITM_V1,
+	itemType = 1,
+	flags = 0x2c,
+	price = 123456,
+	stackAmount = 20,
+	inventoryIcon = "ICONS01\u0000",
+	groundIcon = "GROUN01\u0000",
+	weight = 30,
+	abilities = [],
+}) {
 	const abOff = 0x72;
 	const buf = new Uint8Array(abOff + abilities.length * (version === ITM_V2 ? 48 : AB_V1));
 	const d = new DataView(buf.buffer);
@@ -18,7 +28,13 @@ function itmBytes({ version = ITM_V1, itemType = 1, abilities = [] }) {
 		for (let i = 0; i < s.length; i++) buf[off + i] = s.charCodeAt(i);
 	};
 	text(0, version);
+	d.setUint32(0x18, flags, true);
 	d.setUint16(0x1c, itemType, true);
+	d.setUint32(0x34, price, true);
+	d.setUint16(0x38, stackAmount, true);
+	text(0x3a, inventoryIcon);
+	text(0x44, groundIcon);
+	d.setUint32(0x4c, weight, true);
 	d.setUint32(0x64, abOff, true);
 	d.setUint16(0x68, abilities.length, true);
 	abilities.forEach((a, i) => {
@@ -51,6 +67,14 @@ test("parseItm reads the weapon ability dice from the V1 layout", () => {
 	});
 	assert.equal(itm.version, ITM_V1);
 	assert.equal(itm.itemType, 1);
+	// Header fields outside the ability block (itm_v1.txt offsets, the
+	// 0x10 region is the ReplacementItem resref — the old wrong offsets).
+	assert.equal(itm.flags, 0x2c);
+	assert.equal(itm.price, 123456);
+	assert.equal(itm.stackAmount, 20);
+	assert.equal(itm.inventoryIcon, "ICONS01");
+	assert.equal(itm.groundIcon, "GROUN01");
+	assert.equal(itm.weight, 30);
 	assert.equal(itm.abilities.length, 1);
 	assert.deepEqual(itm.abilities[0], {
 		type: 0,

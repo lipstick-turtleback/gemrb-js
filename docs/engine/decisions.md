@@ -6,6 +6,53 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — inventory & trade: ITM icons need no palette file; stacks move whole-entry; glass is presentation
+
+Task: inventory view + real item icons + open-chest trade view, all as DOM
+windows; plus a semi-transparent "glass" restyle of every dialog/control.
+
+- **Item icons need no `colors.pal`.** We first tried to load a global
+  palette for icons and found the BG2 demo disc ships **zero `.pal` files**
+  (find-verified), and `ResourceManager.cpp:23–27` TypeNames has no "pal"
+  entry — GemRB never loads one for icons either. `BamV1` embeds its 256×4
+  palette in the file (`packages/core/src/formats/bam.js:183`
+  `Palette.fromBGRA`), so `Bam.decodeFrame(0)` with no argument is exactly
+  what GemRB draws. Decision: icons resolve ITM→`inventoryIcon`→BAM→frame 0
+  with embedded palette; a hypothetical V2 icon would fall to the decodeFrame
+  default (deviation, but no BG2 item icon is V2).
+- **ITM V1 header offsets corrected against the importer.** The old
+  `itm.js` read flags/weight/price from the `ReplacementItem` region;
+  `ITMImporter.cpp:130–178` gives V1 offsets — flags `0x18`, itemType `0x1c`,
+  price `0x34`, stackAmount `0x38`, **inventoryIcon resref `0x3a`**,
+  groundIcon `0x44`, weight `0x4c`, abilities `0x64`. Locked by
+  `itm-real-disc.test.js` (SW1H20 → `ISW1H20`, weight 4, price 55).
+  ResRefs trim NULs only — a fixture with padded spaces was fixed, not the
+  shared reader.
+- **Stacks move whole-entry, add never merges.** `Inventory::AddItem` is a
+  bare `push_back` (`Inventory.cpp:130–135`): two entries of the same resref
+  coexist; the GUI partial-stack split (`Inventory.cpp:2155–2167`) is a
+  drag-merge we deliberately do not port (no drag UI). `takeFromContainer`/
+  `putIntoContainer` splice+push the same object; count lives in
+  `usages[0]` (`Inventory.cpp:550`). No 40-slot cap, no encumbrance, no
+  equipment — documented as paperdoll-lite.
+- **Trade windows push snapshots, not sim objects.** The Preact `trade`
+  store holds `{resref, count, name, url}`; each click calls exactly one
+  `inventory.js` function, then the host re-pushes — same host-pushes-
+  snapshots law as the message window, so Node parity is untouched.
+- **Glass restyle is UI-only.** `header/#hint/#dlg/#ctx-menu/#ui .grb-win/
+  .grb-bubble` now use `--glass`/`--glass-fill` tokens with
+  `backdrop-filter: saturate(1.2) blur(12px)` and hairline borders. Canvas
+  rendering and all fixed DOM ids are unchanged — transparency is CSS
+  presentation, never engine state.
+- **`g` opens the paperdoll, not `i`.** BG2 binds `I`, already taken by the
+  web inspector (and its e2e); deviating here keeps the existing DOM-id
+  contract. Escape closes chest first, then paperdoll.
+- **e2e picks the chest by the engine's own law.** Clicking the container's
+  `pos` anchor misses (the anchor can sit outside the outline; our AR0601
+  chest is type 8). The test now scans polygon centroid → vertices → bbox
+  center and clicks the first point `map.containerAt()` confirms — pick
+  correctness stays the law's job, not the test's.
+
 ## 2026-11-08 — thieving port: model returns law data, host projects; feedback + seam deviations
 
 Task: port lockpick/bash/detect/disarm/pickpocket (`packages/sim/src/thieving.js`) and wire the right-click menu so the actions actually run.

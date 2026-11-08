@@ -1,0 +1,106 @@
+# Inventory, item icons & the trade view
+
+**Status: ported (paperdoll-lite)** — `packages/sim/src/inventory.js`
+(model), `apps/web/icons.js` (ITM→icon raster), `apps/web/ui/inventory.jsx`
+(two Preact windows), host wiring in `apps/web/main.js`
+(`openContainerView`/`pushTrade`). Tests: `packages/sim/test/inventory.test.js`,
+`packages/core/test/itm.test.js` + `itm-real-disc.test.js`,
+`e2e/viewer.spec.js` ("chest opens the trade windows…"). Cites are GemRB
+master (`_blobs_/gemrb-master/gemrb/`). Container _blocking/trap/lock_ law
+lives in [containers.md](./containers.md) and thieving verbs in
+[thieving.md](./thieving.md); this file covers stacks, icons, and the view.
+
+## ITM V1 header layout (what the parser reads)
+
+`plugins/ITMImporter/ITMImporter.cpp:130–178` (verified against IESDP):
+
+| offset  | field                    | note                                          |
+| ------- | ------------------------ | --------------------------------------------- |
+| 0x08    | longName strref          | un-identified name                            |
+| 0x0c    | identifiedName strref    | identified name                               |
+| 0x18    | flags dword              | —                                             |
+| 0x1c    | itemType word            | —                                             |
+| 0x34    | price dword              | —                                             |
+| 0x38    | stackAmount word         | 0 = not stackable (`ITMImporter.cpp:171–173`) |
+| 0x3a    | **inventoryIcon resref** | the 8-char BAM drawn in any paperdoll         |
+| 0x44    | groundIcon resref        | —                                             |
+| 0x4c    | weight dword             | —                                             |
+| 0x64/66 | abilities offset/count   | —                                             |
+
+An older version of `packages/core/src/formats/itm.js` misread
+flags/weight/price from the `ReplacementItem` region (the offsets the
+summary of the V2 layout lists first); the corrected V1 offsets above are
+locked by `itm-real-disc.test.js` (SW1H20: icon `ISW1H20`, weight 4, price
+55, stackAmount 1 — real BG2 disc). ResRefs trim NULs **only** — IESDP pads
+with NULs, trailing spaces are data.
+
+## Item icons: BAM V1 carries its own palette
+
+`Item::GetIconBitmap` (`GameScript/Item.cpp`) renders frame 0 of the BAM
+named by the ITM `inventoryIcon` field. Palette law, as dug:
+
+- `BamV1` embeds a 256×4-byte palette in the BAM file itself
+  (`core/BAMImporter/BAMResource.cpp`; our parser decodes it at
+  `packages/core/src/formats/bam.js:183` — `Palette.fromBGRA` of 1024 bytes
+  at `paletteOffset`); V2 points at the global palette instead.
+- The BG2 demo disc ships **zero `.pal` files** (find-verified), and
+  `ResourceManager.cpp:23–27` TypeNames has no "pal" entry — there is no
+  engine path that could load a separate palette here. So `Bam.decodeFrame(0)`
+  with no palette argument uses the embedded V1 palette, which is exactly
+  what GemRB draws. **No colors.pal loader is needed**; a hypothetical V2
+  icon would fall to the decodeFrame default (deviation noted in decisions —
+  no BG2 item icon is V2).
+
+Host pipeline (`apps/web/icons.js`, browser-only): `scheduler.getBytes(ref,
+TYPE_BY_EXT.itm)` → `parseItm` → `TLK(longName)` → `getBytes(icon, bam)` →
+`parseBam` → `decodeFrame(0)` → `ImageData` → canvas → PNG data URL in an
+`<img>`. Per AGENTS.md pixels-vs-DOM: the bitmap is core-decoded, the window
+chrome and count badges are CSS.
+
+## The stack model (sim law)
+
+One inventory slot = a `CREItem`-shaped entry `{resref, expired, usages,
+flags}`; `usages[0]` **is the stack count** (`Actor.cpp` / `Inventory.cpp:550`).
+A stack's whole-entry moves (container ↔ inventory) are `splice`+`push` of
+the same object — `takeFromContainer`/`putIntoContainer`; a bad index is a
+silent no-op, mirroring `Container::RemoveItem`/`Actor::AddItem` returning
+without touching state (`Container.cpp:105`, `Actor.cpp` `AddSlotItem`).
+
+- **Add is a bare `push_back`**: `Inventory::AddItem` (`Inventory.cpp:130–135`)
+  never merges stacks on add; two entries of the same resref sit side by
+  side. GUI partial-stack merge (drag a split stack onto an existing one,
+  `Inventory.cpp:2155–2167`) is **not ported** (documented deviation — no
+  drag UI).
+- `removeItem(inv, resref, count?)` — omitted count removes the whole
+  stack; a count larger than the stack removes it (deviation: GemRB
+  decrements per item; observable outcome for the requested count is the
+  same, the remainder is dropped in our single-entry model).
+- Gold is a plain number on the inventory (`pc.inv.gold`), the analogue of
+  `Game::PartyGoldTotal` (`Game.cpp`); steal events pay into it.
+- Ground piles (`containerType === IE_CONTAINER_PILE`, ARE block type 4)
+  are the same flat list — `isGroundPile`.
+
+## The trade view (host view-only projection)
+
+`g` toggles the paperdoll window (**deviation**: BG2 binds `I`, already used
+by the web inspector). Escape closes chest window first, then paperdoll.
+Opening a container (`executeAction "open"` success → `openContainerView`)
+binds the two transfer handlers and pushes a **snapshot** into the Preact
+store: stacks are `{resref, count, name, url}` resolved by `icons.js` — the
+store never holds sim objects (host-pushes-snapshots law, same as
+`pushMessage` for the message window). Clicking a chest tile = take verb,
+clicking a paperdoll tile **while a container is open** = put verb; each
+click calls exactly one `inventory.js` function and re-pushes the snapshot.
+
+Deviations (all deliberate, all in the code comments too):
+
+- No 40-slot capacity check (`GetStackableSlot`, `Inventory.cpp:1615–1633`)
+  and no encumbrance (`CalculateWeight`, `Inventory.cpp:137–170`) — the
+  model is an unbounded list; the windows are a grid, not the BG2 paperdoll
+  template.
+- No equipment slots, no drop-to-ground, no store (buy/sell) UI.
+- `GroundContainer` is not a Scriptable, so closing the chest does not
+  dispatch `CloseContainer` (`Actions.cpp`) to the container script — the
+  close is view-only (same documented deviation as the open triggers).
+- `pc.inv` lives on the synthetic PC the host builds at sim boot; the sim
+  model never references the DOM.

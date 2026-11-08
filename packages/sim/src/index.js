@@ -94,6 +94,18 @@ export {
 	SKILL_PICKPOCKET,
 } from "./interaction.js";
 export {
+	addGold,
+	addItem,
+	isGroundPile,
+	makeInventory,
+	makeStack,
+	putIntoContainer,
+	removeItem,
+	stackCount,
+	takeFromContainer,
+	takeGold,
+} from "./inventory.js";
+export {
 	JOURNAL_SECTION_MAIN,
 	JOURNAL_SECTION_SOLVED,
 	JOURNAL_SECTION_UNSOLVED,

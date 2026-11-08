@@ -7,7 +7,7 @@
 import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
-
+import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
 import { inspect, journal, messages, popups } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
@@ -151,6 +151,8 @@ export function App() {
 			<MessageWindow />
 			<JournalWindow />
 			<InspectWindow />
+			<InventoryWindow />
+			<ContainerWindow />
 		</>
 	);
 }

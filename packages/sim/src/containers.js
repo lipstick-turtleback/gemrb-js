@@ -42,8 +42,8 @@ export function pointInPolygon(pos, polygon) {
 /**
  * One ARE CONTAINER block. Container.cpp:16–27 makes the inventory a HEAP
  * (pile) or INVENTORY — we store the flat resolved item list either way;
- * slot semantics (stack merging on ground drops, MergePiles, Map.cpp:3153)
- * arrive with the trade port.
+ * stack moves to/from the PC go through inventory.js (whole-entry moves;
+ * GUI partial-stack merging remains unported).
  */
 export class GroundContainer {
 	constructor({ block, items, globalId = 0 }) {
