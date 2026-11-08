@@ -231,6 +231,18 @@ pending actions; dialog text fix (`g.tlk` was never assigned); disc census prove
 zero journal-flagged transitions (journal correctly empty — spec [`specs/interaction.md`](./specs/interaction.md)).
 Specs: [`specs/containers.md`](./specs/containers.md), [`specs/interaction.md`](./specs/interaction.md).
 
+Landed (round 31): the **placement + diagnostics round** (user bug reports). `sim/entrance.js` ports
+`Map::MoveToNewArea` (`Map.cpp:258–338`): named entrance → pos+face ±32 px compass offset (`:323–326`),
+ERROR fall-through to ADIRF edges (`Map.h:105–109`), WARNING+far corner on nothing (upstream crashes);
+host dropdown/first load deviates to `ADIRF.CENTER` (no WMP travel yet) — this replaced the invented
+random `spawnPixel` that put the PC "in the middle" (spec [`specs/area-placement.md`](./specs/area-placement.md)).
+Resolver-failure logs now carry who/where (`@AREA pos(x,y)`, animId, creResRef) and dedupe per actor
+instance, not per resref (`Scriptable.areaId` → `describeActor`; per-area once-keys for action/opcode
+warnings). Census proved the AR0603/05/04 placeholder discs are a demo **data gap** — `data/CREAnim.bif`
+absent from the ISO (0 entries) — not a suffix bug; full `GetAnimResRef` type table + animID-floor law
+recorded in [`specs/avatar-animation.md`](./specs/avatar-animation.md). Thieving laws dug and documented
+(`specs/thieving.md`); implementation next. Tests: `packages/sim/test/entrance.test.js`.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

@@ -186,6 +186,20 @@
 				"e2e/viewer.spec.js (right-click action menu)"
 			],
 			"notes": "deviations in specs/interaction.md: left click never attacks (menu-only); 48 px walk-then-act gate (GemRB has none); float menu = PST precedent, BG2 uses cursor modes; lockpick/bash/steal rolls deferred (sltlock/sltsteal)"
+		},
+		{
+			"source": "core/Map.cpp:258–338 (MoveToNewArea: entrance lookup → ERROR fall-through → ADIRF direction edges → invalid-direction corner+WARNING; Map.cpp:323–326 entrance ±32 px compass offset; Map.h:105–109 ADIRF_*; AREImporter.cpp:996–1020 spawnPoints are monster spawners)",
+			"target": "packages/sim/src/entrance.js (resolveEntrancePlacement, ADIRF, ORIENT) + apps/web/main.js startSim (deviation: ADIRF.CENTER for dropdown/first load, replaces random spawnPixel heuristic)",
+			"status": "ported",
+			"tests": ["packages/sim/test/entrance.test.js"],
+			"notes": "specs/area-placement.md; door/travel transitions pass the region's entrance name so the full law runs; dropdown/first-load CENTER deviation documented (no WMP travel yet)"
+		},
+		{
+			"source": "core/Containers/Container.cpp:133/:140 + Highlightables/Highlightable.cpp:171/:200/:270–317 + GameScript/Actions.cpp:4648–4790/:2439–2515 + Interface.cpp:3955–3970 (str bonus) + Actor.cpp:10866 (LuckyRoll)",
+			"target": "docs/engine/specs/thieving.md (laws recorded; implementation pending)",
+			"status": "in-progress",
+			"tests": [],
+			"notes": "lockpick/bash/detect/disarm/pickpocket laws dug round 31 incl. disarm-fail-springs-trap; open tails noted in the spec"
 		}
 	]
 }

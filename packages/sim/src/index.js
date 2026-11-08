@@ -57,6 +57,7 @@ export {
 	prepareDuration,
 	triggeredEffect,
 } from "./effects.js";
+export { ADIRF, ORIENT, resolveEntrancePlacement, snapToWalkable } from "./entrance.js";
 export { Game } from "./game.js";
 export {
 	availableActions,

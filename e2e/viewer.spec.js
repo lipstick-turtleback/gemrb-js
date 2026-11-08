@@ -667,6 +667,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(() => page.locator("#areas").inputValue(), { timeout: 90_000 })
 			.toBe("AR0602");
 		// Re-entry lands on the destination ARE entrance: Exit0601 @ (1993,316)
+		// face=2 → not north-facing → +2 tiles x offset (Map.cpp:323–326).
 		await expect
 			.poll(
 				() =>
@@ -675,10 +676,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 					timeout: 90_000,
 				},
 			)
-			.toEqual({ x: 1993, y: 316 });
+			.toEqual({ x: 2025, y: 316 });
 
 		// Hop back: AR0602's Tran0601 names AR0601's entrance "Exit0602",
-		// so the party must materialize at (2236,1693), not (1993,316).
+		// @ (2236,1693) face=6 → north-facing (4<face<12) → x −= 32, so the
+		// party materializes at (2204,1693) (Map.cpp:323–326).
 		// Poll the teleport until the new sim has booted its scripted actors.
 		await expect
 			.poll(
@@ -704,7 +706,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 					timeout: 90_000,
 				},
 			)
-			.toEqual({ x: 2236, y: 1693 });
+			.toEqual({ x: 2204, y: 1693 });
 	});
 
 	test("#loglevel dropdown filters the engine log live", async ({ page }) => {

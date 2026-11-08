@@ -30,6 +30,7 @@ import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import {
+	ADIRF,
 	availableActions,
 	bootArea,
 	buildScriptRegistry,
@@ -42,8 +43,10 @@ import {
 	inInteractRange,
 	Movable,
 	openDialog,
+	resolveEntrancePlacement,
 	Scriptable,
 	Searchmap,
+	snapToWalkable,
 	TYPE,
 } from "@grb/sim";
 import { creatureSnapshot, loadIdsTables } from "./creature-info.js";
@@ -600,14 +603,27 @@ async function startSim(enterVia) {
 	// the scripted world (sprite anims + a real party member land later).
 	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
 	pc.isPC = true;
-	// Traveling in lands on the ARE entrance the previous area named
-	// (GemRB's TriggerEntrance placement); unknown name → first entrance.
-	const enterAt = enterVia
-		? (map.entrances.find((e) => e.name === enterVia) ?? map.entrances[0])
-		: null;
-	pc.pos = enterAt ? { ...enterAt.pos } : spawnPixel(grid, { actors: map.actors });
+	// Traveling in lands per the MoveToNewArea law (Map.cpp:258–338,
+	// sim/entrance.js): the destination ARE entrance named by the travel
+	// region, else direction flags, else a logged fall-through. Dropdown /
+	// initial loads have no source-side record at all (worldmap travel not
+	// ported): deviation — we emulate ADIRF.CENTER (a GemRB extension,
+	// Map.h:109) instead of GemRB's "invalid direction" far corner, and
+	// never the old random-center spawnPixel, which was our invention —
+	// the user-reported "PC in the middle of the map" bug.
+	const placement = resolveEntrancePlacement(map, {
+		entranceName: enterVia ?? "",
+		direction: enterVia ? 0 : ADIRF.CENTER,
+		widthPx: grid.width * SEARCHMAP_TILE_WIDTH,
+		heightPx: grid.height * SEARCHMAP_TILE_HEIGHT,
+		log: (level, msg, ...args) =>
+			mainLogger.log(level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING, "Map", msg, ...args),
+	});
+	pc.pos = snapToWalkable(map, placement.pos, (level, msg, ...args) =>
+		mainLogger.log(level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING, "Map", msg, ...args),
+	);
 	pc.oldPos = { ...pc.pos };
-	if (enterAt) pc.facing = enterAt.face;
+	if (placement.face >= 0) pc.facing = placement.face;
 	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
 	pc.circleSize = 1;
 	// Synthetic demo HP only — the real party member's stats arrive with
@@ -739,31 +755,6 @@ function stopSim() {
 
 /** Spawn = first ARE actor slot (party start), else map center; both
  *  spiral-scanned to the nearest PASSABLE searchmap cell. */
-function spawnPixel(sm, { actors = [] } = {}) {
-	const p = entities?.actors?.[0]?.pos ?? {
-		x: (sm.width * 16) / 2,
-		y: (sm.height * 12) / 2,
-	};
-	const { cx, cy } = sm.cellFromPixels(p.x, p.y);
-	// ARE actor 0 may be a creature that spawns overlapping (GemRB has
-	// MoveAway; we simply spawn away), so candidates within 30px of
-	// another actor are skipped.
-	for (let r = 0; r < 64; r++) {
-		for (let dy = -r; dy <= r; dy++) {
-			for (let dx = -r; dx <= r; dx++) {
-				if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-				if (sm.inBounds(cx + dx, cy + dy) && sm.cellFlags(cx + dx, cy + dy) & 1) {
-					const x = (cx + dx) * 16 + 8;
-					const y = (cy + dy) * 12 + 6;
-					if (actors.some((a) => Math.hypot(a.pos.x - x, a.pos.y - y) < 30)) continue;
-					return { x, y };
-				}
-			}
-		}
-	}
-	return { ...p };
-}
-
 function orderWalk(sx, sy) {
 	const wx = (sx - camera.tx) / camera.scale;
 	const wy = (sy - camera.ty) / camera.scale;
@@ -920,14 +911,22 @@ function stanceCycleFor(entry, stance, facing) {
 
 async function loadActorSprite(actor) {
 	const who = () => actor.scriptName || actor.name || `#${actor.globalId ?? "?"}`;
+	// Every resolver failure reports WHERE (area resRef from the dropdown,
+	// set before streaming starts) and WHICH (actor, CRE, anim, position),
+	// and dedupes per actor instance — not per resRef — so one shadow thief
+	// cannot silence its eleven siblings (user request: every failed
+	// resolver visible in the debug console).
+	const where = () =>
+		`@${(areasEl?.value || "?").toUpperCase()} pos(${Math.round(actor.pos?.x ?? actor.x ?? 0)},${Math.round(actor.pos?.y ?? actor.y ?? 0)})`;
 	const body = await resolveActorBody(game.scheduler, actor);
 	if (!body) {
 		mainLogger.once(
-			`sprite-nobody:${actor.animId ?? actor.creResRef ?? "?"}`,
+			`sprite-nobody:${actor.globalId}`,
 			LOG_LEVEL.WARNING,
 			"Sprite",
-			"{}: no body animation (animId {}, creResRef {}) — stays a dot",
+			"{} {}: no body animation (animId {}, creResRef {}) — stays a dot",
 			who(),
+			where(),
 			actor.animId ?? "?",
 			actor.creResRef || "(none)",
 		);
@@ -955,12 +954,15 @@ async function loadActorSprite(actor) {
 	const slot = await loadStanceBam(entry, body.resRef);
 	if (!slot || slot === "loading") {
 		mainLogger.once(
-			`sprite-nobam:${body.resRef}`,
+			`sprite-nobam:${actor.globalId}`,
 			LOG_LEVEL.WARNING,
 			"Sprite",
-			"{}: body {} — BAM not found in install — stays a dot",
+			"{} {}: body {} (animId {}, creResRef {}) — BAM not found in install — stays a dot",
 			who(),
+			where(),
 			body.resRef,
+			actor.animId ?? "?",
+			actor.creResRef || "(none)",
 		);
 		return null;
 	}
@@ -985,13 +987,16 @@ async function loadActorSprite(actor) {
 	}
 	if (!first) {
 		mainLogger.once(
-			`sprite-nostand:${body.resRef}`,
+			`sprite-nostand:${actor.globalId}`,
 			LOG_LEVEL.WARNING,
 			"Sprite",
-			"{}: body {} ({} cycles) has no READY cycle — stays a dot",
+			"{} {}: body {} ({} cycles; animId {}, creResRef {}) has no READY cycle — stays a dot",
 			who(),
+			where(),
 			body.resRef,
 			slot.bam.cycles.length,
+			actor.animId ?? "?",
+			actor.creResRef || "(none)",
 		);
 		return null;
 	}

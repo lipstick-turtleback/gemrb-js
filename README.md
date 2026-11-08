@@ -46,6 +46,7 @@ specification. This README tracks what is actually built.
 | M1        | Transparent XOR resource encryption (`0xFFFF` + GemRB key, `encr.js`) + GemRB unit-test oracle fixtures for 2DA/IDS parsers                        | done        |
 | M3        | Ground containers: ARE CONTAINER blocks mounted, ITEM contents + random-treasure resolution, `TileMap` pick law (`specs/containers.md`)            | done        |
 | M5        | Interaction: GemRB click law as data (`sim/interaction.js`), right-click float menu (`#ctx-menu`), walk-then-act range gate                        | done        |
+| M3        | Area-entry placement: entrance → pos/face law (`sim/entrance.js`, `Map.cpp:258–338`), no more random PC spawn; failure logs carry area+actor       | done        |
 | —         | Saves/loads, containers/inventory                                                                                                                  | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal

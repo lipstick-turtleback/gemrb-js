@@ -6,5 +6,8 @@ export function describeActor(a) {
 	if (!a) return "null";
 	const name = a.scriptName || a.name || "";
 	const id = a.globalId ?? "?";
-	return name ? `${name.toUpperCase()}#${id}` : `#${id}`;
+	// Area tag (set by area-boot) so every warning tells you *where* it
+	// happened — the user-facing debug console spans area switches.
+	const area = a.areaId ? `@${String(a.areaId).toUpperCase()}` : "";
+	return (name ? `${name.toUpperCase()}#${id}` : `#${id}`) + area;
 }

@@ -214,6 +214,9 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		}
 
 		const actor = new Scriptable({ type: TYPE.ACTOR, scriptName: entry.name || entry.creResRef });
+		// Diagnostics label context (debug-label.js): every warning this
+		// actor's scripts emit now carries the area resRef.
+		actor.areaId = name;
 		// GemRB: isPC means party membership (party[]), not actor type —
 		// ARE-placed creatures are NPCs until a script recruits them.
 		actor.isPC = false;

@@ -6,6 +6,18 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — area-entry placement law (no more random PC spawn) + failure logs carry area context
+
+Task: user reported the PC landing "randomly in the middle" on area load, plus "make sure all failed resolvers are actually logged! and visible in debug console!" with area names in reports.
+
+- **New `packages/sim/src/entrance.js` implements `Map::MoveToNewArea` verbatim** (`Map.cpp:258–338`): named ARE entrance → pos+face with the ±32 px compass x-offset (`:323–326`); miss → ERROR + direction-flag fall-through (`Map.h:105–109` ADIRF); no direction → GemRB's WARNING + far-corner (upstream comment: crashes). Law + deviations in [`specs/area-placement.md`](specs/area-placement.md). Replaces our invented `spawnPixel` spiral — the actual bug the user saw. Travel transitions already fed the region's entrance name into `loadArea`, so doors now exercise the law for real.
+- **Deviation — dropdown/first load emulates `ADIRF.CENTER`** (GemRB extension, `Map.h:109`): WMP worldmap travel isn't ported, so there is no source-side direction to carry; GemRB would take the "invalid direction" corner path for a load that doesn't exist upstream. Center is the sane host choice and is _deterministic_, unlike the old heuristic. Center alone still landed on impassable ground on AR0601 (measured: exact center cell blocked), so `snapToWalkable` spirals the PC to the nearest passable searchmap cell after the law and logs the move — details in [`specs/area-placement.md`](specs/area-placement.md).
+- **Every resolver failure now identifies actor + area + position.** `loadActorSprite` warnings (`sprite-nobody/nobam/nostand`) dedupe **per actor instance** (was per resRef — one shadow thief silenced its eleven siblings) and carry `@AREA pos(x,y)` + animId + creResRef. `Scriptable.areaId` (set by area-boot) flows into `describeActor` as `@AR0603`, so the "no handler for action {}" family and all owner-labelled warnings are locatable; the once-keys became `${areaId}:action-${name}` so an opcode failing in two areas reports twice.
+- **Placeholder-disc actors in AR0603/05/04 are a data gap, not a suffix bug** (measured): `data/CREAnim.bif` — home of NSIM/NSIW/MSHD/MDKN/MWER/MOGN/MIMP/MSIR/MSPI/NFAM — never existed on the demo ISO (`7zz l | grep -ic creanim` → 0); upstream GemRB renders nothing there either. Census, the full `GetAnimResRef` type-dispatch table (23 BG2 types incl. t19 `TWO_FILES_4`'s literal `g1`), and the animID-0 "Invalid or nonexistent avatar entry" law (`CharAnimations.cpp:615–641`, matches Frennedan) are recorded in [`specs/avatar-animation.md`](specs/avatar-animation.md). Remaining engine work: t0/t2 suffix laws for the shipped CHMB1/CDMW1/CDMB1/CHFW1 families.
+- **Thieving laws dug and recorded** in [`specs/thieving.md`](specs/thieving.md) (lockpick/bash/detect/disarm/steal + LuckyRoll + strmod bend column) so the implementation round cites docs, not C++ (AGENTS.md law 10).
+
+---
+
 ## 2026-11-08 — interaction model: ARE containers on the map, click law + right-click float menu
 
 Task: AR0602 ground items were painted but not pickable, and clicks did not match expectations

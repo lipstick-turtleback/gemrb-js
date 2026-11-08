@@ -155,6 +155,88 @@ structural `bodyLayout`/`cycleForStance` scan. GemRB would draw _nothing_ for
 an unported row; we draw the structural guess instead (deviation: visibility
 during the port; revisit per-type as equipment/paperdoll work lands).
 
+## Full dispatch census — `GetAnimResRef` switch (`CharAnimations.cpp:1244–1355`)
+
+Digged once (round 31). Every `avatars.2da` TYPE (`CharAnimations.h:54–75`)
+and what GemRB does with it; implemented-in-grb-js marked ✅ (suffix law in
+`stanceAnimRef`), others fall to the structural scan. `orient` = 16-point
+compass (`Orientation.h:31–47`: S=0, W=4, N=8, E=12).
+
+| TYPE     | name                   | GemRB law (`CharAnimations.cpp:1245–1350`)                                                                                                        | ported                  |
+| -------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| 0        | `IE_ANI_CODE_MIRROR`   | `AddVHSuffix` — 16 orient/file (`:1262`)                                                                                                          | ✅                      |
+| 1        | `IE_ANI_ONE_FILE`      | `Cycle = one_file[stance] * 16 + Orient` (`:1281`)                                                                                                | ✅                      |
+| 2        | `IE_ANI_FOUR_FILES`    | `AddLRSuffix` (`:1319`)                                                                                                                           | ✅ (LR)                 |
+| 3        | `IE_ANI_TWO_FILES`     | `AddTwoFileSuffix` (`:1315`)                                                                                                                      | fallback                |
+| 4        | `IE_ANI_CODE_MIRROR_2` | `AddVHR2Suffix` — 9 orient/file (`:1338`)                                                                                                         | ✅ (VHR2)               |
+| 5        | `IE_ANI_SIX_FILES_2`   | MOGR variant of FOUR_FILES → `AddLR3Suffix` (`:1330`)                                                                                             | ✅ (LR3)                |
+| 6        | `IE_ANI_TWENTYTWO`     | `AddMHRSuffix` — 5+3 files (`:1289`)                                                                                                              | ✅ (MHR)                |
+| 7        | `IE_ANI_BIRD`          | `Cycle = 9 + SixteenToNine[Orient]`, single file (`:1265`)                                                                                        | ✅ (single-file family) |
+| 8        | `IE_ANI_SIX_FILES`     | `AddSixSuffix` (MCAR/MWYV) (`:1285`)                                                                                                              | fallback                |
+| 9        | `IE_ANI_TWO_FILES_3`   | IWD anims → `AddMMRSuffix(false)` (`:1297`)                                                                                                       | fallback                |
+| 10       | `IE_ANI_TWO_FILES_2`   | low-res BG1 anims → `AddLR2Suffix` 4+4 (`:1293`)                                                                                                  | fallback                |
+| 11       | `IE_ANI_FOUR_FRAMES`   | `AddFFSuffix` (wyvern) (`:1249`)                                                                                                                  | fallback                |
+| 12       | `IE_ANI_NINE_FRAMES`   | `AddNFSuffix` (dragon) (`:1257`); assembly special `:985`                                                                                         | fallback                |
+| 13       | `IE_ANI_FRAGMENT`      | `(animID & 0xf200) == 0x0200` → `Cycle = (animID - 0x200) / 0x10`; `animID == 0x0100` → `RAND(0, 8)`; else `SixteenToFive[Orient]` (`:1269–1276`) | fallback                |
+| 14       | `IE_ANI_FOUR_FILES_2`  | `AddLRSuffix2` (METT) (`:1323`)                                                                                                                   | fallback                |
+| 15       | `IE_ANI_CODE_MIRROR_3` | like `CODE_MIRROR_2`, fewer cycles in G26 (`:1342`)                                                                                               | fallback                |
+| 16       | `IE_ANI_TWO_FILES_3B`  | IWD → `AddMMR2Suffix` (MBBM) (`:1301`)                                                                                                            | fallback                |
+| 17       | `IE_ANI_TWO_PIECE`     | `AddTwoPieceSuffix` (MAKH); stanceID==HIDE special (`:887`)                                                                                       | fallback                |
+| 18       | `IE_ANI_FOUR_FILES_3`  | `AddHLSuffix` — "mostly civilians" (`:1327`)                                                                                                      | fallback                |
+| 19       | `IE_ANI_TWO_FILES_4`   | **inline: `NewResRef.Append("g1"); Cycle = 0`** — one file, one cycle, all stances (`:1309–1311`)                                                 | fallback                |
+| 20       | `IE_ANI_FOUR_FRAMES_2` | `AddFF2Suffix` (MDEM) (`:1253`)                                                                                                                   | fallback                |
+| 21       | `IE_ANI_TWO_FILES_5`   | `AddTwoFiles5Suffix` (MMEL) (`:1312`)                                                                                                             | fallback                |
+| 22       | `IE_ANI_TWO_FILES_3C`  | IWD → `AddMMRSuffix(true)` (MWDR) (`:1305`)                                                                                                       | fallback                |
+| 56/57/58 | PST types              | PST-only, unused in BG2                                                                                                                           | n/a                     |
+
+A second switch in `GetAnimations` (`:1095–1122`) governs how loaded parts
+are merged into `Anims[stance][orient]`: all multi-file types call
+`ReduceToHalf(Orient)` (16 → 8 orientations, the second half swapped in),
+`FOUR_FILES_3` halves **WALK only**, and `TWO_FILES_4` writes the one part
+into every stance×orient cell — the single-cycle law again.
+
+Key consequence for the AR0603–AR0605 "placeholder disc" report: only
+type 19 literally appends lowercase `"g1"`; everything else that draws a
+disc in the demo install draws it because its body family lives in
+`CREAnim.bif`, which the demo disc never shipped (see "Data gap" below).
+It is **not** a suffix bug in the port. Demo census (round 31, probes):
+AR0604 KCHILD1/2 → NSIM/NSIW **t18** (civilians), KSLAVE01 → MSIR t2,
+KFTOWN01 → MSPI t14; AR0605 KSHADOW → MSHD t4, KDEMON01 → MDKN t2,
+KWEREWL → MWER t14, KEARTH → MOGN t14; AR0603 DSTHIEF/ISHTHF/ISHCLO →
+CHMB1 t0, DUEMAG02 → CDMW1, DUEARC01 → CDMB1, IRETHF05 → CHFW1, MEP* →
+MIMP t4. The CHMB1/CDMW1/CDMB1/CHFW1 families DO ship in the demo — their
+types (t0 CODE_MIRROR variants / t2) await their suffix laws (job: port
+`AddVHSuffix`/`AddLRSuffix` coverage so they leave the structural scan with
+correct cycles, not discs).
+
+## Data gap: `data/CREAnim.bif` is absent from the BG2 demo ISO (measured)
+
+The demo-trimmed placeholder families `NSIM/NSIW` (AR0604 children),
+`MSHD` (shadows), `MWER` (werewolves), `MOGN` (elementals), `MIMP` (imps),
+`MSIR` (slaves), `MSPI`, `MDKN`, `NFAM` resolve correctly through the
+avatars law (`${prefix}G1` …) — but their BAMs live only in
+`data/CREAnim.bif`. Measured: `7zz l <demo ISO> | grep -ic creanim` → **0**
+entries; the ISO (Computer Gaming World CD, Nov 2000, non-EE) never carried
+the archive, so no engine (GemRB included) can show these actors in this
+install. `chitin.key` lists 33 archives; disk has 31 — the 2 other
+mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
+KEY sizes there are harmless (BIF entry lookup uses the internal locator,
+not the KEY size). The full-retail install resolves all of these. The host
+logs each affected actor (`sprite-nobody` / `sprite-nobam` WARNINGs carry
+area + position, per actor) instead of failing silently.
+
+### animID with no avatar row (`CharAnimations.cpp:615–641`)
+
+Floor lookup walks the (ascending) table backwards for
+`AvatarTable[i].AnimID <= AnimID`. No row at or below the animID → GemRB
+logs `ERROR "Invalid or nonexistent avatar entry: {:#x}"` and the actor has
+no animation (`:641`). Measured example: AR0603 embedded CRE "Frennedan"
+ships `AnimationID = 0` (real demo data — the ARE record's own animation
+field is ignored: AREImporter.cpp:1067 `str->Seek(4, GEM_CURRENT_POS);
+//actor animation, unused`); upstream draws nothing, we draw a dot + WARNING.
+Classic and EE `avatars.2da` rows are identical for all BG2 animIDs probed,
+so one vendored table serves both (our floor matches at `findAvatarRow`).
+
 ## Host integration
 
 - `apps/web/sprites.js` `resolveActorBody`: (1) `animId > 0` →

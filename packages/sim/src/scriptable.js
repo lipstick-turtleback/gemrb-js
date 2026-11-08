@@ -71,6 +71,14 @@ export class Scriptable {
 		/** internal flags (IF_* in constants.js). */
 		this.internalFlags = 0;
 		/**
+		 * ARE resRef the actor lives in — diagnostics only (debug-label.js
+		 * appends it to every warning so logs are findable by area).
+		 * GemRB logs actors with area context via its own Scriptable/Actor
+		 * pointers; we carry just the resRef. Set by area-boot.
+		 * @type {string}
+		 */
+		this.areaId = "";
+		/**
 		 * Viewport/explore/EA forced-evaluation rule (Scriptable.cpp:211-255
 		 * `forced_conditions`); the host injects it, sim never decides on
 		 * its own. Returning true forces evaluation this tick.
@@ -266,7 +274,10 @@ export class Scriptable {
 				// unbindable opcode / dead override: no-op and advance (GemRB R_ERROR-ish)
 				if (!fn) {
 					mainLogger.once(
-						`action-${entry.action.name ?? entry.action.id}`,
+						// Area-scoped key: the same opcode failing in two areas
+						// must produce two visible reports (the label carries
+						// @AREA too — debug-label.js).
+						`${this.areaId}:action-${entry.action.name ?? entry.action.id}`,
 						LOG_LEVEL.WARNING,
 						"GameScript",
 						"no handler for action {} (owner {}); action dropped",
@@ -275,7 +286,7 @@ export class Scriptable {
 					);
 				} else {
 					mainLogger.once(
-						`override-${entry.action.name ?? entry.action.id}`,
+						`${this.areaId}:override-${entry.action.name ?? entry.action.id}`,
 						LOG_LEVEL.WARNING,
 						"GameScript",
 						"ActionOverride target unresolvable for {}; action dropped",
