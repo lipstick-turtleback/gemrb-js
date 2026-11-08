@@ -11,6 +11,11 @@
 // The dice come from the world RNG (createRng/roll, rng.js) — never
 // Math.random, so replays stay deterministic.
 //
+// `game.onCombatEvent?.({kind, attacker, target, ...})` is an optional
+// host-projection seam (same pattern as onDisplayString): the sim only emits
+// model facts — "miss" | "hit" | "kill" with damage — the host decides how
+// and whether to show them (the web host narrates them into the game log).
+//
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { mainLogger } from "@grb/core";
@@ -66,6 +71,7 @@ export function attackRoll({ game, attacker, target }) {
 			thac0,
 			ac,
 		);
+		game?.onCombatEvent?.({ kind: "miss", attacker, target });
 		return null;
 	}
 	if (natural && d20 === 1) {
@@ -75,6 +81,7 @@ export function attackRoll({ game, attacker, target }) {
 			describeActor(attacker),
 			describeActor(target),
 		);
+		game?.onCombatEvent?.({ kind: "miss", attacker, target, critical: true });
 		return null;
 	}
 	const damage = Math.max(
@@ -98,7 +105,12 @@ export function attackRoll({ game, attacker, target }) {
 		hpBefore,
 		target.hp,
 	);
-	if (target.hp <= 0) die(target);
+	if (target.hp <= 0) {
+		die(target);
+		game?.onCombatEvent?.({ kind: "kill", attacker, target, damage });
+	} else {
+		game?.onCombatEvent?.({ kind: "hit", attacker, target, damage });
+	}
 	return { damage, weapon };
 }
 

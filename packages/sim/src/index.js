@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export { bootArea } from "./area-boot.js";
+export { COLOR_SLOTS, makeDefaultPC, PC_ANIM_IDS } from "./chargen.js";
 export { attackPass, attackRoll, die, FIST } from "./combat.js";
 export {
 	COMBAT_COUNTER,
@@ -80,6 +81,18 @@ export {
 	triggeredEffect,
 } from "./effects.js";
 export { ADIRF, ORIENT, resolveEntrancePlacement, snapToWalkable } from "./entrance.js";
+export {
+	autoEquip,
+	buildSlotMatrix,
+	canEquipType,
+	deriveSlotTypes,
+	equipEntry,
+	equippedBySlot,
+	SLOT_ANY,
+	SLOT_INVENTORY,
+	SLOT_MASK,
+	unequipSlot,
+} from "./equip.js";
 export { Game } from "./game.js";
 export {
 	availableActions,

@@ -24,8 +24,14 @@ import { join } from "node:path";
 const SRC = process.argv[2] ?? "_blobs_/gemrb-master/gemrb/unhardcoded";
 const OUT = "packages/core/src/data/unhardcoded";
 const TEXT_EXT = new Set(["2da", "ids", "ini"]);
+// Optional third element = allowlist of files to vendor from that dir.
+// The classic-BG2 dir is mounted by GemRB when GameType is "bg2"
+// (Interface.cpp:328-401 uses config.GameType); its itemtype.2da is the
+// item→slot matrix for classic BG2 (Interface.cpp:2676-2700) and ships in
+// no game data, so we vendor just that file for now.
 const DIRS = [
 	["bg2ee", "UNHARDCODED_BG2EE"],
+	["bg2", "UNHARDCODED_BG2", ["itemtype.2da"]],
 	["shared", "UNHARDCODED_SHARED"],
 ];
 
@@ -42,10 +48,11 @@ export const ${name} = Object.freeze({
 `;
 
 let totalBytes = 0;
-for (const [dir, name] of DIRS) {
+for (const [dir, name, allowlist] of DIRS) {
 	const srcDir = join(SRC, dir);
 	const entries = readdirSync(srcDir)
 		.filter((f) => f !== ".DS_Store")
+		.filter((f) => !allowlist || allowlist.includes(f))
 		.sort((a, b) => a.localeCompare(b));
 	const parts = [HEADER(name, dir)];
 	for (const file of entries) {
@@ -85,6 +92,7 @@ writeFileSync(
  */
 
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
+export { UNHARDCODED_BG2 } from "./bg2.js";
 export { UNHARDCODED_SHARED } from "./shared.js";
 `,
 );

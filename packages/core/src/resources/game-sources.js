@@ -13,7 +13,11 @@
  * set (`bg2ee`, our target data), a documented deviation.
  */
 
-import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
+import {
+	UNHARDCODED_BG2,
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_SHARED,
+} from "../data/unhardcoded/index.js";
 import { parseChitinKey } from "../formats/key.js";
 import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { DirectorySource } from "./directory-source.js";
@@ -96,8 +100,11 @@ export async function createGameSources(filesystem, config, services = {}) {
 	}
 
 	// GemRB's own distribution data, lowest priority (Interface.cpp:395-401):
-	// first unhardcoded/<gameType>, then unhardcoded/shared.
+	// first unhardcoded/<gameType>, then unhardcoded/shared. Classic BG2
+	// (GameType "bg2") also mounts its own dir, whose itemtype.2da supplies
+	// the item→slot matrix (Interface.cpp:2676-2700); vendored subset.
 	scheduler.addSource(new StaticSource("GemRB Unhardcoded data", UNHARDCODED_BG2EE));
+	scheduler.addSource(new StaticSource("bg2 GemRB Unhardcoded data", UNHARDCODED_BG2));
 	scheduler.addSource(new StaticSource("shared GemRB Unhardcoded data", UNHARDCODED_SHARED));
 	logger.debug(
 		"Sources",

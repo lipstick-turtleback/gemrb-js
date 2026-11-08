@@ -6,5 +6,6 @@
  * @module data/unhardcoded
  */
 
+export { UNHARDCODED_BG2 } from "./bg2.js";
 export { UNHARDCODED_BG2EE } from "./bg2ee.js";
 export { UNHARDCODED_SHARED } from "./shared.js";
