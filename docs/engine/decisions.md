@@ -6,6 +6,50 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — stat-mods wiring: recompute-every-tick law goes live, conditional NOT_APPLIED tombstone
+
+Task: make the effect queue actually move stats (spec
+[`specs/stat-mods.md`](specs/stat-mods.md) is the law; cites there, not
+re-dug here). Four wiring points: `map.js updateEffects` runs the
+`resetStats → fxqueue.refresh → endPass` bracket per actor per tick
+(Map.cpp:1602–1609 → Actor.cpp:2890–2894), `area-boot.js` seeds
+`StatTable` BaseStats from the CRE (str/int/…/chr at `cre_v1.js`
+offsets 0x28–0x2e) plus the `MOVEMENTRATE = 9` fallback law
+(Actor.cpp:403–427; moverate.2da deferred to phase 6), `Movable.speed()`
+reads the MOVEMENTRATE _stat_ (bare host-built actors keep their old
+`movementRate` fallback), and `spells.js OPCODE_HANDLERS` gained Haste
+(16/17), Slow (40) and the six main-ability *Modifier opcodes
+(6/10/15/19/44/49 → WIS/CON/DEX/CHR/STR/INT).
+
+**Design decision (deviation already in the spec, now implemented):**
+`EffectQueue._applyStep` tombstones `FX_NOT_APPLIED`/`FX_RESULT.ABORT`
+effects with `JUST_EXPIRED` **only when the timing mode is
+INSTANT_PERMANENT**. Upstream's switch falls through, so damage-mode
+declines die like damage; but the Slow handler's Hasted branch returns
+`FX_NOT_APPLIED` (FXOpcodes.cpp:2258–2262) _precisely so the effect
+stays queued_ and re-applies next tick onto the base-cured, now-unhasted
+target — the two-pass cancellation. A blanket tombstone would have
+killed that. Haste/Slow remove each other by **opcode**
+(`removeAllEffectsByOpcode`, EffectQueue.cpp:1321–1328), not ResRef
+(spec deviation 1). `newStat` PERCENT replaces from Base — which is
+what makes haste's `newStat(251, 200, PERCENT)` idempotent under the
+per-tick re-apply without drift.
+
+Tests: `packages/sim/test/stat-mods.test.js` (12) — recompute-law
+idempotency across double ticks, SetBase bonus carry (Actor.cpp:2555–2570),
+clamp law (upper via `maximum_values`/BG2 25, no lower clamp — Uint32
+underflow is law), `newStat`/`newBase` MOD_* switch incl. DIVISIVE/MODULUS
+zero-guards, both haste/slow cancellation orders, expiry reverting a tick
+after the tombstone pass (the handler still runs that pass,
+EffectQueue.cpp:1212–1216), and `Movable.speed()` following the stat.
+
+Gotcha recorded: `applySpellEffects`' `world` argument doubles as the
+first-apply `game` (spells.js:625) — harnesses need `gameTime` +
+`time.ticksPerSec` on it or `PrepareDuration` yields NaN and timed
+effects never expire.
+
+---
+
 ## 2026-11-08 — GemRB unit-test oracle: replay upstream C++ tests against our parsers
 
 Request: test the C++ parser code's data and make sure the JS parses the same

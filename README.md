@@ -36,7 +36,7 @@ specification. This README tracks what is actually built.
 | M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells                                                        | in progress |
 | M4        | Dialog sessions + quest journal (engine-side)                                                                                                      | done (core) |
 | M5        | GUI layer: Preact overlay windows, display strings, world text popups                                                                              | in progress |
-| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats)                                                        | in progress |
+| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law; stat-mods live (haste/slow, main-ability modifiers, MOVEMENTRATE → walk speed)  | in progress |
 | M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)                                            | in progress |
 | M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art                                           | done        |
 | M2        | Paperdoll palettes: `USE_PALETTE=0` bodies rebuilt from CRE colors via `mpalette.bmp` (no more rainbow humanoids)                                  | done        |

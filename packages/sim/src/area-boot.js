@@ -29,6 +29,7 @@ import { createProjectileServer } from "./projectiles.js";
 import { CompiledScript } from "./script-runner.js";
 import { Scriptable } from "./scriptable.js";
 import { createSpellLoader } from "./spells.js";
+import { STAT, StatTable } from "./stats.js";
 
 /** ARE ACTR slot name → position in the CRE script list (0x248). */
 const CRE_INDEX_BY_SLOT = { override: 0, class: 1, race: 2, general: 3, default: 4 };
@@ -194,9 +195,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// we mirror only the fields the simulation reads today (below) and
 			// attach the whole parsed struct as a diagnostic projection — the
 			// web host's creature inspector reads it to prove get→parse→store
-			// per field. Deviation: full BaseStats decomposition is still
-			// pending (stats wiring, implementation-plan §0); until then this
-			// is the complete parsed record.
+			// per field. Deviation: BaseStats decomposition is partial —
+			// abilities/movement-rate go to actor.stats (below), HP and the
+			// effective combat stats stay on plain fields until the combat
+			// port moves them; until then this is the complete parsed record.
 			actor.cre = cre;
 			actor.classId = cre.class; // Class(O,I) reads this
 			// HPEQ/HPGT/HPLT and later combat read the HP stats; core keeps
@@ -240,6 +242,28 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// and the BG2 demo install does not ship it.
 			actor.colors = cre.colors;
 		}
+		// Every Actor owns BaseStats/Modified from birth (Actor.h:453). The
+		// raw CRE abilities at 0x28–0x2e decompose here (law:
+		// docs/engine/specs/stat-mods.md §"CRE → stat seeding"); HP and the
+		// effective combat stats stay on their existing plain fields for now
+		// (combat.js reads them directly) — full decomposition rides the
+		// combat port.
+		const stats = new StatTable();
+		actor.stats = stats;
+		if (cre) {
+			stats.setBase(STAT.STR, cre.strength);
+			stats.setBase(STAT.STREXTRA, cre.strengthExtra);
+			stats.setBase(STAT.INT, cre.intelligence);
+			stats.setBase(STAT.WIS, cre.wisdom);
+			stats.setBase(STAT.DEX, cre.dexterity);
+			stats.setBase(STAT.CON, cre.constitution);
+			stats.setBase(STAT.CHR, cre.charisma);
+		}
+		// IE_MOVEMENTRATE (251) is not in the CRE — moverate.2da keyed by
+		// animation id with a walk-frame-count fallback is the upstream law
+		// (Actor.cpp:403–427); until that table is wired we seed the
+		// documented fallback 9, matching Movable.speed()'s `?? 9`.
+		stats.setBase(STAT.MOVEMENTRATE, 9);
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.
 		actor.creResRef = entry.embedded ? "" : String(entry.creResRef ?? "").trim();

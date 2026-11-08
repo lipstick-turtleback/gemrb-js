@@ -10,6 +10,7 @@ import { LOG_LEVEL, mainLogger } from "@grb/core";
 import { STATE_CANTMOVE } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { findPath, scaleDeltas } from "./pathfinder.js";
+import { STAT } from "./stats.js";
 
 /** doStep runs per actor per tick; gate the label work behind the level. */
 function mvdbg(fmt, ...args) {
@@ -69,7 +70,11 @@ export class Movable {
 	 * Encumbrance (GetEncumbranceFactor) is a phase-6 effect modifier.
 	 */
 	speed() {
-		const rate = this.actor.movementRate ?? 9; // Actor.cpp:403 fallback
+		// Actor-owned stats first: Haste/Slow rewrite Modified[IE_MOVEMENTRATE]
+		// every tick (stat-mods spec), so effects move walk speed for real.
+		const rate = this.actor.stats
+			? this.actor.stats.getStat(STAT.MOVEMENTRATE)
+			: (this.actor.movementRate ?? 9); // Actor.cpp:403 fallback
 		return rate > 0 ? Math.floor(1500 / rate) : 0;
 	}
 

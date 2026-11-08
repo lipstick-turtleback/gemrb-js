@@ -57,6 +57,7 @@ import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
 import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
 import { triggerIdByName } from "./script-actions.js";
+import { MOD_TYPE, STAT, STATE } from "./stats.js";
 
 /** SC_* flags from GameScript/GameScript.h ("//SpellCore() flags"). */
 export const SC = {
@@ -99,6 +100,23 @@ export const FX_RESISTANCE = {
 
 /** Opcode 12 = Damage (IESDP table; GemRB registers it as "Damage"). */
 export const OPCODE_DAMAGE = 12;
+
+/** Haste #16 / Slow #40 (IESDP opcodes/bg2tob.txt; the `//0x10`/`//0x28`
+ * declaration comments on FXOpcodes.cpp:63/87 are hex). GemRB aliases op 17
+ * "State:Haste2" to the haste handler (FXOpcodes.cpp:725–726). */
+export const OPCODE_HASTE = 16;
+export const OPCODE_HASTE2 = 17;
+export const OPCODE_SLOW = 40;
+
+/** Main-ability `*Modifier` opcodes → their stat slot (stat-mods spec §"Handler law"). */
+export const MAIN_ABILITY_OPCODES = Object.freeze({
+	6: STAT.CHR,
+	10: STAT.CON,
+	15: STAT.DEX,
+	19: STAT.INT,
+	44: STAT.STR,
+	49: STAT.WIS,
+});
 
 /** Local hostility bit, the port's stand-in for GemRB's SF_HOSTILE. */
 const SF_HOSTILE = 1;
@@ -206,9 +224,102 @@ function applyDamageEffect(fx, caster, target, world) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/**
+ * fx_set_hasted_state port (FXOpcodes.cpp:1547–1589; law detail in
+ * docs/engine/specs/stat-mods.md). Deviations stated there: removal of the
+ * rival Slow effects is by opcode, not by spell resRef; no portrait icons;
+ * no APR consumption yet (the haste APR bonus is applied in
+ * Actor::RefreshEffects :2838–2848, but the sim has no attack pipeline).
+ * Targets without a StatTable get FX_NOT_APPLIED (upstream actors always
+ * own BaseStats; test fixtures of bare actors don't).
+ */
+function fxSetHastedState(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	// :1551 RemoveAllEffects(slow resRef) + icon — opcode-based (deviation).
+	target.fxqueue?.removeAllEffectsByOpcode(OPCODE_SLOW);
+	const hasted = (stats.getStat(STAT.STATE_ID) & STATE.HASTED) !== 0;
+	const oldType = hasted ? stats.getStat(STAT.IMPROVEDHASTE) | 0 : -2; // :1555 signed
+	// :1556–1561: permanent mode goes through the base state bits.
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT) {
+		stats.baseStateCure(STATE.SLOWED);
+		stats.baseStateSet(STATE.HASTED);
+	} else {
+		stats.stateCure(STATE.SLOWED);
+		stats.stateSet(STATE.HASTED);
+	}
+	// :1571 — only sticks because of the recompute law: Modified = Base*2
+	// every tick, and vanishes with the effect.
+	stats.newStat(STAT.MOVEMENTRATE, 200, MOD_TYPE.PERCENT);
+	let newType;
+	switch (fx.parameter2) {
+		case 1: // improved haste
+			stats.statAdd(STAT.PHYSICALSPEED, 2); // :1573 "-2 initiative bonus"
+			newType = 1;
+			break;
+		case 2: // speed only
+			newType = -1;
+			break;
+		default: // 0 = normal (and GemRB's default)
+			stats.statAdd(STAT.PHYSICALSPEED, 2);
+			newType = 0;
+	}
+	if (newType > oldType) stats.statSet(STAT.IMPROVEDHASTE, newType); // :1584
+	return FX_RESULT.PERMANENT;
+}
+
+/**
+ * fx_set_slowed_state port (FXOpcodes.cpp:2247–2270). IWD2 FreeAction/Aegis
+ * spell-state immunities (:2250–2257) are not ported — treated as absent.
+ * The Hasted branch's "return without applying Slow" is the deliberate
+ * two-pass cancellation: the still-queued Slow effect re-applies next tick
+ * onto the now-unhasted target.
+ */
+function fxSetSlowedState(_fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	if ((stats.getStat(STAT.STATE_ID) & STATE.HASTED) !== 0) {
+		stats.baseStateCure(STATE.HASTED); // :2258
+		target.fxqueue?.removeAllEffectsByOpcode(OPCODE_HASTE); // :2259–2260
+		return FX_RESULT.NOT_APPLIED; // :2262
+	}
+	if ((stats.getStat(STAT.STATE_ID) & STATE.SLOWED) !== 0) return FX_RESULT.NOT_APPLIED; // :2264
+	stats.stateSet(STATE.SLOWED); // :2266
+	stats.statMul(STAT.APR, 50); // :2267 STAT_MUL(IE_NUMBEROFATTACKS, 50)
+	stats.statMul(STAT.MOVEMENTRATE, 50);
+	stats.statSub(STAT.MENTALSPEED, 2);
+	return FX_RESULT.PERMANENT;
+}
+
+/**
+ * The shared `fx_*_modifier` shape (e.g. fx_strength_modifier,
+ * FXOpcodes.cpp:2340–2368): permanent effects replace the *base*, timed ones
+ * modify Modified — both via NewStat/NewBase, where Parameter2 is the
+ * MOD_* type. Deviations per spec: Parameter2==3 spellpower die,
+ * HandleMainStatBonus (RULES_3ED) and reverse-to-hit (IWD2) omitted.
+ */
+function makeMainStatModifier(stat) {
+	return (fx, _caster, target) => {
+		const stats = target.stats;
+		if (!stats) return FX_RESULT.NOT_APPLIED;
+		if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT) {
+			stats.newBase(stat, fx.parameter1, fx.parameter2);
+		} else {
+			stats.newStat(stat, fx.parameter1, fx.parameter2);
+		}
+		return FX_RESULT.PERMANENT; // :2367
+	};
+}
+
 const OPCODE_HANDLERS = {
 	[OPCODE_DAMAGE]: applyDamageEffect,
+	[OPCODE_HASTE]: fxSetHastedState,
+	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
+	[OPCODE_SLOW]: fxSetSlowedState,
 };
+for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
+	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);
+}
 
 /**
  * Actor::Damage port (Actor.cpp:4296–4580) — the behavioral subset this sim

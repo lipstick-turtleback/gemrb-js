@@ -163,6 +163,22 @@ export class EffectQueue {
 	}
 
 	/**
+	 * EffectQueue::RemoveAllEffects(ieDword opcode) (EffectQueue.cpp:1321–1328):
+	 * mark every live effect with this opcode JUST_EXPIRED — the state machine
+	 * stops re-applying it immediately and Cleanup() sweeps the tombstone.
+	 * This is the removal mechanic Haste/Slow use on each other (upstream does
+	 * it by spell resRef; opcode-based is our documented deviation, see
+	 * docs/engine/specs/stat-mods.md §"The stacking law").
+	 */
+	removeAllEffectsByOpcode(opcode) {
+		for (const fx of this.effects) {
+			if (fx.opcode === opcode) {
+				fx.timingMode = FX_DURATION.JUST_EXPIRED; // :1325
+			}
+		}
+	}
+
+	/**
 	 * First application of one fx on `target` (EffectQueue::ApplyEffect's
 	 * first_apply path, EffectQueue.cpp:1140-1265 + duration prep :1168-1193).
 	 * Returns the FX_RESULT; when the effect did not immediately expire it is
@@ -265,8 +281,17 @@ export class EffectQueue {
 				break;
 			case FX_RESULT.ABORT:
 			case FX_RESULT.NOT_APPLIED:
-				// :1250-1257 "instant effect, pending removal" — e.g. damage
-				fx.timingMode = FX_DURATION.JUST_EXPIRED;
+				// :1250-1257 "instant effect, pending removal" — e.g. damage.
+				// Deviation (stat-mods spec §Haste/Slow): a *repeating* mode
+				// (limited/permanent duration) that declines is NOT tombstoned
+				// — the Hasted branch of Slow returns FX_NOT_APPLIED precisely
+				// so the still-queued effect re-applies next tick onto the
+				// now-unhasted target (FXOpcodes.cpp:2258–2262 two-pass
+				// cancellation). INSTANT_PERMANENT declines still die like
+				// damage (e.g. a stat handler refusing a stat-less target).
+				if ((fx.timingMode & 0xff) === FX_DURATION.INSTANT_PERMANENT) {
+					fx.timingMode = FX_DURATION.JUST_EXPIRED;
+				}
 				break;
 			default:
 				break; // APPLIED: normal, keep as-is

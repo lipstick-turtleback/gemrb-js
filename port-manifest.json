@@ -1,5 +1,5 @@
 {
-	"$comment": "Source-to-target port manifest. See _plan_/plan.md §11. status: not-started | in-progress | ported | verified",
+	"$comment": "Source-to-target port manifest. See _plan_/plan.md \u00a711. status: not-started | in-progress | ported | verified",
 	"reference": {
 		"project": "gemrb",
 		"upstream": "https://github.com/gemrb/gemrb",
@@ -47,7 +47,7 @@
 			]
 		},
 		{
-			"source": "core/Streams/DataStream.cpp:11,19–39 (GEM_ENCRYPTION_KEY, CheckEncrypted, ReadDecrypted) + IESDP encryption.txt",
+			"source": "core/Streams/DataStream.cpp:11,19\u201339 (GEM_ENCRYPTION_KEY, CheckEncrypted, ReadDecrypted) + IESDP encryption.txt",
 			"target": "packages/core/src/formats/encr.js",
 			"status": "ported",
 			"tests": [
@@ -77,19 +77,19 @@
 		{
 			"source": "core/EffectQueue.{h,cpp} + core/Effect.cpp:181 (timing tables, ApplyEffect, PrepareDuration, Cleanup)",
 			"target": "packages/sim/src/effects.js",
-			"status": "ported",
-			"tests": ["packages/sim/test/effects.test.js"],
-			"notes": "timing-mode state machine complete; opcodes via OPCODE_HANDLERS in spells.js (damage only); saves ApplyAllEffects path pending"
+			"status": "ported-partial",
+			"tests": ["packages/sim/test/effects.test.js", "packages/sim/test/stat-mods.test.js"],
+			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies \u2014 stat-mods spec); opcode handlers via spells.js (damage, haste/slow, main abilities); per-tick cleanup+refresh wired in map.js (Map.cpp:1602\u20131609); saves pending"
 		},
 		{
-			"source": "plugins/PROImporter/PROImporter.cpp (base record :36–91 + GetAreaExtension :93–131)",
+			"source": "plugins/PROImporter/PROImporter.cpp (base record :36\u201391 + GetAreaExtension :93\u2013131)",
 			"target": "packages/core/src/formats/pro.js",
 			"status": "ported",
 			"tests": [
 				"packages/core/test/pro.test.js",
 				"packages/sim/test/projectiles-real-disc.test.js"
 			],
-			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx −−, ConeWidth clamp 359, tileCoord 0→64/64)"
+			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx \u2212\u2212, ConeWidth clamp 359, tileCoord 0\u219264/64)"
 		},
 		{
 			"source": "core/ProjectileServer.{h,cpp} + core/Projectile.{h,cpp} (extensionless flight, DoStep, Payload; Map.cpp:2485 AddProjectile)",
@@ -99,57 +99,65 @@
 				"packages/sim/test/projectiles.test.js",
 				"packages/sim/test/projectiles-real-disc.test.js"
 			],
-			"notes": "registry + straight-line Speed/2 flight + payload; area-extension explosion spawning decoded but unsimulated — specs/projectiles.md §7"
+			"notes": "registry + straight-line Speed/2 flight + payload; area-extension explosion spawning decoded but unsimulated \u2014 specs/projectiles.md \u00a77"
 		},
 		{
-			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
+			"source": "core/CharAnimations.{h,cpp}:55\u2013218 (LoadTable + bloodclr/stances merges), 615\u2013641 (AnimID floor lookup), 1779\u20131879 (AddVHRSuffix), 1490\u20131566 (AddVHR2Suffix), 2369\u20132503 (AddLR/LR3Suffix), 2015\u20132142 (AddMHRSuffix)",
 			"target": "packages/core/src/avatars.js",
 			"status": "ported-partial",
 			"tests": ["packages/core/test/avatars.test.js", "apps/web/sprites.test.js"],
-			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
+			"notes": "avatar table load + stance\u2192(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types \u2192 null (host structural fallback) \u2014 specs/avatar-animation.md"
 		},
 		{
-			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
+			"source": "core/CharAnimations.cpp:496\u2013553 (SetupColors), 2930\u20132986 (SetupPaperdollColours); Interface.h:643\u2013662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849\u2013858 (body colors at 0x2C8)",
 			"target": "packages/core/src/formats/paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
 			"status": "ported-partial",
 			"tests": ["packages/core/test/paperdoll.test.js", "apps/web/sprites.test.js"],
-			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
+			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped \u2014 specs/avatar-animation.md"
 		},
 		{
-			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393–401 (source priority bottom)",
+			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393\u2013401 (source priority bottom)",
 			"target": "packages/core/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/core/src/resources/unhardcoded-source.js (StaticSource)",
 			"status": "ported",
 			"tests": ["packages/core/test/unhardcoded.test.js"],
 			"notes": "text tables latin1, binaries {b64} lazy-decoded; .pal skipped; game-shipped overrides win over vendored copy"
 		},
 		{
-			"source": "(no upstream equivalent — host-free helper for the vendored {b64} blobs; AGENTS.md #4 forbids node:*/browser APIs in core)",
+			"source": "(no upstream equivalent \u2014 host-free helper for the vendored {b64} blobs; AGENTS.md #4 forbids node:*/browser APIs in core)",
 			"target": "packages/core/src/binary/base64.js",
 			"status": "ported",
 			"tests": ["packages/core/test/unhardcoded.test.js"]
 		},
 		{
-			"source": "core/Scriptable/Actor.cpp:2669–2699 (ResetStats), 3404–3512 (NewStat/NewBase), Actor.h:62–73 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
+			"source": "core/Scriptable/Actor.cpp:2669\u20132699 (ResetStats), 3404\u20133512 (NewStat/NewBase), Actor.h:62\u201373 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
 			"target": "packages/sim/src/stats.js",
-			"status": "ported-partial",
-			"notes": "StatTable port landed unwired (map-tick reset pass + MOVEMENTRATE consumption next) — specs/stat-mods.md"
+			"status": "ported",
+			"notes": "StatTable wired: map tick bracket resetStats\u2192refresh\u2192endPass (map.js), CRE BaseStats + MOVEMENTRATE=9 seeding (area-boot.js), consumed by Movable.speed(); moverate.2da fallback table deferred \u2014 specs/stat-mods.md",
+			"tests": ["packages/sim/test/stat-mods.test.js"]
 		},
 		{
-			"source": "plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
+			"source": "FXOpcodes.cpp:1410 (Damage), 1547\u20131589 (Haste), 2247\u20132270 (Slow), 2340\u20132368 (*Modifier) + EffectQueue.cpp:1127\u20131260 (ApplyEffect first-apply gates)",
+			"target": "packages/sim/src/spells.js (OPCODE_HANDLERS stat-mod subset)",
+			"status": "ported-partial",
+			"tests": ["packages/sim/test/spell-casting.test.js", "packages/sim/test/stat-mods.test.js"],
+			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted \u2014 specs/stat-mods.md Deviations"
+		},
+		{
+			"source": "plugins/CREImporter/CREImporter.cpp:1303\u20131305 (APR \u00d72/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
 			"target": "apps/web/creature-info.js + apps/web/ui/overlays.jsx (InspectWindow) + apps/web/ui/store.js (inspect) + packages/sim/src/area-boot.js (actor.cre diagnostic projection)",
 			"status": "ported",
 			"tests": ["apps/web/creature-info.test.js", "e2e/viewer.spec.js (creature inspector)"],
-			"notes": "i/shift-click/right-click; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push; right-click no longer orders (deviation: run-toggle not ported)"
+			"notes": "i/shift-click/right-click; IDS names via scheduler with numeric fallback; 500 ms engine\u2192snapshot re-push; right-click no longer orders (deviation: run-toggle not ported)"
 		},
 		{
-			"source": "core/Scriptable/Scriptable.cpp:120–136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) — the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
+			"source": "core/Scriptable/Scriptable.cpp:120\u2013136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) \u2014 the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
 			"target": "apps/web/scripts-harness.js + apps/web/scripts-harness.html + header #scripts button",
 			"status": "ported",
 			"tests": ["e2e/scripts-harness.spec.js"],
 			"notes": "decodes every BCS an area references (area script, ARE actor overrides, CRE script slots); TRIGGER.ids/ACTION.ids resolution tries rawId then masked id (ids tables bake 0x4000 into condition values); unresolved ids tallied per area with counts"
 		},
 		{
-			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/core/src/formats/dlg.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
+			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse \u2014 already ported in packages/core/src/formats/dlg.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs \u2014 the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
 			"target": "apps/web/dlg-harness.js + apps/web/dlg-harness.html + header #dlgs button",
 			"status": "ported",
 			"tests": ["e2e/dlg-harness.spec.js"],

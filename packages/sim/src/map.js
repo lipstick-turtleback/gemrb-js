@@ -134,7 +134,16 @@ export class AreaMap {
 
 	/** Effects expire/refresh here (phase 6 lands the EffectQueue). */
 	updateEffects(game) {
-		for (const a of this.actors) a.fxqueue?.refresh(game);
+		// Map::UpdateEffects → Actor::RefreshEffects (Map.cpp:1602–1609,
+		// Actor.cpp:2890–2894): the recompute law in three lines per actor —
+		// ResetStats (Modified = BaseStats, PrevStats snapshot), every live
+		// effect re-applies onto the clean base, endPass() clears PrevStats
+		// (Actor.cpp:2669–2699, 2740+, 2775).
+		for (const a of this.actors) {
+			a.stats?.resetStats();
+			a.fxqueue?.refresh(game);
+			a.stats?.endPass();
+		}
 	}
 
 	/** Map::AddProjectile append (see body; GemRB Map.cpp:2485–2501). */

@@ -102,11 +102,24 @@ export {
 	FX_TARGET,
 	getHeaderIndexFromLevel,
 	handleCastingStance,
+	MAIN_ABILITY_OPCODES,
 	OPCODE_DAMAGE,
+	OPCODE_HASTE,
+	OPCODE_HASTE2,
+	OPCODE_SLOW,
 	ROUND_SIZE_TICKS,
 	SC,
 	spellCastingTicks,
 	spellCoreAction,
 } from "./spells.js";
+export {
+	buildMaximumValues,
+	MAX_LEVEL,
+	MAX_STATS,
+	MOD_TYPE,
+	STAT,
+	STATE,
+	StatTable,
+} from "./stats.js";
 export { DEFAULT_TICKS_PER_SEC, GlobalTimer, getHour, timeStruct } from "./time.js";
 export { World } from "./world.js";

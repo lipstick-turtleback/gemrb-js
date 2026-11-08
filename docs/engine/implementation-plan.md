@@ -203,6 +203,19 @@ symbols resolved wrong before), and the 2DA `"*"` → default rule
 (`2DAImporter.cpp:110–112`). GemRB-shaped numeric accessors added to
 `Table2da`/`IdsTable` so upstream expectations map 1:1.
 
+Landed (round 29): the **stat-mods wiring** (specs/stat-mods.md). The effect
+queue now actually moves stats: `map.js updateEffects` runs the
+ResetStats→refresh→endPass bracket every tick (Map.cpp:1602–1609), CRE base
+abilities + `MOVEMENTRATE=9` seed `StatTable` at boot (area-boot.js),
+`Movable.speed()` consumes the MOVEMENTRATE _stat_, and `spells.js`
+`OPCODE_HANDLERS` grew Haste/Slow (16/17/40 — opcode-based mutual removal,
+the two-pass Slow-cancels-Haste cancellation) plus the six main-ability
+*Modifier opcodes. NOT_APPLIED/ABORT now only tombstone INSTANT_PERMANENT
+effects (repeating modes stay queued — what makes the Slow/Haste cancellation
+work); the damage law is preserved. `packages/sim/test/stat-mods.test.js`
+(12 tests) locks the recompute-law idempotency, clamp/underflow law and SetBase
+bonus carry.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.
