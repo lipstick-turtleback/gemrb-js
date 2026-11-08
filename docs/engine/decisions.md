@@ -8,6 +8,35 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — Creature inspector: attach the parsed CRE as a diagnostic projection
+
+User request: "get all info about the creature on click or on keypress … so
+we can know if info is got/parse/stored/shown/updated correctly (hp/mp/armor
+/actions points/class/race/items etc.)". Web-host affordance — GemRB has no
+equivalent screen (closest is `debug`-overlay text), so this whole feature is
+a documented deviation; the law below is only in how we _read_ engine data.
+
+- **`actor.cre = cre` (sim)** — GemRB decomposes the CRE at load
+  (`CREImporter::ReadV1Header` fills `Actor`/`BaseStats`; the CRE struct is
+  not kept). We mirror only the fields the simulation reads today and attach
+  the _whole_ parsed `Cre` as a read-only projection the inspector renders —
+  until full stat wiring lands (§0 pending), it is the complete parsed
+  record, and the inspector doubles as proof of the parse step.
+- **APR display law** — `numAttacks` is stored in CRE bytes; GemRB computes
+  `apr = stored × 2; if (apr > 10) apr -= 11` (`CREImporter.cpp:1303–1305`)
+  and the GUI prints `apr/2`. `aprDisplay()` in `apps/web/creature-info.js`
+  reproduces both; stored bytes are shown alongside for cross-checking.
+- **IDS names through the scheduler** — the demo ships no loose `.ids` (BIF
+  packed); `loadIdsTables()` resolves `class/race/sex/alignment/ea` via
+  `scheduler.getText(file, TYPE_BY_EXT.ids)` like the trigger/action ids in
+  main.js; a missing symbol falls back to the raw number.
+- **UI law** — selection + open/closed are `inspect` store state; content is
+  a snapshot rebuilt from engine state by `creatureSnapshot()` and _pushed_
+  by main.js every 500 ms while open (law 5: DOM never owns state). Triggers
+  are `i`-on-hover, shift-click and right-click (deviation: GemRB has no
+  inspect key; right-click's run-toggle is not ported, so `pointerup` now
+  orders only for `e.button === 0`).
+
 ## 2026-11-08 — PALETTE=0 bodies rebuild a paperdoll palette (root cause #2 of the "rainbow" reports)
 
 With the avatar table law in place, Shadow Thieves (`CHMB1`), duergars

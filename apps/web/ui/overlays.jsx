@@ -8,7 +8,7 @@ import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { journal, messages, popups } from "./store.js";
+import { inspect, journal, messages, popups } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 /** Subscribe a component to a makeStore() store. Preact 11 hooks ship no
@@ -101,12 +101,56 @@ function WorldPopups() {
 	);
 }
 
+// Creature inspector: a projection of one actor's parsed CRE + live sim
+// state; rows are pushed by main.js (creature-info.js), this component only
+// lays them out. Debug affordance, DOM-per-Glyphs law.
+function InspectWindow() {
+	const state = useStore(inspect);
+	const snap = state.snapshot;
+	return (
+		<WindowPanel
+			id="inspect"
+			title={snap ? `inspect · ${snap.title}` : "inspect"}
+			class="grb-inspect"
+			open={state.open}
+			defaultGeom={{ x: 900, y: 72, w: 340, h: 430 }}
+			onClose={() => inspect.set({ open: false, snapshot: null })}
+		>
+			{!snap ? (
+				<p class="dim">
+					hover a creature, then <kbd>i</kbd> · shift-click · right-click
+				</p>
+			) : (
+				<div class="grb-insp">
+					{snap.subtitle ? <p class="grb-insp-sub">{snap.subtitle}</p> : null}
+					{snap.sections.map((sec) => (
+						<div key={sec.heading} class="grb-insp-sec">
+							<h4>{sec.heading}</h4>
+							<table>
+								<tbody>
+									{sec.rows.map(([k, v]) => (
+										<tr key={k}>
+											<td class="grb-insp-k">{k}</td>
+											<td class="grb-insp-v">{v}</td>
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					))}
+				</div>
+			)}
+		</WindowPanel>
+	);
+}
+
 export function App() {
 	return (
 		<>
 			<WorldPopups />
 			<MessageWindow />
 			<JournalWindow />
+			<InspectWindow />
 		</>
 	);
 }

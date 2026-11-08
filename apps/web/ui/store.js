@@ -31,6 +31,11 @@ export const journal = makeStore({ open: false, entries: [] });
 /** World-space text popups: [{ key, sx, sy, alpha, text }] in screen px. */
 export const popups = makeStore([]);
 
+/** Creature inspector: {open, snapshot} where snapshot is a CreatureSnapshot
+ * built by apps/web/creature-info.js. Selection lives here (UI state); the
+ * content is re-pushed from engine state by main.js while open. */
+export const inspect = makeStore({ open: false, snapshot: null });
+
 /** Append a message, keeping the last `max` (GemRB chat window scrollback). */
 export function pushMessage(entry, max = 60) {
 	messages.set([...messages.get().slice(-(max - 1)), entry]);

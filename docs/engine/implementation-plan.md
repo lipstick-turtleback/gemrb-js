@@ -156,6 +156,23 @@ skipped, missing `mpalette.bmp` → embedded palette kept. Law, BMP row-order
 finding and census in [`specs/avatar-animation.md`](./specs/avatar-animation.md);
 golden-buffer tests in `packages/core/test/paperdoll.test.js`.
 
+Landed (round 25): the **creature inspector** — `i` on hover, shift-click and
+right-click open a `#inspect` window dumping every parsed-CRE + live-sim
+field per creature (HP, THAC0/AC/APR, saves, IDS-resolved class/race/sex,
+levels, XP, body palette indices, animation id, inventory with equipped
+marker, scripts, FX queue, action queue, pos). Sim side: `actor.cre` now
+carries the whole parsed CRE as a diagnostic projection (deviation: GemRB
+decomposes the CRE in `CREImporter::ReadV1Header` and does not keep it).
+Host side: `apps/web/creature-info.js` (`creatureSnapshot`, `loadIdsTables`
+via scheduler, `aprDisplay` = the `×2, fold 11` law of
+`CREImporter.cpp:1303–1305` + `N/2` display), `inspect` store +
+`InspectWindow` (Preact window layer), 500 ms live re-push while open
+(DOM never owns state, law 5). Right-click no longer orders walk/attack —
+pointerup orders only `e.button === 0` (deviation: GemRB run-toggle not
+ported). Unit (`apps/web/creature-info.test.js`) + e2e (hover→`i`→rows,
+live pos update via engine nudge, Esc/right-click/shift-click) cover the
+get→parse→store→show→update chain. See [`decisions.md`](./decisions.md).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

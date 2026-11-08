@@ -41,6 +41,7 @@ import {
 	Searchmap,
 	TYPE,
 } from "@grb/sim";
+import { creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import {
 	advanceAnimation,
 	bodyLayout,
@@ -52,7 +53,7 @@ import {
 	stancePlaysOnce,
 } from "./sprites.js";
 import { mountUI } from "./ui/overlays.jsx";
-import { journal, popups, pushMessage } from "./ui/store.js";
+import { inspect, journal, popups, pushMessage } from "./ui/store.js";
 
 const el = (id) => document.getElementById(id);
 const statusEl = el("status");
@@ -686,6 +687,7 @@ async function startSim(enterVia) {
 
 function stopSim() {
 	simGen++; // invalidate in-flight boots
+	closeInspect(); // the inspected actor dies with the sim (new area = new actors)
 	if (!sim) return;
 	cancelAnimationFrame(sim.raf);
 	closeDialog(); // the dialog panel must never outlive its sim
@@ -1212,6 +1214,45 @@ view.addEventListener("mousemove", (e) => {
 	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
 });
+
+// --- creature inspector ---------------------------------------------------
+// Debug affordance (web-native): i-on-hover / shift-click / right-click
+// opens the #inspect window with a snapshot of the actor's parsed CRE +
+// live sim state (creature-info.js), refreshed twice a second while open so
+// HP/effect/position rows prove the "shown/updated" halves of the pipeline.
+let inspectActor = null;
+/** @type {Map<string, {symbolOf: (v: number) => string|undefined}>|null} */
+let inspectIds = null;
+function inspectSnapshot() {
+	if (!inspectActor) return;
+	const alive = Boolean(sim?.map.actors.includes(inspectActor));
+	inspect.set({
+		open: true,
+		snapshot: creatureSnapshot(inspectActor, {
+			tlk: (id) => tlkCache.get(id) ?? null,
+			ids: inspectIds ?? undefined,
+			alive,
+		}),
+	});
+}
+function closeInspect() {
+	inspectActor = null;
+	inspect.set({ open: false, snapshot: null });
+}
+function openInspect(actor) {
+	if (!actor) return;
+	inspectActor = actor;
+	if (actor.longNameStrRef >= 0) void tlkStr(actor.longNameStrRef).then(() => inspectSnapshot());
+	if (!inspectIds && game)
+		void loadIdsTables(game).then((t) => {
+			inspectIds = t;
+			inspectSnapshot();
+		});
+	inspectSnapshot();
+}
+setInterval(() => {
+	if (inspectActor && inspect.get().open) inspectSnapshot();
+}, 500);
 // A stationary click on a creature is BG2's "click an enemy to fight":
 // queue ACTION 105 (AttackOneRound) on the PC exactly as a script would —
 // ProcessActions owns the one-action-at-a-time rule and the opcode holds
@@ -1388,6 +1429,10 @@ window.addEventListener("keydown", (e) => {
 		toggleJournal(false);
 		return;
 	}
+	if (e.key === "Escape" && inspect.get().open) {
+		closeInspect();
+		return;
+	}
 	if (e.code === "Space") {
 		e.preventDefault(); // the page must not scroll
 		sim.paused = !sim.paused;
@@ -1397,6 +1442,16 @@ window.addEventListener("keydown", (e) => {
 	if (e.key === "t" || e.key === "T") {
 		e.preventDefault();
 		void startTalk();
+		return;
+	}
+	// Inspector hotkey: i toggles the window; when closed, it opens on the
+	// creature under the cursor (sim.hover, set by mousemove). GemRB has no
+	// such key — a web-native inspection affordance.
+	if (e.key === "i" || e.key === "I") {
+		e.preventDefault();
+		if (inspect.get().open) closeInspect();
+		else if (sim.hover) openInspect(sim.hover);
+		return;
 	}
 });
 
@@ -1428,18 +1483,31 @@ view.addEventListener("wheel", (e) => {
 		draw();
 	});
 	view.addEventListener("pointerup", (e) => {
-		// A near-stationary release while the sim runs orders a walk or an
-		// attack (BG2 left-click semantics: creature = fight, floor = move);
-		// a drag was a pan. GemRB's GUIWindow swallows viewport clicks while
-		// a dialog is up, so we do too.
+		// A near-stationary *left*-button release while the sim runs orders a
+		// walk or an attack (BG2 left-click semantics: creature = fight,
+		// floor = move); a drag was a pan. GemRB's GUIWindow swallows
+		// viewport clicks while a dialog is up, so we do too. Other buttons
+		// (right/middle) do not order anything here; right-click inspects
+		// (see contextmenu below) — GemRB maps it to run-toggle (not ported).
 		const talking = sim?.game.activeDialog && !sim.game.activeDialog.ended;
-		if (!talking && drag && drag.moved <= 4 && (sim || el("walk").checked)) {
+		if (!talking && e.button === 0 && drag && drag.moved <= 4 && (sim || el("walk").checked)) {
 			const target = sim ? pickActor(e.offsetX, e.offsetY) : null;
-			if (target) orderAttack(target);
+			if (e.shiftKey && target) openInspect(target);
+			else if (target) orderAttack(target);
 			else orderWalk(e.offsetX, e.offsetY);
 		}
 		drag = null;
 		view.classList.remove("dragging");
+	});
+	view.addEventListener("contextmenu", (e) => {
+		// Right-click on a creature = inspect it (web affordance); on the
+		// ground the browser menu stays as-is.
+		if (!sim) return;
+		const target = pickActor(e.offsetX, e.offsetY);
+		if (target) {
+			e.preventDefault();
+			openInspect(target);
+		}
 	});
 }
 

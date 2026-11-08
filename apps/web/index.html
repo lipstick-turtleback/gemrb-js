@@ -88,6 +88,16 @@
 			/* Journal window body (entries come from Game.journal via the store). */
 			.grb-journal h3 { margin: 6px 0 2px; color: var(--accent); font-size: 13px; }
 			.grb-journal p { margin: 2px 0; }
+			/* Creature inspector: dense two-column tables per section; monospace
+			   values so numbers align while scanning live updates. */
+			.grb-insp-sub { margin: 0 0 6px; color: var(--dim); font-size: 12px; }
+			.grb-insp h4 { margin: 8px 0 2px; color: var(--accent); font-size: 12px;
+				text-transform: uppercase; letter-spacing: 0.04em; }
+			.grb-insp table { border-collapse: collapse; width: 100%; font-size: 12px; }
+			.grb-insp td { padding: 1px 4px 1px 0; vertical-align: top; }
+			.grb-insp-k { color: var(--dim); white-space: nowrap; width: 1%; }
+			.grb-insp-v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+				word-break: break-word; }
 			.dim { color: var(--dim); }
 			/* World-space text popups (overHead bubbles): screen px placed by
 			   main.js through the camera transform; never own state. */

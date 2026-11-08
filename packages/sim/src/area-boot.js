@@ -189,6 +189,15 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		actor.y = entry.pos.y;
 		actor.facing = entry.orientation;
 		if (cre) {
+			// Keep the parsed CRE on the actor. GemRB decomposes every header
+			// field into Actor/BaseStats at load (CREImporter::ReadV1Header);
+			// we mirror only the fields the simulation reads today (below) and
+			// attach the whole parsed struct as a diagnostic projection — the
+			// web host's creature inspector reads it to prove get→parse→store
+			// per field. Deviation: full BaseStats decomposition is still
+			// pending (stats wiring, implementation-plan §0); until then this
+			// is the complete parsed record.
+			actor.cre = cre;
 			actor.classId = cre.class; // Class(O,I) reads this
 			// HPEQ/HPGT/HPLT and later combat read the HP stats; core keeps
 			// current HP signed, exactly like GemRB's CREImporter.

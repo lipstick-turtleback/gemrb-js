@@ -29,18 +29,19 @@ specification. This README tracks what is actually built.
 
 ## Status
 
-| Milestone | Area                                                                                                              | Status      |
-| --------- | ----------------------------------------------------------------------------------------------------------------- | ----------- |
-| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                               | done        |
-| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                                    | done        |
-| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells                       | in progress |
-| M4        | Dialog sessions + quest journal (engine-side)                                                                     | done (core) |
-| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                             | in progress |
-| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats)                       | in progress |
-| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)           | in progress |
-| M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art          | done        |
-| M2        | Paperdoll palettes: `USE_PALETTE=0` bodies rebuilt from CRE colors via `mpalette.bmp` (no more rainbow humanoids) | done        |
-| —         | Saves/loads, containers/inventory                                                                                 | not started |
+| Milestone | Area                                                                                                                                               | Status      |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| M1        | Resource system: KEY, BIF, TLK, BAM/MOS/TIS/PAL, IDS, 2DA, WED + Node CLI `inspect`                                                                | done        |
+| M2        | Area rendering (ARE→WED→TIS→MOS floor viewer) + Searchmap/A*/`DoStep` walk sim                                                                     | done        |
+| M3        | Simulation: tick loop, scripted actors (BCS runner, triggers, actions), combat pass, spells                                                        | in progress |
+| M4        | Dialog sessions + quest journal (engine-side)                                                                                                      | done (core) |
+| M5        | GUI layer: Preact overlay windows, display strings, world text popups                                                                              | in progress |
+| M3        | Effect queue: timing modes, expiry, per-tick re-apply, damage law (opcodes grow with stats)                                                        | in progress |
+| M3        | Projectiles: `.PRO` decode, projectile registry, cast-through-projectile flight (extensions land later)                                            | in progress |
+| M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art                                           | done        |
+| M2        | Paperdoll palettes: `USE_PALETTE=0` bodies rebuilt from CRE colors via `mpalette.bmp` (no more rainbow humanoids)                                  | done        |
+| M2        | Creature inspector: `i`/shift-click/right-click `#inspect` window — parsed CRE + live sim state (APR law, IDS names, inventory, scripts, FX queue) | done        |
+| —         | Saves/loads, containers/inventory                                                                                                                  | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal
 window, and world-space speech bubbles all live in `apps/web/ui/` under a
@@ -85,7 +86,12 @@ law does not cover yet; standing creatures gliding on walk art is GemRB law
 (READY/WALK share a block). A background-free creature sheet harness
 (`apps/web/anim-harness.html`, e2e-tested; `?creatures=ALL` sweeps the whole
 bundle; the header's **harness…** button opens it against the same install)
-proves every block × orientation decodes real art. The full law is in
+proves every block × orientation decodes real art. Hover a creature and press
+`i` (or shift-click / right-click it) to open the **creature inspector**: a
+draggable window with the full parsed CRE (stats, saves, APR in GemRB's
+`N/2` display, IDS-resolved class/race, items with equipped markers, scripts)
+plus live sim state refreshed while open — one place to verify the
+get→parse→store→show→update chain for every creature field. The full law is in
 [`docs/engine/specs/actor-animations.md`](docs/engine/specs/actor-animations.md).
 
 See [`docs/engine/decisions.md`](docs/engine/decisions.md) for the dated log

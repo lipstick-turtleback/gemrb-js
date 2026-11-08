@@ -478,6 +478,98 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe("Air Mephit");
 	});
 
+	test("creature inspector: i opens on hover, updates live, closes on Esc/right-click", async ({
+		page,
+	}) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		const box = await page.locator("#view").boundingBox();
+		const actorAt = () =>
+			page.evaluate(() => {
+				const a = window.__grbSim.map.actors[0]; // Air Mephit MEPAIR01
+				const c = window.__grbCamera;
+				return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
+			});
+		const pt = await actorAt();
+		await page.mouse.move(box.x + pt.x, box.y + pt.y);
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.hover === window.__grbSim.map.actors[0]), {
+				timeout: 15_000,
+			})
+			.toBe(true);
+
+		// i on a hovered creature → #inspect opens with the parsed CRE rows.
+		await expect(page.locator("#inspect")).toBeHidden();
+		await page.keyboard.press("i");
+		const win = page.locator("#inspect");
+		await expect(win).toBeVisible();
+		// TLK name resolves asynchronously into the snapshot; HP/AC/class rows
+		// come from the parsed CRE attached at boot (get→parse→store→show).
+		await expect
+			.poll(() => win.locator(".grb-title-text").textContent(), { timeout: 15_000 })
+			.toContain("Air Mephit");
+		await expect(win).toContainText("cre:MEPAIR01");
+		await expect(win).toContainText(/anim 0x[0-9A-F]{4}/);
+		await expect(win).toContainText("27/27"); // vitals HP row
+		await expect(win).toContainText("effective / "); // combat AC row
+		await expect(win).toContainText("inventory"); // items section exists
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() => {
+						const rows = [...document.querySelectorAll("#inspect .grb-insp-k")].map(
+							(n) => n.textContent,
+						);
+						return rows.length;
+					}),
+				{ timeout: 15_000 },
+			)
+			.toBeGreaterThan(20);
+
+		// Live refresh: nudge the actor through engine state (never the DOM);
+		// the 500 ms snapshot re-push must show the new pos row. (Deliberately
+		// not relying on the mephit wandering — it can wedge on walls.)
+		const posRow = () =>
+			page.evaluate(() => {
+				const rows = [...document.querySelectorAll("#inspect tr")];
+				const tr = rows.find((r) => r.cells[0].textContent === "pos");
+				return tr?.cells[1].textContent ?? null;
+			});
+		const p1 = await posRow();
+		expect(p1).toMatch(/\d+,\d+/);
+		await page.evaluate(() => {
+			const a = window.__grbSim.map.actors[0];
+			a.pos = { x: a.pos.x + 64, y: a.pos.y + 64 };
+		});
+		await expect.poll(posRow, { timeout: 15_000 }).not.toBe(p1);
+
+		// Esc closes; right-click reopens; shift-click also opens. Pause
+		// first (space) so the mephit can't walk out of the pick radius
+		// between the coordinate read and the click — the nudge above may
+		// have un-wedged its wander.
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#inspect")).toBeHidden();
+		await page.keyboard.press("Space");
+		const pt2 = await actorAt();
+		await page.mouse.click(box.x + pt2.x, box.y + pt2.y, { button: "right" });
+		await expect(page.locator("#inspect")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#inspect")).toBeHidden();
+		const pt3 = await actorAt();
+		// NB: raw mouse.click({modifiers}) does not deliver shiftKey in
+		// headless Chromium — hold the key down instead.
+		await page.keyboard.down("Shift");
+		await page.mouse.click(box.x + pt3.x, box.y + pt3.y);
+		await page.keyboard.up("Shift");
+		await expect(page.locator("#inspect")).toBeVisible();
+	});
+
 	test("scripts run only inside the viewport; off-screen actors idle", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {

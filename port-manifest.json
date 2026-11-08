@@ -119,6 +119,13 @@
 			"target": "packages/sim/src/stats.js",
 			"status": "ported-partial",
 			"notes": "StatTable port landed unwired (map-tick reset pass + MOVEMENTRATE consumption next) — specs/stat-mods.md"
+		},
+		{
+			"source": "plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
+			"target": "apps/web/creature-info.js + apps/web/ui/overlays.jsx (InspectWindow) + apps/web/ui/store.js (inspect) + packages/sim/src/area-boot.js (actor.cre diagnostic projection)",
+			"status": "ported",
+			"tests": ["apps/web/creature-info.test.js", "e2e/viewer.spec.js (creature inspector)"],
+			"notes": "i/shift-click/right-click; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push; right-click no longer orders (deviation: run-toggle not ported)"
 		}
 	]
 }
