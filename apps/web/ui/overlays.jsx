@@ -14,7 +14,16 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
 import { EquipWindow, VitalsWindow } from "./stats.jsx";
-import { chat, dialog, getDialogActions, inspect, journal, messages, popups } from "./store.js";
+import {
+	chat,
+	dialog,
+	getDialogActions,
+	inspect,
+	journal,
+	messages,
+	popups,
+	status,
+} from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 /** Subscribe a component to a makeStore() store. Preact 11 hooks ship no
@@ -306,10 +315,34 @@ function DialogWindow() {
 	);
 }
 
+// HUD status line (migrated #status onto the window layer, AGENTS.md "next"):
+// the viewer's debug heartbeat — area size, walk target, ticks, PAUSED — as
+// a .grb-win whose root keeps the e2e id #status (rule 6). Always open, no
+// close button; drag + resize + persisted geometry like every window. The
+// text is engine-adjacent view state pushed by main.js's status(); PAUSED is
+// composed here, not round-tripped through a DOM string.
+function StatusHud() {
+	const st = useStore(status);
+	return (
+		<WindowPanel
+			id="status"
+			title="status"
+			class="grb-statushud"
+			defaultGeom={{ x: 12, y: 96, w: 430, h: 46 }}
+		>
+			<div id="status-text" class={st.error ? "error" : undefined}>
+				{st.text}
+				{st.paused ? " · PAUSED" : ""}
+			</div>
+		</WindowPanel>
+	);
+}
+
 export function App() {
 	return (
 		<>
 			<WorldPopups />
+			<StatusHud />
 			<MessageWindow />
 			<JournalWindow />
 			<InspectWindow />

@@ -109,11 +109,11 @@ import {
 	journal,
 	popups,
 	pushMessage,
+	status as statusStore,
 	trade,
 } from "./ui/store.js";
 
 const el = (id) => document.getElementById(id);
-const statusEl = el("status");
 const areasEl = el("areas");
 const view = el("view");
 const ctx = view.getContext("2d", { alpha: false });
@@ -230,9 +230,11 @@ el("dlgs").addEventListener("click", () => {
 	window.open(`./dlg-harness.html${q ? `?${q}` : ""}`, "_blank");
 });
 
+// The HUD status line (#status) lives on the window layer (ui/overlays.jsx
+// StatusHud); this is the single push point — the old direct write into the
+// toolbar row's span is gone (AGENTS.md rule 6 keeps the id, not the host).
 function status(msg, isError = false) {
-	statusEl.textContent = msg;
-	statusEl.classList.toggle("error", isError);
+	statusStore.set({ text: msg, error: isError, paused: statusStore.get().paused });
 }
 
 // ---------------------------------------------------------------- loading
@@ -2424,7 +2426,9 @@ window.addEventListener("keydown", (e) => {
 	if (e.code === "Space") {
 		e.preventDefault(); // the page must not scroll
 		sim.paused = !sim.paused;
-		status(statusEl.textContent.replace(/ · PAUSED$/, "") + (sim.paused ? " · PAUSED" : ""));
+		// The · PAUSED suffix is composed in the StatusHud window (store),
+		// not spliced back into a DOM string the way the toolbar row did.
+		statusStore.set({ ...statusStore.get(), paused: sim.paused });
 		return;
 	}
 	if (e.key === "t" || e.key === "T") {

@@ -388,6 +388,18 @@ is `AcidResistanceModifier` (`effects.ids:28`; handler `FXOpcodes.cpp:2066–
 (`0x36`, `:2550–2577`), both backlog (no elemental damage application /
 caster-side THAC0 line yet). Law: [`specs/equipment-effects.md`](./specs/equipment-effects.md) §5.
 
+Landed (round 39): the `#status` HUD moved onto the window layer — it is now
+a `.grb-win` root (rule-6 id intact; the e2e regexes read it inside the
+window), always open, draggable/resizable/persisted, no close button, with
+main.js pushing `{ text, error, paused }` into a store instead of writing
+DOM strings (the ` · PAUSED` suffix composes in the view). The header row
+that held it is gone, retiring its canvas-reflow hazard. Also this round:
+the banter dig landed as [`specs/banter.md`](./specs/banter.md) — party
+banter, area comments, BanterBlock and the `GetPartyComment` routing, with
+the demo-data verdict (no `banttimg`/`comment`/`interact` tables on disc,
+solo party) that keeps the port deferred until the INTERACT.2DA/verbal dig
+and a party model make it real.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

@@ -6,6 +6,29 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — #status joins the window layer as the always-open HUD; banter dug first, deferred with a spec
+
+Two halves to this round. **Code:** the status line moved out of the viewer's
+debug toolbar into a `.grb-win` (`StatusHud` in `ui/overlays.jsx`) — e2e id
+`#status` preserved (rule 6: the id is the API, not the host element),
+drag/resize/persisted geometry like every window, deliberately _no_ close
+button: it is the viewer's heartbeat, always visible. State flows one way
+now: `main.js status()` pushes `{ text, error, paused }` into a store and
+Preact renders; the old Space-handler `textContent` read-modify-write that
+spliced " · PAUSED" back into the DOM string is gone (bug magnet: it could
+also clear the error color by accident). Removing the header row also
+retires its old reflow hazard — a long PAUSED line used to resize `#view`
+mid-test (the CSS comment still tells the story). **Docs:** the banter
+digging this round (party-banter law, area-comment law, BanterBlock,
+`GetPartyComment`) went into
+[`specs/banter.md`](specs/banter.md) with upstream cites, and the port was
+**deferred**: the demo ships no `banttimg.2da`/`comment.2da`/`interact.2da`
+at all (scheduler probe) and a solo party early-outs the check anyway —
+banter is a fidelity port needing synthetic-table tests, and INTERACT.2DA
+and the verbal pipeline still want their own dig. Decision: keep digging
+costs zero when it's written down once; keep porting cost low by only
+porting what data can actually fire.
+
 ## 2026-11-08 — op 0 damage-type bits ported with their GetDefense consumer; AC is a per-damage-type question, not one number
 
 The other half of the armor question: LEAT01's `op0 p1=-2 p2=2/4` records

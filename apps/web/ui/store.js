@@ -32,7 +32,7 @@ export function makeStore(initial) {
  *   combat  — attacks, hits, wounds
  *   world   — environment events (doors, traps, area travel)
  *   trade   — items, gold, containers, equip/unequip
- *   status  — PC state lines (the `status()` toolbar mirror)
+ *   status  — PC state lines (the `status()` HUD mirror)
  */
 export const messages = makeStore([]);
 
@@ -78,6 +78,21 @@ export const trade = makeStore({
  * toggles it; main.js refreshes while open.
  */
 export const char = makeStore({ open: false, snapshot: null });
+
+/**
+ * HUD status line (migrated #status onto the window layer — AGENTS.md
+ * "next" done). { text, error, paused }: main.js status() pushes view
+ * state ("ar0601: 1024×768px · walking → …"), `error` colors it red, and
+ * `paused` is composed into the text by the StatusHud window — the space
+ * suffix never round-trips through a DOM string anymore. Always open;
+ * drag/resize/persist like every other .grb-win, but no close (rule 6:
+ * the #status id stays findable at all times).
+ */
+export const status = makeStore({
+	text: "Pick a game root (folder containing chitin.key).",
+	error: false,
+	paused: false,
+});
 
 /**
  * Chat window: [{ name, text, t }] — the world-talk feed typed into the
