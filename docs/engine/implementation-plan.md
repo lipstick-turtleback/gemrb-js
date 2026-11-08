@@ -33,7 +33,8 @@ Wait}` actions, overhead speech bubbles as engine state
 draggable + mouse-resizable window chrome with persisted geometry
 (`apps/web/ui/windows.jsx`), the message/log window, the journal migrated
 onto the window layer, and world-space text popups projected through the
-camera. Dialog + `#status` stay vanilla DOM until migrated. See
+camera. Only `#status` stays vanilla DOM now — dialog joined the layer as
+of round 36 (below). See
 [`decisions.md`](./decisions.md) for the layering law (pixels vs DOM) and
 the Preact/window decisions. Everything below builds on it.
 
@@ -300,6 +301,50 @@ Also host-side: 1 HP/30-tick regen + revive after `IF_REALLYDIED`
 (deviation — no rest screen in the viewer). Tests: `chargen.test.js`,
 `equip.test.js`, `equip-real-disc.test.js` + e2e updates (chargen HP/gold,
 dialog auto-bar filter).
+
+Landed (round 35): the **equipment stat bonuses round**. `core/formats/effect.js`
+holds the one decoder for the 48-byte classic effect record (EFFImporter.cpp:82–100)
+shared by SPL and ITM; `itm.js` parses the ITM equipping feature block
+(offsets `0x6a/0x6e/0x70`, V2 records throw `UnsupportedFormatError` — none
+supported disc uses them). `sim/equip-effects.js` ports the equip path:
+`applyEquipEffects` stamps records like `AddEffect` does (casterLevel 10,
+inventorySlot, sourceType 1 — Item.cpp:59–62) and `removeEquipEffects` maps
+`RemoveEquippingEffects` (Inventory.cpp:205–214). Two handlers: **AC =
+opcode 0** (`unhardcoded/bg2/effects.ids`, IESDP's EE-table 2 is
+`Cure: Sleep` — fixed a real parity bug) with the LEAT01 natural-AC cap
+branch (FXOpcodes.cpp:1009–1016, deflection stored as an additive mod —
+deviation) and **regeneration 98** RPD_SECONDS so vampreg actually heals
+1 HP/2 s (record-held `_nextHeal` clock — deviation). Stats went signed at
+the read line: `getSignedStat` + `>>>0`-before-clamp reproduces uint32
+stat_t wrap semantics without touching the unsigned storage law
+(Actor.cpp:2505–2522). The host recomputes equip passes as cleanup →
+reset → refresh → endPass so a removed armor's AC is gone the same tick,
+prints "Your armor class becomes N." (deviation), and logs unported
+equipping opcodes once to the debug console, never the game log.
+Spec: `specs/equipment-effects.md`. Tests: `equip-effects.test.js` (8),
+ITM equipping decode (core `itm.test.js` + disc), LEAT01/vampreg disc
+equip tests. Deferred: per-type AC stats (p2 bits 1/2/4/8), op 27 THAC0,
+spell-firing from items (vampreg op 101/173/206, LEAT01/SW1H01 op 7).
+
+Landed (round 36): the **UI consolidation round** (user request: wider
+movable resizable bottom-docked dialog; vitals in their own window; debug
+panel layout). `#dlg` completed its migration to the window layer —
+`DialogWindow` is now a `WindowPanel` (wide `min(880, vw−48)`, bottom-
+centred default, drag + resize + persisted geometry from `windows.jsx`),
+the page-level host div and second render root are gone (`#dlg` is the
+window root; `#dlg-text`/`#dlg-opts` ride inside), and the speaker-anchor
+law is retired (the store field stays, placement ignores it). Options flow
+in columns (`grid auto-fit minmax(240px,1fr)`). The character sheet split
+into two windows toggled together by `c`: vitals keep the rule-6 id
+`#char`, the paperdoll moved to `#equip` (`stats.jsx` exports
+`VitalsWindow` + `EquipWindow`). The inspect panel's sections flow into
+`auto-fit` columns so the window sets its own scan density; `h4` headers
+became pills and `n/m` values get a mini ratio bar (presentation only).
+Fixes along the way: `snapToWalkable`'s log templates used `{x}`/`{y}`
+placeholders the fmt-lite logger doesn't speak (logging.js:60), now `{}`;
+the chest e2e raises the PC's MOVEMENTRATE to 30 as a marked e2e
+convenience so the ~2000 px walk-then-open stays inside the budget (the
+world's law rate 9 stays untouched).
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero

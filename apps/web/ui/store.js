@@ -88,10 +88,12 @@ export const chat = makeStore([]);
 
 /**
  * The talk window (migrated #dlg onto the window layer — AGENTS.md "next
- * focus"). Host pushes { open, speaker: { name, race, type } | null, text,
- * options: [{ slot, text }], auto: { kind, slot } | null, anchor: {x,y} |
- * null, seq } — text stays TLK-resolved strings. anchor is the speaker's
- * screen position for the "dialog near the talker" rule; the keyboard path
+ * focus" done). Host pushes { open, speaker: { name, race, type } | null,
+ * text, options: [{ slot, text }], auto: { kind, slot } | null, anchor:
+ * {x,y} | null, seq } — text stays TLK-resolved strings. The window is wide
+ * and bottom-centred by default, draggable + resizable (user request
+ * 2026-11-08); anchor is the speaker's screen position kept for hosts that
+ * want it, it no longer places the window. The keyboard path
  * (DialogHandler.cpp 1–9/Enter/Esc) stays in main.js via getDialogActions.
  */
 export const dialog = makeStore({

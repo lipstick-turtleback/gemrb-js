@@ -13,7 +13,7 @@ import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
-import { CharSheet } from "./stats.jsx";
+import { EquipWindow, VitalsWindow } from "./stats.jsx";
 import { chat, dialog, getDialogActions, inspect, journal, messages, popups } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
@@ -113,7 +113,6 @@ function MessageWindow() {
 			{chats.length ? (
 				<div class="grb-chatfeed">
 					{chats.slice(-5).map((c, i) => (
-						// biome-ignore lint: feed order is the append order
 						<p class="grb-msg grb-msg-chat" key={`${c.t}-${i}`}>
 							<span class="grb-msg-time">{fmtTime(c.t)}</span> <span>🗨️</span>{" "}
 							<b class="grb-msg-name">{c.name}: </b>
@@ -189,9 +188,28 @@ function WorldPopups() {
 	);
 }
 
+/** "56/56" → a mini bar before the number: ratios are the values an
+ *  inspector exists for, and a bar reads at a glance while scanning live
+ *  updates (pure presentation — the value text stays). */
+function ratioBar(v) {
+	const m = /^(\d+)\/(\d+)$/.exec(String(v));
+	if (!m) return null;
+	const total = Number(m[2]);
+	if (!total) return null;
+	const r = Math.max(0, Math.min(1, Number(m[1]) / total));
+	const color = r > 0.5 ? "#6fbf6f" : r > 0.25 ? "#c9a24b" : "#c05f55";
+	return (
+		<span class="grb-insp-bar" aria-hidden="true">
+			<i style={{ width: `${r * 100}%`, background: color }} />
+		</span>
+	);
+}
+
 // Creature inspector: a projection of one actor's parsed CRE + live sim
 // state; rows are pushed by main.js (creature-info.js), this component only
-// lays them out. Debug affordance, DOM-per-Glyphs law.
+// lays them out. Debug affordance, DOM-per-Glyphs law. Layout: sections
+// flow into as many columns as the (resizable) window offers — CSS grid
+// auto-fit; wide window = dense two/three-column scan, narrow = one column.
 function InspectWindow() {
 	const state = useStore(inspect);
 	const snap = state.snapshot;
@@ -201,7 +219,7 @@ function InspectWindow() {
 			title={snap ? `Inspect — ${snap.title}` : "Inspect — creature"}
 			class="grb-inspect"
 			open={state.open}
-			defaultGeom={{ x: 900, y: 72, w: 340, h: 430 }}
+			defaultGeom={{ x: 880, y: 64, w: 400, h: 420 }}
 			onClose={() => inspect.set({ open: false, snapshot: null })}
 		>
 			{!snap ? (
@@ -219,7 +237,10 @@ function InspectWindow() {
 									{sec.rows.map(([k, v]) => (
 										<tr key={k}>
 											<td class="grb-insp-k">{k}</td>
-											<td class="grb-insp-v">{v}</td>
+											<td class="grb-insp-v">
+												{ratioBar(v)}
+												{v}
+											</td>
 										</tr>
 									))}
 								</tbody>
@@ -232,25 +253,31 @@ function InspectWindow() {
 	);
 }
 
-// The talk window (our take on GemRB's DIALOG window, DialogHandler.py): the
-// panel stays at its fixed ids (#dlg #dlg-text #dlg-opts — AGENTS.md rule 6)
-// but floats next to the speaker (anchor pushed by main.js) and shows the
-// speaker's name/race/type, so "who is talking" is always visible; the body
-// stays pointer-events-transparent around the buttons so map clicks through
-// the panel keep walking the PC (user law: dialogs must never block travel).
+// The talk window (our take on GemRB's DIALOG window, DialogHandler.py): a
+// regular window on the window layer — fixed ids #dlg #dlg-text #dlg-opts
+// (AGENTS.md rule 6) survive, #dlg is now the .grb-win root itself. Default
+// spot is wide and bottom-centred, and the user can drag/resize it freely
+// (user request 2026-11-08, replaces the earlier "float next to the speaker"
+// pin; main.js still pushes the speaker anchor into the store for hosts
+// that want it). The body stays a projection: TLK strings and host actions
+// only (rule 5).
 function DialogWindow() {
 	const st = useStore(dialog);
-	if (!st.open) return null;
-	const anchor = st.anchor;
-	const style = anchor
-		? {
-				left: `${Math.max(8, Math.min(window.innerWidth - 360, anchor.x - 170))}px`,
-				top: `${Math.max(8, Math.min(window.innerHeight - 180, anchor.y - 170))}px`,
-				transform: "none",
-			}
-		: undefined;
+	const w = Math.min(880, Math.max(420, window.innerWidth - 48));
+	const h = 230;
 	return (
-		<div class="grb-dialog" style={style} role="dialog" aria-label="conversation">
+		<WindowPanel
+			id="dlg"
+			title={st.speaker ? `Conversation — ${st.speaker.name ?? "someone"}` : "Conversation"}
+			class="grb-dialog"
+			open={st.open}
+			defaultGeom={{
+				x: Math.round((window.innerWidth - w) / 2),
+				y: Math.max(8, window.innerHeight - h - 48),
+				w,
+				h,
+			}}
+		>
 			{st.speaker ? (
 				<div class="grb-dlg-head">
 					<span class="grb-dlg-name">💬 {st.speaker.name ?? "someone"}</span>
@@ -275,7 +302,7 @@ function DialogWindow() {
 					leave · Esc
 				</button>
 			</div>
-		</div>
+		</WindowPanel>
 	);
 }
 
@@ -288,7 +315,12 @@ export function App() {
 			<InspectWindow />
 			<InventoryWindow />
 			<ContainerWindow />
-			<CharSheet />
+			<VitalsWindow />
+			<EquipWindow />
+			{/* The talk window lives on the layer too (its id #dlg is the
+			    .grb-win root, rule 6 — the old second render root into a
+			    page-level #dlg host is gone, user request 2026-11-08). */}
+			<DialogWindow />
 		</>
 	);
 }
@@ -296,8 +328,4 @@ export function App() {
 /** @param {HTMLElement} container */
 export function mountUI(container) {
 	render(<App />, container);
-	// The talk panel is one of the fixed DOM ids (rule 6) and lives at the
-	// page root, not inside the layer — same mount, second root.
-	const dlgEl = document.getElementById("dlg");
-	if (dlgEl) render(<DialogWindow />, dlgEl);
 }

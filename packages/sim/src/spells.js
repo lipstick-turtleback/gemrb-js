@@ -58,6 +58,7 @@ import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
 import { triggerIdByName } from "./script-actions.js";
 import { MOD_TYPE, STAT, STATE } from "./stats.js";
+import { DEFAULT_TICKS_PER_SEC } from "./time.js";
 
 /** SC_* flags from GameScript/GameScript.h ("//SpellCore() flags"). */
 export const SC = {
@@ -101,6 +102,33 @@ export const FX_RESISTANCE = {
 /** Opcode 12 = Damage (IESDP table; GemRB registers it as "Damage"). */
 export const OPCODE_DAMAGE = 12;
 
+/** Opcode 0 = "Stat: AC vs. Damage Type Modifier" — GemRB's
+ * fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:979–1035). The id is **0**,
+ * not IESDP's EE-table "2": GemRB dispatches by the per-game
+ * `effects.ids` symbol (`unhardcoded/bg2/effects.ids:2  0x0
+ * ACVsDamageTypeModifier`; #2 there is `Cure: Sleep` — the same numbers the
+ * IESDP mirror `docs/refs/iesdp/opcodes/bg2tob.txt` lists as `#0`/`#2`),
+ * and the disc confirms it: LEAT01.ITM's equipping block carries op0
+ * p1=8 p2=16 (natural AC cap 8) + op0 p1=-2 p2=2/4 (per-type). Parameter1
+ * is the AC value; Parameter2 the damage-type mask (1 crushing, 2 missile,
+ * 4 piercing, 8 slashing, 16 "natural AC"; 0 = generic). The classic source
+ * is equipping blocks (armor, rings) and protection spells. */
+export const OPCODE_AC = 0;
+
+/** Regeneration #98 (IESDP; GemRB fx_set_regenerating_state,
+ * FXOpcodes.cpp:3477) — equipping-block payload of the demo disc's vampreg. */
+export const OPCODE_REGENERATION = 98;
+
+/** RPD_* interval modes for opcode 98's Parameter2 (includes/opcode_params.h:21–29;
+ * RPD_ROUNDS/TURNSTABLE only appear on poison/disease opcodes upstream). */
+export const RPD_MODE = Object.freeze({
+	PERCENT: 1,
+	POINTS: 2,
+	SECONDS: 3,
+	ROUNDS: 4,
+	TURNS: 5,
+});
+
 /** Haste #16 / Slow #40 (IESDP opcodes/bg2tob.txt; the `//0x10`/`//0x28`
  * declaration comments on FXOpcodes.cpp:63/87 are hex). GemRB aliases op 17
  * "State:Haste2" to the haste handler (FXOpcodes.cpp:725–726). */
@@ -129,6 +157,19 @@ export const ROUND_SIZE_TICKS = 60;
  * verbose mode repeats real events, not the same "unported X" notice. */
 function logOnce(key, owner, message) {
 	mainLogger.once(`sim:${key}`, LOG_LEVEL.WARNING, owner, message);
+}
+
+/**
+ * Lazily attach the opcode-handler fx queue GemRB's Actor ctor always owns
+ * (deviation noted at the call site in applySpellEffects). Shared with the
+ * equipment slot-effect path (equip-effects.js), which can run before any
+ * spell has touched the actor.
+ * @param {object} target actor
+ * @returns {EffectQueue}
+ */
+export function ensureFxqueue(target) {
+	if (!target.fxqueue) target.fxqueue = new EffectQueue(OPCODE_HANDLERS, target);
+	return target.fxqueue;
 }
 
 /**
@@ -311,8 +352,122 @@ function makeMainStatModifier(stat) {
 	};
 }
 
+/**
+ * fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:979–1035), **opcode 0**
+ * (`unhardcoded/bg2/effects.ids:2`, NOT IESDP's EE-table 2) — the
+ * armor/equipment AC feeder, classic payload of equipping blocks.
+ * `fx.parameter2` is the damage-type mask:
+ * - mask 0 (generic): ArmorClass::HandleFxBonus (CombatInfo.cpp:44–57) —
+ *   INSTANT_PERMANENT raises natural AC directly (SetNatural writes
+ *   BaseStats[IE_ARMORCLASS], CombatInfo.cpp:106–114), anything else lands
+ *   as a cumulative generic bonus, which is exactly our per-tick
+ *   newStat(AC, p1, ADDITIVE) recompute law (stat-mods spec). Both paths
+ *   return FX_PERMANENT (:1000);
+ * - mask 16 ("natural AC" cap — the LEAT01 armor path; returns FX_INSERT
+ *   :1016):
+ *   - permanent: `if (GetNatural() > p1) SetNatural(p1)` (:1003–1008) — a
+ *     *cap*, never a raise; we carry natural AC in the AC stat's base;
+ *   - timed/equipped: `if (GetTotal() > p1) SetDeflectionBonus(p1 −
+ *     natural)` (:1009–1015). Deviation: upstream stores the result in the
+ *     deflection sub-field, a term of RefreshTotal
+ *     (CombatInfo.cpp:88–94); we have one AC accumulator with natural ==
+ *     base, so the sub-field lands 1:1 as the additive mod `(p1 − base)`
+ *     the recompute law re-applies while equipped — exact while the guard
+ *     holds; the guard is re-checked each pass against the current total
+ *     (upstream evaluates it once at apply time), diverging only if other
+ *     bonuses pull Total back under p1;
+ * - damage-type bits (1/2/4/8): IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/
+ *   ACSLASHINGMOD per-type AC modifier stats (:1023–1032) — deviation:
+ *   those stat slots and the per-hit damage-type AC query are not ported,
+ *   so such effects decline (logged once);
+ * - `fx.IsVariable` deflect-arrows branch (blocked by any equipped shield
+ *   or two-handed weapon, :983–991) — deviation: not ported; no disc
+ *   equipping record uses it.
+ */
+function fxAcVsDamageType(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	const permanent = fx.timingMode === FX_DURATION.INSTANT_PERMANENT;
+	if (fx.parameter2 === 0) {
+		if (permanent) {
+			// CombatInfo.cpp:46–51: SetNatural(natural + mod).
+			stats.setBase(STAT.AC, stats.getBase(STAT.AC) + fx.parameter1);
+		} else {
+			// CombatInfo.cpp:52–56: SetGenericBonus(mod, 0) — cumulative;
+			// the recompute law re-applies live effects onto a clean base
+			// each tick, so one additive newStat per pass equals the sum.
+			stats.newStat(STAT.AC, fx.parameter1, MOD_TYPE.ADDITIVE);
+		}
+		return FX_RESULT.PERMANENT; // FXOpcodes.cpp:1000
+	}
+	if (fx.parameter2 === 16) {
+		if (permanent) {
+			// FXOpcodes.cpp:1003–1008: cap natural (our AC base), never raise.
+			if (stats.getBase(STAT.AC) > fx.parameter1) {
+				stats.setBase(STAT.AC, fx.parameter1);
+			}
+		} else if (stats.getSignedStat(STAT.AC) > fx.parameter1) {
+			// :1009–1015: deflection = p1 − natural. With natural == our AC
+			// base, that sub-field == an additive mod on the total (deviation
+			// documented above; LEAT01 p1=8 p2=16 timing 2 is this branch).
+			stats.newStat(STAT.AC, fx.parameter1 - stats.getBase(STAT.AC), MOD_TYPE.ADDITIVE);
+		}
+		return FX_RESULT.INSERT; // :1016
+	}
+	logOnce(
+		`ac-mask-${fx.parameter2}${permanent ? "-perm" : ""}`,
+		"Actor",
+		`AC damage-type mask ${fx.parameter2} unported (per-type AC mods / deflection pending) — FXOpcodes.cpp:1005–1032`,
+	);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/**
+ * Regeneration #98 (IESDP) = GemRB fx_set_regenerating_state
+ * (FXOpcodes.cpp:3477–3535): heals on an interval while the effect lives —
+ * the vampreg ring on the demo disc is its only disc-carried user (RPD_SECONDS,
+ * p1=2 s). Deviations:
+ * - GemRB keeps the next-heal clock in fx->Parameter5, an EE record
+ *   extension; classic 48-byte records have no slot for it, so the clock
+ *   lives in `_nextHeal` on the queue record — identical semantics,
+ *   including the same-tick guard (:3492–3496) and the "no heal on the
+ *   first application, so it cannot be used for cheat heals" rule (:3529–3532).
+ * - The healing amount is Parameter3 in upstream; that field does not exist
+ *   in the classic record (reads 0 → heals 1, the `? : 1` fallback :3508).
+ * - GetAdjustedTime speed scaling (:3486) and HandlePercentageDamage /
+ *   portrait icons (RPD_PERCENT, :1968–1990) are not ported; non-seconds
+ *   modes decline via logOnce.
+ * - GemRB heals through NewBase(IE_HITPOINTS, MOD_ADDITIVE) — our sim keeps
+ *   endurance on the plain hp fields, so the heal writes those, clamped to
+ *   hpMax like upstream's HP base clamps. Dead actors are not healed
+ *   (upstream: RemoveEffectsOnDeath drops the effect at death instead).
+ */
+function fxRegeneration(fx, _caster, target, game) {
+	if (fx.parameter2 !== RPD_MODE.SECONDS) {
+		logOnce(
+			`regen-rpd-${fx.parameter2}`,
+			"Actor",
+			`regeneration mode ${fx.parameter2} unported (only RPD_SECONDS) — FXOpcodes.cpp:3502–3519`,
+		);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	const tps = game?.time?.ticksPerSec ?? DEFAULT_TICKS_PER_SEC;
+	const interval = Math.max(1, (fx.parameter1 || 1) * tps);
+	if (fx._nextHeal === undefined) {
+		fx._nextHeal = game.gameTime + interval; // first-apply: set clock, no heal
+		return FX_RESULT.APPLIED;
+	}
+	if (game.gameTime < fx._nextHeal) return FX_RESULT.APPLIED; // :3494–3496 same-tick guard
+	fx._nextHeal = game.gameTime + interval; // :3507 one call per interval
+	if ((target.hp ?? 0) <= 0) return FX_RESULT.APPLIED; // no resurrection
+	target.hp = Math.min(target.hpMax ?? target.hp + 1, target.hp + 1); // :3534 + clamp
+	return FX_RESULT.APPLIED;
+}
+
 const OPCODE_HANDLERS = {
 	[OPCODE_DAMAGE]: applyDamageEffect,
+	[OPCODE_AC]: fxAcVsDamageType,
+	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_HASTE]: fxSetHastedState,
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
 	[OPCODE_SLOW]: fxSetSlowedState,
@@ -619,7 +774,7 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
 	// GemRB persists live effects by copying them to the target's queue
 	// (Interface.cpp:3701–3717); we attach the queue lazily on the target's
 	// first effect (deviation: GemRB's Actor ctor always owns one).
-	if (!fxTarget.fxqueue) fxTarget.fxqueue = new EffectQueue(OPCODE_HANDLERS, fxTarget);
+	ensureFxqueue(fxTarget);
 	fx.caster = caster; // carried on the record so the queue's per-tick
 	// re-apply can pass the original caster (GemRB resolves sourceID/sourceRef)
 	fxTarget.fxqueue.applyEffectOnTarget(fx, fxTarget, world);

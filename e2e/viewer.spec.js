@@ -636,6 +636,13 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
+		// e2e convenience (same class as dropping CONT_LOCKED below): the
+		// demo spawn sits ~2000px of nav path from the lootable chest and
+		// the parity base rate (MOVEMENTRATE 9, movable.js:Actor.cpp:403
+		// fallback) needs ~45s to cross it; raise the PC's rate so the
+		// walk-then-open below stays a real walk inside the test budget.
+		// 251 = STAT.MOVEMENTRATE (packages/sim/src/stats.js).
+		await page.evaluate(() => window.__grbSim.pc.stats.setBase(251, 30));
 		await page.keyboard.press("g");
 		// The paperdoll opens on the chargen kit: pseudo-random gold (20+1d30)
 		// and the starting pack (sword, leather, amulet, potions, arrows).

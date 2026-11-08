@@ -151,5 +151,7 @@ tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
 
 Display subsystem (`DS_*` flags, `displayStringCore`, overhead text) + Preact
 window layer (draggable/resizable chrome, message window, world text popups).
-After it: effects/opcodes, projectiles, containers & trade, automatic banter
-timer, then migrating `#dlg`/`#status` onto the window layer.
+Done since: effects/opcodes (stat mods, equip effects, regen), projectiles,
+containers & trade, chargen PC; the dialog window migrated onto the window
+layer as a wide bottom-docked `.grb-win`. Next: automatic banter timer and
+migrating `#status` onto the window layer.

@@ -97,3 +97,61 @@ test("real items carry inventory+ground icons that resolve as BAMs", { skip }, a
 	assert.equal(misc.inventoryIcon, "IMISC01");
 	assert.equal(misc.groundIcon, "GMISC01");
 });
+
+test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–252)", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, parseItm, TYPE_BY_EXT } = await import("@grb/core");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	// vampreg.ITM — the demo's regeneration ring: 11 equipping effects, the
+	// first being op 98 (regeneration) p1=2 p2=3 = "1 HP every 2 s"
+	// (RPD_SECONDS), the only equipping opcode the sim currently runs.
+	const ring = parseItm({
+		bytes: (await scheduler.getBytes("VAMPREG", TYPE_BY_EXT.itm)).slice(),
+		name: "VAMPREG",
+	});
+	assert.equal(ring.equippingOffset, 0);
+	assert.equal(ring.equippingCount, 11);
+	assert.equal(ring.equippingEffects.length, 11);
+	const regen = ring.equippingEffects[0];
+	assert.deepEqual(
+		{
+			opcode: regen.opcode,
+			target: regen.target,
+			parameter1: regen.parameter1,
+			parameter2: regen.parameter2,
+			timingMode: regen.timingMode,
+		},
+		{ opcode: 98, target: 1, parameter1: 2, parameter2: 3, timingMode: 2 },
+	);
+	// Every record of an equipping block carries timing 2
+	// (INSTANT_WHILE_EQUIPPED, fx_equipped[] in EffectQueue.cpp:251–257);
+	// some of vampreg's also fire spells (op 101/206 carry resrefs).
+	assert.ok(
+		ring.equippingEffects.every((f) => f.timingMode === 2),
+		"equipping records all carry timing 2",
+	);
+	assert.equal(ring.equippingEffects[9].resource, "SPPR704");
+	assert.equal(ring.equippingEffects[10].opcode, 206);
+	assert.equal(ring.equippingEffects[10].duration, 100);
+	// blun17.ITM — three op-7 (projectile-spell-removal immunity) records.
+	const mace = parseItm({
+		bytes: (await scheduler.getBytes("BLUN17", TYPE_BY_EXT.itm)).slice(),
+		name: "BLUN17",
+	});
+	assert.equal(mace.equippingCount, 3);
+	assert.deepEqual(
+		mace.equippingEffects.map((f) => [f.opcode, f.parameter1, f.parameter2]),
+		[
+			[7, 7, 21],
+			[7, 7, 20],
+			[7, 7, 16],
+		],
+	);
+});

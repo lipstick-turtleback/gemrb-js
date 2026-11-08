@@ -35,6 +35,7 @@ import {
 	ADIRF,
 	addGold,
 	addItem,
+	applyEquipEffects,
 	autoEquip,
 	availableActions,
 	bootArea,
@@ -46,7 +47,6 @@ import {
 	defaultActionFor,
 	deriveSlotLayout,
 	deriveSlotTypes,
-	equipEntry,
 	equippedBySlot,
 	equippedSlots,
 	FT_ACTIONS,
@@ -66,10 +66,13 @@ import {
 	pickpocket,
 	prepareThievingTables,
 	putIntoContainer,
+	removeEquipEffects,
 	resolveEntrancePlacement,
 	Scriptable,
 	Searchmap,
 	SLOT_ANY,
+	STAT,
+	StatTable,
 	snapToWalkable,
 	stackCount,
 	TYPE,
@@ -100,7 +103,6 @@ import {
 	char,
 	dialog,
 	gameLog,
-	getDialogActions,
 	inspect,
 	journal,
 	popups,
@@ -711,6 +713,22 @@ async function startSim(enterVia) {
 	pc.charisma = gen0.stats.charisma;
 	pc.strengthExtra = 0;
 	pc.thieving = gen0.thieving;
+	// PC stat table (sim/stats.js StatTable — the Modified[] recomputed every
+	// tick by map.js updateEffects): the AC law reads it (ArmorClass::RefreshTotal,
+	// CombatInfo.cpp:88–94; combat.js attackRoll), and equipping blocks write
+	// into it through the fx queue (sim/equip-effects.js → OpcodeStatMods).
+	// Natural armor goes in as the base (Actor::SetNatural → BaseStats[IE_ARMORCLASS],
+	// CombatInfo.cpp:106–114); gemrb builds the whole table from the CRE at
+	// import — deviation: we seed only AC, every other line still lives on the
+	// legacy host fields the UI already reads.
+	pc.stats = new StatTable();
+	pc.stats.setBase(STAT.AC, gen0.ac);
+	// MOVEMENTRATE must be seeded once a stats table exists: movable.js
+	// speed() prefers stats.getStat over the legacy actor.movementRate
+	// fallback (Actor.cpp:403–427), and an unset base reads 0 → frozen
+	// player (caught by the walking e2e). Same seed as area-boot.js:300;
+	// real value comes from moverate.2da keyed by animId (phase-6).
+	pc.stats.setBase(STAT.MOVEMENTRATE, 9);
 	// Party inventory (makeInventory → {items, gold} — packages/sim/src/
 	// inventory.js): stacks are engine-shaped entries ({resref, usages…}),
 	// gold is the party pool steal events pay into. The host places the
@@ -767,22 +785,38 @@ async function startSim(enterVia) {
 				const { slotTypes, slotExists } = deriveSlotTypes(slottype);
 				const { slotEffect } = deriveSlotLayout(slottype);
 				const matrix = itemtype ? buildSlotMatrix(itemtype) : [];
-				/** resref → ITM header 0x1c itemType, parsed once per resref.
+				/** resref → parsed ITM facts, resolved once per resref: the
+				 * header 0x1c itemType plus the equipping feature block
+				 * (ITMImporter.cpp:185–188/245–252, core itm.js).
 				 * Missing/failed items report -1 and never equip (unknown type
 				 * fails CanEquipMask like GemRB's WrongItemType, :2948). */
-				const typeCache = new Map();
-				const itemTypeOf = (resref) => {
-					if (typeCache.has(resref)) return typeCache.get(resref);
-					typeCache.set(resref, -1); // claim; resolve once
-					game.scheduler
-						.getBytes(resref, TYPE_BY_EXT.itm)
-						.then((bytes) => {
-							typeCache.set(resref, parseItm({ name: resref, bytes }).itemType);
-						})
-						.catch(() => {}); // stays -1: never equippable
-					return typeCache.get(resref);
+				const itmCache = new Map();
+				const itemFor = (resref) => {
+					let entry = itmCache.get(resref);
+					if (!entry) {
+						entry = { itemType: -1, equippingEffects: [], ready: null };
+						entry.ready = game.scheduler
+							.getBytes(resref, TYPE_BY_EXT.itm)
+							.then((bytes) => {
+								const itm = parseItm({ name: resref, bytes });
+								entry.itemType = itm.itemType;
+								entry.equippingEffects = itm.equippingEffects ?? [];
+							})
+							.catch(() => {}); // stays -1: never equippable
+						itmCache.set(resref, entry);
+					}
+					return entry;
 				};
-				return { inv: pc.inv, slotTypes, slotExists, slotEffect, matrix, itemTypeOf };
+				const itemTypeOf = (resref) => itemFor(resref).itemType;
+				return {
+					inv: pc.inv,
+					slotTypes,
+					slotExists,
+					slotEffect,
+					matrix,
+					itemTypeOf,
+					itemFor, // equipping-block source for the equip handler
+				};
 			})()
 		: null;
 	sim = {
@@ -1820,7 +1854,10 @@ function pushChar() {
 			xp: pc.xp ?? 0,
 			hp: pc.hp,
 			hpMax: pc.hpMax,
-			ac: pc.ac,
+			// Effective AC: the stat table's Modified line (natural base +
+			// whatever the worn items feed through the fx queue;
+			// ArmorClass::RefreshTotal, CombatInfo.cpp:88–94).
+			ac: pc.stats ? pc.stats.getSignedStat(STAT.AC) : pc.ac,
 			thac0: pc.thac0,
 			attacks: pc.numAttacks ?? 1,
 			gold: pc.inv?.gold ?? 0,
@@ -1844,6 +1881,28 @@ function toggleChar(open = !char.get().open) {
 
 // Equip actions bound once at boot (the windows call them through the store;
 // sim/equip.js owns the law, we project results into the game log).
+/** World-event line when equipment moves the armor class (status category).
+ * GemRB prints nothing for equipping stat bonuses — deviation: the user
+ * asked the game log to carry world state, and the AC line moving is the
+ * visible half of the equipping-effect law we just ported. */
+function announceArmorClassChange(owner, before) {
+	const after = owner.stats?.getSignedStat(STAT.AC);
+	if (before === undefined || after === undefined || after === before) return;
+	gameLog("status", `Your armor class becomes ${after}.`);
+}
+
+/** The equip/unequip recompute pass: the same resetStats→refresh→endPass the
+ * worldTick runs (map.js updateEffects, Map.cpp:1602–1609), preceded by the
+ * UpdateOnMove sweep (Map.cpp:424, sim/map.js updateScripts) that removes
+ * JUST_EXPIRED tombstones. Without the sweep, an unequipped item's bonus
+ * would ride one extra refresh pass (the tombstone law, effects.js); GemRB's
+ * per-tick Cleanup guarantees it is gone within the same tick, so we pay the
+ * sweep up front and the sheet/log land the true AC on the click's beat. */
+function refreshEquipPass(owner) {
+	owner.fxqueue?.cleanup();
+	sim.map.updateEffects(sim.game);
+}
+
 function bindTradeUi() {
 	bindEquipHandlers({
 		equip: (index) => {
@@ -1864,6 +1923,31 @@ function bindTradeUi() {
 					const s = await icons.itemMeta(r.swapped.resref);
 					gameLog("trade", `${s.name} goes back to your backpack.`);
 				}
+				// Equipping feature block → the wearer's fx queue (Inventory::
+				// AddSlotEffects, Inventory.cpp:173–200 via Item.cpp:45–108; law
+				// in sim/equip-effects.js). The slot's effects go first even
+				// when the new item carries none — GemRB's EquipItem removes
+				// the outgoing item's slot effects (RemoveSlotEffects, :205–214)
+				// before adding the incoming one's.
+				const owner = sim.pc;
+				const entry = ctx.itemFor(target.resref);
+				await entry.ready; // cache kick happened in autoEquip's itemTypeOf
+				const acBefore = owner.stats?.getSignedStat(STAT.AC);
+				removeEquipEffects({ owner, slot: r.slot });
+				if (entry.equippingEffects.length) {
+					applyEquipEffects({
+						owner,
+						effects: entry.equippingEffects,
+						resref: target.resref,
+						slot: r.slot,
+						game: sim.game,
+					});
+				}
+				// Immediate recompute (the same Map::UpdateEffects pass the
+				// worldTick would run, Map.cpp:1602–1609) so the sheet/log land
+				// the new AC on the click's beat, not a tick later.
+				refreshEquipPass(owner);
+				announceArmorClassChange(owner, acBefore);
 				await pushTrade();
 				pushChar();
 			})();
@@ -1877,6 +1961,14 @@ function bindTradeUi() {
 				const m = await icons.itemMeta(r.entry.resref);
 				status(`unequipped ${m.name}`);
 				gameLog("trade", `You unequip ${m.name} (${slotLabel(slot)}).`);
+				// The slot's equipping effects leave with the item
+				// (RemoveSlotEffects → RemoveEquippingEffects, Inventory.cpp:
+				// 205–214 → EffectQueue.cpp:1396–1408).
+				const owner = sim.pc;
+				const acBefore = owner.stats?.getSignedStat(STAT.AC);
+				removeEquipEffects({ owner, slot });
+				refreshEquipPass(owner);
+				announceArmorClassChange(owner, acBefore);
 				await pushTrade();
 				pushChar();
 			})();
@@ -2098,12 +2190,14 @@ function orderAttack(target) {
 // the target's CRE dialogResRef exactly like GemRB's InitDialog fallback
 // (Dialog.cpp:51–60). DF_FREEZE_SCRIPTS (DialogHandler.cpp:118–124) holds the
 // sim loop's ticks until the conversation ends; keys drive the talk window
-// (DialogHandler.cpp 1–9/Enter/Esc, below). The window itself is a store-
-// driven Preact layer (ui/overlays.jsx DialogWindow root-mounted in #dlg —
-// AGENTS.md "next focus: migrate #dlg onto the window layer"): it anchors
-// near the speaker (world→screen, camera transform), keeps speaker identity
-// in its header, and its buttons stay clickable while the panel is
-// pointer-events:none so map clicks pass through behind it (user request).
+// (DialogHandler.cpp 1–9/Enter/Esc, below). The window itself is a regular
+// .grb-win on the Preact layer (ui/overlays.jsx DialogWindow, id #dlg — the
+// AGENTS.md "next focus: migrate #dlg onto the window layer" is done): wide
+// and bottom-centred by default, draggable + resizable, geometry persisted
+// (user request 2026-11-08, replaces the earlier speaker-anchored
+// click-through panel). The speaker anchor is still pushed into the store
+// (screenPosOf) for hosts that want it; its buttons own their clicks like in
+// every other window now.
 let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
 let dlgLogText = null; // last line pushed to the game log (dedupe re-renders)
 

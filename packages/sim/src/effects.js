@@ -85,6 +85,25 @@ const FX_TRIGGERED = Object.freeze([11, 1, 2, 0, 1, 8, 0, 11, 8, 9, 11, 11]);
 // true for out-of-range modes). Governs dispel/remove-magic eligibility.
 const FX_REMOVABLE = [true, true, false, true, true, false, true, true, false, false, true, true];
 
+// fx_equipped[MAX_TIMING_MODE] (EffectQueue.cpp:250-257): IsEquipped — the
+// modes an equipping feature block uses (INSTANT_WHILE_EQUIPPED 2,
+// DELAY_UNSAVED 5, PERMANENT_UNSAVED 8): they live on the fx queue *while
+// the item is equipped* and expire when it is removed (RemoveEquippingEffects).
+const FX_EQUIPPED = [
+	false,
+	false,
+	true,
+	false,
+	false,
+	true,
+	false,
+	false,
+	true,
+	false,
+	false,
+	false,
+];
+
 /** NeedPrepare: timing mode whose duration is relative seconds (EffectQueue.cpp:263-267). */
 export function needPrepare(timingMode) {
 	return timingMode >= FX_RELATIVE.length ? false : FX_RELATIVE[timingMode];
@@ -104,6 +123,11 @@ export function triggeredEffect(timingMode) {
 /** IsRemovable(mode) (EffectQueue.cpp:296-299). */
 export function isRemovable(timingMode) {
 	return timingMode >= FX_REMOVABLE.length ? true : FX_REMOVABLE[timingMode];
+}
+
+/** IsEquipped(mode) (EffectQueue.cpp:251-257; out-of-range modes are false, unlike IsRemovable). */
+export function isEquippedTiming(timingMode) {
+	return timingMode < FX_EQUIPPED.length && FX_EQUIPPED[timingMode];
 }
 
 /**
@@ -176,6 +200,29 @@ export class EffectQueue {
 				fx.timingMode = FX_DURATION.JUST_EXPIRED; // :1325
 			}
 		}
+	}
+
+	/**
+	 * EffectQueue::RemoveEquippingEffects (EffectQueue.cpp:1396–1408): expire
+	 * every **equipped** effect of one inventory slot — `slotCode =
+	 * 0xffffffff` clears them all (the full-unequip call site is
+	 * IniSpawn.cpp:607). Equipped records carry the slot in `inventorySlot`
+	 * (the Item::GetEffectBlock InventorySlot stamp, Item.cpp:60). Returns
+	 * whether anything was removed; Inventory::RemoveSlotEffects only calls
+	 * RefreshEffects when it was true (Inventory.cpp:205–214) — here the map
+	 * tick's recompute loop is the RefreshEffects, so callers never need it.
+	 */
+	removeEquippingEffects(slotCode) {
+		let removed = false;
+		for (const fx of this.effects) {
+			if (!isEquippedTiming(fx.timingMode)) continue; // :1400
+			if (slotCode !== 0xffffffff && fx.inventorySlot !== slotCode) continue; // :1402
+			fx.timingMode = FX_DURATION.JUST_EXPIRED; // :1404
+			// RemoveBonusMemorizations(fx) (:1405) — spell-memorization
+			// bonuses, not ported.
+			removed = true;
+		}
+		return removed;
 	}
 
 	/**

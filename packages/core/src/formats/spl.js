@@ -18,13 +18,14 @@
  */
 
 import { BinaryFormatError, UnsupportedFormatError } from "../binary/errors.js";
+import { EFFECT_V1_SIZE, readEffectV1 } from "./effect.js";
 
 /** SPL file header size in bytes (SPLImporter reads 114 bytes, V1/V2). */
 export const SPL_HEADER_SIZE = 114;
 /** Extended-header record size (SPLImporter::GetExtHeader seeks by 40, :154). */
 export const SPL_EXT_HEADER_SIZE = 40;
 /** V1 effect record size (EFFImporter.cpp:76–112; SPLImporter strides by 48). */
-export const SPL_EFFECT_V1_SIZE = 48;
+export const SPL_EFFECT_V1_SIZE = EFFECT_V1_SIZE;
 
 const SPELL_SUFFICES = ["SPIT", "SPPR", "SPWI", "SPIN", "SPCL"];
 
@@ -47,47 +48,6 @@ function readAscii(dv, offset, len) {
 		out += String.fromCharCode(c);
 	}
 	return out;
-}
-
-/**
- * One V1 effect record (EFFImporter::GetEffectV1, EFFImporter.cpp:76–112).
- * GemRB's v2-only fields (Duration high dword, SaveForHalf, …) exist where
- * the V1 stream defines them; everything keeps the raw file value except the
- * documented normalizations applied by the caller.
- * @param {DataView} dv
- * @param {number} offset record start
- */
-function readEffectV1(dv, offset) {
-	return {
-		// Opcode @0 (EFFImporter.cpp:82)
-		opcode: dv.getUint16(offset, true),
-		// Target @2, Power @3 (:84–86)
-		target: dv.getUint8(offset + 2),
-		power: dv.getUint8(offset + 3),
-		// Parameter1 @4, Parameter2 @8 (:87–88) — GemRB ieDword, signed view
-		// kept for PrimaryType math (op12 carries p1 as raw + dice bonus).
-		parameter1: dv.getInt32(offset + 4, true),
-		parameter2: dv.getUint32(offset + 8, true),
-		// TimingMode @12, Resistance @13 (:89–92)
-		timingMode: dv.getUint8(offset + 12),
-		resistance: dv.getUint8(offset + 13),
-		// Duration @14 dword (:93)
-		duration: dv.getUint32(offset + 14, true),
-		// ProbabilityRangeMax @18, Min @19 (:94–97)
-		probabilityRangeMax: dv.getUint8(offset + 18),
-		probabilityRangeMin: dv.getUint8(offset + 19),
-		// Resource @20 (:98)
-		resource: readResRef(dv, offset + 20),
-		// DiceThrown @28, DiceSides @32 (:99–100)
-		diceThrown: dv.getUint32(offset + 28, true),
-		diceSides: dv.getUint32(offset + 32, true),
-		// SavingThrowType @36 (FixSaveFlags may rewrite it; not ported),
-		// SavingThrowBonus @40, IsVariable @44, IsSaveForHalfDamage @46
-		savingThrowType: dv.getUint32(offset + 36, true),
-		savingThrowBonus: dv.getInt32(offset + 40, true),
-		isVariable: dv.getUint16(offset + 44, true),
-		isSaveForHalfDamage: dv.getUint16(offset + 46, true),
-	};
 }
 
 /**

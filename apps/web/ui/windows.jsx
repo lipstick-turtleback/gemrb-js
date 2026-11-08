@@ -94,7 +94,6 @@ export function WindowPanel({
 			persist(id, c);
 			return c;
 		});
-		// biome-ignore lint: react-hooks/exhaustive-deps
 	}, [hintSeq]);
 
 	// Center-on-request (host bumps centerSeq, e.g. the pair-center button).
@@ -109,7 +108,6 @@ export function WindowPanel({
 			persist(id, c);
 			return c;
 		});
-		// biome-ignore lint: react-hooks/exhaustive-deps
 	}, [centerSeq]);
 
 	function begin(kind, edges) {

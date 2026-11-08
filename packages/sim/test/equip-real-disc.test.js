@@ -62,3 +62,99 @@ test("demo tables: slotmatrix + canEquip for real ITMs", { skip }, async () => {
 	assert.ok(!canEquipType(matrix, potion, SLOT_MASK.weapon));
 	for (const t of [sword, armor, potion]) assert.ok(canEquipType(matrix, t, 0x8000));
 });
+
+test("vampreg's equipping block regenerates a real actor from disc bytes", { skip }, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT, parseItm } = await import("@grb/core");
+	const { applyEquipEffects, removeEquipEffects } = await import("@grb/sim");
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const ring = parseItm({
+		bytes: (await scheduler.getBytes("VAMPREG", TYPE_BY_EXT.itm)).slice(),
+		name: "VAMPREG",
+	});
+
+	const TPS = 15;
+	const game = { gameTime: 1000, time: { ticksPerSec: TPS }, rng: Math.random };
+	const owner = { hp: 10, hpMax: 20 };
+	// applyEquipEffects builds the fxqueue lazily (ensureFxqueue), stamping
+	// every record with inventorySlot/casterLevel/sourceRef on the way in.
+	applyEquipEffects({ owner, effects: ring.equippingEffects, resref: "VAMPREG", slot: 16, game });
+
+	// vampreg's op 98 is RPD_SECONDS p1=2: 1 HP per 2 s (30 ticks). The first
+	// apply only sets the next-heal clock (FXOpcodes.cpp:3529–3533 anti-cheat),
+	// the record heals one tick after that clock, and the other 10 records
+	// (op 101/173/206 — spell firing, no handlers ported) pass through as
+	// ABORTs without touching HP.
+	const end = game.gameTime + 29;
+	for (let t = game.gameTime + 1; t <= end; t++) {
+		game.gameTime = t;
+		owner.fxqueue.refresh(game);
+	}
+	assert.equal(owner.hp, 10, "no healing before the 2 s clock elapses");
+	game.gameTime += 1;
+	owner.fxqueue.refresh(game);
+	assert.equal(owner.hp, 11, "first regen tick after 2 s");
+	for (let t = 0; t < TPS * 2; t++) {
+		game.gameTime += 1;
+		owner.fxqueue.refresh(game);
+	}
+	assert.equal(owner.hp, 12, "regenerates continuously while equipped");
+	// Unequipping stops it: the record is tombstoned, HP freezes.
+	removeEquipEffects({ owner, slot: 16 });
+	owner.fxqueue.cleanup();
+	const hp = owner.hp;
+	for (let t = 0; t < TPS * 3; t++) {
+		game.gameTime += 1;
+		owner.fxqueue.refresh(game);
+	}
+	assert.equal(owner.hp, hp, "regen stops when the ring leaves the slot");
+});
+
+test("LEAT01's equipping block caps a real actor's AC to 8 from disc bytes", { skip }, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT, parseItm } = await import("@grb/core");
+	const { applyEquipEffects, removeEquipEffects, STAT, StatTable } = await import("@grb/sim");
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const armor = parseItm({
+		bytes: (await scheduler.getBytes("LEAT01", TYPE_BY_EXT.itm)).slice(),
+		name: "LEAT01",
+	});
+	// The full equipping block as the disc stores it (§1 of the spec):
+	// the AC cap, two per-type bonuses (unported), immunities, op145.
+	assert.equal(armor.equippingEffects.length, 7);
+
+	const TPS = 15;
+	const game = { gameTime: 0, time: { ticksPerSec: TPS }, rng: Math.random };
+	const owner = { hp: 20, hpMax: 20, stats: new StatTable() };
+	owner.stats.setBase(STAT.AC, 10); // the CRE natural AC
+	applyEquipEffects({ owner, effects: armor.equippingEffects, resref: "LEAT01", slot: 8, game });
+
+	const pass = (t) => {
+		game.gameTime = t;
+		owner.stats.resetStats();
+		owner.fxqueue.refresh(game);
+		owner.stats.endPass();
+	};
+	pass(1);
+	assert.equal(owner.stats.getSignedStat(STAT.AC), 8, "op0 p1=8 p2=16 caps AC 10 → 8");
+	pass(2);
+	assert.equal(owner.stats.getSignedStat(STAT.AC), 8, "cap is stable across passes");
+	// Per-type −2 records (p2=2/4) and the op7/op145 records are unported;
+	// they stay queued inert, exactly as an ABORT would upstream.
+	removeEquipEffects({ owner, slot: 8 });
+	owner.fxqueue.cleanup();
+	pass(3);
+	assert.equal(owner.stats.getSignedStat(STAT.AC), 10, "natural AC returns with the armor off");
+});

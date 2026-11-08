@@ -6,6 +6,112 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — talk window joins the window layer (wide, bottom-docked, draggable); vitals split from the paperdoll; chest e2e walks at a boosted rate (documented e2e convenience)
+
+User request: "dialog should be wider, maybe movable resizeable and at the
+bottom by default. pc vital stats can be rendered in a separate window from
+pc equipped inventory." plus "optimize look/layouts of [the] debug panel".
+
+- **#dlg became a `.grb-win`, completing the AGENTS.md "migrate #dlg onto
+  the window layer" step.** The old panel floated next to the speaker
+  (anchor pushed from main.js) because it also had to stay click-through
+  over the map; that law died with the request — GemRB's DIALOG window is a
+  normal modal window too, and every other layer window already owns its
+  clicks. `DialogWindow` now renders a `WindowPanel` (id `#dlg`, class
+  `grb-dialog`): default geometry wide and bottom-centred
+  (`w=min(880, vw−48)`, docked `h=230` above the hint bar), drag + 8 resize
+  handles + localStorage persistence for free (ui/windows.jsx). The fixed
+  ids survive (rule 6): `#dlg` is the window root, `#dlg-text`/`#dlg-opts`
+  move with it; the page-level `<div id="dlg">` host and the second Preact
+  render root are gone (Playwright strict mode forbids duplicate ids). The
+  `anchor` field stays in the dialog store — main.js still pushes the
+  speaker's screen position; hosts may want it, placement no longer does.
+  Options lay out `grid auto-fit minmax(240px,1fr)` so a wide dialogue
+  reads as a list, not a tower.
+- **One `c` key, two windows: `#char` keeps the vitals-only sheet; the
+  paperdoll moved to a new `#equip` window.** The merged sheet made the
+  equipment grid hide exactly the numbers (HP/AC/THAC0/abilities) a player
+  watches while playing; both windows share the `char` store so `c` still
+  toggles the pair (no new key, no new store). `#char` is a rule-6 id and
+  stays the vitals window; the paperdoll's new id is unconstrained since no
+  test or harness referenced it before the split.
+- **Inspector layout: sections flow into columns.** `.grb-insp` is a CSS
+  grid (`auto-fit minmax(150px,1fr)`): a wide window scans 2–3 sections
+  side-by-side, a narrow one falls back to one column — the resizable
+  window sets its own density. `h4` section headers became pill bars, and
+  `n/m` values (HP) render a mini ratio bar beside the text; presentation
+  only, the row value stays verbatim (rule 5).
+- **Chest e2e sets `MOVEMENTRATE=30` on the PC (251) after boot.** Round 4
+  gave the PC a stats table seeded with the parity base rate 9
+  (movable.js `Actor.cpp:403` fallback); before it existed, `speed()` fell
+  back to the legacy `movementRate=15` and the AR0601 walk (~2000px of nav
+  path, spawn→chest) finished inside the 30s budget. 9 is the law-correct
+  default, so the fix is not to slow the world: the test raises the PC's
+  rate — same sanctioned class as its existing `CONT_LOCKED` clear, marked
+  as such in the spec — and walk-then-open stays a real walk (15.5s).
+
+## 2026-11-08 — equipment stat bonuses: AC is opcode 0 (not 2), armor caps via deflection-as-additive-mod, signed AC without breaking the unsigned storage law
+
+Task: equipping ITMs must move real numbers — the feature the disc's armor
+(LEAT01) and ring (VAMPREG) exist for. Law dug in `specs/equipment-effects.md`;
+this entry records the choices.
+
+- **The AC opcode is 0, not 2.** My first port used IESDP's "op 2 = AC" and
+  the `//00` comment I'd read in FXOpcodes.cpp as decoration. Digging the
+  dispatch: `EffectQueue.cpp:66–80` loads the per-game `effects` symbol and
+  maps numeric opcode → name → handler, and `unhardcoded/bg2/effects.ids:2`
+  says `0x0 ACVsDamageTypeModifier` in _every_ GemRB variant; `#2` there —
+  and in IESDP's own `opcodes/bg2tob.txt` — is `Cure: Sleep`. The disc
+  settles it: LEAT01.ITM's equipping block carries `op0 p1=8 p2=16`. Had we
+  bound AC to 2, every Cure:Sleep record on the disc would have become an AC
+  bonus. `OPCODE_AC = 0`, cited at the constant. Lesson: the opcode numbers
+  that matter are the per-game `effects.ids`, not the wiki's EE list.
+- **Mask-16 ("natural AC") timed branch ported as additive mod.** Upstream
+  stores `p1 − natural` in `ArmorClass::SetDeflectionBonus` when
+  `GetTotal() > p1` (FXOpcodes.cpp:1009–1015) — armor pins AC to its value,
+  it never adds. We have one AC accumulator with natural == AC base, so the
+  deflection term lands 1:1 as `newStat(AC, p1 − base, ADDITIVE)` re-applied
+  while equipped. The guard is re-checked each pass (upstream evaluates it
+  once at apply); divergence needs other bonuses to pull the total back
+  under p1 — unreachable in the demo. Per-type bits (1/2/4/8) stay unported.
+- **`getSignedStat()` + `>>>0`-before-clamp keep negative AC honest without
+  touching the unsigned storage law.** Upstream stats _are_ uint32
+  (`Actor.h:448–452`), and the wrap-underflow assertions in
+  `stat-mods.test.js` are the law — Int32Array storage was tried and broke
+  them. Signedness upstream lives in the `ArmorClass` struct's `int` fields
+  (CombatInfo.h:44–45); our read path is `getStat(s) | 0`, and
+  `setStat`/`setBase` wrap `value >>> 0` into `clampStat` first because
+  `Actor::ClampStat` (Actor.cpp:2505–2522) only skips its max branch for
+  wrapped negatives — in JS, un-wrapped −3 clamped to 32767 instead.
+- **Equip/unequip stamps reproduce the AddEffects path verbatim** —
+  `inventorySlot`, `casterLevel = ITEM_CASTERLEVEL` (10, `unhardcoded/shared/miscrule.2da:11`),
+  `sourceType: 1`, `caster` (Item.cpp:59–62, ITMImporter.cpp:349–357); the
+  48-byte effect record now has one decoder (`core/formats/effect.js`,
+  EFFImporter.cpp:82–100) shared by SPL and ITM instead of spl.js's private
+  reader. V2 items with equipping blocks throw UnsupportedFormatError (no
+  supported disc stores them).
+- **Unequip's recompute runs `fxqueue.cleanup()` first** (host
+  `refreshEquipPass`). JUST_EXPIRED's delayType is "permanent", so a
+  tombstone re-runs its handler until Cleanup sweeps it — and upstream's
+  sweep lives in `Map::UpdateScripts` (Map.cpp:424), _before_ any recompute
+  can see the dead bonus. Without the cleanup-first the unequipped armor's
+  AC showed for one more pass; measured on the equip strip.
+- **Regen's heal clock lives on the record (`fx._nextHeal`)** rather than a
+  separate queue state, so removal takes the anti-cheat state with it
+  (first apply only sets the clock, FXOpcodes.cpp:3529–3533). Only
+  RPD_SECONDS is ported — vampreg's p1=2 p2=3 (1 HP / 2 s) is the disc's
+  only op 98, and it heals the actor's `hp` field directly because HP is
+  not in the StatTable (that migration is deferred).
+- **Unported equipping opcodes log once to the debug console, never to the
+  game log** (`equip-effects.js` `mainLogger.once`), and the record stays
+  queued inert like an upstream ABORT (EffectQueue.cpp:1228) — the game log
+  stays a world-event log (user law). LEAT01's op7/op145 and vampreg's
+  op101/173/206 land there until spell-firing-from-items is ported.
+- **"Your armor class becomes N."** is printed to the game log on equip
+  when signed AC changes (`announceArmorClassChange`) — GemRB has no such
+  line; kept because the web demo's only AC feedback is a number in the
+  character sheet.
+
 ## 2026-11-08 — default PC + equipment: chargen stands in, slot matrix vendored, combat/log/seam laws from user requests
 
 Task: pseudo-random default character with a real look, equip-able items,

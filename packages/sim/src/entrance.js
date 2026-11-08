@@ -129,7 +129,7 @@ export function snapToWalkable(map, pos, log) {
 				if (!sm.isBlocked(c.x, c.y, { allowActors: true })) {
 					log?.(
 						"WARNING",
-						"snapToWalkable: entry point ({x}, {y}) is impassable, snapped to ({x}, {y})",
+						"snapToWalkable: entry point ({}, {}) is impassable, snapped to ({}, {})",
 						pos.x,
 						pos.y,
 						c.x,

@@ -365,7 +365,15 @@ export class StatTable {
 	 * @param {{logger?: {warn?: (msg: string) => void}, maximumAbility?: number}} [options]
 	 */
 	constructor(options = {}) {
-		/** @type {Uint32Array} */
+		/**
+		 * Storage mirrors upstream's unsigned ieDwords (Actor.h:448–452:
+		 * `stat_t = ieDword; stats_t = std::array<stat_t, MAX_STATS>`),
+		 * including the documented underflow wrap law (stat-mods spec).
+		 * Upstream casts to int32 at its signed consumers (e.g. the hit
+		 * check's `int AC` in CombatRound.cpp; the EE ArmorClass struct in
+		 * CombatInfo.cpp is signed fields); getSignedStat() is the JS twin
+		 * of those casts, so negative AC reads as the AD&D number.
+		 * @type {Uint32Array} */
 		this.base = new Uint32Array(MAX_STATS);
 		/** @type {Uint32Array} */
 		this.modified = new Uint32Array(MAX_STATS);
@@ -386,6 +394,18 @@ export class StatTable {
 		return this.modified[stat];
 	}
 
+	/**
+	 * The two's-complement reinterpretation upstream gets for free: its AC
+	 * line is signed (ArmorClass `int total`/`int natural`, CombatInfo.h:44–45,
+	 * HandleFxBonus takes `int`), while the single stat slot we store that
+	 * total in is an ieDword. Negative AC — an ordinary AD&D quantity — reads
+	 * as the signed number through here. Deviation: one named accessor
+	 * instead of separate signed storage.
+	 */
+	getSignedStat(stat) {
+		return this.getStat(stat) | 0;
+	}
+
 	/** GetSafeStat, Actor.cpp:451–460. */
 	getSafeStat(stat) {
 		if (stat >= MAX_STATS) return this.getStat(stat);
@@ -395,11 +415,16 @@ export class StatTable {
 	/**
 	 * SetStat, Actor.cpp:2524–2543: clamp, write Modified, fire the PCF hook
 	 * when the "safe" (final) value changed and pcf is requested.
+	 * The value is first wrapped to ieDword — upstream arithmetic stays in
+	 * uint32 (stat_t) through the assignment, so a wrapped negative AC
+	 * (0xFFFFFFFD for −3) reaches ClampStat's `(signed)Value > 0` guard as
+	 * negative and skips the max-table clamp (Actor.cpp:2505–2522). In JS the
+	 * number would keep growing (4294967296+) and trip the clamp instead.
 	 * @param {boolean} pcf post-change functions
 	 */
 	setStat(stat, value, pcf = 0) {
 		if (stat >= MAX_STATS) return false;
-		const v = clampStat(stat, value, this.maximumValues);
+		const v = clampStat(stat, value >>> 0, this.maximumValues);
 		const previous = this.getSafeStat(stat);
 		this.modified[stat] = v;
 		if (previous !== v && pcf) {
@@ -420,7 +445,7 @@ export class StatTable {
 	setBase(stat, value) {
 		if (stat >= MAX_STATS) return false;
 		const diff = this.modified[stat] - this.base[stat];
-		const v = clampStat(stat, value, this.maximumValues);
+		const v = clampStat(stat, value >>> 0, this.maximumValues);
 		this.base[stat] = v;
 		return this.setStat(stat, v + diff, 1);
 	}

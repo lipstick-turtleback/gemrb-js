@@ -76,6 +76,7 @@ export {
 	delayType,
 	EffectQueue,
 	FX_RESULT,
+	isEquippedTiming,
 	needPrepare,
 	prepareDuration,
 	triggeredEffect,
@@ -93,6 +94,12 @@ export {
 	SLOT_MASK,
 	unequipSlot,
 } from "./equip.js";
+export {
+	applyEquipEffects,
+	ITEM_CASTERLEVEL,
+	removeEquipEffects,
+	SLOT_ALL,
+} from "./equip-effects.js";
 export { Game } from "./game.js";
 export {
 	availableActions,
@@ -168,17 +175,21 @@ export {
 	castSpellEnd,
 	createSpellLoader,
 	damageActor,
+	ensureFxqueue,
 	FX_DURATION,
 	FX_RESISTANCE,
 	FX_TARGET,
 	getHeaderIndexFromLevel,
 	handleCastingStance,
 	MAIN_ABILITY_OPCODES,
+	OPCODE_AC,
 	OPCODE_DAMAGE,
 	OPCODE_HASTE,
 	OPCODE_HASTE2,
+	OPCODE_REGENERATION,
 	OPCODE_SLOW,
 	ROUND_SIZE_TICKS,
+	RPD_MODE,
 	SC,
 	spellCastingTicks,
 	spellCoreAction,

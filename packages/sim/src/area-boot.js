@@ -298,6 +298,13 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		// (Actor.cpp:403–427); until that table is wired we seed the
 		// documented fallback 9, matching Movable.speed()'s `?? 9`.
 		stats.setBase(STAT.MOVEMENTRATE, 9);
+		// The AC line carries the CRE's baked-in effective AC (readI16 at
+		// CREImporter; mirrored on actor.ac above) so the hit check
+		// (combat.js attackRoll → stats.getSignedStat(STAT.AC), the signed
+		// ArmorClass total of CombatInfo.h:44) sees the same number the
+		// legacy field carried. Upstream builds the full table at CRE import
+		// (Actor.cpp:401+); the natural/armor split arrives with equipping.
+		stats.setBase(STAT.AC, cre ? cre.effectiveAc : 0);
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.
 		actor.creResRef = entry.embedded ? "" : String(entry.creResRef ?? "").trim();

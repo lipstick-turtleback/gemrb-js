@@ -23,6 +23,7 @@ import { mainLogger } from "@grb/core";
 import { IF_REALLYDIED } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { roll } from "./rng.js";
+import { STAT } from "./stats.js";
 
 /** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
 export const FIST = { diceThrown: 1, diceSides: 2, damageBonus: 0, damageType: 1 };
@@ -60,7 +61,16 @@ export function attackRoll({ game, attacker, target }) {
 	const d20 = 1 + Math.floor(rng() * 20);
 	const natural = d20 === 20 || d20 === 1; // GemRB CombatRound.cpp overrides
 	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) + (weapon.thac0Bonus ?? 0);
-	const ac = target.ac ?? DEFAULT_AC;
+	// Effective AC: GemRB's hit check reads the ArmorClass line, which is
+	// signed int totals — `int total`/`int natural` (CombatInfo.h:44–45,
+	// HandleFxBonus takes `int`, :42) recomputed by ArmorClass::RefreshTotal
+	// every pass (CombatInfo.cpp:88–94; the header note: AC-mod stats were
+	// "Modified[IE_ARMORCLASS] only" before). Our single StatTable stores
+	// those signed values in an ieDword-wrapped slot, so the read reinterprets
+	// to two's complement — negative AC (ordinary AD&D) arrives as the signed
+	// number getSignedStat guarantees. Actors without stats (plain sim mobs)
+	// fall back to the raw field; DEFAULT_AC is the unarmored stand-in.
+	const ac = target.stats ? target.stats.getSignedStat(STAT.AC) : (target.ac ?? DEFAULT_AC);
 	if (!natural && d20 < thac0 - ac) {
 		mainLogger.combat(
 			"Combat",

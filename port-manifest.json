@@ -79,7 +79,7 @@
 			"target": "packages/sim/src/effects.js",
 			"status": "ported-partial",
 			"tests": ["packages/sim/test/effects.test.js", "packages/sim/test/stat-mods.test.js"],
-			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies \u2014 stat-mods spec); opcode handlers via spells.js (damage, haste/slow, main abilities); per-tick cleanup+refresh wired in map.js (Map.cpp:1602\u20131609); saves pending"
+			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies \u2014 stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602\u20131609); saves pending"
 		},
 		{
 			"source": "plugins/PROImporter/PROImporter.cpp (base record :36\u201391 + GetAreaExtension :93\u2013131)",
@@ -206,7 +206,7 @@
 		},
 		{
 			"source": "plugins/ITMImporter/ITMImporter.cpp:130–178 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
-			"target": "packages/core/src/formats/itm.js + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
+			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
 			"status": "ported-partial",
 			"tests": [
 				"packages/core/test/itm.test.js",
@@ -214,17 +214,18 @@
 				"packages/sim/test/inventory.test.js",
 				"e2e/viewer.spec.js (chest/inventory transfer with real icons)"
 			],
-			"notes": "specs/inventory.md; paperdoll-lite: no slot grid/40-slot cap/encumbrance/equipment/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); ITM abilities/props V2 parsing still open"
+			"notes": "specs/inventory.md; equipping feature block parsed (ITMImporter.cpp:185–188/245–252: FeatureBlockOffset 0x6a, EquippingFeatureOffset 0x6e, Count 0x70; V2 records → UnsupportedFormatError); paperdoll-lite: no slot grid/40-slot cap/encumbrance/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); ITM abilities/props V2 parsing still open"
 		},
 		{
-			"source": "core/Interface.cpp:2676\u20132790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328\u2013401 unhardcoded/<gameType> source rule)",
-			"target": "packages/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + packages/core/src/data/unhardcoded/bg2.js + packages/core/src/resources/game-sources.js (mount) + apps/web/ui/slots.js (labels) + apps/web/ui/{inventory,stats}.jsx (equip UI)",
+			"source": "core/Interface.cpp:2676\u20132790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328\u2013401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173\u2013200 (AddEffect on equip)/:205\u2013214 (RemoveEquippingEffects) + core/Item.cpp:59\u201362 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979\u20131035 (AC, opcode 0)/:3477\u20133535 (regen 98)",
+			"target": "packages/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + packages/sim/src/equip-effects.js (applyEquipEffects/removeEquipEffects) + packages/core/src/data/unhardcoded/bg2.js + packages/core/src/resources/game-sources.js (mount) + apps/web/ui/slots.js (labels) + apps/web/ui/{inventory,stats}.jsx (equip UI)",
 			"status": "ported-partial",
 			"tests": [
 				"packages/sim/test/equip.test.js",
+				"packages/sim/test/equip-effects.test.js",
 				"packages/sim/test/equip-real-disc.test.js (GRB_TEST_DATA)"
 			],
-			"notes": "specs/inventory.md extended; slot matrix + masks/exists flags + swap-on-equip ported; equipment stat bonuses (item FX on equip), ranged ammo consumption and two-weapon behavior deferred; autoEquip skips SLOT_EFFECT_MAGIC"
+			"notes": "specs/inventory.md extended + specs/equipment-effects.md; slot matrix + masks/exists flags + swap-on-equip ported; equipping blocks now reach the fx queue (Item.cpp stamps incl. ITEM_CASTERLEVEL=10, shared/miscrule.2da:11) with handlers for AC (opcode 0: generic bonus + natural cap p2=16 as deflection-analog additive mod — LEAT01 10→8) and regen 98 (RPD_SECONDS only, record-held clock deviation); unported equipping opcodes log once (debug console, never game log) and stay queued inert; per-type AC stats, op 27 THAC0, spell-firing-from-items (op 7/101/173/206), ranged ammo consumption and two-weapon behavior deferred; autoEquip skips SLOT_EFFECT_MAGIC"
 		},
 		{
 			"source": "no upstream source \u2014 deviation: BG2's CharGen is a GUI screen (not in this port); rolls follow classic thief progression (1d6 HD, thieving skill budget)",
