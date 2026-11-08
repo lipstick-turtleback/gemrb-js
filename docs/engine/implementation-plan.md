@@ -341,7 +341,7 @@ single-header items. `parseItm` now follows the record layout exactly
 tables for BLUN01/DAGG01/BLUN17 and the mephit claws through
 `findWeaponExtHeader`). `sim/combat.js` got the sign law from
 `PerformAttack` (bonus-summed to-hit, `roll + tohit > defense`,
-:6994–6996/:7553): in our THAC0 form a "+N" weapon **subtracts** from the
+:6994–6996/:7574): in our THAC0 form a "+N" weapon **subtracts** from the
 threshold (old code added — a +2 weapon had been making mephits _worse_),
 and a landed hit now floors at 1 damage (:7559). CRE weapons ride CRE slot 9
 at area boot with `resRef` for the inspector; the web host re-derives
@@ -412,6 +412,21 @@ verbalRefs`, `game.banterTables`) stands ready for real data. Two law
 findings in decisions.md: interact.2da's default value must be `*` for
 upstream's `case '*'` to be reachable at all, and `ieStrRef::INVALID` is
 `-1`, not 0.
+
+Landed (round 41): **op 54 ToHitModifier** — the first opcode feeding the
+combat hit check. Upstream stacks it in `ToHitStats` (`CombatInfo.cpp`);
+we split that object: the base stays the `target.thac0` field
+(`BaseStats[IE_TOHIT]` stand-in), `STAT.TOHIT = 7` carries the fx/generic
+bonus stack, and `combat.js` subtracts it in the hit line — every GemRB
+delta arrives negated because upstream is bonus form (`roll + tohit >
+defense`, `Actor.cpp:7574`) while we kept the THAC0 threshold form
+(specs/stat-mods.md "ToHitModifier"). `spells.js fxToHitModifier` mirrors
+`FXOpcodes.cpp:2551–2579` branch-for-branch (additive/absolute/percent ×
+permanent/transient, unknown p2 → additive verbatim); 7 handler tests + 1
+combat consumer test. Also: **the web host turns Subtitles on** — BG2
+ships that engine var on via initvar, the engine fallback is off
+(`GSUtils.cpp:473`), and the demo disc has no initvar table, so the host
+configures it (rule 5) while the sim default stays Node-faithful.
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero

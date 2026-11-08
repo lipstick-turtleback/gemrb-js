@@ -1,10 +1,12 @@
 // Stat-mods wiring — the recompute law end-to-end (docs/engine/specs/stat-mods.md):
 // ResetStats → ApplyAllEffects → endPass every map tick, Haste/Slow opcode
 // warfare, Main-ability *Modifier opcodes, SetBase bonus carry and the clamp
-// law. Handlers come through the real spell pipeline (applySpellEffects) so
+// law. ToHitModifier (op 54) bonus-stack and base-rewrite branches.
+// Handlers come through the real spell pipeline (applySpellEffects) so
 // the queue/first-apply gates are exercised too. GemRB cites: Actor.cpp
 // 2669–2775 (RefreshEffects), 2555–2570 (SetBase), 3404+ (NewStat),
-// FXOpcodes.cpp 1547–1589 (Haste), 2247–2270 (Slow), 2340–2368 (*Modifier).
+// FXOpcodes.cpp 1547–1589 (Haste), 2247–2270 (Slow), 2340–2368 (*Modifier),
+// 2551–2579 (ToHitModifier) + CombatInfo.cpp 278–295 (ToHitStats::HandleFxBonus).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -18,6 +20,7 @@ import {
 	OPCODE_HASTE,
 	OPCODE_HASTE2,
 	OPCODE_SLOW,
+	OPCODE_TOHIT,
 	STAT,
 	STATE,
 	StatTable,
@@ -291,4 +294,106 @@ test("Movable.speed() follows the MOVEMENTRATE stat — haste halves the walk-sp
 	]);
 	tick(target, 10);
 	assert.equal(movable.speed(), Math.floor(1500 / 18)); // 1500/(9×2)
+});
+
+// --- op 54 ToHitModifier (FXOpcodes.cpp:2551–2579; ToHitStats lives in
+// CombatInfo.cpp:278–295). The transient branches write the STAT.TOHIT
+// bonus stack in GemRB's bonus form — combat.js subtracts it from the
+// THAC0-form threshold (the `roll + tohit > defense` form flip,
+// Actor.cpp:7574); the permanent ones rewrite the target.thac0 field, the
+// BaseStats[IE_TOHIT] stand-in (CombatInfo.cpp:230–233).
+
+test("op 54 additive transient: +1 to hit lands on the bonus stack, no drift, expires clean", () => {
+	const target = makeActor();
+	target.thac0 = 18;
+	cast({}, target, [
+		fx({
+			opcode: OPCODE_TOHIT,
+			parameter1: 1,
+			parameter2: MOD_TYPE.ADDITIVE,
+			timingMode: FX_DURATION.INSTANT_LIMITED,
+			duration: 2,
+		}),
+	]);
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 1); // SetFxBonus(mod, 0) :288
+	assert.equal(target.thac0, 18); // the base is untouched while the fx is live
+	tick(target, 10);
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 1); // recompute law: constant, no drift
+	tick(target, 2 * TPS + 2); // expiry pass — the handler still runs (:1212–1216)
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 1);
+	tick(target, 2 * TPS + 3); // swept → ResetStats → bare base
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 0);
+});
+
+test("op 54 additive permanent: SetBase(base + mod) lands as THAC0 −1 (form flip)", () => {
+	const target = makeActor();
+	target.thac0 = 18;
+	cast({}, target, [
+		fx({ opcode: OPCODE_TOHIT, parameter1: 1, parameter2: MOD_TYPE.ADDITIVE }), // timingMode 1
+	]);
+	// HandleFxBonus(1, true) → SetBase(base + 1) (CombatInfo.cpp:280–286,
+	// bonus form) — the THAC0-form field carries the delta negated.
+	assert.equal(target.thac0, 17);
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 0); // base rewrite, no bonus stack
+	tick(target, 5); // survives without any live effect (it's in the base)
+	assert.equal(target.thac0, 17);
+});
+
+test("op 54 transient ABSOLUTE (p2=1): the net threshold becomes p1", () => {
+	const target = makeActor();
+	target.thac0 = 18;
+	cast({}, target, [
+		fx({
+			opcode: OPCODE_TOHIT,
+			parameter1: 15,
+			parameter2: MOD_TYPE.ABSOLUTE,
+			timingMode: FX_DURATION.INSTANT_LIMITED,
+			duration: 60,
+		}),
+	]);
+	// SetFxBonus(p1 − GetBase(), 0) (:2566) negated for our slot form:
+	// net threshold = thac0 − slot = 18 − 3 = 15. Two absolutes stacking
+	// (upstream's own FIXME "they do for now", :2565) falls out of the
+	// same math — the second one measures against the untouched field.
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 3);
+	assert.equal(target.thac0, 18); // permanent branch not taken
+});
+
+test("op 54 transient PERCENT (p2=2): threshold becomes base*p1/100 (int division)", () => {
+	const target = makeActor();
+	target.thac0 = 21;
+	cast({}, target, [
+		fx({
+			opcode: OPCODE_TOHIT,
+			parameter1: 50,
+			parameter2: MOD_TYPE.PERCENT,
+			timingMode: FX_DURATION.INSTANT_LIMITED,
+			duration: 60,
+		}),
+	]);
+	// percentage = trunc(21×50/100) = 10 (:2570 C++ int division), slot =
+	// base − percentage so the net threshold lands on the percentage.
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 11);
+	assert.equal(target.thac0, 21); // permanent branch not taken
+});
+
+test("op 54 with unknown p2 falls into the additive branch (FXOpcodes.cpp:2557–2558)", () => {
+	const target = makeActor();
+	cast({}, target, [
+		fx({
+			opcode: OPCODE_TOHIT,
+			parameter1: 2,
+			parameter2: 7, // MOD_TYPE.LOGOR — upstream's `default:` above `case MOD_ADDITIVE`
+			timingMode: FX_DURATION.INSTANT_LIMITED,
+			duration: 60,
+		}),
+	]);
+	assert.equal(target.stats.getSignedStat(STAT.TOHIT), 2);
+});
+
+test("op 54 on an actor without a StatTable is a no-op (NOT_APPLIED), not a crash", () => {
+	const mob = { x: 0, y: 0 };
+	cast({}, mob, [fx({ opcode: OPCODE_TOHIT, parameter1: 1 })]); // plain sim mob
+	assert.equal(mob.stats, undefined);
+	assert.equal(mob.thac0, undefined);
 });

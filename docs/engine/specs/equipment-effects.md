@@ -156,7 +156,7 @@ Cure:Sleep records modify AC.
   (`Actor.cpp:7219–7300`):** a hit check does not use one AC number; it sums
   the modifier stat matching `ConvertDamageType(header damageType)`
   (`:4729–4779`) plus the AC total, and the attacker compares
-  `roll + rollMod > defense` (`:7553`). BG2 (non-`third`) collapse of the
+  `roll + rollMod > defense` (`:7574`). BG2 (non-`third`) collapse of the
   two switches, implemented in `combat.js` `defenseModVsDamageType`:
   header 1→piercing (5), 3→slashing (6), 4→missile (4), 0/2/default→
   crushing (3); stun 5 and crushing-missile 9 contribute nothing (no
@@ -282,7 +282,7 @@ returns the first header with `Location == ITEM_LOC_WEAPON (1)` and
 Bonus sign: a "+2" weapon stores **positive** `THAC0Bonus=2` on the disc
 (BLUN17, disc test). GemRB treats it as a to-hit bonus: `SetWeaponBonus`
 into `ToHitStats` (`Actor.cpp:6994–6996`, `CombatInfo.h`) and the hit check
-is `roll + tohit > defense` in `PerformAttack` (`:7553`). Our hit check keeps
+is `roll + tohit > defense` in `PerformAttack` (`:7574`). Our hit check keeps
 the classic THAC0 form (`d20 >= thac0 − ac`, §[`stat-mods.md`](./stat-mods.md)
 neighbors), so the same file bonus **subtracts** from the threshold
 (`packages/sim/src/combat.js`) — deviation documented at the read site.

@@ -97,7 +97,7 @@ export function die(target) {
  * Bonus sign: GemRB keeps to-hit as a summed bonus — the file's
  * `THAC0Bonus` (positive on the disc for a "+N" weapon) goes into
  * ToHit.SetWeaponBonus (:6994–6996, launcher bonus deferred) and the check
- * is `roll + tohit > defense` in PerformAttack (:7553). We keep the classic
+ * is `roll + tohit > defense` in PerformAttack (:7574). We keep the classic
  * THAC0 form (lower threshold = easier hit), so the same file bonus is
  * SUBTRACTED from the threshold here. DamageBonus is additive in both
  * models (LuckyRoll(header->DiceThrown, header->DiceSides, DamageBonus,
@@ -109,7 +109,15 @@ export function attackRoll({ game, attacker, target }) {
 	const rng = game.rng;
 	const d20 = 1 + Math.floor(rng() * 20);
 	const natural = d20 === 20 || d20 === 1; // GemRB CombatRound.cpp overrides
-	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) - (weapon.thac0Bonus ?? 0);
+	// ToHitStats::GetTotal is base + weapon + fx + … (CombatInfo.cpp — the
+	// dump lists "Base: Generic: Effect: Weapon: …", :317–319), and the hit
+	// check sums them (`roll + tohit > defense`, PerformAttack :7574). We
+	// keep the classic THAC0 form (threshold = harder), so each bonus is
+	// SUBTRACTED here — same sign law as the weapon bonus above. STAT.TOHIT
+	// carries the fx/generic bonus stack (op 54 ToHitModifier;
+	// FXOpcodes.cpp:2551–2579).
+	const fxToHit = attacker.stats ? attacker.stats.getSignedStat(STAT.TOHIT) : 0;
+	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) - (weapon.thac0Bonus ?? 0) - fxToHit;
 	// Effective AC: GemRB's hit check reads the ArmorClass line, which is
 	// signed int totals — `int total`/`int natural` (CombatInfo.h:44–45,
 	// HandleFxBonus takes `int`, :42) recomputed by ArmorClass::RefreshTotal
@@ -123,7 +131,7 @@ export function attackRoll({ game, attacker, target }) {
 	// Actor::GetDefense (Actor.cpp:7219–7300): the hit check does not ask the
 	// armor for one number — it adds the weapon's per-damage-type AC modifier
 	// (spells.js opcode 0 damage-type bits, :1022–1033) to the AC total, then
-	// compares `roll + rollMod > defense` (:7553). We keep the THAC0 form, so
+	// compares `roll + rollMod > defense` (:7574). We keep the THAC0 form, so
 	// the whole defense lands on the right-hand side of the threshold.
 	const defense = ac + defenseModVsDamageType(target, weapon.damageType);
 	if (!natural && d20 < thac0 - defense) {

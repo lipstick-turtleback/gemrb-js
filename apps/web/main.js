@@ -662,6 +662,13 @@ async function startSim(enterVia) {
 	// lines, DisplayMsgAtLocation FT_MISC/FT_ANY) reaches the log;
 	// docs/engine/decisions.md carries the entry.
 	g.feedbackLevel = FT_ACTIONS | FT_MISC;
+	// DOCUMENTED DEVIATION (host policy — rule 5: host is view, may
+	// configure): the engine fallback for the "Subtitles" engine var is OFF
+	// (GSUtils.cpp:473 `Get("Subtitles", 0)`), but BG2 ships that var ON via
+	// its initvar table (the demo disc carries no initvar.2da, so the
+	// fallback would mute a feature the retail game enables). The web host
+	// turns subtitles on; the sim default stays false — Node parity.
+	g.subtitles = true;
 	// Dialog/journal text resolves through game.tlk (dialog.js resolveText);
 	// the TLK is loaded from the install root above, outside the KEY, so the
 	// host injects it — same adapter pattern as the scheduler.

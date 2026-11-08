@@ -158,7 +158,10 @@ wide bottom-docked `.grb-win`; `#status` is the always-open HUD window there
 too; the automatic banter + area-comment timer (`sim/banter.js`,
 `docs/engine/specs/banter.md`) landed as a fidelity port — the demo ships
 none of its five tables, so it is proven by synthetic-table tests and
-silent on the disc. Next: flip `game.subtitles` on in the web host (the
-subtitles law is ported; the host still defaults it off), then the opcode
-groups waiting on the GetDefense/damage-type plumbing: op 54 ToHitModifier
-and the elemental resistances (ops 27–34 + `resists.2da`/`dmgtypes.2da`).
+silent on the disc; the web host now turns `game.subtitles` on (BG2 ships
+the var on via initvar; the engine fallback is off — rule 5); and op 54
+ToHitModifier feeds the hit check through the `STAT.TOHIT` stack + `thac0`
+base rewrite (`specs/stat-mods.md` "ToHitModifier", the
+bonus↔THAC0 form flip). Next: the elemental resistances (ops 27–34 +
+`resists.2da`/`dmgtypes.2da` — they pair with the damage-type plumbing
+that per-damage-type AC already uses).

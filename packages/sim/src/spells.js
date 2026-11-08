@@ -119,6 +119,12 @@ export const OPCODE_AC = 0;
  * FXOpcodes.cpp:3477) — equipping-block payload of the demo disc's vampreg. */
 export const OPCODE_REGENERATION = 98;
 
+/** ToHitModifier #54 (`//0x36`; `unhardcoded/bg2/effects.ids:56`,
+ * registered as "ToHitModifier" FXOpcodes.cpp:760) — caster-side to-hit
+ * bonus (Bless-style +1). Payload is Parameter1 in bonus form, Parameter2
+ * the MOD_TYPE (additive / absolute / percent). */
+export const OPCODE_TOHIT = 54;
+
 /** RPD_* interval modes for opcode 98's Parameter2 (includes/opcode_params.h:21–29;
  * RPD_ROUNDS/TURNSTABLE only appear on poison/disease opcodes upstream). */
 export const RPD_MODE = Object.freeze({
@@ -491,9 +497,86 @@ function fxRegeneration(fx, _caster, target, game) {
 	return FX_RESULT.APPLIED;
 }
 
+/**
+ * ToHitModifier #54 (FXOpcodes.cpp:2551–2579): the to-hit bonus feeding the
+ * ToHitStats stack — Bless-style "+1 to hit". Upstream the stack is
+ * ToHitStats (CombatInfo.cpp): ADDITIVE/unknown p2 → `HandleFxBonus(p1,
+ * permanent)` (:278–295; permanent = `SetBase(base + mod)` which writes
+ * BaseStats[IE_TOHIT] :230–233, transient = `SetFxBonus(mod, 0)` — the
+ * cumulative fxBonus slot that lands in GetTotal); MOD_ABSOLUTE rewrites
+ * the base (permanent, :2561–2568) or turns the absolute target into an fx
+ * bonus relative to the current base (transient — upstream's own
+ * "chicken-and-egg … order of application" FIXME, :2565); MOD_PERCENT does
+ * the same with `GetBase()*p1/100` integer division (:2569–2576).
+ * Form law (the one translation all sign flips follow): GemRB adds the
+ * stack to the d20 roll (`roll + tohit > defense`, Actor.cpp:7574, bonus
+ * form — bigger hits better), our hit check keeps the classic THAC0 form
+ * (`d20 + defense ≥ thac0`, combat.js:136) — so every GemRB bonus delta
+ * lands NEGATED on the threshold. That means: the transient writes go into
+ * STAT.TOHIT as bonus-form values (combat.js subtracts them), while the
+ * SetBase branches rewrite the threshold-form `target.thac0` field with the
+ * delta flipped (and the absolute branches with the literal value, the
+ * bonus↔threshold offset being unmodeled). Same flip law as the weapon's
+ * THAC0Bonus (combat.js:97–104).
+ * Deviations:
+ * - The sim keeps the ToHit base on the plain `target.thac0` field
+ *   (BaseStats[IE_TOHIT] stand-in; StatTable migration backlog), so
+ *   STAT.TOHIT holds only the fx/generic bonus stack and the SetBase
+ *   branches rewrite the field.
+ * - MOD_PERCENT's GetBase arithmetic runs on that threshold-form field;
+ *   upstream computes on the bonus-form base. No BG2 disc record uses
+ *   op54 p2=1/2 (they are the exotic branches), so the synthetic tests
+ *   pin our literal-form translation; the additive law — the one Bless
+ *   and every real record use — is exact.
+ * - `Actor::IsReverseToHit()` (IWD2/BB reverse THAC0) is BG2-inert and not
+ *   ported (the handler reads as the false-branch only).
+ * - Upstream's switch lets unknown p2 fall into the additive branch
+ *   (`default:` before `case MOD_ADDITIVE`, :2557–2558) — copied verbatim.
+ * - The EffectDesc carries EFFECT_SPECIAL_UNDO (FXOpcodes.cpp:760); no
+ *   undo chain is modeled in our queue (same as every other opcode here).
+ */
+function fxToHitModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	const permanent = fx.timingMode === FX_DURATION.INSTANT_PERMANENT;
+	const base = target.thac0 ?? 0; // ≡ ToHit.GetBase() == BaseStats[IE_TOHIT]
+	switch (fx.parameter2) {
+		case MOD_TYPE.ABSOLUTE: // :2561–2568
+			if (permanent) {
+				target.thac0 = fx.parameter1; // ToHit.SetBase(p1) — literal
+			} else {
+				// SetFxBonus(p1 − GetBase(), 0) negated for our slot form:
+				// the net threshold becomes p1 (combat.js subtracts the slot).
+				stats.newStat(STAT.TOHIT, base - fx.parameter1, MOD_TYPE.ADDITIVE);
+			}
+			break;
+		case MOD_TYPE.PERCENT: {
+			// :2569–2576; C++ int division truncates toward zero and the
+			// total can go negative, so Math.trunc not Math.floor.
+			const percentage = Math.trunc((base * fx.parameter1) / 100);
+			if (permanent) target.thac0 = percentage;
+			else stats.newStat(STAT.TOHIT, base - percentage, MOD_TYPE.ADDITIVE);
+			break;
+		}
+		default: // MOD_ADDITIVE and every unknown p2 — :2557–2560
+			if (permanent) {
+				// SetBase(base + mod) flipped for the threshold form:
+				// +1 to hit is THAC0 −1.
+				target.thac0 = base - fx.parameter1;
+			} else {
+				// SetFxBonus(mod, 0): cumulative, bonus form; our recompute
+				// law re-applies live effects onto a clean base each pass
+				// (stat-mods spec), combat.js flips the sign at the check.
+				stats.newStat(STAT.TOHIT, fx.parameter1, MOD_TYPE.ADDITIVE);
+			}
+	}
+	return FX_RESULT.PERMANENT; // :2578
+}
+
 const OPCODE_HANDLERS = {
 	[OPCODE_DAMAGE]: applyDamageEffect,
 	[OPCODE_AC]: fxAcVsDamageType,
+	[OPCODE_TOHIT]: fxToHitModifier,
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_HASTE]: fxSetHastedState,
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726

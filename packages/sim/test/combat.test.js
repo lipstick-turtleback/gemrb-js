@@ -94,7 +94,7 @@ test("THAC0 hit line: d20 >= thac0 - target.ac decides normal swings", () => {
 test("a +N weapon lowers the THAC0 threshold (disc stores positive file bonuses)", () => {
 	// BLUN17 on the disc carries thac0Bonus=2 (real-disc test pins it); GemRB
 	// sums such bonuses additively (ToHit.SetWeaponBonus, Actor.cpp:6994–6996)
-	// and checks roll + tohit > defense (:7553). In our THAC0 form the same
+	// and checks roll + tohit > defense (:7574). In our THAC0 form the same
 	// bonus subtracts from the threshold: thac0 15 − 2 − ac 10 needs d20 >= 3,
 	// so a 4 connects with the weapon and misses bare-handed.
 	const thac0 = 15;
@@ -117,6 +117,38 @@ test("a +N weapon lowers the THAC0 threshold (disc stores positive file bonuses)
 		target: liveTarget(100, 10),
 	});
 	assert.ok(res, "the +2 bonus must turn the same roll into a hit");
+});
+
+test("the fx to-hit bonus (op 54) lowers the threshold like the weapon bonus", () => {
+	// STAT.TOHIT holds the ToHitStats fxBonus stack in GemRB's bonus form
+	// (CombatInfo.cpp:288); ToHitStats::GetTotal folds it into `roll + tohit
+	// > defense` (:7574), so in our THAC0 form combat.js subtracts it from
+	// the threshold. thac0 15 vs ac 10 needs d20 ≥ 5; the +1 Bless-style
+	// bonus (threshold 14) lets a 4 connect.
+	const blessed = {
+		thac0: 15,
+		numAttacks: 1,
+		weapon: { diceThrown: 1, diceSides: 4, damageBonus: 0 },
+	};
+	blessed.stats = new StatTable();
+	blessed.stats.newStat(STAT.TOHIT, 1, MOD_TYPE.ADDITIVE); // the transient op54 write
+	assert.equal(
+		attackRoll({
+			game: { rng: rngFrom(0.15) }, // d20 = 4
+			attacker: { thac0: 15, numAttacks: 1 },
+			target: liveTarget(100, 10),
+		}),
+		null,
+		"without the fx bonus the same roll still misses",
+	);
+	assert.ok(
+		attackRoll({
+			game: { rng: rngFrom(0.15, 0.5) }, // d20 = 4, then the damage roll
+			attacker: blessed,
+			target: liveTarget(100, 10),
+		}),
+		"the +1 fx bonus must turn the same roll into a hit",
+	);
 });
 
 test("natural 20 always hits, even a mathematically impossible AC", () => {

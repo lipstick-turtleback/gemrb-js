@@ -6,6 +6,42 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — ToHitModifier (op 54) landed as the bonus↔threshold form flip; Subtitles turned on in the web host
+
+Round 41. op 54 `ToHitModifier` is the first opcode that feeds a **stack we
+do not model as an object**: upstream keeps it in `ToHitStats`
+(`core/Scriptable/CombatInfo.cpp`) — base + generic/fx/weapon/ability lines
+summed by `GetTotal()`, the base written back to `BaseStats[IE_TOHIT /*7*/]`
+(`:230–233`). Decision: no ToHitStats class; the base stays the plain
+`target.thac0` field (already the `BaseStats[IE_TOHIT]` stand-in in
+combat.js) and `STAT.TOHIT = 7` (the IE_TOHIT slot itself, `ie_stats.h:224`)
+carries only the fx/generic bonus stack. `spells.js fxToHitModifier` mirrors
+`FXOpcodes.cpp:2551–2579` branch-for-branch including upstream's verbatim
+`default:`-falls-into-additive quirk (`:2557–2558`); `combat.js` subtracts
+`getSignedStat(STAT.TOHIT)` in the hit line.
+
+- **The one sign law that made every branch fall out:** GemRB is bonus
+  form (`roll + tohit > defense`, `Actor.cpp:7574` — bigger is better), we
+  kept the classic THAC0 form (`d20 + defense ≥ thac0` — smaller is
+  better), so _every_ GemRB delta lands negated on the threshold. Transient
+  writes therefore go into the slot in GemRB's form (combat flips them at
+  the check) while the permanent `SetBase` branches rewrite `target.thac0`
+  with the delta flipped — and the absolute/percent branches take the
+  literal value, because the bonus↔threshold _offset_ is unmodeled (no BG2
+  disc record uses op54 p2=1/2; synthetic tests pin the translation). Same
+  law the round-39 weapon THAC0Bonus already followed.
+- **Subtitles: sim default stays false, the web host flips it on.** The
+  engine fallback really is off (`GSUtils.cpp:473` `Get("Subtitles", 0)`),
+  so false is the faithful _fallback_; but BG2 ships the Subtitles engine
+  var ON via its initvar table, and the demo disc carries no `initvar.2da`
+  at all — leaving the fallback would mute a feature the retail game
+  enables. Rule 5 (host is view, may configure) decides it: `g.subtitles =
+  true` in `apps/web/main.js`, Node parity untouched.
+- **Citation hygiene win:** every `:7553` written earlier this project for
+  the hit-check comparison actually sits at `Actor.cpp:7574` (7553 is the
+  damage-roll neighborhood) — corrected in code, tests and specs; the
+  append-only decision-log entries keep their original cites.
+
 ## 2026-11-09 — Banter timer ported as a fidelity port; the synthetic tables force a 2DA default-value law
 
 The banter law dug last round (`specs/banter.md`) crossed into code:

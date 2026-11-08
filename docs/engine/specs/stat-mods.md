@@ -146,6 +146,45 @@ cancellation. Already SLOWED → `FX_NOT_APPLIED`. Else `STATE_SET(SLOWED)` +
 `STAT_MUL(IE_NUMBEROFATTACKS /*8*/, 50) + STAT_MUL(IE_MOVEMENTRATE, 50) +
 STAT_SUB(IE_MENTALSPEED /*77*/, 2)`; return `FX_PERMANENT`.
 
+## ToHitModifier (op 54, `//0x36`)
+
+Registered as `EffectDesc("ToHitModifier", fx_to_hit_modifier,
+EFFECT_SPECIAL_UNDO, -1)` (`FXOpcodes.cpp:760`). The handler (`:2551–2579`)
+switches on `Parameter2` (= MOD_TYPE) and talks to `ToHitStats`
+(`core/Scriptable/CombatInfo.cpp`): that object keeps a **base** — written
+back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
+`:230–233`) — plus generic/fx/weapon/proficiency/ability bonus lines summed
+in `GetTotal()` (`:317–319`), and the hit check adds the total to the d20
+roll: `roll + rollMod > defense` (`Actor.cpp:7574`) — **bonus form**, bigger
+is better. Our hit check keeps the classic THAC0 form (`d20 + defense ≥
+thac0`, combat.js), so every bonus delta arrives **negated** — the same
+translation law as the weapon THAC0Bonus.
+
+Branches (upstream → port, `spells.js fxToHitModifier`):
+
+- `default:` + `case MOD_ADDITIVE` (`:2557–2560`):
+  `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–295`) — transient
+  `SetFxBonus(mod, 0)` stacks into the fx line; permanent `SetBase(base +
+  mod)` rewrites the base. Port: transient `newStat(STAT.TOHIT, +p1,
+  ADDITIVE)`; permanent `target.thac0 = base − p1` (delta negated).
+- `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
+  `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
+  effects probably should not stack, but they do for now" (`:2565`) falls
+  out of the same math. Port: permanent `target.thac0 = p1` (literal);
+  transient slot `base − p1`, so the net threshold lands on p1.
+- `MOD_PERCENT` (`:2569–2576`): `percentage = GetBase()*p1/100` (C++ int
+  division, truncates toward zero) with the same two branches. Port:
+  `Math.trunc` on the THAC0-form field; transient slot `base − percentage`.
+- Always `return FX_PERMANENT` (`:2578`) — durations live in the queue, the
+  handler only reports "stay".
+
+Model split: our to-hit **base** stays the plain `target.thac0` field (the
+`BaseStats[IE_TOHIT]` stand-in combat.js already reads), while `STAT.TOHIT =
+7` (the IE_TOHIT slot) carries the fx/generic bonus stack; the hit line
+subtracts `getSignedStat(STAT.TOHIT)`. `ToHitStats::HandleGenericBonus`
+(`:297+`, the `IE_GENERIC_BONUS` line Actor.cpp:7139–7142 feeds) has no
+writer yet — backlog.
+
 ## CRE → stat seeding
 
 CRE V1 stores effective AC/THAC0/APR directly (already ported, `cre_v1.txt`
@@ -169,3 +208,8 @@ animation id with a walk-frame-count fallback, `Actor.cpp:403–427`); until
    = 25` (Interface.cpp:1581 default) instead of reading game.ini.
 4. Signed comparisons on stat values are done with `x|0` (JS mirror of
    `(signed)GetStat()`), storage stays unsigned 32-bit.
+5. op 54 absolute/percent branches compute on the THAC0-form base
+   (`target.thac0`); upstream computes on the bonus-form base — the
+   bonus↔threshold offset is unmodeled and no BG2 disc record uses op54
+   p2=1/2. op 54's `EFFECT_SPECIAL_UNDO` (`FXOpcodes.cpp:760`) and
+   `ToHitStats::HandleGenericBonus` (`CombatInfo.cpp:297+`) are not modeled.

@@ -136,11 +136,15 @@
 			"tests": ["packages/sim/test/stat-mods.test.js"]
 		},
 		{
-			"source": "FXOpcodes.cpp:1410 (Damage), 1547\u20131589 (Haste), 2247\u20132270 (Slow), 2340\u20132368 (*Modifier) + EffectQueue.cpp:1127\u20131260 (ApplyEffect first-apply gates)",
+			"source": "FXOpcodes.cpp:1410 (Damage), 1547\u20131589 (Haste), 2247\u20132270 (Slow), 2340\u20132368 (*Modifier), 2551\u20132579 (ToHitModifier) + CombatInfo.cpp:278\u2013295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127\u20131260 (ApplyEffect first-apply gates)",
 			"target": "packages/sim/src/spells.js (OPCODE_HANDLERS stat-mod subset)",
 			"status": "ported-partial",
-			"tests": ["packages/sim/test/spell-casting.test.js", "packages/sim/test/stat-mods.test.js"],
-			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted \u2014 specs/stat-mods.md Deviations"
+			"tests": [
+				"packages/sim/test/spell-casting.test.js",
+				"packages/sim/test/stat-mods.test.js",
+				"packages/sim/test/combat.test.js"
+			],
+			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check); others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted \u2014 specs/stat-mods.md Deviations"
 		},
 		{
 			"source": "plugins/CREImporter/CREImporter.cpp:1303\u20131305 (APR \u00d72/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",

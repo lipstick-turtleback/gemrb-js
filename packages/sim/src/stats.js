@@ -47,6 +47,13 @@ export const STAT = Object.freeze({
 	ACMISSILEMOD: 4, // :221
 	ACPIERCINGMOD: 5, // :222
 	ACSLASHINGMOD: 6, // :223
+	// ToHit fx/generic bonus (IE_TOHIT's stack, ToHitStats::SetFxBonus,
+	// CombatInfo.cpp:288–295). The sim keeps the ToHit *base* on the plain
+	// `target.thac0` field (≡ BaseStats[IE_TOHIT], CombatInfo.cpp:230–233;
+	// StatTable migration of the base is backlog), so this slot holds only
+	// bonus-stack effects — op 54 ToHitModifier writes it, the hit check in
+	// combat.js subtracts it from the THAC0 threshold.
+	TOHIT: 7, // :224
 	APR: 8, // IE_NUMBEROFATTACKS :225
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MENTALSPEED: 77, // :301
