@@ -71,6 +71,22 @@ export class Scriptable {
 		/** internal flags (IF_* in constants.js). */
 		this.internalFlags = 0;
 		/**
+		 * IE_MC_FLAGS bits seam (ie_stats.h). Only MC_EXPORTABLE (0x0800,
+		 * hireable follower) is consumed so far — the banter partner scan
+		 * (Game.cpp:2527, banter.js). Hosts set it from CRE data when the
+		 * full MC stat decomposition lands.
+		 * @type {number}
+		 */
+		this.mcFlags = 0;
+		/**
+		 * VerbalConstant strref seam: { [verbalSlot]: tlkStrRef }. Upstream
+		 * reads Actor::StrRefs (Actor.h:467) which no BG2 data ever loads
+		 * (open finding, docs/engine/specs/banter.md) — so this stays a
+		 * synthetic seam for tests/hosts; no real data populates it.
+		 * @type {null | Record<number, number>}
+		 */
+		this.verbalRefs = null;
+		/**
 		 * ARE resRef the actor lives in — diagnostics only (debug-label.js
 		 * appends it to every warning so logs are findable by area).
 		 * GemRB logs actors with area context via its own Scriptable/Actor

@@ -18,6 +18,10 @@ export class AreaMap {
 		this.id = id;
 		/** area script (ST_AREA); may be absent. */
 		this.script = script;
+		/** ARE MapEnv area-type mask (core/are.js header.areaType) — the
+		 * comment.2DA matcher key (Game.cpp:2566, banter.js). 0 = no
+		 * comment rows ever match. */
+		this.areaType = 0;
 		/** nav grid for this area; null until the host attaches it (searchmap.js). */
 		this.searchmap = searchmap;
 		/** exposed so movable.js/tests reference the same constants (@grb/core). */

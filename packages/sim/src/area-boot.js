@@ -113,6 +113,8 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		if (compiled) areaScript.addScript(0, compiled);
 	}
 	const map = new AreaMap({ id: name, script: areaScript, searchmap });
+	// comment.2DA matches against the ARE area-type mask (Game.cpp:2566).
+	map.areaType = header.areaType ?? 0;
 	// GemRB Game::LoadMap → AddMap: the map must live on the game for
 	// worldTick() (UpdateScripts → DoStepForActor) to tick its actors.
 	game.addMap(map);

@@ -40,6 +40,16 @@ export const STATE_HELPLESS = 0x00000020; // ie_stats.h:92 — no scripts while 
 /** Feeble/helpless/sleep/stunned/dead/deactivated — cannot move (ie_stats.h:137). */
 export const STATE_CANTMOVE = 0x180fe9;
 
+/** CANTSEE|STUNNED|MINDLESS minus CHARMED|FEEBLE — can't speak Verbal
+ * constants (ie_stats.h:140, gate in Actor.cpp:3584). Derived once here;
+ * the full STATE_* bit table still rides the effects port. */
+export const STATE_CANTLISTEN = 0x80080fef;
+
+/** IE_MC_FLAGS bit — "exportable" (hireable follower, not a real party
+ * member); excluded from banter partner scans (ie_stats.h:188,
+ * Game.cpp:2527). */
+export const MC_EXPORTABLE = 0x0800;
+
 // DisplayStringCore flags (GameScript.h:30–43). One int per call decides
 // where a message goes; hosts receive this int verbatim on the
 // onDisplayString seam (never a legacy "message category"). DS_CONST (sound

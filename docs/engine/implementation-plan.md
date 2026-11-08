@@ -400,6 +400,19 @@ the demo-data verdict (no `banttimg`/`comment`/`interact` tables on disc,
 solo party) that keeps the port deferred until the INTERACT.2DA/verbal dig
 and a party model make it real.
 
+Landed (round 40): the **banter timer ported** per that spec —
+`sim/banter.js` (`verbalConstant`, `actorInteract`, `checkInteract`,
+`beginBanter`, `getPartyComment`, `checkPartyBanter`, `areaCommentTick`,
+`banterTick`) runs from `worldTick` after `advanceTime(1)` with the
+BanterBlockTime decrement in `updateScripts`, and the
+`BanterBlockFlag`/`BanterBlockTime`/`Interact` script actions reach the
+game. Proof is 27 synthetic-table tests — the demo ships none of the five
+banter tables, so nothing fires on the disc yet; the seam (`actor.
+verbalRefs`, `game.banterTables`) stands ready for real data. Two law
+findings in decisions.md: interact.2da's default value must be `*` for
+upstream's `case '*'` to be reachable at all, and `ieStrRef::INVALID` is
+`-1`, not 0.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

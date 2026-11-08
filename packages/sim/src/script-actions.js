@@ -8,7 +8,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { LOG_LEVEL, mainLogger } from "@grb/core";
-
+import { beginBanter } from "./banter.js";
 import { attackPass } from "./combat.js";
 import {
 	DS_AREA,
@@ -264,6 +264,25 @@ export function registerCoreActions(registry) {
 	// flag machinery hangs off this one action.
 	registerAction(registry, "SetGlobal", ({ action, world }) => {
 		world.setVariable?.(action.str0, action.str1, action.int0);
+		return "done";
+	});
+	// GameScript.cpp BanterBlock(I:FLAG) / BanterBlockTime(I:TIME) —
+	// Actions.cpp:7701–7709: raw ints onto the game, no translation.
+	registerAction(registry, "BanterBlockFlag", ({ action, world }) => {
+		world.banterBlockFlag = action.int0;
+		return "done";
+	});
+	registerAction(registry, "BanterBlockTime", ({ action, world }) => {
+		world.banterBlockTime = action.int0;
+		return "done";
+	});
+	// GameScript.cpp Interact(O:Object*) — Actions.cpp:2331–2334:
+	// BeginDialog(BD_INTERACT | BD_NOEMPTY). The dialog itself is async
+	// here (resource loads); the action completes immediately, matching
+	// GemRB's R_DONE — banter.md documents the queue-inline deviation.
+	registerAction(registry, "Interact", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (target) void beginBanter(world, owner, target);
 		return "done";
 	});
 	// GameScript.cpp Deactivate(): the target script leaves the scheduler;

@@ -6,6 +6,7 @@
 
 import { mainLogger } from "@grb/core";
 
+import { banterTick } from "./banter.js";
 import { COMBAT_COUNTER, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
 import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
 import { createRng } from "./rng.js";
@@ -48,6 +49,20 @@ export class Game extends Scriptable {
 		/** Ticks of "recent combat" (Game.cpp:1619-1622). */
 		this.combatCounter = 0;
 		this.partyAttack = false;
+		/** Banter gate: flag mutes banters outright; time is an absolute-ish
+		 * GameTime stamp set raw by the BanterBlock* script actions
+		 * (Game.h:241–242, Actions.cpp:7701–7709) and self-decremented per
+		 * tick (Game.cpp:1632–1634). CheckPartyBanter compares
+		 * `BanterBlockTime > GameTime`; BD_INTERACT just checks truthiness.
+		 * Law: docs/engine/specs/banter.md. */
+		this.banterBlockFlag = 0;
+		this.banterBlockTime = 0;
+		/** upstream uses two file-static prevPC counters in Game.cpp
+		 * (batter :2521, comment :2555); per-game fields keep tests pure. */
+		this.banterState = { prevOriginator: null, prevCommenter: null };
+		/** nothing sets this yet (no cutscene scripting ported); read by the
+		 * banter gate (Game.cpp:2503). */
+		this.cutSceneMode = false;
 		this.lastHour = 0;
 		/**
 		 * GemRB Interface::FeedbackLevel (Interface.h:697) — engine default
@@ -66,6 +81,22 @@ export class Game extends Scriptable {
 		this.spawns = [];
 		this.log = [];
 		this.party = [];
+		/** objects.LastTalker — the last GlobalID talked to game-wide
+		 * (Actor.cpp:3653/3724 sets it; banter path). */
+		this.lastTalker = 0;
+		/** Banter/comment tables (Table2da or null), lazily preloaded by
+		 * ensureBanterTables() from tableLoader, or injected for tests
+		 * (docs/engine/specs/banter.md "Banter tables"). */
+		this.banterTables = null;
+		this._banterLoading = false;
+		/** "Subtitles" GUI dictionary var (GSUtils.cpp:472): with it off,
+		 * an actor's verbal constant is audio-only — the sim has no audio,
+		 * so off means genuinely invisible chatter (BG2 default off; the
+		 * web host turns it on). */
+		this.subtitles = false;
+		/** RANDOM_BANTER_DIALOGS engine feature — BG1-style whole scripted
+		 * banter dialogs. gemrb.ini:143 bg1=1, :144 bg2=0. */
+		this.randomBanterDialogs = false;
 		/**
 		 * Script variables by scope (GemRB VariableScope): key is
 		 * `SCOPE:NAME`, game scope spelled "GLOBAL"; area scripts pass
@@ -491,6 +522,10 @@ export class Game extends Scriptable {
 		for (const map of this.maps) map.updateEffects(this);
 		for (const map of this.maps) map.updateProjectiles(this);
 		this.advanceTime(1);
+		// Party banter has priority over the area comment
+		// (GlobalTimer.cpp:175–177, the tick block after AdvanceTime(1)).
+		// Law: docs/engine/specs/banter.md.
+		banterTick(this);
 		this.updateScripts();
 		mainLogger.debug(
 			"Engine",
@@ -519,6 +554,10 @@ export class Game extends Scriptable {
 		} else if (this.combatCounter) {
 			this.combatCounter--;
 		}
+		// BanterBlockTime self-decrements once per world tick
+		// (Game.cpp:1632–1634, right after StateOverrideTime — which the
+		// effects port handles inside Actor). BanterBlockFlag never ticks.
+		if (this.banterBlockTime) this.banterBlockTime--;
 		this.#evict();
 	}
 

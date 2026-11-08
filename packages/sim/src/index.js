@@ -1,6 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export { bootArea } from "./area-boot.js";
+export {
+	actorInteract,
+	areaCommentTick,
+	banterTick,
+	beginBanter,
+	checkInteract,
+	checkPartyBanter,
+	ensureBanterTables,
+	getPartyComment,
+	I_COMPL_RESP,
+	I_COMPLIMENT,
+	I_DIALOG,
+	I_INSULT,
+	I_INSULT_RESP,
+	I_NONE,
+	I_SPECIAL,
+	isDay,
+	VERBAL,
+	verbalConstant,
+} from "./banter.js";
 export { COLOR_SLOTS, makeDefaultPC, PC_ANIM_IDS } from "./chargen.js";
 export { attackPass, attackRoll, die, FIST } from "./combat.js";
 export {
@@ -33,7 +53,9 @@ export {
 	IF_REALLYDIED,
 	MAX_MAPS_LOADED,
 	MAX_SCRIPTS,
+	MC_EXPORTABLE,
 	STAGGER_TICKS,
+	STATE_CANTLISTEN,
 	STATE_CANTMOVE,
 	STATE_HELPLESS,
 	TRIGGER_COUNTDOWN,

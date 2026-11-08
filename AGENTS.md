@@ -155,6 +155,10 @@ Done since: effects/opcodes (stat mods, equip effects, regen), weapon dice
 (ITM extended headers → combat THAC0/damage bonuses), per-damage-type AC modifiers (op0 bits → the hit check), projectiles, containers
 & trade, chargen PC; the dialog window migrated onto the window layer as a
 wide bottom-docked `.grb-win`; `#status` is the always-open HUD window there
-too. Next: automatic banter timer — the mechanics are dug into
-`docs/engine/specs/banter.md`; the demo ships no banter/comment tables, so it
-lands as a fidelity port with synthetic-table tests.
+too; the automatic banter + area-comment timer (`sim/banter.js`,
+`docs/engine/specs/banter.md`) landed as a fidelity port — the demo ships
+none of its five tables, so it is proven by synthetic-table tests and
+silent on the disc. Next: flip `game.subtitles` on in the web host (the
+subtitles law is ported; the host still defaults it off), then the opcode
+groups waiting on the GetDefense/damage-type plumbing: op 54 ToHitModifier
+and the elemental resistances (ops 27–34 + `resists.2da`/`dmgtypes.2da`).

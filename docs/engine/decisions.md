@@ -6,6 +6,49 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Banter timer ported as a fidelity port; the synthetic tables force a 2DA default-value law
+
+The banter law dug last round (`specs/banter.md`) crossed into code:
+`sim/banter.js` now carries `verbalConstant` / `actorInteract` /
+`checkInteract` / `beginBanter` / `getPartyComment` / `checkPartyBanter` /
+`areaCommentTick` / `banterTick`, wired into `worldTick` right after
+`advanceTime(1)` (GlobalTimer.cpp:175–177) with the BanterBlockTime
+decrement in `updateScripts` (Game.cpp:1632–1634), plus the
+`BanterBlockFlag`/`BanterBlockTime`/`Interact` script actions. The demo
+ships none of the five tables (INTERDIA/INTERACT/BANTTIMG/COMMENT/VCREMAP),
+so proof is 27 synthetic-table tests (`packages/sim/test/banter.test.js`) —
+nothing user-visible fires on the disc yet.
+
+- **`getField("*")` → defaultValue became a fixture bug and taught a data
+  law.** `QueryField` substitutes the table default for a literal `*` cell
+  (2DAImporter.cpp:110–112), so `CheckInteract`'s `case '*'`
+  (Actor.cpp:3666) is reachable in BG2 **only if interact.2da's own default
+  value is `*`** — otherwise that branch is dead code. The fixture
+  therefore carries `*` on its defaultValue line, and unlisted pairs answer
+  I_DIALOG exactly like upstream (BD_NOEMPTY then silently aborts them in
+  `beginBanter`). Second trap from the same seam: BeginDialog's
+  `resRef == "*"` abort only sees a raw `*` when the table default is `*`;
+  with an empty default it sees `""` — our check accepts both.
+- **`ieStrRef::INVALID` is `ieDword(-1)`, not 0** (`ie_types.h:35–37`).
+  The verbal scan-stop and "nothing said" return use it; the synthetic
+  seam returns `undefined` and the predicate treats undefined/`-1`/
+  `0xffffffff` invalid while TLK ref 0 stays a valid entry. (The first
+  porting pass wrongly guessed 0 — caught by the verbal-slot test.)
+- **`actor.verbalRefs` stays the synthetic seam** — upstream never
+  populates `Actor::StrRefs` for BG2 (open spec finding), so the whole
+  verbal path is data-inert on the disc. The `game.subtitles` flag now
+  carries the GSUtils.cpp:476–491 subtitles law inside `banter.js`
+  (subtitles off ⇒ `DS_CONSOLE` cleared, audio-only, no console echo); the
+  web host should flip `game.subtitles` on — the sim default is off,
+  matching GemRB's GUI var.
+- **Deviations as ported** (each cited in code, full list in the spec): no
+  sound (strref branch only), `game.cutSceneMode` exists but nothing sets
+  it, simplified BeginDialog target checks (no IF_VISIBLE/DF_INTERACT),
+  async fire-and-forget table preload vs GemRB's sync load,
+  `CheckPartyBanter`'s `BanterBlockTime > GameTime` vs BeginDialog's bare
+  truthy block kept as-is — upstream really is inconsistent, fidelity says
+  copy the bug.
+
 ## 2026-11-08 — #status joins the window layer as the always-open HUD; banter dug first, deferred with a spec
 
 Two halves to this round. **Code:** the status line moved out of the viewer's
