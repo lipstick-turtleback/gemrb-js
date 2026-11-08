@@ -120,6 +120,11 @@ export class Movable {
 		this.pathAbandoned = false;
 		this.path = path;
 		this.pathIndex = 0;
+		// a fresh destination starts a clean goal-approach attempt log;
+		// re-issues of the same goal keep it (evaluateArrival no-progress guard)
+		if (this.destination?.x !== dest.x || this.destination?.y !== dest.y) {
+			this._lastGoalAttempt = null;
+		}
 		this.destination = dest;
 		this.requestedGoalDistance = goalDistancePx;
 		this.inMove = true;
@@ -183,7 +188,16 @@ export class Movable {
 			a.pos.y === this.path[this.pathIndex].y
 		) {
 			this.advancePastStep();
-			if (!this.hasPath) return;
+			// A path that starts and ends on our own cell (goal already in
+			// reach when rounded to the pathfinder's grid) must still run the
+			// arrival evaluation below — GemRB's scheduler reports the walk
+			// finished and OnMove->moveToDone fires; returning here left
+			// destination set forever (walk-then-act never executed).
+			if (!this.hasPath) break;
+		}
+		if (!this.hasPath) {
+			this.evaluateArrival();
+			return;
 		}
 		const step = this.path[this.pathIndex];
 		const remainingX = step.x - (a.pos.x + this.stepFractionX);
@@ -250,13 +264,35 @@ export class Movable {
 		this.inMove = true;
 
 		if (a.pos.x === step.x && a.pos.y === step.y) this.advancePastStep();
-		if (!this.hasPath) {
-			const d = Math.hypot(this.destination.x - a.pos.x, this.destination.y - a.pos.y);
-			if (d > this.requestedGoalDistance) {
-				this.walkTo(this.destination, this.requestedGoalDistance);
+		if (!this.hasPath) this.evaluateArrival();
+	}
+
+	/**
+	 * Path exhausted: either park at the goal (GemRB Stop()/moveToDone) or
+	 * re-plan a closer approach. The goal is measured in the pathfinder's
+	 * cell grid (goalDistanceCells rounds, PathFinder.cpp), so allow one
+	 * foot of slack before re-planning — and stop re-planning once we stop
+	 * making progress, else a goal slightly outside the px radius loops
+	 * forever (destination never clears, walk-then-act never fires).
+	 */
+	evaluateArrival() {
+		const a = this.actor;
+		if (!this.destination) return;
+		const slack = PX_PER_FOOT_Y; // cell-granular goal rounding tolerance
+		const d = Math.hypot(this.destination.x - a.pos.x, this.destination.y - a.pos.y);
+		if (d > this.requestedGoalDistance + slack) {
+			const key = `${a.pos.x},${a.pos.y}`;
+			if (key === this._lastGoalAttempt) {
+				// no progress since the last re-plan: the grid cannot get us
+				// closer — stop short (GemRB reports the walk done anyway).
+				this._lastGoalAttempt = null;
+				this.stop("goal-reached");
 			} else {
-				this.stop("arrived");
+				this._lastGoalAttempt = key;
+				this.walkTo(this.destination, this.requestedGoalDistance);
 			}
+		} else {
+			this.stop("arrived");
 		}
 	}
 

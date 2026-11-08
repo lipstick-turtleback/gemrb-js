@@ -216,6 +216,21 @@ work); the damage law is preserved. `packages/sim/test/stat-mods.test.js`
 (12 tests) locks the recompute-law idempotency, clamp/underflow law and SetBase
 bonus carry.
 
+Landed (round 30): the **interaction round** — ground containers + click law + context menu.
+ARE CONTAINER blocks mount onto the map as `GroundContainer` (`sim/containers.js`; picking =
+`TileMap.cpp:175–197`, flags `Container.h:19–24`), their ITEM slices and random-treasure
+resrefs resolve at mount (`sim/random-treasure.js` = `ReadItem`/`ResolveRandomItem`,
+`Interface.cpp:3158–3407` — WeightOdds, gold→`MISC07`, `*` stacks, `no_drop`); ITM `groundIcon`
+offset fixed (`0x44`, was misread and shifted `abilitiesOffset`). `sim/interaction.js` encodes
+the GemRB click law (`GameControl.cpp:1435–1462/2282–2294/2313`, steal boundary
+`Actions.cpp:4692`) as data: `hoverTarget`, `availableActions` (menu content — right-click
+float menu, PST precedent), `defaultActionFor` (never attacks — deviation) and the documented
+`INTERACT_RANGE_PX` walk-then-act gate (GemRB has none, `GSUtils.cpp:1512–1560`). Viewer:
+left click walks/talks/opens, right click opens the menu (`#ctx-menu`), arrival hook executes
+pending actions; dialog text fix (`g.tlk` was never assigned); disc census proved AR0602 has
+zero journal-flagged transitions (journal correctly empty — spec [`specs/interaction.md`](./specs/interaction.md)).
+Specs: [`specs/containers.md`](./specs/containers.md), [`specs/interaction.md`](./specs/interaction.md).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

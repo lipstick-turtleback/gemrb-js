@@ -103,6 +103,27 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			true,
 		]);
 	});
+	// Right-click context action menu (sim/interaction.js availableActions,
+	// projected as a DOM popup): the point-kind ground opens a "Move here"
+	// menu; Escape closes it.
+	test("right click opens the action menu and escape closes it", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		// startSim is async: the contextmenu handler no-ops until sim exists.
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+			timeout: 30_000,
+		});
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+		const menu = page.locator("#ctx-menu");
+		await expect(menu).toBeVisible({ timeout: 5_000 });
+		await expect(menu).toContainText(/move here/i);
+		await page.keyboard.press("Escape");
+		await expect(menu).toBeHidden();
+	});
 	// bootArea integration: the walk sim must run the real ARE/CRE script
 	// world, not just the synthetic PC. window.__grbSim is the viewer's
 	// e2e handle onto the live sim.
@@ -337,10 +358,13 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(hp.pc).toBe(200); // synthetic host PC
 	});
 
-	// Click-to-attack is host sugar for the scripted ACTION 105, so the
-	// whole brawl runs through the engine: the PC swings (FIST 1d2), the
-	// mephit's own script re-locks on (See/AttackReevaluate) and hits back.
-	test("clicking a creature starts a real brawl", async ({ page }) => {
+	// Attack is menu-only now (left click never attacks — deviation,
+	// docs/engine/specs/interaction.md), and menu actions go through
+	// performAction: out of reach walks first, then the engine runs ACTION
+	// 105. So the whole brawl still runs through the engine: the PC swings
+	// (FIST 1d2), the mephit's own script re-locks on (See/AttackReevaluate)
+	// and hits back.
+	test("attacking a creature from the action menu starts a real brawl", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
 			timeout: 60_000,
@@ -364,15 +388,19 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const c = window.__grbCamera;
 			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 		});
-		await page.mouse.click(box.x + pt.x, box.y + pt.y);
-		await expect(page.locator("#status")).toContainText(/attack /i, { timeout: 5_000 });
+		await page.mouse.click(box.x + pt.x, box.y + pt.y, { button: "right" });
+		const attackBtn = page.locator("#ctx-menu button", { hasText: /attack/i });
+		await expect(attackBtn).toBeVisible({ timeout: 5_000 });
+		await attackBtn.click();
+		// walk-then-act: walking first, then "attack <name> · space pauses"
+		await expect(page.locator("#status")).toContainText(/attack /i, { timeout: 15_000 });
 		await expect
 			.poll(
 				() =>
 					page.evaluate(
 						() => 27 - window.__grbSim.map.actors[0].hp + (200 - window.__grbSim.pc.hp),
 					),
-				{ timeout: 30_000 },
+				{ timeout: 45_000 },
 			)
 			.toBeGreaterThan(0); // the PC's first pass connects within 6 sim s
 	});
@@ -478,7 +506,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe("Air Mephit");
 	});
 
-	test("creature inspector: i opens on hover, updates live, closes on Esc/right-click", async ({
+	test("creature inspector: i opens on hover, updates live, Esc closes, menu offers Inspect", async ({
 		page,
 	}) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
@@ -549,15 +577,20 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await expect.poll(posRow, { timeout: 15_000 }).not.toBe(p1);
 
-		// Esc closes; right-click reopens; shift-click also opens. Pause
-		// first (space) so the mephit can't walk out of the pick radius
-		// between the coordinate read and the click — the nudge above may
-		// have un-wedged its wander.
+		// Esc closes; the right-click action menu offers Inspect (right-click
+		// itself no longer toggles the window — it opens the menu now, see
+		// specs/interaction.md); shift-click also opens. Pause first (space)
+		// so the mephit can't walk out of the pick radius between the
+		// coordinate read and the click — the nudge above may have un-wedged
+		// its wander.
 		await page.keyboard.press("Escape");
 		await expect(page.locator("#inspect")).toBeHidden();
 		await page.keyboard.press("Space");
 		const pt2 = await actorAt();
 		await page.mouse.click(box.x + pt2.x, box.y + pt2.y, { button: "right" });
+		const inspectBtn = page.locator("#ctx-menu button", { hasText: /inspect/i });
+		await expect(inspectBtn).toBeVisible({ timeout: 5_000 });
+		await inspectBtn.click();
 		await expect(page.locator("#inspect")).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(page.locator("#inspect")).toBeHidden();

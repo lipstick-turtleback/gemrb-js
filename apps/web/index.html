@@ -60,6 +60,20 @@
 			#dlg-opts { display: flex; flex-direction: column; gap: 4px; }
 			#dlg-opts button { text-align: left; cursor: pointer; }
 			#dlg-opts button:hover { border-color: var(--accent); color: #fff; }
+			/* Context action menu (interaction spec): GemRB has no popup menu —
+			   the TargetMode law (GameControl.cpp:2282–2294) is presented as a
+			   web-native list; the decision law lives in sim/interaction.js. */
+			#ctx-menu { position: absolute; z-index: 10; background: #000d;
+				border: 1px solid var(--edge); border-radius: 6px; padding: 4px;
+				display: flex; flex-direction: column; gap: 2px; min-width: 170px; }
+			#ctx-menu[hidden] { display: none; }
+			#ctx-menu button { text-align: left; cursor: pointer; border: none;
+				background: none; color: inherit; font: inherit; padding: 3px 6px;
+				border-radius: 4px; }
+			#ctx-menu button:hover:not(:disabled) { background: var(--panel); color: #fff; }
+			#ctx-menu button:disabled { color: var(--dim); cursor: not-allowed; }
+			#ctx-menu .ctx-head { color: var(--accent); font-size: 11px;
+				text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 6px; }
 			/* Preact overlay layer (AGENTS.md pixels-vs-DOM law): every
 			   window is a .grb-win — draggable title bar + 8 resize handles,
 			   geometry persisted per id by ui/windows.jsx. */
@@ -164,11 +178,14 @@
 		</header>
 		<div id="stage">
 			<canvas id="view"></canvas>
-			<div id="hint">drag: pan · wheel: zoom · double-click: fit · t: talk (hover) · j: journal</div>
+			<div id="hint">drag: pan · wheel: zoom · double-click: fit · left click: walk / talk / open · right click: actions · t: talk · j: journal</div>
 			<div id="dlg" hidden>
 				<div id="dlg-text"></div>
 				<div id="dlg-opts"></div>
 			</div>
+			<!-- Context action menu (main.js openCtxMenu): entries from
+			     sim/interaction.js availableActions; verbs decided in the sim. -->
+			<div id="ctx-menu" hidden></div>
 			<div id="ui"></div>
 			<div id="empty">
 				<div>

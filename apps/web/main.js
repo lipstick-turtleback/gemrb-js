@@ -30,11 +30,16 @@ import { webCompression } from "@grb/platform-web/compression";
 import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import {
+	availableActions,
 	bootArea,
 	buildScriptRegistry,
 	createRng,
 	DS_NONAME,
+	defaultActionFor,
 	Game,
+	hoverTarget,
+	INTERACT_RANGE_PX,
+	inInteractRange,
 	Movable,
 	openDialog,
 	Scriptable,
@@ -569,6 +574,10 @@ async function startSim(enterVia) {
 		rng: createRng(SIM_SEED),
 		scriptRegistry: buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsText }),
 	});
+	// Dialog/journal text resolves through game.tlk (dialog.js resolveText);
+	// the TLK is loaded from the install root above, outside the KEY, so the
+	// host injects it — same adapter pattern as the scheduler.
+	g.tlk = game.tlk;
 	let booted = null;
 	try {
 		booted = await bootArea({
@@ -658,7 +667,7 @@ async function startSim(enterVia) {
 	window.__grbCamera = camera;
 	el("followwrap").hidden = false; // camera-follow only means something with a sim
 	status(
-		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · click floor to walk, creature to attack`,
+		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · left click: walk / talk / open · right click: actions`,
 	);
 	sim.raf = requestAnimationFrame(function frame(t) {
 		if (!sim) return;
@@ -676,6 +685,22 @@ async function startSim(enterVia) {
 			const dx = sim.pc.pos.x - bx;
 			const dy = sim.pc.pos.y - by;
 			if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
+			// walk-then-act arrival (GameControl.cpp:2313 counterpart): the
+			// queued context action runs when the walk ends — stop("arrived")
+			// clears Movable.destination, and a blocked/given-up walk clears it
+			// too, so destination===null is the single arrival signal.
+			if (pendingAction && sim.pc.movable.destination === null) {
+				const { target, actionId } = pendingAction;
+				pendingAction = null;
+				// destination===null is the single arrival signal: the walk
+				// parked as close as the nav grid allows. We do NOT re-check
+				// inInteractRange here — the grid (12 px cells) can only park
+				// within a cell of the requested circle, and GemRB has no
+				// range gate at all (GSUtils.cpp:1512), so the queued action
+				// simply runs on arrival, exactly like the upstream queue.
+				// The INTERACT_RANGE_PX gate applies at order time only.
+				executeAction(target, actionId);
+			}
 			// ARE travel region (are_v1 Regions type 2): the destination area's
 			// ARE/WED load is host-side I/O; the sim only detects the crossing.
 			const travel = sim.map.findTravelTarget(sim.pc.pos);
@@ -700,6 +725,8 @@ async function startSim(enterVia) {
 function stopSim() {
 	simGen++; // invalidate in-flight boots
 	closeInspect(); // the inspected actor dies with the sim (new area = new actors)
+	pendingAction = null; // queued walk-then-act dies with it too
+	closeCtxMenu();
 	if (!sim) return;
 	cancelAnimationFrame(sim.raf);
 	closeDialog(); // the dialog panel must never outlive its sim
@@ -745,14 +772,25 @@ function orderWalk(sx, sy) {
 		// boot still streaming ARE/CRE/BCS — hold the order until the world is up
 		pendingWalk = { sx, sy };
 		status(`walking → (${Math.round(wx)}, ${Math.round(wy)}) · queued, booting area`);
-		return;
+		return false;
 	}
-	const ok = sim.pc.movable.walkTo({ x: wx, y: wy });
+	return walkToWorld(wx, wy);
+}
+
+/**
+ * World-coordinate walk order (GemRB Movable.WalkTo). goalPx = goalDistance:
+ * stop within this many px of dest — how walk-then-act parks the PC in
+ * reach without overshooting into a container (the queue-then-walk law of
+ * GameControl.cpp:2313).
+ */
+function walkToWorld(wx, wy, goalPx = 0) {
+	const ok = sim.pc.movable.walkTo({ x: wx, y: wy }, goalPx);
 	status(
 		ok
 			? `walking → (${Math.round(wx)}, ${Math.round(wy)}) · ticks ${sim.game.gameTime}`
 			: "no walkable path there",
 	);
+	return ok;
 }
 
 // Actor body sprites (view state only — the sim is never mutated, AGENTS.md
@@ -1206,14 +1244,12 @@ function labelAnchor(actor) {
 // BG2 shows the hovered creature's health bar; record the picked actor so
 // drawSim can paint it and e2e can assert the pick. Proximity radius stands
 // in for GemRB's sprite-rectangle pick until sprite anims land.
-function pickActor(offsetX, offsetY) {
-	const wx = (offsetX - camera.tx) / camera.scale;
-	const wy = (offsetY - camera.ty) / camera.scale;
+function pickActorWorld({ x, y }) {
 	let best = null;
 	let bestD = 12 / camera.scale; // screen-constant tolerance
 	for (const a of sim.map.actors) {
 		if (a.hp === undefined) continue;
-		const d = Math.hypot(a.pos.x - wx, a.pos.y - wy);
+		const d = Math.hypot(a.pos.x - x, a.pos.y - y);
 		if (d <= bestD) {
 			best = a;
 			bestD = d;
@@ -1221,10 +1257,135 @@ function pickActor(offsetX, offsetY) {
 	}
 	return best;
 }
+function pickActor(offsetX, offsetY) {
+	return pickActorWorld({
+		x: (offsetX - camera.tx) / camera.scale,
+		y: (offsetY - camera.ty) / camera.scale,
+	});
+}
 view.addEventListener("mousemove", (e) => {
 	if (!sim) return;
 	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
+});
+
+// ── Interaction model ──────────────────────────────────────────────────────
+// The decision law lives in the sim (packages/sim/src/interaction.js, the
+// port of GemRB's GUI cursor + Handle* chain: hostile→Attack :1435/:2285,
+// talkable→Talk :1462/:2282, container→Pick :2294/:1993, walk-first for
+// things you are not touching :2313). The host only projects it: the popup
+// menu is DOM, the set of actions is engine state. Deviations (documented in
+// docs/engine/specs/interaction.md): left-click never attacks — hostile or
+// locked targets default to plain walk, attack/steal are menu-only; and
+// actions gate on INTERACT_RANGE_PX, walking into reach first (GemRB has no
+// range check, GSUtils.cpp:1512; walk-then-act was its answer to the same
+// problem).
+/** {target, actionId} queued when an action is issued out of reach. */
+let pendingAction = null;
+
+function pickTarget(offsetX, offsetY) {
+	const wx = (offsetX - camera.tx) / camera.scale;
+	const wy = (offsetY - camera.ty) / camera.scale;
+	return hoverTarget({ map: sim.map, pos: { x: wx, y: wy }, pickActor: pickActorWorld });
+}
+
+function targetPos(target) {
+	return target.kind === "actor" ? target.actor.pos : target.container.pos;
+}
+
+/** Run an action now (assumed in range or movement-independent). */
+function executeAction(target, actionId) {
+	if (actionId === "move") return; // the walk order was the action itself
+	if (actionId === "attack") {
+		orderAttack(target.actor);
+		return;
+	}
+	if (actionId === "talk") {
+		sim.hover = target.actor;
+		void startTalk();
+		return;
+	}
+	if (actionId === "open") {
+		// GemRB OpenContainer pops the container's inventory window
+		// (GameControl.cpp:2040); the trade window is unported. Record the
+		// engine-side open state (GroundContainer.opened is our addition)
+		// and report the contents count without transferring items.
+		const c = target.container;
+		c.opened = true;
+		mainLogger.message("UI", "container opened: {} ({} item(s))", c.name || "?", c.items.length);
+		status(`opened ${c.name || "container"} · ${c.items.length} item(s) · trade UI not ported`);
+		return;
+	}
+	// lockpick / bash / disarm / steal roll inside GameScript actions
+	// (TryPickLock, TryBashLock, StealToInventory — sltsteal.2da DCs, d20
+	// rolls), unported. Refuse honestly instead of faking success.
+	status(`${actionId}: mechanics not ported`);
+}
+
+/**
+ * Issue an action on a target: run it when in reach, otherwise order the
+ * walk first and run it on arrival — GemRB GameControl.cpp:2313 creates the
+ * movement before queueing the action.
+ */
+function performAction(target, actionId) {
+	if (!sim?.pc) return;
+	pendingAction = null; // a new order drops the previous queued one
+	const pos = targetPos(target);
+	if (inInteractRange(sim.pc.pos, pos)) {
+		executeAction(target, actionId);
+		return;
+	}
+	pendingAction = { target, actionId };
+	if (!walkToWorld(pos.x, pos.y, INTERACT_RANGE_PX)) {
+		pendingAction = null;
+		return;
+	}
+	// keep the plain walk status shape (e2e matches "walking → … ticks N")
+	status(
+		`walking → (${Math.round(pos.x)}, ${Math.round(pos.y)}) to ${actionId} · ticks ${sim.game.gameTime}`,
+	);
+}
+
+// --- context action menu ---------------------------------------------------
+// Right-click opens an HTML popup of availableActions(). GemRB BG2 has no
+// popup menu — the TargetMode buttons in its control bar present the same
+// Talk/Attack/Pick verbs (GameControl.cpp:2282–2294); the menu is the web
+// float-menu presentation (PST HAS_FLOAT_MENU precedent) of the same sim law.
+const ctxMenu = el("ctx-menu");
+function closeCtxMenu() {
+	ctxMenu.hidden = true;
+	ctxMenu.replaceChildren();
+}
+function openCtxMenu(sx, sy, target) {
+	closeCtxMenu();
+	const actions = availableActions({ actor: sim.pc, target });
+	if (target.kind === "actor") {
+		actions.push({ id: "inspect", label: "Inspect", enabled: true }); // web affordance
+	}
+	for (const a of actions) {
+		const b = document.createElement("button");
+		b.textContent = a.label;
+		b.disabled = !a.enabled;
+		if (a.reason) b.title = a.reason; // the GemRB refusal, grayed (IE_CURSOR_GRAY)
+		b.addEventListener("click", () => {
+			closeCtxMenu();
+			if (!a.enabled) return;
+			if (a.id === "inspect") openInspect(target.actor);
+			else performAction(target, a.id);
+		});
+		ctxMenu.append(b);
+	}
+	ctxMenu.hidden = false;
+	// Clamp inside the stage (the view fills it inset:0, so canvas offsets
+	// are stage offsets).
+	const r = view.getBoundingClientRect();
+	const w = ctxMenu.offsetWidth;
+	const h = ctxMenu.offsetHeight;
+	ctxMenu.style.left = `${Math.max(4, Math.min(sx, r.width - w - 4))}px`;
+	ctxMenu.style.top = `${Math.max(4, Math.min(sy, r.height - h - 4))}px`;
+}
+window.addEventListener("pointerdown", (e) => {
+	if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) closeCtxMenu();
 });
 
 // --- creature inspector ---------------------------------------------------
@@ -1437,6 +1598,10 @@ window.addEventListener("keydown", (e) => {
 		toggleJournal();
 		return;
 	}
+	if (e.key === "Escape" && !ctxMenu.hidden) {
+		closeCtxMenu();
+		return;
+	}
 	if (e.key === "Escape" && journal.get().open) {
 		toggleJournal(false);
 		return;
@@ -1495,31 +1660,43 @@ view.addEventListener("wheel", (e) => {
 		draw();
 	});
 	view.addEventListener("pointerup", (e) => {
-		// A near-stationary *left*-button release while the sim runs orders a
-		// walk or an attack (BG2 left-click semantics: creature = fight,
-		// floor = move); a drag was a pan. GemRB's GUIWindow swallows
-		// viewport clicks while a dialog is up, so we do too. Other buttons
-		// (right/middle) do not order anything here; right-click inspects
-		// (see contextmenu below) — GemRB maps it to run-toggle (not ported).
+		// A near-stationary *left*-button release while the sim runs issues
+		// the default action for what is under the cursor — GemRB's left
+		// click runs the hovered TargetMode (GameControl.cpp:2282–2294), ours
+		// is defaultActionFor(): floor = walk, talkable creature = talk,
+		// unlocked container = open (walk into reach first, :2313); a drag
+		// was a pan. Deviation: hostile or locked targets walk only — attack
+		// and lockpick are menu-only (docs/engine/specs/interaction.md).
+		// GemRB's GUIWindow swallows viewport clicks while a dialog is up,
+		// so we do too. Other buttons do not order anything here; right-click
+		// opens the action menu (see contextmenu below) — GemRB maps it to
+		// run-toggle (not ported).
 		const talking = sim?.game.activeDialog && !sim.game.activeDialog.ended;
 		if (!talking && e.button === 0 && drag && drag.moved <= 4 && (sim || el("walk").checked)) {
-			const target = sim ? pickActor(e.offsetX, e.offsetY) : null;
-			if (e.shiftKey && target) openInspect(target);
-			else if (target) orderAttack(target);
-			else orderWalk(e.offsetX, e.offsetY);
+			if (!sim) {
+				orderWalk(e.offsetX, e.offsetY); // pre-boot: plain walk only
+			} else {
+				const target = pickTarget(e.offsetX, e.offsetY);
+				if (e.shiftKey && target.kind === "actor") openInspect(target.actor);
+				else if (target.kind !== "point") {
+					const def = defaultActionFor(sim.pc, target);
+					// null = plain walk; "move" = GemRB walk-first (:2313)
+					if (!def || def.id === "move") orderWalk(e.offsetX, e.offsetY);
+					else performAction(target, def.id);
+				} else orderWalk(e.offsetX, e.offsetY);
+			}
 		}
 		drag = null;
 		view.classList.remove("dragging");
 	});
 	view.addEventListener("contextmenu", (e) => {
-		// Right-click on a creature = inspect it (web affordance); on the
-		// ground the browser menu stays as-is.
+		// Right-click = the action menu (availableActions, sim/interaction.js)
+		// for creatures and ARE containers; on the ground the same menu shows
+		// just "Move here". GemRB has no popup menu — web float-menu
+		// presentation (PST precedent), the verb law is the ported one.
 		if (!sim) return;
-		const target = pickActor(e.offsetX, e.offsetY);
-		if (target) {
-			e.preventDefault();
-			openInspect(target);
-		}
+		e.preventDefault();
+		openCtxMenu(e.offsetX, e.offsetY, pickTarget(e.offsetX, e.offsetY));
 	});
 }
 

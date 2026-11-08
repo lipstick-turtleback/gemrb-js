@@ -1,7 +1,8 @@
 // ARE V1.0 / AREAV9.1 area headers ("AREAV1.0" container).
-// Behavioral port of GemRB AREImporter::Import — this commit covers the
-// header, section offsets/counts, and metadata; actor stubs, doors, and
-// containers decode with their own sections in the entity work (C).
+// Behavioral port of GemRB AREImporter::Import — header, section
+// offsets/counts, metadata, and the entity blocks: actors, info points,
+// doors, containers (with their ITEM contents) and spawns. See
+// docs/engine/specs/containers.md for the container/pile semantics.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { BinaryFormatError } from "../binary/errors.js";

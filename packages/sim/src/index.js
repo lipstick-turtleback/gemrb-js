@@ -30,6 +30,16 @@ export {
 	TRIGGER_WASINDIALOG,
 	TYPE,
 } from "./constants.js";
+export {
+	CONT_DISABLED,
+	CONT_LOCKED,
+	CONT_RESET,
+	containerAt,
+	GroundContainer,
+	IE_CONTAINER_PILE,
+	inBBox,
+	pointInPolygon,
+} from "./containers.js";
 export { describeActor } from "./debug-label.js";
 export {
 	createDlgLoader,
@@ -49,6 +59,18 @@ export {
 } from "./effects.js";
 export { Game } from "./game.js";
 export {
+	availableActions,
+	defaultActionFor,
+	EA,
+	hoverTarget,
+	INTERACT_RANGE_PX,
+	inInteractRange,
+	isHostileTo,
+	isTalkable,
+	SKILL_LOCKPICKING,
+	SKILL_PICKPOCKET,
+} from "./interaction.js";
+export {
 	JOURNAL_SECTION_MAIN,
 	JOURNAL_SECTION_SOLVED,
 	JOURNAL_SECTION_UNSOLVED,
@@ -64,6 +86,7 @@ export {
 	PROJECTILE_STATE,
 	Projectile,
 } from "./projectiles.js";
+export { RandomTreasure } from "./random-treasure.js";
 export { createRng, roll } from "./rng.js";
 export {
 	actionNameById,

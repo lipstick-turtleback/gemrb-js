@@ -22,10 +22,12 @@ import {
 } from "@grb/core";
 
 import { TYPE } from "./constants.js";
+import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { createProjectileServer } from "./projectiles.js";
+import { RandomTreasure } from "./random-treasure.js";
 import { CompiledScript } from "./script-runner.js";
 import { Scriptable } from "./scriptable.js";
 import { createSpellLoader } from "./spells.js";
@@ -137,10 +139,39 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			});
 		}
 	}
-	for (const c of entities.containers ?? []) map.containers.push(c);
+	// ARE CONTAINER blocks → TileMap mount (Map.cpp:3262–3275). The ARE
+	// ITEM section is their contents, not ground items: AREImporter.cpp:790
+	// calls `c->AddItem(core->ReadItem(str))` for the itemIndex..+itemCount
+	// slice. Random-treasure resrefs (randitem.2da rows, e.g. RNDTRE01) are
+	// resolved at this same moment — GemRB resolves inside ReadItem
+	// (Interface.cpp:3229 → ResolveRandomItem Interface.cpp:3407), and a
+	// null resolution is silently dropped by AddItem.
+	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
+	const rt = new RandomTreasure({
+		tableLoader: game.tableLoader,
+		rng: game.rng,
+		hasItem: makeItemProbe(scheduler),
+		log: (msg) => emit(msg, LOG_LEVEL.WARNING),
+	});
+	await rt.load();
+	let resolvedItemCount = 0;
+	for (const block of entities.containers ?? []) {
+		const items = [];
+		const rawItems = entities.items ?? [];
+		for (let k = 0; k < block.itemCount; k++) {
+			const raw = rawItems[block.itemIndex + k];
+			if (!raw) break;
+			const resolved = await rt.resolve(raw);
+			if (resolved) {
+				items.push(resolved);
+				resolvedItemCount++;
+			}
+		}
+		map.containers.push(new GroundContainer({ block, items }));
+	}
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);
 	emit(
-		`infoPoints ${map.infoPoints.length} containers ${map.containers.length} spawns ${map.spawnPoints.length}`,
+		`infoPoints ${map.infoPoints.length} containers ${map.containers.length} (${resolvedItemCount} items) spawns ${map.spawnPoints.length}`,
 		LOG_LEVEL.MESSAGE,
 	);
 
@@ -292,6 +323,29 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		LOG_LEVEL.MESSAGE,
 	);
 	return { map, header, entities, scriptedActorCount: scripted };
+}
+
+/**
+ * ITM existence probe for random-treasure validation — GemRB validates a
+ * resolved resref with gamedata->GetItem(resRef, true) (Interface.cpp:3417);
+ * a missing item makes ReadItem return null and the container drops it.
+ */
+function makeItemProbe(scheduler) {
+	const cache = new Map();
+	return async (resref) => {
+		const key = String(resref).toUpperCase();
+		let hit = cache.get(key);
+		if (hit === undefined) {
+			try {
+				const bytes = await scheduler.getBytes(resref, TYPE_BY_EXT.itm);
+				hit = Boolean(bytes && bytes.length > 0);
+			} catch {
+				hit = false;
+			}
+			cache.set(key, hit);
+		}
+		return hit;
+	};
 }
 
 /**

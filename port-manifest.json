@@ -162,6 +162,30 @@
 			"status": "ported",
 			"tests": ["e2e/dlg-harness.spec.js"],
 			"notes": "lists DLGs referenced by ARE actor dialog slots per area (demo census: only AR0700/AR1201/AR2201/AR2401), or any resref via ?dlg=; renders states with raw script triggers, TLK-resolved lines, transitions with IE_DLG_TR_* decode and cross-dialog/state targets; INVALID_STRREF rendered as em-dash, excluded from TLK totals"
+		},
+		{
+			"source": "core/TileMap.cpp:175–197 (GetContainer pick law) + core/Scriptable/Container.h:19–24 (flags) + plugins/AREImporter/AREImporter.cpp:755–790 (pile bbox + ITEM-as-contents) + includes/TileMap.h IE_CONTAINER_PILE",
+			"target": "packages/sim/src/containers.js (GroundContainer, containerAt) + packages/sim/src/map.js (AreaMap.containerAt) + packages/sim/src/area-boot.js (mount)",
+			"status": "ported",
+			"tests": ["packages/sim/test/containers.test.js"],
+			"notes": "half-open bbox, even-odd polygon, pile skip-if-empty, insertion order; specs/containers.md; opened-state ours (OpenContainer trade UI unported)"
+		},
+		{
+			"source": "core/Interface.cpp:3158–3407 (ReadItemTable/ReadRandomItems/ResolveRandomItem/ReadItem random-treasure law, WeightOdds, gold→MISC07, no_drop)",
+			"target": "packages/sim/src/random-treasure.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/containers.test.js (random-treasure suite)"],
+			"notes": "resolved at ARE mount (same moment as GemRB's ReadItem-at-load); hasItem probe replaces the GameScript::Items registry; IWD UP/gold-bonus/nightmare-difflev paths kept or noted"
+		},
+		{
+			"source": "core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkability), :2282–2294 (left-click cursor mode), :1820–1841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20–40 (EA table)",
+			"target": "packages/sim/src/interaction.js (hoverTarget, availableActions, defaultActionFor, INTERACT_RANGE_PX)",
+			"status": "ported-partial",
+			"tests": [
+				"packages/sim/test/containers.test.js (interaction suite)",
+				"e2e/viewer.spec.js (right-click action menu)"
+			],
+			"notes": "deviations in specs/interaction.md: left click never attacks (menu-only); 48 px walk-then-act gate (GemRB has none); float menu = PST precedent, BG2 uses cursor modes; lockpick/bash/steal rolls deferred (sltlock/sltsteal)"
 		}
 	]
 }

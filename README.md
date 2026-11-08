@@ -44,6 +44,8 @@ specification. This README tracks what is actually built.
 | M2        | Script harness: `scripts…` page — decodes every BCS an area references, resolves TRIGGER/ACTION ids, tallies unresolved                            | done        |
 | M2        | Dialog harness: `dialogs…` page — decodes every DLG an area references (or any resref), resolves TLK text, decodes transition flags                | done        |
 | M1        | Transparent XOR resource encryption (`0xFFFF` + GemRB key, `encr.js`) + GemRB unit-test oracle fixtures for 2DA/IDS parsers                        | done        |
+| M3        | Ground containers: ARE CONTAINER blocks mounted, ITEM contents + random-treasure resolution, `TileMap` pick law (`specs/containers.md`)            | done        |
+| M5        | Interaction: GemRB click law as data (`sim/interaction.js`), right-click float menu (`#ctx-menu`), walk-then-act range gate                        | done        |
 | —         | Saves/loads, containers/inventory                                                                                                                  | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal

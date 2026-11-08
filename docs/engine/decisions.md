@@ -6,6 +6,49 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — interaction model: ARE containers on the map, click law + right-click float menu
+
+Task: AR0602 ground items were painted but not pickable, and clicks did not match expectations
+(left click attacked; far targets acted instantly). Two model layers landed; the viewer stayed a
+projection. Details in [`specs/containers.md`](specs/containers.md) and
+[`specs/interaction.md`](specs/interaction.md) — the decisions that needed recording here:
+
+- **Ground "items" are ARE CONTAINER blocks, not ITEM blocks** (`AREImporter.cpp:790`: ITEM rows
+  are container _contents_; piles are `IE_CONTAINER_PILE` containers, `TileMap.h:16`). So ARE
+  CONTAINER blocks are now mounted as `GroundContainer` instances on `AreaMap`
+  (`packages/sim/src/containers.js`) and picking follows `TileMap::GetContainer`
+  (`TileMap.cpp:175–197`: insertion order, half-open bbox, pile = bbox + skip-if-empty, outlined
+  = even-odd polygon hit). The viewer's raw-block overlay is unchanged (it draws what ARE says).
+- **Random treasure resolves at mount** (`RandomTreasure`): mirrors `ResolveRandomItem`
+  (`Interface.cpp:3407`) called from `ReadItem` (`Interface.cpp:3229`) at load time, including
+  WeightOdds parity+label law, gold→`MISC07`, `*` stacks and `no_drop` drop-out. We need an
+  explicit `hasItem` probe because we have no full `GameScript::Items` registry.
+- **New `packages/sim/src/interaction.js` is the click law as data**: hover hostility/talkability
+  (`GameControl.cpp:1435–1462`), left-click cursor mode → action (`:2282–2294`), walk-first for
+  pickables (`:2313`), steal refusal `> EVILCUTOFF` (`Actions.cpp:4692`). This means the menu,
+  the default action and future script guards can never disagree.
+- **Deviation — `INTERACT_RANGE_PX = 48` + walk-then-act**: GemRB never range-checks a click
+  (`GSUtils.cpp:1512–1560` just queues `WA_*`); for a first-look web sim a click should visibly
+  _walk over and then_ act, so arrival (`destination === null`) executes the pending action
+  inside the range gate. Documented inline.
+- **Deviation — left click never attacks** (hostile default = walk); attack/steal are menu-only.
+  Single-click crime prevention on a touch-first UI. **The right-click float menu itself is a
+  deviation with precedent**: BG2 has no such menu (cursor modes instead), but PST's float menu
+  is the same idea; its content is `availableActions`, i.e. still the law, never the view.
+- **Journal emptiness is correct behavior, not a bug**: disc census of AR0602 found 23 dialog
+  owners (12 hold literal `"None"`, 11 real DLGs) / 313 transitions with **13**
+  `DLG_TR_JOURNAL`-flagged ones (Rielev, dryads, djinni, a golem) — so journal entries _become_
+  possible by actually talking, and a fresh state is legitimately empty until one runs.
+  (An earlier probe claimed "zero flags": its constant imported as `undefined`, `x & undefined`
+  is 0 — a census lesson worth keeping.) Recorded in the interaction spec. Dialog "(…)" text
+  was a real bug — the viewer never assigned `g.tlk`; fixed.
+- **Walk-then-act is order-time gating only**: the queued action runs on arrival
+  (`destination === null`) without a second strict range re-check — the nav grid parks within a
+  cell (12 px) of the goal circle, and GemRB has no range gate at all (`GSUtils.cpp:1512`).
+  Fixed with it: `Movable.doStep` now evaluates arrival after a zero-length path (a degenerate
+  goal path used to leave `destination` set forever), plus a cell-slack + no-progress guard in
+  the goal re-plan (`movable.js`, `evaluateArrival`).
+
 ## 2026-11-08 — stat-mods wiring: recompute-every-tick law goes live, conditional NOT_APPLIED tombstone
 
 Task: make the effect queue actually move stats (spec

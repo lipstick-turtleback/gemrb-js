@@ -35,7 +35,7 @@ const STRIDES = new Map([
 
 /** @typedef {{ type: number, location: number, thac0Bonus: number, diceSides: number, damageType: number, diceThrown: number, damageBonus: number }} ItmAbility */
 
-/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, weight: number, price: number, itemType: number, abilitiesOffset: number, abilities: ItmAbility[] }} Itm */
+/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, weight: number, price: number, itemType: number, groundIcon: string, abilitiesOffset: number, abilities: ItmAbility[] }} Itm */
 
 /** @param {{ bytes: Uint8Array, name?: string }} source */
 export function parseItm({ bytes, name = "itm" }) {
@@ -60,7 +60,13 @@ export function parseItm({ bytes, name = "itm" }) {
 	// the item category (ITEMCAT.IDS), the only header stat combat cares about.
 	reader.skip(4);
 	itm.itemType = reader.readU16();
-	reader.skip(0x64 - 0x1e); // remaining header fields the sim does not use
+	// Header bytes 0x1e–0x43 are not consumed by the sim; 0x44 is the
+	// Ground Icon resref (itm_v1.txt "Ground icon (BAM)", same in v2.0;
+	// ITMImporter.cpp:177 ReadResRef) — the sprite drawn for items lying on
+	// a pile (Container.cpp:128 GetBAMSprite(itm->GroundIcon, 0, 0)).
+	reader.skip(0x44 - 0x1e);
+	itm.groundIcon = reader.readResRef();
+	reader.skip(0x64 - 0x4c); // Weight/descriptions/enchantment
 	itm.abilitiesOffset = reader.readU32();
 	const abilityCount = reader.readU16();
 

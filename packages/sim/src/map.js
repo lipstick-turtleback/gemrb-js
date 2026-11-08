@@ -8,6 +8,7 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 
 import { STATE_HELPLESS } from "./constants.js";
+import { containerAt as containerAtLaw } from "./containers.js";
 import { doStepForActor } from "./movable.js";
 import { Scriptable } from "./scriptable.js";
 
@@ -80,6 +81,16 @@ export class AreaMap {
 			if (inside) return t;
 		}
 		return null;
+	}
+
+	/**
+	 * Which container covers this world point — TileMap::GetContainer
+	 * (TileMap.cpp:175–197) verbatim, see containers.js.
+	 * @param {{ x: number, y: number }} pos
+	 * @param {number} [type] -1 = any; empty piles invisible (type 4 still finds them)
+	 */
+	containerAt(pos, type = -1) {
+		return containerAtLaw(this.containers, pos, type);
 	}
 
 	/** Actors must be added through the game so GlobalID order is global. */
