@@ -220,6 +220,48 @@ test("op 0 mask 16 caps AC to p1 while equipped — the LEAT01 armor path (FXOpc
 	assert.equal(slick.stats.getSignedStat(STAT.AC), 5, "AC 5 stays 5 — a cap, never a floor");
 });
 
+test("op 0 damage-type bits 1/2/4/8 feed the per-type AC modifier stats (FXOpcodes.cpp:1022–1035)", () => {
+	// LEAT01's two −2 records verbatim (piercing p2=4, missile p2=2) plus a
+	// LEAT04-style +2 slashing (p2=8): each bit must write only its own stat,
+	// signed, while the AC total stays untouched (that is the cap's job).
+	const owner = makeActor(); // base AC 10
+	applyEquipEffects({
+		owner,
+		effects: [
+			eq({ opcode: OPCODE_AC, parameter1: -2, parameter2: 4 }),
+			eq({ opcode: OPCODE_AC, parameter1: -2, parameter2: 2 }),
+			eq({ opcode: OPCODE_AC, parameter1: 2, parameter2: 8 }),
+		],
+		resref: "TESTARM",
+		slot: 8,
+		game: gameAt(0),
+	});
+	assert.equal(owner.stats.getSignedStat(STAT.AC), 10, "total AC is not the per-type line");
+	assert.equal(owner.stats.getSignedStat(STAT.ACPIERCINGMOD), -2);
+	assert.equal(owner.stats.getSignedStat(STAT.ACMISSILEMOD), -2, "missile line");
+	assert.equal(owner.stats.getSignedStat(STAT.ACCRUSHINGMOD), 0, "crushing line untouched");
+	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), 2);
+	equipPass(owner, 1);
+	assert.equal(owner.stats.getSignedStat(STAT.ACPIERCINGMOD), -2, "idempotent across passes");
+	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), 2);
+	// A combined mask (1|4 = crushing+piercing) applies both (:1022–1030).
+	const duo = makeActor();
+	applyEquipEffects({
+		owner: duo,
+		effects: [eq({ opcode: OPCODE_AC, parameter1: 1, parameter2: 1 | 4 })],
+		resref: "TESTARM",
+		slot: 8,
+		game: gameAt(0),
+	});
+	assert.equal(duo.stats.getSignedStat(STAT.ACCRUSHINGMOD), 1);
+	assert.equal(duo.stats.getSignedStat(STAT.ACPIERCINGMOD), 1);
+	// Unequipping returns every line to zero.
+	assert.equal(removeEquipEffects({ owner, slot: 8 }), true);
+	equipPass(owner, 2);
+	assert.equal(owner.stats.getSignedStat(STAT.ACPIERCINGMOD), 0);
+	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), 0);
+});
+
 test("op 98 RPD_SECONDS heals one HP per interval, never on first apply (FXOpcodes.cpp:3492–3535)", () => {
 	const owner = makeActor({ hp: 5, hpMax: 10 });
 	const game = gameAt(100);

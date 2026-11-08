@@ -3,10 +3,12 @@
 // damage dice; this is the same math condensed into attackPass(), invoked from
 // the AttackOneRound/AttackReevaluate actions (script-actions.js beginAttack).
 //
-//   hit:  d20 >= attacker.thac0 - target.ac        (natural 20 hits, 1 misses)
-//   dmg:  roll(diceThrown, diceSides, damageBonus) from the held ITM's first
-//         ability, falling back to bare fists (1d2) like GemRB's unarmed
-//         monster ability (MONSTABIL/1HAND).
+//   hit:  d20 >= attacker.thac0 - defense            (natural 20 hits, 1 misses)
+//   defense: target's AC total plus the per-damage-type AC modifier for the
+//         weapon's damage type (Actor::GetDefense, Actor.cpp:7219–7300)
+//   dmg:  roll(diceThrown, diceSides, damageBonus) from the held ITM's melee
+//         extended header, falling back to bare fists (1d2) like GemRB's
+//         fist-item fallback (Actor.cpp:7125–7133).
 //
 // The dice come from the world RNG (createRng/roll, rng.js) — never
 // Math.random, so replays stay deterministic.
@@ -31,6 +33,42 @@ export const FIST = { diceThrown: 1, diceSides: 2, damageBonus: 0, damageType: 1
 /** Defaults when an actor predates combat stats (synthetic PCs in hosts). */
 const DEFAULT_THAC0 = 20;
 const DEFAULT_AC = 10;
+
+/**
+ * Per-damage-type AC modifier lookup, the modifier-stat half of
+ * Actor::GetDefense (Actor.cpp:7219–7242): the switch adds
+ * Modified[IE_ACCRUSHINGMOD/ACPIERCINGMOD/ACSLASHINGMOD/ACMISSILEMOD]
+ * (:220–223) keyed by ConvertDamageType(weapon header damageType)
+ * (Actor.cpp:4729–4779). BG2 (non-`third`) collapse of the two switches:
+ * 1→piercing, 3→slashing, 4→missile, 0/2/default→crushing; stun (5) and
+ * crushing-missile (9) contribute nothing (no GetDefense case / IWD2-only).
+ * Deviations: the resistance-driven headers 6/7/8 take their *initial*
+ * conversion (crushing/slashing/crushing — getResistance yields 0 for
+ * everyone because resistances are unported, which is exactly the
+ * `getResistance(A) > getResistance(B)` false branch); weapon-style bonuses
+ * (WSB::ACBase, :7243–7256), WEAPON_BYPASS (armor/shield exclusion,
+ * :7260–7270) and the invisibility/DEX terms (:7272–7299) are unported.
+ */
+function defenseModVsDamageType(target, headerDamageType) {
+	const stats = target.stats;
+	if (!stats) return 0;
+	switch (headerDamageType) {
+		case 1:
+			return stats.getSignedStat(STAT.ACPIERCINGMOD); // :7227–7228 DAMAGE_PIERCING
+		case 3:
+		case 7:
+			// :7229–7230 DAMAGE_SLASHING; header 7's resistance flip is
+			// unported, so it keeps its initial slashing conversion.
+			return stats.getSignedStat(STAT.ACSLASHINGMOD);
+		case 4:
+			return stats.getSignedStat(STAT.ACMISSILEMOD); // :7231–7232 DAMAGE_MISSILE
+		case 5:
+		case 9:
+			return 0; // stun: no case in the switch; crush-missile: IWD2-only
+		default:
+			return stats.getSignedStat(STAT.ACCRUSHINGMOD); // :7225–7226 DAMAGE_CRUSHING
+	}
+}
 
 /**
  * Die() — GemRB's death effect: HP 0 plus REALLYDIED, which stops scripts
@@ -82,7 +120,13 @@ export function attackRoll({ game, attacker, target }) {
 	// number getSignedStat guarantees. Actors without stats (plain sim mobs)
 	// fall back to the raw field; DEFAULT_AC is the unarmored stand-in.
 	const ac = target.stats ? target.stats.getSignedStat(STAT.AC) : (target.ac ?? DEFAULT_AC);
-	if (!natural && d20 < thac0 - ac) {
+	// Actor::GetDefense (Actor.cpp:7219–7300): the hit check does not ask the
+	// armor for one number — it adds the weapon's per-damage-type AC modifier
+	// (spells.js opcode 0 damage-type bits, :1022–1033) to the AC total, then
+	// compares `roll + rollMod > defense` (:7553). We keep the THAC0 form, so
+	// the whole defense lands on the right-hand side of the threshold.
+	const defense = ac + defenseModVsDamageType(target, weapon.damageType);
+	if (!natural && d20 < thac0 - defense) {
 		mainLogger.combat(
 			"Combat",
 			"{} swings at {}: d20={} vs THAC0 {} (AC {}), miss",
@@ -90,7 +134,7 @@ export function attackRoll({ game, attacker, target }) {
 			describeActor(target),
 			d20,
 			thac0,
-			ac,
+			defense,
 		);
 		game?.onCombatEvent?.({ kind: "miss", attacker, target });
 		return null;
@@ -121,7 +165,7 @@ export function attackRoll({ game, attacker, target }) {
 		describeActor(target),
 		d20,
 		thac0,
-		ac,
+		defense,
 		damage,
 		weapon.diceThrown,
 		weapon.diceSides,

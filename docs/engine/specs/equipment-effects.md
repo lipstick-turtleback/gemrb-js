@@ -144,9 +144,29 @@ Cure:Sleep records modify AC.
     total (upstream evaluates it once at apply time); they diverge only if
     other bonuses pull the total back under p1.
 * `p2 & (1|2|4|8)` per-type AC stats (`IE_ACCRUSHINGMOD`/`ACMISSILEMOD`/
-  `ACPIERCINGMOD`/`ACSLASHINGMOD`, `HandleBonus` `:1023–1032`) — **not
-  ported** (no per-hit damage-type AC consumer; logged once, record stays
-  queued). LEAT01's `p1=-2 p2=2/4` (−2 AC vs missile/piercing) lands here.
+  `ACPIERCINGMOD`/`ACSLASHINGMOD` = 3/4/5/6, `ie_stats.h:220–223`;
+  `HandleBonus` `:1022–1033`) — **ported**: each set bit calls
+  `HandleBonus(target, stat, p1, timing)` (`:876–890`:
+  INSTANT_PERMANENT → BASE_ADD, else STAT_ADD; the ReverseToHit sign flips
+  never fire in BG2), i.e. `newBase`/`newStat` + ADDITIVE on our
+  `StatTable`, then the handler returns `FX_PERMANENT` (`:1035`).
+  LEAT01's `p1=-2 p2=2/4` (−2 AC vs missile/piercing) and LEAT04's
+  +1/+2/+1 land here.
+* **The consumer — `Actor::GetDefense(headerDamageType, …)`
+  (`Actor.cpp:7219–7300`):** a hit check does not use one AC number; it sums
+  the modifier stat matching `ConvertDamageType(header damageType)`
+  (`:4729–4779`) plus the AC total, and the attacker compares
+  `roll + rollMod > defense` (`:7553`). BG2 (non-`third`) collapse of the
+  two switches, implemented in `combat.js` `defenseModVsDamageType`:
+  header 1→piercing (5), 3→slashing (6), 4→missile (4), 0/2/default→
+  crushing (3); stun 5 and crushing-missile 9 contribute nothing (no
+  `GetDefense` case / IWD2-only). Deviations: headers 6/7/8 flip between two
+  classes by the victim's `getResistance` (`:4756–4771`) — resistances are
+  unported, so they take their initial conversion (crushing/slashing/
+  crushing); weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7243–7256`),
+  `WEAPON_BYPASS` (`:7260–7270`) and the invisibility/DEX terms
+  (`:7272–7299`) are unported. Bare fists are piercing (`FIST.damageType
+  = 1`), matching claws.
 * `fx.IsVariable` deflect-arrows branch (`:983–991`: no-op while any shield
   or a two-handed weapon is equipped) — **not ported**; no disc equipping
   record uses it.
@@ -179,8 +199,17 @@ TURNS are logged once and left inert.
   happens (game log stays world-events-only). An earlier note called these
   "immunity to spell level" — wrong; the opcode names ride the game's own
   `effects.ids`, not the C++ handler names.
-- Op 27 (THAC0 bonus) would land as `newStat(IE_THAC0...)` — trivially
-  covered by the stat pipeline once the handler is registered; deferred.
+- Op 27 is **not** a THAC0 bonus — `unhardcoded/bg2/effects.ids:28` names
+  it `0x1b AcidResistanceModifier`; `fx_acid_resistance_modifier`
+  (`FXOpcodes.cpp:2066–2075`) is BASE_MOD/STAT_MOD on `IE_RESISTACID`
+  returning FX_PERMANENT, one of a resistance family (0x1c cold…). Unported
+  because nothing consumes resistances yet: our combat is melee-only and
+  damage application for elemental types does not exist. The real ToHit
+  bonus is **op 54** `fx_to_hit_modifier` (0x36, `:2550–2577`: MOD_ADDITIVE
+  → `ToHit.HandleFxBonus(p1, permanent)`; MOD_ABSOLUTE/PERCENT variants
+  rewrite base/fxBonus; returns FX_PERMANENT), also used as an ingredient
+  by bless/bane (`:1746`, `:4234`, `:4258`). Porting it means giving
+  `attackRoll` a signed THAC0 term beyond the weapon header — backlog.
 - `AddSlotEffects`' ItemExcl/ItemTypes bitmaps and armor gradient/armor-type
   paperdoll state (`Inventory.cpp:174–186`): render-layer, the host reads the
   ITM directly.

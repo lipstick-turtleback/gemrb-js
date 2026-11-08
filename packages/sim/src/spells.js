@@ -376,14 +376,32 @@ function makeMainStatModifier(stat) {
  *     holds; the guard is re-checked each pass against the current total
  *     (upstream evaluates it once at apply time), diverging only if other
  *     bonuses pull Total back under p1;
- * - damage-type bits (1/2/4/8): IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/
- *   ACSLASHINGMOD per-type AC modifier stats (:1023–1032) — deviation:
- *   those stat slots and the per-hit damage-type AC query are not ported,
- *   so such effects decline (logged once);
+ * - damage-type bits (1/2/4/8): `HandleBonus(target, stat, p1, TimingMode)`
+ *   (:1023–1032, HandleBonus :876–889) onto the per-damage-type AC modifier
+ *   stats IE_ACCRUSHINGMOD (bit 1), IE_ACMISSILEMOD (bit 2),
+ *   IE_ACPIERCINGMOD (bit 4), IE_ACSLASHINGMOD (bit 8) (ie_stats.h:220–223),
+ *   and the hit check adds the modifier matching the weapon's damage type
+ *   (Actor::GetDefense, Actor.cpp:7219–7242; see combat.js). INSTANT_-
+ *   PERMANENT modifies the base, anything else (equipped/timed) the modified
+ *   value — the recompute law makes the STAT_ADD path idempotent. Reverse-
+ *   to-hit (IWD2) sign flip inside HandleBonus omitted, like everywhere else;
+ *   returns FX_PERMANENT (:1035). Disc payload of this branch: LEAT01/02
+ *   carry p1=−2 vs piercing (4) + missile (2), LEAT04 +1/+2/+1.
  * - `fx.IsVariable` deflect-arrows branch (blocked by any equipped shield
  *   or two-handed weapon, :983–991) — deviation: not ported; no disc
  *   equipping record uses it.
  */
+/**
+ * fx.parameter2 damage-type bitmask → per-damage-type AC modifier stat
+ * (FXOpcodes.cpp:1022–1033; stat ids ie_stats.h:220–223).
+ */
+const AC_VS_DAMAGE_TYPE_BITS = [
+	[1, STAT.ACCRUSHINGMOD], // :1022–1024
+	[2, STAT.ACMISSILEMOD], // :1025–1027
+	[4, STAT.ACPIERCINGMOD], // :1028–1030
+	[8, STAT.ACSLASHINGMOD], // :1031–1033
+];
+
 function fxAcVsDamageType(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -414,12 +432,21 @@ function fxAcVsDamageType(fx, _caster, target) {
 		}
 		return FX_RESULT.INSERT; // :1016
 	}
-	logOnce(
-		`ac-mask-${fx.parameter2}${permanent ? "-perm" : ""}`,
-		"Actor",
-		`AC damage-type mask ${fx.parameter2} unported (per-type AC mods / deflection pending) — FXOpcodes.cpp:1005–1032`,
-	);
-	return FX_RESULT.NOT_APPLIED;
+	// :1022–1033: bitmask, one HandleBonus per set bit. Deviation: unknown
+	// high bits (deflection/armor/shield/DEX sub-fields, IWD2 natural etc.)
+	// still decline silently here; no disc equipping record uses them.
+	for (const [bit, stat] of AC_VS_DAMAGE_TYPE_BITS) {
+		if (fx.parameter2 & bit) {
+			if (permanent) {
+				// HandleBonus :878–882 BASE_ADD → our NewBase additive law.
+				stats.newBase(stat, fx.parameter1, MOD_TYPE.ADDITIVE);
+			} else {
+				// HandleBonus :883–888 STAT_ADD → per-tick additive re-apply.
+				stats.newStat(stat, fx.parameter1, MOD_TYPE.ADDITIVE);
+			}
+		}
+	}
+	return FX_RESULT.PERMANENT; // :1035
 }
 
 /**

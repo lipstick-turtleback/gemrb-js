@@ -39,6 +39,14 @@ export const MOD_TYPE = Object.freeze({
 export const STAT = Object.freeze({
 	AC: 0, // ie_stats.h:217
 	MAXHP: 1, // :218
+	// Per-damage-type AC modifier stats (ie_stats.h:220–223); the hit check
+	// adds the one matching the weapon's damage type to the AC total —
+	// Actor::GetDefense, Actor.cpp:7219–7242. Read signed (getSignedStat):
+	// LEAT01 stores −2 against piercing/missile.
+	ACCRUSHINGMOD: 3, // IE_ACCRUSHINGMOD :220
+	ACMISSILEMOD: 4, // :221
+	ACPIERCINGMOD: 5, // :222
+	ACSLASHINGMOD: 6, // :223
 	APR: 8, // IE_NUMBEROFATTACKS :225
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MENTALSPEED: 77, // :301

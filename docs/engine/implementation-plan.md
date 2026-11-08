@@ -323,8 +323,10 @@ prints "Your armor class becomes N." (deviation), and logs unported
 equipping opcodes once to the debug console, never the game log.
 Spec: `specs/equipment-effects.md`. Tests: `equip-effects.test.js` (8),
 ITM equipping decode (core `itm.test.js` + disc), LEAT01/vampreg disc
-equip tests. Deferred: per-type AC stats (p2 bits 1/2/4/8), op 27 THAC0,
-spell-firing from items (vampreg op 101/173/206, LEAT01/SW1H01 op 7).
+equip tests. Deferred since round 38: spell-firing from items (vampreg op
+101/173/206, LEAT01/SW1H01 op 7). (Op 0 per-type bits 1/2/4/8 and their
+GetDefense consumer landed in round 38; "op 27 THAC0" was a lore error —
+BG2's 27 is AcidResistanceModifier, the THAC0 bonus is op 54.)
 
 Landed (round 37): the **weapon dice round**. Digging "which dice does an
 equipped sword actually swing?" found a latent misport: `core/formats/itm.js`
@@ -369,6 +371,22 @@ placeholders the fmt-lite logger doesn't speak (logging.js:60), now `{}`;
 the chest e2e raises the PC's MOVEMENTRATE to 30 as a marked e2e
 convenience so the ~2000 px walk-then-open stays inside the budget (the
 world's law rate 9 stays untouched).
+
+Landed (round 38): the **per-damage-type AC round**. Finished the other half
+of opcode 0: the `parameter2` bits 1/2/4/8 now write the four AC modifier
+stats (`IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/ACSLASHINGMOD` = 3/4/5/6,
+`ie_stats.h:220–223`; `HandleBonus` = permanent→base else per-tick additive,
+`FXOpcodes.cpp:876–890, 1022–1033`), and `sim/combat.js` learned that a hit
+check is not one AC number: `Actor::GetDefense` (:7219–7300) adds the
+modifier matching `ConvertDamageType` (:4729–4779) of the weapon's header
+damage type — collapsed to a switch for BG2 (1→piercing, 3/7→slashing,
+4→missile, 5/9→none, else→crushing; fists count as piercing). Disc proof:
+LEAT01's `p1=−2 p2=4/2` now makes its wearer genuinely easier to stab and
+shoot, asserted end-to-end. Two lore errors corrected along the way: op 27
+is `AcidResistanceModifier` (`effects.ids:28`; handler `FXOpcodes.cpp:2066–
+2075`), not a THAC0 bonus — the real one is op 54 `fx_to_hit_modifier`
+(`0x36`, `:2550–2577`), both backlog (no elemental damage application /
+caster-side THAC0 line yet). Law: [`specs/equipment-effects.md`](./specs/equipment-effects.md) §5.
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero

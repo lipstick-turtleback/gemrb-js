@@ -6,6 +6,40 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — op 0 damage-type bits ported with their GetDefense consumer; AC is a per-damage-type question, not one number
+
+The other half of the armor question: LEAT01's `op0 p1=-2 p2=2/4` records
+were queued but inert ("no consumer"), so the round dug the consumer
+(`Actor::GetDefense`, `Actor.cpp:7219–7300`) and the damage-type
+translation (`ConvertDamageType`, `:4729–4779`) before touching code.
+
+- **Design choice: modifier _stats_, not five ArmorClass objects.**
+  Upstream keeps one `ArmorClass` total plus the four per-type modifier
+  _stat slots_ (`IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/ACSLASHINGMOD`
+  = 3/4/5/6, `ie_stats.h:220–223`); the hit check adds exactly one of them
+  to the total (`:7219–7242`). We mirror that: `StatTable` gains slots
+  3–6 under the upstream ids, the opcode-0 handler writes them per bit
+  (`FXOpcodes.cpp:1022–1033` + `HandleBonus` `:876–890` — permanent ⇒
+  base, else per-tick additive like every equipped effect), and
+  `combat.js` reads the weapon's converted type at hit time. No second AC.
+- **ConvertDamageType collapsed to a switch.** The two upstream switches
+  reduce in BG2 (non-`third`, all resistances 0) to: header 1→piercing,
+  3/7→slashing, 4→missile, 5/9→nothing, else→crushing; the resistance-
+  driven flips of headers 6/7/8 keep their initial class — documented at
+  the read site. Fists are piercing (`FIST.damageType = 1`), so bare-hand
+  fighters care about leather's −2 too, upstream-accurately.
+- **op 27 is not what the plan said.** The effects round's note "op 27 =
+  THAC0 bonus" was wrong: `unhardcoded/bg2/effects.ids:28` = `0x1b
+  AcidResistanceModifier` (`fx_acid_resistance_modifier`,
+  `FXOpcodes.cpp:2066–2075`) — unportable while nothing consumes
+  resistances (melee-only damage). The real THAC0 handler is **op 54**
+  `fx_to_hit_modifier` (`0x36`, `:2550–2577`); ported when `attackRoll`
+  grows a signed caster-side THAC0 line.
+
+Detail in [`specs/equipment-effects.md`](specs/equipment-effects.md) §5.
+Tests: per-bit handler (`equip-effects.test.js`), GetDefense collapse
+(`combat.test.js`), LEAT01 disc records end-to-end (`equip-real-disc.test.js`).
+
 ## 2026-11-08 — ITM extended headers re-ported (56-byte, not "abilities"); equipped weapons now swing real dice; op 7 corrected to Color:SetPalette
 
 Follow-up to the equipment-effects round: "which numbers does a weapon

@@ -5,7 +5,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { attackPass, attackRoll, createRng, die, FIST, Scriptable } from "../src/index.js";
+import {
+	attackPass,
+	attackRoll,
+	createRng,
+	die,
+	FIST,
+	MOD_TYPE,
+	Scriptable,
+	STAT,
+	StatTable,
+} from "../src/index.js";
 
 // rng() values map to d20 = 1 + floor(v * 20): 0 → 1, 0.995 → 20.
 const rngFrom = (...values) => {
@@ -23,6 +33,48 @@ const liveTarget = (hp = 100, ac = 10) => {
 	return t;
 };
 
+test("the weapon's damage type selects the target's AC modifier line (GetDefense, Actor.cpp:7219–7242)", () => {
+	// LEAT01 wearer: AC 10 with piercing and missile lines at −2 (op0 p2=4/2).
+	// A piercing swing (dagger dt=1) must see defense 8, a slashing swing
+	// (sword dt=3) the full 10 — same d20 decides them differently.
+	const armoured = () => {
+		const t = new Scriptable({});
+		t.hp = 100;
+		t.stats = new StatTable();
+		t.stats.setBase(STAT.AC, 10);
+		t.stats.newStat(STAT.ACPIERCINGMOD, -2, MOD_TYPE.ADDITIVE); // equipped LEAT01 effect
+		t.stats.newStat(STAT.ACMISSILEMOD, -2, MOD_TYPE.ADDITIVE);
+		return t;
+	};
+	const dagger = { diceThrown: 1, diceSides: 4, damageBonus: 0, damageType: 1 };
+	const sword = { diceThrown: 1, diceSides: 8, damageBonus: 0, damageType: 3 };
+	// thac0 14: piercing threshold 14 − 8 = 6, slashing 14 − 10 = 4.
+	const d20_5 = () => 0.2; // 1 + floor(0.2 × 20) = 5
+	assert.equal(
+		attackRoll({
+			game: { rng: d20_5 },
+			attacker: { thac0: 14, weapon: dagger },
+			target: armoured(),
+		}),
+		null,
+		"d20 5 misses defense 8 (piercing line applies)",
+	);
+	const hit = attackRoll({
+		game: { rng: rngFrom(0.2, 0.5) }, // d20 = 5, then the damage roll
+		attacker: { thac0: 14, weapon: sword },
+		target: armoured(),
+	});
+	assert.ok(hit, "d20 5 hits defense 10 (slashing line untouched by LEAT01)");
+	// Bare fists are piercing too (FIST.damageType = 1): same miss as the dagger.
+	assert.equal(
+		attackRoll({
+			game: { rng: d20_5 },
+			attacker: { thac0: 14, weapon: FIST },
+			target: armoured(),
+		}),
+		null,
+	);
+});
 test("THAC0 hit line: d20 >= thac0 - target.ac decides normal swings", () => {
 	// thac0 15 vs ac 10 needs d20 >= 5; d20 4 misses, d20 5 hits.
 	const miss = attackRoll({
