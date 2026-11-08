@@ -95,13 +95,6 @@ export const status = makeStore({
 });
 
 /**
- * Chat window: [{ name, text, t }] — the world-talk feed typed into the
- * panel. Host state by design (BG2 chat has no engine model), shown beside
- * the game log so both read like one message stream.
- */
-export const chat = makeStore([]);
-
-/**
  * The talk window (migrated #dlg onto the window layer — AGENTS.md "next
  * focus" done). Host pushes { open, speaker: { name, race, type } | null,
  * text, options: [{ slot, text }], auto: { kind, slot } | null, anchor:
@@ -160,7 +153,7 @@ export function getTradeActions() {
 }
 
 let msgSeq = 0;
-/** Append a message, keeping the last `max` (GemRB chat window scrollback).
+/** Append a message, keeping the last `max` (GemRB message window scrollback).
  * Accepts a raw string (→ world event) or { cat?, name?, text, t?, key? }. */
 export function pushMessage(entry, max = 120) {
 	const e = typeof entry === "string" ? { cat: "world", text: entry } : entry;

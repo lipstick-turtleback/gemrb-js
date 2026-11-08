@@ -1,5 +1,5 @@
 // Resident overlay windows over the drawn canvas (the DOM half of the
-// pixels-vs-DOM law): game log + chat, journal, world-space text popups,
+// pixels-vs-DOM law): game log, journal, world-space text popups,
 // creature inspector, character sheet. Everything here is a projection of
 // engine state pushed into the stores by main.js — the DOM never owns state.
 //
@@ -14,16 +14,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
 import { EquipWindow, VitalsWindow } from "./stats.jsx";
-import {
-	chat,
-	dialog,
-	getDialogActions,
-	inspect,
-	journal,
-	messages,
-	popups,
-	status,
-} from "./store.js";
+import { dialog, getDialogActions, inspect, journal, messages, popups, status } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 /** Subscribe a component to a makeStore() store. Preact 11 hooks ship no
@@ -53,14 +44,13 @@ function fmtTime(t) {
 
 // Game log (GemRB DisplayMessage approximated): ⏱ + category emoji + "Name:"
 // (the palette16[4] sender color law becomes a per-category CSS color) + the
-// body. Category chips filter in place; the chat strip below keeps the pair
-// reading like the original's message window.
+// body. Category chips filter in place. No input line: BG2 single-player has
+// no chat and the engine has no chat model (nothing upstream could consume
+// typed text), so a typeable box in a read-only world feed was pure theater.
 const logScroll = { el: /** @type {HTMLElement | null} */ (null) }; // one instance
 function MessageWindow() {
 	const msgs = useStore(messages);
-	const chats = useStore(chat);
 	const [off, setOff] = useState({});
-	const [input, setInput] = useState("");
 	const filtered = msgs.filter((m) => off[m.cat] !== false);
 	// autoscroll: the newest line is the point of a log
 	useEffect(() => {
@@ -98,38 +88,6 @@ function MessageWindow() {
 				))}
 				{filtered.length === 0 ? <p class="dim">no world events yet</p> : null}
 			</div>
-			<form
-				class="grb-chatline"
-				onSubmit={(e) => {
-					e.preventDefault();
-					const v = input.trim();
-					if (!v) return;
-					setInput("");
-					chat.set([...chat.get().slice(-99), { name: "You", text: v, t: Date.now() }]);
-				}}
-			>
-				<input
-					class="grb-chat-input"
-					placeholder="chat…"
-					aria-label="chat input"
-					value={input}
-					onInput={(e) => setInput(e.currentTarget.value)}
-				/>
-				<button type="submit" class="grb-chat-send">
-					⤴
-				</button>
-			</form>
-			{chats.length ? (
-				<div class="grb-chatfeed">
-					{chats.slice(-5).map((c, i) => (
-						<p class="grb-msg grb-msg-chat" key={`${c.t}-${i}`}>
-							<span class="grb-msg-time">{fmtTime(c.t)}</span> <span>🗨️</span>{" "}
-							<b class="grb-msg-name">{c.name}: </b>
-							<span>{c.text}</span>
-						</p>
-					))}
-				</div>
-			) : null}
 		</WindowPanel>
 	);
 }
