@@ -11,6 +11,7 @@
  * stay with the caller, which escalates misses it actually cares about.
  */
 
+import { decryptIfEncrypted } from "../formats/encr.js";
 import { LOG_LEVEL, mainLogger } from "../logging.js";
 
 const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
@@ -85,7 +86,11 @@ export class ResourceScheduler {
 		}
 		for (const source of this.sources) {
 			if (await source.has(ref, type)) {
-				const bytes = await source.getBytes(ref, type);
+				// Decrypt `0xFFFF`-marked resources transparently, the way
+				// every GemRB importer calls DataStream::CheckEncrypted on
+				// open (see formats/encr.js for the per-importer deviation).
+				const raw = await source.getBytes(ref, type);
+				const bytes = raw ? decryptIfEncrypted(raw) : null;
 				if (bytes) {
 					this.#touch(key, bytes);
 					this.logger.debug(

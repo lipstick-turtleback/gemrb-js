@@ -191,6 +191,18 @@ with `IE_DLG_TR_*` flag decode, and cross-dialog/state targets. Demo dialogue
 census (only 4 areas reference actor dialogs): AR0700→HAQUATG, AR1201→HGFLEE,
 AR2201→UDDROW01, AR2401→UDELF01..03. e2e: `e2e/dlg-harness.spec.js`.
 
+Landed (round 28): the **GemRB unit-test oracle**. Vendored GemRB's own
+C++ unit-test fixtures (`tests/resources/{2DA,IDS}Importer`) and ported every
+`EXPECT_EQ` of `Test_2DAImporter.cpp`/`Test_IDSImporter.cpp` into
+`packages/core/test/gemrb-oracle-{2da,ids}.test.js` (each runs plain +
+encrypted, like upstream's parameterization). Forced three parity fixes:
+transparent XOR decryption at the scheduler byte boundary
+(`formats/encr.js`, `DataStream.cpp:11,19–39` + IESDP encryption.txt), IDS
+first-wins resolution (`IDSImporter.cpp:36–52`; census: 11 demo `.ids`
+symbols resolved wrong before), and the 2DA `"*"` → default rule
+(`2DAImporter.cpp:110–112`). GemRB-shaped numeric accessors added to
+`Table2da`/`IdsTable` so upstream expectations map 1:1.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

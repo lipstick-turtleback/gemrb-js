@@ -43,6 +43,7 @@ specification. This README tracks what is actually built.
 | M2        | Creature inspector: `i`/shift-click/right-click `#inspect` window — parsed CRE + live sim state (APR law, IDS names, inventory, scripts, FX queue) | done        |
 | M2        | Script harness: `scripts…` page — decodes every BCS an area references, resolves TRIGGER/ACTION ids, tallies unresolved                            | done        |
 | M2        | Dialog harness: `dialogs…` page — decodes every DLG an area references (or any resref), resolves TLK text, decodes transition flags                | done        |
+| M1        | Transparent XOR resource encryption (`0xFFFF` + GemRB key, `encr.js`) + GemRB unit-test oracle fixtures for 2DA/IDS parsers                        | done        |
 | —         | Saves/loads, containers/inventory                                                                                                                  | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal

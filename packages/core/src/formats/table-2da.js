@@ -72,8 +72,10 @@ export class Table2da {
 	/**
 	 * @param {string} rowName
 	 * @param {string} column
-	 * @returns {string} default value when row/column/value is missing or the
-	 *                  cell holds the table's default marker
+	 * @returns {string} default value when row/column/value is missing, the
+	 *                  cell is empty, or the cell is the wildcard `"*"` —
+	 *                  GemRB `QueryField` maps a lone `*` to the default
+	 *                  (`2DAImporter.cpp:110–112`)
 	 */
 	getField(rowName, column) {
 		const row = this.getRow(rowName);
@@ -81,7 +83,7 @@ export class Table2da {
 		const idx = this.columns.indexOf(column.toUpperCase());
 		if (idx === -1) return this.defaultValue;
 		const cell = row[idx];
-		return cell === undefined || cell === "" ? this.defaultValue : cell;
+		return cell === undefined || cell === "" || cell === "*" ? this.defaultValue : cell;
 	}
 
 	/**
@@ -103,6 +105,101 @@ export class Table2da {
 		if (idx === -1) return -1;
 		const needle = String(value).toUpperCase();
 		return this.rowNames.findIndex((name) => this.rows.get(name)?.[idx]?.toUpperCase() === needle);
+	}
+
+	/* ------------------------------------------------------------------ *
+	 * GemRB-mirrored numeric accessors (TableMgr interface, ported 1:1
+	 * from plugins/2DAImporter/2DAImporter.cpp so the upstream
+	 * unit-test oracle suite can drive the same queries).
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * GemRB `GetColumnCount(row = 0)` (`2DAImporter.cpp:93–100`): number of
+	 * fields in the row at index `row`; out-of-range row → 0.
+	 * @param {number} [row=0]
+	 */
+	columnCount(row = 0) {
+		return this.getRowByIndex(row)?.length ?? 0;
+	}
+
+	/**
+	 * GemRB `GetColNamesCount()`: width of the header (data columns).
+	 */
+	get columnCountHeader() {
+		return this.columns.length;
+	}
+
+	/**
+	 * GemRB `QueryField(row, column)` (`2DAImporter.cpp:102–115`): numeric
+	 * field access; out-of-range row/column and the wildcard `"*"` all read
+	 * as the table default value.
+	 * @param {number} row
+	 * @param {number} column
+	 */
+	queryField(row, column) {
+		const fields = this.getRowByIndex(row);
+		const cell = fields?.[column];
+		return cell === undefined || cell === "*" ? this.defaultValue : cell;
+	}
+
+	/**
+	 * GemRB `GetRowIndex(name)` (`2DAImporter.cpp:120–129`): case-insensitive
+	 * row-name → index; -1 (GemRB `npos`) when absent.
+	 * @param {string} name
+	 */
+	rowIndex(name) {
+		return this.rowNames.indexOf(name.toUpperCase());
+	}
+
+	/**
+	 * GemRB `GetColumnIndex(name)` (`2DAImporter.cpp:131–140`): case-insensitive
+	 * column-name → index; -1 when absent.
+	 * @param {string} name
+	 */
+	columnIndex(name) {
+		return this.columns.indexOf(name.toUpperCase());
+	}
+
+	/**
+	 * GemRB `GetRowName(index)` (`2DAImporter.cpp:151–157`): out-of-range → `""`.
+	 * @param {number} index
+	 */
+	rowNameAt(index) {
+		return this.rowNames[index] ?? "";
+	}
+
+	/**
+	 * GemRB `GetColumnName(index)` (`2DAImporter.cpp:143–149`): out-of-range → `""`.
+	 * @param {number} index
+	 */
+	columnNameAt(index) {
+		return this.columns[index] ?? "";
+	}
+
+	/**
+	 * GemRB `FindTableValue(column, value, start)`
+	 * (`2DAImporter.cpp:159–183`): first row at or after `startRow` whose
+	 * *resolved* field (`queryField`, so `"*"`/missing read as the default)
+	 * matches. Number values match only strictly-numeric fields
+	 * (`valid_signednumber`, non-numeric fields never match); string values
+	 * compare case-insensitively. -1 (GemRB `npos`) when nothing matches or
+	 * the column name is unknown.
+	 * @param {number|string} column index or name
+	 * @param {number|string} value
+	 * @param {number} [startRow=0]
+	 */
+	findTableValue(column, value, startRow = 0) {
+		const col = typeof column === "number" ? column : this.columnIndex(column);
+		if (col < 0) return -1;
+		for (let row = startRow; row < this.rowCount; row++) {
+			const field = this.queryField(row, col);
+			if (typeof value === "number") {
+				if (/^-?\d+$/.test(field) && Number.parseInt(field, 10) === value) return row;
+			} else if (field.toUpperCase() === String(value).toUpperCase()) {
+				return row;
+			}
+		}
+		return -1;
 	}
 }
 

@@ -6,6 +6,58 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — GemRB unit-test oracle: replay upstream C++ tests against our parsers
+
+Request: test the C++ parser code's data and make sure the JS parses the same
+way — so we **vendored GemRB's own unit-test corpus**
+(`_blobs_/gemrb-master/gemrb/tests/resources/{2DAImporter,IDSImporter}`, GPL
+like this repo) into `packages/core/test/fixtures/gemrb-oracle/` and ported
+every `EXPECT_EQ` of `Test_2DAImporter.cpp` / `Test_IDSImporter.cpp` 1:1 into
+`test/gemrb-oracle-2da.test.js` / `gemrb-oracle-ids.test.js` (C++ expectation
+kept in each comment). Each suite runs twice, mirroring the upstream
+`INSTANTIATE_TEST_SUITE_P(... Values(plain, encrypted))`. IESDP
+(`docs/refs/iesdp/file_formats/ie_formats/{2da,ids,encryption}.txt`) was read
+for corroboration; the upstream fixtures + C++ assertions are the law, IESDP
+the cross-check.
+
+New subsystem — **transparent XOR encryption** (`formats/encr.js`): shipped
+text resources (mainly IDS) can carry a `0xFFFF` magic (`DataStream.cpp:19–33`)
+followed by a body XOR'd with the 64-byte `GEM_ENCRYPTION_KEY`
+(`DataStream.cpp:11`, byte-identical to IESDP `encryption.txt`) keyed by
+_decrypted-stream position_. **Deviation:** GemRB calls `CheckEncrypted` in
+each importer's `Open()` (per-importer); we decrypt once at the
+`ResourceScheduler` byte boundary, so every consumer sees plaintext — no real
+IE format starts `FF FF` at offset 0, the same unambiguous-marker assumption.
+The KEY/BIF container _readers_ intentionally bypass it.
+
+Three parity fixes the oracle forced:
+
+1. **IDS first-wins** (`IDSImporter.cpp:36–52`): our `Map.set` loop was
+   last-wins. Census over the BG2 demo KEY's 44 `.ids` (2888 pairs): 17
+   duplicate-symbol pairs, **11 resolve differently** first-vs-last
+   (`RACE.SHADOW` 132 vs 149, `PROJECTL.ARROW` 1 vs 5) — a real behavioral
+   fix. `symbolToValue`/`valueToSymbol` now keep the first occurrence;
+   GemRB's backward _last-wins_ scans are exposed as `findString`
+   (prefix match, `strnicmp`, :71–83) / `findValue` (:85–91), plus
+   `symbolAt`/`valueAt`/`pairCount`/`highestValue` over the ordered pair
+   list. A physical first line starting with `I` is the optional
+   `IDS V1.0` header GemRB skips (:75–80; IESDP ids.txt) — now skipped.
+2. **2DA `"*"` → default** in `getField`/`queryField`
+   (`2DAImporter.cpp:110–112`) — the wildcard cell.
+3. GemRB-shaped numeric accessors on `Table2da` (`queryField`,
+   `columnCount`, `rowIndex`, `columnIndex`, `rowNameAt`, `columnNameAt`,
+   `findTableValue` with `valid_signednumber` semantics, `2DAImporter.cpp:93–183`)
+   so upstream expectations can be asked verbatim.
+
+Accepted, documented deviations (in the test-file headers): symbols stored
+upper-case (GemRB lower-cases; all lookups case-insensitive); `undefined`
+where C++ returns `""`/`-1`/`npos`; `size` counts unique symbols,
+`pairCount` mirrors `GetSize()`; our tokenizer splits on any whitespace
+(GemRB's `Explode(…, ' ')` is space-delimited — matches upstream CI
+expectations, incl. the tab-separated `MADNESS` fixture row → 2 columns);
+GemRB tolerates a wrong `2DA` signature with a warning, we still throw
+`BinaryFormatError`.
+
 ## 2026-11-08 — Dialog harness page, and where the demo's dialogue actually lives
 
 Second debug page from the same request: `apps/web/dlg-harness.html` (header

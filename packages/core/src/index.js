@@ -58,6 +58,12 @@ export {
 	DLG_TR_UNSOLVED,
 	parseDlg,
 } from "./formats/dlg.js";
+export {
+	decryptEncrypted,
+	decryptIfEncrypted,
+	GEM_ENCRYPTION_KEY,
+	isEncrypted,
+} from "./formats/encr.js";
 export { parseIds } from "./formats/ids.js";
 export { ITM_V1, ITM_V2, parseItm } from "./formats/itm.js";
 export { normalizeResRef, parseChitinKey, splitLocator } from "./formats/key.js";
