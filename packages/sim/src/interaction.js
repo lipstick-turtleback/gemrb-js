@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { containerAt } from "./containers.js";
+import { thievingOf } from "./thieving.js";
 
 // Enemy-Ally values (includes/ie_stats.h:20–40, EA.IDS).
 export const EA = {
@@ -72,8 +73,18 @@ export function hoverTarget({ map, pos, pickActor }) {
 	return { kind: "point", pos };
 }
 
-/** GemRB reads skills off the Actor; our hosts attach the parsed CRE. */
+/**
+ * GemRB reads skills off the Actor (GetSkill(SKILL_…)); our model carries
+ * explicit stats on `actor.thieving` (thievingOf — CRE skill bytes are the
+ * unused legacy ×10 encoding, so hosts set them explicitly for PCs). When
+ * the seam is absent, a host-attached CRE `skills` array is the fallback.
+ */
 function skillOf(actor, index) {
+	if (actor?.thieving) {
+		const t = thievingOf(actor);
+		if (index === SKILL_LOCKPICKING) return t.lockpicking;
+		if (index === SKILL_PICKPOCKET) return t.pickpocket;
+	}
 	return actor?.cre?.skills?.[index] ?? 0;
 }
 

@@ -195,11 +195,14 @@
 			"notes": "specs/area-placement.md; door/travel transitions pass the region's entrance name so the full law runs; dropdown/first-load CENTER deviation documented (no WMP travel yet)"
 		},
 		{
-			"source": "core/Containers/Container.cpp:133/:140 + Highlightables/Highlightable.cpp:171/:200/:270–317 + GameScript/Actions.cpp:4648–4790/:2439–2515 + Interface.cpp:3955–3970 (str bonus) + Actor.cpp:10866 (LuckyRoll)",
-			"target": "docs/engine/specs/thieving.md (laws recorded; implementation pending)",
-			"status": "in-progress",
-			"tests": [],
-			"notes": "lockpick/bash/detect/disarm/pickpocket laws dug round 31 incl. disarm-fail-springs-trap; open tails noted in the spec"
+			"source": "core/Scriptable/Container.cpp:83–88/:133–145/:168–177 + core/Scriptable/Highlightable.cpp:53–316 (TriggerTrap/TryUnlock/TryBashLock/TryPickLock/DetectTrap/SetTrapDetected/TryDisarm) + core/GameScript/Actions.cpp:4647–4790 (Pickpockets)/:5820–5862 (UseContainer tail) + core/Interface.cpp:138–164/:3955–3970 + core/Actor.cpp:10866–10917 (LuckyRoll) + core/Inventory.cpp:2094–2118 (FindStealableItem) + core/GameData.cpp:1019–1037 + core/Game.cpp:1228–1248",
+			"target": "packages/sim/src/thieving.js + apps/web/main.js (executeAction dispatch, consumeThieving, stealSlot, tables at area boot; Game.feedbackLevel seam in packages/sim/src/game.js; interaction.js menu gating reads actor.thieving)",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/thieving.test.js",
+				"packages/sim/test/thieving-real-disc.test.js"
+			],
+			"notes": "specs/thieving.md; deviations: model returns {triggers,events} plain data (GroundContainer not a Scriptable), no audio/PC-inventory subsystem (events), host raises feedbackLevel to FT_ACTIONS|FT_MISC (engine default 0, Interface.h:697), 3ED/IWD2 branches out of scope; BG2 laws kept verbatim (key never consumed, gold quirk, AttackedBy-no-trigger)"
 		}
 	]
 }

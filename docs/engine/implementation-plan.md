@@ -243,6 +243,20 @@ absent from the ISO (0 entries) — not a suffix bug; full `GetAnimResRef` type 
 recorded in [`specs/avatar-animation.md`](./specs/avatar-animation.md). Thieving laws dug and documented
 (`specs/thieving.md`); implementation next. Tests: `packages/sim/test/entrance.test.js`.
 
+Landed (round 32): the **thieving port**. `sim/thieving.js` implements the full law set (spec
+[`specs/thieving.md`](./specs/thieving.md)): `triggerTrap`/`detectTrap`/`tryDisarm`/`tryPickLock`/
+`tryBashLock`/`tryUnlockKey`/`openContainer`/`pickpocket` + `luckyRoll`/`readAbilityTable`/
+`strengthBonus`/`xpBonus`/`shareXp` + `deriveSlotLayout`/`equippedSlots`/`findStealableItem`, with
+STRMOD/STRMODEX/XPBONUS/STRINGS/SLOTTYPE loaded once per area boot in the host. Key verified facts:
+disarm-fail springs the trap (`Highlightable.cpp:318`), BG2 keys never consumed and never clear
+`CONT_LOCKED` (`:81–110`, `Container.cpp:168–172`), BG2 pickpocket fail = `AttackedBy` no trigger
+(`Actions.cpp:4730`), and the **gold quirk**: the gold branch re-runs after a successful item steal
+(`ret` stays `NoItem`, `:4752`), so a goldless victim always yields `PickpocketNone` + early return.
+`FeedbackLevel` mirrored on `Game` (engine default 0, `Interface.h:697`) with the documented host
+deviation raising it to `FT_ACTIONS|FT_MISC`; SLOTTYPE **EFFECT is column 4** (real-disc test caught
+the round-31 note); synthetic PC gets explicit `thieving` stats and `interaction.js` gating now reads
+the seam. Tests: `packages/sim/test/thieving.test.js` + `thieving-real-disc.test.js` (demo disc).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

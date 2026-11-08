@@ -1,74 +1,177 @@
 # Thieving law (lockpicking, bashing, traps, pickpocket)
 
-**Status: dug, not yet ported.** Recorded round 31 from the oracle so the
-implementation session cites this file, not C++. All cited lines are
-GemRB master; BG2 branch means the `game->GetGameType()` non-IWD path.
+**Status: ported** — `packages/sim/src/thieving.js`, tests
+`packages/sim/test/thieving.test.js` + `thieving-real-disc.test.js`.
+All cited lines are GemRB master (oracle `_blobs_/gemrb-master/gemrb/`);
+"BG2 branch" means the `game->GetGameType()` non-IWD path (the 3ED and IWD2
+branches are out of scope — deviation). Host: `apps/web/main.js`
+`executeAction` dispatch + tables loaded at area boot.
 
-## Lockpicking — `Container::PickLock` (`Containers/Container.cpp:133`) → `Highlightable::PickLock` (`Highlightables/Highlightable.cpp:171`)
+## Feedback gate (everything below inherits it)
 
-- `difficulty == 100` → object is unpickable, instant fail.
-- BG2: `stat = actor.GetStat(IE_LOCKPICKING)` (already ×10-scaled by CRE
-  load; skills are u8 ×10 — see cre-format spec).
-- Fail iff `stat < difficulty`: `LockpickFailed` sound, fire
-  `TRIGGER_PICK_LOCKFAILED`, display `DS_PICKFAIL`.
-- Success: `LockpickDone` sound, `DS_PICKLOCK`, fire
-  `TRIGGER_UNLOCKED`, `ImmediateEvent()`, XP `SX_PICKLOCK` via
-  `ShareXP(SX_DIVIDE)`.
+`Interface::HasFeedback(type) { return FeedbackLevel & type; }`
+(`Interface.cpp:3040–3042`); `int FeedbackLevel = 0` default
+(`Interface.h:697`), set only from `UpdateActorConfig()` from the GUI option
+"Effect Text Level" (`Actor.cpp:1571–1576`). `DisplayMsgAtLocation` begins
+`if (!HasFeedback(type)) return;` (`DisplayMessage.cpp:374–387`), so the
+engine default 0 suppresses every `FT_ANY`-gated message. `FT_*` bitfield
+(`Interface.h:243–252`): `FT_TOHIT=1 FT_COMBAT=2 FT_ACTIONS=4 FT_STATES=8
+FT_SELECTION=16 FT_MISC=32 FT_CASTING=64 FT_ANY=0xffff`. Mirrored as
+`Game.feedbackLevel` + `Game.hasFeedback()`; **documented deviation**: the
+web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 
-## Bashing — `Container::BashLock` (`Container.cpp:140`)
+## Lockpicking — `Container::TryPickLock` (`core/Scriptable/Container.cpp:133–137`) → `Highlightable::TryPickLock` (`core/Scriptable/Highlightable.cpp:171–213`)
 
-- `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)`
-  (`Interface.cpp:3955–3970`): `strmod[clamp(str)][col]` +
-  (`str == 18 && !EE3E ? strmodex[clamp(strExtend)][col] : 0`).
-  Column 2 = "bend bars/lift gates" (≈ +20 at STR 18/00, per
-  `docs/refs/iesdp` `files/2da/2da_tob/strmod.txt`).
-- `roll = actor.LuckyRoll(1, 10, bonus, 0)`; fail iff
-  `roll < lockDifficulty || lockDifficulty == 100` → `ContBashFail` sound.
-- Success: fire `TRIGGER_UNLOCKED`, `ImmediateEvent()`,
-  `ResetTargetMode()`, `ContBashDone` sound.
+- `difficulty == 100` → unpickable, instant fail: `ContNotpickable`
+  (or the container's `openFailureText` custom string) `FT_ANY`.
+- BG2: `stat = GetStat(IE_LOCKPICKING)`.
+- Fail iff `stat < difficulty` (success on equal): `LockpickFailed`
+  (`XPCHANGE`, `FT_ANY`), sound `DS_PICKFAIL`,
+  `TRIGGER_PICK_LOCKFAILED (0x60)`.
+- Success: `LockpickDone` (`XPCHANGE`, `FT_ANY`), sound `DS_PICKLOCK`,
+  `TRIGGER_UNLOCKED (0x57)`, `ResetTargetMode()`, XP
+  `GetXPBonus(SX_PICKLOCK, level)` → `ShareXP(xp, party, SX_DIVIDE)`,
+  `SetContainerLocked(false)` (`Container.cpp:83–88`, clears `CONT_LOCKED`).
 
-## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:~200`)
+## Bashing — `Container::TryBashLock` (`Container.cpp:140–145`) → `Highlightable::TryBashLock` (`Highlightable.cpp:134–167`)
 
-- Bail unless `CanDetectTrap() && !TrapDetected && Scripts[0]` exists.
+- `bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`Interface.cpp:3955–3970`):
+  `strmod[col*19 + clamp(str,0,max)]` + (`str == 18 ? strmodex[col*101 + clamp(ex,0,100)] : 0`);
+  column out of `0..3` → `-9999`. Column 2 = bend bars / lift gates.
+  Demo disc: STR 10→10, 17→18, 18/00→20, 18/50→25 (STRMOD row 18 = 20
+  plus STRMODEX). Tables load via `ReadAbilityTable`
+  (`Interface.cpp:138–164`); its "fix" loop duplicates row 0 into the
+  first `fix` slots when row name 0 ≠ "0" — all real tables are named "0"
+  so `fix=0`.
+- `roll = LuckyRoll(1, 10, bonus, 0)`; fail iff `roll < lockDifficulty ||
+  lockDifficulty == 100` → `ContBashFail` (`FT_ANY`, `XPCHANGE`).
+  18/00 max roll = 20+25+10 = 55 → difficulty 56+ is bash-proof for humans.
+- Success: `TRIGGER_UNLOCKED (0x57)`, `ResetTargetMode()`,
+  `ContBashDone` (`XPCHANGE`); `SetContainerLocked(false)` via caller.
+- `Actor::LuckyRoll` (`Actor.cpp:10866–10917`, `Actor.h:45–47`
+  `LR_CRITICAL=1 LR_DAMAGELUCK=2 LR_NEGATIVE=4`): dice clamped to ≥1,
+  `dice<1||size<1 → max(1, add+luck)`; counts all-misses→1, all-hits→
+  `size*dice`, `LR_CRITICAL && result+add >= size*dice → size*dice-1`;
+  luck added per-die only with `LR_DAMAGELUCK`, else as `add`.
+
+## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–239`)
+
+- Bail unless `CanDetectTrap()` (`Container.cpp:174–177`: `TrapResets()`
+  or never-detected — `Container.h:44`) `&& !TrapDetected && Scripts[0]`.
 - `skill = GetStat(IE_TRAPS)`; `skill >= 100 && skill != 256 → 100`
-  (256 = no-skill sentinel). `TrapDetectionDiff == 100` → undetectable.
-- BG2 check: `check = skill/2 + Roll(1, skill/2, 0)`; success iff
-  `check > TrapDetectionDiff` → `SetTrapDetected(1)`, fire
-  `TRIGGER_TRAP_DETECTED`.
+  (256 = no-skill sentinel). `skill < 1` bail.
+- `half = skill/2; check = half + Roll(1, half, 0)`; success iff **strict**
+  `check > TrapDetectionDifficulty` → `SetTrapDetected(1)`
+  (`Highlightable.cpp:259–266`), `TRIGGER_TRAP_DETECTED (0x54)`, sound
+  `DS_FOUNDSECRET`, autopause, `TrapFound` (`WHITE`, `FT_ANY`).
 
-## Disarming — `Highlightable::RemoveTrap` (`Highlightable.cpp:270–317`)
+## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–316`)
 
-- Bail unless `Trapped && TrapDetected`.
-- `skill = GetStat(IE_TRAPS)`; BG2: `roll = Roll(1, skill/2, 0)`;
-  `skill /= 2`; success iff `skill + roll > TrapRemovalDiff`.
-- Success: fire `TRIGGER_TRAP_DISARMED`, `Trapped = 0`, `DisarmDone`
-  sound, XP `SX_DISARM`, `DS_DISARMED`.
-- **Fail: fire `TRIGGER_TRAP_DISARMFAILED` and `TriggerTrap(skill, actorID)`
-  — disarming a trap you failed springs it on you.**
-- `ImmediateEvent()` either way.
+- Bail (silent) unless `Trapped && TrapDetected`.
+- BG2: `roll = Roll(1, skill/2, 0); skill /= 2;` success iff **strict**
+  `skill + roll > TrapRemovalDifficulty`.
+- Success: `TRIGGER_TRAP_DISARMED (0x56)`, `Trapped = 0`, `DisarmDone`
+  (`XPCHANGE`), XP `SX_DISARM` shared, `ResetTargetMode()`, sound
+  `DS_DISARMED`.
+- **Fail: `TRIGGER_DISARM_FAILED (0x5f)`, `DisarmFail` (`XPCHANGE`) and the
+  triggers of `TriggerTrap(skill, actorID)` are appended (`:318`) — failing
+  a disarm springs the trap on you.**
 
-## Pickpocket — `Actions.cpp:4648–4790`
+## Triggering — `Highlightable::TriggerTrap` (`Highlightable.cpp:53–79`)
 
-- Refuse if target is not an actor, or own `EA > 200` (`PickpocketEvil`);
-  `EVILCUTOFF` guard mirrored in `interaction.js`.
-- BG2 skill: `skill = own.GetStat(IE_PICKPOCKET)`,
-  `tgt = victim.GetStat(IE_PICKPOCKET)`; if `tgt != 255`
-  `skill = skill - tgt + LuckyRoll(1, 100, 0)`, else `skill = 0`.
-- Fail iff `skill < checkDC` — DC defaults 50, per-slot from
-  `sltsteal.2da` (`[slotRow][0]`; IESDP mirror at
-  `docs/refs/iesdp/files/2da/2da_tob/sltsteal.txt`).
-  Fail → `PickpocketFail` sound, `TRIGGER_PICKPOCKETFAILED`, DS.
-- Success: steal the chosen item; gold path: `money = Random % gold + 1`
-  (0 → `PickpocketNone`). XP `SX_PICKPOCKET`.
-- Item choice: slot from `(RandomNumValue & 3)`; if unset or `gold <= 0`,
-  `FindStealableItem()`.
+- Returns false unless `Trapped && Scripts[0]`.
+- `TrapResets()` (`flags & CONT_RESETS`, `Container.h:44`) →
+  `TRIGGER_RESET (0x55)`; else if script name ≠ "muck" → `Trapped = 0`.
+- Always: `TRIGGER_ENTERED (0x4c)` + `TRIGGER_TRAP_TRIGGERED (0x87)`.
 
-## Cross-cutting
+## Opening — `UseContainer` tail (`GameScript/Actions.cpp:5820–5862`)
 
-- `Actor::LuckyRoll` (`Actor.cpp:10866+`): plain roll unless the actor has
-  `IE_LUCK`; BG2 demo actors mostly have none.
-- CRE skill bytes: u8 ×10 at `0x64..0x6d` — `[3]` lockpicking, `[4]` traps?,
-  `[6]` pickpocket (confirm offsets against `cre-format.md` when coding).
-- Open tails to read during implementation: rest of `DetectTrap` (`> :235`),
-  `RemoveTraps` action (`Actions.cpp:2439–2515`), `strmodex.txt`,
-  IESDP `appendices/steal_pockets.txt`.
+- Reach precondition (`PersonalDistance`, `GSUtils.cpp:65` / caller
+  `MoveNearerTo`), then `Container::TryUnlock(actor, false)`
+  (`Container.cpp:168–172`): **not locked → true**; locked →
+  `Highlightable::TryUnlock` (`Highlightable.cpp:81–110`).
+- `Highlightable::TryUnlock`: empty `KeyResRef` → false; BG2 loop over
+  party members' inventories (`HasItemCore`); **BG2 calls it with
+  `removeKey = false` → the key is never consumed**, and no path clears
+  `CONT_LOCKED` — a key-unlocked container stays locked to bashes/picks
+  (law, not bug). No holder → `false` → caller shows `ContLocked`
+  (`FT_MISC`) and aborts.
+- Unlocked: `Trapped ? TRIGGER_OPENED (0x52) : TRIGGER_HARMLESS_OPENED
+  (0x9d)` (`Scriptable.h:173–174`), then `TriggerTrap(0, globalID)`, then
+  `SetCurrentContainer` (trade window).
+
+## Pickpocket — `Actions.cpp:4647–4790` (Pickpockets action)
+
+- `turnHostile = HasFeature(STEAL_IS_ATTACK)` — **true for BG2**
+  (`globals.h:88`); `reportFailure = HasFeedback(FT_MISC)` (computed once).
+- `IE_EA > 200` aborts **before any roll**: `PickpocketEvil`
+  (gated `reportFailure`).
+- `RandomNumValue = Roll(1, 0, 0)` (one 32-bit roll) per attempt;
+  `if ((RandomNumValue & 3) || victim.gold <= 0) slot =
+  FindStealableItem(victim)`. `FindStealableItem`
+  (`Inventory.cpp:2094–2118`, `#define ITM_STEALING 0x442`): start
+  `Roll(1, slotcnt, -1)`, direction `start&1 ? 1 : -1`, skip empty /
+  non-container slots / equipped+shield slots / items whose
+  `(flags & 0x442) != IE_INV_ITEM_MOVABLE (0x400)`.
+- BG2 skill: `tgt = victim.GetStat(IE_PICKPOCKET)`; `tgt != 255` →
+  `skill = own - tgt + LuckyRoll(1, 100, 0, LR_CRITICAL)`, else `skill = 0`
+  (victim unarmed in stealing). Fail iff `skill < 50` — DC constant:
+  `SLTSTEAL.2DA` absent from the demo install.
+- Fail: `PickpocketFail` (gated `reportFailure`), BG2 →
+  `victim->AttackedBy(ours)` (victim turns hostile, **no trigger**; EE-only
+  `TRIGGER_PICKPOCKETFAILED 0x5d` not taken).
+- Success: steal `item` at slot; **gold quirk** — the gold branch is gated
+  `if (ret == MIC::NoItem)` (`:4752`) and `ret` stays `NoItem` after a
+  successful item steal, so gold **always** rolls afterwards:
+  `money = (RandomNumValue % victim.gold) + 1`; `!money` →
+  `PickpocketNone` (gated) and **return — no `PickedPocket` verbal, no XP —
+  even after stealing an item from a goldless victim** (`:4757–4764`).
+  Else `victim.gold -= money`, stolen amount reported.
+- Then (only if gold rolled): `PickpocketDone` (gated `reportFailure`,
+  live `FT_MISC`), verbal `PickedPocket` ungated `DS_CONSOLE`, XP
+  `GetXPBonus(SX_PICKPOCKET, level)` shared. **Demo: XPBONUS.2DA has no
+  PICKPOCKET row → 0 XP.** `MIC::Full && InParty` →
+  `PickpocketInventoryFull` (unreachable: our port has no PC inventory,
+  deviation).
+
+## XP + tables
+
+- `XP_*` enum (`Scriptable.h:98–101`): `SX_PICKLOCK=0 SX_DISARM=1
+  SX_LEARNSPELL=2 SX_PICKPOCKET=3`.
+- `GetXPBonus` (`GameData.cpp:1019–1037`): level clamped to table width;
+  row absent (demo PICKPOCKET) → 0.
+- `ShareXP` (`Game.cpp:1228–1248`): divide → `xp/party`, `<1 → 0`.
+- Demo XPBONUS.2DA: 3 rows; PICK_LOCK L1=250 (L6–10=400, L11–15=950,
+  L16–30=1550); DISARM_TRAP L1=**1000**; LEARN_SPELL unused here.
+- `STRINGS.2DA` is POSITIONAL by `HCStrings` index (`DisplayMessage.cpp:45–75,
+  113–121`, enum in `includes/strrefs.h`: DoorLocked 2, ContLocked 4,
+  NotPickable 67/68, LockpickDone 71, LockpickFailed 72, PickpocketDone 79,
+  None 80, Fail 81, Evil 82, DisarmDone 86, DisarmFail 87, BashDone 88,
+  Fail 89, ContBashDone 90, Fail 91, InventoryFull 110,
+  PickpocketInventoryFull 185, TrapFound 189). Demo map: 15874/16517/16518/
+  10072/55369/10069/10068/16520/1608/9916/9914/61794/32879/16519.
+
+## Equip-slot layout (FindStealableItem skip set)
+
+`SLOTTYPE.2DA` demo header `SLOTTYPE,ID,RESREF,TOOLTIP,EFFECT,FLAGS,SAVEORDER`
+— **EFFECT is column 4** (the round-31 sketch said 6; real-disc test caught
+it). GemRB `SLOT_EFFECT_FIST=2 LEFT=6 MELEE=4` (`Interface.h:222/226`),
+`IE_INV_ITEM_STEALABLE` skip uses slot `FLAGS` bit 1. BG2 demo layout:
+fist slot 10, left/shield 9, melee base 38; `GetEquippedSlot()` =
+`IW_NO_EQUIPPED (1000, Inventory.h:62)` in the slot → fist.
+
+## Host seam
+
+- Model stats: `actor.thieving = {lockpicking, traps, pickpocket, luck}`
+  (explicit — the legacy ×10 CRE skill bytes are **not** read, see
+  cre-format spec). `packages/sim/src/interaction.js` menu gating reads
+  `actor.thieving` (falls back to a host-attached `cre.skills`).
+- Synthetic web PC: thieving 18/15/18/0, STR 18/00, level 1, gold 0
+  (logged synthetic, like its HP).
+- `findSlot` seam: victim `cre.itemSlots` (0xffff empty) + `cre.items` +
+  SLOTTYPE layout. CRE record flags stand in for ITM header flags until the
+  inventory UI round lands real ITM parsing.
+- Deviations: no audio (sounds are events), no PC inventory (stolen items
+  are events; gold pays into `pc.gold`), `GroundContainer` is not a
+  `Scriptable` so trigger lists are recorded, not consumed, and hostility
+  tables (`AttackedBy`) are logged until the combat round.

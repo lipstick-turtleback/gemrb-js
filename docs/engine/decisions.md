@@ -6,6 +6,54 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — thieving port: model returns law data, host projects; feedback + seam deviations
+
+Task: port lockpick/bash/detect/disarm/pickpocket (`packages/sim/src/thieving.js`) and wire the right-click menu so the actions actually run.
+
+Decisions (deviations from GemRB as shipped):
+
+- **Model returns plain data, no subsystem calls.** `GroundContainer` is not a
+  `Scriptable`, and there is no audio/target-mode subsystem in the model, so every
+  law function returns `{ok, triggers, events}` — `display`/`sound`/`xp`/`attacked`/
+  `verbal`/`steal-item`/`steal-gold`/`autopause`/`ui` events that the host consumes
+  in `apps/web/main.js` `consumeThieving`. Triggers are recorded, not delivered: no
+  container script exists to receive them. Same model/view split as the `overHead`
+  mirror (AGENTS.md rule 5).
+- **`Game.feedbackLevel` default 0, host raises it to `FT_ACTIONS|FT_MISC`.**
+  The engine gate is `HasFeedback(type) { return FeedbackLevel & type; }`
+  (`Interface.cpp:3040–3042`), `FeedbackLevel` defaults to 0 (`Interface.h:697`)
+  and is set only from the GUI "Effect Text Level" option (`Actor.cpp:1571–1576`);
+  `DisplayMsgAtLocation` early-returns without it (`DisplayMessage.cpp:374–387`).
+  Keeping the engine default would have made every thieving message invisible with
+  no GUI options UI — the host bumps it, the model stays faithful, and the gate is
+  real (`Game.hasFeedback()`) so `PickpocketDone`'s live re-read (`Actions.cpp:4776`)
+  behaves.
+- **The laws' own quirks are ported verbatim, not "fixed".** BG2 never consumes
+  the key and never clears `CONT_LOCKED` on key unlock (`Highlightable.cpp:81–110`
+  with `removeKey=false`; `Container.cpp:168–172`). Pickpocket's gold branch is
+  gated `if (ret == MIC::NoItem)` (`Actions.cpp:4752`) and `ret` stays `NoItem`
+  after a successful item steal, so gold always rolls — and a zero `money` (goldless
+  victim) returns early with `PickpocketNone`, skipping the verbal and XP **even
+  when an item was just stolen** (`:4757–4764`). BG2 pickpocket failure makes the
+  victim hostile via `AttackedBy` with **no trigger** (`:4730`; the 0x5d trigger is
+  EE-only). All three are laws in the code, all three are tested.
+- **Skills are a host seam.** `actor.thieving = {lockpicking, traps, pickpocket,
+  luck}` replaces reading the legacy ×10 CRE skill bytes; `interaction.js` gating
+  prefers the seam, falling back to `cre.skills` for hosts that attach one.
+  Stats/level/gold read `actor.X ?? actor.cre?.X ?? 0` (cre fields land at area
+  boot, host-set model fields win).
+- **Real-disc facts corrected the round-31 dig**: `SLOTTYPE.2DA` EFFECT is column 4
+  (not 6) — BG2 fist slot 10, left 9, melee base 38; demo XPBONUS has no PICKPOCKET
+  row (steal XP = 0 in BG2 demo), DISARM_TRAP L1 = 1000. STRMOD/STRMODEX load
+  through the ported `ReadAbilityTable` (`Interface.cpp:138–164`) column-major,
+  including its row-0-"fix" quirk (unreachable on real tables, tested anyway).
+
+Authority: law bodies verified line-by-line against `_blobs_/gemrb-master`
+(`core/Scriptable/Highlightable.cpp`, `core/Scriptable/Container.cpp`,
+`core/GameScript/Actions.cpp`, `core/Interface.{h,cpp}`, `core/Inventory.cpp`,
+`core/Game.cpp`, `core/GameData.cpp`) and tables from the BG2 demo disc
+(`GRB_TEST_DATA=1` tests). Full behavior detail: [`specs/thieving.md`](specs/thieving.md).
+
 ## 2026-11-08 — area-entry placement law (no more random PC spawn) + failure logs carry area context
 
 Task: user reported the PC landing "randomly in the middle" on area load, plus "make sure all failed resolvers are actually logged! and visible in debug console!" with area names in reports.

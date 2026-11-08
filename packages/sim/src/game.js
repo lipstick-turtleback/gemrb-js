@@ -49,6 +49,15 @@ export class Game extends Scriptable {
 		this.combatCounter = 0;
 		this.partyAttack = false;
 		this.lastHour = 0;
+		/**
+		 * GemRB Interface::FeedbackLevel (Interface.h:697) — engine default
+		 * 0, so a headless world suppresses every DisplayMsgAtLocation
+		 * message (DisplayMessage.cpp:374–387 `if (!HasFeedback(type))
+		 * return;`). GemRB exposes it as the "Effect Text Level" GUI option
+		 * (Actor.cpp:1571–1576); hosts raise it (the web host sets
+		 * FT_ACTIONS|FT_MISC — documented deviation, docs/engine/decisions.md).
+		 */
+		this.feedbackLevel = 0;
 		/** Opcode handlers shared by every Scriptable here; built from the
 		 * game's TRIGGER.ids/ACTION.ids by the host (buildScriptRegistry). */
 		this.scriptRegistry = scriptRegistry;
@@ -89,6 +98,11 @@ export class Game extends Scriptable {
 	/** GlobalIDs are assigned in creation/load order (stagger-phase pin). */
 	nextGlobalId() {
 		return this.#globalIdCounter++;
+	}
+
+	/** Interface::HasFeedback — `FeedbackLevel & type` (Interface.cpp:3040–3042). */
+	hasFeedback(type) {
+		return (this.feedbackLevel & type) !== 0;
 	}
 
 	/**

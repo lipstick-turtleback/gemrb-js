@@ -60,6 +60,50 @@ export const DS_CIRCLE = 512; // circular fade — overlay GUI, later
 export const DS_RESOLVED = 1024;
 export const DS_APPEND = 2048; // PST onscreen_dialog_append — never BG2
 
+// Trigger ids the thieving port emits (Scriptable.h:150–167). Containers are
+// not Scriptables in our model, so triggers ride as events on the law
+// results and the host feeds them to the area script (deviation documented
+// in thieving.js). Values verbatim; trigger_entered collides with
+// trigger_gender (0x4c) — same int, different receiver, as in GemRB.
+export const TRIGGER_ENTERED = 0x4c; // Scriptable.h:152 trigger_entered
+export const TRIGGER_OPENED = 0x52; // Scriptable.h:154
+export const TRIGGER_CLOSED = 0x53; // Scriptable.h:155
+export const TRIGGER_DETECTED = 0x54; // Scriptable.h:156
+export const TRIGGER_RESET = 0x55; // Scriptable.h:157
+export const TRIGGER_DISARMED = 0x56; // Scriptable.h:158
+export const TRIGGER_UNLOCKED = 0x57; // Scriptable.h:159
+export const TRIGGER_PICKPOCKET_FAILED = 0x5d; // Scriptable.h:162 trigger_pickpocketfailed
+export const TRIGGER_DISARM_FAILED = 0x5f; // Scriptable.h:164 trigger_disarmfailed
+export const TRIGGER_PICKLOCK_FAILED = 0x60; // Scriptable.h:165 trigger_picklockfailed
+export const TRIGGER_TRAP_TRIGGERED = 0x87; // Scriptable.h:167 (bg2)
+
+// XP bonus rows of XPBONUS.2DA, positional (Scriptable.h:98–101).
+// XP_PICKPOCKET is a gemrb extension — absent from the BG2 demo table, which
+// is exactly why pickpocket XP resolves to 0 there (GameData.cpp:1019–1037).
+export const XP_LOCKPICK = 0;
+export const XP_DISARM = 1;
+export const XP_LEARNSPELL = 2;
+export const XP_PICKPOCKET = 3;
+
+/** Good-vs-evil cutoff: EA above this blocks pickpocketing (ie_stats.h:37, used Actions.cpp:4679). */
+export const EA_EVILCUTOFF = 200;
+
+// Feedback channels (Interface.h:243–252). `HasFeedback(type) =
+// FeedbackLevel & type` (Interface.cpp:3040–3042); FeedbackLevel defaults to
+// 0 (Interface.h:697) so a headless engine suppresses every
+// DisplayMsgAtLocation message — GemRB exposes "Effect Text Level" as a GUI
+// option (Actor.cpp:1571–1575). We mirror the engine default on the world
+// (`world.feedbackLevel`) and let the host raise it; deviation: the web host
+// turns on FT_ACTIONS|FT_MISC so thieving feedback reaches the log.
+export const FT_TOHIT = 1; // Interface.h:244
+export const FT_COMBAT = 2; // Interface.h:245
+export const FT_ACTIONS = 4; // Interface.h:246
+export const FT_STATES = 8; // Interface.h:247
+export const FT_SELECTION = 16; // Interface.h:248
+export const FT_MISC = 32; // Interface.h:249
+export const FT_CASTING = 64; // Interface.h:250
+export const FT_ANY = 0xffff; // Interface.h:252
+
 /** Scriptable types (Scriptable.h ST_*). */
 export const TYPE = Object.freeze({
 	NONE: 0,

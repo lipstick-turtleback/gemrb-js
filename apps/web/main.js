@@ -18,6 +18,7 @@ import {
 	LOG_LEVEL,
 	mainLogger,
 	PATH_MAP_FLAGS,
+	parse2da,
 	parseBam,
 	parseLogLevel,
 	parseTlk,
@@ -37,17 +38,27 @@ import {
 	createRng,
 	DS_NONAME,
 	defaultActionFor,
+	equippedSlots,
+	FT_ACTIONS,
+	FT_MISC,
+	findStealableItem,
 	Game,
 	hoverTarget,
 	INTERACT_RANGE_PX,
 	inInteractRange,
 	Movable,
+	openContainer,
 	openDialog,
+	pickpocket,
+	prepareThievingTables,
 	resolveEntrancePlacement,
 	Scriptable,
 	Searchmap,
 	snapToWalkable,
 	TYPE,
+	tryBashLock,
+	tryDisarm,
+	tryPickLock,
 } from "@grb/sim";
 import { creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import {
@@ -573,10 +584,32 @@ async function startSim(enterVia) {
 		game.scheduler.getText("ACTION", TYPE_BY_EXT.ids).catch(() => ""),
 		game.scheduler.getText("OBJECT", TYPE_BY_EXT.ids).catch(() => ""),
 	]);
+	// Thieving tables, loaded once per area boot (GemRB loads them lazily in
+	// Core::Bootstrap — Interface.cpp:138–164 ability tables,
+	// DisplayMessage.cpp:45–75 STRINGS.2DA, Inventory SLOTTYPE). Missing
+	// tables degrade gracefully inside prepareThievingTables.
+	const twoDa = (n) =>
+		game.scheduler
+			.getBytes(n, TYPE_BY_EXT["2da"])
+			.then((b) => parse2da(new TextDecoder().decode(b), n))
+			.catch(() => null);
+	const [strmod, strmodex, xpbonus, strings2da, slottype] = await Promise.all([
+		twoDa("STRMOD"),
+		twoDa("STRMODEX"),
+		twoDa("XPBONUS"),
+		twoDa("STRINGS"),
+		twoDa("SLOTTYPE"),
+	]);
 	const g = new Game({
 		rng: createRng(SIM_SEED),
 		scriptRegistry: buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsText }),
 	});
+	// FeedbackLevel (Interface.h:697) defaults to 0 — engine-faithful
+	// silence. DOCUMENTED DEVIATION: this host raises it to
+	// FT_ACTIONS|FT_MISC so thieving feedback (lockpicked/bashed/pickpocket
+	// lines, DisplayMsgAtLocation FT_MISC/FT_ANY) reaches the log;
+	// docs/engine/decisions.md carries the entry.
+	g.feedbackLevel = FT_ACTIONS | FT_MISC;
 	// Dialog/journal text resolves through game.tlk (dialog.js resolveText);
 	// the TLK is loaded from the install root above, outside the KEY, so the
 	// host injects it — same adapter pattern as the scheduler.
@@ -636,6 +669,17 @@ async function startSim(enterVia) {
 	pc.ac = 10;
 	pc.thac0 = 20;
 	pc.numAttacks = 1;
+	// SYNTHETIC stats (same note as HP above): thieving skills per the
+	// thievingOf seam (packages/sim/src/thieving.js — explicit model stats,
+	// never the legacy ×10 CRE bytes); a thief-ish demo PC so lockpick /
+	// bash / disarm / steal are exercisable. strength feeds the bash bonus
+	// (strengthBonus column 2, Interface.cpp:3955–3970); level feeds XP
+	// tables (XPBONUS.2DA); gold is the party pool our steal events pay into.
+	pc.thieving = { lockpicking: 18, traps: 15, pickpocket: 18, luck: 0 };
+	pc.strength = 18;
+	pc.strengthExtra = 0;
+	pc.level = 1;
+	pc.gold = 0;
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
@@ -651,7 +695,21 @@ async function startSim(enterVia) {
 			? "run"
 			: "display"; // animate, but no scripts/movement (BG2 off-screen idle)
 	};
-	sim = { game: g, map, pc, booted, raf: 0, last: 0, acc: 0, face: 0, paused: false };
+	sim = {
+		game: g,
+		map,
+		pc,
+		booted,
+		// Thieving law tables (packages/sim/src/thieving.js): STRMOD/STRMODEX
+		// bash bonuses, XPBONUS shares, STRINGS.2DA HC→game-strref resolver,
+		// SLOTTYPE equip layout (steal-slot search).
+		thieving: prepareThievingTables({ strmod, strmodex, xpbonus, strings: strings2da, slottype }),
+		raf: 0,
+		last: 0,
+		acc: 0,
+		face: 0,
+		paused: false,
+	};
 	attachActorSprites(map.actors); // async; dots keep showing until frames land
 	// Script DisplayString() messages route by their DS_* flags (the
 	// displayStringCore port of GSUtils.cpp:468–521 passes them verbatim):
@@ -1310,21 +1368,163 @@ function executeAction(target, actionId) {
 		void startTalk();
 		return;
 	}
+	// Thieving law executes in the sim model (packages/sim/src/thieving.js,
+	// the port of Highlightable/Container + Actions.cpp TryPickLock :171–213,
+	// TryBashLock :134–167, TryDisarm :270–316, Pickpockets :4647–4790,
+	// UseContainer :5820–5862). The host supplies the seam objects (tables,
+	// RNG, strings resolver, steal-slot search) and projects the result
+	// events; triggers are recorded, see consumeThieving (deviation).
+	const c = target.container;
+	const tctx = {
+		actor: sim.pc,
+		rng: sim.game.rng,
+		tables: sim.thieving.tables,
+		strings: sim.thieving.strings,
+		feedback: sim.game.feedbackLevel,
+		partySize: sim.game.party.length || 1,
+	};
 	if (actionId === "open") {
-		// GemRB OpenContainer pops the container's inventory window
-		// (GameControl.cpp:2040); the trade window is unported. Record the
-		// engine-side open state (GroundContainer.opened is our addition)
-		// and report the contents count without transferring items.
-		const c = target.container;
-		c.opened = true;
-		mainLogger.message("UI", "container opened: {} ({} item(s))", c.name || "?", c.items.length);
-		status(`opened ${c.name || "container"} · ${c.items.length} item(s) · trade UI not ported`);
+		// GemRB UseContainer tail (Actions.cpp:5820–5862): TryUnlock first —
+		// no key → ContLocked (FT_MISC) and stop; otherwise the container's
+		// script gets TRIGGER_OPENED (trapped) or TRIGGER_HARMLESS_OPENED
+		// (0x9d), then TriggerTrap runs. openContainer models the law.
+		const r = openContainer(c, tctx);
+		consumeThieving(r);
+		if (r.ok) {
+			c.opened = true; // our addition: open state for the view
+			status(`opened ${c.name || "container"} · ${c.items.length} item(s) · trade UI not ported`);
+		} else {
+			status(`locked: ${c.name || "container"} (lock difficulty ${c.lockDifficulty})`);
+		}
 		return;
 	}
-	// lockpick / bash / disarm / steal roll inside GameScript actions
-	// (TryPickLock, TryBashLock, StealToInventory — sltsteal.2da DCs, d20
-	// rolls), unported. Refuse honestly instead of faking success.
+	if (actionId === "lockpick") {
+		const r = tryPickLock(c, tctx);
+		consumeThieving(r);
+		status(
+			r.ok
+				? `picked · ${c.name || "container"} unlocked`
+				: `picked failed (difficulty ${c.lockDifficulty})`,
+		);
+		return;
+	}
+	if (actionId === "disarm") {
+		const r = tryDisarm(c, tctx);
+		consumeThieving(r);
+		status(r.ok ? `disarmed · trap gone` : `disarm failed · trap sprang (if any)`);
+		return;
+	}
+	if (actionId === "bash") {
+		const r = tryBashLock(c, tctx);
+		consumeThieving(r);
+		status(
+			r.ok
+				? `bashed open · ${c.name || "container"}`
+				: `bash failed (difficulty ${c.lockDifficulty})`,
+		);
+		return;
+	}
+	if (actionId === "steal") {
+		const r = pickpocket({ sender: sim.pc, victim: target.actor, ...tctx, findSlot: stealSlot });
+		consumeThieving(r);
+		status(
+			r.ok
+				? `stole ${r.gold > 0 ? `${r.gold} gold` : "an item"}`
+				: r.reason === "evil"
+					? "cannot steal from that"
+					: r.reason === "nothing"
+						? "nothing worth stealing"
+						: r.noticed
+							? `spotted! ${target.actor.name ?? "victim"}`
+							: "nothing stolen",
+		);
+		return;
+	}
 	status(`${actionId}: mechanics not ported`);
+}
+
+/**
+ * FindStealableItem seam (Actions.cpp:4692) over the victim's CRE inventory:
+ * itemSlots 38→item indices (0xffff empty) + equip slots from the SLOTTYPE
+ * layout. CRE record flags stand in for ITM header flags (deviation — real
+ * ITM flags land with the inventory UI round).
+ */
+function stealSlot(victim) {
+	const layout = sim.thieving.slot;
+	const cre = victim?.cre;
+	if (!layout || !cre) return -1;
+	const slotCount = 39; // BG2 SLOT_MAX
+	const items = new Array(slotCount).fill(null);
+	const slots = cre.itemSlots ?? [];
+	for (let s = 0; s < slotCount; s++) {
+		const i = slots[s];
+		if (i !== undefined && i !== 0xffff && i >= 0 && i < (cre.items?.length ?? 0))
+			items[s] = cre.items[i];
+	}
+	const eq = equippedSlots(cre, layout);
+	return findStealableItem({
+		rng: sim.game.rng,
+		items,
+		slotFlags: layout.slotFlags,
+		slotCount,
+		equippedSlot: eq.equipped,
+		shieldSlot: eq.shield,
+	});
+}
+
+/**
+ * Consume thieving result events (sim returns plain data — ported model has
+ * no audio/target-mode subsystems, so sounds, verbal lines, autopause and
+ * UI resets are recorded, not executed). Display events reuse the engine
+ * message seam: the TLK resolves the strref and the message window paints
+ * it, exactly like a script DisplayString projection. Triggers are recorded
+ * only — GroundContainer is not a Scriptable, so no container script exists
+ * to receive them (documented deviation, docs/engine/specs/thieving.md).
+ */
+function consumeThieving(result) {
+	for (const ev of result.events ?? []) {
+		switch (ev.kind) {
+			case "display":
+				sim.game.onDisplayString?.({
+					owner: sim.pc,
+					strref: ev.strref,
+					text: null,
+					kind: "msg",
+					flags: ev.flags,
+				});
+				break;
+			case "xp":
+				sim.game.log.push(`xp +${ev.individual} (share of ${ev.xp})`);
+				status(`+${ev.individual} XP (shared ${ev.xp})`);
+				break;
+			case "steal-gold":
+				sim.pc.gold += ev.amount; // party pool (Game::GoldTotal analogue)
+				sim.game.log.push(`steal: ${ev.amount} gold`);
+				break;
+			case "steal-item":
+				sim.game.log.push(
+					`steal: ${ev.item?.resRef ?? "?"} (slot ${ev.slot}) — no PC inventory yet`,
+				);
+				break;
+			case "attacked":
+				// BG2 Actions.cpp:4730–4736 AttackedBy: victim turns hostile on
+				// the thief. The demo HUD already treats every non-party actor
+				// as hostile, so this is recorded; hostility tables land with
+				// the combat round.
+				sim.game.log.push(`attacked: victim turns hostile on the thief`);
+				break;
+			default:
+				// sound / verbal / autopause / ui — recorded only (no subsystem)
+				sim.game.log.push(
+					`thieving ${ev.kind}${ev.name ? ` ${ev.name}` : ""}${ev.id ? ` ${ev.id}` : ""}`,
+				);
+		}
+	}
+	for (const t of result.triggers ?? []) {
+		sim.game.log.push(
+			`trigger 0x${t.id.toString(16)} param ${t.param} (no container script listener yet)`,
+		);
+	}
 }
 
 /**
