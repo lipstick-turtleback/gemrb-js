@@ -159,6 +159,12 @@ el("harness").addEventListener("click", () => {
 	window.open(`./anim-harness.html${q ? `?${q}` : ""}`, "_blank");
 });
 
+// #scripts: same for the compiled-script (BCS) inspection page.
+el("scripts").addEventListener("click", () => {
+	const q = new URLSearchParams(location.search).toString();
+	window.open(`./scripts-harness.html${q ? `?${q}` : ""}`, "_blank");
+});
+
 function status(msg, isError = false) {
 	statusEl.textContent = msg;
 	statusEl.classList.toggle("error", isError);

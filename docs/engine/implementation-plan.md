@@ -173,6 +173,16 @@ ported). Unit (`apps/web/creature-info.test.js`) + e2e (hover→`i`→rows,
 live pos update via engine nudge, Esc/right-click/shift-click) cover the
 get→parse→store→show→update chain. See [`decisions.md`](./decisions.md).
 
+Landed (round 26): the **script harness** — `apps/web/scripts-harness.html`
+(header **scripts…** button): per-area decoder of every compiled BCS the area
+references (area script, ARE actor overrides, all five CRE script slots),
+rendering each response block's IF/THEN with trigger/action ids resolved
+through `TRIGGER.ids`/`ACTION.ids` (rawId first — the ids tables bake the
+`0x4000` condition flag into values; see [`decisions.md`](./decisions.md)),
+unknown ids highlighted and tallied with occurrence counts. First measured
+scripting coverage: AR0601 = 7 scripts, 23 blocks, 55/55 triggers + 52/52
+actions resolved. e2e: `e2e/scripts-harness.spec.js`.
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

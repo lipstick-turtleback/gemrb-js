@@ -6,6 +6,51 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-08 — Script harness page, and the 0x4000 law inside TRIGGER.ids
+
+User request: "maybe we need several more debug/test pages in web to actually
+make it much easier to test different creatures palettes animations script
+dialogs etc". This round lands the **script harness**
+(`apps/web/scripts-harness.html|js`, header **scripts…** button): pick an
+area, it decodes every compiled BCS the area references — area script, ARE
+actor overrides, CRE script slots — and prints each IF/THEN block with every
+trigger/action id resolved through `TRIGGER.ids`/`ACTION.ids`, unresolved ids
+highlighted and tallied per area. (Dialog browsing is next.) Pure host tool;
+law 5 — it reads engine data, decides nothing.
+
+Two law/finding diggings came out of first use:
+
+- **TRIGGER.ids bakes the condition flag into its values.** The demo's
+  `TRIGGER.ids` lists condition triggers with the `0x4000` TF_CONDITION bit
+  _in the stored id_ (`0x400A Alignment`, `0x400B Allegiance`, …), while the
+  compiled BCS masks it off into `isCondition` and keeps `id & 0x3fff`
+  (`ParseBCS.cpp:127`, mirrored in `packages/core/src/formats/bcs.js`). So
+  id→symbol display must resolve `rawId` first, falling back to the masked
+  `id` — resolving the masked id alone leaves most conditions "unknown".
+  (This is display-side only; the evaluator table is keyed masked, as GemRB's
+  is.)
+- **`"NONE"` is not a script.** `Scriptable::SetScript`
+  (`Scriptable.cpp:120–136`): "NONE is an 'invalid' script name, seldom used
+  to reset the slot" — never loaded (outside `UseAsLibrary`). `area-boot`'s
+  `NO_SCRIPT` set already applies the law; the harness's first draft missed
+  it and produced a bogus decode error for resref `None`.
+
+Measured coverage (first scripted-area census): **AR0601 — 7 scripts
+(9 actors), 23 response blocks, 55/55 trigger occurrences and 52/52 action
+occurrences resolved** against the demo's ids tables; i.e. this area needs no
+unported opcode. The harness's summary line makes that measurable for every
+area, which is exactly the question the script-runner port needs answered
+next.
+
+Incidental fix (caught by e2e): the viewer's header `#status` used to wrap
+the toolbar to a third row when its text grew (e.g. `· PAUSED`), resizing
+`#view` under mouse coordinates captured earlier — a stale-bbox right-click
+in the creature-inspector test started landing on the header once the new
+**scripts…** button narrowed row 2. `#status` now owns its header row
+(`flex-basis: 100%`), so toolbar height is constant regardless of status
+length. (Lesson: with `flex-wrap: wrap`, `min-width: 0` alone cannot stop an
+item moving to the next line — line breaking happens before shrinking.)
+
 ---
 
 ## 2026-11-08 — Creature inspector: attach the parsed CRE as a diagnostic projection

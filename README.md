@@ -41,6 +41,7 @@ specification. This README tracks what is actually built.
 | M2        | Avatar law: vendored GemRB `unhardcoded/` tables, `avatars.2da` lookup + stance suffix laws for body art                                           | done        |
 | M2        | Paperdoll palettes: `USE_PALETTE=0` bodies rebuilt from CRE colors via `mpalette.bmp` (no more rainbow humanoids)                                  | done        |
 | M2        | Creature inspector: `i`/shift-click/right-click `#inspect` window — parsed CRE + live sim state (APR law, IDS names, inventory, scripts, FX queue) | done        |
+| M2        | Script harness: `scripts…` page — decodes every BCS an area references, resolves TRIGGER/ACTION ids, tallies unresolved                            | done        |
 | —         | Saves/loads, containers/inventory                                                                                                                  | not started |
 
 Recent (M5): the Preact overlay layer landed — message/log window, journal
@@ -91,7 +92,12 @@ proves every block × orientation decodes real art. Hover a creature and press
 draggable window with the full parsed CRE (stats, saves, APR in GemRB's
 `N/2` display, IDS-resolved class/race, items with equipped markers, scripts)
 plus live sim state refreshed while open — one place to verify the
-get→parse→store→show→update chain for every creature field. The full law is in
+get→parse→store→show→update chain for every creature field. The header's
+**scripts…** button opens the **script harness**: pick an area and it decodes
+every compiled BCS that area references (area script, ARE actor overrides,
+CRE script slots), showing each IF/THEN block with every trigger/action id
+resolved through `TRIGGER.ids`/`ACTION.ids` and tallying the unresolved ones —
+the script-runner port's coverage report per area. The full law is in
 [`docs/engine/specs/actor-animations.md`](docs/engine/specs/actor-animations.md).
 
 See [`docs/engine/decisions.md`](docs/engine/decisions.md) for the dated log

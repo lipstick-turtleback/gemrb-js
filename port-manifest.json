@@ -126,6 +126,13 @@
 			"status": "ported",
 			"tests": ["apps/web/creature-info.test.js", "e2e/viewer.spec.js (creature inspector)"],
 			"notes": "i/shift-click/right-click; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push; right-click no longer orders (deviation: run-toggle not ported)"
+		},
+		{
+			"source": "core/Scriptable/Scriptable.cpp:120–136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) — the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
+			"target": "apps/web/scripts-harness.js + apps/web/scripts-harness.html + header #scripts button",
+			"status": "ported",
+			"tests": ["e2e/scripts-harness.spec.js"],
+			"notes": "decodes every BCS an area references (area script, ARE actor overrides, CRE script slots); TRIGGER.ids/ACTION.ids resolution tries rawId then masked id (ids tables bake 0x4000 into condition values); unresolved ids tallied per area with counts"
 		}
 	]
 }

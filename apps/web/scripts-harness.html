@@ -1,0 +1,118 @@
+<!doctype html>
+<!--
+	Script harness (apps/web/scripts-harness.js): decodes every compiled BCS
+	referenced by an area (area script, ARE actor overrides, CRE script slots)
+	and prints its response blocks with every trigger/action id resolved
+	through TRIGGER.ids / ACTION.ids — a table of what the BCS interpreter
+	must eventually implement, with unknown ids highlighted. View-side dev
+	tool only (AGENTS.md rule 5): it reads and renders, decides nothing.
+	Open with ?game=/game&area=AR0601 (dev server); e2e/scripts-harness.spec.js.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>grb-js — script harness</title>
+		<style>
+			:root {
+				color-scheme: dark;
+				font-family: ui-monospace, "SF Mono", Menlo, monospace;
+			}
+			body {
+				margin: 0;
+				background: #101014;
+				color: #d8d8dc;
+				font-size: 13px;
+			}
+			header {
+				display: flex;
+				gap: 10px;
+				align-items: center;
+				padding: 8px 12px;
+				background: #18181e;
+				border-bottom: 1px solid #2c2c34;
+				position: sticky;
+				top: 0;
+				z-index: 2;
+			}
+			select,
+			button {
+				font: inherit;
+				background: #22222a;
+				color: inherit;
+				border: 1px solid #3a3a44;
+				padding: 4px 8px;
+			}
+			#status {
+				color: #8fb0ff;
+			}
+			main {
+				padding: 10px 12px 40px;
+			}
+			#summary {
+				white-space: pre-wrap;
+				background: #14141a;
+				border: 1px solid #2c2c34;
+				padding: 8px 10px;
+				margin-bottom: 10px;
+		 }
+			table {
+				border-collapse: collapse;
+				margin: 4px 0 8px;
+			}
+			td,
+			th {
+				border: 1px solid #2c2c34;
+				padding: 2px 8px;
+				text-align: left;
+			}
+			th {
+				color: #9a9aa5;
+				font-weight: normal;
+				text-transform: uppercase;
+				font-size: 11px;
+			}
+			details {
+				margin: 2px 0;
+			}
+			summary {
+				cursor: pointer;
+			}
+			.if {
+				color: #7ec87e;
+			}
+			.then {
+				color: #c8a04e;
+			}
+			.unk {
+				background: #4a1d24;
+				color: #ff9d9d;
+			}
+			.dim {
+				color: #6a6a74;
+			}
+			.err {
+				color: #ff9d9d;
+			}
+			.script-title {
+				color: #8fb0ff;
+			}
+			.params {
+				color: #b8a8d8;
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<strong>grb-js — script harness</strong>
+			<select id="areas"></select>
+			<button id="rescan" type="button">rescan</button>
+			<span id="status">booting…</span>
+			<a href="index.html" style="margin-left: auto; color: #8fb0ff">viewer</a>
+		</header>
+		<main>
+			<div id="summary"></div>
+			<div id="out"></div>
+		</main>
+		<script type="module" src="dist/scripts-harness.js"></script>
+	</body>
+</html>

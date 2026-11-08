@@ -24,7 +24,11 @@ const GAME = process.env.GRB_DEV_GAME ? resolve(process.env.GRB_DEV_GAME) : null
 const sseClients = new Set();
 
 const ctx = await esbuild.context({
-	entryPoints: [join(WEB, "main.js"), join(WEB, "anim-harness.js")],
+	entryPoints: [
+		join(WEB, "main.js"),
+		join(WEB, "anim-harness.js"),
+		join(WEB, "scripts-harness.js"),
+	],
 	bundle: true,
 	format: "esm",
 	sourcemap: true,
