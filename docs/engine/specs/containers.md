@@ -80,8 +80,24 @@ BG2 census: `randitem.2da` GOLD→`MISC07`; RND→`5`; RNDTRE→`RNDTREAS` etc. 
 
 ## 6. Deferred edges
 
-Trap rolls (`DetectTraps`/`RemoveTraps` — `slttrap.2da` DCs), `TryPickLock`/`TryBashLock`
-d20+skill rolls, `CONT_RESET` scripting, door item lists, `MergePiles`/`AddItemToLocation`,
+Trap rolls (`DetectTraps`/`RemoveTraps` — `slttrap.2da` DCs), `TryPickLock` (`Container::TryPickLock` `Container.cpp:133–138`, `Highlightable::TryPickLock` :171), `CONT_RESET` scripting, door item lists, `MergePiles`/`AddItemToLocation`,
 item pickup sounds, `SanitizeCharges`/`SanitizeItem`, `ResolveExpiry`, container area-scripts,
 ground-icon BAM drawing (cap 3 — `MAX_GROUND_ICON_DRAWN`, `Scriptable.h:27`; frame (0,0)
 `Container.cpp:128 GetBAMSprite(itm->GroundIcon, 0, 0)`).
+
+## 7. Lock bashing — `TryBashLock` (round 69, landed)
+
+`tryBashLock(container, {actor, rng, tables, feedback, strings})`
+(`sim/thieving.js`) = `Container::TryBashLock` (`Container.cpp:140–145`) over
+`Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch):
+STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`specs/stat-mods.md`),
+`LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
+LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, XPCHANGE),
+nothing else; success → `TRIGGER_UNLOCKED` (0x57) queued **on the container**
+(unqualified `AddTrigger` lands on `this`, `:160`), `CONT_LOCKED` cleared
+(`SetContainerLocked(false)`, `Container.cpp:83–88`), `ContBashDone` display,
+`ResetTargetMode()` via `{kind:"ui", action:"reset-target-mode"}` host seam.
+The shared body with the door variant (`tryBashDoor`,
+`specs/bcs-interpreter.md` §13) is `highlightableBash`. The UI path is
+unchanged: `interaction.js` still offers the bash menu entry, `apps/web`
+routes the returned display events through `game.onDisplayString`.

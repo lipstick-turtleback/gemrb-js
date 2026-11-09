@@ -143,6 +143,21 @@ export {
 export { displayStringCore, isRealStrRef } from "./display.js";
 export { convertDamageType, DAMAGE_TYPE, ensureDmgInfo, parseDamageInfoTable } from "./dmginfo.js";
 export {
+	DOOR_BROKEN,
+	DOOR_CANTCLOSE,
+	DOOR_DETECTABLE,
+	DOOR_FOUND,
+	DOOR_KEY,
+	DOOR_LINKED,
+	DOOR_LOCKED,
+	DOOR_OPEN,
+	DOOR_RESET,
+	DOOR_SECRET,
+	DOOR_SLIDE,
+	DOOR_TRANSPARENT,
+	Door,
+} from "./doors.js";
+export {
 	delayType,
 	EffectQueue,
 	FX_RESULT,
@@ -316,6 +331,7 @@ export {
 	TRIGGER_HARMLESS_OPENED,
 	thievingOf,
 	triggerTrap,
+	tryBashDoor,
 	tryBashLock,
 	tryDisarm,
 	tryPickLock,

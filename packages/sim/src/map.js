@@ -59,7 +59,7 @@ export class AreaMap {
 		this.searchmapFlags = PATH_MAP_FLAGS;
 		/** @type {Scriptable[]} actors, in creation order (GlobalID order). */
 		this.actors = [];
-		/** @type {{ update?: (game: any) => void }[]} */
+		/** @type {import("./doors.js").Door[]} ARE doors, in record order (round 69). */
 		this.doors = [];
 		this.containers = [];
 		this.infoPoints = [];

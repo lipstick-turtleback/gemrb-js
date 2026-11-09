@@ -2077,3 +2077,102 @@ Tests: `pathfinder.test.js` — the wall scenario above (sight on/off), the
 goal-0 exact-cell exemption behind the wall, cell-mode rays (self-ray clear,
 target-cell SIDEWALL blocks, IMPASSABLE/ACTOR pass, DOOR_OPAQUE → SIDEWALL
 via the fixup blocks). Spec: `movement-pathfinding.md` §4/§7/§9.
+
+## 2026-11-09 — round 69: doors — ARE record, Door model, TryBashLock, BashDoor, AttackCore lock-mount
+
+The door family the round-58/65 deferred lists kept pointing at ("door/container
+family", "`TryBashLock`") landed as a minimal vertical slice: ARE door decode →
+`sim/doors.js` `Door` model → `tryBashDoor` → the `BashDoor` BCS action → the
+`AttackCore` door/container lock-bash limb. Dig census:
+
+- **ARE V1 door record, stride 0xC8 = 200 B** (`AREImporter::GetDoor`
+  `AREImporter.cpp:802–993`): longName 32 B @0 → `scriptName`, shortName
+  ResRef8 @32 → `SetName`, flags u32 @40, open/closed polygon vertex
+  first+count @44–52 into the SHARED vertex pool (world coords), opened/closed
+  BBox 4×i16 @56/@64 (second corner absolute), **impeded** first+count @72–82
+  (SearchmapPoint **cell indices**, not coords), hp/ac u16 @84/@86, open/close
+  sound ResRef @88/@96, cursor @104, trap quad @108–114 + launch i16×2 @116,
+  keyResRef @120, script @128, discoveryDifficulty @136, **lockRemoval u32 @140
+  ⇒ LockDifficulty** (`:990` — the record calls it "lock removal difficulty",
+  the model is `door->LockDifficulty`), toOpen[2] POINT @144/@148, openStrRef
+  @152 with the `0 → 0xffffffff` rewrite for non-library areas (`:986`),
+  linkedInfo 24 B @156, nameStrRef, dialog8. An **outdoor area forces
+  `flags |= DOOR_TRANSPARENT`** (`:846`, areaType bit 8). Demo census: AR0700
+  (outdoor, 75) ships 8 doors, all TRANSPARENT, all with `toOpen[0] ===
+  toOpen[1]`, `Door0708`/`DOOR0710` flags 578 (512|64 LINKED|2 LOCKED) lock 60;
+  the ar0100 fixture ships 1 ("Swirldoor").
+- **TYPE-table correction (a live bug this session exposed):** `Scriptable.h:
+  106–114` pins `ST_ACTOR 0, ST_PROXIMITY 1, ST_TRIGGER 2, ST_TRAVEL 3,
+  ST_DOOR 4, ST_CONTAINER 5, ST_AREA 6, ST_GLOBAL 7, ST_ANY 8` — our sim's
+  numeric `TYPE` literals were off; `TYPE` is now a frozen object with the
+  upstream values (`TYPE.DOOR` 4, `TYPE.CONTAINER` 5), and three test files'
+  numeric `type: 1` literals silently became `TYPE.ACTOR`/`TYPE.PROXIMITY`
+  and were fixed.
+- **Name-resolution case law:** `MakeVariable` (`ie_types.h:198–209`) copies
+  ≤ 32 bytes skipping whitespace and **preserves case** — the ARE longName
+  reaches `scriptName` as-is; `TileMap::GetDoor` (`TileMap.cpp:96–102`) and
+  `GetContainer` (`:162–168`) are case-**sensitive**. Our earlier belief
+  ("scriptName = uppercased longName") was wrong and is corrected in
+  `doors.js`/`containers.js` (whitespace-strip + 32-chars only). The sim's
+  `resolveObject`/`findScriptableByName` staying case-**insensitive** is a
+  documented host extension (BCS writers keep typing `Door0708` in any case).
+- **Door::Pos** is the center of the **current state polygon's** outline bbox
+  (`Door.cpp:70–74`); without a WED's open/closed polygon indices we stand in
+  the ARE `closedBBox` center for closed-starting doors (documented stand-in).
+- **Door::TryBashLock** (`Door.cpp:317–324`) = `Highlightable::TryBashLock`
+  (`Highlightable.cpp:134–167`, BG2 branch): `bonus =
+  GetStrengthBonus(2, IE_STR, IE_STREXTRA)`, `roll = LuckyRoll(1,10,bonus,0)`,
+  fail iff `roll < LockDifficulty || LockDifficulty == 100` (`:152` — the
+  bash-proof door); fail → `DisplayMsgAtLocation(failStr, FT_ANY, XPCHANGE)`
+  (door passes `DoorBashFail`); success → unqualified `AddTrigger(
+  trigger_unlocked, actor->GetGlobalID())` which lands on **the target door/
+  container**, not the basher (`:160` — verified by test), `ImmediateEvent()`,
+  `ResetTargetMode()`, and `Door` adds `DisplayMsgAtLocation(DoorBashDone)`,
+  `SetDoorLocked(false, true)` and `Flags |= DOOR_BROKEN` (16) — **a bash
+  never opens the door** and **bashing an UNLOCKED door still "succeeds"**
+  (roll ≥ 0, only `== 100` bails) leaving it bash-broken; kept verbatim.
+  `FaceTarget` (`:156`) skipped (visual).
+- **BashDoor action** (`Actions.cpp:6594–6641`, registered `{ "bashdoor", …,
+  AF_BLOCKING | AF_ALIVE }`, `GameScript.cpp:533`): sender must be an Actor,
+  operand must resolve; `ST_DOOR` → `pos = door->GetClosestApproach(Sender,
+  distance)` (`Door.cpp:352–361` = min **plain hypot** to the nearer `toOpen`
+  waypoint, **no radius term**), `ST_CONTAINER` → `pos = target->Pos`,
+  `distance = PersonalDistance(*pos, Sender)` (`Core.cpp:78–96` Point
+  overload: subtracts only the **sender's** radius × 4); `distance >
+  MAX_OPERATING_DISTANCE` (40 px, `GameScript.cpp:53`) → `MoveNearerTo` and
+  return, else bash + release. `MoveNearerTo`'s **Point overload**
+  (`GSUtils.cpp:1650–1680`) is a **raw** `WalkTo(p, distance)` with **no
+  radius correction** — unlike the Scriptable overload (`:1606–1645`) that
+  adds 3 × radius for the mover (plus the target's for ST_ACTOR); the door
+  approach walks right onto the waypoint. Walk-started-and-still-blocking
+  keeps the action queued; `!InMove()` after the attempt releases (`MNT::None`).
+- **AttackCore's lock-mount limb** (`GSUtils.cpp:1569–1571, 1590–1597`):
+  doors/containers get `weaponRange += 10` ft, and an **in-range** mount with
+  `IsLocked()` gets `TryBashLock(attacker)` once per pass, then
+  `Sender->ReleaseCurrentAction()` — the release happens **even when the
+  mount is unlocked** (`:1594`), so attacking an unlocked door is a no-op that
+  simply ends the action. The walk limb still uses the **Scriptable**
+  MoveNearerTo (mover 3 × r, no target term for non-actors).
+- Host glue: `Door` is a `Scriptable` (`TYPE.DOOR`) so `GetActorObject`'s
+  door→container→infopoint order (`Matching.cpp:281–302`) works via
+  `game.findScriptableByName`; `bootArea` instantiates doors with
+  `game.nextGlobalId()` and stamps `closedImpeded` cells through
+  `searchmap.setDoorBlocked` (round-66 `DOOR_IMPASSABLE` seam); a `Door` gets
+  `TRIGGER_UNLOCKED` (0x57) records queued on itself for its (unported) script
+  to consume. Deviations: `Door.update()` is a **no-op** — upstream ticks
+  doors in `Map::UpdateScripts` (`Map.cpp:424, 575`) but the open/close/reset
+  timer law (`DOOR_OPEN/RESET`, `Door::Trigger`) is unported, so ticking would
+  only invent behavior; the door's ARE `script` is stored, not installed;
+  `bashLockMount` falls back to a **degraded tables object**
+  (`{maximumAbility: 25, strmod: []}` — bonus 0) when the host has no
+  `game.thieving.tables`, because `strengthBonus` is not null-safe; feedback
+  uses the established `world.feedbackLevel ?? FT_ANY` convention and
+  success fires `{kind:"ui", action:"reset-target-mode"}` →
+  `world.onResetTargetMode?.()` seam. `SetDoorOpen`, `ToggleTiles`,
+  `LinkedInfo`, `DoorTrigger`, `trigger_opened`, WED door indices,
+  `Door::TryPickLock` (`Door.cpp:310–315`) stays on the backlog.
+  Tests: `doors.test.js` (fixture decode, model laws incl. case/32 B truncation
+  and the no-radius approach, TryBashLock law, BashDoor action through the real
+  registry + synthetic world, AttackCore limb, GRB_TEST_DATA AR0700 census).
+  Specs: `specs/bcs-interpreter.md` §13; `specs/are-entities.md` (door record),
+  `specs/containers.md` (shared TryBashLock law).

@@ -24,6 +24,11 @@ export const AREA_TYPE = Object.freeze({
 	CAN_REST_INDOORS: 0x80,
 });
 
+// Door.h DOOR_* flag bit used at area load (AREImporter.cpp:827): outdoor
+// areas force every door transparent. The full flag space lives with the
+// Door model (sim/doors.js).
+const DOOR_TRANSPARENT = 512; // <<9
+
 /**
  * Parsed area header. Offsets/counts are raw section pointers for later
  * section loaders; day/night and fog values are renderer metadata.
@@ -397,6 +402,107 @@ export function parseAreEntities(bytes, are) {
 		};
 	});
 
+	// Doors (GetDoor, AREImporter.cpp:802–993) — stride 0xC8 (200 B).
+	// Disc-confirmed on BG2-demo AR0700: doorsOffset 30708 + 8*200 ==
+	// verticesOffset 32308. The record layout is the AUTOMAP_INI variant
+	// (GemRB's feature flag is on for all BG games: 24 B linkedInfo + an
+	// 8 B tail seek; the non-automap variant's 32 B ieVariable sums to the
+	// same 0xC8 stride, AREImporter.cpp:879–890).
+	const doors = section(are.doorsOffset, are.doorsCount, 0xc8, (rd) => {
+		const longName = rd.readFixed(32); // ieVariable (scripting name)
+		const shortName = rd.readResRef(); // "ID" (display name)
+		let flags = rd.readU32(); // doorFlags, Door.h DOOR_*
+		// AREImporter.cpp:827: outdoor areas force DOOR_TRANSPARENT (512)
+		// ("actually true only for fog-of-war, excluding other actors").
+		if (are.areaType & AREA_TYPE.OUTDOOR) flags |= DOOR_TRANSPARENT;
+		const openFirstVertex = rd.readU32();
+		const openVerticesCount = rd.readU16();
+		const closedVerticesCount = rd.readU16();
+		const closedFirstVertex = rd.readU32();
+		// ReadRegion(asPoints): the second corner is absolute (cf. info points).
+		const openedBBox = { x: rd.readI16(), y: rd.readI16() };
+		openedBBox.w = rd.readI16() - openedBBox.x;
+		openedBBox.h = rd.readI16() - openedBBox.y;
+		const closedBBox = { x: rd.readI16(), y: rd.readI16() };
+		closedBBox.w = rd.readI16() - closedBBox.x;
+		closedBBox.h = rd.readI16() - closedBBox.y;
+		const openFirstImpeded = rd.readU32();
+		const openImpededCount = rd.readU16();
+		const closedImpededCount = rd.readU16();
+		const closedFirstImpeded = rd.readU32();
+		const hp = rd.readU16();
+		const ac = rd.readU16();
+		const openSound = rd.readResRef(); // openResRef (empty ⇒ default sound, unported)
+		const closeSound = rd.readResRef();
+		const cursor = rd.readU32();
+		const trapDetectionDifficulty = rd.readU16();
+		const trapRemovalDifficulty = rd.readU16();
+		const trapped = rd.readU16();
+		const trapDetected = rd.readU16();
+		const trapLaunch = { x: rd.readI16(), y: rd.readI16() };
+		const keyResRef = rd.readResRef();
+		const script = rd.readResRef(); // script0
+		const discoveryDifficulty = rd.readU32();
+		const lockDifficulty = rd.readU32(); // lockRemoval → LockDifficulty (:990)
+		const toOpen = [
+			{ x: rd.readI16(), y: rd.readI16() },
+			{ x: rd.readI16(), y: rd.readI16() },
+		];
+		let openFailureText = rd.readU32(); // openStrRef → LockedStrRef (:985)
+		// Leave the default sound untouched; the 0→-1 rewrite is the
+		// !UseAsLibrary branch (:986) — we never load areas as a library.
+		// ieStrRef(-1) is unsigned, so the rewrite is 0xffffffff (keeps the
+		// writer's u32 re-encode a stable fixed point; cf. ar0100's one door).
+		if (openFailureText === 0) openFailureText = 0xffffffff;
+		rd.skip(24); // linkedInfo (automap 24 B variant, DoorTrigger link; unused this round)
+		const nameStrRef = rd.readU32(); // trigger name
+		const dialog = rd.readResRef();
+		rd.skip(8); // AUTOMAP_INI tail seek, AREImporter.cpp:888
+		// Open/closed polygons are world-coordinate vertices of the shared
+		// pool (Gem_Polygon, :900–920); the impeded blocks index the same
+		// pool but hold SearchmapPoint CELL coordinates stamped onto the
+		// searchmap by the door (:941–955, Door::UpdateDoor Door.cpp:65–99).
+		// Raw first/count fields ride along for the writer's round-trip, as
+		// with containers.
+		return {
+			longName,
+			shortName,
+			flags,
+			openedBBox,
+			closedBBox,
+			openFirstVertex,
+			openVerticesCount,
+			closedFirstVertex,
+			closedVerticesCount,
+			openFirstImpeded,
+			openImpededCount,
+			closedFirstImpeded,
+			closedImpededCount,
+			openPolygon: polygon(openFirstVertex, openVerticesCount),
+			closedPolygon: polygon(closedFirstVertex, closedVerticesCount),
+			openImpeded: polygon(openFirstImpeded, openImpededCount),
+			closedImpeded: polygon(closedFirstImpeded, closedImpededCount),
+			hp,
+			ac,
+			openSound,
+			closeSound,
+			cursor,
+			trapDetectionDifficulty,
+			trapRemovalDifficulty,
+			trapped,
+			trapDetected,
+			trapLaunch,
+			keyResRef,
+			script,
+			discoveryDifficulty,
+			lockDifficulty,
+			toOpen,
+			openFailureText,
+			nameStrRef,
+			dialog,
+		};
+	});
+
 	// Spawn points (GetSpawnPoint, AREImporter.cpp:996) — stride 0xC8.
 	const spawns = section(are.spawnOffset, are.spawnCount, 0xc8, (rd) => {
 		const name = rd.readFixed(32);
@@ -587,6 +693,7 @@ export function parseAreEntities(bytes, are) {
 		actors,
 		infoPoints,
 		containers,
+		doors,
 		spawns,
 		entrances,
 		items,

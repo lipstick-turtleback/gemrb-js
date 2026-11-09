@@ -58,6 +58,7 @@ import {
 	STATE_HELPLESS,
 	STATE_SLEEP,
 	TRIGGER_TARGETUNREACHABLE,
+	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { DAMAGE_TYPE, ensureDmgInfo } from "./dmginfo.js";
@@ -1746,15 +1747,17 @@ export function circleSize2Radius(m) {
 }
 
 /**
- * PersonalDistance (Core.cpp:84–98): pixel hypot minus **each** actor's
+ * PersonalDistance (Core.cpp:84–98): pixel hypot minus **each** side's
  * CircleSize2Radius×DistanceFactor (4, Core.cpp:43), clamped to 0 — so two
- * circle-size-1 actors touching count as 24 px apart.
+ * circle-size-1 actors touching count as 24 px apart. The radius term is
+ * subtracted **only for ST_ACTOR** (Core.cpp:89–94): doors and containers
+ * have no feet circle (round 69, AttackCore's door limb depends on this).
  */
 export function personalDistancePx(a, b) {
-	return Math.max(
-		0,
-		Math.hypot(a.x - b.x, a.y - b.y) - 4 * circleSize2Radius(a) - 4 * circleSize2Radius(b),
-	);
+	let ret = Math.hypot(a.x - b.x, a.y - b.y);
+	if (a.type === TYPE.ACTOR) ret -= 4 * circleSize2Radius(a);
+	if (b.type === TYPE.ACTOR) ret -= 4 * circleSize2Radius(b);
+	return Math.max(0, ret);
 }
 
 /** Scriptable::SetOrientation to face a point (GSUtils.cpp:2340). Same

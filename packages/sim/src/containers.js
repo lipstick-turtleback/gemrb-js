@@ -10,6 +10,8 @@
 export const IE_CONTAINER_PILE = 4;
 
 // Container.h flag bits the viewer/menu cares about.
+import { TYPE } from "./constants.js";
+
 export const CONT_LOCKED = 1; // <<0
 export const CONT_RESET = 8; // <<3 (GemRB never clears it for ARE containers in BG2)
 export const CONT_DISABLED = 32 | 128; // <<5 | <<7 — container must not react (GameControl.cpp:1999)
@@ -47,10 +49,14 @@ export function pointInPolygon(pos, polygon) {
  */
 export class GroundContainer {
 	constructor({ block, items, globalId = 0 }) {
+		/** Scriptable::Type = ST_CONTAINER (TileMap::AddContainer makes a Container, Map.cpp:3262). */
+		this.type = TYPE.CONTAINER;
 		/** ARE block type — 4 is a ground pile (TileMap.h:16). */
 		this.containerType = block.type;
 		this.globalId = globalId;
 		this.name = block.name;
+		/** Map::AddContainer Map.cpp:3266 `c->SetScriptName(Name)` — the ARE record's raw name is the scripting name; MakeVariable (ie_types.h:198–209) skips whitespace, truncates to 32 bytes, PRESERVES case. */
+		this.scriptName = (block.name ?? "").replace(/\s/g, "").slice(0, 32);
 		this.pos = block.pos;
 		/** Map.cpp:3268–3271: outlined containers carry their own bbox; piles got the approximate one in core/are.js. */
 		this.bbox = block.bbox;
@@ -80,6 +86,19 @@ export class GroundContainer {
 		// TileMap.cpp:187 tests bbox first, then outline->PointIn; a polygon
 		// is contained in its own bbox, so the polygon test alone is the law.
 		return pointInPolygon(pos, this.polygon);
+	}
+
+	/** Container.h:43 — `Flags & CONT_LOCKED` inline. */
+	isLocked() {
+		return (this.flags & CONT_LOCKED) !== 0;
+	}
+
+	/** Scriptable::Pos views — the attack/BashDoor laws read x/y (GSUtils.cpp:1582, Actions.cpp:6623). */
+	get x() {
+		return this.pos.x;
+	}
+	get y() {
+		return this.pos.y;
 	}
 
 	get locked() {

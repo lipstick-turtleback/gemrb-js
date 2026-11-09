@@ -4,10 +4,11 @@
 // synthetic fixture. Only V1.0/BG2 is supported; original layout quirks
 // (garbage fields, max-corner bboxes, dword enums) are re-encoded exactly.
 //
-// Unused-by-decode fields (variable types, note ids, tile objects, doors,
-// explored bitmap, traps) are emitted as zeros with zero counts; a later
-// phase that decodes them will extend this writer in lockstep with the
-// reader so decode(encode(x)) == x keeps holding.
+// Unused-by-decode fields (variable types, note ids, tile objects, explored
+// bitmap, traps) are emitted as zeros with zero counts; a later phase that
+// decodes them will extend this writer in lockstep with the reader so
+// decode(encode(x)) == x keeps holding. Doors (0xC8 records) landed in
+// lockstep with their reader (round 69).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { BinaryFormatError } from "../binary/errors.js";
@@ -50,6 +51,7 @@ export function serializeAre(input) {
 		spawns: e.spawns,
 		entrances: e.entrances,
 		containers: e.containers,
+		doors: e.doors,
 		items: e.items,
 		animations: e.animations,
 		ambients: e.ambients,
@@ -82,7 +84,7 @@ export function serializeAre(input) {
 	off.ambient = place(e.ambients.length * 212);
 	off.variable = place(e.variables.length * 44);
 	off.explored = p; // empty bitmap
-	off.doors = p;
+	off.doors = place(e.doors.length * 0xc8);
 	off.anim = place(e.animations.length * 76);
 	off.tiles = p;
 	off.song = place(e.songs ? 80 : 0);
@@ -115,7 +117,7 @@ export function serializeAre(input) {
 	w.u32(0); // unused TiledObjectFlagCount/Offset (reader consumes one dword)
 	fixed(w, input.scriptName ?? "", 8);
 	w.u32(0).u32(off.explored); // explored size 0
-	w.u32(0).u32(off.doors); // doors
+	w.u32(e.doors.length).u32(off.doors); // doors
 	w.u32(e.animations.length).u32(off.anim);
 	w.u32(0).u32(off.tiles); // tiles (count 0, offset kept for tidiness)
 	w.u32(e.songs ? off.song : 0).u32(e.restHeader ? off.rest : 0);
@@ -248,6 +250,41 @@ export function serializeAre(input) {
 		fixed(w, v.name, 32);
 		w.pad(8); // type + resreftype
 		w.u32(v.value ?? 0);
+	}
+	at("doors", off.doors);
+	for (const d of e.doors) {
+		// 0xC8 record, the exact mirror of GetDoor (AREImporter.cpp:802–993).
+		fixed(w, d.longName ?? "", 32); // ieVariable longName
+		w.resRef(d.shortName ?? "").u32(d.flags ?? 0);
+		w.u32(d.openFirstVertex ?? 0)
+			.u16(d.openVerticesCount ?? 0)
+			.u16(d.closedVerticesCount ?? 0)
+			.u32(d.closedFirstVertex ?? 0);
+		region(w, d.openedBBox ?? { x: 0, y: 0, w: 0, h: 0 });
+		region(w, d.closedBBox ?? { x: 0, y: 0, w: 0, h: 0 });
+		w.u32(d.openFirstImpeded ?? 0)
+			.u16(d.openImpededCount ?? 0)
+			.u16(d.closedImpededCount ?? 0)
+			.u32(d.closedFirstImpeded ?? 0);
+		w.u16(d.hp ?? 0).u16(d.ac ?? 0);
+		w.resRef(d.openSound ?? "").resRef(d.closeSound ?? "");
+		w.u32(d.cursor ?? 0);
+		w.u16(d.trapDetectionDifficulty ?? 0)
+			.u16(d.trapRemovalDifficulty ?? 0)
+			.u16(d.trapped ?? 0)
+			.u16(d.trapDetected ?? 0);
+		w.i16(d.trapLaunch?.x ?? 0).i16(d.trapLaunch?.y ?? 0);
+		w.resRef(d.keyResRef ?? "").resRef(d.script ?? "");
+		w.u32(d.discoveryDifficulty ?? 0).u32(d.lockDifficulty ?? 0);
+		w.i16(d.toOpen?.[0]?.x ?? 0)
+			.i16(d.toOpen?.[0]?.y ?? 0)
+			.i16(d.toOpen?.[1]?.x ?? 0)
+			.i16(d.toOpen?.[1]?.y ?? 0);
+		w.u32(d.openFailureText ?? 0);
+		w.pad(24); // linkedInfo (automap 24 B variant)
+		w.u32(d.nameStrRef ?? 0);
+		w.resRef(d.dialog ?? "");
+		w.pad(8); // AUTOMAP_INI tail seek
 	}
 	at("animations", off.anim);
 	for (const an of e.animations) {

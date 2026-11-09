@@ -27,6 +27,7 @@ import { TYPE } from "./constants.js";
 import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
 import { ensureDmgInfo } from "./dmginfo.js";
+import { Door } from "./doors.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { createProjectileServer } from "./projectiles.js";
@@ -178,11 +179,26 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 				resolvedItemCount++;
 			}
 		}
-		map.containers.push(new GroundContainer({ block, items }));
+		// Scriptable GlobalIDs are unique across the game (Scriptable.h ctor /
+		// Game::GetNewScriptID) — containers included, so BCS object refs can
+		// name them (Matching.cpp GetAllObjects, round 69).
+		map.containers.push(new GroundContainer({ block, items, globalId: game.nextGlobalId() }));
+	}
+	// ARE doors become sim Doors (TileMap::AddDoor TileMap.cpp:54–65) and
+	// their closed-poly searchmap cells get stamped IMPASSABLE — the closed
+	// outline blocks movement (Door.cpp:296–304 SetDoorOpen's inverse; the
+	// open law itself is unported, so doors stay permanently closed and the
+	// stamp is permanent for the area's lifetime, decisions.md round 69).
+	let doorCount = 0;
+	for (const block of entities.doors ?? []) {
+		const door = new Door(block, { globalId: game.nextGlobalId() });
+		map.doors.push(door);
+		for (const c of door.closedImpeded) map.searchmap?.setDoorBlocked(c.x, c.y, true);
+		doorCount++;
 	}
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);
 	emit(
-		`infoPoints ${map.infoPoints.length} containers ${map.containers.length} (${resolvedItemCount} items) spawns ${map.spawnPoints.length}`,
+		`infoPoints ${map.infoPoints.length} containers ${map.containers.length} (${resolvedItemCount} items) doors ${doorCount} spawns ${map.spawnPoints.length}`,
 		LOG_LEVEL.MESSAGE,
 	);
 

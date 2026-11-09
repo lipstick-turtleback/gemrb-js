@@ -19,10 +19,18 @@ import {
 	feetToPixels,
 	getWeaponRange,
 	nearerGoalPx,
+	TYPE,
 	withinPersonalRangeFeet,
 } from "@grb/sim";
 
-const a = (x, y, circleSize) => ({ x, y, ...(circleSize ? { circleSize } : {}) });
+// ST_ACTOR everywhere the radius law reads a type (Core.cpp:89–94,
+// GSUtils.cpp:1638–1641): plain helpers are actors unless stated otherwise.
+const a = (x, y, circleSize) => ({
+	x,
+	y,
+	type: TYPE.ACTOR,
+	...(circleSize ? { circleSize } : {}),
+});
 
 test("CircleSize2Radius: cs1→3, cs2→4, then (n−1)×4 (Selectable.cpp:18–26)", () => {
 	assert.equal(circleSize2Radius({}), 3, "unset circle size defaults to 1");
@@ -94,13 +102,17 @@ test("MoveNearerTo stop distance adds 3 px per radius, not 4 (GSUtils.cpp:1636�
 	// lower DistanceFactor 3: mover cs1 (r 3) + ST_ACTOR target cs1 (r 3).
 	assert.equal(nearerGoalPx(16, a(0, 0), a(60, 0)), 34);
 	assert.equal(nearerGoalPx(16, a(0, 0, 2), a(60, 0, 2)), 40, "3×4 + 3×4 = 24");
+	// GSUtils.cpp:1639: the target term applies only to ST_ACTOR — a door
+	// (round 69) contributes nothing even if it carries a circleSize.
+	assert.equal(nearerGoalPx(16, a(0, 0), { x: 60, y: 0, type: TYPE.DOOR }), 25);
+	assert.equal(nearerGoalPx(16, a(0, 0), { x: 60, y: 0, type: TYPE.CONTAINER }), 25);
 });
 
 test("InWeaponRange trigger evaluates the same predicate (Triggers.cpp:3625–3650)", () => {
 	const registry = buildScriptRegistry();
 	const trigger = registry.triggersByName.get("inweaponrange");
 	assert.ok(trigger, "registered under its TriggerName");
-	const owner = { x: 0, y: 0 };
+	const owner = { x: 0, y: 0, type: TYPE.ACTOR };
 	const world = (target) => ({ resolveObject: () => target });
 	// fist reach 1 ft: 12 px personal (38−12−12… use cs unset = 1 each)
 	assert.equal(trigger({ trigger: { object: 5 }, owner, world: world(a(38, 0)) }), true);
@@ -114,7 +126,7 @@ test("InWeaponRange trigger evaluates the same predicate (Triggers.cpp:3625–36
 		false,
 		"no target ⇒ 0",
 	);
-	const archer = { x: 0, y: 0, weapon: { range: 9 } };
+	const archer = { x: 0, y: 0, weapon: { range: 9 }, type: TYPE.ACTOR };
 	assert.equal(
 		trigger({ trigger: { object: 5 }, owner: archer, world: world(a(100, 0)) }),
 		true,

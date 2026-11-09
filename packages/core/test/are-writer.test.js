@@ -107,6 +107,51 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 				openFailureText: 55,
 			},
 		],
+		doors: [
+			{
+				// 0xC8 GetDoor record (AREImporter.cpp:802–993). The area is
+				// outdoor (areaType 7), so decode forces DOOR_TRANSPARENT (512);
+				// the fixture stores the decoded fixed point 64|512.
+				longName: "Door0702",
+				shortName: "DOOR0702",
+				flags: 64 | 512, // DOOR_LINKED | DOOR_TRANSPARENT
+				openedBBox: { x: 0, y: 0, w: 0, h: 0 },
+				closedBBox: { x: 100, y: 200, w: 2, h: 2 },
+				openFirstVertex: 0,
+				openVerticesCount: 0,
+				closedFirstVertex: 1,
+				closedVerticesCount: 2,
+				openFirstImpeded: 0,
+				openImpededCount: 0,
+				closedFirstImpeded: 3,
+				closedImpededCount: 1,
+				openPolygon: [],
+				closedPolygon: vertices.slice(1, 3),
+				openImpeded: [],
+				closedImpeded: vertices.slice(3, 4),
+				hp: 10,
+				ac: 2,
+				openSound: "",
+				closeSound: "",
+				cursor: 0,
+				trapDetectionDifficulty: 0,
+				trapRemovalDifficulty: 0,
+				trapped: 0,
+				trapDetected: 0,
+				trapLaunch: { x: 0, y: 0 },
+				keyResRef: "KEY01",
+				script: "",
+				discoveryDifficulty: 0,
+				lockDifficulty: 50,
+				toOpen: [
+					{ x: 150, y: 250 },
+					{ x: 160, y: 260 },
+				],
+				openFailureText: 9915,
+				nameStrRef: 0,
+				dialog: "",
+			},
+		],
 		spawns: [
 			{
 				name: "Spawn Zone",

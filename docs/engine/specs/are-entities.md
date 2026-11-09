@@ -44,6 +44,7 @@ The `SongHeader` block is 80 B: `SongList` = **10 dwords** (`MAX_RESCOUNT`,
 | InfoPoint      | 196 = `0xC4` | explicit stride in `GetInfoPoint`                                                                         |
 | Entrance       | 104 B        | name(32) + pos(4) + face word(2) + 66 B garbage                                                           |
 | Container      | 192 = `0xC0` | explicit stride in `GetContainer`                                                                         |
+| Door           | 200 = `0xC8` | `GetDoor` sequential read (`:802–993`), see §3.10                                                         |
 | Spawn point    | 200 = `0xC8` | explicit stride in `GetSpawnPoint`                                                                        |
 | Ground item    | 20 = `0x14`  | `ReadItem` (Interface.cpp:3229)                                                                           |
 | Vertex         | 4 B          | 2× i16, shared vertex pool                                                                                |
@@ -165,17 +166,50 @@ Used by `Map::CheckRestInterruptsAndPassTime` (Map.cpp:2944): on rest, roll
 day/night chance, spawn CREs until `sum(difficulty) ≥ partyLevel *
 RestHeader.Difficulty`, advance time in hour-chunks.
 
-### 3.10 Doors
+### 3.10 Door (`GetDoor` :802, stride `0xC8` = 200)
 
-Full record: `docs/en/Engine/Doors.txt` (area_door + wed_door) +
-`GetDoor` (:802). Door state lives in WED tile sets (closed/open tile
-indices + impede blocks) and the ARE record adds traps/key/opening
-sounds/lock info. Door→InfoPoint linking: `LinkedInfo` by **name**, the
-linked IP gets `INFO_DOOR` so its cursor opens only when the door opens;
-`Door::UpdateDoor` (core/Scriptable/Door.cpp:65) repaints the searchmap:
-open door → closed impede-blocks active; closed door → open state's blocks
-(`DOOR_OPAQUE|DOOR_IMPASSABLE` vs `DOOR_IMPASSABLE`). Traps launch from
-`launchPoint` with the door's script.
+BG2 V1.0 field table (offsets are record-relative; `AREImporter.cpp:802–993`):
+
+| Off     | Field                                           | Notes                                                                                                                                                                                                           |
+| ------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0       | longName `ieVariable` 32 B                      | → `Door->scriptName` via `SetName`/`MakeVariable` (`ie_types.h:198–209`): whitespace stripped, ≤ 32 B, **case preserved**                                                                                       |
+| 32      | shortName ResRef 8 B                            | → `Door->name`                                                                                                                                                                                                  |
+| 40      | flags u32                                       | `DOOR_OPEN 1, LOCKED 2, RESET 4, DETECTABLE 8, BROKEN 16, CANTCLOSE 32, LINKED 64, SECRET 128, FOUND 256, TRANSPARENT 512, KEY 1024, SLIDE 2048` (`Door.h:24–35`); **outdoor area forces TRANSPARENT** (`:846`) |
+| 44/48   | openFirstVertex u32 / openVerticesCount u16     | open polygon → shared vertex pool (world coords)                                                                                                                                                                |
+| 50/52   | closedVerticesCount u16 / closedFirstVertex u32 | closed polygon, same pool                                                                                                                                                                                       |
+| 56–70   | openedBBox 4×i16                                | second corner **absolute** (not relative)                                                                                                                                                                       |
+| 64–78   | closedBBox 4×i16                                | same                                                                                                                                                                                                            |
+| 72–82   | open/closed impeded first+count                 | **SearchmapPoint cell indices** into the vertex pool (`:941–955`)                                                                                                                                               |
+| 84/86   | hp / ac u16                                     | `Door->Health/AC`                                                                                                                                                                                               |
+| 88/96   | open/close sound ResRef 8 B                     |                                                                                                                                                                                                                 |
+| 104     | cursor u32                                      |                                                                                                                                                                                                                 |
+| 108–114 | trap x/y, search x/y u16                        |                                                                                                                                                                                                                 |
+| 116     | launch point i16 ×2                             | `:847` (trap fires from here with the door's script)                                                                                                                                                            |
+| 120     | keyResRef 8 B                                   |                                                                                                                                                                                                                 |
+| 128     | script ResRef 8 B                               | stored; door scripts unticked in our port (deviation)                                                                                                                                                           |
+| 136     | discovery difficulty u32                        | → `Door->discoveryDifficulty`                                                                                                                                                                                   |
+| 140     | **lock removal difficulty u32**                 | → `Door->LockDifficulty` (`:990`) — the `TryBashLock`/`TryPickLock` gate                                                                                                                                        |
+| 144/148 | toOpen[0], toOpen[1] POINT                      | where the door opens **to** (actors get moved there); `Door::GetClosestApproach` picks the nearer by plain hypot (`Door.cpp:352–361`)                                                                           |
+| 152     | openStrRef u32                                  | `0 → 0xffffffff` rewrite for non-library areas (`:986`) → `Door::openFailureText`                                                                                                                               |
+| 156     | LinkedInfo 24 B                                 | linked InfoPoint **by name**; the IP gets `INFO_DOOR` so its cursor opens only when the door opens (linking unported)                                                                                           |
+| 180     | name strref u32                                 | `Door->nameStrRef`                                                                                                                                                                                              |
+| 184     | dialog ResRef 8 B                               | `:992`                                                                                                                                                                                                          |
+
+Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
+record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
+`Door::UpdateDoor` (`Door.cpp:65`) repaints the searchmap from the WED tile
+sets: open door → closed state's impede-blocks active; closed door → open
+state's blocks (`DOOR_OPAQUE|DOOR_IMPASSABLE` vs `DOOR_IMPASSABLE`). Our
+boot stamps the ARE `closedImpeded` cells through
+`searchmap.setDoorBlocked(x, y, true)` (round 66 `DOOR_IMPASSABLE` seam) as
+a stand-in until WED doors land.
+
+Demo census: AR0700 (outdoor) ships 8 doors — all TRANSPARENT, all `toOpen[0]
+=== toOpen[1]`, hp 0, `Door0708`/`DOOR0710` flags 578 (512|64|2, lock 60) is
+the bash/lock test target; the GemRB-demo fixture `ar0100.are` ships one door
+("Swirldoor", flags 512, `closedBBox` 350,150,10×10, `toOpen` 533,360,
+`openFailureText` 0xffffffff, `openSound` SPELL_02, closed impede cells
+non-empty). Model + BashDoor law: `specs/bcs-interpreter.md` §13.
 
 ## 4. Port mapping (grb-js)
 

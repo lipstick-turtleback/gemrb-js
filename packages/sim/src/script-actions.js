@@ -25,6 +25,7 @@ import {
 	DS_NONAME,
 	DS_SPEECH,
 	DS_WAIT,
+	FT_ANY,
 	IF_REALLYDIED,
 	TRIGGER_TARGETUNREACHABLE,
 	TYPE,
@@ -33,7 +34,14 @@ import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
-import { applySpellEffects, getHeaderIndexFromLevel, SC, spellCoreAction } from "./spells.js";
+import {
+	applySpellEffects,
+	getHeaderIndexFromLevel,
+	personalDistancePx,
+	SC,
+	spellCoreAction,
+} from "./spells.js";
+import { tryBashDoor, tryBashLock } from "./thieving.js";
 
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
@@ -424,22 +432,33 @@ export function registerCoreActions(registry) {
 	// MoveNearerTo stop point instead of swinging: Feet2Pixels ellipse
 	// (Core.cpp:175–181) plus MoveNearerTo's personal-radius compensation
 	// (GSUtils.cpp:1636–1642, CircleSize2Radius × lower DistanceFactor 3).
-	// Deviations (decisions.md 2026-11-09 rounds 65/67): doors/containers get
-	// +10 ft (:1569–1571) and bash the lock instead of swinging
-	// (:1590–1597) — the sim does not attack doors/containers; the CanSee
-	// leg (:1586) also redirects to the walk — no LOS bitmap (same deviation
-	// as the See trigger); the cross-area leg (:1583) is unreachable, the
-	// sim is single-area; the "Weapon unusable" limb (:1555–1566) equips
-	// fists and releases with trigger_unusable — our bare hands always carry
-	// the fist ITM (SetupFist, Actor.cpp:10098–10116), so it cannot be
-	// reached.
+	// Deviations (decisions.md 2026-11-09 rounds 65/67/69): doors/containers
+	// get +10 ft (:1569–1571) and bash the lock instead of swinging
+	// (:1590–1597) — landed round 69 via thieving.js; the CanSee leg (:1586)
+	// also redirects to the walk — no LOS bitmap (same deviation as the See
+	// trigger); the cross-area leg (:1583) is unreachable, the sim is
+	// single-area; the "Weapon unusable" limb (:1555–1566) equips fists and
+	// releases with trigger_unusable — our bare hands always carry the fist
+	// ITM (SetupFist, Actor.cpp:10098–10116), so it cannot be reached.
+	// @returns {"done"|undefined} "done" mirrors the door/container limb's
+	// unconditional Sender->ReleaseCurrentAction() (:1596) — the attack
+	// action releases on the first in-range pass whether or not the bash
+	// succeeded, whether or not the mount was even locked.
 	function attackCore(owner, target, world) {
-		const feet = getWeaponRange(owner);
+		const lockMount = target.type === TYPE.DOOR || target.type === TYPE.CONTAINER;
+		const feet = getWeaponRange(owner) + (lockMount ? 10 : 0); // :1569–1571
 		const map = owner.map ?? world.maps?.find((m) => m.actors?.includes(owner)); // GetCurrentArea()
 		if (
 			withinPersonalRangeFeet(owner, target, feet) &&
 			(map?.isVisibleLOS?.(owner, target) ?? true)
 		) {
+			if (lockMount) {
+				// Forcing a lock does not launch the trap (GSUtils.cpp:1591) —
+				// no trap limb here at all; IsLocked gate (:1592–1593), the
+				// release regardless (:1594).
+				if (target.isLocked?.()) bashLockMount(target, owner, world);
+				return "done";
+			}
 			beginAttack(owner, target, world);
 			return;
 		}
@@ -449,6 +468,78 @@ export function registerCoreActions(registry) {
 			nearerGoalPx(feetToPixels(feet, angle), owner, target),
 		);
 	}
+	// MAX_OPERATING_DISTANCE, GameScript.cpp:53 — 40 px on BG2 classic
+	// (the EE AREA_OVERRIDE ×3 rewrite at :1744 does not apply).
+	const MAX_OPERATING_DISTANCE = 40;
+	/**
+	 * The bash seam shared by the BashDoor action and AttackCore's
+	 * door/container limb. Dispatches the thieving wrapper's result:
+	 * triggers land on the TARGET — Highlightable.cpp:160 is `this->AddTrigger`,
+	 * and `this` is the lock mount (Door.cpp:317–324 calls the Highlightable
+	 * body directly) — display events through the same onDisplayString seam
+	 * the DisplayString actions use, and the reset-target-mode UI event to
+	 * an optional host seam.
+	 */
+	function bashLockMount(target, owner, world) {
+		const bash = target.type === TYPE.DOOR ? tryBashDoor : tryBashLock;
+		const thieving = world.thieving ?? {};
+		const res = bash(target, {
+			actor: owner,
+			rng: world.rng,
+			// Degraded fallback when no thieving tables are loaded (synthetic
+			// worlds/tests): maximumAbility 25 with an empty strmod ⇒ bonus 0,
+			// which is strmod's own "no row" result (decisions.md round 69).
+			tables: thieving.tables ?? { maximumAbility: 25, strmod: [] },
+			feedback: world.feedbackLevel ?? FT_ANY,
+			strings: thieving.strings ?? ((hc) => hc),
+		});
+		for (const t of res.triggers) target.addTrigger?.(t.id, t.param);
+		for (const ev of res.events) {
+			if (ev.kind === "display") {
+				displayStringCore(world, owner, { strref: ev.strref, text: null, flags: ev.flags });
+			} else if (ev.kind === "ui" && ev.action === "reset-target-mode") {
+				world.onResetTargetMode?.(); // GameControl::ResetTargetMode (Highlightable.cpp:163)
+			}
+		}
+		return res;
+	}
+	// GameScript::BashDoor (Actions.cpp:6594–6641, registered GameScript.cpp:533
+	// AF_BLOCKING | AF_ALIVE): resolve the target (null → release); non-Actor
+	// sender → release; ST_DOOR → pos = GetClosestApproach (plain Distance to
+	// the nearer toOpen waypoint, Door.cpp:352–361 — NO personal-radius term);
+	// ST_CONTAINER → pos = target->Pos, distance = PersonalDistance (Core.cpp:
+	// 78–96 Point overload: sender radius ×4 only); any other type → release.
+	// Beyond MAX_OPERATING_DISTANCE (40 px) → MoveNearerTo(Point), the Point
+	// overload GSUtils.cpp:1650–1680: raw WalkTo(pos, 40) with NO radius
+	// correction, and MNT::None means a walk that never started releases the
+	// action (InMove() false → ReleaseCurrentAction). In range: CureInvisibility
+	// + SetTargetMode(Attack) + TryBashLock + ReleaseCurrentAction.
+	// Deviations (decisions.md 2026-11-09 round 69): the CureInvisibility and
+	// GameControl target-mode legs touch UI/invisibility state the sim's
+	// basher does not model — the bash itself proceeds identically; FaceTarget
+	// (Highlightable.cpp:156) is a visual, skipped.
+	registerAction(registry, "BashDoor", ({ action, owner, world }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // :6602–6605 not an Actor → release
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target) return "done"; // GetScriptableFromObject null → release
+		let pos;
+		let distance;
+		if (target.type === TYPE.DOOR) {
+			({ pos, distance } = target.closestApproach(owner)); // Door.cpp:352–361
+		} else if (target.type === TYPE.CONTAINER) {
+			pos = target.pos; // :6623 — *pos = &target->Pos
+			distance = personalDistancePx(pos, owner); // PersonalDistance Point overload
+		} else {
+			return "done"; // :6628–6631 any other type → release
+		}
+		if (distance > MAX_OPERATING_DISTANCE) {
+			owner.movable?.walkTo?.(pos, MAX_OPERATING_DISTANCE); // Point overload: no radius term
+			if (owner.movable && !owner.movable.inMove) return "done"; // MNT::None give-up
+			return undefined; // walking — blocking action keeps running
+		}
+		bashLockMount(target, owner, world);
+		return "done"; // :6641 ReleaseCurrentAction
+	});
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
 	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style
 	// AI checks; no target involved.
@@ -467,8 +558,13 @@ export function registerCoreActions(registry) {
 		if (!target || isDead(target)) return "done"; // R_ERROR
 		const state = owner.currentActionState ?? 0;
 		// Upstream runs AttackCore on every pass of the round (:5214), so a
-		// fleeing target gets walked after, not just swung at.
-		attackCore(owner, target, world);
+		// fleeing target gets walked after, not just swung at. A
+		// door/container hit in range makes AttackCore release the current
+		// action itself (GSUtils.cpp:1594) — mirror that here.
+		if (attackCore(owner, target, world) === "done") {
+			owner.currentActionState = 0;
+			return "done";
+		}
 		const next = state === 0 ? ROUND_TICKS - 1 : state - 1; // open round_size, then drain
 		if (next <= 0) {
 			owner.currentActionState = 0;
@@ -489,7 +585,12 @@ export function registerCoreActions(registry) {
 		const state = owner.currentActionState ?? 0;
 		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target)) return "done";
-		attackCore(owner, target, world); // AttackCore every pass (:5375) — tracks a fleeing target
+		// AttackCore every pass (:5375) — tracks a fleeing target; the
+		// door/container limb releases the action (:1594).
+		if (attackCore(owner, target, world) === "done") {
+			owner.currentActionState = 0;
+			return "done";
+		}
 		const next = state === 0 ? action.int0 - 1 : state - 1;
 		if (next <= 0) {
 			owner.currentActionState = 0;
@@ -725,9 +826,10 @@ export function registerCoreActions(registry) {
 	// AttackOneRound deviation). Unlike AttackReevaluate it never times
 	// out: upstream holds the action until the target goes invalid.
 	// Deviations: single-handed weaponInfo (no dual-wielding max of both
-	// hands), no door/container operand rejection (the sim's object search
-	// only names actors), no StopAttack/IF_STOPATTACK write, no
-	// line-of-sight/CanSee limb (GSUtils.cpp:1585–1586).
+	// hands), no StopAttack/IF_STOPATTACK write, no line-of-sight/CanSee
+	// limb (GSUtils.cpp:1585–1586). Doors/containers resolve through
+	// world.resolveObject (round 69, Matching.cpp:281–302 order) and bash
+	// the lock via AttackCore's door/container limb.
 	registerAction(registry, "Attack", ({ action, owner, world }) => {
 		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target) || target === owner) return "done";
@@ -735,7 +837,7 @@ export function registerCoreActions(registry) {
 			owner.addTrigger?.(TRIGGER_TARGETUNREACHABLE, target.globalId);
 			return "done";
 		}
-		attackCore(owner, target, world);
+		if (attackCore(owner, target, world) === "done") return "done"; // door/container limb (:1594)
 		return undefined;
 	});
 	// GameScript::Dialogue (8) / StartDialogueNoSet (198), Actions.cpp:2045

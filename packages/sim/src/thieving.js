@@ -68,6 +68,7 @@ import {
 	XP_PICKPOCKET,
 } from "./constants.js";
 import { CONT_LOCKED, CONT_RESET } from "./containers.js";
+import { DOOR_BROKEN } from "./doors.js";
 import { dbg, warn } from "./log.js";
 
 /** HCStrings constant indices (includes/strrefs.h; enum begins at 0 on line 22). */
@@ -400,17 +401,18 @@ export function tryPickLock(container, { actor, tables, feedback, strings, party
 }
 
 /**
- * TryBashLock port — Container::TryBashLock wrapper (Container.cpp:140–145:
- * failStr = CONT_BASH_FAIL; CONT_BASH_DONE shown only by the wrapper after
- * success; no XP, no sound ever) around Highlightable::TryBashLock
- * (:134–167, BG2 path): bonus = GetStrengthBonus(2 /* BEND_BARS_LIFT_GATES *\/,
- * STR, STREXTRA); roll = LuckyRoll(1, 10, bonus, 0 /* no LR flags *\/);
- * fail iff `roll < lockDifficulty || lockDifficulty === 100` (:155 — a
- * difficulty-100 lock is bash-proof no matter the roll). Success:
- * trigger_unlocked + ResetTargetMode. FaceTarget is a visual, skipped.
+ * Highlightable::TryBashLock core (Highlightable.cpp:134–167, BG2 path):
+ * bonus = GetStrengthBonus(2 /* BEND_BARS_LIFT_GATES *\/, STR, STREXTRA);
+ * roll = LuckyRoll(1, 10, bonus, 0 /* no LR flags *\/); fail iff
+ * `roll < lockDifficulty || lockDifficulty === 100` (:155 — a
+ * difficulty-100 lock is bash-proof no matter the roll). Fail displays
+ * failStr (:155–156). Success: trigger_unlocked lands on the *target*
+ * (Highlightable::AddTrigger, :160–161, param = basher's GlobalID) +
+ * ResetTargetMode (:163). The core never displays anything on success — the
+ * wrapper's done string does. FaceTarget (:156) is a visual, skipped
+ * (established deviation). Shared by the container and door wrappers below.
  */
-export function tryBashLock(container, { actor, rng, tables, feedback, strings }) {
-	const difficulty = container.lockDifficulty ?? 0;
+function highlightableBash({ actor, difficulty, failStr, rng, tables, feedback }) {
 	const triggers = [];
 	const events = [];
 	const [str, strEx] = strengthOf(actor); // :146–147
@@ -422,28 +424,81 @@ export function tryBashLock(container, { actor, rng, tables, feedback, strings }
 		if (feedback & FT_ANY) {
 			events.push({
 				kind: "display",
-				strref: strings(HC.ContBashFail),
+				strref: failStr,
 				color: "XPCHANGE",
 				flags: DS_CONSOLE | DS_AREA,
 			}); // :155–156
 		}
-		return { ok: false, triggers, events };
+		return { ok: false, roll, triggers, events };
 	}
 	triggers.push({ id: TRIGGER_UNLOCKED, param: actorId(actor) }); // :160–161
 	events.push({ kind: "ui", action: "reset-target-mode" }); // :163
-	if (feedback & FT_ANY) {
-		// Container::TryBashLock success message (Container.cpp:143) — the
-		// Highlightable body itself is silent on bash success.
-		events.push({
-			kind: "display",
-			strref: strings(HC.ContBashDone),
-			color: "XPCHANGE",
-			flags: DS_CONSOLE | DS_AREA,
-		});
+	return { ok: true, roll, triggers, events };
+}
+
+/**
+ * TryBashLock port — Container::TryBashLock wrapper (Container.cpp:140–145:
+ * failStr = CONT_BASH_FAIL; CONT_BASH_DONE shown only by the wrapper after
+ * success; no XP, no sound ever) around Highlightable::TryBashLock. Success
+ * clears CONT_LOCKED (the container stays closed; unlocking is what the
+ * trigger scripts act on).
+ */
+export function tryBashLock(container, { actor, rng, tables, feedback, strings }) {
+	const res = highlightableBash({
+		actor,
+		difficulty: container.lockDifficulty ?? 0,
+		failStr: strings(HC.ContBashFail),
+		rng,
+		tables,
+		feedback,
+	});
+	if (res.ok) {
+		if (feedback & FT_ANY) {
+			// Container::TryBashLock success message (Container.cpp:143) — the
+			// Highlightable body itself is silent on bash success.
+			res.events.push({
+				kind: "display",
+				strref: strings(HC.ContBashDone),
+				color: "XPCHANGE",
+				flags: DS_CONSOLE | DS_AREA,
+			});
+		}
+		container.flags &= ~CONT_LOCKED;
+		dbg("Thieving", "lock bashed (roll {} ≥ {})", res.roll, container.lockDifficulty ?? 0);
 	}
-	container.flags &= ~CONT_LOCKED;
-	dbg("Thieving", "lock bashed (roll {} ≥ {})", roll, difficulty);
-	return { ok: true, triggers, events };
+	return { ok: res.ok, triggers: res.triggers, events: res.events };
+}
+
+/**
+ * Door::TryBashLock port (Door.cpp:317–324):
+ * `if (!Highlightable::TryBashLock(actor, LockDifficulty, DoorBashFail)) return;`
+ * then DisplayMsgAtLocation(DoorBashDone, FT_ANY, XPCHANGE),
+ * SetDoorLocked(false, true) and Flags |= DOOR_BROKEN — the door stays
+ * CLOSED; the unlock trigger wakes scripts that may open it (unported).
+ */
+export function tryBashDoor(door, { actor, rng, tables, feedback, strings }) {
+	const res = highlightableBash({
+		actor,
+		difficulty: door.lockDifficulty ?? 0,
+		failStr: strings(HC.DoorBashFail),
+		rng,
+		tables,
+		feedback,
+	});
+	if (res.ok) {
+		if (feedback & FT_ANY) {
+			res.events.push({
+				kind: "display",
+				strref: strings(HC.DoorBashDone),
+				color: "XPCHANGE",
+				flags: DS_CONSOLE | DS_AREA,
+			}); // Door.cpp:320
+		}
+		door.setDoorLocked(false); // Door.cpp:321 (sound param unported)
+		door.flags |= DOOR_BROKEN; // Door.cpp:322
+		dbg("Thieving", "door bashed (roll {} ≥ {})", res.roll, door.lockDifficulty ?? 0);
+	}
+	return { ok: res.ok, triggers: res.triggers, events: res.events };
 }
 
 /**

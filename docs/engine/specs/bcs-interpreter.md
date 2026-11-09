@@ -504,3 +504,72 @@ dual-wield left-hand max, and AC_NO_SOUND war-cry de-duplication (:1571–
 1579, no audio). Disc pins (`weapon-range-real-disc.test.js`): AR0702
 SW1H01 Range 1 ⇒ 2 ft, STAF01 and SPER01 Range 2 ⇒ 3 ft, WYVERN1 natural
 attack 1 ⇒ 2 ft. Synthetic law tests: `weapon-range.test.js`.
+
+## 13. Doors: ARE record, Door model, BashDoor and the AttackCore lock-mount (round 69, landed)
+
+**The `BashDoor` action (`Actions.cpp:6594–6641`; `AF_BLOCKING | AF_ALIVE`,
+`GameScript.cpp:533`).** Guards first: sender must be an Actor and the operand
+must resolve (`GetScriptableFromObject` null → release, `:6598–6612`). Then
+the target-type fork picks both the goal point and the distance metric:
+
+- `ST_DOOR`: `pos = door->GetClosestApproach(Sender, distance)`
+  (`Door.cpp:352–361`) — the **nearer** of the two record `toOpen` waypoints
+  by **plain hypot** (`Distance`, `Core.cpp` — no radius term anywhere).
+- `ST_CONTAINER`: `pos = target->Pos`, `distance = PersonalDistance(*pos,
+  Sender)` — the **Point** overload (`Core.cpp:78–96`) subtracts only the
+  **sender's** `CircleSize2Radius × 4`; the target's radius does not count.
+- anything else → release (`:6628`).
+
+If `distance > MAX_OPERATING_DISTANCE` (**40 px**, `GameScript.cpp:53`) it is
+`MoveNearerTo(Sender, *pos, 40, MNT::None)` and return — and that is the
+**Point overload** (`GSUtils.cpp:1650–1680`): a **raw `WalkTo(pos, 40)` with
+no radius correction** (contrast the Scriptable overload `:1606–1645` that
+adds 3 × mover radius, plus 3 × target radius for ST_ACTOR; §12). So a BashDoor
+approach walks **onto** the waypoint/position; the walk keeps the action
+queued while `InMove()`, releases the instant the walk refused to start
+(`:1672–1679`). Otherwise `CureInvisibility` (`:6636`) + `SetTargetMode
+(Attack)` (presentation) + `TryBashLock(actor)` + `ReleaseCurrentAction()` —
+**release on success and failure alike** (`:6641`).
+
+**`Highlightable::TryBashLock` (`Highlightable.cpp:134–167`, BG2 branch) —
+shared by doors and containers** (`sim/thieving.js highlightableBash`):
+`bonus = GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (the `strmod` col-2 row,
+`specs/stat-mods.md`; `LuckyRoll(1, 10, bonus, 0)`; **fail iff `roll <
+LockDifficulty || LockDifficulty == 100`** (`:152` — 100 is bash-proof,
+difficulty 0 is bash-friendly). Fail → `DisplayMsgAtLocation(failStr, FT_ANY,
+XPCHANGE)` at the target, **nothing else** (the mount stays locked and
+bashable). Success → `AddTrigger(trigger_unlocked, actor->GetGlobalID())` —
+the **unqualified** call lands on `this`, i.e. on the **door/container**, not
+the basher (`:160`), then `ImmediateEvent()` + `ResetTargetMode()`
+(`:161–162`; our host seam `{kind:"ui", action:"reset-target-mode"}` →
+`world.onResetTargetMode?.()`). `Door::TryBashLock` (`Door.cpp:317–324`) is
+the highlightable body with `DoorBashFail`/`DoorBashDone`, plus
+`SetDoorLocked(false, true)` and `Flags |= DOOR_BROKEN` (16): the bash
+**unlocks but never opens** the door, and because only `== 100` bails,
+**bashing an unlocked door (difficulty 0) still succeeds** and leaves it
+DOOR_BROKEN — upstream law kept verbatim. `Container::TryBashLock` (`Container.cpp:140–145`)
+clears `CONT_LOCKED` (`SetContainerLocked(false)`, `:83–88`) +
+`ContainerBashDone/Fail`, no BROKEN flag. `FaceTarget` (`:156`) is visual → skipped.
+
+**AttackCore's lock-mount limb (`GSUtils.cpp:1569–1571, 1590–1597`) — now
+implemented** (§12 cited it before the model existed): doors/containers take
+`weaponRange += 10` ft, use the **Scriptable** MoveNearerTo walk limb (§12),
+and once in range: `if (lockMount->IsLocked()) lockMount->TryBashLock
+(attacker);` then `Sender->ReleaseCurrentAction()` — the release happens
+**also for an unlocked mount** (`:1594`), so attacking an open door never
+swings and never bashes: it just ends the action.
+
+**`Door` model (`sim/doors.js`, record from `specs/are-entities.md`).**
+`scriptName` = ARE longName with whitespace stripped, 32 B truncated, **case
+preserved** (`MakeVariable`, `ie_types.h:198–209`; `TileMap::GetDoor/
+GetContainer` match case-sensitively `:96–102/:162–168` — our case-insensitive
+host `resolveObject` is a documented extension); `Pos` = center of the
+current-state polygon's outline bbox (`Door.cpp:70–74`; stand-in: ARE
+`closedBBox` center); `isLocked()` tests the `DOOR_LOCKED` (2) flag,
+`SetDoorLocked` flips it only when the state differs (`Door.cpp:144–160`).
+Deviation: doors are upstream-ticked (`Map.cpp:424, 575`) but `Door.update()`
+is a **no-op** here — the open/close/reset timer law is unported; the ARE
+`script` slot is stored, not installed. `TRIGGER_UNLOCKED` (0x57) records
+queue on the door itself (`addTrigger`) for that future script.
+
+Tests: `doors.test.js` (fixture + synthetic + AR0700 census).

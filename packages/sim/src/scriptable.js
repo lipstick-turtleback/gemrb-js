@@ -48,7 +48,7 @@ export class Scriptable {
 	 *   creation-order id the host must assign (ScriptScheduler port) since
 	 *   it fixes the stagger phase and therefore the tick trace.
 	 */
-	constructor({ type = TYPE.NONE, globalId = 0, scriptName = "" } = {}) {
+	constructor({ type = TYPE.ACTOR, globalId = 0, scriptName = "" } = {}) {
 		/** GemRB Pos: the single source of truth for position;
 		 * .x/.y below are views so scripts, ARE boot data and movable.js
 		 * never drift. */

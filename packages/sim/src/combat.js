@@ -38,6 +38,7 @@ import {
 	STATE_INVISIBLE,
 	STATE_SLEEP,
 	STATE_STILL,
+	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
@@ -115,7 +116,14 @@ export function withinPersonalRangeFeet(a, b, feet) {
  * PersonalDistance 4). The returned px count is our `walkTo` goalDistance.
  */
 export function nearerGoalPx(distance, mover, target) {
-	return distance + 3 * circleSize2Radius(mover) + 3 * circleSize2Radius(target);
+	// GSUtils.cpp:1638–1641: the mover term applies unconditionally (every
+	// caller's mover is an Actor); the target term only for ST_ACTOR —
+	// doors/containers carry no circle (round 69).
+	return (
+		distance +
+		3 * circleSize2Radius(mover) +
+		(target.type === TYPE.ACTOR ? 3 * circleSize2Radius(target) : 0)
+	);
 }
 
 /**

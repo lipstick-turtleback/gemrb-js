@@ -34,7 +34,7 @@ export class Game extends Scriptable {
 		saveHook,
 		scriptRegistry = null,
 	} = {}) {
-		super({ type: TYPE.NONE });
+		super({ type: TYPE.GLOBAL }); // Game.cpp:70 : Scriptable(ST_GLOBAL)
 		/** @type {() => number} deterministic RNG; hosts inject (mock rule). */
 		this.rng = rng;
 		this.time = time;
@@ -211,13 +211,13 @@ export class Game extends Scriptable {
 			const key = ref.toUpperCase();
 			if (key === "MYSELF") return owner;
 			if (key === "PLAYER1") return this.party[0] ?? null;
-			return this.findActorByScriptName(key);
+			return this.findScriptableByName(key);
 		}
 		const fields = typeof ref === "object" && Array.isArray(ref.fields) ? ref.fields : null;
 		// ParseText.cpp ParseObject case '"': a quoted "ScriptableName"
 		// stored on the object, matched case-insensitively at runtime.
 		if (typeof ref === "object" && !fields && typeof ref.name === "string" && ref.name) {
-			return this.findActorByScriptName(ref.name.toUpperCase());
+			return this.findScriptableByName(ref.name.toUpperCase());
 		}
 		// EE-compiled scripts (this disc) use two selector layouts in one
 		// format: trigger selectors keep the classic GemRB placement
@@ -229,8 +229,13 @@ export class Game extends Scriptable {
 		const id = fields ? (eeLayout ? fields[8] : fields[0]) : ref;
 		if (id === -1) return owner; // SPECIAL_SELF
 		if (Number.isInteger(id) && id >= GAMEID_MIN) {
+			// GetAllObjects (Matching.cpp:348–391 first leg) spans every
+			// Scriptable — round 69 extends the scan to doors/containers.
 			for (const map of this.maps) {
-				const hit = map.actors.find((a) => a.globalId === id);
+				const hit =
+					map.actors.find((a) => a.globalId === id) ??
+					map.doors?.find((d) => d.globalId === id) ??
+					map.containers?.find((c) => c.globalId === id);
 				if (hit) return hit;
 			}
 		}
@@ -506,6 +511,29 @@ export class Game extends Scriptable {
 	/** CHAPTER global at write time (Game.cpp:1044–1046; BG2 has no PST's NO_NEW_VARIABLES). */
 	journalChapter() {
 		return this.getVariable("CHAPTER", "GLOBAL") ?? 0;
+	}
+
+	/**
+	 * Scriptable-name lookup across maps in the GetActorObject order
+	 * (Matching.cpp:281–302): door → container → INFOPOINT. Info points are
+	 * not Scriptables in the sim (unported), so the chain ends at actors.
+	 * Upstream TileMap::GetDoor/GetContainer match scriptName exactly, case
+	 * sensitive (TileMap.cpp:96–102 / :162–168; MakeVariable preserves case,
+	 * ie_types.h:198–209). Deviation: our comparison is case-insensitive —
+	 * the established host convenience the actor path has always used
+	 * (decisions.md 2026-11-09 round 69).
+	 */
+	findScriptableByName(name) {
+		const key = String(name).toUpperCase();
+		for (const map of this.maps) {
+			const door = (map.doors ?? []).find((d) => (d.scriptName ?? "").toUpperCase() === key);
+			if (door) return door;
+		}
+		for (const map of this.maps) {
+			const cont = (map.containers ?? []).find((c) => (c.scriptName ?? "").toUpperCase() === key);
+			if (cont) return cont;
+		}
+		return this.findActorByScriptName(key);
 	}
 
 	/** Script-name lookup like Game::FindActor's by-name pass. */

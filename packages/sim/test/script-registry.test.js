@@ -140,7 +140,7 @@ test("area bootstrap: OnCreation → SetGlobal, then Global → Deactivate switc
 			},
 		],
 	});
-	const actor = new Scriptable({ type: 1 });
+	const actor = new Scriptable({ type: TYPE.ACTOR });
 	actor.addScript(0, script);
 	const ctx = { world: game };
 
@@ -178,8 +178,8 @@ test("Global(int0=0) tests existence only; OnCreation is per-owner", () => {
 			},
 		],
 	});
-	const a = new Scriptable({ type: 1 });
-	const b = new Scriptable({ type: 1 });
+	const a = new Scriptable({ type: TYPE.ACTOR });
+	const b = new Scriptable({ type: TYPE.ACTOR });
 	a.addScript(0, script);
 	b.addScript(0, script);
 	for (let i = 0; i < 16; i++) {
@@ -223,7 +223,7 @@ test("Delay gates by seconds at 10 Hz; GlobalGT/LT ignore missing variables", ()
 		actionIdsText: BATCH_ACT_IDS,
 	});
 	const game = new Game({ scriptRegistry: registry });
-	const owner = new Scriptable({ type: 1 });
+	const owner = new Scriptable({ type: TYPE.ACTOR });
 	const delay = tr(0x4027 & 0x3fff, 2); // Delay(2 s)
 	assert.equal(evaluateTrigger(delay, owner, game), 1, "true on first evaluation");
 	game.ticks = 5;
@@ -245,8 +245,8 @@ test("Shout reaches same-map listeners (not the shouter); AttackedBy/HitBy/Heard
 	});
 	const game = new Game({ scriptRegistry: registry });
 	const map = new AreaMap({ id: "ARTEST" });
-	const a = new Scriptable({ type: 1 });
-	const b = new Scriptable({ type: 1 });
+	const a = new Scriptable({ type: TYPE.ACTOR });
+	const b = new Scriptable({ type: TYPE.ACTOR });
 	map.addActor(a, game);
 	map.addActor(b, game);
 	game.addMap(map);
@@ -259,7 +259,7 @@ test("Shout reaches same-map listeners (not the shouter); AttackedBy/HitBy/Heard
 
 	// AttackedBy: GemRB records the attacker on the actor; until combat
 	// exists the field is simply unset and the trigger reads false.
-	const attacker = new Scriptable({ type: 1 });
+	const attacker = new Scriptable({ type: TYPE.ACTOR });
 	map.addActor(attacker, game); // needs a real globalId resolveObject can find
 	assert.equal(
 		evaluateTrigger(
@@ -316,7 +316,7 @@ test("IncrementGlobal accumulates; Continue drains the action queue and ActionLi
 	});
 	assert.equal(game.getVariable("killed", "AR0601"), 7);
 
-	const owner = new Scriptable({ type: 1 });
+	const owner = new Scriptable({ type: TYPE.ACTOR });
 	owner.queueActions([ac(63, { int1: 2 }), ac(36)], game); // Wait 2 s, then Continue
 	for (let i = 0; i < 30; i++) owner.update({ world: game });
 	assert.equal(owner.actionQueue.length, 0);
@@ -331,8 +331,8 @@ test("Class and Range read the actor's CRE class and map positions", () => {
 	});
 	const game = new Game({ scriptRegistry: registry });
 	const map = new AreaMap({ id: "ARTST" });
-	const self = new Scriptable({ type: 1 });
-	const far = new Scriptable({ type: 1 });
+	const self = new Scriptable({ type: TYPE.ACTOR });
+	const far = new Scriptable({ type: TYPE.ACTOR });
 	self.classId = 4; // CRE header class byte
 	map.addActor(self, game);
 	map.addActor(far, game);
@@ -387,7 +387,7 @@ test("MoveToObject walks toward the actor and drains when held by it", async () 
 	const map = new AreaMap({ id: "corridor", searchmap: grid });
 	game.addMap(map);
 	const walkable = (x) => {
-		const a = new Scriptable({ type: 1 });
+		const a = new Scriptable({ type: TYPE.ACTOR });
 		a.pos = { x, y: 6 };
 		a.movementRate = 15;
 		a.circleSize = 1;
@@ -396,7 +396,7 @@ test("MoveToObject walks toward the actor and drains when held by it", async () 
 	};
 	// Map.cpp:428-449: the map's scripts (and DoStep movement) only run
 	// while a party member stands in it — stand an inert one in off-grid.
-	const stand = new Scriptable({ type: 1 });
+	const stand = new Scriptable({ type: TYPE.ACTOR });
 	stand.isPC = true;
 	stand.pos = { x: -1000, y: -1000 };
 	stand.x = -1000;
@@ -433,10 +433,10 @@ test("Enemy flips the hostile stance and drains; AttackOneRound faces the target
 	const game = new Game({ scriptRegistry: registry });
 	const map = new AreaMap({ id: "room" });
 	game.addMap(map);
-	const owner = new Scriptable({ type: 1 });
+	const owner = new Scriptable({ type: TYPE.ACTOR });
 	owner.pos = { x: 0, y: 0 };
 	map.addActor(owner, game);
-	const target = new Scriptable({ type: 1 });
+	const target = new Scriptable({ type: TYPE.ACTOR });
 	target.pos = { x: 30, y: 0 }; // due east, inside 1 ft fist reach (walk would skip the facing)
 	map.addActor(target, game);
 
@@ -468,10 +468,10 @@ test("AttackReevaluate tracks the target until it dies", () => {
 	const game = new Game({ scriptRegistry: registry });
 	const map = new AreaMap({ id: "room" });
 	game.addMap(map);
-	const owner = new Scriptable({ type: 1 });
+	const owner = new Scriptable({ type: TYPE.ACTOR });
 	owner.pos = { x: 0, y: 0 };
 	map.addActor(owner, game);
-	const target = new Scriptable({ type: 1 });
+	const target = new Scriptable({ type: TYPE.ACTOR });
 	target.pos = { x: 30, y: 0 }; // inside 1 ft fist reach — AttackCore swings, not walks
 	map.addActor(target, game);
 

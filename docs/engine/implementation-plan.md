@@ -476,6 +476,34 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 69): **doors — ARE record, Door model, TryBashLock, BashDoor,
+AttackCore lock-mount** — the V1 door record decodes in full (stride `0xC8`,
+`AREImporter.cpp:802–993`): shared-pool open/closed polygons, impeded **cell**
+indices, bboxes, sounds/trap/key/script refs, discovery difficulty,
+**lockRemoval@140 ⇒ LockDifficulty**, `toOpen[2]` waypoints, `openStrRef 0 →
+0xffffffff`, outdoor forces TRANSPARENT; `sim/doors.js` `Door extends
+Scriptable` (`TYPE` corrected to upstream `Scriptable.h:106–114` — the sim's
+numeric literals were wrong), `scriptName` **case-preserved** (`MakeVariable`
+`ie_types.h:198–209`), `Pos` = state-polygon bbox center (`Door.cpp:70–74`;
+closedBBox center stand-in), `bootArea` stamps closedImpeded through
+`setDoorBlocked`; `tryBashDoor` = the `Highlightable::TryBashLock` body
+(`Highlightable.cpp:134–167`: STR-bonus d10, fail iff `roll < diff || diff ==
+100`, `DoorBashFail` display on fail; `TRIGGER_UNLOCKED` lands **on the door**,
+`DoorBashDone`, unlock + `DOOR_BROKEN` — a bash never opens a door and bashing
+an unlocked one still succeeds), shared law with container bash
+(`specs/containers.md` §7); the **BashDoor** BCS action (`Actions.cpp:6594–6641`)
+measures doors by **plain hypot to the nearer `toOpen`** (no radius term),
+containers by Point `PersonalDistance` (sender radius only), gates at
+`MAX_OPERATING_DISTANCE` 40 px and approaches with the **Point overload of
+`MoveNearerTo` — a raw `WalkTo` with no radius correction**; `AttackCore`'s
+lock-mount limb (`GSUtils.cpp:1569–1571, 1590–1597`) finally landed —
+`weaponRange += 10` ft for mounts, `IsLocked() ⇒ TryBashLock(attacker)`, and
+release **also when unlocked** (no swing, action just ends). Door open/close
+timers, WED tiles and door scripts unported (`Door.update()` a documented
+no-op). Full entry: `decisions.md` 2026-11-09 round 69; laws
+`specs/bcs-interpreter.md` §13, `specs/are-entities.md` §3.10,
+`specs/containers.md` §7.
+
 Landed (rounds 65–68): **the AttackCore approach chain completed** — the ITM
 weapon-range read (`GetEquippedItem` + extended-header range, +10 ft
 doors/containers limb) feeds `withinPersonalRangeFeet`, the walk-or-swing limb

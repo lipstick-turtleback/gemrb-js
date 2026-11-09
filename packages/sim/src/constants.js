@@ -134,15 +134,18 @@ export const FT_MISC = 32; // Interface.h:249
 export const FT_CASTING = 64; // Interface.h:250
 export const FT_ANY = 0xffff; // Interface.h:252
 
-/** Scriptable types (Scriptable.h ST_*). */
+/** Scriptable types — Scriptable.h:106–114 `ST_*` verbatim. Round 69
+ *  corrected an earlier invented table; ST_ACTOR really is 0, and upstream
+ *  defaults an unset member to ST_ACTOR (Scriptable.h:261). ST_ANY is the
+ *  wildcard used by GetTarget (Targets.cpp:31), not a stored type. */
 export const TYPE = Object.freeze({
-	NONE: 0,
-	ACTOR: 1,
-	AREA: 2,
-	ITEM: 3,
-	CONTAINER: 4,
-	PORTAL: 5,
-	INFOPOINT: 6,
-	TRIGGER: 7,
-	PROXIMITY: 8,
+	ACTOR: 0, // ST_ACTOR
+	PROXIMITY: 1, // ST_PROXIMITY
+	TRIGGER: 2, // ST_TRIGGER
+	TRAVEL: 3, // ST_TRAVEL
+	DOOR: 4, // ST_DOOR
+	CONTAINER: 5, // ST_CONTAINER
+	AREA: 6, // ST_AREA
+	GLOBAL: 7, // ST_GLOBAL — Game (Game.cpp:70 : Scriptable(ST_GLOBAL))
+	ANY: 8, // ST_ANY
 });
