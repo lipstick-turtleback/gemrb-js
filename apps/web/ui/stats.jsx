@@ -1,10 +1,11 @@
-// Character windows (`c`, our take on BG2's CHARNCRE/CharGen.py "examine"
-// screen): the pseudo-random PC made by packages/sim chargen.js plus live
-// HP/gold/equipment, split into two windows per the user's request
+// Character windows (`c`/`e`, our take on BG2's CHARNCRE/CharGen.py
+// "examine" screen): the pseudo-random PC made by packages/sim chargen.js
+// plus live HP/gold/equipment, split into two windows per the user's request
 // (2026-11-08): vitals in #char (fixed id kept, AGENTS.md rule 6), the
-// equipped paperdoll in its own #equip window. Both toggle together on `c`
-// (same store). The snapshot is host-pushed by main.js from engine state
-// (rule 5); these components only lay it out.
+// equipped paperdoll in its own #equip window. The two toggles are
+// independent (user request 2026-11-09): vitals open by default on `c`, the
+// paperdoll closed by default on `e`. The snapshot is host-pushed by main.js
+// from engine state (rule 5); these components only lay it out.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useState } from "preact/hooks";
@@ -124,9 +125,9 @@ export function EquipWindow() {
 			id="equip"
 			title={snap ? `Equipped — ${snap.name}` : "Equipped"}
 			class="grb-equip"
-			open={st.open}
+			open={st.equipOpen}
 			defaultGeom={{ x: 704, y: 56, w: 288, h: 470 }}
-			onClose={() => char.set({ ...char.get(), open: false })}
+			onClose={() => char.set({ ...char.get(), equipOpen: false })}
 		>
 			{!snap ? (
 				<p class="dim">no character yet — load an area.</p>

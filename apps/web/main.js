@@ -804,6 +804,9 @@ async function startSim(enterVia) {
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
+	// the character windows open by default (vitals) / on `e` (paperdoll),
+	// so the snapshot must exist right after boot, not only on first toggle
+	pushChar();
 	// Off-screen scripts: the real mechanism is Map::SetPriority
 	// (Map.cpp:2395–2430) + Actor::HibernateIfAble (Actor.cpp:8360–8387) —
 	// an idle actor hibernates to Priority::Display and runs NO scripts
@@ -1010,7 +1013,7 @@ async function startSim(enterVia) {
 			}
 			// keep an open character sheet live (HP regens and falls happen
 			// in the frame loop; the sheet is a read-only projection)
-			if (char.get().open && sim.pc.hp !== hpAtTick) pushChar();
+			if ((char.get().open || char.get().equipOpen) && sim.pc.hp !== hpAtTick) pushChar();
 			const dx = sim.pc.pos.x - bx;
 			const dy = sim.pc.pos.y - by;
 			if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
@@ -1952,6 +1955,13 @@ function toggleChar(open = !char.get().open) {
 	if (open) pushChar();
 }
 
+// The equipment paperdoll (#equip) has its own toggle, independent of the
+// character sheet (user request 2026-11-09).
+function toggleEquip(open = !char.get().equipOpen) {
+	char.set({ ...char.get(), equipOpen: open });
+	if (open) pushChar();
+}
+
 // Equip actions bound once at boot (the windows call them through the store;
 // sim/equip.js owns the law, we project results into the game log).
 /** World-event line when equipment moves the armor class (status category).
@@ -2477,16 +2487,23 @@ window.addEventListener("keydown", (e) => {
 		closeInspect();
 		return;
 	}
-	if (e.key === "Escape" && char.get().open) {
-		toggleChar(false);
-		return;
-	}
 	if (e.key === "Escape" && trade.get().container) {
 		closeContainerView();
 		return;
 	}
 	if (e.key === "Escape" && trade.get().invOpen) {
 		toggleInventory();
+		return;
+	}
+	// The character sheet / paperdoll close last among these: the vitals
+	// window is open by default (user request 2026-11-09), so a gameplay
+	// window that was just opened (chest, backpack) must take precedence.
+	if (e.key === "Escape" && char.get().open) {
+		toggleChar(false);
+		return;
+	}
+	if (e.key === "Escape" && char.get().equipOpen) {
+		toggleEquip(false);
 		return;
 	}
 	if (e.code === "Space") {
@@ -2526,6 +2543,14 @@ window.addEventListener("keydown", (e) => {
 	if (e.key === "c" || e.key === "C") {
 		e.preventDefault();
 		toggleChar();
+		return;
+	}
+	// Equipment paperdoll hotkey: e — its own independent toggle (user
+	// request 2026-11-09); BG2 folds the paperdoll into the inventory
+	// screen, which this viewer splits into #inv (g) and #equip (e).
+	if (e.key === "e" || e.key === "E") {
+		e.preventDefault();
+		toggleEquip();
 		return;
 	}
 });

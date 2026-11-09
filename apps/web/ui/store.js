@@ -78,7 +78,10 @@ export const trade = makeStore({
  * thieving, gold } (chargen.js shape + live HP). The "c" key (BG2 CharScreen.py)
  * toggles it; main.js refreshes while open.
  */
-export const char = makeStore({ open: false, snapshot: null });
+// Vitals (#char) opens by default; the equipment paperdoll (#equip) is a
+// separate toggle (user request 2026-11-09) — `open` drives #char, `equipOpen`
+// drives #equip.
+export const char = makeStore({ open: true, equipOpen: false, snapshot: null });
 
 /**
  * HUD status line (migrated #status onto the window layer — AGENTS.md

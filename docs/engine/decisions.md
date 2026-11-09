@@ -1932,24 +1932,46 @@ records nothing yet, exactly like upstream).
 The round-65 weapon-range law made the brawl e2e livelock: the PC walked to
 within the walker's stop distance (Feet2Pixels + 3·radii) but the cell-granular
 goal test could park it ~48 px out — outside the swing predicate (Feet2Pixels
-+ 4·radii) — so `Attack` re-issued the same walk forever and no hit ever
-landed (45 s timeout). Digging `PathFinder::FindPath` (PathFinder.cpp:447–466):
-upstream pops cells and accepts any popped cell **other than the start**
-(`parents[i] != i`) whose **navmap center** lies strictly inside
-`SquaredDistance(center, nmptDest) < minDistance²` — minDistance is the
-caller's **pixel** distance (Movable::WalkTo passes it straight through,
-Movable.cpp:845 → ScheduleFindPath → `pathRequest.minDistance`, :726/:769),
-and the accepted cell *becomes* the new smptDest. The destination cell itself
-always ends the search (`smptCurrent == smptDest`, PathFinder.cpp:453), so a
-goal smaller than half a cell degenerates gracefully to "walk onto the dest
-cell". When the dest is unwalkable, AdjustPositionDirected relocates nmptDest
-in px too (PathFinder.cpp:317/938–999). Our port had approximated the goal as
-Chebyshev ±`round(px/12)` cells — fine while only MoveToPoint's small int0
-used it, fatal once AttackCore's walk-or-swing made the stop distance load
-bearing against a px predicate. Fixed: `findPath(…, {goalDistancePx})` runs
-the px test verbatim, `Movable.walkTo` passes px through, `evaluateArrival`
-keeps its 12 px slack + no-progress guard only to cover the cell-center
-quantization the px test cannot remove (the last node is a center, not the
-point). Law pinned in movement-pathfinding.md §4 and `pathfinder.test.js`
-(goal 30 px on a straight corridor must stop at center 280, never 296; goals
-5/3 px land on the dest cell center 296).
+
+- 4·radii) — so `Attack` re-issued the same walk forever and no hit ever
+  landed (45 s timeout). Digging `PathFinder::FindPath` (PathFinder.cpp:447–466):
+  upstream pops cells and accepts any popped cell **other than the start**
+  (`parents[i] != i`) whose **navmap center** lies strictly inside
+  `SquaredDistance(center, nmptDest) < minDistance²` — minDistance is the
+  caller's **pixel** distance (Movable::WalkTo passes it straight through,
+  Movable.cpp:845 → ScheduleFindPath → `pathRequest.minDistance`, :726/:769),
+  and the accepted cell _becomes_ the new smptDest. The destination cell itself
+  always ends the search (`smptCurrent == smptDest`, PathFinder.cpp:453), so a
+  goal smaller than half a cell degenerates gracefully to "walk onto the dest
+  cell". When the dest is unwalkable, AdjustPositionDirected relocates nmptDest
+  in px too (PathFinder.cpp:317/938–999). Our port had approximated the goal as
+  Chebyshev ±`round(px/12)` cells — fine while only MoveToPoint's small int0
+  used it, fatal once AttackCore's walk-or-swing made the stop distance load
+  bearing against a px predicate. Fixed: `findPath(…, {goalDistancePx})` runs
+  the px test verbatim, `Movable.walkTo` passes px through, `evaluateArrival`
+  keeps its 12 px slack + no-progress guard only to cover the cell-center
+  quantization the px test cannot remove (the last node is a center, not the
+  point). Law pinned in movement-pathfinding.md §4 and `pathfinder.test.js`
+  (goal 30 px on a straight corridor must stop at center 280, never 296; goals
+  5/3 px land on the dest cell center 296).
+
+## 2026-11-09 — web UI: vitals opens by default, paperdoll gets its own toggle
+
+User request (2026-11-09): the character stats window must be visible by
+default, and the equipped-items window must start hidden with a trigger
+independent of the character-info toggle. No upstream law here — both windows
+are our web-native take on the examine screen (BG2 folds stats and the
+paperdoll into CHARNCRE, which we split on 2026-11-08); this splits the
+controls too.
+
+- `store.js char` store is now `{ open: true, equipOpen: false, snapshot }`:
+  `open` drives `#char` (vitals), `equipOpen` drives `#equip` (paperdoll).
+- Hotkeys: `c` toggles vitals only (was: both), `e` toggles the paperdoll
+  (new; BG2 reaches the paperdoll through the inventory screen, and `g`
+  already carries the backpack half — deviation same as the `g` note in
+  specs/inventory.md). Esc closes them too.
+- Escape priority: chest/backpack now close **before** char/equip, because a
+  default-open window would otherwise swallow the single Escape the
+  gameplay windows need (pinned by the chest-trade e2e, viewer.spec.js:597).
+- `main.js` pushes the snapshot once at PC boot (the tick-loop refresh is
+  gated on either window being open); `toggleEquip` pushes on open.
