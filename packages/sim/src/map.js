@@ -7,7 +7,7 @@
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 
-import { applyHasteApr } from "./combat.js";
+import { applyHasteApr, refreshDexterityAc } from "./combat.js";
 import { STATE_HELPLESS } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { doStepForActor } from "./movable.js";
@@ -34,6 +34,9 @@ export function refreshActorEffects(actor, game) {
 	// The CON-regen limb lives inside GemRB's InitStats pass
 	// (Actor.cpp:3117–3125), which precedes the haste APR tail (:2839).
 	applyConRegen(actor, game);
+	// DEX→AC bucket (combat.js refreshDexterityAc — SetDexterityBonus at
+	// Actor.cpp:2806, before the haste tail; wisdom :2803 is dead-0 on BG2).
+	refreshDexterityAc(actor, game);
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
 }
 

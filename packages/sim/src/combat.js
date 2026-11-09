@@ -23,13 +23,22 @@
 import { mainLogger } from "@grb/core";
 
 import {
+	DEX_AC_COLUMN,
+	dexterityBonus,
 	STR_DAMAGE,
 	STR_TO_HIT,
 	strengthBonus,
 	WEAPON_USESTRENGTH_DMG_FLAGS,
 	WEAPON_USESTRENGTH_HIT_FLAGS,
 } from "./ability-bonuses.js";
-import { IF_REALLYDIED, MC_LARGE_CREATURE, STATE_SLEEP, STATE_STILL } from "./constants.js";
+import {
+	IF_REALLYDIED,
+	MC_LARGE_CREATURE,
+	STATE_INVIS2,
+	STATE_INVISIBLE,
+	STATE_SLEEP,
+	STATE_STILL,
+} from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { damageActor } from "./spells.js";
@@ -164,9 +173,10 @@ export function luckyRoll({ rng, roller, dice, sides, add = 0, flags = 0, oppone
  * (:4757–4771) — with a resolved dmgInfo the victim's resist slots drive
  * the flip; without one every getResistance reads 0 and only header 7 can
  * fire (slashing 0 > piercing 0 is false, so it stays slashing, same as
- * the pre-resistance behavior). Deviations: weapon-style bonuses
- * (WSB::ACBase, :7243–7256), WEAPON_BYPASS (armor/shield exclusion,
- * :7260–7270) and the invisibility/DEX terms (:7272–7299) are unported.
+ * the pre-resistance behavior). The rest of GetDefense (the dead
+ * weapon-style AC block :7247–7263, WEAPON_BYPASS, and the
+ * invisibility/DEX terms) lives in getDefense below — this helper returns
+ * the switch's `defense` start.
  */
 function defenseModVsDamageType(target, headerDamageType, dmgInfo) {
 	const stats = target.stats;
@@ -253,6 +263,143 @@ export function immobileTarget(target) {
 	return !!stats.stateGet(STATE_STILL | STATE_SLEEP);
 }
 
+/** WeaponInfo::wflags bits used by the hit check (Actor.h:245–255; written
+ * by Inventory.cpp:1473–1534 — WEAPON_RANGED for missiles, WEAPON_MELEE for
+ * melee). The sim models melee swings only, so attackRoll passes MELEE. */
+export const WEAPON_MELEE = 1; // Actor.h:246
+/** `IE_ITEM_BYPASS` (Item.h:62) copied straight from the ITM extended
+ * header's RechargeFlags onto wflags (Inventory.cpp:1534); the only code
+ * that ever sets the wflags half. The demo KEY indexes zero ITM files —
+ * probe: no ITM/SPL/EFF in the disc (equipment-effects.md §11 census) —
+ * so the bypass arm is synthetic-proven like the other state-driven laws. */
+export const WEAPON_BYPASS = 0x10000; // Actor.h:254
+
+/**
+ * `Actor::IsInvisibleTo(checker, flags)` (Actor.cpp:11482–11512) — here
+ * `actor` is the candidate seen-as-invisible and `checker` the observer.
+ * BG2-valid limbs only:
+ * - the third-ed uncanny-dodge arms (:11484–11493) are dead (`third =
+ *   HasFeature(RULES_3ED)` false, CombatInfo.cpp:72/192);
+ * - the underground-ankheg stance limb (:11496–11498, WALK stance with a
+ *   two-piece body) is a **deviation skip** — the sim models no animation
+ *   system, so no stance/anim state exists to test;
+ * - `IE_SEEINVISIBLE` (81, ie_stats.h:305) on the checker sees through it
+ *   (:11500–11505);
+ * - `flags & 1` reads `IE_STATE_ID & CFGCache.stateInvisible`, and BG2's
+ *   CFGCache is plain `STATE_INVISIBLE` (Actor.cpp:1670 — the PST-only
+ *   CFGCache branch is dead here), while `flags & 2` adds `STATE_INVIS2`
+ *   (0x400000, ie_stats.h:116). Both callers pass flags = 3 (:7284/:7296),
+ *   so we test the combined mask.
+ */
+export function isInvisibleTo(actor, checker) {
+	const stats = actor.stats;
+	if (!stats) return false;
+	if (checker?.stats?.getStat(STAT.SEEINVISIBLE)) return false;
+	return !!stats.stateGet(STATE_INVISIBLE | STATE_INVIS2);
+}
+
+/**
+ * `Actor::GetDexterityAC()` (Actor.cpp:2365–2369): BG2 takes the one-liner
+ * `core->GetDexterityBonus(STAT_DEX_AC, GetStat(IE_DEX))` (:2368 — the
+ * third-ed dexmod branch at :2365–2366 is dead). Column 2 of dexmod
+ * ("reaction, missile, ac", Interface.cpp:3989; STAT_DEX_AC = 2,
+ * Interface.h:213) via Interface::GetDexterityBonus :3982–3994. GemRB
+ * stores the result in `ArmorClass::dexterityBonus` (Actor.cpp:2806,
+ * CombatInfo.h:40), a term of the AC total (CombatInfo.cpp:91); the sim
+ * keeps the flat AC slot (round-42 deviation, spells.js) and folds this
+ * helper into the modified value once per refresh pass
+ * (refreshDexterityAc) — the hit check recomputes it rather than reading a
+ * stored bucket, same table and same DEX input.
+ * @returns {number} the dexmod AC row (0 when the tables are not loaded —
+ * upstream never runs with dexmod missing, Interface.cpp:96)
+ */
+export function dexterityACBonus(actor, game) {
+	if (!actor.stats) return 0;
+	return dexterityBonus(game?.dexMods, DEX_AC_COLUMN, actor.stats.getStat(STAT.DEX));
+}
+
+/**
+ * `Actor::GetDefense(damageType, wflags, attacker)` (Actor.cpp:7219–7300) —
+ * the full defense the hit check compares against (round 43 ported the
+ * damage-type mod; this round completes the body). BG2-valid order:
+ * 1. damage-type AC mod, `defenseModVsDamageType` (:7223–7243);
+ * 2. the weapon-proficiency AC block (:7247–7263) — **dead on BG2**: no
+ *    code ever writes the proficiency-star stats (dug dead, decisions);
+ * 3. the ArmorClass total (:7265–7278): under `WEAPON_BYPASS` the total
+ *    contributes `AC.GetTotal() − AC.GetDeflectionBonus()` (the deflection
+ *    bucket is the one thing armor-bypassing strikes ignore — the quirk
+ *    that a +X deflection still shields a +X "bypass" hit); plain strikes
+ *    add `AC.GetTotal()` whole. Upstream's branch is gated on the
+ *    `ReverseToHit` game flag which is **true on BG2** (Actor.cpp:1673), so
+ *    this is the BG2 form verbatim. The sim's flat AC slot ≡ GetTotal()
+ *    (round-42 deviation), `deflectionBonus` is recorded by the op-0 p2=16
+ *    timed branch (spells.js), and the armor/shield buckets are always 0
+ *    (their setters have no callers outside CombatInfo.cpp — dead).
+ * 4. no attacker → return now (:7280 — the spell path's `GetDefense(0,
+ *    WEAPON_BYPASS, caster)` (:11888) still passes one; the null branch
+ *    serves other callers);
+ * 5. invisible attacker (:7282–7294): with `IsInvisibleTo(attacker, 3)` the
+ *    BG2 limb (again `!third`) costs the victim its Dexterity AC **only for
+ *    melee** (`wflags & WEAPON_MELEE`) **and only from a backstab-capable
+ *    attacker** (`attacker->GetStat(IE_BACKSTABDAMAGEMULTIPLIER 56) > 1` —
+ *    a raw GetStat, unsigned; op 263 BackstabModifier is its only writer,
+ *    FXOpcodes.cpp:7261–7272, and the demo seeds none → synthetic law);
+ * 6. invisible target (:7296–7299): `!third` → plain `defense += 4` (the
+ *    third-ed version scales by level and is dead on BG2).
+ * The pstflags limb (:7301+) is PST-only. `wflags` carries WEAPON_MELEE for
+ * every sim swing (Inventory.cpp:1502) plus the header's bypass bit.
+ *
+ * @param {any} target
+ * @param {{damageType: number, wflags: number, attacker: any, game: any}} opts
+ */
+export function getDefense(target, { damageType, wflags, attacker, game }) {
+	// The flat AC slot (≡ ArmorClass::GetTotal, CombatInfo.cpp:88–94) — the
+	// signed read mirrors the `int total` line (CombatInfo.h:44–45).
+	const acTotal = target.stats ? target.stats.getSignedStat(STAT.AC) : (target.ac ?? DEFAULT_AC);
+	let defense = defenseModVsDamageType(target, damageType, game?.dmgInfo);
+	if (wflags & WEAPON_BYPASS) {
+		defense += acTotal - (target.deflectionBonus ?? 0);
+	} else {
+		defense += acTotal;
+	}
+	if (!attacker) return defense; // Actor.cpp:7280
+	if (isInvisibleTo(attacker, target)) {
+		// Raw GetStat read, unsigned (Actor.cpp:7290 `> 1` on an ieDword): a
+		// negative stack wraps and satisfies the gate — quirk kept verbatim.
+		const backstab = attacker.stats
+			? attacker.stats.getStat(STAT.BACKSTABDAMAGEMULTIPLIER) >>> 0
+			: 0;
+		if (wflags & WEAPON_MELEE && backstab > 1) {
+			defense -= dexterityACBonus(target, game); // :7292 AC.GetDexterityBonus
+		}
+	}
+	if (isInvisibleTo(target, attacker)) {
+		defense += 4; // :7298
+	}
+	return defense;
+}
+
+/**
+ * Fold the Dexterity bucket into the flat AC slot once per refresh pass —
+ * the sim stand-in for `AC.SetDexterityBonus(GetDexterityAC())` at the tail
+ * of `Actor::RefreshEffects` (Actor.cpp:2806, before the haste APR block
+ * :2837; the wisdom bucket at :2803 is dead-0 on BG2 — `GetWisdomAC`
+ * :2394–2398 returns 0 unless third-ed with monk levels). Runs after the
+ * effect-stack pass (our resetStats→re-apply→endPass order ≡ upstream's
+ * `AC.ResetAll()` at :2683 feeding the bucket total). Called **once per
+ * refresh pass**, exactly like the upstream bucket write: resetStats clears
+ * the previous fold, so per-pass invocation is the idempotence law (two
+ * bare calls in one pass stack — no caller does; map.js:39 is the one).
+ */
+export function refreshDexterityAc(actor, game) {
+	const stats = actor.stats;
+	if (!stats) return;
+	const bonus = dexterityACBonus(actor, game);
+	if (bonus) {
+		stats.setModifiedRaw(STAT.AC, stats.getSignedStat(STAT.AC) + bonus);
+	}
+}
+
 export function attackRoll({ game, attacker, target }) {
 	if (target.dead || (target.hp ?? 0) <= 0) return null;
 	const weapon = attacker.weapon ?? FIST;
@@ -302,22 +449,21 @@ export function attackRoll({ game, attacker, target }) {
 		STR_TO_HIT,
 	);
 	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) - (weapon.thac0Bonus ?? 0) - fxToHit - ability;
-	// Effective AC: GemRB's hit check reads the ArmorClass line, which is
-	// signed int totals — `int total`/`int natural` (CombatInfo.h:44–45,
-	// HandleFxBonus takes `int`, :42) recomputed by ArmorClass::RefreshTotal
-	// every pass (CombatInfo.cpp:88–94; the header note: AC-mod stats were
-	// "Modified[IE_ARMORCLASS] only" before). Our single StatTable stores
-	// those signed values in an ieDword-wrapped slot, so the read reinterprets
-	// to two's complement — negative AC (ordinary AD&D) arrives as the signed
-	// number getSignedStat guarantees. Actors without stats (plain sim mobs)
-	// fall back to the raw field; DEFAULT_AC is the unarmored stand-in.
-	const ac = target.stats ? target.stats.getSignedStat(STAT.AC) : (target.ac ?? DEFAULT_AC);
-	// Actor::GetDefense (Actor.cpp:7219–7300): the hit check does not ask the
-	// armor for one number — it adds the weapon's per-damage-type AC modifier
-	// (spells.js opcode 0 damage-type bits, :1022–1033) to the AC total, then
-	// compares `roll + rollMod > defense` (:7574). We keep the THAC0 form, so
-	// the whole defense lands on the right-hand side of the threshold.
-	const defense = ac + defenseModVsDamageType(target, weapon.damageType, game?.dmgInfo);
+	// Actor::GetDefense (Actor.cpp:7219–7300), the whole body — see
+	// getDefense for the arms. The hit check passes
+	// `GetDefense(damagetype, wi.wflags, this)` (:7564); wi.wflags carries
+	// WEAPON_MELEE for every swing (Inventory.cpp:1502 — the sim models
+	// melee only) plus the ITM extended header's bypass bit copied verbatim
+	// (:1534, `hittingHeader->RechargeFlags & (IE_ITEM_KEEN | IE_ITEM_BYPASS)`
+	// — Item.h:62; zero users on the demo disc, so the arm is
+	// synthetic-proven).
+	const wflags = WEAPON_MELEE | (weapon.rechargeFlags & WEAPON_BYPASS);
+	const defense = getDefense(target, {
+		damageType: weapon.damageType,
+		wflags,
+		attacker,
+		game,
+	});
 	// The hit test itself is strict `>` under GemRB's ReverseToHit regime:
 	// BG2 sets ReverseToHit true (flag default Actor.cpp:122; GFFlags::
 	// REVERSE_TOHIT at :1673), and PerformAttack then evaluates

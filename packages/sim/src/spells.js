@@ -228,6 +228,9 @@ export const RPD_MODE = Object.freeze({
 export const OPCODE_HASTE = 16;
 export const OPCODE_HASTE2 = 17;
 export const OPCODE_SLOW = 40;
+/** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
+ * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
+export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
 
 /** Main-ability `*Modifier` opcodes → their stat slot (stat-mods spec §"Handler law"). */
 export const MAIN_ABILITY_OPCODES = Object.freeze({
@@ -530,7 +533,14 @@ function fxAcVsDamageType(fx, _caster, target) {
 			// :1009–1015: deflection = p1 − natural. With natural == our AC
 			// base, that sub-field == an additive mod on the total (deviation
 			// documented above; LEAT01 p1=8 p2=16 timing 2 is this branch).
+			// The deflection **bucket** itself is recorded on the target
+			// (`target.deflectionBonus ≡ AC.SetDeflectionBonus(p1 − natural)`,
+			// CombatInfo.cpp:62–66 replacement semantics — last writer wins,
+			// same gate): the WEAPON_BYPASS arm of getDefense subtracts it
+			// from the AC total (Actor.cpp:7268 — the only reader of
+			// GetDeflectionBonus in the hit path).
 			stats.newStat(STAT.AC, fx.parameter1 - stats.getBase(STAT.AC), MOD_TYPE.ADDITIVE);
+			target.deflectionBonus = fx.parameter1 - stats.getBase(STAT.AC);
 		}
 		return FX_RESULT.INSERT; // :1016
 	}
@@ -980,6 +990,29 @@ function fxToHitModifier(fx, _caster, target) {
 }
 
 /**
+ * Opcode 263 BackstabModifier (FXOpcodes.cpp:7261–7272): `STAT_MOD
+ * (IE_BACKSTABDAMAGEMULTIPLIER)` — plain `NewStat(56, p1, p2)` (EffectQueue.
+ * h:101–102), FX_APPLIED (not PERMANENT: stat 56 keeps no saved base to
+ * rewrite, same rule as op 31). Upstream's first act is a timing rewrite
+ * `INSTANT_PERMANENT → INSTANT_PERMANENT_AFTER_BONUSES` (:7266–7267, "this
+ * is how it is done in the original engine, i don't know why") — a
+ * **deviation skip**: our recompute law re-applies every live effect onto
+ * the clean base after ResetStats (stat-mods spec), which already lands
+ * after the stat bonuses the rewrite defers past; no observable difference.
+ * Its only reader is the invisible-attacker arm of Actor::GetDefense —
+ * unsigned `GetStat(IE_BACKSTABDAMAGEMULTIPLIER) > 1` (Actor.cpp:7290) —
+ * and nothing on the demo disc (KEY indexes zero ITM/SPL/EFF, and CREs
+ * carry no seed byte) ever raises it above 0, so the arm is
+ * synthetic-record proven like the sleep and poison laws.
+ */
+function fxBackstabModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	stats.newStat(STAT.BACKSTABDAMAGEMULTIPLIER, fx.parameter1, fx.parameter2);
+	return FX_RESULT.APPLIED; // FXOpcodes.cpp:7272
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1006,6 +1039,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HASTE]: fxSetHastedState,
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
 	[OPCODE_SLOW]: fxSetSlowedState,
+	[OPCODE_BACKSTAB_MODIFIER]: fxBackstabModifier, // :7261, FX_APPLIED
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);

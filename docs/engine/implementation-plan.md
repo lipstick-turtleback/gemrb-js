@@ -476,6 +476,37 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 56): **GetDefense decoded — invisibility, DEX→AC, deflection
+bypass** — the whole `Actor::GetDefense` body (`Actor.cpp:7219–7300`) now
+feeds the hit check in `combat.js getDefense` (round 43 contributed only the
+damage-type limb). New on-disc table: `dexmod.2da` (probed present, 26×3
+R/M/A) materialized as `game.dexMods` via `ensureDexMods` beside
+`ensureStrMods` (`ability-bonuses.js`, `dexterityBonus` ≡
+`Interface::GetDexterityBonus` `Interface.cpp:3982–3994` incl. the −9999
+column sentinel and the [0, MaximumAbility] clamp); the AC column (col 2) is
+folded into the flat AC slot by `refreshDexterityAc` once per
+`refreshActorEffects` pass (`Actor.cpp:2806` ≡ per-pass reset at `:2683` +
+refold; AC column pinned disc-true: dex 18 → −4, dex 0 → **+5**). Invisibility
+limbs verbatim: invisible **target** `defense += 4` (`:7296–7299` — the GemRB
+quirk that makes it _easier_ to hit); invisible **attacker** with
+`wflags & WEAPON_MELEE` and unsigned `getStat(56) > 1` strips the victim's
+DEX-AC row (`:7282–7294`, the wrapped-negative gate quirk pinned), stat 56 fed
+by the new op 263 `fxBackstabModifier` (`FXOpcodes.cpp:7261–7272`, FX_APPLIED;
+its timing rewrite a documented skip). `IsInvisibleTo` (`:11482–11512`) as
+`isInvisibleTo`: SEEINVISIBLE (81) escape, STATE_INVISIBLE|STATE_INVIS2
+(0x10|0x400000) mask, ankle-stance limb skipped (no anim model).
+WEAPON_BYPASS (0x10000, ITM RechargeFlags via `Inventory.cpp:1534`) defense =
+`acTotal − deflectionBonus` (`:7265–7278`), deflection recorded by the timed
+op-0 p2=16 branch under `SetDeflectionBonus(p1 − natural)` replace semantics
+(`CombatInfo.cpp:38–44/62–66`) — bypass arm synthetic (KEY has zero ITMs).
+Dead limbs documented not ported: weapon-style AC (`:7247–7263`),
+third/RULES_3ED arms, PST `pstflags` tail, wisdom-AC twin (`:2803`).
+(`specs/stat-mods.md` "GetDefense, decoded"; `defense.test.js` 9 synthetic
+incl. disc-pinned AC column + `dexmod-real-disc.test.js` real-disc pin). Next
+in this vein: the combat re-census is down to chunky-death/weapon-style AC —
+both now **dug dead** (no proficiency-star writers, STATE_EXPLODING has zero
+consumers).
+
 Landed (round 55): **LuckyRoll full — one dice helper, luck rides the
 combat dice** — `Actor::LuckyRoll` (`Actor.cpp:10866–10919`, flags
 `Actor.h:44–47`) lands as `combat.js luckyRoll`, replacing the thieving

@@ -22,7 +22,7 @@ import {
 	TYPE_BY_EXT,
 } from "@grb/core";
 
-import { ensureStrMods } from "./ability-bonuses.js";
+import { ensureDexMods, ensureStrMods } from "./ability-bonuses.js";
 import { TYPE } from "./constants.js";
 import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
@@ -81,6 +81,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
 	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
 	ensureStrMods(game); // strmod/strmodex.2da load alongside it (Interface.cpp:99/104)
+	ensureDexMods(game); // dexmod.2da joins the interface load (Interface.cpp:96) — Actor::GetDexterityAC's table (combat.js refreshDexterityAc)
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) {
 		emit(`${name}: ARE not found in this install`, LOG_LEVEL.ERROR);
@@ -156,6 +157,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
 	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
 	ensureStrMods(game); // strmod/strmodex.2da load alongside it (Interface.cpp:99/104)
+	ensureDexMods(game); // dexmod.2da joins the interface load (Interface.cpp:96) — Actor::GetDexterityAC's table (combat.js refreshDexterityAc)
 	const rt = new RandomTreasure({
 		tableLoader: game.tableLoader,
 		rng: game.rng,

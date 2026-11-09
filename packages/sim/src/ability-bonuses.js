@@ -27,6 +27,14 @@ export const STR_DAMAGE = 1;
  * seconds between constitution HP regenerations; zero means none. */
 export const CON_HP_REGEN_COLUMN = 3;
 
+/** Column 2 of dexmod — "reaction, missile, ac" (Interface.cpp:3989; the
+ * STAT_DEX_AC = 2 constant, Interface.h:213), the row Actor::GetDexterityAC
+ * (Actor.cpp:2365–2369) feeds the ArmorClass dexterity bucket with
+ * (Actor.cpp:2806; combat.js dexterityACBonus/refreshDexterityAc). The
+ * other two columns (reaction 0, missile AC 1) feed the thieving-port and
+ * ranged-combat ports respectively — dead code paths until those land. */
+export const DEX_AC_COLUMN = 2;
+
 /** Weapon extended-header RechargeFlags bits that let a melee weapon use
  * the wielder's Strength bonus (Item.h:55/58; Inventory.cpp:1527/1529
  * copies them onto the weapon as WEAPON_USESTRENGTH / WEAPON_USESTRENGTH_HIT). */
@@ -117,6 +125,53 @@ export function ensureStrMods(game) {
 		} catch {
 			// GemRB logs and disables the tables (:99–106); a silent miss
 			// here means GetTHAbilityBonus's ability row stays 0.
+		}
+	})();
+}
+
+/**
+ * GetDexterityBonus port (Interface.cpp:3982–3994), non-3ED branch — GemRB's
+ * 3ED dexmod arm (GFFlags::RULES_3ED, :3984–3991) is dead on BG2. `column`
+ * 0..2 (reaction, missile AC, AC — :3989); out-of-range → −9999; the value
+ * is clamped to [0, MaximumAbility] (:3993, same read shape as
+ * GetStrengthBonus :3967 minus the 18/xx table).
+ */
+export function dexterityBonus(tables, column, value) {
+	if (column < 0 || column > 2) return -9999; // Interface.cpp:3983
+	const max = tables?.maximumAbility ?? 25;
+	const val = Math.max(0, Math.min(value, max)); // :3993 Clamp
+	return (tables?.dexmod ?? [])[column * (max + 1) + val] ?? 0; // :3993
+}
+
+/**
+ * Shape the parsed dexmod.2da into dexterityBonus()'s flattened table —
+ * GemRB loads it at interface init (Interface.cpp:96
+ * `dexmod(tableSize * 3)` → ReadAbilityTable :112); BG2 ships 26 rows × 3
+ * columns named "0".."25", so the fix hack never fires (same disc layout as
+ * strmod).
+ */
+export function dexModTables(parsed, maximumAbility = 25) {
+	return { maximumAbility, dexmod: readAbilityTable(parsed, maximumAbility + 1) };
+}
+
+/**
+ * Lazy dexmod.2da load (fire-and-forget like ensureStrMods, which it joins
+ * at interface init — Interface.cpp:96). GemRB hard-fails the game-type load
+ * when dexmod is missing (:96→:108); the demo KEY indexes it so it resolves
+ * on the disc. `game.dexMods` stays unset until resolved — AC then carries
+ * no DEX row, the same silent-partial state strmod has for one tick.
+ * @param {any} game
+ */
+export function ensureDexMods(game) {
+	if (game.dexMods || !game.tableLoader || game._dexModsLoading) return;
+	game._dexModsLoading = true;
+	(async () => {
+		try {
+			const dexmod = await game.tableLoader.load("dexmod");
+			if (dexmod) game.dexMods = dexModTables(dexmod, game.maximumAbility ?? 25);
+		} catch {
+			// GemRB would kill the load (:96–:108); the sim just carries no
+			// DEX AC row — the strmod precedent.
 		}
 	})();
 }

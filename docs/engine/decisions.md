@@ -6,6 +6,53 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — GetDefense decoded: invisibility, DEX→AC, deflection bypass (round 56)
+
+Round 43 had ported one limb of `Actor::GetDefense` (`Actor.cpp:7219–7300`)
+— the damage-type switch — and deferred the rest as backlog. This round the
+whole body, decided limb by limb (full law: `specs/stat-mods.md` "GetDefense,
+decoded"):
+
+- **DEX→AC is a boot table, not a CRE byte.** `GetDexterityAC`
+  (`Actor.cpp:2365–2369`) is `GetDexterityBonus(STAT_DEX_AC 2, IE_DEX)` over
+  `dexmod.2da` — probed present on the demo disc (26×3, R/M/A columns; AC
+  column pinned test-true: dex 18 → −4, dex 0 → **+5**, low DEX is a genuine
+  AC penalty). Ported through the existing `readAbilityTable` shape as
+  `game.dexMods` (`ability-bonuses.js`, `ensureDexMods` beside `ensureStrMods`
+  at both boot sites), and folded into the flat AC slot by
+  `refreshDexterityAc` once per `refreshActorEffects` pass — **chosen over**
+  a bucket-term vector: round 42 already decided "AC is flat", and
+  per-pass resetStats+refold is behaviorally the bucket overwrite
+  (`Actor.cpp:2683`/`:2806`). The invisible-backstab limb then reads the
+  table (not the slot), so folded 7 − (−3) = 10 exactly reproduces
+  `GetTotal() − GetDexterityBonus()`.
+- **Invisibility is inverted in GemRB.** `defense += 4` on an invisible
+  target (`:7296–7299`) makes it _easier_ to hit in the signed-AC hit form;
+  the AD&D +4 belongs to the attacker. Kept verbatim as the quirk it is,
+  pinned by an explicit test name.
+- **Backstab gate is unsigned.** `GetStat(IE_BACKSTABDAMAGEMULTIPLIER 56)
+  > 1` (`:7290`) reads a raw `ieDword`: a drained −2 wraps to 4294967294 and
+  **still** strips the victim's DEX AC. Reproduced with an explicit
+  `>>> 0` and a golden test, because a "fixed" signed compare would silently
+  diverge from every BG2 record that ever drains 56. Stat 56's only writer
+  is op 263 (`FXOpcodes.cpp:7261–7272`), ported alongside; its timing
+  rewrite (`:7266–7269`) is a documented skip — the sim's recompute law
+  already lands effect stacks after all bonuses.
+- **WEAPON_BYPASS keeps deflection.** `AC.GetTotal() −
+  AC.GetDeflectionBonus()` (`:7265–7278`): an armor-piercing swing ignores
+  armor but not deflection (and a _negative_ deflection helps the bypasser).
+  `deflectionBonus` is recorded by the timed op-0 p2=16 branch with the
+  `SetDeflectionBonus(p1 − natural)` replace law (`CombatInfo.cpp:38–44/62–66`).
+  The demo KEY indexes zero ITMs, so no bypass weapon exists on disc — the
+  arm is synthetic-record proven.
+- **Dead limbs stay dead.** The weapon-style AC block (`:7247–7263`, no
+  proficiency-star writers — round 50 census), the `third`/RULES_3ED arms
+  (`CombatInfo.cpp:72/192` false on BG2), the PST-only `pstflags` tail
+  (`:7301+`), and the wisdom-AC twin (`Actor.cpp:2803`, `GetWisdomAC :2394`
+  returns 0) are documented, not ported. `IsInvisibleTo`'s
+  underground-ankheg WALK-stance limb (`:11496–11498`) is skipped — no
+  animation stance in the sim (deviation note in the spec).
+
 ## 2026-11-09 — LuckyRoll full: one dice helper, quirks kept verbatim (round 55)
 
 `Actor::LuckyRoll` (`Actor.cpp:10866–10919`) had **two** sim ports: the

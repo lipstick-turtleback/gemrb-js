@@ -628,6 +628,86 @@ synthetically in `sleep-on-fists.test.js` (incl. the unsigned-heal quirk: a
 negative _stunning_ damage value passes the guard and lands the target at 1
 HP asleep) and the negative census by `sleep-on-fists-real-disc.test.js`.
 
+## GetDefense, decoded — invisibility, DEX→AC and the deflection bucket (round 56)
+
+`Actor::GetDefense(headerDamageType, wflags, attacker)` (`Actor.cpp:7219–7300`)
+is the defense term of the hit check (`d20 + defense > thac0`, round-45
+ReverseToHit form). Round 43 ported only the damage-type switch; this round
+the whole body, in file order:
+
+1. **Damage-type mod** (`:7223–7243`) — the round-43 `defenseModVsDamageType`
+   (op0 p2 bits → ACPIERCINGMOD etc.), unchanged.
+2. **Weapon-style AC block** (`:7247–7263`) — **dead on BG2**: it reads
+   `IE_PROFICIENCYBASTARDSWORD…`-style star stats that no code ever writes
+   (dug dead in the round-50 re-census); the block is documented, not ported.
+3. **ArmorClass total** (`:7265–7278`), gated on the `ReverseToHit` game flag
+   which is **true on BG2** (`Actor.cpp:1673`), so this is the live branch:
+   a plain swing adds `AC.GetTotal()`; a `WEAPON_BYPASS` swing
+   (`wflags & 0x10000`) adds `AC.GetTotal() − AC.GetDeflectionBonus()` —
+   armor-bypassing strikes ignore armor and shields but **not** deflection,
+   the quirk that a +X deflection still shields a +X "bypass" hit (and,
+   symmetrically, a negative deflection _helps_ the bypass swing). The wflags
+   bit is copied verbatim from the ITM extended header's `RechargeFlags`
+   (`Inventory.cpp:1534`, `IE_ITEM_BYPASS` = 0x10000, `Item.h:62`); the demo
+   KEY indexes zero ITM files, so no bypass weapon exists on disc and the arm
+   is synthetic-record proven. The sim's flat AC slot ≡ `GetTotal()`
+   (round-42 deviation); `target.deflectionBonus` is recorded by the timed
+   op-0 p2=16 branch (`CombatInfo.cpp:38–44/62–66`:
+   `SetDeflectionBonus(p1 − GetNatural())`, **replace** semantics) in
+   `spells.js`. The armor/shield/natural buckets are always 0 (their setters
+   have no callers outside `CombatInfo.cpp`).
+4. **No attacker → return** (`:7280`) — the spell-resist path's call
+   (`:11888`, `GetDefense(0, WEAPON_BYPASS, caster)`) still passes one.
+5. **Invisible attacker** (`:7282–7294`): if `attacker->IsInvisibleTo(this, 3)`
+   then the BG2 limb (`!third`) subtracts `AC.GetDexterityBonus()` from the
+   defense — the victim loses its Dexterity AC — **only** when
+   `wflags & WEAPON_MELEE` (`:7291`) **and**
+   `attacker->GetStat(IE_BACKSTABDAMAGEMULTIPLIER 56) > 1` (`:7290`, a raw
+   **unsigned** read: a drained −2 wraps to 4294967294 and passes — quirk
+   kept). Stat 56's only writer is op 263 BackstabModifier
+   (`FXOpcodes.cpp:7261–7272`, `NewStat(56, p1, p2)`, returns FX_APPLIED);
+   upstream rewrites its timing INSTANT_PERMANENT →
+   INSTANT_PERMANENT_AFTER_BONUSES ("this is how it is done in the original
+   engine, i don't know why", `:7266–7267`) — the sim's recompute law already
+   lands effect stacks after all bonuses, so the rewrite is a documented skip.
+   The disc seeds no stat-56 bytes and no op 263 record → synthetic law.
+6. **Invisible target** (`:7296–7299`): `!third` → plain `defense += 4`.
+   In the signed-AC form more defense = **easier** to hit, so this is the
+   GemRB quirk that invisibility makes the target _easier_ to hit (the AD&D
+   +4 belongs to the attacker, not the target) — ported verbatim.
+   The `third` limbs (uncanny-dodge scaling) are dead (`RULES_3ED` false,
+   `CombatInfo.cpp:72/192`). The `pstflags` tail (`:7301+`) is PST-only.
+
+`Actor::IsInvisibleTo(checker, flags)` (`Actor.cpp:11482–11512`):
+`IE_SEEINVISIBLE 81` on the checker sees through it (`:11500–11505`);
+`flags & 1` → `IE_STATE_ID & STATE_INVISIBLE 0x10` (`:11507`; BG2's CFGCache
+is the plain bit, `Actor.cpp:1670`), `flags & 2` additionally
+`STATE_INVIS2 0x00400000` (`ie_stats.h:116`); both GetDefense callers pass
+flags=3 so the sim tests the combined mask. The underground-ankheg WALK-stance
+two-piece-body limb (`:11496–11498`) is a deviation skip — the sim models no
+animation/stance state.
+
+**DEX→AC**: `Actor::GetDexterityAC()` (`Actor.cpp:2365–2369`) is the BG2
+one-liner `core->GetDexterityBonus(STAT_DEX_AC 2, GetStat(IE_DEX))`
+(`Interface.h:213`; `Interface::GetDexterityBonus` `Interface.cpp:3982–3994`:
+out-of-range column → `−9999`, value clamped `[0, MaximumAbility=25]`,
+`dexmod[column*(max+1)+value]`). `dexmod.2da` is loaded at interface init
+(`Interface.cpp:96`); on the demo disc it is present: 26 rows "0".."25" ×
+3 columns "R","M","A" (reaction/missile/ac). The AC column (col 2), pinned
+disc-true in `dexmod-real-disc.test.js`:
+`5,5,4,3,2,1` (dex 0–5), `0` (6–14), then `−1,−2,−3,−4,−4,−4,−5,−5,−5,−6,−6`
+(dex 15–25) — so low DEX is a genuine AC _penalty_ (helps the attacker) and
+high DEX a bonus. Upstream stores the row in `ArmorClass::dexterityBonus`
+(`Actor.cpp:2806`, the wisdom twin at `:2803` is dead — `GetWisdomAC` `:2394`
+returns 0 off-third-ed), a term of the total (`CombatInfo.cpp:91`), refreshed
+every pass after the effect stack (the reset at `:2683` clears it). The sim
+folds it into the flat AC slot with `refreshDexterityAc` called once per
+`refreshActorEffects` pass (`map.js`) — resetStats then re-fold per pass is
+the bucket-overwrite stand-in (two bare calls in one pass stack; the single
+caller in map.js is the law). The invisible-backstab limb reads the same
+table (not the slot), so folded defense 7 − (−3) = 10 exactly reproduces
+`GetTotal() − GetDexterityBonus()`.
+
 ## Deviations summary (this round)
 
 1. Haste↔Slow mutual removal by **opcode**, not by the other spell's ResRef
@@ -712,3 +792,28 @@ Alt damage dice round (round 50):
 19. Upstream effect `Duration` is in seconds for op-39 create/extend
     (:4445/:4449); the sim's `duration` field is ticks — both sites
     multiply by `ticksPerSec` (and the create also by `roundSec`).
+
+GetDefense round (round 56):
+
+20. The weapon-style AC block (`Actor.cpp:7247–7263`) is documented dead
+    (no proficiency-star writers on BG2) rather than ported; the `pstflags`
+    tail (`:7301+`) is PST-only, and the `third` (RULES_3ED) limbs in
+    GetDefense/IsInvisibleTo are dead on BG2.
+21. `IsInvisibleTo`'s underground-ankheg limb (`:11496–11498`, WALK stance +
+    two-piece body sprite) is skipped — the sim models no animation stance;
+    invisibility reads as STATE_INVISIBLE|STATE_INVIS2 only.
+22. The DEX→AC bucket lives in the flat AC slot (round-42 "AC is flat"),
+    refreshed once per `refreshActorEffects` pass rather than in an
+    ArmorClass term vector; the per-pass reset+fold ≡ the bucket overwrite.
+    Upstream also refreshes it in the `GetDexterityAC` stat handler
+    (`Actor.cpp:5432–5436`) — no caller of `GetStat(IE_AC)` in the sim.
+23. op 263's timing rewrite (`FXOpcodes.cpp:7266–7269`) and
+    `EFFECT_SPECIAL_UNDO` are not modeled; the sim's recompute law lands
+    stat stacks after all bonuses anyway. The bypass arm reads
+    `target.deflectionBonus` recorded by the timed op-0 p2=16 branch —
+    the armor/shield/natural buckets stay 0 (no setters outside
+    `CombatInfo.cpp`), so `GetTotal() − deflection` ≡ our `acTotal −
+    target.deflectionBonus`.
+24. The backstab gate reads `getStat(56) >>> 0` — GemRB's unsigned `ieDword`
+    compare (`Actor.cpp:7290`); JS stats are `>>> 0`-wrapped already, so a
+    seeded −2 (4294967294) passes `> 1` exactly like upstream.

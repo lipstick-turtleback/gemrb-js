@@ -231,11 +231,32 @@ the hit chain tests the returned d20); `IE_DAMAGELUCK` (145) declared and
 read (op-only, disc-unseeded → golden tests inert); saving throws stay off
 LuckyRoll (`:3238`/`:3288`); deviations PrevStats→Modified read,
 `assert(this != opponent)` omitted (`specs/stat-mods.md` "LuckyRoll,
-decoded").
-Next in this vein: the remaining
-combat backlog (invisible-attacker DEX-loss, WEAPON_BYPASS (AC decomposition),
-weapon-style AC and chunky-death were both **dug dead**: no code ever writes
+decoded"); and **GetDefense decoded** — the whole `Actor::GetDefense` body
+(`Actor.cpp:7219–7300`) now feeds the hit check (`sim/combat.js getDefense`):
+invisible **target** gets `defense += 4` (`:7296–7299` — the GemRB quirk that
+makes it _easier_ to hit, verbatim); invisible **attacker** with
+`wflags & WEAPON_MELEE` and the **unsigned** `getStat(56) >>> 0 > 1` gate
+(drained −2 wraps and still passes) strips the victim's Dexterity AC
+(`:7282–7294`), stat 56 fed by the new op 263 `fxBackstabModifier`
+(`FXOpcodes.cpp:7261–7272`); `isInvisibleTo` = SEEINVISIBLE 81 escape +
+STATE_INVISIBLE|STATE_INVIS2 mask (`:11482–11512`); **WEAPON_BYPASS**
+(0x10000, ITM RechargeFlags via `Inventory.cpp:1534`) defense =
+`acTotal − deflectionBonus` (`:7265–7278`), deflection recorded by the timed
+op-0 p2=16 branch under `SetDeflectionBonus(p1 − natural)` replace semantics
+(`CombatInfo.cpp:38–44/62–66`); DEX→AC is the `dexmod.2da` row — **present on
+the disc** (26×3 R/M/A), boot-loaded as `game.dexMods`
+(`ability-bonuses.js dexterityBonus` ≡ `Interface.cpp:3982–3994` incl. the
+−9999 sentinel) and folded into the flat AC slot once per
+`refreshActorEffects` pass (`refreshDexterityAc`; per-pass reset+refold ≡ the
+`Actor.cpp:2806` bucket overwrite) — dex 0 → **+5**, dex 18 → −4, disc-pinned.
+Dead limbs documented: weapon-style AC (`:7247–7263`), third/RULES_3ED arms,
+PST `pstflags` tail, wisdom-AC twin (`:2803`)
+(`specs/stat-mods.md` "GetDefense, decoded"; `defense.test.js` +
+`dexmod-real-disc.test.js`).
+Next in this vein: the combat re-census is **complete** — invisible-attacker
+DEX-loss and WEAPON_BYPASS landed above, and weapon-style AC and chunky-death
+were both **dug dead**: no code ever writes
 `IE_PROFICIENCYBASTARDSWORD/…` in BG2 — CREImporter.cpp:619 reads the prof bytes
 into the proficiency column, nothing splits weapon styles — and `STATE_EXPLODING`
 (0x100) is only declared (`ie_stats.h:95/133`) with zero consumers in the whole
-tree, so there is no chunky-death to port).
+tree, so there is no chunky-death to port.

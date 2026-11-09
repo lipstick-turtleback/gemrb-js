@@ -37,12 +37,14 @@ export const IF_NOINT = 0x8; // Scriptable.cpp:288 — non-interruptible action
 // with the effects/actor port.
 export const STATE_SLEEP = 0x00000001; // ie_stats.h:86 — auto-hit by PerformAttack (Actor.cpp:7568)
 export const STATE_STUNNED = 0x00000008; // ie_stats.h:89
+export const STATE_INVISIBLE = 0x00000010; // ie_stats.h:90 — the invisibility bit IsInvisibleTo checks (Actor.cpp:11507, CFGCache.stateInvisible = STATE_INVISIBLE, Actor.cpp:1670)
 export const STATE_HELPLESS = 0x00000020; // ie_stats.h:92 — no scripts while set
 export const STATE_FROZEN = 0x00000040; // ie_stats.h:93
 export const STATE_PETRIFIED = 0x00000080; // ie_stats.h:94
 /** Stunned|Frozen|Petrified — "not animated", Actor::Immobile consults it
  * (ie_stats.h:132, Actor.cpp:6662–6678). */
 export const STATE_STILL = 0x000000c8;
+export const STATE_INVIS2 = 0x00400000; // ie_stats.h:116 — the second invisibility stack, IsInvisibleTo's flags&2 half (Actor.cpp:11508)
 
 /** Feeble/helpless/sleep/stunned/dead/deactivated — cannot move (ie_stats.h:137). */
 export const STATE_CANTMOVE = 0x180fe9;

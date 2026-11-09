@@ -97,6 +97,21 @@ export const STAT = Object.freeze({
 	// (Actor.cpp:10875–10877) — the damage dice shift; no CRE byte seeds
 	// it, effects only (and the demo KEY indexes no effect files at all).
 	DAMAGELUCK: 145, // ie_stats.h:411
+	// IE_BACKSTABDAMAGEMULTIPLIER :278. Only two readers: op 263
+	// BackstabModifier writes it (FXOpcodes.cpp:7261–7272, STAT_MOD →
+	// NewStat; its INSTANT_PERMANENT→INSTANT_PERMANENT_AFTER_BONUSES
+	// rewrite is scheduling-only and unobservable under our recompute
+	// law — deviation note), and the invisible-attacker arm of
+	// Actor::GetDefense reads it unsigned `> 1` to decide whether the
+	// victim loses its Dexterity AC (Actor.cpp:7290). No CRE byte seeds
+	// it, so the disc keeps it at 0 like luck's damage cousin.
+	BACKSTABDAMAGEMULTIPLIER: 56, // ie_stats.h:278
+	// IE_SEEINVISIBLE :305. Nonzero on the observer cancels another
+	// actor's invisibility in Actor::IsInvisibleTo (Actor.cpp:11500–11505,
+	// flags = 3 from GetDefense :7284/:7296). Op-coded (op 203
+	// SeeInvisibility, unported — the demo KEY indexes no effect files);
+	// CREs carry no seed.
+	SEEINVISIBLE: 81, // ie_stats.h:305
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MENTALSPEED: 77, // :301
 	PHYSICALSPEED: 78, // :302
