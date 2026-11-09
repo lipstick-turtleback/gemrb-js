@@ -315,6 +315,34 @@ export function registerCoreActions(registry) {
 		info("GameScript", "banterBlockTime = {}", action.int0);
 		return "done";
 	});
+	// GameScript.cpp SetGlobalTimer(S:TimerName*, I:Seconds) —
+	// Actions.cpp:138–145: a "global timer" is just a GLOBAL-scoped variable
+	// holding the ABSOLUTE expiry tick:
+	// `int0 * defaultTicksPerSec + GameTime`. The readers compare the value
+	// against GameTime (GlobalTimerExpired / NotExpired, Triggers.cpp:818–839).
+	registerAction(registry, "SetGlobalTimer", ({ action, world }) => {
+		const tps = world.time?.ticksPerSec ?? TICKS_PER_SECOND;
+		world.setVariable?.(action.str0, "GLOBAL", (action.int0 ?? 0) * tps + (world.gameTime ?? 0));
+		return "done";
+	});
+	// GameScript.cpp StartTimer(I:TimerID, I:Duration) — Actions.cpp:127–130
+	// → Scriptable::StartTimer (Scriptable.cpp:1677–1687): per-scriptable
+	// scriptTimers map, TimerID → absolute expiry `GameTime + Duration*tps`
+	// (an existing timer is overwritten, not stacked). TimerExpired reads it.
+	registerAction(registry, "StartTimer", ({ action, owner, world }) => {
+		const tps = world.time?.ticksPerSec ?? TICKS_PER_SECOND;
+		if (!owner.scriptTimers) owner.scriptTimers = new Map();
+		owner.scriptTimers.set(action.int0 ?? 0, (action.int1 ?? 0) * tps + (world.gameTime ?? 0));
+		return "done";
+	});
+	// GameScript.cpp StartCombatCounter — Actions.cpp:1914–1919: the name is
+	// misleading; upstream ignores its parameter and plays the area's battle
+	// song (`map->PlayAreaSong(AreaSong::Battle, true, true)`). The sim has
+	// no audio model → logged no-op (deviation noted here, not in the code).
+	registerAction(registry, "StartCombatCounter", () => {
+		info("GameScript", "StartCombatCounter: battle song requested (audio unported)");
+		return "done";
+	});
 	// GameScript.cpp Interact(O:Object*) — Actions.cpp:2331–2334:
 	// BeginDialog(BD_INTERACT | BD_NOEMPTY). The dialog itself is async
 	// here (resource loads); the action completes immediately, matching

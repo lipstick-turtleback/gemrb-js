@@ -6,6 +6,33 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Timer/state/status trigger batch (round 58)
+
+Census-driven pick: a probe over the demo KEY counted **2725 `.bcs`
+files (0 parse failures), 187 action opcodes / 30108 uses (149 unimplemented /
+8538 = 28.4 %), 117 trigger opcodes / 27678 uses (93 unimplemented / 8262 =
+29.9 %)**, so the batch took the highest-usage opcodes whose object/clock
+models already exist: actions `SetGlobalTimer` (213), `StartTimer` (20),
+`StartCombatCounter` (2 — upstream ignores its parameter and just plays the
+area battle song, `Actions.cpp:1914–1919`; logged no-op without audio), and
+triggers `StateCheck` (720), `GlobalTimerExpired` (362), `HPPercentLT/GT/EQ`
+(350), `AreaCheck` (309), `CombatCounter` family (224), `Exists` (141),
+`GlobalTimerNotExpired` (49), `TimerExpired` (15), `NotStateCheck` (3). Laws
+and the deferred list (HaveSpell→spellbook, Clicked→host, door/container
+family, LeaveAreaLUA→worldmap, Real*-timers→`RealTime` clock) are in
+`specs/bcs-interpreter.md` §9. The quirky limbs got dedicated tests: both
+global-timer arms strict with zero/missing invalid on both, `TimerExpired`
+`<=` + one-shot erase, `NotStateCheck` = `stat & ~mask` (not negated
+`StateCheck`), integer HP-percent with zero guards, unsigned `CombatCounter`
+wraps. Alongside, a **law correction**: `GetScriptableFromObject` defaults
+the _empty_ operand to the sender but a named-but-unresolvable object is
+NULL and every O: trigger returns false — the pre-existing
+`resolveObject(...) ?? owner` fallback in `HPEQ/GT/LT` and
+`NumTimesTalkedTo` family silently answered "sender" instead; now one shared
+`resolveTarget` helper encodes the distinction (the HPEQ family's own comment
+already claimed the right law — the code now matches it).
+(Sim suite +11 unit +15 real-disc asserts.)
+
 ## 2026-11-09 — Script engine batch + sim-wide logging overhaul (round 57)
 
 Two lands in one round.

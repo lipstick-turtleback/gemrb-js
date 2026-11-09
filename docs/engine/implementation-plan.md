@@ -476,6 +476,28 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 58): **timer/state/status BCS batch** — a full-disc census
+(2725 `.bcs`, 0 parse failures; action gap 8538/30108 = 28.4 %, trigger gap
+8262/27678 = 29.9 %) picked the highest-usage implementable opcodes: actions
+`SetGlobalTimer` (0x73), `StartTimer` (0x3d), `StartCombatCounter` (0x113,
+upstream plays the area battle song — logged no-op), and triggers
+`GlobalTimerExpired`/`NotExpired` (0x40/0x41 — a global timer is just a
+global variable holding an absolute expiry tick; both arms **strict**,
+zero/missing invalid on both), `TimerExpired` (0x22 — `<=` expiry, entry
+**erased on first true**), `StateCheck`/`NotStateCheck` (0x37/0x38 — `stat &
+~mask`, not negation; zero-state actors fail both arms), `HPPercent{EQ,GT,LT}`
+(0x2c–0x2e — integer `hp×100/max` with zero guards), `AreaCheck` (0x7e),
+`CombatCounter{,LT,GT}` (0x83/0x84/0x85, unsigned), `Exists` (0x0d). A law
+correction came out of it: `GetScriptableFromObject` defaults the **empty**
+operand to the sender but a **named-but-unresolvable** object is NULL and
+every O: trigger returns false — the old `resolveObject(...) ?? owner`
+fallback in `HPEQ/GT/LT` and the `NumTimesTalkedTo` family answered "sender"
+instead; one shared `resolveTarget` helper now encodes the distinction.
+Laws: `specs/bcs-interpreter.md` §9. Deferred with reasons (HaveSpell →
+spellbook, Real*-timers → `RealTime` clock, doors/containers, LeaveAreaLUA →
+worldmap, Clicked/visuals → host) are catalogued in the same spec. Full
+entry: `decisions.md` 2026-11-09 round 58.
+
 Landed (round 57): **script engine batch + sim-wide logging overhaul** —
 actions `Wait`/`SmallWait` (0x3F/0x53), `MoveToPoint`/
 `MoveToPointNoInterrupt` (0x17/0xCF), `Attack` (0x3), `Dialogue`/

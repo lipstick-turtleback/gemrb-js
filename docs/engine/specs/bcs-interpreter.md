@@ -211,3 +211,77 @@ the ones a reader must not "fix" from intuition:
   `See` (0x1c, pre-existing) resolves its operand through
   `GetTriggerObject`'s default-to-owner law (EE-layout selectors need it)
   and has **no distance or LOS limb**; `Near` is not ported.
+
+## 9. Timers, state and status batch (round 58, landed)
+
+Full-disc census first (script probe over the demo KEY): **2725 `.bcs`
+files, 0 parse failures**; 187 action opcodes used / 30108 occurrences,
+149 unimplemented / 8538 (28.4 %); 117 trigger opcodes / 27678
+occurrences, 93 unimplemented / 8262 (29.9 %). The batch picked the
+highest-usage opcodes whose models already exist: `SetGlobalTimer` (213),
+`StartTimer` (20), `StartCombatCounter` (2) and triggers
+`GlobalTimerExpired` (362), `StateCheck` (720), `HPPercentLT/GT/EQ`
+(346/3/1), `AreaCheck` (309), `CombatCounter/GT/LT` (223/1/—), `Exists`
+(141), `GlobalTimerNotExpired` (49), `TimerExpired` (15), `NotStateCheck`
+(3). Deferred with reasons: `HaveSpell` (2393) needs the spellbook;
+`Clicked` the host; `PartyHasItem`/`Detect` inventories;
+`Contains`/`Opened`/`OpenDoor`/`CloseDoor` the container & door-scriptable
+model; `LeaveAreaLUA` the worldmap; `RealSetGlobalTimer` (29) +
+`RealGlobalTimerExpired` (21) the GemRB `RealTime` clock (the sim has only
+the paused game clock); visual/cutscene families the host.
+
+- **A "global timer" is just a global variable** holding an absolute
+  expiry tick: `SetGlobalTimer` stores `seconds × tps + GameTime` in the
+  GLOBAL scope (`Actions.cpp:138–145`); `GlobalTimerExpired`/`NotExpired`
+  (`Triggers.cpp:818–839`) compare it to `GameTime` with **both arms
+  strict** (`value < GameTime` / `value > GameTime`) and **zero or missing
+  is never valid on either arm** (BG2 never sets `ZERO_TIMER_IS_VALID`, so
+  the `value1 ||` short-circuit upstream always holds). At
+  `expiry == GameTime` both triggers are false; both strict comparisons
+  are verbatim, not a typo.
+- **Per-scriptable timers** (`StartTimer` 0x3d →
+  `Scriptable::StartTimer`, `Scriptable.cpp:1677–1687`) live in a
+  `scriptTimers` map (ID → `GameTime + duration×tps`, re-arm overwrites).
+  `TimerExpired` (`Scriptable.cpp:1663–1675`, trigger `Triggers.cpp:4064`)
+  has two quirks vs the global family: expiry **`<=` GameTime** counts as
+  expired, and the entry is **erased on the first true** ("expired timers
+  become inactive after being checked" — one-shot consume). Missing ID is
+  false.
+- `StartCombatCounter` (0x113) **ignores its parameter** and is really
+  `PlayAreaSong(AreaSong::Battle, true, true)` (`Actions.cpp:1914–1919`);
+  logged no-op in the sim (no audio model).
+- **`StateCheck` (0x37) is a bitmask over `IE_STATE_ID` (206)**
+  (`Triggers.cpp:2566–2578`): `stat & int0` on the operand (default
+  sender), non-actor/unresolvable → false. **`NotStateCheck` (0x38) is
+  NOT its negation** (`:2596–2608`): it fires on `stat & ~int0` — the
+  actor holds some state bit _outside_ the mask — so an actor with zero
+  states fails both arms.
+- **`HPPercent{EQ,GT,LT}` (0x2c–0x2e)** compare against
+  `GetHPPercent` (`Triggers.cpp:2062/2075/2090`, `GSUtils.cpp:121–136`):
+  non-actor → 0; `maxHP < 1` → 0; current HP `< 1` → 0; otherwise integer
+  `hp×100/max`. GemRB's "current HP" is `GetBase(IE_HITPOINTS)` because
+  its damage is an `AT_ADD_PERMANENT` effect on the _base_ — the sim's
+  `actor.hp` mirrors that base; GemRB reads modified max HP, the sim reads
+  boot-time `hpMax` (no max-HP modifiers ported yet — deviation).
+  `int0Parameter` casts unsigned. Upstream's `SetLastTrigger(trigger_hpgt)`
+  has no sim model (skipped, as for `Exists`/`StateCheck`).
+- **`AreaCheck` (0x7e)** (`Triggers.cpp:2816–2823`): current area
+  script-resref equals `str0`; BG2 ARE headers carry no script-ref, so
+  GemRB's area resref **is** the area name and the disc scripts compare
+  names — case-insensitive (ResRef equality). No current area → false.
+- **`CombatCounter` (0x83), `CombatCounterLT` (0x84), `CombatCounterGT`
+  (0x85)** (`Triggers.cpp:3292–3306`): unsigned (`(ieDword) int0`) compare
+  against `Game->CombatCounter` — the sim's decaying
+  `game.combatCounter`; kept via `>>>0` like the `NumTimesTalkedTo`
+  family.
+- **`Exists` (0x0d)** (`Triggers.cpp:343–350`): true while the operand
+  resolves (dead actors resolve until removal).
+- **`GetScriptableFromObject` operand law, corrected round 58**: an
+  _empty_ object operand defaults to the sender, but a **named object that
+  fails to resolve is NULL and every O: trigger returns false on it**
+  (`if (!scr) return 0` at all call sites). The previous
+  `resolveObject(...) ?? owner` shape in `HPEQ/GT/LT` and
+  `NumTimesTalkedTo/GT/LT` wrongly fell back to the sender in the second
+  case; `script-triggers.js` now shares one `resolveTarget` helper that
+  encodes the distinction. `See`/`Range`/`Entered` and other
+  `GetTriggerObject` consumers keep their existing behavior for now.

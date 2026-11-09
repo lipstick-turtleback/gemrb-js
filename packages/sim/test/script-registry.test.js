@@ -94,6 +94,14 @@ test("demo KEY ships parseable TRIGGER.ids/ACTION.ids that bind the runner", {
 	assert.equal(reg.actionsById.get(63), reg.actionsByName.get("wait"));
 	assert.ok(reg.actionsById.get(151), "DISPLAYSTRING binds");
 	assert.ok(reg.actionsById.get(7), "CREATECREATURE binds");
+	// Round-58 batch: the demo KEY's own tables must bind every opcode the
+	// disc scripts actually use (census: 2725 .bcs files, /tmp era).
+	for (const id of [0x40, 0x41, 0x22, 0x37, 0x38, 0x2c, 0x2d, 0x2e, 0x7e, 0x83, 0x84, 0x0d]) {
+		assert.ok(reg.triggersById.get(id & 0x3fff), `trigger 0x${id.toString(16)} binds`);
+	}
+	for (const id of [0x73, 0x3d, 0x113]) {
+		assert.ok(reg.actionsById.get(id), `action 0x${id.toString(16)} binds`);
+	}
 });
 
 const AREA_IDS = {
