@@ -34,7 +34,7 @@ import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { roll } from "./rng.js";
 import { damageActor } from "./spells.js";
-import { STAT } from "./stats.js";
+import { STAT, STATE } from "./stats.js";
 
 /** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
 export const FIST = { diceThrown: 1, diceSides: 2, damageBonus: 0, damageType: 1 };
@@ -352,8 +352,9 @@ export function attackRoll({ game, attacker, target }) {
  * member flip: the first pass counts as the "second round" (a fresh Actor's
  * flag starts false and the first InitRound flips it to true, so its first
  * round gets the +1). GetNumberOfAttacks also adds monk-fist and dual-wield
- * bonuses (:6689–6712) and haste doubles Modified (Actor.cpp:2838–2855) —
- * all unported; we read the BaseStats import write only.
+ * bonuses (:6689–6712) — unported. Haste is NOT added here: it lands in the
+ * APR slot itself during the recompute pass (applyHasteApr, round 51), so
+ * we still just read the stat.
  *
  * @param {object} attacker actor with `stats` (StatTable) or a plain
  *   `numAttacks` field already holding the doubled encoding
@@ -376,6 +377,48 @@ export function attacksPerRound(attacker) {
 	attackcount >>= 1;
 	if (attackcount < 1 && apr !== 0) attackcount = 1;
 	return attackcount;
+}
+
+/**
+ * The haste block of Actor::RefreshEffects (Actor.cpp:2837–2855) — run by
+ * the per-tick recompute pass (map.js `refreshActorEffects`) after ALL
+ * other modifiers have re-applied onto the clean base ("this must be done
+ * after ALL other modifiers, including skill effects in RefreshPCStats()
+ * above", :2838; our sim has no RefreshPCStats, and the fx queue is the
+ * only other APR modifier). Upstream reads the doubled APR encoding back
+ * from Modified (:2840), swaps it per the haste flavor rank in
+ * IE_IMPROVEDHASTE (signed, :2841–2853), and writes the result DIRECTLY to
+ * Modified (:2854), bypassing the max-table clamp — "possibly exceeding the
+ * limit of 5" (:2837), which the slot-8 max of 10 would clip, hence
+ * `setModifiedRaw`. All three ranks work on the DOUBLED encoding:
+ * improved doubles it; normal haste adds +1 to an odd (x.5) APR and +2 to
+ * an even (whole) one, i.e. always lands on an even number at least 2
+ * higher — `apr += 2 - apr % 2`, upstream's "// +1, round down" comment is
+ * sloppy; the weak speed-only flavor (Parameter2=2, rank −1) only rounds an
+ * odd APR up, costing a whole-number-APR creature nothing. The rank −2
+ * default ("not hasted via the opcode") leaves APR untouched even when the
+ * HASTED bit is set by something else.
+ *
+ * @param {import("./stats.js").StatTable} stats
+ */
+export function applyHasteApr(stats) {
+	if (!(stats.getStat(STAT.STATE_ID) & STATE.HASTED)) return; // :2839
+	const apr = stats.getStat(STAT.APR); // :2840
+	switch (
+		stats.getSignedStat(STAT.IMPROVEDHASTE) // :2841 (signed)
+	) {
+		case 1: // improved: x2 (:2842–2844)
+			stats.setModifiedRaw(STAT.APR, apr + apr);
+			break;
+		case 0: // normal: to the next even above (:2845–2847)
+			stats.setModifiedRaw(STAT.APR, apr + 2 - (apr % 2));
+			break;
+		case -1: // speed-only weak flavor: odd rounds up (:2848–2850)
+			if (apr % 2) stats.setModifiedRaw(STAT.APR, apr + 1);
+			break;
+		default: // -2 and anything else: untouched (:2851–2852)
+			break;
+	}
 }
 
 /**

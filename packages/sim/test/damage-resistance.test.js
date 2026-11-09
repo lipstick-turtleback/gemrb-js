@@ -25,6 +25,7 @@ import {
 	OPCODE_MAGICDAMAGERESISTANCE,
 	parseDamageInfoTable,
 	RESISTANCE_OPCODES,
+	refreshActorEffects,
 	STAT,
 	StatTable,
 } from "@grb/sim";
@@ -83,10 +84,8 @@ const makeActor = (hp = 50) => {
 };
 
 const tick = (actor, t) => {
-	actor.stats.resetStats();
 	actor.fxqueue?.cleanup(); // Map.cpp:424 sweep precedes the pass
-	actor.fxqueue?.refresh(gameAt(t)); // Actor.cpp:2740+ re-apply
-	actor.stats.endPass(); // :2775 PrevStats = nullptr
+	refreshActorEffects(actor, gameAt(t)); // map.js recompute bracket + haste
 };
 
 const cast = (caster, target, effects) =>

@@ -132,10 +132,21 @@ also aliases op 17 `State:Haste2` to the same handler (`:725–726`).
    (the "-2 initiative bonus") + `new_type = 0/1`; 2 → speed-only, `new_type = -1`.
 6. `if (new_type > old_type) STAT_SET(IE_IMPROVEDHASTE, new_type)` — weakest
    never clobbers stronger. Return `FX_PERMANENT`.
-7. APR itself is **not** touched here: `RefreshEffects` applies haste APR after
-   all other modifiers (`Actor.cpp:2838–2848`: improved → `apr += apr`, normal →
-   `apr += 2 - apr%2`; our sim has no APR/attack pipeline yet, so the stat is
-   recorded but not consumed — declared deviation).
+7. APR itself is **not** touched here: `RefreshEffects` applies the haste APR
+   bonus at the pass tail, after ALL other modifiers re-applied
+   (`Actor.cpp:2837–2855`, the two-arg overload starting :2740): guarded by
+   `IE_STATE_ID & STATE_HASTED` (:2839) it reads the doubled
+   `IE_NUMBEROFATTACKS` (:2840) and adjusts it by the signed `IE_IMPROVEDHASTE`
+   rank — improved (1) `apr += apr`; normal (0) `apr += 2 - apr%2` (the "+1"
+   in upstream's "// +1, round down" holds only for odd/x.5 APR — a whole APR
+   gains +2); weak speed-only (−1) rounds an odd APR up; rank −2 default is a
+   no-op — then writes `Modified[IE_NUMBEROFATTACKS]` **directly** (:2854),
+   bypassing the max-table clamp, "possibly exceeding the limit of 5"
+   (:2837). Port: map.js `refreshActorEffects` calls combat.js
+   `applyHasteApr` at its tail (round 51), with the unclamped
+   `StatTable.setModifiedRaw` (the Modified-side twin of `seedBase`) for the
+   write. Deviation: upstream's `RefreshPCStats` skill effects run above the
+   block (:2838) and are unmodelled.
 
 `fx_set_slowed_state` (`FXOpcodes.cpp:2247–2270`): IWD2 FreeAction/Aegis
 spell-state immunities → `FX_NOT_APPLIED` (spellStates not ported; we treat
@@ -234,10 +245,11 @@ act->BaseStats[IE_NUMBEROFATTACKS] = (ieByte) tmpWord;`
   occurs.
 
 `GetNumberOfAttacks` itself is `IE_NUMBEROFATTACKS + monk-fists bonus`
-(`Actor.cpp:6689–6714`); haste doubles Modified from `Actor::Haste()` —
-under `STATE_HASTED` it adjusts `apr` by the `IE_IMPROVEDHASTE` switch
-(×2 / +1-rounded / weak-round-up) and writes `Modified[IE_NUMBEROFATTACKS]`
-(`Actor.cpp:2838–2855`) — both unported. Port: area-boot applies the
+(`Actor.cpp:6689–6714`) — the monk bonus is unported; haste (ported, round
+51) does **not** touch `GetNumberOfAttacks`: the `Actor::RefreshEffects`
+tail block (`Actor.cpp:2837–2855` — inside the two-arg overload at :2740,
+**not** `Actor::Haste()`; the attribution here was a misnote, now fixed)
+lands the bonus in the slot itself, per "Haste" step 7. Port: area-boot applies the
 fold (field `numAttacks` + `STAT.APR` ≡ IE_NUMBEROFATTACKS seed),
 combat.js `attacksPerRound()` runs the InitRound math with the toggle kept
 on the attacker; the first pass counts as second-round (a fresh Actor's
@@ -526,9 +538,10 @@ still misses an awake one.
 
 1. Haste↔Slow mutual removal by **opcode**, not by the other spell's ResRef
    (the ResRef variant needs the spell-undo machinery, kept backlog).
-2. No APR consumption (no attack pipeline yet), no reverse-to-hit, no
-   RULES_3ED main-stat exclusion, no `Parameter2==3` strength dice, no
-   portrait icons, no PCF side effects, no spell-state immunities.
+2. No RULES_3ED main-stat exclusion, no `Parameter2==3` strength dice, no
+   portrait icons, no PCF side effects, no spell-state immunities. (APR
+   consumption landed in the round-51 recompute pass and reverse-to-hit in
+   round 45 — both retired from this round-16 list.)
 3. `maximum_values` ability override applies the hardcoded BG2 `MaximumAbility
    = 25` (Interface.cpp:1581 default) instead of reading game.ini.
 4. Signed comparisons on stat values are done with `x|0` (JS mirror of

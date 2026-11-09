@@ -206,7 +206,14 @@ seeding `IE_MC_FLAGS` (215) at boot (`CreImporter.cpp:829`); upstream's
 "unused, but working" was disproved on the disc (ten d6 alt headers, two
 wielders in placed areas, SAHZOMB flagged — LuckyRoll's `dice < 1`
 short-circuit covers the 0d6 nine, per-die luck documented as a deviation,
-`specs/stat-mods.md`).
+`specs/stat-mods.md`); and the haste APR block at the tail of `Actor::RefreshEffects`
+(`Actor.cpp:2837–2855`, the two-arg overload :2740 — not `Actor::Haste()`): after
+ALL modifiers, `STATE_HASTED` guards a signed-`IE_IMPROVEDHASTE` scaling of the
+doubled APR (×2 / `+= 2 − apr%2` round-to-even — whole numbers gain +2 — / weak
+flavor odd-only), then a **direct** `Modified[IE_NUMBEROFATTACKS]` write past the
+max-table clamp ("possibly exceeding the limit of 5", `:2837`); ported as `combat.js
+applyHasteApr` called from `map.js refreshActorEffects` with the unclamped
+`StatTable.setModifiedRaw`, consumed by `attacksPerRound` (`specs/stat-mods.md`).
 Next in this vein: the remaining
-combat backlog (haste APR, weapon-style AC, chunky-death, sleep-on-fists,
+combat backlog (weapon-style AC, chunky-death, sleep-on-fists,
 op 56 poison resist).

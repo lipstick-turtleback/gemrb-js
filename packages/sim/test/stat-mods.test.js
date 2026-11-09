@@ -14,6 +14,7 @@ import test from "node:test";
 
 import {
 	applySpellEffects,
+	attacksPerRound,
 	FX_DURATION,
 	MOD_TYPE,
 	Movable,
@@ -21,6 +22,7 @@ import {
 	OPCODE_HASTE2,
 	OPCODE_SLOW,
 	OPCODE_TOHIT,
+	refreshActorEffects,
 	STAT,
 	STATE,
 	StatTable,
@@ -88,10 +90,8 @@ const makeActor = () => {
 
 /** The map-side tick bracket (map.js updateEffects, Map.cpp:1602–1609). */
 const tick = (actor, t) => {
-	actor.stats.resetStats(); // Actor.cpp:2669–2699
 	actor.fxqueue?.cleanup(); // Map.cpp:424 sweep precedes the pass
-	actor.fxqueue?.refresh(gameAt(t)); // Actor.cpp:2740+ re-apply
-	actor.stats.endPass(); // :2775 PrevStats = nullptr
+	refreshActorEffects(actor, gameAt(t)); // map.js: reset/refresh/endPass + haste
 };
 
 const cast = (caster, target, effects) =>
@@ -396,4 +396,78 @@ test("op 54 on an actor without a StatTable is a no-op (NOT_APPLIED), not a cras
 	cast({}, mob, [fx({ opcode: OPCODE_TOHIT, parameter1: 1 })]); // plain sim mob
 	assert.equal(mob.stats, undefined);
 	assert.equal(mob.thac0, undefined);
+});
+// ---------------------------------------------------------------- haste APR (round 51)
+// The haste block of Actor::RefreshEffects (Actor.cpp:2837–2855) now runs at
+// the tail of the recompute pass (map.js refreshActorEffects), so these tests
+// drive the production bracket — reset → refresh → endPass → haste. The APR
+// slot carries the doubled import encoding (CRE byte ×2, CREImporter.cpp:
+// 1302–1305), and attacksPerRound decodes it per InitRound.
+
+const hasteAprActor = (apr) => {
+	const actor = makeActor();
+	actor.stats.setBase(STAT.APR, apr);
+	return actor;
+};
+
+const castHaste = (target, p2, duration = 60) => {
+	cast({}, target, [
+		fx({
+			opcode: OPCODE_HASTE,
+			parameter2: p2,
+			timingMode: FX_DURATION.INSTANT_LIMITED,
+			duration,
+		}),
+	]);
+};
+
+test("normal haste lifts the doubled APR to the next even number (Actor.cpp:2845–2847)", () => {
+	const target = hasteAprActor(3); // 1.5/round: unhasted alternates 2/1
+	tick(target, 5);
+	assert.equal(target.stats.getStat(STAT.APR), 3, "no haste yet");
+	castHaste(target, 0);
+	tick(target, 10); // RefreshEffects tail: apr 3 → 3 + 2 − 1 = 4
+	assert.equal(target.stats.getStat(STAT.APR), 4);
+	assert.equal(attacksPerRound(target), 2); // (4+1)>>1
+	assert.equal(attacksPerRound(target), 2); // (4+0)>>1 — steady, no alternation
+});
+
+test("improved haste doubles the APR slot past the max-table clamp (Actor.cpp:2843, :2854 “exceeding the limit of 5”)", () => {
+	const target = hasteAprActor(6); // 3/round; slot 8 maxes at 10
+	castHaste(target, 1);
+	tick(target, 10);
+	// The direct Modified write bypasses the clamp (setModifiedRaw), and the
+	// per-tick recompute law makes the >10 value safe — upstream's comment.
+	assert.equal(target.stats.getStat(STAT.APR), 12);
+	assert.equal(attacksPerRound(target), 6);
+});
+
+test("weak speed-only haste (p2=2, rank −1) only bumps odd APR up; even is untouched (Actor.cpp:2848–2850)", () => {
+	const odd = hasteAprActor(3);
+	castHaste(odd, 2);
+	tick(odd, 10);
+	assert.equal(odd.stats.getStat(STAT.APR), 4); // 3 is odd → 3+1
+	const even = hasteAprActor(2); // 1/round, whole
+	castHaste(even, 2);
+	tick(even, 10);
+	assert.equal(even.stats.getStat(STAT.APR), 2); // even → no APR cost or gift
+});
+
+test("HASTED bit without a rank (IMPROVEDHASTE −2) leaves APR alone (Actor.cpp:2851–2852)", () => {
+	const target = hasteAprActor(3);
+	target.stats.stateSet(STATE.HASTED); // set outside the opcode (no caster fx)
+	target.stats.setBase(STAT.IMPROVEDHASTE, -2); // GemRB's "not hasted via op16"
+	tick(target, 10); // empty queue: only the RefreshEffects tail runs
+	assert.equal(target.stats.getStat(STAT.APR), 3);
+});
+
+test("haste expiry returns APR to the base on the sweep pass (recompute law)", () => {
+	const target = hasteAprActor(3);
+	castHaste(target, 0, 2);
+	tick(target, 10);
+	assert.equal(target.stats.getStat(STAT.APR), 4);
+	tick(target, 2 * TPS + 2); // :1212–1216 tombstone pass re-applies haste once more
+	assert.equal(target.stats.getStat(STAT.APR), 4);
+	tick(target, 2 * TPS + 3); // swept → ResetStats → base, and the block skips
+	assert.equal(target.stats.getStat(STAT.APR), 3);
 });

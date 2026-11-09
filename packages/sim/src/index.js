@@ -32,7 +32,7 @@ export {
 	verbalConstant,
 } from "./banter.js";
 export { COLOR_SLOTS, makeDefaultPC, PC_ANIM_IDS } from "./chargen.js";
-export { attackPass, attackRoll, attacksPerRound, die, FIST } from "./combat.js";
+export { applyHasteApr, attackPass, attackRoll, attacksPerRound, die, FIST } from "./combat.js";
 export {
 	COMBAT_COUNTER,
 	DS_APPEND,
@@ -171,7 +171,7 @@ export {
 	JOURNAL_SECTION_USER,
 	JOURNAL_SECTION_USER_BIT,
 } from "./journal.js";
-export { AreaMap } from "./map.js";
+export { AreaMap, refreshActorEffects } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
 export {

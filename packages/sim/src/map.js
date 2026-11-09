@@ -7,10 +7,31 @@
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 
+import { applyHasteApr } from "./combat.js";
 import { STATE_HELPLESS } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { doStepForActor } from "./movable.js";
 import { Scriptable } from "./scriptable.js";
+
+/**
+ * The per-actor stat-refresh pass — Map::UpdateEffects → Actor::RefreshEffects
+ * (Map.cpp:1602–1609, Actor.cpp:2890–2894): the recompute law in three lines —
+ * ResetStats (Modified = BaseStats, PrevStats snapshot), every live
+ * effect re-applies onto the clean base, endPass() clears PrevStats
+ * (Actor.cpp:2669–2699, 2740+, 2775) — plus the haste APR block that
+ * RefreshEffects runs after ALL modifiers (:2837–2855; order mirrors the
+ * upstream PrevStats=null tail at :2775 preceding it at :2837). Tests drive
+ * this exact function, so the map tick and the unit tests cannot drift.
+ *
+ * @param {import("./scriptable.js").Scriptable} actor
+ * @param {import("./game.js").Game} game
+ */
+export function refreshActorEffects(actor, game) {
+	actor.stats?.resetStats();
+	actor.fxqueue?.refresh(game);
+	actor.stats?.endPass();
+	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
+}
 
 export class AreaMap {
 	/** @param {{ id?: string, script?: Scriptable, searchmap?: import("./searchmap.js").Searchmap }} [opts] */
@@ -149,16 +170,7 @@ export class AreaMap {
 
 	/** Effects expire/refresh here (phase 6 lands the EffectQueue). */
 	updateEffects(game) {
-		// Map::UpdateEffects → Actor::RefreshEffects (Map.cpp:1602–1609,
-		// Actor.cpp:2890–2894): the recompute law in three lines per actor —
-		// ResetStats (Modified = BaseStats, PrevStats snapshot), every live
-		// effect re-applies onto the clean base, endPass() clears PrevStats
-		// (Actor.cpp:2669–2699, 2740+, 2775).
-		for (const a of this.actors) {
-			a.stats?.resetStats();
-			a.fxqueue?.refresh(game);
-			a.stats?.endPass();
-		}
+		for (const a of this.actors) refreshActorEffects(a, game);
 	}
 
 	/** Map::AddProjectile append (see body; GemRB Map.cpp:2485–2501). */

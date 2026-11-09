@@ -671,6 +671,20 @@ export class StatTable {
 	}
 
 	/**
+	 * Direct write to Modified bypassing ClampStat — the Modified-side twin
+	 * of seedBase. Models upstream array assignments like
+	 * `Modified[IE_NUMBEROFATTACKS] = apr` inside Actor::RefreshEffects
+	 * (:2854), which must land unclamped — the block's own comment says the
+	 * hasted APR is "possibly exceeding the limit of 5" (:2837), while the
+	 * slot's max-table clamp would clip it (slot 8 max 10 in the doubled
+	 * encoding). Safe because the per-tick recompute law rewrites Modified
+	 * from Base + effects every pass.
+	 */
+	setModifiedRaw(stat, value) {
+		this.modified[stat] = value;
+	}
+
+	/**
 	 * The ResetStats half of the per-tick pass (Actor.cpp:2669–2699): snapshot
 	 * the current Modified into PrevStats, then `Modified = BaseStats` so live
 	 * effects re-apply onto the clean base. Call resetStats() → fxqueue

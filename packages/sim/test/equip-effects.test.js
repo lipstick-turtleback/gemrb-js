@@ -18,6 +18,7 @@ import {
 	OPCODE_AC,
 	OPCODE_REGENERATION,
 	RPD_MODE,
+	refreshActorEffects,
 	removeEquipEffects,
 	SLOT_ALL,
 	STAT,
@@ -61,9 +62,7 @@ const makeActor = ({ hp = 10, hpMax = 10, ac = 10 } = {}) => {
  * tombstones first, then the map-tick recompute bracket. */
 const equipPass = (actor, t) => {
 	actor.fxqueue?.cleanup();
-	actor.stats.resetStats();
-	actor.fxqueue?.refresh(gameAt(t));
-	actor.stats.endPass();
+	refreshActorEffects(actor, gameAt(t)); // map.js recompute bracket + haste
 };
 
 test("applyEquipEffects queues stamped records and the first pass writes AC (Item.cpp:59–62, CombatInfo.cpp:52–56)", () => {

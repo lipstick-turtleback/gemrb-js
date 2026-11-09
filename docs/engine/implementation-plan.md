@@ -476,6 +476,16 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 51): **haste APR consumed at the recompute-pass tail** —
+`map.js` `refreshActorEffects` is now the single per-actor recompute
+bracket (reset → refresh → endPass, then the `Actor::RefreshEffects` tail
+block :2837–2855: `STATE_HASTED` guard, signed `IE_IMPROVEDHASTE` rank
+scales the doubled APR — ×2 / `+= 2 - apr%2` round-to-even / odd-only weak
+flavor — with an unclamped direct slot write (`StatTable.setModifiedRaw`),
+"possibly exceeding the limit of 5"); `attacksPerRound` keeps reading the
+plain slot. The four hand-copied test brackets call the shared pass; five
+tests cover the rank branches, expiry, and the clamp-bypass pin 6 → 12 >
+max 10.
 Landed (round 50): **MC_LARGE_CREATURE alternative damage dice** — a
 weapon extended header with AltDiceSides swaps its damage dice to
 AltDiceThrown × AltDiceSides against targets whose IE_MC_FLAGS (slot 215,

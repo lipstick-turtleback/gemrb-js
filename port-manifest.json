@@ -320,6 +320,13 @@
 			"target": "packages/sim/src/combat.js (attackRoll damage assembly: alt = weapon.altDiceSides && (target.stats MC_FLAGS & MC_LARGE_CREATURE); dice/bonus swap with only the weapon's own damageBonus exchanged; roll() zero-dice passthrough mirrors LuckyRoll dice<1; per-die luck unmodelled — deviation), constants.js (MC_LARGE_CREATURE), stats.js (STAT.MC_FLAGS 215), area-boot.js (seedBase(STAT.MC_FLAGS, cre.flags) + loadWeapon carries altDiceSides/altDiceThrown/altDamageBonus), index.js (exports)",
 			"status": "done",
 			"tests": "packages/sim/test/combat.test.js (+1: flagged target gets 0d6 → max(altBonus,1) with zero dice consumed, 5d6 alt consumes five dice and drops the weapon's own +5, unflagged target keeps normal dice, AltDamageBonus ADDs); packages/sim/test/area-boot-real-disc.test.js (+1: SAHZOMB flags carry MC_LARGE_CREATURE, FIRKRA02 wields SW2H10, SW2H10 header 0d6+0 alt, MORSWORD 5d6 alt, AR0702 actors boot MC_FLAGS=0)"
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:2837–2855 (tail of Actor::RefreshEffects two-arg overload :2740: if (GetStat(IE_STATE_ID) & STATE_HASTED) { apr = GetStat(IE_NUMBEROFATTACKS); switch ((signed)GetStat(IE_IMPROVEDHASTE)) { case 1: apr += apr; case 0: apr += 2 - apr%2; case -1: if (apr%2) apr++; } Modified[IE_NUMBEROFATTACKS] = apr; } — direct write bypasses SetStat clamp, comment :2837 “possibly exceeding the limit of 5”, :2838 “after ALL other modifiers”)",
+			"portedBy": "packages/sim/src/combat.js applyHasteApr (called by map.js refreshActorEffects — the per-actor recompute bracket reset/refresh/endPass + haste — used by both the map tick and the test brackets); packages/sim/src/stats.js setModifiedRaw (unclamped Modified write, :2854 twin)",
+			"status": "done",
+			"discEvidence": "synthetic; BG2-demo disc carries no disc-cast haste in the harness — behavior pinned by stat-mods.test.js (all four rank branches: improved 6→12 past slot-8 max 10, normal 3→4, weak odd 3→4 / even 2 unchanged, default −2 untouched; expiry returns base)",
+			"notes": "Rank −1 (weak/speed-only flavor) case was missing from the round-16 spec summary and is now documented; upstream RefreshPCStats skill effects (:2838) and non-ticking actors are stated deviations. specs/stat-mods.md “Haste” step 7 rewritten; decisions.md 2026-11-09."
 		}
 	]
 }

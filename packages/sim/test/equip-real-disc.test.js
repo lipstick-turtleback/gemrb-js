@@ -120,7 +120,8 @@ test("LEAT01's equipping block caps a real actor's AC to 8 from disc bytes", { s
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT, parseItm } = await import("@grb/core");
-	const { applyEquipEffects, removeEquipEffects, STAT, StatTable } = await import("@grb/sim");
+	const { applyEquipEffects, removeEquipEffects, refreshActorEffects, STAT, StatTable } =
+		await import("@grb/sim");
 
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -143,9 +144,7 @@ test("LEAT01's equipping block caps a real actor's AC to 8 from disc bytes", { s
 
 	const pass = (t) => {
 		game.gameTime = t;
-		owner.stats.resetStats();
-		owner.fxqueue.refresh(game);
-		owner.stats.endPass();
+		refreshActorEffects(owner, game); // map.js recompute bracket + haste
 	};
 	pass(1);
 	assert.equal(owner.stats.getSignedStat(STAT.AC), 8, "op0 p1=8 p2=16 caps AC 10 → 8");

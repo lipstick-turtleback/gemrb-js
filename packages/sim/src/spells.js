@@ -323,9 +323,10 @@ function applyDamageEffect(fx, caster, target, world) {
 /**
  * fx_set_hasted_state port (FXOpcodes.cpp:1547–1589; law detail in
  * docs/engine/specs/stat-mods.md). Deviations stated there: removal of the
- * rival Slow effects is by opcode, not by spell resRef; no portrait icons;
- * no APR consumption yet (the haste APR bonus is applied in
- * Actor::RefreshEffects :2838–2848, but the sim has no attack pipeline).
+ * rival Slow effects is by opcode, not by spell resRef; no portrait icons.
+ * APR consumption lives where upstream does it — at the end of the
+ * recompute pass, combat.js applyHasteApr (Actor.cpp:2837–2855) — never in
+ * this handler ("APR itself is not touched here", spec §Haste step 7).
  * Targets without a StatTable get FX_NOT_APPLIED (upstream actors always
  * own BaseStats; test fixtures of bare actors don't).
  */

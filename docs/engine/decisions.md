@@ -6,6 +6,39 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Haste APR: the bonus lands in the slot, at the pass tail, unclamped (round 51)
+
+Round 16's `fx_set_hasted_state` promised an APR bonus and declared it
+unconsumed; round 45's `attacksPerRound` cited the same block as unported.
+Round 51 joins the ends: the `Actor.cpp:2837–2855` block sits inside
+`Actor::RefreshEffects` — the two-arg overload beginning `:2740`, **not**
+`Actor::Haste()` (an earlier spec note misattributed it, now corrected) —
+running after `ResetStats` + effect re-apply and after the `PrevStats`
+clear (`:2775` precedes `:2837`). The block: guard
+`IE_STATE_ID & STATE_HASTED` (:2839); `apr = GetStat(IE_NUMBEROFATTACKS)`
+(:2840) — the doubled import encoding; switch on signed
+`IE_IMPROVEDHASTE` (:2841–2853): 1 improved `apr += apr`; 0 normal
+`apr += 2 - apr % 2` (upstream's "// +1, round down" is sloppy — only x.5
+APR gains 1, whole numbers gain 2); −1 weak `if (apr % 2) apr++` — the
+speed-only flavor costs a whole-number-APR creature nothing, a case the
+round-16 spec summary had omitted; default (−2) untouched; then **direct**
+`Modified[IE_NUMBEROFATTACKS] = apr` (:2854). The direct write bypasses
+`SetStat`'s max-table clamp, and it must: "possibly exceeding the limit of
+5" (:2837) is APR 11+ in our doubled encoding, where slot 8 maxes at 10.
+
+Port: `combat.js` `applyHasteApr(stats)` called at the tail of `map.js`
+`refreshActorEffects` — the per-actor recompute bracket, now the single
+home of the whole pass (reset → refresh → endPass → haste), with the four
+hand-copied test brackets calling it too so nobody drifts from production.
+`StatTable.setModifiedRaw` is the unclamped Modified write — one
+`Modified[...] = apr` assignment, not a general `setBase` bypass; safe
+because the recompute law rewrites Modified from Base + effects every tick.
+Deviations: upstream's `RefreshPCStats` skill effects run above the block
+(:2838) and are unmodelled; an actor never run through the map tick keeps
+unhasted APR (upstream also only refreshes via RefreshEffects). Tests: all
+four rank branches, expiry return, and the clamp-bypass pin APR 6 → 12 >
+slot max 10.
+
 ## 2026-11-09 — MC_LARGE_CREATURE AltDice: "unused, but working" — the disc says _used_
 
 Round 50. `Actor.cpp:7551–7555` swaps a weapon's damage dice to
