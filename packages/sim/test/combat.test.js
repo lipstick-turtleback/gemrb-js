@@ -8,6 +8,7 @@ import test from "node:test";
 import {
 	attackPass,
 	attackRoll,
+	attacksPerRound,
 	createRng,
 	die,
 	FIST,
@@ -75,16 +76,18 @@ test("the weapon's damage type selects the target's AC modifier line (GetDefense
 		null,
 	);
 });
-test("THAC0 hit line: d20 >= thac0 - target.ac decides normal swings", () => {
-	// thac0 15 vs ac 10 needs d20 >= 5; d20 4 misses, d20 5 hits.
+test("THAC0 hit line: d20 > thac0 - target.ac decides normal swings (strict >)", () => {
+	// GemRB's BG2 check is strict: with ReverseToHit (Actor.cpp:122, :1673)
+	// success is `roll + defense > tohit` (:7565–7573), so thac0 15 vs ac 10
+	// needs d20 > 5: a 5 lands exactly on the threshold and misses, a 6 hits.
 	const miss = attackRoll({
-		game: { rng: rngFrom(0.15) }, // d20 = 4
+		game: { rng: rngFrom(0.2) }, // d20 = 5 → 15 ≤ 15: exact threshold misses
 		attacker: { thac0: 15, numAttacks: 1 },
 		target: liveTarget(100, 10),
 	});
 	assert.equal(miss, null);
 	const hit = attackRoll({
-		game: { rng: rngFrom(0.2, 0.5) }, // d20 = 5, then the damage roll
+		game: { rng: rngFrom(0.25, 0.5) }, // d20 = 6, then the damage roll
 		attacker: { thac0: 15, numAttacks: 1, weapon: { diceThrown: 1, diceSides: 4, damageBonus: 0 } },
 		target: liveTarget(100, 10),
 	});
@@ -121,10 +124,11 @@ test("a +N weapon lowers the THAC0 threshold (disc stores positive file bonuses)
 
 test("the fx to-hit bonus (op 54) lowers the threshold like the weapon bonus", () => {
 	// STAT.TOHIT holds the ToHitStats fxBonus stack in GemRB's bonus form
-	// (CombatInfo.cpp:288); ToHitStats::GetTotal folds it into `roll + tohit
-	// > defense` (:7574), so in our THAC0 form combat.js subtracts it from
-	// the threshold. thac0 15 vs ac 10 needs d20 ≥ 5; the +1 Bless-style
-	// bonus (threshold 14) lets a 4 connect.
+	// (CombatInfo.cpp:288); ToHitStats::GetTotal folds it into the strict
+	// `roll + defense > tohit` (:7565–7573), so in our THAC0 form combat.js
+	// subtracts it from the threshold. thac0 15 vs ac 10 needs d20 > 5; the
+	// +1 Bless-style bonus (threshold 14) lets a 5 connect where it missed
+	// before — the exact-threshold roll 15 ≤ 15 still misses unbuffed.
 	const blessed = {
 		thac0: 15,
 		numAttacks: 1,
@@ -134,7 +138,7 @@ test("the fx to-hit bonus (op 54) lowers the threshold like the weapon bonus", (
 	blessed.stats.newStat(STAT.TOHIT, 1, MOD_TYPE.ADDITIVE); // the transient op54 write
 	assert.equal(
 		attackRoll({
-			game: { rng: rngFrom(0.15) }, // d20 = 4
+			game: { rng: rngFrom(0.2) }, // d20 = 5 → 15 ≤ 15 without the bonus
 			attacker: { thac0: 15, numAttacks: 1 },
 			target: liveTarget(100, 10),
 		}),
@@ -143,7 +147,7 @@ test("the fx to-hit bonus (op 54) lowers the threshold like the weapon bonus", (
 	);
 	assert.ok(
 		attackRoll({
-			game: { rng: rngFrom(0.15, 0.5) }, // d20 = 4, then the damage roll
+			game: { rng: rngFrom(0.2, 0.5) }, // d20 = 5 → 15 > 14 with the bonus
 			attacker: blessed,
 			target: liveTarget(100, 10),
 		}),
@@ -173,7 +177,13 @@ test("natural 1 always misses, even a guaranteed hit", () => {
 	assert.equal(target.hp, 100);
 });
 
-test("attackPass swings numAttacks times per round", () => {
+test("attackPass alternates x.5-APR swings across rounds (InitRound law)", () => {
+	// numAttacks holds GemRB's doubled encoding (CREImporter.cpp:1302–1305):
+	// 3 ≡ APR 1.5, which per InitRound (Actor.cpp:6814–6849) alternates
+	// (3+1)>>1 = 2 swings on "second rounds" and (3+0)>>1 = 1 → min-1 guard
+	// → 1 swing on others; the first pass counts as second-round because a
+	// fresh Actor's secondround starts false and its first InitRound flips
+	// it true (:6817).
 	const attacker = {
 		thac0: 10,
 		numAttacks: 3,
@@ -181,13 +191,55 @@ test("attackPass swings numAttacks times per round", () => {
 	};
 	const target = liveTarget(1000, 0);
 	// Every swing a natural 20: d20=20 and then one damage roll each.
-	const total = attackPass({
-		game: { rng: rngFrom(0.995, 0.5, 0.995, 0.5, 0.995, 0.5) },
+	const p1 = attackPass({
+		game: { rng: rngFrom(0.995, 0.5, 0.995, 0.5) },
 		attacker,
 		target,
 	});
-	assert.equal(total.hits, 3);
-	assert.ok(total.damage >= 3 && total.damage <= 12);
+	assert.equal(p1.swings, 2, "second-round pass: (3+1)>>1 = 2 swings");
+	assert.equal(p1.hits, 2);
+	assert.ok(p1.damage >= 2 && p1.damage <= 8);
+	const p2 = attackPass({
+		game: { rng: rngFrom(0.995, 0.5) },
+		attacker,
+		target,
+	});
+	assert.equal(p2.swings, 1, "first-round pass: 3>>1 = 0 → min-1 guard");
+	assert.equal(p2.hits, 1);
+	const p3 = attackPass({
+		game: { rng: rngFrom(0.995, 0.5, 0.995, 0.5) },
+		attacker,
+		target,
+	});
+	assert.equal(p3.swings, 2, "alternation repeats");
+	assert.equal(p3.hits, 2);
+});
+
+test("attacksPerRound: doubled encoding, steady APR, and the zero-APR exemption", () => {
+	// Table over the doubled encoding (InitRound, Actor.cpp:6814–6849): even
+	// values swing steadily; odd values alternate (S+1)/2, S/2→guard(1).
+	// A true 0 never swings — the Candlekeep-rat exemption (:6835–6838).
+	const rounds = (apr, n) => {
+		const attacker = { numAttacks: apr };
+		return Array.from({ length: n }, () => attacksPerRound(attacker));
+	};
+	assert.deepEqual(rounds(0, 4), [0, 0, 0, 0], "0-APR creatures never swing");
+	assert.deepEqual(rounds(1, 4), [1, 1, 1, 1], "APR 1: guard keeps it at 1");
+	assert.deepEqual(rounds(2, 4), [1, 1, 1, 1], "APR 2 (raw byte 1): steady 1");
+	assert.deepEqual(rounds(4, 4), [2, 2, 2, 2], "APR 4 (raw byte 2): steady 2");
+	assert.deepEqual(rounds(6, 4), [3, 3, 3, 3], "APR 6 (raw byte 3): steady 3");
+	assert.deepEqual(rounds(3, 4), [2, 1, 2, 1], "APR 3 (raw byte 7): alternates 2/1");
+	assert.deepEqual(rounds(5, 4), [3, 2, 3, 2], "APR 5 (raw byte 8): alternates 3/2");
+	// The StatTable slot is authoritative when seeded (boot seeds both);
+	// a stats-bearing actor without the APR write falls back to the field
+	// rather than degrading to the zero-APR exemption.
+	const fromStat = { numAttacks: 1 };
+	fromStat.stats = new StatTable();
+	fromStat.stats.seedBase(STAT.APR, 8);
+	assert.equal(attacksPerRound(fromStat), 4, "(8+1)>>1 = 4");
+	const unseeded = { numAttacks: 2 };
+	unseeded.stats = new StatTable();
+	assert.equal(attacksPerRound(unseeded), 1, "no APR write → field, not 0");
 });
 
 test("weapon dice respect thrown/sides/bonus within bounds", () => {

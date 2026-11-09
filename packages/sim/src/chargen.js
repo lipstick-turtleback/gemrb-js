@@ -127,7 +127,10 @@ export function makeDefaultPC({ rng }) {
 		hpMax,
 		ac: 10,
 		thac0: 20,
-		numAttacks: 1,
+		// Doubled-encoding form (CREImporter.cpp:1302–1305): a fresh 1.0-APR
+		// fighter is raw byte 1, which the import fold turns into 2 — steady
+		// 1 swing/round in combat.js attacksPerRound (Actor.cpp:6826–6833).
+		numAttacks: 2,
 		level: 1,
 		xp: 0,
 		gold: 20 + roll(rng, 1, 30, 0),

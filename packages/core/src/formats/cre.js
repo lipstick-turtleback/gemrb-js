@@ -11,7 +11,9 @@
 // Engine-side transforms are deliberately NOT applied here (they belong to
 // the actor/fx layer and would break byte-identical round-trips):
 //   - SetupColor / RANDCOLR.2DA colour remap (GetActorBG colours loop)
-//   - numAttacks ×2 encoding (CREImporter.cpp:1308)
+//   - numAttacks ×2/>10→−11 fold (CREImporter.cpp:1302–1305; ported at
+//     ARE boot — see sim/area-boot.js — not in the decoder, to keep the
+//     raw byte for byte-identical round-trips)
 //   - STATE_DEAD derivation from HP<=0 && xpValue<0 (CREImporter.cpp:851)
 //   - shortStrRef == -1 → longStrRef fallback (CREImporter.cpp:821)
 //   - gold loot roll / ResolveRandomItem / SanitizeCharges (Interface.cpp)
@@ -364,8 +366,15 @@ export function parseCre({ name, bytes }) {
 	cre.naturalAc = reader.readI16();
 	cre.effectiveAc = reader.readI16();
 	for (let i = 0; i < 4; i++) cre.acMods[i] = reader.readI16();
-	cre.thac0 = reader.readU8();
-	cre.numAttacks = reader.readU8();
+	// ToHit and APR are SIGNED upstream (`ieByteSigned tmpByte` reads,
+	// CREImporter.cpp:1299–1305 GetActorBG): the ToHit byte feeds
+	// `ToHit.SetBase(tmpByte)` verbatim (ToHitStats::SetBase stores raw,
+	// CombatInfo.cpp:228–235), so a ≥128 byte is a *negative* threshold —
+	// a hit `d20 + AC > thac0` then always lands (except nat 1). APR keeps
+	// the raw byte here; the ×2/>10→−11 fold is the importer's job
+	// (:1302–1305), applied at area boot.
+	cre.thac0 = reader.readI8();
+	cre.numAttacks = reader.readI8();
 	// The save + resist block is SIGNED upstream (ieByteSigned —
 	// CREImporter.cpp:1306–1310 saves, :1311–1321 resistances; negative
 	// saves/resists are real in shipped data, so a 0xCE byte reads as −50,
@@ -562,8 +571,8 @@ export function serializeCre(cre) {
 	w.i16(cre.naturalAc);
 	w.i16(cre.effectiveAc);
 	for (const m of cre.acMods) w.i16(m);
-	w.u8(cre.thac0);
-	w.u8(cre.numAttacks);
+	w.i8(cre.thac0); // signed symmetric read, see decoder @0x52 comment
+	w.i8(cre.numAttacks); // raw pre-fold byte (fold lives in sim/area-boot)
 	for (const s of cre.saves) w.i8(s); // signed, see decoder :1306–1331
 	for (const r of cre.resistances) w.i8(r);
 	for (let i = 0; i < 9; i++) w.u8(cre.skills[i]);

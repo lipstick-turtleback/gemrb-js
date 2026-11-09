@@ -476,6 +476,23 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 45): **THAC0/APR parity** — two boundary laws in the melee
+core. The hit check is **strict** `>`: under BG2's `ReverseToHit`
+(`Actor.cpp:122`, `:1673`) `PerformAttack` succeeds on `roll + defense >
+tohit` (`:7565–7574`), so an exact-threshold d20 now misses (two fixed-d20
+unit tests shifted one roll accordingly; disc combat had no boundary
+coincidences). And the CRE APR byte @0x53 is folded at import — `byte×2;
+
+> 10 → −11; (ieByte)` (`CREImporter.cpp:1302–1305`) — with `InitRound`swinging`(S + secondround) >> 1` and skipping the min-1 floor for true
+zero-APR creatures (`:6814–6849`; 4 rats on the disc, 352/3155 CREs need
+the fold). Both bytes decode signed (`ieByteSigned`), area-boot applies the
+fold into `numAttacks`+`STAT.APR`, and the pure `attacksPerRound()`runs
+the InitRound math with the`secondRound`toggle on the attacker.
+Deviations: toggle flips per`attackPass`; haste/monk/dual-wield deltas
+unported. Law doc: `specs/stat-mods.md` "ReverseToHit and the THAC0/APR
+> import". Tests: +35 unit lines incl. a pure law table (steady/alternating/
+> zero-exempt) +2 disc pins (mephit folded 4, RIBALD raw 5/3).
+
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
 audio, zero Python GUI.** Everything else is a mock that records calls.

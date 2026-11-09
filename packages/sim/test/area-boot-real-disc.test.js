@@ -89,6 +89,15 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	assert.deepEqual(savesOf("MEPAIR01"), [13, 15, 14, 16, 16]);
 	assert.equal(map.actors[0].stats.getStat(STAT.LUCK) | 0, 0, "mephits have no luck");
 
+	// ToHit + APR import (GetActorBG, CREImporter.cpp:1299–1305): the mephit
+	// carries THAC0 17 raw and APR byte 2, which the importer folds to the
+	// doubled encoding 2×2 = 4 — steady 2 swings per round. Both views of
+	// the value are pinned (field + STAT.APR ≡ IE_NUMBEROFATTACKS slot).
+	const mephit = map.actors.find((a) => a.creResRef === "MEPAIR01");
+	assert.equal(mephit.thac0, 17);
+	assert.equal(mephit.numAttacks, 4, "raw byte 2 folds to doubled 4, not raw 2");
+	assert.equal(mephit.stats.getStat(STAT.APR) | 0, 4);
+
 	// ARE exits are mounted on the map (GemRB Map::entrances): AR0601 has
 	// exactly one, "Exit0602", and the area it names really is on the disc.
 	assert.equal(map.entrances.length, 1);
@@ -156,4 +165,9 @@ test("RIBALD.CRE carries nontrivial save bytes and the max luck byte (raw signed
 	});
 	assert.deepEqual(cre.saves, [3, 1, 6, 6, 4]); // DEATH,WANDS,POLY,BREATH,SPELL
 	assert.equal(cre.skills[9], 20); // luck
+	// Raw signed ToHit + APR bytes @0x52/0x53 (ieByteSigned, :1299–1305),
+	// before the boot fold: THAC0 5 and APR byte 3, which folds to 2×3 = 6
+	// (≤ 10, no subtract) → steady 3 swings per round.
+	assert.equal(cre.thac0, 5);
+	assert.equal(cre.numAttacks, 3);
 });

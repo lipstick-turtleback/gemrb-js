@@ -156,9 +156,10 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 `:230–233`) — plus generic/fx/weapon/proficiency/ability bonus lines summed
 in `GetTotal()` (`:317–319`), and the hit check adds the total to the d20
 roll: `roll + rollMod > defense` (`Actor.cpp:7574`) — **bonus form**, bigger
-is better. Our hit check keeps the classic THAC0 form (`d20 + defense ≥
-thac0`, combat.js), so every bonus delta arrives **negated** — the same
-translation law as the weapon THAC0Bonus.
+is better. Our hit check keeps the classic THAC0 form (`d20 + defense >
+thac0` — strict, see "ReverseToHit and the THAC0/APR import" below), so
+every bonus delta arrives **negated** — the same translation law as the
+weapon THAC0Bonus.
 
 Branches (upstream → port, `spells.js fxToHitModifier`):
 
@@ -184,6 +185,66 @@ Model split: our to-hit **base** stays the plain `target.thac0` field (the
 subtracts `getSignedStat(STAT.TOHIT)`. `ToHitStats::HandleGenericBonus`
 (`:297+`, the `IE_GENERIC_BONUS` line Actor.cpp:7139–7142 feeds) has no
 writer yet — backlog.
+
+## ReverseToHit and the THAC0/APR import (round 45)
+
+**ReverseToHit.** BG2 sets `ReverseToHit` true (member init `Actor.cpp:122`,
+re-read from the game-options GFF `REVERSE_TOHIT` at `:1673`). Under it the
+hit check in `PerformAttack` becomes
+`success = (roll + rollMod) > (ReverseToHit ? tohit : defense)`
+(`:7565–7574`) with `rollMod` = the defender's effective AC (the
+`GetDefense` damage-type-modified total, `:7219+`) and `tohit` = the
+ToHitStats total. So the comparison is **strict**: a d20 landing exactly on
+`threshold − defense` misses. The classic AD&D reading
+`d20 ≥ thac0 − AC` lets one boundary swing per check; combat.js follows the
+upstream strict inequality (`d20 + defense <= thac0` ⇒ miss).
+
+The threshold's bonus signs: `GetCombatDetails` negates the summed weapon
+THAC0 bonus first (`if (ReverseToHit) THAC0Bonus = -THAC0Bonus;` then
+`SetWeaponBonus(THAC0Bonus)`, `:6985–6995`), the BG2 `GetToHit` negates the
+generic line (`ToHit.SetGenericBonus(-generic); return ToHit.GetTotal()`,
+`:7089–7091`), and `ToHitStats::HandleFxBonus` under ReverseToHit stores
+`SetBase(base − mod)` / `SetFxBonus(−mod)` (`CombatInfo.cpp`) — i.e. every
+bonus enters the summed total **negated** over the raw base.
+`ToHitStats::RefreshTotal` sums `base + proficiency + armor + shield +
+ability + weapon + generic + fx` (`:317–319`). The base itself is the CRE
+byte verbatim — `ToHit.SetBase(BaseStats[IE_TOHIT])` (`Actor.cpp:6739`),
+imported `ieByteSigned` (`CREImporter.cpp:1299–1301`). Conclusion: **the CRE
+ToHit byte is the THAC0 threshold**; our `thac0` field + negated-bonus
+subtractions reproduce the total exactly, and this is what validates the
+op-54 port direction above.
+
+**APR doubling.** The CRE attacks-per-round byte @0x53 is not APR: the BG2
+importer folds it — `tmpWord = tmpByte * 2; if (tmpWord > 10) tmpWord -= 11;
+act->BaseStats[IE_NUMBEROFATTACKS] = (ieByte) tmpWord;`
+(`CREImporter.cpp:1302–1305`, signed read, `(ieByte)` truncation: raw 0xFF →
+−1 → 254). This doubled encoding is what IE_NUMBEROFATTACKS holds, and
+`Actor::InitRound` (`:6814–6849`) turns it into swings per combat round:
+
+- toggle the per-Actor `secondround` flag (`:6817`);
+- `attackcount = GetNumberOfAttacks(); if (secondround) attackcount++;
+  attackcount >>= 1;` (`:6826–6833`) — odd values alternate (S+1)/2 /
+  S/2→1 (byte 7 → 3 → 2/1/2/1…), even values swing steadily (byte 3 → 6 →
+  3,3,3…), bytes 1–5 are fixed points of the fold (always their own value);
+- `if (attackcount < 1 && BaseStats[IE_NUMBEROFATTACKS] != 0) attackcount =
+  1;` (`:6835–6838`) — the minimum-of-1 floor skips true zero-APR
+  creatures, per the upstream comment about the Candlekeep rats. On this
+  disc: exactly 4 such CREs (RAT2, MONK, MONKD2, MONKDE), and 352/3155
+  (11%) carry bytes >5 where the fold changes behavior; byte 6 never
+  occurs.
+
+`GetNumberOfAttacks` itself is `IE_NUMBEROFATTACKS + monk-fists bonus`
+(`Actor.cpp:6689–6714`); haste doubles Modified from `Actor::Haste()` —
+under `STATE_HASTED` it adjusts `apr` by the `IE_IMPROVEDHASTE` switch
+(×2 / +1-rounded / weak-round-up) and writes `Modified[IE_NUMBEROFATTACKS]`
+(`Actor.cpp:2838–2855`) — both unported. Port: area-boot applies the
+fold (field `numAttacks` + `STAT.APR` ≡ IE_NUMBEROFATTACKS seed),
+combat.js `attacksPerRound()` runs the InitRound math with the toggle kept
+on the attacker; the first pass counts as second-round (a fresh Actor's
+first InitRound flips the flag true, so the first round gets the +1). A
+stats-bearing actor without the APR write falls back to the raw field
+instead of the zero exemption — a deliberate safety net for chargen PCs,
+which carry no BaseStats import.
 
 ## Damage-type resistances (ops 27–31, 84–89) + `dmginfo.2da`
 

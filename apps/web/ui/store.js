@@ -73,8 +73,9 @@ export const trade = makeStore({
 
 /**
  * Character sheet window: { open, snapshot } where snapshot is host-resolved
- * { name, class, level, xp, hp, hpMax, ac, thac0, attacks, stats, thieving,
- * gold } (chargen.js shape + live HP). The "c" key (BG2 CharScreen.py)
+ * { name, class, level, xp, hp, hpMax, ac, thac0, attacks (APR as "S/2",
+ * the importer's doubled encoding — CREImporter.cpp:1302–1305), stats,
+ * thieving, gold } (chargen.js shape + live HP). The "c" key (BG2 CharScreen.py)
  * toggles it; main.js refreshes while open.
  */
 export const char = makeStore({ open: false, snapshot: null });

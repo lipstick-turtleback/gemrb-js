@@ -98,9 +98,10 @@ export function die(target) {
  * `THAC0Bonus` (positive on the disc for a "+N" weapon) goes into
  * ToHit.SetWeaponBonus (:6994–6996, launcher bonus deferred) and the check
  * is `roll + tohit > defense` in PerformAttack (:7574). We keep the classic
- * THAC0 form (lower threshold = easier hit), so the same file bonus is
- * SUBTRACTED from the threshold here. DamageBonus is additive in both
- * models (LuckyRoll(header->DiceThrown, header->DiceSides, DamageBonus,
+ * THAC0 form for the threshold (lower = easier hit), so the same file bonus
+ * is SUBTRACTED from the threshold here — while the comparison itself is
+ * GemRB's strict `>` (see the hit test below). DamageBonus is additive in
+ * both models (LuckyRoll(header->DiceThrown, header->DiceSides, DamageBonus,
  * …), :7557).
  */
 export function attackRoll({ game, attacker, target }) {
@@ -134,7 +135,17 @@ export function attackRoll({ game, attacker, target }) {
 	// compares `roll + rollMod > defense` (:7574). We keep the THAC0 form, so
 	// the whole defense lands on the right-hand side of the threshold.
 	const defense = ac + defenseModVsDamageType(target, weapon.damageType, game?.dmgInfo);
-	if (!natural && d20 < thac0 - defense) {
+	// The hit test itself is strict `>` under GemRB's ReverseToHit regime:
+	// BG2 sets ReverseToHit true (flag default Actor.cpp:122; GFFlags::
+	// REVERSE_TOHIT at :1673), and PerformAttack then evaluates
+	// `success = (roll + rollMod) > (ReverseToHit ? tohit : defense)` with
+	// rollMod = our `defense` and tohit = the ToHitStats total whose BG2
+	// branch negates every bonus into the raw THAC0 base (`ToHit.SetGeneric
+	// Bonus(-generic); return ToHit.GetTotal()`, :7089–7091) — so a hit is
+	// `d20 + defense > thac0` and a roll landing exactly on the threshold
+	// MISSES. The classic `d20 ≥ thac0 − AC` form lets one boundary swing
+	// through per check; we follow the upstream strict inequality.
+	if (!natural && d20 + defense <= thac0) {
 		mainLogger.combat(
 			"Combat",
 			"{} swings at {}: d20={} vs THAC0 {} (AC {}), miss",
@@ -199,15 +210,62 @@ export function attackRoll({ game, attacker, target }) {
 }
 
 /**
- * One combat round's worth of swings: numAttacks (CRE @0x53, GemRB
- * GetNumberAttacksPerRound) hits at the weapon. Pacing is the caller's job —
+ * GemRB Actor::InitRound's swing count for this round (Actor.cpp:6814–6849).
+ * IE_NUMBEROFATTACKS holds APR in the doubled encoding the CRE importer
+ * folds the raw byte into (`byte * 2; > 10 → −11` —
+ * CREImporter.cpp:1302–1305; seeded at area boot), and InitRound toggles a
+ * per-actor `secondround` flag every combat round (Actor::secondround,
+ * flipped at :6817) before computing
+ * `attackcount = (apr + (secondround ? 1 : 0)) >> 1` (:6826–6833). Odd
+ * values therefore alternate 1/2 (byte 7 → 3 → rounds of 1, 2, 1, 2 …),
+ * which is how half- and x.5-APR creatures attack; even values swing
+ * steadily. The minimum of 1 applies only to creatures whose base APR is
+ * non-zero — "some creatures, like the rats in Candlekeep, have 0 APR and
+ * still must attack" is the upstream exemption comment inverted,
+ * :6835–6838: a true 0-APR creature gets zero swings.
+ *
+ * The toggle is a mutation of `attacker.secondRound` exactly like GemRB's
+ * member flip: the first pass counts as the "second round" (a fresh Actor's
+ * flag starts false and the first InitRound flips it to true, so its first
+ * round gets the +1). GetNumberOfAttacks also adds monk-fist and dual-wield
+ * bonuses (:6689–6712) and haste doubles Modified (Actor.cpp:2838–2855) —
+ * all unported; we read the BaseStats import write only.
+ *
+ * @param {object} attacker actor with `stats` (StatTable) or a plain
+ *   `numAttacks` field already holding the doubled encoding
+ * @returns {number} swings for this round (may be 0)
+ */
+export function attacksPerRound(attacker) {
+	const secondRound = !(attacker.secondRound ?? false);
+	attacker.secondRound = secondRound;
+	// Stat slot first (STAT.APR ≡ IE_NUMBEROFATTACKS), field as fallback;
+	// boot writes both to the same folded value. An actor with a StatTable
+	// but no seeded APR must not degrade to a 0-APR rat, hence `if (seeded)`
+	// — a deliberate safety net over the raw GetStat read, since our chargen
+	// PCs and test mobs carry no BaseStats import.
+	let apr = attacker.numAttacks ?? 1;
+	if (attacker.stats) {
+		const seeded = attacker.stats.getSignedStat(STAT.APR);
+		if (seeded) apr = seeded;
+	}
+	let attackcount = apr + (secondRound ? 1 : 0);
+	attackcount >>= 1;
+	if (attackcount < 1 && apr !== 0) attackcount = 1;
+	return attackcount;
+}
+
+/**
+ * One combat round's worth of swings per GemRB's InitRound math (see
+ * attacksPerRound): CRE APR @0x53 folded to the doubled encoding decides
+ * how many times the weapon hits this round. Pacing is the caller's job —
  * beginAttack gates passes on a nextAttackTick deadline so one pass lands
  * per 6 s round (GemRB's combat round, 60 sim ticks at 10 Hz), exactly like
  * CombatRound firing all of a round's attacks at once.
  */
 export function attackPass({ game, attacker, target }) {
-	const total = { hits: 0, damage: 0 };
-	const swings = Math.max(1, attacker.numAttacks ?? 1);
+	const total = { hits: 0, damage: 0, swings: 0 };
+	const swings = attacksPerRound(attacker);
+	total.swings = swings;
 	for (let i = 0; i < swings; i++) {
 		if (target.dead || (target.hp ?? 0) <= 0) break;
 		const res = attackRoll({ game, attacker, target });

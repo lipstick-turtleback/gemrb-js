@@ -6,6 +6,40 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — THAC0 hit check is strict `>` under ReverseToHit; CRE APR byte is stored folded at import
+
+Round 45. Two parity fixes in the melee core, both dug from the oracle and
+written up in `specs/stat-mods.md` ("ReverseToHit and the THAC0/APR import"):
+
+1. **Strict `>`:** BG2 sets `ReverseToHit` (`Actor.cpp:122`, `:1673`) and
+   `PerformAttack` then checks `(roll + rollMod) > (ReverseToHit ? tohit :
+   defense)` (`:7565–7574`). We had the classic `d20 ≥ thac0 − AC` form,
+   which hits one boundary roll too many. `attackRoll` now misses when
+   `d20 + defense <= thac0`. The two fixed-d20 unit tests that pinned the
+   old equality case (`THAC0 hit line`, op-54 fx bonus) shifted their
+   pinned d20 by one accordingly; real-disc combat fixtures proved the
+   boundary never coincided there. Deviations retained: THAC0-form
+   threshold with negated bonuses (the negation is what ReverseToHit does
+   upstream), natural 1/20 overrides unchanged.
+2. **APR doubling:** the CRE byte @0x53 is folded at import —
+   `byte*2; >10 → −11; (ieByte)` (`CREImporter.cpp:1302–1305`) — and
+   `InitRound` swings `(S + secondround) >> 1` with the min-1 floor skipped
+   for true zero-APR creatures (`Actor.cpp:6814–6849`). 352/3155 disc CREs
+   (11%) are affected; 4 are rats (zero swings). area-boot applies the fold
+   into `numAttacks` + `STAT.APR`; new pure function `attacksPerRound`
+   holds the InitRound math, toggle kept on the attacker (first pass is
+   "second round", matching a fresh Actor). **Deviations:** the toggle
+   flips per `attackPass` (our combat-round entry) instead of an engine
+   round timer; haste/monk/dual-wield APR deltas unported; actors with a
+   StatTable but no APR write fall back to the field rather than the zero
+   exemption (chargen PCs have no BaseStats import).
+
+Both CRE bytes are `ieByteSigned` reads (`:1299–1305`), so cre.js now
+decodes `thac0`/`numAttacks` signed (round-trip preserved via symmetric
+`i8` writes); the decoder still keeps the raw APR byte for byte-identical
+round-trips — the fold lives in the sim boot layer, where GemRB's importer
+does it.
+
 ## 2026-11-09 — Saving throws: bit-mapped SavingThrowType, one d20 set per spell, lazy dice priming
 
 Round 44. CRE save bytes `0x54–0x58` now seed stats 9–13 and luck `0x6d`

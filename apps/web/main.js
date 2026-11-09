@@ -1873,7 +1873,10 @@ function pushChar() {
 			// ArmorClass::RefreshTotal, CombatInfo.cpp:88–94).
 			ac: pc.stats ? pc.stats.getSignedStat(STAT.AC) : pc.ac,
 			thac0: pc.thac0,
-			attacks: pc.numAttacks ?? 1,
+			// Doubled encoding (CREImporter.cpp:1302–1305): APR = stored/2,
+			// same law the creature sheet shows via aprDisplay — a fresh PC
+			// is 2/2 = one swing per round.
+			attacks: `${pc.numAttacks ?? 2}/2`,
 			gold: pc.inv?.gold ?? 0,
 			stats: {
 				strength: pc.strength,

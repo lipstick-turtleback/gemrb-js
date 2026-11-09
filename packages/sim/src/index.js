@@ -22,7 +22,7 @@ export {
 	verbalConstant,
 } from "./banter.js";
 export { COLOR_SLOTS, makeDefaultPC, PC_ANIM_IDS } from "./chargen.js";
-export { attackPass, attackRoll, die, FIST } from "./combat.js";
+export { attackPass, attackRoll, attacksPerRound, die, FIST } from "./combat.js";
 export {
 	COMBAT_COUNTER,
 	DS_APPEND,

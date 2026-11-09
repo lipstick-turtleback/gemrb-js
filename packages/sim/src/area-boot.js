@@ -250,8 +250,25 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// 0x46/0x52/0x53), so ARE creatures need no derivation.
 			actor.allegiance = cre.ea; // Enemy-Ally (EA.IDS); drives Allegiance() triggers
 			actor.ac = cre.effectiveAc;
+			// Raw signed THAC0 threshold: `ToHit.SetBase(tmpByte)` stores the
+			// ieByteSigned verbatim into ToHitStats base (CREImporter.cpp:1300–1301;
+			// CombatInfo.cpp:228–235), and under ReverseToHit the BG2 hit check is
+			// the strict `d20 + defense > threshold` (Actor.cpp:7565–7573 — see
+			// combat.js).
 			actor.thac0 = cre.thac0;
-			actor.numAttacks = cre.numAttacks;
+			// CRE APR byte @0x53 through GemRB's doubled-APR fold — `tmpWord =
+			// byte * 2; if (tmpWord > 10) tmpWord -= 11` with `(ieByte)`
+			// truncation (CREImporter.cpp:1302–1305 GetActorBG); this is what
+			// IE_NUMBEROFATTACKS holds. Byte 7 → 3, which alternates 1/2 attacks
+			// across rounds (InitRound's secondround toggle, Actor.cpp:6826–6837);
+			// bytes 1–5 → their own value every round; byte 0 → never attacks
+			// (the Candlekeep-rat zero-APR exemption, :6835–6838). The byte is
+			// signed upstream, so 0xFF → −1 folds through as −1 and truncates to
+			// 254 exactly like `(ieByte)` C++ casts.
+			let apr = cre.numAttacks * 2;
+			if (apr > 10) apr -= 11;
+			apr &= 0xff;
+			actor.numAttacks = apr;
 			// Right-hand weapon = items[itemSlots[9]] ("Weapon 1" in the
 			// BG2 slot order, cre_v1.txt); its combat stats are the item's
 			// melee weapon extended header (Item::GetWeaponHeaderNumber,
@@ -354,6 +371,11 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 				stats.seedBase(saveStats[i], cre.saves[i] ?? 0);
 			}
 			stats.seedBase(STAT.LUCK, cre.skills[9] ?? 0);
+			// Doubled-APR import write — IE_NUMBEROFATTACKS ≡ the folded CRE
+			// byte (CREImporter.cpp:1302–1305). Same value as actor.numAttacks;
+			// the slot is where haste (Actor.cpp:2838–2855, unported) and other
+			// APR effects will write Modified later.
+			stats.seedBase(STAT.APR, actor.numAttacks);
 		}
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.

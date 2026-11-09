@@ -173,5 +173,10 @@ write, with the saves/resists/luck block decoded signed (GemRB
 and saving throws — save bytes seeded to stats 9–13 (+ luck 32) at boot,
 with `CheckSaves`/`GetSavingThrow`/`RollSaves`: the shared five-d20
 `IF_USEDSAVE` cache, the bit-mapped `SavingThrowType` table, C-unsigned
-halving (`specs/saving-throws.md`). Next in this vein: the remaining
+halving (`specs/saving-throws.md`); and THAC0/APR parity — the hit check is
+strict `>` under BG2's `ReverseToHit` (`Actor.cpp:7565–7574`), the CRE APR
+byte folds at boot (`CREImporter.cpp:1302–1305`) and `attacksPerRound` runs
+`InitRound`'s doubled encoding, per-round alternation and zero-APR
+exemption (`specs/stat-mods.md` "ReverseToHit and the THAC0/APR import").
+Next in this vein: the remaining
 combat backlog (chunky-death, sleep-on-fists, op 56 poison resist).

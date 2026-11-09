@@ -23,7 +23,7 @@ test("chargen stays inside the BG2 level-1 thief shape", () => {
 		for (const v of Object.values(pc.stats)) assert.ok(v >= 3 && v <= 18, `${seed}: ${v}`);
 		assert.ok(pc.hpMax >= 1 && pc.hpMax <= 6); // thief d6, no CONMOD
 		assert.equal(pc.thac0, 20);
-		assert.equal(pc.numAttacks, 1);
+		assert.equal(pc.numAttacks, 2); // 1.0 APR in the importer's doubled encoding
 		assert.equal(pc.level, 1);
 		assert.ok(pc.gold >= 20 && pc.gold <= 50);
 		// thieving spread sums to its 27..32 point budget

@@ -1,5 +1,5 @@
 {
-	"$comment": "Source-to-target port manifest. See _plan_/plan.md \u00a711. status: not-started | in-progress | ported | verified",
+	"$comment": "Source-to-target port manifest. See _plan_/plan.md §11. status: not-started | in-progress | ported | verified",
 	"reference": {
 		"project": "gemrb",
 		"upstream": "https://github.com/gemrb/gemrb",
@@ -47,7 +47,7 @@
 			]
 		},
 		{
-			"source": "core/Streams/DataStream.cpp:11,19\u201339 (GEM_ENCRYPTION_KEY, CheckEncrypted, ReadDecrypted) + IESDP encryption.txt",
+			"source": "core/Streams/DataStream.cpp:11,19–39 (GEM_ENCRYPTION_KEY, CheckEncrypted, ReadDecrypted) + IESDP encryption.txt",
 			"target": "packages/core/src/formats/encr.js",
 			"status": "ported",
 			"tests": [
@@ -79,17 +79,17 @@
 			"target": "packages/sim/src/effects.js",
 			"status": "ported-partial",
 			"tests": ["packages/sim/test/effects.test.js", "packages/sim/test/stat-mods.test.js"],
-			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies \u2014 stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type \u2014 **opcode 0**, unhardcoded/bg2/effects.ids \u2014 regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396\u20131408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602\u20131609); saves pending"
+			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies — stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602–1609); saves pending"
 		},
 		{
-			"source": "plugins/PROImporter/PROImporter.cpp (base record :36\u201391 + GetAreaExtension :93\u2013131)",
+			"source": "plugins/PROImporter/PROImporter.cpp (base record :36–91 + GetAreaExtension :93–131)",
 			"target": "packages/core/src/formats/pro.js",
 			"status": "ported",
 			"tests": [
 				"packages/core/test/pro.test.js",
 				"packages/sim/test/projectiles-real-disc.test.js"
 			],
-			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx \u2212\u2212, ConeWidth clamp 359, tileCoord 0\u219264/64)"
+			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx −−, ConeWidth clamp 359, tileCoord 0→64/64)"
 		},
 		{
 			"source": "core/ProjectileServer.{h,cpp} + core/Projectile.{h,cpp} (extensionless flight, DoStep, Payload; Map.cpp:2485 AddProjectile)",
@@ -99,40 +99,40 @@
 				"packages/sim/test/projectiles.test.js",
 				"packages/sim/test/projectiles-real-disc.test.js"
 			],
-			"notes": "registry + straight-line Speed/2 flight + payload; area-extension explosion spawning decoded but unsimulated \u2014 specs/projectiles.md \u00a77"
+			"notes": "registry + straight-line Speed/2 flight + payload; area-extension explosion spawning decoded but unsimulated — specs/projectiles.md §7"
 		},
 		{
-			"source": "core/CharAnimations.{h,cpp}:55\u2013218 (LoadTable + bloodclr/stances merges), 615\u2013641 (AnimID floor lookup), 1779\u20131879 (AddVHRSuffix), 1490\u20131566 (AddVHR2Suffix), 2369\u20132503 (AddLR/LR3Suffix), 2015\u20132142 (AddMHRSuffix)",
+			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
 			"target": "packages/core/src/avatars.js",
 			"status": "ported-partial",
 			"tests": ["packages/core/test/avatars.test.js", "apps/web/sprites.test.js"],
-			"notes": "avatar table load + stance\u2192(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types \u2192 null (host structural fallback) \u2014 specs/avatar-animation.md"
+			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
 		},
 		{
-			"source": "core/CharAnimations.cpp:496\u2013553 (SetupColors), 2930\u20132986 (SetupPaperdollColours); Interface.h:643\u2013662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849\u2013858 (body colors at 0x2C8)",
+			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
 			"target": "packages/core/src/formats/paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
 			"status": "ported-partial",
 			"tests": ["packages/core/test/paperdoll.test.js", "apps/web/sprites.test.js"],
-			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped \u2014 specs/avatar-animation.md"
+			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
 		},
 		{
-			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393\u2013401 (source priority bottom)",
+			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393–401 (source priority bottom)",
 			"target": "packages/core/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/core/src/resources/unhardcoded-source.js (StaticSource)",
 			"status": "ported",
 			"tests": ["packages/core/test/unhardcoded.test.js"],
 			"notes": "text tables latin1, binaries {b64} lazy-decoded; .pal skipped; game-shipped overrides win over vendored copy"
 		},
 		{
-			"source": "(no upstream equivalent \u2014 host-free helper for the vendored {b64} blobs; AGENTS.md #4 forbids node:*/browser APIs in core)",
+			"source": "(no upstream equivalent — host-free helper for the vendored {b64} blobs; AGENTS.md #4 forbids node:*/browser APIs in core)",
 			"target": "packages/core/src/binary/base64.js",
 			"status": "ported",
 			"tests": ["packages/core/test/unhardcoded.test.js"]
 		},
 		{
-			"source": "core/Scriptable/Actor.cpp:2669\u20132699 (ResetStats), 3404\u20133512 (NewStat/NewBase), Actor.h:62\u201373 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
+			"source": "core/Scriptable/Actor.cpp:2669–2699 (ResetStats), 3404–3512 (NewStat/NewBase), Actor.h:62–73 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
 			"target": "packages/sim/src/stats.js",
 			"status": "ported",
-			"notes": "StatTable wired: map tick bracket resetStats\u2192refresh\u2192endPass (map.js), CRE BaseStats + MOVEMENTRATE=9 seeding + RESIST* seeding (area-boot.js), seedBase = raw import write bypassing ClampStat (deviation, specs/stat-mods.md 10), consumed by Movable.speed() + damageActor resistances; moverate.2da fallback table deferred \u2014 specs/stat-mods.md",
+			"notes": "StatTable wired: map tick bracket resetStats→refresh→endPass (map.js), CRE BaseStats + MOVEMENTRATE=9 seeding + RESIST* seeding (area-boot.js), seedBase = raw import write bypassing ClampStat (deviation, specs/stat-mods.md 10), consumed by Movable.speed() + damageActor resistances; moverate.2da fallback table deferred — specs/stat-mods.md",
 			"tests": [
 				"packages/sim/test/stat-mods.test.js",
 				"packages/sim/test/damage-resistance.test.js",
@@ -140,7 +140,7 @@
 			]
 		},
 		{
-			"source": "FXOpcodes.cpp:1410 (Damage), 1547\u20131589 (Haste), 2105\u20132125 (resistances), 2247\u20132270 (Slow), 2340\u20132368 (*Modifier), 2551\u20132579 (ToHitModifier) + CombatInfo.cpp:278\u2013295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127\u20131260 (ApplyEffect first-apply gates) + Actor.cpp:4401\u20134586 (Actor::Damage: LastHitter gate :4412, HP write :4528, zero-exit :4586)",
+			"source": "FXOpcodes.cpp:1410 (Damage), 1547–1589 (Haste), 2105–2125 (resistances), 2247–2270 (Slow), 2340–2368 (*Modifier), 2551–2579 (ToHitModifier) + CombatInfo.cpp:278–295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127–1260 (ApplyEffect first-apply gates) + Actor.cpp:4401–4586 (Actor::Damage: LastHitter gate :4412, HP write :4528, zero-exit :4586)",
 			"target": "packages/sim/src/spells.js (OPCODE_HANDLERS stat-mod subset)",
 			"status": "ported-partial",
 			"tests": [
@@ -148,52 +148,52 @@
 				"packages/sim/test/stat-mods.test.js",
 				"packages/sim/test/combat.test.js"
 			],
-			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check) + 27\u201331/84\u201389 resistances (makeMainStatModifier; op 31 always Modified + stored) + damageActor port of Actor::Damage incl. HandleDamageTypeMods; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted \u2014 specs/stat-mods.md Deviations"
+			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check) + 27–31/84–89 resistances (makeMainStatModifier; op 31 always Modified + stored) + damageActor port of Actor::Damage incl. HandleDamageTypeMods; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted — specs/stat-mods.md Deviations"
 		},
 		{
-			"source": "Interface.cpp:938\u2013950 (LoadTable dmginfo) + includes/damages.h (DAMAGE_* bits) + Actor.cpp:4729\u20134782 (ConvertDamageType) + Actor.cpp:7811\u20137871 (Actor::HandleDamageTypeMods: guard :7857, trunc :7862, DR_IMMUNE :7867)",
+			"source": "Interface.cpp:938–950 (LoadTable dmginfo) + includes/damages.h (DAMAGE_* bits) + Actor.cpp:4729–4782 (ConvertDamageType) + Actor.cpp:7811–7871 (Actor::HandleDamageTypeMods: guard :7857, trunc :7862, DR_IMMUNE :7867)",
 			"target": "packages/sim/src/dmginfo.js (parseDamageInfoTable, ensureDmgInfo, convertDamageType, DAMAGE_TYPE) + spells.js damageActor reduction + combat.js melee routing",
 			"status": "ported",
 			"tests": ["packages/sim/test/damage-resistance.test.js"],
-			"notes": "dmginfo.2da (vendored, UNHARDCODED_SHARED) keyed by base-16 VALUE; RESIST_STAT 0 rows skip; heal uncapped (Heal() :8166 unported); 'Unhandled damagetype' logged once not per-hit (:7821) \u2014 specs/stat-mods.md"
+			"notes": "dmginfo.2da (vendored, UNHARDCODED_SHARED) keyed by base-16 VALUE; RESIST_STAT 0 rows skip; heal uncapped (Heal() :8166 unported); 'Unhandled damagetype' logged once not per-hit (:7821) — specs/stat-mods.md"
 		},
 		{
-			"source": "plugins/CREImporter/CREImporter.cpp:1303\u20131305 (APR \u00d72/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
+			"source": "plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
 			"target": "apps/web/creature-info.js + apps/web/ui/overlays.jsx (InspectWindow) + apps/web/ui/store.js (inspect) + packages/sim/src/area-boot.js (actor.cre diagnostic projection)",
 			"status": "ported",
 			"tests": ["apps/web/creature-info.test.js", "e2e/viewer.spec.js (creature inspector)"],
-			"notes": "i/shift-click/right-click; IDS names via scheduler with numeric fallback; 500 ms engine\u2192snapshot re-push; right-click no longer orders (deviation: run-toggle not ported)"
+			"notes": "i/shift-click/right-click; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push; right-click no longer orders (deviation: run-toggle not ported)"
 		},
 		{
-			"source": "core/Scriptable/Scriptable.cpp:120\u2013136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) \u2014 the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
+			"source": "core/Scriptable/Scriptable.cpp:120–136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) — the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
 			"target": "apps/web/scripts-harness.js + apps/web/scripts-harness.html + header #scripts button",
 			"status": "ported",
 			"tests": ["e2e/scripts-harness.spec.js"],
 			"notes": "decodes every BCS an area references (area script, ARE actor overrides, CRE script slots); TRIGGER.ids/ACTION.ids resolution tries rawId then masked id (ids tables bake 0x4000 into condition values); unresolved ids tallied per area with counts"
 		},
 		{
-			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse \u2014 already ported in packages/core/src/formats/dlg.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs \u2014 the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
+			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/core/src/formats/dlg.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
 			"target": "apps/web/dlg-harness.js + apps/web/dlg-harness.html + header #dlgs button",
 			"status": "ported",
 			"tests": ["e2e/dlg-harness.spec.js"],
 			"notes": "lists DLGs referenced by ARE actor dialog slots per area (demo census: only AR0700/AR1201/AR2201/AR2401), or any resref via ?dlg=; renders states with raw script triggers, TLK-resolved lines, transitions with IE_DLG_TR_* decode and cross-dialog/state targets; INVALID_STRREF rendered as em-dash, excluded from TLK totals"
 		},
 		{
-			"source": "core/TileMap.cpp:175\u2013197 (GetContainer pick law) + core/Scriptable/Container.h:19\u201324 (flags) + plugins/AREImporter/AREImporter.cpp:755\u2013790 (pile bbox + ITEM-as-contents) + includes/TileMap.h IE_CONTAINER_PILE",
+			"source": "core/TileMap.cpp:175–197 (GetContainer pick law) + core/Scriptable/Container.h:19–24 (flags) + plugins/AREImporter/AREImporter.cpp:755–790 (pile bbox + ITEM-as-contents) + includes/TileMap.h IE_CONTAINER_PILE",
 			"target": "packages/sim/src/containers.js (GroundContainer, containerAt) + packages/sim/src/map.js (AreaMap.containerAt) + packages/sim/src/area-boot.js (mount)",
 			"status": "ported",
 			"tests": ["packages/sim/test/containers.test.js"],
 			"notes": "half-open bbox, even-odd polygon, pile skip-if-empty, insertion order; specs/containers.md; opened-state ours (OpenContainer trade UI unported)"
 		},
 		{
-			"source": "core/Interface.cpp:3158\u20133407 (ReadItemTable/ReadRandomItems/ResolveRandomItem/ReadItem random-treasure law, WeightOdds, gold\u2192MISC07, no_drop)",
+			"source": "core/Interface.cpp:3158–3407 (ReadItemTable/ReadRandomItems/ResolveRandomItem/ReadItem random-treasure law, WeightOdds, gold→MISC07, no_drop)",
 			"target": "packages/sim/src/random-treasure.js",
 			"status": "ported",
 			"tests": ["packages/sim/test/containers.test.js (random-treasure suite)"],
 			"notes": "resolved at ARE mount (same moment as GemRB's ReadItem-at-load); hasItem probe replaces the GameScript::Items registry; IWD UP/gold-bonus/nightmare-difflev paths kept or noted"
 		},
 		{
-			"source": "core/GUI/GameControl.cpp:1435\u20131462 (hover hostility/talkability), :2282\u20132294 (left-click cursor mode), :1820\u20131841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20\u201340 (EA table)",
+			"source": "core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkability), :2282–2294 (left-click cursor mode), :1820–1841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20–40 (EA table)",
 			"target": "packages/sim/src/interaction.js (hoverTarget, availableActions, defaultActionFor, INTERACT_RANGE_PX)",
 			"status": "ported-partial",
 			"tests": [
@@ -203,14 +203,14 @@
 			"notes": "deviations in specs/interaction.md: left click never attacks (menu-only); 48 px walk-then-act gate (GemRB has none); float menu = PST precedent, BG2 uses cursor modes; lockpick/bash/steal rolls deferred (sltlock/sltsteal)"
 		},
 		{
-			"source": "core/Map.cpp:258\u2013338 (MoveToNewArea: entrance lookup \u2192 ERROR fall-through \u2192 ADIRF direction edges \u2192 invalid-direction corner+WARNING; Map.cpp:323\u2013326 entrance \u00b132 px compass offset; Map.h:105\u2013109 ADIRF_*; AREImporter.cpp:996\u20131020 spawnPoints are monster spawners)",
+			"source": "core/Map.cpp:258–338 (MoveToNewArea: entrance lookup → ERROR fall-through → ADIRF direction edges → invalid-direction corner+WARNING; Map.cpp:323–326 entrance ±32 px compass offset; Map.h:105–109 ADIRF_*; AREImporter.cpp:996–1020 spawnPoints are monster spawners)",
 			"target": "packages/sim/src/entrance.js (resolveEntrancePlacement, ADIRF, ORIENT) + apps/web/main.js startSim (deviation: ADIRF.CENTER for dropdown/first load, replaces random spawnPixel heuristic)",
 			"status": "ported",
 			"tests": ["packages/sim/test/entrance.test.js"],
 			"notes": "specs/area-placement.md; door/travel transitions pass the region's entrance name so the full law runs; dropdown/first-load CENTER deviation documented (no WMP travel yet)"
 		},
 		{
-			"source": "core/Scriptable/Container.cpp:83\u201388/:133\u2013145/:168\u2013177 + core/Scriptable/Highlightable.cpp:53\u2013316 (TriggerTrap/TryUnlock/TryBashLock/TryPickLock/DetectTrap/SetTrapDetected/TryDisarm) + core/GameScript/Actions.cpp:4647\u20134790 (Pickpockets)/:5820\u20135862 (UseContainer tail) + core/Interface.cpp:138\u2013164/:3955\u20133970 + core/Actor.cpp:10866\u201310917 (LuckyRoll) + core/Inventory.cpp:2094\u20132118 (FindStealableItem) + core/GameData.cpp:1019\u20131037 + core/Game.cpp:1228\u20131248",
+			"source": "core/Scriptable/Container.cpp:83–88/:133–145/:168–177 + core/Scriptable/Highlightable.cpp:53–316 (TriggerTrap/TryUnlock/TryBashLock/TryPickLock/DetectTrap/SetTrapDetected/TryDisarm) + core/GameScript/Actions.cpp:4647–4790 (Pickpockets)/:5820–5862 (UseContainer tail) + core/Interface.cpp:138–164/:3955–3970 + core/Actor.cpp:10866–10917 (LuckyRoll) + core/Inventory.cpp:2094–2118 (FindStealableItem) + core/GameData.cpp:1019–1037 + core/Game.cpp:1228–1248",
 			"target": "packages/sim/src/thieving.js + apps/web/main.js (executeAction dispatch, consumeThieving, stealSlot, tables at area boot; Game.feedbackLevel seam in packages/sim/src/game.js; interaction.js menu gating reads actor.thieving)",
 			"status": "ported",
 			"tests": [
@@ -220,8 +220,8 @@
 			"notes": "specs/thieving.md; deviations: model returns {triggers,events} plain data (GroundContainer not a Scriptable), no audio/PC-inventory subsystem (events), host raises feedbackLevel to FT_ACTIONS|FT_MISC (engine default 0, Interface.h:697), 3ED/IWD2 branches out of scope; BG2 laws kept verbatim (key never consumed, gold quirk, AttackedBy-no-trigger)"
 		},
 		{
-			"source": "plugins/ITMImporter/ITMImporter.cpp:137\u2013188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267\u2013330 (56-byte GetExtHeader) + core/Item.cpp:119\u2013138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130\u2013135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155\u20132167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
-			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM\u2192BAM\u2192PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
+			"source": "plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267–330 (56-byte GetExtHeader) + core/Item.cpp:119–138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
+			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
 			"status": "ported-partial",
 			"tests": [
 				"packages/core/test/itm.test.js",
@@ -229,10 +229,10 @@
 				"packages/sim/test/inventory.test.js",
 				"e2e/viewer.spec.js (chest/inventory transfer with real icons)"
 			],
-			"notes": "specs/inventory.md; equipping feature block parsed (ITMImporter.cpp:185\u2013188/245\u2013252: FeatureBlockOffset 0x6a, EquippingFeatureOffset 0x6e, Count 0x70; V2 records \u2192 UnsupportedFormatError); extended headers parsed exactly (56-byte, findWeaponExtHeader = Item.cpp:119\u2013138 melee header; disc-verified dice tables BLUN01/DAGG01/BLUN17 + mephit claws) and wired into sim/combat.js swings; paperdoll-lite: no slot grid/40-slot cap/encumbrance/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script \u2014 GroundContainer not a Scriptable), hotkey g (I taken by inspector); V2 header chase + item props/V3 still open"
+			"notes": "specs/inventory.md; equipping feature block parsed (ITMImporter.cpp:185–188/245–252: FeatureBlockOffset 0x6a, EquippingFeatureOffset 0x6e, Count 0x70; V2 records → UnsupportedFormatError); extended headers parsed exactly (56-byte, findWeaponExtHeader = Item.cpp:119–138 melee header; disc-verified dice tables BLUN01/DAGG01/BLUN17 + mephit claws) and wired into sim/combat.js swings; paperdoll-lite: no slot grid/40-slot cap/encumbrance/drop-to-ground/stores, no GUI partial-stack merge, close is view-only (no CloseContainer script — GroundContainer not a Scriptable), hotkey g (I taken by inspector); V2 header chase + item props/V3 still open"
 		},
 		{
-			"source": "core/Interface.cpp:2676\u20132790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328\u2013401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173\u2013200 (AddEffect on equip)/:205\u2013214 (RemoveEquippingEffects) + core/Item.cpp:59\u201362 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979\u20131035 (AC, opcode 0)/:3477\u20133535  + FXOpcodes.cpp:1022\u20131033 (per-type bits)/:876\u2013890 (HandleBonus) + core/Scriptable/Actor.cpp:7219\u20137300 (GetDefense)/:4729\u20134779 (ConvertDamageType)(regen 98)",
+			"source": "core/Interface.cpp:2676–2790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328–401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173–200 (AddEffect on equip)/:205–214 (RemoveEquippingEffects) + core/Item.cpp:59–62 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979–1035 (AC, opcode 0)/:3477–3535  + FXOpcodes.cpp:1022–1033 (per-type bits)/:876–890 (HandleBonus) + core/Scriptable/Actor.cpp:7219–7300 (GetDefense)/:4729–4779 (ConvertDamageType)(regen 98)",
 			"target": "packages/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + packages/sim/src/equip-effects.js (applyEquipEffects/removeEquipEffects) + packages/core/src/data/unhardcoded/bg2.js + packages/core/src/resources/game-sources.js (mount) + apps/web/ui/slots.js (labels) + apps/web/ui/{inventory,stats}.jsx (equip UI)",
 			"status": "ported-partial",
 			"tests": [
@@ -240,27 +240,27 @@
 				"packages/sim/test/equip-effects.test.js",
 				"packages/sim/test/equip-real-disc.test.js (GRB_TEST_DATA)"
 			],
-			"notes": "specs/inventory.md extended + specs/equipment-effects.md; slot matrix + masks/exists flags + swap-on-equip ported; equipping blocks now reach the fx queue (Item.cpp stamps incl. ITEM_CASTERLEVEL=10, shared/miscrule.2da:11) with handlers for AC (opcode 0: generic bonus + natural cap p2=16 as deflection-analog additive mod \u2014 LEAT01 10\u21928 \u2014 + per-damage-type bits 1/2/4/8 onto AC modifier stats 3\u20136, consumed per swing by the hit check's GetDefense collapse: 1\u2192piercing/3\u2192slashing/4\u2192missile/else\u2192crushing, fists pierce) and regen 98 (RPD_SECONDS only, record-held clock deviation); unported equipping opcodes log once (debug console, never game log) and stay queued inert; spell-firing-from-items (op 7/101/173/206), resistances (op 27=AcidResistanceModifier, effects.ids:28) + op 54 fx_to_hit_modifier (THAC0, FXOpcodes.cpp:2550\u20132577), ranged ammo consumption and two-weapon behavior deferred; autoEquip skips SLOT_EFFECT_MAGIC"
+			"notes": "specs/inventory.md extended + specs/equipment-effects.md; slot matrix + masks/exists flags + swap-on-equip ported; equipping blocks now reach the fx queue (Item.cpp stamps incl. ITEM_CASTERLEVEL=10, shared/miscrule.2da:11) with handlers for AC (opcode 0: generic bonus + natural cap p2=16 as deflection-analog additive mod — LEAT01 10→8 — + per-damage-type bits 1/2/4/8 onto AC modifier stats 3–6, consumed per swing by the hit check's GetDefense collapse: 1→piercing/3→slashing/4→missile/else→crushing, fists pierce) and regen 98 (RPD_SECONDS only, record-held clock deviation); unported equipping opcodes log once (debug console, never game log) and stay queued inert; spell-firing-from-items (op 7/101/173/206), resistances (op 27=AcidResistanceModifier, effects.ids:28) + op 54 fx_to_hit_modifier (THAC0, FXOpcodes.cpp:2550–2577), ranged ammo consumption and two-weapon behavior deferred; autoEquip skips SLOT_EFFECT_MAGIC"
 		},
 		{
-			"source": "no upstream source \u2014 deviation: BG2's CharGen is a GUI screen (not in this port); rolls follow classic thief progression (1d6 HD, thieving skill budget)",
-			"target": "packages/sim/src/chargen.js (makeDefaultPC: 3d6 stats, dex+1, hpMax=1d6, thieving sum 27\u201332, gold 20+1d30, kit SW1H01/LEAT01/AMUL01/POTN54x2/MISC01x3, animId 0x6100/0x6110 + colors[7]) + apps/web/main.js startSim (boot)",
+			"source": "no upstream source — deviation: BG2's CharGen is a GUI screen (not in this port); rolls follow classic thief progression (1d6 HD, thieving skill budget)",
+			"target": "packages/sim/src/chargen.js (makeDefaultPC: 3d6 stats, dex+1, hpMax=1d6, thieving sum 27–32, gold 20+1d30, kit SW1H01/LEAT01/AMUL01/POTN54x2/MISC01x3, animId 0x6100/0x6110 + colors[7]) + apps/web/main.js startSim (boot)",
 			"status": "ported",
 			"tests": ["packages/sim/test/chargen.test.js"],
 			"notes": "web-host convenience so the demo boots a playable, reproducible-per-seed PC; chargen UI not ported; class fixed to thief for now"
 		},
 		{
 			"source": "core/GameScript.cpp DisplayString (seam pattern) + GUIWindow click swallow (deviated: dialog stays click-through; DF_FREEZE_SCRIPTS already freezes the world) + DialogHandler.cpp speaker panel",
-			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + apps/web/ui/store.js (gameLog categories) + apps/web/ui/overlays.jsx (Game Log chips/timestamps + anchored DialogWindow w/ name\u00b7race\u00b7type header) + apps/web/ui/windows.jsx (viewport clamp + resize re-clamp + centerSeq + sideLabel) + apps/web/creature-info.js (creatureIdentity via IDS)",
+			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + apps/web/ui/store.js (gameLog categories) + apps/web/ui/overlays.jsx (Game Log chips/timestamps + anchored DialogWindow w/ name·race·type header) + apps/web/ui/windows.jsx (viewport clamp + resize re-clamp + centerSeq + sideLabel) + apps/web/creature-info.js (creatureIdentity via IDS)",
 			"status": "ported-partial",
 			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
-			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) \u2014 engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
+			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) — engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
 		},
 		{
-			"source": "plugins/CREImporter/CREImporter.cpp:1306\u20131331 (GetActorBG: saves+resistances+luck read ieByteSigned) + Actor.cpp:2505\u20132520 (ClampStat signed bypass), 2563 (SetBase clamps), importer writes BaseStats raw",
-			"target": "packages/core/src/formats/cre.js (signed saves/resistances/luck decode + encode) + packages/core/src/binary/writer.js (i8) + packages/sim/src/stats.js (seedBase) + packages/sim/src/area-boot.js (RESIST 14\u201324 seeding, GetActorBG order)",
+			"source": "plugins/CREImporter/CREImporter.cpp:1306–1331 (GetActorBG: saves+resistances+luck read ieByteSigned) + Actor.cpp:2505–2520 (ClampStat signed bypass), 2563 (SetBase clamps), importer writes BaseStats raw",
+			"target": "packages/core/src/formats/cre.js (signed saves/resistances/luck decode + encode) + packages/core/src/binary/writer.js (i8) + packages/sim/src/stats.js (seedBase) + packages/sim/src/area-boot.js (RESIST 14–24 seeding, GetActorBG order)",
 			"status": "ported",
-			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0\u2013100 \u2014 GemRB signed reads govern (specs/stat-mods.md 10). Saves slotted + CheckSaves ported in round 44 (entry below).",
+			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0–100 — GemRB signed reads govern (specs/stat-mods.md 10). Saves slotted + CheckSaves ported in round 44 (entry below).",
 			"tests": [
 				"packages/core/test/cre.test.js",
 				"packages/sim/test/damage-resistance.test.js",
@@ -268,12 +268,23 @@
 			]
 		},
 		{
-			"source": "core/Scriptable/EffectQueue.cpp:659\u2013664, 994\u20131076 (AddAllEffects dice order + CheckSaves), core/Scriptable/Actor.cpp:3233\u20133243 (RollSaves), 3276 (savingThrows bit table), 3277\u20133312 (GetSavingThrow; IF_USEDSAVE before dead check :3281, 3062 luck, 3100 >= save), Actor.h:302 lastSave {0}, Actor.h:375\u2013376 DamageFlags SaveForHalf/FAIL_FOR_HALF, ie_stats.h:252 IE_LUCK, CREImporter.cpp:1306\u20131310 + 1331 (byte sources)",
-			"target": "packages/sim/src/stats.js (SAVEVS* 9\u201313, LUCK 32) + packages/sim/src/area-boot.js (save/luck seedBase) + packages/sim/src/scriptable.js (rollSaves/getSavingThrow, SAVE_STATS_BY_BIT, saveDice/usedSave) + packages/sim/src/spells.js (DAMAGE_FLAGS, CheckSaves in applyEffect, rollSaves fan-out after shared 1d100)",
+			"source": "core/Scriptable/EffectQueue.cpp:659–664, 994–1076 (AddAllEffects dice order + CheckSaves), core/Scriptable/Actor.cpp:3233–3243 (RollSaves), 3276 (savingThrows bit table), 3277–3312 (GetSavingThrow; IF_USEDSAVE before dead check :3281, 3062 luck, 3100 >= save), Actor.h:302 lastSave {0}, Actor.h:375–376 DamageFlags SaveForHalf/FAIL_FOR_HALF, ie_stats.h:252 IE_LUCK, CREImporter.cpp:1306–1310 + 1331 (byte sources)",
+			"target": "packages/sim/src/stats.js (SAVEVS* 9–13, LUCK 32) + packages/sim/src/area-boot.js (save/luck seedBase) + packages/sim/src/scriptable.js (rollSaves/getSavingThrow, SAVE_STATS_BY_BIT, saveDice/usedSave) + packages/sim/src/spells.js (DAMAGE_FLAGS, CheckSaves in applyEffect, rollSaves fan-out after shared 1d100)",
 			"status": "ported",
 			"notes": "Deviations: lazy dice priming at first save-bearing fan-out vs upstream Actor::Actor():285 prime (same draws/app, different stream offset); AdjustSaveVsSchool/specialist bonus, PST litany, feedback strings, PGEE third branch unported (=0/absent); Scriptable.dead flags instead of STATE_DEAD/DIED. Parameter1 /= 2 is C unsigned ((x>>>0)>>>1); both SaveForHalf variants EE-only (no disc spell uses them). specs/saving-throws.md.",
 			"tests": [
 				"packages/sim/test/saving-throws.test.js",
+				"packages/sim/test/area-boot-real-disc.test.js"
+			]
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:122 + 1673 (ReverseToHit true for BG2), 7565–7574 (PerformAttack strict `roll + rollMod > tohit`), 7219+ (GetDefense), 6985–6995 (GetCombatDetails negates THAC0Bonus), 7089–7091 (BG2 GetToHit), 6814–6849 (InitRound: secondround toggle :6817, (apr+secondround)>>1 :6826–6833, zero-APR exemption :6835–6838), 6689–6714 (GetNumberOfAttacks), 2838–2855 (Haste APR, unported), 6739 (ToHit.SetBase from BaseStats[IE_TOHIT]); plugins/CREImporter/CREImporter.cpp:1299–1301 (ToHit ieByteSigned), 1302–1305 (APR byte×2, >10→−11, (ieByte) fold); Scriptable/CombatInfo.cpp:228–235 (ToHitStats::SetBase stores raw), 317–319 (RefreshTotal sum)",
+			"target": "packages/core/src/formats/cre.js (thac0/numAttacks signed decode + symmetric i8 encode; raw pre-fold byte kept for round-trip) + packages/sim/src/area-boot.js (import fold into actor.numAttacks + STAT.APR seedBase) + packages/sim/src/combat.js (attackRoll strict `d20 + defense <= thac0` miss; attacksPerRound InitRound port; attackPass swing count + total.swings) + packages/sim/src/chargen.js (PC numAttacks 2 = 1.0 APR folded) + apps/web/main.js (char sheet shows APR fraction)",
+			"status": "ported",
+			"notes": "Deviations: secondround toggle flipped per attackPass (our combat-round entry) instead of an engine round timer, first pass counts as second round like a fresh Actor; haste (STATE_HASTED + IE_IMPROVEDHASTE switch), monk-fists and dual-wield APR deltas unported; stats-bearing actors without an APR write fall back to the numAttacks field instead of the zero-APR exemption (chargen PCs carry no BaseStats import). Disc facts: 352/3155 CREs need the fold, byte 6 never occurs, 4 zero-APR creatures (RAT2 MONK MONKD2 MONKDE). Law: docs/engine/specs/stat-mods.md 'ReverseToHit and the THAC0/APR import'.",
+			"tests": [
+				"packages/sim/test/combat.test.js",
+				"packages/sim/test/chargen.test.js",
 				"packages/sim/test/area-boot-real-disc.test.js"
 			]
 		}
