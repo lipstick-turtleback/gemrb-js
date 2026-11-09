@@ -476,6 +476,20 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (rounds 65–68): **the AttackCore approach chain completed** — the ITM
+weapon-range read (`GetEquippedItem` + extended-header range, +10 ft
+doors/containers limb) feeds `withinPersonalRangeFeet`, the walk-or-swing limb
+replaces the old constant-distance guess; the goal test went **pixel-exact**
+(`goalDistancePx`, first popped cell-center strictly within px of the dest,
+dest cell always ends the search) killing a brawl livelock; line of sight
+landed — `GridRayCast` DDA + the `SearchMapFixupEntry` law (SIDEWALL blocks,
+IMPASSABLE/ACTOR don't, DOOR_OPAQUE collapses to SIDEWALL) as `isVisibleLOS`
+in the pathfinder, wired into `attackCore` (out of sight ⇒ MoveNearerTo walk);
+and `PF_SIGHT` (the default goal-visibility filter of `FindPath`, ORed by
+every `WalkTo`) gates the minDistance stop — sightless stop cells are refused
+and the route goes around the wall. Full entries: `decisions.md` 2026-11-09
+rounds 65–68; laws `specs/bcs-interpreter.md` §12, `specs/movement-pathfinding.md` §4/§7.
+
 Landed (round 63): **the phantom boot dialog → the map activation law** — an
 invisible NPC↔NPC dialog at AR0602 boot had frozen movement; digging the real
 activation order out of GemRB produced the new

@@ -179,14 +179,20 @@ function nearestPassable(searchmap, cx, cy, circleSize, { allowActors = false, l
  * @param {import("./searchmap.js").Searchmap} searchmap
  * @param {{ x: number, y: number }} start world px
  * @param {{ x: number, y: number }} dest world px
- * @param {{ circleSize?: number, goalDistancePx?: number, allowActors?: boolean, maxExpansions?: number }} [opts]
+ * @param {{ circleSize?: number, goalDistancePx?: number, allowActors?: boolean, maxExpansions?: number, pfSight?: boolean }} [opts]
  * @returns {Array<{x: number, y: number}> | null} pixel waypoints (GemRB Path-style), or null
  */
 export function findPath(
 	searchmap,
 	start,
 	dest,
-	{ circleSize = 1, goalDistancePx = 0, allowActors = false, maxExpansions = 50_000 } = {},
+	{
+		circleSize = 1,
+		goalDistancePx = 0,
+		allowActors = false,
+		maxExpansions = 50_000,
+		pfSight = true,
+	} = {},
 ) {
 	const { cx: sx, cy: sy } = searchmap.cellFromPixels(start.x, start.y);
 	const { cx: tx, cy: ty } = searchmap.cellFromPixels(dest.x, dest.y);
@@ -219,6 +225,14 @@ export function findPath(
 	// nmptDest (PathFinder.cpp:317).
 	const goalPx = gcx === tx && gcy === ty ? dest : searchmap.cellCenter(gcx, gcy);
 	const goalPx2 = goalDistancePx * goalDistancePx;
+	// PathFinder.cpp:308: the PF_SIGHT ray's target is smptDest0 — the RAW
+	// destination cell (SearchmapPoint's truncating-int-div ctor,
+	// Region.h:96–100), never the adjusted one (upstream keeps the same
+	// pre-adjustment variable even inside the goal test, FIXME at :461).
+	const destCell0 = {
+		x: Math.trunc(dest.x / SEARCHMAP_TILE_WIDTH),
+		y: Math.trunc(dest.y / SEARCHMAP_TILE_HEIGHT),
+	};
 
 	const idx = (x, y) => y * searchmap.width + x;
 	const startIdx = idx(scx, scy);
@@ -253,11 +267,18 @@ export function findPath(
 		// PathFinder.cpp:458–466: pixel-unit goal acceptance — the start cell
 		// (no parent, upstream's `parents[i] != i` guard) never ends the
 		// search this way, so even a goal smaller than a cell forces movement.
+		// The PF_SIGHT filter (:461) additionally rejects candidate cells that
+		// cannot see the raw destination cell (smptDest0); PF_SIGHT is the
+		// default (PathFinder.h:268) and Movable::WalkTo ORs it in
+		// unconditionally (Movable.cpp:662), so pfSight defaults true here.
 		if (goalPx2 > 0 && cameFrom.has(ci)) {
 			const c = searchmap.cellCenter(cx, cy);
 			const ddx = c.x - goalPx.x;
 			const ddy = c.y - goalPx.y;
-			if (ddx * ddx + ddy * ddy < goalPx2) {
+			if (
+				ddx * ddx + ddy * ddy < goalPx2 &&
+				(!pfSight || isVisibleLOSFromCells(searchmap, { x: cx, y: cy }, destCell0))
+			) {
 				return buildPath(searchmap, cameFrom, ci);
 			}
 		}
@@ -377,22 +398,43 @@ export class GridRayCast {
 }
 
 /**
- * PathFinder::IsNoOpaqueBlockerOnTheLine / IsVisibleLOS (PathFinder.cpp:816–832)
- * behind Map::IsVisibleLOS (Map.cpp:2314–2317): SIDEWALL obstructs LOS while
+ * IsNoOpaqueBlockerOnTheLine (PathFinder.cpp:816–824): the shared ray body
+ * behind BOTH IsVisibleLOS overloads (PathFinder.cpp:826–837) — px mode
+ * (actor Pos, via Map::IsVisibleLOS) and cell mode (SearchmapPoint, used by
+ * the PF_SIGHT goal filter, PathFinder.cpp:461). SIDEWALL obstructs LOS while
  * IMPASSABLE does not — and via the fixup table, so does DOOR_OPAQUE, while
- * DOOR_IMPASSABLE and stamped actors do not. s, d are world px (the actor
- * Pos the engine passes). Cells outside the map are unmarked ground (never
- * SIDEWALL), matching TileProps' out-of-range answer.
- * @param {{ cellFlags(cx:number,cy:number): number }} searchmap
- * @param {{ x: number, y: number }} s source px
- * @param {{ x: number, y: number }} d destination px
+ * DOOR_IMPASSABLE and stamped actors do not. Cells outside the map are
+ * unmarked ground (never SIDEWALL), matching TileProps' out-of-range answer.
  */
-export function isVisibleLOS(searchmap, s, d) {
-	const ray = GridRayCast.fromPixels(s, d);
+function noOpaqueBlocker(searchmap, ray) {
 	while (ray.step()) {
 		if (SEARCH_MAP_FIXUP[searchmap.cellFlags(ray.current.x, ray.current.y)] & SIDEWALL) {
 			return false;
 		}
 	}
 	return true;
+}
+
+/**
+ * PathFinder::IsVisibleLOS (Point overload, PathFinder.cpp:826–830) behind
+ * Map::IsVisibleLOS (Map.cpp:2314–2317): s, d are world px (the actor Pos the
+ * engine passes).
+ * @param {{ cellFlags(cx:number,cy:number): number }} searchmap
+ * @param {{ x: number, y: number }} s source px
+ * @param {{ x: number, y: number }} d destination px
+ */
+export function isVisibleLOS(searchmap, s, d) {
+	return noOpaqueBlocker(searchmap, GridRayCast.fromPixels(s, d));
+}
+
+/**
+ * PathFinder::IsVisibleLOS (SearchmapPoint overload, PathFinder.cpp:832–837):
+ * the half-tile-ray mode the pathfinder's PF_SIGHT filter calls. s, d are
+ * searchmap cells.
+ * @param {{ cellFlags(cx:number,cy:number): number }} searchmap
+ * @param {{ x: number, y: number }} s source cell
+ * @param {{ x: number, y: number }} d destination cell
+ */
+export function isVisibleLOSFromCells(searchmap, s, d) {
+	return noOpaqueBlocker(searchmap, GridRayCast.fromCells(s, d));
 }

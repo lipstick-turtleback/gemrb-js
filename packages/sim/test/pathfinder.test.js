@@ -6,11 +6,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PATH_MAP_FLAGS } from "@grb/core";
-import { findPath, normalizeDeltas, scaleDeltas } from "../src/pathfinder.js";
+import {
+	findPath,
+	isVisibleLOSFromCells,
+	normalizeDeltas,
+	scaleDeltas,
+} from "../src/pathfinder.js";
 import { createRng } from "../src/rng.js";
 import { actorFootprintOffsets, circleOffsets, Searchmap } from "../src/searchmap.js";
 
-const { PASSABLE } = PATH_MAP_FLAGS;
+const { PASSABLE, SIDEWALL } = PATH_MAP_FLAGS;
 
 /** Build an all-passable w×h map; walls is a list of "x,y" cells. */
 function openMap(width, height, walls = []) {
@@ -124,6 +129,60 @@ test("A*: goalDistancePx stops short of the target (px law, PathFinder.cpp:458�
 	// the dest cell center (18·16+8 = 296).
 	const p4 = findPath(m, { x: 8, y: 30 }, { x: 300, y: 30 }, { circleSize: 1, goalDistancePx: 3 });
 	assert.equal(p4.at(-1).x, 296);
+});
+
+test("A*: PF_SIGHT refuses stop cells that can't see the destination (PathFinder.cpp:458–465)", () => {
+	// 12×6 all-passable, SIDEWALL column x=6 rows 0–4 (row 5 is the gap).
+	// Actor (cell 1,2), goal px in cell (8,2), goalDistancePx 120 reaches
+	// back across the wall to cell (2,2) — but PF_SIGHT (the default:
+	// PathFinder.h:268, ORed by every WalkTo, Movable.cpp:662) rejects it.
+	const W = 12;
+	const H = 6;
+	const flags = new Uint8Array(W * H).fill(PASSABLE);
+	for (let y = 0; y <= 4; y++) flags[y * W + 6] = SIDEWALL;
+	const m = new Searchmap({ width: W, height: H, flags });
+	const start = { x: 24, y: 30 };
+	const dest = { x: 136, y: 30 };
+
+	// Sight OFF (a caller clearing the flag): the first center within the
+	// goal — cell (2,2) at (40,30), 96 px from dest — ends the search,
+	// even though it cannot see cell (8,2) through the wall.
+	const noSight = findPath(m, start, dest, { circleSize: 1, goalDistancePx: 120, pfSight: false });
+	assert.deepEqual(noSight.at(-1), { x: 40, y: 30 });
+	assert.equal(isVisibleLOSFromCells(m, { x: 2, y: 2 }, { x: 8, y: 2 }), false);
+
+	// Sight ON (default): the search presses on — around the wall's south
+	// end and up the far side — to the first in-range cell that CAN see
+	// cell (8,2): (7,4) at (120,54).
+	const withSight = findPath(m, start, dest, { circleSize: 1, goalDistancePx: 120 });
+	assert.deepEqual(withSight.at(-1), { x: 120, y: 54 });
+	assert.equal(isVisibleLOSFromCells(m, { x: 7, y: 4 }, { x: 8, y: 2 }), true);
+	assert.ok(withSight.length > noSight.length, "the detour route is longer");
+
+	// The goal-distance leg is the only sight-gated one; the plain goal
+	// cell always ends the search (PathFinder.cpp:453), even behind walls.
+	const onto = findPath(m, start, dest, { circleSize: 1, goalDistancePx: 0 });
+	assert.deepEqual(onto.at(-1), dest);
+});
+
+test("LOS cell rays: half-tile mode — self-ray clear, SIDEWALL blocks, IMPASSABLE doesn't", () => {
+	const mFlags = new Uint8Array(12 * 6).fill(PASSABLE);
+	mFlags[2 * 12 + 6] = SIDEWALL;
+	const m = new Searchmap({ width: 12, height: 6, flags: mFlags });
+	// from === target: Step() never yields a cell (PathFinder.h:385), so the
+	// goal cell always "sees" itself — why walking onto the goal always works.
+	assert.equal(isVisibleLOSFromCells(m, { x: 8, y: 2 }, { x: 8, y: 2 }), true);
+	// the TARGET cell is tested (the last Step lands on it): a wall goal is
+	// never visible from anywhere else.
+	assert.equal(isVisibleLOSFromCells(m, { x: 5, y: 2 }, { x: 6, y: 2 }), false);
+	// IMPASSABLE (raw 0) obstructs travel, not sight (Map.cpp:2313).
+	const open = new Uint8Array([1, 0, 1, 1]);
+	const m2 = new Searchmap({ width: 4, height: 1, flags: open });
+	assert.equal(isVisibleLOSFromCells(m2, { x: 0, y: 0 }, { x: 3, y: 0 }), true);
+	// DOOR_OPAQUE collapses to pure SIDEWALL in the fixup table → blocks.
+	const door = new Uint8Array([1, 1 | PATH_MAP_FLAGS.DOOR_OPAQUE, 1, 1]);
+	const m3 = new Searchmap({ width: 4, height: 1, flags: door });
+	assert.equal(isVisibleLOSFromCells(m3, { x: 0, y: 0 }, { x: 3, y: 0 }), false);
 });
 
 test("A*: stamped actors block unless allowActors (approach mode)", () => {

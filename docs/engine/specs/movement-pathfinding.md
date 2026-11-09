@@ -123,6 +123,16 @@ not DoStep — the port omits it here.
   the destination point becomes the path end, and the destination cell itself
   always ends the search (PathFinder.cpp:453) — goal 0 means "enter the dest
   cell", and a goal smaller than half a cell degenerates gracefully to that.
+  The px leg only accepts if `PF_SIGHT` is off **or** the cell sees the
+  destination (`IsVisibleLOS(tileProps, cell, smptDest0)`, PathFinder.cpp:461;
+  the LOS target is the **unadjusted** destination cell `smptDest0` = the
+  pixel destination truncated to searchmap cells (`SearchmapPoint` ctor,
+  `Region.h:92–101`) — upstream's `// FIXME: should probably be smptDest` at
+  :461 is kept verbatim); the exact-cell leg is never gated (§7). `PF_SIGHT`
+  (PathFinder.h:151) is `FindPath`'s **default** (PathFinder.h:268) and is
+  ORed by every `Movable::WalkTo` (Movable.cpp:662), so in-game all
+  minDistance walks are sight-gated — a SIDEWALL between actor and target
+  makes the walk route around until it can see the goal (round 68).
   (Round 66: this replaced a coarse Chebyshev ±cells test that could stop
   ~48 px out of the caller's px goal — outside the AttackCore swing predicate
   — and livelocked the brawl e2e.)
@@ -179,12 +189,23 @@ DOOR_IMPASSABLE and ACTOR stamps never block. SIDEWALL arrives from SR.bmp
 terrain nibble 10 (`AREImporter.cpp:59–77`, `terrain.2da`-overridable); the
 demo's AR0601 ships none (census in `los-real-disc.test.js`).
 
-AttackCore's LOS redirect (GSUtils.cpp:1585) and the `PF_SIGHT` path filter
-(PathFinder.cpp:461, unported) both consume this predicate. Port:
-`GridRayCast` + `isVisibleLOS` in `packages/sim/src/pathfinder.js`
-(fixup table built at module load), surfaced as `AreaMap::isVisibleLOS`;
-JS deviations: `x & -m === x * m` for 0/1 masks (32-bit `&`), no searchmap ⇒
-visible.
+Both consumers of this predicate are now ported: AttackCore's LOS redirect
+(GSUtils.cpp:1585, round 67) and the `PF_SIGHT` goal filter (PathFinder.cpp:
+461, round 68). They use its two overloads (PathFinder.cpp:826–837): the
+**pixel** one takes actor points (`NavmapPoint` ctor, w=16 h=12 — used by
+`Map::IsVisibleLOS`/AttackCore), the **cell** one takes searchmap cells
+(`SearchmapPoint` ctor, PathFinder.h:377–379: half-tile space — `(2x+1, 2y+1)`
+with `w = h = 2` — used by `FindPath`'s goal test). Both share
+`IsNoOpaqueBlockerOnTheLine`. The cell overload's `current === target` entry
+test (`Step` returns false immediately, PathFinder.h:388) is why a cell always
+"sees" itself — and why `FindPath` needs no sight gate on its exact-goal-cell
+leg (PathFinder.cpp:453). Port: `GridRayCast` (statics `fromPixels`/
+`fromCells`), `isVisibleLOS` + `isVisibleLOSFromCells` (the shared
+`noOpaqueBlocker` walk), and the `pfSight = true` option on `findPath` in
+`packages/sim/src/pathfinder.js` (fixup table built at module load), surfaced
+as `AreaMap::isVisibleLOS`; JS deviations: `x & -m === x * m` for 0/1 masks
+(32-bit `&`), no searchmap ⇒ visible, `pfSight:false` exposed only for tests
+— no game caller ever clears it, matching upstream's caller law.
 
 ## 8. Port mapping
 
@@ -205,6 +226,15 @@ visible.
 - A* on synthetic 30×20 searchmaps (maze fixtures): path exists, first
   node adjacent, all cells walkable; `goalDistance` early-stop test
   (path to a blocked door stops just outside).
+- `PF_SIGHT` goal filter: SIDEWALL wall with a gap behind it, `goalDistancePx`
+  reaching across the wall — default refuses the out-of-sight stop and routes
+  to the first in-range cell that sees the destination; `pfSight:false`
+  accepts the out-of-sight stop; `goalDistancePx:0` reaches the dest cell
+  regardless (exact-cell leg). `pathfinder.test.js` (round 68).
+- LOS rays: cell-mode self-ray clear, target-cell SIDEWALL blocks, IMPASSABLE
+  and ACTOR don't, DOOR_OPAQUE blocks via the fixup; AttackCore integration on
+  a wall map (attack → swing vs walk-around), `los.test.js`; real-disc census
+  (AR0601 zero SIDEWALL ⇒ corner-to-corner visible), `los-real-disc.test.js`.
 - stamp/door interaction: actor in a room with closed door → path fails;
   door opens (DOOR_IMPASSABLE cleared) → path found (re-path path).
 - DoStep golden trace: BG2 rate-15 straight walk (11.32 px/tick folded to

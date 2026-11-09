@@ -495,7 +495,10 @@ is moot for our single-hand sim — the right-hand check itself is gated on
 (+10 ft, lock-bash), the cross-area leg of the walk predicate (no
 `UseExit`/`MoveNearerTo` cross-area walk yet), `CanSee`
 (the `IsVisibleLOS` ray leg landed in round 67, `movement-pathfinding.md`
-§7; `CanSee` needs the map LOS bitmap — same deviation as the See trigger),
+§7 — and since round 68 the walk itself is `PF_SIGHT`-gated at its goal test,
+so a blind approach routes to the first cell that can see the target,
+`movement-pathfinding.md` §4; `CanSee` needs the map LOS bitmap — same
+deviation as the See trigger),
 "Weapon unusable", the
 dual-wield left-hand max, and AC_NO_SOUND war-cry de-duplication (:1571–
 1579, no audio). Disc pins (`weapon-range-real-disc.test.js`): AR0702

@@ -2030,3 +2030,50 @@ it verbatim. Real-disc census (`los-real-disc.test.js`): AR0601's SR data is
 `{IMPASSABLE 14049, PASSABLE 2882, NO_SEE 8669}` — **zero SIDEWALL cells**,
 so the LOS leg is inert on the demo's starting area (exactly as in GemRB on
 the same bytes); the blocking law itself is synthetic-proven.
+
+## 2026-11-09 — round 68: PF_SIGHT — sight-gated goal test in `findPath`
+
+`Map::IsVisibleLOS` landed round 67 with its second consumer, the pathfinder's
+**goal-visibility filter**, still unported (spec §7 said so). Law, dug this
+round:
+
+- `PF_SIGHT = 1` (`PathFinder.h:151`) is `FindPath`'s **default**
+  `pathfindingFlags` (`PathFinder.h:268`), and `Movable::WalkTo` passes
+  `PF_SIGHT | InOptionalAdditionalFlags` (`Movable.cpp:662`) — so _every_
+  in-game walk with a minDistance is sight-gated; a caller clearing the flag
+  is an edge case, not the game path.
+- Goal acceptance (`PathFinder.cpp:458–465`): the px leg additionally requires
+  `!(flags & PF_SIGHT) || IsVisibleLOS(tileProps, smptCurrent, smptDest0)`.
+  Two asymmetries kept verbatim: the **distance** is measured to `nmptDest` —
+  the _adjusted_ pixel destination (`AdjustPositionDirected`, :313–317) —
+  while the **LOS** ray targets `smptDest0`, the _raw_ destination cell
+  (`SearchmapPoint smptDest0 { destination }`, :308, the C++ int-division
+  ctor `Region.h:92–101`); upstream's `// FIXME: should probably be smptDest`
+  (:461) is a known wart, not fixed.
+- The **exact goal-cell pop** leg (`PathFinder.cpp:453`) is _not_ sight-gated
+  — and needs no gate: the cell-mode `IsVisibleLOS` overload
+  (PathFinder.cpp:832–837) feeds `GridRayCast`'s `SearchmapPoint` ctor
+  (PathFinder.h:377–379 — half-tile space, `(2x+1, 2y+1)`, `w = h = 2`), and
+  `Step()` returns false at entry when `current === target`, so a cell always
+  sees itself; the walk onto the goal cell always works even behind walls.
+- Consequence: with a SIDEWALL wall and a `goalDistancePx` reach that overlaps
+  it, the search refuses to stop on the blind side and routes around the
+  wall's end to the first in-range cell that can see the destination —
+  measured: wall map, actor (1,2), goal px in cell (8,2), reach 120 px stops
+  at (2,2) with sight off, presses on to (7,4) (28.8 px from goal) with sight
+  on.
+
+Port (`packages/sim/src/pathfinder.js`): `GridRayCast.fromCells` (half-tile
+statics, round-67), the LOS walk refactored into a shared `noOpaqueBlocker`
+(≡ `IsNoOpaqueBlockerOnTheLine`, :816–824) under the two overload wrappers
+`isVisibleLOS` (px) / `isVisibleLOSFromCells` (cells), and a `pfSight = true`
+option on `findPath` mirroring the C++ default arg. No game caller clears it
+(`Movable.walkTo` passes nothing), matching `Movable.cpp:662`'s always-set
+law; `pfSight:false` exists for the law's test only. Deviations: same as
+round 67 (mask trick, no-searchmap-visible); `PF_ACTORS_ARE_BLOCKING`
+(PathFinder.h:145 — a pathfinding flag for blocked-line walks, used only
+together with `PF_SIGHT` in upstream's `Test_PathFinder.cpp`) stays unported.
+Tests: `pathfinder.test.js` — the wall scenario above (sight on/off), the
+goal-0 exact-cell exemption behind the wall, cell-mode rays (self-ray clear,
+target-cell SIDEWALL blocks, IMPASSABLE/ACTOR pass, DOOR_OPAQUE → SIDEWALL
+via the fixup blocks). Spec: `movement-pathfinding.md` §4/§7/§9.
