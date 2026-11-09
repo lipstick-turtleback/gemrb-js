@@ -9,7 +9,15 @@
 
 import { spellNumberToResRef } from "@grb/core";
 import { beginBanter, beginConversation } from "./banter.js";
-import { attackPass, die, isInvisibleTo } from "./combat.js";
+import {
+	attackPass,
+	die,
+	feetToPixels,
+	getWeaponRange,
+	isInvisibleTo,
+	nearerGoalPx,
+	withinPersonalRangeFeet,
+} from "./combat.js";
 import {
 	DS_AREA,
 	DS_CONSOLE,
@@ -25,13 +33,7 @@ import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
-import {
-	applySpellEffects,
-	getHeaderIndexFromLevel,
-	personalDistancePx,
-	SC,
-	spellCoreAction,
-} from "./spells.js";
+import { applySpellEffects, getHeaderIndexFromLevel, SC, spellCoreAction } from "./spells.js";
 
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
@@ -135,17 +137,7 @@ export function actionSymbolById(registry, id) {
 // feet.
 const AUDIBLE_RANGE_FT = 42;
 
-/**
- * Core.cpp:175 Feet2Pixels — the isometric "foot" is an ellipse:
- * 1/( (cos a / 16)^2 + (sin a / 12)^2 ) is the squared pixel radius for
- * one foot at angle a (radians; GemRB's trig calls take radians and the
- * angle here comes from atan2 in Geometry.cpp pseudoAtan2).
- */
-export function feetToPixels(feet, angle) {
-	const sin2 = (Math.sin(angle) / 12) ** 2;
-	const cos2 = (Math.cos(angle) / 16) ** 2;
-	return Math.sqrt(1 / (cos2 + sin2)) * feet;
-}
+// Feet2Pixels itself lives in combat.js (Core.cpp:175 ellipse — see there).
 
 /**
  * Core.cpp:201 WithinRange(shouter, listenerPos, 42): Euclidean pixel
@@ -425,6 +417,32 @@ export function registerCoreActions(registry) {
 			attackPass({ game: world, attacker: owner, target });
 		}
 	}
+	// GameScript::AttackCore walk-or-swing limb (GSUtils.cpp:1582–1590):
+	// out of `weaponRange` feet — Actor::GetWeaponRange = min(header Range+1,
+	// visual range) (Actor.cpp:7670–7672, Inventory.cpp:1483/1515) — walk to
+	// the MoveNearerTo stop point instead of swinging: Feet2Pixels ellipse
+	// (Core.cpp:175–181) plus MoveNearerTo's personal-radius compensation
+	// (GSUtils.cpp:1636–1642, CircleSize2Radius × lower DistanceFactor 3).
+	// Deviations (decisions.md 2026-11-09 round 65): doors/containers get
+	// +10 ft (:1569–1571) and bash the lock instead of swinging
+	// (:1590–1597) — the sim does not attack doors/containers; the
+	// IsVisibleLOS/CanSee legs also redirect to the walk (:1585–1586) but
+	// the sim has no LOS bitmap (same deviation as the See trigger); the
+	// "Weapon unusable" limb (:1555–1566) equips fists and releases with
+	// trigger_unusable — our bare hands always carry the fist ITM
+	// (SetupFist, Actor.cpp:10098–10116), so it cannot be reached.
+	function attackCore(owner, target, world) {
+		const feet = getWeaponRange(owner);
+		if (withinPersonalRangeFeet(owner, target, feet)) {
+			beginAttack(owner, target, world);
+			return;
+		}
+		const angle = Math.atan2((target.y ?? 0) - (owner.y ?? 0), (target.x ?? 0) - (owner.x ?? 0));
+		owner.movable?.walkTo?.(
+			{ x: target.x, y: target.y },
+			nearerGoalPx(feetToPixels(feet, angle), owner, target),
+		);
+	}
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
 	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style
 	// AI checks; no target involved.
@@ -442,7 +460,9 @@ export function registerCoreActions(registry) {
 		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target)) return "done"; // R_ERROR
 		const state = owner.currentActionState ?? 0;
-		beginAttack(owner, target, world);
+		// Upstream runs AttackCore on every pass of the round (:5214), so a
+		// fleeing target gets walked after, not just swung at.
+		attackCore(owner, target, world);
 		const next = state === 0 ? ROUND_TICKS - 1 : state - 1; // open round_size, then drain
 		if (next <= 0) {
 			owner.currentActionState = 0;
@@ -463,7 +483,7 @@ export function registerCoreActions(registry) {
 		const state = owner.currentActionState ?? 0;
 		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target)) return "done";
-		beginAttack(owner, target, world); // re-face every pass so it tracks the target
+		attackCore(owner, target, world); // AttackCore every pass (:5375) — tracks a fleeing target
 		const next = state === 0 ? action.int0 - 1 : state - 1;
 		if (next <= 0) {
 			owner.currentActionState = 0;
@@ -694,13 +714,12 @@ export function registerCoreActions(registry) {
 	// is `!WithinPersonalRange(attacker, target, weaponRange)` where
 	// weaponRange = GetWeaponRange(left hand/right hand), +10 for
 	// doors/containers (GSUtils.cpp:1568–1571, limb :1584) — walk to
-	// Feet2Pixels(weaponRange) away, else swing through beginAttack
-	// (round-gated by nextAttackTick — the established AttackOneRound
-	// deviation). Unlike AttackReevaluate it never times out: upstream
-	// holds the action until the target goes invalid.
-	// Deviations: no ITM weapon-range read, so the sim walks to full
-	// personal contact (weaponRange ≡ 0 ft — right for unarmed/melee demo
-	// fights); no door/container operand rejection (the sim's object search
+	// Feet2Pixels(weaponRange) away (MoveNearerTo stop point), else swing
+	// through beginAttack (round-gated by nextAttackTick — the established
+	// AttackOneRound deviation). Unlike AttackReevaluate it never times
+	// out: upstream holds the action until the target goes invalid.
+	// Deviations: single-handed weaponInfo (no dual-wielding max of both
+	// hands), no door/container operand rejection (the sim's object search
 	// only names actors), no StopAttack/IF_STOPATTACK write, no
 	// line-of-sight/CanSee limb (GSUtils.cpp:1585–1586).
 	registerAction(registry, "Attack", ({ action, owner, world }) => {
@@ -710,11 +729,7 @@ export function registerCoreActions(registry) {
 			owner.addTrigger?.(TRIGGER_TARGETUNREACHABLE, target.globalId);
 			return "done";
 		}
-		if (personalDistancePx(owner, target) > 0) {
-			owner.movable?.walkTo({ x: target.x, y: target.y }, 0);
-			return undefined;
-		}
-		beginAttack(owner, target, world);
+		attackCore(owner, target, world);
 		return undefined;
 	});
 	// GameScript::Dialogue (8) / StartDialogueNoSet (198), Actions.cpp:2045

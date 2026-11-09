@@ -422,3 +422,77 @@ no-handler warning resolves the symbol through ACTION.ids
 included) → `EQUIPRANGED (#174)`.
 
 Tests: `script-boolean-ids.test.js` (synthetic + GRB_TEST_DATA block).
+
+## 12. Weapon reach and the AttackCore walk-or-swing (round 65, landed)
+
+**GetWeaponRange (Actor.cpp:7670–7672).** `min(weaponInfo[hand].range,
+GetVisualRange())`, both in feet. `GetVisualRange`
+(`Scriptable.cpp:1644–1652`) is the IE_VISUALRANGE (147) stat; CRE import
+seeds 28 (`CREImporter.cpp:827` ← `Scriptable::VOODOO_VISUAL_RANGE`,
+`Scriptable.cpp:34`). The other side, `weaponInfo[hand].range`, comes from
+`Inventory::GetWeaponInfo` (`Inventory.cpp:1420–1465`) reading the ITM
+**extended-header Range column** (u16 @0x0e): melee ⇒ the striking header's
+`Range + 1` (`:1515`), ranged ⇒ the launcher header's `Range + 1` (`:1483`
+— "projectile has no effect on it"). The `+1` means the fists ITM (Range
+0) reaches **1 ft**, and the bare-hand case is not a special limb because
+`GetUsedWeapon` (`Inventory.cpp:1561–1600`) falls back to SLOT_FIST, which
+`Actor::SetupFist` (`Actor.cpp:10098–10116`) always fills with a
+`fists.2da` row (`GetFist(clamp(XP level | monk level, 1, MAX_LEVEL))`) —
+a real ITM. So `GetWeapon` (`Actor.cpp:6388–6393`) never yields null for an
+Actor and AttackCore's "Weapon unusable" limb is unreachable for us. Our
+sim boots the **raw** header value onto `actor.weapon.range`
+(`area-boot.js loadWeapon`) and `getWeaponRange` applies the +1 and the
+min-clamp, modeling the fist with `weapon ?? { range: 0 }`.
+
+**The predicate geometry.** All distances are pixel-space vs. the
+isometric ellipse: `Core::Feet2Pixels` (`Core.cpp:175–181`) =
+`feet / sqrt((cos a / 16)² + (sin a / 12)²)` — 16 px/ft horizontally, 12
+vertically, ~13.576 diagonally (same law the See trigger's ellipse uses).
+`Core::WithinPersonalRange(a, b, feet)` (`Core.cpp:213–217`) =
+`PersonalDistance(a, b) ≤ Feet2Pixels(feet, angle)`; `PersonalDistance`
+(`Core.cpp:84–98`) is the px hypot minus **each** actor's
+`CircleSize2Radius() × DistanceFactor` (4, `Core.cpp:43`), clamped to 0;
+`Selectable::CircleSize2Radius` (`Selectable.cpp:18–26`) maps cs 1 → 3,
+cs 2 → 4, else (n−1)×4.
+
+**AttackCore (GSUtils.cpp:1535–1604), the walk-or-swing law.** After the
+invisible/dead guard (:1546–1553, our Attack handler's
+trigger_targetunreachable limb) and the "Weapon unusable" limb
+(:1555–1566: `StopAttack` + `EquipBestWeapon(EQUIP_MELEE)` + release +
+`trigger_unusable` — unreachable in our sim, see above), it takes
+`weaponRange = GetWeaponRange` (:1568; doors/containers +10 ft :1569–1571)
+and then (:1582–1590): if the pair is in **different areas**, or **not**
+`WithinPersonalRange(attacker, target, weaponRange)`, or fails
+`IsVisibleLOS`/`CanSee` → `MoveNearerTo(attacker, target,
+Feet2Pixels(weaponRange, angle))` and return; doors/containers that are in
+reach bash the lock and release (:1590–1597); otherwise `FaceTarget`
+(:1600), record `objects.LastTarget{,Persistent}` and `PerformAttack`.
+`MoveNearerTo` (`GSUtils.cpp:1606–1643`) walks to the target's position
+but stops short by `Feet2Pixels(distance, angle)` **plus
+3 × CircleSize2Radius for the mover, plus 3 × the target's when it is an
+ST_ACTOR** — the lower DistanceFactor 3, so the walk ends still inside the
+DF-4 PersonalDistance the swing predicate uses (no oscillation).
+There is **no** post-walk recheck — the predicate simply re-runs on the
+next action pass. Both `AttackOneRound` (`Actions.cpp:5214`) and
+`AttackReevaluate` (`Actions.cpp:5375`) call AttackCore on **every** pass
+of their hold windows, which is why our `attackCore` is shared by the
+`Attack`, `AttackOneRound` and `AttackReevaluate` handlers
+(`script-actions.js`); the per-round swing gate stays in `beginAttack`
+(`nextAttackTick`, mirroring `Actor::Attack`'s round check).
+
+**InWeaponRange trigger (Triggers.cpp:3625–3650).** Resolve the object
+(→ false when absent/not an Actor), then `range = 0`;
+`if (GetWeapon(false)) range = GetWeaponRange(false)`;
+`if (GetWeapon(true)) range = max(range, GetWeaponRange(true))` (the max
+is moot for our single-hand sim — the right-hand check itself is gated on
+`leftOrRight && IsDualWielding()` upstream); return
+`WithinPersonalRange(actor, tar, range)`.
+
+**Deviations** (decisions.md 2026-11-09 round 65): door/container legs
+(+10 ft, lock-bash), the cross-area leg of the walk predicate (no
+`UseExit`/`MoveNearerTo` cross-area walk yet), `IsVisibleLOS`/`CanSee`
+(same no-LOS-bitmap deviation as the See trigger), "Weapon unusable", the
+dual-wield left-hand max, and AC_NO_SOUND war-cry de-duplication (:1571–
+1579, no audio). Disc pins (`weapon-range-real-disc.test.js`): AR0702
+SW1H01 Range 1 ⇒ 2 ft, STAF01 and SPER01 Range 2 ⇒ 3 ft, WYVERN1 natural
+attack 1 ⇒ 2 ft. Synthetic law tests: `weapon-range.test.js`.

@@ -106,18 +106,24 @@ test("A*: blocked target relocates toward the source; unreachable → null", () 
 	assert.ok(p2);
 });
 
-test("A*: goalDistance stops short of the target", () => {
+test("A*: goalDistancePx stops short of the target (px law, PathFinder.cpp:458–466)", () => {
 	const m = openMap(20, 5);
-	const p1 = findPath(
-		m,
-		{ x: 8, y: 30 },
-		{ x: 300, y: 30 },
-		{ circleSize: 1, goalDistanceCells: 3 },
-	);
+	const p1 = findPath(m, { x: 8, y: 30 }, { x: 300, y: 30 }, { circleSize: 1, goalDistancePx: 30 });
 	const p2 = findPath(m, { x: 8, y: 30 }, { x: 300, y: 30 }, { circleSize: 1 });
 	assert.ok(p1.length < p2.length);
-	const last = p1.at(-1);
-	assert.ok(300 - last.x <= 4 * 16);
+	// Straight corridor along row y=2 (cell centers x = 16·cx+8). A* pops
+	// west→east, so the FIRST center strictly within the goal wins:
+	// 280 (|280−300|=20<30); the cell itself (18→296) is never reached.
+	assert.equal(p1.at(-1).x, 280);
+	// A goal that admits no center strictly inside still lands on the dest
+	// cell (PathFinder.cpp:453): 5 px admits 296 (|296−300|=4<5).
+	const p3 = findPath(m, { x: 8, y: 30 }, { x: 300, y: 30 }, { circleSize: 1, goalDistancePx: 5 });
+	assert.equal(p3.at(-1).x, 296);
+	// The destination cell always ends the search (PathFinder.cpp:453):
+	// 3 px admits nothing (296 is dist 4, strict <), so it walks onto
+	// the dest cell center (18·16+8 = 296).
+	const p4 = findPath(m, { x: 8, y: 30 }, { x: 300, y: 30 }, { circleSize: 1, goalDistancePx: 3 });
+	assert.equal(p4.at(-1).x, 296);
 });
 
 test("A*: stamped actors block unless allowActors (approach mode)", () => {

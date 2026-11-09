@@ -233,12 +233,22 @@ test("Attack on an invisible target fires trigger_targetunreachable and releases
 	assert.deepEqual(a.triggers, [{ id: 0x26, param1: 16, param2: 0 }]);
 });
 
-test("Attack walks to PersonalDistance contact, then swings and holds", () => {
-	// personalDistancePx clamps to 0 at 2 × (circleSize-1 adjusted) = 24 px
-	// separation (circleSize 1 → 12 px each side, spells.js).
-	const target = actor({ globalId: 18, x: 36, y: 0 }); // 12 px of PersonalDistance left
+test("Attack: within GetWeaponRange swing range faces, else walks to the stop point", () => {
+	// AttackCore walk-or-swing limb (GSUtils.cpp:1584): in weapon range ⇒
+	// swing; out of it ⇒ MoveNearerTo. Bare hands carry the fist ITM
+	// (SetupFist, Actor.cpp:10098–10116) whose Range 0 ⇒ 1 ft
+	// (Inventory.cpp:1515, Actor.cpp:7670–7672); MoveNearerTo stops short
+	// by Feet2Pixels(1, angle) + 3 × CircleSize2Radius each side
+	// (GSUtils.cpp:1606–1643): 16 + 3·3 + 3·3 = 34 px at angle 0.
+	const target = actor({ globalId: 18, x: 36, y: 0 }); // personal 12 px ≤ 16 px reach
+	const walks = [];
 	const w = fakeWorld(target);
-	const a = actor({ globalId: 19, x: 0, y: 0, movable: { walkTo: () => {}, inMove: true } });
+	const a = actor({
+		globalId: 19,
+		x: 0,
+		y: 0,
+		movable: { stop: () => {}, inMove: false },
+	});
 	assert.equal(
 		registry.actionsById.get(3)({
 			action: { id: 3, int0: 0, objects: [obj(18)] },
@@ -247,20 +257,33 @@ test("Attack walks to PersonalDistance contact, then swings and holds", () => {
 		}),
 		undefined,
 	);
-	// now in contact: the swing limb runs and the action keeps holding
-	const a2 = actor({ globalId: 20, x: 24, y: 0 });
-	const b = actor({ globalId: 21, x: 0, y: 0 });
+	assert.equal(
+		a.currentTarget,
+		target,
+		"12 px of PersonalDistance is inside 1 ft fist reach — swing, no walk",
+	);
+	assert.ok(a.nextAttackTick > 0);
+	// Out of reach: personal distance 36 px > 16 px ⇒ walk with the
+	// MoveNearerTo goal distance.
+	const far = actor({ globalId: 22, x: 60, y: 0 });
+	const a2 = actor({
+		globalId: 23,
+		x: 0,
+		y: 0,
+		movable: { stop: () => {}, walkTo: (d, g) => walks.push([d, g]), inMove: true },
+	});
 	assert.equal(
 		registry.actionsById.get(3)({
-			action: { id: 3, int0: 0, objects: [obj(21)] },
+			action: { id: 3, int0: 0, objects: [obj(22)] },
 			owner: a2,
-			world: fakeWorld(b),
+			world: fakeWorld(far),
 		}),
 		undefined,
 	);
-	assert.equal(a2.currentTarget, b);
-	assert.equal(b.lastAttacker, a2);
-	assert.ok(a2.nextAttackTick > 0);
+	assert.equal(walks.length, 1);
+	assert.deepEqual(walks[0][0], { x: 60, y: 0 });
+	assert.equal(walks[0][1], 34, "Feet2Pixels(1 ft, 0) + 3·3 + 3·3 circle radii");
+	assert.equal(a2.currentTarget, undefined, "walk pass does not commit the swing");
 });
 
 /* ---------------------------------------------------------------------------

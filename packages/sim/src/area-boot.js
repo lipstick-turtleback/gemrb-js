@@ -518,6 +518,11 @@ async function loadWeapon(scheduler, cre, log) {
 			damageBonus: header.damageBonus,
 			damageType: header.damageType,
 			thac0Bonus: header.thac0Bonus,
+			// Extended-header Range (ITMImporter.cpp, offset 0x0e):
+			// WeaponInfo.range = header->Range + 1 (Inventory.cpp:1515),
+			// clamped by GetVisualRange in Actor::GetWeaponRange
+			// (Actor.cpp:7670–7672) — the Attack walk-or-swing limb.
+			range: header.range,
 			// AltDice triplet (Item.h:121/132/134, read in the same extended
 			// header pass — ITMImporter.cpp:271/285/287): consumed by combat.js
 			// when the target carries MC_LARGE_CREATURE (Actor.cpp:7551–7555).

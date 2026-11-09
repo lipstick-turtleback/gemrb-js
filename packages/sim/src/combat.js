@@ -41,7 +41,7 @@ import {
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
-import { damageActor } from "./spells.js";
+import { circleSize2Radius, damageActor, personalDistancePx } from "./spells.js";
 import { STAT, STATE } from "./stats.js";
 
 /** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
@@ -65,6 +65,58 @@ export const LR_NEGATIVE = 4; // Actor.h:46
  * data/unhardcoded/shared.js), so the literal mirrors the table.
  */
 export const ATTACK_ROLL_DICE_SIDES = 20; // miscrule.2da:9
+
+/**
+ * `Core::Feet2Pixels` (Core.cpp:175–181): the BG2 iso grid is 16 px/foot
+ * horizontal, 12 vertical; the "radius" at an angle is the ellipse radius
+ * `sqrt(1 / (cos²/16² + sin²/12²))` times the feet count. Angle is standard
+ * math atan2(dy, dx) — dx horizontal, dy vertical, same axes the See
+ * trigger's ellipse law uses (`dx/16² + dy/12² ≤ feet²`).
+ */
+export function feetToPixels(feet, angle) {
+	const cos2 = (Math.cos(angle) / 16) ** 2;
+	const sin2 = (Math.sin(angle) / 12) ** 2;
+	return Math.sqrt(1 / (cos2 + sin2)) * feet;
+}
+
+/**
+ * `Actor::GetWeaponRange` (Actor.cpp:7670–7672) — `std::min(
+ * weaponInfo[hand].range, GetVisualRange())`. WeaponInfo.range is the
+ * equipped weapon header's `Range` **plus 1** (melee: the selected hitting
+ * header, Inventory.cpp:1515; ranged: the launcher's header 0, "the
+ * projectile has no effect on it", Inventory.cpp:1483). Bare fists are a
+ * real ITM (`gamedata->GetFist`, GemRB) whose BG2 Range is 0 → 1 foot.
+ * GetVisualRange (Scriptable.cpp:1644–1652) reads IE_VISUALRANGE in feet —
+ * CRE import seeds 28 (`VOODOO_VISUAL_RANGE`, CREImporter.cpp:827).
+ * @param {object} actor
+ * @returns {number} attack reach in feet
+ */
+export function getWeaponRange(actor) {
+	const range = (actor.weapon?.range ?? 0) + 1; // fist fallback: 0 + 1
+	const visual = actor.stats?.getStat?.(STAT.VISUALRANGE) ?? 28;
+	return Math.min(range, visual);
+}
+
+/**
+ * `Core::WithinPersonalRange` (Core.cpp:213–217): PersonalDistance between
+ * the actors ≤ Feet2Pixels(distance, angle).
+ */
+export function withinPersonalRangeFeet(a, b, feet) {
+	const angle = Math.atan2((b.y ?? 0) - (a.y ?? 0), (b.x ?? 0) - (a.x ?? 0));
+	return personalDistancePx(a, b) <= feetToPixels(feet, angle);
+}
+
+/**
+ * The Scriptable overload `MoveNearerTo(Scriptable*, target, distance)`
+ * (GSUtils.cpp:1606–1643) walks "within `distance` px of the target's
+ * position" **plus** a PersonalDistance compensation: `distance +=
+ * mover->CircleSize2Radius() * 3` and, for actors, `+=
+ * target->CircleSize2Radius() * 3` — "lower DistanceFactor" (3, not the
+ * PersonalDistance 4). The returned px count is our `walkTo` goalDistance.
+ */
+export function nearerGoalPx(distance, mover, target) {
+	return distance + 3 * circleSize2Radius(mover) + 3 * circleSize2Radius(target);
+}
 
 /**
  * `Actor::LuckyRoll` — full port (Actor.cpp:10866–10919). Every luck-aware

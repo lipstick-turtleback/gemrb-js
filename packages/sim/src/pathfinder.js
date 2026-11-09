@@ -176,14 +176,14 @@ function nearestPassable(searchmap, cx, cy, circleSize, { allowActors = false, l
  * @param {import("./searchmap.js").Searchmap} searchmap
  * @param {{ x: number, y: number }} start world px
  * @param {{ x: number, y: number }} dest world px
- * @param {{ circleSize?: number, goalDistanceCells?: number, allowActors?: boolean, maxExpansions?: number }} [opts]
+ * @param {{ circleSize?: number, goalDistancePx?: number, allowActors?: boolean, maxExpansions?: number }} [opts]
  * @returns {Array<{x: number, y: number}> | null} pixel waypoints (GemRB Path-style), or null
  */
 export function findPath(
 	searchmap,
 	start,
 	dest,
-	{ circleSize = 1, goalDistanceCells = 0, allowActors = false, maxExpansions = 50_000 } = {},
+	{ circleSize = 1, goalDistancePx = 0, allowActors = false, maxExpansions = 50_000 } = {},
 ) {
 	const { cx: sx, cy: sy } = searchmap.cellFromPixels(start.x, start.y);
 	const { cx: tx, cy: ty } = searchmap.cellFromPixels(dest.x, dest.y);
@@ -206,6 +206,16 @@ export function findPath(
 	}
 	const [scx, scy] = startCell;
 	const [gcx, gcy] = goalCell;
+	// GemRB's goal test is in PIXELS (PathFinder.cpp:458–466): any popped cell
+	// (other than the start) whose NAVMAP CENTER lies strictly within
+	// minDistance² px of the destination point becomes the path's end —
+	// `smptDest = smptCurrent`. The destination cell itself always ends the
+	// search (PathFinder.cpp:453), so goalDistancePx = 0 means "enter the
+	// dest cell". When the goal cell had to be relocated (blocked dest), the
+	// reference point is that cell's center, mirroring upstream's adjusted
+	// nmptDest (PathFinder.cpp:317).
+	const goalPx = gcx === tx && gcy === ty ? dest : searchmap.cellCenter(gcx, gcy);
+	const goalPx2 = goalDistancePx * goalDistancePx;
 
 	const idx = (x, y) => y * searchmap.width + x;
 	const startIdx = idx(scx, scy);
@@ -234,8 +244,19 @@ export function findPath(
 			);
 			return null;
 		}
-		if (Math.abs(cx - gcx) <= goalDistanceCells && Math.abs(cy - gcy) <= goalDistanceCells) {
+		if (cx === gcx && cy === gcy) {
 			return buildPath(searchmap, cameFrom, ci);
+		}
+		// PathFinder.cpp:458–466: pixel-unit goal acceptance — the start cell
+		// (no parent, upstream's `parents[i] != i` guard) never ends the
+		// search this way, so even a goal smaller than a cell forces movement.
+		if (goalPx2 > 0 && cameFrom.has(ci)) {
+			const c = searchmap.cellCenter(cx, cy);
+			const ddx = c.x - goalPx.x;
+			const ddy = c.y - goalPx.y;
+			if (ddx * ddx + ddy * ddy < goalPx2) {
+				return buildPath(searchmap, cameFrom, ci);
+			}
 		}
 		closed.add(ci);
 		for (const { dx, dy, cost } of NEIGHBORS) {

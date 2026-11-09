@@ -125,10 +125,11 @@ export class Movable {
 			);
 			return false;
 		}
-		const goalDistanceCells = Math.round(goalDistancePx / PX_PER_FOOT_Y);
 		const path = findPath(this.map.searchmap, this.actor.pos, dest, {
 			circleSize: this.actor.circleSize ?? 1,
-			goalDistanceCells,
+			goalDistancePx, // px-units verbatim: Movable::WalkTo passes the
+			// distance straight through to PathFinder (Movable.cpp:845
+			// ScheduleFindPath, PathFinder.cpp:458–466 px goal test)
 			allowActors: true, // approach actors like GemRB does
 		});
 		if (!path) {
@@ -294,9 +295,10 @@ export class Movable {
 
 	/**
 	 * Path exhausted: either park at the goal (GemRB Stop()/moveToDone) or
-	 * re-plan a closer approach. The goal is measured in the pathfinder's
-	 * cell grid (goalDistanceCells rounds, PathFinder.cpp), so allow one
-	 * foot of slack before re-planning — and stop re-planning once we stop
+	 * re-plan a closer approach. The goal test is px-exact (our
+	 * PathFinder.cpp:458–466 port), but it can only stop at cell centers, so
+	 * the last node's center may still sit short by up to half a cell — allow
+	 * one foot of slack before re-planning, and stop re-planning once we stop
 	 * making progress, else a goal slightly outside the px radius loops
 	 * forever (destination never clears, walk-then-act never fires).
 	 */

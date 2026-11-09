@@ -52,7 +52,7 @@ import {
 	spellResRefToNumber,
 } from "@grb/core";
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
-import { die, immobileTarget, isInvisibleTo } from "./combat.js";
+import { die, feetToPixels, immobileTarget, isInvisibleTo } from "./combat.js";
 import {
 	IF_REALLYDIED,
 	STATE_HELPLESS,
@@ -65,7 +65,7 @@ import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
 import { dbgEnabled } from "./log.js";
 import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
-import { feetToPixels, triggerIdByName } from "./script-actions.js";
+import { triggerIdByName } from "./script-actions.js";
 import { MAXIMUM_VALUES, MOD_TYPE, STAT, STATE } from "./stats.js";
 import { DEFAULT_TICKS_PER_SEC } from "./time.js";
 
@@ -1735,17 +1735,26 @@ export function spellCastingDistancePx(spell, owner, target) {
 }
 
 /**
+ * Selectable::CircleSize2Radius (Selectable.cpp:18–26): cs 1 → 3, cs 2 → 4,
+ * cs n → (n−1)×4 — raw, WITHOUT DistanceFactor. PersonalDistance multiplies
+ * it by 4 (Core.cpp:43); MoveNearerTo compensates with 3 (GSUtils.cpp:1636–
+ * 1642, "lower DistanceFactor").
+ */
+export function circleSize2Radius(m) {
+	const adjusted = ((m.circleSize ?? 1) - 1) * 4;
+	return adjusted < 4 ? 3 : adjusted;
+}
+
+/**
  * PersonalDistance (Core.cpp:84–98): pixel hypot minus **each** actor's
- * CircleSize2Radius×DistanceFactor (4, Core.cpp:43), clamped to 0.
- * CircleSize2Radius (Selectable.cpp:18–26): cs 1 → 3, cs 2 → 4, cs n →
- * (n−1)×4 — so two circle-size-1 actors touching count as 24 px apart.
+ * CircleSize2Radius×DistanceFactor (4, Core.cpp:43), clamped to 0 — so two
+ * circle-size-1 actors touching count as 24 px apart.
  */
 export function personalDistancePx(a, b) {
-	const c2r = (m) => {
-		const adjusted = ((m.circleSize ?? 1) - 1) * 4;
-		return (adjusted < 4 ? 3 : adjusted) * 4; // × DistanceFactor
-	};
-	return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - c2r(a) - c2r(b));
+	return Math.max(
+		0,
+		Math.hypot(a.x - b.x, a.y - b.y) - 4 * circleSize2Radius(a) - 4 * circleSize2Radius(b),
+	);
 }
 
 /** Scriptable::SetOrientation to face a point (GSUtils.cpp:2340). Same

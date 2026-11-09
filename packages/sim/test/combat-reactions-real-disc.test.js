@@ -53,6 +53,12 @@ test("AR0601: attacking the group leader satisfies its AttackedBy blocks", { ski
 
 	// A brawler attacks the leader through the real opcode number 105.
 	const attack = registry.actionsByName.get("attackoneround");
+	// The victim is moved 30 px east first: AttackCore (round 65 law,
+	// GSUtils.cpp:1582–1590) walks on the first pass when the pair is out
+	// of weapon reach, and only a swing inside reach records lastAttacker;
+	// 30 px is inside the 1 ft fist reach (PersonalDistance 30−24 = 6 px).
+	victim.x = leader.x + 30;
+	victim.y = leader.y;
 	attack({
 		action: {
 			id: 105,

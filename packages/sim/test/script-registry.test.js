@@ -437,7 +437,7 @@ test("Enemy flips the hostile stance and drains; AttackOneRound faces the target
 	owner.pos = { x: 0, y: 0 };
 	map.addActor(owner, game);
 	const target = new Scriptable({ type: 1 });
-	target.pos = { x: 64, y: 0 }; // due east
+	target.pos = { x: 30, y: 0 }; // due east, inside 1 ft fist reach (walk would skip the facing)
 	map.addActor(target, game);
 
 	owner.queueActions([ac(10)], game);
@@ -472,7 +472,7 @@ test("AttackReevaluate tracks the target until it dies", () => {
 	owner.pos = { x: 0, y: 0 };
 	map.addActor(owner, game);
 	const target = new Scriptable({ type: 1 });
-	target.pos = { x: 64, y: 0 };
+	target.pos = { x: 30, y: 0 }; // inside 1 ft fist reach — AttackCore swings, not walks
 	map.addActor(target, game);
 
 	owner.queueActions([ac(134, { int0: 30, object: { fields: [target.globalId] } })], game);
@@ -481,7 +481,7 @@ test("AttackReevaluate tracks the target until it dies", () => {
 		owner.update({ world: game });
 	}
 	assert.equal(owner.currentAction?.action.id, 134, "held inside the 30-pass window");
-	target.pos = { x: 0, y: 64 }; // south
+	target.pos = { x: 0, y: 30 }; // south, still in reach
 	owner.update({ world: game });
 	assert.equal(owner.facing, 8, "reevaluation re-faces as the target moves");
 

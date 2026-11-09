@@ -12,6 +12,7 @@
 // evaluate false, like GemRB's "trigger not found" path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { getWeaponRange, withinPersonalRangeFeet } from "./combat.js";
 import { IF_REALLYDIED, TRIGGER_WASINDIALOG } from "./constants.js";
 import { STAT } from "./stats.js";
 
@@ -95,6 +96,19 @@ export function registerCoreTriggers(registry) {
 	};
 	registerTrigger(registry, "See", (ctx) => seeCore({ ...ctx, detect: false }));
 	registerTrigger(registry, "Detect", (ctx) => seeCore({ ...ctx, detect: true }));
+	// GameScript::InWeaponRange (Triggers.cpp:3625–3650): no actor or no
+	// resolved target ⇒ 0; otherwise range = GetWeaponRange of each hand
+	// that carries a header (max of both for dual-wielders) and compare
+	// WithinPersonalRange. Our single-weaponInfo port: an unarmed actor
+	// still carries the fist ITM (Actor::SetupFist, Actor.cpp:10098–10116
+	// → gamedata->GetFist, BG2 fists.2da Range 0 ⇒ 1 ft), so
+	// GetWeapon never returns null here and the max() limb is moot —
+	// getWeaponRange(owner) is the whole expression.
+	registerTrigger(registry, "InWeaponRange", ({ trigger, owner, world }) => {
+		const tar = world.resolveObject?.(trigger.object ?? null, owner) ?? null;
+		if (!tar) return false;
+		return withinPersonalRangeFeet(owner, tar, getWeaponRange(owner));
+	});
 	registerTrigger(registry, "Allegiance", ({ trigger, owner, world }) => {
 		const target = world.resolveObject(trigger.object, owner) ?? owner;
 		return target.allegiance === trigger.int0;

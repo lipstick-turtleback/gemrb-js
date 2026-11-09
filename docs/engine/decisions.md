@@ -1875,3 +1875,81 @@ decisions in one batch:
    needs. Law pinned: `script-boolean-ids.test.js` (+ real-disc block: the
    demo prototypes reference boolean/spell/slots/… and `boolean.ids`
    resolves FALSE=0 on real disc data).
+
+## 2026-11-09 — round 65: the weapon-range law — AttackCore walks to reach, not contact
+
+Rounds 59–63 had to leave `Attack`'s walk-to-contact as "its own deviation,
+absent an ITM weapon-range read". This round removes that deviation: boot
+copies the ITM extended-header **Range** column (u16 @0x0e) onto
+`actor.weapon.range` (the column `Inventory::GetWeaponInfo` reads as
+`header->Range + 1` for the striking header, `Inventory.cpp:1483/1515`),
+`sim/combat.js getWeaponRange` ports `Actor::GetWeaponRange`
+(`Actor.cpp:7670–7672` = `min(range, GetVisualRange())`, the visual range
+being the IE_VISUALRANGE 147 stat in feet, import-seeded 28), and
+`attackCore` (script-actions.js) replaces both `Attack`'s and
+`AttackReevaluate`'s contact limbs with upstream's walk-or-swing
+`AttackCore` (`GSUtils.cpp:1535–1604`; every pass of both hold windows runs
+it — `Actions.cpp:5214`/`:5375`): in reach ⇒ face+swing; out ⇒
+`MoveNearerTo` semantics (`GSUtils.cpp:1606–1643` — stop short by
+`Feet2Pixels(range, angle)` **plus 3 × CircleSize2Radius for each of
+mover and ST_ACTOR target**, the deliberately lower DistanceFactor 3 vs
+PersonalDistance's 4). New trigger `InWeaponRange` (`Triggers.cpp:3625–3650`)
+exposes the same predicate. `feetToPixels` was deduped into one shared
+export in combat.js (the ellipse `Core.cpp:175–181`, 16 px/ft horizontally,
+12 vertically — the script-actions AudibleRange copy deleted), and
+`circleSize2Radius` (`Selectable.cpp:18–26`) became a spells.js export.
+
+Why the bare-hand case needed no "no weapon" branch: upstream unarmed
+actors still swing at 1 ft because `Actor::SetupFist` (`Actor.cpp:10098–
+10116`) parks a real fist ITM (BG2 fists.2da, Range **0** ⇒ 0+1 ft) in
+SLOT_FIST, so `GetWeapon` never returns null and AttackCore's
+"Weapon unusable" limb (`GSUtils.cpp:1557–1566`) is unreachable in the sim;
+our `weapon ?? {range: 0}` models exactly that. Deviations recorded in-code
+and in `specs/bcs-interpreter.md` §12: the door/container limb — the +10 ft
+reach bump (`GSUtils.cpp:1569–1571`) and the lock-bash-then-release branch
+(`:1591–1597`) — (sim never attacks doors/containers), the
+`IsVisibleLOS`/`CanSee` legs that also redirect to the walk
+(`:1583–1590`; no LOS bitmap — same deviation as the See trigger), and
+dual-wield left-hand max (single weaponInfo). Upstream has **no** post-walk
+"didn't bring us close enough" recheck in AttackCore — `MoveNearerTo` and
+`return`, and the predicate just re-runs on the next script pass, which is
+exactly what the sim does (the only such warning is the container-specific
+`Actions.cpp:5820`).
+
+Tests: `weapon-range.test.js` (ellipse asymmetry 16/12, the min-clamp,
+PersonalDistance thresholds, the 3×radius stop distance, trigger) +
+`weapon-range-real-disc.test.js` (AR0702 disc pins: SW1H01 Range 1 ⇒ 2 ft,
+STAF01/SPER01 Range 2 ⇒ 3 ft, WYVERN1 1 ⇒ 2 ft). Three older tests that had
+pinned the contact law were rewritten to the new one: `actions-round57`
+walk-then-swing, `script-registry` AttackOneRound/AttackReevaluate facing
+(pairs moved inside reach; out-of-reach attacks now walk, not face), and
+`combat-reactions-real-disc` (the AR0601 AttackedBy attack lands only when
+the victim stands inside fist reach — out of reach, AttackCore walks and
+records nothing yet, exactly like upstream).
+
+## 2026-11-09 — round 66: the pathfinder's goal test is PIXELS, not cells
+
+The round-65 weapon-range law made the brawl e2e livelock: the PC walked to
+within the walker's stop distance (Feet2Pixels + 3·radii) but the cell-granular
+goal test could park it ~48 px out — outside the swing predicate (Feet2Pixels
++ 4·radii) — so `Attack` re-issued the same walk forever and no hit ever
+landed (45 s timeout). Digging `PathFinder::FindPath` (PathFinder.cpp:447–466):
+upstream pops cells and accepts any popped cell **other than the start**
+(`parents[i] != i`) whose **navmap center** lies strictly inside
+`SquaredDistance(center, nmptDest) < minDistance²` — minDistance is the
+caller's **pixel** distance (Movable::WalkTo passes it straight through,
+Movable.cpp:845 → ScheduleFindPath → `pathRequest.minDistance`, :726/:769),
+and the accepted cell *becomes* the new smptDest. The destination cell itself
+always ends the search (`smptCurrent == smptDest`, PathFinder.cpp:453), so a
+goal smaller than half a cell degenerates gracefully to "walk onto the dest
+cell". When the dest is unwalkable, AdjustPositionDirected relocates nmptDest
+in px too (PathFinder.cpp:317/938–999). Our port had approximated the goal as
+Chebyshev ±`round(px/12)` cells — fine while only MoveToPoint's small int0
+used it, fatal once AttackCore's walk-or-swing made the stop distance load
+bearing against a px predicate. Fixed: `findPath(…, {goalDistancePx})` runs
+the px test verbatim, `Movable.walkTo` passes px through, `evaluateArrival`
+keeps its 12 px slack + no-progress guard only to cover the cell-center
+quantization the px test cannot remove (the last node is a center, not the
+point). Law pinned in movement-pathfinding.md §4 and `pathfinder.test.js`
+(goal 30 px on a straight corridor must stop at center 280, never 296; goals
+5/3 px land on the dest cell center 296).

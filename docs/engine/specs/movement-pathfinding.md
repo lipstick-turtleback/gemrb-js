@@ -117,9 +117,15 @@ not DoStep — the port omits it here.
   radii `circle-1 … 2·circle-1`, closest-to-original passable candidate —
   so "walk to a blocked point" still walks as close as possible; the cone
   applies to wall/door/sidewall blocking only, not actor stamps (passable
-  under the actor approach gate). The goal test accepts any cell within
-  the caller's `distance` (`goalDistanceCells`, feet→cells) of the
-  destination.
+  under the actor approach gate). The goal test is **pixel-exact**
+  (`goalDistancePx`, PathFinder.cpp:458–466): any popped cell other than the
+  start whose navmap **center** lies strictly within `goalDistancePx` px of
+  the destination point becomes the path end, and the destination cell itself
+  always ends the search (PathFinder.cpp:453) — goal 0 means "enter the dest
+  cell", and a goal smaller than half a cell degenerates gracefully to that.
+  (Round 66: this replaced a coarse Chebyshev ±cells test that could stop
+  ~48 px out of the caller's px goal — outside the AttackCore swing predicate
+  — and livelocked the brawl e2e.)
 - Neighbors = 8 directions with cost `DIAGONAL=20` diag, `16`/`12`…:
   heuristic = octile in cell units × DIAGONAL.
 - Terrain gate per step: target cell cost must match `searchMapType`
