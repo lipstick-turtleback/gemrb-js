@@ -398,6 +398,15 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			for (let i = 0; i < 4; i++) {
 				stats.seedBase(acModStats[i], cre.acMods[i] ?? 0);
 			}
+			// The CRE "special flags" dword (MC_FLAGS — cre.js reads it at
+			// its header offset) seeds IE_MC_FLAGS, slot 215 (ie_stats.h:514):
+			// upstream reads BaseStats[IE_MC_FLAGS] straight off the CRE at
+			// import (CreImporter.cpp:829), no ClampStat. Bit 13
+			// MC_LARGE_CREATURE (0x2000, ie_stats.h:191) arms the alternative
+			// melee damage dice for oversized creatures (Actor.cpp:7551–7555,
+			// combat.js) — the disc's only flagged CRE is SAHZOMB
+			// (0xffffffff, set-not-placed: spawned, no ARE instance).
+			stats.seedBase(STAT.MC_FLAGS, cre.flags ?? 0);
 		}
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.
@@ -479,6 +488,12 @@ async function loadWeapon(scheduler, cre, log) {
 			damageBonus: header.damageBonus,
 			damageType: header.damageType,
 			thac0Bonus: header.thac0Bonus,
+			// AltDice triplet (Item.h:121/132/134, read in the same extended
+			// header pass — ITMImporter.cpp:271/285/287): consumed by combat.js
+			// when the target carries MC_LARGE_CREATURE (Actor.cpp:7551–7555).
+			altDiceSides: header.altDiceSides,
+			altDiceThrown: header.altDiceThrown,
+			altDamageBonus: header.altDamageBonus,
 			// RechargeFlags gates the STR ability bonus on the hit check:
 			// bit 1 USESTRENGTH / bit 8 USESTRENGTH_HIT (Item.h:55/58;
 			// Inventory.cpp:1527/1529; Actor.cpp:7166–7172). The loader's

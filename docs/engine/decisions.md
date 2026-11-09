@@ -6,6 +6,30 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — MC_LARGE_CREATURE AltDice: "unused, but working" — the disc says _used_
+
+Round 50. `Actor.cpp:7551–7555` swaps a weapon's damage dice to
+`AltDiceThrown × AltDiceSides` against targets flagged `MC_LARGE_CREATURE`
+(IE_MC_FLAGS bit 13, `ie_stats.h:191/514`), exchanging only the weapon's
+own bonus for `AltDamageBonus` — under the comment "another bizarre 2E
+feature that's unused, but working". A probe over all 1,941 parseable
+demo-disc ITMs disproved the "unused": ten extended headers ship the alt
+dice (all d6; MORSWORD 5d6), drow CREs in placed areas wield two of them
+(SWSHAMAN/AR0404 → MISC5T, FIRKRA02/AR1203 → SW2H10), and SAHZOMB
+(flags `0xffffffff`) carries the creature bit. Rule-of-thumb recorded: a
+GemRB "unused" comment is about _its_ engine's other games, never a
+license to skip BG2 data. Seeded the whole CRE flags dword into
+`STAT.MC_FLAGS` at boot (`seedBase`, mirroring the raw
+`CreImporter.cpp:829` read) rather than just the bit — the slot is where
+upstream keeps every MC flag. Ported the swap with `LuckyRoll` left as a
+documented dice-helper deviation (per-die `IE_LUCK` clamp; the nine 0d6
+weapons hit its `dice < 1` short-circuit → `max(bonus,1)` with zero dice,
+which our plain roll + `max(1,…)` floor reproduces; damage calls pass
+`LR_DAMAGELUCK` without `LR_CRITICAL`, so no all-1/all-max forcing is
+needed on the damage path anyway). GemRB rolls damage dice _before_ the
+hit chain (`:7548–7558` precedes `:7561`) — RNG-consumption divergence on
+misses, documented, not chased.
+
 ## 2026-11-09 — Immobile/sleep auto-hit runs before the natural-1 limb
 
 Round 49. `Actor::PerformAttack` evaluates the roll as a precedence chain

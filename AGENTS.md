@@ -197,6 +197,16 @@ runs **before** the natural-1 limb (`Actor.cpp:7563–7574`), so even a nat 1 la
 on a sleeper; `combat.js` `immobileTarget()` mirrors the `Actor::Immobile`
 fields (IE_HELD 58 / IE_CASTERHOLD 70 stacks, STATE_STILL =
 stunned|frozen|petrified, `ie_stats.h:132`) plus STATE_SLEEP — the sim's
-clock limb (TimeStoppedFor) is unmodelled (`specs/stat-mods.md`).
+clock limb (TimeStoppedFor) is unmodelled (`specs/stat-mods.md`); and the
+MC_LARGE_CREATURE alternative damage dice — a weapon header with
+AltDiceSides swaps its damage dice to AltDiceThrown × AltDiceSides against
+targets flagged 0x2000 (`ie_stats.h:191`), exchanging only the weapon's own
+bonus for AltDamageBonus (`Actor.cpp:7548–7558`), with the CRE flags dword
+seeding `IE_MC_FLAGS` (215) at boot (`CreImporter.cpp:829`); upstream's
+"unused, but working" was disproved on the disc (ten d6 alt headers, two
+wielders in placed areas, SAHZOMB flagged — LuckyRoll's `dice < 1`
+short-circuit covers the 0d6 nine, per-die luck documented as a deviation,
+`specs/stat-mods.md`).
 Next in this vein: the remaining
-combat backlog (chunky-death, sleep-on-fists, op 56 poison resist).
+combat backlog (haste APR, weapon-style AC, chunky-death, sleep-on-fists,
+op 56 poison resist).

@@ -314,6 +314,12 @@
 			"target": "packages/sim/src/combat.js (immobileTarget() + autoHit vetoing both miss limbs — auto-hit precedes natural-1; time-stop limb reads false: no sim clock stop); packages/sim/src/constants.js (STATE_SLEEP/STUNNED/FROZEN/PETRIFIED/STILL), stats.js (STAT.HELD 58 / STAT.CASTERHOLD 70), index.js (exports)",
 			"status": "done",
 			"tests": "packages/sim/test/combat.test.js (+1: nat-1 swings that are also threshold misses land on STATE_SLEEP/STATE_FROZEN/HELD/CASTERHOLD targets, awake targets still miss); packages/sim/test/area-boot-real-disc.test.js (AR0702 actors boot with HELD=CASTERHOLD=0 and no STATE_STILL|STATE_SLEEP bits)"
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:7548–7558 (weapon damage roll: if (!third && AltDiceSides && target->GetStat(IE_MC_FLAGS) & MC_LARGE_CREATURE) swap to LuckyRoll(AltDiceThrown, AltDiceSides, DamageBonus − header->DamageBonus + AltDamageBonus, LR_DAMAGELUCK), damage floor 1; dice rolled before the hit chain); :10866–10912 (LuckyRoll: luck = IE_LUCK (+IE_DAMAGELUCK under LR_DAMAGELUCK), per-die clamp [1,size], dice<1||size<1 → max(add+luck,1) at :10873–10875); Actor.h:44–47 (LR_CRITICAL/LR_DAMAGELUCK); ie_stats.h:191 (MC_LARGE_CREATURE 0x2000, overlaps MC_PLOT_CRITICAL), :514 (IE_MC_FLAGS 215); plugins/CreImporter/CreImporter.cpp:829 (flags dword → BaseStats[IE_MC_FLAGS])",
+			"target": "packages/sim/src/combat.js (attackRoll damage assembly: alt = weapon.altDiceSides && (target.stats MC_FLAGS & MC_LARGE_CREATURE); dice/bonus swap with only the weapon's own damageBonus exchanged; roll() zero-dice passthrough mirrors LuckyRoll dice<1; per-die luck unmodelled — deviation), constants.js (MC_LARGE_CREATURE), stats.js (STAT.MC_FLAGS 215), area-boot.js (seedBase(STAT.MC_FLAGS, cre.flags) + loadWeapon carries altDiceSides/altDiceThrown/altDamageBonus), index.js (exports)",
+			"status": "done",
+			"tests": "packages/sim/test/combat.test.js (+1: flagged target gets 0d6 → max(altBonus,1) with zero dice consumed, 5d6 alt consumes five dice and drops the weapon's own +5, unflagged target keeps normal dice, AltDamageBonus ADDs); packages/sim/test/area-boot-real-disc.test.js (+1: SAHZOMB flags carry MC_LARGE_CREATURE, FIRKRA02 wields SW2H10, SW2H10 header 0d6+0 alt, MORSWORD 5d6 alt, AR0702 actors boot MC_FLAGS=0)"
 		}
 	]
 }

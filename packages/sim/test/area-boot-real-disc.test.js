@@ -227,3 +227,66 @@ test("bootArea seeds the CRE AC-mod words into the per-damage-type slots", {
 		);
 	}
 });
+
+test("CRE flags dword seeds IE_MC_FLAGS; the disc ships AltDice weapons and a flagged CRE", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, parseCre, parseItm, TYPE_BY_EXT } = await import("@grb/core");
+	const { Game, bootArea, buildScriptRegistry, STAT } = await import("@grb/sim");
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	// SAHZOMB (spawned via set-spawn, no ARE instance) is the disc's only
+	// CRE with MC_LARGE_CREATURE (ie_stats.h:191) set — its flags dword is
+	// 0xffffffff, read straight into BaseStats[IE_MC_FLAGS] at CRE import
+	// (CreImporter.cpp:829). The boot seeds it verbatim (seedBase).
+	const zombie = parseCre({
+		name: "SAHZOMB",
+		bytes: await scheduler.getBytes("SAHZOMB", TYPE_BY_EXT.cre),
+	});
+	assert.notEqual(zombie.flags & 0x2000, 0, "SAHZOMB carries MC_LARGE_CREATURE");
+	// FIRKRA02 (placed in AR1203, the drow refugee camp) wields SW2H10 — a
+	// 1d8 two-hander whose extended header carries the alt 0d6 dice for
+	// large creatures (Actor.cpp:7551–7555); the swap is live BG2 data.
+	const fir = parseCre({
+		name: "FIRKRA02",
+		bytes: await scheduler.getBytes("FIRKRA02", TYPE_BY_EXT.cre),
+	});
+	assert.ok(
+		fir.items.some((it) => it.resRef === "SW2H10"),
+		"FIRKRA02 carries SW2H10",
+	);
+	const sw2h10 = parseItm({
+		bytes: await scheduler.getBytes("SW2H10", TYPE_BY_EXT.itm),
+		name: "SW2H10",
+	});
+	const altHeader = sw2h10.extHeaders.find((h) => h.altDiceSides);
+	assert.ok(altHeader, "SW2H10 ships an AltDice header");
+	assert.equal(altHeader.altDiceSides, 6);
+	assert.equal(altHeader.altDiceThrown, 0, "0d6 alt → LuckyRoll dice<1 path (Actor.cpp:10873)");
+	// MORSWORD (drow greatsword, store-placed) is the only one with real
+	// alt dice: 5d6 (probe across all 1,941 parseable ITMs).
+	const morsword = parseItm({
+		bytes: await scheduler.getBytes("MORSWORD", TYPE_BY_EXT.itm),
+		name: "MORSWORD",
+	});
+	const morHeader = morsword.extHeaders.find((h) => h.altDiceSides === 6 && h.altDiceThrown === 5);
+	assert.ok(morHeader, "MORSWORD ships a 5d6 AltDice header");
+	// AR0702's Athkatla street: no large creatures — the seed must not
+	// leak 0x2000 onto plain CREs.
+	const idsText = async (resRef) => await scheduler.getText(resRef, TYPE_BY_EXT.ids);
+	const registry = buildScriptRegistry({
+		triggerIdsText: await idsText("TRIGGER"),
+		actionIdsText: await idsText("ACTION"),
+	});
+	const game = new Game({ scriptRegistry: registry, rng: () => 0.5 });
+	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0702", log: () => {} });
+	for (const a of map.actors) {
+		assert.equal(a.stats.getStat(STAT.MC_FLAGS), 0, `${a.creResRef} boots unflagged`);
+	}
+});

@@ -57,6 +57,11 @@ export const STATE_CANTLISTEN = 0x80080fef;
  * Game.cpp:2527). */
 export const MC_EXPORTABLE = 0x0800;
 
+/** IE_MC_FLAGS bit — "creature is subject to alternative melee damage
+ * (BG2)", overlaps with MC_PLOT_CRITICAL (ie_stats.h:191). Gates the
+ * AltDice damage-dice swap in the hit path (Actor.cpp:7551–7555). */
+export const MC_LARGE_CREATURE = 0x2000;
+
 // DisplayStringCore flags (GameScript.h:30–43). One int per call decides
 // where a message goes; hosts receive this int verbatim on the
 // onDisplayString seam (never a legacy "message category"). DS_CONST (sound

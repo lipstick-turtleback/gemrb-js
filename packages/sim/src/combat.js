@@ -29,7 +29,7 @@ import {
 	WEAPON_USESTRENGTH_DMG_FLAGS,
 	WEAPON_USESTRENGTH_HIT_FLAGS,
 } from "./ability-bonuses.js";
-import { IF_REALLYDIED, STATE_SLEEP, STATE_STILL } from "./constants.js";
+import { IF_REALLYDIED, MC_LARGE_CREATURE, STATE_SLEEP, STATE_STILL } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { roll } from "./rng.js";
@@ -265,10 +265,40 @@ export function attackRoll({ game, attacker, target }) {
 		WEAPON_USESTRENGTH_DMG_FLAGS,
 		STR_DAMAGE,
 	);
-	const damage = Math.max(
-		1,
-		roll(rng, weapon.diceThrown, weapon.diceSides, (weapon.damageBonus ?? 0) + abilityDamage),
-	);
+	// MC_LARGE_CREATURE alternative damage dice (Actor.cpp:7551–7555): a
+	// header with AltDiceSides swaps its damage dice to AltDiceThrown ×
+	// AltDiceSides against targets whose IE_MC_FLAGS (slot 215, seeded at
+	// boot, CreImporter.cpp:829) carry MC_LARGE_CREATURE (ie_stats.h:191).
+	// Only the weapon's own bonus is exchanged — "make sure not to discard
+	// other damage bonuses from above" (:7553 `dmgBon = DamageBonus −
+	// hittingheader->DamageBonus + hittingheader->AltDamageBonus`; our
+	// accumulated total is damageBonus + abilityDamage, so the swap is
+	// abilityDamage + altDamageBonus). NOT unused on BG2 despite the
+	// upstream comment: the disc ships 10 such headers (SW1H33/SW1H33C/
+	// SW1H51/SW2H10 drow blades, MISC5T/97/9O/9Q, TBAG01, MORSWORD — all
+	// 6-sided, MORSWORD 5d6; probe), wielded e.g. by AR0404's SWSHAMAN and
+	// AR1203's FIRKRA02. LuckyRoll (Actor.cpp:10866–10912) adds per-die
+	// IE_LUCK clamping we do not model (luck rides saves only — deviation);
+	// its zero-dice path `dice < 1 → max(add, 1)` (LuckyRoll :10873–10875,
+	// the 0d6 drow weapons) matches our roll() bonus passthrough + the same
+	// :7558 floor. GemRB rolls the damage dice BEFORE the hit chain
+	// (:7548–7558 precedes :7561, consuming RNG even on a miss); we roll
+	// only after the swing lands — RNG-stream divergence, no observable
+	// difference without upstream's shared stream.
+	const mcLarge = (target.stats?.getStat(STAT.MC_FLAGS) ?? 0) & MC_LARGE_CREATURE;
+	const alt = weapon.altDiceSides && mcLarge;
+	const dmgDice = alt
+		? {
+				thrown: weapon.altDiceThrown ?? 0,
+				sides: weapon.altDiceSides,
+				bonus: abilityDamage + (weapon.altDamageBonus ?? 0),
+			}
+		: {
+				thrown: weapon.diceThrown,
+				sides: weapon.diceSides,
+				bonus: (weapon.damageBonus ?? 0) + abilityDamage,
+			};
+	const damage = Math.max(1, roll(rng, dmgDice.thrown, dmgDice.sides, dmgDice.bonus));
 	mainLogger.combat(
 		"Combat",
 		"{} hits {}: d20={} vs THAC0 {} (AC {}), dmg roll {}d{}+{}",
@@ -277,9 +307,9 @@ export function attackRoll({ game, attacker, target }) {
 		d20,
 		thac0,
 		defense,
-		weapon.diceThrown,
-		weapon.diceSides,
-		weapon.damageBonus ?? 0,
+		dmgDice.thrown,
+		dmgDice.sides,
+		dmgDice.bonus,
 	);
 	// The landed swing rides the same op-3 damage effect the spells use —
 	// PerformAttack builds `CreateEffect(fx_damage, damage,

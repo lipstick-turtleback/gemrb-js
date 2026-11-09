@@ -107,6 +107,7 @@ export const STAT = Object.freeze({
 	CASTERHOLD: 70, // IE_CASTERHOLD, :294 — caster-hold stack, same reader
 	STATE_ID: 206, // IE_STATE_ID, ie_stats.h:503
 	EXTSTATE_ID: 207, // :504
+	MC_FLAGS: 215, // IE_MC_FLAGS, ie_stats.h:514 — CRE "special flags" dword
 	MOVEMENTRATE: 251, // :557
 });
 

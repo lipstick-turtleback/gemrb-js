@@ -12,6 +12,7 @@ import {
 	createRng,
 	die,
 	FIST,
+	MC_LARGE_CREATURE,
 	MOD_TYPE,
 	Scriptable,
 	STAT,
@@ -481,5 +482,84 @@ test("immobile and sleeping targets are auto-hit — even on a natural 1 (Actor.
 		swing(withStats("casterhold"), 0.0, 0.0)?.damage,
 		1,
 		"IE_CASTERHOLD stack auto-hits",
+	);
+});
+
+// MC_LARGE_CREATURE alternative damage dice (Actor.cpp:7551–7555): a weapon
+// header with AltDiceSides swaps its dice to AltDiceThrown × AltDiceSides
+// against targets whose IE_MC_FLAGS (slot 215, ie_stats.h:514 — seeded from
+// the CRE flags dword at boot, CreImporter.cpp:829) carry MC_LARGE_CREATURE
+// (0x2000, ie_stats.h:191). Only the weapon's own DamageBonus is exchanged
+// for AltDamageBonus — "make sure not to discard other damage bonuses from
+// above". All 10 alt-bearing headers the disc ships roll d6 (probe); nine
+// of them 0d6 — LuckyRoll's `dice < 1` path returns max(add, 1)
+// (Actor.cpp:10873–10875), which our roll() passthrough + damage floor
+// reproduces without consuming a die.
+test("MC_LARGE_CREATURE swaps the damage dice and the weapon's own bonus (Actor.cpp:7552–7555)", () => {
+	const flagged = () => {
+		const t = new Scriptable({});
+		t.hp = 100;
+		t.stats = new StatTable();
+		t.stats.setBase(STAT.AC, 10);
+		t.stats.seedBase(STAT.MC_FLAGS, MC_LARGE_CREATURE);
+		return t;
+	};
+	const unflagged = () => {
+		const t = new Scriptable({});
+		t.hp = 100;
+		t.stats = new StatTable();
+		t.stats.setBase(STAT.AC, 10);
+		return t;
+	};
+	// SW1H51-style: 1d8+2 weapon, alt 0d6+0. thac0 15 vs AC 10: d20 15
+	// (0.7) hits (15 + 10 > 15). Against the flagged target the queue holds
+	// ONLY the hit roll — the swap rolls no dice at all.
+	const drowBlade = {
+		diceThrown: 1,
+		diceSides: 8,
+		damageBonus: 2,
+		damageType: 3,
+		altDiceSides: 6,
+		altDiceThrown: 0,
+		altDamageBonus: 0,
+	};
+	const swing = (weapon, target, ...values) =>
+		attackRoll({
+			game: { rng: rngFrom(...values) },
+			attacker: { thac0: 15, numAttacks: 1, weapon },
+			target,
+		});
+	assert.equal(
+		swing(drowBlade, flagged(), 0.7)?.damage,
+		1,
+		"0d6 vs large: LuckyRoll dice<1 path → max(bonus, 1), zero dice consumed",
+	);
+	assert.equal(
+		swing(drowBlade, unflagged(), 0.7, 0.0)?.damage,
+		3,
+		"unflagged target: normal 1d8 (0.0 → 1) + weapon bonus 2",
+	);
+	// MORSWORD's alt is 5d6: the swap consumes five dice and DROPS the
+	// weapon's own +5. d6 values 0.0/0.2/0.35/0.5/0.7 → 1+2+3+4+5 = 15.
+	const morsword = {
+		diceThrown: 2,
+		diceSides: 4,
+		damageBonus: 5,
+		damageType: 4,
+		altDiceSides: 6,
+		altDiceThrown: 5,
+		altDamageBonus: 0,
+	};
+	assert.equal(
+		swing(morsword, flagged(), 0.7, 0.0, 0.2, 0.35, 0.5, 0.7)?.damage,
+		15,
+		"5d6 alt: weapon damageBonus excluded from the swapped roll",
+	);
+	// AltDamageBonus ADDs onto the alt dice (dmgBon swap, :7553): 1d6 + 3.
+	const altBonusBlade = { ...drowBlade, altDiceThrown: 1, altDamageBonus: 3 };
+	assert.equal(
+		swing(altBonusBlade, flagged(), 0.7, 0.0)?.damage,
+		4,
+		"1d6+3 alt: d6 1 + AltDamageBonus 3 — weapon +2 discarded",
 	);
 });

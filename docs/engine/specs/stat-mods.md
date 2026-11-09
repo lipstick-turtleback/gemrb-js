@@ -468,9 +468,52 @@ All three STAT slots read via `getStat`/`stateGet` (Modified values).
 **Not auto-hit (dug, confirmed absent):** nothing else in the chain bypasses
 the threshold on BG2 — EE's `EXTSTATE_EYE_SWORD` hit-cancel (`:7577–7582`)
 and IWD2's concealment/`IE_ETHEREALNESS` reroll limbs (`:7511–7523`) are
-outside BG2's data space and unported. `MC_LARGE_CREATURE` swaps the d20
-for an AltDice roll (`:7551–7556`, "another bizarre 2E feature that's
-unused, but working") — also unported; our natural is always a d20.
+outside BG2's data space and unported. `MC_LARGE_CREATURE` swaps the
+weapon's _damage_ dice for an AltDice roll (`:7551–7556`, "another bizarre
+2E feature that's unused, but working") — it is not a hit-chain limb at
+all; it landed with round 50 below.
+
+## MC_LARGE_CREATURE alternative damage dice (round 50)
+
+**Where.** `combat.js` damage assembly in `attackRoll`; `area-boot.js`
+seeds the CRE flags dword into `STAT.MC_FLAGS` (slot 215, `ie_stats.h:514`)
+via `seedBase`, mirroring the raw import read `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
+(`plugins/CreImporter/CreImporter.cpp:829`). The weapon header carries the
+alt triplet (`altDiceSides`/`altDiceThrown`/`altDamageBonus`, Item.h, read
+in `ITMImporter.cpp`) through `loadWeapon`.
+
+**The law** (`Actor.cpp:7548–7558`): inside the `DiceThrown < 256` weapon
+roll, `if (!third && hittingheader->AltDiceSides && target->GetStat(IE_MC_FLAGS) & MC_LARGE_CREATURE)`
+the damage dice become `LuckyRoll(AltDiceThrown, AltDiceSides, dmgBon, LR_DAMAGELUCK)`
+where `dmgBon = DamageBonus − hittingheader->DamageBonus + hittingheader->AltDamageBonus`
+(`:7553`) — **only the weapon's own bonus is exchanged**; everything else
+accumulated by `GetCombatDetails` (`:6998–7048`: launcher, enchantment
+`IE_DAMAGEBONUS`, prof bonus, favored enemy, power attack) rides along
+("make sure not to discard other damage bonuses from above"). `MC_LARGE_CREATURE`
+is bit 13 (0x2000, `ie_stats.h:191`, overlapping `MC_PLOT_CRITICAL`).
+
+**Not unused.** Upstream's comment says "unused, but working" — the disc
+says otherwise (probe over all 1,941 parseable ITMs): ten extended headers
+ship `AltDiceSides=6` (drow blades SW1H33/SW1H33C/SW1H51/SW2H10, MISC5T/97/9O/9Q,
+TBAG01, MORSWORD; MORSWORD alone has `AltDiceThrown=5`), `AltDamageBonus`
+is 0 everywhere, and CREs **wield** them — SWSHAMAN (placed AR0404) carries
+MISC5T, FIRKRA02 (placed AR1203) carries SW2H10. Exactly one CRE on the
+disc carries the flag: SAHZOMB, flags dword `0xffffffff` — spawned via
+sets, never an ARE instance, so no booted demo area exercises the swap
+end-to-end; tests pin the data and drive the mechanics synthetically.
+
+**LuckyRoll, decoded** (`Actor.cpp:10866–10912`, decl `Actor.h:1035`;
+flags `Actor.h:44–47` LR_CRITICAL 1 / LR_DAMAGELUCK 2 / LR_NEGATIVE 4):
+`luck = (signed)IE_LUCK`, `+= (signed)IE_DAMAGELUCK` under LR_DAMAGELUCK,
+`−= opponent IE_LUCK` when an opponent pointer is passed (the damage calls
+pass none), negated under LR_NEGATIVE; per die: `roll = RAND(1,size) + luck`
+**clamped to [1, size] per die**; `dice < 1 || size < 1` short-circuits to
+`add + luck > 1 ? add + luck : 1` (`:10873–10875`); LR_CRITICAL then forces
+all-1s/all-max on a natural miss/hit roll — but both damage calls pass
+`LR_DAMAGELUCK` **only**, so damage dice never get the critical forcing.
+The nine 0d6 drow weapons land entirely in the `dice < 1` short-circuit:
+zero RNG consumed, `max(bonus + luck, 1)` — our `roll()` bonus passthrough
+plus the `max(1, …)` floor (`:7558`) reproduces the luck-free case exactly.
 
 Disc ground truth: no demo CRE boots with a nonzero HELD/CASTERHOLD or any
 STATE_STILL/SLEEP bit (`area-boot-real-disc.test.js` — actors boot mobile
@@ -532,3 +575,19 @@ Ability-bonus round (STR→THAC0 row, round 47):
 13. `GetStrengthBonus`'s `RULES_3ED` branches (`Interface.cpp:3962`,
     `GetDexterityBonus` at `:3972–3983`) are the IWD2-style path; BG2 sets
     the flag off, so only the non-3ED branch is ported.
+
+Alt damage dice round (round 50):
+
+14. `LuckyRoll` is **not** ported as a general dice helper: the plain
+    `roll()` consumes no `IE_LUCK`/`IE_DAMAGELUCK` (the per-die
+    `roll += luck` clamp, `Actor.cpp:10887–10897`); luck currently rides
+    saving throws only (`specs/saving-throws.md`). `IE_DAMAGELUCK` is also
+    unseeded (op-only stat). The swap therefore matches upstream only for
+    luckless actors.
+15. GemRB rolls the damage dice **before** the hit chain (`:7548–7558`
+    precedes `:7561+`), consuming RNG on swings that then miss; we roll
+    only on landed hits. An RNG-stream divergence, not an observable-behavior
+    one — without upstream's shared stream it is invisible in game.
+16. `IE_MC_FLAGS` bits other than `MC_LARGE_CREATURE` are seeded but
+    unread; `MC_EXPORTABLE` (`ie_stats.h:188`, banter scan exclusion,
+    `Game.cpp:2527`) still reads the CRE flag directly where used.

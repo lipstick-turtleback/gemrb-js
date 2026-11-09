@@ -476,6 +476,22 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 50): **MC_LARGE_CREATURE alternative damage dice** — a
+weapon extended header with AltDiceSides swaps its damage dice to
+AltDiceThrown × AltDiceSides against targets whose IE_MC_FLAGS (slot 215,
+ie_stats.h:514) carry MC_LARGE_CREATURE (0x2000, :191), and only the
+weapon's own DamageBonus is exchanged for AltDamageBonus
+(Actor.cpp:7548–7558). The CRE flags dword seeds the slot at ARE boot via
+seedBase, mirroring the raw import read (CreImporter.cpp:829). Upstream's
+"unused, but working" comment is wrong for BG2: the disc probe found ten
+alt-bearing headers (all d6 — the nine 0d6 drow blades land in LuckyRoll's
+dice<1 short-circuit, zero dice, max(bonus,1); MORSWORD alone 5d6) and two
+wielders in placed areas (SWSHAMAN/AR0404, FIRKRA02/AR1203); SAHZOMB
+(flags 0xffffffff) is the only flagged CRE, set-spawned so no demo boot
+exercises the swap end-to-end. LuckyRoll kept as a dice-helper deviation
+(per-die IE_LUCK clamp; damage rolls pass LR_DAMAGELUCK without
+LR_CRITICAL; upstream rolls damage before the hit check — RNG-stream
+divergence). (specs/stat-mods.md)
 Landed (round 49): **Immobile/sleep auto-hit** — the hit chain is a
 precedence ladder (Actor.cpp:7563–7574): critical, then
 Immobile()/STATE_SLEEP auto-hit — which runs BEFORE the natural-1 limb, so
