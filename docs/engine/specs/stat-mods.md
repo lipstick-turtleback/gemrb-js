@@ -534,6 +534,62 @@ and awake), so auto-hits are proven by synthetic state tables in
 STATE_SLEEP, STATE_FROZEN (STILL subset), HELD and CASTERHOLD targets, and
 still misses an awake one.
 
+## Sleep-on-fists: lethal stunning damage → State:Helpless #39 (round 54)
+
+Inside `Actor::Damage` (Actor.cpp:4296), right after the LastHitter write and
+before the damage caps, a chunk of code turns a _killing_ stunning blow into
+sleep (:4438–4454): if `BaseStats[IE_HITPOINTS] <= (ieDword)damage`
+(**unsigned** — any negative damage, i.e. a heal, passes the guard too) and
+`Modified[IE_MINHITPOINTS] <= 0` (`IE_MINHITPOINTS` = 83, `ie_stats.h:307`)
+and `damagetype & DAMAGE_STUNNING` (0x800, `damages.h:26` — the melee path
+already lands there: `convertDamageType` maps weapon header damageType 5 →
+0x800), then with `below1hp = damage − HP + 1`:
+
+- If the queue already holds a live `State:Helpless` record
+  (`fx_sleep_ref` = op 39, Actor.cpp:221), its `Duration += below1hp × 15` —
+  **seconds** upstream (the sim stores ticks, so × tps);
+- otherwise `CreateEffect(op 39, p1=0, p2=0, FX_DURATION_INSTANT_LIMITED)`
+  with `Duration = 2 × roundSec + below1hp × 15` seconds and
+  `core->ApplyEffect` (the global next-tick queue);
+- finally `damage = Modified[IE_HITPOINTS] − 1` — the blow is clamped so the
+  target survives at exactly 1 HP.
+
+The dedupe is `HasEffectWithParamPair` → `HasOpcodeWithParamPair`
+(EffectQueue.cpp:1796–1820): MATCH_OPCODE + **MATCH_LIVE_FX** (the
+`fx_live[MAX_TIMING_MODE]` table, :1300–1305 — `JUST_EXPIRED` tombstones are
+_not_ live, unlike poison's `CountEffects` which counts them) + exact
+MATCH_PARAM2 + **"0 is always accepted as the first parameter"** — so
+`(39, 0, 0)` matches any stored p1 whose p2 is 0 among live records.
+
+The opcode itself, `State:Helpless` 0x27 (`unhardcoded/bg2/effects.ids:41`),
+is `fx_set_unconscious_state` (FXOpcodes.cpp:2203–2243): sets
+STATE_SLEEP (0x1, `ie_stats.h:86`) | STATE_HELPLESS (0x20, :92) every pass —
+INSTANT_PERMANENT records write it to **Base** (:2225), everything else to
+Modified (:2227) — and returns FX_PERMANENT, so the re-assertion law lifts
+the bits when the duration expires. On BG2 the handler also always adds
+SS_NOAWAKE + EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE (:2228–2230, because
+`HAS_EE_EFFECTS` is false) — but the sim has no wake-on-damage path to
+suppress, so there is nothing to model. EE branches dead here on BG2: the
+SS_BLOODRAGE early-out (:2205–2207), IWD2 `RULES_3ED` elven/dwarven sleep
+immunity (:2210–2213), and the variable-duration SS_PRONE limb
+(:2231–2233).
+
+Sim mapping (`spells.js damageActor` + `fxSetUnconsciousState`): `target.hp`
+serves both the BaseStats guard and the Modified clamp (HP is off the
+StatTable — single pool); the record is pushed onto the owner's queue inline
+instead of `core->ApplyEffect` (next `refreshActorEffects` runs it — same
+tick, documented deviation); STATE_SLEEP feeds the round-49 auto-hit limb
+(immobileTarget), which the expiry test confirms releases when the record
+tombstones and is swept.
+
+Disc ground truth: the demo disc ships **no** stun-damage weapon header and
+**no** op-39 record anywhere in its loose content (`blun17`, the only loose
+weapon, has damageType 2 — bludgeoning; the vampreg rings carry no headers;
+the KEY indexes no ITM/SPL/EFF, round 53 census), so the limb is proven
+synthetically in `sleep-on-fists.test.js` (incl. the unsigned-heal quirk: a
+negative _stunning_ damage value passes the guard and lands the target at 1
+HP asleep) and the negative census by `sleep-on-fists-real-disc.test.js`.
+
 ## Deviations summary (this round)
 
 1. Haste↔Slow mutual removal by **opcode**, not by the other spell's ResRef
@@ -604,3 +660,17 @@ Alt damage dice round (round 50):
 16. `IE_MC_FLAGS` bits other than `MC_LARGE_CREATURE` are seeded but
     unread; `MC_EXPORTABLE` (`ie_stats.h:188`, banter scan exclusion,
     `Game.cpp:2527`) still reads the CRE flag directly where used.
+17. The fists-sleep limb reads `target.hp` for both the unsigned
+    `BaseStats[IE_HITPOINTS]` guard and the `Modified[IE_HITPOINTS] − 1`
+    clamp (HP is off the StatTable — no Base/Modified split); the sleep
+    record is pushed onto the owner's queue inline rather than through
+    `core->ApplyEffect`'s global next-tick queue (applies on the same next
+    refresh pass).
+18. op 39's FirstApply limb (sleep stance swap + `fx_animation_stance_ref`
+    standUp on wake, FXOpcodes.cpp:2215–2222) and the PI_SLEEP portrait
+    icon (:2238) are animation/presentation — unmodelled; the sim wakes
+    purely by duration expiry, and `InterruptCasting` (:2240) has no
+    cast-in-progress to interrupt.
+19. Upstream effect `Duration` is in seconds for op-39 create/extend
+    (:4445/:4449); the sim's `duration` field is ticks — both sites
+    multiply by `ticksPerSec` (and the create also by `roundSec`).

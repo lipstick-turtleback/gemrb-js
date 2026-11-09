@@ -53,9 +53,9 @@ import {
 } from "@grb/core";
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
 import { die } from "./combat.js";
-import { STATE_HELPLESS } from "./constants.js";
+import { STATE_HELPLESS, STATE_SLEEP } from "./constants.js";
 import { describeActor } from "./debug-label.js";
-import { ensureDmgInfo } from "./dmginfo.js";
+import { DAMAGE_TYPE, ensureDmgInfo } from "./dmginfo.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
 import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
@@ -146,6 +146,15 @@ export const OPCODE_POISONED = 25;
  * (stat 74), consumed by the dmginfo DAMAGE_POISON row's reduction
  * (shared.js:543). */
 export const OPCODE_POISON_RESISTANCE = 173;
+
+/**
+ * 0x27 State:Helpless (Sleep) — `fx_set_unconscious_state`
+ * (FXOpcodes.cpp:743 `EffectDesc("State:Helpless", fx_set_unconscious_state,
+ * 0, -1)`; `unhardcoded/bg2/effects.ids:41`). bg2/effects.ids is the law
+ * (IESDP's "Sleeping" name aside); the `EffectQueue` ref lives in
+ * Actor.cpp:221, used by the fists-sleep limb of Actor::Damage.
+ */
+export const OPCODE_UNCONSCIOUS = 39;
 
 /** DAMAGE_POISON — `damages.h:17` (0x20), the type every poison DoT deals
  * (:2024); its dmginfo.2da row names the RESISTPOISON stat as its
@@ -865,6 +874,36 @@ function fxPoisonResistanceModifier(fx, _caster, target) {
 }
 
 /**
+ * State:Helpless (Sleep) #39 — `fx_set_unconscious_state`
+ * (FXOpcodes.cpp:2203–2243). Sets STATE_HELPLESS|STATE_SLEEP (constants.js);
+ * STATE_SLEEP feeds the auto-hit limb (Actor.cpp:7568 via
+ * `combat.js immobileTarget`) and blocks scripted actions (STATE_HELPLESS).
+ * Deviations: the EE SS_BLOODRAGE early-out (:2205–2207) and IWD2
+ * RULES_3ED elven immunity (:2210–2213) are dead on BG2 (no spell-state
+ * feature exists to test against either); the FirstApply branch (:2215–2222)
+ * copies the stance, plays the sleep animation and queues a
+ * `fx_animation_stance_ref` DELAY_LIMITED standUp at (Duration−GameTime)/tps
+ * — the stance/animation system is unported, so the visual and the
+ * on-time stand-up pass are absent (the duration itself expires the state);
+ * :2228–2230 adds SS_NOAWAKE + EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE **always** on
+ * BG2 (`HAS_EE_EFFECTS` false — upstream's comment notes the handler sets
+ * both bits while "awaken" clears only the sleep one), and the sim has no
+ * wake-on-damage path to suppress, so there is nothing to model; SS_PRONE
+ * for EE variable-duration records (:2231–2233) unported; the PI_SLEEP
+ * portrait icon (:2238) is presentation (rule 5); InterruptCasting (:2240)
+ * has no cast-in-progress to interrupt in the sim.
+ */
+function fxSetUnconsciousState(fx, _caster, target) {
+	if (!target.stats) return FX_RESULT.NOT_APPLIED; // deviation (upstream Actor always has stats)
+	if ((fx.timingMode & 0xff) === FX_DURATION.INSTANT_PERMANENT) {
+		target.stats.baseStateSet(STATE_HELPLESS | STATE_SLEEP); // :2225 BASE_STATE_SET
+	} else {
+		target.stats.stateSet(STATE_HELPLESS | STATE_SLEEP); // :2227
+	}
+	return FX_RESULT.PERMANENT; // :2242 — re-asserted every refresh pass until the duration expires
+}
+
+/**
  * ToHitModifier #54 (FXOpcodes.cpp:2551–2579): the to-hit bonus feeding the
  * ToHitStats stack — Bless-style "+1 to hit". Upstream the stack is
  * ToHitStats (CombatInfo.cpp): ADDITIVE/unknown p2 → `HandleFxBonus(p1,
@@ -963,6 +1002,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,
 	[OPCODE_POISON_RESISTANCE]: fxPoisonResistanceModifier,
+	[OPCODE_UNCONSCIOUS]: fxSetUnconsciousState,
 	[OPCODE_HASTE]: fxSetHastedState,
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
 	[OPCODE_SLOW]: fxSetSlowedState,
@@ -1112,6 +1152,60 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 	// "repeating damage effects" guard) — post-resistance damage only.
 	const hitterId = hitter?.globalId ?? 0;
 	if (dmg > 0 && hitterId && !target.lastHitter) target.lastHitter = hitterId;
+
+	// Actor.cpp:4438–4454 — the "sleep on fists" limb: a lethal *stunning*
+	// blow does not kill, it puts the target to sleep for 2 rounds + 15 s per
+	// point of overshoot and reduces the damage to leave exactly 1 HP.
+	// `BaseStats[IE_HITPOINTS] <= (ieDword) damage` is **unsigned**, so any
+	// negative damage (a heal) passes the guard too (quirk ported verbatim);
+	// deviation: HP is off the StatTable here (no Base/Modified split — see
+	// the header note), so `target.hp` serves both reads.
+	if (
+		target.stats &&
+		(target.hp ?? 0) <= dmg >>> 0 && // :4438
+		(target.stats.getStat(STAT.MINHITPOINTS) ?? 0) <= 0 && // :4440 Modified[IE_MINHITPOINTS]
+		damageType & DAMAGE_TYPE.STUNNING // :4440 (0x800, damages.h:26 — a stun header already lands via convertDamageType case 5)
+	) {
+		const below1hp = (dmg >>> 0) - (target.hp ?? 0) + 1; // :4442
+		// :4443–4446 stacking: HasEffectWithParamPair(fx_sleep_ref, 0, 0) is
+		// MATCH_LIVE_FX + exact p2 + p1-argument-0-as-wildcard
+		// (EffectQueue.cpp:1796–1810 — p1=0 accepts any stored p1).
+		let sleepFx = null;
+		for (const other of target.fxqueue?.effects ?? []) {
+			if (other.opcode !== OPCODE_UNCONSCIOUS) continue; // MATCH_OPCODE
+			if ((other.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue; // MATCH_LIVE_FX (:1306)
+			if ((other.parameter2 ?? 0) !== 0) continue; // MATCH_PARAM2
+			sleepFx = other;
+			break;
+		}
+		const tps = world?.time?.ticksPerSec ?? DEFAULT_TICKS_PER_SEC;
+		if (sleepFx) {
+			// :4445 `sleep->Duration += below1hp * 15` — upstream Duration is
+			// seconds; the sim stores ticks, so × tps (documented deviation).
+			sleepFx.duration += below1hp * 15 * tps;
+		} else {
+			// :4447–4450 CreateEffect(…, FX_DURATION_INSTANT_LIMITED) +
+			// core->ApplyEffect — upstream queues it for the *next* refresh;
+			// deviation: we push the record now and the next
+			// `refreshActorEffects` runs the op-39 handler (same moment).
+			const roundSec = world?.time?.roundSec ?? 6; // Interface.cpp:903
+			ensureFxqueue(target).effects.push({
+				opcode: OPCODE_UNCONSCIOUS,
+				target: 0,
+				power: 0,
+				parameter1: 0,
+				parameter2: 0,
+				parameter3: 0,
+				parameter4: 0,
+				timingMode: FX_DURATION.INSTANT_LIMITED,
+				resistance: 0,
+				duration: (2 * roundSec + below1hp * 15) * tps, // 2 rounds + 15 s per point below 1
+				resource: "",
+				source: "Damage",
+			});
+		}
+		dmg = (target.hp ?? 0) - 1; // :4452 `damage = Modified[IE_HITPOINTS] - 1` → lands at exactly 1 HP
+	}
 
 	// :4500–4501 triggers.
 	const registry = world?.scriptRegistry;

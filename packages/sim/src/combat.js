@@ -138,7 +138,7 @@ function abilityRowBonus(attacker, weapon, strMods, flags, column) {
  * sim models no time-stop, so that limb is permanently false; deviation).
  * Harness actors without a StatTable read as mobile and awake.
  */
-function immobileTarget(target) {
+export function immobileTarget(target) {
 	const stats = target.stats;
 	if (!stats) return false;
 	if (stats.getStat(STAT.HELD) || stats.getStat(STAT.CASTERHOLD)) return true;

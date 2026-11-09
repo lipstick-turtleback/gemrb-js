@@ -6,6 +6,27 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Sleep-on-fists: porting an unsigned-compare quirk verbatim (round 54)
+
+The lethal-stunning-blow limb inside `Actor::Damage` (`Actor.cpp:4438–4454`)
+compares `BaseStats[IE_HITPOINTS] <= (ieDword)damage` — **unsigned**, so a
+negative damage (a stun-typed heal) passes the guard and "sleeps" the target
+at 1 HP with a 4-billion-second duration. Decision: keep the quirk verbatim
+(`dmg >>> 0`), same as the regen/poison clock oddities — normalizing it
+would make the sim _disagree_ with the oracle on content upstream's bugs
+already touch (BG2 never deals stun heals, but the law must be the law);
+`sleep-on-fists.test.js` pins it as a test. The dedupe here is
+`HasEffectWithParamPair` (`EffectQueue.cpp:1796–1820`): live-only
+(`fx_live` table — tombstones _not_ live, the opposite of poison's
+`CountEffects`) and "param1 = 0 always matches" — two similar-looking
+helpers with opposite tombstone rules; both now documented where they are
+used instead of at a central glossary. op-39's `Duration` math is seconds
+upstream (2 rounds + 15 s/pt of overshoot) and ticks in the sim — the
+create/extend sites multiply by `ticksPerSec` and note it. The demo disc has
+zero stun-damage headers and zero op-39 users (blun17 is bludgeoning; census
+in `sleep-on-fists-real-disc.test.js`), so the limb is synthetic-proven like
+the op-25 tick law. Full law: `specs/stat-mods.md` "Sleep-on-fists".
+
 ## 2026-11-09 — Poison: the modulo gate, the dedupe asymmetry, and FX_ABORT's sim channel (round 53)
 
 State:Poisoned (op 25) is regen's damage twin, and the two clocks disagree

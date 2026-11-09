@@ -476,6 +476,32 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 54): **sleep-on-fists — lethal stunning damage sleeps
+instead of killing** — the `Actor::Damage` limb (`Actor.cpp:4438–4454`)
+lands in `spells.js damageActor` just after the LastHitter write: under the
+**unsigned** `hp <= dmg` guard (negative stun-damage passes too — quirk
+ported verbatim), `Modified[IE_MINHITPOINTS] 83 <= 0`, and
+`dmgType & DAMAGE_STUNNING` (0x800 — melee header damageType 5 reaches it
+via the round-45 `convertDamageType`), it queues `State:Helpless` op 39 —
+Duration **seconds** upstream `2 × roundSec + below1hp × 15 s` (ticks in the
+sim, ×tps at both sites), extending a live record instead of duplicating via
+`HasOpcodeWithParamPair` (`EffectQueue.cpp:1796–1820` — MATCH_LIVE_FX so
+tombstones are **not** live, the inverse of poison's `CountEffects`
+dedupe, and "0 is always accepted" for p1) — then clamps `damage = HP − 1`,
+a 1-HP sleeper that feeds the round-49 auto-hit limb. New
+`fxSetUnconsciousState` (op 39, `FXOpcodes.cpp:2203–2243`):
+STATE_SLEEP|STATE_HELPLESS per pass (BASE write only for
+INSTANT_PERMANENT, :2225), returns `FX_PERMANENT` so the re-assertion law
+lifts the bits on expiry; the BG2-always NOAWAKE limb (:2228–2230) and the
+EE bloodrage/IWD2-race/SS_PRONE branches are dead code here, the sleep
+stance/icon limbs are presentation. Disc census: **zero** op-39 users and
+**zero** stun-damage headers (blun17 is bludgeoning; `KEY` indexes no
+ITM/SPL/EFF, round 53) — limb proven synthetically incl. the heal quirk
+(`sleep-on-fists.test.js`) +2 real-disc negative census
+(`sleep-on-fists-real-disc.test.js`) (`specs/stat-mods.md`
+"Sleep-on-fists"). Next in this vein: invisible-attacker DEX-loss,
+LuckyRoll full, WEAPON_BYPASS (AC decomposition).
+
 Landed (round 53): **poison completed — State:Poisoned, Cure:Poison,
 PoisonResistanceModifier** — `fxSetPoisonedState` ports the whole
 `FXOpcodes.cpp:1921–2024` switch over the shared RPD enum (`opcode_params.h:

@@ -88,6 +88,7 @@ export const STAT = Object.freeze({
 	RESISTMISSILE: 24, // :244
 	MAGICDAMAGERESISTANCE: 73, // :297 (op 31; the DAMAGE_MAGIC dmginfo row)
 	RESISTPOISON: 74, // :298 (dmginfo DAMAGE_POISON row; poison op 56 unported)
+	MINHITPOINTS: 83, // :307 (the fists-sleep guard, Actor.cpp:4440)
 	// IE_LUCK :252. Added to every saving throw (GetSavingThrow
 	// Actor.cpp:3285 `ret += GetStat(IE_LUCK)`) and to hit rolls; the CRE
 	// luck byte @0x6d seeds it (signed, CREImporter.cpp:1331).
@@ -663,7 +664,10 @@ export class StatTable {
 		this.modified[STAT.STATE_ID] &= ~bit;
 	}
 
-	/** BASE_STATE_SET / BASE_STATE_CURE (EffectQueue.h:118–119). */
+	/**
+	 * BASE_STATE_SET / BASE_STATE_CURE (EffectQueue.h:118–119) — e.g. op 39's
+	 * INSTANT_PERMANENT branch (`fx_set_unconscious_state`, FXOpcodes.cpp:2225).
+	 */
 	baseStateSet(bit) {
 		this.setBaseBit(STAT.STATE_ID, bit, true);
 	}
