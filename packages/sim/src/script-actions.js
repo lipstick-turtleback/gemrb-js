@@ -419,21 +419,27 @@ export function registerCoreActions(registry) {
 	}
 	// GameScript::AttackCore walk-or-swing limb (GSUtils.cpp:1582–1590):
 	// out of `weaponRange` feet — Actor::GetWeaponRange = min(header Range+1,
-	// visual range) (Actor.cpp:7670–7672, Inventory.cpp:1483/1515) — walk to
-	// the MoveNearerTo stop point instead of swinging: Feet2Pixels ellipse
+	// visual range) (Actor.cpp:7670–7672, Inventory.cpp:1483/1515) — OR not
+	// in line of sight (IsVisibleLOS :1585, Map.cpp:2314–2317) — walk to the
+	// MoveNearerTo stop point instead of swinging: Feet2Pixels ellipse
 	// (Core.cpp:175–181) plus MoveNearerTo's personal-radius compensation
 	// (GSUtils.cpp:1636–1642, CircleSize2Radius × lower DistanceFactor 3).
-	// Deviations (decisions.md 2026-11-09 round 65): doors/containers get
+	// Deviations (decisions.md 2026-11-09 rounds 65/67): doors/containers get
 	// +10 ft (:1569–1571) and bash the lock instead of swinging
-	// (:1590–1597) — the sim does not attack doors/containers; the
-	// IsVisibleLOS/CanSee legs also redirect to the walk (:1585–1586) but
-	// the sim has no LOS bitmap (same deviation as the See trigger); the
-	// "Weapon unusable" limb (:1555–1566) equips fists and releases with
-	// trigger_unusable — our bare hands always carry the fist ITM
-	// (SetupFist, Actor.cpp:10098–10116), so it cannot be reached.
+	// (:1590–1597) — the sim does not attack doors/containers; the CanSee
+	// leg (:1586) also redirects to the walk — no LOS bitmap (same deviation
+	// as the See trigger); the cross-area leg (:1583) is unreachable, the
+	// sim is single-area; the "Weapon unusable" limb (:1555–1566) equips
+	// fists and releases with trigger_unusable — our bare hands always carry
+	// the fist ITM (SetupFist, Actor.cpp:10098–10116), so it cannot be
+	// reached.
 	function attackCore(owner, target, world) {
 		const feet = getWeaponRange(owner);
-		if (withinPersonalRangeFeet(owner, target, feet)) {
+		const map = owner.map ?? world.maps?.find((m) => m.actors?.includes(owner)); // GetCurrentArea()
+		if (
+			withinPersonalRangeFeet(owner, target, feet) &&
+			(map?.isVisibleLOS?.(owner, target) ?? true)
+		) {
 			beginAttack(owner, target, world);
 			return;
 		}

@@ -162,18 +162,43 @@ until the defender moves away. `PersonalDistance` combines the two
 `circleSize`s. `BlocksSearchMap()` excludes summons/impossible actors
 (ghost) from stamping.
 
-## 7. Port mapping
+## 7. Line of sight — `Map::IsVisibleLOS` (Map.cpp:2314–2322)
 
-| GemRB                         | grb-js                                                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------------- |
-| searchmap (TileMap)           | `packages/core` WED decode → `packages/sim/src/searchmap.js`                                       |
-| `Map::BlockSearchMapFor` etc. | `packages/sim/src/map.js` (Map already owns searchmap)                                             |
-| `Movable`                     | `packages/sim/src/movable.js` (Actor mixin or field)                                               |
-| `PathFinder::FindPath`        | `packages/sim/src/pathfinder.js` — pure fn (sync)                                                  |
-| `ScaleDeltas/NormalizeDeltas` | same file                                                                                          |
-| circle templates              | `circles 2da`? (GemRB: `Gamedata::GetStepTime`, circle data from `CIRCLES.2DA` — port as resource) |
+"SIDEWALL obstructs LOS, while IMPASSABLE doesn't" (Map.cpp:2313). The law
+is one DDA line (`PathFinder::IsVisibleLOS` PathFinder.cpp:826–835 →
+`IsNoOpaqueBlockerOnTheLine` :816–824): walk the segment with
+`GridRayCast` (PathFinder.h:370–450, branchless Amanatides & Woo) and test
+**every yielded cell** — the start is never yielded (`Step` returns false on
+`current === target` **at entry**, PathFinder.h:388) but the target **is**;
+the last `true` lands on it. Each cell is read through `GetBlockedTile`
+(PathFinder.h:294–301), the `SearchMapFixupEntry` table (PathFinder.h:
+162–176): TRAVEL gains PASSABLE, DOOR_IMPASSABLE/DOOR_ACTOR clear PASSABLE,
+DOOR_OPAQUE is **replaced wholesale by SIDEWALL** — opaque doors block LOS
+without the ray ever asking about doors. IMPASSABLE (bit 0),
+DOOR_IMPASSABLE and ACTOR stamps never block. SIDEWALL arrives from SR.bmp
+terrain nibble 10 (`AREImporter.cpp:59–77`, `terrain.2da`-overridable); the
+demo's AR0601 ships none (census in `los-real-disc.test.js`).
 
-## 8. Tests
+AttackCore's LOS redirect (GSUtils.cpp:1585) and the `PF_SIGHT` path filter
+(PathFinder.cpp:461, unported) both consume this predicate. Port:
+`GridRayCast` + `isVisibleLOS` in `packages/sim/src/pathfinder.js`
+(fixup table built at module load), surfaced as `AreaMap::isVisibleLOS`;
+JS deviations: `x & -m === x * m` for 0/1 masks (32-bit `&`), no searchmap ⇒
+visible.
+
+## 8. Port mapping
+
+| GemRB                             | grb-js                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| searchmap (TileMap)               | `packages/core` WED decode → `packages/sim/src/searchmap.js`                                       |
+| `Map::BlockSearchMapFor` etc.     | `packages/sim/src/map.js` (Map already owns searchmap)                                             |
+| `Movable`                         | `packages/sim/src/movable.js` (Actor mixin or field)                                               |
+| `PathFinder::FindPath`            | `packages/sim/src/pathfinder.js` — pure fn (sync)                                                  |
+| `ScaleDeltas/NormalizeDeltas`     | same file                                                                                          |
+| `Map::IsVisibleLOS`+`GridRayCast` | same file — `isVisibleLOS`, `GridRayCast` (§7)                                                     |
+| circle templates                  | `circles 2da`? (GemRB: `Gamedata::GetStepTime`, circle data from `CIRCLES.2DA` — port as resource) |
+
+## 9. Tests
 
 - `ScaleDeltas` table: straight/half/diagonal/sub-pixel cases vs hand-
   computed values (this math is pure — cover exhaustively).
@@ -190,3 +215,9 @@ until the defender moves away. `PersonalDistance` combines the two
   it, path re-issued every 15 ticks (assert tick counts); parked actor
   leaves → walk resumes on the next retry boundary.
 - property: A* never passes an IMPASSABLE/UNREACHABLE cell (random maps).
+- LOS (`los.test.js`): DDA cell traces (start skipped, target yielded, tie
+  takes both axes), the fixup truth table (SIDEWALL/DOOR_OPAQUE block;
+  DOOR_IMPASSABLE/ACTOR/IMPASSABLE don't), start-vs-target-cell asymmetry,
+  out-of-range cells never block; AttackCore integration: in reach behind a
+  wall ⇒ walk, wall gone ⇒ swing. `los-real-disc.test.js`: AR0601 SR census
+  (zero SIDEWALL cells — the leg is inert on demo data).

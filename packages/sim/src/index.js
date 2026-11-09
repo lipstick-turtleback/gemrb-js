@@ -204,7 +204,7 @@ export {
 } from "./journal.js";
 export { AreaMap, refreshActorEffects } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
-export { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
+export { findPath, GridRayCast, isVisibleLOS, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
 export {
 	createProjectileServer,
 	DEFAULT_PROJECTILE,

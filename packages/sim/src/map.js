@@ -13,6 +13,7 @@ import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { info } from "./log.js";
 import { doStepForActor } from "./movable.js";
+import { isVisibleLOS } from "./pathfinder.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
 
@@ -148,6 +149,17 @@ export class AreaMap {
 		if (!this.searchmap) return 0;
 		const { cx, cy } = this.searchmap.cellFromPixels(px, py);
 		return this.searchmap.cellFlags(cx, cy);
+	}
+
+	/**
+	 * GemRB Map::IsVisibleLOS (Map.cpp:2314–2317): SIDEWALL (and via the
+	 * GetBlockedTile fixup, DOOR_OPAQUE) obstructs LOS between two world px;
+	 * IMPASSABLE terrain and stamped actors do not. Without a searchmap the
+	 * area is fully visible (the law has no terrain to consult).
+	 */
+	isVisibleLOS(s, d) {
+		if (!this.searchmap) return true;
+		return isVisibleLOS(this.searchmap, s, d);
 	}
 
 	/** GemRB wall-face query used by the four-corner DoStep probe. */

@@ -1975,3 +1975,58 @@ controls too.
   gameplay windows need (pinned by the chest-trade e2e, viewer.spec.js:597).
 - `main.js` pushes the snapshot once at PC boot (the tick-loop refresh is
   gated on either window being open); `toggleEquip` pushes on open.
+
+## 2026-11-09 — round 67: line of sight — SIDEWALL rays in AttackCore
+
+The AttackCore walk-or-swing limb (GSUtils.cpp:1582–1590) has four redirect
+conditions; rounds 65–66 ported the range one. This round ports the line-of-
+sight one: `!Map::IsVisibleLOS(attacker->Pos, target->Pos)` (GSUtils.cpp:1585,
+world **px** positions). `Map::IsVisibleLOS` (Map.cpp:2314–2322) delegates to
+`PathFinder::IsVisibleLOS` (PathFinder.cpp:826–835), whose body is the law
+(:816–824): walk the segment with `GridRayCast` and test every yielded cell
+through `GetBlockedTile` for the **SIDEWALL** bit — "SIDEWALL obstructs LOS,
+while IMPASSABLE doesn't" (Map.cpp:2313 comment). Two corrections to the
+earlier round-67 digging notes this round made unnecessary:
+
+- **Opaque doors DO block LOS.** `GetBlockedTile` (PathFinder.h:294–301) is a
+  256-entry fixup table (`SearchMapFixupEntry`, PathFinder.h:162–176): TRAVEL
+  gains PASSABLE, DOOR_IMPASSABLE/DOOR_ACTOR clear PASSABLE, and DOOR_OPAQUE
+  is **replaced wholesale by SIDEWALL** — so SR data never needs to speak of
+  it; the ray only ever asks "SIDEWALL after fixup". IMPASSABLE (bit 0 = the
+  absence of PASSABLE), DOOR_IMPASSABLE and ACTOR stamps (PC|NPC, TileProps.h:37)
+  do not block.
+- **The ray yields the target cell.** `GridRayCast::Step` (PathFinder.h:384–410)
+  returns false when `current === target` **at entry**, so the start cell is
+  never yielded but the final `true` lands the ray on the target, which the
+  caller then tests — an actor standing in a SIDEWALL cell is invisible even
+  to its own neighbor.
+
+`GridRayCast` (PathFinder.h:370–450) is a branchless Amanatides & Woo DDA
+over cells (NavmapPoint ctor 16×12 px; SearchmapPoint ctor walks (2x+1, 2y+1)
+half-tiles, w=h=2). C++ int division truncates, so cell math is `Math.trunc`;
+the one JS deviation is the mask arithmetic: upstream folds the axis picks with
+`x & -m` for 0/1 masks, identical to `x * m` in JS (`&` there is 32-bit), so
+the err update multiplies. Ported as `GridRayCast` + `isVisibleLOS` in
+`sim/pathfinder.js` (the `SEARCH_MAP_FIXUP` table is built at module load from
+the fixup law), surfaced as `AreaMap::isVisibleLOS` (the Map.cpp:2314 counter-
+part) — no searchmap ⇒ visible (the law has no terrain to consult; GemRB's
+maps always have one). `attackCore` now swings only when
+`withinPersonalRangeFeet && isVisibleLOS`, else runs the same MoveNearerTo
+walk (upstream :1582–1589 redirects both failures to it); the remaining
+redirect legs — cross-area (:1583, unreachable in the single-area sim),
+CanSee via the LOS bitmap (:1586, unported, same deviation as the See
+trigger) and doors/containers (+10 ft / lock-bash, :1569–1597) — stay
+documented deviations. Tests: `los.test.js` pins the DDA traces (start never
+yielded, target always, exact-tie takes **both** axes), the fixup truth table
+and the AttackCore integration (wall between PC and foe at fist range ⇒
+walkTo, no swing; wall gone ⇒ swing).
+
+**Where SIDEWALL comes from, dug:** `AREImporter.cpp:59–77` — the SR.bmp
+4-bit-terrain nibble table: 0→NO_SEE, 1–7 PASSABLE, 8/11/12/13 IMPASSABLE,
+9/15 PASSABLE, 10→**SIDEWALL**, 14 PASSABLE|TRAVEL, all overridable by
+`terrain.2da` (absent from the demo, defaults hold). Our `parseSearchmap`
+table (`core/formats/searchmap.js` `DEFAULT_TERRAIN_FLAGS`) already matched
+it verbatim. Real-disc census (`los-real-disc.test.js`): AR0601's SR data is
+`{IMPASSABLE 14049, PASSABLE 2882, NO_SEE 8669}` — **zero SIDEWALL cells**,
+so the LOS leg is inert on the demo's starting area (exactly as in GemRB on
+the same bytes); the blocking law itself is synthetic-proven.

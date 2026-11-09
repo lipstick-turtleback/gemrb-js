@@ -23,6 +23,8 @@ export const PATH_MAP_FLAGS = Object.freeze({
 	DOOR_IMPASSABLE: 32,
 	PC: 64,
 	NPC: 128,
+	ACTOR: 192, // PC | NPC (TileProps.h:37) — the stamped-actor mask the
+	// GetBlockedTile fixup clears PASSABLE for (PathFinder.h:170)
 });
 
 /**

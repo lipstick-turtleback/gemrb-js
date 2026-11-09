@@ -308,8 +308,11 @@ activation laws out of GemRB produced the map-level spec
   `VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; `GetVisualRange`
   `Scriptable.cpp:1644–1652`). `WithinRange`
   (`Core.cpp:201–204` + `Feet2Pixels :175–181`) is an **ellipse**:
-  `(dx/16)² + (dy/12)² ≤ feet²` in searchmap px. **Deviation**: `Map::IsVisibleLOS`
-  not modeled (radius-only; strictly more permissive).
+  `(dx/16)² + (dy/12)² ≤ feet²` in searchmap px. **Deviation**: `CanSee`'s
+  LOS-bitmap test not modeled (radius-only; strictly more permissive). The
+  searchmap-ray predicate `Map::IsVisibleLOS` landed in round 67
+  (`movement-pathfinding.md` §7) and gates `Attack`, but SeeCore's own
+  visibility leg is `CanSee` — the map's LOS bitmap — still unported.
 - **`Range` (0x1b)** (`Triggers.cpp:1535–1581`): raw squared px vs `(int0+1)²`
   (the `+1` is real — `Range(4)` accepts dist² 25), DiffMode on **int1**
   (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. The old sim used
@@ -490,8 +493,10 @@ is moot for our single-hand sim — the right-hand check itself is gated on
 
 **Deviations** (decisions.md 2026-11-09 round 65): door/container legs
 (+10 ft, lock-bash), the cross-area leg of the walk predicate (no
-`UseExit`/`MoveNearerTo` cross-area walk yet), `IsVisibleLOS`/`CanSee`
-(same no-LOS-bitmap deviation as the See trigger), "Weapon unusable", the
+`UseExit`/`MoveNearerTo` cross-area walk yet), `CanSee`
+(the `IsVisibleLOS` ray leg landed in round 67, `movement-pathfinding.md`
+§7; `CanSee` needs the map LOS bitmap — same deviation as the See trigger),
+"Weapon unusable", the
 dual-wield left-hand max, and AC_NO_SOUND war-cry de-duplication (:1571–
 1579, no audio). Disc pins (`weapon-range-real-disc.test.js`): AR0702
 SW1H01 Range 1 ⇒ 2 ft, STAF01 and SPER01 Range 2 ⇒ 3 ft, WYVERN1 natural

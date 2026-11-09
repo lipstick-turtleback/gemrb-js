@@ -3,6 +3,9 @@
 //   anisotropic tile-space normalization onto the 16×12 px nav grid.
 //   findPath is synchronous A* on searchmap cells (the engine spec's sync
 //   model; GemRB master runs Theta* asynchronously, see movement spec §0).
+//   GridRayCast (PathFinder.h:370-450) + isVisibleLOS
+//   (PathFinder.cpp:816-832 behind Map.cpp:2314-2317): SIDEWALL (and, via
+//   the SearchMapFixupTable fixup, DOOR_OPAQUE) blocks line of sight.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
@@ -292,4 +295,104 @@ function buildPath(searchmap, cameFrom, endIdx) {
 	return cells.map((i) =>
 		searchmap.cellCenter(i % searchmap.width, Math.floor(i / searchmap.width)),
 	);
+}
+
+const { TRAVEL, DOOR_OPAQUE, ACTOR } = PATH_MAP_FLAGS;
+
+/**
+ * SearchMapFixupTable (PathFinder.h:162–176): the fixup GetBlockedTile runs
+ * on every raw searchmap byte — TRAVEL implies PASSABLE, DOOR_IMPASSABLE or
+ * an ACTOR stamp (our PC|NPC bits) clear it, and DOOR_OPAQUE collapses the
+ * cell to pure SIDEWALL. That last rule is what makes opaque doors block
+ * line of sight (the raycast only tests SIDEWALL, Map.cpp:2313), while
+ * IMPASSABLE terrain and actors do not. Built once at load ≡ constexpr.
+ */
+const SEARCH_MAP_FIXUP = (() => {
+	const table = new Uint8Array(256);
+	for (let i = 0; i < 256; i++) {
+		let f = i;
+		if (f & TRAVEL) f |= PASSABLE;
+		if (f & (DOOR_IMPASSABLE | ACTOR)) f &= ~PASSABLE;
+		if (f & DOOR_OPAQUE) f = SIDEWALL;
+		table[i] = f;
+	}
+	return table;
+})();
+
+/**
+ * PathFinder::GridRayCast (PathFinder.h:370–450) — branchless Amanatides &
+ * Woo DDA over the nav grid. The constructor takes RAW coordinates in the
+ * ray's own units (px in px mode; half-tiles — (2x+1, 2y+1), step 2 — in
+ * SearchmapPoint mode, so a cell centre is an exact integer) and floors them
+ * toward zero into cells, exactly like C++ int division.
+ */
+export class GridRayCast {
+	/** px mode: GridRayCast(from, to) (PathFinder.h:372–374). */
+	static fromPixels(from, to) {
+		return new GridRayCast(from.x, from.y, to.x, to.y, SEARCHMAP_TILE_WIDTH, SEARCHMAP_TILE_HEIGHT);
+	}
+
+	/** SearchmapPoint mode: half-tiles, tile centres exact (PathFinder.h:377–379). */
+	static fromCells(from, to) {
+		return new GridRayCast(2 * from.x + 1, 2 * from.y + 1, 2 * to.x + 1, 2 * to.y + 1, 2, 2);
+	}
+
+	constructor(sx, sy, dx, dy, w, h) {
+		this.current = { x: Math.trunc(sx / w), y: Math.trunc(sy / h) };
+		this.target = { x: Math.trunc(dx / w), y: Math.trunc(dy / h) };
+		this.stepX = dx >= sx ? 1 : -1;
+		this.stepY = dy >= sy ? 1 : -1;
+		const ax = Math.abs(dx - sx);
+		const ay = Math.abs(dy - sy);
+		// the paper's initial tMax as a distance: how far the start lies
+		// from the first grid line it will cross on each axis
+		const errX = this.stepX > 0 ? (this.current.x + 1) * w - sx : sx - this.current.x * w;
+		const errY = this.stepY > 0 ? (this.current.y + 1) * h - sy : sy - this.current.y * h;
+		this.err = errX * ay - errY * ax;
+		this.errStepX = w * ay;
+		this.errStepY = h * ax;
+	}
+
+	/**
+	 * Step() (PathFinder.h:384–410): advance onto the next cell on the
+	 * segment; false ONCE THE LAST ONE HAS BEEN HANDED OUT — i.e. the start
+	 * cell is never yielded, but the target cell is: the final true lands
+	 * `current` on the target, and the caller tests it before the next call
+	 * sees current === target. A tie (err === 0) takes BOTH axes.
+	 */
+	step() {
+		if (this.current.x === this.target.x && this.current.y === this.target.y) return false;
+		const pendingX = this.current.x !== this.target.x ? 1 : 0;
+		const pendingY = this.current.y !== this.target.y ? 1 : 0;
+		const takeX = pendingX & ((1 - pendingY) | (this.err <= 0 ? 1 : 0));
+		const takeY = pendingY & ((1 - pendingX) | (this.err >= 0 ? 1 : 0));
+		this.current.x += this.stepX * takeX;
+		this.current.y += this.stepY * takeY;
+		// upstream folds the mask with `& -takeX`; JS bitwise ops are 32-bit
+		// and the steps can exceed that, but for a 0/1 mask `x & -m === x * m`
+		// exactly — same result, no truncation (documented deviation).
+		this.err += this.errStepX * takeX - this.errStepY * takeY;
+		return true;
+	}
+}
+
+/**
+ * PathFinder::IsNoOpaqueBlockerOnTheLine / IsVisibleLOS (PathFinder.cpp:816–832)
+ * behind Map::IsVisibleLOS (Map.cpp:2314–2317): SIDEWALL obstructs LOS while
+ * IMPASSABLE does not — and via the fixup table, so does DOOR_OPAQUE, while
+ * DOOR_IMPASSABLE and stamped actors do not. s, d are world px (the actor
+ * Pos the engine passes). Cells outside the map are unmarked ground (never
+ * SIDEWALL), matching TileProps' out-of-range answer.
+ * @param {{ cellFlags(cx:number,cy:number): number }} searchmap
+ * @param {{ x: number, y: number }} s source px
+ * @param {{ x: number, y: number }} d destination px
+ */
+export function isVisibleLOS(searchmap, s, d) {
+	const ray = GridRayCast.fromPixels(s, d);
+	while (ray.step()) {
+		if (SEARCH_MAP_FIXUP[searchmap.cellFlags(ray.current.x, ray.current.y)] & SIDEWALL) {
+			return false;
+		}
+	}
+	return true;
 }
