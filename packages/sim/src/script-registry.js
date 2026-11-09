@@ -57,8 +57,10 @@ export function buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsTe
 		registry.objectIds = ids;
 		registry.idsTables.set("object", ids);
 	}
-	// Dialog opcodes dispatch through the name fallback (no ACTION.ids
-	// entries exist for them); registered last so disc bindings win.
+	// EndDialogue closes the active dialog panel and dispatches through the
+	// name fallback (no ACTION.ids entry in our tables); registered last so
+	// disc bindings win. Dialogue and StartDialogueNoSet are BD-law actions
+	// ported in script-actions.js — no longer registered here (round 57).
 	registerDialogActions(registry);
 	info(
 		"Script",
