@@ -350,6 +350,67 @@ already sees the values). Ground truth on the BG2 demo disc (AR0601):
 Fire Mephit carries fire 125 + magic-fire 125, Steam Mephit 100/100,
 Air/Mist/Smoke all zero — asserted in `area-boot-real-disc.test.js`.
 
+## The STR→THAC0 ability row (GetTHAbilityBonus, round 47)
+
+`Actor::GetTHAbilityBonus` (`Actor.cpp:7162–7216`) adds the wielder's ability
+bonus to the melee hit roll, gated by the weapon's header flags: only if the
+extended-header `RechargeFlags` carry `IE_ITEM_USESTRENGTH` (`Item.h:55`, →
+`WEAPON_USESTRENGTH` 32 at `Inventory.cpp:1527`) or `IE_ITEM_USESTRENGTH_HIT`
+(`Item.h:58`, EE, → `WEAPON_USESTRENGTH_HIT` 128 at `Inventory.cpp:1529`)
+does it call `core->GetStrengthBonus(0 /* TO_HIT */, IE_STR, IE_STREXTRA)`
+(`Actor.cpp:7168–7172`). Fists and flag-less weapons take the default branch
+and get nothing (`:7203–7205`). Upstream stores the result **negated** for
+BG2 (`ToHit.SetAbilityBonus(-(dexbonus + strbonus))`, `:7213`) because the
+bonus-form ToHit is _added_ to the roll; in our THAC0-threshold form the
+positive table value is **subtracted from the threshold** (`combat.js`).
+
+`GetStrengthBonus` (`Interface.cpp:3955–3970`): `value = Clamp(value, 0,
+MaximumAbility)` (`:3959`); if `value == 18 && !RULES_3ED` it adds
+`strmodex[column*101 + Clamp(ex,0,100)]` (`:3962–3965`); the return is
+`strmod[column*(MaximumAbility+1) + value] + bonus` (`:3967`); column outside
+0..3 (to-hit, damage, open doors, weight — `:3958`) returns the −9999
+sentinel. Columns per disc: `TO_HIT, DAMAGE, BEND_BARS_LIFT_GATES,
+WEIGHT_ALLOWANCE`.
+
+`ReadAbilityTable` (`Interface.cpp:140–162`) flattens each table to one
+column-major **flat array**, `out[rows*column + row]`, values
+`QueryFieldSigned<ieWordSigned>` (signed — negative bonuses are real). The
+fix hack at `:148–152`: if the first row name's first char is not `'0'`, it
+is parsed as a header count `fix`, the first `fix` slots of every column get
+**row 0's field**, and the main loop maps **file row `i` → slot `i + fix`**
+(`:155–157`) — so file row 0 lands _twice_ (slot 0..fix−1 copy and slot
+`fix`). Never fires on BG2: all four ability tables start at row `"0"`
+(strmod 26 rows, strmodex 101, dexmod 26, xpbonus named rows).
+
+`MaximumAbility` is `ini["resources"]/MaximumAbility`, default **25**
+(`Interface.cpp:1581`) — `stats.js`'s `buildMaximumValues` already uses it;
+`prepareThievingTables`'s old 18 default was wrong for BG2 and now defaults
+to 25 too (its tests pass 18 explicitly where the shape is checked).
+
+**Finesse is provably dead on BG2 discs** (worth knowing before anyone ports
+the DEX row): the loader XORs `IE_ITEM_USEDEXTERITY` into dagger/shortsword
+header flags (`ITMImporter.cpp:301`, item types 0x10/0x13) which feeds
+`WEAPON_FINESSE` (`Inventory.cpp:1531`), and the melee branch at
+`Actor.cpp:7175–7189` would add `GetDexterityBonus(AC…)` under it — but the
+branch requires `HasFeat(Feat::WeaponFinesse)` (`:7176`), and `HasFeat`
+(`:10442–10450`) reads `BaseStats[IE_FEATS1 + idx>>5]` (`IE_FEATS1` 131,
+`ie_stats.h:394`), which only the **IWD2** CRE block ever writes
+(`CREImporter.cpp:1521–1524`). BG2 CREs never carry feats → the DEX row
+never fires. (Raw flag bit 16 never appears in disc bytes — only as the
+loader XOR; dagger/shortsword headers carry flags {1×30, 3×14, 0×8, 2048×2,
+2×1}, 51 items.)
+
+Implementation lives in `sim/ability-bonuses.js` — the single home of
+`readAbilityTable`/`strengthBonus`, shared with the thieving open-doors
+column (`thieving.js`, `Interface.cpp:3955` column 2); `ensureStrMods` loads
+`strmod`/`strmodex` lazily beside `ensureDmgInfo` (miss/no-table yet → no
+bonus, same fire-and-forget contract). Disc ground truth: strmod TO_HIT
+18→+1, 19/20→+3; strmodex TO_HIT ex50→+0, ex100→+2; booted AR0702 carries
+AMWYVERN/GERETH weapon flags=1 (`IE_ITEM_USESTRENGTH` — even the wyvern's
+natural-attack header) and BRELM/STEALGRD flags=3 (`USESTRENGTH|BREAKABLE`
+`Item.h:56` — only bit 1 qualifies) — all asserted in
+`ability-bonuses-real-disc.test.js`.
+
 ## Deviations summary (this round)
 
 1. Haste↔Slow mutual removal by **opcode**, not by the other spell's ResRef
@@ -387,3 +448,18 @@ Resistances round (ops 27–31/84–89 + `dmginfo.2da` reduction):
     parity law: upstream code governs the format docs. `seedBase` exists
     because the import path bypasses `ClampStat` upstream; it is not a
     general "unclamped setBase".
+
+Ability-bonus round (STR→THAC0 row, round 47):
+
+11. The finesse DEX row is **not ported** — not a shortcut: it is unreachable
+    on BG2 data (`IE_FEATS1..3` is IWD2-only, `CREImporter.cpp:1521–1524`),
+    see the finesse note above. `dexmod.2da` is likewise not loaded yet; it
+    feeds missile AC/reaction with ranged combat and the invisibility
+    DEX-loss branch (`Actor.cpp:7272–7289`).
+12. strmod columns 1 (damage) and 3 (weight) are materialized by
+    `readAbilityTable` but only read later: column 1 is the 18/xx melee
+    damage bonus (needs the damage-side hook of `Actor.cpp:7555+`), column 3
+    encumbrance; column 2 (open doors) already served the thieving port.
+13. `GetStrengthBonus`'s `RULES_3ED` branches (`Interface.cpp:3962`,
+    `GetDexterityBonus` at `:3972–3983`) are the IWD2-style path; BG2 sets
+    the flag off, so only the non-3ED branch is ported.

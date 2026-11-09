@@ -718,11 +718,11 @@ test("prepareThievingTables: flattens STRMOD/XPBONUS, resolves STRINGS + SLOTTYP
 			],
 		), // EFFECT(4), FLAGS(5)
 	});
-	// STRMOD flattened with rows = maximumAbility+1 = 19 → column stride 19:
-	// col0 row0=1 row1=3, col1 starts at index 19
+	// STRMOD flattened with rows = maximumAbility+1 = 26 (Interface.cpp:1581
+	// default) → column stride 26: col0 row0=1 row1=3, col1 starts at index 26
 	assert.deepEqual(t.strmod.slice(0, 2), [1, 3]);
-	assert.equal(t.strmod[19], 2); // col1 row0
-	assert.equal(t.strmod[20], 4); // col1 row1
+	assert.equal(t.strmod[26], 2); // col1 row0
+	assert.equal(t.strmod[27], 4); // col1 row1
 	assert.deepEqual(t.xpbonus, [[250, 500], [150]]); // positional
 	assert.equal(s(71), 16517);
 	assert.deepEqual(

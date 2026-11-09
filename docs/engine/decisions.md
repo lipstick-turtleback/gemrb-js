@@ -6,6 +6,35 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — STR→THAC0 ability row: flagged weapons consult `strmod`/`strmodex`
+
+Round 47. `Actor::GetTHAbilityBonus` (`Actor.cpp:7162–7216`) gates the melee
+Strength bonus on the ITM extended-header flags `IE_ITEM_USESTRENGTH`
+(`Item.h:55`) / `IE_ITEM_USESTRENGTH_HIT` (`Item.h:58`) — copied to
+`WEAPON_USESTRENGTH(_HIT)` by `Inventory.cpp:1527/1529` — and BG2 stores the
+result **negated** (`:7213`), so our THAC0-threshold form subtracts the
+positive table value. The tables are `GetStrengthBonus`
+(`Interface.cpp:3955–3970`: value clamped to `MaximumAbility`, `strmodex`
+consulted **only at score 18**, flat column-major from `ReadAbilityTable`
+`Interface.cpp:140–162` — whose fix hack duplicates row 0 into slot `fix`).
+New `sim/ability-bonuses.js` is now the single home of that table law;
+`thieving.js` (open-doors column 2, same function) imports it instead of
+duplicating it. The `maximumAbility` default there was 18 — wrong for BG2,
+upstream reads 25 (`Interface.cpp:1581`); fixed. The finesse DEX row was
+**dug and proven dead on BG2**: it needs `HasFeat(WeaponFinesse)`
+(`Actor.cpp:7176` → `:10442–10450` reading `IE_FEATS1..3`), a field only the
+IWD2 CRE block writes (`CREImporter.cpp:1521–1524`) — the dagger/shortsword
+loader XOR (`ITMImporter.cpp:301`) therefore feeds a branch that never
+fires; no DEX code was ported. `area-boot.js` exposes the header
+`rechargeFlags` on booted weapons (AMWYVERN/GERETH carry `USESTRENGTH`,
+BRELM/STEALGRD `USESTRENGTH|BREAKABLE`) and `ensureStrMods` resolves the
+tables lazily (no tables yet ⇒ no bonus, `dmginfo.js` precedent). Disc pins:
+strmod 18→+1 / 19→+3, strmodex ex100→+2
+(`ability-bonuses-real-disc.test.js`). Full law:
+`specs/stat-mods.md` "The STR→THAC0 ability row".
+
+---
+
 ## 2026-11-09 — CRE AC-mod words seeded into the four damage-type AC stats at boot
 
 Round 46. The op-0 damage-type AC stats (`IE_ACCRUSHINGMOD/ACMISSILEMOD/

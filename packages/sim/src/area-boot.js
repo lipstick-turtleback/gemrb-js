@@ -22,6 +22,7 @@ import {
 	TYPE_BY_EXT,
 } from "@grb/core";
 
+import { ensureStrMods } from "./ability-bonuses.js";
 import { TYPE } from "./constants.js";
 import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
@@ -79,6 +80,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	game.dlgLoader ??= createDlgLoader(scheduler, TYPE_BY_EXT);
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
 	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
+	ensureStrMods(game); // strmod/strmodex.2da load alongside it (Interface.cpp:99/104)
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) {
 		emit(`${name}: ARE not found in this install`, LOG_LEVEL.ERROR);
@@ -153,6 +155,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// null resolution is silently dropped by AddItem.
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
 	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
+	ensureStrMods(game); // strmod/strmodex.2da load alongside it (Interface.cpp:99/104)
 	const rt = new RandomTreasure({
 		tableLoader: game.tableLoader,
 		rng: game.rng,
@@ -476,6 +479,12 @@ async function loadWeapon(scheduler, cre, log) {
 			damageBonus: header.damageBonus,
 			damageType: header.damageType,
 			thac0Bonus: header.thac0Bonus,
+			// RechargeFlags gates the STR ability bonus on the hit check:
+			// bit 1 USESTRENGTH / bit 8 USESTRENGTH_HIT (Item.h:55/58;
+			// Inventory.cpp:1527/1529; Actor.cpp:7166–7172). The loader's
+			// dagger/shortsword finesse XOR (ITMImporter.cpp:301, bit 16)
+			// is deliberately ignored — dead in BG2, ability-bonuses.js.
+			rechargeFlags: header.rechargeFlags,
 		};
 	} catch (err) {
 		// GemRB keeps walking a creature whose weapon cannot be read.

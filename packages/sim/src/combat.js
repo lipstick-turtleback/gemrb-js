@@ -22,6 +22,7 @@
 
 import { mainLogger } from "@grb/core";
 
+import { STR_TO_HIT, strengthBonus, WEAPON_USESTRENGTH_HIT_FLAGS } from "./ability-bonuses.js";
 import { IF_REALLYDIED } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
@@ -104,6 +105,21 @@ export function die(target) {
  * both models (LuckyRoll(header->DiceThrown, header->DiceSides, DamageBonus,
  * …), :7557).
  */
+/**
+ * The STR-to-THAC0 ability row of Actor::GetTHAbilityBonus (Actor.cpp:
+ * 7162–7214, BG2 melee branch; see the call site for the flag law and the
+ * dead-in-BG2 DEX/finesse note). Reads the wielder's Strength from the
+ * StatTable when present, else the plain belt fields — the same belt
+ * pattern as `ac`/`numAttacks` above. No tables yet → no bonus.
+ * @returns {number} positive table bonus (caller subtracts it)
+ */
+function abilityToHitBonus(attacker, weapon, strMods) {
+	if (!strMods || (weapon.rechargeFlags & WEAPON_USESTRENGTH_HIT_FLAGS) === 0) return 0;
+	const str = attacker.stats ? attacker.stats.getBase(STAT.STR) : (attacker.str ?? 0);
+	const strx = attacker.stats ? attacker.stats.getBase(STAT.STREXTRA) : (attacker.strExtra ?? 0);
+	return strengthBonus(strMods, STR_TO_HIT, str, strx);
+}
+
 export function attackRoll({ game, attacker, target }) {
 	if (target.dead || (target.hp ?? 0) <= 0) return null;
 	const weapon = attacker.weapon ?? FIST;
@@ -118,7 +134,22 @@ export function attackRoll({ game, attacker, target }) {
 	// carries the fx/generic bonus stack (op 54 ToHitModifier;
 	// FXOpcodes.cpp:2551–2579).
 	const fxToHit = attacker.stats ? attacker.stats.getSignedStat(STAT.TOHIT) : 0;
-	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) - (weapon.thac0Bonus ?? 0) - fxToHit;
+	// Actor::GetTHAbilityBonus melee branch (Actor.cpp:7162–7214): only a
+	// weapon whose extended-header RechargeFlags carry USESTRENGTH
+	// (Item.h:55, copied to WEAPON_USESTRENGTH at Inventory.cpp:1527) or
+	// USESTRENGTH_HIT (Item.h:58 → Inventory.cpp:1529) adds the wielder's
+	// Strength bonus — `core->GetStrengthBonus(0, IE_STR, IE_STREXTRA)`
+	// (:7167–7173, ability-bonuses.js strengthBonus). Daggers/shortswords carry
+	// WEAPON_FINESSE via the loader XOR (ITMImporter.cpp:301, item types
+	// 0x10/0x13), but its DEX row needs HasFeat(WeaponFinesse) (:7176),
+	// which reads IE_FEATS1..3 (:10442–10450) — an IWD2-only CRE field
+	// (CREImporter.cpp:1521–1524 is in the IWD2 v3 block) — so the DEX
+	// ability row never fires on BG2 data. Fists hit the default branch and
+	// get nothing (:7203–7205). Upstream stores it NEGATED for BG2
+	// (`ToHit.SetAbilityBonus(-(dexbonus + strbonus))`, :7213), so in the
+	// threshold form the positive table value is SUBTRACTED below.
+	const ability = abilityToHitBonus(attacker, weapon, game?.strMods);
+	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) - (weapon.thac0Bonus ?? 0) - fxToHit - ability;
 	// Effective AC: GemRB's hit check reads the ArmorClass line, which is
 	// signed int totals — `int total`/`int natural` (CombatInfo.h:44–45,
 	// HandleFxBonus takes `int`, :42) recomputed by ArmorClass::RefreshTotal

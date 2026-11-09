@@ -44,6 +44,7 @@
 //    are legacy ×10 scale, u8-wide — see spec); actor.thieving is the port.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { strengthBonus, strModTables } from "./ability-bonuses.js";
 import {
 	DS_AREA,
 	DS_CONSOLE,
@@ -151,53 +152,9 @@ function actorId(actor) {
 }
 
 // ── table math ───────────────────────────────────────────────────────────
-
-/**
- * ReadAbilityTable port (Interface.cpp:140–162): flatten a 2DA to one
- * column-major array `out[rows*column + row]`. The "fix hack" at :148–152:
- * if the first row name is not "0", its integer value `fix` is a header
- * count — the first `fix` entries of each column take the first row's value,
- * and the remaining file rows load from index `fix` on.
- * @param {object} table parsed 2DA ({rowNames, rows})
- * @param {number} rows row count to materialize (e.g. MaximumAbility+1)
- */
-export function readAbilityTable(table, rows) {
-	const file = [...table.rows.values()]; // file order (Map insertion order)
-	const columns = table.columns.length;
-	const out = new Array(columns * rows).fill(0);
-	const fix =
-		file.length > 0 && (table.rowNames[0]?.[0] ?? "0") !== "0"
-			? Number.parseInt(table.rowNames[0], 10) || 0
-			: 0;
-	for (let j = 0; j < columns; j++) {
-		for (let i = 0; i < fix && i < rows; i++) {
-			out[rows * j + i] = Number.parseInt(file[0]?.[j] ?? "0", 10) || 0; // Interface.cpp:149
-		}
-		for (let i = 0; i + fix < rows; i++) {
-			out[rows * j + i + fix] = Number.parseInt(file[i]?.[j] ?? "0", 10) || 0; // :153
-		}
-	}
-	return out;
-}
-
-/**
- * GetStrengthBonus port (Interface.cpp:3955–3970). `column` 0..3
- * (TO_HIT, DAMAGE, BEND_BARS_LIFT_GATES, WEIGHT_ALLOWANCE); out-of-range →
- * -9999. value clamped [0, MaximumAbility]; value===18 (non-3ED) adds
- * strmodex[column*101 + clamp(ex,0,100)]; returns
- * strmod[column*(max+1)+value] + bonus.
- */
-export function strengthBonus(tables, column, value, ex) {
-	if (column < 0 || column > 3) return -9999; // Interface.cpp:3957
-	const max = tables.maximumAbility;
-	const val = Math.max(0, Math.min(value, max)); // :3959 Clamp
-	let bonus = 0;
-	if (val === 18) {
-		const exClamped = Math.max(0, Math.min(ex, 100));
-		bonus = (tables.strmodex ?? [])[column * 101 + exClamped] ?? 0; // :3962–3965
-	}
-	return (tables.strmod[column * (max + 1) + val] ?? 0) + bonus; // :3967
-}
+// ReadAbilityTable and GetStrengthBonus were first dug for this port and
+// now live in ability-bonuses.js (shared with the combat THAC0 ability row,
+// Actor.cpp:7162–7214) — imported below.
 
 /**
  * GetXPBonus port (GameData.cpp:1019–1037): rows of XPBONUS.2DA by
@@ -781,11 +738,10 @@ export function pickpocket({
  * fix-hack; XPBONUS stays positional rows of ints; STRINGS becomes the
  * HC→strref resolver; SLOTTYPE becomes the slot layout.
  * @param {object} parsed {strings?, strmod?, strmodex?, xpbonus?, slottype?} Table2da-ish
+ * @param {number} maximumAbility Interface.cpp:1581 default 25 (BG2)
  */
-export function prepareThievingTables(parsed, maximumAbility = 18) {
-	const tables = { maximumAbility };
-	if (parsed.strmod) tables.strmod = readAbilityTable(parsed.strmod, maximumAbility + 1); // Interface.cpp:140
-	if (parsed.strmodex) tables.strmodex = readAbilityTable(parsed.strmodex, 101);
+export function prepareThievingTables(parsed, maximumAbility = 25) {
+	const tables = strModTables(parsed, maximumAbility); // Interface.cpp:99/104
 	if (parsed.xpbonus) {
 		tables.xpbonus = [...parsed.xpbonus.rows.values()].map((cols) =>
 			cols.map((c) => Number.parseInt(c, 10) || 0),

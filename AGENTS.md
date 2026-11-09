@@ -181,6 +181,13 @@ exemption (`specs/stat-mods.md` "ReverseToHit and the THAC0/APR import");
 and CRE AC-mod seeding — the four damage-type AC mod words after the AC
 words seed `IE_ACCRUSHINGMOD…ACSLASHINGMOD` at ARE boot
 (`CREImporter.cpp:1294–1299`, `seedBase`), feeding the round-43
-`GetDefense` hit-check lookup (`specs/equipment-effects.md` §5).
+`GetDefense` hit-check lookup (`specs/equipment-effects.md` §5); and the STR→THAC0 ability row —
+melee weapons flagged `IE_ITEM_USESTRENGTH(_HIT)` (`Item.h:55/58`) add the
+wielder's `strmod`/`strmodex` TO_HIT row (`Interface.cpp:3955–3970`,
+`MaximumAbility` 25 — `Interface.cpp:1581`; `strmodex` only at score 18),
+negated per `Actor.cpp:7213` (`sim/ability-bonuses.js`, shared law with the
+thieving port); the finesse DEX branch was dug and proven dead on BG2
+(`IE_FEATS1..3` is IWD2-only, `CREImporter.cpp:1521–1524`)
+(`specs/stat-mods.md`).
 Next in this vein: the remaining
 combat backlog (chunky-death, sleep-on-fists, op 56 poison resist).

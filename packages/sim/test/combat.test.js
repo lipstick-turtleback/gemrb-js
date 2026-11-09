@@ -306,3 +306,105 @@ test("die() stops movement and drops the current target", () => {
 	assert.equal(stopped, true);
 	assert.equal(target.currentTarget, null);
 });
+
+// Synthetic strmod/strmodex (column-major, readAbilityTable shape): the
+// disc ships strmod TO_HIT rows 18→1, 19→3 and strmodex[50]→0 (pinned in
+// ability-bonuses.test.js); the table here raises the 18/50 row to +2 so
+// the exact extension slot is visibly consulted.
+const strMods = () => {
+	const strmod = new Array(4 * 26).fill(0);
+	strmod[0 * 26 + 19] = 3;
+	strmod[0 * 26 + 18] = 1;
+	const strmodex = new Array(4 * 101).fill(0);
+	strmodex[0 * 101 + 50] = 2;
+	return { maximumAbility: 25, strmod, strmodex }; // strModTables shape
+};
+const blade = (flags) => ({
+	diceThrown: 1,
+	diceSides: 4,
+	damageBonus: 0,
+	damageType: 1,
+	rechargeFlags: flags,
+});
+
+test("a Strength-flagged weapon adds the strmod to-hit row to the threshold (GetTHAbilityBonus, Actor.cpp:7162–7214)", () => {
+	// thac0 15 vs AC 10 needs d20 > 5; STR 19 (+3 table value, strmod.2da
+	// TO_HIT row) lowers the threshold to 2, so a 5 now hits. The flag gate
+	// is the header's USESTRENGTH|USESTRENGTH_HIT bits (Item.h:55/58,
+	// Inventory.cpp:1527/1529); without them the bonus never applies.
+	assert.equal(
+		attackRoll({
+			game: { rng: rngFrom(0.2) }, // d20 = 5
+			attacker: { thac0: 15, numAttacks: 1, str: 19, strExtra: 0, weapon: blade(0) },
+			target: liveTarget(100, 10),
+		}),
+		null,
+		"flag 0 (neither 0x01 nor 0x08): no STR bonus, d20 5 lands on the threshold and misses",
+	);
+	const hit = attackRoll({
+		game: { rng: rngFrom(0.2, 0.5), strMods: strMods() }, // d20 = 5, then the damage roll
+		attacker: { thac0: 15, numAttacks: 1, str: 19, strExtra: 0, weapon: blade(1) },
+		target: liveTarget(100, 10),
+	});
+	assert.ok(hit, "USESTRENGTH (0x01) + STR 19 → +3: d20 5 hits");
+	assert.ok(
+		attackRoll({
+			game: { rng: rngFrom(0.2, 0.5), strMods: strMods() },
+			attacker: { thac0: 15, numAttacks: 1, str: 19, weapon: blade(8) },
+			target: liveTarget(100, 10),
+		}),
+		"USESTRENGTH_HIT (0x08) alone qualifies too",
+	);
+	// No tables resolved yet (async load, dmginfo.js precedent): no bonus.
+	assert.equal(
+		attackRoll({
+			game: { rng: rngFrom(0.2) },
+			attacker: { thac0: 15, numAttacks: 1, str: 19, weapon: blade(1) },
+			target: liveTarget(100, 10),
+		}),
+		null,
+	);
+});
+
+test("18/xx adds the strmodex row only for score 18 — from plain fields or the StatTable", () => {
+	// GetStrengthBonus (Interface.cpp:3955–3971): exactly 18 consults
+	// strmodex[clamp(ex,0,100)]; 17 and 19 never do. thac0 15 vs AC 10 with
+	// the synthetic table: 18/50 → +1+2 = threshold 2 (d20 3 hits), while
+	// 18/51 → +1+0 → threshold 4 (d20 3 misses, 5 hits).
+	const g = (rngValues, attacker) =>
+		attackRoll({
+			game: { rng: rngFrom(...rngValues), strMods: strMods() },
+			attacker,
+			target: liveTarget(100, 10),
+		});
+	assert.ok(
+		g([0.1, 0.5], { thac0: 15, numAttacks: 1, str: 18, strExtra: 50, weapon: blade(1) }),
+		"d20 3 > threshold 2 with the +2 extension row",
+	);
+	assert.equal(
+		g([0.1], { thac0: 15, numAttacks: 1, str: 18, strExtra: 51, weapon: blade(1) }),
+		null,
+		"extension row 51 is 0: total +1, threshold 4, d20 3 misses",
+	);
+	assert.ok(
+		g([0.2, 0.5], { thac0: 15, numAttacks: 1, str: 18, strExtra: 51, weapon: blade(1) }),
+		"d20 5 clears the +1 threshold",
+	);
+	assert.ok(
+		g([0.1, 0.5], { thac0: 15, numAttacks: 1, str: 19, strExtra: 50, weapon: blade(1) }),
+		"score 19 ignores strmodex: +3 from the strmod row alone also clears d20 3",
+	);
+	assert.ok(
+		g([0.15, 0.5], { thac0: 15, numAttacks: 1, str: 18, strExtra: 50, weapon: blade(1) }),
+		"18/50 totals +3, matching the 19 row at the same d20 4",
+	);
+	// StatTable path: area-boot seeds IE_STR/IE_STREXTRA via setBase
+	// (area-boot.js:312–313); combat must read the same decision.
+	const stats = new StatTable();
+	stats.seedBase(STAT.STR, 18);
+	stats.seedBase(STAT.STREXTRA, 50);
+	assert.ok(
+		g([0.1, 0.5], { thac0: 15, numAttacks: 1, stats, weapon: blade(1) }),
+		"18/50 via StatTable hits like the plain-field attacker",
+	);
+});

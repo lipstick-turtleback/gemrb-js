@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export {
+	ensureStrMods,
+	readAbilityTable,
+	STR_TO_HIT,
+	strengthBonus,
+	strModTables,
+	WEAPON_USESTRENGTH_HIT_FLAGS,
+} from "./ability-bonuses.js";
 export { bootArea } from "./area-boot.js";
 export {
 	actorInteract,
@@ -249,12 +257,10 @@ export {
 	openContainer,
 	pickpocket,
 	prepareThievingTables,
-	readAbilityTable,
 	SLOT_EFFECT_FIST,
 	SLOT_EFFECT_LEFT,
 	SLOT_EFFECT_MELEE,
 	shareXp,
-	strengthBonus,
 	TRIGGER_HARMLESS_OPENED,
 	thievingOf,
 	triggerTrap,

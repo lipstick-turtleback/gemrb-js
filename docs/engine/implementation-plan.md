@@ -476,6 +476,28 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 47): **STR→THAC0 ability row** — strength reaches the hit
+check through the weapon's own header flags. Melee consults it only when
+the ITM extended header carries `IE_ITEM_USESTRENGTH` / EE
+`IE_ITEM_USESTRENGTH_HIT` (`Item.h:55/58`, → `WEAPON_USESTRENGTH(_HIT)`
+`Inventory.cpp:1527/1529`), then reads `GetStrengthBonus(0, IE_STR,
+IE_STREXTRA)` (`Actor.cpp:7168–7172`): score clamped to `MaximumAbility`
+(BG2: 25 — `Interface.cpp:1581`; the thieving port's 18 default was wrong
+and now matches), `strmodex` consulted only at score exactly 18, tables
+flat column-major per `ReadAbilityTable` (`Interface.cpp:140–162`, whose
+fix hack duplicates row 0 into slot `fix`). Upstream negates the result
+(`:7213`), so the THAC0 threshold loses the positive value. The law moved
+to shared home `sim/ability-bonuses.js` (thieving's open-doors column 2
+imports it now). The round's real catch was a **dead law**: the dagger/
+shortsword finesse XOR (`ITMImporter.cpp:301`) feeds a DEX branch gated on
+`HasFeat(WeaponFinesse)` (`Actor.cpp:7176`), which reads `IE_FEATS1..3` —
+IWD2-only CRE fields (`CREImporter.cpp:1521–1524`) — so it never fires on
+BG2 and no DEX code was ported. Boot exposes the header `rechargeFlags`
+(AR0702: AMWYVERN/GERETH `USESTRENGTH`, BRELM/STEALGRD `USESTRENGTH|
+BREAKABLE`) and `ensureStrMods` loads the tables lazily beside
+`ensureDmgInfo`. Law doc: `specs/stat-mods.md` "The STR→THAC0 ability
+row". Tests: +5 synthetic +2 disc +2 combat.
+
 Landed (round 46): **CRE AC-mod seeding** — the four damage-type AC
 mod stats learned they have a second writer. The BG2 CRE importer fills
 `IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/ACSLASHINGMOD` directly from

@@ -1,0 +1,110 @@
+// Ability-score modifier tables: the strmod/strmodex halves of GemRB's
+// Interface::GetStrengthBonus, feeding both the thieving checks and the
+// ability row of the THAC0 check (Actor::GetTHAbilityBonus melee branch,
+// Actor.cpp:7162–7214). GemRB loads all ability tables once at interface
+// init (Interface::Init, Interface.cpp:99/104, AbilityTables ctor :88–107);
+// the runtime game path loads them lazily here like dmginfo.js.
+//
+// The DEX half of GetTHAbilityBonus (ranged attacks always; melee only via
+// WEAPON_FINESSE && HasFeat(WeaponFinesse), Actor.cpp:7175–7193) is dead
+// data on BG2: HasFeat reads IE_FEATS1..3 (Actor.cpp:10442–10450,
+// ie_stats.h:394–398) and only the IWD2 CRE layout carries feats
+// (CREImporter.cpp:1521–1524 sits in the IWD2 v3 block) — so the dagger/
+// shortsword loader XOR (ITMImporter.cpp:301, item types 0x10/0x13) sets
+// WEAPON_FINESSE but never gets a DEX row. Ranged DEX arrives with ranged
+// combat. See specs/stat-mods.md.
+//
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+/** Column 0 of strmod/strmodex — "to hit, damage, open doors, weight
+ * allowance" (Interface.cpp:3957–3958), i.e. TO_HIT on the disc headers. */
+export const STR_TO_HIT = 0;
+
+/** Weapon extended-header RechargeFlags bits that let a melee weapon use
+ * the wielder's Strength bonus (Item.h:55/58; Inventory.cpp:1527/1529
+ * copies them onto the weapon as WEAPON_USESTRENGTH / WEAPON_USESTRENGTH_HIT). */
+export const WEAPON_USESTRENGTH_HIT_FLAGS = 0x01 | 0x08;
+
+/**
+ * ReadAbilityTable port (Interface.cpp:140–162): flatten a 2DA to one
+ * column-major array `out[rows*column + row]`. The "fix hack" at :148–152:
+ * if the first row name is not "0", its integer value `fix` is a header
+ * count — the first `fix` entries of each column take the first row's value,
+ * and the remaining file rows load from index `fix` on.
+ * @param {object} table parsed 2DA ({rowNames, rows, columns})
+ * @param {number} rows row count to materialize (e.g. MaximumAbility+1)
+ */
+export function readAbilityTable(table, rows) {
+	const file = [...table.rows.values()]; // file order (Map insertion order)
+	const columns = table.columns.length;
+	const out = new Array(columns * rows).fill(0);
+	const fix =
+		file.length > 0 && (table.rowNames[0]?.[0] ?? "0") !== "0"
+			? Number.parseInt(table.rowNames[0], 10) || 0
+			: 0;
+	for (let j = 0; j < columns; j++) {
+		for (let i = 0; i < fix && i < rows; i++) {
+			out[rows * j + i] = Number.parseInt(file[0]?.[j] ?? "0", 10) || 0; // Interface.cpp:149
+		}
+		for (let i = 0; i + fix < rows; i++) {
+			out[rows * j + i + fix] = Number.parseInt(file[i]?.[j] ?? "0", 10) || 0; // :153
+		}
+	}
+	return out;
+}
+
+/**
+ * GetStrengthBonus port (Interface.cpp:3955–3970). `column` 0..3
+ * (TO_HIT, DAMAGE, BEND_BARS_LIFT_GATES, WEIGHT_ALLOWANCE); out-of-range →
+ * -9999. value clamped [0, MaximumAbility]; value===18 (non-3ED) adds
+ * strmodex[column*101 + clamp(ex,0,100)]; returns
+ * strmod[column*(max+1)+value] + bonus.
+ */
+export function strengthBonus(tables, column, value, ex) {
+	if (column < 0 || column > 3) return -9999; // Interface.cpp:3957
+	const max = tables.maximumAbility;
+	const val = Math.max(0, Math.min(value, max)); // :3959 Clamp
+	let bonus = 0;
+	if (val === 18) {
+		const exClamped = Math.max(0, Math.min(ex, 100));
+		bonus = (tables.strmodex ?? [])[column * 101 + exClamped] ?? 0; // :3962–3965
+	}
+	return (tables.strmod[column * (max + 1) + val] ?? 0) + bonus; // :3967
+}
+
+/**
+ * Shape the parsed strmod/strmodex 2DAs into the strengthBonus() tables.
+ * @param {{strmod?: object, strmodex?: object}} parsed parsed 2DAs
+ * @param {number} maximumAbility Interface.cpp:1581 default 25 (BG2)
+ */
+export function strModTables(parsed, maximumAbility = 25) {
+	const tables = { maximumAbility };
+	if (parsed.strmod) tables.strmod = readAbilityTable(parsed.strmod, maximumAbility + 1); // Interface.cpp:99
+	if (parsed.strmodex) tables.strmodex = readAbilityTable(parsed.strmodex, 101); // Interface.cpp:104
+	return tables;
+}
+
+/**
+ * Lazy strmod/strmodex.2da load (fire-and-forget like ensureDmgInfo,
+ * dmginfo.js:110–124). GemRB loads both at interface init
+ * (Interface.cpp:99/104) — before any actor exists; our attack checks
+ * simply take no ability bonus until the tables resolve. Tests may inject
+ * `game.strMods` (strModTables shape) directly.
+ * @param {any} game
+ */
+export function ensureStrMods(game) {
+	if (game.strMods || !game.tableLoader || game._strModsLoading) return;
+	game._strModsLoading = true;
+	(async () => {
+		try {
+			const [strmod, strmodex] = await Promise.all([
+				game.tableLoader.load("strmod"),
+				game.tableLoader.load("strmodex"),
+			]);
+			if (strmod && strmodex) game.strMods = strModTables({ strmod, strmodex });
+		} catch {
+			// GemRB logs and disables the tables (:99–106); a silent miss
+			// here means GetTHAbilityBonus's ability row stays 0.
+		}
+	})();
+}
