@@ -29,7 +29,7 @@ import {
 	WEAPON_USESTRENGTH_DMG_FLAGS,
 	WEAPON_USESTRENGTH_HIT_FLAGS,
 } from "./ability-bonuses.js";
-import { IF_REALLYDIED } from "./constants.js";
+import { IF_REALLYDIED, STATE_SLEEP, STATE_STILL } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { roll } from "./rng.js";
@@ -129,6 +129,22 @@ function abilityRowBonus(attacker, weapon, strMods, flags, column) {
 	return strengthBonus(strMods, column, str, strx);
 }
 
+/**
+ * `target->Immobile() || (IE_STATE_ID & STATE_SLEEP)` — the first branch of
+ * PerformAttack's hit evaluation (Actor.cpp:7568). Actor::Immobile
+ * (:6662–6678): IE_HELD (ie_stats.h:280) or IE_CASTERHOLD (:294) nonzero,
+ * or STATE_ID & STATE_STILL (stunned|frozen|petrified, ie_stats.h:132), or
+ * the game's clock is stopped for the target (Game::TimeStoppedFor — the
+ * sim models no time-stop, so that limb is permanently false; deviation).
+ * Harness actors without a StatTable read as mobile and awake.
+ */
+function immobileTarget(target) {
+	const stats = target.stats;
+	if (!stats) return false;
+	if (stats.getStat(STAT.HELD) || stats.getStat(STAT.CASTERHOLD)) return true;
+	return !!stats.stateGet(STATE_STILL | STATE_SLEEP);
+}
+
 export function attackRoll({ game, attacker, target }) {
 	if (target.dead || (target.hp ?? 0) <= 0) return null;
 	const weapon = attacker.weapon ?? FIST;
@@ -191,7 +207,24 @@ export function attackRoll({ game, attacker, target }) {
 	// `d20 + defense > thac0` and a roll landing exactly on the threshold
 	// MISSES. The classic `d20 ≥ thac0 − AC` form lets one boundary swing
 	// through per check; we follow the upstream strict inequality.
-	if (!natural && d20 + defense <= thac0) {
+	// The full evaluation is a precedence chain (Actor.cpp:7566–7574):
+	// `if (!critical) { if (Immobile() || STATE_SLEEP) success = true;
+	// else if (roll == 1) success = false; else threshold }` — the
+	// auto-hit limb runs BEFORE the natural-1 limb, so even a nat 1 lands
+	// on an immobile or sleeping target. Our `natural` flag stands in for
+	// both extreme limbs (nat 20 hits by skipping the threshold limb —
+	// criticals are auto-success upstream too), so autoHit must veto both
+	// miss branches below, and only then does the threshold limb decide.
+	const autoHit = immobileTarget(target);
+	if (autoHit && d20 !== 20) {
+		mainLogger.combat(
+			"Combat",
+			"{} auto-hits the defenceless {}",
+			describeActor(attacker),
+			describeActor(target),
+		);
+	}
+	if (!autoHit && !natural && d20 + defense <= thac0) {
 		mainLogger.combat(
 			"Combat",
 			"{} swings at {}: d20={} vs THAC0 {} (AC {}), miss",
@@ -204,7 +237,7 @@ export function attackRoll({ game, attacker, target }) {
 		game?.onCombatEvent?.({ kind: "miss", attacker, target });
 		return null;
 	}
-	if (natural && d20 === 1) {
+	if (!autoHit && natural && d20 === 1) {
 		mainLogger.combat(
 			"Combat",
 			"{} critical miss (nat 1) on {}",

@@ -62,7 +62,22 @@ specification. This README tracks what is actually built.
 | M5        | CRE AC-mod seeding: the four damage-type AC mod words after the AC words (`ieWordSigned`, `CREImporter.cpp:1294–1299`) seed `IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/ACSLASHINGMOD` at ARE boot, consumed by the per-weapon `GetDefense` lookup (round 43) (`specs/equipment-effects.md` §5)                               | done                                                                                                                                                                  |
 | M5        | STR→THAC0 ability row: melee weapons flagged `USESTRENGTH(_HIT)` (`Item.h:55/58`) add the wielder's `strmod`/`strmodex` TO_HIT row to the hit check, negated per `Actor.cpp:7213`; tables shared with thieving, `MaximumAbility` default fixed to 25; the finesse DEX row dug and proven dead on BG2 (`specs/stat-mods.md`)    | done                                                                                                                                                                  |
 | M5        | strmod DAMAGE column rides the dice: `WeaponDamageBonus` (`Actor.cpp:7675–7689`) gates on `USESTRENGTH                                                                                                                                                                                                                         | USESTRENGTH_DMG` (`Item.h:55/57`) — a different flag pair than the hit row — and ADDS the column-1 row (`sim/ability-bonuses.js`, `combat.js`) (`specs/stat-mods.md`) | done |
+| M5        | Immobile/sleep auto-hit: `PerformAttack`'s hit chain runs `Immobile() \| STATE_SLEEP` **before** the natural-1 limb — even a nat 1 lands on a sleeper; `Actor::Immobile` (`Actor.cpp:6662–6678`) reads HELD/CASTERHOLD/STATE_STILL (`combat.js` `immobileTarget`)                                                              | done                                                                                                                                                                  |
 | —         | Saves/loads, stores                                                                                                                                                                                                                                                                                                            | not started                                                                                                                                                           |
+
+Recent (auto-hit): the hit chain gained its first limb.
+`PerformAttack` (`Actor.cpp:7563–7574`) decides `success = critical` and
+otherwise tries `target->Immobile() || (IE_STATE_ID & STATE_SLEEP)` **before**
+the natural-1 miss — so even a nat 1 lands on a sleeping target, and the
+threshold limb never runs. `combat.js` `immobileTarget()` mirrors the
+`Immobile()` fields — effect stacks `IE_HELD` (58)/`IE_CASTERHOLD` (70),
+`STATE_STILL` = stunned|frozen|petrified (`ie_stats.h:132`) — plus the
+separate `STATE_SLEEP` bit; time-stop is the one limb the sim has no clock
+for. The whole demo disc boots mobile and awake (disc test asserts every
+slot/state zero), so the limb rides synthetic state tables: nat-1 swings
+(doubling as threshold misses) land on sleep/frozen/held/caster-held
+targets and still miss awake ones. `specs/stat-mods.md`, `decisions.md`
+2026-11-09.
 
 Recent (STR damage row): the other half of round 47's tables now reads. `Actor::WeaponDamageBonus` (`Actor.cpp:7675–7689`, applied as `damage +=` inside the `PerformAttack` roll at `:9669`) consults `GetStrengthBonus(1, IE_STR, IE_STREXTRA)` — the DAMAGE column of the same `strmod`/`strmodex` arrays — but under a **different header gate**: raw bits `0x01 | 0x04` (`USESTRENGTH` or EE's `USESTRENGTH_DMG`, `Item.h:55/57` → `Inventory.cpp:1527/1528`) where the hit row gates on `0x01 | 0x08`. Two masks kept deliberately apart: a `USESTRENGTH_HIT`-only weapon hits harder but not deeper. The bonus ADDS into the dice inside the min-1 floor (damage form — the negation law of `:7213` is per-consumer, not per-table), and the IWD2 150 %/50 % two-handed/off-hand branch (`:7679–7684`) is dead on BG2 like last round's finesse row. Disc pins: DAMAGE 18→+2, 19→+7, strmodex ex50→+1/ex100→+4 — asserted for all four flag combinations so no refactor may merge the gates. `specs/stat-mods.md`, `decisions.md` 2026-11-09.
 

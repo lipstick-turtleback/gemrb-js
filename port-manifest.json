@@ -308,6 +308,12 @@
 			"status": "done",
 			"tests": "packages/sim/test/combat.test.js (+1: DAMAGE row for flag 0/1/4/8 — 0x08 hit-gate-only gains no damage row, 0x04 alone feeds damage; 18/50 = +2+1), packages/sim/test/ability-bonuses-real-disc.test.js (+4 disc pins: strmod DAMAGE 18→2/19→7, strmodex DAMAGE ex50→1/ex100→4)",
 			"notes": "Gate kept as two separate masks (0x01|0x08 vs 0x01|0x04) so a refactor cannot merge them: the disc says which half-row the flag bought. Bonus ADDS (damage form) — the round-47 negation law is per-consumer. IWD2 two-handed/offhand multipliers unreachable on BG2, skipped like the finesse row."
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:7563–7574 (PerformAttack hit chain: success = critical; if (!critical) { Immobile() || STATE_SLEEP → true; roll==1 → false; else strict > }; :6662–6678 (Actor::Immobile — IE_CASTERHOLD || IE_HELD || STATE_ID & STATE_STILL || TimeStoppedFor); ie_stats.h:86 (STATE_SLEEP 0x1), :89/:93/:94 (STUNNED 0x8 / FROZEN 0x40 / PETRIFIED 0x80), :132 (STATE_STILL 0xc8), :280/:294 (IE_HELD 58 / IE_CASTERHOLD 70)",
+			"target": "packages/sim/src/combat.js (immobileTarget() + autoHit vetoing both miss limbs — auto-hit precedes natural-1; time-stop limb reads false: no sim clock stop); packages/sim/src/constants.js (STATE_SLEEP/STUNNED/FROZEN/PETRIFIED/STILL), stats.js (STAT.HELD 58 / STAT.CASTERHOLD 70), index.js (exports)",
+			"status": "done",
+			"tests": "packages/sim/test/combat.test.js (+1: nat-1 swings that are also threshold misses land on STATE_SLEEP/STATE_FROZEN/HELD/CASTERHOLD targets, awake targets still miss); packages/sim/test/area-boot-real-disc.test.js (AR0702 actors boot with HELD=CASTERHOLD=0 and no STATE_STILL|STATE_SLEEP bits)"
 		}
 	]
 }

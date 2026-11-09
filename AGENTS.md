@@ -191,7 +191,12 @@ thieving port); the finesse DEX branch was dug and proven dead on BG2
 (`specs/stat-mods.md`); and the same tables' DAMAGE column riding the
 damage dice — `WeaponDamageBonus` (`Actor.cpp:7675–7689`) gates on
 `WEAPON_USESTRENGTH|WEAPON_USESTRENGTH_DMG` (`Item.h:55/57`, raw bits
-0x01|0x04 — the hit row keeps 0x01|0x08) and ADDS the column-1 row
-(damage form, no negation) (`specs/stat-mods.md`).
+0x01|0x04 — the hit row keeps 0x01|0x08) and ADDS the column-1 row (damage form, no negation) (`specs/stat-mods.md`);
+and the auto-hit limb of the hit chain — `Immobile() || (IE_STATE_ID & STATE_SLEEP)`
+runs **before** the natural-1 limb (`Actor.cpp:7563–7574`), so even a nat 1 lands
+on a sleeper; `combat.js` `immobileTarget()` mirrors the `Actor::Immobile`
+fields (IE_HELD 58 / IE_CASTERHOLD 70 stacks, STATE_STILL =
+stunned|frozen|petrified, `ie_stats.h:132`) plus STATE_SLEEP — the sim's
+clock limb (TimeStoppedFor) is unmodelled (`specs/stat-mods.md`).
 Next in this vein: the remaining
 combat backlog (chunky-death, sleep-on-fists, op 56 poison resist).

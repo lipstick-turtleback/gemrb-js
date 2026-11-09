@@ -35,7 +35,14 @@ export const IF_NOINT = 0x8; // Scriptable.cpp:288 — non-interruptible action
 
 // State bits used by the scheduler (ie_stats.h); full STATE_* table comes
 // with the effects/actor port.
+export const STATE_SLEEP = 0x00000001; // ie_stats.h:86 — auto-hit by PerformAttack (Actor.cpp:7568)
+export const STATE_STUNNED = 0x00000008; // ie_stats.h:89
 export const STATE_HELPLESS = 0x00000020; // ie_stats.h:92 — no scripts while set
+export const STATE_FROZEN = 0x00000040; // ie_stats.h:93
+export const STATE_PETRIFIED = 0x00000080; // ie_stats.h:94
+/** Stunned|Frozen|Petrified — "not animated", Actor::Immobile consults it
+ * (ie_stats.h:132, Actor.cpp:6662–6678). */
+export const STATE_STILL = 0x000000c8;
 
 /** Feeble/helpless/sleep/stunned/dead/deactivated — cannot move (ie_stats.h:137). */
 export const STATE_CANTMOVE = 0x180fe9;

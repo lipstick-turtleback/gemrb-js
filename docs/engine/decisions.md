@@ -6,7 +6,26 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
-## 2026-11-09 — strmod DAMAGE row rides the dice; the gate is 0x01|0x04, not the hit gate
+## 2026-11-09 — Immobile/sleep auto-hit runs before the natural-1 limb
+
+Round 49. `Actor::PerformAttack` evaluates the roll as a precedence chain
+(`Actor.cpp:7563–7574`): `success = critical` first; inside `if (!critical)`
+the **first** limb is `target->Immobile() || (IE_STATE_ID & STATE_SLEEP)`,
+then `roll == 1 → false`, then the strict threshold. The order is the law:
+a natural 1 lands on a sleeping or held target — an auto-hit check bolted
+only onto the threshold miss would be a parity bug, so `combat.js`
+(`immobileTarget()`) vetoes **both** miss branches. `Actor::Immobile`
+(`:6662–6678`) reads the effect stacks `IE_HELD` (58) / `IE_CASTERHOLD`
+(70) plus `STATE_STILL` (stun|freeze|petrify, `ie_stats.h:132`); sleep is a
+separate state bit (`STATE_SLEEP` 0x1, `:86`) checked in the hit limb.
+Deviations: `Game::TimeStoppedFor` has no sim counterpart yet (the limb
+reads false), and the effect opcodes that fill the hold stacks are
+unported — the slots boot zero on the whole demo disc (asserted in
+`area-boot-real-disc.test.js`), with the limb itself proven by synthetic
+state tables in `combat.test.js`. Detail: `specs/stat-mods.md`
+"Immobile / sleep auto-hit".
+
+## 2026-11-09 — strmod DAMAGE row rides the dice; the gate is 0x01|0x04, not the hit gate; the gate is 0x01|0x04, not the hit gate
 
 Round 48. `Actor::WeaponDamageBonus` (`Actor.cpp:7675–7689`, applied as
 `damage +=` inside the `PerformAttack` damage roll at `:9669`) adds

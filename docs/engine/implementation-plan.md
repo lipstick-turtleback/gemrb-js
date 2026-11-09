@@ -476,6 +476,15 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 49): **Immobile/sleep auto-hit** — the hit chain is a
+precedence ladder (Actor.cpp:7563–7574): critical, then
+Immobile()/STATE_SLEEP auto-hit — which runs BEFORE the natural-1 limb, so
+even a nat 1 lands on a sleeper — then the strict threshold.
+combat.js `immobileTarget()` reads the Immobile fields (HELD 58 /
+CASTERHOLD 70 effect stacks, STATE_STILL = stun|freeze|petrify,
+ie_stats.h:132) plus STATE_SLEEP; time-stop unmodelled. New STATE_*
+exports + STAT.HELD/CASTERHOLD slots; disc asserts everyone boots mobile
+and awake. (specs/stat-mods.md)
 Landed (round 48): **strmod DAMAGE row** — round 47's tables gained their
 other melee consumer. `Actor::WeaponDamageBonus` (`Actor.cpp:7675–7689`,
 `damage +=` inside the `PerformAttack` roll at `:9669`) adds

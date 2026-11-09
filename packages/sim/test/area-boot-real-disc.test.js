@@ -178,7 +178,9 @@ test("bootArea seeds the CRE AC-mod words into the per-damage-type slots", {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
-	const { Game, bootArea, buildScriptRegistry, STAT } = await import("@grb/sim");
+	const { Game, bootArea, buildScriptRegistry, STAT, STATE_SLEEP, STATE_STILL } = await import(
+		"@grb/sim"
+	);
 
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -211,4 +213,17 @@ test("bootArea seeds the CRE AC-mod words into the per-damage-type slots", {
 	const ribald = map.actors.find((a) => a.creResRef === "RIBALD");
 	assert.ok(ribald, "RIBALD stands on the same street");
 	assert.equal(ribald.stats.getSignedStat(STAT.ACMISSILEMOD), 0);
+	// Nobody on the demo street is asleep, held, or still (the Immobile()/
+	// STATE_SLEEP limbs, Actor.cpp:6662–6678/7568) — CREs boot mobile and
+	// awake; the auto-hit limb itself is proven by synthetic state tables
+	// (combat.test.js). STATE_STILL|STATE_SLEEP = 0xc9.
+	for (const a of map.actors) {
+		assert.equal(a.stats.getStat(STAT.HELD), 0, `${a.creResRef} boots not held`);
+		assert.equal(a.stats.getStat(STAT.CASTERHOLD), 0, `${a.creResRef} boots not caster-held`);
+		assert.equal(
+			a.stats.stateGet(STATE_STILL | STATE_SLEEP),
+			0,
+			`${a.creResRef} boots mobile and awake`,
+		);
+	}
 });

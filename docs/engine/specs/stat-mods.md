@@ -429,6 +429,56 @@ natural-attack header) and BRELM/STEALGRD flags=3 (`USESTRENGTH|BREAKABLE`
 `Item.h:56` — only bit 1 qualifies) — all asserted in
 `ability-bonuses-real-disc.test.js`.
 
+## Immobile / sleep auto-hit (round 49)
+
+**Where.** `combat.js` `immobileTarget()`, consulted by the hit-check in
+`attackRoll` before both miss limbs (`Actor::PerformAttack`,
+`core/Scriptable/Actor.cpp:7563–7574`).
+
+**The chain.** Upstream evaluates `bool success = critical;` then, inside
+`if (!critical)`:
+
+```cpp
+if (target->Immobile() || (target->GetStat(IE_STATE_ID) & STATE_SLEEP)) {
+    // autohit against immobile enemies (true for stun, sleep, timestop at least)
+    success = true;
+} else if (roll == 1) {
+    success = false;
+} else {
+    success = (roll + rollMod) > (ReverseToHit ? tohit : defense);
+}
+```
+
+The law is the **order**: the auto-hit limb runs before the natural-1 limb,
+so even a nat 1 lands on a sleeping target — only a critical hit (which is
+already auto-success) outranks it. Our `natural` flag (d20 === 20 hits by
+skipping the threshold, d20 === 1 misses) stands in for both extremes, so
+`autoHit` must veto **both** miss branches; gating only the threshold limb
+would miss a sleeper on nat 1.
+
+**`Actor::Immobile()`** (`:6662–6678`): true when `IE_CASTERHOLD` (slot 70,
+`ie_stats.h:294`) or `IE_HELD` (slot 58, `:280`) is nonzero, or
+`IE_STATE_ID & STATE_STILL`, or `game->TimeStoppedFor(this)`. `STATE_STILL`
+is the shorthand `STUNNED|FROZEN|PETRIFIED` (`ie_stats.h:132` =
+0x8|0x40|0x80 = 0xc8). `STATE_SLEEP` (0x1, `:86`) is checked separately in
+the hit limb — stunned/frozen/petrified targets arrive via `Immobile()`,
+sleepers via the state bit; HELD/CASTERHOLD are effect stacks, not states.
+All three STAT slots read via `getStat`/`stateGet` (Modified values).
+
+**Not auto-hit (dug, confirmed absent):** nothing else in the chain bypasses
+the threshold on BG2 — EE's `EXTSTATE_EYE_SWORD` hit-cancel (`:7577–7582`)
+and IWD2's concealment/`IE_ETHEREALNESS` reroll limbs (`:7511–7523`) are
+outside BG2's data space and unported. `MC_LARGE_CREATURE` swaps the d20
+for an AltDice roll (`:7551–7556`, "another bizarre 2E feature that's
+unused, but working") — also unported; our natural is always a d20.
+
+Disc ground truth: no demo CRE boots with a nonzero HELD/CASTERHOLD or any
+STATE_STILL/SLEEP bit (`area-boot-real-disc.test.js` — actors boot mobile
+and awake), so auto-hits are proven by synthetic state tables in
+`combat.test.js`: a nat-1 swing (threshold also failing) lands on
+STATE_SLEEP, STATE_FROZEN (STILL subset), HELD and CASTERHOLD targets, and
+still misses an awake one.
+
 ## Deviations summary (this round)
 
 1. Haste↔Slow mutual removal by **opcode**, not by the other spell's ResRef

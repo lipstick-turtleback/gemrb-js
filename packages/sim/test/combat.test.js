@@ -15,6 +15,8 @@ import {
 	MOD_TYPE,
 	Scriptable,
 	STAT,
+	STATE_FROZEN,
+	STATE_SLEEP,
 	StatTable,
 } from "../src/index.js";
 
@@ -437,4 +439,47 @@ test("the strmod DAMAGE row rides the dice only for USESTRENGTH(_DMG) weapons (W
 		target: liveTarget(100, 10),
 	});
 	assert.equal(hit18?.damage, 4, "d4 1 + 2 + 1");
+});
+
+// Immobile/STATE_SLEEP auto-hit (Actor.cpp:7566–7572): the FIRST limb of the
+// hit evaluation — `if (!critical) { if (Immobile() || STATE_SLEEP) success
+// = true; else if (roll == 1) false; else threshold }` — so it precedes even
+// the natural-1 limb. Actor::Immobile (:6662–6678) reads IE_HELD (58),
+// IE_CASTERHOLD (70), STATE_STILL (stun|freeze|petrify, ie_stats.h:132) and
+// the game clock; time-stop is unmodelled in the sim.
+test("immobile and sleeping targets are auto-hit — even on a natural 1 (Actor.cpp:7568, Immobile :6662–6678)", () => {
+	const withStats = (arg) => {
+		const t = new Scriptable({});
+		t.hp = 100;
+		t.stats = new StatTable();
+		t.stats.setBase(STAT.AC, 10);
+		if (arg === "held") t.stats.seedBase(STAT.HELD, 1);
+		if (arg === "casterhold") t.stats.seedBase(STAT.CASTERHOLD, 1);
+		else if (typeof arg === "number") t.stats.stateSet(arg);
+		return t;
+	};
+	// thac0 15 vs AC 10: threshold 15. d20 = 1 (0.0) fails BOTH the
+	// nat-1 limb and the threshold (1 + 10 ≤ 15) — the only way it lands
+	// is the auto-hit limb. Blade unflagged, damage die 0.0 → d4 = 1.
+	const swing = (target, ...values) =>
+		attackRoll({
+			game: { rng: rngFrom(...values) },
+			attacker: { thac0: 15, numAttacks: 1, weapon: blade(0) },
+			target,
+		});
+	assert.equal(swing(withStats(), 0.0, 0.0), null, "awake: nat 1 misses");
+	assert.equal(swing(withStats(), 0.05, 0.0), null, "awake: d20 2 misses threshold (12 ≤ 15)");
+	assert.equal(swing(withStats(STATE_SLEEP), 0.0, 0.0)?.damage, 1, "sleeping: nat 1 lands");
+	assert.ok(swing(withStats(STATE_SLEEP), 0.05, 0.0), "sleeping: d20 2 lands too");
+	assert.equal(
+		swing(withStats(STATE_FROZEN), 0.0, 0.0)?.damage,
+		1,
+		"frozen (STATE_STILL subset): nat 1 lands",
+	);
+	assert.equal(swing(withStats("held"), 0.0, 0.0)?.damage, 1, "IE_HELD stack auto-hits");
+	assert.equal(
+		swing(withStats("casterhold"), 0.0, 0.0)?.damage,
+		1,
+		"IE_CASTERHOLD stack auto-hits",
+	);
 });

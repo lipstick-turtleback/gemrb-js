@@ -103,6 +103,8 @@ export const STAT = Object.freeze({
 	CON: 41,
 	CHR: 42,
 	IMPROVEDHASTE: 155, // :421 (haste flavor rank, signed: -2/-1/0/1)
+	HELD: 58, // IE_HELD, ie_stats.h:280 — hold-effect stack, Actor::Immobile reads it
+	CASTERHOLD: 70, // IE_CASTERHOLD, :294 — caster-hold stack, same reader
 	STATE_ID: 206, // IE_STATE_ID, ie_stats.h:503
 	EXTSTATE_ID: 207, // :504
 	MOVEMENTRATE: 251, // :557
