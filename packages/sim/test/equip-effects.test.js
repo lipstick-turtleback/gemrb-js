@@ -13,10 +13,14 @@ import test from "node:test";
 import {
 	applyEquipEffects,
 	attackRoll,
+	CON_HP_REGEN_COLUMN,
+	ensureFxqueue,
 	FX_DURATION,
 	ITEM_CASTERLEVEL,
 	OPCODE_AC,
+	OPCODE_HASTE,
 	OPCODE_REGENERATION,
+	OPCODE_SLOW,
 	RPD_MODE,
 	refreshActorEffects,
 	removeEquipEffects,
@@ -261,7 +265,7 @@ test("op 0 damage-type bits 1/2/4/8 feed the per-type AC modifier stats (FXOpcod
 	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), 0);
 });
 
-test("op 98 RPD_SECONDS heals one HP per interval, never on first apply (FXOpcodes.cpp:3492–3535)", () => {
+test("op 98 RPD_SECONDS heals p3||1 per interval, never on first apply (FXOpcodes.cpp:3492–3535)", () => {
 	const owner = makeActor({ hp: 5, hpMax: 10 });
 	const game = gameAt(100);
 	// vampreg's record: p1=2 s, p2=RPD_SECONDS — interval 2×15 = 30 ticks.
@@ -274,20 +278,24 @@ test("op 98 RPD_SECONDS heals one HP per interval, never on first apply (FXOpcod
 	});
 	assert.equal(owner.hp, 5, "first apply only sets the clock — no cheat heal (:3529–3532)");
 	for (const t of [110, 120, 129]) equipPass(owner, t);
-	assert.equal(owner.hp, 5, "healing only lands at the interval (:3494–3496)");
-	equipPass(owner, 130); // first heal exactly at nextHeal
+	assert.equal(owner.hp, 5, "healing only lands past the interval clock (:3492–3496)");
+	// Upstream's guard is `nextHeal >= gameTime`, so the first heal lands one
+	// tick AFTER the set clock (130+1), not on the dot.
+	equipPass(owner, 130);
+	assert.equal(owner.hp, 5, "still at the boundary — upstream heals strictly after it");
+	equipPass(owner, 131); // first heal, one tick past nextHeal = 130
 	assert.equal(owner.hp, 6);
-	equipPass(owner, 159); // :3507 one call per interval — still inside [130,160)
-	assert.equal(owner.hp, 6);
-	equipPass(owner, 160); // second heal, one interval after the first
+	equipPass(owner, 161); // :3507 resync from now: nextHeal 131+30 = 161
+	assert.equal(owner.hp, 6, "boundary again — no double heal");
+	equipPass(owner, 162); // second heal, one interval after the first
 	assert.equal(owner.hp, 7);
 	// Clamped to the endurance ceiling like the upstream HP base clamps.
 	owner.hp = 10;
-	equipPass(owner, 190);
+	equipPass(owner, 193);
 	assert.equal(owner.hp, 10);
 	// Dead actors are not healed (deviation: upstream strips effects at death).
 	owner.hp = 0;
-	equipPass(owner, 220);
+	equipPass(owner, 224);
 	assert.equal(owner.hp, 0);
 	// Unequipping stops the regen for good.
 	assert.equal(removeEquipEffects({ owner, slot: 16 }), true);
@@ -296,17 +304,198 @@ test("op 98 RPD_SECONDS heals one HP per interval, never on first apply (FXOpcod
 	assert.equal(owner.hp, 0);
 });
 
-test("op 98 non-seconds modes decline with NOT_APPLIED, keeping the record (deviation: RPD_* subset)", () => {
+test("op 98 RPD_POINTS heals Parameter1 HP every second (:3511–3513)", () => {
+	const owner = makeActor({ hp: 5, hpMax: 20 });
+	applyEquipEffects({
+		owner,
+		effects: [eq({ opcode: OPCODE_REGENERATION, parameter1: 3, parameter2: RPD_MODE.POINTS })],
+		resref: "POINTS",
+		slot: 16,
+		game: gameAt(100),
+	});
+	assert.equal(owner.hp, 5); // first apply: clock only (nextHeal = 115)
+	equipPass(owner, 115);
+	assert.equal(owner.hp, 5, "boundary tick — heals strictly after nextHeal");
+	equipPass(owner, 116); // +3
+	assert.equal(owner.hp, 8);
+	equipPass(owner, 132); // resync: 116+15 = 131; 132 heals again
+	assert.equal(owner.hp, 11);
+});
+
+test("op 98 RPD_PERCENT converts to points on first apply (:958–966), then heals them per second", () => {
+	const owner = makeActor({ hp: 10, hpMax: 40 });
+	const game = gameAt(100);
+	applyEquipEffects({
+		owner,
+		effects: [
+			eq({
+				opcode: OPCODE_REGENERATION,
+				parameter1: 25, // 25 % of maxHP = 10 HP
+				parameter2: RPD_MODE.PERCENT,
+				timingMode: FX_DURATION.INSTANT_LIMITED, // → ABSOLUTE, duration in seconds
+				duration: 5, // 5 s → absolute 100+75 = 175 ticks
+			}),
+		],
+		resref: "PERCENT",
+		slot: 16,
+		game,
+	});
+	const fx = owner.fxqueue.effects[0];
+	assert.equal(owner.hp, 10, "first apply converts and sets the clock, no heal");
+	// points = trunc(40×25/100) = 10; seconds = trunc((175−100)/15) = 5 → 2/s
+	assert.equal(
+		fx._regenPoints,
+		2,
+		"the conversion keeps its points on the record (_regenPoints deviation)",
+	);
+	equipPass(owner, 115);
+	assert.equal(owner.hp, 10, "boundary — 100+15 = 115 is the clock");
+	equipPass(owner, 116); // +2
+	assert.equal(owner.hp, 12);
+});
+
+test("op 98 ROUNDS/TURNS scale Parameter1 by gametime seconds (:3501–3508)", () => {
+	const owner = makeActor({ hp: 5, hpMax: 20 });
+	applyEquipEffects({
+		owner,
+		effects: [
+			eq({
+				opcode: OPCODE_REGENERATION,
+				parameter1: 1,
+				parameter2: RPD_MODE.ROUNDS,
+				parameter3: 3,
+			}),
+		],
+		resref: "ROUNDS",
+		slot: 16,
+		game: gameAt(100),
+	});
+	assert.equal(owner.hp, 5);
+	equipPass(owner, 190); // interval = roundSec 6 × tps 15 = 90 → clock 190
+	assert.equal(owner.hp, 5, "boundary — no heal at the clock");
+	equipPass(owner, 191); // +3 (Parameter3, not the hardcoded 1)
+	assert.equal(owner.hp, 8);
+	// TURNS multiplies by rounds_per_turn 10 on top (:3502).
+	const owner2 = makeActor({ hp: 5, hpMax: 20 });
+	applyEquipEffects({
+		owner: owner2,
+		effects: [
+			eq({ opcode: OPCODE_REGENERATION, parameter1: 1, parameter2: RPD_MODE.TURNS, parameter3: 2 }),
+		],
+		resref: "TURNS",
+		slot: 16,
+		game: gameAt(100),
+	});
+	equipPass(owner2, 999);
+	assert.equal(owner2.hp, 5, "600 ticks of roundSec — not yet");
+	equipPass(owner2, 1000); // clock 100+60×15 = 1000
+	assert.equal(owner2.hp, 5);
+	equipPass(owner2, 1001); // +2
+	assert.equal(owner2.hp, 7);
+});
+
+test("op 98 unknown mode heals Parameter3||1 per second (default branch :3514–3516)", () => {
+	const owner = makeActor({ hp: 5, hpMax: 20 });
+	applyEquipEffects({
+		owner,
+		effects: [eq({ opcode: OPCODE_REGENERATION, parameter1: 1, parameter2: 0, parameter3: 4 })],
+		resref: "DEFAULT",
+		slot: 16,
+		game: gameAt(100),
+	});
+	equipPass(owner, 115);
+	assert.equal(owner.hp, 5);
+	equipPass(owner, 116); // 1 s interval, Parameter3 damage
+	assert.equal(owner.hp, 9);
+});
+
+test("op 98 Parameter4 scales the cadence; haste halves and slow doubles the timeStep (:3484–3486 + Actor.cpp:11699–11709)", () => {
+	// p4 = 2: base cadence 2×15×2 = 60 ticks (p1 still counts intervals).
 	const owner = makeActor({ hp: 5, hpMax: 10 });
 	applyEquipEffects({
 		owner,
-		effects: [eq({ opcode: OPCODE_REGENERATION, parameter1: 10, parameter2: RPD_MODE.PERCENT })],
-		resref: "RINGX",
+		effects: [
+			eq({
+				opcode: OPCODE_REGENERATION,
+				parameter1: 2,
+				parameter2: RPD_MODE.SECONDS,
+				parameter4: 2,
+			}),
+		],
+		resref: "P4",
 		slot: 16,
-		game: gameAt(0),
+		game: gameAt(100),
 	});
+	equipPass(owner, 160); // clock 100+60 = 160
 	assert.equal(owner.hp, 5);
-	assert.equal(owner.fxqueue.effects.length, 1, "a declined record keeps its timing");
+	equipPass(owner, 161);
+	assert.equal(owner.hp, 6);
+
+	// Haste (Parameter1 0/1 — the GetAdjustedTime quirk) halves the base step:
+	// trunc(15/2) = 7 → interval 2×7 = 14 → clock 114, heal 115. The haste
+	// record rides the queue before the first apply so the clock is set short
+	// (upstream computes the first clock with the queue already holding haste).
+	const hasted = makeActor({ hp: 5, hpMax: 10 });
+	ensureFxqueue(hasted); // host bootstrap — the map tick owns this seam
+	hasted.fxqueue.addEffect(
+		eq({ opcode: OPCODE_HASTE, parameter2: 2, timingMode: FX_DURATION.INSTANT_PERMANENT }),
+		false,
+	);
+	applyEquipEffects({
+		owner: hasted,
+		effects: [eq({ opcode: OPCODE_REGENERATION, parameter1: 2, parameter2: RPD_MODE.SECONDS })],
+		resref: "HASTE",
+		slot: 16,
+		game: gameAt(100),
+	});
+	equipPass(hasted, 114);
+	assert.equal(hasted.hp, 5, "boundary of the haste-shortened clock");
+	equipPass(hasted, 115);
+	assert.equal(hasted.hp, 6);
+
+	// Slow doubles the base step: 30 → interval 60 → clock 160, heal 161.
+	const slowed = makeActor({ hp: 5, hpMax: 10 });
+	ensureFxqueue(slowed);
+	slowed.fxqueue.addEffect(
+		eq({ opcode: OPCODE_SLOW, parameter2: 2, timingMode: FX_DURATION.INSTANT_PERMANENT }),
+		false,
+	);
+	applyEquipEffects({
+		owner: slowed,
+		effects: [eq({ opcode: OPCODE_REGENERATION, parameter1: 2, parameter2: RPD_MODE.SECONDS })],
+		resref: "SLOW",
+		slot: 16,
+		game: gameAt(100),
+	});
+	equipPass(slowed, 160);
+	assert.equal(slowed.hp, 5);
+	equipPass(slowed, 161);
+	assert.equal(slowed.hp, 6);
+});
+
+test("CON regen ticks +1 HP every hpconbon seconds on the GameTime modulo (Actor.cpp:3117–3125)", () => {
+	const actor = makeActor({ hp: 5, hpMax: 10 });
+	actor.stats.setBase(STAT.CON, 16);
+	// Synthetic conmod table — the BG2 demo extraction ships no hpconbon.2da
+	// (the banter precedent), so this is disc-silent and proven here. Flattened
+	// readAbilityTable shape: column 3 (CON_HP_REGEN_COLUMN) × 26 rows.
+	const conmod = new Array(5 * 26).fill(0);
+	conmod[CON_HP_REGEN_COLUMN * 26 + 16] = 2; // 2 seconds → 30-tick rate
+	refreshActorEffects(actor, { ...gameAt(15), hpConMod: conmod }); // 15 % 30 ≠ 0
+	assert.equal(actor.hp, 5);
+	refreshActorEffects(actor, { ...gameAt(30), hpConMod: conmod }); // 30 % 30 === 0
+	assert.equal(actor.hp, 6);
+	refreshActorEffects(actor, { ...gameAt(45), hpConMod: conmod });
+	assert.equal(actor.hp, 6);
+	refreshActorEffects(actor, { ...gameAt(60), hpConMod: conmod });
+	assert.equal(actor.hp, 7);
+	// Full endurance and death stay out of the tick's reach (deviation).
+	actor.hp = 10;
+	refreshActorEffects(actor, { ...gameAt(90), hpConMod: conmod });
+	assert.equal(actor.hp, 10);
+	actor.hp = 0;
+	refreshActorEffects(actor, { ...gameAt(120), hpConMod: conmod });
+	assert.equal(actor.hp, 0);
 });
 
 test("combat reads the recomputed AC line, not the legacy field (CombatInfo.cpp:88–94)", () => {

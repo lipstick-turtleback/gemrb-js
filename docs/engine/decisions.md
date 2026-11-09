@@ -6,6 +6,60 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Regeneration: all RPD modes, GetAdjustedTime, and the CON limb (round 52)
+
+Round 51 closed haste APR; its sibling in the same upstream file,
+`fx_set_regenerating_state` (`FXOpcodes.cpp:3478–3535`), had only RPD_SECONDS
+ported. Round 52 completes it and corrects three numbering traps found on the
+way. (1) **RPD_SECONDS is 3, not 0**: IESDP's per-mode table numbers "per
+second" 0, but GemRB's enum (`opcode_params.h:17–26`) is SECONDS 3 and the
+disc records — `VAMPREG.ITM` p2=3 — follow GemRB, so `RPD_MODE` matches the
+engine, not IESDP. (2) **The old guard was an off-by-one in our favor**:
+upstream returns APPLIED when `Parameter5 >= gameTime` (`:3492–3496`), so the
+first heal lands one tick _after_ the set clock and each resync drifts +1
+per heal; the sim had healed exactly at the clock. Ported strict — the
+real-disc vampreg test re-times to 1030 silent / 1031 heal. (3) **Parameter5
+does not exist in classic records**: the 48-byte effect has no Parameter5
+(that's an EE extension), so upstream's clock actually rides an `Effect`
+member; our `fx._nextHeal` stands for both, and PERCENT's converted points
+ride `fx._regenPoints` instead of upstream's `fx->Parameter1` writeback
+(`:964`) — parsed item records are never mutated.
+
+Modes: SECONDS heals `p3||1` per `p1` s; ROUNDS/TURNS scale `p1` by
+`round_sec 6` / `rounds_per_turn 10` (`Interface.cpp:903–906`) and heal
+`p3||1`; POINTS heals `p1` per second; PERCENT converts to points on first
+apply (`HandlePercentageDamage :958–966`, two integer divisions — short
+durations can floor to 0/s) then heals them per second; unknown modes take
+`p3||1`/s (`:3514–3516`). The EE branch rewriting the ROUNDS line
+(`:3520–3526`) is **dead data on BG2**: gated on `HasFeature
+(ENHANCED_EFFECTS)` and bg2ee ships `EnhancedEffects = 0` (only iwd2 ships
+
+1. — upstream's "different in iwd2 only?" comment verified against
+   `data/unhardcoded/bg2ee.js:1252`.
+
+The cadence base `p4||1` seconds passes through `Actor::GetAdjustedTime`
+(`Actor.cpp:11699–11709`): haste halves (integer division), slow doubles —
+ported with the upstream quirk: the scan matches `State:Hasted` records by
+**Parameter1** ∈ {0,1} (`:11703`) although haste's mode lives in
+Parameter2 (`FXOpcodes.cpp:1567`), so a speed-only haste with P1 ∈ {0,1}
+still halves the step. `adjustedTimeStep` mirrors the quirk exactly rather
+than "fixing" it.
+
+The CON limb (`Actor.cpp:3117–3125`) is **not rest-only** — it ticks +1 HP
+on `GameTime % (hpconbon col3 × tps) == 0` inside the InitStats pass of
+every `RefreshEffects` (`GetConHealAmount :3158–3169`; column 3 is "regen
+hp" per Interface.cpp:4006's column comment, `GetConstitutionBonus
+:3996–4011`). The sim lands `applyConRegen` in the map-tick bracket
+(`map.js refreshActorEffects`, before the haste APR tail — same order as
+upstream's pass). `hpconbon.2da` is **absent from the BG2 demo
+extraction** — the loader misses silently and the behavior is proven by a
+synthetic table (the banter precedent), while upstream would fail the
+game-type load (Interface.cpp:112–114). The rest fast-forward consumer
+(`Game.cpp:1457–1471`) has no sim rest loop — backlog. Two nearby finds
+were dropped as dead: the poison regen twin (`:1954–1990`, same RPD modes,
+CountEffects dedupe) goes to the poison suite; EE `RPD_*` poison enums
+6/7/8 (SNAKE/7/ENVENOM) need no handler.
+
 ## 2026-11-09 — Haste APR: the bonus lands in the slot, at the pass tail, unclamped (round 51)
 
 Round 16's `fx_set_hasted_state` promised an APR bonus and declared it

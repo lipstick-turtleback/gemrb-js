@@ -476,6 +476,25 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 52): **regeneration completed — all RPD modes + GetAdjustedTime +
+the CON limb** — `fxRegeneration` now carries the whole
+`FXOpcodes.cpp:3478–3535` switch: SECONDS (`p1`-s interval, `p3||1` HP),
+POINTS (`p1` HP/s), PERCENT (self-converts to `maxHP×p1/100` spread over its
+duration on first apply — integer division, `:958–966`), ROUNDS/TURNS (`p1 ×
+round_sec 6` / `× rounds_per_turn 10` = 60 s, Interface.cpp:903–906) and the
+`p3||1`/s default. GemRB's enum is law (SECONDS = 3, not IESDP's 0) and the
+EE ROUNDS rewrite is dead BG2 data (`EnhancedEffects = 0`). The clock obeys
+upstream's strict `Parameter5 >= gameTime` guard — first heal one tick past
+the set clock, +1 drift per heal (the real-disc vampreg test re-times to
+1030-silent/1031-heal) — and the `p4||1`-s cadence base passes through
+`adjustedTimeStep` (GetAdjustedTime `Actor.cpp:11699–11709`: haste ÷2
+truncated, slow ×2 — the haste-matches-on-_Parameter1_ quirk ported as-is).
+`map.js` also gained `applyConRegen` before the haste APR tail: the
+`Actor.cpp:3117–3125` InitStats limb — +1 HP on `GameTime % (hpconbon col3 ×
+tps) == 0`, not rest-only; hpconbon.2da is absent from the demo so the
+lazy loader (`ability-bonuses.js` `ensureHpConMod`) misses silently and the
+limb is synthetic-table proven. Tests: +5 net (mode matrix, haste/slow
+cadence, CON tick), one obsolete NOT_APPLIED test retired.
 Landed (round 51): **haste APR consumed at the recompute-pass tail** —
 `map.js` `refreshActorEffects` is now the single per-actor recompute
 bracket (reset → refresh → endPass, then the `Actor::RefreshEffects` tail

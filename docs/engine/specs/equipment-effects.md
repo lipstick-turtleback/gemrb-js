@@ -191,21 +191,71 @@ Cure:Sleep records modify AC.
 
 ## 6. Opcode 98 — regeneration (fx_set_regenerating_state)
 
-`FXOpcodes.cpp:3477–3535`, `RPD_*` in `opcode_params.h:21–29` (PERCENT 1,
-POINTS 2, SECONDS 3, ROUNDS 4, TURNS 5). `parameter2` selects the mode and
-`parameter1`'s meaning depends on it. Only **RPD_SECONDS** is ported: there
-`parameter1` is the **interval in seconds** between heals (`p1 || 1`, floored
-at 1 → `interval × TPS` ticks) and each heal is **+1 HP**, clamped at max HP.
-The **first** apply only sets the clock (`:3529–3533`), so a freshly equipped
-ring starts regenerating one full interval later — anti-cheat against
-repeatedly toggling the item. Below 0 HP nothing heals; the record never
-resurrects.
+`FXOpcodes.cpp:3478–3535`; `RPD_*` enum in `opcode_params.h:17–26` —
+PERCENT 1, POINTS 2, **SECONDS 3** (IESDP tables number "per second" 0;
+GemRB's enum is the law for our records), ROUNDS 4, TURNS 5 (6/7/8 belong
+to the poison twin — `FXOpcodes.cpp:1954–1990`). `parameter2` selects the
+mode and `parameter1`'s meaning follows it. **All five modes are ported.**
+The cadence base is `parameter4 || 1` seconds scaled by
+`Actor::GetAdjustedTime` (`Actor.cpp:11699–11709`): **halved** under haste
+(integer division `:11704`), **doubled** under slow (`:11706`) — with the
+upstream quirk kept: the haste scan matches `State:Hasted` records by
+_Parameter1_ ∈ {0, 1} (`:11703`, `HasEffectWithParam` compares P1), while
+the haste _mode_ lives in Parameter2 (`FXOpcodes.cpp:1567`), so a mode-2
+haste with P1 ∈ {0, 1} still speeds the metabolism.
+
+- **SECONDS** (`:3505–3508`): heals `parameter3 || 1` HP every
+  `parameter1` seconds.
+- **ROUNDS/TURNS** (`:3501–3504` fallthrough, ported closed-form): the
+  interval is `p1 × round_sec 6 s` / `p1 × round_sec × rounds_per_turn 10
+  = 60 s` (Interface.cpp:903–906), damage `p3 || 1`. The EE branch that
+  rewrites the ROUNDS line (damage → p1, interval pinned to one round,
+  `:3520–3526`) is **dead data on BG2**: its gate is
+  `HasFeature(ENHANCED_EFFECTS)` and bg2ee ships `EnhancedEffects = 0`
+  (only iwd2 ships 1) — upstream's own "different in iwd2 only?" comment
+  checks out.
+- **POINTS** (`:3511–3513`): heals `parameter1` HP **every second**.
+- **PERCENT** (`:958–966`): on first apply converts itself into POINTS —
+  `maxHP × p1 / 100` points spread over the record's (remaining) duration,
+  two integer divisions so a short duration can floor it to 0 HP/s — then
+  heals that fixed amount every second.
+- **default** unknown mode (`:3514–3516`): `p3 || 1` every second.
+
+The heal clock ticks on `refresh()` passes; upstream's guard is
+`Parameter5 >= gameTime` (`:3492–3496`), so the **first heal lands one
+tick after the set clock and every resync drifts +1** — upstream behavior,
+ported as drift, not rounding. The first apply only sets the clock
+(`:3529–3533` "cannot be used for cheat heals"). Below 0 HP nothing
+heals and the record never resurrects (deviation: upstream strips the
+effect at death instead; the sim's clamp is the observable equivalent).
 
 `VAMPREG.ITM` carries op 98 p1=2 p2=3 = **1 HP every 2 s** — the demo item
-the host shows the effect with. The heal clock lives on the record as
-`fx._nextHeal` (deviation: upstream keeps it in an `Effect` member; ours
-rides the queue so removal takes the state with it). POINTS/PERCENT/ROUNDS/
-TURNS are logged once and left inert.
+the host shows the effect with; every other mode is proven by synthetic
+records (the disc carries no other regen user). The heal clock rides the
+record as `fx._nextHeal` and the PERCENT points as `fx._regenPoints`
+(deviation: upstream keeps the clock in `fx->Parameter5`, an EE record
+extension the classic 48-byte record lacks, and writes the converted
+points back into `fx->Parameter1` — we never mutate parsed item records).
+`target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
+the portrait icon (`:3535`) are unported: no spawn timers, no icons.
+
+### Constitution regen (`Actor::InitStatsOnLoad`, `Actor.cpp:3117–3125`)
+
+Separate from the opcode: while the rate table has a value, +1 HP every
+`hpconbon.2da` column-3 seconds ("normal, warrior, minimum, **regen hp**,
+regen fatigue" — the column comment Interface.cpp:4006 serves for
+`Interface::GetConstitutionBonus` :3996–4011), the rate being
+`seconds × defaultTicksPerSec` (`GetConHealAmount :3158–3169`). It fires
+on `GameTime % rate == 0` **inside the InitStats pass of every
+RefreshEffects** — not rest-only. The sim mirrors it with `applyConRegen`
+in the map-tick bracket (`map.js refreshActorEffects`, before the haste
+APR tail). `hpconbon.2da` is **absent from the BG2 demo extraction**, so
+this is disc-silent and synthetic-table proven (the banter precedent); the
+loader misses silently (upstream fails the game-type load,
+Interface.cpp:112–114). The rest fast-forward consumer (`Game.cpp:1457–1471`
+— regen effects heal-to-full, CON regen heals add-per-hour) is unported:
+no rest loop in the sim. The PST TNO branch (`:3161–3162`) is dead data on
+BG2.
 
 ## 7. Not ported, and how the port says so
 

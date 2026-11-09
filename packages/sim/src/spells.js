@@ -51,6 +51,7 @@ import {
 	spellNumberToResRef,
 	spellResRefToNumber,
 } from "@grb/core";
+import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
 import { die } from "./combat.js";
 import { describeActor } from "./debug-label.js";
 import { ensureDmgInfo } from "./dmginfo.js";
@@ -116,8 +117,9 @@ export const OPCODE_DAMAGE = 12;
  * is equipping blocks (armor, rings) and protection spells. */
 export const OPCODE_AC = 0;
 
-/** Regeneration #98 (IESDP; GemRB fx_set_regenerating_state,
- * FXOpcodes.cpp:3477) — equipping-block payload of the demo disc's vampreg. */
+/** Regeneration 0x62 (`unhardcoded/bg2/effects.ids:100`, registered as
+ * "State:Regenerating" = GemRB fx_set_regenerating_state, FXOpcodes.cpp:740/3477)
+ * — equipping-block payload of the demo disc's vampreg (RPD_SECONDS). */
 export const OPCODE_REGENERATION = 98;
 
 /** ToHitModifier #54 (`//0x36`; `unhardcoded/bg2/effects.ids:56`,
@@ -166,8 +168,14 @@ export const RESISTANCE_OPCODES = Object.freeze({
 	89: STAT.RESISTMISSILE,
 });
 
-/** RPD_* interval modes for opcode 98's Parameter2 (includes/opcode_params.h:21–29;
- * RPD_ROUNDS/TURNSTABLE only appear on poison/disease opcodes upstream). */
+/** RPD_* interval modes for opcode 98's Parameter2 — GemRB's own numbering
+ * (includes/opcode_params.h:17–22; IESDP's bg2tob #98 "Type" list numbers
+ * differently). All five modes live in fx_set_regenerating_state
+ * (FXOpcodes.cpp:3501–3519) and the State:Poisoned damage-over-time twin
+ * (FXOpcodes.cpp:1954–1990). NOTE the upstream oddity: GetAdjustedTime
+ * scales the cadence by haste *Parameter1* (Actor.cpp:11703) while
+ * fx_set_hasted_state reads the haste mode from Parameter2
+ * (FXOpcodes.cpp:1567) — ported verbatim, quirks included. */
 export const RPD_MODE = Object.freeze({
 	PERCENT: 1,
 	POINTS: 2,
@@ -505,46 +513,158 @@ function fxAcVsDamageType(fx, _caster, target) {
 	return FX_RESULT.PERMANENT; // :1035
 }
 
+/** BG2 gametime.2da: TURN_SECONDS/ROUND_SECONDS = 60/6 → 10 rounds per
+ * turn (Interface.cpp:903–906, `Time.rounds_per_turn = turn_sec / round_sec`). */
+export const ROUNDS_PER_TURN = 10;
+
 /**
- * Regeneration #98 (IESDP) = GemRB fx_set_regenerating_state
- * (FXOpcodes.cpp:3477–3535): heals on an interval while the effect lives —
+ * Actor::GetAdjustedTime port (Actor.cpp:11699–11709): metabolism cadence
+ * is halved by haste (integer division :11704) and doubled by slow (:11706).
+ * Upstream scans the effect queue for `State:Hasted` records whose
+ * *Parameter1* is 0 or 1 (HasEffectWithParam compares P1 — :11703), while
+ * fx_set_hasted_state picks the haste mode from Parameter2
+ * (FXOpcodes.cpp:1567–1580): a mode-2 haste with P1∈{0,1} speeds the
+ * metabolism upstream too — quirk kept. Our name-ref-queue lookup stands-in
+ * is the same-queue opcode scan (OPCODE_HASTE/HASTE2 alias one handler,
+ * FXOpcodes.cpp:725–726; OPCODE_SLOW is the "State:Slowed" handler
+ * fx_set_slowed_state :2246).
+ * Deviation: the sim's equip-effect path is separate from the fxqueue
+ * records this scan sees — GemRB sees every live effect there.
+ */
+function adjustedTimeStep(target, time) {
+	const effects = target.fxqueue?.effects ?? [];
+	for (const fx of effects) {
+		if (
+			(fx.opcode === OPCODE_HASTE || fx.opcode === OPCODE_HASTE2) &&
+			(fx.parameter1 === 0 || fx.parameter1 === 1)
+		) {
+			return Math.trunc(time / 2); // :11704
+		}
+	}
+	for (const fx of effects) {
+		if (fx.opcode === OPCODE_SLOW) return time * 2; // :11705
+	}
+	return time;
+}
+
+/**
+ * Regeneration 0x62 = GemRB fx_set_regenerating_state
+ * (FXOpcodes.cpp:3478–3535): heals on an interval while the effect lives —
  * the vampreg ring on the demo disc is its only disc-carried user (RPD_SECONDS,
- * p1=2 s). Deviations:
- * - GemRB keeps the next-heal clock in fx->Parameter5, an EE record
- *   extension; classic 48-byte records have no slot for it, so the clock
- *   lives in `_nextHeal` on the queue record — identical semantics,
- *   including the same-tick guard (:3492–3496) and the "no heal on the
- *   first application, so it cannot be used for cheat heals" rule (:3529–3532).
- * - The healing amount is Parameter3 in upstream; that field does not exist
- *   in the classic record (reads 0 → heals 1, the `? : 1` fallback :3508).
- * - GetAdjustedTime speed scaling (:3486) and HandlePercentageDamage /
- *   portrait icons (RPD_PERCENT, :1968–1990) are not ported; non-seconds
- *   modes decline via logOnce.
+ * p1=2 s). All five RPD modes ported (see RPD_MODE for the numbering law):
+ * - SECONDS: p3 HP (or 1, :3508) every p1 seconds (:3505–3508);
+ * - ROUNDS/TURNS: upstream's fallthrough (:3501–3504) multiplies p1 by
+ *   rounds_per_turn then round_sec — ported closed-form; heals p3||1 every
+ *   p1×60 s / p1×6 s;
+ * - POINTS: p1 HP every second (:3511–3513);
+ * - PERCENT: first apply converts it to POINTS — maxHP×p1/100 spread over
+ *   the duration (:958–966), then that fixed amount every second;
+ * - default (unknown p2): p3||1 every second (:3514–3516).
+ * The cadence base is (p4||1) seconds scaled by haste/slow through
+ * adjustedTimeStep (:3484–3486 + Actor.cpp:11699–11709).
+ * Deviations:
+ * - GemRB keeps the next-heal clock in fx->Parameter5, a record extension
+ *   the classic 48-byte record lacks, so the clock lives in `_nextHeal` on
+ *   the queue record; likewise the PERCENT conversion keeps its points in
+ *   `_regenPoints` instead of writing back fx->Parameter1 (:964) so parsed
+ *   item records are never mutated.
+ * - The EE-only RPD_ROUNDS override (damage p3→p1, interval pinned to one
+ *   round, :3520–3526) is dead data on BG2: the gate is
+ *   HasFeature(ENHANCED_EFFECTS) and bg2ee ships `EnhancedEffects = 0`
+ *   (unhardcoded/bg2ee/gemrb.ini; only iwd2 ships 1) — upstream's
+ *   "different in iwd2 only?" comment checks out.
+ * - The duration→seconds conversion clamps to ≥1 s (upstream integer-
+ *   divides :962 — a sub-second duration would zero the divisor).
+ * - `target->Timers.checkHP == 2` (no heal on the spawn tick, :3529) and
+ *   the portrait-icon write (:3535) are unported: no spawn timers, no
+ *   icons in the sim.
  * - GemRB heals through NewBase(IE_HITPOINTS, MOD_ADDITIVE) — our sim keeps
  *   endurance on the plain hp fields, so the heal writes those, clamped to
  *   hpMax like upstream's HP base clamps. Dead actors are not healed
  *   (upstream: RemoveEffectsOnDeath drops the effect at death instead).
  */
 function fxRegeneration(fx, _caster, target, game) {
-	if (fx.parameter2 !== RPD_MODE.SECONDS) {
-		logOnce(
-			`regen-rpd-${fx.parameter2}`,
-			"Actor",
-			`regeneration mode ${fx.parameter2} unported (only RPD_SECONDS) — FXOpcodes.cpp:3502–3519`,
-		);
-		return FX_RESULT.NOT_APPLIED;
-	}
+	const mode = fx.parameter2;
 	const tps = game?.time?.ticksPerSec ?? DEFAULT_TICKS_PER_SEC;
-	const interval = Math.max(1, (fx.parameter1 || 1) * tps);
-	if (fx._nextHeal === undefined) {
-		fx._nextHeal = game.gameTime + interval; // first-apply: set clock, no heal
-		return FX_RESULT.APPLIED;
+	const roundSec = game?.time?.roundSec ?? 6; // Interface.cpp:903 (gametime.2da)
+	const timeStep = adjustedTimeStep(target, (fx.parameter4 || 1) * tps); // :3484–3486
+	const firstApply = fx._nextHeal === undefined;
+	// :3487–3496 — "we can have multiple calls at the same gameTime": upstream
+	// skips while `nextHeal >= gameTime`, so the first heal lands one tick
+	// AFTER the set clock, not on it; the resync below keeps one call per
+	// interval.
+	if (!firstApply && fx._nextHeal >= game.gameTime) return FX_RESULT.APPLIED;
+	if (mode === RPD_MODE.PERCENT && firstApply) {
+		// HandlePercentageDamage (:958–966): PERCENT converts itself to points.
+		const raw = Number.isFinite(fx.duration) ? fx.duration - game.gameTime : 0;
+		const seconds = Math.max(1, Math.trunc(raw / tps)); // :962 (clamp: deviation)
+		const points = Math.trunc(((target.hpMax ?? 0) * fx.parameter1) / 100); // :963
+		fx._regenPoints = Math.trunc(points / seconds); // :964
 	}
-	if (game.gameTime < fx._nextHeal) return FX_RESULT.APPLIED; // :3494–3496 same-tick guard
-	fx._nextHeal = game.gameTime + interval; // :3507 one call per interval
-	if ((target.hp ?? 0) <= 0) return FX_RESULT.APPLIED; // no resurrection
-	target.hp = Math.min(target.hpMax ?? target.hp + 1, target.hp + 1); // :3534 + clamp
+	let seconds = 1; // heal interval in unadjusted seconds, and the HP per tick
+	let damage = 1;
+	switch (mode) {
+		case RPD_MODE.TURNS: // :3501–3504 fallthrough, closed form
+		case RPD_MODE.ROUNDS: {
+			const mult = mode === RPD_MODE.TURNS ? roundSec * ROUNDS_PER_TURN : roundSec;
+			seconds = (fx.parameter1 || 0) * mult;
+			damage = fx.parameter3 || 1; // :3508
+			break;
+		}
+		case RPD_MODE.SECONDS:
+			seconds = fx.parameter1 || 0; // :3507 (p1=0 → every tick, upstream too)
+			damage = fx.parameter3 || 1; // :3508
+			break;
+		case RPD_MODE.PERCENT: // :964 + :3511–3513
+		case RPD_MODE.POINTS: // :3511–3513 "that's crazy!"
+			damage = mode === RPD_MODE.PERCENT ? (fx._regenPoints ?? 0) : fx.parameter1;
+			break;
+		default: // :3514–3516
+			damage = fx.parameter3 || 1;
+			break;
+	}
+	fx._nextHeal = game.gameTime + Math.trunc(seconds * timeStep); // :3507 resync from now
+	if (firstApply) return FX_RESULT.APPLIED; // :3529–3532 "cannot be used for cheat heals"
+	if ((target.hp ?? 0) <= 0) return FX_RESULT.APPLIED; // no resurrection (deviation)
+	target.hp = Math.min(target.hpMax ?? target.hp + damage, target.hp + damage); // :3534
 	return FX_RESULT.APPLIED;
+}
+
+/**
+ * The constitution-regen limb of Actor::InitStatsOnLoad
+ * (Actor.cpp:3117–3125; rate from GetConHealAmount :3158–3169):
+ * `if (rate && !(game->GameTime % rate)) NewBase(IE_HITPOINTS, 1)`.
+ * InitStats runs on every RefreshEffects re-derivation (the
+ * refreshActorEffects bracket of map.js), so the modulo lands +1 HP every
+ * `rate` ticks. hpconbon.2da column 3 ("regen hp", Interface.cpp:4006) is
+ * seconds; GemRB multiplies by its 10 Hz defaultTicksPerSec (:3166), the
+ * sim multiplies by its logical tps — the same real-time seconds. The BG2
+ * demo extraction ships no hpconbon.2da, so this is disc-silent and proven
+ * by synthetic-table tests (the banter precedent).
+ * Deviations: the PST TNO branch (`AREA_OVERRIDE` + protagonist,
+ * :3161–3162) and the IWD2 RULES_3ED no-regen rule (Interface.cpp:3998–4002)
+ * are dead data on BG2; the EE overhead "Heal: 1" text (:3119–3123) is
+ * presentation (rule 5); and the rest fast-forward consumer
+ * (Game.cpp:1457–1471 — regen effects heal-to-full, CON regen heals
+ * add/HOUR) is unported because the sim has no rest loop.
+ * Dead actors are not healed and the HP stay clamped to hpMax (same
+ * deviation as fxRegeneration's).
+ */
+export function applyConRegen(target, game) {
+	if (!game) return;
+	ensureHpConMod(game); // lazy hpconbon.2da (GemRB loads it at interface init, Interface.cpp:112)
+	const conmod = game.hpConMod;
+	if (!conmod) return;
+	const max = game.maximumAbility ?? 25; // Interface.cpp:1581 (BG2)
+	const con = Math.max(0, Math.min(target.stats?.getStat(STAT.CON) ?? 0, max)); // :4009
+	const seconds = conmod[CON_HP_REGEN_COLUMN * (max + 1) + con] ?? 0; // :4010
+	if (!seconds) return; // :3119 `rate &&`
+	const tps = game.time?.ticksPerSec ?? DEFAULT_TICKS_PER_SEC;
+	const rate = seconds * tps; // :3166 rate *= defaultTicksPerSec (our ticks)
+	if (game.gameTime % rate !== 0) return; // :3118 the modulo limb
+	const hp = target.hp ?? 0;
+	if (hp <= 0 || hp >= (target.hpMax ?? hp)) return;
+	target.hp = hp + 1; // :3120 NewBase(IE_HITPOINTS, 1, MOD_ADDITIVE)
 }
 
 /**

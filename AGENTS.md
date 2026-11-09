@@ -214,6 +214,12 @@ flavor odd-only), then a **direct** `Modified[IE_NUMBEROFATTACKS]` write past th
 max-table clamp ("possibly exceeding the limit of 5", `:2837`); ported as `combat.js
 applyHasteApr` called from `map.js refreshActorEffects` with the unclamped
 `StatTable.setModifiedRaw`, consumed by `attacksPerRound` (`specs/stat-mods.md`).
+and **regeneration completed** — op 98 all RPD modes per GemRB's enum (`opcode_params.h:17–26`; SECONDS=3, IESDP's 0 is wrong for us), upstream's strict `Parameter5 >= gameTime` guard (first heal +1 tick, +1 drift/heal), cadence `p4||1` s through `GetAdjustedTime` (`Actor.cpp:11699–11709` — haste ÷2 by the Parameter1-quirk, slow ×2), the EE ROUNDS rewrite proven dead on BG2 (`EnhancedEffects = 0`), and the **not-rest-only** CON limb (`Actor.cpp:3117–3125`) ticking +1 HP per `hpconbon` col-3 seconds in the map tick via `applyConRegen` (table absent from demo → synthetic-table proven) (`specs/equipment-effects.md` §6).
 Next in this vein: the remaining
-combat backlog (weapon-style AC, chunky-death, sleep-on-fists,
-op 56 poison resist).
+combat backlog (sleep-on-fists,
+op 56 poison resist — EE-numbering garble, the real one is 0xad→IE_RESISTPOISON via dmginfo;
+weapon-style AC and chunky-death were both **dug dead**: no code ever writes
+`IE_PROFICIENCYBASTARDSWORD/…` in BG2 — CREImporter.cpp:619 reads the prof bytes
+into the proficiency column, nothing splits weapon styles — and `STATE_EXPLODING`
+(0x100) is only declared (`ie_stats.h:95/133`) with zero consumers in the whole
+tree, so there is no chunky-death to port).

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export {
+	CON_HP_REGEN_COLUMN,
+	ensureHpConMod,
 	ensureStrMods,
+	hpConModTables,
 	readAbilityTable,
 	STR_DAMAGE,
 	STR_TO_HIT,
@@ -208,6 +211,7 @@ export { bindTriggerIds, registerCoreTriggers, registerTrigger } from "./script-
 export { Scriptable } from "./scriptable.js";
 export { circleOffsets, Searchmap } from "./searchmap.js";
 export {
+	applyConRegen,
 	applySpellEffects,
 	attackedBy,
 	canCast,
@@ -231,6 +235,7 @@ export {
 	OPCODE_TOHIT,
 	RESISTANCE_OPCODES,
 	ROUND_SIZE_TICKS,
+	ROUNDS_PER_TURN,
 	RPD_MODE,
 	SC,
 	spellCastingTicks,

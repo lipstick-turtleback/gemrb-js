@@ -12,6 +12,7 @@ import { STATE_HELPLESS } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { doStepForActor } from "./movable.js";
 import { Scriptable } from "./scriptable.js";
+import { applyConRegen } from "./spells.js";
 
 /**
  * The per-actor stat-refresh pass — Map::UpdateEffects → Actor::RefreshEffects
@@ -30,6 +31,9 @@ export function refreshActorEffects(actor, game) {
 	actor.stats?.resetStats();
 	actor.fxqueue?.refresh(game);
 	actor.stats?.endPass();
+	// The CON-regen limb lives inside GemRB's InitStats pass
+	// (Actor.cpp:3117–3125), which precedes the haste APR tail (:2839).
+	applyConRegen(actor, game);
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
 }
 

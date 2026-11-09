@@ -21,6 +21,11 @@
 export const STR_TO_HIT = 0;
 /** Column 1 — DAMAGE, read by Actor::WeaponDamageBonus (Actor.cpp:7686). */
 export const STR_DAMAGE = 1;
+/** Column 3 of hpconbon — "regen hp", the STAT_CON_HP_REGEN column of
+ * Interface::GetConstitutionBonus ("normal, warrior, minimum, regen hp,
+ * regen fatigue", Interface.cpp:4006; table read :3996–4010). The value is
+ * seconds between constitution HP regenerations; zero means none. */
+export const CON_HP_REGEN_COLUMN = 3;
 
 /** Weapon extended-header RechargeFlags bits that let a melee weapon use
  * the wielder's Strength bonus (Item.h:55/58; Inventory.cpp:1527/1529
@@ -112,6 +117,36 @@ export function ensureStrMods(game) {
 		} catch {
 			// GemRB logs and disables the tables (:99–106); a silent miss
 			// here means GetTHAbilityBonus's ability row stays 0.
+		}
+	})();
+}
+
+/**
+ * Shape a parsed hpconbon.2da into GetConstitutionBonus's flattened conmod
+ * table (Interface.cpp:94 `conmod(tableSize * 5)`; :112
+ * ReadAbilityTable("hpconbon", conmod, 5, tableSize)).
+ */
+export function hpConModTables(parsed, maximumAbility = 25) {
+	return readAbilityTable(parsed, maximumAbility + 1);
+}
+
+/**
+ * Lazy hpconbon.2da load (fire-and-forget like ensureStrMods). GemRB loads
+ * it at interface init (Interface.cpp:112) and fails the game-type load when
+ * it is missing; the BG2 demo extraction ships no such table, so `game.hpConMod`
+ * simply stays unset — constitution regen is silent on the disc (the banter
+ * precedent). Tests may inject `game.hpConMod` (hpConModTables shape) directly.
+ */
+export function ensureHpConMod(game) {
+	if (!game || game.hpConMod || !game.tableLoader || game._hpConModLoading) return;
+	game._hpConModLoading = true;
+	(async () => {
+		try {
+			const hpconbon = await game.tableLoader.load("hpconbon");
+			if (hpconbon) game.hpConMod = hpConModTables(hpconbon, game.maximumAbility ?? 25);
+		} catch {
+			// GemRB kills the game-type load on the miss (:112–114); the sim
+			// just carries no constitution regen.
 		}
 	})();
 }

@@ -87,20 +87,21 @@ test("vampreg's equipping block regenerates a real actor from disc bytes", { ski
 	applyEquipEffects({ owner, effects: ring.equippingEffects, resref: "VAMPREG", slot: 16, game });
 
 	// vampreg's op 98 is RPD_SECONDS p1=2: 1 HP per 2 s (30 ticks). The first
-	// apply only sets the next-heal clock (FXOpcodes.cpp:3529–3533 anti-cheat),
-	// the record heals one tick after that clock, and the other 10 records
-	// (op 101/173/206 — spell firing, no handlers ported) pass through as
-	// ABORTs without touching HP.
-	const end = game.gameTime + 29;
+	// apply only sets the next-heal clock (FXOpcodes.cpp:3529–3533 anti-cheat).
+	// Upstream's guard is `Parameter5 >= gameTime` (:3492–3496), so the first
+	// heal lands one tick AFTER the clock, and each resync drifts +1 per heal.
+	// The other 10 records (op 101/173/206 — spell firing, no handlers ported)
+	// pass through as ABORTs without touching HP.
+	const end = game.gameTime + 30;
 	for (let t = game.gameTime + 1; t <= end; t++) {
 		game.gameTime = t;
 		owner.fxqueue.refresh(game);
 	}
-	assert.equal(owner.hp, 10, "no healing before the 2 s clock elapses");
+	assert.equal(owner.hp, 10, "no healing at or before the 2 s clock (:3492–3496)");
 	game.gameTime += 1;
 	owner.fxqueue.refresh(game);
-	assert.equal(owner.hp, 11, "first regen tick after 2 s");
-	for (let t = 0; t < TPS * 2; t++) {
+	assert.equal(owner.hp, 11, "first regen tick one tick past the clock");
+	for (let t = 0; t < TPS * 2 + 1; t++) {
 		game.gameTime += 1;
 		owner.fxqueue.refresh(game);
 	}
