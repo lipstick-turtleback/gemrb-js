@@ -6,11 +6,11 @@
 //   hit:  d20 >= attacker.thac0 - defense            (natural 20 hits, 1 misses)
 //   defense: target's AC total plus the per-damage-type AC modifier for the
 //         weapon's damage type (Actor::GetDefense, Actor.cpp:7219–7300)
-//   dmg:  roll(diceThrown, diceSides, damageBonus) from the held ITM's melee
-//         extended header, falling back to bare fists (1d2) like GemRB's
-//         fist-item fallback (Actor.cpp:7125–7133).
+//   dmg:  luckyRoll(diceThrown, diceSides, damageBonus, LR_DAMAGELUCK) from
+//         the held ITM's melee extended header, falling back to bare fists
+//         (1d2) like GemRB's fist-item fallback (Actor.cpp:7125–7133).
 //
-// The dice come from the world RNG (createRng/roll, rng.js) — never
+// The dice come from the world RNG (createRng, rng.js) via luckyRoll — never
 // Math.random, so replays stay deterministic.
 //
 // `game.onCombatEvent?.({kind, attacker, target, ...})` is an optional
@@ -32,7 +32,6 @@ import {
 import { IF_REALLYDIED, MC_LARGE_CREATURE, STATE_SLEEP, STATE_STILL } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
-import { roll } from "./rng.js";
 import { damageActor } from "./spells.js";
 import { STAT, STATE } from "./stats.js";
 
@@ -42,6 +41,115 @@ export const FIST = { diceThrown: 1, diceSides: 2, damageBonus: 0, damageType: 1
 /** Defaults when an actor predates combat stats (synthetic PCs in hosts). */
 const DEFAULT_THAC0 = 20;
 const DEFAULT_AC = 10;
+
+/** LuckyRoll flag bits (Actor.h:44–47). */
+export const LR_CRITICAL = 1; // Actor.h:44
+export const LR_DAMAGELUCK = 2; // Actor.h:45
+export const LR_NEGATIVE = 4; // Actor.h:46
+
+/**
+ * Attack-roll die size: GemRB reads MISCRULE.2DA `ATTACK_ROLL_DICE_SIDES`
+ * once (`static int attackRollDiceSides = gamedata->GetMiscRule(...)`
+ * Actor.cpp:7355; GameData.cpp:995–1000). The table is a GemRB shared
+ * unhardcoded file (gemrb/unhardcoded/shared/miscrule.2da:9, value 20)
+ * already vendored into `UNHARDCODED_SHARED` (core
+ * data/unhardcoded/shared.js), so the literal mirrors the table.
+ */
+export const ATTACK_ROLL_DICE_SIDES = 20; // miscrule.2da:9
+
+/**
+ * `Actor::LuckyRoll` — full port (Actor.cpp:10866–10919). Every luck-aware
+ * roll in actor-land goes through here: the hit d20 with LR_CRITICAL
+ * (:7530), weapon damage dice with LR_DAMAGELUCK (:7555/:7557), sneak-attack
+ * dice with an opponent (unported), and bare calls that get the
+ * declaration default LR_CRITICAL (`Actor.h:1035`) — mirror-image (:4349)
+ * and concealment (:7514). LR_NEGATIVE runs the spell-resistance roll
+ * (:7462) and the FXOpcodes dispel (:4902), Maze (:6075) and trap-lay
+ * counter-luck (:7086) checks — all unported consumers; explicit
+ * flags-0 callers: bash lock (Highlightable.cpp:149) and the dstable
+ * skill roll (FXOpcodes.cpp:4864). Saving throws do NOT use it — they
+ * roll raw `RAND` and add IE_LUCK separately (Actor.cpp:3238, :3288;
+ * specs/saving-throws.md).
+ *
+ * The law, verbatim:
+ * - `luck = (signed) GetSafeStat(IE_LUCK)`; `+= GetSafeStat(IE_DAMAGELUCK)`
+ *   only under LR_DAMAGELUCK; `-=` the opponent's IE_LUCK when an opponent
+ *   was passed (weapon damage calls pass none — :7555/:7557 — only the
+ *   sneak-attack callers do); negate under LR_NEGATIVE.
+ * - `dice < 1 || size < 1` short-circuits WITHOUT consuming any RNG:
+ *   `return add + luck > 1 ? add + luck : 1` — this is why the nine 0d6
+ *   drow MC-alt headers need no floor hack (round 50).
+ * - Per die: `roll = RAND(1, size)` (RNG.h:63–88, inclusive uniform),
+ *   `misses++` when the RAW die showed 1, `hits++` when it showed the raw
+ *   size — counted BEFORE luck — then `roll += luck` clamped per die to
+ *   [1, size], and the clamped value feeds the total. A d20 rolled 15 with
+ *   luck +10 therefore contributes 20, and a die rolled 3 with luck −10
+ *   contributes exactly 1.
+ * - LR_CRITICAL early-outs: `dice == misses` → 1 (a natural 1 stays a
+ *   natural 1 however much luck you have), `dice == hits` → size × dice
+ *   (a natural 20 stays 20, even through −100 luck). Both predate the
+ *   clamp and win over everything below.
+ * - The "overbearing luck" hack (`:10912–10917`): under LR_CRITICAL,
+ *   `result + add >= size * dice` → return `size * dice - 1` — luck can
+ *   never manufacture a natural 20 (raw 15 + luck 10 clamps to 20, then
+ *   falls back to 19: still a plain hit, not a critical).
+ *
+ * Deviations:
+ * - GetSafeStat returns PrevStats when set (Actor.cpp:451–458), i.e. the
+ *   luck of the PREVIOUS effects refresh; the sim reads Modified directly
+ *   (PrevStats is a snapshot that converges every tick).
+ * - Upstream asserts `this != opponent` (:10868); omitted — passing
+ *   yourself just nets the luck out, which the formula computes anyway.
+ * - Luck sources: a StatTable actor's IE_LUCK slot (CRE byte, round 46);
+ *   a plain-object actor model without stats carries its luck in the
+ *   thieving block (`.thieving.luck`) exactly where thieving.js's
+ *   `thievingOf` reads it.
+ *
+ * @param {object} opts
+ * @param {() => number} opts.rng world RNG stream (one draw per die)
+ * @param {object|null} opts.roller the `this` actor (reads its luck; null = 0)
+ * @param {number} opts.dice number of dice (short-circuits below 1)
+ * @param {number} opts.sides die face count (short-circuits below 1)
+ * @param {number} [opts.add] constant added once to the total
+ * @param {number} [opts.flags] LR_CRITICAL | LR_DAMAGELUCK | LR_NEGATIVE
+ * @param {object|null} [opts.opponent] actor whose luck is SUBTRACTED
+ */
+export function luckyRoll({ rng, roller, dice, sides, add = 0, flags = 0, opponent = null }) {
+	// GetSafeStat(IE_LUCK): the StatTable slot on engine actors, the sim's
+	// plain-object actor model's `.thieving.luck` on synthetic ones (the
+	// same field thievingOf exposes — thieving.js used to hand it to the
+	// stub as an explicit argument; upstream never takes one, :10872).
+	const luckOf = (actor) =>
+		actor?.stats ? actor.stats.getSignedStat(STAT.LUCK) : (actor?.thieving?.luck ?? 0);
+	let luck = luckOf(roller);
+	if (flags & LR_DAMAGELUCK)
+		luck += roller?.stats ? roller.stats.getSignedStat(STAT.DAMAGELUCK) : 0;
+	if (opponent) luck -= luckOf(opponent);
+	if (flags & LR_NEGATIVE) luck = -luck;
+
+	// `dice < 1 || size < 1`: no RNG consumed — the 0d6 drow weapons land
+	// here and still deliver their +bonus (or 1) (Actor.cpp:10886–10888).
+	// biome-ignore lint/complexity/useMathMinMax: upstream Actor.cpp:10887 ternary kept verbatim
+	if (dice < 1 || sides < 1) return add + luck > 1 ? add + luck : 1;
+
+	let result = 0;
+	let misses = 0;
+	let hits = 0;
+	for (let i = 0; i < dice; i++) {
+		const raw = 1 + Math.floor(rng() * sides);
+		if (raw === 1) misses++;
+		if (raw === sides) hits++;
+		result += Math.min(sides, Math.max(1, raw + luck));
+	}
+
+	const critical = !!(flags & LR_CRITICAL);
+	if (critical && dice === misses) return 1;
+	if (critical && dice === hits) return sides * dice;
+	// "hack for critical mode, so overbearing luck does not cause a
+	// critical hit" (:10912–10915).
+	if (critical && result + add >= sides * dice) return sides * dice - 1;
+	return result + add;
+}
 
 /**
  * Per-damage-type AC modifier lookup, the modifier-stat half of
@@ -149,8 +257,21 @@ export function attackRoll({ game, attacker, target }) {
 	if (target.dead || (target.hp ?? 0) <= 0) return null;
 	const weapon = attacker.weapon ?? FIST;
 	const rng = game.rng;
-	const d20 = 1 + Math.floor(rng() * 20);
-	const natural = d20 === 20 || d20 === 1; // GemRB CombatRound.cpp overrides
+	// The hit d20 is `LuckyRoll(1, attackRollDiceSides, 0, LR_CRITICAL)`
+	// (Actor.cpp:7530): attacker IE_LUCK shifts each die (clamped to [1,20]
+	// per die), but LR_CRITICAL keeps the natural extremes authoritative —
+	// raw 1 → 1 and raw 20 → 20 whatever the luck — and the overbearing-luck
+	// hack prevents a luck-boosted 19+ from becoming a natural 20 (Actor.cpp
+	// :10914–10915; see luckyRoll). No opponent is passed: hit rolls ignore
+	// the target's luck.
+	const d20 = luckyRoll({
+		rng,
+		roller: attacker,
+		dice: 1,
+		sides: ATTACK_ROLL_DICE_SIDES,
+		flags: LR_CRITICAL,
+	});
+	const natural = d20 === ATTACK_ROLL_DICE_SIDES || d20 === 1; // GemRB CombatRound.cpp overrides
 	// ToHitStats::GetTotal is base + weapon + fx + … (CombatInfo.cpp — the
 	// dump lists "Base: Generic: Effect: Weapon: …", :317–319), and the hit
 	// check sums them (`roll + tohit > defense`, PerformAttack :7574). We
@@ -277,11 +398,12 @@ export function attackRoll({ game, attacker, target }) {
 	// upstream comment: the disc ships 10 such headers (SW1H33/SW1H33C/
 	// SW1H51/SW2H10 drow blades, MISC5T/97/9O/9Q, TBAG01, MORSWORD — all
 	// 6-sided, MORSWORD 5d6; probe), wielded e.g. by AR0404's SWSHAMAN and
-	// AR1203's FIRKRA02. LuckyRoll (Actor.cpp:10866–10912) adds per-die
-	// IE_LUCK clamping we do not model (luck rides saves only — deviation);
-	// its zero-dice path `dice < 1 → max(add, 1)` (LuckyRoll :10873–10875,
-	// the 0d6 drow weapons) matches our roll() bonus passthrough + the same
-	// :7558 floor. GemRB rolls the damage dice BEFORE the hit chain
+	// AR1203's FIRKRA02. Both dice branches are rolled by LuckyRoll with
+	// LR_DAMAGELUCK (:7555/:7557 — normal dice included, no opponent):
+	// per-die clamping of IE_LUCK + IE_DAMAGELUCK to [1, sides] and the
+	// `dice < 1` short-circuit (the 0d6 drow weapons return add+luck or 1
+	// without touching the RNG — no floor hack needed) arrive via luckyRoll.
+	// GemRB rolls the damage dice BEFORE the hit chain
 	// (:7548–7558 precedes :7561, consuming RNG even on a miss); we roll
 	// only after the swing lands — RNG-stream divergence, no observable
 	// difference without upstream's shared stream.
@@ -298,7 +420,14 @@ export function attackRoll({ game, attacker, target }) {
 				sides: weapon.diceSides,
 				bonus: (weapon.damageBonus ?? 0) + abilityDamage,
 			};
-	const damage = Math.max(1, roll(rng, dmgDice.thrown, dmgDice.sides, dmgDice.bonus));
+	const damage = luckyRoll({
+		rng,
+		roller: attacker,
+		dice: dmgDice.thrown,
+		sides: dmgDice.sides,
+		add: dmgDice.bonus,
+		flags: LR_DAMAGELUCK,
+	});
 	mainLogger.combat(
 		"Combat",
 		"{} hits {}: d20={} vs THAC0 {} (AC {}), dmg roll {}d{}+{}",

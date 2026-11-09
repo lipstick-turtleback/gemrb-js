@@ -96,7 +96,7 @@ test("save 21, luck 0 never saves: dice (1–20) + 0 < 21, full damage (Actor.cp
 	assert.equal(actor.hp, 75);
 });
 
-test("GetStat(IE_LUCK) is added to the roll (Actor.cpp:3285): luck +20 makes save 21 always pass", () => {
+test("GetStat(IE_LUCK) is added to the roll (Actor.cpp:3288): luck +20 makes save 21 always pass", () => {
 	const { world } = makeWorld();
 	const actor = makeActor();
 	setSave(actor, STAT.SAVEVSSPELL, 21);

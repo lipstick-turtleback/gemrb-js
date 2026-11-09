@@ -459,7 +459,7 @@ export class Scriptable {
 		if (this.dead) return false; // :3283 STATE_DEAD → fail (deviation: flag)
 		const dice = this.saveDice?.[type] ?? 0; // lastSave default {0}
 		const stats = this.stats;
-		// GetStat(IE_LUCK) (:3285) and the save stat (:3301) are unclamped
+		// GetStat(IE_LUCK) (:3288) and the save stat (:3301) are unclamped
 		// Modified reads; no stats table (harness actors) reads 0.
 		const luck = stats ? stats.getStat(STAT.LUCK) | 0 : 0;
 		const save = stats ? stats.getStat(SAVE_STATS_BY_BIT[type]) | 0 : 0;

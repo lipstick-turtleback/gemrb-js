@@ -268,7 +268,7 @@ test("CRE flags dword seeds IE_MC_FLAGS; the disc ships AltDice weapons and a fl
 	const altHeader = sw2h10.extHeaders.find((h) => h.altDiceSides);
 	assert.ok(altHeader, "SW2H10 ships an AltDice header");
 	assert.equal(altHeader.altDiceSides, 6);
-	assert.equal(altHeader.altDiceThrown, 0, "0d6 alt → LuckyRoll dice<1 path (Actor.cpp:10873)");
+	assert.equal(altHeader.altDiceThrown, 0, "0d6 alt → LuckyRoll dice<1 path (Actor.cpp:10886)");
 	// MORSWORD (drow greatsword, store-placed) is the only one with real
 	// alt dice: 5d6 (probe across all 1,941 parseable ITMs).
 	const morsword = parseItm({

@@ -45,6 +45,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { strengthBonus, strModTables } from "./ability-bonuses.js";
+import { LR_CRITICAL, luckyRoll } from "./combat.js";
 import {
 	DS_AREA,
 	DS_CONSOLE,
@@ -90,11 +91,6 @@ export const HC = Object.freeze({
 	PickpocketInventoryFull: 185,
 	TrapFound: 189,
 });
-
-/** LuckyRoll flags (Actor.h:45–47; LR_CRITICAL is the default, Actor.h:1035). */
-export const LR_CRITICAL = 1;
-export const LR_DAMAGELUCK = 2;
-export const LR_NEGATIVE = 4;
 
 // Item inventory flags needed by FindStealableItem (Inventory.h:73/82/90);
 // stealable iff (flags & ITM_STEALING) === IE_INV_ITEM_MOVABLE
@@ -181,36 +177,6 @@ export function shareXp(xp, partySize, divide = true) {
 	const individual = divide ? Math.trunc(xp / (partySize || 1)) : xp; // Game.cpp:1236
 	if (individual < 1) return { xp, individual: 0 };
 	return { xp, individual };
-}
-
-/**
- * LuckyRoll port (Actor.cpp:10866–10917). Per-die raw roll counted for
- * miss/hit BEFORE the luck clamp (:10884–10891 — misses/hits are raw),
- * each die clamped to [1, size]; tail :10908–10917: all-raw-rolls → 1,
- * all-max → size*dice, result+add ≥ size*dice → size*dice−1 (LR_CRITICAL
- * only). LR_DAMAGELUCK/opponent-luck omitted: no combat luck here (deviation).
- */
-export function luckyRoll(rng, { dice, size, add = 0, luck = 0, flags = LR_CRITICAL }) {
-	if (flags & LR_NEGATIVE) luck = -luck; // Actor.cpp:10871
-	if (dice < 1 || size < 1) return Math.max(1, add + luck); // :10875–10877 "(add+luck>1?add+luck:1)"
-	let result = 0;
-	let misses = 0;
-	let hits = 0;
-	for (let i = 0; i < dice; i++) {
-		let roll = 1 + Math.floor(rng() * size); // RAND(1, size)
-		if (roll === 1)
-			misses++; // counted from the raw roll, :10884–10885
-		else if (roll === size) hits++;
-		roll += luck; // :10887–10888 then clamp [1,size]
-		if (roll > size) roll = size;
-		else if (roll < 1) roll = 1;
-		result += roll;
-	}
-	const critical = flags & LR_CRITICAL; // :10908–10917 verbatim tail
-	if (critical && dice === misses) return 1;
-	if (critical && dice === hits) return size * dice;
-	if (critical && result + add >= size * dice) return size * dice - 1;
-	return result + add;
 }
 
 // ── HCStrings → strref ───────────────────────────────────────────────────
@@ -444,7 +410,9 @@ export function tryBashLock(container, { actor, rng, tables, feedback, strings }
 	const events = [];
 	const [str, strEx] = strengthOf(actor); // :146–147
 	const bonus = strengthBonus(tables, 2, str, strEx); // Interface.cpp:3955
-	const roll = luckyRoll(rng, { dice: 1, size: 10, add: bonus, luck: 0, flags: 0 }); // :149
+	// LuckyRoll(1, 10, bonus, 0) — the actor's luck rides the roll internally
+	// (:10872; the old stub forced it to 0, the full port reads the model).
+	const roll = luckyRoll({ rng, roller: actor, dice: 1, sides: 10, add: bonus, flags: 0 }); // :149
 	if (roll < difficulty || difficulty === 100) {
 		if (feedback & FT_ANY) {
 			events.push({
@@ -668,7 +636,17 @@ export function pickpocket({
 	const tgt = thievingOf(victim).pickpocket; // :4703
 	if (tgt !== 255) {
 		skill -= tgt;
-		skill += luckyRoll(rng, { dice: 1, size: 100, add: 0, luck: thievingOf(sender).luck }); // :4721–4723
+		// LuckyRoll(1, 100, 0) — LR_CRITICAL is the declaration default
+		// (Actor.h:1035), so a raw 1 stays 1 and a luck-boosted 100 is
+		// knocked down to 99 by the overbearing-luck hack (:10912–10917).
+		skill += luckyRoll({
+			rng,
+			roller: sender,
+			dice: 1,
+			sides: 100,
+			add: 0,
+			flags: LR_CRITICAL,
+		}); // :4721–4723
 	} else {
 		skill = 0; // :4724 the "undroppable" sentinel
 	}

@@ -514,18 +514,56 @@ disc carries the flag: SAHZOMB, flags dword `0xffffffff` — spawned via
 sets, never an ARE instance, so no booted demo area exercises the swap
 end-to-end; tests pin the data and drive the mechanics synthetically.
 
-**LuckyRoll, decoded** (`Actor.cpp:10866–10912`, decl `Actor.h:1035`;
+**LuckyRoll, decoded** (`Actor.cpp:10866–10919`, decl `Actor.h:1035` — bare calls
+get the declaration default `LR_CRITICAL`;
 flags `Actor.h:44–47` LR_CRITICAL 1 / LR_DAMAGELUCK 2 / LR_NEGATIVE 4):
 `luck = (signed)IE_LUCK`, `+= (signed)IE_DAMAGELUCK` under LR_DAMAGELUCK,
 `−= opponent IE_LUCK` when an opponent pointer is passed (the damage calls
-pass none), negated under LR_NEGATIVE; per die: `roll = RAND(1,size) + luck`
-**clamped to [1, size] per die**; `dice < 1 || size < 1` short-circuits to
-`add + luck > 1 ? add + luck : 1` (`:10873–10875`); LR_CRITICAL then forces
-all-1s/all-max on a natural miss/hit roll — but both damage calls pass
-`LR_DAMAGELUCK` **only**, so damage dice never get the critical forcing.
-The nine 0d6 drow weapons land entirely in the `dice < 1` short-circuit:
-zero RNG consumed, `max(bonus + luck, 1)` — our `roll()` bonus passthrough
-plus the `max(1, …)` floor (`:7558`) reproduces the luck-free case exactly.
+pass none; sneak attack `:9638`/`:9743` does), negated under LR_NEGATIVE;
+`dice < 1 || size < 1` short-circuits to `add + luck > 1 ? add + luck : 1`
+**without consuming any RNG** (`:10886–10888`); per die: `raw = RAND(1,size)`
+(inclusive), misses++ if `raw == 1`, hits++ if `raw == size` — both counted
+**before** luck (`:10892–10897`) — then `roll = clamp(raw + luck, 1, size)`
+(clamped **per die**, `:10898–10903`) and `result += roll`; LR_CRITICAL early-outs
+(`:10909–10910`) then fire: `dice == misses → 1`, `dice == hits → size*dice` (the
+natural extremes beat any luck), and the **overbearing-luck hack**
+`:10912–10917`: `if (critical && result + add >= size*dice) return
+size*dice − 1` — luck can never fake a natural 20 (raw 15 + luck 10 scores
+19, not 20). Both damage calls pass `LR_DAMAGELUCK` **only**, so damage
+dice never get the critical forcing. Saving throws do **not** use
+LuckyRoll: they roll a raw d20 and add `GetStat(IE_LUCK)` afterwards
+(`:3238`/`:3288`, `specs/saving-throws.md`).
+
+Full port landed round 55 (`sim/combat.js` `luckyRoll`, tests
+`test/lucky-roll.test.js`), replacing the thieving port's argument-luck
+stub (same tail law; `:4721–4723` and bash lock `:149` now get stat/model
+luck for real, as upstream always read internally). Ported call sites:
+the hit d20 `LuckyRoll(1, ATTACK_ROLL_DICE_SIDES, 0, LR_CRITICAL)`
+(`:7530`) — `ATTACK_ROLL_DICE_SIDES` = 20 comes from
+`gamedata->GetMiscRule` (`:7355`; `GameData.cpp:995–1000` reads
+`miscrule.2da` col VALUE, the GemRB-bundled table's line 9), hardcoded
+with cite mirroring the `ITEM_CASTERLEVEL` precedent — and since the hit
+chain tests the returned value for natural 20/1, the overbearing hack
+makes a luck-boosted 20 an ordinary hit; both damage rolls — normal
+`:7557` and the MC_LARGE alternative `:7555` — are
+`LuckyRoll(dice, sides, bonus, LR_DAMAGELUCK)` with **no opponent**
+(replacing `roll()` + `max(1,…)` floor: the short-circuit already
+guarantees ≥ 1, so the floor never fired and its removal is inert at
+luck 0; the nine 0d6 drow weapons land in the dice<1 branch, zero RNG
+consumed). LR_NEGATIVE's consumers — spell resistance (`:7462`), the FXOpcodes
+dispel (`:4902`), Maze duration (`:6075`) and trap-lay counter-luck
+(`:7086`) checks — are unported, but the flag is ported since the law
+decodes it. Bare `LuckyRoll(...)` calls take the declaration-default
+LR_CRITICAL: mirror-image (`:4349`), concealment (`:7514`) and the
+trap-fail spell roll (`FXOpcodes.cpp:7100`); explicit flags-0: the bash
+lock (`Highlightable.cpp:149`) and dstable skill (`FXOpcodes.cpp:4864`),
+and our port defaults to `flags: 0`. Deviations:
+`GetSafeStat` returns PrevStats when set (`Actor.cpp:451–459`) — the sim
+reads `Modified` directly (it converges every tick); upstream's
+`assert(this != opponent)` (`:10868`) is omitted; sim plain-object actor
+models without a StatTable carry luck in `.thieving.luck` (`thievingOf`),
+which `luckOf` accepts. Upstream still rolls damage before the hit check
+(`:7548–7558` precedes `:7561+`) — deviation 15 below applies.
 
 Disc ground truth: no demo CRE boots with a nonzero HELD/CASTERHOLD or any
 STATE_STILL/SLEEP bit (`area-boot-real-disc.test.js` — actors boot mobile
@@ -647,12 +685,12 @@ Ability-bonus round (STR→THAC0 row, round 47):
 
 Alt damage dice round (round 50):
 
-14. `LuckyRoll` is **not** ported as a general dice helper: the plain
-    `roll()` consumes no `IE_LUCK`/`IE_DAMAGELUCK` (the per-die
-    `roll += luck` clamp, `Actor.cpp:10887–10897`); luck currently rides
-    saving throws only (`specs/saving-throws.md`). `IE_DAMAGELUCK` is also
-    unseeded (op-only stat). The swap therefore matches upstream only for
-    luckless actors.
+14. ~~`LuckyRoll` is **not** ported as a general dice helper~~ —
+    **resolved round 55**: `sim/combat.js` `luckyRoll` is the full
+    `Actor::LuckyRoll` (`:10866–10919`), hit d20 and both damage rolls
+    ride it; `IE_DAMAGELUCK` (145) is declared and read under the flag
+    (still op-only — nothing on the disc seeds it, so the golden combat
+    tests stay inert at luck 0). See "LuckyRoll, decoded" above.
 15. GemRB rolls the damage dice **before** the hit chain (`:7548–7558`
     precedes `:7561+`), consuming RNG on swings that then miss; we roll
     only on landed hits. An RNG-stream divergence, not an observable-behavior

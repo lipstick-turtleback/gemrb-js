@@ -362,7 +362,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// in BaseStats[IE_SAVEVSDEATH…IE_SAVEVSSPELL] upstream, same
 			// import-bypasses-clamp law as the resists. The luck byte
 			// (0x6d, signed, :1331) seeds IE_LUCK — GetSavingThrow adds
-			// GetStat(IE_LUCK) to every save (Actor.cpp:3285).
+			// GetStat(IE_LUCK) to every save (Actor.cpp:3288).
 			const saveStats = [
 				STAT.SAVEVSDEATH, // :226
 				STAT.SAVEVSWANDS,

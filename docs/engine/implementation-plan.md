@@ -476,6 +476,30 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 55): **LuckyRoll full — one dice helper, luck rides the
+combat dice** — `Actor::LuckyRoll` (`Actor.cpp:10866–10919`, flags
+`Actor.h:44–47`) lands as `combat.js luckyRoll`, replacing the thieving
+port's argument-luck stub (deleted; bash lock `:149` and pickpocket
+`:4721–4723` repointed, their tests keep passing because `luckOf` accepts
+a model actor's `.thieving.luck` where no StatTable exists). All three
+ported call sites ride it: the hit d20 `LuckyRoll(1,
+ATTACK_ROLL_DICE_SIDES, 0, LR_CRITICAL)` (`:7530` — `ATTACK_ROLL_DICE_SIDES`
+= 20 hardcoded with cite, upstream's `GetMiscRule`/`miscrule.2da` read is
+disc-absent, `ITEM_CASTERLEVEL` precedent) and both damage rolls —
+normal `:7557` + MC_LARGE alternative `:7555`, `LR_DAMAGELUCK` no
+opponent — the old `max(1,…)` damage floor dropped (the ported `dice < 1`
+short-circuit, `:10886–10888`, already guarantees ≥ 1 and consumes zero
+RNG: the 0d6 drow weapons roll nothing). Quirks verbatim: misses/hits
+counted from the raw pre-luck roll (`:10892–10897`), per-die clamp
+(`:10898–10903`), LR_CRITICAL nat-extreme early-outs, and the
+**overbearing-luck hack** `:10912–10917` (luck can never fake a nat 20 —
+the hit chain tests the returned d20, so raw 15+luck 10 is an ordinary
+hit at 19); saving throws stay off LuckyRoll (raw d20 + luck, `:3238`/`:3288`). `IE_DAMAGELUCK` (145) declared and read under the flag — op-only
+stat, disc-unseeded, golden combat tests inert at luck 0. Deviations:
+GetSafeStat PrevStats → Modified; `assert(this != opponent)` omitted
+(`specs/stat-mods.md` "LuckyRoll, decoded"; `lucky-roll.test.js` 11
+synthetic cases incl. attackRoll + damage-wiring tests).
+
 Landed (round 54): **sleep-on-fists — lethal stunning damage sleeps
 instead of killing** — the `Actor::Damage` limb (`Actor.cpp:4438–4454`)
 lands in `spells.js damageActor` just after the LastHitter write: under the

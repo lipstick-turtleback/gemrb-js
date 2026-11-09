@@ -6,6 +6,45 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — LuckyRoll full: one dice helper, quirks kept verbatim (round 55)
+
+`Actor::LuckyRoll` (`Actor.cpp:10866–10919`) had **two** sim ports: the
+thieving round's stub (luck handed in as an argument — it could not read
+stats) and nothing for combat, which rolled raw dice and floored damage
+with `max(1, …)`. Decision: **one** implementation, in `combat.js`, wired
+into all three ported call sites — the hit d20 (`:7530`, LR_CRITICAL),
+normal damage (`:7557`) and the MC_LARGE alternative (`:7555`, both
+LR_DAMAGELUCK, no opponent) — and the thieving stub deleted. The stub's
+two callers (`:149`, `:4721–4723`) keep working because `luckOf` reads a
+plain-object actor model's `.thieving.luck` when it carries no StatTable:
+upstream always read luck internally, so the argument-luck stub was the
+deviation, and this removes it instead of adding a second one.
+
+Laws kept verbatim, quirks and all: misses/hits counted from the **raw**
+roll before luck (`:10892–10897`); per-die clamp to [1, size]
+(`:10898–10903`); `dice < 1 || size < 1` short-circuit that consumes **no RNG**
+(`:10886–10888`) — the nine 0d6 drow weapons and every 0-dice bonus roll;
+LR_CRITICAL's all-nat-1 / all-nat-max early-outs; and the **overbearing-
+luck hack** `:10912–10917` (`result + add >= size*dice → size*dice − 1`)
+— luck can never fake a natural 20, and because the hit chain tests the
+**returned** d20 for naturals, a luck-boosted roll is an ordinary hit.
+The damage path drops the old `max(1, …)` floor: the ported short-circuit
+already guarantees ≥ 1, so removing it is inert at luck 0 and keeps the
+golden combat tests (all luckless) untouched.
+
+`ATTACK_ROLL_DICE_SIDES` (20) is hardcoded with cite, mirroring the
+`ITEM_CASTERLEVEL` precedent: upstream reads it from `miscrule.2da` via
+`GetMiscRule` (`:7355`, `GameData.cpp:995–1000`) and while the GemRB-
+bundled table is vendored in `core/data/unhardcoded/shared.js`, the demo
+disc ships no `miscrule.2da` for the sim to read. LR_NEGATIVE is ported
+with no ported consumer yet (spell resistance `:7462`; the FXOpcodes
+dispel `:4902`, Maze `:6075` and trap-lay `:7086` checks) — the function
+is ported whole, not half. Deviations, documented in `specs/stat-mods.md`: `GetSafeStat`'s
+PrevStats read (`Actor.cpp:451–459`) replaced by Modified, and upstream's
+`assert(this != opponent)` (`:10868`) omitted.
+
+---
+
 ## 2026-11-09 — Sleep-on-fists: porting an unsigned-compare quirk verbatim (round 54)
 
 The lethal-stunning-blow limb inside `Actor::Damage` (`Actor.cpp:4438–4454`)

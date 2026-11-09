@@ -14,8 +14,6 @@ import {
 	equippedSlots,
 	findStealableItem,
 	HC,
-	LR_CRITICAL,
-	luckyRoll,
 	makeStringsResolver,
 	openContainer,
 	pickpocket,
@@ -94,28 +92,6 @@ const container = (over = {}) => ({
 
 const lockpickActor = { id: 21, thieving: { lockpicking: 12, traps: 10, pickpocket: 0, luck: 0 } };
 const bashActor = { id: 21, strength: 18, strengthExtra: 50, cre: {} };
-
-test("luckyRoll: dice/size<1 returns add+luck clamped to ≥1", () => {
-	assert.equal(luckyRoll(seq([0.5]), { dice: 0, size: 10, add: 3, luck: 0, flags: 0 }), 3); // Actor.cpp:10875–10877
-	assert.equal(luckyRoll(seq([0.5]), { dice: 1, size: 0, add: 3, luck: 0, flags: 0 }), 3);
-	assert.equal(luckyRoll(seq([0.5]), { dice: 0, size: 0, add: 0, luck: 0, flags: 0 }), 1);
-});
-
-test("luckyRoll: critical tail (LR_CRITICAL)", () => {
-	// all raw ones → 1 (:10909)
-	assert.equal(luckyRoll(seq([0]), { dice: 1, size: 10, add: 5, flags: LR_CRITICAL }), 1);
-	// all max → size*dice (:10910)
-	assert.equal(luckyRoll(seq([0.999999]), { dice: 1, size: 10, add: 5, flags: LR_CRITICAL }), 10);
-	// overflow clamp: 5 + add 9 ≥ 10 → 9 (:10911–10913)
-	assert.equal(luckyRoll(seq([0.4]), { dice: 1, size: 10, add: 9, flags: LR_CRITICAL }), 9);
-	// flags=0 (TryBashLock, :149): no clamp, add passes through
-	assert.equal(luckyRoll(seq([0.4]), { dice: 1, size: 10, add: 45, flags: 0 }), 50); // 1+floor(0.4·10)=5 → 5+45
-});
-
-test("luckyRoll: LR_NEGATIVE negates luck before the early return", () => {
-	// Actor.cpp:10871: luck = -luck; dice<1 path then uses the negated value
-	assert.equal(luckyRoll(seq([0]), { dice: 0, size: 0, add: 3, luck: 2, flags: 4 }), 1); // 3-2=1… >1? no → 1
-});
 
 test("readAbilityTable: fix-hack loads first row into leading slots", () => {
 	// Interface.cpp:148–153: row name "1" → fix=1; slot0 = row0 value, row i → slot i+1

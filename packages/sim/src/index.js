@@ -35,7 +35,19 @@ export {
 	verbalConstant,
 } from "./banter.js";
 export { COLOR_SLOTS, makeDefaultPC, PC_ANIM_IDS } from "./chargen.js";
-export { applyHasteApr, attackPass, attackRoll, attacksPerRound, die, FIST } from "./combat.js";
+export {
+	ATTACK_ROLL_DICE_SIDES,
+	applyHasteApr,
+	attackPass,
+	attackRoll,
+	attacksPerRound,
+	die,
+	FIST,
+	LR_CRITICAL,
+	LR_DAMAGELUCK,
+	LR_NEGATIVE,
+	luckyRoll,
+} from "./combat.js";
 export {
 	COMBAT_COUNTER,
 	DS_APPEND,
@@ -267,10 +279,6 @@ export {
 	IE_INV_ITEM_UNSTEALABLE,
 	ITM_STEALING,
 	IW_NO_EQUIPPED,
-	LR_CRITICAL,
-	LR_DAMAGELUCK,
-	LR_NEGATIVE,
-	luckyRoll,
 	makeStringsResolver,
 	openContainer,
 	pickpocket,

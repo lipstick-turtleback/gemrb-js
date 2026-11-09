@@ -493,7 +493,7 @@ test("immobile and sleeping targets are auto-hit — even on a natural 1 (Actor.
 // for AltDamageBonus — "make sure not to discard other damage bonuses from
 // above". All 10 alt-bearing headers the disc ships roll d6 (probe); nine
 // of them 0d6 — LuckyRoll's `dice < 1` path returns max(add, 1)
-// (Actor.cpp:10873–10875), which our roll() passthrough + damage floor
+// (Actor.cpp:10886–10888), which our roll() passthrough + damage floor
 // reproduces without consuming a die.
 test("MC_LARGE_CREATURE swaps the damage dice and the weapon's own bonus (Actor.cpp:7552–7555)", () => {
 	const flagged = () => {

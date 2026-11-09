@@ -90,9 +90,13 @@ export const STAT = Object.freeze({
 	RESISTPOISON: 74, // :298 (dmginfo DAMAGE_POISON row; poison op 56 unported)
 	MINHITPOINTS: 83, // :307 (the fists-sleep guard, Actor.cpp:4440)
 	// IE_LUCK :252. Added to every saving throw (GetSavingThrow
-	// Actor.cpp:3285 `ret += GetStat(IE_LUCK)`) and to hit rolls; the CRE
+	// Actor.cpp:3288 `ret += modifier + GetStat(IE_LUCK)`) and to hit rolls; the CRE
 	// luck byte @0x6d seeds it (signed, CREImporter.cpp:1331).
 	LUCK: 32, // :252
+	// IE_DAMAGELUCK :411. Only LuckyRoll's LR_DAMAGELUCK flag reads it
+	// (Actor.cpp:10875–10877) — the damage dice shift; no CRE byte seeds
+	// it, effects only (and the demo KEY indexes no effect files at all).
+	DAMAGELUCK: 145, // ie_stats.h:411
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MENTALSPEED: 77, // :301
 	PHYSICALSPEED: 78, // :302
