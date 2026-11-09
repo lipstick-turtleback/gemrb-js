@@ -19,11 +19,18 @@
 /** Column 0 of strmod/strmodex — "to hit, damage, open doors, weight
  * allowance" (Interface.cpp:3957–3958), i.e. TO_HIT on the disc headers. */
 export const STR_TO_HIT = 0;
+/** Column 1 — DAMAGE, read by Actor::WeaponDamageBonus (Actor.cpp:7686). */
+export const STR_DAMAGE = 1;
 
 /** Weapon extended-header RechargeFlags bits that let a melee weapon use
  * the wielder's Strength bonus (Item.h:55/58; Inventory.cpp:1527/1529
  * copies them onto the weapon as WEAPON_USESTRENGTH / WEAPON_USESTRENGTH_HIT). */
 export const WEAPON_USESTRENGTH_HIT_FLAGS = 0x01 | 0x08;
+/** Gate of Actor::WeaponDamageBonus: WEAPON_USESTRENGTH (32) or
+ * WEAPON_USESTRENGTH_DMG (64) (Actor.cpp:7676–7678; Inventory.cpp:1527/1528
+ * from the raw IE_ITEM_USESTRENGTH / IE_ITEM_USESTRENGTH_DMG bits,
+ * Item.h:55/57) — a different flag pair than the hit gate. */
+export const WEAPON_USESTRENGTH_DMG_FLAGS = 0x01 | 0x04;
 
 /**
  * ReadAbilityTable port (Interface.cpp:140–162): flatten a 2DA to one
@@ -44,10 +51,10 @@ export function readAbilityTable(table, rows) {
 			: 0;
 	for (let j = 0; j < columns; j++) {
 		for (let i = 0; i < fix && i < rows; i++) {
-			out[rows * j + i] = Number.parseInt(file[0]?.[j] ?? "0", 10) || 0; // Interface.cpp:149
+			out[rows * j + i] = Number.parseInt(file[0]?.[j] ?? "0", 10) || 0; // Interface.cpp:153
 		}
 		for (let i = 0; i + fix < rows; i++) {
-			out[rows * j + i + fix] = Number.parseInt(file[i]?.[j] ?? "0", 10) || 0; // :153
+			out[rows * j + i + fix] = Number.parseInt(file[i]?.[j] ?? "0", 10) || 0; // :159
 		}
 	}
 	return out;

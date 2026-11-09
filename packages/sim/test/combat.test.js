@@ -315,8 +315,11 @@ const strMods = () => {
 	const strmod = new Array(4 * 26).fill(0);
 	strmod[0 * 26 + 19] = 3;
 	strmod[0 * 26 + 18] = 1;
+	strmod[1 * 26 + 19] = 7; // DAMAGE column, as the disc ships it
+	strmod[1 * 26 + 18] = 2;
 	const strmodex = new Array(4 * 101).fill(0);
 	strmodex[0 * 101 + 50] = 2;
+	strmodex[1 * 101 + 50] = 1;
 	return { maximumAbility: 25, strmod, strmodex }; // strModTables shape
 };
 const blade = (flags) => ({
@@ -407,4 +410,31 @@ test("18/xx adds the strmodex row only for score 18 — from plain fields or the
 		g([0.1, 0.5], { thac0: 15, numAttacks: 1, stats, weapon: blade(1) }),
 		"18/50 via StatTable hits like the plain-field attacker",
 	);
+});
+
+// WeaponDamageBonus (Actor.cpp:7675–7689) gates on a DIFFERENT header-flag
+// pair than the hit row: WEAPON_USESTRENGTH (0x01) or EE's
+// WEAPON_USESTRENGTH_DMG (0x04) — Inventory.cpp:1527/1528 — and its result
+// ADDS to the dice (damage form, unlike the negated THAC0 row).
+test("the strmod DAMAGE row rides the dice only for USESTRENGTH(_DMG) weapons (WeaponDamageBonus, Actor.cpp:7675–7689)", () => {
+	// thac0 15 vs AC 10: d20 = 9 (0.45) hits with no ability row; d4 = 1
+	// (0.0). STR 19: DAMAGE row +7 (synthetic disc value).
+	const dmg = (flags, game) =>
+		attackRoll({
+			game: { rng: rngFrom(0.45, 0.0), strMods: strMods(), ...game },
+			attacker: { thac0: 15, numAttacks: 1, str: 19, strExtra: 0, weapon: blade(flags) },
+			target: liveTarget(100, 10),
+		})?.damage;
+	assert.equal(dmg(0x00), 1, "unflagged blade: bare d4");
+	assert.equal(dmg(0x01), 8, "USESTRENGTH also feeds the damage row");
+	assert.equal(dmg(0x04), 8, "EE USESTRENGTH_DMG alone feeds the damage row");
+	assert.equal(dmg(0x08), 1, "USESTRENGTH_HIT is the hit gate only — no DAMAGE row");
+	// 18/50: strmod DAMAGE row 2 + strmodex row 50 (+1) = +3 (the disc
+	// ships 2 + 1; the synthetic table mirrors both).
+	const hit18 = attackRoll({
+		game: { rng: rngFrom(0.45, 0.0), strMods: strMods() },
+		attacker: { thac0: 15, numAttacks: 1, str: 18, strExtra: 50, weapon: blade(0x01) },
+		target: liveTarget(100, 10),
+	});
+	assert.equal(hit18?.damage, 4, "d4 1 + 2 + 1");
 });

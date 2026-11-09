@@ -22,7 +22,13 @@
 
 import { mainLogger } from "@grb/core";
 
-import { STR_TO_HIT, strengthBonus, WEAPON_USESTRENGTH_HIT_FLAGS } from "./ability-bonuses.js";
+import {
+	STR_DAMAGE,
+	STR_TO_HIT,
+	strengthBonus,
+	WEAPON_USESTRENGTH_DMG_FLAGS,
+	WEAPON_USESTRENGTH_HIT_FLAGS,
+} from "./ability-bonuses.js";
 import { IF_REALLYDIED } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
@@ -106,18 +112,21 @@ export function die(target) {
  * …), :7557).
  */
 /**
- * The STR-to-THAC0 ability row of Actor::GetTHAbilityBonus (Actor.cpp:
- * 7162–7214, BG2 melee branch; see the call site for the flag law and the
- * dead-in-BG2 DEX/finesse note). Reads the wielder's Strength from the
- * StatTable when present, else the plain belt fields — the same belt
- * pattern as `ac`/`numAttacks` above. No tables yet → no bonus.
- * @returns {number} positive table bonus (caller subtracts it)
+ * Shared gate+read for the two Strength rows upstream consults per swing:
+ * the THAC0 row of Actor::GetTHAbilityBonus (Actor.cpp:7162–7214, BG2 melee
+ * branch; see the call site for the flag law and the dead-in-BG2 DEX/finesse
+ * note) and the damage row of Actor::WeaponDamageBonus (Actor.cpp:
+ * 7675–7689). The flag sets differ between the two (Item.h:55–58). Reads the
+ * wielder's Strength from the StatTable when present, else the plain belt
+ * fields — the same belt pattern as `ac`/`numAttacks` above. No tables yet →
+ * no bonus.
+ * @returns {number} positive table bonus (hit caller subtracts it; damage caller adds)
  */
-function abilityToHitBonus(attacker, weapon, strMods) {
-	if (!strMods || (weapon.rechargeFlags & WEAPON_USESTRENGTH_HIT_FLAGS) === 0) return 0;
+function abilityRowBonus(attacker, weapon, strMods, flags, column) {
+	if (!strMods || (weapon.rechargeFlags & flags) === 0) return 0;
 	const str = attacker.stats ? attacker.stats.getBase(STAT.STR) : (attacker.str ?? 0);
 	const strx = attacker.stats ? attacker.stats.getBase(STAT.STREXTRA) : (attacker.strExtra ?? 0);
-	return strengthBonus(strMods, STR_TO_HIT, str, strx);
+	return strengthBonus(strMods, column, str, strx);
 }
 
 export function attackRoll({ game, attacker, target }) {
@@ -148,7 +157,13 @@ export function attackRoll({ game, attacker, target }) {
 	// get nothing (:7203–7205). Upstream stores it NEGATED for BG2
 	// (`ToHit.SetAbilityBonus(-(dexbonus + strbonus))`, :7213), so in the
 	// threshold form the positive table value is SUBTRACTED below.
-	const ability = abilityToHitBonus(attacker, weapon, game?.strMods);
+	const ability = abilityRowBonus(
+		attacker,
+		weapon,
+		game?.strMods,
+		WEAPON_USESTRENGTH_HIT_FLAGS,
+		STR_TO_HIT,
+	);
 	const thac0 = (attacker.thac0 ?? DEFAULT_THAC0) - (weapon.thac0Bonus ?? 0) - fxToHit - ability;
 	// Effective AC: GemRB's hit check reads the ArmorClass line, which is
 	// signed int totals — `int total`/`int natural` (CombatInfo.h:44–45,
@@ -202,9 +217,24 @@ export function attackRoll({ game, attacker, target }) {
 	// GemRB floors a landed hit at 1 damage ("bad luck, effects and/or profs
 	// on lowlevel chars", Actor.cpp:7559) — a cursed weapon's negative bonus
 	// never turns a successful swing into a scratch.
+	// Actor::WeaponDamageBonus (Actor.cpp:7675–7689): a weapon flagged
+	// USESTRENGTH or EE's USESTRENGTH_DMG (Item.h:55/57 →
+	// WEAPON_USESTRENGTH/WEAPON_USESTRENGTH_DMG at Inventory.cpp:1527/1528 —
+	// a DIFFERENT flag pair than the hit gate above) adds the wielder's
+	// strmod DAMAGE column (GetStrengthBonus column 1, :7686). The IWD2
+	// `third` branch (150 % two-handed / 50 % off-hand, :7679–7684) is
+	// unreachable on BG2 (no third edition); deviation. Damage bonuses ADD
+	// (unlike the negated THAC0 row above).
+	const abilityDamage = abilityRowBonus(
+		attacker,
+		weapon,
+		game?.strMods,
+		WEAPON_USESTRENGTH_DMG_FLAGS,
+		STR_DAMAGE,
+	);
 	const damage = Math.max(
 		1,
-		roll(rng, weapon.diceThrown, weapon.diceSides, weapon.damageBonus ?? 0),
+		roll(rng, weapon.diceThrown, weapon.diceSides, (weapon.damageBonus ?? 0) + abilityDamage),
 	);
 	mainLogger.combat(
 		"Combat",

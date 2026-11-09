@@ -476,6 +476,23 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 48): **strmod DAMAGE row** — round 47's tables gained their
+other melee consumer. `Actor::WeaponDamageBonus` (`Actor.cpp:7675–7689`,
+`damage +=` inside the `PerformAttack` roll at `:9669`) adds
+`GetStrengthBonus(1, …)` — the DAMAGE column of the same `strmod`/
+`strmodex` arrays — under a **different** header gate than the hit row:
+raw `IE_ITEM_USESTRENGTH|IE_ITEM_USESTRENGTH_DMG` (`Item.h:55/57` →
+`Inventory.cpp:1527/1528`, bits 0x01|0x04) vs the hit gate's 0x01|0x08,
+so a `USESTRENGTH_HIT`-only weapon hits harder but not deeper — two
+masks (`WEAPON_USESTRENGTH_HIT_FLAGS` / `_DMG_FLAGS`) kept apart
+deliberately. The value ADDS (damage form — no negation; the `:7213`
+sign law is per-consumer), lands inside the min-1 damage floor, and
+shares one `abilityRowBonus` helper with the hit row. IWD2 `third`
+branch (150 % two-handed / 50 % off-hand, `:7679–7684`) unreachable on
+BG2. Disc DAMAGE pins: 18→+2, 19→+7; strmodex ex50→+1, ex100→+4. Law
+doc: `specs/stat-mods.md` "The STR ability rows". Tests: +1 combat
+(all four flag combinations) +4 disc column-1 assertions.
+
 Landed (round 47): **STR→THAC0 ability row** — strength reaches the hit
 check through the weapon's own header flags. Melee consults it only when
 the ITM extended header carries `IE_ITEM_USESTRENGTH` / EE

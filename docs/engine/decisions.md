@@ -6,7 +6,29 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
-## 2026-11-09 — STR→THAC0 ability row: flagged weapons consult `strmod`/`strmodex`
+## 2026-11-09 — strmod DAMAGE row rides the dice; the gate is 0x01|0x04, not the hit gate
+
+Round 48. `Actor::WeaponDamageBonus` (`Actor.cpp:7675–7689`, applied as
+`damage +=` inside the `PerformAttack` damage roll at `:9669`) adds
+`GetStrengthBonus(1, IE_STR, IE_STREXTRA)` — the DAMAGE column of the very
+`strmod`/`strmodex` tables round 47 loaded — but under a **different**
+extended-header gate than the hit row: `WEAPON_USESTRENGTH` (32) or EE's
+`WEAPON_USESTRENGTH_DMG` (64) (`Item.h:55/57` → `Inventory.cpp:1527/1528`),
+i.e. raw bits `0x01 | 0x04`, while the hit gate was `0x01 | 0x08`. Keeping
+two separate flag masks (`WEAPON_USESTRENGTH_HIT_FLAGS` /
+`WEAPON_USESTRENGTH_DMG_FLAGS` in `sim/ability-bonuses.js`) rather than one
+"uses strength" bit preserves what the disc bytes say per half-row: a
+`USESTRENGTH_HIT`-only weapon hits harder but not deeper. The value ADDS
+(damage form, no negation — the sign law is per consumer, not per table),
+lands inside the `Math.max(1, …)` floor, and reads the same StatTable-or-
+belt Strength source as the hit row via one shared `abilityRowBonus` helper.
+The IWD2-only `third` branch (150 % two-handed / 50 % off-hand multipliers,
+`:7679–7684`) is skipped — unreachable on BG2 like round 47's finesse law.
+Disc DAMAGE pins: 18→+2, 19→+7; strmodex ex50→+1, ex100→+4. Tests pin the
+four flag combinations (0/1/4/8) so a future refactor cannot merge the
+gates. Law: `specs/stat-mods.md` "The STR ability rows".
+
+: flagged weapons consult `strmod`/`strmodex`
 
 Round 47. `Actor::GetTHAbilityBonus` (`Actor.cpp:7162–7216`) gates the melee
 Strength bonus on the ITM extended-header flags `IE_ITEM_USESTRENGTH`

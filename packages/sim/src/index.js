@@ -3,9 +3,11 @@
 export {
 	ensureStrMods,
 	readAbilityTable,
+	STR_DAMAGE,
 	STR_TO_HIT,
 	strengthBonus,
 	strModTables,
+	WEAPON_USESTRENGTH_DMG_FLAGS,
 	WEAPON_USESTRENGTH_HIT_FLAGS,
 } from "./ability-bonuses.js";
 export { bootArea } from "./area-boot.js";

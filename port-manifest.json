@@ -301,6 +301,13 @@
 			"status": "done",
 			"tests": "packages/sim/test/ability-bonuses.test.js (5: column-major signed flatten + pad, fix-hack row-0 duplication, value/ex clamps and score-18-only strmodex, ensureStrMods async/no-overwrite, maximumAbility 25 default); packages/sim/test/combat.test.js (+2: STR-flagged weapon adds the strmod row, 18/xx strmodex only at 18 — StatTable and plain-field paths); packages/sim/test/ability-bonuses-real-disc.test.js (2, disc-gated: strmod 26 rows 18→+1/19→+3/strmodex ex100→+2; bootArea seeds game.strMods (4×26) and weapon rechargeFlags AMWYVERN/GERETH=1, BRELM/STEALGRD=3)",
 			"notes": "Disc dig: the finesse DEX row is provably dead on BG2 — HasFeat reads IE_FEATS1..3 which no BG2 CRE import ever fills, so the loader XOR branch never fires; no DEX code ported. strmodex column 1 (18/xx damage bonus) materialized but unread until the damage-side hook. Dexmod left for ranged/invisibility work."
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:7675–7689 (WeaponDamageBonus — gate WEAPON_USESTRENGTH|WEAPON_USESTRENGTH_DMG, returns GetStrengthBonus column 1; IWD2 third branch 150%/50% :7679–7684), :9669 (damage += in PerformAttack roll), core/Inventory.cpp:1527/1528 (raw→weapon flag copy), core/Item.h:55/57 (IE_ITEM_USESTRENGTH, IE_ITEM_USESTRENGTH_DMG); core/Interface.cpp:3955–3970 (table math, shared with round 47)",
+			"target": "packages/sim/src/ability-bonuses.js (STR_DAMAGE=1, WEAPON_USESTRENGTH_DMG_FLAGS=0x01|0x04); packages/sim/src/combat.js (attackRoll damage: abilityRowBonus gated on the damage flags ADDS the column-1 row inside the min-1 floor; hit/damage share one helper, two masks)",
+			"status": "done",
+			"tests": "packages/sim/test/combat.test.js (+1: DAMAGE row for flag 0/1/4/8 — 0x08 hit-gate-only gains no damage row, 0x04 alone feeds damage; 18/50 = +2+1), packages/sim/test/ability-bonuses-real-disc.test.js (+4 disc pins: strmod DAMAGE 18→2/19→7, strmodex DAMAGE ex50→1/ex100→4)",
+			"notes": "Gate kept as two separate masks (0x01|0x08 vs 0x01|0x04) so a refactor cannot merge them: the disc says which half-row the flag bought. Bonus ADDS (damage form) — the round-47 negation law is per-consumer. IWD2 two-handed/offhand multipliers unreachable on BG2, skipped like the finesse row."
 		}
 	]
 }

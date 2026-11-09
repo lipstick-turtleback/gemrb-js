@@ -188,6 +188,10 @@ wielder's `strmod`/`strmodex` TO_HIT row (`Interface.cpp:3955–3970`,
 negated per `Actor.cpp:7213` (`sim/ability-bonuses.js`, shared law with the
 thieving port); the finesse DEX branch was dug and proven dead on BG2
 (`IE_FEATS1..3` is IWD2-only, `CREImporter.cpp:1521–1524`)
-(`specs/stat-mods.md`).
+(`specs/stat-mods.md`); and the same tables' DAMAGE column riding the
+damage dice — `WeaponDamageBonus` (`Actor.cpp:7675–7689`) gates on
+`WEAPON_USESTRENGTH|WEAPON_USESTRENGTH_DMG` (`Item.h:55/57`, raw bits
+0x01|0x04 — the hit row keeps 0x01|0x08) and ADDS the column-1 row
+(damage form, no negation) (`specs/stat-mods.md`).
 Next in this vein: the remaining
 combat backlog (chunky-death, sleep-on-fists, op 56 poison resist).

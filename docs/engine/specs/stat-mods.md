@@ -350,7 +350,7 @@ already sees the values). Ground truth on the BG2 demo disc (AR0601):
 Fire Mephit carries fire 125 + magic-fire 125, Steam Mephit 100/100,
 Air/Mist/Smoke all zero — asserted in `area-boot-real-disc.test.js`.
 
-## The STR→THAC0 ability row (GetTHAbilityBonus, round 47)
+## The STR ability rows (GetTHAbilityBonus + WeaponDamageBonus, rounds 47–48)
 
 `Actor::GetTHAbilityBonus` (`Actor.cpp:7162–7216`) adds the wielder's ability
 bonus to the melee hit roll, gated by the weapon's header flags: only if the
@@ -363,6 +363,21 @@ and get nothing (`:7203–7205`). Upstream stores the result **negated** for
 BG2 (`ToHit.SetAbilityBonus(-(dexbonus + strbonus))`, `:7213`) because the
 bonus-form ToHit is _added_ to the roll; in our THAC0-threshold form the
 positive table value is **subtracted from the threshold** (`combat.js`).
+
+**Round 48: the DAMAGE row.** `Actor::WeaponDamageBonus` (`Actor.cpp:
+7675–7689`, called `damage += WeaponDamageBonus(wi)` at `:9669` inside the
+`PerformAttack` damage roll) consults the _same_ table one column over —
+`GetStrengthBonus(1 /* DAMAGE */, IE_STR, IE_STREXTRA)` (`:7686`) — under a
+**different** header gate: `WEAPON_USESTRENGTH` (32, raw
+`IE_ITEM_USESTRENGTH` `Item.h:55`, → `Inventory.cpp:1527`) or EE's
+`WEAPON_USESTRENGTH_DMG` (64, raw `IE_ITEM_USESTRENGTH_DMG` `Item.h:57`, →
+`Inventory.cpp:1528`) — bits `0x01 | 0x04`, not the hit gate's `0x01 | 0x08`.
+So a `USESTRENGTH_HIT`-only weapon hits harder but not deeper, and the raw
+flag decides which half of the strength row the disc bought. The result
+**adds** to the dice (damage form — no negation like the THAC0 row); the
+IWD2-only `third` branch's 150 %-two-handed / 50 %-off-hand multipliers
+(`:7679–7684`) are unreachable on BG2. Disc DAMAGE rows: 18→+2, 19→+7,
+20→+8; strmodex DAMAGE ex50→+1, ex100→+4 (18/50 → +3, 18/100 → +6).
 
 `GetStrengthBonus` (`Interface.cpp:3955–3970`): `value = Clamp(value, 0,
 MaximumAbility)` (`:3959`); if `value == 18 && !RULES_3ED` it adds
@@ -378,7 +393,7 @@ column-major **flat array**, `out[rows*column + row]`, values
 fix hack at `:148–152`: if the first row name's first char is not `'0'`, it
 is parsed as a header count `fix`, the first `fix` slots of every column get
 **row 0's field**, and the main loop maps **file row `i` → slot `i + fix`**
-(`:155–157`) — so file row 0 lands _twice_ (slot 0..fix−1 copy and slot
+(`:157–160`) — so file row 0 lands _twice_ (slot 0..fix−1 copy and slot
 `fix`). Never fires on BG2: all four ability tables start at row `"0"`
 (strmod 26 rows, strmodex 101, dexmod 26, xpbonus named rows).
 
@@ -404,8 +419,11 @@ Implementation lives in `sim/ability-bonuses.js` — the single home of
 `readAbilityTable`/`strengthBonus`, shared with the thieving open-doors
 column (`thieving.js`, `Interface.cpp:3955` column 2); `ensureStrMods` loads
 `strmod`/`strmodex` lazily beside `ensureDmgInfo` (miss/no-table yet → no
-bonus, same fire-and-forget contract). Disc ground truth: strmod TO_HIT
-18→+1, 19/20→+3; strmodex TO_HIT ex50→+0, ex100→+2; booted AR0702 carries
+bonus, same fire-and-forget contract); `combat.js` reads column 0 through
+`abilityRowBonus(..., WEAPON_USESTRENGTH_HIT_FLAGS, STR_TO_HIT)` and column 1
+through `(..., WEAPON_USESTRENGTH_DMG_FLAGS, STR_DAMAGE)`. Disc ground truth:
+strmod TO_HIT 18→+1, 19/20→+3; strmodex TO_HIT ex50→+0, ex100→+2; strmod
+DAMAGE 18→+2, 19→+7; strmodex DAMAGE ex50→+1, ex100→+4; booted AR0702 carries
 AMWYVERN/GERETH weapon flags=1 (`IE_ITEM_USESTRENGTH` — even the wyvern's
 natural-attack header) and BRELM/STEALGRD flags=3 (`USESTRENGTH|BREAKABLE`
 `Item.h:56` — only bit 1 qualifies) — all asserted in
@@ -456,10 +474,11 @@ Ability-bonus round (STR→THAC0 row, round 47):
     see the finesse note above. `dexmod.2da` is likewise not loaded yet; it
     feeds missile AC/reaction with ranged combat and the invisibility
     DEX-loss branch (`Actor.cpp:7272–7289`).
-12. strmod columns 1 (damage) and 3 (weight) are materialized by
-    `readAbilityTable` but only read later: column 1 is the 18/xx melee
-    damage bonus (needs the damage-side hook of `Actor.cpp:7555+`), column 3
-    encumbrance; column 2 (open doors) already served the thieving port.
+12. strmod column 3 (weight/encumbrance, `Actor.cpp:10370`) is materialized
+    by `readAbilityTable` but still unread; column 1 (damage) landed with
+    round 48's `WeaponDamageBonus`, column 2 (open doors) serves the thieving
+    port. `WeaponDamageBonus`'s IWD2 `third` branch (150 % two-handed / 50 %
+    off-hand, `Actor.cpp:7679–7684`) is not ported — unreachable on BG2.
 13. `GetStrengthBonus`'s `RULES_3ED` branches (`Interface.cpp:3962`,
     `GetDexterityBonus` at `:3972–3983`) are the IWD2-style path; BG2 sets
     the flag off, so only the non-3ED branch is ported.

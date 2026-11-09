@@ -16,7 +16,9 @@ test("disc strmod/strmodex feed the TO_HIT column exactly (Interface.cpp:3955–
 	skip,
 }, async () => {
 	const { createGameSources, parse2da, TYPE_BY_EXT } = await import("@grb/core");
-	const { createTableLoader, ensureStrMods, strengthBonus, STR_TO_HIT } = await import("@grb/sim");
+	const { createTableLoader, ensureStrMods, STR_DAMAGE, strengthBonus, STR_TO_HIT } = await import(
+		"@grb/sim"
+	);
 
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -52,6 +54,20 @@ test("disc strmod/strmodex feed the TO_HIT column exactly (Interface.cpp:3955–
 	assert.equal(strengthBonus(tables, STR_TO_HIT, 18, 100), 3, "18/100 adds strmodex row 100 (+2)");
 	assert.equal(strengthBonus(tables, STR_TO_HIT, 20, 0), 3, "STR 20 shares the +3 row with 19");
 	assert.equal(strengthBonus(tables, STR_TO_HIT, 18, 101), 3, "ex clamped to 100");
+	// DAMAGE column (col 1) — the row Actor::WeaponDamageBonus reads
+	// (Actor.cpp:7686). Disc rows: 18→2, 19→7; strmodex 50→1, 100→4.
+	assert.equal(strengthBonus(tables, STR_DAMAGE, 18, 0), 2);
+	assert.equal(strengthBonus(tables, STR_DAMAGE, 19, 0), 7);
+	assert.equal(
+		strengthBonus(tables, STR_DAMAGE, 18, 50),
+		3,
+		"18/50 adds strmodex DAMAGE row 50 (+1)",
+	);
+	assert.equal(
+		strengthBonus(tables, STR_DAMAGE, 18, 100),
+		6,
+		"18/100 adds strmodex DAMAGE row 100 (+4)",
+	);
 });
 
 test("bootArea seeds game.strMods and the ITM header flags onto booted weapons", {
