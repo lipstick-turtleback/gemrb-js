@@ -169,6 +169,9 @@ with melee rerouted through `damageActor` so every hit respects them
 error — `dmginfo.2da` is the real table); and CRE resistance-byte seeding
 into `RESIST* 14–24` at ARE boot via the raw `StatTable.seedBase` import
 write, with the saves/resists/luck block decoded signed (GemRB
-`ieByteSigned` beats IESDP's unsigned labels, `CREImporter.cpp:1306–1331`).
-Next in this vein: the CRE save bytes (decoded signed, no stat slots yet),
-then the remaining combat backlog (chunky-death, sleep-on-fists, op 56).
+`ieByteSigned` beats IESDP's unsigned labels, `CREImporter.cpp:1306–1331`);
+and saving throws — save bytes seeded to stats 9–13 (+ luck 32) at boot,
+with `CheckSaves`/`GetSavingThrow`/`RollSaves`: the shared five-d20
+`IF_USEDSAVE` cache, the bit-mapped `SavingThrowType` table, C-unsigned
+halving (`specs/saving-throws.md`). Next in this vein: the remaining
+combat backlog (chunky-death, sleep-on-fists, op 56 poison resist).

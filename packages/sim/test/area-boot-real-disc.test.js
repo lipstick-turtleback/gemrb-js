@@ -75,6 +75,20 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	assert.deepEqual(resistOf("MEPSTE01"), [100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0]);
 	assert.deepEqual(resistOf("MEPAIR01"), new Array(11).fill(0));
 
+	// CRE save bytes (0x54–0x58, ieByteSigned, CREImporter.cpp:1306–1310)
+	// seed stats 9–13 in the file's own order DEATH,WANDS,POLY,BREATH,SPELL —
+	// NOT the ascending bit order of the SavingThrowType word. Ground truth:
+	// every mephit variant on this disc carries the same block (13/15/14/
+	// 16/16), luck (skills[9] @0x6d :1331) is 0.
+	const savesOf = (creRef) => {
+		const actor = map.actors.find((a) => a.creResRef === creRef);
+		assert.ok(actor, `${creRef} not placed in AR0601`);
+		return Array.from({ length: 5 }, (_, i) => actor.stats.getStat(STAT.SAVEVSDEATH + i) | 0);
+	};
+	assert.deepEqual(savesOf("MEPFIR01"), [13, 15, 14, 16, 16]);
+	assert.deepEqual(savesOf("MEPAIR01"), [13, 15, 14, 16, 16]);
+	assert.equal(map.actors[0].stats.getStat(STAT.LUCK) | 0, 0, "mephits have no luck");
+
 	// ARE exits are mounted on the map (GemRB Map::entrances): AR0601 has
 	// exactly one, "Exit0602", and the area it names really is on the disc.
 	assert.equal(map.entrances.length, 1);
@@ -118,4 +132,28 @@ test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	// Unbound opcodes are expected noise on an area this dense — the point
 	// is that the boot surfaces them instead of hiding them.
 	assert.ok(Array.isArray(log));
+});
+
+test("RIBALD.CRE carries nontrivial save bytes and the max luck byte (raw signed decode)", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, parseCre, TYPE_BY_EXT } = await import("@grb/core");
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	// The disc's full BG2 set rides its KEY (31,024 resources): Ribald the
+	// Ringleader is the canonical save/luck oddity — save vs wands 1, save
+	// vs spells 4, and luck 20 (0x6d, skills[9], read ieByteSigned
+	// CREImporter.cpp:1331) on raw bytes, before any boot seeding.
+	const cre = parseCre({
+		name: "RIBALD.CRE",
+		bytes: await scheduler.getBytes("RIBALD", TYPE_BY_EXT.cre),
+	});
+	assert.deepEqual(cre.saves, [3, 1, 6, 6, 4]); // DEATH,WANDS,POLY,BREATH,SPELL
+	assert.equal(cre.skills[9], 20); // luck
 });

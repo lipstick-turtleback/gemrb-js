@@ -6,6 +6,37 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Saving throws: bit-mapped SavingThrowType, one d20 set per spell, lazy dice priming
+
+Round 44. CRE save bytes `0x54–0x58` now seed stats 9–13 and luck `0x6d`
+seeds stat 32 at ARE boot (raw `seedBase`, same import-write bypass as the
+resistances). Two traps surfaced while porting `CheckSaves`
+(`EffectQueue.cpp:994–1076`):
+
+1. **SavingThrowType is a bitmask mapped through `{SPELL, BREATH, DEATH,
+   WANDS, POLY}`** (`Actor.cpp:3276`), not the sequential stat order —
+   `1` means "save vs spells", and bit order is the law. A value of 2
+   queries breath, not "wands+…". We encode the same table as
+   `SAVE_STATS_BY_BIT` and unit-test bit 0/bit 2 to kill any naive port.
+2. **The save d20s are a shared cache with a two-state flag**
+   (`RollSaves`, `Actor.cpp:3233–3243`; `IF_USEDSAVE` set in
+   `GetSavingThrow` _before_ the dead check, `:3281`). One spell
+   application rolls the shared 1d100 then exactly five d20s; every
+   effect with a save draws from that set and the first passing roll
+   wins. We mirror this with `Scriptable.saveDice` + `usedSave`.
+   **Deviation:** upstream primes the array once in `Actor::Actor():285`;
+   we prime lazily at the first save-bearing fan-out — same total draws
+   per application, different stream offset than upstream's
+   constructor draw (our RNG is our own stream anyway; per-application
+   order 1d100→5×d20 is pinned by test).
+
+Also recorded as law in `specs/saving-throws.md`: saved + not-save-for-half
+**drops the effect**; `Parameter1 /= 2` is C unsigned division of an
+ieDword (`(x>>>0)>>>1`), both SaveForHalf variants (`Actor.h:375–376`)
+are EE-only — all 1,980 save-bit effects on the demo disc are plain
+"saved → dropped". Halving runs on our cloned effect row, so shared spell
+headers are never mutated.
+
 ## 2026-11-09 — CRE byte fields follow GemRB's `ieByteSigned`, not IESDP's unsigned labels; import-time seeding bypasses `ClampStat`
 
 Round 43. Seeding CRE resistances onto `BaseStats` exposed a signedness

@@ -19,12 +19,29 @@ import {
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { isRealStrRef } from "./display.js";
+import { roll } from "./rng.js";
 import { actionNameById } from "./script-actions.js";
+import { STAT } from "./stats.js";
 
 /** Verbose-mode gate: debug lines only build their args when DEBUG is on. */
 function dbg(owner, fmt, ...args) {
 	if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) mainLogger.debug(owner, fmt, ...args);
 }
+
+/**
+ * GetSavingThrow's stat map, `savingThrows` (Actor.cpp:3276) verbatim —
+ * the effect SavingThrowType bit i asks for this save stat. Bit order is
+ * IESDP's (spl_v1.txt: bit 0 Spells, 1 Breath, 2 Paralyze/Poison/Death, 3
+ * Wands, 4 Petrify/Polymorph), which is why it is NOT ascending: bit 0 →
+ * SAVEVSSPELL (13), bit 2 → SAVEVSDEATH (9).
+ */
+const SAVE_STATS_BY_BIT = [
+	STAT.SAVEVSSPELL, // 13 :230
+	STAT.SAVEVSBREATH, // 12 :229
+	STAT.SAVEVSDEATH, // 9  :226
+	STAT.SAVEVSWANDS, // 10 :227
+	STAT.SAVEVSPOLY, // 11 :228
+];
 
 export class Scriptable {
 	/**
@@ -107,6 +124,18 @@ export class Scriptable {
 		 * @type {(slotIndex: number) => boolean}
 		 */
 		this.suppressed = () => false;
+		/**
+		 * lastSave port (Actor.h:302 `ieByte savingThrow[5]`) — the five
+		 * 1d20s pre-rolled once per save-consuming spell application
+		 * (Actor::RollSaves, Actor.cpp:3233–3243). null = never rolled
+		 * (see rollSaves' priming deviation). prevType/prevRoll (:303–304,
+		 * feedback rate-limiting) are skipped with the feedback layer.
+		 */
+		this.saveDice = null;
+		/** IF_USEDSAVE mirror (Actor.cpp:3281): getSavingThrow arms it,
+		 * rollSaves only re-rolls the dice when it was armed — spells whose
+		 * effects never ask for a save reuse the dice of the prior pass. */
+		this.usedSave = false;
 	}
 
 	addScript(slotIndex, script) {
@@ -377,6 +406,64 @@ export class Scriptable {
 		if (this.triggerCountdown > 0) this.triggerCountdown--; // :269-271 (same tick)
 		this.idleTicks = 0; // :267
 		return true;
+	}
+
+	/**
+	 * Port of Actor::RollSaves (Actor.cpp:3233–3243): pre-roll one die for
+	 * each of the five save types (`lastSave.savingThrow`, Actor.h:302) for
+	 * the duration of a single spell/fx application — AddAllEffects calls
+	 * this once per target before its effect loop (EffectQueue.cpp:662–664).
+	 * The dice are re-rolled only when the previous application actually
+	 * asked for a save (`IF_USEDSAVE`, :3236/3241), so back-to-back save
+	 * spells get fresh dice while a save-less pass keeps the old ones. Dice
+	 * sides = miscrule.2da:7 SAVING_THROW_DICE_SIDES = 20 (`RAND<ieByte>(1,
+	 * saveDiceSides)` = a fresh 1d20 per slot).
+	 * Deviation: upstream primes the dice in the Actor constructor (:285)
+	 * with the global core RNG; we have no world there, so the first call
+	 * primes instead (saveDice === null) — statistically the same fresh 1d20.
+	 * @param {{ rng: () => number }} world
+	 */
+	rollSaves(world) {
+		if (this.saveDice === null || this.usedSave) {
+			this.saveDice = new Array(5);
+			for (let i = 0; i < 5; i++) {
+				this.saveDice[i] = roll(world.rng, 1, 20, 0); // :3238
+			}
+			this.usedSave = false; // :3241
+		}
+	}
+
+	/**
+	 * Port of Actor::GetSavingThrow (Actor.cpp:3279–3312), the BG2 (non-3ED)
+	 * branch: success iff `dice + modifier + GetStat(IE_LUCK) >=
+	 * GetStat(saveStat)`. The save index comes from the fixed
+	 * `savingThrows` map (Actor.cpp:3276, module-level SAVE_STATS_BY_BIT
+	 * below) — NOT ascending: bit 0 rolls vs spells (stat 13), bit 2 vs
+	 * death (stat 9). Dead targets fail automatically (:3283). Arming
+	 * usedSave happens FIRST (:3281), before the dead return. The dice are
+	 * the cached rollSaves values, not a fresh roll per effect — one d20
+	 * per save type per spell application.
+	 * Deviations: no AdjustSaveVsSchool school bonus (:3286–3292, needs the
+	 * fx_save_vs_school opcode, unported), no PST litany term (:3295,
+	 * pstflags off), and no "Save Vs Spell 17" overhead feedback
+	 * (:3302–3308, no FT_COMBAT feedback layer yet — the rate-limiting
+	 * prevType/prevRoll fields are skipped with it). The STATE_DEAD read
+	 * (:3283) uses the sim's `dead` flag; the STATE_ID bit is backlog.
+	 * @param {number} type save index 0 spells, 1 breath, 2 death, 3 wands, 4 poly
+	 * @param {number} modifier the effect's SavingThrowBonus at the call site
+	 * @returns {boolean} true when the target made the save
+	 */
+	getSavingThrow(type, modifier) {
+		if (type < 0 || type > 4) return false; // assert(type < 5), :3281
+		this.usedSave = true; // :3281 IF_USEDSAVE — set before anything else
+		if (this.dead) return false; // :3283 STATE_DEAD → fail (deviation: flag)
+		const dice = this.saveDice?.[type] ?? 0; // lastSave default {0}
+		const stats = this.stats;
+		// GetStat(IE_LUCK) (:3285) and the save stat (:3301) are unclamped
+		// Modified reads; no stats table (harness actors) reads 0.
+		const luck = stats ? stats.getStat(STAT.LUCK) | 0 : 0;
+		const save = stats ? stats.getStat(SAVE_STATS_BY_BIT[type]) | 0 : 0;
+		return dice + modifier + luck >= save; // :3301
 	}
 }
 

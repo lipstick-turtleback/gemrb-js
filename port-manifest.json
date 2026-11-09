@@ -260,10 +260,20 @@
 			"source": "plugins/CREImporter/CREImporter.cpp:1306\u20131331 (GetActorBG: saves+resistances+luck read ieByteSigned) + Actor.cpp:2505\u20132520 (ClampStat signed bypass), 2563 (SetBase clamps), importer writes BaseStats raw",
 			"target": "packages/core/src/formats/cre.js (signed saves/resistances/luck decode + encode) + packages/core/src/binary/writer.js (i8) + packages/sim/src/stats.js (seedBase) + packages/sim/src/area-boot.js (RESIST 14\u201324 seeding, GetActorBG order)",
 			"status": "ported",
-			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0\u2013100 \u2014 GemRB signed reads govern (specs/stat-mods.md 10). CRE saves decoded but not yet slotted.",
+			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0\u2013100 \u2014 GemRB signed reads govern (specs/stat-mods.md 10). Saves slotted + CheckSaves ported in round 44 (entry below).",
 			"tests": [
 				"packages/core/test/cre.test.js",
 				"packages/sim/test/damage-resistance.test.js",
+				"packages/sim/test/area-boot-real-disc.test.js"
+			]
+		},
+		{
+			"source": "core/Scriptable/EffectQueue.cpp:659\u2013664, 994\u20131076 (AddAllEffects dice order + CheckSaves), core/Scriptable/Actor.cpp:3233\u20133243 (RollSaves), 3276 (savingThrows bit table), 3277\u20133312 (GetSavingThrow; IF_USEDSAVE before dead check :3281, 3062 luck, 3100 >= save), Actor.h:302 lastSave {0}, Actor.h:375\u2013376 DamageFlags SaveForHalf/FAIL_FOR_HALF, ie_stats.h:252 IE_LUCK, CREImporter.cpp:1306\u20131310 + 1331 (byte sources)",
+			"target": "packages/sim/src/stats.js (SAVEVS* 9\u201313, LUCK 32) + packages/sim/src/area-boot.js (save/luck seedBase) + packages/sim/src/scriptable.js (rollSaves/getSavingThrow, SAVE_STATS_BY_BIT, saveDice/usedSave) + packages/sim/src/spells.js (DAMAGE_FLAGS, CheckSaves in applyEffect, rollSaves fan-out after shared 1d100)",
+			"status": "ported",
+			"notes": "Deviations: lazy dice priming at first save-bearing fan-out vs upstream Actor::Actor():285 prime (same draws/app, different stream offset); AdjustSaveVsSchool/specialist bonus, PST litany, feedback strings, PGEE third branch unported (=0/absent); Scriptable.dead flags instead of STATE_DEAD/DIED. Parameter1 /= 2 is C unsigned ((x>>>0)>>>1); both SaveForHalf variants EE-only (no disc spell uses them). specs/saving-throws.md.",
+			"tests": [
+				"packages/sim/test/saving-throws.test.js",
 				"packages/sim/test/area-boot-real-disc.test.js"
 			]
 		}

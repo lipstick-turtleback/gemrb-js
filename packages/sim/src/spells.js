@@ -196,6 +196,14 @@ export const MAIN_ABILITY_OPCODES = Object.freeze({
 /** Local hostility bit, the port's stand-in for GemRB's SF_HOSTILE. */
 const SF_HOSTILE = 1;
 
+/** DamageFlags bits (Actor.h:371–378) read from the Damage opcode's
+ * "IsVariable" word (fx effect offset 44) to decide save-for-half /
+ * fail-for-half halving in CheckSaves (EffectQueue.cpp:1040, 1068). */
+const DAMAGE_FLAGS = Object.freeze({
+	SAVE_FOR_HALF: 0x100, // :375
+	FAIL_FOR_HALF: 0x200, // :376
+});
+
 /** core->Time.round_size — Interface.cpp:905 `round_sec * defaultTicksPerSec`
  * = 6 s × 10 Hz = 60 ticks (one BG2 round). */
 export const ROUND_SIZE_TICKS = 60;
@@ -938,6 +946,12 @@ export function applySpellEffects(caster, spell, headerIndex, level, target, wor
 	// ONE shared 0..99 roll for the whole queue, consumed even when every
 	// effect covers the full probability window (RNG-stream parity).
 	const randomValue = roll(world.rng, 1, 100, -1);
+	// EffectQueue.cpp:662–664 AddAllEffects: `target->RollSaves()` runs once
+	// per application right after the shared probability roll and before the
+	// effect loop — the five lastSave dice (one per save type) the fx's
+	// CheckSaves below will consume. Only re-rolls when the previous
+	// application used a save (Scriptable.rollSaves).
+	target?.rollSaves?.(world);
 	for (const raw of effects) {
 		applyEffect(caster, spell, raw, level, target, randomValue, world);
 	}
@@ -997,15 +1011,40 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
 		// apply (GemRB: not resisted, no RNG)
 	}
 
-	// CheckSaves: needs d20 save stats; unported → the effect applies
-	// un-resisted (worst case for the target). Logged once so the deviation
-	// is visible in a run.
-	if (fx.savingThrowType !== 0) {
-		logOnce(
-			"saves",
-			"EffectQueue",
-			`saving throws not modeled (stat system pending); type-${fx.savingThrowType} effect applied un-resisted — EffectQueue.cpp CheckSaves`,
-		);
+	// EffectQueue.cpp:994–1076 CheckSaves (BG2 path — no iwd2fx/pstflags/
+	// IWD_REST_SPAWNS): bonus starts at the effect's SavingThrowBonus; the
+	// school/generic bonus refs (fx_spell_resistance :1001,
+	// fx_ac_vs_creature_type :1004, fx_spell_focus :1006) and the
+	// specialist-mage pair (:1012–1018) all live on opcode/class systems not
+	// ported, so they contribute 0. Bit i of SavingThrowType asks
+	// GetSavingThrow(save i); the first success breaks the loop (:1026–1038).
+	// saved + save-for-half halves Parameter1 with C unsigned division
+	// (:1059/1069, DamageFlags::SaveForHalf 0x100 / FailForHalf 0x200,
+	// Actor.h:375–376); plain saved skips the whole effect (FX_NOT_APPLIED,
+	// :1064–1066 — the "{} saved against effect" log line has no display
+	// sink here); a failed save of a FailForHalf damage effect also halves.
+	let saved = false;
+	if (fx.savingThrowType !== 0 && fxTarget?.getSavingThrow) {
+		const bonus = fx.savingThrowBonus; // :1001 (bonus refs contribute 0)
+		for (let i = 0; i < 5; i++) {
+			if (fx.savingThrowType & (1 << i)) {
+				saved = fxTarget.getSavingThrow(i, bonus); // :1035
+				if (saved) break; // :1036–1038
+			}
+		}
+	}
+	if (saved) {
+		const isDamageFx = fx.opcode === OPCODE_DAMAGE; // :1020–1025
+		const saveForHalf =
+			fx.isSaveForHalfDamage !== 0 ||
+			(isDamageFx && (fx.isVariable & DAMAGE_FLAGS.SAVE_FOR_HALF) !== 0); // :1040
+		if (saveForHalf) {
+			fx.parameter1 = (fx.parameter1 >>> 0) >>> 1; // /= 2 unsigned
+		} else {
+			return; // FX_NOT_APPLIED :1065
+		}
+	} else if (fx.opcode === OPCODE_DAMAGE && (fx.isVariable & DAMAGE_FLAGS.FAIL_FOR_HALF) !== 0) {
+		fx.parameter1 = (fx.parameter1 >>> 0) >>> 1; // :1068–1070
 	}
 
 	// EffectQueue.cpp:1163–1166: SF_HOSTILE effects make the victim hostile

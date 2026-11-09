@@ -55,6 +55,20 @@ export const STAT = Object.freeze({
 	// combat.js subtracts it from the THAC0 threshold.
 	TOHIT: 7, // :224
 	APR: 8, // IE_NUMBEROFATTACKS :225
+	// Saving-throw stats (IE_SAVEVSDEATH…IE_SAVEVSSPELL :226–230). The CRE
+	// bytes are signed raw-import seeds (CREImporter.cpp:1306–1310); the
+	// save check GetSavingThrow (Actor.cpp:3279–3312) compares
+	// dice+bonus+luck >= GetStat(save). GemRB picks the stat for an effect's
+	// SavingThrowType bit i from the fixed map `savingThrows = { SPELL,
+	// BREATH, DEATH, WANDS, POLY }` (Actor.cpp:3276) — matching IESDP
+	// (spl_v1.txt: bit 0 spells, 1 breath, 2 paralyze/poison/death, 3 wands,
+	// 4 petrify/polymorph). NOTE the map is NOT ascending with the bit:
+	// bit 0 reads SAVEVSSPELL (13), bit 2 reads SAVEVSDEATH (9).
+	SAVEVSDEATH: 9, // :226
+	SAVEVSWANDS: 10, // :227
+	SAVEVSPOLY: 11, // :228
+	SAVEVSBREATH: 12, // :229
+	SAVEVSSPELL: 13, // :230
 	// Damage-resistance percentage slots — the dmginfo.2da RESIST_STAT
 	// column names them and HandleDamageTypeMods (Actor.cpp:7839) consumes
 	// them via GetSafeStat; opcodes 27–30 + 84–89 write them through
@@ -74,6 +88,10 @@ export const STAT = Object.freeze({
 	RESISTMISSILE: 24, // :244
 	MAGICDAMAGERESISTANCE: 73, // :297 (op 31; the DAMAGE_MAGIC dmginfo row)
 	RESISTPOISON: 74, // :298 (dmginfo DAMAGE_POISON row; poison op 56 unported)
+	// IE_LUCK :252. Added to every saving throw (GetSavingThrow
+	// Actor.cpp:3285 `ret += GetStat(IE_LUCK)`) and to hit rolls; the CRE
+	// luck byte @0x6d seeds it (signed, CREImporter.cpp:1331).
+	LUCK: 32, // :252
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MENTALSPEED: 77, // :301
 	PHYSICALSPEED: 78, // :302

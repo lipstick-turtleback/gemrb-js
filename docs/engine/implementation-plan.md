@@ -455,9 +455,26 @@ import path **bypasses `ClampStat`** (the importer writes straight into
 `StatTable.seedBase` raw import write. Real-disc assertions: Fire Mephit
 125 fire/magic-fire, Steam Mephit 100/100. Tests: +3 (+1 core signed
 CRE byte round-trip, +2 `seedBase`/clamp laws; the disc seeding assertion
-rides the existing AR0601 boot test). (Next in this
-vein: the CRE save bytes are decoded signed but still have no stat slot —
-save-vs-* seeding is the nearest follow-up, then op 56 poison resist.)
+rides the existing AR0601 boot test).
+
+Landed (round 44): **saving throws** — the save bytes got their slots and
+spells now consult them. Boot seeds saves `0x54–0x58` → stats 9–13 and
+luck `0x6d` → 32 (raw `seedBase`, same import bypass as the resists), and
+the old `CheckSaves` stub became the real port: `SavingThrowType` is a
+**bitmask** mapped through GemRB's `{spell, breath, death, wands, poly}`
+table (`Actor.cpp:3276` — bit 0 is spells; the naive sequential-order
+port fails the new bit-0/bit-2 tests), one shared five-d20 set per spell
+application under the `IF_USEDSAVE` law (armed **before** the dead check,
+`:3281`; re-rolled only after a consuming pass), saved + not-save-for-half
+drops the effect, and `Parameter1 /= 2` is C **unsigned** division
+(`(x>>>0)>>>1`, `:1050`). Both SaveForHalf variants are EE-only — all
+1,980 save-bit effects on the demo disc are plain "saved → dropped".
+Deviation: lazy dice priming at the first save-bearing fan-out instead of
+upstream's constructor prime (same draws per application, different stream
+offset). Law doc: `specs/saving-throws.md`. Tests: +15
+(`saving-throws.test.js`) +2 real-disc (mephit save block, RIBALD luck
+20). (Next in this vein: the remaining combat backlog — chunky-death,
+sleep-on-fists, op 56 poison resist.)
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero
