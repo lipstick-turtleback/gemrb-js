@@ -476,6 +476,31 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 53): **poison completed — State:Poisoned, Cure:Poison,
+PoisonResistanceModifier** — `fxSetPoisonedState` ports the whole
+`FXOpcodes.cpp:1921–2024` switch over the shared RPD enum (`opcode_params.h:
+17–26`): PERCENT (`HandlePercentageDamage :958–968` pool on `fx._poisonPool`,
+per-second decrement-before-damage, spent pool → `FX_RESULT.REMOVE` ≡
+upstream `FX_ABORT` tombstone `:1961` + `EffectQueue.cpp:1256–1261`),
+POINTS/SECONDS/ROUNDS/TURNS, SNAKE (no damage — `IE_HELD` + `STATE_HELPLESS`
+refresh), RPD_7 (p3-seconds interval), ENVENOM (direct `NewStat(CON, p1)` +
+self-removal); the cadence is the §6 `adjustedTimeStep` (haste ÷2, slow ×2)
+but the gate is modulo — `GameTime % interval == 0` (`:2018–2021`), so a
+poison cast on a boundary ticks on the first apply (unlike regen's +1-drift
+clock) and `tmp == 0` damages every pass (`:2019`). The dedupe quirk
+(`:1930–1939` — `CountEffects` with P1/P2 wildcards + non-empty-resource
+filter vs. the **opcode-only** `GetEffectOrder`) is ported verbatim and
+locked by synthetic tests (`poison.test.js`). `fxCurePoisonedState` (op 11:
+`BASE_STATE_CURE` + tombstone all op-25, returns NOT_APPLIED) and
+`fxPoisonResistanceModifier` (op 173: `NewStat(IE_RESISTPOISON 74, p1, p2)`)
+close the triangle; damage rides `damageActor`'s dmginfo reduction (round
+45). Disc census: the demo KEY indexes zero ITM/SPL/EFF; opcode 173 exists
+exactly three times — vampreg*/ITM equipping blocks at p1=100 — proven
+equip→immunity end-to-end from disc bytes (`poison-real-disc.test.js`);
+opcodes 25/11 have zero demo users, so the tick law is synthetic-record
+proven (`specs/equipment-effects.md` §11). Next in this vein: sleep-on-fists,
+invisible-attacker DEX-loss, LuckyRoll full, WEAPON_BYPASS (AC decomposition).
+
 Landed (round 52): **regeneration completed — all RPD modes + GetAdjustedTime +
 the CON limb** — `fxRegeneration` now carries the whole
 `FXOpcodes.cpp:3478–3535` switch: SECONDS (`p1`-s interval, `p3||1` HP),

@@ -53,6 +53,7 @@ import {
 } from "@grb/core";
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
 import { die } from "./combat.js";
+import { STATE_HELPLESS } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { ensureDmgInfo } from "./dmginfo.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
@@ -128,6 +129,29 @@ export const OPCODE_REGENERATION = 98;
  * the MOD_TYPE (additive / absolute / percent). */
 export const OPCODE_TOHIT = 54;
 
+/** Cure:Poison `0xb` = 11 (`unhardcoded/bg2/effects.ids`, registered as
+ * "Cure:Poison" FXOpcodes.cpp:501) — GemRB fx_cure_poisoned_state
+ * (FXOpcodes.cpp:1360). */
+export const OPCODE_CURE_POISON = 11;
+
+/** State:Poisoned `0x19` = 25 (`unhardcoded/bg2/effects.ids` — IESDP's EE
+ * renumbering is not law here, see decisions.md round 53), registered as
+ * "State:Poisoned" FXOpcodes.cpp:739 — GemRB fx_set_poisoned_state
+ * (FXOpcodes.cpp:1921), the damage twin of op 98 regen. */
+export const OPCODE_POISONED = 25;
+
+/** PoisonResistanceModifier `0xad` = 173 (`unhardcoded/bg2/effects.ids`),
+ * registered as "PoisonResistanceModifier" FXOpcodes.cpp:635 — GemRB
+ * fx_poison_resistance_modifier (FXOpcodes.cpp:5286). Feeds RESISTPOISON
+ * (stat 74), consumed by the dmginfo DAMAGE_POISON row's reduction
+ * (shared.js:543). */
+export const OPCODE_POISON_RESISTANCE = 173;
+
+/** DAMAGE_POISON — `damages.h:17` (0x20), the type every poison DoT deals
+ * (:2024); its dmginfo.2da row names the RESISTPOISON stat as its
+ * reduction source (shared.js:543, `damageActor` pipeline round 45). */
+export const DAMAGE_TYPE_POISON = 0x20;
+
 /**
  * MagicDamageResistanceModifier #31 (`//0x1f`, FXOpcodes.cpp:78 prototype;
  * registered in the FX table) — the odd one of the resistance family: no
@@ -182,6 +206,11 @@ export const RPD_MODE = Object.freeze({
 	SECONDS: 3,
 	ROUNDS: 4,
 	TURNS: 5,
+	// Poison-only tail of the same enum (opcode_params.h:24–26): regen's
+	// switch never sees these values, poison's default would (→ 1 dmg/sec).
+	SNAKE: 6, // IWD2 snakebite — paralysis, not damage (:1986)
+	SEVEN: 7, // RPD_7 — unnamed upstream; interval is Parameter3 (:1995)
+	ENVENOM: 8, // IWD2 — direct ConstitutionModifier copy (:1999)
 });
 
 /** Haste #16 / Slow #40 (IESDP opcodes/bg2tob.txt; the `//0x10`/`//0x28`
@@ -668,6 +697,174 @@ export function applyConRegen(target, game) {
 }
 
 /**
+ * State:Poisoned 0x19 = GemRB `fx_set_poisoned_state`
+ * (FXOpcodes.cpp:1921–2024) — the damage twin of op 98's regen. Same
+ * `Parameter4 || 1` cadence through `adjustedTimeStep` (the same
+ * GetAdjustedTime Parameter1 quirk, Actor.cpp:11703) and the same RPD_MODE
+ * switch, but poison does **not** share regen's clock:
+ * - the tick gate is pure modulo `gameTime % (tmp × timeStep) === 0`
+ *   (:2018–2021) — no Parameter5 clock and no `+1` drift, and a boundary
+ *   time (including apply at gameTime 0) ticks **immediately**;
+ * - `tmp === 0` (SECONDS with Parameter1 0) ticks on **every** pass —
+ *   upstream has no clamp, ported verbatim;
+ * - damage flows through the full `damageActor` pipeline as DAMAGE_POISON
+ *   (0x20, :2024), so RESISTPOISON (op 173 feeding stat 74, `dmginfo.2da`
+ *   row shared.js:543) reduces it — regen heals without ever passing
+ *   through Damage.
+ * Mode asymmetries vs regen (all cited at the switch below): ROUNDS deals
+ * Parameter1 HP every round (non-EE branch :1972 — the EE Parameter3
+ * rewrite is dead data on BG2, EnhancedEffects=0); SECONDS means "one HP
+ * every Parameter1 rounds" (:1979–1981, interval = p1 × roundSec);
+ * PERCENT (:1953–1964 + HandlePercentageDamage :958–968) stores the total
+ * poison in Parameter5 — our `_poisonPool`, a sim-record side field like
+ * regen's `_regenPoints` (the parsed record must not be mutated) — shrinks
+ * it by the per-second points (Parameter1 rewritten at :964, `p1++`
+ * on 0 :1957) and FX_ABORTs the effect once spent (:1961) — ported as
+ * FX_RESULT.REMOVE, the sim's slot for upstream's unconditional
+ * tombstone (deviation: FX_RESULT.ABORT here would keep a limited-mode
+ * record queued, see effects.js).
+ * Dedupe law (:1935–1939): with several poisons matching (Parameter1,
+ * Parameter2[, Resource]) only the **last one** ticks. CountEffects
+ * (EffectQueue.cpp:2211–2226) has **no** live filter — JUST_EXPIRED
+ * tombstones count until Cleanup sweeps them — and compares Resource only
+ * when the caller's is non-empty (0xffffffff params are wildcards);
+ * GetEffectOrder (:2229–2239) matches the **opcode only**, 1-based, and
+ * skips dead records (MATCH_LIVE_FX, macro at EffectQueue.cpp:1306).
+ * Mixed-parameter poisons can therefore silence each other — upstream
+ * quirk, ported verbatim. Note the first application runs before the
+ * record joins the queue (Interface.cpp:3701–3717, mirrored in
+ * `applyEffectOnTarget`), so a duplicate's first tick lands even upstream;
+ * the suppression kicks in from the next refresh.
+ * Deviations: STATE_DEAD reads the sim's dead flag (scriptable.js:459
+ * precedent); the EE EXTSTATE_EYE_VENOM abort branch (:1928–1933) is
+ * unported (EE-only, BG2 has no seven-eyes); the PI_POISONED portrait
+ * icon (:1941–1945) is presentation (rule 5); SNAKE (:1986–1994) sets
+ * IE_HELD + STATE_HELPLESS but skips its icons/SS_HELD/messages; ENVENOM
+ * (:1999–2007) copies itself into a ConstitutionModifier applied directly
+ * — equivalent inline `newStat(CON, p1, 0)` (the op-44 handler is
+ * `makeMainStatModifier(STAT.CON)`, MAIN_ABILITY_OPCODES).
+ */
+function fxSetPoisonedState(fx, caster, target, game) {
+	if (target.dead) return FX_RESULT.NOT_APPLIED; // :1924–1926 STATE_DEAD (deviation: sim flag)
+	if (!target.stats) return FX_RESULT.NOT_APPLIED; // deviation (upstream Actor always has stats)
+	const gameTime = game?.gameTime ?? 0;
+	// :1935–1939 dedupe — CountEffects count (tombstones included, quirk).
+	const effects = target.fxqueue?.effects ?? [];
+	let count = 0;
+	for (const other of effects) {
+		if (other.opcode !== OPCODE_POISONED) continue; // MATCH_OPCODE
+		if (fx.parameter1 !== 0xffffffff && other.parameter1 !== fx.parameter1) continue; // MATCH_PARAM1 (:2217 wildcard guard)
+		if (fx.parameter2 !== 0xffffffff && other.parameter2 !== fx.parameter2) continue; // MATCH_PARAM2
+		if (fx.resource && (other.resource ?? "") !== fx.resource) continue; // MATCH_RESREF (:2221)
+		count++;
+	}
+	if (count > 1) {
+		let order = 0; // GetEffectOrder: opcode-only, 1-based, live-only (:2231–2238)
+		for (const other of effects) {
+			if (other.opcode !== OPCODE_POISONED) continue;
+			if ((other.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue; // MATCH_LIVE_FX (:2233/:1306)
+			order++;
+			if (other === fx) break;
+		}
+		if (order < count) return FX_RESULT.APPLIED; // :1937 — not the last one: no re-apply
+	}
+	target.stats.stateSet(STATE.POISONED); // :1940 STATE_SET(STATE_POISONED) (icon: deviation)
+	const tps = game?.time?.ticksPerSec ?? DEFAULT_TICKS_PER_SEC;
+	const roundSec = game?.time?.roundSec ?? 6; // Interface.cpp:903 (gametime.2da)
+	const timeStep = adjustedTimeStep(target, (fx.parameter4 || 1) * tps); // :1949–1951
+	const mode = fx.parameter2;
+	let damage = 0; // :1947 `int damage`
+	let tmp = fx.parameter1; // :1948 `tick_t tmp` (interval seconds; SNAKE/SEVEN keep/replace it)
+	if (mode === RPD_MODE.PERCENT) {
+		// :1953–1964 — HandlePercentageDamage converts once (FirstApply),
+		// then the Parameter5 pool is maintained at each cadence boundary.
+		if (fx._poisonPool === undefined) {
+			const raw = Number.isFinite(fx.duration) ? fx.duration - gameTime : 0;
+			const seconds = Math.max(1, Math.trunc(raw / tps)); // :962 (clamp: deviation — upstream divides by 0)
+			const total = Math.trunc(((target.hpMax ?? 0) * fx.parameter1) / 100); // :963 MAXHITPOINTS × p1%
+			fx._poisonPool = total; // :1956 Parameter5 = totalDamage
+			let pts = Math.trunc(total / seconds); // :964 Parameter1 = damage/second
+			if (pts === 0) pts = 1; // :1957 `if (p1 == 0) p1++`
+			fx._poisonPts = pts;
+		} else if (gameTime % timeStep === 0) {
+			if ((fx._poisonPool | 0) <= 0) return FX_RESULT.REMOVE; // :1961 FX_ABORT — pool spent
+			fx._poisonPool -= fx._poisonPts ?? 0; // :1962 (may go over-negative on the last tick — quirk)
+		}
+	}
+	switch (mode) {
+		case RPD_MODE.ROUNDS: // :1970–1973 — every round; BG2 deals p1 (non-EE; EE p3 dead on BG2)
+			tmp = roundSec;
+			damage = fx.parameter1;
+			break;
+		case RPD_MODE.TURNS: // :1974–1977 — turn = roundSec × ROUNDS_PER_TURN
+			tmp = roundSec * ROUNDS_PER_TURN;
+			damage = fx.parameter1;
+			break;
+		case RPD_MODE.SECONDS: // :1978–1981 — one point every p1 rounds (p1=0 → tmp=0, ticks every pass)
+			tmp = fx.parameter1 * roundSec;
+			damage = 1;
+			break;
+		case RPD_MODE.PERCENT: // :1982–1985 (PERCENT/POINTS fallthrough)
+		case RPD_MODE.POINTS: // PERCENT's p1 was rewritten to per-second points at :964
+			tmp = 1;
+			damage = mode === RPD_MODE.PERCENT ? (fx._poisonPts ?? 0) : fx.parameter1;
+			break;
+		case RPD_MODE.SNAKE: // :1986–1994 — IWD2 snakebite: held, not damaged (tmp stays p1, damage 0)
+			target.stats.statSet(STAT.HELD, 1); // :1987 STAT_SET(IE_HELD, 1)
+			target.stats.stateSet(STATE_HELPLESS); // :1990 STATE_SET(STATE_HELPLESS) (icons/SS_HELD/messages: deviation)
+			break;
+		case RPD_MODE.SEVEN: // :1995–1998 — p1 points every Parameter3 seconds
+			tmp = fx.parameter3;
+			damage = fx.parameter1;
+			break;
+		case RPD_MODE.ENVENOM: // :1999–2007 — direct CON hit, no queued copy (deviation: inline)
+			target.stats.newStat(STAT.CON, fx.parameter1, 0); // CreateEffectCopy(→ op 44, p1, 0) + ApplyEffect
+			damage = 0; // :2006
+			tmp = 1; // :2007
+			break;
+		default: // :2011–2014 — one point per second
+			tmp = 1;
+			damage = 1;
+			break;
+	}
+	tmp = Math.trunc(tmp * timeStep); // :2018 "all damage is at least one second apart"
+	if (tmp && gameTime % tmp !== 0) return FX_RESULT.APPLIED; // :2019–2021 — off-boundary: tick skipped, no drift
+	if (damage) damageActor(target, damage, DAMAGE_TYPE_POISON, caster ?? undefined, 0, game); // :2023–2024
+	return FX_RESULT.APPLIED;
+}
+
+/**
+ * Cure:Poison 0x0b = GemRB `fx_cure_poisoned_state` (FXOpcodes.cpp:1360–1368):
+ * `BASE_STATE_CURE(STATE_POISONED)` clears the base-state bit (so an equip
+ * that poisons on wear re-applies cleanly next refresh), then
+ * `fxqueue.RemoveAllEffects(fx_poisoned_state_ref)` tombstones **every**
+ * State:Poisoned effect regardless of parameters — the sim's
+ * opcode-keyed `removeAllEffectsByOpcode` (the Haste/Slow removal seam).
+ * Returns FX_NOT_APPLIED (:1367): the cure itself is never queued.
+ * Deviation: the PI_POISONED portrait-icon sweep (:1366) is presentation.
+ */
+function fxCurePoisonedState(_fx, _caster, target) {
+	target.stats?.baseStateCure(STATE.POISONED); // :1364
+	target.fxqueue?.removeAllEffectsByOpcode(OPCODE_POISONED); // :1365
+	return FX_RESULT.NOT_APPLIED; // :1367
+}
+
+/**
+ * PoisonResistanceModifier 0xad = GemRB `fx_poison_resistance_modifier`
+ * (FXOpcodes.cpp:5286–5295): STAT_MOD(IE_RESISTPOISON) ≡
+ * `NewStat(stat, Parameter1, Parameter2)` (EffectQueue.h:101) — Parameter2
+ * is the MOD_* type. The EE branch hard-coding MOD_ADDITIVE (:5288–5290)
+ * is dead data on BG2. Feeds RESISTPOISON (stat 74); `damageActor`'s
+ * dmginfo pipeline (round 45) reduces DAMAGE_POISON hits through it.
+ * Returns FX_APPLIED (:5294 — not PERMANENT: a non-permanent record then
+ * re-applies each refresh, idempotent under the stat-reset law).
+ */
+function fxPoisonResistanceModifier(fx, _caster, target) {
+	target.stats?.newStat(STAT.RESISTPOISON, fx.parameter1, fx.parameter2); // :5293
+	return FX_RESULT.APPLIED; // :5294
+}
+
+/**
  * ToHitModifier #54 (FXOpcodes.cpp:2551–2579): the to-hit bonus feeding the
  * ToHitStats stack — Bless-style "+1 to hit". Upstream the stack is
  * ToHitStats (CombatInfo.cpp): ADDITIVE/unknown p2 → `HandleFxBonus(p1,
@@ -763,6 +960,9 @@ const OPCODE_HANDLERS = {
 	[OPCODE_TOHIT]: fxToHitModifier,
 	[OPCODE_MAGICDAMAGERESISTANCE]: fxMagicDamageResistance,
 	[OPCODE_REGENERATION]: fxRegeneration,
+	[OPCODE_CURE_POISON]: fxCurePoisonedState,
+	[OPCODE_POISONED]: fxSetPoisonedState,
+	[OPCODE_POISON_RESISTANCE]: fxPoisonResistanceModifier,
 	[OPCODE_HASTE]: fxSetHastedState,
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
 	[OPCODE_SLOW]: fxSetSlowedState,

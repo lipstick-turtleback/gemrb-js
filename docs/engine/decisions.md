@@ -6,6 +6,49 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Poison: the modulo gate, the dedupe asymmetry, and FX_ABORT's sim channel (round 53)
+
+State:Poisoned (op 25) is regen's damage twin, and the two clocks disagree
+in exactly the way upstream wrote them. Regen anchors on `Parameter5 >=
+gameTime` — first heal one tick late, +1 drift each resync. Poison gates on
+`GameTime % interval == 0` (`FXOpcodes.cpp:2018–2021`) — **no anchor**: a
+poison cast on a boundary ticks on the first apply, `tmp == 0` skips the
+guard entirely and burns every pass (`:2019`), and the PERCENT pool's first
+tick lands _before_ the first decrement, so a spent pool overshoots the
+total by one tick (`:1953–1964` + `:958–968`). All three quirks are ported
+verbatim rather than normalized; `poison.test.js` locks the boundary
+behavior per mode. Decision: poison and regen stay separate handlers —
+unifying the clocks would be a behavioral rewrite upstream never did.
+
+The dedupe (`:1930–1939`) hides a genuine asymmetry worth testing, not
+just noting: `CountEffects` matches P1/P2 with `0xffffffff` wildcards and
+the resource filter only fires for a non-empty `resource` — while
+`GetEffectOrder`, used to decide who survives, matches the **opcode only**.
+So mixed-parameter poisons can mutually silence each other (A p1=3 is
+counted against A+C but ordered below both → silenced forever), and the
+param count runs over JUST_EXPIRED tombstones the order count skips. A
+"reasonable" param-aware order would have broken this; tests lock the
+upstream math.
+
+Upstream `FX_ABORT` (PERCENT exhaustion `:1961`, ENVENOM self-removal
+`:2006`) had no sim channel — `FX_RESULT.ABORT` deliberately deviates
+(repeating modes survive a decline, the haste cancellation precedent).
+Decision: add `FX_RESULT.REMOVE = 5`, mapped in `_applyStep` to upstream's
+unconditional JUST_EXPIRED tombstone (`EffectQueue.cpp:1256–1261`), instead
+of overloading NOT_APPLIED or letting effects linger. ENVENOM keeps the
+`NewStat(CON)` + one-shot shape; the CON mod survives refreshes only
+because the op-25 record itself stays queued and re-runs the handler — the
+same recompute law op 173 rides.
+
+Disc reality check settled by census, not guesswork: the BG2 demo KEY
+indexes zero ITM/SPL/EFF resources (histogram of its type buckets), so all
+six loose override files are the entire effect-bearing corpus — opcode 173
+occurs exactly three times (vampreg*/ITM equipping, p1=100 → immunity,
+proven equip→RESISTPOISON 100→0 poison damage from disc bytes), and op 25/
+11 occur zero times, so the tick law is synthetic-record proven. This is
+also why the probe walked loose files after the KEY scan came up empty:
+demo data teaches absence as much as presence.
+
 ## 2026-11-09 — Regeneration: all RPD modes, GetAdjustedTime, and the CON limb (round 52)
 
 Round 51 closed haste APR; its sibling in the same upstream file,

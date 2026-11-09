@@ -51,6 +51,16 @@ export const FX_RESULT = Object.freeze({
 	PERMANENT: 2,
 	NOT_APPLIED: 3,
 	INSERT: 4,
+	/**
+	 * Upstream `FX_ABORT` tombstones the effect **unconditionally**
+	 * (EffectQueue.cpp:1256–1261 `FX_DURATION_JUST_EXPIRED`) — used e.g. by
+	 * fx_set_poisoned_state when its percentage-damage pool is spent
+	 * (FXOpcodes.cpp:1961). Our ABORT slot keeps the documented deviation
+	 * "unknown/declining limited-mode effects stay queued" (below, the
+	 * haste/slow two-pass cancellation), so a handler that genuinely wants
+	 * removal returns REMOVE.
+	 */
+	REMOVE: 5,
 });
 
 // fx_relative[MAX_TIMING_MODE] — "duration is relative and must be prepared"
@@ -325,6 +335,11 @@ export class EffectQueue {
 				if ((fx.timingMode & 0xff) === FX_DURATION.INSTANT_PERMANENT) {
 					fx.timingMode = FX_DURATION.JUST_EXPIRED;
 				}
+				break;
+			case FX_RESULT.REMOVE:
+				// Upstream FX_ABORT semantics (EffectQueue.cpp:1256–1261):
+				// unconditional tombstone, any timing mode.
+				fx.timingMode = FX_DURATION.JUST_EXPIRED;
 				break;
 			case FX_RESULT.ABORT:
 			case FX_RESULT.NOT_APPLIED:

@@ -113,6 +113,8 @@ export const STAT = Object.freeze({
 
 /** STATE_* bits (ie_stats.h:103/105, only the haste pair is ported). */
 export const STATE = Object.freeze({
+	/** ie_stats.h:102 — set by op 25 State:Poisoned, cleared by op 11 Cure:Poison. */
+	POISONED: 0x4000,
 	HASTED: 0x8000,
 	SLOWED: 0x10000,
 });

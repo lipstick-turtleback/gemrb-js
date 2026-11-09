@@ -215,9 +215,10 @@ max-table clamp ("possibly exceeding the limit of 5", `:2837`); ported as `comba
 applyHasteApr` called from `map.js refreshActorEffects` with the unclamped
 `StatTable.setModifiedRaw`, consumed by `attacksPerRound` (`specs/stat-mods.md`).
 and **regeneration completed** — op 98 all RPD modes per GemRB's enum (`opcode_params.h:17–26`; SECONDS=3, IESDP's 0 is wrong for us), upstream's strict `Parameter5 >= gameTime` guard (first heal +1 tick, +1 drift/heal), cadence `p4||1` s through `GetAdjustedTime` (`Actor.cpp:11699–11709` — haste ÷2 by the Parameter1-quirk, slow ×2), the EE ROUNDS rewrite proven dead on BG2 (`EnhancedEffects = 0`), and the **not-rest-only** CON limb (`Actor.cpp:3117–3125`) ticking +1 HP per `hpconbon` col-3 seconds in the map tick via `applyConRegen` (table absent from demo → synthetic-table proven) (`specs/equipment-effects.md` §6).
+and **poison completed** — op 25 State:Poisoned runs all eight RPD modes (`opcode_params.h:17–26`, the poison-only SNAKE/RPD_7/ENVENOM too) on upstream's **modulo gate** `GameTime % interval == 0` (`FXOpcodes.cpp:2018–2021` — first-apply boundary tick, `tmp==0` burns every pass, PERCENT pool decrements before the damage so exhaustion overshoots one tick and self-removes via the new `FX_RESULT.REMOVE` ≡ upstream `FX_ABORT` tombstone `EffectQueue.cpp:1256–1261`), with the `:1930–1939` dedupe asymmetry verbatim (param+tombstone count vs. opcode-only order — mixed poisons can mutually silence); op 11 cure tombstones + clears the `STATE_POISONED 0x4000` base bit; op 173 is `NewStat(IE_RESISTPOISON 74)` riding the round-45 dmginfo reduction — the demo KEY indexes zero ITM/SPL/EFF, and vampreg*'s equipping blocks are the whole-disc op 173 census (p1=100 immunity, proven equip→0-damage from disc bytes; op 25/11 zero users → tick law synthetic-record proven) (`specs/equipment-effects.md` §11).
 Next in this vein: the remaining
 combat backlog (sleep-on-fists,
-op 56 poison resist — EE-numbering garble, the real one is 0xad→IE_RESISTPOISON via dmginfo;
+invisible-attacker DEX-loss, LuckyRoll full, WEAPON_BYPASS (AC decomposition),
 weapon-style AC and chunky-death were both **dug dead**: no code ever writes
 `IE_PROFICIENCYBASTARDSWORD/…` in BG2 — CREImporter.cpp:619 reads the prof bytes
 into the proficiency column, nothing splits weapon styles — and `STATE_EXPLODING`
