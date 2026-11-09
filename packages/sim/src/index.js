@@ -211,11 +211,12 @@ export { RandomTreasure } from "./random-treasure.js";
 export { createRng, roll } from "./rng.js";
 export {
 	actionNameById,
+	actionSymbolById,
 	bindActionIds,
 	registerAction,
 	registerCoreActions,
 } from "./script-actions.js";
-export { buildScriptRegistry } from "./script-registry.js";
+export { buildScriptRegistry, missingIdsTables } from "./script-registry.js";
 export {
 	blockFires,
 	CompiledScript,

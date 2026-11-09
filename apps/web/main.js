@@ -21,6 +21,7 @@ import {
 	PATH_MAP_FLAGS,
 	parse2da,
 	parseBam,
+	parseIds,
 	parseItm,
 	parseLogLevel,
 	parseTlk,
@@ -62,6 +63,7 @@ import {
 	makeDefaultPC,
 	makeInventory,
 	makeStack,
+	missingIdsTables,
 	openContainer,
 	openDialog,
 	pickpocket,
@@ -192,9 +194,35 @@ const camera = { scale: 1, tx: 0, ty: 0 };
 // Engine debug stream: `?grbLog=debug` (or =5) turns the walking/script/
 // spell/combat event lines on in the browser console; `grbLogger` is
 // exposed for runtime retuning from DevTools (grbLogger.setLevel("debug")).
-// Default stays at WARNING so clean runs stay quiet.
-mainLogger.setLevel(parseLogLevel(new URLSearchParams(location.search).get("grbLog")));
+// Default is COMBAT (user request 2026-11-09): GemRB's own level ladder
+// (Logger.h:27–36 — COMBAT = hits/misses/damage/death, MESSAGE = rare
+// important events) means threshold COMBAT passes FATAL..COMBAT and cuts
+// only DEBUG chatter; the game log window now mirrors the same stream
+// (sink wrap below), so world events are visible in-game, not only in
+// the browser console. `?grbLog=` still wins at boot.
+mainLogger.setLevel(
+	parseLogLevel(new URLSearchParams(location.search).get("grbLog"), LOG_LEVEL.COMBAT),
+);
 globalThis.grbLogger = mainLogger;
+
+// Game log window mirror (user request 2026-11-09): world changes — hits and
+// damage, NPC talk refusals, script actions, warnings — must be visible in
+// the in-game log window, not only in the browser debug console. Wrap
+// mainLogger.sink: every line that passes the threshold is also pushed to
+// the window under the `engine` category (🔧 chip, user-toggleable, kept
+// separate from the host's curated narrative lines so nothing duplicates
+// un-hideably). logging.js:124 reads logger.sink at call time, so wrapping
+// is safe; entry.text is "HH:MM:SS.mmm LEVEL   [owner] body"
+// (packages/core/src/logging.js:127) — the window timestamps its own lines,
+// so we keep LEVEL..end, which carries the owner tag.
+{
+	const prevSink = mainLogger.sink;
+	mainLogger.sink = (entry) => {
+		prevSink(entry);
+		const sp = entry.text.indexOf(" ");
+		gameLog("engine", sp === -1 ? entry.text : entry.text.slice(sp + 1));
+	};
+}
 
 // #loglevel dropdown: runtime log filter. The logger is the source of
 // truth; the select is a projection of it and writes through on change.
@@ -634,9 +662,26 @@ async function startSim(enterVia) {
 		twoDa("SLOTTYPE"),
 		twoDa("ITEMTYPE"),
 	]);
+	const scriptRegistry = buildScriptRegistry({
+		triggerIdsText,
+		actionIdsText,
+		objectIdsText,
+	});
+	// Typed IDS tables the opcode prototypes reference (missingIdsTables —
+	// law: ParseText.cpp:55–79 GetIdsValue → :30–53 LoadSymbol). GemRB loads
+	// them lazily per name; a missing table logs ERROR "Missing IDS file {}
+	// for symbol {}!" and yields −1 (ParseText.cpp:43–45). The demo ships
+	// boolean.ids ("0 FALSE 1 TRUE"), and `SetInterrupt(FALSE)` in the real
+	// AR0603 script text needs it — without the table FALSE parses −1, and a
+	// nonzero int0 **enables** interrupts (Actions.cpp:6777), inverting the
+	// opcode's meaning. Load every referenced table the disc ships.
+	for (const table of missingIdsTables(scriptRegistry)) {
+		const text = await game.scheduler.getText(table.toUpperCase(), TYPE_BY_EXT.ids).catch(() => "");
+		if (text) scriptRegistry.idsTables.set(table, parseIds(text, `${table}.ids`));
+	}
 	const g = new Game({
 		rng: createRng(SIM_SEED),
-		scriptRegistry: buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsText }),
+		scriptRegistry,
 	});
 	// FeedbackLevel (Interface.h:697) defaults to 0 — engine-faithful
 	// silence. DOCUMENTED DEVIATION: this host raises it to

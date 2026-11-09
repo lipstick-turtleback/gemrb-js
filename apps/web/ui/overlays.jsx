@@ -33,6 +33,11 @@ const CATS = {
 	world: { emoji: "🌍", label: "world" },
 	trade: { emoji: "🎒", label: "trade" },
 	status: { emoji: "📊", label: "status" },
+	// Raw engine stream mirrored from mainLogger.sink (main.js) — every line
+	// that passes the level threshold (hits/damage, script refusals, world
+	// notices), tagged by its logger owner. Toggle it off to see only the
+	// host's curated narrative lines.
+	engine: { emoji: "🔧", label: "engine" },
 };
 
 /** "15:22:07.314" — wall clock, matching the debug console's look. */

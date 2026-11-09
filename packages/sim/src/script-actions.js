@@ -109,6 +109,25 @@ export function actionNameById(registry, id) {
 	return name ? `${name}#${id}` : `#${id}`;
 }
 
+/**
+ * Opcode **name** for a numeric action id, resolved against the game's own
+ * ACTION.ids table regardless of whether a handler exists (actionNameById
+ * only names bound handlers). Binary compiled BCS records carry no names —
+ * only the 13-int selector (bcs.js format) — so "no handler for action #174"
+ * would otherwise print a number where GemRB's debugger prints a symbol.
+ * Scans the IDS pair list in file order (first pair wins, mirroring
+ * GemRB's reverse FindString, IDSImporter.cpp:36–52) and strips the
+ * prototype suffix the way bindActionIds does.
+ */
+export function actionSymbolById(registry, id) {
+	const ids = registry?.idsTables?.get("action");
+	if (!ids) return undefined;
+	for (const { value, symbol } of ids.entries ?? []) {
+		if (value === id) return symbol.split("(")[0];
+	}
+	return undefined;
+}
+
 // GemRB audible distance for BG2 (Core.cpp:188 WithinAudibleRange):
 // BETTER_OF_HEARING gives (3 * GetVisualRange()) / 2. GetVisualRange reads
 // the IE_VISUALRANGE stat (Scriptable.cpp:1644–1652), which CRE import seeds
@@ -725,6 +744,46 @@ export function registerCoreActions(registry) {
 	// Our runner releases the action on "done", leaving the same idle
 	// state; the upstream "busy ⇒ refused" limb needs no analogue because
 	// a running action never executes this one.
+	// Equip opcode family — AR0603 census: placed duergars/shadow thieves
+	// run the stock combat-entry block `EquipMostDamagingMelee()` /
+	// `EquipRanged()` from their binary BCS.
+	registerAction(registry, "EquipMostDamagingMelee", ({ owner }) => {
+		// GameScript::EquipMostDamagingMelee (Actions.cpp:6718–6725) is a
+		// bare wrapper: Inventory::EquipBestWeapon(EQUIP_MELEE)
+		// (Inventory.cpp:1784–1823). That scan only sees CRE item slots
+		// (SLOT_MELEE..LAST_MELEE, Inventory.cpp:1800–1817); the sim boots
+		// placed CREs stat-only with no item-slot model
+		// (docs/engine/specs/inventory.md deviations), so damage stays -1,
+		// bestSlot stays SLOT_FIST (:1786) and EquipItem(SLOT_FIST) (:1822)
+		// is GemRB's "go bare-handed" — the exact no-op an unarmed monster
+		// performs upstream. Deviation (documented in decisions.md this
+		// round): a monster whose CRE *has* equipped weapons upstream would
+		// re-pick its best melee slot; ours keeps current state because
+		// there is nothing to scan.
+		if (dbgEnabled())
+			dbg(
+				"Action",
+				"{} EquipMostDamagingMelee: empty slot scan → SLOT_FIST no-op (Inventory.cpp:1784–1822)",
+				describeActor(owner),
+			);
+		return "done";
+	});
+	registerAction(registry, "EquipRanged", ({ owner }) => {
+		// GameScript::EquipRanged (Actions.cpp:6727–6734) → EquipBestWeapon
+		// (EQUIP_RANGED): CanEquipRanged (Inventory.cpp:1752–1779) scans
+		// ranged+melee slots for GetDamagePotential(true) and returns false
+		// when nothing is found, so the `bestSlot == SLOT_FIST &&
+		// !checkAll` guard (:1797) **returns before EquipItem** — an even
+		// stricter no-op than the melee limb. Same empty-scan deviation as
+		// EquipMostDamagingMelee above.
+		if (dbgEnabled())
+			dbg(
+				"Action",
+				"{} EquipRanged: CanEquipRanged finds no ranged item → early return (Inventory.cpp:1795–1798)",
+				describeActor(owner),
+			);
+		return "done";
+	});
 	registerAction(registry, "NoAction", () => "done");
 	// GameScript::ClearActions (Actions.cpp:3641-3659): target is the
 	// object operand (objects[1] upstream; our EE-layout actionObject()

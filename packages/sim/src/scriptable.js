@@ -23,7 +23,7 @@ import { describeActor } from "./debug-label.js";
 import { isRealStrRef } from "./display.js";
 import { dbg } from "./log.js";
 import { roll } from "./rng.js";
-import { actionNameById } from "./script-actions.js";
+import { actionNameById, actionSymbolById } from "./script-actions.js";
 import { STAT } from "./stats.js";
 
 /**
@@ -383,6 +383,13 @@ export class Scriptable {
 			if (!fn || !executor) {
 				// unbindable opcode / dead override: no-op and advance (GemRB R_ERROR-ish)
 				if (!fn) {
+					// Binary BCS records carry no names (bcs.js: the 13-int
+					// selector only) — resolve the opcode against the game's
+					// own ACTION.ids (actionSymbolById) so a missing handler
+					// reads "EquipRanged (#174)", the name GemRB's debugger
+					// would print, instead of a bare "#174".
+					const known =
+						entry.action.name ?? actionSymbolById(entry.world.scriptRegistry, entry.action.id);
 					mainLogger.once(
 						// Area-scoped key: the same opcode failing in two areas
 						// must produce two visible reports (the label carries
@@ -391,7 +398,7 @@ export class Scriptable {
 						LOG_LEVEL.WARNING,
 						"GameScript",
 						"no handler for action {} (owner {}); action dropped",
-						entry.action.name ?? `#${entry.action.id}`,
+						known ? `${known} (#${entry.action.id})` : `#${entry.action.id}`,
 						describeActor(this),
 					);
 				} else {

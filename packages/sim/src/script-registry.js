@@ -8,6 +8,7 @@ import { parseIds } from "@grb/core";
 import { registerDialogActions } from "./dialog.js";
 import { info } from "./log.js";
 import { bindActionIds, registerCoreActions } from "./script-actions.js";
+import { parseProtoIdsTable } from "./script-text.js";
 import { bindTriggerIds, registerCoreTriggers } from "./script-triggers.js";
 
 /**
@@ -70,4 +71,29 @@ export function buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsTe
 		registry.idsTables.size,
 	);
 	return registry;
+}
+
+/**
+ * Typed IDS tables the opcode prototypes reference — `SetInterrupt(I:State*
+ * Boolean)` (demo ACTION.ids:86) names table "boolean"; GemRB loads exactly
+ * that table lazily inside GetIdsValue via core->LoadSymbol(idsTabName)
+ * (ParseText.cpp:55–79 → :30–53), logging "Missing IDS file {} for symbol
+ * {}!" and yielding −1 when it is absent (ParseText.cpp:43–45). A host with
+ * a resource scheduler must feed these in before text compilation, or every
+ * boolean parameter warns and parses −1 — which **inverts** SetInterrupt,
+ * because a nonzero int0 ENABLES interrupts (Actions.cpp:6777). Returns the
+ * lowercase table names not yet present in registry.idsTables.
+ * @returns {string[]}
+ */
+export function missingIdsTables(registry) {
+	const names = new Set();
+	for (const map of [registry.actionPrototypes, registry.triggerPrototypes]) {
+		for (const { proto } of map.values()) {
+			for (const part of (proto ?? "").split(",")) {
+				const table = parseProtoIdsTable(part);
+				if (table && !registry.idsTables.has(table)) names.add(table);
+			}
+		}
+	}
+	return [...names];
 }

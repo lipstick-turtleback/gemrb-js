@@ -98,7 +98,7 @@ function protoParams(proto) {
 /** `i:Value*Scroll` → "scroll"; `i:Value*` or plain `i` → null. GemRB
  * ParseIntParam (ParseText.cpp:55–78) takes the IDS table name from *after*
  * the trailing `*` — the part before it is only a human-readable label. */
-function parseProtoIdsTable(part) {
+export function parseProtoIdsTable(part) {
 	const s = part.trim().toLowerCase();
 	const star = s.indexOf("*");
 	if (star === -1) return null;

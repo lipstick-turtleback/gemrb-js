@@ -1822,3 +1822,56 @@ its own "no ITM weapon-range read" deviation. The ARE seed of 28 is
 faithful, not a deviation; identity-column cites corrected to
 `GetActorBG` (`CREImporter.cpp:1341–1343` levels, `:1368–1375`
 EA/general/race/class/specific/sex/alignment, XP `:837`).
+
+## 2026-11-09 — AR0603 console triage: typed IDS tables, inert EQUIP family, log-window mirror
+
+Player-facing console dump from AR0603 (cuddly dwarves combat) forced four
+decisions in one batch:
+
+1. **The game log window is the engine log's mirror.** The user asked for
+   combat/world lines (hits, talks, trades, traps) _in the window_, not only
+   the debug console. Decision: default log level drops from WARNING to
+   **COMBAT** (`parseLogLevel(…, LOG_LEVEL.COMBAT)` in `apps/web/main.js`;
+   `#loglevel` ships `value="4" selected`; `?grbLog=` still overrides at
+   boot), and the host wraps `mainLogger.sink` to push every entry that
+   passes the threshold into the window under a new 🔧 **engine** category
+   (raw `LEVEL   [owner] body` minus the entry's own timestamp; curated
+   story/dialog/combat/trade cats stay separate — no dedup, the chip filter
+   keeps them separable). Deviation from GemRB (logs → console/GemRB debug
+   window only, no in-game mirror) is deliberate: the window _is_ our GUI
+   layer (AGENTS.md rendering split). Law pinned: e2e pins select value `"4"`
+   and an engine-mirror probe line under `#messages .grb-msg-engine`.
+2. **Typed IDS tables must be preloaded by the host (the `boolean.ids`
+   law).** Upstream `ParseIntParam` (`ParseText.cpp:55–79`) resolves a
+   non-numeric operand against the table named by the `*` suffix of the
+   prototype via `GetIdsValue` → `core->LoadSymbol` (`ParseText.cpp:30–53`);
+   a **missing** table logs ERROR and yields **−1** (`ParseText.cpp:43–45`).
+   Demo `ACTION.ids:86` types `SetInterrupt(I:State*Boolean)`, the demo
+   ships `boolean.ids` (`0 FALSE 1 TRUE`), and our text-compiler had no
+   loader → `SetInterrupt(FALSE)` became −1, and a nonzero int0 **enables**
+   interrupts (`Actions.cpp:6777`) — the opcode inverted in silence. Fix:
+   `sim/script-registry.js missingIdsTables(registry)` enumerates every `*`
+   table the prototypes reference, and `apps/web/main.js` preloads each with
+   `scheduler.getText(NAME, ids)` before booting `Game` (missing disc tables
+   stay unregistered — GemRB's −1 path remains, now matching upstream
+   _including_ the file being absent). `script-text.js readIntParam` keeps
+   its WARNING-instead-of-ERROR deviation.
+3. **`EquipMostDamagingMelee` (149) / `EquipRanged` (174) land as inert
+   handlers.** Upstream wrappers `Actions.cpp:6718–6734` →
+   `Inventory::EquipBestWeapon` (`Inventory.cpp:1784–1823`): with no
+   item-slot inventory (our placed CREs carry none) the MELEE scan is empty,
+   bestSlot stays `SLOT_FIST` (`:1786`) and `EquipItem(SLOT_FIST)` (`:1822`)
+   is a no-op for an unarmed actor; the RANGED arm returns before any
+   equip when `CanEquipRanged` (`:1752–1779`) is false. So "done, nothing
+   changed" is the faithful observable outcome for our sim data, and the
+   handlers log at DEBUG + release — the console dump's two `no handler`
+   warnings die honestly, not by faking an equip. Real EquipBestWeapon needs
+   NPC CRE item inventories + `Item::GetDamagePotential` (open work).
+4. **No-handler warnings name the opcode from ACTION.ids.** A binary BCS
+   record carries only the numeric id, so warnings printed bare `#174`.
+   `sim/script-actions.js actionSymbolById(registry, id)` resolves any id
+   through the ids table (independent of handler binding), and
+   `scriptable.js` now prints `EQUIPRANGED (#174)` — the shape the census
+   needs. Law pinned: `script-boolean-ids.test.js` (+ real-disc block: the
+   demo prototypes reference boolean/spell/slots/… and `boolean.ids`
+   resolves FALSE=0 on real disc data).

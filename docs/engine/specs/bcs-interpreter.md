@@ -383,3 +383,42 @@ Tests: `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
 signed/unsigned split, the Alignment nibble math, the ellipse boundary),
 `combat-reactions-real-disc.test.js` (real AR0601 scripts — mephit
 retaliation with the honest LeaderOf), `script-registry.test.js` (id binds).
+
+## 11. Typed IDS operands and the EQUIP family (round 64, landed)
+
+**The typed-table law.** A `I:` operand whose prototype carries a `*name`
+suffix resolves non-numeric text against the ids table of that name —
+`ParseIntParam` (`ParseText.cpp:55–79`) → `GetIdsValue` (`ParseText.cpp:
+30–53`): numeric literal wins; the `anyone` prefix is Nothing (0,
+`ParseText.cpp:47–48`); otherwise `core->LoadSymbol(table)` **lazily** loads
+the table by name. A missing table logs ERROR and returns **−1**
+(`ParseText.cpp:43–45`); a loaded table with an unknown symbol returns **0**
+(IdsMgr default). `-1` is not a safe sentinel: `SetInterrupt` treats any
+nonzero int0 as _enable_ (`Actions.cpp:6777`), so a missing `boolean.ids`
+turns `SetInterrupt(FALSE)` into "enable interrupts" — the silent inversion
+seen in the AR0603 console dump. Since our host compiles text lazily at
+first run, the loader must be **eager per referenced table**:
+`missingIdsTables(registry)` (sim) + host preload loop
+(`apps/web/main.js`, `getText(UPPER(name), ids)`; tables the disc doesn't
+ship stay unregistered so the −1 law is unchanged). The demo disc's real
+prototypes reference `boolean`, `spell`, `slots`, `scroll`, `scrlev`,
+`time`, `weather`, `gtimes`, `soundoff`, …; `boolean.ids` exists
+(`0 FALSE 1 TRUE`).
+
+**The EQUIP family is inert without inventories.** `EquipMostDamagingMelee`
+(ids 149) and `EquipRanged` (174) wrap `Inventory::EquipBestWeapon`
+(`Actions.cpp:6718–6734` → `Inventory.cpp:1784–1823`). Our placed CREs carry
+no item-slot inventory: the melee scan (`:1800–1817`) finds nothing,
+bestSlot stays `SLOT_FIST` (`:1786`), and `EquipItem(SLOT_FIST)` (`:1822`)
+changes nothing for an unarmed actor; the ranged arm bails at
+`CanEquipRanged` (`:1752–1779`) before any equip. Handlers therefore return
+`"done"` with a DEBUG trace — a documented deviation pending NPC inventories
+
+- `Item::GetDamagePotential`.
+
+**Warning naming.** Binary records only carry numeric ids, so the
+no-handler warning resolves the symbol through ACTION.ids
+(`actionSymbolById`, ids entries scanned by `value === id`; unbound opcodes
+included) → `EQUIPRANGED (#174)`.
+
+Tests: `script-boolean-ids.test.js` (synthetic + GRB_TEST_DATA block).

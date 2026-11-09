@@ -814,7 +814,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 		const bootLevel = await page.evaluate(() => window.grbLogger.getLevel());
 		await expect(page.locator("#loglevel")).toHaveValue(String(bootLevel));
-		await expect(page.locator("#loglevel")).toHaveValue("2"); // default WARNING
+		await expect(page.locator("#loglevel")).toHaveValue("4"); // default COMBAT (user request: combat/world lines visible in-game)
 
 		await page.selectOption("#loglevel", "5");
 		await expect(page.locator("#loglevel")).toHaveValue("5");
@@ -832,6 +832,14 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.waitForTimeout(1200); // ~70 ticks would have logged at DEBUG
 		expect(tickLines().length).toBe(frozen);
 		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(2);
+
+		// Engine stream mirrors into the Game Log window (user request
+		// 2026-11-09): anything that passes the logger threshold shows up
+		// under the 🔧 engine category, not only in the debug console.
+		await page.evaluate(() => window.grbLogger.warning("E2E", "engine-mirror-check"));
+		await expect(page.locator("#messages .grb-msg-engine").last()).toContainText(
+			"engine-mirror-check",
+		);
 	});
 
 	test("AR0602 monsters resolve real body sprites (avatars table law)", async ({ page }) => {
