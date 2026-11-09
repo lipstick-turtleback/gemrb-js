@@ -204,5 +204,31 @@ export function registerCoreTriggers(registry) {
 			return cmp(effectiveHp(target), trigger.int0) ? 1 : 0;
 		});
 	}
+	// NumTimesTalkedTo / GT / LT (Triggers.cpp:1347/1361/1375): resolve the
+	// object operand (empty defaults to the sender — `GetScriptableFromObject`,
+	// "in fact this could be used only on Sender, but we want to enhance…"),
+	// then compare TalkCount against int0. The comparison is unsigned
+	// (`(ieDword) parameters->int0Parameter`), so a negative int0 wraps to a
+	// huge value and never passes GT/LT nor matches — kept verbatim via
+	// >>>0. Non-actors (the sim's object search only names actors) return 0.
+	const talkCountOf = ({ trigger, owner, world }) => {
+		const who = world.resolveObject?.(trigger.object ?? null, owner) ?? owner;
+		return who?.talkCount ?? 0;
+	};
+	registerTrigger(
+		registry,
+		"NumTimesTalkedTo",
+		({ trigger, owner, world }) => talkCountOf({ trigger, owner, world }) === trigger.int0 >>> 0,
+	);
+	registerTrigger(
+		registry,
+		"NumTimesTalkedToGT",
+		({ trigger, owner, world }) => talkCountOf({ trigger, owner, world }) > trigger.int0 >>> 0,
+	);
+	registerTrigger(
+		registry,
+		"NumTimesTalkedToLT",
+		({ trigger, owner, world }) => talkCountOf({ trigger, owner, world }) < trigger.int0 >>> 0,
+	);
 	return registry;
 }

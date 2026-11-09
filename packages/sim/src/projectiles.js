@@ -16,6 +16,7 @@
 
 import { mainLogger, parsePro } from "@grb/core";
 
+import { dbg } from "./log.js";
 import { DEFAULT_TICKS_PER_SEC } from "./time.js";
 
 /**
@@ -226,6 +227,13 @@ export class Projectile {
 		this.onImpact = onImpact ?? null;
 		/** one-shot payload latch (GemRB clears effects after Payload). */
 		this.payloadDone = false;
+		dbg(
+			"Projectile",
+			"spawn → {} at ({},{})",
+			this.targetId != null ? `actor ${this.targetId}` : "point",
+			this.destination.x,
+			this.destination.y,
+		);
 	}
 
 	/** Map::UpdateProjectiles erases on `!IsStillIntact()` (Map.cpp:1610–1620). */

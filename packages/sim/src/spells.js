@@ -52,14 +52,20 @@ import {
 	spellResRefToNumber,
 } from "@grb/core";
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
-import { die } from "./combat.js";
-import { STATE_HELPLESS, STATE_SLEEP } from "./constants.js";
+import { die, immobileTarget, isInvisibleTo } from "./combat.js";
+import {
+	IF_REALLYDIED,
+	STATE_HELPLESS,
+	STATE_SLEEP,
+	TRIGGER_TARGETUNREACHABLE,
+} from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { DAMAGE_TYPE, ensureDmgInfo } from "./dmginfo.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
+import { dbgEnabled } from "./log.js";
 import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
-import { triggerIdByName } from "./script-actions.js";
+import { feetToPixels, triggerIdByName } from "./script-actions.js";
 import { MAXIMUM_VALUES, MOD_TYPE, STAT, STATE } from "./stats.js";
 import { DEFAULT_TICKS_PER_SEC } from "./time.js";
 
@@ -72,6 +78,15 @@ export const SC = {
 	INSTANT: 16,
 	AURA_CHECK: 32,
 	NOINTERRUPT: 64,
+};
+
+/** SPL spell flags consumed by SpellCore's invisibility limb
+ * (GSUtils.cpp:2305): SF_NO_LOS (Core/Spell.h:28, gate of the unmodelled
+ * LOS limb) and SF_TARGETS_INVISIBLE (Core/Spell.h:35 — never set on any
+ * BG2 spell, but the check is ported). */
+export const SF = {
+	NO_LOS: 0x800,
+	TARGETS_INVISIBLE: 0x1000000,
 };
 
 /** Effect target types — Effect.h:21–31. */
@@ -1526,15 +1541,18 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
 	fx.caster = caster; // carried on the record so the queue's per-tick
 	// re-apply can pass the original caster (GemRB resolves sourceID/sourceRef)
 	fxTarget.fxqueue.applyEffectOnTarget(fx, fxTarget, world);
-	mainLogger.debug(
-		"EffectQueue",
-		"op {} (p1={} p2={}) applied to {} by {}",
-		fx.opcode,
-		fx.parameter1,
-		fx.parameter2,
-		describeActor(fxTarget),
-		describeActor(caster),
-	);
+	// Hot path (every effect, every tick re-apply) — labels only on DEBUG.
+	if (dbgEnabled()) {
+		mainLogger.debug(
+			"EffectQueue",
+			"op {} (p1={} p2={}) applied to {} by {}",
+			fx.opcode,
+			fx.parameter1,
+			fx.parameter2,
+			describeActor(fxTarget),
+			describeActor(caster),
+		);
+	}
 }
 
 /**
@@ -1554,13 +1572,21 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
  * cast, later passes decrement the countdown and fire when it reads zero.
  */
 export function spellCoreAction(flags) {
-	const unportedFlags = SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK;
-	if (flags & unportedFlags) {
-		// No range/LOS, spellbook depletion, or aura-check arm yet; the
-		// "Spell" wrapper is intentionally unregistered until they land.
-		throw new Error(`spellCoreAction: unported SC flags 0x${(flags & unportedFlags).toString(16)}`);
-	}
 	return ({ action, owner, world }) => {
+		// GSUtils.cpp:2263 GetStoredActorFromObject runs on **every** pass
+		// (GemRB re-invokes SpellCore wholesale each scheduler tick), so the
+		// target re-resolves per pass and can die or leave between passes.
+		// NO_DEAD (Spell/SpellNoDec wrappers, Actions.cpp:2689/2702) is the
+		// GA_NO_DEAD search flag: a dead target resolves to null → the action
+		// releases (GSUtils.cpp:2294, plus SetStance(IE_ANI_READY), unported).
+		let target = world.resolveObject?.(actionObjectOf(action), owner);
+		if (target && flags & SC.NO_DEAD && (target.internalFlags ?? 0) & IF_REALLYDIED) {
+			target = null;
+		}
+		if (!target) {
+			owner.currentSpell = null;
+			return "done";
+		}
 		const cast = owner.currentSpell;
 		if (!cast) {
 			// GSUtils.cpp:2246–2262 ResolveSpellName: ResRef form
@@ -1571,11 +1597,6 @@ export function spellCoreAction(flags) {
 			const level = flags & SC.SETLEVEL ? (action.str0 ? action.int0 : action.int1) : 0;
 			const resRef = action.str0 ? action.str0.toUpperCase() : spellNumberToResRef(action.int0);
 			if (!resRef) return "done";
-			// GSUtils.cpp:2290–2294 GetStoredActorFromObject: a null target
-			// releases the action (plus SetStance(IE_ANI_READY), unported).
-			// ForceSpell carries no SC_NO_DEAD, so dead targets remain legal.
-			const target = world.resolveObject?.(actionObjectOf(action), owner);
-			if (!target) return "done";
 			// GemRB's gamedata->GetSpell blocks synchronously; the scheduler
 			// is async (area-boot.js precedent), so the cast holds in a
 			// "loading" phase while the SPL resource resolves. A hot-cache
@@ -1584,10 +1605,10 @@ export function spellCoreAction(flags) {
 			const cached = loader?.peek?.(resRef);
 			if (cached !== undefined && cached !== null) {
 				owner.currentSpell = makeCast(resRef, level, target, cached);
-				return continueCast(owner, world, flags);
+				return spellCorePass(owner, action, world, flags);
 			}
 			if (!loader) return "done"; // no resource backend → Exists false
-			const placeholder = { pending: true, resRef, level, target };
+			const placeholder = { pending: true, resRef, level };
 			owner.currentSpell = placeholder;
 			loader
 				.load(resRef)
@@ -1609,10 +1630,71 @@ export function spellCoreAction(flags) {
 				owner.currentSpell = null;
 				return "done";
 			}
-			owner.currentSpell = makeCast(cast.resRef, cast.level, cast.target, cast.loaded);
-			return continueCast(owner, world, flags);
+			owner.currentSpell = makeCast(cast.resRef, cast.level, target, cast.loaded);
+			return spellCorePass(owner, action, world, flags);
 		}
+		cast.target = target; // re-resolved this pass (see above)
+		return spellCorePass(owner, action, world, flags);
+	};
+}
 
+/**
+ * The per-pass body once the spell resource and a live target are in hand:
+ * GemRB's SpellCore middle section (GSUtils.cpp:2283–2355) followed by the
+ * int2-gated cast-or-countdown tail (GSUtils.cpp:2357–2399).
+ */
+function spellCorePass(owner, action, world, flags) {
+	const cast = owner.currentSpell;
+	// GSUtils.cpp:2283: an Immobile sender releases the action.
+	if (immobileTarget(owner)) {
+		owner.currentSpell = null;
+		return "done";
+	}
+	// GSUtils.cpp:2299–2317: non-forced casts to a target that is invisible
+	// to the caster (and neither the caster itself) release with
+	// trigger_targetunreachable — the caster "notices" the target is gone.
+	// Upstream's IF_ACTIVE|IF_VISIBLE and IE_AVATARREMOVAL tests are always
+	// true/absent in the sim; SF_TARGETS_INVISIBLE never occurs on BG2
+	// spells, but the check is ported (Core/Spell.h:35). No Autopause/red
+	// string (presentation).
+	if (
+		!(flags & SC.NOINTERRUPT) &&
+		owner !== cast.target &&
+		!(cast.spell.flags & SF.TARGETS_INVISIBLE) &&
+		isInvisibleTo(cast.target, owner)
+	) {
+		owner.addTrigger?.(TRIGGER_TARGETUNREACHABLE, cast.target.globalId);
+		owner.currentSpell = null;
+		return "done";
+	}
+	// GSUtils.cpp:2319–2337 SC_RANGE_CHECK: walk to the casting distance,
+	// and hold the action while doing so.
+	if (flags & SC.RANGE_CHECK) {
+		const distPx = spellCastingDistancePx(cast.spell, owner, cast.target);
+		if (distPx !== Infinity) {
+			if (personalDistancePx(owner, cast.target) > distPx) {
+				// MoveNearerTo(tar, dist, MNT::FinalDistance)
+				// (GSUtils.cpp:2326): walk toward the target until within
+				// dist px. Unreachable ⇒ upstream returns too (action holds).
+				owner.movable?.walkTo({ x: cast.target.x, y: cast.target.y }, distPx);
+				return undefined;
+			}
+			if (owner.movable?.inMove) return undefined; // GSUtils.cpp:2337
+		}
+		// The LOS limb (GSUtils.cpp:2328, gated on !SF_NO_LOS) is unmodelled:
+		// the sim has no line-of-sight raycast, and with visualRange 0 on
+		// BG2 the walk-to-contact gate dominates anyway.
+	}
+	// GSUtils.cpp:2340: face the target on every pass once in range.
+	faceToward(owner, cast.target);
+	// GSUtils.cpp:2348: AuraPolluted() (Scriptable.cpp:1626–1643 — true iff
+	// AuraCooldown ≠ 0) blocks when SC_AURA_CHECK **and** int2Parameter ≠ 0.
+	// The sim has no aura system; owner.auraCooldown is the seam (always 0
+	// today, so the limb never fires on BG2).
+	if (flags & SC.AURA_CHECK && action.int2 && (owner.auraCooldown ?? 0) > 0) {
+		return undefined;
+	}
+	if (cast.state >= 0) {
 		// GSUtils.cpp:2386–2394: `duration = CurrentActionState--`; hold the
 		// action while the countdown reads > 0, fire when it reads 0.
 		const duration = cast.state;
@@ -1627,7 +1709,53 @@ export function spellCoreAction(flags) {
 		castSpellEnd(owner, cast, world);
 		owner.currentSpell = null;
 		return "done";
+	}
+	return continueCast(owner, world, flags);
+}
+
+/**
+ * Spell::GetCastingDistance (Spell.cpp:330–353) seen through GetSpellDistance
+ * (GSUtils.cpp:2019–2044). Header picked by GetHeaderIndexFromLevel with
+ * `max(1, GetCasterLevel)` — no class stat system, so BG2 casters read level
+ * 1. TARGET_DEAD (3, spl Target field — Item.h:83) means unlimited
+ * (0x7fffffff ⇒ Infinity). Otherwise min(header.range, IE_VISUALRANGE):
+ * nothing on BG2 seeds the visual-range stat, so the minimum is 0 and the
+ * Feet2Pixels distance collapses to 0 — **BG2 spellcasters walk to contact**
+ * (the upstream quirk, kept verbatim).
+ */
+export function spellCastingDistancePx(spell, owner, target) {
+	const headerIndex = getHeaderIndexFromLevel(spell.extHeaders, 1, spell.flags);
+	const seh = spell.extHeaders?.[headerIndex];
+	if (!seh) return 0; // Spell.cpp:340 error path → distance 0
+	if (seh.target === 3 /* TARGET_DEAD */) return Infinity;
+	const visualRange = owner.stats?.getStat?.(STAT.VISUALRANGE) ?? 0;
+	const dist = Math.min(seh.range, visualRange);
+	if (dist > 0xff000000) return Infinity; // GSUtils.cpp:2040 0x7fffffff passthrough
+	return feetToPixels(dist, Math.atan2(target.y - owner.y, target.x - owner.x));
+}
+
+/**
+ * PersonalDistance (Core.cpp:84–98): pixel hypot minus **each** actor's
+ * CircleSize2Radius×DistanceFactor (4, Core.cpp:43), clamped to 0.
+ * CircleSize2Radius (Selectable.cpp:18–26): cs 1 → 3, cs 2 → 4, cs n →
+ * (n−1)×4 — so two circle-size-1 actors touching count as 24 px apart.
+ */
+export function personalDistancePx(a, b) {
+	const c2r = (m) => {
+		const adjusted = ((m.circleSize ?? 1) - 1) * 4;
+		return (adjusted < 4 ? 3 : adjusted) * 4; // × DistanceFactor
 	};
+	return Math.max(0, Math.hypot(a.x - b.x, a.y - b.y) - c2r(a) - c2r(b));
+}
+
+/** Scriptable::SetOrientation to face a point (GSUtils.cpp:2340). Same
+ * 16-direction quantization as the atan2 pseudo-angle in Geometry.cpp. */
+export function faceToward(owner, point) {
+	const dx = point.x - owner.x;
+	const dy = point.y - owner.y;
+	if (dx || dy) {
+		owner.facing = ((Math.round((Math.atan2(dx, -dy) * 180) / Math.PI / 22.5) % 16) + 16) % 16;
+	}
 }
 
 function makeCast(resRef, level, target, spell) {

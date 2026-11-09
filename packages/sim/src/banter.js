@@ -20,6 +20,7 @@ import {
 	DS_CONSOLE,
 	DS_QUEUE,
 	DS_SPEECH,
+	IF_NOINT,
 	IF_REALLYDIED,
 	MC_EXPORTABLE,
 	STATE_CANTLISTEN,
@@ -27,6 +28,7 @@ import {
 import { openDialog } from "./dialog.js";
 import { displayStringCore } from "./display.js";
 import { roll } from "./rng.js";
+import { personalDistancePx } from "./spells.js";
 import { STAT } from "./stats.js";
 import { getHour } from "./time.js";
 
@@ -283,6 +285,78 @@ export async function beginBanter(game, senderIn, targetIn) {
 		return null;
 	}
 	return openDialog({ game, speaker: sender, target, dialogRef: resRef });
+}
+
+/**
+ * Game::BeginDialog — the scripted conversation behind the Dialogue (8) and
+ * StartDialogueNoSet (198) script actions (GSUtils.cpp:1109–1357). It shares
+ * beginBanter's simplifications (no red strings, no GUI dialogset load, the
+ * open lands inline instead of through the sender's action queue), but
+ * unlike banter the dialog resource comes from the **speaker's** CRE
+ * dialogResRef (BD_SOURCE → Actor::GetDialog(GD_NORMAL), Actor.cpp:6487–6502
+ * — GD_NORMAL = 0 skips the busy branch, so no "not while I'm doing
+ * something" abort here), and it is a *blocking* action: out of conversing
+ * range with BD_CHECKDIST set, the speaker walks and the action holds.
+ *
+ * @param {object} opts
+ * @param {boolean} opts.checkDist BD_CHECKDIST — approach to
+ * MAX_OPERATING_DISTANCE (40 px, GSUtils.cpp:1183) + IE_DIALOGRANGE
+ * (unset = 0 on BG2) before opening.
+ * @param {boolean} opts.talkCount BD_TALKCOUNT — the opened dialog counts
+ * itself on the owning actor: TalkCount++ (DialogChooseInitial,
+ * DialogHandler.cpp:229–240; the dialog owner is the speaker whose
+ * dialogResRef is playing).
+ * @returns {"done"|undefined} script-action verdict — undefined holds the
+ * action while approaching, "done" releases it.
+ */
+export function beginConversation(
+	game,
+	speakerIn,
+	targetIn,
+	{ checkDist = false, talkCount = false } = {},
+) {
+	let speaker = speakerIn;
+	let target = targetIn;
+	// Conversations read from the party's side — GSUtils.cpp:1157–1166:
+	// when the *target* operand is the protagonist, swap who speaks.
+	const protagonist = game.party?.[0];
+	if (target === protagonist) {
+		[speaker, target] = [target, speaker];
+	}
+	if (game.activeDialog) {
+		// one dialog at a time (GSUtils.cpp:1210–1216: error + release)
+		return "done";
+	}
+	if (checkDist && target !== speaker) {
+		const range = 40; // MAX_OPERATING_DISTANCE + IE_DIALOGRANGE (0, BG2)
+		if (personalDistancePx(speaker, target) > range) {
+			// MoveNearerTo(target, 40, MNT::FinalDistance) — GSUtils.cpp:1183
+			speaker.movable?.walkTo({ x: target.x, y: target.y }, range);
+			return undefined; // hold; re-checked next pass
+		}
+	}
+	// Target busy (GSUtils.cpp:1273–1300): an uninterruptible target with a
+	// queued (but not current) action refuses — "Target is busy".
+	if (
+		((target.internalFlags ?? 0) & IF_NOINT) !== 0 &&
+		!target.currentAction &&
+		target.actionQueue?.length
+	) {
+		return "done";
+	}
+	game.cutSceneMode = false; // GSUtils.cpp:1220 — a dialog ends cutscenes
+	const dialogRef = (speaker.dialogResRef ?? "").trim();
+	if (!dialogRef) {
+		// Actor::GetDialog(GD_NORMAL) empty (Actor.cpp:6487) → release.
+		// IE_EA >= EA_EVILCUTOFF also returns empty (Actor.cpp:6494) —
+		// unmodelled, no alignment read in the sim.
+		return "done";
+	}
+	if (talkCount) {
+		speaker.talkCount = (speaker.talkCount ?? 0) + 1;
+	}
+	void openDialog({ game, speaker, target, dialogRef });
+	return "done";
 }
 
 /**

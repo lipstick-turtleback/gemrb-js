@@ -31,6 +31,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { IE_CONTAINER_PILE } from "./containers.js";
+import { dbg, info, warn } from "./log.js";
 
 /** @typedef {{ resref: string, expired: number, usages: number[], flags: number }} StackEntry */
 /** @typedef {{ items: StackEntry[], gold: number }} Inventory */
@@ -73,6 +74,13 @@ export function stackCount(entry) {
 export function addItem(inv, entry) {
 	if (!entry) return;
 	inv.items.push(entry);
+	dbg(
+		"Inventory",
+		"addItem {} x{} (stack count {})",
+		entry.resref,
+		stackCount(entry),
+		inv.items.length,
+	);
 }
 
 /**
@@ -96,6 +104,7 @@ export function removeItem(inv, resref, count) {
 	} else {
 		entry.usages[0] = have - take; // Inventory.cpp:550 count update
 	}
+	dbg("Inventory", "removeItem {} x{} ({} left)", resref, take, stackCount(entry) || 0);
 	return take;
 }
 
@@ -109,7 +118,7 @@ export function removeItem(inv, resref, count) {
 export function takeFromContainer(container, inv, index) {
 	if (index < 0 || index >= container.items.length) return null;
 	const [entry] = container.items.splice(index, 1);
-	addItem(inv, entry);
+	addItem(inv, entry); // the addItem line traces the move
 	return entry;
 }
 
@@ -125,6 +134,13 @@ export function putIntoContainer(inv, container, index) {
 	if (index < 0 || index >= inv.items.length) return null;
 	const [entry] = inv.items.splice(index, 1);
 	container.items.push(entry);
+	dbg(
+		"Inventory",
+		"putIntoContainer {} x{} (container {})",
+		entry.resref,
+		stackCount(entry),
+		container.id ?? "ground",
+	);
 	return entry;
 }
 
@@ -134,6 +150,7 @@ export function putIntoContainer(inv, container, index) {
  */
 export function addGold(inv, amount) {
 	inv.gold += amount;
+	info("Inventory", "gold +{} → {}", amount, inv.gold);
 }
 
 /**
@@ -144,8 +161,12 @@ export function addGold(inv, amount) {
  * @returns {boolean} whether the full amount was taken
  */
 export function takeGold(inv, amount) {
-	if (amount > inv.gold) return false;
+	if (amount > inv.gold) {
+		warn("Inventory", "gold take refused: {} > {} available", amount, inv.gold);
+		return false;
+	}
 	inv.gold -= amount;
+	info("Inventory", "gold -{} → {}", amount, inv.gold);
 	return true;
 }
 

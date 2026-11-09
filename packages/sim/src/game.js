@@ -9,6 +9,7 @@ import { mainLogger } from "@grb/core";
 import { banterTick } from "./banter.js";
 import { COMBAT_COUNTER, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
 import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
+import { info } from "./log.js";
 import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
 import { getHour, timeStruct } from "./time.js";
@@ -433,6 +434,7 @@ export class Game extends Scriptable {
 				je.group = group;
 				je.chapter = this.journalChapter();
 				je.gameTime = this.gameTime;
+				info("Journal", "entry {} → section {} group {}", strRef, section, group);
 				return true;
 			}
 		}
@@ -443,6 +445,7 @@ export class Game extends Scriptable {
 			section,
 			group,
 		});
+		info("Journal", "entry {} added (section {} group {})", strRef, section, group);
 		return true;
 	}
 
@@ -458,11 +461,13 @@ export class Game extends Scriptable {
 	deleteJournalEntry(strRef) {
 		const del = strRef >>> 0;
 		this.journal = this.journal.filter((e) => !(e.strRef === strRef || del === 0xffffffff));
+		info("Journal", "entry {} deleted{}", strRef, del === 0xffffffff ? " (all)" : "");
 	}
 
 	/** Game::DeleteJournalGroup (Game.cpp:1019–1027). */
 	deleteJournalGroup(group) {
 		this.journal = this.journal.filter((e) => e.group !== group);
+		info("Journal", "entries of group {} deleted", group);
 	}
 
 	/** CHAPTER global at write time (Game.cpp:1044–1046; BG2 has no PST's NO_NEW_VARIABLES). */
@@ -504,6 +509,8 @@ export class Game extends Scriptable {
 		this.dayNightChange =
 			getHour(this.gameTime, this.time) !== getHour(this.gameTime - ticks, this.time);
 		this.lastHour = getHour(this.gameTime, this.time);
+		if (this.dayNightChange)
+			info("Game", "hour rolls over to {} (gameTime {})", this.lastHour, this.gameTime);
 		return this.dayNightChange;
 	}
 

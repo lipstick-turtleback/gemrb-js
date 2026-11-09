@@ -7,9 +7,9 @@
 // no-ops (GemRB logs and skips).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { LOG_LEVEL, mainLogger } from "@grb/core";
-import { beginBanter } from "./banter.js";
-import { attackPass } from "./combat.js";
+import { spellNumberToResRef } from "@grb/core";
+import { beginBanter, beginConversation } from "./banter.js";
+import { attackPass, die, isInvisibleTo } from "./combat.js";
 import {
 	DS_AREA,
 	DS_CONSOLE,
@@ -18,11 +18,20 @@ import {
 	DS_SPEECH,
 	DS_WAIT,
 	IF_REALLYDIED,
+	TRIGGER_TARGETUNREACHABLE,
 	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
-import { SC, spellCoreAction } from "./spells.js";
+import { dbg, dbgEnabled, info } from "./log.js";
+import { teleportActor } from "./movable.js";
+import {
+	applySpellEffects,
+	getHeaderIndexFromLevel,
+	personalDistancePx,
+	SC,
+	spellCoreAction,
+} from "./spells.js";
 
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
@@ -34,9 +43,7 @@ import { SC, spellCoreAction } from "./spells.js";
  */
 export function registerAction(registry, name, fn) {
 	const traced = (ctx) => {
-		if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) {
-			mainLogger.debug("Action", "exec {} on {}", name, describeActor(ctx.owner));
-		}
+		if (dbgEnabled()) dbg("Action", "exec {} on {}", name, describeActor(ctx.owner));
 		return fn(ctx);
 	};
 	registry.actionsByName.set(name.toLowerCase(), traced);
@@ -114,7 +121,7 @@ const AUDIBLE_RANGE_FT = 42;
  * one foot at angle a (radians; GemRB's trig calls take radians and the
  * angle here comes from atan2 in Geometry.cpp pseudoAtan2).
  */
-function feetToPixels(feet, angle) {
+export function feetToPixels(feet, angle) {
 	const sin2 = (Math.sin(angle) / 12) ** 2;
 	const cos2 = (Math.cos(angle) / 16) ** 2;
 	return Math.sqrt(1 / (cos2 + sin2)) * feet;
@@ -167,7 +174,7 @@ function broadcastShout(owner, world, shoutID, unlimitedRange) {
 		}
 		reached++;
 	}
-	mainLogger.debug(
+	dbg(
 		"GameScript",
 		"{} shout({}) reached {} listener(s)",
 		describeActor(owner),
@@ -178,15 +185,45 @@ function broadcastShout(owner, world, shoutID, unlimitedRange) {
 
 export function registerCoreActions(registry) {
 	registerAction(registry, "Wait", ({ action, owner }) => {
-		// Set the deadline once on start; re-evaluations only check it.
+		// GameScript::Wait (Actions.cpp:1076–1091): on the first pass
+		// CurrentActionState = int0Parameter * defaultTicksPerSec (**seconds**
+		// — the previous port read int1Parameter; wrong operand, fixed this
+		// round), then decrements until it reads 0. Set the deadline once on
+		// start; re-evaluations only check it.
 		if (owner.actionWakeTick === undefined) {
-			owner.actionWakeTick = owner.ticks + action.int1 * TICKS_PER_SECOND;
+			owner.actionWakeTick = owner.ticks + action.int0 * TICKS_PER_SECOND;
+			dbg(
+				"Action",
+				"{} Wait armed: {} s, wakes at tick {}",
+				describeActor(owner),
+				action.int0,
+				owner.actionWakeTick,
+			);
 		}
 		if (owner.ticks < owner.actionWakeTick) return undefined; // still waiting
 		owner.actionWakeTick = undefined;
 		return "done";
 	});
+	registerAction(registry, "SmallWait", ({ action, owner }) => {
+		// GameScript::SmallWait (Actions.cpp:1109–1122): identical to Wait
+		// but int0Parameter counts **raw scheduler ticks** — no
+		// defaultTicksPerSec scaling. The cutscene micro-pause.
+		if (owner.actionWakeTick === undefined) {
+			owner.actionWakeTick = owner.ticks + action.int0;
+			dbg(
+				"Action",
+				"{} SmallWait armed: {} ticks, wakes at tick {}",
+				describeActor(owner),
+				action.int0,
+				owner.actionWakeTick,
+			);
+		}
+		if (owner.ticks < owner.actionWakeTick) return undefined;
+		owner.actionWakeTick = undefined;
+		return "done";
+	});
 	registerAction(registry, "DestroySelf", ({ owner }) => {
+		info("GameScript", "{} destroyed itself (DestroySelf)", describeActor(owner));
 		owner.destroyed = true;
 		owner.internalFlags = (owner.internalFlags ?? 0) | IF_REALLYDIED;
 		return "done";
@@ -270,10 +307,12 @@ export function registerCoreActions(registry) {
 	// Actions.cpp:7701–7709: raw ints onto the game, no translation.
 	registerAction(registry, "BanterBlockFlag", ({ action, world }) => {
 		world.banterBlockFlag = action.int0;
+		info("GameScript", "banterBlockFlag = {}", action.int0);
 		return "done";
 	});
 	registerAction(registry, "BanterBlockTime", ({ action, world }) => {
 		world.banterBlockTime = action.int0;
+		info("GameScript", "banterBlockTime = {}", action.int0);
 		return "done";
 	});
 	// GameScript.cpp Interact(O:Object*) — Actions.cpp:2331–2334:
@@ -419,6 +458,8 @@ export function registerCoreActions(registry) {
 	registerAction(registry, "Deactivate", ({ action, owner, world }) => {
 		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
 		if (target) target.deactivated = true;
+		if (dbgEnabled())
+			dbg("Action", "Deactivate: {} leaves the scheduler", describeActor(target ?? owner));
 		return "done";
 	});
 	registerAction(registry, "CreateCreature", ({ action, world }) => {
@@ -431,6 +472,7 @@ export function registerCoreActions(registry) {
 			y: action.y,
 			face: action.int2,
 		});
+		info("Action", "CreateCreature {} queued at ({},{})", action.str0, action.x, action.y);
 		return "done";
 	});
 	// Spell-casting wrappers of SpellCore (GSUtils.cpp:2236). Flags per
@@ -443,5 +485,208 @@ export function registerCoreActions(registry) {
 		"ReallyForceSpell",
 		spellCoreAction(SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT),
 	);
+	// GameScript::Spell (31, AF_BLOCKING|AF_ALIVE, Actions.cpp:2689): the
+	// canonical AI cast — SpellCore with SC_NO_DEAD|SC_RANGE_CHECK|
+	// SC_DEPLETE|SC_AURA_CHECK; SpellNoDec (191, :2702) drops SC_DEPLETE
+	// and is interruptible like every non-SC_NOINTERRUPT SpellCore run.
+	// SC_DEPLETE is a no-op in the sim (actors carry no spellbook;
+	// Actor.cpp:4203 spell-scan skipped); RANGE/AURA live in spells.js
+	// spellCorePass. AF_ALIVE = "abort if sender has IF_STOPATTACK"
+	// (GameScript.cpp:2297 — the sim never sets that flag, dead senders
+	// simply keep running their queue like GemRB's dying ones briefly do).
+	registerAction(
+		registry,
+		"Spell",
+		spellCoreAction(SC.NO_DEAD | SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK),
+	);
+	registerAction(
+		registry,
+		"SpellNoDec",
+		spellCoreAction(SC.NO_DEAD | SC.RANGE_CHECK | SC.AURA_CHECK),
+	);
+	// GameScript::ApplySpell (160, non-blocking, Actions.cpp:6485): resolve
+	// the spell (str0 resref else int0 spell number — ResolveSpellName) and
+	// the object operand; ST_ACTOR → core->ApplySpell(res, tar, Sender,
+	// int1) = Interface::ApplySpell (Interface.cpp:3648–3659): spell lookup
+	// → GetHeaderIndexFromLevel(level) → the header's effect block goes
+	// straight onto the target's fxqueue — no casting, no projectile, no
+	// range or line-of-sight. The ST_POINT limb (:6502, ApplySpellPoint)
+	// is unported: compiled disc scripts resolve the operand to actors.
+	registerAction(registry, "ApplySpell", ({ action, owner, world }) => {
+		const resRef = action.str0 ? action.str0.toUpperCase() : spellNumberToResRef(action.int0);
+		if (!resRef) return "done";
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target) return "done";
+		const loader = world.spellLoader;
+		const spell = loader?.peek?.(resRef);
+		if (spell === undefined) {
+			if (!loader) return "done";
+			if (owner.applySpellWaitRef !== resRef) {
+				owner.applySpellWaitRef = resRef;
+				loader.load(resRef).catch(() => {});
+			}
+			return undefined; // hold one-action while the async SPL lands
+		}
+		owner.applySpellWaitRef = undefined;
+		if (!spell?.extHeaders?.length) return "done"; // Exists() false → return
+		const level = action.int1;
+		applySpellEffects(
+			owner,
+			spell,
+			getHeaderIndexFromLevel(spell.extHeaders, level, spell.flags),
+			level,
+			target,
+			world,
+		);
+		return "done";
+	});
+	// GameScript::Kill (131, non-blocking, Actions.cpp:4023): resolve the
+	// operand (non-actors ignored) and queue fx_death
+	// (FX_DURATION_INSTANT_PERMANENT) on it. The sim's combat.js die() is
+	// the death-chain equivalent — used directly instead of an fxqueue
+	// round-trip (documented deviation); re-killing an already dead target
+	// is as idempotent upstream as here.
+	registerAction(registry, "Kill", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (target) die(target);
+		return "done";
+	});
+	// GameScript::CutSceneID (127, non-blocking, Actions.cpp:857): "shouldn't
+	// get called" — a pure log line, no state. Cutscene mode is a GemRB GUI
+	// concern (Core->CutSceneMode) the sim only tracks for dialog starts.
+	registerAction(registry, "CutSceneID", ({ owner }) => {
+		dbg("GameScript", "CutSceneID was called by {}!", describeActor(owner));
+		return "done";
+	});
+	// GameScript::SetInterrupt (86, AF_INSTANT, Actions.cpp:6777):
+	// int0 ? Interrupt() : NoInterrupt() — the IF_NOINT switch the
+	// script-runner gate (round 56) consumes. GemRB's Actor::Interrupt also
+	// aborts casting/attacks directly; the sim's gate drops trigger dispatch
+	// while IF_NOINT holds instead (deviation: a cast in flight finishes).
+	registerAction(registry, "SetInterrupt", ({ action, owner }) => {
+		if (action.int0) owner.interrupt?.();
+		else owner.noInterrupt?.();
+		return "done";
+	});
+	// GameScript::Face (84, AF_BLOCKING, Actions.cpp:1799): int0 == -1 →
+	// RandomOrientation() — RAND(0,15), Orientation.h:58 — else
+	// ClampToOrientation; SetOrientation; SetWait(1) burns one script pass
+	// ("turning takes time", the `// todo, blocking?` quirk kept verbatim);
+	// release. Random facing goes through Math.random rather than the sim's
+	// seeded dice (scripts rarely need determinism for a shrug).
+	registerAction(registry, "Face", ({ action, owner }) => {
+		owner.facing =
+			action.int0 === -1 ? Math.floor(Math.random() * 16) : Math.max(0, Math.min(15, action.int0));
+		owner.setWait?.(1);
+		return "done";
+	});
+	// GameScript::FaceObject (229, AF_BLOCKING, Actions.cpp:1823): resolve
+	// the object (invalid → plain release), face it, SetWait(1), release.
+	registerAction(registry, "FaceObject", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (target) faceTarget(owner, target);
+		owner.setWait?.(1);
+		return "done";
+	});
+	// GameScript::JumpToPoint (48, non-blocking, Actions.cpp:581):
+	// actor->SetPosition(pointParameter, true) — movable.js teleportActor
+	// (unstamp/stamp); no searchmap-fit AdjustPosition and the
+	// protagonist branch's MoveFamiliars follower drag are unmodelled.
+	registerAction(registry, "JumpToPoint", ({ action, owner }) => {
+		teleportActor(owner, action.x, action.y);
+		return "done";
+	});
+	// GemRB `Destination != pointParameter` point-equality gate.
+	const samePoint = (p, x, y) => !!p && p.x === x && p.y === y;
+	// GameScript::MoveToPoint (23, AF_BLOCKING, Actions.cpp:1313): re-issue
+	// the walk while `!InMove() || Destination != point` (goal distance
+	// int0); give up the moment the walk stops — arrival or a failed path
+	// search both land in ClearPath + release (the `// we should probably
+	// instead keep retrying` comment stands). Upstream's IWD2-only
+	// x<0 → HomeLocation limb is skipped (BG2 never emits it; no home
+	// locations on sim actors).
+	registerAction(registry, "MoveToPoint", ({ action, owner }) => {
+		const mv = owner.movable;
+		if (!mv) return "done"; // GemRB's Actor cast failing → release
+		if (!mv.inMove || !samePoint(mv.destination, action.x, action.y)) {
+			mv.walkTo({ x: action.x, y: action.y }, action.int0);
+		}
+		if (!mv.inMove) {
+			mv.clearPath();
+			return "done";
+		}
+		return undefined;
+	});
+	// GameScript::MoveToPointNoInterrupt (207, AF_BLOCKING, Actions.cpp:1219):
+	// the same walk loop, but it passes the **IF_NOINT constant (0x8) as
+	// WalkTo's goal-distance argument** — Movable.h:183's second parameter
+	// is MinDistance, so despite the name the action never touches IF_NOINT
+	// at all (the upstream `// should we always force IF_NOINT here?`
+	// comment marks the confusion). Kept verbatim: walk to within 8 px, and
+	// on the release pass call Interrupt() + ClearPath() — clearing a flag
+	// this action never set.
+	registerAction(registry, "MoveToPointNoInterrupt", ({ action, owner }) => {
+		const mv = owner.movable;
+		if (!mv) return "done";
+		if (!mv.inMove || !samePoint(mv.destination, action.x, action.y)) {
+			mv.walkTo({ x: action.x, y: action.y }, 8); // IF_NOINT as distance!
+		}
+		if (!mv.inMove) {
+			owner.interrupt?.();
+			mv.clearPath();
+			return "done";
+		}
+		return undefined;
+	});
+	// GameScript::Attack (3, AF_BLOCKING|AF_ALIVE, Actions.cpp:5295) →
+	// AttackCore (GSUtils.cpp:1512–1602): re-resolve the stored object every
+	// pass (GA_NO_DEAD resolve: dead/invalid/self → release); the
+	// invisible-or-unreachable limb queues trigger_targetunreachable
+	// (0x26) on the target's globalId and releases; weaponRange =
+	// min(weapon range, GetVisualRange()) = **0 on BG2** (IE_VISUALRANGE is
+	// never seeded, Spell.cpp:352), so even "ranged" attacks require melee
+	// contact: walk while PersonalDistance > 0, else swing through
+	// beginAttack (round-gated by nextAttackTick — the established
+	// AttackOneRound deviation). Unlike AttackReevaluate it never times
+	// out: upstream holds the action until the target goes invalid.
+	// Deviations: no door/container operand rejection (the sim's object
+	// search only names actors), no StopAttack/IF_STOPATTACK write, no ITM
+	// weapon-range read, no line-of-sight limb.
+	registerAction(registry, "Attack", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target || isDead(target) || target === owner) return "done";
+		if (isInvisibleTo(target, owner)) {
+			owner.addTrigger?.(TRIGGER_TARGETUNREACHABLE, target.globalId);
+			return "done";
+		}
+		if (personalDistancePx(owner, target) > 0) {
+			owner.movable?.walkTo({ x: target.x, y: target.y }, 0);
+			return undefined;
+		}
+		beginAttack(owner, target, world);
+		return undefined;
+	});
+	// GameScript::Dialogue (8) / StartDialogueNoSet (198), Actions.cpp:2045
+	// and :2317: BeginDialog(BD_SOURCE|BD_TALKCOUNT|BD_CHECKDIST) versus
+	// BeginDialog(BD_TALKCOUNT|BD_SOURCE) — the only difference is the
+	// 40 px approach limb. Both are AF_BLOCKING (GameScript.cpp:624/:1047),
+	// so banter.js beginConversation's approach-hold lands here.
+	registerAction(registry, "Dialogue", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target) return "done";
+		return beginConversation(world, owner, target, { checkDist: true, talkCount: true });
+	});
+	registerAction(registry, "StartDialogueNoSet", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target) return "done";
+		return beginConversation(world, owner, target, { checkDist: false, talkCount: true });
+	});
+	// GameScript::SetNumTimesTalkedTo (166, non-blocking, Actions.cpp:3661):
+	// TalkCount is an Actor member and the object operand is ignored — the
+	// write lands on the sender even if the script names someone else.
+	registerAction(registry, "SetNumTimesTalkedTo", ({ action, owner }) => {
+		owner.talkCount = action.int0;
+		return "done";
+	});
 	return registry;
 }

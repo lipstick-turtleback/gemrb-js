@@ -40,9 +40,9 @@
 			#entswrap { display: flex; align-items: center; gap: 5px; color: var(--dim);
 				cursor: pointer; user-select: none; }
 			#entswrap[hidden] { display: none; }
-			#followwrap, #gridwrap { display: flex; align-items: center; gap: 5px; color: var(--dim);
+			#gridwrap { display: flex; align-items: center; gap: 5px; color: var(--dim);
 				cursor: pointer; user-select: none; }
-			#followwrap[hidden], #gridwrap[hidden] { display: none; }
+			#gridwrap[hidden] { display: none; }
 			#hlwrap { display: flex; align-items: center; gap: 8px; color: var(--dim); user-select: none; }
 			#hlwrap[hidden] { display: none; }
 			#hlwrap label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
@@ -226,13 +226,10 @@
 			<select id="areas" disabled><option>no game loaded</option></select>
 			<button type="button" id="fit" disabled>Fit</button>
 			<label id="entswrap" hidden
-				><input type="checkbox" id="ents" /> entities</label
+				><input type="checkbox" id="ents" checked /> entities</label
 			>
 			<label id="walkwrap" hidden
-				><input type="checkbox" id="walk" /> walk sim</label
-			>
-			<label id="followwrap" hidden
-				><input type="checkbox" id="follow" checked /> follow PC</label
+				><input type="checkbox" id="walk" checked /> walk sim</label
 			>
 			<label id="gridwrap" hidden
 				><input type="checkbox" id="grid" checked /> grid dots</label

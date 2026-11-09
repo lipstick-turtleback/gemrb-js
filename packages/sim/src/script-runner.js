@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { LOG_LEVEL, mainLogger } from "@grb/core";
-
+import { IF_NOINT } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 
 /** Condition::Evaluate port. Trigger results >1 open an OR(n) group; an
@@ -121,6 +121,15 @@ export class CompiledScript {
 		for (const block of this.blocks) {
 			if (!block.responses?.length) continue;
 			if (!blockFires(block, owner, world)) continue;
+			// GameScript.cpp:1881–1890: once a block's conditions pass, an
+			// IF_NOINT holder (current or next action pending) ends the whole
+			// script pass — responses are neither chosen nor queued.
+			if (
+				(owner.currentAction || owner.actionQueue?.length) &&
+				((owner.internalFlags ?? 0) & IF_NOINT) !== 0
+			) {
+				return { done: true };
+			}
 			const response = selectResponse(block.responses, rng);
 			if (!response) continue;
 			this.firedCount++;

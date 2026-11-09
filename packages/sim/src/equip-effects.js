@@ -38,6 +38,7 @@
 //   memorization bonuses, not ported.
 
 import { LOG_LEVEL, mainLogger } from "@grb/core";
+import { dbg } from "./log.js";
 import { ensureFxqueue } from "./spells.js";
 
 /**
@@ -100,6 +101,7 @@ export function applyEquipEffects({ owner, effects, resref, slot, game }) {
 		}
 		fxqueue.applyEffectOnTarget(fx, owner, game);
 	}
+	dbg("Equip", "equipped {} opcode record(s) from {} into slot {}", effects.length, resref, slot);
 }
 
 /**
@@ -115,5 +117,7 @@ export function applyEquipEffects({ owner, effects, resref, slot, game }) {
  */
 export function removeEquipEffects({ owner, slot = SLOT_ALL }) {
 	if (!owner.fxqueue) return false;
-	return owner.fxqueue.removeEquippingEffects(slot);
+	const removed = owner.fxqueue.removeEquippingEffects(slot);
+	if (removed) dbg("Equip", "equip effects removed (slot {})", slot === SLOT_ALL ? "all" : slot);
+	return removed;
 }

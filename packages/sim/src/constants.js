@@ -37,6 +37,12 @@ export const IF_NOINT = 0x8; // Scriptable.cpp:288 — non-interruptible action
 // with the effects/actor port.
 export const STATE_SLEEP = 0x00000001; // ie_stats.h:86 — auto-hit by PerformAttack (Actor.cpp:7568)
 export const STATE_STUNNED = 0x00000008; // ie_stats.h:89
+
+// trigger_targetunreachable (Core/Scriptable/Scriptable.h:142), fired by
+// SpellCore (GSUtils.cpp:2313) and AttackCore (GSUtils.cpp:1528) when the
+// action's target turns invisible/dead/unreachable — the scriptable then
+// "notices" via its own scripts (TriggerUnreachableCondition etc.).
+export const TRIGGER_TARGETUNREACHABLE = 0x26;
 export const STATE_INVISIBLE = 0x00000010; // ie_stats.h:90 — the invisibility bit IsInvisibleTo checks (Actor.cpp:11507, CFGCache.stateInvisible = STATE_INVISIBLE, Actor.cpp:1670)
 export const STATE_HELPLESS = 0x00000020; // ie_stats.h:92 — no scripts while set
 export const STATE_FROZEN = 0x00000040; // ie_stats.h:93

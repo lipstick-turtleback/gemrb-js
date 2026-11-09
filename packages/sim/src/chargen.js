@@ -34,6 +34,7 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { info } from "./log.js";
 import { roll } from "./rng.js";
 
 /** Paperdoll body-color slot order (CharAnimations.cpp:2930–2986). */
@@ -117,7 +118,7 @@ export function makeDefaultPC({ rng }) {
 	const body = roll(rng, 1, PC_ANIM_IDS.length, 0) - 1; // 0|1
 	const colors = COLOR_SLOTS.map(() => roll(rng, 1, 16, 0) - 1);
 
-	return {
+	const pc = {
 		name: NAMES[roll(rng, 1, NAMES.length, 0) - 1],
 		animId: PC_ANIM_IDS[body],
 		sex: body, // CRE IE_SEX: 0 male 1 female — mirrors the body pick
@@ -143,4 +144,13 @@ export function makeDefaultPC({ rng }) {
 			{ resref: "MISC01", count: 3 }, // lockpicks (thief kit)
 		],
 	};
+	info(
+		"Chargen",
+		"generated PC {} ({} hp, {} gold, thieving {})",
+		pc.name,
+		pc.hpMax,
+		pc.gold,
+		JSON.stringify(pc.thieving),
+	);
+	return pc;
 }

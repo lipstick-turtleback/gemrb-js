@@ -153,7 +153,7 @@ test("fired response queues actions through Scriptable; Wait blocks the queue", 
 			'0 0 0 0 0 0 0 0 0 0 0 0 ""OB',
 			"OB",
 			'0 0 0 0 0 0 0 0 0 0 0 0 ""OB',
-			'0 0 0 1 0"" "" AC', // Wait(1 s): value rides in int1 per GemRB's AC line layout
+			'1 0 0 0 0"" "" AC', // Wait(1 s): duration rides in int0 — ParseBCS.cpp:241 dump layout; GameScript::Wait (Actions.cpp:1079) reads int0Parameter
 			"AC",
 			"RE",
 			"RS",

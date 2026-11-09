@@ -11,6 +11,7 @@ import {
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 } from "@grb/core";
+import { dbg } from "./log.js";
 import { circleOffsets } from "./searchmap.js";
 
 const { PASSABLE, DOOR_IMPASSABLE, SIDEWALL, PC, NPC } = PATH_MAP_FLAGS;
@@ -199,7 +200,10 @@ export function findPath(
 	} else {
 		goalCell = [tx, ty];
 	}
-	if (!startCell || !goalCell) return null;
+	if (!startCell || !goalCell) {
+		dbg("PathFinder", "no {} cell for {}→{} ({} {})", startCell ? "goal" : "start", sx, sy, tx, ty);
+		return null;
+	}
 	const [scx, scy] = startCell;
 	const [gcx, gcy] = goalCell;
 
@@ -218,7 +222,18 @@ export function findPath(
 		for (let i = 1; i < open.length; i++) if (open[i][0] < open[best][0]) best = i;
 		const [, ci, cx, cy] = open.splice(best, 1)[0];
 		if (closed.has(ci)) continue;
-		if (++expansions > maxExpansions) return null;
+		if (++expansions > maxExpansions) {
+			dbg(
+				"PathFinder",
+				"expansion budget {} exhausted at ({},{}) → ({},{})",
+				maxExpansions,
+				scx,
+				scy,
+				gcx,
+				gcy,
+			);
+			return null;
+		}
 		if (Math.abs(cx - gcx) <= goalDistanceCells && Math.abs(cy - gcy) <= goalDistanceCells) {
 			return buildPath(searchmap, cameFrom, ci);
 		}
@@ -239,6 +254,7 @@ export function findPath(
 			}
 		}
 	}
+	dbg("PathFinder", "unreachable: ({},{}) → ({},{})", scx, scy, gcx, gcy);
 	return null;
 }
 

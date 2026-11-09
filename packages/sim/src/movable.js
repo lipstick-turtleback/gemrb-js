@@ -5,16 +5,15 @@
 // window instead of playing the bump animation.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { LOG_LEVEL, mainLogger } from "@grb/core";
-
 import { STATE_CANTMOVE } from "./constants.js";
 import { describeActor } from "./debug-label.js";
+import { dbg } from "./log.js";
 import { findPath, scaleDeltas } from "./pathfinder.js";
 import { STAT } from "./stats.js";
 
-/** doStep runs per actor per tick; gate the label work behind the level. */
+/** doStep runs per actor per tick; dbg() gates the label work behind DEBUG. */
 function mvdbg(fmt, ...args) {
-	if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) mainLogger.debug("Movable", fmt, ...args);
+	dbg("Movable", fmt, ...args);
 }
 
 /** IE flags (Scriptable.h); in BG2 rate-mode walking speed is unaffected by
@@ -94,6 +93,32 @@ export class Movable {
 			this.pathAbandoned = true;
 			mvdbg(
 				"{} walkTo({},{}) abandoned: no searchmap (nav grid unported)",
+				describeActor(this.actor),
+				dest.x,
+				dest.y,
+			);
+			return false;
+		}
+		// Movable.cpp:838–843 SAME-CELL STOP: if the destination already sits
+		// in the cell underfoot, WalkTo files nothing — ClearPath(true) drops
+		// path *and* destination (our clearPath resets both) and InMove stays
+		// false, so the move actions' `if (!InMove()) give up` limb releases
+		// the action in the very same script pass. Without this limb a
+		// re-issued MoveToPoint after arrival would re-arm a one-node path and
+		// hold one extra tick per pass. (Upstream also turns the head here —
+		// SetStance(IE_ANI_HEAD_TURN) — presentation, not modeled.)
+		const { cx: ax, cy: ay } = this.map.searchmap.cellFromPixels(
+			this.actor.pos.x,
+			this.actor.pos.y,
+		);
+		const { cx: dx, cy: dy } = this.map.searchmap.cellFromPixels(dest.x, dest.y);
+		if (ax === dx && ay === dy) {
+			this.clearPath();
+			this.destination = null; // ClearPath(true) — ResetDestination
+			this.requestedGoalDistance = 0;
+			this.inMove = false;
+			mvdbg(
+				"{} walkTo({},{}) same-cell stop: already on the dest cell, filing nothing",
 				describeActor(this.actor),
 				dest.x,
 				dest.y,
@@ -413,6 +438,24 @@ export class Movable {
 		const { cx, cy } = this.map.searchmap.cellFromPixels(p.x, p.y);
 		this.map.searchmap.clearCircle(cx, cy, a.circleSize ?? 1, a.globalId);
 	}
+}
+
+/**
+ * The movable-layer view of Actor::SetPosition(pos, true) as used by
+ * GameScript::JumpToPoint (Actions.cpp:581–596): clear the walk, move, and
+ * re-stamp the searchmap at the new spot. Deviations: no searchmap-fit
+ * AdjustPosition (the sim stamps best-effort like every other placement,
+ * Actor.cpp never snaps), no MoveFamiliars follower drag (party follow
+ * subsystem absent), and the protagonist branch of JumpToPoint is skipped.
+ */
+export function teleportActor(actor, x, y) {
+	const mv = actor.movable;
+	mv?.unstamp(); // clears at oldPos ?? pos, so run before the move
+	actor.x = x;
+	actor.y = y;
+	mv?.stop(); // GemRB's SetPosition abandons the walk (ResetDestination)
+	mv?.stamp();
+	mvdbg("teleport {} → ({},{})", describeActor(actor), x, y);
 }
 
 /**

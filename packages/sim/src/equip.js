@@ -28,6 +28,8 @@
 //    there — inventory.js header note).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { dbg } from "./log.js";
+
 /** SLOT_* masks (Inventory.h:36–59); INVENTORY/ANY close the list. */
 export const SLOT_MASK = Object.freeze({
 	helm: 0x0001,
@@ -138,6 +140,8 @@ export function equipEntry(ctx) {
 		}
 	}
 	entry.location = slot;
+	if (swapped) dbg("Equip", "{} → slot {}, swapped {} to pack", entry.resref, slot, swapped.resref);
+	else dbg("Equip", "{} → slot {}", entry.resref, slot);
 	return { ok: true, entry, swapped };
 }
 
@@ -155,6 +159,7 @@ export function unequipSlot({ inv, slot }) {
 			entry = it;
 		}
 	}
+	if (entry) dbg("Equip", "{} unequipped from slot {}", entry.resref, slot);
 	return { ok: entry !== null, entry };
 }
 

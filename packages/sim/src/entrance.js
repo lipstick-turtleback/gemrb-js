@@ -11,6 +11,15 @@
 // (name, position, creature resrefs, frequency) — not party entrances.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { mainLogger } from "@grb/core";
+
+/** Default sink for the `log` seam: mainLogger with "Entrance" as owner. */
+function defaultLog(level, fmt, ...args) {
+	if (level === "ERROR") mainLogger.error("Entrance", fmt, ...args);
+	else if (level === "WARNING") mainLogger.warning("Entrance", fmt, ...args);
+	else mainLogger.message("Entrance", fmt, ...args);
+}
+
 /** ADIRF_* travel direction flags — Map.h:105–109. */
 export const ADIRF = Object.freeze({
 	NORTH: 0x01,
@@ -58,7 +67,7 @@ const ENTRANCE_X_OFFSET_PX = 2 * 16;
  *   Map.cpp:296).
  */
 export function resolveEntrancePlacement(map, opts) {
-	const { entranceName = "", direction = 0, widthPx, heightPx, log = null } = opts;
+	const { entranceName = "", direction = 0, widthPx, heightPx, log = defaultLog } = opts;
 	const name = String(entranceName ?? "").trim();
 	let ent = null;
 	if (name !== "") {
@@ -111,7 +120,7 @@ export function resolveEntrancePlacement(map, opts) {
  * @param {(level:string,msg:string,...args:any[])=>void} [log]
  * @returns {{x:number,y:number}} pos, or the center of the nearest free cell
  */
-export function snapToWalkable(map, pos, log) {
+export function snapToWalkable(map, pos, log = defaultLog) {
 	const sm = map?.searchmap;
 	if (!sm) return pos;
 	const { cx, cy } = sm.cellFromPixels(pos.x, pos.y);
@@ -140,12 +149,6 @@ export function snapToWalkable(map, pos, log) {
 			}
 		}
 	}
-	log?.(
-		"WARNING",
-		"snapToWalkable: no passable cell within {0} cells of ({x}, {y})",
-		R,
-		pos.x,
-		pos.y,
-	);
+	log?.("WARNING", "snapToWalkable: no passable cell within {} cells of ({}, {})", R, pos.x, pos.y);
 	return pos;
 }

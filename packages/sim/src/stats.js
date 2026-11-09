@@ -97,6 +97,12 @@ export const STAT = Object.freeze({
 	// (Actor.cpp:10875–10877) — the damage dice shift; no CRE byte seeds
 	// it, effects only (and the demo KEY indexes no effect files at all).
 	DAMAGELUCK: 145, // ie_stats.h:411
+	// IE_VISUALRANGE (ie_stats.h:413): GetVisualRange (Scriptable.cpp:1644)
+	// is a plain stat read consumed by Spell::GetCastingDistance
+	// (Spell.cpp:352 min(range, visualRange)). Nothing on BG2 CREs seeds it
+	// (only setvisualrange writes), so the read defaults to 0 — see
+	// "walk to contact".
+	VISUALRANGE: 147,
 	// IE_BACKSTABDAMAGEMULTIPLIER :278. Only two readers: op 263
 	// BackstabModifier writes it (FXOpcodes.cpp:7261–7272, STAT_MOD →
 	// NewStat; its INSTANT_PERMANENT→INSTANT_PERMANENT_AFTER_BONUSES

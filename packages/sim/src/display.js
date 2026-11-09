@@ -13,6 +13,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { DS_AREA, DS_CONSOLE, DS_HEAD } from "./constants.js";
+import { describeActor } from "./debug-label.js";
+import { dbg, info } from "./log.js";
 
 /** An strref is "not real" exactly where GemRB tests `== INVALID` (-1). */
 export function isRealStrRef(strref) {
@@ -31,6 +33,18 @@ export function isRealStrRef(strref) {
 export function displayStringCore(world, target, { strref, text, flags }) {
 	// GSUtils.cpp:470 — nothing to show and no sound → drop silently.
 	if (!isRealStrRef(strref) && !text) return;
+
+	// One line per displayed text: the console route is an event the player
+	// "hears" (MESSAGE), the bubble route an observation (DEBUG). GemRB
+	// shows these in its GUI message window; the log keeps the same trace.
+	const shown = text ?? `strref:${strref}`;
+	const console = (flags & DS_CONSOLE) !== 0;
+	const head = (flags & (DS_HEAD | DS_AREA)) !== 0;
+	if (console) {
+		info("Display", "{} says (console, flags {}): {}", describeActor(target), flags, shown);
+	} else if (head) {
+		dbg("Display", "{} overhead (flags {}): {}", describeActor(target), flags, shown);
+	}
 
 	// GSUtils.cpp:491–501: the console route. GemRB picks DisplayString vs
 	// DisplayStringName from DS_NONAME (DisplayMessage.cpp:110–149) — the

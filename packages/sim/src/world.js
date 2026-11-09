@@ -4,6 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { Game } from "./game.js";
+import { dbg } from "./log.js";
 import { GlobalTimer } from "./time.js";
 
 export class World {
@@ -32,10 +33,13 @@ export class World {
 	/** Dialog/cutscene/menu freeze (ref-counted, GlobalTimer::Freeze). */
 	freeze() {
 		this.timer.freeze();
+		dbg("World", "game clock frozen (depth {})", this.timer.freezeCount);
 		return this;
 	}
 
 	unfreeze() {
-		return this.timer.unfreeze();
+		const depth = this.timer.unfreeze();
+		dbg("World", "game clock unfrozen (depth {})", depth);
+		return depth;
 	}
 }

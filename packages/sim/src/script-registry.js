@@ -6,6 +6,7 @@
 
 import { parseIds } from "@grb/core";
 import { registerDialogActions } from "./dialog.js";
+import { info } from "./log.js";
 import { bindActionIds, registerCoreActions } from "./script-actions.js";
 import { bindTriggerIds, registerCoreTriggers } from "./script-triggers.js";
 
@@ -59,5 +60,12 @@ export function buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsTe
 	// Dialog opcodes dispatch through the name fallback (no ACTION.ids
 	// entries exist for them); registered last so disc bindings win.
 	registerDialogActions(registry);
+	info(
+		"Script",
+		"registry built: {} triggers, {} actions, {} ids tables",
+		registry.triggersByName.size,
+		registry.actionsByName.size,
+		registry.idsTables.size,
+	);
 	return registry;
 }

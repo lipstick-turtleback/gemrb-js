@@ -10,6 +10,8 @@ import { PATH_MAP_FLAGS } from "@grb/core";
 import { applyHasteApr, refreshDexterityAc } from "./combat.js";
 import { STATE_HELPLESS } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
+import { describeActor } from "./debug-label.js";
+import { info } from "./log.js";
 import { doStepForActor } from "./movable.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
@@ -130,6 +132,7 @@ export class AreaMap {
 		if (!game) throw new Error("Map.addActor requires the owning Game (GlobalID assignment)");
 		actor.globalId = game.nextGlobalId();
 		this.actors.push(actor);
+		info("Map", "{} entered area {}", describeActor(actor), this.id || "(unnamed)");
 		// Scriptable::GetCurrentArea() backlink — Map::AddActor calls
 		// actor->SetMap(this) (Map.cpp:1751), and Shout() broadcasts to the
 		// shouter's area only (Map.cpp:1623).

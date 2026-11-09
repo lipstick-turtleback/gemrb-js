@@ -6,6 +6,72 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — Script engine batch + sim-wide logging overhaul (round 57)
+
+Two lands in one round.
+
+**Script engine.** Actions `Wait`/`SmallWait` (0x3F/0x53), `MoveToPoint`/
+`MoveToPointNoInterrupt` (0x17/0xCF), `Attack` (0x3), `Dialogue`/
+`StartDialogueNoSet` (0x8/0xC6), `SetInterrupt` (0x56) and the
+`NumTimesTalkedTo`/GT/LT triggers (0x39–0x3b, disc TRIGGERS.ids) landed,
+plus the automatic-banter `beginConversation` hook; `See` (0x1c) keeps its
+default-owner resolution law (no LOS/distance model yet) and `Near` stays
+unported — the contact-distance metric is an _action_ law (`Attack`'s
+walk-or-swing limb, `Actions.cpp:5295`). Two findings became laws (full
+text: `specs/bcs-interpreter.md` §8): `Wait` durations live in **int0**
+(`Actions.cpp:1079`; the text-dump layout at `ParseBCS.cpp:241` puts int0
+first, which is how the bug hid — our sim had read int1 and two fixtures
+were pinned to the wrong slot, both corrected), and the **same-cell stop
+limb** of `Movable::WalkTo` (`Movable.cpp:783`, limb at `:838–843`): a
+destination in the actor's own searchmap cell clears path _and_
+`Destination` and releases `MoveToPoint` next tick; without it same-cell
+`MoveToPoint` livelocks forever (upstream does not "arrive", it clears).
+Deviation: the head-turn stance of the same-cell limb is presentation and
+unmodelled; `FindPathAsync` limbs (patched checkout) are not ported — the
+sim stays sync-pathfinder.
+
+**Logging overhaul** (the standing ask: log anything that can change world
+state, severity by importance). Chosen shape — one level law, recorded in
+`sim/src/log.js`'s header:
+
+- `DEBUG` — every routine world-state mutation (attach/detach script,
+  equip/unequip, item/gold push/pull, action dispatch, pathfinder abandon,
+  effect apply, freeze/unfreeze, hour rollover, teleport). Filtered by the
+  WARNING default, so verbosity is opt-in with `GRB_LOG_LEVEL=DEBUG`.
+- `COMBAT` — hits/damage/death, mirroring GemRB's `combat` channel
+  (`Actor.cpp:4604`).
+- `MESSAGE` — rare important events a player would miss: area census at
+  boot, actor entering an area, journal add/delete, PC generation, gold
+  totals, banter blocks, creature-creation requests.
+- `WARNING` — refused or degraded operations (over-take refusals, gold
+  taken without the coin, snapToWalkable failure, unregistered opcodes).
+
+Hot-path gating: `dbgEnabled()` (`sim/src/log.js`) wraps label-building
+(`describeActor(...)`) where the call sits on a per-tick route — action
+dispatch, effect apply. `StatTable` writes are deliberately **not**
+logged: the table has no actor context and the op-apply line already
+attributes mutations to caster/target. Deliberate conventions of ours (no
+upstream model): `Entrance`/`Inventory`/`Thieving` lines, the
+`takeGold`-refusal WARNING, and not logging equip _refusals_ (those are
+game-rule player errors, not engine refusals). Fixed an old-format bug on
+the way: a `snapToWalkable` line used `{0}`/`{x,y}` tokens — our formatter
+is positional `{}` only.
+
+**Host UI reduction (user request, same day).** The `#follow` "follow PC"
+checkbox and the `Game::UpdateViewportScrolls` camera auto-scroll are removed
+(`scrollAxis`/`followCamera` deleted from `apps/web/main.js`): the camera is
+now always free, and double-click is just two clicks — i.e. a walk/run order —
+so the old `dblclick → fit` handler was dropped (`#fit` is the only fit
+entry point). The walk sim (`#walk`) and entity rendering (`#ents`) now start
+**checked** and boot with every area load (`loadArea` auto-starts the sim;
+areas without a searchmap still force `#walk` off). Every sim status line now
+prefixes the `AREA: W×Hpx` identity (`areaLabel`) so the HUD — and the e2e
+area-loaded gate — stays readable while the auto-booted sim reports its own
+progress. Camera-position tests set `__grbCamera.tx/ty` explicitly instead of
+leaning on follow; the camera-follow e2e was deleted with the feature.
+
+---
+
 ## 2026-11-09 — GetDefense decoded: invisibility, DEX→AC, deflection bypass (round 56)
 
 Round 43 had ported one limb of `Actor::GetDefense` (`Actor.cpp:7219–7300`)

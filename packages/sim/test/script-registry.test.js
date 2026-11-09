@@ -46,7 +46,9 @@ test("game script fires through world.scriptRegistry and the tick drains actions
 					{
 						weight: 100,
 						actions: [
-							{ id: 63, int0: 0, x: 0, y: 0, int1: 1, int2: 0, str0: "", str1: "", objects: [] },
+							// duration rides in int0 — GameScript::Wait reads
+							// int0Parameter (Actions.cpp:1079)
+							{ id: 63, int0: 1, x: 0, y: 0, int1: 0, int2: 0, str0: "", str1: "", objects: [] },
 						],
 					},
 				],

@@ -253,6 +253,24 @@ Dead limbs documented: weapon-style AC (`:7247–7263`), third/RULES_3ED arms,
 PST `pstflags` tail, wisdom-AC twin (`:2803`)
 (`specs/stat-mods.md` "GetDefense, decoded"; `defense.test.js` +
 `dexmod-real-disc.test.js`).
+and **the script engine batch + logging overhaul (round 57)** — actions
+`Wait`/`SmallWait` (**int0** durations, `Actions.cpp:1079`; the text-dump
+layout `ParseBCS.cpp:241` puts int0 first — our sim had read int1 and two
+fixtures were pinned to the wrong slot, both corrected),
+`MoveToPoint`/`MoveToPointNoInterrupt` with the **same-cell stop law**
+(`Movable::WalkTo` `Movable.cpp:783`, limb `:838–843`: destination in your
+own searchmap cell ⇒ `ClearPath(true)` clears path _and_ Destination,
+`InMove` stays false, the action releases next tick — without the limb
+same-cell `MoveToPoint` livelocks), `Attack` re-eval queue, `Dialogue`/
+`StartDialogueNoSet` + banter `beginConversation`, `SetInterrupt` (nonzero
+int0 **enables** interrupts, `Actions.cpp:6777`), triggers
+`NumTimesTalkedTo`/GT/LT (0x39–0x3b, unsigned int0 compare; the
+contact-distance law is `Attack`'s walk-or-swing limb, `Near` unported):
+law: `docs/engine/specs/bcs-interpreter.md` §8; and every world-state
+mutation in `packages/sim` now logs under the level law in
+`packages/sim/src/log.js` (DEBUG routine mutations, COMBAT
+hits/damage/death, MESSAGE rare important events, WARNING refusals) with
+`dbgEnabled()` gating label-building on hot paths.
 Next in this vein: the combat re-census is **complete** — invisible-attacker
 DEX-loss and WEAPON_BYPASS landed above, and weapon-style AC and chunky-death
 were both **dug dead**: no code ever writes

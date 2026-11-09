@@ -70,11 +70,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		for (const id of ["portals", "actors", "enemies", "chests", "areas"]) {
 			await expect(page.locator(`#hl-${id}`)).toBeChecked();
 		}
-		// camera-follow only exists once the walk sim owns the camera.
-		await expect(page.locator("#followwrap")).toBeHidden();
-		await page.check("#walk");
-		await expect(page.locator("#followwrap")).toBeVisible();
-		await expect(page.locator("#follow")).toBeChecked();
+		// walk sim + entity rendering boot with the area: both default on.
+		await expect(page.locator("#walk")).toBeChecked();
+		await expect(page.locator("#ents")).toBeChecked();
 	});
 
 	test("walk sim ticks and the moving player repaints the canvas", async ({ page }) => {
@@ -303,37 +301,6 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(journal).toContainText(/journal is empty/i);
 		await page.keyboard.press("j");
 		await expect(journal).toBeHidden();
-	});
-
-	// Camera follow (GemRB UpdateViewportScrolls port): at fit zoom the map
-	// spans the full width and scrolling is clamped to a no-op, so zoom in
-	// first, let the viewport recenter on the player, then send the player
-	// to the right edge: with following they stay near center; a static
-	// camera would leave them ~300 screen px away.
-	test("camera follows the walking player when zoomed in", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
-			timeout: 60_000,
-		});
-		await expect(page.locator("#walkwrap")).toBeVisible();
-		await page.check("#walk");
-		const box = await page.locator("#view").boundingBox();
-		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-		await page.mouse.wheel(0, -500); // ~2.1× zoom in → map no longer fits
-		await page.waitForTimeout(3000); // viewport settles onto the player
-		const screenX = () =>
-			page.evaluate(
-				() => window.__grbSim.pc.pos.x * window.__grbCamera.scale + window.__grbCamera.tx,
-			);
-		const cw = await page.evaluate(() => document.getElementById("view").clientWidth);
-		expect(Math.abs((await screenX()) - cw / 2)).toBeLessThan(cw * 0.1); // precondition
-		const startX = await page.evaluate(() => window.__grbSim.pc.pos.x);
-		// Send the player off to the right; they keep walking for ~10s.
-		await page.mouse.click(box.x + box.width * 0.95, box.y + box.height * 0.5);
-		await expect(page.locator("#status")).toContainText(/walking →/i, { timeout: 10_000 });
-		await page.waitForTimeout(5000);
-		expect(await page.evaluate(() => window.__grbSim.pc.pos.x)).toBeGreaterThan(startX + 200);
-		expect(Math.abs((await screenX()) - cw / 2)).toBeLessThan(cw * 0.2);
 	});
 
 	test("CRE HP lands on actors through the browser boot", async ({ page }) => {
@@ -649,11 +616,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#inventory .grb-gold")).toContainText(/gold: \d+/);
 		await expect(page.locator("#inventory .grb-tile img").first()).toBeVisible({ timeout: 15_000 });
 		// Pick a chest with contents (ARE ITEM section / resolved random
-		// treasure), center it with follow-PC off and 3× zoom (same pick
-		// tolerance reasoning as the attack test), then open it via the
-		// right-click menu like a player.
+		// treasure), center it by pinning the camera at 3× zoom (same pick
+		// tolerance reasoning as the attack test; the camera is static —
+		// nothing drags it away), then open it via the right-click menu
+		// like a player.
 		const box = await page.locator("#view").boundingBox();
-		await page.uncheck("#follow"); // free scroll: the camera stays where we set it
 		const center = await page.evaluate(() => {
 			const c = window.__grbSim.map.containers.find((c) => c.items.length > 0);
 			if (!c) return null;
@@ -743,13 +710,17 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(() => partition().then((p) => p.counts.display), { timeout: 30_000 }).toBe(0);
 		// Deep zoom on the PC: every scripted actor falls outside the
 		// viewport + 128 px margin, so only the PC keeps running scripts.
-		// Teleport the PC to an empty map corner; followCamera drags the view
-		// there with it (a mephit wanders within ~50 px of the spawn point).
+		// Teleport the PC to an empty map corner and pin the camera on it
+		// (a mephit wanders within ~50 px of the spawn point).
 		await page.evaluate(() => {
 			const sim = window.__grbSim;
 			sim.pc.pos = { x: 300, y: 300 };
 			sim.pc.oldPos = { ...sim.pc.pos };
-			window.__grbCamera.scale = 60;
+			const cam = window.__grbCamera;
+			cam.scale = 60;
+			const v = document.getElementById("view");
+			cam.tx = v.clientWidth / 2 - 300 * cam.scale;
+			cam.ty = v.clientHeight / 2 - 300 * cam.scale;
 		});
 		await expect
 			.poll(

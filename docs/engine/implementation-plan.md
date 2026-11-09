@@ -476,6 +476,26 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 57): **script engine batch + sim-wide logging overhaul** —
+actions `Wait`/`SmallWait` (0x3F/0x53), `MoveToPoint`/
+`MoveToPointNoInterrupt` (0x17/0xCF), `Attack` (0x3), `Dialogue`/
+`StartDialogueNoSet` (0x8/0xC6) and `SetInterrupt` (0x56), the
+`NumTimesTalkedTo`/GT/LT triggers (0x39–0x3b), plus the banter
+`beginConversation` entry hook — the laws with upstream cites now live in
+`specs/bcs-interpreter.md` §8. Two boundary laws corrected the model:
+`Wait` durations are **int0** (`Actions.cpp:1079`; the `ParseBCS.cpp:241`
+text-dump layout puts int0 first — our sim had read int1 and two fixtures
+were pinned to the wrong slot, both fixed), and the **same-cell stop
+limb** of `Movable::WalkTo` (`Movable.cpp:838–843`) releases `MoveToPoint`
+when destination and actor share a searchmap cell (`ClearPath(true)` clears
+path _and_ Destination; head-turn is presentation, unmodelled) — without
+it same-cell `MoveToPoint` livelocked. Alongside, the standing logging ask
+landed across `packages/sim`: every world-state mutation now logs, with a
+level law recorded in `sim/src/log.js` (DEBUG routine mutations, COMBAT
+hits/damage/death ≡ GemRB's combat channel, MESSAGE rare important events,
+WARNING refusals) and `dbgEnabled()` gating label-building on hot paths.
+Full entry: `decisions.md` 2026-11-09 round 57. (Sim suite 409/384/0.)
+
 Landed (round 56): **GetDefense decoded — invisibility, DEX→AC, deflection
 bypass** — the whole `Actor::GetDefense` body (`Actor.cpp:7219–7300`) now
 feeds the hit check in `combat.js getDefense` (round 43 contributed only the

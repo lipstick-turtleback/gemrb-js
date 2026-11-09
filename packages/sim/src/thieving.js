@@ -68,6 +68,7 @@ import {
 	XP_PICKPOCKET,
 } from "./constants.js";
 import { CONT_LOCKED, CONT_RESET } from "./containers.js";
+import { dbg, warn } from "./log.js";
 
 /** HCStrings constant indices (includes/strrefs.h; enum begins at 0 on line 22). */
 export const HC = Object.freeze({
@@ -226,6 +227,7 @@ export function triggerTrap(container, actorId) {
 	}
 	triggers.push({ id: TRIGGER_ENTERED, param: actorId }); // :76
 	triggers.push({ id: TRIGGER_TRAP_TRIGGERED, param: actorId }); // :77
+	dbg("Thieving", "trap sprang (reset={})", (container.flags & CONT_RESET) !== 0);
 	return { triggered: true, triggers };
 }
 
@@ -241,6 +243,7 @@ export function canDetectTrap(container) {
 function setTrapDetected(container, events) {
 	if (container.trapDetected) return; // :260
 	container.trapDetected = 1; // :261
+	dbg("Thieving", "trap detected (difficulty {})", container.trapDetectionDifficulty);
 	events.push({ kind: "sound", name: "DS_FOUNDSECRET" }); // :263
 	events.push({ kind: "autopause", reason: "trap" }); // :264
 }
@@ -298,6 +301,7 @@ export function tryDisarm(container, { actor, rng, tables, feedback, strings, pa
 	if (check > container.trapRemovalDifficulty) {
 		triggers.push({ id: TRIGGER_DISARMED, param: actorId(actor) }); // :296–298
 		container.trapped = 0; // :298
+		dbg("Thieving", "trap disarmed (check {} > {})", check, container.trapRemovalDifficulty);
 		if (feedback & FT_ANY) {
 			events.push({
 				kind: "display",
@@ -391,6 +395,7 @@ export function tryPickLock(container, { actor, tables, feedback, strings, party
 	const share = shareXp(xp, partySize); // :211–212 (Game.cpp:1228–1248)
 	if (share.individual) events.push({ kind: "xp", ...share });
 	container.flags &= ~CONT_LOCKED; // SetContainerLocked(false), Container.cpp:83–88
+	dbg("Thieving", "lock picked (skill {} ≥ {})", stat, difficulty);
 	return { ok: true, triggers, events };
 }
 
@@ -437,6 +442,7 @@ export function tryBashLock(container, { actor, rng, tables, feedback, strings }
 		});
 	}
 	container.flags &= ~CONT_LOCKED;
+	dbg("Thieving", "lock bashed (roll {} ≥ {})", roll, difficulty);
 	return { ok: true, triggers, events };
 }
 
@@ -486,6 +492,7 @@ export function openContainer(container, { actor, feedback, strings }) {
 	if (!(container.flags & CONT_LOCKED)) {
 		// not-locked path of TryUnlock (Container.cpp:169)
 	} else if (!tryUnlockKey(container, actor, [actor])) {
+		warn("Thieving", "open refused: locked, no key in party");
 		if (feedback & FT_MISC) {
 			events.push({
 				kind: "display",
@@ -659,8 +666,10 @@ export function pickpocket({
 				flags: DS_CONSOLE | DS_AREA,
 			}); // :4731
 		}
+		dbg("Thieving", "pickpocket failed (check {} < {})", skill, checkDC);
 		if (turnHostile) {
 			// BG2: AttackedBy(snd) — victim turns hostile; no trigger (:4735–4737)
+			warn("Thieving", "victim turns hostile");
 			events.push({ kind: "attacked", victim, actor: sender });
 		} else {
 			triggers.push({ id: TRIGGER_PICKPOCKET_FAILED, param: actorId(sender) }); // :4739 (EE path)
@@ -692,6 +701,7 @@ export function pickpocket({
 		return { ok: false, reason: "nothing", triggers, events };
 	}
 	victim.gold = gold - money; // SetBase(IE_GOLD - money) (:4766)
+	dbg("Thieving", "pickpocket took {} gold ({} left)", money, victim.gold);
 	events.push({ kind: "steal-gold", amount: money }); // :4765–4774 (Full/drop path deferred with PC inventory)
 	if (reportFailure) {
 		events.push({

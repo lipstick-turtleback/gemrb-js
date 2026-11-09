@@ -162,3 +162,52 @@ GemRB `GameScript/Scriptable.cpp` — same rules as our `GetObjectsForExpr`).
 - differential: real BG2 scripts (e.g. `AR0601.bcs`, `IENIGUS.bcs`) load,
   every trigger/action id resolves against the game's IDS — a CI check that
   our implementation registry covers all **referenced** ids.
+
+## 8. Script engine law census (rounds 56–57, landed)
+
+Action/trigger bodies ported since the §5 list was written — the exact laws,
+the ones a reader must not "fix" from intuition:
+
+- **`Wait` reads int0, not int1** (`Actions.cpp:1076–1090`): `Wait(int0×tps)`
+  — `GameScript::Wait` passes `int0Parameter * defaultTicksPerSec`
+  (`:1079`) to `Scriptable::SetWait`. `SmallWait` (`:1109–1122`) is the same
+  call with raw ticks. The text-dump layout `%d %d %d %d %d"…" "…" AC`
+  (`ParseBCS.cpp:241`) is int0, x, y, int1, int2 — so the visible first
+  number in compiled dumps **is** the duration. Our early sim used int1 and
+  was wrong; fixtures `script-runner.test.js`/`script-registry.test.js` pin
+  int0 now.
+- **Same-cell stop law** (`Movable.cpp:783` `Movable::WalkTo`): when the
+  destination shares the current searchmap cell with the actor (`:838–843`),
+  upstream calls `ClearPath(true)` — clearing **both** the path _and_
+  `Destination` — turns the head to face the point, and returns; `InMove`
+  stays false. Consequences ported verbatim into `movable.js` `walkTo`:
+  a `MoveToPoint` whose target is within the same 16px cell releases the
+  next scheduler tick; `findPath` on the same cell returns the single-node
+  `[destPoint]` (`pathfinder.js:181`), which would otherwise livelock — the
+  limb runs **before** the path search. An external `stop()` does **not**
+  release a `MoveToPoint` (only pathless-on-arrival and the same-cell limb
+  do).
+- **`SetInterrupt` polarity** (`Actions.cpp:6777`, action 0x56):
+  `int0 ? Interrupt() : NoInterrupt()` — nonzero int0 _enables_ interrupts.
+  `Actor::Interrupt` also aborts casts/attacks upstream; our gate drops
+  trigger dispatch while `IF_NOINT` holds, so a cast in flight finishes
+  (deviation).
+- **Dialogue family** (0x8 `Dialogue`, 0xC6 `StartDialogueNoSet`,
+  `Actions.cpp:2045`/`:2317`): busy-target resolution simplified (we open on
+  the owner's talk target without GemRB's full `GetActorForTalk` search);
+  `talkCount++` runs before the async `openDialog`, so `NumTimesTalkedTo`
+  (trigger 0x39) counts openings, not completions — matches upstream's
+  increment at `StartDialogue`.
+- **`NumTimesTalkedTo` family** (`Triggers.cpp:1347/1361/1375`, disc ids
+  0x39–0x3b): compares the operand's (default sender) `TalkCount` against
+  int0 **unsigned** (`(ieDword) int0Parameter`) — a negative int0 wraps and
+  only ever satisfies `LT`.
+- **Contact distance is an action law, not a trigger law**:
+  `personalDistancePx` (spells.js, `max(0, hypot − c2r(a) − c2r(b))`,
+  contact at 24px with circleSize 1) gates `Attack`'s walk-or-swing limb
+  (`Actions.cpp:5295` → `AttackCore` GSUtils.cpp:1512–1602: weaponRange =
+  min(range, GetVisualRange) = **0 on BG2** since `IE_VISUALRANGE` is never
+  seeded — Spell.cpp:352 — so every attack closes to personal contact).
+  `See` (0x1c, pre-existing) resolves its operand through
+  `GetTriggerObject`'s default-to-owner law (EE-layout selectors need it)
+  and has **no distance or LOS limb**; `Near` is not ported.

@@ -6,10 +6,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { LOG_LEVEL, mainLogger } from "@grb/core";
+
 import {
 	IDLE_TICKS_THRESHOLD,
 	IF_FORCEUPDATE,
 	IF_JUSTDIED,
+	IF_NOINT,
 	IF_REALLYDIED,
 	MAX_SCRIPTS,
 	STAGGER_TICKS,
@@ -19,14 +21,10 @@ import {
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { isRealStrRef } from "./display.js";
+import { dbg } from "./log.js";
 import { roll } from "./rng.js";
 import { actionNameById } from "./script-actions.js";
 import { STAT } from "./stats.js";
-
-/** Verbose-mode gate: debug lines only build their args when DEBUG is on. */
-function dbg(owner, fmt, ...args) {
-	if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) mainLogger.debug(owner, fmt, ...args);
-}
 
 /**
  * GetSavingThrow's stat map, `savingThrows` (Actor.cpp:3276) verbatim —
@@ -85,6 +83,11 @@ export class Scriptable {
 		this.triggerCountdown = 0;
 		this.idleTicks = 0;
 		this.scriptTicks = 0;
+		/** Scriptable::WaitCounter (Scriptable.h): raw ticks a scriptable
+		 * refuses to start new actions, armed by SetWait (Scriptable.cpp:565)
+		 * — Face/FaceObject and dialog code use it. Consumed at the top of
+		 * ProcessActions (Scriptable.cpp:507–510). */
+		this.waitCounter = 0;
 		/** internal flags (IF_* in constants.js). */
 		this.internalFlags = 0;
 		/**
@@ -143,6 +146,7 @@ export class Scriptable {
 			throw new RangeError(`script slot ${slotIndex} outside 0..${MAX_SCRIPTS - 1}`);
 		}
 		this.scripts[slotIndex] = script;
+		dbg("Scripting", "{} attach script slot {}", describeActor(this), slotIndex);
 		return this;
 	}
 
@@ -249,6 +253,30 @@ export class Scriptable {
 		this.triggers.length = 0;
 	}
 
+	/** Scriptable::SetWait (Scriptable.cpp:565): arm the WaitCounter for the
+	 * given raw tick count; consumed at the top of ProcessActions
+	 * (Scriptable.cpp:507–510) — Face/FaceObject use SetWait(1). */
+	setWait(ticks) {
+		this.waitCounter = ticks;
+		dbg("Scripting", "{} setWait {} ticks (WaitCounter armed)", describeActor(this), ticks);
+	}
+
+	/** Scriptable::Interrupt (Scriptable.cpp:592): clear IF_NOINT so scripts
+	 * may start new actions while one is held. Actor-level extras (aborting
+	 * a cast) aren't modelled — no casting-stance machine yet here. */
+	interrupt() {
+		this.internalFlags &= ~IF_NOINT;
+		dbg("Scripting", "{} Interrupt(): IF_NOINT cleared", describeActor(this));
+	}
+
+	/** Scriptable::NoInterrupt (Scriptable.cpp:597): set IF_NOINT; while a
+	 * (next)action is held, script responses stop starting
+	 * (GameScript.cpp:1881–1890 — see CompiledScript.update). */
+	noInterrupt() {
+		this.internalFlags |= IF_NOINT;
+		dbg("Scripting", "{} NoInterrupt(): IF_NOINT set", describeActor(this));
+	}
+
 	/**
 	 * Scriptable::LeftDialog port (Scriptable.cpp:577–580): store
 	 * trigger_wasindialog so the actor's scripts can react with WasInDialog()
@@ -268,6 +296,14 @@ export class Scriptable {
 	 * and skips), so one instant action drains on the tick it was queued.
 	 */
 	processActions(_ctx = {}) {
+		// Scriptable::ProcessActions (Scriptable.cpp:507–510): a waiting
+		// scriptable spends one tick of the WaitCounter and starts nothing;
+		// the tick where the counter hits 0 proceeds (quirk kept — SetWait(1)
+		// never blocks a pass by itself).
+		if (this.waitCounter) {
+			this.waitCounter--;
+			if (this.waitCounter) return;
+		}
 		// Text-compiled dialog actions have no numeric id (GemRB resolves
 		// names like EndDialogue through its GUIScript override table, not
 		// ACTION.ids); the name binding is the fallback dispatch key.
@@ -357,6 +393,9 @@ export class Scriptable {
 				);
 				this.currentAction = null;
 			}
+			// Scriptable.cpp:527: an action armed during the drain (Face's
+			// SetWait) stops the same-tick chain; the next action waits.
+			if (this.waitCounter) break;
 		}
 	}
 

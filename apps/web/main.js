@@ -171,6 +171,10 @@ function pushPopups() {
 mountUI(el("ui"));
 /** @type {ImageBitmap|null} */
 let bitmap = null;
+// "ARENA: W×Hpx" — the area identity line every status message prefixes, so
+// the HUD always shows which area is on screen (and e2e gates stay readable
+// while the auto-booted walk sim reports its own progress).
+let areaLabel = "";
 /** @type {Awaited<ReturnType<typeof composeAreaView>>["entities"]|null} */
 let entities = null;
 /** @type {Awaited<ReturnType<typeof composeAreaView>>|null} */
@@ -365,8 +369,9 @@ async function loadArea(name, enterVia) {
 		bitmap = await createImageBitmap(
 			new ImageData(area.canvas.data, area.canvas.width, area.canvas.height),
 		);
+		areaLabel = `${name}: ${area.canvas.width}×${area.canvas.height}px`;
 		status(
-			`${name}: ${area.canvas.width}×${area.canvas.height}px — ${Math.round(performance.now() - t0)} ms` +
+			`${areaLabel} — ${Math.round(performance.now() - t0)} ms` +
 				(area.searchmap ? " · walk sim available" : ""),
 		);
 		fit();
@@ -386,29 +391,6 @@ function fit() {
 	camera.tx = (cw - bitmap.width * camera.scale) / 2;
 	camera.ty = (ch - bitmap.height * camera.scale) / 2;
 	draw();
-}
-
-// GemRB Game::UpdateViewportScrolls: while the sim walks, scroll toward
-// centering the selected actor at ScrollSpeed screen px/s (GemRB default
-// 150), clamped so the map never leaves the viewport. A map smaller than
-// the viewport simply stays centered (it never scrolls away from fit()).
-function scrollAxis(t, target, span, screen, step) {
-	if (span <= screen) return (screen - span) / 2; // fits: pinned centered
-	const lo = screen - span;
-	const want = Math.max(lo, Math.min(0, target));
-	const d = want - t;
-	return Math.max(lo, Math.min(0, t + Math.sign(d) * Math.min(Math.abs(d), step)));
-}
-
-function followCamera(ticks) {
-	// HUD "follow PC" off = free scroll: the camera stays exactly where the
-	// user dragged it, the sim keeps walking on regardless.
-	if (!el("follow").checked) return;
-	const { width: cw, height: ch } = view.getBoundingClientRect();
-	const s = camera.scale;
-	const step = (150 * ticks * SIM_TICK_MS) / 1000; // px moved this burst
-	camera.tx = scrollAxis(camera.tx, cw / 2 - sim.pc.pos.x * s, bitmap.width * s, cw, step);
-	camera.ty = scrollAxis(camera.ty, ch / 2 - sim.pc.pos.y * s, bitmap.height * s, ch, step);
 }
 
 /** Run one overlay draw layer, isolated: a throw in one layer logs once and
@@ -621,7 +603,7 @@ async function startSim(enterVia) {
 		el("walk").checked = false;
 		return;
 	}
-	status("booting area scripts…");
+	status(`${areaLabel} — booting area scripts…`);
 	const grid = new Searchmap(sr);
 	// KEY ids → numeric opcodes, exactly like GemRB loads TRIGGER.ids /
 	// ACTION.ids at startup. OBJECT.ids feeds ParseText's GetIdsValue for
@@ -685,7 +667,7 @@ async function startSim(enterVia) {
 	} catch (err) {
 		if (gen === simGen) {
 			el("walk").checked = false;
-			status(`area scripts failed: ${err.message}`, true);
+			status(`${areaLabel} — area scripts failed: ${err.message}`, true);
 		}
 		return;
 	}
@@ -906,9 +888,8 @@ async function startSim(enterVia) {
 		actorName: (a) => actorNames.get(a) ?? null,
 	};
 	window.__grbCamera = camera;
-	el("followwrap").hidden = false; // camera-follow only means something with a sim
 	status(
-		`walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · left click: walk / talk / open · right click: actions`,
+		`${areaLabel} — walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · left click: walk / talk / open · right click: actions`,
 	);
 	sim.raf = requestAnimationFrame(function frame(t) {
 		if (!sim) return;
@@ -979,7 +960,6 @@ async function startSim(enterVia) {
 				void loadArea(travel.dest, travel.entrance || undefined);
 				return;
 			}
-			followCamera(n);
 		}
 		// Draw every display frame: the 10 Hz sim feeds the world, but
 		// animation clocks run on wall time (GemRB's GetMilliseconds too),
@@ -1006,7 +986,6 @@ function stopSim() {
 	window.__grbSim = null;
 	window.__grbView = null;
 	sim = null;
-	el("followwrap").hidden = true;
 	draw();
 }
 
@@ -2558,18 +2537,15 @@ el("grid").addEventListener("change", () => {
 	mainLogger.debug("UI", "toggle grid dots = {}", el("grid").checked);
 	draw();
 });
-el("follow").addEventListener("change", () => {
-	mainLogger.debug("UI", "toggle follow PC = {}", el("follow").checked);
-	// re-enable: snap the PC back to center once, then resume following
-	if (sim && el("follow").checked) followCamera(1000);
-});
 for (const g of ["portals", "actors", "enemies", "chests", "areas"]) {
 	el(`hl-${g}`).addEventListener("change", () => {
 		mainLogger.debug("UI", "toggle highlight {} = {}", g, el(`hl-${g}`).checked);
 		draw();
 	});
 }
-view.addEventListener("dblclick", fit);
+// No dblclick shortcut: double-click is two clicks, i.e. a walk/run order
+// (the Fit button above is the fit entry point; the old dblclick-to-fit
+// stole the second click from movement orders).
 window.addEventListener("resize", draw);
 
 // Live reload for the dev server only: scripts/dev-web.js defines __GRB_DEV__
