@@ -476,6 +476,38 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 63): **the phantom boot dialog → the map activation law** — an
+invisible NPC↔NPC dialog at AR0602 boot had frozen movement; digging the real
+activation order out of GemRB produced the new
+`specs/area-boot-sequence.md` (boot order LoadGame→GetMap/LoadMap→ChangeMap→
+AddActor; per-tick `Map::UpdateScripts` order: `has_pcs` gate — scripts run
+**area-wide** while any party member is in the area (`InParty`, Map.cpp:430/450),
+area script first, `DF_FREEZE_SCRIPTS` early return :475, then the
+stagger/hibernate-partitioned actor queue (16-tick stagger
+Scriptable.cpp:187–190; hibernate = on-screen-or-every-3-ticks
+Map.cpp:2395–2430 + Actor::ForceScriptCheck — **deviation**: no hibernate
+partition in the sim yet, `runModeFor` always runs); PC spawn moved to the ARE
+entrance (`map.entrances[0]` + the 2×16 px offset law). Trigger port batch:
+`See`/`Detect`/`SeeCore`/`WithinRange` (ellipse `Feet2Pixels`,
+`IE_VISUALRANGE 147` seeded 28, LOS deviation), `Range` (raw squared px,
+`(int0+1)²`, DiffMode int1), clock `Time/TimeGT/TimeLT` + `Schedule` mask law
+incl. the upstream `TimeLT(1)` fires only in the hour-24 window quirk,
+`CheckStat{,GT,LT}` (int1=stat, int0=value, **signed**, ENCUMBRANCE refused),
+unsigned `XPGT/XPLT`, `LevelGT` slot averaging, `Alignment` two-nibble-band
+(zero nibble = wildcard), `InParty`/`InPartySlot`; actions `NoAction`,
+`ClearActions`, `ClearAllActions`, `AddJournalEntry`. **`LeaderOf` =
+`objects.LastFollowed`** (Objects.cpp:408–421): writers are only the
+follow/protect actions — JoinParty never sets it, so town NPCs resolve it to
+null and the EE greeting blocks never fire upstream; our case-2 "group leader"
+fallback was wrong and killed the phantom for good (it also inverted the
+banter.js swap law). `beginConversation` corrected: dialog file from the
+**Sender** even after the protagonist swap; `BD_TALKCOUNT` lands on the
+InitDialog **target** (DialogHandler.cpp:233–241). Host: `game.activeDialog`
+mirror re-renders `#dlg` — a dropped panel can no longer mean a silent
+freeze. Laws: `specs/area-boot-sequence.md`, `specs/bcs-interpreter.md` §10,
+`specs/banter.md`. Pin tests `script-stats-identity.test.js` (13). Full entry:
+`decisions.md` 2026-11-09 rounds 59–63.
+
 Landed (round 58): **timer/state/status BCS batch** — a full-disc census
 (2725 `.bcs`, 0 parse failures; action gap 8538/30108 = 28.4 %, trigger gap
 8262/27678 = 29.9 %) picked the highest-usage implementable opcodes: actions

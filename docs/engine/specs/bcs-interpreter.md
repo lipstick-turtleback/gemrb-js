@@ -205,12 +205,19 @@ the ones a reader must not "fix" from intuition:
 - **Contact distance is an action law, not a trigger law**:
   `personalDistancePx` (spells.js, `max(0, hypot − c2r(a) − c2r(b))`,
   contact at 24px with circleSize 1) gates `Attack`'s walk-or-swing limb
-  (`Actions.cpp:5295` → `AttackCore` GSUtils.cpp:1512–1602: weaponRange =
-  min(range, GetVisualRange) = **0 on BG2** since `IE_VISUALRANGE` is never
-  seeded — Spell.cpp:352 — so every attack closes to personal contact).
+  (`Actions.cpp:5295` → `AttackCore` GSUtils.cpp:1512–1602: walk while
+  `!WithinPersonalRange(attacker, target, weaponRange)`, `weaponRange =
+  GetWeaponRange(equipped)`, **+10 for doors/containers**, `:1568–1571`,
+  limb `:1584`); the sim reads no ITM range and walks to full personal
+  contact (weaponRange ≡ 0 ft — documented deviation). `GetVisualRange`
+  caps **spell** casting distance instead (`Spell::GetCastingDistance`
+  `Spell.cpp:333/353`), riding the CRE-import-seeded 28 ft
+  (`CREImporter.cpp:827`, see §10 — an earlier draft of this section
+  wrongly applied the cap to `Attack` and claimed the stat was never
+  seeded; corrected round 63).
   `See` (0x1c, pre-existing) resolves its operand through
-  `GetTriggerObject`'s default-to-owner law (EE-layout selectors need it)
-  and has **no distance or LOS limb**; `Near` is not ported.
+  `GetTriggerObject`'s default-to-owner law (EE-layout selectors need it);
+  its distance/LOS limb landed round 59 (§10); `Near` is not ported.
 
 ## 9. Timers, state and status batch (round 58, landed)
 
@@ -285,3 +292,94 @@ the paused game clock); visual/cutscene families the host.
   case; `script-triggers.js` now shares one `resolveTarget` helper that
   encodes the distinction. `See`/`Range`/`Entered` and other
   `GetTriggerObject` consumers keep their existing behavior for now.
+
+## 10. Vision, time, identity and queue housekeeping (rounds 59–63, landed)
+
+This batch was forced by a phantom boot-time dialog on the web host (an
+AR0602 duergar block firing `StartDialogueNoSet` NPC↔NPC); digging the real
+activation laws out of GemRB produced the map-level spec
+[`area-boot-sequence.md`](area-boot-sequence.md). Trigger-side additions:
+
+- **`See`/`Detect` (0x14/0x15)** = `SeeCore` with flags `GA_NO_DEAD|GA_NO_HIDDEN`
+  / `2` only (`Triggers.cpp:2381–2391`). `SeeCore` (`GSUtils.cpp:604–641`):
+  null ⇒ 0; dead filtered unless `int0` nonzero (Detect); **different area
+  ⇒ 0**; then `CanSee`→`WithinRange` with feet = `GetStat(IE_VISUALRANGE
+  = 147)`, seeded **28** by CRE import (`CREImporter.cpp:827` ←
+  `VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; `GetVisualRange`
+  `Scriptable.cpp:1644–1652`). `WithinRange`
+  (`Core.cpp:201–204` + `Feet2Pixels :175–181`) is an **ellipse**:
+  `(dx/16)² + (dy/12)² ≤ feet²` in searchmap px. **Deviation**: `Map::IsVisibleLOS`
+  not modeled (radius-only; strictly more permissive).
+- **`Range` (0x1b)** (`Triggers.cpp:1535–1581`): raw squared px vs `(int0+1)²`
+  (the `+1` is real — `Range(4)` accepts dist² 25), DiffMode on **int1**
+  (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. The old sim used
+  Manhattan px and always-≤ — both replaced with the law (this alone kills the
+  phantom dialog's 90-ft trigger).
+- **Clock family** (`Triggers.cpp:3262–3288`) rides `GemRB::Schedule(mask,
+  GameTime)` (`misc/Globals.h:158`): `hour_sec = 300`, `hour_size = 4500`,
+  day = 7200 s; sim equivalent `1 << Math.floor(((t − 2250) >>> 0 / 15 % 7200) / 300)`
+  — 2250 = the dawn hour offset GemRB folds into `GameTime`
+  (`Interface.cpp:908–911`). **Upstream quirks verbatim**: hour 0 = the
+  end-of-day alias of 24; `TimeGT(h)` valid 0..22, mask `bits h..23`;
+  **`TimeLT(h)` valid 1..23, mask `bits 0..h−2 | (1 << 23)`** — the ORed
+  end-of-day bit makes `TimeLT(1)` fire **only** in the hour-24 window
+  (`0xFFFFFFu >> 24 == 0`); out-of-range h ⇒ 0.
+- **Stat compare family — operand-slot law** (verified against every body):
+  the text dump prints int0 first, but `CheckStat{,GT,LT}` (`Triggers.cpp:2148–2176`)
+  read **int1Parameter = stat**, **int0Parameter = value**, operand defaults
+  to sender; compares are **signed** (`(ie dword)`) — negative stats pass;
+  **`CheckStat` refuses `IE_ENCUMBRANCE (71)` outright** (`:2171`, returns 0).
+  `XPGT`/`XPLT` (`:2115/2129`) are the **unsigned** (`ieDword`) family over
+  `IE_XP (44)`: `0x80000000` is a huge XP total. `LevelGT` (`:2325–2335`)
+  averages the positive multiclass level slots (`(L1 + L2 + L3) / n`,
+  n = positives, 0 ⇒ `GetLevel(false)`) vs `int0`.
+- **`Alignment` (0xa2)** (`Objects.cpp:1204–1220`): two **independent nibble
+  bands** — `(param & 0x0f) vs (value & 0x0f)` then `(param & 0xf0) vs
+  (value & 0xf0)`; a **zero** nibble in the operand is the wildcard, any
+  other nibble is an exact compare (so `0x2f` matches only `0x2f`; the
+  IESDP "group" reading is wrong).
+- **`InParty` (0x67)** (`Triggers.cpp:313–324`): membership test against
+  `Game->GetParty()` (operand resolves, else sender); **`InPartySlot`
+  (0x68)** (`:336–348`): `party[int0] === target` identity (slot 0 is the
+  first member).
+- **`LeaderOf` (OBJECT.ids 2) = `objects.LastFollowed`**
+  (`Objects.cpp:408–421`): subject = operand else sender; result =
+  `area.GetActorByGlobalID(subject->objects.LastFollowed)`, empty list if
+  unset. `LastFollowed` ("gemrb extension", `Scriptable.h:223`) is written
+  **only** by `Follow` (`Actions.cpp:7156`), `RunFollow` (:7178),
+  `ProtectObject` (:7215), `FollowObjectFormation` (:7249) and
+  `MoveToObjectFollow`→`Actor::SetLeader` (`Actor.cpp:8156`, call at
+  `Actions.cpp:1520`). **`Game::JoinParty` (`Game.cpp:433–`) does not set
+  it**, and no GUIScript does — so town NPCs resolve `LeaderOf` to **null**,
+  `See/Detect(null)` ⇒ 0, and the EE `AttackedBy(LeaderOf(GroupOf(Myself)))`
+  greeting blocks **never fire** (`MatchActor` `Matching.cpp:393–456` →
+  `DoObjectFiltering` `:54–93`: a filter yielding an empty list breaks the
+  chain to `nullptr` ⇒ false). Our sim now mirrors this exactly — the old
+  "group leader" fallback in `resolveObject` case 2 was wrong and resurrected
+  the phantom dialog (fixed round 61; see area-boot-sequence.md §5 for the
+  full activation argument).
+- **`AttackedBy` (0x2)** (`Triggers.cpp:3395–3401`): on match, records
+  `objects.LastMarked` if target ≠ sender. Sim keeps
+  `lastAttacker`/`attackers` (`script-triggers.js:198–206`) — equivalent for
+  the disc's usages now that the LeaderOf chain resolves honestly.
+- **Queue housekeeping actions**: `NoAction` (Actions.cpp :6155 — "done"
+  release, no state), `ClearActions` (`:6160–6171` — operand defaults to
+  sender, `Deactivate`-style stop; unresolvable operand logs
+  "Couldn't find target!" and releases), `ClearAllActions` (`:6175+` — stops
+  **every** non-dead actor in the sender's area _other than the sender_…
+  upstream actually calls `Map::ClearAllActions()` which excludes the
+  sender; sim mirrors via actor iteration skipping `owner`),
+  `AddJournalEntry` (`:1738` → `Game::AddJournalEntry`, forwarded through
+  the `world.addJournalEntry` seam — journal.md).
+- **Trigger-id binding law**: `TRIGGER.ids`/`ACTION.ids` on this disc are
+  decimal except `0x2 AttackedBy`, `0x20 HitBy`, `0x2F Heard`; ids missing
+  from the KEY fall back to the numeric-id handlers (sim binds
+  `value & 0x3fff` — the 0x4000 flag bit is never part of the opcode).
+  Handlers must look ids up by the **split name** (before `(`), matching
+  `bindTriggerIds`; a full-symbol-key lookup silently yields `undefined &
+  0x3fff = 0` = no handler (bit us in the pin tests).
+
+Tests: `script-stats-identity.test.js` (13 pins incl. the TimeLT quirk, the
+signed/unsigned split, the Alignment nibble math, the ellipse boundary),
+`combat-reactions-real-disc.test.js` (real AR0601 scripts — mephit
+retaliation with the honest LeaderOf), `script-registry.test.js` (id binds).

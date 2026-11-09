@@ -23,7 +23,7 @@ import {
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
-import { dbg, dbgEnabled, info } from "./log.js";
+import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
 import {
 	applySpellEffects,
@@ -111,8 +111,9 @@ export function actionNameById(registry, id) {
 
 // GemRB audible distance for BG2 (Core.cpp:188 WithinAudibleRange):
 // BETTER_OF_HEARING gives (3 * GetVisualRange()) / 2. GetVisualRange reads
-// the IE_VISUALRANGE stat (Scriptable.cpp:1644), 28 for BG2 actors — same
-// as the Scriptable.cpp:34 VOODOO_VISUAL_RANGE default — so 42 feet.
+// the IE_VISUALRANGE stat (Scriptable.cpp:1644–1652), which CRE import seeds
+// 28 (CREImporter.cpp:827 ← VOODOO_VISUAL_RANGE, Scriptable.cpp:34) — so 42
+// feet.
 const AUDIBLE_RANGE_FT = 42;
 
 /**
@@ -670,16 +671,19 @@ export function registerCoreActions(registry) {
 	// AttackCore (GSUtils.cpp:1512–1602): re-resolve the stored object every
 	// pass (GA_NO_DEAD resolve: dead/invalid/self → release); the
 	// invisible-or-unreachable limb queues trigger_targetunreachable
-	// (0x26) on the target's globalId and releases; weaponRange =
-	// min(weapon range, GetVisualRange()) = **0 on BG2** (IE_VISUALRANGE is
-	// never seeded, Spell.cpp:352), so even "ranged" attacks require melee
-	// contact: walk while PersonalDistance > 0, else swing through
-	// beginAttack (round-gated by nextAttackTick — the established
-	// AttackOneRound deviation). Unlike AttackReevaluate it never times
-	// out: upstream holds the action until the target goes invalid.
-	// Deviations: no door/container operand rejection (the sim's object
-	// search only names actors), no StopAttack/IF_STOPATTACK write, no ITM
-	// weapon-range read, no line-of-sight limb.
+	// (0x26) on the target's globalId and releases; the walk-or-swing limb
+	// is `!WithinPersonalRange(attacker, target, weaponRange)` where
+	// weaponRange = GetWeaponRange(left hand/right hand), +10 for
+	// doors/containers (GSUtils.cpp:1568–1571, limb :1584) — walk to
+	// Feet2Pixels(weaponRange) away, else swing through beginAttack
+	// (round-gated by nextAttackTick — the established AttackOneRound
+	// deviation). Unlike AttackReevaluate it never times out: upstream
+	// holds the action until the target goes invalid.
+	// Deviations: no ITM weapon-range read, so the sim walks to full
+	// personal contact (weaponRange ≡ 0 ft — right for unarmed/melee demo
+	// fights); no door/container operand rejection (the sim's object search
+	// only names actors), no StopAttack/IF_STOPATTACK write, no
+	// line-of-sight/CanSee limb (GSUtils.cpp:1585–1586).
 	registerAction(registry, "Attack", ({ action, owner, world }) => {
 		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!target || isDead(target) || target === owner) return "done";
@@ -714,6 +718,53 @@ export function registerCoreActions(registry) {
 	// write lands on the sender even if the script names someone else.
 	registerAction(registry, "SetNumTimesTalkedTo", ({ action, owner }) => {
 		owner.talkCount = action.int0;
+		return "done";
+	});
+	// GameScript::NoAction (Actions.cpp:98-101): installs ACT_NONE as the
+	// current action when the scriptable is idle — a no-op queue filler.
+	// Our runner releases the action on "done", leaving the same idle
+	// state; the upstream "busy ⇒ refused" limb needs no analogue because
+	// a running action never executes this one.
+	registerAction(registry, "NoAction", () => "done");
+	// GameScript::ClearActions (Actions.cpp:3641-3659): target is the
+	// object operand (objects[1] upstream; our EE-layout actionObject()
+	// convention), defaulting to the sender; an unresolvable operand is a
+	// logged refusal, not an error. Stop(3) = our stop() (Scriptable::Stop
+	// keeps a non-interruptible current action — ported in scriptable.js).
+	// DEV: SetModal(Modal::None) has no sim analogue (modal states are not
+	// modelled yet).
+	registerAction(registry, "ClearActions", ({ action, owner, world }) => {
+		const sel = actionObject(action);
+		let target = owner;
+		if (sel) {
+			target = world.resolveObject?.(sel, owner) ?? null;
+			if (!target) {
+				warn("GameScript", "Couldn't find target for ClearActions!");
+				return "done";
+			}
+		}
+		target.stop?.();
+		return "done";
+	});
+	// GameScript::ClearAllActions (Actions.cpp:3618-3637): every other
+	// living actor in the sender's area is stopped (GA_NO_DEAD). DEV: the
+	// GetActor(i, true) visible-subset flag is ignored (no display
+	// partition in the sim — all placed actors are iterated),
+	// SetModal(None) is unmodelled, and the master-area "stop the game
+	// script" limb is unported (BG2 areas are never master areas).
+	registerAction(registry, "ClearAllActions", ({ owner, world }) => {
+		const map = owner.map ?? world.currentMap;
+		for (const act of map?.actors ?? []) {
+			if (act === owner || act.dead) continue;
+			act.stop?.();
+		}
+		return "done";
+	});
+	// GameScript::AddJournalEntry (Actions.cpp:3853-3856): straight
+	// Game::AddJournalEntry(int0 strref, int1 section, int2 group) — the
+	// dedupe/SOLVED-group law already lives in game.js addJournalEntry.
+	registerAction(registry, "AddJournalEntry", ({ action, world }) => {
+		world.addJournalEntry?.(action.int0, action.int1, action.int2);
 		return "done";
 	});
 	return registry;

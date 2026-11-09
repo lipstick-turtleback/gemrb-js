@@ -278,6 +278,13 @@ function movableWorld(width) {
 	const game = new Game({ rng: createRng(0xdeadbeef) });
 	const map = new AreaMap({ id: "corridor", searchmap: openGrid(width) });
 	game.addMap(map);
+	// Map.cpp:428–449: scripts (and thus movable advance) only run while a
+	// party member stands in the area — stand an inert one in off-grid.
+	const stand = new Scriptable({ type: TYPE.ACTOR });
+	stand.isPC = true;
+	stand.pos = { x: -1000, y: -1000 };
+	stand.oldPos = { x: -1000, y: -1000 };
+	map.addActor(stand, game);
 	const mk = ({ x, y, globalId }) => {
 		const a = new Scriptable({ type: TYPE.ACTOR });
 		a.pos = { x, y };
@@ -373,6 +380,28 @@ test("MoveToPointNoInterrupt walks with the IF_NOINT-as-distance quirk (8 px)", 
  * Dialogue / StartDialogueNoSet (banter.js beginConversation).
  * ------------------------------------------------------------------------- */
 
+// Minimal always-open DLG in the parseDlg record shape (dialog.test.js):
+// the state's trigger is comment-only → empty trigger list → TRUE.
+const openDlg = () => ({
+	version: 104,
+	flags: 1,
+	states: [
+		{
+			strRef: 100,
+			triggerIndex: 0,
+			triggerText: "  // ready\r\n",
+			firstTransition: 0,
+			transitionsCount: 0,
+		},
+	],
+	transitions: [],
+	stateTriggers: ["  // ready\r\n"],
+	transitionTriggers: [],
+	actions: [],
+	// zero-filled Order with one state: slot 0 → state 0.
+	order: [0],
+});
+
 const dialogWorld = (target, extra = {}) => ({
 	scriptRegistry: registry,
 	resolveObject: () => target,
@@ -381,10 +410,16 @@ const dialogWorld = (target, extra = {}) => ({
 	cutSceneMode: true,
 	gameTime: 0,
 	rng: () => 0.5,
+	tlk: { getString: async (s) => `str${s}` },
+	dlgLoader: { load: async () => openDlg() },
 	...extra,
 });
 
-test("Dialogue walks closer while out of BD_CHECKDIST range, then opens", () => {
+// openDialog is async inside the action (fire-and-forget like GemRB's
+// AddAction); settle all pending microtasks/macrotasks before asserting.
+const settle = () => new Promise((r) => setImmediate(r));
+
+test("Dialogue walks closer while out of BD_CHECKDIST range, then opens", async () => {
 	const target = actor({ globalId: 26, x: 200, y: 0 });
 	const speaker = actor({ globalId: 27, x: 0, y: 0, dialogResRef: "DLG027" });
 	const w = dialogWorld(target);
@@ -395,15 +430,22 @@ test("Dialogue walks closer while out of BD_CHECKDIST range, then opens", () => 
 		undefined,
 	);
 	assert.equal(speaker.talkCount, undefined); // BD_TALKCOUNT only on open
-	// in conversing range (30 px < 40): opens (dlgLoader absent → warning path)
+	// in conversing range (30 px < 40): opens. Neither side is the
+	// protagonist → no swap; the file is the Sender's (BD_SOURCE,
+	// GSUtils.cpp:1232–1238) and BD_TALKCOUNT lands on the InitDialog
+	// *target* — the object operand (DialogChooseInitial,
+	// DialogHandler.cpp:233–241) — only once a state was found.
 	const close = actor({ globalId: 28, x: 30, y: 0, dialogResRef: "DLG027" });
-	const w2 = dialogWorld(actor({ globalId: 29, x: 0, y: 0 }), { resolveObject: () => close });
+	const listener = actor({ globalId: 29, x: 0, y: 0 });
+	const w2 = dialogWorld(listener, { resolveObject: () => listener });
 	assert.equal(fn({ action: { id: 0x8, objects: [obj(29)] }, owner: close, world: w2 }), "done");
-	assert.equal(close.talkCount, 1); // DialogChooseInitial on the dialog owner
+	await settle();
+	assert.equal(listener.talkCount, 1, "TalkCount++ on the dialog target");
+	assert.equal(close.talkCount, undefined, "…not on the UI speaker");
 	assert.equal(w2.cutSceneMode, false); // GSUtils.cpp:1220
 });
 
-test("StartDialogueNoSet skips the distance check (BD_CHECKDIST absent)", () => {
+test("StartDialogueNoSet skips the distance check (BD_CHECKDIST absent)", async () => {
 	const target = actor({ globalId: 30, x: 200, y: 0 });
 	const speaker = actor({ globalId: 31, x: 0, y: 0, dialogResRef: "DLG031" });
 	const w = dialogWorld(target);
@@ -415,7 +457,29 @@ test("StartDialogueNoSet skips the distance check (BD_CHECKDIST absent)", () => 
 		}),
 		"done",
 	);
-	assert.equal(speaker.talkCount, 1);
+	// no BD_INTERRUPT here either (Actions.cpp:2317 flags), and no
+	// BD_CHECKDIST: 200 px away still opens; count on the operand.
+	await settle();
+	assert.equal(target.talkCount, 1, "TalkCount++ on the dialog target");
+	assert.equal(speaker.talkCount, undefined);
+});
+
+test("A busy listener refuses the conversation (GSUtils.cpp:1292–1297)", async () => {
+	const listener = actor({ globalId: 34, x: 10, y: 0, actionQueue: [{ action: {} }] });
+	const speaker = actor({ globalId: 35, x: 0, y: 0, dialogResRef: "DLG035" });
+	const w = dialogWorld(listener, { resolveObject: () => listener });
+	assert.equal(
+		registry.actionsById.get(0x8)({
+			action: { id: 0x8, objects: [obj(34)] },
+			owner: speaker,
+			world: w,
+		}),
+		"done",
+	);
+	await settle();
+	assert.equal(w.activeDialog, null, "busy2 (non-swap): queued action refuses");
+	assert.equal(listener.talkCount, undefined, "refusal never opens or counts");
+	assert.equal(w.cutSceneMode, true, "refusal releases before SetCutSceneMode");
 });
 
 test("Dialogue with an empty dialogResRef releases without counting", () => {

@@ -203,6 +203,37 @@ dialog port (`dialog.js:566–570`). The `Interact` script action itself
 (compiled-BCS entry point) lands with the generic script seam — banter
 calls `beginBanter` directly.
 
+**Script-action entry — `beginConversation` (rounds 62–63, corrected).**
+`Dialogue` (0x08, `Actions.cpp:2045`) = `BeginDialog(BD_SOURCE |
+BD_TALKCOUNT | BD_CHECKDIST)`; `StartDialogueNoSet` (0xc6, `Actions.cpp:2317`)
+= `BD_TALKCOUNT | BD_SOURCE` — the only difference is the 40 px approach
+limb (`MAX_OPERATING_DISTANCE + BG2's IE_DIALOGRANGE = 0`, GSUtils.cpp:1183;
+both actions AF_BLOCKING, `GameScript.cpp:624/1047` — the approach-hold
+"re-check next pass" returns `undefined` from the action handler). Laws the
+sim had backwards and now pins:
+
+1. **Swap first, file after**: the speaker↔target swap (protagonist rule,
+   `:1162–1166`) decides who the **UI** talks to, but the dialog **file**
+   comes from the **Sender** (`Actor::GetDialog`, `Actor.cpp:6487`, no
+   BD_OWN) — taking it from the post-swap speaker handed the PC's own resref
+   and the open silently dropped.
+2. **BD_TALKCOUNT lands on the InitDialog _target_** — the NPC whose file
+   plays (`DialogChooseInitial`, `DialogHandler.cpp:233–241`) — and only
+   once an initial state was found; incrementing the speaker instead is
+   wrong. (`SetNumTimesTalkedTo` ignores its object operand and writes the
+   sender — different trigger, `Actions.cpp:3661`.)
+3. Busy checks run on the **pre-swap** names: listener `IF_NOINT` + a
+   queued-but-not-current action refuses (`:1264–1271`); without swap and
+   without BD_INTERRUPT any current-or-queued action on the operand refuses
+   (`:1292–1297`), while a swapped pair skips it (upstream comment: a swapped
+   speaker must not be blocked). `game.activeDialog` already set ⇒ release
+   ("Dialog cannot be initiated", `:1205–1216`; neither flag carries
+   BD_INTERRUPT).
+4. `BD_SOURCE` here resolves through the Actor's dialog slot, not the
+   action's quoted string — deviation: the compiled `Dialogue("dl", O:)`
+   string is not consulted yet (no disc script exercises it differently from
+   the CRE's own dialog slot).
+
 ## CheckAreaComment — `core/Game.cpp:2545–2576`
 
 Early-outs: `CombatCounter`, cutscene. Then `GameTime % 600 != 0` → false

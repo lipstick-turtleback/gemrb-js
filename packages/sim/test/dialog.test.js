@@ -421,20 +421,58 @@ test("openDialog fails on missing resource or no resolvable target dialog", asyn
 	assert.equal(await openDialog({ game, speaker: null, target: t2, dialogRef: "" }), null);
 });
 
-test("StartDialogue action opens the target's own dialog by name dispatch", async () => {
-	const { game, target } = makeGame();
-	const owner = new Scriptable({ type: TYPE.ACTOR, globalId: 900, scriptName: "ar0000" });
-	// registerDialogActions wired it into the registry (buildScriptRegistry).
-	const start = game.scriptRegistry.actionsByName.get("startdialogue");
+test("StartDialogueNoSet from the NPC swaps onto the protagonist's view", async () => {
+	const { game, target, player } = makeGame();
+	// ROUND-59 law: the BD-law binding (Actions.cpp:2317
+	// BD_TALKCOUNT|BD_SOURCE — no CHECKDIST/INTERRUPT/TARGET flags) is
+	// the ONLY registration; the old naive startdialogue* overrides were
+	// deleted (EndDialogue alone rides the executor's name fallback).
+	const start = game.scriptRegistry.actionsByName.get("startdialoguenoset");
 	assert.equal(typeof start, "function");
-	const res = start({ action: { objects: [{ name: "farid" }], str0: "" }, owner, world: game });
+	// The real greeting shape: the NPC's script fires the action with
+	// object operand LeaderOf (OBJECT.ids id 2). GemRB resolves LeaderOf
+	// as the subject's objects.LastFollowed globalId in the subject's
+	// current area (Objects.cpp:408–421; "gemrb extension",
+	// Scriptable.h:223) — set only by follow-action scripts
+	// (Actions.cpp:7156/7178/7215/7249, Actor::SetLeader Actor.cpp:8156;
+	// JoinParty never sets it). A plain town NPC has LastFollowed unset →
+	// Nothing → BeginDialog's null-target release: exactly why real GemRB
+	// never runs these NPC↔NPC greetings.
+	assert.equal(
+		game.resolveObject({ fields: [2] }, target),
+		null,
+		"LeaderOf(unfollowed) = Nothing (Objects.cpp:416)",
+	);
+	assert.equal(
+		start({
+			action: { id: 198, objects: [{ fields: [2] }], str0: "" },
+			owner: target,
+			world: game,
+		}),
+		"done",
+	);
+	await new Promise((r) => setTimeout(r, 0));
+	assert.equal(game.activeDialog, null, "unfollowed NPC's LeaderOf greeting stays dead");
+	// Make farid actually follow the protagonist (the law's precondition).
+	target.lastFollowed = player.globalId;
+	game.maps[0].actors.push(player);
+	const res = start({
+		action: { id: 198, objects: [{ fields: [2] }], str0: "" },
+		owner: target,
+		world: game,
+	});
 	assert.equal(res, "done", "fire-and-forget like GemRB's AddAction");
 	// openDialog is async inside the handler; let microtasks/timers settle.
 	for (let i = 0; i < 5 && !game.activeDialog; i++) await new Promise((r) => setTimeout(r, 0));
-	assert.ok(game.activeDialog, "dialog opened by the StartDialogue action");
+	assert.ok(game.activeDialog, "dialog opened by the StartDialogueNoSet action");
+	// Swap (GSUtils.cpp:1162–1166): listener === protagonist → the UI
+	// speaker is the party member…
 	assert.equal(game.activeDialog.target, target);
-	assert.equal(game.activeDialog.speaker, game.party[0], "first party member speaks");
+	assert.equal(game.activeDialog.speaker, player, "first party member speaks");
+	// …while the *file* stays the pre-swap Sender's — farid's own CRE
+	// dialog (BD_SOURCE, GSUtils.cpp:1232–1238).
 	assert.equal(game.activeDialog.resRef, "testdlg"); // trimmed, not upper-cased
+	assert.equal(target.talkCount, 1, "BD_TALKCOUNT lands on the NPC (DialogHandler.cpp:233–241)");
 });
 
 test("createDlgLoader parses bytes once, returns null on failure, caches", async () => {

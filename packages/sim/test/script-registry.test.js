@@ -341,10 +341,14 @@ test("Class and Range read the actor's CRE class and map positions", () => {
 	assert.equal(evaluateTrigger(tr(0x400c & 0x3fff, 4), self, game), 1);
 	assert.equal(evaluateTrigger(tr(0x400c & 0x3fff, 5), self, game), 0);
 
+	// Range law (Triggers.cpp:1535-1581, replaced an old fake that used
+	// Manhattan px/10): Euclidean squared in RAW PX vs (int0+1)², gated on
+	// same area. dist 5 px passes Range(4) (25 ≤ 25) and Range(3)
+	// fails (25 > 16); dist 6 px is exactly on the Range(5) boundary (36 ≤ 36).
 	self.x = 100;
 	self.y = 100;
-	far.x = 150;
-	far.y = 100; // Manhattan distance 50 = exactly Range(5)
+	far.x = 105;
+	far.y = 100;
 	const near = {
 		id: 0x4018 & 0x3fff,
 		int0: 5,
@@ -353,9 +357,18 @@ test("Class and Range read the actor's CRE class and map positions", () => {
 		str1: "",
 		object: { fields: [far.globalId] },
 	};
-	const tooFar = { ...near, int0: 4 };
+	const tooFar = { ...near, int0: 3 }; // (3+1)² = 16 < 25
 	assert.equal(evaluateTrigger(near, self, game), 1);
 	assert.equal(evaluateTrigger(tooFar, self, game), 0);
+	far.x = 106; // dist² = 36: exactly on the Range(5) boundary
+	assert.equal(evaluateTrigger(near, self, game), 1, "36 ≤ (5+1)²");
+	assert.equal(evaluateTrigger({ ...near, int0: 4 }, self, game), 0, "36 > (4+1)²");
+	// Different area ⇒ out of range even at distance 0 (Triggers.cpp:1548).
+	const other = new AreaMap({ id: "OTHER" });
+	game.addMap(other);
+	other.actors.push(far); // set the area backlink without GlobalID churn
+	far.map = other;
+	assert.equal(evaluateTrigger(near, self, game), 0, "cross-area Range is 0");
 });
 
 test("MoveToObject walks toward the actor and drains when held by it", async () => {
@@ -381,6 +394,14 @@ test("MoveToObject walks toward the actor and drains when held by it", async () 
 		a.movable = new Movable({ actor: a, map });
 		return a;
 	};
+	// Map.cpp:428-449: the map's scripts (and DoStep movement) only run
+	// while a party member stands in it — stand an inert one in off-grid.
+	const stand = new Scriptable({ type: 1 });
+	stand.isPC = true;
+	stand.pos = { x: -1000, y: -1000 };
+	stand.x = -1000;
+	stand.y = -1000;
+	map.addActor(stand, game);
 	const owner = walkable(8); // cell (0,0), walks east
 	map.addActor(owner, game);
 	owner.movable.stamp();
@@ -604,6 +625,11 @@ test("shout reaches a staggered listener's Heard script exactly once", () => {
 	const game = new Game({ scriptRegistry: registry, rng: () => 0 });
 	const map = new AreaMap({ id: "AR-SHOUT" });
 	game.maps.push(map);
+	// Map.cpp:428-449: stagger passes (and thus Heard firing) only run
+	// while a party member stands in the area.
+	const stand = new Scriptable({ type: TYPE.ACTOR });
+	stand.isPC = true;
+	map.addActor(stand, game);
 	const shouter = new Scriptable({ type: TYPE.ACTOR });
 	map.addActor(shouter, game);
 	const listener = new Scriptable({ type: TYPE.ACTOR });

@@ -261,6 +261,35 @@ export class Scriptable {
 		dbg("Scripting", "{} setWait {} ticks (WaitCounter armed)", describeActor(this), ticks);
 	}
 
+	/** Scriptable::Stop(3) port (Scriptable.cpp: "Stop(int flags)→ClearActions
+	 * (3)") — the queue-wipe the ClearActions/ClearAllActions actions run.
+	 * ClearActions(3) semantics (Scriptable.cpp, the skipFlags==3 arm): a
+	 * current action that is non-interruptible, or held under IF_NOINT, is
+	 * *saved* (kept running and kept in the queue); everything else — queue
+	 * included — is dropped. Only after a real wipe do the side resets run:
+	 * WaitCounter = 0 and the actor gets Interrupt() (non-actors the opposite,
+	 * NoInterrupt() — upstream keeps scripts silenced). objects.LastTarget /
+	 * LastTargetPos / LastSpellTarget are not ported (no objects struct yet);
+	 * ResetAttackProjectile is unmodelled (no projectile-in-flight state). */
+	stop() {
+		const saved =
+			!!this.currentAction &&
+			(this.currentAction.interruptible === false || !!(this.internalFlags & IF_NOINT));
+		if (!saved) this.currentAction = null;
+		// Upstream pops every queue entry but the saved current one; the sim
+		// pops the entry when an action starts, so the current action never
+		// occupies a queue slot — a plain wipe is the same set.
+		this.actionQueue.length = 0;
+		if (saved) {
+			dbg("Scripting", "{} stop(): current action saved (non-interruptible)", describeActor(this));
+			return;
+		}
+		this.waitCounter = 0;
+		if (this.type === TYPE.ACTOR) this.interrupt();
+		else this.noInterrupt();
+		dbg("Scripting", "{} stop(): actions cleared, wait reset", describeActor(this));
+	}
+
 	/** Scriptable::Interrupt (Scriptable.cpp:592): clear IF_NOINT so scripts
 	 * may start new actions while one is held. Actor-level extras (aborting
 	 * a cast) aren't modelled — no casting-stance machine yet here. */

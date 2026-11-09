@@ -58,7 +58,7 @@ const ENTRANCE_X_OFFSET_PX = 2 * 16;
  * Resolve where an actor materializes when entering `map` (law:
  * MoveToNewArea, Map.cpp:258–338).
  * @param {{ id?: string, entrances: { name: string, pos: {x:number,y:number}, face: number }[] }} map
- * @param {{ entranceName?: string, direction?: number, widthPx: number, heightPx: number, log?: (level: string, msg: string, ...args: any[]) => void }} opts
+ * @param {{ entranceName?: string, entrance?: {name:string,pos:{x:number,y:number},face:number}|null, direction?: number, widthPx: number, heightPx: number, log?: (level: string, msg: string, ...args: any[]) => void }} opts
  *   widthPx/heightPx are the area's pixel size — GemRB derives the edge
  *   spawns from TMap cell counts (`XCellCount * 64` = full width, cells
  *   64 px), the host passes the background bitmap size directly.
@@ -67,7 +67,14 @@ const ENTRANCE_X_OFFSET_PX = 2 * 16;
  *   Map.cpp:296).
  */
 export function resolveEntrancePlacement(map, opts) {
-	const { entranceName = "", direction = 0, widthPx, heightPx, log = defaultLog } = opts;
+	const {
+		entranceName = "",
+		entrance = null,
+		direction = 0,
+		widthPx,
+		heightPx,
+		log = defaultLog,
+	} = opts;
 	const name = String(entranceName ?? "").trim();
 	let ent = null;
 	if (name !== "") {
@@ -77,6 +84,12 @@ export function resolveEntrancePlacement(map, opts) {
 			log?.("ERROR", "Invalid entrance '{}' for area {}", name, map.id ?? "?");
 		}
 	}
+	// Deviation — first-boot spawn anchor. GemRB restores the party position
+	// from the GAM (fresh games start via GUIScripts/bg2/Start.py at authored
+	// points); we boot an area straight from its ARE with no GAM, so the host
+	// passes the first ARE entrance as a placement anchor. The entrance
+	// geometry/offset law below is identical.
+	ent ??= entrance ?? null;
 	if (ent) {
 		const face = ent.face ?? 0;
 		let x = ent.pos.x;

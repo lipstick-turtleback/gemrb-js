@@ -30,6 +30,14 @@ function makeWorld(width, height = 1) {
 	const game = new Game({ rng: createRng(0xdeadbeef) });
 	const map = new AreaMap({ id: "corridor", searchmap: openGrid(width, height) });
 	game.addMap(map);
+	// Map.cpp:428–449: an area runs its scripts (and actor action queues)
+	// only while a party member stands in it; every fixture map stands an
+	// inert one in, parked far off the traced corridor.
+	const stand = new Scriptable({ type: TYPE.ACTOR });
+	stand.isPC = true;
+	stand.pos = { x: -1000, y: -1000 };
+	stand.oldPos = { x: -1000, y: -1000 };
+	map.addActor(stand, game);
 	return { game, map };
 }
 

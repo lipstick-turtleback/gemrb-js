@@ -33,7 +33,7 @@ test("golden tick trace is identical under different wall-clock pacing", () => {
 		const { world, map } = fixtureWorld();
 		const log = [];
 		map
-			.addActor(new Scriptable({ type: TYPE.ACTOR }), world.game)
+			.addActor(Object.assign(new Scriptable({ type: TYPE.ACTOR }), { isPC: true }), world.game)
 			.addScript(0, recordingScript(log, "A"));
 		map
 			.addActor(new Scriptable({ type: TYPE.ACTOR }), world.game)
@@ -59,7 +59,10 @@ test("golden tick trace is identical under different wall-clock pacing", () => {
 test("script stagger: actor evaluates every 16th tick at its phase", () => {
 	const { world, map } = fixtureWorld();
 	const evalTicks = [];
-	const actor = map.addActor(new Scriptable({ type: TYPE.ACTOR }), world.game); // globalId 0
+	const actor = map.addActor(
+		Object.assign(new Scriptable({ type: TYPE.ACTOR }), { isPC: true }),
+		world.game,
+	); // globalId 0
 	actor.addScript(0, {
 		update(_owner, ctx) {
 			evalTicks.push(ctx.game.gameTime);
@@ -77,7 +80,10 @@ test("stagger phases differ per GlobalID when actors stay busy (idle>15 forces),
 	const { world, map } = fixtureWorld();
 	const phases = [];
 	const mk = () => {
-		const a = map.addActor(new Scriptable({ type: TYPE.ACTOR }), world.game);
+		const a = map.addActor(
+			Object.assign(new Scriptable({ type: TYPE.ACTOR }), { isPC: true }),
+			world.game,
+		);
 		a.currentAction = { busy: true }; // blocks idle path; countdown 0
 		a.addScript(0, {
 			update(_owner, ctx) {
@@ -123,7 +129,10 @@ test("stagger phases differ per GlobalID when actors stay busy (idle>15 forces),
 test("STATE_HELPLESS skips scripts but effects still tick", () => {
 	const { world, map } = fixtureWorld();
 	const log = [];
-	const actor = map.addActor(new Scriptable({ type: TYPE.ACTOR }), world.game);
+	const actor = map.addActor(
+		Object.assign(new Scriptable({ type: TYPE.ACTOR }), { isPC: true }),
+		world.game,
+	);
 	actor.addScript(0, recordingScript(log, "A"));
 	actor.state = STATE_HELPLESS;
 	actor.fxqueue = {
@@ -140,7 +149,10 @@ test("STATE_HELPLESS skips scripts but effects still tick", () => {
 test("dead actors stop scripting (IF_REALLYDIED)", () => {
 	const { world, map } = fixtureWorld();
 	const log = [];
-	const actor = map.addActor(new Scriptable({ type: TYPE.ACTOR }), world.game);
+	const actor = map.addActor(
+		Object.assign(new Scriptable({ type: TYPE.ACTOR }), { isPC: true }),
+		world.game,
+	);
 	actor.addScript(0, recordingScript(log, "A"));
 	actor.internalFlags = 0x1; // IF_REALLYDIED
 	world.game.advanceTicks(16);
@@ -205,7 +217,10 @@ test("LRU eviction beyond MAX_MAPS_LOADED saves each area exactly once", () => {
 test("combat counter: script-declared attack sets 150, then decrements per tick", () => {
 	const game = new Game({ rng: createRng(2) });
 	const map = new AreaMap({ id: "AR0200" });
-	const fighter = map.addActor(new Scriptable({ type: TYPE.ACTOR }), game);
+	const fighter = map.addActor(
+		Object.assign(new Scriptable({ type: TYPE.ACTOR }), { isPC: true }),
+		game,
+	);
 	fighter.addScript(0, {
 		update(_owner, ctx) {
 			ctx.game.partyAttack = true;
@@ -228,7 +243,10 @@ test("combat counter: script-declared attack sets 150, then decrements per tick"
 test("trigger countdown opens after a fired evaluation (5 minus same-tick decrement)", () => {
 	const game = new Game({ rng: createRng(3) });
 	const map = new AreaMap({ id: "AR0300" });
-	const actor = map.addActor(new Scriptable({ type: TYPE.ACTOR }), game);
+	const actor = map.addActor(
+		Object.assign(new Scriptable({ type: TYPE.ACTOR }), { isPC: true }),
+		game,
+	);
 	let fired = false;
 	actor.addScript(0, {
 		update() {

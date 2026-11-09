@@ -409,6 +409,34 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// combat.js) — the disc's only flagged CRE is SAHZOMB
 			// (0xffffffff, set-not-placed: spawned, no ARE instance).
 			stats.seedBase(STAT.MC_FLAGS, cre.flags ?? 0);
+			// Identity columns for the round-59 stat/identity trigger batch —
+			// CREImporter::GetActorBG seeds these BaseStats raw from the CRE
+			// (:1341–1343: level/level2/level3; :1368–1375: EA/general/race/
+			// class/specific/sex/alignment — the 0x237 sex byte is the
+			// ignored one, see cre.js; XP rides its own read in GetActor,
+			// :837). The dedicated triggers read exactly these slots upstream
+			// (Gender → IE_SEX at Objects.cpp:1370 — NOT IE_GENDER; Race
+			// :1346; General :1376; Alignment :1204 two-band; XPGT/XPLT
+			// GetStat(IE_XP) Triggers.cpp:2115/2129; LevelGT →
+			// GetXPLevel(IE_LEVEL/2/3) Actor.cpp:5162). seedBase again: the
+			// import path never goes through ClampStat.
+			stats.seedBase(STAT.LEVEL, cre.level ?? 0);
+			stats.seedBase(STAT.LEVEL2, cre.level2 ?? 0);
+			stats.seedBase(STAT.LEVEL3, cre.level3 ?? 0);
+			stats.seedBase(STAT.SEX, cre.sex ?? 0);
+			stats.seedBase(STAT.XP, cre.xp ?? 0);
+			stats.seedBase(STAT.ALIGNMENT, cre.alignment ?? 0);
+			stats.seedBase(STAT.RACE, cre.race ?? 0);
+			stats.seedBase(STAT.GENERAL, cre.general ?? 0);
+			// Scriptable::GetVisualRange reads Modified[IE_VISUALRANGE] in
+			// feet for actors (Scriptable.cpp:1644–1652), and CRE import
+			// seeds exactly this value: BaseStats[IE_VISUALRANGE] =
+			// VOODOO_VISUAL_RANGE = 28 (CREImporter.cpp:827 "not stored
+			// anywhere"; constant Scriptable.cpp:34 — the PST-only 34
+			// override, Interface.cpp:1593–1595, does not apply to BG2).
+			// seedBase mirrors the import write; only the SetVisualRange
+			// action ever overrides it (Actions.cpp:3792, 0 = reset to 28).
+			stats.seedBase(STAT.VISUALRANGE, 28);
 		}
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.

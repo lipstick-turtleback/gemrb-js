@@ -97,11 +97,15 @@ export const STAT = Object.freeze({
 	// (Actor.cpp:10875–10877) — the damage dice shift; no CRE byte seeds
 	// it, effects only (and the demo KEY indexes no effect files at all).
 	DAMAGELUCK: 145, // ie_stats.h:411
-	// IE_VISUALRANGE (ie_stats.h:413): GetVisualRange (Scriptable.cpp:1644)
-	// is a plain stat read consumed by Spell::GetCastingDistance
-	// (Spell.cpp:352 min(range, visualRange)). Nothing on BG2 CREs seeds it
-	// (only setvisualrange writes), so the read defaults to 0 — see
-	// "walk to contact".
+	// IE_VISUALRANGE (ie_stats.h:413): GetVisualRange (Scriptable.cpp:1644–1652)
+	// is a plain stat read consumed by CanSee (GSUtils.cpp:560–599),
+	// Spell::GetCastingDistance (Spell.cpp:333/353 — min(header range, visual))
+	// and WithinAudibleRange (Core.cpp:183–197, BG2 3/2 × = 42 ft). CRE import
+	// seeds BaseStats[IE_VISUALRANGE] = VOODOO_VISUAL_RANGE = 28
+	// (CREImporter.cpp:827 "not stored anywhere"; Scriptable.cpp:34 — the
+	// PST-only 34 override, Interface.cpp:1593–1595, never applies to BG2);
+	// only the SetVisualRange action ever writes it (Actions.cpp:3792, 0 =
+	// reset to 28).
 	VISUALRANGE: 147,
 	// IE_BACKSTABDAMAGEMULTIPLIER :278. Only two readers: op 263
 	// BackstabModifier writes it (FXOpcodes.cpp:7261–7272, STAT_MOD →
@@ -134,6 +138,20 @@ export const STAT = Object.freeze({
 	STATE_ID: 206, // IE_STATE_ID, ie_stats.h:503
 	EXTSTATE_ID: 207, // :504
 	MC_FLAGS: 215, // IE_MC_FLAGS, ie_stats.h:514 — CRE "special flags" dword
+	// Identity columns read by the round-59 stat/identity trigger batch —
+	// all seeded raw at ARE boot (seedBase), mirroring the CREImporter::GetActorBG
+	// header reads (CREImporter.cpp:1341–1343 level/level2/level3,
+	// :1368–1375 EA/general/race/class/specific/sex/alignment; XP rides its
+	// own read in GetActor, :837).
+	LEVEL: 34, // IE_LEVEL, ie_stats.h:254 — first-class level (GetXPLevel, :5162)
+	SEX: 35, // :256 — SEX.IDS; Gender() reads THIS slot, not IE_GENDER (Objects.cpp:1370)
+	XP: 44, // :266 — experience points (XPGT/XPLT read GetStat, Triggers.cpp:2115/2129)
+	LEVEL2: 68, // :290 — second class (multiclass / dualclass)
+	LEVEL3: 69, // :292 — third class (multiclass only)
+	ENCUMBRANCE: 71, // :295 — CheckStat refuses it outright (Triggers.cpp:2172)
+	ALIGNMENT: 217, // :516 — ALIGNMENT.IDS; Alignment() masks two 4-bit bands (Objects.cpp:1204–1220)
+	RACE: 231, // :532 — RACE.IDS (Race() trigger)
+	GENERAL: 233, // :534 — GENERAL.IDS (General() trigger)
 	MOVEMENTRATE: 251, // :557
 });
 

@@ -733,13 +733,17 @@ async function startSim(enterVia) {
 	// sim/entrance.js): the destination ARE entrance named by the travel
 	// region, else direction flags, else a logged fall-through. Dropdown /
 	// initial loads have no source-side record at all (worldmap travel not
-	// ported): deviation — we emulate ADIRF.CENTER (a GemRB extension,
-	// Map.h:109) instead of GemRB's "invalid direction" far corner, and
-	// never the old random-center spawnPixel, which was our invention —
-	// the user-reported "PC in the middle of the map" bug.
+	// ported): deviation — a first-boot area has no GAM restore point and no
+	// source-side travel record, so we use the area's own first ARE entrance
+	// (authored arrival point, e.g. the AR0602 bridge end) with its facing,
+	// and only fall back to ADIRF.CENTER (a GemRB extension, Map.h:109) when
+	// the ARE has no entrances at all. The old center-of-map spawn was our
+	// invention — the user-reported "PC in the middle of the map" bug.
+	const bootEntrance = enterVia ? null : (map.entrances[0] ?? null);
 	const placement = resolveEntrancePlacement(map, {
 		entranceName: enterVia ?? "",
-		direction: enterVia ? 0 : ADIRF.CENTER,
+		entrance: bootEntrance,
+		direction: enterVia || bootEntrance ? 0 : ADIRF.CENTER,
 		widthPx: grid.width * SEARCHMAP_TILE_WIDTH,
 		heightPx: grid.height * SEARCHMAP_TILE_HEIGHT,
 		log: (level, msg, ...args) =>
@@ -755,10 +759,17 @@ async function startSim(enterVia) {
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
-	// GemRB Map::UpdateOnMove lets only in-viewport actors run their
-	// scripts (the rMode partition at Map.cpp:424); the viewer's stand-in
-	// is screen containment with a 128 px margin, so actors a hair off the
-	// edge keep ticking and the party never sees stutter at the boundary.
+	// Off-screen scripts: the real mechanism is Map::SetPriority
+	// (Map.cpp:2395–2430) + Actor::HibernateIfAble (Actor.cpp:8360–8387) —
+	// an idle actor hibernates to Priority::Display and runs NO scripts
+	// until something wakes it; non-hibernating off-screen actors still get
+	// every-3-tick full passes (ForceScriptCheck, Actor.cpp:8389–8397) and
+	// on-screen+explored ones every tick (Scriptable.cpp:224–238), with the
+	// 16-tick stagger (Scriptable.cpp:189, ported in scriptable.js) spreading
+	// the cost. The full hibernate state machine is not ported; the viewer's
+	// stand-in is screen containment with a 128 px margin, so actors a hair
+	// off the edge keep ticking and the party never sees stutter at the
+	// boundary.
 	map.runModeFor = (a) => {
 		if (a.isPC) return "run"; // the player always ticks
 		const sx = a.pos.x * camera.scale + camera.tx;
@@ -839,6 +850,27 @@ async function startSim(enterVia) {
 		face: 0,
 		paused: false,
 	};
+	// Scripted conversations take over the screen exactly as BG2 does:
+	// DialogHandler::InitDialog (DialogHandler.cpp:48–127) opens the dialog
+	// UI for ANY conversation — however it started — and sets DF_IN_DIALOG.
+	// Our panel was only opened by startTalk(); an actor-script
+	// StartDialogueNoSet (e.g. AR0602's bridge skit once its See/Range guards
+	// are satisfied) set game.activeDialog while the panel stayed closed —
+	// and the engine's DF_FREEZE_SCRIPTS hold (game.js:524) left the player
+	// movement-locked with nothing to click: the reported boot bug. Mirror
+	// the law: any transition of game.activeDialog re-renders the panel, so
+	// a scripted conversation surfaces with its speaker, text, and options.
+	let activeDialogMirror = g.activeDialog;
+	Object.defineProperty(g, "activeDialog", {
+		configurable: true,
+		enumerable: true,
+		get: () => activeDialogMirror,
+		set: (next) => {
+			if (next === activeDialogMirror) return;
+			activeDialogMirror = next;
+			void renderDialog(); // opens on start, closes on end (renderDialog re-reads)
+		},
+	});
 	bindTradeUi(); // equip + trade handlers bound after sim exists (idempotent per area)
 	// Combat facts → the game log (⚔ tab). The sim only emits model events
 	// (packages/sim/src/combat.js seam); the host phrases and paints them.

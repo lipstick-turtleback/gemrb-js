@@ -41,9 +41,17 @@ test("resolveObject maps OBJECT.ids selectors incl. group fallbacks", () => {
 	npc2.x = 10;
 	npc3.x = 30;
 
-	// LeaderOf(GroupOf(Myself)) with the implicit Myself parameter.
-	assert.equal(game.resolveObject(obj(2), npc1), npc1); // npc1 leads the NPC group
-	assert.equal(game.resolveObject(obj(2), pc), pc); // pc leads the party
+	// LeaderOf is NOT the group leader: GemRB resolves it as the subject's
+	// objects.LastFollowed globalId in the subject's area (Objects.cpp:
+	// 408–421, "gemrb extension" Scriptable.h:223). Unset ⇒ Nothing, even
+	// for a group member — this is why NPC↔NPC greeting blocks gated by
+	// See/Detect(LeaderOf(…)) never fire in GemRB.
+	assert.equal(game.resolveObject(obj(2), npc1), null, "npc1 follows nobody");
+	assert.equal(game.resolveObject(obj(2), pc), null, "the protagonist follows nobody");
+	// Follow-action scripts write LastFollowed (Actions.cpp:7156; Actor::
+	// SetLeader Actor.cpp:8156 — MoveToObjectFollow :1520).
+	npc1.lastFollowed = npc2.globalId;
+	assert.equal(game.resolveObject(obj(2), npc1), npc2);
 	// GroupOf(...): single-object actions get a representative member.
 	assert.equal(game.resolveObject(obj(3), npc3), npc1);
 	// WeakestOf/MostDamagedOf rank by HP, which CRE stats do not provide

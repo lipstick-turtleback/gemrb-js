@@ -64,6 +64,13 @@ export class Game extends Scriptable {
 		/** nothing sets this yet (no cutscene scripting ported); read by the
 		 * banter gate (Game.cpp:2503). */
 		this.cutSceneMode = false;
+		/** The one open DialogSession (sim mirror of GemRB's single active
+		 * conversation — DialogHandler::DialogChoose + the interface's
+		 * dialog proxy; GemRB::InDialogue / DF_IN_DIALOG while set), or
+		 * null when none is open. beginConversation refuses a second one
+		 * (GSUtils.cpp:1245 "already in dialog"), DialogSession.end() and
+		 * ChangeMap clear it. */
+		this.activeDialog = null;
 		this.lastHour = 0;
 		/**
 		 * GemRB Interface::FeedbackLevel (Interface.h:697) — engine default
@@ -262,8 +269,27 @@ export class Game extends Scriptable {
 				return null;
 			case 1: // Myself
 				return owner;
-			case 2: // LeaderOf(GroupOf(…)): the group's first member.
-				return this.#groupLeader(subjectOf());
+			case 2: {
+				// LeaderOf is NOT the party/group leader: GemRB resolves it
+				// as the subject's `objects.LastFollowed` globalId looked up
+				// in the subject's current area (Objects.cpp:408–421), a
+				// "gemrb extension" (Scriptable.h:223) written only by the
+				// follow-action family — Follow / RunFollow / ProtectObject /
+				// FollowObjectFormation (Actions.cpp:7156/7178/7215/7249) and
+				// MoveToObjectFollow via Actor::SetLeader (Actor.cpp:8156).
+				// Game::JoinParty never sets it, so for every plain town NPC
+				// (and for the party) LeaderOf resolves to Nothing and the
+				// EE greeting triggers gated by See/Detect(LeaderOf(…))
+				// evaluate false — exactly why real GemRB never runs the
+				// AR0602 NPC↔NPC greeting chatter (empty chains return
+				// nullptr, Matching.cpp:348–360 → SeeCore/DetectCore "null ⇒
+				// 0"). Our previous group-leader fallback was the deviation
+				// that fabricated the phantom boot dialog.
+				const subject = subjectOf();
+				if (!subject?.lastFollowed) return null;
+				const area = subject.map ?? this.#mapOfActor(subject);
+				return area?.actors.find((a) => a.globalId === subject.lastFollowed) ?? null;
+			}
 			case 3: // GroupOf(…): single-object actions take a group member.
 				return this.#groupOf(subjectOf())[0] ?? null;
 			case 4: // WeakestOf
@@ -352,8 +378,8 @@ export class Game extends Scriptable {
 	/**
 	 * GemRB groups actors by allegiance (Actor::GetGroupID); allegiance is
 	 * not parsed yet, so locally: the party is its own group, everyone
-	 * else on the same map shares one (area scripts like the AR0601 brawl
-	 * reference their group leader).
+	 * else on the same map shares one (serves the GroupOf operand and
+	 * the HP-ranking family — see #groupLeader).
 	 */
 	#groupOf(subject) {
 		if (!subject) return [];
@@ -373,6 +399,13 @@ export class Game extends Scriptable {
 			.sort((a, b) => a.globalId - b.globalId);
 	}
 
+	/**
+	 * Fallback leader for the WeakestOf/StrongestOf/MostDamagedOf/
+	 * LeastDamagedOf family (case 4–7), which ranks by HP the sim does
+	 * not model. NOTE: upstream GroupOf keys on IE_SPECIFIC equality
+	 * within the sender's area (Objects.cpp:265–284), not allegiance;
+	 * LeaderOf never uses this (its law is objects.LastFollowed, case 2).
+	 */
 	#groupLeader(subject) {
 		return this.#groupOf(subject)[0] ?? null;
 	}

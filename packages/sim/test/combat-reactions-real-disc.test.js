@@ -1,6 +1,13 @@
 // The AR0601 brawl reaction chain end to end on the real BG2 demo disc:
-// AttackOneRound against a scripted brawler, its AttackedBy(LeaderOf…)
-// condition now evaluates true, and the world keeps ticking.
+// AttackOneRound against a scripted brawler, then walk its AttackedBy
+// group-selector blocks. Law (Objects.cpp:408–421): LeaderOf resolves the
+// subject's objects.LastFollowed ("gemrb extension", Scriptable.h:223;
+// set only by follow-action scripts, never by JoinParty), so on these
+// plain town NPCs the LeaderOf chain returns empty (Matching.cpp:75-81
+// empty-chain → nullptr) and AttackedBy(LeaderOf(…)) evaluates FALSE in
+// real GemRB — our old "group leader" fallback was the deviation that
+// made it fire. Group-selector variants (GroupOf/WeakestOf/…) keep
+// resolving to the group leader (documented group approximation).
 // Skipped unless GRB_TEST_DATA=1.
 //
 //   GRB_TEST_DATA=1 npm test
@@ -63,9 +70,10 @@ test("AR0601: attacking the group leader satisfies its AttackedBy blocks", { ski
 	assert.ok(victim.attackers?.has(leader));
 
 	// Walk the victim's compiled scripts for AttackedBy blocks whose object
-	// operand names a group selector (LeaderOf/GroupOf/WeakestOf/…) — all
-	// of them resolve to the group leader on this disc, so after the attack
-	// one of them must evaluate true.
+	// operand names a group selector (LeaderOf/GroupOf/WeakestOf/…). Each
+	// is checked against its own expectation below — LeaderOf is dead on
+	// unfollowed NPCs, the group approximations resolve to the group leader
+	// (the actor the attack above recorded).
 	const found = [];
 	for (const script of victim.scripts) {
 		if (!script) continue;
@@ -81,11 +89,22 @@ test("AR0601: attacking the group leader satisfies its AttackedBy blocks", { ski
 		}
 	}
 	assert.ok(found.length > 0, "no AttackedBy(group selector) trigger on this actor?");
-	assert.equal(
-		evaluateTrigger(found[0], victim, game),
-		1,
-		`AttackedBy(object=${found[0].object.fields[0]}) must fire after the recorded attack`,
-	);
+	for (const trigger of found) {
+		const fired = evaluateTrigger(trigger, victim, game);
+		if (trigger.object?.fields?.[0] === 2) {
+			assert.equal(
+				fired,
+				0,
+				"AttackedBy(LeaderOf…) stays dead: LastFollowed unset (Objects.cpp:416)",
+			);
+		} else {
+			assert.equal(
+				fired,
+				1,
+				`AttackedBy(object=${trigger.object.fields[0]}) must fire after the recorded attack`,
+			);
+		}
+	}
 
 	// And the whole brawl keeps running: 64 more ticks, no exceptions.
 	game.advanceTicks(64);

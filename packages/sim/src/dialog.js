@@ -588,26 +588,23 @@ export async function openDialog({ game, speaker, target, dialogRef = "", initia
 }
 
 /**
- * Register the dialog-only opcodes. These names exist nowhere in ACTION.ids
- * (verified: no "EndDialogue"/"Dialogue" string in GemRB's C++ either — they
- * are GemRB GUIScript-side names), so they dispatch through the executor's
- * name fallback (scriptable.js processActions).
+ * Register the dialog-only opcodes. EndDialogue has no ACTION.ids entry
+ * (BG2 disc census over ACTION.ids: 8 Dialogue, 150 StartStore, 198
+ * StartDialogueNoSet, 265 DialogueForceInterrupt, 267
+ * StartDialogueNoSetInterrupt — no EndDialogue) and no GemRB C++ handler,
+ * so it dispatches through the executor's name fallback (scriptable.js
+ * processActions).
+ *
+ * ROUND-59 FIX: this function used to (re-)register naive handlers for
+ * dialogue/startdialogue/startdialoguenoset "last", silently overriding
+ * the BD-law bindings in script-actions.js (beginConversation →
+ * DialogHandler-side semantics, target-busy refusal, talkCount). Since
+ * the disc scripts use those ids constantly, every greeting skipped the
+ * approach/talkCount/no-interrupt law. They are ported there and are not
+ * touched here anymore.
  * @param {object} registry buildScriptRegistry result
  */
 export function registerDialogActions(registry) {
-	const start = ({ action, owner, world }) => {
-		// Dialogue()/StartDialogue(o:object): talk to the action's object
-		// using its own CRE dialog field; the first party member is the
-		// speaker (GemRB: the dialogue is started from the party side).
-		const ref = action.objects?.find((o) => o !== null && o !== undefined);
-		const target = world.resolveObject?.(ref ?? { fields: [1] }, owner) ?? owner;
-		const speaker = world.party?.[0] ?? null;
-		openDialog({ game: world, speaker, target, dialogRef: action.str0 ?? "" }).catch(() => {});
-		return "done";
-	};
-	for (const name of ["dialogue", "startdialogue", "startdialoguenoset"]) {
-		registry.actionsByName.set(name, start);
-	}
 	registry.actionsByName.set("enddialogue", ({ world }) => {
 		world.activeDialog?.end();
 		return "done";

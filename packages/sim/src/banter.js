@@ -288,24 +288,38 @@ export async function beginBanter(game, senderIn, targetIn) {
 }
 
 /**
- * Game::BeginDialog — the scripted conversation behind the Dialogue (8) and
- * StartDialogueNoSet (198) script actions (GSUtils.cpp:1109–1357). It shares
+ * Game::BeginDialog — the scripted conversation behind the Dialogue (8,
+ * BD_SOURCE|BD_TALKCOUNT|BD_CHECKDIST, Actions.cpp:2045) and
+ * StartDialogueNoSet (198, BD_TALKCOUNT|BD_SOURCE — no BD_INTERRUPT,
+ * Actions.cpp:2317) script actions (GSUtils.cpp:1109–1357). It shares
  * beginBanter's simplifications (no red strings, no GUI dialogset load, the
- * open lands inline instead of through the sender's action queue), but
- * unlike banter the dialog resource comes from the **speaker's** CRE
- * dialogResRef (BD_SOURCE → Actor::GetDialog(GD_NORMAL), Actor.cpp:6487–6502
- * — GD_NORMAL = 0 skips the busy branch, so no "not while I'm doing
- * something" abort here), and it is a *blocking* action: out of conversing
- * range with BD_CHECKDIST set, the speaker walks and the action holds.
+ * open lands inline instead of through the sender's action queue). Two
+ * roles the C++ pins down precisely (round-59 dig, this function had both
+ * inverted):
+ *
+ * • The dialog **file** comes from the pre-swap **Sender** (BD_SOURCE,
+ *   GSUtils.cpp:1232–1238: `speaker ? speaker->GetDialog(swap ? GD_NORMAL :
+ *   GD_FEEDBACK)`, `speaker` = Scriptable::As<Actor>(scr), scr = Sender at
+ *   :1109–1122 since neither action sets BD_OWN). GD_FEEDBACK (the busy
+ *   "feedback dialog" variant) is unmodelled — BG2 CREs carry one dialog
+ *   field, so both land on the CRE dialogResRef (Actor.cpp:6487–6502).
+ * • The swap (GSUtils.cpp:1162–1166) only decides who the UI treats as
+ *   speaker: `target == protagonist` (GetPC(0,false)) or
+ *   `speaker != protagonist && target->InParty` — an NPC greeting the PC
+ *   becomes "PC speaks, NPC's file plays".
+ * • BD_TALKCOUNT does not increment anyone at begin time
+ *   (GSUtils.cpp:1346–1349 just ORs DF_TALKCOUNT); the real TalkCount++
+ *   fires in DialogChooseInitial (DialogHandler.cpp:233–241) on the
+ *   **InitDialog target**, which is the post-swap tar — i.e. the NPC whose
+ *   file is playing, not the PC-facing speaker.
  *
  * @param {object} opts
  * @param {boolean} opts.checkDist BD_CHECKDIST — approach to
  * MAX_OPERATING_DISTANCE (40 px, GSUtils.cpp:1183) + IE_DIALOGRANGE
- * (unset = 0 on BG2) before opening.
- * @param {boolean} opts.talkCount BD_TALKCOUNT — the opened dialog counts
- * itself on the owning actor: TalkCount++ (DialogChooseInitial,
- * DialogHandler.cpp:229–240; the dialog owner is the speaker whose
- * dialogResRef is playing).
+ * (unset = 0 on BG2) before opening; the *Sender* walks toward the object
+ * operand (MoveNearerTo(Sender, target, …)).
+ * @param {boolean} opts.talkCount BD_TALKCOUNT — increment the conversation
+ * partner (post-swap target) once the dialog opens.
  * @returns {"done"|undefined} script-action verdict — undefined holds the
  * action while approaching, "done" releases it.
  */
@@ -315,47 +329,60 @@ export function beginConversation(
 	targetIn,
 	{ checkDist = false, talkCount = false } = {},
 ) {
-	let speaker = speakerIn;
-	let target = targetIn;
-	// Conversations read from the party's side — GSUtils.cpp:1157–1166:
-	// when the *target* operand is the protagonist, swap who speaks.
+	// Pre-swap names follow the C++ exactly: scr = Sender (no BD_OWN on
+	// either action, GSUtils.cpp:1109–1122), tar = the object operand.
+	const sender = speakerIn;
+	const listener = targetIn;
 	const protagonist = game.party?.[0];
-	if (target === protagonist) {
-		[speaker, target] = [target, speaker];
-	}
+	const swap = listener === protagonist || (sender !== protagonist && !!listener?.isPC);
+	// GSUtils.cpp:1162–1166 — the UI reads the conversation from the
+	// party's side; the dialog *file* (below) stays the Sender's.
+	const [speaker, target] = swap ? [listener, sender] : [sender, listener];
 	if (game.activeDialog) {
-		// one dialog at a time (GSUtils.cpp:1210–1216: error + release)
+		// one dialog at a time (GSUtils.cpp:1205–1216: error + release;
+		// these two flags carry no BD_INTERRUPT, so no forced end)
 		return "done";
 	}
-	if (checkDist && target !== speaker) {
+	if (checkDist && listener !== sender) {
 		const range = 40; // MAX_OPERATING_DISTANCE + IE_DIALOGRANGE (0, BG2)
-		if (personalDistancePx(speaker, target) > range) {
-			// MoveNearerTo(target, 40, MNT::FinalDistance) — GSUtils.cpp:1183
-			speaker.movable?.walkTo({ x: target.x, y: target.y }, range);
+		if (personalDistancePx(sender, listener) > range) {
+			// MoveNearerTo(Sender, target, 40, MNT::FinalDistance) — GSUtils.cpp:1183
+			sender.movable?.walkTo({ x: listener.x, y: listener.y }, range);
 			return undefined; // hold; re-checked next pass
 		}
 	}
-	// Target busy (GSUtils.cpp:1273–1300): an uninterruptible target with a
-	// queued (but not current) action refuses — "Target is busy".
+	// Busy check 1 (GSUtils.cpp:1264–1271, pre-swap names): a listener with
+	// IF_NOINT that has a queued-but-not-current action refuses.
 	if (
-		((target.internalFlags ?? 0) & IF_NOINT) !== 0 &&
-		!target.currentAction &&
-		target.actionQueue?.length
+		sender !== listener &&
+		((listener.internalFlags ?? 0) & IF_NOINT) !== 0 &&
+		!listener.currentAction &&
+		listener.actionQueue?.length
 	) {
 		return "done";
 	}
+	// Busy check 2 (GSUtils.cpp:1292–1297): without a swap and without
+	// BD_INTERRUPT, any current-or-queued action on the operand refuses;
+	// a swap skips it entirely (upstream comment: a swapped speaker must
+	// not be blocked).
+	if (!swap && (listener.currentAction || listener.actionQueue?.length)) {
+		return "done";
+	}
 	game.cutSceneMode = false; // GSUtils.cpp:1220 — a dialog ends cutscenes
-	const dialogRef = (speaker.dialogResRef ?? "").trim();
+	const dialogRef = (sender.dialogResRef ?? "").trim();
 	if (!dialogRef) {
-		// Actor::GetDialog(GD_NORMAL) empty (Actor.cpp:6487) → release.
+		// Actor::GetDialog(GD_NORMAL/GD_FEEDBACK) empty (Actor.cpp:6487)
+		// → release; GD_FEEDBACK ≈ dialogResRef (deviation, see doc).
 		// IE_EA >= EA_EVILCUTOFF also returns empty (Actor.cpp:6494) —
 		// unmodelled, no alignment read in the sim.
 		return "done";
 	}
-	if (talkCount) {
-		speaker.talkCount = (speaker.talkCount ?? 0) + 1;
-	}
-	void openDialog({ game, speaker, target, dialogRef });
+	void openDialog({ game, speaker, target, dialogRef }).then((session) => {
+		// BD_TALKCOUNT lands on the InitDialog *target* — the NPC whose
+		// file plays (DialogChooseInitial, DialogHandler.cpp:233–241),
+		// once the initial state was found (session truthy).
+		if (talkCount && session) target.talkCount = (target.talkCount ?? 0) + 1;
+	});
 	return "done";
 }
 

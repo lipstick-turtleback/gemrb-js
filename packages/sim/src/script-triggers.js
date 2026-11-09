@@ -54,13 +54,47 @@ export function registerCoreTriggers(registry) {
 		({ trigger, owner, world }) =>
 			!!world.resolveObject(trigger.object ?? trigger.str0, owner)?.dead,
 	);
-	registerTrigger(registry, "See", ({ trigger, owner, world }) => {
-		// GemRB GetTriggerObject defaults the object to the script owner;
-		// without it EE-layout selectors (Myself-subject at fields[7])
-		// resolve to nothing and See(NearestEnemyOf) never sees anyone.
-		const target = world.resolveObject(trigger.object, owner);
-		return !!target && (owner.canSee ? owner.canSee(target, world) : true);
-	});
+	// See / Detect law (this replaced a stub that returned true for ANY
+	// resolved object — which let actors open NPC↔NPC conversations across
+	// the whole map, e.g. the AR0602 bridge skit firing while the PC was
+	// 1100+ px away).
+	//
+	// GameScript::See Triggers.cpp:2381 = SeeCore(Sender, params, 4);
+	// GameScript::Detect Triggers.cpp:2387-2391 = SeeCore(Sender, params, 2).
+	// SeeCore GSUtils.cpp:604-641: resolve the object under the visibility
+	// flags (null ⇒ 0); GA_NO_DEAD is added when int0 is zero — the only
+	// flag we can honour: hidden/invisible (GA_NO_HIDDEN/GA_DETECT) and
+	// unscheduled (GA_NO_UNSCHEDULED) actors are not modelled in the sim.
+	// CanSee GSUtils.cpp:560-599: actor target must pass ValidTarget (same
+	// dead filter), both must be on the same non-null map, and the target
+	// must be within the sender's visual range. GetVisualRange
+	// Scriptable.cpp:1644-1652: Modified[IE_VISUALRANGE] in FEET for actors
+	// (CRE import seeds 28 — CREImporter.cpp:827 ← VOODOO_VISUAL_RANGE,
+	// ARE boot mirrors it, see area-boot.js), else
+	// VOODOO_VISUAL_RANGE = 28 (Scriptable.cpp:34). WithinRange Core.cpp:
+	// 201-204 compares to Feet2Pixels (Core.cpp:175-181), whose sin²/cos²
+	// ellipse (16 px/foot horizontal, 12 vertical — the BG2 isometric 2:1.5
+	// grid) is exactly `(dx/16)² + (dy/12)² ≤ feet²`.
+	// DEV (documented): the final map->IsVisibleLOS limb is skipped — the
+	// sim has no per-map visibility/LOS bitmap yet, so "seen" is
+	// range-only. LastSeen/LastMarked/LastTrigger bookkeeping
+	// (GSUtils.cpp:626-638) is skipped — no objects bag on Scriptable yet.
+	const seeCore = ({ trigger, owner, world, detect }) => {
+		const target = world.resolveObject?.(trigger.object ?? null, owner) ?? null;
+		if (!target) return 0;
+		if (!trigger.int0 && target.dead) return 0; // GA_NO_DEAD
+		if (!target.map || target.map !== owner.map) return 0;
+		// detect is folded into `void detect` — GA_DETECT only skips the
+		// hidden/invisible filter, which the sim does not model, so the
+		// numeric result is identical to See for both triggers.
+		void detect;
+		const feet = owner.stats?.getStat?.(STAT.VISUALRANGE) ?? 28;
+		const dx = (target.x ?? 0) - (owner.x ?? 0);
+		const dy = (target.y ?? 0) - (owner.y ?? 0);
+		return (dx * dx) / 256 + (dy * dy) / 144 <= feet * feet ? 1 : 0;
+	};
+	registerTrigger(registry, "See", (ctx) => seeCore({ ...ctx, detect: false }));
+	registerTrigger(registry, "Detect", (ctx) => seeCore({ ...ctx, detect: true }));
 	registerTrigger(registry, "Allegiance", ({ trigger, owner, world }) => {
 		const target = world.resolveObject(trigger.object, owner) ?? owner;
 		return target.allegiance === trigger.int0;
@@ -70,11 +104,15 @@ export function registerCoreTriggers(registry) {
 		"RealTime",
 		({ trigger, owner }) => (owner.realtime ?? 0) >= trigger.int0,
 	);
-	registerTrigger(
-		registry,
-		"InParty",
-		({ trigger, world }) => !!world.party?.has?.(trigger.object?.name ?? trigger.str0),
-	);
+	// InParty(O:OBJECT*) (Triggers.cpp:3190-3200): true iff the resolved
+	// actor is one of the party members (`for (i...) if (partymember == actor)`).
+	// Round-59 fix: the old body called `.has()` on world.party — an Array —
+	// so it silently evaluated false forever. Empty selector falls back to
+	// the sender like every other GetScriptableFromObject trigger.
+	registerTrigger(registry, "InParty", ({ trigger, owner, world }) => {
+		const who = resolveTarget({ trigger, owner, world });
+		return who && world.party?.some((p) => p === who) ? 1 : 0;
+	});
 	// Triggers.cpp OnCreation(): true only the very first time this
 	// trigger instance evaluates for this scriptable (TRG_ONCE). Compiled
 	// scripts are shared between actors, so the once-flags live per owner.
@@ -117,16 +155,33 @@ export function registerCoreTriggers(registry) {
 	registerTrigger(registry, "ActionListEmpty", ({ owner }) =>
 		owner.actionQueue.length === 0 && !owner.currentAction ? 1 : 0,
 	);
-	// Combat-event predicates: GemRB records "who did what to whom" on the
-	// actor when the event happens (Actor.cpp OnAttackedBy etc.); until
-	// combat exists these fields simply stay unset and the trigger is false.
-	// Triggers.cpp Range(O,R): GemRB uses Manhattan PosDistance, and the
-	// IDS units are feet — 10 px/foot in BG2 world coordinates.
+	// Triggers.cpp Range(O,R) :1535-1581 (this replaced a stub that used
+	// Manhattan distance in "feet × 10" — both the metric and the units
+	// were wrong; the AR0602 greetings rely on the exact number):
+	// null object ⇒ 0; different (or missing) area ⇒ 0. The distance is
+	// Euclidean squared in RAW MAP UNITS — sender SMPos (actors; :1552)
+	// vs `target->Pos` — compared as DiffCore(dist², (int0+1)², int1)
+	// (:1574-1577): int0 is in px already, NOT feet, and the DiffMode
+	// enum starts LESS_OR_EQUALS=0 (ie_types.h:213-222), so the common
+	// Range(x) with int1=0 is dist ≤ x+1. No self-exclusion:
+	// Range(Myself) is 0 ≤ (int0+1)² = true. LastTrigger/LastMarked
+	// bookkeeping (:1578-1580) skipped — no objects bag yet.
+	const diffModes = [
+		(a, b) => a <= b, // DiffMode LESS_OR_EQUALS = 0
+		(a, b) => a === b, // EQUALS = 1
+		(a, b) => a < b, // LESS_THAN = 2
+		(a, b) => a > b, // GREATER_THAN = 3
+		(a, b) => a >= b, // GREATER_OR_EQUALS = 4
+		(a, b) => a !== b, // NOT_EQUALS = 5
+	];
 	registerTrigger(registry, "Range", ({ trigger, owner, world }) => {
 		const target = world.resolveObject?.(trigger.object ?? null, owner);
-		if (!target || target === owner) return 0;
-		const dist = Math.abs(target.x - owner.x) + Math.abs(target.y - owner.y);
-		return dist <= trigger.int0 * 10 ? 1 : 0;
+		if (!target) return 0;
+		if (!target.map || target.map !== owner.map) return 0;
+		const dx = (target.x ?? 0) - (owner.x ?? 0);
+		const dy = (target.y ?? 0) - (owner.y ?? 0);
+		const cmp = diffModes[trigger.int1] ?? diffModes[0];
+		return cmp(dx * dx + dy * dy, (trigger.int0 + 1) * (trigger.int0 + 1)) ? 1 : 0;
 	});
 	// Triggers.cpp Class(O,I): CRE header class byte vs IDS value.
 	registerTrigger(registry, "Class", ({ trigger, owner, world }) => {
@@ -345,5 +400,170 @@ export function registerCoreTriggers(registry) {
 	registerTrigger(registry, "Exists", ({ trigger, owner, world }) =>
 		resolveTarget({ trigger, owner, world }) ? 1 : 0,
 	);
+
+	// --- Round 59: stat / identity / party / clock batch ---------------------
+	// The sim's object search only ever names actors, and area-boot actors
+	// carry a StatTable, so the `?.stats` guard below stands in for
+	// upstream's `Scriptable::As<Actor>` null guard ("non-Actor → 0").
+
+	// CheckStat / CheckStatGT / CheckStatLT (Triggers.cpp:2159/2200/2242).
+	// Operand law, the family's unusual part: the *stat id* is int1 and the
+	// *compare value* is int0 (GemRB's ids prototypes read
+	// `CheckStat(O:OBJECT*,I:STAT*,I:VALUE*)`, but the binary layout puts
+	// STAT first after the object and the text dump prints int0 before int1 —
+	// verified against Triggers.cpp bodies: every one reads
+	// parameters->int1Parameter for the stat and int0Parameter for the value).
+	// GT/LT compare **signed** (plain `int` C++); IE_ENCUMBRANCE (71) is
+	// special-cased to fail ("encumbrance handled by a dedicated action",
+	// Triggers.cpp:2170-2173 comment) — kept verbatim.
+	for (const [name, cmp] of [
+		["CheckStat", (a, b) => a === b],
+		["CheckStatGT", (a, b) => a > b],
+		["CheckStatLT", (a, b) => a < b],
+	]) {
+		registerTrigger(registry, name, ({ trigger, owner, world }) => {
+			const target = resolveTarget({ trigger, owner, world });
+			if (!target?.stats) return 0;
+			if (trigger.int1 === STAT.ENCUMBRANCE) return 0; // Triggers.cpp:2171 quirk
+			return cmp(target.stats.getStat(trigger.int1) | 0, trigger.int0 | 0) ? 1 : 0;
+		});
+	}
+	// XPGT / XPLT (Triggers.cpp:2115/2129): IE_XP against int0 with C's
+	// `(ieDword)` cast on the operand — **unsigned** compare both ways.
+	for (const [name, cmp] of [
+		["XPGT", (a, b) => a >>> 0 > b >>> 0],
+		["XPLT", (a, b) => a >>> 0 < b >>> 0],
+	]) {
+		registerTrigger(registry, name, ({ trigger, owner, world }) => {
+			const target = resolveTarget({ trigger, owner, world });
+			if (!target?.stats) return 0;
+			return cmp(target.stats.getStat(STAT.XP), trigger.int0 >>> 0) ? 1 : 0;
+		});
+	}
+	// LevelGT (Triggers.cpp:2723): GetXPLevel(true) > (unsigned)int0.
+	// GetXPLevel (Actor.cpp:5162-5190) averages the *positive* entries of
+	// IE_LEVEL/IE_LEVEL2/IE_LEVEL3 and rounds half-up. DEVIATION: upstream
+	// counts the multiclass slots via a bitmask in IE_CLASS (multiclass-only
+	// games); counting positive slots instead is identical for BG2 (all
+	// single- and dual-class) — the sim has no IE_CLASS→slot map.
+	registerTrigger(registry, "LevelGT", ({ trigger, owner, world }) => {
+		const target = resolveTarget({ trigger, owner, world });
+		if (!target?.stats) return 0;
+		const levels = [STAT.LEVEL, STAT.LEVEL2, STAT.LEVEL3]
+			.map((id) => target.stats.getStat(id))
+			.filter((l) => l > 0);
+		const xpLevel =
+			levels.length === 0 ? 0 : Math.floor(levels.reduce((a, b) => a + b, 0) / levels.length + 0.5);
+		return xpLevel > trigger.int0 >>> 0 ? 1 : 0;
+	});
+	// Identity triggers — all resolve the object operand (empty → sender),
+	// all return 0 for non-actors:
+	// Gender → IE_SEX (ie_stats.h:256), Race → IE_RACE (231), General →
+	// IE_GENERAL (233): plain `GetStat(x) == int0Parameter` equality.
+	for (const [name, statId] of [
+		["Gender", STAT.SEX], // Objects.cpp:1370 ID_Sex equality
+		["Race", STAT.RACE], // Objects.cpp:1346 ID_Race equality
+		["General", STAT.GENERAL], // Objects.cpp:1376 ID_General equality
+	]) {
+		registerTrigger(registry, name, ({ trigger, owner, world }) => {
+			const target = resolveTarget({ trigger, owner, world });
+			if (!target?.stats) return 0;
+			return target.stats.getStat(statId) === trigger.int0 ? 1 : 0;
+		});
+	}
+	// Alignment (Triggers.cpp:141-153 → ID_Alignment, Objects.cpp:1204-1220):
+	// the 16×16 alignment grid is matched as two independent nibbles —
+	// `a = param & 0x0f` against `value & 0x0f`, then `a = param & 0xf0`
+	// against `value & 0xf0` — and a zero nibble in the operand is a
+	// wildcard. So Alignment(0) matches everything.
+	registerTrigger(registry, "Alignment", ({ trigger, owner, world }) => {
+		const target = resolveTarget({ trigger, owner, world });
+		if (!target?.stats) return 0;
+		const value = target.stats.getStat(STAT.ALIGNMENT);
+		const lo = trigger.int0 & 0x0f;
+		if (lo !== 0 && lo !== (value & 0x0f)) return 0;
+		const hi = trigger.int0 & 0xf0;
+		if (hi !== 0 && hi !== (value & 0xf0)) return 0;
+		return 1;
+	});
+	// Name(S:NAME*) = the "CalledByName" trigger (GameScript.cpp:299 →
+	// Triggers.cpp:3210-3221): exact string equality against the actor's
+	// *script name* (the CRE 0x280 field GemRB keeps as the Scriptable's
+	// identity). Upstream is case-**sensitive**; our bcs parser lower-cases
+	// str0 (bcs.js:252), so the comparison runs lower-case both ways —
+	// BG2 CRE script names are stored lower-case anyway. Non-actors → 0.
+	registerTrigger(registry, "Name", ({ trigger, owner, world }) => {
+		const target = resolveTarget({ trigger, owner, world });
+		if (!target?.stats || typeof target.scriptName !== "string") return 0;
+		return target.scriptName.toLowerCase() === trigger.str0 ? 1 : 0;
+	});
+	// InPartySlot (Triggers.cpp:336-348): true iff GetParty(int0) == actor;
+	// a slot index >= party size never matches (Array access returns
+	// undefined). This one tests the *sender* implicitly upstream (`actor`),
+	// and with an object operand the resolved actor.
+	registerTrigger(registry, "InPartySlot", ({ trigger, owner, world }) => {
+		const who = resolveTarget({ trigger, owner, world });
+		return who != null && world.party?.[trigger.int0] === who ? 1 : 0;
+	});
+	// NumInParty / GT / LT and NumInPartyAlive / GT / LT
+	// (Triggers.cpp:2982-3010, all against GetPartySize(Game.cpp:510-522):
+	// party size without the living filter, or with it (`!IsDead()`, which
+	// reads the STATE_DEAD bit — the sim's `actor.dead` flag). The compare
+	// casts the operand `(ieDword)` — unsigned both ways.
+	const partyCounts = ({ world }) => ({
+		total: world.party?.length ?? 0,
+		alive: (world.party ?? []).filter((p) => !p?.dead).length,
+	});
+	for (const [name, pick, cmp] of [
+		["NumInParty", (c) => c.total, (a, b) => a === b],
+		["NumInPartyGT", (c) => c.total, (a, b) => a >>> 0 > b >>> 0],
+		["NumInPartyLT", (c) => c.total, (a, b) => a >>> 0 < b >>> 0],
+		["NumInPartyAlive", (c) => c.alive, (a, b) => a === b],
+		["NumInPartyAliveGT", (c) => c.alive, (a, b) => a >>> 0 > b >>> 0],
+		["NumInPartyAliveLT", (c) => c.alive, (a, b) => a >>> 0 < b >>> 0],
+	]) {
+		registerTrigger(registry, name, ({ trigger, world }) =>
+			cmp(pick(partyCounts({ world })) >>> 0, trigger.int0 >>> 0) ? 1 : 0,
+		);
+	}
+	// --- Clock (Time) triggers ------------------------------------------------
+	// GameCore::Schedule law (globals.h:158 SCHEDULE_MASK(time) =
+	// 1 << GetHour(time - Time.hour_size/2), TimeStruct fields from
+	// Interface.h:100-115 / Interface.cpp:908-911: hour_sec=300,
+	// hour_size=hour_sec*tps=4500, day_sec=7200, day_size=day_sec*tps):
+	// a game "hour" is a 4500-tick window offset by half an hour (2250), so
+	// bit h-1 (Time(h), 1-based) covers ticks [4500(h-1)+2250, 4500h+2249].
+	// The `time - 2250` subtraction is ieDword arithmetic — keep the unsigned
+	// wrap via >>> 0. DEVIATION: the arithmetic is verbatim upstream's 15 tps
+	// encoding, but the sim's world.gameTime counter advances at 10 tps, so
+	// wall-clock day length is 1.5× upstream; per-tick behavior is identical.
+	const scheduleMask = (t) => {
+		const u = (t - 2250) >>> 0; // time - hour_size/2 (ieDword wrap)
+		const sec = Math.floor(u / 15) % 7200; // GetHour's (t/15) % day_sec
+		return 1 << Math.floor(sec / 300); // 1 << GetHour(t)
+	};
+	// Time(I:hour) (Triggers.cpp:3262-3270): hour out of 0..23 → never;
+	// hour 0 is the *end-of-day* alias for 24, hence `1 << (h-1)`.
+	registerTrigger(registry, "Time", ({ trigger, world }) => {
+		const h = trigger.int0;
+		if (h < 0 || h > 23) return 0;
+		const hour = h === 0 ? 24 : h;
+		return scheduleMask(world.gameTime ?? 0) & (1 << (hour - 1)) ? 1 : 0;
+	});
+	// TimeGT(I:hour) (Triggers.cpp:3272-3278): "from hour h onward" —
+	// valid h 0..22, mask of bits h..23; TimeLT (Triggers.cpp:3280-3288):
+	// "before hour h" — valid h 1..23, mask of bits 0..h−2 (the hours before
+	// h) | (1 << 23) — upstream ORs the end-of-day bit in unconditionally,
+	// so the degenerate TimeLT(1) only holds in the hour-24 window.
+	registerTrigger(registry, "TimeGT", ({ trigger, world }) => {
+		const h = trigger.int0;
+		if (h < 0 || h > 22) return 0;
+		return scheduleMask(world.gameTime ?? 0) & ((0xffffff << h) & 0x7fffff) ? 1 : 0;
+	});
+	registerTrigger(registry, "TimeLT", ({ trigger, world }) => {
+		const h = trigger.int0;
+		if (h < 1 || h > 23) return 0;
+		return scheduleMask(world.gameTime ?? 0) & ((0xffffff >>> (25 - h)) | (1 << 23)) ? 1 : 0;
+	});
 	return registry;
 }

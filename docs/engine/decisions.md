@@ -1753,3 +1753,72 @@ missing PST feature dictionaries) are reproduced only when BG2 data exercises
 them, and are called out in code comments. Decided at project start;
 reinforced whenever a spec was found to be wrong (e.g. the dialog
 auto-option ordering, fixed by measured dialog.test.js traces).
+
+## 2026-11-09 — rounds 59–63: the phantom boot dialog → the map activation law
+
+Symptom on the web host: at AR0602 boot the party couldn't move and no dialog
+panel was visible. Root cause: a fake always-true `See` + Manhattan-metric
+`Range` let an EE greeting block (`See(LeaderOf(Myself)) &&
+Range(LeaderOf(GroupOf(Myself)), 10)`, duergar chief ~90 ft away) fire
+`StartDialogueNoSet` NPC↔NPC; the null-resref dialog was dropped, but
+`DF_FREEZE_SCRIPTS` (Map.cpp:475) stayed engaged → movement lock. Three
+decisions came out of it, all written into the new
+`docs/engine/specs/area-boot-sequence.md`:
+
+1. **Map script activation is the `has_pcs` area gate, not a visibility
+   radius.** The user's "scripts shouldn't run where the player can't see"
+   intuition was checked against GemRB: area scripts run area-wide while any
+   party member is in the area (`InParty` scan + guard, Map.cpp:428–450);
+   dormant NPCs wake on-screen or every 3 ticks (`Map::SetPriority`
+   :2395–2430, `Actor::ForceScriptCheck` Actor.cpp:8390–8400); the near-PC
+   behavior scripts _want_ comes from their own `See/Detect/Range` guards.
+   We rejected adding a radius partition; we ported the gate + the guards.
+   Deviation recorded: no hibernate partition in the sim yet (`runModeFor`
+   always runs).
+2. **`LeaderOf` = `objects.LastFollowed`, full stop.** Writers are only the
+   follow/protect actions; `Game::JoinParty` never sets it, no GUIScript
+   does — unfollowed town NPCs resolve it to null, and the EE greeting blocks
+   gated on `See/Detect(LeaderOf(…))` never evaluate true upstream. Killed
+   our `resolveObject` case-2 "group leader" fallback (round 61) which had
+   resurrected the phantom dialog and inverted the banter.js swap law.
+   `AttackedBy(LeaderOf(GroupOf(Myself)))` likewise evaluates false through
+   the `DoObjectFiltering` null-chain (Matching.cpp:54–93/393–456).
+3. **Spawn = ARE entrance.** Fresh-boot PC placement moved from ad-hoc coords
+   to `map.entrances[0]` (deviation vs Start.py/enterVia state, noted), with
+   the `ENTRANCE_X_OFFSET_PX = 2×16` law (Map.cpp:323–326) kept.
+
+Also this batch: See/Detect/SeeCore/WithinRange/Range ported law-verbatim
+(ellipse `Feet2Pixels`, `(int0+1)²`, DiffMode int1, `IE_VISUALRANGE 147`
+seeded 28, LOS deviation); clock family `Time/TimeGT/TimeLT` + the
+`Schedule` mask law incl. the upstream `TimeLT(1)`=hour-24-only quirk
+(Triggers.cpp:3262–3288) pinned verbatim; `CheckStat` operand-slot law
+(int1=stat, int0=value, **signed**, ENCUMBRANCE refused :2171) and the
+unsigned XP family; `Alignment` two-nibble-band law (zero nibble =
+wildcard; the "group mask" reading was wrong); `InParty`/`InPartySlot`;
+`NoAction`/`ClearActions`/`ClearAllActions`/`AddJournalEntry`; host
+`game.activeDialog` mirror re-renders `#dlg` (any dialog the sim opens is
+surfaced — a dropped panel can no longer mean a silent freeze); and the
+`beginConversation` corrections — dialog file from the **Sender** even after
+the protagonist swap, `BD_TALKCOUNT` on the InitDialog **target**
+(DialogHandler.cpp:233–241) — plus the flags correction (`Dialogue` =
+BD_TALKCOUNT|BD_SOURCE|BD_CHECKDIST, `Actions.cpp:2045`, not "NIDSpecial1").
+Pin tests: `script-stats-identity.test.js` (13). Lesson pinned: id tables
+must be consulted with the **split name** (`bindTriggerIds` keys) — a
+full-symbol lookup silently becomes opcode 0 = no handler.
+
+Self-correction (same session, round 63): the first draft of this batch
+cited the VISUALRANGE _seed_ at `Scriptable.cpp:1644` — that is the
+GetVisualRange **read**; the seed lives in CRE import:
+`BaseStats[IE_VISUALRANGE] = Scriptable::VOODOO_VISUAL_RANGE` (= 28,
+`Scriptable.cpp:34`; `CREImporter.cpp:827`, "not stored anywhere" — the
+PST-only 34 override `Interface.cpp:1593–1595` never applies to BG2).
+The follow-on claim "IE_VISUALRANGE is never seeded ⇒ 0 on BG2, so every
+`Attack` closes to personal contact" was therefore wrong twice: the
+GetVisualRange cap is **spell** casting distance
+(`Spell::GetCastingDistance`, `Spell.cpp:333/353`), and `AttackCore`'s
+walk-or-swing limb uses the ITM weapon range, +10 for doors/containers
+(`GSUtils.cpp:1568–1571/1584`) — the sim's contact-walk stands only as
+its own "no ITM weapon-range read" deviation. The ARE seed of 28 is
+faithful, not a deviation; identity-column cites corrected to
+`GetActorBG` (`CREImporter.cpp:1341–1343` levels, `:1368–1375`
+EA/general/race/class/specific/sex/alignment, XP `:837`).

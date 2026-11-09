@@ -211,7 +211,33 @@ export class AreaMap {
 	 */
 	updateScripts(game) {
 		const ctx = { game, map: this, world: game };
+		// Area-activation law (Map::UpdateScripts, Map.cpp:428-449): with no
+		// party member on the map the whole update returns early — area and
+		// actor scripts alike freeze (upstream's else-branch runs only
+		// ProcessActions(), but our Scriptable.update fuses script tick and
+		// action drain, so the whole pass is skipped). DEV: the `MasterArea`
+		// exemption in the guard is unported (BG2 areas are never master
+		// areas). This is the map-level counterpart to the per-script
+		// See/Range content gates: scripted events only ever happen "around"
+		// the party because the party anchors the map.
+		let hasPCs = false;
+		for (const a of this.actors) {
+			// upstream tests the InParty flag (Map.cpp:430) — set on joined
+			// PCs; our actor model carries isPC, and Game.party is the
+			// joined-party list (both mark the same actors in the web host;
+			// synthetic PCs may live only in game.party).
+			if (a.isPC || game.party?.includes(a)) {
+				hasPCs = true;
+				break;
+			}
+		}
+		if (!hasPCs) return;
 		this.script?.update(ctx);
+		// DF_FREEZE_SCRIPTS abort (Map.cpp:472) — a dialog holding the
+		// world also aborts the map update (game.advanceTicks gates the same
+		// condition one level up; a non-freezing dialog still lets this pass
+		// through, matching the per-dialog DialogHandler.cpp:118-124 law).
+		if (game.activeDialog?.freezeScripts) return;
 		// Scripts may have added actors; iterate a snapshot (Map.cpp:424).
 		const snapshot = [...this.actors];
 		const run = [];
