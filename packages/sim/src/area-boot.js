@@ -376,6 +376,25 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// the slot is where haste (Actor.cpp:2838–2855, unported) and other
 			// APR effects will write Modified later.
 			stats.seedBase(STAT.APR, actor.numAttacks);
+			// The four per-damage-type AC modifiers (words @0x4A–0x50, after
+			// the importer skips the natural-AC word and feeds the *effective*
+			// AC word to AC.SetNatural — four consecutive ieWordSigned reads
+			// into BaseStats[IE_ACCRUSHINGMOD…IE_ACSLASHINGMOD],
+			// CREImporter.cpp:1294–1299) seed the same slots GetDefense
+			// consults per weapon damage type
+			// (Actor.cpp:7219–7242; combat.js), so creatures like AR0702's
+			// Baby Wyvern (AMWYVERN, −2 vs missile) keep their real numbers.
+			// 99 of the demo disc's 3,155 CREs carry non-zero mods. Signed
+			// raw-import writes again: seedBase, not the clamped setBase.
+			const acModStats = [
+				STAT.ACCRUSHINGMOD, // IE_ACCRUSHINGMOD :220
+				STAT.ACMISSILEMOD, // :221
+				STAT.ACPIERCINGMOD, // :222
+				STAT.ACSLASHINGMOD, // :223
+			];
+			for (let i = 0; i < 4; i++) {
+				stats.seedBase(acModStats[i], cre.acMods[i] ?? 0);
+			}
 		}
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.

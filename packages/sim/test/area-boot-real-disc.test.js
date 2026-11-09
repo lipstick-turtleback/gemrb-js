@@ -171,3 +171,44 @@ test("RIBALD.CRE carries nontrivial save bytes and the max luck byte (raw signed
 	assert.equal(cre.thac0, 5);
 	assert.equal(cre.numAttacks, 3);
 });
+
+test("bootArea seeds the CRE AC-mod words into the per-damage-type slots", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { Game, bootArea, buildScriptRegistry, STAT } = await import("@grb/sim");
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const idsText = async (resRef) => await scheduler.getText(resRef, TYPE_BY_EXT.ids);
+	const registry = buildScriptRegistry({
+		triggerIdsText: await idsText("TRIGGER"),
+		actionIdsText: await idsText("ACTION"),
+	});
+	const game = new Game({ scriptRegistry: registry, rng: () => 0.5 });
+	// AR0702 (the Athkatla slums) hosts the demo's only placed CRE whose AC
+	// carries a non-zero mod word: AMWYVERN, the Baby Wyvern — words
+	// @0x4A–0x50 = 0/−2/0/0 (crushing/missile/piercing/slashing),
+	// ieWordSigned into BaseStats[IE_ACCRUSHINGMOD…] at import
+	// (CREImporter.cpp:1294–1299) and read per weapon damage type by
+	// GetDefense (Actor.cpp:7219–7242; combat.js). 99 of 3,155 disc CREs
+	// carry non-zero mods; most of them (beholders −4 crushing, ankyrs
+	// +1/+2) sit in areas the demo installs but never boots.
+	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0702", log: () => {} });
+	const wyvern = map.actors.find((a) => a.creResRef === "AMWYVERN");
+	assert.ok(wyvern, "AR0702 should hold the Baby Wyvern");
+	assert.equal(wyvern.stats.getSignedStat(STAT.ACCRUSHINGMOD), 0);
+	assert.equal(wyvern.stats.getSignedStat(STAT.ACMISSILEMOD), -2, "missile −2 seed lost");
+	assert.equal(wyvern.stats.getSignedStat(STAT.ACPIERCINGMOD), 0);
+	assert.equal(wyvern.stats.getSignedStat(STAT.ACSLASHINGMOD), 0);
+	// Ribald shares the street and the (zero) seed — guards against the
+	// loop leaking a slot across actors.
+	const ribald = map.actors.find((a) => a.creResRef === "RIBALD");
+	assert.ok(ribald, "RIBALD stands on the same street");
+	assert.equal(ribald.stats.getSignedStat(STAT.ACMISSILEMOD), 0);
+});

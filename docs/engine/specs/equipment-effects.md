@@ -152,6 +152,24 @@ Cure:Sleep records modify AC.
   `StatTable`, then the handler returns `FX_PERMANENT` (`:1035`).
   LEAT01's `p1=-2 p2=2/4` (−2 AC vs missile/piercing) and LEAT04's
   +1/+2/+1 land here.
+  - **These four slots are also import-seeded from the CRE.** The same
+    `IE_ACCRUSHINGMOD…ACSLASHINGMOD` (3/4/5/6) are the destination of four
+    consecutive `ieWordSigned` words right after the AC words —
+    `BaseStats[IE_ACCRUSHINGMOD]…[IE_ACSLASHINGMOD]`,
+    `CREImporter.cpp:1294–1299`, file order crushing/missile/piercing/
+    slashing — so creatures carry baked-in damage-type AC with no item at
+    all. Boot applies them with the raw signed import write
+    (`StatTable.seedBase`, `area-boot.js` → `STAT.ACC*/ACMISSILEMOD`); on
+    the demo disc 99/3,155 CREs carry non-zero mods (Baby Wyvern
+    `AMWYVERN` in AR0702: missile −2 — the disc test's pin; beholders
+    crushing −4, ankyrs missile +1 / slashing +2, a handful of
+    "invulnerable" props at 20/20/20/20). Same words, same slots as op 0:
+    op 0 _adds_ to these seeds via `HandleBonus` BASE_ADD/STAT_ADD.
+  - Adjacent word law (`:1290–1293`): the importer reads the natural AC
+    word, **skips it** ("labeled ArmorClass vs ArmorClassBase, so probably
+    just the last computed value and thus useless" — upstream comment), and
+    hands the _effective_ AC word to `AC.SetNatural`. Our boot seed
+    `STAT.AC = cre.effectiveAc` matches that exact choice.
 * **The consumer — `Actor::GetDefense(headerDamageType, …)`
   (`Actor.cpp:7219–7300`):** a hit check does not use one AC number; it sums
   the modifier stat matching `ConvertDamageType(header damageType)`

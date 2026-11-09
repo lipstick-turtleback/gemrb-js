@@ -177,6 +177,10 @@ halving (`specs/saving-throws.md`); and THAC0/APR parity — the hit check is
 strict `>` under BG2's `ReverseToHit` (`Actor.cpp:7565–7574`), the CRE APR
 byte folds at boot (`CREImporter.cpp:1302–1305`) and `attacksPerRound` runs
 `InitRound`'s doubled encoding, per-round alternation and zero-APR
-exemption (`specs/stat-mods.md` "ReverseToHit and the THAC0/APR import").
+exemption (`specs/stat-mods.md` "ReverseToHit and the THAC0/APR import");
+and CRE AC-mod seeding — the four damage-type AC mod words after the AC
+words seed `IE_ACCRUSHINGMOD…ACSLASHINGMOD` at ARE boot
+(`CREImporter.cpp:1294–1299`, `seedBase`), feeding the round-43
+`GetDefense` hit-check lookup (`specs/equipment-effects.md` §5).
 Next in this vein: the remaining
 combat backlog (chunky-death, sleep-on-fists, op 56 poison resist).

@@ -287,6 +287,13 @@
 				"packages/sim/test/chargen.test.js",
 				"packages/sim/test/area-boot-real-disc.test.js"
 			]
+		},
+		{
+			"source": "plugins/CREImporter/CREImporter.cpp:1290–1293 (natural AC word skipped; effective word → AC.SetNatural), 1294–1299 (four ieWordSigned words → BaseStats[IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/ACSLASHINGMOD]); ie_stats.h:220–223 (stat ids 3–6); core/Scriptable/Actor.cpp:7219–7242 (GetDefense per-damage-type modifier sum — consumer already ported round 43)",
+			"target": "packages/sim/src/area-boot.js (ARE boot seeds the four STAT.AC*MOD slots from cre.acMods via the raw signed StatTable.seedBase import write, beside the APR/resist/saves seeds; cre.js acMods decode unchanged)",
+			"status": "ported",
+			"notes": "Consumer side (op-0 damage-type bits → the same four slots, GetDefense per weapon damage type in the hit check) landed in round 43; this entry lands the second, itemless writer — baked-in creature AC mods. seedBase not setBase: signed raw-import writes bypass ClampStat (same law as resists/saves/luck/APR). Disc facts (probed): 99 of 3,155 CREs carry non-zero mods ({0,-2,0,0}×40, {20,20,20,20}×15 beholder-props, {0,0,1,2}×9 ankyr group); the demo boots none of the beholder/ankyrs areas, only AR0702 places AMWYVERN (missile −2) — pinned by the boot test, with street-mate RIBALD asserted 0/0/0/0. Deviations: none; natural-vs-effective AC word skip documented as already matching our STAT.AC = effectiveAc seed.",
+			"tests": ["packages/sim/test/area-boot-real-disc.test.js"]
 		}
 	]
 }

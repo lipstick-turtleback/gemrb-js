@@ -6,6 +6,28 @@ authority (GemRB source or measured data). Deep behavioral detail belongs in
 
 ---
 
+## 2026-11-09 — CRE AC-mod words seeded into the four damage-type AC stats at boot
+
+Round 46. The op-0 damage-type AC stats (`IE_ACCRUSHINGMOD/ACMISSILEMOD/
+ACPIERCINGMOD/ACSLASHINGMOD` = 3/4/5/6, `ie_stats.h:220–223`) were only
+ever written by effects — but the BG2 CRE importer writes the same four
+slots directly from four consecutive `ieWordSigned` words right after the
+AC words (`CREImporter.cpp:1294–1299`), so creatures carry baked-in
+per-damage-type AC with no items at all. `area-boot.js` now seeds them with
+the raw signed import write (`StatTable.seedBase`, same law as the
+resists/saves/APR seeds). The consumer `GetDefense` per-weapon-damage-type
+lookup was already ported (round 43), so one boot line turns AMWYVERN's
+missile −2 from dead bytes into a hit-check delta. Disc facts (probed
+before landing): 99/3,155 CREs carry non-zero mods, and the demo's only
+_placed_ such actor is the AR0702 Baby Wyvern — the disc test pins it
+(Amnish Soldier/Ribald on the same street stay 0/0/0/0, guarding against
+slot leakage). Also recorded in `specs/equipment-effects.md` §5: the
+importer _skips_ the natural AC word (`:1290–1293`, "last computed value …
+useless") and feeds the _effective_ word to `AC.SetNatural` — which
+retro-validates our existing boot seed `STAT.AC = cre.effectiveAc`.
+
+---
+
 ## 2026-11-09 — THAC0 hit check is strict `>` under ReverseToHit; CRE APR byte is stored folded at import
 
 Round 45. Two parity fixes in the melee core, both dug from the oracle and

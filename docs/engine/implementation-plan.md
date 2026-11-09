@@ -476,6 +476,19 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 46): **CRE AC-mod seeding** — the four damage-type AC
+mod stats learned they have a second writer. The BG2 CRE importer fills
+`IE_ACCRUSHINGMOD/ACMISSILEMOD/ACPIERCINGMOD/ACSLASHINGMOD` directly from
+four consecutive `ieWordSigned` words after the AC words
+(`CREImporter.cpp:1294–1299`, file order crushing/missile/piercing/
+slashing); ARE boot now seeds those slots with the raw `StatTable.seedBase`
+import write, joining the round-43 `GetDefense` per-weapon-damage-type
+consumer. Disc facts: 99/3,155 CREs non-zero; only placed one in the demo
+is AR0702's AMWYVERN (missile −2) — the disc test pin, with its street
+mates asserting 0. Bonus law: the importer skips the natural-AC word and
+gives the _effective_ word to `AC.SetNatural` (`:1290–1293`), matching our
+`STAT.AC = effectiveAc` seed. Law doc: `specs/equipment-effects.md` §5.
+
 Landed (round 45): **THAC0/APR parity** — two boundary laws in the melee
 core. The hit check is **strict** `>`: under BG2's `ReverseToHit`
 (`Actor.cpp:122`, `:1673`) `PerformAttack` succeeds on `roll + defense >
