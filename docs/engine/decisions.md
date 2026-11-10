@@ -3342,3 +3342,28 @@ promises resolve, materializes both families exactly once, issues exactly
 one `load` per table across the double-`ensure` guard calls, and still
 never overwrites an injected table. Law: feature-audit P11 note,
 `specs/stat-mods.md` (strmod implementation paragraph).
+
+## 2026-11-10 — round 96: browser pin for the stats windows (directive 7 closed)
+
+The big stats/equipment windows behind hotkeys existed end-to-end —
+`VitalsWindow`/`EquipWindow` render through the Preact window layer
+(`overlays.jsx`), the `char` store splits `open` (`#char`) from
+`equipOpen` (`#equip`), and `main.js` toggles them on `c`/`e` with
+`Escape` closing the topmost — but nothing proved the full loop in the
+browser, so "mounted behind a hotkey" stayed on the open-directives
+list. It is now an assertion, not a vibe: `viewer.spec.js` boots
+AR0601, asserts the vitals sheet is open by default with **live engine
+projections** (the title `Vitals — <name>`, and exactly one each of the
+`HP n/m`, `AC`, `THAC0` and `Gold` cells — gold being engine state, so
+its presence is also a game-state pin), toggles `c` closed and open
+again, opens the paperdoll on `e` (paperdoll + quick-band
+`.grb-char-slot` buttons per `ui/slots.js`), and `Escape` closes it.
+The Escape-order quirk (`Escape` closes vitals before the paperdoll
+when both are open) is exercised by closing vitals first, so the pin
+tests the equip-alone path.
+
+Also in this round: the implementation plan's stale "two windows
+toggled together by `c`" line was corrected to the independent `c`/`e`
+law (split since 2026-11-09, `store.js` comment), and the feature audit
+now carries its closing status line — **all P01–P12 closed as of
+round 95**.

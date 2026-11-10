@@ -43,6 +43,15 @@ combat tick cannot read a missing ability row, the disc tests await instead
 of sleeping 50 ms, and a synthetic **delayed-load** test pins the whole
 readiness contract (unset until await, load once, injected tables win).
 [decisions](./decisions.md#2026-11-10--round-95-the-ability-table-loaders-are-awaitable-audit-p11).
+Round 96 closes the last open item of the UI-panel batch: the stats
+windows (directive "big stats/equipment window behind a hotkey") got
+their browser pin — `c` toggles the vitals sheet `#char` (live HP/AC/
+THAC0/Gold cells + ability scores projected from engine state), `e` the
+equipment paperdoll `#equip`, `Escape` closes the topmost — e2e
+`viewer.spec.js` "c toggles the vitals sheet and e the equipment
+paperdoll". The plan's stale "toggled together by c" line was corrected
+to the independent `c`/`e` law (2026-11-09 user request).
+[decisions](./decisions.md#2026-11-10--round-96-browser-pin-for-the-stats-windows-directive-7-closed).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in
@@ -397,9 +406,9 @@ the page-level host div and second render root are gone (`#dlg` is the
 window root; `#dlg-text`/`#dlg-opts` ride inside), and the speaker-anchor
 law is retired (the store field stays, placement ignores it). Options flow
 in columns (`grid auto-fit minmax(240px,1fr)`). The character sheet split
-into two windows toggled together by `c`: vitals keep the rule-6 id
-`#char`, the paperdoll moved to `#equip` (`stats.jsx` exports
-`VitalsWindow` + `EquipWindow`). The inspect panel's sections flow into
+into two windows toggled independently by `c` (vitals, rule-6 id
+`#char`) and `e` (paperdoll, `#equip` — separate since 2026-11-09)
+(`stats.jsx` exports `VitalsWindow` + `EquipWindow`). The inspect panel's sections flow into
 `auto-fit` columns so the window sets its own scan density; `h4` headers
 became pills and `n/m` values get a mini ratio bar (presentation only).
 Fixes along the way: `snapToWalkable`'s log templates used `{x}`/`{y}`

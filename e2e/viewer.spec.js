@@ -1721,4 +1721,37 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			"dryads now on MSIR via table",
 		).toBe(false);
 	});
+
+	test("c toggles the vitals sheet and e the equipment paperdoll", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+			timeout: 60_000,
+		});
+		// #char (vitals) opens by default and projects live engine state —
+		// HP/AC/THAC0/Atk/Gold cells + the six ability scores (stats.jsx).
+		await expect(page.locator("#char")).toBeVisible();
+		await expect(page.locator("#char .grb-title-text")).toContainText(/^Vitals — /);
+		await expect(page.locator("#char .grb-vcell").filter({ hasText: /^HP\d+\/\d+$/ })).toHaveCount(
+			1,
+		);
+		await expect(page.locator("#char .grb-vcell").filter({ hasText: /^AC-?\d+$/ })).toHaveCount(1);
+		await expect(page.locator("#char .grb-vcell").filter({ hasText: /^THAC0\d+$/ })).toHaveCount(1);
+		// Gold is engine state (game.gold), so the cell must carry a number.
+		await expect(page.locator("#char .grb-vcell").filter({ hasText: /^Gold\d+$/ })).toHaveCount(1);
+		// c closes the sheet, c reopens it (the hotkey is a pure toggle).
+		await page.keyboard.press("c");
+		await expect(page.locator("#char")).toHaveCount(0);
+		await page.keyboard.press("c");
+		await expect(page.locator("#char")).toBeVisible();
+		// e opens the equipment paperdoll — BG2 folds it into the inventory
+		// screen, this viewer splits #inv (g) / #equip (e); SlotTile buttons
+		// carry the paperdoll + quick-band rows (./slots.js law).
+		await page.keyboard.press("c"); // close vitals: Escape order tests equip alone
+		await page.keyboard.press("e");
+		await expect(page.locator("#equip")).toBeVisible();
+		await expect(page.locator("#equip .grb-char-slot")).not.toHaveCount(0);
+		// Escape closes the topmost stats-family window (main.js key law).
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#equip")).toHaveCount(0);
+	});
 });

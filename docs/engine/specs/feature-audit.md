@@ -9,6 +9,11 @@ from partial ports, absent functionality, and work with insufficient
 verification. Coverage counts measure registered handlers and resource
 records. They cannot establish behavior or reachability by themselves.
 
+**Status as of round 95 (2026-11-10): every item P01–P12 on the table
+below is closed** — each carries its dated fix note and its acceptance
+pins (tests/e2e), and the full verify chain is green. The table is kept
+verbatim as the delivery-order record.
+
 ## Delivery order
 
 | Order                                   | Deliverable                                                                                                                                                              | Acceptance                                                                                                                                                                                                                                                                                                                                                                                 |
