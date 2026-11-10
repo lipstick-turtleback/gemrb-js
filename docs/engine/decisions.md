@@ -3142,3 +3142,22 @@ travel. Remove the Fit button. In the dev panel, Normal, 5× and 10×
 change the rate that the browser feeds world ticks. The tick duration
 and animation clock rules stay the same. The optional `grbTickSpeed`
 URL parameter initializes the selector for automation.
+
+## 2026-11-10 — round 89: overhead speech, ground circles and Game Log
+
+Anchor each actor's single speech bubble above the BAM frame currently
+on the canvas. Keep the six-second lifetime and use decreasing CSS
+opacity for the final 2.56 seconds. GemRB bases the overhead rectangle
+on circle size (`OverHeadText.cpp:94–101/169–172`), while the web view
+uses the frame and clears its debug name. Remove backdrop blur from the
+bubble so the single opacity ramp controls its appearance.
+
+Draw actor ground circles before body art and use GemRB's fallback
+ellipse dimensions (`Actor.cpp:8726–8742`, `Selectable.cpp:20–28/55–58`).
+Use the requested red, orange, green and grey categories based on
+current allegiance. Selected circles use a stronger stroke. Keep
+the actor and enemy filters as debug affordances.
+
+Start the Game Log's engine filter off at every verbosity setting.
+The raw stream still reaches the browser console according to the
+engine log level. The filter can mirror it on demand.

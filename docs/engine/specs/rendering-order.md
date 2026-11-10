@@ -133,28 +133,61 @@ lighting, global tint.
 
 ## Mapping to grb-js (host view, `apps/web/main.js` `draw()`)
 
-| GemRB                          | grb-js                                             |
-| ------------------------------ | -------------------------------------------------- |
-| terrain + wall overlays        | WED/TIS→MOS bitmap (`drawImage`)                   |
-| debug overlays class           | grid dots, `#ents` markers, enemy rings, paths     |
-| entity painter pass by `Pos.y` | `drawSim` phase 1 sprites sorted by `pos.y` asc    |
-| overhead text after fog        | labels + hover HP (`drawSim` phase 3) — top canvas |
-| GUI window layer               | DOM/Preact HUD above the canvas                    |
+| GemRB                          | grb-js                                          |
+| ------------------------------ | ----------------------------------------------- |
+| terrain + wall overlays        | WED/TIS→MOS bitmap (`drawImage`)                |
+| debug overlays class           | grid dots, `#ents` markers and paths            |
+| entity painter pass by `Pos.y` | `drawSim` phase 1 sprites sorted by `pos.y` asc |
+| overhead text after fog        | DOM speech bubbles above the canvas             |
+| GUI window layer               | DOM/Preact HUD above the canvas                 |
 
 Known deviations (all deliberate, test-host scope):
 
 - No fog of war, timestop grey/dream sepia tints, or wall stencils yet —
   the BG2-demo host draws fully-explored areas and has no wall occlusion
   renderer; when fog lands it goes between entities and text, per step 9–10.
-- Grid dots / destination rings / enemy rings are debug-class: GemRB draws
-  the analogous things only under `DS_*` flags (`Map.cpp:1150–1153`) or as
-  selection circles (`Actor.cpp:8721–8729`); we draw them always-on behind
-  text as a harness affordance.
+- Grid dots and destination rings are debug-class. GemRB draws comparable
+  markers under `DS_*` flags (`Map.cpp:1150–1153`).
 - Name labels above every actor are a harness feature (BG2 shows labels only
   on hover/tab; see the overhead-text spec); anchor is the sprite hotspot
   (`f.y`), not a fixed offset.
 - Body animation resolution uses the **stance-block heuristic** on BAM cycle
   blocks (no avatars.2da in the demo) — see decisions.md 2026-11-07 entries.
+
+### Ground circles
+
+`Actor::Draw` draws its circle before its sprite (`Actor.cpp:8726–8742`).
+`Selectable::DrawCircle` falls back to an ellipse with world-space radii
+of 12 × 9 at size 1 and 16 × 12 per step above size 1
+(`Selectable.cpp:20–28/32–59`). Size zero suppresses the circle.
+The host takes the size from the avatar row and uses that ellipse.
+
+The host uses the requested palette against live allegiance. Red follows
+the attack-cursor verdict, green marks friendly actors, orange marks
+neutrals, and grey marks inanimate or unknown actors. This palette differs
+from GemRB's state- and allegiance-specific colors (`Actor.cpp:475–528`),
+which include cyan for the default case. In the viewer selection increases
+stroke weight, actor/enemy highlights gate nonparty circles, and dead
+actors omit their circle (`Actor.cpp:8481–8490`). GemRB additionally gates
+circles by visibility, cutscene state and feedback mode
+(`Actor.cpp:8493–8548`).
+
+### Overhead speech
+
+GemRB draws actor speech after the world, one pass over actors
+(`Map.cpp:1183–1200`). Its text rectangle starts above the actor at
+`circleSize × 50` world pixels (`OverHeadText.cpp:94–101/169–172`).
+The browser anchors the bottom of its DOM bubble above the BAM frame
+actually drawn, leaving a gap for the debug name. The hotspot and
+camera transform carry the anchor through pans and zooms.
+
+Speech stays visible for six seconds of game time. The host maps the
+last 2.56 seconds to a decreasing CSS opacity to preserve the intended
+fade-out (`OverHeadText.cpp:131–166`). Directly copying the upstream
+color-alpha expression into CSS caused the bubble to darken abruptly
+and brighten again before disappearing. The browser uses one unblurred
+backdrop per speaker, a host contrast choice. GemRB adds a background
+rectangle for its 3E and EE feature branches (`OverHeadText.cpp:179–194`).
 
 ## Player body
 

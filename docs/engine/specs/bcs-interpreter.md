@@ -892,3 +892,21 @@ actor from its actor and party lists before the next script pass
 golem and CSJon. PST-specific cutscene cleanup and persistent-store
 removal are outside this port. The opening runs with partial cinematic
 presentation while camera cues, fades, VFX and sound actions are pending.
+
+### Recruitment after the rescue
+
+In the demo `IMOEN10`, the final transition from state 13 runs
+`JoinParty()`. The original `PDIALOG.2DA` gives IMOEN the joined
+dialogue `IMOENJ`. Choosing the first visible reply at each prompt
+and accepting each continue follows states 0, 1, 2, 6, 9, 10, 18,
+26, 14, 25, and 13. The first reply also runs
+`EraseJournalEntry(465)`, which delegates to the existing journal
+deletion law upstream (`GameScript.cpp:660`, `Actions.cpp:3866–3869`).
+The action checks that its actor is in the current
+area, sets `MC_BEENINPARTY` and `EA_PC`, and applies that dialogue
+column before adding the actor to the party
+(`Actions.cpp:3097–3139/3731–3739`). `Game::JoinParty` enables
+exploration, emits the join trigger once, removes the actor from
+the NPC store and appends the same instance to the party order
+(`Game.cpp:433–474/491–505`). A normal scripted join does not select
+the new member. Recruitment is pending in the sim.

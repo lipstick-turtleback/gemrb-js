@@ -54,11 +54,6 @@ const CATS = {
 	engine: { emoji: "🔧", label: "engine" },
 };
 
-// 🔍 verbose / 🔧 engine chip boot states come from store.js `verbose`
-// (?grbLog=verbose|debug): debug tier on, engine mirror off (the console
-// already streams it — mirroring ~30 DEBUG lines/s would churn the
-// scrollback and evict world lines; see store.js). The 🔧 chip also gates
-// the mirror in main.js via `mirrorEngine`.
 /** "15:22:07.314" — wall clock, matching the debug console's look. */
 function fmtTime(t) {
 	const d = new Date(t);
@@ -74,12 +69,8 @@ function fmtTime(t) {
 const logScroll = { el: /** @type {HTMLElement | null} */ (null) }; // one instance
 function MessageWindow() {
 	const msgs = useStore(messages);
-	// verbose (🔍) starts OFF for normal gameplay (user law 2026-11-10); the
-	// chip turns it on, or ?grbLog=verbose boots with it on. In that
-	// power-user mode the 🔧 engine mirror starts OFF (store.js verbose):
-	// the console already streams every line, and mirroring the DEBUG tier
-	// churns the 120-entry scrollback past the world lines.
-	const [off, setOff] = useState({ debug: verbose.on, engine: !verbose.on });
+	// Verbose host status and raw engine logs are separate opt-ins.
+	const [off, setOff] = useState({ debug: verbose.on, engine: mirrorEngine.on });
 	const filtered = msgs.filter((m) => off[m.cat] !== false);
 	// autoscroll (user law 2026-11-10: "always scrolled to bottom to the
 	// latest/newest item"): the newest line is always in view — no

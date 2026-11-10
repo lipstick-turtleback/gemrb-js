@@ -8,6 +8,12 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 89 fixes speech bubble placement and its double fade, replaces
+the NPC debug rings with perspective ground circles keyed to live
+allegiance, and keeps raw engine messages in the browser console by
+default. [Rendering and speech](./specs/rendering-order.md#overhead-speech)
+and [recruitment law](./specs/bcs-interpreter.md#recruitment-after-the-rescue).
+
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in
 `apps/web`, `node --test` fixtures + real-disc checks. In `packages/sim`,

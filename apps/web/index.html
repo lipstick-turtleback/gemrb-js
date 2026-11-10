@@ -245,9 +245,10 @@
 			   main.js through the camera transform; never own state. */
 			#ui .grb-popups { position: absolute; inset: 0; pointer-events: none; }
 			.grb-bubble { position: absolute; transform: translate(-50%, -100%);
-				max-width: 240px; background: var(--glass); border: var(--hair);
-				backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
-				border-radius: 6px; padding: 3px 7px; font-size: 13px; white-space: pre-wrap; }
+				width: max-content; max-width: min(240px, calc(100% - 16px));
+				background: var(--glass-strong); border: var(--hair);
+				border-radius: 6px; padding: 3px 7px; font-size: 13px; line-height: 1.35;
+				white-space: pre-wrap; overflow-wrap: anywhere; }
 			/* Inventory / trade (chest) windows: stack tiles show the real
 			   engine item icons (ITM inventoryIcon BAM frame 0 → PNG via
 			   apps/web/icons.js); counts and labels are pure CSS chrome. */

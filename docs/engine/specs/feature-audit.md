@@ -72,6 +72,22 @@ effects, sound and party recruitment remain pending. The full
 unstaged route from the starting cell to Ilyich still needs coverage.
 [Opening runner](bcs-interpreter.md#cutscene-runner)
 
+Round 89 fixes the opening's overlapping speech bubbles and opacity
+rebound. Ground ellipses now distinguish enemies, neutral actors,
+allies and inanimate actors. The Game Log starts with the raw engine
+filter off, with engine output still available in the browser console.
+[World overlays](rendering-order.md#ground-circles)
+
+A headless run through all of Imoen's rescue replies reaches the
+authored final transition. The party remains at one member because
+`JoinParty` is unbound. A separate searchmap probe finds no direct
+path from the cell to Ilyich with the authored doors closed.
+Opening the unlocked doors yields a path, with Door14 required on
+that route. This identifies a corridor route to exercise through
+normal door interactions. AR0602's `Tran0601` has the party travel
+flag, so the end-to-end check also needs to gather and carry Imoen.
+[Recruitment and route prerequisites](bcs-interpreter.md#recruitment-after-the-rescue)
+
 ## Confirmed defects and flakes
 
 | ID      | Priority                                        | Finding                                                              | Evidence and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

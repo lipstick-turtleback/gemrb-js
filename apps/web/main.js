@@ -150,8 +150,9 @@ async function tlkStr(strref) {
 }
 
 // OverHeadText lifetime: 6 s on screen, last 2.56 s fading out
-// (OverHeadText.cpp:134–159, reproduced in ms for the 10 Hz sim clock).
+// (OverHeadText.cpp:131–166, in ms for the 10 Hz sim clock).
 const OVERHEAD_LIFE_MS = 6000;
+const OVERHEAD_FADE_MS = 2560;
 function pushPopups() {
 	if (!sim) {
 		if (popups.get().length) popups.set([]);
@@ -169,12 +170,15 @@ function pushPopups() {
 			if (oh.strref >= 0 && game?.tlk) void tlkStr(oh.strref); // warm cache
 			continue;
 		}
-		const t = (OVERHEAD_LIFE_MS - ageMs) / 10; // OverHeadText.cpp fade ramp
 		items.push({
 			key: a.globalId,
 			sx: a.pos.x * camera.scale + camera.tx,
-			sy: a.pos.y * camera.scale + camera.ty - 24, // float above the sprite
-			alpha: t < 256 ? (255 - t) / 255 : 1,
+			// OverHeadText.cpp:94–101/169–172 lifts speech above its actor.
+			// The web host uses the actual sprite height plus room for its debug name.
+			sy: (a.pos.y - labelAnchor(a) - 2) * camera.scale + camera.ty - 16,
+			// CSS opacity uses the remaining fraction directly. Using the
+			// upstream expression as opacity made speech vanish and brighten again.
+			alpha: Math.min(1, (OVERHEAD_LIFE_MS - ageMs) / OVERHEAD_FADE_MS),
 			text,
 		});
 	}
@@ -227,23 +231,11 @@ mainLogger.setLevel(
 );
 globalThis.grbLogger = mainLogger;
 
-// Game log window mirror (user request 2026-11-09): world changes — hits and
-// damage, NPC talk refusals, script actions, warnings — must be visible in
-// the in-game log window, not only in the browser debug console. Wrap
-// mainLogger.sink: every line that passes the threshold is also pushed to
-// the window under the `engine` category (🔧 chip, user-toggleable, kept
-// separate from the host's curated narrative lines so nothing duplicates
-// un-hideably). logging.js:124 reads logger.sink at call time, so wrapping
-// is safe; entry.text is "HH:MM:SS.mmm LEVEL   [owner] body"
-// (packages/core/src/logging.js:127) — the window timestamps its own lines,
-// so we keep LEVEL..end, which carries the owner tag.
+// Raw engine messages always go to the console at the configured log level.
+// The Game Log's engine chip can also mirror them (off by default). Strip the
+// console timestamp (logging.js:127) because the Game Log adds its own.
 {
 	const prevSink = mainLogger.sink;
-	// The 🔧 chip gates the mirror (you mirror what you can see): in
-	// power-user mode (?grbLog=verbose|debug, store.js verbose) the mirror
-	// starts off because the console already streams everything — pasting
-	// ~30 DEBUG lines/s into the window would evict the world lines the
-	// scrollback (max 120) exists to keep.
 	mainLogger.sink = (entry) => {
 		prevSink(entry);
 		if (!mirrorEngine.on) return;
@@ -569,7 +561,6 @@ function layer(name, run) {
 }
 
 function draw() {
-	pushPopups(); // world-space text popups track the camera each frame
 	const dpr = window.devicePixelRatio || 1;
 	const rect = view.getBoundingClientRect();
 	if (
@@ -607,6 +598,7 @@ function draw() {
 		layer("sim", () => sim && drawSim(ctx));
 		layer("entities", () => entities && el("ents").checked && drawEntities(ctx));
 	}
+	pushPopups(); // project the frame actually painted by drawSim
 }
 
 // ------------------------------------------------------------- door art
@@ -1473,6 +1465,7 @@ function walkStatus(wx, wy, ok) {
  * @property {Record<string, any>} anims GemRB Animation clocks, one per stance cycle (createAnimation in sprites.js)
  * @property {Map<string, RasterFrame[] | Promise<RasterFrame[]>>} cycles "resRef:firstFrame" → frames (pending = Promise)
  * @property {RasterFrame[] | null} last last frames array actually drawn (fallback while a new orientation decodes)
+ * @property {RasterFrame | null} drawnFrame current frame, for head-level overlays
  * @property {RasterFrame[] | null} frames eagerly decoded READY-stance cycle (probe anchor for `__grbView.spriteFrames`)
  */
 /** @type {WeakMap<object, SpriteEntry | null>} */
@@ -1613,6 +1606,7 @@ async function loadActorSprite(actor) {
 		anims: {},
 		cycles: new Map(),
 		last: null,
+		drawnFrame: null,
 		frames: null,
 	};
 	// Primary body file (part-0 bare torso `prefixG1`) doubles as a stance
@@ -1782,6 +1776,8 @@ function drawSim(ctx) {
 	const pc = sim.pc;
 	const mv = pc.movable;
 	const now = performance.now();
+	const highlightEnemies = el("hl-enemies").checked;
+	const highlightActors = el("hl-actors").checked;
 	ctx.save();
 
 	// --- phase 1: sprites (bottom system layer, above art + grid dots) ---
@@ -1795,7 +1791,15 @@ function drawSim(ctx) {
 	for (const a of spriteOrder) {
 		const partyActor = a === pc || a.isPC;
 		const entry = actorSprites.get(a);
+		const hostile = isHostileTo(a.allegiance);
+		if (
+			!(a.internalFlags & IF_REALLYDIED) &&
+			(partyActor || (hostile ? highlightEnemies : highlightActors))
+		) {
+			drawGroundCircle(ctx, a, entry?.row?.circleSize ?? a.circleSize ?? 1, k, hostile);
+		}
 		const f = entry ? actorFrameToDraw(entry, a, Boolean(a.movable?.inMove), now) : null;
+		if (entry) entry.drawnFrame = f;
 		if (f) {
 			drawActorFrame(ctx, f, a.pos, mirrorsBodyFacing(entry.row, a.facing ?? 0));
 		} else {
@@ -1813,23 +1817,6 @@ function drawSim(ctx) {
 				ctx.lineTo(a.pos.x + Math.cos(sim.face) * 12, a.pos.y + Math.sin(sim.face) * 12);
 				ctx.stroke();
 			}
-		}
-		// HUD highlight "enemies": every non-party actor. BG2 hostility lives
-		// in factions/scripts not parsed for this demo host, so all scripted
-		// creatures count as hostile here — documented deviation.
-		if (!partyActor && el("hl-enemies").checked) {
-			ctx.strokeStyle = "rgba(255,70,70,0.45)";
-			ctx.lineWidth = 1.5 * k;
-			ctx.beginPath();
-			ctx.arc(a.pos.x, a.pos.y - 1, 13 * k, 0, Math.PI * 2);
-			ctx.stroke();
-		}
-		if (sim.selectedParty.has(a)) {
-			ctx.strokeStyle = "#78ffaf";
-			ctx.lineWidth = 1.5 * k;
-			ctx.beginPath();
-			ctx.ellipse(a.pos.x, a.pos.y, 10, 5, 0, 0, 2 * Math.PI);
-			ctx.stroke();
 		}
 	}
 	// --- phase 2: world markers (paths, destination rings, exits) ---
@@ -1908,10 +1895,28 @@ function drawSim(ctx) {
 	ctx.restore();
 }
 
+function drawGroundCircle(ctx, actor, size, k, hostile) {
+	if (size <= 0) return;
+	// Selectable.cpp:20–28/55–58 gives the world-space radii. The viewer
+	// uses live allegiance and user colors rather than the ground-circle
+	// sprites and special state colors in Actor.cpp:475–528.
+	const radius = size === 1 ? 3 : (size - 1) * 4;
+	const ea = actor.allegiance;
+	let color = "#ffaf40";
+	if (!ea || ea === EA.INANIMATE) color = "#a9a9a9";
+	else if (hostile) color = "#ff5353";
+	else if (ea <= EA.GOODCUTOFF) color = "#78ffaf";
+	const selected = sim.selectedParty.has(actor);
+	ctx.strokeStyle = color + (selected ? "f2" : "b3");
+	ctx.lineWidth = (selected ? 2 : 1.25) * k;
+	ctx.beginPath();
+	ctx.ellipse(actor.x, actor.y, radius * 4, radius * 3, 0, 0, 2 * Math.PI);
+	ctx.stroke();
+}
+
 /** Sprite hotspot height (px above the feet) for head-level text anchors. */
 function labelAnchor(actor) {
-	const entry = actorSprites.get(actor);
-	const f = entry?.last?.[0] ?? entry?.frames?.[0];
+	const f = actorSprites.get(actor)?.drawnFrame;
 	return f ? f.y + 4 : 15; // dots keep the old offset
 }
 

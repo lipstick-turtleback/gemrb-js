@@ -144,11 +144,7 @@ export function getTradeActions() {
 // Power-user debug mode (⚙️ ?grbLog=verbose|debug — same param as the engine
 // console stream, main.js): the 🔍 verbose log chip starts ON (e2e and devs
 // keep watching routine read-outs they used to read off the removed #status
-// window) and the engine→log mirror starts OFF — the console already streams
-// every line, and mirroring the DEBUG tier (tick + Scripting + Action, ~30
-// lines/s) would churn the 120-entry scrollback and evict the world lines
-// the window is for (user classification law 2026-11-10). Mutated by the
-// category chips so the mirror follows what the user sees.
+// window).
 export const verbose = {
 	on: /debug|verbose/i.test(
 		typeof location === "undefined"
@@ -157,10 +153,8 @@ export const verbose = {
 	),
 };
 
-// Gates the mainLogger→Game Log mirror (main.js). Starts as the inverse of
-// `verbose` (power-user mode streams the console only) and follows the 🔧
-// chip: you mirror what you can see.
-export const mirrorEngine = { on: !verbose.on };
+// Raw engine messages default to the browser console in every mode.
+export const mirrorEngine = { on: false };
 
 let msgSeq = 0;
 /** Append a message, keeping the last `max` (GemRB message window scrollback).

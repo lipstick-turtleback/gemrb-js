@@ -642,26 +642,102 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(grown.height).toBeGreaterThan(before.height + 60);
 	});
 
-	test("overhead text projects as a world-space DOM bubble", async ({ page }) => {
-		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
-		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+	test("overhead speech stays above the sprite and fades once", async ({ page }) => {
+		await page.goto("/?game=/game&grbLog=verbose&area=AR0602");
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 60_000,
 		});
-		await page.check("#walk");
-		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
-			timeout: 30_000,
-		});
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const a = window.__grbSim.map.actors.find((actor) => actor.animId === 0x7f07);
+					return window.__grbView.spriteFrames(a);
+				}),
+			)
+			.toBeGreaterThan(0);
+		await page.keyboard.press("Space");
 		await page.evaluate(() => {
-			const a = window.__grbSim.map.actors[0];
-			a.setOverHeadText({
-				strref: -1,
-				text: "bubble over me",
-				since: window.__grbSim.game.gameTime,
-			});
+			const { map, game } = window.__grbSim;
+			const a = map.actors.find((actor) => actor.animId === 0x7f07);
+			map.actors = [a];
+			a.movable.stop();
+			a.facing = 0;
+			const view = document.querySelector("#view");
+			const ctx = view.getContext("2d");
+			const drawImage = ctx.drawImage.bind(ctx);
+			ctx.drawImage = (bitmap, x, y) => {
+				drawImage(bitmap, x, y);
+				if (bitmap.width < 128 && Math.abs(x - a.x) < 80 && Math.abs(y - a.y) < 80) {
+					const top = ctx.getTransform().transformPoint(new DOMPoint(x, y)).y;
+					window.__speakerTop = view.getBoundingClientRect().top + top / devicePixelRatio;
+				}
+			};
+			a.setOverHeadText({ text: "bubble over me", since: game.gameTime });
+			window.__zoomSpeaker = (scale) => {
+				const rect = view.getBoundingClientRect();
+				Object.assign(window.__grbCamera, {
+					scale,
+					tx: rect.width / 2 - a.x * scale,
+					ty: rect.height / 2 - a.y * scale,
+				});
+				window.dispatchEvent(new Event("resize"));
+			};
+			window.__zoomSpeaker(2);
 		});
-		// scripted actors may have their own bubbles up — assert ours
 		const bubble = page.locator(".grb-bubble", { hasText: "bubble over me" });
 		await expect(bubble).toHaveCount(1);
+		const gap = () =>
+			bubble.evaluate((node) => window.__speakerTop - node.getBoundingClientRect().bottom);
+		await expect.poll(gap).toBeGreaterThan(12);
+		await page.evaluate(() => window.__zoomSpeaker(4));
+		await expect.poll(gap).toBeGreaterThan(12);
+		await expect(bubble).toHaveCSS("opacity", "1");
+		let previous = 1;
+		for (const ticks of [35, 10, 13]) {
+			await page.evaluate((n) => {
+				window.__grbSim.game.gameTime += n;
+				window.dispatchEvent(new Event("resize"));
+			}, ticks);
+			await expect
+				.poll(() => bubble.evaluate((node) => Number(getComputedStyle(node).opacity)))
+				.toBeLessThan(previous);
+			previous = await bubble.evaluate((node) => Number(getComputedStyle(node).opacity));
+		}
+		expect(previous).toBeLessThan(0.1);
+		await page.evaluate(() => {
+			window.__grbSim.game.gameTime += 2;
+			window.dispatchEvent(new Event("resize"));
+		});
+		await expect(bubble).toHaveCount(0);
+	});
+
+	test("actor ground ellipses update with live allegiance", async ({ page }) => {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i);
+		await page.keyboard.press("Space");
+		const rings = await page.evaluate(() => {
+			const actor = window.__grbSim.map.actors[0];
+			const ctx = document.querySelector("#view").getContext("2d");
+			const ellipse = ctx.ellipse.bind(ctx);
+			const result = [];
+			ctx.ellipse = (x, y, rx, ry, ...rest) => {
+				if (x === actor.x && y === actor.y) result.push({ ratio: ry / rx, color: ctx.strokeStyle });
+				ellipse(x, y, rx, ry, ...rest);
+			};
+			for (const allegiance of [255, 128, 4, 1]) {
+				actor.allegiance = allegiance;
+				window.dispatchEvent(new Event("resize"));
+			}
+			return result;
+		});
+		expect(rings).toHaveLength(4);
+		expect(rings.map(({ ratio }) => ratio)).toEqual([0.75, 0.75, 0.75, 0.75]);
+		expect(rings.map(({ color }) => color.match(/\d+/g).slice(0, 3).map(Number))).toEqual([
+			[255, 83, 83],
+			[255, 175, 64],
+			[120, 255, 175],
+			[169, 169, 169],
+		]);
 	});
 
 	test("hovering an actor reveals its health bar", async ({ page }) => {
@@ -1519,7 +1595,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// with the level, and the switch itself must be a visible event.
 		const logs = [];
 		page.on("console", (m) => logs.push(m.text()));
-		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
@@ -1552,12 +1628,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(tickLines().length).toBe(frozen);
 		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(2);
 
-		// Engine stream mirrors into the Game Log window (user request
-		// 2026-11-09), gated by the 🔧 chip — "you mirror what you can
-		// see" (round 84): grbLog=verbose boots the mirror OFF (console
-		// already streams; the scrollback must stay readable), so the
-		// test flips the chip on, then checks the mirror lands.
-		await page.click('#messages .grb-chip[data-cat="engine"]');
+		const engine = page.locator('#messages .grb-chip[data-cat="engine"]');
+		await expect(engine).toHaveAttribute("aria-pressed", "false");
+		await page.evaluate(() => window.grbLogger.warning("E2E", "engine-console-only"));
+		await expect.poll(() => logs.some((line) => line.includes("engine-console-only"))).toBe(true);
+		await expect(page.locator("#messages .grb-msg-engine")).toHaveCount(0);
+		await engine.click();
 		await page.evaluate(() => window.grbLogger.warning("E2E", "engine-mirror-check"));
 		await expect(page.locator("#messages .grb-msg-engine").last()).toContainText(
 			"engine-mirror-check",
