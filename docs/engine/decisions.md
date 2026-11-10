@@ -3417,3 +3417,42 @@ FindPC(1)` are unported; the default grant is a bare `makeStack`, not a
 `CreateItem` ITM instantiation. `TakeItemList`/`TakeItemListParty`
 (`Actions.cpp:4792`/`:4808`) stay open but are one-liners over
 `moveItemCore` now. Law: `specs/bcs-interpreter.md` §19.
+
+## 2026-11-10 — round 98: TakeItemList and TakeItemListParty close the Take* family
+
+Round 97 left the two non-counting siblings open; both are table-driven steals
+over the same `moveItemCore` seam, and the dig confirmed a loop-structure
+difference worth pinning.
+
+**`TakeItemList` (`Actions.cpp:4792–4806`, `O:Target/S:ResRef`)** —
+`GetScriptableFromObject` the operand, and a **null or non-actor** target bails
+before the table even loads (`:4795–4797`). Then per row
+`MoveItemCore(tar, Sender, tab->QueryField(i, 0), 0, IE_INV_ITEM_UNSTEALABLE)`
+with `tar` as the **source** (unlike the Party variants where the party is the
+source): the action steals everything listed off one named actor into the
+Sender. No count, no `QueryDefault` grant, return values ignored. Deviations:
+the **chitin ACTION.ids has no TakeItemList row at all** (disc census: 219 is
+`ChangeAnimationNoEffect`, 278 `TakeItemReplace`; 277/278 do not exist — the
+earlier 277/278 planning note from round 97's session was a misremembering,
+corrected here), so compiled game scripts can never reach it; the port
+registers the name for text-script parity with a **synthetic test binding id**,
+and the async 2DA hold follows the PartyNum seam.
+
+**`TakeItemListParty` (`Actions.cpp:4808–4824`, `S:ResRef`, demo opcode 220)**
+— per row, `int j = GetPartySize(false); while (j--)` one
+`MoveItemCore(GetPC(j,false), Sender, row0, 0, UNSTEALABLE)`. The structural
+law against its sibling: **there is NO `j++` re-consult and no count** — each
+party member is consulted exactly once per row. A member holding two separate
+stacks of the same resref therefore loses only the **reverse-scan first hit**
+(non-STACKED entries move one at a time; STACKED entries go whole under
+`count=0`), while `TakeItemListPartyNum` with enough count drains both. No
+default grant; `GetPC(j,false)` excludes followers = our whole `world.party`
+again.
+
+Tests (`script-actions-take.test.js`, 5 new): row drain with the UNSTEALABLE
+setflag and no default item (party victim, outsider owner → two `LostItem`
+lines); the operand bail (missing resolver **and** a container operand, before
+any table touch); the no-j++ quirk (two stacks of `GEM01` on one member, one
+lost); the shared hold/bail contract for both siblings; and the disc block now
+binds 117/220/226 and asserts `TakeItemList` has no chitin row. Law:
+`specs/bcs-interpreter.md` §19.

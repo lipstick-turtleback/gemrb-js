@@ -1490,5 +1490,61 @@ export function registerCoreActions(registry) {
 		}
 		return "done";
 	});
+	// GameScript::TakeItemList (Actions.cpp:4792–4806, O:Target/S:ResRef):
+	// resolve the operand; a null or non-actor target bails (:4795–4797),
+	// then for each 2DA row column-0 resref MoveItemCore(target → Sender,
+	// flags=0, setflag=IE_INV_ITEM_UNSTEALABLE, count=0 = whole stack) —
+	// no count, no default grant, return value ignored. Deviations: demo
+	// ACTION.ids carries no TakeItemList row (census), and the async table
+	// hold follows the TakeItemListPartyNum seam above.
+	registerAction(registry, "TakeItemList", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target || target.type !== TYPE.ACTOR) return "done";
+		const tl = world.tableLoader;
+		if (!tl || typeof tl.peek !== "function" || typeof tl.load !== "function") return "done";
+		const table = action.str0 ?? "";
+		const tab = tl.peek(table);
+		if (tab === undefined) {
+			tl.load(table).catch(() => {});
+			return undefined; // hold — the 2DA lands on a later tick
+		}
+		if (tab === null) return "done"; // upstream `if (!tab) return;`
+		for (const row of tab.rows.values()) {
+			moveItemCore(world, target, owner, row[0] ?? "", {
+				setflag: IE_INV_ITEM_UNSTEALABLE,
+			});
+		}
+		return "done";
+	});
+	// GameScript::TakeItemListParty (Actions.cpp:4808–4824, S:ResRef):
+	// table-driven steal from the whole party — for each row walk
+	// GetPC(j,false) top-down and MoveItemCore(member → Sender, 0,
+	// UNSTEALABLE), one call per member per row. Unlike the Num sibling
+	// there is NO j++ re-consult and no count: a member holding two
+	// separate stacks of one row's resref loses only the reverse-scan
+	// FIRST one (STACKED entries go whole via count=0) — quirk kept.
+	// No default grant. GetPC(j,false) excludes followers = our whole
+	// world.party.
+	registerAction(registry, "TakeItemListParty", ({ action, owner, world }) => {
+		const tl = world.tableLoader;
+		if (!tl || typeof tl.peek !== "function" || typeof tl.load !== "function") return "done";
+		const table = action.str0 ?? "";
+		const tab = tl.peek(table);
+		if (tab === undefined) {
+			tl.load(table).catch(() => {});
+			return undefined; // hold — the 2DA lands on a later tick
+		}
+		if (tab === null) return "done";
+		for (const row of tab.rows.values()) {
+			const resref = row[0] ?? "";
+			const n = (world.party ?? []).length;
+			for (let j = n - 1; j >= 0; j--) {
+				moveItemCore(world, world.party[j], owner, resref, {
+					setflag: IE_INV_ITEM_UNSTEALABLE,
+				});
+			}
+		}
+		return "done";
+	});
 	return registry;
 }

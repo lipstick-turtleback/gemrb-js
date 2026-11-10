@@ -915,7 +915,7 @@ the NPC store and appends the same instance to the party order
 (`Game.cpp:433–474/491–505`). A normal scripted join does not select
 the new member. Recruitment is pending in the sim.
 
-## 19. The Take* family and the shared MoveItemCore (round 97, landed)
+## 19. The Take* family and the shared MoveItemCore (rounds 97–98, landed)
 
 - `MoveItemCore` (`GSUtils.h:86`, body `GSUtils.cpp:646–730`) is the
   shared primitive under the Take* actions and every future steal/store
@@ -987,10 +987,25 @@ the new member. Recruitment is pending in the sim.
   instantiation (deviation), and holds the action one tick while the
   table loads (awaitable-loader doctrine, P11; `ChangeAIScript`
   precedent).
-- The sibling steal actions stay open: `TakeItemList` (`Actions.cpp:4792`)
-  and `TakeItemListParty` (`Actions.cpp:4808`, demo 220) are one-liners
-  over `moveItemCore` now. The demo census binds **117/226** — the
-  277/278 opcodes in earlier notes do not exist in chitin `ACTION.ids`.
+- The sibling steal actions (round 98) close the family:
+  - `TakeItemList` (`Actions.cpp:4792–4806`, `O:Target/S:ResRef`): resolve
+    the operand and bail on null or `Type != ST_ACTOR` (`:4795–4797`)
+    **before** loading the table; then per row
+    `MoveItemCore(tar, Sender, row0, 0, IE_INV_ITEM_UNSTEALABLE)` with the
+    resolved **actor as the source** — one named victim loses every listed
+    resref to the Sender. No count, no default grant, return values ignored.
+    The chitin `ACTION.ids` carries **no TakeItemList row** (219 is
+    `ChangeAnimationNoEffect`, 278 `TakeItemReplace`; the 277/278 opcodes in
+    earlier notes do not exist), so only text scripts/hosts can reach the
+    name — the port registers it with a synthetic test binding id.
+  - `TakeItemListParty` (`Actions.cpp:4808–4824`, `S:ResRef`, demo 220):
+    per row `int j = GetPartySize(false); while (j--)` exactly one
+    `MoveItemCore(GetPC(j,false), Sender, row0, 0, UNSTEALABLE)` — **no
+    `j++` re-consult, no count**: each member is consulted once per row, so
+    two separate stacks of one resref on one member lose only the
+    reverse-scan first hit (STACKED entries go whole). No default grant.
+  - Both share the PartyNum loader seam: uncached table → hold one tick,
+    cached miss or a world without a peek/load loader → bail `"done"`.
 
 Tests in `script-actions-take.test.js` pin the clamp, the silent
 `AddGold(0)`, the unsigned take-all, the limlim credit, the reverse
@@ -999,4 +1014,7 @@ limb including the lost-not-gained quirk, the message matrix across the
 `InParty` border with the `FT_ANY` mute, the `j++` re-consult, the
 `count == 1` default grant, `int0 = 0`, the `UNDROPPABLE` skip, the
 loader hold/bail, and the demo `ACTION.ids` binding under
-`GRB_TEST_DATA=1`.
+`GRB_TEST_DATA=1`. Round 98 added the operand bail (missing resolver and
+container operand), the full row drain with the no-grant law, the no-`j++`
+one-call-per-member quirk, the shared hold/bail contract, and the disc block's
+117/220/226 binding with the missing-`TakeItemList`-row assertion.

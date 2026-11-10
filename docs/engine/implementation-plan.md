@@ -62,9 +62,14 @@ unsigned clamp, `AddGold` silent-zero, the `DisplayFormatValue`
 non-party sender credit) and `TakeItemListPartyNum` (226 — signed count,
 `j++` same-member re-consult, the `count == 1` default grant quirk).
 Correction: the earlier 277/278 opcode belief was wrong; chitin
-`ACTION.ids` binds 117/226 and the disc test proves it.
-Law: [bcs spec §19](./specs/bcs-interpreter.md#19-the-take-family-and-the-shared-moveitemcore-round-97-landed),
-[decisions](./decisions.md#2026-11-10--round-97-the-take-family-rides-a-shared-moveitemcore).
+`ACTION.ids` binds 117/226 and the disc test proves it. Round 98 added the
+remaining siblings: `TakeItemList` (4792–4806 — actor-operand gate before the
+table load, per-row drain of one named victim, no count/no default grant, no
+chitin row at all → synthetic binding id) and `TakeItemListParty` (demo 220 —
+no `j++` re-consult: one call per member per row, so the second separate stack
+of the same resref survives; disc block binds 117/220/226).
+Law: [bcs spec §19](./specs/bcs-interpreter.md#19-the-take-family-and-the-shared-moveitemcore-rounds-97-98-landed),
+[decisions](./decisions.md#2026-11-10--round-98-takeitemlist-and-takeitemlistparty-close-the-take-family).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

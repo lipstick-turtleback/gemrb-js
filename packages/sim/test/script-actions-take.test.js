@@ -1,4 +1,4 @@
-// Round 97: the Take* family — GameScript::TakePartyGold (Actions.cpp:
+// Rounds 97–98: the Take* family — GameScript::TakePartyGold (Actions.cpp:
 // 2908–2920 + Game::AddGold Game.cpp:1414–1425) and TakeItemListPartyNum
 // (Actions.cpp:4826–4854, a gemrb extension) on top of the shared
 // GameScript::MoveItemCore law (GSUtils.cpp:646–730 + the RemoveItem
@@ -9,9 +9,10 @@
 // the j++ re-consult loop, the signed-count "0 takes everything" quirk,
 // the `count == 1` default-item grant, the reverse-scan/split removal
 // law, the lost-not-gained return quirk, and the two DisplayMsgCentered
-// messages. The two opcodes bind at their demo-disc values (ACTION.ids:
-// 117 TakePartyGold, 226 TakeItemListPartyNum — proven below under
-// GRB_TEST_DATA).
+// messages. The three TakeItemList* opcodes bind at their demo-disc values
+// where they exist (ACTION.ids: 117 TakePartyGold, 220 TakeItemListParty,
+// 226 TakeItemListPartyNum — proven below under GRB_TEST_DATA; chitin has
+// no TakeItemList row, so its synthetic binding id is test-local).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -39,6 +40,13 @@ import {
 const ACT_IDS = [
 	"0x75 TakePartyGold(I:Amount*)",
 	"0xE2 TakeItemListPartyNum(S:ResRef*,I:Num*)",
+	// 220 is the real demo value (proven below under GRB_TEST_DATA).
+	"0xDC TakeItemListParty(S:ResRef*)",
+	// TakeItemList has NO chitin ACTION.ids row (the 219/278 neighborhood
+	// is ChangeAnimationNoEffect / TakeItemReplace — the earlier 277/278
+	// census note was misremembered), so this binding id is a test-local
+	// convention; upstream scripts can only reach the name through text.
+	"0x10000 TakeItemList(S:ResRef*)",
 ].join("\n");
 
 const registry = buildScriptRegistry({ actionIdsText: ACT_IDS, triggerIdsText: "" });
@@ -406,6 +414,91 @@ test("TakeItemListPartyNum holds one tick for an uncached 2DA and bails on a cac
 });
 
 /* ---------------------------------------------------------------------------
+ * TakeItemList (Actions.cpp:4792–4806) + TakeItemListParty (:4808–4824).
+ * ------------------------------------------------------------------------- */
+
+test("TakeItemList empties every row resref from the resolved actor target, no default grant", () => {
+	const victim = actor({
+		inv: inv([makeStack({ resref: "MISC01" }), makeStack({ resref: "MISC02" })]),
+	});
+	const owner = actor({ inv: inv() });
+	const world = fakeWorld([victim]); // InParty border: party victim, outsider owner
+	world.resolveObject = () => victim;
+	world.tableLoader = loaderFor(table([["MISC01"], ["MISC02"]], "MISC99"), []);
+	run(0x10000, { id: 0x10000, str0: "TABLE" }, owner, world); // warm
+	assert.equal(run(0x10000, { id: 0x10000, str0: "TABLE" }, owner, world), "done");
+	assert.equal(victim.inv.items.length, 0, "both row resrefs taken, no count");
+	assert.equal(owner.inv.items.length, 2);
+	assert.ok(!owner.inv.items.some((e) => e.resref === "MISC99"), "no QueryDefault grant");
+	for (const e of owner.inv.items) assert.equal(e.flags & 2, 2, "setflag = UNSTEALABLE");
+	// Both losses crossed the InParty border (victim in party, owner not).
+	assert.deepEqual(
+		world.msgs.map((m) => m.strref),
+		[HC.LostItem, HC.LostItem],
+	);
+});
+
+test("TakeItemList bails on a missing or non-actor operand before touching the table", () => {
+	const owner = actor({ inv: inv() });
+	// No resolveObject on the world → no target → upstream `if (!tar ||
+	// tar->Type != ST_ACTOR) return` bails even though the table exists.
+	const world = fakeWorld([]);
+	world.tableLoader = loaderFor(table([["MISC01"]]), []);
+	assert.equal(run(0x10000, { id: 0x10000, str0: "TABLE" }, owner, world), "done");
+	assert.equal(owner.inv.items.length, 0);
+	// A container operand is rejected by the same limb.
+	const victim = actor({ inv: inv([makeStack({ resref: "MISC01" })]) });
+	world.resolveObject = () => pile([makeStack({ resref: "MISC01" })]);
+	assert.equal(run(0x10000, { id: 0x10000, str0: "TABLE" }, owner, world), "done");
+	assert.equal(victim.inv.items.length, 1, "container operand never drained");
+});
+
+test("TakeItemListParty drains each member once per row — no j++ re-consult quirk", () => {
+	// Unlike the Num sibling, upstream walks the party exactly once per row
+	// (no j++, no count): one member with two separate stacks of the same
+	// resref loses only the reverse-scan FIRST hit.
+	const pc1 = actor({
+		inv: inv([makeStack({ resref: "GEM01" }), makeStack({ resref: "GEM01" })]),
+	});
+	const pc2 = actor({ inv: inv([makeStack({ resref: "GEM01" })]) });
+	const owner = actor({ inv: inv() });
+	const world = fakeWorld([pc1, pc2]);
+	world.tableLoader = loaderFor(table([["GEM01"]], "MISC99"), []);
+	run(0xdc, { id: 0xdc, str0: "TABLE" }, owner, world); // warm
+	assert.equal(run(0xdc, { id: 0xdc, str0: "TABLE" }, owner, world), "done");
+	assert.equal(pc1.inv.items.length, 1, "one call per member per row, no re-consult");
+	assert.equal(pc2.inv.items.length, 0);
+	assert.equal(owner.inv.items.length, 2);
+	assert.ok(!owner.inv.items.some((e) => e.resref === "MISC99"), "no default grant");
+	for (const e of owner.inv.items) assert.equal(e.flags & 2, 2);
+});
+
+test("TakeItemList* share the loader hold/bail contract", () => {
+	const pc = actor({ inv: inv([makeStack({ resref: "MISC01" })]) });
+	const owner = actor({ inv: inv() });
+	const calls = [];
+	const world = fakeWorld([pc]);
+	world.resolveObject = () => pc;
+	world.tableLoader = loaderFor(table([["MISC01"]], "NONE"), calls);
+	// Uncached → 1-tick hold for both siblings, single load each.
+	assert.equal(run(0xdc, { id: 0xdc, str0: "T1" }, owner, world), undefined);
+	assert.equal(run(0x10000, { id: 0x10000, str0: "T2" }, owner, world), undefined);
+	assert.deepEqual(calls, ["T1", "T2"]);
+	assert.equal(pc.inv.items.length, 1, "no take happened during the hold");
+	assert.equal(run(0xdc, { id: 0xdc, str0: "T1" }, owner, world), "done");
+	// Cached miss and missing loader: plain "done" bail, like the Num arm.
+	const miss = { peek: () => null, load: () => Promise.resolve(null) };
+	assert.equal(
+		run(0x10000, { id: 0x10000, str0: "NOPE" }, owner, { ...world, tableLoader: miss }),
+		"done",
+	);
+	assert.equal(
+		run(0xdc, { id: 0xdc, str0: "ANY" }, owner, { ...world, tableLoader: null }),
+		"done",
+	);
+});
+
+/* ---------------------------------------------------------------------------
  * Real demo-disc bindings (GRB_TEST_DATA=1).
  * ------------------------------------------------------------------------- */
 
@@ -413,7 +506,7 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
-test("demo disc ACTION.ids binds TakePartyGold and TakeItemListPartyNum", { skip }, async () => {
+test("demo disc ACTION.ids binds the TakePartyGold/TakeItemList* pair", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
@@ -424,8 +517,10 @@ test("demo disc ACTION.ids binds TakePartyGold and TakeItemListPartyNum", { skip
 	);
 	const actionIdsText = await scheduler.getText("ACTION", TYPE_BY_EXT.ids);
 	const disc = buildScriptRegistry({ actionIdsText, triggerIdsText: "" });
-	// ACTION.ids census values: 117 TakePartyGold, 226 TakeItemListPartyNum.
-	for (const id of [117, 226]) {
+	// ACTION.ids census values: 117 TakePartyGold, 220 TakeItemListParty,
+	// 226 TakeItemListPartyNum. TakeItemList has no chitin row at all.
+	for (const id of [117, 220, 226]) {
 		assert.ok(disc.actionsById.get(id), `ACTION.ids #${id} has no handler after binding`);
 	}
+	assert.ok(!/(^|\s)TakeItemList\(/m.test(actionIdsText), "TakeItemList is not a chitin opcode");
 });
