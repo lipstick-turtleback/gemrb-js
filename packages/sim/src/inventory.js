@@ -75,6 +75,21 @@ export function hasInventoryItem(items, resref = "", flags = 0) {
 	);
 }
 
+/** Highlightable.cpp:81–132: party members can use a key carried by a companion. */
+export function useInventoryKey(actor, party, resref, consume = false) {
+	if (!actor || !resref) return false;
+	const key = resref.toUpperCase();
+	const holders = actor.party ?? (party.includes(actor) ? party : [actor]);
+	for (const holder of holders) {
+		const items = holder?.inv?.items ?? holder?.items;
+		const index = items?.findIndex((item) => (item?.resref ?? item?.resRef)?.toUpperCase() === key);
+		if (index === undefined || index < 0) continue;
+		if (consume) items.splice(index, 1);
+		return true;
+	}
+	return false;
+}
+
 /**
  * Inventory::AddItem (Inventory.cpp:130–135): the entry is appended as a
  * new stack; no merge-by-resref happens here (see header deviations).

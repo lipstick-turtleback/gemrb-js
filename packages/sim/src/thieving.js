@@ -70,6 +70,7 @@ import {
 } from "./constants.js";
 import { CONT_LOCKED, CONT_RESET } from "./containers.js";
 import { DOOR_BROKEN } from "./doors.js";
+import { useInventoryKey } from "./inventory.js";
 import { dbg, warn } from "./log.js";
 
 /** HCStrings constant indices (includes/strrefs.h; enum begins at 0 on line 22). */
@@ -561,21 +562,7 @@ export function tryBashDoor(door, { actor, rng, tables, feedback, strings }) {
  */
 export function tryUnlockKey(container, actor, party = []) {
 	if (!(container.flags & CONT_LOCKED)) return true; // Container.cpp:169
-	const key = (container.keyResRef ?? "").toLowerCase();
-	if (!key) return false; // Highlightable.cpp:82
-	const holders = actor?.party ? actor.party : [actor, ...party]; // :87
-	for (const h of holders) {
-		if (!h) continue;
-		for (const it of itemsOf(h)) {
-			if ((it?.resRef ?? "").toLowerCase() === key) return true; // :90–95 HasItemCore
-		}
-	}
-	return false;
-}
-
-/** Item list seam: model actors keep items on .items (host-owned inventory). */
-function itemsOf(actor) {
-	return actor?.items ?? [];
+	return useInventoryKey(actor, party, container.keyResRef);
 }
 
 /**
@@ -588,12 +575,10 @@ function itemsOf(actor) {
  * (SetCurrentContainer :5859). Distance/walk handling lives in the host
  * (pendingAction walk-to, Actions.cpp:5820–5835 retries skipped).
  */
-export function openContainer(container, { actor, feedback, strings }) {
+export function openContainer(container, { actor, party = [], feedback, strings }) {
 	const triggers = [];
 	const events = [];
-	if (!(container.flags & CONT_LOCKED)) {
-		// not-locked path of TryUnlock (Container.cpp:169)
-	} else if (!tryUnlockKey(container, actor, [actor])) {
+	if (!tryUnlockKey(container, actor, party)) {
 		warn("Thieving", "open refused: locked, no key in party");
 		if (feedback & FT_MISC) {
 			events.push({

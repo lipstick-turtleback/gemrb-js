@@ -19,20 +19,9 @@
 // documented deviation, see docs/engine/specs/interaction.md).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { EA } from "./constants.js";
 import { containerAt } from "./containers.js";
 import { thievingOf } from "./thieving.js";
-
-// Enemy-Ally values (includes/ie_stats.h:20–40, EA.IDS).
-export const EA = {
-	INANIMATE: 1,
-	PC: 2,
-	ALLY: 4,
-	CHARMED: 6,
-	GOODBUTRED: 28,
-	NEUTRAL: 128,
-	EVILCUTOFF: 200,
-	ENEMY: 255,
-};
 
 /** GameControl.cpp:1435 — the ATTACK-cursor test. */
 export function isHostileTo(allegiance) {

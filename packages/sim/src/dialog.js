@@ -29,6 +29,7 @@ import {
 	LOG_LEVEL,
 	mainLogger,
 } from "@grb/core";
+import { IF_NOINT } from "./constants.js";
 
 import { describeActor } from "./debug-label.js";
 import {
@@ -455,7 +456,7 @@ export class DialogSession {
 				speaker: this.speaker,
 				target: newTarget,
 				dialogRef: trans.dialog,
-				initialState: trans.stateIndex !== INVALID ? trans.stateIndex : undefined,
+				initialState: trans.stateIndex,
 			});
 			return session ? { ended: false, redirectedTo: trans.dialog } : { ended: true };
 		}
@@ -531,7 +532,14 @@ const evaluate = (cond, owner, world) => evaluateCondition(cond, owner, world);
  * the callers (e.g. GameScript::StartDialogue), we absorb it here.
  * @returns {Promise<DialogSession|null>}
  */
-export async function openDialog({ game, speaker, target, dialogRef = "", initialState } = {}) {
+export async function openDialog({
+	game,
+	speaker,
+	target,
+	dialogRef = "",
+	initialState,
+	talkCount = false,
+} = {}) {
 	if (!target) {
 		// GemRB: "invalid dialog object"
 		mainLogger.warning("Dialog", "InitDialog without a target");
@@ -573,6 +581,13 @@ export async function openDialog({ game, speaker, target, dialogRef = "", initia
 		return null;
 	}
 
+	// DialogHandler.cpp:230–255: count the successful talk after checking
+	// the entry conditions. BG2 stops the target's previous orders here.
+	if (talkCount) target.talkCount = (target.talkCount ?? 0) + 1;
+	if (initialState === undefined && !(target.internalFlags & IF_NOINT)) {
+		target.stop?.();
+		target.movable?.stop?.(); // Movable.cpp:943–947
+	}
 	game.activeDialog = session;
 	mainLogger.message(
 		"Dialog",

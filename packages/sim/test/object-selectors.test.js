@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AreaMap, buildScriptRegistry, evaluateTrigger, Game, Scriptable } from "@grb/sim";
+import { AreaMap, buildScriptRegistry, EA, evaluateTrigger, Game, Scriptable } from "@grb/sim";
 
 // The demo KEY's own opcode numbers (TRIGGER.ids/ACTION.ids) in hex.
 const TRIG_IDS = [
@@ -100,32 +100,31 @@ test("LastHeardBy/LastHelp/LastTalkedToBy resolve recorded globalIds through the
 	assert.equal(game.resolveObject(obj(20, shouter.globalId), listener), listener);
 });
 
-test("NearestEnemyOf ranks only hostile actors, Nearest any actor", () => {
+test("NearestEnemyOf ranks opposing allegiances, Nearest any actor", () => {
 	const game = newGame();
 	const map = new AreaMap({ id: "ARTEST" });
 	game.addMap(map);
-	const owner = new Scriptable({ type: 1, scriptName: "owner" });
-	const neutral = new Scriptable({ type: 1, scriptName: "neutral" });
-	const near = new Scriptable({ type: 1, scriptName: "near" });
-	const far = new Scriptable({ type: 1, scriptName: "far" });
-	const pc = new Scriptable({ type: 1, scriptName: "PC" });
-	pc.isPC = true;
-	for (const a of [owner, neutral, near, far, pc]) map.addActor(a, game);
-	game.party.push(pc);
+	const owner = new Scriptable({ scriptName: "pc" });
+	const neutral = new Scriptable({ scriptName: "neutral" });
+	const near = new Scriptable({ scriptName: "near" });
+	const far = new Scriptable({ scriptName: "far" });
+	const farthest = new Scriptable({ scriptName: "farthest" });
+	for (const a of [owner, neutral, near, far, farthest]) map.addActor(a, game);
+	owner.allegiance = EA.PC;
+	neutral.allegiance = EA.NEUTRAL;
+	near.allegiance = far.allegiance = farthest.allegiance = EA.ENEMY;
 	owner.x = 0;
-	neutral.x = 5; // closest of all, but no hostility anywhere
+	neutral.x = 5;
 	near.x = 10;
 	far.x = 20;
-	pc.x = 30;
-	// Hostility via recorded attacks (nearest first, then far, then pc).
-	near.attackers = new Set([owner]);
-	far.attackers = new Set([owner]);
-	pc.hostile = true; // hostile creature facing the party
+	farthest.x = 30;
 
 	// NearestEnemyOf skips the closest non-enemy.
 	assert.equal(game.resolveObject(obj(12), owner), near);
 	// ThirdNearestEnemyOf walks the hostile list by rank.
-	assert.equal(game.resolveObject(obj(30), owner), pc);
+	assert.equal(game.resolveObject(obj(30), owner), farthest);
+	assert.equal(game.resolveObject(obj(12), near), owner);
+	assert.equal(game.resolveObject(obj(12), neutral), null);
 	// Nearest takes any living actor.
 	assert.equal(game.resolveObject(obj(14), owner), neutral);
 });
@@ -134,8 +133,10 @@ test("AttackOneRound records the attack; AttackedBy reads it back", () => {
 	const game = newGame();
 	const map = new AreaMap({ id: "ARTEST" });
 	game.addMap(map);
-	const attacker = new Scriptable({ type: 1, scriptName: "attacker" });
-	const victim = new Scriptable({ type: 1, scriptName: "victim" });
+	const attacker = new Scriptable({ scriptName: "attacker" });
+	const victim = new Scriptable({ scriptName: "victim" });
+	attacker.allegiance = EA.PC;
+	victim.allegiance = EA.ENEMY;
 	map.addActor(attacker, game);
 	map.addActor(victim, game);
 	game.addMap(map);

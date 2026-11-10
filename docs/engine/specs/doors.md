@@ -128,6 +128,14 @@ door flags `DOOR_KEY` (1024) the key is consumed (`:279` — BG2's
 `RemoveStoreItem` bookkeeping unmodeled). No key ⇒ `false` (`:130`). The
 BCS actions call it with the sender's `party` (`world.party`).
 
+Doors and containers now use the same key lookup in the live inventory
+(`actor.inv.items`). A party member searches the supplied party in
+order. A nonmember can use only its own key. Consumption removes the
+matched inventory entry and bag stores remain outside this port.
+The browser route takes the authored `MISC4C` from Shelf 2 in AR0602.
+`Door0601` consumes it on open, allowing the player to walk into
+`Tran0601`.
+
 ## 7. `Door::TryPickLock` (`Door.cpp:310–315`)
 
 ```

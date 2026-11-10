@@ -435,10 +435,11 @@ test("openContainer: lock check with FT_MISC gate, key unlocks, trap springs on 
 		[],
 	); // 0 → suppressed
 
-	const keyHolder = { id: 9, items: [{ resRef: "KEY01", flags: 0 }] };
+	const keyHolder = { id: 9, inv: { items: [{ resref: "KEY01", flags: 0 }] } };
 	const keyed = container({ flags: CONT_LOCKED, keyResRef: "KEY01" });
 	const withKey = openContainer(keyed, { actor: keyHolder, feedback: feedback.misc, strings });
 	assert.equal(withKey.ok, true); // TryUnlock via party scan (:90–95)
+	assert.equal(keyHolder.inv.items.length, 1, "containers leave the key in the live inventory");
 
 	const untrapped = openContainer(container({}), {
 		actor: lockpickActor,
@@ -463,13 +464,10 @@ test("openContainer: lock check with FT_MISC gate, key unlocks, trap springs on 
 test("tryUnlockKey: unlocked passes before key check; no key res → false", () => {
 	assert.equal(tryUnlockKey(container({ flags: 0 }), lockpickActor, []), true); // Container.cpp:169
 	assert.equal(tryUnlockKey(container({ flags: CONT_LOCKED }), lockpickActor, []), true === false); // empty keyResRef → false (:82)
-	const party = [{ id: 2, items: [{ resRef: "key02" }] }];
+	const opener = { id: 1, inv: { items: [] } };
+	const party = [opener, { id: 2, inv: { items: [{ resref: "key02" }] } }];
 	assert.equal(
-		tryUnlockKey(
-			container({ flags: CONT_LOCKED, keyResRef: "KEY02" }),
-			{ id: 1, items: [] },
-			party,
-		),
+		tryUnlockKey(container({ flags: CONT_LOCKED, keyResRef: "KEY02" }), opener, party),
 		true,
 	); // case-insensitive (GemRB compares names case-insensitively)
 	assert.equal(

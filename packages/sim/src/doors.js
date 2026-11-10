@@ -55,6 +55,7 @@ import {
  * iwd2-only, never set by our ARE boot.
  */
 import { inBBox, pointInPolygon } from "./containers.js";
+import { useInventoryKey } from "./inventory.js";
 import { dbg } from "./log.js";
 import { Scriptable } from "./scriptable.js";
 
@@ -290,19 +291,16 @@ export class Door extends Scriptable {
 	 */
 	tryUnlock(actor, party = []) {
 		if (!this.isLocked()) return true; // Door.cpp:276
-		const key = (this.keyResRef ?? "").toLowerCase();
-		if (!key) return false; // Highlightable.cpp:82
-		const removeKey = (this.flags & DOOR_KEY) !== 0; // Door.cpp:279
-		const holders = actor?.party ? actor.party : [actor, ...party]; // :84
-		for (const h of holders) {
-			if (!h?.items) continue;
-			const idx = h.items.findIndex((it) => (it?.resRef ?? "").toLowerCase() === key); // HasItemCore :90–95
-			if (idx < 0) continue;
-			if (removeKey) h.items.splice(idx, 1); // :104 RemoveItem
-			dbg("Door", "{} unlocked by key {}{} ", this.scriptName, key, removeKey ? " (consumed)" : "");
-			return true;
-		}
-		return false;
+		const consume = (this.flags & DOOR_KEY) !== 0; // Door.cpp:279
+		if (!useInventoryKey(actor, party, this.keyResRef, consume)) return false;
+		dbg(
+			"Door",
+			"{} unlocked by key {}{}",
+			this.scriptName,
+			this.keyResRef,
+			consume ? " (consumed)" : "",
+		);
+		return true;
 	}
 
 	/** Door::Visible (Door.cpp:298–302): a secret door is invisible until

@@ -94,6 +94,13 @@ open (BG2's "game continues behind dialog").
 (else `DF_INTERACT` → `InteractCount++`); then (BG2, not IWD2 rules)
 `target->Stop()` — the NPC abandons its current action unless `IF_NOINT`.
 
+The sim uses this entry order for player-initiated and scripted talks
+that request `BD_TALKCOUNT`. Its initial-state check sees the preceding
+count, then the successful open increments the target's count and
+clears interruptible orders and movement
+(`DialogHandler.cpp:230–255`, `Movable.cpp:943–947`). Redirected states
+enter through the transition path (`DialogHandler.cpp:349–412`).
+
 Then:
 
 ```

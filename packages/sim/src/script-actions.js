@@ -25,6 +25,7 @@ import {
 	DS_NONAME,
 	DS_SPEECH,
 	DS_WAIT,
+	EA,
 	FT_ANY,
 	FT_MISC,
 	IF_NOINT,
@@ -910,10 +911,13 @@ export function registerCoreActions(registry) {
 		return "done"; // :2654
 	});
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
-	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style
-	// AI checks; no target involved.
+	// Actions.cpp:872–883 Enemy(): clear charm and change the actor's EA.
 	registerAction(registry, "Enemy", ({ owner }) => {
-		owner.hostile = true;
+		if (owner.type === TYPE.ACTOR) {
+			owner.fxqueue?.removeAllEffectsByOpcode(5); // FXOpcodes.cpp:720, State:Charmed
+			owner.allegiance = EA.ENEMY;
+			info("Action", "{} turns hostile", describeActor(owner));
+		}
 		return "done";
 	});
 	// GameScript/Actions.cpp:5197 AttackOneRound: the stored object is

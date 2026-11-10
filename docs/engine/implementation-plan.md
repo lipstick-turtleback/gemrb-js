@@ -476,6 +476,13 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 82): **one integrated dungeon encounter**. The browser
+plays Ilyich's own dialog, observes the resulting enemy allegiance,
+and verifies both sides deal damage. It takes the real exit key from
+Shelf 2, opens Door0601 and walks the AR0602 ↔ AR0601 round trip.
+The encounter and door state survive the return. The test stages
+positions between the verbs. [Feature audit](./specs/feature-audit.md#integrated-dungeon-encounter).
+
 Landed (round 81): **authored startup flags and scoped BCS variables**.
 Compiled and dialog-text variable addresses share the same scope rules.
 The area wrapper uses the map's ID and runs on tick one before resuming

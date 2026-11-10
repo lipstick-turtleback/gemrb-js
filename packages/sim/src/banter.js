@@ -377,12 +377,7 @@ export function beginConversation(
 		// unmodelled, no alignment read in the sim.
 		return "done";
 	}
-	void openDialog({ game, speaker, target, dialogRef }).then((session) => {
-		// BD_TALKCOUNT lands on the InitDialog *target* — the NPC whose
-		// file plays (DialogChooseInitial, DialogHandler.cpp:233–241),
-		// once the initial state was found (session truthy).
-		if (talkCount && session) target.talkCount = (target.talkCount ?? 0) + 1;
-	});
+	void openDialog({ game, speaker, target, dialogRef, talkCount });
 	return "done";
 }
 

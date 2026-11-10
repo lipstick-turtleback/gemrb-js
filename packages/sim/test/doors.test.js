@@ -312,13 +312,18 @@ test("tryUnlock: unlocked → true, no key → false, key WITHOUT DOOR_KEY stays
 test("tryUnlock: party scan + DOOR_KEY consumes the key (Highlightable.cpp:84–90, Door.cpp:279)", () => {
 	const door = new Door(doorBlock({ keyResRef: "KEY01", flags: DOOR_LOCKED | 1024 }), {}); // DOOR_KEY 1024
 	const lone = actor({ items: [] });
-	const holder = actor({ items: [{ resRef: "KEY01" }] });
+	const holder = actor({ inv: { items: [{ resref: "KEY01" }] } });
 	assert.equal(
 		door.tryUnlock(lone, [holder]),
+		false,
+		"non-party actors can only use their own key",
+	);
+	assert.equal(
+		door.tryUnlock(lone, [lone, holder]),
 		true,
 		"party members searched (Highlightable.cpp:84–90)",
 	);
-	assert.equal(holder.items.length, 0, "DOOR_KEY door eats the key (BG2 REVERSE_DOOR off)");
+	assert.equal(holder.inv.items.length, 0, "DOOR_KEY door eats the key (BG2 REVERSE_DOOR off)");
 	// Actor with its own party array beats the party param.
 	const door2 = new Door(doorBlock({ keyResRef: "KEY02", flags: DOOR_LOCKED | 1024 }), {});
 	const buddy = actor({ items: [{ resRef: "KEY02" }] });

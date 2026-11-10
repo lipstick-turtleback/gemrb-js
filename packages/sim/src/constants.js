@@ -119,8 +119,19 @@ export const XP_DISARM = 1;
 export const XP_LEARNSPELL = 2;
 export const XP_PICKPOCKET = 3;
 
-/** Good-vs-evil cutoff: EA above this blocks pickpocketing (ie_stats.h:37, used Actions.cpp:4679). */
-export const EA_EVILCUTOFF = 200;
+/** Enemy-Ally values (ie_stats.h:20–40, EA.IDS). */
+export const EA = {
+	INANIMATE: 1,
+	PC: 2,
+	ALLY: 4,
+	CHARMED: 6,
+	GOODBUTRED: 28,
+	GOODCUTOFF: 30,
+	NEUTRAL: 128,
+	EVILCUTOFF: 200,
+	ENEMY: 255,
+};
+export const EA_EVILCUTOFF = EA.EVILCUTOFF;
 
 // Feedback channels (Interface.h:243–252). `HasFeedback(type) =
 // FeedbackLevel & type` (Interface.cpp:3040–3042); FeedbackLevel defaults to

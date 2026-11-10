@@ -7,11 +7,13 @@
 import { mainLogger } from "@grb/core";
 
 import { banterTick } from "./banter.js";
-import { COMBAT_COUNTER, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
+import { isInvisibleTo, withinRangeFeet } from "./combat.js";
+import { COMBAT_COUNTER, EA, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
 import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
 import { info } from "./log.js";
 import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
+import { STAT } from "./stats.js";
 import { getHour, timeStruct } from "./time.js";
 
 // GemRB Game.h GAMEID_MIN: real actors live at/above this, so the special
@@ -275,13 +277,12 @@ export class Game extends Scriptable {
 						a !== subject &&
 						!((a.internalFlags ?? 0) & IF_REALLYDIED) &&
 						!a.dead &&
-						(!hostileOnly || this.#isEnemyOf(a, subject)),
+						(!hostileOnly || this.#isVisibleEnemyOf(a, subject, map)),
 				)
 				.sort(
 					(a, b) =>
-						Math.abs(a.x - subject.x) +
-						Math.abs(a.y - subject.y) -
-						(Math.abs(b.x - subject.x) + Math.abs(b.y - subject.y)),
+						Math.hypot(a.x - subject.x, a.y - subject.y) -
+						Math.hypot(b.x - subject.x, b.y - subject.y),
 				);
 			return cands[rank] ?? null;
 		};
@@ -431,17 +432,22 @@ export class Game extends Scriptable {
 		return this.#groupOf(subject)[0] ?? null;
 	}
 
-	/**
-	 * Minimal hostility relation for NearestEnemyOf: GemRB's full model
-	 * (allegiance + reaction + stance tables) needs stats parsing; for now
-	 * two actors are enemies when either recorded an attack by the other,
-	 * or either stands in the hostile stance (Enemy() flips it — a brawler
-	 * like the AR0601 crowd is at war with everyone nearby).
-	 */
-	#isEnemyOf(a, b) {
-		if (a === b) return false;
-		if (a.attackers?.has(b) || b.attackers?.has(a)) return true;
-		return !!(a.hostile || b.hostile);
+	// Matching.cpp:721–769, GSUtils.cpp:1920–1928: the two EA groups are
+	// enemies to each other. DoObjectChecks (Matching.cpp:96–137) gates
+	// visibility. Creature-protection effects and schedules are unmodeled.
+	#isVisibleEnemyOf(candidate, subject, map) {
+		const originEA = subject.allegiance ?? EA.NEUTRAL;
+		const targetEA = candidate.allegiance ?? EA.NEUTRAL;
+		const opposed =
+			(originEA <= EA.GOODCUTOFF && targetEA >= EA.EVILCUTOFF) ||
+			(originEA >= EA.EVILCUTOFF && targetEA <= EA.GOODCUTOFF);
+		return (
+			opposed &&
+			!candidate.deactivated &&
+			!isInvisibleTo(candidate, subject) &&
+			withinRangeFeet(subject, candidate, subject.stats?.getStat?.(STAT.VISUALRANGE) ?? 28) &&
+			map.isVisibleLOS(subject.pos, candidate.pos)
+		);
 	}
 
 	/** GemRB Game::GetScriptableVariable / SetScriptableVariable (Game.cpp). */

@@ -159,7 +159,8 @@ holds no per-tick detector behind it.
   `removeKey = false` → the key is never consumed**, and no path clears
   `CONT_LOCKED` — a key-unlocked container stays locked to bashes/picks
   (law, not bug). No holder → `false` → caller shows `ContLocked`
-  (`FT_MISC`) and aborts.
+  (`FT_MISC`) and aborts. Containers and doors share the live-inventory
+  lookup, including case-insensitive resrefs and the party-member rule.
 - Unlocked: `Trapped ? TRIGGER_OPENED (0x52) : TRIGGER_HARMLESS_OPENED
   (0x9d)` (`Scriptable.h:173–174`), then `TriggerTrap(0, globalID)`, then
   `SetCurrentContainer` (trade window).

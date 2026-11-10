@@ -12,7 +12,7 @@
 // evaluate false, like GemRB's "trigger not found" path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { getWeaponRange, withinPersonalRangeFeet } from "./combat.js";
+import { getWeaponRange, withinPersonalRangeFeet, withinRangeFeet } from "./combat.js";
 import { IF_REALLYDIED, TRIGGER_WASINDIALOG, TYPE } from "./constants.js";
 import { hasInventoryItem } from "./inventory.js";
 import { readScriptVariable } from "./script-variables.js";
@@ -92,9 +92,7 @@ export function registerCoreTriggers(registry) {
 		// numeric result is identical to See for both triggers.
 		void detect;
 		const feet = owner.stats?.getStat?.(STAT.VISUALRANGE) ?? 28;
-		const dx = (target.x ?? 0) - (owner.x ?? 0);
-		const dy = (target.y ?? 0) - (owner.y ?? 0);
-		return (dx * dx) / 256 + (dy * dy) / 144 <= feet * feet ? 1 : 0;
+		return withinRangeFeet(owner, target, feet) ? 1 : 0;
 	};
 	registerTrigger(registry, "See", (ctx) => seeCore({ ...ctx, detect: false }));
 	registerTrigger(registry, "Detect", (ctx) => seeCore({ ...ctx, detect: true }));

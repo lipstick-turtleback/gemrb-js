@@ -36,22 +36,23 @@ Round 81 addresses P05 and P06. The demo's AR0602 opening script writes
 The complete opening cutscene still depends on response scheduling and
 missing actions. See [compiled variable scopes](bcs-interpreter.md#16-compiled-variable-scopes).
 
-### Candidate for the integrated playability test
+### Integrated dungeon encounter
 
-The demo has a native dialogue-to-combat path in AR0602. Ilyich
-(`DUECLA01`) starts with allegiance 128 and his own `ILYICH` dialog.
-Reply slot zero in state zero leads to state one. Its exit queues
-`Shout(99)` and `Enemy()`. A headless probe with the corrected startup
-reached Chapter 1, selected that reply and observed both actions run.
-Ilyich's allegiance stayed at 128, so the browser action menu still
-classifies him as talkable. GemRB updates the allegiance to 255 in
-this action. [Pending encounter actions](bcs-interpreter.md#17-pending-encounter-actions)
+Round 82 addresses P07 and the dialog-to-combat break. The browser test
+starts with the authored AR0602 placement and Chapter 1 startup.
+Ilyich (`DUECLA01`) uses his own `ILYICH` dialog. Reply slot zero leads
+to state one, whose exit queues `Shout(99)` and `Enemy()`. The latter
+sets Ilyich's allegiance to 255, which exposes Attack and lets his own
+combat script acquire the PC. Both sides inflict damage.
+[Encounter allegiance](bcs-interpreter.md#17-encounter-allegiance-and-targeting)
 
-The same scene can then exercise the real `Tran0601` region to AR0601
-and the return trip. Its acceptance is an observable dialog consequence,
-a fight and a return to the changed map with the same player. This
-replaces the forced dialog resource used in the existing isolated
-browser smoke test as evidence for the integrated path.
+The route also takes `MISC4C` from Shelf 2 through the chest window,
+uses it to open `Door0601`, then walks through the real AR0602 ↔ AR0601
+regions. The return check verifies the same player and inventory,
+Chapter 1, Ilyich's HP, allegiance and talk count, and the open door.
+The test stages the player near the encounter, shelf and exit and
+fixes combat rolls. Navigation across the whole floor and the opening
+cutscene remain separate coverage. [Door key law](doors.md#6-doortryunlock-doorcpp274281--highlightablecpp81131)
 
 ## Confirmed defects and flakes
 

@@ -1165,6 +1165,151 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(returned).toEqual({ sameMap: true, npcState: true, samePC: true, oneMap: true });
 	});
 
+	test("Ilyich's reply starts a fight that persists across an area round trip", async ({
+		page,
+	}) => {
+		await page.goto("/?game=/game");
+		await expect(page.locator("#status")).toContainText(/ar0602: .*scripted actor/i, {
+			timeout: 60_000,
+		});
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("CHAPTER")))
+			.toBe(1);
+
+		// Stage the PC beside the real CRE. Stabilize the dice and HP so
+		// random chargen and long walks do not decide whether the test passes.
+		const bossId = await page.evaluate(() => {
+			const { pc, map, game } = window.__grbSim;
+			const boss = map.actors.find((actor) => actor.creResRef === "DUECLA01");
+			pc.movable.stop();
+			pc.pos = { x: boss.x - 30, y: boss.y };
+			pc.oldPos = { ...pc.pos };
+			pc.movable.stamp();
+			pc.hp = pc.hpMax = 200;
+			pc.thac0 = 1;
+			game.rng = () => 0.9;
+			window.__ilyichRun = { pc, map, game, boss, item: pc.inv.items[0], bossHp: boss.hp };
+			return boss.globalId;
+		});
+		const clickWorld = async (point, button = "left") => {
+			const box = await page.locator("#view").boundingBox();
+			const pos = await page.evaluate((point) => {
+				const { boss } = window.__ilyichRun;
+				const { x, y } = point ?? boss.pos;
+				const { width, height } = document.querySelector("#view").getBoundingClientRect();
+				const camera = window.__grbCamera;
+				camera.scale = 3;
+				camera.tx = width / 2 - x * camera.scale;
+				camera.ty = height / 2 - y * camera.scale;
+				return { x: width / 2, y: height / 2 };
+			}, point);
+			await page.mouse.click(box.x + pos.x, box.y + pos.y, { button });
+		};
+
+		await clickWorld(null);
+		const dlg = page.locator("#dlg");
+		const reply = dlg.getByRole("button", { name: /^1 · / });
+		await expect(reply).toBeVisible();
+		expect(await page.evaluate(() => window.__grbSim.game.activeDialog?.resRef)).toBe("ilyich");
+		await reply.click();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.stateIndex))
+			.toBe(1);
+		await dlg.getByRole("button", { name: /exit dialogue/i }).click();
+		await expect(dlg).toBeHidden();
+		await expect.poll(() => page.evaluate(() => window.__ilyichRun.boss.allegiance)).toBe(255);
+
+		await clickWorld(null, "right");
+		await page
+			.locator("#ctx-menu")
+			.getByRole("button", { name: /^attack/i })
+			.click();
+		await expect
+			.poll(
+				() =>
+					page.evaluate((bossId) => {
+						const { pc, boss, bossHp } = window.__ilyichRun;
+						return {
+							pcHit: pc.lastHitter === bossId,
+							bossHit: boss.lastHitter === pc.globalId && boss.hp < bossHp,
+						};
+					}, bossId),
+				{ timeout: 30_000 },
+			)
+			.toEqual({ pcHit: true, bossHit: true });
+
+		// Shelf 2 holds the original MISC4C exit key. Take it through the
+		// container UI so the door uses the same inventory the player sees.
+		const stagePlayer = (point) =>
+			page.evaluate((point) => {
+				const { pc } = window.__grbSim;
+				pc.stop();
+				pc.movable.stop();
+				pc.pos = point;
+				pc.oldPos = { ...point };
+				pc.movable.stamp();
+			}, point);
+		await stagePlayer({ x: 3730, y: 916 });
+		await clickWorld({ x: 3766, y: 887 });
+		const shelf = page.locator("#chest");
+		await expect(shelf).toBeVisible();
+		await shelf.locator(".grb-tile").first().click();
+		const hasKey = () =>
+			page.evaluate(() => window.__grbSim.pc.inv.items.some((item) => item.resref === "MISC4C"));
+		await expect.poll(hasKey).toBe(true);
+		await page.keyboard.press("Escape");
+		await page.keyboard.press("Escape");
+
+		// Stage the next walking leg at Exit0601. Both crossings use
+		// canvas movement and the original ARE travel-region polygons.
+		await stagePlayer({ x: 2025, y: 316 });
+		await page.evaluate(() => {
+			const { boss } = window.__ilyichRun;
+			window.__ilyichRun.hurtHp = boss.hp;
+		});
+		await clickWorld({ x: 1968, y: 255 });
+		await expect
+			.poll(() =>
+				page.evaluate(() =>
+					window.__grbSim.map.doors.find((door) => door.scriptName === "Door0601")?.isDoorOpen(),
+				),
+			)
+			.toBe(true);
+		await expect.poll(hasKey).toBe(false);
+		await clickWorld({ x: 1968, y: 255 });
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.map.id), { timeout: 15_000 })
+			.toBe("AR0601");
+		await clickWorld({ x: 2376, y: 1806 });
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.map.id), { timeout: 15_000 })
+			.toBe("AR0602");
+		const returned = await page.evaluate(() => {
+			const { pc, game, map } = window.__grbSim;
+			const before = window.__ilyichRun;
+			return {
+				samePlayer: pc === before.pc && game.party[0] === pc,
+				sameWorld: game === before.game && map === before.map,
+				keptItem: pc.inv.items.includes(before.item),
+				chapter: game.getVariable("CHAPTER"),
+				ilyich: map.actors.includes(before.boss) && before.boss.allegiance,
+				keptDamage: before.boss.hp === before.hurtHp,
+				talkCount: before.boss.talkCount,
+				doorOpen: map.doors.find((door) => door.scriptName === "Door0601")?.isDoorOpen(),
+			};
+		});
+		expect(returned).toEqual({
+			samePlayer: true,
+			sameWorld: true,
+			keptItem: true,
+			chapter: 1,
+			ilyich: 255,
+			keptDamage: true,
+			talkCount: 1,
+			doorOpen: true,
+		});
+	});
+
 	test("an unavailable travel destination leaves the current session usable", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 60_000 });

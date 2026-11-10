@@ -50,6 +50,7 @@ import {
 	defaultActionFor,
 	deriveSlotTypes,
 	detectTrap,
+	EA,
 	equippedBySlot,
 	equippedSlots,
 	FT_ACTIONS,
@@ -756,6 +757,7 @@ async function startSim() {
 	// deviations (no CharGen.py, no CONMOD).
 	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
 	pc.isPC = true;
+	pc.allegiance = EA.PC; // Actions.cpp:3113, the party-join allegiance
 	const gen0 = makeDefaultPC({ rng: g.rng });
 	pc.name = gen0.name;
 	pc.animId = gen0.animId; // human paperdoll body 0x6100/0x6110 (AVATARS.2DA)
@@ -791,6 +793,7 @@ async function startSim() {
 	// legacy host fields the UI already reads.
 	pc.stats = new StatTable();
 	pc.stats.setBase(STAT.AC, gen0.ac);
+	pc.stats.setBase(STAT.VISUALRANGE, 28); // CREImporter.cpp:827, standard visual range
 	// MOVEMENTRATE must be seeded once a stats table exists: movable.js
 	// speed() prefers stats.getStat over the legacy actor.movementRate
 	// fallback (Actor.cpp:403–427), and an unset base reads 0 → frozen
@@ -1938,7 +1941,7 @@ function executeAction(target, actionId) {
 		// no key → ContLocked (FT_MISC) and stop; otherwise the container's
 		// script gets TRIGGER_OPENED (trapped) or TRIGGER_HARMLESS_OPENED
 		// (0x9d), then TriggerTrap runs. openContainer models the law.
-		const r = openContainer(c, tctx);
+		const r = openContainer(c, { ...tctx, party: sim.game.party });
 		consumeThieving(r);
 		if (r.ok) {
 			c.opened = true; // our addition: open state for the view
@@ -2722,7 +2725,7 @@ async function startTalk() {
 	if (!target.dialogResRef) {
 		return status(`${target.shortName ?? `#${target.globalId}`} has nothing to say`);
 	}
-	const session = await openDialog({ game: sim.game, speaker: sim.pc, target });
+	const session = await openDialog({ game: sim.game, speaker: sim.pc, target, talkCount: true });
 	if (!session) return status(`dialog "${target.dialogResRef}" not found`);
 	gameLog("dialog", `You begin a conversation with ${target.shortName ?? `#${target.globalId}`}.`);
 	status(

@@ -793,14 +793,29 @@ law. Slot 4 checks `LOCALS:AIRMEPHITCOMBAT` before `ReallyForceSpell`
 and their projectile definitions before advancing the synchronous
 headless clock, then verifies the actor targets and damages the PC.
 
-## 17. Pending encounter actions
+## 17. Encounter allegiance and targeting
 
 - `Enemy()` on an actor removes its `State:Charmed` effects and sets
-  base `IE_EA` to `EA_ENEMY` (`Actions.cpp:872–883`). `Ally()` shares
-  the removal step and protects familiars (`Actions.cpp:885–894`).
-  The sim's `Enemy()` currently sets a separate hostility flag. The
-  actor's allegiance still controls the web interaction menu and the
-  `Allegiance()` trigger.
+  base `IE_EA` to `EA_ENEMY` (`Actions.cpp:872–883`). The BG2 charm
+  effect is opcode 5 (`FXOpcodes.cpp:720`). The sim writes the actor's
+  existing allegiance field, read by `Allegiance()`, target selection,
+  and the web action menu. The web PC starts at `EA_PC`, following the
+  allegiance assignment in `JoinParty` (`Actions.cpp:3113`).
+  `Ally()` shares the removal step and protects familiars
+  (`Actions.cpp:885–894`). The latter action is pending.
+- `NearestEnemyOf` and the ranked variants classify the subject and
+  candidates by `IE_EA`. Values at or below `EA_GOODCUTOFF` (30)
+  oppose those at or above `EA_EVILCUTOFF` (200). Neutral subjects
+  have no enemies (`Objects.cpp:855–903`, `GSUtils.cpp:1920–1928`,
+  `Matching.cpp:721–769`, `ie_stats.h:20–40`). The sim applies the
+  same-area, living, visible and in-range checks, then ranks by pixel
+  distance. Its LOS query uses the available pixel-ray map method.
+  Scheduled targets and creature-protection effect exclusions from
+  `Matching.cpp:96–137/747–748` remain pending. The player uses the
+  standard 28-foot visual range (`CREImporter.cpp:827`).
+
+### Pending activation actions
+
 - `Deactivate()` hides a resolved actor. An unresolved selector goes
   to the ambient-animation fallback. Containers and regions have
   their own flag branches (`Actions.cpp:2790–2815`). The action

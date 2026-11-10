@@ -2834,3 +2834,26 @@ its actors. Tick one bypasses the phase check
 the original startup flag writes under these rules. The response
 scheduler and its cutscene actions are tracked separately in the
 [BCS spec](./specs/bcs-interpreter.md#16-compiled-variable-scopes).
+
+## 2026-11-10 — round 82: Ilyich encounter and the keyed exit
+
+Drive the dialog menu, combat targeting and BCS allegiance tests from
+the actor's shared allegiance field. `Enemy()` clears charm effects
+before assigning 255 (`Actions.cpp:872–883`). `NearestEnemyOf` uses
+the good and evil groups, range and visibility
+(`GSUtils.cpp:1920–1928`, `Matching.cpp:96–137/721–769`), with the
+sim's pixel-ray LOS. The browser PC carries player allegiance and the
+standard visual range so both sides can resolve and reach targets.
+
+Handle the first talk count and stop on the engine's successful dialog
+entry path (`DialogHandler.cpp:230–255`). Scripted talks and player
+clicks request the same count behavior. External transitions keep
+their continuation path. A shared live-inventory lookup also gives
+both door and container actions the correct key-holder search
+(`Highlightable.cpp:81–132`). Legacy detached item arrays remain
+supported. Containers keep their keys and flagged doors consume them.
+
+The browser integration uses the demo's own Ilyich dialog, Shelf 2 key
+and reciprocal travel regions. It stages the player between encounters
+and pins combat RNG and player durability. The route asserts real
+damage in both directions and retention of the live state on return.

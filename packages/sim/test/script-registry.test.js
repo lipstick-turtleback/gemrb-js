@@ -11,6 +11,7 @@ import {
 	AreaMap,
 	buildScriptRegistry,
 	CompiledScript,
+	EA,
 	evaluateTrigger,
 	Game,
 	IF_FORCEUPDATE,
@@ -513,7 +514,7 @@ test("MoveToObjectNoInterrupt releases on a self-target and clears IF_NOINT", as
 	assert.equal(owner.internalFlags & IF_NOINT, 0, "the IF_NOINT arm calls Interrupt()");
 });
 
-test("Enemy flips the hostile stance and drains; AttackOneRound faces the target", () => {
+test("Enemy changes the actor's allegiance and drains; AttackOneRound faces the target", () => {
 	const registry = buildScriptRegistry({
 		triggerIdsText: BATCH_TRIG_IDS,
 		actionIdsText: BATCH_ACT_IDS,
@@ -530,7 +531,7 @@ test("Enemy flips the hostile stance and drains; AttackOneRound faces the target
 
 	owner.queueActions([ac(10)], game);
 	owner.update({ world: game });
-	assert.equal(owner.hostile, true);
+	assert.equal(owner.allegiance, EA.ENEMY);
 	assert.equal(owner.currentAction, null, "Enemy is instant");
 
 	owner.queueActions([ac(105, { object: { fields: [target.globalId] } })], game);

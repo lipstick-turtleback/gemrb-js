@@ -98,6 +98,13 @@ export function getWeaponRange(actor) {
 	return Math.min(range, visual);
 }
 
+/** WithinRange (Core.cpp:201–204): apply Feet2Pixels on the BG2 axes. */
+export function withinRangeFeet(a, b, feet) {
+	const dx = (b.x ?? 0) - (a.x ?? 0);
+	const dy = (b.y ?? 0) - (a.y ?? 0);
+	return (dx * dx) / 256 + (dy * dy) / 144 <= feet * feet;
+}
+
 /**
  * `Core::WithinPersonalRange` (Core.cpp:213–217): PersonalDistance between
  * the actors ≤ Feet2Pixels(distance, angle).
