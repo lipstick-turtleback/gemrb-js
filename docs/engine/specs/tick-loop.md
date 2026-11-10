@@ -92,7 +92,7 @@ UpdateSpawns()                                # Map.cpp:2915, §6
 Called once per world tick per actor; decides whether scripts run:
 
 ```
-if Ticks % 16 != GlobalID % 16 and not (type==ST_AREA and Ticks>1): return
+if Ticks % 16 != GlobalID % 16 and (type != ST_AREA or Ticks > 1): return
 needsUpdate = (CurrentAction == null)
            or TriggerCountdown > 0
            or IdleTicks > 15
@@ -113,7 +113,8 @@ execute scripts:
 
 Determinism note: `GlobalID` is assigned in load/creation order, so the
 stagger phase is reproducible for a given save/seed. Our port must assign
-GlobalIDs identically (creation order) and document the assignment.
+GlobalIDs in creation order. The sim's area script wrapper uses its map's
+ID and gets an unconditional first pass before returning to its phase.
 
 ## 6. Spawn points & rest interrupts
 

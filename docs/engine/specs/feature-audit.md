@@ -31,6 +31,28 @@ Round 80 addresses P03 for the browser's live single-player session. The
 real AR0601 ↔ AR0602 round trip retains the player, game and changed area
 state. See [live area transfer](area-placement.md#live-area-transfer-and-return-trips).
 
+Round 81 addresses P05 and P06. The demo's AR0602 opening script writes
+`NEWGAME` on tick one and advances the chapter flag on a later pass.
+The complete opening cutscene still depends on response scheduling and
+missing actions. See [compiled variable scopes](bcs-interpreter.md#16-compiled-variable-scopes).
+
+### Candidate for the integrated playability test
+
+The demo has a native dialogue-to-combat path in AR0602. Ilyich
+(`DUECLA01`) starts with allegiance 128 and his own `ILYICH` dialog.
+Reply slot zero in state zero leads to state one. Its exit queues
+`Shout(99)` and `Enemy()`. A headless probe with the corrected startup
+reached Chapter 1, selected that reply and observed both actions run.
+Ilyich's allegiance stayed at 128, so the browser action menu still
+classifies him as talkable. GemRB updates the allegiance to 255 in
+this action. [Pending encounter actions](bcs-interpreter.md#17-pending-encounter-actions)
+
+The same scene can then exercise the real `Tran0601` region to AR0601
+and the return trip. Its acceptance is an observable dialog consequence,
+a fight and a return to the changed map with the same player. This
+replaces the forced dialog resource used in the existing isolated
+browser smoke test as evidence for the integrated path.
+
 ## Confirmed defects and flakes
 
 | ID      | Priority                                        | Finding                                                              | Evidence and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

@@ -238,9 +238,9 @@ model; `LeaveAreaLUA` the worldmap; `RealSetGlobalTimer` (29) +
 the paused game clock; **resolved round 76 — §14**); visual/cutscene
 families the host.
 
-- **A "global timer" is just a global variable** holding an absolute
+- **A global timer is a scoped script variable** holding an absolute
   expiry tick: `SetGlobalTimer` stores `seconds × tps + GameTime` in the
-  GLOBAL scope (`Actions.cpp:138–145`); `GlobalTimerExpired`/`NotExpired`
+  scope encoded in its name (`Actions.cpp:138–145` and §16). `GlobalTimerExpired`/`NotExpired`
   (`Triggers.cpp:818–839`) compare it to `GameTime` with **both arms
   strict** (`value < GameTime` / `value > GameTime`) and **zero or missing
   is never valid on either arm** (BG2 never sets `ZERO_TIMER_IS_VALID`, so
@@ -650,9 +650,8 @@ family on `RealTime`.
   `globaljaheiraromance` scripts stamp 1/10/30/3600/36000 s.
 - **`RealGlobalTimerExact`/`Expired`/`NotExpired` (masked 181/182/183,
   disc `0x40B5–7`, `Triggers.cpp:778–805`)**: all three first require the
-  global to be **present and nonzero** (`valid && value1 != 0` — a zero
-  timer ≡ missing, unlike the §9 `GlobalTimer*` pair which treat 0 as
-  expired-immediately); then Exact is `value1 == RealTime` (a **one-tick
+  timer to have a valid scope and a nonzero value (`valid && value1 != 0`),
+  as with the §9 expiry comparisons. Exact is `value1 == RealTime` (a **one-tick
   window** — the trigger can fire on exactly the deadline tick and never
   again), Expired is strict `value1 < RealTime` (equality is **not**
   expired), NotExpired is `value1 > RealTime`. The disc only uses
@@ -748,3 +747,64 @@ only for entries marked `IE_INV_ITEM_STACKED` (`Inventory.cpp:263–290`).
 Tests in `script-inventory.test.js` cover a live transfer, required flags,
 the dead-slot quirk, and the compiled DOOREXIT and AR1512 triggers against
 demo resources. CRE item mounting is documented in [inventory.md](inventory.md).
+
+## 16. Compiled variable scopes
+
+BCS records encode a scope and variable in one string such as
+`ar0602newgame`, `globalchapter`, or `localspatrol`. GemRB splits an
+implicit scope at character six and skips an optional colon
+(`GSUtils.cpp:1753–1795/1803–1854`). GemRB also merges scoped parameters
+when it compiles text (`GameScript.cpp:158/165/167`,
+`ParseText.cpp:165/343`). The sim's DLG compiler emits the name and
+scope separately. The action and trigger handlers resolve both forms to
+the same case-insensitive address.
+
+- `GLOBAL` belongs to the game. `LOCALS` belongs to the sender. For an
+  area script, its locals are the map's variables. For the game script,
+  its locals are the game globals.
+- `MYAREA` belongs to the sender's current map. An explicit area scope
+  resolves against loaded maps. The sim stores named area variables in
+  the game under their map ID so they survive the browser's in-memory
+  return trips.
+- An unset variable in a valid scope reads as zero. `Global`,
+  `GlobalLT`, and `GlobalGT` compare signed 32-bit values and fail for
+  invalid scopes (`Triggers.cpp:672–710`). `SetGlobal` writes a 32-bit
+  word and `IncrementGlobal` wraps at that width
+  (`Actions.cpp:108–111/3428–3433`). Invalid writes are ignored.
+- `SetGlobalTimer` and `RealSetGlobalTimer` store their deadline in
+  the encoded scope. The timer readers compare unsigned values
+  (`Actions.cpp:138–145/176–182`, `Triggers.cpp:779–839`).
+  `GlobalTimerExact` permits zero equality in a valid scope
+  (`Triggers.cpp:806–815`) and remains unbound in the sim.
+
+The real-disc test loads AR0602, runs its authored `OnCreation` block
+and checks `AR0602:NEWGAME` on tick one. A later pass sets
+`AR0602:TAKEIMPORTITEMS` and `GLOBAL:CHAPTER`. This proves those quest
+flag writes. The authored cutscene and the full response scheduler are
+separate work. GemRB stops at the first selected response unless it ends
+with `Continue()` (`GameScript.cpp:1881–1926/2150–2171`). The opcode
+body is empty (`Actions.cpp:1957–1959`). The sim currently queues
+every passing block and treats `Continue()` as a queue clear.
+
+AR0601's Air Mephit (`MEPAIR01`) also exercises the corrected variable
+law. Slot 4 checks `LOCALS:AIRMEPHITCOMBAT` before `ReallyForceSpell`
+3943 and sets the local to one. That value allows the close-range
+`ForceSpell` 3942 block. The real-disc combat test loads those spells
+and their projectile definitions before advancing the synchronous
+headless clock, then verifies the actor targets and damages the PC.
+
+## 17. Pending encounter actions
+
+- `Enemy()` on an actor removes its `State:Charmed` effects and sets
+  base `IE_EA` to `EA_ENEMY` (`Actions.cpp:872–883`). `Ally()` shares
+  the removal step and protects familiars (`Actions.cpp:885–894`).
+  The sim's `Enemy()` currently sets a separate hostility flag. The
+  actor's allegiance still controls the web interaction menu and the
+  `Allegiance()` trigger.
+- `Deactivate()` hides a resolved actor. An unresolved selector goes
+  to the ambient-animation fallback. Containers and regions have
+  their own flag branches (`Actions.cpp:2790–2815`). The action
+  selector comes from `objects[1]` (`Matching.cpp:338–340`).
+  AR0601's demo script names Malaaq, who is absent from that map.
+  The sim currently falls back to the script owner on a missing target,
+  so the area wrapper deactivates itself.

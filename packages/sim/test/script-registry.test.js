@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { Action, Trigger } from "@grb/core";
 import {
 	AreaMap,
 	buildScriptRegistry,
@@ -157,7 +158,7 @@ test("area bootstrap: OnCreation → SetGlobal, then Global → Deactivate switc
 	assert.equal(script.firedCount, 2, "deactivated scriptables never re-evaluate");
 });
 
-test("Global(int0=0) tests existence only; OnCreation is per-owner", () => {
+test("OnCreation is per-owner", () => {
 	const registry = buildScriptRegistry({
 		triggerIdsText: AREA_IDS.triggers,
 		actionIdsText: AREA_IDS.actions,
@@ -218,7 +219,7 @@ const BATCH_ACT_IDS = [
 	"109 IncrementGlobal(S:NAME*,S:AREA*,I:VALUE*)",
 ].join("\n");
 
-test("Delay gates by seconds at 10 Hz; GlobalGT/LT ignore missing variables", () => {
+test("Delay gates by seconds at 10 Hz; GlobalGT/LT compare unset keys as zero", () => {
 	const registry = buildScriptRegistry({
 		triggerIdsText: BATCH_TRIG_IDS,
 		actionIdsText: BATCH_ACT_IDS,
@@ -236,7 +237,46 @@ test("Delay gates by seconds at 10 Hz; GlobalGT/LT ignore missing variables", ()
 	assert.equal(evaluateTrigger(tr(0x4034 & 0x3fff, 4, "count", "GLOBAL"), {}, game), 1);
 	assert.equal(evaluateTrigger(tr(0x4034 & 0x3fff, 6, "count", "GLOBAL"), {}, game), 0);
 	assert.equal(evaluateTrigger(tr(0x4035 & 0x3fff, 6, "count", "GLOBAL"), {}, game), 1);
+	assert.equal(evaluateTrigger(tr(0x4035 & 0x3fff, 1, "missing", "GLOBAL"), {}, game), 1);
 	assert.equal(evaluateTrigger(tr(0x4034 & 0x3fff, 0, "missing", "GLOBAL"), {}, game), 0);
+	assert.equal(evaluateTrigger(tr(0x4035 & 0x3fff, 1, "missing", "AR0999"), {}, game), 0);
+});
+
+test("Compiled variables and dialog text share scope rules", () => {
+	const registry = buildScriptRegistry({
+		triggerIdsText: AREA_IDS.triggers,
+		actionIdsText: AREA_IDS.actions,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const map = game.addMap(new AreaMap({ id: "AR0602" }));
+	const first = map.addActor(new Scriptable(), game);
+	const second = map.addActor(new Scriptable(), game);
+	const set = (owner, str0, int0) =>
+		registry.actionsById.get(30)({
+			action: new Action({ id: 30, str0, int0 }),
+			owner,
+			world: game,
+		});
+	const check = (owner, str0, int0, str1) =>
+		evaluateTrigger(new Trigger({ rawId: 0x400f, str0, str1, int0 }), owner, game);
+
+	assert.equal(check(first, "globalQuest", 0), 1, "valid unset variable equals zero");
+	set(first, "globalQuest", 3);
+	assert.equal(check(first, "globalQuest", 0), 0, "nonzero is not a match");
+	assert.equal(evaluateTrigger(tr(15, 3, "quest", "GLOBAL"), first, game), 1);
+	set(first, "globalQuest", 0);
+	assert.equal(check(first, "globalQuest", 0), 1, "explicit zero equals zero");
+
+	set(first, "localsQuest", -1);
+	assert.equal(check(first, "localsQuest", -1), 1, "signed comparison");
+	assert.equal(check(second, "localsQuest", 0), 1, "LOCALS belongs to the actor");
+	assert.equal(check(first, "globalQuest", 0), 1);
+	set(first, "myareaQuest", 8);
+	assert.equal(check(second, "ar0602:quest", 8), 1);
+	assert.equal(check(second, "myareaQuest", 8), 1);
+	set(first, "ar0999Quest", 8);
+	assert.equal(check(first, "ar0999Quest", 0), 0);
+	assert.equal(game.getVariable("quest", "AR0999"), undefined);
 });
 
 test("Shout reaches same-map listeners (not the shouter); AttackedBy/HitBy/Heard read combat state", () => {
@@ -305,6 +345,7 @@ test("IncrementGlobal accumulates; Continue drains the action queue and ActionLi
 		actionIdsText: BATCH_ACT_IDS,
 	});
 	const game = new Game({ scriptRegistry: registry, rng: () => 0 });
+	game.addMap(new AreaMap({ id: "AR0601" }));
 	registry.actionsById.get(109)({
 		action: ac(109, { str0: "killed", str1: "AR0601", int0: 5 }),
 		owner: {},

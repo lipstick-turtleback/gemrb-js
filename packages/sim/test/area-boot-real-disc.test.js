@@ -13,6 +13,46 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
+test("AR0602 runs its authored startup on the first tick and then resumes its stagger", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { Game, Scriptable, bootArea, buildScriptRegistry } = await import("@grb/sim");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const registry = buildScriptRegistry({
+		triggerIdsText: await scheduler.getText("TRIGGER", TYPE_BY_EXT.ids),
+		actionIdsText: await scheduler.getText("ACTION", TYPE_BY_EXT.ids),
+	});
+	const game = new Game({ scriptRegistry: registry, rng: () => 0.5 });
+	// Shift the allocation so the normal phase is neither tick one nor two.
+	game.nextGlobalId();
+	game.nextGlobalId();
+	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0602" });
+	const pc = new Scriptable();
+	pc.isPC = true;
+	pc.pos = { x: 3741, y: 2801 };
+	map.addActor(pc, game);
+	const normalPhase = map.globalId % 16 || 16;
+	assert.equal(map.script.globalId, map.globalId);
+	assert.ok(normalPhase > 2);
+	assert.equal(game.getVariable("NewGame", "AR0602"), undefined);
+	game.worldTick();
+	assert.equal(game.getVariable("NewGame", "AR0602"), 1);
+	assert.equal(map.script.scriptTicks, 1);
+	game.advanceTicks(normalPhase - 2);
+	assert.equal(map.script.scriptTicks, 1);
+	game.worldTick();
+	assert.equal(map.script.scriptTicks, 2);
+	assert.equal(game.getVariable("TakeImportItems", "AR0602"), 1);
+	assert.equal(game.getVariable("CHAPTER", "GLOBAL"), 1);
+});
+
 test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	skip,
 }, async () => {

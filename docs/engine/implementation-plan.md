@@ -476,6 +476,13 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 81): **authored startup flags and scoped BCS variables**.
+Compiled and dialog-text variable addresses share the same scope rules.
+The area wrapper uses the map's ID and runs on tick one before resuming
+its stagger. The demo AR0602 script sets `NEWGAME`, then
+`TAKEIMPORTITEMS` and Chapter 1. The first-match response scheduler
+and cutscene actions remain open. [BCS spec §16](./specs/bcs-interpreter.md#16-compiled-variable-scopes).
+
 Landed (round 80): **stateful region travel**. `AreaMap.moveActorTo` moves
 the same actor, clears its old path and footprint, and binds the destination
 grid (`GSUtils.cpp:1382–1417`, `Map.cpp:2588–2600`). Browser travel stages the

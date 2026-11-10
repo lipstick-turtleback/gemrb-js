@@ -462,9 +462,11 @@ export class Scriptable {
 	/** @returns {boolean} whether scripts ran */
 	tickScripting(ctx = {}) {
 		// Script stagger; freshly loaded area scripts always run (Scriptable.cpp:187).
-		if (this.ticks % STAGGER_TICKS !== this.globalId % STAGGER_TICKS) {
-			if (!(this.type === TYPE.AREA && this.ticks > 1)) return false;
-		}
+		if (
+			this.ticks % STAGGER_TICKS !== this.globalId % STAGGER_TICKS &&
+			(this.type !== TYPE.AREA || this.ticks > 1)
+		)
+			return false;
 		if (this.dead) return false; // Scriptable.cpp:199
 		this.scriptTicks++;
 

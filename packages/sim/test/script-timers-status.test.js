@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { Action, Trigger } from "@grb/core";
 import { buildScriptRegistry, IF_REALLYDIED } from "@grb/sim";
 
 const reg = buildScriptRegistry({});
@@ -51,6 +52,26 @@ test("SetGlobalTimer stores an absolute expiry tick in the GLOBAL scope", () => 
 	assert.equal(world.getVariable("trap_ready", "0"), 1000 + 50); // same scope
 });
 
+test("Compiled global timer actions store their expiry in the encoded scope", () => {
+	const world = makeWorld({ realTime: 100 });
+	const first = {};
+	const second = {};
+	const packed = "localsPatrol";
+	action("SetGlobalTimer")({ action: new Action({ str0: packed, int0: 5 }), owner: first, world });
+	action("RealSetGlobalTimer")({
+		action: new Action({ str0: packed, int0: 5 }),
+		owner: second,
+		world,
+	});
+	const entry = new Trigger({ rawId: 0, str0: packed });
+	world.gameTime = 1051;
+	world.realTime = 150;
+	assert.equal(trigger("GlobalTimerExpired")({ trigger: entry, owner: first, world }), 1);
+	assert.equal(trigger("RealGlobalTimerExact")({ trigger: entry, owner: second, world }), 1);
+	assert.equal(trigger("RealGlobalTimerExact")({ trigger: entry, owner: first, world }), 0);
+	assert.equal(world.vars.size, 0);
+});
+
 test("StartTimer parks GameTime + duration*tps on the owner's scriptTimers", () => {
 	const world = makeWorld();
 	const owner = {};
@@ -86,7 +107,7 @@ test("GlobalTimerExpired/NotExpired: both strict, zero/missing false on both", (
 	assert.equal(run(notExpired, 0), 0); // "if the timer doesn't exist or is zero, false"
 	assert.equal(run(notExpired, undefined), 0);
 	// scope rides str1 like the other Global-family reads:
-	const world = makeWorld();
+	const world = makeWorld({ maps: [{ id: "AR0601" }] });
 	world.setVariable("t", "AR0601", 900);
 	assert.equal(expired({ trigger: { str0: "t", str1: "ar0601", int0: 0 }, world }), 1);
 	assert.equal(expired({ trigger: { str0: "t", str1: "GLOBAL", int0: 0 }, world }), 0);

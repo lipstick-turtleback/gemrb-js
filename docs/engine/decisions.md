@@ -2816,3 +2816,21 @@ worldmap state. Chromium checks HP, inventory, globals, journal, clock
 and changed NPC state across the real round trip, then separately proves
 that a missing destination leaves the source usable. Headless checks
 cover footprint cleanup, queued actions and ID preservation.
+
+## 2026-11-10 — round 81: scoped variables and the first area pass
+
+Use one variable resolver for packed BCS addresses and separated DLG
+text parameters. Store actor locals on the sender and use the game's
+named area store for both explicit area names and `MYAREA`. The named
+store carries area values through in-memory eviction. Script access to
+named areas requires the map to be loaded, as in
+`GSUtils.cpp:1753–1795/1803–1854`. Keep the host's raw game-variable
+API available for inspection. Signed comparisons and timer deadline
+comparisons share the same 32-bit storage.
+
+The area's Scriptable wrapper shares the ID assigned to its map before
+its actors. Tick one bypasses the phase check
+(`Scriptable.cpp:187–193`, `Map.h:282)). The AR0602 demo test verifies
+the original startup flag writes under these rules. The response
+scheduler and its cutscene actions are tracked separately in the
+[BCS spec](./specs/bcs-interpreter.md#16-compiled-variable-scopes).

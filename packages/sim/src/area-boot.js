@@ -112,6 +112,13 @@ export async function bootArea({
 	// without changing the current map until the crossing commits, like
 	// GetMap(area, false) before the actor is moved (GSUtils.cpp:1390–1397).
 	map.globalId = game.nextGlobalId();
+	if (areaScript) {
+		// GemRB's Map is itself the ST_AREA Scriptable (Map.h:282). The wrapper
+		// shares its identity for stagger and its map for variable scoping.
+		areaScript.globalId = map.globalId;
+		areaScript.map = map;
+		areaScript.areaId = map.id;
+	}
 
 	// ARE exits ride on the map (GemRB AddEntranceToMap); destinations get
 	// resolved once WED area-link polygons are ported.

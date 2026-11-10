@@ -41,6 +41,7 @@ import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
 import { getOrient } from "./orientation.js";
 import { isRealResRef } from "./script-loader.js";
+import { readScriptVariable, writeScriptVariable } from "./script-variables.js";
 import {
 	applySpellEffects,
 	distancePx,
@@ -332,10 +333,9 @@ export function registerCoreActions(registry) {
 		owner.displayStringWaitUntil = undefined;
 		return "done";
 	});
-	// GameScript.cpp SetGlobal(S:NAME, S:AREA, I:VALUE) — the whole quest
-	// flag machinery hangs off this one action.
-	registerAction(registry, "SetGlobal", ({ action, world }) => {
-		world.setVariable?.(action.str0, action.str1, action.int0);
+	// Actions.cpp:108–111 SetGlobal: write the addressed quest flag.
+	registerAction(registry, "SetGlobal", ({ action, owner, world }) => {
+		writeScriptVariable(action, owner, world, action.int0);
 		return "done";
 	});
 	// GameScript.cpp BanterBlock(I:FLAG) / BanterBlockTime(I:TIME) —
@@ -351,13 +351,12 @@ export function registerCoreActions(registry) {
 		return "done";
 	});
 	// GameScript.cpp SetGlobalTimer(S:TimerName*, I:Seconds) —
-	// Actions.cpp:138–145: a "global timer" is just a GLOBAL-scoped variable
-	// holding the ABSOLUTE expiry tick:
+	// Actions.cpp:138–145: the addressed variable holds the absolute expiry tick:
 	// `int0 * defaultTicksPerSec + GameTime`. The readers compare the value
 	// against GameTime (GlobalTimerExpired / NotExpired, Triggers.cpp:818–839).
-	registerAction(registry, "SetGlobalTimer", ({ action, world }) => {
+	registerAction(registry, "SetGlobalTimer", ({ action, owner, world }) => {
 		const tps = world.time?.ticksPerSec ?? TICKS_PER_SECOND;
-		world.setVariable?.(action.str0, "GLOBAL", (action.int0 ?? 0) * tps + (world.gameTime ?? 0));
+		writeScriptVariable(action, owner, world, (action.int0 ?? 0) * tps + (world.gameTime ?? 0));
 		return "done";
 	});
 	// GameScript::RealSetGlobalTimer(S:Name*, S:Area*, I:Seconds) —
@@ -367,9 +366,9 @@ export function registerCoreActions(registry) {
 	// fades and pauses (GlobalTimer.cpp:30/161/186). Read back by the
 	// RealGlobalTimer* triggers (Triggers.cpp:778–805). Demo users:
 	// globaljaheiraromance (Jaheira.bcs), 1 s … 36000 s.
-	registerAction(registry, "RealSetGlobalTimer", ({ action, world }) => {
+	registerAction(registry, "RealSetGlobalTimer", ({ action, owner, world }) => {
 		const tps = world.time?.ticksPerSec ?? TICKS_PER_SECOND;
-		world.setVariable?.(action.str0, "GLOBAL", (action.int0 ?? 0) * tps + (world.realTime ?? 0));
+		writeScriptVariable(action, owner, world, (action.int0 ?? 0) * tps + (world.realTime ?? 0));
 		return "done";
 	});
 	// GameScript::ChangeAIScript(S:ScriptFile*, I:ScriptLevel) —
@@ -969,10 +968,10 @@ export function registerCoreActions(registry) {
 		owner.currentActionState = next;
 		return undefined;
 	});
-	// GameScript.cpp IncrementGlobal(S,S,I): adds, creating from 0.
-	registerAction(registry, "IncrementGlobal", ({ action, world }) => {
-		const current = world.getVariable?.(action.str0, action.str1) ?? 0;
-		world.setVariable?.(action.str0, action.str1, current + action.int0);
+	// Actions.cpp:3428–3433 IncrementGlobal: adds, creating from 0.
+	registerAction(registry, "IncrementGlobal", ({ action, owner, world }) => {
+		const current = readScriptVariable(action, owner, world);
+		if (current !== undefined) writeScriptVariable(action, owner, world, current + action.int0);
 		return "done";
 	});
 	// GameScript.cpp Continue(): drop everything queued (the creature

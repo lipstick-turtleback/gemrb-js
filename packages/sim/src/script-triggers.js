@@ -15,6 +15,7 @@
 import { getWeaponRange, withinPersonalRangeFeet } from "./combat.js";
 import { IF_REALLYDIED, TRIGGER_WASINDIALOG, TYPE } from "./constants.js";
 import { hasInventoryItem } from "./inventory.js";
+import { readScriptVariable } from "./script-variables.js";
 import { STAT, STATE } from "./stats.js";
 
 /**
@@ -138,13 +139,6 @@ export function registerCoreTriggers(registry) {
 		once.set(trigger, true);
 		return 1;
 	});
-	// Triggers.cpp Global(S:NAME, S:AREA, I:VALUE): value comparison;
-	// int0 == 0 asks only whether the variable exists at all.
-	registerTrigger(registry, "Global", ({ trigger, world }) => {
-		const actual = world.getVariable?.(trigger.str0, trigger.str1);
-		if (trigger.int0 === 0) return actual !== undefined;
-		return actual === trigger.int0 ? 1 : 0;
-	});
 	// Triggers.cpp Delay(I:DELAY*): true once `int0` seconds have passed
 	// since the trigger last returned true. Countdowns are per scriptable
 	// (compiled scripts are shared), and the sim clock is 10 Hz.
@@ -157,14 +151,15 @@ export function registerCoreTriggers(registry) {
 		delays.set(trigger, now);
 		return 1;
 	});
-	// Triggers.cpp GlobalLT / GlobalGT: a missing variable never compares.
+	// Triggers.cpp:672–710: signed comparisons, including zero for unset keys.
 	for (const [name, cmp] of [
+		["Global", (a, b) => a === b],
 		["GlobalLT", (a, b) => a < b],
 		["GlobalGT", (a, b) => a > b],
 	]) {
-		registerTrigger(registry, name, ({ trigger, world }) => {
-			const actual = world.getVariable?.(trigger.str0, trigger.str1);
-			return actual !== undefined && cmp(actual, trigger.int0) ? 1 : 0;
+		registerTrigger(registry, name, ({ trigger, owner, world }) => {
+			const actual = readScriptVariable(trigger, owner, world);
+			return actual !== undefined && cmp(actual | 0, trigger.int0 | 0) ? 1 : 0;
 		});
 	}
 	registerTrigger(registry, "ActionListEmpty", ({ owner }) =>
@@ -351,12 +346,12 @@ export function registerCoreTriggers(registry) {
 	// timer doesn't exist or is zero, it returns false") — so a missing or
 	// zero timer answers *both* triggers false, and at expiry==GameTime both
 	// answer false. Kept verbatim, both strict.
-	registerTrigger(registry, "GlobalTimerExpired", ({ trigger, world }) => {
-		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+	registerTrigger(registry, "GlobalTimerExpired", ({ trigger, owner, world }) => {
+		const value = readScriptVariable(trigger, owner, world) ?? 0;
 		return value !== 0 && value < (world.gameTime ?? 0) ? 1 : 0;
 	});
-	registerTrigger(registry, "GlobalTimerNotExpired", ({ trigger, world }) => {
-		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+	registerTrigger(registry, "GlobalTimerNotExpired", ({ trigger, owner, world }) => {
+		const value = readScriptVariable(trigger, owner, world) ?? 0;
 		return value !== 0 && value > (world.gameTime ?? 0) ? 1 : 0;
 	});
 	// The RealGlobalTimer family (Triggers.cpp:778–805) is the same three
@@ -369,16 +364,16 @@ export function registerCoreTriggers(registry) {
 	// TRIGGER.ids 0x40B5/0x40B6/0x40B7 → dispatch-masked (GameScript.cpp
 	// :1394–1395, `i &= 0x3fff`) to 181/182/183; RealGlobalTimerExpired is
 	// the disc's only user (×6: bgscript.bcs, ar0602.bcs …).
-	registerTrigger(registry, "RealGlobalTimerExact", ({ trigger, world }) => {
-		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+	registerTrigger(registry, "RealGlobalTimerExact", ({ trigger, owner, world }) => {
+		const value = readScriptVariable(trigger, owner, world) ?? 0;
 		return value !== 0 && value === (world.realTime ?? 0) ? 1 : 0;
 	});
-	registerTrigger(registry, "RealGlobalTimerExpired", ({ trigger, world }) => {
-		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+	registerTrigger(registry, "RealGlobalTimerExpired", ({ trigger, owner, world }) => {
+		const value = readScriptVariable(trigger, owner, world) ?? 0;
 		return value !== 0 && value < (world.realTime ?? 0) ? 1 : 0;
 	});
-	registerTrigger(registry, "RealGlobalTimerNotExpired", ({ trigger, world }) => {
-		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+	registerTrigger(registry, "RealGlobalTimerNotExpired", ({ trigger, owner, world }) => {
+		const value = readScriptVariable(trigger, owner, world) ?? 0;
 		return value !== 0 && value > (world.realTime ?? 0) ? 1 : 0;
 	});
 	// Triggers.cpp:4064–4070 TimerExpired(I:TimerID) → Scriptable::TimerExpired

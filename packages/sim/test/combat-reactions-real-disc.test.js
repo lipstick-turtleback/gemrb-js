@@ -120,9 +120,8 @@ test("AR0601: attacking the group leader satisfies its AttackedBy blocks", { ski
 // 255) that gets hit by a hostile starts striking back on its own — no
 // synthetic attacker loop, no faked combat. The chain is:
 //   attack lands → lastAttacker/attackers bookkeeping (attackPass)
-//   → MEPAIR01 slot 4 b2 `See(NearestEnemyOf(Myself))` (EE-layout object,
-//     selector at fields[8], subject at fields[7]) evaluates true,
-//     See resolving through the script owner
+//   → MEPAIR01 slot 4 sees its nearest enemy (selector at fields[8],
+//     subject at fields[7]) and runs its LOCALS-gated opening spells
 //   → AttackReevaluate(NearestEnemyOf(Myself)) is held and re-resolves the
 //     target on every pass, so currentTarget re-locks to the PC each time
 //   → beginAttack paces one attackPass per 6 s round (60 ticks).
@@ -182,16 +181,25 @@ test("AR0601: a hit mephit retaliates against the PC organically", { skip }, asy
 	});
 	assert.equal(mephit.lastAttacker, pc);
 
-	// 70 s of world time — far more than the 30-tick AttackReevaluate
-	// reevaluation period the disc uses; several 6 s rounds must land.
+	// The corrected LOCALS gate runs SPIN943 first and allows SPIN942 at
+	// close range. Warm both real spell/projectile resources before the
+	// synchronous headless tick batch so async I/O can complete.
+	for (const resRef of ["SPIN943", "SPIN942"]) {
+		const spell = await game.spellLoader.load(resRef);
+		assert.ok(spell?.extHeaders?.length, `${resRef} is part of the authored combat script`);
+		for (const header of spell.extHeaders) {
+			await game.projectiles.ensure(header.projectileAnimation);
+		}
+	}
+	// 700 ticks cover several passes of the 30-tick AttackReevaluate.
 	game.advanceTicks(700);
 	assert.ok(
 		mephit.scripts.some((s) => s && s.firedCount > 0),
 		"the mephit's own scripts must fire without any synthetic pump",
 	);
 	assert.equal(
-		mephit.currentTarget,
-		pc,
+		mephit.currentTarget?.globalId,
+		pc.globalId,
 		"AttackReevaluate must re-lock NearestEnemyOf onto the PC",
 	);
 	assert.ok(pc.hp < 200, `the PC must take retaliatory damage, got hp=${pc.hp}`);
