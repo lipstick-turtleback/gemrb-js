@@ -62,6 +62,17 @@ test("name match trims padding (parser cuts at NUL, reader.js:149; spaces are th
 	assert.deepEqual(r.pos, { x: 5 + 32, y: 6 }); // face 0 = due south → east offset
 });
 
+test("a due west or east entrance keeps its authored x coordinate", () => {
+	for (const face of [4, 12]) {
+		const entrance = { name: "Gate", pos: { x: 50, y: 60 }, face };
+		const map = { ...MAP, entrances: [entrance] };
+		assert.deepEqual(resolveEntrancePlacement(map, { ...SIZE, entranceName: "Gate" }), {
+			pos: entrance.pos,
+			face,
+		});
+	}
+});
+
 test("unknown entrance name logs ERROR then falls to the direction branch", () => {
 	const logs = [];
 	const log = (level, msg, ...args) => logs.push([level, msg, ...args]);

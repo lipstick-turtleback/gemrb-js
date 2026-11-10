@@ -476,6 +476,14 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 80): **stateful region travel**. `AreaMap.moveActorTo` moves
+the same actor, clears its old path and footprint, and binds the destination
+grid (`GSUtils.cpp:1382–1417`, `Map.cpp:2588–2600`). Browser travel stages the
+destination before activation and uses an in-memory adapter for revisits.
+The real AR0601 ↔ AR0602 route retains actor and game identity, HP, inventory,
+globals, journal, clock and modified NPC state. Missing destinations keep
+the source session playable. [Area transfer law](./specs/area-placement.md#live-area-transfer-and-return-trips).
+
 Landed (round 79): **player body and authored campaign start**. The player
 joins the feet-Y sorted body pass with NPCs (`Actor.cpp:8670–8848`).
 Fresh browser boot uses the normal `START` / `STARTPOS` / `STARTARE` rows

@@ -210,11 +210,15 @@
 			"notes": "deviations in specs/interaction.md: left click never attacks (menu-only); 48 px walk-then-act gate (GemRB has none); float menu = PST precedent, BG2 uses cursor modes; lockpick/bash/steal rolls deferred (sltlock/sltsteal)"
 		},
 		{
-			"source": "core/Map.cpp:258–338 (MoveToNewArea: entrance lookup → ERROR fall-through → ADIRF direction edges → invalid-direction corner+WARNING; Map.cpp:323–326 entrance ±32 px compass offset; Map.h:105–109 ADIRF_*; AREImporter.cpp:996–1020 spawnPoints are monster spawners)",
-			"target": "packages/sim/src/entrance.js (resolveEntrancePlacement, ADIRF, ORIENT) + apps/web/main.js startSim (deviation: ADIRF.CENTER for dropdown/first load, replaces random spawnPixel heuristic)",
-			"status": "ported",
-			"tests": ["packages/sim/test/entrance.test.js"],
-			"notes": "specs/area-placement.md; door/travel transitions pass the region's entrance name so the full law runs; dropdown/first-load CENTER deviation documented (no WMP travel yet)"
+			"source": "core/Map.cpp:258–388/1742–1752/2588–2600 (entrance placement, attach and remove actor); core/GameScript/GSUtils.cpp:1382–1417 (MoveBetweenAreasCore); core/Game.cpp:393–431/685–699 (campaign start and current map)",
+			"target": "packages/sim/src/entrance.js, packages/sim/src/map.js moveActorTo, apps/web/main.js startSim and travelToArea",
+			"status": "ported-partial",
+			"tests": [
+				"packages/sim/test/entrance.test.js",
+				"packages/sim/test/travel.test.js",
+				"e2e/viewer.spec.js"
+			],
+			"notes": "specs/area-placement.md. Single-player region crossings retain the live game, actor and visited areas through an in-memory swap-out adapter. Explicit area previews remain separate. Party selection gates and serialized swap-out are deferred."
 		},
 		{
 			"source": "core/Scriptable/Container.cpp:83–88/:133–145/:168–177 + core/Scriptable/Highlightable.cpp:53–316 (TriggerTrap/TryUnlock/TryBashLock/TryPickLock/DetectTrap/SetTrapDetected/TryDisarm) + core/GameScript/Actions.cpp:4647–4790 (Pickpockets)/:5820–5862 (UseContainer tail) + core/Interface.cpp:138–164/:3955–3970 + core/Actor.cpp:10866–10917 (LuckyRoll) + core/Inventory.cpp:2094–2118 (FindStealableItem) + core/GameData.cpp:1019–1037 + core/Game.cpp:1228–1248",

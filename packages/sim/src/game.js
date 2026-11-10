@@ -170,8 +170,9 @@ export class Game extends Scriptable {
 	 * from oldest until only the limit remains).
 	 */
 	addMap(map) {
-		map.globalId = this.nextGlobalId();
-		this.maps.push(map);
+		// A previously loaded or prepared map keeps its identity when it is
+		// made current (Game.cpp:685–699).
+		map.globalId ??= this.nextGlobalId();
 		this.currentMap = map;
 		this.#evict();
 		mainLogger.debug(

@@ -2788,3 +2788,31 @@ first-entrance or center fallback, and named travel keeps its offset
 (`Map.cpp:258–338`). The browser test pins the campaign coordinates.
 Tutorial and expansion starts, saved-party restoration and session
 continuity across travel remain separate work.
+
+## 2026-11-10 — round 80: one live session across area crossings
+
+The AR0601 ↔ AR0602 travel check used to prove only that the destination
+was displayed. A region crossing now keeps the same game and actor.
+`bootArea({ mount: false })` prepares an unseen area while the source
+remains current. The browser commits after destination resources and
+placement are ready. A failed load resumes the original session. A
+superseding preview or install invalidates the pending destination.
+The default one-map tick loop remains in effect. The web session retains
+evicted map objects in memory until an explicit preview or restart ends
+that session.
+
+`AreaMap.moveActorTo` follows `MoveBetweenAreasCore`
+(`GSUtils.cpp:1382–1417`) and `Map::RemoveActor` (`Map.cpp:2588–2600`).
+It preserves the actor ID and actions, clears the old nav path and
+collision footprint, and binds movement and collision to the destination.
+The footprint now records where the actor was actually stamped.
+`oldPos` could point to the preceding cell and leave phantom blocks
+after movement or transfer. A second placement correction is the due
+west/east case (`Map.cpp:322–330`), which uses the authored x exactly.
+
+The in-memory adapter keeps map and NPC identity on return. It defers
+serialized swap-out, the full party and familiar travel policies, and
+worldmap state. Chromium checks HP, inventory, globals, journal, clock
+and changed NPC state across the real round trip, then separately proves
+that a missing destination leaves the source usable. Headless checks
+cover footprint cleanup, queued actions and ID preservation.

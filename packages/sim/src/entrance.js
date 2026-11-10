@@ -95,10 +95,10 @@ export function resolveEntrancePlacement(map, opts) {
 	if (ent) {
 		const face = ent.face ?? 0;
 		let x = ent.pos.x;
-		// Map.cpp:323–326: W < face < E is a north-facing compass range.
+		// Map.cpp:323–330: due west and due east keep the entrance's x.
 		if (face > ORIENT.W && face < ORIENT.E) {
 			x -= ENTRANCE_X_OFFSET_PX;
-		} else {
+		} else if (face < ORIENT.W || face > ORIENT.E) {
 			x += ENTRANCE_X_OFFSET_PX;
 		}
 		return { pos: { x, y: ent.pos.y }, face };

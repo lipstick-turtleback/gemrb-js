@@ -186,6 +186,7 @@ let areaLabel = "";
 let entities = null;
 /** @type {Awaited<ReturnType<typeof composeAreaView>>|null} */
 let areaData = null; // last composeAreaView result (searchmap feeds the sim)
+let areaLoadId = 0;
 /** @type {Searchmap|null} area nav grid; the grid-dots overlay reads its base flags */
 let searchGrid = null;
 // Default zone when the URL asks for no specific area: the richest demo area
@@ -351,7 +352,7 @@ async function boot(filesystem, label, autoArea) {
 		const want = autoArea ?? campaignStart?.area ?? DEFAULT_AREA;
 		if (want) {
 			const match = renderable.find((a) => a.toUpperCase() === want.toUpperCase());
-			if (match) await loadArea(match, undefined, campaignStart);
+			if (match) await loadArea(match, campaignStart);
 			else if (autoArea) status(`${autoArea}: no ARE+WED+TIS data in this install`, true);
 		}
 	} catch (err) {
@@ -389,38 +390,53 @@ if (bootParams.has("game")) {
 
 areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value));
 
-async function loadArea(name, enterVia, campaignStart = null) {
-	if (!game) return;
-	stopSim();
-	mainLogger.message("UI", "area switch → {} (via {})", name, enterVia ?? "dropdown");
-	// Sync the dropdown for ?area= auto-loads; bootArea reads areasEl.value.
+async function prepareAreaView(scheduler, name) {
+	const area = await composeAreaView({ scheduler, name });
+	const image = await createImageBitmap(
+		new ImageData(area.canvas.data, area.canvas.width, area.canvas.height),
+	);
+	return { area, image };
+}
+
+function displayArea(name, { area, image }, campaignStart = null) {
 	areasEl.value = name;
+	entities = area.entities;
+	areaData = { ...area, campaignStart };
+	el("entswrap").hidden = false;
+	el("hlwrap").hidden = false;
+	el("gridwrap").hidden = !area.searchmap;
+	searchGrid = sim?.map.searchmap ?? (area.searchmap ? new Searchmap(area.searchmap) : null);
+	el("walkwrap").hidden = !area.searchmap;
+	if (!area.searchmap) el("walk").checked = false;
+	bitmap?.close();
+	bitmap = image;
+	areaLabel = `${name}: ${area.canvas.width}×${area.canvas.height}px`;
+	fit();
+}
+
+async function loadArea(name, campaignStart = null) {
+	if (!game) return;
+	const install = game;
+	const request = ++areaLoadId;
+	stopSim();
+	mainLogger.message("UI", "area preview → {}", name);
 	status(`Rendering ${name}…`);
 	const t0 = performance.now();
 	try {
-		const area = await composeAreaView({ scheduler: game.scheduler, name });
-		entities = area.entities;
-		areaData = { ...area, campaignStart };
-		el("entswrap").hidden = false;
-		el("hlwrap").hidden = false;
-		el("gridwrap").hidden = !area.searchmap;
-		searchGrid = area.searchmap ? new Searchmap(area.searchmap) : null;
-		el("walkwrap").hidden = !area.searchmap;
-		if (!area.searchmap) el("walk").checked = false;
-		bitmap?.close?.();
-		bitmap = await createImageBitmap(
-			new ImageData(area.canvas.data, area.canvas.width, area.canvas.height),
-		);
-		areaLabel = `${name}: ${area.canvas.width}×${area.canvas.height}px`;
+		const prepared = await prepareAreaView(install.scheduler, name);
+		if (game !== install || request !== areaLoadId) {
+			prepared.image.close();
+			return;
+		}
+		displayArea(name, prepared, campaignStart);
 		status(
 			`${areaLabel} — ${Math.round(performance.now() - t0)} ms` +
-				(area.searchmap ? " · walk sim available" : ""),
+				(prepared.area.searchmap ? " · walk sim available" : ""),
 		);
-		fit();
-		gameLog("world", enterVia ? `You travel to ${name} via ${enterVia}.` : `You enter ${name}.`);
-		if (el("walk").checked) startSim(enterVia);
+		gameLog("world", `You enter ${name}.`);
+		if (el("walk").checked) startSim();
 	} catch (err) {
-		status(`${name}: ${err.message}`, true);
+		if (game === install && request === areaLoadId) status(`${name}: ${err.message}`, true);
 	}
 }
 
@@ -631,13 +647,13 @@ let simGen = 0; // invalidates in-flight async boots when the toggle flips
 /**
  * @typedef {{
  *   game: Game, map: AreaMap, pc: Scriptable, booted: any,
+ *   areas: Map<string, Awaited<ReturnType<typeof bootArea>>>,
+ *   traveling: boolean, travelRegion: ReturnType<AreaMap["findTravelTarget"]>,
  *   raf: number, last: number, acc: number, face: number
  * }} Sim
  */
 
-/** @param {string} [enterVia] ARE entrance name to materialize at
- *  (travel-region transition); defaults to the click-walk spawn. */
-async function startSim(enterVia) {
+async function startSim() {
 	stopSim();
 	const gen = ++simGen;
 	const sr = areaData?.searchmap;
@@ -788,17 +804,16 @@ async function startSim(enterVia) {
 	pc.inv = makeInventory();
 	for (const it of gen0.items) addItem(pc.inv, makeStack({ resref: it.resref, count: it.count }));
 	addGold(pc.inv, gen0.gold);
-	// Travel uses the named entrance (Map.cpp:258–338). An explicit preview
-	// uses the first entrance or CENTER as a host convenience. The fresh
+	// An explicit preview uses the first entrance or CENTER as a host
+	// convenience (Map.cpp:258–338 supplies the entrance offset). The fresh
 	// campaign start is an absolute point (Game.cpp:393–431).
 	const campaignStart = areaData.campaignStart;
-	const bootEntrance = enterVia ? null : (map.entrances[0] ?? null);
+	const bootEntrance = map.entrances[0] ?? null;
 	const placement =
 		campaignStart ??
 		resolveEntrancePlacement(map, {
-			entranceName: enterVia ?? "",
 			entrance: bootEntrance,
-			direction: enterVia || bootEntrance ? 0 : ADIRF.CENTER,
+			direction: bootEntrance ? 0 : ADIRF.CENTER,
 			widthPx: grid.width * SEARCHMAP_TILE_WIDTH,
 			heightPx: grid.height * SEARCHMAP_TILE_HEIGHT,
 			log: (level, msg, ...args) =>
@@ -917,6 +932,11 @@ async function startSim(enterVia) {
 		map,
 		pc,
 		booted,
+		// In-memory area swap-out adapter (Game.cpp:745–783). The game
+		// keeps one resident map; previews still start an independent session.
+		areas: new Map([[map.id, booted]]),
+		traveling: false,
+		travelRegion: null,
 		// Thieving law tables (packages/sim/src/thieving.js): STRMOD/STRMODEX
 		// bash bonuses, XPBONUS shares, STRINGS.2DA HC→game-strref resolver,
 		// SLOTTYPE equip layout (steal-slot search).
@@ -1025,7 +1045,7 @@ async function startSim(enterVia) {
 		sim.raf = requestAnimationFrame(frame);
 		const dt = Math.min(500, t - (sim.last || t));
 		sim.last = t;
-		if (sim.paused) return; // BG2 Pause: the clock stops — sim AND animation clocks hold (Animation.cpp:86 IsFreezed)
+		if (sim.paused || sim.traveling) return; // Hold the sim and animation clocks during pause/loading.
 		sim.acc += dt;
 		const n = Math.floor(sim.acc / SIM_TICK_MS);
 		if (n > 0) {
@@ -1082,12 +1102,15 @@ async function startSim(enterVia) {
 				// The INTERACT_RANGE_PX gate applies at order time only.
 				executeAction(target, actionId);
 			}
-			// ARE travel region (are_v1 Regions type 2): the destination area's
-			// ARE/WED load is host-side I/O; the sim only detects the crossing.
-			const travel = sim.map.findTravelTarget(sim.pc.pos);
-			if (travel) {
-				void loadArea(travel.dest, travel.entrance || undefined);
-				return;
+			if (!pcDead && !sim.game.activeDialog) {
+				const travel = sim.map.findTravelTarget(sim.pc.pos);
+				if (travel !== sim.travelRegion) {
+					sim.travelRegion = travel;
+					if (travel) {
+						void travelToArea(sim, travel);
+						return;
+					}
+				}
 			}
 		}
 		// Draw every display frame: the 10 Hz sim feeds the world, but
@@ -1099,6 +1122,73 @@ async function startSim(enterVia) {
 		const w = pendingWalk;
 		pendingWalk = null;
 		orderWalk(w.sx, w.sy); // honor a click made while CREs streamed in
+	}
+}
+
+async function travelToArea(session, { dest, entrance }) {
+	const name = dest.toUpperCase();
+	const install = game;
+	const { game: world, map: source, pc } = session;
+	session.traveling = true;
+	status(`Traveling to ${name}…`);
+	let prepared;
+	try {
+		// Map::MoveToNewArea checks the destination before issuing LeaveArea
+		// (Map.cpp:265–283). The browser also needs a usable view and nav grid.
+		prepared = await prepareAreaView(install.scheduler, name);
+		if (sim !== session || game !== install) return;
+		let booted = session.areas.get(name);
+		if (!booted) {
+			if (!prepared.area.searchmap) throw new Error("destination has no searchmap");
+			booted = await bootArea({
+				scheduler: install.scheduler,
+				game: world,
+				areaResRef: name,
+				searchmap: new Searchmap(prepared.area.searchmap),
+				mount: false,
+				log: (msg) => world.log.push(msg),
+			});
+			if (sim !== session || game !== install) return;
+		}
+		const map = booted.map;
+		const log = (level, msg, ...args) =>
+			mainLogger.log(level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING, "Map", msg, ...args);
+		const placement = resolveEntrancePlacement(map, {
+			entranceName: entrance,
+			widthPx: prepared.image.width,
+			heightPx: prepared.image.height,
+			log,
+		});
+		const pos = snapToWalkable(map, placement.pos, log);
+		// GameControl::ChangeMap closes dialog on switching areas. Clear
+		// the other area-local projections while keeping the session hooks.
+		closeDialog();
+		closeContainerView();
+		closeInspect();
+		closeCtxMenu();
+		pendingAction = null;
+		session.hover = null;
+		source.moveActorTo(pc, map, { pos, face: placement.face });
+		world.addMap(map);
+		map.runModeFor = source.runModeFor;
+		session.areas.set(name, booted);
+		session.map = map;
+		session.booted = booted;
+		// Arriving inside a region (or failing to load one) should require
+		// leaving it before the next attempt, a host guard for async travel.
+		session.travelRegion = map.findTravelTarget(pos);
+		displayArea(name, prepared);
+		status(`${areaLabel} — walk sim: ${booted.scriptedActorCount} scripted actor(s)`);
+		gameLog(
+			"world",
+			entrance ? `You travel to ${name} via ${entrance}.` : `You travel to ${name}.`,
+		);
+	} catch (err) {
+		if (sim === session && game === install)
+			status(`Travel to ${name} failed: ${err.message}`, true);
+	} finally {
+		if (prepared && prepared.image !== bitmap) prepared.image.close();
+		session.traveling = false;
 	}
 }
 
@@ -1121,6 +1211,7 @@ function stopSim() {
 /** Spawn = first ARE actor slot (party start), else map center; both
  *  spiral-scanned to the nearest PASSABLE searchmap cell. */
 function orderWalk(sx, sy) {
+	if (sim?.traveling) return false;
 	const wx = (sx - camera.tx) / camera.scale;
 	const wy = (sy - camera.ty) / camera.scale;
 	mainLogger.message("UI", "walk order → ({}, {})", Math.round(wx), Math.round(wy));
@@ -2396,7 +2487,7 @@ function toggleInventory() {
  * movement before queueing the action.
  */
 function performAction(target, actionId) {
-	if (!sim?.pc) return;
+	if (!sim?.pc || sim.traveling) return;
 	pendingAction = null; // a new order drops the previous queued one
 	if (target.kind === "door") {
 		// Doors bypass the INTERACT_RANGE_PX host walk gate: the door
@@ -2623,7 +2714,7 @@ async function chooseDialogOption(slot) {
 }
 
 async function startTalk() {
-	if (!sim?.pc) return;
+	if (!sim?.pc || sim.traveling) return;
 	const active = sim.game.activeDialog;
 	if (active && !active.ended) return;
 	const target = sim.hover;

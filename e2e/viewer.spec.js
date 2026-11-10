@@ -1059,7 +1059,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe(true);
 	});
 
-	test("crossing an ARE travel region loads the destination area", async ({ page }) => {
+	test("crossing ARE travel regions preserves the player and both areas on a round trip", async ({
+		page,
+	}) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
 			timeout: 60_000,
@@ -1070,7 +1072,15 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// region, destination AR0602/entrance Exit0601 — area-boot-real-disc
 		// pins both); the frame loop's findTravelTarget drives the swap.
 		await page.evaluate(() => {
-			const pc = window.__grbSim.pc;
+			const { pc, map, game } = window.__grbSim;
+			const item = { resref: "MISC01", usages: [2, 0, 0], flags: 0 };
+			pc.inv.items.push(item);
+			pc.hp = pc.hpMax = 199;
+			game.setVariable("TravelProof", "GLOBAL", 42);
+			game.addJournalEntry(1234);
+			const npc = map.actors.find((actor) => actor !== pc);
+			npc.hpMax = 333;
+			window.__travelState = { pc, map, game, item, npc, tick: game.gameTime, id: pc.globalId };
 			pc.pos = { x: 2370, y: 1801 };
 			pc.oldPos = { ...pc.pos };
 		});
@@ -1088,6 +1098,30 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				},
 			)
 			.toEqual({ x: 2025, y: 316 });
+		const arrived = await page.evaluate(() => {
+			const { pc, map, game } = window.__grbSim;
+			const before = window.__travelState;
+			const resident = game.maps.length === 1 && game.currentMap === map;
+			const retained =
+				pc.inv.items.includes(before.item) &&
+				game.getVariable("TravelProof", "GLOBAL") === 42 &&
+				game.journal.some(({ strRef }) => strRef === 1234);
+			const sourceCleared =
+				!before.map.actors.includes(pc) &&
+				![...before.map.searchmap.stamps.values()].some((cell) => cell.has(before.id));
+			const same = pc === before.pc && game === before.game && pc.globalId === before.id;
+			const keptClock = game.gameTime > before.tick;
+			window.__travelState.destination = map;
+			return { resident, retained, sourceCleared, same, keptClock, hp: pc.hp };
+		});
+		expect(arrived).toEqual({
+			resident: true,
+			retained: true,
+			sourceCleared: true,
+			same: true,
+			keptClock: true,
+			hp: 199,
+		});
 
 		// Hop back: AR0602's Tran0601 names AR0601's entrance "Exit0602",
 		// @ (2236,1693) face=6 → north-facing (4<face<12) → x −= 32, so the
@@ -1118,6 +1152,36 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				},
 			)
 			.toEqual({ x: 2204, y: 1693 });
+		const returned = await page.evaluate(() => {
+			const { pc, map, game } = window.__grbSim;
+			const before = window.__travelState;
+			return {
+				sameMap: map === before.map && game.currentMap === before.map,
+				npcState: map.actors.includes(before.npc) && before.npc.hpMax === 333,
+				samePC: pc === before.pc && game.party[0] === pc && pc.inv.items.includes(before.item),
+				oneMap: game.maps.length === 1 && !before.destination.actors.includes(pc),
+			};
+		});
+		expect(returned).toEqual({ sameMap: true, npcState: true, samePC: true, oneMap: true });
+	});
+
+	test("an unavailable travel destination leaves the current session usable", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 60_000 });
+		await page.evaluate(() => {
+			const session = window.__grbSim;
+			window.__beforeFailedTravel = session;
+			const pos = { x: 2370, y: 1801 };
+			session.map.findTravelTarget(pos).dest = "BADTRAVL";
+			session.pc.pos = pos;
+		});
+		await expect(page.locator("#status")).toContainText(/Travel to BADTRAVL failed/);
+		await expect(page.locator("#areas")).toHaveValue(AR0601);
+		const before = await page.evaluate(() => window.__grbSim.game.gameTime);
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.gameTime))
+			.toBeGreaterThan(before);
+		expect(await page.evaluate(() => window.__grbSim === window.__beforeFailedTravel)).toBe(true);
 	});
 
 	test("#loglevel dropdown filters the engine log live", async ({ page }) => {

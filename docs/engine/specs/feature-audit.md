@@ -27,6 +27,10 @@ Round 79 addresses P01 and P02 after this baseline. The audit measurements
 below describe `fff2b0a`. See the [body draw law](rendering-order.md#player-body)
 and the [campaign placement law](area-placement.md#new-game-placement).
 
+Round 80 addresses P03 for the browser's live single-player session. The
+real AR0601 ↔ AR0602 round trip retains the player, game and changed area
+state. See [live area transfer](area-placement.md#live-area-transfer-and-return-trips).
+
 ## Confirmed defects and flakes
 
 | ID      | Priority                                        | Finding                                                              | Evidence and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

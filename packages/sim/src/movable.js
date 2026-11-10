@@ -59,6 +59,7 @@ export class Movable {
 		this.blockedBy = null;
 		this.lastTickStep = -1;
 		this.inMove = false;
+		this.stampedCell = null;
 	}
 
 	/**
@@ -441,23 +442,27 @@ export class Movable {
 
 	stamp() {
 		if (!this.map.searchmap) return; // no nav grid (host hasn't attached one)
+		this.unstamp();
 		const a = this.actor;
-		const { cx, cy } = this.map.searchmap.cellFromPixels(a.pos.x, a.pos.y);
+		const cell = this.map.searchmap.cellFromPixels(a.pos.x, a.pos.y);
+		const size = a.circleSize ?? 1;
+		this.stampedCell = { ...cell, size, id: a.globalId };
 		this.map.searchmap.stampCircle(
-			cx,
-			cy,
-			a.circleSize ?? 1,
+			cell.cx,
+			cell.cy,
+			size,
 			a.isPC ? this.map.searchmapFlags.PC : this.map.searchmapFlags.NPC,
 			a.globalId,
 		);
 	}
 
 	unstamp() {
-		if (!this.map.searchmap) return;
-		const a = this.actor;
-		const p = a.oldPos ?? a.pos;
-		const { cx, cy } = this.map.searchmap.cellFromPixels(p.x, p.y);
-		this.map.searchmap.clearCircle(cx, cy, a.circleSize ?? 1, a.globalId);
+		if (!this.stampedCell) return;
+		// ClearSearchMapFor (Map.cpp:2594–2595) removes the actual footprint.
+		// oldPos records the previous step, so it can point to a different cell.
+		const { cx, cy, size, id } = this.stampedCell;
+		this.map.searchmap?.clearCircle(cx, cy, size, id);
+		this.stampedCell = null;
 	}
 }
 
@@ -471,7 +476,7 @@ export class Movable {
  */
 export function teleportActor(actor, x, y) {
 	const mv = actor.movable;
-	mv?.unstamp(); // clears at oldPos ?? pos, so run before the move
+	mv?.unstamp();
 	actor.x = x;
 	actor.y = y;
 	mv?.stop(); // GemRB's SetPosition abandons the walk (ResetDestination)

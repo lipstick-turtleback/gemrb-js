@@ -27,6 +27,13 @@ porting if profiling ever demands it (Web Worker + same queue shape).
   overwrite walkable terrain but never walk through walls; doors repaint
   the shared map on open/close, actors re-stamp after.
 
+The sim tracks the exact cell, size and actor key painted by each
+`Movable`. The next step or `AreaMap.moveActorTo` clears that footprint,
+mirroring the `ClearSearchMapFor` call on removal (`Map.cpp:2588–2600`).
+`oldPos` can still refer to the preceding step, so using it for cleanup
+left the current footprint behind after a crossing. The travel regression
+walks across several cells, transfers the actor, and checks the source grid.
+
 ## 2. DoStepForActor + DoStep (per tick, Map.cpp:678 → Movable.cpp)
 
 ```

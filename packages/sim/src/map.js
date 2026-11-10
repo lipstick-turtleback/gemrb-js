@@ -12,7 +12,7 @@ import { STATE_HELPLESS } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { info } from "./log.js";
-import { doStepForActor } from "./movable.js";
+import { doStepForActor, Movable } from "./movable.js";
 import { isVisibleLOS } from "./pathfinder.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
@@ -57,7 +57,7 @@ export class AreaMap {
 		this.searchmap = searchmap;
 		/** exposed so movable.js/tests reference the same constants (@grb/core). */
 		this.searchmapFlags = PATH_MAP_FLAGS;
-		/** @type {Scriptable[]} actors, in creation order (GlobalID order). */
+		/** @type {Scriptable[]} actors, in insertion order. */
 		this.actors = [];
 		/** @type {import("./doors.js").Door[]} ARE doors, in record order (round 69). */
 		this.doors = [];
@@ -132,13 +132,36 @@ export class AreaMap {
 	addActor(actor, game) {
 		if (!game) throw new Error("Map.addActor requires the owning Game (GlobalID assignment)");
 		actor.globalId = game.nextGlobalId();
+		return this.#attachActor(actor);
+	}
+
+	/** MoveBetweenAreasCore (GSUtils.cpp:1382–1413): move the existing actor.
+	 * Map::RemoveActor (Map.cpp:2588–2600) clears its old path and stamp.
+	 * The action queue can contain valid work for the destination. */
+	moveActorTo(actor, destination, { pos, face = -1 }) {
+		const index = this.actors.indexOf(actor);
+		if (index < 0) throw new Error(`Actor is not in area ${this.id}`);
+		const movable = actor.movable;
+		movable?.unstamp();
+		movable?.stop("area travel");
+		this.actors.splice(index, 1);
+		actor.pos = { ...pos };
+		actor.oldPos = { ...pos };
+		if (face >= 0) actor.facing = face;
+		if (movable)
+			actor.movable = new Movable({ actor, map: destination, stepTime: movable.stepTime });
+		return destination.#attachActor(actor);
+	}
+
+	#attachActor(actor) {
 		this.actors.push(actor);
-		info("Map", "{} entered area {}", describeActor(actor), this.id || "(unnamed)");
 		// Scriptable::GetCurrentArea() backlink — Map::AddActor calls
 		// actor->SetMap(this) (Map.cpp:1751), and Shout() broadcasts to the
 		// shouter's area only (Map.cpp:1623).
 		actor.map = this;
+		actor.areaId = this.id;
 		if (actor.movable) actor.movable.stamp(); // GemRB Map::AddActor → BlockSearchMapFor
+		info("Map", "{} entered area {}", describeActor(actor), this.id || "(unnamed)");
 		return actor;
 	}
 

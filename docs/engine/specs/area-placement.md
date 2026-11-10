@@ -1,7 +1,7 @@
 # Area placement law — where the party appears on area entry
 
 Ported as `packages/sim/src/entrance.js` (`resolveEntrancePlacement`),
-exercised by `apps/web/main.js` `startSim` on every area switch.
+exercised by `apps/web/main.js` for explicit previews and region travel.
 Oracle: `Map::MoveToNewArea` (`core/Map.cpp:258–338`), its only in-engine
 caller being door/travel-region transitions (`Map.cpp:388`), which pass
 `direction = 0` and the destination entrance name from the source region.
@@ -11,7 +11,7 @@ caller being door/travel-region transitions (`Map.cpp:388`), which pass
 1. **Named entrance wins.** `GetEntrance(entranceName)` — an ARE
    `ENTRANCE` record (parsed 104 B/record in `are.js`; GemRB
    `AREImporter.cpp:1567`). Hit → `pos = ent->Pos`, `face = ent->Face`,
-   then the compass x-offset (below). `Map.cpp:285–321`.
+   then the compass x-offset (below). `Map.cpp:285–330`.
 2. **Unknown name ≠ abort.** GemRB logs
    `ERROR "Invalid entrance '{}' for area {}"` (`Map.cpp:288`) and falls
    through to the direction branch.
@@ -35,11 +35,12 @@ caller being door/travel-region transitions (`Map.cpp:388`), which pass
    direction {} is invalid"`; GemRB places at `(XCells*64, YCells*64)` —
    _past_ the bottom-right corner. We mirror the WARNING and the corner.
 
-## Entrance x-offset (`Map.cpp:323–326`)
+## Entrance x-offset (`Map.cpp:322–330`)
 
 Measured upstream in Candlekeep: actors land offset from the raw entrance
-point. `W < face < E` (compass facing north) → `x −= 2*16`; else `x += 2*16`.
-The y is never shifted.
+point. `W < face < E` (compass facing north) gives `x −= 2*16`, while
+`face < W || face > E` gives `x += 2*16`. Due west and due east use the
+entrance x directly. The y is unchanged.
 
 ## Entrances vs. spawn points vs. the ARE actor record
 
@@ -76,6 +77,47 @@ first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
 travel continues through `resolveEntrancePlacement` and keeps the offset.
 
+## Live area transfer and return trips
+
+`Map::UseExit` checks `InfoPoint::CheckTravel`, then passes its decision
+and the authored destination to `MoveToNewArea` (`Map.cpp:357–388`). The
+latter loads the destination before issuing `LeaveArea` as a movement
+command. The selection/party branches choose eligible local PCs and NPCs
+or the triggering actor (`Map.cpp:265–283/332–354`). The current browser
+exercises the single-player crossing. The full selection, whole-party,
+familiar and worldmap policies are separate ports.
+
+`MoveBetweenAreasCore` loads the destination without changing the current
+map, removes and reattaches the existing actor, then calls `SetPosition`
+and selects READY and the supplied facing (`GSUtils.cpp:1382–1417`).
+`Map::RemoveActor` invalidates the area-local path and searchmap stamp and
+keeps actions that may be valid after the move (`Map.cpp:2588–2600`).
+`Map::AddActor` reattaches the actor without creating a new ID
+(`Map.cpp:1742–1752`). The area's backlink and initial equipment setup are
+separate concerns (`Actor.cpp:5080–5121`), and `SetPosition` clears the path
+and can adjust the landing point (`Actor.cpp:5139–5156`).
+
+The browser stages the destination view and, on first entry, calls
+`bootArea({ mount: false })`. During asynchronous loading the source remains
+current and the session clock holds. A successful load uses `AreaMap.moveActorTo`
+to move the same actor and restamp its footprint, then makes the destination
+current through `Game.addMap`. It keeps the `Game`, clock, RNG, dialog and
+combat hooks, inventory, queued engine actions and global state. The
+area-local dialog, hovered target, chest and pending context order close
+on the switch. The host still uses its fit-to-area camera.
+
+Upstream `Game::GetMap(area, change)` separates loading from setting the
+current area (`Game.cpp:685–699`). `DelMap` can archive a non-current area
+when it is safe to free (`Game.cpp:745–783`). The browser keeps one active
+map and retains previously booted map objects as an in-memory swap-out
+adapter. Returning to a visited area restores its NPCs, scripts, door and
+container state, and searchmap without re-importing the ARE. Serialized
+swap-out, cross-session saves and offscreen resident-area rules remain
+future work. A failed load leaves the source playable. Switching previews
+or installs invalidates an outstanding travel request. A region
+latched by a failed load or an arrival must be exited before it can trigger
+again, which prevents a retry or return loop in the browser.
+
 ### Deviation — snap to the nearest passable searchmap cell
 
 `Map::MoveToNewArea` just `SetPos` (`Map.cpp:312`): shipped areas author
@@ -94,8 +136,11 @@ uses the absolute authored point, as in `Game.cpp:419–423`.
 ## Law vectors
 
 `packages/sim/test/entrance.test.js`: normal campaign rows, party slot,
-rotation default/clamp and incomplete data. Named entrance ±32 offsets, padding
+rotation default/clamp and incomplete data. Named entrance ±32 offsets and
+due east/west, padding
 trim, unknown-name ERROR + fall-through, each ADIRF position (north-first
 precedence), no-name/no-direction WARNING + corner; snap passable-passthrough,
 spiral-and-log, exhausted-map keeps the point. `e2e/viewer.spec.js` pins the
-default AR0602 placement and exercises a named region transition separately.
+default AR0602 placement. `travel.test.js` checks transfer identity, queued
+actions, footprint removal and return. Chromium exercises the real
+AR0601 ↔ AR0602 regions and a missing destination.

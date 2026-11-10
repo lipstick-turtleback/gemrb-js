@@ -48,11 +48,19 @@ const ACTR_SLOTS = ["override", "general", "class", "race", "default", "specific
  *   game: import("./game.js").Game,
  *   areaResRef: string,
  *   searchmap?: import("./searchmap.js").Searchmap,
+ *   mount?: boolean,
  *   log?: (msg: string) => void,
  * }} opts
  * @returns {Promise<{ map: AreaMap, header: object, entities: object }>}
  */
-export async function bootArea({ scheduler, game, areaResRef, searchmap = null, log = () => {} }) {
+export async function bootArea({
+	scheduler,
+	game,
+	areaResRef,
+	searchmap = null,
+	mount = true,
+	log = () => {},
+}) {
 	// Console sink (debug logger) + the caller's UI callback in one call;
 	// failures default to WARNING, progress lines to MESSAGE.
 	const emit = (msg, level = LOG_LEVEL.WARNING) => {
@@ -88,8 +96,8 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	// hands the same CompiledScript instance to every scriptable). The
 	// loader is also the ChangeAIScript seam (Actions.cpp:897–905 loads a
 	// script the boot never saw — see script-loader.js).
-	const scriptLoader = createScriptLoader(scheduler, { emit });
-	game.scriptLoader ??= scriptLoader;
+	game.scriptLoader ??= createScriptLoader(scheduler, { emit });
+	const scriptLoader = game.scriptLoader;
 
 	let areaScript = null;
 	if (isRealResRef(header.scriptName)) {
@@ -100,9 +108,10 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	const map = new AreaMap({ id: name, script: areaScript, searchmap });
 	// comment.2DA matches against the ARE area-type mask (Game.cpp:2566).
 	map.areaType = header.areaType ?? 0;
-	// GemRB Game::LoadMap → AddMap: the map must live on the game for
-	// worldTick() (UpdateScripts → DoStepForActor) to tick its actors.
-	game.addMap(map);
+	// Reserve the map ID before its entities. Travel can prepare a map
+	// without changing the current map until the crossing commits, like
+	// GetMap(area, false) before the actor is moved (GSUtils.cpp:1390–1397).
+	map.globalId = game.nextGlobalId();
 
 	// ARE exits ride on the map (GemRB AddEntranceToMap); destinations get
 	// resolved once WED area-link polygons are ported.
@@ -484,6 +493,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		`${name} booted: ${map.actors.length} actors (${scripted} scripted; cre: ${creEmbedded} embedded, ${creLoaded} loaded, ${creMissing} missing/broken), ${map.entrances.length} exits, ${map.infoPoints.length} regions`,
 		LOG_LEVEL.MESSAGE,
 	);
+	if (mount) game.addMap(map);
 	return { map, header, entities, scriptedActorCount: scripted };
 }
 
