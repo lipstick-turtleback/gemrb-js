@@ -3456,3 +3456,67 @@ any table touch); the no-j++ quirk (two stacks of `GEM01` on one member, one
 lost); the shared hold/bail contract for both siblings; and the disc block now
 binds 117/220/226 and asserts `TakeItemList` has no chitin row. Law:
 `specs/bcs-interpreter.md` §19.
+
+## 2026-11-10 — round 99: the give/destroy side of the gold plumbing (Actions.cpp:2864–2906)
+
+Round 97 took gold out of the pool; round 99 puts it back in and drains it
+deliberately, completing the Gold* quartet the chitin `ACTION.ids` actually
+ships — `117 TakePartyGold`, `118 GivePartyGold`, `141 GivePartyGoldGlobal`,
+`171 GiveGoldForce`, `260 DestroyGold` (disc census; no `CreatePartyGold`
+row). The key find of the round is upstream's own funnel: every one of
+these ends in `Game::AddGold` (`Game.cpp:1414–1426`), so the port extracts
+`addGold(world, add)` and folds round 97's `TakePartyGold` onto it — zero
+behavior change (the take tests pin it through), one cite-accurate body.
+`AddGold` decoded: `if (!add) return` (silent zero); the pool clamps
+`max(0, signed+add)`; and the announcement keys on the **post-clamp**
+comparison `old < PartyGold` — a negative add on an already-empty pool
+still prints `LostGold` with `param = 0` (the else-branch fires on zero
+delta, not on loss; quirk kept, the printed delta is always the actual
+change, never the argument). The gold route reuses the round-97 seam:
+`DisplayConstantStringValue(GotGold 16 / LostGold 17, GOLD, delta)` →
+`displayStringCore` with `DS_CONSOLE | DS_NONAME` and the raw number on
+`onDisplayString`'s `param` (rule 5; `thieving.strings` HC resolver,
+identity on the demo).
+
+The four bodies, with upstream's compare signs as the law:
+
+1. **`GivePartyGold`** (`Actions.cpp:2884–2897`, demo 118) — `gold =
+   (ieDword)int0` unsigned (`-1` → clamp to the sender's whole purse),
+   then — **no InParty gate at all, unlike Take** — when the Sender is an
+   actor: clamp against their own gold (`GetStat(IE_GOLD)`) and subtract
+   it from their own gold ("will get saved, not adjusted" — a _Base_
+   write), then `AddGold(gold)`. In our model `IE_GOLD` lives on the
+   single `inv.gold` slot (Modified ≡ Base, deviation noted in code): a
+   party[0] sender pays from the pool and refills it — the self-transfer
+   nets zero, which is exactly upstream where the first member _is_ the
+   PartyGold store — while a non-party party member pays from their own
+   purse and the pool grows.
+2. **`GivePartyGoldGlobal`** (`Actions.cpp:2864–2877`, demo 141) — the
+   identical body with `gold = CheckVariable(Sender, str0, str1)`; ports
+   onto the existing `readScriptVariable` twin (unset key or invalid
+   scope ≡ 0 → the silent `AddGold` limb).
+3. **`GiveGoldForce`** (demo 171) — GemRB's dispatch table registers
+   `givegoldforce` to `CreatePartyGold` (`Actions.cpp:2879–2882`,
+   "this is the same" — `GameScript.cpp:596/720`): `AddGold(int0)` **raw
+   and signed**, no sender, no clamp, so a negative "give" drains the
+   pool with a clamped `LostGold` delta. Both names share one handler;
+   `CreatePartyGold` itself has no chitin row, and the disc test asserts
+   that absence.
+4. **`DestroyGold`** (demo 260) is `DestroyPartyGold` (`Actions.cpp:2899–
+   2906`): `int gold = PartyGold; if (gold > int0) gold = int0;
+   AddGold(−gold);` — the compare is against the **signed** int0 (the
+   asymmetry against `TakePartyGold`'s unsigned cast is the point), so
+   `DestroyGold(-1)` sets `gold = −1` and `AddGold(+1)` **mints one gold**,
+   even from an empty pool (`0 > −1`). Quirk kept verbatim; both signs'
+   tests pin the divergence (take-all vs. mint).
+
+Tests: five new in `script-actions-take.test.js` — GivePartyGold's purse
+clamp + GotGold delta + no-gate law + party[0] net-zero + silent empty
+purse; its unsigned `int0 = -1` whole-purse cast; the Global twin's
+variable-fed amount with GLOBAL scope and unset-silent; GiveGoldForce's
+alias identity (`actionsByName` map equality), signed take-away,
+post-clamp delta and the empty-pool `lost 0` quirk; DestroyGold's normal
+drain, over-destroy, and the `-1` mint — plus the refactored take suite
+passing unchanged. The disc block binds 117/118/141/171/220/226/260 and
+asserts the absence of `TakeItemList` **and** `CreatePartyGold` rows. Law:
+`specs/bcs-interpreter.md` §19.

@@ -1,18 +1,23 @@
-// Rounds 97–98: the Take* family — GameScript::TakePartyGold (Actions.cpp:
-// 2908–2920 + Game::AddGold Game.cpp:1414–1425) and TakeItemListPartyNum
-// (Actions.cpp:4826–4854, a gemrb extension) on top of the shared
-// GameScript::MoveItemCore law (GSUtils.cpp:646–730 + the RemoveItem
-// resref-scan Inventory.cpp:557–581). Every cite lives with the code;
-// these tests pin the observable law: the gold clamp, the silent
-// zero-gold limb (AddGold's `if (!add) return`), the unsigned-compare
-// take-all quirk, the PST limlim "non-party sender keeps the gold" limb,
-// the j++ re-consult loop, the signed-count "0 takes everything" quirk,
-// the `count == 1` default-item grant, the reverse-scan/split removal
-// law, the lost-not-gained return quirk, and the two DisplayMsgCentered
-// messages. The three TakeItemList* opcodes bind at their demo-disc values
-// where they exist (ACTION.ids: 117 TakePartyGold, 220 TakeItemListParty,
-// 226 TakeItemListPartyNum — proven below under GRB_TEST_DATA; chitin has
-// no TakeItemList row, so its synthetic binding id is test-local).
+// Rounds 97–99: the Take*/Gold* family — GameScript::TakePartyGold (Actions.cpp:
+// 2908–2920 + Game::AddGold Game.cpp:1414–1426), the shared MoveItemCore law
+// (GSUtils.cpp:646–730 + the RemoveItem resref-scan Inventory.cpp:557–581),
+// and the Give/Destroy side of the gold plumbing: GivePartyGold
+// (Actions.cpp:2884–2897), GivePartyGoldGlobal (:2864–2877), GiveGoldForce ≡
+// CreatePartyGold (:2879–2882, "this is the same" — GameScript.cpp:596/720)
+// and DestroyGold ≡ DestroyPartyGold (:2899–2906). Every cite lives with the
+// code; these tests pin the observable law: the gold clamps, the silent
+// zero-gold limb (AddGold's `if (!add) return`), the lost-0 post-clamp
+// message quirk, the unsigned-compare take-all quirk, the signed-compare
+// DestroyGold(-1) mints-a-coin quirk, the PST limlim "non-party sender keeps
+// the gold" limb, the variable-fed GivePartyGoldGlobal twin, the j++
+// re-consult loop, the signed-count "0 takes everything" quirk, the
+// `count == 1` default-item grant, the reverse-scan/split removal law, the
+// lost-not-gained return quirk, and the two DisplayMsgCentered messages. The
+// Gold* opcodes bind at their demo-disc values (ACTION.ids: 117
+// TakePartyGold, 118 GivePartyGold, 141 GivePartyGoldGlobal, 171
+// GiveGoldForce, 260 DestroyGold) alongside 220 TakeItemListParty and 226
+// TakeItemListPartyNum — proven below under GRB_TEST_DATA; chitin has no
+// TakeItemList row, so its synthetic binding id is test-local.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -47,6 +52,13 @@ const ACT_IDS = [
 	// census note was misremembered), so this binding id is a test-local
 	// convention; upstream scripts can only reach the name through text.
 	"0x10000 TakeItemList(S:ResRef*)",
+	// Round 99: the Gold* quartet — all four are real demo rows (proven
+	// below under GRB_TEST_DATA), so the synthetic bindings use their
+	// decimal chitin opcodes.
+	"118 GivePartyGold(I:Amount*)",
+	"141 GivePartyGoldGlobal(S:Name*,S:Area*)",
+	"171 GiveGoldForce(I:Amount*)",
+	"260 DestroyGold(I:Gold*)",
 ].join("\n");
 
 const registry = buildScriptRegistry({ actionIdsText: ACT_IDS, triggerIdsText: "" });
@@ -75,7 +87,7 @@ const goldMsg = (msgs) => msgs.find((m) => m.strref === HC.LostGold);
 const run = (id, action, owner, world) => registry.actionsById.get(id)({ action, owner, world });
 
 /* ---------------------------------------------------------------------------
- * TakePartyGold — Actions.cpp:2908–2920 + Game::AddGold Game.cpp:1414–1425.
+ * TakePartyGold — Actions.cpp:2908–2920 + Game::AddGold Game.cpp:1414–1426.
  * ------------------------------------------------------------------------- */
 
 test("TakePartyGold clamps to int0, prints LostGold with the amount, keeps the pool non-negative", () => {
@@ -499,6 +511,114 @@ test("TakeItemList* share the loader hold/bail contract", () => {
 });
 
 /* ---------------------------------------------------------------------------
+ * Gold* plumbing — GivePartyGold / GivePartyGoldGlobal / GiveGoldForce /
+ * DestroyGold over the shared addGold funnel (Game.cpp:1414–1426).
+ * ------------------------------------------------------------------------- */
+
+const gotMsg = (msgs) => msgs.find((m) => m.strref === HC.GotGold);
+
+test("GivePartyGold debits the sender's own gold, clamped to what they hold", () => {
+	const pc = actor({ inv: inv([], 100) });
+	const giver = actor({ inv: inv([], 30) });
+	const world = fakeWorld([pc]);
+	assert.equal(run(118, { id: 118, int0: 999 }, giver, world), "done");
+	assert.equal(giver.inv.gold, 0, "sender pays up to their own purse (:2890–2893)");
+	assert.equal(pc.inv.gold, 130, "pool grew by the CLAMPED 30, not int0");
+	const m = gotMsg(world.msgs);
+	assert.ok(m, "GotGold printed via AddGold");
+	assert.equal(m.param, 30, "delta is the post-clamp actual amount");
+	assert.equal(m.flags & DS_CONSOLE, DS_CONSOLE, "console route");
+	assert.equal(m.flags & DS_NONAME, DS_NONAME, "DisplayConstantStringValue: no name");
+	// No InParty gate here (unlike TakePartyGold): a PARTY member pays too —
+	// and when party[0] IS the pool the transfer nets to nothing, exactly
+	// like giving yourself your own money.
+	run(118, { id: 118, int0: 40 }, pc, world);
+	assert.equal(pc.inv.gold, 130, "party[0] self-transfer nets zero");
+	// Empty-purse sender: gold := 0 → AddGold's silent zero limb.
+	const before = world.msgs.length;
+	run(118, { id: 118, int0: 7 }, actor({ inv: inv([], 0) }), world);
+	assert.equal(world.msgs.length, before, "zero gold stays silent");
+});
+
+test("GivePartyGold casts int0 unsigned: -1 becomes 'give my whole purse'", () => {
+	const pc = actor({ inv: inv([], 10) });
+	const giver = actor({ inv: inv([], 45) });
+	const world = fakeWorld([pc]);
+	run(118, { id: 118, int0: -1 }, giver, world); // (ieDword)-1 = huge
+	assert.equal(giver.inv.gold, 0, "clamped to everything the sender holds");
+	assert.equal(pc.inv.gold, 55);
+	assert.equal(gotMsg(world.msgs).param, 45);
+});
+
+test("GivePartyGoldGlobal reads the amount from a script variable (CheckVariable twin)", () => {
+	const pc = actor({ inv: inv([], 10) });
+	const owner = actor({ inv: inv([], 25) });
+	const world = fakeWorld([pc, owner]);
+	const seen = [];
+	world.getVariable = (name, scope) => {
+		seen.push([name, scope]);
+		return name === "BOUNTY" ? 12 : undefined;
+	};
+	// str1 empty → GLOBAL scope (resolveAddress default).
+	assert.equal(run(141, { id: 141, str0: "Bounty", str1: "" }, owner, world), "done");
+	assert.deepEqual(seen, [["BOUNTY", "GLOBAL"]]);
+	assert.equal(owner.inv.gold, 13, "the owner paid the VARIABLE amount");
+	assert.equal(pc.inv.gold, 22, "pool grew by 12");
+	// Unset key ≡ CheckVariable's 0 → gold 0 → the silent AddGold limb.
+	const before = world.msgs.length;
+	run(141, { id: 141, str0: "NOPE", str1: "GLOBAL" }, owner, world);
+	assert.equal(owner.inv.gold, 13, "unset variable gives nothing");
+	assert.equal(world.msgs.length, before, "and stays silent");
+});
+
+test("GiveGoldForce (≡ CreatePartyGold) is a raw signed pool delta, sender untouched", () => {
+	const pc = actor({ inv: inv([], 50) });
+	const world = fakeWorld([pc]);
+	// GemRB's dispatch table registers givegoldforce → CreatePartyGold,
+	// "this is the same" (GameScript.cpp:596/720) — one handler, two names.
+	assert.equal(
+		registry.actionsByName.get("GiveGoldForce"),
+		registry.actionsByName.get("CreatePartyGold"),
+		"shared body",
+	);
+	// Negative int0 reaches AddGold straight: the pool shrinks, no sender.
+	assert.equal(run(171, { id: 171, int0: -20 }, null, world), "done");
+	assert.equal(pc.inv.gold, 30);
+	assert.equal(world.msgs[world.msgs.length - 1].strref, HC.LostGold);
+	assert.equal(world.msgs[world.msgs.length - 1].param, 20);
+	// Overdraw clamps the pool at 0 and the PRINTED delta is the actual one.
+	run(171, { id: 171, int0: -500 }, null, world);
+	assert.equal(pc.inv.gold, 0);
+	assert.equal(world.msgs[world.msgs.length - 1].param, 30, "post-clamp delta");
+	// Game.cpp:1424 quirk: nonzero add on an empty pool still prints
+	// "lost 0" — the else branch fires on old < PartyGold, not on delta.
+	run(171, { id: 171, int0: -5 }, null, world);
+	assert.equal(world.msgs[world.msgs.length - 1].strref, HC.LostGold);
+	assert.equal(world.msgs[world.msgs.length - 1].param, 0, "the lost-0 quirk");
+	// AddGold's `if (!add) return` → zero is fully silent.
+	const before = world.msgs.length;
+	run(171, { id: 171, int0: 0 }, null, world);
+	assert.equal(world.msgs.length, before);
+});
+
+test("DestroyGold drains the pool — and the signed compare makes -1 MINT a coin", () => {
+	const pc = actor({ inv: inv([], 100) });
+	const world = fakeWorld([pc]);
+	assert.equal(run(260, { id: 260, int0: 40 }, null, world), "done");
+	assert.equal(pc.inv.gold, 60);
+	assert.equal(world.msgs[world.msgs.length - 1].param, 40, "LostGold delta");
+	// int0 above the pool destroys what exists (no clamp message quirk here).
+	run(260, { id: 260, int0: 500 }, null, world);
+	assert.equal(pc.inv.gold, 0, "drains what it can");
+	// Actions.cpp:2903 `if (gold > int0) gold = int0;` is SIGNED: 0 > −1 →
+	// gold = −1 → AddGold(−(−1)) = AddGold(+1) — the mint quirk, kept.
+	run(260, { id: 260, int0: -1 }, null, world);
+	assert.equal(pc.inv.gold, 1, "DestroyGold(-1) mints one gold");
+	assert.equal(world.msgs[world.msgs.length - 1].strref, HC.GotGold);
+	assert.equal(world.msgs[world.msgs.length - 1].param, 1);
+});
+
+/* ---------------------------------------------------------------------------
  * Real demo-disc bindings (GRB_TEST_DATA=1).
  * ------------------------------------------------------------------------- */
 
@@ -506,7 +626,7 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
-test("demo disc ACTION.ids binds the TakePartyGold/TakeItemList* pair", { skip }, async () => {
+test("demo disc ACTION.ids binds the Take*/Gold* family", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
@@ -517,10 +637,17 @@ test("demo disc ACTION.ids binds the TakePartyGold/TakeItemList* pair", { skip }
 	);
 	const actionIdsText = await scheduler.getText("ACTION", TYPE_BY_EXT.ids);
 	const disc = buildScriptRegistry({ actionIdsText, triggerIdsText: "" });
-	// ACTION.ids census values: 117 TakePartyGold, 220 TakeItemListParty,
-	// 226 TakeItemListPartyNum. TakeItemList has no chitin row at all.
-	for (const id of [117, 220, 226]) {
+	// ACTION.ids census values: 117 TakePartyGold, 118 GivePartyGold,
+	// 141 GivePartyGoldGlobal, 171 GiveGoldForce, 260 DestroyGold,
+	// 220 TakeItemListParty, 226 TakeItemListPartyNum. TakeItemList and
+	// CreatePartyGold have no chitin rows at all (the latter shares the
+	// GiveGoldForce body via GemRB's dispatch table, not via ACTION.ids).
+	for (const id of [117, 118, 141, 171, 260, 220, 226]) {
 		assert.ok(disc.actionsById.get(id), `ACTION.ids #${id} has no handler after binding`);
 	}
 	assert.ok(!/(^|\s)TakeItemList\(/m.test(actionIdsText), "TakeItemList is not a chitin opcode");
+	assert.ok(
+		!/(^|\s)CreatePartyGold\(/m.test(actionIdsText),
+		"CreatePartyGold is not a chitin opcode (GiveGoldForce carries it)",
+	);
 });

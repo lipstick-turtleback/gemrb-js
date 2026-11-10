@@ -1400,38 +1400,53 @@ export function registerCoreActions(registry) {
 		world.addJournalEntry?.(action.int0, action.int1, action.int2);
 		return "done";
 	});
+	// Game::AddGold (Game.cpp:1414–1426) — the single funnel into the party
+	// gold pool, shared by Take/Give/Destroy/Create*Gold: `if (!add) return;`
+	// (the silent-zero limb); the pool clamps at ≥0 (`std::max(0, signed+add)`)
+	// and DisplayConstantStringValue(GotGold 16 / LostGold 17, GOLD, delta)
+	// prints the **post-clamp actual** delta — so draining an already-empty
+	// pool prints a "lost 0" line instead of staying silent (quirk kept).
+	// Deviations: the pool lives on party[0].inv.gold (no Game::PartyGold
+	// global in this model — gold is engine state on the leader), so a world
+	// without a party is a no-op (upstream keeps a party-less PartyGold); the
+	// GOLD color and the `": value"` DisplayFormatValue join are host
+	// presentation — the sim carries the raw delta through `param`.
+	const addGold = (world, add) => {
+		if (!add) return;
+		const pool = world.party?.[0]?.inv ?? null;
+		if (!pool) return; // DEV: nowhere to store the pool (see above)
+		const old = pool.gold;
+		pool.gold = Math.max(0, old + add);
+		const grew = old < pool.gold;
+		const strings = world.thieving?.strings ?? ((hc) => hc);
+		displayStringCore(world, null, {
+			strref: strings(grew ? HC.GotGold : HC.LostGold),
+			text: null,
+			flags: DS_CONSOLE | DS_NONAME,
+			param: grew ? pool.gold - old : old - pool.gold,
+		});
+	};
 	// GameScript::TakePartyGold (Actions.cpp:2908–2920):
 	//   gold = PartyGold; if (gold > (ieDword)int0) gold = int0;
 	//   AddGold(-(int)gold);
 	//   act = As<Actor>(Sender); if (act && !act->InParty)
 	//       act->SetBase(IE_GOLD, GetBase(IE_GOLD) + gold);  // "fixes PST
 	//       limlim shop, partymembers don't receive the taken gold"
-	// Game::AddGold (Game.cpp:1414–1425): `if (!add) return;` — a zero-take
-	// prints nothing (int0=0 → silent); otherwise the pool clamps at 0 and
-	// DisplayConstantStringValue(LostGold/GotGold, GOLD, delta) prints
-	// "text: value" (DisplayMessage.cpp:274–280 + DisplayFormatValue :26).
-	// Deviations: the party pool lives on party[0].inv.gold, not a separate
-	// Game::PartyGold global (host law: gold is engine state on the leader);
-	// IE_GOLD lives on inv.gold too (no stat-table gold slot); GOLD color
-	// and the ": value" rendering are host presentation (the sim carries
-	// `param` through onDisplayString). int0=-1 compares unsigned upstream
-	// → takes everything; the `>>> 0` keeps that quirk.
+	// Game::AddGold lives once in `addGold` above — a zero-take prints
+	// nothing (int0=0 → silent); the "text: value" join is
+	// DisplayMessage.cpp:274–280 + DisplayFormatValue :26. Deviations: the
+	// party pool lives on party[0].inv.gold, not a separate Game::PartyGold
+	// global (host law: gold is engine state on the leader); IE_GOLD lives
+	// on inv.gold too (no stat-table gold slot); GOLD color and the ":
+	// value" rendering are host presentation (the sim carries `param`
+	// through onDisplayString). int0=-1 compares unsigned upstream → takes
+	// everything; the `>>> 0` keeps that quirk.
 	registerAction(registry, "TakePartyGold", ({ action, owner, world }) => {
 		const pool = world.party?.[0]?.inv ?? null;
 		const want = (action.int0 ?? 0) >>> 0; // unsigned compare law
 		let gold = pool?.gold ?? 0;
 		if (gold > want) gold = want;
-		if (gold !== 0 && pool) {
-			pool.gold -= gold; // AddGold(-gold), never below 0 here (gold ≤ pool)
-			// DisplayConstantStringValue(HCStrings::LostGold, GOLD, gold)
-			const strings = world.thieving?.strings ?? ((hc) => hc);
-			displayStringCore(world, null, {
-				strref: strings(HC.LostGold),
-				text: null,
-				flags: DS_CONSOLE | DS_NONAME,
-				param: gold,
-			});
-		}
+		addGold(world, -gold); // AddGold(-(int)gold), silent on zero
 		const inParty = world.party?.some((p) => p === owner) ?? false;
 		if (owner?.type === TYPE.ACTOR && !inParty) {
 			if (!owner.inv) owner.inv = makeInventory();
@@ -1544,6 +1559,63 @@ export function registerCoreActions(registry) {
 				});
 			}
 		}
+		return "done";
+	});
+	// GameScript::GivePartyGold (Actions.cpp:2884–2897) and its variable-fed
+	// twin GivePartyGoldGlobal (:2864–2877): the mirror of TakePartyGold —
+	// `gold = (ieDword)int0` (Global: CheckVariable(Sender, str0, str1));
+	// when the Sender is an Actor clamp against their OWN gold and subtract
+	// it from their own gold ("will get saved, not adjusted" — SetBase of
+	// IE_GOLD; and unlike Take there is NO InParty gate, party members pay
+	// from their own purses), then the pool grows via AddGold. Deviations:
+	// Modified ≡ Base on the single inv.gold slot (upstream clamps on
+	// GetStat and writes Base — Modified < Base could unsigned-wrap, not
+	// modelled); the pool self-transfer from party[0] nets zero, which is
+	// exactly upstream when the first member IS the PartyGold store; the
+	// Global twin resolves through readScriptVariable (unset key and
+	// invalid scope ≡ CheckVariable's 0).
+	const givePartyGoldCore = (world, owner, want) => {
+		let gold = (want ?? 0) >>> 0; // (ieDword) cast — unsigned
+		if (owner?.type === TYPE.ACTOR) {
+			const mygold = (owner.inv?.gold ?? 0) >>> 0;
+			if (mygold < gold) gold = mygold; // clamp to own purse
+			if (owner.inv) owner.inv.gold -= gold; // SetBase(IE_GOLD, −gold)
+		}
+		addGold(world, gold);
+	};
+	registerAction(registry, "GivePartyGold", ({ action, owner, world }) => {
+		givePartyGoldCore(world, owner, action.int0);
+		return "done";
+	});
+	registerAction(registry, "GivePartyGoldGlobal", ({ action, owner, world }) => {
+		givePartyGoldCore(world, owner, readScriptVariable(action, owner, world));
+		return "done";
+	});
+	// GameScript::CreatePartyGold (Actions.cpp:2879–2882): `AddGold(int0)`
+	// straight — SIGNED, no sender, no clamp, so a negative "give" removes
+	// (GotGold/LostGold follow the helper's post-clamp delta, including the
+	// lost-0 quirk on an empty pool). Chitin's `GiveGoldForce` (demo opcode
+	// 171) maps to the SAME body — "this is the same"
+	// (GameScript.cpp:596/720) — so both names share one handler; the name
+	// CreatePartyGold itself has no chitin row (census).
+	const giveGoldForce = ({ action, world }) => {
+		addGold(world, action.int0 ?? 0);
+		return "done";
+	};
+	registerAction(registry, "GiveGoldForce", giveGoldForce);
+	registerAction(registry, "CreatePartyGold", giveGoldForce);
+	// GameScript::DestroyPartyGold (Actions.cpp:2899–2906), chitin name
+	// `DestroyGold` (demo 260): `int gold = PartyGold; if (gold > int0)
+	// gold = int0; AddGold(-gold);` — the compare is against the raw SIGNED
+	// int0 (TakePartyGold's is unsigned: that asymmetry is the law), so
+	// `DestroyGold(-1)` sets gold = −1 and AddGold(+1) MINTS a coin — even
+	// from an empty pool (0 > −1). Quirk kept verbatim.
+	registerAction(registry, "DestroyGold", ({ action, world }) => {
+		const pool = world.party?.[0]?.inv ?? null;
+		const want = action.int0 ?? 0; // raw signed int0 — compare law
+		let gold = pool?.gold ?? 0;
+		if (gold > want) gold = want;
+		addGold(world, -gold);
 		return "done";
 	});
 	return registry;

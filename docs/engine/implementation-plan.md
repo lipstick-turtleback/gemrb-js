@@ -67,9 +67,17 @@ remaining siblings: `TakeItemList` (4792–4806 — actor-operand gate before th
 table load, per-row drain of one named victim, no count/no default grant, no
 chitin row at all → synthetic binding id) and `TakeItemListParty` (demo 220 —
 no `j++` re-consult: one call per member per row, so the second separate stack
-of the same resref survives; disc block binds 117/220/226).
-Law: [bcs spec §19](./specs/bcs-interpreter.md#19-the-take-family-and-the-shared-moveitemcore-rounds-97-98-landed),
-[decisions](./decisions.md#2026-11-10--round-98-takeitemlist-and-takeitemlistparty-close-the-take-family).
+of the same resref survives; disc block binds 117/220/226). Round 99 ported
+the give/destroy side of the gold plumbing on one shared `addGold` funnel
+(`Game::AddGold` — silent zero, clamp ≥ 0, post-clamp delta announcement with
+the empty-pool `lost 0` quirk): `GivePartyGold` (118 — unsigned cast, no
+InParty gate, sender pays their own purse, party[0] self-transfer nets zero),
+`GivePartyGoldGlobal` (141 — same body, `CheckVariable`-fed amount),
+`GiveGoldForce` (171 ≡ `CreatePartyGold` — raw signed pool delta, one handler
+two names) and `DestroyGold` (260 — signed `int0` compare, so `-1` mints a
+coin; disc block binds 117/118/141/171/220/226/260).
+Law: [bcs spec §19](./specs/bcs-interpreter.md#19-the-takegive-family-and-the-shared-moveitemcore-rounds-97-99-landed),
+[decisions](./decisions.md#2026-11-10--round-99-the-givedestroy-side-of-the-gold-plumbing-actions2864-2906).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

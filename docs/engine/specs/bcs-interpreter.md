@@ -915,7 +915,7 @@ the NPC store and appends the same instance to the party order
 (`Game.cpp:433–474/491–505`). A normal scripted join does not select
 the new member. Recruitment is pending in the sim.
 
-## 19. The Take* family and the shared MoveItemCore (rounds 97–98, landed)
+## 19. The Take*/Give* family and the shared MoveItemCore (rounds 97–99, landed)
 
 - `MoveItemCore` (`GSUtils.h:86`, body `GSUtils.cpp:646–730`) is the
   shared primitive under the Take* actions and every future steal/store
@@ -957,7 +957,7 @@ the new member. Recruitment is pending in the sim.
 - `TakePartyGold` (demo ACTION.ids 117, `Actions.cpp:2908–2922`)
   clamps `gold = min(PartyGold, int0)` under an **unsigned** compare —
   `int0 = -1` wraps above any gold and takes everything — then calls
-  `Game::AddGold(−gold)` (`Game.cpp:1414–1425`: `if (!add) return` is
+  `Game::AddGold(−gold)` (`Game.cpp:1414–1426`: `if (!add) return` is
   silent, gold clamps ≥ 0, and the delta is announced through
   `DisplayConstantStringValue(HC.LostGold/GotGold, GOLD, ±delta)`).
   `DisplayConstantStringValue` is just the `DisplayFormatValue` join
@@ -1006,6 +1006,40 @@ the new member. Recruitment is pending in the sim.
     reverse-scan first hit (STACKED entries go whole). No default grant.
   - Both share the PartyNum loader seam: uncached table → hold one tick,
     cached miss or a world without a peek/load loader → bail `"done"`.
+- Round 99 ports the **give/destroy side of the same gold plumbing** on a
+  shared `addGold(world, add)` funnel mirroring `Game::AddGold`
+  (`Game.cpp:1414–1426`) verbatim: `if (!add) return` (silent zero);
+  `pool = max(0, signed(pool) + add)`; and the announcement branches on the
+  **post-clamp** comparison `old < PartyGold`, so a negative add on an
+  already-empty pool still prints `LostGold` with `param = 0` — the
+  else-branch fires on zero delta, not only on a loss (quirk kept;
+  `DisplayConstantStringValue(HC.GotGold 16 / LostGold 17, GOLD, delta)`).
+  - `GivePartyGold` (demo 118, `Actions.cpp:2884–2897`) is TakePartyGold's
+    mirror: `gold = (ieDword)int0` (**unsigned** — `int0 = -1` clamps to the
+    sender's whole purse), then **when the Sender is an Actor** — no InParty
+    gate at all, unlike Take — clamp `gold` to the sender's own gold
+    (`GetStat(IE_GOLD)`, Modified≡Base in our single-slot model, deviation
+    noted in code) and subtract it from their own gold ("will get saved, not
+    adjusted" — a Base write, `:2889–2895`), then `AddGold(gold)`. A
+    party[0] sender pays from the pool and immediately refills it — a
+    self-transfer that nets zero, matching upstream where the first member
+    _is_ the PartyGold store; a non-party party member pays from their own
+    purse and the pool grows.
+  - `GivePartyGoldGlobal` (demo 141, `Actions.cpp:2864–2877`) is the same
+    body with `gold = CheckVariable(Sender, str0, str1)` — our
+    `readScriptVariable` twin (unset key or invalid scope ≡ 0 → the silent
+    `AddGold` limb).
+  - `GiveGoldForce` (demo 171) dispatches to `CreatePartyGold`
+    (`Actions.cpp:2879–2882`, "this is the same" — `GameScript.cpp:596/720`):
+    `AddGold(int0)` **raw and signed**, no sender, no clamp, so a negative
+    "give" drains the pool with a clamped `LostGold` delta; both names share
+    one handler and `CreatePartyGold` itself has no chitin row (census).
+  - `DestroyGold` (demo 260) is `DestroyPartyGold` (`Actions.cpp:2899–2906`):
+    `int gold = PartyGold; if (gold > int0) gold = int0; AddGold(−gold);` —
+    the compare is against the **signed** int0 (the asymmetry against
+    TakePartyGold's unsigned cast is the point), so `DestroyGold(-1)` sets
+    `gold = −1` and `AddGold(+1)` **mints one gold**, even from an empty
+    pool (`0 > −1`). Quirk kept verbatim.
 
 Tests in `script-actions-take.test.js` pin the clamp, the silent
 `AddGold(0)`, the unsigned take-all, the limlim credit, the reverse
@@ -1017,4 +1051,12 @@ loader hold/bail, and the demo `ACTION.ids` binding under
 `GRB_TEST_DATA=1`. Round 98 added the operand bail (missing resolver and
 container operand), the full row drain with the no-grant law, the no-`j++`
 one-call-per-member quirk, the shared hold/bail contract, and the disc block's
-117/220/226 binding with the missing-`TakeItemList`-row assertion.
+117/220/226 binding with the missing-`TakeItemList`-row assertion. Round 99
+added the `addGold` funnel law (GotGold/GotItem route, silent zero, empty-pool
+`lost 0` quirk with the actual delta), the GivePartyGold purse clamp with no
+InParty gate and the party[0] self-transfer net-zero, its unsigned `int0 = -1`
+"whole purse" cast, the Global twin's variable-fed amount (GLOBAL scope, unset
+→ silent), the `GiveGoldForce ≡ CreatePartyGold` shared handler with the
+signed negative give, and the signed-compare `DestroyGold(-1)` mint — the disc
+block now binds 117/118/141/171/220/226/260 and also asserts chitin carries no
+`CreatePartyGold` row.
