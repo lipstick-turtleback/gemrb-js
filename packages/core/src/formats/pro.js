@@ -25,6 +25,20 @@ import { BinaryFormatError, UnsupportedFormatError } from "../binary/errors.js";
 export const PRO_HEADER_SIZE = 10;
 /** Base record size; the area extension follows at 0x200 (Seek(172) hops). */
 export const PRO_BASE_SIZE = 0x200;
+/**
+ * Canonical total record size with an extension: 0x200 base + the 76-byte
+ * extension block (0x200–0x24B) + the 180 reserved bytes GemRB skips
+ * (`PROImporter.cpp:141–143`). Every flagged record on the BG2 demo disc is
+ * exactly this size.
+ */
+export const PRO_EXTENSION_SIZE = 0x300;
+/**
+ * Last byte the importer actually reads (`tileCoord` at 0x248–0x24B,
+ * `PROImporter.cpp:131`); the 180-byte tail is skipped, never inspected.
+ * The minimum accepted length, so a record with the reserved tail trimmed
+ * still decodes.
+ */
+export const PRO_EXTENSION_READ_SIZE = 0x24c;
 /** AreaExtension value that enables the extension block (:90). */
 export const PRO_AREA_EXTENSION = 3;
 
@@ -235,9 +249,9 @@ export function parsePro(input, name = "<memory>") {
 		}
 	}
 	const areaExtension = dv.getUint16(0x08, true);
-	if (areaExtension === PRO_AREA_EXTENSION && dv.byteLength < PRO_BASE_SIZE * 2) {
+	if (areaExtension === PRO_AREA_EXTENSION && dv.byteLength < PRO_EXTENSION_READ_SIZE) {
 		throw new BinaryFormatError(
-			`PRO ${name}: area extension flagged but no extension block (need ${PRO_BASE_SIZE * 2} bytes, got ${dv.byteLength})`,
+			`PRO ${name}: area extension flagged but truncated (need ${PRO_EXTENSION_READ_SIZE} bytes to read the block, got ${dv.byteLength}; canonical record is ${PRO_EXTENSION_SIZE})`,
 			{ name, byteLength: dv.byteLength },
 		);
 	}

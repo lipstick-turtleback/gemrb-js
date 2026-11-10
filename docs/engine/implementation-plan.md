@@ -16,6 +16,9 @@ and [recruitment law](./specs/bcs-interpreter.md#recruitment-after-the-rescue).
 Round 90 makes the Game Log's bottom anchor explicit past the 120-entry
 scrollback cap (tail-keyed effect, e2e flood pin) — see
 [decisions](./decisions.md#2026-11-10--round-90-game-log-anchor-past-the-scrollback-cap).
+Round 91 fixes the area-extension `.PRO` size law (audit P12): the block is
+readable through 0x24B and the canonical record is 0x300 bytes, so all 94
+flagged demo projectiles now decode. [Projectile layout](./specs/projectiles.md#3-pro-v10-binary-layout).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

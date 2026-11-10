@@ -118,6 +118,15 @@ version 10; `GetProjectile`). Base record 0x200 bytes, extension (if
 | 0x246             | u16      | `DiceSize`                 | GemRB extension                            |
 | 0x248             | u16×2    | `tileCoord`                | 0 → 64/64                                  |
 
+The extension block's readable part ends at **0x24B** (`tileCoord` is the
+last field GemRB reads). The importer then skips 180 reserved bytes
+(`PROImporter.cpp:141–143`), so the canonical total record is **0x300
+(768) bytes** — every area-extension record on the BG2 demo disc is
+exactly that size (94 of 140 projectiles). `parsePro` accepts anything
+`>= PRO_EXTENSION_READ_SIZE` (0x24C; a trimmed reserved tail still
+decodes) and documents `PRO_EXTENSION_SIZE` (0x300). Round 20's 0x400
+minimum was wrong and rejected all 94 (feature-audit P12, fixed round 91).
+
 Constants ported to `packages/core/src/formats/pro.js`: `PSF_*`, `PEF_*`,
 `PTF_*`, `PAF_*` (see the two tables in `core/Projectile.h:55–130` and the
 TravelData enum).

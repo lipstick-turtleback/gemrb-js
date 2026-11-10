@@ -105,6 +105,15 @@ flag, so the end-to-end check also needs to gather and carry Imoen.
 | **P11** | Gate reliability                                | **Real-data Dexterity AC test is flaky.**                            | The first real-data suite failed at `ensureDexMods resolved from the disc`. The isolated test and a full rerun passed. The test sleeps 50 ms after starting asynchronous I/O. STR has the same test pattern. The production loaders are also fire-and-forget, so a first combat tick can read a missing ability row. Test and runtime should await actual readiness and exercise a deliberately delayed load. [DEX test](../../../packages/sim/test/dexmod-real-disc.test.js#L33), [ability loading](../../../packages/sim/src/ability-bonuses.js#L115)                                                |
 | **P12** | After basic fight, sooner if the slice needs it | **Canonical extended projectiles fail decode.**                      | Every one of the 94 flagged area-extension records tested was 768 bytes, while the JS parser requires 1,024. `ARROWEX`, `CLOUD`, and `CLOUDKIL` are examples. The failure is separate from the unimplemented explosion simulation. Pin the 0x300-byte layout with a real-disc case and keep a genuinely truncated case. [Decoder](../../../packages/core/src/formats/pro.js#L237), [projectile spec](projectiles.md#3-pro-v10-binary-layout)                                                                                                                                                           |
 
+**P12 fixed in round 91.** The 1,024-byte minimum was the bug: GemRB reads
+the extension through `tileCoord` (0x24B) and skips the 180-byte reserved
+tail (`PROImporter.cpp:141–143`), making the canonical record 0x300 bytes.
+`parsePro` now requires only the readable 0x24C and accepts the canonical
+0x300; the real-disc pin decodes all 94 flagged records and reads
+`ARROWEX`/`CLOUD` fields off the bytes. Behavior consequence: these
+projectiles now take the documented area-extension direct-apply route
+instead of falling back to the default projectile with a parse warning.
+
 ### Player start and rendering details
 
 - A party actor already enters the sprite load pass, including the seeded

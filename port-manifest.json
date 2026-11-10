@@ -87,9 +87,10 @@
 			"status": "ported",
 			"tests": [
 				"packages/core/test/pro.test.js",
+				"packages/core/test/pro-real-disc.test.js",
 				"packages/sim/test/projectiles-real-disc.test.js"
 			],
-			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx −−, ConeWidth clamp 359, tileCoord 0→64/64)"
+			"notes": ".PRO V1.0 all fields incl. GemRB fixups (ExplProjIdx −−, ConeWidth clamp 359, tileCoord 0→64/64); record-size law corrected round 91 — the extension is readable through 0x24B and the canonical total is 0x300 (768) bytes, not the old 0x400 guard (all 94 flagged demo records were rejected); area-extension simulation still unported (specs/projectiles.md §7)"
 		},
 		{
 			"source": "core/ProjectileServer.{h,cpp} + core/Projectile.{h,cpp} (extensionless flight, DoStep, Payload; Map.cpp:2485 AddProjectile)",

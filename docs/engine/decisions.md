@@ -3181,3 +3181,25 @@ while the oldest line is evicted — the store now exposes
 `window.__grbPushMessage` as an e2e hook (same append path as the host,
 no synthetic DOM pokes). No upstream equivalent: GemRB's message window
 has no scrollback cap to test.
+
+## 2026-11-10 — round 91: area-extension PRO records decode (audit P12)
+
+The decoder demanded 0x400 bytes for an `AreaExtension == 3` record, but
+GemRB reads the extension only through `tileCoord` at 0x24B and then skips
+180 reserved bytes (`PROImporter.cpp:131/141–143`). The canonical record is
+therefore **0x300 (768) bytes**, and every flagged projectile on the demo
+disc is exactly that size — all 94 of 140 (`ARROWEX`, `CLOUD`, `CLOUDKIL`,
+`FIREBALL`, …). Round 20's guard rejected every one, so each cast logged
+"failed to load … using default projectile" and flew as the default
+projectile instead of taking the documented area-extension route.
+
+`parsePro` now requires `PRO_EXTENSION_READ_SIZE` (0x24C — the last byte it
+reads; a record with the reserved tail trimmed still decodes) and exports
+`PRO_EXTENSION_SIZE` (0x300) as the canonical size. The synthetic fixtures
+build 0x300-byte records and keep a genuinely truncated case; the new
+`pro-real-disc.test.js` decodes all 94 and pins `ARROWEX`/`CLOUD` extension
+fields straight off the disc. Behavior consequence: area-extension spells
+now land their payload at cast end via the documented direct-apply fallback
+(specs/projectiles.md §7) rather than riding the default projectile —
+explosion/child simulation is still unported. Law: specs/projectiles.md §3,
+feature-audit P12.

@@ -10,13 +10,18 @@ import {
 	BinaryFormatError,
 	PRO_AREA_EXTENSION,
 	PRO_BASE_SIZE,
+	PRO_EXTENSION_READ_SIZE,
+	PRO_EXTENSION_SIZE,
 	PRO_HEADER_SIZE,
 	parsePro,
 } from "@grb/core";
 
 /** Build a zero-filled .PRO record with the signature and a few fields set. */
 const proBytes = (ext = {}, { withExtension = false } = {}) => {
-	const size = withExtension ? PRO_BASE_SIZE * 2 : PRO_BASE_SIZE;
+	// Canonical record: 0x200 base + extension through 0x24B + 180 reserved
+	// bytes (PROImporter.cpp:141–143) = 0x300. Real flagged BG2 records are
+	// exactly this size (94/94 on the demo disc).
+	const size = withExtension ? PRO_EXTENSION_SIZE : PRO_BASE_SIZE;
 	const buf = new ArrayBuffer(size);
 	const dv = new DataView(buf);
 	for (let i = 0; i < "PRO V1.0".length; i++) {
@@ -129,6 +134,31 @@ test("extension block decodes with the GemRB normalizations", () => {
 	assert.deepEqual(pro.extension.tileCoord, { x: 64, y: 64 });
 });
 
+test("canonical 0x300-byte records decode; the reserved tail is never read", () => {
+	const full = proBytes(
+		{
+			areaExtension: PRO_AREA_EXTENSION,
+			area: { triggerRadius: 12, explosionRadius: 40, tileX: 32 },
+		},
+		{ withExtension: true },
+	);
+	// The BG2 disc's flagged records are 0x300 bytes (94/94 on the demo):
+	// 0x200 base + the 76-byte block + the 180-byte reserved tail GemRB
+	// skips (PROImporter.cpp:141–143). The old 0x400 guard rejected all of
+	// them while the importer only ever reads through 0x24B.
+	assert.equal(full.length, PRO_EXTENSION_SIZE);
+	const pro = parsePro(full, "arowex.pro");
+	assert.equal(pro.extension.triggerRadius, 12);
+	assert.equal(pro.extension.explosionRadius, 40);
+	assert.deepEqual(pro.extension.tileCoord, { x: 32, y: 64 });
+
+	// A record trimmed right after tileCoord still decodes: the tail is
+	// skipped, not inspected.
+	const trimmed = full.slice(0, PRO_EXTENSION_READ_SIZE);
+	assert.equal(trimmed.length, PRO_EXTENSION_READ_SIZE);
+	assert.equal(parsePro(trimmed, "trimmed.pro").extension.triggerRadius, 12);
+});
+
 test("bad signature is UnsupportedFormatError", () => {
 	const bad = proBytes({});
 	bad[4] = 0x58; // "PRO XV1.0"
@@ -138,7 +168,11 @@ test("bad signature is UnsupportedFormatError", () => {
 test("short records and wrong input types throw BinaryFormatError", () => {
 	assert.throws(() => parsePro(new Uint8Array(0x100), "tiny.pro"), BinaryFormatError);
 	assert.throws(() => parsePro(null, "null.pro"), BinaryFormatError);
-	// Extension flagged but block missing (PRO_BASE_SIZE bytes only).
-	const bytes = proBytes({ areaExtension: PRO_AREA_EXTENSION });
-	assert.throws(() => parsePro(bytes, "noext.pro"), /no extension block/);
+	// Extension flagged but the readable block is cut short (one byte before
+	// tileCoord's last byte).
+	const bytes = proBytes({ areaExtension: PRO_AREA_EXTENSION }, { withExtension: true }).slice(
+		0,
+		PRO_EXTENSION_READ_SIZE - 1,
+	);
+	assert.throws(() => parsePro(bytes, "noext.pro"), /truncated/);
 });
