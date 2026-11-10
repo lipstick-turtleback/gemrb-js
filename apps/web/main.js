@@ -35,7 +35,6 @@ import { WebFilesystem } from "@grb/platform-web/filesystem";
 import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
 import {
 	ADIRF,
-	addGold,
 	addItem,
 	applyEquipEffects,
 	autoEquip,
@@ -63,6 +62,7 @@ import {
 	inInteractRange,
 	isHostileTo,
 	isTalkable,
+	loadChargenTables,
 	Movable,
 	makeDefaultPC,
 	makeInventory,
@@ -269,6 +269,24 @@ el("dlgs").addEventListener("click", () => {
 	window.open(`./dlg-harness.html${q ? `?${q}` : ""}`, "_blank");
 });
 
+// #regen: reroll the party's hero in place (user request 2026-11-10 — try
+// fighter/thief/mage builds without re-booting the area). Engine state only:
+// applyChargen writes the fresh roll onto the live PC (same Scriptable, same
+// position/facing, party/container refs untouched), then the UI stores get
+// re-pushed; the area never reboots and travel never rerolls.
+el("regen").addEventListener("click", async () => {
+	const session = sim;
+	const pc = session?.pc;
+	if (!pc || session?.traveling) return;
+	const gen = makeDefaultPC({ rng: session.game.rng, tables: session.game.chargenTables ?? null });
+	session.game.chargen = gen;
+	applyChargen(pc, gen);
+	await syncWeaponDice?.(pc); // melee dice follow the new (empty) kit
+	pushChar();
+	await pushTrade(); // inventory, paperdoll, gold views
+	gameLog("world", `New hero: ${gen.name} the ${gen.class} (lvl ${gen.level}, hp ${gen.hpMax}).`);
+});
+
 // The HUD status line (#status) lives on the window layer (ui/overlays.jsx
 // StatusHud); this is the single push point — the old direct write into the
 // toolbar row's span is gone (AGENTS.md rule 6 keeps the id, not the host).
@@ -332,6 +350,7 @@ async function boot(filesystem, label, autoArea) {
 		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
 		el("fit").disabled = false;
+		el("regen").disabled = false; // reroll needs a booted area + PC
 		areasEl.replaceChildren(
 			new Option(`— ${renderable.length} renderable areas in this install —`, ""),
 			...renderable.map((a) => new Option(a, a)),
@@ -758,31 +777,15 @@ async function startSim() {
 	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
 	pc.isPC = true;
 	pc.allegiance = EA.PC; // Actions.cpp:3113, the party-join allegiance
-	const gen0 = makeDefaultPC({ rng: g.rng });
-	pc.name = gen0.name;
-	pc.animId = gen0.animId; // human paperdoll body 0x6100/0x6110 (AVATARS.2DA)
-	pc.sex = gen0.sex;
-	pc.colors = gen0.colors; // 7 color bytes [metal,minor,major,skin,leather,armor,hair]
-	pc.hp = gen0.hpMax;
-	pc.hpMax = gen0.hpMax; // thief d6 hit die, no CON bonus (CONMOD.2DA absent)
-	pc.ac = gen0.ac;
-	pc.thac0 = gen0.thac0;
-	pc.numAttacks = gen0.numAttacks;
-	pc.level = gen0.level;
-	pc.xp = gen0.xp;
-	pc.className = gen0.class;
-	// Explicit model stats (thieving.js seam — never the legacy ×10 CRE
-	// bytes): strength feeds the bash bonus (strengthBonus col 2,
-	// Interface.cpp:3955–3970); level feeds XP tables (XPBONUS.2DA); the
-	// thieving spread keeps lockpick/bash/disarm/steal exercisable.
-	pc.strength = gen0.stats.strength;
-	pc.dexterity = gen0.stats.dexterity;
-	pc.constitution = gen0.stats.constitution;
-	pc.intelligence = gen0.stats.intelligence;
-	pc.wisdom = gen0.stats.wisdom;
-	pc.charisma = gen0.stats.charisma;
-	pc.strengthExtra = 0;
-	pc.thieving = gen0.thieving;
+	// Level-up numbers come from the disc tables when present — THAC0.2da,
+	// hpclass→HPWAR/HPWIZ/HPROC-style tables, strtgold.2da (the LUCommon +
+	// CharGenEnd law, sim/levelup.js). g.tableLoader exists by now: bootArea
+	// ran above. `game.chargen` keeps the roll so the UI "New hero" button
+	// rerolls this PC in place; `game.chargenTables` caches the loader pass.
+	g.chargenTables ??= await loadChargenTables(g.tableLoader ?? null);
+	const gen0 = makeDefaultPC({ rng: g.rng, tables: g.chargenTables });
+	g.chargen = gen0;
+	applyChargen(pc, gen0);
 	// PC stat table (sim/stats.js StatTable — the Modified[] recomputed every
 	// tick by map.js updateEffects): the AC law reads it (ArmorClass::RefreshTotal,
 	// CombatInfo.cpp:88–94; combat.js attackRoll), and equipping blocks write
@@ -804,9 +807,10 @@ async function startSim() {
 	// inventory.js): stacks are engine-shaped entries ({resref, usages…}),
 	// gold is the party pool steal events pay into. The host places the
 	// model on the PC; every mutation goes through inventory.js.
-	pc.inv = makeInventory();
-	for (const it of gen0.items) addItem(pc.inv, makeStack({ resref: it.resref, count: it.count }));
-	addGold(pc.inv, gen0.gold);
+	// pc.inv + the starting kit are created by applyChargen above (makeStack/
+	// addItem — packages/sim/src/inventory.js); gold is the party pool steal
+	// events pay into. The host places the model on the PC; every mutation
+	// goes through inventory.js.
 	// An explicit preview uses the first entrance or CENTER as a host
 	// convenience (Map.cpp:258–338 supplies the entrance offset). The fresh
 	// campaign start is an absolute point (Game.cpp:393–431).
@@ -1085,7 +1089,9 @@ async function startSim() {
 			}
 			// keep an open character sheet live (HP regens and falls happen
 			// in the frame loop; the sheet is a read-only projection)
-			if ((char.get().open || char.get().equipOpen) && sim.pc.hp !== hpAtTick) pushChar();
+			// The always-on player HUD strip reads this store too, so HP must
+			// stay live whether or not any window is open.
+			if (sim.pc.hp !== hpAtTick) pushChar();
 			const dx = sim.pc.pos.x - bx;
 			const dy = sim.pc.pos.y - by;
 			if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
@@ -2220,6 +2226,56 @@ async function pushTrade() {
 }
 
 /** Push the character sheet snapshot from live PC state (rule 5: read-only). */
+/**
+ * Write a chargen roll onto an actor — the boot path (fresh PC) and the "New
+ * hero" button (reroll the live PC in place) share this seam so both stay
+ * identical. Model fields only (rule 5: no presentation here); the host
+ * re-pushes its stores after. Worn items die with the inventory rebuild, so
+ * their equip effects are torn down first (removeEquipEffects, slot default
+ * SLOT_ALL, sim/equip-effects.js:118).
+ */
+function applyChargen(pc, gen) {
+	removeEquipEffects({ owner: pc }); // before the kit swap: no orphaned fx
+	pc.name = gen.name;
+	pc.animId = gen.animId; // human paperdoll body 0x6100/0x6110 (AVATARS.2DA)
+	pc.sex = gen.sex;
+	pc.colors = gen.colors; // 7 color bytes [metal,minor,major,skin,leather,armor,hair]
+	pc.hp = gen.hpMax;
+	pc.hpMax = gen.hpMax; // per-class HP law (sim/levelup.js), no CON bonus (CONMOD.2DA absent)
+	pc.ac = gen.ac;
+	pc.thac0 = gen.thac0;
+	pc.numAttacks = gen.numAttacks;
+	pc.level = gen.level;
+	pc.xp = gen.xp;
+	pc.className = gen.class;
+	pc.spells = gen.spells; // mage innate list; engine state, projected by windows
+	// Explicit model stats (thieving.js seam — never the legacy ×10 CRE
+	// bytes): strength feeds the bash bonus (strengthBonus col 2,
+	// Interface.cpp:3955–3970); level feeds XP tables (XPBONUS.2DA); the
+	// thieving spread keeps lockpick/bash/disarm/steal exercisable (thief
+	// only since round 83; others hold zeros).
+	pc.strength = gen.stats.strength;
+	pc.dexterity = gen.stats.dexterity;
+	pc.constitution = gen.stats.constitution;
+	pc.intelligence = gen.stats.intelligence;
+	pc.wisdom = gen.stats.wisdom;
+	pc.charisma = gen.stats.charisma;
+	pc.strengthExtra = 0;
+	pc.thieving = gen.thieving;
+	// Natural armor goes in as the base (Actor::SetNatural →
+	// BaseStats[IE_ARMORCLASS], CombatInfo.cpp:106–114). On boot pc.stats is
+	// seeded just below this call; on reroll the table survives and only the
+	// AC line is rewritten.
+	pc.stats?.setBase(STAT.AC, gen.ac);
+	// Party inventory (makeInventory → {items, gold} — packages/sim/src/
+	// inventory.js): stacks are engine-shaped entries, gold is the party
+	// pool. Fresh roll ⇒ clear + refill, worn entries included.
+	if (!pc.inv) pc.inv = makeInventory();
+	pc.inv.items.length = 0;
+	for (const it of gen.items) addItem(pc.inv, makeStack({ resref: it.resref, count: it.count }));
+	pc.inv.gold = gen.gold;
+}
+
 function pushChar() {
 	const pc = sim?.pc;
 	if (!pc) {
@@ -2295,6 +2351,8 @@ function refreshEquipPass(owner) {
 	sim.map.updateEffects(sim.game);
 }
 
+let syncWeaponDice = null; // set by bindTradeUi to the melee-dice re-deriver
+
 function bindTradeUi() {
 	// The PC's melee dice follow the equipped weapon: GemRB swings the main-
 	// hand item's melee extended header (GetCombatDetails ← Item::
@@ -2328,6 +2386,9 @@ function bindTradeUi() {
 				}
 			: null;
 	};
+	// The "New hero" reroll re-derives the melee dice too; expose the seam
+	// without hoisting the whole trade binder.
+	syncWeaponDice = syncEquippedWeapon;
 	bindEquipHandlers({
 		equip: async (index) => {
 			const ctx = sim?.equip;

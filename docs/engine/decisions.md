@@ -2857,3 +2857,113 @@ The browser integration uses the demo's own Ilyich dialog, Shelf 2 key
 and reciprocal travel regions. It stages the player between encounters
 and pins combat RNG and player durability. The route asserts real
 damage in both directions and retention of the live state on return.
+
+## 2026-11-10 — round 83: chargen v2 (random class, level 3–5) + the GUIScript levelup laws + regen button + PlayerHud
+
+User requests: give the randomly generated hero 3–5 levels with random
+combat/thief/mage skills so fighting, stealing and spellcasting become
+testable; add a UI button to reroll the hero; minify the top control
+panel; keep a 3–5-line always-visible hero strip (the big stats window on
+a hotkey follows).
+
+**The numeric laws live in the Python GUIScripts, not the C++ engine.**
+GemRB's C++ side never consults THAC0.2da for BG2 — `Actor::LevelUp` just
+stores results; the values are computed by the GUIScripts at chargen and
+level-up. New `packages/sim/src/levelup.js` ports the three rules chargen
+needs (tests `levelup.test.js`, exact synthetic-table pins):
+
+- **THAC0** — `LUCommon.py:262–295` SetupThaco reads
+  `ThacoTable.GetValue(ClassName, str(Level + 1))`, applied only when
+  smaller than the current `IE_TOHIT` (`:284–287`). Column resolution is
+  **exact header name** (`TableMgr.h:51–53` → `2DAImporter.cpp:131–138`
+  GetColumnIndex loop), THAC0.2da headers are `"1".."40"`, and the level
+  the script passes is the **internal 0-based** one (`CharGen3.py:18`
+  writes IE_LEVEL 0; SetupThaco calls `_SetupLevels(pc, Level, −1)` at
+  `LUCommon.py:268` with caller offset −1). Net port law: class at
+  1-based level L reads header `str(L)` ≡ `row[L−1]`. A fresh-chargen
+  (level 0) read of header "0" misses, the `if thac0` guard skips, and
+  the engine default 20 survives — exactly every BG2 class's level-1
+  THAC0. Deviation: multi/dual-class `Levels` arrays
+  (`LUCommon.py:155–195`) unmodelled — single class only.
+- **Max HP** — `LUCommon.py:331–455` SetupHP: the per-class HP table is
+  the `TABLE` column of hpclass.2da; rows are 0-based (row 0 = first
+  level's die), columns `[sides, rolls, bonus]`. On the GemRB-default
+  "Maximum HP" path (`Difficulty < 3`, `:431–447`) each level takes the
+  **average die without rolling**: `int(AddedHP/Divisor + 0.5)`, min 1 —
+  we port this path verbatim (`maxHpAtLevel`). The dice branch
+  (`Difficulty ≥ 3` + `hpconbon` MIN_ROLL floor, `:379–381`) is
+  unmodelled.
+- **Starting gold** — `bg2/CharGenEnd.py:56–71`:
+  `Roll(ROLLS, SIDES, MODIFIER) * MULTIPLIER` from strtgold.2da, with
+  the `multiplier == 0` closest-class guard ("bg2 is missing entries":
+  MONK→FIGHTER, SORCERER→MAGE, `:59–65`) — the ROLLS/SIDES/MODIFIER read
+  follows the swapped row. Census: the demo disc carries MULTIPLIER 10
+  for all classes, the guard is dead here but ported verbatim.
+- `CharGenEnd.py:23` writes `IE_NUMBEROFATTACKS = 2` (doubled encoding's
+  1.0 APR) — chargen keeps `numAttacks: 2`; upstream learns spells/gear
+  from `CLAB<class>.2DA` ABILITIES cells (`GUICommon.py:137–205`,
+  GA_/AP_/SPIN prefixes through `AddClassAbilities :159`) — CLABMAGE is
+  not on the demo KEY, so the mage innate list (SPWI112, +SPWI212 at
+  L5) stays a KEY-verified hardcoded fallback.
+
+**Demo-disc census (GRB_TEST_DATA=1, probed 2026-11-10):** THAC0,
+HPCLASS, HPWAR (10/1/0), HPWIZ (4/1/0), HPROG (6/1/0) and STRTGOLD all
+resolve through the KEY. Real rows: FIGHTER `20 19 18 17 16…`, THIEF
+`20 20 19 19 18 18…`, MAGE `20 20 20 19 19…` at headers `str(L)`;
+STRTGOLD FIGHTER 5d4×10, THIEF 2d6×10, MAGE (1d4+1)×10. One vendor-table
+quirk: hpclass maps THIEF→**HPROC** but the demo ships the thief die
+table as **HPROG**, so `loadChargenTables` retries the documented demo
+alias before giving up. `makeDefaultPC` consumes the loaded tables when
+present, else fallback constants proven equal to these real rows;
+missing/short tables fall back per-table, never zero out.
+
+**Thieving remains a documented statistical deviation:** no per-level
+thieving writer exists in GemRB for BG2 at all (engine + GUIScripts
+dug: `IE_THIEFSKILL` is only read for IWD2's THIEFSKILL column,
+`Actor.cpp:1726`; BG2 gains ride CLAB columns via AddClassAbilities) —
+chargen pseudo-randomizes a level-scaled spread (26+d6+8·(L−1) budget,
+cap 95, remainder to luck). This round fixed a spread bug the new tests
+caught: `roll(1, max(1, left))` returned ≥1 at `left = 0`, drove the
+budget negative and produced **negative luck** via `floor(−1/2)`.
+
+**Test-RNG note:** `createRng` is plain xorshift32; small adjacent
+integer seeds have strongly correlated _first_ outputs (seeds 0–119 all
+rolled the same chargen class). Not a parity problem (the engine seeds
+from game state, the host from `0xc0ffee`), but property tests must
+stride their seeds; the chargen tests now use `i*9973+17` with a
+comment.
+
+**Host (UI polish, no new engine law):** `⚒ new hero` (`#regen`) rerolls
+the hero in place through a new `applyChargen(pc, gen)` seam —
+`removeEquipEffects({owner: pc})`, field rewrite incl. spells and
+thieving, inventory rebuild (`pc.inv.items.length = 0` + re-add; gold
+written as engine state `pc.inv.gold`), then `syncWeaponDice` +
+`pushChar`/`pushTrade`; guarded on a booted area, a live pc and
+`!session.traveling`. Travel never rerolls the hero. Boot uses the same
+seam. The dev-only buttons (harness/scripts/dialog dumps) collapsed into
+a `<details id="devtools">` pill and the header tightened. New
+`PlayerHud` (ui/stats.jsx) is the minimal 3-line always-visible strip —
+name · class lvl, HP bar, HP/THAC0/AC/attacks/gold — a pure projection
+of the char store (rule 5); clicking it toggles the Vitals window. The
+HP-diff tick guard now pushes the char store unconditionally (the HUD
+stays live even with the window closed).
+
+Same-turn follow-ups (user requests):
+**window bodies are now drag targets too** — not only the title bar: a
+`grb-body` pointer-drag arms after a 4px threshold, never steals presses on
+interactive controls (`button/a/input/textarea/select/[draggable]`), ignores
+touch pointers (so scroll gestures survive), and persists like a title-bar
+drag (GemRB dragged by titlebar only; web convenience deviation). **Game Log
+is always pinned to the newest line** (user law: "always scrolled to bottom")
+— the old unpin-on-scroll-up was removed, and the anchor now re-applies on
+(re)mount too: the effect keyed on message count missed close→reopen, which
+left the panel at a stale offset — that was the bug behind the report.
+`PlayerHud` reworked to semantic, keyboard-accessible elements (`<button>`
+root toggling Vitals, native `<progress>` HP bar) after the a11y lint; e2e
+pin `hp.pcMax ≤ 6` (old 1d6 chargen law) re-pinned to the v2 band
+`12…50` (MAGE 4/lvl @3 → FIGHTER 10/lvl @5).
+
+Tests: `levelup.test.js` (4 new) + rewritten `chargen.test.js` (5, v2
+shape/fallback/tables/loader-alias coverage) — `npm test` 772/725/0 (47
+skipped w/o disc), `GRB_TEST_DATA=1 npm test` 772/772/0; Playwright e2e
+31/31.

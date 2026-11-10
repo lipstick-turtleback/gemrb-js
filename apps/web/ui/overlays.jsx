@@ -11,9 +11,9 @@
 
 import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
-import { EquipWindow, VitalsWindow } from "./stats.jsx";
+import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
 import { dialog, getDialogActions, inspect, journal, messages, popups, status } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
@@ -57,22 +57,13 @@ function MessageWindow() {
 	const msgs = useStore(messages);
 	const [off, setOff] = useState({});
 	const filtered = msgs.filter((m) => off[m.cat] !== false);
-	// autoscroll: the newest line is the point of a log — follow it, but
-	// release the view when the reader scrolls up (pinned = near bottom).
-	const pinned = useRef(true);
-	useEffect(() => {
-		const el = logScroll.el;
-		if (!el) return;
-		const onScroll = () => (pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32);
-		el.addEventListener("scroll", onScroll, { passive: true });
-		return () => el.removeEventListener("scroll", onScroll);
-	}, []);
+	// autoscroll (user law 2026-11-10: "always scrolled to bottom to the
+	// latest/newest item"): the newest line is always in view — no
+	// unpin-on-scroll-up. The anchor is re-applied on every new entry AND on
+	// every (re)mount: a close→reopen leaves no stale scroll offset behind
+	// (the old effect ran only on length change and missed the reopen).
 	useLayoutEffect(() => {
-		const el = logScroll.el;
-		if (el && pinned.current) {
-			el.scrollTop = el.scrollHeight;
-			pinned.current = true;
-		}
+		if (logScroll.el) logScroll.el.scrollTop = logScroll.el.scrollHeight;
 	}, [filtered.length]);
 	return (
 		<WindowPanel
@@ -94,7 +85,15 @@ function MessageWindow() {
 				</button>
 			))}
 		>
-			<div class="grb-logscroll" ref={(el) => (logScroll.el = el)}>
+			<div
+				class="grb-logscroll"
+				ref={(el) => {
+					logScroll.el = el;
+					// (re)attached (window reopen, filter flip): anchor to the
+					// newest line immediately, not on the next message.
+					if (el) el.scrollTop = el.scrollHeight;
+				}}
+			>
 				{filtered.map((m) => (
 					<p key={m.key} class={`grb-msg grb-msg-${m.cat}`}>
 						<span class="grb-msg-time">{fmtTime(m.t)}</span>{" "}
@@ -328,6 +327,7 @@ export function App() {
 			<ContainerWindow />
 			<VitalsWindow />
 			<EquipWindow />
+			<PlayerHud />
 			{/* The talk window lives on the layer too (its id #dlg is the
 			    .grb-win root, rule 6 — the old second render root into a
 			    page-level #dlg host is gone, user request 2026-11-08). */}

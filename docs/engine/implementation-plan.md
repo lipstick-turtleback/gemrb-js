@@ -476,6 +476,28 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 83): **chargen v2 + the GUIScript levelup laws + hero regen +
+PlayerHud**. The numeric laws BG2's character creation actually applies live in
+the Python GUIScripts, not the C++ engine: `levelup.js` ports THAC0's exact
+header-name column read (`TableMgr.h:51–53` → `2DAImporter.cpp:131–138`;
+`LUCommon.py:262–295` under internal-0-based levels `CharGen3.py:18` → class
+row `L−1`), SetupHP's hpclass `TABLE` indirection + Difficulty<3 **average-die**
+max HP `max(1, round(rolls·sides+bonus))` per level (`LUCommon.py:331–455`,
+`:431–447`), and strtgold `Roll×MULTIPLIER` with the `multiplier==0`
+closest-class guard MONK→FIGHTER/SORCERER→MAGE (`CharGenEnd.py:56–71`,
+`:59–65`). Demo census: THAC0/HPCLASS/HPWAR/HPWIZ/HPROG/STRTGOLD all
+KEY-resolvable (hpclass THIEF→HPROC but the disc ships HPROG — aliased);
+fallback constants are proven equal to the real rows. `makeDefaultPC` now rolls
+a random FIGHTER/THIEF/MAGE at **level 3–5** with prime-ability +2, a
+level-scaled thief thieving spread (cap 95; fixed a budget-overshoot bug that
+could produce negative luck) and mage innates, so combat/thieving/casting are
+testable. Host: `⚒ new hero` rerolls in place through the `applyChargen`
+(equip-effects→fields→inventory→store-push) seam — travel never rerolls; dev
+buttons collapsed into a `devtools` pill; new 3-line always-visible
+`PlayerHud` (name/class/lvl · HP bar · HP/THAC0/AC/APR/gold, click opens
+Vitals). Tests: `levelup.test.js` +4, `chargen.test.js` rewritten ×5
+(xorshift32 adjacent-seed correlation → property tests stride seeds).
+
 Landed (round 82): **one integrated dungeon encounter**. The browser
 plays Ilyich's own dialog, observes the resulting enemy allegiance,
 and verifies both sides deal damage. It takes the real exit key from

@@ -38,7 +38,13 @@ export {
 	VERBAL,
 	verbalConstant,
 } from "./banter.js";
-export { COLOR_SLOTS, makeDefaultPC, PC_ANIM_IDS } from "./chargen.js";
+export {
+	CHARGEN_CLASSES,
+	COLOR_SLOTS,
+	loadChargenTables,
+	makeDefaultPC,
+	PC_ANIM_IDS,
+} from "./chargen.js";
 export {
 	ATTACK_ROLL_DICE_SIDES,
 	applyHasteApr,
@@ -238,6 +244,7 @@ export {
 	JOURNAL_SECTION_USER,
 	JOURNAL_SECTION_USER_BIT,
 } from "./journal.js";
+export { goldForClass, hpTableName, maxHpAtLevel, thac0AtLevel } from "./levelup.js";
 export { AreaMap, refreshActorEffects } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 // GemRB orient_t law (Orientation.h); ORIENT rides the entrance.js re-export above.

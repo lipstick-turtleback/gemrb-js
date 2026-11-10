@@ -27,16 +27,23 @@
 			html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 				font: 14px/1.4 system-ui, sans-serif; }
 			body { display: flex; flex-direction: column; }
-			header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
-				padding: 8px 12px; background: var(--glass-strong); backdrop-filter: var(--blur);
+			header { display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+				padding: 6px 10px; font-size: 13px; background: var(--glass-strong); backdrop-filter: var(--blur);
 				-webkit-backdrop-filter: var(--blur); border-bottom: var(--hair); }
-			header .title { font-weight: 600; color: var(--accent); margin-right: 8px; }
+			header .title { font-weight: 600; color: var(--accent); margin-right: 6px; }
 			select, button {
 				background: var(--glass-fill); color: var(--text); border: var(--hair);
-				border-radius: 6px; padding: 5px 10px; font: inherit; cursor: pointer;
+				border-radius: 6px; padding: 3px 8px; font: inherit; cursor: pointer;
 			}
 			select { max-width: 340px; }
 			button:hover, select:hover { background: var(--glass-fill-hi); border-color: var(--accent); }
+			/* dev pages collapsed (ui polish 2026-11-10): one summary line until opened */
+			#devtools { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+			#devtools > summary { cursor: pointer; user-select: none; list-style: none; padding: 3px 8px;
+				border: var(--hair); border-radius: 6px; background: var(--glass-fill); }
+			#devtools > summary:hover { border-color: var(--accent); }
+			#devtools[open] > summary { color: var(--text); }
+			#devtools[open] { flex-wrap: wrap; }
 			#entswrap { display: flex; align-items: center; gap: 5px; color: var(--dim);
 				cursor: pointer; user-select: none; }
 			#entswrap[hidden] { display: none; }
@@ -246,6 +253,23 @@
 			.grb-coin { cursor: default; border-style: dashed; }
 			.grb-coin:hover { border-color: inherit; background: inherit; }
 			.grb-coin-glyph { font-size: 18px; }
+			/* Always-on hero strip (ui/overlays.jsx PlayerHud): minimal
+			   3-line projection of the char store, bottom-left. */
+			#player-hud { position: absolute; left: 10px; bottom: 10px; z-index: 30; max-width: 300px;
+				display: flex; flex-direction: column; gap: 1px; text-align: left;
+				font: inherit; font-size: 12px; line-height: 1.35; color: var(--text); padding: 6px 10px;
+				background: var(--glass-strong); backdrop-filter: var(--blur);
+				-webkit-backdrop-filter: var(--blur); border: var(--hair); border-radius: 8px;
+				box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); cursor: pointer; user-select: none; }
+			#player-hud .ph-line { white-space: nowrap; display: block; }
+			#player-hud .ph-name { font-weight: 600; color: var(--accent); }
+			#player-hud .ph-dim { color: var(--dim); }
+			#player-hud .ph-bar { display: block; width: 100%; height: 4px; margin: 3px 0;
+				border: none; border-radius: 2px; background: #3a2c25;
+				appearance: none; -webkit-appearance: none; }
+			#player-hud .ph-bar::-webkit-progress-bar { background: transparent; border-radius: 2px; }
+			#player-hud .ph-bar::-webkit-progress-value { background: #b64b4b; border-radius: 2px; }
+			#player-hud .ph-bar::-moz-progress-bar { background: #b64b4b; border-radius: 2px; }
 			#empty { position: absolute; inset: 0; display: grid; place-items: center;
 				color: var(--dim); text-align: center; }
 			#empty .big { font-size: 18px; margin-bottom: 6px; color: var(--text); }
@@ -257,6 +281,14 @@
 			<button type="button" id="pick">Open game folder…</button>
 			<select id="areas" disabled><option>no game loaded</option></select>
 			<button type="button" id="fit" disabled>Fit</button>
+			<button
+				type="button"
+				id="regen"
+				disabled
+				title="Reroll the party's hero in place: random class (fighter/thief/mage) at level 3–5 with fresh gear and gold. Position and the party stay put."
+			>
+				⚒ new hero
+			</button>
 			<label id="entswrap" hidden
 				><input type="checkbox" id="ents" checked /> entities</label
 			>
@@ -286,15 +318,20 @@
 					<option value="5">debug</option>
 				</select></label
 			>
-			<button type="button" id="harness" title="Creature/animation inspection page (opens in a new tab)">
-				harness…
-			</button>
-			<button type="button" id="scripts" title="Compiled-script (BCS) inspection page (opens in a new tab)">
-				scripts…
-			</button>
-			<button type="button" id="dlgs" title="Dialog (DLG/TLK) inspection page (opens in a new tab)">
-				dialogs…
-			</button>
+			<!-- Dev pages (AGENTS.md rule 6 keeps their ids; the e2e suite does
+			     not touch them, so they live collapsed to keep the row short). -->
+			<details id="devtools">
+				<summary>dev</summary>
+				<button type="button" id="harness" title="Creature/animation inspection page (opens in a new tab)">
+					harness…
+				</button>
+				<button type="button" id="scripts" title="Compiled-script (BCS) inspection page (opens in a new tab)">
+					scripts…
+				</button>
+				<button type="button" id="dlgs" title="Dialog (DLG/TLK) inspection page (opens in a new tab)">
+					dialogs…
+				</button>
+			</details>
 		</header>
 		<div id="stage">
 			<canvas id="view"></canvas>

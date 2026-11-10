@@ -1,9 +1,10 @@
-// Reusable floating-window chrome: title-bar pointer drag, eight resize
-// handles, viewport clamping, z-raise on focus, geometry persisted per id.
-// This is our WindowManager's window frame — GemRB's IE windows were dragged
-// by their titlebar and resized only where the original engine allowed; the
-// web layer makes every window freely resizable (documented deviation,
-// decisions.md 2026-11-07).
+// Reusable floating-window chrome: title-bar OR body pointer drag, eight
+// resize handles, viewport clamping, z-raise on focus, geometry persisted
+// per id. This is our WindowManager's window frame — GemRB's IE windows were
+// dragged by their titlebar and resized only where the original engine
+// allowed; the web layer makes every window freely resizable and body-drag
+// (user request 2026-11-10: "movable via body as well, not only via title
+// bar"), documented deviation, decisions.md 2026-11-07 + today.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -111,16 +112,34 @@ export function WindowPanel({
 		});
 	}, [centerSeq]);
 
-	function begin(kind, edges) {
+	function begin(kind, edges, opts = {}) {
 		return (e) => {
-			if (e.button !== 0) return;
-			e.preventDefault();
-			e.stopPropagation();
+			if (e.button !== 0 || e.pointerType === "touch") return;
+			// Body drag: never steal presses on interactive controls (slot
+			// tiles, dialog options, scrollbars' buttons …), and only arm the
+			// move after a 4px threshold so plain body clicks stay clicks.
+			const bodyDrag = kind === "move" && opts.body;
+			if (
+				bodyDrag &&
+				e.target?.closest?.("button, a, input, textarea, select, [draggable], .grb-no-drag")
+			)
+				return;
+			if (!bodyDrag) {
+				e.preventDefault();
+				e.stopPropagation();
+			}
 			setZ(++Z.top);
 			const start = { x: e.clientX, y: e.clientY, g: { ...geomRef.current } };
+			const armed = !bodyDrag;
+			let dragging = armed;
 			const onMove = (ev) => {
 				const dx = ev.clientX - start.x;
 				const dy = ev.clientY - start.y;
+				if (!dragging) {
+					if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+					dragging = true;
+					e.preventDefault(); // stop any text selection the click began
+				}
 				const g = { ...start.g };
 				if (kind === "move") {
 					g.x += dx;
@@ -190,7 +209,9 @@ export function WindowPanel({
 					</button>
 				) : null}
 			</div>
-			<div class="grb-body">{children}</div>
+			<div class="grb-body" onPointerDown={begin("move", null, { body: true })}>
+				{children}
+			</div>
 			{EDGES.map((edge) => (
 				<div
 					key={edge}

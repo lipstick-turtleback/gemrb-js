@@ -361,8 +361,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const actors = window.__grbSim.map.actors;
 			return {
 				n: actors.length,
-				// The synthetic PC's HP is pseudo-random (chargen: 1d6, so it
-				// may already have regen'd past hpMax — check the others).
+				// The synthetic PC's HP is pseudo-random (chargen v2: level
+				// 3–5 average die, so it may already have regen'd past hpMax
+				// — check the others).
 				all: actors
 					.filter((a) => a !== window.__grbSim.pc)
 					.every((a) => a.hp > 0 && a.hp === a.hpMax),
@@ -374,10 +375,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(hp.n).toBeGreaterThan(0);
 		expect(hp.all).toBe(true);
 		expect(hp.first).toBe(27); // Air Mephit MEPAIR01
-		expect(hp.pc).toBeGreaterThanOrEqual(1); // chargen 1d6, regen can top it over
+		expect(hp.pc).toBeGreaterThanOrEqual(1); // chargen v2, regen can top it over
 		expect(hp.pc).toBeLessThanOrEqual(hp.pcMax);
-		expect(hp.pcMax).toBeGreaterThanOrEqual(1);
-		expect(hp.pcMax).toBeLessThanOrEqual(6);
+		// chargen v2 (round 83): random class at level 3–5, average-die HP —
+		// MAGE 4/lvl @3 = 12 floor, FIGHTER 10/lvl @5 = 50 ceiling.
+		expect(hp.pcMax).toBeGreaterThanOrEqual(12);
+		expect(hp.pcMax).toBeLessThanOrEqual(50);
 	});
 
 	// Attack is menu-only now (left click never attacks — deviation,

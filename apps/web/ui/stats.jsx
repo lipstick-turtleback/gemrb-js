@@ -188,3 +188,34 @@ export function EquipWindow() {
 		</WindowPanel>
 	);
 }
+
+/**
+ * Always-on minimal hero strip (user request 2026-11-10): the char store
+ * snapshot in three tight lines — name · class lvl, an HP bar, and the
+ * combat/gold line. Pure projection of pushChar (rule 5); click toggles the
+ * full Vitals window (`c`).
+ */
+export function PlayerHud() {
+	const st = useStore(char);
+	const s = st.snapshot;
+	if (!s) return null;
+	return (
+		<button
+			type="button"
+			id="player-hud"
+			title="click: vitals (c)"
+			onClick={() => char.set({ ...char.get(), open: !st.open })}
+		>
+			<span class="ph-line">
+				<span class="ph-name">{s.name}</span>{" "}
+				<span class="ph-dim">
+					{s.class} lvl {s.level}
+				</span>
+			</span>
+			<progress class="ph-bar" value={s.hp} max={s.hpMax} title={`HP ${s.hp}/${s.hpMax}`} />
+			<span class="ph-line ph-dim">
+				HP {s.hp}/{s.hpMax} · THAC0 {s.thac0} · AC {s.ac} · atk {s.attacks} · 💰{s.gold}
+			</span>
+		</button>
+	);
+}
