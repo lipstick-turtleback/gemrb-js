@@ -2482,3 +2482,45 @@ on a visible unlocked closed door with the PC teleported onto its `toOpen[0]`
 (Open labelled by the `describe()` law, Bash open enabled, Pick lock disabled),
 left-clicks, polls `isDoorOpen()` → true through the engine tick, and finds the
 `0x70` TRIGGER_CLICKED stamped with the PC's globalId on the door.
+
+## 2026-11-10 — round 74: RemoveTraps (ACTION.ids 28) lands; the trap-armed door's verb becomes the engine opcode
+
+`GameScript::RemoveTraps` (`Actions.cpp:2439–2518`) is the action behind
+"Remove traps" on a trapped detected door — the round-73 menu gate already
+mirrored TryToPick's `Trapped && TrapDetected` split
+(`GameControl.cpp:1833`), but the verb ran a direct host `tryDisarm` while the
+BCS opcode stayed deferred. Round 74 ports the opcode: `script-actions.js`
+`RemoveTraps` handler (door limb with `IsOpen()` silent release +
+`GetClosestApproach`; container limb with plain-`Pos` `Point×Scriptable`
+distance; silent "no trap here" limb that still `SetWait(1)`s; the
+`MoveNearerTo` walk branch; unconditional SetWait(1)+release tail — every
+limb cited) plus `disarmMount`, which wraps the already-ported
+`thieving.js tryDisarm` (roll/trigger/spring law unchanged — the fail limb
+springs the trap inside `tryDisarm`, no handler-side spring).
+`main.js` `orderDoor("disarm")` now queues
+`{ name: "removetraps", object: { fields: [door.globalId] } }` instead of
+calling `tryDisarm` itself. Law + deviations: [`specs/doors.md`](specs/doors.md)
+§12; the container menu seam stays a direct host call (scope).
+
+Deviations recorded in §12: **ST_PROXIMITY unported** — InfoPoint trap
+regions are raw ARE regions with no Scriptable identity or globalId
+(`resolveObject` cannot even name them), upstream's own waypoint there is
+flagged "incorrect! will cause actor to enter trap" (`:2481–2483`), and the
+limb's state handoff `actor->SetDisarmingTrap(trigger gid)` (`:2486`, plain
+member `Actor.h:1092–1093`) exists solely to make `InfoPoint.cpp:196`
+suppress the trap's fire while disarming — the whole proximity-trap
+subsystem (`TriggerSpot`/`IF_INTRAP`, `InfoPoint.cpp:160–207`) is backlog;
+XP/sound events dropped by the mount (PartyGiveXP/audio seams,
+`pickLockMount` law).
+
+Host fix found on the way: `game.thieving` was **never set** — the engine
+door PickLock path has been running on the round-69 degraded fallback
+(tables + identity strings) since round 71; main.js now wires
+`g.thieving = { tables, strings }` next to the trade UI.
+
+Tests: `doors.test.js` +10 (both release limbs, silent no-trap limb with its
+unconditional SetWait, success trigger 0x56 + DisarmDone, fail spring
+0x5f+0x4c+0x87 with trapped spent, out-of-range walk 40 px, both container
+distance laws, ACTION.ids 28 bind); `viewer.spec.js` +1 (AR0602 door armed
+duck-typed, menu verb **enabled** = gate proven, opcode disarms: trapped 0,
+0x56 stamped, door stays closed).

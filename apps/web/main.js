@@ -923,6 +923,12 @@ async function startSim(enterVia) {
 		},
 	});
 	bindTradeUi(); // equip + trade handlers bound after sim exists (idempotent per area)
+	// Engine-path thieving context: pickLockMount/disarmMount (script-actions.js)
+	// read world.thieving, and the world passed to queueActions is this game —
+	// without this the compiled PickLock/RemoveTraps actions run on the round-69
+	// degraded {} tables + identity strings (real sltdisrm/sltlock XP math and
+	// STRINGS.2DA HC text were missing on the engine door path since round 71).
+	g.thieving = { tables: sim.thieving.tables, strings: sim.thieving.strings };
 	// Combat facts → the game log (⚔ tab). The sim only emits model events
 	// (packages/sim/src/combat.js seam); the host phrases and paints them.
 	g.onCombatEvent = ({ kind, attacker, target, damage, critical }) => {
@@ -1716,14 +1722,14 @@ function targetPos(target) {
  * NIDSpecial9() = ToggleDoor with int0Parameter = door->GetGlobalID()
  * (:2056–2060); Attack mode queues BashDoor (:2045–2047) and Pick mode
  * TryToPick → PickLock on the door object (:1830–1836, RemoveTraps when
- * trapped AND detected — host tryDisarm here, RemoveTraps opcode unported).
+ * trapped AND detected — queued as the real removetraps opcode since round 74).
  * Unlike the container seam these verbs run through the real engine opcodes
- * (script-actions ToggleDoor/PickLock/BashDoor, round 71) — dispatch is by
+ * (script-actions ToggleDoor/PickLock/BashDoor/RemoveTraps, rounds 71+74) — dispatch is by
  * lowercased name ("toggledoor" has no ACTION.ids entry, scriptable.js
  * handlerFor); the object operand is the classic selector layout (id at
  * fields[0]) game.resolveObject accepts, which scans map.doors (round 69).
  * No host walk gate: each opcode walks itself via MoveNearerTo within
- * MAX_OPERATING_DISTANCE 40 px (Actions.cpp:2651/2563/6633) — closer to
+ * MAX_OPERATING_DISTANCE 40 px (Actions.cpp:2651/2513/2563/6633) — closer to
  * upstream than the container path's :2313 host-side walk-first.
  */
 function orderDoor(door, actionId) {
@@ -1752,19 +1758,18 @@ function orderDoor(door, actionId) {
 		return;
 	}
 	if (actionId === "disarm") {
-		// Door and container share the Highlightable trap law
-		// (Highlightable.cpp:270–316), so the host seam duck-types onto the
-		// door (trapRemovalDifficulty/trapped/trapDetected all ARE-loaded).
-		const r = tryDisarm(door, {
-			actor: sim.pc,
-			rng: sim.game.rng,
-			tables: sim.thieving.tables,
-			strings: sim.thieving.strings,
-			feedback: sim.game.feedbackLevel,
-			partySize: sim.game.party.length || 1,
-		});
-		consumeThieving(r);
-		status(r.ok ? "disarmed · trap gone" : "disarm failed · trap stays");
+		// Round 74: the menu verb queues the real RemoveTraps opcode
+		// (Actions.cpp:2439–2518, ACTION.ids 28) instead of calling the
+		// host seam directly — the engine self-walks (MoveNearerTo 40 px),
+		// gates on Trapped && TrapDetected, runs Highlightable::TryDisarm
+		// (spring-on-fail included) and SetWaits. The previous direct
+		// tryDisarm duck-type was the documented round-73 deviation.
+		sim.pc.queueActions(
+			[{ ...base, name: "removetraps", object: { fields: [door.globalId] } }],
+			sim.game,
+		);
+		status(`disarm → ${label}`);
+		return;
 	}
 }
 

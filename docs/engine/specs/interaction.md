@@ -133,7 +133,8 @@ Menu (`availableActions` → `doorActions`): Move; **Open — never grayed**
 pick iff `isLocked() && lockpicking skill > 0` (refusal reasons "it is not
 locked" / "You have no lockpicking skill"); Disarm iff `trapped &&
 trapDetected`; Bash open always. **Deviation:** upstream's `TryToPick` picks
-exactly one of RemoveTraps/PickLock (`:1830–1836`); we show both because
-`RemoveTraps` (the trap subsystem) is unported — disarm runs the shared
-`tryDisarm` law (`Highlightable.cpp:270–316`, duck-typed on the door's
-ARE-loaded trap fields).
+exactly one of RemoveTraps/PickLock (`:1830–1836`); we show both, but since
+round 74 each enabled verb queues the very opcode upstream would (Lock pick →
+`picklock`, Remove traps → the real `removetraps` opcode, Actions.cpp:2439–2518
+— law in [`doors.md`](doors.md) §12), so the queued-action stream matches
+TryToPick's dispatch whenever the menu gate is open.

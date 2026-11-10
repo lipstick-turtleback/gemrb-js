@@ -22,7 +22,11 @@ import {
 	Door,
 	HC,
 	makeStringsResolver,
+	TRIGGER_DISARM_FAILED,
+	TRIGGER_DISARMED,
+	TRIGGER_ENTERED,
 	TRIGGER_FAILEDTOOPEN,
+	TRIGGER_TRAP_TRIGGERED,
 	TRIGGER_UNLOCKED,
 	TYPE,
 	tryBashDoor,
@@ -937,6 +941,173 @@ test("TYPE table pinned to Scriptable.h:106–114 (ST_ACTOR…ST_ANY)", () => {
 		],
 		[0, 1, 2, 3, 4, 5, 6, 7, 8],
 	);
+});
+
+// ───────────────────────── RemoveTraps (round 74) ──────────────────────
+
+const removetraps = () => buildScriptRegistry().actionsByName.get("removetraps");
+
+/** Trapped, detected door at the harness doorBlock (toOpen (100,0)). */
+const trappedDoor = (over = {}) =>
+	new Door(
+		doorBlock({
+			flags: 0,
+			trapped: 1,
+			trapDetected: 1,
+			trapRemovalDifficulty: 10,
+			...over,
+		}),
+		{ globalId: 31 },
+	);
+
+/** Basher… disarmer: traps skill 80 → half 40, roll 1 (rng 0) → check 41. */
+const disarmer = (over = {}) =>
+	nearActor({ globalId: 77, thieving: { traps: 80 }, setWait: () => {}, ...over });
+
+const runRemove = (owner, target, world) =>
+	removetraps()({ action: { objects: [target] }, owner, world });
+
+test("RemoveTraps: non-Actor sender and unresolved target release (Actions.cpp:2442–2451)", () => {
+	const { world } = makeWorld();
+	assert.equal(removetraps()({ action: {}, owner: { type: TYPE.ITEM }, world }), "done");
+	const w2 = makeWorld({ resolveObject: () => null });
+	assert.equal(
+		removetraps()({
+			action: { objects: [{}] },
+			owner: disarmer(),
+			world: w2.world,
+		}),
+		"done",
+	);
+});
+
+test("RemoveTraps: open door releases silently, no triggers no wait (Actions.cpp:2464–2468)", () => {
+	const { world, shown } = makeWorld();
+	const door = trappedDoor({ flags: DOOR_OPEN });
+	const waits = [];
+	const owner = disarmer({ map: { doors: [door] }, setWait: (t) => waits.push(t) });
+	assert.equal(runRemove(owner, door, world), "done");
+	assert.deepEqual(door.triggers, []);
+	assert.equal(door.trapped, 1, "the release limb never disarms");
+	assert.deepEqual(waits, [], "release returns before the unconditional SetWait(1)");
+	assert.equal(shown.length, 0, "no message — upstream 'already open' is silent");
+});
+
+test("RemoveTraps: other target types release (Actions.cpp:2488–2490 — incl. the unported ST_PROXIMITY)", () => {
+	const { world } = makeWorld();
+	const other = { type: TYPE.ACTOR, pos: { x: 10, y: 0 }, globalId: 9 };
+	assert.equal(runRemove(disarmer(), other, world), "done");
+});
+
+test("RemoveTraps: trap flags false is a SILENT no-op that still SetWaits and releases (Actions.cpp:2493, 2509–2517)", () => {
+	const { world, shown } = makeWorld();
+	const cases = [
+		{ trapped: 1, trapDetected: 0, why: "undetected" },
+		{ trapped: 0, trapDetected: 1, why: "not trapped" },
+	];
+	for (const c of cases) {
+		const door = trappedDoor({ trapped: c.trapped, trapDetected: c.trapDetected });
+		const waits = [];
+		const owner = disarmer({ map: { doors: [door] }, setWait: (t) => waits.push(t) });
+		assert.equal(runRemove(owner, door, world), "done", c.why);
+		assert.deepEqual(door.triggers, [], `${c.why}: no disarm trigger`);
+		assert.equal(shown.length, 0, `${c.why}: 'no trap here' carries no message`);
+		assert.deepEqual(waits, [1], `${c.why}: SetWait(1) runs UNCONDITIONALLY (:2516)`);
+	}
+});
+
+test("RemoveTraps: trapped+detected in range disarms — DisarmDone, trigger 0x56, SetWait(1) (Highlightable.cpp:296–309)", () => {
+	const { world, shown } = makeWorld();
+	const door = trappedDoor();
+	const waits = [];
+	const owner = disarmer({ map: { doors: [door] }, setWait: (t) => waits.push(t) });
+	assert.equal(runRemove(owner, door, world), "done");
+	assert.equal(door.trapped, 0, "Trapped=0 on success (:298)");
+	assert.deepEqual(door.triggers, [{ id: TRIGGER_DISARMED, param1: 77, param2: 0 }]);
+	assert.deepEqual(waits, [1]);
+	assert.equal(shown.length, 1, "DisarmDone under FT_ANY (:305)");
+	assert.equal(shown[0].strref, HC.DisarmDone, "identity STRINGS resolver");
+});
+
+test("RemoveTraps: failed disarm SPRINGS the trap — 0x5f+0x4c+0x87, trapped cleared, DisarmFail (Highlightable.cpp:312–318)", () => {
+	const { world, shown } = makeWorld();
+	// difficulty 100 > check 41 → fail; a scripted door makes TriggerTrap run (:57).
+	const door = trappedDoor({ trapRemovalDifficulty: 100, script: "traptst" });
+	const owner = disarmer({ map: { doors: [door] } });
+	assert.equal(runRemove(owner, door, world), "done");
+	assert.deepEqual(
+		door.triggers,
+		[
+			{ id: TRIGGER_DISARM_FAILED, param1: 77, param2: 0 }, // :312
+			{ id: TRIGGER_ENTERED, param1: 77, param2: 0 }, // :76 (spring, LastTrigger law)
+			{ id: TRIGGER_TRAP_TRIGGERED, param1: 77, param2: 0 }, // :77
+		],
+		"fail appends the TriggerTrap triggers — the disarm fail springs the trap",
+	);
+	assert.equal(door.trapped, 0, "non-reset spring spends the trap (:68–69)");
+	assert.equal(shown.length, 1);
+	assert.equal(shown[0].strref, HC.DisarmFail);
+});
+
+test("RemoveTraps: out of range walks the closest approach 40 px and keeps running (Actions.cpp:2513–2514)", () => {
+	const { walks } = makeWorld();
+	const door = trappedDoor();
+	const owner = actor({
+		map: { doors: [door] },
+		thieving: { traps: 80 },
+		movable: { walkTo: (p, d) => walks.push({ p, d }), inMove: true },
+	});
+	assert.equal(runRemove(owner, door, makeWorld().world), undefined);
+	assert.deepEqual(walks, [{ p: { x: 100, y: 0 }, d: 40 }], "MoveNearerTo Point overload");
+	assert.equal(door.trapped, 1, "no disarm attempt before arrival");
+	owner.movable.inMove = false;
+	assert.equal(
+		runRemove(owner, door, makeWorld().world),
+		"done",
+		"MNT::None never started → release",
+	);
+});
+
+test("RemoveTraps: container limb — plain Pos distance, disarm on the container (Actions.cpp:2473–2477)", () => {
+	const { world } = makeWorld();
+	const pile = {
+		...groundPile(),
+		trapped: 1,
+		trapDetected: 1,
+		trapRemovalDifficulty: 10,
+	};
+	const waits = [];
+	// (0,0) against the pile pos (10,0) — in range; nearActor would walk instead.
+	const owner = actor({
+		globalId: 77,
+		thieving: { traps: 80 },
+		setWait: (t) => waits.push(t),
+	});
+	assert.equal(runRemove(owner, pile, world), "done");
+	assert.equal(pile.trapped, 0);
+	assert.deepEqual(pile.triggers, [{ id: TRIGGER_DISARMED, param1: 77, param2: 0 }]);
+	assert.deepEqual(waits, [1]);
+});
+
+test("RemoveTraps: container limb gates on PLAIN Distance — no radius term (Actions.cpp:2476, Core.cpp:36–42)", () => {
+	const { world } = makeWorld();
+	const pile = {
+		...groundPile({ pos: { x: 42, y: 0 } }),
+		trapped: 1,
+		trapDetected: 1,
+	};
+	const walks = [];
+	const owner = actor({
+		thieving: { traps: 80 },
+		movable: { walkTo: (p, d) => walks.push({ p, d }), inMove: true },
+	});
+	assert.equal(runRemove(owner, pile, world), undefined);
+	assert.deepEqual(walks, [{ p: { x: 42, y: 0 }, d: 40 }]);
+});
+
+test("RemoveTraps: ACTION.ids 28 RemoveTraps(O:Trap*) binds the handler", () => {
+	const registry = buildScriptRegistry({ actionIdsText: "28 RemoveTraps(O:Trap*)\n" });
+	assert.equal(registry.actionsById.get(28), registry.actionsByName.get("removetraps"));
 });
 
 // ─────────────────────────── real-disc census ───────────────────────────

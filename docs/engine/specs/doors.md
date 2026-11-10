@@ -204,9 +204,9 @@ from a mouse click yet.
   mount's strings (container custom fail = ARE `OpenFailureText`, else
   `HC.ContNotpickable`); beyond 40 px: same `MoveNearerTo` walk branch as
   ToggleDoor (`:2563–2566`). `SetWait(1)` + release (`:2567–2568`).
-- **RemoveTraps** (`GameScript.cpp:894`, `Actions.cpp:2439–2518`): dug,
-  **deferred** — needs `TryDisarm` + `TrapDetected`/`SetDisarmingTrap` and
-  the ST_PROXIMITY/InfoPoint trap subsystem.
+- **RemoveTraps** (`GameScript.cpp:894`, `Actions.cpp:2439–2518`): **landed
+  round 74** — the full law is §12; door + container limbs ported, the
+  ST_PROXIMITY/InfoPoint trap subsystem remains backlog (§10).
 
 ## 9. Who can change a door's state — there is **no** `Door::Trigger` auto-close
 
@@ -240,9 +240,13 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `hoverTarget`/`defaultActionFor` and the host `orderDoor` → real opcodes.
   `Door::GetCursor` (`:327–350`) per-door cursor icons remain unported — the
   pick cursor covers it.
-- `RemoveTraps` + `TryDisarm`/trap subsystem backlog (see §8).
+- `RemoveTraps` landed round 74 (§12) for doors + containers; the
+  InfoPoint/ST_PROXIMITY trap subsystem (`InfoPoint.cpp:160–207`
+  `TriggerSpot`/`IF_INTRAP`, InfoPoint Scriptable identity + globalId
+  allocation, `resolveObject` InfoPoint leg) remains backlog.
 - Pick XP events (`kind:"xp"`) wait for `Game::PartyGiveXP`
-  (`Game.cpp:1228–1248`) — host UI path only.
+  (`Game.cpp:1228–1248`); the engine dispatch drops them too
+  (`pickLockMount`/`disarmMount`, rounds 73–74) — as does the host UI path.
 - `SetNewOverlay`, `DoorTrigger::StatePolygon` WED overlay/stencil distinction
   (`Door.cpp:47–50` — ARE open/closed trigger polygons are the faithful
   ones; WED walls are `SetDisabled` stencils only): backlog.
@@ -280,3 +284,61 @@ a hidden door _swallows_ whatever is beneath it. Click law: an actor under the
 click wins before `overMe` at all (`PerformSelectedAction :2353–2356`), else
 `ST_DOOR → GameControl::HandleDoor` (`:2361`). The full hover/menu/default
 surface lives in [`interaction.md`](interaction.md) §9.
+
+## 12. RemoveTraps — the trap-removal opcode (round 74)
+
+`GameScript::RemoveTraps` (`core/GameScript/Actions.cpp:2439–2518`, registered
+`GameScript.cpp:894` `"removetraps"` `AF_BLOCKING`; the disc's ACTION.ids has
+exactly `28 RemoveTraps(O:Trap*)`). It is the engine action the GUI's
+"Remove traps" verb queues — `GameControl::TryToPick` takes the RemoveTraps
+limb only where `Trapped && TrapDetected` (`GameControl.cpp:1833`,
+`docs/engine/specs/interaction.md` §9), which is also the menu gate, so the
+verb never fires on the silent limb below in practice.
+
+- Non-Actor sender (`:2442–2446`) and unresolved operand (`:2447–2451`) → release.
+- **ST_DOOR**: `IsOpen()` → silent release (`:2464–2468`); waypoint/distance
+  from `GetClosestApproach(Sender, distance)` (`:2470`, §5); gate
+  `flags = Trapped && TrapDetected` (`:2471`).
+- **ST_CONTAINER**: waypoint = `container->Pos`, `distance = Distance(*p, Sender)`
+  — the plain `Point×Scriptable` overload, **no radius term** (`:2475–2476`,
+  `Core.cpp:36–42`; same law as the PickLock container limb, §8); same gate (`:2477`).
+- **ST_PROXIMITY** (`:2479–2487`) → unported (deviation below); default type → release (`:2488–2490`).
+- `SetOrientation` toward the waypoint (`:2492`) — visual, unmodelled.
+- In range (≤ 40 px): `TryDisarm` runs **only when the trap gate holds**
+  (`:2493–2504`, switch by type); else a SILENT "no trap here" (`:2509–2511`) —
+  no message, no trigger. Both paths then `SetWait(1)` + release
+  **unconditionally** (`:2516–2517`) — unlike PickLock, whose pick itself is
+  gated on `IsLocked()` but which shares this tail.
+- Out of range: `MoveNearerTo(*p, MAX_OPERATING_DISTANCE, MNT::None)` + return,
+  action stays running (`:2513–2514`); a walk that never started (`InMove`
+  false) releases — the GSUtils law (§8).
+- The roll/triggers/messages law is `Highlightable::TryDisarm` — already
+  ported as `thieving.js tryDisarm` (`specs/thieving.md`: strict `skill+roll >
+  TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
+  - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
+    reset-target-mode; failure → DisarmFail + `TRIGGER_DISARM_FAILED` 0x5f and
+    the trap **springs** via `TriggerTrap` (`Highlightable.cpp:318`), spending a
+    non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +
+    traptriggered 0x87 in that order (`:76–77`, LastTrigger law)).
+
+Deviations (decisions.md 2026-11-10 round 74):
+
+- **ST_PROXIMITY unported.** InfoPoint trap regions are raw ARE regions
+  (`map.infoPoints`, travel type 2) — no Scriptable identity, no globalId,
+  invisible to `resolveObject`. Upstream's waypoint there is self-flagged
+  wrong — "this point is incorrect! will cause actor to enter trap"
+  (`:2481–2483`) — its gate adds `CanDetectTrap()` (`:2485`), and it
+  unconditionally calls `actor->SetDisarmingTrap(trigger->GetGlobalID())`
+  (`:2486`): a plain member (`Actor.h:1092–1093`, never cleared) whose **only
+  consumer** is `InfoPoint.cpp:196` — "allow entering trap when trying to
+  disarm" suppresses the trap fire on the actor-enters-region path
+  (`TriggerSpot` law `InfoPoint.cpp:160–207`: TRAP_USEPOINT/PersonalDistance
+  gates, `IF_INTRAP` re-entry guard, `TRAP_NPC ^ IsInExtendedParty()` check,
+  then `TriggerTrap`). That whole proximity-trap subsystem is backlog (§10).
+- XP/sound events from `TryDisarm` are dropped by the engine dispatch
+  (`disarmMount` — PartyGiveXP + audio seams, `pickLockMount` law).
+- The host now sets `game.thieving = { tables, strings }` (main.js), so
+  engine-queued PickLock/RemoveTraps run with the real STRMOD/STRMODEX/
+  XPBONUS/STRINGS.2DA context; before round 74 only the direct host seam had
+  it and the engine door path ran on the round-69 degraded fallback since
+  round 71.

@@ -45,7 +45,14 @@ import {
 	SC,
 	spellCoreAction,
 } from "./spells.js";
-import { HC, tryBashDoor, tryBashLock, tryPickDoorLock, tryPickLock } from "./thieving.js";
+import {
+	HC,
+	tryBashDoor,
+	tryBashLock,
+	tryDisarm,
+	tryPickDoorLock,
+	tryPickLock,
+} from "./thieving.js";
 
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
@@ -631,6 +638,89 @@ export function registerCoreActions(registry) {
 		}
 		return res;
 	}
+	/**
+	 * Highlightable::TryDisarm dispatch (Actions.cpp:2494–2501 `tar->TryDisarm`),
+	 * the RemoveTraps action's door/container limb. Triggers land on the trap
+	 * MOUNT (Highlightable.cpp:270–316 — success disarm + the spring-on-fail
+	 * TriggerTrap (:318) both `this->AddTrigger`); a failed disarm SPRINGS the
+	 * trap and (non-reset) clears `trapped` there. Display and the
+	 * reset-target-mode UI event go through the usual seams.
+	 * Deviation: the core's "xp" events wait for Game::PartyGiveXP
+	 * (Game.cpp:1228–1248) and "sound" rides unported audio — pickLockMount law.
+	 */
+	function disarmMount(target, owner, world) {
+		const thieving = world.thieving ?? {};
+		const res = tryDisarm(target, {
+			actor: owner,
+			rng: world.rng,
+			tables: thieving.tables ?? { maximumAbility: 25, strmod: [] }, // degraded fallback, round 69 law
+			strings: thieving.strings ?? ((hc) => hc),
+			feedback: world.feedbackLevel ?? FT_ANY,
+			partySize: world.party?.length || 1,
+		});
+		for (const t of res.triggers) target.addTrigger?.(t.id, t.param);
+		for (const ev of res.events) {
+			if (ev.kind === "display") {
+				displayStringCore(world, owner, { strref: ev.strref, text: null, flags: ev.flags });
+			} else if (ev.kind === "ui" && ev.action === "reset-target-mode") {
+				world.onResetTargetMode?.(); // Highlightable.cpp:309
+			}
+		}
+		return res;
+	}
+	// GameScript::RemoveTraps (Actions.cpp:2439–2518, registered "removetraps"
+	// GameScript.cpp:894; ACTION.ids 28 RemoveTraps(O:Trap*) — bindActionIds
+	// binds the id). Engine action queued by the GUI disarm verb; unlike
+	// PickLock its gate is NOT IsLocked but the Highlightable trap flags
+	// Trapped && TrapDetected (:2471/:2477 — TryToPick's RemoveTraps limb,
+	// GameControl.cpp:1833, shows the verb under exactly this gate).
+	// Non-Actor (:2442–2446) / unresolved (:2447–2451) / other type
+	// (:2488–2490) → release. ST_DOOR already open → silent release
+	// (:2464–2468); pos/distance via GetClosestApproach (:2470).
+	// ST_CONTAINER: plain Pos + Distance Point overload, NO radius term
+	// (:2475, Core.cpp:36–42 — same law as the PickLock container limb).
+	// In range: TryDisarm runs ONLY when the trap flags hold (:2493–2494);
+	// else a SILENT no-op ("no trap here" comment, :2509–2511) — then
+	// SetWait(1) + release UNCONDITIONALLY on every non-walk path
+	// (:2516–2517), unlike PickLock's gated pick. Out of range: MoveNearerTo
+	// Point overload (MNT::None no-start ⇒ release), keep running (:2513–2514).
+	// Deviations (decisions.md 2026-11-10 round 74): SetOrientation (:2492)
+	// visual; the ST_PROXIMITY limb (:2479–2487) is unported — InfoPoint trap
+	// regions have no resolvable Scriptable identity yet (no globalId
+	// allocation at boot), upstream itself flags its waypoint "incorrect!
+	// will cause actor to enter trap" (:2481–2482), and its disarm-gate adds
+	// CanDetectTrap (:2485) plus the unconditional actor->SetDisarmingTrap
+	// (Actor.h:1092–1093) whose only consumer is InfoPoint.cpp:196's
+	// "allow entering trap when trying to disarm" leg of the trap-arming law
+	// (IF_INTRAP, unported) — the whole InfoPoint trap subsystem is backlog.
+	registerAction(registry, "RemoveTraps", ({ action, owner, world }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // :2442–2446
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target) return "done"; // :2447–2451
+		let pos;
+		let distance;
+		let trapped;
+		if (target.type === TYPE.DOOR) {
+			if (target.isDoorOpen()) return "done"; // :2464–2468 "door is already open"
+			({ pos, distance } = target.closestApproach(owner)); // :2470 Door.cpp:352–361
+			trapped = Boolean(target.trapped) && Boolean(target.trapDetected); // :2471
+		} else if (target.type === TYPE.CONTAINER) {
+			pos = target.pos; // :2475
+			distance = distancePx(pos, owner); // :2476 no radius term (Core.cpp:36–42)
+			trapped = Boolean(target.trapped) && Boolean(target.trapDetected); // :2477
+		} else {
+			return "done"; // :2488–2490 default (incl. the unported ST_PROXIMITY)
+		}
+		if (distance > MAX_OPERATING_DISTANCE) {
+			owner.movable?.walkTo?.(pos, MAX_OPERATING_DISTANCE); // :2513–2514
+			if (owner.movable && !owner.movable.inMove) return "done"; // MNT::None never started
+			return undefined;
+		}
+		if (trapped) disarmMount(target, owner, world); // :2493–2511
+		// else :2509–2511 "no trap here" — upstream silent, no message
+		owner.setWait?.(1); // :2516
+		return "done"; // :2517
+	});
 	// GameScript::PickLock (Actions.cpp:2520–2569, registered "picklock"
 	// GameScript.cpp:844 AF_BLOCKING): the Pick-cursor engine action queued by
 	// GameControl::TryToPick's ST_DOOR/ST_CONTAINER limb (GameControl.cpp:

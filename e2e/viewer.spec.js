@@ -817,6 +817,79 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(opened.clicked, "TRIGGER_CLICKED with the PC globalId").toBe(true);
 	});
 
+	test("the Remove traps verb runs the RemoveTraps opcode: trapped detected door is disarmed", async ({
+		page,
+	}) => {
+		// Round 74: the menu's disarm verb is the engine's RemoveTraps(O:Trap*)
+		// (ACTION.ids 28, Actions.cpp:2439–2518) — the menu enables it under
+		// exactly upstream's gate Trapped && TrapDetected (TryToPick limb,
+		// GameControl.cpp:1833), the opcode walks (not here: PC teleported to
+		// toOpen) and runs Highlightable::TryDisarm, which clears Trapped and
+		// stamps TRIGGER_DISARMED 0x56 on the door (Highlightable.cpp:296–306).
+		await page.goto("/?game=/game"); // AR0602, 21 doors
+		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		const pick = await page.evaluate(() => {
+			const s = window.__grbSim;
+			const cam = window.__grbCamera;
+			cam.scale = 3;
+			const { width: cw, height: ch } = document.getElementById("view").getBoundingClientRect();
+			for (const door of s.map.doors) {
+				if (!door.visible() || door.isDoorOpen()) continue;
+				const bb = door.closedBBox;
+				const center = { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
+				if (!door.hitTest(center)) continue;
+				if (Math.hypot(door.toOpen[0].x - center.x, door.toOpen[0].y - center.y) < 40) continue;
+				// Arm the trap (ARE fields duck-typed onto the viewer door;
+				// difficulty 0 + traps 80 → check ≥ 41 > 0 → success certain
+				// whatever the rng draws — the fail spring path is unit-tested).
+				door.trapped = 1;
+				door.trapDetected = 1;
+				door.trapRemovalDifficulty = 0;
+				door.triggers.length = 0;
+				s.pc.thieving = { ...s.pc.thieving, traps: 80 };
+				const pc = s.pc;
+				pc.movable?.clearPath?.(true);
+				pc.pos = { ...door.toOpen[0] };
+				pc.oldPos = { ...pc.pos };
+				cam.tx = cw / 2 - center.x * cam.scale;
+				cam.ty = ch / 2 - center.y * cam.scale;
+				return { name: door.scriptName, x: cw / 2, y: ch / 2 };
+			}
+			return null;
+		});
+		expect(pick, "AR0602 must have a visible closed door to trap").toBeTruthy();
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.click(box.x + pick.x, box.y + pick.y, { button: "right" });
+		await expect(page.locator("#ctx-menu")).toBeVisible();
+		// The verb exists and is ENABLED — the menu itself proves the
+		// trapped && trapDetected gate (it is grayed otherwise).
+		await expect(page.locator("#ctx-menu button", { hasText: "Remove traps" })).toBeEnabled();
+		await page.locator("#ctx-menu button", { hasText: "Remove traps" }).click();
+		await expect(page.locator("#status")).toContainText(`disarm → ${pick.name}`);
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						(name) => window.__grbSim.map.doors.find((d) => d.scriptName === name)?.trapped,
+						pick.name,
+					),
+				{ timeout: 15_000 },
+			)
+			.toBe(0);
+		const disarmed = await page.evaluate((name) => {
+			const s = window.__grbSim;
+			const d = s.map.doors.find((x) => x.scriptName === name);
+			return {
+				open: d.isDoorOpen(),
+				disarmed: d.triggers.some((t) => t.id === 0x56 && t.param1 === s.pc.globalId),
+			};
+		}, pick.name);
+		expect(disarmed.disarmed, "TRIGGER_DISARMED 0x56 with the PC globalId").toBe(true);
+		expect(disarmed.open, "disarming never opens the door").toBe(false);
+	});
+
 	test("scripts run only inside the viewport; off-screen actors idle", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
