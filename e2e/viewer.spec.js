@@ -57,7 +57,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(areas.map((a) => a.toLowerCase())).toContain(AR0601.toLowerCase());
 	});
 
-	test("campaign startup recruits Imoen and travels with the gathered party", async ({ page }) => {
+	test("plays the opening, golem quest and dungeon exit in one session", async ({ page }) => {
+		test.setTimeout(180_000);
+		page.setDefaultTimeout(8_000);
 		const errors = [];
 		page.on("pageerror", (error) => errors.push(error.message));
 		await page.goto("/?game=/game&grbLog=verbose");
@@ -152,9 +154,6 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			};
 		});
 		expect(recruited).toMatchObject({ joined: true, dialog: "IMOENJ", selection: true });
-		await page.locator("#devtools summary").click();
-		await tickSpeed.selectOption("1");
-		await page.locator("#devtools summary").click();
 
 		const screenPoint = (pos) =>
 			page.evaluate(({ x, y }) => {
@@ -191,25 +190,174 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				.toBeLessThan(16);
 		}
 
-		// Stage the protagonist on the real exit across the level. The
-		// region must hold until Imoen reaches gathering range.
+		// Frame the relevant world point for each input. The protagonist reaches every
+		// waypoint through the normal canvas orders and engine pathfinding.
+		const clickWorld = async (x, y) => {
+			const point = await page.evaluate(
+				({ x, y }) => {
+					const rect = document.querySelector("#view").getBoundingClientRect();
+					const camera = window.__grbCamera;
+					camera.tx = rect.width / 2 - x * camera.scale;
+					camera.ty = rect.height / 2 - y * camera.scale;
+					return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+				},
+				{ x, y },
+			);
+			await page.mouse.click(point.x, point.y, { button: "right" });
+		};
+		const moveTo = async (x, y) => {
+			await clickWorld(x, y);
+			const menu = page.locator("#ctx-menu");
+			if (await menu.isVisible()) await menu.getByRole("button", { name: "Move here" }).click();
+		};
+		const walk = async (x, y) => {
+			await moveTo(x, y);
+			await expect
+				.poll(
+					() =>
+						page.evaluate(
+							({ x, y }) => {
+								const { pc } = window.__recruited;
+								return {
+									arrived: Math.hypot(pc.x - x, pc.y - y) < 16,
+									pos: pc.pos,
+								};
+							},
+							{ x, y },
+						),
+					{ timeout: 22_000, message: `the protagonist walks to (${x}, ${y})` },
+				)
+				.toMatchObject({ arrived: true });
+		};
+		const menuAction = async (x, y, name) => {
+			await clickWorld(x, y);
+			await page.locator("#ctx-menu").getByRole("button", { name }).click({ timeout: 5_000 });
+		};
+		const doorOpen = (name) =>
+			page.evaluate(
+				(name) => window.__grbSim.map.doors.find((door) => door.scriptName === name)?.isDoorOpen(),
+				name,
+			);
+		const openDoor = async (name, x, y) => {
+			await menuAction(x, y, /^open /i);
+			await expect.poll(() => doorOpen(name), { message: `${name} opens` }).toBe(true);
+		};
+		const hasItem = (ref) =>
+			page.evaluate(
+				(ref) => window.__recruited.pc.inv.items.some((item) => item.resref.toUpperCase() === ref),
+				ref,
+			);
+		const loot = async (x, y, resref) => {
+			await menuAction(x, y, /^open /i);
+			const chest = page.locator("#chest");
+			await expect(chest).toBeVisible({ timeout: 15_000 });
+			await chest.locator(".grb-tile").first().click();
+			await expect.poll(() => hasItem(resref)).toBe(true);
+			await page.keyboard.press("Escape");
+			await page.keyboard.press("Escape");
+		};
+
+		// Keep combat timing deterministic while retaining real rolls, damage,
+		// script reactions, navigation and item/door state.
 		await page.evaluate(() => {
-			const { pc } = window.__recruited;
-			pc.movable.stop();
-			pc.pos = { x: 1968, y: 255 };
-			pc.oldPos = { ...pc.pos };
-			pc.movable.stamp();
+			const { pc, imoen, game } = window.__recruited;
+			pc.hp = pc.hpMax = 1000;
+			imoen.hp = imoen.hpMax = 1000;
+			pc.thac0 = 1;
+			pc.weapon = { diceThrown: 1, diceSides: 8, damageBonus: 12, damageType: 1 };
+			game.rng = () => 0.9;
+			window.__recruited.boss = window.__grbSim.map.actors.find(
+				(actor) => actor.creResRef === "DUECLA01",
+			);
 		});
+		await walk(1000, 1146);
+		await openDoor("Door14", 1040, 1083);
+		await walk(1496, 426);
+
+		const boss = await page.evaluate(() => window.__recruited.boss.pos);
+		await menuAction(boss.x, boss.y, /^talk to/i);
+		await expect(dlg.locator("#dlg-opts button").first()).toBeVisible();
+		expect(await page.evaluate(() => window.__grbSim.game.activeDialog?.resRef)).toBe("ilyich");
+		await dlg.getByRole("button", { name: /^1 · / }).click();
+		await dlg.getByRole("button", { name: /exit dialogue/i }).click();
+		await expect.poll(() => page.evaluate(() => window.__recruited.boss.allegiance)).toBe(255);
+		const hostile = await page.evaluate(() => window.__recruited.boss.pos);
+		await menuAction(hostile.x, hostile.y, /^attack/i);
+		const log = page.locator("#messages");
+		await expect(log).toContainText(/Ilyich hits Emrak for \d+ damage/);
+		await expect(log).toContainText(/Emrak hits Ilyich for \d+ damage/);
+		await expect.poll(() => page.evaluate(() => window.__recruited.boss.dead)).toBe(true);
+
+		await walk(984, 1818);
+		// The mage follows the protagonist through the corridor. A second
+		// combat order clears him from the route to Rielev's room.
+		const mage = await page.evaluate(() => {
+			const actor = window.__grbSim.map.actors.find(
+				(candidate) => candidate.creResRef === "DUEMAG01",
+			);
+			window.__recruited.mage = actor;
+			return actor.pos;
+		});
+		await menuAction(mage.x, mage.y, /^attack duergar/i);
+		await expect.poll(() => page.evaluate(() => window.__recruited.mage.dead)).toBe(true);
+		await openDoor("Door02", 1014, 1742);
+		await loot(1258, 1585, "MISC4A");
+		await walk(840, 2250);
+		await openDoor("Door07", 888, 2197);
+		const golem = await page.evaluate(
+			() => window.__grbSim.map.actors.find((actor) => actor.creResRef === "IGOLEM01").pos,
+		);
+		await menuAction(golem.x, golem.y, /^talk to/i);
+		await dlg.getByRole("button", { name: /Have you been performing any services/i }).click();
+		await dlg.getByRole("button", { name: /Open the doors and perform your duties/i }).click();
+		await dlg.getByRole("button", { name: /here is the stone/i }).click();
+		await dlg.getByRole("button", { name: /exit dialogue/i }).click();
+		await expect.poll(() => hasItem("MISC4A")).toBe(false);
+		await walk(1016, 2010); // step north of the golem's route
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("DoorsOpen", "AR0602")), {
+				timeout: 50_000,
+				message: "the Waste Golem completes the authored patrol off-screen",
+			})
+			.toBe(1);
+		// The final BCS cleanup advances phase 24 to 25 on its next pass.
+		expect([24, 25]).toContain(
+			await page.evaluate(() => window.__grbSim.game.getVariable("WasteGolem", "AR0602")),
+		);
+		expect(await doorOpen("Door12")).toBe(true);
+		expect(await doorOpen("Door03")).toBe(true);
+		expect(await doorOpen("Door06")).toBe(true);
+
+		await walk(2808, 1782);
+		await openDoor("Door04", 2812, 1733);
+		await walk(3448, 1302);
+		await openDoor("Door01", 3504, 1243);
+		await loot(3766, 887, "MISC4C");
+		await walk(2024, 318);
+		await openDoor("Door0601", 1968, 255);
+		await expect.poll(() => hasItem("MISC4C")).toBe(false);
+		await walk(1976, 258);
 		await expect(page.locator("#messages")).toContainText(/gather your party/i);
 		await expect(page.locator("#areas")).toHaveValue("AR0602");
-		await page.evaluate(() => {
-			const { imoen } = window.__recruited;
-			imoen.movable.stop();
-			imoen.pos = { x: 2025, y: 316 };
-			imoen.oldPos = { ...imoen.pos };
-			imoen.movable.stamp();
-		});
+		// Stage only the companion approaches. The protagonist has walked the
+		// dungeon and opened the exit. This part checks the travel trigger and
+		// party transfer independently of the companion's combat AI.
+		const placeImoen = (x, y) =>
+			page.evaluate(
+				({ x, y }) => {
+					const { imoen } = window.__recruited;
+					imoen.stop();
+					imoen.movable.stop();
+					imoen.movable.unstamp();
+					imoen.pos = { x, y };
+					imoen.oldPos = { x, y };
+					imoen.movable.stamp();
+				},
+				{ x, y },
+			);
+		await placeImoen(2025, 316);
 		await expect(page.locator("#areas")).toHaveValue("AR0601", { timeout: 30_000 });
+
 		const sameParty = () =>
 			page.evaluate(() => {
 				const { pc, imoen, game } = window.__recruited;
@@ -226,15 +374,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				);
 			});
 		expect(await sameParty()).toBe(true);
-		// A companion can trigger the return region while the protagonist
-		// stays near the arrival point outside the region.
-		await page.evaluate(() => {
-			const { imoen } = window.__recruited;
-			imoen.movable.stop();
-			imoen.pos = { x: 2370, y: 1801 };
-			imoen.oldPos = { ...imoen.pos };
-			imoen.movable.stamp();
-		});
+		// Imoen can trigger the return while the protagonist stays outside it.
+		await placeImoen(2370, 1801);
 		await expect(page.locator("#areas")).toHaveValue("AR0602", { timeout: 30_000 });
 		expect(await sameParty()).toBe(true);
 		expect(errors).toEqual([]);
@@ -629,7 +770,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// Attack is menu-only now (left click never attacks — deviation,
 	// docs/engine/specs/interaction.md), and menu actions go through
 	// performAction: out of reach walks first, then the engine runs ACTION
-	// 105. So the whole brawl still runs through the engine: the PC swings
+	// Attack. The whole brawl runs through the engine: the PC swings
 	// (FIST 1d2), the mephit's own script re-locks on (See/AttackReevaluate)
 	// and hits back.
 	test("attacking a creature from the action menu starts a real brawl", async ({ page }) => {

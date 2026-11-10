@@ -3539,3 +3539,28 @@ source-area party actors to the named entrance (`Map.cpp:332–354`).
 Keep the protagonist's entrance coordinates and snap companions off
 occupied cells. Selected-only travel, allies outside the party,
 familiars and serialized autosaves remain pending.
+
+## 2026-11-10 — round 101: response order and the Waste Golem passage
+
+Keep ordinary BCS evaluation in file order. A response stops later
+blocks and slots unless its final opcode is Continue
+(`GameScript.cpp:1859–1926/2142–2173`). Track the last response for
+each actor when sharing parsed scripts. A still-matching busy actor
+keeps its current actions. Continue carries the queue across blocks
+and slots without dispatching an action
+(`Actions.cpp:1957–1959`). This prevents the Waste Golem's recovery
+response from running during its authored patrol.
+
+Use the shared item transfer for the activation stone
+(`Actions.cpp:4151–4160`). Keep actors with work running off-camera
+(`Actor.cpp:8373–8382`). The browser allows one more script stagger
+after a busy actor finishes as an approximation of `ForceScriptCheck`
+(`Actor.cpp:8389–8397`). This lets the patrol start its next leg after
+finishing an action out of view.
+
+Use the engine's persistent Attack handler for browser orders.
+`TryToAttack` issues a direct `NIDSpecial3` command
+(`GameControl.cpp:1803–1807`, `GameScript.cpp:828`). Clear the
+protagonist's old order and path when the new command takes effect
+(`Actor.cpp:3808–3814`). The existing browser menu uses the
+protagonist for object actions.

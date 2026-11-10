@@ -58,17 +58,18 @@ the running action except via `Stop()`.
 ```
 update(continuing, done):
   if not IF_ACTIVE: return
-  if !continuing: skip this script unless it is the first slot  # Continue() chain
   RandomNumValue = rand()          # once per tick, per scriptable:
                                    # RandomNum/NLS/RandomState resolve stably
-  for i, block in script.responseBlocks:        # file order, first TRUE wins
+  for i, block in script.responseBlocks:        # file order
       if block.condition and !block.condition.Evaluate(MySelf): continue
-      if MySelf.CurrentAction:                  # something already running
-          if IF_NOINT or i == lastResponseBlock: return   # no interrupt
-          MySelf.Stop()                                    # interrupt it
-      lastResponseBlock = i
+      if !continuing:
+          if MySelf.CurrentAction or MySelf.NextAction:
+              if IF_NOINT or i == lastResponseBlock: return done
+              MySelf.Stop()
+          lastResponseBlock = i
       continuing = block.responseSet.Execute(MySelf) != 0
-      break                                     # one block per tick
+      if !continuing: return done
+  # Continue at the end of this slot carries into the next slot.
 ```
 
 Condition evaluation = all `TR` lines must be true (`OR(N)` is a trigger
@@ -784,11 +785,12 @@ the same case-insensitive address.
 The real-disc test loads AR0602, runs its authored `OnCreation` block
 and checks `AR0602:NEWGAME` on tick one. A later pass sets
 `AR0602:TAKEIMPORTITEMS` and `GLOBAL:CHAPTER`. This proves those quest
-flag writes. The authored cutscene and the full response scheduler are
-separate work. GemRB stops at the first selected response unless it ends
+flag writes. GemRB stops at the first selected response unless it ends
 with `Continue()` (`GameScript.cpp:1881–1926/2150–2171`). The opcode
-body is empty (`Actions.cpp:1957–1959`). The sim currently queues
-every passing block and treats `Continue()` as a queue clear.
+body is empty (`Actions.cpp:1957–1959`). The sim treats it as response
+flow control. It preserves the queue across continued blocks and slots
+and tracks the running block per actor to avoid restarting it.
+General immediate-action classification is still pending.
 
 AR0601's Air Mephit (`MEPAIR01`) also exercises the corrected variable
 law. Slot 4 checks `LOCALS:AIRMEPHITCOMBAT` before `ReallyForceSpell`
@@ -1066,3 +1068,36 @@ InParty gate and the party[0] self-transfer net-zero, its unsigned `int0 = -1`
 signed negative give, and the signed-compare `DestroyGold(-1)` mint — the disc
 block now binds 117/118/141/171/220/226/260 and also asserts chitin carries no
 `CreatePartyGold` row.
+
+## 20. The Waste Golem passage in AR0602
+
+`RielevTable` holds `MISC4A`, the activation stone. With the stone in
+the party, the original `IGOLEM1` conversation can go from state 0 to
+1, 5 and 13. Leaving state 13 transfers the stone via `TakePartyItem`
+and sets the area's `WasteGolem` variable to 1. `TakePartyItem` walks
+party slots backwards and moves the first matching whole stack onto
+the sender, using the undroppable bypass and marking it unstealable
+(`Actions.cpp:4151–4160`). It uses the shared `MoveItemCore` path.
+
+The compiled `IGOLEM01` script walks its authored points, opening
+Door07 and unlocking and opening Door12, Door03 and Door06 along the
+way. Phase 24 sets `DoorsOpen` to 1. The final recovery block matches
+any phase strictly between 0 and 25 and jumps the golem back to its
+return point after opening the three locks. That recovery block runs
+only if no earlier response wins. At phase 24 it is the first match,
+so a subsequent script pass advances the finished patrol to 25. The
+previous every-match scheduler started it alongside the normal patrol
+as soon as the stone was handed over. First-match ordering and the last
+running response guard (§3) let the routine reach 24 through movement.
+
+`DialogInterrupt` sets or clears `MC_NO_TALK`
+(`Actions.cpp:6705–6716`, `ie_stats.h:198`). The flag suppresses the
+talking verbal constant (`Actor.cpp:4100–4113`). Audio remains
+pending. `AddExperienceParty(3000)` delegates to
+`Game::ShareXP` with `SX_DIVIDE`. It divides among living party
+members and emits one feedback event
+(`Actions.cpp:2988–2991`, `Game.cpp:1228–1270`). The actor's actual
+grant uses the wisdom bonus and the active class's `XPCAP` row
+(`Actor.cpp:8172–8207`, `Interface.cpp:4032–4039`). The reward
+ledger remains pending. The disc has `XPCAP` data and an empty
+`WISBON` lookup.

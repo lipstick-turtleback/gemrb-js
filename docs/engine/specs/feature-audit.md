@@ -104,6 +104,28 @@ hostile. Door14's closed art is centered near (1040, 1083) for the
 browser pick. The continuous walk from that encounter through the
 shelf key and on to the party exit still needs coverage.
 
+Round 101 identifies the missing leg of that route. Take `MISC4A` from
+Rielev's table and offer it to the Waste Golem through `IGOLEM1`. The
+original script then walks 24 phases and unlocks Door12, Door03 and
+Door06. Its catch-all recovery block previously ran alongside the
+patrol. The real-data headless regression checks all 24 phases, walks
+through Door04 and Door01 to Shelf 2, and opens the exit with `MISC4C`.
+Give party members separate orders through narrow corridors. Imoen's
+combat script can replace a direct movement order when the pursuing
+mage reaches her. In Chromium, the original walk did not resume after
+she defeated him. The Chromium regression walks the protagonist to the
+keyed exit using the normal controls, then stages Imoen at the two travel
+checkpoints to check gathering and transfer. It fixes combat rolls and
+boosts party HP and the protagonist's attack stats to keep the route
+repeatable.
+[Waste Golem passage](bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602) ·
+[Movement orders](interaction.md#4-browser-mouse-controls)
+
+The Game Log can show `You take 0 × Activation Stone` even though the
+stone is present in the backpack. The transfer message formats the first
+usage word as a stack count. This is a display issue for the quest item.
+[Transfer message](../../../apps/web/main.js#L2768)
+
 Round 92 addresses P09. Both `syncEquippedWeapon` and the NPC boot
 path now consume the shared `weaponInfoFromHeader` writer, and
 `equippedMainHand` resolves the Quick Weapon band before the

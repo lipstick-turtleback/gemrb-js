@@ -53,7 +53,7 @@ test("AR0602 runs its authored startup on the first tick and then resumes its st
 	assert.equal(game.getVariable("CHAPTER", "GLOBAL"), 1);
 });
 
-test("AR0602 recruits Imoen and reaches Ilyich from the authored starting cell", {
+test("AR0602 recruits Imoen and reaches the keyed exit from the authored starting cell", {
 	skip,
 }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
@@ -69,7 +69,9 @@ test("AR0602 recruits Imoen and reaches Ilyich from the authored starting cell",
 		STAT,
 		bootArea,
 		buildScriptRegistry,
+		makeInventory,
 		openDialog,
+		takeFromContainer,
 	} = await import("@grb/sim");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -110,9 +112,10 @@ test("AR0602 recruits Imoen and reaches Ilyich from the authored starting cell",
 	const pc = new Scriptable({ scriptName: "pc" });
 	pc.pos = { x: 3741, y: 2801 };
 	pc.isPC = true;
-	pc.hp = pc.hpMax = 18;
+	pc.hp = pc.hpMax = 500;
 	pc.allegiance = EA.PC;
 	pc.movementRate = 15;
+	pc.inv = makeInventory();
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, game);
 	game.party.push(pc);
@@ -197,6 +200,65 @@ test("AR0602 recruits Imoen and reaches Ilyich from the authored starting cell",
 	await encounter.chooseOption(encounter.autoOption().slot);
 	game.advanceTicks(16);
 	assert.equal(ilyich.allegiance, EA.ENEMY);
+
+	const openDoor = async (name, approach) => {
+		const target = map.doors.find((candidate) => candidate.scriptName === name);
+		await walk(approach);
+		pc.queueActions([{ id: -1, name: "toggledoor", int0: target.globalId }], game);
+		game.advanceTicks(16);
+		assert.equal(target.isDoorOpen(), true, name);
+	};
+	const loot = async (name, resref) => {
+		const container = map.containers.find((candidate) => candidate.scriptName === name);
+		await walk(container.pos, 48);
+		const index = container.items.findIndex((item) => item.resref.toUpperCase() === resref);
+		assert.equal(takeFromContainer(container, pc.inv, index)?.resref.toUpperCase(), resref);
+	};
+	const hasItem = (resref) => pc.inv.items.some((item) => item.resref.toUpperCase() === resref);
+	await openDoor("Door02", { x: 984, y: 1818 });
+	await loot("RielevTable", "MISC4A");
+	await openDoor("Door07", { x: 840, y: 2250 });
+	const golem = map.actors.find((actor) => actor.creResRef === "IGOLEM01");
+	await walk(golem.pos, 48);
+	const duties = await openDialog({ game, speaker: pc, target: golem, talkCount: true });
+	assert.equal(duties?.resRef.toUpperCase(), "IGOLEM1");
+	for (const [state, strref] of [
+		[0, 10642],
+		[1, 10657],
+		[5, 18244],
+	]) {
+		assert.equal(duties.stateIndex, state);
+		const reply = (await duties.options()).find((option) => option.textStrRef === strref);
+		await duties.chooseOption(reply.slot);
+	}
+	assert.equal(duties.stateIndex, 13);
+	await duties.chooseOption(duties.autoOption().slot);
+	await walk({ x: 1016, y: 2010 });
+	const phases = new Set();
+	for (let tick = 0; tick < 4000 && !game.getVariable("DoorsOpen", "AR0602"); tick++) {
+		game.worldTick();
+		const phase = game.getVariable("WasteGolem", "AR0602");
+		if (phase) phases.add(phase);
+	}
+	assert.deepEqual(
+		[...phases],
+		Array.from({ length: 24 }, (_, index) => index + 1),
+	);
+	assert.equal(game.getVariable("DoorsOpen", "AR0602"), 1);
+	assert.equal(hasItem("MISC4A"), false);
+	assert.ok(golem.inv.items.some((item) => item.resref.toUpperCase() === "MISC4A"));
+	for (const name of ["Door12", "Door03", "Door06"]) {
+		const target = map.doors.find((candidate) => candidate.scriptName === name);
+		assert.equal(target.isLocked(), false, name);
+		assert.equal(target.isDoorOpen(), true, name);
+	}
+	await openDoor("Door04", { x: 2808, y: 1782 });
+	await openDoor("Door01", { x: 3448, y: 1302 });
+	await loot("Shelf2", "MISC4C");
+	await openDoor("Door0601", { x: 2024, y: 318 });
+	assert.equal(hasItem("MISC4C"), false);
+	await walk({ x: 1976, y: 258 });
+	assert.equal(map.findTravelTarget(pc.pos)?.name, "Tran0601");
 });
 
 test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {

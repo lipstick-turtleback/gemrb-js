@@ -62,6 +62,24 @@ around the clicked point while the formation table and rotation are
 pending. The DOM draws the selection rectangle and the canvas draws
 selection rings. Pan, selection and inspection are host state.
 
+GemRB's ordinary movement click queues a `MoveToPoint` through
+`Actor::CommandActor`, which clears previous actions and the path
+(`GameControl.cpp:259–284`, `Actor.cpp:3808–3814`). The browser's
+ground order uses `WalkTo` directly. Scripts that inspect the action
+queue can therefore react differently to a player-issued walk.
+Imoen's `WTASIGHT` default slot starts `AttackReevaluate` on `See`,
+without an `ActionListEmpty` check. GemRB's party AI button can limit
+party members to the override slot (`Scriptable.cpp:335–337`,
+`GUIScripts/MenuWindow.py:286–304`). The demo's `BALDUR.GAM` has the
+party AI bit set at offset `0x64` (`GAMImporter.cpp:131`, `Game.h:68`).
+The browser currently runs all assigned slots for recruited members.
+
+An attack command uses `Actor::CommandActor` with a direct target
+(`GameControl.cpp:1803–1807`, `Actor.cpp:3808–3814`). `NIDSpecial3`
+binds to `Attack` (`GameScript.cpp:828`), so the command lasts until
+its target becomes invalid or the player gives a new command. The
+browser uses the same handler with the picked actor's ID.
+
 - `INTERACT_RANGE_PX = 48` + walk-then-act: click on an out-of-range target orders a walk with
   goal distance `INTERACT_RANGE_PX` (`Movable.walkTo(dest, goalPx)`), and the action executes
   when `destination === null` (arrival signal, `movable.js`). The range gate applies at **order

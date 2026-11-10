@@ -8,6 +8,14 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 101 restores first-match response order and `Continue` across
+ordinary BCS blocks and slots. The Waste Golem accepts the activation
+stone from Rielev's table and runs its original patrol to unlock the
+passage toward the dungeon exit key. The real-data test walks from the
+starting cell to the exit region and checks all 24 patrol phases.
+The browser Attack command now stays active across combat rounds.
+[Waste Golem passage](./specs/bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602).
+
 Round 100 completes Imoen's authored rescue replies through `JoinParty`
 and routes the first reply's journal removal. Both dungeon travel regions
 now gather the party and carry the same actor instances across areas.

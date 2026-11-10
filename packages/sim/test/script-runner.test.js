@@ -198,6 +198,34 @@ test("weighted response selection rolls over the weight sum", () => {
 	assert.ok(n75 > n25 * 2);
 });
 
+test("BCS stops at the first response unless its final action is Continue", () => {
+	const registry = makeRegistry();
+	registry.actionsById.set(36, registry.actionsByName.get("continue"));
+	const world = new Game({ scriptRegistry: registry });
+	const owner = new Scriptable({ globalId: 0 });
+	const mark = (name) => ({ id: -1, name: "setglobal", str0: name, str1: "GLOBAL", int0: 1 });
+	const block = (...actions) => ({
+		conditions: [{ triggers: [] }],
+		responses: [{ weight: 100, actions }],
+	});
+	const first = block(mark("first"), { id: 36 });
+	const second = block(mark("second"));
+	const fallback = block(mark("fallback"));
+	owner.addScript(0, new CompiledScript({ blocks: [first, second, fallback] }));
+	owner.addScript(1, new CompiledScript({ blocks: [block(mark("nextslot"))] }));
+	for (let tick = 0; tick < 16; tick++) owner.update({ world });
+	assert.equal(world.getVariable("first"), 1);
+	assert.equal(world.getVariable("second"), 1);
+	assert.equal(world.getVariable("fallback"), undefined);
+	assert.equal(world.getVariable("nextslot"), undefined);
+
+	// A final Continue carries the same queue across script slots.
+	owner.addScript(0, new CompiledScript({ blocks: [block(mark("continued"), { id: 36 })] }));
+	for (let tick = 0; tick < 16; tick++) owner.update({ world });
+	assert.equal(world.getVariable("continued"), 1);
+	assert.equal(world.getVariable("nextslot"), 1);
+});
+
 test("Game.resolveObject maps the common GemRB selectors", () => {
 	const game = new Game();
 	const map = new AreaMap({ id: "ARTEST" });

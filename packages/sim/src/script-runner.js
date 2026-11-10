@@ -139,36 +139,45 @@ export function queueCutScene(script, owner, world, testConditions) {
 /**
  * A script slot for Scriptable.addScript(): holds parsed BCS blocks
  * (from @grb/core parseBcs) and runs the evaluate/select/queue cycle once
- * per script pass, like GameScript::EvaluateAllBlocks in its normal
- * (non-cutscene) mode — except the original does NOT stop after a fired
- * block, every passing block executes.
+ * per script pass (GameScript.cpp:1859–1926). Ordinary scripts stop at
+ * the first selected response unless it ends in Continue().
  */
 export class CompiledScript {
 	/** @param {{ blocks: import("@grb/core").ResponseBlock[] }} script */
 	constructor(script) {
 		this.blocks = script.blocks ?? [];
+		// The loader shares parsed scripts across actors. The last response
+		// index is per GemRB GameScript owner (GameScript.cpp:1892–1915).
+		this.lastResponse = new WeakMap();
 		/** diagnostics: number of blocks that fired across all passes */
 		this.firedCount = 0;
 	}
 
-	update(owner, ctx) {
+	update(owner, ctx, priorContinues = false) {
 		const world = ctx.world ?? {};
 		const rng = ctx.rng ?? Math.random;
+		let continuing = priorContinues;
+		const registry = world.scriptRegistry;
+		const continuation = registry?.actionsByName?.get("continue");
+		const isContinue = (action) =>
+			action &&
+			(action.name === "continue" ||
+				(continuation && registry.actionsById?.get(action.id) === continuation));
 		let fired = false;
-		for (const block of this.blocks) {
-			if (!block.responses?.length) continue;
+		for (const [index, block] of this.blocks.entries()) {
+			if (!block.responses) continue;
 			if (!blockFires(block, owner, world)) continue;
-			// GameScript.cpp:1881–1890: once a block's conditions pass, an
-			// IF_NOINT holder (current or next action pending) ends the whole
-			// script pass — responses are neither chosen nor queued.
-			if (
-				(owner.currentAction || owner.actionQueue?.length) &&
-				((owner.internalFlags ?? 0) & IF_NOINT) !== 0
-			) {
-				return { done: true };
+			if (!continuing) {
+				if (owner.currentAction || owner.actionQueue?.length) {
+					if (owner.internalFlags & IF_NOINT || this.lastResponse.get(owner) === index)
+						return { fired, done: true };
+					owner.stop?.();
+					owner.movable?.stop();
+				}
+				this.lastResponse.set(owner, index);
 			}
 			const response = selectResponse(block.responses, rng);
-			if (!response) continue;
+			if (!response) return { fired: true, done: true }; // GameScript.cpp:2096–2133
 			this.firedCount++;
 			fired = true;
 			if (mainLogger.getLevel() >= LOG_LEVEL.DEBUG) {
@@ -179,8 +188,17 @@ export class CompiledScript {
 					response.actions.length,
 				);
 			}
-			owner.queueActions?.(response.actions, world);
+			// Response::Execute (GameScript.cpp:2142–2173). Continue is
+			// flow control, never a queued opcode. In BG2 queued actions
+			// are still pending when the next block evaluates.
+			const actions = response.actions;
+			continuing = Boolean(isContinue(actions.at(-1)));
+			owner.queueActions?.(
+				actions.filter((action) => !isContinue(action)),
+				world,
+			);
+			if (!continuing) return { fired, done: true };
 		}
-		return fired ? { fired } : undefined;
+		return { fired, continuing };
 	}
 }

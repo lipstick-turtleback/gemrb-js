@@ -41,7 +41,14 @@ import { displayStringCore } from "./display.js";
 import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
 // MoveItemCore + MIC feed the TakeItemList* family; makeInventory/makeStack/
 // addItem back the Take* actions' IE_GOLD limb and default-item grant.
-import { addItem, MIC, makeInventory, makeStack, moveItemCore } from "./inventory.js";
+import {
+	addItem,
+	IE_INV_ITEM_UNDROPPABLE,
+	MIC,
+	makeInventory,
+	makeStack,
+	moveItemCore,
+} from "./inventory.js";
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
 import { getOrient } from "./orientation.js";
@@ -1008,13 +1015,9 @@ export function registerCoreActions(registry) {
 		if (current !== undefined) writeScriptVariable(action, owner, world, current + action.int0);
 		return "done";
 	});
-	// GameScript.cpp Continue(): drop everything queued (the creature
-	// "finishes thinking"), the action doing the dropping is done already.
-	registerAction(registry, "Continue", ({ owner }) => {
-		owner.actionQueue.length = 0;
-		owner.currentAction = null;
-		return "done";
-	});
+	// Actions.cpp:1957–1959 has an empty opcode body. Response::Execute
+	// handles compiled Continue as flow control before the action queue.
+	registerAction(registry, "Continue", () => "done");
 	// ACTION.ids 106 Shout(I:ID*): area-local, distance-gated broadcast;
 	// Heard() is the matching predicate (see broadcastShout).
 	registerAction(registry, "Shout", ({ action, owner, world }) => {
@@ -1462,6 +1465,18 @@ export function registerCoreActions(registry) {
 		if (owner?.type === TYPE.ACTOR && !inParty) {
 			if (!owner.inv) owner.inv = makeInventory();
 			owner.inv.gold += gold; // SetBase(IE_GOLD, +gold) limb
+		}
+		return "done";
+	});
+	// Actions.cpp:4151–4160, last party slot first, one whole stack.
+	registerAction(registry, "TakePartyItem", ({ action, owner, world }) => {
+		const party = world.party ?? [];
+		for (let i = party.length - 1; i >= 0; i--) {
+			const result = moveItemCore(world, party[i], owner, action.str0, {
+				flags: IE_INV_ITEM_UNDROPPABLE,
+				setflag: IE_INV_ITEM_UNSTEALABLE,
+			});
+			if (result !== MIC.NoItem) break;
 		}
 		return "done";
 	});

@@ -384,7 +384,7 @@ test("Shout reaches same-map listeners (not the shouter); AttackedBy/HitBy/Heard
 	);
 });
 
-test("IncrementGlobal accumulates; Continue drains the action queue and ActionListEmpty confirms", () => {
+test("IncrementGlobal accumulates; standalone Continue preserves the action queue", () => {
 	const registry = buildScriptRegistry({
 		triggerIdsText: BATCH_TRIG_IDS,
 		actionIdsText: BATCH_ACT_IDS,
@@ -404,11 +404,15 @@ test("IncrementGlobal accumulates; Continue drains the action queue and ActionLi
 	assert.equal(game.getVariable("killed", "AR0601"), 7);
 
 	const owner = new Scriptable({ type: TYPE.ACTOR });
-	owner.queueActions([ac(63, { int1: 2 }), ac(36)], game); // Wait 2 s, then Continue
+	owner.queueActions(
+		[ac(63, { int0: 2 }), ac(36), ac(109, { str0: "killed", str1: "AR0601", int0: 1 })],
+		game,
+	);
 	for (let i = 0; i < 30; i++) owner.update({ world: game });
 	assert.equal(owner.actionQueue.length, 0);
 	assert.equal(owner.currentAction, null);
 	assert.equal(evaluateTrigger(tr(0x402b & 0x3fff), owner, game), 1);
+	assert.equal(game.getVariable("killed", "AR0601"), 8);
 });
 
 test("Class and Range read the actor's CRE class and map positions", () => {

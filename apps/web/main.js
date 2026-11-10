@@ -82,6 +82,7 @@ import {
 	Scriptable,
 	Searchmap,
 	SLOT_ANY,
+	STAGGER_TICKS,
 	STAT,
 	StatTable,
 	snapToWalkable,
@@ -1003,13 +1004,18 @@ async function startSim() {
 	// stand-in is screen containment with a 128 px margin, so actors a hair
 	// off the edge keep ticking and the party never sees stutter at the
 	// boundary.
+	const offscreenGrace = new WeakMap();
 	map.runModeFor = (a) => {
 		if (a.isPC || g.party.includes(a)) return "run"; // the party always ticks
-		// Scriptable.cpp:377–410 AddAction sets IF_ACTIVE. Wake off-screen
-		// recipients of forced orders under our viewport-based scheduler.
-		if (a.currentAction?.overridden || a.actionQueue.some((entry) => entry.overridden))
+		// Actor.cpp:8373–8382 keeps an actor with work out of hibernation.
+		if (a.currentAction || a.actionQueue.length || a.waitCounter || a.movable?.inMove) {
+			offscreenGrace.set(a, a.ticks + STAGGER_TICKS);
 			return "run";
-		if (g.cutSceneMode && (a.currentAction || a.actionQueue.length)) return "run";
+		}
+		// Approximate ForceScriptCheck (Actor.cpp:8389–8397) with one
+		// stagger after work ends. A finished leg can set the variable
+		// that starts the next one when the actor has left the viewport.
+		if (a.ticks <= (offscreenGrace.get(a) ?? -1)) return "run";
 		const sx = a.pos.x * camera.scale + camera.tx;
 		const sy = a.pos.y * camera.scale + camera.ty;
 		return sx > -128 && sx < view.clientWidth + 128 && sy > -128 && sy < view.clientHeight + 128
@@ -2917,23 +2923,27 @@ function openInspect(actor) {
 setInterval(() => {
 	if (inspectActor && inspect.get().open) inspectSnapshot();
 }, 500);
-// A stationary click on a creature is BG2's "click an enemy to fight":
-// queue ACTION 105 (AttackOneRound) on the PC exactly as a script would —
-// ProcessActions owns the one-action-at-a-time rule and the opcode holds
-// for the round itself (Actions.cpp:5197) — so the victim's script
-// (AttackedBy/See → AttackReevaluate) answers back organically.
+// GameControl.cpp:1803–1807 issues a direct NIDSpecial3 command, which
+// binds to Attack (GameScript.cpp:828). CommandActor replaces the previous
+// order and path (Actor.cpp:3808–3814). Our menu orders the protagonist.
 function orderAttack(target) {
-	if (!sim?.pc || target === sim.pc) return;
+	const pc = sim?.pc;
+	if (!pc || target === pc) return;
+	if (pc.currentAction && (pc.currentAction.interruptible === false || pc.internalFlags & IF_NOINT))
+		return;
+	pc.stop();
+	pc.movable?.stop();
 	mainLogger.message(
 		"UI",
 		"attack order → {} (#{})",
 		target.scriptName || target.name || "?",
 		target.globalId,
 	);
-	sim.pc.queueActions(
+	pc.queueActions(
 		[
 			{
-				id: 105,
+				id: 3,
+				name: "attack",
 				int0: 0,
 				int1: 0,
 				int2: 0,

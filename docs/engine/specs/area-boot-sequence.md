@@ -79,6 +79,13 @@ the engine's actual design, but the mechanism is not a radius partition:
   nearby or the leader resolves to nothing (§5). The engine does not need a
   visibility partition because the scripts' own guards do it.
 
+The web host keeps actors with current or queued actions, movement or
+a wait out of its viewport-based idle partition
+(`Actor.cpp:8373–8382`). After work ends, the actor still ticks for
+one full script stagger. This gives the next BCS response a chance
+to start when the previous response ends off-screen. It approximates
+`ForceScriptCheck` (`Actor.cpp:8389–8397`) for recently busy actors.
+
 **Sim** (`packages/sim/src/map.js::updateScripts` :212–258): same order —
 hasPCs gate (predicate `a.isPC || game.party?.includes(a)`; upstream tests the
 `InParty` flag `Map.cpp:430`, our model marks the same actors),

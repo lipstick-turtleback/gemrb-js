@@ -77,7 +77,7 @@ export class Scriptable {
 		 * called after any script pass that fires (Scriptable.cpp:361), so
 		 * shout events live at most until the listener's next fired pass. */
 		this.triggers = [];
-		/** @type {Array<null | { update(owner: any, ctx: any): {fired?: boolean, done?: boolean} | void }>} */
+		/** @type {Array<null | { update(owner: any, ctx: any, continuing?: boolean): {fired?: boolean, done?: boolean, continuing?: boolean} | void }>} */
 		this.scripts = new Array(MAX_SCRIPTS).fill(null);
 		this.currentAction = null;
 		this.nextAction = null;
@@ -546,13 +546,15 @@ export class Scriptable {
 		}
 
 		let fired = false;
+		let continuing = false;
 		for (let i = 0; i < MAX_SCRIPTS; i++) {
 			const script = this.scripts[i];
 			if (!script) continue;
 			if (this.suppressed(i)) break;
-			const result = script.update(this, ctx) ?? {};
+			const result = script.update(this, ctx, continuing) ?? {};
 			if (result.fired) fired = true;
 			if (result.done) break;
+			continuing = result.continuing ?? continuing;
 		}
 		if (fired) {
 			this.triggerCountdown = TRIGGER_COUNTDOWN; // :265
