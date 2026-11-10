@@ -231,7 +231,7 @@ highest-usage opcodes whose models already exist: `SetGlobalTimer` (213),
 (346/3/1), `AreaCheck` (309), `CombatCounter/GT/LT` (223/1/—), `Exists`
 (141), `GlobalTimerNotExpired` (49), `TimerExpired` (15), `NotStateCheck`
 (3). Deferred with reasons: `HaveSpell` (2393) needs the spellbook;
-`Clicked` the host; `PartyHasItem`/`Detect` inventories;
+`Clicked` the host; `PartyHasItem` inventories (landed round 78, §15);
 `Contains`/`Opened`/`OpenDoor`/`CloseDoor` the container & door-scriptable
 model; `LeaveAreaLUA` the worldmap; `RealSetGlobalTimer` (29) +
 `RealGlobalTimerExpired` (21) the GemRB `RealTime` clock (the sim has only
@@ -701,3 +701,50 @@ transitioning; the demo's `tiana.bcs` passes empty operands → the
 `script-real-timers.test.js` +8 (clock, all three comparisons, the
 dialog-freeze divergence, loader hold-and-release, miss caching, disc
 binding of 268/60/208 + 0x40B5–7).
+
+## 15. Inventory presence triggers (round 78)
+
+- `PartyHasItem` (masked 66, `Triggers.cpp:1217–1229`) queries party
+  inventories. `GetPartySize(true)` counts members without `STATE_DEAD`
+  (`Game.cpp:145–150/510–522`). `GetPC(i, true)` decrements the index even
+  for a dead member (`Game.cpp:222–236`). The scan therefore visits the
+  first _living-count_ physical party slots and skips dead occupants.
+  A dead member before the end of the scan can hide a later living member.
+  The sim also checks `IF_REALLYDIED` because its death path uses that flag.
+- `HasItem` (97, `Triggers.cpp:1045–1081`) accepts actors and containers.
+  Its empty resref selects the `HasItemType` ITM-flag branch, which is
+  deferred. `Contains` (117, `Triggers.cpp:1020–1032`) accepts containers.
+  Both follow the §9 sender default for an absent operand. A failed named
+  lookup returns false. `Inventory::HasItem` compares case-insensitive
+  resrefs and requires every bit in the optional `int0` CREItem flag mask
+  (`Inventory.cpp:298–313`). An empty resref is a wildcard for `Contains`
+  and `PartyHasItem`. The port covers direct items. GemRB also scans bag
+  stores using the bag's resref as the store name (`GSUtils.cpp:370–394`),
+  which is deferred with the store model.
+- BG2's `script.2da` declares seven IDS fields and five object filters
+  (`GameScript.cpp:1687–1695`). `DecodeObject` reads IDS fields first
+  (`ParseBCS.cpp:53–58`). In the demo, a simple `Player1` or `Myself`
+  filter occupies field 7 in either a trigger or an action. In a two-filter
+  chain field 7 is the subject and field 8 the outer filter. The sim keeps
+  compact fields 0/1 for script-text and synthetic callers. The name field
+  is independent of the numeric filters (`ParseBCS.cpp:72–80`). Named
+  objects try a local actor first, then the local door or container
+  (`Matching.cpp:151–160/280–295`). The sim uses a loaded-map actor scan in
+  place of the global PC/NPC registry (`Matching.cpp:370–388`) and keeps
+  case-insensitive names.
+
+The demo census found 309 `PartyHasItem`, 198 `HasItem`, and 125 `Contains`
+occurrences, all with named items and a zero flag mask. Of the `Contains`
+calls, 91 use `Myself`. Container script scheduling remains deferred. Of
+the `HasItem` calls, 34 use the unported `LastSeenBy(Myself)` selector
+(OBJECT.ids 18). `PartyHasItemIdentified` has one user and calls the same
+party scan with `IE_INV_ITEM_IDENTIFIED` (`Triggers.cpp:1232–1243`). Item
+count triggers are also deferred. `NumItemsCore` counts actor or container
+stacks and yields zero on a missing target (`GSUtils.cpp:2551–2569`), while
+`NumItemsParty{,GT,LT}` sums the same living-party scan with bag lookups
+enabled (`Triggers.cpp:890–927`). `Inventory::CountItems` sums charges
+only for entries marked `IE_INV_ITEM_STACKED` (`Inventory.cpp:263–290`).
+
+Tests in `script-inventory.test.js` cover a live transfer, required flags,
+the dead-slot quirk, and the compiled DOOREXIT and AR1512 triggers against
+demo resources. CRE item mounting is documented in [inventory.md](inventory.md).

@@ -65,6 +65,16 @@ export function stackCount(entry) {
 	return entry.usages?.[0] ?? 1;
 }
 
+/** Inventory.cpp:298–313 — compare case-insensitive resrefs and require every CREItem flag bit. */
+export function hasInventoryItem(items, resref = "", flags = 0) {
+	const key = resref.toUpperCase();
+	return (
+		items?.some(
+			(item) => (!key || item.resref.toUpperCase() === key) && (item.flags & flags) === (flags | 0),
+		) ?? false
+	);
+}
+
 /**
  * Inventory::AddItem (Inventory.cpp:130–135): the entry is appended as a
  * new stack; no merge-by-resref happens here (see header deviations).

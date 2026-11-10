@@ -167,3 +167,24 @@ verbs use it. Slot **labels**: BG2's row 9 reads "Shield", rows 15–17
 `slots.js` are overridden asynchronously at boot. Quick slots 15–17/35–38
 render under the paperdoll in ours; BG2 drew them on the main toolbar
 (web-native deviation).
+
+## Creature inventories at area boot
+
+`CREImporter::ReadInventory` reads the saved item indices before the two
+equipped-selector words (`CREImporter.cpp:1088–1117`). Each occupied slot
+loads its own copy of the item record, including when two slots reference
+the same item index. The importer skips `0xffff` and rejects indices
+outside the item table (`:1118–1135`). `QuerySlot(i + 1)` translates each
+saved slot to its runtime slot (`Interface.cpp:2740–2744/2813–2819`). The
+fist slot has no saved record.
+
+`bootArea` builds a flat `actor.inv.items` list for BCS presence checks
+from the occupied CRE slots. It keeps the parsed CRE intact and feeds
+each stack through the container boot's random-treasure resolver, like
+`ReadItem` (`Interface.cpp:3229–3254`). The flat list carries the
+CRE flags and charges. Runtime slot mapping, item expiry and
+`SanitizeItem` are deferred. Upstream sanitization clears saved stack and
+equipment flags, derives stack size and metadata flags from the ITM,
+and identifies items with zero lore requirement
+(`Interface.cpp:3298–3354`). The combat weapon and thieving slot models
+have their own existing paths. See [BCS §15](bcs-interpreter.md#15-inventory-presence-triggers-round-78).

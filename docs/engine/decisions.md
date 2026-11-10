@@ -2741,3 +2741,30 @@ re-pinned to enum values. Browser-probe end-to-end: armor→Armor, sword→row 9
 ("Shield"), potion→Quick Item 15, unequip returns the entry to the pack, and
 the equipped sword never reappears in the grid; e2e grew the gold-header
 assertion (`/💰\s*\d+/`) — still 28/28, no equip assertions existed.
+
+## 2026-11-10 — round 78: BCS inventory presence checks
+
+The demo BCS census found 309 `PartyHasItem`, 198 `HasItem`, and 125
+`Contains` occurrences. These triggers now read the same live party and
+container lists that item transfers mutate. CRE actors gain a flat
+inventory at area boot. It follows the saved slot references and reuses
+random treasure resolution (`CREImporter.cpp:1116–1135`,
+`Interface.cpp:3251–3254`). The flat representation fits presence checks
+and defers runtime slot metadata and ITM flag sanitization.
+
+The two real-disc regressions exposed shared selector bugs. DOOREXIT's
+`HasItem(...,Player1)` encodes its single object filter in field 7, just
+after the seven IDS fields from BG2's `script.2da` (`ParseBCS.cpp:53–58`,
+`GameScript.cpp:1687–1695`). AR1512's `Contains` carries a quoted
+container name on an object that also has numeric fields
+(`Matching.cpp:151–160`). The resolver now handles both forms and uses
+the sender's area to disambiguate named containers.
+
+The party scan preserves the `GetPC(i, true)` dead-slot quirk
+(`Game.cpp:222–236/510–522`). Presence checks cover direct items.
+Bag stores and the empty-resref `HasItemType` branch need additional
+item metadata and store support (`GSUtils.cpp:370–394`,
+`Triggers.cpp:1052–1065`). The spec records the remaining selector and
+container scheduling dependencies. Tests cover a transfer in both
+directions, flag masks, the party scan, BRELM's imported inventory, and
+an AR1512 quest item moved into its target container.

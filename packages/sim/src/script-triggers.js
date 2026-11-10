@@ -13,8 +13,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { getWeaponRange, withinPersonalRangeFeet } from "./combat.js";
-import { IF_REALLYDIED, TRIGGER_WASINDIALOG } from "./constants.js";
-import { STAT } from "./stats.js";
+import { IF_REALLYDIED, TRIGGER_WASINDIALOG, TYPE } from "./constants.js";
+import { hasInventoryItem } from "./inventory.js";
+import { STAT, STATE } from "./stats.js";
 
 /**
  * @param {{ triggersByName: Map<string, fn>, triggersById: Map<number, fn> }} registry
@@ -272,6 +273,38 @@ export function registerCoreTriggers(registry) {
 	// sender in that second case (round 58 correction).
 	const resolveTarget = ({ trigger, owner, world }) =>
 		trigger.object == null ? owner : (world.resolveObject?.(trigger.object, owner) ?? null);
+	// Triggers.cpp:1020–1032/1045–1081: Contains only accepts containers;
+	// HasItem with a named resref accepts actors and containers. The empty
+	// HasItem operand takes the unported HasItemType (ITM flag) branch.
+	// Deviation from HasItemCore (GSUtils.cpp:370–394): no bag stores yet.
+	registerTrigger(registry, "Contains", (ctx) => {
+		const target = resolveTarget(ctx);
+		const { str0, int0 } = ctx.trigger;
+		return target?.type === TYPE.CONTAINER && hasInventoryItem(target.items, str0, int0);
+	});
+	registerTrigger(registry, "HasItem", (ctx) => {
+		const target = resolveTarget(ctx);
+		const { str0, int0 } = ctx.trigger;
+		if (!str0) return false;
+		if (target?.type === TYPE.ACTOR) return hasInventoryItem(target.inv?.items, str0, int0);
+		return target?.type === TYPE.CONTAINER && hasInventoryItem(target.items, str0, int0);
+	});
+	// Triggers.cpp:1217–1229 checks GetPC(i, true) for i < GetPartySize(true).
+	// Game.cpp:222–236/510–522: size counts living members, but GetPC
+	// decrements the index even for a dead member. The scan skips dead slots
+	// and can miss a living member beyond the living-size bound.
+	const living = (actor) =>
+		actor &&
+		!(actor.internalFlags & IF_REALLYDIED) &&
+		!(actor.stats?.getStat(STAT.STATE_ID) & STATE.DEAD);
+	registerTrigger(registry, "PartyHasItem", ({ trigger, world }) => {
+		const party = world.party ?? [];
+		return party
+			.slice(0, party.filter(living).length)
+			.some(
+				(actor) => living(actor) && hasInventoryItem(actor.inv?.items, trigger.str0, trigger.int0),
+			);
+	});
 	for (const [name, cmp] of [
 		["HPEQ", (a, b) => a === b],
 		["HPGT", (a, b) => a > b],

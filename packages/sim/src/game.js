@@ -228,17 +228,20 @@ export class Game extends Scriptable {
 		const fields = typeof ref === "object" && Array.isArray(ref.fields) ? ref.fields : null;
 		// ParseText.cpp ParseObject case '"': a quoted "ScriptableName"
 		// stored on the object, matched case-insensitively at runtime.
-		if (typeof ref === "object" && !fields && typeof ref.name === "string" && ref.name) {
-			return this.findScriptableByName(ref.name.toUpperCase());
+		// Matching.cpp:151–160: the name lookup also applies to compiled
+		// selectors, whose parser always attaches numeric fields.
+		if (typeof ref === "object" && typeof ref.name === "string" && ref.name) {
+			const area = owner?.map ?? (owner && this.maps.find((map) => map.script === owner));
+			return this.findScriptableByName(ref.name, area);
 		}
-		// EE-compiled scripts (this disc) use two selector layouts in one
-		// format: trigger selectors keep the classic GemRB placement
-		// (id=fields[0], subject=fields[1]), while action selectors put the
-		// subject at fields[7] and the object id at fields[8] — verified on
-		// AR0601, where MEPAIR01's Attack(NearestEnemyOf(Myself)) compiles to
-		// f7=1 (Myself), f8=12 (NEARESTENEMYOF from the disc OBJECT.ids).
-		const eeLayout = fields !== null && fields.length > 8 && fields[0] === 0 && fields[8] !== 0;
-		const id = fields ? (eeLayout ? fields[8] : fields[0]) : ref;
+		// ParseBCS.cpp:53–58 reads IDS fields before the filter chain. BG2's
+		// script.2da sets seven IDS fields, so a simple compiled selector is at
+		// index 7 (e.g. DOOREXIT's HasItem(...,Player1)); index 8 holds the
+		// outer selector for a two-filter chain. Keep the sim's legacy compact
+		// selectors at indices 0/1 for script-text and synthetic callers.
+		const compiledLayout = fields !== null && fields.length > 8 && fields[0] === 0;
+		const outer = compiledLayout ? fields[8] : 0;
+		const id = fields ? outer || (compiledLayout ? fields[7] : fields[0]) : ref;
 		if (id === -1) return owner; // SPECIAL_SELF
 		if (Number.isInteger(id) && id >= GAMEID_MIN) {
 			// GetAllObjects (Matching.cpp:348–391 first leg) spans every
@@ -257,9 +260,9 @@ export class Game extends Scriptable {
 		// compiled scripts (e.g. LeaderOf() == LeaderOf(Myself)).
 		const subjectOf = () => {
 			if (!fields) return owner;
-			const subj = eeLayout ? fields[7] : fields[1];
+			const subj = outer ? fields[7] : compiledLayout ? 0 : fields[1];
 			if (!subj) return owner;
-			return this.resolveObject({ fields: eeLayout ? [subj] : fields.slice(1) }, owner);
+			return this.resolveObject({ fields: outer ? [subj] : fields.slice(1) }, owner);
 		};
 		const nearest = (subject, rank, hostileOnly) => {
 			if (!subject) return null;
@@ -535,13 +538,18 @@ export class Game extends Scriptable {
 	 * the established host convenience the actor path has always used
 	 * (decisions.md 2026-11-09 round 69).
 	 */
-	findScriptableByName(name) {
+	findScriptableByName(name, area = null) {
 		const key = String(name).toUpperCase();
-		for (const map of this.maps) {
+		// Matching.cpp:151–160/370–388: local actor first, then local door
+		// or container. Our loaded actor scan substitutes for FindPC/FindNPC.
+		const localActor = area?.actors.find((a) => a.scriptName.toUpperCase() === key);
+		if (localActor) return localActor;
+		const areas = area ? [area] : this.maps;
+		for (const map of areas) {
 			const door = (map.doors ?? []).find((d) => (d.scriptName ?? "").toUpperCase() === key);
 			if (door) return door;
 		}
-		for (const map of this.maps) {
+		for (const map of areas) {
 			const cont = (map.containers ?? []).find((c) => (c.scriptName ?? "").toUpperCase() === key);
 			if (cont) return cont;
 		}

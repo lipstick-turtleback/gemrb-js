@@ -39,6 +39,7 @@ export {
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
 export {
+	CRE_ITEM_SLOTS,
 	Cre,
 	decodeCreEffect,
 	parseCre,

@@ -11,6 +11,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
+	CRE_ITEM_SLOTS,
 	findWeaponExtHeader,
 	LOG_LEVEL,
 	mainLogger,
@@ -27,6 +28,7 @@ import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
 import { ensureDmgInfo } from "./dmginfo.js";
 import { Door } from "./doors.js";
+import { addItem, makeInventory, makeStack } from "./inventory.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { createProjectileServer } from "./projectiles.js";
@@ -244,6 +246,24 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 			// effective combat stats stay on plain fields until the combat
 			// port moves them; until then this is the complete parsed record.
 			actor.cre = cre;
+			// ReadInventory loads one item per occupied saved slot (CREImporter.cpp:1116–1135).
+			// ReadItem resolves random treasure (Interface.cpp:3251–3254). The flat
+			// inventory keeps presence but omits runtime slot remapping and sanitization.
+			actor.inv = makeInventory();
+			for (const index of cre.itemSlots.slice(0, CRE_ITEM_SLOTS)) {
+				if (index === 0xffff) continue; // CREImporter.cpp:1120 empty slot
+				const item = cre.items[index];
+				if (!isRealResRef(item?.resRef)) continue;
+				const stack = await rt.resolve(
+					makeStack({
+						resref: item.resRef,
+						expired: item.expiredDays,
+						usages: [item.charge1, item.charge2, item.charge3],
+						flags: item.flags,
+					}),
+				);
+				if (stack) addItem(actor.inv, stack);
+			}
 			actor.classId = cre.class; // Class(O,I) reads this
 			// HPEQ/HPGT/HPLT and later combat read the HP stats; core keeps
 			// current HP signed, exactly like GemRB's CREImporter.
