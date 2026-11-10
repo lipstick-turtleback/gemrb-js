@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { TYPE } from "./constants.js";
+import { PATH_MAP_FLAGS } from "@grb/core";
+import {
+	TRIGGER_CLOSED,
+	TRIGGER_HARMLESS_CLOSED,
+	TRIGGER_HARMLESS_OPENED,
+	TRIGGER_OPENED,
+	TYPE,
+} from "./constants.js";
 /**
  * Doors mounted from ARE V1 door records (0xC8 stride, AREImporter::GetDoor
  * plugins/AREImporter/AREImporter.cpp:802–993). The law:
@@ -15,25 +22,48 @@ import { TYPE } from "./constants.js";
  *   Matching.cpp:280–302; our resolveObject matches case-insensitively as a
  *   host convenience, same extension the actor path already makes.)
  * - Pos = center of the door's current state-polygon BBox, recomputed in
- *   UpdateDoor (Door.cpp:70–74: outline->BBox.x + w/2, y + h/2, SetPos).
- *   DEVIATION: the state polygon comes from the WED DoorTrigger
- *   (TileMapMgr::GetDoorIndices), unported; the ARE closedBBox center is the
- *   faithful stand-in for a door that starts CLOSED (our model never opens
- *   one — see "Deferred" below).
+ *   UpdateDoor (Door.cpp:70–74: outline->BBox.x + w/2, y + h/2, SetPos); the
+ *   polygon is the ARE open/closed trigger polygon (see Deferred).
  * - Flags: Door.h bits below; AREImporter ORs DOOR_TRANSPARENT for outdoor
  *   areas (AREImporter.cpp:846).
  * - lockDifficulty = ARE u32 at record+140 (AREImporter.cpp:990).
+ * - Open/close state machine ported (round 70): SetDoorOpen → ToggleTiles →
+ *   UpdateDoor (Door.cpp:231–272, 103–124, 65–101) with ImpedeBlocks search
+ *   map repainting (Door.cpp:57–63), InfoPoint INFO_DOOR sync (Door.cpp:91–98,
+ *   Scriptable.h:59), triggers (opened 0x52 / closed 0x53 / harmless-opened
+ *   0x9d / harmless-closed 0x9e, Scriptable.h), the BG2 auto-unlock-on-open
+ *   limb (Door.cpp:257), the load-time paint AREImporter.cpp:424–428 calls
+ *   (which is why the Ticks > 0 guard exists — Door.cpp:256 "we shouldn't
+ *   touch it on load"), Door::TryUnlock with DOOR_KEY key consumption
+ *   (Door.cpp:274–281 → Highlightable.cpp:81–132), Door::TryPickLock
+ *   (Door.cpp:310–315), Visible (Door.cpp:299–302) and the door->Update()
+ *   tick (Scriptable.cpp:161–163 via Map.cpp:575).
  *
- * Deferred (this round ports only the lock-bash limb): SetDoorOpen/ToggleTiles
- * (Door.cpp:188–229), the UpdateDoor/DoorTrigger state machine, WED door tile
- * indices (baseClosed), LinkedInfo/InfoPoint pairing (Door.cpp:128–142), the
- * trap limb, open/close sounds (SetSound), and the door->Update() script tick
- * (Map.cpp:575) — the ARE script resRef is kept verbatim for a later round.
- * Door::Update is overridden empty so the map tick (map.js) never runs a door
- * script until that tick is ported.
+ * Deferred (still): the WED door tile overlay indices (ToggleTiles state→
+ * tileIndex loop, Door.cpp:118–120 — presentation, unported WED overlay
+ * store) and the WED wall-stencil groups; the STATE-POLYGON UpdateDoor and
+ * HitTest use is faithful without them — DoorTrigger::StatePolygon returns
+ * the ARE open/closed trigger polygons (Door.cpp:47–50, fed at
+ * AREImporter.cpp:931), the WED groups only disable wall stencils
+ * (DoorTrigger::SetState Door.cpp:27–40, a presentation concern).
+ * BlockedOpen/JumpActors actor push + IE_DONOTJUMP
+ * (Door.cpp:201–229 — the sim has no actor-push subsystem, so the playsound
+ * blocking gate can never block and the limb is skipped); open/close sounds
+ * surface as `{kind:"sound"}` events for the host (no audio subsystem in
+ * sim); SetDoorLocked's sounds likewise; DOOR_HIDDEN (Door.h:31) is
+ * iwd2-only, never set by our ARE boot.
  */
 import { dbg } from "./log.js";
 import { Scriptable } from "./scriptable.js";
+
+const { DOOR_OPAQUE, DOOR_IMPASSABLE } = PATH_MAP_FLAGS;
+/** TileProps.h:27 — PathMapFlags::IMPASSABLE = 0: the ImpedeBlocks "clear"
+ * value (Door.cpp:60-61 paint(p, tmp | 0) after `& NOTDOOR` removes only the
+ * door bits, so passing IMPASSABLE clears the door stamp and keeps terrain). */
+const IMPASSABLE = 0;
+
+/** INFO_DOOR (Scriptable.h:59): info trigger blocked by a closed door. */
+export const INFO_DOOR = 2048;
 
 /** Door.h flag bits. */
 export const DOOR_OPEN = 1;
@@ -48,6 +78,7 @@ export const DOOR_FOUND = 256;
 export const DOOR_TRANSPARENT = 512; // AREImporter.cpp:846 (outdoor areas)
 export const DOOR_KEY = 1024;
 export const DOOR_SLIDE = 2048;
+export const DOOR_HIDDEN = 8192; // Door.h:31 (iwd2-only, never set here)
 
 /**
  * A placed door. Bash law lives in thieving.js (tryBashDoor), mirroring the
@@ -80,6 +111,13 @@ export class Door extends Scriptable {
 		this.dialog = block.dialog ?? "";
 		/** ARE door script resRef; the Map.cpp:575 tick is unported. */
 		this.script = block.script ?? "";
+		/** ARE InfoPoint NAME (24 B, AREImporter.cpp:874–877) whose INFO_DOOR
+		 * bit the door toggles while open/closed (Door.cpp:91–98;
+		 * TileMap::GetInfoPoint TileMap.cpp:307–315 matches case-sensitively
+		 * on the script name). GemRB stores it MakeVariable-normalized
+		 * (AREImporter.cpp:988), so we normalize the same way: whitespace
+		 * dropped, case kept, 32-byte cap (ie_types.h:198). */
+		this.linkedInfo = (block.linkedInfo ?? "").replace(/\s/g, "").slice(0, 32);
 		this.openedBBox = block.openedBBox ?? null;
 		this.closedBBox = block.closedBBox ?? null;
 		/** World-coordinate outlines (AREImporter ReadRegion asPoints). */
@@ -93,11 +131,14 @@ export class Door extends Scriptable {
 			{ x: 0, y: 0 },
 			{ x: 0, y: 0 },
 		];
-		// Pos = state-polygon BBox center (Door.cpp:70–74); we start CLOSED,
-		// so the ARE closedBBox center stands in for the WED StatePolygon
-		// (deviation documented in the header).
+		// Pos = closed-state BBox center — the same position UpdateDoor
+		// computes for a closed door from the ARE trigger polygon's BBox
+		// (Door.cpp:70–74; AREImporter hands the record bbox to the polygon,
+		// AREImporter.cpp:928–931), integer w/2 (ieWord division). ARE load
+		// then paints every door closed via SetDoorOpen (AREImporter.cpp:
+		// 424–428, area-boot); this is just the pre-boot value.
 		const bb = this.closedBBox;
-		this.pos = { x: bb ? bb.x + bb.w / 2 : 0, y: bb ? bb.y + bb.h / 2 : 0 };
+		this.pos = { x: bb ? bb.x + ((bb.w / 2) | 0) : 0, y: bb ? bb.y + ((bb.h / 2) | 0) : 0 };
 	}
 
 	/** Door.h: bool IsLocked() { return (Flags & DOOR_LOCKED); } */
@@ -136,9 +177,146 @@ export class Door extends Scriptable {
 		return db < da ? { pos: b, distance: db } : { pos: a, distance: da };
 	}
 
+	/** Door.h: bool IsOpen() { return (Flags & DOOR_OPEN); } — the BG2 path
+	 * of Door::IsOpen (Door.cpp:163–170): REVERSE_DOOR is off, so the plain
+	 * flag is the state. */
+	isDoorOpen() {
+		return (this.flags & DOOR_OPEN) !== 0;
+	}
+
 	/**
-	 * The map tick calls update() on doors (map.js), but the upstream
-	 * door->Update() script tick (Map.cpp:575) is unported — see header.
+	 * Door::SetDoorOpen (Door.cpp:231–272) → ToggleTiles (:103–124) →
+	 * UpdateDoor (:65–101). addTrigger defaults TRUE (Door.h:98) — even the
+	 * ARE load call (AREImporter.cpp:424–428) queues the harmless-opened/
+	 * -closed trigger; only the BCS OpenDoor action suppresses it.
+	 * Deviations (header): the playsound actor-push limb BlockedOpen +
+	 * JumpActors (:233–242) is skipped; Ticks > 0 guards the auto-unlock
+	 * (:255–257, "we shouldn't touch it on load"). Returns { events }.
 	 */
-	update() {}
+	setDoorOpen(open, { playsound = false, openerId = 0, addTrigger = true, map = null } = {}) {
+		const events = [];
+		// :233–242: on playsound, BlockedOpen may bounce actors out of the
+		// doorway (JumpActors). No actor-push model — limb skipped.
+		if (open) {
+			if (addTrigger) {
+				this.addTrigger(this.trapped ? TRIGGER_OPENED : TRIGGER_HARMLESS_OPENED, openerId); // :241
+			}
+			// :243–258: auto-unlock sits inside the Open branch but OUTSIDE
+			// the addTrigger guard — OpenDoor's addTrigger=false still
+			// unlocks a timed lock once Ticks > 0.
+			if (this.ticks > 0) this.setDoorLocked(false);
+		} else if (addTrigger) {
+			this.addTrigger(this.trapped ? TRIGGER_CLOSED : TRIGGER_HARMLESS_CLOSED, openerId); // :260–266
+		}
+		this.toggleTiles(open, playsound, events);
+		this.updateDoor(map);
+		events.push({ kind: "ui", action: "reset-target-mode" }); // core->SetEventFlag(EF_TARGETMODE) :271
+		return { events };
+	}
+
+	/**
+	 * Door::ToggleTiles (Door.cpp:103–124) without the WED overlay index
+	 * loop (:118–120, unported). The sound leg (:109–116) becomes an event;
+	 * :123 rewrites the flag — BG2 REVERSE_DOOR off ⇒ flag == requested
+	 * state.
+	 */
+	toggleTiles(open, playsound, events) {
+		if (playsound) {
+			const resRef = open ? this.openSound : this.closeSound;
+			if (resRef) events.push({ kind: "sound", resRef, pos: this.toOpen[0] });
+		}
+		this.flags = (this.flags & ~DOOR_OPEN) | (open ? DOOR_OPEN : 0); // Door.cpp:123
+	}
+
+	/**
+	 * Door::UpdateDoor (Door.cpp:65–101). DoorTrigger::StatePolygon(state)
+	 * is the ARE trigger polygon of the current state (Door.cpp:47–50),
+	 * whose BBox is the record's opened/closedBBox (fed at
+	 * AREImporter.cpp:928–931): pos = bbox center when an outline exists
+	 * (:70–75). ImpedeBlocks law (:76–90): the cells of the OTHER state get
+	 * painted value = IMPASSABLE (0 — TileProps.h:27, clears only the door
+	 * bits, NOTDOOR mask), the cells of THIS state get pmdflags =
+	 * DOOR_IMPASSABLE for TRANSPARENT doors else OPAQUE|IMPASSABLE. A
+	 * linked InfoPoint gets INFO_DOOR while closed, cleared while open
+	 * (:91–98; lookup = case-sensitive script-name match,
+	 * TileMap::GetInfoPoint TileMap.cpp:307–316).
+	 */
+	updateDoor(map) {
+		const open = this.isDoorOpen();
+		const outline = open ? this.openPolygon : this.closedPolygon;
+		const bb = open ? this.openedBBox : this.closedBBox;
+		if (outline?.length && bb) {
+			this.pos = { x: bb.x + ((bb.w / 2) | 0), y: bb.y + ((bb.h / 2) | 0) };
+		}
+		const pmdflags =
+			this.flags & DOOR_TRANSPARENT ? DOOR_IMPASSABLE : DOOR_OPAQUE | DOOR_IMPASSABLE; // :76–83
+		const sm = map?.searchmap ?? null;
+		// :84–90: closed cells first get cleared, open cells painted —
+		// an open door paints its openImpeded set, closed the closedImpeded.
+		const clearCells = open ? this.closedImpeded : this.openImpeded;
+		const paintCells = open ? this.openImpeded : this.closedImpeded;
+		for (const c of clearCells) sm?.paintDoor(c.x, c.y, IMPASSABLE);
+		for (const c of paintCells) sm?.paintDoor(c.x, c.y, pmdflags);
+		if (this.linkedInfo) {
+			// Both sides are script names (ieVariable) upstream: the door's
+			// LinkedInfo and the InfoPoint's script name are MakeVariable'd
+			// (AREImporter.cpp:988; Scriptable::SetScriptName,
+			// Scriptable.cpp:86), and GetInfoPoint compares them exactly
+			// (TileMap.cpp:307–316). Our ARE records hold the raw 32/24 B
+			// fields, so normalize the InfoPoint side at lookup.
+			const key = this.linkedInfo;
+			const ip = map?.infoPoints?.find(
+				(p) => (p.name ?? "").replace(/\s/g, "").slice(0, 32) === key,
+			);
+			if (ip) {
+				if (open) ip.flags &= ~INFO_DOOR;
+				else ip.flags |= INFO_DOOR;
+			}
+		}
+	}
+
+	/**
+	 * Door::TryUnlock (Door.cpp:274–281) over Highlightable::TryUnlock
+	 * (Highlightable.cpp:81–131): unlocked → true (:276); empty keyResRef →
+	 * false (:82). A party member searches the whole party (:84–90),
+	 * everyone else only their own inventory; DOOR_KEY doors CONSUME the
+	 * key (:279 removeKey = Flags & DOOR_KEY, BG2 REVERSE_DOOR off).
+	 * Deviations: the SLOT_BAG store pass (:104–127) is unmodeled (no bag
+	 * inventories); the removeItem result check (:110–131) collapses to a
+	 * splice of the first matching item.
+	 */
+	tryUnlock(actor, party = []) {
+		if (!this.isLocked()) return true; // Door.cpp:276
+		const key = (this.keyResRef ?? "").toLowerCase();
+		if (!key) return false; // Highlightable.cpp:82
+		const removeKey = (this.flags & DOOR_KEY) !== 0; // Door.cpp:279
+		const holders = actor?.party ? actor.party : [actor, ...party]; // :84
+		for (const h of holders) {
+			if (!h?.items) continue;
+			const idx = h.items.findIndex((it) => (it?.resRef ?? "").toLowerCase() === key); // HasItemCore :90–95
+			if (idx < 0) continue;
+			if (removeKey) h.items.splice(idx, 1); // :104 RemoveItem
+			dbg("Door", "{} unlocked by key {}{} ", this.scriptName, key, removeKey ? " (consumed)" : "");
+			return true;
+		}
+		return false;
+	}
+
+	/** Door::Visible (Door.cpp:298–302): a secret door is invisible until
+	 * found; DOOR_HIDDEN (iwd2) is never set by our ARE boot but the rule
+	 * is ported. Presentation only — no consumer until the door UI round. */
+	visible() {
+		return (
+			(!(this.flags & DOOR_SECRET) || (this.flags & DOOR_FOUND) !== 0) &&
+			!(this.flags & DOOR_HIDDEN)
+		);
+	}
+
+	/**
+	 * Door tick — Scriptable::Update (Scriptable.cpp:155–163): Ticks++ (the
+	 * auto-unlock timer, Door.cpp:255) then the script pass. Map::UpdateScripts
+	 * runs doors unconditionally each tick (Map.cpp:574–576). Door scripts
+	 * are not slotted yet (ARE script resRef kept), so the script leg is a
+	 * no-op; the inherited update() from Scriptable does both.
+	 */
 }

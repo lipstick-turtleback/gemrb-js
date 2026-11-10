@@ -184,16 +184,22 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 		// name them (Matching.cpp GetAllObjects, round 69).
 		map.containers.push(new GroundContainer({ block, items, globalId: game.nextGlobalId() }));
 	}
-	// ARE doors become sim Doors (TileMap::AddDoor TileMap.cpp:54–65) and
-	// their closed-poly searchmap cells get stamped IMPASSABLE — the closed
-	// outline blocks movement (Door.cpp:296–304 SetDoorOpen's inverse; the
-	// open law itself is unported, so doors stay permanently closed and the
-	// stamp is permanent for the area's lifetime, decisions.md round 69).
+	// ARE doors become sim Doors (TileMap::AddDoor TileMap.cpp:54–65). At the
+	// end of the area load AREImporter opens/closes every door once:
+	// SetTiles + SetDoorOpen(oldOpen, false, 0) (AREImporter.cpp:423–428),
+	// which PAINTS the state's impeded cells through the ImpedeBlocks law
+	// (Door.cpp:57–63) and — because addTrigger defaults TRUE (Door.h:98) —
+	// queues the harmlessclosed (closed, or plain closed when trapped)
+	// trigger on the door (Door.cpp:260–266), faithfully including the
+	// boot-time trigger queue. Ticks == 0, so the auto-unlock of an OPEN door
+	// cannot fire at load (Door.cpp:255–257 "we shouldn't touch it on load").
+	// The EF_TARGETMODE reset the call queues is a UI refresh; the boot
+	// surface has no host yet, so the returned event is not dispatched.
 	let doorCount = 0;
 	for (const block of entities.doors ?? []) {
 		const door = new Door(block, { globalId: game.nextGlobalId() });
 		map.doors.push(door);
-		for (const c of door.closedImpeded) map.searchmap?.setDoorBlocked(c.x, c.y, true);
+		door.setDoorOpen(false, { playsound: false, openerId: 0, addTrigger: true, map });
 		doorCount++;
 	}
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);

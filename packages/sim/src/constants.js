@@ -105,6 +105,8 @@ export const TRIGGER_UNLOCKED = 0x57; // Scriptable.h:159
 export const TRIGGER_PICKPOCKET_FAILED = 0x5d; // Scriptable.h:162 trigger_pickpocketfailed
 export const TRIGGER_DISARM_FAILED = 0x5f; // Scriptable.h:164 trigger_disarmfailed
 export const TRIGGER_PICKLOCK_FAILED = 0x60; // Scriptable.h:165 trigger_picklockfailed
+export const TRIGGER_HARMLESS_OPENED = 0x9d; // Scriptable.h:173 trigger_harmlessopened
+export const TRIGGER_HARMLESS_CLOSED = 0x9e; // Scriptable.h:174 trigger_harmlessclosed
 export const TRIGGER_TRAP_TRIGGERED = 0x87; // Scriptable.h:167 (bg2)
 
 // XP bonus rows of XPBONUS.2DA, positional (Scriptable.h:98–101).

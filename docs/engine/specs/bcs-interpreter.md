@@ -573,3 +573,20 @@ is a **no-op** here — the open/close/reset timer law is unported; the ARE
 queue on the door itself (`addTrigger`) for that future script.
 
 Tests: `doors.test.js` (fixture + synthetic + AR0700 census).
+
+**Round 70 extension — OpenDoor / CloseDoor**: `OpenDoor`
+(`Actions.cpp:2572–2592`, id 839 `GameScript.cpp:839`) resolves the object;
+a **null door returns with NO release** (`:2576–2578` — quirk kept, the
+action just never completes), an actor sender that `!TryUnlock` likewise
+refuses to release (`:2583–2589`), then
+`SetDoorOpen(true, false, Sender->GetGlobalID(), false)` — the only caller
+with **`addTrigger = false`** (no `trigger_opened`/`trigger_harmlessopened`
+on BCS open; the door's auto-unlock limb still runs, `Door.cpp:255–257`).
+`CloseDoor` (`:2594–2611`, id 575) shares the null/unlock quirks but calls
+`SetDoorOpen(false, false, 0)` with `addTrigger` default-true ⇒ BCS close
+**does** queue `trigger_harmlessclosed` (0x9e) / `trigger_closed` (0x53).
+Both release after a successful call. Full state machine (SetDoorOpen legs,
+UpdateDoor paint + InfoPoint `INFO_DOOR`, ToggleTiles, TryUnlock party scan
+
+- `DOOR_KEY` consumption, `tryPickDoorLock`, load-time paint):
+  `specs/doors.md`.

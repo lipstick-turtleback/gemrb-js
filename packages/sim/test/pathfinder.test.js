@@ -202,13 +202,19 @@ test("A*: stamped actors block unless allowActors (approach mode)", () => {
 	assert.ok(free, "unstamp restores the corridor");
 });
 
-test("A*: closed door blocks, opening it restores the path (doorBits repainting)", () => {
+test("A*: closed door blocks, opening it restores the path (Door.cpp:57–63 repainting)", () => {
 	const m = openMap(10, 1);
 	const start = { x: 8, y: 6 };
 	const dest = { x: 9 * 16 + 8, y: 6 };
-	m.setDoorBlocked(5, 0, true); // GemRB Door::SetBlocked → repaint door cells IMPASSABLE
+	// ImpedeBlocks (Door.cpp:57–63): a closed door paints its state's impeded
+	// cells with pmdflags = DOOR_OPAQUE|DOOR_IMPASSABLE (Door.cpp:77–79);
+	// DOOR_IMPASSABLE makes A* skip the cell (PathFinder.cpp:753, mirrored at
+	// pathfinder.js:98).
+	m.paintDoor(5, 0, PATH_MAP_FLAGS.DOOR_OPAQUE | PATH_MAP_FLAGS.DOOR_IMPASSABLE);
 	assert.equal(findPath(m, start, dest, { circleSize: 1 }), null, "closed door seals the corridor");
-	m.setDoorBlocked(5, 0, false); // SetOpen clears DOOR_IMPASSABLE from base+current
+	// Opening clears the cell to IMPASSABLE = 0 (Door.cpp:80–83) — the & NOTDOOR
+	// law (TileProps.h:42) clears only the two door bits, terrain stays.
+	m.paintDoor(5, 0, 0);
 	assert.ok(findPath(m, start, dest, { circleSize: 1 }), "open door lets the corridor through");
 });
 

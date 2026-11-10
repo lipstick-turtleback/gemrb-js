@@ -476,6 +476,27 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 70): **door open/close state machine** — `Door.setDoorOpen`
+runs the whole `Door::SetDoorOpen` leg order (`Door.cpp:231–272`):
+**trigger-first** (`0x52/0x53` trapped, `0x9d/0x9e` harmless, opener global
+id as param), **auto-unlock on open when `Ticks > 0`** even with
+`addTrigger = false` (`:255–257`), `ToggleTiles` (`DOOR_OPEN` flip +
+`toOpen[0]` sound event), `UpdateDoor` (`Door.cpp:65–101`: integer-half bbox
+center, `pmdflags` 32/48, **opposite cells cleared / current painted** through
+the new `searchmap.paintDoor` — `setDoorBlocked` deleted; linked-InfoPoint
+`INFO_DOOR` 2048 flip), `EF_TARGETMODE` host seam; ARE boot calls
+`setDoorOpen(false, {addTrigger: true})` (`AREImporter.cpp:424–428`) so every
+booted door self-queues `0x9e` and `Door0708` **stays locked** (`Ticks 0`);
+`Door::TryUnlock` (party scan + `DOOR_KEY` 1024 consumption,
+`Door.cpp:274–281`), `Door::TryPickLock` → `thieving.js tryPickDoorLock`
+(fixed a latent `0xffffffff` custom-strref guard bug), BCS **OpenDoor**
+(`Actions.cpp:2572–2592`, `addTrigger = false`, null/unlock = no release) and
+**CloseDoor** (`:2594–2611`, openerID 0, trigger-on), door record
+`linkedInfo` now decoded/encoded, and `Door` ticks (inherits
+`Scriptable::update`). `Door::Trigger` timers, WED tiles and door scripts
+still unported. Full entry: `decisions.md` 2026-11-10 round 70; laws
+`specs/doors.md`, `specs/bcs-interpreter.md` §13, `specs/are-entities.md` §3.10.
+
 Landed (round 69): **doors — ARE record, Door model, TryBashLock, BashDoor,
 AttackCore lock-mount** — the V1 door record decodes in full (stride `0xC8`,
 `AREImporter.cpp:802–993`): shared-pool open/closed polygons, impeded **cell**

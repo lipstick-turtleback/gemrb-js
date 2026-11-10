@@ -281,7 +281,7 @@ export function serializeAre(input) {
 			.i16(d.toOpen?.[1]?.x ?? 0)
 			.i16(d.toOpen?.[1]?.y ?? 0);
 		w.u32(d.openFailureText ?? 0);
-		w.pad(24); // linkedInfo (automap 24 B variant)
+		fixed(w, d.linkedInfo ?? "", 24); // linkedInfo (automap 24 B variant)
 		w.u32(d.nameStrRef ?? 0);
 		w.resRef(d.dialog ?? "");
 		w.pad(8); // AUTOMAP_INI tail seek

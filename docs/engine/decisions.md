@@ -2176,3 +2176,95 @@ family", "`TryBashLock`") landed as a minimal vertical slice: ARE door decode �
   registry + synthetic world, AttackCore limb, GRB_TEST_DATA AR0700 census).
   Specs: `specs/bcs-interpreter.md` §13; `specs/are-entities.md` (door record),
   `specs/containers.md` (shared TryBashLock law).
+
+## 2026-11-10 — round 70: door open/close state machine — SetDoorOpen, UpdateDoor paint, InfoPoint links, TryUnlock/TryPickLock, OpenDoor/CloseDoor
+
+The round-69 backlog item landed: doors now **open and close** for real,
+with the searchmap repaint, the InfoPoint link, auto-unlock, key unlocking,
+picklock and the two BCS actions. `Door.update()` is no longer a no-op —
+`Door` inherits `Scriptable::update`, so the map tick advances `Ticks` exactly
+like upstream (`Map.cpp:574–576` ticks doors; the open→auto-close
+`Door::Trigger` timer remains backlog, so a door stays in whatever state it
+was set to).
+
+Laws ported verbatim (full text now in `specs/doors.md`):
+
+- **`Door::SetDoorOpen(Open, playsound, openerID, addTrigger = true)`**
+  (`Door.cpp:231–272`, `Door.h:98`) — trigger leg **first** (trapped pair
+  `trigger_opened 0x52`/`trigger_closed 0x53`, `Scriptable.h:154–155`;
+  harmless pair `0x9d`/`0x9e`, `:173–174`; `param1` = opener global ID),
+  then the **auto-unlock-on-open** limb `if (!REVERSE_DOOR && !RULES_3ED &&
+  Ticks > 0) SetDoorLocked(false)` (`:255–257`) — inside the open branch but
+  **outside** the `addTrigger` guard, so `OpenDoor`'s `addTrigger=false`
+  still unlocks; then `ToggleTiles` → `UpdateDoor` →
+  `SetEventFlag(EF_TARGETMODE)` (`:271`, surfaced as
+  `{kind:"ui", action:"reset-target-mode"}` → `world.onResetTargetMode?.()`).
+- **`Door::UpdateDoor`** (`Door.cpp:65–101`) — `Pos` = current-state polygon
+  outline bbox center with **integer halves** (ieWord `(w/2)|0`, `:70–75`);
+  `pmdflags = TRANSPARENT ? DOOR_IMPASSABLE(32) : DOOR_OPAQUE|DOOR_IMPASSABLE(48)`
+  (`:76–79`, `TileProps.h:34–35`); **clears the opposite state's impede
+  cells to 0 and paints the current state's** (`:80–90`); then the
+  `LinkedInfo` InfoPoint gets `INFO_DOOR` (2048, `Scriptable.h:59`) set while
+  closed, cleared while open (`:91–98`, exact script-name match via
+  `TileMap::GetInfoPoint`, `TileMap.cpp:307–316`).
+- **Searchmap paint law** — upstream `ImpedeBlocks` (`Door.cpp:57–63`) is
+  `Query & NOTDOOR | value`; our split keeps `searchmap.base[]` = terrain ∪
+  door bits and `current[] = base | actor stamps`, so the new
+  `searchmap.paintDoor(cx, cy, value)` masks `0x30` out of `base` and ORs the
+  value in — terrain and actor stamps survive, `setDoorBlocked` (the
+  round-69 stand-in) is **deleted**. `DOOR_IMPASSABLE` blocks A* (
+  `PathFinder.cpp:245/753/786/844`, fixup `:846` ⇒ `DOOR_OPAQUE → SIDEWALL`
+  blocks LOS) — re-pinned in `pathfinder.test.js` with the new paint path.
+- **`Door::ToggleTiles`** (`Door.cpp:103–124`) — flips `DOOR_OPEN` (`:123`),
+  plays sound **from `toOpen[0]`** only with `playsound` and a non-empty ResRef
+  (`:109–116`). WED tile overlay/stencils (`:118–120`) stay deferred.
+- **Load-time paint** — `AREImporter.cpp:415/424–428`: ARE import runs
+  `SetDoorOpen(oldOpen, false, 0)` with `addTrigger` **true**, and `Ticks == 0`
+  skips the auto-unlock ⇒ locked ARE doors stay locked at boot, and every
+  booted door self-queues harmlessclosed/closed. Pinned on AR0700: 8 doors
+  boot closed, each with exactly one `{id:0x9e, param1:0}`, `Door0708`
+  `isLocked()`, and the `Tran070N` linked InfoPoints carry `INFO_DOOR` — the
+  `linkedInfo` names match the InfoPoint names exactly on the disc.
+- **`Door::TryUnlock`** (`Door.cpp:274–281`): unlocked ⇒ true; else
+  `Highlightable::TryUnlock` scans actor **and party** (`Actor::InParty`,
+  `:84–90`) for the `keyResRef` (case-insensitive `HasItemCore`); on success
+  `DOOR_KEY` (1024) **consumes the key** (`Door.cpp:279`). `Door::TryPickLock`
+  (`Door.cpp:310–315`) is `tryPickLock` with `notPickableStr =
+  HCStrings::DoorNotPickable` — ported as `thieving.js tryPickDoorLock`.
+- **BCS `OpenDoor`/`CloseDoor`** (`Actions.cpp:2572–2592`/`:2594–2611`) —
+  null door and `!TryUnlock` both return **without releasing** the action
+  (quirk kept); `OpenDoor` is the only `addTrigger = false` caller and passes
+  `openerID = Sender->GetGlobalID()`; `CloseDoor` passes `openerID = 0` with
+  trigger default-on.
+
+**Bug found on the way**: `are.js` stores `openFailureText` with the
+AREImporter unsigned rewrite (`0 → 0xffffffff`, `AREImporter.cpp:985–986`),
+but `thieving.js`'s custom-fail-str test compared against the signed `-1` —
+so a real-disc difficulty-100 door with a custom message would have displayed
+strref 4294967295. The C++ test is `(ieStrRef)-1` unsigned ⇒ the JS guard now
+rejects `0xffffffff` too; pinned by a new test (`openFailureText 0xffffffff`
+falls back to `DoorNotPickable`, `123` shows 123).
+
+`are.js`/`are-writer.js` decode/encode the door record's 24 B `LinkedInfo`
+(was skipped/padded); the core round-trip fixture now carries a real
+`linkedInfo: "Tran0702"`.
+
+Deviations: the **BlockedOpen/`IE_DONOTJUMP_2`/`JumpActors`** limb
+(`Door.cpp:233–242`) is skipped (flag mapping + JumpActors unported); sounds
+are returned as `{kind:"sound"}` events for a host (audio unported);
+`Door::Visible` (`:299–302`) ported as `visible()` but `TryDetectSecret`
+(`:283–297`) waits for `DetectTraps`; UI door clicking/picking pending (no
+door HitTest yet) — `tryPickDoorLock`'s only consumer so far is future script
+path + tests.
+Tests: `doors.test.js` (+15: boot-close paint census with paint order
+`[{closed→0},{open→48}]`/TRANSPARENT `[{open→0},{closed→32}]`, trigger-first
+
+- trapped pair, auto-unlock gated by `Ticks` and independent of
+  `addTrigger`, integer-half recenter (21×11 bbox ⇒ +10/+5) and empty-outline
+  no-recenter, `playsound` event shapes, `Ticks++` via inherited update,
+  TryUnlock party scan + `DOOR_KEY` splice, `tryPickDoorLock` incl. the
+  0xffffffff guard, OpenDoor/CloseDoor through the real registry incl. both
+  no-release limbs; AR0700 census extended as above), `pathfinder.test.js`
+  (door blocking re-pinned on `paintDoor`), core `are-writer.test.js`
+  (`linkedInfo` round-trip). Specs: `specs/doors.md` (new),
+  `specs/are-entities.md` §3.10, `specs/bcs-interpreter.md` §13.

@@ -540,6 +540,54 @@ export function registerCoreActions(registry) {
 		bashLockMount(target, owner, world);
 		return "done"; // :6641 ReleaseCurrentAction
 	});
+	// GameScript::OpenDoor (Actions.cpp:2572–2592, registered "opendoor"
+	// GameScript.cpp:839): the door is re-resolved every pass; a null target
+	// returns WITHOUT ReleaseCurrentAction — the action retries on the next
+	// tick (:2576–2578). An Actor sender clears its modal state (Modal::None —
+	// no modal model in the sim, deviation) and must pass door->TryUnlock
+	// (:2583–2589), which also returns without release (keeps retrying while
+	// no key turns up). Success: SetDoorOpen(true, playsound=false, sender
+	// GlobalID, addTrigger=FALSE — the opened/harmlessopened trigger is
+	// deliberately suppressed here, Door.cpp:234–237) + release (:2590–2591).
+	registerAction(registry, "OpenDoor", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		const door = target?.type === TYPE.DOOR ? target : null;
+		if (!door) return undefined; // :2576–2578 null door: return, NO release
+		if (owner.type === TYPE.ACTOR && !door.tryUnlock(owner, world.party ?? [])) return undefined; // :2586–2587 unlock refused: NO release
+		const map = owner.map ?? world.currentMap;
+		const { events } = door.setDoorOpen(true, {
+			playsound: false, // :2590 arg2
+			openerId: owner.globalId ?? 0, // :2579 gid (addTrigger=false makes it inert)
+			addTrigger: false, // :2590 arg4 — the one BCS caller passing false
+			map,
+		});
+		for (const ev of events) {
+			if (ev.kind === "ui" && ev.action === "reset-target-mode") world.onResetTargetMode?.(); // SetEventFlag(EF_TARGETMODE), Door.cpp:270
+		}
+		return "done"; // :2591 ReleaseCurrentAction
+	});
+	// GameScript::CloseDoor (Actions.cpp:2594–2611, registered "closedoor"
+	// GameScript.cpp:575): the same null-door (:2598–2600) and unlock-fail
+	// (:2605–2606) quirks (no release → retry), but openerID 0 and
+	// addTrigger defaults TRUE, so a closing pass queues
+	// trigger_closed/harmlessclosed (Door.cpp:260–266).
+	registerAction(registry, "CloseDoor", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		const door = target?.type === TYPE.DOOR ? target : null;
+		if (!door) return undefined; // :2598–2600 null door: return, NO release
+		if (owner.type === TYPE.ACTOR && !door.tryUnlock(owner, world.party ?? [])) return undefined; // :2605–2606 unlock refused: NO release
+		const map = owner.map ?? world.currentMap;
+		const { events } = door.setDoorOpen(false, {
+			playsound: false, // :2609 arg2
+			openerId: 0, // :2609 arg3
+			addTrigger: true, // Door.h:98 default
+			map,
+		});
+		for (const ev of events) {
+			if (ev.kind === "ui" && ev.action === "reset-target-mode") world.onResetTargetMode?.(); // SetEventFlag(EF_TARGETMODE), Door.cpp:270
+		}
+		return "done"; // :2610 ReleaseCurrentAction
+	});
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
 	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style
 	// AI checks; no target involved.

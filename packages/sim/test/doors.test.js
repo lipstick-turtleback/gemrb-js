@@ -23,6 +23,7 @@ import {
 	TRIGGER_UNLOCKED,
 	TYPE,
 	tryBashDoor,
+	tryPickDoorLock,
 } from "@grb/sim";
 
 const strings = makeStringsResolver(null); // identity fallback (deviation 4)
@@ -99,8 +100,9 @@ test("ARE decode: gemrb-demo ar0100 ships one door (AREImporter.cpp:802–993)",
 		{ x: 533, y: 360 },
 	]);
 	assert.deepEqual(d.closedBBox, { x: 350, y: 150, w: 10, h: 10 });
-	// Impeded blocks are SearchmapPoint CELL pairs (:941–955), consumed by
-	// the boot loop's searchmap.setDoorBlocked(x, y, true).
+	// Impeded blocks are SearchmapPoint CELL pairs (:941–955), painted/cleared
+	// by the door's own UpdateDoor (Door.cpp:57–63) via searchmap.paintDoor —
+	// boot calls SetDoorOpen(false) (AREImporter.cpp:424–428, area-boot).
 	assert.ok(d.closedImpeded.length > 0);
 	assert.deepEqual(d.closedImpeded[0], { x: 31, y: 29 });
 	assert.equal(d.openImpeded.length, 0);
@@ -147,6 +149,208 @@ test("Door.closestApproach: nearer toOpen, PLAIN hypot, no radius term (Door.cpp
 	r = door.closestApproach({ x: -1, y: 0, circleSize: 2 });
 	assert.deepEqual(r.pos, { x: 0, y: 0 });
 	assert.equal(r.distance, 1);
+});
+
+// ──────────────────────── Door open/close (round 70) ────────────────────
+
+/** Fake map: record searchmap paints, InfoPoints, no real searchmap. */
+const fakeMap = (infoPoints = [], paints = []) => ({
+	searchmap: { paintDoor: (x, y, v) => paints.push({ x, y, v }) },
+	infoPoints,
+	paints,
+});
+
+test("setDoorOpen(false) boot-path: harmlessclosed, closed cells painted, INFO_DOOR set, lock kept at Ticks 0 (Door.cpp:231–272, 65–101)", () => {
+	const ip = [{ name: "DOORTRIGGER", flags: 0 }];
+	const map = fakeMap(ip);
+	const door = new Door(
+		doorBlock({
+			linkedInfo: "DOORTRIGGER",
+			closedImpeded: [{ x: 5, y: 6 }],
+			openImpeded: [{ x: 7, y: 8 }],
+		}),
+	);
+	door.ticks = 0; // ARE load (AREImporter.cpp:424–428)
+	const { events } = door.setDoorOpen(false, { map });
+	assert.deepEqual(
+		door.triggers,
+		[{ id: 0x9e, param1: 0, param2: 0 }],
+		"harmlessclosed, openerID 0",
+	);
+	// Opaque (no TRANSPARENT) → pmdflags DOOR_OPAQUE|DOOR_IMPASSABLE = 48 on
+	// the CLOSED cells; the open set is cleared to IMPASSABLE = 0 (Door.cpp:76–90).
+	assert.deepEqual(map.paints, [
+		{ x: 7, y: 8, v: 0 },
+		{ x: 5, y: 6, v: 48 },
+	]);
+	assert.equal(ip[0].flags, 2048, "INFO_DOOR set while closed (Door.cpp:96–98)");
+	assert.equal(door.isDoorOpen(), false);
+	assert.equal(door.isLocked(), true, "auto-unlock needs Ticks > 0 (Door.cpp:255–257)");
+	assert.deepEqual(events, [{ kind: "ui", action: "reset-target-mode" }]); // :271
+});
+
+test("setDoorOpen(true): harmlessopened+openerId, TRANSPARENT paints 32, INFO_DOOR cleared, auto-unlock at Ticks>0 (Door.cpp:241–258, 76–90)", () => {
+	const ip = [{ name: "DOORTRIGGER", flags: 2048 }];
+	const map = fakeMap(ip);
+	const door = new Door(
+		doorBlock({
+			flags: DOOR_TRANSPARENT | DOOR_LOCKED | DOOR_OPEN, // already "open" in ARE bits
+			linkedInfo: "DOORTRIGGER",
+			closedImpeded: [{ x: 5, y: 6 }],
+			openImpeded: [{ x: 7, y: 8 }],
+		}),
+	);
+	door.ticks = 11; // live world, not load
+	const { events } = door.setDoorOpen(true, { openerId: 42, map });
+	assert.deepEqual(
+		door.triggers,
+		[{ id: 0x9d, param1: 42, param2: 0 }],
+		"harmlessopened, opener GID",
+	);
+	assert.deepEqual(map.paints, [
+		{ x: 5, y: 6, v: 0 }, // closed cells cleared (Door.cpp:80–83)
+		{ x: 7, y: 8, v: 32 }, // TRANSPARENT ⇒ DOOR_IMPASSABLE only (:76–79)
+	]);
+	assert.equal(ip[0].flags, 0, "INFO_DOOR cleared while open (Door.cpp:96–97)");
+	assert.equal(door.isDoorOpen(), true);
+	assert.equal(door.isLocked(), false, "BG2 auto-unlock-on-open (Door.cpp:255–257)");
+	assert.equal(events.length, 1);
+});
+
+test("trapped doors queue the TRAPED trigger pair opened 0x52 / closed 0x53 (Door.cpp:241, 260–266)", () => {
+	const door = new Door(doorBlock({ trapped: 1 }), {});
+	door.setDoorOpen(false);
+	assert.deepEqual(door.triggers, [{ id: 0x53, param1: 0, param2: 0 }]);
+	door.triggers.length = 0;
+	door.ticks = 5;
+	door.setDoorOpen(true);
+	assert.deepEqual(door.triggers, [{ id: 0x52, param1: 0, param2: 0 }]);
+});
+
+test("addTrigger=false suppresses the trigger but NOT the auto-unlock (Door.cpp:241–258 nesting)", () => {
+	const door = new Door(doorBlock(), {});
+	door.ticks = 3;
+	door.setDoorOpen(true, { addTrigger: false });
+	assert.equal(door.triggers.length, 0, "BCS OpenDoor passes addTrigger=false (Actions.cpp:2590)");
+	assert.equal(door.isLocked(), false, "auto-unlock sits OUTSIDE the addTrigger guard");
+	const door2 = new Door(doorBlock({ flags: DOOR_OPEN }), {});
+	door2.setDoorOpen(false, { addTrigger: false });
+	assert.equal(door2.triggers.length, 0);
+	assert.equal(door2.isDoorOpen(), false);
+});
+
+test("UpdateDoor recenters pos from the state BBox with INTEGER halves, only when the outline exists (Door.cpp:70–75)", () => {
+	const door = new Door(
+		doorBlock({
+			closedBBox: { x: 300, y: 200, w: 21, h: 11 },
+			openedBBox: { x: 100, y: 50, w: 10, h: 10 },
+			openPolygon: [{ x: 100, y: 50 }], // outline present → pos follows openedBBox
+		}),
+	);
+	assert.deepEqual(door.pos, { x: 310, y: 205 }, "ctor pos: (21/2)|0=10, (11/2)|0=5 (ieWord)");
+	door.updateDoor(null); // closed, closedPolygon = [] → NO recenter (Door.cpp:70 `if (outline)`)
+	assert.deepEqual(door.pos, { x: 310, y: 205 });
+	door.ticks = 1;
+	door.setDoorOpen(true, { addTrigger: false });
+	assert.deepEqual(door.pos, { x: 105, y: 55 }, "open outline → openedBBox center");
+});
+
+test("playsound=true surfaces open/close sounds as events (Door.cpp:109–116, audio unported)", () => {
+	const door = new Door(
+		doorBlock({
+			openSound: "DOOROPEN",
+			closeSound: "DOORCLOSE",
+			toOpen: [
+				{ x: 11, y: 22 },
+				{ x: 11, y: 22 },
+			],
+			flags: 0,
+		}),
+		{},
+	);
+	const { events } = door.setDoorOpen(true, { playsound: true, addTrigger: false });
+	assert.deepEqual(events[0], { kind: "sound", resRef: "DOOROPEN", pos: { x: 11, y: 22 } });
+	const { events: ev2 } = door.setDoorOpen(false, { playsound: true, addTrigger: false });
+	assert.deepEqual(ev2[0], { kind: "sound", resRef: "DOORCLOSE", pos: { x: 11, y: 22 } });
+	// Empty sound resRef plays nothing (:109 `!Sound.IsEmpty()`).
+	const quiet = new Door(doorBlock({ flags: 0 }), {});
+	assert.equal(quiet.setDoorOpen(true, { playsound: true, addTrigger: false }).events.length, 1); // ui only
+});
+
+test("Door tick inherits Scriptable::Update Ticks++ (Scriptable.cpp:155–163, Map.cpp:574–576)", () => {
+	const door = new Door(doorBlock(), {});
+	assert.equal(door.ticks, 0);
+	door.update({}); // map.js:270 passes the game as ctx; no script slotted
+	assert.equal(door.ticks, 1, "door Ticks feed the auto-unlock timer (Door.cpp:255)");
+});
+
+// ──────────────────────────── Door::TryUnlock ───────────────────────────
+
+test("tryUnlock: unlocked → true, no key → false, key WITHOUT DOOR_KEY stays in inventory (Door.cpp:274–281)", () => {
+	const free = new Door(doorBlock({ flags: 0 }), {});
+	assert.equal(free.tryUnlock(actor()), true, "Door.cpp:276");
+	const door = new Door(doorBlock({ keyResRef: "KEY01" }), {});
+	const noKey = actor({ items: [] });
+	assert.equal(door.tryUnlock(noKey), false, "Highlightable.cpp:82/:130");
+	const holder = actor({ items: [{ resRef: "key01" }] }); // case-insensitive HasItemCore
+	assert.equal(door.tryUnlock(holder), true);
+	assert.equal(holder.items.length, 1, "no DOOR_KEY flag → key NOT consumed (Door.cpp:279)");
+});
+
+test("tryUnlock: party scan + DOOR_KEY consumes the key (Highlightable.cpp:84–90, Door.cpp:279)", () => {
+	const door = new Door(doorBlock({ keyResRef: "KEY01", flags: DOOR_LOCKED | 1024 }), {}); // DOOR_KEY 1024
+	const lone = actor({ items: [] });
+	const holder = actor({ items: [{ resRef: "KEY01" }] });
+	assert.equal(
+		door.tryUnlock(lone, [holder]),
+		true,
+		"party members searched (Highlightable.cpp:84–90)",
+	);
+	assert.equal(holder.items.length, 0, "DOOR_KEY door eats the key (BG2 REVERSE_DOOR off)");
+	// Actor with its own party array beats the party param.
+	const door2 = new Door(doorBlock({ keyResRef: "KEY02", flags: DOOR_LOCKED | 1024 }), {});
+	const buddy = actor({ items: [{ resRef: "KEY02" }] });
+	const self = actor({ items: [], party: [buddy] });
+	assert.equal(door2.tryUnlock(self), true);
+	assert.equal(buddy.items.length, 0);
+});
+
+// ────────────────────────── Door::TryPickLock ───────────────────────────
+
+test("tryPickDoorLock: difficulty 100 refuses with HC.DoorNotPickable (Door.cpp:310–315)", () => {
+	const door = new Door(doorBlock({ lockDifficulty: 100, flags: 0 }), {});
+	const thief = actor({ thieving: { lockpicking: 100 } });
+	const r = tryPickDoorLock(door, { actor: thief, tables, feedback: 0xffff, strings });
+	assert.equal(r.ok, false);
+	assert.equal(r.events[0].strref, HC.DoorNotPickable, "the DOOR string, not ContNotpickable");
+	assert.equal(
+		door.isLocked(),
+		false,
+		"refusal never unlocks (Door.cpp:310–314 returns before SetDoorLocked)",
+	);
+});
+
+test("tryPickDoorLock: custom OpenFailureText shows even at 100, 0xffffffff INVALID falls back (Highlightable.cpp:173, AREImporter.cpp:985–986)", () => {
+	const custom = new Door(doorBlock({ lockDifficulty: 100, flags: 0, openFailureText: 123 }), {});
+	const thief = actor({ thieving: { lockpicking: 100 } });
+	const r = tryPickDoorLock(custom, { actor: thief, tables, feedback: 0xffff, strings });
+	assert.equal(r.events[0].strref, 123, "door.LockedStrRef = ARE OpenFailureText");
+	const invalid = new Door(doorBlock({ lockDifficulty: 100, flags: 0 }), {}); // parsed 0 → 0xffffffff
+	const r2 = tryPickDoorLock(invalid, { actor: thief, tables, feedback: 0xffff, strings });
+	assert.equal(r2.events[0].strref, HC.DoorNotPickable, "unsigned INVALID does NOT display");
+});
+
+test("tryPickDoorLock: success unlocks the door and queues TRIGGER_UNLOCKED (Door.cpp:314, Highlightable.cpp:203–206)", () => {
+	const door = new Door(doorBlock(), {}); // locked, difficulty 10
+	const thief = actor({ thieving: { lockpicking: 10 } });
+	const r = tryPickDoorLock(door, { actor: thief, tables, feedback: 0xffff, strings });
+	assert.equal(r.ok, true, "success on EQUAL stat === difficulty (Highlightable.cpp:195)");
+	assert.equal(door.isLocked(), false, "SetDoorLocked(false) (Door.cpp:314)");
+	assert.equal(
+		r.triggers[0].id,
+		TRIGGER_UNLOCKED,
+		"unlocked trigger lands on the door at the call site",
+	);
 });
 
 // ──────────────────────────── Door::TryBashLock ─────────────────────────
@@ -369,6 +573,79 @@ test("BashDoor: no target / non-actor sender / other target type → release (Ac
 	assert.equal(runBash(owner, other, w2), "done", "ST_ACTOR target → release");
 });
 
+// ────────────────────────── OpenDoor/CloseDoor ──────────────────────────
+
+const opendoor = () => buildScriptRegistry().actionsByName.get("opendoor");
+const closedoor = () => buildScriptRegistry().actionsByName.get("closedoor");
+
+test("OpenDoor: null door → NO release (Actions.cpp:2576–2578)", () => {
+	const { world } = makeWorld({ resolveObject: () => null });
+	assert.equal(
+		opendoor()({ action: { objects: ["DOORX"] }, owner: actor({ map: null }), world }),
+		undefined,
+		"upstream returns WITHOUT ReleaseCurrentAction — the script retries",
+	);
+});
+
+test("OpenDoor: locked door without key → NO release, stays closed (Actions.cpp:2583–2589)", () => {
+	const { world } = makeWorld();
+	const door = new Door(doorBlock({ keyResRef: "KEY01" }), {});
+	door.ticks = 2;
+	assert.equal(
+		opendoor()({ action: { objects: [door] }, owner: actor({ items: [], map: null }), world }),
+		undefined,
+		"TryUnlock refused → return, no release",
+	);
+	assert.equal(door.isDoorOpen(), false);
+	assert.equal(door.isLocked(), true);
+});
+
+test("OpenDoor: success opens WITHOUT any trigger, queues EF_TARGETMODE, releases (Actions.cpp:2579–2591)", () => {
+	let resets = 0;
+	const { world } = makeWorld({
+		resolveObject: (ref) => ref,
+		onResetTargetMode: () => resets++,
+	});
+	const door = new Door(doorBlock({ flags: 0 }), {});
+	door.ticks = 4;
+	const owner = actor({ globalId: 77, map: null });
+	assert.equal(opendoor()({ action: { objects: [door] }, owner, world }), "done");
+	assert.equal(door.isDoorOpen(), true);
+	assert.equal(door.triggers.length, 0, "addTrigger=false suppresses harmlessopened (:2590)");
+	assert.equal(resets, 1, "EF_TARGETMODE projected to the host");
+});
+
+test("CloseDoor: success queues harmlessclosed with openerID 0 and releases (Actions.cpp:2602–2610)", () => {
+	const { world } = makeWorld();
+	const door = new Door(doorBlock({ flags: DOOR_OPEN }), {});
+	door.ticks = 4;
+	assert.equal(
+		closedoor()({ action: { objects: [door] }, owner: actor({ map: null }), world }),
+		"done",
+	);
+	assert.equal(door.isDoorOpen(), false);
+	assert.deepEqual(
+		door.triggers,
+		[{ id: 0x9e, param1: 0, param2: 0 }],
+		"addTrigger defaults TRUE (:2609)",
+	);
+});
+
+test("CloseDoor: null door → NO release; locked-without-key → NO release (Actions.cpp:2598–2600, 2605–2606)", () => {
+	const { world: w1 } = makeWorld({ resolveObject: () => null });
+	assert.equal(
+		closedoor()({ action: { objects: ["X"] }, owner: actor({ map: null }), world: w1 }),
+		undefined,
+	);
+	const { world: w2 } = makeWorld();
+	const door = new Door(doorBlock({ keyResRef: "KEY01", flags: DOOR_OPEN | DOOR_LOCKED }), {});
+	assert.equal(
+		closedoor()({ action: { objects: [door] }, owner: actor({ items: [], map: null }), world: w2 }),
+		undefined,
+	);
+	assert.equal(door.isDoorOpen(), true, "refusal never closes");
+});
+
 // ─────────────────────── AttackCore lock-mount limb ─────────────────────
 
 test("Attack: door mount gets +10 ft and walks with NO target radius term (GSUtils.cpp:1569–1571, 1582–1590)", () => {
@@ -490,9 +767,31 @@ test("AR0700 census: 8 doors decode, Door0708 is the locked bash target (AREImpo
 	assert.ok(door instanceof Door, "case-insensitive resolve finds the model Door");
 	assert.equal(door.scriptName, "Door0708", "model keeps the ARE record's case");
 	assert.equal(door.lockDifficulty, 60);
-	assert.equal(door.isLocked(), true);
+	assert.equal(
+		door.isLocked(),
+		true,
+		"locked stays locked at load: Ticks 0 skips auto-unlock (Door.cpp:255)",
+	);
 	assert.deepEqual(door.pos, {
-		x: target.closedBBox.x + target.closedBBox.w / 2,
-		y: target.closedBBox.y + target.closedBBox.h / 2,
-	});
+		x: target.closedBBox.x + ((target.closedBBox.w / 2) | 0),
+		y: target.closedBBox.y + ((target.closedBBox.h / 2) | 0),
+	}); // ieWord integer halves (Door.cpp:70–74), w=37 here
+	// ARE load paints every door closed via SetDoorOpen(false, false, 0)
+	// (AREImporter.cpp:424–428); addTrigger defaults TRUE (Door.h:98), so
+	// each untrapped door queued trigger_harmlessclosed with openerID 0 —
+	// upstream does the same (the door scripts in AR0700 are idle).
+	for (const d of map.doors) {
+		assert.equal(d.isDoorOpen(), false, `${d.scriptName}: booted closed`);
+		assert.equal(d.ticks, 0, `${d.scriptName}: no tick ran before boot paint`);
+		assert.deepEqual(
+			d.triggers,
+			[{ id: 0x9e, param1: 0, param2: 0 }],
+			`${d.scriptName}: harmlessclosed`,
+		);
+		// All eight doors link a "Tran…" InfoPoint; UpdateDoor (:91–98)
+		// must have flagged INFO_DOOR on the exact script-name match.
+		const ip = map.infoPoints.find((p) => p.name === d.linkedInfo);
+		assert.ok(ip, `${d.scriptName}: linkedInfo "${d.linkedInfo}" names an InfoPoint`);
+		assert.ok(ip.flags & 2048, `${d.scriptName}: INFO_DOOR set while closed`);
+	}
 });

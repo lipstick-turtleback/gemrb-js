@@ -8,7 +8,7 @@
 
 import { PATH_MAP_FLAGS, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "@grb/core";
 
-const { PASSABLE, DOOR_IMPASSABLE, PC, NPC } = PATH_MAP_FLAGS;
+const { PASSABLE, DOOR_OPAQUE, DOOR_IMPASSABLE, PC, NPC } = PATH_MAP_FLAGS;
 /** Bits that block movement unless explicitly allowed (PathFinder.cpp:485). */
 export const BLOCKING_MASK = PASSABLE;
 
@@ -130,16 +130,20 @@ export class Searchmap {
 		}
 	}
 
-	/** GemRB repaints door polygons on open/close (Map.cpp:938 loop). */
-	setDoorBlocked(cx, cy, blocked) {
+	/**
+	 * Door::ImpedeBlocks (Door.cpp:57–63): `tmp = GetSearchMapPointType(p)
+	 * & NOTDOOR; PaintSearchMapPointType(p, tmp | value)` — the two door
+	 * bits (DOOR_OPAQUE 16 | DOOR_IMPASSABLE 32 = 0x30) are the only ones
+	 * ever written; every other bit of the cell is preserved (NOTDOOR =
+	 * ACTOR|AREAMASK = 0xcf). Passing value = 0 ("open") clears only the
+	 * door bits; terrain bits stay.
+	 */
+	paintDoor(cx, cy, value) {
 		if (!this.inBounds(cx, cy)) return;
 		const i = cy * this.width + cx;
-		if (blocked) {
-			this.base[i] |= DOOR_IMPASSABLE;
-			this.current[i] |= DOOR_IMPASSABLE;
-		} else {
-			this.base[i] &= ~DOOR_IMPASSABLE;
-			this.current[i] &= ~DOOR_IMPASSABLE;
-		}
+		this.base[i] = (this.base[i] & ~(DOOR_OPAQUE | DOOR_IMPASSABLE)) | value; // & NOTDOOR, then paint
+		let stamps = 0;
+		for (const bits of this.stamps.get(i)?.values() ?? []) stamps |= bits;
+		this.current[i] = (this.base[i] | stamps) & 0xff;
 	}
 }

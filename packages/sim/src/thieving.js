@@ -57,6 +57,7 @@ import {
 	TRIGGER_DISARM_FAILED,
 	TRIGGER_DISARMED,
 	TRIGGER_ENTERED,
+	TRIGGER_HARMLESS_OPENED,
 	TRIGGER_OPENED,
 	TRIGGER_PICKLOCK_FAILED,
 	TRIGGER_PICKPOCKET_FAILED,
@@ -342,15 +343,29 @@ export function tryDisarm(container, { actor, rng, tables, feedback, strings, pa
  * (:200) and no XP is ever granted. Success: message, sound, unlocked
  * trigger, ResetTargetMode, XP_LOCKPICK share (:203–212). SetContainerLocked
  * (Container.cpp:83–88) clears the CONT_LOCKED bit (called by the
- * Container wrapper after success).
+ * Container wrapper after success). Door variant (Door.cpp:310–315): the
+ * shared core runs with failStr = HCStrings::DoorNotPickable (the ARE Open
+ * text rides the same custom-string leg — AREImporter.cpp:985–986 wires the
+ * door's OpenFailureText into the door's LockedStrRef, with the 0→INVALID
+ * rewrite), and on success calls `onUnlock` = door.setDoorLocked(false)
+ * (Door.cpp:314; its playsound=true sound leg is unported). `notPickableStr`
+ * overrides the fallback HC string for the difficulty-100 refusal; the
+ * default keeps the container law.
  */
-export function tryPickLock(container, { actor, tables, feedback, strings, partySize = 1 }) {
+export function tryPickLock(
+	container,
+	{ actor, tables, feedback, strings, partySize = 1, notPickableStr, onUnlock },
+) {
 	const difficulty = container.lockDifficulty ?? 0;
 	const triggers = [];
 	const events = [];
 	if (difficulty === 100) {
 		const custom = container.openFailureText;
-		if (custom && custom !== -1) {
+		// ieStrRef INVALID is the unsigned 0xffffffff — ARE parse stores it
+		// unsigned (are.js "0 → -1 rewrite" writes 0xffffffff, the same bit
+		// pattern the C++ (ieStrRef)-1 comparison sees), so the C++
+		// `customFailStr != (ieStrRef)-1` test must reject that value, not −1.
+		if (custom && custom !== -1 && custom !== 0xffffffff) {
 			events.push({
 				kind: "display",
 				strref: custom,
@@ -360,7 +375,7 @@ export function tryPickLock(container, { actor, tables, feedback, strings, party
 		} else if (feedback & FT_ANY) {
 			events.push({
 				kind: "display",
-				strref: strings(HC.ContNotpickable),
+				strref: notPickableStr ?? strings(HC.ContNotpickable), // door variant: HC.DoorNotPickable (Door.cpp:312)
 				color: "XPCHANGE",
 				flags: DS_CONSOLE | DS_AREA,
 			});
@@ -395,9 +410,32 @@ export function tryPickLock(container, { actor, tables, feedback, strings, party
 	const xp = xpBonus(tables, XP_LOCKPICK, xpLevelOf(actor)); // :210
 	const share = shareXp(xp, partySize); // :211–212 (Game.cpp:1228–1248)
 	if (share.individual) events.push({ kind: "xp", ...share });
-	container.flags &= ~CONT_LOCKED; // SetContainerLocked(false), Container.cpp:83–88
+	if (onUnlock)
+		onUnlock(); // door variant: door.setDoorLocked(false) (Door.cpp:314)
+	else container.flags &= ~CONT_LOCKED; // SetContainerLocked(false), Container.cpp:83–88
 	dbg("Thieving", "lock picked (skill {} ≥ {})", stat, difficulty);
 	return { ok: true, triggers, events };
+}
+
+/**
+ * Door::TryPickLock (Door.cpp:310–315) — the shared Highlightable::TryPickLock
+ * core above run with the door's strings: difficulty = LockDifficulty, custom
+ * fail = the ARE OpenFailureText (door.LockedStrRef, AREImporter.cpp:985–986
+ * with the 0→INVALID rewrite already applied at ARE parse), fallback
+ * HCStrings::DoorNotPickable; success → SetDoorLocked(false) (Door.cpp:314 —
+ * the playsound=true leg is unported). Triggers land on the door (the core's
+ * `this`): addTrigger at the call site.
+ */
+export function tryPickDoorLock(door, { actor, tables, feedback, strings, partySize = 1 }) {
+	return tryPickLock(door, {
+		actor,
+		tables,
+		feedback,
+		strings,
+		partySize,
+		notPickableStr: strings(HC.DoorNotPickable), // Door.cpp:312
+		onUnlock: () => door.setDoorLocked(false), // Door.cpp:314
+	});
 }
 
 /**
@@ -526,10 +564,6 @@ export function tryUnlockKey(container, actor, party = []) {
 function itemsOf(actor) {
 	return actor?.items ?? [];
 }
-
-/** trigger_harmlessopened value (Scriptable.h:173, "pst" — GemRB uses the
- * same trigger for untrapped containers in all games). */
-export const TRIGGER_HARMLESS_OPENED = 0x9d;
 
 /**
  * OpenContainer port — the UseContainer action law (Actions.cpp:5820–5862,

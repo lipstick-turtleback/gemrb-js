@@ -454,7 +454,10 @@ export function parseAreEntities(bytes, are) {
 		// ieStrRef(-1) is unsigned, so the rewrite is 0xffffffff (keeps the
 		// writer's u32 re-encode a stable fixed point; cf. ar0100's one door).
 		if (openFailureText === 0) openFailureText = 0xffffffff;
-		rd.skip(24); // linkedInfo (automap 24 B variant, DoorTrigger link; unused this round)
+		const linkedInfo = rd.readFixed(24); // linkedInfo (automap 24 B variant):
+		// an InfoPoint NAME (24 chars, NUL-terminated at [24], AREImporter.cpp:874–877)
+		// paired by Door::UpdateDoor via TileMap::GetInfoPoint(ieVariable)
+		// (Door.cpp:91–98, TileMap.cpp:307–315).
 		const nameStrRef = rd.readU32(); // trigger name
 		const dialog = rd.readResRef();
 		rd.skip(8); // AUTOMAP_INI tail seek, AREImporter.cpp:888
@@ -498,6 +501,7 @@ export function parseAreEntities(bytes, are) {
 			lockDifficulty,
 			toOpen,
 			openFailureText,
+			linkedInfo,
 			nameStrRef,
 			dialog,
 		};
