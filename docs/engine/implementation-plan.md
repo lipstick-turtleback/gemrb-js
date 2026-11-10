@@ -33,8 +33,8 @@ Wait}` actions, overhead speech bubbles as engine state
 draggable + mouse-resizable window chrome with persisted geometry
 (`apps/web/ui/windows.jsx`), the message/log window, the journal migrated
 onto the window layer, and world-space text popups projected through the
-camera. Only `#status` stays vanilla DOM now — dialog joined the layer as
-of round 36 (below). See
+camera. `#status` is gone entirely (round 84): its content is Game Log
+categories now, so every window on screen is Preact. See
 [`decisions.md`](./decisions.md) for the layering law (pixels vs DOM) and
 the Preact/window decisions. Everything below builds on it.
 

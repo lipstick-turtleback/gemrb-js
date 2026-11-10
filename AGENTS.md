@@ -47,7 +47,7 @@ exists".)
 5. **Sim is model, host is view.** `packages/sim` never touches DOM/canvas and
    never decides presentation; hosts render engine state (`onDisplayString`
    seam, `Scriptable.overHead`, …) but never mutate it as a side effect.
-6. **Existing e2e DOM ids are API.** `#pick #areas #fit #ents #walk #status
+6. **Existing e2e DOM ids are API.** `#pick #areas #fit #ents #walk #messages
    #view #hint #dlg #dlg-text #dlg-opts #journal #empty #loglevel #ctx-menu`
    must keep working when UI frameworks are introduced; migrate incrementally.
 7. **Docs ride the code.** When a subsystem lands or a design choice is made,
@@ -154,8 +154,9 @@ window layer (draggable/resizable chrome, message window, world text popups).
 Done since: effects/opcodes (stat mods, equip effects, regen), weapon dice
 (ITM extended headers → combat THAC0/damage bonuses), per-damage-type AC modifiers (op0 bits → the hit check), projectiles, containers
 & trade, chargen PC; the dialog window migrated onto the window layer as a
-wide bottom-docked `.grb-win`; `#status` is the always-open HUD window there
-too; the automatic banter + area-comment timer (`sim/banter.js`,
+wide bottom-docked `.grb-win`; the `#status` HUD was retired into the Game
+Log's category filters (round 84) so `#messages` is its rule-6 successor
+there; the automatic banter + area-comment timer (`sim/banter.js`,
 `docs/engine/specs/banter.md`) landed as a fidelity port — the demo ships
 none of its five tables, so it is proven by synthetic-table tests and
 silent on the disc; the web host now turns `game.subtitles` on (BG2 ships

@@ -8,7 +8,7 @@
 // from engine state (rule 5); these components only lay it out.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { DOLL_ROWS, QUICK_ROWS, slotLabel } from "./slots.js";
 import { char, getEquipActions, trade } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
@@ -30,9 +30,9 @@ const ABILITIES = [
 ];
 
 const THIEVING = [
-	["lockpicking", "Open Locks"],
-	["traps", "Find Traps"],
-	["pickpocket", "Pickpocket"],
+	["lockpicking", "Locks"],
+	["traps", "Traps"],
+	["pickpocket", "Pick"],
 	["luck", "Luck"],
 ];
 
@@ -51,63 +51,56 @@ export function VitalsWindow() {
 			title={snap ? `Vitals — ${snap.name}` : "Vitals"}
 			class="grb-vitals"
 			open={st.open}
-			defaultGeom={{ x: 1004, y: 56, w: 252, h: 470 }}
+			defaultGeom={{ x: 1004, y: 56, w: 252, h: 300 }}
 			onClose={() => char.set({ ...char.get(), open: false })}
 		>
 			{!snap ? (
 				<p class="dim">no character yet — load an area.</p>
 			) : (
 				<div class="grb-vitals-body">
-					<p class="grb-char-name">🛡️ {snap.name}</p>
-					<p class="dim">
-						{snap.class} · level {snap.level} · {snap.xp} XP
+					<p class="grb-vit-class">
+						{snap.class} · lvl {snap.level} · {snap.xp} XP
 					</p>
-					<table class="grb-char-table">
-						<tbody>
-							<tr>
-								<td>❤️ HP</td>
-								<td>
-									{snap.hp}/{snap.hpMax}
-								</td>
-							</tr>
-							<tr>
-								<td>🛡️ AC</td>
-								<td>{snap.ac}</td>
-							</tr>
-							<tr>
-								<td>🎯 THAC0</td>
-								<td>{snap.thac0}</td>
-							</tr>
-							<tr>
-								<td>⚔️ attacks</td>
-								<td>{snap.attacks}</td>
-							</tr>
-							<tr>
-								<td>💰 gold</td>
-								<td>{snap.gold}</td>
-							</tr>
-						</tbody>
-					</table>
-					<table class="grb-char-table">
-						<tbody>
-							{ABILITIES.map(([k, label]) => (
-								<tr key={k}>
-									<td>{label}</td>
-									<td>{snap.stats?.[k] ?? "—"}</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-					<table class="grb-char-table">
-						<tbody>
+					<div class="grb-vit">
+						<span class="grb-vcell">
+							<em>HP</em>
+							{snap.hp}/{snap.hpMax}
+						</span>
+						<span class="grb-vcell">
+							<em>AC</em>
+							{snap.ac}
+						</span>
+						<span class="grb-vcell">
+							<em>THAC0</em>
+							{snap.thac0}
+						</span>
+						<span class="grb-vcell">
+							<em>Atk</em>
+							{snap.attacks}
+						</span>
+						<span class="grb-vcell">
+							<em>Gold</em>
+							{snap.gold}
+						</span>
+					</div>
+					<div class="grb-vit">
+						{ABILITIES.map(([k, label]) => (
+							<span key={k} class="grb-vcell">
+								<em>{label}</em>
+								{snap.stats?.[k] ?? "—"}
+							</span>
+						))}
+					</div>
+					{snap.thieving ? (
+						<div class="grb-vit">
 							{THIEVING.map(([k, label]) => (
-								<tr key={k}>
-									<td>{label}</td>
-									<td>{snap.thieving?.[k] ?? 0}%</td>
-								</tr>
+								<span key={k} class="grb-vcell">
+									<em>{label}</em>
+									{snap.thieving[k] ?? 0}%
+								</span>
 							))}
-						</tbody>
-					</table>
+						</div>
+					) : null}
 				</div>
 			)}
 		</WindowPanel>
@@ -194,17 +187,94 @@ export function EquipWindow() {
  * snapshot in three tight lines — name · class lvl, an HP bar, and the
  * combat/gold line. Pure projection of pushChar (rule 5); click toggles the
  * full Vitals window (`c`).
+ *
+ * Position law (user request 2026-11-10): it sits top-center by default and
+ * is draggable anywhere inside the viewport like every other panel ("why
+ * this panel is not moveable?"). Geometry persists in `grb-hud`; a 4px
+ * threshold keeps plain clicks = open-vitals. Window-viewport clamp keeps it
+ * fully on screen (full-fit law, same as WindowPanel).
  */
+const HUD_LS = "grb-hud";
 export function PlayerHud() {
 	const st = useStore(char);
+	const [pos, setPos] = useState(() => {
+		try {
+			const raw = localStorage.getItem(HUD_LS);
+			if (raw) return JSON.parse(raw);
+		} catch {
+			/* corrupted → CSS default (top-center) */
+		}
+		return null;
+	});
+	const btnRef = useRef(null);
+	const dragged = useRef(false);
+	// Browser resize pulls the strip back fully into view (full-fit law).
+	useEffect(() => {
+		const onResize = () => {
+			const el = btnRef.current;
+			if (!el || !pos) return;
+			setPos((p) => {
+				if (!p) return p;
+				const x = Math.max(0, Math.min(p.left, window.innerWidth - el.offsetWidth));
+				const y = Math.max(0, Math.min(p.top, window.innerHeight - el.offsetHeight));
+				if (x === p.left && y === p.top) return p;
+				try {
+					localStorage.setItem(HUD_LS, JSON.stringify({ left: x, top: y }));
+				} catch {}
+				return { left: x, top: y };
+			});
+		};
+		window.addEventListener("resize", onResize);
+		return () => window.removeEventListener("resize", onResize);
+	}, [pos]);
+
+	function beginDrag(e) {
+		if (e.button !== 0 || e.pointerType === "touch") return;
+		const el = btnRef.current;
+		if (!el) return;
+		const r = el.getBoundingClientRect();
+		const start = { x: e.clientX, y: e.clientY };
+		let out = null;
+		const onMove = (ev) => {
+			const dx = ev.clientX - start.x;
+			const dy = ev.clientY - start.y;
+			if (!out && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+			dragged.current = true;
+			const left = Math.max(0, Math.min(r.left + dx, window.innerWidth - r.width));
+			const top = Math.max(0, Math.min(r.top + dy, window.innerHeight - r.height));
+			out = { left, top };
+			setPos(out);
+		};
+		const onUp = () => {
+			window.removeEventListener("pointermove", onMove);
+			window.removeEventListener("pointerup", onUp);
+			if (out) {
+				try {
+					localStorage.setItem(HUD_LS, JSON.stringify(out));
+				} catch {}
+			}
+		};
+		window.addEventListener("pointermove", onMove);
+		window.addEventListener("pointerup", onUp);
+	}
+
 	const s = st.snapshot;
 	if (!s) return null;
 	return (
 		<button
+			ref={btnRef}
 			type="button"
 			id="player-hud"
-			title="click: vitals (c)"
-			onClick={() => char.set({ ...char.get(), open: !st.open })}
+			title="click: vitals (c) · drag: move"
+			style={pos ? { left: `${pos.left}px`, top: `${pos.top}px`, transform: "none" } : undefined}
+			onPointerDown={beginDrag}
+			onClick={() => {
+				if (dragged.current) {
+					dragged.current = false; // a drag ends in a synthetic click too
+					return;
+				}
+				char.set({ ...char.get(), open: !st.open });
+			}}
 		>
 			<span class="ph-line">
 				<span class="ph-name">{s.name}</span>{" "}

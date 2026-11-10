@@ -14,7 +14,16 @@ import { render } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
-import { dialog, getDialogActions, inspect, journal, messages, popups, status } from "./store.js";
+import {
+	dialog,
+	getDialogActions,
+	inspect,
+	journal,
+	messages,
+	mirrorEngine,
+	popups,
+	verbose,
+} from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 /** Subscribe a component to a makeStore() store. Preact 11 hooks ship no
@@ -33,6 +42,11 @@ const CATS = {
 	world: { emoji: "🌍", label: "world" },
 	trade: { emoji: "🎒", label: "trade" },
 	status: { emoji: "📊", label: "status" },
+	// Verbose tier (user law 2026-11-10: "status panel not needed … move to
+	// x,y is only for very verbose level"): the host's routine read-outs —
+	// walk targets + ticks, boot telemetry, hover hints — live here, OFF by
+	// default, toggled by this chip or booted on with ?grbLog=verbose.
+	debug: { emoji: "🔍", label: "verbose" },
 	// Raw engine stream mirrored from mainLogger.sink (main.js) — every line
 	// that passes the level threshold (hits/damage, script refusals, world
 	// notices), tagged by its logger owner. Toggle it off to see only the
@@ -40,6 +54,11 @@ const CATS = {
 	engine: { emoji: "🔧", label: "engine" },
 };
 
+// 🔍 verbose / 🔧 engine chip boot states come from store.js `verbose`
+// (?grbLog=verbose|debug): debug tier on, engine mirror off (the console
+// already streams it — mirroring ~30 DEBUG lines/s would churn the
+// scrollback and evict world lines; see store.js). The 🔧 chip also gates
+// the mirror in main.js via `mirrorEngine`.
 /** "15:22:07.314" — wall clock, matching the debug console's look. */
 function fmtTime(t) {
 	const d = new Date(t);
@@ -55,7 +74,12 @@ function fmtTime(t) {
 const logScroll = { el: /** @type {HTMLElement | null} */ (null) }; // one instance
 function MessageWindow() {
 	const msgs = useStore(messages);
-	const [off, setOff] = useState({});
+	// verbose (🔍) starts OFF for normal gameplay (user law 2026-11-10); the
+	// chip turns it on, or ?grbLog=verbose boots with it on. In that
+	// power-user mode the 🔧 engine mirror starts OFF (store.js verbose):
+	// the console already streams every line, and mirroring the DEBUG tier
+	// churns the 120-entry scrollback past the world lines.
+	const [off, setOff] = useState({ debug: verbose.on, engine: !verbose.on });
 	const filtered = msgs.filter((m) => off[m.cat] !== false);
 	// autoscroll (user law 2026-11-10: "always scrolled to bottom to the
 	// latest/newest item"): the newest line is always in view — no
@@ -75,11 +99,16 @@ function MessageWindow() {
 				<button
 					type="button"
 					key={c}
+					data-cat={c} // stable hook for e2e (chips are emoji-only)
 					class={`grb-chip${off[c] === false ? " grb-chip-off" : ""}`}
 					title={`${CATS[c].label} — ${off[c] === false ? "off" : "on"}`}
 					aria-pressed={off[c] !== false}
 					onPointerDown={(e) => e.stopPropagation()} // header = drag zone; chips stay clicks
-					onClick={() => setOff({ ...off, [c]: off[c] === false })}
+					onClick={() => {
+						const next = off[c] === false; // next visible state
+						if (c === "engine") mirrorEngine.on = next; // you mirror what you see
+						setOff({ ...off, [c]: next });
+					}}
 				>
 					{CATS[c].emoji}
 				</button>
@@ -292,34 +321,10 @@ function DialogWindow() {
 	);
 }
 
-// HUD status line (migrated #status onto the window layer, AGENTS.md "next"):
-// the viewer's debug heartbeat — area size, walk target, ticks, PAUSED — as
-// a .grb-win whose root keeps the e2e id #status (rule 6). Always open, no
-// close button; drag + resize + persisted geometry like every window. The
-// text is engine-adjacent view state pushed by main.js's status(); PAUSED is
-// composed here, not round-tripped through a DOM string.
-function StatusHud() {
-	const st = useStore(status);
-	return (
-		<WindowPanel
-			id="status"
-			title="status"
-			class="grb-statushud"
-			defaultGeom={{ x: 12, y: 96, w: 430, h: 46 }}
-		>
-			<div id="status-text" class={st.error ? "error" : undefined}>
-				{st.text}
-				{st.paused ? " · PAUSED" : ""}
-			</div>
-		</WindowPanel>
-	);
-}
-
 export function App() {
 	return (
 		<>
 			<WorldPopups />
-			<StatusHud />
 			<MessageWindow />
 			<JournalWindow />
 			<InspectWindow />

@@ -39,8 +39,12 @@ function clamp(g) {
 	const H = window.innerHeight;
 	g.w = Math.max(MIN_W, Math.min(g.w, W));
 	g.h = Math.max(MIN_H, Math.min(g.h, H));
-	g.x = Math.max(0, Math.min(g.x, W - 48)); // keep a grabbable sliver
-	g.y = Math.max(0, Math.min(g.y, H - 32));
+	// Full-fit law (user request 2026-11-10): a panel must always be wholly
+	// inside the viewport — when the browser is resized smaller, right/bottom
+	// anchored panels slide toward the center instead of hanging outside.
+	// (Replaces the old "grabbable sliver" law that allowed W-48/H-32.)
+	g.x = Math.max(0, Math.min(g.x, W - g.w));
+	g.y = Math.max(0, Math.min(g.y, H - g.h));
 	return g;
 }
 

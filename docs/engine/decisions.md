@@ -2967,3 +2967,49 @@ Tests: `levelup.test.js` (4 new) + rewritten `chargen.test.js` (5, v2
 shape/fallback/tables/loader-alias coverage) — `npm test` 772/725/0 (47
 skipped w/o disc), `GRB_TEST_DATA=1 npm test` 772/772/0; Playwright e2e
 31/31.
+
+## 2026-11-10 — round 84: the status panel retires into the Game Log; compact UI batch
+
+User law: "status panel probably not needed at all as we have game world log
+panel (just use correct filters messages classification, like move to x, y
+is only for very verbose level)". So the `#status` HUD window is deleted
+(store, component, CSS, rule-6 id) and `status()` in the host now just
+pushes a Game Log entry: errors ride the 📊 `status` category, routine
+read-outs ("walk order → …", PAUSED, area size lines) the new 🔍 `debug`
+category. `status()` call sites were re-graded by meaning while at it —
+opened/locked containers, disarm results and refused actions → `status`;
+XP/equip/unequip world changes → `world`; "nothing to talk to"-type hints →
+`status`. `mainLogger.message("UI", "walk order…")` (a per-order routine
+line) was demoted to `.debug` per the same classification law.
+
+Verbosity is by category, never per entry (the log has no level field): 🔍
+`debug` starts **off** in normal play; `?grbLog=verbose|debug` boots with it
+on (that param already drives the console logger). In that power-user mode
+the 🔧 engine→log **mirror** starts **off** too (store.js `verbose`/
+`mirrorEngine`): the console already streams every line, and at DEBUG level
+the tick/Scripting/Action flood (~30 lines/s) churns the 120-entry
+scrollback and evicts the world lines it exists to keep — this is also why
+e2e cannot wait on engine-stream text; boot readiness now waits on the
+always-on `You enter ARxxxx.` world line. The 🔧 chip toggles the mirror
+("you mirror what you can see").
+
+Same batch (user UI requests): `PlayerHud` is draggable (persisted in
+`grb-hud`, 4px arm threshold, resize re-clamp) and defaults to top-center;
+**all windows re-clamp fully into the viewport on resize** (`windows.jsx`
+clamp law `x = max(0, min(x, W - w))`); Vitals window compacted to chip
+rows; the hover actor-tip and the `#inspect` window got CSS compaction
+(smaller type/rows/bars). e2e migrated: every boot URL carries
+`grbLog=verbose` (e.g. so the walk-status debug lines reach the log), 53
+`#status` locators → `#messages`, the boot px-line waits → the `You enter`
+world line, the avatar-law test boots `grbLog=debug` (console stream; the
+mirror is off by law so the log stays readable — its wait moved to the
+world line too), and the old `not.toHaveClass(/error/)` became "boot pushes
+no 📊 status row" (`#messages .grb-msg-status` count 0).
+
+Deviation note (rule 1): GemRB's message window has no verbosity tiers at
+all — every `DisplayMessage` lands. The tiering is a web convenience for a
+log that now carries both narrative and debug lines; the engine's level
+ladder (COMBAT default, `Logger.h:27–36`) still gates the stream itself.
+
+Tests: `npm test` 772/725/0 (47 skipped w/o disc), `GRB_TEST_DATA=1 npm
+test` 772/772/0; Playwright e2e 31/31 after the migration.

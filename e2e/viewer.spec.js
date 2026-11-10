@@ -31,12 +31,12 @@ const AR0601 = "AR0601"; // chitin.key stores resRefs upper case
 
 test.describe("area viewer against the real BG2 demo install", () => {
 	test("boots over HTTP and paints AR0601 tile pixels", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		// The loadArea success line: "AR0601: 2560×1920px — …ms".
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
-		await expect(page.locator("#status")).not.toHaveClass(/error/);
+		await expect(page.locator("#messages .grb-msg-status")).toHaveCount(0);
 
 		const stats = await canvasStats(page);
 		expect(stats.width).toBeGreaterThan(0);
@@ -47,7 +47,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	});
 
 	test("dropdown lists only areas this install can actually render", async ({ page }) => {
-		await page.goto("/?game=/game");
+		await page.goto("/?game=/game&grbLog=verbose");
 		await expect(page.locator("#areas")).toBeEnabled({ timeout: 60_000 });
 		const first = page.locator("#areas option").first();
 		await expect(first).toContainText(/\d+ renderable areas/);
@@ -60,8 +60,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("no ?area= boots the rich default area AR0602; view toggles default on", async ({
 		page,
 	}) => {
-		await page.goto("/?game=/game");
-		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+		await page.goto("/?game=/game&grbLog=verbose");
+		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
 		// rule-6 API: grid + per-type highlight filters exist and start on.
@@ -73,7 +73,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// walk sim + entity rendering boot with the area: both default on.
 		await expect(page.locator("#walk")).toBeChecked();
 		await expect(page.locator("#ents")).toBeChecked();
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 30_000 });
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 30_000 });
 		const start = await page.evaluate(() => ({
 			pos: window.__grbSim.pc.pos,
 			face: window.__grbSim.pc.facing,
@@ -84,8 +84,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	});
 
 	test("walk sim ticks and the moving player repaints the canvas", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		// walk sim becomes available only when the area's searchmap loaded
@@ -96,12 +96,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// world target and tick counter in the status line.
 		const box = await page.locator("#view").boundingBox();
 		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-		await expect(page.locator("#status")).toContainText(/walking → .*ticks \d+/i, {
+		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});
 		const before = await canvasStats(page);
 		await page.waitForTimeout(3000); // 10 Hz world ticks; ~30-45 px/tick
-		await expect(page.locator("#status")).toContainText(/ticks \d+/i);
+		await expect(page.locator("#messages")).toContainText(/ticks \d+/i);
 		const after = await canvasStats(page);
 		// Either hash differs (player + camera repainted) — the canvas is live.
 		expect([before.hash !== after.hash, before.distinct > 0 && after.distinct > 0]).toEqual([
@@ -113,8 +113,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("the player body is drawn at rest and follows the player while walking", async ({
 		page,
 	}) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 60_000 });
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 60_000 });
 		await page.evaluate(() => {
 			const { pc, map } = window.__grbSim;
 			// Isolate the player so a nearby creature cannot satisfy the draw check.
@@ -150,13 +150,13 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// projected as a DOM popup): the point-kind ground opens a "Move here"
 	// menu; Escape closes it.
 	test("right click opens the action menu and escape closes it", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
 		// startSim is async: the contextmenu handler no-ops until sim exists.
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		const box = await page.locator("#view").boundingBox();
@@ -172,21 +172,21 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// e2e handle onto the live sim.
 
 	test("space pauses the world and the walking player freezes in place", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
 		const box = await page.locator("#view").boundingBox();
 		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-		await expect(page.locator("#status")).toContainText(/walking → .*ticks \d+/i, {
+		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});
 		await page.keyboard.press("Space");
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.paused), { timeout: 5_000 })
 			.toBe(true);
-		await expect(page.locator("#status")).toContainText(/PAUSED/);
+		await expect(page.locator("#messages")).toContainText(/PAUSED/);
 		// A full second of wall clock with the clock stopped: no tick reached
 		// the sim, so the walking player cannot have moved a subpixel.
 		const frozen = await page.evaluate(() => ({ ...window.__grbSim.pc.pos }));
@@ -202,12 +202,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.not.toBe(JSON.stringify(frozen));
 	});
 	test("walk sim boots scripted ARE/CRE actors from real game data", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 
@@ -246,14 +246,14 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// dialogResRef (BRUS2 ships an always-selectable state, so FindFirstState
 	// cannot fail against the disc's TRIGGER.ids).
 	test("t opens a real .dlg conversation and esc closes it", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
 		// The walk sim is up only once its scripted-world boot finished;
 		// __grbSim appears in the same synchronous block as this status line.
-		await expect(page.locator("#status")).toContainText(/walk sim: \d+/i, {
+		await expect(page.locator("#messages")).toContainText(/walk sim: \d+/i, {
 			timeout: 60_000,
 		});
 		const pinned = await page.evaluate(() => {
@@ -273,7 +273,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// speaker line resolved through the real dialog.tlk.
 		expect(await page.evaluate(() => window.__grbSim.game.activeDialog?.resRef)).toBe("brus2");
 		await expect(dlg.locator("#dlg-text")).not.toHaveText(/^(\(\.\.\.\)|)$/, { timeout: 10_000 });
-		await expect(page.locator("#status")).toContainText(/talking to/i);
+		await expect(page.locator("#messages")).toContainText(/talking to/i);
 		// GetDialogOptions (DialogHandler.cpp:195–226): every state exposes at
 		// least the auto continue/end bar (or the no-valid-options exit bar).
 		// The bar sits before the trailing "leave · Esc" button, so filter.
@@ -311,8 +311,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// Journal overlay (Game.journal + the AddJournalEntry port): entries are
 	// recorded engine-side; the browser host renders GemRB's section split.
 	test("j toggles the journal overlay and renders engine journal sections", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		const journal = page.locator("#journal");
@@ -320,7 +320,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// The sim handle exists only after the scripted-world boot ("__grbSim
 		// appears in the same synchronous block as this status line").
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/walk sim: \d+/i, {
+		await expect(page.locator("#messages")).toContainText(/walk sim: \d+/i, {
 			timeout: 60_000,
 		});
 
@@ -349,12 +349,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	});
 
 	test("CRE HP lands on actors through the browser boot", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		const hp = await page.evaluate(() => {
@@ -390,12 +390,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// (FIST 1d2), the mephit's own script re-locks on (See/AttackReevaluate)
 	// and hits back.
 	test("attacking a creature from the action menu starts a real brawl", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		// Zoom to 3× so the 12 px pick tolerance is ~4 world px: only the
@@ -422,7 +422,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(attackBtn).toBeVisible({ timeout: 5_000 });
 		await attackBtn.click();
 		// walk-then-act: walking first, then "attack <name> · space pauses"
-		await expect(page.locator("#status")).toContainText(/attack /i, { timeout: 15_000 });
+		await expect(page.locator("#messages")).toContainText(/attack /i, { timeout: 15_000 });
 		await expect
 			.poll(
 				() =>
@@ -442,12 +442,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// title bar and resize by edge handles, and engine state (Scriptable.
 	// overHead) projects as a DOM bubble — the sim never touches the DOM.
 	test("message window shows displayString messages and drags + resizes", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk"); // __grbSim only exists once the walk sim boots
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		await page.evaluate(() =>
@@ -484,12 +484,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	});
 
 	test("overhead text projects as a world-space DOM bubble", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		await page.evaluate(() => {
@@ -506,12 +506,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	});
 
 	test("hovering an actor reveals its health bar", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		const box = await page.locator("#view").boundingBox();
@@ -541,12 +541,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("creature inspector: i opens on hover, updates live, Esc closes, menu offers Inspect", async ({
 		page,
 	}) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		const box = await page.locator("#view").boundingBox();
@@ -640,12 +640,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// purely by mousemove → pickActor → sim.hover → draw. Web-native
 	// convenience — upstream has item tooltips only (Item.h:237 GetToolTip).
 	test("hovering a creature shows the mini info chip; moving away hides it", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/walk sim: \d+/i, {
+		await expect(page.locator("#messages")).toContainText(/walk sim: \d+/i, {
 			timeout: 60_000,
 		});
 		const tip = page.locator("#actor-tip");
@@ -668,7 +668,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(tip).toContainText(/hp \d+\/\d+/);
 		await expect
 			.poll(() => tip.textContent(), { timeout: 15_000 })
-			.toMatch(/race \d+ [A-Z_]+ · class \d+ [A-Z_]+/);
+			// compact meta row (user law 2026-11-10 "more compact mini panel"):
+			// "177 MEPHIT · AC 4 · hit 17" — class IDs name, AC, THAC0.
+			.toMatch(/\d+ [A-Z_]+ · AC \d+ · hit \d+/);
 		await expect(tip).toContainText(/hostile · ea \d+|talkable · ea \d+|friendly · ea \d+/);
 		// Content follows the sim: damage the actor through engine state and
 		// the chip's hp line must follow (projection only — the DOM is never
@@ -694,12 +696,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// container is force-unlocked so the test exercises the transfer law,
 	// not the lock table (the lockpick path is unit-tested in sim).
 	test("chest opens the trade windows; stacks transfer with real item icons", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, {
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
 		// e2e convenience (same class as dropping CONT_LOCKED below): the
@@ -791,8 +793,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// hover beats containers, left-click defaults to open whatever the
 		// lock (GameControl.cpp:1382/2375/2036–2064), and the opcode walks
 		// the actor itself so the host skips its walk gate (Actions.cpp:2651).
-		await page.goto("/?game=/game"); // default area AR0602 ships 21 doors
-		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+		await page.goto("/?game=/game&grbLog=verbose"); // default area AR0602 ships 21 doors
+		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
 		// Teleport the PC onto a visible unlocked door's toOpen point (the
@@ -842,7 +844,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// on the door (GameControl.cpp:2051) and queues the ToggleDoor opcode;
 		// the engine ticks it (SetWait 1) and the door flips open.
 		await page.mouse.click(box.x + pick.x, box.y + pick.y);
-		await expect(page.locator("#status")).toContainText(`door → ${pick.name}`);
+		await expect(page.locator("#messages")).toContainText(`door → ${pick.name}`);
 		await expect
 			.poll(
 				() =>
@@ -875,8 +877,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// GameControl.cpp:1833), the opcode walks (not here: PC teleported to
 		// toOpen) and runs Highlightable::TryDisarm, which clears Trapped and
 		// stamps TRIGGER_DISARMED 0x56 on the door (Highlightable.cpp:296–306).
-		await page.goto("/?game=/game"); // AR0602, 21 doors
-		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+		await page.goto("/?game=/game&grbLog=verbose"); // AR0602, 21 doors
+		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
 		const pick = await page.evaluate(() => {
@@ -916,7 +918,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// trapped && trapDetected gate (it is grayed otherwise).
 		await expect(page.locator("#ctx-menu button", { hasText: "Remove traps" })).toBeEnabled();
 		await page.locator("#ctx-menu button", { hasText: "Remove traps" }).click();
-		await expect(page.locator("#status")).toContainText(`disarm → ${pick.name}`);
+		await expect(page.locator("#messages")).toContainText(`disarm → ${pick.name}`);
 		await expect
 			.poll(
 				() =>
@@ -948,8 +950,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// AR0602 door (no disc door carries Trapped) becomes detectable; the
 		// skill-256 sentinel (Highlightable.cpp:219) finds it on the strict->
 		// roll, stamping trapDetected + trigger_detected 0x54 on the door.
-		await page.goto("/?game=/game"); // AR0602, 21 doors
-		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+		await page.goto("/?game=/game&grbLog=verbose"); // AR0602, 21 doors
+		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
 		const pick = await page.evaluate(() => {
@@ -981,7 +983,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const box = await page.locator("#view").boundingBox();
 		await page.mouse.move(box.x + pick.x, box.y + pick.y);
 		await page.keyboard.press("Control+d");
-		await expect(page.locator("#status")).toContainText("cheat detect: trap found", {
+		await expect(page.locator("#messages")).toContainText("cheat detect: trap found", {
 			timeout: 10_000,
 		});
 		const found = await page.evaluate((name) => {
@@ -1008,18 +1010,21 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		}, pick.name);
 		await page.mouse.move(box.x + pick.x + 1, box.y + pick.y);
 		await page.keyboard.press("Control+d");
-		await expect(page.locator("#status")).toContainText("cheat detect: nothing under the cursor", {
-			timeout: 10_000,
-		});
+		await expect(page.locator("#messages")).toContainText(
+			"cheat detect: nothing under the cursor",
+			{
+				timeout: 10_000,
+			},
+		);
 	});
 
 	test("scripts run only inside the viewport; off-screen actors idle", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 30_000 });
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 30_000 });
 		// Count rMode partitions the host's runModeFor returns for one tick.
 		const partition = () =>
 			page.evaluate(() => {
@@ -1065,12 +1070,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("crossing ARE travel regions preserves the player and both areas on a round trip", async ({
 		page,
 	}) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk");
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 30_000 });
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 30_000 });
 		// Teleport onto a point known to be inside Tran0602 (5-vertex travel
 		// region, destination AR0602/entrance Exit0601 — area-boot-real-disc
 		// pins both); the frame loop's findTravelTarget drives the swap.
@@ -1171,8 +1176,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("Ilyich's reply starts a fight that persists across an area round trip", async ({
 		page,
 	}) => {
-		await page.goto("/?game=/game");
-		await expect(page.locator("#status")).toContainText(/ar0602: .*scripted actor/i, {
+		await page.goto("/?game=/game&grbLog=verbose");
+		await expect(page.locator("#messages")).toContainText(/ar0602: .*scripted actor/i, {
 			timeout: 60_000,
 		});
 		await expect
@@ -1314,8 +1319,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	});
 
 	test("an unavailable travel destination leaves the current session usable", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 60_000 });
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 60_000 });
 		await page.evaluate(() => {
 			const session = window.__grbSim;
 			window.__beforeFailedTravel = session;
@@ -1323,7 +1328,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			session.map.findTravelTarget(pos).dest = "BADTRAVL";
 			session.pc.pos = pos;
 		});
-		await expect(page.locator("#status")).toContainText(/Travel to BADTRAVL failed/);
+		await expect(page.locator("#messages")).toContainText(/Travel to BADTRAVL failed/);
 		await expect(page.locator("#areas")).toHaveValue(AR0601);
 		const before = await page.evaluate(() => window.__grbSim.game.gameTime);
 		await expect
@@ -1338,8 +1343,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// with the level, and the switch itself must be a visible event.
 		const logs = [];
 		page.on("console", (m) => logs.push(m.text()));
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 
@@ -1372,8 +1377,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(2);
 
 		// Engine stream mirrors into the Game Log window (user request
-		// 2026-11-09): anything that passes the logger threshold shows up
-		// under the 🔧 engine category, not only in the debug console.
+		// 2026-11-09), gated by the 🔧 chip — "you mirror what you can
+		// see" (round 84): grbLog=verbose boots the mirror OFF (console
+		// already streams; the scrollback must stay readable), so the
+		// test flips the chip on, then checks the mirror lands.
+		await page.click('#messages .grb-chip[data-cat="engine"]');
 		await page.evaluate(() => window.grbLogger.warning("E2E", "engine-mirror-check"));
 		await expect(page.locator("#messages .grb-msg-engine").last()).toContainText(
 			"engine-mirror-check",
@@ -1387,8 +1395,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// ships none). Debug stream names each resolution.
 		const logs = [];
 		page.on("console", (m) => logs.push(m.text()));
-		await page.goto(`/?game=/game&area=AR0602&grbLog=debug`);
-		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+		// grbLog=debug: console needs the DEBUG engine stream (the [Sprite]
+		// lines) — which also switches the 🔍 verbose log chip on and keeps
+		// the 🔧 mirror off (store.js verbose/mirrorEngine, round 84).
+		await page.goto(`/?game=/game&grbLog=debug&area=AR0602`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
 		await page.check("#walk"); // sprites attach when the sim boots the area

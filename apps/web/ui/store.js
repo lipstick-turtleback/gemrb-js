@@ -84,21 +84,6 @@ export const trade = makeStore({
 export const char = makeStore({ open: true, equipOpen: false, snapshot: null });
 
 /**
- * HUD status line (migrated #status onto the window layer — AGENTS.md
- * "next" done). { text, error, paused }: main.js status() pushes view
- * state ("ar0601: 1024×768px · walking → …"), `error` colors it red, and
- * `paused` is composed into the text by the StatusHud window — the space
- * suffix never round-trips through a DOM string anymore. Always open;
- * drag/resize/persist like every other .grb-win, but no close (rule 6:
- * the #status id stays findable at all times).
- */
-export const status = makeStore({
-	text: "Pick a game root (folder containing chitin.key).",
-	error: false,
-	paused: false,
-});
-
-/**
  * The talk window (migrated #dlg onto the window layer — AGENTS.md "next
  * focus" done). Host pushes { open, speaker: { name, race, type } | null,
  * text, options: [{ slot, text }], auto: { kind, slot } | null, anchor:
@@ -155,6 +140,27 @@ export function bindTradeHandlers(h) {
 export function getTradeActions() {
 	return tradeActions;
 }
+
+// Power-user debug mode (⚙️ ?grbLog=verbose|debug — same param as the engine
+// console stream, main.js): the 🔍 verbose log chip starts ON (e2e and devs
+// keep watching routine read-outs they used to read off the removed #status
+// window) and the engine→log mirror starts OFF — the console already streams
+// every line, and mirroring the DEBUG tier (tick + Scripting + Action, ~30
+// lines/s) would churn the 120-entry scrollback and evict the world lines
+// the window is for (user classification law 2026-11-10). Mutated by the
+// category chips so the mirror follows what the user sees.
+export const verbose = {
+	on: /debug|verbose/i.test(
+		typeof location === "undefined"
+			? ""
+			: (new URLSearchParams(location.search).get("grbLog") ?? ""),
+	),
+};
+
+// Gates the mainLogger→Game Log mirror (main.js). Starts as the inverse of
+// `verbose` (power-user mode streams the console only) and follows the 🔧
+// chip: you mirror what you can see.
+export const mirrorEngine = { on: !verbose.on };
 
 let msgSeq = 0;
 /** Append a message, keeping the last `max` (GemRB message window scrollback).

@@ -115,9 +115,9 @@ import {
 	gameLog,
 	inspect,
 	journal,
+	mirrorEngine,
 	popups,
 	pushMessage,
-	status as statusStore,
 	trade,
 } from "./ui/store.js";
 
@@ -224,8 +224,14 @@ globalThis.grbLogger = mainLogger;
 // so we keep LEVEL..end, which carries the owner tag.
 {
 	const prevSink = mainLogger.sink;
+	// The 🔧 chip gates the mirror (you mirror what you can see): in
+	// power-user mode (?grbLog=verbose|debug, store.js verbose) the mirror
+	// starts off because the console already streams everything — pasting
+	// ~30 DEBUG lines/s into the window would evict the world lines the
+	// scrollback (max 120) exists to keep.
 	mainLogger.sink = (entry) => {
 		prevSink(entry);
+		if (!mirrorEngine.on) return;
 		const sp = entry.text.indexOf(" ");
 		gameLog("engine", sp === -1 ? entry.text : entry.text.slice(sp + 1));
 	};
@@ -287,11 +293,14 @@ el("regen").addEventListener("click", async () => {
 	gameLog("world", `New hero: ${gen.name} the ${gen.class} (lvl ${gen.level}, hp ${gen.hpMax}).`);
 });
 
-// The HUD status line (#status) lives on the window layer (ui/overlays.jsx
-// StatusHud); this is the single push point — the old direct write into the
-// toolbar row's span is gone (AGENTS.md rule 6 keeps the id, not the host).
+// The #status HUD window is gone (user call 2026-11-10: the Game Log already
+// is the status surface). This single push point now CLASSIFIES into it:
+// routine host read-outs (walk targets, boot telemetry, hints — the user's
+// "move to x, y" example) go to the 🔍 debug tier, hidden unless verbose;
+// errors go to the always-visible 📊 status category. e2e boots with
+// ?grbLog=verbose and reads #messages where it used to read #status.
 function status(msg, isError = false) {
-	statusStore.set({ text: msg, error: isError, paused: statusStore.get().paused });
+	pushMessage({ cat: isError ? "status" : "debug", text: msg });
 }
 
 // ---------------------------------------------------------------- loading
@@ -1223,7 +1232,7 @@ function orderWalk(sx, sy) {
 	if (sim?.traveling) return false;
 	const wx = (sx - camera.tx) / camera.scale;
 	const wy = (sy - camera.ty) / camera.scale;
-	mainLogger.message("UI", "walk order → ({}, {})", Math.round(wx), Math.round(wy));
+	mainLogger.debug("UI", "walk order → ({}, {})", Math.round(wx), Math.round(wy));
 	if (!sim) {
 		// boot still streaming ARE/CRE/BCS — hold the order until the world is up
 		pendingWalk = { sx, sy };
@@ -1768,18 +1777,29 @@ function actorTipLines(a, ids) {
 		actorNames.get(a) ?? a.shortName ?? a.scriptName ?? a.creResRef ?? `#${a.globalId}`,
 	]);
 	if (a.hp !== undefined) {
-		lines.push(["", `hp ${Math.max(0, Math.round(a.hp))}/${a.hpMax ?? "?"}`]);
+		// The one stat worth a graphic: current/max HP bar (user request
+		// 2026-11-10 — mini panel with the most important stats).
+		lines.push([
+			"tip-hp",
+			`hp ${Math.max(0, Math.round(a.hp))}/${a.hpMax ?? "?"}`,
+			[Math.max(0, Math.round(a.hp)), a.hpMax ?? 0],
+		]);
 	}
-	const idBits = [];
+	// Combat meta row: the numbers that matter when deciding to fight —
+	// class/lvl, effective AC and THAC0 straight off the CRE boot fields
+	// (area-boot.js actor.ac = cre.effectiveAc :292, actor.thac0 :298).
+	const metaBits = [];
 	if (a.cre) {
-		idBits.push(`race ${tipSym(ids, "race", a.cre.race)}`);
-		idBits.push(`class ${tipSym(ids, "class", a.cre.class)}`);
+		const lv = a.level != null ? ` ${a.level}` : "";
+		metaBits.push(`${tipSym(ids, "class", a.cre.class)}${lv}`);
 	}
-	if (idBits.length) lines.push(["tip-sub", idBits.join(" · ")]);
+	if (a.stats || a.ac !== undefined) metaBits.push(`AC ${a.stats?.getSignedStat(STAT.AC) ?? a.ac}`);
+	if (a.thac0 !== undefined) metaBits.push(`hit ${a.thac0}`);
+	if (metaBits.length) lines.push(["tip-sub", metaBits.join(" · ")]);
 	const ea = a.allegiance ?? 0;
 	const hostile = isHostileTo(ea);
 	const status = hostile ? "hostile" : isTalkable(ea) ? "talkable" : "friendly";
-	lines.push([hostile ? "tip-bad" : "", `${status} · ea ${tipSym(ids, "ea", ea)}`]);
+	lines.push([hostile ? "tip-bad" : "tip-sub", `${status} · ea ${tipSym(ids, "ea", ea)}`]);
 	return lines;
 }
 /** Rebuild only when the rendered content actually changed (draw runs at rAF). */
@@ -1802,10 +1822,21 @@ function updateActorTip(a) {
 	if (key !== tipKey) {
 		tipKey = key;
 		actorTip.replaceChildren();
-		for (const [cls, text] of lines) {
+		for (const [cls, text, bar] of lines) {
 			const div = document.createElement("div");
 			if (cls) div.className = cls;
-			div.textContent = text;
+			if (bar) {
+				// tip-hp: [progress bar, numeric readout] (user mini-panel).
+				const prog = document.createElement("progress");
+				prog.value = bar[0];
+				prog.max = bar[1] || 1;
+				const num = document.createElement("span");
+				num.className = "tip-num";
+				num.textContent = text;
+				div.append(prog, num);
+			} else {
+				div.textContent = text;
+			}
 			actorTip.append(div);
 		}
 	}
@@ -1951,10 +1982,10 @@ function executeAction(target, actionId) {
 		consumeThieving(r);
 		if (r.ok) {
 			c.opened = true; // our addition: open state for the view
-			status(`opened ${c.name || "container"} · ${c.items.length} item(s)`);
+			gameLog("trade", `opened ${c.name || "container"} · ${c.items.length} item(s)`);
 			openContainerView(c, lastClick);
 		} else {
-			status(`locked: ${c.name || "container"} (lock difficulty ${c.lockDifficulty})`);
+			gameLog("status", `locked: ${c.name || "container"} (lock difficulty ${c.lockDifficulty})`);
 		}
 		return;
 	}
@@ -1971,7 +2002,7 @@ function executeAction(target, actionId) {
 	if (actionId === "disarm") {
 		const r = tryDisarm(c, tctx);
 		consumeThieving(r);
-		status(r.ok ? `disarmed · trap gone` : `disarm failed · trap sprang (if any)`);
+		gameLog("status", r.ok ? `disarmed · trap gone` : `disarm failed · trap sprang (if any)`);
 		return;
 	}
 	if (actionId === "bash") {
@@ -2000,7 +2031,7 @@ function executeAction(target, actionId) {
 		);
 		return;
 	}
-	status(`${actionId}: mechanics not ported`);
+	gameLog("status", `${actionId}: mechanics not ported`);
 }
 
 /**
@@ -2058,7 +2089,7 @@ function consumeThieving(result, victim = null) {
 				break;
 			case "xp":
 				sim.game.log.push(`xp +${ev.individual} (share of ${ev.xp})`);
-				status(`+${ev.individual} XP (shared ${ev.xp})`);
+				gameLog("world", `+${ev.individual} XP (shared ${ev.xp})`);
 				gameLog("status", `You gain ${ev.individual} XP (shared ${ev.xp}).`);
 				pushChar();
 				break;
@@ -2392,7 +2423,7 @@ function bindTradeUi() {
 	bindEquipHandlers({
 		equip: async (index) => {
 			const ctx = sim?.equip;
-			if (!ctx) return status("equipment tables unavailable");
+			if (!ctx) return gameLog("status", "equipment tables unavailable");
 			const target = ctx.inv.items[index]; // capture before the move
 			if (!target) return;
 			// The ITM facts must resolve before the slot law runs: equip.js
@@ -2407,12 +2438,14 @@ function bindTradeUi() {
 			if (ctx.inv.items[index] !== target) return; // stale click
 			const r = autoEquip({ ...ctx, index });
 			if (!r.ok) {
-				void icons.itemMeta(target.resref).then((m) => status(`${m.name} cannot be equipped`));
+				void icons
+					.itemMeta(target.resref)
+					.then((m) => gameLog("status", `${m.name} cannot be equipped`));
 				return;
 			}
 			void (async () => {
 				const m = await icons.itemMeta(target.resref);
-				status(`equipped ${m.name} → ${slotLabel(r.slot)}`);
+				gameLog("world", `equipped ${m.name} → ${slotLabel(r.slot)}`);
 				gameLog("trade", `You equip ${m.name} (${slotLabel(r.slot)}).`);
 				if (r.swapped) {
 					const s = await icons.itemMeta(r.swapped.resref);
@@ -2453,7 +2486,7 @@ function bindTradeUi() {
 			if (!r.ok) return;
 			void (async () => {
 				const m = await icons.itemMeta(r.entry.resref);
-				status(`unequipped ${m.name}`);
+				gameLog("world", `unequipped ${m.name}`);
 				gameLog("trade", `You unequip ${m.name} (${slotLabel(slot)}).`);
 				// The slot's equipping effects leave with the item
 				// (RemoveSlotEffects → RemoveEquippingEffects, Inventory.cpp:
@@ -2782,12 +2815,13 @@ async function startTalk() {
 	const active = sim.game.activeDialog;
 	if (active && !active.ended) return;
 	const target = sim.hover;
-	if (!target || target === sim.pc) return status("nothing to talk to (hover a creature)");
+	if (!target || target === sim.pc)
+		return gameLog("status", "nothing to talk to (hover a creature)");
 	if (!target.dialogResRef) {
-		return status(`${target.shortName ?? `#${target.globalId}`} has nothing to say`);
+		return gameLog("status", `${target.shortName ?? `#${target.globalId}`} has nothing to say`);
 	}
 	const session = await openDialog({ game: sim.game, speaker: sim.pc, target, talkCount: true });
-	if (!session) return status(`dialog "${target.dialogResRef}" not found`);
+	if (!session) return gameLog("status", `dialog "${target.dialogResRef}" not found`);
 	gameLog("dialog", `You begin a conversation with ${target.shortName ?? `#${target.globalId}`}.`);
 	status(
 		`talking to ${target.shortName ?? `#${target.globalId}`} · 1-9 reply · enter cont/exit · esc ends`,
@@ -2936,9 +2970,8 @@ window.addEventListener("keydown", (e) => {
 	if (e.code === "Space") {
 		e.preventDefault(); // the page must not scroll
 		sim.paused = !sim.paused;
-		// The · PAUSED suffix is composed in the StatusHud window (store),
-		// not spliced back into a DOM string the way the toolbar row did.
-		statusStore.set({ ...statusStore.get(), paused: sim.paused });
+		// No StatusHud anymore — pause is a log line like everything else.
+		status(sim.paused ? "PAUSED" : "resumed");
 		return;
 	}
 	if (e.key === "t" || e.key === "T") {
