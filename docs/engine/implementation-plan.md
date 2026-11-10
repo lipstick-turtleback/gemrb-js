@@ -24,6 +24,11 @@ Round 92 closes audit P09: player equipment and NPC boot now share the
 longer dropped), and `equippedMainHand` reads the melee-effect band before
 AUTOEQUIP's row, so a worn shield cannot mask the swing.
 [decisions](./decisions.md#2026-11-10--round-92-one-weapon-projection-band-aware-main-hand-audit-p09).
+Round 93 closes audit P08: `See`/`Detect` end with `CanSee`'s
+`Map::IsVisibleLOS` ray for actor senders (SIDEWALL and opaque doors
+block), while non-actor senders keep BG2's range-only pass
+(`GSUtils.cpp:581–595`).
+[decisions](./decisions.md#2026-11-10--round-93-seedetect-line-of-sight-audit-p08).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

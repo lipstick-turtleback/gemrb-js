@@ -77,10 +77,16 @@ export function registerCoreTriggers(registry) {
 	// VOODOO_VISUAL_RANGE = 28 (Scriptable.cpp:34). WithinRange Core.cpp:
 	// 201-204 compares to Feet2Pixels (Core.cpp:175-181), whose sin²/cos²
 	// ellipse (16 px/foot horizontal, 12 vertical — the BG2 isometric 2:1.5
-	// grid) is exactly `(dx/16)² + (dy/12)² ≤ feet²`.
-	// DEV (documented): the final map->IsVisibleLOS limb is skipped — the
-	// sim has no per-map visibility/LOS bitmap yet, so "seen" is
-	// range-only. LastSeen/LastMarked/LastTrigger bookkeeping
+	// grid) is exactly `(dx/16)² + (dy/12)² ≤ feet²`. Final limb
+	// (GSUtils.cpp:596): map->IsVisibleLOS(target->SMPos, Sender->SMPos) —
+	// SIDEWALL cells (plus the GetBlockedTile DOOR_OPAQUE fixup) block
+	// sight, impassable terrain and stamped actors do not (Map.cpp:2314–2317);
+	// our Map::isVisibleLOS ports exactly that (pathfinder.js raycast).
+	// The limb only constrains ACTOR senders: a non-actor sender takes the
+	// `los = HasFeature(RULES_3ED)` branch — false on BG2 — and returns 1
+	// after the range check alone (GSUtils.cpp:581–595, upstream's own
+	// ar6102 SeeDeadMandal note), so area scripts see through walls.
+	// DEV (documented): LastSeen/LastMarked/LastTrigger bookkeeping
 	// (GSUtils.cpp:626-638) is skipped — no objects bag on Scriptable yet.
 	const seeCore = ({ trigger, owner, world, detect }) => {
 		const target = world.resolveObject?.(trigger.object ?? null, owner) ?? null;
@@ -92,7 +98,9 @@ export function registerCoreTriggers(registry) {
 		// numeric result is identical to See for both triggers.
 		void detect;
 		const feet = owner.stats?.getStat?.(STAT.VISUALRANGE) ?? 28;
-		return withinRangeFeet(owner, target, feet) ? 1 : 0;
+		if (!withinRangeFeet(owner, target, feet)) return 0;
+		if (owner.type === TYPE.ACTOR && !target.map.isVisibleLOS(owner.pos, target.pos)) return 0;
+		return 1;
 	};
 	registerTrigger(registry, "See", (ctx) => seeCore({ ...ctx, detect: false }));
 	registerTrigger(registry, "Detect", (ctx) => seeCore({ ...ctx, detect: true }));

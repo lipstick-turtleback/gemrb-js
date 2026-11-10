@@ -25,10 +25,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { PATH_MAP_FLAGS } from "@grb/core";
+import { TYPE } from "../src/constants.js";
 import {
 	bindActionIds,
 	bindTriggerIds,
 	evaluateTrigger,
+	isVisibleLOS,
 	registerCoreActions,
 	registerCoreTriggers,
 } from "../src/index.js";
@@ -236,6 +239,55 @@ test("See/Detect resolve null, dead, cross-map, and the visual-range ellipse", (
 	const shortSighted = { x: 0, y: 0, map: mapA, stats: statsOf({ [STAT.VISUALRANGE]: 1 }) };
 	assert.equal(run("See", { x: 16, y: 0, map: mapA }, 0, shortSighted), 1); // 1 ft
 	assert.equal(run("See", { x: 17, y: 0, map: mapA }, 0, shortSighted), 0); // 1.06 ft
+});
+
+test("See applies the IsVisibleLOS limb for actor senders; area senders skip it (audit P08)", () => {
+	// CanSee's final limb (GSUtils.cpp:596): map->IsVisibleLOS(target, sender)
+	// — SIDEWALL cells block sight (Map.cpp:2314–2317). Non-actor senders take
+	// the `los = HasFeature(RULES_3ED)` branch — false on BG2 — and return 1
+	// on range alone (GSUtils.cpp:581–595, upstream's ar6102 SeeDeadMandal
+	// note): area scripts see through walls.
+	const losMap = {
+		id: "LOS",
+		searchmap: {
+			// one SIDEWALL cell at (15,8) of the 16×12 px nav grid (Region.h:88–89)
+			cellFlags: (cx, cy) => (cy === 8 && cx === 15 ? PATH_MAP_FLAGS.SIDEWALL : 0),
+		},
+		isVisibleLOS(s, d) {
+			// the same delegation Map::isVisibleLOS (map.js) does
+			return isVisibleLOS(this.searchmap, s, d);
+		},
+	};
+	const sender = {
+		type: TYPE.ACTOR,
+		x: 100,
+		y: 100,
+		pos: { x: 100, y: 100 },
+		map: losMap,
+	}; // searchmap cell (6,8)
+	const behind = {
+		x: 420,
+		y: 100,
+		pos: { x: 420, y: 100 },
+		map: losMap,
+	}; // 20 ft E — inside 28 ft, the horizontal ray crosses cell (15,8)
+	assert.equal(run("See", behind, 0, sender), 0); // range passes, LOS blocks
+	assert.equal(run("Detect", behind, 0, sender), 0); // Detect shares the limb
+	const beside = {
+		x: 420,
+		y: 220,
+		pos: { x: 420, y: 220 },
+		map: losMap,
+	}; // the ray runs through rows 9–13 and misses the wall cell
+	assert.equal(run("See", beside, 0, sender), 1);
+	const area = {
+		type: TYPE.AREA,
+		x: 100,
+		y: 100,
+		pos: { x: 100, y: 100 },
+		map: losMap,
+	};
+	assert.equal(run("See", behind, 0, area), 1); // non-actor sender: range only
 });
 
 test("Range is plain squared pixels against (int0+1)² with DiffMode int1", () => {

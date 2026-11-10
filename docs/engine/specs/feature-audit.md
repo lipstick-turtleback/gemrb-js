@@ -95,6 +95,11 @@ AUTOEQUIP landing row. The real-disc integration equips a disc
 shield on row 9, a longsword in the band, and pins the greatsword's
 range 2 and longsword's `rechargeFlags 3` through the projection.
 
+Round 93 addresses P08. `See`/`Detect` now enforce `CanSee`'s final
+`Map::IsVisibleLOS` limb for actor senders while keeping the BG2
+rule that non-actor senders pass on range alone, as upstream's own
+comment records.
+
 ## Confirmed defects and flakes
 
 | ID      | Priority                                        | Finding                                                              | Evidence and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -111,6 +116,16 @@ range 2 and longsword's `rechargeFlags 3` through the projection.
 | **P10** | Playable loop                                   | **Desktop browser picker advertises unavailable areas.**             | The Chromium dropdown had 249 options including its placeholder. KEY membership admits 248 areas, but only eight in this installation have readable ARE, actual WED and primary TIS bytes. For example, AR0700 has ARE and script data but its floor WED is unavailable. Distinguish missing archives from missing runtime support and verify an advertised area can actually load its floor. [Picker](../../../apps/web/main.js#L352), [floor loader](../../../packages/core/src/world/area.js#L39)                                                                                                   |
 | **P11** | Gate reliability                                | **Real-data Dexterity AC test is flaky.**                            | The first real-data suite failed at `ensureDexMods resolved from the disc`. The isolated test and a full rerun passed. The test sleeps 50 ms after starting asynchronous I/O. STR has the same test pattern. The production loaders are also fire-and-forget, so a first combat tick can read a missing ability row. Test and runtime should await actual readiness and exercise a deliberately delayed load. [DEX test](../../../packages/sim/test/dexmod-real-disc.test.js#L33), [ability loading](../../../packages/sim/src/ability-bonuses.js#L115)                                                |
 | **P12** | After basic fight, sooner if the slice needs it | **Canonical extended projectiles fail decode.**                      | Every one of the 94 flagged area-extension records tested was 768 bytes, while the JS parser requires 1,024. `ARROWEX`, `CLOUD`, and `CLOUDKIL` are examples. The failure is separate from the unimplemented explosion simulation. Pin the 0x300-byte layout with a real-disc case and keep a genuinely truncated case. [Decoder](../../../packages/core/src/formats/pro.js#L237), [projectile spec](projectiles.md#3-pro-v10-binary-layout)                                                                                                                                                           |
+
+**P08 fixed in round 93.** `seeCore` (`script-triggers.js`) ends with
+`CanSee`'s ray limb — `target.map.isVisibleLOS(owner.pos, target.pos)`
+(`GSUtils.cpp:596`, SIDEWALL + DOOR_OPAQUE block per `Map.cpp:2314–2317`)
+— but only for ACTOR senders; a non-actor sender takes the
+`los = HasFeature(RULES_3ED)` branch, false on BG2, and returns 1 on
+range alone (`GSUtils.cpp:581–595`, upstream's iwd2 ar6102 `SeeDeadMandal`
+comment, kept verbatim). The synthetic pin — SIDEWALL cell inside visual
+range ⇒ `See`/`Detect` 0 for the actor, 1 across the same wall for
+`TYPE.AREA` — is in `script-stats-identity.test.js`.
 
 **P09 fixed in round 92.** The equip→combat contract is now one
 function: `weaponInfoFromHeader` (`combat.js`) carries the whole

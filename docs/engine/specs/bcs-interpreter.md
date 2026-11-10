@@ -309,11 +309,15 @@ activation laws out of GemRB produced the map-level spec
   `VOODOO_VISUAL_RANGE`, `Scriptable.cpp:34`; `GetVisualRange`
   `Scriptable.cpp:1644–1652`). `WithinRange`
   (`Core.cpp:201–204` + `Feet2Pixels :175–181`) is an **ellipse**:
-  `(dx/16)² + (dy/12)² ≤ feet²` in searchmap px. **Deviation**: `CanSee`'s
-  LOS-bitmap test not modeled (radius-only; strictly more permissive). The
-  searchmap-ray predicate `Map::IsVisibleLOS` landed in round 67
-  (`movement-pathfinding.md` §7) and gates `Attack`, but SeeCore's own
-  visibility leg is `CanSee` — the map's LOS bitmap — still unported.
+  `(dx/16)² + (dy/12)² ≤ feet²` in searchmap px. `CanSee`'s final limb
+  `return map->IsVisibleLOS(target->SMPos, Sender->SMPos)`
+  (`GSUtils.cpp:596`; SIDEWALL blocks, `Map.cpp:2314–2317`) landed in round
+  93 (audit P08) via `Map::isVisibleLOS` (`movement-pathfinding.md` §7, the
+  round-67 ray also gating `Attack`) — but only for **ACTOR senders**: a
+  non-actor sender takes `los = HasFeature(RULES_3ED)` — false on BG2 — and
+  `CanSee` returns 1 on the range check alone (`GSUtils.cpp:581–595`, the
+  iwd2 ar6102 SeeDeadMandal comment). LastSeen/LastMarked/LastTrigger
+  bookkeeping remains skipped (no objects bag).
 - **`Range` (0x1b)** (`Triggers.cpp:1535–1581`): raw squared px vs `(int0+1)²`
   (the `+1` is real — `Range(4)` accepts dist² 25), DiffMode on **int1**
   (0 ≤ 1 == 2 < 3 > 4 ≥ 5 !=); null or cross-area ⇒ 0. The old sim used

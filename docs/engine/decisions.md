@@ -3236,3 +3236,37 @@ alone projects to `null`, the longsword projection is pinned field for
 field (`range 1`, `rechargeFlags 3` = USESTRENGTH|USESTRENGTH_DMG), and
 SW2H10's header `range 2` proves reach survives the projection.
 Law: feature-audit P09.
+
+## 2026-11-10 — round 93: See/Detect line of sight (audit P08)
+
+Audit P08 was the last standing deviation in the script-trigger family:
+`See`/`Detect` skipped `CanSee`'s final limb. Upstream law
+(`GameScript/GSUtils.cpp:560–641`): `CanSee` = ValidTarget → same non-null
+map → range limb → **`return map->IsVisibleLOS(target->SMPos,
+Sender->SMPos)`** (`:596`). The ray is the round-67 searchmap cast
+(`PathFinder.cpp:816–837`): SIDEWALL cells block, and via the
+GetBlockedTile fixup so do DOOR_OPAQUE doors, while plain impassable
+terrain and stamped actors do not (`Map.cpp:2314–2317`).
+
+The nuance that makes this more than a ray: the `los` local that gates the
+limb (`GSUtils.cpp:581–595`). An **actor** sender gets
+`dist = GetVisualRange()`, `los = true` — LOS enforced. A **non-actor**
+sender gets `dist = VOODOO_VISUAL_RANGE` and `los =
+HasFeature(RULES_3ED)` — **false on BG2** — so `if (!los) return 1;`
+bypasses the ray entirely: area scripts see through walls. Upstream's own
+comment cites iwd2 ar6102 (`SeeDeadMandal`) for exactly why that quirk
+stays. Ported verbatim: `seeCore` consults
+`target.map.isVisibleLOS(owner.pos, target.pos)` only when
+`owner.type === TYPE.ACTOR`.
+
+`Map::isVisibleLOS` (`map.js:183`) and the pathfinder ray were already
+committed (round 67) for the `Attack` walk-or-swing gate — this round only
+wired the third consumer, plus `game.js`'s target selection already uses
+it. LastSeen/LastMarked/LastTrigger bookkeeping (`GSUtils.cpp:626–638`)
+stays skipped: no objects bag on Scriptable yet (documented DEV).
+
+Coverage: `script-stats-identity.test.js` gains a pin — a synthetic
+SIDEWALL cell inside visual range zeroes `See`/`Detect` for an actor
+sender, the same target one row off is seen, and the identical wall is
+invisible to an area sender (`TYPE.AREA` ⇒ range-only, BG2). Law:
+feature-audit P08.

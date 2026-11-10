@@ -180,10 +180,13 @@ swap law and resurrected the phantom dialog; killed with this port.
   override, `Interface.cpp:1593–1595`, never applies to BG2).
 - `WithinRange` (`core/Game/Core.cpp:201–204`) is an **ellipse** in searchmap
   pixels via `Feet2Pixels` (`:175–181`): `(dx/16)² + (dy/12)² ≤ feet²`.
-  **Deviation**: `Map::IsVisibleLOS` (line-of-sight) is _not_ modeled —
-  unportable without the tile/wallgroup model; a radius-only `See` is strictly
-  more permissive, which is safe for our blocks (guards still reject far
-  actors; the LeaderOf law does the real work).
+  `CanSee`'s final limb `Map::IsVisibleLOS` (line-of-sight, `GSUtils.cpp:596`)
+  landed in round 93 (audit P08): `seeCore` consults
+  `target.map.isVisibleLOS(owner.pos, target.pos)` — SIDEWALL cells (and
+  DOOR_OPAQUE via the fixup) block sight — but only for **ACTOR senders**;
+  non-actor senders take the `los = HasFeature(RULES_3ED)` branch, false on
+  BG2, and return 1 on range alone (`GSUtils.cpp:581–595`, upstream's ar6102
+  SeeDeadMandal note).
 - `Range(O, I)` (`Triggers.cpp:1535–1581`): plain squared searchmap pixels vs
   `(int0 + 1)²` (`+1` — Range(4) accepts dist²=25), DiffMode on **int1**
   (0 ≤, 1 ==, 2 <, 3 >, 4 ≥, 5 !=).
@@ -207,7 +210,9 @@ setter re-renders `#dlg`). `dialog.js::DialogSession.end()` clears it
 ## 8. Deviations summary (sim vs upstream)
 
 1. Clock: 10 tps vs GemRB 15 (`script-runner.js` TICKS_PER_SECOND).
-2. `See` has no line-of-sight (radius/ellipse only) — §6.
+2. `See`/`Detect` line-of-sight: closed in round 93 — `CanSee`'s
+   `Map::IsVisibleLOS` limb gates ACTOR senders, area senders stay
+   range-only per BG2 (`GSUtils.cpp:581–595`) — §6.
 3. `GetVisualRange`'s VOODOO_VISUAL_RANGE fallback for non-actor senders
    (`Scriptable.cpp:1648–1650`) not modeled — every sender reads the seeded
    stat, and CRE import seeds BG2 actors the very same 28
