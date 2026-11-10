@@ -859,7 +859,23 @@ or the travel exit. The actual `NEWGAME.bcs` first response contains
 `ActionOverride(Imoen,Unlock("Cell03"))` immediately followed by
 `ActionOverride(Imoen,OpenDoor("Cell03"))`. The real-disc test extracts
 both records and verifies the unlock at dispatch and open on Imoen's
-queue. It supplies the two cutscene actors directly. Starting and
-running the complete cutscene, including its creature creation and
-dialogue, are the remaining prerequisites for leaving the authored
-cell through normal play.
+queue. Round 87 sources Imoen from the real campaign roster and creates
+CSJon from the area's original order. The test dispatches the final
+orders directly. The cutscene runner and its opening dialogue sequence
+are the remaining prerequisites for leaving the cell through normal
+play. [Campaign actor loading](area-boot-sequence.md#persistent-npcs-at-campaign-boot)
+
+### Pending cutscene runner
+
+`StartCutSceneMode` and `EndCutSceneMode` toggle the cutscene mode
+(`Actions.cpp:840–848`). In BG2 it suppresses normal script evaluation
+while previously queued actions still drain (`Scriptable.cpp:282–303`).
+`StartCutScene` loads the named BCS and calls `EvaluateAllBlocks` with
+`int0` (`Actions.cpp:851–855`). The BG2 zero branch skips conditions,
+takes the first response from each block, and resolves the recipient
+from object slot one of the response's first action. It executes the
+response on that recipient and releases the current action afterward.
+An unresolved recipient skips that block. Non-actor recipients wrap
+the response with interrupt toggles. The nonzero branch evaluates
+conditions and uses the ordinary response set
+(`GameScript.cpp:1936–1991`).

@@ -476,6 +476,15 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 87): **campaign actors and mouse controls**. The default
+browser campaign mounts Imoen, Jaheira and Minsc from `BALDUR.GAM`,
+and AR0602's script now creates CSJon. The two actual cell-opening
+actions run with these actors in a headless check. The cutscene runner
+remains pending. Right-click moves over ground and opens actions over
+objects. Right-drag pans, left-click inspects and left-drag selects the
+party. [Area boot](./specs/area-boot-sequence.md#persistent-npcs-at-campaign-boot)
+and [browser controls](./specs/interaction.md#4-browser-mouse-controls).
+
 Landed (round 86): **compiled action overrides and scripted unlock**.
 The real demo's `NEWGAME.bcs` orders clear and open `Cell03` on Imoen's
 queue once she is present. The test supplies the cutscene actors.

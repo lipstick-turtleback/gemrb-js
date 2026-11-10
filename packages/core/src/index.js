@@ -66,6 +66,7 @@ export {
 	GEM_ENCRYPTION_KEY,
 	isEncrypted,
 } from "./formats/encr.js";
+export { parseGamNpcRoster } from "./formats/gam.js";
 export { parseIds } from "./formats/ids.js";
 export {
 	findWeaponExtHeader,

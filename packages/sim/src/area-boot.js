@@ -28,9 +28,11 @@ import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
 import { ensureDmgInfo } from "./dmginfo.js";
 import { Door } from "./doors.js";
+import { snapToWalkable } from "./entrance.js";
 import { addItem, makeInventory, makeStack } from "./inventory.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
+import { clampOrientation } from "./orientation.js";
 import { createProjectileServer } from "./projectiles.js";
 import { RandomTreasure } from "./random-treasure.js";
 import { createScriptLoader, isRealResRef } from "./script-loader.js";
@@ -214,54 +216,21 @@ export async function bootArea({
 		LOG_LEVEL.MESSAGE,
 	);
 
-	let scripted = 0;
-	let creEmbedded = 0;
-	let creLoaded = 0;
-	let creMissing = 0;
-	for (const entry of entities.actors) {
-		// ARE embeds the CRE unless AF_CRE_NOT_LOADED; otherwise fetch by resRef.
-		let cre = null;
-		let creSource = null;
-		if (entry.embedded) {
-			creSource = areBytes.subarray(entry.creOffset, entry.creOffset + entry.creSize);
-		} else if (isRealResRef(entry.creResRef)) {
-			try {
-				creSource = await scheduler.getBytes(entry.creResRef, TYPE_BY_EXT.cre);
-				if (!creSource || creSource.length === 0) {
-					creSource = null;
-					emit(`cre ${entry.creResRef} not found for ${entry.name}`, LOG_LEVEL.WARNING);
-					creMissing++;
-				}
-			} catch {
-				// GemRB: CRE not found → the ARE entry gets no actor; log + skip.
-				emit(`cre ${entry.creResRef} not found for ${entry.name}`, LOG_LEVEL.WARNING);
-				creMissing++;
-			}
-		}
-		if (creSource) {
-			try {
-				cre = parseCre({ name: entry.creResRef || entry.name, bytes: creSource });
-				if (entry.embedded) creEmbedded++;
-				else creLoaded++;
-			} catch (err) {
-				emit(
-					`cre ${entry.creResRef || entry.name} failed to parse: ${err.message}`,
-					LOG_LEVEL.WARNING,
-				);
-				creMissing++;
-			}
-		}
-
-		const actor = new Scriptable({ type: TYPE.ACTOR, scriptName: entry.name || entry.creResRef });
-		// Diagnostics label context (debug-label.js): every warning this
-		// actor's scripts emit now carries the area resRef.
-		actor.areaId = name;
-		// GemRB: isPC means party membership (party[]), not actor type —
-		// ARE-placed creatures are NPCs until a script recruits them.
+	async function prepareActor({
+		cre,
+		creResRef,
+		scriptName,
+		scripts,
+		pos,
+		orientation,
+		talkCount,
+	}) {
+		const actor = new Scriptable({ type: TYPE.ACTOR, scriptName });
 		actor.isPC = false;
-		actor.x = entry.pos.x;
-		actor.y = entry.pos.y;
-		actor.facing = entry.orientation;
+		actor.x = pos.x;
+		actor.y = pos.y;
+		actor.facing = orientation;
+		if (talkCount !== undefined) actor.talkCount = talkCount; // GAMImporter.cpp:489–496
 		if (cre) {
 			// Keep the parsed CRE on the actor. GemRB decomposes every header
 			// field into Actor/BaseStats at load (CREImporter::ReadV1Header);
@@ -486,24 +455,96 @@ export async function bootArea({
 		}
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.
-		actor.creResRef = entry.embedded ? "" : String(entry.creResRef ?? "").trim();
+		actor.creResRef = creResRef;
 
 		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
-			let resRef = entry.scripts[ACTR_SLOTS[slot]];
+			let resRef = scripts?.[ACTR_SLOTS[slot]];
 			// CRE fallback for empty ARE slots (ARE override semantics).
 			if (!isRealResRef(resRef) && cre) {
 				const creIndex = CRE_INDEX_BY_SLOT[ACTR_SLOTS[slot]];
 				if (creIndex !== undefined) resRef = cre.scripts[creIndex];
 			}
 			const compiled = await scriptLoader.load(resRef);
-			if (compiled) {
-				actor.addScript(slot, compiled);
-				scripted++;
-			}
+			if (compiled) actor.addScript(slot, compiled);
 		}
-		// Every ARE actor walks: GemRB creates them as movable (the CRE
+		// Every creature walks: GemRB creates them as movable (the CRE
 		// immobile flag is not yet parsed — movement spec §3).
 		actor.movable = new Movable({ actor, map });
+		return actor;
+	}
+
+	// Actions.cpp:757–760 / GSUtils.cpp:849–918 use the same CRE import as
+	// the ARE and GAM paths. Prepare asynchronously, then let the action
+	// mount the actor on its own simulation pass if it is still running.
+	map.prepareCreature = async ({ resRef, scriptName, pos, orientation }) => {
+		if (!isRealResRef(resRef)) return null;
+		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.cre);
+		if (!bytes) return null;
+		const cre = parseCre({ name: resRef, bytes });
+		return prepareActor({
+			cre,
+			creResRef: resRef,
+			scriptName: scriptName || cre.scriptName,
+			pos: snapToWalkable(map, pos),
+			orientation: clampOrientation(orientation),
+		});
+	};
+
+	let scripted = 0;
+	let creEmbedded = 0;
+	let creLoaded = 0;
+	let creMissing = 0;
+	// Game.cpp:828–842 PlacePersistents follows the ARE load. The sim
+	// attaches matching GAM records in roster order and uses their authored
+	// CREs; Game.cpp:906–953 NPCLEVEL replacement is pending.
+	const persistents = game.campaignRoster.filter((entry) => entry.area.toUpperCase() === name);
+	for (const entry of [...entities.actors, ...persistents]) {
+		const persistent = entry.area !== undefined;
+		const embedded = Boolean(entry.embedded || entry.embeddedCre);
+		const label = entry.name || entry.creResRef || "embedded NPC";
+		// AREImporter embeds ARE actors unless AF_CRE_NOT_LOADED. GAM
+		// records use their embedded CRE offset or external resref
+		// (GAMImporter.cpp:459–485).
+		let cre = null;
+		let creSource = entry.embeddedCre ?? null;
+		if (entry.embedded) {
+			creSource = areBytes.subarray(entry.creOffset, entry.creOffset + entry.creSize);
+		} else if (!embedded && isRealResRef(entry.creResRef)) {
+			try {
+				creSource = await scheduler.getBytes(entry.creResRef, TYPE_BY_EXT.cre);
+				if (!creSource || creSource.length === 0) {
+					creSource = null;
+					emit(`cre ${entry.creResRef} not found for ${label}`, LOG_LEVEL.WARNING);
+					creMissing++;
+				}
+			} catch {
+				// GemRB: CRE not found → the ARE entry gets no actor; log + skip.
+				emit(`cre ${entry.creResRef} not found for ${label}`, LOG_LEVEL.WARNING);
+				creMissing++;
+			}
+		}
+		if (creSource) {
+			try {
+				cre = parseCre({ name: label, bytes: creSource });
+				if (embedded) creEmbedded++;
+				else creLoaded++;
+			} catch (err) {
+				emit(`cre ${label} failed to parse: ${err.message}`, LOG_LEVEL.WARNING);
+				creMissing++;
+			}
+		}
+
+		if (persistent && !cre) continue; // GAMImporter.cpp:483–485: no CRE, no actor
+		const actor = await prepareActor({
+			cre,
+			creResRef: embedded ? "" : String(entry.creResRef ?? "").trim(),
+			scriptName: persistent ? cre.scriptName : entry.name || entry.creResRef,
+			scripts: entry.scripts,
+			pos: entry.pos,
+			orientation: persistent ? clampOrientation(entry.orientation) : entry.orientation,
+			talkCount: persistent ? entry.talkCount : undefined,
+		});
+		if (actor.scripts.some(Boolean)) scripted++;
 		map.addActor(actor, game);
 	}
 

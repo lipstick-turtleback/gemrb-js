@@ -169,7 +169,7 @@
 			"target": "apps/web/creature-info.js + apps/web/ui/overlays.jsx (InspectWindow) + apps/web/ui/store.js (inspect) + packages/sim/src/area-boot.js (actor.cre diagnostic projection)",
 			"status": "ported",
 			"tests": ["apps/web/creature-info.test.js", "e2e/viewer.spec.js (creature inspector)"],
-			"notes": "i/shift-click/right-click; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push; right-click no longer orders (deviation: run-toggle not ported)"
+			"notes": "i, left click, or the object menu; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push"
 		},
 		{
 			"source": "core/Scriptable/Scriptable.cpp:120–136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) — the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
@@ -207,7 +207,7 @@
 				"packages/sim/test/containers.test.js (interaction suite)",
 				"e2e/viewer.spec.js (right-click action menu)"
 			],
-			"notes": "deviations in specs/interaction.md: left click never attacks (menu-only); 48 px walk-then-act gate (GemRB has none); float menu = PST precedent, BG2 uses cursor modes; lockpick/bash/steal rolls deferred (sltlock/sltsteal)"
+			"notes": "deviations in specs/interaction.md: right click moves on ground or opens an object menu; right drag pans, left click inspects, left drag selects the party; object actions retain the 48 px approach gate"
 		},
 		{
 			"source": "core/Map.cpp:258–388/1742–1752/2588–2600 (entrance placement, attach and remove actor); core/GameScript/GSUtils.cpp:1382–1417 (MoveBetweenAreasCore); core/Game.cpp:393–431/685–699 (campaign start and current map)",
@@ -431,9 +431,9 @@
 			"tests": [
 				"packages/sim/test/doors.test.js",
 				"packages/sim/test/interaction-doors.test.js",
-				"e2e/viewer.spec.js: clicking a door issues ToggleDoor"
+				"e2e/viewer.spec.js: a door menu issues ToggleDoor"
 			],
-			"discEvidence": "e2e on real AR0602 (21 doors): visible unlocked closed door menu shows Open (describe() label) + enabled Bash open + disabled Pick lock; left click flips isDoorOpen through the engine tick and the door's trigger queue carries 0x70 with the PC globalId",
+			"discEvidence": "e2e on real AR0602 (21 doors): visible unlocked closed door menu shows Open (describe() label) + enabled Bash open + disabled Pick lock; the Open menu choice flips isDoorOpen through the engine tick and the door's trigger queue carries 0x70 with the PC globalId",
 			"notes": "specs/doors.md §11 (HitTest/GetDoor) + specs/interaction.md §9 (hover/click/menu law, incl. §2 correction: TryToPick dispatches per type, never searches targets). Deviations: door scripts do not tick (round 69) so TRIGGER_CLICKED is stamped but unconsumed; menu shows lockpick AND disarm though TryToPick :1830–1836 picks one (RemoveTraps unported); per-door cursor icons Door::GetCursor :327–350 unported (pick cursor); no tile repaint on flip (WED ToggleTiles deferred). Decisions: 2026-11-10 round 73."
 		},
 		{

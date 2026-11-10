@@ -56,9 +56,13 @@ cutscene remain separate coverage. [Door key law](doors.md#6-doortryunlock-doorc
 
 Round 86 addresses P04. The original campaign spawn is confined by
 `Cell03`. The demo's `NEWGAME.bcs` delegates unlocking and opening it
-to Imoen. Both compiled orders work when their cutscene actors are
-present. The complete opening still needs the cutscene runner and
-creature lifecycle. [Compiled action overrides](bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell)
+to Imoen. Round 87 mounts her from the real campaign roster and
+creates CSJon from the opening area script. Both compiled cell orders
+work with those actors. The complete opening still needs the cutscene
+runner. The browser now separates right-click ground movement from
+object actions, right-drag panning, left-click inspection and left-drag
+party selection. The Ilyich encounter still runs with those bindings.
+[Campaign actor loading](area-boot-sequence.md#persistent-npcs-at-campaign-boot)
 
 ## Confirmed defects and flakes
 

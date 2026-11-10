@@ -232,11 +232,11 @@ The demo's resource index supplies `BALDUR.GAM` as `GAMEV2.0`. It has
 22 nonparty roster entries of 0x160 bytes each
 (`GAMImporter.cpp:32–35/191–196`). Three belong to AR0602.
 
-| CRE | Script name | Position |
-| --- | --- | --- |
-| `JAHEIR7` | `jaheira` | (3898, 2676) |
-| `MINSC7` | `Minsc` | (4029, 2759) |
-| `IMOEN10` | `Imoen` | (3198, 2837) |
+| CRE       | Script name | Position     |
+| --------- | ----------- | ------------ |
+| `JAHEIR7` | `jaheira`   | (3898, 2676) |
+| `MINSC7`  | `Minsc`     | (4029, 2759) |
+| `IMOEN10` | `Imoen`     | (3198, 2837) |
 
 These entries reference separate CRE resources. The importer reads
 the record's CRE location, resref, facing, area and position
@@ -246,8 +246,31 @@ the GAM. A zero offset chooses the external resource
 talk count (`GAMImporter.cpp:489–496`). `Game::PlacePersistents`
 attaches matching NPCs to the loaded map (`Game.cpp:828–842`).
 
-The browser currently mounts ARE actors only. Imoen is absent when
-the opening script tries to address her. Campaign roster loading and
-`CreateCreature("CSJon", ...)` are separate prerequisites for
-`NEWGAME.bcs`. The test for its final cell-opening actions supplies
-both actors as fixtures. [Compiled action overrides](bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell)
+Normal browser campaign startup loads that roster and attaches entries
+for the current area after its ARE actors. Travel uses the same roster
+for newly visited areas, and the browser's area cache preserves live
+instances on return. Explicit area previews use ARE placements alone.
+The parser covers BG2 V2.0 and V2.1 nonparty placements, including
+embedded CREs. `ReadPoint` supplies signed coordinates
+(`DataStream.cpp:76–82`). The starter levels use the authored roster
+CREs. GemRB's `NPCLEVEL.2da` replacement only upgrades eligible NPCs
+when the average party level exceeds their level (`Game.cpp:906–953`).
+That replacement and the rest of GAM save loading are pending.
+
+### Scripted creatures
+
+`CreateCreature` loads the requested CRE, attaches the actor to the
+sender's area and uses its absolute point and `int0` facing
+(`Actions.cpp:757–760`, `GSUtils.cpp:849–918`). The point `(-1,-1)`
+means the sender's position for actor and area senders. The sim shares
+the actor builder across ARE, GAM and scripted spawns. It prepares a
+CRE asynchronously and mounts it only when the action resumes. A
+cancelled action cannot attach a late result. The port uses the
+existing walkable-cell snap for blocked points. Trap-launch placement
+and `LastMarked` are pending.
+
+The real-disc test now runs AR0602's `CreateCreature("CSJon", ...)` and
+the two `NEWGAME.bcs` cell-opening records with the real Imoen and
+CSJon. The browser separately verifies that campaign startup creates
+both actors. The cutscene runner must still dispatch the opening
+sequence. [Compiled action overrides](bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell)

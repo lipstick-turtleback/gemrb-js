@@ -21,6 +21,7 @@ import {
 	PATH_MAP_FLAGS,
 	parse2da,
 	parseBam,
+	parseGamNpcRoster,
 	parseIds,
 	parseItm,
 	parseLogLevel,
@@ -47,7 +48,6 @@ import {
 	createRng,
 	createTableLoader,
 	DS_NONAME,
-	defaultActionFor,
 	deriveSlotTypes,
 	detectTrap,
 	EA,
@@ -58,6 +58,7 @@ import {
 	findStealableItem,
 	Game,
 	hoverTarget,
+	IF_NOINT,
 	IF_REALLYDIED,
 	INTERACT_RANGE_PX,
 	inInteractRange,
@@ -786,7 +787,7 @@ let simGen = 0; // invalidates in-flight async boots when the toggle flips
 
 /**
  * @typedef {{
- *   game: Game, map: AreaMap, pc: Scriptable, booted: any,
+ *   game: Game, map: AreaMap, pc: Scriptable, selectedParty: Set<Scriptable>, booted: any,
  *   areas: Map<string, Awaited<ReturnType<typeof bootArea>>>,
  *   traveling: boolean, travelRegion: ReturnType<AreaMap["findTravelTarget"]>,
  *   raf: number, last: number, acc: number, face: number
@@ -854,9 +855,23 @@ async function startSim() {
 		const text = await game.scheduler.getText(table.toUpperCase(), TYPE_BY_EXT.ids).catch(() => "");
 		if (text) scriptRegistry.idsTables.set(table, parseIds(text, `${table}.ids`));
 	}
+	let campaignRoster = [];
+	if (areaData.campaignStart) {
+		// GAMImporter.cpp:191–196 loads persistent NPCs from the campaign
+		// template. Explicit area previews use only the ARE placements.
+		try {
+			const bytes = await game.scheduler.getBytes("BALDUR", TYPE_BY_EXT.gam);
+			if (bytes) campaignRoster = parseGamNpcRoster({ name: "BALDUR.GAM", bytes });
+			else mainLogger.warning("Game", "BALDUR.GAM unavailable; campaign NPC roster is empty");
+		} catch (error) {
+			mainLogger.warning("Game", "Could not load the campaign NPC roster: {}", error.message);
+		}
+		if (gen !== simGen) return;
+	}
 	const g = new Game({
 		rng: createRng(SIM_SEED),
 		scriptRegistry,
+		campaignRoster,
 	});
 	// FeedbackLevel (Interface.h:697) defaults to 0 — engine-faithful
 	// silence. DOCUMENTED DEVIATION: this host raises it to
@@ -987,7 +1002,7 @@ async function startSim() {
 	// off the edge keep ticking and the party never sees stutter at the
 	// boundary.
 	map.runModeFor = (a) => {
-		if (a.isPC) return "run"; // the player always ticks
+		if (a.isPC || g.party.includes(a)) return "run"; // the party always ticks
 		// Scriptable.cpp:377–410 AddAction sets IF_ACTIVE. Wake off-screen
 		// recipients of forced orders under our viewport-based scheduler.
 		if (a.currentAction?.overridden || a.actionQueue.some((entry) => entry.overridden))
@@ -1067,6 +1082,7 @@ async function startSim() {
 		game: g,
 		map,
 		pc,
+		selectedParty: new Set([pc]),
 		booted,
 		// In-memory area swap-out adapter (Game.cpp:745–783). The game
 		// keeps one resident map; previews still start an independent session.
@@ -1174,7 +1190,7 @@ async function startSim() {
 	};
 	window.__grbCamera = camera;
 	status(
-		`${areaLabel} — walk sim: ${booted.scriptedActorCount}/${booted.entities.actors.length} scripted actor(s) · left click: walk / talk / open · right click: actions`,
+		`${areaLabel} — walk sim: ${booted.scriptedActorCount}/${map.actors.length - 1} scripted actor(s) · right click: move / actions · left click: inspect`,
 	);
 	sim.raf = requestAnimationFrame(function frame(t) {
 		if (!sim) return;
@@ -1190,6 +1206,7 @@ async function startSim() {
 			const by = sim.pc.pos.y;
 			const hpAtTick = sim.pc.hp;
 			sim.game.advanceTicks(n);
+			attachActorSprites(sim.map.actors); // picks up scripted spawns and newly loaded areas
 			// PC endurance seam (host deviation — decisions.md 2026-11-08):
 			// GemRB HP only moves through spells/rest (no regen anywhere in
 			// the core), but the walk-sim demo has no rest screen and a dead
@@ -1346,8 +1363,14 @@ function stopSim() {
 	draw();
 }
 
-/** Spawn = first ARE actor slot (party start), else map center; both
- *  spiral-scanned to the nearest PASSABLE searchmap cell. */
+function selectableParty() {
+	return sim.game.party.filter(
+		(actor) =>
+			actor.map === sim.map && !actor.deactivated && !(actor.internalFlags & IF_REALLYDIED),
+	);
+}
+
+/** GameControl.cpp:2402 orders movement on the selected group. */
 function orderWalk(sx, sy) {
 	if (sim?.traveling) return false;
 	const wx = (sx - camera.tx) / camera.scale;
@@ -1359,7 +1382,27 @@ function orderWalk(sx, sy) {
 		status(`walking → (${Math.round(wx)}, ${Math.round(wy)}) · queued, booting area`);
 		return false;
 	}
-	return walkToWorld(wx, wy);
+	pendingAction = null;
+	const actors = selectableParty().filter((actor) => sim.selectedParty.has(actor));
+	if (!actors.length) return false;
+	let moved = false;
+	for (const [index, actor] of actors.entries()) {
+		if (
+			!actor.movable ||
+			(actor.currentAction &&
+				(actor.currentAction.interruptible === false || actor.internalFlags & IF_NOINT))
+		)
+			continue;
+		actor.stop();
+		// Use adjacent goals for additional members until the formation table
+		// and angle picker (GameControl.cpp:134–238) are wired.
+		const offset = Math.ceil(index / 2) * 3 * SEARCHMAP_TILE_WIDTH;
+		const x = wx + (index % 2 ? offset : -offset);
+		const goal = index ? snapToWalkable(sim.map, { x, y: wy }, null) : { x: wx, y: wy };
+		if (actor.movable.walkTo(goal)) moved = true;
+	}
+	walkStatus(wx, wy, moved);
+	return moved;
 }
 
 /**
@@ -1370,12 +1413,16 @@ function orderWalk(sx, sy) {
  */
 function walkToWorld(wx, wy, goalPx = 0) {
 	const ok = sim.pc.movable.walkTo({ x: wx, y: wy }, goalPx);
+	walkStatus(wx, wy, ok);
+	return ok;
+}
+
+function walkStatus(wx, wy, ok) {
 	status(
 		ok
 			? `walking → (${Math.round(wx)}, ${Math.round(wy)}) · ticks ${sim.game.gameTime}`
 			: "no walkable path there",
 	);
-	return ok;
 }
 
 // Actor body sprites (view state only — the sim is never mutated, AGENTS.md
@@ -1753,6 +1800,13 @@ function drawSim(ctx) {
 			ctx.arc(a.pos.x, a.pos.y - 1, 13 * k, 0, Math.PI * 2);
 			ctx.stroke();
 		}
+		if (sim.selectedParty.has(a)) {
+			ctx.strokeStyle = "#78ffaf";
+			ctx.lineWidth = 1.5 * k;
+			ctx.beginPath();
+			ctx.ellipse(a.pos.x, a.pos.y, 10, 5, 0, 0, 2 * Math.PI);
+			ctx.stroke();
+		}
 	}
 	// --- phase 2: world markers (paths, destination rings, exits) ---
 	if (mv.hasPath) {
@@ -1979,8 +2033,8 @@ function updateActorTip(a) {
 // :2036–2064, walk-first for
 // things you are not touching :2313). The host only projects it: the popup
 // menu is DOM, the set of actions is engine state. Deviations (documented in
-// docs/engine/specs/interaction.md): left-click never attacks — hostile or
-// locked targets default to plain walk, attack/steal are menu-only; and
+// docs/engine/specs/interaction.md): right-click opens an object's action
+// menu or moves over bare ground, left-click is inspection; and
 // container actions gate on INTERACT_RANGE_PX, walking into reach first
 // (GemRB has no range check, GSUtils.cpp:1512; walk-then-act was its answer
 // to the same problem). Doors bypass that gate: their ToggleDoor/PickLock/
@@ -2756,6 +2810,7 @@ function openCtxMenu(sx, sy, target) {
 			closeCtxMenu();
 			if (!a.enabled) return;
 			if (a.id === "inspect") openInspect(target.actor);
+			else if (a.id === "move") orderWalk(sx, sy);
 			else performAction(target, a.id);
 		});
 		ctxMenu.append(b);
@@ -2774,7 +2829,7 @@ window.addEventListener("pointerdown", (e) => {
 });
 
 // --- creature inspector ---------------------------------------------------
-// Debug affordance (web-native): i-on-hover / shift-click / right-click
+// Debug affordance (web-native): i-on-hover / left-click / right-click menu
 // opens the #inspect window with a snapshot of the actor's parsed CRE +
 // live sim state (creature-info.js), refreshed twice a second while open so
 // HP/effect/position rows prove the "shown/updated" halves of the pipeline.
@@ -3148,65 +3203,97 @@ view.addEventListener("wheel", (e) => {
 });
 
 {
-	let drag = null;
-	view.addEventListener("pointerdown", (e) => {
-		drag = { x: e.offsetX, y: e.offsetY, moved: 0 };
-		view.classList.add("dragging");
-		view.setPointerCapture(e.pointerId);
-	});
-	view.addEventListener("pointermove", (e) => {
-		if (!drag) return;
-		camera.tx += e.offsetX - drag.x;
-		camera.ty += e.offsetY - drag.y;
-		drag.moved += Math.abs(e.offsetX - drag.x) + Math.abs(e.offsetY - drag.y);
-		drag = { ...drag, x: e.offsetX, y: e.offsetY };
-		draw();
-	});
-	view.addEventListener("pointerup", (e) => {
-		// A near-stationary *left*-button release while the sim runs issues
-		// the default action for what is under the cursor — GemRB's left
-		// click runs the hovered TargetMode (GameControl.cpp:2282–2294), ours
-		// is defaultActionFor(): floor = walk, talkable creature = talk,
-		// unlocked container = open (walk into reach first, :2313), any door
-		// = open (HandleDoor queues ToggleDoor whatever the lock state,
-		// :2059 — the opcode walks and the engine refuses with "Locked"); a
-		// drag was a pan. Deviation: hostile or locked-container targets
-		// walk only — attack and lockpick are menu-only (docs/engine/specs/
-		// interaction.md).
-		// GemRB's GUIWindow swallows viewport clicks while a dialog is up.
-		// Deviation (user request, decisions.md 2026-11-08): our talk window
-		// is click-through and must never block travel — the world is
-		// frozen by DF_FREEZE_SCRIPTS anyway, so clicks here can't move
-		// actors. Other buttons do not order anything here; right-click
-		// opens the action menu (see contextmenu below) — GemRB maps it to
-		// run-toggle (not ported).
-		if (e.button === 0 && drag && drag.moved <= 4 && (sim || el("walk").checked)) {
-			lastClick = { x: e.offsetX, y: e.offsetY };
-			if (!sim) {
-				orderWalk(e.offsetX, e.offsetY); // pre-boot: plain walk only
-			} else {
-				const target = pickTarget(e.offsetX, e.offsetY);
-				if (e.shiftKey && target.kind === "actor") openInspect(target.actor);
-				else if (target.kind !== "point") {
-					const def = defaultActionFor(sim.pc, target);
-					// null = plain walk; "move" = GemRB walk-first (:2313)
-					if (!def || def.id === "move") orderWalk(e.offsetX, e.offsetY);
-					else performAction(target, def.id);
-				} else orderWalk(e.offsetX, e.offsetY);
-			}
-		}
-		drag = null;
+	const selectionBox = el("selection-box");
+	let gesture = null;
+
+	function pointerPoint(event) {
+		const rect = view.getBoundingClientRect();
+		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+	}
+
+	function bounds(start, end) {
+		return {
+			left: Math.min(start.x, end.x),
+			top: Math.min(start.y, end.y),
+			right: Math.max(start.x, end.x),
+			bottom: Math.max(start.y, end.y),
+		};
+	}
+
+	function cancelGesture(event) {
+		if (gesture?.pointerId !== event.pointerId) return;
+		gesture = null;
+		selectionBox.hidden = true;
 		view.classList.remove("dragging");
+	}
+
+	view.addEventListener("pointerdown", (event) => {
+		if (gesture || (event.button !== 0 && event.button !== 2)) return;
+		const start = pointerPoint(event);
+		gesture = {
+			start,
+			last: start,
+			button: event.button,
+			pointerId: event.pointerId,
+			dragged: false,
+		};
+		if (event.button === 2) view.classList.add("dragging");
+		view.setPointerCapture(event.pointerId);
 	});
-	view.addEventListener("contextmenu", (e) => {
-		// Right-click = the action menu (availableActions, sim/interaction.js)
-		// for creatures and ARE containers; on the ground the same menu shows
-		// just "Move here". GemRB has no popup menu — web float-menu
-		// presentation (PST precedent), the verb law is the ported one.
-		if (!sim) return;
-		e.preventDefault();
-		openCtxMenu(e.offsetX, e.offsetY, pickTarget(e.offsetX, e.offsetY));
+	view.addEventListener("pointermove", (event) => {
+		if (gesture?.pointerId !== event.pointerId) return;
+		const point = pointerPoint(event);
+		if (!gesture.dragged && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 4)
+			return;
+		gesture.dragged = true;
+		if (gesture.button === 2) {
+			camera.tx += point.x - gesture.last.x;
+			camera.ty += point.y - gesture.last.y;
+			gesture.last = point;
+			draw();
+		} else if (sim) {
+			const { left, top, right, bottom } = bounds(gesture.start, point);
+			selectionBox.style.left = `${left}px`;
+			selectionBox.style.top = `${top}px`;
+			selectionBox.style.width = `${right - left}px`;
+			selectionBox.style.height = `${bottom - top}px`;
+			selectionBox.hidden = false;
+		}
 	});
+	view.addEventListener("pointerup", (event) => {
+		if (gesture?.pointerId !== event.pointerId || gesture.button !== event.button) return;
+		const point = pointerPoint(event);
+		const { button, dragged, start } = gesture;
+		cancelGesture(event);
+
+		// GameControl.cpp:450–462/2672–2694 selects actors in the rectangle.
+		// This host selects living party members by their projected feet.
+		if (button === 0 && sim) {
+			if (dragged) {
+				const { left, top, right, bottom } = bounds(start, point);
+				const selected = selectableParty().filter((actor) => {
+					const x = actor.x * camera.scale + camera.tx;
+					const y = actor.y * camera.scale + camera.ty;
+					return x >= left && x <= right && y >= top && y <= bottom;
+				});
+				if (selected.length) sim.selectedParty = new Set(selected);
+			} else {
+				const actor = pickActor(point.x, point.y);
+				if (actor) {
+					if (selectableParty().includes(actor)) sim.selectedParty = new Set([actor]);
+					openInspect(actor);
+				}
+			}
+			draw();
+		}
+		if (button !== 2 || dragged) return;
+		const target = sim ? pickTarget(point.x, point.y) : null;
+		if (target && target.kind !== "point") openCtxMenu(point.x, point.y, target);
+		else if (sim || el("walk").checked) orderWalk(point.x, point.y);
+	});
+	view.addEventListener("pointercancel", cancelGesture);
+	view.addEventListener("lostpointercapture", cancelGesture);
+	view.addEventListener("contextmenu", (event) => event.preventDefault());
 }
 
 el("fit").addEventListener("click", fit);

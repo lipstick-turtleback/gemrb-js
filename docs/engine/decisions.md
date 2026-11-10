@@ -3094,3 +3094,26 @@ Add `Unlock` over the door and container lock state
 (`Actions.cpp:2369–2385`). The real-disc test uses the original
 unlock/open records and fixtures for Imoen and CSJon. The complete
 cutscene and navigation from the campaign spawn remain open.
+
+## 2026-11-10 — round 87: authored campaign actors and mouse input
+
+Load the nonparty roster for campaign sessions from `BALDUR.GAM`
+(`GAMImporter.cpp:32–39/104–105/191–196`). Keep its area placements in
+the game and attach matching actors after the ARE load
+(`Game.cpp:828–842`). Use the same CRE construction for placed,
+persistent and scripted actors. `CreateCreature` mounts the result
+when its action resumes so a late lookup cannot spawn an actor after
+cancellation (`Actions.cpp:757–760`, `GSUtils.cpp:849–918`). The
+browser attaches sprites to newly mounted actors. The real-disc test
+runs CSJon's creation and the compiled cell-opening orders. The
+cutscene runner is still required for normal play from the cell.
+
+Use the requested mouse bindings. Right-click orders movement over
+ground or opens the selected object's actions. Right-drag pans.
+Left-click inspects a character and selects it if it belongs to the
+party. Left-drag selects living party members within the rectangle
+(`GameControl.cpp:450–462/2672–2693`). Keep browser selection in the
+view and issue walking orders in party order (`GameControl.cpp:2402–2442`).
+Additional party members use adjacent destinations until the formation
+table and rotation are ported. The existing object menu keeps the
+same engine verbs and DOM ID.

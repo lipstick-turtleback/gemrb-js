@@ -27,6 +27,7 @@ export class Game extends Scriptable {
 	 *   time?: ReturnType<typeof timeStruct>,
 	 *   maxMapsLoaded?: number,
 	 *   saveHook?: (map: import("./map.js").AreaMap) => void,
+	 *   campaignRoster?: ReturnType<typeof import("@grb/core").parseGamNpcRoster>,
 	 * }} [opts]
 	 */
 	constructor({
@@ -34,6 +35,7 @@ export class Game extends Scriptable {
 		time = timeStruct(),
 		maxMapsLoaded = MAX_MAPS_LOADED,
 		saveHook,
+		campaignRoster = [],
 		scriptRegistry = null,
 	} = {}) {
 		super({ type: TYPE.GLOBAL }); // Game.cpp:70 : Scriptable(ST_GLOBAL)
@@ -98,11 +100,12 @@ export class Game extends Scriptable {
 		/** Opcode handlers shared by every Scriptable here; built from the
 		 * game's TRIGGER.ids/ACTION.ids by the host (buildScriptRegistry). */
 		this.scriptRegistry = scriptRegistry;
-		/** Script-facing world hooks (CreateCreature lands in spawns;
-		 * DisplayString logs). GemRB's equivalents live in Game. */
-		this.spawns = [];
+		/** Script-facing world log (DisplayString, area boot). */
 		this.log = [];
 		this.party = [];
+		// GAMImporter.cpp:191–196, Game.cpp:828–842. Keep placements for
+		// unloaded areas; bootArea mounts the matching CREs when needed.
+		this.campaignRoster = campaignRoster;
 		/** objects.LastTalker — the last GlobalID talked to game-wide
 		 * (Actor.cpp:3653/3724 sets it; banter path). */
 		this.lastTalker = 0;

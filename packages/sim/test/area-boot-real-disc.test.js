@@ -53,13 +53,13 @@ test("AR0602 runs its authored startup on the first tick and then resumes its st
 	assert.equal(game.getVariable("CHAPTER", "GLOBAL"), 1);
 });
 
-test("NEWGAME's compiled Imoen orders unlock and open the authored starting cell", {
+test("The real campaign roster and startup spawn can run NEWGAME's cell-opening orders", {
 	skip,
 }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, parseBcs, TYPE_BY_EXT } = await import("@grb/core");
-	const { Game, Scriptable, bootArea, buildScriptRegistry } = await import("@grb/sim");
+	const { createGameSources, parseBcs, parseGamNpcRoster, TYPE_BY_EXT } = await import("@grb/core");
+	const { Game, bootArea, buildScriptRegistry } = await import("@grb/sim");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
 		{ gamePath: GAME_PATH },
@@ -69,10 +69,40 @@ test("NEWGAME's compiled Imoen orders unlock and open the authored starting cell
 		actionIdsText: await scheduler.getText("ACTION", TYPE_BY_EXT.ids),
 		instantIdsText: await scheduler.getText("INSTANT", TYPE_BY_EXT.ids),
 	});
-	const game = new Game({ scriptRegistry: registry });
+	const campaignRoster = parseGamNpcRoster({
+		name: "BALDUR.GAM",
+		bytes: await scheduler.getBytes("BALDUR", TYPE_BY_EXT.gam),
+	});
+	assert.equal(campaignRoster.length, 22);
+	const game = new Game({ scriptRegistry: registry, campaignRoster });
 	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0602" });
 	const cell = map.doors.find((door) => door.scriptName === "Cell03");
 	assert.ok(cell.isLocked());
+	const imoen = game.findActorByScriptName("IMOEN");
+	assert.equal(imoen?.creResRef, "IMOEN10");
+	assert.deepEqual(imoen.pos, { x: 3198, y: 2837 });
+	assert.equal(imoen.talkCount, 0);
+	assert.equal(game.findActorByScriptName("MINSC")?.creResRef, "MINSC7");
+	assert.equal(game.findActorByScriptName("JAHEIRA")?.creResRef, "JAHEIR7");
+
+	const spawn = map.script.scripts[0].blocks
+		.flatMap((block) => block.responses[0].actions)
+		.find((action) => action.str0 === "csjon");
+	assert.ok(spawn, "AR0602 has an authored CreateCreature order");
+	const prepare = map.prepareCreature;
+	let pending;
+	map.prepareCreature = (opts) => (pending = prepare(opts));
+	map.script.queueActions([spawn], game);
+	map.script.processActions();
+	assert.equal(map.script.currentAction.action, spawn);
+	assert.equal(game.findActorByScriptName("CSJON"), null, "preparation does not mount the actor");
+	await pending;
+	map.script.processActions();
+	const sender = game.findActorByScriptName("CSJON");
+	assert.ok(sender);
+	assert.deepEqual(sender.pos, { x: spawn.x, y: spawn.y });
+	assert.equal(sender.facing, spawn.int0);
+
 	const script = parseBcs({
 		name: "NEWGAME",
 		bytes: await scheduler.getBytes("NEWGAME", TYPE_BY_EXT.bcs),
@@ -82,10 +112,8 @@ test("NEWGAME's compiled Imoen orders unlock and open the authored starting cell
 	);
 	assert.equal(orders.length, 2);
 	assert.ok(registry.instantActionIds.has(orders[0].id), "Unlock is in the disc's INSTANT.ids");
-	// The opening cutscene still needs creature creation. Supply its two
-	// actors to isolate dispatch of these original BCS records.
-	const sender = map.addActor(new Scriptable({ scriptName: "CSJon" }), game);
-	const imoen = map.addActor(new Scriptable({ scriptName: "Imoen" }), game);
+	// The cutscene scheduler is separate. Feed its final orders to the
+	// real sender after AR0602's creation order and the roster are mounted.
 	sender.queueActions(orders, game);
 	sender.processActions();
 	assert.equal(cell.isLocked(), false);

@@ -41,7 +41,26 @@ has **no distance check at all** for talking/attacking (`DoAction` just enqueues
 unconditionally — `GSUtils.cpp:1512–1560` builds the action, range never inspected) — the script
 side may refuse but the click always queues.
 
-## 4. Our deviations (all in `interaction.js` comments)
+## 4. Browser mouse controls
+
+| Gesture                                     | Behavior                                                                                                      |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Right-click the ground                      | Move the selected party members.                                                                              |
+| Right-click a character, door, or container | Open the object's action menu.                                                                                |
+| Hold the right button and drag              | Pan the map. Releasing the button completes the pan.                                                          |
+| Left-click a character                      | Open the creature inspector. Clicking a party member also selects that member alone.                          |
+| Left-drag                                   | Draw a selection rectangle and select living party members inside it. An empty rectangle preserves selection. |
+
+The browser uses the requested mouse bindings over GemRB's cursor modes.
+Selection follows the rectangle and replacement law in
+`GameControl.cpp:450–462/2672–2693`. The browser tests actor feet in
+screen space and restricts selection to the party. GemRB also handles
+controllable summons. A ground order follows selected party order and
+stops the previous interruptible command
+(`GameControl.cpp:2402–2442`). The web host offsets additional members
+around the clicked point while the formation table and rotation are
+pending. The DOM draws the selection rectangle and the canvas draws
+selection rings. Pan, selection and inspection are host state.
 
 - `INTERACT_RANGE_PX = 48` + walk-then-act: click on an out-of-range target orders a walk with
   goal distance `INTERACT_RANGE_PX` (`Movable.walkTo(dest, goalPx)`), and the action executes
@@ -50,10 +69,6 @@ side may refuse but the click always queues.
   within one cell (12 px) of the requested circle and GemRB has no range gate at all
   (`GSUtils.cpp:1512–1560`) — a second strict re-check would fight the grid's quantization.
   Chosen because a walk sim on a web page wants touch-friendly, deterministic feedback.
-- **Left click never attacks**: hostile hover defaults to plain walk (attack is menu-only). One
-  accidental click must not start a crime in a first-look web viewer. `defaultActionFor`:
-  disabled container → null (walk); unlocked container → `open`; locked container → `move`
-  (walk to it — then the menu); talkable + has dialog → `talk`; hostile → null.
 - The right-click popup menu has no BG2 equivalent (BG2 uses cursor modes). Precedent:
   **PST's float menu** — an on-target action list. Menu content = `availableActions` (the same
   law), so the UI can never offer an action the sim would refuse.
@@ -121,9 +136,8 @@ plain left click on a door stamps `TRIGGER_CLICKED (0x70)` with the actor's
 globalId **on the door** (`:2048–2051`) and queues ToggleDoor `int0 = door
 globalId` (`:2056–2060`) — **even on a locked door**: the refusal is the
 opcode's law (`DoorLocked` + `TRIGGER_FAILEDTOOPEN`, [`doors.md`](doors.md) §8),
-not the click's. Hence `defaultActionFor` on a door is **always `open`** (locked
-containers deviate to walk-first, §4 — a locked container is a thievery risk, a
-locked door is not), and the host `orderDoor` **bypasses `INTERACT_RANGE_PX`**:
+not the click's. In the browser, choosing **Open** from the door menu
+issues this same order. The host `orderDoor` **bypasses `INTERACT_RANGE_PX`**:
 the door is an engine target, ToggleDoor carries its own walk limb
 (`MoveNearerTo` via `closestApproach`, `Actions.cpp:2651`) and re-waits
 (`SetWait(1)`) until in range. ATTACK modal on a door → BashDoor (`:2045–2047`).

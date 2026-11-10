@@ -1019,17 +1019,45 @@ export function registerCoreActions(registry) {
 			dbg("Action", "Deactivate: {} leaves the scheduler", describeActor(target ?? owner));
 		return "done";
 	});
-	registerAction(registry, "CreateCreature", ({ action, world }) => {
-		// area spawning lands with the CRE layer; queue a spawn request so
-		// hosts can observe it without the sim needing CRE support.
-		if (!world.spawns) world.spawns = [];
-		world.spawns.push({
-			resRef: action.str0,
-			x: action.x,
-			y: action.y,
-			face: action.int2,
-		});
-		info("Action", "CreateCreature {} queued at ({},{})", action.str0, action.x, action.y);
+	// Actions.cpp:757–760 / GSUtils.cpp:849–918. CRE lookup is async in
+	// the sim. Hold the source slot and mount only on its next action pass.
+	registerAction(registry, "CreateCreature", ({ action, owner, world, entry }) => {
+		const map = owner.map ?? world.currentMap;
+		if (!entry || !map?.prepareCreature) return "done";
+		if (!entry.creatureLoad) {
+			const point = action.point ?? { x: action.x, y: action.y };
+			const pos = point.x === -1 && point.y === -1 ? { ...owner.pos } : point;
+			const load = { map, settled: false, actor: null, error: null };
+			entry.creatureLoad = load;
+			void map
+				.prepareCreature({
+					resRef: action.str0,
+					scriptName: action.str1,
+					pos,
+					orientation: action.int0,
+				})
+				.then(
+					(actor) => {
+						load.actor = actor;
+						load.settled = true;
+					},
+					(error) => {
+						load.error = error;
+						load.settled = true;
+					},
+				);
+			return undefined;
+		}
+		const load = entry.creatureLoad;
+		if (!load.settled) return undefined;
+		if (!load.actor) {
+			warn(
+				"Action",
+				"CreateCreature {} failed: {}",
+				action.str0,
+				load.error?.message ?? "CRE missing",
+			);
+		} else if (load.map === map) map.addActor(load.actor, world);
 		return "done";
 	});
 	// Spell-casting wrappers of SpellCore (GSUtils.cpp:2236). Flags per

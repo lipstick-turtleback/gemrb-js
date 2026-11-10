@@ -403,7 +403,7 @@ export class Scriptable {
 		// on receipt; otherwise its own action pass drains the queue.
 		if (instant && this.map && !this.currentAction && !this.actionQueue.length) {
 			this.currentAction = entry;
-			const result = handler({ action, owner: this, world });
+			const result = handler({ action, owner: this, world, entry });
 			if (result === "done" && this.currentAction === entry) this.currentAction = null;
 			return;
 		}
@@ -440,7 +440,8 @@ export class Scriptable {
 			// Re-evaluate until the opcode releases it; without a resolvable
 			// opcode the action keeps holding (fake/foreign owners included).
 			if (fn) {
-				this.currentAction.done = fn({ action, owner: this, world }) === "done";
+				this.currentAction.done =
+					fn({ action, owner: this, world, entry: this.currentAction }) === "done";
 			}
 			// The opcode itself may drop the slot (Continue clears the queue).
 			if (this.currentAction?.done) {
@@ -489,8 +490,9 @@ export class Scriptable {
 				describeActor(this),
 				entry.action.name ?? actionNameById(entry.world.scriptRegistry, entry.action.id),
 			);
-			const res = fn({ action: entry.action, owner: this, world: entry.world });
-			this.currentAction = { ...entry, done: res === "done" };
+			const res = fn({ action: entry.action, owner: this, world: entry.world, entry });
+			entry.done = res === "done";
+			this.currentAction = entry;
 			if (this.currentAction.done) {
 				dbg(
 					"Scripting",
