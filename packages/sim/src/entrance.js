@@ -133,13 +133,15 @@ export function resolveEntrancePlacement(map, opts) {
  * @param {{ searchmap?: { isBlocked(x:number,y:number,o:{allowActors:boolean}):boolean, cellFromPixels(x:number,y:number):{cx:number,cy:number}, cellCenter(cx:number,cy:number):{x:number,y:number}, inBounds(cx:number,cy:number):boolean } }} map
  * @param {{x:number,y:number}} pos placement point, map px
  * @param {(level:string,msg:string,...args:any[])=>void} [log]
+ * @param {{ allowActors?: boolean }} [options] false for successive party arrivals
  * @returns {{x:number,y:number}} pos, or the center of the nearest free cell
  */
-export function snapToWalkable(map, pos, log = defaultLog) {
+export function snapToWalkable(map, pos, log = defaultLog, { allowActors = true } = {}) {
 	const sm = map?.searchmap;
 	if (!sm) return pos;
+	const options = { allowActors };
 	const { cx, cy } = sm.cellFromPixels(pos.x, pos.y);
-	if (sm.inBounds(cx, cy) && !sm.isBlocked(pos.x, pos.y, { allowActors: true })) return pos;
+	if (sm.inBounds(cx, cy) && !sm.isBlocked(pos.x, pos.y, options)) return pos;
 	// Chebyshev spiral, generous radius (64 cells ≈ one screen).
 	const R = 64;
 	for (let r = 1; r <= R; r++) {
@@ -150,7 +152,7 @@ export function snapToWalkable(map, pos, log = defaultLog) {
 				const y = cy + dy;
 				if (!sm.inBounds(x, y)) continue;
 				const c = sm.cellCenter(x, y);
-				if (!sm.isBlocked(c.x, c.y, { allowActors: true })) {
+				if (!sm.isBlocked(c.x, c.y, options)) {
 					log?.(
 						"WARNING",
 						"snapToWalkable: entry point ({}, {}) is impassable, snapped to ({}, {})",

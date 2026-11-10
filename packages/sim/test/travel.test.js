@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PATH_MAP_FLAGS } from "@grb/core";
 
+import { EA, STATE_STUNNED } from "../src/constants.js";
 import { Game } from "../src/game.js";
 import { AreaMap } from "../src/map.js";
 import { Movable } from "../src/movable.js";
@@ -42,6 +43,27 @@ test("findTravelTarget misses the L-shape notch and outside space", () => {
 
 test("an empty map has no travel targets", () => {
 	assert.equal(new AreaMap().findTravelTarget({ x: 0, y: 0 }), null);
+});
+
+test("a whole-party exit requires the living party to gather and be able to move", () => {
+	const game = new Game();
+	const area = new AreaMap();
+	const elsewhere = new AreaMap();
+	const companion = new Scriptable();
+	companion.allegiance = EA.PC;
+	area.addActor(companion, game);
+	game.party.push(companion);
+	companion.pos = { x: 401, y: 0 };
+	const exit = { x: 0, y: 0 };
+	assert.equal(game.canTravelTogether(area, exit), false);
+	companion.x = 400;
+	assert.equal(game.canTravelTogether(area, exit), true);
+	companion.state = STATE_STUNNED;
+	assert.equal(game.canTravelTogether(area, exit), false);
+	companion.state = 0;
+	assert.equal(game.canTravelTogether(elsewhere, exit), false);
+	companion.allegiance = EA.ENEMY;
+	assert.equal(game.canTravelTogether(area, exit), false);
 });
 
 test("moving an existing actor clears its source footprint and preserves its identity and actions", () => {

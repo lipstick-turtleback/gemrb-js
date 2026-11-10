@@ -53,14 +53,24 @@ test("AR0602 runs its authored startup on the first tick and then resumes its st
 	assert.equal(game.getVariable("CHAPTER", "GLOBAL"), 1);
 });
 
-test("AR0602 runs its original opening through the rescue dialog", { skip }, async () => {
+test("AR0602 recruits Imoen and reaches Ilyich from the authored starting cell", {
+	skip,
+}, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources, parseGamNpcRoster, parseSearchmap, PATH_MAP_FLAGS, TYPE_BY_EXT } =
 		await import("@grb/core");
-	const { Game, Scriptable, Movable, Searchmap, EA, bootArea, buildScriptRegistry } = await import(
-		"@grb/sim"
-	);
+	const {
+		Game,
+		Scriptable,
+		Movable,
+		Searchmap,
+		EA,
+		STAT,
+		bootArea,
+		buildScriptRegistry,
+		openDialog,
+	} = await import("@grb/sim");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
 		{ gamePath: GAME_PATH },
@@ -79,7 +89,7 @@ test("AR0602 runs its original opening through the rescue dialog", { skip }, asy
 		bytes: await scheduler.getBytes("BALDUR", TYPE_BY_EXT.gam),
 	});
 	assert.equal(campaignRoster.length, 22);
-	const game = new Game({ scriptRegistry: registry, campaignRoster });
+	const game = new Game({ scriptRegistry: registry, campaignRoster, rng: () => 0.5 });
 	const searchmap = new Searchmap(
 		parseSearchmap({
 			name: "AR0602SR",
@@ -102,6 +112,7 @@ test("AR0602 runs its original opening through the rescue dialog", { skip }, asy
 	pc.isPC = true;
 	pc.hp = pc.hpMax = 18;
 	pc.allegiance = EA.PC;
+	pc.movementRate = 15;
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, game);
 	game.party.push(pc);
@@ -125,11 +136,67 @@ test("AR0602 runs its original opening through the rescue dialog", { skip }, asy
 	assert.equal(game.activeDialog?.resRef.toUpperCase(), "IMOEN10");
 	assert.equal(game.activeDialog?.target.globalId, imoen.globalId);
 	assert.equal(imoen.talkCount, 1);
-	game.activeDialog.end();
+	const rescue = game.activeDialog;
+	const imoenId = imoen.globalId;
+	const imoenPos = { ...imoen.pos };
+	game.addJournalEntry(465);
+	for (const state of [0, 1, 2, 6, 9, 10, 18, 26, 14, 25, 13]) {
+		assert.equal(rescue.stateIndex, state);
+		const reply = (await rescue.options())[0] ?? rescue.autoOption();
+		await rescue.chooseOption(reply.slot);
+	}
+	assert.equal(game.activeDialog, null);
+	for (let tick = 0; tick < 32 && game.party.length === 1; tick++) game.worldTick();
+	assert.deepEqual(game.party, [pc, imoen]);
+	assert.equal(imoen.globalId, imoenId);
+	assert.deepEqual(imoen.pos, imoenPos);
+	assert.equal(imoen.allegiance, EA.PC);
+	assert.equal(imoen.isPC, true);
+	assert.equal(imoen.dialogResRef, "IMOENJ");
+	assert.ok(imoen.stats.getBase(STAT.MC_FLAGS) & 0x8000);
+	assert.equal(imoen.stats.getBase(STAT.EXPLORE), 1);
+	assert.equal(game.findJournalEntry(465), null);
+	assert.equal(game.joinParty(imoen), 1);
+	assert.deepEqual(game.party, [pc, imoen]);
+	assert.equal(
+		game.triggers.filter((entry) => entry.id === 4 && entry.param1 === imoenId).length,
+		1,
+	);
+	// Imoen is standing in the doorway. Give her a walking order first.
+	const companionGoal = { x: 3632, y: 2850 };
+	assert.equal(imoen.movable.walkTo(companionGoal), true);
+	game.advanceTicks(80);
+	assert.ok(Math.hypot(imoen.x - companionGoal.x, imoen.y - companionGoal.y) < 16);
 	assert.equal(pc.movable.walkTo(corridor), true);
 	game.advanceTicks(80);
 	assert.equal(game.findActorByScriptName("CSJON"), null);
 	assert.ok(Math.hypot(pc.x - corridor.x, pc.y - corridor.y) < 16);
+
+	const walk = async (target, distance = 0) => {
+		assert.equal(pc.movable.walkTo(target, distance), true);
+		for (let tick = 0; tick < 800 && pc.movable.inMove; tick++) {
+			game.worldTick();
+			await new Promise(setImmediate);
+		}
+		assert.equal(pc.movable.inMove, false);
+		assert.ok(Math.hypot(pc.x - target.x, pc.y - target.y) <= Math.max(16, distance));
+	};
+	const door = map.doors.find((actor) => actor.scriptName === "Door14");
+	assert.equal(door.isDoorOpen(), false);
+	await walk(door.toOpen[0]);
+	// The same internal action the browser uses when clicking Open.
+	pc.queueActions([{ id: -1, name: "toggledoor", int0: door.globalId }], game);
+	game.advanceTicks(1);
+	assert.equal(door.isDoorOpen(), true);
+	const ilyich = map.actors.find((actor) => actor.creResRef === "DUECLA01");
+	await walk(ilyich.pos, 40);
+	const encounter = await openDialog({ game, speaker: pc, target: ilyich, talkCount: true });
+	assert.equal(encounter?.resRef.toUpperCase(), "ILYICH");
+	await encounter.chooseOption((await encounter.options())[0].slot);
+	assert.equal(encounter.stateIndex, 1);
+	await encounter.chooseOption(encounter.autoOption().slot);
+	game.advanceTicks(16);
+	assert.equal(ilyich.allegiance, EA.ENEMY);
 });
 
 test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {

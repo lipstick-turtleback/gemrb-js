@@ -8,12 +8,21 @@ import { mainLogger } from "@grb/core";
 
 import { banterTick } from "./banter.js";
 import { isInvisibleTo, withinRangeFeet } from "./combat.js";
-import { COMBAT_COUNTER, EA, IF_REALLYDIED, MAX_MAPS_LOADED } from "./constants.js";
+import {
+	COMBAT_COUNTER,
+	EA,
+	IF_REALLYDIED,
+	MAX_MAPS_LOADED,
+	MC_BEENINPARTY,
+	STATE_CANTMOVE,
+	TRIGGER_JOINS,
+} from "./constants.js";
+import { describeActor } from "./debug-label.js";
 import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
 import { info } from "./log.js";
 import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
-import { STAT } from "./stats.js";
+import { STAT, STATE } from "./stats.js";
 import { getHour, timeStruct } from "./time.js";
 
 // GemRB Game.h GAMEID_MIN: real actors live at/above this, so the special
@@ -169,6 +178,44 @@ export class Game extends Scriptable {
 	/** Interface::HasFeedback — `FeedbackLevel & type` (Interface.cpp:3040–3042). */
 	hasFeedback(type) {
 		return (this.feedbackLevel & type) !== 0;
+	}
+
+	/** Actions.cpp:3097–3139 and Game.cpp:433–507, BG2 scripted join.
+	 * The campaign roster contains placements only. The live actor stays
+	 * in its map, and the party list takes the same actor in slot order. */
+	joinParty(actor) {
+		if (actor?.type !== TYPE.ACTOR || !this.currentMap || actor.map !== this.currentMap) return -1;
+		const stats = actor.stats;
+		if (stats) stats.setBase(STAT.MC_FLAGS, stats.getBase(STAT.MC_FLAGS) | MC_BEENINPARTY);
+		actor.allegiance = EA.PC;
+		const dialogs = this.tableLoader?.peek?.("pdialog");
+		if (dialogs?.getRow(actor.scriptName)) {
+			actor.dialogResRef = dialogs.getField(actor.scriptName, "JOIN_DIALOG_FILE");
+		}
+		stats?.setBase(STAT.EXPLORE, 1);
+
+		const slot = this.party.indexOf(actor);
+		if (slot !== -1) return slot;
+		actor.isPC = true;
+		this.party.push(actor);
+		actor.movable?.stamp(); // refresh the searchmap footprint as PC
+		this.addTrigger(TRIGGER_JOINS, actor.globalId);
+		info("Game", "{} joined the party (slot {})", describeActor(actor), this.party.length);
+		this.onPartyJoin?.(actor);
+		return this.party.length - 1;
+	}
+
+	/** Game.cpp:1282–1317, the BG2 whole-party exit's CanMove check.
+	 * Familiars are pending. No-area members are ignored per the same law. */
+	canTravelTogether(map, pos) {
+		return this.party.every((actor) => {
+			if (actor.state & STATE.DEAD || actor.internalFlags & IF_REALLYDIED) return true;
+			if (actor.deactivated || actor.state & STATE_CANTMOVE || actor.allegiance > EA.GOODCUTOFF)
+				return false;
+			return (
+				!actor.map || (actor.map === map && Math.hypot(pos.x - actor.x, pos.y - actor.y) <= 400)
+			); // MAX_TRAVELING_DISTANCE, Scriptable.h:30
+		});
 	}
 
 	/**

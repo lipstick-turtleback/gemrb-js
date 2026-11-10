@@ -107,6 +107,7 @@ export const STAT = Object.freeze({
 	// only the SetVisualRange action ever writes it (Actions.cpp:3792, 0 =
 	// reset to 28).
 	VISUALRANGE: 147,
+	EXPLORE: 148, // ie_stats.h:414, enabled on joining (Game.cpp:438)
 	// IE_BACKSTABDAMAGEMULTIPLIER :278. Only two readers: op 263
 	// BackstabModifier writes it (FXOpcodes.cpp:7261–7272, STAT_MOD →
 	// NewStat; its INSTANT_PERMANENT→INSTANT_PERMANENT_AFTER_BONUSES

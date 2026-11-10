@@ -929,6 +929,17 @@ export function registerCoreActions(registry) {
 		owner.setWait?.(1); // :2653
 		return "done"; // :2654
 	});
+	// Actions.cpp:3097–3139. Joining never moves or selects the actor.
+	registerAction(registry, "JoinParty", ({ owner, world }) => {
+		world.joinParty(owner);
+		return "done";
+	});
+	// GameScript.cpp:660 binds EraseJournalEntry to RemoveJournalEntry
+	// (Actions.cpp:3866–3869).
+	registerAction(registry, "EraseJournalEntry", ({ action, world }) => {
+		world.deleteJournalEntry(action.int0);
+		return "done";
+	});
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
 	// Actions.cpp:872–883 Enemy(): clear charm and change the actor's EA.
 	registerAction(registry, "Enemy", ({ owner }) => {

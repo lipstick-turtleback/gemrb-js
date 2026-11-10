@@ -8,7 +8,7 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 
 import { applyHasteApr, refreshDexterityAc } from "./combat.js";
-import { STATE_HELPLESS } from "./constants.js";
+import { STATE_HELPLESS, TRAVEL_DEACTIVATED } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { info } from "./log.js";
@@ -98,10 +98,11 @@ export class AreaMap {
 	 * the actual area swap (loading ARE/WED/TIS is I/O, above the sim).
 	 * Ray-casting point-in-polygon, standard even-odd rule.
 	 * @param {{ x: number, y: number }} pos
-	 * @returns {{ name: string, dest: string, entrance: string } | null}
+	 * @returns {{ name: string, dest: string, entrance: string, flags?: number } | null}
 	 */
 	findTravelTarget(pos) {
 		for (const t of this.travelRegions) {
+			if (t.flags & TRAVEL_DEACTIVATED) continue; // InfoPoint.cpp:62–64
 			let inside = false;
 			for (let i = 0, j = t.polygon.length - 1; i < t.polygon.length; j = i++) {
 				const a = t.polygon[i];

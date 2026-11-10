@@ -57,9 +57,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(areas.map((a) => a.toLowerCase())).toContain(AR0601.toLowerCase());
 	});
 
-	test("campaign startup centers on the PC and runs the authored rescue in AR0602", async ({
-		page,
-	}) => {
+	test("campaign startup recruits Imoen and travels with the gathered party", async ({ page }) => {
 		const errors = [];
 		page.on("pageerror", (error) => errors.push(error.message));
 		await page.goto("/?game=/game&grbLog=verbose");
@@ -129,31 +127,116 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				return { open: cell.isDoorOpen(), locked: cell.isLocked(), cutscene: game.cutSceneMode };
 			}),
 		).toEqual({ open: true, locked: false, cutscene: false });
-		await dlg.getByRole("button", { name: /^1 · / }).click();
-		await expect
-			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.stateIndex))
-			.toBe(1);
-		await page.keyboard.press("Escape");
+		const dialogText = dlg.locator("#dlg-text");
+		for (const next of [1, 2, 6, 9, 10, 18, 26, 14, 25, 13, null]) {
+			const before = await dialogText.textContent();
+			await dlg.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
+			if (next === null) break;
+			await expect(dialogText).not.toHaveText(before);
+			await expect
+				.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.stateIndex))
+				.toBe(next);
+		}
 		await expect(dlg).toBeHidden();
+		await expect(page.locator("#messages")).toContainText(/Imoen joined the party/i);
+		const recruited = await page.evaluate(() => {
+			const { pc, game, selectedParty } = window.__grbSim;
+			const imoen = game.findActorByScriptName("IMOEN");
+			window.__recruited = { imoen, pc, game };
+			return {
+				pcPos: pc.pos,
+				imoenPos: imoen.pos,
+				joined: game.party[1] === imoen,
+				dialog: imoen.dialogResRef,
+				selection: [...selectedParty].length === 1 && selectedParty.has(pc),
+			};
+		});
+		expect(recruited).toMatchObject({ joined: true, dialog: "IMOENJ", selection: true });
 		await page.locator("#devtools summary").click();
 		await tickSpeed.selectOption("1");
 		await page.locator("#devtools summary").click();
 
-		const goal = { x: 3672, y: 2850 };
-		const point = await page.evaluate(({ x, y }) => {
-			const { scale, tx, ty } = window.__grbCamera;
-			const rect = document.querySelector("#view").getBoundingClientRect();
-			return { x: rect.x + x * scale + tx, y: rect.y + y * scale + ty };
-		}, goal);
-		await page.mouse.click(point.x, point.y, { button: "right" });
-		await expect
-			.poll(() =>
-				page.evaluate(({ x, y }) => {
-					const { pc } = window.__grbSim;
-					return Math.hypot(pc.x - x, pc.y - y);
-				}, goal),
-			)
-			.toBeLessThan(16);
+		const screenPoint = (pos) =>
+			page.evaluate(({ x, y }) => {
+				const { scale, tx, ty } = window.__grbCamera;
+				const rect = document.querySelector("#view").getBoundingClientRect();
+				return { x: rect.x + x * scale + tx, y: rect.y + y * scale + ty };
+			}, pos);
+		// Imoen is standing in the cell doorway. Walk her out first, then
+		// give the protagonist the same kind of order through the open door.
+		for (const [actor, from, goal] of [
+			["imoen", recruited.imoenPos, { x: 3632, y: 2850 }],
+			["pc", recruited.pcPos, { x: 3672, y: 2850 }],
+		]) {
+			const member = await screenPoint(from);
+			await page.mouse.click(member.x, member.y);
+			expect(
+				await page.evaluate(
+					(key) => window.__grbSim.selectedParty.has(window.__recruited[key]),
+					actor,
+				),
+			).toBe(true);
+			const point = await screenPoint(goal);
+			await page.mouse.click(point.x, point.y, { button: "right" });
+			await expect
+				.poll(() =>
+					page.evaluate(
+						({ key, x, y }) => {
+							const member = window.__recruited[key];
+							return Math.hypot(member.x - x, member.y - y);
+						},
+						{ key: actor, ...goal },
+					),
+				)
+				.toBeLessThan(16);
+		}
+
+		// Stage the protagonist on the real exit across the level. The
+		// region must hold until Imoen reaches gathering range.
+		await page.evaluate(() => {
+			const { pc } = window.__recruited;
+			pc.movable.stop();
+			pc.pos = { x: 1968, y: 255 };
+			pc.oldPos = { ...pc.pos };
+			pc.movable.stamp();
+		});
+		await expect(page.locator("#messages")).toContainText(/gather your party/i);
+		await expect(page.locator("#areas")).toHaveValue("AR0602");
+		await page.evaluate(() => {
+			const { imoen } = window.__recruited;
+			imoen.movable.stop();
+			imoen.pos = { x: 2025, y: 316 };
+			imoen.oldPos = { ...imoen.pos };
+			imoen.movable.stamp();
+		});
+		await expect(page.locator("#areas")).toHaveValue("AR0601", { timeout: 30_000 });
+		const sameParty = () =>
+			page.evaluate(() => {
+				const { pc, imoen, game } = window.__recruited;
+				const session = window.__grbSim;
+				return (
+					session.pc === pc &&
+					session.game === game &&
+					game.party[1] === imoen &&
+					pc.map === session.map &&
+					imoen.map === session.map &&
+					session.map.actors.filter((actor) => actor.scriptName === imoen.scriptName).length ===
+						1 &&
+					Math.hypot(imoen.x - pc.x, imoen.y - pc.y) > 0
+				);
+			});
+		expect(await sameParty()).toBe(true);
+		// A companion can trigger the return region while the protagonist
+		// stays near the arrival point outside the region.
+		await page.evaluate(() => {
+			const { imoen } = window.__recruited;
+			imoen.movable.stop();
+			imoen.pos = { x: 2370, y: 1801 };
+			imoen.oldPos = { ...imoen.pos };
+			imoen.movable.stamp();
+		});
+		await expect(page.locator("#areas")).toHaveValue("AR0602", { timeout: 30_000 });
+		expect(await sameParty()).toBe(true);
 		expect(errors).toEqual([]);
 	});
 

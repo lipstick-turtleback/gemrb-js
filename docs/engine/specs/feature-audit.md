@@ -93,6 +93,17 @@ normal door interactions. AR0602's `Tran0601` has the party travel
 flag, so the end-to-end check also needs to gather and carry Imoen.
 [Recruitment and route prerequisites](bcs-interpreter.md#recruitment-after-the-rescue)
 
+Round 100 completes that conversation and recruits the original Imoen
+actor in place. Chromium walks both members out of the cell using
+normal clicks, then stages them at the two dungeon exits to verify
+gathering and round-trip identity. The headless real-data test walks
+the protagonist from the cell to Door14's approach at (1005, 1148),
+opens it using the same action as the web menu and enters conversation
+range of Ilyich near (1496, 426). It chooses the reply that makes him
+hostile. Door14's closed art is centered near (1040, 1083) for the
+browser pick. The continuous walk from that encounter through the
+shelf key and on to the party exit still needs coverage.
+
 Round 92 addresses P09. Both `syncEquippedWeapon` and the NPC boot
 path now consume the shared `weaponInfoFromHeader` writer, and
 `equippedMainHand` resolves the Quick Weapon band before the

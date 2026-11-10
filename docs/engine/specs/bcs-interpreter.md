@@ -912,8 +912,14 @@ column before adding the actor to the party
 (`Actions.cpp:3097–3139/3731–3739`). `Game::JoinParty` enables
 exploration, emits the join trigger once, removes the actor from
 the NPC store and appends the same instance to the party order
-(`Game.cpp:433–474/491–505`). A normal scripted join does not select
-the new member. Recruitment is pending in the sim.
+(`Game.cpp:433–474/491–505`). A normal scripted join leaves the
+selection alone. The sim keeps the live actor in the area, restamps
+its footprint as a PC, and stores the join trigger on the game sender
+(`Scriptable.h:120`, `Triggers.cpp:3515–3518`). The campaign roster is
+placement data, so it does not need a separate live NPC deletion.
+The browser names the recruit in the Game Log. Kit refresh, portrait
+replacement, quickslots, expansion dialogue and `JoinPartyOverride`
+remain pending.
 
 ## 19. The Take*/Give* family and the shared MoveItemCore (rounds 97–99, landed)
 

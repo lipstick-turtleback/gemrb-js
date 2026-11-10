@@ -16,6 +16,10 @@ export const TRIGGER_COUNTDOWN = 5;
  * not list WasInDialog, so BG2 scripts never bind it — but GemRB still
  * stores the entry for both dialog parties (DialogHandler.cpp:148–151). */
 export const TRIGGER_WASINDIALOG = 0xa5;
+export const TRIGGER_JOINS = 0x4; // Scriptable.h:120
+
+export const TRAVEL_PARTY = 0x4; // Scriptable.h:50, gather the whole party
+export const TRAVEL_DEACTIVATED = 0x100; // TRAP_DEACTIVATED, Scriptable.h:56
 
 /** Idle scriptables force-evaluate above this many idle ticks (Scriptable.cpp:211). */
 export const IDLE_TICKS_THRESHOLD = 15;
@@ -69,6 +73,7 @@ export const MC_EXPORTABLE = 0x0800;
  * (BG2)", overlaps with MC_PLOT_CRITICAL (ie_stats.h:191). Gates the
  * AltDice damage-dice swap in the hit path (Actor.cpp:7551–7555). */
 export const MC_LARGE_CREATURE = 0x2000;
+export const MC_BEENINPARTY = 0x8000; // Actions.cpp:3737–3738
 
 // DisplayStringCore flags (GameScript.h:30–43). One int per call decides
 // where a message goes; hosts receive this int verbatim on the

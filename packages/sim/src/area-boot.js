@@ -85,8 +85,13 @@ export async function bootArea({
 	game.dlgLoader ??= createDlgLoader(scheduler, TYPE_BY_EXT);
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
 	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
-	await ensureStrMods(game); // strmod/strmodex.2da load alongside it (Interface.cpp:99/104)
-	await ensureDexMods(game); // dexmod.2da joins the interface load (Interface.cpp:96) — Actor::GetDexterityAC's table (combat.js refreshDexterityAc)
+	await Promise.all([
+		ensureStrMods(game),
+		ensureDexMods(game),
+		// Actions.cpp:3121–3133 reads this during JoinParty. Preload before
+		// BCS ticks so the disk-backed table is ready at the action boundary.
+		game.tableLoader.load("pdialog"),
+	]);
 	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
 	if (!areBytes) {
 		emit(`${name}: ARE not found in this install`, LOG_LEVEL.ERROR);
@@ -143,6 +148,7 @@ export async function bootArea({
 				dest: ip.destination.trim(),
 				entrance: ip.entrance.trim(),
 				polygon: ip.polygon,
+				flags: ip.flags,
 			});
 		}
 	}

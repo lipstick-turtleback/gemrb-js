@@ -8,6 +8,16 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 100 completes Imoen's authored rescue replies through `JoinParty`
+and routes the first reply's journal removal. Both dungeon travel regions
+now gather the party and carry the same actor instances across areas.
+The headless test walks from the cell through Door14 and reaches
+Ilyich's hostile reply. The browser test walks both actors out of
+the cell, then stages the exit approach to exercise gathering and a
+return led by Imoen.
+[Recruitment](./specs/bcs-interpreter.md#recruitment-after-the-rescue)
+and [area transfer](./specs/area-placement.md#live-area-transfer-and-return-trips).
+
 Round 89 fixes speech bubble placement and its double fade, replaces
 the NPC debug rings with perspective ground circles keyed to live
 allegiance, and keeps raw engine messages in the browser console by

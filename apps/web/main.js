@@ -86,6 +86,7 @@ import {
 	StatTable,
 	snapToWalkable,
 	stackCount,
+	TRAVEL_PARTY,
 	TRIGGER_CLICKED,
 	TYPE,
 	takeFromContainer,
@@ -789,6 +790,7 @@ let simGen = 0; // invalidates in-flight async boots when the toggle flips
  *   game: Game, map: AreaMap, pc: Scriptable, selectedParty: Set<Scriptable>, booted: any,
  *   areas: Map<string, Awaited<ReturnType<typeof bootArea>>>,
  *   traveling: boolean, travelRegion: ReturnType<AreaMap["findTravelTarget"]>,
+ *   gatherRegion: ReturnType<AreaMap["findTravelTarget"]>,
  *   raf: number, last: number, acc: number, face: number
  * }} Sim
  */
@@ -1090,6 +1092,7 @@ async function startSim() {
 		areas: new Map([[map.id, booted]]),
 		traveling: false,
 		travelRegion: null,
+		gatherRegion: null,
 		// Thieving law tables (packages/sim/src/thieving.js): STRMOD/STRMODEX
 		// bash bonuses, XPBONUS shares, STRINGS.2DA HC→game-strref resolver,
 		// SLOTTYPE equip layout (steal-slot search).
@@ -1160,6 +1163,9 @@ async function startSim() {
 		}
 	};
 	attachActorSprites(map.actors); // async; dots keep showing until frames land
+	g.onPartyJoin = (actor) => {
+		gameLog("world", `${actorNames.get(actor) ?? actor.scriptName} joined the party.`);
+	};
 	// Script DisplayString() messages route by their DS_* flags (the
 	// displayStringCore port of GSUtils.cpp:468–521 passes them verbatim):
 	// speaker lines are painted by the dialog panel (renderDialog is the
@@ -1262,16 +1268,7 @@ async function startSim() {
 				// The INTERACT_RANGE_PX gate applies at order time only.
 				executeAction(target, actionId);
 			}
-			if (!pcDead && !sim.game.activeDialog && !sim.game.cutSceneMode) {
-				const travel = sim.map.findTravelTarget(sim.pc.pos);
-				if (travel !== sim.travelRegion) {
-					sim.travelRegion = travel;
-					if (travel) {
-						void travelToArea(sim, travel);
-						return;
-					}
-				}
-			}
+			if (!pcDead && !sim.game.activeDialog && !sim.game.cutSceneMode && checkTravel(sim)) return;
 		}
 		// Draw every display frame: the 10 Hz sim feeds the world, but
 		// animation clocks run on wall time (GemRB's GetMilliseconds too),
@@ -1285,7 +1282,47 @@ async function startSim() {
 	}
 }
 
-async function travelToArea(session, { dest, entrance }) {
+function findTravelForParty({ game: world, map, pc }) {
+	const travel = map.findTravelTarget(pc.pos);
+	if (travel) return { actor: pc, region: travel };
+	for (const actor of world.party) {
+		if (
+			actor === pc ||
+			actor.map !== map ||
+			actor.deactivated ||
+			actor.internalFlags & IF_REALLYDIED
+		)
+			continue;
+		const region = map.findTravelTarget(actor.pos);
+		if (region && region.flags & TRAVEL_PARTY) return { actor, region };
+	}
+	return null;
+}
+
+function checkTravel(session) {
+	const crossing = findTravelForParty(session);
+	if (!crossing) {
+		session.travelRegion = null;
+		session.gatherRegion = null;
+		return false;
+	}
+	const { actor, region } = crossing;
+	if (region === session.travelRegion) return false;
+	// InfoPoint.cpp:74–78 and Map.cpp:357–389. Retry while the party
+	// approaches the exit, but show the gather feedback only once.
+	if (region.flags & TRAVEL_PARTY && !session.game.canTravelTogether(session.map, actor.pos)) {
+		if (region !== session.gatherRegion)
+			gameLog("world", "You must gather your party before venturing forth.");
+		session.gatherRegion = region;
+		return false;
+	}
+	session.gatherRegion = null;
+	session.travelRegion = region;
+	void travelToArea(session, region);
+	return true;
+}
+
+async function travelToArea(session, { dest, entrance, flags }) {
 	const name = dest.toUpperCase();
 	const install = game;
 	const { game: world, map: source, pc } = session;
@@ -1329,6 +1366,15 @@ async function travelToArea(session, { dest, entrance }) {
 		pendingAction = null;
 		session.hover = null;
 		source.moveActorTo(pc, map, { pos, face: placement.face });
+		// Map.cpp:335–342 issues the same entrance to each party member.
+		// In the viewer, snap successive arrivals off occupied cells.
+		if (flags & TRAVEL_PARTY) {
+			for (const actor of world.party) {
+				if (actor === pc || actor.map !== source) continue;
+				const landing = snapToWalkable(map, pos, null, { allowActors: false });
+				source.moveActorTo(actor, map, { pos: landing, face: placement.face });
+			}
+		}
 		world.addMap(map);
 		map.runModeFor = source.runModeFor;
 		session.areas.set(name, booted);
@@ -1336,7 +1382,7 @@ async function travelToArea(session, { dest, entrance }) {
 		session.booted = booted;
 		// Arriving inside a region (or failing to load one) should require
 		// leaving it before the next attempt, a host guard for async travel.
-		session.travelRegion = map.findTravelTarget(pos);
+		session.travelRegion = findTravelForParty(session)?.region ?? null;
 		displayArea(name, prepared);
 		status(`${areaLabel} — walk sim: ${booted.scriptedActorCount} scripted actor(s)`);
 		gameLog(

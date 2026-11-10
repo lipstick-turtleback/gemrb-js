@@ -13,7 +13,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { getWeaponRange, withinPersonalRangeFeet, withinRangeFeet } from "./combat.js";
-import { IF_REALLYDIED, TRIGGER_WASINDIALOG, TYPE } from "./constants.js";
+import { IF_REALLYDIED, TRIGGER_JOINS, TRIGGER_WASINDIALOG, TYPE } from "./constants.js";
 import { hasInventoryItem } from "./inventory.js";
 import { readScriptVariable } from "./script-variables.js";
 import { STAT, STATE } from "./stats.js";
@@ -242,6 +242,13 @@ export function registerCoreTriggers(registry) {
 		const obj = trigger.object ? (world.resolveObject?.(trigger.object, owner) ?? null) : null;
 		return !!owner.triggers?.some?.(
 			(t) => t.id === trigger.id && (!obj || obj.globalId === t.param1),
+		);
+	});
+	// Triggers.cpp:3515–3518, MatchTriggerWithObject on the game sender.
+	registerTrigger(registry, "Joins", ({ trigger, owner, world }) => {
+		const target = trigger.object ? world.resolveObject(trigger.object, owner) : null;
+		return owner.triggers.some(
+			(entry) => entry.id === TRIGGER_JOINS && (!target || entry.param1 === target.globalId),
 		);
 	});
 	// Triggers.cpp:849 WasInDialog() → MatchTrigger(trigger_wasindialog):

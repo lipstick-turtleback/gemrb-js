@@ -228,6 +228,15 @@ as `AreaMap::isVisibleLOS`; JS deviations: `x & -m === x * m` for 0/1 masks
 
 ## 9. Tests
 
+The playable opening exposes the current party-collision difference.
+GemRB can bump an idle, nonhostile party member outside combat. The
+mover must be controllable or have `IE_NPCBUMP`, and a sitting or
+moving blocker is excluded (`Actor.cpp:6308–6317`). The bump records
+the old position and tries a spot to the side before a nearest-cell
+fallback (`Movable.cpp:246–268/482–495`). The sim still avoids
+bumping party members. The real rescue test issues a separate move
+to Imoen first because she joins while standing in the doorway.
+
 - `ScaleDeltas` table: straight/half/diagonal/sub-pixel cases vs hand-
   computed values (this math is pure — cover exhaustively).
 - A* on synthetic 30×20 searchmaps (maze fixtures): path exists, first

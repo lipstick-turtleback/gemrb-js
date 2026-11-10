@@ -3520,3 +3520,22 @@ drain, over-destroy, and the `-1` mint — plus the refactored take suite
 passing unchanged. The disc block binds 117/118/141/171/220/226/260 and
 asserts the absence of `TakeItemList` **and** `CreatePartyGold` rows. Law:
 `specs/bcs-interpreter.md` §19.
+
+## 2026-11-10 — round 100: Imoen's recruitment and dungeon party travel
+
+Run the BG2 `JoinParty` action through the game. The area loader warms
+`PDIALOG` before scripts run so the action can set the joined dialogue
+without a pending tick (`Actions.cpp:3097–3139`). Keep the original
+actor, add its party slot, restamp it, and publish the join event once
+(`Game.cpp:433–474/491–505`). The first rescue reply's journal removal
+uses the existing deletion method (`Actions.cpp:3866–3869`). The web
+log announces a new companion and leaves selection alone.
+
+Keep the original party-travel flag and check living party members
+against GemRB's 400-pixel gather rule (`InfoPoint.cpp:62–87`,
+`Game.cpp:1282–1317`, `Scriptable.h:30`). The browser rechecks as
+members approach. Once the destination loads, transfer the same
+source-area party actors to the named entrance (`Map.cpp:332–354`).
+Keep the protagonist's entrance coordinates and snap companions off
+occupied cells. Selected-only travel, allies outside the party,
+familiars and serialized autosaves remain pending.

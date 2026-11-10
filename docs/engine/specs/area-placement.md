@@ -120,14 +120,21 @@ or installs invalidates an outstanding travel request. A region
 latched by a failed load or an arrival must be exited before it can trigger
 again, which prevents a retry or return loop in the browser.
 
-The browser currently transfers the protagonist alone. GemRB's
-party-region branch checks that living party members who can move are
+GemRB's party-region branch checks that living party members who can move are
 in the area and within 400 pixels of the actor at the exit
 (`InfoPoint.cpp:62–87`, `Game.cpp:1282–1317`, `Scriptable.h:30`).
 An out-of-range party gets the gather message and the exit stays in
 the area (`Map.cpp:357–389`). The whole-party transfer queues
 `LeaveArea` for each party member in the source map using the same
-named entrance (`Map.cpp:332–354`). Party-aware travel remains pending.
+named entrance (`Map.cpp:332–354`). The browser preserves the ARE
+party and deactivation flags, can start a whole-party crossing when
+any member enters the polygon, and retries automatically as the
+remaining members gather. It stages the destination before moving
+the same party instances. The first arrival uses the exact existing
+entrance placement and later arrivals snap away from occupied cells.
+The host's single-area session retains protagonist-only crossing
+for unflagged exits. Selected-only travel, familiars and allied NPCs
+outside the party are pending.
 
 ### Deviation — snap to the nearest passable searchmap cell
 
