@@ -30,8 +30,14 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { DS_CONSOLE, DS_NONAME, FT_ANY, TYPE } from "./constants.js";
 import { IE_CONTAINER_PILE } from "./containers.js";
+import { displayStringCore } from "./display.js";
 import { dbg, info, warn } from "./log.js";
+// HC comes from thieving.js, which already imports useInventoryKey from
+// this module; the cycle is safe — both sides only touch each other's
+// bindings inside function bodies, never during module evaluation.
+import { HC } from "./thieving.js";
 
 /** @typedef {{ resref: string, expired: number, usages: number[], flags: number }} StackEntry */
 /** @typedef {{ items: StackEntry[], gold: number }} Inventory */
@@ -131,6 +137,166 @@ export function removeItem(inv, resref, count) {
 	}
 	dbg("Inventory", "removeItem {} x{} ({} left)", resref, take, stackCount(entry) || 0);
 	return take;
+}
+
+// Item flag bits used by the RemoveItem(resref, flags, &item, count) law
+// (core/Inventory.h:70–95). UNSTEALABLE/EQUIPPED/MOVABLE already live in
+// thieving.js for the pickpocket port; the two below belong to the
+// script-action side (TakeItemListPartyNum's setflag, the mask law).
+export const IE_INV_ITEM_UNDROPPABLE = 8; // Inventory.h:73 IE_INV_ITEM_UNDROPPABLE
+export const IE_INV_ITEM_STACKED = 0x80; // Inventory.h:80 IE_INV_ITEM_STACKED
+
+/**
+ * Inventory::RemoveItem(const char*, ieDword flags, CREItem **item, ieDword count)
+ * (Inventory.cpp:557–581): the resref-scanning removal the script actions
+ * use (unlike `removeItem` above, the GUI's by-index/count path).
+ * Reverse scan (HIGH slot → LOW, :562); `mask = flags ^ UNDROPPABLE` —
+ * GemRB additionally XORs NO_DROP_CAN_MOVE when the game feature says
+ * undroppable items may move (bg2/gemrb.ini:135 `NoDropCanMove=0`), so for
+ * BG2 the XOR of bit 8 stands (documented: no feature-flag model yet).
+ * Selection (:569–572): with flags set, a stack whose masked flags match
+ * `flags` *exactly* is skipped; with flags clear, any masked-flagged stack
+ * is skipped (flags=0 therefore refuses only UNDROPPABLE); empty resref
+ * matches any stack. Removal goes through the split law of
+ * RemoveItem(slot, count) (:530–553): a whole stack leaves unless the
+ * stack is STACKED and `0 < count < usages[0]`, in which case the source
+ * keeps `usages[0] - count` and the returned copy carries `count`.
+ * @param {StackEntry[]} items the inventory's item array (mutated)
+ * @param {string} resref "" matches any stack
+ * @param {number} [flags] required-flag filter (TakeItemList* pass 0)
+ * @param {number} [count] 0 = whole stack
+ * @returns {StackEntry | null} the removed entry, or null when nothing matched
+ */
+export function removeItemByResref(items, resref = "", flags = 0, count = 0) {
+	const key = (resref || "").toUpperCase();
+	const mask = flags ^ IE_INV_ITEM_UNDROPPABLE;
+	let i = items.length;
+	while (i--) {
+		const item = items[i];
+		if (flags && (mask & item.flags) === flags) continue; // :569 exact-flag match → skip
+		if (!flags && mask & item.flags) continue; // :571 flags=0: only masked (UNDROPPABLE) refused
+		if (key && item.resref.toUpperCase() !== key) continue; // :572 empty resref matches any
+		// RemoveItem(slot, count) law :530–553.
+		if (!count || !(item.flags & IE_INV_ITEM_STACKED) || count >= stackCount(item)) {
+			return items.splice(i, 1)[0];
+		}
+		const copy = { ...item, usages: [...item.usages] };
+		item.usages[0] -= count; // :547–548 source shrinks
+		copy.usages[0] = count; // :550 the returned split copy
+		return copy;
+	}
+	return null;
+}
+
+/**
+ * GameScript::MoveItemCore's return enum (core/GameScript/GSUtils.h:55–60):
+ * Invalid=-2, Full=-1, NoItem=0, GotItem=1.
+ */
+export const MIC = Object.freeze({
+	Invalid: -2,
+	Full: -1,
+	NoItem: 0,
+	GotItem: 1,
+});
+
+/**
+ * GameScript::MoveItemCore (GSUtils.cpp:646–730) — the script-side item
+ * transfer behind the TakeItemList* family.
+ *
+ * Law, verbatim: sender ST_ACTOR → its inventory, lostitem = InParty;
+ * ST_CONTAINER → its inventory; any other sender type → Invalid (:651–660).
+ * The stack leaves via removeItemByResref with `flags` as the filter and
+ * `count` (:664–668); when nothing matched, GemRB calls GetItemContainer
+ * (GSUtils.cpp:411–432, the bag-as-store lookup) — **deviation**: unported,
+ * no store subsystem and no ITM item-type dictionary on the sim path, so
+ * `!item` returns NoItem directly. The stack then carries
+ * `item.Flags |= setflag` (:670). The target (:671–684): ST_ACTOR → its
+ * inventory, gotitem = InParty (EA_FAMILIAR→FindPC(1) reroute skipped —
+ * no familiar model); ST_CONTAINER → its inventory; anything else → the
+ * entry is destroyed and the call **still returns GotItem** — upstream's
+ * own comment: "actually it was lost, not gained" (:676–684, :699–703);
+ * the quirk is kept verbatim. LostItem (HC 21) prints when a party member
+ * loses and nobody in party gains; GotItem (HC 20) when someone in party
+ * gains without a party loss (DisplayMsgCentered FT_ANY/XPCHANGE,
+ * :693–697/:726–729). AddSlotItem(SLOT_ONLYINVENTORY) never fails on us —
+ * **deviation**: slot capacity unported (header note), so MIC::Full and its
+ * ground-drop-at-feet + InventoryFull/InventoryFullItemDrop branch
+ * (:705–724) are unreachable; entries are appended with the addItem law.
+ * @param {object} world game/world object (party[] for the InParty tests,
+ *   thieving.strings for the HC→strref resolver; messages through
+ *   displayStringCore)
+ * @param {object} source ST_ACTOR (has `inv`) or ST_CONTAINER (has `items`)
+ * @param {object} target ST_ACTOR (has `inv`) or ST_CONTAINER (has `items`)
+ * @param {string} resref item to move, "" matches any stack
+ * @param {{ flags?: number, setflag?: number, count?: number }} [opts]
+ *   flags = removal filter (0 = only UNDROPPABLE refused), setflag = bits
+ *   ORed onto the moved stack (IE_INV_ITEM_UNSTEALABLE for the Take*List*),
+ *   count = 0 whole stack / partial split for STACKED stacks
+ * @returns {number} one of MIC
+ */
+export function moveItemCore(
+	world,
+	source,
+	target,
+	resref,
+	{ flags = 0, setflag = 0, count = 0 } = {},
+) {
+	if (!target) return MIC.Invalid; // :648–651
+	let lostItem = false;
+	let items = null;
+	if (source?.type === TYPE.ACTOR) {
+		items = source.inv?.items;
+		lostItem = inParty(source, world); // :655–657
+	} else if (source?.type === TYPE.CONTAINER) {
+		items = source.items; // :658–659
+	} else {
+		return MIC.Invalid; // :660
+	}
+	const entry = removeItemByResref(items ?? [], resref, flags, count); // :664
+	if (!entry) return MIC.NoItem; // :665–668 (GetItemContainer deviation, header)
+	entry.flags |= setflag; // :670
+	let gotItem = false;
+	let dest = null;
+	if (target.type === TYPE.ACTOR) {
+		// :676–679 — GemRB's Actor always owns an inventory; attach the
+		// missing one so the moved entry is not written into a throwaway.
+		if (!target.inv) target.inv = makeInventory();
+		dest = target.inv.items;
+		gotItem = inParty(target, world); // :678–679 (EA_FAMILIAR reroute skipped — no familiar model)
+	} else if (target.type === TYPE.CONTAINER) {
+		dest = target.items; // :680–681
+	}
+	if (lostItem && !gotItem) {
+		// :685–690 DisplayMsgCentered(HCStrings::LostItem, FT_ANY, XPCHANGE)
+		displayHC(world, null, HC.LostItem, DS_CONSOLE | DS_NONAME);
+	}
+	if (!dest) {
+		// :699–703 the lost-not-gained quirk: item destroyed, GotItem returned.
+		info("Inventory", "MoveItemCore: {} lost (invalid target {})", entry.resref, target.type);
+		return MIC.GotItem;
+	}
+	addItem({ items: dest }, entry); // :705 AddSlotItem(SLOT_ONLYINVENTORY) — never fails (deviation)
+	if (gotItem && !lostItem) {
+		// :726–729 DisplayMsgCentered(HCStrings::GotItem, FT_ANY, XPCHANGE)
+		displayHC(world, null, HC.GotItem, DS_CONSOLE | DS_NONAME);
+	}
+	return MIC.GotItem;
+}
+
+/** The InParty test MoveItemCore uses (:657/:679): a party member. */
+function inParty(actor, world) {
+	return world?.party?.some((p) => p === actor) ?? false;
+}
+
+/** HCStrings index → strref through the strings.2da resolver, then print
+ * (the same seam as the ToggleDoor HC display, script-actions.js). The
+ * DisplayMsgCentered callers of these two are feedback-gated on FT_ANY
+ * (DisplayMessage.cpp:391 `HasFeedback(type)`); the gold message from
+ * Game::AddGold is not (it goes via DisplayConstantStringValue). */
+function displayHC(world, owner, hc, flags) {
+	if (((world?.feedbackLevel ?? FT_ANY) & FT_ANY) === 0) return;
+	const strings = world?.thieving?.strings ?? ((id) => id);
+	displayStringCore(world, owner, { strref: strings(hc), text: null, flags });
 }
 
 /**

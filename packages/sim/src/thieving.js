@@ -94,6 +94,13 @@ export const HC = Object.freeze({
 	InventoryFull: 110,
 	PickpocketInventoryFull: 185,
 	TrapFound: 189,
+	// Game::AddGold / MoveItemCore value + centered messages (strrefs.h
+	// lines 38/39/42/43/151; ordinals awk-verified against the 2/110 pins).
+	GotGold: 16, // strrefs.h:38 — BG2 strings.2da GOTGOLD 17572
+	LostGold: 17, // strrefs.h:39 — BG2 LOSTGOLD 17573
+	GotItem: 20, // strrefs.h:42 — BG2 GOTITEM 17576
+	LostItem: 21, // strrefs.h:43 — BG2 LOSTITEM 17577
+	InventoryFullItemDrop: 129, // strrefs.h:151 — BG2 INVFULL_ITEMDROP 32879
 });
 
 // Item inventory flags needed by FindStealableItem (Inventory.h:73/82/90);

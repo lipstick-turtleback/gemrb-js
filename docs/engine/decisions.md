@@ -3367,3 +3367,53 @@ toggled together by `c`" line was corrected to the independent `c`/`e`
 law (split since 2026-11-09, `store.js` comment), and the feature audit
 now carries its closing status line — **all P01–P12 closed as of
 round 95**.
+
+## 2026-11-10 — round 97: the Take* family rides a shared MoveItemCore
+
+The census kept pointing at steal-shop scripts, and all of them bottom
+out in one C++ helper, so the batch ported the helper first:
+`GameScript::MoveItemCore` (`GSUtils.cpp:646–730`) — the law being the
+`RemoveItem` resref scan (`Inventory.cpp:557–581`: reverse slot walk,
+`flags` exact-match skip, `flags=0` refusing only masked (`UNDROPPABLE`)
+items, empty resref matching anything, STACKED split where the source
+thins and the copy carries `count` `:530–553`), the `item.Flags |=
+setflag` stamp, and the two `InParty`-border messages (`LostItem` when a
+party member loses and nobody in party gains, `GotItem` the mirror —
+both `DisplayMsgCentered(…, FT_ANY)`, i.e. gated by `HasFeedback`,
+`DisplayMessage.cpp:391–400`). Two upstream quirks kept verbatim: an
+invalid destination **destroys the stack yet returns `GotItem`** (the
+file's own comment: "actually it was lost, not gained", `:699–703`), and
+`MIC::Full` is unreachable in the port because there is no slot capacity
+— so the whole `InventoryFull` + drop-at-feet limb (`:705–724`) can
+never fire, same precedent as HC 110 in `inventory.js`. On top of it:
+`TakePartyGold` (`Actions.cpp:2908–2922`) — the clamp is an **unsigned**
+compare so `int0 = -1` takes everything; `Game::AddGold`
+(`Game.cpp:1414–1425`) is silently zero-inert (`if (!add) return`) and
+messages the delta through `DisplayConstantStringValue`, which is
+`fmt::format(DisplayFormatValue)` (`DisplayMessage.cpp:274–280`, `:26`)
+— a `"text: value"` join, ported as a `param` number on the
+`onDisplayString` payload that only the host renders (rule 5); the
+"fixes PST limlim shop" limb credits a **non-party Sender** with the
+taken gold into its own `IE_GOLD`. And `TakeItemListPartyNum`
+(`Actions.cpp:4826–4854`, a gemrb extension): the count is **signed**,
+so `int0 = 0` harvests everything; the party walk counts down but `j++`
+re-consults the **same member** after a success; and `if (count == 1)`
+at the tail grants the 2DA's `QueryDefault()` row — a value `count` can
+only reach from 2 with exactly one success, a quirk pinned as-is.
+
+Two corrections ride along. First, the opcode belief from the earlier
+census notes was **wrong**: the demo `ACTION.ids` bind `TakePartyGold =
+117` and `TakeItemListPartyNum = 226` (277/278 do not exist in the chitin
+table; the IESDP mirror agrees) — the disc test now proves the binding.
+Second, `displayStringCore` grew the `param` payload precisely for the
+`DisplayFormatValue` join, closing a seam the gold messages exposed.
+Deviation ledger (full list in `port-manifest.json`): the gold pool is
+`party[0].inv.gold` (the `Game::GoldTotal` analogue), not a global; the
+table load holds the action one tick (awaitable-loader doctrine, P11)
+instead of syncing `LoadTable`, and a world with no `peek`/`load`
+contract bails `"done"` rather than hang; the `GetItemContainer`
+bag-as-store fallback (`GSUtils.cpp:411–432`) and `EA_FAMILIAR →
+FindPC(1)` are unported; the default grant is a bare `makeStack`, not a
+`CreateItem` ITM instantiation. `TakeItemList`/`TakeItemListParty`
+(`Actions.cpp:4792`/`:4808`) stay open but are one-liners over
+`moveItemCore` now. Law: `specs/bcs-interpreter.md` §19.

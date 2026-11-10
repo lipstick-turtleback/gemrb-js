@@ -39,6 +39,9 @@ import { CONT_LOCKED } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
 import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
+// MoveItemCore + MIC feed the TakeItemList* family; makeInventory/makeStack/
+// addItem back the Take* actions' IE_GOLD limb and default-item grant.
+import { addItem, MIC, makeInventory, makeStack, moveItemCore } from "./inventory.js";
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
 import { getOrient } from "./orientation.js";
@@ -55,6 +58,7 @@ import {
 } from "./spells.js";
 import {
 	HC,
+	IE_INV_ITEM_UNSTEALABLE,
 	tryBashDoor,
 	tryBashLock,
 	tryDisarm,
@@ -1394,6 +1398,96 @@ export function registerCoreActions(registry) {
 	// dedupe/SOLVED-group law already lives in game.js addJournalEntry.
 	registerAction(registry, "AddJournalEntry", ({ action, world }) => {
 		world.addJournalEntry?.(action.int0, action.int1, action.int2);
+		return "done";
+	});
+	// GameScript::TakePartyGold (Actions.cpp:2908–2920):
+	//   gold = PartyGold; if (gold > (ieDword)int0) gold = int0;
+	//   AddGold(-(int)gold);
+	//   act = As<Actor>(Sender); if (act && !act->InParty)
+	//       act->SetBase(IE_GOLD, GetBase(IE_GOLD) + gold);  // "fixes PST
+	//       limlim shop, partymembers don't receive the taken gold"
+	// Game::AddGold (Game.cpp:1414–1425): `if (!add) return;` — a zero-take
+	// prints nothing (int0=0 → silent); otherwise the pool clamps at 0 and
+	// DisplayConstantStringValue(LostGold/GotGold, GOLD, delta) prints
+	// "text: value" (DisplayMessage.cpp:274–280 + DisplayFormatValue :26).
+	// Deviations: the party pool lives on party[0].inv.gold, not a separate
+	// Game::PartyGold global (host law: gold is engine state on the leader);
+	// IE_GOLD lives on inv.gold too (no stat-table gold slot); GOLD color
+	// and the ": value" rendering are host presentation (the sim carries
+	// `param` through onDisplayString). int0=-1 compares unsigned upstream
+	// → takes everything; the `>>> 0` keeps that quirk.
+	registerAction(registry, "TakePartyGold", ({ action, owner, world }) => {
+		const pool = world.party?.[0]?.inv ?? null;
+		const want = (action.int0 ?? 0) >>> 0; // unsigned compare law
+		let gold = pool?.gold ?? 0;
+		if (gold > want) gold = want;
+		if (gold !== 0 && pool) {
+			pool.gold -= gold; // AddGold(-gold), never below 0 here (gold ≤ pool)
+			// DisplayConstantStringValue(HCStrings::LostGold, GOLD, gold)
+			const strings = world.thieving?.strings ?? ((hc) => hc);
+			displayStringCore(world, null, {
+				strref: strings(HC.LostGold),
+				text: null,
+				flags: DS_CONSOLE | DS_NONAME,
+				param: gold,
+			});
+		}
+		const inParty = world.party?.some((p) => p === owner) ?? false;
+		if (owner?.type === TYPE.ACTOR && !inParty) {
+			if (!owner.inv) owner.inv = makeInventory();
+			owner.inv.gold += gold; // SetBase(IE_GOLD, +gold) limb
+		}
+		return "done";
+	});
+	// GameScript::TakeItemListPartyNum (Actions.cpp:4826–4854, a gemrb
+	// extension): loads the 2DA named in str0, then for each row's column-0
+	// resref walks the party top-down, MoveItemCore(party-member → sender,
+	// flags=0, setflag=IE_INV_ITEM_UNSTEALABLE, count=0 = whole stack); on
+	// a success j++ re-consults the same member (they may hold more stacks)
+	// and count--; the inner break stops as soon as count hits 0 (count=0
+	// takes everything, and `if (!count)` also breaks immediately when the
+	// first try failed). Quirk kept: `if (count == 1)` grants the table's
+	// default value (line-2 second token, QueryDefault ≡ Table2da
+	// .defaultValue) to the Sender — count can only land on 1 by
+	// decrementing from 2, i.e. exactly one successful take.
+	// Deviations: LoadTable is async here — an uncached table holds the
+	// action one tick and re-checks next pass (the ChangeAIScript seam,
+	// Actions.cpp:897 precedent; awaitable-loader doctrine); a cached miss
+	// bails like upstream's `if (!tab) return`; the default item is a bare
+	// makeStack, not CreateItem (no ITM item dictionary on the sim path);
+	// GetPC(j,false) excludes followers = our whole world.party.
+	registerAction(registry, "TakeItemListPartyNum", ({ action, owner, world }) => {
+		const tl = world.tableLoader;
+		if (!tl || typeof tl.peek !== "function" || typeof tl.load !== "function") return "done";
+		const table = action.str0 ?? "";
+		const tab = tl.peek(table);
+		if (tab === undefined) {
+			tl.load(table).catch(() => {});
+			return undefined; // hold — the 2DA lands on a later tick
+		}
+		if (tab === null) return "done"; // upstream `if (!tab) return;`
+		let count = action.int0 | 0; // signed: count=0/negative → take all
+		for (const row of tab.rows.values()) {
+			const resref = row[0] ?? "";
+			let j = (world.party ?? []).length;
+			while (j--) {
+				const tar = world.party[j];
+				const res = moveItemCore(world, tar, owner, resref, { setflag: IE_INV_ITEM_UNSTEALABLE });
+				if (res === MIC.GotItem) {
+					j++; // re-consult this member, they may hold more
+					count--;
+				}
+				if (!count) break;
+			}
+		}
+		if (count === 1) {
+			// CreateItem(Sender) deviation: bare stack, no ITM-derived stats.
+			const def = tab.defaultValue ?? "";
+			if (def && def !== "*") {
+				if (!owner.inv) owner.inv = makeInventory();
+				addItem(owner.inv, makeStack({ resref: def }));
+			}
+		}
 		return "done";
 	});
 	return registry;

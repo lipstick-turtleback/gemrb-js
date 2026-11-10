@@ -1166,7 +1166,7 @@ async function startSim() {
 	// single source of truth there), everything else goes to the message
 	// window. The browser host owns the TLK, so strrefs are resolved here
 	// while the sim keeps them numeric.
-	g.onDisplayString = async ({ owner, strref, text, kind, flags }) => {
+	g.onDisplayString = async ({ owner, strref, text, kind, flags, param }) => {
 		if (kind === "speaker") return;
 		// The message window shows the sender ("Name:" in palette16[4])
 		// unless DS_NONAME (DisplayMessage.cpp) — same rule via longNameStrRef.
@@ -1177,7 +1177,11 @@ async function startSim() {
 			nameRef === undefined ? null : tlkStr(nameRef),
 			text || (strref >= 0 ? tlkStr(strref) : null),
 		]);
-		if (line && sim?.game === g) pushMessage({ cat: "story", name, text: line });
+		// DisplayConstantStringValue law (DisplayMessage.cpp:274–280,
+		// DisplayFormatValue :26): value messages render "text: value" —
+		// the sim carries the number as `param`, the view formats it.
+		if (line && sim?.game === g)
+			pushMessage({ cat: "story", name, text: param === undefined ? line : `${line}: ${param}` });
 	};
 	window.__grbSim = sim; // e2e hook
 	// View-side e2e hook: camera (screen↔world maths for click tests), a

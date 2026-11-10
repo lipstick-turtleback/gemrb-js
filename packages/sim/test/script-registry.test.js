@@ -648,7 +648,13 @@ test("DisplayString emits the strref through world.onDisplayString", () => {
 		owner,
 		world,
 	});
-	assert.deepEqual(seen[0], { owner, strref: 151, flags: 4, text: undefined });
+	assert.deepEqual(seen[0], {
+		owner,
+		strref: 151,
+		flags: 4,
+		text: undefined,
+		param: undefined,
+	});
 	registry.actionsByName.get("displaystring")({
 		action: { int0: 151, int1: 0, str0: "hello" },
 		owner,

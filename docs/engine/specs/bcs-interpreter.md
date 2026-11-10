@@ -914,3 +914,89 @@ exploration, emits the join trigger once, removes the actor from
 the NPC store and appends the same instance to the party order
 (`Game.cpp:433–474/491–505`). A normal scripted join does not select
 the new member. Recruitment is pending in the sim.
+
+## 19. The Take* family and the shared MoveItemCore (round 97, landed)
+
+- `MoveItemCore` (`GSUtils.h:86`, body `GSUtils.cpp:646–730`) is the
+  shared primitive under the Take* actions and every future steal/store
+  path. Ported as `inventory.js` `moveItemCore(world, source, target,
+  resref, {flags, setflag, count})` with the upstream argument order —
+  the **first** scriptable is the inventory drained, the second the one
+  filled. `MIC` is the return enum (`Invalid −2 / Full −1 / NoItem 0 /
+  GotItem 1`, `GSUtils.h:55–60`). Source and target must be `ST_ACTOR`
+  (items in `inv.items`, actor counted `lostItem`/`gotItem` when
+  `InParty`) or `ST_CONTAINER` (items in `items`); anything else returns
+  `Invalid` (`:648–679`). `setflag` is ORed into the moved entry's
+  flags (`:695`). The removal law is `RemoveItem`'s resref overload
+  (`Inventory.cpp:557–581`): reverse slot walk from the top, `flags ≠ 0`
+  entries are skipped on an **exact** flag match against
+  `flags ^ IE_INV_ITEM_UNDROPPABLE` (BG2 `NoDropCanMove = 0`,
+  `bg2/gemrb.ini:135`, so `UNDROPPABLE` items are refused even with no
+  `flags` argument), empty resref matches any item, and a `count` under
+  a `STACKED` entry splits it (`:530–553`: source thins, the returned
+  copy carries `count`).
+- Two upstream quirks are verbatim law: when the destination is **not**
+  actor-or-container the item is already removed and destroyed, yet the
+  function logs and returns `GotItem` — "actually it was lost, not
+  gained" (`:699–703`); and `MIC::Full` can never be returned in the
+  port because the inventory has no slot capacity, making the
+  `InventoryFull` verbal + `map->AddItemToLocation` drop-at-feet limb
+  (`:705–724`) unreachable, precedent HC 110 in `inventory.js`. The
+  `GetItemContainer` bag-as-store fallback for a miss (`GSUtils.cpp:411–432`,
+  including its `count ≤ 0 → 1` quirk) is unported with the store
+  model, so a miss returns `NoItem`.
+- The `InParty`-border messages fire **once per move**: `LostItem` when
+  the source was a party member and no party member gained, `GotItem`
+  when a party member gained and the source was not one
+  (`:685–690`/`:726–729`). Both are `DisplayMsgCentered(…, DS_CONSOLE |
+  DS_NONAME)` under the `HasFeedback(FT_ANY)` gate
+  (`DisplayMessage.cpp:391–400`) — ported through `displayStringCore`
+  with `world.thieving.strings` as the HC→strref resolver; the demo has
+  no `STRINGS.2DA`, so raw HC ordinals (`strrefs.h:42/43` — `GotItem`
+  20, `LostItem` 21) pass through.
+- `TakePartyGold` (demo ACTION.ids 117, `Actions.cpp:2908–2922`)
+  clamps `gold = min(PartyGold, int0)` under an **unsigned** compare —
+  `int0 = -1` wraps above any gold and takes everything — then calls
+  `Game::AddGold(−gold)` (`Game.cpp:1414–1425`: `if (!add) return` is
+  silent, gold clamps ≥ 0, and the delta is announced through
+  `DisplayConstantStringValue(HC.LostGold/GotGold, GOLD, ±delta)`).
+  `DisplayConstantStringValue` is just the `DisplayFormatValue` join
+  `"[p][color=…]{}: {}[/color][/p]"` (`DisplayMessage.cpp:274–280`,
+  `:26`): the port puts the raw number on the `onDisplayString` payload
+  as `param` and the host renders `"text: param"` (rule 5 — the sim
+  never formats). A **non-party** `ST_ACTOR` Sender receives the gold
+  into its own inventory gold ("fixes PST limlim shop", `:2918–2921`);
+  party senders are already the pool. The pool itself is the
+  `Game::GoldTotal` analogue — the first party member's `inv.gold` —
+  not a separate global (deviation).
+- `TakeItemListPartyNum` (demo 226, `Actions.cpp:4826–4854`, a gemrb
+  extension) is a table-driven steal. A missing table bails. `int0` is
+  the **signed** item count, so `int0 = 0` harvests every listed resref.
+  For each 2DA row 0, the party is walked `j = size−1 … 0`, and after a
+  `GotItem` from member `j` the loop does `j++` to **re-consult the same
+  member** until that inventory runs dry, decrementing `count`; `count`
+  hitting zero stops everything. `IE_INV_ITEM_UNSTEALABLE` (2) is the
+  `setflag` on every taken entry, so a taken item cannot be stolen
+  again; `UNDROPPABLE` items are skipped by the removal law without
+  spending `count`. The tail `if (count == 1) CreateItem(Sender,
+  QueryDefault())` grants the table's line-2 default only when
+  `count` reached 1 — reachable **only** from `int0 = 2` with exactly
+  one success, since each success decrements past 1 (`QueryDefault` ≡
+  the parser's `defaultValue`, `2DAImporter.cpp`). The port grants a
+  bare `makeStack` of the default resref, not a `CreateItem` ITM
+  instantiation (deviation), and holds the action one tick while the
+  table loads (awaitable-loader doctrine, P11; `ChangeAIScript`
+  precedent).
+- The sibling steal actions stay open: `TakeItemList` (`Actions.cpp:4792`)
+  and `TakeItemListParty` (`Actions.cpp:4808`, demo 220) are one-liners
+  over `moveItemCore` now. The demo census binds **117/226** — the
+  277/278 opcodes in earlier notes do not exist in chitin `ACTION.ids`.
+
+Tests in `script-actions-take.test.js` pin the clamp, the silent
+`AddGold(0)`, the unsigned take-all, the limlim credit, the reverse
+scan's last-match rule, the STACKED split, `setflag`, every `MIC`
+limb including the lost-not-gained quirk, the message matrix across the
+`InParty` border with the `FT_ANY` mute, the `j++` re-consult, the
+`count == 1` default grant, `int0 = 0`, the `UNDROPPABLE` skip, the
+loader hold/bail, and the demo `ACTION.ids` binding under
+`GRB_TEST_DATA=1`.

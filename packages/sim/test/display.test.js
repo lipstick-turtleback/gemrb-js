@@ -52,7 +52,13 @@ test("DisplayString: actor sender gets DS_CONSOLE only, target falls back to sen
 		owner,
 		world,
 	});
-	assert.deepEqual(world.seen[0], { owner, strref: 151, flags: DS_CONSOLE, text: undefined });
+	assert.deepEqual(world.seen[0], {
+		owner,
+		strref: 151,
+		flags: DS_CONSOLE,
+		text: undefined,
+		param: undefined,
+	});
 	assert.equal(owner.overHead, null, "plain DisplayString never writes the bubble");
 });
 
@@ -146,6 +152,12 @@ test("displayStringCore: nothing real drops silently; flags decide both routes",
 	assert.equal(target.overHead, null);
 
 	displayStringCore(world, target, { strref: 9, flags: DS_CONSOLE | DS_HEAD | DS_SPEECH });
-	assert.deepEqual(world.seen[0], { owner: target, strref: 9, flags: 4 | 2 | 64, text: undefined });
+	assert.deepEqual(world.seen[0], {
+		owner: target,
+		strref: 9,
+		flags: 4 | 2 | 64,
+		text: undefined,
+		param: undefined,
+	});
 	assert.deepEqual(target.overHead, { strref: 9, text: null, since: 100 });
 });

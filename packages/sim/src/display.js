@@ -26,18 +26,23 @@ export function isRealStrRef(strref) {
  *   onDisplayString sink injected by the host)
  * @param {object} target the scriptable the message belongs to (GemRB
  *   resolves the action's object operand to this; falls back to Sender)
- * @param {{ strref?: number, text?: string, flags: number }} msg text is an
+ * @param {{ strref?: number, text?: string, flags: number, param?: number }} msg text is an
  *   optional pre-resolved string (host/tests convenience); the wire keeps
- *   strrefs numeric.
+ *   strrefs numeric. `param` mirrors Game::DisplayConstantStringValue
+ *   (DisplayMessage.cpp:274–280): the value that DisplayFormatValue
+ *   (`[p][color=…]{}: {}[/color][/p]`, DisplayMessage.cpp:26) appends after
+ *   the resolved TLK text. The sim never formats text (rule 5: the host is
+ *   the view), so the number rides the payload and the host renders
+ *   `"{text}: {param}"`; the GOLD/XPCHANGE color is host presentation.
  */
-export function displayStringCore(world, target, { strref, text, flags }) {
+export function displayStringCore(world, target, { strref, text, flags, param }) {
 	// GSUtils.cpp:470 — nothing to show and no sound → drop silently.
 	if (!isRealStrRef(strref) && !text) return;
 
 	// One line per displayed text: the console route is an event the player
 	// "hears" (MESSAGE), the bubble route an observation (DEBUG). GemRB
 	// shows these in its GUI message window; the log keeps the same trace.
-	const shown = text ?? `strref:${strref}`;
+	const shown = text ?? `strref:${strref}${param !== undefined ? ` = ${param}` : ""}`;
 	const console = (flags & DS_CONSOLE) !== 0;
 	const head = (flags & (DS_HEAD | DS_AREA)) !== 0;
 	if (console) {
@@ -51,7 +56,7 @@ export function displayStringCore(world, target, { strref, text, flags }) {
 	// host reads flags instead, so it gets the exact same information the
 	// GUI would.
 	if ((flags & DS_CONSOLE) !== 0) {
-		world.onDisplayString?.({ owner: target, strref, text, flags });
+		world.onDisplayString?.({ owner: target, strref, text, flags, param });
 	}
 
 	// GSUtils.cpp:497: overhead bubble. The write itself is the

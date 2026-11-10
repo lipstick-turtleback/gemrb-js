@@ -52,6 +52,19 @@ equipment paperdoll `#equip`, `Escape` closes the topmost — e2e
 paperdoll". The plan's stale "toggled together by c" line was corrected
 to the independent `c`/`e` law (2026-11-09 user request).
 [decisions](./decisions.md#2026-11-10--round-96-browser-pin-for-the-stats-windows-directive-7-closed).
+Round 97 lands the Take* family on the shared primitive: `MoveItemCore`
+(`GSUtils.cpp:646–730`) ports as `sim/inventory.js` `moveItemCore` +
+`removeItemByResref` (`MIC` enum, reverse scan, STACKED split,
+`setflag`, the lost-not-gained quirk verbatim, `MIC::Full` unreachable
+without slot capacity), then `TakePartyGold` (demo opcode 117 —
+unsigned clamp, `AddGold` silent-zero, the `DisplayFormatValue`
+`"text: value"` join riding the `onDisplayString` `param` payload, the
+non-party sender credit) and `TakeItemListPartyNum` (226 — signed count,
+`j++` same-member re-consult, the `count == 1` default grant quirk).
+Correction: the earlier 277/278 opcode belief was wrong; chitin
+`ACTION.ids` binds 117/226 and the disc test proves it.
+Law: [bcs spec §19](./specs/bcs-interpreter.md#19-the-take-family-and-the-shared-moveitemcore-round-97-landed),
+[decisions](./decisions.md#2026-11-10--round-97-the-take-family-rides-a-shared-moveitemcore).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in
