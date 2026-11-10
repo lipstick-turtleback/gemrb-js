@@ -5,7 +5,7 @@
 // `update(owner, ctx) -> { fired?, done? }`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { LOG_LEVEL, mainLogger } from "@grb/core";
+import { Action, LOG_LEVEL, mainLogger } from "@grb/core";
 
 import {
 	IDLE_TICKS_THRESHOLD,
@@ -15,6 +15,7 @@ import {
 	IF_REALLYDIED,
 	MAX_SCRIPTS,
 	STAGGER_TICKS,
+	STATE_SLEEP,
 	TRIGGER_COUNTDOWN,
 	TRIGGER_WASINDIALOG,
 	TYPE,
@@ -24,7 +25,7 @@ import { isRealStrRef } from "./display.js";
 import { dbg } from "./log.js";
 import { roll } from "./rng.js";
 import { actionNameById, actionSymbolById } from "./script-actions.js";
-import { STAT } from "./stats.js";
+import { STAT, STATE } from "./stats.js";
 
 /**
  * GetSavingThrow's stat map, `savingThrows` (Actor.cpp:3276) verbatim —
@@ -340,6 +341,75 @@ export class Scriptable {
 		this.addTrigger(TRIGGER_WASINDIALOG);
 	}
 
+	/** GameScript.cpp:2180–2203/2234–2264, BG2 CLEARING_ACTIONOVERRIDE. */
+	#dispatchOverride({ action, world }, selector, handler) {
+		const registry = world.scriptRegistry;
+		const id = action.id >= 0 ? action.id : registry.actionPrototypes?.get(action.name)?.value;
+		const instant =
+			registry.instantActionIds?.has(id) || handler === registry.actionsByName.get("setinterrupt");
+		const target = world.resolveObject?.(selector, this);
+		if (!(target instanceof Scriptable)) {
+			const filter = selector.fields?.[7];
+			if (!(filter >= 22 && filter <= 26)) {
+				mainLogger.once(
+					`override-${this.areaId}-${action.name ?? id}`,
+					LOG_LEVEL.WARNING,
+					"GameScript",
+					"ActionOverride target unresolvable for {}; action dropped",
+					describeActor(this),
+				);
+			}
+			return;
+		}
+		// GemRB retries a dead non-instant selector with GA_NO_DEAD. The
+		// sim resolves a single candidate and drops it when ineligible.
+		const state = target.stats?.getStat?.(STAT.STATE_ID) ?? target.state ?? 0;
+		if ((target.dead || state & STATE.DEAD) && !instant) return;
+		if (state & STATE_SLEEP && !registry.sleepActionIds?.has(id)) return;
+
+		// Preserve BCS type and packing while removing the override selector.
+		const forwarded =
+			action instanceof Action
+				? new Action({ ...action, objects: [null, action.objects[1], action.objects[2]] })
+				: { ...action, ownerOverride: undefined };
+		target.#receiveOverride(forwarded, world, handler, instant);
+	}
+
+	#receiveOverride(action, world, handler, instant) {
+		// Scriptable.cpp:438–486 ClearActions(1): preserve a running
+		// override, and discard the prefix before the first queued override.
+		const firstOverride = this.actionQueue.findIndex((entry) => entry.overridden);
+		this.actionQueue.splice(0, firstOverride < 0 ? this.actionQueue.length : firstOverride);
+		if (!this.currentAction?.overridden) {
+			this.currentAction = null;
+			this.currentActionState = 0;
+			this.actionWakeTick = undefined;
+			this.displayStringWaitUntil = undefined;
+			this.currentSpell = null;
+			this.currentTarget = null;
+			this.lastSpellTarget = 0;
+			this.waitCounter = 0;
+			if (this.type === TYPE.ACTOR) this.interrupt();
+			else this.noInterrupt();
+		}
+		const entry = { action, world, overridden: true, interruptible: Boolean(instant) };
+		dbg(
+			"Scripting",
+			"{} receives ActionOverride {}",
+			describeActor(this),
+			action.name ?? action.id,
+		);
+		// Scriptable.cpp:392–410: a mapped idle target executes an instant
+		// on receipt; otherwise its own action pass drains the queue.
+		if (instant && this.map && !this.currentAction && !this.actionQueue.length) {
+			this.currentAction = entry;
+			const result = handler({ action, owner: this, world });
+			if (result === "done" && this.currentAction === entry) this.currentAction = null;
+			return;
+		}
+		this.actionQueue.push(entry);
+	}
+
 	/**
 	 * Scriptable::ProcessActions port: at most one action runs at a time and
 	 * is re-evaluated every tick until its opcode releases it (undefined =
@@ -362,39 +432,22 @@ export class Scriptable {
 		// ACTION.ids); the name binding is the fallback dispatch key.
 		const handlerFor = (registry, action) =>
 			registry?.actionsById.get(action.id) ?? registry?.actionsByName.get(action.name);
-		// ActionOverride port: the override target takes the helm for this
-		// one action (GemRB reserves objects[0]; we carry the target in an
-		// explicit field). Unresolvable target ⇒ action dropped.
-		const executorFor = (entry, owner) =>
-			entry.action.ownerOverride
-				? (entry.world.resolveObject?.(entry.action.ownerOverride, owner) ?? null)
-				: owner;
 		// A fake/placeholder currentAction without an action record (tests use
 		// {busy:true}) just holds the slot, like GemRB's unowned action.
 		if (this.currentAction?.action) {
 			const { action, world } = this.currentAction;
 			const fn = handlerFor(world?.scriptRegistry, action);
-			const executor = executorFor(this.currentAction, this);
 			// Re-evaluate until the opcode releases it; without a resolvable
 			// opcode the action keeps holding (fake/foreign owners included).
-			if (executor && fn) {
-				this.currentAction.done = fn({ action, owner: executor, world }) === "done";
-			} else if (action.ownerOverride) {
-				mainLogger.once(
-					`override-${action.name ?? action.id}`,
-					LOG_LEVEL.WARNING,
-					"GameScript",
-					"ActionOverride target unresolvable for {}; action dropped",
-					describeActor(this),
-				);
-				this.currentAction = null;
+			if (fn) {
+				this.currentAction.done = fn({ action, owner: this, world }) === "done";
 			}
 			// The opcode itself may drop the slot (Continue clears the queue).
 			if (this.currentAction?.done) {
 				dbg(
 					"Scripting",
 					"{} finished action {}",
-					describeActor(executor ?? this),
+					describeActor(this),
 					action.name ?? actionNameById(world?.scriptRegistry, action.id),
 				);
 				this.currentAction = null;
@@ -403,46 +456,40 @@ export class Scriptable {
 		while (!this.currentAction && this.actionQueue.length > 0) {
 			const entry = this.actionQueue.shift();
 			const fn = handlerFor(entry.world.scriptRegistry, entry.action);
-			const executor = executorFor(entry, this);
-			if (!fn || !executor) {
-				// unbindable opcode / dead override: no-op and advance (GemRB R_ERROR-ish)
-				if (!fn) {
-					// Binary BCS records carry no names (bcs.js: the 13-int
-					// selector only) — resolve the opcode against the game's
-					// own ACTION.ids (actionSymbolById) so a missing handler
-					// reads "EquipRanged (#174)", the name GemRB's debugger
-					// would print, instead of a bare "#174".
-					const known =
-						entry.action.name ?? actionSymbolById(entry.world.scriptRegistry, entry.action.id);
-					mainLogger.once(
-						// Area-scoped key: the same opcode failing in two areas
-						// must produce two visible reports (the label carries
-						// @AREA too — debug-label.js).
-						`${this.areaId}:action-${entry.action.name ?? entry.action.id}`,
-						LOG_LEVEL.WARNING,
-						"GameScript",
-						"no handler for action {} (owner {}); action dropped",
-						known ? `${known} (#${entry.action.id})` : `#${entry.action.id}`,
-						describeActor(this),
-					);
-				} else {
-					mainLogger.once(
-						`${this.areaId}:override-${entry.action.name ?? entry.action.id}`,
-						LOG_LEVEL.WARNING,
-						"GameScript",
-						"ActionOverride target unresolvable for {}; action dropped",
-						describeActor(this),
-					);
-				}
+			if (!fn) {
+				// Binary BCS records carry no names (bcs.js: the 13-int
+				// selector only) — resolve the opcode against the game's
+				// own ACTION.ids (actionSymbolById) so a missing handler
+				// reads "EquipRanged (#174)", the name GemRB's debugger
+				// would print, instead of a bare "#174".
+				const known =
+					entry.action.name ?? actionSymbolById(entry.world.scriptRegistry, entry.action.id);
+				mainLogger.once(
+					// Area-scoped key: the same opcode failing in two areas
+					// must produce two visible reports (the label carries
+					// @AREA too — debug-label.js).
+					`${this.areaId}:action-${entry.action.name ?? entry.action.id}`,
+					LOG_LEVEL.WARNING,
+					"GameScript",
+					"no handler for action {} (owner {}); action dropped",
+					known ? `${known} (#${entry.action.id})` : `#${entry.action.id}`,
+					describeActor(this),
+				);
+				continue;
+			}
+			const selector =
+				entry.action instanceof Action ? entry.action.objects[0] : entry.action.ownerOverride;
+			if (selector) {
+				this.#dispatchOverride(entry, selector, fn);
 				continue;
 			}
 			dbg(
 				"Scripting",
 				"{} starts action {}",
-				describeActor(executor),
+				describeActor(this),
 				entry.action.name ?? actionNameById(entry.world.scriptRegistry, entry.action.id),
 			);
-			const res = fn({ action: entry.action, owner: executor, world: entry.world });
+			const res = fn({ action: entry.action, owner: this, world: entry.world });
 			this.currentAction = { ...entry, done: res === "done" };
 			if (this.currentAction.done) {
 				dbg(
@@ -469,6 +516,11 @@ export class Scriptable {
 			return false;
 		if (this.dead) return false; // Scriptable.cpp:199
 		this.scriptTicks++;
+
+		// Scriptable.cpp:293–302: a pending blocking override or a running
+		// override belongs to the target's action pass, ahead of its scripts.
+		if (this.currentAction?.overridden || this.actionQueue[0]?.interruptible === false)
+			return false;
 
 		let needsUpdate =
 			!this.currentAction || this.triggerCountdown > 0 || this.idleTicks > IDLE_TICKS_THRESHOLD; // :211

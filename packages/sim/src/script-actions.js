@@ -35,6 +35,7 @@ import {
 	TRIGGER_TARGETUNREACHABLE,
 	TYPE,
 } from "./constants.js";
+import { CONT_LOCKED } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
 import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
@@ -634,6 +635,14 @@ export function registerCoreActions(registry) {
 		}
 		bashLockMount(target, owner, world);
 		return "done"; // :6641 ReleaseCurrentAction
+	});
+	// Actions.cpp:2369–2385 Unlock(): clear the lock on the selected door
+	// or container. The door's lock sound is outside the sim audio model.
+	registerAction(registry, "Unlock", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (target?.type === TYPE.DOOR) target.setDoorLocked(false);
+		else if (target?.type === TYPE.CONTAINER) target.flags &= ~CONT_LOCKED;
+		return "done";
 	});
 	// GameScript::OpenDoor (Actions.cpp:2572–2592, registered "opendoor"
 	// GameScript.cpp:839): the door is re-resolved every pass; a null target

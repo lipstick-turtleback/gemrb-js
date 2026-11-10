@@ -54,6 +54,12 @@ The test stages the player near the encounter, shelf and exit and
 fixes combat rolls. Navigation across the whole floor and the opening
 cutscene remain separate coverage. [Door key law](doors.md#6-doortryunlock-doorcpp274281--highlightablecpp81131)
 
+Round 86 addresses P04. The original campaign spawn is confined by
+`Cell03`. The demo's `NEWGAME.bcs` delegates unlocking and opening it
+to Imoen. Both compiled orders work when their cutscene actors are
+present. The complete opening still needs the cutscene runner and
+creature lifecycle. [Compiled action overrides](bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell)
+
 ## Confirmed defects and flakes
 
 | ID      | Priority                                        | Finding                                                              | Evidence and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |

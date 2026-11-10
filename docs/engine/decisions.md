@@ -3077,3 +3077,20 @@ Tests: AR0100 fixture `doorArt` pairing test (cells-empty WED door,
 boot-open census; AR0700 test's stale "boots all closed" comment rewritten
 to the per-door law (assertions unchanged). `docs/engine/specs/doors.md`
 §3/§5/§14.
+
+## 2026-11-10 — round 86: script ownership for the opening cell
+
+The normal BG2 spawn sits inside Cell03. Its exit depends on Imoen's
+orders in `NEWGAME.bcs`, so the action executor now transfers an
+override to its recipient's action slot or queue
+(`GameScript.cpp:2180–2203/2234–2264`). Both compiled and dialog-text
+records share the dispatch. Queued override entries keep their order
+through BG2's queue clearing. The browser loads the demo's instant
+and sleep tables and keeps off-screen recipients active until their
+forced work drains, approximating GemRB's AddAction wake under the
+viewport scheduler.
+
+Add `Unlock` over the door and container lock state
+(`Actions.cpp:2369–2385`). The real-disc test uses the original
+unlock/open records and fixtures for Imoen and CSJon. The complete
+cutscene and navigation from the campaign spawn remain open.

@@ -225,3 +225,29 @@ Tests: `packages/sim/test/combat-reactions-real-disc.test.js` (real AR0601
 scripts, GRB_TEST_DATA), `script-stats-identity.test.js` (CheckStat/Time/
 Alignment/See/Range/queue-action pins), `script-registry.test.js`,
 `dialog.test.js`, `object-selectors.test.js`.
+
+## Persistent NPCs at campaign boot
+
+The demo's resource index supplies `BALDUR.GAM` as `GAMEV2.0`. It has
+22 nonparty roster entries of 0x160 bytes each
+(`GAMImporter.cpp:32–35/191–196`). Three belong to AR0602.
+
+| CRE | Script name | Position |
+| --- | --- | --- |
+| `JAHEIR7` | `jaheira` | (3898, 2676) |
+| `MINSC7` | `Minsc` | (4029, 2759) |
+| `IMOEN10` | `Imoen` | (3198, 2837) |
+
+These entries reference separate CRE resources. The importer reads
+the record's CRE location, resref, facing, area and position
+(`GAMImporter.cpp:336–348`). An embedded CRE offset chooses a slice of
+the GAM. A zero offset chooses the external resource
+(`GAMImporter.cpp:459–485`). The record supplies position, facing and
+talk count (`GAMImporter.cpp:489–496`). `Game::PlacePersistents`
+attaches matching NPCs to the loaded map (`Game.cpp:828–842`).
+
+The browser currently mounts ARE actors only. Imoen is absent when
+the opening script tries to address her. Campaign roster loading and
+`CreateCreature("CSJon", ...)` are separate prerequisites for
+`NEWGAME.bcs`. The test for its final cell-opening actions supplies
+both actors as fixtures. [Compiled action overrides](bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell)

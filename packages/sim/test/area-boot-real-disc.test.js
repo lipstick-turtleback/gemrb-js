@@ -53,6 +53,49 @@ test("AR0602 runs its authored startup on the first tick and then resumes its st
 	assert.equal(game.getVariable("CHAPTER", "GLOBAL"), 1);
 });
 
+test("NEWGAME's compiled Imoen orders unlock and open the authored starting cell", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, parseBcs, TYPE_BY_EXT } = await import("@grb/core");
+	const { Game, Scriptable, bootArea, buildScriptRegistry } = await import("@grb/sim");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const registry = buildScriptRegistry({
+		actionIdsText: await scheduler.getText("ACTION", TYPE_BY_EXT.ids),
+		instantIdsText: await scheduler.getText("INSTANT", TYPE_BY_EXT.ids),
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0602" });
+	const cell = map.doors.find((door) => door.scriptName === "Cell03");
+	assert.ok(cell.isLocked());
+	const script = parseBcs({
+		name: "NEWGAME",
+		bytes: await scheduler.getBytes("NEWGAME", TYPE_BY_EXT.bcs),
+	});
+	const orders = script.blocks[0].responses[0].actions.filter(
+		(action) => action.objects[0]?.name === "Imoen" && action.objects[1]?.name === "Cell03",
+	);
+	assert.equal(orders.length, 2);
+	assert.ok(registry.instantActionIds.has(orders[0].id), "Unlock is in the disc's INSTANT.ids");
+	// The opening cutscene still needs creature creation. Supply its two
+	// actors to isolate dispatch of these original BCS records.
+	const sender = map.addActor(new Scriptable({ scriptName: "CSJon" }), game);
+	const imoen = map.addActor(new Scriptable({ scriptName: "Imoen" }), game);
+	sender.queueActions(orders, game);
+	sender.processActions();
+	assert.equal(cell.isLocked(), false);
+	assert.equal(cell.isDoorOpen(), false);
+	assert.equal(sender.currentAction, null);
+	assert.equal(imoen.actionQueue.length, 1);
+	imoen.processActions();
+	assert.equal(cell.isDoorOpen(), true);
+});
+
 test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {
 	skip,
 }, async () => {

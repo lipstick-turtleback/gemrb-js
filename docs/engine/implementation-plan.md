@@ -476,6 +476,12 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 86): **compiled action overrides and scripted unlock**.
+The real demo's `NEWGAME.bcs` orders clear and open `Cell03` on Imoen's
+queue once she is present. The test supplies the cutscene actors.
+The normal new game still needs the cutscene runner and the creature
+lifecycle before the player can walk out. [BCS spec §18](./specs/bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell).
+
 Landed (round 85): **door art swap + boot-open law + door/chest color law** —
 user-reported "opened door renders closed and unhighlighted". The WED door
 tile swap (the last deferred `ToggleTiles` limb) is ported: a door is

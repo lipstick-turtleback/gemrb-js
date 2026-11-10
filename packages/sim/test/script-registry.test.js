@@ -196,6 +196,50 @@ test("OnCreation is per-owner", () => {
 	assert.equal(script.firedCount, 2, "neither re-fires");
 });
 
+test("ActionOverride replaces normal orders and runs on the recipient's queue", () => {
+	const registry = buildScriptRegistry({
+		actionIdsText: ["30 SetGlobal(S:NAME*,S:AREA*,I:VALUE*)", "63 Wait(I:TIME*)"].join("\n"),
+		instantIdsText: "30 SetGlobal(S:NAME*,S:AREA*,I:VALUE*)",
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const map = game.addMap(new AreaMap({ id: "AR0602" }));
+	const sender = map.addActor(new Scriptable({ scriptName: "sender" }), game);
+	const recipient = map.addActor(new Scriptable({ scriptName: "recipient" }), game);
+	const target = { name: "recipient" };
+
+	recipient.queueActions([new Action({ id: 63, int0: 10 })], game);
+	recipient.processActions();
+	assert.equal(recipient.actionWakeTick, 100);
+	recipient.queueActions([new Action({ id: 30, int0: 1, str0: "globalOldOrder" })], game);
+	sender.queueActions(
+		[
+			new Action({ id: 63, int0: 1, objects: [target, null, null] }),
+			new Action({ id: 30, int0: 7, str0: "globalForwarded", objects: [target, null, null] }),
+			new Action({
+				id: 30,
+				int0: 1,
+				str0: "globalMissing",
+				objects: [{ name: "missing" }, null, null],
+			}),
+			new Action({ id: 30, int0: 1, str0: "globalSender" }),
+		],
+		game,
+	);
+	sender.processActions();
+	assert.equal(game.getVariable("Sender"), 1);
+	assert.equal(game.getVariable("Forwarded"), undefined);
+	assert.equal(game.getVariable("Missing"), undefined);
+	assert.deepEqual(
+		recipient.actionQueue.map(({ action }) => action.id),
+		[63, 30],
+	);
+	assert.equal(recipient.currentAction, null);
+	for (let i = 0; i < 11; i++) recipient.update({ world: game });
+	assert.equal(game.getVariable("Forwarded"), 7);
+	assert.equal(game.getVariable("OldOrder"), undefined);
+	assert.equal(recipient.currentAction, null);
+});
+
 const BATCH_TRIG_IDS = [
 	"0x4023 TRUE()",
 	"0x4002 AttackedBy(O:OBJECT*,I:STYLE*ASTYLES)",

@@ -823,3 +823,43 @@ headless clock, then verifies the actor targets and damages the PC.
   AR0601's demo script names Malaaq, who is absent from that map.
   The sim currently falls back to the script owner on a missing target,
   so the area wrapper deactivates itself.
+
+## 18. Compiled action overrides and the opening cell
+
+BCS action object slot zero belongs to the override recipient. Slots
+one and two are the inner action's selectors
+(`GameScript.cpp:2234–2264`, `Matching.cpp:338–346`). DLG text uses an
+explicit `ownerOverride` field. Both paths now forward a copy to the
+recipient, clear its override selector and release the sender.
+Packed variable operands survive the copy.
+
+- BG2's `HandleActionOverride` sets `ACF_OVERRIDE` and calls
+  `ClearActions(1)` before adding the copy
+  (`GameScript.cpp:2180–2203`). This preserves a running override
+  and clears queued entries up to the first preserved override
+  (`Scriptable.cpp:438–486`). A blocking override suppresses the
+  recipient's own scripts while it is waiting at the front of the
+  queue or running (`Scriptable.cpp:288–303`).
+- In the demo, `INSTANT.ids` governs immediate execution when the
+  recipient has an area and an empty action slot and queue
+  (`GameScript.cpp:1790–1797`, `Scriptable.cpp:392–410`). It lists
+  `Unlock` but leaves `OpenDoor` queued. The browser also loads
+  `ACTSLEEP.ids` if present. Dead recipients refuse non-instant
+  actions and sleepers refuse actions outside the sleep table
+  (`GameScript.cpp:2209–2251`). The sim drops an ineligible match
+  when its resolver has no alternative candidate.
+- `Unlock` clears the selected door or container lock
+  (`Actions.cpp:2369–2385`, `Container.cpp:83–90`). The sim skips
+  the lock sound. Opening the door and changing its impeded
+  cells remain the work of `OpenDoor`.
+
+The normal demo spawn at (3741, 2801) is inside locked `Cell03`.
+A searchmap probe from that spawn found no route to Ilyich, Shelf 2,
+or the travel exit. The actual `NEWGAME.bcs` first response contains
+`ActionOverride(Imoen,Unlock("Cell03"))` immediately followed by
+`ActionOverride(Imoen,OpenDoor("Cell03"))`. The real-disc test extracts
+both records and verifies the unlock at dispatch and open on Imoen's
+queue. It supplies the two cutscene actors directly. Starting and
+running the complete cutscene, including its creature creation and
+dialogue, are the remaining prerequisites for leaving the authored
+cell through normal play.

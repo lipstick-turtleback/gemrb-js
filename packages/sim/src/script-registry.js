@@ -19,7 +19,13 @@ import { bindTriggerIds, registerCoreTriggers } from "./script-triggers.js";
  *   actionsById: Map, triggerPrototypes: Map, actionPrototypes: Map,
  *   idsTables: Map, objectIds: import("@grb/core").IdsTable|null }}
  */
-export function buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsText } = {}) {
+export function buildScriptRegistry({
+	triggerIdsText,
+	actionIdsText,
+	objectIdsText,
+	instantIdsText,
+	actSleepIdsText,
+} = {}) {
 	const registry = {
 		triggersByName: new Map(),
 		triggersById: new Map(),
@@ -34,6 +40,13 @@ export function buildScriptRegistry({ triggerIdsText, actionIdsText, objectIdsTe
 		// "object" at minimum; hosts may add "spell", "state", ...
 		idsTables: new Map(),
 		objectIds: null,
+		// GameScript.cpp:1790–1797: BG2 uses one INSTANT table and ACTSLEEP.
+		instantActionIds: new Set(
+			instantIdsText ? parseIds(instantIdsText, "INSTANT.ids").symbolToValue.values() : [],
+		),
+		sleepActionIds: new Set(
+			actSleepIdsText ? parseIds(actSleepIdsText, "ACTSLEEP.ids").symbolToValue.values() : [],
+		),
 	};
 	registerCoreTriggers(registry);
 	registerCoreActions(registry);

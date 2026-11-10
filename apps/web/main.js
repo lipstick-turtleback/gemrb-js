@@ -807,11 +807,14 @@ async function startSim() {
 	// ACTION.ids at startup. OBJECT.ids feeds ParseText's GetIdsValue for
 	// dialog text selectors (NearestEnemyOf(…), Player1). Missing ids fall
 	// back to empty text, so the sim still runs (unbound opcodes just no-op).
-	const [triggerIdsText, actionIdsText, objectIdsText] = await Promise.all([
-		game.scheduler.getText("TRIGGER", TYPE_BY_EXT.ids).catch(() => ""),
-		game.scheduler.getText("ACTION", TYPE_BY_EXT.ids).catch(() => ""),
-		game.scheduler.getText("OBJECT", TYPE_BY_EXT.ids).catch(() => ""),
-	]);
+	const [triggerIdsText, actionIdsText, objectIdsText, instantIdsText, actSleepIdsText] =
+		await Promise.all([
+			game.scheduler.getText("TRIGGER", TYPE_BY_EXT.ids).catch(() => ""),
+			game.scheduler.getText("ACTION", TYPE_BY_EXT.ids).catch(() => ""),
+			game.scheduler.getText("OBJECT", TYPE_BY_EXT.ids).catch(() => ""),
+			game.scheduler.getText("INSTANT", TYPE_BY_EXT.ids).catch(() => ""),
+			game.scheduler.getText("ACTSLEEP", TYPE_BY_EXT.ids).catch(() => ""),
+		]);
 	// Thieving tables, loaded once per area boot (GemRB loads them lazily in
 	// Core::Bootstrap — Interface.cpp:138–164 ability tables,
 	// DisplayMessage.cpp:45–75 STRINGS.2DA, Inventory SLOTTYPE). Missing
@@ -836,6 +839,8 @@ async function startSim() {
 		triggerIdsText,
 		actionIdsText,
 		objectIdsText,
+		instantIdsText,
+		actSleepIdsText,
 	});
 	// Typed IDS tables the opcode prototypes reference (missingIdsTables —
 	// law: ParseText.cpp:55–79 GetIdsValue → :30–53 LoadSymbol). GemRB loads
@@ -983,6 +988,10 @@ async function startSim() {
 	// boundary.
 	map.runModeFor = (a) => {
 		if (a.isPC) return "run"; // the player always ticks
+		// Scriptable.cpp:377–410 AddAction sets IF_ACTIVE. Wake off-screen
+		// recipients of forced orders under our viewport-based scheduler.
+		if (a.currentAction?.overridden || a.actionQueue.some((entry) => entry.overridden))
+			return "run";
 		const sx = a.pos.x * camera.scale + camera.tx;
 		const sy = a.pos.y * camera.scale + camera.ty;
 		return sx > -128 && sx < view.clientWidth + 128 && sy > -128 && sy < view.clientHeight + 128
