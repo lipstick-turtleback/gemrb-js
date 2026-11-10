@@ -128,6 +128,76 @@ test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async 
 	assert.ok(opaque > canvas.width * canvas.height * 0.9);
 });
 
+test("composeAreaView AR0100: doorArt pairs WED doors with their open variant", async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const filesystem = new NodeFilesystem(DEMO.pathname);
+	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
+
+	const { doorArt } = await composeAreaView({ scheduler, name: "AR0100" });
+	// One WED door: DOOR0001 (readDoor), closedIndex = DoorClosed != 0 = true.
+	assert.equal(doorArt.length, 1);
+	const [door] = doorArt;
+	assert.equal(door.name, "DOOR0001");
+	assert.equal(door.closed, true);
+	// This fixture's door record carries DoorTileCount 0 — GemRB's ToggleTiles
+	// loop (Door.cpp:112–121) would iterate zero cells, and our art list is
+	// exactly that loop, so no cells and nothing to draw open.
+	assert.deepEqual(door.cells, []);
+	// The ARE door is named SWIRDOOR — no WED door of that name exists, which
+	// is upstream's "Found door without WED entry!" case (AREImporter.cpp:912–915):
+	// the host art lookup by short name must find nothing and skip the door.
+	assert.equal(
+		doorArt.some((d) => d.name === "SWIRDOOR"),
+		false,
+	);
+});
+
+const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const realDisc = process.env.GRB_TEST_DATA === "1";
+
+test("composeAreaView AR0602: every ARE door finds WED art with open variants", {
+	skip: realDisc ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const filesystem = new NodeFilesystem(GAME_PATH);
+	const { scheduler } = await createGameSources(
+		filesystem,
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+
+	const { doorArt, entities } = await composeAreaView({ scheduler, name: "AR0602" });
+	assert.equal(doorArt.length, 21, "AR0602 WED doors census");
+	const byName = new Map(doorArt.map((d) => [d.name, d]));
+
+	// Upstream matches ARE doors to WED doors by short name and errors
+	// otherwise ("Found door without WED entry!", AREImporter.cpp:912–915);
+	// this area must be clean, and the art keys are those short names.
+	for (const block of entities.doors) {
+		const art = byName.get(block.shortName.toUpperCase());
+		assert.ok(art, `${block.shortName}: WED door art`);
+	}
+
+	// Open variants: EVERY AR0602 door cell exposes secondary (anim[1]) tiles
+	// — the parallel single-tile index per overlay cell
+	// (WEDImporter.cpp:104–132; TISImporter::GetTile(indexes, secondary)
+	// TISImporter.cpp:54–79) — each rasterized as a full WED tile.
+	let cells = 0;
+	let withSecondary = 0;
+	for (const d of doorArt) {
+		assert.ok(d.cells.length > 0, `${d.name}: ToggleTiles cells`);
+		for (const c of d.cells) {
+			cells++;
+			if (!c.secondary) continue;
+			assert.equal(c.secondary.length, TILE_SIZE * TILE_SIZE * 4);
+			withSecondary++;
+		}
+	}
+	assert.equal(cells, 87, "AR0602 ToggleTiles cell census");
+	assert.equal(withSecondary, cells, "every door cell ships an anim[1] variant");
+});
+
 test("ARE AR0100: entity sections decode with verified strides", () => {
 	const bytes = fixture("ar0100.are");
 	const are = parseAre({ name: "AR0100.ARE", bytes });

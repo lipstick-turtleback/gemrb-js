@@ -10,7 +10,7 @@
 import { parseAre, parseAreEntities } from "../formats/are.js";
 import { parseSearchmap } from "../formats/searchmap.js";
 import { parseTis } from "../formats/tis.js";
-import { parseWed, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
+import { parseWed, readDoor, readTileCell, readTileIndices, TILE_SIZE } from "../formats/wed.js";
 import { LOG_LEVEL, mainLogger } from "../logging.js";
 import { RgbaCanvas } from "../render/canvas.js";
 import { TYPE_BY_EXT } from "../resources/resource-types.js";
@@ -25,6 +25,11 @@ const OVERLAY_ALPHA = 0.5;
  * @property {RgbaCanvas} canvas floor + overlay layers, wed.width*64 × wed.height*64
  * @property {ReturnType<typeof parseAreEntities>} entities decoded ARE entity sections
  * @property {?ReturnType<typeof parseSearchmap>} searchmap PathMapFlags grid (null when the area ships no SR.bmp)
+ * @property {Array<{name: string, closed: boolean, cells: Array<{x: number, y: number, secondary?: Uint8Array}>}>} doorArt
+ *   WED door entries: `name` upper-case short name (ARE doors match on it,
+ *   `closed` = BaseClosed; the secondary (anim[1]) art run shows iff
+ *   `isDoorOpen() !== closed`, specs/doors.md §14), `cells` are overlay-0 tile
+ *   coordinates with the anim[1] tile RGBA where the cell has a secondary.
  */
 
 /**
@@ -193,6 +198,55 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		overlayTiles.push(indices.length > 0 ? { tis: overlay.tileset, index: indices[0] } : null);
 	}
 
+	// Door art: ARE doors ↔ WED door table entries. TileMap::AddDoor resolves
+	// WEDImporter::GetDoorIndices(shortName, BaseClosed) (AREImporter.cpp:912–915,
+	// WEDImporter.cpp:219–252 — matched by short name, cells read from
+	// DoorTilesOffset+DoorTileStart*2, BaseClosed = DoorClosed != 0), and
+	// Door::ToggleTiles sets `tileIndex = State ? !closedIndex : closedIndex` on
+	// every one of those overlay-0 cells (Scriptable/Door.cpp:103–124). GemRB
+	// redraws overlay 0 wholesale every frame (TileMap::DrawOverlays →
+	// Map.cpp:977; Tile::GetAnimation() = anim[tileIndex] ?: anim[0], Tile.h:18–50).
+	// tileIndex 1 = the SECONDARY run (parallel single index per cell,
+	// secondary == 0xffff means none — GemRB then keeps anim[0] forever, so
+	// `closedIndex` is irrelevant to the swap and only picks WHICH run is the
+	// closed art: on BG2's typical DoorClosed=1 doors the primary anim[0] run
+	// we bake into the floor is the OPEN doorway and anim[1] is the closed
+	// door — pinned on the AR0602/DOOR01 tile (54,19), specs/doors.md §14).
+	// Net law for the renderer: blit the secondary over the baked floor iff
+	// `isDoorOpen() !== closed`. Deviation (same phase scope as the missing
+	// MOS background): the secondary composites over the baked primary tile,
+	// where GemRB composites over the MOS floor.
+	const doorArt = [];
+	for (let i = 0; i < wed.doorsCount; i++) {
+		const d = readDoor(wed, i);
+		const cells = [];
+		for (const t of d.tiles) {
+			const x = t % wed.width;
+			const y = Math.floor(t / wed.width);
+			if (y >= wed.height) {
+				logger.once(
+					`are-door-cell:${ref}:${d.name}:${t}`,
+					LOG_LEVEL.WARNING,
+					"{}: door {} references overlay cell {} outside the tilemap",
+					ref,
+					d.name,
+					t,
+				);
+				continue;
+			}
+			const cell = readTileCell(wed, 0, x, y);
+			cells.push({
+				x,
+				y,
+				secondary:
+					cell.secondary !== 0xffff
+						? ((await tileRgba(baseTisName, cell.secondary)) ?? undefined)
+						: undefined,
+			});
+		}
+		doorArt.push({ name: d.name.toUpperCase(), closed: d.closed, cells });
+	}
+
 	const canvas = new RgbaCanvas(wed.width * TILE_SIZE, wed.height * TILE_SIZE);
 	let blankBaseTiles = 0;
 	for (let y = 0; y < wed.height; y++) {
@@ -260,5 +314,5 @@ export async function composeAreaView({ scheduler, name, logger = mainLogger }) 
 		searchmap ? "loaded" : "absent",
 	);
 
-	return { are, wed, canvas, entities, searchmap };
+	return { are, wed, canvas, entities, searchmap, doorArt };
 }

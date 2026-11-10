@@ -40,13 +40,16 @@ import {
  *   (Door.cpp:310–315), Visible (Door.cpp:299–302) and the door->Update()
  *   tick (Scriptable.cpp:161–163 via Map.cpp:575).
  *
- * Deferred (still): the WED door tile overlay indices (ToggleTiles state→
- * tileIndex loop, Door.cpp:118–120 — presentation, unported WED overlay
- * store) and the WED wall-stencil groups; the STATE-POLYGON UpdateDoor and
- * HitTest use is faithful without them — DoorTrigger::StatePolygon returns
+ * Deferred (still): the WED wall-stencil groups; the STATE-POLYGON UpdateDoor
+ * and HitTest use is faithful without them — DoorTrigger::StatePolygon returns
  * the ARE open/closed trigger polygons (Door.cpp:47–50, fed at
  * AREImporter.cpp:931), the WED groups only disable wall stencils
  * (DoorTrigger::SetState Door.cpp:27–40, a presentation concern).
+ * The ToggleTiles state→tileIndex art flip (Door.cpp:118–120) is modelled by
+ * the door's own flags: Tile::GetAnimation() picks anim[tileIndex]
+ * (Tile.h:18–50) and tileIndex ≡ `open !== closedIndex`, so the host's door
+ * art layer reads isDoorOpen()/isLocked() only (round 85;
+ * core/world/area.js doorArt + apps/web drawDoors — see docs/engine/specs/doors.md).
  * BlockedOpen/JumpActors actor push + IE_DONOTJUMP
  * (Door.cpp:201–229 — the sim has no actor-push subsystem, so the playsound
  * blocking gate can never block and the limb is skipped); open/close sounds

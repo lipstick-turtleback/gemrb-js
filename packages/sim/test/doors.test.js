@@ -1175,10 +1175,12 @@ test("AR0700 census: 8 doors decode, Door0708 is the locked bash target (AREImpo
 		x: target.closedBBox.x + ((target.closedBBox.w / 2) | 0),
 		y: target.closedBBox.y + ((target.closedBBox.h / 2) | 0),
 	}); // ieWord integer halves (Door.cpp:70–74), w=37 here
-	// ARE load paints every door closed via SetDoorOpen(false, false, 0)
-	// (AREImporter.cpp:424–428); addTrigger defaults TRUE (Door.h:98), so
-	// each untrapped door queued trigger_harmlessclosed with openerID 0 —
-	// upstream does the same (the door scripts in AR0700 are idle).
+	// ARE load paints every door into its OWN state via
+	// SetDoorOpen(IsOpen(), false, 0) (AREImporter.cpp:1627–1631 for v3; the
+	// v1 path :424–428 is the same law) and addTrigger defaults TRUE
+	// (Door.h:98), so each untrapped closed door queued trigger_harmlessclosed
+	// with openerID 0 — upstream does the same (the door scripts in AR0700 are
+	// idle). AR0700 authors no DOOR_OPEN door, so every one boots closed.
 	for (const d of map.doors) {
 		assert.equal(d.isDoorOpen(), false, `${d.scriptName}: booted closed`);
 		assert.equal(d.ticks, 0, `${d.scriptName}: no tick ran before boot paint`);
@@ -1192,6 +1194,51 @@ test("AR0700 census: 8 doors decode, Door0708 is the locked bash target (AREImpo
 		const ip = map.infoPoints.find((p) => p.name === d.linkedInfo);
 		assert.ok(ip, `${d.scriptName}: linkedInfo "${d.linkedInfo}" names an InfoPoint`);
 		assert.ok(ip.flags & 2048, `${d.scriptName}: INFO_DOOR set while closed`);
+	}
+});
+
+test("AR2900 boot law: ARE-authored DOOR_OPEN doors boot OPEN (AREImporter.cpp:1627–1631, Door.h:18)", {
+	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data",
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, TYPE_BY_EXT } = await import("@grb/core");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const bytes = await scheduler.getBytes("AR2900", TYPE_BY_EXT.are);
+	const are = parseAre({ name: "ar2900", bytes });
+	const entities = parseAreEntities(bytes, are);
+
+	// The Watcher's Temple eyes are the demo's DOOR_OPEN-authored doors: five
+	// of six (EYE01–EYE05, flags 0x1) — the only areas-wide census hit.
+	const authored = entities.doors.filter((d) => (d.flags & 1) !== 0);
+	assert.equal(authored.length, 5, "demo census: five authored-open doors");
+	assert.equal(entities.doors.length, 6);
+
+	const { Game, bootArea } = await import("@grb/sim");
+	const game = new Game({ rng: () => 0.5 });
+	const { map } = await bootArea({ scheduler, game, areaResRef: "AR2900" });
+	assert.equal(map.doors.length, 6);
+
+	// The boot call is SetDoorOpen(door->IsOpen(), false, 0) — TileMap::AddDoor
+	// copies Flags verbatim, so the model's open state must equal the ARE bit
+	// for every door, with no tick run (Door.cpp:255 Ticks 0 skips auto-unlock
+	// of these unlocked doors) and the harmlessOPENED trigger (0x9d,
+	// Door.cpp:260–266) queued instead of harmlessclosed.
+	for (const d of map.doors) {
+		const block = entities.doors.find((b) => b.shortName === d.name);
+		assert.ok(block, `${d.name}: ARE block`);
+		assert.equal(d.isDoorOpen(), (block.flags & 1) !== 0, `${d.name}: boots in its authored state`);
+		assert.equal(d.ticks, 0);
+		const id = d.isDoorOpen() ? 0x9d : 0x9e;
+		assert.deepEqual(
+			d.triggers,
+			[{ id, param1: 0, param2: 0 }],
+			`${d.name}: harmless ${d.isDoorOpen() ? "opened" : "closed"}`,
+		);
 	}
 });
 

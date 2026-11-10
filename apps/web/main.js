@@ -28,6 +28,7 @@ import {
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 	stanceAnimRef,
+	TILE_SIZE,
 	TYPE_BY_EXT,
 } from "@grb/core";
 import { webCompression } from "@grb/platform-web/compression";
@@ -187,6 +188,17 @@ let areaLabel = "";
 let entities = null;
 /** @type {Awaited<ReturnType<typeof composeAreaView>>|null} */
 let areaData = null; // last composeAreaView result (searchmap feeds the sim)
+/**
+ * Per-door open-variant art, keyed by upper-case short name:
+ * `{closed, cells: Array<{dx, dy, image}>, bbox}`; bitmaps rasterized once
+ * per area from AreaView.doorArt. GemRB redraws overlay 0 — which carries the
+ * door cells — every frame (TileMap::DrawOverlays → Map.cpp:977;
+ * Door::ToggleTiles picks the anim run, Scriptable/Door.cpp:103–124); our
+ * floor bake is static and stays the PRIMARY (closed-variant) art, so the
+ * only pixels missing from it are the SECONDARY (open-variant) tiles of a
+ * currently-open door, blited over it in drawDoors().
+ */
+let doorArt = new Map();
 let areaLoadId = 0;
 /** @type {Searchmap|null} area nav grid; the grid-dots overlay reads its base flags */
 let searchGrid = null;
@@ -424,10 +436,46 @@ async function prepareAreaView(scheduler, name) {
 	const image = await createImageBitmap(
 		new ImageData(area.canvas.data, area.canvas.width, area.canvas.height),
 	);
-	return { area, image };
+	// Rasterize the open-variant door tiles (AreaView.doorArt, core/world/area.js).
+	const doors = new Map();
+	for (const d of area.doorArt ?? []) {
+		let x0 = Infinity;
+		let y0 = Infinity;
+		let x1 = -Infinity;
+		let y1 = -Infinity;
+		const cells = [];
+		for (const c of d.cells) {
+			x0 = Math.min(x0, c.x);
+			y0 = Math.min(y0, c.y);
+			x1 = Math.max(x1, c.x);
+			y1 = Math.max(y1, c.y);
+			if (!c.secondary) continue; // no anim[1] → GemRB shows the baked primary tile
+			cells.push({
+				dx: c.x * TILE_SIZE,
+				dy: c.y * TILE_SIZE,
+				image: await createImageBitmap(
+					// decodeTile rgba is a plain Uint8Array; ImageData needs a
+					// Uint8ClampedArray (else the ctor falls to the dimensions
+					// overload and rejects TILE_SIZE as ImageDataSettings).
+					new ImageData(new Uint8ClampedArray(c.secondary), TILE_SIZE, TILE_SIZE),
+				),
+			});
+		}
+		doors.set(d.name, {
+			closed: d.closed,
+			cells,
+			bbox: {
+				x: x0 * TILE_SIZE,
+				y: y0 * TILE_SIZE,
+				w: (x1 - x0 + 1) * TILE_SIZE,
+				h: (y1 - y0 + 1) * TILE_SIZE,
+			},
+		});
+	}
+	return { area, image, doors };
 }
 
-function displayArea(name, { area, image }, campaignStart = null) {
+function displayArea(name, { area, image, doors = new Map() }, campaignStart = null) {
 	areasEl.value = name;
 	entities = area.entities;
 	areaData = { ...area, campaignStart };
@@ -439,6 +487,8 @@ function displayArea(name, { area, image }, campaignStart = null) {
 	if (!area.searchmap) el("walk").checked = false;
 	bitmap?.close();
 	bitmap = image;
+	for (const d of doorArt.values()) for (const c of d.cells) c.image.close();
+	doorArt = doors;
 	areaLabel = `${name}: ${area.canvas.width}×${area.canvas.height}px`;
 	fit();
 }
@@ -520,6 +570,10 @@ function draw() {
 		);
 		ctx.imageSmoothingEnabled = false;
 		ctx.drawImage(bitmap, 0, 0);
+		// Door open-variant art (AreaView.doorArt) — part of the area art
+		// pass, never a debug overlay: GemRB draws overlay 0 (which holds the
+		// door cells) as part of Map::DrawMap before any sprite (Map.cpp:977).
+		layer("doors", () => drawDoors(ctx));
 		// Canvas z-order law (docs/engine/decisions.md): area art → world
 		// overlays (grid) → sprites → system overlays (paths, rings, labels)
 		// → ARE debug overlay. All system text/polygons draw above sprites
@@ -529,6 +583,47 @@ function draw() {
 		layer("grid", () => drawGrid(ctx, rect));
 		layer("sim", () => sim && drawSim(ctx));
 		layer("entities", () => entities && el("ents").checked && drawEntities(ctx));
+	}
+}
+
+// ------------------------------------------------------------- door art
+
+/**
+ * Open-state/lock mirror for the renderer, from the sim where one runs
+ * (authoritative) or the raw ARE flags in the preview (DOOR_OPEN 1 /
+ * DOOR_LOCKED 2, Door.h:18–19 — TileMap::AddDoor copies the Flags dword
+ * verbatim, TileMap.cpp:54–65, so a DOOR_OPEN door boots open,
+ * AREImporter.cpp:1627–1631).
+ * @returns {{open: boolean, locked: boolean}|null}
+ */
+function doorState(shortName) {
+	if (sim) {
+		const d = sim.map.doors.find((x) => (x.name ?? "").toUpperCase() === shortName);
+		if (d) return { open: d.isDoorOpen(), locked: d.isLocked() };
+	}
+	const b = entities?.doors?.find((x) => (x.shortName ?? "").toUpperCase() === shortName);
+	return b ? { open: (b.flags & 1) !== 0, locked: (b.flags & 2) !== 0 } : null;
+}
+
+/**
+ * Door open-variant tiles. Door::ToggleTiles sets
+ * `tileIndex = State ? !closedIndex : closedIndex` on the door's overlay-0
+ * cells (Scriptable/Door.cpp:103–124), and tileIndex 1 selects the secondary
+ * frame run (Tile.h:18–50; WEDImporter.cpp:104–132); our floor bake is the
+ * primary (anim[0]) run — on BG2's typical DoorClosed=1 doors that run is
+ * the OPEN doorway, so the secondary (closed-door art) blits over it while
+ * the door is closed (empirically pinned, specs/doors.md §14). Net law:
+ * blit iff `isDoorOpen() !== closed`.
+ */
+function drawDoors(ctx) {
+	for (const [name, art] of doorArt) {
+		const st = doorState(name);
+		if (!st) continue;
+		// Tile::GetAnimation() → anim[1] iff ToggleTiles wrote tileIndex 1,
+		// and state = State ? !closedIndex : closedIndex (Door.cpp:103–124),
+		// i.e. the open variant shows exactly when open !== closed.
+		if (st.open === art.closed) continue; // tileIndex 0 → baked primary shows
+		for (const c of art.cells) ctx.drawImage(c.image, c.dx, c.dy);
 	}
 }
 
@@ -620,9 +715,25 @@ function drawEntities(ctx) {
 	}
 	for (const c of entities.containers) {
 		if (!hl("chests")) continue;
-		stroke("#40ff80");
+		// Chest color law (round 85, same law as doors): locked red, openable
+		// orange (GemRB has no "open" state on containers — ARE flags bit 0
+		// CONT_LOCKED, see sim/containers.js:15).
+		const locked =
+			sim?.map.containers.find((x) => x.name === c.name)?.isLocked() ?? ((c.flags ?? 0) & 1) !== 0;
+		stroke(locked ? "#ff3030" : "#ffb000");
 		poly(c.polygon, c.bbox.x, c.bbox.y, c.bbox.w, c.bbox.h);
 		label(`${c.name}${c.itemCount ? ` ×${c.itemCount}` : ""}`, c.pos.x, c.pos.y);
+	}
+	for (const [name, art] of doorArt) {
+		if (!hl("doors")) continue;
+		// Door color law (round 85): open = green, openable closed = orange,
+		// locked (DOOR_LOCKED 2, Door.h:19 — key-locked or unopenable) = red.
+		// Shape = the door's overlay-0 art bbox (the same cells
+		// Door::ToggleTiles flips, Scriptable/Door.cpp:103–124).
+		const st = doorState(name);
+		stroke(st?.locked ? "#ff3030" : st?.open ? "#40ff80" : "#ffb000");
+		ctx.strokeRect(art.bbox.x, art.bbox.y, art.bbox.w, art.bbox.h);
+		label(name, art.bbox.x, art.bbox.y);
 	}
 	for (const s of entities.spawns) {
 		if (!hl("areas")) continue;

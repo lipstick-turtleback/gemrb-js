@@ -476,6 +476,29 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 85): **door art swap + boot-open law + door/chest color law** —
+user-reported "opened door renders closed and unhighlighted". The WED door
+tile swap (the last deferred `ToggleTiles` limb) is ported: a door is
+ordinary overlay-0 cells with a second frame run (`Tile { anim[2] }`,
+`GetAnimation() = anim[tileIndex] ?: anim[0]`, `Tile.h:18–50`);
+`ToggleTiles` sets `tileIndex = State ? !closedIndex : closedIndex`
+(`Door.cpp:103–124`) ⇒ the secondary run shows iff `open XOR closedIndex`.
+`composeAreaView` exposes `doorArt` (WED door cells ↔ ARE doors by short
+name, `WEDImporter.cpp:219–252`; secondary RGBA from the floor TIS), the
+host `drawDoors` blits it iff `isDoorOpen() !== closed`; art layout pinned
+empirically on AR0602/DOOR01 tile (54,19): baked primary = **open**
+doorway, secondary = closed door. Boot law corrected: the v3 ARE load
+re-toggles each door into its OWN authored state
+(`AREImporter.cpp:1627–1631`) — 31 of 831 demo doors boot open (AR2900
+eyes census test). Open-door "blocking" proven non-bug (swing-arc
+`openImpeded` stays impassable, `Door.cpp:65–101`, flood-fill verified).
+Debug outlines: doors/chests **open green / openable-closed orange /
+locked red** under `#ents` + new `#hl-doors` (stated deviation: GemRB
+draws no colored outlines). Law: `specs/doors.md` §14 + §3/§5 rework.
+Tests: `area.test.js` +2 (fixture pairing ≡ `Found door without WED
+entry!`; AR0602 census 21 doors/87 cells/100 % secondary),
+`doors.test.js` +1 (AR2900 boot-open census).
+
 Landed (round 83): **chargen v2 + the GUIScript levelup laws + hero regen +
 PlayerHud**. The numeric laws BG2's character creation actually applies live in
 the Python GUIScripts, not the C++ engine: `levelup.js` ports THAC0's exact

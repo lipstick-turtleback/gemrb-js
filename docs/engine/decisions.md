@@ -3013,3 +3013,67 @@ ladder (COMBAT default, `Logger.h:27–36`) still gates the stream itself.
 
 Tests: `npm test` 772/725/0 (47 skipped w/o disc), `GRB_TEST_DATA=1 npm
 test` 772/772/0; Playwright e2e 31/31 after the migration.
+
+## 2026-11-10 — round 85: door art swap, boot-paint law, door/chest colors
+
+User report: "an opened door still renders closed, blocks walking, and has
+no colored highlight." Two real defects + one non-bug; all three dug to the
+law (new `specs/doors.md` §14 is the reference — do not re-dig
+`WEDImporter.cpp` / `TISImporter.cpp` / `Tile.h` for door art).
+
+**Opened doors had no art** because the WED door-tile swap was the last
+deferred piece of `ToggleTiles` (`doors.md` §3). Truth of the renderer: a
+door is not a sprite — its cells are ordinary **overlay-0 tilemap cells**
+whose tile gained a second frame run: `Tile { anim[2] }` with
+`GetAnimation() = anim[tileIndex] ?: anim[0]` (`Tile.h:18–50`), the runs
+loaded by `WEDImporter::AddOverlay` (`WEDImporter.cpp:76–145`, 10-byte cell
+entries, `secondary == 0xffff` ⇒ no anim[1]) via
+`TISImporter::GetTile(indices, secondary)` (`TISImporter.cpp:54–79`), drawn
+after the floor and before sprites (`Map.cpp:977`). `ToggleTiles` writes
+`tileIndex = State ? !closedIndex : closedIndex` ⇒ **the secondary run
+shows iff `open XOR closedIndex`** — nothing beyond the door's live state
+is needed, which is exactly how we model it (no tile store). ARE↔WED
+pairing is by short name (`GetDoorIndices`, `WEDImporter.cpp:219–252` from
+`AREImporter.cpp:912–915`, missing twin ⇒ `Found door without WED entry!`
+— live in the AR0100 fixture: ARE door `SWIRDOOR` vs WED door
+`DOOR0001`). Empirical art layout pinned by exporting the AR0602/DOOR01
+tile (54,19): for BG2's typical `DoorClosed = 1` doors the baked primary
+anim[0] run is the **open doorway** and anim[1] is the **closed door** —
+GemRB bakes its background from anim[0] too and blits anim[tileIndex] over
+it. Port: `composeAreaView` exposes `doorArt` (cells = the ToggleTiles
+list, `secondary` RGBA from the floor TIS = `wed.overlays[0].tileset`);
+`drawDoors` (`apps/web/main.js`) blits secondary over the baked floor iff
+`isDoorOpen() !== closed` — first cut of that condition was inverted and
+the tile-pair export caught it. BG1's night-'N'/rain-'R' TIS suffixes
+(`WEDImporter.cpp:96–117`) stay unneeded on the BG2 day path.
+
+**Boot-paint law corrected**: the model comment (and `doors.md` §5 as
+cited) claimed ARE load paints every door closed (`AREImporter.cpp:424–428`
+— that is the v1 path). The v3 path re-toggles each door **into its own
+state**: `door->SetDoorOpen(door->IsOpen(), false, 0)`
+(`AREImporter.cpp:1627–1631`), so ARE-authored `DOOR_OPEN` doors boot open
+with `trigger_harmlessopened` (0x9d) queued; demo-wide census: 31 of 831
+doors. Pinned on AR2900 (the Watcher's Temple eyes): 6 doors, EYE01–EYE05
+boot open, `ticks 0`, one `0x9d` each. `area-boot.js` now boots
+`door.setDoorOpen(door.isDoorOpen(), …)`.
+
+**Open door blocking is not a bug**: the swing-arc `openImpeded` cells
+stay `DOOR_IMPASSABLE` while open (`UpdateDoor`, `Door.cpp:65–101` — §2),
+and a flood-fill probe from both sides of AR0602/DOOR01 reached the far
+side in both states; the "blocked" feeling was the missing art swap making
+open doors indistinguishable from closed ones.
+
+**Colors**: new debug-outline law under `#ents` — doors open green
+`#40ff80`, openable closed orange `#ffb000`, locked red `#ff3030`
+(`DOOR_LOCKED 2`), new `#hl-doors` filter; chests recolored to the same
+law with `CONT_LOCKED` **bit 0** (`containers.js:15`). Stated deviation
+(rule 1): GemRB draws no colored interactable outlines at all — its
+feedback is tooltip/cursor (`GetDoor(Point)`, `interaction.js`); these are
+host debug affordances, gated by rule 5.
+
+Tests: AR0100 fixture `doorArt` pairing test (cells-empty WED door,
+`SWIRDOOR` unpaired ≡ the upstream warning); disc census AR0602 — 21 doors
+↔ 21 art entries, 87 ToggleTiles cells, 100 % anim[1] coverage; AR2900
+boot-open census; AR0700 test's stale "boots all closed" comment rewritten
+to the per-door law (assertions unchanged). `docs/engine/specs/doors.md`
+§3/§5/§14.

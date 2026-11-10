@@ -179,22 +179,33 @@ export async function bootArea({
 		// name them (Matching.cpp GetAllObjects, round 69).
 		map.containers.push(new GroundContainer({ block, items, globalId: game.nextGlobalId() }));
 	}
-	// ARE doors become sim Doors (TileMap::AddDoor TileMap.cpp:54–65). At the
-	// end of the area load AREImporter opens/closes every door once:
-	// SetTiles + SetDoorOpen(oldOpen, false, 0) (AREImporter.cpp:423–428),
-	// which PAINTS the state's impeded cells through the ImpedeBlocks law
-	// (Door.cpp:57–63) and — because addTrigger defaults TRUE (Door.h:98) —
-	// queues the harmlessclosed (closed, or plain closed when trapped)
-	// trigger on the door (Door.cpp:260–266), faithfully including the
-	// boot-time trigger queue. Ticks == 0, so the auto-unlock of an OPEN door
-	// cannot fire at load (Door.cpp:255–257 "we shouldn't touch it on load").
-	// The EF_TARGETMODE reset the call queues is a UI refresh; the boot
-	// surface has no host yet, so the returned event is not dispatched.
+	// ARE doors become sim Doors (TileMap::AddDoor TileMap.cpp:54–65 — the
+	// Flags dword is copied verbatim, so a door authored DOOR_OPEN (1,
+	// Door.h:18) boots OPEN). At the end of the area load AREImporter
+	// re-toggles every door into its own current state: v3 does
+	// `door->SetDoorOpen(door->IsOpen(), false, 0)` after the actors are
+	// loaded (AREImporter.cpp:1627–1631, "doing it here instead when reading
+	// doors, so actors can be bumped if needed"; the v1/daynight path :423–428
+	// is the same law), because Door::SetDoorOpen has NO same-state early
+	// return (Door.cpp:231–271): it always runs ToggleTiles + UpdateDoor,
+	// PAINTING the state's impeded cells through the ImpedeBlocks law
+	// (Door.cpp:57–63) and — addTrigger defaults TRUE (Door.h:98) — queuing
+	// the harmless opened/closed trigger on the door (Door.cpp:260–266),
+	// faithfully including the boot-time trigger queue. Ticks == 0, so the
+	// auto-unlock of an OPEN door cannot fire at load (Door.cpp:255–257 "we
+	// shouldn't touch it on load"). The EF_TARGETMODE reset the call queues is
+	// a UI refresh; the boot surface has no host yet, so the returned event is
+	// not dispatched.
 	let doorCount = 0;
 	for (const block of entities.doors ?? []) {
 		const door = new Door(block, { globalId: game.nextGlobalId() });
 		map.doors.push(door);
-		door.setDoorOpen(false, { playsound: false, openerId: 0, addTrigger: true, map });
+		door.setDoorOpen(door.isDoorOpen(), {
+			playsound: false,
+			openerId: 0,
+			addTrigger: true,
+			map,
+		});
 		doorCount++;
 	}
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);

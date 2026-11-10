@@ -89,10 +89,15 @@ Flips the `DOOR_OPEN` flag (`:123`:
 `Flags = (Flags & ~DOOR_OPEN) | (State == !REVERSE_DOOR)` — BG2: open state
 ⇒ flag set) and plays the open/close sound **from `toOpen[0]`** (`:109–116`)
 when `playsound` and the sound ResRef is non-empty. The WED door-tile
-overlay + wall-stencil swap (`:118–120`, `Map::GetMap()->UpdateDoors`) is a
-**deviation-deferred**: WED door indices are not ported, so tile art stays
-static. We surface the sound as `{ kind: "sound", resRef, pos: toOpen[0] }`
-for the host (audio unported).
+overlay + wall-stencil swap (`:118–120`, `Map::GetMap()->UpdateDoors`) is
+modelled **through the flags, not a tile store**: the loop's per-cell
+`tileIndex = state` (state = `State ? !closedIndex : closedIndex`, i.e.
+`open XOR closedIndex`) is exactly what `Tile::GetAnimation()` uses to pick
+`anim[0]` (closed) vs `anim[1]` (open), so a renderer holding both tile
+variants needs nothing beyond the door's live state — see §14. The wall
+stencil remains deferred (presentation; `DoorTrigger::SetState`
+`Door.cpp:27–40`). We surface the sound as `{ kind: "sound", resRef, pos:
+toOpen[0] }` for the host (audio unported).
 
 ## 4. Door-blocking semantics (`PathFinder.cpp`)
 
@@ -106,16 +111,20 @@ for the host (audio unported).
   SIDEWALL, i.e. an opaque closed door blocks sight, a TRANSPARENT closed
   door (all BG2 outdoor doors, §record) does not.
 
-## 5. Load-time paint (`AREImporter.cpp:415, 424–428`)
+## 5. Load-time paint (`AREImporter.cpp:415, 424–428` + `1627–1631`)
 
 ARE import does `oldOpen = !!(Flags & DOOR_OPEN)` then
-`door->SetDoorOpen(oldOpen, false, 0)` — **addTrigger defaults true**, so
-every booted door queues `trigger_harmlessclosed`/`trigger_closed` (or the
-opened pair) on itself before the world ticks; `Ticks == 0` skips the
-auto-unlock limb, so **a locked ARE door stays locked at boot**. Pinned on
-AR0700: 8 doors boot closed, each with exactly one queued `0x9e`
-(harmlessclosed, param1 0), `Door0708` still `isLocked()`, and each linked
-`Tran070N` InfoPoint carries `INFO_DOOR`.
+`door->SetDoorOpen(oldOpen, false, 0)` — v1 `:424–428`, v3 `:1627–1631` —
+i.e. **each door is toggled into its OWN authored state**; a
+`DOOR_OPEN`-authored door boots open (demo census: 31 of 831 doors).
+**addTrigger defaults true**, so every booted door queues
+`trigger_harmlessclosed` (0x9e) / `trigger_harmlessopened` (0x9d) on
+itself before the world ticks; `Ticks == 0` skips the auto-unlock limb, so
+**a locked ARE door stays locked at boot**. Pinned on AR0700: 8 doors boot
+closed (no authored `DOOR_OPEN` there), each with exactly one queued `0x9e`
+(param1 0), `Door0708` still `isLocked()`, and each linked `Tran070N`
+InfoPoint carries `INFO_DOOR`; pinned on AR2900: EYE01–EYE05 boot **open**
+each with one queued `0x9d`.
 
 ## 6. `Door::TryUnlock` (`Door.cpp:274–281` + `Highlightable.cpp:81–131`)
 
@@ -378,3 +387,58 @@ for it.
   the hovered door). Hosted as the web host's Ctrl+D (deviation: debug web
   host ≡ cheats on); the hover swallow itself was already ported in
   `interaction.js hoverTarget` (round 73, §11).
+
+## 14. Door tile art — where the pixels come from (round 85)
+
+The engine never paints a door from a "door image"; doors are **overlay-0
+cells of the WED tilemap** whose tile gains a second animation run:
+
+- `WEDImporter::AddOverlay` (`WEDImporter.cpp:76–145`) builds each overlay's
+  `TileMap` from the overlay's `TilesetResRef` TIS — for overlay 0 (the one
+  that carries doors) this is the **same TIS as the floor**. Per cell
+  (10 bytes at `TilemapOffset+(y·size.w+x)·10`): `startindex`, `count`,
+  `secondary`, `overlaymask`, `animspeed`. `secondary == 0xffff` ⇒ the tile
+  is just `GetTile(indices)`; otherwise `GetTile(indices, &secondary)`
+  (`TISImporter.cpp:54–79`) loads a **parallel single-tile index per cell**
+  as the second run, so `secondary` is one tile index, not a list.
+- The tile object is `Tile { anim[2] }` and `GetAnimation() = anim[tileIndex]
+  ?: anim[0]` (`Tile.h:18–50`). `Door::ToggleTiles` (`Door.cpp:103–124`)
+  writes `tileIndex = State ? !closedIndex : closedIndex` on the door's
+  cells ⇒ the open variant shows iff `open XOR closedIndex`, where
+  `closedIndex` is the WED door record's `DoorClosed != 0` (`Door.h:47`).
+- `TileOverlay::Draw` (`TileOverlay.cpp:21–59`) blits
+  `tile.GetAnimation()->NextFrame()`, and `Map::DrawMap` draws overlays
+  **after the floor and before sprites** (`Map.cpp:977`) — door art paints
+  over the baked floor, under actors.
+- ARE↔WED pairing is by **short name** (`GetDoorIndices`,
+  `WEDImporter.cpp:219–252`, called from `AREImporter.cpp:912–915`); a door
+  with no WED twin logs `Found door without WED entry!` and gets no tile
+  loop. The demo fixture shows it live: AR0100's ARE door `SWIRDOOR` has no
+  WED twin (its WED door `DOOR0001` carries `DoorTileCount 0`).
+- BG1-only suffix law: `AddOverlay` appends `'N'` to the TIS resref under
+  ExtendedNight (len==6) and `'R'` for rain, rolling back when the TIS is
+  missing (`WEDImporter.cpp:96–117`). BG2 day areas never hit it — our
+  `wed.overlays[0].tileset` is used verbatim.
+
+**Port**: `composeAreaView` exposes `doorArt: [{ name, closed,
+cells: [{x, y, secondary}] }]` (`packages/core/src/world/area.js`) — cells
+are exactly the ToggleTiles loop's list (`readDoor` tiles → overlay-0
+`readTileCell`), `secondary` rasterized from the floor TIS. Empirical art
+layout on BG2 (pinned by the AR0602/DOOR01 tile pair, tile (54,19)): for
+the common `DoorClosed = 1` doors the **anim[0] primary is the open
+doorway** (what the baked floor shows) and the **anim[1] secondary is the
+closed door** — ToggleTiles paints tileIndex 1 over the floor while the
+door is closed, exactly mirroring GemRB, which bakes its area background
+from the same anim[0] run and blits anim[tileIndex] frames on top. The web
+host blits the secondary bitmap over a cell iff `isDoorOpen() !== closed`
+(`drawDoors`, `apps/web/main.js`) — pixel-identical to GemRB's in-place
+`tileIndex` swap. Deviation:
+we composite over the baked primary instead of swapping tiles inside a live
+tile store (no per-frame re-bake cost; same output). The door/chest color
+law for the **debug outlines** (`#ents` + `#hl-doors`/`#hl-chests`): open =
+green `#40ff80`, openable-closed = orange `#ffb000`, locked/unopenable =
+red `#ff3030` (door `DOOR_LOCKED 2` `Door.h:19`; container `CONT_LOCKED`
+bit 0 — see `specs/containers.md`). GemRB itself draws no colored door
+outlines — its interactable feedback is the tooltip/cursor path
+(§11/`interaction.js`) — so this is a stated host convenience, debug-gated
+by rule 5.
