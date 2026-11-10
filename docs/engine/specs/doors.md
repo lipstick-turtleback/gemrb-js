@@ -235,10 +235,11 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Sounds returned as events; audio host unported (incl. ToggleDoor's
   refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL`, `Actions.cpp:2642–2644`, and the
   pick-success `DS_PICKLOCK`).
-- The GUI door click path itself (`GameControl::HandleDoor` host wiring,
-  `Door::HitTest` `Door.cpp:172–188`, `GetCursor` `:327–350`) is pending —
-  the ToggleDoor/PickLock **actions** landed this round but nothing yet
-  queues them from a mouse click.
+- The GUI door click path landed in round 73: `Door::HitTest` (§11),
+  `TileMap::GetDoor(Point)` ≡ `doorAt`, hover/click through
+  `hoverTarget`/`defaultActionFor` and the host `orderDoor` → real opcodes.
+  `Door::GetCursor` (`:327–350`) per-door cursor icons remain unported — the
+  pick cursor covers it.
 - `RemoveTraps` + `TryDisarm`/trap subsystem backlog (see §8).
 - Pick XP events (`kind:"xp"`) wait for `Game::PartyGiveXP`
   (`Game.cpp:1228–1248`) — host UI path only.
@@ -251,3 +252,31 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `!DOOR_SECRET || DOOR_FOUND` + `!DOOR_HIDDEN` gate) ported as `visible()`.
 - EF_TARGETMODE is a host seam (`world.onResetTargetMode`), not a sim
   concept (rule 5: sim is model).
+
+## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
+
+`Door::HitTest` (`Scriptable/Door.cpp:171–188`) — is the world point inside the
+door's clickable region **for its current state**:
+
+1. `Flags & DOOR_HIDDEN` → `false` (`:173–175`) — hidden doors never pick.
+2. The current state's trigger polygon (`DoorTrigger::StatePolygon :42–50`:
+   closed state's polygon when closed, open state's when open) — if present it
+   wins and is a point-in-polygon test. We key "present" on a non-empty polygon
+   array (ARE doors carry none; the ARE record has no polygon field) — deviation:
+   upstream tests a non-null pointer.
+3. Else the current state's bbox: `Flags & DOOR_OPEN ? OpenBBox : ClosedBBox`
+   (`:183–187`), tested with `Region::PointInside` (`Region.h:139`), which is
+   **half-open** (`x >= X && x < X+W`) — our `inBBox` matches verbatim.
+
+`TileMap::GetDoor(const Point&)` (`core/TileMap.cpp:75–80`) scans the map's
+doors **in ARE record order** and returns the first `HitTest` winner (overlaps
+are resolved by record order, not depth). Our mirror: `interaction.js doorAt`.
+
+Cursor law (`GameControl::UpdateCursor`): `overMe = area->TMap->GetDoor(pos)`
+runs **before** the InfoPoint/container overrides (`:1382` vs `:1392–1418`) — a
+door beats travel spots and piles under the same pixel; a door that fails
+`Visible()` sets `overMe = nullptr` **without falling through** (`:1385–1390`) —
+a hidden door _swallows_ whatever is beneath it. Click law: an actor under the
+click wins before `overMe` at all (`PerformSelectedAction :2353–2356`), else
+`ST_DOOR → GameControl::HandleDoor` (`:2361`). The full hover/menu/default
+surface lives in [`interaction.md`](interaction.md) §9.

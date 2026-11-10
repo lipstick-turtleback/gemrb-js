@@ -14,6 +14,7 @@ import {
 	buildScriptRegistry,
 	CONT_LOCKED,
 	DOOR_BROKEN,
+	DOOR_HIDDEN,
 	DOOR_LOCKED,
 	DOOR_LOCKEDINFOTEXT,
 	DOOR_OPEN,
@@ -1011,4 +1012,48 @@ test("AR0700 census: 8 doors decode, Door0708 is the locked bash target (AREImpo
 		assert.ok(ip, `${d.scriptName}: linkedInfo "${d.linkedInfo}" names an InfoPoint`);
 		assert.ok(ip.flags & 2048, `${d.scriptName}: INFO_DOOR set while closed`);
 	}
+});
+
+// ────────────────── Door::HitTest (round 73) ────────────────────
+
+test("Door::HitTest: DOOR_HIDDEN can never be hit (Door.cpp:173–175)", () => {
+	const door = new Door(doorBlock({ flags: DOOR_LOCKED | DOOR_HIDDEN }), { globalId: 9 });
+	assert.equal(door.hitTest({ x: 305, y: 205 }), false, "even dead-center in the bbox");
+});
+
+test("Door::HitTest: no state polygon → the CURRENT state's bbox, half-open (Door.cpp:177–187, Region.h:139)", () => {
+	const door = new Door(doorBlock({ flags: DOOR_LOCKED }), { globalId: 9 });
+	assert.equal(door.hitTest({ x: 301, y: 205 }), true, "closedBBox interior (closed state)");
+	assert.equal(door.hitTest({ x: 299, y: 205 }), false, "left of bbox");
+	assert.equal(
+		door.hitTest({ x: 320, y: 205 }),
+		false,
+		"far edge exclusive: x < X+W (Region.h:139)",
+	);
+	assert.equal(door.hitTest({ x: 301, y: 210 }), false, "bottom edge exclusive");
+	door.flags |= DOOR_OPEN; // state flip alone switches the fallback bbox leg
+	const opened = new Door(
+		doorBlock({ flags: DOOR_OPEN, openedBBox: { x: 0, y: 0, w: 10, h: 10 } }),
+		{ globalId: 9 },
+	);
+	assert.equal(opened.hitTest({ x: 5, y: 5 }), true, "openedBBox while open");
+	assert.equal(opened.hitTest({ x: 305, y: 205 }), false, "closedBBox ignored while open");
+});
+
+test("Door::HitTest: the state polygon wins over the bbox when present (Door.cpp:177–181)", () => {
+	const poly = [
+		{ x: 0, y: 0 },
+		{ x: 20, y: 0 },
+		{ x: 20, y: 20 },
+		{ x: 0, y: 20 },
+	];
+	const door = new Door(
+		doorBlock({ closedPolygon: poly, openedBBox: { x: 100, y: 100, w: 40, h: 20 } }),
+		{ globalId: 9 },
+	);
+	assert.equal(door.hitTest({ x: 10, y: 10 }), true, "inside the closed trigger polygon");
+	assert.equal(door.hitTest({ x: 305, y: 205 }), false, "closedBBox ignored — polygon took over");
+	door.flags |= DOOR_OPEN; // open state → openPolygon (empty here) → openedBBox fallback
+	assert.equal(door.hitTest({ x: 305, y: 205 }), false, "closedBBox unused while open");
+	assert.equal(door.hitTest({ x: 110, y: 110 }), true, "openedBBox interior while open");
 });

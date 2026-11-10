@@ -2391,3 +2391,94 @@ screen point → chip visible, head row "Air Mephit" (TLK, async), `hp n/n`,
 `race 24 … · class …` once the IDS tables land, hostility line; engine-side
 damage reflected; mouse away → hidden. No `port-manifest.json` entry (no
 upstream behavior ported).
+
+## 2026-11-10 — round 73: door GUI hover/click path — HitTest, GetDoor, HandleDoor wired to the mouse
+
+Rounds 69–71 built the door engine (model, state machine, ToggleDoor/PickLock
+opcodes) but — as the doors.md §10 backlog said — **nothing queued them from a
+mouse click**. This round wires the mouse: doors now hover-pick, default-click
+open, and right-click offer HandleDoor's verbs.
+
+**Upstream dig (first time, cited so nobody re-digs):**
+
+- `Door::HitTest` (`Scriptable/Door.cpp:171–188`): `DOOR_HIDDEN` → `false`
+  (`:173–175`); else if the current **state's trigger polygon** exists
+  (`DoorTrigger::StatePolygon` `:42–50`, polygon chosen by `IsOpen()`) it is a
+  point-in-polygon test; else the **current state's** bbox —
+  `Flags&DOOR_OPEN ? OpenBBox : ClosedBBox` (`:183–187`). `Region::PointInside`
+  (`Region.h:139`) is half-open (`x >= X && x < X+W`), which our `inBBox`
+  already matched, so hit-testing needed no offset law.
+- `TileMap::GetDoor(const Point&)` (`core/TileMap.cpp:75–80`): linear scan over
+  the doors **in ARE record order**, first `HitTest` winner (the global-ID
+  overload `GetDoor(int)` at `:64–73` is what ToggleDoor uses; unrelated).
+- Hover (`GameControl::UpdateCursor`): `overMe = overDoor = area->TMap->GetDoor(gameMousePos)`
+  (`:1382`) runs **before** the InfoPoint/container overrides (`:1392–1418`) —
+  doors beat travel spots and piles under the cursor. A door that fails
+  `Visible()` sets `overMe = nullptr` **without falling through**
+  (`:1385–1390`; upstream comment about a PST "mortuary door") — a hidden door
+  _swallows_ the InfoPoint/containers beneath it. A visible door gets
+  `Door::GetCursor` (`:327–350`); that per-door cursor icon is unported (our
+  pick cursor covers it).
+- Click (`PerformSelectedAction`): `area->GetActor(...)` wins **before `overMe`
+  is consulted** (`:2353–2356` — the real actor-first law; see correction
+  below); `!overMe` → return; `overMe->Type == ST_DOOR` → `HandleDoor` (`:2361`).
+- `GameControl::HandleDoor` (`:2036–2064`): `EF_RESETTARGET` first;
+  SEX_ILLUSION → return; Cast → TryToCast; ATTACK modal → `BashDoor`
+  (`:2045–2047`); Pick modal → `TryToPick`; **else** — the plain click — the
+  door itself gets `AddTrigger(trigger_clicked 0x70, actor->GetGlobalID())`
+  (`:2048–2051`) and the actor gets `NIDSpecial9()` (ToggleDoor) with
+  `int0Parameter = door->GetGlobalID()` (`:2056–2060`) → `CommandActor`. So a
+  left-click on a **locked** door still queues ToggleDoor: the refusal is the
+  opcode's law (`DoorLocked` + TRIGGER_FAILEDTOOPEN, round 71), not the click's.
+- `GameControl::TryToPick` (`:1820–1841`): takes the already-resolved
+  `Scriptable*` and dispatches **per type** — `ST_DOOR`/`ST_CONTAINER` with
+  `Trapped && TrapDetected` → `RemoveTraps([-1])` **else** `PickLock([-1])`
+  (`:1830–1836`; the two are mutually exclusive), ST_ACTOR → `PickPockets`.
+- **Correction (spec bug fixed in the same commit):** `specs/interaction.md` §2
+  claimed "TryToPick walks actors → containers → doors" — false; the function
+  never searches. The actor-first verdict is `PerformSelectedAction :2353–2356`,
+  and the door-before-container order is `UpdateCursor :1382–1418`.
+
+**Porting choices:**
+
+- Doors are **engine-driven from the mouse**: `hoverTarget` picks `{kind:"door"}`
+  via new sim law `doorAt` (≡ TileMap::GetDoor), and the host `orderDoor`
+  queues the real opcodes (`toggledoor` int0 / `picklock`+`bashdoor` with the
+  `{fields:[globalId]}` operand, names lowercased for the registry dispatch)
+  instead of executing door logic host-side. Doors **bypass the host
+  `INTERACT_RANGE_PX` walk gate** — ToggleDoor carries its own walk limb
+  (`MoveNearerTo` via `closestApproach`, `Actions.cpp:2651`) and re-ticks until
+  in range (`SetWait(1)`); a host gate would duplicate it and can disagree with
+  the engine's own `MAX_OPERATING_DISTANCE` (40 px).
+- `availableActions` for doors: **Open is never grayed** (upstream clicks
+  ToggleDoor on locked doors; the engine refuses, not the menu), Lockpick is
+  offered iff `isLocked() && lockpicking skill > 0` (the TryToPick precondition
+  at :1836 folded into one enabled-ness), Bash open always (ATTACK-mode law),
+  Disarm iff `trapped && trapDetected`. `defaultActionFor` on a door is
+  **always `open`** — even locked: unlike containers (our walk-first deviation,
+  §4), trying a locked door is not a crime; it just fails.
+- Disarm on doors reuses the host `tryDisarm` seam duck-typed onto the door —
+  doors and containers share the Highlightable trap law
+  (`Highlightable.cpp:270–316`) and the ARE door record carries all three
+  trap fields (`doors.md` §record).
+
+**Deviations:** the door menu offers **both** lockpick and disarm while upstream
+`TryToPick` picks exactly one (`:1833/:1835`) — `RemoveTraps` is unported (trap
+subsystem backlog), so the menu shows both laws and disarm runs `tryDisarm`
+directly; door scripts do not tick (round 69), so TRIGGER_CLICKED is stamped
+but unconsumed — the stamp itself is the e2e-pinned proof; the flip repaints no
+tile art (WED `ToggleTiles` overlay deferred, §3); per-door cursor icons
+(`Door::GetCursor :327–350`) unported.
+
+Tests: `doors.test.js` +3 HitTest (hidden → false; current-state half-open bbox
+with the DOOR_OPEN flag switching the fallback box; trigger polygon beats bbox);
+`interaction-doors.test.js` new, 9 tests (GetDoor first-winner + order, actor
+beats door, visible door beats container, hidden door swallows → `point`,
+container fallback, Open-never-grayed, lockpick gated on locked∧skill, disarm
+gated on trapped∧detected, default-open-even-locked); e2e
+"clicking a door issues ToggleDoor" boots the real AR0602 (21 doors), centers
+on a visible unlocked closed door with the PC teleported onto its `toOpen[0]`
+(distance-0 → the opcode opens on the next tick), asserts the right-click menu
+(Open labelled by the `describe()` law, Bash open enabled, Pick lock disabled),
+left-clicks, polls `isDoorOpen()` → true through the engine tick, and finds the
+`0x70` TRIGGER_CLICKED stamped with the PC's globalId on the door.

@@ -198,6 +198,7 @@ export { Game } from "./game.js";
 export {
 	availableActions,
 	defaultActionFor,
+	doorAt,
 	EA,
 	hoverTarget,
 	INTERACT_RANGE_PX,

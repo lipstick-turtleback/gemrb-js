@@ -735,6 +735,88 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#inventory")).toBeHidden();
 	});
 
+	test("clicking a door issues ToggleDoor: menu verbs, click opens, TRIGGER_CLICKED lands", async ({
+		page,
+	}) => {
+		// Round 73: doors under the cursor route through HandleDoor's law —
+		// hover beats containers, left-click defaults to open whatever the
+		// lock (GameControl.cpp:1382/2375/2036–2064), and the opcode walks
+		// the actor itself so the host skips its walk gate (Actions.cpp:2651).
+		await page.goto("/?game=/game"); // default area AR0602 ships 21 doors
+		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		// Teleport the PC onto a visible unlocked door's toOpen point (the
+		// ToggleDoor walk limb then measures distance 0 — the 2000px parity
+		// walk is the chest test's job) and center the camera on the door's
+		// closedBBox so the click world point is inside hitTest for sure.
+		const pick = await page.evaluate(() => {
+			const s = window.__grbSim;
+			const cam = window.__grbCamera;
+			cam.scale = 3;
+			const { width: cw, height: ch } = document.getElementById("view").getBoundingClientRect();
+			for (const door of s.map.doors) {
+				if (!door.visible() || door.isLocked() || door.isDoorOpen()) continue;
+				const bb = door.closedBBox;
+				const center = { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
+				if (!door.hitTest(center)) continue;
+				if (Math.hypot(door.toOpen[0].x - center.x, door.toOpen[0].y - center.y) < 40) continue; // keep the PC out of the actor pick under the cursor
+				const pc = s.pc;
+				pc.movable?.clearPath?.(true);
+				pc.pos = { ...door.toOpen[0] };
+				pc.oldPos = { ...pc.pos };
+				cam.tx = cw / 2 - center.x * cam.scale;
+				cam.ty = ch / 2 - center.y * cam.scale;
+				return {
+					name: door.scriptName,
+					// describe() law (interaction.js): the menu label's source.
+					label: door.name || door.cre?.longName || door.shortName || door.scriptName,
+					x: cw / 2,
+					y: ch / 2,
+				};
+			}
+			return null;
+		});
+		expect(pick, "AR0602 must have a visible unlocked closed door").toBeTruthy();
+		const box = await page.locator("#view").boundingBox();
+		// Right-click: the HandleDoor cursor verbs as a menu — Open is
+		// always offered (never grayed: the engine refuses, not the menu),
+		// Bash open comes from Attack-mode law, lockpick is grayed with the
+		// not-locked reason on this door.
+		await page.mouse.click(box.x + pick.x, box.y + pick.y, { button: "right" });
+		await expect(page.locator("#ctx-menu")).toBeVisible();
+		await expect(page.locator("#ctx-menu button", { hasText: `Open ${pick.label}` })).toBeVisible();
+		await expect(page.locator("#ctx-menu button", { hasText: "Bash open" })).toBeVisible();
+		await expect(page.locator("#ctx-menu button", { hasText: /Pick lock/ })).toBeDisabled();
+		await page.keyboard.press("Escape");
+		// Left-click: defaultActionFor → open → orderDoor stamps TRIGGER_CLICKED
+		// on the door (GameControl.cpp:2051) and queues the ToggleDoor opcode;
+		// the engine ticks it (SetWait 1) and the door flips open.
+		await page.mouse.click(box.x + pick.x, box.y + pick.y);
+		await expect(page.locator("#status")).toContainText(`door → ${pick.name}`);
+		await expect
+			.poll(
+				() =>
+					page.evaluate(
+						(name) => window.__grbSim.map.doors.find((d) => d.scriptName === name)?.isDoorOpen(),
+						pick.name,
+					),
+				{ timeout: 15_000 },
+			)
+			.toBe(true);
+		const opened = await page.evaluate((name) => {
+			const d = window.__grbSim.map.doors.find((x) => x.scriptName === name);
+			return {
+				open: d.isDoorOpen(),
+				clicked: d.triggers.some((t) => t.id === 0x70 && t.param1 === window.__grbSim.pc.globalId),
+			};
+		}, pick.name);
+		expect(opened.open).toBe(true);
+		// Door scripts do not tick (round 69 deviation), so the queue keeps
+		// the 0x70 entry — the HandleDoor→script channel is proven stamped.
+		expect(opened.clicked, "TRIGGER_CLICKED with the PC globalId").toBe(true);
+	});
+
 	test("scripts run only inside the viewport; off-screen actors idle", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {

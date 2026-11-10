@@ -411,7 +411,19 @@
 			"status": "ported",
 			"tests": ["packages/sim/test/doors.test.js"],
 			"discEvidence": "none new (actions exercised by synthetic worlds; RemoveTraps deferred pending the trap subsystem)",
-			"notes": "specs/doors.md §8 (ToggleDoor/PickLock laws) + §9 (state-change authority — correction: there is NO Door::Trigger auto-close timer upstream; doors change state only via scripts/GUI/boot/BG1 AutoLockDoors) + §10 backlog; specs/bcs-interpreter.md §13 extended; decisions.md 2026-11-10 round 71. Deviations: SetModal/SetOrientation visual; refusal DS_OPEN_FAIL/DS_CLOSE_FAIL + pick DS_PICKLOCK sounds ride unported audio; pick XP events wait for Game::PartyGiveXP (Game.cpp:1228–1248); DOOR_LOCKEDINFOTEXT color is host presentation via displayStringCore. The GUI click path itself (HandleDoor host wiring, Door::HitTest Door.cpp:172–188) stays backlog — these actions exist but nothing queues them from a mouse click yet."
+			"notes": "specs/doors.md §8 (ToggleDoor/PickLock laws) + §9 (state-change authority — correction: there is NO Door::Trigger auto-close timer upstream; doors change state only via scripts/GUI/boot/BG1 AutoLockDoors) + §10 backlog; specs/bcs-interpreter.md §13 extended; decisions.md 2026-11-10 round 71. Deviations: SetModal/SetOrientation visual; refusal DS_OPEN_FAIL/DS_CLOSE_FAIL + pick DS_PICKLOCK sounds ride unported audio; pick XP events wait for Game::PartyGiveXP (Game.cpp:1228–1248); DOOR_LOCKEDINFOTEXT color is host presentation via displayStringCore. GUI click path landed round 73 (next entry)."
+		},
+		{
+			"source": "core/Scriptable/Door.cpp: HitTest :171–188 (DOOR_HIDDEN false :173–175, current-state trigger polygon :42–50 point test, else current-state bbox OpenBBox/ClosedBBox :183–187; Region::PointInside half-open Region.h:139) + core/TileMap.cpp: GetDoor(Point) :75–80 (ARE-order linear scan, first HitTest winner) + core/GUI/GameControl.cpp: UpdateCursor door leg :1382–1390 (door before InfoPoint/container :1392–1418; invisible door nulls overMe without fallthrough) + PerformSelectedAction ST_DOOR :2361 + HandleDoor :2036–2064 (AddTrigger trigger_clicked 0x70 actorGID :2048–2051, ToggleDoor int0=doorGID :2056–2060, ATTACK modal → BashDoor :2045–2047) + TryToPick door limb :1826–1841 (Trapped&&TrapDetected → RemoveTraps else PickLock — mutually exclusive)",
+			"target": "packages/sim/src/doors.js (hitTest) + packages/sim/src/interaction.js (doorAt, hoverTarget door leg + hidden-door swallow, doorActions menu, defaultActionFor always-open) + apps/web/main.js (orderDoor: TRIGGER_CLICKED stamp + real toggledoor/picklock/bashdoor queueing, door walk-gate bypass, tryDisarm duck-typed seam)",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/doors.test.js",
+				"packages/sim/test/interaction-doors.test.js",
+				"e2e/viewer.spec.js: clicking a door issues ToggleDoor"
+			],
+			"discEvidence": "e2e on real AR0602 (21 doors): visible unlocked closed door menu shows Open (describe() label) + enabled Bash open + disabled Pick lock; left click flips isDoorOpen through the engine tick and the door's trigger queue carries 0x70 with the PC globalId",
+			"notes": "specs/doors.md §11 (HitTest/GetDoor) + specs/interaction.md §9 (hover/click/menu law, incl. §2 correction: TryToPick dispatches per type, never searches targets). Deviations: door scripts do not tick (round 69) so TRIGGER_CLICKED is stamped but unconsumed; menu shows lockpick AND disarm though TryToPick :1830–1836 picks one (RemoveTraps unported); per-door cursor icons Door::GetCursor :327–350 unported (pick cursor); no tile repaint on flip (WED ToggleTiles deferred). Decisions: 2026-11-10 round 73."
 		}
 	]
 }

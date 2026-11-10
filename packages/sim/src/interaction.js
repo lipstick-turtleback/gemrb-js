@@ -3,7 +3,9 @@
 // GameControl::SetCursor (GameControl.cpp:1423–1490) and the left-click
 // dispatch (GameControl.cpp:2260–2350): hovered actor → ATTACK cursor when
 // `EA >= EA_EVILCUTOFF || EA == EA_GOODBUTRED` (:1435), TALK when
-// `EA > EA_CHARMED` (:1462); containers/doors get the PICK cursor; the click
+// `EA > EA_CHARMED` (:1462); containers/doors get the PICK cursor (door
+// hover = Door::HitTest via TileMap::GetDoor, core/TileMap.cpp:75–80; door
+// click = HandleDoor, :2036–2064); the click
 // then converts the hovered cursor into a target mode (:2282 Talk,
 // :2285 Attack, :2294 Pick) and moves the actor first (:2313 "let one actor
 // handle doors, loot and containers"). The action bodies are
@@ -61,13 +63,37 @@ export function inInteractRange(from, to) {
 }
 
 /**
- * What is under the cursor — GemRB GetOverMe projected: actors win over
- * containers (they are drawn above and picked first in the GUI loop).
+/**
+ * TileMap::GetDoor(const Point&) (core/TileMap.cpp:75–80): the FIRST door
+ * (ARE record order — TileMap::doors insertion) whose Door::HitTest passes.
+ * No geometry index — upstream is a linear scan, so we keep one.
+ */
+export function doorAt(doors, pos) {
+	for (const d of doors ?? []) if (d.hitTest(pos)) return d;
+	return null;
+}
+
+/**
+ * What is under the cursor — GemRB GetOverMe projected. Priority law:
+ * a clicked ACTOR wins (PerformSelectedAction calls area->GetActor(p) before
+ * consulting overMe at all — GameControl.cpp:2353–2356); between non-actor
+ * targets, the hover pass assigns overMe = GetDoor(gameMousePos) first, and
+ * only its else-branch looks at InfoPoints/containers (GameControl.cpp:
+ * 1382–1418), so a visible door beats a container on the same pixel. An
+ * INVISIBLE door still blanks overMe without falling through — it suppresses
+ * whatever lies beneath it (:1385–1390, the "pst mortuary door" comment).
  * @param {{ map: object, pos: {x:number,y:number}, pickActor: (pos: {x:number,y:number}) => object|null }} opts
  */
 export function hoverTarget({ map, pos, pickActor }) {
 	const actor = pickActor(pos);
 	if (actor) return { kind: "actor", actor, pos };
+	const door = doorAt(map.doors, pos); // TileMap.cpp:75–80
+	if (door) {
+		// GameControl.cpp:1385–1390: a secret/hidden door under the cursor
+		// neither opens the menu nor falls through to the container below.
+		if (!door.visible()) return { kind: "point", pos };
+		return { kind: "door", door, pos };
+	}
 	const container = containerAt(map.containers, pos);
 	if (container) return { kind: "container", container, pos };
 	return { kind: "point", pos };
@@ -100,6 +126,7 @@ function isReal(resRef) {
  */
 export function availableActions({ actor, target }) {
 	if (target.kind === "container") return containerActions(actor, target.container);
+	if (target.kind === "door") return doorActions(actor, target.door);
 	if (target.kind === "actor") return actorActions(actor, target.actor);
 	return [{ id: "move", label: "Move here", enabled: true }];
 }
@@ -177,6 +204,54 @@ function containerActions(actor, container) {
 	return [{ id: "move", label: "Move here", enabled: true }, open, lockpick, disarm, bash];
 }
 
+/**
+ * The door action list — GameControl::HandleDoor (GameControl.cpp:2036–2064)
+ * and its target-mode siblings turned into menu data. Upstream presents no
+ * menu for doors at all: the verb is the CURSOR (None mode → ToggleDoor
+ * "NIDSpecial9" with int0Parameter = door globalID, after TRIGGER_CLICKED
+ * 0x70 on the door, :2048–2059; Attack → BashDoor, :2045–2047; Pick →
+ * TryToPick :1830–1836 → PickLock, or RemoveTraps when trapped AND
+ * detected; Cast → TryToCast, unported). Our menu is the float-menu
+ * projection of those verbs (web deviation, docs/engine/specs/
+ * interaction.md). Unlike the container menu, "open" is never grayed:
+ * HandleDoor queues ToggleDoor even on a locked door (:2059), and the
+ * engine itself resolves key (Door::TryUnlock DOOR_KEY), refusal
+ * (TRIGGER_FAILEDTOOPEN + "Locked" message, Actions.cpp:2632–2646) —
+ * graying would hide a legal upstream click.
+ */
+function doorActions(actor, door) {
+	const lockpick = {
+		id: "lockpick",
+		label: `Pick lock (difficulty ${door.lockDifficulty || "?"})`,
+		// TryToPick's else-limb (GameControl.cpp:1835) — upstream skips this
+		// verb entirely when trapped AND detected (RemoveTraps wins); our
+		// menu shows both entries grayed by their own reason instead
+		// (container-menu deviation kept).
+		enabled: door.isLocked() && skillOf(actor, SKILL_LOCKPICKING) > 0,
+		reason: !door.isLocked() ? "it is not locked" : "You have no lockpicking skill",
+	};
+	const disarm = {
+		id: "disarm",
+		label: "Remove traps",
+		// GameControl.cpp:1833: RemoveTraps only where trapped AND detected.
+		enabled: Boolean(door.trapped) && Boolean(door.trapDetected),
+		reason: !door.trapped ? "no trap" : "trap undetected",
+	};
+	const bash = {
+		id: "bash",
+		label: "Bash open",
+		// GameControl.cpp:2045–2047: Attack mode over a door issues BashDoor.
+		enabled: true,
+	};
+	return [
+		{ id: "move", label: "Move here", enabled: true },
+		{ id: "open", label: `Open ${describe(door)}`, enabled: true },
+		lockpick,
+		disarm,
+		bash,
+	];
+}
+
 function describe(entity) {
 	// Mirrors the host's own labeling (orderAttack): name → long → short →
 	// script, so menu labels never render a bare verb.
@@ -193,6 +268,15 @@ function describe(entity) {
  * @returns {{id: string}|null} null = plain walk to pos
  */
 export function defaultActionFor(_actor, target) {
+	if (target.kind === "door") {
+		// GameControl.cpp:2375 → HandleDoor (2036–2064): in normal target
+		// mode a door click ALWAYS queues ToggleDoor — locked is not a
+		// refusal at this layer (the key limb and the "Locked" message
+		// belong to ToggleDoor itself, Actions.cpp:2632–2646), unlike our
+		// locked-container deviation which walks instead (an open attempt
+		// there would be a thief crime; a locked door cannot).
+		return { id: "open" };
+	}
 	if (target.kind === "container" && !target.container.disabled) {
 		return target.container.locked ? { id: "move" } : { id: "open" };
 	}

@@ -81,6 +81,7 @@ import {
 	StatTable,
 	snapToWalkable,
 	stackCount,
+	TRIGGER_CLICKED,
 	TYPE,
 	takeFromContainer,
 	tryBashLock,
@@ -1679,14 +1680,17 @@ function updateActorTip(a) {
 // ── Interaction model ──────────────────────────────────────────────────────
 // The decision law lives in the sim (packages/sim/src/interaction.js, the
 // port of GemRB's GUI cursor + Handle* chain: hostile→Attack :1435/:2285,
-// talkable→Talk :1462/:2282, container→Pick :2294/:1993, walk-first for
+// talkable→Talk :1462/:2282, container→Pick :2294/:1993, door→HandleDoor
+// :2036–2064, walk-first for
 // things you are not touching :2313). The host only projects it: the popup
 // menu is DOM, the set of actions is engine state. Deviations (documented in
 // docs/engine/specs/interaction.md): left-click never attacks — hostile or
 // locked targets default to plain walk, attack/steal are menu-only; and
-// actions gate on INTERACT_RANGE_PX, walking into reach first (GemRB has no
-// range check, GSUtils.cpp:1512; walk-then-act was its answer to the same
-// problem).
+// container actions gate on INTERACT_RANGE_PX, walking into reach first
+// (GemRB has no range check, GSUtils.cpp:1512; walk-then-act was its answer
+// to the same problem). Doors bypass that gate: their ToggleDoor/PickLock/
+// BashDoor opcodes walk the actor themselves (Actions.cpp:2651/2563/6633),
+// which is how upstream issues them anyway.
 /** {target, actionId} queued when an action is issued out of reach. */
 let pendingAction = null;
 /** Screen px of the most recent viewport click / menu point; the chest
@@ -1701,7 +1705,67 @@ function pickTarget(offsetX, offsetY) {
 }
 
 function targetPos(target) {
-	return target.kind === "actor" ? target.actor.pos : target.container.pos;
+	if (target.kind === "actor") return target.actor.pos;
+	return target.container?.pos ?? target.door?.pos;
+}
+
+/**
+ * GameControl::HandleDoor (GameControl.cpp:2036–2064) projected onto the
+ * engine action queue. Upstream: normal-mode door click stamps TRIGGER_CLICKED
+ * (0x70) on the door with the actor's globalID (:2048–2051), then queues
+ * NIDSpecial9() = ToggleDoor with int0Parameter = door->GetGlobalID()
+ * (:2056–2060); Attack mode queues BashDoor (:2045–2047) and Pick mode
+ * TryToPick → PickLock on the door object (:1830–1836, RemoveTraps when
+ * trapped AND detected — host tryDisarm here, RemoveTraps opcode unported).
+ * Unlike the container seam these verbs run through the real engine opcodes
+ * (script-actions ToggleDoor/PickLock/BashDoor, round 71) — dispatch is by
+ * lowercased name ("toggledoor" has no ACTION.ids entry, scriptable.js
+ * handlerFor); the object operand is the classic selector layout (id at
+ * fields[0]) game.resolveObject accepts, which scans map.doors (round 69).
+ * No host walk gate: each opcode walks itself via MoveNearerTo within
+ * MAX_OPERATING_DISTANCE 40 px (Actions.cpp:2651/2563/6633) — closer to
+ * upstream than the container path's :2313 host-side walk-first.
+ */
+function orderDoor(door, actionId) {
+	const label = door.scriptName || "door";
+	const base = { int0: 0, int1: 0, int2: 0, str0: "", str1: "", objects: [] };
+	if (actionId === "open") {
+		door.addTrigger(TRIGGER_CLICKED, sim.pc.globalId); // :2048–2051
+		sim.pc.queueActions([{ ...base, name: "toggledoor", int0: door.globalId }], sim.game);
+		status(`door → ${label}`);
+		return;
+	}
+	if (actionId === "lockpick") {
+		sim.pc.queueActions(
+			[{ ...base, name: "picklock", object: { fields: [door.globalId] } }],
+			sim.game,
+		);
+		status(`pick lock → ${label}`);
+		return;
+	}
+	if (actionId === "bash") {
+		sim.pc.queueActions(
+			[{ ...base, name: "bashdoor", object: { fields: [door.globalId] } }],
+			sim.game,
+		);
+		status(`bash door → ${label}`);
+		return;
+	}
+	if (actionId === "disarm") {
+		// Door and container share the Highlightable trap law
+		// (Highlightable.cpp:270–316), so the host seam duck-types onto the
+		// door (trapRemovalDifficulty/trapped/trapDetected all ARE-loaded).
+		const r = tryDisarm(door, {
+			actor: sim.pc,
+			rng: sim.game.rng,
+			tables: sim.thieving.tables,
+			strings: sim.thieving.strings,
+			feedback: sim.game.feedbackLevel,
+			partySize: sim.game.party.length || 1,
+		});
+		consumeThieving(r);
+		status(r.ok ? "disarmed · trap gone" : "disarm failed · trap stays");
+	}
 }
 
 /** Run an action now (assumed in range or movement-independent). */
@@ -1714,6 +1778,10 @@ function executeAction(target, actionId) {
 	if (actionId === "talk") {
 		sim.hover = target.actor;
 		void startTalk();
+		return;
+	}
+	if (target.kind === "door") {
+		orderDoor(target.door, actionId);
 		return;
 	}
 	// Thieving law executes in the sim model (packages/sim/src/thieving.js,
@@ -2259,6 +2327,14 @@ function toggleInventory() {
 function performAction(target, actionId) {
 	if (!sim?.pc) return;
 	pendingAction = null; // a new order drops the previous queued one
+	if (target.kind === "door") {
+		// Doors bypass the INTERACT_RANGE_PX host walk gate: the door
+		// opcodes walk the actor themselves (see orderDoor), exactly as
+		// HandleDoor queues them regardless of distance (:2036–2064).
+		if (actionId === "move") walkToWorld(target.door.pos.x, target.door.pos.y);
+		else executeAction(target, actionId);
+		return;
+	}
 	const pos = targetPos(target);
 	if (inInteractRange(sim.pc.pos, pos)) {
 		executeAction(target, actionId);
@@ -2672,9 +2748,12 @@ view.addEventListener("wheel", (e) => {
 		// the default action for what is under the cursor — GemRB's left
 		// click runs the hovered TargetMode (GameControl.cpp:2282–2294), ours
 		// is defaultActionFor(): floor = walk, talkable creature = talk,
-		// unlocked container = open (walk into reach first, :2313); a drag
-		// was a pan. Deviation: hostile or locked targets walk only — attack
-		// and lockpick are menu-only (docs/engine/specs/interaction.md).
+		// unlocked container = open (walk into reach first, :2313), any door
+		// = open (HandleDoor queues ToggleDoor whatever the lock state,
+		// :2059 — the opcode walks and the engine refuses with "Locked"); a
+		// drag was a pan. Deviation: hostile or locked-container targets
+		// walk only — attack and lockpick are menu-only (docs/engine/specs/
+		// interaction.md).
 		// GemRB's GUIWindow swallows viewport clicks while a dialog is up.
 		// Deviation (user request, decisions.md 2026-11-08): our talk window
 		// is click-through and must never block travel — the world is

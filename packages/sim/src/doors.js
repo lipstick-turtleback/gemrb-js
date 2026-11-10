@@ -53,6 +53,7 @@ import {
  * sim); SetDoorLocked's sounds likewise; DOOR_HIDDEN (Door.h:31) is
  * iwd2-only, never set by our ARE boot.
  */
+import { inBBox, pointInPolygon } from "./containers.js";
 import { dbg } from "./log.js";
 import { Scriptable } from "./scriptable.js";
 
@@ -311,6 +312,32 @@ export class Door extends Scriptable {
 			(!(this.flags & DOOR_SECRET) || (this.flags & DOOR_FOUND) !== 0) &&
 			!(this.flags & DOOR_HIDDEN)
 		);
+	}
+
+	/**
+	 * Door::HitTest (Scriptable/Door.cpp:171–188) — the mouse-over gate used
+	 * by TileMap::GetDoor (round 73). Law: a DOOR_HIDDEN door can never be
+	 * hit (:173–175); otherwise DoorTrigger::StatePolygon — the polygon of
+	 * the door's CURRENT state, open→openTrigger closed→closedTrigger
+	 * (Door.cpp:42–50, fed from the ARE records at AREImporter.cpp:931) —
+	 * wins when present (:177–181); the bbox fallback takes OpenBBox while
+	 * open, ClosedBBox while closed (:183–187; OpenBBox is just an alias of
+	 * the base Highlightable::BBox, Door.h:68 — our openedBBox). The polygon
+	 * and bbox legs are exclusive on the far edge like Region::PointInside
+	 * (Region.h:139, half-open [x, x+w)); our pointInPolygon raycast is the
+	 * same even-odd law the ARE travel-point test uses. Deviation: upstream
+	 * keys the polygon leg on the DoorTrigger POINTER being non-null; our
+	 * ARE records carry an empty array for "no polygon" (ctor), so
+	 * "non-empty polygon wins, else bbox fallback" is the equivalent test —
+	 * identical on ARE doors, which always ship both polygons.
+	 * @param {{x: number, y: number}} p world position
+	 */
+	hitTest(p) {
+		if (this.flags & DOOR_HIDDEN) return false; // :173–175
+		const poly = this.isDoorOpen() ? this.openPolygon : this.closedPolygon; // :177
+		if (poly && poly.length >= 3) return pointInPolygon(p, poly); // :177–181
+		const bb = this.isDoorOpen() ? this.openedBBox : this.closedBBox; // :183–187
+		return bb ? inBBox(p, bb) : false;
 	}
 
 	/**

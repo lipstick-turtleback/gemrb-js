@@ -24,8 +24,14 @@ EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL
 
 Cursor mode at click decides the queued action: `IE_CURSOR_TALK` → `WA_TALK`, `IE_CURSOR_ATTACK`
 → `WA_ATTACK`, pick (creature/container/door/travel) → `WA_PICK`, else plain move.
-`TryToPick` (`GameControl.cpp:1820–1841`) walks actors → containers → doors in that order —
-so **actors win over containers at the same pixel** (`hoverTarget`). Doors are ST_DOOR targets;
+Left click resolves the target in two stages: an actor **under the click wins
+before the hover target is consulted at all** (`area->GetActor` →
+`PerformActionOn`, `GameControl.cpp:2353–2356`); otherwise `overMe` (the hover
+target, §9) is dispatched by type — `ST_DOOR` → `HandleDoor` (`:2361`),
+containers/thieves via `TryToPick` (`:1820–1841`, it dispatches **per type** on
+the already-resolved `Scriptable*`: `ST_ACTOR` → `PickPockets`, `ST_DOOR`/
+`ST_CONTAINER` → `RemoveTraps` iff `Trapped && TrapDetected` **else** `PickLock`,
+`:1830–1836`). Doors are ST_DOOR targets;
 AR ground containers (spec [`containers.md`](containers.md)) are ST_CONTAINER.
 
 ## 3. Walk first (`GameControl.cpp:2313`)
@@ -62,7 +68,8 @@ for `> 200`, so even EA 200 enemies are stealable — otherwise the actor must p
 their refusal `reason` for gray-out (`IE_CURSOR_GRAY` analog).
 Container target: disabled container → single disabled "Broken"; else Move, Open,
 Pick lock (iff `lockDifficulty` — DC in `sltlock`, deferred), Remove traps (iff `trapped &&
-!trapDetected || trapped`), Bash open.
+!trapDetected || trapped`), Bash open. Door target: see §9 — Move, Open (never grayed),
+Lock pick, Disarm, Bash open.
 
 ## 6. Findings from data (disc census, AR0602)
 
@@ -97,3 +104,36 @@ split); every field it shows is live sim state read-only: `hp/hpMax` from Actor,
 from the parsed CRE, and the same hostility verdict as §1 (`isHostileTo` → _hostile_,
 `isTalkable` → _talkable_, else _friendly_). It never mutates the sim (rule 5); the PC is
 excluded. It sits alongside the canvas hover-HP bar, not instead of it.
+
+## 9. Door targets (round 73)
+
+Hover law (`GameControl::UpdateCursor`, law detail in [`doors.md`](doors.md) §11):
+`overMe = area->TMap->GetDoor(pos)` (`:1382`) runs **before** the InfoPoint and
+container overrides (`:1392–1418`) — a door beats travel spots and piles under
+the cursor, first HitTest winner in ARE record order (`TileMap.cpp:75–80` ≡
+`doorAt`). A door failing `Visible()` blanks `overMe` **without falling
+through** (`:1385–1390`): a hidden door swallows what is beneath it. Our
+`hoverTarget` order: actor → **door** (hidden door → `point`, swallowing) →
+container → point.
+
+Click law (`PerformSelectedAction :2361` → `GameControl::HandleDoor :2036–2064`):
+plain left click on a door stamps `TRIGGER_CLICKED (0x70)` with the actor's
+globalId **on the door** (`:2048–2051`) and queues ToggleDoor `int0 = door
+globalId` (`:2056–2060`) — **even on a locked door**: the refusal is the
+opcode's law (`DoorLocked` + `TRIGGER_FAILEDTOOPEN`, [`doors.md`](doors.md) §8),
+not the click's. Hence `defaultActionFor` on a door is **always `open`** (locked
+containers deviate to walk-first, §4 — a locked container is a thievery risk, a
+locked door is not), and the host `orderDoor` **bypasses `INTERACT_RANGE_PX`**:
+the door is an engine target, ToggleDoor carries its own walk limb
+(`MoveNearerTo` via `closestApproach`, `Actions.cpp:2651`) and re-waits
+(`SetWait(1)`) until in range. ATTACK modal on a door → BashDoor (`:2045–2047`).
+
+Menu (`availableActions` → `doorActions`): Move; **Open — never grayed**
+(label from `describe()`: name → CRE longName → shortName → scriptName); Lock
+pick iff `isLocked() && lockpicking skill > 0` (refusal reasons "it is not
+locked" / "You have no lockpicking skill"); Disarm iff `trapped &&
+trapDetected`; Bash open always. **Deviation:** upstream's `TryToPick` picks
+exactly one of RemoveTraps/PickLock (`:1830–1836`); we show both because
+`RemoveTraps` (the trap subsystem) is unported — disarm runs the shared
+`tryDisarm` law (`Highlightable.cpp:270–316`, duck-typed on the door's
+ARE-loaded trap fields).
