@@ -102,6 +102,8 @@ import {
 	bodyPaletteFor,
 	createAnimation,
 	cycleForStance,
+	drawActorFrame,
+	mirrorsBodyFacing,
 	resolveActorBody,
 	STANCE,
 	stancePlaysOnce,
@@ -371,7 +373,6 @@ async function boot(filesystem, label, autoArea) {
 		icons = createIconService(scheduler, { tlk: tlkStr });
 		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
-		el("fit").disabled = false;
 		el("regen").disabled = false; // reroll needs a booted area + PC
 		areasEl.replaceChildren(
 			new Option(`— ${renderable.length} renderable areas in this install —`, ""),
@@ -425,6 +426,14 @@ function renderableAreas(key) {
 
 // URL mode: ?game=/game&area=AR0601 — drives the e2e tests without a click.
 const bootParams = new URLSearchParams(location.search);
+// Host-only speed control. Keep the engine's tick duration and rules intact.
+const tickSpeedSelect = /** @type {HTMLSelectElement} */ (el("tick-speed"));
+const requestedSpeed = bootParams.get("grbTickSpeed");
+tickSpeedSelect.value = requestedSpeed === "5" || requestedSpeed === "10" ? requestedSpeed : "1";
+let tickSpeed = Number(tickSpeedSelect.value);
+tickSpeedSelect.addEventListener("change", () => {
+	tickSpeed = Number(tickSpeedSelect.value);
+});
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();
 	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
@@ -491,7 +500,9 @@ function displayArea(name, { area, image, doors = new Map() }, campaignStart = n
 	for (const d of doorArt.values()) for (const c of d.cells) c.image.close();
 	doorArt = doors;
 	areaLabel = `${name}: ${area.canvas.width}×${area.canvas.height}px`;
-	fit();
+	const focus = sim?.pc.pos ?? campaignStart?.pos;
+	if (focus) focusCamera(focus);
+	else fit();
 }
 
 async function loadArea(name, campaignStart = null) {
@@ -528,6 +539,17 @@ function fit() {
 	camera.scale = Math.min(cw / bitmap.width, ch / bitmap.height);
 	camera.tx = (cw - bitmap.width * camera.scale) / 2;
 	camera.ty = (ch - bitmap.height * camera.scale) / 2;
+	draw();
+}
+
+function focusCamera(pos) {
+	const { width, height } = view.getBoundingClientRect();
+	// Host viewport policy: show roughly one room around the arrival point.
+	const scale = Math.min(width / 520, height / 340);
+	if (scale <= 0) return;
+	camera.scale = scale;
+	camera.tx = width / 2 - pos.x * scale;
+	camera.ty = height / 2 - pos.y * scale;
 	draw();
 }
 
@@ -872,6 +894,7 @@ async function startSim() {
 		rng: createRng(SIM_SEED),
 		scriptRegistry,
 		campaignRoster,
+		cutscenesEnabled: Boolean(areaData.campaignStart),
 	});
 	// FeedbackLevel (Interface.h:697) defaults to 0 — engine-faithful
 	// silence. DOCUMENTED DEVIATION: this host raises it to
@@ -1007,6 +1030,7 @@ async function startSim() {
 		// recipients of forced orders under our viewport-based scheduler.
 		if (a.currentAction?.overridden || a.actionQueue.some((entry) => entry.overridden))
 			return "run";
+		if (g.cutSceneMode && (a.currentAction || a.actionQueue.length)) return "run";
 		const sx = a.pos.x * camera.scale + camera.tx;
 		const sy = a.pos.y * camera.scale + camera.ty;
 		return sx > -128 && sx < view.clientWidth + 128 && sy > -128 && sy < view.clientHeight + 128
@@ -1165,19 +1189,18 @@ async function startSim() {
 	// single source of truth there), everything else goes to the message
 	// window. The browser host owns the TLK, so strrefs are resolved here
 	// while the sim keeps them numeric.
-	g.onDisplayString = ({ owner, strref, text, kind, flags }) => {
+	g.onDisplayString = async ({ owner, strref, text, kind, flags }) => {
 		if (kind === "speaker") return;
 		// The message window shows the sender ("Name:" in palette16[4])
 		// unless DS_NONAME (DisplayMessage.cpp) — same rule via longNameStrRef.
-		let name = null;
-		if ((flags & DS_NONAME) === 0 && owner?.longNameStrRef !== undefined) {
-			name = tlkStr(owner.longNameStrRef); // cached or null for now
-		}
+		const nameRef = (flags & DS_NONAME) === 0 ? owner?.longNameStrRef : undefined;
 		// Scripted speech is a world event → the game log as `story`
 		// (the log narrates the game world — see ui/store.js header).
-		const push = (t) => t && pushMessage({ cat: "story", name, text: t });
-		if (text) return push(text);
-		if (strref >= 0) tlkStr(strref).then(push);
+		const [name, line] = await Promise.all([
+			nameRef === undefined ? null : tlkStr(nameRef),
+			text || (strref >= 0 ? tlkStr(strref) : null),
+		]);
+		if (line && sim?.game === g) pushMessage({ cat: "story", name, text: line });
 	};
 	window.__grbSim = sim; // e2e hook
 	// View-side e2e hook: camera (screen↔world maths for click tests), a
@@ -1189,6 +1212,7 @@ async function startSim() {
 		actorName: (a) => actorNames.get(a) ?? null,
 	};
 	window.__grbCamera = camera;
+	focusCamera(pc.pos);
 	status(
 		`${areaLabel} — walk sim: ${booted.scriptedActorCount}/${map.actors.length - 1} scripted actor(s) · right click: move / actions · left click: inspect`,
 	);
@@ -1198,7 +1222,7 @@ async function startSim() {
 		const dt = Math.min(500, t - (sim.last || t));
 		sim.last = t;
 		if (sim.paused || sim.traveling) return; // Hold the sim and animation clocks during pause/loading.
-		sim.acc += dt;
+		sim.acc += Math.min(500, dt * tickSpeed);
 		const n = Math.floor(sim.acc / SIM_TICK_MS);
 		if (n > 0) {
 			sim.acc -= n * SIM_TICK_MS;
@@ -1257,7 +1281,7 @@ async function startSim() {
 				// The INTERACT_RANGE_PX gate applies at order time only.
 				executeAction(target, actionId);
 			}
-			if (!pcDead && !sim.game.activeDialog) {
+			if (!pcDead && !sim.game.activeDialog && !sim.game.cutSceneMode) {
 				const travel = sim.map.findTravelTarget(sim.pc.pos);
 				if (travel !== sim.travelRegion) {
 					sim.travelRegion = travel;
@@ -1372,7 +1396,7 @@ function selectableParty() {
 
 /** GameControl.cpp:2402 orders movement on the selected group. */
 function orderWalk(sx, sy) {
-	if (sim?.traveling) return false;
+	if (sim?.traveling || sim?.game.cutSceneMode) return false;
 	const wx = (sx - camera.tx) / camera.scale;
 	const wy = (sy - camera.ty) / camera.scale;
 	mainLogger.debug("UI", "walk order → ({}, {})", Math.round(wx), Math.round(wy));
@@ -1773,7 +1797,7 @@ function drawSim(ctx) {
 		const entry = actorSprites.get(a);
 		const f = entry ? actorFrameToDraw(entry, a, Boolean(a.movable?.inMove), now) : null;
 		if (f) {
-			ctx.drawImage(f.image, a.pos.x - f.x, a.pos.y - f.y);
+			drawActorFrame(ctx, f, a.pos, mirrorsBodyFacing(entry.row, a.facing ?? 0));
 		} else {
 			ctx.fillStyle = partyActor ? "#39ff5a" : "#4dd2ff";
 			ctx.beginPath();
@@ -2758,7 +2782,7 @@ function toggleInventory() {
  * movement before queueing the action.
  */
 function performAction(target, actionId) {
-	if (!sim?.pc || sim.traveling) return;
+	if (!sim?.pc || sim.traveling || sim.game.cutSceneMode) return;
 	pendingAction = null; // a new order drops the previous queued one
 	if (target.kind === "door") {
 		// Doors bypass the INTERACT_RANGE_PX host walk gate: the door
@@ -2986,7 +3010,7 @@ async function chooseDialogOption(slot) {
 }
 
 async function startTalk() {
-	if (!sim?.pc || sim.traveling) return;
+	if (!sim?.pc || sim.traveling || sim.game.cutSceneMode) return;
 	const active = sim.game.activeDialog;
 	if (active && !active.ended) return;
 	const target = sim.hover;
@@ -3265,6 +3289,8 @@ view.addEventListener("wheel", (e) => {
 		const point = pointerPoint(event);
 		const { button, dragged, start } = gesture;
 		cancelGesture(event);
+		// GameControl.cpp:2695–2706: cutscene mode ignores game orders.
+		if (sim?.game.cutSceneMode) return;
 
 		// GameControl.cpp:450–462/2672–2694 selects actors in the rectangle.
 		// This host selects living party members by their projected feet.
@@ -3296,7 +3322,6 @@ view.addEventListener("wheel", (e) => {
 	view.addEventListener("contextmenu", (event) => event.preventDefault());
 }
 
-el("fit").addEventListener("click", fit);
 el("ents").addEventListener("change", () => {
 	mainLogger.debug("UI", "toggle entities = {}", el("ents").checked);
 	draw();
@@ -3315,9 +3340,6 @@ for (const g of ["portals", "actors", "enemies", "chests", "areas"]) {
 		draw();
 	});
 }
-// No dblclick shortcut: double-click is two clicks, i.e. a walk/run order
-// (the Fit button above is the fit entry point; the old dblclick-to-fit
-// stole the second click from movement orders).
 window.addEventListener("resize", draw);
 
 // Live reload for the dev server only: scripts/dev-web.js defines __GRB_DEV__

@@ -9,7 +9,9 @@ import {
 	bodyPaletteFor,
 	createAnimation,
 	cycleForStance,
+	drawActorFrame,
 	foldOrientation,
+	mirrorsBodyFacing,
 	ONE_FILE_STANCE_BLOCK,
 	resolveActorBody,
 	STANCE,
@@ -38,6 +40,39 @@ test("resolveActorBody resolves demo creatures through the vendored avatar table
 	assert.equal((await resolveActorBody(empty, { animId: 0x6405 })).resRef, "MDGU1G1"); // elemental
 	assert.equal((await resolveActorBody(empty, { animId: 0x6300 })).resRef, "CHMB1G1"); // thief
 	assert.equal(await resolveActorBody(empty, { animId: 0, creResRef: "" }), null);
+});
+
+test("east-facing mirrored bodies reflect around the feet; separate east files do not flip", async () => {
+	const scheduler = schedulerWith({});
+	const thief = await resolveActorBody(scheduler, { animId: 0x6300 });
+	const golem = await resolveActorBody(scheduler, { animId: 0x7f07 });
+	const cambion = await resolveActorBody(scheduler, { animId: 0x2300 });
+	for (const { row } of [thief, golem]) {
+		for (let facing = 0; facing < 16; facing++) {
+			assert.equal(mirrorsBodyFacing(row, facing), facing > 8);
+		}
+	}
+	assert.equal(mirrorsBodyFacing(cambion.row, 12), false);
+	assert.equal(mirrorsBodyFacing(null, 12), false);
+	const calls = [];
+	const ctx = Object.fromEntries(
+		["save", "translate", "scale", "drawImage", "restore"].map((name) => [
+			name,
+			(...args) => calls.push([name, ...args]),
+		]),
+	);
+	const frame = { image: { width: 34 }, x: 10, y: 42 };
+	const pos = { x: 100, y: 80 };
+	drawActorFrame(ctx, frame, pos, mirrorsBodyFacing(thief.row, 4));
+	drawActorFrame(ctx, frame, pos, mirrorsBodyFacing(thief.row, 12));
+	assert.deepEqual(calls, [
+		["drawImage", frame.image, 90, 38],
+		["save"],
+		["translate", 100, 80],
+		["scale", -1, 1],
+		["drawImage", frame.image, -10, -42],
+		["restore"],
+	]);
 });
 
 test("an install-shipped AVATARS table wins over the vendored engine one", async () => {

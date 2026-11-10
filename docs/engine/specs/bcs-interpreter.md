@@ -853,19 +853,7 @@ Packed variable operands survive the copy.
   the lock sound. Opening the door and changing its impeded
   cells remain the work of `OpenDoor`.
 
-The normal demo spawn at (3741, 2801) is inside locked `Cell03`.
-A searchmap probe from that spawn found no route to Ilyich, Shelf 2,
-or the travel exit. The actual `NEWGAME.bcs` first response contains
-`ActionOverride(Imoen,Unlock("Cell03"))` immediately followed by
-`ActionOverride(Imoen,OpenDoor("Cell03"))`. The real-disc test extracts
-both records and verifies the unlock at dispatch and open on Imoen's
-queue. Round 87 sources Imoen from the real campaign roster and creates
-CSJon from the area's original order. The test dispatches the final
-orders directly. The cutscene runner and its opening dialogue sequence
-are the remaining prerequisites for leaving the cell through normal
-play. [Campaign actor loading](area-boot-sequence.md#persistent-npcs-at-campaign-boot)
-
-### Pending cutscene runner
+### Cutscene runner
 
 `StartCutSceneMode` and `EndCutSceneMode` toggle the cutscene mode
 (`Actions.cpp:840–848`). In BG2 it suppresses normal script evaluation
@@ -879,3 +867,28 @@ An unresolved recipient skips that block. Non-actor recipients wrap
 the response with interrupt toggles. The nonzero branch evaluates
 conditions and uses the ordinary response set
 (`GameScript.cpp:1936–1991`).
+
+The sim waits for the script loader on the source action. If the file
+is absent or every runner is unresolved, it releases cutscene mode
+so the browser remains interactive. Explicit browser area previews
+skip cinematics since they start without the campaign roster. During a
+scene the host keeps off-screen runners active while they have queued
+actions and suppresses new gameplay orders (`GameControl.cpp:2695–2706`).
+Starting a dialogue ends the mode (`GSUtils.cpp:1220`).
+
+The demo starts at (3741, 2801) inside locked `Cell03`. AR0602 creates
+CSJon and runs the original `NEWGAME.bcs`. Its first response has
+Imoen approach Player1, unlock and open the cell through action
+overrides, then start `IMOEN10`. The optional Player2–4 responses
+skip their absent runners. The headless disc test checks the searchmap
+door bits and walks into the corridor. The browser plays the original
+scene, picks a real reply, closes the dialogue and orders the same walk.
+[Campaign actor loading](area-boot-sequence.md#persistent-npcs-at-campaign-boot)
+
+`DestroySelf` marks an actor for removal and clears its collision stamp
+(`Actions.cpp:1991–2001`, `Actor.cpp:5778–5792`). The area removes the
+actor from its actor and party lists before the next script pass
+(`Map.cpp:2447–2455/1773–1794`). This removes the opening's temporary
+golem and CSJon. PST-specific cutscene cleanup and persistent-store
+removal are outside this port. The opening runs with partial cinematic
+presentation while camera cues, fades, VFX and sound actions are pending.

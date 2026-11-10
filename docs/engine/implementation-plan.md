@@ -476,11 +476,20 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 88): **authored opening and play viewport**. The campaign
+executes `NEWGAME.bcs` on CSJon, then Imoen unlocks and opens Cell03
+and starts her original dialogue. The real-disc and Chromium checks
+walk through the door from the authored spawn. Cinematic presentation
+and party recruitment remain partial. The camera starts centered
+on the player at room scale, east-facing humanoids and VHR2 bodies
+mirror around their feet, and the dev panel offers Normal, 5× and
+10× tick rates. [Opening runner](./specs/bcs-interpreter.md#cutscene-runner)
+and [avatar reflection](./specs/avatar-animation.md#horizontal-reflection).
+
 Landed (round 87): **campaign actors and mouse controls**. The default
 browser campaign mounts Imoen, Jaheira and Minsc from `BALDUR.GAM`,
 and AR0602's script now creates CSJon. The two actual cell-opening
-actions run with these actors in a headless check. The cutscene runner
-remains pending. Right-click moves over ground and opens actions over
+actions run with these actors in a headless check. Right-click moves over ground and opens actions over
 objects. Right-drag pans, left-click inspects and left-drag selects the
 party. [Area boot](./specs/area-boot-sequence.md#persistent-npcs-at-campaign-boot)
 and [browser controls](./specs/interaction.md#4-browser-mouse-controls).
@@ -488,8 +497,7 @@ and [browser controls](./specs/interaction.md#4-browser-mouse-controls).
 Landed (round 86): **compiled action overrides and scripted unlock**.
 The real demo's `NEWGAME.bcs` orders clear and open `Cell03` on Imoen's
 queue once she is present. The test supplies the cutscene actors.
-The normal new game still needs the cutscene runner and the creature
-lifecycle before the player can walk out. [BCS spec §18](./specs/bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell).
+[BCS spec §18](./specs/bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell).
 
 Landed (round 85): **door art swap + boot-open law + door/chest color law** —
 user-reported "opened door renders closed and unhighlighted". The WED door

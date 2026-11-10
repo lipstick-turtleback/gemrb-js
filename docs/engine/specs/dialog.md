@@ -100,6 +100,9 @@ count, then the successful open increments the target's count and
 clears interruptible orders and movement
 (`DialogHandler.cpp:230–255`, `Movable.cpp:943–947`). Redirected states
 enter through the transition path (`DialogHandler.cpp:349–412`).
+The sim publishes the active session to the browser once the opening
+state and its reply slots are ready. This lets a scripted conversation
+open the same window as a player-initiated one.
 
 Then:
 

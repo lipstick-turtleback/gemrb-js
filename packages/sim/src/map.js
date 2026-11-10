@@ -255,6 +255,18 @@ export class AreaMap {
 		// areas). This is the map-level counterpart to the per-script
 		// See/Range content gates: scripted events only ever happen "around"
 		// the party because the party anchors the map.
+		// Map.cpp:2447–2455 and Actor.cpp:5788–5792 remove actors marked
+		// for cleanup before building the script queues.
+		for (let i = this.actors.length - 1; i >= 0; i--) {
+			const actor = this.actors[i];
+			if (!actor.destroyed) continue;
+			const partySlot = game.party?.indexOf(actor) ?? -1;
+			if (partySlot >= 0) game.party.splice(partySlot, 1);
+			actor.isPC = false;
+			actor.map = null;
+			actor.areaId = "";
+			this.actors.splice(i, 1);
+		}
 		let hasPCs = false;
 		for (const a of this.actors) {
 			// upstream tests the InParty flag (Map.cpp:430) — set on joined

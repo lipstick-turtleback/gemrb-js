@@ -331,6 +331,15 @@ export class Scriptable {
 		dbg("Scripting", "{} NoInterrupt(): IF_NOINT set", describeActor(this));
 	}
 
+	/** Scriptable.cpp:494–504, release the current opcode without clearing the queue. */
+	releaseCurrentAction() {
+		this.currentAction = null;
+		this.currentActionState = 0;
+		this.actionWakeTick = undefined;
+		this.displayStringWaitUntil = undefined;
+		this.currentSpell = null;
+	}
+
 	/**
 	 * Scriptable::LeftDialog port (Scriptable.cpp:577–580): store
 	 * trigger_wasindialog so the actor's scripts can react with WasInDialog()
@@ -381,11 +390,7 @@ export class Scriptable {
 		const firstOverride = this.actionQueue.findIndex((entry) => entry.overridden);
 		this.actionQueue.splice(0, firstOverride < 0 ? this.actionQueue.length : firstOverride);
 		if (!this.currentAction?.overridden) {
-			this.currentAction = null;
-			this.currentActionState = 0;
-			this.actionWakeTick = undefined;
-			this.displayStringWaitUntil = undefined;
-			this.currentSpell = null;
+			this.releaseCurrentAction();
 			this.currentTarget = null;
 			this.lastSpellTarget = 0;
 			this.waitCounter = 0;
@@ -518,6 +523,10 @@ export class Scriptable {
 			return false;
 		if (this.dead) return false; // Scriptable.cpp:199
 		this.scriptTicks++;
+
+		// BG2 suppresses ordinary script passes during a cutscene, but
+		// Scriptable.update still drains the action queue (Scriptable.cpp:282–286).
+		if (ctx.world?.cutSceneMode) return false;
 
 		// Scriptable.cpp:293–302: a pending blocking override or a running
 		// override belongs to the target's action pass, ahead of its scripts.

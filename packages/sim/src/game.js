@@ -28,6 +28,7 @@ export class Game extends Scriptable {
 	 *   maxMapsLoaded?: number,
 	 *   saveHook?: (map: import("./map.js").AreaMap) => void,
 	 *   campaignRoster?: ReturnType<typeof import("@grb/core").parseGamNpcRoster>,
+	 *   cutscenesEnabled?: boolean,
 	 * }} [opts]
 	 */
 	constructor({
@@ -36,6 +37,7 @@ export class Game extends Scriptable {
 		maxMapsLoaded = MAX_MAPS_LOADED,
 		saveHook,
 		campaignRoster = [],
+		cutscenesEnabled = true,
 		scriptRegistry = null,
 	} = {}) {
 		super({ type: TYPE.GLOBAL }); // Game.cpp:70 : Scriptable(ST_GLOBAL)
@@ -77,9 +79,9 @@ export class Game extends Scriptable {
 		/** upstream uses two file-static prevPC counters in Game.cpp
 		 * (batter :2521, comment :2555); per-game fields keep tests pure. */
 		this.banterState = { prevOriginator: null, prevCommenter: null };
-		/** nothing sets this yet (no cutscene scripting ported); read by the
-		 * banter gate (Game.cpp:2503). */
+		/** Scripted cutscene input and script gate (Actions.cpp:840–848). */
 		this.cutSceneMode = false;
+		this.cutscenesEnabled = cutscenesEnabled;
 		/** The one open DialogSession (sim mirror of GemRB's single active
 		 * conversation — DialogHandler::DialogChoose + the interface's
 		 * dialog proxy; GemRB::InDialogue / DF_IN_DIALOG while set), or

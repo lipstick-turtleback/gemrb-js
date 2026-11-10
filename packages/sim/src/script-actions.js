@@ -43,6 +43,7 @@ import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
 import { getOrient } from "./orientation.js";
 import { isRealResRef } from "./script-loader.js";
+import { queueCutScene } from "./script-runner.js";
 import { readScriptVariable, writeScriptVariable } from "./script-variables.js";
 import {
 	applySpellEffects,
@@ -261,9 +262,14 @@ export function registerCoreActions(registry) {
 		return "done";
 	});
 	registerAction(registry, "DestroySelf", ({ owner }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // Actions.cpp:1991–1997
 		info("GameScript", "{} destroyed itself (DestroySelf)", describeActor(owner));
+		// Actor.cpp:5778–5785 clears the searchmap before removal.
+		owner.movable?.stop("destroyed");
+		owner.movable?.unstamp();
 		owner.destroyed = true;
 		owner.internalFlags = (owner.internalFlags ?? 0) | IF_REALLYDIED;
+		owner.actionQueue.length = 0;
 		return "done";
 	});
 	// DisplayString(O:OBJECT,I:STRREF*) — Actions.cpp:1749–1764. The strref
@@ -1136,9 +1142,40 @@ export function registerCoreActions(registry) {
 		if (target) die(target);
 		return "done";
 	});
-	// GameScript::CutSceneID (127, non-blocking, Actions.cpp:857): "shouldn't
-	// get called" — a pure log line, no state. Cutscene mode is a GemRB GUI
-	// concern (Core->CutSceneMode) the sim only tracks for dialog starts.
+	// Actions.cpp:840–855. The load holds the source slot until the named
+	// program is ready. Explicit area previews can opt out of cinematics.
+	registerAction(registry, "StartCutSceneMode", ({ world }) => {
+		if (world.cutscenesEnabled !== false) world.cutSceneMode = true;
+		return "done";
+	});
+	registerAction(registry, "EndCutSceneMode", ({ world }) => {
+		world.cutSceneMode = false;
+		return "done";
+	});
+	registerAction(registry, "StartCutScene", ({ action, owner, world, entry }) => {
+		if (world.cutscenesEnabled === false) return "done";
+		const loader = world.scriptLoader;
+		const program = loader?.peek(action.str0);
+		if (loader && program === undefined) {
+			if (!entry.cutSceneLoading) {
+				entry.cutSceneLoading = true;
+				void loader.load(action.str0);
+			}
+			return undefined;
+		}
+		const queued = program ? queueCutScene(program, owner, world, Boolean(action.int0)) : 0;
+		if (!queued) {
+			// With an incomplete install, keep the viewer usable if the
+			// program is missing or no recipient could take its actions.
+			world.cutSceneMode = false;
+			warn("Cutscene", "{} has no runnable responses", action.str0);
+		} else {
+			info("Cutscene", "{} dispatched {} response(s)", action.str0, queued);
+		}
+		return "done";
+	});
+	// Actions.cpp:857–861. EvaluateAllBlocks reads the recipient from this
+	// action before execution; its opcode body itself only logs.
 	registerAction(registry, "CutSceneID", ({ owner }) => {
 		dbg("GameScript", "CutSceneID was called by {}!", describeActor(owner));
 		return "done";

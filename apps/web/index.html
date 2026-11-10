@@ -297,7 +297,6 @@
 			<span class="title">💎</span>
 			<button type="button" id="pick">Open game folder…</button>
 			<select id="areas" disabled><option>no game loaded</option></select>
-			<button type="button" id="fit" disabled>Fit</button>
 			<button
 				type="button"
 				id="regen"
@@ -336,10 +335,16 @@
 					<option value="5">debug</option>
 				</select></label
 			>
-			<!-- Dev pages (AGENTS.md rule 6 keeps their ids; the e2e suite does
-			     not touch them, so they live collapsed to keep the row short). -->
+			<!-- Keep the developer controls collapsed to keep the row short. -->
 			<details id="devtools">
 				<summary>dev</summary>
+				<label>Tick speed
+					<select id="tick-speed" title="Simulation speed for debugging scripted scenes">
+						<option value="1">Normal</option>
+						<option value="5">5×</option>
+						<option value="10">10×</option>
+					</select>
+				</label>
 				<button type="button" id="harness" title="Creature/animation inspection page (opens in a new tab)">
 					harness…
 				</button>

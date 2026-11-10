@@ -104,7 +104,9 @@ to move the same actor and restamp its footprint, then makes the destination
 current through `Game.addMap`. It keeps the `Game`, clock, RNG, dialog and
 combat hooks, inventory, queued engine actions and global state. The
 area-local dialog, hovered target, chest and pending context order close
-on the switch. The host still uses its fit-to-area camera.
+on the switch. On spawn or arrival the browser centers the viewport
+on the protagonist at room scale. This is a host presentation choice.
+Maps without a simulated protagonist use a full-area overview.
 
 Upstream `Game::GetMap(area, change)` separates loading from setting the
 current area (`Game.cpp:685–699`). `DelMap` can archive a non-current area

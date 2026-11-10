@@ -147,6 +147,19 @@ picks `g12`:18; HIDE keeps the previous suffix upstream (`:1850–1851`) — a
 stateless lookup picks `G1`:0 (the engine fades the sprite during hiding
 anyway).
 
+### Horizontal reflection
+
+For CODE_MIRROR and VHR2 the west and east facings share the same
+cycle. GemRB flips the east half (`Orient > 8`) horizontally after
+selection (`CharAnimations.cpp:1050–1070`). It also changes the frame
+hotspot to `width - hotspotX` (`Animation.cpp:153–175`). The browser
+reflects around the actor's feet, which gives the same adjusted
+anchor and lets both facings share a decoded bitmap. North and south
+remain unflipped. LR, LR3 and TWENTYTWO use separate east files.
+Other mirror families in the same upstream switch still lack their
+file and cycle rules. The Chromium movement check requires the real
+player BAM to be drawn with the reflected transform while walking east.
+
 ### Not ported
 
 `ONE_FILE` (1), `FOUR_FILES_3` (18, civilians `AddHLSuffix`), and the rest of

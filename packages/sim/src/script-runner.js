@@ -6,7 +6,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { LOG_LEVEL, mainLogger } from "@grb/core";
-import { IF_NOINT } from "./constants.js";
+import { IF_NOINT, TYPE } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 
 /** Condition::Evaluate port. Trigger results >1 open an OR(n) group; an
@@ -97,6 +97,43 @@ export function selectResponse(responses, rng) {
 export function blockFires(block, owner, world) {
 	if (!block.conditions?.length) return false;
 	return block.conditions.every((c) => evaluateCondition(c, owner, world));
+}
+
+/** GameScript.cpp:1936–1991 EvaluateAllBlocks, used by StartCutScene. */
+export function queueCutScene(script, owner, world, testConditions) {
+	let queued = 0;
+	for (const block of script.blocks) {
+		if (testConditions) {
+			if (!blockFires(block, owner, world)) continue;
+			const response = selectResponse(block.responses, world.rng);
+			if (response?.actions.length) {
+				owner.queueActions(response.actions, world);
+				queued++;
+			}
+			continue;
+		}
+		// BG2 takes the first response regardless of triggers or weight.
+		// Its leading CutSceneID names the action queue for the whole block.
+		const actions = block.responses[0]?.actions;
+		if (!actions?.length) continue;
+		const target = world.resolveObject(actions[0].objects?.[1], owner);
+		if (!target?.queueActions) {
+			mainLogger.debug("Cutscene", "No runner for a cutscene block from {}", describeActor(owner));
+			continue;
+		}
+		const orders =
+			target.type === TYPE.ACTOR
+				? actions
+				: [
+						{ id: -1, name: "setinterrupt", int0: 0 },
+						...actions,
+						{ id: -1, name: "setinterrupt", int0: 1 },
+					];
+		target.queueActions(orders, world);
+		target.releaseCurrentAction();
+		queued++;
+	}
+	return queued;
 }
 
 /**

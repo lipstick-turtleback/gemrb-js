@@ -269,8 +269,7 @@ cancelled action cannot attach a late result. The port uses the
 existing walkable-cell snap for blocked points. Trap-launch placement
 and `LastMarked` are pending.
 
-The real-disc test now runs AR0602's `CreateCreature("CSJon", ...)` and
-the two `NEWGAME.bcs` cell-opening records with the real Imoen and
-CSJon. The browser separately verifies that campaign startup creates
-both actors. The cutscene runner must still dispatch the opening
-sequence. [Compiled action overrides](bcs-interpreter.md#18-compiled-action-overrides-and-the-opening-cell)
+The real-disc and Chromium tests run AR0602's original opening with
+CSJon and Imoen through the authored `NEWGAME.bcs` response, the rescue
+dialogue and the walk out of the cell.
+[Cutscene runner](bcs-interpreter.md#cutscene-runner)

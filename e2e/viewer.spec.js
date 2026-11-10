@@ -57,10 +57,18 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(areas.map((a) => a.toLowerCase())).toContain(AR0601.toLowerCase());
 	});
 
-	test("no ?area= boots the rich default area AR0602; view toggles default on", async ({
+	test("campaign startup centers on the PC and runs the authored rescue in AR0602", async ({
 		page,
 	}) => {
+		const errors = [];
+		page.on("pageerror", (error) => errors.push(error.message));
 		await page.goto("/?game=/game&grbLog=verbose");
+		await page.locator("#devtools summary").click();
+		const tickSpeed = page.getByLabel("Tick speed");
+		await expect(tickSpeed).toHaveValue("1");
+		await expect(tickSpeed.locator("option")).toHaveText(["Normal", "5×", "10×"]);
+		await tickSpeed.selectOption("10");
+		await page.locator("#devtools summary").click();
 		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
@@ -74,13 +82,22 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#walk")).toBeChecked();
 		await expect(page.locator("#ents")).toBeChecked();
 		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 30_000 });
-		const start = await page.evaluate(() => ({
-			pos: window.__grbSim.pc.pos,
-			face: window.__grbSim.pc.facing,
-		}));
+		const start = await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			const { scale, tx, ty } = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			return {
+				pos: pc.pos,
+				face: pc.facing,
+				centered:
+					Math.abs(pc.x * scale + tx - width / 2) < 1 &&
+					Math.abs(pc.y * scale + ty - height / 2) < 1,
+				roomZoom: width / scale < 800 && height / scale < 600,
+			};
+		});
 		// START selects the normal STARTPOS rows. This is an absolute point,
 		// separate from Exit0601 at (1993, 316) and its travel offset.
-		expect(start).toEqual({ pos: { x: 3741, y: 2801 }, face: 0 });
+		expect(start).toEqual({ pos: { x: 3741, y: 2801 }, face: 0, centered: true, roomZoom: true });
 		expect(
 			await page.evaluate(() =>
 				["IMOEN", "JAHEIRA", "MINSC"].map(
@@ -93,6 +110,51 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				page.evaluate(() => window.__grbSim.game.findActorByScriptName("CSJON")?.creResRef),
 			)
 			.toBe("csjon");
+		await expect.poll(() => page.evaluate(() => window.__grbSim.game.cutSceneMode)).toBe(true);
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.resRef.toUpperCase()), {
+				timeout: 30_000,
+			})
+			.toBe("IMOEN10");
+		const dlg = page.locator("#dlg");
+		expect(errors).toEqual([]);
+		await expect(page.locator("#messages .grb-msg-story .grb-msg-name").first()).toHaveText(
+			"Mage:",
+		);
+		await expect(dlg).toBeVisible();
+		expect(
+			await page.evaluate(() => {
+				const { game, map } = window.__grbSim;
+				const cell = map.doors.find((door) => door.scriptName === "Cell03");
+				return { open: cell.isDoorOpen(), locked: cell.isLocked(), cutscene: game.cutSceneMode };
+			}),
+		).toEqual({ open: true, locked: false, cutscene: false });
+		await dlg.getByRole("button", { name: /^1 · / }).click();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.stateIndex))
+			.toBe(1);
+		await page.keyboard.press("Escape");
+		await expect(dlg).toBeHidden();
+		await page.locator("#devtools summary").click();
+		await tickSpeed.selectOption("1");
+		await page.locator("#devtools summary").click();
+
+		const goal = { x: 3672, y: 2850 };
+		const point = await page.evaluate(({ x, y }) => {
+			const { scale, tx, ty } = window.__grbCamera;
+			const rect = document.querySelector("#view").getBoundingClientRect();
+			return { x: rect.x + x * scale + tx, y: rect.y + y * scale + ty };
+		}, goal);
+		await page.mouse.click(point.x, point.y, { button: "right" });
+		await expect
+			.poll(() =>
+				page.evaluate(({ x, y }) => {
+					const { pc } = window.__grbSim;
+					return Math.hypot(pc.x - x, pc.y - y);
+				}, goal),
+			)
+			.toBeLessThan(16);
+		expect(errors).toEqual([]);
 	});
 
 	test("walk sim ticks and the moving player repaints the canvas", async ({ page }) => {
@@ -104,10 +166,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#walkwrap")).toBeVisible();
 		await page.check("#walk");
 
-		// Click the middle of the viewport as a walk order; main.js reports the
+		// Click off-center for a walk order; main.js reports the
 		// world target and tick counter in the status line.
 		const box = await page.locator("#view").boundingBox();
-		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2, {
+			button: "right",
+		});
 		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});
@@ -122,9 +186,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		]);
 	});
 
-	test("the player body is drawn at rest and follows the player while walking", async ({
-		page,
-	}) => {
+	test("the player body is drawn at rest and mirrors while walking east", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 60_000 });
 		await page.evaluate(() => {
@@ -134,17 +196,27 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const start = { ...pc.pos };
 			const ctx = document.getElementById("view").getContext("2d");
 			const drawImage = ctx.drawImage.bind(ctx);
-			window.__pcBody = { idle: false, walking: false };
+			window.__pcBody = { idle: false, walkingEast: false };
 			ctx.drawImage = (...args) => {
 				drawImage(...args);
 				const [bitmap, x, y] = args;
 				// The floor bitmap is much larger. A body bitmap is drawn near
 				// the player's feet in world coordinates using its BAM hotspot.
 				if (bitmap.width > 128 || bitmap.height > 128) return;
-				if (Math.abs(pc.x - x) > 128 || Math.abs(pc.y - y) > 128) return;
+				const transform = ctx.getTransform();
+				if (transform.a < 0) {
+					const { scale, tx, ty } = window.__grbCamera;
+					const dpr = window.devicePixelRatio;
+					// The transform's origin must remain the feet hotspot.
+					if (
+						Math.abs(transform.e / dpr - (pc.x * scale + tx)) > 1 ||
+						Math.abs(transform.f / dpr - (pc.y * scale + ty)) > 1
+					)
+						return;
+				} else if (Math.abs(pc.x - x) > 128 || Math.abs(pc.y - y) > 128) return;
 				if (!pc.movable.inMove) window.__pcBody.idle = true;
-				else if (Math.hypot(pc.x - start.x, pc.y - start.y) > 4) {
-					window.__pcBody.walking = true;
+				else if (pc.x > start.x + 4 && pc.facing > 8 && transform.a < 0) {
+					window.__pcBody.walkingEast = true;
 				}
 			};
 		});
@@ -152,9 +224,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(() => page.evaluate(() => window.__pcBody.idle), { timeout: 15_000 })
 			.toBe(true);
 		const view = await page.locator("#view").boundingBox();
-		await page.mouse.click(view.x + view.width / 2, view.y + view.height / 2, { button: "right" });
+		await page.mouse.click(view.x + view.width / 2 + 160, view.y + view.height / 2, {
+			button: "right",
+		});
 		await expect
-			.poll(() => page.evaluate(() => window.__pcBody.walking), { timeout: 10_000 })
+			.poll(() => page.evaluate(() => window.__pcBody.walkingEast), { timeout: 10_000 })
 			.toBe(true);
 	});
 
@@ -174,6 +248,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const actor = await page.evaluate(() => {
 			const a = window.__grbSim.map.actors[0];
 			const camera = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			camera.tx = width / 2 - a.x * camera.scale;
+			camera.ty = height / 2 - a.y * camera.scale;
 			return { x: a.x * camera.scale + camera.tx, y: a.y * camera.scale + camera.ty };
 		});
 		await page.mouse.click(box.x + actor.x, box.y + actor.y, { button: "right" });
@@ -259,7 +336,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await page.check("#walk");
 		const box = await page.locator("#view").boundingBox();
-		await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2, {
+			button: "right",
+		});
 		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});
@@ -479,12 +558,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
 			timeout: 30_000,
 		});
-		// Zoom to 3× so the 12 px pick tolerance is ~4 world px: only the
-		// clicked actor can be the attack target.
+		// Focus the creature so the tighter default camera can still pick it.
 		const box = await page.locator("#view").boundingBox();
-		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-		await page.mouse.wheel(0, -400);
-		await page.waitForTimeout(1200); // camera settles before the pick is computed
 		const pt = await page.evaluate(() => {
 			const a = window.__grbSim.map.actors[0];
 			// Deterministic damage for the smoke test: THAC0 20 vs AC 10
@@ -496,6 +571,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			window.__grbSim.pc.hp = window.__grbSim.pc.hpMax = 200;
 			window.__grbInitialHp = 200;
 			const c = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			c.tx = width / 2 - a.x * c.scale;
+			c.ty = height / 2 - a.y * c.scale;
 			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 		});
 		await page.mouse.click(box.x + pt.x, box.y + pt.y, { button: "right" });
@@ -599,6 +677,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const pt = await page.evaluate(() => {
 			const a = window.__grbSim.map.actors[0];
 			const c = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			c.tx = width / 2 - a.x * c.scale;
+			c.ty = height / 2 - a.y * c.scale;
 			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 		});
 		await page.mouse.move(box.x + pt.x, box.y + pt.y);
@@ -633,6 +714,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			page.evaluate(() => {
 				const a = window.__grbSim.map.actors[0]; // Air Mephit MEPAIR01
 				const c = window.__grbCamera;
+				const { width, height } = document.querySelector("#view").getBoundingClientRect();
+				c.tx = width / 2 - a.x * c.scale;
+				c.ty = height / 2 - a.y * c.scale;
 				return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 			});
 		const pt = await actorAt();
@@ -730,6 +814,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const pt = await page.evaluate(() => {
 			const a = window.__grbSim.map.actors[0];
 			const c = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			c.tx = width / 2 - a.x * c.scale;
+			c.ty = height / 2 - a.y * c.scale;
 			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 		});
 		await page.mouse.move(box.x + pt.x, box.y + pt.y);
@@ -864,10 +951,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("a door menu issues ToggleDoor and stamps TRIGGER_CLICKED", async ({ page }) => {
 		// Door menu verbs route through HandleDoor's law. The opcode
 		// walks the actor itself (Actions.cpp:2651).
-		await page.goto("/?game=/game&grbLog=verbose"); // default area AR0602 ships 21 doors
+		await page.goto("/?game=/game&grbLog=verbose&area=AR0602");
 		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
+		await page.waitForFunction(() => Boolean(window.__grbSim?.map));
 		// Teleport the PC onto a visible unlocked door's toOpen point (the
 		// ToggleDoor walk limb then measures distance 0 — the 2000px parity
 		// walk is the chest test's job) and center the camera on the door's
@@ -945,10 +1033,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// GameControl.cpp:1833), the opcode walks (not here: PC teleported to
 		// toOpen) and runs Highlightable::TryDisarm, which clears Trapped and
 		// stamps TRIGGER_DISARMED 0x56 on the door (Highlightable.cpp:296–306).
-		await page.goto("/?game=/game&grbLog=verbose"); // AR0602, 21 doors
+		await page.goto("/?game=/game&grbLog=verbose&area=AR0602");
 		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
+		await page.waitForFunction(() => Boolean(window.__grbSim?.map));
 		const pick = await page.evaluate(() => {
 			const s = window.__grbSim;
 			const cam = window.__grbCamera;
@@ -1018,10 +1107,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// AR0602 door (no disc door carries Trapped) becomes detectable; the
 		// skill-256 sentinel (Highlightable.cpp:219) finds it on the strict->
 		// roll, stamping trapDetected + trigger_detected 0x54 on the door.
-		await page.goto("/?game=/game&grbLog=verbose"); // AR0602, 21 doors
+		await page.goto("/?game=/game&grbLog=verbose&area=AR0602");
 		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
+		await page.waitForFunction(() => Boolean(window.__grbSim?.map));
 		const pick = await page.evaluate(() => {
 			const s = window.__grbSim;
 			const cam = window.__grbCamera;
@@ -1108,7 +1198,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				sim.map.runModeFor = orig;
 				return { counts, scripted: sim.map.actors.length - 1 }; // minus synthetic PC
 			});
-		// Fitted camera: the whole map is on screen, so nothing idles.
+		// Zoom out far enough that the whole map and all actors are on screen.
+		await page.evaluate(() => Object.assign(window.__grbCamera, { scale: 0.1, tx: 0, ty: 0 }));
 		await expect.poll(() => partition().then((p) => p.counts.display), { timeout: 30_000 }).toBe(0);
 		// Deep zoom on the PC: every scripted actor falls outside the
 		// viewport + 128 px margin, so only the PC keeps running scripts.
@@ -1176,6 +1267,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toEqual({ x: 2025, y: 316 });
 		const arrived = await page.evaluate(() => {
 			const { pc, map, game } = window.__grbSim;
+			const { scale, tx, ty } = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			const centered =
+				Math.abs(pc.x * scale + tx - width / 2) < 1 && Math.abs(pc.y * scale + ty - height / 2) < 1;
 			const before = window.__travelState;
 			const resident = game.maps.length === 1 && game.currentMap === map;
 			const retained =
@@ -1188,7 +1283,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const same = pc === before.pc && game === before.game && pc.globalId === before.id;
 			const keptClock = game.gameTime > before.tick;
 			window.__travelState.destination = map;
-			return { resident, retained, sourceCleared, same, keptClock, hp: pc.hp };
+			return { resident, retained, sourceCleared, same, keptClock, centered, hp: pc.hp };
 		});
 		expect(arrived).toEqual({
 			resident: true,
@@ -1196,6 +1291,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			sourceCleared: true,
 			same: true,
 			keptClock: true,
+			centered: true,
 			hp: 199,
 		});
 
@@ -1244,7 +1340,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("Ilyich's reply starts a fight that persists across an area round trip", async ({
 		page,
 	}) => {
-		await page.goto("/?game=/game&grbLog=verbose");
+		await page.goto("/?game=/game&grbLog=verbose&area=AR0602");
 		await expect(page.locator("#messages")).toContainText(/ar0602: .*scripted actor/i, {
 			timeout: 60_000,
 		});

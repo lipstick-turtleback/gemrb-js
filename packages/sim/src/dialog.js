@@ -588,6 +588,9 @@ export async function openDialog({
 		target.stop?.();
 		target.movable?.stop?.(); // Movable.cpp:943–947
 	}
+	// Publish after the opening state exists so hosts can render it as soon
+	// as they observe the new session.
+	session.setState(stateIndex);
 	game.activeDialog = session;
 	mainLogger.message(
 		"Dialog",
@@ -597,7 +600,6 @@ export async function openDialog({
 		describeActor(target),
 		stateIndex,
 	);
-	session.setState(stateIndex);
 	await session.displayState();
 	return session;
 }

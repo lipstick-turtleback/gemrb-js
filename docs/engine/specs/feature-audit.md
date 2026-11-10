@@ -58,11 +58,19 @@ Round 86 addresses P04. The original campaign spawn is confined by
 `Cell03`. The demo's `NEWGAME.bcs` delegates unlocking and opening it
 to Imoen. Round 87 mounts her from the real campaign roster and
 creates CSJon from the opening area script. Both compiled cell orders
-work with those actors. The complete opening still needs the cutscene
-runner. The browser now separates right-click ground movement from
+work with those actors. The browser separates right-click ground movement from
 object actions, right-drag panning, left-click inspection and left-drag
 party selection. The Ilyich encounter still runs with those bindings.
 [Campaign actor loading](area-boot-sequence.md#persistent-npcs-at-campaign-boot)
+
+Round 88 runs the original `NEWGAME.bcs` opening from campaign startup.
+The cell opens and the player can respond to Imoen and then walk into
+the corridor. Chromium checks that named story lines and the dialogue
+render, the camera starts centered on the player, and the player
+sprite reflects when walking east. Cinematic camera cues, fades,
+effects, sound and party recruitment remain pending. The full
+unstaged route from the starting cell to Ilyich still needs coverage.
+[Opening runner](bcs-interpreter.md#cutscene-runner)
 
 ## Confirmed defects and flakes
 

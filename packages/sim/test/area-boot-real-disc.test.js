@@ -53,21 +53,26 @@ test("AR0602 runs its authored startup on the first tick and then resumes its st
 	assert.equal(game.getVariable("CHAPTER", "GLOBAL"), 1);
 });
 
-test("The real campaign roster and startup spawn can run NEWGAME's cell-opening orders", {
-	skip,
-}, async () => {
+test("AR0602 runs its original opening through the rescue dialog", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { createGameSources, parseBcs, parseGamNpcRoster, TYPE_BY_EXT } = await import("@grb/core");
-	const { Game, bootArea, buildScriptRegistry } = await import("@grb/sim");
+	const { createGameSources, parseGamNpcRoster, parseSearchmap, PATH_MAP_FLAGS, TYPE_BY_EXT } =
+		await import("@grb/core");
+	const { Game, Scriptable, Movable, Searchmap, EA, bootArea, buildScriptRegistry } = await import(
+		"@grb/sim"
+	);
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
 		{ gamePath: GAME_PATH },
 		{ compression: nodeCompression },
 	);
+	const ids = (ref) => scheduler.getText(ref, TYPE_BY_EXT.ids);
 	const registry = buildScriptRegistry({
-		actionIdsText: await scheduler.getText("ACTION", TYPE_BY_EXT.ids),
-		instantIdsText: await scheduler.getText("INSTANT", TYPE_BY_EXT.ids),
+		triggerIdsText: await ids("TRIGGER"),
+		actionIdsText: await ids("ACTION"),
+		objectIdsText: await ids("OBJECT"),
+		instantIdsText: await ids("INSTANT"),
+		actSleepIdsText: await ids("ACTSLEEP"),
 	});
 	const campaignRoster = parseGamNpcRoster({
 		name: "BALDUR.GAM",
@@ -75,53 +80,56 @@ test("The real campaign roster and startup spawn can run NEWGAME's cell-opening 
 	});
 	assert.equal(campaignRoster.length, 22);
 	const game = new Game({ scriptRegistry: registry, campaignRoster });
-	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0602" });
+	const searchmap = new Searchmap(
+		parseSearchmap({
+			name: "AR0602SR",
+			bytes: await scheduler.getBytes("AR0602SR", TYPE_BY_EXT.bmp),
+		}),
+	);
+	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0602", searchmap });
 	const cell = map.doors.find((door) => door.scriptName === "Cell03");
 	assert.ok(cell.isLocked());
+	const [{ x: doorX, y: doorY }] = cell.closedImpeded;
+	assert.ok(searchmap.cellFlags(doorX, doorY) & PATH_MAP_FLAGS.DOOR_IMPASSABLE);
 	const imoen = game.findActorByScriptName("IMOEN");
 	assert.equal(imoen?.creResRef, "IMOEN10");
 	assert.deepEqual(imoen.pos, { x: 3198, y: 2837 });
 	assert.equal(imoen.talkCount, 0);
 	assert.equal(game.findActorByScriptName("MINSC")?.creResRef, "MINSC7");
 	assert.equal(game.findActorByScriptName("JAHEIRA")?.creResRef, "JAHEIR7");
+	const pc = new Scriptable({ scriptName: "pc" });
+	pc.pos = { x: 3741, y: 2801 };
+	pc.isPC = true;
+	pc.hp = pc.hpMax = 18;
+	pc.allegiance = EA.PC;
+	pc.movable = new Movable({ actor: pc, map });
+	map.addActor(pc, game);
+	game.party.push(pc);
+	const corridor = { x: 3672, y: 2850 };
 
-	const spawn = map.script.scripts[0].blocks
-		.flatMap((block) => block.responses[0].actions)
-		.find((action) => action.str0 === "csjon");
-	assert.ok(spawn, "AR0602 has an authored CreateCreature order");
-	const prepare = map.prepareCreature;
-	let pending;
-	map.prepareCreature = (opts) => (pending = prepare(opts));
-	map.script.queueActions([spawn], game);
-	map.script.processActions();
-	assert.equal(map.script.currentAction.action, spawn);
-	assert.equal(game.findActorByScriptName("CSJON"), null, "preparation does not mount the actor");
-	await pending;
-	map.script.processActions();
-	const sender = game.findActorByScriptName("CSJON");
-	assert.ok(sender);
-	assert.deepEqual(sender.pos, { x: spawn.x, y: spawn.y });
-	assert.equal(sender.facing, spawn.int0);
-
-	const script = parseBcs({
-		name: "NEWGAME",
-		bytes: await scheduler.getBytes("NEWGAME", TYPE_BY_EXT.bcs),
-	});
-	const orders = script.blocks[0].responses[0].actions.filter(
-		(action) => action.objects[0]?.name === "Imoen" && action.objects[1]?.name === "Cell03",
-	);
-	assert.equal(orders.length, 2);
-	assert.ok(registry.instantActionIds.has(orders[0].id), "Unlock is in the disc's INSTANT.ids");
-	// The cutscene scheduler is separate. Feed its final orders to the
-	// real sender after AR0602's creation order and the roster are mounted.
-	sender.queueActions(orders, game);
-	sender.processActions();
+	let ranCutscene = false;
+	let runner;
+	for (let i = 0; i < 3000 && !game.activeDialog; i++) {
+		game.worldTick();
+		ranCutscene ||= game.cutSceneMode;
+		runner ??= game.findActorByScriptName("CSJON");
+		await new Promise(setImmediate);
+	}
+	assert.ok(ranCutscene);
+	assert.equal(runner?.creResRef, "csjon");
+	assert.equal(runner.destroyed, true);
+	assert.equal(game.cutSceneMode, false);
 	assert.equal(cell.isLocked(), false);
-	assert.equal(cell.isDoorOpen(), false);
-	assert.equal(sender.currentAction, null);
-	assert.equal(imoen.actionQueue.length, 1);
-	imoen.processActions();
 	assert.equal(cell.isDoorOpen(), true);
+	assert.equal(searchmap.cellFlags(doorX, doorY) & PATH_MAP_FLAGS.DOOR_IMPASSABLE, 0);
+	assert.equal(game.activeDialog?.resRef.toUpperCase(), "IMOEN10");
+	assert.equal(game.activeDialog?.target.globalId, imoen.globalId);
+	assert.equal(imoen.talkCount, 1);
+	game.activeDialog.end();
+	assert.equal(pc.movable.walkTo(corridor), true);
+	game.advanceTicks(80);
+	assert.equal(game.findActorByScriptName("CSJON"), null);
+	assert.ok(Math.hypot(pc.x - corridor.x, pc.y - corridor.y) < 16);
 });
 
 test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {

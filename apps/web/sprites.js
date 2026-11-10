@@ -18,6 +18,7 @@
 // frame rasterisation into canvases happens in main.js.
 
 import {
+	AV_TYPE,
 	avatarTablesFromUnhardcoded,
 	decodeBmp,
 	findAvatarRow,
@@ -181,11 +182,10 @@ export function advanceAnimation(anim, now, { frozen = false } = {}) {
 //
 // Deviation: avatars.2da now ships with the build (vendored GemRB
 // `unhardcoded/` tables), so creatures of the animation types ported in
-// @grb/core `stanceAnimRef` (LR/LR3/VHR2/TWENTYTWO) get their exact
+// @grb/core `stanceAnimRef` (CODE_MIRROR/LR/LR3/VHR2/TWENTYTWO) get their exact
 // file+cycle from the law (see main.js resolveStanceAnim). This block-scan
 // remains the fallback for the types we do not select files by stance yet —
-// CODE_MIRROR (0) humanoids (paperdoll equipment), ONE_FILE (1), the AM
-// heuristic body, and any unhandled stance (docs/engine/specs/
+// ONE_FILE (1), the AM heuristic body, and any unhandled stance (docs/engine/specs/
 // avatar-animation.md). Block indices the file does not ship fall back to
 // block 1 (idle) so creatures stay visible.
 
@@ -250,6 +250,40 @@ export function stanceBlockFor(stance) {
 /** @param {number} stance @returns {boolean} play once and hold the last frame */
 export function stancePlaysOnce(stance) {
 	return STANCE_ONCE.has(stance);
+}
+
+/**
+ * The two ported nine-orientation families use the west art for east.
+ * CharAnimations.cpp:1050–1070 (other mirror families still lack their
+ * file and cycle rules). LR/LR3/TWENTYTWO have separate east art.
+ * @param {AvatarRow | null} row
+ * @param {number} facing
+ */
+export function mirrorsBodyFacing(row, facing) {
+	return (
+		(facing & 15) > 8 && (row?.animType === AV_TYPE.CODE_MIRROR || row?.animType === AV_TYPE.VHR2)
+	);
+}
+
+/**
+ * Flip around the world-space BAM hotspot, as in Animation.cpp:163–165.
+ * The reflected left edge is x + frame.x − frame.width. Both orientations
+ * can share the same decoded bitmap.
+ * @param {CanvasRenderingContext2D} ctx
+ * @param {{ image: ImageBitmap, x: number, y: number }} frame
+ * @param {{ x: number, y: number }} pos
+ * @param {boolean} mirrored
+ */
+export function drawActorFrame(ctx, frame, pos, mirrored) {
+	if (!mirrored) {
+		ctx.drawImage(frame.image, pos.x - frame.x, pos.y - frame.y);
+		return;
+	}
+	ctx.save();
+	ctx.translate(pos.x, pos.y);
+	ctx.scale(-1, 1);
+	ctx.drawImage(frame.image, -frame.x, -frame.y);
+	ctx.restore();
 }
 
 /**

@@ -3117,3 +3117,28 @@ view and issue walking orders in party order (`GameControl.cpp:2402–2442`).
 Additional party members use adjacent destinations until the formation
 table and rotation are ported. The existing object menu keeps the
 same engine verbs and DOM ID.
+
+## 2026-11-10 — round 88: authored rescue and room-scale camera
+
+Dispatch the original BG2 cutscene response from the named BCS onto
+the resolved runner (`Actions.cpp:840–861`, `GameScript.cpp:1936–1991`).
+Hold ordinary scripts while queued actions run and return input when
+the scene ends or a dialogue starts (`Scriptable.cpp:282–286`,
+`GSUtils.cpp:1220`). Explicit area previews omit campaign cinematics
+because they lack the campaign roster. A missing script or runner
+releases the mode. `DestroySelf` drops the searchmap stamp and schedules
+removal on the next map pass (`Actor.cpp:5778–5792`,
+`Map.cpp:2447–2455`). The port verifies the original Imoen rescue and
+opening-cell navigation while visual and sound cues remain pending.
+
+For CODE_MIRROR and VHR2, flip east-facing frames at draw time around
+the BAM hotspot (`CharAnimations.cpp:1050–1070`,
+`Animation.cpp:153–175`). This shares the raster between both facings.
+Resolve scripted speaker and speech TLK strings before inserting the
+line into the Game Log, so Preact receives text values.
+
+The browser centers on the protagonist at room scale on spawn and
+travel. Remove the Fit button. In the dev panel, Normal, 5× and 10×
+change the rate that the browser feeds world ticks. The tick duration
+and animation clock rules stay the same. The optional `grbTickSpeed`
+URL parameter initializes the selector for automation.
