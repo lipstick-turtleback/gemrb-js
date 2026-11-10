@@ -40,8 +40,7 @@ test("disc strmod/strmodex feed the TO_HIT column exactly (Interface.cpp:3955–
 	// The same tables the running engine builds via ensureStrMods + the
 	// real tableLoader (area-boot.js calls it at boot):
 	const game = { tableLoader: createTableLoader(scheduler, TYPE_BY_EXT) };
-	ensureStrMods(game);
-	await new Promise((r) => setTimeout(r, 50));
+	await ensureStrMods(game); // awaitable readiness (audit P11) — no sleeping
 	const tables = game.strMods;
 	assert.ok(tables, "ensureStrMods resolved from the disc");
 	assert.equal(tables.maximumAbility, 25); // Interface.cpp:1581 default

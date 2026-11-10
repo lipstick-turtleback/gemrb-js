@@ -431,7 +431,10 @@ Implementation lives in `sim/ability-bonuses.js` — the single home of
 `readAbilityTable`/`strengthBonus`, shared with the thieving open-doors
 column (`thieving.js`, `Interface.cpp:3955` column 2); `ensureStrMods` loads
 `strmod`/`strmodex` lazily beside `ensureDmgInfo` (miss/no-table yet → no
-bonus, same fire-and-forget contract); `combat.js` reads column 0 through
+bonus), and — since round 95 (audit P11) — returns an **awaitable readiness
+promise** that `bootArea` awaits, exactly like `ensureDexMods`, so a first
+combat tick can no longer read a missing ability row; ignoring the promise
+stays legal; `combat.js` reads column 0 through
 `abilityRowBonus(..., WEAPON_USESTRENGTH_HIT_FLAGS, STR_TO_HIT)` and column 1
 through `(..., WEAPON_USESTRENGTH_DMG_FLAGS, STR_DAMAGE)`. Disc ground truth:
 strmod TO_HIT 18→+1, 19/20→+3; strmodex TO_HIT ex50→+0, ex100→+2; strmod

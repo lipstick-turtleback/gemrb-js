@@ -3308,3 +3308,37 @@ exact 8 — AR0601–AR0607 + cave AR0714 — census counts `[8, 358, 350, 0]`,
 AR0700 absent, and `composeAreaView` builds a canvas for every advertised
 area), `areas-loadable.test.js` (synthetic ok/bytes split through the
 GPL-demo AR0100 fixture). Law: feature-audit P10.
+
+## 2026-11-10 — round 95: the ability table loaders are awaitable (audit P11)
+
+The real-data DEX AC suite was the one flaky gate in the repo: the disc
+tests started the fire-and-forget `ensureDexMods`/`ensureStrMods` load and
+slept 50 ms, and the same fire-and-forget contract meant a first combat
+tick could read a missing ability row — GemRB loads these tables
+**synchronously** at interface init (`Interface.cpp:96/99/104`), our async
+scheduler only approximated that. The audit (P11) demanded awaiting actual
+readiness plus a deliberately-delayed-load test, not a longer sleep — a
+re-timed flake is still a flake.
+
+Law: `ensureStrMods`/`ensureDexMods` (`sim/ability-bonuses.js`) return a
+**readiness promise** — the in-flight load, stored on
+`game._strModsLoading`/`_dexModsLoading` so a second call returns the same
+promise and never re-issues the load; `Promise.resolve()` when the tables
+are already present, injected, or there is no tableLoader (every early-out
+is awaitable). `bootArea` awaits both at both boot paths, so the first
+`refreshActorEffects`/attack-roll tick already carries the ability rows —
+this is what "before any actor exists" (`Interface.cpp:99`) means on an
+async scheduler. Ignoring the promise stays legal: the no-bonus branch
+(`strengthBonus`/`dexterityBonus` on an undefined table → row 0 / sentinel
+law) is unchanged for callers that do, and `ensureDmgInfo` deliberately
+stays fire-and-forget (its readers were already null-safe; expanding the
+await surface is not free on the boot budget).
+
+Tests: both disc suites now `await ensure*(game)` — the sleeps are gone
+(structurally, not re-timed). `ability-bonuses.test.js` exercises the
+audit's demanded shape: a tableLoader that resolves **after 10 ms** leaves
+`game.strMods`/`game.dexMods` unset (no-bonus branch live) until the
+promises resolve, materializes both families exactly once, issues exactly
+one `load` per table across the double-`ensure` guard calls, and still
+never overwrites an injected table. Law: feature-audit P11 note,
+`specs/stat-mods.md` (strmod implementation paragraph).

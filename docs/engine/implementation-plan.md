@@ -36,6 +36,13 @@ WED → overlay-0 tileset TIS), classifies misses as missing archive vs
 runtime gap, and logs the census every boot. The demo census: 358 declared,
 8 loadable (AR0601–AR0607 + cave AR0714).
 [decisions](./decisions.md#2026-11-10--round-94-the-area-picker-advertises-only-byte-resolvable-floors-audit-p10).
+Round 95 closes audit P11: the ability table loaders are awaitable —
+`ensureStrMods`/`ensureDexMods` return the in-flight load promise (deduped
+via the stored `_…Loading` handle), `bootArea` awaits both so the first
+combat tick cannot read a missing ability row, the disc tests await instead
+of sleeping 50 ms, and a synthetic **delayed-load** test pins the whole
+readiness contract (unset until await, load once, injected tables win).
+[decisions](./decisions.md#2026-11-10--round-95-the-ability-table-loaders-are-awaitable-audit-p11).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

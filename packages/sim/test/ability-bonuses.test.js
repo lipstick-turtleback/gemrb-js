@@ -96,9 +96,10 @@ test("strengthBonus clamps value and ex, adds strmodex only at score 18", () => 
 	assert.equal(strengthBonus({ maximumAbility: 25, strmod: tables.strmod }, STR_TO_HIT, 18, 50), 1);
 });
 
-test("ensureStrMods fills game.strMods from the tableLoader (async, fire-and-forget)", async () => {
-	// Same contract as ensureDmgInfo (dmginfo.js:110–124): boot calls it
-	// without awaiting; combat takes the no-bonus branch until it lands.
+test("ensureStrMods fills game.strMods from the tableLoader (awaitable, audit P11)", async () => {
+	// ensureDmgInfo is still fire-and-forget (dmginfo.js:110–124), but the
+	// ability tables return an awaitable readiness promise (audit P11):
+	// boot awaits it, combat takes the no-bonus branch only before that.
 	const { ensureStrMods } = await import("@grb/sim");
 	const parsed = twoDa(
 		["0", "1"],
@@ -113,24 +114,67 @@ test("ensureStrMods fills game.strMods from the tableLoader (async, fire-and-for
 			load: async (name) => (name === "strmod" || name === "strmodex" ? parsed : null),
 		},
 	};
-	ensureStrMods(game);
-	ensureStrMods(game); // second call while loading must be a no-op (guard)
-	await new Promise((r) => setImmediate(r));
-	await new Promise((r) => setImmediate(r));
+	const p1 = ensureStrMods(game);
+	const p2 = ensureStrMods(game); // second call while loading must be a no-op (guard)
+	assert.equal(p2, p1, "loading guard returns the same promise, no second load");
+	await p1;
 	assert.ok(game.strMods, "strMods landed");
 	assert.equal(game.strMods.maximumAbility, 25); // Interface.cpp:1581
 	assert.equal(strengthBonus(game.strMods, STR_TO_HIT, 1, 0), 1);
 	// Tables missing on the disc → strMods stays undefined, no throw.
 	const empty = { tableLoader: { load: async () => null } };
-	ensureStrMods(empty);
-	await new Promise((r) => setImmediate(r));
-	await new Promise((r) => setImmediate(r));
+	await ensureStrMods(empty);
 	assert.equal(empty.strMods, undefined);
-	// An injected strMods is never overwritten.
+	// An injected strMods is never overwritten, and the early-out is awaitable.
 	const injected = { strMods: { maximumAbility: 18 } };
-	ensureStrMods(injected);
-	await new Promise((r) => setImmediate(r));
+	await ensureStrMods(injected);
 	assert.equal(injected.strMods.maximumAbility, 18);
+});
+
+test("deliberately delayed table loads resolve readiness exactly once (audit P11)", async () => {
+	// The P11 regression class: the old tests slept 50 ms because nothing
+	// awaited. A slow load must still (a) leave the no-bonus branch in place
+	// until it lands, (b) materialize both table families on await, (c) never
+	// re-issue the load for a second ensure call.
+	const { ensureDexMods, ensureStrMods, dexterityBonus, strengthBonus } = await import("@grb/sim");
+	const strParsed = twoDa(
+		["0", "1"],
+		[
+			["1", "2", "3", "4"],
+			["-1", "-2", "-3", "-4"],
+		],
+		["TO_HIT", "DAMAGE", "BEND_BARS_LIFT_GATES", "WEIGHT_ALLOWANCE"],
+	);
+	const dexParsed = twoDa(
+		["0", "1"],
+		[
+			["1", "1", "-1"],
+			["2", "2", "-2"],
+		],
+		["R", "M", "AC"],
+	);
+	const loads = [];
+	const slow = (ms) => new Promise((resolve) => setTimeout(() => resolve(1), ms));
+	const game = {
+		tableLoader: {
+			load: async (name) => {
+				loads.push(name);
+				await slow(10); // deliberately outlives several ticks
+				if (name === "strmod" || name === "strmodex") return strParsed;
+				return name === "dexmod" ? dexParsed : null;
+			},
+		},
+	};
+	const ready = [ensureStrMods(game), ensureDexMods(game)];
+	ensureStrMods(game); // guards: same promises, no duplicate loads
+	ensureDexMods(game);
+	assert.equal(game.strMods, undefined, "no bonus before readiness");
+	assert.equal(game.dexMods, undefined, "no DEX AC before readiness");
+	await Promise.all(ready);
+	assert.equal(game.strMods.maximumAbility, 25);
+	assert.equal(strengthBonus(game.strMods, STR_TO_HIT, 1, 0), -1);
+	assert.equal(dexterityBonus(game.dexMods, 2, 1), -2); // AC column, row 1
+	assert.deepEqual(loads.sort(), ["dexmod", "strmod", "strmodex"], "each table loaded once");
 });
 
 test("strModTables materializes 26 and 101 row columns (BG2 shape)", () => {

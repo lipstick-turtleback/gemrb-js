@@ -107,15 +107,18 @@ export function strModTables(parsed, maximumAbility = 25) {
 /**
  * Lazy strmod/strmodex.2da load (fire-and-forget like ensureDmgInfo,
  * dmginfo.js:110–124). GemRB loads both at interface init
- * (Interface.cpp:99/104) — before any actor exists; our attack checks
- * simply take no ability bonus until the tables resolve. Tests may inject
- * `game.strMods` (strModTables shape) directly.
+ * (Interface.cpp:99/104) — synchronously, before any actor exists; area-boot
+ * awaits the promise we return so the first combat tick already carries the
+ * ability rows. Tests may inject `game.strMods` (strModTables shape)
+ * directly.
  * @param {any} game
+ * @returns {Promise<void>} resolves when the tables are ready (or skipped);
+ *   awaitable readiness (audit P11), while ignoring it stays legal.
  */
 export function ensureStrMods(game) {
-	if (game.strMods || !game.tableLoader || game._strModsLoading) return;
-	game._strModsLoading = true;
-	(async () => {
+	if (game.strMods || !game.tableLoader) return Promise.resolve();
+	if (game._strModsLoading) return game._strModsLoading;
+	game._strModsLoading = (async () => {
 		try {
 			const [strmod, strmodex] = await Promise.all([
 				game.tableLoader.load("strmod"),
@@ -127,6 +130,7 @@ export function ensureStrMods(game) {
 			// here means GetTHAbilityBonus's ability row stays 0.
 		}
 	})();
+	return game._strModsLoading;
 }
 
 /**
@@ -159,13 +163,15 @@ export function dexModTables(parsed, maximumAbility = 25) {
  * at interface init — Interface.cpp:96). GemRB hard-fails the game-type load
  * when dexmod is missing (:96→:108); the demo KEY indexes it so it resolves
  * on the disc. `game.dexMods` stays unset until resolved — AC then carries
- * no DEX row, the same silent-partial state strmod has for one tick.
+ * no DEX row; area-boot awaits the promise we return so that window does
+ * not reach a combat tick (audit P11).
  * @param {any} game
+ * @returns {Promise<void>} resolves when the table is ready (or skipped)
  */
 export function ensureDexMods(game) {
-	if (game.dexMods || !game.tableLoader || game._dexModsLoading) return;
-	game._dexModsLoading = true;
-	(async () => {
+	if (game.dexMods || !game.tableLoader) return Promise.resolve();
+	if (game._dexModsLoading) return game._dexModsLoading;
+	game._dexModsLoading = (async () => {
 		try {
 			const dexmod = await game.tableLoader.load("dexmod");
 			if (dexmod) game.dexMods = dexModTables(dexmod, game.maximumAbility ?? 25);
@@ -174,6 +180,7 @@ export function ensureDexMods(game) {
 			// DEX AC row — the strmod precedent.
 		}
 	})();
+	return game._dexModsLoading;
 }
 
 /**

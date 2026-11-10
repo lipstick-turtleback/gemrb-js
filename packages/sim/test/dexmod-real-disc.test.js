@@ -30,8 +30,7 @@ test("disc dexmod.2da feeds the AC column exactly (Interface.cpp:3982–3994)", 
 	// (reaction, missile, ac — Interface.cpp:3989), so the ReadAbilityTable
 	// fix hack never fires (same disc law as strmod).
 	const game = { tableLoader: createTableLoader(scheduler, TYPE_BY_EXT) };
-	ensureDexMods(game);
-	await new Promise((r) => setTimeout(r, 50));
+	await ensureDexMods(game); // awaitable readiness (audit P11) — no sleeping
 	const tables = game.dexMods;
 	assert.ok(tables, "ensureDexMods resolved from the disc");
 	assert.equal(tables.maximumAbility, 25); // Interface.cpp:1581 default

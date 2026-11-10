@@ -117,6 +117,22 @@ comment records.
 | **P11** | Gate reliability                                | **Real-data Dexterity AC test is flaky.**                            | The first real-data suite failed at `ensureDexMods resolved from the disc`. The isolated test and a full rerun passed. The test sleeps 50 ms after starting asynchronous I/O. STR has the same test pattern. The production loaders are also fire-and-forget, so a first combat tick can read a missing ability row. Test and runtime should await actual readiness and exercise a deliberately delayed load. [DEX test](../../../packages/sim/test/dexmod-real-disc.test.js#L33), [ability loading](../../../packages/sim/src/ability-bonuses.js#L115)                                                |
 | **P12** | After basic fight, sooner if the slice needs it | **Canonical extended projectiles fail decode.**                      | Every one of the 94 flagged area-extension records tested was 768 bytes, while the JS parser requires 1,024. `ARROWEX`, `CLOUD`, and `CLOUDKIL` are examples. The failure is separate from the unimplemented explosion simulation. Pin the 0x300-byte layout with a real-disc case and keep a genuinely truncated case. [Decoder](../../../packages/core/src/formats/pro.js#L237), [projectile spec](projectiles.md#3-pro-v10-binary-layout)                                                                                                                                                           |
 
+**P11 fixed in round 95.** `ensureStrMods`/`ensureDexMods` (`sim/ability-bonuses.js`)
+now return an **awaitable readiness promise** (the in-flight load; resolved
+immediately when the tables are already present, injected, or the loader is
+absent), `bootArea` awaits both at both boot paths, and the disc tests
+(`dexmod-real-disc.test.js`, `ability-bonuses-real-disc.test.js`) await that
+promise instead of sleeping 50 ms — the flake class is structurally gone, not
+re-timed. `ability-bonuses.test.js` exercises the audit's demanded case: a
+**deliberately delayed** tableLoader leaves `strMods`/`dexMods` unset (the
+no-bonus branch) until await, materializes both families exactly once after
+(one load per table, second `ensure*` call returns the same promise), and
+still never overwrites an injected table. Ignoring the promise remains legal
+(fire-and-forget callers unaffected). The law is in `specs/stat-mods.md`; the
+GemRB citation stays `Interface.cpp:96/99/104` — upstream loads them
+synchronously at interface init, awaiting is how we approximate that on an
+async scheduler.
+
 **P10 fixed in round 94.** The picker now advertises byte-resolvable
 floors, not KEY membership. `loadableAreas` (`packages/core/src/world/areas.js`)
 probes each KEY-named ARE through exactly the chain `composeAreaView`
