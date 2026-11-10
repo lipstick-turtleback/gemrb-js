@@ -9,7 +9,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useState } from "preact/hooks";
-import { SLOT_LABELS } from "./slots.js";
+import { DOLL_ROWS, QUICK_ROWS, slotLabel } from "./slots.js";
 import { char, getEquipActions, trade } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
@@ -36,7 +36,9 @@ const THIEVING = [
 	["luck", "Luck"],
 ];
 
-const SLOTS = SLOT_LABELS;
+// SLOTTYPE row domain + doll layout live in ./slots.js (row-name law,
+// Interface.cpp:2740–2743); the equip ctx (packages/sim/src/equip.js) only
+// ever fills reachable rows, and the paperdoll renders those.
 
 /** Vitals: combat numbers + abilities + thief skills (GemRB's character
  *  sheet left column), its own window so the paperdoll never hides them. */
@@ -114,6 +116,43 @@ export function VitalsWindow() {
 
 /** Equipment paperdoll (GemRB's inventory screen right side): wearing and
  *  unequipping happen here; stacks live in the backpack (`g`). */
+/** One paperdoll box: the SLOTTYPE row `slot`, its item (icon + worn class)
+ * or the label ghost; clicking a worn box unequips (trade actions seam). */
+function SlotTile({ slot, e, equip }) {
+	const label = slotLabel(slot);
+	return (
+		<button
+			type="button"
+			key={slot}
+			class={`grb-tile grb-char-slot${e ? " grb-tile-worn" : ""}`}
+			title={e ? `${e.name} → ${label} (click to unequip)` : label}
+			onClick={e && equip.unequip ? () => equip.unequip(slot) : undefined}
+		>
+			{e?.url ? (
+				<img src={e.url} alt="" draggable="false" />
+			) : (
+				<span class="grb-tile-ghost">{label}</span>
+			)}
+		</button>
+	);
+}
+
+/** Quick Item + Quick Weapon bands (SLOTTYPE rows 15–17/35–38). AUTOEQUIP
+ * parks potions here, so they are shown even though BG2 drew them on the
+ * main toolbar (web-native placement, decisions.md 2026-11-10). */
+function QuickStrip({ equipped, equip }) {
+	return (
+		<div class="grb-char-quick">
+			{QUICK_ROWS.map((slot) => (
+				<SlotTile key={slot} slot={slot} e={equipped[slot]} equip={equip} />
+			))}
+		</div>
+	);
+}
+
+/** Equipped paperdoll: BG2 doll rows + quick bands (row domain in ./slots.js,
+ * the equip ctx only ever fills rows the AUTOEQUIP law can reach —
+ * Interface.cpp:2740–2743, Inventory.cpp:610–652). */
 export function EquipWindow() {
 	const st = useStore(char);
 	const snap = st.snapshot;
@@ -134,25 +173,12 @@ export function EquipWindow() {
 			) : (
 				<div class="grb-char-col">
 					<div class="grb-char-slots">
-						{SLOTS.map(([slot, label]) => {
-							const e = equipped[slot];
-							return (
-								<button
-									type="button"
-									key={slot}
-									class={`grb-tile grb-char-slot${e ? " grb-tile-worn" : ""}`}
-									title={e ? `${e.name} (click to unequip)` : label}
-									onClick={e && equip.unequip ? () => equip.unequip(slot) : undefined}
-								>
-									{e?.url ? (
-										<img src={e.url} alt="" draggable="false" />
-									) : (
-										<span class="grb-tile-ghost">{label}</span>
-									)}
-								</button>
-							);
-						})}
+						{DOLL_ROWS.map((slot) => (
+							<SlotTile key={slot} slot={slot} e={equipped[slot]} equip={equip} />
+						))}
 					</div>
+					<div class="grb-char-sep">quick slots</div>
+					<QuickStrip equipped={equipped} equip={equip} />
 					<p class="dim">
 						click a filled slot to unequip · open the backpack (<kbd>g</kbd>) and click a stack to
 						wear what fits

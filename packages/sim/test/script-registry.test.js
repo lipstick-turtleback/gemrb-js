@@ -494,7 +494,7 @@ test("Enemy flips the hostile stance and drains; AttackOneRound faces the target
 
 	owner.queueActions([ac(105, { object: { fields: [target.globalId] } })], game);
 	owner.update({ world: game });
-	assert.equal(owner.facing, 4, "east is dir 4 of 16 (0 = north, clockwise)");
+	assert.equal(owner.facing, 12, "east is dir 12 of the GemRB ring (S=0, clockwise)");
 	assert.equal(owner.currentTarget, target);
 	assert.equal(owner.inCombat, true);
 	// Actions.cpp:5197 — AttackOneRound opens CurrentActionState at
@@ -530,7 +530,7 @@ test("AttackReevaluate tracks the target until it dies", () => {
 	assert.equal(owner.currentAction?.action.id, 134, "held inside the 30-pass window");
 	target.pos = { x: 0, y: 30 }; // south, still in reach
 	owner.update({ world: game });
-	assert.equal(owner.facing, 8, "reevaluation re-faces as the target moves");
+	assert.equal(owner.facing, 0, "reevaluation re-faces as the target moves (south = 0)");
 
 	// Actions.cpp:5340 — the int0 window expires and the action releases
 	// even while the target lives; the owning script then re-runs and

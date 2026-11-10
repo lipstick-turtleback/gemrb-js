@@ -18,7 +18,8 @@ test("demo tables: slotmatrix + canEquip for real ITMs", { skip }, async () => {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const { nodeCompression } = await import("@grb/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT, parse2da, parseItm } = await import("@grb/core");
-	const { buildSlotMatrix, canEquipType, deriveSlotTypes, SLOT_MASK } = await import("@grb/sim");
+	const { buildSlotMatrix, canEquipType, autoEquip, deriveSlotTypes, ITEM_TWO_HANDED, SLOT_MASK } =
+		await import("@grb/sim");
 
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -35,24 +36,45 @@ test("demo tables: slotmatrix + canEquip for real ITMs", { skip }, async () => {
 		"SLOTTYPE",
 	);
 	const matrix = buildSlotMatrix(itemtype);
-	const { slotTypes, slotExists } = deriveSlotTypes(slottype);
+	const { slotTypes, slotEffect, packSlot, handSlot } = deriveSlotTypes(slottype);
 
-	// BG2 has 39 item types in the demo's ITEMTYPE.2DA; SLOTTYPE covers the
-	// 40-slot CRE layout with the equipment band (slots 0..18ish) existing.
+	// BG2 has 39 item types in the demo's ITEMTYPE.2DA. SLOTTYPE's row-name
+	// domain (Interface.cpp:2740–2743), 2026-11-10 disc dump: the paperdoll
+	// is rows 0–9, quick items 15–17, the backpack band 18–33 ("Personal
+	// Item", mask −1), magic weapon 34, quick weapons 35–38. FLAGS col5 is
+	// NOT an existence gate (helmet row 6 has FLAGS 0 yet exists — bit0 is
+	// FindStealableItem's stealability mask, Inventory.cpp:2108).
 	assert.equal(matrix.length, 39);
-	assert.ok(slotTypes[16] > 0 && slotExists[16]); // rings live at 16/17 in BG2
-	assert.ok(!slotExists[39]); // last CRE slot does not exist
+	assert.equal(slotTypes[1], SLOT_MASK.armor); // Armor, FLAGS 0
+	assert.equal(slotTypes[6], SLOT_MASK.helm); // Helmet, FLAGS 0
+	assert.equal(slotTypes[9], SLOT_MASK.shield | SLOT_MASK.weapon); // off-hand
+	assert.equal(slotTypes[7], SLOT_MASK.ring); // rings live at 7/8
+	assert.equal(slotTypes[35] & SLOT_MASK.weapon, SLOT_MASK.weapon);
+	assert.equal(slotTypes[10], 0); // Bare Hands — mask 0 accepts nothing
+	assert.equal(slotTypes[34], 0); // magic weapon — mask 0, skipped by AUTOEQUIP
+	assert.equal(slotEffect[34], 3); // SLOT_EFFECT_MAGIC
+	assert.ok(packSlot[18] && packSlot[19] && packSlot[33]); // backpack band
+	assert.ok(!packSlot[9] && !packSlot[35] && !packSlot[1]);
+	assert.ok(handSlot[9] && handSlot[35] && handSlot[38]); // WhyCantEquip domain
+	assert.ok(!handSlot[1] && !handSlot[18]);
+	assert.equal(slotTypes[40], undefined); // no row → no slot
 
-	const typeOf = async (resref) => {
-		const itm = parseItm({
-			name: resref,
-			bytes: await scheduler.getBytes(resref, TYPE_BY_EXT.itm),
-		});
-		return itm.itemType;
+	const itmCache = new Map();
+	const load = async (resref) => {
+		let itm = itmCache.get(resref);
+		if (!itm) {
+			itm = parseItm({
+				name: resref,
+				bytes: await scheduler.getBytes(resref, TYPE_BY_EXT.itm),
+			});
+			itmCache.set(resref, itm);
+		}
+		return itm;
 	};
-	const sword = await typeOf("SW1H01");
-	const armor = await typeOf("LEAT01");
-	const potion = await typeOf("POTN54");
+	const typeOf = (resref) => itmCache.get(resref).itemType; // sync view, equip law's contract
+	const sword = (await load("SW1H01")).itemType;
+	const armor = (await load("LEAT01")).itemType;
+	const potion = (await load("POTN54")).itemType;
 
 	// The law itself: each real item type accepts its own equipment slot and
 	// nothing else; the pack accepts all three.
@@ -61,6 +83,33 @@ test("demo tables: slotmatrix + canEquip for real ITMs", { skip }, async () => {
 	assert.ok(canEquipType(matrix, armor, SLOT_MASK.armor));
 	assert.ok(!canEquipType(matrix, potion, SLOT_MASK.weapon));
 	for (const t of [sword, armor, potion]) assert.ok(canEquipType(matrix, t, 0x8000));
+
+	// AUTOEQUIP on the real tables (Inventory.cpp:610–652 walk): the pack
+	// band 18–33 is skipped (this exact trap once "equipped" a sword into
+	// backpack row 18), and the longsword — not two-handed, pin that —
+	// lands in the first weapon-matching row 9, the BG2 off-hand slot,
+	// ahead of the Quick Weapon band 35–38. The potion's ITEMTYPE row has
+	// the Item bit, so the loop parks it in Quick Item row 15 — also
+	// GemRB's own result. The round-77 user symptom ("equipping any items
+	// seems to not work at all") was the FLAGS gate rejecting
+	// armor/belt/boots/cloak/helmet/shield rows.
+	const ctx = {
+		slotTypes,
+		slotEffect,
+		packSlot,
+		handSlot,
+		matrix,
+		itemTypeOf: typeOf,
+		itemFlagsOf: (r) => itmCache.get(r)?.flags ?? 0,
+	};
+	assert.equal((itmCache.get("SW1H01").flags & ITEM_TWO_HANDED) >>> 0, 0);
+	const bag = { items: [{ resref: "SW1H01", location: -1 }] };
+	assert.equal(autoEquip({ inv: bag, index: 0, ...ctx }).slot, 9);
+	const arm = { items: [{ resref: "LEAT01", location: -1 }] };
+	assert.equal(autoEquip({ inv: arm, index: 0, ...ctx }).slot, 1);
+	const pot = { items: [{ resref: "POTN54", location: -1 }] };
+	assert.ok(matrix[potion] & SLOT_MASK.item);
+	assert.equal(autoEquip({ inv: pot, index: 0, ...ctx }).slot, 15);
 });
 
 test("vampreg's equipping block regenerates a real actor from disc bytes", { skip }, async () => {

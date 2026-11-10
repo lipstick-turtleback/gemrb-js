@@ -618,9 +618,10 @@ export function openContainer(container, { actor, feedback, strings }) {
 // ── pickpocket ───────────────────────────────────────────────────────────
 
 /**
- * SLOTTYPE.2DA → per-slot facts (Inventory.cpp:1080–1110 loader): rows are
- * addressed by ROW NAME (atoi), not file index; `slotFlags` (col 5) says
- * whether the slot exists for the game, `slotEffect` (col 4 = EFFECT; BG2
+ * SLOTTYPE.2DA → per-slot facts (loader: Interface.cpp:2737–2780): rows are
+ * addressed by ROW NAME (atoi), not file index; col 5 FLAGS is **stealability
+ * only** (`Inventory.cpp:2108` is its only consumer) — it does NOT gate slot
+ * existence (round 77 correction); `slotEffect` (col 4 = EFFECT; BG2
  * header SLOTTYPE,ID,RESREF,TOOLTIP,EFFECT,FLAGS,SAVEORDER — verified on the
  * demo disc) names fist / shield-left / melee rows. GemRB derives
  * SLOT_FIST/SLOT_LEFT/SLOT_MELEE from these effect rows (last MELEE row wins

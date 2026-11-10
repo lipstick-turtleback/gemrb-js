@@ -139,7 +139,7 @@ test("FaceObject turns to the object and releases", () => {
 		}),
 		"done",
 	);
-	assert.equal(a.facing, 4); // east on the 16-orientation ring
+	assert.equal(a.facing, 12); // east on the GemRB ring (Orientation.h: S=0 … E=12)
 	assert.equal(a.waitCounter, 1);
 });
 

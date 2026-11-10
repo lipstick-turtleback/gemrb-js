@@ -2655,3 +2655,89 @@ Tests: `script-real-timers.test.js` +8 (clock divergence under a frozen
 dialog, all three comparisons incl. the value-0 and equality edges,
 loader hold-and-release + miss caching, disc binding of 268/60/208 and
 0x40B5–7 → 181/182/183); `script-registry.test.js` re-pinned + 1.
+
+## 2026-11-10 — round 77: the engine turns around and puts its armor on — orient_t runs clockwise through the west, and SLOTTYPE rows are the slots
+
+Two user-reported gameplay bugs, both **law** bugs, both fixed at the law
+level.
+
+**"Enemies are always rotated 180 degrees wrong direction."** GemRB's
+`orient_t` (`Orientation.h:16–45`) is **S = 0, W = 4, N = 8, E = 12**, with
+the intermediate sectors proceeding **clockwise through the west half** (SSW
+1 … WSW 3 … NNW 7 … ENE 11 … SSE 15); `clampOrientation` is `i & 15`,
+`ReflectOrientation` is `orient ^ 8`, and `GetOrient` (`Orientation.h:99–109`)
+is the canonical atan2→enum converter. Our sim's formula was
+`round(atan2(dx, −dy) / 22.5) % 16` — exactly the true value `^ 8`, so every
+actor faced 180° opposite its motion ("fighting with the back of the enemy",
+verbatim). New `sim/orientation.js` ports the enum + `getOrient` verbatim and
+becomes the **single facing home**: movement sets facing per committed step
+(`Movable.cpp:540`; deviation: slow-turn `NewOrientation` unmodelled — we
+snap), script `Attack`/`FaceObject` and spell facing go through it, ARE/CRE/BCS
+orientation values **pass through raw** (they already store the enum — do not
+"convert" ARE seeds), and the renderer indexes BAM sectors by the enum
+directly (`CharAnimations.cpp:1281`). Non-actor `atan2` users (pathfinder
+bearing, goal/projectile aim angles) are bearing math and stay unconverted.
+Law: `specs/actor-animations.md` §Orientation.
+
+**"Equipping any items seems to not work at all"** was three stacked bugs in
+the original equip port (slot matrix from 2026-11-08, decisions.md below). (1) **SLOTTYPE row domain**: `InitSlotTypes` uses the
+**row NAME as the slot index** (`Interface.cpp:2740–2743`), and col5 FLAGS
+bit0 is **stealability only** — its sole GemRB consumer is `FindStealableItem`
+(`Inventory.cpp:2108`) — but our port had a `slotExists` gate on that bit,
+which rejected every BG2 row with flags 0: armor, belt, boots, cloak, helmet
+and shield — precisely the slots a player tries first. A slot exists iff its
+**row** exists. (2) **AUTOEQUIP band walk** (`Inventory.cpp:610–652`): our
+version lacked the two skips — MAGIC-effect rows (`:636`) and inventory-band
+rows — and BG2's rows 18–33 "Personal Item" carry **mask −1 (all bits)**, so
+autoequip dropped items into the backpack band. `deriveSlotTypes` now exposes
+`packSlot`/`handSlot` sets and `autoEquip` implements the walk with a
+**WhyCantEquip subset** (`:2017–2062`: two-handed refuses LEFT;
+`CanUseShieldSlot` `:2002–2015` blocks an occupied off-hand and an off-hand
+holding a two-handed item), the two-handed/not-offhand flags read from the
+**ITM header dword** (`IE_ITEM_TWO_HANDED` `Item.h:30`,
+`IE_ITEM_NOT_OFFHAND` `Item.h:45`) instead of the save-game `CREItem` dwords
+we do not model (deviation). Faithful consequences, disc-pinned: `SW1H01`
+autoequips **slot 9** (the off-hand row wins the file-order walk before the
+35–38 quick-weapon band) and `POTN54` lands **row 15** — BG2's POTIONS
+ITEMTYPE row carries the Item bit, so Quick Item is GemRB's own result. The
+unported WhyCantEquip limbs (`IsSlotBlocked`, ranged flag,
+`MagicSlotEquipped`) stay documented deviations. (3) The web's slot labels
+were made-up 1–16; `slots.js` now mirrors the demo rows and TLK col3 labels
+(row 9 reads "Shield") override them at boot. Debugging also dug the
+**sync contract**: equip's `itemTypeOf`/`itemFlagsOf` run synchronously — an
+async resolver silently poisons every check to −1 (fixed in test + host).
+Law: `specs/inventory.md` §"The equipment slot domain". `thieving.js`'s
+SLOTTYPE docblock cite corrected (`Inventory.cpp:1080–1110` was never the
+loader — it is `Interface.cpp:2737–2780`).
+
+**Host projection fix that hid the equip win:** `pushTrade` fed _all_
+`inv.items` into the backpack grid, so equipped swords kept reappearing in
+the grid (and the probe re-equipped the same sword on every click). The grid
+shows **pack entries only** — worn ⇔ `location` is a number ≥ 0, filter
+`(it.location ?? -1) < 0` (chargen omits `location`; undefined ≡ pack, same
+domain as `equippedBySlot`) — and stacks carry the raw `inv.items` index
+(`idx`) because grid position ≠ inv index after filtering. Container-pane
+stacks keep pane-local indices.
+
+**UI batch (user directives):** Vitals/APR showed a hardcoded 2/2 — now the
+STAT.APR doubled-encoding read (`CREImporter.cpp:1302–1305`), and the
+display rule recorded: `attacksPerRound()` mutates `attacker.secondRound`,
+**never** call it for display. Journal's "Personal" filter was a copy-paste
+`!== UNSOLVED && !== UNSOLVED`. Log-window emoji filter chips moved into the
+window header (colored = on, muted = off; `stopPropagation` keeps them out
+of the drag zone) with pinned autoscroll (32 px bottom threshold). Gold now
+shows in the title bar **and** as the grid's first inert coin tile — gold is
+engine state (`Inventory::gold` analogue), not a CREItem, so the tile is
+presentation only. Quick slots (rows 15–17/35–38) render as a strip under the
+paperdoll — deviation: BG2 drew them on the main toolbar, the web has none.
+
+Tests: `orientation.test.js` +7 (enum table, clamp wrap, getOrient octants,
+the `^ 8` mirror regression, enum passthrough); `equip.test.js` rewritten to
+the row domain (synthetic GEMS keep the band-filter test honest — potions
+land row 15 on the real tables); `equip-real-disc.test.js` +3 (demo row
+truth, SW1H01→9 / LEAT01→1 / POTN54→15, sync-`typeOf` contract);
+`actions-round57.test.js` + `script-registry.test.js` facing assertions
+re-pinned to enum values. Browser-probe end-to-end: armor→Armor, sword→row 9
+("Shield"), potion→Quick Item 15, unequip returns the entry to the pack, and
+the equipped sword never reappears in the grid; e2e grew the gold-header
+assertion (`/💰\s*\d+/`) — still 28/28, no equip assertions existed.

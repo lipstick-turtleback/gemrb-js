@@ -63,6 +63,7 @@ export function WindowPanel({
 	hint = null,
 	centerSeq = 0,
 	sideLabel = null,
+	headerExtra = null,
 }) {
 	const [geom, setGeom] = useState(() => clamp(loadGeom(id, defaultGeom)));
 	const [z, setZ] = useState(() => ++Z.top);
@@ -172,6 +173,7 @@ export function WindowPanel({
 		>
 			<div class="grb-title" onPointerDown={begin("move")}>
 				<span class="grb-title-text">{title}</span>
+				{headerExtra ? <span class="grb-head-extra">{headerExtra}</span> : null}
 				{sideLabel ? (
 					<span class={`grb-side grb-side-${sideLabel.toLowerCase()}`}>{sideLabel}</span>
 				) : null}

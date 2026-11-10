@@ -47,7 +47,6 @@ import {
 	createRng,
 	DS_NONAME,
 	defaultActionFor,
-	deriveSlotLayout,
 	deriveSlotTypes,
 	detectTrap,
 	equippedBySlot,
@@ -103,7 +102,7 @@ import {
 	stancePlaysOnce,
 } from "./sprites.js";
 import { mountUI } from "./ui/overlays.jsx";
-import { slotLabel } from "./ui/slots.js";
+import { setSlotLabel, slotLabel } from "./ui/slots.js";
 import {
 	bindDialogHandlers,
 	bindEquipHandlers,
@@ -808,9 +807,8 @@ async function startSim(enterVia) {
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
 	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
-	// the character windows open by default (vitals) / on `e` (paperdoll),
-	// so the snapshot must exist right after boot, not only on first toggle
-	pushChar();
+	// NOTE: the character-window snapshot push happens once `sim` exists
+	// (bindTradeUi site below); pushChar reads sim.pc, so it must not run here.
 	// Off-screen scripts: the real mechanism is Map::SetPriority
 	// (Map.cpp:2395–2430) + Actor::HibernateIfAble (Actor.cpp:8360–8387) —
 	// an idle actor hibernates to Priority::Display and runs NO scripts
@@ -833,14 +831,23 @@ async function startSim(enterVia) {
 	// Equipment law context (packages/sim/src/equip.js): the ITEMTYPE.2DA
 	// slotmatrix × SLOTTYPE per-slot facts. ITEMTYPE is vendored, so the
 	// matrix must exist for the equip path to be offered at all; SLOTTYPE
-	// rides the demo disc. slotEffect (col 4) lets AUTOEQUIP skip the
-	// wand/scroll magic slots (Interface.h:222) — same loader as the
-	// thieving slot layout.
+	// rides the demo disc. deriveSlotTypes reads the row-name domain
+	// (Interface.cpp:2740–2743): col 0 masks, col 4 EFFECT bands (MAGIC skip
+	// at Inventory.cpp:636, the backpack band at :638–640, the hand slots of
+	// the WhyCantEquip gate at :2017–2062). Col 5 FLAGS is NOT a slot gate —
+	// bit 0 is stealability only (FindStealableItem, Inventory.cpp:2108);
+	// the round-77 "equipping any items doesn't work" bug was exactly a
+	// FLAGS-bit0 existence gate rejecting armor/belt/boots/cloak/helmet.
 	const equipCtx = slottype
 		? (() => {
-				const { slotTypes, slotExists } = deriveSlotTypes(slottype);
-				const { slotEffect } = deriveSlotLayout(slottype);
+				const { slotTypes, slotEffect, packSlot, handSlot } = deriveSlotTypes(slottype);
 				const matrix = itemtype ? buildSlotMatrix(itemtype) : [];
+				// Real slot tooltips over the slots.js fallbacks (col 3 =
+				// tooltip strref; tlkStr is the async dialog.tlk cache seam).
+				for (const [row, cols] of slottype.rows) {
+					const strref = Number(cols[3]);
+					if (strref > 0) void tlkStr(strref).then((s) => setSlotLabel(Number(row), s));
+				}
 				/** resref → parsed ITM facts, resolved once per resref: the
 				 * header 0x1c itemType plus the equipping feature block
 				 * (ITMImporter.cpp:185–188/245–252, core itm.js).
@@ -850,12 +857,18 @@ async function startSim(enterVia) {
 				const itemFor = (resref) => {
 					let entry = itmCache.get(resref);
 					if (!entry) {
-						entry = { itemType: -1, equippingEffects: [], weapon: null, ready: null };
+						entry = { itemType: -1, flags: 0, equippingEffects: [], weapon: null, ready: null };
 						entry.ready = game.scheduler
 							.getBytes(resref, TYPE_BY_EXT.itm)
 							.then((bytes) => {
 								const itm = parseItm({ name: resref, bytes });
 								entry.itemType = itm.itemType;
+								// ITM header flags dword (core itm.js): the two-
+								// handed / not-for-off-hand bits the WhyCantEquip
+								// hand gate reads (Item.h:30/45 via our ctx;
+								// deviation note in equip.js — upstream's auto
+								// loop sees CREItem.Flags, Inventory.h:89/101).
+								entry.flags = itm.flags ?? 0;
 								entry.equippingEffects = itm.equippingEffects ?? [];
 								// The melee extended header the combat rolls with
 								// (Item::GetWeaponHeaderNumber, Item.cpp:119–138).
@@ -870,10 +883,12 @@ async function startSim(enterVia) {
 				return {
 					inv: pc.inv,
 					slotTypes,
-					slotExists,
 					slotEffect,
+					packSlot,
+					handSlot,
 					matrix,
 					itemTypeOf,
+					itemFlagsOf: (resref) => itemFor(resref).flags,
 					itemFor, // equipping-block source for the equip handler
 				};
 			})()
@@ -887,8 +902,9 @@ async function startSim(enterVia) {
 		// bash bonuses, XPBONUS shares, STRINGS.2DA HC→game-strref resolver,
 		// SLOTTYPE equip layout (steal-slot search).
 		thieving: prepareThievingTables({ strmod, strmodex, xpbonus, strings: strings2da, slottype }),
-		// Equip law context (equip.js) — {inv, slotTypes, slotExists,
-		// slotEffect, matrix, itemTypeOf} or null when SLOTTYPE is missing.
+		// Equip law context (equip.js) — {inv, slotTypes, slotEffect,
+		// packSlot, handSlot, matrix, itemTypeOf, itemFlagsOf} or null when
+		// SLOTTYPE is missing.
 		equip: equipCtx,
 		// PC endurance clock (host deviation, decisions.md 2026-11-08): GemRB
 		// heals through spells/rest only; our walk-sim has no rest screen, so
@@ -924,6 +940,10 @@ async function startSim(enterVia) {
 		},
 	});
 	bindTradeUi(); // equip + trade handlers bound after sim exists (idempotent per area)
+	// The character windows open by default (vitals) / on `e` (paperdoll), so
+	// the snapshot must exist right after boot, not only on first toggle —
+	// this is the first site where sim.pc is actually readable.
+	pushChar();
 	// Engine-path thieving context: pickLockMount/disarmMount (script-actions.js)
 	// read world.thieving, and the world passed to queueActions is this game —
 	// without this the compiled PickLock/RemoveTraps actions run on the round-69
@@ -2028,27 +2048,42 @@ async function pushTrade() {
 	// anywhere (CanEquipMask law, Interface.cpp:2972); the -1 cache miss in
 	// itemTypeOf reads as "not yet equippable", the async fill fixes it.
 	const ctx = sim.equip;
+	/** ITM parses still in flight this pass; one re-push once they land so the
+	 * equipable badge (and first-click equip) see real itemTypes. */
+	const pending = [];
 	const stacks = await Promise.all(
-		inv.items.map(async (it) => {
-			const meta = await icons.itemMeta(it.resref);
-			let equipable = false;
-			if (ctx?.matrix) {
-				const t = ctx.itemTypeOf(it.resref);
-				if (t === -1) {
-					// cold cache: re-push once the ITM header resolves
-					ctx.itemTypeOf(it.resref); // kicks the fetch (fills cache)
-				} else {
-					equipable = canEquipType(ctx.matrix, t, SLOT_ANY);
+		inv.items
+			// Backpack grid shows pack entries only (location < 0): BG2's
+			// inventory screen splits carried items from worn slots — an
+			// equipped entry lives in the paperdoll store below, never back
+			// in the grid (its reappearance here let the probe re-equip the
+			// same sword on every badge click, 2026-11-10). `idx` keeps the
+			// raw inv.items index for the put/equip verbs (the UI position
+			// renumbers now that worn entries are hidden).
+			.map((it, i) => ({ it, i }))
+			// (location is optional in the entry model; chargen omits it)
+			.filter(({ it }) => (it.location ?? -1) < 0)
+			.map(async ({ it, i }) => {
+				const meta = await icons.itemMeta(it.resref);
+				let equipable = false;
+				if (ctx?.matrix) {
+					const t = ctx.itemTypeOf(it.resref);
+					if (t === -1) {
+						// cold cache: re-push once the ITM header resolves
+						pending.push(ctx.itemFor(it.resref).ready); // fills cache
+					} else {
+						equipable = canEquipType(ctx.matrix, t, SLOT_ANY);
+					}
 				}
-			}
-			return {
-				resref: it.resref,
-				count: stackCount(it),
-				name: meta.name,
-				url: await icons.iconUrl(meta.icon),
-				equipable,
-			};
-		}),
+				return {
+					idx: i,
+					resref: it.resref,
+					count: stackCount(it),
+					name: meta.name,
+					url: await icons.iconUrl(meta.icon),
+					equipable,
+				};
+			}),
 	);
 	// Equipped strip / char-sheet tiles: paperdoll slots that hold an entry.
 	const eq = ctx ? equippedBySlot(inv) : {};
@@ -2072,6 +2107,9 @@ async function pushTrade() {
 		gold: inv.gold,
 		container: c ? { name: c.name || "container", stacks: await tradeStacks(c.items) } : null,
 	});
+	if (pending.length) {
+		void Promise.all(pending).then(() => pushTrade()); // one badge refresh pass
+	}
 }
 
 /** Push the character sheet snapshot from live PC state (rule 5: read-only). */
@@ -2095,10 +2133,11 @@ function pushChar() {
 			// ArmorClass::RefreshTotal, CombatInfo.cpp:88–94).
 			ac: pc.stats ? pc.stats.getSignedStat(STAT.AC) : pc.ac,
 			thac0: pc.thac0,
-			// Doubled encoding (CREImporter.cpp:1302–1305): APR = stored/2,
-			// same law the creature sheet shows via aprDisplay — a fresh PC
-			// is 2/2 = one swing per round.
-			attacks: `${pc.numAttacks ?? 2}/2`,
+			// Doubled encoding (CREImporter.cpp:1302–1305): APR = stored/2.
+			// Read the Modified stat first so haste/equipment APR effects
+			// show up live (applyHasteApr writes past the clamp); the field
+			// is the boot fallback for actors with no seeded slot.
+			attacks: `${pc.stats?.getSignedStat(STAT.APR) || pc.numAttacks || 0}/2`,
 			gold: pc.inv?.gold ?? 0,
 			stats: {
 				strength: pc.strength,
@@ -2163,7 +2202,8 @@ function bindTradeUi() {
 		if (!ctx || !owner) return;
 		const at = (slotIdx) => ctx.inv.items.find((e) => e.location === slotIdx);
 		const slot = ctx.slotTypes.findIndex(
-			(mask, i) => ctx.slotExists[i] && (mask & SLOT_MASK.weapon) !== 0 && at(i),
+			// row exists (mask defined, row-name domain) and takes weapons
+			(mask, i) => mask !== undefined && (mask & SLOT_MASK.weapon) !== 0 && at(i),
 		);
 		const carried = slot >= 0 ? at(slot) : null;
 		const entry = carried ? ctx.itemFor(carried.resref) : null;
@@ -2182,11 +2222,21 @@ function bindTradeUi() {
 			: null;
 	};
 	bindEquipHandlers({
-		equip: (index) => {
+		equip: async (index) => {
 			const ctx = sim?.equip;
 			if (!ctx) return status("equipment tables unavailable");
 			const target = ctx.inv.items[index]; // capture before the move
 			if (!target) return;
+			// The ITM facts must resolve before the slot law runs: equip.js
+			// reads itemType synchronously (equipEntry, Inventory.cpp:586's
+			// CanEquipMask on the loaded item), the parse here is async.
+			// GemRB's AddSlotItem never runs on a half-loaded item; our seam
+			// is awaiting entry.ready before dispatch. Without this the FIRST
+			// click on any not-yet-cached item saw itemType -1 → "cannot be
+			// equipped" (the equip-never-works report).
+			const entry = ctx.itemFor(target.resref);
+			await entry.ready;
+			if (ctx.inv.items[index] !== target) return; // stale click
 			const r = autoEquip({ ...ctx, index });
 			if (!r.ok) {
 				void icons.itemMeta(target.resref).then((m) => status(`${m.name} cannot be equipped`));
@@ -2207,8 +2257,6 @@ function bindTradeUi() {
 				// the outgoing item's slot effects (RemoveSlotEffects, :205–214)
 				// before adding the incoming one's.
 				const owner = sim.pc;
-				const entry = ctx.itemFor(target.resref);
-				await entry.ready; // cache kick happened in autoEquip's itemTypeOf
 				const acBefore = owner.stats?.getSignedStat(STAT.AC);
 				removeEquipEffects({ owner, slot: r.slot });
 				if (entry.equippingEffects.length) {

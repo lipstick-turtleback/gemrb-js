@@ -123,6 +123,12 @@
 				gap: 8px; padding: 5px 8px; background: var(--glass-fill);
 				border-bottom: var(--hair); font-weight: 600; color: var(--accent);
 				cursor: move; user-select: none; touch-action: none; }
+			#ui .grb-title-text { flex: 1; min-width: 0; overflow: hidden;
+				text-overflow: ellipsis; white-space: nowrap; }
+			/* Optional controls docked in a window's title bar (log filters,
+			   gold readout): compact, non-moving, click-safe. */
+			#ui .grb-head-extra { display: flex; align-items: center; gap: 3px;
+				flex: none; font-weight: 400; }
 			#ui .grb-body { flex: 1; overflow-y: auto; padding: 8px 10px; }
 			#ui .grb-close { border: none; background: none; color: var(--dim); cursor: pointer;
 				padding: 0 4px; font: inherit; }
@@ -152,9 +158,11 @@
 			.grb-msg-engine { color: #8fbf9f; }
 			.grb-msg-engine b.grb-msg-name { color: #5f9f7f; }
 			.grb-logscroll { flex: 1; min-height: 0; overflow-y: auto; }
-			.grb-msg-filters { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; }
-			.grb-chip { border-radius: 999px; padding: 1px 8px; font-size: 11px; }
-			.grb-chip-off { opacity: 0.4; text-decoration: line-through; }
+			.grb-chip { border-radius: 999px; padding: 1px 4px; font-size: 13px;
+				line-height: 1.2; border: 1px solid transparent; cursor: pointer;
+				background: none; }
+			/* filter off = greyed: the emoji loses its colour and dims */
+			.grb-chip-off { filter: grayscale(1); opacity: 0.45; }
 			/* Window side badges (trade clarity: which pane is whose). */
 			.grb-side { border-radius: 999px; padding: 0 8px; font-size: 11px;
 				font-weight: 400; color: var(--dim); border: var(--hair); }
@@ -183,6 +191,11 @@
 			.grb-char-slots { display: flex; flex-wrap: wrap; gap: 4px; }
 			.grb-char-slot { width: 40px; height: 40px; opacity: 0.75; }
 			.grb-char-slot.grb-tile-worn { opacity: 1; }
+			/* Quick Item + Quick Weapon bands (SLOTTYPE rows 15–17/35–38). */
+			.grb-char-sep { margin: 6px 0 2px; color: var(--accent); font-size: 11px;
+				text-transform: uppercase; letter-spacing: 0.5px; }
+			.grb-char-quick { display: flex; flex-wrap: wrap; gap: 3px; }
+			.grb-char-quick .grb-char-slot { width: 32px; height: 32px; }
 			/* Journal window body (entries come from Game.journal via the store). */
 			.grb-journal h3 { margin: 6px 0 2px; color: var(--accent); font-size: 13px; }
 			.grb-journal p { margin: 2px 0; }
@@ -228,7 +241,11 @@
 			.grb-tile-ghost { color: var(--dim); font-size: 10px; }
 			.grb-tile-count { position: absolute; right: 2px; bottom: 0; font-size: 11px;
 				color: var(--text); text-shadow: 0 1px 2px #000, 0 0 4px #000; }
-			.grb-gold { margin: 8px 0 0; color: var(--accent); font-size: 13px; }
+			/* gold readout in the backpack's title bar + the inert coin tile */
+			.grb-gold-head { color: var(--accent); font-size: 12px; font-weight: 400; }
+			.grb-coin { cursor: default; border-style: dashed; }
+			.grb-coin:hover { border-color: inherit; background: inherit; }
+			.grb-coin-glyph { font-size: 18px; }
 			#empty { position: absolute; inset: 0; display: grid; place-items: center;
 				color: var(--dim); text-align: center; }
 			#empty .big { font-size: 18px; margin-bottom: 6px; color: var(--text); }

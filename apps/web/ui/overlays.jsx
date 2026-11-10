@@ -11,7 +11,7 @@
 
 import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
 import { EquipWindow, VitalsWindow } from "./stats.jsx";
 import { dialog, getDialogActions, inspect, journal, messages, popups, status } from "./store.js";
@@ -57,31 +57,43 @@ function MessageWindow() {
 	const msgs = useStore(messages);
 	const [off, setOff] = useState({});
 	const filtered = msgs.filter((m) => off[m.cat] !== false);
-	// autoscroll: the newest line is the point of a log
+	// autoscroll: the newest line is the point of a log — follow it, but
+	// release the view when the reader scrolls up (pinned = near bottom).
+	const pinned = useRef(true);
 	useEffect(() => {
 		const el = logScroll.el;
-		if (el) el.scrollTop = el.scrollHeight;
+		if (!el) return;
+		const onScroll = () => (pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 32);
+		el.addEventListener("scroll", onScroll, { passive: true });
+		return () => el.removeEventListener("scroll", onScroll);
+	}, []);
+	useLayoutEffect(() => {
+		const el = logScroll.el;
+		if (el && pinned.current) {
+			el.scrollTop = el.scrollHeight;
+			pinned.current = true;
+		}
 	}, [filtered.length]);
 	return (
 		<WindowPanel
 			id="messages"
-			title="Game Log — world events"
+			title="Game Log"
 			class="grb-console"
 			defaultGeom={{ x: 16, y: 200, w: 380, h: 240 }}
+			headerExtra={Object.keys(CATS).map((c) => (
+				<button
+					type="button"
+					key={c}
+					class={`grb-chip${off[c] === false ? " grb-chip-off" : ""}`}
+					title={`${CATS[c].label} — ${off[c] === false ? "off" : "on"}`}
+					aria-pressed={off[c] !== false}
+					onPointerDown={(e) => e.stopPropagation()} // header = drag zone; chips stay clicks
+					onClick={() => setOff({ ...off, [c]: off[c] === false })}
+				>
+					{CATS[c].emoji}
+				</button>
+			))}
 		>
-			<section class="grb-msg-filters" aria-label="log filters">
-				{Object.keys(CATS).map((c) => (
-					<button
-						type="button"
-						key={c}
-						class={`grb-chip${off[c] === false ? " grb-chip-off" : ""}`}
-						aria-pressed={off[c] !== false}
-						onClick={() => setOff({ ...off, [c]: off[c] === false })}
-					>
-						{CATS[c].emoji} {CATS[c].label}
-					</button>
-				))}
-			</section>
 			<div class="grb-logscroll" ref={(el) => (logScroll.el = el)}>
 				{filtered.map((m) => (
 					<p key={m.key} class={`grb-msg grb-msg-${m.cat}`}>
@@ -104,7 +116,10 @@ function JournalWindow() {
 		["completed quests", (e) => e.section === JOURNAL_SECTION_SOLVED],
 		[
 			"personal",
-			(e) => e.section !== JOURNAL_SECTION_UNSOLVED && e.section !== JOURNAL_SECTION_UNSOLVED,
+			// everything that is neither a live nor a done quest (chronicle
+			// MAIN + user notes). The second term used to repeat UNSOLVED —
+			// solved entries leaked into "personal" (audit round 77).
+			(e) => e.section !== JOURNAL_SECTION_UNSOLVED && e.section !== JOURNAL_SECTION_SOLVED,
 		],
 	];
 	return (

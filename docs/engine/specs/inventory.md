@@ -98,9 +98,72 @@ Deviations (all deliberate, all in the code comments too):
   and no encumbrance (`CalculateWeight`, `Inventory.cpp:137–170`) — the
   model is an unbounded list; the windows are a grid, not the BG2 paperdoll
   template.
-- No equipment slots, no drop-to-ground, no store (buy/sell) UI.
+- No drop-to-ground or store (buy/sell) UI; equipment slots live in
+  `equip.js` and are covered by the next section.
 - `GroundContainer` is not a Scriptable, so closing the chest does not
   dispatch `CloseContainer` (`Actions.cpp`) to the container script — the
   close is view-only (same documented deviation as the open triggers).
 - `pc.inv` lives on the synthetic PC the host builds at sim boot; the sim
   model never references the DOM.
+
+## The equipment slot domain — SLOTTYPE rows **are** the slots (round 77)
+
+`packages/sim/src/equip.js` + `apps/web/ui/slots.js`. The law, dug in two
+passes (the slot matrix landed with the first equip port, decisions.md
+2026-11-08; round 77 fixed the row domain and killed "equipping any items
+seems to not work at all"):
+
+- **Row NAME = slot index.** `InitSlotTypes` does `i = strtounsigned(rowname);
+  slotTypes[row].slot = i` (`Interface.cpp:2740–2743`) — the 2DA row name, not
+  its file position, addresses `slotTypes[]`. BG2 demo truth (dump-pinned in
+  `equip-real-disc.test.js`): 0 amulet (mask 32), 1 armor (2), 2 belt (64),
+  3 boots (128), 4 cloak (1024), 5 gauntlets (8), 6 helmet (1), 7/8 rings
+  (16), 9 off-hand (260 = shield|weapon, **effect 6 LEFT**), 10 fist (mask 0,
+  effect 2), 11–14 quiver (512, effect 5), 15–17 quick item (2048), **18–33
+  personal item (mask −1 = all bits — the backpack band)**, 34 magic (mask 0,
+  effect 3), 35–38 quick weapon (256, effect 4 → the melee band).
+- **col5 FLAGS bit0 is stealability, not existence.** Its only GemRB consumer
+  is `FindStealableItem`'s mask (`Inventory.cpp:2108`). Our first port read
+  it as a slot-existence gate and refused every BG2 row with flags 0 — armor,
+  belt, boots, cloak, helmet, shield, i.e. exactly the slots the user tried
+  to use. A slot exists iff its **row** exists.
+- **col4 EFFECT drives band dispatch** (`Interface.cpp:2761–2780`,
+  `SLOT_EFFECT_*` in `Interface.h:220–227`: NONE 0, ITEM 1, FIST 2, MAGIC 3,
+  MELEE 4, MISSILE 5, LEFT 6). `deriveSlotTypes(slottype)` returns
+  `{slotTypes, slotEffect, packSlot, handSlot}`.
+- **AUTOEQUIP walk** (`Inventory.cpp:610–652`): scans slot types in file
+  order, skips MAGIC-effect rows (:636) **and inventory-band rows** — the
+  mask −1 trap: BG2 rows 18–33 match every item, so without the skip an
+  auto-equip lands in the backpack (`packSlot`, `handSlot` exclusions);
+  then WhyCantEquip, then first mask match wins. Faithful walk consequences,
+  disc-pinned: a 1H sword autoequips **slot 9** (off-hand) before the 35–38
+  quick-weapon band; `POTN54` lands **row 15** because BG2's POTIONS ITEMTYPE
+  row carries the Item bit — GemRB's own result, not our invention.
+- **WhyCantEquip subset** (`Inventory.cpp:2017–2062`): two-handed items
+  refuse the LEFT slot; `CanUseShieldSlot` (`:2002–2015`) blocks an occupied
+  off-hand and an off-hand holding a two-handed item. The two-handed /
+  not-offhand flags come from the **ITM header dword** (`IE_ITEM_TWO_HANDED`
+  `Item.h:30`, `IE_ITEM_NOT_OFFHAND` `Item.h:45`, exposed as `itm.flags` by
+  `packages/core/src/formats/itm.js`) — deviation: upstream reads them from
+  the saved-game `CREItem` dwords we do not model.
+- **Sync contract:** the equip ctx's `itemTypeOf`/`itemFlagsOf` are called
+  **synchronously**; consumers must pass sync closures backed by
+  pre-resolved caches — async resolvers poison the checks to −1 for
+  everything (caught while debugging the disc test).
+
+Unported WhyCantEquip limbs (documented deviations, `equip.js` header):
+`IsSlotBlocked`/ranged-weapon flag/`MagicSlotEquipped`, UMD and
+proficiency/race gating.
+
+**Backpack grid law (host projection):** the inventory window shows pack
+entries only — an entry is worn iff `location` is a number ≥ 0, and the grid
+filters `(it.location ?? -1) < 0` (chargen entries omit `location`;
+undefined ≡ pack, same domain as `equippedBySlot`). Worn entries live on the
+paperdoll/quick-strip store (`equippedBySlot`); letting them back into the
+grid re-shows equipped items (round 77 bug). Grid positions are not indices
+after filtering — stacks carry the raw `inv.items` index (`idx`), and the
+verbs use it. Slot **labels**: BG2's row 9 reads "Shield", rows 15–17
+"Quick Item" etc. from the TLK (col3/TOOLTIP); the web fallbacks in
+`slots.js` are overridden asynchronously at boot. Quick slots 15–17/35–38
+render under the paperdoll in ours; BG2 drew them on the main toolbar
+(web-native deviation).

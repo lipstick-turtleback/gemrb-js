@@ -39,6 +39,7 @@ import { displayStringCore } from "./display.js";
 import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
+import { getOrient } from "./orientation.js";
 import { isRealResRef } from "./script-loader.js";
 import {
 	applySpellEffects,
@@ -483,13 +484,14 @@ export function registerCoreActions(registry) {
 		moveToObjectCore({ ...ctx, flags: IF_NOINT }),
 	);
 	// GemRB turns to face the target before attacking (Actor::Attack does
-	// Stop + SetOrientation). 16 compass dirs, 0 = north, clockwise
-	// (GetHeadingFromVector maps the same way).
+	// Stop + SetOrientation). 16 compass dirs on the GemRB enum: 0 = south,
+	// clockwise through the west half (Orientation.h:16–45; the law is
+	// GetOrient, Orientation.h:99–109 — orientation.js).
 	function faceTarget(owner, target) {
 		const dx = target.x - owner.x;
 		const dy = target.y - owner.y;
 		if (dx || dy) {
-			owner.facing = ((Math.round((Math.atan2(dx, -dy) * 180) / Math.PI / 22.5) % 16) + 16) % 16;
+			owner.facing = getOrient(owner.x, owner.y, target.x, target.y);
 		}
 	}
 	// Combat resolution runs through beginAttack: the action queues stand

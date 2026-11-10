@@ -64,6 +64,7 @@ import { describeActor } from "./debug-label.js";
 import { DAMAGE_TYPE, ensureDmgInfo } from "./dmginfo.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
 import { dbgEnabled } from "./log.js";
+import { getOrient } from "./orientation.js";
 import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
 import { triggerIdByName } from "./script-actions.js";
@@ -1772,12 +1773,13 @@ export function distancePx(p, b) {
 }
 
 /** Scriptable::SetOrientation to face a point (GSUtils.cpp:2340). Same
- * 16-direction quantization as the atan2 pseudo-angle in Geometry.cpp. */
+ * 16-direction quantization as GetOrient (Orientation.h:99–109, see
+ * orientation.js — GemRB enum: 0 = south, clockwise). */
 export function faceToward(owner, point) {
 	const dx = point.x - owner.x;
 	const dy = point.y - owner.y;
 	if (dx || dy) {
-		owner.facing = ((Math.round((Math.atan2(dx, -dy) * 180) / Math.PI / 22.5) % 16) + 16) % 16;
+		owner.facing = getOrient(owner.x, owner.y, point.x, point.y);
 	}
 }
 

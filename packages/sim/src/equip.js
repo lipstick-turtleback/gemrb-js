@@ -6,17 +6,47 @@
 //     which slot masks accept that type (InitItemTypes, Interface.cpp:2676–
 //     2700: per nonzero column j, value |= 1<<j; slotmatrix[row] = value |
 //     SLOT_INVENTORY).
-//   • SLOTTYPE.2DA  (game disc): row per slot index — col0 the slot's own
-//     SLOT_* mask (what may sit there), EFFECT/FLAGS per deriveSlotLayout
-//     (thieving.js, Inventory.cpp:1080–1110 loader).
+//   • SLOTTYPE.2DA  (game disc): row per slot index — the ROW NAME is the
+//     slot index (InitSlotTypes, Interface.cpp:2740–2743: `i =
+//     strtounsigned(rowname); slotTypes[row].slot = i`); col0 the slot's own
+//     SLOT_* mask (what may sit there), col4 EFFECT drives band dispatch
+//     (:2761–2780: MAGIC→SetMagicSlot, MELEE→weapon band, LEFT→shield slot,
+//     ITEM&SLOT_INVENTORY→inventory band, ITEM→quick slots). Verified on the
+//     BG2 demo disc (2026-11-10 dump): rows 0–16 paperdoll (0 amulet 32, 1
+//     armor 2, …, 6 helmet 1, 7/8 rings 16, 9 left-hand 260=shield|weapon),
+//     15–17 "Quick Item" 2048, 18–33 "Personal Item" mask −1 (all bits, the
+//     backpack itself), 34 "magic weapon" mask 0 effect 3, 35–38 "Quick
+//     Weapon" mask 256 effect 4 (SLOT_MELEE..LAST_MELEE).
+//     FLAGS col5 bit0 is NOT a slot-existence gate — its only GemRB consumer
+//     is FindStealableItem's stealability mask (Inventory.cpp:2108, the
+//     thieving port's slotFlags); a slot "exists" iff its row exists.
 // The core equip check is `(slotmatrix[itemType] & slottype)` — the single
 // integer AND of Interface.cpp:2972; everything fancier in CanEquipMask is
 // deliberately not ported yet (deviations below).
 //
-// Deviations (documented, decisions.md 2026-11-08):
-//  • No two-handed/shield exclusion (Interface.cpp:2936–2945), no UMD
-//    (Use<Mod>Item) recheck, no proficiency/race-class gating (:2973–2995
-//    feedback paths) — those need item flags and class tables we don't load.
+// Deviations (documented, decisions.md 2026-11-08, amended 2026-11-10):
+//  • No UMD (Use<Mod>Item) recheck, no proficiency/race-class gating
+//    (:2973–2995 feedback paths) — those need tables we don't load.
+//  • AUTOEQUIP (AddSlotItem, Inventory.cpp:610–652) ports the row walk
+//    (skip MAGIC-effect row :636–637, skip inventory-band rows :638–640 —
+//    which on BG2 data is exactly rows 18–33 — first mask match wins) and
+//    the hand-slot gate of WhyCantEquip (:2017–2062): two-handed items
+//    refuse the left-hand slot, and an occupied off-hand holding a
+//    two-handed/not-offhand item blocks it (CanUseShieldSlot :2002–2015).
+//    Not ported: MagicSlotEquipped() (nothing can sit in BG2's mask-0 magic
+//    row anyway), IsSlotBlocked/OffhandUsed for two-handed melee (the
+//    35–38 band has no adjacency law on BG2), the ranged flag (the auto
+//    loop always calls AddSlotItem with ranged=false), and the QuickSlot
+//    disabled-band skip (:643–646, we have no quickslot bindings).
+//    First-hit consequence, verbatim from the loop: on BG2 data a
+//    one-handed sword auto-equips into slot 9 (the left-hand slot whose
+//    mask 260 accepts weapons) before the 35–38 Quick Weapon band — that
+//    is GemRB's own behavior, not a bug.
+//  • Two-handed/not-offhand flags are read from the ITM header dword
+//    (IE_ITEM_TWO_HANDED 0x02 Item.h:30, IE_ITEM_NOT_OFFHAND 0x4000
+//    Item.h:45) via the host's itemFlagsOf, not from the CRE-saved
+//    IE_INV_ITEM_TWOHANDED 0x200 dword (Inventory.h:89) — our items are
+//    live-parsed ITMs, never re-saved CREInstances.
 //  • No stat bonuses from equipment (ItemStatBonus) — slot truth only.
 //  • Equipping into an occupied slot SWAPS the occupant into the backpack;
 //    GemRB merges stacks there (Inventory.cpp:603–635 AddSlotItem) which is
@@ -30,7 +60,7 @@
 
 import { dbg } from "./log.js";
 
-/** SLOT_* masks (Inventory.h:36–59); INVENTORY/ANY close the list. */
+/** SLOT_* masks (Inventory.h:36–56); INVENTORY/ANY close the list. */
 export const SLOT_MASK = Object.freeze({
 	helm: 0x0001,
 	armor: 0x0002,
@@ -48,10 +78,20 @@ export const SLOT_MASK = Object.freeze({
 	bag: 0x2000,
 	potion: 0x4000,
 });
-export const SLOT_ANY = 0x7fff; // Inventory.h:57
-export const SLOT_INVENTORY = 0x8000; // Inventory.h:58 — every item fits the pack
+export const SLOT_ANY = 0x7fff; // Inventory.h:55
+export const SLOT_INVENTORY = 0x8000; // Inventory.h:56 — every item fits the pack
 
-const SLOT_EFFECT_MAGIC = 3; // Interface.h:222 — wand/scroll magic slots, AUTOEQUIP skips them
+// SLOTTYPE col4 EFFECT codes (Interface.h:220–227): MAGIC 3 (:223, wand/
+// scroll slots, AUTOEQUIP skips them Inventory.cpp:636–637), MELEE 4 (:224,
+// the first..last weapon band), LEFT 6 (:226, the shield/off-hand slot).
+export const SLOT_EFFECT_MAGIC = 3;
+export const SLOT_EFFECT_MELEE = 4;
+export const SLOT_EFFECT_LEFT = 6;
+
+// ITM header flags dword (0x18) bits feeding the WhyCantEquip hand-slot
+// limbs (Inventory.cpp:2007/2051): two-handed and not-for-off-hand.
+export const ITEM_TWO_HANDED = 0x0002; // Item.h:30
+export const ITEM_NOT_OFFHAND = 0x4000; // Item.h:45
 
 /**
  * InitItemTypes port (Interface.cpp:2676–2700). ITEMTYPE.2DA row i (file
@@ -78,24 +118,52 @@ export function buildSlotMatrix(itemtype) {
 }
 
 /**
- * SLOTTYPE.2DA per-slot facts the equip law needs (row name = slot index):
- * slotTypes[i] = col0 SLOT_* mask of the slot (what may be equipped there),
- * slotExists[i] = FLAGS col5 bit 0 (the slot exists for this game rule).
- * EFFECT handling stays in deriveSlotLayout (thieving.js).
+ * SLOTTYPE.2DA per-slot facts the equip law needs (row name = slot index,
+ * Interface.cpp:2740–2743): slotTypes[i] = col0 SLOT_* mask (what may be
+ * equipped there); slotEffect[i] = col4 EFFECT (band dispatch :2761–2780);
+ * packSlot[i] = the inventory band the AUTOEQUIP walk must skip
+ * (Interface.cpp:2761–2764: SLOT_ITEM & SLOT_INVENTORY → SetInventorySlot,
+ * on BG2 data rows 18–33 "Personal Item" mask −1); handSlot[i] = slots the
+ * WhyCantEquip hand gate applies to (melee band SLOT_MELEE..LAST_MELEE =
+ * first..last EFFECT 4 row, plus the EFFECT 6 left-hand slot —
+ * Inventory.cpp:2023–2025). FLAGS col5 is deliberately NOT read here: its
+ * bit0 is stealability for FindStealableItem (Inventory.cpp:2108, ported as
+ * slotFlags in deriveSlotLayout/thieving.js), not slot existence.
  * @param {{ rows: Map<string, string[]> }} slottype parse2da table
  */
 export function deriveSlotTypes(slottype) {
 	/** @type {number[]} */
 	const slotTypes = [];
+	/** @type {number[]} */
+	const slotEffect = [];
 	/** @type {boolean[]} */
-	const slotExists = [];
+	const packSlot = [];
+	let meleeFirst = -1;
+	let meleeLast = -1;
 	for (const [name, cols] of slottype.rows) {
 		const i = Number.parseInt(name, 10);
 		if (Number.isNaN(i)) continue;
-		slotTypes[i] = Number.parseInt(cols[0] ?? "0", 10) || 0; // col0 slot mask
-		slotExists[i] = (Number.parseInt(cols[5] ?? "0", 10) & 1) !== 0; // FLAGS bit0
+		const mask = Number.parseInt(cols[0] ?? "0", 10) || 0; // col0 slot mask
+		const effect = Number.parseInt(cols[4] ?? "0", 10) || 0; // col4 EFFECT
+		slotTypes[i] = mask;
+		slotEffect[i] = effect;
+		if (effect === SLOT_EFFECT_MELEE) {
+			if (meleeFirst < 0) meleeFirst = i;
+			meleeLast = i;
+		}
 	}
-	return { slotTypes, slotExists };
+	for (const [name, mask] of slotTypes.entries()) {
+		const i = Number(name);
+		// Interface.cpp:2761–2764 — the backpack band
+		packSlot[i] = (mask & SLOT_MASK.item) !== 0 && (mask & SLOT_INVENTORY) !== 0;
+	}
+	/** @type {boolean[]} */
+	const handSlot = [];
+	if (meleeFirst >= 0) for (let i = meleeFirst; i <= meleeLast; i++) handSlot[i] = true;
+	for (let i = 0; i < slotEffect.length; i++) {
+		if (slotEffect[i] === SLOT_EFFECT_LEFT) handSlot[i] = true; // :2784–2786 GetShieldSlot
+	}
+	return { slotTypes, slotEffect, packSlot, handSlot };
 }
 
 /**
@@ -117,16 +185,22 @@ export function canEquipType(matrix, itemType, slotMask) {
  * Inventory.cpp:603–635: empty or occupied → SetSlotItem + EquipItem; the
  * occupied case swaps the previous occupant back to the pack).
  * @param {{ inv: { items: EquippableEntry[] }, index: number, slot: number,
- *   slotTypes: number[], slotExists: boolean[], matrix: number[],
+ *   slotTypes: number[], matrix: number[],
  *   itemTypeOf: (resref: string) => number }} ctx
  */
 export function equipEntry(ctx) {
-	const { inv, index, slot, slotTypes, slotExists, matrix, itemTypeOf } = ctx;
+	const { inv, index, slot, slotTypes, matrix, itemTypeOf } = ctx;
 	const entry = inv.items[index];
 	if (!entry) return { ok: false, reason: /** @type {const} */ ("no-stack") };
-	if (slot < 0 || !slotExists[slot]) return { ok: false, reason: /** @type {const} */ ("no-slot") };
-	const mask = slotTypes[slot] ?? 0;
-	if (mask === 0) return { ok: false, reason: /** @type {const} */ ("no-slot") };
+	if (slot < 0) return { ok: false, reason: /** @type {const} */ ("no-slot") };
+	// Row existence is the slot domain (row-name index, Interface.cpp:2740–
+	// 2743); an absent or mask-0 row accepts nothing (BG2 fist row 10 and
+	// magic-weapon row 34, 2026-11-10 disc dump). FLAGS col5 is not a gate —
+	// bit0 is FindStealableItem's stealability mask (Inventory.cpp:2108).
+	const mask = slotTypes[slot];
+	if (mask === undefined || mask === 0) {
+		return { ok: false, reason: /** @type {const} */ ("no-slot") };
+	}
 	const type = itemTypeOf(entry.resref);
 	if (!canEquipType(matrix, type, mask)) {
 		return { ok: false, reason: /** @type {const} */ ("wrong-slot") };
@@ -164,25 +238,52 @@ export function unequipSlot({ inv, slot }) {
 }
 
 /**
- * AUTOEQUIP (Inventory.cpp AddSlotItem AUTOEQUIP mode): walk slots in
- * index order, skip nonexistent and SLOT_EFFECT_MAGIC slots, equip into the
- * first slot whose type mask the item's itemType accepts. Returns the slot
- * or -1 (the item simply stays in the pack).
+ * AUTOEQUIP (AddSlotItem's SLOT_AUTOEQUIP walk, Inventory.cpp:610–652,
+ * reached from the EquipItem script action with slot −1, Actions.cpp:4484):
+ * loop all SLOTTYPE rows in index order; skip the MAGIC-effect row (:636–
+ * 637) and the inventory-band rows (:638–640 — BG2 rows 18–33, mask −1,
+ * which is exactly why they must never win the search); WhyCantEquip's
+ * hand-slot gate (:2017–2062: two-handed items refuse the left-hand slot,
+ * an off-hand occupied by a two-handed/not-offhand item blocks it —
+ * CanUseShieldSlot :2002–2015); first mask match wins. Returns the slot or
+ * -1 (the item simply stays in the pack — GemRB's ASI_FAILED tail).
  * @param {{ inv: { items: EquippableEntry[] }, index: number, slotTypes: number[],
- *   slotExists: boolean[], slotEffect: number[], matrix: number[],
- *   itemTypeOf: (resref: string) => number }} ctx
+ *   slotEffect: number[], packSlot: boolean[], handSlot: boolean[],
+ *   matrix: number[], itemTypeOf: (resref: string) => number,
+ *   itemFlagsOf?: (resref: string) => number }} ctx
  */
 export function autoEquip(ctx) {
-	const { inv, index, slotTypes, slotExists, slotEffect } = ctx;
+	const { inv, index, slotTypes, slotEffect, packSlot, handSlot, itemFlagsOf } = ctx;
 	const entry = inv.items[index];
 	if (!entry) return { ok: false, slot: -1 };
+	const flags = itemFlagsOf ? itemFlagsOf(entry.resref) : 0;
+	const twohanded = (flags & ITEM_TWO_HANDED) !== 0; // ≙ IE_INV_ITEM_TWOHANDED (deviation: ITM dword, not the saved CRE dword)
 	for (let i = 0; i < slotTypes.length; i++) {
-		if (!slotExists[i]) continue; // GemRB's QuerySlotType returns 0 here
-		if (slotEffect[i] === SLOT_EFFECT_MAGIC) continue; // AUTOEQUIP skips magic slots
+		if (packSlot[i]) continue; // :638–640, via the Interface.cpp:2761–2764 band law
+		if (slotEffect[i] === SLOT_EFFECT_MAGIC) continue; // :636–637
+		if (handSlot[i]) {
+			// WhyCantEquip: only hand slots get checked (:2023–2025 BG2 arm)
+			if (twohanded && slotEffect[i] === SLOT_EFFECT_LEFT) continue; // :2051–2052
+			if (slotEffect[i] === SLOT_EFFECT_LEFT && offHandBlocked(inv, i, itemFlagsOf)) {
+				continue; // CanUseShieldSlot on the current off-hand occupant (:2002–2015)
+			}
+		}
 		const r = equipEntry({ ...ctx, slot: i });
 		if (r.ok) return { ok: true, slot: i, swapped: r.swapped };
 	}
 	return { ok: false, slot: -1 };
+}
+
+/** CanUseShieldSlot port (Inventory.cpp:2002–2015): an off-hand occupied by
+ * a two-handed or not-for-off-hand item blocks further equips there. */
+function offHandBlocked(inv, slot, itemFlagsOf) {
+	if (!itemFlagsOf) return false; // flags unknown → treat as usable (GemRB's HCStrings::count)
+	for (const it of inv.items) {
+		if (it.location !== slot) continue;
+		const of = itemFlagsOf(it.resref);
+		if ((of & ITEM_TWO_HANDED) !== 0 || (of & ITEM_NOT_OFFHAND) !== 0) return true;
+	}
+	return false;
 }
 
 /**

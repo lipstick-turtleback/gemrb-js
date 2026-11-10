@@ -121,6 +121,34 @@ sprites, wrong "banks". `Bam.frameIndexOf(index)` +
 Deviation: if the FLT offset is 0 or the table runs past EOF, grb-js treats it
 as identity instead of reading garbage.
 
+## Orientation: facing is **clockwise from south through the west**
+
+Every `facing` value in the sim is a GemRB `orient_t` (`Orientation.h:16–45`):
+**S = 0, W = 4, N = 8, E = 12**, the intermediate sectors proceeding
+**clockwise through the west half** — SSW 1, SW 2, WSW 3, WNW 5, NW 6, NNW 7,
+NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `clampOrientation(i)` is `i & 15`;
+`ReflectOrientation(o)` is `o ^ 8`.
+
+`packages/sim/src/orientation.js` is the single home (frozen `ORIENT`,
+`MAX_ORIENT = 16`, `clampOrientation`, verbatim `GetOrient` port):
+
+- Every facing writer goes through `getOrient(dx, dy)`: the movement law sets
+  facing from the old→new displacement of every committed step
+  (`Movable.cpp:540`; deviation: upstream's slow-turn `NewOrientation` is
+  unmodelled — we snap), script `Attack`/`FaceObject` face the target via
+  `faceTarget` (`Actions.cpp:4484`), spell facing, ARE spawn placement (ARE /
+  CRE / BCS orientation values **pass through raw** — they already store the
+  enum).
+- The renderer indexes BAM sector arrays by the enum **directly**
+  (`GetOrientation` → cycle block, `CharAnimations.cpp:1281`); there is no
+  conversion layer anywhere in the port.
+- History (round 77): our pre-fix formula `round(atan2(dx, −dy) / 22.5) % 16`
+  equals the correct value `^ 8` — every actor faced **180° opposite** its
+  motion, which the user saw as "always fighting with the back of the
+  enemy". A `^ 8` regression pin in `orientation.test.js` guards it.
+- Non-actor `atan2` callers (pathfinder bearing `orient8()`, goal/projectile
+  aim angles) are bearing math, not `facing` — intentionally not converted.
+
 ## Harness
 
 `apps/web/anim-harness.html?game=/game` renders every creature's full cycle

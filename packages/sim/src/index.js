@@ -183,7 +183,12 @@ export {
 	deriveSlotTypes,
 	equipEntry,
 	equippedBySlot,
+	ITEM_NOT_OFFHAND,
+	ITEM_TWO_HANDED,
 	SLOT_ANY,
+	// SLOT_EFFECT_LEFT/MELEE/FIST are exported from thieving.js (equal values);
+	// equip.js adds only MAGIC to the public surface.
+	SLOT_EFFECT_MAGIC,
 	SLOT_INVENTORY,
 	SLOT_MASK,
 	unequipSlot,
@@ -229,6 +234,8 @@ export {
 } from "./journal.js";
 export { AreaMap, refreshActorEffects } from "./map.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
+// GemRB orient_t law (Orientation.h); ORIENT rides the entrance.js re-export above.
+export { clampOrientation, getOrient, MAX_ORIENT } from "./orientation.js";
 export {
 	findPath,
 	GridRayCast,

@@ -664,7 +664,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.keyboard.press("g");
 		// The paperdoll opens on the chargen kit: pseudo-random gold (20+1d30)
 		// and the starting pack (sword, leather, amulet, potions, arrows).
-		await expect(page.locator("#inventory .grb-gold")).toContainText(/gold: \d+/);
+		await expect(page.locator("#inventory .grb-gold-head")).toContainText(/💰\s*\d+/);
 		await expect(page.locator("#inventory .grb-tile img").first()).toBeVisible({ timeout: 15_000 });
 		// Pick a chest with contents (ARE ITEM section / resolved random
 		// treasure), center it by pinning the camera at 3× zoom (same pick
@@ -726,7 +726,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			)
 			.toBeTruthy();
 		// Return it: with a container open, a paperdoll click is the put verb.
-		await page.locator("#inventory .grb-tile").first().click();
+		// (The gold coin tile leads the list but is inert engine state — skip it.)
+		await page.locator("#inventory .grb-tile:not(.grb-coin)").first().click();
 		await expect.poll(counts).toEqual({ chest: before.chest, inv: before.inv });
 		// Escape closes the windows (chest first, then the paperdoll).
 		await page.keyboard.press("Escape");

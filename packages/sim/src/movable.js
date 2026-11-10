@@ -7,7 +7,8 @@
 
 import { STATE_CANTMOVE } from "./constants.js";
 import { describeActor } from "./debug-label.js";
-import { dbg } from "./log.js";
+import { dbg, dbgEnabled } from "./log.js";
+import { getOrient } from "./orientation.js";
 import { findPath, scaleDeltas } from "./pathfinder.js";
 import { STAT } from "./stats.js";
 
@@ -288,6 +289,24 @@ export class Movable {
 		a.pos = { x: a.pos.x + moveX, y: a.pos.y + moveY };
 		this.stamp();
 		this.inMove = true;
+		// Movable.cpp:540 DoStep: every committed step turns the actor along
+		// the step's direction, SetOrientation(step.orient, false) — without
+		// it an actor walks whatever way its spawn/entrance byte says, i.e.
+		// enemies shuffle backwards into combat (the 180°-back report).
+		// Upstream stores a per-leg orient on the path node (WalkLastToPath);
+		// the same 22.5° quantization falls out of GetOrient on the committed
+		// delta (Orientation.h:99–109, orientation.js). Slow turning
+		// (NewOrientation/GetNextFace, Movable.cpp:95–139) is unmodelled —
+		// every caller here passes slow=false like the walk site does.
+		if (moveX !== 0 || moveY !== 0) {
+			const o = getOrient(a.oldPos.x, a.oldPos.y, a.pos.x, a.pos.y);
+			if (a.facing !== o) {
+				if (dbgEnabled()) {
+					mvdbg("{} facing → {} after step to ({},{})", describeActor(a), o, a.pos.x, a.pos.y);
+				}
+				a.facing = o;
+			}
+		}
 
 		if (a.pos.x === step.x && a.pos.y === step.y) this.advancePastStep();
 		if (!this.hasPath) this.evaluateArrival();

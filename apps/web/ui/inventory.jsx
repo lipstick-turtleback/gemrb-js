@@ -31,17 +31,35 @@ function useStore(store) {
 	return value;
 }
 
-/** @param {{ stacks: {resref: string, count: number, name: string, url: string | null, equipable?: boolean}[], onClick?: (index: number) => void, actionHint?: string }} props */
-function StackGrid({ stacks, onClick, actionHint }) {
+/** @param {{ stacks: {idx?: number, resref: string, count: number, name: string, url: string | null, equipable?: boolean}[], onClick?: (index: number) => void, actionHint?: string, gold?: number | null }} props */
+function StackGrid({ stacks, onClick, actionHint, gold = null }) {
 	return (
 		<div class="grb-stackgrid">
+			{gold != null ? (
+				// Gold is engine state (Inventory::gold, not a CREItem — no
+				// upstream makes it a stack), but a player reads "backpack
+				// money"; drawn as the first, deliberately inert tile
+				// (div, never a button: nothing can act on gold).
+				<div
+					class="grb-tile grb-coin"
+					title={`💰 ${gold} gold`}
+					role="img"
+					aria-label={`gold ${gold}`}
+				>
+					<span class="grb-coin-glyph">💰</span>
+					<span class="grb-tile-count">{gold}</span>
+				</div>
+			) : null}
 			{stacks.map((s, i) => (
 				<button
 					type="button"
 					key={`${s.resref}-${i}`}
 					class={`grb-tile${onClick && s.equipable ? " grb-tile-equipable" : ""}`}
 					title={onClick ? `${s.name} — ${actionHint}` : s.name}
-					onClick={onClick ? () => onClick(i) : undefined}
+					// Backpack stacks carry `idx` (the raw inv.items index —
+					// hidden worn entries renumber the view); container
+					// stacks have none and stay 1:1 with their pane.
+					onClick={onClick ? () => onClick(s.idx ?? i) : undefined}
 				>
 					{s.url ? (
 						<img src={s.url} alt="" draggable="false" />
@@ -87,6 +105,7 @@ function EquipStrip() {
 export function InventoryWindow() {
 	const state = useStore(trade);
 	const actions = getTradeActions();
+	const equip = getEquipActions();
 	const trading = state.container !== null;
 	return (
 		<WindowPanel
@@ -97,6 +116,14 @@ export function InventoryWindow() {
 			open={state.invOpen}
 			defaultGeom={{ x: 40, y: 56, w: 340, h: 300 }}
 			hint={state.invHint}
+			// gold rides the header bar, not a body line — it is always-on
+			// state, not one more stack in the list (BG2 put it by the
+			// paperdoll, but every extra body row costs stack space here).
+			headerExtra={
+				<span class="grb-gold-head" title="gold">
+					💰 {state.gold}
+				</span>
+			}
 			onClose={() => trade.set({ ...trade.get(), invOpen: false })}
 		>
 			{trading ? <EquipStrip /> : null}
@@ -104,10 +131,21 @@ export function InventoryWindow() {
 				stacks={state.invStacks}
 				// With a container open the inventory is the left pane of the
 				// trade view: a click moves the stack into the container.
-				onClick={trading && actions.put ? (i) => actions.put(i) : undefined}
-				actionHint="put into container"
+				// Alone, it's the paperdoll's feed: a click autoequips what
+				// fits (AUTOEQUIP law, Inventory.cpp AddSlotItem mode; the
+				// hint in stats.jsx promises exactly this).
+				onClick={
+					trading
+						? actions.put
+							? (i) => actions.put(i)
+							: undefined
+						: equip.equip
+							? (i) => equip.equip(i)
+							: undefined
+				}
+				actionHint={trading ? "put into container" : "equip what fits"}
+				gold={state.gold}
 			/>
-			<p class="grb-gold">💰 gold: {state.gold}</p>
 		</WindowPanel>
 	);
 }

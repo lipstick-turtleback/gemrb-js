@@ -29,25 +29,12 @@ export const ADIRF = Object.freeze({
 	CENTER: 0x10, // GemRB extension, not in the original engine (Map.h:109)
 });
 
-/** 16-point compass — Orientation.h:31–47: S=0, W=4, N=8, E=12 clockwise. */
-export const ORIENT = Object.freeze({
-	S: 0,
-	SSW: 1,
-	SW: 2,
-	WSW: 3,
-	W: 4,
-	WNW: 5,
-	NW: 6,
-	NNW: 7,
-	N: 8,
-	NNE: 9,
-	NE: 10,
-	ENE: 11,
-	E: 12,
-	ESE: 13,
-	SE: 14,
-	SSE: 15,
-});
+/** 16-point compass — Orientation.h:16–45: S=0, W=4, N=8, E=12 clockwise.
+ * Canonical home is orientation.js (single law); re-exported here for the
+ * entrance placement callers. */
+import { ORIENT } from "./orientation.js";
+
+export { ORIENT };
 
 // Map.cpp:323–326: "testing in candlekeep shows that actors are offset
 // from the entrance position" — north-facing entrances land 2 tiles west,
