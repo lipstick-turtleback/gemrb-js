@@ -480,6 +480,17 @@
 			],
 			"discEvidence": "empirical art-layout pin: AR0602/DOOR01 tile (54,19) anim[0] = open doorway (baked floor), anim[1] = closed door — BG2's typical DoorClosed=1 doors bake the OPEN run into the floor and paint the closed-door art while shut, exactly as GemRB bakes its background from anim[0] and blits anim[tileIndex] over it; demo-wide census 31 of 831 doors authored DOOR_OPEN (AR2900: 5 of 6); AR0602 locked-door census (DOOR12/DOOR0601/CELL01–03 0x62, DOOR03 0x42, DOOR06 0x62) feeds the red-outline color law",
 			"notes": "specs/doors.md §14 (new art-swap law — do not re-dig WEDImporter/TISImporter/Tile.h for doors) + §3/§5 (boot law corrected). Deviation: the secondary composites over our baked primary tile where GemRB blits over the MOS floor (pixel-identical law, no live tile store). Non-bug documented: open doors block their swing-arc openImpeded cells — faithful UpdateDoor paint (Door.cpp:65–101, §2), flood-fill-proven passable through AR0602/DOOR01 in both states. Color law is stated host convenience (rule 1): GemRB draws no colored interactable outlines, feedback is tooltip/cursor (§11/interaction.js); outlines are rule-5 debug overlays. drawDoors' first cut had the variant condition inverted; the tile-pair export caught it."
+		},
+		{
+			"source": "no upstream equivalent — GemRB has no area picker (it loads whatever the game asks for and the importer throws, Map.cpp LoadMap); the census law is composeAreaView's own throw chain (world/area.js). Audit P10, documented host convenience",
+			"target": "packages/core/src/world/areas.js (keyAreaNames KEY-membership census + loadableAreas byte-resolvable floor probe: ARE → wedResRef||name WED → overlay-0 tileset TIS, classifying missing archive vs runtime gap) + apps/web/main.js boot awaits loadableAreas for the #areas dropdown",
+			"status": "ported",
+			"tests": [
+				"packages/core/test/areas-loadable.test.js (synthetic: AR0100 GPL-demo fixture chain resolves; ARE-present/WED-absent area filtered as missing archive; census log shape)",
+				"packages/core/test/areas-loadable-real-disc.test.js (BG2 demo census: exactly the 8 loadable, log counts [8, 358, 350, 0], AR0700 absent, composeAreaView builds a canvas for every advertised area)"
+			],
+			"discEvidence": "BG2 demo: KEY names 358 ARE rows; the byte probe resolves 8 floors (AR0601–AR0607 + cave AR0714), 350 missing-archive, 0 runtime gaps — the census is logged at every boot. The old picker advertised 248 by KEY membership because KeySource.has is a pure TOC lookup",
+			"notes": "Deviation (rule 1): filtering a picker is web-host UX, not engine behavior; anything bypassing the picker still gets the load-time composeAreaView throw, which remains the law. An index-only scheduler.exists() (TOC-only) was prototyped and removed — it reproduces exactly the P10 false-positive class."
 		}
 	]
 }

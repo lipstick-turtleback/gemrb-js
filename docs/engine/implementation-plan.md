@@ -29,6 +29,13 @@ Round 93 closes audit P08: `See`/`Detect` end with `CanSee`'s
 block), while non-actor senders keep BG2's range-only pass
 (`GSUtils.cpp:581–595`).
 [decisions](./decisions.md#2026-11-10--round-93-seedetect-line-of-sight-audit-p08).
+Round 94 closes audit P10: the web area picker advertises byte-resolvable
+floors, not KEY membership — core `loadableAreas` probes each KEY-named ARE
+through `composeAreaView`'s exact resource chain (ARE → `wedResRef||name`
+WED → overlay-0 tileset TIS), classifies misses as missing archive vs
+runtime gap, and logs the census every boot. The demo census: 358 declared,
+8 loadable (AR0601–AR0607 + cave AR0714).
+[decisions](./decisions.md#2026-11-10--round-94-the-area-picker-advertises-only-byte-resolvable-floors-audit-p10).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

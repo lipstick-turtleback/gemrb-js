@@ -136,3 +136,4 @@ export { EXT_BY_TYPE, extToType, TYPE_BY_EXT, typeExt } from "./resources/resour
 export { ResourceScheduler } from "./resources/scheduler.js";
 export { StaticSource } from "./resources/unhardcoded-source.js";
 export { composeAreaView } from "./world/area.js";
+export { keyAreaNames, loadableAreas } from "./world/areas.js";

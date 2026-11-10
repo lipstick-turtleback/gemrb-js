@@ -117,6 +117,21 @@ comment records.
 | **P11** | Gate reliability                                | **Real-data Dexterity AC test is flaky.**                            | The first real-data suite failed at `ensureDexMods resolved from the disc`. The isolated test and a full rerun passed. The test sleeps 50 ms after starting asynchronous I/O. STR has the same test pattern. The production loaders are also fire-and-forget, so a first combat tick can read a missing ability row. Test and runtime should await actual readiness and exercise a deliberately delayed load. [DEX test](../../../packages/sim/test/dexmod-real-disc.test.js#L33), [ability loading](../../../packages/sim/src/ability-bonuses.js#L115)                                                |
 | **P12** | After basic fight, sooner if the slice needs it | **Canonical extended projectiles fail decode.**                      | Every one of the 94 flagged area-extension records tested was 768 bytes, while the JS parser requires 1,024. `ARROWEX`, `CLOUD`, and `CLOUDKIL` are examples. The failure is separate from the unimplemented explosion simulation. Pin the 0x300-byte layout with a real-disc case and keep a genuinely truncated case. [Decoder](../../../packages/core/src/formats/pro.js#L237), [projectile spec](projectiles.md#3-pro-v10-binary-layout)                                                                                                                                                           |
 
+**P10 fixed in round 94.** The picker now advertises byte-resolvable
+floors, not KEY membership. `loadableAreas` (`packages/core/src/world/areas.js`)
+probes each KEY-named ARE through exactly the chain `composeAreaView`
+consumes — ARE bytes → parse → `wedResRef||name` WED bytes → parse →
+overlay 0's tileset (`wed.overlays[0].tileset || wedName`) TIS bytes — and
+classifies misses as missing archive (no bytes) vs runtime gap (bytes
+present, layout unsupported; those load-time throws remain the law). On the
+demo: 358 KEY-named areas, **8** loadable (AR0601–AR0607 + cave AR0714),
+350 missing-archive, 0 runtime — the census logs the split every boot.
+`KeySource.has` is a pure TOC lookup, which is exactly why membership
+proved nothing; the audit's AR0700 stays out. Pins:
+`areas-loadable.test.js` (synthetic ok/bytes split + census log) and
+`areas-loadable-real-disc.test.js` (the exact 8, census counts, and
+`composeAreaView` loads a canvas for every advertised area).
+
 **P08 fixed in round 93.** `seeCore` (`script-triggers.js`) ends with
 `CanSee`'s ray limb — `target.map.isVisibleLOS(owner.pos, target.pos)`
 (`GSUtils.cpp:596`, SIDEWALL + DOOR_OPAQUE block per `Map.cpp:2314–2317`)

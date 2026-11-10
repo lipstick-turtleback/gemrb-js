@@ -3270,3 +3270,41 @@ SIDEWALL cell inside visual range zeroes `See`/`Detect` for an actor
 sender, the same target one row off is seen, and the identical wall is
 invisible to an area sender (`TYPE.AREA` ⇒ range-only, BG2). Law:
 feature-audit P08.
+
+## 2026-11-10 — round 94: the area picker advertises only byte-resolvable floors (audit P10)
+
+The browser picker listed 248 areas by **KEY membership** — `key.has(a, wed)`
+is a pure TOC lookup (`KeySource.has` forwards to `ChitinKey.has`), and the
+demo's trimmed install lacks the BIF archives most of those TOC rows point
+into. Membership therefore proved nothing: only eight areas actually load a
+floor in the viewer. (The audit's "248" was membership-after-same-named-TIS;
+the full KEY census is 358 ARE rows.)
+
+The fix moves the census into core as `loadableAreas`
+(`packages/core/src/world/areas.js`) and makes the web host await it
+(`apps/web/main.js` boot). The probe mirrors `composeAreaView`'s throw chain
+exactly and stops before heavy work: ARE bytes → parse → `wedResRef||name`
+WED bytes → parse → overlay 0 exists → overlay 0's tileset TIS
+(`wed.overlays[0].tileset || wedName`, area.js's "not composable" law)
+parses. It reads **bytes**, so it distinguishes the audit's two cases:
+
+- **missing archive** — a resource in the chain returns no bytes → filtered
+  out of the picker; the census log line reports the count every boot
+  (`picker: 8 loadable of 358 KEY-named areas (350 … missing archives, 0 …
+  runtime gap)` on the demo).
+- **runtime gap** — bytes present, layout unsupported → also filtered from
+  the census _outcome_, but the load-time `composeAreaView` throw remains
+  the law for anything that bypasses the picker; GemRB has no picker at all
+  (it loads what the game asks for and the importer throws), so this whole
+  census is a documented host convenience.
+
+A mid-round detour: an index-only `scheduler.exists()` (TOC-only) probe was
+prototyped and **removed** — it reproduces the exact false-positive class
+the audit condemns, and nothing sane consumes it; `scheduler.has` keeps
+reading bytes.
+
+Disc census + acceptance pins: `areas-loadable-real-disc.test.js` (the
+exact 8 — AR0601–AR0607 + cave AR0714 — census counts `[8, 358, 350, 0]`,
+AR0700 absent, and `composeAreaView` builds a canvas for every advertised
+area), `areas-loadable.test.js` (synthetic ok/bytes split through the
+GPL-demo AR0100 fixture). Law: feature-audit P10.

@@ -14,9 +14,9 @@ import {
 	avatarStance,
 	composeAreaView,
 	createGameSources,
-	extToType,
 	findWeaponExtHeader,
 	LOG_LEVEL,
+	loadableAreas,
 	mainLogger,
 	PATH_MAP_FLAGS,
 	parse2da,
@@ -349,7 +349,11 @@ async function boot(filesystem, label, autoArea) {
 			{ compression: webCompression },
 		);
 		if (!key) throw new Error("no chitin.key in this folder");
-		const renderable = renderableAreas(key);
+		const renderable = await loadableAreas({
+			scheduler,
+			key,
+			logger: mainLogger,
+		});
 		// Game strings: dialog.tlk sits in the install root, not the KEY —
 		// GemRB loads it straight from the VFS too. Trimmed installs may
 		// lack it; the viewer then simply has no actor names.
@@ -395,27 +399,6 @@ async function boot(filesystem, label, autoArea) {
 	} catch (err) {
 		status(`Failed: ${err.message}`, true);
 	}
-}
-
-/**
- * Areas the viewer can actually draw: every resRef in the KEY that has an ARE,
- * a WED tilemap and a same-named TIS tileset. mastarea.2da is useless here —
- * the BG2 demo ships only a handful of its areas' tile data, while some
- * renderable ones (AR0601) are not listed there at all.
- * @param {import("@grb/core").ChitinKey} key
- */
-function renderableAreas(key) {
-	const areType = extToType("are");
-	const wedType = extToType("wed");
-	const tisType = extToType("tis");
-	const out = [];
-	for (const entry of key.resources.values()) {
-		if (entry.type !== areType) continue;
-		const a = entry.resRef;
-		if (key.has(a, wedType) && key.has(a, tisType)) out.push(a);
-	}
-	out.sort();
-	return out;
 }
 
 // URL mode: ?game=/game&area=AR0601 — drives the e2e tests without a click.
