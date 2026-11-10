@@ -40,6 +40,18 @@ export class Game extends Scriptable {
 		this.time = time;
 		/** World tick counter — all timing in the sim hangs off this. */
 		this.gameTime = 0;
+		/**
+		 * Game::RealTime (Game.h:254) — ticks spent *inside the engine*,
+		 * incremented once per GlobalTimer pass **regardless of pauses,
+		 * fades and frozen dialogs** (GlobalTimer.cpp:30/161/186 —
+		 * "measures time spent in the game (including pauses)"). Written
+		 * by RealSetGlobalTimer (Actions.cpp:176–182), read by the
+		 * RealGlobalTimer* triggers (Triggers.cpp:778–805). Deviation:
+		 * one increment per worldTick(), so on BG2-style data it only
+		 * diverges from gameTime during modeled dialog freezes; fades,
+		 * shakes and menu pauses don't run worldTick() in the sim yet.
+		 */
+		this.realTime = 0;
 		/** Pure flight-recorder counter for log lines ("tick N"). Not engine state. */
 		this.worldTicks = 0;
 		/** @type {Array<import("./map.js").AreaMap>} load order; MRU last. */
@@ -577,6 +589,10 @@ export class Game extends Scriptable {
 
 	/** One world tick, GemRB's exact order (GlobalTimer.cpp:122 → §3). */
 	worldTick() {
+		// Game::RealTime++ precedes every decision below (GlobalTimer.cpp:30
+		// /161/186): the clock runs during frozen dialogs too — that is the
+		// whole point of the RealGlobalTimer family.
+		this.realTime++;
 		// DF_FREEZE_SCRIPTS port: a conversation whose DLG header doesn't opt
 		// out of pausing (pause bits 0–2 unset, DialogHandler.cpp:118–124)
 		// skips the whole map/timer update — no time, fog, effects,

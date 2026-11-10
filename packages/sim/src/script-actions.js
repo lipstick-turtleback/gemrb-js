@@ -27,7 +27,9 @@ import {
 	DS_WAIT,
 	FT_ANY,
 	FT_MISC,
+	IF_NOINT,
 	IF_REALLYDIED,
+	MAX_SCRIPTS,
 	TRIGGER_FAILEDTOOPEN,
 	TRIGGER_TARGETUNREACHABLE,
 	TYPE,
@@ -37,6 +39,7 @@ import { displayStringCore } from "./display.js";
 import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
+import { isRealResRef } from "./script-loader.js";
 import {
 	applySpellEffects,
 	distancePx,
@@ -356,6 +359,53 @@ export function registerCoreActions(registry) {
 		world.setVariable?.(action.str0, "GLOBAL", (action.int0 ?? 0) * tps + (world.gameTime ?? 0));
 		return "done";
 	});
+	// GameScript::RealSetGlobalTimer(S:Name*, S:Area*, I:Seconds) —
+	// Actions.cpp:176–182: the same absolute-expiry-variable trick as
+	// SetGlobalTimer, but stamped on `Game::RealTime` (Game.h:254) — the
+	// ticks-spent-in-the-engine clock that also runs during frozen dialogs,
+	// fades and pauses (GlobalTimer.cpp:30/161/186). Read back by the
+	// RealGlobalTimer* triggers (Triggers.cpp:778–805). Demo users:
+	// globaljaheiraromance (Jaheira.bcs), 1 s … 36000 s.
+	registerAction(registry, "RealSetGlobalTimer", ({ action, world }) => {
+		const tps = world.time?.ticksPerSec ?? TICKS_PER_SECOND;
+		world.setVariable?.(action.str0, "GLOBAL", (action.int0 ?? 0) * tps + (world.realTime ?? 0));
+		return "done";
+	});
+	// GameScript::ChangeAIScript(S:ScriptFile*, I:ScriptLevel) —
+	// Actions.cpp:897–905: `if (int0 >= MAX_SCRIPTS) return;
+	// Sender->SetScript(resref0, int0, false)` — acts on the **Sender**,
+	// the object operand is unused (the disc uses slot 2/6/7 incl. empty
+	// resrefs to clear). Scriptable::SetScript (Scriptable.cpp:120–139):
+	// running script → `dead = true` (retires after its current pass),
+	// else reset the slot; an empty resref or "NONE" (BG2, UseAsLibrary
+	// off) leaves the slot empty. Deviations: sim scripts are synchronous,
+	// so there is no running/dead lifecycle — the swap is atomic; and the
+	// `.bs` AI-script limb (`ai` is true only for idx 4 = AI_SCRIPT_LEVEL,
+	// GameScript.h:340) is out of scope — the sim compiles `.bcs` only.
+	registerAction(registry, "ChangeAIScript", ({ action, owner, world }) => {
+		const slot = action.int0 ?? 0;
+		// upstream's guard is on unsigned ieDword; the text-compiled path
+		// stores -1 (ParseBCS.cpp:252), which wraps to >= MAX_SCRIPTS.
+		if (slot < 0 || slot >= MAX_SCRIPTS) return "done";
+		const resRef = action.str0 ?? "";
+		if (!isRealResRef(resRef)) {
+			owner.replaceScript?.(slot, null); // Scriptable.cpp:126–139 empty/"NONE"
+			return "done";
+		}
+		const loader = world.scriptLoader;
+		const compiled = loader?.peek?.(resRef);
+		if (compiled === undefined) {
+			if (!loader) return "done";
+			if (owner.changeAIScriptWaitRef !== resRef.toUpperCase()) {
+				owner.changeAIScriptWaitRef = resRef.toUpperCase();
+				loader.load(resRef).catch(() => {});
+			}
+			return undefined; // hold one-action while the async .bcs lands
+		}
+		owner.changeAIScriptWaitRef = undefined;
+		owner.replaceScript?.(slot, compiled); // null = dangling ref, inert slot
+		return "done";
+	});
 	// GameScript.cpp StartTimer(I:TimerID, I:Duration) — Actions.cpp:127–130
 	// → Scriptable::StartTimer (Scriptable.cpp:1677–1687): per-scriptable
 	// scriptTimers map, TimerID → absolute expiry `GameTime + Duration*tps`
@@ -385,21 +435,53 @@ export function registerCoreActions(registry) {
 	});
 	// GameScript.cpp Deactivate(): the target script leaves the scheduler;
 	// no object arg means "myself", which is how area scripts switch off.
-	// GameScript.cpp MoveToObject(O): walk to the target; the action holds
-	// until the walk ends. GemRB bumps its way into contact; our collision
-	// model holds short and retries (movement spec §8), so being held by the
-	// target itself is the ported equivalent of arrival — stop and drain.
-	registerAction(registry, "MoveToObject", ({ action, owner, world }) => {
+	// GameScript.cpp MoveToObject(O) + MoveToObjectNoInterrupt(O) —
+	// Actions.cpp:1471–1480 and :1484–1487 are the same MoveToObjectCore
+	// (GSUtils.cpp:1425–1475) with and without IF_NOINT. The core:
+	// PersonalDistance (Core.cpp:84–97 — hypot minus both circles ×
+	// DistanceFactor 4) already below MAX_OPERATING_DISTANCE (40 px,
+	// GameScript.cpp:53; BG2 never takes the ×3 AREA_OVERRIDE branch,
+	// :1744) → release, and with IF_NOINT also Scriptable::Interrupt()
+	// (Scriptable.cpp:592 — just clears the IF_NOINT internal flag);
+	// otherwise re-path to target+point offset only when not moving or the
+	// destination differs, and a WalkTo that files nothing (!InMove)
+	// releases the same way. Deviations: cross-area targets release
+	// instead of arming an area transition; InfoPoint ST_TRIGGER
+	// destinations and the `untilsee` limb are unported; and our collision
+	// model stops short instead of bumping into the target (movement spec
+	// §8), so the walk is stopped when the personal-distance limb releases
+	// — without it the retry loop would ping-pong the action forever.
+	// In practice disc use (tiana.bcs ×3) passes an empty operand → the
+	// sender resolves to itself → personal distance 0 → immediate
+	// release+interrupt, which is exactly what the compiled script means
+	// ("stop walking, accept interrupts again").
+	const MAX_OPERATING_DISTANCE_PX = 40; // GameScript.cpp:53
+	function moveToObjectCore({ action, owner, world, flags }) {
 		const mv = owner.movable;
 		const target = world.resolveObject?.(actionObject(action), owner);
 		if (!mv || !target) return "done"; // GemRB R_ERROR ends the action too
-		if (!mv.hasPath && !mv.inMove && !mv.walkTo({ x: target.x, y: target.y })) return "done";
-		if (mv.blockedBy === target) {
-			mv.stop();
+		const noInt = (flags & IF_NOINT) !== 0;
+		if (personalDistancePx(owner, target) < MAX_OPERATING_DISTANCE_PX) {
+			if (noInt) owner.interrupt?.(); // Scriptable.cpp:592
+			mv.stop("within operating distance"); // sim-only, see deviation
 			return "done";
 		}
-		return mv.inMove ? undefined : "done";
-	});
+		const dest = { x: target.x + (action.x ?? 0), y: target.y + (action.y ?? 0) };
+		if (!mv.inMove || mv.destination?.x !== dest.x || mv.destination?.y !== dest.y) {
+			// goal slack mirrors the MoveToPointNoInterrupt port's use of the
+			// walk seam (upstream passes IF_NOINT as WalkTo flags there too).
+			mv.walkTo(dest, noInt ? IF_NOINT : 0);
+		}
+		if (!mv.inMove) {
+			if (noInt) owner.interrupt?.();
+			return "done";
+		}
+		return undefined; // still walking — hold the queue
+	}
+	registerAction(registry, "MoveToObject", (ctx) => moveToObjectCore({ ...ctx, flags: 0 }));
+	registerAction(registry, "MoveToObjectNoInterrupt", (ctx) =>
+		moveToObjectCore({ ...ctx, flags: IF_NOINT }),
+	);
 	// GemRB turns to face the target before attacking (Actor::Attack does
 	// Stop + SetOrientation). 16 compass dirs, 0 = north, clockwise
 	// (GetHeadingFromVector maps the same way).

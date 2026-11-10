@@ -208,6 +208,7 @@ const BATCH_TRIG_IDS = [
 ].join("\n");
 const BATCH_ACT_IDS = [
 	"22 MoveToObject(O:OBJECT*)",
+	"208 MoveToObjectNoInterrupt(O:OBJECT*)",
 	"10 Enemy()",
 	"105 AttackOneRound(O:Target*)",
 	"134 AttackReevaluate(O:Target*,I:Recheck*)",
@@ -418,11 +419,57 @@ test("MoveToObject walks toward the actor and drains when held by it", async () 
 	}
 	assert.ok(owner.x > 8, `A must have walked toward B, ended at x=${owner.x}`);
 	assert.ok(152 - owner.x >= 12, "collision hold stops short (never overlaps)");
-	assert.ok(152 - owner.x <= 48, "single-step probe lets A close to arm's reach");
+	// Round 76 law (GSUtils.cpp:1440–1446): the walk releases when
+	// PersonalDistance < MAX_OPERATING_DISTANCE (40 px) — for two
+	// circle-size-1 actors that is a center gap < 64 px (personal subtracts
+	// 2 × 4 × CircleSize2Radius(1) = 24, spells.js personalDistancePx).
+	// One 15 px step straddles the boundary, so the stop lands in (49, 64).
+	assert.ok(
+		152 - owner.x <= 64,
+		`operating distance release: gap must be under 64 px, was ${152 - owner.x}`,
+	);
+	assert.ok(152 - owner.x > 64 - 2 * 15, "the walk ran until the boundary, not before");
 	assert.ok(heldTicks > 2, "the walk held the action queue for several ticks");
 	assert.equal(owner.movable.inMove, false, "held-by-target stops the walk (no ping-pong)");
 	assert.equal(owner.actionQueue.length, 0);
 	assert.equal(owner.currentAction, null, "held by target drains the action");
+});
+
+test("MoveToObjectNoInterrupt releases on a self-target and clears IF_NOINT", async () => {
+	const { PATH_MAP_FLAGS } = await import("@grb/core");
+	const { IF_NOINT, Movable, Searchmap } = await import("@grb/sim");
+	const registry = buildScriptRegistry({
+		triggerIdsText: BATCH_TRIG_IDS,
+		actionIdsText: BATCH_ACT_IDS,
+	});
+	const game = new Game({ scriptRegistry: registry });
+	const grid = new Searchmap({
+		width: 12,
+		height: 1,
+		flags: new Uint8Array(12).fill(PATH_MAP_FLAGS.PASSABLE),
+	});
+	const map = new AreaMap({ id: "corridor2", searchmap: grid });
+	game.addMap(map);
+	const stand = new Scriptable({ type: TYPE.ACTOR }); // party member, off-grid
+	stand.isPC = true;
+	stand.x = -1000;
+	stand.y = -1000;
+	map.addActor(stand, game);
+	const owner = new Scriptable({ type: TYPE.ACTOR });
+	owner.pos = { x: 60, y: 6 };
+	owner.movable = new Movable({ actor: owner, map });
+	map.addActor(owner, game);
+	// The tiana.bcs pattern: an empty object operand lands on SPECIAL_SELF
+	// ({fields:[-1]}); personal distance is 0, far inside the 40 px
+	// operating distance → the NoInterrupt arm must Interrupt() the sender
+	// and release the action in one tick (GSUtils.cpp:1440–1446).
+	owner.noInterrupt(); // arm IF_NOINT like MoveAwayFromKeep does
+	assert.ok(owner.internalFlags & IF_NOINT, "IF_NOINT armed before the move");
+	owner.queueActions([ac(208, { object: { fields: [-1] } })], game);
+	owner.update({ world: game });
+	assert.equal(owner.currentAction, null, "self-target releases the action at once");
+	assert.equal(owner.movable.inMove, false, "no walk started");
+	assert.equal(owner.internalFlags & IF_NOINT, 0, "the IF_NOINT arm calls Interrupt()");
 });
 
 test("Enemy flips the hostile stance and drains; AttackOneRound faces the target", () => {

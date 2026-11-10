@@ -235,7 +235,8 @@ highest-usage opcodes whose models already exist: `SetGlobalTimer` (213),
 `Contains`/`Opened`/`OpenDoor`/`CloseDoor` the container & door-scriptable
 model; `LeaveAreaLUA` the worldmap; `RealSetGlobalTimer` (29) +
 `RealGlobalTimerExpired` (21) the GemRB `RealTime` clock (the sim has only
-the paused game clock); visual/cutscene families the host.
+the paused game clock; **resolved round 76 — §14**); visual/cutscene
+families the host.
 
 - **A "global timer" is just a global variable** holding an absolute
   expiry tick: `SetGlobalTimer` stores `seconds × tps + GameTime` in the
@@ -619,3 +620,84 @@ trap subsystem. Correction (also `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
 `Trigger()` override**; doors only change state via scripts/GUI/boot/
 BG1-`AutoLockDoors` (`specs/doors.md` §9).
+
+## 14. The RealTime clock, AI-script swapping and the operating distance (round 76, landed)
+
+**The trigger-id masking law.** BG2's `TRIGGER.ids` values carry the bit
+`TF_CONDITION = 0x4000` (`GameScript.h:253`) — a **write-only dead flag**
+(every trigger evaluation path ignores it; grepping the tree shows no
+reader). `SetupTriggers` binds `i &= 0x3fff` and **ignores `i >=
+MAX_TRIGGERS (300)`** (`GameScript.cpp:1394–1395`); `SetupActions` does **no
+masking** — `ACTION.ids` values bind verbatim. Consequence on the demo:
+`0x40B5/0x40B6/0x40B7` (RealGlobalTimerExact/Expired/NotExpired) bind at
+masked **181/182/183**, and action 268/60/208 bind verbatim. Any ids-probe
+must mask triggers and must not mask actions.
+
+**Two clocks.** `Game::RealTime` (`Game.h:254`) increments once per real
+10 Hz tick **regardless of `DF_FREEZE_SCRIPTS`** — the three increment sites
+are `GlobalTimer.cpp:30/161/186` (fade/pause/dialog passes); `GameTime`
+(our `world.time`) freezes while a dialog holds the script clock (§9's
+`GlobalTimerExpired` world). Timers therefore come in two species: the §9
+`SetGlobalTimer` family stamps expiry on `GameTime`, the `RealSetGlobalTimer`
+family on `RealTime`.
+
+- **`RealSetGlobalTimer` (ACTION.ids 268, `Actions.cpp:176–182`)**:
+  `SetVariable(Sender, string0, int0 * defaultTicksPerSec + RealTime)` —
+  the duration is seconds scaled by the config tick rate (15 on the demo),
+  stamped as an **absolute `RealTime` deadline**. This releases the §9
+  deferral (`RealSetGlobalTimer` 29 / `RealGlobalTimerExpired` 21 full-disc
+  occurrences — only the Expired variant ships on the disc). The
+  `globaljaheiraromance` scripts stamp 1/10/30/3600/36000 s.
+- **`RealGlobalTimerExact`/`Expired`/`NotExpired` (masked 181/182/183,
+  disc `0x40B5–7`, `Triggers.cpp:778–805`)**: all three first require the
+  global to be **present and nonzero** (`valid && value1 != 0` — a zero
+  timer ≡ missing, unlike the §9 `GlobalTimer*` pair which treat 0 as
+  expired-immediately); then Exact is `value1 == RealTime` (a **one-tick
+  window** — the trigger can fire on exactly the deadline tick and never
+  again), Expired is strict `value1 < RealTime` (equality is **not**
+  expired), NotExpired is `value1 > RealTime`. The disc only uses
+  `RealGlobalTimerExpired`.
+- **Deviation**: our `game.realTime` increments once per `worldTick`
+  (`game.js`), so it tracks `gameTime` 1:1 except while a **modeled**
+  dialog freeze holds `gameTime` — upstream's unmodeled pauses/fades would
+  diverge further. `advanceTime` bumps `gameTime` only (tests set
+  `game.realTime` to model a live session).
+
+**`ChangeAIScript` (ACTION.ids 60, `Actions.cpp:897–905` +
+`Scriptable::SetScript` `Scriptable.cpp:120–139`)**: `int0 >= MAX_SCRIPTS
+(8)` → silent release; empty / `"NONE"` resref **clears the slot** (BG2
+`UseAsLibrary = false`); otherwise the slot is swapped. Deviations: the
+running-script → `dead = true` lifecycle is not modeled — the swap is a
+synchronous atomic `Scriptable.replaceScript(slot, compiled | null)`; the
+`.bs` / `AI_SCRIPT_LEVEL` branch is out of scope (host AI level unmodeled).
+Disc users swap `druidx` (slot 2), `wtarsgt` (slot 7) and clear slots 2/6/7
+with empty resrefs. This landed the **script loader seam**
+(`sim/script-loader.js`): `createScriptLoader(scheduler)` caches
+resRef→`CompiledScript | null`; an action holding on `peek() === undefined`
+kicks `load()` and re-applies on the next pass (the `applySpellWaitRef`
+pattern); a scheduler miss is **cached as null** — a silent inert slot, and
+crucially the hold releases on the next pass instead of hanging.
+`area-boot.js` shares the same loader instance (`game.scriptLoader`).
+
+**The 40 px operating distance.** `MoveToObjectNoInterrupt` (ACTION.ids 208,
+`Actions.cpp:1484–1487`) is `MoveToObjectCore(..., IF_NOINT, false)`; both
+it and plain `MoveToObject` (no users among the shipped demo scripts —
+ported to complete the family) share the core (`GSUtils.cpp:1425–1475`): an unresolved
+operand **releases with no interrupt** (the `R_ERROR` limb); then
+`if (PersonalDistance(owner, target) < MAX_OPERATING_DISTANCE)` —
+`MAX_OPERATING_DISTANCE = 40` px (`GameScript.cpp:53`) — `Interrupt()` (only
+under `IF_NOINT`) and release; otherwise `WalkTo(dest + Int0/Int1 offset)`
+**re-issued only if `!InMove || Destination != dest`**, and still-`!InMove`
+after the call → release (+ `Interrupt()` under `IF_NOINT`). The distance is
+**center-to-center after radii**: `PersonalDistance = hypot − 4·c2r(a) −
+4·c2r(b)` (`Core.cpp:84–97`, `circleSize2Radius(1) = 3`), so a circle-size-1
+pair releases below 40 + 24 = **64 px center gap**. `Interrupt()` clears
+`IF_NOINT` (`Scriptable.cpp:592`). Deviations: the operating-distance release
+**stops** the walk (upstream lets the blocked path stall; our collision
+resolution cannot bump into the target, so a held `MoveToObject` would
+retry-ping-pong forever); a cross-area target releases instead of
+transitioning; the demo's `tiana.bcs` passes empty operands → the
+`R_ERROR` release limb runs without interrupting. Tests:
+`script-real-timers.test.js` +8 (clock, all three comparisons, the
+dialog-freeze divergence, loader hold-and-release, miss caching, disc
+binding of 268/60/208 + 0x40B5–7).

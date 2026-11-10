@@ -326,6 +326,28 @@ export function registerCoreTriggers(registry) {
 		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
 		return value !== 0 && value > (world.gameTime ?? 0) ? 1 : 0;
 	});
+	// The RealGlobalTimer family (Triggers.cpp:778–805) is the same three
+	// comparisons with `valid && value1` guards, but against Game::RealTime
+	// (Game.h:254 — ticks spent inside the engine, which also run during
+	// frozen dialogs; GlobalTimer.cpp:30/161/186), written by the
+	// RealSetGlobalTimer action (Actions.cpp:176–182). Exact is not just
+	// `value1 == RealTime`: the variable must exist *and* be non-zero
+	// (Triggers.cpp:782–788), so a missing timer is never "exact". Disc ids
+	// TRIGGER.ids 0x40B5/0x40B6/0x40B7 → dispatch-masked (GameScript.cpp
+	// :1394–1395, `i &= 0x3fff`) to 181/182/183; RealGlobalTimerExpired is
+	// the disc's only user (×6: bgscript.bcs, ar0602.bcs …).
+	registerTrigger(registry, "RealGlobalTimerExact", ({ trigger, world }) => {
+		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+		return value !== 0 && value === (world.realTime ?? 0) ? 1 : 0;
+	});
+	registerTrigger(registry, "RealGlobalTimerExpired", ({ trigger, world }) => {
+		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+		return value !== 0 && value < (world.realTime ?? 0) ? 1 : 0;
+	});
+	registerTrigger(registry, "RealGlobalTimerNotExpired", ({ trigger, world }) => {
+		const value = world.getVariable?.(trigger.str0, trigger.str1) ?? 0;
+		return value !== 0 && value > (world.realTime ?? 0) ? 1 : 0;
+	});
 	// Triggers.cpp:4064–4070 TimerExpired(I:TimerID) → Scriptable::TimerExpired
 	// (Scriptable.cpp:1663–1675): the per-scriptable timer started by the
 	// StartTimer action. Two quirks kept verbatim: expiry `<=` GameTime

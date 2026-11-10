@@ -2595,3 +2595,63 @@ duck-typed trapped+detectable+script, Ctrl+D finds: `trapDetected` 1,
 
 - unfound — Ctrl+D finds _nothing_, proving the invisible-door cursor
   swallow `:1385–1390` end to end).
+
+## 2026-11-10 — round 76: the second clock — RealTime timers, ChangeAIScript and the 40 px operating distance
+
+Picked the three biggest remaining BCS action gaps (RealSetGlobalTimer,
+ChangeAIScript, MoveToObjectNoInterrupt) plus their trigger pair, and in the
+process dug the **ids-table masking law**: BG2's `TRIGGER.ids` values carry
+`TF_CONDITION = 0x4000` (`GameScript.h:253`) — a **write-only dead flag**,
+no code reads it — and `SetupTriggers` binds `i &= 0x3fff` while ignoring
+`i >= MAX_TRIGGERS (300)` (`GameScript.cpp:1394–1395`); `SetupActions` masks
+nothing. So the demo's `0x40B5/40B6/40B7` bind as **181/182/183**. Every
+future ids probe must mask triggers and must not mask actions — written into
+`specs/bcs-interpreter.md` §14.
+
+**RealTime is a second clock.** `Game::RealTime` (`Game.h:254`) ticks once
+per real 10 Hz tick at three sites (`GlobalTimer.cpp:30/161/186`) **immune
+to `DF_FREEZE_SCRIPTS`** — dialogs, fades and pauses stop `GameTime` but
+never `RealTime`. We add `game.realTime` incremented per `worldTick`
+(deviation: pauses/fades unmodeled, so the clocks diverge only during our
+modeled dialog freezes — pinned by a test). `RealSetGlobalTimer`
+(`Actions.cpp:176–182`) stamps `int0 * defaultTicksPerSec + RealTime` into
+the global (an absolute RealTime deadline; `ticksPerSec` is the **config**
+value — 15 on the demo, not the 10 Hz fallback); the
+`RealGlobalTimerExact/Expired/NotExpired` trio (`Triggers.cpp:778–805`) all
+require **present and nonzero** (`valid && value1 != 0` — a zero timer ≡
+missing, the inverse of §9's `GlobalTimerExpired`-treats-0-as-expired),
+then Exact is `== RealTime` (a literal one-tick window), Expired strict
+`<` (equality is _not_ expired), NotExpired `>`. Releases §9's deferral
+(29/21 full-disc occurrences; only Expired ships on the disc).
+
+**ChangeAIScript** (`Actions.cpp:897–905` + `Scriptable::SetScript`
+`Scriptable.cpp:120–139`): `int0 >= MAX_SCRIPTS (8)` silent release,
+empty/`"NONE"` clears the slot, otherwise swap in. Deviations: no
+running-script → `dead` lifecycle (synchronous atomic swap as the new
+`Scriptable.replaceScript(slot, compiled|null)`); the `.bs`/`AI_SCRIPT_LEVEL`
+branch out of scope. This round lands the **script loader seam** —
+`sim/script-loader.js` `createScriptLoader(scheduler)` caches
+resRef→`CompiledScript|null`; the action holds one pass on
+`peek() === undefined` (the `applySpellWaitRef` pattern) and re-applies after
+the async load; a scheduler miss is **cached as null** (silent inert slot —
+the hold must release, not hang). `area-boot.js` now shares the instance.
+
+**MoveToObjectNoInterrupt** (ACTION.ids 208, `Actions.cpp:1484–1487`) is
+`MoveToObjectCore(..., IF_NOINT, false)` with plain `MoveToObject`: the core
+(`GSUtils.cpp:1425–1475`) releases on unresolved operands **without**
+interrupting (the `R_ERROR` limb — exactly what the demo's `tiana.bcs`
+empty-operand users hit); then the **operating distance**:
+`PersonalDistance < MAX_OPERATING_DISTANCE (40 px, `GameScript.cpp:53`)` →
+`Interrupt()` (under `IF_NOINT` only; it clears `IF_NOINT`,
+`Scriptable.cpp:592`) + release. Since `PersonalDistance` subtracts both
+radii (`Core.cpp:84–97`, `c2r(1) = 3` → −24 px), a circle-size-1 pair
+releases below **64 px center gap** — we re-pinned the round-63 MoveToObject
+test to that law. Deviation: the release **stops** the walk (upstream lets
+the blocked path stall; our collision resolution cannot bump into the
+target, so a held move would retry-ping-pong). Cross-area targets release
+instead of transitioning (worldmap backlog).
+
+Tests: `script-real-timers.test.js` +8 (clock divergence under a frozen
+dialog, all three comparisons incl. the value-0 and equality edges,
+loader hold-and-release + miss caching, disc binding of 268/60/208 and
+0x40B5–7 → 181/182/183); `script-registry.test.js` re-pinned + 1.

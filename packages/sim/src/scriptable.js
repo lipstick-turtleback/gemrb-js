@@ -151,6 +151,30 @@ export class Scriptable {
 	}
 
 	/**
+	 * Scriptable::SetScript port (Scriptable.cpp:120–139) — the runtime
+	 * slot install used by ChangeAIScript (Actions.cpp:897–905), as
+	 * opposed to addScript's boot-time attach. Upstream: out-of-range idx
+	 * logs an error and does nothing (mirror the silence); a *running*
+	 * slot script gets `dead = true` and finishes its current pass,
+	 * otherwise the slot is reset immediately — sim scripts are
+	 * synchronous (no running lifecycle), so the replacement is always
+	 * the immediate reset (documented deviation). A null `script` clears
+	 * the slot — the empty/"NONE" resref arm upstream reaches by never
+	 * loading anything over the reset (Scriptable.cpp:131–134).
+	 */
+	replaceScript(slotIndex, script) {
+		if (slotIndex < 0 || slotIndex >= MAX_SCRIPTS) return; // upstream error() + return
+		this.scripts[slotIndex] = script;
+		dbg(
+			"Scripting",
+			"{} {} script slot {}",
+			describeActor(this),
+			script ? "change to" : "clear",
+			slotIndex,
+		);
+	}
+
+	/**
 	 * OverHeadText::SetText port (OverHeadText.cpp:21–28): an empty entry
 	 * invalidates the slot and hides the bubble ("Display(false)"), any
 	 * non-empty one replaces slot 0 — GemRB's append path exists only under

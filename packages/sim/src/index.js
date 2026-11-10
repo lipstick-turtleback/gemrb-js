@@ -252,6 +252,7 @@ export {
 	registerAction,
 	registerCoreActions,
 } from "./script-actions.js";
+export { createScriptLoader, isRealResRef } from "./script-loader.js";
 export { buildScriptRegistry, missingIdsTables } from "./script-registry.js";
 export {
 	blockFires,

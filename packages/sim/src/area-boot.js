@@ -16,7 +16,6 @@ import {
 	mainLogger,
 	parseAre,
 	parseAreEntities,
-	parseBcs,
 	parseCre,
 	parseItm,
 	TYPE_BY_EXT,
@@ -32,7 +31,7 @@ import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
 import { createProjectileServer } from "./projectiles.js";
 import { RandomTreasure } from "./random-treasure.js";
-import { CompiledScript } from "./script-runner.js";
+import { createScriptLoader, isRealResRef } from "./script-loader.js";
 import { Scriptable } from "./scriptable.js";
 import { createSpellLoader } from "./spells.js";
 import { STAT, StatTable } from "./stats.js";
@@ -40,14 +39,6 @@ import { STAT, StatTable } from "./stats.js";
 /** ARE ACTR slot name → position in the CRE script list (0x248). */
 const CRE_INDEX_BY_SLOT = { override: 0, class: 1, race: 2, general: 3, default: 4 };
 const ACTR_SLOTS = ["override", "general", "class", "race", "default", "specifics"];
-
-// ARE/CRE script slots spell "no script" three ways: empty, "0", and
-// (in GemRB-authored data) "NONE".
-const NO_SCRIPT = new Set(["", "0", "NONE"]);
-
-function isRealResRef(ref) {
-	return typeof ref === "string" && !NO_SCRIPT.has(ref.toUpperCase());
-}
 
 /**
  * @param {{
@@ -92,30 +83,16 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 	const entities = parseAreEntities(areBytes, header);
 
 	// One BCS parse per resRef shared by all actors (GemRB ScriptScheduler
-	// hands the same CompiledScript instance to every scriptable).
-	const cache = new Map();
-	async function loadCompiled(resRef) {
-		if (!isRealResRef(resRef)) return null;
-		const key = resRef.toUpperCase();
-		if (cache.has(key)) return cache.get(key);
-		let compiled = null;
-		try {
-			const bytes = await scheduler.getBytes(key, TYPE_BY_EXT.bcs);
-			if (!bytes || bytes.length === 0) return null; // scheduler miss is silent
-			const parsed = parseBcs({ name: key, bytes });
-			if (parsed.blocks.length > 0) compiled = new CompiledScript(parsed);
-		} catch (err) {
-			// a dangling script ref is inert (GemRB logs "not found" and moves on)
-			emit(`script ${key} not loaded: ${err.message}`, LOG_LEVEL.WARNING);
-		}
-		cache.set(key, compiled);
-		return compiled;
-	}
+	// hands the same CompiledScript instance to every scriptable). The
+	// loader is also the ChangeAIScript seam (Actions.cpp:897–905 loads a
+	// script the boot never saw — see script-loader.js).
+	const scriptLoader = createScriptLoader(scheduler, { emit });
+	game.scriptLoader ??= scriptLoader;
 
 	let areaScript = null;
 	if (isRealResRef(header.scriptName)) {
 		areaScript = new Scriptable({ type: TYPE.AREA, scriptName: header.scriptName });
-		const compiled = await loadCompiled(header.scriptName);
+		const compiled = await scriptLoader.load(header.scriptName);
 		if (compiled) areaScript.addScript(0, compiled);
 	}
 	const map = new AreaMap({ id: name, script: areaScript, searchmap });
@@ -471,7 +448,7 @@ export async function bootArea({ scheduler, game, areaResRef, searchmap = null, 
 				const creIndex = CRE_INDEX_BY_SLOT[ACTR_SLOTS[slot]];
 				if (creIndex !== undefined) resRef = cre.scripts[creIndex];
 			}
-			const compiled = await loadCompiled(resRef);
+			const compiled = await scriptLoader.load(resRef);
 			if (compiled) {
 				actor.addScript(slot, compiled);
 				scripted++;
