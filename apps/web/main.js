@@ -230,6 +230,7 @@ mainLogger.setLevel(
 	parseLogLevel(new URLSearchParams(location.search).get("grbLog"), LOG_LEVEL.COMBAT),
 );
 globalThis.grbLogger = mainLogger;
+window.__grbPushMessage = pushMessage; // e2e hook (log scrollback overflow law)
 
 // Raw engine messages always go to the console at the configured log level.
 // The Game Log's engine chip can also mirror them (off by default). Strip the

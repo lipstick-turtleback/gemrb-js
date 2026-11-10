@@ -13,6 +13,9 @@ the NPC debug rings with perspective ground circles keyed to live
 allegiance, and keeps raw engine messages in the browser console by
 default. [Rendering and speech](./specs/rendering-order.md#overhead-speech)
 and [recruitment law](./specs/bcs-interpreter.md#recruitment-after-the-rescue).
+Round 90 makes the Game Log's bottom anchor explicit past the 120-entry
+scrollback cap (tail-keyed effect, e2e flood pin) — see
+[decisions](./decisions.md#2026-11-10--round-90-game-log-anchor-past-the-scrollback-cap).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

@@ -642,6 +642,45 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(grown.height).toBeGreaterThan(before.height + 60);
 	});
 
+	test("Game Log stays pinned to the newest line after the scrollback cap", async ({ page }) => {
+		// The auto-scroll effect used to key on `filtered.length`. pushMessage
+		// caps the log at 120 entries (store.js), so once the cap is reached
+		// every append drops one old line and the length never changes again:
+		// the effect is dead for the rest of the session. The tail key keeps
+		// the anchor explicit (overlays.jsx); this pins the user-visible law —
+		// newest line in view even after a flood past the cap.
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+			timeout: 60_000,
+		});
+		// Flood deterministically through the store (the engine's own flood is
+		// ~30 lines/s at DEBUG; this is the same append path without the wait).
+		// The tail entry wraps over many rows on purpose: at the cap the DOM
+		// keeps 120 rows, so a short-only flood has a constant scrollHeight and
+		// a stale scrollTop still looks anchored. A tall newest line is what
+		// exposes the frozen anchor (the engine's scripted lines wrap too).
+		await page.evaluate(() => {
+			for (let i = 0; i < 200; i++) {
+				window.__grbPushMessage({ cat: "world", text: `scrollback ${i}` });
+			}
+			window.__grbPushMessage({
+				cat: "world",
+				text: `scrollback tail ${"wrap ".repeat(400)}`,
+			});
+		});
+		const scroll = page.locator("#messages .grb-logscroll");
+		await expect(scroll).toContainText("scrollback tail");
+		// Cap law: 120 rows total, the oldest boot lines evicted.
+		await expect(page.locator("#messages .grb-msg")).toHaveCount(120);
+		await expect(scroll).not.toContainText("You enter AR0601");
+		// And the view is still anchored to the bottom (≤2px for rounding).
+		await expect
+			.poll(() =>
+				scroll.evaluate((el) => Math.round(el.scrollHeight - el.clientHeight - el.scrollTop)),
+			)
+			.toBeLessThanOrEqual(2);
+	});
+
 	test("overhead speech stays above the sprite and fades once", async ({ page }) => {
 		await page.goto("/?game=/game&grbLog=verbose&area=AR0602");
 		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {

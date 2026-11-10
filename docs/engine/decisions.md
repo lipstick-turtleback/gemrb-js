@@ -3161,3 +3161,23 @@ the actor and enemy filters as debug affordances.
 Start the Game Log's engine filter off at every verbosity setting.
 The raw stream still reaches the browser console according to the
 engine log level. The filter can mirror it on demand.
+
+## 2026-11-10 — round 90: Game Log anchor past the scrollback cap
+
+The Game Log keeps 120 entries (`pushMessage`, `apps/web/ui/store.js`).
+Past that cap every append evicts the oldest line, so the rendered length
+stops changing for the rest of the session — a length-keyed autoscroll
+effect is dead exactly when a flood is most likely. The anchor now keys on
+the tail entry's monotonic `key`, which changes on every append (and on
+filter flips that expose a different tail).
+
+Preact re-attaches inline function refs on every render, so the
+`.grb-logscroll` ref callback had in practice already re-anchored each
+time; the tail-keyed effect states the law explicitly rather than relying
+on that framework detail, and keeps working if the ref is ever hoisted or
+removed. New Playwright pin floods 200 entries plus one deliberately tall
+(wrapped) line through the store and asserts the view stays bottom-anchored
+while the oldest line is evicted — the store now exposes
+`window.__grbPushMessage` as an e2e hook (same append path as the host,
+no synthetic DOM pokes). No upstream equivalent: GemRB's message window
+has no scrollback cap to test.

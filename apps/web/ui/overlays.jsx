@@ -77,9 +77,17 @@ function MessageWindow() {
 	// unpin-on-scroll-up. The anchor is re-applied on every new entry AND on
 	// every (re)mount: a close→reopen leaves no stale scroll offset behind
 	// (the old effect ran only on length change and missed the reopen).
+	// Keyed on the TAIL KEY, not the length: pushMessage caps the scrollback
+	// at 120 (store.js:162), and once the cap is reached every append drops
+	// one old entry — the length never changes again, so a length-keyed
+	// effect is dead for the rest of the session. (The ref below re-anchors
+	// on every render today because Preact re-attaches inline refs, but the
+	// anchor must not depend on that accident: keying the effect on the tail
+	// keeps "newest line in view" true if the ref is ever hoisted or removed.)
+	const tail = filtered.at(-1)?.key ?? 0;
 	useLayoutEffect(() => {
 		if (logScroll.el) logScroll.el.scrollTop = logScroll.el.scrollHeight;
-	}, [filtered.length]);
+	}, [tail]);
 	return (
 		<WindowPanel
 			id="messages"
