@@ -239,3 +239,73 @@ test("LEAT01's equipping block caps a real actor's AC to 8 from disc bytes", { s
 		"per-type modifiers return to 0 with the armor off",
 	);
 });
+
+test("equip-to-swing: shield cannot mask the weapon; projection keeps every combat field (P09)", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { createGameSources, parse2da, parseItm, findWeaponExtHeader, TYPE_BY_EXT } = await import(
+		"@grb/core"
+	);
+	const { deriveSlotTypes, equippedMainHand, weaponInfoFromHeader } = await import("@grb/sim");
+
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const slottype = parse2da(
+		new TextDecoder().decode(await scheduler.getBytes("SLOTTYPE", TYPE_BY_EXT["2da"])),
+		"SLOTTYPE",
+	);
+	const ctx = deriveSlotTypes(slottype);
+	const load = async (resref) =>
+		parseItm({ name: resref, bytes: await scheduler.getBytes(resref, TYPE_BY_EXT.itm) });
+
+	// Audit P09 symptom: the web equip path scanned the lowest occupied
+	// weapon-masked row, and BG2's off-hand row 9 (mask shield|weapon, 260)
+	// holds the shield — the shield won and the equipped sword was invisible
+	// to combat. equippedMainHand takes the Quick Weapon band 35–38 first.
+	const inv = {
+		items: [
+			{ resref: "SHLD01", location: 9 },
+			{ resref: "SW1H01", location: 35 },
+		],
+	};
+	const pick = equippedMainHand({ inv, ...ctx });
+	assert.equal(pick.slot, 35);
+	assert.equal(pick.entry?.resref, "SW1H01");
+	// The shield itself projects to fists: no weapon extended header on disc.
+	assert.equal(weaponInfoFromHeader(findWeaponExtHeader(await load("SHLD01")), "SHLD01"), null);
+
+	// AUTOEQUIP lands a lone one-handed weapon on row 9 (round-81 pin), so
+	// that row is the fallback main hand when the band is empty; nothing
+	// equipped stays on the fist fallback.
+	assert.equal(
+		equippedMainHand({ inv: { items: [{ resref: "SW1H01", location: 9 }] }, ...ctx }).slot,
+		9,
+	);
+	assert.equal(equippedMainHand({ inv: { items: [] }, ...ctx }).slot, -1);
+
+	// P09's second half: the web projection copied dice but dropped `range`,
+	// `rechargeFlags` and the `altDice*` triplet that combat.js consumes.
+	// One full-shape pin proves the shared writer carries them all.
+	const w = weaponInfoFromHeader(findWeaponExtHeader(await load("SW1H01")), "SW1H01");
+	assert.deepEqual(w, {
+		resRef: "SW1H01",
+		diceThrown: 2,
+		diceSides: 4,
+		damageBonus: 0,
+		damageType: 3,
+		thac0Bonus: 0,
+		range: 1,
+		altDiceSides: 0,
+		altDiceThrown: 0,
+		altDamageBonus: 0,
+		rechargeFlags: 3, // USESTRENGTH|USESTRENGTH_DMG (Item.h:55/57)
+	});
+	// Reach law: the greatsword header carries range 2 (Inventory.cpp:1515
+	// +1 → 3 feet), so an equipped reach weapon swings before fists would walk.
+	assert.equal(weaponInfoFromHeader(findWeaponExtHeader(await load("SW2H10")), "SW2H10").range, 2);
+});

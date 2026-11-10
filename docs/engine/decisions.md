@@ -3203,3 +3203,36 @@ now land their payload at cast end via the documented direct-apply fallback
 (specs/projectiles.md §7) rather than riding the default projectile —
 explosion/child simulation is still unported. Law: specs/projectiles.md §3,
 feature-audit P12.
+
+## 2026-11-10 — round 92: one weapon projection, band-aware main hand (audit P09)
+
+Audit P09 was two bugs wearing one coat. The web `syncEquippedWeapon`
+copied the dice fields of an ITM weapon header but silently dropped
+`range` (`Inventory.cpp:1515`), `rechargeFlags` (`Item.h:55/58`,
+`Actor.cpp:7166–7172`) and the `altDice*` triplet (`Item.h:121/132/134`,
+consumed by the MC_LARGE_CREATURE limb at `Actor.cpp:7551–7555`) — so a
+player's greatsword swung with fists' reach and drow weapons lost their
+alternate dice. The NPC boot path (`area-boot.js loadWeapon`) carried
+them, which is why only player equipment broke. Both writers now call
+the shared `weaponInfoFromHeader` in `combat.js`; the fist case is the
+documented `null` (`diceSides === 0`).
+
+The second bug was slot choice: the scan picked the lowest-numbered
+occupied row whose mask accepts weapons. BG2 row 9 (off-hand, mask
+shield|weapon) is where AUTOEQUIP lands a lone weapon, but a shield
+worn there outranked a sword in the Quick Weapon band — the equipped
+weapon became invisible to combat. `equippedMainHand` (`equip.js`)
+now mirrors the engine's read order: the `SLOT_EFFECT_MELEE` band 35–38
+first (the position `GetEquippedSlot` reads the equipped word from,
+`Inventory.cpp:1295–1308`, `CREImporter.cpp:1102–1114`), then the first
+weapon-masked row as the AUTOEQUIP fallback. Deviation: upstream's
+AUTOEQUIP damage ranking (`Inventory.cpp:1784–1825`) is unported — the
+first weapon-masked row wins, not the best weapon.
+
+Coverage: `equip.test.js` pins the band-over-row order synthetically;
+`equip-real-disc.test.js` adds the audit's acceptance integration on the
+real tables — SHLD01 on row 9 cannot mask SW1H01 in the band, the shield
+alone projects to `null`, the longsword projection is pinned field for
+field (`range 1`, `rechargeFlags 3` = USESTRENGTH|USESTRENGTH_DMG), and
+SW2H10's header `range 2` proves reach survives the projection.
+Law: feature-audit P09.

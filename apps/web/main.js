@@ -52,6 +52,7 @@ import {
 	detectTrap,
 	EA,
 	equippedBySlot,
+	equippedMainHand,
 	equippedSlots,
 	FT_ACTIONS,
 	FT_MISC,
@@ -81,7 +82,6 @@ import {
 	Scriptable,
 	Searchmap,
 	SLOT_ANY,
-	SLOT_MASK,
 	STAT,
 	StatTable,
 	snapToWalkable,
@@ -93,6 +93,7 @@ import {
 	tryDisarm,
 	tryPickLock,
 	unequipSlot,
+	weaponInfoFromHeader,
 } from "@grb/sim";
 import { creatureIdentity, creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import { createIconService } from "./icons.js";
@@ -2594,32 +2595,19 @@ function bindTradeUi() {
 	// GetWeaponHeaderNumber, Item.cpp:119–138; bonuses applied at Actor.cpp:
 	// 6994–7004) and falls back to the fist item when nothing suitable is
 	// carried (:7125–7133). Deviations: we re-derive on equip/unequip clicks
-	// instead of per-attack, and the "main hand" is the lowest-index existing
-	// SLOTTYPE.2DA slot whose col0 mask carries SLOT.weapon (dual-wield
-	// off-hand is backlog). Null dice leave combat.attackRoll on its FIST.
+	// instead of per-attack, and the main hand is sim/equip.js
+	// equippedMainHand's selection (no CRE equipped word / dual wield).
+	// Projection is the same combat.js weaponInfoFromHeader the boot path
+	// uses, so range/rechargeFlags/altDice cannot drift between the two
+	// writers (audit P09). Null dice leave combat.attackRoll on its FIST.
 	const syncEquippedWeapon = async (owner) => {
 		const ctx = sim?.equip;
 		if (!ctx || !owner) return;
-		const at = (slotIdx) => ctx.inv.items.find((e) => e.location === slotIdx);
-		const slot = ctx.slotTypes.findIndex(
-			// row exists (mask defined, row-name domain) and takes weapons
-			(mask, i) => mask !== undefined && (mask & SLOT_MASK.weapon) !== 0 && at(i),
-		);
-		const carried = slot >= 0 ? at(slot) : null;
-		const entry = carried ? ctx.itemFor(carried.resref) : null;
+		const { entry: carried } = equippedMainHand(ctx);
+		const item = carried ? ctx.itemFor(carried.resref) : null;
 		// The header table only exists after the ITM parse (cached promise).
-		await entry?.ready?.catch(() => {});
-		const h = entry?.weapon;
-		owner.weapon = h?.diceSides
-			? {
-					resRef: carried.resref,
-					thac0Bonus: h.thac0Bonus,
-					damageBonus: h.damageBonus,
-					diceThrown: h.diceThrown,
-					diceSides: h.diceSides,
-					damageType: h.damageType,
-				}
-			: null;
+		await item?.ready?.catch(() => {});
+		owner.weapon = weaponInfoFromHeader(item?.weapon, carried?.resref);
 	};
 	// The "New hero" reroll re-derives the melee dice too; expose the seam
 	// without hoisting the whole trade binder.

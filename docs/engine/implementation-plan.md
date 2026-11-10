@@ -19,6 +19,11 @@ scrollback cap (tail-keyed effect, e2e flood pin) — see
 Round 91 fixes the area-extension `.PRO` size law (audit P12): the block is
 readable through 0x24B and the canonical record is 0x300 bytes, so all 94
 flagged demo projectiles now decode. [Projectile layout](./specs/projectiles.md#3-pro-v10-binary-layout).
+Round 92 closes audit P09: player equipment and NPC boot now share the
+`weaponInfoFromHeader` projection (range, rechargeFlags and alt-dice no
+longer dropped), and `equippedMainHand` reads the melee-effect band before
+AUTOEQUIP's row, so a worn shield cannot mask the swing.
+[decisions](./decisions.md#2026-11-10--round-92-one-weapon-projection-band-aware-main-hand-audit-p09).
 
 M0 (resource pipeline) is done and green: KEY/BIF/TLK/BAM/MOS/TIS/PAL/IDS/
 2DA/WED/BMP/PNG/RLE decode in `packages/core`, Canvas2D area viewer in

@@ -287,6 +287,43 @@ function offHandBlocked(inv, slot, itemFlagsOf) {
 }
 
 /**
+ * The main-hand weapon entry whose dice combat swings.
+ *
+ * GemRB's main hand is `GetEquippedSlot()` — the CRE "equipped" word plus
+ * SLOT_MELEE (Inventory.cpp:1295–1308; the word is read at
+ * CREImporter.cpp:1102–1114 and is 0–3 for the quick-weapon band, 1000 for
+ * "fists"), and when that word is fist the engine ranks the band by damage
+ * potential (EquipBestWeapon, Inventory.cpp:1784–1825). We model neither the
+ * equipped word nor dual wielding (deviation, decisions.md 2026-11-10), so:
+ *   1. the first occupied SLOT_EFFECT_MELEE row — the 35–38 Quick Weapon
+ *      band the equipped word indexes into;
+ *   2. failing that, the first occupied row whose col0 mask accepts
+ *      SLOT_MASK.weapon — on BG2 the left-hand row 9, which is exactly where
+ *      AddSlotItem's AUTOEQUIP walk lands a lone one-handed weapon
+ *      (equip.js header note), so the equip click still swings. GemRB would
+ *      instead leave the main hand on the fist item until a quick-weapon
+ *      slot is selected (EquipBestWeapon's damage ranking is not ported).
+ * @param {{ inv: { items: EquippableEntry[] }, slotTypes: number[],
+ *   slotEffect: number[] }} ctx
+ * @returns {{ slot: number, entry: EquippableEntry | null }}
+ */
+export function equippedMainHand({ inv, slotTypes, slotEffect }) {
+	const at = (slot) => inv.items.find((e) => e.location === slot);
+	for (let i = 0; i < slotEffect.length; i++) {
+		if (slotEffect[i] !== SLOT_EFFECT_MELEE) continue;
+		const entry = at(i);
+		if (entry) return { slot: i, entry };
+	}
+	for (let i = 0; i < slotTypes.length; i++) {
+		const mask = slotTypes[i];
+		if (mask === undefined || (mask & SLOT_MASK.weapon) === 0) continue;
+		const entry = at(i);
+		if (entry) return { slot: i, entry };
+	}
+	return { slot: -1, entry: null };
+}
+
+/**
  * View helper: equipment slot → entry map (only occupied slots).
  * @param {{ items: EquippableEntry[] }} inv
  */

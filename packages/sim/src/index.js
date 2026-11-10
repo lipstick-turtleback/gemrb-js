@@ -66,6 +66,7 @@ export {
 	refreshDexterityAc,
 	WEAPON_BYPASS,
 	WEAPON_MELEE,
+	weaponInfoFromHeader,
 	withinPersonalRangeFeet,
 } from "./combat.js";
 export {
@@ -196,6 +197,7 @@ export {
 	deriveSlotTypes,
 	equipEntry,
 	equippedBySlot,
+	equippedMainHand,
 	ITEM_NOT_OFFHAND,
 	ITEM_TWO_HANDED,
 	SLOT_ANY,

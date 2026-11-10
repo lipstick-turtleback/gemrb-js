@@ -23,6 +23,7 @@ import {
 } from "@grb/core";
 
 import { ensureDexMods, ensureStrMods } from "./ability-bonuses.js";
+import { weaponInfoFromHeader } from "./combat.js";
 import { TYPE } from "./constants.js";
 import { GroundContainer } from "./containers.js";
 import { createDlgLoader, createTableLoader } from "./dialog.js";
@@ -597,33 +598,11 @@ async function loadWeapon(scheduler, cre, log) {
 		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.itm);
 		if (!bytes || bytes.length === 0) return null;
 		const itm = parseItm({ bytes, name: resRef });
-		const header = findWeaponExtHeader(itm);
-		if (!header?.diceSides) return null; // no weapon header: fists
-		return {
-			resRef, // creature-info.js shows `weapon?.resRef || "fists"`
-			diceThrown: header.diceThrown,
-			diceSides: header.diceSides,
-			damageBonus: header.damageBonus,
-			damageType: header.damageType,
-			thac0Bonus: header.thac0Bonus,
-			// Extended-header Range (ITMImporter.cpp, offset 0x0e):
-			// WeaponInfo.range = header->Range + 1 (Inventory.cpp:1515),
-			// clamped by GetVisualRange in Actor::GetWeaponRange
-			// (Actor.cpp:7670–7672) — the Attack walk-or-swing limb.
-			range: header.range,
-			// AltDice triplet (Item.h:121/132/134, read in the same extended
-			// header pass — ITMImporter.cpp:271/285/287): consumed by combat.js
-			// when the target carries MC_LARGE_CREATURE (Actor.cpp:7551–7555).
-			altDiceSides: header.altDiceSides,
-			altDiceThrown: header.altDiceThrown,
-			altDamageBonus: header.altDamageBonus,
-			// RechargeFlags gates the STR ability bonus on the hit check:
-			// bit 1 USESTRENGTH / bit 8 USESTRENGTH_HIT (Item.h:55/58;
-			// Inventory.cpp:1527/1529; Actor.cpp:7166–7172). The loader's
-			// dagger/shortsword finesse XOR (ITMImporter.cpp:301, bit 16)
-			// is deliberately ignored — dead in BG2, ability-bonuses.js.
-			rechargeFlags: header.rechargeFlags,
-		};
+		// Shared with the web equip path (main.js syncEquippedWeapon): audit
+		// P09 caught the player projection silently dropping range,
+		// rechargeFlags and the altDice triplet (combat.js
+		// weaponInfoFromHeader). null = no weapon header → fists.
+		return weaponInfoFromHeader(findWeaponExtHeader(itm), resRef);
 	} catch (err) {
 		// GemRB keeps walking a creature whose weapon cannot be read.
 		log(`itm ${resRef} failed to parse: ${err.message}`);

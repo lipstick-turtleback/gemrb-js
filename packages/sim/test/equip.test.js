@@ -13,6 +13,7 @@ import {
 	deriveSlotTypes,
 	equipEntry,
 	equippedBySlot,
+	equippedMainHand,
 	ITEM_NOT_OFFHAND,
 	ITEM_TWO_HANDED,
 	SLOT_ANY,
@@ -145,4 +146,30 @@ test("AUTOEQUIP walks rows in order: off-hand before melee, never the pack", () 
 		],
 	};
 	assert.equal(autoEquip({ inv: inv4, index: 1, ...ctx }).slot, 20);
+});
+
+test("equippedMainHand: melee band first, AUTOEQUIP's left-hand landing as fallback", () => {
+	// nothing carried → no dice (combat.attackRoll falls back to fists)
+	assert.deepEqual(equippedMainHand({ inv: { items: [] }, ...ctx }), { slot: -1, entry: null });
+
+	// AUTOEQUIP put the lone one-handed sword in the left-hand row 9; its
+	// mask accepts weapons, so it is the fallback main hand (deviation from
+	// GemRB's fist-until-selected rule, see equip.js)
+	const inv = { items: [{ resref: "SW1H", location: 9 }] };
+	assert.equal(equippedMainHand({ inv, ...ctx }).slot, 9);
+
+	// an occupied Quick Weapon row is the real main hand and wins over 9
+	const both = {
+		items: [
+			{ resref: "SW1H", location: 9 },
+			{ resref: "SW2H", location: 20 },
+		],
+	};
+	const pick = equippedMainHand({ inv: both, ...ctx });
+	assert.equal(pick.slot, 20);
+	assert.equal(pick.entry, both.items[1]);
+
+	// a non-weapon equip slot (ring) is never a main hand
+	const ringOnly = { items: [{ resref: "RING", location: 12 }] };
+	assert.equal(equippedMainHand({ inv: ringOnly, ...ctx }).slot, -1);
 });

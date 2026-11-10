@@ -88,6 +88,13 @@ normal door interactions. AR0602's `Tran0601` has the party travel
 flag, so the end-to-end check also needs to gather and carry Imoen.
 [Recruitment and route prerequisites](bcs-interpreter.md#recruitment-after-the-rescue)
 
+Round 92 addresses P09. Both `syncEquippedWeapon` and the NPC boot
+path now consume the shared `weaponInfoFromHeader` writer, and
+`equippedMainHand` resolves the Quick Weapon band before the
+AUTOEQUIP landing row. The real-disc integration equips a disc
+shield on row 9, a longsword in the band, and pins the greatsword's
+range 2 and longsword's `rechargeFlags 3` through the projection.
+
 ## Confirmed defects and flakes
 
 | ID      | Priority                                        | Finding                                                              | Evidence and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -104,6 +111,20 @@ flag, so the end-to-end check also needs to gather and carry Imoen.
 | **P10** | Playable loop                                   | **Desktop browser picker advertises unavailable areas.**             | The Chromium dropdown had 249 options including its placeholder. KEY membership admits 248 areas, but only eight in this installation have readable ARE, actual WED and primary TIS bytes. For example, AR0700 has ARE and script data but its floor WED is unavailable. Distinguish missing archives from missing runtime support and verify an advertised area can actually load its floor. [Picker](../../../apps/web/main.js#L352), [floor loader](../../../packages/core/src/world/area.js#L39)                                                                                                   |
 | **P11** | Gate reliability                                | **Real-data Dexterity AC test is flaky.**                            | The first real-data suite failed at `ensureDexMods resolved from the disc`. The isolated test and a full rerun passed. The test sleeps 50 ms after starting asynchronous I/O. STR has the same test pattern. The production loaders are also fire-and-forget, so a first combat tick can read a missing ability row. Test and runtime should await actual readiness and exercise a deliberately delayed load. [DEX test](../../../packages/sim/test/dexmod-real-disc.test.js#L33), [ability loading](../../../packages/sim/src/ability-bonuses.js#L115)                                                |
 | **P12** | After basic fight, sooner if the slice needs it | **Canonical extended projectiles fail decode.**                      | Every one of the 94 flagged area-extension records tested was 768 bytes, while the JS parser requires 1,024. `ARROWEX`, `CLOUD`, and `CLOUDKIL` are examples. The failure is separate from the unimplemented explosion simulation. Pin the 0x300-byte layout with a real-disc case and keep a genuinely truncated case. [Decoder](../../../packages/core/src/formats/pro.js#L237), [projectile spec](projectiles.md#3-pro-v10-binary-layout)                                                                                                                                                           |
+
+**P09 fixed in round 92.** The equip→combat contract is now one
+function: `weaponInfoFromHeader` (`combat.js`) carries the whole
+header (`range` from `Inventory.cpp:1515`, `rechargeFlags` from
+`Item.h:55/58`, the `altDice*` triplet), and both writers —
+`syncEquippedWeapon` and the boot `loadWeapon` — consume it.
+`equippedMainHand` (`equip.js`) picks the melee-effect band first,
+which is the equipped-word position, and falls back to the first
+weapon-masked row, which is where AUTOEQUIP lands. The acceptance
+integration is in `equip-real-disc.test.js`: SHLD01 on row 9 with
+SW1H01 in the Quick Weapon band swings the sword, the shield alone
+projects to fists, and SW2H10's header `range 2` reaches combat.
+Known deviation: AUTOEQUIP's damage ranking (`Inventory.cpp:1784–1825`)
+is not ported — the first weapon-masked row wins, not the best weapon.
 
 **P12 fixed in round 91.** The 1,024-byte minimum was the bug: GemRB reads
 the extension through `tileCoord` (0x24B) and skips the 180-byte reserved
