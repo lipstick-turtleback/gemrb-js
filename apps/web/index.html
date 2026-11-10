@@ -98,6 +98,19 @@
 			#ctx-menu button:disabled { color: var(--dim); cursor: not-allowed; }
 			#ctx-menu .ctx-head { color: var(--accent); font-size: 11px;
 				text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 6px; }
+			/* Mini actor info on mouse hover (main.js updateActorTip): a
+			   web-native convenience — upstream has item tooltips only
+			   (Item.h GetToolTip), never world-space actors. Text → DOM per
+			   the rendering split; anchored above the hovered head. */
+			#actor-tip { position: absolute; z-index: 9; pointer-events: none;
+				background: var(--glass-strong); backdrop-filter: var(--blur);
+				-webkit-backdrop-filter: var(--blur); border: var(--hair);
+				border-radius: 6px; padding: 4px 8px; font-size: 11px;
+				line-height: 1.45; white-space: nowrap; }
+			#actor-tip[hidden] { display: none; }
+			#actor-tip .tip-head { color: var(--accent); }
+			#actor-tip .tip-sub { color: var(--dim); }
+			#actor-tip .tip-bad { color: #ff8a70; }
 			/* Preact overlay layer (AGENTS.md pixels-vs-DOM law): every
 			   window is a .grb-win — draggable title bar + 8 resize handles,
 			   geometry persisted per id by ui/windows.jsx. */
@@ -272,6 +285,9 @@
 			<!-- Context action menu (main.js openCtxMenu): entries from
 			     sim/interaction.js availableActions; verbs decided in the sim. -->
 			<div id="ctx-menu" hidden></div>
+			<!-- Mini hover info chip (main.js updateActorTip): hp / race /
+			     class / hostility of the hovered actor, DOM over the canvas. -->
+			<div id="actor-tip" hidden></div>
 			<div id="ui"></div>
 			<div id="empty">
 				<div>

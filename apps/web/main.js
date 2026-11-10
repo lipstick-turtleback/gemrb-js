@@ -59,6 +59,8 @@ import {
 	IF_REALLYDIED,
 	INTERACT_RANGE_PX,
 	inInteractRange,
+	isHostileTo,
+	isTalkable,
 	Movable,
 	makeDefaultPC,
 	makeInventory,
@@ -1553,6 +1555,8 @@ function drawSim(ctx) {
 			ctx.fillText(name, hv.pos.x, hv.pos.y - up - 5);
 		}
 	}
+	// …and the DOM mini tooltip above it (text → DOM per the rendering split).
+	updateActorTip(hv);
 	ctx.restore();
 }
 
@@ -1590,6 +1594,87 @@ view.addEventListener("mousemove", (e) => {
 	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
 });
+
+// ── Mini actor info on mouse hover ───────────────────────────────────────────
+// User request: mini character/NPC info (hp / race / hostility / …) visible by
+// just hovering. Deviation, stated per the parity law: upstream GemRB has
+// tooltips only for GUI-chrome content — the Tooltip widget (GUI/Tooltip.h:35,
+// built by Interface::CreateTooltip Interface.cpp:1973, hung on the
+// WindowManager WindowManager.cpp:37, content fed from tooltips.2da
+// ItemMgr.h:29 via Item.h:123, plus worldmap points of interest
+// WorldMap.h:66) — world-space actors get no tooltip anywhere in the tree.
+// The hovered creature's HP bar is a canvas affordance we ported earlier.
+// This DOM chip above the head is therefore a web-native convenience, but
+// every byte it shows is live sim state: hp/hpMax (Actor stats), race/class
+// from the parsed CRE via the IDS tables, and the hostility verdict from the
+// same law the interaction cursor uses (isHostileTo ≡ GameControl.cpp:1435,
+// isTalkable ≡ :1462).
+const actorTip = el("actor-tip");
+let tipIds = null;
+let tipIdsLoading = false;
+function tipSym(ids, kind, value) {
+	const sym = ids?.get(kind)?.symbolOf(value);
+	return sym ? `${value} ${sym}` : `${value}`; // idsName law (creature-info.js)
+}
+function actorTipLines(a, ids) {
+	const lines = [];
+	lines.push([
+		"tip-head",
+		actorNames.get(a) ?? a.shortName ?? a.scriptName ?? a.creResRef ?? `#${a.globalId}`,
+	]);
+	if (a.hp !== undefined) {
+		lines.push(["", `hp ${Math.max(0, Math.round(a.hp))}/${a.hpMax ?? "?"}`]);
+	}
+	const idBits = [];
+	if (a.cre) {
+		idBits.push(`race ${tipSym(ids, "race", a.cre.race)}`);
+		idBits.push(`class ${tipSym(ids, "class", a.cre.class)}`);
+	}
+	if (idBits.length) lines.push(["tip-sub", idBits.join(" · ")]);
+	const ea = a.allegiance ?? 0;
+	const hostile = isHostileTo(ea);
+	const status = hostile ? "hostile" : isTalkable(ea) ? "talkable" : "friendly";
+	lines.push([hostile ? "tip-bad" : "", `${status} · ea ${tipSym(ids, "ea", ea)}`]);
+	return lines;
+}
+/** Rebuild only when the rendered content actually changed (draw runs at rAF). */
+let tipKey = "";
+function updateActorTip(a) {
+	if (!sim || !a || a === sim.pc) {
+		actorTip.hidden = true;
+		tipKey = "";
+		return;
+	}
+	if (!tipIds && !tipIdsLoading && game) {
+		tipIdsLoading = true;
+		void loadIdsTables(game).then((t) => {
+			tipIds = t;
+		});
+	}
+	const ids = tipIds ?? inspectIds; // inspect's cache, once loaded, serves both
+	const lines = actorTipLines(a, ids);
+	const key = `${a.globalId}|${lines.map((l) => l.join(":")).join("|")}`;
+	if (key !== tipKey) {
+		tipKey = key;
+		actorTip.replaceChildren();
+		for (const [cls, text] of lines) {
+			const div = document.createElement("div");
+			if (cls) div.className = cls;
+			div.textContent = text;
+			actorTip.append(div);
+		}
+	}
+	// Head-anchored projection: the same world→screen transform the hover HP
+	// bar paints with (phase 3), lifted above the name glyph.
+	const sx = a.pos.x * camera.scale + camera.tx;
+	const sy = (a.pos.y - labelAnchor(a) - 12) * camera.scale + camera.ty;
+	actorTip.hidden = false;
+	const r = view.getBoundingClientRect();
+	const w = actorTip.offsetWidth;
+	const h = actorTip.offsetHeight;
+	actorTip.style.left = `${Math.max(2, Math.min(sx - w / 2, r.width - w - 2))}px`;
+	actorTip.style.top = `${Math.max(2, sy - h)}px`;
+}
 
 // ── Interaction model ──────────────────────────────────────────────────────
 // The decision law lives in the sim (packages/sim/src/interaction.js, the

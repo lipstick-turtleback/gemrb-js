@@ -82,3 +82,18 @@ Pick lock (iff `lockDifficulty` — DC in `sltlock`, deferred), Remove traps (if
 APR/saving throws/moverate.2da), container item transfer window (`OpenContainer`
 `GameControl.cpp:2040`), door `openText`/`unlockUI`, spellcasting-on-target cursor, party AI
 follow-on-click.
+
+## 8. Hover info chip (web host, not engine)
+
+`apps/web/main.js updateActorTip` paints a DOM chip above the hovered actor's head every frame
+(`draw()` phase 3), showing name / `hp cur/max` / race+class (CRE bytes resolved through the IDS
+tables) / hostility word. **Deviation:** upstream tooltips exist only for GUI chrome — the
+Tooltip widget class (`GUI/Tooltip.h:35`, built by `Interface::CreateTooltip`
+`Interface.cpp:1973`, hung on the `WindowManager` `WindowManager.cpp:37`), content fed from
+`tooltips.2da` (`ItemMgr.h:29 tooltipTable`) via `Item.h:123 ieStrRef Tooltip`, plus worldmap
+points of interest (`WorldMap.h:66 GetTooltip`) — **no world-space actor tooltip exists
+anywhere in the tree**. The chip is a web-native convenience (text → DOM per the rendering
+split); every field it shows is live sim state read-only: `hp/hpMax` from Actor, race/class
+from the parsed CRE, and the same hostility verdict as §1 (`isHostileTo` → _hostile_,
+`isTalkable` → _talkable_, else _friendly_). It never mutates the sim (rule 5); the PC is
+excluded. It sits alongside the canvas hover-HP bar, not instead of it.

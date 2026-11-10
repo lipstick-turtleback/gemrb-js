@@ -2354,3 +2354,40 @@ circle-2 actor — the no-radius-term law), non-actor/unresolved/other-type
 releases.
 Specs: `specs/doors.md` §8 extended + new §9 (state-change authority, the
 correction) + §10 backlog; `specs/bcs-interpreter.md` §13 extended.
+
+## 2026-11-10 — round 72: web host — mini actor info on mouse hover (documented deviation)
+
+User request: "mini character.npc info can be seen just by mouse-hover (like
+hp/race/hostility/etc)". The web host now shows a small DOM chip above the
+hovered actor's head with **name / hp cur/max / race · class / hostility word +
+raw EA**, updated every frame from `draw()` phase 3 (`apps/web/main.js
+updateActorTip`), anchored by the same world→screen projection as the hover HP
+bar, clamped into the viewport (`openCtxMenu` pattern), rebuilt only when the
+rendered content actually changes. The PC itself is excluded.
+
+**Upstream dig (first time, cited here so nobody re-digs):** GemRB _has_ a
+tooltip system, but it is GUI chrome only — `class Tooltip`
+(`GUI/Tooltip.h:35`, `SetText :46`), constructed once by
+`Interface::CreateTooltip` (`Interface.cpp:1973`) and hung on the window
+manager (`WindowManager.cpp:37`); its _content_ comes from `tooltips.2da`
+(`ItemMgr.h:29 tooltipTable`) referenced by `Item.h:123 ieStrRef Tooltip`,
+plus worldmap pokes (`WorldMap.h:66 GetTooltip`). There is **no tooltip and no
+mouseover tooltip handling for world-space actors anywhere in the tree** —
+BG2 showed the hovered creature's health via the cursor sprite, which we
+already ported as the canvas hover-HP bar. So the chip is a **web-native
+convenience**, stated as a deviation per the parity law (`interaction.md` §8),
+but every byte it shows is live sim state read-only (rule 5): `hp/hpMax` from
+the Actor, race/class from the parsed CRE resolved through the IDS tables with
+the `creature-info.js` `idsName` fallback law (raw number when the symbol is
+unknown), and the hostility word from the §1 interaction law —
+`isHostileTo` ≡ `GameControl.cpp:1435` (`EA >= 200 || EA === 28`),
+`isTalkable` ≡ `:1462` (`EA > EA::CHARMED 6`), else _friendly_; hostile rows
+render red. The DOM is never a source of truth: the e2e test damages the actor
+through engine state and asserts the chip's hp line follows.
+
+Tests: e2e only (host code, no sim surface) — `viewer.spec.js` "hovering a
+creature shows the mini info chip": real mouse move onto MEPAIR01's projected
+screen point → chip visible, head row "Air Mephit" (TLK, async), `hp n/n`,
+`race 24 … · class …` once the IDS tables land, hostility line; engine-side
+damage reflected; mouse away → hidden. No `port-manifest.json` entry (no
+upstream behavior ported).

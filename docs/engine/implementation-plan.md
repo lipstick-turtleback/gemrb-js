@@ -476,6 +476,8 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 72): **web host — mini actor info on mouse hover** — `apps/web/main.js updateActorTip` paints a DOM chip above the hovered actor (name / hp / race · class via IDS / hostility from `isHostileTo`/`isTalkable`), refreshed every frame from draw phase 3, PC excluded, content-keyed rebuild, viewport-clamped. Deviation law: upstream tooltips are GUI chrome only (`GUI/Tooltip.h:35`, `Interface.cpp:1973`, `WindowManager.cpp:37`, `tooltips.2da` via `Item.h:123`) — no world actor tooltip exists; all chip data is live sim state read-only. e2e-only coverage; no manifest entry. Entry: `decisions.md` 2026-11-10 round 72; law `specs/interaction.md` §8.
+
 Landed (round 71): **ToggleDoor + PickLock BCS actions** — `GameScript::
 ToggleDoor` (`Actions.cpp:2612–2655`, `"nidspecial9"` `AF_BLOCKING`,
 `GameScript.cpp:834`, no ACTION.ids name) is the engine door-**use** action

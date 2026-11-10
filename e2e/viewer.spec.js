@@ -587,6 +587,57 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#inspect")).toBeVisible();
 	});
 
+	// Mini actor info on mouse hover (user request): the hovered creature gets
+	// a DOM chip above the head with hp / race / class / hostility, driven
+	// purely by mousemove → pickActor → sim.hover → draw. Web-native
+	// convenience — upstream has item tooltips only (Item.h:237 GetToolTip).
+	test("hovering a creature shows the mini info chip; moving away hides it", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await expect(page.locator("#status")).toContainText(/walk sim: \d+/i, {
+			timeout: 60_000,
+		});
+		const tip = page.locator("#actor-tip");
+		await expect(tip).toBeHidden();
+		const box = await page.locator("#view").boundingBox();
+		// Air Mephit MEPAIR01 again (same actor pick as the inspector test).
+		const pt = await page.evaluate(() => {
+			const a = window.__grbSim.map.actors[0];
+			const c = window.__grbCamera;
+			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
+		});
+		await page.mouse.move(box.x + pt.x, box.y + pt.y);
+		await expect(tip).toBeVisible({ timeout: 15_000 });
+		// Name row (TLK name resolves async), hp row from live Actor stats,
+		// race/class row once the IDS tables land, hostility row from the
+		// EA law (isHostileTo/isTalkable, GameControl.cpp:1435/:1462).
+		await expect
+			.poll(() => tip.locator(".tip-head").textContent(), { timeout: 15_000 })
+			.toContain("Air Mephit");
+		await expect(tip).toContainText(/hp \d+\/\d+/);
+		await expect
+			.poll(() => tip.textContent(), { timeout: 15_000 })
+			.toMatch(/race \d+ [A-Z_]+ · class \d+ [A-Z_]+/);
+		await expect(tip).toContainText(/hostile · ea \d+|talkable · ea \d+|friendly · ea \d+/);
+		// Content follows the sim: damage the actor through engine state and
+		// the chip's hp line must follow (projection only — the DOM is never
+		// a source of truth, rule 5).
+		const hp0 = await page.evaluate(() => window.__grbSim.map.actors[0].hp);
+		await page.evaluate(() => {
+			const a = window.__grbSim.map.actors[0];
+			a.hp = Math.max(1, a.hp - 9);
+		});
+		await expect
+			.poll(() => tip.textContent(), { timeout: 15_000 })
+			.toContain(`hp ${Math.round(hp0) - 9}/`);
+		// Move away: pick clears, chip hides.
+		await page.mouse.move(box.x + box.width - 3, box.y + box.height - 3);
+		await expect(tip).toBeHidden({ timeout: 15_000 });
+	});
+
 	// Inventory & trade (docs/engine/specs/inventory.md): g opens the
 	// paperdoll window; opening a real ARE chest opens the container window
 	// with real engine item icons (ITM inventoryIcon BAM → PNG <img>), and
