@@ -890,6 +890,80 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(disarmed.open, "disarming never opens the door").toBe(false);
 	});
 
+	test("Ctrl+D cheat key finds a trap on the hovered door and swallows secret doors from the cursor", async ({
+		page,
+	}) => {
+		// Round 75: GameControl::OnCheatKeyRelease 'd' (GameControl.cpp:945–952,
+		// reached only under Ctrl :1155–1157) — the engine's one runtime caller
+		// of Highlightable::DetectTrap / Door::TryDetectSecret. Duck-typed
+		// AR0602 door (no disc door carries Trapped) becomes detectable; the
+		// skill-256 sentinel (Highlightable.cpp:219) finds it on the strict->
+		// roll, stamping trapDetected + trigger_detected 0x54 on the door.
+		await page.goto("/?game=/game"); // AR0602, 21 doors
+		await expect(page.locator("#status")).toContainText(/ar0602: \d+×\d+px/i, {
+			timeout: 60_000,
+		});
+		const pick = await page.evaluate(() => {
+			const s = window.__grbSim;
+			const cam = window.__grbCamera;
+			cam.scale = 3;
+			const { width: cw, height: ch } = document.getElementById("view").getBoundingClientRect();
+			for (const door of s.map.doors) {
+				if (!door.visible() || door.isDoorOpen()) continue;
+				const bb = door.closedBBox;
+				const center = { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2 };
+				if (!door.hitTest(center)) continue;
+				if (Math.hypot(door.toOpen[0].x - center.x, door.toOpen[0].y - center.y) < 40) continue; // keep the PC pick off the cursor
+				// Duck-type the upstream ARE fields: Trapped + DOOR_DETECTABLE (8)
+				// + a script (Highlightable.cpp:58's gate our detectTrap port uses).
+				door.trapped = 1;
+				door.trapDetected = 0;
+				door.trapDetectionDifficulty = 0; // deterministic: any successful check beats 0
+				door.flags |= 8; // DOOR_DETECTABLE
+				if (!door.script) door.script = "E2ECheatDoor";
+				s.pc.movable?.clearPath?.(true);
+				cam.tx = cw / 2 - center.x * cam.scale;
+				cam.ty = ch / 2 - center.y * cam.scale;
+				return { name: door.scriptName, x: cw / 2, y: ch / 2 };
+			}
+			return null;
+		});
+		expect(pick, "AR0602 must have a visible closed door").toBeTruthy();
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.move(box.x + pick.x, box.y + pick.y);
+		await page.keyboard.press("Control+d");
+		await expect(page.locator("#status")).toContainText("cheat detect: trap found", {
+			timeout: 10_000,
+		});
+		const found = await page.evaluate((name) => {
+			const s = window.__grbSim;
+			const d = s.map.doors.find((x) => x.scriptName === name);
+			return {
+				detected: d.trapDetected,
+				globalId: s.pc.globalId,
+				triggers: d.triggers.filter((t) => t.id === 0x54).map((t) => t.param1),
+			};
+		}, pick.name);
+		expect(found.detected, "Highlightable::DetectTrap success limb (:232)").toBe(1);
+		// :233 — AddTrigger(trigger_detected, actorID) with our PC, the
+		// lastActorID equivalent. Door scripts don't tick (round 69 deviation),
+		// so the queue keeps the entry — the cheat→script channel is proven.
+		expect(found.triggers, "trigger_detected 0x54 with the PC globalId").toEqual([found.globalId]);
+		// The same Ctrl+D on a now-secret door must find nothing: the cursor
+		// law nulls overMe for invisible doors (GameControl.cpp:1385–1390),
+		// which is why TryDetectSecret's :949 call site never fires upstream.
+		await page.evaluate((name) => {
+			const d = window.__grbSim.map.doors.find((x) => x.scriptName === name);
+			d.flags |= 128; // DOOR_SECRET, DOOR_FOUND still set → clear both
+			d.flags &= ~256; // so Visible() flips false (Door.cpp:299–302)
+		}, pick.name);
+		await page.mouse.move(box.x + pick.x + 1, box.y + pick.y);
+		await page.keyboard.press("Control+d");
+		await expect(page.locator("#status")).toContainText("cheat detect: nothing under the cursor", {
+			timeout: 10_000,
+		});
+	});
+
 	test("scripts run only inside the viewport; off-screen actors idle", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#status")).toContainText(/ar0601: \d+×\d+px/i, {

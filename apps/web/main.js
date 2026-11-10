@@ -49,6 +49,7 @@ import {
 	defaultActionFor,
 	deriveSlotLayout,
 	deriveSlotTypes,
+	detectTrap,
 	equippedBySlot,
 	equippedSlots,
 	FT_ACTIONS,
@@ -1596,8 +1597,12 @@ function pickActor(offsetX, offsetY) {
 		y: (offsetY - camera.ty) / camera.scale,
 	});
 }
+/** Screen px of the last viewport mousemove; the Ctrl+D cheat key
+ * (GameControl.cpp OnCheatKeyRelease 'd') re-derives overMe from it. */
+let lastMouse = null;
 view.addEventListener("mousemove", (e) => {
 	if (!sim) return;
+	lastMouse = { x: e.offsetX, y: e.offsetY };
 	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
 });
@@ -2634,6 +2639,46 @@ window.addEventListener("keydown", (e) => {
 			const auto = active.autoOption();
 			void chooseDialogOption(auto ? auto.slot : -1);
 		} else if (/^[1-9]$/.test(e.key)) void chooseDialogOption(Number(e.key) - 1);
+		return;
+	}
+	// Ctrl+D cheat key (round 75): GameControl::OnCheatKeyRelease 'd'
+	// (GameControl.cpp:945–952), reached through OnKeyRelease's Ctrl gate
+	// (:1155–1157) behind core->CheatEnabled() (:888). Deviation: our web
+	// host is the debug build — cheat mode is always on, so any Ctrl+D
+	// routes here (upstream Ctrl+anything else is other cheat keys,
+	// unported). Law: overMe ≡ our pickTarget(lastMouse); a ST_DOOR first
+	// gets TryDetectSecret(256, lastActorID) (:949, lastActorID ≡ our PC),
+	// then everything gets DetectTrap(256, lastActorID) (:951). Skill 256
+	// is the no-clamp sentinel (thieving.js:227): 128 + roll(1..128) beats
+	// any 8-bit difficulty — cheat mode finds every detectable trap. The
+	// hover law already swallows invisible doors (GameControl.cpp:1385–1390),
+	// mirroring upstream's cursor.
+	if (e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === "d") {
+		e.preventDefault(); // Ctrl+D is the browser's bookmark key
+		const t = lastMouse ? pickTarget(lastMouse.x, lastMouse.y) : null;
+		const over = t?.kind === "door" ? t.door : t?.kind === "container" ? t.container : null;
+		if (!over) {
+			status("cheat detect: nothing under the cursor");
+			return;
+		}
+		const actorId = sim.pc?.globalId ?? 0;
+		const foundSecret = t.kind === "door" ? over.tryDetectSecret(256, actorId) : false; // :949
+		const r = detectTrap(over, {
+			skill: 256,
+			actorId,
+			rng: sim.game.rng,
+			feedback: sim.game.feedbackLevel,
+			strings: sim.thieving.strings,
+		}); // :951
+		for (const tr of r.triggers) over.addTrigger?.(tr.id, tr.param);
+		consumeThieving({ events: r.events });
+		status(
+			foundSecret
+				? `cheat detect: secret door found (${t.door.scriptName || t.door.name})`
+				: r.detected
+					? `cheat detect: trap found (${over.scriptName || over.name || t.kind})`
+					: "cheat detect: nothing found",
+		);
 		return;
 	}
 	if (e.key === "j" || e.key === "J") {

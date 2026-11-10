@@ -435,6 +435,17 @@
 			],
 			"discEvidence": "e2e on real AR0602 (21 doors): door duck-typed trapped+detected (difficulty 0 + traps 80 → success certain), right-click menu shows the Remove traps verb ENABLED (the gate itself), the opcode clears trapped and stamps TRIGGER_DISARMED 0x56 with the PC globalId on the door while isDoorOpen() stays false",
 			"notes": "specs/doors.md §12 (full law) + §8/§10 updates (menu-deviation resolved: specs/interaction.md §9 — each enabled verb now queues exactly the opcode TryToPick would). Deviations: ST_PROXIMITY unported — InfoPoint trap regions are raw ARE regions without Scriptable identity/globalId (invisible to resolveObject) and the limb's SetDisarmingTrap exists only for the unported InfoPoint.cpp:196 fire-suppression (TriggerSpot/IF_INTRAP subsystem backlog); SetOrientation :2492 visual; TryDisarm XP/sound events dropped by disarmMount (PartyGiveXP/audio seams, pickLockMount law); container menu disarm seam stays a direct host tryDisarm call (scope). Host fix: game.thieving was never set — the engine door path ran on the round-69 degraded fallback since round 71. Decisions: 2026-11-10 round 74."
+		},
+		{
+			"source": "core/Scriptable/Highlightable.cpp: DetectTrap callers — cheat key (GameControl.cpp: OnCheatKeyRelease 'd' :945–952, Ctrl gate :1153–1157, CheatEnabled :886–893, invisible-door overMe null :1382–1390) + Highlightable.cpp: CanDetectTrap virtual + thieving law :215–239; core/Scriptable/Door.cpp: CanDetectTrap :137–142, TryDetectSecret :283–297 (signed DiscoveryDiff wrap, DOOR_FOUND, trigger_detected 0x54 actorID); core/Scriptable/Container.cpp: CanDetectTrap :174–177; core/GameScript/Actions.cpp: FindTraps :6025–6032 (SetModal-only, NOT ported — modal/GUI backlog)",
+			"target": "packages/sim/src/doors.js (canDetectTrap + tryDetectSecret); packages/sim/src/thieving.js (canDetectTrap duck-typed virtual dispatch, door override first); apps/web/main.js (Ctrl+D cheat key on the stored lastMouse + pickTarget, door leg tryDetectSecret(256) then detectTrap(256) with trigger-stamping)",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/doors.test.js",
+				"e2e/viewer.spec.js: Ctrl+D cheat key finds a trap on the hovered door and swallows secret doors from the cursor"
+			],
+			"discEvidence": "AR0602 door duck-typed trapped+detectable+script (no demo door carries Trapped): Ctrl+D flips trapDetected=1 and stamps 0x54 with the PC globalId; making it secret+unfound makes Ctrl+D find nothing — the invisible-door cursor swallow (GameControl.cpp:1385–1390) proven end to end. The signed-wrap case (0xFFFF Diff → skill 0 beats it) is synthetic-pinned in doors.test.js.",
+			"notes": "Upstream has no gameplay detect-traps path — DetectTrap's only runtime caller is the cheat key, and the TryDetectSecret cheat leg is dead upstream via the cursor law (ported as a quirk, not a feature). Deviations: web host ≡ cheat-enabled debug build (no CheatEnabled gate); DS_FOUNDSECRET audio unported; EE trigger_secreddoordetected dead on BG2; FindTraps modal deferred with the modal subsystem. Decisions: 2026-11-10 round 75."
 		}
 	]
 }

@@ -2524,3 +2524,74 @@ unconditional SetWait, success trigger 0x56 + DisarmDone, fail spring
 distance laws, ACTION.ids 28 bind); `viewer.spec.js` +1 (AR0602 door armed
 duck-typed, menu verb **enabled** = gate proven, opcode disarms: trapped 0,
 0x56 stamped, door stays closed).
+
+## 2026-11-10 — round 75: trap detection lands via the one caller it has upstream — the Ctrl+D cheat key
+
+`RemoveTraps` (round 74) left a hole: `trapDetected` could never flip to 1
+in a live game. Digging `Highlightable::DetectTrap`'s callers found **the
+engine has no gameplay detection path at all**:
+
+- The BCS action is `FindTraps` (`Actions.cpp:6025–6032`) and it is a pure
+  `actor->SetModal(Modal::DetectTraps)` — a GUI cursor-state setter; no
+  detection, no per-tick detector anywhere behind it (`SetTrapDetected`
+  has exactly one caller, `Highlightable.cpp:234`, inside `DetectTrap`).
+- `DetectTrap` itself has exactly one runtime caller: the **Ctrl+D cheat
+  key** (`GameControl.cpp:945–952` via the Ctrl gate `:1153–1157` and the
+  `CheatEnabled()` bail `:886–893`).
+- The cursor law (`:1382–1390`) nulls `overMe` when the hovered door is
+  invisible, so the `TryDetectSecret` leg of the cheat key is effectively
+  **dead upstream too**: a not-yet-found secret door is invisible and thus
+  never hovered; a found one bails at `Door.cpp:286`. We ported that
+  cursor swallow verbatim in round 73 (`hoverTarget`), so the quirk rides
+  along free.
+
+Ported law (specs: `thieving.md` new section + virtual table; `doors.md`
+§13):
+
+- `Highlightable::CanDetectTrap` is **virtual** (base `Highlightable.h:21`
+  `return true`). Overrides: Container `Trapped && (RULES_3ED || diff !=
+  0)` (`Container.cpp:174–177`, BG2 = `Trapped && diff != 0`); Door
+  `(Flags & DOOR_DETECTABLE) && Trapped` — difficulty **ignored**
+  (`Door.cpp:137–142`); InfoPoint `detectable && active` with
+  `CanDisarmTrap = … && ST_PROXIMITY` (`InfoPoint.cpp:92–96`, unported).
+  Our earlier doc line paraphrasing the Container body as "TrapResets() or
+  never-detected (Container.h:44)" was **wrong** — `TrapResets` is
+  `TriggerTrap`'s limb (`Container.cpp:56`); corrected in `thieving.md`.
+  Code: `thieving.js canDetectTrap` duck-types the virtual; new
+  `Door.canDetectTrap()`.
+- `Door::TryDetectSecret` (`Door.cpp:283–297`) ported verbatim incl. the
+  `(signed) DiscoveryDiff` cast — the u16 ARE word above 32767 reads
+  negative and any skill beats it (quirk kept). BG2 success queues
+  `trigger_detected (0x54)` with the **actorID**; the EE branch's
+  `trigger_secreddoordetected` (upstream typo, absent from `Scriptable.h`)
+  is dead on BG2. `DS_FOUNDSECRET` audio unported.
+- Host seam: **Ctrl+D** in the web host's keydown handler (`main.js`),
+  deviation stated — our debug web host is the cheat build, no
+  `CheatEnabled` toggle exists. Law verbatim: hovered door gets
+  `tryDetectSecret(256, pc.gid)` first, then the hovered object gets
+  `detectTrap(256, …)` — skill 256 is the no-clamp sentinel
+  (`Highlightable.cpp:219`), roll ∈ [129,256] strictly beats any 8-bit
+  difficulty, cheat mode always finds. Mouse position is re-derived from
+  the stored `lastMouse` (the cheat key needs the cursor point, which our
+  hover pipeline had not kept).
+
+**Decision: `FindTraps` BCS action NOT ported** (yet). Its entire body is
+the modal state machine (`Actor::SetModal` `Actor.cpp:6556–6590` +
+`ModalSpellSkillCheck` `:11005–11035` — `IE_TRAPS > 0` — + the
+`Modal.Spell` re-cast loop `:6619–6628`/`:8034–8039`), the modal subsystem
+is unported, and the state drives nothing but a GUI cursor. Porting the
+setter now would be state with no consumer; the law is dug and written, so
+the backlog item in `doors.md` §10 is cheap to pick up with the modal/GUI
+round. The cheat key is what upstream actually ships as the detection
+mechanism, so round 75's port is complete against the game as played.
+
+Tests: `doors.test.js` +3 (`CanDetectTrap` override table legs; virtual
+dispatch through `detectTrap` — detectable door with difficulty 255 found
+at skill 256, undetectable door refuses despite the container law, plain
+container keeps it; `TryDetectSecret` full limb incl. the signed-wrap 0xFFFF
+→ −1 case and no-double-trigger bail); `viewer.spec.js` +1 (AR0602 door
+duck-typed trapped+detectable+script, Ctrl+D finds: `trapDetected` 1,
+`trigger_detected 0x54` with the PC globalId; then the door is made secret
+
+- unfound — Ctrl+D finds _nothing_, proving the invisible-door cursor
+  swallow `:1385–1390` end to end).

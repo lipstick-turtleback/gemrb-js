@@ -56,14 +56,78 @@ web host raises it to `FT_ACTIONS|FT_MISC` so thieving feedback is visible.
 
 ## Trap detection — `Highlightable::DetectTrap` (`Highlightable.cpp:215–239`)
 
-- Bail unless `CanDetectTrap()` (`Container.cpp:174–177`: `TrapResets()`
-  or never-detected — `Container.h:44`) `&& !TrapDetected && Scripts[0]`.
+- Bail unless `CanDetectTrap() && !TrapDetected && Scripts[0]`.
+  `CanDetectTrap` is **virtual** (base `Highlightable.h:21`: `return true`) —
+  the overrides carry the law; see the section below.
 - `skill = GetStat(IE_TRAPS)`; `skill >= 100 && skill != 256 → 100`
   (256 = no-skill sentinel). `skill < 1` bail.
 - `half = skill/2; check = half + Roll(1, half, 0)`; success iff **strict**
   `check > TrapDetectionDifficulty` → `SetTrapDetected(1)`
   (`Highlightable.cpp:259–266`), `TRIGGER_TRAP_DETECTED (0x54)`, sound
   `DS_FOUNDSECRET`, autopause, `TrapFound` (`WHITE`, `FT_ANY`).
+
+## `CanDetectTrap` virtuals + `Door::TryDetectSecret` + the Ctrl+D cheat (`thieving.js`, `doors.js`)
+
+`Highlightable::CanDetectTrap` (`Highlightable.h:21`, base `return true`) is
+overridden per class — ported in round 75 as a duck-typed virtual
+(`thieving.js canDetectTrap` calls `obj.canDetectTrap?.()` first):
+
+| Class           | Body                                                                                                                                | Cite                                           |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| `Highlightable` | `return true`                                                                                                                       | `Highlightable.h:21`                           |
+| `Container`     | `Trapped && (RULES_3ED \|\| TrapDetectionDiff != 0)` — BG2 (no 3ED) reduces to `Trapped && diff != 0`                               | `Container.cpp:174–177`                        |
+| `Door`          | `(Flags & DOOR_DETECTABLE) && Trapped` — the difficulty word is **ignored**; a trapped door flagged detectable is always detectable | `Door.cpp:137–142`                             |
+| `InfoPoint`     | detectable + active; `CanDisarmTrap = CanDetectTrap() && Type == ST_PROXIMITY`                                                      | `InfoPoint.cpp:92–96` (unported, doors.md §10) |
+
+Earlier docs paraphrased the Container body as "TrapResets() or
+never-detected (`Container.h:44`)" — that is a misquote; corrected here
+(`Container.h:44` is `TrapResets()`, a different predicate used by
+`TriggerTrap`, `Container.cpp:56`).
+
+**`Door::TryDetectSecret(skill, actorID)`** (`Door.cpp:283–297`, ported
+`doors.js tryDetectSecret`): bails unless `Flags & DOOR_SECRET` and
+`!Visible()` (`:285–286` — a visible door bails; found doors are visible);
+success iff **strict** `skill > (signed) DiscoveryDiff` (`:287` — the u16
+ARE word is cast **signed**, so any difficulty > 32767 wraps negative and
+skill 0 beats it; quirk kept); on success `Flags |= DOOR_FOUND` (`:288`,
+flips `Visible()`), plays `DS_FOUNDSECRET` on the Hits channel (`:289`,
+audio host unported), and queues `trigger_detected (0x54)` with the
+**actorID** on the BG2 branch (`:293`); the `HAS_EE_EFFECTS` branch
+(`:291`, `trigger_secreddoordetected` — upstream's typo'd name, absent from
+`Scriptable.h`) is EE-only and dead on BG2.
+
+**The only runtime callers are the Ctrl+D cheat key** (`GameControl.cpp`).
+Key routing: `OnKeyRelease` routes any Ctrl-modified key to
+`OnCheatKeyRelease` (`:1153–1157`), which bails unless
+`core->CheatEnabled()` (`:886–893`). Case `'d'` (`:945–952`): `overMe =
+area->TMap->GetDoor(gameMousePos)` — if a door is present, first
+`overDoor->TryDetectSecret(256, lastActorID)` (`:949`), then
+`overMe->DetectTrap(256, lastActorID)` (`:951`). Skill **256** is the
+cheat sentinel: `half = 128`, `check ∈ [129,256]`, so it strictly beats
+every 8-bit difficulty — cheat mode finds every detectable trap/door.
+Cursor law (`:1382–1390`): an _invisible_ door under the cursor nulls
+`overMe` (no fall-through to infopoints/containers below — same swallow we
+port in `hoverTarget`), so `TryDetectSecret` via the cheat key is
+effectively **dead upstream**: a hidden door is never `overDoor`, and a
+found one bails at `Door.cpp:286`. Only the `DetectTrap` leg does anything
+on doors. Ported (round 75) as the web host's Ctrl+D on `pickTarget
+(lastMouse)` — our host has no `CheatEnabled` toggle and the debug web host
+_is_ the cheat build (deviation, stated in code); a door under the cursor
+gets `tryDetectSecret(256, pc.gid)` then `detectTrap(256, …)` with
+trigger-stamping on the object.
+
+**`FindTraps` BCS action** (`Actions.cpp:6025–6032`): non-Actor bail, else
+`actor->SetModal(Modal::DetectTraps)` — a **pure modal-state setter**, no
+detection anywhere in the action, and there is no opcode or other automatic
+detector in the tree (`SetTrapDetected` is called only from
+`Highlightable.cpp:234`). The modal itself (`Actor::SetModal`
+`Actor.cpp:6556–6590`, `Modal::DetectTraps` passes validation as a no-op
+case; `ModalSpellSkillCheck` `Actor.cpp:11005–11035` requires
+`IE_TRAPS > 0`; the `Modal.Spell` re-cast machinery `Actor.cpp:6619–6628` +
+`ApplyModal` `:8034–8039`) drives a GUI search cursor and is unported —
+the modal subsystem is backlog (doors.md §10). The gameplay loop upstream
+is therefore: FindTraps = "enter search mode" cursor state; the sim model
+holds no per-tick detector behind it.
 
 ## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–316`)
 

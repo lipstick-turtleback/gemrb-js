@@ -250,10 +250,11 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - `SetNewOverlay`, `DoorTrigger::StatePolygon` WED overlay/stencil distinction
   (`Door.cpp:47–50` — ARE open/closed trigger polygons are the faithful
   ones; WED walls are `SetDisabled` stencils only): backlog.
-- `TryDetectSecret` (`Door.cpp:283–297` — `DOOR_SECRET` gates, `skill >
-  DiscoveryDiff` finds it, queues `trigger_detected` (0x51)): pending
-  `DetectTraps`. `Door::Visible` (`:299–302`, the
-  `!DOOR_SECRET || DOOR_FOUND` + `!DOOR_HIDDEN` gate) ported as `visible()`.
+- `TryDetectSecret` landed round 75 (§13, together with `Door::CanDetectTrap`
+  and the Ctrl+D cheat path; full law in `specs/thieving.md`). The
+  `FindTraps` modal (`Actions.cpp:6025–6032` → `Modal::DetectTraps`) is a
+  GUI cursor state only — upstream has no per-tick detector behind it — and
+  the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`world.onResetTargetMode`), not a sim
   concept (rule 5: sim is model).
 
@@ -342,3 +343,30 @@ Deviations (decisions.md 2026-11-10 round 74):
   XPBONUS/STRINGS.2DA context; before round 74 only the direct host seam had
   it and the engine door path ran on the round-69 degraded fallback since
   round 71.
+
+## 13. Trap detection on doors — `CanDetectTrap` + `TryDetectSecret` + Ctrl+D (round 75)
+
+Door half of the law; the full trap-detection law (virtual table,
+`DetectTrap` roll, cheat-key routing, `FindTraps` modal) lives in
+`specs/thieving.md` — do not re-dig `Highlightable.cpp` / `GameControl.cpp`
+for it.
+
+- `Door::CanDetectTrap` (`Door.cpp:137–142`): `(Flags & DOOR_DETECTABLE)
+  && Trapped` — the trap-detection difficulty word is irrelevant to the
+  door override. Ported as `Door.canDetectTrap()`; `thieving.js
+  canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
+  first, else the container body).
+- `Door::TryDetectSecret(skill, actorID)` (`Door.cpp:283–297`):
+  secret-only, visible-bail, strict `skill > (signed) DiscoveryDiff`
+  (signed wrap quirk kept), `DOOR_FOUND`, BG2 branch queues
+  `trigger_detected (0x54)` with the **actorID**. Ported as
+  `Door.tryDetectSecret()` returning the found verdict; `DS_FOUNDSECRET`
+  audio unported, `HAS_EE_EFFECTS` branch dead on BG2.
+- Callers: the Ctrl+D cheat key only (`GameControl.cpp:945–952`, behind the
+  Ctrl modifier gate `:1153–1157` and `CheatEnabled()` `:886–893`), and the
+  cursor law (`:1382–1390`) nulls `overMe` for invisible doors, which makes
+  the `TryDetectSecret` leg unreachable in real play (finding requires an
+  _unfound_ door; an unfound secret door is invisible, so it never becomes
+  the hovered door). Hosted as the web host's Ctrl+D (deviation: debug web
+  host ≡ cheats on); the hover swallow itself was already ported in
+  `interaction.js hoverTarget` (round 73, §11).

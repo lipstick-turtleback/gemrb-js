@@ -14,14 +14,19 @@ import {
 	buildScriptRegistry,
 	CONT_LOCKED,
 	DOOR_BROKEN,
+	DOOR_DETECTABLE,
+	DOOR_FOUND,
 	DOOR_HIDDEN,
 	DOOR_LOCKED,
 	DOOR_LOCKEDINFOTEXT,
 	DOOR_OPEN,
+	DOOR_SECRET,
 	DOOR_TRANSPARENT,
 	Door,
+	detectTrap,
 	HC,
 	makeStringsResolver,
+	TRIGGER_DETECTED,
 	TRIGGER_DISARM_FAILED,
 	TRIGGER_DISARMED,
 	TRIGGER_ENTERED,
@@ -1227,4 +1232,83 @@ test("Door::HitTest: the state polygon wins over the bbox when present (Door.cpp
 	door.flags |= DOOR_OPEN; // open state → openPolygon (empty here) → openedBBox fallback
 	assert.equal(door.hitTest({ x: 305, y: 205 }), false, "closedBBox unused while open");
 	assert.equal(door.hitTest({ x: 110, y: 110 }), true, "openedBBox interior while open");
+});
+
+// ── Round 75: trap detection on doors (Door.cpp:137–142, 283–297) ──────────
+
+test("Door.canDetectTrap: DOOR_DETECTABLE && Trapped, difficulty ignored (Door.cpp:137–142)", () => {
+	const base = { script: "d0100", trapped: 1, trapDetectionDifficulty: 0 };
+	const det = new Door(doorBlock({ ...base, flags: DOOR_DETECTABLE }));
+	assert.equal(det.canDetectTrap(), true); // :141 — DETECTABLE + trapped
+	const plain = new Door(doorBlock({ ...base, flags: 0 }));
+	assert.equal(plain.canDetectTrap(), false, "no DOOR_DETECTABLE → undetectable");
+	const clean = new Door(doorBlock({ ...base, flags: DOOR_DETECTABLE, trapped: 0 }));
+	assert.equal(clean.canDetectTrap(), false, "not trapped → nothing to detect");
+});
+
+test("detectTrap runs the Door override via virtual dispatch, not the container law", () => {
+	// Door.cpp:137–142: detectable by flag even with difficulty 0; and a
+	// DOOR_DETECTABLE door with difficulty 255 still yields to skill 256
+	// (Highlightable.cpp:219 keeps 256 unclamped; check 128+1..128 > 255
+	// only fails on the impossible 0 roll — deterministic rng here).
+	const door = new Door(
+		doorBlock({
+			flags: DOOR_DETECTABLE,
+			trapped: 1,
+			trapDetectionDifficulty: 255,
+			script: "d0100",
+		}),
+	);
+	const rng = () => 0.999999; // floor(0.999999×128)=127 → check = 128 + 1 + 127 = 256
+	const r = detectTrap(door, { skill: 256, actorId: 7, rng, feedback: 0, strings });
+	assert.equal(r.detected, true, "skill 256 sentinel beats any 8-bit difficulty");
+	assert.equal(door.trapDetected, 1); // Highlightable.cpp:232
+	assert.deepEqual(r.triggers, [{ id: TRIGGER_DETECTED, param: 7 }]); // :233 (host stamps via addTrigger)
+	// Undetectable door (no flag) never gets there despite trapped+difficulty
+	// (whereas the container law would, Container.cpp:177):
+	const hidden = new Door(
+		doorBlock({ flags: 0, trapped: 1, trapDetectionDifficulty: 3, script: "d0101" }),
+	);
+	const r2 = detectTrap(hidden, { skill: 256, actorId: 7, rng, feedback: 0, strings });
+	assert.equal(r2.detected, false, "Door::CanDetectTrap override says no");
+	assert.deepEqual(hidden.triggers, []);
+	// Plain containers keep the container law (diff 0 → undetectable).
+	const chest = { trapped: 1, trapDetectionDifficulty: 0, script: "d0102" };
+	assert.equal(
+		detectTrap(chest, { skill: 256, actorId: 7, rng, feedback: 0, strings }).detected,
+		false,
+	);
+});
+
+test("Door.tryDetectSecret: secret-only, skill > (signed) discoveryDiff, DOOR_FOUND + 0x54 (Door.cpp:283–297)", () => {
+	const base = { flags: DOOR_SECRET, discoveryDifficulty: 100 };
+	const notSecret = new Door(doorBlock({ ...base, flags: 0 }));
+	assert.equal(notSecret.tryDetectSecret(256, 9), false, "non-secret door bails :285");
+
+	const secret = new Door(doorBlock(base));
+	assert.equal(secret.visible(), false, "secret + not found → invisible (Door.cpp:299–302)");
+	assert.equal(
+		secret.tryDetectSecret(100, 9),
+		false,
+		"skill must be strictly > DiscoveryDiff :287",
+	);
+	assert.equal(secret.flags & DOOR_FOUND, 0, "failed roll leaves the door hidden");
+	assert.deepEqual(secret.triggers, []);
+	assert.equal(secret.tryDetectSecret(101, 9), true, "skill > DiscoveryDiff finds it :287");
+	assert.notEqual(secret.flags & DOOR_FOUND, 0, "DOOR_FOUND set :288");
+	assert.equal(secret.visible(), true, "found → visible");
+	// :293 BG2 branch: trigger_detected with the ACTOR id (EE branch :291
+	// would use the door's own globalID — HAS_EE_EFFECTS is false on BG2).
+	assert.deepEqual(secret.triggers, [{ id: TRIGGER_DETECTED, param1: 9, param2: 0 }]);
+	// Already-visible door bails at :286 even against a huge skill.
+	assert.equal(secret.tryDetectSecret(256, 9), false);
+	assert.equal(secret.triggers.length, 1, "no second trigger");
+
+	// (signed) DiscoveryDiff quirk: 0xFFFF reads -1, so skill 0 beats it :287.
+	const wrapped = new Door(doorBlock({ flags: DOOR_SECRET, discoveryDifficulty: 0xffff }));
+	assert.equal(
+		wrapped.tryDetectSecret(0, 9),
+		true,
+		"16-bit word wraps negative under the signed cast",
+	);
 });

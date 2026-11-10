@@ -3,6 +3,7 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 import {
 	TRIGGER_CLOSED,
+	TRIGGER_DETECTED,
 	TRIGGER_HARMLESS_CLOSED,
 	TRIGGER_HARMLESS_OPENED,
 	TRIGGER_OPENED,
@@ -312,6 +313,50 @@ export class Door extends Scriptable {
 			(!(this.flags & DOOR_SECRET) || (this.flags & DOOR_FOUND) !== 0) &&
 			!(this.flags & DOOR_HIDDEN)
 		);
+	}
+
+	/** Door::CanDetectTrap (Door.cpp:137–142) — the virtual override of
+	 * Highlightable::CanDetectTrap (always true, Highlightable.h:21; the
+	 * container law lives in thieving.js canDetectTrap ≡ Container.cpp:174–177).
+	 * A door's trap is detectable when the door is flagged DOOR_DETECTABLE
+	 * (8) and still trapped; the trapDetectionDifficulty word plays no role
+	 * here (upstream comment :139–140: detectable on every infopoint type
+	 * while the trap is detectable and active). */
+	canDetectTrap() {
+		return (this.flags & DOOR_DETECTABLE) !== 0 && Boolean(this.trapped); // :141
+	}
+
+	/** Door::TryDetectSecret (Door.cpp:283–297): finding a secret door. Law:
+	 * only secret doors qualify (:285 `Type != ST_DOOR || !(Flags &
+	 * DOOR_SECRET)` — ours is always ST_DOOR), and finding an already
+	 * visible door is a no-op (:286). `skill > (signed) DiscoveryDiff`
+	 * (:287 — the DiscoveryDiff word is read SIGNED, so >32767 wraps
+	 * negative and any skill beats it; quirk kept). Success sets
+	 * DOOR_FOUND (:288 — Visible() flips true next frame), plays
+	 * DS_FOUNDSECRET on the Hits channel (:289, audio host unported), and
+	 * queues trigger_detected 0x54 with the actorID on the BG2 branch
+	 * (:293); the HAS_EE_EFFECTS branch (:291 trigger_secreddoordetected —
+	 * upstream's typo'd name) is EE-only and dead on BG2. Deviation,
+	 * stated: upstream's only caller is the Ctrl+D cheat key
+	 * (GameControl.cpp:949), whose cursor law makes it unreachable in
+	 * play — UpdateCursor nulls overMe for invisible doors
+	 * (GameControl.cpp:1385–1390) and visible ones bail at :286, so the
+	 * method only bites when a hidden door becomes hovered, i.e. via our
+	 * own duck-typing/tests. Returns whether the door was found. */
+	tryDetectSecret(skill, actorId = 0) {
+		if (!(this.flags & DOOR_SECRET)) return false; // :285
+		if (this.visible()) return false; // :286
+		// (signed) DiscoveryDiff quirk: the unsigned 16-bit ARE word above
+		// 0x7FFF reads negative in C++; emulate the int16 reinterpretation.
+		const diff =
+			this.discoveryDifficulty > 32767
+				? this.discoveryDifficulty - 65536
+				: this.discoveryDifficulty; // :287
+		if (skill <= diff) return false; // :287
+		this.flags |= DOOR_FOUND; // :288
+		// :289 PlayDefaultSound(DS_FOUNDSECRET, SFXChannel::Hits) — audio unported
+		this.addTrigger(TRIGGER_DETECTED, actorId); // :293 BG2 branch
+		return true;
 	}
 
 	/**

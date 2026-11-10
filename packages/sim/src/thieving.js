@@ -233,9 +233,22 @@ export function triggerTrap(container, actorId) {
 	return { triggered: true, triggers };
 }
 
-/** CanDetectTrap port (Container.cpp:174–177, BG2 branch). */
+/**
+ * Highlightable::CanDetectTrap virtual dispatch. The C++ base always returns
+ * true (Highlightable.h:21); the overrides carry the real law:
+ * - Container::CanDetectTrap (Container.cpp:174–177): `Trapped &&
+ *   (RULES_3ED || TrapDetectionDiff != 0)` — BG2 has no RULES_3ED, so the
+ *   ported body below is the BG2 branch (the 3ED term is dead for us).
+ * - Door::CanDetectTrap (Door.cpp:137–142): `DOOR_DETECTABLE && Trapped`,
+ *   the difficulty word ignored — it lives on the Door class itself.
+ * InfoPoint overrides it too (InfoPoint.cpp, detectable && active, and
+ * CanDisarmTrap = CanDetectTrap && ST_PROXIMITY) — the ST_PROXIMITY trap
+ * subsystem is unported (doors.md §10 backlog).
+ * Duck-typing `canDetectTrap()` models the virtual call.
+ */
 export function canDetectTrap(container) {
-	return Boolean(container.trapped) && container.trapDetectionDifficulty !== 0;
+	if (typeof container?.canDetectTrap === "function") return container.canDetectTrap(); // virtual dispatch
+	return Boolean(container.trapped) && container.trapDetectionDifficulty !== 0; // Container.cpp:177, BG2
 }
 
 /**
