@@ -10,9 +10,10 @@ its `gemrb/` dir). Our sim's implementation notes are marked **Sim**.
 
 Fresh game / area travel, upstream order:
 
-1. **`Interface::LoadGame` / new-game start** (`core/Interface/Interface.cpp:2507–2616`)
-   picks the starting area; the fresh-boot spawn point is the **ARE entrance**
-   the game was started at (no saved entrance state exists yet).
+1. **Fresh game** initializes the party's absolute area and position with
+   `Game::InitActorPos` (`Game.cpp:393–441`) and the start tables.
+   A restored game uses its saved actor state. Named travel uses the ARE
+   entrance law in [area-placement.md](area-placement.md).
 2. **`Game::GetMap`** (`core/Game/Game.cpp:676`) → **`Map::LoadMap`** parses
    ARE/AREV32: the **entrances** (`VEF` entries), **exits** (ST_TRAVEL regions),
    **spawn areas**, actors (CRE headers), regions (ST_TRIGGER/ST_PROXIMITY/…)
@@ -21,10 +22,9 @@ Fresh game / area travel, upstream order:
 3. **`GameControl::ChangeMap`** (`core/Game/GameControl.cpp:2726+`): ends any
    dialog (`EndDialog`), inserts the party via `Map::AddActor` for each PC,
    centers the viewport on the PC (`CenterOnActor` + `MoveViewportTo(pc->Pos)`).
-   **AddActor** (`core/Map.cpp:1722–1742`) is what stamps the actor's position:
-   for the arriving party it places them at the entrance with the small
-   horizontal offset so the six members don't share a cell
-   (`ENTRANCE_X_OFFSET_PX = 2 × 16` px — `core/Map.cpp:323–326`).
+   `Map::AddActor` stamps the actor's position (`Map.cpp:1722–1742`).
+   For a named arrival, `Map::MoveToNewArea` computes the entrance's
+   horizontal offset (`Map.cpp:323–326`).
 4. Only after the actors exist does the world clock start feeding
    `Map::UpdateScripts` (§2). The area script runs first (its `OnCreation`
    blocks see a fully-built area); actor scripts first see it after the
@@ -32,11 +32,10 @@ Fresh game / area travel, upstream order:
 
 **Sim**: `packages/sim/src/area-boot.js` hosts the ARE parse (entrances →
 `map.entrances` :127–131, exits :139–145, spawns :183–185, area-script slots
-:114–120); `packages/sim/src/entrance.js::resolveEntrancePlacement` ports the
-offset law. The web host spawns the PC at `map.entrances[0]` when there is no
-travel destination — **deviation**: GemRB's fresh-game entrance is chosen by
-`Start.py`/saved-game state; we use the ARE's first entrance. PC spawn being
-"the middle of nowhere" was us placing at `(0,0)`-ish defaults; fixed.
+:114–120). `packages/sim/src/entrance.js` separates the campaign tables
+from the named entrance offset. The web host still generates a synthetic
+PC. It uses the normal campaign placement for default boot and the first
+ARE entrance for explicit preview when one exists.
 
 ## 2. The per-tick gate — `Map::UpdateScripts` (the whole answer to "global?")
 
@@ -209,7 +208,8 @@ setter re-renders `#dlg`). `dialog.js::DialogSession.end()` clears it
    (`CREImporter.cpp:827`), so nothing observable differs.
 4. `runModeFor` always `"run"` — no hibernate/viewport partition (§2 end).
 5. hasPCs predicate `isPC || party.includes` ≡ upstream `InParty` flag (§2).
-6. Fresh-boot spawn = ARE's first entrance (vs Start.py/`enterVia` state) (§1).
+6. Explicit area previews use the first ARE entrance or center. Fresh
+   boot uses the normal campaign tables (§1).
 7. EE trigger ids (e.g. 137) absent from this disc's TRIGGER.ids ⇒ numeric-id
    fallback; trigger 137 → 5 here, expected.
 8. Dialog freeze surfaced via host watcher instead of GemRB's GUI pan (no

@@ -43,7 +43,8 @@ The y is never shifted.
 
 ## Entrances vs. spawn points vs. the ARE actor record
 
-- ARE `ENTRANCE` records are the **only** party-placement mechanism.
+- ARE `ENTRANCE` records place the party on named travel arrivals. New
+  games use the campaign start tables below, and saves carry actor positions.
 - ARE `SPAC` spawn points are **monster spawners**: name, position,
   creature resrefs, frequency (`AREImporter.cpp:996–1020`); `bootArea`
   mounts them as `map.spawnPoints`, never used for the party.
@@ -55,16 +56,25 @@ The y is never shifted.
   own `AnimationID` drives visuals (see
   [`avatar-animation.md`](avatar-animation.md)).
 
-## Host deviation (documented in code, `main.js` startSim)
+## New-game placement
 
-Initial load and the `#areas` dropdown have no source-side transition (the
-worldmap/WMP is not ported), so there is neither a name nor direction to
-carry. The host emulates `ADIRF.CENTER` — a GemRB extension — instead of
-GemRB's step 4, and never the old random-center `spawnPixel` heuristic that
-caused the user-reported "PC lands in the middle of the map" bug. Door and
-travel-region transitions already pass the region's entrance name, so the
-full law runs on them; the entrance miss case deliberately keeps GemRB's
-far-corner result + ERROR so data bugs stay loud.
+`Game::JoinParty` calls `InitActorPos` for `JP_INITPOS` (`Game.cpp:433–441`).
+`InitActorPos` uses the play mode to select a row in `START.2DA`.
+Its `AREA` cell names a row in `STARTARE.2DA`. `XPOS`, `YPOS` and `ROT`
+name rows in `STARTPOS.2DA`, indexed by the party slot minus one. The
+engine sets the absolute position and clamps rotation to the orientation
+enum (`Game.cpp:393–431`).
+
+`resolveCampaignStart` implements the `NORMAL` row for fresh web boot.
+The demo's data selects AR0602, with party slot 1 at **(3741, 2801)** and
+missing rotation resolving to 0. The `STARTARE` X/Y rows have other
+coordinates. `InitActorPos` reads the actor coordinates from `STARTPOS`.
+Tutorial/expansion selection and saved-party restoration are deferred.
+
+Explicit `?area=` and `#areas` previews are a web convenience. They use the
+first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
+boot with incomplete campaign tables uses that preview fallback. Named
+travel continues through `resolveEntrancePlacement` and keeps the offset.
 
 ### Deviation — snap to the nearest passable searchmap cell
 
@@ -78,12 +88,14 @@ path from it (the old random `spawnPixel` masked this by luck). The host
 therefore runs `snapToWalkable` (sim/entrance.js) after placement: a
 Chebyshev spiral in cell steps to the nearest cell free per
 `SearchMap.isBlocked` (Map::IsBlocked), logging a WARNING naming both
-points. It is applied after the law, so it never alters a correct entrance
-landing (verified against the real AR0601/AR0602 entrance data).
+points. This applies to preview and travel placement. Fresh campaign boot
+uses the absolute authored point, as in `Game.cpp:419–423`.
 
 ## Law vectors
 
-`packages/sim/test/entrance.test.js`: named entrance ±32 offsets, padding
+`packages/sim/test/entrance.test.js`: normal campaign rows, party slot,
+rotation default/clamp and incomplete data. Named entrance ±32 offsets, padding
 trim, unknown-name ERROR + fall-through, each ADIRF position (north-first
 precedence), no-name/no-direction WARNING + corner; snap passable-passthrough,
-spiral-and-log, exhausted-map keeps the point.
+spiral-and-log, exhausted-map keeps the point. `e2e/viewer.spec.js` pins the
+default AR0602 placement and exercises a named region transition separately.

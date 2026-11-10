@@ -73,6 +73,14 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// walk sim + entity rendering boot with the area: both default on.
 		await expect(page.locator("#walk")).toBeChecked();
 		await expect(page.locator("#ents")).toBeChecked();
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 30_000 });
+		const start = await page.evaluate(() => ({
+			pos: window.__grbSim.pc.pos,
+			face: window.__grbSim.pc.facing,
+		}));
+		// START selects the normal STARTPOS rows. This is an absolute point,
+		// separate from Exit0601 at (1993, 316) and its travel offset.
+		expect(start).toEqual({ pos: { x: 3741, y: 2801 }, face: 0 });
 	});
 
 	test("walk sim ticks and the moving player repaints the canvas", async ({ page }) => {
@@ -101,6 +109,43 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			true,
 		]);
 	});
+
+	test("the player body is drawn at rest and follows the player while walking", async ({
+		page,
+	}) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#status")).toContainText(/scripted actor/i, { timeout: 60_000 });
+		await page.evaluate(() => {
+			const { pc, map } = window.__grbSim;
+			// Isolate the player so a nearby creature cannot satisfy the draw check.
+			map.actors = [pc];
+			const start = { ...pc.pos };
+			const ctx = document.getElementById("view").getContext("2d");
+			const drawImage = ctx.drawImage.bind(ctx);
+			window.__pcBody = { idle: false, walking: false };
+			ctx.drawImage = (...args) => {
+				drawImage(...args);
+				const [bitmap, x, y] = args;
+				// The floor bitmap is much larger. A body bitmap is drawn near
+				// the player's feet in world coordinates using its BAM hotspot.
+				if (bitmap.width > 128 || bitmap.height > 128) return;
+				if (Math.abs(pc.x - x) > 128 || Math.abs(pc.y - y) > 128) return;
+				if (!pc.movable.inMove) window.__pcBody.idle = true;
+				else if (Math.hypot(pc.x - start.x, pc.y - start.y) > 4) {
+					window.__pcBody.walking = true;
+				}
+			};
+		});
+		await expect
+			.poll(() => page.evaluate(() => window.__pcBody.idle), { timeout: 15_000 })
+			.toBe(true);
+		const view = await page.locator("#view").boundingBox();
+		await page.mouse.click(view.x + view.width / 2, view.y + view.height / 2);
+		await expect
+			.poll(() => page.evaluate(() => window.__pcBody.walking), { timeout: 10_000 })
+			.toBe(true);
+	});
+
 	// Right-click context action menu (sim/interaction.js availableActions,
 	// projected as a DOM popup): the point-kind ground opens a "Move here"
 	// menu; Escape closes it.

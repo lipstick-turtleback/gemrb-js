@@ -32,7 +32,7 @@ export const ADIRF = Object.freeze({
 /** 16-point compass — Orientation.h:16–45: S=0, W=4, N=8, E=12 clockwise.
  * Canonical home is orientation.js (single law); re-exported here for the
  * entrance placement callers. */
-import { ORIENT } from "./orientation.js";
+import { clampOrientation, ORIENT } from "./orientation.js";
 
 export { ORIENT };
 
@@ -40,6 +40,21 @@ export { ORIENT };
 // from the entrance position" — north-facing entrances land 2 tiles west,
 // south-facing 2 tiles east (tile = 16 px here = GemRB's 2*16).
 const ENTRANCE_X_OFFSET_PX = 2 * 16;
+
+/** Game::InitActorPos (Game.cpp:393–431). START names the rows, and the
+ * zero-based party slot selects the column in STARTPOS. Missing data
+ * leaves the viewer to choose its preview placement. */
+export function resolveCampaignStart(start, startPos, startAre, partySlot = 0) {
+	if (!start || !startPos || !startAre) return null;
+	const mode = "NORMAL";
+	const area = startAre.getRow(start.getField(mode, "AREA"))?.[0];
+	const coordinate = (column) =>
+		Number.parseInt(startPos.getRow(start.getField(mode, column))?.[partySlot], 10);
+	const x = coordinate("XPOS");
+	const y = coordinate("YPOS");
+	if (!area || area === "*" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+	return { area, pos: { x, y }, face: clampOrientation(coordinate("ROT") || 0) };
+}
 
 /**
  * Resolve where an actor materializes when entering `map` (law:

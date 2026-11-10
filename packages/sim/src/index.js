@@ -175,7 +175,13 @@ export {
 	prepareDuration,
 	triggeredEffect,
 } from "./effects.js";
-export { ADIRF, ORIENT, resolveEntrancePlacement, snapToWalkable } from "./entrance.js";
+export {
+	ADIRF,
+	ORIENT,
+	resolveCampaignStart,
+	resolveEntrancePlacement,
+	snapToWalkable,
+} from "./entrance.js";
 export {
 	autoEquip,
 	buildSlotMatrix,

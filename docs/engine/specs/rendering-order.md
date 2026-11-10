@@ -155,3 +155,13 @@ Known deviations (all deliberate, test-host scope):
   (`f.y`), not a fixed offset.
 - Body animation resolution uses the **stance-block heuristic** on BAM cycle
   blocks (no avatars.2da in the demo) — see decisions.md 2026-11-07 entries.
+
+## Player body
+
+`Actor::Draw` (`Actor.cpp:8670–8848`) supplies the same body draw path for
+party and NPC actors. The web host now uses one feet-Y sorted pass for
+both, with the same facing, READY/WALK selection and BAM hotspot. The
+previous pass excluded party actors after loading their body art. Green
+markers remain as the party fallback while art loads or is unavailable.
+The enemy debug ring still applies only to non-party actors. The browser
+regression observes a player body bitmap drawn at rest and during movement.

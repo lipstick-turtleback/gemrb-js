@@ -476,6 +476,16 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 79): **player body and authored campaign start**. The player
+joins the feet-Y sorted body pass with NPCs (`Actor.cpp:8670–8848`).
+Fresh browser boot uses the normal `START` / `STARTPOS` / `STARTARE` rows
+(`Game.cpp:393–431`), placing the demo player at AR0602 (3741, 2801).
+Explicit previews and named travel use entrance placement. Browser tests
+pin the start and observe body draws at rest and during movement. The
+[feature audit](./specs/feature-audit.md) prioritizes a continuous playable
+loop with scripts, fighting, dialog and travel before the UI and harness
+rework.
+
 Landed (round 78): **inventory presence triggers**. `PartyHasItem` (66),
 `HasItem` (97), and `Contains` (117) query live inventories using
 case-insensitive resrefs and CREItem flag masks (`Triggers.cpp:1020–1081/1217–1229`,

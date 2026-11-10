@@ -3,8 +3,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parse2da } from "@grb/core";
 
-import { ADIRF, resolveEntrancePlacement, snapToWalkable } from "../src/entrance.js";
+import {
+	ADIRF,
+	resolveCampaignStart,
+	resolveEntrancePlacement,
+	snapToWalkable,
+} from "../src/entrance.js";
 
 const MAP = {
 	id: "AR0604",
@@ -16,6 +22,23 @@ const MAP = {
 	],
 };
 const SIZE = { widthPx: 4096, heightPx: 2048 };
+
+test("campaign placement uses the normal start row and the party slot column", () => {
+	const start = parse2da("2DA V1.0\n*\nAREA XPOS YPOS ROT\nNORMAL MAP PX PY FACE");
+	const positions = parse2da("2DA V1.0\n*\n1 2\nPX 0 420\nPY 30 80\nFACE * 18");
+	const areas = parse2da("2DA V1.0\n*\nVALUE\nMAP ARTEST\nPX 300\nPY 600");
+	assert.deepEqual(resolveCampaignStart(start, positions, areas), {
+		area: "ARTEST",
+		pos: { x: 0, y: 30 },
+		face: 0,
+	});
+	assert.deepEqual(resolveCampaignStart(start, positions, areas, 1), {
+		area: "ARTEST",
+		pos: { x: 420, y: 80 },
+		face: 2,
+	});
+	assert.equal(resolveCampaignStart(start, positions, areas, 2), null);
+});
 
 test("named entrance lands on its pos with the compass x-offset", () => {
 	const logs = [];

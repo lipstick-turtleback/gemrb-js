@@ -1,0 +1,220 @@
+# BG2 playability and feature audit
+
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+
+Audited 2026-11-10 at `fff2b0a`, using Node 26.13.0, npm 11.20.0,
+Playwright 1.65.0 Chromium, the installed BG2 demo, and the local GemRB
+oracle. The inventory separates defects reproduced in the running engine
+from partial ports, absent functionality, and work with insufficient
+verification. Coverage counts measure registered handlers and resource
+records. They cannot establish behavior or reachability by themselves.
+
+## Delivery order
+
+| Order                                   | Deliverable                                                                                                                                                              | Acceptance                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **1. Visible player and correct start** | Draw the player through the existing body, palette, stance and world draw-order pipeline. Resolve the campaign start independently of viewer entry and travel.           | A real body frame appears at the party member's feet, animates on movement and faces the right way. BG2's normal new game places party slot 1 at the table-defined point. An explicit area preview and a named travel arrival keep their own placement rules.                                                                                                                              |
+| **2. One playable loop**                | Verify scripts, fights, dialog and travel together. Fix the parity bugs that prevent the chosen scene from running. Keep the same game and party through the transition. | From a fresh start, a real script changes state, the player can fight and take damage, a dialog choice has an observable consequence, and the player crosses into another area with HP, inventory, quest state and party identity intact. Re-entering the original map preserves its changed state. Run the scenario with a fixed seed in the sim and drive the same verbs in the browser. |
+| **3. Web UI and harnesses**             | Rework the web game surface once the verbs and game state are stable. Polish the actor animation, script and dialog harnesses for diagnosis.                             | The normal game flow exposes navigation, combat, dialog, inventory and feedback without relying on inspector controls. Retain the documented DOM IDs. Harnesses distinguish parsed data, implemented behavior, and a rendered or executed result.                                                                                                                                          |
+| **4. Broaden and preserve**             | Add other mechanics as the campaign needs them, then durable saves and wider compatibility.                                                                              | Expand from the proven slice to more areas and party behaviors. Round-trip GAM/SAV/WMP once the live session survives travel. See the [engine plan](../implementation-plan.md).                                                                                                                                                                                                            |
+
+Work on unrelated effects, presentation details, stores, other Infinity
+Engine variants and full UI redesign can follow the first playable slice.
+In-memory continuity is part of travel. On-disk persistence is a separate
+milestone.
+
+Round 79 addresses P01 and P02 after this baseline. The audit measurements
+below describe `fff2b0a`. See the [body draw law](rendering-order.md#player-body)
+and the [campaign placement law](area-placement.md#new-game-placement).
+
+## Confirmed defects and flakes
+
+| ID      | Priority                                        | Finding                                                              | Evidence and acceptance                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------- | ----------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **P01** | First                                           | **Player character has no body drawn.**                              | Chromium intercepted the green `#39ff5a` five-pixel-radius marker at the live PC position. `drawSim` explicitly excludes the PC and other party members from the body sort, then paints the PC as a green dot and facing line. Both human models, `CHMB1G1` and `CHFB1G1`, resolve and decode from this install with 846 frames and 99 cycles each. Assert that a PC body frame is drawn in the actual canvas at rest and while walking. A successful asset lookup or a visible dot is insufficient. [Draw path](../../../apps/web/main.js#L1461), [sprite resolver](../../../apps/web/sprites.js#L68) |
+| **P02** | First                                           | **Viewer placement substitutes for the campaign start.**             | Chromium booted AR0602 at **(2025, 316), facing 2**. The host took the ARE's `Exit0601` entrance **(1993, 316)** and applied the travel offset **+32 px**. The installed `STARTARE.START_AREA` also selects AR0602, but the normal party slot 1 in `STARTPOS` is **(3741, 2801)**. Both observed points are passable in AR0602's searchmap. Pin campaign, preview and named travel separately. [Placement call](../../../apps/web/main.js#L780), [area placement spec](area-placement.md)                                                                                                              |
+| **P03** | Playable loop                                   | **Travel starts a new session.**                                     | The browser's region crossing calls `loadArea`, which tears down the sim. `startSim` constructs a new `Game` and regenerates a PC and its inventory. The current travel test proves that the destination loaded. It does not prove continuity. Verify HP, items, globals, journal, clock and return-trip state in the same session. [Area load](../../../apps/web/main.js#L381), [PC creation](../../../apps/web/main.js#L685), [travel dispatch](../../../apps/web/main.js#L1066)                                                                                                                     |
+| **P04** | Playable loop                                   | **Compiled `ActionOverride` executes on the sender.**                | A binary-shaped action with `objects[0]` naming another resolvable actor executed `SetInterrupt(0)` on the sender. Sender `IF_NOINT=true`, target `false`. The executor reads the DLG compiler's `ownerOverride` field while BCS records carry the target in slot 0. The census found 1,745 otherwise bound actions with that field populated. Exercise the real BCS decoder, target action queue and invalid-target path. [Action record](../../../packages/core/src/formats/bcs.js#L92), [executor](../../../packages/sim/src/scriptable.js#L365)                                                    |
+| **P05** | Playable loop                                   | **`Global(name,scope,0)` matches nonzero values.**                   | A headless probe set `CHAPTER=3`, then evaluated `Global("chapter","GLOBAL",0)`. It returned true. `Triggers.cpp:672–680` checks validity and exact equality, including zero. The corpus contains 2,439 `Global(...,0)` checks. Also verify missing versus explicitly zero variables and independent `LOCALS` owners. [Trigger](../../../packages/sim/src/script-triggers.js#L141), [scope key](../../../packages/sim/src/game.js#L446)                                                                                                                                                                |
+| **P06** | Playable loop                                   | **Fresh area script stagger is reversed.**                           | A test Scriptable with area type and GlobalID 5 skipped tick 1 and ran every tick from 2 through 18. Under `Scriptable.cpp:187–193`, the expected passes in that interval are ticks 1 and 5. Verify tick 1, normal phase thereafter, and boot allocation of the area's ID. [Stagger](../../../packages/sim/src/scriptable.js#L463), [activation spec](area-boot-sequence.md#3-stagger--why-scripts-dont-all-run-on-the-same-tick)                                                                                                                                                                      |
+| **P07** | Playable loop                                   | **Keyed doors and chests ignore live inventory.**                    | A `KEY01` in `actor.inv.items` failed both `Door.tryUnlock` and `tryUnlockKey`. The same entry placed on legacy `actor.items` as `{resRef:"KEY01"}` succeeded. The browser and CRE boot populate the former shape. Verify self and party-held keys, the BG2 non-consumed chest key, and consumable door keys using the live item list. [Door](../../../packages/sim/src/doors.js#L291), [chest](../../../packages/sim/src/thieving.js#L562), [CRE inventory](inventory.md#creature-inventories-at-area-boot)                                                                                           |
+| **P08** | Playable loop                                   | **Vision triggers can see through walls.**                           | Two actors stood within range with a SIDEWALL cell between them. `map.isVisibleLOS` returned false and BCS `See` returned true. `See` and `Detect` share the radius-only path. Keep the separate hidden/dead/visibility rules in the [BCS spec](bcs-interpreter.md#10-vision-time-identity-and-queue-housekeeping-rounds-5963-landed). [Trigger](../../../packages/sim/src/script-triggers.js#L59)                                                                                                                                                                                                     |
+| **P09** | Playable loop                                   | **Player equipment can lose combat header fields or mask a weapon.** | Web equip chooses the first occupied slot whose mask can accept weapons. BG2's off-hand row accepts both weapons and shields, so it can win even if a main-hand weapon is equipped. The resulting projection copies dice and bonuses but drops reach, recharge flags and alternate dice that combat uses. The NPC boot path carries those fields. This is a code-path finding. Add an equip-to-swing integration with a shield, a reach weapon and STR flags. [Web equip sync](../../../apps/web/main.js#L2191), [boot weapon load](../../../packages/sim/src/area-boot.js#L533)                       |
+| **P10** | Playable loop                                   | **Desktop browser picker advertises unavailable areas.**             | The Chromium dropdown had 249 options including its placeholder. KEY membership admits 248 areas, but only eight in this installation have readable ARE, actual WED and primary TIS bytes. For example, AR0700 has ARE and script data but its floor WED is unavailable. Distinguish missing archives from missing runtime support and verify an advertised area can actually load its floor. [Picker](../../../apps/web/main.js#L352), [floor loader](../../../packages/core/src/world/area.js#L39)                                                                                                   |
+| **P11** | Gate reliability                                | **Real-data Dexterity AC test is flaky.**                            | The first real-data suite failed at `ensureDexMods resolved from the disc`. The isolated test and a full rerun passed. The test sleeps 50 ms after starting asynchronous I/O. STR has the same test pattern. The production loaders are also fire-and-forget, so a first combat tick can read a missing ability row. Test and runtime should await actual readiness and exercise a deliberately delayed load. [DEX test](../../../packages/sim/test/dexmod-real-disc.test.js#L33), [ability loading](../../../packages/sim/src/ability-bonuses.js#L115)                                                |
+| **P12** | After basic fight, sooner if the slice needs it | **Canonical extended projectiles fail decode.**                      | Every one of the 94 flagged area-extension records tested was 768 bytes, while the JS parser requires 1,024. `ARROWEX`, `CLOUD`, and `CLOUDKIL` are examples. The failure is separate from the unimplemented explosion simulation. Pin the 0x300-byte layout with a real-disc case and keep a genuinely truncated case. [Decoder](../../../packages/core/src/formats/pro.js#L237), [projectile spec](projectiles.md#3-pro-v10-binary-layout)                                                                                                                                                           |
+
+### Player start and rendering details
+
+- A party actor already enters the sprite load pass, including the seeded
+  PC (`animId=0x6110` in the browser probe). The draw phase ignores that
+  entry. The body and selection marker can share a position without
+  drawing the marker over the body. Preserve the world feet-Y order and
+  use the actor's facing enum for the sprite. The current green direction
+  line uses a separate host angle. [Sprite attachment](../../../apps/web/main.js#L970),
+  [draw phase](../../../apps/web/main.js#L1476), [animation spec](actor-animations.md)
+- GemRB `Game::JoinParty` calls `Game::InitActorPos` for `JP_INITPOS`
+  (`Game.cpp:433–441`). `InitActorPos` reads `NORMAL`, `TUTORIAL` or
+  `EXPANSION` from `start.2da`. Its X/Y and rotation values name
+  `startpos.2da` rows and the column is party order minus one. Its AREA
+  value names the `startare.2da` row. Position, destination, home and
+  orientation are initialized there (`Game.cpp:393–431`). The installed
+  demo supplies `STARTPOS` and `STARTARE`. The scheduler supplies
+  `START` from fallback data and its `NORMAL` row selects
+  `START_XPOS`, `START_YPOS`, `START_AREA` and `*` for ROT.
+  `STARTARE` also lists **(3666, 2878)**, which is distinct from the
+  party-slot coordinates. Use the `STARTPOS` slot values for the actor.
+  Travel still uses the source region's named entrance.
+- A new game, resuming a save, visiting a named travel entrance and
+  previewing an arbitrary ARE need distinct policies. The viewer can
+  retain a safe preview placement when the user chooses an area
+  explicitly. Verify named travel in both directions and starting
+  orientation separately from the feet coordinate.
+
+## Subsystem inventory
+
+| Subsystem                              | Status at audit                    | Missing, partial or wrong behavior                                                                                                                                                                                                                                                                                                                    | Playability check                                                                                                                                                                                                                                                                  |
+| -------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Original data and viewer               | Partial                            | Node and Chromium resolve original KEY/BIF resources and override files. An index entry does not establish that its BIF exists. EE PVR-page TIS is metadata-only. Malformed or absent records still need explicit reporting and graceful failure.                                                                                                     | Boot from the demo and the supported retail layout independently. List only verified viewer targets or expose the missing archive. [Resources](../../../packages/core/src/resources/game-sources.js), [viewer](../../../packages/core/src/world/area.js)                           |
+| New game, party and character creation | Partial                            | One seeded synthetic thief. Campaign initialization, party-slot placement and real join/leave, death flow, quick-bar selection and party control are incomplete. The browser has its own automatic healing and resurrection harness behavior.                                                                                                         | Put one controllable body in the authored start, then exercise party commands only where needed by the slice. [Chargen](../../../packages/sim/src/chargen.js), [viewer recovery](../../../apps/web/main.js#L1026)                                                                  |
+| Game and map lifetime                  | Broken for continuous browser play | Travel and walk-mode reboots replace the world. Headless maps have an LRU and a default no-op `saveHook`. State-preserving area swap-in is absent.                                                                                                                                                                                                    | Establish one authoritative game session and preserve changes during a round trip. [Game map lifetime](../../../packages/sim/src/game.js#L168)                                                                                                                                     |
+| Saves, stores and world map            | Missing                            | GAM, SAV, WMP and STO codecs and campaign save slots are absent. ARE/CRE codecs and a synthetic writer exist. Shop interaction and overland worldmap travel are absent.                                                                                                                                                                               | Later, round-trip party, global variables, journal, equipment, and changed or evicted areas. [Savegame spec](savegame.md)                                                                                                                                                          |
+| BCS decode and registry                | Partial                            | Parsing works on the installed corpus. Unbound triggers evaluate false and unbound actions drop. Negation can make an unbound condition appear true. `HaveSpell`, `Clicked`, `OpenState`, actor creation, scripted exits, item and XP actions have substantial gaps. The text compiler lacks some handlers or IDS tables.                             | Prioritize the bound and unbound operations used by the first playable route. Assert their observable state changes. [Runner](../../../packages/sim/src/script-runner.js), [BCS spec](bcs-interpreter.md)                                                                          |
+| BCS execution semantics                | Wrong/partial                      | Compiled overrides, exact-zero globals and initial area stagger are reproduced above. Game variables use a flat `scope:name` key even for `LOCALS`. The object resolver covers common names, globals and short filter chains, with `LastSeenBy` and other selectors missing. Full cutscene and override scheduling are absent.                        | Run one real area/actor interaction under trace with actor IDs, variable owner, event order and before/after state.                                                                                                                                                                |
+| Map object scripts                     | Missing/partial                    | Area and actor scripts load. Container scripts are decoded but `GroundContainer` does not run a script slot. Door scripts remain unslotted despite the door update hook. InfoPoint scripts and trap/trigger activation are largely data-only. The existing door click and container-open mechanics produce different levels of script event dispatch. | Open a scripted chest and verify the actual script response. Then exercise an enabled/disabled scripted region and a door event. [Area mount](../../../packages/sim/src/area-boot.js#L129), [map tick](../../../packages/sim/src/map.js#L270), [containers](containers.md)         |
+| Movement, activation and visibility    | Partial                            | Searchmap, pathfinding, pace, reach and combat LOS have tests. Collision retry is simplified. The browser uses viewport gating for NPC scripts, while headless defaults to all awake. Original hibernation, explored/fog state, scheduling, `See`/invisibility and last-seen bookkeeping differ.                                                      | Walk around a door, reproduce a wall-blocked sight case, then verify the scripted result agrees in headless and browser modes. [Movement](movement-pathfinding.md), [activation](area-boot-sequence.md)                                                                            |
+| Dialog and quests                      | Partial                            | DLG decode, transition choices, freeze, journal insertion and UI exist. Companion checks, reputation/reaction, quest item exchanges, journal deletion and many rewards are unbound. The compiler drops unsupported syntax. Runtime correctness requires checking side effects, not just a rendered dialog panel.                                      | Complete one real conversation and assert both the quest effect and resumed simulation. [Dialog](dialog.md), [runtime](../../../packages/sim/src/dialog.js)                                                                                                                        |
+| Inventory, equipment and thieving      | Partial                            | Transfers, icons, slot matrix, basic equip FX and direct presence checks work in their tests. Stack merging and capacity, charges/use item, bag stores, NPC equipment import and selected weapon handling are incomplete. Lock and pickpocket paths still consult legacy item lists. Ordinary trap detection is not a complete gameplay mode.         | Acquire and use a key through the same live inventory. Equip a weapon and verify its actual reach and damage in combat. [Inventory](inventory.md), [thieving](thieving.md)                                                                                                         |
+| Melee and damage                       | Partial                            | THAC0, AC, reach, many damage resistances, APR, saving throws and a range of combat quirks have focused tests. Main-hand selection, ranged combat/ammo, dual-wield, weapon on-hit effects, protection and death/persistence are incomplete.                                                                                                           | Script an NPC attack and a player counterattack, then verify damage and end state with deterministic input. [Combat](../../../packages/sim/src/combat.js), [stat mods](stat-mods.md)                                                                                               |
+| Spellbook, casting and item use        | Partial/missing                    | SPL parsing and forced/selected scripted casting can launch some projectiles. Normal depletion fails without a live spellbook. Spell preparation, memorization, selection, depletion, interruption, learning and many targeting/immunity paths are incomplete. `HaveSpell` is the largest unbound BCS condition.                                      | Choose a single representative cast for the slice. Verify selection, timing, resource consumption where relevant, and its effect at impact. [Spells](../../../packages/sim/src/spells.js), [effects](effects.md)                                                                   |
+| Projectiles, effects and CRE import    | Partial/broken                     | Extensionless travel and selected FX work. Area payloads, bounces, effect references, opcode immunity and visual FX are incomplete. CRE effects decode as records, while area boot does not attach them to the live queue. Imported inventory is a presence list without runtime equip or sanitation metadata.                                        | Split parser coverage from runtime coverage. Add one CRE-owned effect and one impact/area case with before/after assertions. [Projectiles](projectiles.md), [CRE](cre-format.md), [FX](../../../packages/sim/src/effects.js)                                                       |
+| Spawns, rest and environmental systems | Missing/partial                    | ARE spawner and rest data decode. `updateSpawns` is a hook. Rest interruption, day/night simulation and searchmaps, runtime weather, ambient sound and time-driven population changes are unverified or absent.                                                                                                                                       | Defer until the chosen route needs them. Verify scheduled spawn/rest behavior independently of rendering. [Tick loop](tick-loop.md), [area records](are-entities.md)                                                                                                               |
+| World art and audio                    | Partial                            | Canvas floor, many NPC bodies and palettes, debug markers and DOM overhead text work. Player body is excluded. Live door tile overlays, actor equipment layers, effect/projectile art, area animation playback, fog and audio are incomplete.                                                                                                         | Body first. World polish and audio follow the end-to-end playability check. [Rendering order](rendering-order.md), [avatars](avatar-animation.md), [doors](doors.md)                                                                                                               |
+| Web controls and windows               | Partial                            | Useful Preact windows and game log exist. The app is a viewer with a walk toggle, context menu and diagnostic overlays. Normal party selection, game modes, quick actions, save screens and a coherent new-game UI are incomplete. Asynchronous floor loads lack the sim boot's request-generation guard.                                             | Rebuild interaction after core verbs are reliable. Cover rapid area changes and stale async inventory projections with controlled delays. [Web host](../../../apps/web/main.js), [interaction](interaction.md)                                                                     |
+| Test harnesses and release checks      | Partial                            | Viewer, animation, BCS and DLG pages prove loading or drawing on selected examples. They do not establish parity or campaign completion. No checked-in CI workflow or end-to-end campaign/save trace was found. The plan's deterministic RNG guard is incomplete because sim code still calls `Math.random` for random facing and a runner fallback.  | Produce a reproducible playable trace and build harness coverage around missing handlers, visible state and deterministic fixture steps. [Test plan](../implementation-plan.md#3-cross-cutting-test-strategy), [script actions](../../../packages/sim/src/script-actions.js#L1120) |
+
+### Map script and projectile oracle notes
+
+- `AREImporter.cpp:739/793–797` reads a container BCS resref and mounts
+  it in slot 0 when present. `Map.cpp:573–581` updates doors, then
+  containers, after the actor queues. InfoPoint processing follows and
+  checks the deactivated bit with a travel exception
+  (`Map.cpp:583–599`). For container use, the engine checks distance and
+  unlocks first. It emits `opened` for trapped and `harmlessopened`
+  otherwise, then triggers the trap and sets the current container
+  (`Actions.cpp:5825–5858`). `Opened` also matches `disarmfailed`
+  (`Triggers.cpp:1741–1745`). The GUI close path is through
+  `Interface.cpp:1967` and `GUIScript.cpp:6717–6718`, which schedule
+  `CloseContainerWindow`. An assumed BCS close action is not a basis for
+  the port. [Container behavior](containers.md)
+- `PROImporter.cpp:83–90` reaches 0x200 and reads the extension when
+  the flag equals 3. `PROImporter.cpp:94–132` reads its defined fields
+  through offset 0x24b. It then skips 180 reserved bytes at :141–143,
+  ending at **0x300**, consistent with every rejected extended resource
+  measured here. [Projectile layout](projectiles.md#3-pro-v10-binary-layout)
+- `GameScript.cpp:2234–2264` checks the compiled action's
+  `objects[0]` override target and dispatches it to
+  `HandleActionOverride` (`:2180–2203` includes queue and interrupt
+  bookkeeping). A target-side side effect alone will not prove correct
+  scheduling. [Script interpreter](bcs-interpreter.md)
+
+## Installed demo census
+
+The scan used the repo's Node scheduler with its normal precedence,
+unioned KEY resource names with matching loose `data` and `override`
+entries, and deduplicated by uppercased resref and type. Resource reads
+and parses were counted separately. The local dataset contains shared
+game metadata for many areas whose graphics archives were excluded.
+These figures describe this install, rather than retail BG2 or all mods.
+
+| Resource        | Indexed by KEY | Unique including loose |  Read | Decoded | Finding                                                                             |
+| --------------- | -------------: | ---------------------: | ----: | ------: | ----------------------------------------------------------------------------------- |
+| ARE             |            358 |                    358 |   356 |     356 | XR2400 and XR2600 unreadable with the installed archives                            |
+| WED             |            286 |                    286 |     8 |       8 | Large difference between index and available art                                    |
+| CRE             |          3,155 |                  3,167 | 3,167 |   3,167 | Format decode succeeds. Runtime import covers a subset of fields                    |
+| BCS             |          2,725 |                  2,726 | 2,726 |   2,726 | 10,464 blocks                                                                       |
+| DLG             |          2,721 |                  2,721 | 2,721 |   2,721 | 35,614 states and 54,278 transitions                                                |
+| ITM             |          1,942 |                  1,942 | 1,942 |   1,941 | `MISCBF` has an all-zero signature and is rejected                                  |
+| SPL             |            965 |                    965 |   965 |     965 | Parse success includes spells with unbound effect records                           |
+| PRO             |            140 |                    140 |   140 |      46 | All 94 decode failures have the same 768 vs 1,024-byte error                        |
+| EFF / STO / WMP |  257 / 107 / 1 |          257 / 107 / 1 |     — |       — | Index counts only. Standalone runtime formats were not included in the decode sweep |
+
+The eight checked viewer floors are AR0601–AR0607 and AR0714. The source
+documentation's claim that this demo KEY omits ITM, SPL and EFF is
+contradicted by the current install's counts. Earlier negative opcode
+censuses that relied on that premise need revalidation. [Demo data notes](../../bg2-demo-data.md)
+
+### Scripts
+
+A BCS statement counts as bound when the installed ACTION or TRIGGER IDS
+maps its numeric opcode to a registered handler. This includes partial and
+no-op handlers. The subsets are static ARE/CRE references, excluding
+blank and placeholder slots. They do not include dynamically reached
+scripts or prove which branch a player can reach.
+
+| BCS scope                                                     | Files |       Unbound triggers |        Unbound actions | Bound actions with override target |
+| ------------------------------------------------------------- | ----: | ---------------------: | ---------------------: | ---------------------------------: |
+| All decoded files                                             | 2,726 | 4,545 / 27,687 (16.4%) | 7,292 / 30,112 (24.2%) |    1,745 of 2,609 override records |
+| Static area and actor references from readable AREs           |   816 |  1,271 / 9,656 (13.2%) |  2,103 / 9,778 (21.5%) |                         526 of 786 |
+| Static area and actor references from the eight viewer floors |    75 |        43 / 569 (7.6%) |      152 / 636 (23.9%) |                            5 of 39 |
+
+- All BCS files contain 117 used trigger symbols with 57 unbound, and
+  187 used action symbols with 134 unbound. Major trigger gaps are
+  `HaveSpell` (2,393), `Clicked` (603), `HasBounceEffects` (281),
+  `AreaType` (139), and `OpenState` (112). Large action groups
+  include `CreateVisualEffect` (757), `LeaveAreaLUA` (526),
+  `TriggerActivation` (428), and `EscapeAreaMove` (327).
+- On the eight floors, `HaveSpell` (27) and `Die` (10) dominate the
+  unbound conditions. `LeaveAreaLUA` (18), `Unlock` (9) and
+  `GiveItemCreate` (7) matter to playability. `CreateVisualEffect`
+  (12) and `PlaySound` (11) can follow a functioning game loop.
+- Across readable AREs, **227** container slots refer to **63** different
+  scripts, **33** door slots refer to **14**, and **619** InfoPoint
+  slots refer to **338**. All those unique script resources decoded.
+  The eight floors alone have 11 container-script references and 42
+  InfoPoint-script references. An unavailable BCS file does not explain
+  those script-family gaps.
+- The DLG scan compiled state and transition statements using the same
+  IDS-backed compiler as the runtime. Among 92,728 trigger statements,
+  19,254 compiled but had no handler and 34 failed to compile. Among
+  24,360 action statements, 13,190 compiled but had no handler and 29
+  failed to compile. Shared text is counted each time a state or
+  transition references it. At least one gap appeared in 1,851 files.
+  Major gaps include the two spellings of `IsValidForPartyDialog(ue)`
+  (11,490 combined), `RandomNum` (2,712), `EraseJournalEntry` (4,127),
+  `EscapeArea` (1,940), and `AddXPObject` (613). The typed
+  `moraleai.ids` table was unavailable in the scheduler.
+
+### Effect records
+
+| Records scanned                |  Total | No registered opcode handler | Notes                                                                                                                                                                                                               |
+| ------------------------------ | -----: | ---------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SPL ability and casting blocks | 17,979 |               16,046 (89.2%) | Includes presentation. For example, 2,878 PlaySound, 1,298 PlayVisualEffect and 1,107 DisplayIcon records are unbound. Gameplay gaps include ApplyEffect (818), Protection:Opcode (441), and Protection:Spell (306) |
+| ITM equipping blocks           |  3,581 |                3,049 (85.1%) | Includes 1,373 SetPalette records. Protection:Opcode accounts for 367 records. The scan excludes ITM on-hit blocks                                                                                                  |
+| CRE stored effects             |    766 |                  727 (94.9%) | Handler registration does not imply import into live actor state. The count covers effects on the standalone decoded CREs                                                                                           |
+
+There are 29 registered effect opcodes. Record counts include every
+extended header, including reused effects and visual or feedback work.
+Use spells that matter to the chosen route to rank the remaining
+gameplay opcodes. [Opcode map](../../../packages/sim/src/spells.js#L1046)
+
+## Verification and limits
+
+| Check                                                                    | Result                                                                                                                                                                                     |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm test`                                                               | 713 passed, 46 real-data skips                                                                                                                                                             |
+| `GRB_TEST_DATA=1 npm test`                                               | First run 758 passed and 1 failed. Full rerun 759 passed                                                                                                                                   |
+| `GRB_TEST_DATA=1 node --test packages/sim/test/dexmod-real-disc.test.js` | Passed in isolation after the full-suite failure                                                                                                                                           |
+| `npm run check`                                                          | Passed with three existing CSS specificity warnings                                                                                                                                        |
+| `npm run build:web`                                                      | Passed                                                                                                                                                                                     |
+| `npx playwright test --repeat-each=2`                                    | 56 passed. The brawl took about 36 seconds on each repetition and the chest test about 15 seconds. Timing sensitivity remains a risk rather than an observed browser failure in these runs |
+| Headless probes                                                          | Reproduced P04, P05, P06, P07 and P08 using the public sim classes and bound handlers                                                                                                      |
+| Chromium default-area probe                                              | Recorded the exact PC position, animation ID, green-dot canvas call, and dropdown count for P01, P02 and P10                                                                               |
+| Local resource sweep                                                     | Used KEY plus loose resources for the counts above. Read failures, parse failures, unbound handlers and available floor bytes are independent measures                                     |
+
+The first slice should finish with evidence from the gameplay path.
+Existing browser tests exercise the relevant verbs individually, while
+the proposed integration must connect them to the same player and world.
+Run it before extending the UI. Broader save compatibility, other
+engine variants, a retail install, and upstream differential replay were
+outside this audit's measured coverage.

@@ -2768,3 +2768,23 @@ item metadata and store support (`GSUtils.cpp:370–394`,
 container scheduling dependencies. Tests cover a transfer in both
 directions, flag masks, the party scan, BRELM's imported inventory, and
 an AR1512 quest item moved into its target container.
+
+## 2026-11-10 — round 79: player body and normal campaign start
+
+The [feature audit](specs/feature-audit.md) sets the playability order.
+Chromium showed the synthetic PC as a green dot at the AR0602 travel exit
+even though the resolver could decode both human bodies. The player now
+uses the shared feet-Y sorted body pass, stance, facing and BAM hotspot
+(`Actor.cpp:8670–8848`). The dot remains the debug fallback for missing
+or loading art. Browser verification observes actual body bitmap draws
+at rest and while the player moves.
+
+Normal fresh boot loads `START`, `STARTPOS` and `STARTARE`.
+`Game::InitActorPos` (`Game.cpp:393–431`) chooses the start rows and the
+party slot column. The demo's normal slot 1 start is AR0602 (3741, 2801),
+facing 0. The old (2025, 316) was the offset travel arrival from AR0601.
+Default boot uses the absolute point. Explicit area previews keep the
+first-entrance or center fallback, and named travel keeps its offset
+(`Map.cpp:258–338`). The browser test pins the campaign coordinates.
+Tutorial and expansion starts, saved-party restoration and session
+continuity across travel remain separate work.

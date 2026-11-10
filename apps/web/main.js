@@ -45,6 +45,7 @@ import {
 	buildSlotMatrix,
 	canEquipType,
 	createRng,
+	createTableLoader,
 	DS_NONAME,
 	defaultActionFor,
 	deriveSlotTypes,
@@ -72,6 +73,7 @@ import {
 	prepareThievingTables,
 	putIntoContainer,
 	removeEquipEffects,
+	resolveCampaignStart,
 	resolveEntrancePlacement,
 	Scriptable,
 	Searchmap,
@@ -334,13 +336,22 @@ async function boot(filesystem, label, autoArea) {
 		);
 		status(`chitin.key: ${key.bifs.length} BIF(s), ${key.resourceCount} resources`);
 		el("empty")?.remove();
-		// Default area for a fresh boot: AR0602 (the demo's richest test area —
-		// objects, triggers, portals, scripted enemies). An explicit ?area= or
-		// dropdown choice always wins; a missing default is not an error.
-		const want = autoArea ?? DEFAULT_AREA;
+		// Game::InitActorPos (Game.cpp:393–431) supplies the normal fresh-game
+		// area and absolute start point. Explicit area loads are viewer previews.
+		let campaignStart = null;
+		if (!autoArea) {
+			const tables = createTableLoader(scheduler, TYPE_BY_EXT);
+			const [start, positions, areas] = await Promise.all([
+				tables.load("start"),
+				tables.load("startpos"),
+				tables.load("startare"),
+			]);
+			campaignStart = resolveCampaignStart(start, positions, areas);
+		}
+		const want = autoArea ?? campaignStart?.area ?? DEFAULT_AREA;
 		if (want) {
 			const match = renderable.find((a) => a.toUpperCase() === want.toUpperCase());
-			if (match) await loadArea(match);
+			if (match) await loadArea(match, undefined, campaignStart);
 			else if (autoArea) status(`${autoArea}: no ARE+WED+TIS data in this install`, true);
 		}
 	} catch (err) {
@@ -378,7 +389,7 @@ if (bootParams.has("game")) {
 
 areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value));
 
-async function loadArea(name, enterVia) {
+async function loadArea(name, enterVia, campaignStart = null) {
 	if (!game) return;
 	stopSim();
 	mainLogger.message("UI", "area switch → {} (via {})", name, enterVia ?? "dropdown");
@@ -389,7 +400,7 @@ async function loadArea(name, enterVia) {
 	try {
 		const area = await composeAreaView({ scheduler: game.scheduler, name });
 		entities = area.entities;
-		areaData = area;
+		areaData = { ...area, campaignStart };
 		el("entswrap").hidden = false;
 		el("hlwrap").hidden = false;
 		el("gridwrap").hidden = !area.searchmap;
@@ -777,29 +788,37 @@ async function startSim(enterVia) {
 	pc.inv = makeInventory();
 	for (const it of gen0.items) addItem(pc.inv, makeStack({ resref: it.resref, count: it.count }));
 	addGold(pc.inv, gen0.gold);
-	// Traveling in lands per the MoveToNewArea law (Map.cpp:258–338,
-	// sim/entrance.js): the destination ARE entrance named by the travel
-	// region, else direction flags, else a logged fall-through. Dropdown /
-	// initial loads have no source-side record at all (worldmap travel not
-	// ported): deviation — a first-boot area has no GAM restore point and no
-	// source-side travel record, so we use the area's own first ARE entrance
-	// (authored arrival point, e.g. the AR0602 bridge end) with its facing,
-	// and only fall back to ADIRF.CENTER (a GemRB extension, Map.h:109) when
-	// the ARE has no entrances at all. The old center-of-map spawn was our
-	// invention — the user-reported "PC in the middle of the map" bug.
+	// Travel uses the named entrance (Map.cpp:258–338). An explicit preview
+	// uses the first entrance or CENTER as a host convenience. The fresh
+	// campaign start is an absolute point (Game.cpp:393–431).
+	const campaignStart = areaData.campaignStart;
 	const bootEntrance = enterVia ? null : (map.entrances[0] ?? null);
-	const placement = resolveEntrancePlacement(map, {
-		entranceName: enterVia ?? "",
-		entrance: bootEntrance,
-		direction: enterVia || bootEntrance ? 0 : ADIRF.CENTER,
-		widthPx: grid.width * SEARCHMAP_TILE_WIDTH,
-		heightPx: grid.height * SEARCHMAP_TILE_HEIGHT,
-		log: (level, msg, ...args) =>
-			mainLogger.log(level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING, "Map", msg, ...args),
-	});
-	pc.pos = snapToWalkable(map, placement.pos, (level, msg, ...args) =>
-		mainLogger.log(level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING, "Map", msg, ...args),
-	);
+	const placement =
+		campaignStart ??
+		resolveEntrancePlacement(map, {
+			entranceName: enterVia ?? "",
+			entrance: bootEntrance,
+			direction: enterVia || bootEntrance ? 0 : ADIRF.CENTER,
+			widthPx: grid.width * SEARCHMAP_TILE_WIDTH,
+			heightPx: grid.height * SEARCHMAP_TILE_HEIGHT,
+			log: (level, msg, ...args) =>
+				mainLogger.log(
+					level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
+					"Map",
+					msg,
+					...args,
+				),
+		});
+	pc.pos = campaignStart
+		? { ...placement.pos }
+		: snapToWalkable(map, placement.pos, (level, msg, ...args) =>
+				mainLogger.log(
+					level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
+					"Map",
+					msg,
+					...args,
+				),
+			);
 	pc.oldPos = { ...pc.pos };
 	if (placement.face >= 0) pc.facing = placement.face;
 	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
@@ -1466,31 +1485,39 @@ function drawSim(ctx) {
 	ctx.save();
 
 	// --- phase 1: sprites (bottom system layer, above art + grid dots) ---
-	// Scripted ARE/CRE actors get the animated body frame for their current
-	// stance block (idle vs walk) and compass orientation; unresolved bodies
-	// keep the old cyan dot.
+	// Actor::Draw uses the same stance/orientation body path for party and
+	// NPC actors (Actor.cpp:8670–8848). Unresolved bodies keep debug markers.
 	// Draw order = ascending Pos.y: GemRB's depth key is the feet-row on
 	// screen (SelectObject Map.cpp:88–92; queues sorted by Pos.y
 	// SortQueues Map.cpp:2465–2471 and walked top→bottom GetNextActor
 	// Map.cpp:790–808), so actors lower on screen paint over higher ones.
-	const spriteOrder = sim.map.actors
-		.filter((a) => a !== pc && !a.isPC)
-		.sort((a, b) => a.pos.y - b.pos.y);
+	const spriteOrder = [...sim.map.actors].sort((a, b) => a.pos.y - b.pos.y);
 	for (const a of spriteOrder) {
+		const partyActor = a === pc || a.isPC;
 		const entry = actorSprites.get(a);
 		const f = entry ? actorFrameToDraw(entry, a, Boolean(a.movable?.inMove), now) : null;
 		if (f) {
 			ctx.drawImage(f.image, a.pos.x - f.x, a.pos.y - f.y);
 		} else {
-			ctx.fillStyle = "#4dd2ff";
+			ctx.fillStyle = partyActor ? "#39ff5a" : "#4dd2ff";
 			ctx.beginPath();
-			ctx.arc(a.pos.x, a.pos.y, 4, 0, Math.PI * 2);
+			ctx.arc(a.pos.x, a.pos.y, partyActor ? 5 : 4, 0, Math.PI * 2);
 			ctx.fill();
+			if (a === pc) {
+				ctx.lineWidth = 2 * k;
+				ctx.strokeStyle = "#0c0";
+				ctx.stroke();
+				ctx.strokeStyle = "#39ff5a";
+				ctx.beginPath();
+				ctx.moveTo(a.pos.x, a.pos.y);
+				ctx.lineTo(a.pos.x + Math.cos(sim.face) * 12, a.pos.y + Math.sin(sim.face) * 12);
+				ctx.stroke();
+			}
 		}
 		// HUD highlight "enemies": every non-party actor. BG2 hostility lives
 		// in factions/scripts not parsed for this demo host, so all scripted
 		// creatures count as hostile here — documented deviation.
-		if (el("hl-enemies").checked) {
+		if (!partyActor && el("hl-enemies").checked) {
 			ctx.strokeStyle = "rgba(255,70,70,0.45)";
 			ctx.lineWidth = 1.5 * k;
 			ctx.beginPath();
@@ -1498,20 +1525,6 @@ function drawSim(ctx) {
 			ctx.stroke();
 		}
 	}
-	// the "PC": flat green dot + facing tail (party sprite sheets land later)
-	ctx.fillStyle = "#39ff5a";
-	ctx.beginPath();
-	ctx.arc(pc.pos.x, pc.pos.y, 5, 0, Math.PI * 2);
-	ctx.fill();
-	ctx.lineWidth = 2 * k;
-	ctx.strokeStyle = "#0c0";
-	ctx.stroke();
-	ctx.strokeStyle = "#39ff5a";
-	ctx.beginPath();
-	ctx.moveTo(pc.pos.x, pc.pos.y);
-	ctx.lineTo(pc.pos.x + Math.cos(sim.face) * 12, pc.pos.y + Math.sin(sim.face) * 12);
-	ctx.stroke();
-
 	// --- phase 2: world markers (paths, destination rings, exits) ---
 	if (mv.hasPath) {
 		ctx.strokeStyle = "rgba(0,255,144,0.55)";
