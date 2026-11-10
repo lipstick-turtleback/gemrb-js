@@ -476,6 +476,32 @@ offset). Law doc: `specs/saving-throws.md`. Tests: +15
 20). (Next in this vein: the remaining combat backlog — chunky-death,
 sleep-on-fists, op 56 poison resist.)
 
+Landed (round 71): **ToggleDoor + PickLock BCS actions** — `GameScript::
+ToggleDoor` (`Actions.cpp:2612–2655`, `"nidspecial9"` `AF_BLOCKING`,
+`GameScript.cpp:834`, no ACTION.ids name) is the engine door-**use** action
+the `GameControl::HandleDoor` click path (`GameControl.cpp:2036–2064`) will
+queue once the GUI lands: door found **by global ID** (`GetDoorByGlobalID
+:2622`), **null door and unlock refusal release** (unlike OpenDoor's retry),
+out of range **walks** (`MoveNearerTo` Point, 40 px, `MNT::None`), refusal
+shows the iwd2 `DOOR_LOCKEDINFOTEXT` 0x8000 custom `LockedStrRef` ungated or
+`HCStrings::DoorLocked` under `FT_MISC` + `trigger_failedtoopen 0xaf` on the
+**door** (`:2634–2640`), success `SetDoorOpen(!IsOpen(), TRUE, actorGID)`
+(sound + triggers **on**, the opposite of OpenDoor) + `SetWait(1)`
+(`:2647–2654`). `PickLock` (`:2520–2569`, `"picklock"`) — open door → **silent
+release**; door `GetClosestApproach` / container plain-distance branch; pick
+only under `IsLocked()` via `tryPickDoorLock`/`tryPickLock` (`pickLockMount`
+helper, triggers land on the mount, `onResetTargetMode` seam); same walk
+branch; `SetWait(1)`. New constants `TRIGGER_CLICKED 0x70`,
+`TRIGGER_FAILEDTOOPEN 0xaf`, `DOOR_LOCKEDINFOTEXT 0x8000`. `RemoveTraps`
+(`:2439–2518`) dug and **deferred** (TryDisarm + trap subsystem). **Correction
+of the round-70 docs:** there is no `Door::Trigger` auto-close timer upstream
+(`specs/doors.md` §9) — doors only change state via scripts/GUI/boot/BG1
+`AutoLockDoors`. Tests: `doors.test.js` +12 (refusal triggers/message,
+custom-string leg, toggle both ways + SetWait, null-door release, walk
+branch, open-door silent release, container personal-distance limb). Full
+entry: `decisions.md` 2026-11-10 round 71; laws `specs/doors.md` §8–9,
+`specs/bcs-interpreter.md` §13.
+
 Landed (round 70): **door open/close state machine** — `Door.setDoorOpen`
 runs the whole `Door::SetDoorOpen` leg order (`Door.cpp:231–272`):
 **trigger-first** (`0x52/0x53` trapped, `0x9d/0x9e` harmless, opener global
@@ -493,9 +519,12 @@ booted door self-queues `0x9e` and `Door0708` **stays locked** (`Ticks 0`);
 (`Actions.cpp:2572–2592`, `addTrigger = false`, null/unlock = no release) and
 **CloseDoor** (`:2594–2611`, openerID 0, trigger-on), door record
 `linkedInfo` now decoded/encoded, and `Door` ticks (inherits
-`Scriptable::update`). `Door::Trigger` timers, WED tiles and door scripts
-still unported. Full entry: `decisions.md` 2026-11-10 round 70; laws
-`specs/doors.md`, `specs/bcs-interpreter.md` §13, `specs/are-entities.md` §3.10.
+`Scriptable::update`). ~~`Door::Trigger` timers~~ — the round-70 claim that an
+open→auto-close `Door::Trigger` timer was backlog was **wrong**: upstream
+`Door` has no `Trigger()` override (only scripts/GUI/boot change door state,
+`specs/doors.md` §9); WED tiles and door scripts still unported. Full entry:
+`decisions.md` 2026-11-10 round 70; laws `specs/doors.md`,
+`specs/bcs-interpreter.md` §13, `specs/are-entities.md` §3.10.
 
 Landed (round 69): **doors — ARE record, Door model, TryBashLock, BashDoor,
 AttackCore lock-mount** — the V1 door record decodes in full (stride `0xC8`,

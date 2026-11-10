@@ -15,11 +15,13 @@ import {
 	CONT_LOCKED,
 	DOOR_BROKEN,
 	DOOR_LOCKED,
+	DOOR_LOCKEDINFOTEXT,
 	DOOR_OPEN,
 	DOOR_TRANSPARENT,
 	Door,
 	HC,
 	makeStringsResolver,
+	TRIGGER_FAILEDTOOPEN,
 	TRIGGER_UNLOCKED,
 	TYPE,
 	tryBashDoor,
@@ -644,6 +646,221 @@ test("CloseDoor: null door → NO release; locked-without-key → NO release (Ac
 		undefined,
 	);
 	assert.equal(door.isDoorOpen(), true, "refusal never closes");
+});
+
+// ────────────────── ToggleDoor / PickLock (round 71) ───────────────────
+
+const toggledoor = () => buildScriptRegistry().actionsByName.get("toggledoor");
+const picklock = () => buildScriptRegistry().actionsByName.get("picklock");
+
+/** Actor in the door's operating range (doorBlock() toOpen is (100,0)). */
+const nearActor = (over = {}) =>
+	actor({ x: 95, y: 0, setWait: (t) => (over.waits ?? []).push(t), ...over });
+
+test("ToggleDoor: null door RELEASES — unlike OpenDoor's retry (Actions.cpp:2624–2627)", () => {
+	const { world } = makeWorld();
+	assert.equal(
+		toggledoor()({
+			action: { int0: 999 },
+			owner: { type: TYPE.ACTOR, map: { doors: [] } },
+			world,
+		}),
+		"done",
+		"GetDoorByGlobalID miss → ReleaseCurrentAction",
+	);
+});
+
+test("ToggleDoor: sender is not an Actor → release (Actions.cpp:2614–2618)", () => {
+	const { world } = makeWorld();
+	assert.equal(
+		toggledoor()({ action: { int0: 1 }, owner: { type: TYPE.ITEM, map: { doors: [] } }, world }),
+		"done",
+	);
+});
+
+test("ToggleDoor: locked refusal queues failedtoopen on the door, says DoorLocked, releases without SetWait (Actions.cpp:2632–2646)", () => {
+	const { world, shown } = makeWorld();
+	const waits = [];
+	const door = new Door(doorBlock()); // DOOR_LOCKED, no key → TryUnlock false
+	const owner = nearActor({ globalId: 77, map: { doors: [door] }, setWait: (t) => waits.push(t) });
+	assert.equal(toggledoor()({ action: { int0: door.globalId }, owner, world }), "done");
+	assert.equal(door.isDoorOpen(), false, "the refusal never opens the door");
+	assert.deepEqual(
+		door.triggers,
+		[{ id: TRIGGER_FAILEDTOOPEN, param1: 77, param2: 0 }],
+		"trigger_failedtoopen 0xaf on the DOOR with the actor gid (:2640)",
+	);
+	assert.equal(shown.length, 1, "FT_MISC message (:2638)");
+	assert.equal(shown[0].strref, HC.DoorLocked); // identity strings resolver
+	assert.equal(waits.length, 0, "the refusal path never SetWaits (:2645)");
+});
+
+test("ToggleDoor: DOOR_LOCKEDINFOTEXT shows the custom LockedStrRef ungated (Actions.cpp:2634–2636)", () => {
+	const { world, shown } = makeWorld();
+	const door = new Door(
+		doorBlock({ flags: DOOR_LOCKED | DOOR_LOCKEDINFOTEXT, openFailureText: 1234 }),
+		{ globalId: 11 },
+	);
+	assert.equal(
+		toggledoor()({
+			action: { int0: 11 },
+			owner: nearActor({ map: { doors: [door] } }),
+			world,
+		}),
+		"done",
+	);
+	assert.equal(shown.length, 1);
+	assert.equal(shown[0].strref, 1234, "the ARE OpenFailureText, not HCStrings");
+});
+
+test("ToggleDoor: success toggles with playsound+triggers on, and SetWaits before release (Actions.cpp:2647–2654)", () => {
+	const { world } = makeWorld();
+	const door = new Door(doorBlock({ flags: 0 }), { globalId: 7 });
+	const waits = [];
+	const owner = nearActor({ globalId: 77, map: { doors: [door] }, setWait: (t) => waits.push(t) });
+	assert.equal(toggledoor()({ action: { int0: 7 }, owner, world }), "done");
+	assert.equal(door.isDoorOpen(), true);
+	assert.deepEqual(
+		door.triggers,
+		[{ id: 0x9d, param1: 77, param2: 0 }],
+		"addTrigger default TRUE + openerId=actor gid — the opposite of OpenDoor (:2647)",
+	);
+	assert.deepEqual(waits, [1], "SetWait(1) (:2653)");
+	// Toggle back: an open door closes with harmlessclosed.
+	door.triggers = [];
+	assert.equal(toggledoor()({ action: { int0: 7 }, owner, world }), "done");
+	assert.equal(door.isDoorOpen(), false);
+	assert.deepEqual(door.triggers, [{ id: 0x9e, param1: 77, param2: 0 }]);
+});
+
+test("ToggleDoor: out of range walks to the closest approach, no release while the walk runs (Actions.cpp:2648–2652)", () => {
+	const { walks } = makeWorld();
+	const door = new Door(doorBlock()); // toOpen (100,0) — 100 px from (0,0)
+	const owner = actor({
+		map: { doors: [door] },
+		movable: { walkTo: (p, d) => walks.push({ p, d }), inMove: true },
+	});
+	assert.equal(
+		toggledoor()({ action: { int0: door.globalId }, owner, world: { currentMap: null } }),
+		undefined,
+		"walk pending → action keeps running",
+	);
+	assert.deepEqual(walks, [{ p: { x: 100, y: 0 }, d: 40 }], "MoveNearerTo Point overload, 40 px");
+	// MNT::None: a walk that never started still releases (GSUtils law).
+	owner.movable.inMove = false;
+	assert.equal(
+		toggledoor()({ action: { int0: door.globalId }, owner, world: { currentMap: null } }),
+		"done",
+	);
+});
+
+test("PickLock: open door releases with no message and no pick (Actions.cpp:2536–2541)", () => {
+	const { world, shown } = makeWorld();
+	const door = new Door(doorBlock({ flags: DOOR_OPEN | DOOR_LOCKED }), { globalId: 9 });
+	const owner = nearActor({ map: { doors: [door] } });
+	assert.equal(picklock()({ action: { objects: [door] }, owner, world }), "done");
+	assert.equal(door.isLocked(), true, "an open door is never picked");
+	assert.equal(shown.length, 0, "upstream prints nothing here");
+});
+
+test("PickLock: locked door in range picks it — unlocked trigger on the door, SetWait(1), release (Highlightable.cpp core, Door.cpp:314)", () => {
+	const { world, shown } = makeWorld();
+	const door = new Door(doorBlock({ flags: DOOR_LOCKED, lockDifficulty: 3 }), { globalId: 9 });
+	const waits = [];
+	const owner = nearActor({
+		globalId: 77,
+		map: { doors: [door] },
+		thieving: { lockpicking: 50, traps: 0, pickpocket: 0, luck: 0 },
+		setWait: (t) => waits.push(t),
+	});
+	assert.equal(picklock()({ action: { objects: [door] }, owner, world }), "done");
+	assert.equal(door.isLocked(), false, "Door::TryPickLock success → SetDoorLocked(false) (:314)");
+	assert.deepEqual(door.triggers, [{ id: TRIGGER_UNLOCKED, param1: 77, param2: 0 }]);
+	assert(shown.some((s) => s.strref === HC.LockpickDone));
+	assert.deepEqual(waits, [1], "SetWait(1) (:2567)");
+});
+
+test("PickLock: unlocked target is a no-op but still SetWaits and releases (Actions.cpp:2558–2561)", () => {
+	const { world } = makeWorld();
+	const door = new Door(doorBlock({ flags: 0 }), { globalId: 9 });
+	const waits = [];
+	const owner = nearActor({ map: { doors: [door] }, setWait: (t) => waits.push(t) });
+	assert.equal(picklock()({ action: { objects: [door] }, owner, world }), "done");
+	assert.equal(door.triggers.length, 0, "IsLocked() gate skips the pick entirely");
+	assert.deepEqual(waits, [1]);
+});
+
+const groundPile = (over = {}) => ({
+	type: TYPE.CONTAINER,
+	globalId: 42,
+	pos: { x: 10, y: 0 },
+	flags: CONT_LOCKED,
+	lockDifficulty: 3,
+	openFailureText: 0xffffffff,
+	triggers: [],
+	isLocked() {
+		return (this.flags & CONT_LOCKED) !== 0;
+	},
+	addTrigger(id, param1 = 0, param2 = 0) {
+		this.triggers.push({ id, param1, param2 });
+	},
+	...over,
+});
+
+test("PickLock: container limb — personal distance, unlock clears CONT_LOCKED, triggers land on the container (Actions.cpp:2543–2546)", () => {
+	const { world } = makeWorld();
+	const pile = groundPile();
+	const owner = actor({ thieving: { lockpicking: 50 }, setWait: () => {} });
+	assert.equal(picklock()({ action: { objects: [pile] }, owner, world }), "done");
+	assert.equal(
+		pile.flags & CONT_LOCKED,
+		0,
+		"core fallback clears the lock bit (Container.cpp:83–88)",
+	);
+	assert.deepEqual(pile.triggers, [{ id: TRIGGER_UNLOCKED, param1: 5, param2: 0 }]);
+});
+
+test("PickLock: container limb gates on PLAIN Distance — no radius term (Actions.cpp:2545, Core.cpp:36–42)", () => {
+	const { world } = makeWorld();
+	// 42 px from a circle-size-2 actor: personal distance would be 42−16=26 and
+	// pick; upstream Distance(Point,Scriptable) has no radius term → 42 > 40 walks.
+	const pile = groundPile({ pos: { x: 42, y: 0 } });
+	const walks = [];
+	const owner = actor({
+		thieving: { lockpicking: 50 },
+		movable: { walkTo: (p, d) => walks.push({ p, d }), inMove: true },
+		setWait: () => {},
+	});
+	assert.equal(picklock()({ action: { objects: [pile] }, owner, world }), undefined);
+	assert.deepEqual(walks, [{ p: { x: 42, y: 0 }, d: 40 }]);
+	assert.equal(pile.isLocked(), true, "no pick happened on the way");
+	// Exactly 40 px is in range (≤ MAX_OPERATING_DISTANCE).
+	const pile2 = groundPile({ pos: { x: 40, y: 0 } });
+	assert.equal(picklock()({ action: { objects: [pile2] }, owner, world }), "done");
+	assert.equal(pile2.isLocked(), false);
+});
+
+test("PickLock: other target types release, walk branch keeps running (Actions.cpp:2547–2549, 2563–2566)", () => {
+	const { world } = makeWorld();
+	const actorTarget = actor();
+	assert.equal(
+		picklock()({ action: { objects: [actorTarget] }, owner: nearActor(), world }),
+		"done",
+		"ST_ACTOR → default → release (:2547–2549)",
+	);
+});
+
+test("PickLock: non-Actor sender and unresolved target release (Actions.cpp:2523–2531)", () => {
+	const { world } = makeWorld();
+	assert.equal(
+		picklock()({ action: { objects: [{ type: TYPE.DOOR }] }, owner: { type: TYPE.ITEM }, world }),
+		"done",
+	);
+	const { world: w2 } = makeWorld({ resolveObject: () => null });
+	assert.equal(
+		picklock()({ action: { objects: ["NOPE"] }, owner: nearActor(), world: w2 }),
+		"done",
+	);
 });
 
 // ─────────────────────── AttackCore lock-mount limb ─────────────────────

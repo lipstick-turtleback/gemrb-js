@@ -505,7 +505,7 @@ dual-wield left-hand max, and AC_NO_SOUND war-cry de-duplication (:1571–
 SW1H01 Range 1 ⇒ 2 ft, STAF01 and SPER01 Range 2 ⇒ 3 ft, WYVERN1 natural
 attack 1 ⇒ 2 ft. Synthetic law tests: `weapon-range.test.js`.
 
-## 13. Doors: ARE record, Door model, BashDoor and the AttackCore lock-mount (round 69, landed)
+## 13. Doors: ARE record, Door model, BashDoor and the AttackCore lock-mount (rounds 69–71, landed)
 
 **The `BashDoor` action (`Actions.cpp:6594–6641`; `AF_BLOCKING | AF_ALIVE`,
 `GameScript.cpp:533`).** Guards first: sender must be an Actor and the operand
@@ -590,3 +590,32 @@ UpdateDoor paint + InfoPoint `INFO_DOOR`, ToggleTiles, TryUnlock party scan
 
 - `DOOR_KEY` consumption, `tryPickDoorLock`, load-time paint):
   `specs/doors.md`.
+
+**ToggleDoor + PickLock (round 71).** `ToggleDoor` (`Actions.cpp:2612–2655`,
+registered `"nidspecial9"` + `AF_BLOCKING`, `GameScript.cpp:834` — an internal
+hack with **no ACTION.ids entry**, table index 772) is the engine's door-**use**
+action, queued only by `GameControl::HandleDoor` (`GameControl.cpp:2036–2064`)
+after `door->AddTrigger(trigger_clicked 0x70, actor)` with
+`int0Parameter = door->GetGlobalID()`. Law (full text `specs/doors.md` §8):
+door looked up **by global ID** in the sender's area (`GetDoorByGlobalID
+:2622`); **null door and unlock refusal both RELEASE** (unlike OpenDoor's
+keep-running quirk); out of range **walks** (`MoveNearerTo` Point overload,
+40 px `MAX_OPERATING_DISTANCE`, `MNT::None`); the refusal prints the iwd2
+`DOOR_LOCKEDINFOTEXT` 0x8000 (`Door.h:33`) custom `LockedStrRef` ungated or
+`HCStrings::DoorLocked` under `FT_MISC`, and queues `trigger_failedtoopen`
+0xaf (`Scriptable.h:182`) on the **door** with the actor gid; success is
+`SetDoorOpen(!IsOpen(), TRUE, actorGID)` — playsound TRUE and `addTrigger`
+default TRUE, the **opposite** of OpenDoor's trigger-less pass — then
+`SetWait(1)` before release. `PickLock` (`:2520–2569`, `"picklock"`,
+`GameScript.cpp:844`) is the Pick-cursor action queued by `GameControl::
+TryToPick` (`GameControl.cpp:1826–1832`; `Trapped && TrapDetected` →
+RemoveTraps instead): ST_DOOR already-open → **silent release**, door pos via
+`GetClosestApproach`, container pos = its `Pos` with the plain **no-radius**
+`Distance` (`:2543–2546`), other types release; in range the pick runs **only
+under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
+`specs/thieving.md`), same walk branch, then `SetWait(1)` + release.
+`RemoveTraps` (`:2439–2518`) dug but **deferred** — needs `TryDisarm` + the
+trap subsystem. Correction (also `decisions.md` 2026-11-10): the round-70
+docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
+`Trigger()` override**; doors only change state via scripts/GUI/boot/
+BG1-`AutoLockDoors` (`specs/doors.md` §9).

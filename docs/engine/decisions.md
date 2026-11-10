@@ -2268,3 +2268,89 @@ Tests: `doors.test.js` (+15: boot-close paint census with paint order
   (door blocking re-pinned on `paintDoor`), core `are-writer.test.js`
   (`linkedInfo` round-trip). Specs: `specs/doors.md` (new),
   `specs/are-entities.md` §3.10, `specs/bcs-interpreter.md` §13.
+
+## 2026-11-10 — round 71: ToggleDoor + PickLock BCS actions; correction — there is no `Door::Trigger` auto-close timer
+
+The remaining two door verbs of the click path ported as BCS actions, while
+the GUI itself stays backlog. Along the way a **correction** to the round-70
+docs (this file, the README row and `implementation-plan.md` — the README/plan
+lines are amended in place, and `specs/doors.md` §9 now states the law):
+the "open→auto-close `Door::Trigger` timer remains backlog" claim described
+something that **does not exist upstream**. `Door` overrides no `Trigger()`
+and carries no timer; `Map::UpdateScripts` (`Map.cpp:573–576`) does nothing
+for a door beyond base `Scriptable::Update` (`Scriptable.cpp:155–163`,
+`Ticks++` + script pass). A door changes state only via ARE boot
+(`AREImporter.cpp:424–428`), BCS actions (Open/Close/Toggle/SetDoorOpenState
+`Actions.cpp:2405–2437`), the GUI click path (`GameControl::HandleDoor`), or
+BG1-only `TileMap::AutoLockDoors` (`RANDOM_BANTER_DIALOGS` gate,
+`TileMap.cpp:112–123`). "Doors reopen" is scripts reacting to
+`trigger_opened`, nothing else.
+
+**`GameScript::ToggleDoor`** (`Actions.cpp:2612–2655`; registered
+`"nidspecial9"` + `AF_BLOCKING`, `GameScript.cpp:834`, table index 772 — an
+internal hack with no ACTION.ids name) is the engine's door-**use** action,
+issued only from `GameControl::HandleDoor` (`GameControl.cpp:2036–2064`):
+illusion target → return; `Cast` modal + spell → `TryToCast` (spells own
+that); Attack modal → `BashDoor` (round 69); Pick modal → `TryToPick`
+(below); normal → `door->AddTrigger(trigger_clicked 0x70, actor)`
+(`Scriptable.h:165`, new constant) + `GenerateAction("NIDSpecial9()")` with
+`int0Parameter = door->GetGlobalID()`. Law, differences from OpenDoor kept
+verbatim: `GetDoorByGlobalID` **by global ID** in the sender's area (:2622);
+null door **releases** (:2624–2627 — OpenDoor keeps running); `GetClosest-
+Approach` (:2629) and out of `MAX_OPERATING_DISTANCE` 40 px it
+**walks** (`MoveNearerTo` Point overload, `MNT::None` — the never-started
+walk releases, :2651–2652); `!TryUnlock(actor)` → iwd2 `DOOR_LOCKEDINFOTEXT`
+0x8000 (`Door.h:33`, new constant; our `door.flags` + ARE `openFailureText`)
+shows the custom `LockedStrRef` ungated with `SOUND|SPEECH` (:2634–2636),
+else `HCStrings::DoorLocked` under `FT_MISC` (:2638), then
+`trigger_failedtoopen 0xaf` (`Scriptable.h:182`, new constant) on the **door**
+with the actor gid (:2640) and **release** (:2645); success
+`SetDoorOpen(!IsOpen(), TRUE, actorGID)` (:2647) — playsound TRUE and
+`addTrigger` default TRUE, the **opposite** of OpenDoor's trigger-less pass —
+then `SetWait(1)` before release (:2653–2654). Deviations: `SetModal(None)`
+(:2620) and `SetOrientation` (:2631) visual; the refusal's `DS_OPEN_FAIL`/
+`DS_CLOSE_FAIL` sounds (:2642–2644) ride unported audio; the custom string's
+LIGHTGREY and the HC message's door anchoring are host presentation via the
+`displayStringCore` seam.
+
+**`GameScript::PickLock`** (`Actions.cpp:2520–2569`, `"picklock"`
+`AF_BLOCKING`, `GameScript.cpp:844` — a real ACTION.ids name) is what
+`GameControl::TryToPick` (`GameControl.cpp:1826–1832`) queues for
+ST_DOOR/ST_CONTAINER when **not** `Trapped && TrapDetected` (else RemoveTraps;
+ST_ACTOR → PickPockets). Non-Actor/unresolved → release (:2523–2531); ST_DOOR
+already open → **release with no message** (:2536–2541), pos via
+`GetClosestApproach` (:2542); ST_CONTAINER pos = its `Pos` and **plain**
+`Distance` — no radius term at all, not even the personal one
+(`Distance(const Point&, const Scriptable*)`, `Core.cpp:36–42`; :2543–2546 —
+the code uses the new `spells.js distancePx` helper; contrast BashDoor's
+container limb, `PersonalDistance` Point overload `Core.cpp:44` at
+:6625 — the two actions gate the same approach on different distances, and
+the port caught this by test: at 42 px from a circle-2 actor PickLock walks
+while BashDoor would already strike); other types → release (:2547–2549); in range the pick runs
+**only under `IsLocked()`** (:2558–2561) via a new `pickLockMount` helper that
+dispatches `tryPickDoorLock`/`tryPickLock` and lands the mount's triggers +
+display + `onResetTargetMode` events (round-69 seam); the walk branch matches
+ToggleDoor (:2563–2566); `SetWait(1)` + release (:2567–2568). Deviations: the
+`"sound"` events ride audio; the core's `"xp"` events wait for
+`Game::PartyGiveXP` (`Game.cpp:1228–1248`) — host path only; SetOrientation
+visual.
+
+**`RemoveTraps`** (`Actions.cpp:2439–2518`, `GameScript.cpp:894`) dug in
+full (door/container/proximity limbs, `CanDetectTrap` gating,
+`SetDisarmingTrap`, the "this point is incorrect!" proximity quirk) but
+**deferred**: it needs `TryDisarm` + `TrapDetected`/disarming state and the
+ST_PROXIMITY/InfoPoint trap subsystem, none of which exist yet. Law captured
+here and in `specs/doors.md` §8 so no re-dig is needed.
+
+Tests: `doors.test.js` +12 — ToggleDoor null-door release (vs OpenDoor's
+retry), non-actor, refusal (failedtoopen trigger + DoorLocked message + no
+SetWait), custom-string leg, toggle both directions with harmless triggers +
+`SetWait(1)`, walk branch (walkTo(waypoint, 40), keep-running vs
+never-started-release); PickLock open-door silent release, unlocked no-op
+still SetWaits, locked door unlock (trigger_unlocked on the door,
+LockpickDone), container limb (CONT_LOCKED cleared, triggers on the pile,
+and the plain-distance gate pinned at 42 px-walks / 40 px-picks against a
+circle-2 actor — the no-radius-term law), non-actor/unresolved/other-type
+releases.
+Specs: `specs/doors.md` §8 extended + new §9 (state-change authority, the
+correction) + §10 backlog; `specs/bcs-interpreter.md` §13 extended.

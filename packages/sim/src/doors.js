@@ -79,6 +79,7 @@ export const DOOR_TRANSPARENT = 512; // AREImporter.cpp:846 (outdoor areas)
 export const DOOR_KEY = 1024;
 export const DOOR_SLIDE = 2048;
 export const DOOR_HIDDEN = 8192; // Door.h:31 (iwd2-only, never set here)
+export const DOOR_LOCKEDINFOTEXT = 0x8000; // Door.h:33 (custom LockedStrRef refusal, iwd2)
 
 /**
  * A placed door. Bash law lives in thieving.js (tryBashDoor), mirroring the

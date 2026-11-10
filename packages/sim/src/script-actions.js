@@ -26,22 +26,26 @@ import {
 	DS_SPEECH,
 	DS_WAIT,
 	FT_ANY,
+	FT_MISC,
 	IF_REALLYDIED,
+	TRIGGER_FAILEDTOOPEN,
 	TRIGGER_TARGETUNREACHABLE,
 	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
+import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
 import {
 	applySpellEffects,
+	distancePx,
 	getHeaderIndexFromLevel,
 	personalDistancePx,
 	SC,
 	spellCoreAction,
 } from "./spells.js";
-import { tryBashDoor, tryBashLock } from "./thieving.js";
+import { HC, tryBashDoor, tryBashLock, tryPickDoorLock, tryPickLock } from "./thieving.js";
 
 /**
  * fn({ action, owner, world }) -> undefined|"done" — "done" releases the
@@ -587,6 +591,150 @@ export function registerCoreActions(registry) {
 			if (ev.kind === "ui" && ev.action === "reset-target-mode") world.onResetTargetMode?.(); // SetEventFlag(EF_TARGETMODE), Door.cpp:270
 		}
 		return "done"; // :2610 ReleaseCurrentAction
+	});
+	/**
+	 * Highlightable::TryPickLock dispatch (Actions.cpp:2561 `lockMount->TryPickLock`)
+	 * shared by the PickLock action's door/container limbs. Triggers land on
+	 * the lock MOUNT (`this->AddTrigger`, Highlightable.cpp:197 — Door:: and
+	 * Container::TryPickLock call the core body directly); display and the
+	 * reset-target-mode UI event go through the usual seams. The container
+	 * unlock bit is cleared by the caller, mirroring the Container wrapper's
+	 * SetContainerLocked(false) (Container.cpp:83–88); the door wrapper does
+	 * its setDoorLocked(false) internally (Door.cpp:314).
+	 * Deviation: the core's "sound" events ride unported audio, and its
+	 * "xp" events wait for Game::PartyGiveXP (Game.cpp:1228–1248) — the
+	 * host UI path still consumes both.
+	 */
+	function pickLockMount(target, owner, world) {
+		const thieving = world.thieving ?? {};
+		const args = {
+			actor: owner,
+			tables: thieving.tables ?? { maximumAbility: 25, strmod: [] }, // degraded fallback, round 69 law
+			feedback: world.feedbackLevel ?? FT_ANY,
+			strings: thieving.strings ?? ((hc) => hc),
+		};
+		const res =
+			target.type === TYPE.DOOR
+				? tryPickDoorLock(target, { ...args, partySize: world.party?.length || 1 })
+				: tryPickLock(target, {
+						...args,
+						partySize: world.party?.length || 1,
+						// no onUnlock: the core clears CONT_LOCKED itself (thieving.js :416 ≡ Container.cpp:83–88)
+					});
+		for (const t of res.triggers) target.addTrigger?.(t.id, t.param);
+		for (const ev of res.events) {
+			if (ev.kind === "display") {
+				displayStringCore(world, owner, { strref: ev.strref, text: null, flags: ev.flags });
+			} else if (ev.kind === "ui" && ev.action === "reset-target-mode") {
+				world.onResetTargetMode?.(); // GameControl::ResetTargetMode (Highlightable.cpp:203)
+			}
+		}
+		return res;
+	}
+	// GameScript::PickLock (Actions.cpp:2520–2569, registered "picklock"
+	// GameScript.cpp:844 AF_BLOCKING): the Pick-cursor engine action queued by
+	// GameControl::TryToPick's ST_DOOR/ST_CONTAINER limb (GameControl.cpp:
+	// 1826–1832). Non-Actor or unresolved target → release (:2523–2531).
+	// ST_DOOR already open → release, NO message (:2536–2541); pos/distance
+	// via GetClosestApproach for the door (:2542), plain Pos + Personal-
+	// Distance for the container (:2543–2546); any other type → release
+	// (:2547–2549). In range: TryPickLock runs ONLY when IsLocked()
+	// (:2558–2561); beyond MAX_OPERATING_DISTANCE: MoveNearerTo Point
+	// overload (MNT::None no-start ⇒ release), keep running (:2563–2566).
+	// SetWait(1) then release (:2567–2568). Deviations: SetOrientation
+	// (:2557) visual.
+	registerAction(registry, "PickLock", ({ action, owner, world }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // :2523–2526
+		const target = world.resolveObject?.(actionObject(action), owner);
+		if (!target) return "done"; // :2528–2531
+		let pos;
+		let distance;
+		if (target.type === TYPE.DOOR) {
+			if (target.isDoorOpen()) return "done"; // :2536–2541 "door is already open"
+			({ pos, distance } = target.closestApproach(owner)); // :2542 Door.cpp:352–361
+		} else if (target.type === TYPE.CONTAINER) {
+			pos = target.pos; // :2544 *pos = &container->Pos
+			distance = distancePx(pos, owner); // :2545 Distance Point overload (Core.cpp:36–42) — NO radius term, unlike BashDoor's container limb (Core.cpp:44, :6625)
+		} else {
+			return "done"; // :2547–2549 default → release
+		}
+		if (distance > MAX_OPERATING_DISTANCE) {
+			owner.movable?.walkTo?.(pos, MAX_OPERATING_DISTANCE); // :2563–2566
+			if (owner.movable && !owner.movable.inMove) return "done"; // MNT::None never started
+			return undefined;
+		}
+		if (target.isLocked()) pickLockMount(target, owner, world); // :2558–2561
+		owner.setWait?.(1); // :2567
+		return "done"; // :2568
+	});
+	// GameScript::ToggleDoor (Actions.cpp:2612–2655, registered "nidspecial9"
+	// GameScript.cpp:834 AF_BLOCKING — an internal hack with NO ACTION.ids
+	// entry): GemRB's door-USE action, queued by GameControl::HandleDoor when
+	// the player left-clicks a door in normal target mode with
+	// int0Parameter = door->GetGlobalID() (GameControl.cpp:2036–2064).
+	// Differences from OpenDoor/CloseDoor kept verbatim:
+	//   - the door is looked up by GLOBAL ID in the actor's area
+	//     (GetDoorByGlobalID, :2622), not resolved from an object reference;
+	//   - null door AND unlock-refusal RELEASE the action (:2624–2627,
+	//     :2645) where OpenDoor/CloseDoor keep running;
+	//   - out of range walks (MoveNearerTo Point overload, MNT::None,
+	//     :2651–2652) instead of giving up;
+	//   - unlock refusal announces HCStrings::DoorLocked under FT_MISC, or
+	//     the iwd2 DOOR_LOCKEDINFOTEXT (Door.h:33, 0x8000) custom string
+	//     ungated (:2634–2638), and queues trigger_failedtoopen 0xaf on the
+	//     DOOR with the actor globalID (:2640);
+	//   - success calls SetDoorOpen(!IsOpen(), TRUE, actorGID) (:2647) —
+	//     playsound TRUE and addTrigger default TRUE, the opposite of
+	//     OpenDoor's trigger-less pass; SetWait(1) before release (:2653).
+	// Deviations (decisions.md 2026-11-10 round 71): SetModal(None) (:2620)
+	// and SetOrientation (:2631) unmodelled; the refusal DS_OPEN_FAIL/
+	// DS_CLOSE_FAIL sounds (:2642–2644) and the success open/close sounds
+	// ride audio, not yet ported; the custom string's LIGHTGREY and the
+	// HC message's door location are host-side presentation.
+	registerAction(registry, "ToggleDoor", ({ action, owner, world }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // :2614–2618
+		const map = owner.map ?? world.currentMap;
+		// :2622 — TileMap::GetDoorByGlobalID over the area's doors
+		const door = map?.doors?.find((d) => d.globalId === action.int0);
+		if (!door) return "done"; // :2624–2627 null → RELEASE (unlike OpenDoor)
+		const { pos, distance } = door.closestApproach(owner); // :2629–2630
+		if (distance > MAX_OPERATING_DISTANCE) {
+			owner.movable?.walkTo?.(pos, MAX_OPERATING_DISTANCE); // :2651 Point overload
+			if (owner.movable && !owner.movable.inMove) return "done"; // MNT::None never started
+			return undefined;
+		}
+		if (!door.tryUnlock(owner, world.party ?? [])) {
+			const strings = world.thieving?.strings ?? ((hc) => hc);
+			if (door.flags & DOOR_LOCKEDINFOTEXT && door.openFailureText !== 0xffffffff) {
+				// :2634–2636 DisplayString(LockedStrRef, LIGHTGREY, SOUND|SPEECH)
+				displayStringCore(world, owner, {
+					strref: door.openFailureText,
+					text: null,
+					flags: DS_CONSOLE | DS_SPEECH,
+				});
+			} else if ((world.feedbackLevel ?? FT_ANY) & FT_MISC) {
+				// :2638 DisplayMsgAtLocation(HCStrings::DoorLocked, FT_MISC)
+				displayStringCore(world, owner, {
+					strref: strings(HC.DoorLocked),
+					text: null,
+					flags: DS_CONSOLE | DS_AREA,
+				});
+			}
+			door.addTrigger?.(TRIGGER_FAILEDTOOPEN, owner.globalId ?? 0); // :2640 trigger_failedtoopen
+			// :2642–2644 PlayDefaultSound(IsOpen() ? DS_CLOSE_FAIL : DS_OPEN_FAIL) — audio unported
+			return "done"; // :2645–2646 ReleaseCurrentAction + "don't open door"
+		}
+		const { events } = door.setDoorOpen(!door.isDoorOpen(), {
+			playsound: true, // :2647 arg2 TRUE — OpenDoor passed false
+			openerId: owner.globalId ?? 0, // :2647 arg3
+			addTrigger: true, // Door.h:98 default — OpenDoor passed false
+			map,
+		});
+		for (const ev of events) {
+			if (ev.kind === "ui" && ev.action === "reset-target-mode") world.onResetTargetMode?.(); // Door.cpp:270
+		}
+		owner.setWait?.(1); // :2653
+		return "done"; // :2654
 	});
 	const isDead = (a) => (a.internalFlags ?? 0) & IF_REALLYDIED;
 	// GameScript.cpp Enemy(): flips the hostile stance that Reaction-style

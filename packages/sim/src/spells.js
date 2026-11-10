@@ -1760,6 +1760,17 @@ export function personalDistancePx(a, b) {
 	return Math.max(0, ret);
 }
 
+/**
+ * Distance (Core.cpp:36–42): the plain pixel hypot **with no radius term at
+ * all** — the Point×Scriptable overload `Distance(const Point&, const
+ * Scriptable*)`. PickLock's ST_CONTAINER limb uses this one (Actions.cpp:2545)
+ * while BashDoor's container limb takes the personal one (Core.cpp:44,
+ * :6625): the two actions gate the same approach on different distances.
+ */
+export function distancePx(p, b) {
+	return Math.hypot(p.x - b.x, p.y - b.y);
+}
+
 /** Scriptable::SetOrientation to face a point (GSUtils.cpp:2340). Same
  * 16-direction quantization as the atan2 pseudo-angle in Geometry.cpp. */
 export function faceToward(owner, point) {

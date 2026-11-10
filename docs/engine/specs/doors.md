@@ -143,11 +143,12 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `AREImporter.cpp:985–986`) when set — the INVALID sentinel is the unsigned
 `0xffffffff`, so the C++ `!= (ieStrRef)-1` test must reject `0xffffffff`
 (are.js stores the unsigned fixed point). Triggers (`TRIGGER_UNLOCKED 0x57`,
-`TRIGGER_PICKLOCK_FAILED 0x6f`) land on the door at the call site; UI door
-picking (a door click path) is pending — only the BCS action consumes it so
-far.
+`TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. UI door
+picking (the door click path) is pending — now the BCS **PickLock** action
+(§8) as well as the GUI-less paths consume this core, but nothing queues them
+from a mouse click yet.
 
-## 8. BCS actions (`Actions.cpp:2572–2592` / `2594–2611`)
+## 8. BCS actions (`Actions.cpp:2572–2592` / `2594–2611` / `2520–2569` / `2612–2655`)
 
 - **OpenDoor** (`GameScript.cpp:839`): resolve the object; **null door ⇒
   return with NO `ReleaseCurrentAction`** (`:2576–2578`) — the script retries
@@ -162,15 +163,86 @@ far.
   (`:2598–2600`, `:2605–2606`), then `SetDoorOpen(false, false, 0)` — openerID
   0 and `addTrigger` **default true**, so BCS close _does_ queue
   harmlessclosed/closed. Release.
+- **ToggleDoor** (`GameScript.cpp:834` as `"nidspecial9"` + `AF_BLOCKING`;
+  no ACTION.ids name — an internal hack, table index 772;
+  `Actions.cpp:2612–2655`): the engine's door-**use** action, queued only by
+  `GameControl::HandleDoor` (`GameControl.cpp:2036–2064`) when the player
+  left-clicks a door in normal target mode (`door->AddTrigger
+  (trigger_clicked 0x70, actor)` then `GenerateAction("NIDSpecial9()")` with
+  `int0Parameter = door->GetGlobalID()`; Attack modal → `BashDoor`, Pick
+  modal → `TryToPick`, illusion → return, `Cast`+spell → spell — see
+  bcs-interpreter §13). Laws kept verbatim, differences from OpenDoor:
+  the door is looked up **by global ID** in the sender's area
+  (`GetDoorByGlobalID :2622`), a **null door RELEASES** (`:2624–2627`, unlike
+  OpenDoor's retry), out of range **walks** instead of giving up
+  (`MoveNearerTo(Sender, *p, 40, MNT::None) :2651–2652` — keep running;
+  MNT::None walk-that-never-started releases per the GSUtils law), and the
+  **unlock refusal RELEASES** after saying so (`:2645–2646`): custom
+  `LockedStrRef` under `DOOR_LOCKEDINFOTEXT` 0x8000 (`Door.h:33`, iwd2,
+  ungated, `SOUND|SPEECH`) else `HCStrings::DoorLocked` under `FT_MISC`
+  (`:2634–2638`), plus `trigger_failedtoopen 0xaf` (`Scriptable.h:182`,
+  `:2640`) on the **door** with the actor gid. Success:
+  `SetDoorOpen(!IsOpen(), TRUE, actorGID)` (`:2647`) — playsound TRUE and
+  `addTrigger` default TRUE, the opposite of OpenDoor's trigger-less pass —
+  then `SetWait(1)` before release (`:2653–2654`). Our sim: `action.int0`
+  lookup in `owner.map ?? world.currentMap`; the iwd2 custom-string leg reads
+  `door.flags & DOOR_LOCKEDINFOTEXT` + `door.openFailureText`.
+- **PickLock** (`GameScript.cpp:844` `"picklock"` `AF_BLOCKING`, real
+  ACTION.ids name; `Actions.cpp:2520–2569`): queued by
+  `GameControl::TryToPick` (`GameControl.cpp:1826–1832`) for
+  ST_DOOR/ST_CONTAINER when `!(Trapped && TrapDetected)` (else RemoveTraps;
+  ST_ACTOR → PickPockets). Non-Actor or unresolved target → release
+  (`:2523–2531`); **ST_DOOR already open → release, no message**
+  (`:2536–2541`), pos/distance via `GetClosestApproach` (`:2542`);
+  **ST_CONTAINER**: pos = container `Pos`, distance plain
+  `Distance(Pos, actor)` with **no radius term** — the `Point×Scriptable`
+  overload (`Core.cpp:36–42`; our `spells.js distancePx`;
+  `:2543–2546`), in contrast to BashDoor's container limb which subtracts
+  the sender's radius (`Core.cpp:44`, `Actions.cpp:6625`); any other type
+  → release (`:2547–2549`). In range, `TryPickLock` runs **only when
+  `IsLocked()`** (`:2558–2561`) — door/container dispatch per §7 with the
+  mount's strings (container custom fail = ARE `OpenFailureText`, else
+  `HC.ContNotpickable`); beyond 40 px: same `MoveNearerTo` walk branch as
+  ToggleDoor (`:2563–2566`). `SetWait(1)` + release (`:2567–2568`).
+- **RemoveTraps** (`GameScript.cpp:894`, `Actions.cpp:2439–2518`): dug,
+  **deferred** — needs `TryDisarm` + `TrapDetected`/`SetDisarmingTrap` and
+  the ST_PROXIMITY/InfoPoint trap subsystem.
 
-## 9. Deviations & backlog
+## 9. Who can change a door's state — there is **no** `Door::Trigger` auto-close
+
+Upstream `Door` **does not override `Trigger()`** (nor has any timer):
+`Door.h`/`Door.cpp` declare no such method and `Map::UpdateScripts`
+(`Map.cpp:573–576`) does nothing more for a door than the base
+`Scriptable::Update` — `Ticks++` and run the door's script
+(`Scriptable.cpp:155–163`). A door therefore changes state only through:
+
+- ARE boot → `SetDoorOpen(false, …, addTrigger=true)` (`AREImporter.cpp:424–428`);
+- BCS actions OpenDoor / CloseDoor / ToggleDoor / SetDoorOpenState
+  (`Actions.cpp:2405–2437`) and unlock via PickLock/BashDoor;
+- the GUI click path → `GameControl::HandleDoor` → ToggleDoor/BashDoor (above);
+- BG1-only `TileMap::AutoLockDoors` (`RANDOM_BANTER_DIALOGS` gate,
+  `TileMap.cpp:112–123`) — document-only, BG2 never runs it.
+
+Doors "reopen" only because a script reacts to `trigger_opened`. (The round-70
+docs called an open→auto-close `Door::Trigger` timer backlog; that claim was
+wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
+
+## 10. Deviations & backlog
 
 - BlockedOpen / `IE_DONOTJUMP_2` / `JumpActors` limb skipped (`Door.cpp:233–242`).
 - WED door tile overlay + wall stencils (`ToggleTiles :118–120`,
   `Map::UpdateDoors`) deferred — world art is not repainted on open/close.
-- Sounds returned as events; audio host unported.
-- `Door::Trigger` open→auto-close/reset timers, `SetNewOverlay`,
-  `DoorTrigger::StatePolygon` WED overlay/stencil distinction
+- Sounds returned as events; audio host unported (incl. ToggleDoor's
+  refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL`, `Actions.cpp:2642–2644`, and the
+  pick-success `DS_PICKLOCK`).
+- The GUI door click path itself (`GameControl::HandleDoor` host wiring,
+  `Door::HitTest` `Door.cpp:172–188`, `GetCursor` `:327–350`) is pending —
+  the ToggleDoor/PickLock **actions** landed this round but nothing yet
+  queues them from a mouse click.
+- `RemoveTraps` + `TryDisarm`/trap subsystem backlog (see §8).
+- Pick XP events (`kind:"xp"`) wait for `Game::PartyGiveXP`
+  (`Game.cpp:1228–1248`) — host UI path only.
+- `SetNewOverlay`, `DoorTrigger::StatePolygon` WED overlay/stencil distinction
   (`Door.cpp:47–50` — ARE open/closed trigger polygons are the faithful
   ones; WED walls are `SetDisabled` stencils only): backlog.
 - `TryDetectSecret` (`Door.cpp:283–297` — `DOOR_SECRET` gates, `skill >
