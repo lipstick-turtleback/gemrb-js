@@ -20,6 +20,10 @@ import { applyConRegen } from "./spells.js";
 // Party sight radius in searchmap cells (≈ GemRB Explore::MaxVisibility on
 // the 16×12 nav grid). Cells beyond this are fogged until approached.
 const FOG_RADIUS = 22;
+// Re-explore sight every N world ticks (≈300 ms at 10 Hz) or when a party
+// member changes cell — keeps the per-tick cost low while the fog overlay
+// and actor culling stay responsive (Map::UpdateFog cadence).
+const FOG_EVERY = 3;
 
 /**
  * The per-actor stat-refresh pass — Map::UpdateEffects → Actor::RefreshEffects
@@ -69,6 +73,10 @@ export class AreaMap {
 		this.visibleCells = new Set();
 		this.exploredCells = new Set();
 		this._fogKey = "";
+		this._fogTick = 0;
+		// Bumped whenever the visible set is re-explored; the host rebuilds its
+		// terrain-fog overlay only when this changes.
+		this.fogVersion = 0;
 		/** @type {Scriptable[]} actors, in insertion order. */
 		this.actors = [];
 		/** @type {import("./doors.js").Door[]} ARE doors, in record order (round 69). */
@@ -267,16 +275,56 @@ export class AreaMap {
 
 	/**
 	 * Fog-of-war tick (Map::UpdateFog, Map.cpp:3086): refresh the living-party
-	 * sight sources and reset the per-tick visible cache; `exploredCells`
-	 * persists. Actual sight rays are cast on demand by isVisible, so this is
-	 * O(party) and idle ticks stay cheap. Called from Game.worldTick.
+	 * sight sources and re-explore sight on a throttled cadence (or when a
+	 * party member changes cell). `exploredCells` persists; `visibleCells` is
+	 * the current sight set used by culling and the terrain-fog overlay.
 	 * @param {import("./game.js").Game} game
 	 */
 	updateFog(game) {
-		this._fogParty = (game?.party ?? []).filter(
-			(a) => a && a.pos && !a.dead && a.map === this,
-		);
+		this._fogParty = (game?.party ?? []).filter((a) => a && a.pos && !a.dead && a.map === this);
+		if (!this.fogEnabled || !this.searchmap) return;
+		this._fogTick++;
+		const sm = this.searchmap;
+		const key = this._fogParty
+			.map((a) => {
+				const c = sm.cellFromPixels(a.pos.x, a.pos.y);
+				return `${c.cx},${c.cy}`;
+			})
+			.join("|");
+		if (key === this._fogKey && this._fogTick % FOG_EVERY !== 0) return;
+		this._fogKey = key;
+		this.exploreSight();
+	}
+
+	/**
+	 * Map::ExploreMapChunk (Map.cpp:3032–3084): each living party member
+	 * uncovers a radius of cells with line-of-sight (NO_SEE/SIDEWALL block),
+	 * writing the current `visibleCells` and the persistent `exploredCells`.
+	 */
+	exploreSight() {
+		const sm = this.searchmap;
+		if (!sm) return;
 		this.visibleCells.clear();
+		const R = FOG_RADIUS;
+		for (const a of this._fogParty ?? []) {
+			const c = sm.cellFromPixels(a.pos.x, a.pos.y);
+			for (let dy = -R; dy <= R; dy++) {
+				for (let dx = -R; dx <= R; dx++) {
+					if (dx * dx + dy * dy > R * R) continue;
+					const cx = c.cx + dx;
+					const cy = c.cy + dy;
+					if (!sm.inBounds(cx, cy)) continue;
+					const idx = cy * sm.width + cx;
+					if (this.visibleCells.has(idx)) continue;
+					// fromCells wants {x,y} cell coords, not the {cx,cy} pick shape.
+					if (isVisibleLOSFromCells(sm, { x: c.cx, y: c.cy }, { x: cx, y: cy })) {
+						this.visibleCells.add(idx);
+						this.exploredCells.add(idx);
+					}
+				}
+			}
+		}
+		this.fogVersion++;
 	}
 
 	/** GameControl.cpp:2090–2112, clicked ST_TRIGGER. */

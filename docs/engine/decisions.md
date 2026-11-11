@@ -3905,3 +3905,16 @@ establishing view (~720×460 world px vs the old 520×340). Left-click follows
 GameControl.cpp:2274–2340: click a party member to select (shift extends),
 double-click centers the viewport; other world verbs stay in the right-button
 menu (HAS_FLOAT_MENU schema) so plain clicks still issue predictable movement.
+
+## 2026-11-11 — round 124: terrain fog-of-war rendering (FogRenderer parity)
+
+Completes the fog feature visually: Map::ExploreMapChunk (Map.cpp:3032–3084)
+is ported as a throttled radius-LOS exploration (`exploreSight`, every 3 ticks
+or on party cell change) filling `visibleCells` + persistent `exploredCells`
+and bumping `fogVersion`. The host rebuilds a searchmap-resolution fog canvas
+only when fogVersion changes and blits it over the area art (FogRenderer::
+DrawFog, FogRenderer.cpp:60–80): unexplored opaque black, explored-but-unseen
+shrouded (~47% black), visible clear; the area-map window blits the same
+overlay and hides non-party markers outside sight. Fixed a NaN raycast
+(exploreSight passed {cx,cy} where fromCells reads {x,y}) that hung the tick.
+Fog stays opt-in via the Developer panel; e2e pins cull + explore + restore.

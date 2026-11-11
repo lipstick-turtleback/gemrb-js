@@ -764,6 +764,47 @@ function layer(name, run) {
 	}
 }
 
+// Terrain fog-of-war overlay (FogRenderer::DrawFog, FogRenderer.cpp:60–80):
+// a searchmap-resolution canvas rebuilt only when map.fogVersion changes —
+// unexplored cells opaque black, explored-but-unseen shrouded, visible clear.
+let fogCanvas = null;
+let fogSeen = -1;
+function refreshFogOverlay() {
+	const sm = sim?.map?.searchmap;
+	if (!sim?.map?.fogEnabled || !sm) {
+		fogCanvas = null;
+		fogSeen = -1;
+		return;
+	}
+	if (fogCanvas && fogSeen === sim.map.fogVersion) return;
+	if (!fogCanvas || fogCanvas.width !== sm.width || fogCanvas.height !== sm.height) {
+		fogCanvas = document.createElement("canvas");
+		fogCanvas.width = sm.width;
+		fogCanvas.height = sm.height;
+	}
+	const fctx = fogCanvas.getContext("2d");
+	const img = fctx.createImageData(sm.width, sm.height);
+	const d = img.data;
+	const vis = sim.map.visibleCells;
+	const exp = sim.map.exploredCells;
+	const n = sm.width * sm.height;
+	for (let i = 0; i < n; i++) {
+		const o = i * 4;
+		d[o] = 0;
+		d[o + 1] = 0;
+		d[o + 2] = 0;
+		d[o + 3] = vis.has(i) ? 0 : exp.has(i) ? 120 : 255;
+	}
+	fctx.putImageData(img, 0, 0);
+	fogSeen = sim.map.fogVersion;
+}
+function drawFog(ctx) {
+	refreshFogOverlay();
+	if (!fogCanvas || !bitmap) return;
+	ctx.imageSmoothingEnabled = false;
+	ctx.drawImage(fogCanvas, 0, 0, bitmap.width, bitmap.height);
+}
+
 function draw() {
 	const dpr = window.devicePixelRatio || 1;
 	const rect = view.getBoundingClientRect();
@@ -792,6 +833,9 @@ function draw() {
 		// pass, never a debug overlay: GemRB draws overlay 0 (which holds the
 		// door cells) as part of Map::DrawMap before any sprite (Map.cpp:977).
 		layer("doors", () => drawDoors(ctx));
+		// GemRB terrain fog (FogRenderer::DrawFog): unexplored opaque, explored
+		// -but-unseen shrouded, visible clear. Drawn over the art, under sprites.
+		layer("fog", () => drawFog(ctx));
 		// Canvas z-order law (docs/engine/decisions.md): area art → world
 		// overlays (grid) → sprites → system overlays (paths, rings, labels)
 		// → ARE debug overlay. All system text/polygons draw above sprites
@@ -1523,6 +1567,7 @@ async function startSim(resume = null) {
 		get bitmap() {
 			return bitmap;
 		},
+		fog: () => fogCanvas,
 		actors: () => sim?.map?.actors ?? [],
 		pc: () => sim?.pc,
 	};

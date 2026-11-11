@@ -226,8 +226,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 					Math.abs(pc.x * scale + tx - width / 2) < 1 &&
 					Math.abs(pc.y * scale + ty - height / 2) < 1,
 				// Wider establishing view (user: initial zoom was too close); still
-			// room-scaled, not the whole 4928×3584 map.
-			roomZoom: width / scale < 1100 && height / scale < 700,
+				// room-scaled, not the whole 4928×3584 map.
+				roomZoom: width / scale < 1100 && height / scale < 700,
 			};
 		});
 		// START selects the normal STARTPOS rows. This is an absolute point,
@@ -1340,6 +1340,31 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#help")).toContainText(/pause/);
 		await page.keyboard.press("Escape");
 		await expect(page.locator("#help")).toHaveCount(0);
+	});
+
+	// Fog of war (Map.cpp:1053/2711, FogRenderer): the dev toggle culls creatures
+	// outside party sight and builds a terrain-fog overlay; off reveals all.
+	test("fog of war toggle culls distant creatures and explores terrain", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
+			.toBe(true);
+		const visible = () =>
+			page.evaluate(() => {
+				const m = window.__grbSim.map;
+				return m.actors.filter((a) => !a.isPC && a !== window.__grbSim.pc && m.isVisible(a.pos))
+					.length;
+			});
+		const off = await visible();
+		await page.locator("#hl-fog").check();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.map.exploredCells.size))
+			.toBeGreaterThan(0);
+		const on = await visible();
+		expect(on).toBeLessThan(off);
+		expect(await page.evaluate(() => window.__grbSim.map.fogVersion)).toBeGreaterThan(0);
+		await page.locator("#hl-fog").uncheck();
+		await expect.poll(visible).toBe(off);
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.

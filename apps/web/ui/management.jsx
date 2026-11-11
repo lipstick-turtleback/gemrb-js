@@ -101,11 +101,16 @@ export function MapWindow() {
 			const oy = (H - bmp.height * scale) / 2;
 			ctx.imageSmoothingEnabled = false;
 			ctx.drawImage(bmp, ox, oy, bmp.width * scale, bmp.height * scale);
-			// party markers
+			// terrain fog overlay (same law as the world canvas)
+			const fog = src.fog?.();
+			if (fog) ctx.drawImage(fog, ox, oy, bmp.width * scale, bmp.height * scale);
+			// party markers (non-party hidden outside sight when fog is on)
 			const pc = src.pc();
+			const map = window.__grbSim?.map;
 			for (const a of src.actors()) {
 				if (!a.pos) continue;
 				const isPc = a === pc;
+				if (!isPc && map?.fogEnabled && !map.isVisible(a.pos)) continue;
 				ctx.fillStyle = isPc ? "#78ffaf" : "#c9a227";
 				ctx.beginPath();
 				ctx.arc(ox + a.pos.x * scale, oy + a.pos.y * scale, isPc ? 4 : 2.5, 0, Math.PI * 2);

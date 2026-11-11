@@ -8,6 +8,11 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 124 renders GemRB terrain fog (unexplored opaque / shrouded /
+clear) on the world canvas and area map from a throttled party-LOS
+exploration, completing the opt-in fog-of-war feature.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 123: visible-NPC speech reaches the Game Log (GemRB subtitles law),
 wider arrival zoom, fog-of-war dev toggle (party LOS culling), and a
 GemRB-like left-click select / double-click-center mouse schema.
