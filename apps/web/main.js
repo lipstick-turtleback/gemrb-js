@@ -31,6 +31,7 @@ import {
 	parseSpl,
 	parseSto,
 	parseTlk,
+	parseWmp,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 	STORE_FLAGS,
@@ -151,6 +152,7 @@ import {
 	bindSpellHandlers,
 	bindTradeHandlers,
 	bindUiActions,
+	bindWorldMapHandlers,
 	char,
 	dialog,
 	gameLog,
@@ -168,6 +170,7 @@ import {
 	pushMessage,
 	spells,
 	trade,
+	worldmap,
 } from "./ui/store.js";
 // Overlay stylesheet (P0, docs/web/ui-overhaul.md): SCSS → dist/main.css via
 // scripts/esbuild-scss.mjs; index.html links the emitted CSS.
@@ -697,6 +700,35 @@ bindSpellHandlers({
 		});
 	},
 });
+
+// Overland world map (WMP). The demo ships no WMP, so openWorldMap tries the
+// common resrefs and otherwise reports empty; setWorldMap lets a host/e2e
+// supply a parsed map. Travel loads the selected area through the normal path.
+async function openWorldMap() {
+	worldmap.set({ ...worldmap.get(), open: true });
+	if (worldmap.get().map || !game?.scheduler) return;
+	for (const ref of ["worldmap", "wmap1", "wmp"]) {
+		try {
+			const bytes = await game.scheduler.getBytes(ref, TYPE_BY_EXT.wmp);
+			if (!bytes) continue;
+			const wmp = parseWmp({ name: ref, bytes });
+			if (wmp.maps.length) {
+				worldmap.set({ ...worldmap.get(), map: wmp.maps[0], selected: null });
+				return;
+			}
+		} catch {
+			/* try next */
+		}
+	}
+}
+bindWorldMapHandlers({
+	travel: (areaResRef) => {
+		worldmap.set({ ...worldmap.get(), open: false });
+		if (areaResRef) void loadArea(areaResRef);
+	},
+	close: () => worldmap.set({ ...worldmap.get(), open: false }),
+});
+el("open-worldmap")?.addEventListener("click", () => void openWorldMap());
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();
 	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
@@ -1759,6 +1791,7 @@ async function startSim(resume = null) {
 		refreshSpells: () => pushSpells(),
 		store: () => storeSession,
 		refreshStore: () => refreshMerchant(),
+		setWorldMap: (map) => worldmap.set({ ...worldmap.get(), map, open: true, selected: null }),
 		actors: () => sim?.map?.actors ?? [],
 		pc: () => sim?.pc,
 	};

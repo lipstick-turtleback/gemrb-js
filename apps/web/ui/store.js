@@ -218,6 +218,19 @@ export function getSpellActions() {
 	return spellActions;
 }
 
+/** Overland world map (WMP): {open, map, selected}. map is a parsed WMP map
+ * (areas/links); the window draws nodes and the host handles travel. */
+export const worldmap = makeStore({ open: false, map: null, selected: null });
+
+let worldMapActions = null;
+/** @param {{ travel:(areaResRef:string)=>void, close:()=>void }} h */
+export function bindWorldMapHandlers(h) {
+	worldMapActions = h;
+}
+export function getWorldMapActions() {
+	return worldMapActions;
+}
+
 /** UI preferences (P8, spec §20): persisted to localStorage `grb-prefs`. */
 export const prefs = makeStore({
 	open: false,

@@ -1548,6 +1548,31 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#store .grb-store-row").first()).toBeVisible({ timeout: 15_000 });
 	});
 
+	// Overland world map (WMP): nodes render, click selects, travel loads area.
+	test("world map renders areas and travels to the selected one", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbMap.setWorldMap({
+				width: 540,
+				height: 330,
+				areas: [
+					{ areaName: "Bridge", areaResRef: "AR0601", x: 100, y: 100, links: [] },
+					{ areaName: "Dungeon", areaResRef: "AR0602", x: 400, y: 200, links: [] },
+				],
+				links: [],
+			});
+		});
+		await expect(page.locator("#worldmap")).toBeVisible();
+		const bb = await page.locator("#worldmap canvas").boundingBox();
+		await page.mouse.click(bb.x + (400 / 540) * bb.width, bb.y + (200 / 330) * bb.height);
+		await expect(page.locator("#worldmap .grb-wm-foot")).toContainText("Dungeon");
+		await page.locator("#worldmap .grb-wm-foot button").click();
+		await expect(page.locator("#areas")).toHaveValue("AR0602", { timeout: 30_000 });
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

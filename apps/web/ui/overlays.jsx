@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ActionDock, PartyDock } from "./docks.jsx";
 import { ContainerWindow, DragGhost, InventoryWindow, ItemDetail } from "./inventory.jsx";
 import { LogPreview } from "./logpreview.jsx";
-import { MapWindow, MerchantWindow, SpellbookWindow } from "./management.jsx";
+import { MapWindow, MerchantWindow, SpellbookWindow, WorldMapWindow } from "./management.jsx";
 import { HelpOverlay, SettingsWindow } from "./settings.jsx";
 import { shelf, shelfRestore } from "./shelf.js";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
@@ -675,6 +675,7 @@ export function App() {
 			<SpellbookWindow />
 			<MapWindow />
 			<MerchantWindow />
+			<WorldMapWindow />
 			<SettingsWindow />
 			<HelpOverlay />
 			<DragGhost />

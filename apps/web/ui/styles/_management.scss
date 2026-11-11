@@ -248,3 +248,15 @@
 	font-size: 11px;
 	padding: 2px 10px;
 }
+
+.grb-wm-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 6px;
+}
+.grb-wm-foot button {
+	font-size: 11px;
+	padding: 2px 12px;
+}

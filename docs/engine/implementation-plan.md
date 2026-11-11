@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 133 adds the overland world-map window (nodes/links, select, travel)
+on the WMP codec.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 132 ports the WMP world-map codec (maps/area entries/links) with
 fixture tests — groundwork for the overland map UI.
 [Savegame/store audit](./specs/feature-audit.md).

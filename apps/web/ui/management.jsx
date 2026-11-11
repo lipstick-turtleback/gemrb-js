@@ -5,7 +5,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { getMerchantActions, getSpellActions, mapUi, merchant, spells } from "./store.js";
+import {
+	getMerchantActions,
+	getSpellActions,
+	getWorldMapActions,
+	mapUi,
+	merchant,
+	spells,
+	worldmap,
+} from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 function useStore(store) {
@@ -265,6 +273,117 @@ export function MerchantWindow() {
 					))}
 				</div>
 			) : null}
+		</WindowPanel>
+	);
+}
+
+/** Overland world map (WMP): area nodes on the map raster, click to select,
+ * travel to the selected area. The host supplies the parsed WMP map. */
+export function WorldMapWindow() {
+	const st = useStore(worldmap);
+	const canvasRef = useRef(null);
+	const actions = getWorldMapActions();
+	const map = st.map;
+	useEffect(() => {
+		if (!st.open || !map) return;
+		const cv = canvasRef.current;
+		if (!cv) return;
+		const ctx = cv.getContext("2d");
+		const W = cv.width;
+		const H = cv.height;
+		const scale = Math.min(W / (map.width || W), H / (map.height || H));
+		const ox = (W - (map.width || W) * scale) / 2;
+		const oy = (H - (map.height || H) * scale) / 2;
+		ctx.clearRect(0, 0, W, H);
+		ctx.fillStyle = "#14100c";
+		ctx.fillRect(0, 0, W, H);
+		// links between areas
+		ctx.strokeStyle = "rgba(201,162,39,.4)";
+		ctx.lineWidth = 1;
+		for (const a of map.areas) {
+			for (const d of a.links ?? []) {
+				for (let k = 0; k < d.count; k++) {
+					const link = map.links[d.index + k];
+					const b = map.areas[link?.areaIndex];
+					if (!b) continue;
+					ctx.beginPath();
+					ctx.moveTo(ox + a.x * scale, oy + a.y * scale);
+					ctx.lineTo(ox + b.x * scale, oy + b.y * scale);
+					ctx.stroke();
+				}
+			}
+		}
+		// area nodes
+		for (const a of map.areas) {
+			const x = ox + a.x * scale;
+			const y = oy + a.y * scale;
+			const sel = st.selected === a.areaResRef;
+			ctx.fillStyle = sel ? "#78ffaf" : "#c9a227";
+			ctx.beginPath();
+			ctx.arc(x, y, sel ? 5 : 3.5, 0, Math.PI * 2);
+			ctx.fill();
+			ctx.fillStyle = sel ? "#eafff3" : "#cfc6b4";
+			ctx.font = "10px sans-serif";
+			ctx.fillText(a.areaName || a.areaResRef, x + 6, y + 3);
+		}
+	}, [st.open, map, st.selected]);
+	const onClick = (e) => {
+		if (!map) return;
+		const cv = canvasRef.current;
+		const r = cv.getBoundingClientRect();
+		const W = cv.width;
+		const H = cv.height;
+		const scale = Math.min(W / (map.width || W), H / (map.height || H));
+		const ox = (W - (map.width || W) * scale) / 2;
+		const oy = (H - (map.height || H) * scale) / 2;
+		const px = ((e.clientX - r.left) / r.width) * W;
+		const py = ((e.clientY - r.top) / r.height) * H;
+		let best = null;
+		let bestD = 12;
+		for (const a of map.areas) {
+			const d = Math.hypot(px - (ox + a.x * scale), py - (oy + a.y * scale));
+			if (d < bestD) {
+				bestD = d;
+				best = a;
+			}
+		}
+		worldmap.set({ ...worldmap.get(), selected: best?.areaResRef ?? null });
+	};
+	const selArea = map?.areas.find((a) => a.areaResRef === st.selected);
+	return (
+		<WindowPanel
+			id="worldmap"
+			title="World Map"
+			class="grb-worldmap"
+			open={st.open}
+			defaultGeom={{ x: 280, y: 60, w: 560, h: 420 }}
+			onClose={() => actions?.close()}
+		>
+			{map ? (
+				<>
+					<canvas
+						ref={canvasRef}
+						width={540}
+						height={330}
+						class="grb-map-canvas"
+						onClick={onClick}
+					/>
+					<div class="grb-wm-foot">
+						<span class="dim">
+							{selArea ? selArea.areaName || selArea.areaResRef : "select an area"}
+						</span>
+						<button
+							type="button"
+							disabled={!selArea}
+							onClick={() => selArea && actions?.travel(selArea.areaResRef)}
+						>
+							travel
+						</button>
+					</div>
+				</>
+			) : (
+				<p class="dim">no world map loaded.</p>
+			)}
 		</WindowPanel>
 	);
 }

@@ -4002,3 +4002,14 @@ encounter resrefs/chance), each with the upstream 128 B skips. The map bitmap
 (MOS) and icons (BAM) stay host-resolved. Exported parseWmp + WMP_V1 with
 synthetic fixture tests (maps/areas/links, empty, signature gating). Groundwork
 for the overland map UI; the demo ships no WMP, so it is synthetic-proven.
+
+## 2026-11-11 — round 133: overland world-map window on the WMP codec
+
+WorldMapWindow (management.jsx) draws the parsed WMP map: area nodes + link
+lines on a canvas scaled to the map dimensions, click-to-select, and a travel
+button that loads the selected area through the normal loadArea path. The host
+openWorldMap tries worldmap/wmap1/wmp resrefs (the demo ships none, so it
+reports empty); a setWorldMap hook lets a host/e2e supply a parsed map. Opened
+from the Developer panel ("world map…"). e2e injects a map, selects a node and
+travels (area changes). Stated deviation: the map MOS raster is not yet blitted
+(nodes/links only) pending a WMP-bearing install.
