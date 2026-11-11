@@ -839,6 +839,18 @@ el("cheat-potion")?.addEventListener("click", () => {
 	gameLog("status", "Given a healing potion.");
 	void pushTrade();
 });
+el("cheat-rest")?.addEventListener("click", () => {
+	if (!sim?.game) return;
+	for (const a of sim.game.party) {
+		a.internalFlags = (a.internalFlags ?? 0) & ~IF_REALLYDIED;
+		a.hp = a.hpMax;
+		a.movable?.stop?.();
+	}
+	gameLog("status", "The party rests: healed and revived.");
+	pushParty();
+	pushChar();
+	draw();
+});
 
 // Item hover tooltip: name + weight/value + a description line (the full
 // detail stays on right-click / Shift+F10).

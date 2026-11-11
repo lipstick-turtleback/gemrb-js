@@ -4093,3 +4093,10 @@ grant (grantXP) is shared with the party-share path. CreateItem/GiveItemCreate
 (Actions.cpp:4207–4240) place a created stack (charges→usages) in the target's
 inventory (Sender if no object). Unit tests cover single-target XP and item
 grants. These close common quest-script item/XP gaps from the audit.
+
+## 2026-11-12 — round 142: rest cheat (heal + revive party)
+
+Dev Cheats gains "rest": clears IF_REALLYDIED, restores hp to hpMax and stops
+movement for every party member — a one-click recovery for scenario testing
+(the inverse of combat.js die()). e2e kills the PC, rests, asserts revived at
+full HP.

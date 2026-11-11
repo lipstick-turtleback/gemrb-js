@@ -1756,6 +1756,28 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		).toBe(true);
 	});
 
+	// Rest cheat heals and revives the party.
+	test("rest cheat heals and revives the party", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.hp = 0;
+			pc.internalFlags = (pc.internalFlags ?? 0) | 0x1; // IF_REALLYDIED
+		});
+		expect(await page.evaluate(() => window.__grbSim.pc.dead)).toBe(true);
+		await page.locator("#cheat-rest").click();
+		const after = await page.evaluate(() => ({
+			hp: window.__grbSim.pc.hp,
+			max: window.__grbSim.pc.hpMax,
+			dead: window.__grbSim.pc.dead,
+		}));
+		expect(after.dead).toBe(false);
+		expect(after.hp).toBe(after.max);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
