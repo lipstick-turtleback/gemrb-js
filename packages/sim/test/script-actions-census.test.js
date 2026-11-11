@@ -56,11 +56,13 @@ const ACT_IDS = [
 	"49 MoveViewPoint(R:Position*,I:Time*)",
 	"85 RandomWalk(I:Radius*)",
 	"108 EscapeArea(S:Area*,P:Destination*,I:Wait*)",
+	"110 LeaveAreaLUA(S:Area*,S:Parchment*,P:Point*,I:Face*)",
 	"114 ForceSpellPoint(P:Target,I:Spell*Spell)",
 	"164 AddExperienceParty(I:XP*)",
 	"176 EscapeAreaDestroy(I:Wait*)",
 	"177 TriggerActivation(O:Object*,I:State*Boolean)",
 	"183 MultiPlayerSync()",
+	"189 LeaveAreaLUAPanic(S:Area*,S:Parchment*,P:Point*,I:Face*)",
 	"190 SaveGame(I:Slot*)",
 	"200 RandomWalkContinuous(I:Radius*)",
 	"202 FadeToColor(R:Color*,I:Time*)",
@@ -348,6 +350,24 @@ test("MoveBetweenAreas moves to a loaded destination or stages the transfer", ()
 	const twin = actor({ map: src });
 	assert.equal(run(225, { str0: "ar0700", str1: "efx0004", x: 0, y: 0 }, twin, world), "done");
 	assert.equal(src.moves.length, 2);
+});
+
+test("LeaveAreaLUA stages party travel and Panic only records the loading artwork", () => {
+	const pc = actor({ map: { id: "AR0602" } });
+	const requests = [];
+	const world = fakeWorld({
+		party: [pc],
+		onScriptedAreaTransfer: (request) => requests.push(request),
+	});
+	const action = { str0: "ar0603", str1: "load0603", x: 516, y: 2929, int0: 12 };
+	assert.equal(run(189, action, pc, world), "done");
+	assert.equal(world.loadMos, "load0603");
+	assert.deepEqual(requests, []);
+	assert.equal(run(110, { ...action, str1: "" }, pc, world), "done");
+	assert.deepEqual(requests, [
+		{ actor: pc, dest: "AR0603", pos: { x: 516, y: 2929 }, face: 12, adjust: true },
+	]);
+	assert.equal(pc.map.id, "AR0602");
 });
 
 test("MoveGlobalsTo moves party members and retargets or retires other loaded actors", () => {

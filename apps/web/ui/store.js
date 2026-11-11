@@ -49,6 +49,7 @@ export const logUi = makeStore({
 	search: "",
 	group: true,
 });
+export const logIcons = makeStore({});
 
 /** World-space text popups: [{ key, sx, sy, alpha, text }] in screen px. */
 export const popups = makeStore([]);
@@ -112,7 +113,6 @@ export const dialog = makeStore({
 	options: [],
 	auto: null,
 	anchor: null,
-	history: [],
 	seq: 0,
 });
 
@@ -233,14 +233,9 @@ export function getItemDescribe() {
  * and sends intentions back through the dock seam. */
 export const party = makeStore({ members: [] });
 
-/** Action dock (P3, spec §9): sim-law verbs for the hovered target
- * (availableActions) + the target's name; quick slots read `trade`. */
-export const dock = makeStore({ verbs: [], targetName: null });
-
 /**
- * Dock action seam (P3): main.js binds selection/center/verb dispatch so the
- * dock uses the exact same laws as canvas clicks and the context menu.
- * @type {{ select: (id: number, additive: boolean) => void, center: (id: number) => void, verb: (id: string) => void } | null}
+ * The party dock sends selection and camera requests to the host.
+ * @type {{ select: (id: number, additive: boolean) => void, center: (id: number) => void } | null}
  */
 let dockActions = null;
 /** @param {NonNullable<typeof dockActions>} h */

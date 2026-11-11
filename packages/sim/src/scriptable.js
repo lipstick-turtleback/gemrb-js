@@ -17,6 +17,7 @@ import {
 	MAX_SCRIPTS,
 	STAGGER_TICKS,
 	STATE_SLEEP,
+	TRIGGER_CLICKED,
 	TRIGGER_COUNTDOWN,
 	TRIGGER_WASINDIALOG,
 	TYPE,
@@ -257,6 +258,9 @@ export class Scriptable {
 	 */
 	addTrigger(id, param1 = 0, param2 = 0) {
 		this.triggers.push({ id, param1, param2 });
+		// Scriptable.cpp:634–655. Clicked supplies LastTrigger to BG2
+		// switch scripts. Other saved trigger types are pending.
+		if (id === TRIGGER_CLICKED) this.lastTrigger = param1;
 		this.internalFlags |= IF_FORCEUPDATE;
 		dbg(
 			"Scripting",

@@ -137,28 +137,6 @@
 	border: var(--hair);
 	border-radius: 10px;
 }
-.grb-dock-target {
-	font-size: 11px;
-	color: var(--dim);
-	max-width: 140px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-#action-dock .grb-verb {
-	font-size: 12px;
-	padding: 3px 10px;
-}
-#action-dock .grb-verb:disabled {
-	color: var(--dim);
-	cursor: not-allowed;
-	opacity: 0.6;
-}
-.grb-dock-sep {
-	width: 1px;
-	align-self: stretch;
-	background: rgba(216, 207, 192, 0.16);
-}
 #action-dock .grb-dock-quick {
 	width: 36px;
 	height: 36px;

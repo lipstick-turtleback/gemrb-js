@@ -36,20 +36,24 @@ import { WindowPanel } from "./windows.jsx";
 let suppressClick = false;
 function beginTileDrag(e, from, index, s) {
 	if (e.button !== 0) return;
-	e.currentTarget.setPointerCapture?.(e.pointerId);
 	e.target.setPointerCapture?.(e.pointerId);
+	const pointerId = e.pointerId;
 	const start = { x: e.clientX, y: e.clientY };
 	let dragging = false;
 	const move = (ev) => {
+		if (ev.pointerId !== pointerId) return;
 		if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return;
 		dragging = true;
 		dragItem.set({ from, index, url: s.url, name: s.name, x: ev.clientX, y: ev.clientY });
 	};
 	const up = (ev) => {
+		if (ev.pointerId !== pointerId) return;
 		window.removeEventListener("pointermove", move);
 		window.removeEventListener("pointerup", up);
+		window.removeEventListener("pointercancel", up);
 		if (!dragging) return;
 		dragItem.set(null);
+		if (ev.type === "pointercancel") return;
 		suppressClick = true;
 		setTimeout(() => {
 			suppressClick = false;
@@ -63,13 +67,14 @@ function beginTileDrag(e, from, index, s) {
 	};
 	window.addEventListener("pointermove", move);
 	window.addEventListener("pointerup", up);
+	window.addEventListener("pointercancel", up);
 }
 
-async function openDetail(e, s) {
-	const describe = getItemDescribe();
-	if (!describe) return;
-	const item = await describe(s.resref);
-	itemDetail.set({ open: true, x: e.clientX, y: e.clientY, item: { ...item, count: s.count } });
+async function openDetail(stack, x, y) {
+	const describeItem = getItemDescribe();
+	if (!describeItem) return;
+	const item = await describeItem(stack.resref);
+	itemDetail.set({ open: true, x, y, item: { ...item, count: stack.count } });
 }
 
 /** Floating drag ghost + valid-target highlight (P6). */
@@ -97,7 +102,7 @@ export function DragGhost() {
 }
 
 /** Item detail popover (P6 §12.3): original icon + TLK name/description +
- * weight/price/count, anchored at the double-click, clamped to the viewport. */
+ * weight/price/count, anchored at the inspected tile, clamped to the viewport. */
 export function ItemDetail() {
 	const st = useStore(itemDetail);
 	// Dismissal (Esc / outside click) lives in the main.js input law so the
@@ -164,14 +169,24 @@ function StackGrid({ stacks, onClick, actionHint, gold = null, from = null }) {
 					// stacks have none and stay 1:1 with their pane.
 					onClick={
 						onClick
-							? () => {
-									if (suppressClick) return;
+							? (e) => {
+									if (suppressClick || e.detail > 1) return;
 									onClick(s.idx ?? i);
 								}
 							: undefined
 					}
-					onDblClick={(e) => openDetail(e, s)}
+					onContextMenu={(e) => {
+						e.preventDefault();
+						void openDetail(s, e.clientX, e.clientY);
+					}}
+					onKeyDown={(e) => {
+						if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
+						e.preventDefault();
+						const { left, bottom } = e.currentTarget.getBoundingClientRect();
+						void openDetail(s, left, bottom);
+					}}
 					onPointerDown={from ? (e) => beginTileDrag(e, from, s.idx ?? i, s) : undefined}
+					onDragStart={(e) => e.preventDefault()}
 				>
 					{s.url ? (
 						<img src={s.url} alt="" draggable="false" />
@@ -183,34 +198,6 @@ function StackGrid({ stacks, onClick, actionHint, gold = null, from = null }) {
 			))}
 			{stacks.length === 0 ? <p class="dim grb-stackgrid-empty">empty</p> : null}
 		</div>
-	);
-}
-
-/** Equipment strip: one chip per real SLOTTYPE slot with an item on it
- * (main.js resolves the names/icons; clicking sends the unequip action). */
-function EquipStrip() {
-	const state = useStore(trade);
-	const actions = getEquipActions();
-	if (!state.equipped.length) return null;
-	return (
-		<section class="grb-equipped" aria-label="equipped">
-			{state.equipped.map((e) => (
-				<button
-					type="button"
-					key={e.slot}
-					class="grb-tile grb-tile-worn"
-					title={`${e.name} — ${e.label} (unequip)`}
-					onClick={() => actions.unequip?.(e.slot)}
-				>
-					{e.url ? (
-						<img src={e.url} alt="" draggable="false" />
-					) : (
-						<span class="grb-tile-ghost">{e.resref.slice(0, 3)}</span>
-					)}
-					<span class="grb-tile-slot">{e.label}</span>
-				</button>
-			))}
-		</section>
 	);
 }
 
@@ -264,7 +251,7 @@ export function InventoryWindow() {
 				gold={state.gold}
 			/>
 			{state.equipped?.length ? (
-				<div class="grb-inv-gear" aria-label="worn & quick slots">
+				<section class="grb-inv-gear" aria-label="Worn and quick slots">
 					<span class="grb-inv-gear-title">worn / quick</span>
 					{state.equipped.map((e) => (
 						<button
@@ -277,10 +264,10 @@ export function InventoryWindow() {
 							{e.url ? <img src={e.url} alt="" draggable="false" /> : <span>{e.label}</span>}
 						</button>
 					))}
-				</div>
+				</section>
 			) : null}
 			<p class="grb-trade-hint">
-				click: equip / transfer · double-click: details · drag to a chest
+				click: equip / transfer · right-click or Shift+F10: details · drag to a chest
 			</p>
 		</WindowPanel>
 	);

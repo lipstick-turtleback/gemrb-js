@@ -51,7 +51,13 @@ export function VitalsWindow() {
 			title={snap ? `Vitals — ${snap.name}` : "Vitals"}
 			class="grb-vitals"
 			open={st.open}
-			defaultGeom={{ x: 1004, y: 56, w: 252, h: 300 }}
+			// Leave the party portraits reachable when Vitals opens by default.
+			defaultGeom={{
+				x: Math.max(8, window.innerWidth - 252 - 84),
+				y: window.innerWidth <= 720 ? 76 : 56,
+				w: 252,
+				h: 300,
+			}}
 			onClose={() => char.set({ ...char.get(), open: false })}
 		>
 			{!snap ? (
@@ -325,7 +331,7 @@ export function PlayerHud() {
 				</span>
 			</span>
 			{worn.length ? (
-				<span class="ph-gear" aria-label="equipped">
+				<span class="ph-gear">
 					{worn.map((e) => (
 						<img
 							key={e.slot}

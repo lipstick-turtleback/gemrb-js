@@ -8,7 +8,7 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 
 import { applyHasteApr, refreshDexterityAc } from "./combat.js";
-import { STATE_HELPLESS, TRAVEL_DEACTIVATED } from "./constants.js";
+import { STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { info } from "./log.js";
@@ -223,6 +223,17 @@ export class AreaMap {
 	 */
 	updateFog() {} // fog-of-war edge blur — render-adjacent, host may override
 
+	/** GameControl.cpp:2090–2112, clicked ST_TRIGGER. */
+	clickRegion(region, actor, game) {
+		const owner = region.scriptable;
+		if (owner?.map !== this || actor.map !== this || region.flags & TRAVEL_DEACTIVATED) return;
+		if (game.activeDialog?.freezeScripts) return;
+		owner.addTrigger(TRIGGER_CLICKED, actor.globalId);
+		owner.scripts[0].update(owner, { game, map: this, world: game });
+		owner.clearTriggers();
+		owner.processActions();
+	}
+
 	/** Effects expire/refresh here (phase 6 lands the EffectQueue). */
 	updateEffects(game) {
 		for (const a of this.actors) refreshActorEffects(a, game);
@@ -315,7 +326,12 @@ export class AreaMap {
 		for (const d of this.doors) d.update?.(game);
 		// Map.cpp:573–576 runs container actions alongside doors and regions.
 		for (const c of this.containers) c.update?.(ctx);
-		for (const ip of this.infoPoints) ip.update?.(game);
+		for (const ip of this.infoPoints) {
+			ip.update?.(game);
+			// Map.cpp:595–604: enabled ST_TRIGGER regions update their
+			// personal clock and action queue just like other scriptables.
+			if (!(ip.flags & TRAVEL_DEACTIVATED)) ip.scriptable?.update(ctx);
+		}
 		this.updateSpawns(game);
 	}
 

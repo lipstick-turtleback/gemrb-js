@@ -40,16 +40,22 @@
 	color: var(--accent);
 }
 
+#ui #messages .grb-title {
+	gap: 5px;
+}
+#ui #messages .grb-head-extra {
+	gap: 1px;
+}
 .grb-log-tools {
 	display: flex;
-	gap: 4px;
+	gap: 3px;
 	flex-wrap: wrap;
 	align-items: center;
 	margin-bottom: 6px;
 }
 .grb-log-tools input[type="search"] {
 	flex: 1;
-	min-width: 90px;
+	min-width: 76px;
 	background: var(--glass-fill);
 	border: var(--hair);
 	color: var(--text);
@@ -64,7 +70,7 @@
 }
 .grb-log-tools button {
 	font-size: 11px;
-	padding: 2px 6px;
+	padding: 2px 4px;
 }
 .grb-log-tools button[aria-pressed="true"] {
 	border-color: var(--accent);

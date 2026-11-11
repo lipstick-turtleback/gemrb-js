@@ -513,6 +513,11 @@ export class Game extends Scriptable {
 			case 36:
 			case 37:
 				return nearest(subjectOf() ?? owner, id - 28, true);
+			case 17: {
+				// LastTrigger, Objects.cpp:156–165
+				const subject = subjectOf() ?? owner;
+				return subject?.map?.actors.find((actor) => actor.globalId === subject.lastTrigger) ?? null;
+			}
 			case 21: // Player1 … 26 = Player6
 			case 22:
 			case 23:

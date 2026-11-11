@@ -12,49 +12,6 @@
    bar + head name the speaker. #dlg is the fixed id (AGENTS.md
    rule 6) — now the window root itself, rendered by
    ui/overlays.jsx, geometry owned by ui/windows.jsx. */
-#ui .grb-win.grb-dialog .grb-body {
-	display: flex;
-	flex-direction: column;
-	gap: 8px;
-	font-size: 13px;
-}
-#ui .grb-win.grb-dialog button {
-	cursor: pointer;
-}
-.grb-dlg-head {
-	display: flex;
-	align-items: baseline;
-	gap: 8px;
-}
-.grb-dlg-name {
-	color: var(--accent);
-	font-weight: 600;
-}
-.grb-dlg-meta {
-	color: var(--dim);
-	font-size: 12px;
-	text-transform: capitalize;
-}
-#dlg-text {
-	white-space: pre-wrap;
-}
-/* One reply per line (user's law): options read as the original's
-   vertical list of numbered replies, never a grid. */
-#dlg-opts {
-	display: grid;
-	grid-template-columns: 1fr;
-	gap: 4px;
-}
-#dlg-opts button {
-	text-align: left;
-}
-#dlg-opts button:hover {
-	border-color: var(--accent);
-	color: #fff;
-}
-#dlg-opts .grb-dlg-leave {
-	color: var(--dim);
-}
 /* Context action menu (interaction spec): GemRB has no popup menu —
    the TargetMode law (GameControl.cpp:2282–2294) is presented as a
    web-native list; the decision law lives in sim/interaction.js. */
@@ -167,16 +124,35 @@
 	color: var(--dim);
 	font-variant-numeric: tabular-nums;
 }
-/* Game log lines: ⏱ time + category emoji + sender + text. The log
-   narrates game-world events (user law), categories color-coded:
-   story/dialog/combat/world/trade/status. */
-.grb-msg {
-	margin: 2px 0;
+.grb-log-filters {
+	position: absolute;
+	pointer-events: none;
 }
-.grb-msg-time {
-	color: var(--dim);
-	font-size: 11px;
-	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+/* Keep the original BAM shading. Warm midtones sit between neutral shadows
+   and light highlights. Disabled categories keep the darker grayscale. */
+.grb-log-icon {
+	display: inline-block;
+	width: 13px;
+	height: 13px;
+	flex: none;
+	object-fit: contain;
+	filter: url("#grb-log-warm");
+}
+.grb-chip-off .grb-log-icon {
+	filter: grayscale(1) brightness(0.58);
+}
+.grb-msg {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	margin: 1px 0;
+	font-size: 0.875rem;
+	line-height: 1.35;
+}
+.grb-msg .grb-log-icon {
+	align-self: flex-start;
+	margin-top: 2px;
+	opacity: 0.8;
 }
 .grb-msg-name {
 	color: var(--accent);
@@ -211,18 +187,19 @@
 	overflow-y: auto;
 }
 .grb-chip {
+	display: inline-grid;
+	place-items: center;
 	border-radius: 999px;
-	padding: 1px 4px;
+	padding: 1px 3px;
 	font-size: 13px;
 	line-height: 1.2;
 	border: 1px solid transparent;
 	cursor: pointer;
 	background: none;
+	color: var(--accent);
 }
-/* filter off = greyed: the emoji loses its colour and dims */
 .grb-chip-off {
-	filter: grayscale(1);
-	opacity: 0.45;
+	color: var(--dim);
 }
 /* Window side badges (trade clarity: which pane is whose). */
 .grb-side {
@@ -472,6 +449,7 @@
 	place-items: center;
 	background: rgba(255, 255, 255, 0.04);
 	border: var(--hair);
+	user-select: none;
 }
 .grb-tile:hover {
 	border-color: var(--accent);

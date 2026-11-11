@@ -50,7 +50,7 @@
 					<label class="grb-vol">Volume
 						<input type="range" id="volume" min="0" max="100" value="50" />
 					</label>
-					<div class="grb-pop-sep" role="separator"></div>
+					<hr class="grb-pop-sep" />
 					<button type="button" id="open-settings">UI settings</button>
 					<button type="button" id="open-help">Help · ?</button>
 					<button type="button" id="reset-layout">Reset UI layout</button>
@@ -148,14 +148,14 @@
 				<div class="grb-rz grb-rz-s" data-edge="s"></div>
 				<div class="grb-rz grb-rz-se" data-edge="se"></div>
 			</details>
-			<div id="hint">right click: move / actions · right drag: pan · left click: inspect · left drag: select party · wheel: zoom · t: talk · g: inventory · c: character · j: journal</div>
+			<div id="hint" hidden>left click: move · left drag: select party · right click: actions · right drag: pan · wheel: zoom · g: inventory · c: character · j: journal</div>
 			<!-- Context action menu (main.js openCtxMenu): entries from
 			     sim/interaction.js availableActions; verbs decided in the sim. -->
 			<div id="ctx-menu" hidden></div>
 			<!-- Mini hover info chip (main.js updateActorTip): hp / race /
 			     class / hostility of the hovered actor, DOM over the canvas. -->
 			<div id="actor-tip" hidden></div>
-			<div id="ui"></div>
+			<div id="ui" hidden></div>
 			<div id="empty">
 				<div>
 					<div class="big">BG2 area floor renderer</div>
@@ -163,6 +163,7 @@
 					<code>scripts/extract-bg2-demo.sh</code>.
 					<br />
 					<button type="button" class="grb-empty-cta" data-action="pick">Open game folder…</button>
+					<p id="load-error" role="status" hidden></p>
 				</div>
 			</div>
 		</div>

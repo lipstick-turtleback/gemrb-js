@@ -8,6 +8,28 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 122 hides game panels until an area is ready. Plain left-click
+moves, and the right-button menu handles world actions. The Game Log
+keeps the original icons' shading in a warm palette.
+[Mouse controls](./specs/interaction.md#4-browser-mouse-controls) ·
+[Game Log](../web/ui-overhaul.md#10-game-log--preview--full-window).
+
+Round 121 runs the Jail Portal's keyed travel script from AR0602
+to AR0603 and keeps the party members' authored landing points.
+[Scripted area transfer](./specs/area-placement.md#live-area-transfer-and-return-trips).
+
+Round 120 makes left-click the primary world action, binds original
+switch scripts, and rebuilds the conversation panel around the current
+line and replies. The compact Game Log uses tinted original BAM art
+and keeps the full conversation. The generated player uses BG2's
+default portrait. [Input](./specs/interaction.md#4-browser-mouse-controls) ·
+[Web UI](../web/ui-overhaul.md).
+
+Round 119 verifies the updated web shell on the demo and fixes item
+inspection and keyboard window controls. Right-click or Shift+F10 opens
+item details while left-click continues to equip or transfer.
+[Inventory and trade](../web/ui-overhaul.md#12-inventory-equipment-containers-trade).
+
 Round 118 lands UI overhaul P7+P8: spellbook/map/two-pane journal, UI
 settings, help overlay, auto-pause, density, reduced-motion and responsive
 reflows — completing the P0–P9 web UI overhaul.

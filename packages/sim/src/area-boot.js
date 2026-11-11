@@ -668,6 +668,28 @@ export async function bootArea({
 		if (!game.variables.has(key)) game.variables.set(key, value);
 	}
 
+	// AREImporter.cpp:615–681 and TileMap.cpp:242–264. BG2 type 1
+	// runs its script when clicked; mount after the original actors.
+	for (const region of map.infoPoints) {
+		if (region.type !== 1 || region.bogus || !isRealResRef(region.script)) continue;
+		const script = await scriptLoader.load(region.script);
+		if (!script) continue;
+		const owner = new Scriptable({
+			type: TYPE.TRIGGER,
+			globalId: game.nextGlobalId(),
+			scriptName: region.name.replace(/\s/g, ""),
+		});
+		owner.map = map;
+		owner.areaId = map.id;
+		// The classic switch records tested here have no use-point flag.
+		owner.pos = {
+			x: region.bbox.x + Math.floor(region.bbox.w / 2),
+			y: region.bbox.y + Math.floor(region.bbox.h / 2),
+		};
+		owner.addScript(0, script);
+		region.scriptable = owner;
+	}
+
 	emit(
 		`${name} booted: ${map.actors.length} actors (${scripted} scripted; cre: ${creEmbedded} embedded, ${creLoaded} loaded, ${creMissing} missing/broken), ${map.entrances.length} exits, ${map.infoPoints.length} regions`,
 		LOG_LEVEL.MESSAGE,

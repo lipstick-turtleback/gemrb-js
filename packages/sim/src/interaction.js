@@ -19,8 +19,9 @@
 // documented deviation, see docs/engine/specs/interaction.md).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { EA } from "./constants.js";
-import { containerAt } from "./containers.js";
+import { EA, TRAVEL_DEACTIVATED } from "./constants.js";
+import { containerAt, inBBox, pointInPolygon } from "./containers.js";
+import { isRealResRef } from "./script-loader.js";
 import { thievingOf } from "./thieving.js";
 
 /** GameControl.cpp:1435 — the ATTACK-cursor test. */
@@ -85,6 +86,15 @@ export function hoverTarget({ map, pos, pickActor }) {
 	}
 	const container = containerAt(map.containers, pos);
 	if (container) return { kind: "container", container, pos };
+	// TileMap.cpp:272–304. Clickable scripted regions exclude door-linked
+	// and deactivated regions. Travel and traps keep their existing paths.
+	const region = map.infoPoints?.find(
+		(point) =>
+			point.scriptable &&
+			!(point.flags & (0x800 | TRAVEL_DEACTIVATED)) && // INFO_DOOR, Scriptable.h:59
+			(point.polygon ? pointInPolygon(pos, point.polygon) : inBBox(pos, point.bbox)),
+	);
+	if (region) return { kind: "region", region, pos };
 	return { kind: "point", pos };
 }
 
@@ -104,7 +114,7 @@ function skillOf(actor, index) {
 }
 
 function isReal(resRef) {
-	return typeof resRef === "string" && resRef.length > 0 && !resRef.startsWith("\0");
+	return isRealResRef(resRef) && resRef !== "*" && !resRef.startsWith("\0");
 }
 
 /**
@@ -117,6 +127,11 @@ export function availableActions({ actor, target }) {
 	if (target.kind === "container") return containerActions(actor, target.container);
 	if (target.kind === "door") return doorActions(actor, target.door);
 	if (target.kind === "actor") return actorActions(actor, target.actor);
+	if (target.kind === "region")
+		return [
+			{ id: "use", label: `Use ${target.region.name}`, enabled: true },
+			{ id: "move", label: "Move here", enabled: true },
+		];
 	return [{ id: "move", label: "Move here", enabled: true }];
 }
 
@@ -249,14 +264,13 @@ function describe(entity) {
 
 /**
  * Left-click default (GemRB: hovered cursor → that action after the walk,
- * :2282–2294 + :2313). Deviation: hostiles default to plain walk — an
- * accidental left click must not start a crime on a touch-first web UI, so
- * attack and steal are menu-only. Everything else keeps GemRB's default.
+ * :2282–2294 + :2313). Specialized thieving verbs stay in the web menu.
  * (_actor is unused: GemRB's default action depends only on the cursor
  * target — GameControl.cpp:2282–2294; kept for API symmetry.)
  * @returns {{id: string}|null} null = plain walk to pos
  */
 export function defaultActionFor(_actor, target) {
+	if (target.kind === "region") return { id: "use" };
 	if (target.kind === "door") {
 		// GameControl.cpp:2375 → HandleDoor (2036–2064): in normal target
 		// mode a door click ALWAYS queues ToggleDoor — locked is not a
@@ -267,11 +281,12 @@ export function defaultActionFor(_actor, target) {
 		return { id: "open" };
 	}
 	if (target.kind === "container" && !target.container.disabled) {
-		return target.container.locked ? { id: "move" } : { id: "open" };
+		// UseContainer runs the key check and reports a locked chest.
+		return { id: "open" };
 	}
 	if (target.kind === "actor") {
 		const ea = target.actor.allegiance ?? 0;
-		if (isHostileTo(ea)) return null; // walk only — attack is menu-driven (deviation)
+		if (isHostileTo(ea)) return { id: "attack" };
 		if (isTalkable(ea) && isReal(target.actor.dialogResRef)) return { id: "talk" };
 	}
 	return null;

@@ -43,13 +43,13 @@ side may refuse but the click always queues.
 
 ## 4. Browser mouse controls
 
-| Gesture                                     | Behavior                                                                                                      |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Right-click the ground                      | Move the selected party members.                                                                              |
-| Right-click a character, door, or container | Open the object's action menu.                                                                                |
-| Hold the right button and drag              | Pan the map. Releasing the button completes the pan.                                                          |
-| Left-click a character                      | Open the creature inspector. Clicking a party member also selects that member alone.                          |
-| Left-drag                                   | Draw a selection rectangle and select living party members inside it. An empty rectangle preserves selection. |
+| Gesture                            | Behavior                                                                                                      |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Left-click                         | Move the selected party members to the clicked point.                                                         |
+| Left-drag                          | Draw a selection rectangle and select living party members inside it. An empty rectangle preserves selection. |
+| Click a portrait in the party dock | Select that party member.                                                                                     |
+| Right button down                  | Open the action menu for attacks, conversation, doors, chests, switches and inspection.                       |
+| Hold the right button and drag     | Dismiss the menu when the drag crosses the threshold, then pan the map.                                       |
 
 The browser uses the requested mouse bindings over GemRB's cursor modes.
 Selection follows the rectangle and replacement law in
@@ -61,6 +61,20 @@ stops the previous interruptible command
 around the clicked point while the formation table and rotation are
 pending. The DOM draws the selection rectangle and the canvas draws
 selection rings. Pan, selection and inspection are host state.
+
+Scripted ARE type-1 regions mount as clickable switches
+(`TileMap.cpp:242–264`, `AREImporter.cpp:615–681`). Hit testing skips
+deactivated and door-linked regions and uses the polygon or bounding
+box (`TileMap.cpp:272–304`). The click supplies `Clicked` and
+`LastTrigger` to the authored script, which runs immediately
+(`GameControl.cpp:2090–2112`, `Triggers.cpp:1704–1707`,
+`Scriptable.cpp:634–655`, `Objects.cpp:156–165`). Range checks from
+switches use searchmap cells (`Triggers.cpp:1554–1577`, `Region.h:92–100`).
+The demo's demon release wheel verifies that the script can change its
+area variable through a click. The port uses region centers and supports
+existing action handlers. The keyed Jail Portal transfers the party
+through its original script. Authored use-point walking and region
+overhead text remain pending.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
 `Actor::CommandActor`, which clears previous actions and the path

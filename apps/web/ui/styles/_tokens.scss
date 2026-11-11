@@ -5,11 +5,11 @@
 
 :root {
 	color-scheme: dark;
-	--bg: #14120f;
-	--panel: #201c17;
-	--edge: #3b342a;
+	--bg: rgb(20, 18, 15);
+	--panel: rgb(32, 28, 23);
+	--edge: rgb(59, 52, 42);
 	--text: #d8cfc0;
-	--dim: #9a8f7d;
+	--dim: rgb(154, 143, 125);
 	--accent: #c9a227;
 	/* Glass HUD tokens (user-requested minimalist semi-transparent
 	   chrome for all dialogs/controls/journals/logs). Pure presentation

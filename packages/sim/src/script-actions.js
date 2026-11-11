@@ -44,6 +44,7 @@ import { CONT_LOCKED } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
 import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
+import { snapToWalkable } from "./entrance.js";
 // MoveItemCore + MIC feed the TakeItemList* family; makeInventory/makeStack/
 // addItem back the Take* actions' IE_GOLD limb and default-item grant.
 import {
@@ -1813,7 +1814,7 @@ export function registerCoreActions(registry) {
 	// the sim keeps the actor until the host mounts the destination. Worldmap
 	// VISIBLE|VISITED marking (:1401) is unported. CenterOnActor for
 	// party members (:1413) is host-side.
-	const moveBetweenAreasCore = (actor, world, area, x, y, face) => {
+	const moveBetweenAreasCore = (actor, world, area, x, y, face, adjust = false) => {
 		info(
 			"GameScript",
 			"MoveBetweenAreas: {} to {} [{}.{}] face: {}",
@@ -1824,15 +1825,26 @@ export function registerCoreActions(registry) {
 			face,
 		); // GSUtils.cpp:1389
 		if (!actor.map) return;
+		actor.stance = ANI.READY; // CharAnimations.h:38 (GSUtils.cpp:1411)
+		const pos = { x, y };
+		const name = area.toUpperCase();
+		if (
+			name &&
+			name !== actor.map.id.toUpperCase() &&
+			world.party?.includes(actor) &&
+			world.onScriptedAreaTransfer?.({ actor, dest: name, pos, face, adjust })
+		)
+			return;
 		const dest = !area
 			? actor.map
-			: (world.maps ?? []).find((m) => (m.id ?? "").toUpperCase() === area.toUpperCase());
+			: (world.maps ?? []).find((m) => (m.id ?? "").toUpperCase() === name);
 		if (dest) {
-			actor.map.moveActorTo(actor, dest, { pos: { x, y }, face });
+			const landing = adjust ? snapToWalkable(dest, pos) : pos;
+			actor.map.moveActorTo(actor, dest, { pos: landing, face });
+			if (adjust && world.party?.[0] === actor && world.currentMap !== dest) world.addMap?.(dest);
 		} else {
-			world.deferAreaTransfer(actor, area, { x, y }, face);
+			world.deferAreaTransfer(actor, area, pos, face);
 		}
-		actor.stance = ANI.READY; // CharAnimations.h:38 (GSUtils.cpp:1411)
 	};
 
 	// GameScript::MoveBetweenAreas (Actions.cpp:2671–2686; the disc's
@@ -1856,6 +1868,28 @@ export function registerCoreActions(registry) {
 	};
 	registerAction(registry, "MoveBetweenAreas", moveBetweenAreasAction);
 	registerAction(registry, "MoveBetweenAreasEffect", moveBetweenAreasAction);
+
+	// Actions.cpp:3216–3235/3263–3275. Panic records the loading artwork
+	// and leaves the following LeaveAreaLUA in charge of the actual move.
+	const leaveAreaLua = ({ action, owner, world }, panic = false) => {
+		if (owner?.type !== TYPE.ACTOR) return "done";
+		if (isRealResRef(action.str1)) world.loadMos = action.str1;
+		if (!panic) {
+			moveBetweenAreasCore(
+				owner,
+				world,
+				(action.str0 ?? "").trim(),
+				action.x ?? 0,
+				action.y ?? 0,
+				action.int0 ?? -1,
+				true,
+			);
+		}
+		return "done";
+	};
+	registerAction(registry, "LeaveAreaLUA", leaveAreaLua);
+	registerAction(registry, "LeaveAreaLUAPanic", (ctx) => leaveAreaLua(ctx, true));
+	registerAction(registry, "LeaveAreaLUAPanicEntry", (ctx) => leaveAreaLua(ctx, true));
 
 	// GameScript::MoveGlobalsTo (Actions.cpp:698–727): every party member
 	// with AreaName == str0 moves (GSUtils limb), every other loaded

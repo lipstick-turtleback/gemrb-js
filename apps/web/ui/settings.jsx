@@ -79,7 +79,7 @@ export function SettingsWindow() {
 
 const HOTKEYS = [
 	["Space", "pause / resume"],
-	["T", "talk to hovered creature"],
+	["T", "actions for hovered creature"],
 	["G", "backpack"],
 	["E", "equipment"],
 	["C", "character record"],
@@ -127,13 +127,13 @@ export function HelpOverlay() {
 					</div>
 					<div>
 						<p>
-							<kbd>left click</kbd> inspect / select party
+							<kbd>left click</kbd> move
 						</p>
 						<p>
 							<kbd>left drag</kbd> select party box
 						</p>
 						<p>
-							<kbd>right click</kbd> move / actions menu
+							<kbd>right click</kbd> actions menu
 						</p>
 						<p>
 							<kbd>right drag</kbd> pan camera
@@ -142,7 +142,7 @@ export function HelpOverlay() {
 							<kbd>wheel</kbd> zoom
 						</p>
 						<p>
-							<kbd>dbl-click item</kbd> details
+							<kbd>right-click item / Shift+F10</kbd> details
 						</p>
 						<p>
 							<kbd>drag item</kbd> transfer to chest / slot

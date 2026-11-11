@@ -8,6 +8,13 @@
 import { getVolume, isMuted, setMuted, setVolume } from "../sound.js";
 import { help, prefs } from "./store.js";
 
+export function isFieldKeyTarget(target) {
+	return (
+		target instanceof HTMLElement &&
+		(target.isContentEditable || target.matches("input, textarea, select"))
+	);
+}
+
 /** @param {{paused?: boolean, area?: string}} s */
 export function setChip(s) {
 	const pause = document.getElementById("pause-ind");
@@ -39,7 +46,14 @@ export function initShell() {
 		window.addEventListener(
 			"keydown",
 			(e) => {
-				if (e.key === "F10") {
+				if (
+					e.key === "F10" &&
+					!e.shiftKey &&
+					!e.altKey &&
+					!e.ctrlKey &&
+					!e.metaKey &&
+					!isFieldKeyTarget(e.target)
+				) {
 					e.preventDefault();
 					pop.hidden = !pop.hidden;
 					btn.setAttribute("aria-expanded", String(!pop.hidden));

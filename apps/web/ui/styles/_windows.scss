@@ -43,6 +43,13 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	background: none;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: inherit;
 }
 /* Optional controls docked in a window's title bar (log filters,
    gold readout): compact, non-moving, click-safe. */
@@ -86,7 +93,7 @@
 #ui .grb-winbtn:hover {
 	color: var(--accent);
 }
-#ui .grb-title:focus-visible {
+#ui .grb-title-text:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: -2px;
 }

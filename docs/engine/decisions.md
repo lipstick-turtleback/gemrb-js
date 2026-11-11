@@ -3837,3 +3837,56 @@ entries. P8: UI settings (scale/density/blur/auto-pause/reset, persisted
 `grb-prefs`, applied as root tokens), help overlay (? / session menu) with the
 full hotkey+mouse reference, auto-pause-on-management-panel preference,
 comfortable density, prefers-reduced-motion, and narrow-viewport dock reflow.
+
+## 2026-11-11 — round 119: item inspection and keyboard window controls
+
+Keep primary click immediate for equipping and trading. Open item details
+with right-click or Shift+F10 so inspection does not also run the
+primary action. The session menu uses unmodified F10. Drag handlers
+track the initiating pointer and clear the item ghost on cancellation.
+The engine still owns item transfers and equipment validation.
+
+Give the title-bar geometry shortcuts a native button of their own.
+The adjacent minimize, maximize and close buttons handle their own
+keyboard activation. The header remains a pointer drag surface.
+
+## 2026-11-11 — round 120: primary world action and quieter conversation UI
+
+Resolve the default action on left-click, with party selection taking
+precedence. A right-button press opens the action menu, which closes when
+panning begins. This browser menu and gesture threshold are web choices.
+The target action follows `GameControl.cpp:2282–2294/2353–2396`.
+ARE type-1 switches dispatch `Clicked` and `LastTrigger` to their original
+scripts (`AREImporter.cpp:615–681`, `GameControl.cpp:2090–2112`,
+`Triggers.cpp:1554–1577/1704–1707`, `Scriptable.cpp:634–655`).
+
+Use original inventory BAM alpha masks for the monochrome Game Log
+categories. Hide wall-clock timestamps in the Game Log. Keep both sides
+of conversations there and show the current NPC line and replies in
+the dialogue panel. The generated protagonist uses `NOPORTSM` in the
+party dock and `NOPORTLG` in the record (`GUIScripts/PortraitWindow.py:376`,
+`GUIScripts/GUIREC.py:127`).
+
+## 2026-11-11 — round 121: scripted Jail Portal travel
+
+Route the demo's `TELE0603` travel through its original
+`LeaveAreaLUA` actions (`Actions.cpp:3216–3235`). The Panic variant
+records loading artwork and leaves the transfer to the next action
+(`Actions.cpp:3263–3275`). The browser batches the slot-specific
+orders after a world tick and prepares the destination before moving
+any actor. Apply the nearest-walkable landing adjustment as the
+host's approximation of `Actor::SetPosition` (`Actor.cpp:5139–5156`).
+
+## 2026-11-11 — round 122: pre-load layout and menu-only world actions
+
+Hide the game overlay and gameplay hint until the first area view is
+ready. The folder invitation, session controls and Developer panel
+remain available. Show first-load errors in the invitation.
+
+A plain left-click issues movement. Left-drag and the party portraits
+select. Move world verbs from the action dock into the right-button
+menu, with T opening the hovered creature's menu for keyboard use.
+Keep the quick equipment dock.
+
+Preserve luminance detail in the Game Log's original BAM icons. A
+warm color ramp shades active icons. Disabled filters use dark grayscale.

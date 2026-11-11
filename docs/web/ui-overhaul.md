@@ -235,25 +235,23 @@ Added:
 
 ## 9. Action dock (bottom center)
 
-- One compact glass row: context verbs for the current selection from `sim/interaction.js availableActions` (the same law that feeds `#ctx-menu`), then quick weapons / quick items (SLOTTYPE quick rows, already host-pushed), then overflow "…" popover. Multi-selection shows group-appropriate verbs.
-- Icons: original action-bar BAM frames where the disc provides them (`GUIBT*` families; probe at boot, cache like icons.js); otherwise inline SVG chrome glyphs in `--text`/`--accent`. Item/spell quick slots always use the real item/spell BAM.
-- Active targeting mode: dock edge glows gold + a one-line banner above the dock ("Choose target… Esc cancels"); disabled verbs stay visible with tooltip reason from the sim.
-- Never covers `#dlg` options: when dialogue opens, the dock shifts down/condenses to quick slots only (v1 §3.3 law).
+- The compact row shows equipped quick weapons and items with their original BAM art. It opens the inventory.
+- World verbs and their refusal reasons are available in `#ctx-menu`.
 
 ## 10. Game log — preview + full window
 
 - **Capture model unchanged** (categories `story dialog combat world trade status debug engine`, `pushMessage` cap): e2e pins `.grb-msg-*` and `.grb-chip[data-cat]`. v1's richer taxonomy maps onto these via an optional `tag` (quests/loot/spells…) used only by presets — never a new required category.
 - **Single-source spoken lines** (user report 2026-11-11: duplicated dialog entries): NPC speech reaches the log exactly once via the DisplayString seam (`story`, true speaker); the `dialog` category carries meta events (begin/end) and PC replies; a 0.5 s identical-text burst dedupe in `pushMessage` drops cross-seam twins without touching later legitimate repeats (which the grouping view collapses).
 - **Preview dock** (bottom-left, glass-thin, 3 lines compact / 1 idle): latest meaningful lines, idle-fades to one line after 6 s, click opens `#messages`. The full log stays open by default (existing e2e contract); the preview takes over whenever the player closes it. New entries never steal focus.
-- **Full window `#messages`** keeps: header chips (emoji retained for now — they are pinned by look, not by e2e; SVG migration optional later), always-pinned autoscroll (user law) with a **pin toggle** in the header; turning pin off enables v1's smart behavior (preserve scroll-up position + "N new" jump chip). Pinning is structural: the window body is a flex column so `.grb-logscroll` owns the overflow, and a ResizeObserver re-pins on every size change (user report 2026-11-11: the log never autoscrollled).
-- Additions: search field (filters visibility, combines with chips), presets **Balanced / Combat detail / Story / Minimal / Everything** as chip-sets + tag filters, grouping of identical low-priority bursts ("missed ×4") with full history retained, game-time timestamps optional (wall clock default stays, e2e-neutral), **Clear visible**, **Copy**, **Export** (text download), retention preference (default 120, max 1000; >200 rendered rows virtualized).
+- **Full window `#messages`** keeps the category filters and defaults to pinned autoscroll. Turning pin off preserves the current position and shows an "N new" jump button. The window body gives `.grb-logscroll` its own overflow, and a ResizeObserver re-pins on resize.
+- Additions: search field (filters visibility, combines with chips), presets **Balanced / Combat detail / Story / Minimal / Everything** as chip-sets + tag filters, grouping of identical low-priority bursts ("missed ×4") with full history retained, **Clear visible**, **Copy**, and **Export** (text download). The Game Log has no timestamps. Original inventory BAM icons retain their shading. Enabled filters use warm midtones with gray shadows and highlights. Disabled filters use a darker grayscale.
 - Filters change visibility only; history survives preset switches; **Reset filters** present.
 - Debug/engine tiers stay opt-in (`?grbLog=verbose` boots verbose on — unchanged).
 
 ## 11. Dialogue
 
 - `#dlg` remains a wide bottom-centered window (user law 2026-11-08), ids `#dlg-text` / `#dlg-opts` unchanged; replies stay a **vertical numbered list** (user law), one per line, ≥32 px targets.
-- Additions: speaker **portrait** (large portrait service) left of the name when available; expandable **history** of this conversation (previous turns, read-only); reply buttons disable until the engine returns the next state (duplicate-submit guard); Continue/exit bar unchanged (`Enter`/`Esc`/1–9 law stays in main.js).
+- The current line sits beside the speaker's portrait when available. Numbered replies follow it, with Continue or Exit in the footer. Reply buttons disable until the engine returns the next state. Earlier turns are available in the Game Log.
 - Ambient barks/combat lines never open `#dlg` (popups + log only). During conversation the log preview condenses to one line and shifts left so it never duplicates the dialogue text.
 - No typewriter by default; optional fade-in only, skippable, reduced-motion off.
 
@@ -262,7 +260,7 @@ Added:
 - Windows keep ids `#inventory`, `#chest`, `#equip`; trade pair placement law unchanged (chest at click, "center pair" button, side badges You/Container).
 - **Backpack** (`#inventory`): tile grid of real BAM icons with count badges; gold stays in the header **with the 💰 glyph** (e2e-pinned) plus the inert coin tile; weight readout added to header (engine-provided).
 - **Paperdoll** (`#equip`): slots arranged around a center doll silhouette using SLOTTYPE rows (layout reference screenshots 222/444, chrome glass); worn tiles gold-edged; click unequips (existing seam); quick bands below.
-- **Item detail popover** (double-click or inspect verb): icon, TLK name/description, weight, price, requirements, equipped-comparison **only** from engine-provided values; long text scrolls independently; unidentified/cursed/quest flags shown when data says so.
+- **Item detail popover** (right-click or Shift+F10 on a focused tile): icon, TLK name/description, weight, price, requirements, equipped-comparison **only** from engine-provided values; long text scrolls independently; unidentified/cursed/quest flags shown when data says so. Inspection keeps the backpack and container contents intact.
 - **Drag & drop** (pointer-event based, not HTML5 DnD): drag stack → valid targets highlight gold, invalid targets show a one-line reason on drop attempt; supports backpack↔container, backpack↔equip slot, quick-slot assignment; stack split/merge only where the sim exposes it (phase-gated). Click-to-transfer remains the fallback and the e2e path.
 - **Engine-ack law:** UI updates only after the sim accepts; rejections keep prior state + concise toast/log line.
 - Narrow panel width → equipment/backpack become tabs (v1), tiles never shrink below 32 px.
@@ -304,9 +302,9 @@ Added:
 
 ## 19. Input & hotkeys
 
-Retained: Space pause; `T` talk; `G` inventory; `C` vitals; `E` equip; `J` journal; `I` inspect (documented deviation vs BG2); Ctrl+D cheat detect (dev); 1–9/Enter/Esc in dialogue; Esc unwind chain (drag → menu/tooltip → topmost window → targeting); right-drag pan / wheel zoom on canvas only.
+Retained: Space pause; `T` opens the hovered creature’s action menu; `G` inventory; `C` vitals; `E` equip; `J` journal; `I` inspect (documented deviation vs BG2); Ctrl+D cheat detect (dev); 1–9/Enter/Esc in dialogue; Esc unwind chain (drag → menu/tooltip → topmost window → targeting); right-drag pan / wheel zoom on canvas only.
 Added: `F9` debug panel; `M` map; `B` spellbook; `?` help; `F10` session popover. All shown in tooltips/help; all suppressed while a text input has focus; configurable bindings deferred to Preferences v2.
-Mouse laws unchanged (left inspect/select-drag, right move/actions); UI surfaces never leak pointer/scroll/drag into canvas handlers.
+Left-click moves. Left-drag and the party dock select party members. World actions use the target menu. Right-button down opens the action menu, which dismisses when the pointer moves far enough to pan. UI surfaces keep their pointer and scroll events.
 
 ## 20. Preferences (`#settings`)
 

@@ -30,6 +30,32 @@ async function canvasStats(page) {
 const AR0601 = "AR0601"; // chitin.key stores resRefs upper case
 
 test.describe("area viewer against the real BG2 demo install", () => {
+	test("game panels stay hidden until the level is ready", async ({ page }) => {
+		let releaseKey;
+		const keyGate = new Promise((resolve) => {
+			releaseKey = resolve;
+		});
+		await page.route("**/game/chitin.key", async (route) => {
+			await keyGate;
+			await route.continue();
+		});
+		const keyRequested = page.waitForRequest("**/game/chitin.key");
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		try {
+			await keyRequested;
+			await expect(page.locator("#devtools")).toBeVisible();
+			await expect(page.locator("#pick")).toBeVisible();
+			for (const panel of ["#ui", "#messages", "#char", "#nav-rail", "#hint"]) {
+				await expect(page.locator(panel)).toBeHidden();
+			}
+		} finally {
+			releaseKey();
+		}
+		await expect(page.locator("#messages")).toBeVisible({ timeout: 60_000 });
+		await expect(page.locator("#messages")).toContainText("You enter AR0601.");
+		await expect(page.locator("#hint")).toBeVisible();
+	});
+
 	test("boots over HTTP and paints AR0601 tile pixels", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		// The loadArea success line: "AR0601: 2560×1920px — …ms".
@@ -300,12 +326,14 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			}, pos);
 		// Imoen is standing in the cell doorway. Walk her out first, then
 		// give the protagonist the same kind of order through the open door.
-		for (const [actor, from, goal] of [
-			["imoen", recruited.imoenPos, { x: 3632, y: 2850 }],
-			["pc", recruited.pcPos, { x: 3672, y: 2850 }],
+		for (const [actor, goal] of [
+			["imoen", { x: 3632, y: 2850 }],
+			["pc", { x: 3672, y: 2850 }],
 		]) {
-			const member = await screenPoint(from);
-			await page.mouse.click(member.x, member.y);
+			await page
+				.locator("#party-dock .grb-party-slot")
+				.nth(actor === "pc" ? 0 : 1)
+				.click();
 			expect(
 				await page.evaluate(
 					(key) => window.__grbSim.selectedParty.has(window.__recruited[key]),
@@ -313,7 +341,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				),
 			).toBe(true);
 			const point = await screenPoint(goal);
-			await page.mouse.click(point.x, point.y, { button: "right" });
+			await page.mouse.click(point.x, point.y);
 			await expect
 				.poll(() =>
 					page.evaluate(
@@ -343,8 +371,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			await page.mouse.click(point.x, point.y, { button });
 		};
 		const select = async (member) => {
-			const { x, y } = await page.evaluate((key) => window.__recruited[key].pos, member);
-			await clickWorld(x, y, "left");
+			await page
+				.locator("#party-dock .grb-party-slot")
+				.nth(member === "pc" ? 0 : 1)
+				.click();
 			expect(
 				await page.evaluate(
 					(key) => window.__grbSim.selectedParty.has(window.__recruited[key]),
@@ -352,11 +382,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				),
 			).toBe(true);
 		};
-		const moveTo = async (x, y) => {
-			await clickWorld(x, y);
-			const menu = page.locator("#ctx-menu");
-			if (await menu.isVisible()) await menu.getByRole("button", { name: "Move here" }).click();
-		};
+		const moveTo = (x, y) => clickWorld(x, y, "left");
 		const walk = async (x, y, member = "pc") => {
 			await moveTo(x, y);
 			await expect
@@ -571,9 +597,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// Click off-center for a walk order; main.js reports the
 		// world target and tick counter in the status line.
 		const box = await page.locator("#view").boundingBox();
-		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2, {
-			button: "right",
-		});
+		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2);
 		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});
@@ -626,9 +650,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(() => page.evaluate(() => window.__pcBody.idle), { timeout: 15_000 })
 			.toBe(true);
 		const view = await page.locator("#view").boundingBox();
-		await page.mouse.click(view.x + view.width / 2 + 160, view.y + view.height / 2, {
-			button: "right",
-		});
+		await page.mouse.click(view.x + view.width / 2 + 160, view.y + view.height / 2);
 		await expect
 			.poll(() => page.evaluate(() => window.__pcBody.walkingEast), { timeout: 10_000 })
 			.toBe(true);
@@ -655,9 +677,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			camera.ty = height / 2 - a.y * camera.scale;
 			return { x: a.x * camera.scale + camera.tx, y: a.y * camera.scale + camera.ty };
 		});
-		await page.mouse.click(box.x + actor.x, box.y + actor.y, { button: "right" });
+		await page.mouse.move(box.x + actor.x, box.y + actor.y);
+		await page.mouse.down({ button: "right" });
 		const menu = page.locator("#ctx-menu");
 		await expect(menu).toBeVisible({ timeout: 5_000 });
+		await page.mouse.up({ button: "right" });
 		await expect(menu).toContainText(/move here/i);
 		await page.keyboard.press("Escape");
 		await expect(menu).toBeHidden();
@@ -702,7 +726,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 		await page.mouse.move(x - 100, y - 90);
 		await page.mouse.down({ button: "right" });
+		await expect(page.locator("#ctx-menu")).toBeVisible();
 		await page.mouse.move(x - 55, y - 62, { steps: 4 });
+		await expect(page.locator("#ctx-menu")).toBeHidden();
 		await page.mouse.up({ button: "right" });
 		expect(
 			await page.evaluate(() => {
@@ -716,7 +742,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const { scale, tx, ty } = window.__grbCamera;
 			return { x: 2144 * scale + tx, y: 1740 * scale + ty };
 		});
-		await page.mouse.click(box.x + goal.x, box.y + goal.y, { button: "right" });
+		await page.mouse.click(box.x + goal.x, box.y + goal.y);
 		expect(
 			await page.evaluate(() =>
 				window.__grbSim.game.party.map((actor) => actor.movable.destination),
@@ -738,9 +764,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await page.check("#walk");
 		const box = await page.locator("#view").boundingBox();
-		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2, {
-			button: "right",
-		});
+		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2);
 		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});
@@ -807,7 +831,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// against the demo's DLG + dialog.tlk. The hovered actor gets a forced
 	// dialogResRef (BRUS2 ships an always-selectable state, so FindFirstState
 	// cannot fail against the disc's TRIGGER.ids).
-	test("t opens a real .dlg conversation and esc closes it", async ({ page }) => {
+	test("the T menu opens a real .dlg conversation and Escape closes it", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
@@ -822,13 +846,21 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const s = window.__grbSim;
 			const actor = s.map.actors.find((a) => a !== s.pc && a.hp !== undefined);
 			if (!actor) return false;
+			actor.stop();
+			actor.movable.unstamp();
+			actor.pos = { x: s.pc.x + 24, y: s.pc.y };
+			actor.movable.stamp();
+			actor.scripts.fill(null);
+			actor.allegiance = 128; // NEUTRAL
 			actor.dialogResRef = "brus2";
 			s.hover = actor;
+			document.activeElement?.blur();
 			return true;
 		});
 		expect(pinned).toBe(true);
 
 		await page.keyboard.press("KeyT");
+		await page.locator("#ctx-menu [data-action='talk']").click({ timeout: 10_000 });
 		const dlg = page.locator("#dlg");
 		await expect(dlg).toBeVisible({ timeout: 10_000 });
 		// Full openDialog path: resRef is the forced CRE dialog, and the
@@ -979,9 +1011,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 		});
 		await page.mouse.click(box.x + pt.x, box.y + pt.y, { button: "right" });
-		const attackBtn = page.locator("#ctx-menu button", { hasText: /attack/i });
-		await expect(attackBtn).toBeVisible({ timeout: 5_000 });
-		await attackBtn.click();
+		await page.locator("#ctx-menu [data-action='attack']").click();
 		// walk-then-act: walking first, then "attack <name> · space pauses"
 		await expect(page.locator("#messages")).toContainText(/attack /i, { timeout: 15_000 });
 		await expect
@@ -1056,7 +1086,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const win = page.locator("#messages");
 		const before = await win.boundingBox();
 		// minimize → the window unmounts, a shelf chip appears
-		await page.locator("#messages .grb-winbtn-min").click();
+		await page.locator("#messages .grb-winbtn-min").focus();
+		await page.keyboard.press("Enter");
 		await expect(win).toHaveCount(0);
 		const chip = page.locator("#shelf .grb-shelf-chip");
 		await expect(chip).toContainText("Game Log");
@@ -1073,7 +1104,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const restored = await win.boundingBox();
 		expect(restored.width).toBeCloseTo(before.width, -1);
 		// keyboard: focused header, ArrowRight moves 8px
-		await page.locator("#messages .grb-title").focus();
+		await page.locator("#messages .grb-title-text").focus();
 		const k0 = await win.boundingBox();
 		await page.keyboard.press("ArrowRight");
 		const k1 = await win.boundingBox();
@@ -1087,7 +1118,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(after.x).toBeCloseTo(k1.x, 0);
 	});
 
-	// P6 inventory (spec §12): double-click item detail popover and pointer
+	// P6 inventory (spec §12): item inspection and pointer
 	// drag/drop transfer between backpack and an open chest.
 	test("item detail popover and drag/drop transfer", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
@@ -1123,7 +1154,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(center).toBeTruthy();
 		const box = await page.locator("#view").boundingBox();
 		await page.mouse.click(box.x + center.x, box.y + center.y, { button: "right" });
-		await page.locator("#ctx-menu button").filter({ hasText: /^open/i }).first().click();
+		await page.locator("#ctx-menu [data-action='open']").click();
 		const chest = page.locator("#chest");
 		await expect(chest).toBeVisible({ timeout: 45_000 });
 		// the trade view auto-opens the backpack as the left pane
@@ -1131,31 +1162,152 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(inv).toBeVisible();
 		const tile = inv.locator(".grb-tile:not(.grb-coin)").first();
 		await expect(tile).toBeVisible({ timeout: 15_000 });
-		await tile.dblclick();
+		const packTiles = inv.locator(".grb-tile:not(.grb-coin)");
+		const chestTiles = chest.locator(".grb-tile");
+		const invBefore = await packTiles.count();
+		const chestBefore = await chestTiles.count();
+		await tile.click({ button: "right" });
 		const detail = page.locator(".grb-item-detail");
 		await expect(detail).toBeVisible();
 		await expect(detail).toContainText(/weight/);
+		await expect(packTiles).toHaveCount(invBefore);
+		await expect(chestTiles).toHaveCount(chestBefore);
 		// outside click dismisses (same path as Esc)
 		await page.locator("#status-chip").click();
 		await expect(detail).toHaveCount(0);
-		const invBefore = await inv.locator(".grb-tile:not(.grb-coin)").count();
-		const chestBefore = await chest.locator(".grb-tile").count();
+		await tile.focus();
+		await page.keyboard.press("Shift+F10");
+		await expect(detail).toBeVisible();
+		await expect(page.locator("#session-pop")).toBeHidden();
+		await page.keyboard.press("Escape");
+		await expect(detail).toHaveCount(0);
+		await expect(packTiles).toHaveCount(invBefore);
+		await expect(chestTiles).toHaveCount(chestBefore);
 		// click-transfer via the shared put handler (the drop dispatches it too)
 		await inv.locator(".grb-tile:not(.grb-coin)").first().click();
 		await expect.poll(() => inv.locator(".grb-tile:not(.grb-coin)").count()).toBe(invBefore - 1);
 		await expect.poll(() => chest.locator(".grb-tile").count()).toBe(chestBefore + 1);
 		// drag a chest stack toward the backpack: ghost + valid-target highlight
-		const cbTile = await chest.locator(".grb-tile").first().boundingBox();
 		const ib = await inv.boundingBox();
-		await page.mouse.move(cbTile.x + cbTile.width / 2, cbTile.y + cbTile.height / 2);
+		await chestTiles.first().hover();
 		await page.mouse.down();
 		await page.mouse.move(ib.x + ib.width / 2, ib.y + ib.height / 2, { steps: 8 });
 		await expect(page.locator(".grb-drag-ghost")).toBeVisible();
 		await expect(inv).toHaveClass(/grb-drop-ok/);
 		await page.mouse.up();
+		await expect(chestTiles).toHaveCount(chestBefore);
+		await expect(page.locator(".grb-drag-ghost")).toHaveCount(0);
 	});
 
 	// P8 (spec §20/§21): settings apply UI scale; help overlay opens/closes.
+	test("the demon release wheel runs only from the action menu", async ({ page }) => {
+		await page.goto("/?game=/game&area=AR0602");
+		await expect
+			.poll(() => page.evaluate(() => Boolean(window.__grbSim?.map)), { timeout: 60_000 })
+			.toBe(true);
+		const point = await page.evaluate(() => {
+			const { map, pc, game } = window.__grbSim;
+			const wheel = map.infoPoints.find((region) => region.script === "DEMONWHL");
+			const { x, y } = wheel.scriptable.pos;
+			pc.movable.stop();
+			pc.pos = { x: x + 90, y };
+			window.__grbSim.paused = true;
+			const rect = document.querySelector("#view").getBoundingClientRect();
+			const cam = window.__grbCamera;
+			cam.tx = rect.width / 2 - x * cam.scale;
+			cam.ty = rect.height / 2 - y * cam.scale;
+			return {
+				x: rect.x + rect.width / 2,
+				y: rect.y + rect.height / 2,
+				previous: game.getVariable("DEMONWHEEL", "AR0602") ?? 0,
+			};
+		});
+		expect(point.previous).toBe(0);
+		await page.mouse.click(point.x, point.y);
+		expect(
+			await page.evaluate(() => window.__grbSim.game.getVariable("DEMONWHEEL", "AR0602") ?? 0),
+		).toBe(0);
+		await page.mouse.click(point.x, point.y, { button: "right" });
+		await page.locator("#ctx-menu [data-action='use']").click();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("DEMONWHEEL", "AR0602")))
+			.toBe(1);
+		await expect(page.locator("#ctx-menu")).toBeHidden();
+	});
+
+	test("the keyed Jail Portal transfers both party members to their authored AR0603 positions", async ({
+		page,
+	}) => {
+		await page.goto("/?game=/game&area=AR0602&grbTickSpeed=10");
+		await expect
+			.poll(() => page.evaluate(() => Boolean(window.__grbSim?.map)), { timeout: 60_000 })
+			.toBe(true);
+		const point = await page.evaluate(() => {
+			const { map, pc, game } = window.__grbSim;
+			const portal = map.infoPoints.find((region) => region.name === "Jail Portal");
+			const { x, y } = portal.scriptable.pos;
+			const companion = map.actors.find((actor) => actor.creResRef === "IGOLEM01");
+			game.joinParty(companion);
+			pc.movable.stop();
+			pc.pos = { x: x + 85, y };
+			window.__portalParty = { pc, companion, game };
+			const rect = document.querySelector("#view").getBoundingClientRect();
+			const cam = window.__grbCamera;
+			cam.tx = rect.width / 2 - x * cam.scale;
+			cam.ty = rect.height / 2 - y * cam.scale;
+			return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+		});
+		const usePortal = async () => {
+			await page.mouse.click(point.x, point.y, { button: "right" });
+			await page.locator("#ctx-menu [data-action='use']").click();
+		};
+		await usePortal();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("IRENTELEPORT") ?? 0))
+			.toBe(0);
+		await expect(page.locator("#messages")).toContainText(/portal requires a key/i);
+		await page.evaluate(() => {
+			window.__portalParty.companion.inv.items.push({
+				resref: "MISC4G",
+				usages: [1, 0, 0],
+				flags: 0,
+				location: -1,
+			});
+		});
+		await usePortal();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("IRENTELEPORT")))
+			.toBe(3);
+		await expect(page.locator("#area-name")).toHaveText("AR0603", { timeout: 60_000 });
+		expect(
+			await page.evaluate(() => {
+				const { game, map, pc } = window.__grbSim;
+				const original = window.__portalParty;
+				const [first, second] = game.party;
+				return {
+					sameParty:
+						game === original.game &&
+						first === original.pc &&
+						second === original.companion &&
+						pc === first,
+					areas: [first.map?.id, second.map?.id],
+					positions: [first.pos, second.pos],
+					facings: [first.facing, second.facing],
+					currentMap: game.currentMap === map,
+				};
+			}),
+		).toEqual({
+			sameParty: true,
+			areas: ["AR0603", "AR0603"],
+			positions: [
+				{ x: 516, y: 2929 },
+				{ x: 475, y: 2973 },
+			],
+			facings: [12, 12],
+			currentMap: true,
+		});
+	});
+
 	test("settings scale + help overlay", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect
@@ -1200,7 +1352,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 	// P5 dialogue (spec §11): speaker portrait from real CRE bytes and the
 	// expandable conversation history of previous turns.
-	test("dialogue shows speaker portrait and conversation history", async ({ page }) => {
+	test("dialogue shows the active line and keeps earlier turns in the Game Log", async ({
+		page,
+	}) => {
 		await page.goto(`/?game=/game&grbTickSpeed=10`);
 		const dlg = page.locator("#dlg");
 		await expect(dlg).toBeVisible({ timeout: 60_000 });
@@ -1212,11 +1366,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			await page.waitForTimeout(400);
 		}
 		await expect(dlg.locator(".grb-dlg-portrait")).toBeVisible({ timeout: 15_000 });
-		// advance at least one turn so the previous line lands in history
+		// Advance a turn. The active panel shows the new line; the log keeps the old one.
 		await dlg.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
-		// transcript accumulates previous turns (both participants)
-		await expect(dlg.locator(".grb-dlg-history")).toBeVisible({ timeout: 10_000 });
-		await expect(dlg.locator(".grb-dlg-history-body")).toContainText(firstText.slice(0, 24));
+		await expect(dlg.locator("#dlg-text")).not.toHaveText(firstText);
+		await expect(dlg.locator(".grb-dlg-history")).toHaveCount(0);
+		await expect(page.locator("#messages")).toContainText(firstText.slice(0, 24));
 	});
 
 	// P4 log (spec §10): preview takeover, search, presets, grouping, and the
@@ -1234,11 +1388,25 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(prev).toContainText(/You enter AR0601/i);
 		await prev.click();
 		await expect(page.locator("#messages")).toBeVisible();
+		await expect(page.locator("#messages .grb-msg-time")).toHaveCount(0);
+		const activeIcon = page.locator('#messages [data-cat="story"] img');
+		await expect(activeIcon).toHaveAttribute("src", /^data:image\/png/);
+		await expect(activeIcon).toHaveCSS("filter", /grb-log-warm/);
+		await expect(page.locator('#messages [data-cat="engine"] img')).toHaveCSS(
+			"filter",
+			/grayscale\(1\) brightness\(/,
+		);
 		// search filters visibility without erasing history
 		await page.evaluate(() => {
 			window.__grbPushMessage({ cat: "world", text: "the e2e goblin says hello" });
 		});
-		await page.fill("#log-search", "goblin");
+		const search = page.locator("#log-search");
+		await search.pressSequentially("goblin says hello");
+		await expect(search).toHaveValue("goblin says hello");
+		await expect(page.locator("#inventory")).toHaveCount(0);
+		expect(await page.evaluate(() => window.__grbSim.paused)).toBe(false);
+		await search.press("F10");
+		await expect(page.locator("#session-pop")).toBeHidden();
 		await expect(page.locator("#messages .grb-msg")).toHaveCount(1);
 		await page.fill("#log-search", "");
 		// presets change visibility only
@@ -1293,15 +1461,17 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe(true);
 	});
 
-	// P3 docks (spec §8/§9): the party dock projects sim selection and the
-	// action dock shows availableActions verbs for the hovered target.
-	test("party dock selects/centers; action dock verbs issue real orders", async ({ page }) => {
+	// The party dock selects and centers. The world menu offers target verbs.
+	test("party dock selects and centers; the context menu issues a move order", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
 		});
 		const slot = page.locator("#party-dock .grb-party-slot").first();
 		await expect(slot).toBeVisible({ timeout: 15_000 });
+		const placeholder = await page.evaluate(() => window.__grbPortraits.placeholderUrl());
+		expect(placeholder).toMatch(/^data:image\/png/);
+		await expect(slot.locator("img")).toHaveAttribute("src", placeholder);
 		// selection sync: dock click → sim.selectedParty
 		await slot.click();
 		await expect.poll(() => page.evaluate(() => window.__grbSim.selectedParty.size)).toBe(1);
@@ -1321,7 +1491,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			ty: window.__grbCamera.ty,
 		}));
 		expect(Math.abs(cam1.tx - cam0.tx) < 1 && Math.abs(cam1.ty - cam0.ty) < 1).toBe(true);
-		// hover a non-PC actor → the dock shows the sim's verbs for it
+		// Open the context menu over a distant actor
 		// (center the camera on it first so it is guaranteed on screen)
 		const pt = await page.evaluate(() => {
 			const { map, pc } = window.__grbSim;
@@ -1337,20 +1507,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 		});
 		expect(pt).toBeTruthy();
-		await page.mouse.move(pt.x, pt.y);
-		const verb = page.locator("#action-dock .grb-verb").first();
-		await expect(verb).toBeVisible({ timeout: 5_000 });
-		const label = (await verb.textContent()) ?? "";
-		await verb.click();
-		if (/move/i.test(label)) {
-			await expect
-				.poll(() =>
-					page.evaluate(
-						() => window.__grbSim.pc.movable.inMove || window.__grbSim.pc.actionQueue.length > 0,
-					),
-				)
-				.toBe(true);
-		}
+		await page.mouse.click(pt.x, pt.y, { button: "right" });
+		await page.locator("#ctx-menu [data-action='move']").click();
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.movable.inMove)).toBe(true);
 	});
 
 	test("Game Log stays pinned to the newest line after the scrollback cap", async ({ page }) => {
@@ -1526,7 +1685,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe("Air Mephit");
 	});
 
-	test("creature inspector opens by left click, keyboard or object menu", async ({ page }) => {
+	test("creature inspector opens by keyboard or object menu", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
@@ -1600,7 +1759,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 		// Esc closes; the right-click action menu offers Inspect (right-click
 		// itself no longer toggles the window — it opens the menu now, see
-		// specs/interaction.md); a left click also opens it. Pause first (space)
+		// specs/interaction.md). Pause first (space)
 		// so the mephit can't walk out of the pick radius between the
 		// coordinate read and the click — the nudge above may have un-wedged
 		// its wander.
@@ -1615,9 +1774,6 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#inspect")).toBeVisible();
 		await page.keyboard.press("Escape");
 		await expect(page.locator("#inspect")).toBeHidden();
-		const pt3 = await actorAt();
-		await page.mouse.click(box.x + pt3.x, box.y + pt3.y);
-		await expect(page.locator("#inspect")).toBeVisible();
 	});
 
 	// Mini actor info on mouse hover (user request): the hovered creature gets
@@ -1824,8 +1980,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#ctx-menu button", { hasText: `Open ${pick.label}` })).toBeVisible();
 		await expect(page.locator("#ctx-menu button", { hasText: "Bash open" })).toBeVisible();
 		await expect(page.locator("#ctx-menu button", { hasText: /Pick lock/ })).toBeDisabled();
-		// Open stamps TRIGGER_CLICKED and queues ToggleDoor (GameControl.cpp:2051).
-		await page.locator("#ctx-menu button", { hasText: `Open ${pick.label}` }).click();
+		// The menu action stamps TRIGGER_CLICKED and queues ToggleDoor.
+		await page.locator("#ctx-menu [data-action='open']").click();
 		await expect(page.locator("#messages")).toContainText(`door → ${pick.name}`);
 		await expect
 			.poll(
@@ -2293,10 +2449,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe(true);
 		await expect.poll(hasKey).toBe(false);
 		await clickWorld({ x: 1968, y: 255 });
+		await page.locator("#ctx-menu").getByRole("button", { name: "Move here" }).click();
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.map.id), { timeout: 15_000 })
 			.toBe("AR0601");
 		await clickWorld({ x: 2376, y: 1806 });
+		await page.locator("#ctx-menu").getByRole("button", { name: "Move here" }).click();
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.map.id), { timeout: 15_000 })
 			.toBe("AR0602");

@@ -4,9 +4,8 @@
 // engine state pushed into the stores by main.js — the DOM never owns state.
 //
 // The message log is a *game-world* log per the user's law: entries carry a
-// category (story/dialog/combat/world/trade/status), a wall-clock time and
-// an emoji, chosen at push time in main.js (the log narrates the world, not
-// the code — engine chatter stays in the debug console).
+// category (story/dialog/combat/world/trade/status). Engine chatter is
+// available through the optional engine filter and the debug console.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
@@ -26,6 +25,7 @@ import {
 	getUiActions,
 	inspect,
 	journal,
+	logIcons,
 	logUi,
 	mapUi,
 	messages,
@@ -45,34 +45,31 @@ function useStore(store) {
 	return value;
 }
 
-/** Log categories: emoji + CSS class, one family per game-world event type. */
-const CATS = {
-	story: { emoji: "📜", label: "story" },
-	dialog: { emoji: "💬", label: "dialog" },
-	combat: { emoji: "⚔️", label: "combat" },
-	world: { emoji: "🌍", label: "world" },
-	trade: { emoji: "🎒", label: "trade" },
-	status: { emoji: "📊", label: "status" },
+/** Original inventory BAMs repurposed as Game Log controls. */
+export const LOG_CATEGORIES = {
+	story: { bam: "ISCRL01", label: "story" },
+	dialog: { bam: "IBOOK01", label: "dialog" },
+	combat: { bam: "ISW1H01", label: "combat" },
+	world: { bam: "IMISC2A", label: "world" },
+	trade: { bam: "IMISC07", label: "trade" },
+	status: { bam: "IPOTN08", label: "status" },
 	// Verbose tier (user law 2026-11-10: "status panel not needed … move to
 	// x,y is only for very verbose level"): the host's routine read-outs —
 	// walk targets + ticks, boot telemetry, hover hints — live here, OFF by
 	// default, toggled by this chip or booted on with ?grbLog=verbose.
-	debug: { emoji: "🔍", label: "verbose" },
+	debug: { bam: "IKEY01", label: "verbose" },
 	// Raw engine stream mirrored from mainLogger.sink (main.js) — every line
 	// that passes the level threshold (hits/damage, script refusals, world
 	// notices), tagged by its logger owner. Toggle it off to see only the
 	// host's curated narrative lines.
-	engine: { emoji: "🔧", label: "engine" },
+	engine: { bam: "IHELM00", label: "engine" },
 };
 
-/** "15:22:07.314" — wall clock, matching the debug console's look. */
-function fmtTime(t) {
-	const d = new Date(t);
-	const p = (n, w = 2) => String(n).padStart(w, "0");
-	return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+function LogIcon({ url }) {
+	return url ? <img class="grb-log-icon" src={url} alt="" draggable="false" /> : null;
 }
 
-// Game log (GemRB DisplayMessage approximated): ⏱ + category emoji + "Name:"
+// Game log (GemRB DisplayMessage approximated): category art + "Name:"
 // (the palette16[4] sender color law becomes a per-category CSS color) + the
 // body. Category chips filter in place. No input line: BG2 single-player has
 // no chat and the engine has no chat model (nothing upstream could consume
@@ -99,6 +96,7 @@ const PRESETS = {
 function MessageWindow() {
 	const msgs = useStore(messages);
 	const ui = useStore(logUi);
+	const categoryIcons = useStore(logIcons);
 	const [off, setOff] = useState({ debug: verbose.on, engine: mirrorEngine.on });
 	const [newCount, setNewCount] = useState(0);
 	const atBottom = useRef(true);
@@ -137,7 +135,7 @@ function MessageWindow() {
 	const applyPreset = (p) => {
 		const hidden = PRESETS[p] ?? {};
 		const next = {};
-		for (const c of Object.keys(CATS)) next[c] = !hidden[c];
+		for (const c of Object.keys(LOG_CATEGORIES)) next[c] = !hidden[c];
 		setOff(next);
 		mirrorEngine.on = next.engine !== false;
 		logUi.set({ ...logUi.get(), preset: p });
@@ -170,13 +168,14 @@ function MessageWindow() {
 			open={ui.open}
 			defaultGeom={{ x: 16, y: 200, w: 380, h: 240 }}
 			onClose={() => logUi.set({ ...logUi.get(), open: false })}
-			headerExtra={Object.keys(CATS).map((c) => (
+			headerExtra={Object.entries(LOG_CATEGORIES).map(([c, category]) => (
 				<button
 					type="button"
 					key={c}
-					data-cat={c} // stable hook for e2e (chips are emoji-only)
+					data-cat={c}
 					class={`grb-chip${off[c] === false ? " grb-chip-off" : ""}`}
-					title={`${CATS[c].label} — ${off[c] === false ? "off" : "on"}`}
+					title={`${category.label} — ${off[c] === false ? "off" : "on"}`}
+					aria-label={category.label}
 					aria-pressed={off[c] !== false}
 					onPointerDown={(e) => e.stopPropagation()} // header = drag zone; chips stay clicks
 					onClick={() => {
@@ -185,7 +184,7 @@ function MessageWindow() {
 						setOff({ ...off, [c]: next });
 					}}
 				>
-					{CATS[c].emoji}
+					{categoryIcons[c] ? <LogIcon url={categoryIcons[c]} /> : category.label[0].toUpperCase()}
 				</button>
 			))}
 		>
@@ -260,11 +259,12 @@ function MessageWindow() {
 				>
 					{rows.map((m) => (
 						<p key={m.key} class={`grb-msg grb-msg-${m.cat}`}>
-							<span class="grb-msg-time">{fmtTime(m.t)}</span>{" "}
-							<span>{CATS[m.cat]?.emoji ?? "·"}</span>{" "}
-							{m.name ? <b class="grb-msg-name">{m.name}: </b> : null}
-							<span>{m.text}</span>
-							{m.count > 1 ? <span class="grb-group-count">×{m.count}</span> : null}
+							<LogIcon url={categoryIcons[m.cat]} />
+							<span>
+								{m.name ? <b class="grb-msg-name">{m.name}: </b> : null}
+								{m.text}
+								{m.count > 1 ? <span class="grb-group-count">×{m.count}</span> : null}
+							</span>
 						</p>
 					))}
 					{rows.length === 0 ? <p class="dim">no world events yet</p> : null}
@@ -478,28 +478,12 @@ function DialogWindow() {
 		setBusy(true);
 		getDialogActions()?.act(slot);
 	};
-	// Two-sided transcript (P9): every replica in order; the current speaker
-	// line is rendered separately below, so exclude it from the prior turns.
-	const hist = st.history ?? [];
-	let curIdx = -1;
-	for (let i = hist.length - 1; i >= 0; i--) {
-		if (hist[i].kind === "speaker" && hist[i].text === st.text) {
-			curIdx = i;
-			break;
-		}
-	}
-	const prior = hist.filter((_, i) => i !== curIdx);
-	const transcriptRef = useRef(null);
-	useEffect(() => {
-		const el = transcriptRef.current;
-		if (el) el.scrollTop = el.scrollHeight;
-	}, [hist.length, st.seq]);
-	const w = Math.min(920, Math.max(440, window.innerWidth - 48));
-	const h = 320;
+	const w = Math.min(680, window.innerWidth - 32);
+	const h = Math.min(280, window.innerHeight - 32);
 	return (
 		<WindowPanel
 			id="dlg"
-			title={st.speaker ? `Conversation — ${st.speaker.name ?? "someone"}` : "Conversation"}
+			title="Conversation"
 			class="grb-dialog"
 			open={st.open}
 			defaultGeom={{
@@ -509,46 +493,47 @@ function DialogWindow() {
 				h,
 			}}
 		>
-			{st.speaker ? (
-				<div class="grb-dlg-head">
-					{st.speaker.url ? (
-						<img class="grb-dlg-portrait" src={st.speaker.url} alt="" draggable="false" />
-					) : null}
-					<span class="grb-dlg-name">{st.speaker.name ?? "someone"}</span>
-					<span class="grb-dlg-meta">
-						{st.speaker.race ?? "?"} · {st.speaker.type ?? "?"}
-					</span>
-				</div>
-			) : null}
-			{prior.length ? (
-				<details class="grb-dlg-history" open>
-					<summary>transcript ({prior.length})</summary>
-					<div class="grb-dlg-history-body" ref={transcriptRef}>
-						{prior.map((h, i) => (
-							<p key={i} class={h.kind === "party" ? "grb-dlg-party" : "grb-dlg-npc"}>
-								<b>{h.name}: </b>
-								{h.text}
-							</p>
-						))}
+			<div class="grb-dlg-current">
+				{st.speaker?.url ? (
+					<img class="grb-dlg-portrait" src={st.speaker.url} alt="" draggable="false" />
+				) : null}
+				<div class="grb-dlg-line">
+					{st.speaker?.name ? <div class="grb-dlg-name">{st.speaker.name}</div> : null}
+					<div id="dlg-text" aria-live="polite">
+						{st.text}
 					</div>
-				</details>
-			) : null}
-			<div id="dlg-text">{st.text}</div>
+				</div>
+			</div>
 			<div id="dlg-opts">
 				{st.options.map((o) => (
-					<button type="button" key={o.slot} disabled={busy} onClick={() => choose(o.slot)}>
-						<span class="grb-dlg-num">{(o.slot + 1) % 10} · </span>
+					<button
+						type="button"
+						class="grb-dlg-reply"
+						key={o.slot}
+						disabled={busy}
+						onClick={() => choose(o.slot)}
+					>
+						<kbd class="grb-dlg-num">{(o.slot + 1) % 10} · </kbd>
 						{o.text}
 					</button>
 				))}
-				{st.auto ? (
-					<button type="button" disabled={busy} onClick={() => choose(st.auto.slot)}>
-						{st.auto.kind === "end" ? "↵ exit dialogue" : "↵ continue"}
-					</button>
-				) : null}
-				<button type="button" class="grb-dlg-leave" onClick={() => getDialogActions()?.close()}>
-					leave · Esc
-				</button>
+				<div class="grb-dlg-footer">
+					{st.auto?.kind !== "end" ? (
+						<button type="button" class="grb-dlg-leave" onClick={() => getDialogActions()?.close()}>
+							Leave <kbd>Esc</kbd>
+						</button>
+					) : null}
+					{st.auto ? (
+						<button
+							type="button"
+							class="grb-dlg-next"
+							disabled={busy}
+							onClick={() => choose(st.auto.slot)}
+						>
+							{st.auto.kind === "end" ? "Exit dialogue" : "Continue"} <kbd>Enter</kbd>
+						</button>
+					) : null}
+				</div>
 			</div>
 		</WindowPanel>
 	);
@@ -657,6 +642,18 @@ function Shelf() {
 export function App() {
 	return (
 		<>
+			<svg class="grb-log-filters" width="0" height="0" aria-hidden="true">
+				<defs>
+					<filter id="grb-log-warm" color-interpolation-filters="sRGB">
+						<feColorMatrix type="saturate" values="0" />
+						<feComponentTransfer>
+							<feFuncR type="table" tableValues=".20 .42 .67 .83 .86" />
+							<feFuncG type="table" tableValues=".21 .36 .47 .60 .80" />
+							<feFuncB type="table" tableValues=".23 .32 .31 .41 .75" />
+						</feComponentTransfer>
+					</filter>
+				</defs>
+			</svg>
 			<NavRail />
 			<Shelf />
 			<PartyDock />

@@ -13,6 +13,33 @@ import { decodeBmp, parseCre, TYPE_BY_EXT } from "@grb/core";
 export function createPortraitService(scheduler, { logger = () => {} } = {}) {
 	/** @type {Map<string, Promise<string | null>>} CRE resref (upper) → PNG data URL */
 	const urls = new Map();
+	const bitmaps = new Map();
+
+	function bitmapUrl(ref) {
+		if (!bitmaps.has(ref)) {
+			bitmaps.set(
+				ref,
+				(async () => {
+					const bytes = await scheduler.getBytes(ref, TYPE_BY_EXT.bmp);
+					if (!bytes) return null;
+					const img = decodeBmp({ name: ref, bytes });
+					const cv = document.createElement("canvas");
+					cv.width = img.width;
+					cv.height = img.height;
+					cv.getContext("2d").putImageData(
+						new ImageData(new Uint8ClampedArray(img.rgba), img.width, img.height),
+						0,
+						0,
+					);
+					return cv.toDataURL("image/png");
+				})().catch((err) => {
+					logger(`portrait: bad BMP ${ref}`, err);
+					return null;
+				}),
+			);
+		}
+		return bitmaps.get(ref);
+	}
 
 	/**
 	 * @param {string | null | undefined} creResref
@@ -30,18 +57,7 @@ export function createPortraitService(scheduler, { logger = () => {} } = {}) {
 				const cre = parseCre({ name: key, bytes: bytes.slice() });
 				const ref = cre.smallPortrait || cre.largePortrait;
 				if (!ref) return null;
-				const bmpBytes = await scheduler.getBytes(ref, TYPE_BY_EXT.bmp).catch(() => null);
-				if (!bmpBytes) return null;
-				const img = decodeBmp({ name: ref, bytes: bmpBytes });
-				const cv = document.createElement("canvas");
-				cv.width = img.width;
-				cv.height = img.height;
-				cv.getContext("2d").putImageData(
-					new ImageData(new Uint8ClampedArray(img.rgba), img.width, img.height),
-					0,
-					0,
-				);
-				return cv.toDataURL("image/png");
+				return bitmapUrl(ref);
 			} catch (err) {
 				logger(`portrait: bad CRE/BMP ${key}`, err);
 				return null;
@@ -51,5 +67,9 @@ export function createPortraitService(scheduler, { logger = () => {} } = {}) {
 		return p;
 	}
 
-	return { portraitUrl };
+	// GUIScripts/PortraitWindow.py:376 and GUIREC.py:127.
+	return {
+		portraitUrl,
+		placeholderUrl: (large = false) => bitmapUrl(large ? "NOPORTLG" : "NOPORTSM"),
+	};
 }

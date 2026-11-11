@@ -1,13 +1,12 @@
 // Party + action docks (P3, docs/web/ui-overhaul.md §8/§9). Pure projections:
-// members/verbs are pushed by main.js from sim state; every click goes back
-// through the dock/ui action seams (same laws as canvas + context menu).
+// Party members are projected by main.js. Quick equipment opens inventory.
 // Portraits are original CRE BMP bytes via apps/web/portraits.js; chrome
 // glyphs are inline SVG in the palette (no emoji, no new art).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useState } from "preact/hooks";
 import { QUICK_ROWS } from "./slots.js";
-import { dock, getDockActions, getUiActions, party, trade } from "./store.js";
+import { getDockActions, getUiActions, party, trade } from "./store.js";
 
 function useStore(store) {
 	const [value, setValue] = useState(store.get);
@@ -133,32 +132,14 @@ export function PartyDock() {
 	);
 }
 
-/** Bottom-center action dock: sim-law verbs for the hovered target plus the
- * quick weapon/item band (real BAM icons). Verbs disabled with the engine's
- * refusal reason stay discoverable (spec §9). */
+/** Bottom-center quick weapon/item band with original BAM icons. */
 export function ActionDock() {
-	const { verbs, targetName } = useStore(dock);
 	const { equipped } = useStore(trade);
-	const actions = getDockActions();
 	const ui = getUiActions();
 	const quick = (equipped ?? []).filter((e) => QUICK_ROWS.includes(e.slot));
-	if (!verbs.length && !quick.length) return null;
+	if (!quick.length) return null;
 	return (
-		<div id="action-dock" role="toolbar" aria-label="actions">
-			{targetName ? <span class="grb-dock-target">{targetName}</span> : null}
-			{verbs.map((v) => (
-				<button
-					key={v.id}
-					type="button"
-					class="grb-verb"
-					disabled={!v.enabled}
-					title={v.reason ?? v.label}
-					onClick={() => actions?.verb(v.id)}
-				>
-					{v.label}
-				</button>
-			))}
-			{quick.length ? <span class="grb-dock-sep" aria-hidden="true" /> : null}
+		<div id="action-dock" role="toolbar" aria-label="Quick equipment">
 			{quick.map((e) => (
 				<button
 					key={e.slot}

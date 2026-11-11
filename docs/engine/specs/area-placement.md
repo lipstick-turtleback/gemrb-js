@@ -108,6 +108,20 @@ on the switch. On spawn or arrival the browser centers the viewport
 on the protagonist at room scale. This is a host presentation choice.
 Maps without a simulated protagonist use a full-area overview.
 
+The Jail Portal and Irenicus Room Teleport use the original `TELE0603`
+script. The keyed response sends slot-specific `LeaveAreaLUA` actions
+to each party member with their own coordinates and facing.
+`LeaveAreaLUAPanic` only sets the optional loading art
+(`Actions.cpp:3216–3235/3263–3275`). The ordinary action adjusts the
+landing point, sets READY, and preserves the actor's identity
+(`GSUtils.cpp:1382–1417`, `Actor.cpp:5139–5156`).
+The web host batches same-destination orders at the tick boundary and
+loads the destination before moving the party. It follows the
+protagonist when their area changes. A companion-only move keeps the
+current view and stores the destination in the session cache.
+Loading parchment rendering, named-entry variants, familiar transfer
+and world-map visit flags remain pending.
+
 Upstream `Game::GetMap(area, change)` separates loading from setting the
 current area (`Game.cpp:685–699`). `DelMap` can archive a non-current area
 when it is safe to free (`Game.cpp:745–783`). The browser keeps one active

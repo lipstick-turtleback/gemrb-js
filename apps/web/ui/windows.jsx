@@ -170,7 +170,7 @@ export function WindowPanel({
 		return (e) => {
 			// P2: touch drags the header (body drag stays mouse-only to protect
 			// scrolling); mouse keeps both.
-			if (e.button !== 0 && e.pointerType !== "touch") return;
+			if (!e.isPrimary || (e.button !== 0 && e.pointerType !== "touch")) return;
 			if (e.pointerType === "touch" && (kind !== "move" || opts.body)) return;
 			// Body drag: never steal presses on interactive controls (slot
 			// tiles, dialog options, scrollbars' buttons …), and only arm the
@@ -187,9 +187,11 @@ export function WindowPanel({
 			}
 			setZ(++Z.top);
 			const start = { x: e.clientX, y: e.clientY, g: { ...geomRef.current } };
+			const pointerId = e.pointerId;
 			const armed = !bodyDrag;
 			let dragging = armed;
 			const onMove = (ev) => {
+				if (ev.pointerId !== pointerId) return;
 				const dx = ev.clientX - start.x;
 				const dy = ev.clientY - start.y;
 				if (!dragging) {
@@ -223,13 +225,16 @@ export function WindowPanel({
 				}
 				setGeom(clamp(g));
 			};
-			const onUp = () => {
+			const onUp = (ev) => {
+				if (ev.pointerId !== pointerId) return;
 				window.removeEventListener("pointermove", onMove);
 				window.removeEventListener("pointerup", onUp);
+				window.removeEventListener("pointercancel", onUp);
 				commit(geomRef.current);
 			};
 			window.addEventListener("pointermove", onMove);
 			window.addEventListener("pointerup", onUp);
+			window.addEventListener("pointercancel", onUp);
 		};
 	}
 
@@ -249,14 +254,15 @@ export function WindowPanel({
 			}}
 			onPointerDown={() => setZ(++Z.top)}
 		>
-			<div
-				class="grb-title"
-				tabIndex={0}
-				aria-label={`${title} — drag or use arrow keys to move, Alt+arrows to resize, Enter to maximize`}
-				onPointerDown={begin("move")}
-				onKeyDown={onKey}
-			>
-				<span class="grb-title-text">{title}</span>
+			<div class="grb-title" onPointerDown={begin("move")}>
+				<button
+					type="button"
+					class="grb-title-text"
+					aria-label={`${title} — drag or use arrow keys to move, Alt+arrows to resize, Enter to maximize or restore`}
+					onKeyDown={onKey}
+				>
+					{title}
+				</button>
 				{headerExtra ? <span class="grb-head-extra">{headerExtra}</span> : null}
 				{sideLabel ? (
 					<span class={`grb-side grb-side-${sideLabel.toLowerCase()}`}>{sideLabel}</span>

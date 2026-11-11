@@ -12,8 +12,15 @@
 // evaluate false, like GemRB's "trigger not found" path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "@grb/core";
 import { getWeaponRange, withinPersonalRangeFeet, withinRangeFeet } from "./combat.js";
-import { IF_REALLYDIED, TRIGGER_JOINS, TRIGGER_WASINDIALOG, TYPE } from "./constants.js";
+import {
+	IF_REALLYDIED,
+	TRIGGER_CLICKED,
+	TRIGGER_JOINS,
+	TRIGGER_WASINDIALOG,
+	TYPE,
+} from "./constants.js";
 import { hasInventoryItem } from "./inventory.js";
 import { readScriptVariable } from "./script-variables.js";
 import { STAT, STATE } from "./stats.js";
@@ -48,6 +55,14 @@ export function bindTriggerIds(registry, ids) {
  */
 export function registerCoreTriggers(registry) {
 	registerTrigger(registry, "True", () => true);
+	// Triggers.cpp:1704–1707. A null selector accepts any click source.
+	registerTrigger(registry, "Clicked", ({ trigger, owner, world }) => {
+		const target = trigger.object ? world.resolveObject(trigger.object, owner) : null;
+		return owner.triggers.some(
+			(entry) =>
+				entry.id === TRIGGER_CLICKED && (!trigger.object || entry.param1 === target?.globalId),
+		);
+	});
 	// Or(N) pseudo-trigger: returns its operand count so the condition
 	// evaluator groups the next N triggers as one OR (Triggers.cpp Or()).
 	registerTrigger(registry, "Or", ({ trigger }) => trigger.int0);
@@ -194,8 +209,15 @@ export function registerCoreTriggers(registry) {
 		const target = world.resolveObject?.(trigger.object ?? null, owner);
 		if (!target) return 0;
 		if (!target.map || target.map !== owner.map) return 0;
-		const dx = (target.x ?? 0) - (owner.x ?? 0);
-		const dy = (target.y ?? 0) - (owner.y ?? 0);
+		let dx = (target.x ?? 0) - (owner.x ?? 0);
+		let dy = (target.y ?? 0) - (owner.y ?? 0);
+		// Triggers.cpp:1554–1563 and Region.h:92–100: click regions
+		// compare searchmap cells, even if the center is inside a wall.
+		if (owner.type === TYPE.TRIGGER) {
+			dx = Math.trunc(target.x / SEARCHMAP_TILE_WIDTH) - Math.trunc(owner.x / SEARCHMAP_TILE_WIDTH);
+			dy =
+				Math.trunc(target.y / SEARCHMAP_TILE_HEIGHT) - Math.trunc(owner.y / SEARCHMAP_TILE_HEIGHT);
+		}
 		const cmp = diffModes[trigger.int1] ?? diffModes[0];
 		return cmp(dx * dx + dy * dy, (trigger.int0 + 1) * (trigger.int0 + 1)) ? 1 : 0;
 	});

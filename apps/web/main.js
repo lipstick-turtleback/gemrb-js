@@ -127,9 +127,9 @@ import {
 	stancePlaysOnce,
 } from "./sprites.js";
 import { initDebugPanel } from "./ui/debug.js";
-import { mountUI } from "./ui/overlays.jsx";
+import { LOG_CATEGORIES, mountUI } from "./ui/overlays.jsx";
 import { loadPrefs } from "./ui/prefs.js";
-import { initShell, setChip } from "./ui/shell.js";
+import { initShell, isFieldKeyTarget, setChip } from "./ui/shell.js";
 import { setSlotLabel, slotLabel } from "./ui/slots.js";
 import {
 	bindDialogHandlers,
@@ -140,12 +140,12 @@ import {
 	bindUiActions,
 	char,
 	dialog,
-	dock,
 	gameLog,
 	help,
 	inspect,
 	itemDetail,
 	journal,
+	logIcons,
 	mapUi,
 	mirrorEngine,
 	party,
@@ -172,6 +172,8 @@ window.addEventListener("keydown", unlockGameAudio);
 /** @type {{ itemMeta: Function, iconUrl: Function, describe: Function } | null} */
 let icons = null; // created per game root in loadGame() — see icons.js
 let portraits = null; // CRE portrait BMP → PNG, per game root (portraits.js)
+const partyPortraits = new WeakMap();
+const recordPortraits = new WeakMap();
 
 // ── Preact overlay helpers ─────────────────────────────────────────────────
 // The host resolves TLK text before it reaches the stores: sim state stays
@@ -367,6 +369,10 @@ el("regen")?.addEventListener("click", async () => {
 // ?grbLog=verbose and reads #messages where it used to read #status.
 function status(msg, isError = false) {
 	pushMessage({ cat: isError ? "status" : "debug", text: msg });
+	if (!bitmap && isError) {
+		el("load-error").textContent = msg;
+		el("load-error").hidden = false;
+	}
 }
 
 // ---------------------------------------------------------------- loading
@@ -397,6 +403,7 @@ el("pick").addEventListener("click", async () => {
  * @param {string} [autoArea] area to render right away (URL mode)
  */
 async function boot(filesystem, label, autoArea) {
+	el("load-error").hidden = true;
 	mainLogger.message("UI", "mounting game root: {}", label);
 	status(`Opening ${label}…`);
 	try {
@@ -436,6 +443,16 @@ async function boot(filesystem, label, autoArea) {
 		// real ITM inventoryIcon BAMs decoded with the same core+BAM path
 		// the sprites use, PNG data URLs for <img>.
 		icons = createIconService(scheduler, { tlk: tlkStr });
+		const iconService = icons;
+		logIcons.set({});
+		void Promise.all(
+			Object.entries(LOG_CATEGORIES).map(async ([category, { bam }]) => [
+				category,
+				await iconService.iconUrl(bam),
+			]),
+		).then((entries) => {
+			if (icons === iconService) logIcons.set(Object.fromEntries(entries));
+		});
 		portraits = createPortraitService(scheduler);
 		window.__grbPortraits = portraits; // e2e hook: portrait pipeline probe
 		window.__grbGame = game; // e2e hook (scheduler + area list)
@@ -446,7 +463,6 @@ async function boot(filesystem, label, autoArea) {
 			...renderable.map((a) => new Option(a, a)),
 		);
 		status(`chitin.key: ${key.bifs.length} BIF(s), ${key.resourceCount} resources`);
-		el("empty")?.remove();
 		// Game::InitActorPos (Game.cpp:393–431) supplies the normal fresh-game
 		// area and absolute start point. Explicit area loads are viewer previews.
 		let campaignStart = null;
@@ -642,6 +658,10 @@ async function prepareAreaView(scheduler, name) {
 }
 
 function displayArea(name, { area, image, doors = new Map() }, campaignStart = null) {
+	el("empty").hidden = true;
+	el("ui").hidden = false;
+	el("hint").hidden = false;
+	el("load-error").hidden = true;
 	areasEl.value = name;
 	setChip({ area: name });
 	pushParty();
@@ -1296,6 +1316,7 @@ async function startSim(resume = null) {
 		// keeps one resident map; previews still start an independent session.
 		areas: new Map([[map.id, booted]]),
 		traveling: false,
+		scriptedTravel: new Map(),
 		travelRegion: null,
 		gatherRegion: null,
 		// Thieving law tables (packages/sim/src/thieving.js): STRMOD/STRMODEX
@@ -1319,6 +1340,12 @@ async function startSim(resume = null) {
 		paused: false,
 		spellHits: [],
 		audio: createGameAudio(install.scheduler),
+	};
+	const liveSession = sim;
+	g.onScriptedAreaTransfer = (transfer) => {
+		if (sim !== liveSession) return false;
+		liveSession.scriptedTravel.set(transfer.actor, transfer);
+		return true;
 	};
 	if (resume) {
 		displayArea(map.id, resume.prepared);
@@ -1441,15 +1468,11 @@ async function startSim(resume = null) {
 	};
 	// Script DisplayString() messages route by their DS_* flags (the
 	// displayStringCore port of GSUtils.cpp:468–521 passes them verbatim):
-	// speaker lines are painted by the dialog panel (renderDialog is the
-	// single source of truth there), everything else goes to the message
-	// window. The browser host owns the TLK, so strrefs are resolved here
-	// while the sim keeps them numeric.
+	// The browser host resolves TLK references for the Game Log.
 	g.onDisplayString = async ({ owner, strref, text, kind, flags, param }) => {
 		// GemRB's message window shows the WHOLE conversation plus every
 		// scripted line, combat, cast and world change — not just overhead
-		// barks. Both participants' replicas (speaker + party) belong here
-		// and in the dialog transcript (user report 2026-11-11).
+		// barks. Both participants' lines are kept in the Game Log.
 		const nameRef = (flags & DS_NONAME) === 0 ? owner?.longNameStrRef : undefined;
 		const [name, line] = await Promise.all([
 			nameRef === undefined ? (owner?.name ?? null) : tlkStr(nameRef),
@@ -1461,7 +1484,6 @@ async function startSim(resume = null) {
 		const shown = param === undefined ? line : `${line}: ${param}`;
 		if (kind === "speaker" || kind === "party") {
 			pushMessage({ cat: "dialog", name, text: shown });
-			pushDialogHistory(name, shown, kind);
 			return;
 		}
 		if (kind === "journal") {
@@ -1491,7 +1513,7 @@ async function startSim(resume = null) {
 	window.__grbCamera = camera;
 	focusCamera(pc.pos);
 	status(
-		`${areaLabel} — walk sim: ${booted.scriptedActorCount}/${map.actors.length - 1} scripted actor(s) · right click: move / actions · left click: inspect`,
+		`${areaLabel} — walk sim: ${booted.scriptedActorCount}/${map.actors.length - 1} scripted actor(s) · left click: move · right click: actions`,
 	);
 	sim.raf = requestAnimationFrame(function frame(t) {
 		if (!sim) return;
@@ -1507,7 +1529,8 @@ async function startSim(resume = null) {
 			const by = sim.pc.pos.y;
 			const hpAtTick = sim.pc.hp;
 			const xpAtTick = sim.pc.xp;
-			sim.game.advanceTicks(n);
+			for (let tick = 0; tick < n && !sim.scriptedTravel.size; tick++) sim.game.worldTick();
+			if (checkScriptedTravel(sim)) return;
 			attachActorSprites(sim.map.actors); // picks up scripted spawns and newly loaded areas
 			// PC endurance seam (host deviation — decisions.md 2026-11-08):
 			// GemRB HP only moves through spells/rest (no regen anywhere in
@@ -1614,7 +1637,24 @@ function checkTravel(session) {
 	return true;
 }
 
-async function travelToArea(session, { dest, entrance, flags }) {
+function checkScriptedTravel(session) {
+	const queued = session.scriptedTravel;
+	if (!queued.size) return false;
+	// ActionOverride dispatches each party slot separately. Batch orders
+	// for the same area after the tick before the browser loads its assets.
+	const { dest } = queued.get(session.pc) ?? queued.values().next().value;
+	const transfers = [];
+	for (const [actor, transfer] of queued) {
+		if (transfer.dest !== dest) continue;
+		queued.delete(actor);
+		if (actor.map) transfers.push(transfer);
+	}
+	if (!transfers.length) return false;
+	void travelToArea(session, { dest, transfers });
+	return true;
+}
+
+async function travelToArea(session, { dest, entrance, flags, transfers }) {
 	const name = dest.toUpperCase();
 	const install = game;
 	const { game: world, map: source, pc } = session;
@@ -1643,13 +1683,36 @@ async function travelToArea(session, { dest, entrance, flags }) {
 		const map = booted.map;
 		const log = (level, msg, ...args) =>
 			mainLogger.log(level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING, "Map", msg, ...args);
-		const placement = resolveEntrancePlacement(map, {
-			entranceName: entrance,
-			widthPx: prepared.image.width,
-			heightPx: prepared.image.height,
-			log,
-		});
-		const pos = snapToWalkable(map, placement.pos, log);
+		const showDestination = !transfers || transfers.some(({ actor }) => actor === pc);
+		if (transfers) {
+			for (const { actor, pos, face, adjust } of transfers) {
+				const landing = adjust ? snapToWalkable(map, pos, log, { allowActors: false }) : pos;
+				actor.map.moveActorTo(actor, map, { pos: landing, face });
+			}
+		} else {
+			const placement = resolveEntrancePlacement(map, {
+				entranceName: entrance,
+				widthPx: prepared.image.width,
+				heightPx: prepared.image.height,
+				log,
+			});
+			const pos = snapToWalkable(map, placement.pos, log);
+			source.moveActorTo(pc, map, { pos, face: placement.face });
+			// Map.cpp:335–342 issues the same entrance to each party member.
+			if (flags & TRAVEL_PARTY) {
+				for (const actor of world.party) {
+					if (actor === pc || actor.map !== source) continue;
+					const landing = snapToWalkable(map, pos, null, { allowActors: false });
+					source.moveActorTo(actor, map, { pos: landing, face: placement.face });
+				}
+			}
+		}
+		session.areas.set(name, booted);
+		if (!showDestination) {
+			pushParty();
+			status(`Party member traveled to ${name}.`);
+			return;
+		}
 		// GameControl::ChangeMap closes dialog on switching areas. Clear
 		// the other area-local projections while keeping the session hooks.
 		closeDialog();
@@ -1658,19 +1721,8 @@ async function travelToArea(session, { dest, entrance, flags }) {
 		closeCtxMenu();
 		pendingAction = null;
 		session.hover = null;
-		source.moveActorTo(pc, map, { pos, face: placement.face });
-		// Map.cpp:335–342 issues the same entrance to each party member.
-		// In the viewer, snap successive arrivals off occupied cells.
-		if (flags & TRAVEL_PARTY) {
-			for (const actor of world.party) {
-				if (actor === pc || actor.map !== source) continue;
-				const landing = snapToWalkable(map, pos, null, { allowActors: false });
-				source.moveActorTo(actor, map, { pos: landing, face: placement.face });
-			}
-		}
 		world.addMap(map);
 		map.runModeFor = source.runModeFor;
-		session.areas.set(name, booted);
 		session.map = map;
 		session.spellHits.length = 0;
 		session.booted = booted;
@@ -1687,7 +1739,10 @@ async function travelToArea(session, { dest, entrance, flags }) {
 		if (sim === session && game === install)
 			status(`Travel to ${name} failed: ${err.message}`, true);
 	} finally {
-		if (prepared && prepared.image !== bitmap) prepared.image.close();
+		if (prepared && prepared.image !== bitmap) {
+			prepared.image.close();
+			for (const door of prepared.doors.values()) for (const cell of door.cells) cell.image.close();
+		}
 		session.traveling = false;
 	}
 }
@@ -2455,9 +2510,8 @@ function updateActorTip(a) {
 // :2036–2064, walk-first for
 // things you are not touching :2313). The host only projects it: the popup
 // menu is DOM, the set of actions is engine state. Deviations (documented in
-// docs/engine/specs/interaction.md): right-click opens an object's action
-// menu or moves over bare ground, left-click is inspection; and
-// container actions gate on INTERACT_RANGE_PX, walking into reach first
+// docs/engine/specs/interaction.md): right button opens the action menu
+// and drags the map. Container actions gate on INTERACT_RANGE_PX, walking into reach first
 // (GemRB has no range check, GSUtils.cpp:1512; walk-then-act was its answer
 // to the same problem). Doors bypass that gate: their ToggleDoor/PickLock/
 // BashDoor opcodes walk the actor themselves (Actions.cpp:2651/2563/6633),
@@ -2945,12 +2999,16 @@ function pushChar() {
 				charisma: pc.charisma,
 			},
 			thieving: pc.thieving ?? null,
-			portrait: null,
+			portrait: recordPortraits.get(pc) ?? null,
 		},
 	});
+	if (recordPortraits.has(pc)) return;
 	// Portrait resolves off the critical path (CRE BMP via portraits.js).
-	void portraits?.portraitUrl(pc.creResRef).then((url) => {
+	const portraitService = portraits;
+	void portraitService?.portraitUrl(pc.creResRef).then(async (original) => {
+		const url = original ?? (await portraitService.placeholderUrl(true));
 		if (!url || sim?.pc !== pc) return;
+		recordPortraits.set(pc, url);
 		const cur = char.get();
 		if (cur.snapshot) char.set({ ...cur, snapshot: { ...cur.snapshot, portrait: url } });
 	});
@@ -3240,6 +3298,11 @@ function toggleInventory() {
 function performAction(target, actionId) {
 	if (!sim?.pc || sim.traveling || sim.game.cutSceneMode) return;
 	pendingAction = null; // a new order drops the previous queued one
+	if (target.kind === "region") {
+		const actor = selectableParty().find((member) => sim.selectedParty.has(member));
+		if (actor) sim.map.clickRegion(target.region, actor, sim.game);
+		return;
+	}
 	if (target.kind === "door") {
 		// Doors bypass the INTERACT_RANGE_PX host walk gate: the door
 		// opcodes walk the actor themselves (see orderDoor), exactly as
@@ -3275,7 +3338,6 @@ function closeCtxMenu() {
 	ctxMenu.replaceChildren();
 }
 function openCtxMenu(sx, sy, target) {
-	lastClick = { x: sx, y: sy }; // menu-issued actions anchor their window here
 	closeCtxMenu();
 	const actions = availableActions({ actor: sim.pc, target });
 	if (target.kind === "actor") {
@@ -3283,12 +3345,14 @@ function openCtxMenu(sx, sy, target) {
 	}
 	for (const a of actions) {
 		const b = document.createElement("button");
+		b.dataset.action = a.id;
 		b.textContent = a.label;
 		b.disabled = !a.enabled;
 		if (a.reason) b.title = a.reason; // the GemRB refusal, grayed (IE_CURSOR_GRAY)
 		b.addEventListener("click", () => {
 			closeCtxMenu();
 			if (!a.enabled) return;
+			lastClick = { x: sx, y: sy };
 			if (a.id === "inspect") openInspect(target.actor);
 			else if (a.id === "move") orderWalk(sx, sy);
 			else performAction(target, a.id);
@@ -3305,7 +3369,8 @@ function openCtxMenu(sx, sy, target) {
 	ctxMenu.style.top = `${Math.max(4, Math.min(sy, r.height - h - 4))}px`;
 }
 window.addEventListener("pointerdown", (e) => {
-	if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) closeCtxMenu();
+	if (!(e.target === view && e.button === 2) && !ctxMenu.hidden && !ctxMenu.contains(e.target))
+		closeCtxMenu();
 	if (itemDetail.get().open && !e.target.closest?.(".grb-item-detail"))
 		itemDetail.set({ ...itemDetail.get(), open: false });
 });
@@ -3367,36 +3432,24 @@ function pushParty() {
 		sleep: Boolean(a.stats?.stateGet(STATE_SLEEP)),
 		held: Boolean(a.stats?.stateGet(STATE_HELPLESS)),
 		poison: Boolean(a.stats?.stateGet(0x4000)), // STATE_POISONED (ie_stats.h)
-		url: null,
+		url: partyPortraits.get(a) ?? null,
 	}));
 	party.set({ members });
 	for (const m of members) {
+		if (m.url) continue;
 		const actor = sim.game.party.find((p) => p.globalId === m.id);
-		void portraits?.portraitUrl(actor?.creResRef).then((url) => {
+		const portraitService = portraits;
+		void portraitService?.portraitUrl(actor?.creResRef).then(async (original) => {
+			const url = original ?? (actor === sim?.pc ? await portraitService.placeholderUrl() : null);
 			if (!url) return;
+			if (!sim?.game.party.includes(actor)) return;
+			partyPortraits.set(actor, url);
 			const cur = party.get();
 			const mine = cur.members.find((x) => x.id === m.id);
 			if (!mine || mine.url === url) return;
 			party.set({ members: cur.members.map((x) => (x.id === m.id ? { ...x, url } : x)) });
 		});
 	}
-}
-
-function pushVerbs() {
-	// sim.hover is the hovered actor; availableActions wants a pick target.
-	const target = sim?.hover ? { kind: "actor", actor: sim.hover } : null;
-	if (!sim || !target) {
-		dock.set({ verbs: [], targetName: null });
-		return;
-	}
-	const verbs = availableActions({ actor: sim.pc, target }).map((a) => ({
-		id: a.id,
-		label: a.label,
-		enabled: a.enabled,
-		reason: a.reason,
-	}));
-	const t = target.actor ?? target.container ?? target.door;
-	dock.set({ verbs, targetName: t?.name ?? t?.shortName ?? "target" });
 }
 
 bindDockHandlers({
@@ -3421,23 +3474,9 @@ bindDockHandlers({
 		camera.ty = view.clientHeight / 2 - actor.y * camera.scale;
 		draw();
 	},
-	verb(id) {
-		const target = sim?.hover ? { kind: "actor", actor: sim.hover } : null;
-		if (!sim || !target) return;
-		if (id === "inspect") openInspect(target.actor);
-		else if (id === "move") {
-			const p = screenPosOf(target.actor ?? target.container ?? target.door);
-			if (p) orderWalk(p.x, p.y);
-		} else performAction(target, id);
-		pushVerbs();
-		pushParty();
-	},
 });
 setInterval(() => {
-	if (sim) {
-		pushParty();
-		pushVerbs();
-	}
+	if (sim) pushParty();
 }, 500);
 // GameControl.cpp:1803–1807 issues a direct NIDSpecial3 command, which
 // binds to Attack (GameScript.cpp:828). CommandActor replaces the previous
@@ -3487,14 +3526,7 @@ function orderAttack(target) {
 // (screenPosOf) for hosts that want it; its buttons own their clicks like in
 // every other window now.
 let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
-// P5 conversation history (spec §11): previous turns of the active talk,
-// view-only; reset when the conversation ends.
-let dlgHistory = [];
-// Full two-sided transcript (P9): every speaker + party replica, in order.
-function pushDialogHistory(name, text, kind) {
-	dlgHistory = [...dlgHistory, { name, text, kind }].slice(-80);
-	dialog.set({ ...dialog.get(), history: dlgHistory });
-}
+let choosingDialog = null;
 
 /** Actor position in stage px (screen = world × scale + t; see pointer code). */
 function screenPosOf(actor) {
@@ -3512,16 +3544,14 @@ async function renderDialog() {
 	const gen = ++dlgGen;
 	if (!session || session.ended) {
 		if (dialog.get().open) gameLog("dialog", "conversation ended.");
-		dlgHistory = [];
-		dialog.set({ ...dialog.get(), open: false, options: [], auto: null, history: [] });
+		dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
 		return;
 	}
 	const text = await session.currentText();
 	const opts = await session.options();
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
 	const auto = session.autoOption();
-	// Replicas reach the log + transcript via onDisplayString (speaker/party),
-	// so the window only renders the current state + the shared transcript.
+	// The panel shows the current state. onDisplayString records both sides.
 	dialog.set({
 		open: true,
 		speaker: {
@@ -3531,7 +3561,6 @@ async function renderDialog() {
 			}),
 			url: null,
 		},
-		history: dlgHistory,
 		text: text ?? "(…)",
 		options: opts.slice(0, 9).map((o) => ({ slot: o.slot, text: o.text ?? "(…)" })),
 		// GetDialogOptions (DialogHandler.cpp:195–226): numbered 1–9 keys map
@@ -3553,18 +3582,15 @@ async function renderDialog() {
 
 async function chooseDialogOption(slot) {
 	const session = sim?.game.activeDialog;
-	if (!session || session.ended) return;
-	if (slot >= 0) {
-		const opts = await session.options();
-		const chosen = opts.find((o) => o.slot === slot);
-		// The PC reply is logged + transcribed by the sim's kind:"party"
-		// onDisplayString (owner = speaker), so no duplicate push here.
+	if (!session || session.ended || choosingDialog === session) return;
+	choosingDialog = session;
+	try {
+		await session.chooseOption(slot);
+		await renderDialog();
+		if (journal.get().open) void refreshJournal();
+	} finally {
+		if (choosingDialog === session) choosingDialog = null;
 	}
-	await session.chooseOption(slot);
-	// renderDialog shows the new state, a redirect's fresh session (the
-	// activeDialog was swapped inside chooseOption), or closes the panel.
-	await renderDialog();
-	if (journal.get().open) void refreshJournal(); // journal options record mid-talk
 }
 
 async function startTalk() {
@@ -3574,7 +3600,7 @@ async function startTalk() {
 	const target = sim.hover;
 	if (!target || target === sim.pc)
 		return gameLog("status", "nothing to talk to (hover a creature)");
-	if (!target.dialogResRef) {
+	if (!target.dialogResRef || /^(?:none|0|\*)$/i.test(target.dialogResRef.trim())) {
 		return gameLog("status", `${target.shortName ?? `#${target.globalId}`} has nothing to say`);
 	}
 	const session = await openDialog({ game: sim.game, speaker: sim.pc, target, talkCount: true });
@@ -3590,8 +3616,7 @@ function closeDialog() {
 	dlgGen++; // cancel in-flight renders
 	if (sim?.game.activeDialog) sim.game.activeDialog.end();
 	if (dialog.get().open) gameLog("dialog", "conversation ended.");
-	dlgHistory = [];
-	dialog.set({ ...dialog.get(), open: false, options: [], auto: null, history: [] });
+	dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
 }
 bindDialogHandlers({ act: chooseDialogOption, close: closeDialog });
 
@@ -3627,6 +3652,7 @@ function toggleJournal(open = !journal.get().open) {
 // (the scheduler freezes; actors and scripts idle in place). While a dialog
 // is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
 window.addEventListener("keydown", (e) => {
+	if (e.defaultPrevented || (e.key !== "Escape" && isFieldKeyTarget(e.target))) return;
 	// P8 help overlay unwinds first, then item detail (Esc law).
 	if (e.key === "Escape" && help.get().open) {
 		help.set({ open: false });
@@ -3745,7 +3771,12 @@ window.addEventListener("keydown", (e) => {
 	}
 	if (e.key === "t" || e.key === "T") {
 		e.preventDefault();
-		void startTalk();
+		if (!sim.hover || sim.traveling || sim.game.cutSceneMode) return;
+		const point = screenPosOf(sim.hover);
+		openCtxMenu(point.x, point.y, { kind: "actor", actor: sim.hover });
+		(
+			ctxMenu.querySelector('[data-action="talk"]:enabled') ?? ctxMenu.querySelector("button")
+		)?.focus();
 		return;
 	}
 	// Inspector hotkey: i toggles the window; when closed, it opens on the
@@ -3849,7 +3880,8 @@ view.addEventListener("wheel", (e) => {
 			pointerId: event.pointerId,
 			dragged: false,
 		};
-		if (event.button === 2) view.classList.add("dragging");
+		if (event.button === 2 && sim && !sim.traveling && !sim.game.cutSceneMode)
+			openCtxMenu(start.x, start.y, pickTarget(start.x, start.y));
 		view.setPointerCapture(event.pointerId);
 	});
 	view.addEventListener("pointermove", (event) => {
@@ -3857,8 +3889,13 @@ view.addEventListener("wheel", (e) => {
 		const point = pointerPoint(event);
 		if (!gesture.dragged && Math.hypot(point.x - gesture.start.x, point.y - gesture.start.y) < 4)
 			return;
+		const firstDrag = !gesture.dragged;
 		gesture.dragged = true;
 		if (gesture.button === 2) {
+			if (firstDrag) {
+				closeCtxMenu();
+				view.classList.add("dragging");
+			}
 			camera.tx += point.x - gesture.last.x;
 			camera.ty += point.y - gesture.last.y;
 			gesture.last = point;
@@ -3878,12 +3915,12 @@ view.addEventListener("wheel", (e) => {
 		const { button, dragged, start } = gesture;
 		cancelGesture(event);
 		// GameControl.cpp:2695–2706: cutscene mode ignores game orders.
-		if (sim?.game.cutSceneMode) return;
+		if (button !== 0 || sim?.traveling || sim?.game.cutSceneMode) return;
 
 		// GameControl.cpp:450–462/2672–2694 selects actors in the rectangle.
 		// This host selects living party members by their projected feet.
-		if (button === 0 && sim) {
-			if (dragged) {
+		if (dragged) {
+			if (sim) {
 				const { left, top, right, bottom } = bounds(start, point);
 				const selected = selectableParty().filter((actor) => {
 					const x = actor.x * camera.scale + camera.tx;
@@ -3892,22 +3929,20 @@ view.addEventListener("wheel", (e) => {
 				});
 				if (selected.length) sim.selectedParty = new Set(selected);
 				pushParty();
-			} else {
-				const actor = pickActor(point.x, point.y);
-				if (actor) {
-					if (selectableParty().includes(actor)) sim.selectedParty = new Set([actor]);
-					pushParty();
-					openInspect(actor);
-				}
+				draw();
 			}
-			draw();
+			return;
 		}
-		if (button !== 2 || dragged) return;
-		const target = sim ? pickTarget(point.x, point.y) : null;
-		if (target && target.kind !== "point") openCtxMenu(point.x, point.y, target);
-		else if (sim || el("walk").checked) orderWalk(point.x, point.y);
+		if (!sim) {
+			if (el("walk").checked) orderWalk(point.x, point.y);
+			return;
+		}
+		orderWalk(point.x, point.y);
 	});
-	view.addEventListener("pointercancel", cancelGesture);
+	view.addEventListener("pointercancel", (event) => {
+		if (gesture?.pointerId === event.pointerId && gesture.button === 2) closeCtxMenu();
+		cancelGesture(event);
+	});
 	view.addEventListener("lostpointercapture", cancelGesture);
 	view.addEventListener("contextmenu", (event) => event.preventDefault());
 }

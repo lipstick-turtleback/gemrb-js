@@ -7,6 +7,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { bindPanelGeometry, loadGeom, persist } from "./geometry.js";
+import { isFieldKeyTarget } from "./shell.js";
 import { nextZ } from "./windows.jsx";
 
 /** Dev/debug build law: __GRB_DEV__ (dev server define) or URL opt-ins. */
@@ -56,7 +57,7 @@ export function initDebugPanel() {
 	}
 	// F9: web-native toggle, every build (spec §6/§19 deviation register).
 	window.addEventListener("keydown", (e) => {
-		if (e.key === "F9") {
+		if (e.key === "F9" && !isFieldKeyTarget(e.target)) {
 			e.preventDefault();
 			panel.open = !panel.open;
 		}

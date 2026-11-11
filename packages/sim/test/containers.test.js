@@ -358,11 +358,10 @@ test("availableActions: locked barrels gate open/picklock/disarm (GameControl.cp
 	assert.match(ids.lockpick.reason, /lockpicking/);
 });
 
-test("defaultActionFor: talk/unlock on click, never attack (GameControl.cpp cursor law, documented deviation)", () => {
-	assert.equal(
-		defaultActionFor(pc(), { kind: "actor", actor: npc(EA.EVILCUTOFF) }),
-		null, // walk only — attack is menu-driven
-	);
+test("defaultActionFor dispatches attack, talk and container use (GameControl.cpp cursor law)", () => {
+	assert.deepEqual(defaultActionFor(pc(), { kind: "actor", actor: npc(EA.EVILCUTOFF) }), {
+		id: "attack",
+	});
 	assert.deepEqual(defaultActionFor(pc(), { kind: "actor", actor: npc(EA.NEUTRAL) }), {
 		id: "talk",
 	});
@@ -372,7 +371,7 @@ test("defaultActionFor: talk/unlock on click, never attack (GameControl.cpp curs
 	});
 	const locked = new GroundContainer({ block: block({ flags: 1 }), items: [] });
 	assert.deepEqual(defaultActionFor(pc(), { kind: "container", container: locked }), {
-		id: "move",
+		id: "open",
 	});
 	assert.equal(defaultActionFor(pc(), { kind: "point", pos: { x: 1, y: 2 } }), null);
 });
