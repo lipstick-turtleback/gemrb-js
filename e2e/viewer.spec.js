@@ -1483,6 +1483,30 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(await page.evaluate(() => window.__grbSim.pc.inv.items[0].flags & 1)).toBe(1);
 	});
 
+	// Spellbook casting: castSpellNow delivers the SPL payload (host instant
+	// cast) and logs it; the demo PC starts with no known spells, so inject one.
+	test("spellbook casts a known spell and logs it", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.cre = pc.cre ?? {};
+			pc.cre.knownSpells = [{ resRef: "SPIN938", level: 0 }];
+			pc.hp = pc.hpMax = 50;
+		});
+		await page.evaluate(() => window.__grbMap.refreshSpells());
+		await page.keyboard.press("b");
+		await expect(page.locator("#spellbook .grb-sp-row").first()).toBeVisible({ timeout: 15_000 });
+		await page.locator("#spellbook .grb-sp-row").first().click();
+		await expect(page.locator("#spellbook .grb-sp-cast")).toBeVisible();
+		const hp0 = await page.evaluate(() => window.__grbSim.pc.hp);
+		await page.locator("#spellbook .grb-sp-cast button", { hasText: "self" }).click();
+		await expect(page.locator("#messages")).toContainText(/cast/i);
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.hp)).toBeLessThan(hp0);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
@@ -1559,6 +1583,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await search.pressSequentially("goblin says hello");
 		await expect(search).toHaveValue("goblin says hello");
 		await expect(page.locator("#inventory")).toHaveCount(0);
+		await expect.poll(() => page.evaluate(() => !!window.__grbSim)).toBe(true);
 		expect(await page.evaluate(() => window.__grbSim.paused)).toBe(false);
 		await search.press("F10");
 		await expect(page.locator("#session-pop")).toBeHidden();

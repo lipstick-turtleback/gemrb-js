@@ -209,6 +209,15 @@ export function getMerchantActions() {
 	return merchantActions;
 }
 
+let spellActions = null;
+/** @param {{ cast:(resRef:string, onSelf:boolean)=>void }} h */
+export function bindSpellHandlers(h) {
+	spellActions = h;
+}
+export function getSpellActions() {
+	return spellActions;
+}
+
 /** UI preferences (P8, spec §20): persisted to localStorage `grb-prefs`. */
 export const prefs = makeStore({
 	open: false,

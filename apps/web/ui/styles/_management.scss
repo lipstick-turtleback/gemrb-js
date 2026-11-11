@@ -238,3 +238,13 @@
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 }
+
+.grb-sp-cast {
+	display: flex;
+	gap: 6px;
+	margin-top: 6px;
+}
+.grb-sp-cast button {
+	font-size: 11px;
+	padding: 2px 10px;
+}

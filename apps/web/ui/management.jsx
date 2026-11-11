@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { getMerchantActions, mapUi, merchant, spells } from "./store.js";
+import { getMerchantActions, getSpellActions, mapUi, merchant, spells } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 function useStore(store) {
@@ -68,11 +68,18 @@ export function SpellbookWindow() {
 			{sel ? (
 				<div class="grb-sp-detail">
 					<b>{list.find((s) => s.resRef === sel)?.name ?? sel}</b>
-					<p class="dim">
-						{st.castable
-							? "select a target to cast."
-							: "casting from the spellbook is not yet ported to the sim; spells still fire via scripts."}
-					</p>
+					{st.castable ? (
+						<div class="grb-sp-cast">
+							<button type="button" onClick={() => getSpellActions()?.cast(sel, false)}>
+								cast at hover
+							</button>
+							<button type="button" onClick={() => getSpellActions()?.cast(sel, true)}>
+								cast on self
+							</button>
+						</div>
+					) : (
+						<p class="dim">load an area to enable casting.</p>
+					)}
 				</div>
 			) : null}
 		</WindowPanel>

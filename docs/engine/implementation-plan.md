@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 129 enables spellbook casting (castSpellNow instant payload via the
+world spellLoader), with cast-at-hover / cast-on-self buttons.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 128 reworks the mouse schema (drag=pan, left-click=select/inspect,
 right-click=move/menu), adds GemRB-law hover cursors + travel targets, and a
 subtle borderless footer hint.

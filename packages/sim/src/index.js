@@ -308,6 +308,7 @@ export {
 	attackedBy,
 	canCast,
 	castSpellEnd,
+	castSpellNow,
 	circleSize2Radius,
 	createSpellLoader,
 	DAMAGE_TYPE_POISON,

@@ -11,6 +11,7 @@ import {
 	AreaMap,
 	buildScriptRegistry,
 	canCast,
+	castSpellNow,
 	damageActor,
 	Game,
 	getHeaderIndexFromLevel,
@@ -366,4 +367,17 @@ test("getHeaderIndexFromLevel picks the RequiredLevel bracket (Spell.cpp:62)", (
 
 test("canCast allows (stat gates pending); deplete casts are refused", () => {
 	assert.equal(canCast({}, {}, {}), true);
+});
+
+test("castSpellNow delivers the payload instantly to the target", async () => {
+	const { game, caster, pc } = setup({ SPIN938: spell938() });
+	const r = await castSpellNow(game, caster, "SPIN938", pc);
+	assert.equal(r.ok, true);
+	assert.ok(pc.hp < 20, "op12 damage applied to the target");
+});
+
+test("castSpellNow gates on a missing backend or unknown spell", async () => {
+	const { game, caster, pc } = setup({});
+	assert.equal((await castSpellNow(game, caster, "SPIN938", pc)).ok, false);
+	assert.equal((await castSpellNow({}, caster, "SPIN938", pc)).ok, false);
 });

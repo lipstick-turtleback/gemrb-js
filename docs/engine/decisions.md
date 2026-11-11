@@ -3959,3 +3959,15 @@ law (GameControl.cpp:1385–1462) as palette SVG cursors: attack/talk/door/
 container/travel/inspect. Travel regions become pickable `travel` targets
 (right-click offers go-there, travel cursor). The footer hint is now small,
 dim, borderless (no panel). e2e updated to the new schema + inspect/cursor test.
+
+## 2026-11-11 — round 129: spellbook casting (castSpellNow)
+
+The spellbook gains cast buttons ("cast at hover" / "cast on self"). Sim
+castSpellNow (spells.js) loads the SPL via the world spellLoader, picks the
+header for the caster level (getHeaderIndexFromLevel) and applies the payload
+with applySpellEffects. Stated deviation: script casts run the full SpellCore
+state machine (casting time/stance/projectile, GSUtils.cpp:2236–2403); this host
+convenience delivers instantly so the book is usable before the targeting UI
+is ported. castable is gated on sim.game.spellLoader. Unit tests (payload +
+gating) and an e2e (inject a known spell, cast on self, log + HP drop). Also
+hardened the log-preview e2e against a sim-boot race.

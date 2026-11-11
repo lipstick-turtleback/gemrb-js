@@ -1526,6 +1526,27 @@ export function castSpellEnd(caster, cast, world) {
  * @param {object} target FX_TARGET_PRESET target
  * @param {object} world sim world (rng + scriptRegistry)
  */
+/**
+ * UI-driven instant cast (spellbook "cast" button). Loads the SPL through the
+ * world spellLoader, picks the header for the caster's level and applies its
+ * effects to the target (self when absent). Deviation, stated per the parity
+ * law: the full SpellCore state machine (casting time, stance, projectile
+ * travel — GSUtils.cpp:2236–2403) runs for script casts; this host convenience
+ * delivers the payload immediately so the spellbook is usable before the
+ * targeting UI is ported. Returns {ok, name?, reason?}.
+ * @param {import("./game.js").Game} game
+ */
+export async function castSpellNow(game, caster, resRef, target) {
+	const loader = game?.spellLoader;
+	if (!loader) return { ok: false, reason: "no spell backend" };
+	const spell = await loader.load(resRef);
+	if (!spell) return { ok: false, reason: "unknown spell" };
+	const level = caster?.level ?? 1;
+	const headerIndex = getHeaderIndexFromLevel(spell.extHeaders, level, spell.flags);
+	applySpellEffects(caster, spell, headerIndex, level, target ?? caster, game);
+	return { ok: true, name: spell.name ?? resRef };
+}
+
 export function applySpellEffects(caster, spell, headerIndex, level, target, world, opts = {}) {
 	const header = spell.extHeaders?.[headerIndex];
 	if (!header) return;

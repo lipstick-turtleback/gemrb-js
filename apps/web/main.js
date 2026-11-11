@@ -56,6 +56,7 @@ import {
 	CS_PARTY_AI,
 	canEquipType,
 	captureCampaignSave,
+	castSpellNow,
 	createRng,
 	createSession,
 	createTableLoader,
@@ -146,6 +147,7 @@ import {
 	bindEquipHandlers,
 	bindItemDescribe,
 	bindMerchantHandlers,
+	bindSpellHandlers,
 	bindTradeHandlers,
 	bindUiActions,
 	char,
@@ -653,6 +655,25 @@ bindMerchantHandlers({
 	},
 });
 el("open-store")?.addEventListener("click", () => void openStore("ribald3"));
+
+// Spellbook cast: deliver the selected spell at the hovered creature (or self).
+bindSpellHandlers({
+	cast: (resRef, onSelf) => {
+		if (!sim?.pc || !sim.game?.spellLoader) return;
+		const target = onSelf ? sim.pc : sim.hover && sim.hover !== sim.pc ? sim.hover : sim.pc;
+		void castSpellNow(sim.game, sim.pc, resRef, target).then((r) => {
+			if (r.ok) {
+				gameLog(
+					"combat",
+					`${sim.pc.name || "You"} cast ${r.name} on ${target.name || target.scriptName || "self"}.`,
+				);
+			} else {
+				gameLog("status", `Cannot cast: ${r.reason}.`);
+			}
+			draw();
+		});
+	},
+});
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();
 	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
@@ -1708,6 +1729,7 @@ async function startSim(resume = null) {
 			return bitmap;
 		},
 		fog: () => fogCanvas,
+		refreshSpells: () => pushSpells(),
 		actors: () => sim?.map?.actors ?? [],
 		pc: () => sim?.pc,
 	};
@@ -3376,9 +3398,9 @@ async function pushSpells() {
 	}
 	known.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
 	const memorized = (cre?.memorizedSpells ?? []).map((m) => m.resRef ?? m);
-	// The sim has no spellbook yet (spells.js: "actors carry no spellbook"),
-	// so casting from the UI is honestly disabled with a reason.
-	spells.set({ ...spells.get(), known, memorized, castable: false });
+	// castSpellNow delivers the SPL payload through the world spellLoader;
+	// available once an area (and thus the loader) is booted.
+	spells.set({ ...spells.get(), known, memorized, castable: Boolean(sim?.game?.spellLoader) });
 }
 function toggleSpellbook(open = !spells.get().open) {
 	autoPauseOnOpen(open);
