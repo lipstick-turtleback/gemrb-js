@@ -78,8 +78,8 @@ export function SpellbookWindow() {
 					<b>{list.find((s) => s.resRef === sel)?.name ?? sel}</b>
 					{st.castable ? (
 						<div class="grb-sp-cast">
-							<button type="button" onClick={() => getSpellActions()?.cast(sel, false)}>
-								cast at hover
+							<button type="button" onClick={() => getSpellActions()?.target(sel)}>
+								{st.pending === sel ? "click a target…" : "choose target"}
 							</button>
 							<button type="button" onClick={() => getSpellActions()?.cast(sel, true)}>
 								cast on self
@@ -145,7 +145,7 @@ export function MapWindow() {
 			title="Area Map"
 			class="grb-map"
 			open={st.open}
-			defaultGeom={{ x: 300, y: 80, w: 480, h: 380 }}
+			defaultGeom={{ x: 980, y: 16, w: 440, h: 360 }}
 			onClose={() => mapUi.set({ ...mapUi.get(), open: false })}
 			headerExtra={
 				<span class="grb-head-extra">

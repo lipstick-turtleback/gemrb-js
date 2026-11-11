@@ -1131,11 +1131,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const title = await page.locator("#messages .grb-title").boundingBox();
 		await page.mouse.move(title.x + 40, title.y + 8);
 		await page.mouse.down();
-		await page.mouse.move(title.x + 140, title.y + 90, { steps: 5 });
+		// drag up-left (the window now defaults near the bottom-right corner)
+		await page.mouse.move(title.x - 60, title.y - 74, { steps: 5 });
 		await page.mouse.up();
 		const moved = await win.boundingBox();
-		expect(moved.x).toBeCloseTo(before.x + 100, -1);
-		expect(moved.y).toBeCloseTo(before.y + 82, -1);
+		expect(moved.x).toBeCloseTo(before.x - 100, -1);
+		expect(moved.y).toBeCloseTo(before.y - 82, -1);
 
 		// resize via the south-east handle
 		const se = await page.locator("#messages .grb-rz-se").boundingBox();
@@ -1571,6 +1572,97 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#worldmap .grb-wm-foot")).toContainText("Dungeon");
 		await page.locator("#worldmap .grb-wm-foot button").click();
 		await expect(page.locator("#areas")).toHaveValue("AR0602", { timeout: 30_000 });
+	});
+
+	// Developer settings persist in localStorage across a reload.
+	test("developer settings persist across reload", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect.poll(() => page.evaluate(() => !!window.__grbSim), { timeout: 60_000 }).toBe(true);
+		await page.locator("#grid").uncheck();
+		await page.locator("#hl-fog").check();
+		expect(await page.evaluate(() => JSON.parse(localStorage.getItem("grb-devprefs")).grid)).toBe(
+			false,
+		);
+		await page.reload();
+		await expect.poll(() => page.evaluate(() => !!window.__grbSim), { timeout: 60_000 }).toBe(true);
+		expect(await page.locator("#grid").isChecked()).toBe(false);
+		expect(await page.locator("#hl-fog").isChecked()).toBe(true);
+	});
+
+	// Spell targeting mode: choose target, then click a creature to cast.
+	test("spell targeting mode casts on a clicked target", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.cre = pc.cre ?? {};
+			pc.cre.knownSpells = [{ resRef: "SPIN938", level: 0 }];
+		});
+		await page.evaluate(() => window.__grbMap.refreshSpells());
+		await page.keyboard.press("b");
+		await page.locator("#spellbook .grb-sp-row").first().click();
+		await page.locator("#spellbook .grb-sp-cast button", { hasText: "choose target" }).click();
+		await page.keyboard.press("b"); // close the book so the click reaches the world
+		const pt = await page.evaluate(() => {
+			const { pc, map } = window.__grbSim;
+			const a = map.actors.find((x) => x !== pc && !x.dead);
+			const cam = window.__grbCamera;
+			const r = document.getElementById("view").getBoundingClientRect();
+			cam.scale = 2;
+			cam.tx = r.width / 2 - a.pos.x * cam.scale;
+			cam.ty = r.height / 2 - a.pos.y * cam.scale;
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+		});
+		await page.mouse.click(pt.x, pt.y);
+		await expect(page.locator("#messages")).toContainText(/cast/i);
+	});
+
+	// Dev cheats: heal, unlock doors, teleport party, god mode.
+	test("dev cheats heal, unlock, teleport and god-mode the party", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		// heal
+		await page.evaluate(() => {
+			window.__grbSim.pc.hp = 1;
+		});
+		await page.locator("#cheat-heal").click();
+		expect(await page.evaluate(() => window.__grbSim.pc.hp)).toBe(
+			await page.evaluate(() => window.__grbSim.pc.hpMax),
+		);
+		// unlock doors
+		await page.evaluate(() => {
+			for (const d of window.__grbSim.map.doors) d.setDoorLocked(true);
+		});
+		await page.locator("#cheat-unlock").click();
+		expect(
+			await page.evaluate(() => window.__grbSim.map.doors.every((d) => !d.isLocked())),
+		).toBe(true);
+		// teleport to a clicked canvas point
+		const box = await page.locator("#view").boundingBox();
+		const target = await page.evaluate(() => {
+			const c = window.__grbCamera;
+			const r = document.getElementById("view").getBoundingClientRect();
+			const px = r.width / 2;
+			const py = r.height * 0.3;
+			return { px, py, wx: (px - c.tx) / c.scale, wy: (py - c.ty) / c.scale };
+		});
+		await page.locator("#cheat-teleport").click();
+		await page.mouse.click(box.x + target.px, box.y + target.py);
+		const pos = await page.evaluate(() => window.__grbSim.pc.pos);
+		expect(Math.abs(pos.x - target.wx)).toBeLessThan(2);
+		expect(Math.abs(pos.y - target.wy)).toBeLessThan(2);
+		// god mode keeps HP full across ticks
+		await page.locator("#cheat-god").click();
+		await page.evaluate(() => {
+			window.__grbSim.pc.hp = 1;
+		});
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.pc.hp))
+			.toBe(await page.evaluate(() => window.__grbSim.pc.hpMax));
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
@@ -2073,8 +2165,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect
 			.poll(() => tip.textContent(), { timeout: 15_000 })
 			.toContain(`hp ${Math.round(hp0) - 9}/`);
-		// Move away: pick clears, chip hides.
-		await page.mouse.move(box.x + box.width - 3, box.y + box.height - 3);
+		// Move away to open canvas (top-center, clear of the docked windows):
+		// pick clears, chip hides.
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.15);
 		await expect(tip).toBeHidden({ timeout: 15_000 });
 	});
 
@@ -2769,8 +2862,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 		const bootLevel = await page.evaluate(() => window.grbLogger.getLevel());
 		await expect(page.locator("#loglevel")).toHaveValue(String(bootLevel));
-		await expect(page.locator("#loglevel")).toHaveValue("4"); // default COMBAT (user request: combat/world lines visible in-game)
+		// dev builds log all (DEBUG) by default; the Game Log does the filtering
+		await expect(page.locator("#loglevel")).toHaveValue("5");
 
+		await page.selectOption("#loglevel", "2"); // drop to warning first
 		await page.selectOption("#loglevel", "5");
 		await expect(page.locator("#loglevel")).toHaveValue("5");
 		await expect.poll(() => page.evaluate(() => window.grbLogger.getLevel())).toBe(5);

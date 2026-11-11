@@ -213,7 +213,7 @@ export function InventoryWindow() {
 			sideLabel={trading ? "You" : null}
 			class="grb-inventory"
 			open={state.invOpen}
-			defaultGeom={{ x: 40, y: 56, w: 340, h: 300 }}
+			defaultGeom={{ x: 16, y: 470, w: 340, h: 300 }}
 			hint={state.invHint}
 			// gold rides the header bar, not a body line — it is always-on
 			// state, not one more stack in the list (BG2 put it by the

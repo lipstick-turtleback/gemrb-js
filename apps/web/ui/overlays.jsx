@@ -166,7 +166,7 @@ function MessageWindow() {
 			title="Game Log"
 			class="grb-console"
 			open={ui.open}
-			defaultGeom={{ x: 16, y: 200, w: 380, h: 240 }}
+			defaultGeom={{ x: 880, y: 470, w: 380, h: 260 }}
 			onClose={() => logUi.set({ ...logUi.get(), open: false })}
 			headerExtra={Object.entries(LOG_CATEGORIES).map(([c, category]) => (
 				<button
@@ -189,6 +189,21 @@ function MessageWindow() {
 			))}
 		>
 			<div class="grb-log-tools grb-no-drag">
+				<select
+					id="loglevel"
+					title="Engine log level (dev logs all; filter here)"
+					ref={(n) => {
+						if (n && window.grbLogger) n.value = String(window.grbLogger.getLevel());
+					}}
+				>
+					<option value="-1">all</option>
+					<option value="0">fatal</option>
+					<option value="1">error</option>
+					<option value="2">warning</option>
+					<option value="3">message</option>
+					<option value="4">combat</option>
+					<option value="5">debug</option>
+				</select>
 				<input
 					id="log-search"
 					type="search"

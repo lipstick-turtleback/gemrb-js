@@ -191,7 +191,13 @@ export function gameLog(cat, text, name = null) {
 
 /** Spellbook (P7, spec §14): {open, known:[{resRef,level,name,url}],
  * memorized:[resRef], castable:boolean}. Host-resolved from CRE + SPL. */
-export const spells = makeStore({ open: false, known: [], memorized: [], castable: false });
+export const spells = makeStore({
+	open: false,
+	known: [],
+	memorized: [],
+	castable: false,
+	pending: null, // resRef awaiting a target click (targeting mode)
+});
 
 /** Map (P7, spec §16): {open}. The window draws the area raster + markers. */
 export const mapUi = makeStore({ open: false });

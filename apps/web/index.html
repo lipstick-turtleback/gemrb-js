@@ -93,11 +93,9 @@
 						<label id="fogwrap" title="GemRB fog of war: hide creatures outside party sight (Map.cpp:1053)"
 							><input type="checkbox" id="hl-fog" /> fog of war</label
 						>
-						<span class="grb-dbg-note" id="ovl-note">load an area…</span>
 					</fieldset>
 					<fieldset>
 						<legend>Highlights</legend>
-						<span class="grb-dbg-note" id="hl-note">load an area…</span>
 						<span id="hlwrap" hidden
 							><span class="hl-title">show:</span>
 							<label><input type="checkbox" id="hl-portals" checked /> portals</label>
@@ -108,20 +106,20 @@
 							<label><input type="checkbox" id="hl-areas" checked /> areas</label>
 						</span>
 					</fieldset>
-					<fieldset>
-						<legend>Logging</legend>
-						<label id="logwrap"
-							>log:
-							<select id="loglevel" title="Engine log level (also ?grbLog=)">
-								<option value="-1">all (internal)</option>
-								<option value="0">fatal</option>
-								<option value="1">error</option>
-								<option value="2">warning</option>
-								<option value="3">message</option>
-								<option value="4" selected>combat</option>
-								<option value="5">debug</option>
-							</select></label
-						>
+					<fieldset class="grb-dbg-dev">
+						<legend>Cheats</legend>
+						<button type="button" id="cheat-teleport" title="Then click the map to teleport the party there">
+							teleport…
+						</button>
+						<button type="button" id="cheat-god" title="Toggle god mode: party keeps full HP and mana">
+							god mode
+						</button>
+						<button type="button" id="cheat-heal" title="Fully heal the party now">
+							heal party
+						</button>
+						<button type="button" id="cheat-unlock" title="Unlock every door in the area (no key needed)">
+							unlock doors
+						</button>
 					</fieldset>
 					<fieldset class="grb-dbg-dev">
 						<legend>Harnesses</legend>

@@ -8,6 +8,11 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 134 polishes the dev panel (cheats: teleport/god/heal/unlock; removed
+useless notes + Logging block), persists dev settings, aligns the default
+layout, and adds spell targeting.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 133 adds the overland world-map window (nodes/links, select, travel)
 on the WMP codec.
 [UI overhaul](../web/ui-overhaul.md).

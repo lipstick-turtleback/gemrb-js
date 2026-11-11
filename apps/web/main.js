@@ -306,8 +306,14 @@ const camera = { scale: 1, tx: 0, ty: 0 };
 // only DEBUG chatter; the game log window now mirrors the same stream
 // (sink wrap below), so world events are visible in-game, not only in
 // the browser console. `?grbLog=` still wins at boot.
+// Dev builds log everything by default (the Game Log window does the
+// filtering); release builds stay at COMBAT. `?grbLog=` still wins.
+const DEV_BUILD = typeof __GRB_DEV__ !== "undefined" && __GRB_DEV__;
 mainLogger.setLevel(
-	parseLogLevel(new URLSearchParams(location.search).get("grbLog"), LOG_LEVEL.COMBAT),
+	parseLogLevel(
+		new URLSearchParams(location.search).get("grbLog"),
+		DEV_BUILD ? LOG_LEVEL.DEBUG : LOG_LEVEL.COMBAT,
+	),
 );
 globalThis.grbLogger = mainLogger;
 window.__grbPushMessage = pushMessage; // e2e hook (log scrollback overflow law)
@@ -325,21 +331,68 @@ window.__grbPushMessage = pushMessage; // e2e hook (log scrollback overflow law)
 	};
 }
 
-// #loglevel dropdown: runtime log filter. The logger is the source of
-// truth; the select is a projection of it and writes through on change.
-// ?grbLog= still wins at boot (the select syncs to whatever that produced).
+// #loglevel dropdown (now in the Game Log header): runtime engine-log filter.
+// The logger is the source of truth; the select writes through on change.
+// Delegated so it binds wherever the Preact overlay renders it.
+document.addEventListener("change", (e) => {
+	const t = /** @type {HTMLSelectElement} */ (e.target);
+	if (t?.id !== "loglevel") return;
+	mainLogger.setLevel(Number(t.value));
+	mainLogger.message(
+		"Logger",
+		"log level → {} ({})",
+		t.value,
+		t.options?.[t.selectedIndex]?.text ?? "?",
+	);
+});
+
+// Developer-control persistence (user request): remember the dev panel's
+// checkbox/select states in localStorage and restore them on boot, so a
+// reload keeps walk sim / Party AI / tick speed / overlays / highlights /
+// fog / log level. Window geometry persists separately (geometry.js).
+// `?grbLog=` still wins over a saved log level at boot.
+const DEV_PREF_KEY = "grb-devprefs";
+const DEV_PREF_IDS = [
+	"walk",
+	"party-ai",
+	"tick-speed",
+	"ents",
+	"grid",
+	"hl-fog",
+	"hl-portals",
+	"hl-actors",
+	"hl-enemies",
+	"hl-chests",
+	"hl-doors",
+	"hl-areas",
+];
+function saveDevPrefs() {
+	const p = {};
+	for (const id of DEV_PREF_IDS) {
+		const e = el(id);
+		if (!e) continue;
+		p[id] = e.type === "checkbox" ? e.checked : e.value;
+	}
+	try {
+		localStorage.setItem(DEV_PREF_KEY, JSON.stringify(p));
+	} catch {
+		/* storage unavailable */
+	}
+}
 {
-	const levelSel = /** @type {HTMLSelectElement} */ (el("loglevel"));
-	levelSel.value = String(mainLogger.getLevel());
-	levelSel.addEventListener("change", () => {
-		mainLogger.setLevel(Number(levelSel.value));
-		mainLogger.message(
-			"Logger",
-			"log level → {} ({})",
-			levelSel.value,
-			levelSel.options[levelSel.selectedIndex]?.text ?? "?",
-		);
-	});
+	let saved = {};
+	try {
+		saved = JSON.parse(localStorage.getItem(DEV_PREF_KEY)) ?? {};
+	} catch {
+		saved = {};
+	}
+	for (const id of DEV_PREF_IDS) {
+		const e = el(id);
+		if (!e || !(id in saved)) continue;
+		if (e.type === "checkbox") e.checked = Boolean(saved[id]);
+		else e.value = String(saved[id]);
+	}
+	for (const id of DEV_PREF_IDS) el(id)?.addEventListener("change", saveDevPrefs);
 }
 
 // #harness: open the creature/animation inspection page (apps/web/
@@ -684,6 +737,13 @@ el("open-store")?.addEventListener("click", () => void openStore("ribald3"));
 
 // Spellbook cast: deliver the selected spell at the hovered creature (or self).
 bindSpellHandlers({
+	target: (resRef) => {
+		if (!sim?.pc || !sim.game?.spellLoader) return;
+		const cur = spells.get().pending;
+		spells.set({ ...spells.get(), pending: cur === resRef ? null : resRef });
+		gameLog("status", cur === resRef ? "Targeting cancelled." : "Select a target (Esc cancels).");
+		draw();
+	},
 	cast: (resRef, onSelf) => {
 		if (!sim?.pc || !sim.game?.spellLoader) return;
 		const target = onSelf ? sim.pc : sim.hover && sim.hover !== sim.pc ? sim.hover : sim.pc;
@@ -729,6 +789,31 @@ bindWorldMapHandlers({
 	close: () => worldmap.set({ ...worldmap.get(), open: false }),
 });
 el("open-worldmap")?.addEventListener("click", () => void openWorldMap());
+
+// Cheats (dev scenario testing): teleport party to a clicked point, god mode
+// (full HP each tick), instant heal, and unlock every door without a key.
+let teleportMode = false;
+let godMode = false;
+el("cheat-teleport")?.addEventListener("click", () => {
+	teleportMode = !teleportMode;
+	gameLog("status", teleportMode ? "Click the map to teleport the party." : "Teleport cancelled.");
+	draw();
+});
+el("cheat-god")?.addEventListener("click", (e) => {
+	godMode = !godMode;
+	e.currentTarget.classList.toggle("grb-cheat-on", godMode);
+	gameLog("status", godMode ? "God mode on." : "God mode off.");
+});
+el("cheat-heal")?.addEventListener("click", () => {
+	for (const a of sim?.game?.party ?? []) a.hp = a.hpMax;
+	gameLog("status", "Party healed.");
+	draw();
+});
+el("cheat-unlock")?.addEventListener("click", () => {
+	for (const d of sim?.map?.doors ?? []) d.setDoorLocked(false);
+	gameLog("status", "All doors unlocked.");
+	draw();
+});
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();
 	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
@@ -898,8 +983,6 @@ function displayArea(name, { area, image, doors = new Map() }, campaignStart = n
 	areaData = { ...area, campaignStart };
 	el("entswrap").hidden = false;
 	el("hlwrap").hidden = false;
-	el("ovl-note").hidden = true;
-	el("hl-note").hidden = true;
 	el("gridwrap").hidden = !area.searchmap;
 	searchGrid = sim?.map.searchmap ?? (area.searchmap ? new Searchmap(area.searchmap) : null);
 	el("walkwrap").hidden = !area.searchmap;
@@ -1820,6 +1903,7 @@ async function startSim(resume = null) {
 			const hpAtTick = sim.pc.hp;
 			const xpAtTick = sim.pc.xp;
 			for (let tick = 0; tick < n && !sim.scriptedTravel.size; tick++) sim.game.worldTick();
+			if (godMode) for (const a of sim.game.party) a.hp = a.hpMax;
 			if (checkScriptedTravel(sim)) return;
 			attachActorSprites(sim.map.actors); // picks up scripted spawns and newly loaded areas
 			// PC endurance seam (host deviation — decisions.md 2026-11-08):
@@ -2041,8 +2125,6 @@ function stopSim() {
 	simGen++; // invalidate in-flight boots
 	el("export-save").disabled = true;
 	el("party-ai-wrap").hidden = true;
-	el("ovl-note").hidden = false;
-	el("hl-note").hidden = false;
 	closeInspect(); // the inspected actor dies with the sim (new area = new actors)
 	pendingAction = null; // queued walk-then-act dies with it too
 	closeCtxMenu();
@@ -2694,7 +2776,11 @@ view.addEventListener("mousemove", (e) => {
 	sim.hover = best;
 	// GemRB cursor law (GameControl.cpp:1385–1462): the pointer shape reflects
 	// the hovered target — attack / talk / door / container / travel / inspect.
-	view.style.cursor = cursorFor(pickTarget(e.offsetX, e.offsetY));
+	// While a spell is pending, the cursor is the casting/attack shape.
+	view.style.cursor =
+		teleportMode || spells.get().pending
+			? CURSOR.travel
+			: cursorFor(pickTarget(e.offsetX, e.offsetY));
 });
 
 // ── Hover cursors (GemRB IE_CURSOR_* as palette SVG cursors) ─────────────────
@@ -4165,6 +4251,12 @@ window.addEventListener("keydown", (e) => {
 		toggleInventory();
 		return;
 	}
+	if (e.key === "Escape" && spells.get().pending) {
+		spells.set({ ...spells.get(), pending: null });
+		gameLog("status", "Targeting cancelled.");
+		draw();
+		return;
+	}
 	// The character sheet / paperdoll close last among these: the vitals
 	// window is open by default (user request 2026-11-09), so a gameplay
 	// window that was just opened (chest, backpack) must take precedence.
@@ -4324,6 +4416,39 @@ view.addEventListener("wheel", (e) => {
 		cancelGesture(event);
 		if (dragged) return; // a drag only pans
 		if (sim?.traveling || sim?.game.cutSceneMode) return;
+
+		// Teleport cheat: the next click moves the whole party to that point.
+		if (teleportMode && sim) {
+			teleportMode = false;
+			const wx = (point.x - camera.tx) / camera.scale;
+			const wy = (point.y - camera.ty) / camera.scale;
+			for (const a of sim.game.party) {
+				a.movable?.stop?.();
+				a.pos = { x: wx, y: wy };
+				a.movable?.stamp?.();
+			}
+			gameLog("status", `Party teleported to (${wx | 0}, ${wy | 0}).`);
+			draw();
+			return;
+		}
+
+		// Targeting mode: a pending spell consumes the next click as its target.
+		const pending = spells.get().pending;
+		if (pending && sim) {
+			const t = pickTarget(point.x, point.y);
+			const target = t?.kind === "actor" ? t.actor : sim.pc;
+			spells.set({ ...spells.get(), pending: null });
+			void castSpellNow(sim.game, sim.pc, pending, target).then((r) => {
+				if (r.ok)
+					gameLog(
+						"combat",
+						`${sim.pc.name || "You"} cast ${r.name} on ${target.name || target.scriptName || "self"}.`,
+					);
+				else gameLog("status", `Cannot cast: ${r.reason}.`);
+				draw();
+			});
+			return;
+		}
 
 		if (button === 0) {
 			if (event.detail === 2) {

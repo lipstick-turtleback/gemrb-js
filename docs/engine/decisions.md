@@ -4013,3 +4013,18 @@ reports empty); a setWorldMap hook lets a host/e2e supply a parsed map. Opened
 from the Developer panel ("world map…"). e2e injects a map, selects a node and
 travels (area changes). Stated deviation: the map MOS raster is not yet blitted
 (nodes/links only) pending a WMP-bearing install.
+
+## 2026-11-11 — round 134: dev-panel polish, cheats, persistence, spell targeting
+
+Developer panel reorganized per user: removed the useless "load an area…"
+notes and the redundant Logging fieldset (dev builds now log DEBUG/all by
+default; the #loglevel select moved into the Game Log header, which does the
+filtering — rule-6 id preserved via a delegated change listener). Added a
+Cheats fieldset for scenario testing: teleport party to a clicked point, god
+mode (full HP each tick), instant heal, unlock all doors (Door::setDoorLocked).
+Developer control states (walk/Party AI/tick speed/overlays/highlights/fog)
+persist in localStorage (grb-devprefs) and restore on boot; window geometry
+already persists (geometry.js). Default layout aligned to the user's liked
+arrangement (backpack bottom-left, area map top-right, Game Log bottom-right).
+Spellbook gains a targeting mode (choose target, click a creature to cast, Esc
+cancels). e2e: persistence, targeting, cheats, and layout-adjusted drag/hover.
