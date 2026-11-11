@@ -4037,3 +4037,13 @@ right-click / Shift+F10 item detail. A shared itemTip store + ItemTip chip
 (fixed near the cursor) is fed by a host seam that resolves icons.itemMeta +
 TLK. The inert gold coin tile is excluded (it is a div, not an item button).
 e2e: hover a tile shows the tip, leaving hides it.
+
+## 2026-11-12 — round 136: canvas cast-burst visuals
+
+Spell casts now paint a brief expanding ring + glow at the target on the world
+canvas (pixels-vs-DOM law: spell effects are world raster). Host presentation
+only (rule 5): a castFx list pumped via rAF for ~700 ms, green for friendly /
+red for hostile, triggered by the onCastSpell seam (script casts) and the host
+cast paths (spellbook cast / targeting / temple cure). Stated deviation: GemRB
+draws PRO/BAM projectiles/overlays; this is a lightweight burst until those
+land. A castCount hook lets e2e assert the burst fired.

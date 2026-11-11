@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 136 paints canvas cast-burst visuals at spell targets (script +
+spellbook + cure casts), host presentation over the sim.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 135 adds item hover tooltips (name/weight/value/description) on
 inventory + chest tiles, complementing the right-click detail.
 [UI overhaul](../web/ui-overhaul.md).

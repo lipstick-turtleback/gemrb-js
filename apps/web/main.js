@@ -723,7 +723,10 @@ bindMerchantHandlers({
 		if (r.ok) {
 			gameLog("trade", `Received a cure for ${r.price} gp.`);
 			void castSpellNow(sim.game, sim.pc, r.resref, sim.pc).then((c) => {
-				if (c.ok) gameLog("combat", `${c.name} takes effect.`);
+				if (c.ok) {
+					addCastFx(sim.pc.pos, false);
+					gameLog("combat", `${c.name} takes effect.`);
+				}
 				draw();
 			});
 		} else gameLog("status", `Cannot buy cure: ${r.reason}.`);
@@ -751,6 +754,7 @@ bindSpellHandlers({
 		const target = onSelf ? sim.pc : sim.hover && sim.hover !== sim.pc ? sim.hover : sim.pc;
 		void castSpellNow(sim.game, sim.pc, resRef, target).then((r) => {
 			if (r.ok) {
+				addCastFx(target.pos, isHostileTo(target.allegiance));
 				gameLog(
 					"combat",
 					`${sim.pc.name || "You"} cast ${r.name} on ${target.name || target.scriptName || "self"}.`,
@@ -1160,6 +1164,7 @@ function draw() {
 		layer("sim", () => sim && drawSim(ctx));
 		layer("entities", () => entities && el("ents").checked && drawEntities(ctx));
 		layer("focus", () => drawFocus(ctx));
+		layer("castfx", () => drawCastFx(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
 }
@@ -1830,7 +1835,8 @@ async function startSim(resume = null) {
 	g.onStartStore = (resref) => {
 		if (resref) void openStore(resref);
 	};
-	g.onCastSpell = async ({ caster, resRef }) => {
+	g.onCastSpell = async ({ caster, resRef, target }) => {
+		addCastFx(target?.pos ?? caster?.pos, isHostileTo(caster?.allegiance));
 		const who = caster?.name ?? actorNames.get(caster) ?? caster?.scriptName ?? "Someone";
 		let label = spellNames.get(resRef);
 		if (label === undefined) {
@@ -1891,6 +1897,7 @@ async function startSim(resume = null) {
 		store: () => storeSession,
 		refreshStore: () => refreshMerchant(),
 		setWorldMap: (map) => worldmap.set({ ...worldmap.get(), map, open: true, selected: null }),
+		castCount: () => castCount,
 		actors: () => sim?.map?.actors ?? [],
 		pc: () => sim?.pc,
 	};
@@ -2915,6 +2922,56 @@ function drawFocus(ctx) {
 	const sy = (pos.y - 26) * camera.scale + camera.ty;
 	objTip.style.left = `${sx}px`;
 	objTip.style.top = `${sy}px`;
+}
+
+// ── Cast burst visuals (canvas) ──────────────────────────────────────────────
+// Spell effects are world raster (pixels-vs-DOM law): a brief expanding ring +
+// glow at the target when a spell lands. Host-side presentation only; the sim
+// remains the source of truth (rule 5). GemRB draws spell projectiles/overlays
+// from PRO/BAM; this is a lightweight web-native burst until those land.
+let castFx = [];
+let castFxPumping = false;
+let castCount = 0;
+function pumpCastFx() {
+	if (!castFx.length) {
+		castFxPumping = false;
+		return;
+	}
+	draw();
+	requestAnimationFrame(pumpCastFx);
+}
+function addCastFx(pos, hostile = false) {
+	if (!pos) return;
+	castCount++;
+	castFx.push({ x: pos.x, y: pos.y, t0: performance.now(), hostile });
+	if (!castFxPumping) {
+		castFxPumping = true;
+		requestAnimationFrame(pumpCastFx);
+	}
+}
+function drawCastFx(ctx) {
+	if (!castFx.length) return;
+	const now = performance.now();
+	castFx = castFx.filter((f) => now - f.t0 < 700);
+	const k = 1 / camera.scale;
+	for (const f of castFx) {
+		const t = (now - f.t0) / 700;
+		const alpha = 1 - t;
+		const r = (6 + t * 26) * k;
+		ctx.save();
+		ctx.globalAlpha = alpha * 0.9;
+		ctx.strokeStyle = f.hostile ? "#ff5a4e" : "#78ffaf";
+		ctx.lineWidth = 2 * k;
+		ctx.beginPath();
+		ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
+		ctx.stroke();
+		ctx.globalAlpha = alpha * 0.25;
+		ctx.fillStyle = f.hostile ? "#ff5a4e" : "#78ffaf";
+		ctx.beginPath();
+		ctx.arc(f.x, f.y, r * 0.7, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+	}
 }
 
 // ── Mini actor info on mouse hover ───────────────────────────────────────────
@@ -4455,12 +4512,13 @@ view.addEventListener("wheel", (e) => {
 			const target = t?.kind === "actor" ? t.actor : sim.pc;
 			spells.set({ ...spells.get(), pending: null });
 			void castSpellNow(sim.game, sim.pc, pending, target).then((r) => {
-				if (r.ok)
+				if (r.ok) {
+					addCastFx(target.pos, isHostileTo(target.allegiance));
 					gameLog(
 						"combat",
 						`${sim.pc.name || "You"} cast ${r.name} on ${target.name || target.scriptName || "self"}.`,
 					);
-				else gameLog("status", `Cannot cast: ${r.reason}.`);
+				} else gameLog("status", `Cannot cast: ${r.reason}.`);
 				draw();
 			});
 			return;

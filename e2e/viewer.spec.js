@@ -1617,6 +1617,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await page.mouse.click(pt.x, pt.y);
 		await expect(page.locator("#messages")).toContainText(/cast/i);
+		// the canvas cast-burst fired (host presentation counter)
+		await expect
+			.poll(() => page.evaluate(() => window.__grbMap.castCount()))
+			.toBeGreaterThan(0);
 	});
 
 	// Dev cheats: heal, unlock doors, teleport party, god mode.
