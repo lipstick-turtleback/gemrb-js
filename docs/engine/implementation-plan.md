@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 141 binds AddXPObject + GiveItemCreate/CreateItem (quest item/XP
+grants), sharing the wisdom-bonus/cap XP grant with the party path.
+[BCS spec](./specs/bcs-interpreter.md).
+
 Round 140 adds economy cheats (+1000 gold, give potion) to the dev panel for
 scenario testing.
 [UI overhaul](../web/ui-overhaul.md).

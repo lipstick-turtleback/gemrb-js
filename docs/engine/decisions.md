@@ -4084,3 +4084,12 @@ Extend the dev Cheats fieldset with +1000 gold and give-potion (POTN08) so
 testers can stage economy/inventory scenarios without playing through loot.
 Both mutate the sim inventory (source of truth) and refresh the backpack /
 character projections. e2e asserts gold delta and potion presence.
+
+## 2026-11-12 — round 141: bind AddXPObject + GiveItemCreate/CreateItem
+
+AddXPObject (Actions.cpp:2944) awards XP to one resolved actor via a new
+Game::addExperience, refactored so the per-actor wisdom-bonus + CLASTEXT-cap
+grant (grantXP) is shared with the party-share path. CreateItem/GiveItemCreate
+(Actions.cpp:4207–4240) place a created stack (charges→usages) in the target's
+inventory (Sender if no object). Unit tests cover single-target XP and item
+grants. These close common quest-script item/XP gaps from the audit.

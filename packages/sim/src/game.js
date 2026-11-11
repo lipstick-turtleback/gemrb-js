@@ -224,26 +224,40 @@ export class Game extends Scriptable {
 				param: Math.abs(amount),
 			});
 		}
-		const classes = this.tableLoader?.peek("clastext");
-		const caps = this.tableLoader?.peek("xpcap");
-		const wisdom = this.tableLoader?.peek("wisxpbon");
+		const tables = {
+			classes: this.tableLoader?.peek("clastext"),
+			caps: this.tableLoader?.peek("xpcap"),
+			wisdom: this.tableLoader?.peek("wisxpbon"),
+		};
+		for (const actor of recipients) this.grantXP(actor, individual, tables);
+	}
+
+	/** Actor::AddExperience (Actor.cpp:8172–8207) for a single actor — the
+	 * AddXPObject script action (Actions.cpp:2944). Applies the wisdom bonus
+	 * and class XP cap exactly like the party-share path. */
+	addExperience(actor, amount) {
+		if (!actor || !amount) return;
+		this.grantXP(actor, amount, {
+			classes: this.tableLoader?.peek("clastext"),
+			caps: this.tableLoader?.peek("xpcap"),
+			wisdom: this.tableLoader?.peek("wisxpbon"),
+		});
+	}
+
+	/** Per-actor XP grant: wisdom bonus (Interface.cpp:4032–4039) + CLASTEXT cap. */
+	grantXP(actor, individual, { classes, caps, wisdom } = {}) {
 		const firstScore = Number(wisdom?.rowNames[0]) || 0; // Interface.cpp:140–164
-		for (const actor of recipients) {
-			// Actor.cpp:8172–8207, Interface.cpp:4032–4039. BG2 class IDs select
-			// the cap via CLASTEXT (Actor.cpp:1973–2004). The sim uses the
-			// current class ID while inactive dual-class handling is pending.
-			const score = actor.stats?.getStat(STAT.WIS) ?? actor.wisdom ?? 0;
-			const bonus = Number(wisdom?.queryField(Math.max(0, score - firstScore), 0)) || 0;
-			const className =
-				classes?.rowNames.find((name) => classes.getFieldInt(name, "CLASSID") === actor.classId) ??
-				this.classIds?.symbolOf(actor.classId);
-			const cap = className ? caps?.getFieldInt(className, "VALUE") : 0;
-			const base = actor.stats?.getBase(STAT.XP) ?? actor.xp ?? actor.cre?.xp ?? 0;
-			const total = (base + Math.trunc((individual * (100 + bonus)) / 100)) | 0;
-			const xp = cap > 0 ? Math.min(total, cap) : total;
-			actor.stats?.setBase(STAT.XP, xp);
-			actor.xp = actor.stats?.getBase(STAT.XP) ?? xp >>> 0;
-		}
+		const score = actor.stats?.getStat(STAT.WIS) ?? actor.wisdom ?? 0;
+		const bonus = Number(wisdom?.queryField(Math.max(0, score - firstScore), 0)) || 0;
+		const className =
+			classes?.rowNames.find((name) => classes.getFieldInt(name, "CLASSID") === actor.classId) ??
+			this.classIds?.symbolOf(actor.classId);
+		const cap = className ? caps?.getFieldInt(className, "VALUE") : 0;
+		const base = actor.stats?.getBase(STAT.XP) ?? actor.xp ?? actor.cre?.xp ?? 0;
+		const total = (base + Math.trunc((individual * (100 + bonus)) / 100)) | 0;
+		const xp = cap > 0 ? Math.min(total, cap) : total;
+		actor.stats?.setBase(STAT.XP, xp);
+		actor.xp = actor.stats?.getBase(STAT.XP) ?? xp >>> 0;
 	}
 
 	/** Actions.cpp:3097–3139 and Game.cpp:433–507, BG2 scripted join.

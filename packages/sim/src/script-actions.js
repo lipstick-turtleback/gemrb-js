@@ -1460,6 +1460,32 @@ export function registerCoreActions(registry) {
 		if (isRealResRef(resref)) world.onPlaySound?.({ resref, speech: false });
 		return "done";
 	});
+	// Actions.cpp:2944–2963 AddXPObject(O:OBJECT*,I:XP*): award XP to one actor
+	// (wisdom bonus + class cap via Game::addExperience).
+	registerAction(registry, "AddXPObject", ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
+		if (target?.type === TYPE.ACTOR) world.addExperience?.(target, action.int0 | 0);
+		return "done";
+	});
+	// Actions.cpp:4207–4240 CreateItem / GiveItemCreate(S:ResRef,I:*,I:*,I:*):
+	// create a stack and place it in the target's inventory (Sender if no
+	// object). Charges map to the CREItem usages; count defaults to 1.
+	const giveItem = ({ action, owner, world }) => {
+		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
+		const inv = target?.inv ?? target?.inventory;
+		if (!inv || !action.str0) return "done";
+		addItem(
+			inv,
+			makeStack({
+				resref: action.str0,
+				count: 1,
+				usages: [action.int0 || 1, action.int1 || 0, action.int2 || 0],
+			}),
+		);
+		return "done";
+	};
+	registerAction(registry, "CreateItem", giveItem);
+	registerAction(registry, "GiveItemCreate", giveItem);
 
 	// Actions.cpp:6705–6716. MC_NO_TALK gates the opening verbal cue.
 	registerAction(registry, "DialogInterrupt", ({ action, owner }) => {
