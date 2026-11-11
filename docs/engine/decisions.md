@@ -3918,3 +3918,13 @@ shrouded (~47% black), visible clear; the area-map window blits the same
 overlay and hides non-party markers outside sight. Fixed a NaN raycast
 (exploreSight passed {cx,cy} where fromCells reads {x,y}) that hung the tick.
 Fog stays opt-in via the Developer panel; e2e pins cull + explore + restore.
+
+## 2026-11-11 — round 125: STO (store) codec
+
+Port the STO v1/v1.1 reader (iesdp sto_v1.txt, GemRB STOImporter::GetStore
+read order): header (type/flags/markups/depreciation/steal/capacity/lore/ID
+price/room prices), items-for-sale (28 B: resref, expiration, charges, flags,
+stock, infinite), drinks (20 B), cures (12 B) and the purchased item-category
+dword array. Exported as parseSto + STORE_TYPE/STORE_FLAGS with synthetic
+fixture tests (sections, empty, signature gating). Groundwork for the
+merchant/inn/temple UI; shop interaction and the WMP world map remain pending.

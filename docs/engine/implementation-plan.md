@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 125 ports the STO store codec (header/sale/drinks/cures/purchased)
+with fixture tests — groundwork for the merchant UI.
+[Savegame/store audit](./specs/feature-audit.md).
+
 Round 124 renders GemRB terrain fog (unexplored opaque / shrouded /
 clear) on the world canvas and area map from a throttled party-LOS
 exploration, completing the opt-in fog-of-war feature.
