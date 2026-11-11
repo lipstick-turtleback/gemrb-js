@@ -1730,20 +1730,30 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			const { pc, map } = window.__grbSim;
 			const near = map.actors
 				.filter((a) => a !== pc && !a.dead)
-				.sort(
-					(a, b) =>
-						Math.hypot(a.x - pc.x, a.y - pc.y) - Math.hypot(b.x - pc.x, b.y - pc.y),
-				)[0];
+				.sort((a, b) => Math.hypot(a.x - pc.x, a.y - pc.y) - Math.hypot(b.x - pc.x, b.y - pc.y))[0];
 			return near.globalId;
 		});
 		await page.evaluate((id) => window.__grbMap.shoot(id), id);
-		await expect
-			.poll(() => page.evaluate(() => window.__grbMap.projectiles()))
-			.toBeGreaterThan(0);
+		await expect.poll(() => page.evaluate(() => window.__grbMap.projectiles())).toBeGreaterThan(0);
 		// it flies and is drained on impact (Map::UpdateProjectiles)
 		await expect
 			.poll(() => page.evaluate(() => window.__grbMap.projectiles()), { timeout: 15_000 })
 			.toBe(0);
+	});
+
+	// Economy cheats: add gold and give a potion for scenario testing.
+	test("gold and potion cheats grant resources", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		const g0 = await page.evaluate(() => window.__grbSim.pc.inv.gold);
+		await page.locator("#cheat-gold").click();
+		expect(await page.evaluate(() => window.__grbSim.pc.inv.gold)).toBe(g0 + 1000);
+		await page.locator("#cheat-potion").click();
+		expect(
+			await page.evaluate(() => window.__grbSim.pc.inv.items.some((i) => i.resref === "POTN08")),
+		).toBe(true);
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.

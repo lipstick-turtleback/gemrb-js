@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 140 adds economy cheats (+1000 gold, give potion) to the dev panel for
+scenario testing.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 139 renders live sim projectiles on the canvas (oriented bolt + trail)
 with a spawn hook; e2e verifies travel + impact drain.
 [Rendering order](./specs/rendering-order.md).

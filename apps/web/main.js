@@ -826,6 +826,19 @@ el("cheat-unlock")?.addEventListener("click", () => {
 	gameLog("status", "All doors unlocked.");
 	draw();
 });
+el("cheat-gold")?.addEventListener("click", () => {
+	if (!sim?.pc?.inv) return;
+	sim.pc.inv.gold += 1000;
+	gameLog("status", "+1000 gold.");
+	void pushTrade();
+	pushChar();
+});
+el("cheat-potion")?.addEventListener("click", () => {
+	if (!sim?.pc?.inv) return;
+	addItem(sim.pc.inv, makeStack({ resref: "POTN08", count: 1 }));
+	gameLog("status", "Given a healing potion.");
+	void pushTrade();
+});
 
 // Item hover tooltip: name + weight/value + a description line (the full
 // detail stays on right-click / Shift+F10).

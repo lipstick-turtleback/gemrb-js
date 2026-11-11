@@ -4077,3 +4077,10 @@ GemRB renders PRO/BAM projectile art; this is the interim vector bolt until
 that art lands. A __grbMap.shoot/projectiles hook spawns/inspects projectiles
 for tests; e2e asserts a spawned projectile travels and is drained on impact
 (Map::UpdateProjectiles).
+
+## 2026-11-12 — round 140: economy cheats for scenario testing
+
+Extend the dev Cheats fieldset with +1000 gold and give-potion (POTN08) so
+testers can stage economy/inventory scenarios without playing through loot.
+Both mutate the sim inventory (source of truth) and refresh the backpack /
+character projections. e2e asserts gold delta and potion presence.
