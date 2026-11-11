@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useRef, useState } from "preact/hooks";
-import { mapUi, spells } from "./store.js";
+import { getMerchantActions, mapUi, merchant, spells } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
 
 function useStore(store) {
@@ -154,6 +154,73 @@ export function MapWindow() {
 			}
 		>
 			<canvas ref={canvasRef} width={460} height={330} class="grb-map-canvas" />
+		</WindowPanel>
+	);
+}
+
+/** Merchant window (store): buy from stock (left), sell from backpack (right).
+ * Prices/stock are engine-authoritative; the host only dispatches buy/sell. */
+export function MerchantWindow() {
+	const st = useStore(merchant);
+	const actions = getMerchantActions();
+	return (
+		<WindowPanel
+			id="store"
+			title={st.name ? `Store — ${st.name}` : "Store"}
+			class="grb-store"
+			open={st.open}
+			defaultGeom={{ x: 240, y: 70, w: 640, h: 420 }}
+			onClose={() => actions?.close()}
+			headerExtra={
+				<span class="grb-gold-head" title="party gold">
+					💰 {st.gold}
+				</span>
+			}
+		>
+			<div class="grb-store-cols">
+				<div class="grb-store-pane">
+					<h3>for sale</h3>
+					<div class="grb-store-list">
+						{st.sale.map((it) => (
+							<div key={it.index} class="grb-store-row">
+								{it.url ? <img src={it.url} alt="" draggable="false" /> : null}
+								<span class="grb-store-name" title={it.name}>
+									{it.name}
+								</span>
+								<span class="grb-store-stock">{it.infinite ? "∞" : it.stock}</span>
+								<span class="grb-store-price">{it.price} gp</span>
+								<button
+									type="button"
+									disabled={!it.infinite && it.stock <= 0}
+									onClick={() => actions?.buy(it.index)}
+								>
+									buy
+								</button>
+							</div>
+						))}
+						{st.sale.length === 0 ? <p class="dim">nothing for sale.</p> : null}
+					</div>
+				</div>
+				<div class="grb-store-pane">
+					<h3>your items (sell)</h3>
+					<div class="grb-store-list">
+						{st.sell.map((it) => (
+							<div key={it.invIndex} class="grb-store-row">
+								{it.url ? <img src={it.url} alt="" draggable="false" /> : null}
+								<span class="grb-store-name" title={it.name}>
+									{it.name}
+									{it.count > 1 ? ` ×${it.count}` : ""}
+								</span>
+								<span class="grb-store-price">{it.price} gp</span>
+								<button type="button" onClick={() => actions?.sell(it.invIndex)}>
+									sell
+								</button>
+							</div>
+						))}
+						{st.sell.length === 0 ? <p class="dim">nothing to sell.</p> : null}
+					</div>
+				</div>
+			</div>
 		</WindowPanel>
 	);
 }

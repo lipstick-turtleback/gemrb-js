@@ -351,6 +351,13 @@ export {
 	StatTable,
 } from "./stats.js";
 export {
+	buyFromStore,
+	buyPrice,
+	createSession,
+	sellPrice,
+	sellToStore,
+} from "./store.js";
+export {
 	canDetectTrap,
 	deriveSlotLayout,
 	detectTrap,

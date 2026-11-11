@@ -3928,3 +3928,14 @@ stock, infinite), drinks (20 B), cures (12 B) and the purchased item-category
 dword array. Exported as parseSto + STORE_TYPE/STORE_FLAGS with synthetic
 fixture tests (sections, empty, signature gating). Groundwork for the
 merchant/inn/temple UI; shop interaction and the WMP world map remain pending.
+
+## 2026-11-11 — round 126: merchant UI + store economy on the STO codec
+
+Sim store.js ports the GUISTORE.py GetRealPrice law (:1746–1795): player pays
+SellMarkup, store pays BuyMarkup minus depreciation (floor 20%, no-depreciate
+gem/ring/amulet), stack/charge scaling and the 1gp floor; buy/sell transfer
+gold + items through the party inventory with stock and sold-count tracking.
+Host gains a two-pane merchant window (for sale / your items) with live
+prices, stock, gold readout and buy/sell dispatch, opened from the Developer
+panel against the demo's ribald3.sto. Charisma/reputation bartering is a
+documented deviation (not yet ported). e2e pins buy+sell gold movement.

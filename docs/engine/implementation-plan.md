@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 126 adds the merchant window + store economy (buy/sell/identify
+prices per GUISTORE.py) on the STO codec, opened vs the demo ribald3.sto.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 125 ports the STO store codec (header/sale/drinks/cures/purchased)
 with fixture tests — groundwork for the merchant UI.
 [Savegame/store audit](./specs/feature-audit.md).

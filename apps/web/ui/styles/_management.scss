@@ -157,3 +157,71 @@
 	font-size: 12px;
 	margin: 0 0 4px;
 }
+
+/* Merchant window (store): two panes, buy / sell. */
+.grb-store-cols {
+	display: flex;
+	gap: 10px;
+	flex: 1;
+	min-height: 0;
+}
+.grb-store-pane {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+.grb-store-pane h3 {
+	margin: 0 0 4px;
+	color: var(--accent);
+	font-size: 12px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+}
+.grb-store-list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+.grb-store-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 4px;
+	border-radius: 5px;
+	background: var(--glass-fill);
+}
+.grb-store-row img {
+	width: 24px;
+	height: 24px;
+	image-rendering: pixelated;
+	flex: none;
+}
+.grb-store-name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+}
+.grb-store-stock {
+	color: var(--dim);
+	font-size: 11px;
+	min-width: 18px;
+	text-align: right;
+}
+.grb-store-price {
+	color: var(--accent);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	min-width: 48px;
+	text-align: right;
+}
+.grb-store-row button {
+	font-size: 11px;
+	padding: 1px 8px;
+}

@@ -1367,6 +1367,30 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(visible).toBe(off);
 	});
 
+	// Merchant (STO): buy/sell move gold + items through the sim store economy.
+	test("merchant window buys and sells with engine-authoritative gold", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.pc.inv.gold = 100000;
+		});
+		await page.locator("#open-store").click();
+		await expect(page.locator("#store")).toBeVisible();
+		await expect(page.locator("#store .grb-store-row").first()).toBeVisible({ timeout: 15_000 });
+		const goldBefore = await page.evaluate(() => window.__grbSim.pc.inv.gold);
+		await page.locator("#store .grb-store-pane").first().locator("button").first().click();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.pc.inv.gold))
+			.toBeLessThan(goldBefore);
+		const goldAfterBuy = await page.evaluate(() => window.__grbSim.pc.inv.gold);
+		await page.locator("#store .grb-store-pane").nth(1).locator("button").first().click();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.pc.inv.gold))
+			.toBeGreaterThan(goldAfterBuy);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

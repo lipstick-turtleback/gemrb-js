@@ -196,6 +196,19 @@ export const spells = makeStore({ open: false, known: [], memorized: [], castabl
 /** Map (P7, spec §16): {open}. The window draws the area raster + markers. */
 export const mapUi = makeStore({ open: false });
 
+/** Merchant window (store): {open, name, gold, sale:[{index,resref,name,url,
+ * price,stock,infinite}], sell:[{invIndex,resref,name,url,price,count}]}. */
+export const merchant = makeStore({ open: false, name: "", gold: 0, sale: [], sell: [] });
+
+let merchantActions = null;
+/** @param {{ buy:(i:number)=>void, sell:(i:number)=>void, close:()=>void }} h */
+export function bindMerchantHandlers(h) {
+	merchantActions = h;
+}
+export function getMerchantActions() {
+	return merchantActions;
+}
+
 /** UI preferences (P8, spec §20): persisted to localStorage `grb-prefs`. */
 export const prefs = makeStore({
 	open: false,

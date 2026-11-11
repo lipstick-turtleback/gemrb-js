@@ -1,0 +1,93 @@
+// Store (merchant) model — the buy/sell/identify economy on top of the STO
+// codec. Price law ported from GemRB GUIScripts/GUISTORE.py GetRealPrice
+// (:1746–1795): the store's *sell* markup sets what the player pays, the
+// *buy* markup (minus depreciation, floor 20%) sets what the store pays;
+// stack/charge scaling and the 1 gp floor are kept. Charisma/reputation
+// bartering modifiers are a documented deviation (not yet ported).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { addItem, makeStack, removeItem, stackCount } from "./inventory.js";
+
+/** Item categories that do not depreciate when sold (GUISTORE.py:1776). */
+const NO_DEPRECIATE = new Set(["GEM", "RING", "AMULET"]);
+
+/** A mutable store session: live stock + per-resref sold counts. */
+export function createSession(sto) {
+	return {
+		sto,
+		sale: sto.saleItems.map((it) => ({ ...it })),
+		soldCounts: new Map(),
+	};
+}
+
+/** Scale a base price by stack/charges (GUISTORE.py:1749–1753). */
+function scaledPrice(basePrice, { maxStack = 1, maxCharge = 0, usages = 1 } = {}) {
+	if (maxStack > 1) return basePrice * usages;
+	if (maxCharge > 0) return Math.floor((basePrice * usages) / maxCharge);
+	return basePrice;
+}
+
+/** What the player pays to buy (store sells): SellMarkup, 1 gp floor. */
+export function buyPrice(session, basePrice, item = {}) {
+	const price = scaledPrice(basePrice, item);
+	let eff = Math.floor((price * session.sto.sellMarkup) / 100);
+	if (eff === 0 && basePrice > 0) eff = 1;
+	return eff;
+}
+
+/** What the store pays when the player sells: BuyMarkup − depreciation, ≥20%. */
+export function sellPrice(session, resref, basePrice, item = {}) {
+	const price = scaledPrice(basePrice, item);
+	let mod = session.sto.buyMarkup;
+	if (!NO_DEPRECIATE.has(item.typeName)) {
+		const count = session.soldCounts.get(resref) ?? 0;
+		mod -= count * session.sto.depreciation;
+		mod = Math.max(mod, 20);
+	}
+	let eff = Math.floor((price * mod) / 100);
+	if (eff === 0 && basePrice > 0) eff = 1;
+	return eff;
+}
+
+/**
+ * Player buys sale[index]: needs gold + stock; transfers gold→store (dropped)
+ * and item→party inventory. Returns {ok, reason?, price?}.
+ */
+export function buyFromStore(game, session, index, itemMeta) {
+	const slot = session.sale[index];
+	if (!slot) return { ok: false, reason: "no such item" };
+	if (!slot.infinite && slot.stock <= 0) return { ok: false, reason: "out of stock" };
+	const pc = game.pc;
+	const price = buyPrice(session, itemMeta.price, itemMeta);
+	if ((pc.inv?.gold ?? 0) < price) return { ok: false, reason: "not enough gold" };
+	pc.inv.gold -= price;
+	if (!slot.infinite) slot.stock -= 1;
+	// STO charges [0,0,0] on a non-stackable item must not zero the stack;
+	// only pass charges when the item actually has them (makeStack defaults
+	// to [count,0,0]).
+	addItem(
+		pc.inv,
+		makeStack({
+			resref: slot.resref,
+			count: 1,
+			usages: slot.charges?.[0] ? slot.charges : undefined,
+		}),
+	);
+	return { ok: true, price };
+}
+
+/**
+ * Player sells backpack[invIndex]: removes the stack, pays the store price,
+ * and records the sale for depreciation. Returns {ok, reason?, price?}.
+ */
+export function sellToStore(game, session, invIndex, itemMeta) {
+	const pc = game.pc;
+	const entry = pc.inv?.items?.[invIndex];
+	if (!entry) return { ok: false, reason: "no such item" };
+	const count = stackCount(entry);
+	const price = sellPrice(session, entry.resref, itemMeta.price, itemMeta) * count;
+	removeItem(pc.inv, entry.resref, count);
+	pc.inv.gold += price;
+	session.soldCounts.set(entry.resref, (session.soldCounts.get(entry.resref) ?? 0) + count);
+	return { ok: true, price };
+}

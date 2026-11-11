@@ -29,6 +29,7 @@ import {
 	parseItm,
 	parseLogLevel,
 	parseSpl,
+	parseSto,
 	parseTlk,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
@@ -48,10 +49,13 @@ import {
 	bootArea,
 	buildScriptRegistry,
 	buildSlotMatrix,
+	buyFromStore,
+	buyPrice,
 	CS_PARTY_AI,
 	canEquipType,
 	captureCampaignSave,
 	createRng,
+	createSession,
 	createTableLoader,
 	DS_NONAME,
 	deriveSlotTypes,
@@ -96,6 +100,8 @@ import {
 	STATE_HELPLESS,
 	STATE_SLEEP,
 	StatTable,
+	sellPrice,
+	sellToStore,
 	snapToWalkable,
 	stackCount,
 	TRAVEL_PARTY,
@@ -136,6 +142,7 @@ import {
 	bindDockHandlers,
 	bindEquipHandlers,
 	bindItemDescribe,
+	bindMerchantHandlers,
 	bindTradeHandlers,
 	bindUiActions,
 	char,
@@ -147,6 +154,7 @@ import {
 	journal,
 	logIcons,
 	mapUi,
+	merchant,
 	mirrorEngine,
 	party,
 	popups,
@@ -514,6 +522,105 @@ fogToggle?.addEventListener("change", () => {
 	sim.map.updateFog(sim.game);
 	draw();
 });
+
+// ---------------------------------------------------------------- merchant
+// Store session (STO) + buy/sell against the party inventory. Prices/stock are
+// engine-authoritative (sim/store.js); the host resolves icons/names and
+// dispatches. Opened from the Developer panel (demo: Ribald's ribald3.sto).
+let storeSession = null;
+async function refreshMerchant() {
+	if (!storeSession || !sim?.pc?.inv || !icons) return;
+	const sale = [];
+	for (let i = 0; i < storeSession.sale.length; i++) {
+		const slot = storeSession.sale[i];
+		const meta = await icons.itemMeta(slot.resref);
+		sale.push({
+			index: i,
+			resref: slot.resref,
+			name: meta.name,
+			url: await icons.iconUrl(meta.icon),
+			price: buyPrice(storeSession, meta.price, { maxStack: meta.stackAmount }),
+			stock: slot.stock,
+			infinite: slot.infinite,
+		});
+	}
+	const sell = [];
+	const items = sim.pc.inv.items;
+	for (let i = 0; i < items.length; i++) {
+		const entry = items[i];
+		if ((entry.location ?? -1) >= 0) continue; // pack only
+		const meta = await icons.itemMeta(entry.resref);
+		sell.push({
+			invIndex: i,
+			resref: entry.resref,
+			name: meta.name,
+			url: await icons.iconUrl(meta.icon),
+			count: stackCount(entry),
+			price:
+				sellPrice(storeSession, entry.resref, meta.price, {
+					maxStack: meta.stackAmount,
+					usages: entry.usages?.[0] ?? 1,
+				}) * stackCount(entry),
+		});
+	}
+	merchant.set({
+		...merchant.get(),
+		gold: sim.pc.inv.gold,
+		sale,
+		sell,
+	});
+}
+async function openStore(resref) {
+	if (!game?.scheduler) return;
+	try {
+		const bytes = await game.scheduler.getBytes(resref, TYPE_BY_EXT.sto);
+		const sto = parseSto({ name: resref, bytes });
+		storeSession = createSession(sto);
+		const name = (await tlkStr(sto.nameStrRef)) || resref;
+		merchant.set({ open: true, name, gold: sim?.pc?.inv?.gold ?? 0, sale: [], sell: [] });
+		await refreshMerchant();
+	} catch (err) {
+		status(`store ${resref}: ${err.message}`, true);
+	}
+}
+bindMerchantHandlers({
+	buy: (i) => {
+		if (!storeSession || !sim) return;
+		const slot = storeSession.sale[i];
+		void icons.itemMeta(slot.resref).then((meta) => {
+			const r = buyFromStore({ pc: sim.pc }, storeSession, i, {
+				price: meta.price,
+				maxStack: meta.stackAmount,
+			});
+			if (r.ok) gameLog("trade", `Bought ${meta.name} for ${r.price} gp.`);
+			else gameLog("status", `Cannot buy: ${r.reason}.`);
+			void refreshMerchant();
+			void pushTrade();
+			pushChar();
+		});
+	},
+	sell: (i) => {
+		if (!storeSession || !sim) return;
+		const entry = sim.pc.inv.items[i];
+		if (!entry) return;
+		void icons.itemMeta(entry.resref).then((meta) => {
+			const r = sellToStore({ pc: sim.pc }, storeSession, i, {
+				price: meta.price,
+				maxStack: meta.stackAmount,
+			});
+			if (r.ok) gameLog("trade", `Sold ${meta.name} for ${r.price} gp.`);
+			else gameLog("status", `Cannot sell: ${r.reason}.`);
+			void refreshMerchant();
+			void pushTrade();
+			pushChar();
+		});
+	},
+	close: () => {
+		storeSession = null;
+		merchant.set({ ...merchant.get(), open: false });
+	},
+});
+el("open-store")?.addEventListener("click", () => void openStore("ribald3"));
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();
 	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
