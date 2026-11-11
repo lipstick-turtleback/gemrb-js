@@ -70,6 +70,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const resume = page.getByRole("button", { name: "Resume autosave" });
 		await expect(resume).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator("#messages")).toContainText("Autosave created.");
+		const savedName = await page.evaluate(() => window.__grbSim.pc.name);
 
 		// A new page load clears the running world but keeps the stored slot.
 		await page.goto("/?game=/game&area=AR0601");
@@ -93,7 +94,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			};
 		});
 		expect(world).toEqual({
-			name: "Emrak",
+			name: savedName,
 			party: ["PC", "IMOEN"],
 			imoenDialog: "IMOENJ",
 			chapter: 1,
@@ -126,6 +127,20 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("plays the opening, golem quest and dungeon exit in one session", async ({ page }) => {
 		test.setTimeout(180_000);
 		page.setDefaultTimeout(8_000);
+		await page.addInitScript(() => {
+			const start = AudioBufferSourceNode.prototype.start;
+			AudioBufferSourceNode.prototype.start = function (...args) {
+				const result = start.apply(this, args);
+				if (
+					this.buffer?.sampleRate === 22050 &&
+					this.buffer.numberOfChannels === 2 &&
+					this.buffer.length === 77917
+				) {
+					window.__grbDimensionDoorSound = true;
+				}
+				return result;
+			};
+		});
 		const errors = [];
 		page.on("pageerror", (error) => errors.push(error.message));
 		await page.goto("/?game=/game&grbLog=verbose");
@@ -190,6 +205,15 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				}),
 			)
 			.toBe(4);
+		await expect
+			.poll(
+				() => page.evaluate(() => window.__grbSim?.spellHits.some((hit) => hit.frames.length > 0)),
+				{
+					timeout: 15_000,
+				},
+			)
+			.toBe(true);
+		await expect.poll(() => page.evaluate(() => window.__grbDimensionDoorSound)).toBe(true);
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.resRef.toUpperCase()), {
 				timeout: 30_000,
@@ -382,10 +406,46 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const hostile = await page.evaluate(() => window.__recruited.boss.pos);
 		await menuAction(hostile.x, hostile.y, /^attack/i);
 		const log = page.locator("#messages");
-		await expect(log).toContainText(/Ilyich hits Emrak for \d+ damage/);
-		await expect(log).toContainText(/Emrak hits Ilyich for \d+ damage/);
+		const hero = RegExp.escape(await page.evaluate(() => window.__grbSim.pc.name));
+		await expect(log).toContainText(new RegExp(`Ilyich hits ${hero} for \\d+ damage`));
+		await expect(log).toContainText(new RegExp(`${hero} hits Ilyich for \\d+ damage`));
 		await expect.poll(() => page.evaluate(() => window.__recruited.boss.dead)).toBe(true);
 
+		// Imoen's authored reaction now resolves the chief by script name.
+		await expect(dlg).toContainText("Those dwarves that attacked us");
+		for (let i = 0; i < 8 && (await dlg.isVisible()); i++) {
+			const readState = () => page.evaluate(() => window.__grbSim.game.activeDialog?.stateIndex);
+			const state = await readState();
+			await dlg.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
+			await expect.poll(readState).not.toBe(state);
+		}
+		await expect(dlg).toBeHidden();
+
+		// The chief's authored response also rallies the nearby duergar.
+		// Clear those closing in before walking back through the corridor.
+		for (let i = 0; i < 4; i++) {
+			const enemy = await page.evaluate(() => {
+				const { pc, map } = window.__grbSim;
+				const distance = (actor) => Math.hypot(pc.x - actor.x, pc.y - actor.y);
+				const actor = map.actors
+					.filter(
+						(a) => !a.dead && !a.deactivated && a.allegiance >= 200 && /^DUE/.test(a.creResRef),
+					)
+					.sort((a, b) => distance(a) - distance(b))[0];
+				if (!actor || distance(actor) >= 240) return null;
+				return actor && { id: actor.globalId, ...actor.pos };
+			});
+			if (!enemy) break;
+			await menuAction(enemy.x, enemy.y, /^attack/i);
+			await expect
+				.poll(() =>
+					page.evaluate(
+						(id) => window.__grbSim.map.actors.find((actor) => actor.globalId === id)?.dead,
+						enemy.id,
+					),
+				)
+				.toBe(true);
+		}
 		await walk(984, 1818);
 		// The mage follows the protagonist through the corridor. A second
 		// combat order clears him from the route to Rielev's room.
@@ -394,10 +454,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				(candidate) => candidate.creResRef === "DUEMAG01",
 			);
 			window.__recruited.mage = actor;
-			return actor.pos;
+			return actor.dead ? null : actor.pos;
 		});
-		await menuAction(mage.x, mage.y, /^attack duergar/i);
-		await expect.poll(() => page.evaluate(() => window.__recruited.mage.dead)).toBe(true);
+		if (mage) {
+			await menuAction(mage.x, mage.y, /^attack duergar/i);
+			await expect.poll(() => page.evaluate(() => window.__recruited.mage.dead)).toBe(true);
+		}
 		await openDoor("Door02", 1014, 1742);
 		await loot(1258, 1585, "MISC4A");
 		await select("imoen");
@@ -408,12 +470,15 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const golem = await page.evaluate(
 			() => window.__grbSim.map.actors.find((actor) => actor.creResRef === "IGOLEM01").pos,
 		);
+		const xpBeforeGolem = await page.evaluate(() => window.__grbSim.pc.xp);
 		await menuAction(golem.x, golem.y, /^talk to/i);
 		await dlg.getByRole("button", { name: /Have you been performing any services/i }).click();
 		await dlg.getByRole("button", { name: /Open the doors and perform your duties/i }).click();
 		await dlg.getByRole("button", { name: /here is the stone/i }).click();
 		await dlg.getByRole("button", { name: /exit dialogue/i }).click();
 		await expect.poll(() => hasItem("MISC4A")).toBe(false);
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.xp)).toBe(xpBeforeGolem + 1500);
+		await expect(page.locator("#messages")).toContainText(/The Party Has Gained Experience: 3000/i);
 		await walk(1016, 2010); // step north of the golem's route
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("DoorsOpen", "AR0602")), {
@@ -1841,8 +1906,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.getByRole("button", { name: /^attack/i })
 			.click();
 		const log = page.locator("#messages");
-		await expect(log).toContainText(/Ilyich hits Emrak for \d+ damage/);
-		await expect(log).toContainText(/Emrak hits Ilyich for \d+ damage/);
+		const hero = RegExp.escape(await page.evaluate(() => window.__grbSim.pc.name));
+		await expect(log).toContainText(new RegExp(`Ilyich hits ${hero} for \\d+ damage`));
+		await expect(log).toContainText(new RegExp(`${hero} hits Ilyich for \\d+ damage`));
 
 		// Shelf 2 holds the original MISC4C exit key. Take it through the
 		// container UI so the door uses the same inventory the player sees.

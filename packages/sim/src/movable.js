@@ -10,7 +10,7 @@ import { describeActor } from "./debug-label.js";
 import { dbg, dbgEnabled } from "./log.js";
 import { getOrient } from "./orientation.js";
 import { findPath, scaleDeltas } from "./pathfinder.js";
-import { STAT } from "./stats.js";
+import { isImmobile, STAT } from "./stats.js";
 
 /** doStep runs per actor per tick; dbg() gates the label work behind DEBUG. */
 function mvdbg(fmt, ...args) {
@@ -494,6 +494,6 @@ export function doStepForActor(actor, ticks) {
 	const mv = actor.movable;
 	if (!mv || mv.lastTickStep === ticks) return;
 	mv.lastTickStep = ticks;
-	if (actor.immobile || ((actor.state ?? 0) & STATE_CANTMOVE) !== 0) return; // STATE_CANTMOVE (ie_stats.h:137)
+	if (actor.immobile || isImmobile(actor) || ((actor.state ?? 0) & STATE_CANTMOVE) !== 0) return;
 	mv.doStep(ticks);
 }

@@ -3670,3 +3670,67 @@ transaction. A portable ZIP wraps those two files and a versioned
 installation manifest. Import stages a new world before swapping it
 into the browser and preserves the existing autosave slot. WMP,
 exploration, projectiles and stores remain outside the current save.
+
+## 2026-11-11 — round 107: opening actor identity, treasure and spell cues
+
+Use the CRE script name unless the ARE explicitly sets
+`AF_NAME_OVERRIDE` (`AREImporter.cpp:1130–1136`). This supersedes the
+earlier diagnoses of an absent Malaaq and a misspelled clan-chief
+selector. Preserve deferred MoveBetweenAreas arrivals and their saved
+GAM placements. GemRB mounts the destination synchronously
+(`GSUtils.cpp:1382–1418`). The browser defers the attachment until area
+load. A missing Deactivate target follows the pending ambient branch
+without changing the sender (`Actions.cpp:2790–2815`).
+
+Use `RNDMAG02` for AR0602's SKELDED inventory when its requested
+`RNDMAG03` row and item are both absent. This deviates from
+`Interface.cpp:3427` only for that placement and keeps the rest of the
+missing-resource diagnostics intact.
+
+Dispatch VisualSpellHit and PlaySound through host events
+(`FXOpcodes.cpp:4609–4641/5298–5315`, `GameData.cpp:620–639`).
+The browser draws one-shot VVC/BAM frames
+(`ScriptedAnimation.cpp:192–270/629`) and plays RIFF audio.
+The demo's WAVC resources still need an ACM decoder
+(`ACMReader.cpp:11–31`).
+
+## 2026-11-11 — round 108: native WAVC spell cues
+
+Decode the Interplay ACM stream in JavaScript using the native header,
+band codes, and inverse subband passes
+(`ACMReader.cpp:11–92`, `unpacker.cpp:62–429`, `decoder.cpp:23–175`).
+Preserve the signed 16-bit first-pass history and the column-zero bias.
+GemRB supplies zeros past EOF. Allow one final padding byte and report
+streams requiring further reads. The original `EFF_M09` and `EFF_M08`
+decode to the same complete PCM as the GemRB unpacker and decoder.
+
+Keep playback in the browser host. Unlock one Web Audio context on
+interaction, cache decoded sound per session, and stop playback when
+the session closes. The host currently treats spatial and screen cues
+as stereo playback without listener attenuation.
+
+## 2026-11-11 — round 109: Waste Golem XP and dialogue greetings
+
+Apply the authored XP reward to each living actor's base XP and save it
+with the party CREs (`Actions.cpp:2988–2992`, `Game.cpp:1228–1270`,
+`Actor.cpp:8172–8207`). The demo has `XPCAP` but lacks `CLASTEXT`.
+Resolve class names through its `CLASS.IDS` when `CLASTEXT` is absent.
+Inactive dual-class handling and level-up remain pending.
+
+Persist the `MC_NO_TALK` flag and use it to gate the opening greeting
+(`Actions.cpp:6705–6716`, `Actor.cpp:4093–4113`, `GSUtils.cpp:1318–1340`).
+The BG2 CRE importer already supplies the greeting slots
+(`CREImporter.cpp:1338–1340`). Play the TLK cue without holding the
+conversation open for resource I/O. Automatic banter and PC soundsets
+retain their existing coverage.
+
+## 2026-11-11 — round 110: Radiant Mephit casting pause
+
+Apply opcode 165 through the existing stat refresh and duration machinery
+(`FXOpcodes.cpp:5155–5166`, `EffectQueue.cpp:1212–1216/1272–1277`).
+Share the immobility check across movement and combat
+(`Actor.cpp:6662–6687`, `Map.cpp:678–687`, `GSUtils.cpp:1519–1522`).
+Keep queued actions running while caster hold gates fresh script
+evaluation (`Scriptable.cpp:180–184/306–307`). Movement keeps its
+destination. The web host shows the idle animation during the hold
+when a route is pending.

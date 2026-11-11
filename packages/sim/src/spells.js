@@ -1131,7 +1131,46 @@ function fxDisintegrate(fx, _caster, target) {
 	return FX_RESULT.REMOVE;
 }
 
+function fxVisualSpellHit(fx, _caster, target, world) {
+	// FXOpcodes.cpp:4609–4641, GameData.cpp:620–639. SH table indices
+	// are row positions. The effect plays once at the point or actor.
+	const pos = fx.parameter1 ? target?.pos : fx.position;
+	const resref = world.tableLoader?.peek("shtable")?.getRowByIndex(fx.parameter2)?.[0];
+	if (target?.map && pos && resref && resref !== "*") {
+		world.onSpellHit?.({
+			map: target.map,
+			pos: { ...pos },
+			resref,
+			zOffset: 45,
+			palette: fx.parameter2 < 32 ? fx.parameter2 >>> 2 : 0,
+		});
+	}
+	return FX_RESULT.REMOVE;
+}
+
+function fxPlaySound(fx, _caster, target, world) {
+	// FXOpcodes.cpp:5298–5315. A dead target suppresses the cue.
+	if (!target?.dead && !(target?.stats?.getStat(STAT.STATE_ID) & STATE.DEAD) && fx.resource) {
+		world.onPlaySound?.({
+			resref: fx.resource,
+			speech: false,
+			pos: target?.pos && { ...target.pos },
+		});
+	}
+	return FX_RESULT.REMOVE;
+}
+
+/** PauseTarget, FXOpcodes.cpp:5155–5166. Zero amount means a one-point hold. */
+function fxPauseTarget(fx, _caster, target) {
+	if (!fx.parameter1) fx.parameter1 = 1;
+	target.stats?.newStat(STAT.CASTERHOLD, fx.parameter1, fx.parameter2);
+	return FX_RESULT.PERMANENT;
+}
+
 const OPCODE_HANDLERS = {
+	141: fxVisualSpellHit,
+	165: fxPauseTarget,
+	174: fxPlaySound,
 	[OPCODE_DIMENSION_DOOR]: fxDimensionDoor,
 	[OPCODE_DISINTEGRATE]: fxDisintegrate,
 	[OPCODE_DAMAGE]: applyDamageEffect,
@@ -1524,7 +1563,7 @@ export function applySpellEffects(caster, spell, headerIndex, level, target, wor
  */
 function applyEffect(caster, spell, raw, level, target, randomValue, world, position) {
 	const fx = { ...raw };
-	if (fx.opcode === OPCODE_DIMENSION_DOOR) {
+	if (fx.opcode === OPCODE_DIMENSION_DOOR || fx.opcode === 141) {
 		// Spell.cpp:265–277 carries the cast destination into the effect.
 		const point = position ?? target?.pos;
 		if (point) fx.position = { ...point };

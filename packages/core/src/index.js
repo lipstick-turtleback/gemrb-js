@@ -17,6 +17,7 @@ export { decodeBase64, encodeBase64 } from "./binary/base64.js";
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
 export { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
+export { decodeAcm } from "./formats/acm.js";
 export {
 	AF_CRE_NOT_LOADED,
 	AREA_TYPE,
@@ -115,7 +116,7 @@ export {
 } from "./formats/spl.js";
 export { parse2da, queryRow } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
-export { parseTlk } from "./formats/tlk.js";
+export { parseTlk, TLK_FLAG_SOUND } from "./formats/tlk.js";
 export {
 	parseWed,
 	readDoor,

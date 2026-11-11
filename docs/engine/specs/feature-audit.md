@@ -144,11 +144,27 @@ reported opening log. Fades, scripted viewport changes, VEF/VVC
 effects and sound playback still require web presentation wiring.
 [Opening script action census](bcs-interpreter.md)
 
-Round 103 resolves the reported Rielev and Shelf 1 lookups using the
-original script names and container action queue. The real-data opening
-checks the teleport and the disintegration target. `RNDMAG03` is a
-missing demo treasure entry, and `DuegarClanChief` is an authored
-misspelling. [Opening effects](effects.md#opening-effects-on-the-bg2-demo-disc)
+Round 103 resolves the Rielev and Shelf 1 lookups. The original
+import action can place items into Shelf 1. The real-data opening
+checks the teleport and the disintegration target.
+[Opening effects](effects.md#opening-effects-on-the-bg2-demo-disc)
+
+Round 107 uses the CRE script names for Malaaq and the clan chief.
+Malaaq crosses to AR0601 when that area opens. The skeleton with the
+missing RNDMAGIC row rolls against the demo's high magic row. Dimension
+Door plays its original visual animation. PlaySound dispatches the
+original cue. Round 108 decodes WAVC and plays the opening's original
+sound through Web Audio.
+[Opening script action census](bcs-interpreter.md) · [Spell effects](effects.md)
+
+Round 109 applies the Waste Golem's quest reward to the living party,
+shows the total in the Game Log, and retains each actor's XP after
+loading the save. `DialogInterrupt` controls the greeting before
+dialogue begins. [Waste Golem passage](bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602)
+
+Round 110 applies the caster hold in the Radiant Mephit's `SPIN937`
+on the route to the keyed exit. It suspends new script evaluation
+and movement for the authored duration. [Casting pause](effects.md#radiant-mephit-casting-pause)
 
 Round 104 binds the opening's `SaveGame(0)` action and verifies that it
 requests Auto-Save once after Imoen joins. The SAV archive codec is

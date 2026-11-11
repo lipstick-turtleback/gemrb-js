@@ -18,6 +18,7 @@ import {
 	parseAre,
 	parseAreEntities,
 	parseCre,
+	parseIds,
 	parseItm,
 	TYPE_BY_EXT,
 } from "@grb/core";
@@ -95,6 +96,10 @@ export async function bootArea({
 	// backs the banter redirect (FindBanter, DialogHandler.cpp:183).
 	game.dlgLoader ??= createDlgLoader(scheduler, TYPE_BY_EXT);
 	game.tableLoader ??= createTableLoader(scheduler, TYPE_BY_EXT);
+	// The demo lacks GemRB's CLASTEXT. CLASS.IDS still maps XP-cap row names.
+	game.classIdsLoading ??= scheduler.getText("CLASS", TYPE_BY_EXT.ids).then((text) => {
+		if (text) game.classIds = parseIds(text);
+	});
 	ensureDmgInfo(game); // GemRB reads the DamageInfoMap at interface init (Interface.cpp:937–952)
 	await Promise.all([
 		ensureStrMods(game),
@@ -103,6 +108,14 @@ export async function bootArea({
 		// BCS ticks so the disk-backed table is ready at the action boundary.
 		game.tableLoader.load("pdialog"),
 		game.tableLoader.load("slottype"),
+		game.tableLoader.load("shtable"),
+		// Actor.cpp:1973–2004, Interface.cpp:543/4032. Scripted XP is synchronous.
+		game.tableLoader.load("clastext"),
+		game.tableLoader.load("xpcap"),
+		game.tableLoader.load("wisxpbon"),
+		game.tableLoader.load("defsound"),
+		game.tableLoader.load("strings"),
+		game.classIdsLoading,
 	]);
 	const inventorySlots = classicInventorySlots(game.tableLoader.peek("slottype"));
 	// A restored ARE comes from the save cache before the original resource
@@ -183,8 +196,7 @@ export async function bootArea({
 		tableLoader: game.tableLoader,
 		rng: game.rng,
 		hasItem: makeItemProbe(scheduler),
-		// Interface.cpp:3427 logs the bad-table-entry miss at ERROR —
-		// demo-disc RNDMAGIC rows name RNDMAG03, which the disc truncates.
+		// Interface.cpp:3427 logs the bad-table-entry miss at ERROR.
 		log: (msg) => emit(msg, LOG_LEVEL.ERROR),
 	});
 	await rt.load();
@@ -281,8 +293,24 @@ export async function bootArea({
 				if (index === 0xffff) continue; // CREImporter.cpp:1120 empty slot
 				const item = cre.items[index];
 				if (!isRealResRef(item?.resRef)) continue;
+				let resref = item.resRef;
+				// SKELDED.CRE references a third RNDMAGIC row, missing from
+				// the demo's two-row table. Use the highest available magic
+				// row for this placement only when the authored entry is absent.
+				// Deviation from Interface.cpp:3427, which drops the item.
+				if (
+					!restoring &&
+					name === "AR0602" &&
+					creResRef?.toUpperCase() === "SKELDED" &&
+					resref.toUpperCase() === "RNDMAG03" &&
+					!rt.rtRows?.has("RNDMAG03") &&
+					rt.rtRows?.has("RNDMAG02") &&
+					!(await rt.hasItem("RNDMAG03"))
+				) {
+					resref = "RNDMAG02";
+				}
 				const raw = makeStack({
-					resref: item.resRef,
+					resref,
 					expired: item.expiredDays,
 					usages: [item.charge1, item.charge2, item.charge3],
 					flags: item.flags,
@@ -607,7 +635,12 @@ export async function bootArea({
 		const actor = await prepareActor({
 			cre,
 			creResRef: String(entry.creResRef ?? "").trim(),
-			scriptName: persistent ? cre.scriptName : entry.name || entry.creResRef,
+			// AREImporter.cpp:1130–1136: the stub label replaces the CRE
+			// script name only when AF_NAME_OVERRIDE is set.
+			scriptName:
+				!persistent && entry.flags & 8
+					? entry.name
+					: cre?.scriptName || entry.name || entry.creResRef,
 			scripts: entry.scripts,
 			pos: entry.pos,
 			orientation: persistent ? clampOrientation(entry.orientation) : entry.orientation,

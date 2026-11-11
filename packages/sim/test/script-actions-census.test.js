@@ -14,29 +14,34 @@
 // (Actions.cpp:1970). The numeric bindings below use the real demo
 // ACTION.ids values (26/40/49/85/108/176/177/200/202/203/223/225/272/273/
 // 276/277/286/287/290/310) — the GRB_TEST_DATA block at the tail proves
-// them against the chitin table and re-runs the full AR0602 boot asserting
-// zero "no handler" warnings, the four GemRB-parity ERROR lines for the
-// area script's overrides of absent demo objects (the PlayerN overrides are
-// suppressed by the party-size law, GameScript.cpp:2262–2266), and the
-// documented replacement lines (missing trigger warning; the RNDMAG03
-// bad-table-entry wording proven directly against the disc randitem table).
+// them against the chitin table and re-runs the full AR0602 boot with its
+// real script targets, treasure repair and spell presentation cues.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { LOG_LEVEL, mainLogger } from "@grb/core";
-import { ANI, CS_HIDEGUI, TRAP_RESET, TRAVEL_DEACTIVATED } from "../src/constants.js";
+import { LOG_LEVEL, mainLogger, parse2da } from "@grb/core";
+import {
+	ANI,
+	CS_HIDEGUI,
+	IF_REALLYDIED,
+	TRAP_RESET,
+	TRAVEL_DEACTIVATED,
+} from "../src/constants.js";
 import {
 	bindTriggerIds,
 	buildScriptRegistry,
 	DS_CONSOLE,
 	DS_NONAME,
+	Game,
 	HC,
 	makeItemProbe,
 	RandomTreasure,
 	registerTrigger,
 	Scriptable,
+	STAT,
+	StatTable,
 	TYPE,
 } from "../src/index.js";
 
@@ -52,6 +57,7 @@ const ACT_IDS = [
 	"85 RandomWalk(I:Radius*)",
 	"108 EscapeArea(S:Area*,P:Destination*,I:Wait*)",
 	"114 ForceSpellPoint(P:Target,I:Spell*Spell)",
+	"164 AddExperienceParty(I:XP*)",
 	"176 EscapeAreaDestroy(I:Wait*)",
 	"177 TriggerActivation(O:Object*,I:State*Boolean)",
 	"183 MultiPlayerSync()",
@@ -132,6 +138,29 @@ const fakeWorld = (opts = {}) => ({
 	onDisplayString: (m) => opts.msgs.push(m),
 	onPlaySound: (s) => opts.sounds.push(s),
 	...opts,
+});
+
+test("AddExperienceParty divides signed XP among living members and honors the class cap", () => {
+	const game = new Game();
+	const actor = new Scriptable();
+	actor.classId = 4;
+	actor.stats = new StatTable();
+	const dead = new Scriptable();
+	dead.internalFlags |= IF_REALLYDIED;
+	game.party = [actor, dead];
+	const tables = {
+		clastext: parse2da("2DA V1.0\n0\nCLASSID\nTHIEF 4"),
+		xpcap: parse2da("2DA V1.0\n0\nVALUE\nTHIEF 10"),
+	};
+	game.tableLoader = { peek: (name) => tables[name] };
+	const award = (int0) => run(164, { int0 }, actor, game);
+	award(-20);
+	assert.equal(actor.stats.getBase(STAT.XP), -20 >>> 0);
+	award(25);
+	assert.equal(actor.stats.getBase(STAT.XP), 5);
+	award(25);
+	assert.equal(actor.stats.getBase(STAT.XP), 10);
+	assert.equal(dead.xp, undefined);
 });
 
 /* ---------------------------------------------------------------------------
@@ -291,7 +320,7 @@ test("PlayDead holds int0 raw ticks per action re-execution, then GET_UP and rel
  * GSUtils.cpp:1382–1418
  * ------------------------------------------------------------------------- */
 
-test("MoveBetweenAreas moves the actor on a loaded destination, retires them otherwise", () => {
+test("MoveBetweenAreas moves to a loaded destination or stages the transfer", () => {
 	const dest = { id: "AR0700", moves: [] };
 	const src = {
 		id: "AR0602",
@@ -301,19 +330,19 @@ test("MoveBetweenAreas moves the actor on a loaded destination, retires them oth
 		},
 	};
 	const pc = actor({ map: src, movable: fakeMovable(), stance: ANI.DIE });
-	const world = fakeWorld({ maps: [src, dest], msgs: [] });
+	const pending = [];
+	const world = fakeWorld({
+		maps: [src, dest],
+		msgs: [],
+		deferAreaTransfer: (...args) => pending.push(args),
+	});
 	assert.equal(run(225, { str0: "ar0700", x: 100, y: 200, int0: 5 }, pc, world), "done");
 	assert.deepEqual(src.moves, [{ actor: pc, dest, opts: { pos: { x: 100, y: 200 }, face: 5 } }]);
 	// GSUtils.cpp:1411 SetStance(IE_ANI_READY) on the loaded limb.
 	assert.equal(pc.stance, ANI.READY);
-	// Unloaded destination: the deviation limb retires the actor from the
-	// live map (stamp cleared) and retargets areaName.
 	const lost = actor({ map: src, areaId: "AR0602", movable: fakeMovable() });
 	assert.equal(run(225, { str0: "NOWHERE", x: 1, y: 2 }, lost, world), "done");
-	assert.equal(lost.destroyed, true);
-	assert.equal(lost.areaName, "NOWHERE");
-	assert.deepEqual(lost.movable.stops, ["area travel"]);
-	assert.equal(lost.movable.unstamped, 1);
+	assert.deepEqual(pending, [[lost, "NOWHERE", { x: 1, y: 2 }, -1]]);
 	// MoveBetweenAreasEffect (the disc's id-225 twin) travels identically;
 	// the str1 visual is the op-215-class presentation skip.
 	const twin = actor({ map: src });
@@ -791,8 +820,17 @@ test("the AR0602 scripted boot emits no missing-handler warnings for the ported 
 	const { createGameSources, parseGamNpcRoster, parseSearchmap, TYPE_BY_EXT } = await import(
 		"@grb/core"
 	);
-	const { Game, Scriptable, Movable, Searchmap, EA, bootArea, buildScriptRegistry, makeInventory } =
-		await import("@grb/sim");
+	const {
+		AreaMap,
+		Game,
+		Scriptable,
+		Movable,
+		Searchmap,
+		EA,
+		bootArea,
+		buildScriptRegistry,
+		makeInventory,
+	} = await import("@grb/sim");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
 		{ gamePath: GAME_PATH },
@@ -818,6 +856,16 @@ test("the AR0602 scripted boot emits no missing-handler warnings for the ported 
 		}),
 	);
 	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0602", searchmap });
+	const malaaq = game.findActorByScriptName("MALAAQ");
+	assert.equal(malaaq.creResRef, "IDJINNI");
+	assert.equal(game.findActorByScriptName("DUEGARCLANCHIEF").creResRef, "DUECLA01");
+	const skeleton = map.actors.find((a) => a.creResRef === "SKELDED");
+	assert.ok(skeleton.inv.items.length);
+	assert.ok(skeleton.inv.items.every((item) => item.resref !== "RNDMAG03"));
+	const hits = [];
+	const sounds = [];
+	game.onSpellHit = (event) => hits.push(event);
+	game.onPlaySound = (event) => sounds.push(event);
 	const pc = new Scriptable({ scriptName: "pc" });
 	pc.pos = { x: 3741, y: 2801 };
 	pc.isPC = true;
@@ -864,40 +912,28 @@ test("the AR0602 scripted boot emits no missing-handler warnings for the ported 
 		[],
 		"census opcodes still unbound on the disc boot",
 	);
-	// The AR0602 area script overrides objects that are genuinely absent
-	// from the demo — "Malaaq" (not placed), "DuegarClanChief" (a script
-	// typo; the placed CRE has another script name). GemRB fails those
-	// lookups and logs at ERROR with
-	// "ActionOverride failed for object and action:" + dumps
-	// (GameScript.cpp:2262–2266); we carry selector+action+owner on one
-	// line. The PlayerN overrides (filters 21–26) on this same script are
-	// suppressed silently by the party-size law.
-	const overridden = lines.filter((l) => l.text.includes("ActionOverride failed for object"));
-	const trimmed = (l) => l.text.slice(l.text.indexOf("[GameScript] ") + "[GameScript] ".length);
 	assert.deepEqual(
-		overridden.map(trimmed),
-		[
-			'ActionOverride failed for object and action: "Malaaq" on TAKEITEMLISTPARTYNUM (owner AR0602#1000@AR0602)',
-			'ActionOverride failed for object and action: "Malaaq" on MOVEBETWEENAREAS (owner AR0602#1000@AR0602)',
-			'ActionOverride failed for object and action: "DuegarClanChief" on TAKEITEMLISTPARTYNUM (owner AR0602#1000@AR0602)',
-		],
-		"ActionOverride failures must carry GemRB's ERROR wording for the absent objects",
+		lines.filter((l) => l.text.includes("ActionOverride failed for object")),
+		[],
 	);
-	assert.ok(
-		overridden.every((l) => l.level === LOG_LEVEL.ERROR),
-		"override failures must log at ERROR",
-	);
+	assert.equal(malaaq.map, null);
+	assert.equal(malaaq.areaId, "AR0601");
+	assert.deepEqual(malaaq.pos, { x: 345, y: 591 });
+	assert.equal(malaaq.facing, 14);
+	const destination = game.addMap(new AreaMap({ id: "AR0601" }));
+	assert.ok(destination.actors.includes(malaaq));
+	assert.equal(malaaq.map, destination);
+	assert.equal(hits.filter((event) => event.resref === "SPDIMNDR").length, 2);
+	assert.equal(sounds.filter((event) => event.resref === "EFF_M09").length, 1);
+	assert.ok(!lines.some((line) => /opcode (141|174) unported/.test(line.text)));
 	const trigger = map.infoPoints.find((point) => point.name === "Rielev dead trigger");
 	assert.ok(trigger.flags & TRAVEL_DEACTIVATED);
 	assert.ok(!lines.some((line) => line.text.includes('No Trigger Named "Rielevdeadtrigger"')));
 	const shelf = map.containers.find((container) => container.scriptName === "Shelf1");
 	assert.ok(shelf.items.includes(importedItem));
 	assert.ok(!pc.inv.items.includes(importedItem));
-	// The RNDMAG03 replacement line itself, proven deterministically
-	// against the disc: the demo's randitem tables name RNDMAG03 (the
-	// web Game Log capture showed the miss during early combat). Resolved
-	// against the real randitem.2da + ITM probe, it drops (null) and logs
-	// GemRB's verbatim bad-entry line (Interface.cpp:3427).
+	// Outside the specific SKELDED repair, an unresolved table entry
+	// still drops and reports the bad reference (Interface.cpp:3427).
 	{
 		const msgs = [];
 		const rt = new RandomTreasure({

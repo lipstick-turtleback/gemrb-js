@@ -37,13 +37,12 @@ import {
 	STATE_INVIS2,
 	STATE_INVISIBLE,
 	STATE_SLEEP,
-	STATE_STILL,
 	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { circleSize2Radius, damageActor, personalDistancePx } from "./spells.js";
-import { STAT, STATE } from "./stats.js";
+import { isImmobile, STAT, STATE } from "./stats.js";
 
 /** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
 export const FIST = { diceThrown: 1, diceSides: 2, damageBonus: 0, damageType: 1 };
@@ -355,20 +354,9 @@ function abilityRowBonus(attacker, weapon, strMods, flags, column) {
 	return strengthBonus(strMods, column, str, strx);
 }
 
-/**
- * `target->Immobile() || (IE_STATE_ID & STATE_SLEEP)` — the first branch of
- * PerformAttack's hit evaluation (Actor.cpp:7568). Actor::Immobile
- * (:6662–6678): IE_HELD (ie_stats.h:280) or IE_CASTERHOLD (:294) nonzero,
- * or STATE_ID & STATE_STILL (stunned|frozen|petrified, ie_stats.h:132), or
- * the game's clock is stopped for the target (Game::TimeStoppedFor — the
- * sim models no time-stop, so that limb is permanently false; deviation).
- * Harness actors without a StatTable read as mobile and awake.
- */
+/** Actor.cpp:7568 checks sleep in addition to Actor::Immobile(). */
 export function immobileTarget(target) {
-	const stats = target.stats;
-	if (!stats) return false;
-	if (stats.getStat(STAT.HELD) || stats.getStat(STAT.CASTERHOLD)) return true;
-	return !!stats.stateGet(STATE_STILL | STATE_SLEEP);
+	return isImmobile(target) || !!target.stats?.stateGet(STATE_SLEEP);
 }
 
 /** WeaponInfo::wflags bits used by the hit check (Actor.h:245–255; written

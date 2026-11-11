@@ -172,6 +172,36 @@ test("openDialog runs FindFirstState and displays the opening line", async () =>
 	assert.equal(game.party[0].lastTalker, target.globalId);
 });
 
+test("DialogInterrupt suppresses the CRE greeting and allows the conversation", async () => {
+	const { game, player, target, displays } = makeGame();
+	target.verbalRefs = { 0: 120, 62: 102 };
+	game.subtitles = true;
+	game.tlk.getEntry = async () => ({ flags: 2, soundRef: "greeting" });
+	const sounds = [];
+	game.onPlaySound = (sound) => sounds.push(sound);
+	const toggle = (value) => {
+		target.queueActions([{ name: "dialoginterrupt", int0: value }], game);
+		drain(target);
+	};
+	toggle(0);
+	const muted = await openDialog({ game, speaker: player, target, talkCount: true });
+	assert.ok(muted);
+	assert.deepEqual(
+		displays.map((event) => event.strref),
+		[100],
+	);
+	assert.deepEqual(sounds, []);
+	muted.end();
+	toggle(1);
+	const voiced = await openDialog({ game, speaker: player, target, talkCount: true });
+	assert.ok(voiced);
+	assert.deepEqual(
+		displays.map((event) => event.strref),
+		[100, 102, 100],
+	);
+	assert.deepEqual(sounds, [{ resref: "greeting", speech: true }]);
+});
+
 test("end() runs LeftDialog for both sides (DialogHandler.cpp:148–151)", async () => {
 	const { game, target } = makeGame();
 	const pc = game.party[0];

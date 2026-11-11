@@ -10,7 +10,10 @@ import { banterTick } from "./banter.js";
 import { isInvisibleTo, withinRangeFeet } from "./combat.js";
 import {
 	COMBAT_COUNTER,
+	DS_CONSOLE,
+	DS_NONAME,
 	EA,
+	FT_MISC,
 	IF_REALLYDIED,
 	MAX_MAPS_LOADED,
 	MC_BEENINPARTY,
@@ -18,6 +21,7 @@ import {
 	TRIGGER_JOINS,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
+import { displayStringCore } from "./display.js";
 import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
 import { info } from "./log.js";
 import { createRng } from "./rng.js";
@@ -83,6 +87,9 @@ export class Game extends Scriptable {
 		this.worldTicks = 0;
 		/** @type {Array<import("./map.js").AreaMap>} load order; MRU last. */
 		this.maps = [];
+		// GSUtils.cpp:1390–1397 loads the destination immediately. Hosts
+		// load areas asynchronously, so keep incoming actors until mount.
+		this.pendingAreaActors = new Map();
 		this.maxMapsLoaded = maxMapsLoaded;
 		/** Called on area swap-out (Game.cpp:1636 DelMap loop); a mock hook. */
 		this.saveHook = saveHook ?? (() => {});
@@ -195,6 +202,50 @@ export class Game extends Scriptable {
 		return (this.feedbackLevel & type) !== 0;
 	}
 
+	/** Game.cpp:1228–1270, ShareXP(SX_DIVIDE) for authored party rewards. */
+	shareExperience(amount) {
+		const recipients = this.party.filter(
+			(actor) =>
+				!(actor.internalFlags & IF_REALLYDIED) &&
+				!((actor.stats?.getStat(STAT.STATE_ID) ?? actor.state) & STATE.DEAD),
+		);
+		if (!recipients.length) return;
+		const individual = Math.trunc(amount / recipients.length);
+		if (!individual) return;
+		if (this.hasFeedback(FT_MISC)) {
+			// strrefs.h:40–41 and BG2 strings.2da.
+			const row = amount > 0 ? "GOTXP" : "LOSTXP";
+			const configured = this.tableLoader?.peek("strings")?.getRow(row)?.[0];
+			const parsed = Number.parseInt(configured, 10);
+			const strref = Number.isNaN(parsed) ? (amount > 0 ? 17574 : 17575) : parsed;
+			displayStringCore(this, null, {
+				strref,
+				flags: DS_CONSOLE | DS_NONAME,
+				param: Math.abs(amount),
+			});
+		}
+		const classes = this.tableLoader?.peek("clastext");
+		const caps = this.tableLoader?.peek("xpcap");
+		const wisdom = this.tableLoader?.peek("wisxpbon");
+		const firstScore = Number(wisdom?.rowNames[0]) || 0; // Interface.cpp:140–164
+		for (const actor of recipients) {
+			// Actor.cpp:8172–8207, Interface.cpp:4032–4039. BG2 class IDs select
+			// the cap via CLASTEXT (Actor.cpp:1973–2004). The sim uses the
+			// current class ID while inactive dual-class handling is pending.
+			const score = actor.stats?.getStat(STAT.WIS) ?? actor.wisdom ?? 0;
+			const bonus = Number(wisdom?.queryField(Math.max(0, score - firstScore), 0)) || 0;
+			const className =
+				classes?.rowNames.find((name) => classes.getFieldInt(name, "CLASSID") === actor.classId) ??
+				this.classIds?.symbolOf(actor.classId);
+			const cap = className ? caps?.getFieldInt(className, "VALUE") : 0;
+			const base = actor.stats?.getBase(STAT.XP) ?? actor.xp ?? actor.cre?.xp ?? 0;
+			const total = (base + Math.trunc((individual * (100 + bonus)) / 100)) | 0;
+			const xp = cap > 0 ? Math.min(total, cap) : total;
+			actor.stats?.setBase(STAT.XP, xp);
+			actor.xp = actor.stats?.getBase(STAT.XP) ?? xp >>> 0;
+		}
+	}
+
 	/** Actions.cpp:3097–3139 and Game.cpp:433–507, BG2 scripted join.
 	 * The campaign roster contains placements only. The live actor stays
 	 * in its map, and the party list takes the same actor in slot order. */
@@ -243,6 +294,11 @@ export class Game extends Scriptable {
 		// made current (Game.cpp:685–699).
 		map.globalId ??= this.nextGlobalId();
 		this.currentMap = map;
+		const incoming = this.pendingAreaActors.get(map.id.toUpperCase());
+		if (incoming) {
+			for (const actor of incoming) map.attachTransferredActor(actor, { pos: actor.pos });
+			this.pendingAreaActors.delete(map.id.toUpperCase());
+		}
 		this.#evict();
 		mainLogger.debug(
 			"Engine",
@@ -252,6 +308,20 @@ export class Game extends Scriptable {
 			this.maps.length,
 		);
 		return map;
+	}
+
+	deferAreaTransfer(actor, area, pos, face) {
+		const name = area.toUpperCase();
+		actor.map.detachActor(actor);
+		actor.areaId = name;
+		actor.pos = pos;
+		if (face >= 0) actor.facing = face;
+		let incoming = this.pendingAreaActors.get(name);
+		if (!incoming) {
+			incoming = [];
+			this.pendingAreaActors.set(name, incoming);
+		}
+		incoming.push(actor);
 	}
 
 	get currentMap() {

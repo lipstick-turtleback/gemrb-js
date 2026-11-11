@@ -28,10 +28,21 @@ import {
 	DLG_TR_UNSOLVED,
 	LOG_LEVEL,
 	mainLogger,
+	TLK_FLAG_SOUND,
 } from "@grb/core";
-import { IF_NOINT } from "./constants.js";
+import { immobileTarget } from "./combat.js";
+import {
+	DS_CONSOLE,
+	DS_SPEECH,
+	EA,
+	IF_NOINT,
+	MC_NO_TALK,
+	STATE_CANTLISTEN,
+	TYPE,
+} from "./constants.js";
 
 import { describeActor } from "./debug-label.js";
+import { displayStringCore } from "./display.js";
 import {
 	JOURNAL_SECTION_MAIN,
 	JOURNAL_SECTION_SOLVED,
@@ -39,6 +50,7 @@ import {
 	JOURNAL_SECTION_USER_BIT,
 } from "./journal.js";
 import { compileTextActions, compileTextCondition } from "./script-text.js";
+import { STAT } from "./stats.js";
 
 // DialogHandler ctor (DialogHandler.cpp:28–32): on games with
 // JOURNAL_HAS_SECTIONS (BG2, globals.h:94) the transition's section bits
@@ -52,6 +64,41 @@ const JOURNAL_SECTION_MAP_BG2 = [
 ];
 
 const INVALID = 0xffffffff;
+
+// GSUtils.cpp:1318–1340 and Actor.cpp:4100–4113. This is the verbal cue
+// before the first DLG state, played without a spatial position. Audio
+// resolves asynchronously, so it does not hold the dialogue open.
+function greet(game, target) {
+	const stats = target.stats;
+	const flags = stats?.getStat(STAT.MC_FLAGS) ?? target.mcFlags;
+	if (
+		flags & MC_NO_TALK ||
+		immobileTarget(target) ||
+		(stats?.getStat(STAT.STATE_ID) ?? target.state) & STATE_CANTLISTEN ||
+		target.appearanceFlags & 0x4000 // APP_NOTURN, Actor.h:210
+	) {
+		return;
+	}
+	// Actor.h:383/419–420. The CRE importer reads these from StrRefs
+	// (CREImporter.cpp:1338–1340); tests may inject the same slots.
+	const refs = target.verbalRefs ?? target.cre?.strrefs;
+	const valid = (ref) => ref != null && ref >>> 0 !== INVALID;
+	const slot =
+		target.allegiance >= EA.EVILCUTOFF ? 61 : target.talkCount && valid(refs?.[62]) ? 62 : 0;
+	const strref = refs?.[slot];
+	if (!valid(strref)) return;
+	if (game.subtitles) displayStringCore(game, target, { strref, flags: DS_CONSOLE | DS_SPEECH });
+	if (game.onPlaySound && game.tlk?.getEntry) {
+		void game.tlk.getEntry(strref).then(
+			(entry) => {
+				if (entry?.flags & TLK_FLAG_SOUND && entry.soundRef)
+					game.onPlaySound({ resref: entry.soundRef, speech: true });
+			},
+			(error) =>
+				mainLogger.warning("Dialog", "Could not load greeting {}: {}", strref, error.message),
+		);
+	}
+}
 
 /**
  * Loader with parse cache, mirroring createSpellLoader (spells.js:661):
@@ -552,6 +599,13 @@ export async function openDialog({
 		mainLogger.log(LOG_LEVEL.DEBUG, "Dialog", "no dialog specified for target; aborting");
 		return null;
 	}
+	if (
+		initialState === undefined &&
+		speaker !== target &&
+		target.type === TYPE.ACTOR &&
+		!game.cutSceneMode
+	)
+		greet(game, target);
 	const dlg = await game.dlgLoader?.load(resRef);
 	if (!dlg) {
 		mainLogger.warning(

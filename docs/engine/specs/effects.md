@@ -241,6 +241,26 @@ opcode, visual effects and difficulty-dependent item destruction
 (`Actor.cpp:5796–5811`) remain pending. The real-data opening test checks
 that the spell kills `ISHADDUD`.
 
+### Radiant Mephit casting pause
+
+The route past the Waste Golem reaches the Radiant Mephit's `SPIN937`.
+Its extended header applies opcode 165 to the caster (target 1),
+with parameters 0/0, timing mode 0 and duration 2 seconds.
+`PauseTarget` promotes a zero
+modifier to 1, applies `STAT_MOD(IE_CASTERHOLD)` and returns
+`FX_PERMANENT` (`FXOpcodes.cpp:5155–5166`). `Actor::Immobile` reads the
+stat (`Actor.cpp:6662–6678`), and `Scriptable::ExecuteScript` skips
+script evaluation while it is set (`Scriptable.cpp:306–307`).
+The action queue still advances (`Scriptable.cpp:180–184`).
+`Map::DoStepForActor` keeps a paused actor's path in place
+(`Map.cpp:678–687`, `Actor.cpp:6682–6687`), and `AttackCore` resets
+round timing and releases an attempted attack (`GSUtils.cpp:1519–1522`).
+The sim reasserts the modifier through the expiry pass and clears it
+on the next refresh (`EffectQueue.cpp:1212–1216/1272–1277`).
+The browser selects the idle stance while a paused actor has a path.
+GemRB also skips its auto-deselection test during the hold
+(`Actor.cpp:7886–7890`). The sim has no automatic deselection pass.
+
 ## 6. Tests
 
 - ✔ delayed-effect transitions 3→0/4→1/5→8 at onset GameTime, 0-duration
@@ -257,3 +277,37 @@ that the spell kills `ISHADDUD`.
 - differential: real BG2 SPLs (e.g. `SPWI218 Magic Missile`, `SPWI112`?) —
   assert decode-only for now; effect-application differential comes with
   a GemRB-log fixture in phase 3.
+
+### Dimension Door visuals and PlaySound
+
+Opcode 141 reads the first column of SHTABLE by row index and creates a
+blended one-shot spell-hit cell 45 pixels above its position
+(`FXOpcodes.cpp:4609–4641`, `GameData.cpp:620–639`). Parameter1 chooses
+the target position when nonzero and the effect point otherwise.
+SPWI402 emits two events for row 38, `SPDIMNDR`. The browser reads its VVC
+frame rate, offsets and phase cycles (`ScriptedAnimation.cpp:192–270`).
+Its canvas uses additive blending for these hits. Oriented VVC phases
+and the palette variant for SHTABLE rows below 32 are pending.
+
+Opcode 174 dispatches the original resource once and suppresses the
+cue for dead targets (`FXOpcodes.cpp:5298–5315`). The browser plays
+RIFF/WAV and Interplay ACM through Web Audio after a user gesture.
+Positional playback is pending.
+
+`decodeAcm` reads a bare ACM stream or skips the 28-byte WAVC wrapper
+(`ACMReader.cpp:11–61`). The header's sample count includes all channels.
+The decoder reads the least-significant bit first, unpacks each band's
+linear, sparse or grouped coefficients into signed 16-bit amplitudes
+(`unpacker.cpp:62–429`), then reconstructs PCM through the inverse
+subband passes (`decoder.cpp:23–175`). The first pass keeps signed 16-bit
+history and adds one to column zero. Later passes keep signed 32-bit
+history. Output truncates to the declared sample count and shifts by
+the level count (`ACMReader.cpp:64–92`).
+
+GemRB supplies zero bytes past EOF (`unpacker.cpp:62–87`). The decoder
+permits one final zero byte and rejects further truncation. Both
+`EFF_M09` and `EFF_M08` require that padding. The real-data test compares
+every PCM sample against hashes from GemRB's original unpacker and
+subband decoder. Chromium verifies that Dimension Door starts a
+stereo Web Audio source for the original cue.
+The demo census decoded all 4,112 WAVC/ACM resources.

@@ -85,6 +85,7 @@ export const MC_EXPORTABLE = 0x0800;
  * AltDice damage-dice swap in the hit path (Actor.cpp:7551–7555). */
 export const MC_LARGE_CREATURE = 0x2000;
 export const MC_BEENINPARTY = 0x8000; // Actions.cpp:3737–3738
+export const MC_NO_TALK = 0x80000; // ie_stats.h:198, Actor.cpp:4103
 
 // DisplayStringCore flags (GameScript.h:30–43). One int per call decides
 // where a message goes; hosts receive this int verbatim on the

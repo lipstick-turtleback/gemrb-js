@@ -342,6 +342,7 @@ export {
 } from "./spells.js";
 export {
 	buildMaximumValues,
+	isImmobile,
 	MAX_LEVEL,
 	MAX_STATS,
 	MOD_TYPE,

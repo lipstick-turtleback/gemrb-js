@@ -15,6 +15,8 @@
  * Interface.cpp:1581) is baked into MAXIMUM_VALUES.
  */
 
+import { STATE_STILL } from "./constants.js";
+
 /** Actor.h:41 */
 export const MAX_STATS = 256;
 /** Actor.h:42 */
@@ -162,6 +164,17 @@ export const STAT = Object.freeze({
 	GENERAL: 233, // :534 — GENERAL.IDS (General() trigger)
 	MOVEMENTRATE: 251, // :557
 });
+
+/** Actor.cpp:6662–6678. Time stop is pending. */
+export function isImmobile(actor) {
+	const stats = actor.stats;
+	if (!stats) return false;
+	return Boolean(
+		stats.getStat(STAT.CASTERHOLD) ||
+			stats.getStat(STAT.HELD) ||
+			stats.getStat(STAT.STATE_ID) & STATE_STILL,
+	);
+}
 
 /** STATE_* bits (ie_stats.h:99–105). */
 export const STATE = Object.freeze({

@@ -125,6 +125,7 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		Movable,
 		Searchmap,
 		EA,
+		FT_MISC,
 		STAT,
 		bootArea,
 		buildScriptRegistry,
@@ -303,6 +304,10 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	});
 	const [reloadedPc, reloadedImoen] = restored.game.party;
 	assert.equal(restored.currentArea, "AR0602");
+	assert.equal(
+		restored.campaign.npcs.find((actor) => actor.creResRef === "IDJINNI")?.area,
+		"AR0601",
+	);
 	assert.equal(reloadedPc.name, "Checkpoint PC");
 	assert.equal(reloadedPc.hp, pc.hp);
 	assert.deepEqual(reloadedPc.pos, { x: 3741, y: 2801 });
@@ -354,13 +359,29 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		await restored.archive.getBytes("ar0602.are", nodeCompression),
 	);
 
+	const radiantMephit = map.actors.find((actor) => actor.creResRef === "MEPRAD01");
+	assert.ok(radiantMephit);
+	let radiantPauseSeen = false;
 	const walk = async (target, distance = 0) => {
 		assert.equal(pc.movable.walkTo(target, distance), true);
 		for (let tick = 0; tick < 800 && pc.movable.inMove; tick++) {
 			game.worldTick();
+			if (radiantMephit.stats.getStat(STAT.CASTERHOLD)) radiantPauseSeen = true;
 			await new Promise(setImmediate);
+			// Imoen's restored companion script can start a conversation
+			// during the walk. Answer it through the same DLG path as the UI.
+			const dialog = game.activeDialog;
+			if (dialog?.resRef.toUpperCase() === "IMOENJ") {
+				const reply = (await dialog.options())[0] ?? dialog.autoOption();
+				assert.ok(reply, "Imoen's companion dialogue offers a valid response");
+				await dialog.chooseOption(reply.slot);
+			}
 		}
-		assert.equal(pc.movable.inMove, false);
+		assert.equal(
+			pc.movable.inMove,
+			false,
+			`Walk to ${target.x},${target.y} stalled during ${game.activeDialog?.resRef ?? "free play"}`,
+		);
 		assert.ok(Math.hypot(pc.x - target.x, pc.y - target.y) <= Math.max(16, distance));
 	};
 	const door = map.doors.find((actor) => actor.scriptName === "Door14");
@@ -399,6 +420,12 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	await openDoor("Door07", { x: 840, y: 2250 });
 	const golem = map.actors.find((actor) => actor.creResRef === "IGOLEM01");
 	await walk(golem.pos, 48);
+	const startingXp = game.party.map((actor) => actor.stats?.getBase(STAT.XP) ?? actor.xp ?? 0);
+	const rewards = [];
+	game.feedbackLevel |= FT_MISC;
+	game.onDisplayString = (event) => {
+		if (event.strref === 17574) rewards.push(event.param);
+	};
 	const duties = await openDialog({ game, speaker: pc, target: golem, talkCount: true });
 	assert.equal(duties?.resRef.toUpperCase(), "IGOLEM1");
 	for (const [state, strref] of [
@@ -424,6 +451,13 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		Array.from({ length: 24 }, (_, index) => index + 1),
 	);
 	assert.equal(game.getVariable("DoorsOpen", "AR0602"), 1);
+	const earnedXp = startingXp.map((xp) => xp + 1500);
+	assert.deepEqual(
+		game.party.map((actor) => actor.xp),
+		earnedXp,
+	);
+	assert.equal(imoen.stats.getBase(STAT.XP), earnedXp[1]);
+	assert.deepEqual(rewards, [3000]);
 	assert.equal(hasItem("MISC4A"), false);
 	assert.ok(golem.inv.items.some((item) => item.resref.toUpperCase() === "MISC4A"));
 	for (const name of ["Door12", "Door03", "Door06"]) {
@@ -437,6 +471,7 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	await openDoor("Door0601", { x: 2024, y: 318 });
 	assert.equal(hasItem("MISC4C"), false);
 	await walk({ x: 1976, y: 258 });
+	assert.ok(radiantPauseSeen, "the Radiant Mephit's spell applies a caster hold");
 	assert.equal(map.findTravelTarget(pc.pos)?.name, "Tran0601");
 	const exitSave = openCampaignSave(
 		await packCampaignSave(captureCampaignSave({ game, areas: [booted] }), nodeCompression),
@@ -447,6 +482,10 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		compression: nodeCompression,
 	});
 	assert.equal(exitSave.game.getVariable("DoorsOpen", "AR0602"), 1);
+	assert.deepEqual(
+		exitSave.game.party.map((actor) => actor.stats.getBase(STAT.XP)),
+		earnedXp,
+	);
 	assert.ok(exitArea.map.doors.find((door) => door.scriptName === "Door0601").isDoorOpen());
 	assert.ok(
 		!exitArea.map.containers

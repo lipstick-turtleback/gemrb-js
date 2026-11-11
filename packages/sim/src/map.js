@@ -140,18 +140,27 @@ export class AreaMap {
 	 * Map::RemoveActor (Map.cpp:2588–2600) clears its old path and stamp.
 	 * The action queue can contain valid work for the destination. */
 	moveActorTo(actor, destination, { pos, face = -1 }) {
+		this.detachActor(actor);
+		return destination.attachTransferredActor(actor, { pos, face });
+	}
+
+	detachActor(actor) {
 		const index = this.actors.indexOf(actor);
 		if (index < 0) throw new Error(`Actor is not in area ${this.id}`);
 		const movable = actor.movable;
 		movable?.unstamp();
 		movable?.stop("area travel");
 		this.actors.splice(index, 1);
+		actor.map = null;
+	}
+
+	attachTransferredActor(actor, { pos, face = -1 }) {
 		actor.pos = { ...pos };
 		actor.oldPos = { ...pos };
 		if (face >= 0) actor.facing = face;
-		if (movable)
-			actor.movable = new Movable({ actor, map: destination, stepTime: movable.stepTime });
-		return destination.#attachActor(actor);
+		if (actor.movable)
+			actor.movable = new Movable({ actor, map: this, stepTime: actor.movable.stepTime });
+		return this.#attachActor(actor);
 	}
 
 	#attachActor(actor) {

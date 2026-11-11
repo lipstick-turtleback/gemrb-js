@@ -93,18 +93,13 @@ export class Scriptable {
 		/** internal flags (IF_* in constants.js). */
 		this.internalFlags = 0;
 		/**
-		 * IE_MC_FLAGS bits seam (ie_stats.h). Only MC_EXPORTABLE (0x0800,
-		 * hireable follower) is consumed so far — the banter partner scan
-		 * (Game.cpp:2527, banter.js). Hosts set it from CRE data when the
-		 * full MC stat decomposition lands.
+		 * IE_MC_FLAGS fallback for actors without a StatTable (ie_stats.h).
 		 * @type {number}
 		 */
 		this.mcFlags = 0;
 		/**
-		 * VerbalConstant strref seam: { [verbalSlot]: tlkStrRef }. Upstream
-		 * reads Actor::StrRefs (Actor.h:467) which no BG2 data ever loads
-		 * (open finding, docs/engine/specs/banter.md) — so this stays a
-		 * synthetic seam for tests/hosts; no real data populates it.
+		 * VerbalConstant override: { [verbalSlot]: tlkStrRef }. The greeting
+		 * falls back to the CRE's StrRefs (CREImporter.cpp:1338–1340).
 		 * @type {null | Record<number, number>}
 		 */
 		this.verbalRefs = null;
@@ -370,12 +365,8 @@ export class Scriptable {
 				// GemRB logs the failure at ERROR with "ActionOverride failed
 				// for object and action:" plus Object::dump()/Action::dump()
 				// (GameScript.cpp:2262–2266); the sim has no dump() methods,
-				// so one line carries selector, action and owner. The demo's
-				// AR0602 area script legitimately fails twice on this boot
-				// (ActionOverride "Malaaq" — not placed in the demo — and
-				// "DuegarClanChief" — a script-side typo; the placed CRE has
-				// a different script name). GemRB logs per occurrence; the
-				// sim dedupes per (area, action, target).
+				// so one line carries selector, action and owner. GemRB logs
+				// per occurrence. The sim dedupes per (area, action, target).
 				const selectorLabel = selector.name ? `"${selector.name}"` : `#${filter ?? "?"}`;
 				const actionLabel = action.name ?? actionSymbolById(registry, id);
 				mainLogger.once(
@@ -564,6 +555,10 @@ export class Scriptable {
 			this.idleTicks++;
 			return false;
 		}
+
+		// Scriptable.cpp:306–307 pauses script evaluation. Update() still
+		// calls ProcessActions, so existing waits and actions can finish.
+		if (this.type === TYPE.ACTOR && this.stats?.getStat(STAT.CASTERHOLD)) return false;
 
 		let fired = false;
 		let continuing = false;

@@ -10,13 +10,16 @@ import test from "node:test";
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 
-import { IF_REALLYDIED, TYPE } from "../src/constants.js";
+import { IF_REALLYDIED, STAGGER_TICKS, TYPE } from "../src/constants.js";
 import { Game } from "../src/game.js";
 import { AreaMap } from "../src/map.js";
 import { Movable, PATH_RETRY_TICKS } from "../src/movable.js";
 import { createRng } from "../src/rng.js";
+import { buildScriptRegistry } from "../src/script-registry.js";
 import { Scriptable } from "../src/scriptable.js";
 import { Searchmap } from "../src/searchmap.js";
+import { applySpellEffects } from "../src/spells.js";
+import { STAT, StatTable } from "../src/stats.js";
 
 /** All-passable grid (flags default to IMPASSABLE=0, so fill explicitly). */
 const openGrid = (width, height = 1) =>
@@ -70,6 +73,51 @@ test("DoStep golden trace: straight walk at BG2 rate 15 (11.32 px/tick folded to
 	assert.equal(a.pos.y, 6);
 	assert.equal(a.movable.inMove, false); // stop() at path end
 	assert.equal(a.movable.hasPath, false);
+});
+
+test("PauseTarget holds an actor's path and scripts until expiry while queued actions drain", () => {
+	const { game, map } = makeWorld(8);
+	const a = actor(map, game, { x: 8, y: 6 });
+	a.stats = new StatTable();
+	a.stats.seedBase(STAT.MOVEMENTRATE, 15);
+	let scriptsRun = 0;
+	a.scripts[0] = { update: () => void scriptsRun++ };
+	game.scriptRegistry = buildScriptRegistry({});
+	a.queueActions([{ name: "setglobal", str0: "QueuedWhilePaused", str1: "GLOBAL", int0: 1 }], game);
+	assert.equal(a.movable.walkTo({ x: 72, y: 6 }), true);
+
+	const spell = {
+		extHeaders: [
+			{
+				effects: [
+					{
+						opcode: 165,
+						target: 1,
+						parameter1: 0,
+						parameter2: 0,
+						timingMode: 0,
+						duration: 1,
+						probabilityRangeMin: 0,
+						probabilityRangeMax: 100,
+					},
+				],
+			},
+		],
+	};
+	applySpellEffects(a, spell, 0, 1, a, game);
+	assert.equal(a.stats.getStat(STAT.CASTERHOLD), 1);
+	game.advanceTicks(game.time.ticksPerSec + 1);
+	assert.equal(a.stats.getStat(STAT.CASTERHOLD), 1, "effect runs on its expiry pass");
+	assert.equal(a.stats.getBase(STAT.CASTERHOLD), 0);
+	assert.equal(game.getVariable("QueuedWhilePaused"), 1);
+	assert.equal(scriptsRun, 0);
+	assert.equal(a.pos.x, 8);
+	assert.equal(a.movable.inMove, true);
+
+	game.advanceTicks(STAGGER_TICKS);
+	assert.equal(a.stats.getStat(STAT.CASTERHOLD), 0);
+	assert.ok(scriptsRun > 0);
+	assert.equal(a.pos.x, 72);
 });
 
 test("DoStep golden trace: diagonal walk is exactly (8,6) px/tick", () => {

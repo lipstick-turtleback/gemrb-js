@@ -120,8 +120,8 @@ function vcremap(game, start) {
 /** Pick the strref GemRB would say: among the LEADING RUN of valid      *
  * StrRefs entries in [start, start+count), uniformly at random          *
  * (GetVerbalConstant(start,count), Actor.cpp:3562–3573). `actor.        *
- * verbalRefs` is our seam for Actor::StrRefs — which upstream never     *
- * populates on BG2 (open finding in the spec), so this stays synthetic. */
+ * verbalRefs` is this port's seam for automatic banter. The dialogue   *
+ * greeting also reads CRE StrRefs directly (CREImporter.cpp:1338–1340). */
 function pickVerbalRef(game, actor, start, count) {
 	const refs = actor.verbalRefs;
 	if (!refs) return undefined; // == ieStrRef::INVALID
@@ -138,8 +138,7 @@ function pickVerbalRef(game, actor, start, count) {
 /**
  * Actor::VerbalConstant(start, count, flags) — Actor.cpp:3577–3612.
  * The PC-with-SoundSet branch (sound resources first) is a no-op here:
- * the sim has no audio (documented deviation; on BG2 verbal constants
- * are audio-only anyway unless Subtitles is on — see the spec).
+ * automatic banter has no playback yet (see the spec).
  * @returns {boolean} whether anything was said
  */
 export function verbalConstant(game, actor, startIn, count = 1, flagsIn = 0) {

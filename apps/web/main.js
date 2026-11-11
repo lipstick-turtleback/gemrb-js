@@ -13,6 +13,7 @@
 import {
 	AV_TYPE,
 	avatarStance,
+	BinaryReader,
 	composeAreaView,
 	createGameSources,
 	findWeaponExtHeader,
@@ -67,6 +68,7 @@ import {
 	INTERACT_RANGE_PX,
 	inInteractRange,
 	isHostileTo,
+	isImmobile,
 	isTalkable,
 	loadChargenTables,
 	Movable,
@@ -106,6 +108,7 @@ import { readSaveSlot, saveInstallKey, writeSaveSlot } from "./autosaves.js";
 import { creatureIdentity, creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import { createIconService } from "./icons.js";
 import { exportSaveFile, importSaveFile } from "./save-file.js";
+import { createGameAudio, unlockGameAudio } from "./sound.js";
 import {
 	advanceAnimation,
 	bodyLayout,
@@ -142,6 +145,8 @@ const ctx = view.getContext("2d", { alpha: false });
 
 /** @type {any} */
 let game = null; // { scheduler, areas: string[] }
+window.addEventListener("pointerdown", unlockGameAudio);
+window.addEventListener("keydown", unlockGameAudio);
 
 /** @type {{ itemMeta: Function, iconUrl: Function, describe: Function } | null} */
 let icons = null; // created per game root in loadGame() — see icons.js
@@ -1074,6 +1079,8 @@ async function startSim(resume = null) {
 		// legacy host fields the UI already reads.
 		pc.stats = new StatTable();
 		pc.stats.setBase(STAT.AC, gen0.ac);
+		pc.stats.setBase(STAT.XP, gen0.xp);
+		pc.stats.setBase(STAT.WIS, gen0.stats.wisdom);
 		pc.stats.setBase(STAT.VISUALRANGE, 28); // CREImporter.cpp:827, standard visual range
 		// MOVEMENTRATE must be seeded once a stats table exists: movable.js
 		// speed() prefers stats.getStat over the legacy actor.movementRate
@@ -1257,6 +1264,8 @@ async function startSim(resume = null) {
 		acc: 0,
 		face: 0,
 		paused: false,
+		spellHits: [],
+		audio: createGameAudio(install.scheduler),
 	};
 	if (resume) {
 		displayArea(map.id, resume.prepared);
@@ -1285,6 +1294,25 @@ async function startSim(resume = null) {
 			return job;
 		};
 	}
+	const session = sim;
+	const hitAnimations = new Map();
+	g.onSpellHit = ({ map: hitMap, pos, resref, zOffset }) => {
+		if (!hitAnimations.has(resref)) {
+			hitAnimations.set(
+				resref,
+				loadSpellHit(install.scheduler, resref).catch((error) => {
+					mainLogger.warning("Sprite", "Spell hit {} could not load: {}", resref, error.message);
+					return null;
+				}),
+			);
+		}
+		void hitAnimations.get(resref).then((animation) => {
+			if (animation && sim === session && session.map === hitMap) {
+				session.spellHits.push({ ...animation, pos, zOffset, start: performance.now() });
+			}
+		});
+	};
+	g.onPlaySound = session.audio.play;
 	// Scripted conversations take over the screen exactly as BG2 does:
 	// DialogHandler::InitDialog (DialogHandler.cpp:48–127) opens the dialog
 	// UI for ANY conversation — however it started — and sets DF_IN_DIALOG.
@@ -1390,6 +1418,7 @@ async function startSim(resume = null) {
 			const bx = sim.pc.pos.x;
 			const by = sim.pc.pos.y;
 			const hpAtTick = sim.pc.hp;
+			const xpAtTick = sim.pc.xp;
 			sim.game.advanceTicks(n);
 			attachActorSprites(sim.map.actors); // picks up scripted spawns and newly loaded areas
 			// PC endurance seam (host deviation — decisions.md 2026-11-08):
@@ -1422,7 +1451,7 @@ async function startSim(resume = null) {
 			// in the frame loop; the sheet is a read-only projection)
 			// The always-on player HUD strip reads this store too, so HP must
 			// stay live whether or not any window is open.
-			if (sim.pc.hp !== hpAtTick) pushChar();
+			if (sim.pc.hp !== hpAtTick || sim.pc.xp !== xpAtTick) pushChar();
 			const dx = sim.pc.pos.x - bx;
 			const dy = sim.pc.pos.y - by;
 			if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
@@ -1555,6 +1584,7 @@ async function travelToArea(session, { dest, entrance, flags }) {
 		map.runModeFor = source.runModeFor;
 		session.areas.set(name, booted);
 		session.map = map;
+		session.spellHits.length = 0;
 		session.booted = booted;
 		// Arriving inside a region (or failing to load one) should require
 		// leaving it before the next attempt, a host guard for async travel.
@@ -1584,6 +1614,7 @@ function stopSim() {
 	resetTradeUi(); // the paperdoll/chest windows die with the sim too
 	char.set({ ...char.get(), snapshot: null }); // the sheet dies with its PC too
 	if (!sim) return;
+	sim.audio.stop();
 	cancelAnimationFrame(sim.raf);
 	closeDialog(); // the dialog panel must never outlive its sim
 	window.__grbSim = null;
@@ -1986,6 +2017,41 @@ function actorFrameToDraw(entry, actor, walking, now) {
 // sprites → world markers → system text. The ARE debug overlay (drawEntities)
 // runs after this whole function, so debug polys/labels sit above everything
 // the sim draws — and the DOM HUD stays above all of it.
+async function loadSpellHit(scheduler, resref) {
+	const vvc = await scheduler.getBytes(resref, TYPE_BY_EXT.vvc);
+	let bamRef = resref;
+	let fps = 15;
+	let x = 0;
+	let y = 0;
+	let z = 0;
+	let sequences = [0];
+	if (vvc) {
+		// ScriptedAnimation.cpp:192–270. This draw path supports the
+		// unrotated, blended, one-shot VVC phases used by spell hits.
+		const reader = new BinaryReader(vvc, resref);
+		if (reader.readText(8) !== "VVC V1.0") return null;
+		bamRef = reader.readResRef();
+		x = reader.seek(0x28).readI32();
+		y = reader.readI32();
+		fps = Math.min(30, reader.seek(0x34).readU32() || 15);
+		z = reader.seek(0x4c).readI32();
+		const start = reader.seek(0x68).readI32() - 1;
+		const hold = reader.readI32() - 1;
+		const end = reader.seek(0x90).readI32() - 1;
+		sequences = hold < 0 && end < 0 ? [Math.max(start, 0)] : [start, hold, end];
+	}
+	const bytes = await scheduler.getBytes(bamRef, TYPE_BY_EXT.bam);
+	if (!bytes) return null;
+	const bam = await parseBam({ name: bamRef, bytes }, { compression: webCompression });
+	const entry = { cycles: new Map() };
+	const frames = [];
+	for (const index of sequences) {
+		const cycle = bam.cycles[index];
+		if (cycle) frames.push(...(await decodeCycleFrames(entry, { bam, resRef: bamRef, cycle })));
+	}
+	return frames.length ? { frames, fps, x, y, z } : null;
+}
+
 function drawSim(ctx) {
 	const k = 1 / camera.scale; // screen-constant factor
 	const pc = sim.pc;
@@ -2004,6 +2070,7 @@ function drawSim(ctx) {
 	// Map.cpp:790–808), so actors lower on screen paint over higher ones.
 	const spriteOrder = [...sim.map.actors].sort((a, b) => a.pos.y - b.pos.y);
 	for (const a of spriteOrder) {
+		if (a.deactivated) continue; // Deactivate calls Hide (Actions.cpp:2799).
 		const partyActor = a === pc || a.isPC;
 		const entry = actorSprites.get(a);
 		const hostile = isHostileTo(a.allegiance);
@@ -2013,7 +2080,8 @@ function drawSim(ctx) {
 		) {
 			drawGroundCircle(ctx, a, entry?.row?.circleSize ?? a.circleSize ?? 1, k, hostile);
 		}
-		const f = entry ? actorFrameToDraw(entry, a, Boolean(a.movable?.inMove), now) : null;
+		const walking = Boolean(a.movable?.inMove && !isImmobile(a));
+		const f = entry ? actorFrameToDraw(entry, a, walking, now) : null;
 		if (entry) entry.drawnFrame = f;
 		if (f) {
 			drawActorFrame(ctx, f, a.pos, mirrorsBodyFacing(entry.row, a.facing ?? 0));
@@ -2033,6 +2101,26 @@ function drawSim(ctx) {
 				ctx.stroke();
 			}
 		}
+	}
+	for (let i = sim.spellHits.length - 1; i >= 0; i--) {
+		const hit = sim.spellHits[i];
+		const frame = hit.frames[Math.floor(((now - hit.start) * hit.fps) / 1000)];
+		if (!frame) {
+			sim.spellHits.splice(i, 1);
+			continue;
+		}
+		ctx.save();
+		ctx.globalCompositeOperation = "lighter";
+		drawActorFrame(
+			ctx,
+			frame,
+			{
+				x: hit.pos.x + hit.x,
+				y: hit.pos.y + hit.y - hit.z - hit.zOffset,
+			},
+			false,
+		);
+		ctx.restore();
 	}
 	// --- phase 2: world markers (paths, destination rings, exits) ---
 	if (mv.hasPath) {
@@ -2697,6 +2785,7 @@ function applyChargen(pc, gen) {
 	pc.level = gen.level;
 	pc.xp = gen.xp;
 	pc.className = gen.class;
+	pc.classId = { mage: 1, fighter: 2, thief: 4 }[gen.class]; // BG2 CLASS.IDS
 	pc.spells = gen.spells; // mage innate list; engine state, projected by windows
 	// Explicit model stats (thieving.js seam — never the legacy ×10 CRE
 	// bytes): strength feeds the bash bonus (strengthBonus col 2,
@@ -2716,6 +2805,8 @@ function applyChargen(pc, gen) {
 	// seeded just below this call; on reroll the table survives and only the
 	// AC line is rewritten.
 	pc.stats?.setBase(STAT.AC, gen.ac);
+	pc.stats?.setBase(STAT.XP, gen.xp);
+	pc.stats?.setBase(STAT.WIS, gen.stats.wisdom);
 	// Party inventory (makeInventory → {items, gold} — packages/sim/src/
 	// inventory.js): stacks are engine-shaped entries, gold is the party
 	// pool. Fresh roll ⇒ clear + refill, worn entries included.

@@ -20,7 +20,7 @@ function variablesIn(game, scope) {
 function actorRecord(actor, slots, game) {
 	return {
 		creResRef: actor.creResRef ?? "",
-		area: actor.map.id,
+		area: actor.map?.id ?? actor.areaId,
 		pos: actor.pos,
 		orientation: actor.facing,
 		name: actor.name,
@@ -119,6 +119,10 @@ export function captureCampaignSave({ game, areas, selectedParty, template }) {
 			if (actor.campaignPlacement && !actor.destroyed) live.set(actor.campaignPlacement, actor);
 		}
 	}
+	const pending = [...game.pendingAreaActors.values()].flat();
+	for (const actor of pending) {
+		if (actor.campaignPlacement) live.set(actor.campaignPlacement, actor);
+	}
 	// GAMImporter.cpp:1026–1080. A recruited NPC has one party record.
 	// The original roster still supplies records for areas never loaded.
 	const npcs = game.campaignRoster.flatMap((entry) => {
@@ -126,6 +130,9 @@ export function captureCampaignSave({ game, areas, selectedParty, template }) {
 		if (actor) return party.has(actor) ? [] : [{ ...entry, ...actorRecord(actor, slots, game) }];
 		return placed.has(entry) ? [] : [entry];
 	});
+	for (const actor of pending) {
+		if (!actor.campaignPlacement) npcs.push(actorRecord(actor, slots, game));
+	}
 	const gam = serializeGam({
 		...template,
 		gameTimeSeconds: Math.floor(game.gameTime / game.time.ticksPerSec),

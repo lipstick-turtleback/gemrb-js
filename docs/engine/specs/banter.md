@@ -144,15 +144,12 @@ state-guard exemption (see below).
    start+count)` (stops at the first `INVALID`, then `RAND` among the rest,
    `Actor.cpp:3562–3573`); `DisplayStringCore(str, flags)`.
 
-**Open finding (dead upstream for BG2):** `Actor::StrRefs`
-(`EnumArray<Verbal, ieStrRef>`, `Actor.h:467`) has **no loading code
-anywhere** in GemRB core (greps for `verbal2da`/`LoadVerbal`/`StrRefs =`
-hit nothing but the declaration and reads). So the non-PC verbal path can
-only ever resolve for callers that populate `StrRefs` themselves (PST
-creatures, mods) — BG2 verbal constants ride almost exclusively on the
-SoundSet branch (audio, no text). Our sim has no audio: verbal refs are
-an explicit **actor seam** (`actor.verbalRefs`, synthetic in tests), and
-the SoundSet branch is a documented no-op.
+BG2 reads `Actor::StrRefs` in the CRE importer (`CREImporter.cpp:1338–1340`).
+The opening dialogue greeting uses those slots and resolves TLK audio in
+the sim. The demo's `DUECLA01` has first-meeting strref 4934. `IGOLEM01`
+and `IMOEN10` leave all three greeting slots invalid. Automatic banter
+still reads the injected `actor.verbalRefs` seam. The PC SoundSet branch
+is pending.
 
 ## DisplayStringCore subtitles law — `core/GameScript/GSUtils.cpp:468–492`
 

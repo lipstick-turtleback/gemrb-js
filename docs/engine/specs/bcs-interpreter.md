@@ -820,15 +820,13 @@ headless clock, then verifies the actor targets and damages the PC.
   `Matching.cpp:96–137/747–748` remain pending. The player uses the
   standard 28-foot visual range (`CREImporter.cpp:827`).
 
-### Pending activation actions
+### Deactivation
 
-- `Deactivate()` hides a resolved actor. An unresolved selector goes
-  to the ambient-animation fallback. Containers and regions have
-  their own flag branches (`Actions.cpp:2790–2815`). The action
-  selector comes from `objects[1]` (`Matching.cpp:338–340`).
-  AR0601's demo script names Malaaq, who is absent from that map.
-  The sim currently falls back to the script owner on a missing target,
-  so the area wrapper deactivates itself.
+`Deactivate()` hides a resolved actor. A missing target goes to GemRB's
+ambient-animation fallback (`Actions.cpp:2790–2815`). The browser
+implements actor hiding. Ambient, container and region variants remain
+pending. AR0601 can deactivate Malaaq after the opening transfers him
+from AR0602. An explicit AR0601 preview has no actor to hide.
 
 ## 18. Compiled action overrides and the opening cell
 
@@ -1090,17 +1088,25 @@ previous every-match scheduler started it alongside the normal patrol
 as soon as the stone was handed over. First-match ordering and the last
 running response guard (§3) let the routine reach 24 through movement.
 
-`DialogInterrupt` sets or clears `MC_NO_TALK`
-(`Actions.cpp:6705–6716`, `ie_stats.h:198`). The flag suppresses the
-talking verbal constant (`Actor.cpp:4100–4113`). Audio remains
-pending. `AddExperienceParty(3000)` delegates to
-`Game::ShareXP` with `SX_DIVIDE`. It divides among living party
-members and emits one feedback event
-(`Actions.cpp:2988–2991`, `Game.cpp:1228–1270`). The actor's actual
-grant uses the wisdom bonus and the active class's `XPCAP` row
-(`Actor.cpp:8172–8207`, `Interface.cpp:4032–4039`). The reward
-ledger remains pending. The disc has `XPCAP` data and an empty
-`WISBON` lookup.
+`DialogInterrupt(0)` sets `MC_NO_TALK`. A nonzero operand clears it
+(`Actions.cpp:6705–6716`, `ie_stats.h:198`). The flag mutes the
+target's greeting before a new conversation (`GSUtils.cpp:1318–1340`,
+`Actor.cpp:4093–4113`). The greeting uses the hostile, repeat, or first
+meeting CRE strref (`Actor.h:383/419–420`, `CREImporter.cpp:1338–1340`).
+Audio follows the TLK sound reference through the host.
+
+`AddExperienceParty(3000)` divides signed XP among living party members,
+truncates each share, and emits one feedback event for the pool
+(`Actions.cpp:2988–2992`, `Game.cpp:1228–1270`). The XP cue uses row 31
+of `DEFSOUND` (`defsounds.h:43`, `Playback.cpp:124–144`). The demo
+resolves that row to `*`. Each actor's share uses `WISXPBON` and the
+active class's positive `XPCAP` (`Actor.cpp:1973–2004/8172–8207`,
+`Interface.cpp:132–164/4032–4039`). The demo supplies `XPCAP` and
+`CLASS.IDS`. With `CLASTEXT` absent, the cap is found by class symbol.
+`WISXPBON` is absent and the bonus is zero. The sim uses the actor's
+current CRE class until inactive dual classes are modeled. The route
+test verifies 1,500 XP per party member and retention in a GAM/SAV
+round trip.
 
 ## 21. The web Game Log warning census (round 102, landed)
 
@@ -1205,37 +1211,24 @@ the AR0602 boot test (`script-actions-census.test.js`) asserts **zero**
   skips `CanCast`/`AuraCooldown` under NOINTERRUPT. Deviations: no AoE
   spread around the point (single impact), no LOS check.
 
-**ActionOverride law (`GameScript.cpp:2243–2272`)** — the census's last
-warning was not ours to silence. GemRB resolves the override target
-first, calls `Sender->ReleaseCurrentAction()` **before** dispatch (a
-failed override is consumed once, never retried — our dispatch site
-drops the queue entry the same way), and when the target is null logs at
-**ERROR** `"ActionOverride failed for object and action: "` plus
-`Object::dump()`/`Action::dump()` — **unless** the selector filter is a
-PlayerN (`objectFilters[0] ≥ 21 && < 27`), the party-size band where a
-missing Player is routine (`:2262–2266`). The sim has no dumps, so one
-line carries selector + action + owner
-(`ActionOverride failed for object and action: "Malaaq" on
-TAKEITEMLISTPARTYNUM (owner AR0602#1000@AR0602)`), deduped once per
-(area, action, target) — GemRB logs per occurrence (documented
-deviation; the boot would otherwise repeat both Malaaq lines dozens of
-times). The demo AR0602 script fails on `Malaaq`, absent from the demo,
-and `DuegarClanChief`, whose spelling differs from the placed actor.
-`Shelf1` resolves to the container displayed as `Shelf 1`. GemRB's
-containers have script action queues (`Map.cpp:573–576/3262–3266`),
-so the sim drains their override actions with the map. The real-data
-test checks that `TakeItemListPartyNum` transfers an item into Shelf 1
-and that the missing targets still produce three error lines.
-Player2–6 overrides are suppressed by the party-size band.
+**ActionOverride law (`GameScript.cpp:2243–2272`)** — Resolve the
+recipient and release the sender's action before dispatch. Missing named
+targets log an error. The Player1–6 filters fail silently when their slots
+are empty. AR0602's `Malaaq` and `DuegarClanChief` are the script names
+stored in `IDJINNI.CRE` and `DUECLA01.CRE`. The ARE labels replace those
+names only with `AF_NAME_OVERRIDE` (`AREImporter.cpp:1130–1136`).
+`Shelf1` resolves to the container displayed as Shelf 1. The real-disc
+test confirms all these overrides resolve. `MoveBetweenAreas` preserves
+Malaaq and mounts him when AR0601 opens, including when its load follows
+a save (`GSUtils.cpp:1382–1418`).
 
-**RNDMAG03**: the session log's ERROR came from the random-treasure
-bad-entry law (`Interface.cpp:3427`): a resolved resref that is neither a
-randitem row nor a loadable ITM drops the item (`ReadItem` null) and logs
-`Nonexistent random item (bad table entry) detected: RNDMAG03` — wired to
-ERROR at boot (`area-boot.js`). It fires when a treasure roll selects
-that missing entry. The wording is pinned both against a
-synthetic table (`containers.test.js`) and against the real disc randitem
-table + ITM probe (`script-actions-census.test.js`). The remaining session
+**RNDMAG03** — `SKELDED.CRE` references the third RNDMAGIC row. The demo
+ships two rows and has no matching ITM. When the third row and ITM are
+both absent, this AR0602 placement uses the existing high magic row
+`RNDMAG02`. Other missing entries still drop and log an error under
+`Interface.cpp:3427`.
+
+The remaining session
 line, `[EffectQueue] opcode 215 unported`, is op 215 `PlayVisualEffect` —
 upstream _has_ a handler (`FXOpcodes.cpp:6123–6200`), but it paints a
 VEF/VVC cell: pure presentation with no model state (rule 5), so the skip

@@ -8,6 +8,25 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 110 ports the Radiant Mephit's two-second casting pause.
+Movement and script evaluation resume after the effect expires.
+[Casting pause](./specs/effects.md#radiant-mephit-casting-pause).
+
+Round 109 applies and saves the Waste Golem's party XP reward.
+`DialogInterrupt` controls CRE greeting audio and subtitles.
+[Waste Golem passage](./specs/bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602).
+
+Round 108 decodes the original BG2 WAVC/ACM sound data and plays
+script and spell cues through Web Audio. The demo's Dimension Door
+and Disintegrate clips match GemRB's PCM output.
+[Spell audio](./specs/effects.md#dimension-door-visuals-and-playsound).
+
+Round 107 restores CRE script names for the opening's actor overrides,
+preserves Malaaq's transfer to AR0601, and repairs the demo skeleton's
+missing loot row. Dimension Door plays its spell-hit animation. The
+sound opcode dispatches its cue, with WAVC decoding pending.
+[Opening script actions](./specs/bcs-interpreter.md) · [Effects](./specs/effects.md).
+
 Round 106 captures and restores the BG2 campaign through native
 GAM/SAV. The opening creates a browser autosave after Imoen joins.
 Resume loads that slot. Export and Import transfer the live campaign

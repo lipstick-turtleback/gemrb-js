@@ -33,6 +33,7 @@ import {
 	IF_NOINT,
 	IF_REALLYDIED,
 	MAX_SCRIPTS,
+	MC_NO_TALK,
 	TRAP_RESET,
 	TRAVEL_DEACTIVATED,
 	TRIGGER_FAILEDTOOPEN,
@@ -69,6 +70,7 @@ import {
 	spellCoreAction,
 	spellPointCoreAction,
 } from "./spells.js";
+import { isImmobile, STAT } from "./stats.js";
 import {
 	HC,
 	IE_INV_ITEM_UNSTEALABLE,
@@ -559,11 +561,15 @@ export function registerCoreActions(registry) {
 	// single-area; the "Weapon unusable" limb (:1555–1566) equips fists and
 	// releases with trigger_unusable — our bare hands always carry the fist
 	// ITM (SetupFist, Actor.cpp:10098–10116), so it cannot be reached.
-	// @returns {"done"|undefined} "done" mirrors the door/container limb's
-	// unconditional Sender->ReleaseCurrentAction() (:1596) — the attack
-	// action releases on the first in-range pass whether or not the bash
-	// succeeded, whether or not the mount was even locked.
+	// @returns {"done"|undefined} "done" mirrors the release for an
+	// immobile attacker (:1521) or an in-range door/container (:1596),
+	// regardless of whether the lock needed or survived a bash.
 	function attackCore(owner, target, world) {
+		// GSUtils.cpp:1519–1522 clears roundStart and releases the attack.
+		if (isImmobile(owner)) {
+			owner.nextAttackTick = undefined;
+			return "done";
+		}
 		const lockMount = target.type === TYPE.DOOR || target.type === TYPE.CONTAINER;
 		const feet = getWeaponRange(owner) + (lockMount ? 10 : 0); // :1569–1571
 		const map = owner.map ?? world.maps?.find((m) => m.actors?.includes(owner)); // GetCurrentArea()
@@ -1043,10 +1049,13 @@ export function registerCoreActions(registry) {
 		return "done";
 	});
 	registerAction(registry, "Deactivate", ({ action, owner, world }) => {
-		const target = world.resolveObject?.(actionObject(action), owner) ?? owner;
-		if (target) target.deactivated = true;
-		if (dbgEnabled())
-			dbg("Action", "Deactivate: {} leaves the scheduler", describeActor(target ?? owner));
+		// Actions.cpp:2790–2815. A missing named target only falls back to
+		// area animation lookup (pending), never to hiding the sender.
+		const selector = actionObject(action);
+		const target = selector ? world.resolveObject?.(selector, owner) : owner;
+		if (target?.type !== TYPE.ACTOR) return "done";
+		target.deactivated = true;
+		if (dbgEnabled()) dbg("Action", "Deactivate: {} leaves the scheduler", describeActor(target));
 		return "done";
 	});
 	// Actions.cpp:757–760 / GSUtils.cpp:849–918. CRE lookup is async in
@@ -1434,6 +1443,25 @@ export function registerCoreActions(registry) {
 		world.addJournalEntry?.(action.int0, action.int1, action.int2);
 		return "done";
 	});
+	// Actions.cpp:2988–2992. Audio/Playback.cpp:124–144 indexes defsound.2da
+	// by DS_GOTXP (defsounds.h:43); it fires even if no XP could be shared.
+	registerAction(registry, "AddExperienceParty", ({ action, world }) => {
+		world.shareExperience(action.int0 | 0);
+		const resref = world.tableLoader?.peek("defsound")?.queryField(31, 0);
+		if (isRealResRef(resref)) world.onPlaySound?.({ resref, speech: false });
+		return "done";
+	});
+
+	// Actions.cpp:6705–6716. MC_NO_TALK gates the opening verbal cue.
+	registerAction(registry, "DialogInterrupt", ({ action, owner }) => {
+		if (owner.type === TYPE.ACTOR) {
+			const flags = owner.stats?.getBase(STAT.MC_FLAGS) ?? owner.mcFlags;
+			owner.mcFlags = action.int0 ? flags & ~MC_NO_TALK : flags | MC_NO_TALK;
+			owner.stats?.setBase(STAT.MC_FLAGS, owner.mcFlags);
+		}
+		return "done";
+	});
+
 	// Game::AddGold (Game.cpp:1414–1426) — the single funnel into the party
 	// gold pool, shared by Take/Give/Destroy/Create*Gold: `if (!add) return;`
 	// (the silent-zero limb); the pool clamps at ≥0 (`std::max(0, signed+add)`)
@@ -1782,9 +1810,7 @@ export function registerCoreActions(registry) {
 	// Same-area or destination-loaded → Map.moveActorTo (the RemoveActor +
 	// AddActor limb, Map.cpp:2588–2600/:1742–1754, incl. SetStance
 	// IE_ANI_READY and ClampToOrientation(face)); destination absent →
-	// **deviation**: the actor is retired from the live map (destroyed +
-	// stamp cleared, map.js tick loop drops them) with areaName retargeted
-	// — the single-area sim cannot deliver them, and the worldmap
+	// the sim keeps the actor until the host mounts the destination. Worldmap
 	// VISIBLE|VISITED marking (:1401) is unported. CenterOnActor for
 	// party members (:1413) is host-side.
 	const moveBetweenAreasCore = (actor, world, area, x, y, face) => {
@@ -1797,16 +1823,16 @@ export function registerCoreActions(registry) {
 			y,
 			face,
 		); // GSUtils.cpp:1389
-		const dest = (world.maps ?? []).find((m) => (m.id ?? "").toUpperCase() === area.toUpperCase());
+		if (!actor.map) return;
+		const dest = !area
+			? actor.map
+			: (world.maps ?? []).find((m) => (m.id ?? "").toUpperCase() === area.toUpperCase());
 		if (dest) {
-			actor.map?.moveActorTo?.(actor, dest, { pos: { x, y }, face });
-			actor.stance = ANI.READY; // CharAnimations.h:38 (GSUtils.cpp:1411)
+			actor.map.moveActorTo(actor, dest, { pos: { x, y }, face });
 		} else {
-			actor.areaName = area;
-			actor.movable?.stop("area travel");
-			actor.movable?.unstamp();
-			actor.destroyed = true;
+			world.deferAreaTransfer(actor, area, { x, y }, face);
 		}
+		actor.stance = ANI.READY; // CharAnimations.h:38 (GSUtils.cpp:1411)
 	};
 
 	// GameScript::MoveBetweenAreas (Actions.cpp:2671–2686; the disc's
