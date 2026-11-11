@@ -237,6 +237,18 @@ export function getWorldMapActions() {
 	return worldMapActions;
 }
 
+/** Item hover tooltip: {show, x, y, name, lines:[string]}. */
+export const itemTip = makeStore({ show: false, x: 0, y: 0, name: "", lines: [] });
+
+let itemTipActions = null;
+/** @param {{ show:(resref:string,x:number,y:number)=>void, hide:()=>void }} h */
+export function bindItemTip(h) {
+	itemTipActions = h;
+}
+export function getItemTipActions() {
+	return itemTipActions;
+}
+
 /** UI preferences (P8, spec §20): persisted to localStorage `grb-prefs`. */
 export const prefs = makeStore({
 	open: false,

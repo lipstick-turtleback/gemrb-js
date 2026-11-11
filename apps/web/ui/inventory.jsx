@@ -24,6 +24,7 @@ import {
 	dragItem,
 	getEquipActions,
 	getItemDescribe,
+	getItemTipActions,
 	getTradeActions,
 	itemDetail,
 	trade,
@@ -163,7 +164,9 @@ function StackGrid({ stacks, onClick, actionHint, gold = null, from = null }) {
 					type="button"
 					key={`${s.resref}-${i}`}
 					class={`grb-tile${onClick && s.equipable ? " grb-tile-equipable" : ""}`}
-					title={onClick ? `${s.name} — ${actionHint}` : s.name}
+					aria-label={s.name}
+					onPointerEnter={(e) => getItemTipActions()?.show(s.resref, e.clientX, e.clientY)}
+					onPointerLeave={() => getItemTipActions()?.hide()}
 					// Backpack stacks carry `idx` (the raw inv.items index —
 					// hidden worn entries renumber the view); container
 					// stacks have none and stay 1:1 with their pane.

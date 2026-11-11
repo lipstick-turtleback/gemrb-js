@@ -4028,3 +4028,12 @@ already persists (geometry.js). Default layout aligned to the user's liked
 arrangement (backpack bottom-left, area map top-right, Game Log bottom-right).
 Spellbook gains a targeting mode (choose target, click a creature to cast, Esc
 cancels). e2e: persistence, targeting, cheats, and layout-adjusted drag/hover.
+
+## 2026-11-11 — round 135: item hover tooltips
+
+Inventory/chest tiles gain a hover tooltip (name + weight/value + a description
+line from the ITM identified/unidentified strref), complementing the full
+right-click / Shift+F10 item detail. A shared itemTip store + ItemTip chip
+(fixed near the cursor) is fed by a host seam that resolves icons.itemMeta +
+TLK. The inert gold coin tile is excluded (it is a div, not an item button).
+e2e: hover a tile shows the tip, leaving hides it.

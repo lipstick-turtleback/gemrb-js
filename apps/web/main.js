@@ -148,6 +148,7 @@ import {
 	bindDockHandlers,
 	bindEquipHandlers,
 	bindItemDescribe,
+	bindItemTip,
 	bindMerchantHandlers,
 	bindSpellHandlers,
 	bindTradeHandlers,
@@ -159,6 +160,7 @@ import {
 	help,
 	inspect,
 	itemDetail,
+	itemTip,
 	journal,
 	logIcons,
 	mapUi,
@@ -813,6 +815,20 @@ el("cheat-unlock")?.addEventListener("click", () => {
 	for (const d of sim?.map?.doors ?? []) d.setDoorLocked(false);
 	gameLog("status", "All doors unlocked.");
 	draw();
+});
+
+// Item hover tooltip: name + weight/value + a description line (the full
+// detail stays on right-click / Shift+F10).
+bindItemTip({
+	show: (resref, x, y) => {
+		void icons?.itemMeta(resref).then(async (meta) => {
+			const lines = [`${meta.weight} lb · ${meta.price} gp`];
+			const desc = await tlkStr(meta.descIdentified || meta.descUnidentified);
+			if (desc) lines.push(desc.length > 90 ? `${desc.slice(0, 90)}…` : desc);
+			itemTip.set({ show: true, x, y, name: meta.name, lines });
+		});
+	},
+	hide: () => itemTip.set({ ...itemTip.get(), show: false }),
 });
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();

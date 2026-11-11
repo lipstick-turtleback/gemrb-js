@@ -1638,9 +1638,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			for (const d of window.__grbSim.map.doors) d.setDoorLocked(true);
 		});
 		await page.locator("#cheat-unlock").click();
-		expect(
-			await page.evaluate(() => window.__grbSim.map.doors.every((d) => !d.isLocked())),
-		).toBe(true);
+		expect(await page.evaluate(() => window.__grbSim.map.doors.every((d) => !d.isLocked()))).toBe(
+			true,
+		);
 		// teleport to a clicked canvas point
 		const box = await page.locator("#view").boundingBox();
 		const target = await page.evaluate(() => {
@@ -1663,6 +1663,26 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.pc.hp))
 			.toBe(await page.evaluate(() => window.__grbSim.pc.hpMax));
+	});
+
+	// Item hover tooltip shows name + stats; hides when the pointer leaves.
+	test("hovering an inventory tile shows the item tooltip", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.pc.inv.items.push({ resref: "SW1H01", usages: [1, 0, 0], flags: 0 });
+		});
+		await page.keyboard.press("g");
+		const tile = page.locator("#inventory button.grb-tile").first();
+		await expect(tile).toBeVisible({ timeout: 15_000 });
+		await tile.hover();
+		await expect(page.locator(".grb-item-tip")).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator(".grb-item-tip .tip-head")).not.toBeEmpty();
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.15);
+		await expect(page.locator(".grb-item-tip")).toBeHidden();
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.

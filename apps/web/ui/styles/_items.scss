@@ -66,3 +66,26 @@
 	margin: 4px 0 0;
 	color: var(--dim);
 }
+
+.grb-item-tip {
+	position: fixed;
+	z-index: 40;
+	pointer-events: none;
+	max-width: 260px;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 6px;
+	padding: 5px 9px;
+	font-size: 11px;
+	line-height: 1.35;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.grb-item-tip .tip-head {
+	color: var(--accent);
+	font-weight: 600;
+}
+.grb-item-tip .tip-sub {
+	color: var(--dim);
+}

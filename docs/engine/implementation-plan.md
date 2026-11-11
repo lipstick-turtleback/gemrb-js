@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 135 adds item hover tooltips (name/weight/value/description) on
+inventory + chest tiles, complementing the right-click detail.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 134 polishes the dev panel (cheats: teleport/god/heal/unlock; removed
 useless notes + Logging block), persists dev settings, aligns the default
 layout, and adds spell targeting.

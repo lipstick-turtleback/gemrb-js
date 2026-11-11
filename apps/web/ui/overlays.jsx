@@ -24,6 +24,7 @@ import {
 	getDialogActions,
 	getUiActions,
 	inspect,
+	itemTip,
 	journal,
 	logIcons,
 	logUi,
@@ -654,6 +655,27 @@ function Shelf() {
 	);
 }
 
+/** Item hover tooltip: a small chip near the cursor with name + key stats +
+ * a description line. Complements the full right-click item detail. */
+function ItemTip() {
+	const t = useStore(itemTip);
+	if (!t.show) return null;
+	return (
+		<div
+			class="grb-item-tip"
+			style={{ left: `${t.x + 14}px`, top: `${t.y + 12}px` }}
+			role="tooltip"
+		>
+			<div class="tip-head">{t.name}</div>
+			{t.lines.map((l, i) => (
+				<div key={i} class="tip-sub">
+					{l}
+				</div>
+			))}
+		</div>
+	);
+}
+
 export function App() {
 	return (
 		<>
@@ -695,6 +717,7 @@ export function App() {
 			<HelpOverlay />
 			<DragGhost />
 			<ItemDetail />
+			<ItemTip />
 		</>
 	);
 }
