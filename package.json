@@ -28,6 +28,7 @@
 		"node": ">=26"
 	},
 	"dependencies": {
+		"fflate": "^0.8.3",
 		"preact": "^11.2.0"
 	}
 }

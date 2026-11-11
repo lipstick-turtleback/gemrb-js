@@ -36,7 +36,9 @@ export class Game extends Scriptable {
 	 *   time?: ReturnType<typeof timeStruct>,
 	 *   maxMapsLoaded?: number,
 	 *   saveHook?: (map: import("./map.js").AreaMap) => void,
+	 *   onSaveGame?: (slot: number, game: Game) => void | Promise<void>,
 	 *   campaignRoster?: ReturnType<typeof import("@grb/core").parseGamNpcRoster>,
+	 *   controlStatus?: number,
 	 *   cutscenesEnabled?: boolean,
 	 * }} [opts]
 	 */
@@ -45,7 +47,9 @@ export class Game extends Scriptable {
 		time = timeStruct(),
 		maxMapsLoaded = MAX_MAPS_LOADED,
 		saveHook,
+		onSaveGame,
 		campaignRoster = [],
+		controlStatus = 0, // Game.h:262
 		cutscenesEnabled = true,
 		scriptRegistry = null,
 	} = {}) {
@@ -55,6 +59,14 @@ export class Game extends Scriptable {
 		this.time = time;
 		/** World tick counter — all timing in the sim hangs off this. */
 		this.gameTime = 0;
+		/**
+		 * Game::GameControlStatus (Game.h:69–77) — bitset fed by script
+		 * actions: HideGUI/UnhideGUI toggle CS_HIDEGUI (0x10, Game.h:73)
+		 * via SetControlStatus (Game.cpp:605). Model state the host reads
+		 * (rule 5); the sim never renders.
+		 * @type {number}
+		 */
+		this.controlStatus = controlStatus;
 		/**
 		 * Game::RealTime (Game.h:254) — ticks spent *inside the engine*,
 		 * incremented once per GlobalTimer pass **regardless of pauses,
@@ -74,6 +86,9 @@ export class Game extends Scriptable {
 		this.maxMapsLoaded = maxMapsLoaded;
 		/** Called on area swap-out (Game.cpp:1636 DelMap loop); a mock hook. */
 		this.saveHook = saveHook ?? (() => {});
+		// Actions.cpp:6210 hands off to the save iterator synchronously.
+		// Capture the requested tick before starting any async storage I/O.
+		this.onSaveGame = onSaveGame;
 		/** Ticks of "recent combat" (Game.cpp:1619-1622). */
 		this.combatCounter = 0;
 		this.partyAttack = false;

@@ -174,6 +174,7 @@ export function parseAre(resource) {
 // original engine round-trips are preserved verbatim.
 
 export const MAX_RESCOUNT = 10; // core/Map.h:122
+export const ARE_VARIABLE_SIZE = 84; // AREImporter.cpp:1586–1593
 
 /** Flags&1 in an actor stub: the CRE is NOT embedded (loaded by resref). */
 export const AF_CRE_NOT_LOADED = 1;
@@ -641,9 +642,9 @@ export function parseAreEntities(bytes, are) {
 		return { point, strref, location, color };
 	});
 
-	// Area-local variables — 44 B. GemRB seeds defaults from var.var when
-	// count is 0 (core/LoadInitialValues); that belongs to the Game layer.
-	const variables = section(are.variablesOffset, are.variablesCount, 44, (rd) => {
+	// AREImporter.cpp:1581–1593: area locals occupy 84 bytes, including
+	// the 40-byte tail. Defaults from var.var belong to the Game layer.
+	const variables = section(are.variablesOffset, are.variablesCount, ARE_VARIABLE_SIZE, (rd) => {
 		const name = rd.readFixed(32);
 		rd.skip(8); // type + resreftype
 		const value = rd.readU32();

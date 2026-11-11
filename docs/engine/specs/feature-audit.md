@@ -126,6 +126,47 @@ stone is present in the backpack. The transfer message formats the first
 usage word as a stack count. This is a display issue for the quest item.
 [Transfer message](../../../apps/web/main.js#L2768)
 
+Round 102 adds the Party AI control and removes the staged Imoen
+positions from the opening-to-exit regression. With Party AI off,
+the browser drives both party members through the original travel
+regions using movement orders. The test still fixes combat rolls and
+boosts combat stats. [Party AI](interaction.md#4-browser-mouse-controls)
+
+The opening log exposed a separate sprite problem. `M05PCSPY` is
+animation `0xD300` (`BIRD`). The demo contains `ABIRG1` with 18
+cycles, including four frames in each flight cycle 9–17. The body
+loader was requesting `ABIRG1G1`. The bird now loads its real body
+and uses the authored cycle and reflection rules.
+[Avatar animation](avatar-animation.md)
+
+The current script action ports handle several warnings in the
+reported opening log. Fades, scripted viewport changes, VEF/VVC
+effects and sound playback still require web presentation wiring.
+[Opening script action census](bcs-interpreter.md)
+
+Round 103 resolves the reported Rielev and Shelf 1 lookups using the
+original script names and container action queue. The real-data opening
+checks the teleport and the disintegration target. `RNDMAG03` is a
+missing demo treasure entry, and `DuegarClanChief` is an authored
+misspelling. [Opening effects](effects.md#opening-effects-on-the-bg2-demo-disc)
+
+Round 104 binds the opening's `SaveGame(0)` action and verifies that it
+requests Auto-Save once after Imoen joins. The SAV archive codec is
+implemented. Live-state export, the save iterator and browser reload
+are pending. [Savegame flow](savegame.md)
+
+Round 105 adds the native BG2 GAM codec and makes the area loader
+accept an ARE from SAV. The real AR0602 fixture restores two area
+variables, an open door and an embedded NPC with changed HP and talk
+count. Exporting and restoring a complete live campaign remains pending.
+
+Round 106 restores the opening's live autosave after a browser reload.
+The browser can also export the current campaign to a ZIP and import
+it without replacing the autosave. The live demo test reloads the
+recruited party and the later keyed exit, including the used key,
+transferred activation stone and retained untouched map data.
+[Browser save files](savegame.md#9-browser-save-files)
+
 Round 92 addresses P09. Both `syncEquippedWeapon` and the NPC boot
 path now consume the shared `weaponInfoFromHeader` writer, and
 `equippedMainHand` resolves the Quick Weapon band before the
@@ -253,7 +294,7 @@ instead of falling back to the default projectile with a parse warning.
 | Original data and viewer               | Partial                            | Node and Chromium resolve original KEY/BIF resources and override files. An index entry does not establish that its BIF exists. EE PVR-page TIS is metadata-only. Malformed or absent records still need explicit reporting and graceful failure.                                                                                                     | Boot from the demo and the supported retail layout independently. List only verified viewer targets or expose the missing archive. [Resources](../../../packages/core/src/resources/game-sources.js), [viewer](../../../packages/core/src/world/area.js)                           |
 | New game, party and character creation | Partial                            | One seeded synthetic thief. Campaign initialization, party-slot placement and real join/leave, death flow, quick-bar selection and party control are incomplete. The browser has its own automatic healing and resurrection harness behavior.                                                                                                         | Put one controllable body in the authored start, then exercise party commands only where needed by the slice. [Chargen](../../../packages/sim/src/chargen.js), [viewer recovery](../../../apps/web/main.js#L1026)                                                                  |
 | Game and map lifetime                  | Broken for continuous browser play | Travel and walk-mode reboots replace the world. Headless maps have an LRU and a default no-op `saveHook`. State-preserving area swap-in is absent.                                                                                                                                                                                                    | Establish one authoritative game session and preserve changes during a round trip. [Game map lifetime](../../../packages/sim/src/game.js#L168)                                                                                                                                     |
-| Saves, stores and world map            | Missing                            | GAM, SAV, WMP and STO codecs and campaign save slots are absent. ARE/CRE codecs and a synthetic writer exist. Shop interaction and overland worldmap travel are absent.                                                                                                                                                                               | Later, round-trip party, global variables, journal, equipment, and changed or evicted areas. [Savegame spec](savegame.md)                                                                                                                                                          |
+| Saves, stores and world map            | Partial                            | BG2's opening autosave can be resumed. The browser can export and import the live campaign with native GAM/SAV records. STO and WMP codecs, shop interaction and overland travel are pending.                                                                                                                                                         | Round-trip party, global variables, journal, equipment, and changed or evicted areas. [Savegame spec](savegame.md)                                                                                                                                                                 |
 | BCS decode and registry                | Partial                            | Parsing works on the installed corpus. Unbound triggers evaluate false and unbound actions drop. Negation can make an unbound condition appear true. `HaveSpell`, `Clicked`, `OpenState`, actor creation, scripted exits, item and XP actions have substantial gaps. The text compiler lacks some handlers or IDS tables.                             | Prioritize the bound and unbound operations used by the first playable route. Assert their observable state changes. [Runner](../../../packages/sim/src/script-runner.js), [BCS spec](bcs-interpreter.md)                                                                          |
 | BCS execution semantics                | Wrong/partial                      | Compiled overrides, exact-zero globals and initial area stagger are reproduced above. Game variables use a flat `scope:name` key even for `LOCALS`. The object resolver covers common names, globals and short filter chains, with `LastSeenBy` and other selectors missing. Full cutscene and override scheduling are absent.                        | Run one real area/actor interaction under trace with actor IDs, variable owner, event order and before/after state.                                                                                                                                                                |
 | Map object scripts                     | Missing/partial                    | Area and actor scripts load. Container scripts are decoded but `GroundContainer` does not run a script slot. Door scripts remain unslotted despite the door update hook. InfoPoint scripts and trap/trigger activation are largely data-only. The existing door click and container-open mechanics produce different levels of script event dispatch. | Open a scripted chest and verify the actual script response. Then exercise an enabled/disabled scripted region and a door event. [Area mount](../../../packages/sim/src/area-boot.js#L129), [map tick](../../../packages/sim/src/map.js#L270), [containers](containers.md)         |

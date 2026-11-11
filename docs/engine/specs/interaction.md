@@ -71,8 +71,11 @@ Imoen's `WTASIGHT` default slot starts `AttackReevaluate` on `See`,
 without an `ActionListEmpty` check. GemRB's party AI button can limit
 party members to the override slot (`Scriptable.cpp:335–337`,
 `GUIScripts/MenuWindow.py:286–304`). The demo's `BALDUR.GAM` has the
-party AI bit set at offset `0x64` (`GAMImporter.cpp:131`, `Game.h:68`).
-The browser currently runs all assigned slots for recruited members.
+party AI bit clear in the control flags at offset `0x60`
+(`GAMImporter.cpp:128–135`, `Game.h:68`). The browser initializes Party
+AI from that field and provides a checkbox that changes the same flag
+for the live session. The override slot and manual orders still run
+with Party AI disabled.
 
 An attack command uses `Actor::CommandActor` with a direct target
 (`GameControl.cpp:1803–1807`, `Actor.cpp:3808–3814`). `NIDSpecial3`

@@ -14,6 +14,7 @@ import {
 	bindTriggerIds,
 	blockFires,
 	CompiledScript,
+	CS_PARTY_AI,
 	evaluateTrigger,
 	Game,
 	registerCoreActions,
@@ -224,6 +225,31 @@ test("BCS stops at the first response unless its final action is Continue", () =
 	for (let tick = 0; tick < 16; tick++) owner.update({ world });
 	assert.equal(world.getVariable("continued"), 1);
 	assert.equal(world.getVariable("nextslot"), 1);
+});
+
+test("Party AI limits recruited actors to the override slot", () => {
+	const world = new Game({ controlStatus: CS_PARTY_AI });
+	const companion = new Scriptable({ globalId: 0 });
+	const counts = { override: 0, ai: 0 };
+	companion.addScript(0, {
+		update() {
+			counts.override++;
+		},
+	});
+	companion.addScript(1, {
+		update() {
+			counts.ai++;
+		},
+	});
+	world.party.push(companion);
+	companion.tickScripting({ world });
+	assert.deepEqual(counts, { override: 1, ai: 1 });
+	world.controlStatus = 0;
+	companion.tickScripting({ world });
+	assert.deepEqual(counts, { override: 2, ai: 1 });
+	world.party.pop();
+	companion.tickScripting({ world });
+	assert.deepEqual(counts, { override: 3, ai: 2 });
 });
 
 test("Game.resolveObject maps the common GemRB selectors", () => {

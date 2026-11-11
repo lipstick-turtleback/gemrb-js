@@ -298,6 +298,10 @@
 			<span class="title">💎</span>
 			<button type="button" id="pick">Open game folder…</button>
 			<select id="areas" disabled><option>no game loaded</option></select>
+			<button type="button" id="resume-autosave" hidden>Resume autosave</button>
+			<button type="button" id="export-save" disabled>Export save</button>
+			<button type="button" id="import-save" disabled>Import save</button>
+			<input type="file" id="import-save-file" accept=".zip,application/zip" hidden />
 			<button
 				type="button"
 				id="regen"
@@ -312,6 +316,7 @@
 			<label id="walkwrap" hidden
 				><input type="checkbox" id="walk" checked /> walk sim</label
 			>
+			<label id="party-ai-wrap" hidden><input type="checkbox" id="party-ai" /> Party AI</label>
 			<label id="gridwrap" hidden
 				><input type="checkbox" id="grid" checked /> grid dots</label
 			>

@@ -13,15 +13,17 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
 /** dialog.tlk lives at the game root; open it like the host does. */
-async function openDialogTlk() {
+async function openDialogTlk(t) {
 	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
 	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 	const fs = new NodeFilesystem(game);
-	return parseTlk(await fs.open("dialog.tlk"));
+	const file = await fs.open("dialog.tlk");
+	t.after(() => file.close());
+	return parseTlk(file);
 }
 
-test("BG2 demo dialog.tlk parses and yields mephit names", { skip }, async () => {
-	const tlk = await openDialogTlk();
+test("BG2 demo dialog.tlk parses and yields mephit names", { skip }, async (t) => {
+	const tlk = await openDialogTlk(t);
 	assert.equal(tlk.count, 61393, "entry count from the TLK header");
 
 	// MEPAIR01/MEPFIR01/MEPMIS01 long-name strrefs (CRE @0x28), read

@@ -182,12 +182,17 @@ test("unported types/stances return null so the host falls back", () => {
 	// FOUR_FILES_3 (IE_ANI_FOUR_FILES_3 = 18, civilians) not ported
 	assert.equal(stanceAnimRef(mk(18), IE_ANI.WALK, 0), null);
 	assert.equal(stanceAnimRef(mk(AV_TYPE.ONE_FILE), IE_ANI.WALK, 0), null);
-	assert.equal(stanceAnimRef(mk(AV_TYPE.BIRD), IE_ANI.WALK, 0), null);
 	// weapon-dependent stances in ported types → null (deferred equipment parse)
 	assert.equal(stanceAnimRef(mk(AV_TYPE.CODE_MIRROR), IE_ANI.ATTACK, 0), null);
 	assert.equal(stanceAnimRef(mk(AV_TYPE.CODE_MIRROR), IE_ANI.SHOOT, 0), null);
 	// unknown stance in a ported type
 	assert.equal(stanceAnimRef(mk(AV_TYPE.LR3), 100, 0), null);
+});
+
+test("birds use a single BAM and fold east-facing flight cycles", () => {
+	const row = { animType: AV_TYPE.BIRD, prefixes: ["ABIRG1"] };
+	assert.deepEqual(stanceAnimRef(row, IE_ANI.READY, 0), { resRef: "ABIRG1", cycle: 9 });
+	assert.deepEqual(stanceAnimRef(row, IE_ANI.WALK, 12), { resRef: "ABIRG1", cycle: 13 });
 });
 
 test("CODE_MIRROR (type 0, AddVHRSuffix :1779-1879) — SixteenToNine + g-blocks", () => {

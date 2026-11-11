@@ -9,8 +9,9 @@ import fs from "node:fs/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { parseAre, parseAreEntities } from "../src/formats/are.js";
+import { actorCreBytes, parseAre, parseAreEntities } from "../src/formats/are.js";
 import { serializeAre } from "../src/formats/are-writer.js";
+import { Cre, parseCre, serializeCre } from "../src/formats/cre.js";
 
 /** Helper: one full decode pass over serialized bytes. */
 function reparse(bytes) {
@@ -216,7 +217,10 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 			},
 		],
 		notes: [{ point: { x: 700, y: 800 }, strref: 1234, location: 1, color: 2 }],
-		variables: [{ name: "MYVAR", value: 42 }],
+		variables: [
+			{ name: "MYVAR", value: 42 },
+			{ name: "ANOTHER", value: 987 },
+		],
 		songs: {
 			songList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
 			dayAmbients: { ambient1: "DAYAMB01", ambient2: "", volume: 0 },
@@ -251,6 +255,41 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 	assert.equal(are.areaType, 7);
 	assert.equal(are.exploredBitmapSize, 0); // writer emits no explored bitmap
 	assert.deepEqual(back, entities);
+	const variableView = new DataView(bytes.buffer);
+	assert.equal(variableView.getUint32(are.variablesOffset + 40, true), 42);
+	assert.equal(variableView.getUint32(are.variablesOffset + 84 + 40, true), 987);
+
+	const cre = new Cre();
+	cre.hp = 7;
+	const firstCre = serializeCre(cre);
+	cre.hp = 13;
+	const secondCre = serializeCre(cre);
+	const [actor] = entities.actors;
+	const withCreatures = serializeAre({
+		wedResRef: are.wedResRef,
+		entities: {
+			...entities,
+			actors: [{ ...actor, embeddedCre: firstCre }, actor, { ...actor, embeddedCre: secondCre }],
+		},
+	});
+	const { entities: decoded } = reparse(withCreatures);
+	const [first, external, second] = decoded.actors;
+	assert.deepEqual(external, actor);
+	assert.equal(second.creOffset, first.creOffset + firstCre.length);
+	for (const [stub, expected] of [
+		[first, 7],
+		[second, 13],
+	]) {
+		assert.equal(stub.flags & 1, 0);
+		assert.equal(
+			parseCre({ name: stub.name, bytes: actorCreBytes(withCreatures, stub) }).hp,
+			expected,
+		);
+	}
+	assert.throws(
+		() => serializeAre({ wedResRef: are.wedResRef, entities: decoded }),
+		/Embedded ARE actor Actor One has no CRE bytes/,
+	);
 });
 
 test("ARE writer: real fixture ar0100 survives serialize → re-decode unchanged", async () => {

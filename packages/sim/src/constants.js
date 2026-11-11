@@ -20,6 +20,17 @@ export const TRIGGER_JOINS = 0x4; // Scriptable.h:120
 
 export const TRAVEL_PARTY = 0x4; // Scriptable.h:50, gather the whole party
 export const TRAVEL_DEACTIVATED = 0x100; // TRAP_DEACTIVATED, Scriptable.h:56
+export const TRAP_RESET = 0x2; // TRAP_RESET, Scriptable.h:49 — trap re-arms after firing
+export const CS_PARTY_AI = 0x01; // Game.h:68
+export const CS_HIDEGUI = 0x10; // CS_HIDEGUI, Game.h:73 — HideGUI/UnhideGUI controlStatus bit
+
+/** Animation stances (CharAnimations.h) — model-only mirror. Our sim has no
+ * stance animation machine (scriptable.js); hosts may consume the field. */
+export const ANI = Object.freeze({
+	DIE: 5, // CharAnimations.h:36 IE_ANI_DIE
+	READY: 7, // CharAnimations.h:38 IE_ANI_READY
+	GET_UP: 17, // CharAnimations.h:49 IE_ANI_GET_UP
+});
 
 /** Idle scriptables force-evaluate above this many idle ticks (Scriptable.cpp:211). */
 export const IDLE_TICKS_THRESHOLD = 15;

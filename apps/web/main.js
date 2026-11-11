@@ -11,6 +11,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import {
+	AV_TYPE,
 	avatarStance,
 	composeAreaView,
 	createGameSources,
@@ -21,7 +22,7 @@ import {
 	PATH_MAP_FLAGS,
 	parse2da,
 	parseBam,
-	parseGamNpcRoster,
+	parseGam,
 	parseIds,
 	parseItm,
 	parseLogLevel,
@@ -44,7 +45,9 @@ import {
 	bootArea,
 	buildScriptRegistry,
 	buildSlotMatrix,
+	CS_PARTY_AI,
 	canEquipType,
+	captureCampaignSave,
 	createRng,
 	createTableLoader,
 	DS_NONAME,
@@ -71,8 +74,10 @@ import {
 	makeInventory,
 	makeStack,
 	missingIdsTables,
+	openCampaignSave,
 	openContainer,
 	openDialog,
+	packCampaignSave,
 	pickpocket,
 	prepareThievingTables,
 	putIntoContainer,
@@ -97,8 +102,10 @@ import {
 	unequipSlot,
 	weaponInfoFromHeader,
 } from "@grb/sim";
+import { readSaveSlot, saveInstallKey, writeSaveSlot } from "./autosaves.js";
 import { creatureIdentity, creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import { createIconService } from "./icons.js";
+import { exportSaveFile, importSaveFile } from "./save-file.js";
 import {
 	advanceAnimation,
 	bodyLayout,
@@ -365,7 +372,17 @@ async function boot(filesystem, label, autoArea) {
 		} catch {
 			/* no game strings in this install */
 		}
-		game = { scheduler, areas: renderable, tlk };
+		const install = {
+			scheduler,
+			areas: renderable,
+			tlk,
+			saveKey: null,
+			saveQueue: Promise.resolve(),
+		};
+		game = install;
+		el("resume-autosave").hidden = true;
+		el("import-save").disabled = false;
+		install.saveReady = enableAutosave(filesystem, install);
 		tlkCache.clear(); // new game root → strrefs mean different things
 		// Item icon pipeline for the inventory/trade windows (icons.js):
 		// real ITM inventoryIcon BAMs decoded with the same core+BAM path
@@ -419,6 +436,112 @@ if (bootParams.has("game")) {
 }
 
 areasEl.addEventListener("change", () => areasEl.value && loadArea(areasEl.value));
+
+async function enableAutosave(filesystem, install) {
+	try {
+		install.saveKey = await saveInstallKey(filesystem);
+		const save = await readSaveSlot(install.saveKey, 0);
+		if (game === install && save) el("resume-autosave").hidden = false;
+	} catch (error) {
+		mainLogger.warning("SaveGame", "Autosave storage is unavailable: {}", error.message);
+	}
+}
+
+el("resume-autosave").addEventListener("click", async () => {
+	const install = game;
+	const request = ++areaLoadId;
+	const button = el("resume-autosave");
+	button.disabled = true;
+	try {
+		status("Loading autosave…");
+		await install.saveQueue.catch(() => {});
+		const save = await readSaveSlot(install.saveKey, 0);
+		if (!save) throw new Error("The autosave is unavailable");
+		if (await loadCheckpoint(save, install, request)) gameLog("world", "Autosave loaded.");
+	} catch (error) {
+		if (game === install && request === areaLoadId) {
+			status(`Autosave could not be loaded: ${error.message}`, true);
+		}
+	} finally {
+		button.disabled = false;
+	}
+});
+
+async function loadCheckpoint(save, install, request) {
+	if (game !== install || request !== areaLoadId) return false;
+	const checkpoint = openCampaignSave(save, { rng: createRng(SIM_SEED) });
+	if (!install.areas.includes(checkpoint.currentArea)) {
+		throw new Error(`${checkpoint.currentArea} is unavailable in this install`);
+	}
+	const prepared = await prepareAreaView(install.scheduler, checkpoint.currentArea);
+	try {
+		if (game !== install || request !== areaLoadId) return false;
+		if (!(await startSim({ checkpoint, prepared, request }))) return false;
+		el("walk").checked = true;
+		return true;
+	} finally {
+		if (prepared.image !== bitmap) {
+			prepared.image.close();
+			for (const door of prepared.doors.values()) for (const cell of door.cells) cell.image.close();
+		}
+	}
+}
+
+function captureSession(session) {
+	const world = session?.game;
+	if (!session?.isCampaign) throw new Error("Start or resume a campaign before saving");
+	// SaveGameIterator.cpp:453–547. The remaining GemRB eligibility
+	// checks are pending. Capture validates the party is gathered.
+	if (session.traveling || world.activeDialog || world.cutSceneMode || world.combatCounter) {
+		throw new Error("Cannot save during travel, dialogue, a cutscene or combat");
+	}
+	return captureCampaignSave({
+		game: world,
+		areas: session.areas.values(),
+		selectedParty: session.selectedParty,
+		template: session.campaignTemplate,
+	});
+}
+
+el("export-save").addEventListener("click", async () => {
+	const session = sim;
+	const install = game;
+	try {
+		const capture = captureSession(session);
+		const area = session.map.id;
+		await install.saveReady;
+		if (!install.saveKey) throw new Error("Game installation could not be identified");
+		const save = await packCampaignSave(capture, webCompression, session.savedArchive);
+		const bytes = exportSaveFile(save, install.saveKey);
+		const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `BG2-${area}-save.zip`;
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	} catch (error) {
+		if (sim === session) status(`Save export failed: ${error.message}`, true);
+	}
+});
+
+const saveFileInput = /** @type {HTMLInputElement} */ (el("import-save-file"));
+el("import-save").addEventListener("click", () => saveFileInput.click());
+saveFileInput.addEventListener("change", async () => {
+	const file = saveFileInput.files?.[0];
+	saveFileInput.value = "";
+	if (!file || !game) return;
+	const install = game;
+	const request = ++areaLoadId;
+	try {
+		status("Importing save…");
+		await install.saveReady;
+		const save = importSaveFile(new Uint8Array(await file.arrayBuffer()), install.saveKey);
+		if (await loadCheckpoint(save, install, request)) gameLog("world", "Save imported.");
+	} catch (error) {
+		if (game === install && request === areaLoadId)
+			status(`Save import failed: ${error.message}`, true);
+	}
+});
 
 async function prepareAreaView(scheduler, name) {
 	const area = await composeAreaView({ scheduler, name });
@@ -796,15 +919,18 @@ let simGen = 0; // invalidates in-flight async boots when the toggle flips
  * }} Sim
  */
 
-async function startSim() {
-	stopSim();
+async function startSim(resume = null) {
+	const install = game;
+	if (!resume) stopSim();
 	const gen = ++simGen;
-	const sr = areaData?.searchmap;
+	const campaignStart = resume ? null : areaData?.campaignStart;
+	const sr = resume ? resume.prepared.area.searchmap : areaData?.searchmap;
 	if (!sr) {
+		if (resume) throw new Error("The saved area has no searchmap");
 		el("walk").checked = false;
 		return;
 	}
-	status(`${areaLabel} — booting area scripts…`);
+	if (!resume) status(`${areaLabel} — booting area scripts…`);
 	const grid = new Searchmap(sr);
 	// KEY ids → numeric opcodes, exactly like GemRB loads TRIGGER.ids /
 	// ACTION.ids at startup. OBJECT.ids feeds ParseText's GetIdsValue for
@@ -812,11 +938,11 @@ async function startSim() {
 	// back to empty text, so the sim still runs (unbound opcodes just no-op).
 	const [triggerIdsText, actionIdsText, objectIdsText, instantIdsText, actSleepIdsText] =
 		await Promise.all([
-			game.scheduler.getText("TRIGGER", TYPE_BY_EXT.ids).catch(() => ""),
-			game.scheduler.getText("ACTION", TYPE_BY_EXT.ids).catch(() => ""),
-			game.scheduler.getText("OBJECT", TYPE_BY_EXT.ids).catch(() => ""),
-			game.scheduler.getText("INSTANT", TYPE_BY_EXT.ids).catch(() => ""),
-			game.scheduler.getText("ACTSLEEP", TYPE_BY_EXT.ids).catch(() => ""),
+			install.scheduler.getText("TRIGGER", TYPE_BY_EXT.ids).catch(() => ""),
+			install.scheduler.getText("ACTION", TYPE_BY_EXT.ids).catch(() => ""),
+			install.scheduler.getText("OBJECT", TYPE_BY_EXT.ids).catch(() => ""),
+			install.scheduler.getText("INSTANT", TYPE_BY_EXT.ids).catch(() => ""),
+			install.scheduler.getText("ACTSLEEP", TYPE_BY_EXT.ids).catch(() => ""),
 		]);
 	// Thieving tables, loaded once per area boot (GemRB loads them lazily in
 	// Core::Bootstrap — Interface.cpp:138–164 ability tables,
@@ -826,7 +952,7 @@ async function startSim() {
 	// unhardcoded/ tables — GemRB's loader requires it, so it is required
 	// here too (equip.js header).
 	const twoDa = (n) =>
-		game.scheduler
+		install.scheduler
 			.getBytes(n, TYPE_BY_EXT["2da"])
 			.then((b) => parse2da(new TextDecoder().decode(b), n))
 			.catch(() => null);
@@ -854,28 +980,37 @@ async function startSim() {
 	// nonzero int0 **enables** interrupts (Actions.cpp:6777), inverting the
 	// opcode's meaning. Load every referenced table the disc ships.
 	for (const table of missingIdsTables(scriptRegistry)) {
-		const text = await game.scheduler.getText(table.toUpperCase(), TYPE_BY_EXT.ids).catch(() => "");
+		const text = await install.scheduler
+			.getText(table.toUpperCase(), TYPE_BY_EXT.ids)
+			.catch(() => "");
 		if (text) scriptRegistry.idsTables.set(table, parseIds(text, `${table}.ids`));
 	}
-	let campaignRoster = [];
-	if (areaData.campaignStart) {
+	let campaignTemplate = resume?.checkpoint.campaign ?? null;
+	if (campaignStart) {
 		// GAMImporter.cpp:191–196 loads persistent NPCs from the campaign
 		// template. Explicit area previews use only the ARE placements.
 		try {
-			const bytes = await game.scheduler.getBytes("BALDUR", TYPE_BY_EXT.gam);
-			if (bytes) campaignRoster = parseGamNpcRoster({ name: "BALDUR.GAM", bytes });
-			else mainLogger.warning("Game", "BALDUR.GAM unavailable; campaign NPC roster is empty");
+			const bytes = await install.scheduler.getBytes("BALDUR", TYPE_BY_EXT.gam);
+			if (bytes) {
+				campaignTemplate = parseGam({ name: "BALDUR.GAM", bytes });
+			} else {
+				mainLogger.warning("Game", "BALDUR.GAM unavailable; campaign NPC roster is empty");
+			}
 		} catch (error) {
 			mainLogger.warning("Game", "Could not load the campaign NPC roster: {}", error.message);
 		}
-		if (gen !== simGen) return;
 	}
-	const g = new Game({
-		rng: createRng(SIM_SEED),
-		scriptRegistry,
-		campaignRoster,
-		cutscenesEnabled: Boolean(areaData.campaignStart),
-	});
+	if (gen !== simGen || game !== install || (resume && resume.request !== areaLoadId)) return false;
+	const g =
+		resume?.checkpoint.game ??
+		new Game({
+			rng: createRng(SIM_SEED),
+			scriptRegistry,
+			campaignRoster: campaignTemplate?.npcs,
+			controlStatus: campaignTemplate?.controlStatus,
+			cutscenesEnabled: Boolean(campaignStart),
+		});
+	g.scriptRegistry = scriptRegistry;
 	// FeedbackLevel (Interface.h:697) defaults to 0 — engine-faithful
 	// silence. DOCUMENTED DEVIATION: this host raises it to
 	// FT_ACTIONS|FT_MISC so thieving feedback (lockpicked/bashed/pickpocket
@@ -892,105 +1027,105 @@ async function startSim() {
 	// Dialog/journal text resolves through game.tlk (dialog.js resolveText);
 	// the TLK is loaded from the install root above, outside the KEY, so the
 	// host injects it — same adapter pattern as the scheduler.
-	g.tlk = game.tlk;
+	g.tlk = install.tlk;
 	let booted = null;
 	try {
-		booted = await bootArea({
-			scheduler: game.scheduler,
-			game: g,
-			areaResRef: areasEl.value,
-			searchmap: grid,
-			log: (m) => g.log.push(m),
-		});
+		const opts = { scheduler: install.scheduler, searchmap: grid, log: (m) => g.log.push(m) };
+		booted = resume
+			? await resume.checkpoint.loadCurrentArea({ ...opts, compression: webCompression })
+			: await bootArea({ ...opts, game: g, areaResRef: areasEl.value });
 	} catch (err) {
+		if (resume) throw err;
 		if (gen === simGen) {
 			el("walk").checked = false;
 			status(`${areaLabel} — area scripts failed: ${err.message}`, true);
 		}
 		return;
 	}
-	if (gen !== simGen) return; // toggle flipped while CREs/BCSs streamed in
+	g.chargenTables = await loadChargenTables(g.tableLoader);
+	if (gen !== simGen || game !== install || (resume && resume.request !== areaLoadId)) return false;
 	const map = booted.map;
-	// The click-to-walk player character: a scriptless party member on top
-	// of the scripted world (sprite anims + savegame party land later). Its
-	// look and numbers are pseudo-randomized per run by chargen.js rolled on
-	// the game RNG stream (user request: "default character / pseudorandomized
-	// look/stats") — see packages/sim/src/chargen.js for the BG2 shape and the
-	// deviations (no CharGen.py, no CONMOD).
-	const pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
-	pc.isPC = true;
-	pc.allegiance = EA.PC; // Actions.cpp:3113, the party-join allegiance
-	// Level-up numbers come from the disc tables when present — THAC0.2da,
-	// hpclass→HPWAR/HPWIZ/HPROC-style tables, strtgold.2da (the LUCommon +
-	// CharGenEnd law, sim/levelup.js). g.tableLoader exists by now: bootArea
-	// ran above. `game.chargen` keeps the roll so the UI "New hero" button
-	// rerolls this PC in place; `game.chargenTables` caches the loader pass.
-	g.chargenTables ??= await loadChargenTables(g.tableLoader ?? null);
-	const gen0 = makeDefaultPC({ rng: g.rng, tables: g.chargenTables });
-	g.chargen = gen0;
-	applyChargen(pc, gen0);
-	// PC stat table (sim/stats.js StatTable — the Modified[] recomputed every
-	// tick by map.js updateEffects): the AC law reads it (ArmorClass::RefreshTotal,
-	// CombatInfo.cpp:88–94; combat.js attackRoll), and equipping blocks write
-	// into it through the fx queue (sim/equip-effects.js → OpcodeStatMods).
-	// Natural armor goes in as the base (Actor::SetNatural → BaseStats[IE_ARMORCLASS],
-	// CombatInfo.cpp:106–114); gemrb builds the whole table from the CRE at
-	// import — deviation: we seed only AC, every other line still lives on the
-	// legacy host fields the UI already reads.
-	pc.stats = new StatTable();
-	pc.stats.setBase(STAT.AC, gen0.ac);
-	pc.stats.setBase(STAT.VISUALRANGE, 28); // CREImporter.cpp:827, standard visual range
-	// MOVEMENTRATE must be seeded once a stats table exists: movable.js
-	// speed() prefers stats.getStat over the legacy actor.movementRate
-	// fallback (Actor.cpp:403–427), and an unset base reads 0 → frozen
-	// player (caught by the walking e2e). Same seed as area-boot.js:300;
-	// real value comes from moverate.2da keyed by animId (phase-6).
-	pc.stats.setBase(STAT.MOVEMENTRATE, 9);
-	// Party inventory (makeInventory → {items, gold} — packages/sim/src/
-	// inventory.js): stacks are engine-shaped entries ({resref, usages…}),
-	// gold is the party pool steal events pay into. The host places the
-	// model on the PC; every mutation goes through inventory.js.
-	// pc.inv + the starting kit are created by applyChargen above (makeStack/
-	// addItem — packages/sim/src/inventory.js); gold is the party pool steal
-	// events pay into. The host places the model on the PC; every mutation
-	// goes through inventory.js.
-	// An explicit preview uses the first entrance or CENTER as a host
-	// convenience (Map.cpp:258–338 supplies the entrance offset). The fresh
-	// campaign start is an absolute point (Game.cpp:393–431).
-	const campaignStart = areaData.campaignStart;
-	const bootEntrance = map.entrances[0] ?? null;
-	const placement =
-		campaignStart ??
-		resolveEntrancePlacement(map, {
-			entrance: bootEntrance,
-			direction: bootEntrance ? 0 : ADIRF.CENTER,
-			widthPx: grid.width * SEARCHMAP_TILE_WIDTH,
-			heightPx: grid.height * SEARCHMAP_TILE_HEIGHT,
-			log: (level, msg, ...args) =>
-				mainLogger.log(
-					level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
-					"Map",
-					msg,
-					...args,
-				),
-		});
-	pc.pos = campaignStart
-		? { ...placement.pos }
-		: snapToWalkable(map, placement.pos, (level, msg, ...args) =>
-				mainLogger.log(
-					level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
-					"Map",
-					msg,
-					...args,
-				),
-			);
-	pc.oldPos = { ...pc.pos };
-	if (placement.face >= 0) pc.facing = placement.face;
-	pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
-	pc.circleSize = 1;
-	pc.movable = new Movable({ actor: pc, map });
-	map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
-	g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
+	let pc = g.party[0];
+	if (!resume) {
+		// The click-to-walk player character: a scriptless party member on top
+		// of the scripted world (sprite anims + savegame party land later). Its
+		// look and numbers are pseudo-randomized per run by chargen.js rolled on
+		// the game RNG stream (user request: "default character / pseudorandomized
+		// look/stats") — see packages/sim/src/chargen.js for the BG2 shape and the
+		// deviations (no CharGen.py, no CONMOD).
+		pc = new Scriptable({ type: TYPE.ACTOR, scriptName: "pc" });
+		pc.isPC = true;
+		pc.allegiance = EA.PC; // Actions.cpp:3113, the party-join allegiance
+		// Level-up numbers come from the disc tables when present — THAC0.2da,
+		// hpclass→HPWAR/HPWIZ/HPROC-style tables, strtgold.2da (the LUCommon +
+		// CharGenEnd law, sim/levelup.js). g.tableLoader exists by now: bootArea
+		// ran above. `game.chargen` keeps the roll so the UI "New hero" button
+		// rerolls this PC in place; `game.chargenTables` caches the loader pass.
+		const gen0 = makeDefaultPC({ rng: g.rng, tables: g.chargenTables });
+		g.chargen = gen0;
+		applyChargen(pc, gen0);
+		// PC stat table (sim/stats.js StatTable — the Modified[] recomputed every
+		// tick by map.js updateEffects): the AC law reads it (ArmorClass::RefreshTotal,
+		// CombatInfo.cpp:88–94; combat.js attackRoll), and equipping blocks write
+		// into it through the fx queue (sim/equip-effects.js → OpcodeStatMods).
+		// Natural armor goes in as the base (Actor::SetNatural → BaseStats[IE_ARMORCLASS],
+		// CombatInfo.cpp:106–114); gemrb builds the whole table from the CRE at
+		// import — deviation: we seed only AC, every other line still lives on the
+		// legacy host fields the UI already reads.
+		pc.stats = new StatTable();
+		pc.stats.setBase(STAT.AC, gen0.ac);
+		pc.stats.setBase(STAT.VISUALRANGE, 28); // CREImporter.cpp:827, standard visual range
+		// MOVEMENTRATE must be seeded once a stats table exists: movable.js
+		// speed() prefers stats.getStat over the legacy actor.movementRate
+		// fallback (Actor.cpp:403–427), and an unset base reads 0 → frozen
+		// player (caught by the walking e2e). Same seed as area-boot.js:300;
+		// real value comes from moverate.2da keyed by animId (phase-6).
+		pc.stats.setBase(STAT.MOVEMENTRATE, 9);
+		// Party inventory (makeInventory → {items, gold} — packages/sim/src/
+		// inventory.js): stacks are engine-shaped entries ({resref, usages…}),
+		// gold is the party pool steal events pay into. The host places the
+		// model on the PC; every mutation goes through inventory.js.
+		// pc.inv + the starting kit are created by applyChargen above (makeStack/
+		// addItem — packages/sim/src/inventory.js); gold is the party pool steal
+		// events pay into. The host places the model on the PC; every mutation
+		// goes through inventory.js.
+		// An explicit preview uses the first entrance or CENTER as a host
+		// convenience (Map.cpp:258–338 supplies the entrance offset). The fresh
+		// campaign start is an absolute point (Game.cpp:393–431).
+		const bootEntrance = map.entrances[0] ?? null;
+		const placement =
+			campaignStart ??
+			resolveEntrancePlacement(map, {
+				entrance: bootEntrance,
+				direction: bootEntrance ? 0 : ADIRF.CENTER,
+				widthPx: grid.width * SEARCHMAP_TILE_WIDTH,
+				heightPx: grid.height * SEARCHMAP_TILE_HEIGHT,
+				log: (level, msg, ...args) =>
+					mainLogger.log(
+						level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
+						"Map",
+						msg,
+						...args,
+					),
+			});
+		pc.pos = campaignStart
+			? { ...placement.pos }
+			: snapToWalkable(map, placement.pos, (level, msg, ...args) =>
+					mainLogger.log(
+						level === "ERROR" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,
+						"Map",
+						msg,
+						...args,
+					),
+				);
+		pc.oldPos = { ...pc.pos };
+		if (placement.face >= 0) pc.facing = placement.face;
+		pc.movementRate = 15; // BG2 human: StepTime 566 / (1500/15) = 11.32 px/tick
+		pc.circleSize = 1;
+		pc.movable = new Movable({ actor: pc, map });
+		map.addActor(pc, g); // stamps the searchmap (Map::AddActor → BlockSearchMapFor)
+		g.party.push(pc); // Player1/Protagonist selectors resolve through party[]
+	}
 	// NOTE: the character-window snapshot push happens once `sim` exists
 	// (bindTradeUi site below); pushChar reads sim.pc, so it must not run here.
 	// Off-screen scripts: the real mechanism is Map::SetPriority
@@ -1052,7 +1187,7 @@ async function startSim() {
 					let entry = itmCache.get(resref);
 					if (!entry) {
 						entry = { itemType: -1, flags: 0, equippingEffects: [], weapon: null, ready: null };
-						entry.ready = game.scheduler
+						entry.ready = install.scheduler
 							.getBytes(resref, TYPE_BY_EXT.itm)
 							.then((bytes) => {
 								const itm = parseItm({ name: resref, bytes });
@@ -1087,12 +1222,16 @@ async function startSim() {
 				};
 			})()
 		: null;
+	if (resume) stopSim();
 	sim = {
 		game: g,
 		map,
 		pc,
-		selectedParty: new Set([pc]),
+		selectedParty: resume ? booted.selectedParty : new Set([pc]),
 		booted,
+		isCampaign: Boolean(resume || campaignStart),
+		campaignTemplate,
+		savedArchive: resume?.checkpoint.archive ?? null,
 		// In-memory area swap-out adapter (Game.cpp:745–783). The game
 		// keeps one resident map; previews still start an independent session.
 		areas: new Map([[map.id, booted]]),
@@ -1119,6 +1258,33 @@ async function startSim() {
 		face: 0,
 		paused: false,
 	};
+	if (resume) {
+		displayArea(map.id, resume.prepared);
+		sim.travelRegion = findTravelForParty(sim)?.region ?? null;
+	}
+	el("export-save").disabled = !sim.isCampaign;
+	if (sim.isCampaign) {
+		const session = sim;
+		g.onSaveGame = (slot) => {
+			const snapshot = captureSession(session);
+			// Capture above before the script continues. Serialize and commit
+			// in order so two requests for the same slot cannot race.
+			const job = install.saveQueue
+				.catch(() => {})
+				.then(async () => {
+					await install.saveReady;
+					if (!install.saveKey) throw new Error("Browser save storage is unavailable");
+					const save = await packCampaignSave(snapshot, webCompression, session.savedArchive);
+					await writeSaveSlot(install.saveKey, slot, save);
+					if (slot === 0 && game === install) {
+						el("resume-autosave").hidden = false;
+						if (sim === session) gameLog("world", "Autosave created.");
+					}
+				});
+			install.saveQueue = job;
+			return job;
+		};
+	}
 	// Scripted conversations take over the screen exactly as BG2 does:
 	// DialogHandler::InitDialog (DialogHandler.cpp:48–127) opens the dialog
 	// UI for ANY conversation — however it started — and sets DF_IN_DIALOG.
@@ -1196,6 +1362,8 @@ async function startSim() {
 			pushMessage({ cat: "story", name, text: param === undefined ? line : `${line}: ${param}` });
 	};
 	window.__grbSim = sim; // e2e hook
+	el("party-ai").checked = Boolean(g.controlStatus & CS_PARTY_AI);
+	el("party-ai-wrap").hidden = false;
 	// View-side e2e hook: camera (screen↔world maths for click tests), a
 	// probe for resolved actor body sprites (WeakMap is not enumerable), and
 	// the host-side TLK name cache (rule 5: names never mutate sim actors).
@@ -1286,6 +1454,7 @@ async function startSim() {
 		pendingWalk = null;
 		orderWalk(w.sx, w.sy); // honor a click made while CREs streamed in
 	}
+	return true;
 }
 
 function findTravelForParty({ game: world, map, pc }) {
@@ -1347,6 +1516,7 @@ async function travelToArea(session, { dest, entrance, flags }) {
 				scheduler: install.scheduler,
 				game: world,
 				areaResRef: name,
+				areaBytes: await session.savedArchive?.getBytes(`${name}.are`, webCompression),
 				searchmap: new Searchmap(prepared.area.searchmap),
 				mount: false,
 				log: (msg) => world.log.push(msg),
@@ -1406,6 +1576,8 @@ async function travelToArea(session, { dest, entrance, flags }) {
 
 function stopSim() {
 	simGen++; // invalidate in-flight boots
+	el("export-save").disabled = true;
+	el("party-ai-wrap").hidden = true;
 	closeInspect(); // the inspected actor dies with the sim (new area = new actors)
 	pendingAction = null; // queued walk-then-act dies with it too
 	closeCtxMenu();
@@ -1735,6 +1907,7 @@ function decodeCycleFrames(entry, resolved) {
 	if (cached) return cached;
 	const p = (async () => {
 		const out = [];
+		const filterPlaceholders = entry.row?.animType !== AV_TYPE.BIRD;
 		for (let i = 0; i < resolved.cycle.framesCount; i++) {
 			try {
 				// Paperdoll palette for PALETTE "0" bodies, else the BAM's own
@@ -1743,7 +1916,8 @@ function decodeCycleFrames(entry, resolved) {
 					resolved.cycle.firstFrame + i,
 					entry.palette ?? undefined,
 				);
-				if (f.w < 5 || f.h < 5) continue; // placeholder slot
+				// ABIRG1 includes opaque flight frames only four pixels wide.
+				if (filterPlaceholders && (f.w < 5 || f.h < 5)) continue;
 				const image = await createImageBitmap(
 					new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h),
 				);
@@ -3362,6 +3536,14 @@ view.addEventListener("wheel", (e) => {
 el("ents").addEventListener("change", () => {
 	mainLogger.debug("UI", "toggle entities = {}", el("ents").checked);
 	draw();
+});
+el("party-ai").addEventListener("change", (event) => {
+	if (!sim) return;
+	// GUIScripts/MenuWindow.py:286–304 toggles the original Party AI flag.
+	const world = sim.game;
+	world.controlStatus = event.target.checked
+		? world.controlStatus | CS_PARTY_AI
+		: world.controlStatus & ~CS_PARTY_AI;
 });
 el("walk").addEventListener("change", () => {
 	mainLogger.message("UI", "walk sim = {} ({} engine ticks/sec)", el("walk").checked, 60);

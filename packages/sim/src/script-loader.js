@@ -61,7 +61,10 @@ export function createScriptLoader(scheduler, { emit = () => {} } = {}) {
 				return null;
 			}
 			const parsed = parseBcs({ name: key, bytes });
-			if (parsed.blocks.length > 0) compiled = new CompiledScript(parsed);
+			if (parsed.blocks.length > 0) {
+				compiled = new CompiledScript(parsed);
+				compiled.resRef = key;
+			}
 		} catch (err) {
 			// a dangling script ref is inert (GemRB logs "not found" and moves on)
 			emit(`script ${key} not loaded: ${err.message}`, LOG_LEVEL.WARNING);

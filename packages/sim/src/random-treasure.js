@@ -109,7 +109,7 @@ export class RandomTreasure {
 				// Interface.cpp:3416: validate as a real item; malformed/placeholder → drop.
 				const exists = await this.hasItem(resref);
 				if (!exists) {
-					this.log(`random-treasure: nonexistent random item (bad table entry): ${resref}`);
+					this.log(`Nonexistent random item (bad table entry) detected: ${resref}`);
 					return null;
 				}
 				return { ...item, resref, usages };

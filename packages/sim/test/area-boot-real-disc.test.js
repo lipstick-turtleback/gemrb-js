@@ -13,6 +13,65 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
+test("a saved AR0602 archive restores area variables, door state and an embedded actor", {
+	skip,
+}, async () => {
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const {
+		createGameSources,
+		parseAre,
+		parseAreEntities,
+		parseCre,
+		parseSav,
+		serializeAre,
+		serializeCre,
+		serializeSav,
+		TYPE_BY_EXT,
+	} = await import("@grb/core");
+	const { Game, bootArea, DOOR_OPEN } = await import("@grb/sim");
+	const { scheduler } = await createGameSources(
+		new NodeFilesystem(GAME_PATH),
+		{ gamePath: GAME_PATH },
+		{ compression: nodeCompression },
+	);
+	const name = "AR0602";
+	const original = await scheduler.getBytes(name, TYPE_BY_EXT.are);
+	const header = parseAre({ name, bytes: original });
+	const entities = parseAreEntities(original, header);
+	const stub = entities.actors.find((actor) => actor.creResRef === "DUECLA01");
+	const cre = parseCre({
+		name: stub.creResRef,
+		bytes: await scheduler.getBytes(stub.creResRef, TYPE_BY_EXT.cre),
+	});
+	assert.notEqual(cre.hp, 9);
+	cre.hp = 9;
+	stub.embeddedCre = serializeCre(cre);
+	stub.talkCount = 3;
+	entities.variables.push({ name: "NEWGAME", value: 1 }, { name: "MOVESCREEN", value: 1 });
+	entities.doors.find((door) => door.longName === "Cell03").flags |= DOOR_OPEN;
+	const packed = await serializeSav(
+		[{ name: "AR0602.ARE", bytes: serializeAre({ ...header, entities }) }],
+		nodeCompression,
+	);
+	const archive = parseSav({ name: "saved.sav", bytes: packed });
+	const game = new Game({ rng: () => 0.5 });
+	const { map } = await bootArea({
+		scheduler,
+		game,
+		areaResRef: name,
+		areaBytes: await archive.getBytes("ar0602.are", nodeCompression),
+	});
+	assert.equal(game.currentMap, map);
+	const restored = map.actors.find((actor) => actor.cre?.scriptName === cre.scriptName);
+	assert.equal(restored.hp, 9);
+	assert.equal(restored.talkCount, 3);
+	assert.equal(game.getVariable("NewGame", name), 1);
+	assert.equal(game.getVariable("MoveScreen", name), 1);
+	assert.ok(map.doors.find((door) => door.scriptName === "Cell03").isDoorOpen());
+	assert.deepEqual(await scheduler.getBytes(name, TYPE_BY_EXT.are), original);
+});
+
 test("AR0602 runs its authored startup on the first tick and then resumes its stagger", {
 	skip,
 }, async () => {
@@ -69,7 +128,12 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		STAT,
 		bootArea,
 		buildScriptRegistry,
+		captureCampaignSave,
+		ensureFxqueue,
+		makeStack,
 		makeInventory,
+		openCampaignSave,
+		packCampaignSave,
 		openDialog,
 		takeFromContainer,
 	} = await import("@grb/sim");
@@ -91,14 +155,37 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		bytes: await scheduler.getBytes("BALDUR", TYPE_BY_EXT.gam),
 	});
 	assert.equal(campaignRoster.length, 22);
-	const game = new Game({ scriptRegistry: registry, campaignRoster, rng: () => 0.5 });
-	const searchmap = new Searchmap(
-		parseSearchmap({
-			name: "AR0602SR",
-			bytes: await scheduler.getBytes("AR0602SR", TYPE_BY_EXT.bmp),
-		}),
-	);
-	const { map } = await bootArea({ scheduler, game, areaResRef: "AR0602", searchmap });
+	const saveRequests = [];
+	let snapshot;
+	let booted;
+	let pc;
+	const game = new Game({
+		scriptRegistry: registry,
+		campaignRoster,
+		rng: () => 0.5,
+		onSaveGame: (slot, world) => {
+			saveRequests.push({
+				slot,
+				area: world.currentMap.id,
+				party: world.party.map((actor) => actor.scriptName.toLowerCase()),
+				moveScreen: world.getVariable("MoveScreen", "AR0602"),
+				dialog: world.activeDialog,
+				cutscene: world.cutSceneMode,
+			});
+			snapshot = captureCampaignSave({
+				game: world,
+				areas: [booted],
+				selectedParty: new Set([pc]),
+			});
+		},
+	});
+	const searchmapData = {
+		name: "AR0602SR",
+		bytes: await scheduler.getBytes("AR0602SR", TYPE_BY_EXT.bmp),
+	};
+	const searchmap = new Searchmap(parseSearchmap(searchmapData));
+	booted = await bootArea({ scheduler, game, areaResRef: "AR0602", searchmap });
+	const { map } = booted;
 	const cell = map.doors.find((door) => door.scriptName === "Cell03");
 	assert.ok(cell.isLocked());
 	const [{ x: doorX, y: doorY }] = cell.closedImpeded;
@@ -109,7 +196,7 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	assert.equal(imoen.talkCount, 0);
 	assert.equal(game.findActorByScriptName("MINSC")?.creResRef, "MINSC7");
 	assert.equal(game.findActorByScriptName("JAHEIRA")?.creResRef, "JAHEIR7");
-	const pc = new Scriptable({ scriptName: "pc" });
+	pc = new Scriptable({ scriptName: "pc" });
 	pc.pos = { x: 3741, y: 2801 };
 	pc.isPC = true;
 	pc.hp = pc.hpMax = 500;
@@ -139,6 +226,7 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	assert.equal(game.activeDialog?.resRef.toUpperCase(), "IMOEN10");
 	assert.equal(game.activeDialog?.target.globalId, imoen.globalId);
 	assert.equal(imoen.talkCount, 1);
+	assert.deepEqual(saveRequests, []);
 	const rescue = game.activeDialog;
 	const imoenId = imoen.globalId;
 	const imoenPos = { ...imoen.pos };
@@ -149,6 +237,21 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		await rescue.chooseOption(reply.slot);
 	}
 	assert.equal(game.activeDialog, null);
+	pc.name = "Checkpoint PC";
+	pc.inv.gold = 70;
+	pc.inv.items.push(makeStack({ resref: "SW1H01", usages: [1, 0, 0], flags: 1 }));
+	pc.inv.items[0].location = 35;
+	pc.weapon = { resRef: "SW1H01" };
+	pc.scriptVariables = new Map([["OPENINGPROBE", 7]]);
+	const buffExpiry = game.gameTime + 400;
+	ensureFxqueue(pc).addEffect({
+		opcode: 44,
+		parameter1: 2,
+		parameter2: 0,
+		timingMode: 0x1000,
+		duration: buffExpiry,
+	});
+	game.addJournalEntry(702);
 	for (let tick = 0; tick < 32 && game.party.length === 1; tick++) game.worldTick();
 	assert.deepEqual(game.party, [pc, imoen]);
 	assert.equal(imoen.globalId, imoenId);
@@ -174,6 +277,82 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	game.advanceTicks(80);
 	assert.equal(game.findActorByScriptName("CSJON"), null);
 	assert.ok(Math.hypot(pc.x - corridor.x, pc.y - corridor.y) < 16);
+	// AR0602 sets MoveScreen before issuing SaveGame(0), so this scene
+	// should request the native Auto-Save slot exactly once.
+	assert.deepEqual(saveRequests, [
+		{
+			slot: 0,
+			area: "AR0602",
+			party: ["pc", "imoen"],
+			moveScreen: 1,
+			dialog: null,
+			cutscene: false,
+		},
+	]);
+	assert.ok(snapshot);
+	const retainedArea = await scheduler.getBytes("AR0601", TYPE_BY_EXT.are);
+	snapshot.files.push({ name: "AR0601.ARE", bytes: retainedArea });
+	const restored = openCampaignSave(await packCampaignSave(snapshot, nodeCompression), {
+		scriptRegistry: registry,
+		rng: () => 0.5,
+	});
+	const reloaded = await restored.loadCurrentArea({
+		scheduler,
+		searchmap: new Searchmap(parseSearchmap(searchmapData)),
+		compression: nodeCompression,
+	});
+	const [reloadedPc, reloadedImoen] = restored.game.party;
+	assert.equal(restored.currentArea, "AR0602");
+	assert.equal(reloadedPc.name, "Checkpoint PC");
+	assert.equal(reloadedPc.hp, pc.hp);
+	assert.deepEqual(reloadedPc.pos, { x: 3741, y: 2801 });
+	assert.deepEqual(
+		reloadedPc.inv.items.map((item) => [item.resref, item.location]),
+		[["SW1H01", 35]],
+	);
+	assert.equal(reloadedPc.weapon?.resRef, "SW1H01");
+	assert.equal(reloadedPc.inv.gold, 70);
+	assert.equal(reloadedPc.scriptVariables.get("OPENINGPROBE"), 7);
+	assert.equal(
+		reloadedPc.fxqueue.effects.find((effect) => effect.opcode === 44)?.duration,
+		buffExpiry,
+	);
+	assert.deepEqual([...reloaded.selectedParty], [reloadedPc]);
+	assert.equal(reloadedImoen.dialogResRef, "IMOENJ");
+	assert.equal(reloadedImoen.talkCount, 1);
+	assert.equal(
+		reloaded.map.actors.filter((actor) => actor.scriptName.toUpperCase() === "IMOEN").length,
+		1,
+	);
+	assert.equal(restored.game.getVariable("CHAPTER"), 1);
+	assert.equal(restored.game.getVariable("MoveScreen", "AR0602"), 1);
+	assert.ok(restored.game.findJournalEntry(702));
+	assert.ok(reloaded.map.doors.find((door) => door.scriptName === "Cell03").isDoorOpen());
+	assert.equal(reloaded.map.searchmap.cellFlags(doorX, doorY) & PATH_MAP_FLAGS.DOOR_IMPASSABLE, 0);
+	restored.game.advanceTicks(16);
+	assert.equal(restored.game.activeDialog, null);
+	assert.equal(restored.game.cutSceneMode, false);
+	assert.equal(restored.game.findActorByScriptName("CSJON"), null);
+	if (Math.hypot(reloadedImoen.x - companionGoal.x, reloadedImoen.y - companionGoal.y) >= 16) {
+		assert.equal(reloadedImoen.movable.walkTo(companionGoal), true);
+		restored.game.advanceTicks(80);
+	}
+	assert.equal(reloadedPc.movable.walkTo(corridor), true);
+	restored.game.advanceTicks(80);
+	assert.ok(Math.hypot(reloadedPc.x - corridor.x, reloadedPc.y - corridor.y) < 16);
+	restored.game.setVariable("ResumeProbe", "AR0602", 1);
+	const resaved = openCampaignSave(
+		await packCampaignSave(
+			captureCampaignSave({ game: restored.game, areas: [reloaded], template: restored.campaign }),
+			nodeCompression,
+			restored.archive,
+		),
+	);
+	assert.deepEqual(await resaved.archive.getBytes("ar0601.are", nodeCompression), retainedArea);
+	assert.notDeepEqual(
+		await resaved.archive.getBytes("ar0602.are", nodeCompression),
+		await restored.archive.getBytes("ar0602.are", nodeCompression),
+	);
 
 	const walk = async (target, distance = 0) => {
 		assert.equal(pc.movable.walkTo(target, distance), true);
@@ -259,6 +438,26 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	assert.equal(hasItem("MISC4C"), false);
 	await walk({ x: 1976, y: 258 });
 	assert.equal(map.findTravelTarget(pc.pos)?.name, "Tran0601");
+	const exitSave = openCampaignSave(
+		await packCampaignSave(captureCampaignSave({ game, areas: [booted] }), nodeCompression),
+	);
+	const exitArea = await exitSave.loadCurrentArea({
+		scheduler,
+		searchmap: new Searchmap(parseSearchmap(searchmapData)),
+		compression: nodeCompression,
+	});
+	assert.equal(exitSave.game.getVariable("DoorsOpen", "AR0602"), 1);
+	assert.ok(exitArea.map.doors.find((door) => door.scriptName === "Door0601").isDoorOpen());
+	assert.ok(
+		!exitArea.map.containers
+			.find((container) => container.scriptName === "Shelf2")
+			.items.some((item) => item.resref.toUpperCase() === "MISC4C"),
+	);
+	assert.ok(
+		exitArea.map.actors
+			.find((actor) => actor.creResRef === "IGOLEM01")
+			.inv.items.some((item) => item.resref.toUpperCase() === "MISC4A"),
+	);
 });
 
 test("bootArea loads AR0601 actors with compiled scripts and survives ticks", {

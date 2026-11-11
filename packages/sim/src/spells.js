@@ -54,6 +54,7 @@ import {
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
 import { die, feetToPixels, immobileTarget, isInvisibleTo } from "./combat.js";
 import {
+	EA,
 	IF_REALLYDIED,
 	STATE_HELPLESS,
 	STATE_SLEEP,
@@ -63,7 +64,8 @@ import {
 import { describeActor } from "./debug-label.js";
 import { DAMAGE_TYPE, ensureDmgInfo } from "./dmginfo.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
-import { dbgEnabled } from "./log.js";
+import { dbg, dbgEnabled } from "./log.js";
+import { teleportActor } from "./movable.js";
 import { getOrient } from "./orientation.js";
 import { Projectile } from "./projectiles.js";
 import { roll } from "./rng.js";
@@ -1043,7 +1045,95 @@ function fxMagicDamageResistance(fx, _caster, target) {
 	return FX_RESULT.APPLIED; // :2125
 }
 
+const OPCODE_DIMENSION_DOOR = 124;
+const OPCODE_DISINTEGRATE = 238;
+
+/** FXOpcodes.cpp:4026–4059. Use the shared teleport path for movement and stamps. */
+function fxDimensionDoor(fx, caster, target) {
+	switch (fx.parameter2) {
+		case 0:
+			if (fx.position) teleportActor(target, fx.position.x, fx.position.y);
+			break;
+		case 1:
+		case 3: {
+			if (caster?.type !== TYPE.ACTOR || !caster.pos || !target.pos) break;
+			const { x, y } = target.pos;
+			if (fx.parameter2 === 3) teleportActor(target, caster.pos.x, caster.pos.y);
+			teleportActor(caster, x, y);
+			break;
+		}
+		case 2: {
+			const stats = target.stats;
+			target.facing = (stats?.getStat(STAT.SAVEDFACE) ?? 0) & 15;
+			teleportActor(
+				target,
+				stats?.getStat(STAT.SAVEDXPOS) ?? 0,
+				stats?.getStat(STAT.SAVEDYPOS) ?? 0,
+			);
+			break;
+		}
+	}
+	return FX_RESULT.REMOVE;
+}
+
+/** EffectQueue.cpp:180–238, BG2 IDS filters. The class-mask table is IWD2-only. */
+function matchesEffectIds(target, table, value) {
+	if (value === 0) return true;
+	const stats = target.stats;
+	const stat = {
+		0: STAT.FACTION,
+		1: STAT.TEAM,
+		3: STAT.GENERAL,
+		4: STAT.RACE,
+		6: STAT.SPECIFIC,
+		7: STAT.SEX,
+	}[table];
+	if (table === 2) {
+		// Objects.cpp:1218–1242 special EA.IDS filters (ie_stats.h:30–37).
+		const ea = target.allegiance ?? 0;
+		switch (value) {
+			case EA.GOODCUTOFF:
+				return ea <= EA.GOODCUTOFF;
+			case 31:
+				return ea >= 31;
+			case 126:
+				return true;
+			case 198:
+				return ea <= EA.GOODCUTOFF || ea >= EA.EVILCUTOFF;
+			case 199:
+				return ea <= 199;
+			case EA.EVILCUTOFF:
+				return ea >= EA.EVILCUTOFF;
+			default:
+				return ea === value;
+		}
+	}
+	if (table === 3 && value === 3 && stats?.getStat(STAT.STATE_ID) & STATE.DEAD) return true;
+	if (table === 5) return target.classId === value;
+	if (table === 8) {
+		const alignment = stats?.getStat(STAT.ALIGNMENT) ?? 0;
+		return [0x0f, 0xf0].every((mask) => !(value & mask) || (value & mask) === (alignment & mask));
+	}
+	return stat !== undefined && stats?.getStat(stat) === value;
+}
+
+/** FXOpcodes.cpp:6899–6913 rewrites to Death with type 0x200. The sim
+ * applies that death directly while the full op-13 pipeline is pending. */
+function fxDisintegrate(fx, _caster, target) {
+	if (
+		!target.stats?.getStat(STAT.DISABLECHUNKING) &&
+		matchesEffectIds(target, fx.parameter2, fx.parameter1)
+	) {
+		target.lastHitByType = 0x10000; // DAMAGE_DISINTEGRATE, damages.h:31
+		die(target);
+		target.movable?.unstamp();
+	}
+	return FX_RESULT.REMOVE;
+}
+
 const OPCODE_HANDLERS = {
+	[OPCODE_DIMENSION_DOOR]: fxDimensionDoor,
+	[OPCODE_DISINTEGRATE]: fxDisintegrate,
 	[OPCODE_DAMAGE]: applyDamageEffect,
 	[OPCODE_AC]: fxAcVsDamageType,
 	[OPCODE_TOHIT]: fxToHitModifier,
@@ -1419,7 +1509,7 @@ export function applySpellEffects(caster, spell, headerIndex, level, target, wor
 	// application used a save (Scriptable.rollSaves).
 	target?.rollSaves?.(world);
 	for (const raw of effects) {
-		applyEffect(caster, spell, raw, level, target, randomValue, world);
+		applyEffect(caster, spell, raw, level, target, randomValue, world, opts.position);
 	}
 }
 
@@ -1432,8 +1522,13 @@ export function applySpellEffects(caster, spell, headerIndex, level, target, wor
  * ...` path through :1141–1160). We follow the same order so the dice/RNG
  * consumption lines up with GemRB.
  */
-function applyEffect(caster, spell, raw, level, target, randomValue, world) {
+function applyEffect(caster, spell, raw, level, target, randomValue, world, position) {
 	const fx = { ...raw };
+	if (fx.opcode === OPCODE_DIMENSION_DOOR) {
+		// Spell.cpp:265–277 carries the cast destination into the effect.
+		const point = position ?? target?.pos;
+		if (point) fx.position = { ...point };
+	}
 
 	// Spell.cpp:240–242 (CasterID/CasterLevel/SpellLevel; SourceFlags).
 	fx.casterLevel = level;
@@ -1525,6 +1620,17 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world) {
 	// (GemRB would have applied them) and logged once per opcode so nothing
 	// vanishes silently.
 	if (!OPCODE_HANDLERS[fx.opcode]) {
+		// FXOpcodes.cpp:6123–6200: op 215 PlayVisualEffect paints a VEF/VVC
+		// cell — pure presentation with no model state (rule 5), so the
+		// skip is routine and logs at DEBUG. Every other unported opcode
+		// keeps the WARNING (real behavior is missing there).
+		if (fx.opcode === 215) {
+			dbg(
+				"EffectQueue",
+				"opcode 215 PlayVisualEffect skipped (presentation-only) — FXOpcodes.cpp:6123",
+			);
+			return;
+		}
 		logOnce(
 			`opcode-${fx.opcode}`,
 			"EffectQueue",
@@ -1772,6 +1878,18 @@ export function distancePx(p, b) {
 	return Math.hypot(p.x - b.x, p.y - b.y);
 }
 
+/**
+ * PersonalDistance (Point, Scriptable) — Core.cpp:45–56: pixel hypot minus
+ * **only the actor side's** CircleSize2Radius×4 (a bare point has no feet
+ * circle), clamped to 0. SpellPointCore's walk gate rides this one
+ * (GSUtils.cpp:2449).
+ */
+export function personalDistancePointPx(p, b) {
+	let ret = Math.hypot(p.x - b.x, p.y - b.y);
+	if (b.type === TYPE.ACTOR) ret -= 4 * circleSize2Radius(b);
+	return Math.max(0, ret);
+}
+
 /** Scriptable::SetOrientation to face a point (GSUtils.cpp:2340). Same
  * 16-direction quantization as GetOrient (Orientation.h:99–109, see
  * orientation.js — GemRB enum: 0 = south, clockwise). */
@@ -1846,6 +1964,270 @@ function continueCast(owner, world, flags) {
 	castSpellEnd(owner, cast, world);
 	owner.currentSpell = null;
 	return "done";
+}
+
+/**
+ * The SpellPointCore action body (GSUtils.cpp:2407–2520), the point-casting
+ * twin of {@link spellCoreAction}, parameterized by the SC_* flags its
+ * wrappers pass (Actions.cpp:2731–2734 ForceSpellPoint = NOINTERRUPT |
+ * SETLEVEL; :2736–2739 ForceSpellPointRange = NOINTERRUPT | RANGE_CHECK).
+ *
+ * EE v3 compiled layout (ParseBCS.cpp:241, "int0 x y int1 int2 str0 str1"):
+ * the P:* operand lands in the action's x/y slots, the spell number in int0,
+ * the resref form in str0. There is no target object — the whole payload
+ * chain runs off LastTargetPos (Scriptable.cpp:1284) instead of
+ * LastSpellTarget, which is exactly why CastSpellPointEnd never fires
+ * SpellCastOnMe.
+ */
+export function spellPointCoreAction(flags) {
+	return ({ action, owner, world }) => {
+		const point = { x: action.x, y: action.y };
+		const cast = owner.currentSpell;
+		if (!cast) {
+			// GSUtils.cpp:2413–2423 ResolveSpellName (GSUtils.cpp:151–165):
+			// str0 form or number form (int0 = type×1000 + id). The
+			// SC_SETLEVEL limb of SpellPointCore (:2429–2435) reads the
+			// operands **inverted** against SpellCore's (:2271–2275):
+			// number form takes the level from int0 (the spell number!) and
+			// resref form from int1. A genuine upstream asymmetry, kept
+			// verbatim.
+			const level = flags & SC.SETLEVEL ? (action.str0 ? action.int1 : action.int0) : 0;
+			const resRef = action.str0 ? action.str0.toUpperCase() : spellNumberToResRef(action.int0);
+			if (!resRef) return "done";
+			// Async spell load — the exact spellCoreAction precedent.
+			const loader = world.spellLoader;
+			const cached = loader?.peek?.(resRef);
+			if (cached !== undefined && cached !== null) {
+				owner.currentSpell = makeCast(resRef, level, null, cached);
+				owner.currentSpell.point = point;
+				return spellPointPass(owner, action, world, flags);
+			}
+			if (!loader) return "done"; // no resource backend → Exists false
+			const placeholder = { pending: true, resRef, level, point };
+			owner.currentSpell = placeholder;
+			loader
+				.load(resRef)
+				.then((spell) => {
+					placeholder.loaded = spell ?? null;
+					placeholder.settled = true;
+				})
+				.catch(() => {
+					placeholder.loaded = null;
+					placeholder.settled = true;
+				});
+			return undefined; // first pass only starts the load
+		}
+
+		if (cast.pending) {
+			if (!cast.settled) return undefined; // resource still resolving
+			if (!cast.loaded?.extHeaders?.length) {
+				// Exists false / unparseable → ReleaseCurrentAction.
+				owner.currentSpell = null;
+				return "done";
+			}
+			owner.currentSpell = makeCast(cast.resRef, cast.level, null, cast.loaded);
+			owner.currentSpell.point = point;
+			return spellPointPass(owner, action, world, flags);
+		}
+		cast.point = point; // the action record is stable, but re-read per pass
+		return spellPointPass(owner, action, world, flags);
+	};
+}
+
+/**
+ * Per-pass body once the spell resource is in hand (GSUtils.cpp:2442–2520).
+ * Against spellCorePass the invisibility and NO_DEAD limbs simply do not
+ * exist upstream — CastSpellPoint (Scriptable.cpp:1264) takes no target at
+ * all; the range limb walks toward the **point**.
+ */
+function spellPointPass(owner, action, world, flags) {
+	const cast = owner.currentSpell;
+	// GSUtils.cpp:2442–2446: an Immobile sender releases the action.
+	if (immobileTarget(owner)) {
+		owner.currentSpell = null;
+		return "done";
+	}
+	if (flags & SC.RANGE_CHECK) {
+		// GSUtils.cpp:2447–2464: GetSpellDistance then MoveNearerTo the
+		// point, holding the action until arrival. PersonalDistance
+		// (Point×Scriptable, Core.cpp:84–98) subtracts only the actor's
+		// own feet circle (the point has none). The LOS limb (:2453–2458,
+		// gated on SF_NO_LOS) is unmodelled — sim has no line-of-sight
+		// raycast, and with visual-range 0 on BG2 the walk gate dominates.
+		const distPx = spellCastingDistancePx(cast.spell, owner, cast.point);
+		if (distPx !== Infinity) {
+			if (personalDistancePointPx(cast.point, owner) > distPx) {
+				owner.movable?.walkTo({ x: cast.point.x, y: cast.point.y }, distPx);
+				return undefined;
+			}
+			if (owner.movable?.inMove) return undefined; // GSUtils.cpp:2464
+		}
+	}
+	// GSUtils.cpp:2466–2472: face the point and Modal::None. Orientation is
+	// state (ported); modal state is animation scheduling (unported).
+	faceToward(owner, cast.point);
+	// GSUtils.cpp:2474–2477: AuraPolluted blocks when SC_AURA_CHECK **and**
+	// int2Parameter ≠ 0 — same shared law as spellCorePass (no aura system;
+	// owner.auraCooldown is the always-0 seam on BG2).
+	if (flags & SC.AURA_CHECK && action.int2 && (owner.auraCooldown ?? 0) > 0) {
+		return undefined;
+	}
+	if (cast.state >= 0) {
+		// GSUtils.cpp:2479–2484: `duration = CurrentActionState--`; hold
+		// while it reads > 0, fire when it reads 0. (The int2Parameter
+		// first-pass marker GemRB toggles on the action record is the JS
+		// cast.state slot, as in spellCorePass.)
+		const duration = cast.state;
+		cast.state = duration - 1;
+		if (duration > 0) return undefined;
+		castSpellPointEnd(owner, cast, world);
+		owner.currentSpell = null;
+		return "done";
+	}
+	return continueCastPoint(owner, world, flags);
+}
+
+/**
+ * The "start the cast" arm — Scriptable::CastSpellPoint
+ * (Scriptable.cpp:1264–1300). Against continueCast (CastSpell,
+ * :1301–1340): the AuraCooldown gate is `!instant && !noInterrupt`
+ * (:1273–1275) and CanCast is gated on `!noInterrupt` (:1276–1282) —
+ * every registered point wrapper passes SC_NOINTERRUPT, so both limbs
+ * never fire; and LastSpellTarget resets to 0 while LastTargetPos takes
+ * the point (:1266–1268, :1284).
+ */
+function continueCastPoint(owner, world, flags) {
+	const cast = owner.currentSpell;
+	// Scriptable.cpp:1269–1272 HandleCastingStance — deplete only (never set
+	// by the registered wrappers): aborts without a spellbook.
+	if (handleCastingStance(owner, Boolean(flags & SC.DEPLETE))) {
+		owner.currentSpell = null;
+		return "done";
+	}
+	// Scriptable.cpp:1266/1284: LastSpellTarget = 0, LastTargetPos = point
+	// (the sim slot is the JS analog of objects.LastTargetPos).
+	owner.lastSpellTarget = 0;
+	owner.lastTargetPos = { x: cast.point.x, y: cast.point.y };
+	// Scriptable.cpp:1287 CheckWildSurge / spell-sharding: unported (no
+	// wild-magic system on BG2 — spellshards.2da users zero, and the
+	// Force wrappers bypass the wild surge anyway upstream).
+	cast.headerIndex = getHeaderIndexFromLevel(cast.spell.extHeaders, cast.level, cast.spell.flags);
+	const header = cast.spell.extHeaders[cast.headerIndex];
+	// Spell::GetProjectile loads the .PRO synchronously in GemRB; async
+	// scheduler precedent holds the cast until the cache is warm (same law
+	// as continueCast).
+	const projServer = world.projectiles;
+	if (projServer && projServer.get(header.projectileAnimation) === undefined) {
+		projServer.ensure(header.projectileAnimation);
+		return undefined;
+	}
+	const duration = spellCastingTicks(header, Boolean(flags & SC.INSTANT));
+	mainLogger.message(
+		"Spell",
+		"{} begins casting {} → point ({},{}) ({} ticks, header {})",
+		describeActor(owner),
+		cast.resRef,
+		cast.point.x,
+		cast.point.y,
+		duration,
+		cast.headerIndex,
+	);
+	if (duration > 0) {
+		// GSUtils.cpp:2492–2495: CurrentActionState = duration; action holds.
+		cast.state = duration;
+		return undefined;
+	}
+	// duration 0 → CastSpellPointEnd on this same pass (GSUtils.cpp:2497–
+	// :2505, the instant/CastingTime-0 arm; the !NOINTERRUPT
+	// InterruptSpellcasting limb never fires for our wrappers).
+	castSpellPointEnd(owner, cast, world);
+	owner.currentSpell = null;
+	return "done";
+}
+
+/**
+ * Scriptable::CastSpellPointEnd port (Scriptable.cpp:941–1000):
+ * - stance IE_ANI_CONJURE (:956–961) and CompletionSound (:981–984) are
+ *   animation/audio subsystems, not modeled;
+ * - the same SpellCast/SpellCastPriest/SpellCastInnate SendTriggerToAll as
+ *   the target path (:991–1000), but **no** SpellCastOnMe / LastSpellOnMe —
+ *   those belong to the target-casting SpellCastEnd only (:1087–1090);
+ * - `CreateProjectile(SpellResRef, 0, level, false)` (:988): the projectile
+ *   flies to LastTargetPos with no actor target, and Payload() of a
+ *   targetless projectile delivers to the **caster** (Projectile.cpp:436–
+ *   441, "the target will be the original caster"). No AoE target picking
+ *   at the impact point is modeled (projectiles spec §7) — area payloads
+ *   land per the caster-fallback law, a documented deviation; on the demo
+ *   disc the scripted point-casts are cutscene SPIN flares whose effect
+ *   blocks never hurt anyone.
+ */
+export function castSpellPointEnd(caster, cast, world) {
+	const spell = cast.spell;
+	const spellID = spellResRefToNumber(cast.resRef) ?? 0;
+	const registry = world.scriptRegistry;
+	mainLogger.combat(
+		"Spell",
+		"{} finishes casting {} (#{}) at point ({},{})",
+		describeActor(caster),
+		cast.resRef,
+		spellID,
+		cast.point?.x,
+		cast.point?.y,
+	);
+	// Scriptable.cpp:991–1000: SpellType 1 → trigger_spellcast, 2 →
+	// trigger_spellcastpriest, default (innate, SPIN spells included) →
+	// trigger_spellcastinnate. Same area-script deviation as castSpellEnd.
+	const triggerName =
+		spell.spellType === 1
+			? "SpellCast"
+			: spell.spellType === 2
+				? "SpellCastPriest"
+				: "SpellCastInnate";
+	const castId = triggerIdByName(registry, triggerName);
+	const map = caster.map ?? world.maps?.find((m) => m.actors?.includes(caster));
+	if (castId !== undefined && map) {
+		for (const listener of map.actors) {
+			listener.addTrigger?.(castId, caster.globalId, spellID);
+		}
+	}
+	const header = spell.extHeaders?.[cast.headerIndex];
+	const proDef = header ? world.projectiles?.get(header.projectileAnimation) : undefined;
+	if (proDef && map && !proDef.extension) {
+		// Spell.cpp:271–277: FX_TARGET_SELF effects reach the caster at cast
+		// end; the rest rides the point projectile (shared law with
+		// castSpellEnd). A targetless {pos} projectile flies straight to the
+		// point and its payload() falls back to the caster (projectiles.js).
+		applySpellEffects(caster, spell, cast.headerIndex, cast.level, caster, world, {
+			selfOnly: true,
+			position: cast.point,
+		});
+		map.addProjectile(
+			new Projectile({
+				def: proDef,
+				caster,
+				map,
+				target: { pos: { x: cast.point?.x ?? 0, y: cast.point?.y ?? 0 } },
+				onImpact: (t) =>
+					applySpellEffects(caster, spell, cast.headerIndex, cast.level, t, world, {
+						skipSelf: true,
+						position: cast.point,
+					}),
+			}),
+		);
+	} else {
+		// No server (tests), no map, or cold .pro cache: the direct-apply
+		// route follows the same Payload() caster-fallback law as the
+		// projectile arm above. Kick the cache load for later casts.
+		applySpellEffects(caster, spell, cast.headerIndex, cast.level, caster, world, {
+			position: cast.point,
+		});
+		if (header && proDef === undefined && world.projectiles) {
+			world.projectiles.ensure(header.projectileAnimation);
+		}
+	}
+	// ResetCastingState (Scriptable.cpp:1190 reached from the caller, as in
+	// the target path): the JS analog owner.currentSpell is cleared by the
+	// caller.
 }
 
 function actionObjectOf(action) {

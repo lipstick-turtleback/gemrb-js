@@ -39,6 +39,10 @@ test("resolveActorBody resolves demo creatures through the vendored avatar table
 	assert.equal((await resolveActorBody(empty, { animId: 0x2300 })).resRef, "MDKNG1"); // Cambion
 	assert.equal((await resolveActorBody(empty, { animId: 0x6405 })).resRef, "MDGU1G1"); // elemental
 	assert.equal((await resolveActorBody(empty, { animId: 0x6300 })).resRef, "CHMB1G1"); // thief
+	const bird = await resolveActorBody(empty, { animId: 0xd300, creResRef: "M05PCSPY" });
+	assert.equal(bird.resRef, "ABIRG1");
+	assert.equal(mirrorsBodyFacing(bird.row, 4), false);
+	assert.equal(mirrorsBodyFacing(bird.row, 12), true);
 	assert.equal(await resolveActorBody(empty, { animId: 0, creResRef: "" }), null);
 });
 

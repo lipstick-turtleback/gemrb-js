@@ -304,7 +304,8 @@ export class AreaMap {
 		}
 		for (const a of display) a.animate?.(game);
 		for (const d of this.doors) d.update?.(game);
-		for (const c of this.containers) c.update?.(game);
+		// Map.cpp:573–576 runs container actions alongside doors and regions.
+		for (const c of this.containers) c.update?.(ctx);
 		for (const ip of this.infoPoints) ip.update?.(game);
 		this.updateSpawns(game);
 	}

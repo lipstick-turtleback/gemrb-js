@@ -8,6 +8,37 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 106 captures and restores the BG2 campaign through native
+GAM/SAV. The opening creates a browser autosave after Imoen joins.
+Resume loads that slot. Export and Import transfer the live campaign
+in a ZIP keyed to the original game installation.
+[Savegame flow](./specs/savegame.md).
+
+Round 105 adds the classic BG2 GAM envelope reader and writer and the
+ARE writer's embedded CREs. The real-data test boots an AR0602 record
+from SAV and verifies changed HP, talk count, door state and area
+variables. Live campaign capture and browser save/load are pending.
+[Savegame flow](./specs/savegame.md).
+
+Round 104 binds BG2's `SaveGame` action and verifies that AR0602 requests
+slot 0 after Imoen joins. The native SAV codec indexes and round-trips
+compressed entries. The live GAM and ARE export, save iterator and
+campaign reload still need implementation. Party AI now reads the
+control flags at `0x60` and starts off on the demo.
+[Savegame flow](./specs/savegame.md).
+
+Round 103 fixes the opening's `Rielevdeadtrigger` and `Shelf1`
+lookups. The original import action can place items into Shelf 1.
+Dimension Door moves Irenicus to his scripted point and Disintegrate
+kills the shadow thief. [Opening effects](./specs/effects.md#opening-effects-on-the-bg2-demo-disc).
+
+Round 102 restores the original Party AI switch and reads its startup
+state from `BALDUR.GAM`. Disabling it keeps companion override scripts
+and manual orders active. The opening's `M05PCSPY` bird now resolves
+the original `ABIRG1` body and directional flight cycles.
+[Party AI](./specs/interaction.md#4-browser-mouse-controls) ·
+[Avatar animation](./specs/avatar-animation.md).
+
 Round 101 restores first-match response order and `Continue` across
 ordinary BCS blocks and slots. The Waste Golem accepts the activation
 stone from Rielev's table and runs its original patrol to unlock the

@@ -32,9 +32,9 @@ files except at load / slot listing.
                                    # runtime state) → written to cache dir
 2. gamedata->SaveAllStores()        # mutated stores (bought stock) → .STO cache
 3. core->WriteWorldMap(wmpPath)     # WorldMap object → .WMP
-4. core->CompressSave(path)         # cache .ARE/.STO → slot .SAV (AREs
-                                    # compressed, others stored raw; .TOT/.TOH
-                                    # last — ARE save updates them)
+4. core->CompressSave(path)         # cache .ARE/.STO → slot .SAV (zlib for
+                                    # fresh files; .TOT/.TOH last because
+                                    # ARE export can update them)
 5. core->WriteGame(path)            # Game object → .GAM
 6. portraits + preview BMPs via ImageWriter
 ```
@@ -43,7 +43,7 @@ Load mirrors it: read GAM → party/NPCs/journal/globals →
 `ChangeMap(CurrentArea)` → swap-in ARE from SAV → spawn actors →
 `ResolveItemExpiry()`.
 
-## 3. SAV V1.0 archive (verified — trivially portable)
+## 3. SAV V1.0 archive
 
 ```
 "SAV V1.0"(8)
@@ -52,15 +52,24 @@ entries until EOF:
   char[fnlen] name            # e.g. "ar0601.are" (load lowercases)
   dword declen                # decompressed length
   dword complen               # stored length
-  byte[complen] data          # zlib stream when compressed (ARE/STO),
-                              # verbatim bytes otherwise (complen==declen)
+  byte[complen] data          # zlib stream, even when complen == declen
 ```
 
-Load streams entries one at a time; **.ARE entries are only registered**
-(`registerLocation(name, position)`) and sliced lazily when the map is
-actually entered — the whole save is never inflated up front. Port with
-`node:zlib`/`DecompressionStream` (verify zlib vs raw-deflate header
-against a real save early).
+GemRB compresses every fresh file with zlib and copies retained compressed
+records from the previous save (`Interface.cpp:3904–3937`,
+`SAVImporter.cpp:83–132`, `ZLibManager.cpp:76–89`). Both the eager cache
+path and the lazy ARE extractor pass their records through the zlib
+decoder (`SAVImporter.cpp:44–55`, `SaveGameAREExtractor.cpp:112–118`,
+`FileCache.cpp:20–36`). Equal lengths are valid for a zlib stream.
+
+`parseSav` indexes every payload lazily using views of the archive
+bytes. The consumer requests the entries it needs by case-insensitive
+filename. The codec checks the signature, record bounds, the terminating
+NUL, and the inflated size. It rejects duplicate names and directory
+paths so consumers can resolve each cache filename unambiguously.
+`serializeSav` compresses entries in caller-supplied order through the
+injected compression service. Choosing and ordering cache files belongs
+to the save iterator.
 
 ## 4. GAM format
 
@@ -70,23 +79,30 @@ Signatures (`GAMImporter.cpp:26-56`): `GAMEV0.0` GemRB native,
 PST `0x168`, IWD `0x180`, IWD2 `0x340`; GemRB-native uses the IWD2-style
 extended quick-slot layout.
 
-Header (`LoadGame` :84, order verified):
+Classic BG2 header (`GAMImporter.cpp:84–179/765–850`, size `0xb4`):
 
 ```
-GameTime dword
-WhichFormation word + formations[3] word
-PartyGold dword | NPCAreaViewed word | WeatherBits word
-PCOffset d, PCCount d, [BG2: 8B skip], NPCOffset d, NPCCount d,
-GlobalOffset d, GlobalCount d, CurrentLink d,
-JournalCount d, JournalOffset d,
-BG2 branch: MazeOffset d, Reputation d, KillVarsOffset/Count d,
-            FamiliarsOffset d, 64B skip, …
-TOB/other branch: Reputation d, ControlStatus d, Expansion d,
-            FamiliarsOffset d, SavedLocOffset/Count d
-RealTime d, PPLocOffset/Count d, [EE: zoomLevel], [FamiliarOwner]
+0x00 signature[8]
+0x08 GameTimeSeconds d
+0x0c WhichFormation w, Formations[5] w
+0x18 PartyGold d, NPCAreaViewed w, WeatherBits w
+0x20 PCOffset d, PCCount d, party inventory offset/count (unused)
+0x30 NPCOffset d, NPCCount d, GlobalOffset d, GlobalCount d
+0x40 WorldMapArea r8, CurrentLink d, JournalCount d, JournalOffset d
+0x54 Reputation d, LastMasterArea r8, ControlStatus d, Expansion d
+0x68 FamiliarsOffset d, SavedLocOffset d, SavedLocCount d
+0x74 RealTime d, PPLocOffset d, PPLocCount d
+0x80 reserved[52]
 ```
-(GemRB's per-version `if` soup is the original header's version drift —
-port as one versioned table, not branches.)
+
+`PutHeader` writes game time in whole seconds by dividing by the default
+engine ticks per second. `LoadGame` multiplies it back into ticks.
+`RealTime` is written directly. `WorldMapArea` identifies the world map
+icon. The party record whose `PartyOrder` matches `NPCAreaViewed` supplies
+the active area on load (`GAMImporter.cpp:84–85/176–182/774–775`).
+`ControlStatus` starts at 0x60 and `Expansion` starts at 0x64
+(`GAMImporter.cpp:128–135`). The demo's `BALDUR.GAM` has values
+0 and 3 respectively.
 
 **Party record (PC/NPC, stride PCSize)** — fields verified:
 
@@ -95,19 +111,19 @@ selected w, partyOrder w,
 offsetToCRE d, creSize d,          # SliceStream(absolute offset, size) →
 creResRef r8                       #   a full standalone CRE blob
 orientation d, areaResRef r8, pos Point(4), viewPos Point(4),
-modalState d (Modal.ids),
-happiness w, interactCounters 4×dword,
+modalState w (Actor.h:50),
+happiness w, interactCounters 24×dword,
 BG2 layout: quick weapons 4+4 w, headers, quickSpells 3×r8,
-            quickItems 3+3 w, QSlots …
+            quickItems 3+3 w
 PST: 5 quick item pairs; GemRB/IWD2: full quickbar (weapons 4+4, spells
      MAX_QSLOTS=9 + bookType bytes, items 3+3, bard songs merged, QSlots)
-name ieVariable(32), talkCount d
+name ieVariable(32), talkCount d, character statistics and voice set
 ```
-The **CRE blob is the actor's complete state** (stats, inventory,
-effects, script slots, animation…) — GAM only stores the envelope; CRE
-V1.0 decode (the next big port after ARE entities) is the hard
-dependency of save/load. `JoinParty(actor, JP_SELECT)`,
-`CurrentArea = area of PC where InParty-1 == NPCAreaViewed`.
+The CRE blob stores stats, inventory, effects, scripts and animation.
+The GAM record adds party order, selection, area and position, quick
+slots and other party metadata. `JoinParty(actor, JP_SELECT)` restores
+selection. `CurrentArea` comes from the PC whose party order matches
+`NPCAreaViewed`.
 
 Other blocks (offset+count, all verified):
 
@@ -116,11 +132,20 @@ Other blocks (offset+count, all verified):
   count → load defaults from `var.var` (`LoadInitialValues("GLOBAL")`).
 - **Journal**: 12 B — `strRef d, gameTime d, chapter b, unknown09 b,
   section b, group b`.
-- **Familiars**: 9× resref (BG2). **Beasts**: bestiary byte array
-  (beasts.2da sized).
+- **Familiars**: BG2 allocates 9 resrefs plus 82 dwords in the familiar
+  section (`GAMImporter.cpp:637–646`). The optional bestiary is a separate
+  feature in GemRB's writer.
 - **SavedLoc / PPLoc**: 12 B `GAMLocationEntry{areaResRef r8, pos Point}`
   — spell _Gate Door_/planar travel markers.
 - **Maze**: PST only, `MAZE_ENTRY_COUNT × MAZE_ENTRY_SIZE + header`.
+
+`parseGam` and `serializeGam` support the classic BG2 SoA and ToB
+signatures. They preserve the opaque quick-slot and statistics blocks
+and pass embedded CRE bytes through. The writer lays out each roster
+table before its CREs, then writes globals, journal, familiar data and
+saved locations (`GAMImporter.cpp:568–677/1026–1080/1186–1249`). It
+regenerates offsets and normalizes unused gaps between sections. The
+demo template has 2,000 zero bytes between its NPC table and journal.
 
 ## 5. Area swap-out details (what makes ARE-save nontrivial)
 
@@ -137,26 +162,96 @@ variables → `variables` block. **Everything in the ARE-entities spec is
 round-trip-critical** — the raw garbage fields (entrance 66 B, reserved
 dwords) exist so an unchanged area re-serializes byte-identically.
 
+The ARE writer places embedded CREs before the actor stubs and fills
+their absolute offsets and lengths (`AREImporter.cpp:2208–2224`).
+Each area local uses an 84-byte record with a 40-byte tail after its
+value (`AREImporter.cpp:1586–1593/2328–2337`). `bootArea` accepts the
+saved ARE payload, restores its variables and talk counts, and resolves
+unchanged resources through the game installation. The real-disc test
+loads a rewritten AR0602 from SAV and observes changed actor HP, talk
+count, door state and two variables. The live exporter rebuilds actor
+and container inventories, door and region flags, and area locals.
+Persistent and recruited NPCs go in GAM once. Visited areas absent from
+the current session are carried forward from the previous SAV.
+
 ## 6. Port mapping
 
-| GemRB              | grb-js                                                                                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| SaveGameIterator   | `packages/sim/src/save.js` (orchestrates; fs-free: takes a `SaveWriter` interface — `node:fs` adapter outside sim, `IndexedDB`/File API adapter in web) |
-| SAVImporter        | `packages/core/src/formats/sav.js` (read/lazy-slice; write via injected compressor)                                                                     |
-| GAMImporter        | `packages/core/src/formats/gam.js` (decode) + writer in the same file (round-trip is the test)                                                          |
-| SwapoutArea        | `packages/sim/src/area-swap.js` (ARE entities writer — same module as the ARE-entities spec's test-writer)                                              |
-| WriteGame/PutActor | depends on CRE V1.0 codec (`packages/core/src/formats/cre.js`)                                                                                          |
+| GemRB              | grb-js                                                                                                               |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| SaveGameIterator   | `packages/sim/src/save.js` captures the world and packs GAM/SAV; the browser owns slot storage and ZIP import/export |
+| SAVImporter        | `packages/core/src/formats/sav.js` (implemented: index, lazy inflate, write via injected compressor)                 |
+| GAMImporter        | `packages/core/src/formats/gam.js` reads and writes the classic BG2 envelope and embedded CRE records                |
+| SwapoutArea        | `packages/sim/src/save.js` projects live maps onto the ARE writer                                                    |
+| WriteGame/PutActor | `packages/sim/src/actor-save.js` projects live actors onto the CRE V1.0 codec                                        |
 
 ## 7. Tests
 
-- SAV reader/writer round-trip with synthetic entries (zlib + raw mix).
-- GAM round-trip: build a `Game` fixture (2 PCs with synthetic CREs from
-  our CRE writer, globals, journal) → write → read → deep-equal
-  **excluding** known GemRB normalization (item expiry rebase).
+- SAV reader/writer round-trip with synthetic zlib entries, including an
+  entry whose compressed length equals its uncompressed length.
+- GAM format round-trip covers two synthetic PCs, embedded and external
+  NPCs, globals, journal and locations. The demo's `BALDUR.GAM` roster
+  round-trips through the same codec. The live demo test restores the
+  party after recruitment and after completing the golem quest. Item
+  expiry rebasing remains pending.
 - Byte-identity stretch: decode + re-encode a _user-provided_ save
   (never committed — fixture path gitignored) and diff; any diff is a
   bug in a reserved/garbage field.
 - Swap-out idempotence: enter area → save → load → save again → SAV
-  entries for untouched areas byte-identical.
+  area payloads for untouched areas byte-identical. Covered with the
+  preserved AR0601 record when AR0602 is saved again.
 - Version matrix: header table parses all six signature variants from
   synthetic minimal headers.
+
+## 8. Scripted BG2 autosave
+
+`SaveGame(I:Slot)` is a non-blocking action (`GameScript.cpp:929`).
+GemRB captures an optional screenshot and passes `int0` and
+`mqs=false` to the numbered save iterator on BG2
+(`Actions.cpp:6194–6212`, `unhardcoded/bg2/gemrb.ini:157`). The
+iterator resolves the name and quick-save bit from `SAVEGAME.2DA`,
+checks whether saving is allowed, and overwrites the slot with that
+number (`SaveGameIterator.cpp:453–547/573–625`). The guard covers
+cutscenes, dialogue, combat, scattered party members, nearby enemies,
+and other save restrictions. Slot 0 is `Auto-Save` on the demo disc.
+
+The demo's AR0602 response requires Imoen in the party and
+`AR0602:MoveScreen` equal to zero. It sets that variable to one, runs
+`SaveGame(0)`, then calls `MoveViewPoint([3802.2769],4)`. The real-disc
+route checks that the engine issues the request once, with both party
+members present and the dialogue closed.
+
+grb-js calls the injected `Game.onSaveGame(slot, game)` synchronously so
+a backend can capture the requested state before the action releases.
+An async backend can persist the captured state after the action returns.
+The browser stores the numbered GAM/SAV pair atomically in IndexedDB
+with the SHA-256 of the installation's `chitin.key` as part of the
+slot key. **Resume autosave** restores slot 0 and its saved area
+before replacing the live session. Saving requires the party in one
+area and a session clear of dialogue, cutscenes, travel and combat.
+The rest of GemRB's eligibility checks, named saves and preview
+screenshots remain pending.
+
+## 9. Browser save files
+
+**Export save** captures the running campaign and downloads a ZIP
+containing `BALDUR.GAM`, `BALDUR.SAV` and an installation manifest.
+The manifest carries the browser format version and KEY fingerprint.
+**Import save** opens that ZIP against the mounted installation,
+validates it and stages its active area before replacing the current
+world. Import leaves the autosave slot available separately.
+The ZIP is a browser container for the native records. Original
+engine save-directory import and WMP state are outside this format.
+
+Live snapshots preserve positions, selection, inventory and worn
+slots, globals, actor and area locals, journal, door state and
+persisted effects. Actor locals use EFF V2 opcode 187
+(`CREImporter.cpp:2539–2579`). CRE slot indices use SLOTTYPE row
+order after the fist row (`Interface.cpp:2740–2744`,
+`CREImporter.cpp:1129/1943–1988`). The writer rejects inventory
+overflow against the native backpack slots. Equipped ITM effects
+are re-derived for party members on load. Saved effects use GemRB's
+persistence filter (`Effect.cpp:150–175`). For simulated delayed
+effects the port carries the otherwise unsaved onset duration in
+Parameter6. Original actor effect caster IDs, active movement and
+action queues, projectiles, explored fog and store changes remain
+outside the saved model. GAM clock precision is whole seconds.

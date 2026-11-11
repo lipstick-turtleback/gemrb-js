@@ -145,6 +145,44 @@ export function decodeCreEffect(bytes) {
 	return out;
 }
 
+/** Write an embedded EFF V2 record (EFFImporter.cpp, PutEffectV2). */
+export function encodeCreEffectV2(effect) {
+	const w = new ByteWriter();
+	const u32s = (...names) => {
+		for (const name of names) w.u32(effect[name] ?? 0);
+	};
+	w.pad(8); // CRE records reserve the standalone EFF signature fields.
+	u32s("opcode", "target", "power", "parameter1", "parameter2");
+	w.u16(effect.timingMode ?? 0).u16(effect.unknown2 ?? 0);
+	u32s("duration");
+	w.u16(effect.probabilityMax ?? 100).u16(effect.probabilityMin ?? 0);
+	w.resRef(effect.resource ?? "");
+	u32s("diceThrown", "diceSides", "savingThrowType", "savingThrowBonus");
+	w.u16(effect.isVariable ?? 0).u16(effect.saveForHalf ?? 0);
+	u32s(
+		"primaryType",
+		"jeremyIsAnIdiot",
+		"minAffectedLevel",
+		"maxAffectedLevel",
+		"resistance",
+		"parameter3",
+		"parameter4",
+		"parameter5",
+		"parameter6",
+	);
+	w.resRef(effect.resource2 ?? "").resRef(effect.resource3 ?? "");
+	u32s("sourceX", "sourceY", "posX", "posY", "sourceType");
+	w.resRef(effect.sourceRef ?? "");
+	u32s("sourceFlags", "projectile", "inventorySlot");
+	if (effect.variableRaw) w.bytes(effect.variableRaw);
+	else writeFixed(w, effect.variableName ?? "", 32);
+	u32s("casterLevel", "firstApply", "secondaryType");
+	if (effect.trailingRaw) w.bytes(effect.trailingRaw);
+	else w.pad(60);
+	if (w.size !== CRE_EFFECT_V2_SIZE) throw new BinaryFormatError("Invalid embedded EFF V2 size");
+	return { version: /** @type {const} */ (2), bytes: w.build() };
+}
+
 /**
  * Decode a NUL-terminated fixed char array (windows-1252), mirroring
  * BinaryReader.readFixed without re-advancing the reader (raw bytes are
@@ -295,8 +333,9 @@ export class Cre {
 		this.items = [];
 		/** @type {CreEffect[]} */
 		this.effects = [];
-		/** @type {CreSectionKind[]} sections in on-disk order (offset-ascending) */
-		this.layout = [];
+		/** @type {CreSectionKind[]} on-disk order. New records use the
+		 * classic write order (CREImporter.cpp:2749–2775). */
+		this.layout = ["known", "memorization", "memorized", "itemSlots", "items", "effects"];
 	}
 }
 

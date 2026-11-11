@@ -114,6 +114,24 @@ test("random treasure: no_drop and missing ITMs are dropped (Interface.cpp:3453/
 	assert.equal(await rt.resolve(item("TRE02")), null); // hasItem → false
 });
 
+test("random treasure: a missing ITM logs GemRB's verbatim bad-entry line (Interface.cpp:3427)", async () => {
+	// The disc proof: the web Game Log of a fresh AR0602 game logged
+	// `Nonexistent random item (bad table entry) detected: RNDMAG03` — a
+	// demo RNDMAGIC row whose RNDMAG03 entry is truncated on the disc.
+	// GemRB logs at ERROR (Interface.cpp:3427), which is how area-boot
+	// wires the log callback (area-boot.js, "random-treasure" emit).
+	const logged = [];
+	const rt = new RandomTreasure({
+		tableLoader: fakeLoader(randitemTables([["MISSING"]])),
+		rng: () => 0,
+		hasItem: async () => false,
+		log: (msg) => logged.push(msg),
+	});
+	await rt.load();
+	assert.equal(await rt.resolve(item("TRE01")), null);
+	assert.deepEqual(logged, ["Nonexistent random item (bad table entry) detected: MISSING"]);
+});
+
 test("random treasure: plain resrefs pass through untouched when the ITM exists", async () => {
 	const rt = makeTreasure(randitemTables([["MISC16"]]));
 	await rt.load();

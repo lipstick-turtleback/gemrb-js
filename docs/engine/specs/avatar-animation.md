@@ -184,7 +184,7 @@ compass (`Orientation.h:31–47`: S=0, W=4, N=8, E=12).
 | 4        | `IE_ANI_CODE_MIRROR_2` | `AddVHR2Suffix` — 9 orient/file (`:1338`)                                                                                                         | ✅ (VHR2)               |
 | 5        | `IE_ANI_SIX_FILES_2`   | MOGR variant of FOUR_FILES → `AddLR3Suffix` (`:1330`)                                                                                             | ✅ (LR3)                |
 | 6        | `IE_ANI_TWENTYTWO`     | `AddMHRSuffix` — 5+3 files (`:1289`)                                                                                                              | ✅ (MHR)                |
-| 7        | `IE_ANI_BIRD`          | `Cycle = 9 + SixteenToNine[Orient]`, single file (`:1265`)                                                                                        | ✅ (single-file family) |
+| 7        | `IE_ANI_BIRD`          | The avatar prefix is the full BAM name. `Cycle = 9 + SixteenToNine[Orient]` (`:1265–1268`), reflected east of north (`:1055–1067`).               | ✅ (single-file family) |
 | 8        | `IE_ANI_SIX_FILES`     | `AddSixSuffix` (MCAR/MWYV) (`:1285`)                                                                                                              | fallback                |
 | 9        | `IE_ANI_TWO_FILES_3`   | IWD anims → `AddMMRSuffix(false)` (`:1297`)                                                                                                       | fallback                |
 | 10       | `IE_ANI_TWO_FILES_2`   | low-res BG1 anims → `AddLR2Suffix` 4+4 (`:1293`)                                                                                                  | fallback                |
@@ -341,6 +341,12 @@ on AR0602 (Shadow Thief `CHMB1` + duergars render paperdoll colors instead of
 rainbow).
 
 ## Verified probes (BG2 demo, 2026-11-08)
+
+The opening creates `M05PCSPY` with animation `0xD300`. `ABIRG1`
+has 18 cycles. Its flight cycles 9–17 contain four frames each,
+including opaque 4×10 and 4×11 frames in cycles 9 and 17. The
+browser uses the real flight frames and excludes birds from its
+small-frame placeholder filter.
 
 animID → row/prefix → law. AR0601: 9 mephits 0x7f03 → `MIMP` (VHR2).
 AR0602 (28 non-PC actors, all resolve; e2e asserts the count): 0x7f07 →

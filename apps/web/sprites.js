@@ -75,7 +75,9 @@ export async function resolveActorBody(scheduler, actor) {
 		if (base) {
 			// Body (part 0) bare-torso file, prefix + "G1" per the suffix laws
 			// (e.g. AddLRSuffix appends "g1" for WALK, CharAnimations.cpp:2379).
-			return { resRef: `${base}G1`.slice(0, 8), source: "avatars", row };
+			// Birds use the full prefix (CharAnimations.cpp:1265–1268).
+			const resRef = row.animType === AV_TYPE.BIRD ? base.toUpperCase() : `${base}G1`.slice(0, 8);
+			return { resRef, source: "avatars", row };
 		}
 	}
 	// Path 2: EE-style "AM" actor animations, only for animIDs below the
@@ -253,15 +255,17 @@ export function stancePlaysOnce(stance) {
 }
 
 /**
- * The two ported nine-orientation families use the west art for east.
+ * The ported nine-orientation families use the west art for east.
  * CharAnimations.cpp:1050–1070 (other mirror families still lack their
  * file and cycle rules). LR/LR3/TWENTYTWO have separate east art.
  * @param {AvatarRow | null} row
  * @param {number} facing
  */
 export function mirrorsBodyFacing(row, facing) {
+	const type = row?.animType;
 	return (
-		(facing & 15) > 8 && (row?.animType === AV_TYPE.CODE_MIRROR || row?.animType === AV_TYPE.VHR2)
+		(facing & 15) > 8 &&
+		(type === AV_TYPE.CODE_MIRROR || type === AV_TYPE.VHR2 || type === AV_TYPE.BIRD)
 	);
 }
 

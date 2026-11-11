@@ -17,7 +17,7 @@ export {
 	WEAPON_USESTRENGTH_DMG_FLAGS,
 	WEAPON_USESTRENGTH_HIT_FLAGS,
 } from "./ability-bonuses.js";
-export { bootArea } from "./area-boot.js";
+export { bootArea, makeItemProbe } from "./area-boot.js";
 export {
 	actorInteract,
 	areaCommentTick,
@@ -71,6 +71,7 @@ export {
 } from "./combat.js";
 export {
 	COMBAT_COUNTER,
+	CS_PARTY_AI,
 	DS_APPEND,
 	DS_AREA,
 	DS_CIRCLE,
@@ -273,6 +274,7 @@ export {
 } from "./projectiles.js";
 export { RandomTreasure } from "./random-treasure.js";
 export { createRng, roll } from "./rng.js";
+export { captureCampaignSave, openCampaignSave, packCampaignSave } from "./save.js";
 export {
 	actionNameById,
 	actionSymbolById,

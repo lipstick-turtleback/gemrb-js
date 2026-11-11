@@ -52,7 +52,7 @@ The `SongHeader` block is 80 B: `SongList` = **10 dwords** (`MAX_RESCOUNT`,
 | Area animation | 76 B         | `GetAreaAnimation` read length                                                                            |
 | Automap note   | 52 B         | `GetAutomapNotes` (BG2 path): pt+strref+2×w+skip40                                                        |
 | Rest header    | 196 B        | strref×10 + cre×10 + words (see §4)                                                                       |
-| Variables      | 44 B         | name(32) + 8 (type, resreftype) + dword value                                                             |
+| Variables      | 84 B         | name(32) + 8 (type, resreftype) + dword value + 40 reserved (`AREImporter.cpp:1586–1593/2328–2337`)       |
 
 `ReadRegion(bbox, asPoints=true)` converts max-coords → `x,y,w,h`
 (`w -= x; h -= y`, `core/Streams/DataStream.cpp:99`). All polygons reference
@@ -77,9 +77,9 @@ Embedded CRE rule: `embedded = creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)`
 → `SliceStream(str, creOffset, creSize, true)` slices `creOffset` as an
 **absolute offset in the ARE file** (`core/Streams/SlicedStream.cpp:82`;
 `startpos` is absolute in the parent, the 4th arg is `preservepos`).
-Original-engine AREs always keep bit0 set — verified empirically on every
-actor of `AR0601`/`AR0500` — so embedding is only produced by AREs saved by
-GemRB itself. Otherwise `creResRef` loads from BIF/override.
+The original `AR0601` and `AR0500` templates keep bit 0 set on every
+actor observed. In that form, `creResRef` loads from BIF/override.
+Saved AREs can embed the live CRE records.
 `AF_NAME_OVERRIDE` (8): use
 stub name as script name. Post-load overrides applied to the CRE actor:
 pos, destination/home, `maxWalkDistance`, `Spawned`, `appearance=schedule`,
@@ -89,6 +89,11 @@ then adds via `map->AddActor(act, false)`).
 
 ARE flag bits (BG2): bit0 `AF_CRE_NOT_LOADED`, bit3 `AF_NAME_OVERRIDE`;
 IWD2 adds `AF_SEEN_PARTY/AF_INVULNERABLE/AF_ENABLED`.
+
+When an actor stub supplies `embeddedCre` bytes to the ARE writer,
+the writer clears `AF_CRE_NOT_LOADED` and computes the new absolute
+offset and size. It lays out the CREs before the stubs, as in
+`AREImporter.cpp:2208–2224`.
 
 ### 3.2 InfoPoint (`GetInfoPoint` :545, stride 0xC4)
 

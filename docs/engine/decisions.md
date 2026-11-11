@@ -3564,3 +3564,109 @@ Use the engine's persistent Attack handler for browser orders.
 protagonist's old order and path when the new command takes effect
 (`Actor.cpp:3808–3814`). The existing browser menu uses the
 protagonist for object actions.
+
+## 2026-11-11 — round 102: manual party control and the opening bird
+
+Read the BG2 campaign control flags from `BALDUR.GAM` offset 0x64
+(`GAMImporter.cpp:131`). A Party AI checkbox changes only
+`CS_PARTY_AI` (`Game.h:68`, `GUIScripts/MenuWindow.py:286–304`).
+When disabled, recruited actors evaluate only their override script
+slot (`Scriptable.cpp:335–337`). Their action queues still run and
+the same flag follows the live party across areas.
+
+Use the complete avatar prefix for birds and select flight cycle
+`9 + SixteenToNine[Orient]` (`CharAnimations.cpp:1265–1268`). Mirror
+east-facing bodies around the BAM hotspot (`CharAnimations.cpp:1055–1067`).
+The demo's `M05PCSPY` resolves `ABIRG1` through the regular actor draw
+path.
+
+## 2026-11-11 — round 103: opening script targets and spell effects
+
+Apply the original whitespace-stripping rule to trigger names
+(`Scriptable.cpp:83–87`, `TileMap.cpp:245/307–315`). Mount containers
+with the existing script action queue so `ActionOverride` can dispatch
+onto Shelf 1 (`Map.cpp:573–576/3262–3266`). Preserve the demo's
+diagnostics for absent resources and unmatched selectors.
+
+Carry the cast position into the delayed Dimension Door effect
+(`Spell.cpp:273–275`, `FXOpcodes.cpp:4026–4059`). Route it through the
+existing teleport helper. Disintegrate uses the IDS guard and applies the
+sim's death behavior directly (`EffectQueue.cpp:180–238`,
+`FXOpcodes.cpp:6899–6913`). The real-data opening test observes both
+effects before Imoen's dialogue.
+
+## 2026-11-11 — round 104: BG2's numbered autosave request and SAV archives
+
+Pass the compiled `SaveGame` action's first integer to the numbered save
+backend (`Actions.cpp:6194–6212`, `GameScript.cpp:929`). Call the
+backend before releasing the action so it can capture the requested
+tick, then let it finish storage asynchronously. A missing backend or
+write failure produces a save diagnostic. The numbered-slot eligibility
+checks, live-state serialization and browser reload remain pending. BG2
+disables the named-save variant (`unhardcoded/bg2/gemrb.ini:157`).
+
+Use zlib for every SAV entry, including streams whose byte length equals
+their inflated length (`SAVImporter.cpp:83–112`,
+`ZLibManager.cpp:76–89`). Index all entries lazily. GemRB lazily
+registers ARE records and eagerly caches other types
+(`SAVImporter.cpp:30–55`). The core codec lets the consumer choose
+what to read and rejects ambiguous or non-flat filenames. Archive
+writing preserves the caller's order so the save iterator can put
+TOT/TOH last (`Interface.cpp:3904–3937`).
+
+The real AR0602 route confirms the demo requests slot 0 once after
+recruitment, with the area flag already set and dialogue closed.
+
+Correct round 102's control-status offset to `0x60`
+(`GAMImporter.cpp:128–135`, IESDP GAM V2.0). The demo starts with
+Party AI off. The dword at `0x64` is `Expansion` and happens to have
+bit 0 set in the demo campaign template.
+
+## 2026-11-11 — round 105: BG2 GAM records and saved ARE boot
+
+Write the classic BG2 GAM header, roster tables, embedded CREs,
+variables, journal, familiar data and saved locations in native
+sections (`GAMImporter.cpp:568–677/765–850/1026–1080/1186–1249`).
+The codec preserves quick-slot and character-statistics bytes. It
+regenerates offsets and compacts unused section gaps.
+
+Give new CRE records the classic write order
+(`CREImporter.cpp:2749–2775`) and place embedded CREs before ARE
+actor stubs (`AREImporter.cpp:2208–2224`). Keep the ARE writer's
+existing order for the other sections, which have their own offsets.
+Use 84-byte area variable records (`AREImporter.cpp:1586–1593/2328–2337`)
+and restore area-local values and actor talk counts when booting an ARE
+(`AREImporter.cpp:1178/1581–1593`). Already established area values
+stay on `Game` across map eviction. The saved ARE bytes are supplied to
+area boot while the scheduler still resolves original resources
+(`SaveGameAREExtractor.cpp:112–118`).
+
+## 2026-11-11 — round 106: live campaign autosave and portable files
+
+Capture the native GAM and ARE records at the script action boundary
+(`Actions.cpp:6194–6212`, `SaveGameIterator.cpp:387–438`). Emit party
+and persistent NPCs through GAM and other resident actors through ARE
+(`GAMImporter.cpp:1026–1080`, `AREImporter.cpp:2208–2258`). Rebuild
+container item slices from live inventory (`AREImporter.cpp:2266–2311`)
+and preserve untouched area payloads when saving again
+(`Interface.cpp:3904–3937`). The browser checks dialogue, cutscenes,
+combat and travel. Capture checks the party is gathered. The rest of
+`CanSave` (`SaveGameIterator.cpp:453–547`) remains pending.
+
+Encode actor locals as EFF V2 variable records
+(`CREImporter.cpp:2539–2579`, `EFFImporter.cpp:197–286`). Map CRE slot
+indices through the SLOTTYPE row after the fist slot
+(`Interface.cpp:2740–2744`, `CREImporter.cpp:1129/1943–1988`).
+Preserve the live timed effects admitted by the persistence filter
+(`Effect.cpp:150–175`), with the sim's delayed onset stored in
+Parameter6 because `SecondaryDelay` has no EFF field
+(`Effect.h:128/140`, `EFFImporter.cpp:247–248`). Old runtime caster
+references have no saved binding. Reapply the party's item effects
+from ITM resources on load. Preserve the native whole-second GAM clock.
+
+Use IndexedDB for the browser's numbered slots and the installation's
+KEY fingerprint for lookup. Commit the native GAM/SAV pair in a single
+transaction. A portable ZIP wraps those two files and a versioned
+installation manifest. Import stages a new world before swapping it
+into the browser and preserves the existing autosave slot. WMP,
+exploration, projectiles and stores remain outside the current save.

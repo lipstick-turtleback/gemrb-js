@@ -1101,3 +1101,150 @@ grant uses the wisdom bonus and the active class's `XPCAP` row
 (`Actor.cpp:8172–8207`, `Interface.cpp:4032–4039`). The reward
 ledger remains pending. The disc has `XPCAP` data and an empty
 `WISBON` lookup.
+
+## 21. The web Game Log warning census (round 102, landed)
+
+A browser session (AR0602 new game + early combat) logged ten
+`[GameScript] no handler for action` WARNINGs; the disc-boot test then
+exposed three more the browser cutscene had not reached (`MultiPlayerSync`
+183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
+opening cutscene). All 26 ids are now registered in `script-actions.js`;
+the AR0602 boot test (`script-actions-census.test.js`) asserts **zero**
+`no handler` lines through `IMOEN10`. The laws, in citation order:
+
+- **Operand slot law (EE compiled layout, `ParseBCS.cpp:241`
+  `int0 x y int1 int2 str0 str1`)**: `Named: I:*` operands land in
+  int0/int1/int2 in declaration order; **`P:*` operands land in x/y**.
+  This is `EscapeArea(S:Area*,P:Destination*,I:Wait*)` → str0=area,
+  **x/y=point, int2=wait**, `ForceSpellPoint(P:Target,I:Spell*Spell)` →
+  x/y=point, int0=spell, and `FadeToColor(R:Color*,I:Time*)` → x=color,
+  int0=time. Reading the named-I after a P: from int1 is the classic
+  off-by-one; the census handlers document each slot in place.
+- **ACTION.ids duplicate rows**: the chitin file has 324 rows over ~310
+  symbols — `108` names both `EscapeArea` and `EscapeAreaMove`, `225`
+  both `MoveBetweenAreas` and `MoveBetweenAreasEffect`, `277`
+  `EscapeAreaObject` + `EscapeAreaObjectMove`, and `290` ships the typo
+  `PlayDeadInterruptable` **before** the correct `PlayDeadInterruptible`.
+  `bindActionIds` is last-row-wins (it reproduces `GameScript::Init`
+  loading the ids table straight), and both names of every pair register
+  the same handler.
+- **PlayDead (`Actions.cpp:3721–3752`)**: int0 is a **raw tick** duration
+  (`SetWait(int0)`, not seconds — no ×tps), stance flips `ANI.DIE(5)` →
+  `ANI.GET_UP(17)` → `ANI.READY(7)`; the "interruptible" twin is the same
+  body (upstream ignores the difference). GemRB additionally refuses while
+  `GetStance()==ANI.DIE`; our stance field mirrors it, deviation: the
+  GET_UP window is the action itself, so a re-entrant call just restarts
+  the countdown.
+- **Escape family (`Actions.cpp:6214–6348` + `GSUtils.cpp:1007–1042`)**:
+  `EscapeAreaCore` walks the owner toward `p` while
+  `CurrentActionTicks < 100` (our `entry.escapeStartTick`; the 100-tick
+  hatch means a long-living scriptable escapes from anywhere) **and**
+  `PersonalDistance(p) > MAX_OPERATING_DISTANCE = 40 px`
+  (`GameScript.cpp:53`; the ×3 rewrite at `:1743` is PST-only —
+  `AreaOverride = 0` in `unhardcoded/bg2/gemrb.ini`). On arrival it logs
+  `MESSAGE "Executing {} in EscapeAreaCore"` (the follow-up action text
+  verbatim: `DestroySelf()` or `MoveBetweenAreas("ARxxxx",[x.y],0)` —
+  face hardcoded 0) and `WARNING "But wait a bit... ({})"` when a wait is
+  present (`GSUtils.cpp:1023–1035`), then `SetWait(wait)` and either
+  destroy (inline `DestroySelf` law) or `MoveBetweenAreasCore`; upstream
+  enqueues that as a generated text action via `AddActionInFront`
+  (`:1036–1039`) — we run the equivalent core inline. The wait slot
+  follows the wrapper, not the core: `EscapeArea` with an area uses
+  **int2**, without one **int0** (`:6246` vs `:6252`).
+  `FindEscapePosition` (`Actions.cpp:6214–6232`) → nearest travel-region
+  polygon centroid (no TMap, no viewport-edge fallback — presentation;
+  empty ⇒ release, mirroring GemRB's early return). `NearEdge`
+  (`GSUtils.cpp:1014`) and its `"At least it said so..."` WARNING limb are
+  **unported** (needs a pathfinding-failure signal); the non-actor
+  `EscapeAreaDestroy` no-op branch (`:6287`) is ported verbatim.
+- **RandomWalk (`Movable.cpp:855–935`)**: one random point inside
+  `int0` (radius, no radius ⇒ a `MAX_OPERATING_DISTANCE` circle),
+  `walkTo`, release — GemRB's version also consults the viewport for its
+  "run away from the camera" bias and the searchmap for validity; we roll
+  a plain disc (viewport-free deviation), and `RandomWalkContinuous`
+  re-arms by returning `undefined` (hold) instead of re-adding the action.
+- **Presentation no-ops (all WARNING-free)**: `HideGUI`/`UnhideGUI` set
+  `game.controlStatus` `CS_HIDEGUI 0x10` (`Game.h:73`; the web host is the
+  consumer — rule 5), `FadeToColor`/`FadeFromColor`/`FadeToAndFromColor`
+  and `MoveViewPoint`/`ScreenShake` are dbg-logged no-ops (upstream calls
+  `Screen->`/the viewport; no sim state), `PlaySound` rides the
+  `world.onPlaySound` seam (`Actions.cpp:5087–5093`, resref + type),
+  `CreateVisualEffectObject`/`CreateVisualEffect` resolve the target
+  (silent miss on failure, `Actions.cpp:1970` — GemRB's `AddSpriteEffect`
+  would log nothing either) and drop the sprite (no visual layer).
+  `MultiPlayerSync` is `SetWait(2)` (`Actions.cpp:5203–5207` — the
+  multiplayer sync stub, two ticks on disk singleplayer).
+- **TriggerActivation (`Actions.cpp:535–559`)**: state 0 sets
+  `TRIGGER_DISABLED`, state 1 clears it (both under the area's
+  trigger-name map). The script lookup drops whitespace from the raw
+  ARE name (`TileMap.cpp:245/307–315`, `Scriptable.cpp:83–87`), so
+  `Rielevdeadtrigger` resolves `Rielev dead trigger`. A missing name gets
+  the verbatim
+  `Script error: No Trigger Named "{}"` WARNING (`:547`). The Reset
+  trigger gate (`Triggers.cpp:2924`) reads `TRIGGER_RESET 0x2` — seeded by
+  the `Reset` action when it lands.
+- **DestroyAllEquipment (`Actions.cpp:2280–2292`)**: walks the equipped
+  band, destroys each item (the `Map::update` destroys pass drains
+  `owner.pendingDestroy`), then `HC.LostItem(21)` to the console via the
+  `onDisplayString` seam with `DS_CONSOLE|DS_NONAME`.
+- **MoveBetweenAreas (`GSUtils.cpp:689–730`)**: loaded destination map →
+  full transfer; unloaded → retarget `areaName` + RemoveActor limb. The
+  Effect twin passes face −1 (no face change, `:706`).
+  `MoveGlobalsTo` (`Actions.cpp:4302–4330`) walks **all actors with global
+  IDs**, retargets those already in the destination area to its scriptable
+  (`:4321`), and destroys nothing.
+- **ForceSpellPoint(Range) (`Actions.cpp:2731–2739` →
+  `SpellPointCore` `GSUtils.cpp:2407–2520`)**: SC flags =
+  NOINTERRUPT|SETLEVEL and NOINTERRUPT|RANGE_CHECK. The SETLEVEL limb
+  reads the level operands **inverted** against `SpellCore`
+  (`:2429–2435` vs `:2271–2275`): the number form takes the caster level
+  from **int0 — the spell number itself**, the resref form from int1. Kept
+  verbatim. Point casts run the payload chain off `LastTargetPos`
+  (`Scriptable.cpp:1284`) so `SpellCastOnMe` never fires; projectiles
+  deliver to the **caster** (`Projectile.cpp:411–441`), and the point path
+  skips `CanCast`/`AuraCooldown` under NOINTERRUPT. Deviations: no AoE
+  spread around the point (single impact), no LOS check.
+
+**ActionOverride law (`GameScript.cpp:2243–2272`)** — the census's last
+warning was not ours to silence. GemRB resolves the override target
+first, calls `Sender->ReleaseCurrentAction()` **before** dispatch (a
+failed override is consumed once, never retried — our dispatch site
+drops the queue entry the same way), and when the target is null logs at
+**ERROR** `"ActionOverride failed for object and action: "` plus
+`Object::dump()`/`Action::dump()` — **unless** the selector filter is a
+PlayerN (`objectFilters[0] ≥ 21 && < 27`), the party-size band where a
+missing Player is routine (`:2262–2266`). The sim has no dumps, so one
+line carries selector + action + owner
+(`ActionOverride failed for object and action: "Malaaq" on
+TAKEITEMLISTPARTYNUM (owner AR0602#1000@AR0602)`), deduped once per
+(area, action, target) — GemRB logs per occurrence (documented
+deviation; the boot would otherwise repeat both Malaaq lines dozens of
+times). The demo AR0602 script fails on `Malaaq`, absent from the demo,
+and `DuegarClanChief`, whose spelling differs from the placed actor.
+`Shelf1` resolves to the container displayed as `Shelf 1`. GemRB's
+containers have script action queues (`Map.cpp:573–576/3262–3266`),
+so the sim drains their override actions with the map. The real-data
+test checks that `TakeItemListPartyNum` transfers an item into Shelf 1
+and that the missing targets still produce three error lines.
+Player2–6 overrides are suppressed by the party-size band.
+
+**RNDMAG03**: the session log's ERROR came from the random-treasure
+bad-entry law (`Interface.cpp:3427`): a resolved resref that is neither a
+randitem row nor a loadable ITM drops the item (`ReadItem` null) and logs
+`Nonexistent random item (bad table entry) detected: RNDMAG03` — wired to
+ERROR at boot (`area-boot.js`). It fires when a treasure roll selects
+that missing entry. The wording is pinned both against a
+synthetic table (`containers.test.js`) and against the real disc randitem
+table + ITM probe (`script-actions-census.test.js`). The remaining session
+line, `[EffectQueue] opcode 215 unported`, is op 215 `PlayVisualEffect` —
+upstream _has_ a handler (`FXOpcodes.cpp:6123–6200`), but it paints a
+VEF/VVC cell: pure presentation with no model state (rule 5), so the skip
+is routine and the sim logs it at **DEBUG** (`spells.js`,
+`"opcode 215 PlayVisualEffect skipped (presentation-only)"`), while every
+other unported opcode keeps its WARNING-once.
+
+**SaveGame** (BG2 opcode 190) releases immediately after dispatching the
+numbered request from `int0` (`Actions.cpp:6194–6212`,
+`GameScript.cpp:929`). The opening reaches slot 0 after Imoen joins.
+The browser captures the live campaign and stores slot 0 for resume.
+See [scripted BG2 autosave](savegame.md#8-scripted-bg2-autosave).

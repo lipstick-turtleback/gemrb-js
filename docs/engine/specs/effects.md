@@ -219,6 +219,28 @@ until the opcode set grows past one screen).
 Pure-data `fx` decode lives in core (no state); application logic in sim
 (needs world + RNG).
 
+### Opening effects on the BG2 demo disc
+
+Opcode 124, Dimension Door, uses the effect's position in mode 0.
+Modes 1 and 3 move the caster to the target or exchange their positions.
+Mode 2 reads `IE_SAVEDXPOS`, `IE_SAVEDYPOS` and `IE_SAVEDFACE`
+(`FXOpcodes.cpp:4026–4059`, `Orientation.h:63–66`). Point casting
+passes the destination through to the delayed effect (`Spell.cpp:273–275`).
+The shared teleport path clears movement and updates the searchmap
+stamp. Searchmap fitting and the action that writes the saved position
+remain pending. The demo's `SPWI402` uses mode 0 with a two-second delay.
+The opening sends Irenicus to (3036, 3443).
+
+Opcode 238, Disintegrate, checks `IE_DISABLECHUNKING` and the IDS filter
+(`FXOpcodes.cpp:6899–6913`, `EffectQueue.cpp:180–238`). The demo's
+`SPWI056` uses value 0, which matches any creature. GemRB rewrites the
+effect to Death with type `0x200` (`FXOpcodes.cpp:1474–1476`). The sim
+applies its shared death handling immediately, records the disintegration
+damage type and clears the creature's searchmap stamp. The full Death
+opcode, visual effects and difficulty-dependent item destruction
+(`Actor.cpp:5796–5811`) remain pending. The real-data opening test checks
+that the spell kills `ISHADDUD`.
+
 ## 6. Tests
 
 - ✔ delayed-effect transitions 3→0/4→1/5→8 at onset GameTime, 0-duration

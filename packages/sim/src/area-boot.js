@@ -23,6 +23,13 @@ import {
 } from "@grb/core";
 
 import { ensureDexMods, ensureStrMods } from "./ability-bonuses.js";
+import {
+	ACTR_SLOTS,
+	classicInventorySlots,
+	isBackpackSlot,
+	restoreActorCreState,
+	restorePartySheet,
+} from "./actor-save.js";
 import { weaponInfoFromHeader } from "./combat.js";
 import { TYPE } from "./constants.js";
 import { GroundContainer } from "./containers.js";
@@ -30,6 +37,7 @@ import { createDlgLoader, createTableLoader } from "./dialog.js";
 import { ensureDmgInfo } from "./dmginfo.js";
 import { Door } from "./doors.js";
 import { snapToWalkable } from "./entrance.js";
+import { applyEquipEffects } from "./equip-effects.js";
 import { addItem, makeInventory, makeStack } from "./inventory.js";
 import { AreaMap } from "./map.js";
 import { Movable } from "./movable.js";
@@ -43,13 +51,14 @@ import { STAT, StatTable } from "./stats.js";
 
 /** ARE ACTR slot name → position in the CRE script list (0x248). */
 const CRE_INDEX_BY_SLOT = { override: 0, class: 1, race: 2, general: 3, default: 4 };
-const ACTR_SLOTS = ["override", "general", "class", "race", "default", "specifics"];
 
 /**
  * @param {{
  *   scheduler: import("@grb/core").ResourceScheduler,
  *   game: import("./game.js").Game,
  *   areaResRef: string,
+ *   areaBytes?: Uint8Array,
+ *   savedParty?: ReturnType<typeof import("@grb/core").parseGam>["party"],
  *   searchmap?: import("./searchmap.js").Searchmap,
  *   mount?: boolean,
  *   log?: (msg: string) => void,
@@ -60,6 +69,8 @@ export async function bootArea({
 	scheduler,
 	game,
 	areaResRef,
+	areaBytes,
+	savedParty = [],
 	searchmap = null,
 	mount = true,
 	log = () => {},
@@ -91,8 +102,13 @@ export async function bootArea({
 		// Actions.cpp:3121–3133 reads this during JoinParty. Preload before
 		// BCS ticks so the disk-backed table is ready at the action boundary.
 		game.tableLoader.load("pdialog"),
+		game.tableLoader.load("slottype"),
 	]);
-	const areBytes = await scheduler.getBytes(name, TYPE_BY_EXT.are);
+	const inventorySlots = classicInventorySlots(game.tableLoader.peek("slottype"));
+	// A restored ARE comes from the save cache before the original resource
+	// (SaveGameAREExtractor.cpp:112–118). The scheduler still supplies
+	// unchanged resources such as scripts, tilesets and external CREs.
+	const areBytes = areaBytes ?? (await scheduler.getBytes(name, TYPE_BY_EXT.are));
 	if (!areBytes) {
 		emit(`${name}: ARE not found in this install`, LOG_LEVEL.ERROR);
 		throw new Error(`${name}: ARE not found in this install`);
@@ -167,7 +183,9 @@ export async function bootArea({
 		tableLoader: game.tableLoader,
 		rng: game.rng,
 		hasItem: makeItemProbe(scheduler),
-		log: (msg) => emit(msg, LOG_LEVEL.WARNING),
+		// Interface.cpp:3427 logs the bad-table-entry miss at ERROR —
+		// demo-disc RNDMAGIC rows name RNDMAG03, which the disc truncates.
+		log: (msg) => emit(msg, LOG_LEVEL.ERROR),
 	});
 	await rt.load();
 	let resolvedItemCount = 0;
@@ -177,7 +195,7 @@ export async function bootArea({
 		for (let k = 0; k < block.itemCount; k++) {
 			const raw = rawItems[block.itemIndex + k];
 			if (!raw) break;
-			const resolved = await rt.resolve(raw);
+			const resolved = areaBytes ? raw : await rt.resolve(raw);
 			if (resolved) {
 				items.push(resolved);
 				resolvedItemCount++;
@@ -186,7 +204,10 @@ export async function bootArea({
 		// Scriptable GlobalIDs are unique across the game (Scriptable.h ctor /
 		// Game::GetNewScriptID) — containers included, so BCS object refs can
 		// name them (Matching.cpp GetAllObjects, round 69).
-		map.containers.push(new GroundContainer({ block, items, globalId: game.nextGlobalId() }));
+		const container = new GroundContainer({ block, items, globalId: game.nextGlobalId() });
+		container.map = map;
+		container.areaId = name;
+		map.containers.push(container);
 	}
 	// ARE doors become sim Doors (TileMap::AddDoor TileMap.cpp:54–65 — the
 	// Flags dword is copied verbatim, so a door authored DOOR_OPEN (1,
@@ -231,13 +252,15 @@ export async function bootArea({
 		pos,
 		orientation,
 		talkCount,
+		restoring = false,
+		partyMember = false,
 	}) {
 		const actor = new Scriptable({ type: TYPE.ACTOR, scriptName });
-		actor.isPC = false;
+		actor.isPC = partyMember;
 		actor.x = pos.x;
 		actor.y = pos.y;
 		actor.facing = orientation;
-		if (talkCount !== undefined) actor.talkCount = talkCount; // GAMImporter.cpp:489–496
+		if (talkCount !== undefined) actor.talkCount = talkCount; // GAMImporter.cpp:496, AREImporter.cpp:1178
 		if (cre) {
 			// Keep the parsed CRE on the actor. GemRB decomposes every header
 			// field into Actor/BaseStats at load (CREImporter::ReadV1Header);
@@ -252,20 +275,25 @@ export async function bootArea({
 			// ReadInventory loads one item per occupied saved slot (CREImporter.cpp:1116–1135).
 			// ReadItem resolves random treasure (Interface.cpp:3251–3254). The flat
 			// inventory keeps presence but omits runtime slot remapping and sanitization.
-			actor.inv = makeInventory();
-			for (const index of cre.itemSlots.slice(0, CRE_ITEM_SLOTS)) {
+			actor.inv = makeInventory({ gold: cre.gold });
+			actor.creItemSlots = new WeakMap();
+			for (const [creSlot, index] of cre.itemSlots.slice(0, CRE_ITEM_SLOTS).entries()) {
 				if (index === 0xffff) continue; // CREImporter.cpp:1120 empty slot
 				const item = cre.items[index];
 				if (!isRealResRef(item?.resRef)) continue;
-				const stack = await rt.resolve(
-					makeStack({
-						resref: item.resRef,
-						expired: item.expiredDays,
-						usages: [item.charge1, item.charge2, item.charge3],
-						flags: item.flags,
-					}),
-				);
-				if (stack) addItem(actor.inv, stack);
+				const raw = makeStack({
+					resref: item.resRef,
+					expired: item.expiredDays,
+					usages: [item.charge1, item.charge2, item.charge3],
+					flags: item.flags,
+				});
+				const stack = restoring ? raw : await rt.resolve(raw);
+				if (!stack) continue;
+				actor.creItemSlots.set(stack, creSlot);
+				addItem(actor.inv, stack);
+				const slot = inventorySlots[creSlot];
+				if (!partyMember || isBackpackSlot(slot)) continue;
+				stack.location = slot;
 			}
 			actor.classId = cre.class; // Class(O,I) reads this
 			// HPEQ/HPGT/HPLT and later combat read the HP stats; core keeps
@@ -301,7 +329,14 @@ export async function bootArea({
 			// melee weapon extended header (Item::GetWeaponHeaderNumber,
 			// Item.cpp:119–138; loadWeapon below). Missing/unparsable ⇒ bare
 			// fists (combat.FIST), like GemRB's fist-item fallback.
-			actor.weapon = await loadWeapon(scheduler, cre, (msg) => emit(msg, LOG_LEVEL.WARNING));
+			const equipped = cre.itemSlots[CRE_ITEM_SLOTS];
+			const weaponSlot = restoring ? (equipped < 4 ? 9 + equipped : -1) : 9;
+			actor.weapon = await loadWeapon(
+				scheduler,
+				cre,
+				(msg) => emit(msg, LOG_LEVEL.WARNING),
+				weaponSlot,
+			);
 			// dialog.tlk key for the nameplate ("Air Mephit"); GemRB's
 			// Actor keeps this strref for its name display.
 			actor.longNameStrRef = cre.longStrRef;
@@ -336,6 +371,7 @@ export async function bootArea({
 		const stats = new StatTable();
 		actor.stats = stats;
 		if (cre) {
+			if (restoring) stats.seedBase(STAT.STATE_ID, cre.state);
 			stats.setBase(STAT.STR, cre.strength);
 			stats.setBase(STAT.STREXTRA, cre.strengthExtra);
 			stats.setBase(STAT.INT, cre.intelligence);
@@ -450,6 +486,7 @@ export async function bootArea({
 			stats.seedBase(STAT.ALIGNMENT, cre.alignment ?? 0);
 			stats.seedBase(STAT.RACE, cre.race ?? 0);
 			stats.seedBase(STAT.GENERAL, cre.general ?? 0);
+			stats.seedBase(STAT.SPECIFIC, cre.specific ?? 0);
 			// Scriptable::GetVisualRange reads Modified[IE_VISUALRANGE] in
 			// feet for actors (Scriptable.cpp:1644–1652), and CRE import
 			// seeds exactly this value: BaseStats[IE_VISUALRANGE] =
@@ -463,6 +500,27 @@ export async function bootArea({
 		// ARE-placed actors keep their CRE resref so the host can resolve body
 		// sprites; embedded CRE blobs have none. Presentation aid only.
 		actor.creResRef = creResRef;
+		if (cre && restoring) restoreActorCreState(actor, cre);
+		if (cre && partyMember) {
+			restorePartySheet(actor, cre);
+			for (const item of actor.inv.items) {
+				if (item.location === undefined) continue;
+				try {
+					const bytes = await scheduler.getBytes(item.resref, TYPE_BY_EXT.itm);
+					if (!bytes?.length) continue;
+					const { equippingEffects } = parseItm({ name: item.resref, bytes });
+					applyEquipEffects({
+						owner: actor,
+						effects: equippingEffects,
+						resref: item.resref,
+						slot: item.location,
+						game,
+					});
+				} catch (err) {
+					emit(`itm ${item.resref} failed to restore equipping effects: ${err.message}`);
+				}
+			}
+		}
 
 		for (let slot = 0; slot < ACTR_SLOTS.length; slot++) {
 			let resRef = scripts?.[ACTR_SLOTS[slot]];
@@ -505,8 +563,11 @@ export async function bootArea({
 	// attaches matching GAM records in roster order and uses their authored
 	// CREs; Game.cpp:906–953 NPCLEVEL replacement is pending.
 	const persistents = game.campaignRoster.filter((entry) => entry.area.toUpperCase() === name);
-	for (const entry of [...entities.actors, ...persistents]) {
+	const mountedCampaignEntries = new Set();
+	const party = new Set(savedParty.filter((entry) => entry.area.toUpperCase() === name));
+	for (const entry of [...entities.actors, ...persistents, ...party]) {
 		const persistent = entry.area !== undefined;
+		const partyMember = party.has(entry);
 		const embedded = Boolean(entry.embedded || entry.embeddedCre);
 		const label = entry.name || entry.creResRef || "embedded NPC";
 		// AREImporter embeds ARE actors unless AF_CRE_NOT_LOADED. GAM
@@ -541,18 +602,37 @@ export async function bootArea({
 			}
 		}
 
+		if (partyMember && !cre) throw new Error(`Saved party member ${label} has no readable CRE`);
 		if (persistent && !cre) continue; // GAMImporter.cpp:483–485: no CRE, no actor
 		const actor = await prepareActor({
 			cre,
-			creResRef: embedded ? "" : String(entry.creResRef ?? "").trim(),
+			creResRef: String(entry.creResRef ?? "").trim(),
 			scriptName: persistent ? cre.scriptName : entry.name || entry.creResRef,
 			scripts: entry.scripts,
 			pos: entry.pos,
 			orientation: persistent ? clampOrientation(entry.orientation) : entry.orientation,
-			talkCount: persistent ? entry.talkCount : undefined,
+			talkCount: entry.talkCount,
+			restoring: Boolean(areaBytes || partyMember),
+			partyMember,
 		});
+		if (partyMember) {
+			actor.name = entry.name || undefined;
+			game.party.push(actor);
+		} else if (persistent) {
+			actor.campaignPlacement = entry;
+			mountedCampaignEntries.add(entry);
+		} else {
+			actor.arePlacement = entry;
+		}
 		if (actor.scripts.some(Boolean)) scripted++;
 		map.addActor(actor, game);
+	}
+
+	// AREImporter.cpp:1581–1593. The sim keeps area scopes on Game across
+	// map eviction, so values already established in this session win.
+	for (const { name: variable, value } of entities.variables) {
+		const key = game.variableKey(variable, name);
+		if (!game.variables.has(key)) game.variables.set(key, value);
 	}
 
 	emit(
@@ -560,7 +640,7 @@ export async function bootArea({
 		LOG_LEVEL.MESSAGE,
 	);
 	if (mount) game.addMap(map);
-	return { map, header, entities, scriptedActorCount: scripted };
+	return { map, header, entities, mountedCampaignEntries, scriptedActorCount: scripted };
 }
 
 /**
@@ -568,7 +648,7 @@ export async function bootArea({
  * resolved resref with gamedata->GetItem(resRef, true) (Interface.cpp:3417);
  * a missing item makes ReadItem return null and the container drops it.
  */
-function makeItemProbe(scheduler) {
+export function makeItemProbe(scheduler) {
 	const cache = new Map();
 	return async (resref) => {
 		const key = String(resref).toUpperCase();
@@ -596,8 +676,8 @@ function makeItemProbe(scheduler) {
  * exactly when GemRB's header lookup fails and GetCombatDetails falls back
  * to the fist item (Actor.cpp:7125–7133).
  */
-async function loadWeapon(scheduler, cre, log) {
-	const idx = cre.itemSlots[9];
+async function loadWeapon(scheduler, cre, log, slot = 9) {
+	const idx = cre.itemSlots[slot];
 	const resRef = idx === undefined ? "" : cre.items[idx]?.resRef;
 	if (!isRealResRef(resRef)) return null;
 	try {

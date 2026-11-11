@@ -117,6 +117,11 @@ same bytes).
 GemRB reads exactly this sequence (`:1383-1397`); the fixed block ends at
 0x2d4 = start of the first section.
 
+A new `Cre` uses GemRB's classic write order of known spells, spell
+pages, memorized spells, inventory slots and items, then effects
+(`CREImporter.cpp:2749–2775`). Empty sections still receive offsets.
+Decoded records keep their input order for the round trip.
+
 ## 4. Section entries
 
 ### Known spells — 12 B each (`GetKnownSpell`, `:721`)

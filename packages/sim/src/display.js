@@ -46,7 +46,15 @@ export function displayStringCore(world, target, { strref, text, flags, param })
 	const console = (flags & DS_CONSOLE) !== 0;
 	const head = (flags & (DS_HEAD | DS_AREA)) !== 0;
 	if (console) {
-		info("Display", "{} says (console, flags {}): {}", describeActor(target), flags, shown);
+		// GemRB's ownerless console lines — DisplayConstantStringValue
+		// (DisplayMessage.cpp:274, the HC-string chatter like GotGold and
+		// LostItem) — carry no actor prefix; print the same shape for a
+		// null target instead of "null says".
+		if (target) {
+			info("Display", "{} says (console, flags {}): {}", describeActor(target), flags, shown);
+		} else {
+			info("Display", "(console, flags {}): {}", flags, shown);
+		}
 	} else if (head) {
 		dbg("Display", "{} overhead (flags {}): {}", describeActor(target), flags, shown);
 	}

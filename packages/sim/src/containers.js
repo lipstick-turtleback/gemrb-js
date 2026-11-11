@@ -11,6 +11,7 @@ export const IE_CONTAINER_PILE = 4;
 
 // Container.h flag bits the viewer/menu cares about.
 import { TYPE } from "./constants.js";
+import { Scriptable } from "./scriptable.js";
 
 export const CONT_LOCKED = 1; // <<0
 export const CONT_RESET = 8; // <<3 (GemRB never clears it for ARE containers in BG2)
@@ -47,16 +48,17 @@ export function pointInPolygon(pos, polygon) {
  * stack moves to/from the PC go through inventory.js (whole-entry moves;
  * GUI partial-stack merging remains unported).
  */
-export class GroundContainer {
+export class GroundContainer extends Scriptable {
 	constructor({ block, items, globalId = 0 }) {
-		/** Scriptable::Type = ST_CONTAINER (TileMap::AddContainer makes a Container, Map.cpp:3262). */
-		this.type = TYPE.CONTAINER;
+		// Map.cpp:3262–3266 creates a scriptable container and sets its name.
+		super({
+			type: TYPE.CONTAINER,
+			globalId,
+			scriptName: (block.name ?? "").slice(0, 32).replace(/\s/g, ""),
+		});
 		/** ARE block type — 4 is a ground pile (TileMap.h:16). */
 		this.containerType = block.type;
-		this.globalId = globalId;
 		this.name = block.name;
-		/** Map::AddContainer Map.cpp:3266 `c->SetScriptName(Name)` — the ARE record's raw name is the scripting name; MakeVariable (ie_types.h:198–209) skips whitespace, truncates to 32 bytes, PRESERVES case. */
-		this.scriptName = (block.name ?? "").replace(/\s/g, "").slice(0, 32);
 		this.pos = block.pos;
 		/** Map.cpp:3268–3271: outlined containers carry their own bbox; piles got the approximate one in core/are.js. */
 		this.bbox = block.bbox;
@@ -91,14 +93,6 @@ export class GroundContainer {
 	/** Container.h:43 — `Flags & CONT_LOCKED` inline. */
 	isLocked() {
 		return (this.flags & CONT_LOCKED) !== 0;
-	}
-
-	/** Scriptable::Pos views — the attack/BashDoor laws read x/y (GSUtils.cpp:1582, Actions.cpp:6623). */
-	get x() {
-		return this.pos.x;
-	}
-	get y() {
-		return this.pos.y;
 	}
 
 	get locked() {

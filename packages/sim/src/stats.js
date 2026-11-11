@@ -139,6 +139,13 @@ export const STAT = Object.freeze({
 	STATE_ID: 206, // IE_STATE_ID, ie_stats.h:503
 	EXTSTATE_ID: 207, // :504
 	MC_FLAGS: 215, // IE_MC_FLAGS, ie_stats.h:514 — CRE "special flags" dword
+	DISABLECHUNKING: 186, // ie_stats.h:474
+	TEAM: 220, // ie_stats.h:519
+	FACTION: 221, // ie_stats.h:520
+	SPECIFIC: 235, // ie_stats.h:536
+	SAVEDXPOS: 236, // ie_stats.h:537
+	SAVEDYPOS: 237, // ie_stats.h:538
+	SAVEDFACE: 238, // ie_stats.h:539
 	// Identity columns read by the round-59 stat/identity trigger batch —
 	// all seeded raw at ARE boot (seedBase), mirroring the CREImporter::GetActorBG
 	// header reads (CREImporter.cpp:1341–1343 level/level2/level3,

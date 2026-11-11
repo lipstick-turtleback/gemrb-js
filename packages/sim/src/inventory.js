@@ -189,6 +189,49 @@ export function removeItemByResref(items, resref = "", flags = 0, count = 0) {
 }
 
 /**
+ * Inventory::DestroyItem (core/Inventory.cpp:479–527) ported to the flat
+ * stack list. No slots exist here, so the SLOT_FIST skip (:486) is moot.
+ * The flag filter is the **exact** `(flags & item.Flags) === flags` match
+ * (:495 — with flags = 0 everything passes, unlike the removeItemByResref
+ * refusal rules, which model DropItem); `resref` "" matches any stack
+ * (:498). Stacked entries count their Usages[0] and honour the `count`
+ * cap with a partial shrink — the RemoveItem(slot, removed) limb
+ * (:506–510); plain entries count 1. Scan order is the reverse slot walk
+ * (:485). `count` 0 means unlimited (the ~0 callers pass a huge cap).
+ * @param {StackEntry[]} items the inventory's item array (mutated)
+ * @param {string} [resref] "" matches any stack
+ * @param {number} [flags] required-exact-flag filter, 0 = any
+ * @param {number} [count] unit cap, 0 = unlimited
+ * @returns {number} destroyed units
+ */
+export function destroyItem(items, resref = "", flags = 0, count = 0) {
+	let destructed = 0;
+	const key = (resref || "").toUpperCase();
+	let i = items.length;
+	while (i--) {
+		const item = items[i];
+		if ((flags & item.flags) !== flags) continue; // :495 exact-flag match → skip
+		if (key && item.resref.toUpperCase() !== key) continue; // :498 "" matches any
+		let removed;
+		if (item.flags & IE_INV_ITEM_STACKED) {
+			removed = stackCount(item); // :506
+			if (count && destructed + removed > count) {
+				removed = count - destructed; // :508–509 cap the last stack
+				item.usages[0] -= removed; // :510 RemoveItem(slot, removed)
+			} else {
+				items.splice(i, 1); // KillSlot
+			}
+		} else {
+			removed = 1;
+			items.splice(i, 1); // KillSlot
+		}
+		destructed += removed;
+		if (count && destructed >= count) break; // :520–521
+	}
+	return destructed;
+}
+
+/**
  * GameScript::MoveItemCore's return enum (core/GameScript/GSUtils.h:55–60):
  * Invalid=-2, Full=-1, NoItem=0, GotItem=1.
  */

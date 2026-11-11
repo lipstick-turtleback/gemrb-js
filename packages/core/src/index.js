@@ -42,6 +42,7 @@ export {
 	CRE_ITEM_SLOTS,
 	Cre,
 	decodeCreEffect,
+	encodeCreEffectV2,
 	parseCre,
 	serializeCre,
 	swapKitWords,
@@ -66,7 +67,7 @@ export {
 	GEM_ENCRYPTION_KEY,
 	isEncrypted,
 } from "./formats/encr.js";
-export { parseGamNpcRoster } from "./formats/gam.js";
+export { parseGam, parseGamControlStatus, parseGamNpcRoster, serializeGam } from "./formats/gam.js";
 export { parseIds } from "./formats/ids.js";
 export {
 	findWeaponExtHeader,
@@ -95,6 +96,7 @@ export {
 	parsePro,
 } from "./formats/pro.js";
 export { decodeRLEData, findRLEPos } from "./formats/rle.js";
+export { parseSav, serializeSav } from "./formats/sav.js";
 export {
 	DEFAULT_TERRAIN_FLAGS,
 	PATH_MAP_FLAGS,

@@ -8,6 +8,7 @@
 import { Action, LOG_LEVEL, mainLogger } from "@grb/core";
 
 import {
+	CS_PARTY_AI,
 	IDLE_TICKS_THRESHOLD,
 	IF_FORCEUPDATE,
 	IF_JUSTDIED,
@@ -358,13 +359,32 @@ export class Scriptable {
 			registry.instantActionIds?.has(id) || handler === registry.actionsByName.get("setinterrupt");
 		const target = world.resolveObject?.(selector, this);
 		if (!(target instanceof Scriptable)) {
+			// GameScript.cpp:2262: `objectFilters[0] >= 21 && objectFilters[0]
+			// < 27` — Player1..Player6 are filters 21..26, and overrides that
+			// fail on a player object are dropped silently (the player may
+			// be mid-cutscene). The old 22-bound was an off-by-one: Player2
+			// overrides (the AR0602 cage PlayDead chain) logged instead of
+			// being suppressed.
 			const filter = selector.fields?.[7];
-			if (!(filter >= 22 && filter <= 26)) {
+			if (!(filter >= 21 && filter < 27)) {
+				// GemRB logs the failure at ERROR with "ActionOverride failed
+				// for object and action:" plus Object::dump()/Action::dump()
+				// (GameScript.cpp:2262–2266); the sim has no dump() methods,
+				// so one line carries selector, action and owner. The demo's
+				// AR0602 area script legitimately fails twice on this boot
+				// (ActionOverride "Malaaq" — not placed in the demo — and
+				// "DuegarClanChief" — a script-side typo; the placed CRE has
+				// a different script name). GemRB logs per occurrence; the
+				// sim dedupes per (area, action, target).
+				const selectorLabel = selector.name ? `"${selector.name}"` : `#${filter ?? "?"}`;
+				const actionLabel = action.name ?? actionSymbolById(registry, id);
 				mainLogger.once(
-					`override-${this.areaId}-${action.name ?? id}`,
-					LOG_LEVEL.WARNING,
+					`override-${this.areaId}-${action.name ?? id}-${selectorLabel}`,
+					LOG_LEVEL.ERROR,
 					"GameScript",
-					"ActionOverride target unresolvable for {}; action dropped",
+					"ActionOverride failed for object and action: {} on {} (owner {})",
+					selectorLabel,
+					actionLabel,
 					describeActor(this),
 				);
 			}
@@ -547,7 +567,15 @@ export class Scriptable {
 
 		let fired = false;
 		let continuing = false;
-		for (let i = 0; i < MAX_SCRIPTS; i++) {
+		// Scriptable.cpp:335–337. Disabling party AI leaves the override slot
+		// and queued actions active, including manual orders and quest scripts.
+		const world = ctx.world;
+		const partyAiDisabled =
+			world?.controlStatus !== undefined &&
+			!(world.controlStatus & CS_PARTY_AI) &&
+			world.party?.includes(this);
+		const scriptCount = partyAiDisabled ? 1 : MAX_SCRIPTS;
+		for (let i = 0; i < scriptCount; i++) {
 			const script = this.scripts[i];
 			if (!script) continue;
 			if (this.suppressed(i)) break;

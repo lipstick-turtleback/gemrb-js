@@ -19,6 +19,8 @@ import {
 	withinPersonalRangeFeet,
 } from "./combat.js";
 import {
+	ANI,
+	CS_HIDEGUI,
 	DS_AREA,
 	DS_CONSOLE,
 	DS_HEAD,
@@ -31,6 +33,8 @@ import {
 	IF_NOINT,
 	IF_REALLYDIED,
 	MAX_SCRIPTS,
+	TRAP_RESET,
+	TRAVEL_DEACTIVATED,
 	TRIGGER_FAILEDTOOPEN,
 	TRIGGER_TARGETUNREACHABLE,
 	TYPE,
@@ -43,6 +47,7 @@ import { DOOR_LOCKEDINFOTEXT } from "./doors.js";
 // addItem back the Take* actions' IE_GOLD limb and default-item grant.
 import {
 	addItem,
+	destroyItem,
 	IE_INV_ITEM_UNDROPPABLE,
 	MIC,
 	makeInventory,
@@ -62,6 +67,7 @@ import {
 	personalDistancePx,
 	SC,
 	spellCoreAction,
+	spellPointCoreAction,
 } from "./spells.js";
 import {
 	HC,
@@ -1094,6 +1100,20 @@ export function registerCoreActions(registry) {
 		"ReallyForceSpell",
 		spellCoreAction(SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT),
 	);
+	// GameScript::ForceSpellPoint (114, AF_BLOCKING, Actions.cpp:2731–2734):
+	// SpellPointCore(SC_NOINTERRUPT | SC_SETLEVEL) — point-cast twin;
+	// ForceSpellPointRange (319, :2736–2739) swaps SETLEVEL for
+	// SC_RANGE_CHECK (walk to the point before casting). Both ride the
+	// multi-pass machine in spells.js spellPointCoreAction; the target is
+	// the **point** (action x/y slots — ParseBCS.cpp:241 layout) and the
+	// payload lands per the projectile caster-fallback law
+	// (Projectile.cpp:436–441).
+	registerAction(registry, "ForceSpellPoint", spellPointCoreAction(SC.NOINTERRUPT | SC.SETLEVEL));
+	registerAction(
+		registry,
+		"ForceSpellPointRange",
+		spellPointCoreAction(SC.NOINTERRUPT | SC.RANGE_CHECK),
+	);
 	// GameScript::Spell (31, AF_BLOCKING|AF_ALIVE, Actions.cpp:2689): the
 	// canonical AI cast — SpellCore with SC_NO_DEAD|SC_RANGE_CHECK|
 	// SC_DEPLETE|SC_AURA_CHECK; SpellNoDec (191, :2702) drops SC_DEPLETE
@@ -1644,5 +1664,533 @@ export function registerCoreActions(registry) {
 		addGold(world, -gold);
 		return "done";
 	});
+
+	// ─────────────────────────────────────────────────────────────────
+	// The AR0602–AR0607 log census: every opcode whose absence generated
+	// a "no handler for action" warning in a real-disc scripted boot.
+	// GemRB law cited inline; deviations listed in
+	// docs/engine/specs/bcs-interpreter.md §8.
+	// ─────────────────────────────────────────────────────────────────
+
+	// GameScript::TriggerActivation (Actions.cpp:535–559). GemRB falls
+	// back to `Sender` when the second object operand is null, but an
+	// area/actor scripter is never a TRIGGER/TRAVEL/PROXIMITY, so the
+	// "No Trigger Named" warning limb covers both shapes. **Deviation**:
+	// only name-form object selectors are resolvable (cross-area id-form
+	// lookup unported); the trigger_reset event is posted only once the
+	// "Reset" trigger exists in our registry (Scriptable.h:157).
+	registerAction(registry, "TriggerActivation", ({ action, owner, world }) => {
+		// Actions.cpp:538–542: the warning prints string0Parameter when no
+		// object resolves, so that is the fallback name; an object operand
+		// overwrites it (GemRB's object array is 1-based, hence objects[1]).
+		const name = (action.objects?.[1]?.name ?? action.str0 ?? "").trim();
+		// TileMap.cpp:245/307–315 uses SetScriptName, which strips spaces
+		// (Scriptable.cpp:83–87). The ARE still carries the display name.
+		const key = name.replace(/\s/g, "").toUpperCase();
+		const matches = (p) => (p.name ?? "").replace(/\s/g, "").toUpperCase() === key;
+		const map = owner.map ?? world.currentMap;
+		const ip = key ? map?.infoPoints?.find(matches) : null;
+		if (!ip) {
+			warn("Actions", 'Script error: No Trigger Named "{}"', name); // Actions.cpp:547
+			return "done";
+		}
+		if ((action.int0 ?? 0) !== 0) {
+			// Re-arm limb (Actions.cpp:549–554): clear TRAP_DEACTIVATED
+			// (Scriptable.h:56); a TRAP_RESET trap (Scriptable.h:49)
+			// re-traps and posts trigger_reset on its globalId.
+			ip.flags = (ip.flags ?? 0) & ~TRAVEL_DEACTIVATED;
+			if (ip.flags & TRAP_RESET) {
+				ip.trapped = 1;
+				const rid = triggerIdByName(world.scriptRegistry, "Reset");
+				if (rid !== undefined) owner.addTrigger(rid, ip.globalId ?? 0);
+			}
+		} else {
+			ip.flags = (ip.flags ?? 0) | TRAVEL_DEACTIVATED; // :557 deactivate
+		}
+		// area-boot.js copies the region flags into travelRegions — the two
+		// views of the same region must stay in sync.
+		for (const t of map?.travelRegions ?? []) {
+			if (matches(t)) t.flags = ip.flags;
+		}
+		return "done";
+	});
+
+	// GameScript::DestroyAllEquipment (Actions.cpp:3913–3917):
+	// GetInventory(Sender)->DestroyItem("", 0, ~0). The sim's flat stack
+	// list makes the SLOT_FIST exclusion moot (Inventory.cpp:486). The
+	// LostItem (HC 21) centered message prints only when a party member
+	// actually lost something (Inventory.cpp:522–524, `Owner->InParty`).
+	registerAction(registry, "DestroyAllEquipment", ({ owner, world }) => {
+		if (!owner.inv) return "done"; // containers handled by the CRE gate below
+		const destructed = destroyItem(owner.inv.items, "", 0, Infinity);
+		if (destructed && (owner.isPC || world.party?.includes(owner))) {
+			const strings = world.thieving?.strings ?? ((hc) => hc);
+			displayStringCore(world, null, {
+				strref: strings(HC.LostItem),
+				flags: DS_CONSOLE | DS_NONAME, // DisplayMsgCentered → console, no name
+			});
+		}
+		return "done";
+	});
+
+	// GameScript::PlayDead (Actions.cpp:3304–3324) + PlayDeadInterruptible
+	// (:3326–3346): the pair differs only in CurrentActionInterruptible,
+	// which our permissive interrupt model already matches, so they share
+	// the body. First pass: state = int0 **raw** — one decrement per action
+	// re-execution tick, i.e. int0 × 0.1 s of hold; IESDP's "seconds"
+	// label is GemRB's own inexactness (cf. :3347), stance IE_ANI_DIE.
+	// Each pass decrements; at zero: IE_ANI_GET_UP + release.
+	// **Deviation**: the
+	// stance writes a model field only — the sim has no stance animation
+	// machine (scriptable.js), hosts may consume owner.stance.
+	const playDeadAction = ({ action, owner }) => {
+		if (owner.type !== TYPE.ACTOR) {
+			owner.releaseCurrentAction?.(); // GemRB Actor cast guard (:3308)
+			return "done";
+		}
+		// Parity law (Actions.cpp:3304–3325): CurrentActionState = int0 raw,
+		// decremented **once per action re-execution tick** — in the sim the
+		// held currentAction runs every world tick (debug shows `exec
+		// PlayDead` on consecutive ticks), matching GemRB's per-tick
+		// decrement, so int0 × 0.1 s of hold; IESDP's "seconds" label is
+		// GemRB's own inexactness (cf. the `not correct, see #92` Swing
+		// comment at :3347). PlayDead also clears CurrentActionInterruptible
+		// (:3314); PlayDeadInterruptible leaves it (:3332–3343, the only
+		// diff). The sim has no per-action interrupt flag, so the stance
+		// hold + queue block is the observable.
+		if (owner.actionState === undefined && (action.int0 ?? 0) > 0) {
+			owner.actionState = action.int0; // GemRB :3315 raw countdown
+			owner.stance = ANI.DIE; // CharAnimations.h:36
+		}
+		if (!owner.actionState) {
+			owner.stance = ANI.GET_UP; // CharAnimations.h:49
+			owner.actionState = undefined;
+			return "done";
+		}
+		owner.actionState--;
+		return undefined;
+	};
+	registerAction(registry, "PlayDead", playDeadAction);
+	registerAction(registry, "PlayDeadInterruptible", playDeadAction);
+	// BG2EE ACTION.ids ships id 290 twice with **two spellings** (rows 292
+	// "PlayDeadInterruptable" / 293 "PlayDeadInterruptible" — GemRB's
+	// dispatcher binds by id so the collision is moot; the alias keeps both
+	// names resolvable for the sim's name-keyed table).
+	registerAction(registry, "PlayDeadInterruptable", playDeadAction);
+
+	// Map-free part of MoveBetweenAreasCore (GSUtils.cpp:1382–1418).
+	// Same-area or destination-loaded → Map.moveActorTo (the RemoveActor +
+	// AddActor limb, Map.cpp:2588–2600/:1742–1754, incl. SetStance
+	// IE_ANI_READY and ClampToOrientation(face)); destination absent →
+	// **deviation**: the actor is retired from the live map (destroyed +
+	// stamp cleared, map.js tick loop drops them) with areaName retargeted
+	// — the single-area sim cannot deliver them, and the worldmap
+	// VISIBLE|VISITED marking (:1401) is unported. CenterOnActor for
+	// party members (:1413) is host-side.
+	const moveBetweenAreasCore = (actor, world, area, x, y, face) => {
+		info(
+			"GameScript",
+			"MoveBetweenAreas: {} to {} [{}.{}] face: {}",
+			describeActor(actor),
+			area,
+			x,
+			y,
+			face,
+		); // GSUtils.cpp:1389
+		const dest = (world.maps ?? []).find((m) => (m.id ?? "").toUpperCase() === area.toUpperCase());
+		if (dest) {
+			actor.map?.moveActorTo?.(actor, dest, { pos: { x, y }, face });
+			actor.stance = ANI.READY; // CharAnimations.h:38 (GSUtils.cpp:1411)
+		} else {
+			actor.areaName = area;
+			actor.movable?.stop("area travel");
+			actor.movable?.unstamp();
+			actor.destroyed = true;
+		}
+	};
+
+	// GameScript::MoveBetweenAreas (Actions.cpp:2671–2686; the disc's
+	// ACTION.ids also names id 225 MoveBetweenAreasEffect). Actor cast
+	// guard → CreateMovementEffect (GSUtils.cpp:1365–1380, the
+	// fx_movetoarea effect) whose creation fails for same-area moves —
+	// and its opcode is absent from our table anyway, so every reachable
+	// path is the MoveBetweenAreasCore fallthrough (:2680–2685). The str1
+	// departure visual (:2675) is the same presentation skip as op 215.
+	const moveBetweenAreasAction = ({ action, owner, world }) => {
+		if (owner.type !== TYPE.ACTOR) return "done";
+		moveBetweenAreasCore(
+			owner,
+			world,
+			(action.str0 ?? "").trim(),
+			action.x ?? 0,
+			action.y ?? 0,
+			action.int0 ?? -1,
+		);
+		return "done";
+	};
+	registerAction(registry, "MoveBetweenAreas", moveBetweenAreasAction);
+	registerAction(registry, "MoveBetweenAreasEffect", moveBetweenAreasAction);
+
+	// GameScript::MoveGlobalsTo (Actions.cpp:698–727): every party member
+	// with AreaName == str0 moves (GSUtils limb), every other loaded
+	// actor with the same AreaName is removed from its map and retargeted
+	// — moved for real only when the destination is loaded (:712–726).
+	// **Deviation**: the loaded-actor iteration walks all loaded maps
+	// (no global-NPC store yet); AreaName reads actor.areaId.
+	registerAction(registry, "MoveGlobalsTo", ({ action, world }) => {
+		const from = (action.str0 ?? "").trim().toUpperCase();
+		const to = (action.str1 ?? "").trim();
+		if (!from) return "done";
+		const maps = world.maps ?? [];
+		for (const actor of maps.flatMap((m) => [...(m.actors ?? [])])) {
+			if ((actor.areaId ?? "").toUpperCase() !== from) continue;
+			if (actor.isPC || world.party?.includes(actor)) {
+				moveBetweenAreasCore(actor, world, to, action.x ?? 0, action.y ?? 0, -1);
+				continue;
+			}
+			const dest = maps.find((m) => (m.id ?? "").toUpperCase() === to.toUpperCase());
+			if (dest && actor.map !== dest) {
+				moveBetweenAreasCore(actor, world, to, action.x ?? 0, action.y ?? 0, -1);
+			} else if (actor.map) {
+				actor.areaName = to; // :719 retarget without a loaded destination
+				actor.movable?.stop("area travel");
+				actor.movable?.unstamp();
+				actor.destroyed = true; // RemoveActor limb :716–718
+			}
+		}
+		return "done";
+	});
+
+	// FindEscapePosition (Actions.cpp:6214–6232): GemRB asks the tilemap
+	// for the nearest travel region (AdjustNearestTravel) and falls back
+	// to a viewport edge. **Deviation**: nearest travel-region polygon
+	// centroid (no TMap), no viewport fallback (presentation) — with no
+	// travel regions the action releases, as GemRB's early return does.
+	const findEscapePoint = (owner) => {
+		let best = null;
+		let bestD = Infinity;
+		for (const t of owner.map?.travelRegions ?? []) {
+			const poly = t.polygon ?? [];
+			if (poly.length < 3) continue;
+			let x = 0;
+			let y = 0;
+			for (const v of poly) {
+				x += v.x;
+				y += v.y;
+			}
+			x /= poly.length;
+			y /= poly.length;
+			const d = Math.hypot(x - owner.pos.x, y - owner.pos.y);
+			if (d < bestD) {
+				bestD = d;
+				best = { x, y };
+			}
+		}
+		return best;
+	};
+
+	// EscapeAreaCore (GSUtils.cpp:1007–1042): walk until within
+	// MAX_OPERATING_DISTANCE (GameScript.cpp:53 — 40 px; the ×3 rewrite at
+	// :1743 only arms under the PST-only AreaOverride flag, see
+	// unhardcoded/bg2/gemrb.ini), then SetWait(wait) (+ the "But wait a
+	// bit..." trace at :1034) and either DestroySelf or
+	// MoveBetweenAreasCore. Held until the arrival pass — the two-phase
+	// shape of the upstream blocking action (AddActionInFront limb :1038 →
+	// our inline payload).
+	const escapeAreaCore = ({ owner, world, p, area, dest, wait, entry }) => {
+		// GSUtils.cpp:1009 — the walking limb applies only while
+		// CurrentActionTicks < 100 (after that the actor escapes regardless
+		// of position); entry.age is the sim stand-in for the action's own
+		// counter (action records are shared between scriptables, so the
+		// state lives on the queue entry). The gate is PersonalDistance(p) >
+		// MAX_OPERATING_DISTANCE = 40 px on BG2 (`AreaOverride = 0` in
+		// unhardcoded/bg2/gemrb.ini — the `40 * 3` limb at
+		// GameScript.cpp:1743 only arms for PST; the earlier 120 there
+		// quoted the PST value). `NearEdge` bypass (:1014) unported.
+		if (entry.escapeStartTick === undefined) entry.escapeStartTick = owner.ticks;
+		if (
+			owner.ticks - entry.escapeStartTick < 100 &&
+			Math.hypot(p.x - owner.pos.x, p.y - owner.pos.y) > MAX_OPERATING_DISTANCE
+		) {
+			const mv = owner.movable;
+			if (mv && (!mv.inMove || !samePoint(mv.destination, p.x, p.y))) mv.walkTo(p);
+			return undefined;
+		}
+		entry.escapeStartTick = undefined;
+		// GSUtils.cpp:1023–1029: the follow-up action string is logged at
+		// MESSAGE before anything runs; Destroy family → "DestroySelf()",
+		// else the generated MoveBetweenAreas text (enter point printed as
+		// `[x.y]`, face hardcoded to 0 — the action's face parameter is
+		// never passed upstream). GemRB queues that text via
+		// GenerateAction + AddActionInFront (:1036–1039); the sim runs the
+		// equivalent core inline.
+		info(
+			"GSUtils",
+			"Executing {} in EscapeAreaCore",
+			area ? `MoveBetweenAreas("${area}",[${dest.x}.${dest.y}],0)` : "DestroySelf()",
+		);
+		// GSUtils.cpp:1032–1035: the wait warning precedes the follow-up.
+		// (The "At least it said so..." limb at :1014 needs a
+		// pathfinding-failure signal plus NearEdge; unported deviation.)
+		if (wait) {
+			warn("GSUtils", "But wait a bit... ({})", wait);
+			owner.setWait?.(wait);
+		}
+		if (area) moveBetweenAreasCore(owner, world, area, dest.x, dest.y, 0);
+		else {
+			// DestroySelf() queued "in front" upstream (GSUtils.cpp:1038 →
+			// Actions.cpp:1991–2015): the same law inline.
+			owner.movable?.stop("destroyed");
+			owner.movable?.unstamp();
+			owner.destroyed = true;
+			owner.internalFlags = (owner.internalFlags ?? 0) | IF_REALLYDIED;
+			owner.actionQueue.length = 0;
+		}
+		return "done";
+	};
+
+	// GameScript::EscapeArea (Actions.cpp:6234–6255; the disc's ACTION.ids
+	// duplicate id 108 also names it EscapeAreaMove — bindActionIds binds
+	// both): no str0 → EscapeAreaCore(..., "", p, Destroy, int0); with an
+	// area → (str0, point int0/int1, None, int2).
+	const escapeAreaAction = ({ action, owner, world, entry }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // :6235 cast guard
+		const p = findEscapePoint(owner);
+		if (!p) return "done";
+		const area = (action.str0 ?? "").trim();
+		return escapeAreaCore({
+			owner,
+			world,
+			p,
+			area,
+			dest: { x: action.int0 ?? 0, y: action.int1 ?? 0 },
+			wait: area ? (action.int2 ?? 0) : (action.int0 ?? 0), // :6246 vs :6252
+			entry,
+		});
+	};
+	registerAction(registry, "EscapeArea", escapeAreaAction);
+	registerAction(registry, "EscapeAreaMove", escapeAreaAction);
+	registerAction(registry, "EscapeAreaNoSee", escapeAreaAction); // :6266 (DestroyNoSee ≡ Destroy here)
+	registerAction(registry, "EscapeAreaDestroy", ({ action, owner, world, entry }) => {
+		// Actions.cpp:6284–6299: force the DestroySelf follow-up even when
+		// an area name is present.
+		if (owner.type !== TYPE.ACTOR) return "done";
+		const p = findEscapePoint(owner);
+		if (!p) return "done";
+		return escapeAreaCore({
+			owner,
+			world,
+			p,
+			area: "",
+			dest: p,
+			wait: action.int0 ?? 0,
+			entry,
+		});
+	});
+	const escapeAreaObjectAction = ({ action, owner, world, entry }) => {
+		// Actions.cpp:6301–6321: the walk is done by the *owner*, the
+		// escape point comes from the resolved target's position.
+		// **Deviation**: the InParty/enmity gate (:6307) is unported —
+		// no alignment dictionary on the sim path — so any resolved,
+		// positioned target escapes; an unresolvable target releases
+		// silently (:6305).
+		const tar = world.resolveObject?.(actionObject(action), owner);
+		if (!tar?.pos) return "done";
+		if (owner.type !== TYPE.ACTOR) return "done";
+		const p = { x: tar.pos.x, y: tar.pos.y };
+		const area = (action.str0 ?? "").trim();
+		return escapeAreaCore({
+			owner,
+			world,
+			p,
+			area,
+			dest: { x: action.int0 ?? 0, y: action.int1 ?? 0 },
+			wait: area ? (action.int2 ?? 0) : (action.int0 ?? 0),
+			entry,
+		});
+	};
+	registerAction(registry, "EscapeAreaObject", escapeAreaObjectAction);
+	registerAction(registry, "EscapeAreaObjectNoSee", escapeAreaObjectAction); // :6338
+	registerAction(registry, "EscapeAreaObjectMove", escapeAreaObjectAction); // :6314 (id 277's winning row)
+
+	// ─── RandomWalk family ───
+	// Movable::RandomWalk (Movable.cpp:855–935) leans on the viewport
+	// (off-screen → SetWait(tps × Roll(1,40))), RandomFlip spins and
+	// MAX_RAND_WALK recalls the actor HomeLocation, and the step itself
+	// is Area::RandomWalk searching the walkable map. **Deviation**: no
+	// viewport and no TMap here, so a step is a random point 4–10 search
+	// squares away (48–120 px at 12 px squares) through the same
+	// walkTo → pathfinder, which rejects unwalkable goals itself; the
+	// recall/turn/wait limbs are unported. RandomWalk (Actions.cpp:5729)
+	// blocks until arrival; RandomRun (:5740) is RandomWalk(true, true) —
+	// the run-stance speed limb is presentation, same law.
+	const randomStep = (owner, world) => {
+		const roll = typeof world.rng === "function" ? world.rng : () => Math.random();
+		const ang = roll() * Math.PI * 2;
+		const r = 48 + Math.floor(roll() * 72);
+		return {
+			x: Math.round(owner.pos.x + Math.cos(ang) * r),
+			y: Math.round(owner.pos.y + Math.sin(ang) * r),
+		};
+	};
+	const randomWalkAction = ({ owner, world, entry }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // Actions.cpp:5730 cast guard
+		if (!entry.walked) {
+			entry.walked = true;
+			owner.movable?.walkTo(randomStep(owner, world));
+		}
+		return owner.movable?.inMove ? undefined : "done";
+	};
+	registerAction(registry, "RandomWalk", randomWalkAction);
+	registerAction(registry, "RandomRun", randomWalkAction);
+	registerAction(registry, "RandomWalkContinuous", ({ owner, world }) => {
+		// Actions.cpp:5749–5780: unlike RandomWalk this never blocks —
+		// it clears the actor's searchmap cell, queues a new payload step
+		// and releases immediately. **Deviation**: no payload requeue;
+		// the action holds while a walk is live and steps again when
+		// idle — the same cadence, one action instead of a new one.
+		if (owner.type !== TYPE.ACTOR) return "done"; // :5750 cast guard
+		if (!owner.movable) return "done";
+		if (!owner.movable.inMove) owner.movable.walkTo(randomStep(owner, world));
+		return undefined;
+	});
+
+	// ─── Presentation actions ───
+	// GemRB writes these into GUI/timer state (core->timer, game->
+	// controlStatus, audio channels, VEF/VVC cells) which the web host —
+	// not the sim — owns (rule 5). They release immediately; the model
+	// side of each is carried where it is model state (controlStatus,
+	// onPlaySound seam), the rest is traced.
+
+	// GameScript::HideGUI / UnhideGUI (Actions.cpp:2017–2029):
+	// game->SetControlStatus(CS_HIDEGUI, OR / NAND) — controlStatus is
+	// game model state; the host reads it.
+	registerAction(registry, "HideGUI", ({ world }) => {
+		world.controlStatus = (world.controlStatus ?? 0) | CS_HIDEGUI;
+		return "done";
+	});
+	registerAction(registry, "UnhideGUI", ({ world }) => {
+		world.controlStatus = (world.controlStatus ?? 0) & ~CS_HIDEGUI;
+		return "done";
+	});
+
+	// GameScript::FadeToColor / FadeFromColor / FadeToAndFromColor
+	// (Actions.cpp:562–580): core->timer.SetFadeToColor(point.x) etc. —
+	// presentation timers; the color/time ride the compiled point fields.
+	for (const [name, args] of [
+		["FadeToColor", "color={}"],
+		["FadeFromColor", "time={}"],
+		["FadeToAndFromColor", "color={}"],
+	]) {
+		registerAction(registry, name, ({ action }) => {
+			dbg(
+				"Action",
+				"{} {}={} (presentation, unrendered)",
+				name,
+				args.replace(/=\{\}$/, ""),
+				action.x ?? 0,
+			);
+			return "done";
+		});
+	}
+
+	// GameScript::MoveViewPoint (Actions.cpp:1152–1160): uncenter the
+	// viewport + timer.SetMoveViewPort(x, y, int0 × tps/2) — camera, host.
+	registerAction(registry, "MoveViewPoint", ({ action }) => {
+		dbg(
+			"Action",
+			"MoveViewPoint ({},{}) over {} ticks (presentation, unrendered)",
+			action.x ?? 0,
+			action.y ?? 0,
+			(action.int0 ?? 0) * 10,
+		);
+		return "done";
+	});
+
+	// Actions.cpp:6194–6212, GameScript.cpp:929: BG2 passes int0 as the
+	// numbered slot and releases immediately. The injected save iterator
+	// owns eligibility, state capture and storage. The optional GUI preview
+	// and the named STRREF_SAVEGAME branch are unported (BG2 disables it).
+	registerAction(registry, "SaveGame", ({ action, world }) => {
+		const slot = action.int0 ?? 0;
+		if (!world.onSaveGame) {
+			warn("SaveGame", "SaveGame({}) unavailable: no save backend", slot);
+			return "done";
+		}
+		const reportFailure = (error) => warn("SaveGame", "SaveGame({}) failed: {}", slot, error);
+		try {
+			Promise.resolve(world.onSaveGame(slot, world)).catch(reportFailure);
+		} catch (error) {
+			reportFailure(error);
+		}
+		return "done";
+	});
+
+	// GameScript::PlaySound (Actions.cpp:1933–1951): Log(MESSAGE) first,
+	// then the audio channel split by int0 (speech vs effect). Audio is a
+	// host concern; the seam is optional like onDisplayString.
+	registerAction(registry, "PlaySound", ({ action, world }) => {
+		info("Actions", "PlaySound({})", action.str0 ?? ""); // :1936 verbatim trace
+		world.onPlaySound?.({ resref: action.str0 ?? "", speech: Boolean(action.int0) });
+		return "done";
+	});
+
+	// GameScript::CreateVisualEffect (Actions.cpp:1986–2000, point form)
+	// and CreateVisualEffectObject (:1962–1984, target form — unresolvable
+	// target releases **silently**, :1970): both funnel into
+	// CreateVisualEffectCore (GSUtils.cpp:952–979), a VEF floor cell or a
+	// VVC attached to the actor — presentation only (same class as op 215).
+	for (const [name, follow] of [
+		["CreateVisualEffect", false],
+		["CreateVisualEffectObject", true],
+	]) {
+		registerAction(registry, name, ({ action, owner, world }) => {
+			let x = action.x ?? 0;
+			let y = action.y ?? 0;
+			if (follow) {
+				const tar = world.resolveObject?.(actionObject(action), owner);
+				if (!tar) return "done"; // :1970 silent
+				x = tar.pos?.x ?? x;
+				y = tar.pos?.y ?? y;
+			}
+			dbg(
+				"Action",
+				"CreateVisualEffect {} x{} at ({},{}) (presentation, unrendered)",
+				action.str0 ?? "",
+				action.int0 ?? 0,
+				x,
+				y,
+			);
+			return "done";
+		});
+	}
+
+	// GameScript::MultiPlayerSync (183, non-blocking, Actions.cpp:7743–
+	// 7746): the whole body is `Sender->SetWait(2)` — a two-tick pause used
+	// by PST multiplayer to hold scripts for network sync; parameters are
+	// ignored. WaitCounter = 2 (Scriptable.cpp:567–570), consumed by the
+	// per-tick decrement in the scheduler → the owner skips one update
+	// (the tick that reaches 0 still processes, :508–510).
+	registerAction(registry, "MultiPlayerSync", ({ owner }) => {
+		owner.setWait?.(2);
+		return "done";
+	});
+
+	// GameScript::ScreenShake (254, non-blocking, Actions.cpp:2004–2012):
+	// core->timer.SetScreenShake — pure camera jitter, never model state.
+	// int1 ≠ 0 selects the IWD2 profile limb Point(int1, int2) (dead on
+	// BG2: unhardcoded/bg2/gemrb.ini has no IWD2 profile); otherwise the
+	// point rides the compiled x/y slots and the duration is int0.
+	registerAction(registry, "ScreenShake", ({ action }) => {
+		dbg(
+			"Action",
+			"ScreenShake {}x{} for {} ticks (presentation, unrendered)",
+			action.int1 ?? action.x ?? 0,
+			action.int1 ? (action.int2 ?? 0) : (action.y ?? 0),
+			action.int0 ?? 0,
+		);
+		return "done";
+	});
+
 	return registry;
 }

@@ -342,6 +342,9 @@ export function stanceAnimRef(row, stance, facing) {
 	const base = row.prefixes[0];
 	if (!base) return null;
 	switch (row.animType) {
+		case AV_TYPE.BIRD:
+			// CharAnimations.cpp:1265–1268 keeps the full resref from avatars.2da.
+			return { resRef: base.toUpperCase(), cycle: 9 + SIXTEEN_TO_NINE[orient] };
 		case AV_TYPE.CODE_MIRROR: {
 			// AddVHRSuffix :1779-1879 — the half-circle is folded via
 			// SixteenToNine (:1782) inside one suffixed file; no "e" files.

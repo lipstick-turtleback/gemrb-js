@@ -57,6 +57,72 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(areas.map((a) => a.toLowerCase())).toContain(AR0601.toLowerCase());
 	});
 
+	test("resumes the authored autosave and round-trips an exported campaign", async ({ page }) => {
+		await page.goto("/?game=/game&grbTickSpeed=10");
+		const dialog = page.locator("#dlg");
+		await expect(dialog).toBeVisible({ timeout: 45_000 });
+		for (const state of [0, 1, 2, 6, 9, 10, 18, 26, 14, 25, 13]) {
+			await expect
+				.poll(() => page.evaluate(() => window.__grbSim?.game.activeDialog?.stateIndex))
+				.toBe(state);
+			await dialog.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
+		}
+		const resume = page.getByRole("button", { name: "Resume autosave" });
+		await expect(resume).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator("#messages")).toContainText("Autosave created.");
+
+		// A new page load clears the running world but keeps the stored slot.
+		await page.goto("/?game=/game&area=AR0601");
+		await expect.poll(() => page.evaluate(() => window.__grbSim?.map.id)).toBe("AR0601");
+		await expect(page.locator("#areas")).toHaveValue("AR0601");
+		await resume.click();
+		await expect(page.locator("#messages")).toContainText("Autosave loaded.");
+		await expect(page.locator("#areas")).toHaveValue("AR0602");
+		await expect(dialog).toBeHidden();
+		const world = await page.evaluate(() => {
+			const { game, map, pc } = window.__grbSim;
+			return {
+				name: pc.name,
+				party: game.party.map((actor) => actor.scriptName.toUpperCase()),
+				imoenDialog: game.party[1].dialogResRef,
+				chapter: game.getVariable("CHAPTER"),
+				saveFlag: game.getVariable("MoveScreen", "AR0602"),
+				cellOpen: map.doors.find((door) => door.scriptName === "Cell03").isDoorOpen(),
+				cutscene: game.cutSceneMode,
+				jon: Boolean(game.findActorByScriptName("CSJON")),
+			};
+		});
+		expect(world).toEqual({
+			name: "Emrak",
+			party: ["PC", "IMOEN"],
+			imoenDialog: "IMOENJ",
+			chapter: 1,
+			saveFlag: 1,
+			cellOpen: true,
+			cutscene: false,
+			jon: false,
+		});
+		await page.evaluate(() => window.__grbSim.game.setVariable("ExportProbe", "GLOBAL", 314));
+		const downloadEvent = page.waitForEvent("download");
+		await page.getByRole("button", { name: "Export save" }).click();
+		const download = await downloadEvent;
+		expect(download.suggestedFilename()).toBe("BG2-AR0602-save.zip");
+		const path = await download.path();
+		await page.goto("/?game=/game&area=AR0601");
+		await expect.poll(() => page.evaluate(() => window.__grbSim?.map.id)).toBe("AR0601");
+		const chooserEvent = page.waitForEvent("filechooser");
+		await page.getByRole("button", { name: "Import save" }).click();
+		await (await chooserEvent).setFiles(path);
+		await expect(page.locator("#messages")).toContainText("Save imported.");
+		await expect(page.locator("#areas")).toHaveValue("AR0602");
+		expect(await page.evaluate(() => window.__grbSim.game.getVariable("ExportProbe"))).toBe(314);
+		await resume.click();
+		await expect(page.locator("#messages")).toContainText("Autosave loaded.");
+		expect(
+			await page.evaluate(() => window.__grbSim.game.getVariable("ExportProbe")),
+		).toBeUndefined();
+	});
+
 	test("plays the opening, golem quest and dungeon exit in one session", async ({ page }) => {
 		test.setTimeout(180_000);
 		page.setDefaultTimeout(8_000);
@@ -82,6 +148,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#walk")).toBeChecked();
 		await expect(page.locator("#ents")).toBeChecked();
 		await expect(page.locator("#messages")).toContainText(/scripted actor/i, { timeout: 30_000 });
+		const partyAi = page.getByRole("checkbox", { name: "Party AI" });
+		await expect(partyAi).not.toBeChecked();
+		await partyAi.check();
+		await expect(partyAi).toBeChecked();
+		await partyAi.uncheck();
 		const start = await page.evaluate(() => {
 			const { pc } = window.__grbSim;
 			const { scale, tx, ty } = window.__grbCamera;
@@ -111,6 +182,14 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			)
 			.toBe("csjon");
 		await expect.poll(() => page.evaluate(() => window.__grbSim.game.cutSceneMode)).toBe(true);
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const actor = window.__grbSim.game.findActorByScriptName("M05PCSPY");
+					return actor ? window.__grbView.spriteFrames(actor) : 0;
+				}),
+			)
+			.toBe(4);
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.game.activeDialog?.resRef.toUpperCase()), {
 				timeout: 30_000,
@@ -154,6 +233,15 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			};
 		});
 		expect(recruited).toMatchObject({ joined: true, dialog: "IMOENJ", selection: true });
+		await expect(partyAi).not.toBeChecked();
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const { pc, imoen } = window.__recruited;
+					return [pc, imoen].every((actor) => !actor.currentAction && !actor.actionQueue.length);
+				}),
+			)
+			.toBe(true);
 
 		const screenPoint = (pos) =>
 			page.evaluate(({ x, y }) => {
@@ -182,17 +270,17 @@ test.describe("area viewer against the real BG2 demo install", () => {
 					page.evaluate(
 						({ key, x, y }) => {
 							const member = window.__recruited[key];
-							return Math.hypot(member.x - x, member.y - y);
+							return !member.movable.inMove && Math.hypot(member.x - x, member.y - y) < 16;
 						},
 						{ key: actor, ...goal },
 					),
 				)
-				.toBeLessThan(16);
+				.toBe(true);
 		}
 
-		// Frame the relevant world point for each input. The protagonist reaches every
-		// waypoint through the normal canvas orders and engine pathfinding.
-		const clickWorld = async (x, y) => {
+		// Frame the relevant world point for each input. The party reaches
+		// each waypoint through normal canvas orders and engine pathfinding.
+		const clickWorld = async (x, y, button = "right") => {
 			const point = await page.evaluate(
 				({ x, y }) => {
 					const rect = document.querySelector("#view").getBoundingClientRect();
@@ -203,29 +291,39 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				},
 				{ x, y },
 			);
-			await page.mouse.click(point.x, point.y, { button: "right" });
+			await page.mouse.click(point.x, point.y, { button });
+		};
+		const select = async (member) => {
+			const { x, y } = await page.evaluate((key) => window.__recruited[key].pos, member);
+			await clickWorld(x, y, "left");
+			expect(
+				await page.evaluate(
+					(key) => window.__grbSim.selectedParty.has(window.__recruited[key]),
+					member,
+				),
+			).toBe(true);
 		};
 		const moveTo = async (x, y) => {
 			await clickWorld(x, y);
 			const menu = page.locator("#ctx-menu");
 			if (await menu.isVisible()) await menu.getByRole("button", { name: "Move here" }).click();
 		};
-		const walk = async (x, y) => {
+		const walk = async (x, y, member = "pc") => {
 			await moveTo(x, y);
 			await expect
 				.poll(
 					() =>
 						page.evaluate(
-							({ x, y }) => {
-								const { pc } = window.__recruited;
+							({ x, y, member }) => {
+								const actor = window.__recruited[member];
 								return {
-									arrived: Math.hypot(pc.x - x, pc.y - y) < 16,
-									pos: pc.pos,
+									arrived: Math.hypot(actor.x - x, actor.y - y) < 16,
+									pos: actor.pos,
 								};
 							},
-							{ x, y },
+							{ x, y, member },
 						),
-					{ timeout: 22_000, message: `the protagonist walks to (${x}, ${y})` },
+					{ timeout: 22_000, message: `${member} walks to (${x}, ${y})` },
 				)
 				.toMatchObject({ arrived: true });
 		};
@@ -302,6 +400,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(() => page.evaluate(() => window.__recruited.mage.dead)).toBe(true);
 		await openDoor("Door02", 1014, 1742);
 		await loot(1258, 1585, "MISC4A");
+		await select("imoen");
+		await walk(1128, 774, "imoen");
+		await select("pc");
 		await walk(840, 2250);
 		await openDoor("Door07", 888, 2197);
 		const golem = await page.evaluate(
@@ -339,23 +440,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await walk(1976, 258);
 		await expect(page.locator("#messages")).toContainText(/gather your party/i);
 		await expect(page.locator("#areas")).toHaveValue("AR0602");
-		// Stage only the companion approaches. The protagonist has walked the
-		// dungeon and opened the exit. This part checks the travel trigger and
-		// party transfer independently of the companion's combat AI.
-		const placeImoen = (x, y) =>
-			page.evaluate(
-				({ x, y }) => {
-					const { imoen } = window.__recruited;
-					imoen.stop();
-					imoen.movable.stop();
-					imoen.movable.unstamp();
-					imoen.pos = { x, y };
-					imoen.oldPos = { x, y };
-					imoen.movable.stamp();
-				},
-				{ x, y },
-			);
-		await placeImoen(2025, 316);
+		await select("imoen");
+		await moveTo(2056, 390);
 		await expect(page.locator("#areas")).toHaveValue("AR0601", { timeout: 30_000 });
 
 		const sameParty = () =>
@@ -374,8 +460,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				);
 			});
 		expect(await sameParty()).toBe(true);
+		await expect(partyAi).not.toBeChecked();
 		// Imoen can trigger the return while the protagonist stays outside it.
-		await placeImoen(2370, 1801);
+		await moveTo(2376, 1806);
 		await expect(page.locator("#areas")).toHaveValue("AR0602", { timeout: 30_000 });
 		expect(await sameParty()).toBe(true);
 		expect(errors).toEqual([]);
@@ -1679,28 +1766,42 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	test("Ilyich's reply starts a fight that persists across an area round trip", async ({
 		page,
 	}) => {
-		await page.goto("/?game=/game&grbLog=verbose&area=AR0602");
+		await page.goto("/?game=/game&grbLog=verbose&area=AR0602&grbTickSpeed=10");
 		await expect(page.locator("#messages")).toContainText(/ar0602: .*scripted actor/i, {
 			timeout: 60_000,
 		});
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("CHAPTER")))
 			.toBe(1);
+		// The area startup puts Player1 in PlayDead for 165 ticks even when
+		// the preview skips the cutscene. Wait for the order to release.
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() => {
+						const { game, pc } = window.__grbSim;
+						return game.gameTime >= 200 && !pc.currentAction && !pc.actionQueue.length;
+					}),
+				{ timeout: 12_000 },
+			)
+			.toBe(true);
 
 		// Stage the PC beside the real CRE. Stabilize the dice and HP so
 		// random chargen and long walks do not decide whether the test passes.
-		const bossId = await page.evaluate(() => {
+		await page.evaluate(() => {
 			const { pc, map, game } = window.__grbSim;
 			const boss = map.actors.find((actor) => actor.creResRef === "DUECLA01");
 			pc.movable.stop();
+			pc.movable.unstamp();
 			pc.pos = { x: boss.x - 30, y: boss.y };
 			pc.oldPos = { ...pc.pos };
 			pc.movable.stamp();
 			pc.hp = pc.hpMax = 200;
 			pc.thac0 = 1;
 			game.rng = () => 0.9;
-			window.__ilyichRun = { pc, map, game, boss, item: pc.inv.items[0], bossHp: boss.hp };
-			return boss.globalId;
+			const item = { resref: "MISC01", usages: [1, 0, 0], flags: 0 };
+			pc.inv.items.push(item);
+			window.__ilyichRun = { pc, map, game, boss, item };
 		});
 		const clickWorld = async (point) => {
 			const box = await page.locator("#view").boundingBox();
@@ -1739,19 +1840,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.locator("#ctx-menu")
 			.getByRole("button", { name: /^attack/i })
 			.click();
-		await expect
-			.poll(
-				() =>
-					page.evaluate((bossId) => {
-						const { pc, boss, bossHp } = window.__ilyichRun;
-						return {
-							pcHit: pc.lastHitter === bossId,
-							bossHit: boss.lastHitter === pc.globalId && boss.hp < bossHp,
-						};
-					}, bossId),
-				{ timeout: 30_000 },
-			)
-			.toEqual({ pcHit: true, bossHit: true });
+		const log = page.locator("#messages");
+		await expect(log).toContainText(/Ilyich hits Emrak for \d+ damage/);
+		await expect(log).toContainText(/Emrak hits Ilyich for \d+ damage/);
 
 		// Shelf 2 holds the original MISC4C exit key. Take it through the
 		// container UI so the door uses the same inventory the player sees.
@@ -1760,6 +1851,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				const { pc } = window.__grbSim;
 				pc.stop();
 				pc.movable.stop();
+				pc.movable.unstamp();
 				pc.pos = point;
 				pc.oldPos = { ...point };
 				pc.movable.stamp();
