@@ -11,9 +11,10 @@
 
 import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ActionDock, PartyDock } from "./docks.jsx";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
+import { LogPreview } from "./logpreview.jsx";
 import { shelf, shelfRestore } from "./shelf.js";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
 import {
@@ -23,6 +24,7 @@ import {
 	getUiActions,
 	inspect,
 	journal,
+	logUi,
 	messages,
 	mirrorEngine,
 	popups,
@@ -74,39 +76,96 @@ function fmtTime(t) {
 const logScroll = { el: /** @type {HTMLElement | null} */ (null) }; // one instance
 // Re-pin on any size change (window resize, chrome reflow) so the newest
 // line stays in view — the always-autoscroll law (user report 2026-11-11).
+const logPin = { current: true };
 const logRO =
 	typeof ResizeObserver !== "undefined"
 		? new ResizeObserver((entries) => {
+				if (!logPin.current) return;
 				for (const en of entries) en.target.scrollTop = en.target.scrollHeight;
 			})
 		: null;
+const PRESETS = {
+	balanced: { debug: true, engine: true },
+	combat: {},
+	story: { combat: true, trade: true, debug: true, engine: true },
+	minimal: { story: true, dialog: true, combat: true, trade: true, debug: true, engine: true },
+	everything: {},
+};
+
 function MessageWindow() {
 	const msgs = useStore(messages);
-	// Verbose host status and raw engine logs are separate opt-ins.
+	const ui = useStore(logUi);
 	const [off, setOff] = useState({ debug: verbose.on, engine: mirrorEngine.on });
-	const filtered = msgs.filter((m) => off[m.cat] !== false);
-	// autoscroll (user law 2026-11-10: "always scrolled to bottom to the
-	// latest/newest item"): the newest line is always in view — no
-	// unpin-on-scroll-up. The anchor is re-applied on every new entry AND on
-	// every (re)mount: a close→reopen leaves no stale scroll offset behind
-	// (the old effect ran only on length change and missed the reopen).
-	// Keyed on the TAIL KEY, not the length: pushMessage caps the scrollback
-	// at 120 (store.js:162), and once the cap is reached every append drops
-	// one old entry — the length never changes again, so a length-keyed
-	// effect is dead for the rest of the session. (The ref below re-anchors
-	// on every render today because Preact re-attaches inline refs, but the
-	// anchor must not depend on that accident: keying the effect on the tail
-	// keeps "newest line in view" true if the ref is ever hoisted or removed.)
+	const [newCount, setNewCount] = useState(0);
+	const atBottom = useRef(true);
+	logPin.current = ui.pin;
+
+	const q = ui.search.trim().toLowerCase();
+	const filtered = msgs.filter(
+		(m) => off[m.cat] !== false && (!q || `${m.name ?? ""} ${m.text}`.toLowerCase().includes(q)),
+	);
+	// Group consecutive identical lines (view-only; history keeps each event).
+	const rows = [];
+	for (const m of filtered) {
+		const last = rows.at(-1);
+		if (ui.group && last && last.cat === m.cat && last.name === m.name && last.text === m.text) {
+			last.count++;
+			last.key = m.key;
+		} else {
+			rows.push({ ...m, count: 1 });
+		}
+	}
+	// autoscroll (user law 2026-11-10): newest line always in view while
+	// pinned; with pin off, preserve a scrolled-up reader and offer a jump
+	// chip (v1 smart behavior, P4). Keyed on the TAIL KEY, not the length.
 	const tail = filtered.at(-1)?.key ?? 0;
 	useLayoutEffect(() => {
-		if (logScroll.el) logScroll.el.scrollTop = logScroll.el.scrollHeight;
+		const el = logScroll.el;
+		if (!el) return;
+		if (logPin.current || atBottom.current) {
+			el.scrollTop = el.scrollHeight;
+			setNewCount(0);
+		} else {
+			setNewCount((c) => c + 1);
+		}
 	}, [tail]);
+
+	const applyPreset = (p) => {
+		const hidden = PRESETS[p] ?? {};
+		const next = {};
+		for (const c of Object.keys(CATS)) next[c] = !hidden[c];
+		setOff(next);
+		mirrorEngine.on = next.engine !== false;
+		logUi.set({ ...logUi.get(), preset: p });
+	};
+	const visibleText = () =>
+		rows
+			.map((r) => `${r.name ? `${r.name}: ` : ""}${r.text}${r.count > 1 ? ` ×${r.count}` : ""}`)
+			.join("\n");
+	const clearVisible = () => {
+		const keys = new Set(filtered.map((m) => m.key));
+		messages.set(msgs.filter((m) => !keys.has(m.key)));
+	};
+	const copyVisible = () => {
+		navigator.clipboard?.writeText(visibleText()).catch(() => {});
+	};
+	const exportVisible = () => {
+		const url = URL.createObjectURL(new Blob([visibleText()], { type: "text/plain" }));
+		const a = document.createElement("a");
+		a.href = url;
+		a.download = "grb-log.txt";
+		a.click();
+		URL.revokeObjectURL(url);
+	};
+
 	return (
 		<WindowPanel
 			id="messages"
 			title="Game Log"
 			class="grb-console"
+			open={ui.open}
 			defaultGeom={{ x: 16, y: 200, w: 380, h: 240 }}
+			onClose={() => logUi.set({ ...logUi.get(), open: false })}
 			headerExtra={Object.keys(CATS).map((c) => (
 				<button
 					type="button"
@@ -126,32 +185,103 @@ function MessageWindow() {
 				</button>
 			))}
 		>
-			<div
-				class="grb-logscroll"
-				ref={(el) => {
-					logScroll.el = el;
-					// (re)attached (window reopen, filter flip): anchor to the
-					// newest line immediately, not on the next message.
-					if (el) {
-						el.scrollTop = el.scrollHeight;
+			<div class="grb-log-tools grb-no-drag">
+				<input
+					id="log-search"
+					type="search"
+					placeholder="search…"
+					value={ui.search}
+					onInput={(e) => logUi.set({ ...logUi.get(), search: e.currentTarget.value })}
+				/>
+				<select
+					id="log-preset"
+					value={ui.preset}
+					title="log preset"
+					onChange={(e) => applyPreset(e.currentTarget.value)}
+				>
+					{Object.keys(PRESETS).map((p) => (
+						<option key={p} value={p}>
+							{p}
+						</option>
+					))}
+				</select>
+				<button
+					id="log-pin"
+					type="button"
+					aria-pressed={ui.pin}
+					title="pin to newest"
+					onClick={() => logUi.set({ ...logUi.get(), pin: !ui.pin })}
+				>
+					pin
+				</button>
+				<button
+					id="log-group"
+					type="button"
+					aria-pressed={ui.group}
+					title="group consecutive repeats"
+					onClick={() => logUi.set({ ...logUi.get(), group: !ui.group })}
+				>
+					group
+				</button>
+				<button type="button" title="clear visible lines" onClick={clearVisible}>
+					clear
+				</button>
+				<button type="button" title="copy visible lines" onClick={copyVisible}>
+					copy
+				</button>
+				<button type="button" title="export visible lines" onClick={exportVisible}>
+					export
+				</button>
+			</div>
+			<div class="grb-logwrap">
+				<div
+					class="grb-logscroll"
+					ref={(el) => {
+						// Preact nulls inline refs on EVERY re-render: ignore the
+						// null call and keep the last live element, so "fresh"
+						// means a real (re)attach. Anchor only on fresh attach or
+						// while pinned — never yank a scrolled-up reader (pin-off).
+						if (!el) return;
+						const fresh = el !== logScroll.el;
+						logScroll.el = el;
+						window.__grbLogScroll = el; // e2e hook: live scroller probe
+						if (fresh || logPin.current) el.scrollTop = el.scrollHeight;
 						logRO?.observe(el);
-					}
-				}}
-			>
-				{filtered.map((m) => (
-					<p key={m.key} class={`grb-msg grb-msg-${m.cat}`}>
-						<span class="grb-msg-time">{fmtTime(m.t)}</span>{" "}
-						<span>{CATS[m.cat]?.emoji ?? "·"}</span>{" "}
-						{m.name ? <b class="grb-msg-name">{m.name}: </b> : null}
-						<span>{m.text}</span>
-					</p>
-				))}
-				{filtered.length === 0 ? <p class="dim">no world events yet</p> : null}
+					}}
+					onScroll={(e) => {
+						const el = e.currentTarget;
+						atBottom.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
+						if (atBottom.current) setNewCount(0);
+					}}
+				>
+					{rows.map((m) => (
+						<p key={m.key} class={`grb-msg grb-msg-${m.cat}`}>
+							<span class="grb-msg-time">{fmtTime(m.t)}</span>{" "}
+							<span>{CATS[m.cat]?.emoji ?? "·"}</span>{" "}
+							{m.name ? <b class="grb-msg-name">{m.name}: </b> : null}
+							<span>{m.text}</span>
+							{m.count > 1 ? <span class="grb-group-count">×{m.count}</span> : null}
+						</p>
+					))}
+					{rows.length === 0 ? <p class="dim">no world events yet</p> : null}
+				</div>
+				{newCount > 0 ? (
+					<button
+						id="log-new"
+						type="button"
+						onClick={() => {
+							const el = logScroll.el;
+							if (el) el.scrollTop = el.scrollHeight;
+							setNewCount(0);
+						}}
+					>
+						{newCount} new ↓
+					</button>
+				) : null}
 			</div>
 		</WindowPanel>
 	);
 }
-
 function JournalWindow() {
 	const state = useStore(journal);
 	const sections = [
@@ -429,6 +559,7 @@ export function App() {
 			<Shelf />
 			<PartyDock />
 			<ActionDock />
+			<LogPreview />
 			<WorldPopups />
 			<MessageWindow />
 			<JournalWindow />

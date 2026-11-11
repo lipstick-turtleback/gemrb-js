@@ -39,6 +39,17 @@ export const messages = makeStore([]);
 /** Journal window: { open, entries: [{ section, day, text }] }. */
 export const journal = makeStore({ open: false, entries: [] });
 
+/** Game Log UI state (P4, spec §10): open by default (existing e2e contract);
+ * the compact preview takes over while closed. pin = always-newest law;
+ * preset/search/group are view-only — history is never erased by them. */
+export const logUi = makeStore({
+	open: true,
+	pin: true,
+	preset: "balanced",
+	search: "",
+	group: true,
+});
+
 /** World-space text popups: [{ key, sx, sy, alpha, text }] in screen px. */
 export const popups = makeStore([]);
 
@@ -164,9 +175,10 @@ export function pushMessage(entry, max = 120) {
 	const full = { cat: "world", t: Date.now(), key: ++msgSeq, ...e };
 	// Burst dedupe (spec §8.7, user report 2026-11-11): the same spoken line
 	// can arrive from two seams (dialog reply + DisplayString) milliseconds
-	// apart — keep the first, drop the twin. Later identical repeats stay.
+	// apart — keep the first, drop the twin. Later identical repeats stay
+	// (and collapse visually via the log's grouping view).
 	const recent = messages.get().slice(-6);
-	if (recent.some((m) => m.text === full.text && full.t - m.t < 1500)) return;
+	if (recent.some((m) => m.text === full.text && full.t - m.t < 500)) return;
 	messages.set([...messages.get().slice(-(max - 1)), full]);
 }
 

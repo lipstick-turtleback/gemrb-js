@@ -1087,6 +1087,80 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(after.x).toBeCloseTo(k1.x, 0);
 	});
 
+	// P4 log (spec §10): preview takeover, search, presets, grouping, and the
+	// pin-off smart-scroll law with the "N new" jump chip.
+	test("log preview, search, presets, grouping and pin toggle", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+			timeout: 60_000,
+		});
+		// close the full log → the compact preview takes over
+		await page.locator("#messages .grb-close").click();
+		await expect(page.locator("#messages")).toHaveCount(0);
+		const prev = page.locator("#log-preview");
+		await expect(prev).toBeVisible();
+		await expect(prev).toContainText(/You enter AR0601/i);
+		await prev.click();
+		await expect(page.locator("#messages")).toBeVisible();
+		// search filters visibility without erasing history
+		await page.evaluate(() => {
+			window.__grbPushMessage({ cat: "world", text: "the e2e goblin says hello" });
+		});
+		await page.fill("#log-search", "goblin");
+		await expect(page.locator("#messages .grb-msg")).toHaveCount(1);
+		await page.fill("#log-search", "");
+		// presets change visibility only
+		await page.evaluate(() => {
+			window.__grbPushMessage({ cat: "combat", text: "e2e combat line" });
+		});
+		await page.selectOption("#log-preset", "minimal");
+		await expect(page.locator("#messages .grb-msg-combat")).toHaveCount(0);
+		await page.selectOption("#log-preset", "everything");
+		await expect(page.locator("#messages .grb-msg-combat")).toHaveCount(1);
+		// back to balanced: engine mirror lines stay hidden so they cannot
+		// interleave the repeats below (grouping applies to visible rows)
+		await page.selectOption("#log-preset", "balanced");
+		// consecutive repeats (past the 500ms dedupe) collapse into one row
+		// (pause the sim so no engine lines interleave the repeats)
+		await page.evaluate(() => {
+			window.__grbSim.paused = true;
+		});
+		await page.evaluate(async () => {
+			for (let i = 0; i < 4; i++) {
+				window.__grbPushMessage({ cat: "combat", text: "e2e miss group" });
+				await new Promise((r) => setTimeout(r, 600));
+			}
+		});
+		await expect(
+			page.locator("#messages .grb-msg").filter({ hasText: "e2e miss group" }),
+		).toHaveCount(1);
+		await expect(page.locator("#messages .grb-group-count")).toHaveText("×4");
+		// pin off: a scrolled-up reader keeps position; the jump chip appears.
+		// Overflow the scroller first — with fitting content everything is
+		// visible and there is nothing to jump to.
+		await page.evaluate(() => {
+			for (let i = 0; i < 40; i++) {
+				window.__grbPushMessage({ cat: "world", text: `e2e filler ${i}` });
+			}
+		});
+		await page.locator("#log-pin").click();
+		const sc = page.locator("#messages .grb-logscroll");
+		await sc.evaluate((el) => {
+			el.scrollTop = 0;
+		});
+		await page.waitForTimeout(150); // let the scroll event update at-bottom
+		await page.evaluate(() => {
+			window.__grbPushMessage({ cat: "world", text: "e2e newer line" });
+		});
+		await page.waitForTimeout(300);
+		expect(await sc.evaluate((el) => el.scrollTop)).toBe(0);
+		await expect(page.locator("#log-new")).toBeVisible();
+		await page.locator("#log-new").click();
+		await expect
+			.poll(() => sc.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 2))
+			.toBe(true);
+	});
+
 	// P3 docks (spec §8/§9): the party dock projects sim selection and the
 	// action dock shows availableActions verbs for the hovered target.
 	test("party dock selects/centers; action dock verbs issue real orders", async ({ page }) => {

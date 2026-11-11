@@ -3789,3 +3789,17 @@ clicks return through `bindDockHandlers` so dock, canvas and menu share one
 law. Fixes found by e2e: dock chrome must set `pointer-events:auto` under
 the none-root `#ui`, and Preact needs `onDblClick` (onDoubleClick listens
 to a nonexistent "doubleclick" event).
+
+## 2026-11-11 — round 115: UI overhaul P4 — log preview, presets, search, grouping, pin law
+
+Game Log gains a toolbar (search, presets balanced/combat/story/minimal/
+everything, pin, group, clear/copy/export) and a compact bottom-left preview
+that takes over while the full log is closed (idle-fades to one line).
+Presets/search/grouping are view-only — history is never erased by them;
+clear removes only visible lines. Consecutive identical lines collapse with
+×N counts; the cross-seam dedupe window tightened to 0.5 s so legitimate
+repeats survive to the grouping view. Pin-off implements v1's smart scroll:
+a scrolled-up reader keeps position and gets an "N new" jump chip. Fixes:
+Preact nulls inline refs every render, so the scroller ref must keep the
+last live element to distinguish real re-attach (anchor) from re-render
+(never yank). e2e covers preview takeover, search, presets, grouping, pin.

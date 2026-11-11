@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 115 lands UI overhaul P4: log preview, presets, search, grouping,
+clear/copy/export, and the pin-off smart-scroll law.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 114 lands UI overhaul P3: party dock with real CRE portraits and
 selection sync, action dock with sim-law verbs and quick slots.
 [UI overhaul](../web/ui-overhaul.md).
