@@ -12,6 +12,7 @@
 import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { ActionDock, PartyDock } from "./docks.jsx";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
 import { shelf, shelfRestore } from "./shelf.js";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
@@ -426,6 +427,8 @@ export function App() {
 		<>
 			<NavRail />
 			<Shelf />
+			<PartyDock />
+			<ActionDock />
 			<WorldPopups />
 			<MessageWindow />
 			<JournalWindow />

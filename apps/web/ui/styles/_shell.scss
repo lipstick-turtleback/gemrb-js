@@ -73,6 +73,7 @@
 }
 /* Left nav rail skeleton (P1): store-driven toggles for existing windows. */
 #nav-rail {
+	pointer-events: auto; /* #ui root is none; chrome must catch clicks */
 	position: absolute;
 	left: 8px;
 	top: 50%;

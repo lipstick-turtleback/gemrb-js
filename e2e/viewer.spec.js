@@ -1087,6 +1087,66 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(after.x).toBeCloseTo(k1.x, 0);
 	});
 
+	// P3 docks (spec §8/§9): the party dock projects sim selection and the
+	// action dock shows availableActions verbs for the hovered target.
+	test("party dock selects/centers; action dock verbs issue real orders", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+			timeout: 60_000,
+		});
+		const slot = page.locator("#party-dock .grb-party-slot").first();
+		await expect(slot).toBeVisible({ timeout: 15_000 });
+		// selection sync: dock click → sim.selectedParty
+		await slot.click();
+		await expect.poll(() => page.evaluate(() => window.__grbSim.selectedParty.size)).toBe(1);
+		await expect(slot).toHaveAttribute("aria-pressed", "true");
+		// double-click re-centers the camera on the member
+		const cam0 = await page.evaluate(() => ({
+			tx: window.__grbCamera.tx,
+			ty: window.__grbCamera.ty,
+		}));
+		await page.evaluate(() => {
+			window.__grbCamera.tx += 120;
+			window.__grbCamera.ty += 80;
+		});
+		await slot.dblclick();
+		const cam1 = await page.evaluate(() => ({
+			tx: window.__grbCamera.tx,
+			ty: window.__grbCamera.ty,
+		}));
+		expect(Math.abs(cam1.tx - cam0.tx) < 1 && Math.abs(cam1.ty - cam0.ty) < 1).toBe(true);
+		// hover a non-PC actor → the dock shows the sim's verbs for it
+		// (center the camera on it first so it is guaranteed on screen)
+		const pt = await page.evaluate(() => {
+			const { map, pc } = window.__grbSim;
+			// Distant actor: an adjacent one would same-cell-stop the walk order.
+			const a = map.actors.find(
+				(x) => x !== pc && (x.hp ?? 1) > 0 && Math.hypot(x.x - pc.x, x.y - pc.y) > 300,
+			);
+			if (!a) return null;
+			const cam = window.__grbCamera;
+			const r = document.getElementById("view").getBoundingClientRect();
+			cam.tx = r.width / 2 - a.x * cam.scale;
+			cam.ty = r.height / 2 - a.y * cam.scale;
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+		});
+		expect(pt).toBeTruthy();
+		await page.mouse.move(pt.x, pt.y);
+		const verb = page.locator("#action-dock .grb-verb").first();
+		await expect(verb).toBeVisible({ timeout: 5_000 });
+		const label = (await verb.textContent()) ?? "";
+		await verb.click();
+		if (/move/i.test(label)) {
+			await expect
+				.poll(() =>
+					page.evaluate(
+						() => window.__grbSim.pc.movable.inMove || window.__grbSim.pc.actionQueue.length > 0,
+					),
+				)
+				.toBe(true);
+		}
+	});
+
 	test("Game Log stays pinned to the newest line after the scrollback cap", async ({ page }) => {
 		// The auto-scroll effect used to key on `filtered.length`. pushMessage
 		// caps the log at 120 entries (store.js), so once the cap is reached

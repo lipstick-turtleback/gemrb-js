@@ -3,6 +3,10 @@
 // `npm run watch:web` run this file; scripts/dev-web.js imports webOptions()
 // so the dev server and the CLI can never drift (entries, defines, JSX, scss).
 //   node scripts/build-web.mjs [--watch] [--dev]
+// NOTE: the CLI writes the RELEASE define (__GRB_DEV__=false) into the same
+// dist/ the dev server serves. If `npm run dev` is running, restart it after
+// a CLI build (or let Playwright start its own server) so pages get the dev
+// bundle again — the dev server only rebuilds on source changes.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { join, resolve } from "node:path";

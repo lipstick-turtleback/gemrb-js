@@ -3774,3 +3774,18 @@ persistence (`{v:2,x,y,w,h,min}`) and `role="dialog"` + labelled headers.
 Geometry helpers live in `ui/geometry.js`, shared with the Debug Panel.
 Snapping stays optional/off (P8). e2e adds a shelf/maximize/keyboard/
 persistence test; the drag/resize contract is unchanged.
+
+## 2026-11-11 — round 114: UI overhaul P3 — party + action docks
+
+Party dock (right edge): original CRE smallPortrait BMPs decoded to PNG via
+the new `apps/web/portraits.js` (BMPImporter port), HP bars, status badges
+(dead/sleep/held/poison from the sim state bits), selection sync with
+`sim.selectedParty`, ctrl-click group select, double-click camera center,
+right-click character menu. Action dock (bottom center): the same
+`availableActions` verbs as the context menu for the hovered target
+(normalized pick target), disabled refusals with reasons, plus the quick
+weapon/item band from the equipped snapshot. Both docks are projections;
+clicks return through `bindDockHandlers` so dock, canvas and menu share one
+law. Fixes found by e2e: dock chrome must set `pointer-events:auto` under
+the none-root `#ui`, and Preact needs `onDblClick` (onDoubleClick listens
+to a nonexistent "doubleclick" event).

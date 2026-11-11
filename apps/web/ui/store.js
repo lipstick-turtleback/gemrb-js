@@ -175,6 +175,30 @@ export function gameLog(cat, text, name = null) {
 	pushMessage({ cat, name, text });
 }
 
+/** Party dock (P3, spec §8): view-ready members pushed by main.js —
+ * { id, name, hp, hpMax, selected, dead, sleep, held, poison, url }.
+ * Selection lives in the sim (sim.selectedParty); the dock is a projection
+ * and sends intentions back through the dock seam. */
+export const party = makeStore({ members: [] });
+
+/** Action dock (P3, spec §9): sim-law verbs for the hovered target
+ * (availableActions) + the target's name; quick slots read `trade`. */
+export const dock = makeStore({ verbs: [], targetName: null });
+
+/**
+ * Dock action seam (P3): main.js binds selection/center/verb dispatch so the
+ * dock uses the exact same laws as canvas clicks and the context menu.
+ * @type {{ select: (id: number, additive: boolean) => void, center: (id: number) => void, verb: (id: string) => void } | null}
+ */
+let dockActions = null;
+/** @param {NonNullable<typeof dockActions>} h */
+export function bindDockHandlers(h) {
+	dockActions = h;
+}
+export function getDockActions() {
+	return dockActions;
+}
+
 /**
  * Nav-rail / shell action seam (P1, spec §4): main.js binds the same window
  * toggles the hotkeys use, so rail buttons and keys can never drift apart.

@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 114 lands UI overhaul P3: party dock with real CRE portraits and
+selection sync, action dock with sim-law verbs and quick slots.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 113 lands UI overhaul P2: window manager v2 — minimize-to-shelf,
 maximize/restore, touch header drag, keyboard geometry, schema-v2 layout
 persistence. [UI overhaul](../web/ui-overhaul.md).

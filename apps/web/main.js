@@ -91,6 +91,8 @@ import {
 	SLOT_ANY,
 	STAGGER_TICKS,
 	STAT,
+	STATE_HELPLESS,
+	STATE_SLEEP,
 	StatTable,
 	snapToWalkable,
 	stackCount,
@@ -107,6 +109,7 @@ import {
 import { readSaveSlot, saveInstallKey, writeSaveSlot } from "./autosaves.js";
 import { creatureIdentity, creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import { createIconService } from "./icons.js";
+import { createPortraitService } from "./portraits.js";
 import { exportSaveFile, importSaveFile } from "./save-file.js";
 import { createGameAudio, unlockGameAudio } from "./sound.js";
 import {
@@ -127,15 +130,18 @@ import { initShell, setChip } from "./ui/shell.js";
 import { setSlotLabel, slotLabel } from "./ui/slots.js";
 import {
 	bindDialogHandlers,
+	bindDockHandlers,
 	bindEquipHandlers,
 	bindTradeHandlers,
 	bindUiActions,
 	char,
 	dialog,
+	dock,
 	gameLog,
 	inspect,
 	journal,
 	mirrorEngine,
+	party,
 	popups,
 	pushMessage,
 	trade,
@@ -156,6 +162,7 @@ window.addEventListener("keydown", unlockGameAudio);
 
 /** @type {{ itemMeta: Function, iconUrl: Function, describe: Function } | null} */
 let icons = null; // created per game root in loadGame() — see icons.js
+let portraits = null; // CRE portrait BMP → PNG, per game root (portraits.js)
 
 // ── Preact overlay helpers ─────────────────────────────────────────────────
 // The host resolves TLK text before it reaches the stores: sim state stays
@@ -405,6 +412,8 @@ async function boot(filesystem, label, autoArea) {
 		// real ITM inventoryIcon BAMs decoded with the same core+BAM path
 		// the sprites use, PNG data URLs for <img>.
 		icons = createIconService(scheduler, { tlk: tlkStr });
+		portraits = createPortraitService(scheduler);
+		window.__grbPortraits = portraits; // e2e hook: portrait pipeline probe
 		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
 		el("regen")?.toggleAttribute("disabled", false); // reroll needs a booted area + PC
@@ -611,6 +620,7 @@ async function prepareAreaView(scheduler, name) {
 function displayArea(name, { area, image, doors = new Map() }, campaignStart = null) {
 	areasEl.value = name;
 	setChip({ area: name });
+	pushParty();
 	entities = area.entities;
 	areaData = { ...area, campaignStart };
 	el("entswrap").hidden = false;
@@ -3209,6 +3219,97 @@ function openInspect(actor) {
 setInterval(() => {
 	if (inspectActor && inspect.get().open) inspectSnapshot();
 }, 500);
+
+// --- party + action docks (P3, spec §8/§9) -------------------------------
+// Projections pushed from sim state; clicks return through bindDockHandlers
+// so dock, canvas clicks and the context menu share one law.
+function pushParty() {
+	if (!sim) {
+		party.set({ members: [] });
+		return;
+	}
+	const members = selectableParty().map((a) => ({
+		id: a.globalId,
+		name: a.name ?? a.shortName ?? `#${a.globalId}`,
+		hp: a.hp ?? 0,
+		hpMax: a.hpMax ?? 0,
+		selected: sim.selectedParty.has(a),
+		dead: (a.hp ?? 0) <= 0,
+		sleep: Boolean(a.stats?.stateGet(STATE_SLEEP)),
+		held: Boolean(a.stats?.stateGet(STATE_HELPLESS)),
+		poison: Boolean(a.stats?.stateGet(0x4000)), // STATE_POISONED (ie_stats.h)
+		url: null,
+	}));
+	party.set({ members });
+	for (const m of members) {
+		const actor = sim.game.party.find((p) => p.globalId === m.id);
+		void portraits?.portraitUrl(actor?.creResRef).then((url) => {
+			if (!url) return;
+			const cur = party.get();
+			const mine = cur.members.find((x) => x.id === m.id);
+			if (!mine || mine.url === url) return;
+			party.set({ members: cur.members.map((x) => (x.id === m.id ? { ...x, url } : x)) });
+		});
+	}
+}
+
+function pushVerbs() {
+	// sim.hover is the hovered actor; availableActions wants a pick target.
+	const target = sim?.hover ? { kind: "actor", actor: sim.hover } : null;
+	if (!sim || !target) {
+		dock.set({ verbs: [], targetName: null });
+		return;
+	}
+	const verbs = availableActions({ actor: sim.pc, target }).map((a) => ({
+		id: a.id,
+		label: a.label,
+		enabled: a.enabled,
+		reason: a.reason,
+	}));
+	const t = target.actor ?? target.container ?? target.door;
+	dock.set({ verbs, targetName: t?.name ?? t?.shortName ?? "target" });
+}
+
+bindDockHandlers({
+	select(id, additive) {
+		const actor = sim?.game.party.find((p) => p.globalId === id);
+		if (!sim || !actor) return;
+		if (additive) {
+			const next = new Set(sim.selectedParty);
+			if (next.has(actor)) next.delete(actor);
+			else next.add(actor);
+			sim.selectedParty = next;
+		} else {
+			sim.selectedParty = new Set([actor]);
+		}
+		pushParty();
+		draw();
+	},
+	center(id) {
+		const actor = sim?.game.party.find((p) => p.globalId === id);
+		if (!actor) return;
+		camera.tx = view.clientWidth / 2 - actor.x * camera.scale;
+		camera.ty = view.clientHeight / 2 - actor.y * camera.scale;
+		draw();
+	},
+	verb(id) {
+		const target = sim?.hover ? { kind: "actor", actor: sim.hover } : null;
+		if (!sim || !target) return;
+		if (id === "inspect") openInspect(target.actor);
+		else if (id === "move") {
+			const p = screenPosOf(target.actor ?? target.container ?? target.door);
+			if (p) orderWalk(p.x, p.y);
+		} else performAction(target, id);
+		pushVerbs();
+		pushParty();
+	},
+});
+setInterval(() => {
+	if (sim) {
+		pushParty();
+		pushVerbs();
+	}
+}, 500);
 // GameControl.cpp:1803–1807 issues a direct NIDSpecial3 command, which
 // binds to Attack (GameScript.cpp:828). CommandActor replaces the previous
 // order and path (Actor.cpp:3808–3814). Our menu orders the protagonist.
@@ -3613,10 +3714,12 @@ view.addEventListener("wheel", (e) => {
 					return x >= left && x <= right && y >= top && y <= bottom;
 				});
 				if (selected.length) sim.selectedParty = new Set(selected);
+				pushParty();
 			} else {
 				const actor = pickActor(point.x, point.y);
 				if (actor) {
 					if (selectableParty().includes(actor)) sim.selectedParty = new Set([actor]);
+					pushParty();
 					openInspect(actor);
 				}
 			}
