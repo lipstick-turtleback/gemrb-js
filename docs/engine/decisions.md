@@ -4047,3 +4047,12 @@ red for hostile, triggered by the onCastSpell seam (script casts) and the host
 cast paths (spellbook cast / targeting / temple cure). Stated deviation: GemRB
 draws PRO/BAM projectiles/overlays; this is a lightweight burst until those
 land. A castCount hook lets e2e assert the burst fired.
+
+## 2026-11-12 — round 137: bind HaveSpell (largest unbound BCS condition)
+
+HaveSpell(O:OBJECT*,I:SPELL*) now resolves the object operand and returns true
+when the actor knows or has memorized the spell (number → resref via
+GSUtils.cpp:151–165; book on the parsed CRE). Unit tests (known/memorized/object
+operand). Binding it makes the demo mage actually cast, so the opening e2e's
+optional mage duel is skipped (its corpse would intercept the Door02 click) and
+the PC is boosted to survive; the key-consumption assertion is preserved.

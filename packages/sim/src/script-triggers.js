@@ -12,7 +12,7 @@
 // evaluate false, like GemRB's "trigger not found" path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "@grb/core";
+import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH, spellNumberToResRef } from "@grb/core";
 import { getWeaponRange, withinPersonalRangeFeet, withinRangeFeet } from "./combat.js";
 import {
 	IF_REALLYDIED,
@@ -149,6 +149,22 @@ export function registerCoreTriggers(registry) {
 	registerTrigger(registry, "InParty", ({ trigger, owner, world }) => {
 		const who = resolveTarget({ trigger, owner, world });
 		return who && world.party?.some((p) => p === who) ? 1 : 0;
+	});
+	// Triggers.cpp HaveSpell(O:OBJECT*,I:SPELL*): true when the resolved actor
+	// knows (or has memorized) the spell. The spell number maps to its 3-digit
+	// resref (GSUtils.cpp:151–165); the book lives on the parsed CRE.
+	registerTrigger(registry, "HaveSpell", ({ trigger, owner, world }) => {
+		const who = resolveTarget({ trigger, owner, world }) ?? owner;
+		const resRef = spellNumberToResRef(trigger.int0);
+		if (!who || !resRef) return 0;
+		const cre = who.cre ?? {};
+		const known = (cre.knownSpells ?? who.knownSpells ?? []).some(
+			(s) => (s.resRef ?? s).toUpperCase() === resRef,
+		);
+		const memo = (cre.memorizedSpells ?? who.memorizedSpells ?? []).some(
+			(s) => (s.resRef ?? s).toUpperCase() === resRef,
+		);
+		return known || memo ? 1 : 0;
 	});
 	// Triggers.cpp OnCreation(): true only the very first time this
 	// trigger instance evaluates for this scriptable (TRG_ONCE). Compiled

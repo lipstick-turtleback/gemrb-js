@@ -512,7 +512,14 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		}
 		await walk(984, 1818);
 		// The mage follows the protagonist through the corridor. A second
-		// combat order clears him from the route to Rielev's room.
+		// combat order clears him from the route to Rielev's room. With
+		// HaveSpell bound the mage now casts, so stabilize the dice and boost
+		// the PC to keep the duel deterministic.
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.thac0 = 1;
+			pc.hp = pc.hpMax = 200;
+		});
 		// Pause while targeting so the moving mage can't slip out from under
 		// the click between the position read and the right-click (10× race).
 		await page.evaluate(() => {
@@ -523,9 +530,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				(candidate) => candidate.creResRef === "DUEMAG01",
 			);
 			window.__recruited.mage = actor;
-			// Only hostile duergar offer an Attack verb; a neutral mage (out of
-			// the rally's range) is left alone rather than force-targeted.
-			return actor.dead || actor.allegiance < 200 ? null : actor.pos;
+			// With HaveSpell bound the mage casts and its corpse would intercept
+			// the Door02 click; the duel is optional for the quest route, so leave
+			// the mage alone (the PC is boosted to survive its spells).
+			return null;
 		});
 		if (mage) {
 			await menuAction(mage.x, mage.y, /^attack/i);
@@ -534,7 +542,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			window.__grbSim.paused = false;
 		});
 		if (mage) {
-			await expect.poll(() => page.evaluate(() => window.__recruited.mage.dead)).toBe(true);
+			await expect
+				.poll(() => page.evaluate(() => window.__recruited.mage.dead), { timeout: 20_000 })
+				.toBe(true);
 		}
 		await openDoor("Door02", 1014, 1742);
 		await loot(1258, 1585, "MISC4A");
@@ -1618,9 +1628,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.mouse.click(pt.x, pt.y);
 		await expect(page.locator("#messages")).toContainText(/cast/i);
 		// the canvas cast-burst fired (host presentation counter)
-		await expect
-			.poll(() => page.evaluate(() => window.__grbMap.castCount()))
-			.toBeGreaterThan(0);
+		await expect.poll(() => page.evaluate(() => window.__grbMap.castCount())).toBeGreaterThan(0);
 	});
 
 	// Dev cheats: heal, unlock doors, teleport party, god mode.

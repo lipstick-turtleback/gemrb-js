@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 137 binds HaveSpell, the largest unbound BCS condition (audit), with
+unit tests; scripted casters now check their spellbook.
+[BCS spec](./specs/bcs-interpreter.md).
+
 Round 136 paints canvas cast-burst visuals at spell targets (script +
 spellbook + cure casts), host presentation over the sim.
 [UI overhaul](../web/ui-overhaul.md).
