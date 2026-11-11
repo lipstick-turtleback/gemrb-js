@@ -1,0 +1,166 @@
+// Base chrome: page reset, the (still present in P0) top row, stage, canvas,
+// hint and hover chips. Transcribed verbatim from index.html's inline style
+// so P0 is presentation-identical; P1 retires the header row.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+* {
+	box-sizing: border-box;
+}
+html,
+body {
+	margin: 0;
+	height: 100%;
+	background: var(--bg);
+	color: var(--text);
+	font:
+		14px / 1.4 system-ui,
+		sans-serif;
+}
+body {
+	display: flex;
+	flex-direction: column;
+}
+header {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	flex-wrap: wrap;
+	padding: 6px 10px;
+	font-size: 13px;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border-bottom: var(--hair);
+}
+header .title {
+	font-weight: 600;
+	color: var(--accent);
+	margin-right: 6px;
+}
+select,
+button {
+	background: var(--glass-fill);
+	color: var(--text);
+	border: var(--hair);
+	border-radius: 6px;
+	padding: 3px 8px;
+	font: inherit;
+	cursor: pointer;
+}
+select {
+	max-width: 340px;
+}
+button:hover,
+select:hover {
+	background: var(--glass-fill-hi);
+	border-color: var(--accent);
+}
+/* dev pages collapsed (ui polish 2026-11-10): one summary line until opened */
+#devtools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--dim);
+}
+#devtools > summary {
+	cursor: pointer;
+	user-select: none;
+	list-style: none;
+	padding: 3px 8px;
+	border: var(--hair);
+	border-radius: 6px;
+	background: var(--glass-fill);
+}
+#devtools > summary:hover {
+	border-color: var(--accent);
+}
+#devtools[open] > summary {
+	color: var(--text);
+}
+#devtools[open] {
+	flex-wrap: wrap;
+}
+#entswrap {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--dim);
+	cursor: pointer;
+	user-select: none;
+}
+#entswrap[hidden] {
+	display: none;
+}
+#gridwrap {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	color: var(--dim);
+	cursor: pointer;
+	user-select: none;
+}
+#gridwrap[hidden] {
+	display: none;
+}
+#hlwrap {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--dim);
+	user-select: none;
+}
+#hlwrap[hidden] {
+	display: none;
+}
+#hlwrap label {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	cursor: pointer;
+}
+#hlwrap .hl-title {
+	opacity: 0.6;
+}
+/* The #status HUD window was removed (user call 2026-11-10): host
+   read-outs are Game Log lines now, classified by category. */
+.grb-msg-debug {
+	color: var(--dim);
+	font-style: italic;
+}
+#stage {
+	flex: 1;
+	overflow: hidden;
+	position: relative;
+}
+#view {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+	image-rendering: pixelated;
+	cursor: default;
+	touch-action: none;
+}
+#view.dragging {
+	cursor: grabbing;
+}
+#selection-box {
+	position: absolute;
+	pointer-events: none;
+	border: 1px solid #78ffaf;
+	background: rgba(80, 255, 155, 0.12);
+}
+#hint {
+	position: absolute;
+	left: 12px;
+	bottom: 10px;
+	color: var(--dim);
+	background: var(--glass);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	padding: 3px 8px;
+	border-radius: 5px;
+	pointer-events: none;
+}

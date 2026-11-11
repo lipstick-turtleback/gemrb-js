@@ -14,6 +14,7 @@ import http from "node:http";
 import { extname, join, resolve } from "node:path";
 
 import esbuild from "esbuild";
+import { webOptions } from "./build-web.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const WEB = join(ROOT, "apps", "web");
@@ -23,22 +24,11 @@ const GAME = process.env.GRB_DEV_GAME ? resolve(process.env.GRB_DEV_GAME) : null
 /** @type {Set<import("node:http").ServerResponse>} */
 const sseClients = new Set();
 
+const base = webOptions({ dev: true });
 const ctx = await esbuild.context({
-	entryPoints: [
-		join(WEB, "main.js"),
-		join(WEB, "anim-harness.js"),
-		join(WEB, "scripts-harness.js"),
-		join(WEB, "dlg-harness.js"),
-	],
-	bundle: true,
-	format: "esm",
-	sourcemap: true,
-	outdir: join(WEB, "dist"),
-	target: "es2022",
-	jsx: "automatic",
-	jsxImportSource: "preact",
-	define: { __GRB_DEV__: "true" },
+	...base,
 	plugins: [
+		...base.plugins,
 		{
 			// Tells apps/web (EventSource on /esbuild) to reload after each rebuild.
 			name: "live-reload",

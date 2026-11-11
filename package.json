@@ -14,15 +14,16 @@
 		"check": "biome check .",
 		"check:fix": "biome check --write .",
 		"inspect": "node apps/cli/index.js inspect",
-		"build:web": "esbuild apps/web/main.js apps/web/anim-harness.js apps/web/scripts-harness.js apps/web/dlg-harness.js --bundle --format=esm --sourcemap --outdir=apps/web/dist --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact",
+		"build:web": "node scripts/build-web.mjs",
 		"dev": "node scripts/dev-web.js",
-		"watch:web": "esbuild apps/web/main.js apps/web/anim-harness.js apps/web/scripts-harness.js apps/web/dlg-harness.js --bundle --format=esm --sourcemap --outdir=apps/web/dist --define:__GRB_DEV__=false --jsx=automatic --jsx-import-source=preact --watch=forever",
+		"watch:web": "node scripts/build-web.mjs --watch",
 		"test:e2e": "playwright test"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",
 		"@playwright/test": "^1.65.0",
-		"esbuild": "^0.28.2"
+		"esbuild": "^0.28.2",
+		"sass": "^1.108.2"
 	},
 	"engines": {
 		"node": ">=26"

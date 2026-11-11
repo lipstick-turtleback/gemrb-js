@@ -137,6 +137,9 @@ import {
 	pushMessage,
 	trade,
 } from "./ui/store.js";
+// Overlay stylesheet (P0, docs/web/ui-overhaul.md): SCSS → dist/main.css via
+// scripts/esbuild-scss.mjs; index.html links the emitted CSS.
+import "./ui/styles/index.scss";
 
 const el = (id) => document.getElementById(id);
 const areasEl = el("areas");

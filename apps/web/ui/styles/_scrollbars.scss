@@ -1,0 +1,30 @@
+// Artifact scrollbars (docs/web/ui-overhaul.md §3.3): every scrollable
+// surface gets the in-palette thin scrollbar — gold-tinted thumb on a
+// transparent track, hairline-free, rounded, hover-brightened.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+* {
+	scrollbar-width: thin;
+	scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+*::-webkit-scrollbar-track {
+	background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+	background: color-mix(in srgb, var(--accent) 35%, transparent);
+	border-radius: 999px;
+	border: 2px solid transparent;
+	background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+	background: color-mix(in srgb, var(--accent) 60%, transparent);
+	border: 2px solid transparent;
+	background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner {
+	background: transparent;
+}
