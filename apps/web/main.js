@@ -984,6 +984,7 @@ function draw() {
 		layer("grid", () => drawGrid(ctx, rect));
 		layer("sim", () => sim && drawSim(ctx));
 		layer("entities", () => entities && el("ents").checked && drawEntities(ctx));
+		layer("focus", () => drawFocus(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
 }
@@ -2607,7 +2608,128 @@ view.addEventListener("mousemove", (e) => {
 	lastMouse = { x: e.offsetX, y: e.offsetY };
 	const best = pickActor(e.offsetX, e.offsetY);
 	sim.hover = best;
+	// GemRB cursor law (GameControl.cpp:1385–1462): the pointer shape reflects
+	// the hovered target — attack / talk / door / container / travel / inspect.
+	view.style.cursor = cursorFor(pickTarget(e.offsetX, e.offsetY));
 });
+
+// ── Hover cursors (GemRB IE_CURSOR_* as palette SVG cursors) ─────────────────
+function svgCursor(svg, hx = 3, hy = 3) {
+	return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") ${hx} ${hy}, auto`;
+}
+const CURSOR = {
+	attack: svgCursor(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M4 4l12 12M16 4L4 16" stroke="#ff5a4e" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="12" r="8" fill="none" stroke="#ff5a4e" stroke-width="2"/></svg>`,
+		12,
+		12,
+	),
+	talk: svgCursor(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><path d="M4 4h16v11H10l-5 4v-4H4z" fill="#ffd76a" stroke="#1a1a1a" stroke-width="1.5"/></svg>`,
+	),
+	door: svgCursor(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="6" y="3" width="12" height="18" rx="1" fill="#c9a227" stroke="#1a1a1a" stroke-width="1.5"/><circle cx="15" cy="12" r="1.6" fill="#1a1a1a"/></svg>`,
+	),
+	container: svgCursor(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><rect x="4" y="8" width="16" height="11" rx="2" fill="#c9a227" stroke="#1a1a1a" stroke-width="1.5"/><path d="M4 12h16" stroke="#1a1a1a" stroke-width="1.5"/><rect x="10" y="10" width="4" height="4" fill="#1a1a1a"/></svg>`,
+	),
+	travel: svgCursor(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8" fill="none" stroke="#69c8ff" stroke-width="2.5"/><path d="M12 6v8M8.5 10.5L12 14l3.5-3.5" stroke="#69c8ff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+		12,
+		12,
+	),
+	inspect: svgCursor(
+		`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="10" cy="10" r="6" fill="none" stroke="#e8e0d0" stroke-width="2.5"/><path d="M14.5 14.5L20 20" stroke="#e8e0d0" stroke-width="3" stroke-linecap="round"/></svg>`,
+	),
+};
+function cursorFor(target) {
+	if (!target || target.kind === "point") return "";
+	if (target.kind === "actor") {
+		const a = target.actor;
+		if (sim && selectableParty().includes(a)) return "";
+		return isHostileTo(a.allegiance) ? CURSOR.attack : CURSOR.talk;
+	}
+	if (target.kind === "door") return CURSOR.door;
+	if (target.kind === "container") return CURSOR.container;
+	if (target.kind === "region" || target.kind === "travel") return CURSOR.travel;
+	return CURSOR.inspect;
+}
+
+// ── Left-click inspect: highlight + Game Log comment + world hint ───────────
+let focusTarget = null;
+const objTip = el("obj-tip");
+function describeTarget(target) {
+	if (!target) return null;
+	if (target.kind === "actor") {
+		const a = target.actor;
+		const hostile = isHostileTo(a.allegiance);
+		return {
+			title: a.name || a.scriptName || "creature",
+			detail: `${a.hp}/${a.hpMax} HP · ${hostile ? "hostile" : "friendly"}`,
+		};
+	}
+	if (target.kind === "door") {
+		const d = target.door;
+		return {
+			title: d.name || d.scriptName || "door",
+			detail: `${d.isLocked() ? "locked" : "unlocked"} · ${d.isDoorOpen() ? "open" : "closed"}`,
+		};
+	}
+	if (target.kind === "container") {
+		const c = target.container;
+		return { title: c.name || "container", detail: c.flags & 1 ? "locked" : "unlocked" };
+	}
+	if (target.kind === "region" || target.kind === "travel") {
+		const r = target.region;
+		return {
+			title: r.name || r.scriptable?.name || (target.kind === "travel" ? "exit" : "region"),
+			detail: r.dest ? `leads to ${r.dest}` : "info region",
+		};
+	}
+	return null;
+}
+function setFocusTarget(target) {
+	focusTarget = target;
+	const info = describeTarget(target);
+	if (!info) {
+		objTip.hidden = true;
+		draw();
+		return;
+	}
+	gameLog("status", `${info.title} — ${info.detail}`);
+	objTip.replaceChildren();
+	const head = document.createElement("div");
+	head.className = "tip-head";
+	head.textContent = info.title;
+	const sub = document.createElement("div");
+	sub.className = "tip-sub";
+	sub.textContent = info.detail;
+	objTip.append(head, sub);
+	objTip.hidden = false;
+	draw();
+}
+function drawFocus(ctx) {
+	if (!focusTarget || !sim) return;
+	const pos =
+		focusTarget.pos ??
+		focusTarget.actor?.pos ??
+		focusTarget.door?.pos ??
+		focusTarget.container?.pos;
+	if (!pos) return;
+	const k = 1 / camera.scale;
+	ctx.save();
+	ctx.strokeStyle = "#ffd76a";
+	ctx.lineWidth = 1.5 * k;
+	ctx.setLineDash([4 * k, 3 * k]);
+	ctx.beginPath();
+	ctx.arc(pos.x, pos.y, 16 * k, 0, Math.PI * 2);
+	ctx.stroke();
+	ctx.restore();
+	// anchor the DOM chip above the highlight
+	const sx = pos.x * camera.scale + camera.tx;
+	const sy = (pos.y - 26) * camera.scale + camera.ty;
+	objTip.style.left = `${sx}px`;
+	objTip.style.top = `${sy}px`;
+}
 
 // ── Mini actor info on mouse hover ───────────────────────────────────────────
 // User request: mini character/NPC info (hp / race / hostility / …) visible by
@@ -4079,6 +4201,10 @@ view.addEventListener("wheel", (e) => {
 		view.classList.remove("dragging");
 	}
 
+	// Mouse schema (user law): left-drag / right-drag = pan the map; left-click
+	// selects a party member or highlights an interactive object / info region
+	// and reports it (Game Log + world hint); right-click on open ground moves
+	// the party, on a target opens the action menu (go/steal/fight/inspect/…).
 	view.addEventListener("pointerdown", (event) => {
 		if (gesture || (event.button !== 0 && event.button !== 2)) return;
 		const start = pointerPoint(event);
@@ -4089,8 +4215,6 @@ view.addEventListener("wheel", (e) => {
 			pointerId: event.pointerId,
 			dragged: false,
 		};
-		if (event.button === 2 && sim && !sim.traveling && !sim.game.cutSceneMode)
-			openCtxMenu(start.x, start.y, pickTarget(start.x, start.y));
 		view.setPointerCapture(event.pointerId);
 	});
 	view.addEventListener("pointermove", (event) => {
@@ -4100,82 +4224,59 @@ view.addEventListener("wheel", (e) => {
 			return;
 		const firstDrag = !gesture.dragged;
 		gesture.dragged = true;
-		if (gesture.button === 2) {
-			if (firstDrag) {
-				closeCtxMenu();
-				view.classList.add("dragging");
-			}
-			camera.tx += point.x - gesture.last.x;
-			camera.ty += point.y - gesture.last.y;
-			gesture.last = point;
-			draw();
-		} else if (sim) {
-			const { left, top, right, bottom } = bounds(gesture.start, point);
-			selectionBox.style.left = `${left}px`;
-			selectionBox.style.top = `${top}px`;
-			selectionBox.style.width = `${right - left}px`;
-			selectionBox.style.height = `${bottom - top}px`;
-			selectionBox.hidden = false;
+		if (firstDrag) {
+			closeCtxMenu();
+			view.classList.add("dragging");
 		}
+		camera.tx += point.x - gesture.last.x;
+		camera.ty += point.y - gesture.last.y;
+		gesture.last = point;
+		draw();
 	});
 	view.addEventListener("pointerup", (event) => {
 		if (gesture?.pointerId !== event.pointerId || gesture.button !== event.button) return;
 		const point = pointerPoint(event);
-		const { button, dragged, start } = gesture;
+		const { button, dragged } = gesture;
 		cancelGesture(event);
-		// GameControl.cpp:2695–2706: cutscene mode ignores game orders.
-		if (button !== 0 || sim?.traveling || sim?.game.cutSceneMode) return;
+		if (dragged) return; // a drag only pans
+		if (sim?.traveling || sim?.game.cutSceneMode) return;
 
-		// GameControl.cpp:450–462/2672–2694 selects actors in the rectangle.
-		// This host selects living party members by their projected feet.
-		if (dragged) {
-			if (sim) {
-				const { left, top, right, bottom } = bounds(start, point);
-				const selected = selectableParty().filter((actor) => {
-					const x = actor.x * camera.scale + camera.tx;
-					const y = actor.y * camera.scale + camera.ty;
-					return x >= left && x <= right && y >= top && y <= bottom;
+		if (button === 0) {
+			if (event.detail === 2) {
+				focusCamera({
+					x: (point.x - camera.tx) / camera.scale,
+					y: (point.y - camera.ty) / camera.scale,
 				});
-				if (selected.length) sim.selectedParty = new Set(selected);
+				return;
+			}
+			if (!sim) return;
+			const target = pickTarget(point.x, point.y);
+			if (target?.kind === "actor" && selectableParty().includes(target.actor)) {
+				const a = target.actor;
+				if (event.shiftKey) {
+					const next = new Set(sim.selectedParty);
+					next.has(a) ? next.delete(a) : next.add(a);
+					sim.selectedParty = next;
+				} else {
+					sim.selectedParty = new Set([a]);
+				}
 				pushParty();
 				draw();
+				return;
 			}
+			// Left-click on a non-party object / region: highlight + report.
+			setFocusTarget(target && target.kind !== "point" ? target : null);
 			return;
 		}
+
+		// Right-click: action menu on a target, movement on open ground.
 		if (!sim) {
 			if (el("walk").checked) orderWalk(point.x, point.y);
 			return;
 		}
-		// GemRB GameControl::OnMouseUp (GEM_MB_ACTION, GameControl.cpp:2274–2340):
-		// double-click centers the viewport; a click on a party member selects
-		// (shift extends); on a hostile it attacks; on a friendly it talks; on a
-		// door/container it walks over and interacts; on open ground it moves.
-		if (event.detail === 2) {
-			focusCamera({
-				x: (point.x - camera.tx) / camera.scale,
-				y: (point.y - camera.ty) / camera.scale,
-			});
-			return;
-		}
-		// GemRB-like (GameControl.cpp:2274–2340): a click on a party member
-		// selects (shift extends); other world verbs live in the right-button
-		// menu (the HAS_FLOAT_MENU schema), so a plain click on ground/enemy/
-		// object still issues movement, keeping walk orders predictable.
 		const target = pickTarget(point.x, point.y);
-		if (target?.kind === "actor" && selectableParty().includes(target.actor)) {
-			const a = target.actor;
-			if (event.shiftKey) {
-				const next = new Set(sim.selectedParty);
-				next.has(a) ? next.delete(a) : next.add(a);
-				sim.selectedParty = next;
-			} else {
-				sim.selectedParty = new Set([a]);
-			}
-			pushParty();
-			draw();
-			return;
-		}
-		orderWalk(point.x, point.y);
+		if (target && target.kind !== "point") openCtxMenu(point.x, point.y, target);
+		else orderWalk(point.x, point.y);
 	});
 	view.addEventListener("pointercancel", (event) => {
 		if (gesture?.pointerId === event.pointerId && gesture.button === 2) closeCtxMenu();

@@ -3947,3 +3947,15 @@ drink price and returns the rumour resref; identifyItem charges idPrice and
 sets IE_INV_ITEM_IDENTIFIED (Inventory.h:70) once. The merchant window gains a
 drinks list and a per-item "id" button gated by the STO IDENTIFY flag. Unit
 tests (drinks/identify) + e2e (drink gold, identify bit) on ribald3.sto.
+
+## 2026-11-11 — round 128: mouse schema, hover cursors, left-click inspect, subtle hint
+
+User-directed control scheme: left-drag / right-drag pan the map; left-click
+selects a party member or highlights an interactive object / info region and
+reports it (Game Log comment + persistent world hint chip + dashed highlight
+ring); right-click on open ground moves the party, on a target opens the action
+menu (go/steal/fight/inspect/interact). Hover cursors follow the GemRB cursor
+law (GameControl.cpp:1385–1462) as palette SVG cursors: attack/talk/door/
+container/travel/inspect. Travel regions become pickable `travel` targets
+(right-click offers go-there, travel cursor). The footer hint is now small,
+dim, borderless (no panel). e2e updated to the new schema + inspect/cursor test.

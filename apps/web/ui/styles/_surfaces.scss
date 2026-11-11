@@ -61,7 +61,8 @@
    web-native convenience — upstream has item tooltips only
    (Item.h GetToolTip), never world-space actors. Text → DOM per
    the rendering split; anchored above the hovered head. */
-#actor-tip {
+#actor-tip,
+#obj-tip {
 	position: absolute;
 	z-index: 9;
 	pointer-events: none;
@@ -80,7 +81,12 @@
 	gap: 2px;
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
-#actor-tip[hidden] {
+#obj-tip {
+	transform: translate(-50%, -100%);
+	border-color: var(--accent);
+}
+#actor-tip[hidden],
+#obj-tip[hidden] {
 	display: none;
 }
 #actor-tip .tip-head {

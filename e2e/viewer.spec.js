@@ -343,7 +343,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				),
 			).toBe(true);
 			const point = await screenPoint(goal);
-			await page.mouse.click(point.x, point.y);
+			await page.mouse.click(point.x, point.y, { button: "right" });
 			await expect
 				.poll(() =>
 					page.evaluate(
@@ -384,7 +384,18 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				),
 			).toBe(true);
 		};
-		const moveTo = (x, y) => clickWorld(x, y, "left");
+		const moveTo = async (x, y) => {
+			await clickWorld(x, y, "right");
+			// interactive targets (door/travel) open a menu; use its move verb
+			const menu = page.locator("#ctx-menu");
+			if (await menu.isVisible().catch(() => false)) {
+				await menu
+					.getByRole("button", { name: /move here|go there/i })
+					.first()
+					.click()
+					.catch(() => {});
+			}
+		};
 		const walk = async (x, y, member = "pc") => {
 			await moveTo(x, y);
 			await expect
@@ -611,7 +622,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		// Click off-center for a walk order; main.js reports the
 		// world target and tick counter in the status line.
 		const box = await page.locator("#view").boundingBox();
-		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2);
+		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2, {
+			button: "right",
+		});
 		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});
@@ -664,7 +677,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(() => page.evaluate(() => window.__pcBody.idle), { timeout: 15_000 })
 			.toBe(true);
 		const view = await page.locator("#view").boundingBox();
-		await page.mouse.click(view.x + view.width / 2 + 160, view.y + view.height / 2);
+		await page.mouse.click(view.x + view.width / 2 + 160, view.y + view.height / 2, {
+			button: "right",
+		});
 		await expect
 			.poll(() => page.evaluate(() => window.__pcBody.walkingEast), { timeout: 10_000 })
 			.toBe(true);
@@ -693,15 +708,15 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await page.mouse.move(box.x + actor.x, box.y + actor.y);
 		await page.mouse.down({ button: "right" });
+		await page.mouse.up({ button: "right" });
 		const menu = page.locator("#ctx-menu");
 		await expect(menu).toBeVisible({ timeout: 5_000 });
-		await page.mouse.up({ button: "right" });
 		await expect(menu).toContainText(/move here/i);
 		await page.keyboard.press("Escape");
 		await expect(menu).toBeHidden();
 	});
 
-	test("left drag selects party members and right drag pans without an order", async ({ page }) => {
+	test("left drag pans; right click moves on ground and menus on targets", async ({ page }) => {
 		await page.goto("/?game=/game&grbLog=verbose&area=AR0601");
 		await expect(page.locator("#messages")).toContainText(/scripted actor/i);
 		await page.keyboard.press("Space");
@@ -724,23 +739,26 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			camera.scale = 2;
 			camera.tx = width / 2 - pc.x * 2;
 			camera.ty = height / 2 - pc.y * 2;
-			return { tx: camera.tx, ty: camera.ty, ids: [pc.globalId, companion.globalId] };
+			return { tx: camera.tx, ty: camera.ty };
 		});
 		const x = box.x + box.width / 2;
 		const y = box.y + box.height / 2;
+		// left drag pans the map (no selection box, no order)
 		await page.mouse.move(x + 78, y + 18);
 		await page.mouse.down();
 		await page.mouse.move(x - 10, y - 20, { steps: 5 });
-		await expect(page.locator("#selection-box")).toBeVisible();
-		await page.mouse.up();
 		await expect(page.locator("#selection-box")).toBeHidden();
-		expect(
-			await page.evaluate(() => [...window.__grbSim.selectedParty].map((actor) => actor.globalId)),
-		).toEqual(start.ids);
+		await page.mouse.up();
+		const cam1 = await page.evaluate(() => ({
+			tx: window.__grbCamera.tx,
+			ty: window.__grbCamera.ty,
+		}));
+		expect(cam1.tx).toBeCloseTo(start.tx - 88, 0);
+		expect(cam1.ty).toBeCloseTo(start.ty - 38, 0);
 
+		// right drag also pans, closes any menu, issues no order
 		await page.mouse.move(x - 100, y - 90);
 		await page.mouse.down({ button: "right" });
-		await expect(page.locator("#ctx-menu")).toBeVisible();
 		await page.mouse.move(x - 55, y - 62, { steps: 4 });
 		await expect(page.locator("#ctx-menu")).toBeHidden();
 		await page.mouse.up({ button: "right" });
@@ -749,24 +767,64 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				const { tx, ty } = window.__grbCamera;
 				return { tx, ty, walking: window.__grbSim.game.party.some((a) => a.movable.inMove) };
 			}),
-		).toEqual({ tx: start.tx + 45, ty: start.ty + 28, walking: false });
-		await expect(page.locator("#ctx-menu")).toBeHidden();
+		).toEqual({ tx: cam1.tx + 45, ty: cam1.ty + 28, walking: false });
 
+		// right click on open ground moves the party
 		const goal = await page.evaluate(() => {
 			const { scale, tx, ty } = window.__grbCamera;
 			return { x: 2144 * scale + tx, y: 1740 * scale + ty };
 		});
-		await page.mouse.click(box.x + goal.x, box.y + goal.y);
+		await page.mouse.click(box.x + goal.x, box.y + goal.y, { button: "right" });
+		// only the selected party (pc) receives the move order
 		expect(
 			await page.evaluate(() =>
-				window.__grbSim.game.party.map((actor) => actor.movable.destination),
+				[...window.__grbSim.selectedParty].map((actor) => actor.movable.destination),
 			),
-		).toEqual([
-			{ x: 2144, y: 1740 },
-			{ x: 2192, y: 1740 },
-		]);
+		).toEqual([{ x: 2144, y: 1740 }]);
 		await expect(page.locator("#ctx-menu")).toBeHidden();
+
+		// left click on a party member selects it
+		const pcScreen = await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			const { scale, tx, ty } = window.__grbCamera;
+			const r = document.getElementById("view").getBoundingClientRect();
+			return { x: r.x + pc.x * scale + tx, y: r.y + pc.y * scale + ty };
+		});
+		await page.mouse.click(pcScreen.x, pcScreen.y);
+		expect(
+			await page.evaluate(() => [...window.__grbSim.selectedParty].map((a) => a.globalId)),
+		).toEqual([await page.evaluate(() => window.__grbSim.pc.globalId)]);
 	});
+	// Left-click inspects an object (highlight + Game Log + world hint) and the
+	// cursor shape reflects the hovered target (GemRB cursor law).
+	test("left click inspects objects and the cursor reflects the target", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
+			.toBe(true);
+		// center on a non-party creature and left-click it -> obj-tip + log comment
+		const pt = await page.evaluate(() => {
+			const { pc, map } = window.__grbSim;
+			const a = map.actors.find((x) => x !== pc && !x.dead);
+			const cam = window.__grbCamera;
+			const r = document.getElementById("view").getBoundingClientRect();
+			cam.scale = 2;
+			cam.tx = r.width / 2 - a.pos.x * cam.scale;
+			cam.ty = r.height / 2 - a.pos.y * cam.scale;
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+		});
+		await page.mouse.click(pt.x, pt.y);
+		await expect(page.locator("#obj-tip")).toBeVisible();
+		await expect(page.locator("#messages")).toContainText(/HP|hostile|friendly/i);
+		// cursor over the creature is a shape cursor; over ground it is default
+		await page.mouse.move(pt.x, pt.y);
+		expect(await page.evaluate(() => document.getElementById("view").style.cursor)).toContain(
+			"data:image/svg+xml",
+		);
+		await page.mouse.move(pt.x + 220, pt.y + 160);
+		expect(await page.evaluate(() => document.getElementById("view").style.cursor)).toBe("");
+	});
+
 	// bootArea integration: the walk sim must run the real ARE/CRE script
 	// world, not just the synthetic PC. window.__grbSim is the viewer's
 	// e2e handle onto the live sim.
@@ -778,7 +836,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await page.check("#walk");
 		const box = await page.locator("#view").boundingBox();
-		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2);
+		await page.mouse.click(box.x + box.width / 2 + 160, box.y + box.height / 2, {
+			button: "right",
+		});
 		await expect(page.locator("#messages")).toContainText(/walking → .*ticks \d+/i, {
 			timeout: 10_000,
 		});

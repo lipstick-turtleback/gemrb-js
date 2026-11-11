@@ -154,13 +154,16 @@
 				<div class="grb-rz grb-rz-s" data-edge="s"></div>
 				<div class="grb-rz grb-rz-se" data-edge="se"></div>
 			</details>
-			<div id="hint" hidden>left click: move · left drag: select party · right click: actions · right drag: pan · wheel: zoom · g: inventory · c: character · j: journal</div>
+			<div id="hint" hidden>left click: select / inspect · left drag: pan · right click: move / actions · wheel: zoom · g: inventory · c: character · j: journal</div>
 			<!-- Context action menu (main.js openCtxMenu): entries from
 			     sim/interaction.js availableActions; verbs decided in the sim. -->
 			<div id="ctx-menu" hidden></div>
 			<!-- Mini hover info chip (main.js updateActorTip): hp / race /
 			     class / hostility of the hovered actor, DOM over the canvas. -->
 			<div id="actor-tip" hidden></div>
+			<!-- Left-click inspect chip: persistent highlight comment for the
+			     selected object / info region (main.js setFocusTarget). -->
+			<div id="obj-tip" hidden></div>
 			<div id="ui" hidden></div>
 			<div id="empty">
 				<div>

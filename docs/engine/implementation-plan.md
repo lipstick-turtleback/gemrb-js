@@ -8,6 +8,11 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 128 reworks the mouse schema (drag=pan, left-click=select/inspect,
+right-click=move/menu), adds GemRB-law hover cursors + travel targets, and a
+subtle borderless footer hint.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 127 adds store services (tavern drinks, identify) to the merchant
 window and store economy, gated by STO flags.
 [UI overhaul](../web/ui-overhaul.md).

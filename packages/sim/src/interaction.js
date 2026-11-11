@@ -86,6 +86,14 @@ export function hoverTarget({ map, pos, pickActor }) {
 	}
 	const container = containerAt(map.containers, pos);
 	if (container) return { kind: "container", container, pos };
+	// Travel regions (teleports/exits) are interactive targets: right-click
+	// offers "go there", and the host shows the travel cursor over them.
+	const travel = map.travelRegions?.find(
+		(t) =>
+			!(t.flags & TRAVEL_DEACTIVATED) &&
+			(t.polygon ? pointInPolygon(pos, t.polygon) : inBBox(pos, t.bbox)),
+	);
+	if (travel) return { kind: "travel", region: travel, pos };
 	// TileMap.cpp:272–304. Clickable scripted regions exclude door-linked
 	// and deactivated regions. Travel and traps keep their existing paths.
 	const region = map.infoPoints?.find(
