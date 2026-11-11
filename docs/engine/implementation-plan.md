@@ -8,6 +8,12 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 111 lands the web UI overhaul spec (v2): frosted-glass Preact
+overlay, rectangular movable debug panel (open by default in dev/debug
+builds), permanent "Open game folder" session action, phased P0–P8 under
+the rule-6 DOM contract; the game canvas is untouched this pass.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 110 ports the Radiant Mephit's two-second casting pause.
 Movement and script evaluation resume after the effect expires.
 [Casting pause](./specs/effects.md#radiant-mephit-casting-pause).

@@ -3734,3 +3734,15 @@ Keep queued actions running while caster hold gates fresh script
 evaluation (`Scriptable.cpp:180–184/306–307`). Movement keeps its
 destination. The web host shows the idle animation during the hold
 when a route is pending.
+
+## 2026-11-11 — round 111: web UI overhaul spec (v2)
+
+Land [`docs/web/ui-overhaul.md`](../web/ui-overhaul.md) as the law for the
+browser overlay rebuild: frosted-glass Preact chrome (SCSS design tokens,
+esbuild sass plugin), the top debug row retired into a movable,
+open/close rectangular `#devtools` panel open by default in dev/debug
+builds, and "Open game folder…" (`#pick`) kept as a **permanent
+player-facing session action in every state** — the only way to start a
+new game, never a debug control (user law). Rule-6 ids and every e2e hook
+keep their contract via the spec's migration table; implementation is
+phased P0–P8 with the canvas and world raster untouched this pass.
