@@ -1,57 +1,25 @@
-// Reusable floating-window chrome: title-bar OR body pointer drag, eight
-// resize handles, viewport clamping, z-raise on focus, geometry persisted
-// per id. This is our WindowManager's window frame — GemRB's IE windows were
-// dragged by their titlebar and resized only where the original engine
-// allowed; the web layer makes every window freely resizable and body-drag
-// (user request 2026-11-10: "movable via body as well, not only via title
-// bar"), documented deviation, decisions.md 2026-11-07 + today.
+// Reusable floating-window chrome (docs/web/ui-overhaul.md §5, P2):
+// title-bar OR body pointer drag, eight resize handles, viewport clamping,
+// z-raise on focus, geometry persisted per id (schema v2), minimize to the
+// shared shelf, maximize/restore, touch header drag and keyboard geometry.
+// GemRB's IE windows were dragged by their titlebar and resized only where
+// the original engine allowed; the web layer makes every window freely
+// resizable and body-drag (user request 2026-11-10), documented deviation,
+// decisions.md 2026-11-07 + 2026-11-10.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { useEffect, useRef, useState } from "preact/hooks";
-
-const LS_PREFIX = "grb-win-";
-const MIN_W = 160;
-const MIN_H = 96;
-const Z = { top: 10 }; // shared z counter: last-focused window raises
+import { clamp, loadGeom, MIN_H, MIN_W, persist } from "./geometry.js";
+import { shelfAdd, shelfBind, shelfRemove } from "./shelf.js";
 
 const EDGES = ["n", "s", "e", "w", "nw", "ne", "sw", "se"];
+
+const Z = { top: 10 }; // shared z counter: last-focused window raises
 
 /** Shared focus-raise counter; non-Preact panels (Debug Panel) join the same
  * z-order so an untouched debug rectangle never sits above game windows. */
 export function nextZ() {
 	return ++Z.top;
-}
-
-function loadGeom(id, def) {
-	try {
-		const raw = localStorage.getItem(LS_PREFIX + id);
-		if (raw) return { ...def, ...JSON.parse(raw) };
-	} catch {
-		/* corrupted entry → default */
-	}
-	return def;
-}
-
-function persist(id, g) {
-	try {
-		localStorage.setItem(LS_PREFIX + id, JSON.stringify(g));
-	} catch {
-		/* private mode: session-only geometry is fine */
-	}
-}
-
-function clamp(g) {
-	const W = window.innerWidth;
-	const H = window.innerHeight;
-	g.w = Math.max(MIN_W, Math.min(g.w, W));
-	g.h = Math.max(MIN_H, Math.min(g.h, H));
-	// Full-fit law (user request 2026-11-10): a panel must always be wholly
-	// inside the viewport — when the browser is resized smaller, right/bottom
-	// anchored panels slide toward the center instead of hanging outside.
-	// (Replaces the old "grabbable sliver" law that allowed W-48/H-32.)
-	g.x = Math.max(0, Math.min(g.x, W - g.w));
-	g.y = Math.max(0, Math.min(g.y, H - g.h));
-	return g;
 }
 
 /**
@@ -77,9 +45,28 @@ export function WindowPanel({
 	headerExtra = null,
 }) {
 	const [geom, setGeom] = useState(() => clamp(loadGeom(id, defaultGeom)));
+	const [min, setMin] = useState(() => Boolean(loadGeom(id, defaultGeom).min));
+	const [max, setMax] = useState(false);
 	const [z, setZ] = useState(() => ++Z.top);
 	const geomRef = useRef(geom);
 	geomRef.current = geom;
+	const minRef = useRef(min);
+	minRef.current = min;
+	const preMax = useRef(null);
+
+	const commit = (g) => persist(id, { ...g, v: 2, min: minRef.current });
+
+	// Shelf registration follows (open, min): a minimized window lives as a
+	// chip; closing or restoring it removes the chip. Unmount cleans up.
+	useEffect(() => {
+		if (open && min) {
+			shelfAdd(id, title);
+			shelfBind(id, () => setMin(false));
+		} else {
+			shelfRemove(id);
+		}
+		return () => shelfRemove(id);
+	}, [open, min, id, title]);
 
 	// Browser resizes re-clamp every open window (user request: panels must
 	// never strand outside the viewport — the engine has no such law; this
@@ -88,7 +75,7 @@ export function WindowPanel({
 		const onResize = () => {
 			setGeom((g) => {
 				const c = clamp({ ...g });
-				if (c.x !== g.x || c.y !== g.y || c.w !== g.w || c.h !== g.h) persist(id, c);
+				if (c.x !== g.x || c.y !== g.y || c.w !== g.w || c.h !== g.h) commit(c);
 				return c.x === g.x && c.y === g.y && c.w === g.w && c.h === g.h ? g : c;
 			});
 		};
@@ -103,7 +90,7 @@ export function WindowPanel({
 		if (!hintSeq) return;
 		setGeom((g) => {
 			const c = clamp({ ...g, x: hint.x, y: hint.y });
-			persist(id, c);
+			commit(c);
 			return c;
 		});
 	}, [hintSeq]);
@@ -117,14 +104,74 @@ export function WindowPanel({
 				x: (window.innerWidth - g.w) / 2,
 				y: Math.max(0, (window.innerHeight - g.h) / 3),
 			});
-			persist(id, c);
+			commit(c);
 			return c;
 		});
 	}, [centerSeq]);
 
+	function toggleMin() {
+		setMin((m) => {
+			const next = !m;
+			minRef.current = next;
+			commit(geomRef.current);
+			return next;
+		});
+	}
+
+	function toggleMax() {
+		setMax((m) => {
+			if (!m) {
+				preMax.current = { ...geomRef.current };
+				const g = clamp({ x: 8, y: 8, w: window.innerWidth - 16, h: window.innerHeight - 16 });
+				setGeom(g);
+				commit(preMax.current); // reload restores the pre-max geometry
+				return true;
+			}
+			const g = clamp(preMax.current ?? geomRef.current);
+			setGeom(g);
+			commit(g);
+			return false;
+		});
+	}
+
+	// Keyboard geometry (spec §5.3): arrows move (shift = 1px), Alt+arrows
+	// resize, Enter toggles maximize. Stops propagation so world hotkeys
+	// never fire from a focused window header.
+	function onKey(e) {
+		const step = e.shiftKey ? 1 : 8;
+		const g = { ...geomRef.current };
+		let handled = true;
+		if (e.key === "Enter") {
+			toggleMax();
+		} else if (e.altKey) {
+			if (e.key === "ArrowRight") g.w += step;
+			else if (e.key === "ArrowLeft") g.w -= step;
+			else if (e.key === "ArrowDown") g.h += step;
+			else if (e.key === "ArrowUp") g.h -= step;
+			else handled = false;
+		} else {
+			if (e.key === "ArrowRight") g.x += step;
+			else if (e.key === "ArrowLeft") g.x -= step;
+			else if (e.key === "ArrowDown") g.y += step;
+			else if (e.key === "ArrowUp") g.y -= step;
+			else handled = false;
+		}
+		if (!handled) return;
+		e.preventDefault();
+		e.stopPropagation();
+		if (e.key !== "Enter") {
+			const c = clamp(g);
+			setGeom(c);
+			commit(c);
+		}
+	}
+
 	function begin(kind, edges, opts = {}) {
 		return (e) => {
-			if (e.button !== 0 || e.pointerType === "touch") return;
+			// P2: touch drags the header (body drag stays mouse-only to protect
+			// scrolling); mouse keeps both.
+			if (e.button !== 0 && e.pointerType !== "touch") return;
+			if (e.pointerType === "touch" && (kind !== "move" || opts.body)) return;
 			// Body drag: never steal presses on interactive controls (slot
 			// tiles, dialog options, scrollbars' buttons …), and only arm the
 			// move after a 4px threshold so plain body clicks stay clicks.
@@ -179,18 +226,20 @@ export function WindowPanel({
 			const onUp = () => {
 				window.removeEventListener("pointermove", onMove);
 				window.removeEventListener("pointerup", onUp);
-				persist(id, geomRef.current);
+				commit(geomRef.current);
 			};
 			window.addEventListener("pointermove", onMove);
 			window.addEventListener("pointerup", onUp);
 		};
 	}
 
-	if (!open) return null;
+	if (!open || min) return null;
 	return (
 		<div
 			id={id}
 			class={`grb-win${cls ? ` ${cls}` : ""}`}
+			role="dialog"
+			aria-label={title}
 			style={{
 				left: `${geom.x}px`,
 				top: `${geom.y}px`,
@@ -200,12 +249,38 @@ export function WindowPanel({
 			}}
 			onPointerDown={() => setZ(++Z.top)}
 		>
-			<div class="grb-title" onPointerDown={begin("move")}>
+			<div
+				class="grb-title"
+				tabIndex={0}
+				aria-label={`${title} — drag or use arrow keys to move, Alt+arrows to resize, Enter to maximize`}
+				onPointerDown={begin("move")}
+				onKeyDown={onKey}
+			>
 				<span class="grb-title-text">{title}</span>
 				{headerExtra ? <span class="grb-head-extra">{headerExtra}</span> : null}
 				{sideLabel ? (
 					<span class={`grb-side grb-side-${sideLabel.toLowerCase()}`}>{sideLabel}</span>
 				) : null}
+				<button
+					type="button"
+					class="grb-winbtn grb-winbtn-min"
+					title="minimize"
+					aria-label="minimize"
+					onPointerDown={(e) => e.stopPropagation()}
+					onClick={toggleMin}
+				>
+					—
+				</button>
+				<button
+					type="button"
+					class="grb-winbtn grb-winbtn-max"
+					title={max ? "restore" : "maximize"}
+					aria-label={max ? "restore" : "maximize"}
+					onPointerDown={(e) => e.stopPropagation()}
+					onClick={toggleMax}
+				>
+					{max ? "❐" : "□"}
+				</button>
 				{onClose ? (
 					<button
 						type="button"

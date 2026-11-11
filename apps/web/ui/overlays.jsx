@@ -13,6 +13,7 @@ import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
+import { shelf, shelfRestore } from "./shelf.js";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
 import {
 	char,
@@ -398,10 +399,33 @@ function NavRail() {
 	);
 }
 
+/** Minimized-window shelf (P2, spec §5.1): bottom-right chips, one per
+ * minimized window; clicking restores its persisted geometry. */
+function Shelf() {
+	const items = useStore(shelf);
+	if (!items.length) return null;
+	return (
+		<div id="shelf" role="toolbar" aria-label="minimized windows">
+			{items.map((s) => (
+				<button
+					key={s.id}
+					type="button"
+					class="grb-shelf-chip"
+					title={`restore ${s.title}`}
+					onClick={() => shelfRestore(s.id)}
+				>
+					{s.title}
+				</button>
+			))}
+		</div>
+	);
+}
+
 export function App() {
 	return (
 		<>
 			<NavRail />
+			<Shelf />
 			<WorldPopups />
 			<MessageWindow />
 			<JournalWindow />

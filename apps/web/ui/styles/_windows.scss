@@ -74,6 +74,50 @@
 #ui .grb-close:hover {
 	color: var(--accent);
 }
+/* P2 window controls: minimize / maximize-restore beside close. */
+#ui .grb-winbtn {
+	border: none;
+	background: none;
+	color: var(--dim);
+	cursor: pointer;
+	padding: 0 4px;
+	font: inherit;
+}
+#ui .grb-winbtn:hover {
+	color: var(--accent);
+}
+#ui .grb-title:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
+}
+/* Minimized-window shelf (P2): bottom-right glass chips, always reachable. */
+#shelf {
+	position: absolute;
+	right: 8px;
+	bottom: 8px;
+	z-index: 40;
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	max-width: 60%;
+	pointer-events: auto;
+}
+.grb-shelf-chip {
+	background: var(--glass-thin, rgba(16, 14, 11, 0.38));
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 999px;
+	padding: 3px 10px;
+	font-size: 12px;
+	color: var(--text);
+	cursor: pointer;
+}
+.grb-shelf-chip:hover {
+	border-color: var(--accent);
+	color: var(--accent);
+}
 .grb-rz {
 	position: absolute;
 	z-index: 1;

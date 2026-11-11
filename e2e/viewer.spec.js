@@ -1044,6 +1044,49 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(grown.height).toBeGreaterThan(before.height + 60);
 	});
 
+	// P2 window manager v2 (spec §5): minimize → shelf chip → restore,
+	// maximize/restore, keyboard geometry, and layout persistence.
+	test("window manager v2: shelf minimize, maximize, keyboard move, persistence", async ({
+		page,
+	}) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+			timeout: 60_000,
+		});
+		const win = page.locator("#messages");
+		const before = await win.boundingBox();
+		// minimize → the window unmounts, a shelf chip appears
+		await page.locator("#messages .grb-winbtn-min").click();
+		await expect(win).toHaveCount(0);
+		const chip = page.locator("#shelf .grb-shelf-chip");
+		await expect(chip).toContainText("Game Log");
+		await chip.click();
+		await expect(win).toBeVisible();
+		const back = await win.boundingBox();
+		expect(back.x).toBeCloseTo(before.x, -1);
+		// maximize fills the viewport minus insets; restore returns the geometry
+		await page.locator("#messages .grb-winbtn-max").click();
+		const maxed = await win.boundingBox();
+		expect(maxed.width).toBeGreaterThan(before.width + 200);
+		expect(maxed.height).toBeGreaterThan(before.height + 200);
+		await page.locator("#messages .grb-winbtn-max").click();
+		const restored = await win.boundingBox();
+		expect(restored.width).toBeCloseTo(before.width, -1);
+		// keyboard: focused header, ArrowRight moves 8px
+		await page.locator("#messages .grb-title").focus();
+		const k0 = await win.boundingBox();
+		await page.keyboard.press("ArrowRight");
+		const k1 = await win.boundingBox();
+		expect(k1.x).toBeCloseTo(k0.x + 8, 0);
+		// persistence: reload restores the moved geometry
+		await page.reload();
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+			timeout: 60_000,
+		});
+		const after = await page.locator("#messages").boundingBox();
+		expect(after.x).toBeCloseTo(k1.x, 0);
+	});
+
 	test("Game Log stays pinned to the newest line after the scrollback cap", async ({ page }) => {
 		// The auto-scroll effect used to key on `filtered.length`. pushMessage
 		// caps the log at 120 entries (store.js), so once the cap is reached

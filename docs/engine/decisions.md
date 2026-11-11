@@ -3762,3 +3762,15 @@ Master sound rides one GainNode at **50% default** (user law) with a visible
 top mute button and a popover slider (`grb-volume`/`grb-muted`). e2e
 choreography updated for the dev-open panel and popover-held saves; all
 rule-6 ids and hooks unchanged.
+
+## 2026-11-11 — round 113: UI overhaul P2 — window manager v2
+
+WindowPanel gains minimize-to-shelf (shared bottom-right chip registry,
+`ui/shelf.js`), maximize/restore (pre-max geometry persisted so reload
+restores it), touch header drag (body drag stays mouse-only), keyboard
+geometry (arrows move, shift = 1px, Alt+arrows resize, Enter maximizes;
+focused headers stop propagation so world hotkeys never fire), schema-v2
+persistence (`{v:2,x,y,w,h,min}`) and `role="dialog"` + labelled headers.
+Geometry helpers live in `ui/geometry.js`, shared with the Debug Panel.
+Snapping stays optional/off (P8). e2e adds a shelf/maximize/keyboard/
+persistence test; the drag/resize contract is unchanged.

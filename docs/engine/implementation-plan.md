@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 113 lands UI overhaul P2: window manager v2 — minimize-to-shelf,
+maximize/restore, touch header drag, keyboard geometry, schema-v2 layout
+persistence. [UI overhaul](../web/ui-overhaul.md).
+
 Round 112 lands UI overhaul P0+P1: SCSS token extraction with the shared
 esbuild/sass build, the retired top row (status chip, permanent Open-game
 folder, Session popover, nav rail) and the movable rectangular Debug Panel
