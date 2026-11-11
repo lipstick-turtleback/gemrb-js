@@ -967,3 +967,14 @@ test("the AR0602 scripted boot emits no missing-handler warnings for the ported 
 		assert.deepEqual(msgs, ["Nonexistent random item (bad table entry) detected: RNDMAG03"]);
 	}
 });
+
+test("StartStore forwards resref0 + sender id to the host seam (Actions.cpp:5428)", () => {
+	const registry = buildScriptRegistry({ actionIdsText: "", triggerIdsText: "" });
+	const fn = registry.actionsByName.get("startstore");
+	assert.ok(fn, "StartStore registered");
+	const seen = [];
+	const world = { onStartStore: (resref, id) => seen.push([resref, id]) };
+	const out = fn({ action: { str0: "ribald3" }, owner: { globalId: 7 }, world });
+	assert.equal(out, "done");
+	assert.deepEqual(seen, [["ribald3", 7]]);
+});

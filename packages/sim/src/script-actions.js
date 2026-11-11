@@ -366,6 +366,14 @@ export function registerCoreActions(registry) {
 		writeScriptVariable(action, owner, world, action.int0);
 		return "done";
 	});
+	// Actions.cpp:5428–5437 StartStore(O:*,I:*,S:resref): set the current store
+	// (resref0 + sender globalID) and raise EF_OPENSTORE; the host seam opens the
+	// merchant UI. Upstream bails if a store is already open — the host owns that
+	// guard (openStore replaces the session), so we always forward.
+	registerAction(registry, "StartStore", ({ action, owner, world }) => {
+		world.onStartStore?.(action.str0 ?? "", owner?.globalId);
+		return "done";
+	});
 	// GameScript.cpp BanterBlock(I:FLAG) / BanterBlockTime(I:TIME) —
 	// Actions.cpp:7701–7709: raw ints onto the game, no translation.
 	registerAction(registry, "BanterBlockFlag", ({ action, world }) => {

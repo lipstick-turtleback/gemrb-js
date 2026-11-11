@@ -1534,6 +1534,20 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#messages")).toContainText(/cure/i);
 	});
 
+	// StartStore script action (Actions.cpp:5428) opens the merchant from an NPC.
+	test("StartStore action opens the merchant window", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc, game } = window.__grbSim;
+			pc.queueActions([{ name: "startstore", str0: "ribald3", objects: [] }], game);
+		});
+		await expect(page.locator("#store")).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator("#store .grb-store-row").first()).toBeVisible({ timeout: 15_000 });
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

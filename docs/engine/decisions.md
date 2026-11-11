@@ -3980,3 +3980,13 @@ the host applies it via castSpellNow on the PC. The merchant window gains a
 cures list ("receive"). With buy/sell/drinks/identify/cures the STO service
 types (store/tavern/temple) are all covered. Unit (buyCure) + e2e (inject a
 cure into ribald3, receive, gold drop + log).
+
+## 2026-11-11 — round 131: StartStore script action opens the merchant
+
+Port GameScript::StartStore (Actions.cpp:5428–5437): the action forwards
+resref0 + the sender's globalID to a host seam (world.onStartStore), which
+opens the merchant UI for that store — so NPC scripts can open shops, closing
+the store loop (codec → economy → services → UI → script trigger). Upstream's
+"already open" bail is owned by the host (openStore replaces the session).
+Unit (registry handler forwards resref+id) + e2e (queue StartStore on the PC,
+merchant opens with ribald3 stock).

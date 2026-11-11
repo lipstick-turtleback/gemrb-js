@@ -1695,6 +1695,10 @@ async function startSim(resume = null) {
 	// Casts belong in the message window (GemRB prints "X casts Y"). Resolve
 	// the SPL identified name once per resref and cache it.
 	const spellNames = new Map();
+	// StartStore (Actions.cpp:5428) from an NPC script opens the merchant UI.
+	g.onStartStore = (resref) => {
+		if (resref) void openStore(resref);
+	};
 	g.onCastSpell = async ({ caster, resRef }) => {
 		const who = caster?.name ?? actorNames.get(caster) ?? caster?.scriptName ?? "Someone";
 		let label = spellNames.get(resRef);
