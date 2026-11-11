@@ -4,9 +4,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	buyDrink,
 	buyFromStore,
 	buyPrice,
 	createSession,
+	IE_INV_ITEM_IDENTIFIED,
+	identifyItem,
 	makeInventory,
 	makeStack,
 	sellPrice,
@@ -62,6 +65,36 @@ test("buyFromStore transfers gold and stock, rejects poor/out-of-stock", () => {
 	const r2 = buyFromStore(g, s, 1, { price: 10 });
 	assert.equal(r2.ok, true);
 	assert.equal(s.sale[1].stock, 0); // infinite unchanged
+});
+
+test("buyDrink charges the price and returns the rumour", () => {
+	const s = createSession({
+		...STO,
+		drinks: [{ rumour: "RUM1", nameStrRef: 9, price: 7, strength: 1 }],
+	});
+	const g = game(20);
+	const r = buyDrink(g, s, 0);
+	assert.equal(r.ok, true);
+	assert.equal(r.price, 7);
+	assert.equal(r.rumour, "RUM1");
+	assert.equal(g.pc.inv.gold, 13);
+	assert.equal(buyDrink(g, s, 5).ok, false);
+	const poor = game(1);
+	assert.equal(buyDrink(poor, s, 0).ok, false);
+});
+
+test("identifyItem charges idPrice and sets the identified bit once", () => {
+	const s = createSession({ ...STO, idPrice: 100 });
+	const g = game(300);
+	g.pc.inv.items.push(makeStack({ resref: "SW1H01", count: 1, flags: 0 }));
+	const r = identifyItem(g, s, 0);
+	assert.equal(r.ok, true);
+	assert.equal(r.price, 100);
+	assert.equal(g.pc.inv.gold, 200);
+	assert.ok(g.pc.inv.items[0].flags & IE_INV_ITEM_IDENTIFIED);
+	// second identify refused
+	assert.equal(identifyItem(g, s, 0).ok, false);
+	assert.equal(g.pc.inv.gold, 200);
 });
 
 test("sellToStore pays and records depreciation", () => {

@@ -3939,3 +3939,11 @@ Host gains a two-pane merchant window (for sale / your items) with live
 prices, stock, gold readout and buy/sell dispatch, opened from the Developer
 panel against the demo's ribald3.sto. Charisma/reputation bartering is a
 documented deviation (not yet ported). e2e pins buy+sell gold movement.
+
+## 2026-11-11 — round 127: store services — tavern drinks + identify
+
+Extend the store economy with the tavern/temple services: buyDrink charges the
+drink price and returns the rumour resref; identifyItem charges idPrice and
+sets IE_INV_ITEM_IDENTIFIED (Inventory.h:70) once. The merchant window gains a
+drinks list and a per-item "id" button gated by the STO IDENTIFY flag. Unit
+tests (drinks/identify) + e2e (drink gold, identify bit) on ribald3.sto.

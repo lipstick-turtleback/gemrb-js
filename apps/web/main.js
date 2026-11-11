@@ -33,6 +33,7 @@ import {
 	parseTlk,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
+	STORE_FLAGS,
 	stanceAnimRef,
 	TILE_SIZE,
 	TYPE_BY_EXT,
@@ -49,6 +50,7 @@ import {
 	bootArea,
 	buildScriptRegistry,
 	buildSlotMatrix,
+	buyDrink,
 	buyFromStore,
 	buyPrice,
 	CS_PARTY_AI,
@@ -72,6 +74,7 @@ import {
 	IF_NOINT,
 	IF_REALLYDIED,
 	INTERACT_RANGE_PX,
+	identifyItem,
 	inInteractRange,
 	isHostileTo,
 	isImmobile,
@@ -556,6 +559,7 @@ async function refreshMerchant() {
 			name: meta.name,
 			url: await icons.iconUrl(meta.icon),
 			count: stackCount(entry),
+			identified: Boolean(entry.flags & 1),
 			price:
 				sellPrice(storeSession, entry.resref, meta.price, {
 					maxStack: meta.stackAmount,
@@ -563,11 +567,19 @@ async function refreshMerchant() {
 				}) * stackCount(entry),
 		});
 	}
+	const drinks = [];
+	for (let i = 0; i < storeSession.sto.drinks.length; i++) {
+		const d = storeSession.sto.drinks[i];
+		drinks.push({ index: i, name: (await tlkStr(d.nameStrRef)) || d.rumour, price: d.price });
+	}
 	merchant.set({
 		...merchant.get(),
 		gold: sim.pc.inv.gold,
 		sale,
 		sell,
+		drinks,
+		idPrice: storeSession.sto.idPrice,
+		canIdentify: Boolean(storeSession.sto.flags & STORE_FLAGS.IDENTIFY),
 	});
 }
 async function openStore(resref) {
@@ -614,6 +626,26 @@ bindMerchantHandlers({
 			void pushTrade();
 			pushChar();
 		});
+	},
+	drink: (i) => {
+		if (!storeSession || !sim) return;
+		const r = buyDrink({ pc: sim.pc }, storeSession, i);
+		if (r.ok) {
+			gameLog("trade", `Bought a drink for ${r.price} gp.`);
+			if (r.rumour) gameLog("story", `Rumour: ${r.rumour}.`);
+		} else gameLog("status", `Cannot buy drink: ${r.reason}.`);
+		void refreshMerchant();
+		pushChar();
+	},
+	identify: (i) => {
+		if (!storeSession || !sim) return;
+		const entry = sim.pc.inv.items[i];
+		const r = identifyItem({ pc: sim.pc }, storeSession, i);
+		if (r.ok) gameLog("trade", `Identified ${entry?.resref} for ${r.price} gp.`);
+		else gameLog("status", `Cannot identify: ${r.reason}.`);
+		void refreshMerchant();
+		void pushTrade();
+		pushChar();
 	},
 	close: () => {
 		storeSession = null;

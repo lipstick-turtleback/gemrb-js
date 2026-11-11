@@ -76,6 +76,38 @@ export function buyFromStore(game, session, index, itemMeta) {
 	return { ok: true, price };
 }
 
+/** IE_INV_ITEM_IDENTIFIED (Inventory.h:70) — bit 0 of the stack flags. */
+export const IE_INV_ITEM_IDENTIFIED = 1;
+
+/**
+ * Player buys a drink (tavern): charges the drink price, returns the rumour
+ * resref for the host to show. Returns {ok, reason?, price?, rumour?}.
+ */
+export function buyDrink(game, session, index) {
+	const drink = session.sto.drinks[index];
+	if (!drink) return { ok: false, reason: "no such drink" };
+	const pc = game.pc;
+	if ((pc.inv?.gold ?? 0) < drink.price) return { ok: false, reason: "not enough gold" };
+	pc.inv.gold -= drink.price;
+	return { ok: true, price: drink.price, rumour: drink.rumour, nameStrRef: drink.nameStrRef };
+}
+
+/**
+ * Temple/store identify service: charges idPrice and sets the identified bit
+ * on backpack[invIndex]. Returns {ok, reason?, price?}.
+ */
+export function identifyItem(game, session, invIndex) {
+	const pc = game.pc;
+	const entry = pc.inv?.items?.[invIndex];
+	if (!entry) return { ok: false, reason: "no such item" };
+	if (entry.flags & IE_INV_ITEM_IDENTIFIED) return { ok: false, reason: "already identified" };
+	const cost = session.sto.idPrice;
+	if ((pc.inv?.gold ?? 0) < cost) return { ok: false, reason: "not enough gold" };
+	pc.inv.gold -= cost;
+	entry.flags |= IE_INV_ITEM_IDENTIFIED;
+	return { ok: true, price: cost };
+}
+
 /**
  * Player sells backpack[invIndex]: removes the stack, pays the store price,
  * and records the sale for depreciation. Returns {ok, reason?, price?}.

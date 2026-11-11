@@ -351,9 +351,12 @@ export {
 	StatTable,
 } from "./stats.js";
 export {
+	buyDrink,
 	buyFromStore,
 	buyPrice,
 	createSession,
+	IE_INV_ITEM_IDENTIFIED,
+	identifyItem,
 	sellPrice,
 	sellToStore,
 } from "./store.js";

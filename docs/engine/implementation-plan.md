@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 127 adds store services (tavern drinks, identify) to the merchant
+window and store economy, gated by STO flags.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 126 adds the merchant window + store economy (buy/sell/identify
 prices per GUISTORE.py) on the STO codec, opened vs the demo ribald3.sto.
 [UI overhaul](../web/ui-overhaul.md).

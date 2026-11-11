@@ -1385,10 +1385,42 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.poll(() => page.evaluate(() => window.__grbSim.pc.inv.gold))
 			.toBeLessThan(goldBefore);
 		const goldAfterBuy = await page.evaluate(() => window.__grbSim.pc.inv.gold);
-		await page.locator("#store .grb-store-pane").nth(1).locator("button").first().click();
+		await page
+			.locator("#store .grb-store-pane")
+			.nth(1)
+			.locator("button", { hasText: "sell" })
+			.first()
+			.click();
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.pc.inv.gold))
 			.toBeGreaterThan(goldAfterBuy);
+	});
+
+	// Store services: tavern drinks and the identify service (STO flags).
+	test("store sells drinks and identifies items", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.pc.inv.gold = 100000;
+			window.__grbSim.pc.inv.items[0].flags = 0; // make first item unidentified
+		});
+		await page.locator("#open-store").click();
+		await expect(page.locator("#store .grb-store-drinks")).toBeVisible({ timeout: 15_000 });
+		const g0 = await page.evaluate(() => window.__grbSim.pc.inv.gold);
+		await page.locator("#store .grb-store-drinks button").first().click();
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.inv.gold)).toBeLessThan(g0);
+		// the drink purchase refreshed the sell list; identify the first item
+		const g1 = await page.evaluate(() => window.__grbSim.pc.inv.gold);
+		await page
+			.locator("#store .grb-store-pane")
+			.nth(1)
+			.locator("button", { hasText: "id" })
+			.first()
+			.click();
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.inv.gold)).toBeLessThan(g1);
+		expect(await page.evaluate(() => window.__grbSim.pc.inv.items[0].flags & 1)).toBe(1);
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.

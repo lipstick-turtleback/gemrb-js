@@ -212,6 +212,15 @@ export function MerchantWindow() {
 									{it.count > 1 ? ` ×${it.count}` : ""}
 								</span>
 								<span class="grb-store-price">{it.price} gp</span>
+								{st.canIdentify && !it.identified ? (
+									<button
+										type="button"
+										title={`identify for ${st.idPrice} gp`}
+										onClick={() => actions?.identify(it.invIndex)}
+									>
+										id
+									</button>
+								) : null}
 								<button type="button" onClick={() => actions?.sell(it.invIndex)}>
 									sell
 								</button>
@@ -221,6 +230,20 @@ export function MerchantWindow() {
 					</div>
 				</div>
 			</div>
+			{st.drinks?.length ? (
+				<div class="grb-store-drinks">
+					<h3>drinks</h3>
+					{st.drinks.map((d) => (
+						<div key={d.index} class="grb-store-row">
+							<span class="grb-store-name">{d.name}</span>
+							<span class="grb-store-price">{d.price} gp</span>
+							<button type="button" onClick={() => actions?.drink(d.index)}>
+								buy
+							</button>
+						</div>
+					))}
+				</div>
+			) : null}
 		</WindowPanel>
 	);
 }
