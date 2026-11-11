@@ -1719,6 +1719,33 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.hp)).toBeGreaterThan(1);
 	});
 
+	// Live projectiles render and travel to impact (sim map.projectiles).
+	test("a spawned projectile travels and impacts", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.check("#walk");
+		const id = await page.evaluate(() => {
+			const { pc, map } = window.__grbSim;
+			const near = map.actors
+				.filter((a) => a !== pc && !a.dead)
+				.sort(
+					(a, b) =>
+						Math.hypot(a.x - pc.x, a.y - pc.y) - Math.hypot(b.x - pc.x, b.y - pc.y),
+				)[0];
+			return near.globalId;
+		});
+		await page.evaluate((id) => window.__grbMap.shoot(id), id);
+		await expect
+			.poll(() => page.evaluate(() => window.__grbMap.projectiles()))
+			.toBeGreaterThan(0);
+		// it flies and is drained on impact (Map::UpdateProjectiles)
+		await expect
+			.poll(() => page.evaluate(() => window.__grbMap.projectiles()), { timeout: 15_000 })
+			.toBe(0);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

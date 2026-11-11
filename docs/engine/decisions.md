@@ -4068,3 +4068,12 @@ consumes a charge (removes at 0), logs, and refreshes the inventory projection.
 Fixed the popover being click-through (#ui is pointer-events:none) and buried
 under the window focus z-counter (now pointer-events:auto, z-index 10000).
 e2e: drink a healing potion → HP rises + charge consumed.
+
+## 2026-11-12 — round 139: live projectile rendering on the canvas
+
+The host now draws each intact sim projectile (map.projectiles) as an oriented
+bolt + trail, positions straight from the model (rule 5). Stated deviation:
+GemRB renders PRO/BAM projectile art; this is the interim vector bolt until
+that art lands. A __grbMap.shoot/projectiles hook spawns/inspects projectiles
+for tests; e2e asserts a spawned projectile travels and is drained on impact
+(Map::UpdateProjectiles).

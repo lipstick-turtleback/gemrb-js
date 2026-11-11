@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 139 renders live sim projectiles on the canvas (oriented bolt + trail)
+with a spawn hook; e2e verifies travel + impact drain.
+[Rendering order](./specs/rendering-order.md).
+
 Round 138 adds using consumables (potions/scrolls) from the item detail:
 ITM usage effects parsed + applied, charge consumed.
 [Inventory spec](./specs/inventory.md).

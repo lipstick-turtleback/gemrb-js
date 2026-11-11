@@ -92,6 +92,7 @@ import {
 	openCampaignSave,
 	openContainer,
 	openDialog,
+	Projectile,
 	packCampaignSave,
 	pickpocket,
 	prepareThievingTables,
@@ -1200,6 +1201,7 @@ function draw() {
 		layer("entities", () => entities && el("ents").checked && drawEntities(ctx));
 		layer("focus", () => drawFocus(ctx));
 		layer("castfx", () => drawCastFx(ctx));
+		layer("projectiles", () => drawProjectiles(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
 }
@@ -1933,6 +1935,15 @@ async function startSim(resume = null) {
 		refreshStore: () => refreshMerchant(),
 		setWorldMap: (map) => worldmap.set({ ...worldmap.get(), map, open: true, selected: null }),
 		castCount: () => castCount,
+		projectiles: () => sim?.map?.projectiles?.length ?? 0,
+		shoot: (targetId) => {
+			if (!sim?.pc || !sim.map) return;
+			const target = sim.map.actors.find((a) => a.globalId === targetId) ?? sim.map.actors[0];
+			sim.map.addProjectile(
+				new Projectile({ def: { speed: 20, extFlags: 0 }, caster: sim.pc, map: sim.map, target }),
+			);
+			draw();
+		},
 		actors: () => sim?.map?.actors ?? [],
 		pc: () => sim?.pc,
 	};
@@ -3004,6 +3015,38 @@ function drawCastFx(ctx) {
 		ctx.fillStyle = f.hostile ? "#ff5a4e" : "#78ffaf";
 		ctx.beginPath();
 		ctx.arc(f.x, f.y, r * 0.7, 0, Math.PI * 2);
+		ctx.fill();
+		ctx.restore();
+	}
+}
+
+// ── Live projectile rendering (canvas) ───────────────────────────────────────
+// GemRB draws projectiles from PRO/BAM (Projectile.cpp); until that art lands
+// we render each intact sim projectile as an oriented bolt + trail (host
+// presentation only, rule 5). Positions come straight from map.projectiles.
+function drawProjectiles(ctx) {
+	const list = sim?.map?.projectiles;
+	if (!list?.length) return;
+	const k = 1 / camera.scale;
+	for (const p of list) {
+		if (!p.intact) continue;
+		const dx = p.pos.x - p.origin.x;
+		const dy = p.pos.y - p.origin.y;
+		const len = Math.hypot(dx, dy) || 1;
+		const ux = dx / len;
+		const uy = dy / len;
+		ctx.save();
+		// trail
+		ctx.strokeStyle = "rgba(120,200,255,.5)";
+		ctx.lineWidth = 1.5 * k;
+		ctx.beginPath();
+		ctx.moveTo(p.pos.x - ux * 14 * k, p.pos.y - uy * 14 * k);
+		ctx.lineTo(p.pos.x, p.pos.y);
+		ctx.stroke();
+		// bolt head
+		ctx.fillStyle = "#9fd8ff";
+		ctx.beginPath();
+		ctx.arc(p.pos.x, p.pos.y, 2.5 * k, 0, Math.PI * 2);
 		ctx.fill();
 		ctx.restore();
 	}
