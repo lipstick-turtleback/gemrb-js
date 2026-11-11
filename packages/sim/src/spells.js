@@ -1449,6 +1449,8 @@ export function castSpellEnd(caster, cast, world) {
 		spellID,
 		cast.target ? describeActor(cast.target) : "no target",
 	);
+	// Host seam: the message window shows casts (GemRB prints "X casts Y").
+	world.onCastSpell?.({ caster, resRef: cast.resRef, target: cast.target });
 	// Scriptable.cpp:1029–1042: SpellType 1 → trigger_spellcast, 2 →
 	// trigger_spellcastpriest, default (innate, SPIN spells included) →
 	// trigger_spellcastinnate.

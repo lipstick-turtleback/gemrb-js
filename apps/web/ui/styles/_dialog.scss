@@ -40,3 +40,50 @@
 	opacity: 0.6;
 	cursor: wait;
 }
+
+/* P9 dialog redesign: two-sided transcript + numbered replies. */
+.grb-dlg-history {
+	border: var(--hair);
+	border-radius: 6px;
+	padding: 2px 6px;
+	font-size: 12px;
+}
+.grb-dlg-history summary {
+	cursor: pointer;
+	user-select: none;
+	color: var(--dim);
+	font-size: 11px;
+}
+.grb-dlg-history-body {
+	max-height: 110px;
+	overflow-y: auto;
+	margin-top: 4px;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+.grb-dlg-history-body p {
+	margin: 0;
+}
+.grb-dlg-npc b {
+	color: var(--info, #7fb3ff);
+}
+.grb-dlg-party b {
+	color: var(--accent);
+}
+#dlg-text {
+	font-size: 13px;
+	line-height: 1.45;
+	padding: 2px 0;
+}
+#dlg-opts button {
+	display: flex;
+	gap: 8px;
+	align-items: baseline;
+	text-align: left;
+}
+.grb-dlg-num {
+	color: var(--accent);
+	font-variant-numeric: tabular-nums;
+	flex: none;
+}

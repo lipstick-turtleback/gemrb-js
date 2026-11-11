@@ -3812,3 +3812,17 @@ waits on decode), an expandable conversation history of previous turns
 (view-only, reset on end), and a submit guard: replies disable until the
 engine returns the next state (seq bump), so double-clicks never
 double-choose. e2e covers portrait + history on the real opening.
+
+## 2026-11-11 — round 117: UI overhaul P6+P9 — item detail/drag, log parity, window redesigns
+
+P6: double-click item detail popover (real ITM name/description/weight/price
+via the identified-desc strrefs now parsed in itm.js), pointer drag with a
+ghost + valid-target highlight dispatching the same take/put/equip handlers
+as clicks. P9 (user report): the Game Log now shows the WHOLE conversation
+and world trace like GemRB's message window — NPC speaker lines and PC party
+replies (sim dialog.js now emits the party line under the PC/speaker), journal
+entries, casts (new onCastSpell seam), combat and world changes; the dialog
+window gained a two-sided auto-scrolling transcript; the character record got
+a portrait header + sectioned stats; the backpack got weight + worn/quick gear
+rows; the selected-party strip was reworked to less text / more info with
+equipped mini-icons and a color-coded HP bar.

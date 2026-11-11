@@ -1,0 +1,68 @@
+// P6 item drag/drop + detail popover (docs/web/ui-overhaul.md §12).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+.grb-drag-ghost {
+	position: fixed;
+	z-index: 95;
+	pointer-events: none;
+	transform: translate(-50%, -50%);
+	width: 40px;
+	height: 40px;
+	display: grid;
+	place-items: center;
+	background: var(--glass-strong);
+	border: 1px solid var(--accent);
+	border-radius: 6px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.grb-drag-ghost img {
+	max-width: 36px;
+	max-height: 36px;
+	image-rendering: pixelated;
+}
+/* Valid drop targets glow while a stack is lifted. */
+#ui .grb-win.grb-drop-ok {
+	border-color: var(--accent);
+	box-shadow:
+		0 0 0 2px var(--accent),
+		0 8px 28px rgba(0, 0, 0, 0.4);
+}
+
+.grb-item-detail {
+	position: fixed;
+	z-index: 96;
+	width: 264px;
+	max-height: 210px;
+	overflow-y: auto;
+	padding: 8px 10px;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 8px;
+	box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+	font-size: 12px;
+}
+.grb-item-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 4px;
+}
+.grb-item-head img {
+	width: 32px;
+	height: 32px;
+	image-rendering: pixelated;
+}
+.grb-item-head b {
+	color: var(--accent);
+}
+.grb-item-desc {
+	margin: 4px 0;
+	color: var(--text);
+	white-space: pre-wrap;
+}
+.grb-item-stats {
+	margin: 4px 0 0;
+	color: var(--dim);
+}

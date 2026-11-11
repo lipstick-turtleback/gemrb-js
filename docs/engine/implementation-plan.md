@@ -8,6 +8,11 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 117 lands UI overhaul P6+P9: item detail + drag/drop, GemRB-parity
+Game Log (all replicas/casts/combat/world), two-sided dialog transcript, and
+redesigned record / backpack / party strip.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 116 lands UI overhaul P5: dialogue speaker portrait, conversation
 history, and the duplicate-submit guard.
 [UI overhaul](../web/ui-overhaul.md).

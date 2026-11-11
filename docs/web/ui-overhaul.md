@@ -423,3 +423,34 @@ Emoji elsewhere retire to SVG as surfaces are rebuilt; game content never uses e
 | Actor hover tooltip                         | existing deviation (`specs/interaction.md` §8; upstream tooltips are GUI-only, `Interface.cpp:1973`) |
 
 **Final design rule (v1, kept):** the interface disappears while exploring, becomes informative on demand, and never competes with the world for attention.
+
+---
+
+## 28. P9 addendum — GemRB log parity & window redesigns (round 117)
+
+User report (2026-11-11): the log missed golem/mage replicas, the dialog
+history showed only one participant, and the dialog/record/backpack windows
+needed redesign; the selected-party strip should carry less text, more info,
+and equipped mini-icons.
+
+- **Log parity (§10 sharpened):** the message window mirrors GemRB — it shows
+  the *whole* conversation and world trace, not just overhead barks.
+  `onDisplayString` no longer drops `kind:"speaker"`; both `speaker` (NPC) and
+  `party` (PC) replicas are logged (`dialog`) and appended to the shared
+  transcript; `journal` lines log as `world`; casts log via a new
+  `world.onCastSpell` seam (spells.js) resolved to the SPL identified name;
+  combat (`onCombatEvent`) and world/value changes were already logged. The
+  sim's `dialog.js` now emits the party line with `owner = speaker` (PC), so
+  replies carry the player's name (GemRB parity), and the host no longer
+  double-pushes them.
+- **Dialog (§11):** two-sided auto-scrolling transcript (prior turns, both
+  participants, color-coded) above the current line; numbered replies keep the
+  `N · text` accessible name; submit guard unchanged.
+- **Record (§6/§13):** portrait header + name/class/level/XP, sectioned
+  Combat / Abilities / Thieving stat groups (keeps the `.grb-vcell` e2e shapes).
+- **Backpack (§12):** header shows weight + gold; a worn/quick gear row of
+  mini-icons (click to unequip) below the grid; hint line; item detail on
+  double-click; drag ghost + valid-target highlight.
+- **Party strip (§8):** compact card — name/class/level + gold, color-coded HP
+  bar with numeric, AC/TH/APR chips, and equipped mini-icons; still draggable,
+  click opens the record.

@@ -436,10 +436,12 @@ export class DialogSession {
 			});
 		}
 		// Party line: the transition's own text (player's chosen answer).
+		// GemRB prints the player's reply under the PLAYER's name, so the
+		// owner is the dialog speaker (PC), not the NPC target.
 		if ((trans.flags & DLG_TR_TEXT) !== 0) {
 			const text = await resolveText(this.game, trans.textStrRef);
 			this.game.onDisplayString?.({
-				owner: this.target,
+				owner: this.speaker,
 				strref: trans.textStrRef,
 				kind: "party",
 				text: text ?? undefined,

@@ -20,8 +20,111 @@
 
 import { useEffect, useState } from "preact/hooks";
 
-import { getEquipActions, getTradeActions, trade } from "./store.js";
+import {
+	dragItem,
+	getEquipActions,
+	getItemDescribe,
+	getTradeActions,
+	itemDetail,
+	trade,
+} from "./store.js";
 import { WindowPanel } from "./windows.jsx";
+
+// P6 drag/drop (spec §12): a pointer drag past 5px lifts a stack; the drop
+// target (chest / backpack / paperdoll) dispatches the SAME transfer handlers
+// as clicks, so the engine-ack law is unchanged. A plain click still transfers.
+let suppressClick = false;
+function beginTileDrag(e, from, index, s) {
+	if (e.button !== 0) return;
+	e.currentTarget.setPointerCapture?.(e.pointerId);
+	e.target.setPointerCapture?.(e.pointerId);
+	const start = { x: e.clientX, y: e.clientY };
+	let dragging = false;
+	const move = (ev) => {
+		if (!dragging && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return;
+		dragging = true;
+		dragItem.set({ from, index, url: s.url, name: s.name, x: ev.clientX, y: ev.clientY });
+	};
+	const up = (ev) => {
+		window.removeEventListener("pointermove", move);
+		window.removeEventListener("pointerup", up);
+		if (!dragging) return;
+		dragItem.set(null);
+		suppressClick = true;
+		setTimeout(() => {
+			suppressClick = false;
+		}, 0);
+		const t = document.elementFromPoint(ev.clientX, ev.clientY);
+		const tradeA = getTradeActions();
+		const equipA = getEquipActions();
+		if (from === "inv" && t?.closest("#chest")) tradeA.put?.(index);
+		else if (from === "chest" && t?.closest("#inventory")) tradeA.take?.(index);
+		else if (from === "inv" && t?.closest("#equip")) equipA.equip?.(index);
+	};
+	window.addEventListener("pointermove", move);
+	window.addEventListener("pointerup", up);
+}
+
+async function openDetail(e, s) {
+	const describe = getItemDescribe();
+	if (!describe) return;
+	const item = await describe(s.resref);
+	itemDetail.set({ open: true, x: e.clientX, y: e.clientY, item: { ...item, count: s.count } });
+}
+
+/** Floating drag ghost + valid-target highlight (P6). */
+export function DragGhost() {
+	const d = useStore(dragItem);
+	useEffect(() => {
+		const chest = document.getElementById("chest");
+		const inv = document.getElementById("inventory");
+		const equip = document.getElementById("equip");
+		chest?.classList.toggle("grb-drop-ok", d?.from === "inv");
+		inv?.classList.toggle("grb-drop-ok", d?.from === "chest");
+		equip?.classList.toggle("grb-drop-ok", d?.from === "inv");
+		return () => {
+			chest?.classList.remove("grb-drop-ok");
+			inv?.classList.remove("grb-drop-ok");
+			equip?.classList.remove("grb-drop-ok");
+		};
+	}, [d]);
+	if (!d) return null;
+	return (
+		<div class="grb-drag-ghost" style={{ left: `${d.x}px`, top: `${d.y}px` }}>
+			{d.url ? <img src={d.url} alt="" draggable="false" /> : <span>{d.name}</span>}
+		</div>
+	);
+}
+
+/** Item detail popover (P6 §12.3): original icon + TLK name/description +
+ * weight/price/count, anchored at the double-click, clamped to the viewport. */
+export function ItemDetail() {
+	const st = useStore(itemDetail);
+	// Dismissal (Esc / outside click) lives in the main.js input law so the
+	// popover unwinds through the same proven path as every other window.
+	if (!st.open || !st.item) return null;
+	const it = st.item;
+	const x = Math.max(8, Math.min(st.x, window.innerWidth - 280));
+	const y = Math.max(8, Math.min(st.y, window.innerHeight - 220));
+	return (
+		<div
+			class="grb-item-detail"
+			style={{ left: `${x}px`, top: `${y}px` }}
+			role="dialog"
+			aria-label={it.name}
+		>
+			<div class="grb-item-head">
+				{it.url ? <img src={it.url} alt="" draggable="false" /> : null}
+				<b>{it.name}</b>
+			</div>
+			{it.desc ? <p class="grb-item-desc">{it.desc}</p> : null}
+			<p class="grb-item-stats">
+				weight {it.weight} · price {it.price}
+				{it.count > 1 ? ` · ×${it.count}` : ""}
+			</p>
+		</div>
+	);
+}
 
 /** Subscribe a component to a makeStore() store (same shim as overlays.jsx;
  * duplicated here keeps this file import-light, biome-friendly). */
@@ -31,8 +134,8 @@ function useStore(store) {
 	return value;
 }
 
-/** @param {{ stacks: {idx?: number, resref: string, count: number, name: string, url: string | null, equipable?: boolean}[], onClick?: (index: number) => void, actionHint?: string, gold?: number | null }} props */
-function StackGrid({ stacks, onClick, actionHint, gold = null }) {
+/** @param {{ stacks: {idx?: number, resref: string, count: number, name: string, url: string | null, equipable?: boolean}[], onClick?: (index: number) => void, actionHint?: string, gold?: number | null, from?: "inv"|"chest" }} props */
+function StackGrid({ stacks, onClick, actionHint, gold = null, from = null }) {
 	return (
 		<div class="grb-stackgrid">
 			{gold != null ? (
@@ -59,7 +162,16 @@ function StackGrid({ stacks, onClick, actionHint, gold = null }) {
 					// Backpack stacks carry `idx` (the raw inv.items index —
 					// hidden worn entries renumber the view); container
 					// stacks have none and stay 1:1 with their pane.
-					onClick={onClick ? () => onClick(s.idx ?? i) : undefined}
+					onClick={
+						onClick
+							? () => {
+									if (suppressClick) return;
+									onClick(s.idx ?? i);
+								}
+							: undefined
+					}
+					onDblClick={(e) => openDetail(e, s)}
+					onPointerDown={from ? (e) => beginTileDrag(e, from, s.idx ?? i, s) : undefined}
 				>
 					{s.url ? (
 						<img src={s.url} alt="" draggable="false" />
@@ -120,14 +232,19 @@ export function InventoryWindow() {
 			// state, not one more stack in the list (BG2 put it by the
 			// paperdoll, but every extra body row costs stack space here).
 			headerExtra={
-				<span class="grb-gold-head" title="gold">
-					💰 {state.gold}
-				</span>
+				<>
+					<span class="grb-weight-head" title="carried weight">
+						{state.weight ?? 0} lb
+					</span>
+					<span class="grb-gold-head" title="gold">
+						💰 {state.gold}
+					</span>
+				</>
 			}
 			onClose={() => trade.set({ ...trade.get(), invOpen: false })}
 		>
-			{trading ? <EquipStrip /> : null}
 			<StackGrid
+				from="inv"
 				stacks={state.invStacks}
 				// With a container open the inventory is the left pane of the
 				// trade view: a click moves the stack into the container.
@@ -146,6 +263,25 @@ export function InventoryWindow() {
 				actionHint={trading ? "put into container" : "equip what fits"}
 				gold={state.gold}
 			/>
+			{state.equipped?.length ? (
+				<div class="grb-inv-gear" aria-label="worn & quick slots">
+					<span class="grb-inv-gear-title">worn / quick</span>
+					{state.equipped.map((e) => (
+						<button
+							type="button"
+							key={e.slot}
+							class="grb-inv-gear-slot"
+							title={`${e.name} — ${e.label} (click to unequip)`}
+							onClick={() => equip.unequip?.(e.slot)}
+						>
+							{e.url ? <img src={e.url} alt="" draggable="false" /> : <span>{e.label}</span>}
+						</button>
+					))}
+				</div>
+			) : null}
+			<p class="grb-trade-hint">
+				click: equip / transfer · double-click: details · drag to a chest
+			</p>
 		</WindowPanel>
 	);
 }
@@ -169,6 +305,7 @@ export function ContainerWindow() {
 			{state.container ? (
 				<>
 					<StackGrid
+						from="chest"
 						stacks={state.container.stacks}
 						onClick={actions.take ? (i) => actions.take(i) : undefined}
 						actionHint="take into backpack"

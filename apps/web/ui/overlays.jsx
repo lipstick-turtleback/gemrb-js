@@ -13,7 +13,7 @@ import { JOURNAL_SECTION_SOLVED, JOURNAL_SECTION_UNSOLVED } from "@grb/sim";
 import { render } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ActionDock, PartyDock } from "./docks.jsx";
-import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
+import { ContainerWindow, DragGhost, InventoryWindow, ItemDetail } from "./inventory.jsx";
 import { LogPreview } from "./logpreview.jsx";
 import { shelf, shelfRestore } from "./shelf.js";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
@@ -432,8 +432,24 @@ function DialogWindow() {
 		setBusy(true);
 		getDialogActions()?.act(slot);
 	};
-	const w = Math.min(880, Math.max(420, window.innerWidth - 48));
-	const h = 260;
+	// Two-sided transcript (P9): every replica in order; the current speaker
+	// line is rendered separately below, so exclude it from the prior turns.
+	const hist = st.history ?? [];
+	let curIdx = -1;
+	for (let i = hist.length - 1; i >= 0; i--) {
+		if (hist[i].kind === "speaker" && hist[i].text === st.text) {
+			curIdx = i;
+			break;
+		}
+	}
+	const prior = hist.filter((_, i) => i !== curIdx);
+	const transcriptRef = useRef(null);
+	useEffect(() => {
+		const el = transcriptRef.current;
+		if (el) el.scrollTop = el.scrollHeight;
+	}, [hist.length, st.seq]);
+	const w = Math.min(920, Math.max(440, window.innerWidth - 48));
+	const h = 320;
 	return (
 		<WindowPanel
 			id="dlg"
@@ -458,12 +474,12 @@ function DialogWindow() {
 					</span>
 				</div>
 			) : null}
-			{st.history?.length ? (
-				<details class="grb-dlg-history">
-					<summary>history ({st.history.length})</summary>
-					<div class="grb-dlg-history-body">
-						{st.history.map((h, i) => (
-							<p key={i}>
+			{prior.length ? (
+				<details class="grb-dlg-history" open>
+					<summary>transcript ({prior.length})</summary>
+					<div class="grb-dlg-history-body" ref={transcriptRef}>
+						{prior.map((h, i) => (
+							<p key={i} class={h.kind === "party" ? "grb-dlg-party" : "grb-dlg-npc"}>
 								<b>{h.name}: </b>
 								{h.text}
 							</p>
@@ -475,7 +491,8 @@ function DialogWindow() {
 			<div id="dlg-opts">
 				{st.options.map((o) => (
 					<button type="button" key={o.slot} disabled={busy} onClick={() => choose(o.slot)}>
-						{(o.slot + 1) % 10} · {o.text}
+						<span class="grb-dlg-num">{(o.slot + 1) % 10} · </span>
+						{o.text}
 					</button>
 				))}
 				{st.auto ? (
@@ -598,6 +615,8 @@ export function App() {
 			    .grb-win root, rule 6 — the old second render root into a
 			    page-level #dlg host is gone, user request 2026-11-08). */}
 			<DialogWindow />
+			<DragGhost />
+			<ItemDetail />
 		</>
 	);
 }

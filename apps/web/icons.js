@@ -27,6 +27,8 @@ import { webCompression } from "@grb/platform-web/compression";
  * @property {number} weight
  * @property {number} stackAmount disc MaxStackAmount; 1 = not stackable (ITMImporter.cpp:171–173)
  * @property {number} itemType
+ * @property {number} descIdentified identified description strref (IESDP itm_v1 0x54)
+ * @property {number} descUnidentified unidentified description strref (0x50)
  */
 
 /**
@@ -69,6 +71,8 @@ export function createIconService(scheduler, { tlk, logger = () => {} } = {}) {
 				meta.weight = itm.weight;
 				meta.stackAmount = itm.stackAmount;
 				meta.itemType = itm.itemType;
+				meta.descIdentified = itm.descIdentified ?? 0;
+				meta.descUnidentified = itm.descUnidentified ?? 0;
 				if (itm.longNameStrRef && tlk) {
 					const text = await tlk(itm.longNameStrRef);
 					if (text) meta.name = text;

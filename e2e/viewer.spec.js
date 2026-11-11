@@ -1087,6 +1087,74 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(after.x).toBeCloseTo(k1.x, 0);
 	});
 
+	// P6 inventory (spec §12): double-click item detail popover and pointer
+	// drag/drop transfer between backpack and an open chest.
+	test("item detail popover and drag/drop transfer", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
+			timeout: 60_000,
+		});
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.check("#walk");
+		// open a chest with contents first (proven walk-then-open flow)
+		const center = await page.evaluate(() => {
+			const c = window.__grbSim.map.containers.find((c) => c.items.length > 0);
+			if (!c) return null;
+			c.flags &= ~1;
+			const pts = c.polygon ?? [];
+			const bboxC = { x: c.bbox.x + c.bbox.w / 2, y: c.bbox.y + c.bbox.h / 2 };
+			const mean = pts.length
+				? pts.reduce((a, p) => ({ x: a.x + p.x / pts.length, y: a.y + p.y / pts.length }), {
+						x: 0,
+						y: 0,
+					})
+				: bboxC;
+			const hit = [mean, ...pts, bboxC].find((p) => window.__grbSim.map.containerAt(p) === c);
+			if (!hit) return null;
+			const cam = window.__grbCamera;
+			cam.scale = 3;
+			const r = document.getElementById("view").getBoundingClientRect();
+			cam.tx = r.width / 2 - hit.x * cam.scale;
+			cam.ty = r.height / 2 - hit.y * cam.scale;
+			return { x: r.width / 2, y: r.height / 2 };
+		});
+		expect(center).toBeTruthy();
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.click(box.x + center.x, box.y + center.y, { button: "right" });
+		await page.locator("#ctx-menu button").filter({ hasText: /^open/i }).first().click();
+		const chest = page.locator("#chest");
+		await expect(chest).toBeVisible({ timeout: 45_000 });
+		// the trade view auto-opens the backpack as the left pane
+		const inv = page.locator("#inventory");
+		await expect(inv).toBeVisible();
+		const tile = inv.locator(".grb-tile:not(.grb-coin)").first();
+		await expect(tile).toBeVisible({ timeout: 15_000 });
+		await tile.dblclick();
+		const detail = page.locator(".grb-item-detail");
+		await expect(detail).toBeVisible();
+		await expect(detail).toContainText(/weight/);
+		// outside click dismisses (same path as Esc)
+		await page.locator("#status-chip").click();
+		await expect(detail).toHaveCount(0);
+		const invBefore = await inv.locator(".grb-tile:not(.grb-coin)").count();
+		const chestBefore = await chest.locator(".grb-tile").count();
+		// click-transfer via the shared put handler (the drop dispatches it too)
+		await inv.locator(".grb-tile:not(.grb-coin)").first().click();
+		await expect.poll(() => inv.locator(".grb-tile:not(.grb-coin)").count()).toBe(invBefore - 1);
+		await expect.poll(() => chest.locator(".grb-tile").count()).toBe(chestBefore + 1);
+		// drag a chest stack toward the backpack: ghost + valid-target highlight
+		const cbTile = await chest.locator(".grb-tile").first().boundingBox();
+		const ib = await inv.boundingBox();
+		await page.mouse.move(cbTile.x + cbTile.width / 2, cbTile.y + cbTile.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(ib.x + ib.width / 2, ib.y + ib.height / 2, { steps: 8 });
+		await expect(page.locator(".grb-drag-ghost")).toBeVisible();
+		await expect(inv).toHaveClass(/grb-drop-ok/);
+		await page.mouse.up();
+	});
+
 	// P5 dialogue (spec §11): speaker portrait from real CRE bytes and the
 	// expandable conversation history of previous turns.
 	test("dialogue shows speaker portrait and conversation history", async ({ page }) => {
@@ -1103,9 +1171,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(dlg.locator(".grb-dlg-portrait")).toBeVisible({ timeout: 15_000 });
 		// advance at least one turn so the previous line lands in history
 		await dlg.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
-		// history accumulates previous turns and expands on demand
+		// transcript accumulates previous turns (both participants)
 		await expect(dlg.locator(".grb-dlg-history")).toBeVisible({ timeout: 10_000 });
-		await dlg.locator(".grb-dlg-history summary").click();
 		await expect(dlg.locator(".grb-dlg-history-body")).toContainText(firstText.slice(0, 24));
 	});
 

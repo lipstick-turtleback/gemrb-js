@@ -58,9 +58,19 @@ export function VitalsWindow() {
 				<p class="dim">no character yet — load an area.</p>
 			) : (
 				<div class="grb-vitals-body">
-					<p class="grb-vit-class">
-						{snap.class} · lvl {snap.level} · {snap.xp} XP
-					</p>
+					<div class="grb-vit-head">
+						{snap.portrait ? (
+							<img class="grb-vit-portrait" src={snap.portrait} alt="" draggable="false" />
+						) : null}
+						<div class="grb-vit-id">
+							<b class="grb-vit-name">{snap.name}</b>
+							<span class="grb-vit-class">
+								{snap.class} · lvl {snap.level}
+							</span>
+							<span class="grb-vit-xp">{snap.xp} XP</span>
+						</div>
+					</div>
+					<h4 class="grb-vit-sec">Combat</h4>
 					<div class="grb-vit">
 						<span class="grb-vcell">
 							<em>HP</em>
@@ -83,6 +93,7 @@ export function VitalsWindow() {
 							{snap.gold}
 						</span>
 					</div>
+					<h4 class="grb-vit-sec">Abilities</h4>
 					<div class="grb-vit">
 						{ABILITIES.map(([k, label]) => (
 							<span key={k} class="grb-vcell">
@@ -92,14 +103,17 @@ export function VitalsWindow() {
 						))}
 					</div>
 					{snap.thieving ? (
-						<div class="grb-vit">
-							{THIEVING.map(([k, label]) => (
-								<span key={k} class="grb-vcell">
-									<em>{label}</em>
-									{snap.thieving[k] ?? 0}%
-								</span>
-							))}
-						</div>
+						<>
+							<h4 class="grb-vit-sec">Thieving</h4>
+							<div class="grb-vit">
+								{THIEVING.map(([k, label]) => (
+									<span key={k} class="grb-vcell">
+										<em>{label}</em>
+										{snap.thieving[k] ?? 0}%
+									</span>
+								))}
+							</div>
+						</>
 					) : null}
 				</div>
 			)}
@@ -259,7 +273,10 @@ export function PlayerHud() {
 	}
 
 	const s = st.snapshot;
+	const equipped = useStore(trade).equipped ?? [];
 	if (!s) return null;
+	const worn = equipped.filter((e) => e.url);
+	const hpFrac = s.hpMax ? s.hp / s.hpMax : 0;
 	return (
 		<button
 			ref={btnRef}
@@ -276,16 +293,50 @@ export function PlayerHud() {
 				char.set({ ...char.get(), open: !st.open });
 			}}
 		>
-			<span class="ph-line">
-				<span class="ph-name">{s.name}</span>{" "}
+			<span class="ph-top">
+				<span class="ph-name">{s.name}</span>
 				<span class="ph-dim">
-					{s.class} lvl {s.level}
+					{s.class} {s.level}
+				</span>
+				<span class="ph-gold" title="party gold">
+					💰{s.gold}
 				</span>
 			</span>
-			<progress class="ph-bar" value={s.hp} max={s.hpMax} title={`HP ${s.hp}/${s.hpMax}`} />
-			<span class="ph-line ph-dim">
-				HP {s.hp}/{s.hpMax} · THAC0 {s.thac0} · AC {s.ac} · atk {s.attacks} · 💰{s.gold}
+			<span class="ph-mid">
+				<progress
+					class={`ph-bar${hpFrac <= 0.25 ? " ph-low" : hpFrac <= 0.5 ? " ph-midhp" : ""}`}
+					value={s.hp}
+					max={s.hpMax}
+					title={`HP ${s.hp}/${s.hpMax}`}
+				/>
+				<span class="ph-hp">
+					{s.hp}/{s.hpMax}
+				</span>
 			</span>
+			<span class="ph-stats">
+				<span class="ph-chip" title="Armor Class">
+					AC {s.ac}
+				</span>
+				<span class="ph-chip" title="THAC0 (to hit)">
+					TH {s.thac0}
+				</span>
+				<span class="ph-chip" title="Attacks per round">
+					APR {s.attacks}
+				</span>
+			</span>
+			{worn.length ? (
+				<span class="ph-gear" aria-label="equipped">
+					{worn.map((e) => (
+						<img
+							key={e.slot}
+							src={e.url}
+							title={`${e.name} — ${e.label}`}
+							alt=""
+							draggable="false"
+						/>
+					))}
+				</span>
+			) : null}
 		</button>
 	);
 }

@@ -27,6 +27,7 @@ import {
 	parseIds,
 	parseItm,
 	parseLogLevel,
+	parseSpl,
 	parseTlk,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
@@ -132,6 +133,7 @@ import {
 	bindDialogHandlers,
 	bindDockHandlers,
 	bindEquipHandlers,
+	bindItemDescribe,
 	bindTradeHandlers,
 	bindUiActions,
 	char,
@@ -139,6 +141,7 @@ import {
 	dock,
 	gameLog,
 	inspect,
+	itemDetail,
 	journal,
 	mirrorEngine,
 	party,
@@ -218,6 +221,13 @@ function pushPopups() {
 initShell();
 initDebugPanel();
 bindUiActions({ toggleInventory, toggleChar, toggleEquip, toggleJournal });
+// P6 item detail: resolve icon + TLK description on demand (icons.js).
+bindItemDescribe(async (resref) => {
+	const d = await icons?.describe(resref);
+	if (!d) return { resref, name: resref, url: null, weight: 0, price: 0, desc: null };
+	const desc = d.descIdentified ? await tlkStr(d.descIdentified) : null;
+	return { ...d, desc: desc || null };
+});
 mountUI(el("ui"));
 /** @type {ImageBitmap|null} */
 let bitmap = null;
@@ -1392,6 +1402,26 @@ async function startSim(resume = null) {
 		}
 	};
 	attachActorSprites(map.actors); // async; dots keep showing until frames land
+	// Casts belong in the message window (GemRB prints "X casts Y"). Resolve
+	// the SPL identified name once per resref and cache it.
+	const spellNames = new Map();
+	g.onCastSpell = async ({ caster, resRef }) => {
+		const who = caster?.name ?? actorNames.get(caster) ?? caster?.scriptName ?? "Someone";
+		let label = spellNames.get(resRef);
+		if (label === undefined) {
+			label = resRef;
+			try {
+				const bytes = await game.scheduler.getBytes(resRef, TYPE_BY_EXT.spl);
+				const spl = parseSpl({ name: resRef, bytes });
+				const nm = await tlkStr(spl.spellNameIdentified ?? spl.spellName);
+				if (nm) label = nm;
+			} catch {
+				/* keep resref */
+			}
+			spellNames.set(resRef, label);
+		}
+		gameLog("combat", `${who} casts ${label}.`);
+	};
 	g.onPartyJoin = (actor) => {
 		gameLog("world", `${actorNames.get(actor) ?? actor.scriptName} joined the party.`);
 	};
@@ -1402,21 +1432,29 @@ async function startSim(resume = null) {
 	// window. The browser host owns the TLK, so strrefs are resolved here
 	// while the sim keeps them numeric.
 	g.onDisplayString = async ({ owner, strref, text, kind, flags, param }) => {
-		if (kind === "speaker") return;
-		// The message window shows the sender ("Name:" in palette16[4])
-		// unless DS_NONAME (DisplayMessage.cpp) — same rule via longNameStrRef.
+		// GemRB's message window shows the WHOLE conversation plus every
+		// scripted line, combat, cast and world change — not just overhead
+		// barks. Both participants' replicas (speaker + party) belong here
+		// and in the dialog transcript (user report 2026-11-11).
 		const nameRef = (flags & DS_NONAME) === 0 ? owner?.longNameStrRef : undefined;
-		// Scripted speech is a world event → the game log as `story`
-		// (the log narrates the game world — see ui/store.js header).
 		const [name, line] = await Promise.all([
-			nameRef === undefined ? null : tlkStr(nameRef),
+			nameRef === undefined ? (owner?.name ?? null) : tlkStr(nameRef),
 			text || (strref >= 0 ? tlkStr(strref) : null),
 		]);
-		// DisplayConstantStringValue law (DisplayMessage.cpp:274–280,
-		// DisplayFormatValue :26): value messages render "text: value" —
-		// the sim carries the number as `param`, the view formats it.
-		if (line && sim?.game === g)
-			pushMessage({ cat: "story", name, text: param === undefined ? line : `${line}: ${param}` });
+		if (!line || sim?.game !== g) return;
+		// DisplayConstantStringValue law (DisplayMessage.cpp:274–280): value
+		// messages render "text: value"; the sim carries the number as param.
+		const shown = param === undefined ? line : `${line}: ${param}`;
+		if (kind === "speaker" || kind === "party") {
+			pushMessage({ cat: "dialog", name, text: shown });
+			pushDialogHistory(name, shown, kind);
+			return;
+		}
+		if (kind === "journal") {
+			pushMessage({ cat: "world", name: null, text: shown });
+			return;
+		}
+		pushMessage({ cat: "story", name, text: shown });
 	};
 	window.__grbSim = sim; // e2e hook
 	el("party-ai").checked = Boolean(g.controlStatus & CS_PARTY_AI);
@@ -2712,6 +2750,7 @@ async function tradeStacks(items) {
 				count: stackCount(it),
 				name: meta.name,
 				url: await icons.iconUrl(meta.icon),
+				weight: meta.weight ?? 0,
 			};
 		}),
 	);
@@ -2762,10 +2801,12 @@ async function pushTrade() {
 					count: stackCount(it),
 					name: meta.name,
 					url: await icons.iconUrl(meta.icon),
+					weight: meta.weight ?? 0,
 					equipable,
 				};
 			}),
 	);
+	const weight = stacks.reduce((a, s) => a + (s.weight ?? 0) * s.count, 0);
 	// Equipped strip / char-sheet tiles: paperdoll slots that hold an entry.
 	const eq = ctx ? equippedBySlot(inv) : {};
 	const equipped = [];
@@ -2786,6 +2827,7 @@ async function pushTrade() {
 		invStacks: stacks,
 		equipped,
 		gold: inv.gold,
+		weight,
 		container: c ? { name: c.name || "container", stacks: await tradeStacks(c.items) } : null,
 	});
 	if (pending.length) {
@@ -2882,7 +2924,14 @@ function pushChar() {
 				charisma: pc.charisma,
 			},
 			thieving: pc.thieving ?? null,
+			portrait: null,
 		},
+	});
+	// Portrait resolves off the critical path (CRE BMP via portraits.js).
+	void portraits?.portraitUrl(pc.creResRef).then((url) => {
+		if (!url || sim?.pc !== pc) return;
+		const cur = char.get();
+		if (cur.snapshot) char.set({ ...cur, snapshot: { ...cur.snapshot, portrait: url } });
 	});
 }
 
@@ -3179,6 +3228,8 @@ function openCtxMenu(sx, sy, target) {
 }
 window.addEventListener("pointerdown", (e) => {
 	if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) closeCtxMenu();
+	if (itemDetail.get().open && !e.target.closest?.(".grb-item-detail"))
+		itemDetail.set({ ...itemDetail.get(), open: false });
 });
 
 // --- creature inspector ---------------------------------------------------
@@ -3361,8 +3412,11 @@ let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
 // P5 conversation history (spec §11): previous turns of the active talk,
 // view-only; reset when the conversation ends.
 let dlgHistory = [];
-let dlgLastText = null;
-let dlgLastName = "";
+// Full two-sided transcript (P9): every speaker + party replica, in order.
+function pushDialogHistory(name, text, kind) {
+	dlgHistory = [...dlgHistory, { name, text, kind }].slice(-80);
+	dialog.set({ ...dialog.get(), history: dlgHistory });
+}
 
 /** Actor position in stage px (screen = world × scale + t; see pointer code). */
 function screenPosOf(actor) {
@@ -3381,7 +3435,6 @@ async function renderDialog() {
 	if (!session || session.ended) {
 		if (dialog.get().open) gameLog("dialog", "conversation ended.");
 		dlgHistory = [];
-		dlgLastText = null;
 		dialog.set({ ...dialog.get(), open: false, options: [], auto: null, history: [] });
 		return;
 	}
@@ -3389,23 +3442,8 @@ async function renderDialog() {
 	const opts = await session.options();
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
 	const auto = session.autoOption();
-	// Host-resolves-text law: the header names the talker (TLK long name).
-	const name =
-		((await tlkStr(session.target?.longNameStrRef ?? -1)) ?? "").trim() ||
-		session.target?.shortName ||
-		session.target?.scriptName ||
-		`#${session.target?.globalId ?? "?"}`;
-	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
-	if (text && text !== dlgLastText) {
-		if (dlgLastText !== null) dlgHistory.push({ name: dlgLastName, text: dlgLastText });
-		dlgHistory = dlgHistory.slice(-50);
-		dlgLastText = text;
-		dlgLastName = name;
-	}
-	// Single-source law (user report 2026-11-11: duplicated dialog entries):
-	// spoken lines reach the log exactly once, via onDisplayString (story)
-	// with the true speaker. The dialog category keeps only meta events
-	// (begin / chosen replies / end); the window shows the current text.
+	// Replicas reach the log + transcript via onDisplayString (speaker/party),
+	// so the window only renders the current state + the shared transcript.
 	dialog.set({
 		open: true,
 		speaker: {
@@ -3441,7 +3479,8 @@ async function chooseDialogOption(slot) {
 	if (slot >= 0) {
 		const opts = await session.options();
 		const chosen = opts.find((o) => o.slot === slot);
-		if (chosen?.text) gameLog("dialog", chosen.text, sim?.pc?.name ?? "You");
+		// The PC reply is logged + transcribed by the sim's kind:"party"
+		// onDisplayString (owner = speaker), so no duplicate push here.
 	}
 	await session.chooseOption(slot);
 	// renderDialog shows the new state, a redirect's fresh session (the
@@ -3474,7 +3513,6 @@ function closeDialog() {
 	if (sim?.game.activeDialog) sim.game.activeDialog.end();
 	if (dialog.get().open) gameLog("dialog", "conversation ended.");
 	dlgHistory = [];
-	dlgLastText = null;
 	dialog.set({ ...dialog.get(), open: false, options: [], auto: null, history: [] });
 }
 bindDialogHandlers({ act: chooseDialogOption, close: closeDialog });
@@ -3510,6 +3548,11 @@ function toggleJournal(open = !journal.get().open) {
 // (the scheduler freezes; actors and scripts idle in place). While a dialog
 // is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
 window.addEventListener("keydown", (e) => {
+	// P6 item detail unwinds first (spec §12.3 / Esc law).
+	if (e.key === "Escape" && itemDetail.get().open) {
+		itemDetail.set({ ...itemDetail.get(), open: false });
+		return;
+	}
 	if (!sim) return;
 	if (!e.repeat) {
 		mainLogger.debug(

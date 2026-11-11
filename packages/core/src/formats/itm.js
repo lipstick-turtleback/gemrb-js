@@ -94,7 +94,10 @@ export function parseItm({ bytes, name = "itm" }) {
 	reader.skip(0x44 - 0x42); // Lore to ID (word)
 	itm.groundIcon = reader.readResRef(); // 0x44 (Container.cpp:128 pile sprite)
 	itm.weight = reader.readU32(); // 0x4c
-	reader.skip(0x64 - 0x50); // descriptions, description icon, enchantment
+	// IESDP itm_v1: 0x50 unidentified / 0x54 identified description strrefs.
+	itm.descUnidentified = reader.readU32(); // 0x50
+	itm.descIdentified = reader.readU32(); // 0x54
+	reader.skip(0x64 - 0x58); // description icon, enchantment
 	itm.extHeadersOffset = reader.readU32(); // 0x64
 	const extHeaderCount = reader.readU16(); // 0x68
 	// Feature (effect) block offset — an unaligned dword read mid-stream,

@@ -74,6 +74,7 @@ export const trade = makeStore({
 	container: null, // null | { name, stacks }
 	invStacks: [],
 	gold: 0,
+	weight: 0,
 	// placement hints — {x, y, seq}: the window moves on a NEW seq only, so
 	// drags between opens stick (chest near the click, pairs centered)
 	chestHint: null,
@@ -186,6 +187,25 @@ export function pushMessage(entry, max = 120) {
 /** pushMessage with the game-world shape: { cat, name?, text }. */
 export function gameLog(cat, text, name = null) {
 	pushMessage({ cat, name, text });
+}
+
+/** Item drag (P6, spec §12): null or {from:"inv"|"chest", index, url, name,
+ * x, y}. A projection of the pointer; the drop dispatches the same transfer
+ * handlers as clicks. */
+export const dragItem = makeStore(null);
+
+/** Item detail popover (P6, spec §12.3): {open, x, y, item} where item is the
+ * host-resolved describe() result (icon/name/desc/weight/price/count). */
+export const itemDetail = makeStore({ open: false, x: 0, y: 0, item: null });
+
+/** Describe seam (P6): main.js binds icons.describe + TLK description. */
+let itemDescribe = null;
+/** @param {(resref: string) => Promise<object>} fn */
+export function bindItemDescribe(fn) {
+	itemDescribe = fn;
+}
+export function getItemDescribe() {
+	return itemDescribe;
 }
 
 /** Party dock (P3, spec §8): view-ready members pushed by main.js —
