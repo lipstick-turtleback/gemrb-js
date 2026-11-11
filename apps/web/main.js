@@ -199,9 +199,12 @@ function pushPopups() {
 	}
 	const items = [];
 	const now = sim.game.gameTime;
+	const fogOn = Boolean(sim.map.searchmap) && sim.map.fogEnabled;
 	for (const a of sim.map.actors) {
 		const oh = a.overHead;
 		if (!oh) continue;
+		// Overhead speech from unseen creatures stays hidden (Map.cpp:1053).
+		if (fogOn && !(a === sim.pc || a.isPC) && !sim.map.isVisible(a.pos)) continue;
 		const ageMs = (now - oh.since) * 100;
 		if (ageMs < 0 || ageMs >= OVERHEAD_LIFE_MS) continue;
 		const text = oh.text ?? tlkCache.get(oh.strref) ?? null;
@@ -500,6 +503,17 @@ if (tickSpeedSelect) {
 		tickSpeed = Number(tickSpeedSelect.value);
 	});
 }
+
+// Fog-of-war dev toggle (Map.cpp:1053 / DEBUG_SHOW_FOG_*): reveal or hide
+// creatures outside party sight. Applies to the live map and future boots.
+const fogToggle = el("hl-fog");
+fogToggle?.addEventListener("change", () => {
+	if (!sim) return;
+	sim.map.fogEnabled = fogToggle.checked;
+	sim.map._fogKey = "";
+	sim.map.updateFog(sim.game);
+	draw();
+});
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();
 	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
@@ -724,8 +738,10 @@ function fit() {
 
 function focusCamera(pos) {
 	const { width, height } = view.getBoundingClientRect();
-	// Host viewport policy: show roughly one room around the arrival point.
-	const scale = Math.min(width / 520, height / 340);
+	// Host viewport policy: show the arrival room plus its surroundings —
+	// a wider establishing view than a single room (user: initial zoom was
+	// too close). ~1.4× farther out than the old 520×340 framing.
+	const scale = Math.min(width / 720, height / 460);
 	if (scale <= 0) return;
 	camera.scale = scale;
 	camera.tx = width / 2 - pos.x * scale;
@@ -954,6 +970,7 @@ function drawEntities(ctx) {
 	}
 	for (const a of entities.actors) {
 		if (!hl("actors")) continue;
+		if (sim && sim.map.fogEnabled && sim.map.searchmap && !sim.map.isVisible(a.pos)) continue;
 		stroke("#ff40ff");
 		cross(a.pos.x, a.pos.y, 6 * k);
 		label(a.name || a.creResRef, a.pos.x, a.pos.y);
@@ -1303,6 +1320,10 @@ async function startSim(resume = null) {
 			})()
 		: null;
 	if (resume) stopSim();
+	// Fog default from the dev toggle (off by default); compute sight if enabled.
+	map.fogEnabled = el("hl-fog")?.checked ?? false;
+	map._fogKey = "";
+	map.updateFog(g);
 	sim = {
 		game: g,
 		map,
@@ -2214,9 +2235,13 @@ function drawSim(ctx) {
 	// SortQueues Map.cpp:2465–2471 and walked top→bottom GetNextActor
 	// Map.cpp:790–808), so actors lower on screen paint over higher ones.
 	const spriteOrder = [...sim.map.actors].sort((a, b) => a.pos.y - b.pos.y);
+	const fogOn = Boolean(sim.map.searchmap) && sim.map.fogEnabled;
 	for (const a of spriteOrder) {
 		if (a.deactivated) continue; // Deactivate calls Hide (Actions.cpp:2799).
 		const partyActor = a === pc || a.isPC;
+		// Map.cpp:1053: creatures outside the party's sight are not drawn
+		// (birds/dead excepted). Party always visible; dev fog toggle reveals.
+		if (!partyActor && fogOn && !sim.map.isVisible(a.pos)) continue;
 		const entry = actorSprites.get(a);
 		const hostile = isHostileTo(a.allegiance);
 		if (
@@ -3935,6 +3960,35 @@ view.addEventListener("wheel", (e) => {
 		}
 		if (!sim) {
 			if (el("walk").checked) orderWalk(point.x, point.y);
+			return;
+		}
+		// GemRB GameControl::OnMouseUp (GEM_MB_ACTION, GameControl.cpp:2274–2340):
+		// double-click centers the viewport; a click on a party member selects
+		// (shift extends); on a hostile it attacks; on a friendly it talks; on a
+		// door/container it walks over and interacts; on open ground it moves.
+		if (event.detail === 2) {
+			focusCamera({
+				x: (point.x - camera.tx) / camera.scale,
+				y: (point.y - camera.ty) / camera.scale,
+			});
+			return;
+		}
+		// GemRB-like (GameControl.cpp:2274–2340): a click on a party member
+		// selects (shift extends); other world verbs live in the right-button
+		// menu (the HAS_FLOAT_MENU schema), so a plain click on ground/enemy/
+		// object still issues movement, keeping walk orders predictable.
+		const target = pickTarget(point.x, point.y);
+		if (target?.kind === "actor" && selectableParty().includes(target.actor)) {
+			const a = target.actor;
+			if (event.shiftKey) {
+				const next = new Set(sim.selectedParty);
+				next.has(a) ? next.delete(a) : next.add(a);
+				sim.selectedParty = next;
+			} else {
+				sim.selectedParty = new Set([a]);
+			}
+			pushParty();
+			draw();
 			return;
 		}
 		orderWalk(point.x, point.y);

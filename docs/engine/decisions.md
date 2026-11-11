@@ -3890,3 +3890,18 @@ Keep the quick equipment dock.
 
 Preserve luminance detail in the Game Log's original BAM icons. A
 warm color ramp shades active icons. Disabled filters use dark grayscale.
+
+## 2026-11-11 — round 123: log parity for visible speech, wider arrival zoom, fog-of-war toggle, GemRB mouse schema
+
+DisplayStringCore now mirrors GSUtils.cpp:476–479: with subtitles on (BG2
+default), overhead speech (DS_HEAD) also reaches the message window when the
+sender is visible, so every on-screen NPC replica is logged while far-away
+spam is skipped. Map gains GemRB fog of war (Map.h:293–295, Map.cpp:1053/2711):
+per-tick party line-of-sight (`isVisible`, on-demand NO_SEE/SIDEWALL rays) plus
+a persistent explored set; off by default (debug viewer) and toggleable from
+the Developer panel ("fog of war"), which culls sprites, ground circles and
+overhead bubbles outside party sight. The arrival camera frames a wider
+establishing view (~720×460 world px vs the old 520×340). Left-click follows
+GameControl.cpp:2274–2340: click a party member to select (shift extends),
+double-click centers the viewport; other world verbs stay in the right-button
+menu (HAS_FLOAT_MENU schema) so plain clicks still issue predictable movement.

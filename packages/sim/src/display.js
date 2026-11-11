@@ -39,6 +39,19 @@ export function displayStringCore(world, target, { strref, text, flags, param })
 	// GSUtils.cpp:470 — nothing to show and no sound → drop silently.
 	if (!isRealStrRef(strref) && !text) return;
 
+	// GSUtils.cpp:476–479: with subtitles on (BG2 default), overhead speech
+	// also reaches the message window when the sender is visible — so the
+	// player reads every on-screen NPC replica, while far-away spam is
+	// skipped. With fog disabled the map reports everything visible.
+	if (
+		world.subtitles &&
+		(flags & DS_HEAD) !== 0 &&
+		target?.pos &&
+		world.currentMap?.isVisible?.(target.pos)
+	) {
+		flags |= DS_CONSOLE;
+	}
+
 	// One line per displayed text: the console route is an event the player
 	// "hears" (MESSAGE), the bubble route an observation (DEBUG). GemRB
 	// shows these in its GUI message window; the log keeps the same trace.

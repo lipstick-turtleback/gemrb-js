@@ -225,7 +225,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				centered:
 					Math.abs(pc.x * scale + tx - width / 2) < 1 &&
 					Math.abs(pc.y * scale + ty - height / 2) < 1,
-				roomZoom: width / scale < 800 && height / scale < 600,
+				// Wider establishing view (user: initial zoom was too close); still
+			// room-scaled, not the whole 4928×3584 map.
+			roomZoom: width / scale < 1100 && height / scale < 700,
 			};
 		});
 		// START selects the normal STARTPOS rows. This is an absolute point,
@@ -500,15 +502,27 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await walk(984, 1818);
 		// The mage follows the protagonist through the corridor. A second
 		// combat order clears him from the route to Rielev's room.
+		// Pause while targeting so the moving mage can't slip out from under
+		// the click between the position read and the right-click (10× race).
+		await page.evaluate(() => {
+			window.__grbSim.paused = true;
+		});
 		const mage = await page.evaluate(() => {
 			const actor = window.__grbSim.map.actors.find(
 				(candidate) => candidate.creResRef === "DUEMAG01",
 			);
 			window.__recruited.mage = actor;
-			return actor.dead ? null : actor.pos;
+			// Only hostile duergar offer an Attack verb; a neutral mage (out of
+			// the rally's range) is left alone rather than force-targeted.
+			return actor.dead || actor.allegiance < 200 ? null : actor.pos;
 		});
 		if (mage) {
-			await menuAction(mage.x, mage.y, /^attack duergar/i);
+			await menuAction(mage.x, mage.y, /^attack/i);
+		}
+		await page.evaluate(() => {
+			window.__grbSim.paused = false;
+		});
+		if (mage) {
 			await expect.poll(() => page.evaluate(() => window.__recruited.mage.dead)).toBe(true);
 		}
 		await openDoor("Door02", 1014, 1742);

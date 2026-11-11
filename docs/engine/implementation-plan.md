@@ -8,6 +8,11 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 123: visible-NPC speech reaches the Game Log (GemRB subtitles law),
+wider arrival zoom, fog-of-war dev toggle (party LOS culling), and a
+GemRB-like left-click select / double-click-center mouse schema.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 122 hides game panels until an area is ready. Plain left-click
 moves, and the right-button menu handles world actions. The Game Log
 keeps the original icons' shading in a warm palette.

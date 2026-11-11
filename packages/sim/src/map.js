@@ -13,9 +13,13 @@ import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { info } from "./log.js";
 import { doStepForActor, Movable } from "./movable.js";
-import { isVisibleLOS } from "./pathfinder.js";
+import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
+
+// Party sight radius in searchmap cells (≈ GemRB Explore::MaxVisibility on
+// the 16×12 nav grid). Cells beyond this are fogged until approached.
+const FOG_RADIUS = 22;
 
 /**
  * The per-actor stat-refresh pass — Map::UpdateEffects → Actor::RefreshEffects
@@ -57,6 +61,14 @@ export class AreaMap {
 		this.searchmap = searchmap;
 		/** exposed so movable.js/tests reference the same constants (@grb/core). */
 		this.searchmapFlags = PATH_MAP_FLAGS;
+		// Fog of war (Map.h:293–295, Map.cpp:2711–2719): `visibleCells` is a
+		// per-tick sight cache, `exploredCells` persistent. Off by default (the
+		// viewer is a debug surface); the dev-panel toggle enables it, mirroring
+		// DEBUG_SHOW_FOG_* when disabled.
+		this.fogEnabled = false;
+		this.visibleCells = new Set();
+		this.exploredCells = new Set();
+		this._fogKey = "";
 		/** @type {Scriptable[]} actors, in insertion order. */
 		this.actors = [];
 		/** @type {import("./doors.js").Door[]} ARE doors, in record order (round 69). */
@@ -195,6 +207,42 @@ export class AreaMap {
 		return isVisibleLOS(this.searchmap, s, d);
 	}
 
+	/**
+	 * Map::IsVisible (Map.cpp:2711–2714): the point is within a living party
+	 * member's sight radius AND has line-of-sight (NO_SEE/SIDEWALL block).
+	 * Evaluated on demand (one short ray per party member) so idle ticks stay
+	 * cheap; a positive answer also marks the cell explored. With fog disabled
+	 * (dev toggle ≈ DEBUG_SHOW_FOG_INVISIBLE) or no searchmap, all is visible.
+	 * @param {{x:number,y:number}} pos world px
+	 */
+	isVisible(pos) {
+		if (!this.fogEnabled || !this.searchmap || !pos) return true;
+		const sm = this.searchmap;
+		const c = sm.cellFromPixels(pos.x, pos.y);
+		const idx = c.cy * sm.width + c.cx;
+		if (this.visibleCells.has(idx)) return true;
+		for (const a of this._fogParty ?? []) {
+			const p = sm.cellFromPixels(a.pos.x, a.pos.y);
+			const dx = p.cx - c.cx;
+			const dy = p.cy - c.cy;
+			if (dx * dx + dy * dy > FOG_RADIUS * FOG_RADIUS) continue;
+			// fromCells wants {x,y} cell coords, not the {cx,cy} pick shape.
+			if (isVisibleLOSFromCells(sm, { x: p.cx, y: p.cy }, { x: c.cx, y: c.cy })) {
+				this.visibleCells.add(idx);
+				this.exploredCells.add(idx);
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Map::IsExplored (Map.cpp:2716–2719): the persistent explored set. */
+	isExplored(pos) {
+		if (!this.fogEnabled || !this.searchmap || !pos) return true;
+		const { cx, cy } = this.searchmap.cellFromPixels(pos.x, pos.y);
+		return this.exploredCells.has(cy * this.searchmap.width + cx);
+	}
+
 	/** GemRB wall-face query used by the four-corner DoStep probe. */
 	wallFaceAt(px, py, sideWallBit) {
 		return (this.blockedFlagsAt(px, py) & sideWallBit) !== 0;
@@ -218,10 +266,18 @@ export class AreaMap {
 	}
 
 	/**
-	 * One world tick for this map's side of the pipeline.
+	 * Fog-of-war tick (Map::UpdateFog, Map.cpp:3086): refresh the living-party
+	 * sight sources and reset the per-tick visible cache; `exploredCells`
+	 * persists. Actual sight rays are cast on demand by isVisible, so this is
+	 * O(party) and idle ticks stay cheap. Called from Game.worldTick.
 	 * @param {import("./game.js").Game} game
 	 */
-	updateFog() {} // fog-of-war edge blur — render-adjacent, host may override
+	updateFog(game) {
+		this._fogParty = (game?.party ?? []).filter(
+			(a) => a && a.pos && !a.dead && a.map === this,
+		);
+		this.visibleCells.clear();
+	}
 
 	/** GameControl.cpp:2090–2112, clicked ST_TRIGGER. */
 	clickRegion(region, actor, game) {
