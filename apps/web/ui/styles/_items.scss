@@ -30,7 +30,10 @@
 
 .grb-item-detail {
 	position: fixed;
-	z-index: 96;
+	/* above the shared window focus counter (windows.jsx Z.top); #ui is
+	   pointer-events:none, so the popover must opt back in to be clickable */
+	pointer-events: auto;
+	z-index: 10000;
 	width: 264px;
 	max-height: 210px;
 	overflow-y: auto;
@@ -69,7 +72,7 @@
 
 .grb-item-tip {
 	position: fixed;
-	z-index: 40;
+	z-index: 10000;
 	pointer-events: none;
 	max-width: 260px;
 	background: var(--glass-strong);
@@ -88,4 +91,12 @@
 }
 .grb-item-tip .tip-sub {
 	color: var(--dim);
+}
+
+.grb-item-use {
+	margin-top: 6px;
+	font-size: 11px;
+	padding: 2px 14px;
+	border-color: var(--accent);
+	color: var(--accent);
 }

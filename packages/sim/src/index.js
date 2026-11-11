@@ -304,6 +304,7 @@ export { Scriptable } from "./scriptable.js";
 export { circleOffsets, Searchmap } from "./searchmap.js";
 export {
 	applyConRegen,
+	applyItemUsage,
 	applySpellEffects,
 	attackedBy,
 	canCast,

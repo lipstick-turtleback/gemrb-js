@@ -170,6 +170,8 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 		damageType: 2,
 		featureCount: 1,
 		featureOffset: 3,
+		// usage-effect block is out of bounds in this synthetic fixture
+		effects: [],
 		charges: 10,
 		chargeDepletion: 1,
 		rechargeFlags: 1,

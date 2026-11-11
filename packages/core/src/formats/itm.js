@@ -142,6 +142,23 @@ export function parseItm({ bytes, name = "itm" }) {
 		});
 	}
 
+	// Per-header usage effects (the "use" payload, e.g. a potion's heal): each
+	// extended header's featureOffset/featureCount index the shared feature
+	// block (ITMImporter.cpp GetExtHeader → GetEffectBlock with the header's
+	// usage). Parsed so item use can apply them like a spell payload.
+	{
+		const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+		for (const h of itm.extHeaders) {
+			h.effects = [];
+			if (!h.featureCount) continue;
+			const base = itm.featuresOffset + EFFECT_V1_SIZE * h.featureOffset;
+			if (base + EFFECT_V1_SIZE * h.featureCount > bytes.length) continue;
+			for (let j = 0; j < h.featureCount; j++) {
+				h.effects.push(readEffectV1(dv, base + j * EFFECT_V1_SIZE));
+			}
+		}
+	}
+
 	// Equipping feature block — the item-level effects that run while the
 	// item is equipped (Inventory::AddSlotEffects → Item::GetEffectBlock with
 	// usage=-1, Inventory.cpp:173–200 + Item.cpp:45–108). GemRB seeks to

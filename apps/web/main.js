@@ -46,6 +46,7 @@ import {
 	ADIRF,
 	addItem,
 	applyEquipEffects,
+	applyItemUsage,
 	autoEquip,
 	availableActions,
 	bootArea,
@@ -96,6 +97,7 @@ import {
 	prepareThievingTables,
 	putIntoContainer,
 	removeEquipEffects,
+	removeItem,
 	resolveCampaignStart,
 	resolveEntrancePlacement,
 	Scriptable,
@@ -149,6 +151,7 @@ import {
 	bindEquipHandlers,
 	bindItemDescribe,
 	bindItemTip,
+	bindItemUse,
 	bindMerchantHandlers,
 	bindSpellHandlers,
 	bindTradeHandlers,
@@ -264,7 +267,9 @@ bindItemDescribe(async (resref) => {
 	const d = await icons?.describe(resref);
 	if (!d) return { resref, name: resref, url: null, weight: 0, price: 0, desc: null };
 	const desc = d.descIdentified ? await tlkStr(d.descIdentified) : null;
-	return { ...d, desc: desc || null };
+	// Consumables (potions/scrolls) expose a "use" verb in the detail popover.
+	const usable = /^(POTN|SCRL)/i.test(resref);
+	return { ...d, desc: desc || null, usable };
 });
 mountUI(el("ui"));
 /** @type {ImageBitmap|null} */
@@ -833,6 +838,36 @@ bindItemTip({
 		});
 	},
 	hide: () => itemTip.set({ ...itemTip.get(), show: false }),
+});
+
+// Use a consumable: apply its ITM usage effects to the PC, consume a charge,
+// and refresh the inventory projection (sim is the source of truth, rule 5).
+bindItemUse({
+	use: (resref) => {
+		if (!sim?.pc || !game?.scheduler) return;
+		void game.scheduler.getBytes(resref, TYPE_BY_EXT.itm).then((bytes) => {
+			if (!bytes) return;
+			const itm = parseItm({ name: resref, bytes });
+			const idx = sim.pc.inv.items.findIndex(
+				(e) => e.resref.toUpperCase() === resref.toUpperCase() && (e.location ?? -1) < 0,
+			);
+			if (idx < 0) return;
+			const r = applyItemUsage(sim.game, sim.pc, itm);
+			if (!r.ok) {
+				gameLog("status", `Cannot use: ${r.reason}.`);
+				return;
+			}
+			addCastFx(sim.pc.pos, false);
+			const entry = sim.pc.inv.items[idx];
+			entry.usages[0] = (entry.usages[0] || 1) - 1;
+			if (entry.usages[0] <= 0) removeItem(sim.pc.inv, resref, 1);
+			gameLog("combat", `Used ${resref}.`);
+			itemDetail.set({ ...itemDetail.get(), open: false });
+			void pushTrade();
+			pushChar();
+			draw();
+		});
+	},
 });
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();

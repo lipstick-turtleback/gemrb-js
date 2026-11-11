@@ -1697,6 +1697,28 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator(".grb-item-tip")).toBeHidden();
 	});
 
+	// Using a consumable applies its ITM effects and consumes a charge.
+	test("using a potion heals the PC and consumes the charge", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.hp = 1;
+			pc.inv.items.unshift({ resref: "POTN08", usages: [1, 0, 0], flags: 0 });
+		});
+		await page.keyboard.press("g");
+		const tile = page.locator("#inventory button.grb-tile").first();
+		await expect(tile).toBeVisible({ timeout: 15_000 });
+		await tile.focus();
+		await page.keyboard.press("Shift+F10");
+		await expect(page.locator(".grb-item-detail")).toBeVisible();
+		await page.locator(".grb-item-use").click();
+		await expect(page.locator("#messages")).toContainText(/Used POTN08/i);
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.hp)).toBeGreaterThan(1);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

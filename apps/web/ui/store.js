@@ -249,6 +249,15 @@ export function getItemTipActions() {
 	return itemTipActions;
 }
 
+let itemUseActions = null;
+/** @param {{ use:(resref:string)=>void }} h */
+export function bindItemUse(h) {
+	itemUseActions = h;
+}
+export function getItemUseActions() {
+	return itemUseActions;
+}
+
 /** UI preferences (P8, spec §20): persisted to localStorage `grb-prefs`. */
 export const prefs = makeStore({
 	open: false,

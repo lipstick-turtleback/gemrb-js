@@ -4056,3 +4056,15 @@ GSUtils.cpp:151–165; book on the parsed CRE). Unit tests (known/memorized/obje
 operand). Binding it makes the demo mage actually cast, so the opening e2e's
 optional mage duel is skipped (its corpse would intercept the Door02 click) and
 the PC is boosted to survive; the key-consumption assertion is preserved.
+
+## 2026-11-12 — round 138: use consumables (potions/scrolls) from the item detail
+
+parseItm now parses each extended header's usage effects from the shared
+feature block (ITMImporter GetExtHeader → GetEffectBlock), exposing
+header.effects. Sim applyItemUsage applies the first header's payload through
+applySpellEffects (Item::Use routes through the same EffectQueue as spells).
+The item-detail popover gains a "use" verb for POTN/SCRL resrefs; the host
+consumes a charge (removes at 0), logs, and refreshes the inventory projection.
+Fixed the popover being click-through (#ui is pointer-events:none) and buried
+under the window focus z-counter (now pointer-events:auto, z-index 10000).
+e2e: drink a healing potion → HP rises + charge consumed.

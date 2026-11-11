@@ -1536,6 +1536,20 @@ export function castSpellEnd(caster, cast, world) {
  * targeting UI is ported. Returns {ok, name?, reason?}.
  * @param {import("./game.js").Game} game
  */
+/**
+ * Apply a consumable's usage effects (ITM first extended header) to the user.
+ * GemRB routes item use through the same EffectQueue as spells (Item::Use →
+ * AddEffects); we reuse applySpellEffects with the ITM headers as the payload.
+ * The host owns charge consumption / removal. Returns {ok, reason?}.
+ * @param {import("./game.js").Game} game
+ */
+export function applyItemUsage(game, actor, itm) {
+	const header = itm?.extHeaders?.[0];
+	if (!header?.effects?.length) return { ok: false, reason: "no usage effects" };
+	applySpellEffects(actor, { extHeaders: itm.extHeaders }, 0, actor?.level ?? 1, actor, game);
+	return { ok: true };
+}
+
 export async function castSpellNow(game, caster, resRef, target) {
 	const loader = game?.spellLoader;
 	if (!loader) return { ok: false, reason: "no spell backend" };

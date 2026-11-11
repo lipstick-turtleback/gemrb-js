@@ -25,6 +25,7 @@ import {
 	getEquipActions,
 	getItemDescribe,
 	getItemTipActions,
+	getItemUseActions,
 	getTradeActions,
 	itemDetail,
 	trade,
@@ -128,6 +129,15 @@ export function ItemDetail() {
 				weight {it.weight} · price {it.price}
 				{it.count > 1 ? ` · ×${it.count}` : ""}
 			</p>
+			{it.usable ? (
+				<button
+					type="button"
+					class="grb-item-use"
+					onClick={() => getItemUseActions()?.use(it.resref)}
+				>
+					use
+				</button>
+			) : null}
 		</div>
 	);
 }

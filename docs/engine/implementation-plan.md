@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 138 adds using consumables (potions/scrolls) from the item detail:
+ITM usage effects parsed + applied, charge consumed.
+[Inventory spec](./specs/inventory.md).
+
 Round 137 binds HaveSpell, the largest unbound BCS condition (audit), with
 unit tests; scripted casters now check their spellbook.
 [BCS spec](./specs/bcs-interpreter.md).
