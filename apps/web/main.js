@@ -23,6 +23,7 @@ import {
 	PATH_MAP_FLAGS,
 	parse2da,
 	parseBam,
+	parseCre,
 	parseGam,
 	parseIds,
 	parseItm,
@@ -127,6 +128,7 @@ import {
 } from "./sprites.js";
 import { initDebugPanel } from "./ui/debug.js";
 import { mountUI } from "./ui/overlays.jsx";
+import { loadPrefs } from "./ui/prefs.js";
 import { initShell, setChip } from "./ui/shell.js";
 import { setSlotLabel, slotLabel } from "./ui/slots.js";
 import {
@@ -140,13 +142,17 @@ import {
 	dialog,
 	dock,
 	gameLog,
+	help,
 	inspect,
 	itemDetail,
 	journal,
+	mapUi,
 	mirrorEngine,
 	party,
 	popups,
+	prefs,
 	pushMessage,
+	spells,
 	trade,
 } from "./ui/store.js";
 // Overlay stylesheet (P0, docs/web/ui-overhaul.md): SCSS → dist/main.css via
@@ -218,9 +224,17 @@ function pushPopups() {
 // P1 shell (spec §4/§6/§7): session bar + permanent #pick, Debug Panel
 // rectangle, and the nav-rail action seam (store-driven window toggles).
 // Bind before mountUI so the rail's first render already has its actions.
+loadPrefs();
 initShell();
 initDebugPanel();
-bindUiActions({ toggleInventory, toggleChar, toggleEquip, toggleJournal });
+bindUiActions({
+	toggleInventory,
+	toggleChar,
+	toggleEquip,
+	toggleJournal,
+	toggleSpellbook,
+	toggleMap,
+});
 // P6 item detail: resolve icon + TLK description on demand (icons.js).
 bindItemDescribe(async (resref) => {
 	const d = await icons?.describe(resref);
@@ -1462,6 +1476,13 @@ async function startSim(resume = null) {
 	// View-side e2e hook: camera (screen↔world maths for click tests), a
 	// probe for resolved actor body sprites (WeakMap is not enumerable), and
 	// the host-side TLK name cache (rule 5: names never mutate sim actors).
+	window.__grbMap = {
+		get bitmap() {
+			return bitmap;
+		},
+		actors: () => sim?.map?.actors ?? [],
+		pc: () => sim?.pc,
+	};
 	window.__grbView = {
 		camera,
 		spriteFrames: (a) => actorSprites.get(a)?.frames?.length ?? 0,
@@ -2935,7 +2956,62 @@ function pushChar() {
 	});
 }
 
+async function pushSpells() {
+	const pc = sim?.pc;
+	if (!pc) {
+		spells.set({ ...spells.get(), known: [], memorized: [] });
+		return;
+	}
+	let cre = pc.cre;
+	if (!cre && pc.creResRef && game?.scheduler) {
+		try {
+			const b = await game.scheduler.getBytes(pc.creResRef, TYPE_BY_EXT.cre);
+			cre = parseCre({ name: pc.creResRef, bytes: b });
+		} catch {
+			cre = null;
+		}
+	}
+	const known = [];
+	for (const sp of cre?.knownSpells ?? []) {
+		let name = sp.resRef;
+		let url = null;
+		try {
+			const b = await game.scheduler.getBytes(sp.resRef, TYPE_BY_EXT.spl);
+			const spl = parseSpl({ name: sp.resRef, bytes: b });
+			name = (await tlkStr(spl.spellNameIdentified ?? spl.spellName)) || sp.resRef;
+			url = (await icons?.iconUrl(spl.spellbookIcon)) ?? null;
+		} catch {
+			/* keep resref */
+		}
+		known.push({ resRef: sp.resRef, level: sp.level, name, url });
+	}
+	known.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
+	const memorized = (cre?.memorizedSpells ?? []).map((m) => m.resRef ?? m);
+	// The sim has no spellbook yet (spells.js: "actors carry no spellbook"),
+	// so casting from the UI is honestly disabled with a reason.
+	spells.set({ ...spells.get(), known, memorized, castable: false });
+}
+function toggleSpellbook(open = !spells.get().open) {
+	autoPauseOnOpen(open);
+	spells.set({ ...spells.get(), open });
+	if (open) void pushSpells();
+}
+function toggleMap(open = !mapUi.get().open) {
+	autoPauseOnOpen(open);
+	mapUi.set({ ...mapUi.get(), open });
+}
+
+// P8 auto-pause preference: opening a management panel pauses only if the
+// user opted in; never auto-resume a game that was already paused.
+function autoPauseOnOpen(open) {
+	if (open && prefs.get().autoPause && sim && !sim.paused) {
+		sim.paused = true;
+		setChip({ paused: true });
+	}
+}
+
 function toggleChar(open = !char.get().open) {
+	autoPauseOnOpen(open);
 	char.set({ ...char.get(), open });
 	if (open) pushChar();
 }
@@ -2943,6 +3019,7 @@ function toggleChar(open = !char.get().open) {
 // The equipment paperdoll (#equip) has its own toggle, independent of the
 // character sheet (user request 2026-11-09).
 function toggleEquip(open = !char.get().equipOpen) {
+	autoPauseOnOpen(open);
 	char.set({ ...char.get(), equipOpen: open });
 	if (open) pushChar();
 }
@@ -3150,6 +3227,7 @@ function resetTradeUi() {
 
 function toggleInventory() {
 	const open = !trade.get().invOpen;
+	autoPauseOnOpen(open);
 	trade.set({ ...trade.get(), invOpen: open });
 	if (open) void pushTrade();
 }
@@ -3540,6 +3618,7 @@ async function refreshJournal() {
 }
 
 function toggleJournal(open = !journal.get().open) {
+	autoPauseOnOpen(open);
 	journal.set({ ...journal.get(), open });
 	if (open) void refreshJournal();
 }
@@ -3548,6 +3627,11 @@ function toggleJournal(open = !journal.get().open) {
 // (the scheduler freezes; actors and scripts idle in place). While a dialog
 // is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
 window.addEventListener("keydown", (e) => {
+	// P8 help overlay unwinds first, then item detail (Esc law).
+	if (e.key === "Escape" && help.get().open) {
+		help.set({ open: false });
+		return;
+	}
 	// P6 item detail unwinds first (spec §12.3 / Esc law).
 	if (e.key === "Escape" && itemDetail.get().open) {
 		itemDetail.set({ ...itemDetail.get(), open: false });
@@ -3696,6 +3780,24 @@ window.addEventListener("keydown", (e) => {
 	if (e.key === "e" || e.key === "E") {
 		e.preventDefault();
 		toggleEquip();
+		return;
+	}
+	// P8: help overlay (?)
+	if (e.key === "?") {
+		e.preventDefault();
+		help.set({ open: true });
+		return;
+	}
+	// P7: spellbook (B) and map (M) — web-native keys (BG2 reaches these
+	// from the action bar); documented deviation.
+	if (e.key === "b" || e.key === "B") {
+		e.preventDefault();
+		toggleSpellbook();
+		return;
+	}
+	if (e.key === "m" || e.key === "M") {
+		e.preventDefault();
+		toggleMap();
 		return;
 	}
 });

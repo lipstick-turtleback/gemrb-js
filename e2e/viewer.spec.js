@@ -1155,6 +1155,49 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.mouse.up();
 	});
 
+	// P8 (spec §20/§21): settings apply UI scale; help overlay opens/closes.
+	test("settings scale + help overlay", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.locator("#session-btn").click();
+		await page.locator("#open-settings").click();
+		await expect(page.locator("#settings")).toBeVisible();
+		await page.locator("#settings select").first().selectOption("125");
+		await expect
+			.poll(() => page.evaluate(() => document.documentElement.style.fontSize))
+			.toBe("17.5px");
+		await page.locator("#settings .grb-close").click();
+		await page.keyboard.press("?");
+		await expect(page.locator("#help")).toBeVisible();
+		await expect(page.locator("#help")).toContainText(/pause/);
+		await page.keyboard.press("Escape");
+		await expect(page.locator("#help")).toHaveCount(0);
+	});
+
+	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
+	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.keyboard.press("b");
+		await expect(page.locator("#spellbook")).toBeVisible();
+		await page.keyboard.press("b");
+		await expect(page.locator("#spellbook")).toHaveCount(0);
+		await page.keyboard.press("m");
+		const map = page.locator("#map");
+		await expect(map).toBeVisible();
+		await expect(map.locator("canvas.grb-map-canvas")).toBeVisible();
+		await page.keyboard.press("m");
+		await page.keyboard.press("j");
+		const journal = page.locator("#journal");
+		await expect(journal).toBeVisible();
+		await expect(journal.locator(".grb-journal-cols")).toBeVisible();
+		await expect(journal.locator(".grb-journal-detail")).toBeVisible();
+	});
+
 	// P5 dialogue (spec §11): speaker portrait from real CRE bytes and the
 	// expandable conversation history of previous turns.
 	test("dialogue shows speaker portrait and conversation history", async ({ page }) => {

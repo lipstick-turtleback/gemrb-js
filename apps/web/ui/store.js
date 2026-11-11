@@ -189,6 +189,25 @@ export function gameLog(cat, text, name = null) {
 	pushMessage({ cat, name, text });
 }
 
+/** Spellbook (P7, spec §14): {open, known:[{resRef,level,name,url}],
+ * memorized:[resRef], castable:boolean}. Host-resolved from CRE + SPL. */
+export const spells = makeStore({ open: false, known: [], memorized: [], castable: false });
+
+/** Map (P7, spec §16): {open}. The window draws the area raster + markers. */
+export const mapUi = makeStore({ open: false });
+
+/** UI preferences (P8, spec §20): persisted to localStorage `grb-prefs`. */
+export const prefs = makeStore({
+	open: false,
+	scale: 100,
+	density: "compact",
+	blur: true,
+	autoPause: false,
+});
+
+/** Help overlay (P8): {open}. */
+export const help = makeStore({ open: false });
+
 /** Item drag (P6, spec §12): null or {from:"inv"|"chest", index, url, name,
  * x, y}. A projection of the pointer; the drop dispatches the same transfer
  * handlers as clicks. */

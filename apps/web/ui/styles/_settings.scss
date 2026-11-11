@@ -1,0 +1,118 @@
+// P8 (docs/web/ui-overhaul.md §20/§21): settings, help overlay, density,
+// reduced-motion, and responsive refinements.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+.grb-settings .grb-body {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+.grb-set-row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+	color: var(--text);
+	cursor: pointer;
+}
+.grb-set-row select {
+	margin-left: auto;
+	font-size: 12px;
+}
+.grb-set-reset {
+	margin-top: 4px;
+	border-color: var(--bad, #c05f55);
+	color: var(--bad, #c05f55);
+}
+
+#help {
+	position: absolute;
+	inset: 0;
+	z-index: 90;
+	display: grid;
+	place-items: center;
+	background: rgba(0, 0, 0, 0.5);
+	pointer-events: auto;
+}
+.grb-help-card {
+	width: min(560px, calc(100% - 32px));
+	max-height: calc(100% - 48px);
+	overflow-y: auto;
+	padding: 14px 16px;
+	background: var(--glass-strong);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 12px;
+	box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+}
+.grb-help-card h3 {
+	margin: 0 0 8px;
+	color: var(--accent);
+}
+.grb-help-cols {
+	display: flex;
+	gap: 24px;
+	flex-wrap: wrap;
+	font-size: 12px;
+}
+.grb-help-cols p {
+	margin: 3px 0;
+}
+.grb-help-card kbd {
+	background: var(--glass-fill-hi);
+	border: var(--hair);
+	border-radius: 4px;
+	padding: 0 5px;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 11px;
+	color: var(--accent);
+}
+.grb-help-card button {
+	margin-top: 10px;
+}
+
+/* Comfortable density (P8): larger controls/tiles. */
+body[data-density="comfortable"] .grb-tile {
+	width: 52px;
+	height: 52px;
+}
+body[data-density="comfortable"] #ui .grb-body {
+	font-size: 14px;
+}
+body[data-density="comfortable"] .grb-party-slot {
+	width: 68px;
+}
+
+/* Reduced motion (P8 a11y): kill all animation/transitions. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0s !important;
+		transition-duration: 0s !important;
+	}
+}
+
+/* Responsive (P8): narrow viewports stack docks and shrink windows. */
+@media (max-width: 720px) {
+	#party-dock {
+		top: 8px;
+		right: 8px;
+		transform: none;
+		flex-direction: row;
+	}
+	#nav-rail {
+		left: 8px;
+		top: auto;
+		bottom: 8px;
+		transform: none;
+		flex-direction: row;
+	}
+	#action-dock {
+		bottom: 52px;
+	}
+	#player-hud {
+		max-width: 260px;
+	}
+}

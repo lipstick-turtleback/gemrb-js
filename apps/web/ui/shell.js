@@ -6,6 +6,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { getVolume, isMuted, setMuted, setVolume } from "../sound.js";
+import { help, prefs } from "./store.js";
 
 /** @param {{paused?: boolean, area?: string}} s */
 export function setChip(s) {
@@ -79,6 +80,15 @@ export function initShell() {
 	document
 		.querySelector('#empty [data-action="pick"]')
 		?.addEventListener("click", () => document.getElementById("pick")?.click());
+	// P8: session-menu entries for settings + help.
+	document.getElementById("open-settings")?.addEventListener("click", () => {
+		prefs.set({ ...prefs.get(), open: true });
+		pop.hidden = true;
+	});
+	document.getElementById("open-help")?.addEventListener("click", () => {
+		help.set({ open: true });
+		pop.hidden = true;
+	});
 	// Reset UI Layout (spec §5.5): geometry keys only, then re-apply defaults.
 	document.getElementById("reset-layout")?.addEventListener("click", () => {
 		for (const k of Object.keys(localStorage)) {

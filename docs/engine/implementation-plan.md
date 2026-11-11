@@ -8,6 +8,11 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 118 lands UI overhaul P7+P8: spellbook/map/two-pane journal, UI
+settings, help overlay, auto-pause, density, reduced-motion and responsive
+reflows — completing the P0–P9 web UI overhaul.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 117 lands UI overhaul P6+P9: item detail + drag/drop, GemRB-parity
 Game Log (all replicas/casts/combat/world), two-sided dialog transcript, and
 redesigned record / backpack / party strip.

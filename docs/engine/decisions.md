@@ -3826,3 +3826,14 @@ window gained a two-sided auto-scrolling transcript; the character record got
 a portrait header + sectioned stats; the backpack got weight + worn/quick gear
 rows; the selected-party strip was reworked to less text / more info with
 equipped mini-icons and a color-coded HP bar.
+
+## 2026-11-11 — round 118: UI overhaul P7+P8 — spellbook/map/journal, prefs/help/a11y
+
+P7: spellbook window (CRE knownSpells + SPL icons/names, level tabs, memorized
+markers; casting honestly disabled until the sim ports a spellbook), area map
+window (original area raster + live party markers, zoom), and a two-pane
+journal (search + active/done filters + reading pane). Hotkeys B/M; nav-rail
+entries. P8: UI settings (scale/density/blur/auto-pause/reset, persisted
+`grb-prefs`, applied as root tokens), help overlay (? / session menu) with the
+full hotkey+mouse reference, auto-pause-on-management-panel preference,
+comfortable density, prefers-reduced-motion, and narrow-viewport dock reflow.

@@ -434,7 +434,7 @@ needed redesign; the selected-party strip should carry less text, more info,
 and equipped mini-icons.
 
 - **Log parity (§10 sharpened):** the message window mirrors GemRB — it shows
-  the *whole* conversation and world trace, not just overhead barks.
+  the _whole_ conversation and world trace, not just overhead barks.
   `onDisplayString` no longer drops `kind:"speaker"`; both `speaker` (NPC) and
   `party` (PC) replicas are logged (`dialog`) and appended to the shared
   transcript; `journal` lines log as `world`; casts log via a new

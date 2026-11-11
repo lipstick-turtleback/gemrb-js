@@ -15,6 +15,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ActionDock, PartyDock } from "./docks.jsx";
 import { ContainerWindow, DragGhost, InventoryWindow, ItemDetail } from "./inventory.jsx";
 import { LogPreview } from "./logpreview.jsx";
+import { MapWindow, SpellbookWindow } from "./management.jsx";
+import { HelpOverlay, SettingsWindow } from "./settings.jsx";
 import { shelf, shelfRestore } from "./shelf.js";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
 import {
@@ -25,9 +27,11 @@ import {
 	inspect,
 	journal,
 	logUi,
+	mapUi,
 	messages,
 	mirrorEngine,
 	popups,
+	spells,
 	trade,
 	verbose,
 } from "./store.js";
@@ -284,10 +288,14 @@ function MessageWindow() {
 }
 function JournalWindow() {
 	const state = useStore(journal);
+	const [query, setQuery] = useState("");
+	const [filter, setFilter] = useState("all");
+	const [sel, setSel] = useState(null);
 	const sections = [
-		["quests", (e) => e.section === JOURNAL_SECTION_UNSOLVED],
-		["completed quests", (e) => e.section === JOURNAL_SECTION_SOLVED],
+		["quests", "active", (e) => e.section === JOURNAL_SECTION_UNSOLVED],
+		["completed quests", "done", (e) => e.section === JOURNAL_SECTION_SOLVED],
 		[
+			"personal",
 			"personal",
 			// everything that is neither a live nor a done quest (chronicle
 			// MAIN + user notes). The second term used to repeat UNSOLVED —
@@ -295,30 +303,68 @@ function JournalWindow() {
 			(e) => e.section !== JOURNAL_SECTION_UNSOLVED && e.section !== JOURNAL_SECTION_SOLVED,
 		],
 	];
+	const q = query.trim().toLowerCase();
+	const match = (e) => !q || e.text.toLowerCase().includes(q);
+	const selected = sel != null ? state.entries[sel] : null;
 	return (
 		<WindowPanel
 			id="journal"
 			title="Journal — quests & chronicle"
 			class="grb-journal"
 			open={state.open}
-			defaultGeom={{ x: 420, y: 48, w: 420, h: 340 }}
+			defaultGeom={{ x: 420, y: 48, w: 520, h: 360 }}
 			onClose={() => journal.set({ ...journal.get(), open: false })}
 		>
-			{state.entries.length === 0 ? <p class="dim">the journal is empty</p> : null}
-			{sections.map(([title, sel]) => {
-				const entries = state.entries.filter(sel);
-				if (entries.length === 0) return null;
-				return (
-					<div key={title}>
-						<h3>{title}</h3>
-						{entries.map((e, i) => (
-							<p key={i}>
-								day {e.day}: {e.text}
-							</p>
-						))}
-					</div>
-				);
-			})}
+			<div class="grb-journal-tools grb-no-drag">
+				<input
+					type="search"
+					placeholder="search journal…"
+					value={query}
+					onInput={(e) => setQuery(e.currentTarget.value)}
+				/>
+				{["all", "active", "done"].map((f) => (
+					<button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+						{f}
+					</button>
+				))}
+			</div>
+			<div class="grb-journal-cols">
+				<div class="grb-journal-list">
+					{state.entries.length === 0 ? <p class="dim">the journal is empty</p> : null}
+					{sections.map(([title, key, selFn]) => {
+						if (filter !== "all" && filter !== key) return null;
+						const entries = state.entries
+							.map((e, i) => [e, i])
+							.filter(([e]) => selFn(e) && match(e));
+						if (entries.length === 0) return null;
+						return (
+							<div key={title}>
+								<h3>{title}</h3>
+								{entries.map(([e, i]) => (
+									<button
+										type="button"
+										key={i}
+										class={`grb-journal-entry${sel === i ? " grb-journal-sel" : ""}`}
+										onClick={() => setSel(i)}
+									>
+										day {e.day}: {e.text}
+									</button>
+								))}
+							</div>
+						);
+					})}
+				</div>
+				<div class="grb-journal-detail">
+					{selected ? (
+						<>
+							<h3>day {selected.day}</h3>
+							<p>{selected.text}</p>
+						</>
+					) : (
+						<p class="dim">select an entry to read it.</p>
+					)}
+				</div>
+			</div>
 		</WindowPanel>
 	);
 }
@@ -547,6 +593,20 @@ const RAIL = [
 		get: () => journal.get().open,
 		act: (a) => a.toggleJournal(),
 	},
+	{
+		key: "spellbook",
+		label: "Spellbook (B)",
+		d: "M8 2l1.8 3.6L14 6.4l-3 2.9.7 4.1L8 11.5l-3.7 1.9.7-4.1-3-2.9 4.2-.8z",
+		get: () => spells.get().open,
+		act: (a) => a.toggleSpellbook(),
+	},
+	{
+		key: "map",
+		label: "Map (M)",
+		d: "M2 4l4-1.5 4 1.5 4-1.5v9.5l-4 1.5-4-1.5-4 1.5z M6 2.5v9.5 M10 4v9.5",
+		get: () => mapUi.get().open,
+		act: (a) => a.toggleMap(),
+	},
 ];
 function NavRail() {
 	useStore(trade);
@@ -615,6 +675,10 @@ export function App() {
 			    .grb-win root, rule 6 — the old second render root into a
 			    page-level #dlg host is gone, user request 2026-11-08). */}
 			<DialogWindow />
+			<SpellbookWindow />
+			<MapWindow />
+			<SettingsWindow />
+			<HelpOverlay />
 			<DragGhost />
 			<ItemDetail />
 		</>
