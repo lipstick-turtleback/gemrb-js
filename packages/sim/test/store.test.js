@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+	buyCure,
 	buyDrink,
 	buyFromStore,
 	buyPrice,
@@ -111,4 +112,16 @@ test("sellToStore pays and records depreciation", () => {
 	g.pc.inv.items.push(makeStack({ resref: "SW1H01", count: 1 }));
 	const r2 = sellToStore(g, s, 0, { price: 100 });
 	assert.equal(r2.price, 35);
+});
+
+test("buyCure charges the price and returns the cure resref", () => {
+	const s = createSession({ ...STO, cures: [{ resref: "SPIN938", price: 50 }] });
+	const g = game(120);
+	const r = buyCure(g, s, 0);
+	assert.equal(r.ok, true);
+	assert.equal(r.price, 50);
+	assert.equal(r.resref, "SPIN938");
+	assert.equal(g.pc.inv.gold, 70);
+	assert.equal(buyCure(g, s, 3).ok, false);
+	assert.equal(buyCure(game(1), s, 0).ok, false);
 });

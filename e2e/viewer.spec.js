@@ -1507,6 +1507,33 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.hp)).toBeLessThan(hp0);
 	});
 
+	// Temple cures: buyCure charges gold and the host applies the cure SPL.
+	test("store offers cures that charge gold and apply the spell", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.pc.inv.gold = 100000;
+		});
+		await page.locator("#open-store").click();
+		await expect(page.locator("#store .grb-store-row").first()).toBeVisible({ timeout: 15_000 });
+		// ribald3 has no cures; inject one (temple service) and refresh
+		await page.evaluate(() => {
+			window.__grbMap.store().sto.cures.push({ resref: "SPIN938", price: 50 });
+		});
+		await page.evaluate(() => window.__grbMap.refreshStore());
+		await expect(page.locator("#store .grb-store-drinks", { hasText: "cures" })).toBeVisible();
+		const g0 = await page.evaluate(() => window.__grbSim.pc.inv.gold);
+		await page
+			.locator("#store .grb-store-drinks", { hasText: "cures" })
+			.locator("button")
+			.first()
+			.click();
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.inv.gold)).toBeLessThan(g0);
+		await expect(page.locator("#messages")).toContainText(/cure/i);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

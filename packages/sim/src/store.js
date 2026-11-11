@@ -93,6 +93,21 @@ export function buyDrink(game, session, index) {
 }
 
 /**
+ * Temple cure service: charges the cure price and returns the cure SPL resref
+ * for the host to apply (castSpellNow on the PC). Returns {ok, reason?, price?,
+ * resref?}. Mirrors buyDrink's "charge + return resource" split so the economy
+ * stays I/O-free.
+ */
+export function buyCure(game, session, index) {
+	const cure = session.sto.cures[index];
+	if (!cure) return { ok: false, reason: "no such cure" };
+	const pc = game.pc;
+	if ((pc.inv?.gold ?? 0) < cure.price) return { ok: false, reason: "not enough gold" };
+	pc.inv.gold -= cure.price;
+	return { ok: true, price: cure.price, resref: cure.resref };
+}
+
+/**
  * Temple/store identify service: charges idPrice and sets the identified bit
  * on backpack[invIndex]. Returns {ok, reason?, price?}.
  */

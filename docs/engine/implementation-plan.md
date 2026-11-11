@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 130 completes the store services with temple cures (buyCure +
+merchant cures list), covering all STO service types.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 129 enables spellbook casting (castSpellNow instant payload via the
 world spellLoader), with cast-at-hover / cast-on-self buttons.
 [UI overhaul](../web/ui-overhaul.md).

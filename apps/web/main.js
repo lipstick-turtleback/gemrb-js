@@ -50,6 +50,7 @@ import {
 	bootArea,
 	buildScriptRegistry,
 	buildSlotMatrix,
+	buyCure,
 	buyDrink,
 	buyFromStore,
 	buyPrice,
@@ -574,12 +575,21 @@ async function refreshMerchant() {
 		const d = storeSession.sto.drinks[i];
 		drinks.push({ index: i, name: (await tlkStr(d.nameStrRef)) || d.rumour, price: d.price });
 	}
+	const cures = [];
+	for (let i = 0; i < storeSession.sto.cures.length; i++) {
+		const c = storeSession.sto.cures[i];
+		let name = c.resref;
+		const spl = await sim.game?.spellLoader?.load(c.resref);
+		if (spl) name = (await tlkStr(spl.spellNameIdentified ?? spl.spellName)) || c.resref;
+		cures.push({ index: i, name, price: c.price });
+	}
 	merchant.set({
 		...merchant.get(),
 		gold: sim.pc.inv.gold,
 		sale,
 		sell,
 		drinks,
+		cures,
 		idPrice: storeSession.sto.idPrice,
 		canIdentify: Boolean(storeSession.sto.flags & STORE_FLAGS.IDENTIFY),
 	});
@@ -647,6 +657,19 @@ bindMerchantHandlers({
 		else gameLog("status", `Cannot identify: ${r.reason}.`);
 		void refreshMerchant();
 		void pushTrade();
+		pushChar();
+	},
+	cure: (i) => {
+		if (!storeSession || !sim) return;
+		const r = buyCure({ pc: sim.pc }, storeSession, i);
+		if (r.ok) {
+			gameLog("trade", `Received a cure for ${r.price} gp.`);
+			void castSpellNow(sim.game, sim.pc, r.resref, sim.pc).then((c) => {
+				if (c.ok) gameLog("combat", `${c.name} takes effect.`);
+				draw();
+			});
+		} else gameLog("status", `Cannot buy cure: ${r.reason}.`);
+		void refreshMerchant();
 		pushChar();
 	},
 	close: () => {
@@ -1730,6 +1753,8 @@ async function startSim(resume = null) {
 		},
 		fog: () => fogCanvas,
 		refreshSpells: () => pushSpells(),
+		store: () => storeSession,
+		refreshStore: () => refreshMerchant(),
 		actors: () => sim?.map?.actors ?? [],
 		pc: () => sim?.pc,
 	};

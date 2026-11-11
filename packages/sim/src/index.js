@@ -352,6 +352,7 @@ export {
 	StatTable,
 } from "./stats.js";
 export {
+	buyCure,
 	buyDrink,
 	buyFromStore,
 	buyPrice,

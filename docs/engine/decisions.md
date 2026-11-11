@@ -3971,3 +3971,12 @@ convenience delivers instantly so the book is usable before the targeting UI
 is ported. castable is gated on sim.game.spellLoader. Unit tests (payload +
 gating) and an e2e (inject a known spell, cast on self, log + HP drop). Also
 hardened the log-preview e2e against a sim-boot race.
+
+## 2026-11-11 — round 130: temple cures complete the store services
+
+buyCure (sim/store.js) charges the cure price and returns the cure SPL resref
+(charge+return-resource split, like buyDrink, keeping the economy I/O-free);
+the host applies it via castSpellNow on the PC. The merchant window gains a
+cures list ("receive"). With buy/sell/drinks/identify/cures the STO service
+types (store/tavern/temple) are all covered. Unit (buyCure) + e2e (inject a
+cure into ribald3, receive, gold drop + log).

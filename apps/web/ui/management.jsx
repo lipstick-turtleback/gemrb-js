@@ -251,6 +251,20 @@ export function MerchantWindow() {
 					))}
 				</div>
 			) : null}
+			{st.cures?.length ? (
+				<div class="grb-store-drinks">
+					<h3>cures</h3>
+					{st.cures.map((c) => (
+						<div key={c.index} class="grb-store-row">
+							<span class="grb-store-name">{c.name}</span>
+							<span class="grb-store-price">{c.price} gp</span>
+							<button type="button" onClick={() => actions?.cure(c.index)}>
+								receive
+							</button>
+						</div>
+					))}
+				</div>
+			) : null}
 		</WindowPanel>
 	);
 }
