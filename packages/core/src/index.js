@@ -130,6 +130,7 @@ export {
 	Wed,
 	WedOverlay,
 } from "./formats/wed.js";
+export { parseWmp, WMP_V1 } from "./formats/wmp.js";
 export { createLogger, LOG_LEVEL, logFormat, mainLogger, parseLogLevel } from "./logging.js";
 export { RgbaCanvas } from "./render/canvas.js";
 export { DirectorySource } from "./resources/directory-source.js";

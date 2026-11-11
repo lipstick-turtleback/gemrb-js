@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 132 ports the WMP world-map codec (maps/area entries/links) with
+fixture tests — groundwork for the overland map UI.
+[Savegame/store audit](./specs/feature-audit.md).
+
 Round 131 ports the StartStore script action so NPC scripts open the
 merchant UI, closing the store loop.
 [UI overhaul](../web/ui-overhaul.md).

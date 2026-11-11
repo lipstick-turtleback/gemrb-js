@@ -3990,3 +3990,15 @@ the store loop (codec → economy → services → UI → script trigger). Upstr
 "already open" bail is owned by the host (openStore replaces the session).
 Unit (registry handler forwards resref+id) + e2e (queue StartStore on the PC,
 merchant opens with ribald3 stock).
+
+## 2026-11-11 — round 132: WMP (world map) codec
+
+Port the WMP v1 reader (GemRB WMPImporter Open/GetWorldMap/GetAreaEntry/
+GetAreaLink read order): 16 B header, 184 B map entries (map MOS resref,
+dimensions, area-name strref, icon resref, flags), area entries (area/script
+names, status, icon seq, x/y, caption/tooltip strrefs, load-screen, 8-direction
+link index/count) and area links (dest entry point, distance, direction flags,
+encounter resrefs/chance), each with the upstream 128 B skips. The map bitmap
+(MOS) and icons (BAM) stay host-resolved. Exported parseWmp + WMP_V1 with
+synthetic fixture tests (maps/areas/links, empty, signature gating). Groundwork
+for the overland map UI; the demo ships no WMP, so it is synthetic-proven.
