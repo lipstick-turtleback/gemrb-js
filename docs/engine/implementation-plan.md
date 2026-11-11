@@ -8,6 +8,12 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 112 lands UI overhaul P0+P1: SCSS token extraction with the shared
+esbuild/sass build, the retired top row (status chip, permanent Open-game
+folder, Session popover, nav rail) and the movable rectangular Debug Panel
+(dev-open), plus 50% default master volume with a visible mute control.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 111 lands the web UI overhaul spec (v2): frosted-glass Preact
 overlay, rectangular movable debug panel (open by default in dev/debug
 builds), permanent "Open game folder" session action, phased P0–P8 under

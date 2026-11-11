@@ -121,12 +121,15 @@ import {
 	STANCE,
 	stancePlaysOnce,
 } from "./sprites.js";
+import { initDebugPanel } from "./ui/debug.js";
 import { mountUI } from "./ui/overlays.jsx";
+import { initShell, setChip } from "./ui/shell.js";
 import { setSlotLabel, slotLabel } from "./ui/slots.js";
 import {
 	bindDialogHandlers,
 	bindEquipHandlers,
 	bindTradeHandlers,
+	bindUiActions,
 	char,
 	dialog,
 	gameLog,
@@ -202,6 +205,12 @@ function pushPopups() {
 	}
 	popups.set(items);
 }
+// P1 shell (spec §4/§6/§7): session bar + permanent #pick, Debug Panel
+// rectangle, and the nav-rail action seam (store-driven window toggles).
+// Bind before mountUI so the rail's first render already has its actions.
+initShell();
+initDebugPanel();
+bindUiActions({ toggleInventory, toggleChar, toggleEquip, toggleJournal });
 mountUI(el("ui"));
 /** @type {ImageBitmap|null} */
 let bitmap = null;
@@ -284,19 +293,19 @@ window.__grbPushMessage = pushMessage; // e2e hook (log scrollback overflow law)
 // anim-harness.html) in a new tab. All query params are forwarded — the
 // harness reads `game`, `scale`, `creatures=ALL` and ignores the rest, so a
 // dev-mounted viewer opens a harness against the same install.
-el("harness").addEventListener("click", () => {
+el("harness")?.addEventListener("click", () => {
 	const q = new URLSearchParams(location.search).toString();
 	window.open(`./anim-harness.html${q ? `?${q}` : ""}`, "_blank");
 });
 
 // #scripts: same for the compiled-script (BCS) inspection page.
-el("scripts").addEventListener("click", () => {
+el("scripts")?.addEventListener("click", () => {
 	const q = new URLSearchParams(location.search).toString();
 	window.open(`./scripts-harness.html${q ? `?${q}` : ""}`, "_blank");
 });
 
 // #dlgs: same for the dialog (DLG/TLK) inspection page.
-el("dlgs").addEventListener("click", () => {
+el("dlgs")?.addEventListener("click", () => {
 	const q = new URLSearchParams(location.search).toString();
 	window.open(`./dlg-harness.html${q ? `?${q}` : ""}`, "_blank");
 });
@@ -306,7 +315,7 @@ el("dlgs").addEventListener("click", () => {
 // applyChargen writes the fresh roll onto the live PC (same Scriptable, same
 // position/facing, party/container refs untouched), then the UI stores get
 // re-pushed; the area never reboots and travel never rerolls.
-el("regen").addEventListener("click", async () => {
+el("regen")?.addEventListener("click", async () => {
 	const session = sim;
 	const pc = session?.pc;
 	if (!pc || session?.traveling) return;
@@ -398,7 +407,7 @@ async function boot(filesystem, label, autoArea) {
 		icons = createIconService(scheduler, { tlk: tlkStr });
 		window.__grbGame = game; // e2e hook (scheduler + area list)
 		areasEl.disabled = false;
-		el("regen").disabled = false; // reroll needs a booted area + PC
+		el("regen")?.toggleAttribute("disabled", false); // reroll needs a booted area + PC
 		areasEl.replaceChildren(
 			new Option(`— ${renderable.length} renderable areas in this install —`, ""),
 			...renderable.map((a) => new Option(a, a)),
@@ -431,13 +440,17 @@ async function boot(filesystem, label, autoArea) {
 // URL mode: ?game=/game&area=AR0601 — drives the e2e tests without a click.
 const bootParams = new URLSearchParams(location.search);
 // Host-only speed control. Keep the engine's tick duration and rules intact.
-const tickSpeedSelect = /** @type {HTMLSelectElement} */ (el("tick-speed"));
+// Dev-only control (spec §6): absent in release builds — bind null-safe.
+const tickSpeedSelect = /** @type {HTMLSelectElement | null} */ (el("tick-speed"));
 const requestedSpeed = bootParams.get("grbTickSpeed");
-tickSpeedSelect.value = requestedSpeed === "5" || requestedSpeed === "10" ? requestedSpeed : "1";
-let tickSpeed = Number(tickSpeedSelect.value);
-tickSpeedSelect.addEventListener("change", () => {
+let tickSpeed = 1;
+if (tickSpeedSelect) {
+	tickSpeedSelect.value = requestedSpeed === "5" || requestedSpeed === "10" ? requestedSpeed : "1";
 	tickSpeed = Number(tickSpeedSelect.value);
-});
+	tickSpeedSelect.addEventListener("change", () => {
+		tickSpeed = Number(tickSpeedSelect.value);
+	});
+}
 if (bootParams.has("game")) {
 	const area = bootParams.get("area")?.toUpperCase();
 	boot(new HttpFilesystem(bootParams.get("game")), bootParams.get("game"), area);
@@ -597,10 +610,13 @@ async function prepareAreaView(scheduler, name) {
 
 function displayArea(name, { area, image, doors = new Map() }, campaignStart = null) {
 	areasEl.value = name;
+	setChip({ area: name });
 	entities = area.entities;
 	areaData = { ...area, campaignStart };
 	el("entswrap").hidden = false;
 	el("hlwrap").hidden = false;
+	el("ovl-note").hidden = true;
+	el("hl-note").hidden = true;
 	el("gridwrap").hidden = !area.searchmap;
 	searchGrid = sim?.map.searchmap ?? (area.searchmap ? new Searchmap(area.searchmap) : null);
 	el("walkwrap").hidden = !area.searchmap;
@@ -1611,6 +1627,8 @@ function stopSim() {
 	simGen++; // invalidate in-flight boots
 	el("export-save").disabled = true;
 	el("party-ai-wrap").hidden = true;
+	el("ovl-note").hidden = false;
+	el("hl-note").hidden = false;
 	closeInspect(); // the inspected actor dies with the sim (new area = new actors)
 	pendingAction = null; // queued walk-then-act dies with it too
 	closeCtxMenu();
@@ -3239,7 +3257,6 @@ function orderAttack(target) {
 // (screenPosOf) for hosts that want it; its buttons own their clicks like in
 // every other window now.
 let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
-let dlgLogText = null; // last line pushed to the game log (dedupe re-renders)
 
 /** Actor position in stage px (screen = world × scale + t; see pointer code). */
 function screenPosOf(actor) {
@@ -3256,10 +3273,7 @@ async function renderDialog() {
 	const session = sim?.game.activeDialog ?? null;
 	const gen = ++dlgGen;
 	if (!session || session.ended) {
-		if (dialog.get().open) {
-			gameLog("dialog", "conversation ended.");
-			dlgLogText = null;
-		}
+		if (dialog.get().open) gameLog("dialog", "conversation ended.");
 		dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
 		return;
 	}
@@ -3267,20 +3281,11 @@ async function renderDialog() {
 	const opts = await session.options();
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
 	const auto = session.autoOption();
-	// Host-resolves-text law: the header names the talker (TLK long name)
-	// plus race/type IDS symbols (creature-info.js) — who am I talking to.
-	const name =
-		((await tlkStr(session.target?.longNameStrRef ?? -1)) ?? "").trim() ||
-		session.target?.shortName ||
-		session.target?.scriptName ||
-		`#${session.target?.globalId ?? "?"}`;
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
-	// The talk window narrates itself into the game log too (world-event law:
-	// the log holds the conversation, not just the window).
-	if (text && text !== dlgLogText) {
-		dlgLogText = text;
-		gameLog("dialog", text, name);
-	}
+	// Single-source law (user report 2026-11-11: duplicated dialog entries):
+	// spoken lines reach the log exactly once, via onDisplayString (story)
+	// with the true speaker. The dialog category keeps only meta events
+	// (begin / chosen replies / end); the window shows the current text.
 	dialog.set({
 		open: true,
 		speaker: creatureIdentity(session.target, {
@@ -3337,7 +3342,6 @@ function closeDialog() {
 	dlgGen++; // cancel in-flight renders
 	if (sim?.game.activeDialog) sim.game.activeDialog.end();
 	if (dialog.get().open) gameLog("dialog", "conversation ended.");
-	dlgLogText = null;
 	dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
 }
 bindDialogHandlers({ act: chooseDialogOption, close: closeDialog });
@@ -3474,7 +3478,8 @@ window.addEventListener("keydown", (e) => {
 	if (e.code === "Space") {
 		e.preventDefault(); // the page must not scroll
 		sim.paused = !sim.paused;
-		// No StatusHud anymore — pause is a log line like everything else.
+		// Pause stays a log line AND the always-visible status chip (spec §4).
+		setChip({ paused: sim.paused });
 		status(sim.paused ? "PAUSED" : "resumed");
 		return;
 	}

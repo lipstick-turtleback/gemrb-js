@@ -55,6 +55,11 @@
 }
 #ui .grb-body {
 	flex: 1;
+	/* Flex column so inner scrollers (.grb-logscroll flex:1 min-height:0)
+	   actually own the overflow — the always-pinned log law depends on it
+	   (user report 2026-11-11: log never autoscrollled). */
+	display: flex;
+	flex-direction: column;
 	overflow-y: auto;
 	padding: 8px 10px;
 }

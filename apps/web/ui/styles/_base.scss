@@ -20,23 +20,6 @@ body {
 	display: flex;
 	flex-direction: column;
 }
-header {
-	display: flex;
-	gap: 6px;
-	align-items: center;
-	flex-wrap: wrap;
-	padding: 6px 10px;
-	font-size: 13px;
-	background: var(--glass-strong);
-	backdrop-filter: var(--blur);
-	-webkit-backdrop-filter: var(--blur);
-	border-bottom: var(--hair);
-}
-header .title {
-	font-weight: 600;
-	color: var(--accent);
-	margin-right: 6px;
-}
 select,
 button {
 	background: var(--glass-fill);
@@ -50,36 +33,18 @@ button {
 select {
 	max-width: 340px;
 }
+/* Native controls wear the palette, not the browser blue (spec §3). */
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+	accent-color: var(--accent);
+}
 button:hover,
 select:hover {
 	background: var(--glass-fill-hi);
 	border-color: var(--accent);
 }
-/* dev pages collapsed (ui polish 2026-11-10): one summary line until opened */
-#devtools {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	color: var(--dim);
-}
-#devtools > summary {
-	cursor: pointer;
-	user-select: none;
-	list-style: none;
-	padding: 3px 8px;
-	border: var(--hair);
-	border-radius: 6px;
-	background: var(--glass-fill);
-}
-#devtools > summary:hover {
-	border-color: var(--accent);
-}
-#devtools[open] > summary {
-	color: var(--text);
-}
-#devtools[open] {
-	flex-wrap: wrap;
-}
+/* Debug Panel control wrappers (P1: live inside #devtools fieldsets). */
 #entswrap {
 	display: flex;
 	align-items: center;

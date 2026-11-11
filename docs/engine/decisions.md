@@ -3746,3 +3746,19 @@ player-facing session action in every state** — the only way to start a
 new game, never a debug control (user law). Rule-6 ids and every e2e hook
 keep their contract via the spec's migration table; implementation is
 phased P0–P8 with the canvas and world raster untouched this pass.
+
+## 2026-11-11 — round 112: UI overhaul P0+P1 — glass styles, shell, Debug Panel
+
+P0 extracts the inline overlay CSS into `apps/web/ui/styles/*.scss`
+(tokens/base/windows/surfaces/scrollbars), bundled to `dist/main.css`
+through a shared esbuild config (`scripts/build-web.mjs` + sass plugin)
+used by `build:web`, `watch:web` and the dev server; presentation-identical
+plus in-palette thin scrollbars. P1 retires the top row: status chip with
+always-visible pause, permanent `#pick` (user law), Session popover for
+areas/saves/volume/reset, left nav rail, and the Debug Panel — a movable,
+resizable `<details id="devtools">` rectangle, open by default in dev/debug
+builds, F9 everywhere, dev-only groups gated, shared z-raise with windows.
+Master sound rides one GainNode at **50% default** (user law) with a visible
+top mute button and a popover slider (`grb-volume`/`grb-muted`). e2e
+choreography updated for the dev-open panel and popover-held saves; all
+rule-6 ids and hooks unchanged.

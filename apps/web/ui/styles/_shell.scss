@@ -7,7 +7,9 @@
 	position: absolute;
 	top: 8px;
 	left: 8px;
-	z-index: 10;
+	/* Above windows so the Session popover (z 62 inside this context) is
+	   never trapped under a floating panel. */
+	z-index: 62;
 	display: flex;
 	gap: 6px;
 	align-items: center;
@@ -106,6 +108,47 @@
 #nav-rail button[aria-pressed="true"] {
 	border-color: var(--accent);
 	color: var(--accent);
+}
+/* Master sound button: speaker glyph, muted state dimmed with a cross. */
+#sound-btn {
+	border-radius: 999px;
+	padding: 3px 8px;
+	display: grid;
+	place-items: center;
+}
+#sound-btn svg {
+	width: 14px;
+	height: 14px;
+	stroke: currentColor;
+	fill: none;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+#sound-btn .snd-off {
+	display: none;
+}
+#sound-btn.grb-muted {
+	color: var(--dim);
+}
+#sound-btn.grb-muted .snd-on {
+	display: none;
+}
+#sound-btn.grb-muted .snd-off {
+	display: block;
+}
+#session-pop .grb-vol {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 12px;
+	color: var(--dim);
+}
+#session-pop .grb-vol input[type="range"] {
+	flex: 1;
+	accent-color: var(--accent);
+	height: 4px;
+	cursor: pointer;
 }
 /* Pre-boot invitation card CTA (user law: the folder entry is always present). */
 #empty .grb-empty-cta {

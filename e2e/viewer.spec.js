@@ -68,6 +68,13 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			await dialog.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
 		}
 		const resume = page.getByRole("button", { name: "Resume autosave" });
+		// P1 (spec §7): save controls live in the Session popover now.
+		const openSession = async () => {
+			if (await page.locator("#session-pop").isHidden()) {
+				await page.locator("#session-btn").click();
+			}
+		};
+		await openSession();
 		await expect(resume).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator("#messages")).toContainText("Autosave created.");
 		const savedName = await page.evaluate(() => window.__grbSim.pc.name);
@@ -76,6 +83,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.goto("/?game=/game&area=AR0601");
 		await expect.poll(() => page.evaluate(() => window.__grbSim?.map.id)).toBe("AR0601");
 		await expect(page.locator("#areas")).toHaveValue("AR0601");
+		await openSession();
 		await resume.click();
 		await expect(page.locator("#messages")).toContainText("Autosave loaded.");
 		await expect(page.locator("#areas")).toHaveValue("AR0602");
@@ -105,6 +113,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await page.evaluate(() => window.__grbSim.game.setVariable("ExportProbe", "GLOBAL", 314));
 		const downloadEvent = page.waitForEvent("download");
+		await openSession();
 		await page.getByRole("button", { name: "Export save" }).click();
 		const download = await downloadEvent;
 		expect(download.suggestedFilename()).toBe("BG2-AR0602-save.zip");
@@ -112,11 +121,13 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.goto("/?game=/game&area=AR0601");
 		await expect.poll(() => page.evaluate(() => window.__grbSim?.map.id)).toBe("AR0601");
 		const chooserEvent = page.waitForEvent("filechooser");
+		await openSession();
 		await page.getByRole("button", { name: "Import save" }).click();
 		await (await chooserEvent).setFiles(path);
 		await expect(page.locator("#messages")).toContainText("Save imported.");
 		await expect(page.locator("#areas")).toHaveValue("AR0602");
 		expect(await page.evaluate(() => window.__grbSim.game.getVariable("ExportProbe"))).toBe(314);
+		await openSession();
 		await resume.click();
 		await expect(page.locator("#messages")).toContainText("Autosave loaded.");
 		expect(
@@ -144,12 +155,18 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		const errors = [];
 		page.on("pageerror", (error) => errors.push(error.message));
 		await page.goto("/?game=/game&grbLog=verbose");
+		// P1 (spec §6.2): dev builds boot with the Debug Panel OPEN, so the
+		// old blind double-click becomes an explicit close→reopen check.
+		const devtools = page.locator("#devtools");
+		await expect(devtools).toHaveJSProperty("open", true);
 		await page.locator("#devtools summary").click();
+		await expect(devtools).toHaveJSProperty("open", false);
+		await page.locator("#devtools summary").click();
+		await expect(devtools).toHaveJSProperty("open", true);
 		const tickSpeed = page.getByLabel("Tick speed");
 		await expect(tickSpeed).toHaveValue("1");
 		await expect(tickSpeed.locator("option")).toHaveText(["Normal", "5×", "10×"]);
 		await tickSpeed.selectOption("10");
-		await page.locator("#devtools summary").click();
 		await expect(page.locator("#messages")).toContainText(/You enter AR0602/i, {
 			timeout: 60_000,
 		});
@@ -168,6 +185,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await partyAi.check();
 		await expect(partyAi).toBeChecked();
 		await partyAi.uncheck();
+		// Close the Debug Panel for the world-play phase: an open dev rectangle
+		// legitimately blocks canvas clicks under it (spec §6 window law).
+		await page.locator("#devtools summary").click();
+		await expect(devtools).toHaveJSProperty("open", false);
 		const start = await page.evaluate(() => {
 			const { pc } = window.__grbSim;
 			const { scale, tx, ty } = window.__grbCamera;
@@ -257,7 +278,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			};
 		});
 		expect(recruited).toMatchObject({ joined: true, dialog: "IMOENJ", selection: true });
+		// Party AI lives in the Debug Panel now: reopen briefly for the state
+		// check, then close again so world clicks stay unobstructed.
+		await page.locator("#devtools summary").click();
 		await expect(partyAi).not.toBeChecked();
+		await page.locator("#devtools summary").click();
 		await expect
 			.poll(() =>
 				page.evaluate(() => {
@@ -525,7 +550,8 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				);
 			});
 		expect(await sameParty()).toBe(true);
-		await expect(partyAi).not.toBeChecked();
+		// Panel is closed during world play: read the control state directly.
+		expect(await page.evaluate(() => document.getElementById("party-ai").checked)).toBe(false);
 		// Imoen can trigger the return while the protagonist stays outside it.
 		await moveTo(2376, 1806);
 		await expect(page.locator("#areas")).toHaveValue("AR0602", { timeout: 30_000 });

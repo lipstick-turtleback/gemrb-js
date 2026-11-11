@@ -162,10 +162,29 @@ let msgSeq = 0;
 export function pushMessage(entry, max = 120) {
 	const e = typeof entry === "string" ? { cat: "world", text: entry } : entry;
 	const full = { cat: "world", t: Date.now(), key: ++msgSeq, ...e };
+	// Burst dedupe (spec §8.7, user report 2026-11-11): the same spoken line
+	// can arrive from two seams (dialog reply + DisplayString) milliseconds
+	// apart — keep the first, drop the twin. Later identical repeats stay.
+	const recent = messages.get().slice(-6);
+	if (recent.some((m) => m.text === full.text && full.t - m.t < 1500)) return;
 	messages.set([...messages.get().slice(-(max - 1)), full]);
 }
 
 /** pushMessage with the game-world shape: { cat, name?, text }. */
 export function gameLog(cat, text, name = null) {
 	pushMessage({ cat, name, text });
+}
+
+/**
+ * Nav-rail / shell action seam (P1, spec §4): main.js binds the same window
+ * toggles the hotkeys use, so rail buttons and keys can never drift apart.
+ * @type {{ toggleInventory: () => void, toggleChar: (open?: boolean) => void, toggleEquip: (open?: boolean) => void, toggleJournal: (open?: boolean) => void } | null}
+ */
+let uiActions = null;
+/** @param {NonNullable<typeof uiActions>} h */
+export function bindUiActions(h) {
+	uiActions = h;
+}
+export function getUiActions() {
+	return uiActions;
 }

@@ -3,12 +3,78 @@
 import { decodeAcm, mainLogger, TYPE_BY_EXT } from "@grb/core";
 
 let audioContext;
+let masterGain;
+
+// Master volume law (user request 2026-11-11): game cues were too loud at
+// unity gain — default to 50%. One master GainNode between every source and
+// the destination; the shell's top speaker button mutes everything in one
+// action, the Session popover slider adjusts, both persist locally.
+const VOL_KEY = "grb-volume";
+const MUTE_KEY = "grb-muted";
+export const DEFAULT_VOLUME = 0.5;
+
+function readVolume() {
+	try {
+		const raw = localStorage.getItem(VOL_KEY);
+		if (raw === null) return DEFAULT_VOLUME;
+		const v = Number(raw);
+		return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : DEFAULT_VOLUME;
+	} catch {
+		return DEFAULT_VOLUME;
+	}
+}
+let volume = readVolume();
+let muted = false;
+try {
+	muted = localStorage.getItem(MUTE_KEY) === "1";
+} catch {
+	/* private mode: session-only mute */
+}
+
+function applyGain() {
+	if (masterGain) masterGain.gain.value = muted ? 0 : volume;
+}
+
+/** The shared master bus; created lazily with the context. */
+function master() {
+	if (!audioContext) return null;
+	if (!masterGain) {
+		masterGain = audioContext.createGain();
+		masterGain.connect(audioContext.destination);
+	}
+	applyGain();
+	return masterGain;
+}
+
+export function getVolume() {
+	return volume;
+}
+export function isMuted() {
+	return muted;
+}
+/** @param {number} v 0..1 */
+export function setVolume(v) {
+	volume = Math.min(1, Math.max(0, v));
+	try {
+		localStorage.setItem(VOL_KEY, String(volume));
+	} catch {}
+	applyGain();
+}
+/** @param {boolean} m */
+export function setMuted(m) {
+	muted = Boolean(m);
+	try {
+		localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+	} catch {}
+	applyGain();
+}
 
 /** Browsers permit playback after a user gesture. Share its context across areas. */
 export function unlockGameAudio() {
 	if (!window.AudioContext) return;
 	audioContext ??= new AudioContext();
 	if (audioContext.state === "suspended") void audioContext.resume().catch(() => {});
+	master();
 }
 
 async function loadSound(scheduler, resref) {
@@ -53,7 +119,7 @@ export function createGameAudio(scheduler) {
 			if (!buffer || stopped || audioContext.state !== "running") return;
 			const source = audioContext.createBufferSource();
 			source.buffer = buffer;
-			source.connect(audioContext.destination);
+			source.connect(master() ?? audioContext.destination);
 			playing.add(source);
 			source.onended = () => {
 				source.disconnect();

@@ -16,6 +16,12 @@ const Z = { top: 10 }; // shared z counter: last-focused window raises
 
 const EDGES = ["n", "s", "e", "w", "nw", "ne", "sw", "se"];
 
+/** Shared focus-raise counter; non-Preact panels (Debug Panel) join the same
+ * z-order so an untouched debug rectangle never sits above game windows. */
+export function nextZ() {
+	return ++Z.top;
+}
+
 function loadGeom(id, def) {
 	try {
 		const raw = localStorage.getItem(LS_PREFIX + id);

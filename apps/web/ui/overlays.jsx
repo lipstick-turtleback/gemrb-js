@@ -15,13 +15,16 @@ import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { ContainerWindow, InventoryWindow } from "./inventory.jsx";
 import { EquipWindow, PlayerHud, VitalsWindow } from "./stats.jsx";
 import {
+	char,
 	dialog,
 	getDialogActions,
+	getUiActions,
 	inspect,
 	journal,
 	messages,
 	mirrorEngine,
 	popups,
+	trade,
 	verbose,
 } from "./store.js";
 import { WindowPanel } from "./windows.jsx";
@@ -67,6 +70,14 @@ function fmtTime(t) {
 // no chat and the engine has no chat model (nothing upstream could consume
 // typed text), so a typeable box in a read-only world feed was pure theater.
 const logScroll = { el: /** @type {HTMLElement | null} */ (null) }; // one instance
+// Re-pin on any size change (window resize, chrome reflow) so the newest
+// line stays in view — the always-autoscroll law (user report 2026-11-11).
+const logRO =
+	typeof ResizeObserver !== "undefined"
+		? new ResizeObserver((entries) => {
+				for (const en of entries) en.target.scrollTop = en.target.scrollHeight;
+			})
+		: null;
 function MessageWindow() {
 	const msgs = useStore(messages);
 	// Verbose host status and raw engine logs are separate opt-ins.
@@ -119,7 +130,10 @@ function MessageWindow() {
 					logScroll.el = el;
 					// (re)attached (window reopen, filter flip): anchor to the
 					// newest line immediately, not on the next message.
-					if (el) el.scrollTop = el.scrollHeight;
+					if (el) {
+						el.scrollTop = el.scrollHeight;
+						logRO?.observe(el);
+					}
 				}}
 			>
 				{filtered.map((m) => (
@@ -320,9 +334,74 @@ function DialogWindow() {
 	);
 }
 
+/** Left nav rail (P1 skeleton, spec §4): inline-SVG chrome glyphs, store-
+ * driven pressed states, and the same toggles the hotkeys use (uiActions
+ * seam). Entries for surfaces that do not exist yet arrive with them. */
+function RailIcon({ d }) {
+	return (
+		<svg viewBox="0 0 16 16" aria-hidden="true">
+			<path d={d} />
+		</svg>
+	);
+}
+const RAIL = [
+	{
+		key: "inv",
+		label: "Inventory (G)",
+		d: "M4 6h8v7H4z M6 6V4h4v2 M4 9h8",
+		get: () => trade.get().invOpen,
+		act: (a) => a.toggleInventory(),
+	},
+	{
+		key: "char",
+		label: "Character record (C)",
+		d: "M8 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z M3.5 13.5c.5-3 2.5-4.5 4.5-4.5s4 1.5 4.5 4.5",
+		get: () => char.get().open,
+		act: (a) => a.toggleChar(),
+	},
+	{
+		key: "equip",
+		label: "Equipment (E)",
+		d: "M8 1.5l5 2v4.5c0 3-2 5-5 6.5-3-1.5-5-3.5-5-6.5V3.5z",
+		get: () => char.get().equipOpen,
+		act: (a) => a.toggleEquip(),
+	},
+	{
+		key: "journal",
+		label: "Journal (J)",
+		d: "M4 2.5h8v11H4z M6 5.5h4 M6 8h4",
+		get: () => journal.get().open,
+		act: (a) => a.toggleJournal(),
+	},
+];
+function NavRail() {
+	useStore(trade);
+	useStore(char);
+	useStore(journal);
+	const actions = getUiActions();
+	if (!actions) return null;
+	return (
+		<div id="nav-rail" role="toolbar" aria-label="window shortcuts">
+			{RAIL.map((r) => (
+				<button
+					key={r.key}
+					type="button"
+					title={r.label}
+					aria-label={r.label}
+					aria-pressed={r.get()}
+					onClick={() => r.act(actions)}
+				>
+					<RailIcon d={r.d} />
+				</button>
+			))}
+		</div>
+	);
+}
+
 export function App() {
 	return (
 		<>
+			<NavRail />
 			<WorldPopups />
 			<MessageWindow />
 			<JournalWindow />
