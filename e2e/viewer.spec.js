@@ -1087,6 +1087,28 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(after.x).toBeCloseTo(k1.x, 0);
 	});
 
+	// P5 dialogue (spec §11): speaker portrait from real CRE bytes and the
+	// expandable conversation history of previous turns.
+	test("dialogue shows speaker portrait and conversation history", async ({ page }) => {
+		await page.goto(`/?game=/game&grbTickSpeed=10`);
+		const dlg = page.locator("#dlg");
+		await expect(dlg).toBeVisible({ timeout: 60_000 });
+		const firstText = (await dlg.locator("#dlg-text").textContent()) ?? "";
+		// advance until a speaker with a portrait shows (real CRE BMP)
+		for (let i = 0; i < 6; i++) {
+			if (await dlg.locator(".grb-dlg-portrait").count()) break;
+			await dlg.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
+			await page.waitForTimeout(400);
+		}
+		await expect(dlg.locator(".grb-dlg-portrait")).toBeVisible({ timeout: 15_000 });
+		// advance at least one turn so the previous line lands in history
+		await dlg.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
+		// history accumulates previous turns and expands on demand
+		await expect(dlg.locator(".grb-dlg-history")).toBeVisible({ timeout: 10_000 });
+		await dlg.locator(".grb-dlg-history summary").click();
+		await expect(dlg.locator(".grb-dlg-history-body")).toContainText(firstText.slice(0, 24));
+	});
+
 	// P4 log (spec §10): preview takeover, search, presets, grouping, and the
 	// pin-off smart-scroll law with the "N new" jump chip.
 	test("log preview, search, presets, grouping and pin toggle", async ({ page }) => {

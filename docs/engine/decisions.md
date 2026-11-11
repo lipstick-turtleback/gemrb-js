@@ -3803,3 +3803,12 @@ a scrolled-up reader keeps position and gets an "N new" jump chip. Fixes:
 Preact nulls inline refs every render, so the scroller ref must keep the
 last live element to distinguish real re-attach (anchor) from re-render
 (never yank). e2e covers preview takeover, search, presets, grouping, pin.
+
+## 2026-11-11 — round 116: UI overhaul P5 — dialogue portrait, history, submit guard
+
+The talk window shows the speaker's original portrait (CRE BMP via the
+portrait service, resolved off the critical path so the reply guard never
+waits on decode), an expandable conversation history of previous turns
+(view-only, reset on end), and a submit guard: replies disable until the
+engine returns the next state (seq bump), so double-clicks never
+double-choose. e2e covers portrait + history on the real opening.

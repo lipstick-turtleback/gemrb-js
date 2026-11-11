@@ -1,0 +1,42 @@
+// Dialogue P5 chrome (docs/web/ui-overhaul.md §11): speaker portrait,
+// expandable conversation history, guarded reply list.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+.grb-dlg-head {
+	align-items: center;
+}
+.grb-dlg-portrait {
+	width: 44px;
+	height: 44px;
+	object-fit: cover;
+	image-rendering: pixelated;
+	border-radius: 6px;
+	border: var(--hair);
+	flex: none;
+}
+.grb-dlg-history {
+	border: var(--hair);
+	border-radius: 6px;
+	padding: 2px 6px;
+	font-size: 12px;
+	color: var(--dim);
+}
+.grb-dlg-history summary {
+	cursor: pointer;
+	user-select: none;
+}
+.grb-dlg-history-body {
+	max-height: 90px;
+	overflow-y: auto;
+	margin-top: 4px;
+}
+.grb-dlg-history-body p {
+	margin: 2px 0;
+}
+.grb-dlg-history-body b {
+	color: var(--info, #7fb3ff);
+}
+#dlg-opts button:disabled {
+	opacity: 0.6;
+	cursor: wait;
+}

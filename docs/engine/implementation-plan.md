@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 116 lands UI overhaul P5: dialogue speaker portrait, conversation
+history, and the duplicate-submit guard.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 115 lands UI overhaul P4: log preview, presets, search, grouping,
 clear/copy/export, and the pin-off smart-scroll law.
 [UI overhaul](../web/ui-overhaul.md).

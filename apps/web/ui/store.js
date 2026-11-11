@@ -111,6 +111,7 @@ export const dialog = makeStore({
 	options: [],
 	auto: null,
 	anchor: null,
+	history: [],
 	seq: 0,
 });
 

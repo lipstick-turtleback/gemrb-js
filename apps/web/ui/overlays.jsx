@@ -423,8 +423,17 @@ function InspectWindow() {
 // only (rule 5).
 function DialogWindow() {
 	const st = useStore(dialog);
+	const [busy, setBusy] = useState(false);
+	// Submit guard (spec §11): a reply disables the list until the engine
+	// returns the next state (seq bump), so double-clicks never double-choose.
+	useEffect(() => setBusy(false), [st.seq]);
+	const choose = (slot) => {
+		if (busy) return;
+		setBusy(true);
+		getDialogActions()?.act(slot);
+	};
 	const w = Math.min(880, Math.max(420, window.innerWidth - 48));
-	const h = 230;
+	const h = 260;
 	return (
 		<WindowPanel
 			id="dlg"
@@ -440,21 +449,37 @@ function DialogWindow() {
 		>
 			{st.speaker ? (
 				<div class="grb-dlg-head">
-					<span class="grb-dlg-name">💬 {st.speaker.name ?? "someone"}</span>
+					{st.speaker.url ? (
+						<img class="grb-dlg-portrait" src={st.speaker.url} alt="" draggable="false" />
+					) : null}
+					<span class="grb-dlg-name">{st.speaker.name ?? "someone"}</span>
 					<span class="grb-dlg-meta">
 						{st.speaker.race ?? "?"} · {st.speaker.type ?? "?"}
 					</span>
 				</div>
 			) : null}
+			{st.history?.length ? (
+				<details class="grb-dlg-history">
+					<summary>history ({st.history.length})</summary>
+					<div class="grb-dlg-history-body">
+						{st.history.map((h, i) => (
+							<p key={i}>
+								<b>{h.name}: </b>
+								{h.text}
+							</p>
+						))}
+					</div>
+				</details>
+			) : null}
 			<div id="dlg-text">{st.text}</div>
 			<div id="dlg-opts">
 				{st.options.map((o) => (
-					<button type="button" key={o.slot} onClick={() => getDialogActions()?.act(o.slot)}>
+					<button type="button" key={o.slot} disabled={busy} onClick={() => choose(o.slot)}>
 						{(o.slot + 1) % 10} · {o.text}
 					</button>
 				))}
 				{st.auto ? (
-					<button type="button" onClick={() => getDialogActions()?.act(st.auto.slot)}>
+					<button type="button" disabled={busy} onClick={() => choose(st.auto.slot)}>
 						{st.auto.kind === "end" ? "↵ exit dialogue" : "↵ continue"}
 					</button>
 				) : null}

@@ -3358,6 +3358,11 @@ function orderAttack(target) {
 // (screenPosOf) for hosts that want it; its buttons own their clicks like in
 // every other window now.
 let dlgGen = 0; // discards a stale async render when the dialog swaps/ends
+// P5 conversation history (spec §11): previous turns of the active talk,
+// view-only; reset when the conversation ends.
+let dlgHistory = [];
+let dlgLastText = null;
+let dlgLastName = "";
 
 /** Actor position in stage px (screen = world × scale + t; see pointer code). */
 function screenPosOf(actor) {
@@ -3375,24 +3380,42 @@ async function renderDialog() {
 	const gen = ++dlgGen;
 	if (!session || session.ended) {
 		if (dialog.get().open) gameLog("dialog", "conversation ended.");
-		dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
+		dlgHistory = [];
+		dlgLastText = null;
+		dialog.set({ ...dialog.get(), open: false, options: [], auto: null, history: [] });
 		return;
 	}
 	const text = await session.currentText();
 	const opts = await session.options();
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
 	const auto = session.autoOption();
+	// Host-resolves-text law: the header names the talker (TLK long name).
+	const name =
+		((await tlkStr(session.target?.longNameStrRef ?? -1)) ?? "").trim() ||
+		session.target?.shortName ||
+		session.target?.scriptName ||
+		`#${session.target?.globalId ?? "?"}`;
 	if (gen !== dlgGen || sim?.game.activeDialog !== session) return; // superseded
+	if (text && text !== dlgLastText) {
+		if (dlgLastText !== null) dlgHistory.push({ name: dlgLastName, text: dlgLastText });
+		dlgHistory = dlgHistory.slice(-50);
+		dlgLastText = text;
+		dlgLastName = name;
+	}
 	// Single-source law (user report 2026-11-11: duplicated dialog entries):
 	// spoken lines reach the log exactly once, via onDisplayString (story)
 	// with the true speaker. The dialog category keeps only meta events
 	// (begin / chosen replies / end); the window shows the current text.
 	dialog.set({
 		open: true,
-		speaker: creatureIdentity(session.target, {
-			tlk: (id) => tlkCache.get(id) ?? null,
-			ids: inspectIds ?? undefined,
-		}),
+		speaker: {
+			...creatureIdentity(session.target, {
+				tlk: (id) => tlkCache.get(id) ?? null,
+				ids: inspectIds ?? undefined,
+			}),
+			url: null,
+		},
+		history: dlgHistory,
 		text: text ?? "(…)",
 		options: opts.slice(0, 9).map((o) => ({ slot: o.slot, text: o.text ?? "(…)" })),
 		// GetDialogOptions (DialogHandler.cpp:195–226): numbered 1–9 keys map
@@ -3402,6 +3425,13 @@ async function renderDialog() {
 		auto: auto ? { kind: auto.kind, slot: auto.slot } : { kind: "end", slot: -1 },
 		anchor: screenPosOf(session.target),
 		seq: dialog.get().seq + 1,
+	});
+	// Portrait resolves off the critical path so the reply guard (busy until
+	// seq bump) never waits on BMP decode; a stale gen drops the update.
+	void portraits?.portraitUrl(session.target?.creResRef).then((url) => {
+		if (!url || gen !== dlgGen || sim?.game.activeDialog !== session) return;
+		const cur = dialog.get();
+		if (cur.speaker) dialog.set({ ...cur, speaker: { ...cur.speaker, url } });
 	});
 }
 
@@ -3443,7 +3473,9 @@ function closeDialog() {
 	dlgGen++; // cancel in-flight renders
 	if (sim?.game.activeDialog) sim.game.activeDialog.end();
 	if (dialog.get().open) gameLog("dialog", "conversation ended.");
-	dialog.set({ ...dialog.get(), open: false, options: [], auto: null });
+	dlgHistory = [];
+	dlgLastText = null;
+	dialog.set({ ...dialog.get(), open: false, options: [], auto: null, history: [] });
 }
 bindDialogHandlers({ act: chooseDialogOption, close: closeDialog });
 
