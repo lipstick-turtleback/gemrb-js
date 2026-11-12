@@ -5167,3 +5167,24 @@ casting-time gap). Verbal constant + stance are presentation, unported.
 New spec docs/engine/specs/spell-disruption.md; 6 pins in spell-disruption.test.js;
 gap-review P0 concentration/interrupt marked landed (BG2). Verify: unit 1022
 (963 disc-gated-off), GRB_TEST_DATA=1 1022/1022, biome baseline, build:web ok.
+
+## 2026-11-13 — round 238: parity pass 3 (cont.) — casting time honors mental speed + op 189
+
+Script casts now compute casting time per Scriptable::SpellCast
+(Scriptable.cpp:1346–1390) instead of the plain clamp:
+
+- spellCastingTicks(header, instant, caster) subtracts signed IE_MENTALSPEED
+  (:1371) — Slow's −2 lengthens the cast — and applies the CastingSpeedModifier
+  cap (op 189 with Parameter2==2 caps at Parameter1, :1365–1370, a BGEE2 mechanic
+  latent on classic BG2), then Clamp(0,10) × round_size/10. Both SpellCore call
+  sites (continueCast + point-cast) pass owner; the no-caster helper path keeps
+  the plain clamp (original test unchanged).
+- Ported op 189 CastingSpeedModifier (0xbd, effects.ids:191): fx_castingspeed_modifier
+  is STAT_MOD(IE_MENTALSPEED) = NewStat (EffectQueue.h:101), returns FX_APPLIED;
+  the param2==2 cap is consumed in SpellCast, not the handler. New
+  fxCastingSpeedModifier + OPCODE_CASTING_SPEED exported.
+
+New spec docs/engine/specs/casting-time.md; 7 pins in casting-time.test.js;
+gap-review P0 casting-time moved to 🟡 (mental speed modeled for script casts;
+spellbook castSpellNow still instant). Verify: unit 1029 (970 disc-gated-off),
+GRB_TEST_DATA=1 1029/1029, biome baseline, build:web ok.

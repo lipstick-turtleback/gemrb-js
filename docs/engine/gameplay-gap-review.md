@@ -36,9 +36,11 @@ brawl, party brawl, spell mid-fight).
   Actor.cpp:4135/4181); the flag aborts the cast's next SpellCore pass
   (GSUtils.cpp:2197) and resets each Update (Scriptable.cpp:184). Applies to casts
   with a casting window (script casts); instant spellbook casts have no window yet.
-- ❌ **Casting time / initiative**: spellbook casts resolve instantly (script casts
-  use a fixed 60-tick round); mental speed unmodeled. The EE/IWD2 concentration
-  roll (concentr.2da) is dead on BG2 — not ported.
+- 🟡 **Casting time / initiative**: script casts honor header casting time,
+  mental speed (signed IE_MENTALSPEED subtract) and the CastingSpeedModifier cap
+  (op 189, round 238 — Scriptable.cpp:1346–1390); Slow now lengthens casts.
+  Spellbook casts (`castSpellNow`) still resolve instantly — no casting window.
+  The EE/IWD2 concentration roll (concentr.2da) is dead on BG2 — not ported.
 - ❌ **Spell failure / wild magic** (`fx_spell_failure`, `fx_wild_surge`).
 
 ### Spellcasting resource loop — ✅ (rounds 189–190)

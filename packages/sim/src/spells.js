@@ -255,6 +255,10 @@ export const RPD_MODE = Object.freeze({
 export const OPCODE_HASTE = 16;
 export const OPCODE_HASTE2 = 317;
 export const OPCODE_SLOW = 40;
+/** CastingSpeedModifier (unhardcoded/bg2/effects.ids:191 `0xbd`); writes
+ * IE_MENTALSPEED (FXOpcodes.cpp:238 STAT_MOD), and Parameter2==2 additionally
+ * caps casting time at Parameter1 — consumed in SpellCast (Scriptable.cpp:1365). */
+export const OPCODE_CASTING_SPEED = 189;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -321,15 +325,25 @@ export function getHeaderIndexFromLevel(extHeaders, level, spellFlags = 0) {
 
 /**
  * Scriptable::SpellCast casting-time port (Scriptable.cpp:1346–1390).
- * GemRB: casting_time = Clamp(header->CastingTime − actor->GetModified(
- * IE_MENTALSPEED), 0, 10); duration = casting_time * round_size / 10;
- * instant casts skip the countdown. IE_MENTALSPEED is a stat-system field
- * (unported; reads 0 like GemRB does for actors without stats).
+ * GemRB: casting_time = header->CastingTime; a CastingSpeedModifier with
+ * Parameter2==2 caps it at Parameter1 (BGEE2, :1365–1370), else mental speed
+ * is subtracted (:1371, signed — Slow's −2 lengthens the cast); then
+ * Clamp(0, 10) (:1373); duration = casting_time * round_size / 10 (:1381);
+ * instant casts skip the countdown (:1382). `caster` is optional: without it
+ * the helper keeps the plain clamp (the unit-test / non-actor path).
  */
-export function spellCastingTicks(header, instant) {
-	if (instant) return 0; // Scriptable.cpp:1369 (instant → 0 ticks)
-	const castingTime = Math.min(Math.max(header.castingTime, 0), 10); // :1359–1360
-	return Math.floor((castingTime * ROUND_SIZE_TICKS) / 10); // :1361
+export function spellCastingTicks(header, instant, caster = null) {
+	if (instant) return 0; // Scriptable.cpp:1382 (instant → 0 ticks)
+	let castingTime = header.castingTime;
+	if (caster) {
+		const fx = caster.fxqueue?.hasOpcodeWithParam(OPCODE_CASTING_SPEED, 2);
+		const max = fx ? fx.parameter1 : 1000; // :1366–1368 default max 1000
+		if (max < 10 && castingTime > max)
+			castingTime = max; // :1369–1370
+		else castingTime -= caster.stats?.getSignedStat(STAT.MENTALSPEED) ?? 0; // :1371
+	}
+	castingTime = Math.min(Math.max(castingTime, 0), 10); // :1373 Clamp(0,10)
+	return Math.floor((castingTime * ROUND_SIZE_TICKS) / 10); // :1381
 }
 
 /**
@@ -1043,6 +1057,19 @@ function fxBackstabModifier(fx, _caster, target) {
 }
 
 /**
+ * CastingSpeedModifier, op 189 (FXOpcodes.cpp:238, effects.ids:191 `0xbd`):
+ * STAT_MOD(IE_MENTALSPEED) = NewStat (EffectQueue.h:101), returns FX_APPLIED.
+ * The Parameter2==2 casting-time cap is consumed separately in SpellCast
+ * (spellCastingTicks), not here — upstream handles it "in the user".
+ */
+function fxCastingSpeedModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	stats.newStat(STAT.MENTALSPEED, fx.parameter1, fx.parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1466,6 +1493,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
 	[OPCODE_SLOW]: fxSetSlowedState,
 	[OPCODE_BACKSTAB_MODIFIER]: fxBackstabModifier, // :7261, FX_APPLIED
+	[OPCODE_CASTING_SPEED]: fxCastingSpeedModifier, // :238, FX_APPLIED
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);
@@ -2465,7 +2493,7 @@ function continueCast(owner, world, flags) {
 		projServer.ensure(header.projectileAnimation);
 		return undefined;
 	}
-	const duration = spellCastingTicks(header, Boolean(flags & SC.INSTANT));
+	const duration = spellCastingTicks(header, Boolean(flags & SC.INSTANT), owner);
 	// Gameplay event: visible at MESSAGE level. GemRB shows this via the
 	// casting animation/sound (unmodeled), the console line is the port's
 	// debug-logger affordance.
@@ -2645,7 +2673,7 @@ function continueCastPoint(owner, world, flags) {
 		projServer.ensure(header.projectileAnimation);
 		return undefined;
 	}
-	const duration = spellCastingTicks(header, Boolean(flags & SC.INSTANT));
+	const duration = spellCastingTicks(header, Boolean(flags & SC.INSTANT), owner);
 	mainLogger.message(
 		"Spell",
 		"{} begins casting {} → point ({},{}) ({} ticks, header {})",
