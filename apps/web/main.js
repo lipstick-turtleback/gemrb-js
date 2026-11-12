@@ -1356,6 +1356,7 @@ function draw() {
 		layer("projectiles", () => drawProjectiles(ctx));
 		layer("traps", () => drawTraps(ctx));
 		layer("tint", () => drawTint(ctx));
+		layer("vignette", () => drawVignette(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
 }
@@ -3308,6 +3309,29 @@ function drawProjectiles(ctx) {
 		}
 		ctx.restore();
 	}
+}
+
+// ── Atmospheric vignette (canvas) ────────────────────────────────────────────
+// A subtle radial edge-darkening gives the world spatial depth and draws the
+// eye to the party at center, without obscuring the art (host presentation).
+function drawVignette(ctx) {
+	const dpr = window.devicePixelRatio || 1;
+	const r = view.getBoundingClientRect();
+	ctx.save();
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	const g = ctx.createRadialGradient(
+		r.width / 2,
+		r.height / 2,
+		Math.min(r.width, r.height) * 0.35,
+		r.width / 2,
+		r.height / 2,
+		Math.max(r.width, r.height) * 0.75,
+	);
+	g.addColorStop(0, "rgba(0,0,0,0)");
+	g.addColorStop(1, "rgba(0,0,0,0.32)");
+	ctx.fillStyle = g;
+	ctx.fillRect(0, 0, r.width, r.height);
+	ctx.restore();
 }
 
 // ── Trap detection highlight (canvas) ────────────────────────────────────────

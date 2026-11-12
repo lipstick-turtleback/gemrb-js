@@ -4289,3 +4289,10 @@ The action dock gains up to three quick consumable slots (POTN/SCRL from the
 backpack) that use the item in place via the use-item seam, with a count badge
 and an accent border to distinguish them from quick equipment. e2e gives a
 potion and uses it from the dock in one click (HP rises).
+
+## 2026-11-12 — round 168: atmospheric vignette for spatial depth
+
+A subtle screen-space radial edge-darkening (transparent center → 0.32 black at
+the corners) draws the eye to the lit party at center and gives the world a
+sense of depth without obscuring the art. Host presentation layer above the
+world raster, below the DOM HUD. Screenshot confirms the focus/depth effect.

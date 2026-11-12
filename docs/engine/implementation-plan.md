@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 168 adds an atmospheric vignette for spatial depth / focus on the
+party.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 167 adds quick-item dock slots (one-click consumables) to the action
 dock.
 [UI overhaul](../web/ui-overhaul.md).
