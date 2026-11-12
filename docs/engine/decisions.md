@@ -4912,3 +4912,13 @@ gate (EffectQueue.cpp:862–875) with the same self/pierce/bypass-bounce exclusi
 Spell Shield. Unit test (absorb/store/exhaust). The check_type resistance gate chain
 is now substantially complete: opcode/school/secondary/source immunity, decrementing
 level immunity, spelltrap, MR, saves.
+
+## 2026-11-12 — round 230: constant-table correctness audit documented
+
+New docs/engine/correctness-audit.md records the audit of grb-js engine constant
+tables vs the GemRB oracle: the FX_RESISTANCE inversion (found+fixed round 227) and
+the verified-clean tables (FX_TARGET Effect.h:21–30, MOD_TYPE Actor.h:62–72,
+FX_DURATION Effect.h:33–46, fx_equipped/timing tables EffectQueue.cpp:251–300). Adds
+a checklist for auditing future tables (opcode ids→effects.ids, stat indices→
+ie_stats.h, mode enums→the C #define block; GemRB's runtime #define is authoritative
+over IESDP prose). AGENTS.md doc map updated.
