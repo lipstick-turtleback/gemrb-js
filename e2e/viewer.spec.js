@@ -2044,6 +2044,16 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(fallen).toBeHidden({ timeout: 10_000 });
 	});
 
+	// HUD damage flash: a hit pulses the player strip red.
+	test("player HUD flashes on damage", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => window.__grbMap.damage(window.__grbSim.pc.globalId, 3));
+		await expect(page.locator("#player-hud.ph-hit")).toBeVisible({ timeout: 5_000 });
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

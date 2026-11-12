@@ -772,3 +772,24 @@
 	justify-content: center;
 	margin-top: 14px;
 }
+
+/* Live HP: smooth bar transitions + a brief red pulse on damage. */
+#player-hud .ph-bar::-webkit-progress-value {
+	transition: width 0.25s ease;
+}
+#player-hud .ph-bar::-moz-progress-bar {
+	transition: width 0.25s ease;
+}
+#player-hud.ph-hit {
+	animation: ph-hit 0.32s ease;
+}
+@keyframes ph-hit {
+	0% {
+		box-shadow:
+			0 0 0 2px rgba(255, 90, 78, 0.8),
+			0 2px 8px rgba(0, 0, 0, 0.4);
+	}
+	100% {
+		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+	}
+}

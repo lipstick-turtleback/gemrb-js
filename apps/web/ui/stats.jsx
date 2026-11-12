@@ -280,6 +280,20 @@ export function PlayerHud() {
 
 	const s = st.snapshot;
 	const equipped = useStore(trade).equipped ?? [];
+	// Damage flash: a brief red pulse when HP drops, so hits read on the HUD.
+	const prevHp = useRef(null);
+	const [hit, setHit] = useState(false);
+	useEffect(() => {
+		const hp = s?.hp;
+		if (hp == null) return;
+		if (prevHp.current != null && hp < prevHp.current) {
+			setHit(true);
+			const t = setTimeout(() => setHit(false), 320);
+			prevHp.current = hp;
+			return () => clearTimeout(t);
+		}
+		prevHp.current = hp;
+	}, [s?.hp]);
 	if (!s) return null;
 	const worn = equipped.filter((e) => e.url);
 	const hpFrac = s.hpMax ? s.hp / s.hpMax : 0;
@@ -288,6 +302,7 @@ export function PlayerHud() {
 			ref={btnRef}
 			type="button"
 			id="player-hud"
+			class={hit ? "ph-hit" : undefined}
 			title="click: vitals (c) · drag: move"
 			style={pos ? { left: `${pos.left}px`, top: `${pos.top}px`, transform: "none" } : undefined}
 			onPointerDown={beginDrag}

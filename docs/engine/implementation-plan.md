@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 170 adds live HUD feedback: damage flash + smooth HP transitions on the
+player strip.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 169 adds a fallen overlay (Load quick save / Restart) on leader death
 for an intuitive loss/restart loop.
 [UI overhaul](../web/ui-overhaul.md).

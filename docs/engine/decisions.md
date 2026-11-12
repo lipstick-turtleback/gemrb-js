@@ -4304,3 +4304,10 @@ offers Load quick save / Restart (reload); it hides on the host's auto-revive or
 a manual revive. Gives the play loop a clear loss + restart affordance without
 blocking the existing regen/revive demo behavior. e2e asserts show on death and
 hide on revive.
+
+## 2026-11-12 — round 170: live HUD feedback (damage flash + smooth HP)
+
+The player HUD pulses red briefly when HP drops (ph-hit keyframe) and the HP bar
+transitions smoothly, so hits read immediately on the always-on strip without
+opening a window. Pure presentation over the live char snapshot. e2e asserts the
+flash on damage.
