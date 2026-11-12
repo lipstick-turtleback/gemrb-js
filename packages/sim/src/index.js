@@ -51,6 +51,7 @@ export {
 	attackPass,
 	attackRoll,
 	attacksPerRound,
+	consumeAmmo,
 	dexterityACBonus,
 	die,
 	FIST,

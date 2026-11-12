@@ -4506,3 +4506,12 @@ and max HP (maxHpAtLevel via hpclass TABLE indirection), heal the gained HP, and
 fire onLevelUp. The host shows a gold "Level N!" float + log + chime. The demo
 ships no XPLEVEL, so it is synthetic-table proven (auto-levelup.test.js); retail
 installs advance automatically. Completes the progression loop (XP → level).
+
+## 2026-11-12 — round 188: ranged ammunition consumption + melee fallback (P0)
+
+consumeAmmo (combat.js) decrements the equipped arrow/bolt/bullet stack on a
+ranged shot and removes it when empty; beginAttack's ranged branch now requires
+ammo and falls back to a melee swing when out (Inventory.cpp ammo law). Deviation:
+picks the first ammo stack in the pack rather than a selected-quiver slot. Unit
+ammo.test.js (decrement/remove/out-of-ammo/non-ammo) + the ranged-projectile test
+now equips arrows. Bows expend ammunition and go melee when dry.

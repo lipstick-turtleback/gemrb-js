@@ -11,6 +11,7 @@ import { spellNumberToResRef } from "@grb/core";
 import { beginBanter, beginConversation } from "./banter.js";
 import {
 	attackPass,
+	consumeAmmo,
 	die,
 	feetToPixels,
 	getWeaponRange,
@@ -587,7 +588,7 @@ export function registerCoreActions(registry) {
 			// impact delivers the attack roll (Actor::PerformAttack →
 			// CreateProjectile). Ammo consumption is a documented deviation.
 			const map = owner.map ?? world?.maps?.find((m) => m.actors?.includes(owner));
-			if (getWeaponRange(owner) > 4 && map) {
+			if (getWeaponRange(owner) > 4 && map && consumeAmmo(owner)) {
 				const def = world?.projectiles?.get(0) ?? DEFAULT_PROJECTILE;
 				map.addProjectile(
 					new Projectile({
@@ -599,6 +600,7 @@ export function registerCoreActions(registry) {
 					}),
 				);
 			} else {
+				// out of ammo (or melee): swing instead of shooting
 				attackPass({ game: world, attacker: owner, target });
 			}
 		}

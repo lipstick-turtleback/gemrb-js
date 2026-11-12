@@ -97,6 +97,23 @@ export function getWeaponRange(actor) {
 	return Math.min(range, visual);
 }
 
+/** Ranged ammunition consumption (Inventory.cpp ammo slot): decrement the
+ * equipped arrow/bolt/bullet stack on a shot; an empty stack is removed.
+ * Deviation: the sim picks the first ammo stack in the pack rather than a
+ * dedicated selected-quiver slot. Returns false when out of ammo (→ melee). */
+export function consumeAmmo(actor) {
+	const items = actor.inv?.items;
+	if (!items) return false;
+	const i = items.findIndex(
+		(it) => /^(AROW|BULL|BOLT)/i.test(it.resref ?? "") && (it.usages?.[0] ?? 0) > 0,
+	);
+	if (i < 0) return false;
+	const stack = items[i];
+	stack.usages[0] -= 1;
+	if (stack.usages[0] <= 0) items.splice(i, 1);
+	return true;
+}
+
 /**
  * Project an ITM melee extended header onto the sim's `actor.weapon` shape.
  * One source for both writers — the CRE boot path (`area-boot.js`

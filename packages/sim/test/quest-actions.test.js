@@ -83,6 +83,7 @@ test("a ranged weapon launches a projectile instead of an instant melee swing", 
 	pc.pos = { x: 100, y: 100 };
 	target.pos = { x: 140, y: 100 };
 	pc.weapon = { range: 30 }; // bow
+	pc.inv.items.push({ resref: "AROW01", usages: [5, 0, 0], flags: 0, expired: 0 }); // ammo
 	pc.stats.seedBase(STAT.VISUALRANGE, 28); // CRE boot seeds 28
 	game.maps = [map];
 	const world = Object.create(game);
