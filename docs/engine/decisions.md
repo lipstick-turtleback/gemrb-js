@@ -4922,3 +4922,12 @@ FX_DURATION Effect.h:33–46, fx_equipped/timing tables EffectQueue.cpp:251–30
 a checklist for auditing future tables (opcode ids→effects.ids, stat indices→
 ie_stats.h, mode enums→the C #define block; GemRB's runtime #define is authoritative
 over IESDP prose). AGENTS.md doc map updated.
+
+## 2026-11-12 — round 231: decrementing school/secondary immunity (op 223/226)
+
+Ported Protection:SchoolDec op 223 (FXOpcodes.cpp:6337) and Protection:SecondaryTypeDec
+op 226: decrementing immunities (Parameter1 = charge count, Parameter2 = school/usage),
+dropping once Parameter1 < 1. The check_type gates (EffectQueue.cpp:845–859) consume
+one charge per blocked spell (DecreaseEffect), with the school arm honoring the
+self/pierce exclusions. Unit test (charge consumption/exhaustion). The decrementing
+immunity family is now complete alongside Spell Shield (201) and SpellTrap (259).

@@ -166,6 +166,19 @@ test("op 259 SpellTrap absorbs spells and stores the level", () => {
 	assert.ok(target.hp < 50, "third lands (trap exhausted)");
 });
 
+test("op 223 Protection:SchoolDec consumes one charge per spell", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 223, parameter1: 2, parameter2: 5 })]);
+	const school5 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), primaryType: 5 };
+	applySpellEffects(caster, school5, 0, 0, target, world);
+	assert.equal(target.hp, 50, "first school-5 spell blocked");
+	applySpellEffects(caster, school5, 0, 0, target, world);
+	assert.equal(target.hp, 50, "second blocked (charges now 0)");
+	applySpellEffects(caster, school5, 0, 0, target, world);
+	assert.ok(target.hp < 50, "third lands (charges exhausted)");
+});
+
 test("hasOpcodeWithParam ignores tombstoned records", () => {
 	const caster = makeActor();
 	const target = makeActor();

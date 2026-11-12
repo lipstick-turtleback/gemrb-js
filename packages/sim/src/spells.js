@@ -1320,6 +1320,22 @@ function fxSpelltrap(fx, _caster, target) {
 	return FX_RESULT.APPLIED;
 }
 
+/** Protection:SchoolDec op 223 (FXOpcodes.cpp:6337): decrementing school immunity
+ * (Parameter1 = charge count, Parameter2 = school). Drops once Parameter1 < 1. */
+function fxProtectionSchoolDec(fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if ((fx.parameter1 ?? 0) < 1) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED;
+}
+
+/** Protection:SecondaryTypeDec op 226: decrementing secondary-type immunity,
+ * same shape as Protection:SchoolDec. */
+function fxProtectionSecondaryTypeDec(fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if ((fx.parameter1 ?? 0) < 1) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED;
+}
+
 function fxProtectionSpellLevel(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -1413,6 +1429,8 @@ const OPCODE_HANDLERS = {
 	47: fxCureInvisible,
 	101: fxProtectionOpcode,
 	201: fxProtectionSpellLevelDec,
+	223: fxProtectionSchoolDec,
+	226: fxProtectionSecondaryTypeDec,
 	259: fxSpelltrap,
 	204: fxProtectionSchool,
 	205: fxProtectionSecondaryType,
@@ -2020,6 +2038,23 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 		if (trap) {
 			trap.parameter3 = (trap.parameter3 ?? 0) + fx.spellLevel;
 			if (target.fxqueue.decreaseParam1OfEffect(259, fx.spellLevel)) return;
+		}
+	}
+	// check_type decrementing school immunity (EffectQueue.cpp:845–851): a live
+	// op-223 record protecting this school consumes one charge (DecreaseEffect).
+	if (fx.primaryType && caster !== target && fx.secondaryType !== 4) {
+		const prot = target.fxqueue?.hasOpcodeWithParam?.(223, fx.primaryType);
+		if (prot && (prot.parameter1 ?? 0) > 0) {
+			prot.parameter1--;
+			return;
+		}
+	}
+	// check_type decrementing secondary-type immunity (EffectQueue.cpp:853–859).
+	if (fx.secondaryType && caster !== target) {
+		const prot = target.fxqueue?.hasOpcodeWithParam?.(226, fx.secondaryType);
+		if (prot && (prot.parameter1 ?? 0) > 0) {
+			prot.parameter1--;
+			return;
 		}
 	}
 	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared
