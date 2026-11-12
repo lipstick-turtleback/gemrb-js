@@ -49,21 +49,21 @@ Legend: ✅ parsed + unit-tested · 🟡 partial / host-inline · ❌ no parser 
 if the web host does not use it yet.** ❌ below means "to implement", not "skip".
 The web UI may replace CHU/FNT at runtime, but the bytes must still parse + test.
 
-| Ext          | Type            | Status | Notes                                                                                   |
-| ------------ | --------------- | ------ | --------------------------------------------------------------------------------------- |
-| VAR          | 0x90000         | ✅     | `var.js` + test — script variable records (scope/name/value); IESDP `var`                 |
-| CHR          | 0x3f9           | ❌     | exported character; NI `cre/` (CHR variant)                                             |
-| VEF          | 0x3fc           | ✅     | `vef.js` + test — visual-effect composite (primary/secondary components); IESDP `vef_v1`  |
-| WFX          | 0x5             | ✅     | `wfx.js` + test — wave playback variation (NOT weather); IESDP `wfx_v1`                   |
-| MUS          | 0xffe           | 🟡     | music list (host audio); NI `sound/`                                                    |
-| WAV          | 0x4             | 🟡     | PCM audio (host `sound.js`); NI `sound/`                                                |
-| FNT          | 0x400           | ✅     | `fnt.js` + `fnt.test.js` — EE bitmap font (sizes/glyphs/kerning/coords); IESDP `fnt_v1` |
-| MVE/WBM      | 0x2             | ❌     | movies (container parse); NI `video/`                                                   |
-| BIO/RES      | 0x3fe           | ❌     | biography text; NI `text/`                                                              |
-| INI/SRC      | 0x802/0x803     | ❌     | config / EE script source (text)                                                        |
-| OGG/PVRZ/TTF | 0x7/0x404/0x40a | ❌     | EE audio/texture/font                                                                   |
-| TOH/TOT      | 0x70000/0x80000 | ❌     | talk tables; NI `to/`                                                                   |
-| PLT          | 0x6             | ✅     | = PAL (palette)                                                                         |
+| Ext          | Type            | Status | Notes                                                                                    |
+| ------------ | --------------- | ------ | ---------------------------------------------------------------------------------------- |
+| VAR          | 0x90000         | ✅     | `var.js` + test — script variable records (scope/name/value); IESDP `var`                |
+| CHR          | 0x3f9           | ❌     | exported character; NI `cre/` (CHR variant)                                              |
+| VEF          | 0x3fc           | ✅     | `vef.js` + test — visual-effect composite (primary/secondary components); IESDP `vef_v1` |
+| WFX          | 0x5             | ✅     | `wfx.js` + test — wave playback variation (NOT weather); IESDP `wfx_v1`                  |
+| MUS          | 0xffe           | 🟡     | music list (host audio); NI `sound/`                                                     |
+| WAV          | 0x4             | 🟡     | PCM audio (host `sound.js`); NI `sound/`                                                 |
+| FNT          | 0x400           | ✅     | `fnt.js` + `fnt.test.js` — EE bitmap font (sizes/glyphs/kerning/coords); IESDP `fnt_v1`  |
+| MVE/WBM      | 0x2             | ❌     | movies (container parse); NI `video/`                                                    |
+| BIO/RES      | 0x3fe           | ❌     | biography text; NI `text/`                                                               |
+| INI/SRC      | 0x802/0x803     | ❌     | config / EE script source (text)                                                         |
+| OGG/PVRZ/TTF | 0x7/0x404/0x40a | ❌     | EE audio/texture/font                                                                    |
+| TOH/TOT      | 0x70000/0x80000 | ❌     | talk tables; NI `to/`                                                                    |
+| PLT          | 0x6             | ✅     | = PAL (palette)                                                                          |
 
 ## Gaps to close (priority order)
 
