@@ -5319,3 +5319,28 @@ Overlay:ShieldGlobe op 156) and found a prerequisite that blocks a safe port:
 Decision: defer the globe overlays until the IMMUNITY (IMM_LEVEL) absorption gate is
 ported faithfully; recorded in gameplay-gap-review.md P1 table. No behavior change
 this round (docs only). The five P1 crowd-control setters remain complete (r239-243).
+
+## 2026-11-13 — round 245: op 102 aligned to the effect-queue gate; globe overlays (op 155/156) landed
+
+Resolved the round-244 globe-overlay blocker. The port's immunity family
+(op 101/201/204/205/206/223/226/259) consistently uses the effect-queue check_type
+approach with IE_IMMUNITY treated as presentation; op 102 Protection:SpellLevel was
+the lone exception, writing the IE_MINORGLOBE bitmask that applySpellEffects read
+directly. That bitmask read is what would have let the op-155 globe marker (bit 0)
+mis-protect level-0 spells.
+
+- **op 102 alignment**: fxProtectionSpellLevel now returns FX_APPLIED and keeps the
+  record live (Parameter1 = protected level); the applySpellEffects absorption gate
+  reads it via the new EffectQueue.hasOpcodeWithParam1(102, spellLevel) instead of
+  the MINORGLOBE bitmask. Matches upstream FX_APPLIED (fx_protection_spelllevel
+  :3571-3582 sets MINORGLOBE + IMMUNITY, both presentation in the port's approach).
+- **Globe overlays ported**: fx_set_minorglobe_state (op 155, FXOpcodes.cpp:5027)
+  sets the MINORGLOBE bit-0 marker (STAT_BIT_OR_PCF), fx_set_shieldglobe_state
+  (op 156, :5040) sets SHIELDGLOBE (no C++ consumer — pure marker). Both vanish on
+  death, FX_APPLIED. Added STAT.SHIELDGLOBE=65 (ie_stats.h:287), OPCODE_MINOR_GLOBE/
+  OPCODE_SHIELD_GLOBE exports. The markers are now presentation-only (the absorption
+  reads the live op-102 records), so bit 0 cannot mis-protect level 0.
+
+spell-protection.test.js updated (asserts the live op-102 record, not the bitmask);
+5 pins in globe-overlay.test.js incl. the level-0 mis-protection regression. Verify:
+unit 1062 (1003 disc-gated-off), GRB_TEST_DATA=1 1062/1062, biome baseline, build:web ok.

@@ -91,8 +91,8 @@
 				"packages/sim/test/stat-mods.test.js",
 				"packages/sim/test/effect-result-semantics.test.js"
 			],
-			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies — stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602–1609); saves pending Round 234 (pass-2 recheck): restored upstream result semantics — ABORT/NOT_APPLIED tombstone unconditionally (EffectQueue.cpp:1250-1255; the old keep-alive deviation mis-cited the Slow two-pass, which survives via FX_PERMANENT, FXOpcodes.cpp:2270); added ApplyEffect entry gates (JUST_EXPIRED early return :1129-1131, Opcode>=MAX_EFFECTS 512 :1135-1138); Map::UpdateEffects reverse iteration (Map.cpp:1602-1608). Pinned by effect-result-semantics.test.js.",
-			"round": 234
+			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies — stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602–1609); saves pending Round 234 (pass-2 recheck): restored upstream result semantics — ABORT/NOT_APPLIED tombstone unconditionally (EffectQueue.cpp:1250-1255; the old keep-alive deviation mis-cited the Slow two-pass, which survives via FX_PERMANENT, FXOpcodes.cpp:2270); added ApplyEffect entry gates (JUST_EXPIRED early return :1129-1131, Opcode>=MAX_EFFECTS 512 :1135-1138); Map::UpdateEffects reverse iteration (Map.cpp:1602-1608). Pinned by effect-result-semantics.test.js. Round 245: hasOpcodeWithParam1 (op102 spell-level absorption gate).",
+			"round": 245
 		},
 		{
 			"source": "plugins/PROImporter/PROImporter.cpp (base record :36–91 + GetAreaExtension :93–131)",
@@ -153,13 +153,13 @@
 			"source": "core/Scriptable/Actor.cpp:2669–2699 (ResetStats), 3404–3512 (NewStat/NewBase), Actor.h:62–73 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
 			"target": "packages/sim/src/stats.js",
 			"status": "ported",
-			"notes": "StatTable wired: map tick bracket resetStats→refresh→endPass (map.js), CRE BaseStats + MOVEMENTRATE=9 seeding + RESIST* seeding (area-boot.js), seedBase = raw import write bypassing ClampStat (deviation, specs/stat-mods.md 10), consumed by Movable.speed() + damageActor resistances; moverate.2da fallback table deferred — specs/stat-mods.md Round 243: STAT.WEB=67 (ie_stats.h:289) for the web overlay stack.",
+			"notes": "StatTable wired: map tick bracket resetStats→refresh→endPass (map.js), CRE BaseStats + MOVEMENTRATE=9 seeding + RESIST* seeding (area-boot.js), seedBase = raw import write bypassing ClampStat (deviation, specs/stat-mods.md 10), consumed by Movable.speed() + damageActor resistances; moverate.2da fallback table deferred — specs/stat-mods.md Round 243: STAT.WEB=67 (ie_stats.h:289) for the web overlay stack. Round 245: STAT.SHIELDGLOBE=65; MINORGLOBE now the op155 marker (level protection is the live op102 record).",
 			"tests": [
 				"packages/sim/test/stat-mods.test.js",
 				"packages/sim/test/damage-resistance.test.js",
 				"packages/sim/test/area-boot-real-disc.test.js"
 			],
-			"round": 243
+			"round": 245
 		},
 		{
 			"source": "FXOpcodes.cpp:1410 (Damage), 1547–1589 (Haste), 2105–2125 (resistances), 2247–2270 (Slow), 2340–2368 (*Modifier), 2551–2579 (ToHitModifier) + CombatInfo.cpp:278–295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127–1260 (ApplyEffect first-apply gates) + Actor.cpp:4401–4586 (Actor::Damage: LastHitter gate :4412, HP write :4528, zero-exit :4586)",
@@ -170,8 +170,8 @@
 				"packages/sim/test/stat-mods.test.js",
 				"packages/sim/test/combat.test.js"
 			],
-			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check) + 27–31/84–89 resistances (makeMainStatModifier; op 31 always Modified + stored) + damageActor port of Actor::Damage incl. HandleDamageTypeMods; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted — specs/stat-mods.md Deviations Round 237: BG2 spell disruption — damageActor sets interruptCasting on a damaging hit to a casting actor; spellCorePass aborts the cast; Scriptable.update resets the flag (specs/spell-disruption.md). Round 238: casting time honors signed IE_MENTALSPEED + CastingSpeedModifier cap (op 189 ported, Scriptable.cpp:1346-1390; specs/casting-time.md). Round 239: State:Stun op45 + Cure:Stun op46 (FXOpcodes.cpp:2397/2437; specs/condition-states.md) — first P1 crowd-control setter. Round 240: State:Hold op175/185 + Cure:Hold op162 + match_ids IDS gate (FXOpcodes.cpp:5346/5124, EffectQueue.cpp:180; specs/condition-states.md). Round 241: State:Panic/fear op24 (FXOpcodes.cpp:1868) + flee action queuing; specs/condition-states.md. Round 242: State:Feeblemind op76 + Cure:Feeblemind op77 (FXOpcodes.cpp:3126/3141); specs/condition-states.md. Round 243: Overlay:Web op157 (FXOpcodes.cpp:5051) — P1 crowd-control setters complete; specs/condition-states.md.",
-			"round": 243
+			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check) + 27–31/84–89 resistances (makeMainStatModifier; op 31 always Modified + stored) + damageActor port of Actor::Damage incl. HandleDamageTypeMods; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted — specs/stat-mods.md Deviations Round 237: BG2 spell disruption — damageActor sets interruptCasting on a damaging hit to a casting actor; spellCorePass aborts the cast; Scriptable.update resets the flag (specs/spell-disruption.md). Round 238: casting time honors signed IE_MENTALSPEED + CastingSpeedModifier cap (op 189 ported, Scriptable.cpp:1346-1390; specs/casting-time.md). Round 239: State:Stun op45 + Cure:Stun op46 (FXOpcodes.cpp:2397/2437; specs/condition-states.md) — first P1 crowd-control setter. Round 240: State:Hold op175/185 + Cure:Hold op162 + match_ids IDS gate (FXOpcodes.cpp:5346/5124, EffectQueue.cpp:180; specs/condition-states.md). Round 241: State:Panic/fear op24 (FXOpcodes.cpp:1868) + flee action queuing; specs/condition-states.md. Round 242: State:Feeblemind op76 + Cure:Feeblemind op77 (FXOpcodes.cpp:3126/3141); specs/condition-states.md. Round 243: Overlay:Web op157 (FXOpcodes.cpp:5051) — P1 crowd-control setters complete; specs/condition-states.md. Round 245: op102 aligned to effect-queue absorption gate; globe overlays op155/156 (FXOpcodes.cpp:5027/5040).",
+			"round": 245
 		},
 		{
 			"source": "Interface.cpp:938–950 (LoadTable dmginfo) + includes/damages.h (DAMAGE_* bits) + Actor.cpp:4729–4782 (ConvertDamageType) + Actor.cpp:7811–7871 (Actor::HandleDamageTypeMods: guard :7857, trunc :7862, DR_IMMUNE :7867)",

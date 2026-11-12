@@ -230,6 +230,21 @@ export class EffectQueue {
 	}
 
 	/**
+	 * Parameter1 twin of hasOpcodeWithParam: a live effect of `opcode` whose
+	 * Parameter1 equals `param1`. Used by the spell-level (minor globe) absorption
+	 * gate (op 102 Protection:SpellLevel stores the protected level in Parameter1).
+	 * @returns {object|null}
+	 */
+	hasOpcodeWithParam1(opcode, param1) {
+		for (const fx of this.effects) {
+			if (fx.opcode !== opcode) continue;
+			if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue;
+			if ((fx.parameter1 ?? 0) === param1) return fx;
+		}
+		return null;
+	}
+
+	/**
 	 * EffectQueue::HasOpcodeWithResource (EffectQueue.cpp): a live effect of
 	 * `opcode` whose Resource equals `resource` (case-insensitive ResRef). Used
 	 * by the spell-source immunity gate (op 206 Protection:Spell).

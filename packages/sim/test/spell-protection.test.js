@@ -1,6 +1,8 @@
-// Spell-level protection (gap review P1): op 102 Protection:SpellLevel sets a
-// minor-globe bit (IE_MINORGLOBE); a spell whose innate level matches a
-// protected bit is absorbed before any effect lands (FXOpcodes.cpp:3571).
+// Spell-level protection (gap review P1): op 102 Protection:SpellLevel keeps a
+// live protection record (Parameter1 = level); a spell whose innate level matches
+// a live record is absorbed before any effect lands (FXOpcodes.cpp:3571). Round
+// 245: the gate reads the live op-102 record (immunity-family effect-queue
+// approach), not the IE_MINORGLOBE bitmask.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -42,7 +44,7 @@ test("op 102 absorbs spells of the protected level, not others", () => {
 	const a = makeActor();
 	// grant protection vs level 1
 	applySpellEffects(a, spell(0, [fx({ opcode: 102, parameter1: 1 })]), 0, 1, a, world);
-	assert.ok(a.stats.getStat(STAT.MINORGLOBE) & (1 << 1), "globe bit set");
+	assert.ok(a.fxqueue.hasOpcodeWithParam1(102, 1), "level-1 protection record live");
 	// a level-1 damage spell is absorbed
 	applySpellEffects(a, spell(1, [fx({ opcode: 12, parameter1: 5 })]), 0, 1, a, world);
 	assert.equal(a.hp, 50, "level-1 spell absorbed");

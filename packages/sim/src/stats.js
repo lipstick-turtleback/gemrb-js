@@ -128,7 +128,8 @@ export const STAT = Object.freeze({
 	STONESKINS: 88, // ie_stats.h:312 — physical-hit absorbers (op 218)
 	MIRRORIMAGES: 254, // ie_stats.h:560 — hit-absorbing images (op 119/159)
 	SANCTUARY: 63, // :285 (never clamped — bit field)
-	MINORGLOBE: 64, // ie_stats.h:286 — per-level spell absorption bitmask (op 102)
+	MINORGLOBE: 64, // ie_stats.h:286 — minor-globe marker bit (op 155); level protection is the live op-102 record
+	SHIELDGLOBE: 65, // ie_stats.h:287 — shield-globe marker (op 156), no C++ consumer (presentation)
 	BOUNCE: 253, // ie_stats.h:559 — per-level spell reflection bitmask (op 199)
 	PROFICIENCY2WEAPON: 114, // ie_stats.h:365 — two-weapon style stars (off-hand penalty)
 	MENTALSPEED: 77, // :301

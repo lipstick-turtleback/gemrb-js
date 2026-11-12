@@ -276,6 +276,9 @@ export const OPCODE_FEEBLEMIND = 76;
 export const OPCODE_CURE_FEEBLEMIND = 77;
 /** Overlay:Web (effects.ids:159 `0x9d`) — entangles the target (held + helpless). */
 export const OPCODE_WEB = 157;
+/** Overlay:MinorGlobe (effects.ids:157 `0x9b`) / Overlay:ShieldGlobe (:158 `0x9c`). */
+export const OPCODE_MINOR_GLOBE = 155;
+export const OPCODE_SHIELD_GLOBE = 156;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -1282,6 +1285,35 @@ function fxSetWebState(_fx, _caster, target) {
 }
 
 /**
+ * Overlay:MinorGlobe, op 155 (FXOpcodes.cpp:5027 fx_set_minorglobe_state): the
+ * globe vanishes on death; STAT_BIT_OR_PCF(IE_MINORGLOBE, 1) sets the bit-0 globe
+ * marker, FX_APPLIED. The resisted levels are the live op-102 records (the
+ * absorption gate reads them, not this bitmask — round 245), so the marker is
+ * presentation-only here. The PCF (globe overlay animation) is presentation.
+ */
+function fxSetMinorglobeState(_fx, _caster, target) {
+	if (target.dead) return FX_RESULT.NOT_APPLIED; // :5030 globe vanishes on death
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.newStat(STAT.MINORGLOBE, 1, MOD_TYPE.OR); // STAT_BIT_OR_PCF(IE_MINORGLOBE, 1) :5035
+	return FX_RESULT.APPLIED; // :5036
+}
+
+/**
+ * Overlay:ShieldGlobe, op 156 (FXOpcodes.cpp:5040 fx_set_shieldglobe_state): the
+ * shield vanishes on death; STAT_SET_PCF(IE_SHIELDGLOBE, 1), FX_APPLIED.
+ * IE_SHIELDGLOBE has no C++ consumer — a pure marker / presentation (the actual
+ * spell-shield absorption is the decrementing op-201 record).
+ */
+function fxSetShieldglobeState(_fx, _caster, target) {
+	if (target.dead) return FX_RESULT.NOT_APPLIED; // :5043 shield vanishes on death
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.newStat(STAT.SHIELDGLOBE, 1, MOD_TYPE.ABSOLUTE); // STAT_SET_PCF(IE_SHIELDGLOBE, 1) :5046
+	return FX_RESULT.APPLIED; // :5047
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1581,16 +1613,16 @@ function fxProtectionSecondaryTypeDec(fx, _caster, target) {
 }
 
 function fxProtectionSpellLevel(fx, _caster, target) {
-	const stats = target.stats;
-	if (!stats) return FX_RESULT.NOT_APPLIED;
-	const value = fx.parameter1;
-	if (value > 9) return FX_RESULT.NOT_APPLIED;
-	const bit = 1 << value;
-	const cur = stats.getStat(STAT.MINORGLOBE) ?? 0;
-	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT)
-		stats.newBase(STAT.MINORGLOBE, cur | bit, MOD_TYPE.ABSOLUTE);
-	else stats.newStat(STAT.MINORGLOBE, cur | bit, MOD_TYPE.ABSOLUTE);
-	return FX_RESULT.PERMANENT;
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if ((fx.parameter1 ?? 0) > 9) return FX_RESULT.NOT_APPLIED; // :3577 value <= 9
+	// Round 245: aligned with the immunity family's effect-queue approach — the
+	// record stays live (FX_APPLIED) and the applySpellEffects absorption gate
+	// reads it by Parameter1 (the protected level). Upstream sets IE_MINORGLOBE
+	// (1<<level) + IE_IMMUNITY IMM_LEVEL (:3578-3579); the port treats the stat
+	// bits as presentation (like the rest of the Protection family) and checks
+	// the live record instead, so the op-155 globe marker (bit 0) cannot
+	// mis-protect level-0 spells.
+	return FX_RESULT.APPLIED;
 }
 
 /** Bounce:SpellLevel op 199 (FXOpcodes.cpp:5816): spell turning — spells of the
@@ -1712,6 +1744,8 @@ const OPCODE_HANDLERS = {
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
 	[OPCODE_FEEBLEMIND]: fxSetFeeblemindedState, // :3126, FX_APPLIED
 	[OPCODE_WEB]: fxSetWebState, // :5051, FX_APPLIED
+	[OPCODE_MINOR_GLOBE]: fxSetMinorglobeState, // :5027, FX_APPLIED
+	[OPCODE_SHIELD_GLOBE]: fxSetShieldglobeState, // :5040, FX_APPLIED
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);
@@ -2155,11 +2189,13 @@ export function applySpellEffects(caster, spell, headerIndex, level, target, wor
 		applySpellEffects(caster, spell, headerIndex, level, caster, world, { ...opts, bounced: true });
 		return;
 	}
-	// Spell-level protection (minor globe / spell immunity, IE_MINORGLOBE):
-	// a spell whose innate level matches a protected bit is absorbed before any
-	// effect lands (FXOpcodes.cpp:3571; EffectQueue immunity gate).
-	const globe = target?.stats?.getStat(STAT.MINORGLOBE) ?? 0;
-	if (globe && globe & (1 << spellLevel)) {
+	// Spell-level protection (minor globe / spell immunity): a spell whose innate
+	// level matches a live op-102 Protection:SpellLevel record is absorbed before
+	// any effect lands (FXOpcodes.cpp:3571; EffectQueue immunity gate). Round 245:
+	// reads the live record by Parameter1 (the immunity-family effect-queue
+	// approach) rather than the IE_MINORGLOBE bitmask, so the op-155 globe marker
+	// (bit 0) cannot mis-protect level-0 spells.
+	if (target?.fxqueue?.hasOpcodeWithParam1?.(102, spellLevel)) {
 		world?.onSpellAbsorbed?.({ target, spellLevel });
 		return;
 	}
