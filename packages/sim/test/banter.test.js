@@ -16,6 +16,7 @@ import {
 	areaCommentTick,
 	beginBanter,
 	buildScriptRegistry,
+	checkBored,
 	checkInteract,
 	checkPartyBanter,
 	Game,
@@ -526,4 +527,40 @@ test("script actions BanterBlockFlag/BanterBlockTime/Interact wire to the game",
 	});
 	await new Promise((r) => setImmediate(r));
 	assert.deepEqual(stub.calls, ["BAN09"]);
+});
+
+test("checkBored: a random PC complains after Bored Timeout/2 ticks", () => {
+	const game = new Game({ rng: () => 0 });
+	game.subtitles = true;
+	const displays = [];
+	game.onDisplayString = (ev) => displays.push(ev);
+	const pc = new Scriptable({ type: TYPE.ACTOR, globalId: 1, scriptName: "PC1" });
+	pc.verbalRefs = { [VERBAL.BORED]: 9000 };
+	game.party = [pc];
+	game.vars = { "Bored Timeout": 100 };
+	// below the threshold: no complaint
+	game.nextBored = 48; // +1 = 49 < 50
+	checkBored(game);
+	assert.equal(displays.length, 0);
+	assert.equal(game.nextBored, 49);
+	// at the threshold: the PC complains and the counter resets
+	checkBored(game); // 50 >= 50
+	assert.equal(displays.length, 1);
+	assert.equal(displays[0].strref, 9000);
+	assert.equal(game.nextBored, 0);
+});
+
+test("checkBored: disabled by a zero timeout or a cutscene", () => {
+	const game = new Game({ rng: () => 0 });
+	const pc = new Scriptable({ type: TYPE.ACTOR, globalId: 1, scriptName: "PC1" });
+	pc.verbalRefs = { [VERBAL.BORED]: 9000 };
+	game.party = [pc];
+	game.vars = { "Bored Timeout": 0 };
+	game.nextBored = 9999;
+	checkBored(game);
+	assert.equal(game.nextBored, 9999, "zero timeout is a no-op");
+	game.vars = { "Bored Timeout": 100 };
+	game.cutSceneMode = true;
+	checkBored(game);
+	assert.equal(game.nextBored, 9999, "cutscene is a no-op");
 });

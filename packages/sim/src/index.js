@@ -23,6 +23,7 @@ export {
 	areaCommentTick,
 	banterTick,
 	beginBanter,
+	checkBored,
 	checkInteract,
 	checkPartyBanter,
 	ensureBanterTables,

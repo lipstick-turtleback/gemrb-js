@@ -47,6 +47,7 @@ export const I_DIALOG = 6;
  * ones banter/comments use). Area* 21–25 are the comment.2da targets    *
  * ("handled through comment.2da / Actor::GetAreaComment" upstream).     */
 export const VERBAL = Object.freeze({
+	BORED: 8, // Actor.h:391
 	DIE: 19,
 	AREA_FOREST: 21,
 	AREA_CITY: 22,
@@ -522,9 +523,40 @@ export function areaCommentTick(game) {
  * party banter has priority; the area comment runs only when it misses.
  * Called by Game.worldTick right after advanceTime(1).
  */
+/**
+ * Game::CheckBored — Game.cpp:2465–2494. After Bored Timeout/2 ticks a random
+ * orderable PC complains (Verbal::Bored); on a complaint the counter resets,
+ * otherwise it backs off by a round. The "SPECIAL_COUNT" verbal count comes from
+ * vbdata (absent on the demo) — count 1 is the documented fallback.
+ */
+export function checkBored(game) {
+	const boredTimeout = game.vars?.["Bored Timeout"] ?? 3000;
+	if (!boredTimeout) return;
+	if (game.cutSceneMode) return;
+	game.nextBored = (game.nextBored ?? 0) + 1;
+	if (game.nextBored < boredTimeout / 2) return;
+	const pcs = game.party ?? [];
+	const size = pcs.length;
+	if (!size) return;
+	const offset = rand1(game.rng, size);
+	let complained = false;
+	for (let idx = offset; idx < offset + size; idx++) {
+		const pc = pcs[idx % size];
+		// ValidTarget(GA_SELECT): alive + selectable; the sim approximates with
+		// the dead flag (the full GA_SELECT mask is a documented deviation).
+		if (!pc || pc.dead) continue;
+		verbalConstant(game, pc, VERBAL.BORED, 1);
+		complained = true;
+		break;
+	}
+	if (complained) game.nextBored = 0;
+	else game.nextBored -= game.time?.roundSize ?? 90;
+}
+
 export function banterTick(game) {
 	ensureBanterTables(game);
 	const bantered = checkPartyBanter(game);
 	if (!bantered) areaCommentTick(game);
+	checkBored(game); // GlobalTimer.cpp:181 — after banter/area comment
 	return bantered;
 }

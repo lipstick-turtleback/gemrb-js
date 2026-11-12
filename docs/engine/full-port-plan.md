@@ -1,0 +1,84 @@
+# Full GemRB core port — strategy & subsystem map
+
+Date: 2026-11-12 (round 205) · **Strategy pivot (user):** stop polishing the web UI
+for now. Replicate the **whole GemRB core** in JS on web canvas + web APIs, reading
+all files and executing all logic, **preserving the original quirks**. Translate
+C++ calls to browser APIs 1:1 where possible. Switch back to web-tech UX only once
+the full logic is proven to work. Rationale: basic gameplay works, but details are
+missing/broken in random places because the port was selective; a faithful,
+complete translation gives a realistic picture of all functionality.
+
+This is a multi-round effort. The oracle is `_blobs_/gemrb-master/gemrb/core/`
+(read-only). We translate behavior + structure, not code lines (AGENTS.md rule 1),
+but **faithfully** — every branch/quirk that affects behavior is kept and cited.
+
+## Translation conventions (C++ → JS)
+
+| C++ construct                       | JS translation                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------- |
+| `ieDword`/`ieWord`/`ieByte`         | number with explicit `>>> 0` / `& 0xffff` / `& 0xff` masking at the same points GemRB masks |
+| signed `ieByte`/`ieWord`            | `getInt8/16` or `                                                                           | 0` sign-extension, exactly where GemRB reads signed |
+| `Holder<T>` / `AutoTable`           | plain object / parsed 2da table; lifetime is GC                                             |
+| `core->GetDictionary()` / init vars | `game.vars` map with the same defaults                                                      |
+| `core->Roll / LuckyRoll`            | `sim/rng.js` / `combat.js luckyRoll` (already faithful)                                     |
+| `Stream::Read/Seek`                 | `BinaryReader` positional reads (already used by core formats)                              |
+| `GlobalTimer` ticks                 | `game.gameTime` + `time.js` (15 ticks/s default)                                            |
+| `printf/Log`                        | `sim/log.js` levels (DEBUG/COMBAT/MESSAGE/WARNING)                                          |
+| GUI / Video / Audio calls           | host seams (`onDisplayString`, `onSpellHit`, audio) — the sim never touches DOM (rule 5)    |
+| `std::map/vector`                   | `Map` / array, same iteration order where it matters                                        |
+
+**Quirk law:** when GemRB has an odd branch (unsigned compare, off-by-one, a
+"unused but working" field, a sign flip), keep it and cite `File.cpp:NNNN`. Do not
+"fix" it. Record any deliberate deviation in `decisions.md`.
+
+## Subsystem map (GemRB core → grb-js)
+
+Status: ✅ faithful · 🟡 partial (selective) · ❌ not ported.
+
+| GemRB core                                                                               | grb-js                                      | Status | Notes                                                                        |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------- | ------ | ---------------------------------------------------------------------------- |
+| `Scriptable/Scriptable.cpp`                                                              | `scriptable.js`                             | 🟡     | triggers/actions/queue exist; full update order to verify                    |
+| `Scriptable/Actor.cpp`                                                                   | `combat.js`,`stats.js`,`area-boot.js`       | 🟡     | hit chain/GetDefense/LuckyRoll faithful; RefreshEffects/stat rebuild partial |
+| `Scriptable/Movable.cpp`                                                                 | `movable.js`                                | 🟡     | WalkTo/DoStep faithful; full path-follow quirks to verify                    |
+| `Scriptable/{Door,Container,InfoPoint,Highlightable,Selectable,TileObject}.cpp`          | `doors.js`,`containers.js`,`interaction.js` | 🟡     |                                                                              |
+| `Scriptable/OverHeadText.cpp`                                                            | `display.js`                                | 🟡     |                                                                              |
+| `EffectQueue.cpp` + `Effect.cpp`                                                         | `effects.js`,`spells.js`                    | 🟡     | timing modes/refresh partial; ~50 opcodes                                    |
+| `GameScript/{Actions,Triggers,GSUtils,Objects,Matching,Targets,GameScript,ParseBCS}.cpp` | `script-*.js`                               | 🟡     | many actions/triggers; full census pending                                   |
+| `Game.cpp`                                                                               | `game.js`                                   | 🟡     | party/XP/reputation/journal; full tick order to verify                       |
+| `Map.cpp`                                                                                | `map.js`,`world.js`                         | 🟡     | update scripts/effects/fog; full order to verify                             |
+| `Inventory.cpp` + `Item.cpp`                                                             | `inventory.js`,`equip.js`                   | 🟡     | slots/equip; full quirk pass pending                                         |
+| `Spellbook.cpp` + `Spell.cpp`                                                            | `spells.js`                                 | 🟡     | cast/deplete; memorization/slots partial                                     |
+| `Projectile.cpp` + `ProjectileServer.cpp`                                                | `projectiles.js`                            | 🟡     | flight/impact; area/cone/bounce partial                                      |
+| `PathFinder.cpp` + `PathFinderScheduler.cpp` + `TraversabilityCache.cpp`                 | `pathfinder.js`,`searchmap.js`              | 🟡     | A*; scheduler/caching quirks pending                                         |
+| `Store.cpp`                                                                              | `store.js`                                  | 🟡     | buy/sell/services; steal/depreciation quirks                                 |
+| `DialogHandler.cpp` + `Dialog.cpp`                                                       | `dialog.js`                                 | 🟡     | state machine; full transition quirks                                        |
+| `GlobalTimer.cpp` + `Calendar.cpp`                                                       | `time.js`                                   | 🟡     | clock; day/night/calendar quirks                                             |
+| `DisplayMessage.cpp`                                                                     | `display.js`,`log.js`                       | 🟡     | DS_* flags                                                                   |
+| `WorldMap.cpp`                                                                           | `wmp` (core) + host                         | 🟡     | travel; encounters/时间                                                      |
+| `SaveGameIterator.cpp`                                                                   | `save.js`                                   | 🟡     |                                                                              |
+| `IniSpawn.cpp`                                                                           | `area-boot.js`                              | 🟡     | spawn logic                                                                  |
+| `CharAnimations.cpp` + `ScriptedAnimation.cpp` + `Animation*.cpp`                        | host canvas                                 | 🟡     | stance/animation selection; full port pending                                |
+| `Interface.cpp`                                                                          | host + `game.js`                            | 🟡     | the big orchestrator; game loop/config                                       |
+| `GameData.cpp`                                                                           | core data loaders                           | 🟡     | table loading                                                                |
+| `FogRenderer.cpp` + `TileMap.cpp` + `TileOverlay.cpp` + `Polygon.cpp`                    | host canvas + `searchmap.js`                | 🟡     | rendering                                                                    |
+| `RNG.cpp`                                                                                | `rng.js`                                    | ✅     | MT19937                                                                      |
+| `Core.cpp` + `Geometry.cpp` + `Region.cpp`                                               | core utils                                  | 🟡     | Feet2Pixels etc.                                                             |
+| `Particles.cpp` + `VEFObject.cpp` + `Light.cpp`                                          | host canvas                                 | ❌     | visual subsystems                                                            |
+| `Audio/*` + `SoundMgr.cpp` + `MusicMgr.h`                                                | host `sound.js`                             | 🟡     |                                                                              |
+| `GUI/*` + `Video/*` + `FontManager.cpp`                                                  | host (deferred)                             | ➖     | web UI later                                                                 |
+
+## Priority order (faithful port)
+
+1. **Core tick/update order** — `Interface` game loop → `Game::Update` → `Map::Update`
+   → `Scriptable::Update` → `EffectQueue::Refresh`. Verify the exact call order and
+   per-tick sequencing against GemRB; this is where "random" gaps come from.
+2. **EffectQueue full timing/refresh** — all timing modes, stacking, expiry,
+   dispel/resistance, the refresh rebuild. Central to spells/items working.
+3. **Actor::RefreshEffects / stat rebuild** — the full base→modified recompute with
+   all the modifier ordering quirks.
+4. **GameScript census** — port the remaining actions/triggers faithfully.
+5. **Inventory/Spellbook/Projectile** full quirk passes.
+6. **Animation/rendering** faithful port (CharAnimations stance selection, etc.).
+
+Each step: read the GemRB source, translate faithfully with cites, add unit tests
+that pin the quirks, run the full verify chain, commit with a `Totals:` line.

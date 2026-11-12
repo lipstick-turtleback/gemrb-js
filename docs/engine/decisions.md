@@ -4663,3 +4663,17 @@ freq/volume variation; IESDP wfx_v1 — WFX is sound variation, not weather).
 parseVar (var.js): 40-byte script-variable records (scope/name/value; IESDP var).
 All with sentinel tests (vef-wfx-var.test.js). format-coverage.md: VEF/WFX/VAR ✅.
 Remaining: CHR, MUS/WAV, TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF.
+
+## 2026-11-12 — round 205: strategy pivot to a faithful full GemRB core port
+
+User: forget the web UI for now; replicate the WHOLE GemRB core in JS on web
+canvas/APIs, reading all files and executing all logic, preserving the quirks;
+translate C++ calls to browser APIs; switch back to web UX once proven. Rationale:
+selective porting left details broken in random places. New docs/engine/full-port-plan.md:
+C++→JS translation conventions (masking/signedness/Holder/timer/seam mapping), a
+GemRB-core→grb-js subsystem map with faithful/partial/missing status, and a priority
+order (tick order → EffectQueue → Actor stat rebuild → GameScript census →
+inventory/spellbook/projectile → animation). First faithful fix: Game::CheckBored
+(Game.cpp:2465–2494) was missing from the tick — ported checkBored (Bored Timeout/2
+gate, random orderable PC Verbal::Bored, reset/back-off) and wired into banterTick
+after banter/area-comment (GlobalTimer.cpp:181). VERBAL.BORED=8 added. 2 unit tests.
