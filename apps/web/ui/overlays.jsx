@@ -383,11 +383,15 @@ function WorldPopups() {
 					key={p.key}
 					class={
 						p.kind === "dmg"
-							? p.xp
-								? "grb-dmg grb-xp"
-								: p.heal
-									? "grb-dmg grb-heal"
-									: "grb-dmg"
+							? p.tone === "miss"
+								? "grb-dmg grb-miss"
+								: p.tone === "crit"
+									? "grb-dmg grb-crit"
+									: p.xp
+										? "grb-dmg grb-xp"
+										: p.heal
+											? "grb-dmg grb-heal"
+											: "grb-dmg"
 							: "grb-bubble"
 					}
 					style={{

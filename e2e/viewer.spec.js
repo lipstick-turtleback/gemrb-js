@@ -1285,6 +1285,22 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe(false); // brief flash decays away
 	});
 
+	// Combat reads: miss / critical overhead floats.
+	test("combat shows miss and critical overhead floats", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => window.__grbMap.combatEvent("miss", false));
+		await expect(page.locator(".grb-miss", { hasText: "miss" }).first()).toBeVisible({
+			timeout: 5_000,
+		});
+		await page.evaluate(() => window.__grbMap.combatEvent("hit", true));
+		await expect(page.locator(".grb-crit", { hasText: "critical!" }).first()).toBeVisible({
+			timeout: 5_000,
+		});
+	});
+
 	// Preact overlay layer (AGENTS.md pixels-vs-DOM law): the message window
 	// renders the onDisplayString seam (DS_CONSOLE), windows drag by their
 	// title bar and resize by edge handles, and engine state (Scriptable.

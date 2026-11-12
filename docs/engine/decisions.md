@@ -4490,3 +4490,10 @@ travel direction (GameControl.cpp:134–238 InitFormation): leader lands exactly
 the click, followers offset perpendicular to travel and staggered behind, each
 snapped to walkable. Replaces the old horizontal-only offset so a group moves as
 a formation instead of stacking. e2e asserts leader-exact + follower spread.
+
+## 2026-11-12 — round 186: combat miss / critical overhead floats
+
+onCombatEvent now projects a gray italic "miss" and a gold bold "critical!"
+overhead float over the target (DOM popups, pixels-vs-DOM law), alongside the
+existing damage/heal/XP floats and crit screen shake. Combat reads at a glance.
+e2e asserts both floats via a combatEvent test hook.

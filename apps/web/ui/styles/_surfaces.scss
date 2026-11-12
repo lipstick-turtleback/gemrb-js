@@ -865,3 +865,12 @@
 #sel-rect[hidden] {
 	display: none;
 }
+
+.grb-miss {
+	color: var(--dim, #9a8f80);
+	font-style: italic;
+}
+.grb-crit {
+	color: #ffd27a;
+	font-weight: 700;
+}

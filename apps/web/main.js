@@ -265,6 +265,7 @@ function pushPopups() {
 			kind: "dmg",
 			heal: f.heal,
 			xp: f.xp,
+			tone: f.tone,
 			sx: f.x * camera.scale + camera.tx,
 			sy: (f.y - 30) * camera.scale + camera.ty - t * 24,
 			alpha: t > 0.66 ? (1 - t) / 0.34 : 1,
@@ -2056,6 +2057,18 @@ async function startSim(resume = null) {
 		if (kind === "hit" || kind === "kill") {
 			if (critical) addShake(6); // natural-20 screen shake (Actor.cpp:9914)
 		}
+		// Overhead combat reads: a gray "miss" / gold "critical!" over the target.
+		if (target?.pos && (kind === "miss" || critical)) {
+			dmgFx.push({
+				id: ++dmgSeq,
+				x: target.pos.x,
+				y: target.pos.y,
+				text: kind === "miss" ? "miss" : "critical!",
+				tone: kind === "miss" ? "miss" : "crit",
+				since: sim.game.gameTime,
+			});
+			if (dmgFx.length > 40) dmgFx.shift();
+		}
 		if (kind === "hit") {
 			gameLog("combat", `${who(attacker)} hits ${who(target)} for ${damage} damage.`);
 		} else if (kind === "miss") {
@@ -2192,6 +2205,10 @@ async function startSim(resume = null) {
 			draw();
 		},
 		screenFadeActive: () => screenFade !== null,
+		combatEvent: (kind, critical) => {
+			sim?.game?.onCombatEvent?.({ kind, attacker: sim.pc, target: sim.pc, damage: 0, critical });
+			draw();
+		},
 		isDay: () => (sim ? isDay(sim.game) : true),
 		walkTo: (wx, wy) => orderWalk(wx * camera.scale + camera.tx, wy * camera.scale + camera.ty),
 		setHour: (h) => {
