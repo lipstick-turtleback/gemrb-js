@@ -2077,6 +2077,20 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(await page.evaluate(() => window.__grbSim.pc.inv.gold)).toBe(900);
 	});
 
+	// XP gain shows a gold "+N XP" floater (progression feedback).
+	test("XP gain shows a gold floater", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.pc.xp = (window.__grbSim.pc.xp ?? 0) + 150;
+		});
+		await expect(page.locator(".grb-xp", { hasText: "+150 XP" }).first()).toBeVisible({
+			timeout: 5_000,
+		});
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

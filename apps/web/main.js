@@ -263,6 +263,7 @@ function pushPopups() {
 			key: `dmg${f.id}`,
 			kind: "dmg",
 			heal: f.heal,
+			xp: f.xp,
 			sx: f.x * camera.scale + camera.tx,
 			sy: (f.y - 30) * camera.scale + camera.ty - t * 24,
 			alpha: t > 0.66 ? (1 - t) / 0.34 : 1,
@@ -2228,6 +2229,20 @@ async function startSim(resume = null) {
 			// The always-on player HUD strip reads this store too, so HP must
 			// stay live whether or not any window is open.
 			if (sim.pc.hp !== hpAtTick || sim.pc.xp !== xpAtTick) pushChar();
+			// progression feedback: a gold "+N XP" floater on XP gain (tracked
+			// across frames so script- and externally-granted XP both read)
+			if (lastXp != null && sim.pc.xp > lastXp) {
+				dmgFx.push({
+					id: ++dmgSeq,
+					x: sim.pc.pos.x,
+					y: sim.pc.pos.y,
+					text: `+${sim.pc.xp - lastXp} XP`,
+					xp: true,
+					since: sim.game.gameTime,
+				});
+				if (dmgFx.length > 40) dmgFx.shift();
+			}
+			lastXp = sim.pc.xp;
 			const dx = sim.pc.pos.x - bx;
 			const dy = sim.pc.pos.y - by;
 			if (dx !== 0 || dy !== 0) sim.face = Math.atan2(dy, dx);
@@ -3206,6 +3221,7 @@ let castCount = 0;
 // a monotonic id; aged against the sim clock so they pause with the world.
 let dmgFx = [];
 let dmgSeq = 0;
+let lastXp = null;
 function pumpCastFx() {
 	if (!castFx.length) {
 		castFxPumping = false;

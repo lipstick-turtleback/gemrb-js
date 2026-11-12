@@ -396,7 +396,15 @@ function WorldPopups() {
 			{items.map((p) => (
 				<div
 					key={p.key}
-					class={p.kind === "dmg" ? (p.heal ? "grb-dmg grb-heal" : "grb-dmg") : "grb-bubble"}
+					class={
+						p.kind === "dmg"
+							? p.xp
+								? "grb-dmg grb-xp"
+								: p.heal
+									? "grb-dmg grb-heal"
+									: "grb-dmg"
+							: "grb-bubble"
+					}
 					style={{
 						left: `${p.sx}px`,
 						top: `${p.sy}px`,

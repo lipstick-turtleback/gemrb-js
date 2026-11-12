@@ -4319,3 +4319,10 @@ raises reputation; the donarumr/IncreaseReputation tables are unported, so a
 documented +1 rep per 100gp stands in (clamped by setReputation). The merchant
 shows a donate row for stores with the DONATE flag. Completes the temple
 service set (cures + donate). Unit + e2e (gold down, reputation up).
+
+## 2026-11-12 — round 172: XP-gain floater (progression feedback)
+
+A gold "+N XP" floater rises over the party leader when XP increases, tracked
+across frames (lastXp) so script- and externally-granted XP both read. Reuses
+the damage-floater popup path with a grb-xp gold style. Gives the play loop
+visible progression/reward feedback. e2e asserts the floater on XP gain.
