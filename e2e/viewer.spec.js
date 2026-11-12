@@ -2018,9 +2018,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(slot).toBeVisible({ timeout: 15_000 });
 		await slot.click();
 		await expect(page.locator("#messages")).toContainText(/Used POTN08/i);
-		await expect
-			.poll(() => page.evaluate(() => window.__grbSim.pc.hp))
-			.toBeGreaterThan(1);
+		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.hp)).toBeGreaterThan(1);
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
