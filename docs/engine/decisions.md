@@ -4211,3 +4211,11 @@ the canvas — red until detected, green after (thief FindTraps affordance). A
 "detect traps" cheat sets trapDetected on every trapped region. The ARE parser
 already carries trapped/trapDetected per info point; the host renders them.
 e2e injects a trapped region and asserts detection.
+
+## 2026-11-12 — round 158: combat/cast audio cues tied to visible events
+
+sound.js gains playCue (synth thud/chime/shimmer through the master bus, so the
+top mute + volume apply); onDamage plays hit/heal and onCastSpell plays cast,
+tying sound to the visible floater/burst. No asset dependency; silent until the
+first user gesture unlocks the context (browser law). Script WAV/ACM playback
+unchanged.

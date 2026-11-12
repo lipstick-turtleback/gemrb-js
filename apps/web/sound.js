@@ -98,11 +98,51 @@ async function loadSound(scheduler, resref) {
 	return audioContext.decodeAudioData(bytes.slice().buffer);
 }
 
+/** Short synthesized cue tied to a visible combat/cast event (damage thud,
+ * heal chime, cast shimmer). Runs through the master bus so the top mute and
+ * volume apply; no asset dependency, always available after the first gesture. */
+function playCue(type) {
+	if (!audioContext || audioContext.state !== "running") return;
+	const bus = master();
+	if (!bus) return;
+	const t = audioContext.currentTime;
+	const osc = audioContext.createOscillator();
+	const gain = audioContext.createGain();
+	osc.connect(gain);
+	gain.connect(bus);
+	if (type === "heal") {
+		osc.type = "sine";
+		osc.frequency.setValueAtTime(520, t);
+		osc.frequency.exponentialRampToValueAtTime(880, t + 0.12);
+		gain.gain.setValueAtTime(0.12, t);
+		gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+		osc.start(t);
+		osc.stop(t + 0.22);
+	} else if (type === "cast") {
+		osc.type = "triangle";
+		osc.frequency.setValueAtTime(300, t);
+		osc.frequency.exponentialRampToValueAtTime(600, t + 0.15);
+		gain.gain.setValueAtTime(0.1, t);
+		gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+		osc.start(t);
+		osc.stop(t + 0.27);
+	} else {
+		osc.type = "square";
+		osc.frequency.setValueAtTime(140, t);
+		osc.frequency.exponentialRampToValueAtTime(60, t + 0.1);
+		gain.gain.setValueAtTime(0.12, t);
+		gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+		osc.start(t);
+		osc.stop(t + 0.14);
+	}
+}
+
 export function createGameAudio(scheduler) {
 	const buffers = new Map();
 	const playing = new Set();
 	let stopped = false;
 	return {
+		cue: playCue,
 		async play({ resref }) {
 			if (stopped || audioContext?.state !== "running" || !resref) return;
 			const key = resref.toUpperCase();

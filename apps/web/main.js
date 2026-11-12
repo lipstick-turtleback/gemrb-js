@@ -1943,6 +1943,7 @@ async function startSim(resume = null) {
 	g.onDamage = ({ target, damage }) => {
 		if (!target?.pos || !damage) return;
 		const heal = damage < 0;
+		sim.audio?.cue?.(heal ? "heal" : "hit");
 		dmgFx.push({
 			id: ++dmgSeq,
 			x: target.pos.x,
@@ -1955,6 +1956,7 @@ async function startSim(resume = null) {
 	};
 	g.onCastSpell = async ({ caster, resRef, target }) => {
 		addCastFx(target?.pos ?? caster?.pos, isHostileTo(caster?.allegiance));
+		sim.audio?.cue?.("cast");
 		const who = caster?.name ?? actorNames.get(caster) ?? caster?.scriptName ?? "Someone";
 		let label = spellNames.get(resRef);
 		if (label === undefined) {

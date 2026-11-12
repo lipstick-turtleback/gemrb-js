@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 158 ties combat/cast audio cues to the visible damage/heal/cast
+events through the master mute/volume bus.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 157 adds trap detection: a find-traps highlight (red/green) + detect
 cheat over trapped ARE regions.
 [UI overhaul](../web/ui-overhaul.md).
