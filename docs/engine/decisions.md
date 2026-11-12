@@ -4701,3 +4701,12 @@ GetSafeStat value (min resets to 0), applied before the shared probability roll.
 2 unit tests (roll within/above the stat-derived range). The _applyStep timing
 state machine was verified already faithful (PrepareDuration/delayed onset/expiry/
 result bookkeeping all cited).
+
+## 2026-11-12 — round 208: RefreshPCStats lore limb (faithful port)
+
+Continuing the Actor stat-rebuild port: refreshActorEffects now applies the
+RefreshPCStats lore limb (Actor.cpp:3108) for PC actors — Modified[LORE] +=
+GetLoreBonus(INT) + GetLoreBonus(WIS). Added STAT.LORE (25), loreBonus/loreModTables/
+ensureLoreMod (ability-bonuses.js, Interface.cpp:4022 column-0 lorebon lookup,
+-9999 sentinel for other columns), lazy lorebon load (demo ships an empty table →
+silent). 3 unit tests (table lookup, PC integration, non-PC skip).

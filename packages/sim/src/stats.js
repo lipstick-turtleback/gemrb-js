@@ -137,6 +137,7 @@ export const STAT = Object.freeze({
 	STREXTRA: 37, // IE_STREXTRA (18/xx strength)
 	INT: 38,
 	WIS: 39,
+	LORE: 25, // ie_stats.h:245 — INT/WIS lore bonus (RefreshPCStats)
 	DEX: 40,
 	CON: 41,
 	CHR: 42,

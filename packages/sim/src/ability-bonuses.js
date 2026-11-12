@@ -54,6 +54,37 @@ export const WEAPON_USESTRENGTH_DMG_FLAGS = 0x01 | 0x04;
  * @param {object} table parsed 2DA ({rowNames, rows, columns})
  * @param {number} rows row count to materialize (e.g. MaximumAbility+1)
  */
+/**
+ * GetLoreBonus port (Interface.cpp:4022–4030): column 0 of lorebon.2da indexed
+ * by the ability score; other columns return the -9999 sentinel. RefreshPCStats
+ * adds loreBonus(INT) + loreBonus(WIS) to Modified[IE_LORE] (Actor.cpp:3108).
+ */
+export function loreBonus(tables, column, value) {
+	if (column !== 0) return -9999; // :4027
+	const max = tables?.maximumAbility ?? 25;
+	const val = Math.max(0, Math.min(value, max));
+	return (tables?.lorebon ?? [])[val] ?? 0;
+}
+
+/** Shape the parsed lorebon.2da into loreBonus()'s flattened column-0 table. */
+export function loreModTables(parsed, maximumAbility = 25) {
+	return { maximumAbility, lorebon: readAbilityTable(parsed, maximumAbility + 1) };
+}
+
+/** Lazy lorebon.2da load (demo ships an empty table → lore bonus silent). */
+export function ensureLoreMod(game) {
+	if (!game || game.loreMod || !game.tableLoader || game._loreModLoading) return;
+	game._loreModLoading = true;
+	(async () => {
+		try {
+			const lorebon = await game.tableLoader.load("lorebon");
+			if (lorebon) game.loreMod = loreModTables(lorebon, game.maximumAbility ?? 25);
+		} catch {
+			// missing table → no lore bonus
+		}
+	})();
+}
+
 export function readAbilityTable(table, rows) {
 	const file = [...table.rows.values()]; // file order (Map insertion order)
 	const columns = table.columns.length;

@@ -7,6 +7,7 @@
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 
+import { ensureLoreMod, loreBonus } from "./ability-bonuses.js";
 import { applyHasteApr, reevaluateTargets, refreshDexterityAc } from "./combat.js";
 import { STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
@@ -17,6 +18,7 @@ import { doStepForActor, Movable } from "./movable.js";
 import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
+import { STAT } from "./stats.js";
 
 // Party sight radius in searchmap cells (≈ GemRB Explore::MaxVisibility on
 // the 16×12 nav grid). Cells beyond this are fogged until approached.
@@ -49,6 +51,15 @@ export function refreshActorEffects(actor, game) {
 	// DEX→AC bucket (combat.js refreshDexterityAc — SetDexterityBonus at
 	// Actor.cpp:2806, before the haste tail; wisdom :2803 is dead-0 on BG2).
 	refreshDexterityAc(actor, game);
+	// RefreshPCStats lore limb (Actor.cpp:3108): Modified[LORE] += INT/WIS lore
+	// bonuses. Only player-class actors get RefreshPCStats upstream.
+	if (actor.stats && actor.isPC) {
+		ensureLoreMod(game);
+		const int = actor.stats.getStat(STAT.INT);
+		const wis = actor.stats.getStat(STAT.WIS);
+		const bonus = loreBonus(game.loreMod, 0, int) + loreBonus(game.loreMod, 0, wis);
+		actor.stats.setModifiedRaw?.(STAT.LORE, actor.stats.getStat(STAT.LORE) + bonus);
+	}
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
 }
 
