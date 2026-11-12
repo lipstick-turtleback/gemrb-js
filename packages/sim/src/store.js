@@ -17,6 +17,7 @@ export function createSession(sto) {
 		sto,
 		sale: sto.saleItems.map((it) => ({ ...it })),
 		soldCounts: new Map(),
+		repMod: 100, // reputation price modifier (percent), host-set from repmodst
 	};
 }
 
@@ -30,7 +31,10 @@ function scaledPrice(basePrice, { maxStack = 1, maxCharge = 0, usages = 1 } = {}
 /** What the player pays to buy (store sells): SellMarkup, 1 gp floor. */
 export function buyPrice(session, basePrice, item = {}) {
 	const price = scaledPrice(basePrice, item);
-	let eff = Math.floor((price * session.sto.sellMarkup) / 100);
+	// GUISTORE.py:1793–1794: buy markup scaled by the repmodst table column for
+	// the party reputation (session.repMod, percent; 100 = no adjustment).
+	const repMod = session.repMod ?? 100;
+	let eff = Math.floor((price * session.sto.sellMarkup * repMod) / 10000);
 	if (eff === 0 && basePrice > 0) eff = 1;
 	return eff;
 }

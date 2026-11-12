@@ -620,6 +620,10 @@ fogToggle?.addEventListener("change", () => {
 let storeSession = null;
 async function refreshMerchant() {
 	if (!storeSession || !sim?.pc?.inv || !icons) return;
+	// GUISTORE.py:1793: repmodst row 0, column reputation/10-1 (percent).
+	const rep = Math.floor((sim.game.reputation ?? 100) / 10);
+	const repMod = Number(game.tableLoader?.peek("repmodst")?.queryField(0, rep - 1)) || 100;
+	storeSession.repMod = repMod;
 	const sale = [];
 	for (let i = 0; i < storeSession.sale.length; i++) {
 		const slot = storeSession.sale[i];

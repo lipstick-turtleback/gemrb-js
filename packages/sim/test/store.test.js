@@ -114,6 +114,15 @@ test("sellToStore pays and records depreciation", () => {
 	assert.equal(r2.price, 35);
 });
 
+test("buyPrice scales by the reputation modifier (repmodst)", () => {
+	const s = createSession(STO); // sellMarkup 165
+	assert.equal(buyPrice(s, 100), 165); // repMod 100
+	s.repMod = 80; // high reputation discount
+	assert.equal(buyPrice(s, 100), 132); // 100*165*80/10000
+	s.repMod = 150; // low reputation markup
+	assert.equal(buyPrice(s, 100), 247); // 247.5 → 247
+});
+
 test("buyCure charges the price and returns the cure resref", () => {
 	const s = createSession({ ...STO, cures: [{ resref: "SPIN938", price: 50 }] });
 	const g = game(120);

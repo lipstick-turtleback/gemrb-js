@@ -4180,3 +4180,10 @@ Added unit coverage for the existing gold actions: CreatePartyGold/GiveGoldForce
 DestroyGold(-1) mints-a-coin quirk), and GivePartyGold (transfers from the
 sender's own purse, clamped). Confirmed the implementations already match
 Actions.cpp:2879–2906; no duplicate registrations needed.
+
+## 2026-11-12 — round 154: reputation store-price modifier
+
+buyPrice now scales the sell markup by session.repMod (percent), set by the host
+from the repmodst table row 0, column reputation/10-1 (GUISTORE.py:1793–1794);
+100 = no adjustment when the table is absent. Completes the reputation loop
+(stat → actions/triggers → store prices). Unit tests for discount/markup.
