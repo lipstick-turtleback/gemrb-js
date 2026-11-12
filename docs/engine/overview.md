@@ -320,6 +320,8 @@ except the _tick hooks_ they share; ported as silent recording mocks.
 ## Spec index
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) follows the player-facing rules in gameplay order.
+The [mechanics verification checklist](specs/mechanics-verification-checklist.md)
+gives an audit sequence and evidence format for comparing those rules with GemRB.
 
 | Spec                                                             | Content                                                                |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |

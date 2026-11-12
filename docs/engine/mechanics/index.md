@@ -33,3 +33,10 @@ scripted actions, or only in synthetic fixtures.
 The [remaining coverage](coverage.md) page lists larger BG2 mechanics for
 which this reference has entry points or partial findings. It also points to
 presentation and data-format references for lower-priority systems.
+
+The [worked examples](worked-examples.md) trace concrete starting positions,
+combat rolls, saving throws, effect clocks, merchant prices, and the Waste
+Golem quest. Use the [verification checklist](../specs/mechanics-verification-checklist.md)
+to compare these and other mechanics with GemRB. The
+[HUD behavior spec](../../web/hud-parity.md) covers how the same actions
+are presented and dispatched in the browser.

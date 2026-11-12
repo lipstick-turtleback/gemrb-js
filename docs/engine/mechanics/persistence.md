@@ -57,3 +57,13 @@ value. The real-data browser route exercises reload after
 recruitment and after the Waste Golem quest.
 [Snapshot and reload coverage](../specs/savegame.md#9-browser-save-files) ·
 [Browser integration tests](../../../e2e/viewer.spec.js)
+
+Check saved effects after one refresh, when their stat contributions
+are visible again. The save adapter keeps admitted live timed
+effects and stores the remaining delayed onset in EFF Parameter6.
+Equipment effects are derived from worn items, so verify one
+application after restoring. Untouched previously saved areas are
+carried forward into a subsequent SAV. Compare an area changed
+in the current session with one carried forward from an older
+archive. `core/Effect.cpp:150–175`, `core/Interface.cpp:3904–3937`.
+[Serialization and archive carry-forward](../../../packages/sim/src/save.js)

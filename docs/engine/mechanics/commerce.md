@@ -39,6 +39,14 @@ At 60% BuyMarkup, 10 percentage points of depreciation, and two
 counted items already in stock, GemRB pays 40 gp for a third.
 `GUIScripts/GUISTORE.py:1747–1800`.
 
+Audit the price shown in the browser and the amount transferred
+as separate values. The selling preview passes the stack's usage
+count into the price helper and multiplies by stack count again.
+The sell handler currently passes the stack cap without the usage
+count. This can show a different total from the actual gold
+change when selling a multi-unit stack.
+[Merchant preview and transaction dispatch](../../../apps/web/main.js#L638)
+
 ## Identification, theft, and drinks
 
 - **Identify.** GemRB charges the STO identification price per selected

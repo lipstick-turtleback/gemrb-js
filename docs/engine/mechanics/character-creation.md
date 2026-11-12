@@ -71,6 +71,14 @@ The campaign starts with reputation 10 in the sim.
 [Level-up table tests](../../../packages/sim/test/levelup.test.js) ·
 [Demo rows in the chargen tests](../../../packages/sim/test/chargen.test.js)
 
+The demo's HP tables are `HPWAR` for fighters, `HPWIZ` for mages,
+and `HPROG` for thieves. The loader follows the `HPCLASS.TABLE`
+indirection first and retries the demo's `HPROG` alias if a thief
+lookup for `HPROC` misses. The fallback dice and THAC0 progressions
+only apply when the required table lookup fails. Test each lookup
+independently so a plausible default cannot hide a missing table.
+[Chargen table loader](../../../packages/sim/src/chargen.js)
+
 ## Skills, spells, and equipment
 
 **GemRB.** The skills screen passes actual class levels into the chargen

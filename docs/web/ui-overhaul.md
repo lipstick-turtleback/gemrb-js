@@ -235,8 +235,9 @@ Added:
 
 ## 9. Action dock (bottom center)
 
-- The compact row shows equipped quick weapons and items with their original BAM art. It opens the inventory.
+- The compact row shows equipped quick weapons and items with their original BAM art. Equipment opens inventory. Backpack consumables invoke the current item-use shortcut.
 - World verbs and their refusal reasons are available in `#ctx-menu`.
+- The [HUD behavior spec](hud-parity.md) describes the pending Select All and Stop commands and selection-aware quick slots.
 
 ## 10. Game log — preview + full window
 

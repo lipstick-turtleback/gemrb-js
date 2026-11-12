@@ -27,6 +27,17 @@ light-map and time-driven behavior. `core/GlobalTimer.cpp:122–170`,
 [Tick order and clocks](../specs/tick-loop.md) ·
 [Day/night port](../decisions.md#2026-11-12--round-148-daynight-ambient-tint)
 
+The pending HUD patch shares pause state between the web status
+control and Space. It gives the action dock Select All for eligible
+party members in the current area and Stop for selected actors.
+Stop cancels interruptible paths and orders and preserves a protected
+current action. When it stops
+the protagonist, it also clears the browser's pending interaction
+so stopping outside a chest cannot open it on the next tick.
+`GUIScripts/Clock.py:10–26`, `GUIScripts/ActionsWindow.py:1231–1234`,
+`plugins/GUIScript/GUIScript.cpp:10740–10759`.
+[HUD and actor commands](../../web/hud-parity.md)
+
 ## Movement, sight, and discovery
 
 Movement takes world coordinates through an area searchmap with

@@ -4379,3 +4379,28 @@ Document the ability roll limits and 75-point rule
 (`core/Spellbook.cpp:281–301,746–763,853–869`), WMP route and encounter
 selection (`core/WorldMap.cpp:248–315,361–395`), and the store, rest, and
 donation gaps with their source locations in the gameplay pages.
+
+## 2026-11-12 — Gameplay audit and first HUD behavior pass
+
+Extend the gameplay reference with [worked examples](mechanics/worked-examples.md)
+and an [audit checklist](specs/mechanics-verification-checklist.md).
+The checklist records both the oracle rule and the observed result
+at a specific revision. It includes the opening quest trace,
+fixed-roll combat, effect clocks, merchant pricing, and saved state.
+
+GemRB's HUD clock toggles pause (`GUIScripts/Clock.py:10–26`).
+The pending HUD patch makes the pause indicator a button that
+shares the Space handler and pressed state. It adds Select All
+and Stop to the action dock
+(`GUIScripts/GUICommon.py:92–93`,
+`GUIScripts/ActionsWindow.py:413–444,1231–1234`).
+The sim's Stop command preserves a protected action and clears
+selected actors' interruptible paths, queues, and targets
+(`plugins/GUIScript/GUIScript.cpp:10740–10759`). The web host
+also clears its pending protagonist interaction when stopping
+that actor. Modal abilities remain outside this command's current
+model. Quick equipment and consumable actions still use the
+protagonist's inventory, so the dock displays them only for a
+sole protagonist selection. The [HUD spec](../web/hud-parity.md)
+records the target mode, actor-specific slots, and group formation
+work needed for broader parity.

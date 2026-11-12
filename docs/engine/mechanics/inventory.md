@@ -23,6 +23,16 @@ item sanitization rules need further work.
 [Stack operations](../../../packages/sim/src/inventory.js) ·
 [Stack tests](../../../packages/sim/test/inventory.test.js)
 
+Two slots can point at the same saved item record. The CRE
+importer makes one owned instance per occupied slot. Check
+both the resref and the slot/instance when tracing a transfer or
+charge write. `usages[0]` can be zero on a real quest item.
+Taking it still transfers the item, even if a message formats
+the usage field as a zero stack count.
+`plugins/CREImporter/CREImporter.cpp:1088–1135`.
+[Creature inventories](../specs/inventory.md#creature-inventories-at-area-boot) ·
+[Opening route observations](../specs/feature-audit.md#integrated-dungeon-encounter)
+
 ## Equipment slots and effects
 
 `SLOTTYPE.2DA` gives actual slot IDs and behavior bands.
