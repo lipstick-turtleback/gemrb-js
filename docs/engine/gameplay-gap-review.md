@@ -65,15 +65,15 @@ decrementing, 259 spell-trap) and the full magic-resistance check (rounds
 
 **Still missing high-impact opcodes:**
 
-| Opcode            | Effect                                          | Impact                      |
-| ----------------- | ----------------------------------------------- | --------------------------- |
-| 64–67             | shield / globes                                 | spell immunity              |
-| 61                | true seeing                                     | counters invis              |
-| 17/18/26/45/42/49 | fear/feeblemind/hold/stun/cloud/web **setters** | crowd control (cures exist) |
-| 57/58             | raise dead / resurrect                          | priest core                 |
-| 71–90             | protection/resist from X                        | buffs                       |
-| 95/97             | identify / lore                                 | item use                    |
-| 146/147           | cast spell at point/creature                    | sequencers, procs           |
+| Opcode        | Effect                               | Impact                                                                     |
+| ------------- | ------------------------------------ | -------------------------------------------------------------------------- |
+| 64–67         | shield / globes                      | spell immunity                                                             |
+| 61            | true seeing                          | counters invis                                                             |
+| 18/26/175/157 | fear/feeblemind/hold/web **setters** | crowd control (Stun op 45 + Cure:Stun op 46 landed round 239; cures exist) |
+| 57/58         | raise dead / resurrect               | priest core                                                                |
+| 71–90         | protection/resist from X             | buffs                                                                      |
+| 95/97         | identify / lore                      | item use                                                                   |
+| 146/147       | cast spell at point/creature         | sequencers, procs                                                          |
 
 **Item equip/effects — 🟡** registered opcodes apply through the shared queue;
 unregistered ones stay inert (upstream `EffectQueue.cpp:1228` parity). Growing the

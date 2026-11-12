@@ -5188,3 +5188,24 @@ New spec docs/engine/specs/casting-time.md; 7 pins in casting-time.test.js;
 gap-review P0 casting-time moved to 🟡 (mental speed modeled for script casts;
 spellbook castSpellNow still instant). Verify: unit 1029 (970 disc-gated-off),
 GRB_TEST_DATA=1 1029/1029, biome baseline, build:web ok.
+
+## 2026-11-13 — round 239: parity pass 3 (cont.) — State:Stun (op 45) + Cure:Stun (op 46)
+
+First of the P1 crowd-control setter family. Ported fx_set_stun_state
+(FXOpcodes.cpp:2397): dead/cutscene → NOT_APPLIED (:2402), else
+STATE_SET(STATE_STUNNED) (:2424), FX_APPLIED. STATE_STUNNED is part of
+STATE_STILL, so the existing isImmobile/immobileTarget machinery makes the
+stunned actor immobile + auto-hit; it does NOT set STATE_HELPLESS, so scripts
+still tick (matching upstream). IWD2/EE limbs (bloodrage/eye-fort/power-word-stun
+param2==2/SS_AWAKE) dead on BG2; portrait icon presentation.
+
+Cure:Stun (fx_cure_stun_state :2437): BASE_STATE_CURE + RemoveAllEffects(State:Stun
+op45) + RemoveAllEffects(State:HoldNoIcon op109). The new fxCureStunState supersedes
+the generic makeStateCure(STATE.STUNNED) registration: it base- AND modified-cures
+(the port's makeStateCure immediate-cure convention) AND sweeps the source effects
+so they cannot re-assert on refresh (the old generic cure left them queued). Added
+OPCODE_STUN/OPCODE_CURE_STUN/OPCODE_HOLD_NO_ICON exports.
+
+New spec docs/engine/specs/condition-states.md; 6 pins in stun-state.test.js; the
+existing opcode-batch condition-cure test stays green. Verify: unit 1035 (976
+disc-gated-off), GRB_TEST_DATA=1 1035/1035, biome baseline, build:web ok.

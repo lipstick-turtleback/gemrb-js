@@ -259,6 +259,11 @@ export const OPCODE_SLOW = 40;
  * IE_MENTALSPEED (FXOpcodes.cpp:238 STAT_MOD), and Parameter2==2 additionally
  * caps casting time at Parameter1 — consumed in SpellCast (Scriptable.cpp:1365). */
 export const OPCODE_CASTING_SPEED = 189;
+/** State:Stun (effects.ids:47 `0x2d`) / Cure:Stun (:48 `0x2e`). */
+export const OPCODE_STUN = 45;
+export const OPCODE_CURE_STUN = 46;
+/** State:HoldNoIcon (effects.ids:111 `0x6d`) — Cure:Stun also sweeps it. */
+export const OPCODE_HOLD_NO_ICON = 109;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -1070,6 +1075,38 @@ function fxCastingSpeedModifier(fx, _caster, target) {
 }
 
 /**
+ * State:Stun, op 45 (FXOpcodes.cpp:2397 fx_set_stun_state, effects.ids:47):
+ * dead or cutscene → NOT_APPLIED (:2402); else STATE_SET(STATE_STUNNED) (:2424)
+ * and FX_APPLIED. STATE_STUNNED is part of STATE_STILL, so isImmobile /
+ * immobileTarget pick it up (no movement, auto-hit). The IWD2 bloodrage /
+ * EE eye-fort / power-word-stun (Parameter2==2) limbs are dead on BG2; the
+ * portrait icon (:2425) and SS_AWAKE (Parameter2==1) are presentation/IWD.
+ */
+function fxSetStunState(_fx, _caster, target, game) {
+	if (target.dead || game?.cutSceneMode) return FX_RESULT.NOT_APPLIED; // :2402
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	stats.stateSet(STATE.STUNNED); // :2424
+	return FX_RESULT.APPLIED;
+}
+
+/**
+ * Cure:Stun, op 46 (FXOpcodes.cpp:2437 fx_cure_stun_state, effects.ids:48):
+ * BASE_STATE_CURE(STATE_STUNNED) + RemoveAllEffects(State:Stun) +
+ * RemoveAllEffects(State:HoldNoIcon); the portrait-icon sweeps are
+ * presentation. Returns FX_NOT_APPLIED (instant cure, never sticks).
+ */
+function fxCureStunState(_fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.baseStateCure(STATE.STUNNED);
+	stats.stateCure(STATE.STUNNED); // immediate modified cure (makeStateCure convention)
+	target.fxqueue?.removeAllEffectsByOpcode(OPCODE_STUN);
+	target.fxqueue?.removeAllEffectsByOpcode(OPCODE_HOLD_NO_ICON);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1451,7 +1488,6 @@ const OPCODE_HANDLERS = {
 	2: makeStateCure(STATE.SLEEP),
 	4: makeStateCure(STATE.BERSERK),
 	17: fxCurrentHp,
-	46: makeStateCure(STATE.STUNNED),
 	77: makeStateCure(STATE.FEEBLE),
 	161: makeStateCure(STATE.PANIC),
 	162: makeStateCure(STATE.HELPLESS),
@@ -1494,6 +1530,8 @@ const OPCODE_HANDLERS = {
 	[OPCODE_SLOW]: fxSetSlowedState,
 	[OPCODE_BACKSTAB_MODIFIER]: fxBackstabModifier, // :7261, FX_APPLIED
 	[OPCODE_CASTING_SPEED]: fxCastingSpeedModifier, // :238, FX_APPLIED
+	[OPCODE_STUN]: fxSetStunState, // :2397, FX_APPLIED
+	[OPCODE_CURE_STUN]: fxCureStunState, // :2437, FX_NOT_APPLIED
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);

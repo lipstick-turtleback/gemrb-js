@@ -146,8 +146,10 @@ post-change loop, charm snap-out (needs op 5), EFFECT_REINIT_ON_LOAD (needs thos
 opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handlers.
 Next: pass 3 (combat) — **started round 237** with BG2 spell disruption
 (damage interrupts casting, specs/spell-disruption.md) and **round 238** casting
-time (mental speed + op 189 CastingSpeedModifier, specs/casting-time.md);
-remaining P0 combat depth is a casting window for instant spellbook casts.
+time (mental speed + op 189 CastingSpeedModifier, specs/casting-time.md) and
+**round 239** State:Stun/Cure:Stun (op 45/46, specs/condition-states.md, first P1
+crowd-control setter); remaining P0 combat depth is a casting window for instant
+spellbook casts, and the hold/fear/web setters remain.
 
 ## 6. Known starting findings (seed the queue)
 
