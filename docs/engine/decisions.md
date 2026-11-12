@@ -4282,3 +4282,10 @@ capture/pack/checkpoint pipeline on save slot 1 (autosave is slot 0). Buttons
 enable only for a campaign and disable on stopSim; quick-load reports when no
 quick save exists. e2e boots the campaign, clears the opening cutscene, and
 round-trips save→load.
+
+## 2026-11-12 — round 167: quick-item dock (one-click consumables)
+
+The action dock gains up to three quick consumable slots (POTN/SCRL from the
+backpack) that use the item in place via the use-item seam, with a count badge
+and an accent border to distinguish them from quick equipment. e2e gives a
+potion and uses it from the dock in one click (HP rises).

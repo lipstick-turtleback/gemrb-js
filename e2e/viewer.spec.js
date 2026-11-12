@@ -1997,7 +1997,30 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await page.locator("#quick-save").click();
 		await expect(page.locator("#messages")).toContainText("Quick save.", { timeout: 15_000 });
 		await page.locator("#quick-load").click();
-		await expect(page.locator("#messages")).toContainText("Quick save loaded.", { timeout: 30_000 });
+		await expect(page.locator("#messages")).toContainText("Quick save loaded.", {
+			timeout: 30_000,
+		});
+	});
+
+	// Quick-item dock: a consumable slot uses the item in one click.
+	test("quick-item dock uses a potion in one click", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.pc.hp = 1;
+		});
+		await page.locator("#cheat-potion").click();
+		// the added healing potion is the last consumable slot (the PC starts
+		// with an empty bottle that has no usage effects)
+		const slot = page.locator("#action-dock .grb-dock-use").last();
+		await expect(slot).toBeVisible({ timeout: 15_000 });
+		await slot.click();
+		await expect(page.locator("#messages")).toContainText(/Used POTN08/i);
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.pc.hp))
+			.toBeGreaterThan(1);
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.

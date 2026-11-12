@@ -6,7 +6,7 @@
 
 import { useEffect, useState } from "preact/hooks";
 import { QUICK_ROWS } from "./slots.js";
-import { getDockActions, getUiActions, party, trade } from "./store.js";
+import { getDockActions, getItemUseActions, getUiActions, party, trade } from "./store.js";
 
 function useStore(store) {
 	const [value, setValue] = useState(store.get);
@@ -134,12 +134,14 @@ export function PartyDock() {
 
 /** Bottom-center quick weapon/item band with original BAM icons. */
 export function ActionDock() {
-	const { equipped } = useStore(trade);
+	const { equipped, invStacks } = useStore(trade);
 	const ui = getUiActions();
 	const quick = (equipped ?? []).filter((e) => QUICK_ROWS.includes(e.slot));
-	if (!quick.length) return null;
+	// Quick consumables (potions/scrolls): one click uses the item in place.
+	const consumables = (invStacks ?? []).filter((s) => /^(POTN|SCRL)/i.test(s.resref)).slice(0, 3);
+	if (!quick.length && !consumables.length) return null;
 	return (
-		<div id="action-dock" role="toolbar" aria-label="Quick equipment">
+		<div id="action-dock" role="toolbar" aria-label="Quick equipment and items">
 			{quick.map((e) => (
 				<button
 					key={e.slot}
@@ -153,6 +155,22 @@ export function ActionDock() {
 					) : (
 						<span class="grb-tile-ghost">{e.resref.slice(0, 3)}</span>
 					)}
+				</button>
+			))}
+			{consumables.map((s) => (
+				<button
+					key={s.resref}
+					type="button"
+					class="grb-tile grb-dock-quick grb-dock-use"
+					title={`Use ${s.name}${s.count > 1 ? ` ×${s.count}` : ""}`}
+					onClick={() => getItemUseActions()?.use(s.resref)}
+				>
+					{s.url ? (
+						<img src={s.url} alt="" draggable="false" />
+					) : (
+						<span class="grb-tile-ghost">{s.resref.slice(0, 3)}</span>
+					)}
+					{s.count > 1 ? <span class="grb-tile-count">{s.count}</span> : null}
 				</button>
 			))}
 		</div>

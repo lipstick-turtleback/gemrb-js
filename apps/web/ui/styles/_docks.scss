@@ -169,3 +169,8 @@
 		top: calc(100% + 6px);
 	}
 }
+
+.grb-dock-use {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px rgba(201, 162, 39, 0.35);
+}

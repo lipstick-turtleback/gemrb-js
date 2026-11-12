@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 167 adds quick-item dock slots (one-click consumables) to the action
+dock.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 166 adds quick save/load (F2/F3, slot 1) via the autosave pipeline.
 [Savegame spec](./specs/savegame.md).
 
