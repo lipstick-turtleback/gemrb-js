@@ -8,7 +8,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { applyEquipEffects, FX_DURATION, refreshActorEffects, STAT, StatTable } from "@grb/sim";
+import {
+	applyEquipEffects,
+	DAMAGE_TYPE,
+	damageActor,
+	FX_DURATION,
+	refreshActorEffects,
+	STAT,
+	StatTable,
+} from "@grb/sim";
 
 const TPS = 15;
 const game = () => ({ gameTime: 0, time: { ticksPerSec: TPS } });
@@ -146,4 +154,41 @@ test("op 193 InvisibleDetection sets see-invisible so invisibility is pierced", 
 	});
 	refreshActorEffects(a, game());
 	assert.equal(a.stats.getStat(STAT.SEEINVISIBLE), 1);
+});
+
+test("op 218 stoneskin absorbs physical hits but not magic", () => {
+	const a = makeActor({ hp: 10, hpMax: 10 });
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 218, parameter1: 2, timingMode: FX_DURATION.INSTANT_PERMANENT })],
+		resref: "SPL",
+		slot: 0,
+		game: game(),
+	});
+	refreshActorEffects(a, game());
+	assert.equal(a.stats.getStat(STAT.STONESKINS), 2);
+	const dealt = damageActor(a, 5, DAMAGE_TYPE.PIERCING, null, 0, game());
+	assert.equal(dealt, 0, "physical hit absorbed");
+	assert.equal(a.hp, 10);
+	assert.equal(a.stats.getStat(STAT.STONESKINS), 1);
+	damageActor(a, 5, DAMAGE_TYPE.MAGIC, null, 0, game());
+	assert.equal(a.hp, 5, "magic bypasses stoneskin");
+});
+
+test("op 119 mirror image pops an image instead of the body (rng != 1)", () => {
+	const a = makeActor({ hp: 10, hpMax: 10 });
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 119, parameter1: 3, timingMode: FX_DURATION.INSTANT_PERMANENT })],
+		resref: "SPL",
+		slot: 0,
+		game: game(),
+	});
+	refreshActorEffects(a, game());
+	assert.equal(a.stats.getStat(STAT.MIRRORIMAGES), 3);
+	const g = { ...game(), rng: () => 0.99 }; // roll = 4 != 1 → image absorbs
+	const dealt = damageActor(a, 5, DAMAGE_TYPE.CRUSHING, null, 0, g);
+	assert.equal(dealt, 0, "image absorbs the hit");
+	assert.equal(a.hp, 10);
+	assert.equal(a.stats.getStat(STAT.MIRRORIMAGES), 2);
 });

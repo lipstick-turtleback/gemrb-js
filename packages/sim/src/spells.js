@@ -52,7 +52,7 @@ import {
 	spellResRefToNumber,
 } from "@grb/core";
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
-import { die, feetToPixels, immobileTarget, isInvisibleTo } from "./combat.js";
+import { die, feetToPixels, immobileTarget, isInvisibleTo, luckyRoll } from "./combat.js";
 import {
 	EA,
 	IF_REALLYDIED,
@@ -1207,6 +1207,28 @@ function fxSeeInvisible(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** MirrorImage op 119 / MirrorImageModifier op 159 (FXOpcodes.cpp:3885/5079):
+ * STAT_SET IE_MIRRORIMAGES; the Damage limb absorbs hits while images remain. */
+function fxMirrorImage(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats || !fx.parameter1 || target.dead) return FX_RESULT.NOT_APPLIED;
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT)
+		stats.newBase(STAT.MIRRORIMAGES, fx.parameter1, MOD_TYPE.ABSOLUTE);
+	else stats.newStat(STAT.MIRRORIMAGES, fx.parameter1, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.PERMANENT;
+}
+
+/** StoneskinModifier op 218 (FXOpcodes.cpp:6267–6300): STAT_SET IE_STONESKINS;
+ * ModifyDamage absorbs physical (piercing/slashing/missile) hits. */
+function fxStoneskin(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats || !fx.parameter1 || target.dead) return FX_RESULT.NOT_APPLIED;
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT)
+		stats.newBase(STAT.STONESKINS, fx.parameter1, MOD_TYPE.ABSOLUTE);
+	else stats.newStat(STAT.STONESKINS, fx.parameter1, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.PERMANENT;
+}
+
 /** Color:BriefRGB op 50 / Color:DarkenRGB op 51 (FXOpcodes.cpp:2490–2512).
  * location 0xff = global screen tint (Actor.h:871); actor-slot tints are a
  * sprite-color subsystem deferred here. Brief = additive flash, Darken = tint. */
@@ -1228,6 +1250,9 @@ const OPCODE_HANDLERS = {
 	17: fxCurrentHp,
 	50: fxBriefRgb,
 	51: fxDarkenRgb,
+	119: fxMirrorImage,
+	159: fxMirrorImage,
+	218: fxStoneskin,
 	193: fxSeeInvisible,
 	141: fxVisualSpellHit,
 	165: fxPauseTarget,
@@ -1385,8 +1410,35 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 	// it resolves. Deviation: a hit landing before the load answers takes
 	// no reduction (dmginfo.2da is an engine table — every install has it;
 	// only the scheduler can miss).
+	// Stoneskin (Actor.cpp:7760–7778, ModifyDamage): a purely physical
+	// (piercing/slashing/missile) hit is absorbed while skins remain.
+	const STONESKIN_TYPES = DAMAGE_TYPE.PIERCING | DAMAGE_TYPE.SLASHING | DAMAGE_TYPE.MISSILE;
+	if (dmg > 0 && !(damageType & ~STONESKIN_TYPES)) {
+		const skins = target.stats?.getStat(STAT.STONESKINS) ?? 0;
+		if (skins > 0) {
+			target.stats.newStat(STAT.STONESKINS, -1, MOD_TYPE.ADDITIVE);
+			return 0;
+		}
+	}
 	if (world && !world.dmgInfo) ensureDmgInfo(world);
 	dmg = handleDamageTypeMods(target, world?.dmgInfo, damageType, dmg);
+	// Mirror image (Actor.cpp:4346–4354, Damage): a non-bypassed hit has a
+	// 1-in-(images+1) chance to strike the real body; otherwise an image pops.
+	if (dmg > 0) {
+		const images = target.stats?.getStat(STAT.MIRRORIMAGES) ?? 0;
+		if (images > 0) {
+			const roll = luckyRoll({
+				rng: world?.rng ?? Math.random,
+				roller: target,
+				dice: 1,
+				sides: images + 1,
+			});
+			if (roll !== 1) {
+				target.stats.newStat(STAT.MIRRORIMAGES, -1, MOD_TYPE.ADDITIVE);
+				dmg = 0;
+			}
+		}
+	}
 
 	// :4412 `if (damage > 0)` gates the chunky-death block, and its
 	// :4432–4435 tail marks LastHitter (only when empty, GemRB's

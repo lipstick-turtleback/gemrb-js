@@ -4462,3 +4462,13 @@ member's attack, and rally to the attacker when a party member is struck. Gated
 by CS_PARTY_AI (Game.h:68); only orders actors with no current action/queue/
 movement so it terminates. Makes fights feel like a party without micromanagement.
 Unit party-ai.test.js (on/off/busy) + e2e (only PC selected, companion auto-joins).
+
+## 2026-11-12 — round 183: mirror image + stoneskin hit absorption (P1)
+
+Added STAT.MIRRORIMAGES (254) / STAT.STONESKINS (88) and handlers op 119/159
+(MirrorImage) + op 218 (StoneskinModifier). damageActor now absorbs: stoneskin
+eats purely physical (piercing/slashing/missile) hits (Actor.cpp:7760–7778);
+mirror image pops an image on a 1-in-(n+1) miss of the real body
+(Actor.cpp:4346–4354, LuckyRoll). Defensive spells/items now actually protect.
+Unit opcode-batch (absorb physical-not-magic; image pops) green. Deviation:
+decrement writes a stat modifier (upstream decrements the effect param1).

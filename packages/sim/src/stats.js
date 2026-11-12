@@ -125,6 +125,8 @@ export const STAT = Object.freeze({
 	// SeeInvisibility, unported — the demo KEY indexes no effect files);
 	// CREs carry no seed.
 	SEEINVISIBLE: 81, // ie_stats.h:305
+	STONESKINS: 88, // ie_stats.h:312 — physical-hit absorbers (op 218)
+	MIRRORIMAGES: 254, // ie_stats.h:560 — hit-absorbing images (op 119/159)
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MENTALSPEED: 77, // :301
 	PHYSICALSPEED: 78, // :302
