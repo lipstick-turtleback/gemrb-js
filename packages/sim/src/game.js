@@ -63,6 +63,8 @@ export class Game extends Scriptable {
 		this.time = time;
 		/** World tick counter — all timing in the sim hangs off this. */
 		this.gameTime = 0;
+		/** Party reputation, stored ×10 (Game.h Reputation; 100 = rep 10). */
+		this.reputation = 100;
 		/**
 		 * Game::GameControlStatus (Game.h:69–77) — bitset fed by script
 		 * actions: HideGUI/UnhideGUI toggle CS_HIDEGUI (0x10, Game.h:73)
@@ -242,6 +244,11 @@ export class Game extends Scriptable {
 			caps: this.tableLoader?.peek("xpcap"),
 			wisdom: this.tableLoader?.peek("wisxpbon"),
 		});
+	}
+
+	/** Game::SetReputation (Game.cpp:1391): clamp to [min,200] (×10 scale). */
+	setReputation(r, min = 0) {
+		this.reputation = Math.max(min, Math.min(200, r));
 	}
 
 	/** Per-actor XP grant: wisdom bonus (Interface.cpp:4032–4039) + CLASTEXT cap. */

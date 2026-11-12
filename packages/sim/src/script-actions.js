@@ -1460,6 +1460,15 @@ export function registerCoreActions(registry) {
 		if (isRealResRef(resref)) world.onPlaySound?.({ resref, speech: false });
 		return "done";
 	});
+	// Actions.cpp:4051/4057 SetReputation / IncReputation (×10 scale).
+	registerAction(registry, "SetReputation", ({ action, world }) => {
+		world.setReputation?.((action.int0 | 0) * 10);
+		return "done";
+	});
+	registerAction(registry, "IncReputation", ({ action, world }) => {
+		world.setReputation?.((world.reputation ?? 100) + (action.int0 | 0) * 10);
+		return "done";
+	});
 	// Actions.cpp:2944–2963 AddXPObject(O:OBJECT*,I:XP*): award XP to one actor
 	// (wisdom bonus + class cap via Game::addExperience).
 	registerAction(registry, "AddXPObject", ({ action, owner, world }) => {

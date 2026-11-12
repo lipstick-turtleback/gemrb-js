@@ -4164,3 +4164,11 @@ invisible-hidden / detect-sees / see-invisible-observer / visible cases.
 A "follow party" dev Overlays toggle (persisted) keeps the camera centered on
 the party leader each draw, so the view tracks movement without manual panning.
 e2e moves the leader and asserts the camera stays centered.
+
+## 2026-11-12 — round 152: party reputation (Set/Inc + Reputation triggers)
+
+Game gains reputation (×10, default 100) + setReputation clamped [min,200]
+(Game.cpp:1391). SetReputation/IncReputation actions (Actions.cpp:4051/4057)
+and Reputation/ReputationGT/ReputationLT triggers (Triggers.cpp:111–140,
+compare Reputation/10 vs int0). Unit tests. Store price reputation modifier
+remains a documented deviation (not yet applied).

@@ -170,6 +170,18 @@ export function registerCoreTriggers(registry) {
 		);
 		return known || memo ? 1 : 0;
 	});
+	// Triggers.cpp:111–140 Reputation / ReputationGT / ReputationLT: compare
+	// game Reputation/10 against int0.
+	const rep = (world) => Math.floor((world.reputation ?? 100) / 10);
+	registerTrigger(registry, "Reputation", ({ trigger, world }) =>
+		rep(world) === (trigger.int0 | 0) ? 1 : 0,
+	);
+	registerTrigger(registry, "ReputationGT", ({ trigger, world }) =>
+		rep(world) > (trigger.int0 | 0) ? 1 : 0,
+	);
+	registerTrigger(registry, "ReputationLT", ({ trigger, world }) =>
+		rep(world) < (trigger.int0 | 0) ? 1 : 0,
+	);
 	// Triggers.cpp OpenState(O:OBJECT*,I:STATE*): door open-state / container
 	// lock-state compared against int0 (verbatim double-negation).
 	registerTrigger(registry, "OpenState", ({ trigger, owner, world }) => {

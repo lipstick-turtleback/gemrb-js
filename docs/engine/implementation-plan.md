@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 152 adds party reputation (Set/IncReputation actions + Reputation
+triggers, clamped ×10 scale).
+[BCS spec](./specs/bcs-interpreter.md).
+
 Round 151 adds a follow-party camera toggle (keeps the leader centered).
 [UI overhaul](../web/ui-overhaul.md).
 

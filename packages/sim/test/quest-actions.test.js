@@ -44,6 +44,22 @@ test("AddXPObject awards XP to the resolved actor", () => {
 	assert.equal(pc.xp, 100); // untouched
 });
 
+test("SetReputation / IncReputation clamp and Reputation triggers compare", () => {
+	const { game, pc } = setup();
+	run("SetReputation", { int0: 15 }, pc, game);
+	assert.equal(game.reputation, 150);
+	run("IncReputation", { int0: -3 }, pc, game);
+	assert.equal(game.reputation, 120);
+	run("SetReputation", { int0: 99 }, pc, game); // clamps to 200
+	assert.equal(game.reputation, 200);
+	const t = (name, int0) =>
+		registry.triggersByName.get(name.toLowerCase())({ trigger: { int0 }, owner: pc, world: game });
+	assert.equal(t("Reputation", 20), 1);
+	assert.equal(t("ReputationGT", 19), 1);
+	assert.equal(t("ReputationLT", 21), 1);
+	assert.equal(t("Reputation", 10), 0);
+});
+
 test("GiveItemCreate / CreateItem place a stack in the target inventory", () => {
 	const { game, pc } = setup();
 	run("GiveItemCreate", { str0: "POTN08", int0: 1, objects: [pc] }, pc, game);
