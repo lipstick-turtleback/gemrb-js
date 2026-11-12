@@ -5118,3 +5118,22 @@ snap-out, PCF loop, checkHP hack, AddBonusSpells, targetless EFFECT_NO_ACTOR gat
 
 Verify: unit 1015 (956 disc-gated-off), GRB_TEST_DATA=1 1015/1015 ×2 consecutive,
 biome 12 pre-existing warnings (baseline unchanged), build:web ok.
+
+## 2026-11-13 — round 235: parity pass 2 (cont.) — CON regen is PC-only
+
+Continuing the RefreshEffects stat-rebuild ordering audit (pass 2). The CON-regen
+limb (`Actor.cpp:3118–3127`) lives INSIDE `RefreshPCStats`, which only runs for
+`HasPlayerClass()` actors (`Actor.cpp:2808`) — it is **PC-only**. The port called
+`applyConRegen` outside the `isPC` gate in `map.js refreshActorEffects`, so every
+actor with a StatTable regenerated HP on the hpconbon modulo (monsters included).
+Moved it inside the `isPC` limb, after the luck tail (upstream order: lore →
+fatigue → luck → CON regen → thieving, all before the haste APR tail :2839).
+`isPC` approximates `HasPlayerClass`, the same documented deviation as the other
+RefreshPCStats limbs. Disc-silent (hpconbon.2da absent from the demo) but a real
+correctness fix for injected/retail tables.
+
+Pins: equip-effects.test.js CON-regen test actor now sets isPC; new test asserts a
+non-PC actor with CON 16 + a due modulo tick does NOT regenerate. Spec corrected:
+equipment-effects.md CON-regen section (was mis-cited as InitStatsOnLoad / "every
+RefreshEffects"). Verify: unit 1016 (957 disc-gated-off), GRB_TEST_DATA=1
+1016/1016, biome baseline 12, build:web ok.

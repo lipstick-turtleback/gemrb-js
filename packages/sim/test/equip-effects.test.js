@@ -475,6 +475,7 @@ test("op 98 Parameter4 scales the cadence; haste halves and slow doubles the tim
 
 test("CON regen ticks +1 HP every hpconbon seconds on the GameTime modulo (Actor.cpp:3117–3125)", () => {
 	const actor = makeActor({ hp: 5, hpMax: 10 });
+	actor.isPC = true; // CON regen is PC-only — inside RefreshPCStats (HasPlayerClass, :2808)
 	actor.stats.setBase(STAT.CON, 16);
 	// Synthetic conmod table — the BG2 demo extraction ships no hpconbon.2da
 	// (the banter precedent), so this is disc-silent and proven here. Flattened
@@ -496,6 +497,19 @@ test("CON regen ticks +1 HP every hpconbon seconds on the GameTime modulo (Actor
 	actor.hp = 0;
 	refreshActorEffects(actor, { ...gameAt(120), hpConMod: conmod });
 	assert.equal(actor.hp, 0);
+});
+
+test("CON regen is PC-only — a non-PC actor with high CON does not regenerate (Actor.cpp:2808/3118)", () => {
+	const monster = makeActor({ hp: 5, hpMax: 10 }); // isPC unset
+	monster.stats.setBase(STAT.CON, 16);
+	const conmod = new Array(5 * 26).fill(0);
+	conmod[CON_HP_REGEN_COLUMN * 26 + 16] = 2;
+	// RefreshPCStats (and its CON-regen limb) only runs for HasPlayerClass
+	// actors upstream; a monster must not heal on the modulo even with the
+	// table present and a due tick.
+	refreshActorEffects(monster, { ...gameAt(30), hpConMod: conmod });
+	refreshActorEffects(monster, { ...gameAt(60), hpConMod: conmod });
+	assert.equal(monster.hp, 5, "non-PC CON regen stays off");
 });
 
 test("combat reads the recomputed AC line, not the legacy field (CombatInfo.cpp:88–94)", () => {

@@ -239,23 +239,26 @@ points back into `fx->Parameter1` — we never mutate parsed item records).
 `target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
 the portrait icon (`:3535`) are unported: no spawn timers, no icons.
 
-### Constitution regen (`Actor::InitStatsOnLoad`, `Actor.cpp:3117–3125`)
+### Constitution regen (`Actor::RefreshPCStats`, `Actor.cpp:3118–3127`)
 
 Separate from the opcode: while the rate table has a value, +1 HP every
 `hpconbon.2da` column-3 seconds ("normal, warrior, minimum, **regen hp**,
 regen fatigue" — the column comment Interface.cpp:4006 serves for
 `Interface::GetConstitutionBonus` :3996–4011), the rate being
 `seconds × defaultTicksPerSec` (`GetConHealAmount :3158–3169`). It fires
-on `GameTime % rate == 0` **inside the InitStats pass of every
-RefreshEffects** — not rest-only. The sim mirrors it with `applyConRegen`
-in the map-tick bracket (`map.js refreshActorEffects`, before the haste
-APR tail). `hpconbon.2da` is **absent from the BG2 demo extraction**, so
-this is disc-silent and synthetic-table proven (the banter precedent); the
-loader misses silently (upstream fails the game-type load,
-Interface.cpp:112–114). The rest fast-forward consumer (`Game.cpp:1457–1471`
-— regen effects heal-to-full, CON regen heals add-per-hour) is unported:
-no rest loop in the sim. The PST TNO branch (`:3161–3162`) is dead data on
-BG2.
+on `GameTime % rate == 0` **inside `RefreshPCStats`, which only runs for
+`HasPlayerClass()` actors (`Actor.cpp:2808`) — so it is PC-only**, after the
+luck tail and before the haste APR tail (:2839), not rest-only. The sim
+mirrors it with `applyConRegen` inside the `isPC` limb of the map-tick bracket
+(`map.js refreshActorEffects`; round 234 moved it in from an ungated call —
+monsters must not CON-regen; `isPC` approximates `HasPlayerClass`, the same
+deviation as the other RefreshPCStats limbs). `hpconbon.2da` is **absent from
+the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
+(the banter precedent); the loader misses silently (upstream fails the
+game-type load, Interface.cpp:112–114). The rest fast-forward consumer
+(`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
+add-per-hour) is unported: no rest loop in the sim. The PST TNO branch
+(`:3161–3162`) is dead data on BG2.
 
 ## 7. Not ported, and how the port says so
 

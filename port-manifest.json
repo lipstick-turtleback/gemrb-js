@@ -204,7 +204,8 @@
 			"target": "packages/sim/src/containers.js (GroundContainer, containerAt) + packages/sim/src/map.js (AreaMap.containerAt) + packages/sim/src/area-boot.js (mount)",
 			"status": "ported",
 			"tests": ["packages/sim/test/containers.test.js"],
-			"notes": "half-open bbox, even-odd polygon, pile skip-if-empty, insertion order; specs/containers.md; opened-state ours (OpenContainer trade UI unported)"
+			"notes": "half-open bbox, even-odd polygon, pile skip-if-empty, insertion order; specs/containers.md; opened-state ours (OpenContainer trade UI unported) Round 235: CON regen (applyConRegen) moved inside the isPC limb of refreshActorEffects — upstream it is PC-only (RefreshPCStats, HasPlayerClass gate Actor.cpp:2808); monsters no longer CON-regen.",
+			"round": 235
 		},
 		{
 			"source": "core/Interface.cpp:3158–3407 (ReadItemTable/ReadRandomItems/ResolveRandomItem/ReadItem random-treasure law, WeightOdds, gold→MISC07, no_drop)",

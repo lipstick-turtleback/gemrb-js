@@ -45,9 +45,6 @@ export function refreshActorEffects(actor, game) {
 	actor.stats?.resetStats();
 	actor.fxqueue?.refresh(game);
 	actor.stats?.endPass();
-	// The CON-regen limb lives inside GemRB's InitStats pass
-	// (Actor.cpp:3117–3125), which precedes the haste APR tail (:2839).
-	applyConRegen(actor, game);
 	// DEX→AC bucket (combat.js refreshDexterityAc — SetDexterityBonus at
 	// Actor.cpp:2806, before the haste tail; wisdom :2803 is dead-0 on BG2).
 	refreshDexterityAc(actor, game);
@@ -120,6 +117,12 @@ export function refreshActorEffects(actor, game) {
 		// luck mod + intoxication luck. difficultyLuckMod is a game config var.
 		const luckMod = (game.difficultyLuckMod ?? 0) + intoxLuck;
 		if (luckMod) actor.stats.setModifiedRaw?.(STAT.LUCK, actor.stats.getStat(STAT.LUCK) + luckMod);
+		// CON regen (Actor.cpp:3118–3127) lives INSIDE RefreshPCStats, which only
+		// runs for HasPlayerClass() actors (:2808) — so it is PC-only, after the
+		// luck tail and before the haste APR tail (:2839). Round 234: it used to
+		// run for every actor outside this gate; monsters must not CON-regen.
+		// (isPC approximates HasPlayerClass, the same deviation as the limbs above.)
+		applyConRegen(actor, game);
 	}
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
 }
