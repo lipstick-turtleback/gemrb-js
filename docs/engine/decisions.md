@@ -5261,3 +5261,23 @@ reset unported; action holds while walking, releases on arrival.
 condition-states.md spec extended (Fear + flee movement); 6 pins in
 panic-state.test.js; added OPCODE_PANIC export. Verify: unit 1048 (989
 disc-gated-off), GRB_TEST_DATA=1 1048/1048, biome baseline, build:web ok.
+
+## 2026-11-13 — round 242: parity pass 3 (cont.) — State:Feeblemind (op 76) + Cure:Feeblemind (op 77)
+
+Fourth P1 crowd-control setter. Ported fx_set_feebleminded_state
+(FXOpcodes.cpp:3126): STATE_SET(STATE_FEEBLE) + STAT_SET(IE_INT, 3) (:3129-3130),
+always FX_APPLIED (:3136) — the effect stays queued and re-asserts INT=3 each
+refresh because the INT write is "irrevocable" while it lives (:3133). EE portrait
+icon presentation. Port: stateSet(STATE.FEEBLE) + newStat(INT, 3, ABSOLUTE).
+
+Cure:Feeblemind (fx_cure_feebleminded_state :3141): BASE_STATE_CURE +
+RemoveAllEffects(op76). Port fxCureFeeblemindedState base+modified cures (the
+makeStateCure immediate-cure convention) + removeAllEffectsByOpcode(76); removing
+the source effect lets STATE_FEEBLE and the INT=3 write revert on the next refresh.
+Supersedes the generic makeStateCure(STATE.FEEBLE) registration (which cleared the
+bit but left the effect queued to re-assert INT=3). Added OPCODE_FEEBLEMIND /
+OPCODE_CURE_FEEBLEMIND exports.
+
+condition-states.md spec extended (Feeblemind + Cure); 4 pins in
+feeblemind-state.test.js. Verify: unit 1052 (993 disc-gated-off),
+GRB_TEST_DATA=1 1052/1052, biome baseline, build:web ok.

@@ -149,9 +149,10 @@ Next: pass 3 (combat) — **started round 237** with BG2 spell disruption
 time (mental speed + op 189 CastingSpeedModifier, specs/casting-time.md) and
 **round 239** State:Stun/Cure:Stun (op 45/46), **round 240** State:Hold/
 Cure:Hold (op 175/185/162) + match_ids IDS gate, and **round 241** State:Panic/
-fear (op 24) + the flee movement chain (specs/condition-states.md, P1
-crowd-control setters); remaining P0 combat depth is a casting window for instant
-spellbook casts, and the feeblemind/web setters remain.
+fear (op 24) + the flee movement chain, and **round 242** State:Feeblemind/
+Cure:Feeblemind (op 76/77) (specs/condition-states.md, P1 crowd-control setters);
+remaining P0 combat depth is a casting window for instant spellbook casts, and the
+web setter remains.
 
 ## 6. Known starting findings (seed the queue)
 

@@ -130,3 +130,34 @@ tileProps, not actor stamps), randomly rotating when blocked (corner-backoff,
 port's synchronous `walkTo`; the NoInterrupt/LeaveArea flags and the LeaveArea
 morale reset are unported; the action holds while the walk is live and releases
 on arrival (the re-flee cadence is driven by the handler re-queuing each round).
+
+## State:Feeblemind, op 76 (`0x4c`; FXOpcodes.cpp:3126)
+
+```
+STATE_SET(STATE_FEEBLE)          # :3129
+STAT_SET(IE_INT, 3)              # :3130 — intellect irrevocably dropped to 3
+# EE portrait icon (presentation)
+return FX_APPLIED                # :3136 — always stored, re-asserted each refresh
+```
+
+Unlike Panic, Feeblemind always uses `STATE_SET` (modified) and is always
+`FX_APPLIED` — the comment (:3133) notes the INT write "wouldn't be easily cured
+if it would go away after irrevocably altering another stat", so the effect stays
+queued and re-asserts `INT=3` every refresh. Port (`fxSetFeeblemindedState`):
+`stateSet(STATE.FEEBLE)` + `newStat(STAT.INT, 3, MOD_TYPE.ABSOLUTE)`.
+
+## Cure:Feeblemind, op 77 (`0x4d`; FXOpcodes.cpp:3141)
+
+```
+BASE_STATE_CURE(STATE_FEEBLE)
+fxqueue.RemoveAllEffects(State:Feeblemind)    # op 76
+# portrait-icon sweep (presentation)
+return FX_NOT_APPLIED
+```
+
+Port (`fxCureFeeblemindedState`): base+modified cure (the port's `makeStateCure`
+immediate-cure convention) + `removeAllEffectsByOpcode(76)`. Removing the source
+effect lets both `STATE_FEEBLE` and the `INT=3` write revert on the next refresh
+(ResetStats copies Base → Modified). Supersedes the earlier generic
+`makeStateCure(STATE.FEEBLE)` registration, which cleared the bit but left the
+effect queued to re-assert INT=3.

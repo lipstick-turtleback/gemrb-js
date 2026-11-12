@@ -271,6 +271,9 @@ export const OPCODE_HOLD2 = 185;
 export const OPCODE_CURE_HOLD = 162;
 /** State:Panic (effects.ids:26 `0x18`) — fear; Cure:Panic is op 161. */
 export const OPCODE_PANIC = 24;
+/** State:Feeblemind (effects.ids:78 `0x4c`) / Cure:Feeblemind (:79 `0x4d`). */
+export const OPCODE_FEEBLEMIND = 76;
+export const OPCODE_CURE_FEEBLEMIND = 77;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -1225,6 +1228,39 @@ function fxSetPanicState(fx, caster, target, game) {
 }
 
 /**
+ * State:Feeblemind, op 76 (FXOpcodes.cpp:3126 fx_set_feebleminded_state,
+ * effects.ids:78): STATE_SET(STATE_FEEBLE) + STAT_SET(IE_INT, 3) — the target's
+ * intellect is irrevocably dropped to 3 while the effect lives. Always
+ * FX_APPLIED (stays queued, re-asserted each refresh) because the INT write
+ * "wouldn't be easily cured if it would go away after irrevocably altering
+ * another stat" (:3133). The EE portrait icon is presentation.
+ */
+function fxSetFeeblemindedState(_fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	stats.stateSet(STATE.FEEBLE); // :3129
+	stats.newStat(STAT.INT, 3, MOD_TYPE.ABSOLUTE); // STAT_SET(IE_INT, 3) :3130
+	return FX_RESULT.APPLIED; // :3136
+}
+
+/**
+ * Cure:Feeblemind, op 77 (FXOpcodes.cpp:3141 fx_cure_feebleminded_state,
+ * effects.ids:79): BASE_STATE_CURE(STATE_FEEBLE) + RemoveAllEffects(State:
+ * Feeblemind op76); the portrait-icon sweep is presentation. Removing the source
+ * effect lets both STATE_FEEBLE and the INT=3 write revert on the next refresh
+ * (ResetStats copies Base → Modified). The base+modified cure follows the port's
+ * makeStateCure immediate-cure convention. Returns FX_NOT_APPLIED.
+ */
+function fxCureFeeblemindedState(_fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.baseStateCure(STATE.FEEBLE);
+	stats.stateCure(STATE.FEEBLE);
+	target.fxqueue?.removeAllEffectsByOpcode(OPCODE_FEEBLEMIND);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1606,7 +1642,7 @@ const OPCODE_HANDLERS = {
 	2: makeStateCure(STATE.SLEEP),
 	4: makeStateCure(STATE.BERSERK),
 	17: fxCurrentHp,
-	77: makeStateCure(STATE.FEEBLE),
+	77: fxCureFeeblemindedState, // :3141, removes the feeblemind effect (not just a state bit)
 	161: makeStateCure(STATE.PANIC),
 	[OPCODE_CURE_HOLD]: fxCureHoldState, // :5124, removes hold effects (not a state bit)
 	50: fxBriefRgb,
@@ -1653,6 +1689,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HOLD]: fxHoldCreature, // :5346, FX_APPLIED
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
+	[OPCODE_FEEBLEMIND]: fxSetFeeblemindedState, // :3126, FX_APPLIED
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);
