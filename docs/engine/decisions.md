@@ -4326,3 +4326,10 @@ A gold "+N XP" floater rises over the party leader when XP increases, tracked
 across frames (lastXp) so script- and externally-granted XP both read. Reuses
 the damage-floater popup path with a grb-xp gold style. Gives the play loop
 visible progression/reward feedback. e2e asserts the floater on XP gain.
+
+## 2026-11-12 — round 173: ambient dust motes for atmosphere
+
+A lightweight canvas layer drifts ~36 warm dust motes (deterministic per-index
+drift, low alpha) above the world raster, giving the dungeon air and depth
+without obscuring the art or churning RNG. Sits below the tint/vignette and the
+DOM HUD. Screenshot confirms the subtle atmosphere.

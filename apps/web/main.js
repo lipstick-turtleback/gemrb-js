@@ -1375,6 +1375,7 @@ function draw() {
 		layer("castfx", () => drawCastFx(ctx));
 		layer("projectiles", () => drawProjectiles(ctx));
 		layer("traps", () => drawTraps(ctx));
+		layer("ambient", () => drawAmbient(ctx));
 		layer("tint", () => drawTint(ctx));
 		layer("vignette", () => drawVignette(ctx));
 	}
@@ -3347,6 +3348,35 @@ function drawProjectiles(ctx) {
 		}
 		ctx.restore();
 	}
+}
+
+// ── Ambient dust motes (canvas) ──────────────────────────────────────────────
+// A few dozen slow-drifting warm motes give the dungeon air and depth without
+// obscuring the art. Deterministic per-index drift (no RNG churn), low alpha.
+const MOTES = Array.from({ length: 36 }, (_, i) => ({
+	px: (i * 137.5) % 1,
+	py: (i * 61.8) % 1,
+	sp: 0.4 + ((i * 7) % 10) / 14,
+	ph: (i * 0.7) % 6.28,
+	r: 0.8 + ((i * 3) % 5) / 4,
+}));
+function drawAmbient(ctx) {
+	const dpr = window.devicePixelRatio || 1;
+	const r = view.getBoundingClientRect();
+	const t = performance.now() / 1000;
+	ctx.save();
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	for (const m of MOTES) {
+		const x = ((m.px + t * 0.008 * m.sp) % 1) * r.width;
+		const y = ((m.py + Math.sin(t * 0.3 + m.ph) * 0.02 + t * 0.004 * m.sp) % 1) * r.height;
+		const a = 0.05 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.8 + m.ph));
+		ctx.globalAlpha = a;
+		ctx.fillStyle = "#d8b47a";
+		ctx.beginPath();
+		ctx.arc(x, y, m.r, 0, Math.PI * 2);
+		ctx.fill();
+	}
+	ctx.restore();
 }
 
 // ── Atmospheric vignette (canvas) ────────────────────────────────────────────
