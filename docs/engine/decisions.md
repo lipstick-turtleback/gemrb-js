@@ -4869,3 +4869,11 @@ Continuing host wiring: the critical-hit screen shake (addShake/shakeOffset) and
 screen color fade (setScreenColor/drawScreenFade) now read platform.time.now()
 instead of performance.now() directly. Same clock (the browser TimeService wraps
 performance.now), but the engine effects now go through the strict seam. e2e 90/90.
+
+## 2026-11-12 — round 226: spell-hit/cast-fx clocks onto the TimeService seam
+
+Continuing host wiring: the spell-hit start stamp, the main draw clock (spell-hit/
+animation timing), and the cast-fx add/draw clocks now read platform.time.now()
+instead of performance.now(). The engine's visual-effect timing goes through the
+strict seam. e2e 90/90. Remaining direct reads: area-load diagnostic timing and the
+sprite animation clock.

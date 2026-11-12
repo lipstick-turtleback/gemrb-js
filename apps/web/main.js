@@ -2051,7 +2051,7 @@ async function startSim(resume = null) {
 		}
 		void hitAnimations.get(resref).then((animation) => {
 			if (animation && sim === session && session.map === hitMap) {
-				session.spellHits.push({ ...animation, pos, zOffset, start: performance.now() });
+				session.spellHits.push({ ...animation, pos, zOffset, start: platform.time.now() });
 			}
 		});
 	};
@@ -3025,7 +3025,7 @@ function drawSim(ctx) {
 	const k = 1 / camera.scale; // screen-constant factor
 	const pc = sim.pc;
 	const mv = pc.movable;
-	const now = performance.now();
+	const now = platform.time.now();
 	const highlightEnemies = el("hl-enemies").checked;
 	const highlightActors = el("hl-actors").checked;
 	ctx.save();
@@ -3415,7 +3415,7 @@ function pumpCastFx() {
 function addCastFx(pos, hostile = false, sprite = null) {
 	if (!pos) return null;
 	castCount++;
-	const fx = { x: pos.x, y: pos.y, t0: performance.now(), hostile, sprite };
+	const fx = { x: pos.x, y: pos.y, t0: platform.time.now(), hostile, sprite };
 	castFx.push(fx);
 	if (!castFxPumping) {
 		castFxPumping = true;
@@ -3425,7 +3425,7 @@ function addCastFx(pos, hostile = false, sprite = null) {
 }
 function drawCastFx(ctx) {
 	if (!castFx.length) return;
-	const now = performance.now();
+	const now = platform.time.now();
 	castFx = castFx.filter((f) => now - f.t0 < 700);
 	const k = 1 / camera.scale;
 	for (const f of castFx) {
