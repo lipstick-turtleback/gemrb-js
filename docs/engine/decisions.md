@@ -4568,3 +4568,12 @@ lightweight acquire-and-attack AI against the nearest party member. travelTo now
 rolls an encounter chance (default 0.3) after the area loads and ambushes the
 party. Synthetic-proven (the demo ships no encounter areas); a __grbMap.ambush
 hook drives the e2e. Unit encounters.test.js + e2e (spawn count/hostility/log).
+
+## 2026-11-12 — round 195: spell-level protection / minor globe (P1)
+
+Added STAT.MINORGLOBE (64) + op 102 Protection:SpellLevel (FXOpcodes.cpp:3571,
+STAT_BIT_OR 1<<level for level≤9). applySpellEffects now absorbs a spell whose
+innate level matches a protected globe bit before any effect lands, firing an
+onSpellAbsorbed seam. Minor globe / spell immunity now actually blocks spells.
+Unit spell-protection.test.js (absorbs protected level, others land, no-protection
+baseline) + casting/damage regression green.

@@ -1,0 +1,58 @@
+// Spell-level protection (gap review P1): op 102 Protection:SpellLevel sets a
+// minor-globe bit (IE_MINORGLOBE); a spell whose innate level matches a
+// protected bit is absorbed before any effect lands (FXOpcodes.cpp:3571).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { applySpellEffects, FX_DURATION, STAT, StatTable } from "@grb/sim";
+
+const world = { rng: () => 0.5, gameTime: 0, time: { ticksPerSec: 15 } };
+const fx = (o) => ({
+	target: 2,
+	parameter1: 0,
+	parameter2: 0,
+	timingMode: FX_DURATION.INSTANT_PERMANENT,
+	resistance: 1,
+	duration: 0,
+	probabilityRangeMin: 0,
+	probabilityRangeMax: 100,
+	diceThrown: 0,
+	diceSides: 0,
+	savingThrowType: 0,
+	savingThrowBonus: 0,
+	isVariable: 0,
+	...o,
+});
+const spell = (spellLevel, effects) => ({
+	name: "PROTTEST",
+	spellType: 2,
+	spellLevel,
+	flags: 0,
+	extHeaders: [{ location: 2, target: 2, featureCount: effects.length, effects }],
+});
+const makeActor = (hp = 50) => {
+	const a = { x: 0, y: 0, hp, hpMax: hp };
+	a.stats = new StatTable();
+	return a;
+};
+
+test("op 102 absorbs spells of the protected level, not others", () => {
+	const a = makeActor();
+	// grant protection vs level 1
+	applySpellEffects(a, spell(0, [fx({ opcode: 102, parameter1: 1 })]), 0, 1, a, world);
+	assert.ok(a.stats.getStat(STAT.MINORGLOBE) & (1 << 1), "globe bit set");
+	// a level-1 damage spell is absorbed
+	applySpellEffects(a, spell(1, [fx({ opcode: 12, parameter1: 5 })]), 0, 1, a, world);
+	assert.equal(a.hp, 50, "level-1 spell absorbed");
+	// a level-2 damage spell lands
+	applySpellEffects(a, spell(2, [fx({ opcode: 12, parameter1: 5 })]), 0, 1, a, world);
+	assert.ok(a.hp < 50, "level-2 spell lands");
+});
+
+test("without protection, spells land normally", () => {
+	const a = makeActor();
+	applySpellEffects(a, spell(1, [fx({ opcode: 12, parameter1: 5 })]), 0, 1, a, world);
+	assert.ok(a.hp < 50);
+});

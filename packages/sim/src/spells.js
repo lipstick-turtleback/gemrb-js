@@ -1240,6 +1240,22 @@ function fxSetInvisible(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** Protection:SpellLevel op 102 (FXOpcodes.cpp:3571–3583): STAT_BIT_OR
+ * IE_MINORGLOBE with (1 << level) for level ≤ 9 — spells of that level are
+ * absorbed (minor globe / spell immunity). */
+function fxProtectionSpellLevel(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	const value = fx.parameter1;
+	if (value > 9) return FX_RESULT.NOT_APPLIED;
+	const bit = 1 << value;
+	const cur = stats.getStat(STAT.MINORGLOBE) ?? 0;
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT)
+		stats.newBase(STAT.MINORGLOBE, cur | bit, MOD_TYPE.ABSOLUTE);
+	else stats.newStat(STAT.MINORGLOBE, cur | bit, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.PERMANENT;
+}
+
 /** Overlay:Sanctuary op 153 (FXOpcodes.cpp:5003): STAT_SET IE_SANCTUARY. A
  * sanctified actor cannot be targeted by attacks; attacking breaks it. */
 function fxSanctuary(fx, _caster, target) {
@@ -1296,6 +1312,7 @@ const OPCODE_HANDLERS = {
 	51: fxDarkenRgb,
 	20: fxSetInvisible,
 	47: fxCureInvisible,
+	102: fxProtectionSpellLevel,
 	153: fxSanctuary,
 	160: fxCureSanctuary,
 	119: fxMirrorImage,
@@ -1743,6 +1760,15 @@ export function depleteMemorizedSpell(caster, resRef) {
 export function applySpellEffects(caster, spell, headerIndex, level, target, world, opts = {}) {
 	const header = spell.extHeaders?.[headerIndex];
 	if (!header) return;
+	// Spell-level protection (minor globe / spell immunity, IE_MINORGLOBE):
+	// a spell whose innate level matches a protected bit is absorbed before any
+	// effect lands (FXOpcodes.cpp:3571; EffectQueue immunity gate).
+	const globe = target?.stats?.getStat(STAT.MINORGLOBE) ?? 0;
+	const spellLevel = spell.spellLevel ?? 0;
+	if (globe && globe & (1 << spellLevel)) {
+		world?.onSpellAbsorbed?.({ target, spellLevel });
+		return;
+	}
 	// Spell.cpp:271–277 split: a projectile payload pass excludes the
 	// self-target effects that were already delivered at cast end (and vice
 	// versa). A pass with nothing to deliver consumes no RNG (GemRB's
