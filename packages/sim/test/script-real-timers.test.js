@@ -280,3 +280,41 @@ test("demo ids tables bind the round-76 opcodes", { skip: skipDisc }, async () =
 	assert.equal(reg.actionsById.get(60), reg.actionsByName.get("changeaiscript"));
 	assert.equal(reg.actionsById.get(208), reg.actionsByName.get("movetoobjectnointerrupt"));
 });
+
+test("SetAreaScript installs/swaps/clears the area script slot (Actions.cpp:936)", () => {
+	const registry = freshRegistry();
+	const game = new Game({ scriptRegistry: registry });
+	const compiledA = new CompiledScript({ blocks: [] });
+	const compiledB = new CompiledScript({ blocks: [] });
+	game.scriptLoader = {
+		peek: (ref) => (ref.toUpperCase() === "CUTSKIP2" ? compiledA : compiledB),
+		load: async () => null,
+	};
+	const areaScript = new Scriptable({ type: 5 }); // ST_AREA
+	const owner = new Scriptable({ type: 0 });
+	owner.map = { script: areaScript };
+	const set = (str0, int0) =>
+		registry.actionsByName.get("setareascript")({
+			action: act(0, { str0, int0 }),
+			owner,
+			world: game,
+		});
+	assert.equal(set("cutskip2", 0), "done");
+	assert.equal(areaScript.scripts[0], compiledA, "OVERRIDE slot holds the script");
+	assert.equal(set("other", 1), "done");
+	assert.equal(areaScript.scripts[1], compiledB);
+	assert.equal(set("", 0), "done");
+	assert.equal(areaScript.scripts[0], null, "empty resref clears the slot");
+	assert.equal(set("cutskip2", 9), "done", "out-of-range slot is a no-op");
+	// no area script → silent no-op
+	const orphan = new Scriptable({ type: 0 });
+	orphan.map = {};
+	assert.equal(
+		registry.actionsByName.get("setareascript")({
+			action: act(0, { str0: "cutskip2", int0: 0 }),
+			owner: orphan,
+			world: game,
+		}),
+		"done",
+	);
+});

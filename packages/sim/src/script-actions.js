@@ -445,6 +445,34 @@ export function registerCoreActions(registry) {
 		owner.replaceScript?.(slot, compiled); // null = dangling ref, inert slot
 		return "done";
 	});
+	// GameScript::SetAreaScript(S:ScriptFile*, I:ScriptLevel) — Actions.cpp:936:
+	// map->SetScript(resref0, int0, false). Same peek/hold seam as ChangeAIScript
+	// but targeting the area script (the map's ST_AREA Scriptable).
+	registerAction(registry, "SetAreaScript", ({ action, owner, world }) => {
+		const map = owner.map;
+		const areaScript = map?.script;
+		if (!areaScript) return "done";
+		const slot = action.int0 ?? 0;
+		if (slot < 0 || slot >= MAX_SCRIPTS) return "done";
+		const resRef = action.str0 ?? "";
+		if (!isRealResRef(resRef)) {
+			areaScript.replaceScript?.(slot, null);
+			return "done";
+		}
+		const loader = world.scriptLoader;
+		const compiled = loader?.peek?.(resRef);
+		if (compiled === undefined) {
+			if (!loader) return "done";
+			if (areaScript.changeAIScriptWaitRef !== resRef.toUpperCase()) {
+				areaScript.changeAIScriptWaitRef = resRef.toUpperCase();
+				loader.load(resRef).catch(() => {});
+			}
+			return undefined; // hold while the async .bcs lands
+		}
+		areaScript.changeAIScriptWaitRef = undefined;
+		areaScript.replaceScript?.(slot, compiled);
+		return "done";
+	});
 	// GameScript.cpp StartTimer(I:TimerID, I:Duration) — Actions.cpp:127–130
 	// → Scriptable::StartTimer (Scriptable.cpp:1677–1687): per-scriptable
 	// scriptTimers map, TimerID → absolute expiry `GameTime + Duration*tps`

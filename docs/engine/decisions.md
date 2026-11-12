@@ -4737,3 +4737,11 @@ offsets at the current level (intoxMorale now feeds the morale recovery), and th
 luck tail (Actor.cpp:3112) Modified[LUCK] += difficultyLuckMod + intoxLuck. Added
 STAT.INTOXICATION (31). Both intox tables absent on the demo → silent (injectable).
 5 unit tests (recovery/cadence/luck offset/difficulty luck/sober).
+
+## 2026-11-12 — round 212: GameScript SetAreaScript (faithful port)
+
+GameScript census: most common actions are ported (107 registered); MoveToArea/
+OneMove are not BG2 actions. Ported SetAreaScript (Actions.cpp:936) — map->SetScript
+(resref0, int0) targeting the area script (the map's ST_AREA Scriptable), reusing
+the ChangeAIScript peek/hold async-.bcs seam. Unit test (install/swap/clear/out-of-
+range/no-area-script).
