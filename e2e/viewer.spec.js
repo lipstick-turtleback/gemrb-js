@@ -1778,6 +1778,24 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(after.hp).toBe(after.max);
 	});
 
+	// Damage floaters: a hit paints a rising number above the target (DOM).
+	test("a hit shows a damage floater above the target", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.check("#walk");
+		const id = await page.evaluate(() => {
+			const { pc, map } = window.__grbSim;
+			return map.actors.find((a) => a !== pc && !a.dead).globalId;
+		});
+		await page.evaluate((id) => window.__grbMap.damage(id, 7), id);
+		const floater = page.locator(".grb-dmg", { hasText: "7" });
+		await expect(floater.first()).toBeVisible({ timeout: 5_000 });
+		// it fades out of the popup list after its lifetime
+		await expect(floater).toHaveCount(0, { timeout: 5_000 });
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

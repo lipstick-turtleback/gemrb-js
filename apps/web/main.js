@@ -63,6 +63,7 @@ import {
 	createRng,
 	createSession,
 	createTableLoader,
+	damageActor,
 	DS_NONAME,
 	deriveSlotTypes,
 	detectTrap,
@@ -245,6 +246,21 @@ function pushPopups() {
 			// upstream expression as opacity made speech vanish and brighten again.
 			alpha: Math.min(1, (OVERHEAD_LIFE_MS - ageMs) / OVERHEAD_FADE_MS),
 			text,
+		});
+	}
+	// Damage floaters rise ~24px over their life and fade in the last third.
+	const DMG_LIFE_MS = 1200;
+	dmgFx = dmgFx.filter((f) => (now - f.since) * 100 < DMG_LIFE_MS);
+	for (const f of dmgFx) {
+		const age = (now - f.since) * 100;
+		const t = age / DMG_LIFE_MS;
+		items.push({
+			key: `dmg${f.id}`,
+			kind: "dmg",
+			sx: f.x * camera.scale + camera.tx,
+			sy: (f.y - 30) * camera.scale + camera.ty - t * 24,
+			alpha: t > 0.66 ? (1 - t) / 0.34 : 1,
+			text: f.text,
 		});
 	}
 	popups.set(items);
@@ -1897,6 +1913,17 @@ async function startSim(resume = null) {
 	g.onStartStore = (resref) => {
 		if (resref) void openStore(resref);
 	};
+	g.onDamage = ({ target, damage }) => {
+		if (!target?.pos || !damage) return;
+		dmgFx.push({
+			id: ++dmgSeq,
+			x: target.pos.x,
+			y: target.pos.y,
+			text: String(damage),
+			since: sim.game.gameTime,
+		});
+		if (dmgFx.length > 40) dmgFx.shift();
+	};
 	g.onCastSpell = async ({ caster, resRef, target }) => {
 		addCastFx(target?.pos ?? caster?.pos, isHostileTo(caster?.allegiance));
 		const who = caster?.name ?? actorNames.get(caster) ?? caster?.scriptName ?? "Someone";
@@ -1960,6 +1987,10 @@ async function startSim(resume = null) {
 		refreshStore: () => refreshMerchant(),
 		setWorldMap: (map) => worldmap.set({ ...worldmap.get(), map, open: true, selected: null }),
 		castCount: () => castCount,
+		damage: (id, n) => {
+			const t = sim?.map?.actors.find((a) => a.globalId === id);
+			if (t) damageActor(t, n, 0, sim.pc, 0, sim.game);
+		},
 		projectiles: () => sim?.map?.projectiles?.length ?? 0,
 		shoot: (targetId) => {
 			if (!sim?.pc || !sim.map) return;
@@ -3003,6 +3034,10 @@ function drawFocus(ctx) {
 let castFx = [];
 let castFxPumping = false;
 let castCount = 0;
+// Damage floaters: world-space numbers that rise + fade (DOM popups). Keyed by
+// a monotonic id; aged against the sim clock so they pause with the world.
+let dmgFx = [];
+let dmgSeq = 0;
 function pumpCastFx() {
 	if (!castFx.length) {
 		castFxPumping = false;

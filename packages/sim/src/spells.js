@@ -1406,6 +1406,8 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 	// handleDamageTypeMods).
 	const hpBefore = target.hp ?? 0;
 	target.hp = hpBefore - dmg;
+	// Host seam: damage floaters (world text popups are DOM, pixels-vs-DOM law).
+	world?.onDamage?.({ target, damage: dmg, damageType, hitter });
 	mainLogger.combat(
 		"Actor",
 		"{} takes {} damage (type {}){} — HP {} → {}",

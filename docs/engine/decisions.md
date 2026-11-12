@@ -4107,3 +4107,11 @@ OpenState(O:OBJECT*,I:STATE*) ported verbatim (Triggers.cpp): door open-state /
 container lock-state double-negation compared to int0; non-door/container
 targets read 0. Unit tests cover open/closed doors and locked/unlocked
 containers. Closes another audit-listed BCS gap.
+
+## 2026-11-12 — round 144: damage floaters (world text popups)
+
+damageActor gains a world.onDamage seam; the host paints rising, fading damage
+numbers above the target as DOM popups (pixels-vs-DOM law: world text is DOM).
+Aged against the sim clock so they pause with the world; capped at 40. e2e
+asserts a hit shows the number and it expires. Complements the overhead speech
+bubbles and cast bursts.

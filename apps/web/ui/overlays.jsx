@@ -396,7 +396,7 @@ function WorldPopups() {
 			{items.map((p) => (
 				<div
 					key={p.key}
-					class="grb-bubble"
+					class={p.kind === "dmg" ? "grb-dmg" : "grb-bubble"}
 					style={{
 						left: `${p.sx}px`,
 						top: `${p.sy}px`,

@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 144 adds damage floaters (rising/fading numbers over the target) via
+a world.onDamage seam, as DOM world popups.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 143 binds the OpenState trigger (door/container state checks).
 [BCS spec](./specs/bcs-interpreter.md).
 
