@@ -4333,3 +4333,11 @@ A lightweight canvas layer drifts ~36 warm dust motes (deterministic per-index
 drift, low alpha) above the world raster, giving the dungeon air and depth
 without obscuring the art or churning RNG. Sits below the tint/vignette and the
 DOM HUD. Screenshot confirms the subtle atmosphere.
+
+## 2026-11-12 — round 174: objective banner (clear objectives) + live journal seam
+
+A subtle top-center pill shows the latest unsolved journal entry so the player
+always sees their current goal; clicking it opens the journal. Game::addJournalEntry
+gains an onJournal seam so the banner/journal refresh live on quest changes.
+Fixed the banner being click-through (#ui pointer-events:none). e2e asserts the
+banner shows and opens the journal.

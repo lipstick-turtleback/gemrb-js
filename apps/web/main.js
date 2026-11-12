@@ -2098,6 +2098,7 @@ async function startSim(resume = null) {
 	g.onPartyJoin = (actor) => {
 		gameLog("world", `${actorNames.get(actor) ?? actor.scriptName} joined the party.`);
 	};
+	g.onJournal = () => void refreshJournal();
 	// Script DisplayString() messages route by their DS_* flags (the
 	// displayStringCore port of GSUtils.cpp:468–521 passes them verbatim):
 	// The browser host resolves TLK references for the Game Log.

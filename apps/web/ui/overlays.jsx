@@ -663,6 +663,25 @@ function Shelf() {
 	);
 }
 
+/** Objective banner: the latest unsolved journal entry, so the player always
+ * sees their current goal (clear objectives). Subtle, top-center, click→journal. */
+function ObjectiveBanner() {
+	const j = useStore(journal);
+	const active = [...(j.entries ?? [])].reverse().find((e) => e.section === 1);
+	if (!active) return null;
+	return (
+		<button
+			type="button"
+			id="objective"
+			title="open journal (j)"
+			onClick={() => journal.set({ ...journal.get(), open: true })}
+		>
+			<span class="obj-tag">objective</span>
+			<span class="obj-text">{active.text}</span>
+		</button>
+	);
+}
+
 /** Item hover tooltip: a small chip near the cursor with name + key stats +
  * a description line. Complements the full right-click item detail. */
 function ItemTip() {
@@ -701,6 +720,7 @@ export function App() {
 			</svg>
 			<NavRail />
 			<Shelf />
+			<ObjectiveBanner />
 			<PartyDock />
 			<ActionDock />
 			<LogPreview />

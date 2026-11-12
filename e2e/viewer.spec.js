@@ -2091,6 +2091,21 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 	});
 
+	// Objective banner shows the active quest and opens the journal on click.
+	test("objective banner shows the active quest", async ({ page }) => {
+		await page.goto("/?game=/game");
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim?.isCampaign === true), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.game.addJournalEntry(12345, 1); // unsolved quest
+		});
+		const banner = page.locator("#objective");
+		await expect(banner).toBeVisible({ timeout: 10_000 });
+		await banner.click();
+		await expect(page.locator("#journal")).toBeVisible();
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

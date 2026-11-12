@@ -797,3 +797,38 @@
 .grb-xp {
 	color: var(--accent, #c9a227);
 }
+
+#objective {
+	position: absolute;
+	top: 46px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 20;
+	pointer-events: auto; /* #ui is pointer-events:none */
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: min(560px, 70vw);
+	padding: 5px 12px;
+	background: var(--glass);
+	backdrop-filter: var(--blur);
+	-webkit-backdrop-filter: var(--blur);
+	border: var(--hair);
+	border-radius: 999px;
+	cursor: pointer;
+	text-align: left;
+}
+#objective .obj-tag {
+	flex: none;
+	font-size: 9px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--accent);
+}
+#objective .obj-text {
+	font-size: 11px;
+	color: var(--ink);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

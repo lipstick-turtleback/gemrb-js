@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 174 adds an objective banner (active quest) + live onJournal seam.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 173 adds ambient drifting dust motes for atmosphere/depth.
 [UI overhaul](../web/ui-overhaul.md).
 

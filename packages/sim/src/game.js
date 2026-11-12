@@ -658,6 +658,7 @@ export class Game extends Scriptable {
 				je.chapter = this.journalChapter();
 				je.gameTime = this.gameTime;
 				info("Journal", "entry {} → section {} group {}", strRef, section, group);
+				this.onJournal?.();
 				return true;
 			}
 		}
@@ -669,6 +670,7 @@ export class Game extends Scriptable {
 			group,
 		});
 		info("Journal", "entry {} added (section {} group {})", strRef, section, group);
+		this.onJournal?.();
 		return true;
 	}
 
