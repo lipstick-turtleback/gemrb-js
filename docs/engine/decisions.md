@@ -4862,3 +4862,10 @@ attached when a game is picked) and the hover cursor now goes through
 platform.input.setCursor instead of view.style.cursor — the first concrete seam
 wiring. e2e 90/90 confirms no regression. The remaining direct canvas/audio/clock
 calls move onto the seams incrementally.
+
+## 2026-11-12 — round 225: shake/fade clocks onto the TimeService seam
+
+Continuing host wiring: the critical-hit screen shake (addShake/shakeOffset) and the
+screen color fade (setScreenColor/drawScreenFade) now read platform.time.now()
+instead of performance.now() directly. Same clock (the browser TimeService wraps
+performance.now), but the engine effects now go through the strict seam. e2e 90/90.

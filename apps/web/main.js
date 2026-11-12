@@ -3360,11 +3360,11 @@ let lastSolved = null;
 let shakeT0 = 0;
 let shakeMag = 0;
 function addShake(m) {
-	shakeT0 = performance.now();
+	shakeT0 = platform.time.now();
 	shakeMag = Math.max(shakeMag, m);
 }
 function shakeOffset() {
-	const dt = performance.now() - shakeT0;
+	const dt = platform.time.now() - shakeT0;
 	if (dt > 300 || shakeMag <= 0) return { x: 0, y: 0 };
 	const m = shakeMag * (1 - dt / 300);
 	return { x: (Math.random() * 2 - 1) * m, y: (Math.random() * 2 - 1) * m };
@@ -3378,13 +3378,13 @@ function setScreenColor({ mode, color, speed }) {
 		r: (color >> 16) & 0xff,
 		g: (color >> 8) & 0xff,
 		b: color & 0xff,
-		t0: performance.now(),
+		t0: platform.time.now(),
 		speed,
 	};
 }
 function drawScreenFade(ctx) {
 	if (!screenFade) return;
-	const dt = performance.now() - screenFade.t0;
+	const dt = platform.time.now() - screenFade.t0;
 	let alpha;
 	if (screenFade.mode === "add") {
 		const life = 800;
