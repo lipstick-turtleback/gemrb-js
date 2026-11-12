@@ -115,6 +115,18 @@ test("op 204 school immunity does not block self-cast spells", () => {
 	assert.ok(caster.hp < 50, "self-cast bypasses school immunity");
 });
 
+test("op 205 Protection:SecondaryType blocks a spell by usage type", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 205, parameter2: 3 })]); // protect sectype 3
+	const st3 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), secondaryType: 3 };
+	applySpellEffects(caster, st3, 0, 0, target, world);
+	assert.equal(target.hp, 50, "sectype-3 spell blocked");
+	const st4 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), secondaryType: 4 };
+	applySpellEffects(caster, st4, 0, 0, target, world);
+	assert.ok(target.hp < 50, "sectype-4 spell not blocked");
+});
+
 test("hasOpcodeWithParam ignores tombstoned records", () => {
 	const caster = makeActor();
 	const target = makeActor();

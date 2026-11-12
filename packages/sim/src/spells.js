@@ -1285,6 +1285,15 @@ function fxProtectionSchool(_fx, _caster, target) {
 	return FX_RESULT.APPLIED;
 }
 
+/** Protection:SecondaryType op 205 (FXOpcodes.cpp:5881): immunity to the spell
+ * usage/secondary type in Parameter2. Same shape as Protection:School — the
+ * record stays live and the check_type secondary-type gate reads it by the
+ * incoming spell's SecondaryType. Overlay/IE_IMMUNITY are presentation-only. */
+function fxProtectionSecondaryType(_fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED;
+}
+
 function fxProtectionSpellLevel(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -1378,6 +1387,7 @@ const OPCODE_HANDLERS = {
 	47: fxCureInvisible,
 	101: fxProtectionOpcode,
 	204: fxProtectionSchool,
+	205: fxProtectionSecondaryType,
 	206: fxProtectionSpell,
 	102: fxProtectionSpellLevel,
 	199: fxBounceSpellLevel,
@@ -1945,6 +1955,15 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 		caster !== target &&
 		fx.secondaryType !== 4 &&
 		target.fxqueue?.hasOpcodeWithParam?.(204, fx.primaryType)
+	)
+		return;
+	// check_type secondary-type immunity (EffectQueue.cpp:820–826): a live op-205
+	// Protection:SecondaryType record matching the spell's SecondaryType blocks
+	// it (not self-cast). No pierce exception here (unlike school immunity).
+	if (
+		fx.secondaryType &&
+		caster !== target &&
+		target.fxqueue?.hasOpcodeWithParam?.(205, fx.secondaryType)
 	)
 		return;
 	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared

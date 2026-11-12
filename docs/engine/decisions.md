@@ -4842,3 +4842,13 @@ live op-204 record — except self-cast spells and MagicAttack (SecondaryType 4)
 which pierces. applyEffect now stamps fx.primaryType/fx.secondaryType from the SPL
 header. 2 unit tests (block by school / self-cast bypass). The spell-trap overlay +
 IE_IMMUNITY bit are presentation-only.
+
+## 2026-11-12 — round 223: Protection:SecondaryType op 205 (immunity family complete)
+
+Ported op 205 Protection:SecondaryType (FXOpcodes.cpp:5881): immunity to the spell
+usage/secondary type in Parameter2; the record stays live. The check_type
+secondary-type immunity gate (EffectQueue.cpp:820–826) blocks an incoming spell
+whose SecondaryType matches a live op-205 record (not self-cast; no pierce
+exception, unlike school immunity). Unit test (block by sectype / other applies).
+The non-decrementing immunity family is now complete: opcode 101, school 204,
+secondary 205, source 206, spell-level/globe 102, MR, saves.
