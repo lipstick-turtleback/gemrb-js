@@ -4129,3 +4129,10 @@ merge-to-cap, overflow, and legacy append. Closes an audit inventory gap.
 The onDamage floater seam now distinguishes heals (negative damage) and paints
 them green "+N" (grb-heal) vs red damage numbers, reusing the rise/fade popup
 path. e2e asserts both a damage number and a green heal floater.
+
+## 2026-11-12 — round 147: bind HasItemEquipped trigger
+
+HasItemEquipped (Triggers.cpp:1151–1170) returns true when the resref is in a
+worn slot (sim location>=0), not the backpack; the magic-slot exclusion is
+approximated by the worn test (documented deviation). Unit tests cover worn /
+backpack / absent. Closes another quest-script BCS gap.

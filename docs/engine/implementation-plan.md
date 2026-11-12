@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 147 binds HasItemEquipped (worn-slot item check).
+[BCS spec](./specs/bcs-interpreter.md).
+
 Round 146 adds green healing floaters (+N) alongside red damage numbers.
 [UI overhaul](../web/ui-overhaul.md).
 

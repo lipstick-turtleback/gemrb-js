@@ -344,6 +344,20 @@ export function registerCoreTriggers(registry) {
 		if (target?.type === TYPE.ACTOR) return hasInventoryItem(target.inv?.items, str0, int0);
 		return target?.type === TYPE.CONTAINER && hasInventoryItem(target.items, str0, int0);
 	});
+	// Triggers.cpp:1151–1170 HasItemEquipped: the resref is present in a worn
+	// slot (not the backpack / magic slot). The sim marks worn entries with
+	// location>=0; the magic-slot exclusion is approximated by that same worn
+	// test (deviation: no separate magic-slot index in the sim layout).
+	registerTrigger(registry, "HasItemEquipped", (ctx) => {
+		const target = resolveTarget(ctx);
+		const { str0 } = ctx.trigger;
+		if (!str0 || target?.type !== TYPE.ACTOR) return 0;
+		return (target.inv?.items ?? []).some(
+			(e) => e.resref.toUpperCase() === str0.toUpperCase() && (e.location ?? -1) >= 0,
+		)
+			? 1
+			: 0;
+	});
 	// Triggers.cpp:1217–1229 checks GetPC(i, true) for i < GetPartySize(true).
 	// Game.cpp:222–236/510–522: size counts living members, but GetPC
 	// decrements the index even for a dead member. The scan skips dead slots

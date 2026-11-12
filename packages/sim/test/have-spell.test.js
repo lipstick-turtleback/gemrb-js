@@ -38,6 +38,27 @@ test("HaveSpell resolves an object operand and reads memorized spells", () => {
 	assert.equal(run(other, 3938, empty), 0);
 });
 
+test("HasItemEquipped is true only for a worn slot, not the backpack", () => {
+	const eq = (object, str0) =>
+		registry.triggersByName.get("hasitemequipped")({
+			trigger: { object, str0 },
+			owner: mage,
+			world,
+		});
+	const wearer = {
+		type: 0,
+		inv: {
+			items: [
+				{ resref: "SW1H01", location: 0 },
+				{ resref: "POTN08", location: -1 },
+			],
+		},
+	};
+	assert.equal(eq(wearer, "SW1H01"), 1); // worn
+	assert.equal(eq(wearer, "POTN08"), 0); // backpack
+	assert.equal(eq(wearer, "AX1H01"), 0); // absent
+});
+
 test("OpenState compares door open / container lock state to int0", () => {
 	const open = (object, int0) =>
 		registry.triggersByName.get("openstate")({ trigger: { object, int0 }, owner: mage, world });
