@@ -2098,7 +2098,25 @@ async function startSim(resume = null) {
 	g.onPartyJoin = (actor) => {
 		gameLog("world", `${actorNames.get(actor) ?? actor.scriptName} joined the party.`);
 	};
-	g.onJournal = () => void refreshJournal();
+	g.onJournal = () => {
+		// reward feedback: a gold "Quest complete" floater when a quest solves
+		const solved = (sim?.game?.journal ?? []).filter((e) => e.section === 2).length;
+		if (lastSolved != null && solved > lastSolved && sim?.pc) {
+			dmgFx.push({
+				id: ++dmgSeq,
+				x: sim.pc.pos.x,
+				y: sim.pc.pos.y,
+				text: "Quest complete!",
+				xp: true,
+				since: sim.game.gameTime,
+			});
+			if (dmgFx.length > 40) dmgFx.shift();
+			gameLog("world", "Quest complete!");
+			sim.audio?.cue?.("heal");
+		}
+		lastSolved = solved;
+		void refreshJournal();
+	};
 	// Script DisplayString() messages route by their DS_* flags (the
 	// displayStringCore port of GSUtils.cpp:468–521 passes them verbatim):
 	// The browser host resolves TLK references for the Game Log.
@@ -3224,6 +3242,7 @@ let castCount = 0;
 let dmgFx = [];
 let dmgSeq = 0;
 let lastXp = null;
+let lastSolved = null;
 function pumpCastFx() {
 	if (!castFx.length) {
 		castFxPumping = false;

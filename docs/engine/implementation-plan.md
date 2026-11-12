@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 175 adds a quest-complete reward cue (floater + log + chime) on quest
+solve.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 174 adds an objective banner (active quest) + live onJournal seam.
 [UI overhaul](../web/ui-overhaul.md).
 

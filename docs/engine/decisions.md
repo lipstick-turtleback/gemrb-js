@@ -4341,3 +4341,10 @@ always sees their current goal; clicking it opens the journal. Game::addJournalE
 gains an onJournal seam so the banner/journal refresh live on quest changes.
 Fixed the banner being click-through (#ui pointer-events:none). e2e asserts the
 banner shows and opens the journal.
+
+## 2026-11-12 — round 175: quest-complete reward cue
+
+The onJournal seam now detects newly-solved entries (solved count increases) and
+fires a gold "Quest complete!" floater over the leader + a world log line + a
+chime, giving visible reward feedback on progression. e2e solves a quest and
+asserts the cue.

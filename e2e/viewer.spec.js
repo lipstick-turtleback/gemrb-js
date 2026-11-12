@@ -2106,6 +2106,20 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#journal")).toBeVisible();
 	});
 
+	// Solving a quest shows a reward cue (floater + log).
+	test("solving a quest shows a quest-complete cue", async ({ page }) => {
+		await page.goto("/?game=/game");
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim?.isCampaign === true), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => window.__grbSim.game.addJournalEntry(12345, 1));
+		await page.evaluate(() => window.__grbSim.game.addJournalEntry(12345, 2));
+		await expect(page.locator("#messages")).toContainText("Quest complete!", { timeout: 10_000 });
+		await expect(page.locator(".grb-xp", { hasText: "Quest complete!" }).first()).toBeVisible({
+			timeout: 5_000,
+		});
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);
