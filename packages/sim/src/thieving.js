@@ -94,6 +94,10 @@ export const HC = Object.freeze({
 	InventoryFull: 110,
 	PickpocketInventoryFull: 185,
 	TrapFound: 189,
+	// Spell disruption feedback (strrefs.h:28/178; enum base Scattered=0 at :22,
+	// ordinal = line − 22, same law as the DoorLocked=2/ContLocked=4 pins).
+	SpellDisrupted: 6, // strrefs.h:28 — party caster hit mid-cast
+	SpellFailed: 156, // strrefs.h:178 — non-party caster hit mid-cast
 	// Game::AddGold / MoveItemCore value + centered messages (strrefs.h
 	// lines 38/39/42/43/151; ordinals awk-verified against the 2/110 pins).
 	GotGold: 16, // strrefs.h:38 — BG2 strings.2da GOTGOLD 17572

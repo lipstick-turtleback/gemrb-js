@@ -169,7 +169,8 @@
 				"packages/sim/test/stat-mods.test.js",
 				"packages/sim/test/combat.test.js"
 			],
-			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check) + 27–31/84–89 resistances (makeMainStatModifier; op 31 always Modified + stored) + damageActor port of Actor::Damage incl. HandleDamageTypeMods; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted — specs/stat-mods.md Deviations"
+			"notes": "opcode 12/16/17/40 + 6/10/15/19/44/49 main-ability modifiers live + 54 ToHitModifier (STAT.TOHIT stack + thac0 base rewrite, consumed by combat.js hit check) + 27–31/84–89 resistances (makeMainStatModifier; op 31 always Modified + stored) + damageActor port of Actor::Damage incl. HandleDamageTypeMods; others log 'opcode unported'; RULES_3ED/saves/IWD2 omitted — specs/stat-mods.md Deviations Round 237: BG2 spell disruption — damageActor sets interruptCasting on a damaging hit to a casting actor; spellCorePass aborts the cast; Scriptable.update resets the flag (specs/spell-disruption.md).",
+			"round": 237
 		},
 		{
 			"source": "Interface.cpp:938–950 (LoadTable dmginfo) + includes/damages.h (DAMAGE_* bits) + Actor.cpp:4729–4782 (ConvertDamageType) + Actor.cpp:7811–7871 (Actor::HandleDamageTypeMods: guard :7857, trunc :7862, DR_IMMUNE :7867)",
@@ -297,11 +298,12 @@
 			"source": "core/Scriptable/EffectQueue.cpp:659–664, 994–1076 (AddAllEffects dice order + CheckSaves), core/Scriptable/Actor.cpp:3233–3243 (RollSaves), 3276 (savingThrows bit table), 3277–3312 (GetSavingThrow; IF_USEDSAVE before dead check :3281, 3062 luck, 3100 >= save), Actor.h:302 lastSave {0}, Actor.h:375–376 DamageFlags SaveForHalf/FAIL_FOR_HALF, ie_stats.h:252 IE_LUCK, CREImporter.cpp:1306–1310 + 1331 (byte sources)",
 			"target": "packages/sim/src/stats.js (SAVEVS* 9–13, LUCK 32) + packages/sim/src/area-boot.js (save/luck seedBase) + packages/sim/src/scriptable.js (rollSaves/getSavingThrow, SAVE_STATS_BY_BIT, saveDice/usedSave) + packages/sim/src/spells.js (DAMAGE_FLAGS, CheckSaves in applyEffect, rollSaves fan-out after shared 1d100)",
 			"status": "ported",
-			"notes": "Deviations: lazy dice priming at first save-bearing fan-out vs upstream Actor::Actor():285 prime (same draws/app, different stream offset); AdjustSaveVsSchool/specialist bonus, PST litany, feedback strings, PGEE third branch unported (=0/absent); Scriptable.dead flags instead of STATE_DEAD/DIED. Parameter1 /= 2 is C unsigned ((x>>>0)>>>1); both SaveForHalf variants EE-only (no disc spell uses them). specs/saving-throws.md.",
+			"notes": "Deviations: lazy dice priming at first save-bearing fan-out vs upstream Actor::Actor():285 prime (same draws/app, different stream offset); AdjustSaveVsSchool/specialist bonus, PST litany, feedback strings, PGEE third branch unported (=0/absent); Scriptable.dead flags instead of STATE_DEAD/DIED. Parameter1 /= 2 is C unsigned ((x>>>0)>>>1); both SaveForHalf variants EE-only (no disc spell uses them). specs/saving-throws.md. Round 237: BG2 spell disruption — damageActor sets interruptCasting on a damaging hit to a casting actor; spellCorePass aborts the cast; Scriptable.update resets the flag (specs/spell-disruption.md).",
 			"tests": [
 				"packages/sim/test/saving-throws.test.js",
 				"packages/sim/test/area-boot-real-disc.test.js"
-			]
+			],
+			"round": 237
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:122 + 1673 (ReverseToHit true for BG2), 7565–7574 (PerformAttack strict `roll + rollMod > tohit`), 7219+ (GetDefense), 6985–6995 (GetCombatDetails negates THAC0Bonus), 7089–7091 (BG2 GetToHit), 6814–6849 (InitRound: secondround toggle :6817, (apr+secondround)>>1 :6826–6833, zero-APR exemption :6835–6838), 6689–6714 (GetNumberOfAttacks), 2838–2855 (Haste APR, unported), 6739 (ToHit.SetBase from BaseStats[IE_TOHIT]); plugins/CREImporter/CREImporter.cpp:1299–1301 (ToHit ieByteSigned), 1302–1305 (APR byte×2, >10→−11, (ieByte) fold); Scriptable/CombatInfo.cpp:228–235 (ToHitStats::SetBase stores raw), 317–319 (RefreshTotal sum)",

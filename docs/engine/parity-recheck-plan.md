@@ -144,7 +144,9 @@ AddBonusSpells needs the SlotCount/SlotCountWithBonus slot model (the port uses
 copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–688); the PCF
 post-change loop, charm snap-out (needs op 5), EFFECT_REINIT_ON_LOAD (needs those
 opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handlers.
-Next: pass 3 (combat) — P0 concentration/interrupt + casting time.
+Next: pass 3 (combat) — **started round 237** with BG2 spell disruption
+(damage interrupts casting, specs/spell-disruption.md); remaining P0 combat depth
+is casting time/initiative for instant spellbook casts.
 
 ## 6. Known starting findings (seed the queue)
 

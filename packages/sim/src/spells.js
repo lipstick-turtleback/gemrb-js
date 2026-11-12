@@ -54,6 +54,7 @@ import {
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
 import { die, feetToPixels, immobileTarget, isInvisibleTo, luckyRoll } from "./combat.js";
 import {
+	DS_CONSOLE,
 	EA,
 	IF_REALLYDIED,
 	STATE_HELPLESS,
@@ -62,6 +63,7 @@ import {
 	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
+import { displayStringCore } from "./display.js";
 import { DAMAGE_TYPE, ensureDmgInfo } from "./dmginfo.js";
 import { EffectQueue, FX_DURATION, FX_RESULT } from "./effects.js";
 import { dbg, dbgEnabled } from "./log.js";
@@ -1692,6 +1694,16 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 		dmg = (target.hp ?? 0) - 1; // :4452 `damage = Modified[IE_HITPOINTS] - 1` → lands at exactly 1 HP
 	}
 
+	// Actor.cpp:4489–4496: GetHit(damage, killed) runs inside `if (damage > 0)`,
+	// before the tookdamage trigger. GetHit → CheckSpellDisruption (:4143), and
+	// on BG2 (!third, :4181) a casting actor is ALWAYS disrupted by a damaging
+	// hit — the IWD2/EE concentration rolls are dead on BG2. The flag is
+	// consumed by the cast's next SpellCore pass (GSUtils.cpp:2197
+	// InterruptSpellcasting) and reset each Scriptable::Update tail
+	// (Scriptable.cpp:184). currentSpell ≠ null is the sim's "casting" state
+	// (objects.LastSpellTarget set).
+	if (dmg > 0 && target.currentSpell) target.interruptCasting = true;
+
 	// :4500–4501 triggers.
 	const registry = world?.scriptRegistry;
 	const tookId = triggerIdByName(registry, "TookDamage");
@@ -2254,6 +2266,17 @@ export function spellCoreAction(flags) {
  */
 function spellCorePass(owner, action, world, flags) {
 	const cast = owner.currentSpell;
+	// GSUtils.cpp:2191–2205 InterruptSpellcasting: a caster flagged by GetHit
+	// (damaged mid-cast) aborts the cast before anything else this pass —
+	// "ouch, we got hit". Party reads SpellDisrupted, others SpellFailed
+	// (HCStrings, strrefs.h:28/178); the verbal constant is presentation.
+	if (owner.interruptCasting) {
+		const strings = world?.thieving?.strings ?? ((hc) => hc);
+		const hc = owner.isPC ? 6 : 156; // HC.SpellDisrupted / HC.SpellFailed
+		displayStringCore(world, owner, { strref: strings(hc), flags: DS_CONSOLE });
+		owner.currentSpell = null;
+		return "done";
+	}
 	// GSUtils.cpp:2283: an Immobile sender releases the action.
 	if (immobileTarget(owner)) {
 		owner.currentSpell = null;

@@ -5137,3 +5137,33 @@ non-PC actor with CON 16 + a due modulo tick does NOT regenerate. Spec corrected
 equipment-effects.md CON-regen section (was mis-cited as InitStatsOnLoad / "every
 RefreshEffects"). Verify: unit 1016 (957 disc-gated-off), GRB_TEST_DATA=1
 1016/1016, biome baseline 12, build:web ok.
+
+## 2026-11-13 — round 237: parity pass 3 — BG2 spell disruption (damage interrupts casting)
+
+First law of pass 3 (combat). A casting actor hit for damage > 0 is ALWAYS
+interrupted on BG2 — no concentration roll. Ported the full flag lifecycle:
+
+- **Set on damage**: Actor::Damage calls GetHit inside `if (damage > 0)`
+  (Actor.cpp:4489–4496); GetHit ends `if (CheckSpellDisruption(damage))
+  InterruptCasting = true` (:4135–4137). CheckSpellDisruption's BG2 branch is
+  `if (!third) return true` (:4181) — the SIMPLE_DISRUPTION / EE concentr.2da /
+  IWD2 concentration-skill limbs are dead on BG2. Port: damageActor sets
+  `target.interruptCasting = true` when `dmg > 0 && target.currentSpell`
+  (currentSpell ≠ null ≡ objects.LastSpellTarget set), before the TookDamage
+  trigger.
+- **Consume in the cast**: InterruptSpellcasting (GSUtils.cpp:2191–2205) aborts
+  the cast and shows HCStrings::SpellDisrupted (party) / SpellFailed (non-party).
+  Port: spellCorePass top checks owner.interruptCasting → displayStringCore +
+  currentSpell = null + "done". Added HC.SpellDisrupted=6 / HC.SpellFailed=156
+  (strrefs.h:28/178, ordinal = line − 22).
+- **Reset each tick**: Scriptable::Update tail `InterruptCasting = false`
+  (Scriptable.cpp:184). Port: Scriptable.interruptCasting reset in update().
+
+ConcentrationCheck (Actor.cpp:11582, the melee-proximity check) is `!third →
+true` on BG2 — a no-op, not ported. Scope: applies to casts with a casting window
+(SpellCore countdown); instant spellbook casts have no window (the separate
+casting-time gap). Verbal constant + stance are presentation, unported.
+
+New spec docs/engine/specs/spell-disruption.md; 6 pins in spell-disruption.test.js;
+gap-review P0 concentration/interrupt marked landed (BG2). Verify: unit 1022
+(963 disc-gated-off), GRB_TEST_DATA=1 1022/1022, biome baseline, build:web ok.

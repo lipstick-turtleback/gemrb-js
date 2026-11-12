@@ -31,9 +31,14 @@ brawl, party brawl, spell mid-fight).
 - ✅ **Dual-wield** (round 193) + **two-weapon proficiency** (round 197).
 - ✅ **Target re-evaluation on kill** (round 199): a killed target releases
   attackers to the next foe (beyond scripted `AttackReevaluate`).
-- ❌ **Concentration / interrupt**: damage while casting should disrupt the spell.
+- ✅ **Spell disruption** (round 237): a casting actor hit for damage > 0 is always
+  interrupted on BG2 (GetHit → CheckSpellDisruption `!third → true`,
+  Actor.cpp:4135/4181); the flag aborts the cast's next SpellCore pass
+  (GSUtils.cpp:2197) and resets each Update (Scriptable.cpp:184). Applies to casts
+  with a casting window (script casts); instant spellbook casts have no window yet.
 - ❌ **Casting time / initiative**: spellbook casts resolve instantly (script casts
-  use a fixed 60-tick round); mental speed unmodeled.
+  use a fixed 60-tick round); mental speed unmodeled. The EE/IWD2 concentration
+  roll (concentr.2da) is dead on BG2 — not ported.
 - ❌ **Spell failure / wild magic** (`fx_spell_failure`, `fx_wild_surge`).
 
 ### Spellcasting resource loop — ✅ (rounds 189–190)

@@ -94,6 +94,11 @@ export class Scriptable {
 		this.waitCounter = 0;
 		/** internal flags (IF_* in constants.js). */
 		this.internalFlags = 0;
+		/** Scriptable::InterruptCasting (Scriptable.h): set by GetHit when a
+		 * casting actor takes damage (Actor.cpp:4135–4137), consumed by the
+		 * cast's next SpellCore pass (GSUtils.cpp:2197) and reset at the end
+		 * of every Update (Scriptable.cpp:184). */
+		this.interruptCasting = false;
 		/**
 		 * IE_MC_FLAGS fallback for actors without a StatTable (ie_stats.h).
 		 * @type {number}
@@ -230,6 +235,7 @@ export class Scriptable {
 		this.ticks++;
 		const ran = this.tickScripting(ctx);
 		this.processActions(ctx);
+		this.interruptCasting = false; // Scriptable.cpp:184 — reset every Update tail
 		return ran;
 	}
 
