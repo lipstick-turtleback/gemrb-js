@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 164 blooms the spell's own icon BAM at the cast impact (original art
+over the vector ring).
+[Rendering order](./specs/rendering-order.md).
+
 Round 163 refines the world overlay: clamped spawn radii (no stray giant
 circles) + 0.8-alpha highlights so the BG2 art reads through.
 [UI overhaul](../web/ui-overhaul.md).

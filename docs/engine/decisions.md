@@ -4258,3 +4258,11 @@ stray lines over the world art — now clamped to [8,48]px. The entity highlight
 overlay is drawn at 0.8 alpha so the distinctive BG2 raster reads through.
 Defaults unchanged (rule-6 e2e asserts highlights start on); the dev panel still
 toggles every group. Screenshot confirms a clean world view.
+
+## 2026-11-12 — round 164: spell icon blooms at the cast impact
+
+The cast burst now blooms the spell's own spellbookIcon BAM (original art) at
+the target, fading/scaling out over the burst lifetime. Refactored the BAM
+decode into loadBamCanvas (shared by projectile sprites and the cast icon);
+addCastFx returns the fx so onCastSpell can attach the decoded icon async.
+Vector ring retained as the base cue. e2e cast lifecycle unchanged.

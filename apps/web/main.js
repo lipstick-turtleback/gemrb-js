@@ -1987,7 +1987,7 @@ async function startSim(resume = null) {
 		if (dmgFx.length > 40) dmgFx.shift();
 	};
 	g.onCastSpell = async ({ caster, resRef, target }) => {
-		addCastFx(target?.pos ?? caster?.pos, isHostileTo(caster?.allegiance));
+		const fx = addCastFx(target?.pos ?? caster?.pos, isHostileTo(caster?.allegiance));
 		sim.audio?.cue?.("cast");
 		const who = caster?.name ?? actorNames.get(caster) ?? caster?.scriptName ?? "Someone";
 		let label = spellNames.get(resRef);
@@ -1998,6 +1998,12 @@ async function startSim(resume = null) {
 				const spl = parseSpl({ name: resRef, bytes });
 				const nm = await tlkStr(spl.spellNameIdentified ?? spl.spellName);
 				if (nm) label = nm;
+				// bloom the spell's own icon at the impact (original art)
+				if (fx && spl.spellbookIcon) {
+					void loadBamCanvas(spl.spellbookIcon).then((cv) => {
+						if (cv) fx.sprite = cv;
+					});
+				}
 			} catch {
 				/* keep resref */
 			}
@@ -3119,14 +3125,16 @@ function pumpCastFx() {
 	draw();
 	requestAnimationFrame(pumpCastFx);
 }
-function addCastFx(pos, hostile = false) {
-	if (!pos) return;
+function addCastFx(pos, hostile = false, sprite = null) {
+	if (!pos) return null;
 	castCount++;
-	castFx.push({ x: pos.x, y: pos.y, t0: performance.now(), hostile });
+	const fx = { x: pos.x, y: pos.y, t0: performance.now(), hostile, sprite };
+	castFx.push(fx);
 	if (!castFxPumping) {
 		castFxPumping = true;
 		requestAnimationFrame(pumpCastFx);
 	}
+	return fx;
 }
 function drawCastFx(ctx) {
 	if (!castFx.length) return;
@@ -3149,6 +3157,19 @@ function drawCastFx(ctx) {
 		ctx.beginPath();
 		ctx.arc(f.x, f.y, r * 0.7, 0, Math.PI * 2);
 		ctx.fill();
+		// original spell icon blooms at the impact (asset law), fading out
+		if (f.sprite) {
+			ctx.globalAlpha = alpha;
+			ctx.imageSmoothingEnabled = false;
+			const s = 1 + t * 0.6;
+			ctx.drawImage(
+				f.sprite,
+				f.x - (f.sprite.width * s) / 2,
+				f.y - (f.sprite.height * s) / 2,
+				f.sprite.width * s,
+				f.sprite.height * s,
+			);
+		}
 		ctx.restore();
 	}
 }
@@ -3160,31 +3181,31 @@ function drawCastFx(ctx) {
 // Projectile sprite cache: decode the .pro's BAM (frame 0) to a canvas so
 // flights use the original art (asset law); falls back to the vector bolt.
 const projSprites = new Map();
+async function loadBamCanvas(resref) {
+	if (!resref || !game?.scheduler) return null;
+	try {
+		const bytes = await game.scheduler.getBytes(resref.toUpperCase(), TYPE_BY_EXT.bam);
+		if (!bytes) return null;
+		const bam = await parseBam({ name: resref, bytes }, { compression: webCompression });
+		const f = bam.decodeFrame(0);
+		if (!f || f.w < 2 || f.h < 2) return null;
+		const cv = document.createElement("canvas");
+		cv.width = f.w;
+		cv.height = f.h;
+		cv.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h), 0, 0);
+		return cv;
+	} catch {
+		return null;
+	}
+}
 function projSprite(resref) {
 	if (!resref || !game?.scheduler) return null;
 	const key = resref.toUpperCase();
 	if (projSprites.has(key)) return projSprites.get(key);
 	projSprites.set(key, null); // loading
-	void (async () => {
-		try {
-			const bytes = await game.scheduler.getBytes(key, TYPE_BY_EXT.bam);
-			if (!bytes) return;
-			const bam = await parseBam({ name: key, bytes }, { compression: webCompression });
-			const f = bam.decodeFrame(0);
-			if (!f || f.w < 2 || f.h < 2) return;
-			const cv = document.createElement("canvas");
-			cv.width = f.w;
-			cv.height = f.h;
-			cv.getContext("2d").putImageData(
-				new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h),
-				0,
-				0,
-			);
-			projSprites.set(key, cv);
-		} catch {
-			/* keep vector bolt */
-		}
-	})();
+	void loadBamCanvas(key).then((cv) => {
+		if (cv) projSprites.set(key, cv);
+	});
 	return null;
 }
 function drawProjectiles(ctx) {
