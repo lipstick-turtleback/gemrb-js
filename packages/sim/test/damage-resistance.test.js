@@ -345,3 +345,36 @@ test("runtime setBase of a negative byte: ClampStat's signed bypass keeps the wr
 	// `| 0` read law then sees −50 again (spec deviation 1).
 	assert.equal(actor.stats.getBase(STAT.RESISTFIRE) | 0, -50);
 });
+
+// Stat-based chance (EffectQueue.cpp:1149–1153): ProbabilityRangeMin==100 marks
+// ProbabilityRangeMax as an owner stat index; the real upper bound is that stat.
+// world.rng=0.5 → the shared queue roll is 50.
+test("stat-based chance: min==100 reads the owner stat as the probability max", () => {
+	const caster = makeActor();
+	caster.stats.setStat(STAT.RESISTFIRE, 50); // roll 50 <= 50 → applies
+	const target = makeActor();
+	cast(caster, target, [
+		fx({
+			opcode: 12,
+			parameter1: 5,
+			probabilityRangeMin: 100,
+			probabilityRangeMax: STAT.RESISTFIRE,
+		}),
+	]);
+	assert.ok(target.hp < 50, "roll within the stat-derived range applies");
+});
+
+test("stat-based chance: a roll above the owner stat skips the effect", () => {
+	const caster = makeActor();
+	caster.stats.setStat(STAT.RESISTFIRE, 30); // roll 50 > 30 → skipped
+	const target = makeActor();
+	cast(caster, target, [
+		fx({
+			opcode: 12,
+			parameter1: 5,
+			probabilityRangeMin: 100,
+			probabilityRangeMax: STAT.RESISTFIRE,
+		}),
+	]);
+	assert.equal(target.hp, 50, "roll above the stat-derived range skips");
+});

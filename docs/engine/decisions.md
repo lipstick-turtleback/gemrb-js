@@ -4691,3 +4691,13 @@ core/resources/contracts.js with Surface/VideoService/AudioService/InputEvent/
 InputService/TimeService/PlatformServices typedefs. Mirrors GemRB's Video/Audio/
 Interface plugin shape. Migration: fs+compression injected; video/audio/input/time
 to be wrapped as the faithful port progresses (sim already runs headlessly).
+
+## 2026-11-12 — round 207: EffectQueue stat-based chance quirk (faithful port)
+
+Continuing the faithful EffectQueue port: applyEffect now implements GemRB's
+stat-based chance (EffectQueue.cpp:1149–1153) — ProbabilityRangeMin==100 marks
+ProbabilityRangeMax as an owner stat index; the real upper bound is the owner's
+GetSafeStat value (min resets to 0), applied before the shared probability roll.
+2 unit tests (roll within/above the stat-derived range). The _applyStep timing
+state machine was verified already faithful (PrepareDuration/delayed onset/expiry/
+result bookkeeping all cited).

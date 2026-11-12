@@ -1870,6 +1870,14 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 	// target (the queue-based target fan-out needs the fxqueue, unported).
 	const fxTarget = fx.target === FX_TARGET.SELF ? caster : target;
 
+	// EffectQueue.cpp:1149–1153: GemRB stat-based chance — ProbabilityRangeMin
+	// == 100 marks ProbabilityRangeMax as a stat index on the owner; the real
+	// upper bound is the owner's stat value (and the min resets to 0).
+	if (fx.probabilityRangeMin === 100 && caster?.stats) {
+		fx.probabilityRangeMin = 0;
+		fx.probabilityRangeMax = caster.stats.getSafeStat(fx.probabilityRangeMax) ?? 0;
+	}
+
 	// EffectQueue.cpp:737 CheckProbability: the shared queue roll must land
 	// inside [ProbabilityRangeMin, ProbabilityRangeMax], or GemRB skips.
 	if (randomValue < fx.probabilityRangeMin || randomValue > fx.probabilityRangeMax) return;
