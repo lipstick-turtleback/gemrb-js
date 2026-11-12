@@ -4728,3 +4728,12 @@ timers, the just-loaded approximation), then the CON fatigue bonus (conmod colum
 4, STAT_CON_FATIGUE) reduces it, clamping at 0. Added STAT.FATIGUE (30) +
 CON_FATIGUE_COLUMN (4). The fatigmod.2da luck modifier is unported (table absent on
 the demo). 4 unit tests (accrual/cadence/CON bonus/clamp).
+
+## 2026-11-12 — round 211: RefreshPCStats intoxication + luck tail (faithful port)
+
+refreshActorEffects now applies the intoxication limb (Actor.cpp:3035–3055):
+recover 1 point per RECOVERY_RATE seconds (intoxcon by CON), intoxmod luck/morale
+offsets at the current level (intoxMorale now feeds the morale recovery), and the
+luck tail (Actor.cpp:3112) Modified[LUCK] += difficultyLuckMod + intoxLuck. Added
+STAT.INTOXICATION (31). Both intox tables absent on the demo → silent (injectable).
+5 unit tests (recovery/cadence/luck offset/difficulty luck/sober).

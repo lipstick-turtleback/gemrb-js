@@ -55,20 +55,39 @@ export function refreshActorEffects(actor, game) {
 	// bonuses. Only player-class actors get RefreshPCStats upstream.
 	if (actor.stats && actor.isPC) {
 		ensureLoreMod(game);
+		// RefreshPCStats intoxication (Actor.cpp:3035–3055): recover 1 point per
+		// RECOVERY_RATE seconds (intoxcon, by CON); intoxmod gives the luck/morale
+		// offsets at the current intoxication level. Both tables are absent on the
+		// demo → recovery/modifiers silent (injectable for tests).
+		let intoxLuck = 0;
+		let intoxMorale = 0;
+		const intox = actor.stats.getBase(STAT.INTOXICATION) | 0;
+		if (intox > 0 && game.intoxCon) {
+			const con = actor.stats.getStat(STAT.CON);
+			const rate = Math.min(100, game.intoxCon[con]?.RECOVERY_RATE ?? 0);
+			const tps = game.time?.ticksPerSec ?? 15;
+			if (rate && game.gameTime % (tps * rate) === 0) {
+				actor.stats.setBase(STAT.INTOXICATION, intox - 1);
+			}
+		}
+		const intoxNow = actor.stats.getBase(STAT.INTOXICATION) | 0;
+		if (intoxNow > 0 && game.intoxMod) {
+			intoxLuck = game.intoxMod[intoxNow]?.LUCK ?? 0;
+			intoxMorale = game.intoxMod[intoxNow]?.MORALE ?? 0;
+		}
 		const int = actor.stats.getStat(STAT.INT);
 		const wis = actor.stats.getStat(STAT.WIS);
 		const bonus = loreBonus(game.loreMod, 0, int) + loreBonus(game.loreMod, 0, wis);
 		actor.stats.setModifiedRaw?.(STAT.LORE, actor.stats.getStat(STAT.LORE) + bonus);
 		// RefreshPCStats morale recovery (Actor.cpp:3066–3080): every
-		// MORALERECOVERYTIME ticks morale drifts toward 10; no recovery time
-		// pins it at 10. ShouldModifyMorale is true on BG2 (no pst/HOF); the
-		// intoxication morale offset is unported (0).
+		// MORALERECOVERYTIME ticks morale drifts toward 10 + intoxMorale; no
+		// recovery time pins it at 10. ShouldModifyMorale is true on BG2.
 		const mrec = actor.stats.getStat(STAT.MORALERECOVERYTIME);
 		if (mrec) {
 			if (game.gameTime % mrec === 0) {
 				const morale = actor.stats.getBase(STAT.MORALE) | 0;
-				if (morale < 10) actor.stats.setBase(STAT.MORALE, morale + 1);
-				else if (morale > 10) actor.stats.setBase(STAT.MORALE, morale - 1);
+				if (morale < 10) actor.stats.setBase(STAT.MORALE, morale + 1 + intoxMorale);
+				else if (morale > 10 + intoxMorale) actor.stats.setBase(STAT.MORALE, morale - 1);
 			}
 		} else {
 			actor.stats.setBase(STAT.MORALE, 10);
@@ -97,6 +116,10 @@ export function refreshActorEffects(actor, game) {
 			const cur = actor.stats.getBase(STAT.FATIGUE) | 0;
 			actor.stats.setBase(STAT.FATIGUE, cur >= fatigueBonus ? cur - fatigueBonus : 0);
 		}
+		// RefreshPCStats luck tail (Actor.cpp:3112): Modified[LUCK] += difficulty
+		// luck mod + intoxication luck. difficultyLuckMod is a game config var.
+		const luckMod = (game.difficultyLuckMod ?? 0) + intoxLuck;
+		if (luckMod) actor.stats.setModifiedRaw?.(STAT.LUCK, actor.stats.getStat(STAT.LUCK) + luckMod);
 	}
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
 }
