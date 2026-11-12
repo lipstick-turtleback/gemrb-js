@@ -38,6 +38,18 @@ test("HaveSpell resolves an object operand and reads memorized spells", () => {
 	assert.equal(run(other, 3938, empty), 0);
 });
 
+test("HaveSpell respects depletion: a spent memorized copy fails until recharged", () => {
+	const caster = { cre: { memorizedSpells: [{ resRef: "SPWI112", flags: 1 }] } };
+	assert.equal(run(caster, 2112, empty), 1, "usable copy");
+	caster.cre.memorizedSpells[0].flags = 0; // spent
+	assert.equal(run(caster, 2112, empty), 0, "spent copy fails");
+	caster.cre.memorizedSpells[0].flags = 1; // rest recharges
+	assert.equal(run(caster, 2112, empty), 1, "recharged");
+	// a known-only arcane spell (not innate, not memorized) is not castable
+	const arcane = { cre: { knownSpells: [{ resRef: "SPWI112" }] } };
+	assert.equal(run(arcane, 2112, empty), 0);
+});
+
 test("See hides an invisible target; Detect sees through it", () => {
 	const map = { isVisibleLOS: () => true };
 	const mk = (invisible, seeInvis) => ({

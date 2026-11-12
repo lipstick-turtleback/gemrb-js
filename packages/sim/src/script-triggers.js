@@ -154,21 +154,26 @@ export function registerCoreTriggers(registry) {
 		const who = resolveTarget({ trigger, owner, world });
 		return who && world.party?.some((p) => p === who) ? 1 : 0;
 	});
-	// Triggers.cpp HaveSpell(O:OBJECT*,I:SPELL*): true when the resolved actor
-	// knows (or has memorized) the spell. The spell number maps to its 3-digit
-	// resref (GSUtils.cpp:151–165); the book lives on the parsed CRE.
+	// Triggers.cpp HaveSpell(O:OBJECT*,I:SPELL*): GemRB Spellbook.cpp:281–301
+	// checks for a *usable* memorized copy (Flags bit0), so a spent spell fails
+	// the trigger until rest recharges it. Deviation: known innate (SPIN) spells
+	// are treated as always usable — GemRB memorizes innates in the innate book,
+	// the sim keeps them known-only, so they must not deplete.
 	registerTrigger(registry, "HaveSpell", ({ trigger, owner, world }) => {
 		const who = resolveTarget({ trigger, owner, world }) ?? owner;
 		const resRef = spellNumberToResRef(trigger.int0);
 		if (!who || !resRef) return 0;
 		const cre = who.cre ?? {};
-		const known = (cre.knownSpells ?? who.knownSpells ?? []).some(
-			(s) => (s.resRef ?? s).toUpperCase() === resRef,
+		const memoUsable = (cre.memorizedSpells ?? who.memorizedSpells ?? []).some(
+			(s) => (s.resRef ?? s).toUpperCase() === resRef && ((s.flags ?? 1) & 1) !== 0,
 		);
-		const memo = (cre.memorizedSpells ?? who.memorizedSpells ?? []).some(
-			(s) => (s.resRef ?? s).toUpperCase() === resRef,
-		);
-		return known || memo ? 1 : 0;
+		if (memoUsable) return 1;
+		const knownInnate =
+			/^SPIN/i.test(resRef) &&
+			(cre.knownSpells ?? who.knownSpells ?? []).some(
+				(s) => (s.resRef ?? s).toUpperCase() === resRef,
+			);
+		return knownInnate ? 1 : 0;
 	});
 	// Triggers.cpp:111–140 Reputation / ReputationGT / ReputationLT: compare
 	// game Reputation/10 against int0.

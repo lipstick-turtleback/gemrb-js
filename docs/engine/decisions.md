@@ -4525,3 +4525,12 @@ copy (ChargeSpell :931), firing onRest. The spellbook shows spent copies (○, d
 vs memorized (●) and refreshes after cast; the rest cheat re-memorizes. Unit
 spell-rest.test.js + e2e (cast spends, rest restores). Fixed two stray
 refreshSpells() calls → pushSpells().
+
+## 2026-11-12 — round 190: HaveSpell respects depletion (MAG-01 alignment)
+
+HaveSpell now checks for a *usable* memorized copy (Spellbook.cpp:281–301, Flags
+bit0) so a spent spell fails the trigger until rest recharges it — closing the
+MAG-01 mismatch logged in the verification checklist. Documented deviation:
+known innate (SPIN) spells are treated as always usable (GemRB memorizes innates
+in the innate book; the sim keeps them known-only). Unit: usable/spent/recharged
++ known-only arcane not castable; demo scripts unaffected (e2e green).
