@@ -4482,3 +4482,11 @@ op 193 see-invisible, closing the stealth loop. Fixed a latent queue bug:
 refresh() re-applied JUST_EXPIRED tombstones; it now sweeps cleanup() first
 (Map.cpp:501 Cleanup-before-Refresh order), so cured/removed effects stay gone.
 Unit: invisible to normal observer, see-invisible pierces, cure reveals.
+
+## 2026-11-12 — round 185: oriented party formations (P0)
+
+orderWalk now spreads a multi-member walk order into a wedge oriented by the
+travel direction (GameControl.cpp:134–238 InitFormation): leader lands exactly on
+the click, followers offset perpendicular to travel and staggered behind, each
+snapped to walkable. Replaces the old horizontal-only offset so a group moves as
+a formation instead of stacking. e2e asserts leader-exact + follower spread.

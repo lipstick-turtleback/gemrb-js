@@ -804,6 +804,40 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			await page.evaluate(() => [...window.__grbSim.selectedParty].map((a) => a.globalId)),
 		).toEqual([await page.evaluate(() => window.__grbSim.pc.globalId)]);
 	});
+	// Formations: a multi-member walk order spreads the party into a wedge
+	// (leader exact, followers offset perpendicular to travel).
+	test("party walk orders form an oriented wedge", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc, map, game } = window.__grbSim;
+			const companion = map.actors.find((a) => a !== pc && a.hp > 0);
+			if (!game.party.includes(companion)) game.party.push(companion);
+			for (const a of [pc, companion]) {
+				a.movable.stop();
+				a.pos = { x: 2204, y: 1693 };
+				a.movable.stamp();
+			}
+			window.__grbSim.selectedParty = new Set([pc, companion]);
+		});
+		const goal = await page.evaluate(() => {
+			const { scale, tx, ty } = window.__grbCamera;
+			const r = document.getElementById("view").getBoundingClientRect();
+			return { x: r.x + 2204 * scale + tx, y: r.y + 1760 * scale + ty };
+		});
+		await page.mouse.click(goal.x, goal.y);
+		const dests = await page.evaluate(() =>
+			[...window.__grbSim.selectedParty].map((a) => a.movable.destination).filter(Boolean),
+		);
+		expect(dests.length).toBe(2);
+		// leader lands on the click (float-tolerant); follower offset, not stacked
+		expect(Math.abs(dests[0].x - 2204)).toBeLessThan(1);
+		expect(Math.abs(dests[0].y - 1760)).toBeLessThan(1);
+		expect(Math.hypot(dests[1].x - dests[0].x, dests[1].y - dests[0].y)).toBeGreaterThan(8);
+	});
+
 	// GemRB default action: left-click on a hostile attacks it; the cursor
 	// shape reflects the hovered target (attack over enemies, default on ground).
 	test("left click attacks a hostile and the cursor reflects the target", async ({ page }) => {

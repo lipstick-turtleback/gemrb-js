@@ -2521,6 +2521,18 @@ function orderWalk(sx, sy) {
 	const actors = selectableParty().filter((actor) => sim.selectedParty.has(actor));
 	if (!actors.length) return false;
 	let moved = false;
+	// Oriented formation (GameControl.cpp:134–238 InitFormation): spread the
+	// party perpendicular to the travel direction, staggered behind the leader,
+	// so a group moves as a wedge instead of stacking on one point.
+	const lead = actors[0].pos ?? { x: wx, y: wy };
+	let dx = wx - lead.x;
+	let dy = wy - lead.y;
+	const len = Math.hypot(dx, dy) || 1;
+	dx /= len;
+	dy /= len;
+	const px = -dy; // perpendicular
+	const py = dx;
+	const spacing = 3 * SEARCHMAP_TILE_WIDTH;
 	for (const [index, actor] of actors.entries()) {
 		if (
 			!actor.movable ||
@@ -2529,11 +2541,14 @@ function orderWalk(sx, sy) {
 		)
 			continue;
 		actor.stop();
-		// Use adjacent goals for additional members until the formation table
-		// and angle picker (GameControl.cpp:134–238) are wired.
-		const offset = Math.ceil(index / 2) * 3 * SEARCHMAP_TILE_WIDTH;
-		const x = wx + (index % 2 ? offset : -offset);
-		const goal = index ? snapToWalkable(sim.map, { x, y: wy }, null) : { x: wx, y: wy };
+		let goal = { x: wx, y: wy };
+		if (index) {
+			const row = Math.ceil(index / 2);
+			const side = index % 2 ? 1 : -1;
+			const gx = wx + px * side * row * spacing - dx * row * spacing * 0.6;
+			const gy = wy + py * side * row * spacing - dy * row * spacing * 0.6;
+			goal = snapToWalkable(sim.map, { x: gx, y: gy }, null);
+		}
 		if (actor.movable.walkTo(goal)) moved = true;
 	}
 	walkStatus(wx, wy, moved);
