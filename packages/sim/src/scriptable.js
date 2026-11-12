@@ -315,6 +315,29 @@ export class Scriptable {
 		dbg("Scripting", "{} stop(): actions cleared, wait reset", describeActor(this));
 	}
 
+	/** GUIScript.cpp:10740–10759. The Stop button preserves protected actions.
+	 * The sim uses a walk destination and queued orders in place of GemRB's
+	 * movement and target-position checks. Modal abilities are not modeled. */
+	stopPlayerOrder() {
+		if (this.internalFlags & IF_NOINT || this.currentAction?.interruptible === false) return false;
+		if (
+			!this.movable?.destination &&
+			!this.currentAction &&
+			!this.actionQueue.length &&
+			!this.currentTarget &&
+			!this.lastSpellTarget
+		)
+			return false;
+		this.stop();
+		this.releaseCurrentAction();
+		this.movable?.stop();
+		this.currentTarget = null;
+		this.lastSpellTarget = 0;
+		this.inCombat = false;
+		this.nextAttackTick = undefined;
+		return true;
+	}
+
 	/** Scriptable::Interrupt (Scriptable.cpp:592): clear IF_NOINT so scripts
 	 * may start new actions while one is held. Actor-level extras (aborting
 	 * a cast) aren't modelled — no casting-stance machine yet here. */

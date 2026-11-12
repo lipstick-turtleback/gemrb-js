@@ -4427,3 +4427,12 @@ onCombatEvent; the host applies a brief decaying camera jitter (GemRB
 Actor.cpp:1572/:9914 "Critical Hit Screen Shake"). Unit test pins nat-20 vs
 ordinary. Appended a dated verification log to the checklist (COM-02/03 match,
 COM-04 partial, MAG-01 mismatch, ITEM-02 partial, HUD match).
+
+## 2026-11-12 — round 179: HUD parity — Select all / Stop / Pause + party dock selection
+
+Verified and landed the HUD control region (hud-parity spec / checklist HUD-01/02):
+a permanently visible Pause (aria-pressed), Select all, and Stop that cancels only
+the selected actors' interruptible orders; the party dock exposes per-member
+selection (aria-pressed) and the sim gains joinParty + interruptible-order stop
+semantics (scriptable.js). e2e/hud.spec.js asserts select-all/stop/pause. Full
+suite green (unit 827, data 886, e2e incl. hud).

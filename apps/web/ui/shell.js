@@ -15,13 +15,17 @@ export function isFieldKeyTarget(target) {
 	);
 }
 
-/** @param {{paused?: boolean, area?: string}} s */
+/** @param {{paused?: boolean, area?: string, ready?: boolean}} s */
 export function setChip(s) {
 	const pause = document.getElementById("pause-ind");
-	if (pause && s.paused !== undefined) {
-		pause.textContent = s.paused ? "⏸" : "▶";
-		pause.classList.toggle("grb-paused", s.paused);
-		pause.title = s.paused ? "Paused (Space resumes)" : "Running (Space pauses)";
+	if (pause) {
+		if (s.ready !== undefined) pause.disabled = !s.ready;
+		if (s.paused !== undefined) {
+			pause.textContent = s.paused ? "⏸" : "▶";
+			pause.classList.toggle("grb-paused", s.paused);
+			pause.setAttribute("aria-pressed", String(s.paused));
+			pause.title = s.paused ? "Paused (Space resumes)" : "Running (Space pauses)";
+		}
 	}
 	const area = document.getElementById("area-name");
 	if (area && s.area !== undefined) area.textContent = s.area;

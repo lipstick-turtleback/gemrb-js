@@ -141,6 +141,11 @@
 	width: 36px;
 	height: 36px;
 }
+#action-dock .grb-dock-command {
+	min-height: 36px;
+	padding-inline: 9px;
+	white-space: nowrap;
+}
 #action-dock .grb-dock-quick img {
 	max-width: 32px;
 	max-height: 32px;

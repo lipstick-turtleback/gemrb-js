@@ -132,16 +132,42 @@ export function PartyDock() {
 	);
 }
 
-/** Bottom-center quick weapon/item band with original BAM icons. */
+/** Bottom-center party commands and quick slots with original BAM icons. */
 export function ActionDock() {
+	const { members } = useStore(party);
 	const { equipped, invStacks } = useStore(trade);
+	const actions = getDockActions();
 	const ui = getUiActions();
-	const quick = (equipped ?? []).filter((e) => QUICK_ROWS.includes(e.slot));
+	const selected = members.filter((m) => m.selected);
+	// ActionsWindow.py:413–444 switches between individual and group commands.
+	// The web quick-slot projection is still limited to the protagonist.
+	const showQuick = selected.length === 1 && selected[0].protagonist;
+	const quick = showQuick ? (equipped ?? []).filter((e) => QUICK_ROWS.includes(e.slot)) : [];
 	// Quick consumables (potions/scrolls): one click uses the item in place.
-	const consumables = (invStacks ?? []).filter((s) => /^(POTN|SCRL)/i.test(s.resref)).slice(0, 3);
-	if (!quick.length && !consumables.length) return null;
+	const consumables = showQuick
+		? (invStacks ?? []).filter((s) => /^(POTN|SCRL)/i.test(s.resref)).slice(0, 3)
+		: [];
+	if (!members.length) return null;
 	return (
-		<div id="action-dock" role="toolbar" aria-label="Quick equipment and items">
+		<div id="action-dock" role="toolbar" aria-label="Party commands and quick slots">
+			{members.length > 1 ? (
+				<button
+					type="button"
+					class="grb-dock-command"
+					disabled={selected.length === members.length}
+					onClick={() => actions?.selectAll()}
+				>
+					Select all
+				</button>
+			) : null}
+			<button
+				type="button"
+				class="grb-dock-command"
+				disabled={!selected.length}
+				onClick={() => actions?.stop()}
+			>
+				Stop
+			</button>
 			{quick.map((e) => (
 				<button
 					key={e.slot}
