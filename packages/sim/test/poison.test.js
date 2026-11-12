@@ -48,7 +48,7 @@ const pf = (o) => ({
 	parameter1: 0,
 	parameter2: 0,
 	timingMode: FX_DURATION.ABSOLUTE,
-	resistance: 1, // NOT_RESISTABLE
+	resistance: 0, // FX_NO_RESIST_NO_DISPEL
 	duration: 9999,
 	probabilityRangeMin: 0,
 	probabilityRangeMax: 100,

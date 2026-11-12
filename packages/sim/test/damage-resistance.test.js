@@ -42,7 +42,7 @@ const fx = (o) => ({
 	parameter1: 0,
 	parameter2: 0,
 	timingMode: FX_DURATION.INSTANT_PERMANENT,
-	resistance: 1, // NOT_RESISTABLE — no save rolls
+	resistance: 0, // FX_NO_RESIST_NO_DISPEL — no MR/save rolls
 	duration: 0,
 	probabilityRangeMin: 0,
 	probabilityRangeMax: 100,

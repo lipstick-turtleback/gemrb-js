@@ -114,11 +114,16 @@ export const FX_TARGET = {
  */
 export { FX_DURATION };
 
-/** Resistance modes — Effect.h:45–47 (only CAN_RESIST_CAN_DISPEL rolls MR). */
+/** Resistance modes — GemRB Effect.h:49–54 / IESDP eff_v1 "Dispel/Resistance"
+ * (0=none, 1=can resist+dispel, 2=no resist no dispel, 3=no resist can dispel,
+ * 4=EE bypass bounce). Only CAN_RESIST_CAN_DISPEL (1) rolls MR. Corrected from
+ * an earlier inverted table (decisions.md round 227). */
 export const FX_RESISTANCE = {
-	NOT_RESISTABLE: 1,
-	CAN_RESIST: 2,
-	CAN_RESIST_CAN_DISPEL: 3,
+	NOT_RESISTABLE: 0, // FX_NO_RESIST_NO_DISPEL
+	CAN_RESIST_CAN_DISPEL: 1, // FX_CAN_RESIST_CAN_DISPEL — rolls MR
+	CAN_RESIST: 2, // FX_CAN_RESIST_NO_DISPEL (GemRB: same as 0)
+	NO_RESIST_CAN_DISPEL: 3, // FX_NO_RESIST_CAN_DISPEL
+	NO_RESIST_BYPASS_BOUNCE: 4, // EE bit, bypasses deflection/reflection/trap
 };
 
 /** Opcode 12 = Damage (IESDP table; GemRB registers it as "Damage"). */

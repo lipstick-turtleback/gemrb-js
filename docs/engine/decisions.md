@@ -4877,3 +4877,17 @@ animation timing), and the cast-fx add/draw clocks now read platform.time.now()
 instead of performance.now(). The engine's visual-effect timing goes through the
 strict seam. e2e 90/90. Remaining direct reads: area-load diagnostic timing and the
 sprite animation clock.
+
+## 2026-11-12 — round 227: CORRECTNESS FIX — FX_RESISTANCE table was inverted
+
+While porting the decrementing immunities, found the grb-js FX_RESISTANCE constants
+were inverted vs the oracle: it had NOT_RESISTABLE=1 / CAN_RESIST_CAN_DISPEL=3, but
+GemRB Effect.h:49–54 and IESDP eff_v1 "Dispel/Resistance" both say 0=no resist/no
+dispel, 1=CAN resist+dispel (rolls MR), 2=no resist/no dispel, 3=no resist CAN dispel,
+4=EE bypass bounce. So the MR gate (and the round-216 MR port) was checking value 3
+("ignores resistance") instead of 1 — real BG2 damage effects (resistance=1) never
+rolled MR. Fixed the table to the GemRB/IESDP values (GemRB wins, rule 1); added
+NO_RESIST_CAN_DISPEL + NO_RESIST_BYPASS_BOUNCE. Updated the test fx-builder defaults
+that meant "not resistable" from 1 to 0. All 990 unit+data tests pass (MR=0 targets
+short-circuit, so behavior is unchanged on the demo; real resistible effects now
+correctly roll MR). This is exactly the class of "random gap" the full port targets.

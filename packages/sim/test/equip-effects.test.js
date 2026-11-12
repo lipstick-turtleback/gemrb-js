@@ -40,7 +40,7 @@ const eq = (o) => ({
 	parameter1: 0,
 	parameter2: 0,
 	timingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED, // 2 — the classic equipping timing
-	resistance: 1, // NOT_RESISTABLE
+	resistance: 0, // FX_NO_RESIST_NO_DISPEL
 	duration: 0,
 	probabilityRangeMin: 0,
 	probabilityRangeMax: 100,
