@@ -4151,3 +4151,10 @@ The area-map canvas now issues a walk order on click: canvas coords are mapped
 through the map's fit/zoom transform to world coords and handed to the same
 orderWalk path as world clicks (__grbMap.walkTo). e2e clicks the map and asserts
 the party's destination matches the clicked world point.
+
+## 2026-11-12 — round 150: See/Detect invisibility filter
+
+seeCore now applies the invisible filter for See (isInvisibleTo ≡
+Actor.cpp:11482–11512, SEEINVISIBLE escapes) while Detect (GA_DETECT) skips it,
+replacing the prior "sim does not model invisibility" stub. Unit tests cover
+invisible-hidden / detect-sees / see-invisible-observer / visible cases.

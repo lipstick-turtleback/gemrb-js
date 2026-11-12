@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 150 wires the invisibility filter into See (Detect sees through),
+replacing the stub.
+[BCS spec](./specs/bcs-interpreter.md).
+
 Round 149 adds area-map click-to-move (map coords → orderWalk).
 [UI overhaul](../web/ui-overhaul.md).
 

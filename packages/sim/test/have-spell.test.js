@@ -38,6 +38,29 @@ test("HaveSpell resolves an object operand and reads memorized spells", () => {
 	assert.equal(run(other, 3938, empty), 0);
 });
 
+test("See hides an invisible target; Detect sees through it", () => {
+	const map = { isVisibleLOS: () => true };
+	const mk = (invisible, seeInvis) => ({
+		type: 0,
+		map,
+		pos: { x: 100, y: 100 },
+		stats: {
+			getStat: (s) => (s === 81 ? seeInvis : 28), // SEEINVISIBLE=81, VISUALRANGE=28
+			stateGet: (m) => (invisible ? m : 0),
+		},
+	});
+	const see = (object, owner) =>
+		registry.triggersByName.get("see")({ trigger: { object, int0: 0 }, owner, world });
+	const detect = (object, owner) =>
+		registry.triggersByName.get("detect")({ trigger: { object, int0: 0 }, owner, world });
+	const watcher = mk(false, 0);
+	const hidden = mk(true, 0);
+	assert.equal(see(hidden, watcher), 0); // invisible → not seen
+	assert.equal(detect(hidden, watcher), 1); // detect sees through
+	assert.equal(see(hidden, mk(false, 1)), 1); // SEEINVISIBLE observer sees
+	assert.equal(see(mk(false, 0), watcher), 1); // visible target seen
+});
+
 test("HasItemEquipped is true only for a worn slot, not the backpack", () => {
 	const eq = (object, str0) =>
 		registry.triggersByName.get("hasitemequipped")({

@@ -13,7 +13,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH, spellNumberToResRef } from "@grb/core";
-import { getWeaponRange, withinPersonalRangeFeet, withinRangeFeet } from "./combat.js";
+import {
+	getWeaponRange,
+	isInvisibleTo,
+	withinPersonalRangeFeet,
+	withinRangeFeet,
+} from "./combat.js";
 import {
 	IF_REALLYDIED,
 	TRIGGER_CLICKED,
@@ -108,13 +113,12 @@ export function registerCoreTriggers(registry) {
 		if (!target) return 0;
 		if (!trigger.int0 && target.dead) return 0; // GA_NO_DEAD
 		if (!target.map || target.map !== owner.map) return 0;
-		// detect is folded into `void detect` — GA_DETECT only skips the
-		// hidden/invisible filter, which the sim does not model, so the
-		// numeric result is identical to See for both triggers.
-		void detect;
 		const feet = owner.stats?.getStat?.(STAT.VISUALRANGE) ?? 28;
 		if (!withinRangeFeet(owner, target, feet)) return 0;
 		if (owner.type === TYPE.ACTOR && !target.map.isVisibleLOS(owner.pos, target.pos)) return 0;
+		// GA_DETECT (Detect) skips the invisible filter; See does not.
+		// isInvisibleTo ≡ Actor.cpp:11482–11512 (SEEINVISIBLE escapes).
+		if (!detect && isInvisibleTo(target, owner)) return 0;
 		return 1;
 	};
 	registerTrigger(registry, "See", (ctx) => seeCore({ ...ctx, detect: false }));
