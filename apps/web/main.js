@@ -386,6 +386,7 @@ const DEV_PREF_IDS = [
 	"grid",
 	"hl-fog",
 	"hl-tint",
+	"cam-follow",
 	"hl-portals",
 	"hl-actors",
 	"hl-enemies",
@@ -1212,6 +1213,11 @@ function draw() {
 	) {
 		view.width = Math.round(rect.width * dpr);
 		view.height = Math.round(rect.height * dpr);
+	}
+	// follow-party: keep the leader centered as the world moves
+	if (el("cam-follow")?.checked && sim?.pc?.pos) {
+		camera.tx = rect.width / 2 - sim.pc.pos.x * camera.scale;
+		camera.ty = rect.height / 2 - sim.pc.pos.y * camera.scale;
 	}
 	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 	ctx.fillStyle = "#0d0b09";

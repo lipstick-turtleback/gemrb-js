@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 151 adds a follow-party camera toggle (keeps the leader centered).
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 150 wires the invisibility filter into See (Detect sees through),
 replacing the stub.
 [BCS spec](./specs/bcs-interpreter.md).

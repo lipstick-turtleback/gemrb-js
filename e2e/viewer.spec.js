@@ -1853,6 +1853,32 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBeLessThan(40);
 	});
 
+	// Follow-party keeps the camera centered on the leader as they move.
+	test("follow-party keeps the leader centered", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.check("#walk");
+		await page.locator("#cam-follow").check();
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.movable.stop();
+			pc.pos = { x: pc.x + 300, y: pc.y + 150 };
+			pc.movable.stamp();
+		});
+		await expect
+			.poll(() =>
+				page.evaluate(() => {
+					const { pc } = window.__grbSim;
+					const c = window.__grbCamera;
+					const r = document.getElementById("view").getBoundingClientRect();
+					return Math.abs(pc.x * c.scale + c.tx - r.width / 2) < 2;
+				}),
+			)
+			.toBe(true);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

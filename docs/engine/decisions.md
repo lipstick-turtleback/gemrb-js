@@ -4158,3 +4158,9 @@ seeCore now applies the invisible filter for See (isInvisibleTo ≡
 Actor.cpp:11482–11512, SEEINVISIBLE escapes) while Detect (GA_DETECT) skips it,
 replacing the prior "sim does not model invisibility" stub. Unit tests cover
 invisible-hidden / detect-sees / see-invisible-observer / visible cases.
+
+## 2026-11-12 — round 151: follow-party camera toggle
+
+A "follow party" dev Overlays toggle (persisted) keeps the camera centered on
+the party leader each draw, so the view tracks movement without manual panning.
+e2e moves the leader and asserts the camera stays centered.
