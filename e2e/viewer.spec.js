@@ -56,7 +56,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#hint")).toBeVisible();
 	});
 
-	test("boots over HTTP and paints AR0601 tile pixels", async ({ page }) => {
+	test("boots over HTTP and paints AR0601 tile pixels @smoke", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		// The loadArea success line: "AR0601: 2560×1920px — …ms".
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
@@ -83,13 +83,20 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(areas.map((a) => a.toLowerCase())).toContain(AR0601.toLowerCase());
 	});
 
-	test("resumes the authored autosave and round-trips an exported campaign", async ({ page }) => {
+	test("resumes the authored autosave and round-trips an exported campaign @smoke", async ({
+		page,
+	}) => {
+		test.setTimeout(180_000); // boot + dialog chain under parallel smoke load
 		await page.goto("/?game=/game&grbTickSpeed=10");
 		const dialog = page.locator("#dlg");
-		await expect(dialog).toBeVisible({ timeout: 45_000 });
+		// 45s was too tight with 5 parallel chromium boots decoding KEY'd
+		// areas; the chain needs ~10-25s idle, 75s covers loaded CI.
+		await expect(dialog).toBeVisible({ timeout: 75_000 });
 		for (const state of [0, 1, 2, 6, 9, 10, 18, 26, 14, 25, 13]) {
 			await expect
-				.poll(() => page.evaluate(() => window.__grbSim?.game.activeDialog?.stateIndex))
+				.poll(() => page.evaluate(() => window.__grbSim?.game.activeDialog?.stateIndex), {
+					timeout: 30_000,
+				})
 				.toBe(state);
 			await dialog.locator("#dlg-opts button:not(.grb-dlg-leave)").first().click();
 		}
@@ -107,7 +114,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 		// A new page load clears the running world but keeps the stored slot.
 		await page.goto("/?game=/game&area=AR0601");
-		await expect.poll(() => page.evaluate(() => window.__grbSim?.map.id)).toBe("AR0601");
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim?.map.id), { timeout: 30_000 })
+			.toBe("AR0601");
 		await expect(page.locator("#areas")).toHaveValue("AR0601");
 		await openSession();
 		await resume.click();
@@ -145,7 +154,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(download.suggestedFilename()).toBe("BG2-AR0602-save.zip");
 		const path = await download.path();
 		await page.goto("/?game=/game&area=AR0601");
-		await expect.poll(() => page.evaluate(() => window.__grbSim?.map.id)).toBe("AR0601");
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim?.map.id), { timeout: 30_000 })
+			.toBe("AR0601");
 		const chooserEvent = page.waitForEvent("filechooser");
 		await openSession();
 		await page.getByRole("button", { name: "Import save" }).click();
@@ -620,7 +631,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(errors).toEqual([]);
 	});
 
-	test("walk sim ticks and the moving player repaints the canvas", async ({ page }) => {
+	test("walk sim ticks and the moving player repaints the canvas @smoke", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
@@ -953,7 +964,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// against the demo's DLG + dialog.tlk. The hovered actor gets a forced
 	// dialogResRef (BRUS2 ships an always-selectable state, so FindFirstState
 	// cannot fail against the disc's TRIGGER.ids).
-	test("the T menu opens a real .dlg conversation and Escape closes it", async ({ page }) => {
+	test("the T menu opens a real .dlg conversation and Escape closes it @smoke", async ({
+		page,
+	}) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
@@ -1103,7 +1116,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	// performAction (out of reach walks first). The whole brawl runs through
 	// the engine: the PC swings (FIST 1d2), the mephit's own script re-locks
 	// on (See/AttackReevaluate) and hits back.
-	test("left-clicking a hostile starts a real brawl", async ({ page }) => {
+	test("left-clicking a hostile starts a real brawl @smoke", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
@@ -1287,17 +1300,20 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 	// Combat reads: miss / critical overhead floats.
 	test("combat shows miss and critical overhead floats", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
+		// grbTickSpeed=10: the floaters live DMG_LIFE_MS=1200 ms of SIM clock
+		// (12 ticks, main.js pushPopups); at normal pacing a loaded box runs
+		// <2 ticks/s wall and the element dies before the first poll.
+		await page.goto(`/?game=/game&area=${AR0601}&grbTickSpeed=10`);
 		await expect
 			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
 			.toBe(true);
 		await page.evaluate(() => window.__grbMap.combatEvent("miss", false));
 		await expect(page.locator(".grb-miss", { hasText: "miss" }).first()).toBeVisible({
-			timeout: 5_000,
+			timeout: 10_000,
 		});
 		await page.evaluate(() => window.__grbMap.combatEvent("hit", true));
 		await expect(page.locator(".grb-crit", { hasText: "critical!" }).first()).toBeVisible({
-			timeout: 5_000,
+			timeout: 10_000,
 		});
 	});
 

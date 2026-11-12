@@ -9,7 +9,9 @@ import { expect, test } from "@playwright/test";
 // Requires GRB_DEV_GAME (dev server).
 
 test.describe("script harness", () => {
-	test("decodes every BCS referenced by AR0601 with id-resolution stats", async ({ page }) => {
+	test("decodes every BCS referenced by AR0601 with id-resolution stats @smoke", async ({
+		page,
+	}) => {
 		test.setTimeout(180_000);
 		await page.goto("/scripts-harness.html?game=/game&area=AR0601");
 		await expect(page.locator("#status")).toContainText(/^ready /, { timeout: 150_000 });

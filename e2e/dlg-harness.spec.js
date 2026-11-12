@@ -6,7 +6,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("dialog harness", () => {
-	test("area-referenced dialogs decode and resolve TLK text (AR0700 → HAQUATG)", async ({
+	test("area-referenced dialogs decode and resolve TLK text (AR0700 → HAQUATG) @smoke", async ({
 		page,
 	}) => {
 		test.setTimeout(180_000);

@@ -4964,3 +4964,117 @@ Refactored the whole docs tree for accuracy and size; **no behavior change**.
   176→231; this header now describes the append-at-end convention; `_plan_` and
   ui-overhaul got historical/landed banners; full-port-plan stray non-English word
   removed.
+
+## 2026-11-12 — round 233: parity recheck pass 1 — tick/update spine (11 laws landed)
+
+First pass of [`parity-recheck-plan.md`](./parity-recheck-plan.md) §5: recursive
+branch diff of the update-order spine (GlobalTimer/Game/Map/Scriptable ↔
+time.js/world.js/game.js/map.js/scriptable.js/combat.js). Eleven real gaps found,
+all fixed same session, each pinned by a new `tick-spine.test.js` (11 tests):
+
+- **SortQueues Y-order** (Map.cpp:2465–2472): run+display queues iterate
+  descending screen-Y, not insertion order. Deviation noted: our sort is
+  stable, upstream `std::sort` is not (equal-Y ties unspecified → ours
+  deterministic).
+- **Display-queue cleanup** (Map.cpp:566–571): dead/display-only actors still
+  get `fxqueue.Cleanup()` ("clean up effects on dead actors too") — previously
+  only the run queue was cleaned.
+- **Current-area-only** (GlobalTimer.cpp:151/169–171): `map =
+  game->GetCurrentArea()` — fog/effects/projectiles tick the CURRENT map only;
+  other loaded maps hibernate. Was all-maps.
+- **Eviction MapIndex guard** (Game::DelMap): the current map can never be
+  evicted; evict oldest non-current. `CanFree()` protections + INISpawn noted
+  as gaps (gap-review).
+- **IF_JUSTDIED** (Actor.cpp:5660 + Scriptable.cpp:199/268 + Map.cpp:510):
+  die() now sets REALLYDIED|JUSTDIED; the dead getter grants exactly one last
+  script pass, then TickScripting spends the flag; the HELPLESS skip limb also
+  clears it (stoned dying actors finish dying). Targeting keeps reading
+  REALLYDIED outright (GA_NO_DEAD, Actor.cpp:6292–6295) — reevaluateTargets
+  corrected to match. Three old pins (combat ×2, tick-loop ×1) corrected to
+  the new law.
+- **TriggerCountdown arms on pending triggers** (Scriptable.cpp:264–266), not
+  on a fired block — a trigger stored without any script firing still opens
+  the 5-tick re-evaluation window.
+- **Charmed throttle** (Scriptable.cpp:252–254): STATE_CHARMED (0x2000) +
+  IdleTicks<5 vetoes needsUpdate.
+- **SUMMONDISABLE** (Scriptable.cpp:306–307): joins CASTERHOLD in the
+  evaluation pause (stat 150).
+- **ST_TRAVEL exempt from TRAP_DEACTIVATED** (Map.cpp:595–604): travel regions
+  update even when the deactivated bit is set; trigger regions do not.
+- **Mid-pass departure skip** (Map.cpp:489–491): the run loop re-checks
+  `actor.map !== this` after the area script ran.
+
+Verified-clean (no change needed): worldTick order + frozen-dialog gate
+(GlobalTimer.cpp:168), updateScripts order incl. CombatCounter 150/−1 and
+BanterBlockTime (Game.cpp:1599–1634), stagger/forced-conditions/IF_FORCEUPDATE,
+banter→area-comment→CheckBored order, cutscene suppression. Audio/GUI-only
+limbs (ShouldChangeSong/combatEnded, ChangeMap movies, SetTimedEvent
+death-delay, EveryoneDead DeathWindow) recorded as unported with cites.
+New gap rows: StateOverrideTime (action+consumers, Actions.cpp:7696),
+DelMap CanFree, hibernate/Ignore partition, AdvanceTime ≥1h limbs.
+
+Also this round (plan §6 seed findings): **manifest normalized** — 60→74
+entries, one per previously-uncovered sim module (14 added: time, world,
+script-runner/registry/variables/text, pathfinder, rng, dialog, journal,
+encounters, save, actor-save, debug-label), all 48 `packages/sim/src` modules
+now covered; `portedBy`→`target` (9), `done`/`ported-partial`→ the `$comment`
+vocabulary (`ported`/`in-progress`, 15), string `tests` wrapped (4); the stale
+GAM/SAV `not-started` entry corrected to `ported` with round-233 note. Specs:
+tick-loop.md gains §3.5 (the law table above, with cites); gameplay-gap-review
+gains the four ❌/🟡 rows. Totals: unit 1005 tests (946 disc-gated-off),
+1005/1005 with GRB_TEST_DATA=1.
+
+## 2026-11-12 — round 233 (infra): e2e gate = parallel full suite + @smoke pre-commit subset
+
+The full Playwright suite serialized ~96 tests across 5 files (viewer.spec.js's
+~90 tests ran in ONE worker → 7–9 min wall), too slow to run per commit.
+
+- **`fullyParallel: true`** in playwright.config.js: tests are independent (fresh
+  context + page.goto boot per test), so 10 cores → 5 workers spread the viewer
+  suite across files and within it.
+- **@smoke subset** (9 tests tagged in spec titles): boot+paint, walk repaint,
+  dialog open/close, brawl, autosave round-trip, HUD, anim harness, dlg harness,
+  scripts harness. `npm run test:e2e:smoke` = the rule-8 pre-commit gate (~40 s);
+  the full suite runs periodically + before pushes (AGENTS.md rule 8 reworded,
+  parity-recheck-plan §8 command updated).
+- **Robustness:** the autosave test's first `#dlg` wait 45s → 75s (+
+  test.setTimeout 180s): under 5-way parallel boot the KEY-decode-heavy dialog
+  chain flaked at 45s (observed once with leftover chromium from a cancelled
+  run saturating the CPU; single runs need ~10–25s). The reload `map.id` /
+  stateIndex `expect.poll`s got explicit 30s timeouts (5s default expired).
+  Global per-test timeout 90s → 150s: the box's baseline load (browser GUI,
+  IDE — load avg ~6/10 cores) + 5 workers stretched solo-20s tests past 90s
+  (one full run flaked 12 tests at once, every one green solo; 150s absorbs
+  the ~7x factor).
+
+## 2026-11-12 — round 233 (engine, continued): ExecuteScript bookkeeping precedes suppression
+
+Full-suite e2e feedback while landing the pass-1 laws exposed one ordering miss
+in the new `tickScripting` changes: upstream runs the per-pass bookkeeping —
+`TriggerCountdown = 5` arm on pending triggers, `IdleTicks = 0`, `InternalFlags
+&= ~IF_JUSTDIED`, `TriggerCountdown--` (Scriptable.cpp:264–272) — BEFORE
+ExecuteScript, whose suppressions (cutscene :282–286, IF_NOINT/non-interruptible
+override :288–297, CASTERHOLD/SUMMONDISABLE :306–307, dialog pause :340+) return
+early inside it. Our port had the cutscene/override gates ahead of the whole
+decision block and the bookkeeping behind the loop, so a caster-held or
+cutscene-frozen actor stuck its countdown at 5, pinned idleTicks high, and never
+burned IF_JUSTDIED (a death during a cutscene would hold the one-last-pass
+window open indefinitely). Restructured to the exact upstream order; two extra
+`tick-spine.test.js` pins (paused-but-bookkept arm/idle/JUSTDIED/pending;
+cutscene burns JUSTDIED without a script pass). Unit 1005 + disc 1005 green.
+
+E2E load hardening (parallel full suite, ~2.5 min wall): autosave test's first
+`#dlg` wait 45s→75s + test.setTimeout(180s); the reload `map.id` poll and the
+dialog stateIndex poll got explicit 30s timeouts; the miss/crit floaters test
+now boots with grbTickSpeed=10 (the floaters live 1200 ms of SIM clock — 12
+ticks — and died before Playwright's first poll when the loaded box ticked
+<2 ticks/s wall); global per-test timeout 90s→150s. Every flake passed solo;
+the pattern was CPU oversubscription (baseline load avg ~6/10 cores + 5
+workers), not engine logic.
+
+**Owner directive (same session): e2e is DEFERRED.** The suites pin the
+current host/mock layer, which will change repeatedly on the road to real
+GemRB parity — per-commit gate is unit + disc + biome + build only (AGENTS.md
+rule 8 rewritten); `test:e2e` / `test:e2e:smoke` (@smoke tags + fullyParallel
+kept in-tree) run on demand, and new engine laws are pinned with headless
+unit tests, not e2e assertions.

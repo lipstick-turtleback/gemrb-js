@@ -71,13 +71,21 @@
 		},
 		{
 			"source": "plugins/GAMImporter / SAVImporter",
-			"target": "packages/core/src/formats/gam.js, sav.js",
-			"status": "not-started"
+			"target": "packages/core/src/formats/gam.js, sav.js + packages/sim/src/save.js, actor-save.js",
+			"status": "ported",
+			"tests": [
+				"packages/core/test/gam.test.js",
+				"packages/core/test/sav.test.js",
+				"e2e/viewer.spec.js (save/load)"
+			],
+			"spec": "docs/engine/specs/savegame.md",
+			"notes": "Round 233: stale not-started status corrected — native GAM/SAV round-trip landed (M6); orchestration in sim/save.js + actor-save.js (own entries below).",
+			"round": 233
 		},
 		{
 			"source": "core/EffectQueue.{h,cpp} + core/Effect.cpp:181 (timing tables, ApplyEffect, PrepareDuration, Cleanup)",
 			"target": "packages/sim/src/effects.js",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": ["packages/sim/test/effects.test.js", "packages/sim/test/stat-mods.test.js"],
 			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies — stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602–1609); saves pending"
 		},
@@ -105,14 +113,14 @@
 		{
 			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
 			"target": "packages/core/src/avatars.js",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": ["packages/core/test/avatars.test.js", "apps/web/sprites.test.js"],
 			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
 		},
 		{
 			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
 			"target": "packages/core/src/formats/paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": ["packages/core/test/paperdoll.test.js", "apps/web/sprites.test.js"],
 			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
 		},
@@ -150,7 +158,7 @@
 		{
 			"source": "FXOpcodes.cpp:1410 (Damage), 1547–1589 (Haste), 2105–2125 (resistances), 2247–2270 (Slow), 2340–2368 (*Modifier), 2551–2579 (ToHitModifier) + CombatInfo.cpp:278–295 (ToHitStats::HandleFxBonus) + EffectQueue.cpp:1127–1260 (ApplyEffect first-apply gates) + Actor.cpp:4401–4586 (Actor::Damage: LastHitter gate :4412, HP write :4528, zero-exit :4586)",
 			"target": "packages/sim/src/spells.js (OPCODE_HANDLERS stat-mod subset)",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": [
 				"packages/sim/test/spell-casting.test.js",
 				"packages/sim/test/stat-mods.test.js",
@@ -203,7 +211,7 @@
 		{
 			"source": "core/GUI/GameControl.cpp:1435–1462 (hover hostility/talkability), :2282–2294 (left-click cursor mode), :1820–1841 (TryToPick order), :2313 (walk-first for pickables) + core/GameScript/Actions.cpp:4692 (steal refuses only > EVILCUTOFF) + includes/ie_stats.h:20–40 (EA table)",
 			"target": "packages/sim/src/interaction.js (hoverTarget, availableActions, defaultActionFor, INTERACT_RANGE_PX)",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": [
 				"packages/sim/test/containers.test.js (interaction suite)",
 				"e2e/viewer.spec.js (right-click action menu)"
@@ -213,7 +221,7 @@
 		{
 			"source": "core/Map.cpp:258–388/1742–1752/2588–2600 (entrance placement, attach and remove actor); core/GameScript/GSUtils.cpp:1382–1417 (MoveBetweenAreasCore); core/Game.cpp:393–431/685–699 (campaign start and current map)",
 			"target": "packages/sim/src/entrance.js, packages/sim/src/map.js moveActorTo, apps/web/main.js startSim and travelToArea",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": [
 				"packages/sim/test/entrance.test.js",
 				"packages/sim/test/travel.test.js",
@@ -234,7 +242,7 @@
 		{
 			"source": "plugins/ITMImporter/ITMImporter.cpp:137–188 (V1 header: inventoryIcon@0x3a, stackAmount@0x38, price@0x34, weight@0x4c, ExtHeaderOffset@0x64) + :267–330 (56-byte GetExtHeader) + core/Item.cpp:119–138 (GetWeaponHeaderNumber) + core/Inventory.cpp:130–135 (AddItem push_back, no merge)/:550 (usages[0]=count)/:2155–2167 (GUI merge, not ported) + core/BAMImporter/BAMResource.cpp (V1 embedded palette)",
 			"target": "packages/core/src/formats/itm.js + packages/core/src/formats/effect.js (48-byte classic effect record, shared with spl.js) + packages/sim/src/inventory.js (stack model) + apps/web/icons.js (ITM→BAM→PNG icon service) + apps/web/ui/inventory.jsx (paperdoll + chest windows)",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": [
 				"packages/core/test/itm.test.js",
 				"packages/core/test/itm-real-disc.test.js",
@@ -246,7 +254,7 @@
 		{
 			"source": "core/Interface.cpp:2676–2790 (slotmatrix from ITEMTYPE.2DA + SLOTTYPE.2DA col0/2/5; :2740–2743 rowname = slot index, :2761–2780 EFFECT band dispatch) + :2972 (CanEquipMask = slotmatrix[itemType] & slottype) + core/Interface.h:220–227 (SLOT_EFFECT_*) + core/Inventory.cpp:610–652 (AddSlotItem AUTOEQUIP walk: skip MAGIC-effect rows + inventory-band rows)/:2002–2015 (CanUseShieldSlot)/:2017–2062 (WhyCantEquip two-handed↔LEFT limb)/:2108 (col5 FLAGS bit0 = stealability only) + core/Item.h:30/45 (IE_ITEM_TWO_HANDED/IE_ITEM_NOT_OFFHAND ITM header bits) + unhardcoded/bg2/itemtype.2da (vendored, Interface.cpp:328–401 unhardcoded/<gameType> source rule) + core/GUI/Inventory.cpp:173–200 (AddEffect on equip)/:205–214 (RemoveEquippingEffects) + core/Item.cpp:59–62 (equipping effect stamps) + plugins/FXOpcodes/FXOpcodes.cpp:979–1035 (AC, opcode 0)/:3477–3535  + FXOpcodes.cpp:1022–1033 (per-type bits)/:876–890 (HandleBonus) + core/Scriptable/Actor.cpp:7219–7300 (GetDefense)/:4729–4779 (ConvertDamageType)(regen 98)",
 			"target": "packages/sim/src/equip.js (buildSlotMatrix, deriveSlotTypes, canEquipType, equipEntry, unequipSlot, autoEquip) + packages/sim/src/equip-effects.js (applyEquipEffects/removeEquipEffects) + packages/core/src/data/unhardcoded/bg2.js + packages/core/src/resources/game-sources.js (mount) + apps/web/ui/slots.js (labels) + apps/web/ui/{inventory,stats}.jsx (equip UI)",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": [
 				"packages/sim/test/equip.test.js",
 				"packages/sim/test/equip-effects.test.js",
@@ -264,7 +272,7 @@
 		{
 			"source": "core/GameScript.cpp DisplayString (seam pattern) + GUIWindow click swallow (deviated: dialog stays click-through; DF_FREEZE_SCRIPTS already freezes the world) + DialogHandler.cpp speaker panel",
 			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + apps/web/ui/store.js (gameLog categories) + apps/web/ui/overlays.jsx (Game Log chips/timestamps + anchored DialogWindow w/ name·race·type header) + apps/web/ui/windows.jsx (viewport clamp + resize re-clamp + centerSeq + sideLabel) + apps/web/creature-info.js (creatureIdentity via IDS)",
-			"status": "ported-partial",
+			"status": "in-progress",
 			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
 			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) — engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
 		},
@@ -310,46 +318,54 @@
 		{
 			"source": "core/Scriptable/Actor.cpp:7162–7216 (GetTHAbilityBonus — STR row gated by WEAPON_USESTRENGTH|WEAPON_USESTRENGTH_HIT, result negated for BG2 :7213; finesse DEX branch :7175–7189 requires HasFeat :10442–10450 reading IE_FEATS1..3), core/Inventory.cpp:1527/1529 (header flags → weapon flags), core/Item.h:55/58 (IE_ITEM_USESTRENGTH, IE_ITEM_USESTRENGTH_HIT), core/Interface.cpp:3955–3970 (GetStrengthBonus: Clamp(value,0,MaximumAbility); strmodex only at value==18; flat column-major), core/Interface.cpp:140–162 (ReadAbilityTable: signed flatten, row-0 fix hack duplicating row 0 into slot fix), core/Interface.cpp:99/104 (strmod/strmodex load), core/Interface.cpp:1581 (MaximumAbility default 25); plugins/ITMImporter/ITMImporter.cpp:301 (dagger/shortsword USEDEXTERITY XOR — feeds the dead finesse branch); plugins/CREImporter/CREImporter.cpp:1521–1524 (IE_FEATS1..3 written only for IWD2)",
 			"target": "packages/sim/src/ability-bonuses.js (new single home of the ability-table law: readAbilityTable, strengthBonus, strModTables, ensureStrMods — shared with the thieving open-doors column); packages/sim/src/combat.js (attackRoll: abilityToHitBonus gated on weapon.rechargeFlags & 0x09, subtracted from the THAC0 threshold); packages/sim/src/area-boot.js (loadWeapon exposes header rechargeFlags; ensureStrMods at boot); packages/sim/src/thieving.js (imports the shared table math; prepareThievingTables maximumAbility default fixed 18→25); packages/sim/src/index.js (exports)",
-			"status": "done",
-			"tests": "packages/sim/test/ability-bonuses.test.js (5: column-major signed flatten + pad, fix-hack row-0 duplication, value/ex clamps and score-18-only strmodex, ensureStrMods async/no-overwrite, maximumAbility 25 default); packages/sim/test/combat.test.js (+2: STR-flagged weapon adds the strmod row, 18/xx strmodex only at 18 — StatTable and plain-field paths); packages/sim/test/ability-bonuses-real-disc.test.js (2, disc-gated: strmod 26 rows 18→+1/19→+3/strmodex ex100→+2; bootArea seeds game.strMods (4×26) and weapon rechargeFlags AMWYVERN/GERETH=1, BRELM/STEALGRD=3)",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/ability-bonuses.test.js (5: column-major signed flatten + pad, fix-hack row-0 duplication, value/ex clamps and score-18-only strmodex, ensureStrMods async/no-overwrite, maximumAbility 25 default); packages/sim/test/combat.test.js (+2: STR-flagged weapon adds the strmod row, 18/xx strmodex only at 18 — StatTable and plain-field paths); packages/sim/test/ability-bonuses-real-disc.test.js (2, disc-gated: strmod 26 rows 18→+1/19→+3/strmodex ex100→+2; bootArea seeds game.strMods (4×26) and weapon rechargeFlags AMWYVERN/GERETH=1, BRELM/STEALGRD=3)"
+			],
 			"notes": "Disc dig: the finesse DEX row is provably dead on BG2 — HasFeat reads IE_FEATS1..3 which no BG2 CRE import ever fills, so the loader XOR branch never fires; no DEX code ported. strmodex column 1 (18/xx damage bonus) materialized but unread until the damage-side hook. Dexmod left for ranged/invisibility work. P11 fixed, round 95: ensureStrMods/ensureDexMods now RETURN an awaitable readiness promise (the in-flight load; resolved immediately when tables are present/injected or the loader is absent), bootArea awaits both at both boot paths, and the disc tests await it instead of sleeping 50 ms; ability-bonuses.test.js pins the audit's demanded deliberately delayed load (unset until await, both families materialize once after, one load per table, injected tables never overwritten). Ignoring the promise stays legal."
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:7675–7689 (WeaponDamageBonus — gate WEAPON_USESTRENGTH|WEAPON_USESTRENGTH_DMG, returns GetStrengthBonus column 1; IWD2 third branch 150%/50% :7679–7684), :9669 (damage += in PerformAttack roll), core/Inventory.cpp:1527/1528 (raw→weapon flag copy), core/Item.h:55/57 (IE_ITEM_USESTRENGTH, IE_ITEM_USESTRENGTH_DMG); core/Interface.cpp:3955–3970 (table math, shared with round 47)",
 			"target": "packages/sim/src/ability-bonuses.js (STR_DAMAGE=1, WEAPON_USESTRENGTH_DMG_FLAGS=0x01|0x04); packages/sim/src/combat.js (attackRoll damage: abilityRowBonus gated on the damage flags ADDS the column-1 row inside the min-1 floor; hit/damage share one helper, two masks)",
-			"status": "done",
-			"tests": "packages/sim/test/combat.test.js (+1: DAMAGE row for flag 0/1/4/8 — 0x08 hit-gate-only gains no damage row, 0x04 alone feeds damage; 18/50 = +2+1), packages/sim/test/ability-bonuses-real-disc.test.js (+4 disc pins: strmod DAMAGE 18→2/19→7, strmodex DAMAGE ex50→1/ex100→4)",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/combat.test.js (+1: DAMAGE row for flag 0/1/4/8 — 0x08 hit-gate-only gains no damage row, 0x04 alone feeds damage; 18/50 = +2+1), packages/sim/test/ability-bonuses-real-disc.test.js (+4 disc pins: strmod DAMAGE 18→2/19→7, strmodex DAMAGE ex50→1/ex100→4)"
+			],
 			"notes": "Gate kept as two separate masks (0x01|0x08 vs 0x01|0x04) so a refactor cannot merge them: the disc says which half-row the flag bought. Bonus ADDS (damage form) — the round-47 negation law is per-consumer. IWD2 two-handed/offhand multipliers unreachable on BG2, skipped like the finesse row."
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:7563–7574 (PerformAttack hit chain: success = critical; if (!critical) { Immobile() || STATE_SLEEP → true; roll==1 → false; else strict > }; :6662–6678 (Actor::Immobile — IE_CASTERHOLD || IE_HELD || STATE_ID & STATE_STILL || TimeStoppedFor); ie_stats.h:86 (STATE_SLEEP 0x1), :89/:93/:94 (STUNNED 0x8 / FROZEN 0x40 / PETRIFIED 0x80), :132 (STATE_STILL 0xc8), :280/:294 (IE_HELD 58 / IE_CASTERHOLD 70)",
 			"target": "packages/sim/src/combat.js (immobileTarget() + autoHit vetoing both miss limbs — auto-hit precedes natural-1; time-stop limb reads false: no sim clock stop); packages/sim/src/constants.js (STATE_SLEEP/STUNNED/FROZEN/PETRIFIED/STILL), stats.js (STAT.HELD 58 / STAT.CASTERHOLD 70), index.js (exports)",
-			"status": "done",
-			"tests": "packages/sim/test/combat.test.js (+1: nat-1 swings that are also threshold misses land on STATE_SLEEP/STATE_FROZEN/HELD/CASTERHOLD targets, awake targets still miss); packages/sim/test/area-boot-real-disc.test.js (AR0702 actors boot with HELD=CASTERHOLD=0 and no STATE_STILL|STATE_SLEEP bits)"
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/combat.test.js (+1: nat-1 swings that are also threshold misses land on STATE_SLEEP/STATE_FROZEN/HELD/CASTERHOLD targets, awake targets still miss); packages/sim/test/area-boot-real-disc.test.js (AR0702 actors boot with HELD=CASTERHOLD=0 and no STATE_STILL|STATE_SLEEP bits)"
+			]
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:7548–7558 (weapon damage roll: if (!third && AltDiceSides && target->GetStat(IE_MC_FLAGS) & MC_LARGE_CREATURE) swap to LuckyRoll(AltDiceThrown, AltDiceSides, DamageBonus − header->DamageBonus + AltDamageBonus, LR_DAMAGELUCK), damage floor 1; dice rolled before the hit chain); :10866–10919 (LuckyRoll: luck = IE_LUCK (+IE_DAMAGELUCK under LR_DAMAGELUCK), per-die clamp [1,size], dice<1||size<1 → max(add+luck,1) at :10886–10888); Actor.h:44–47 (LR_CRITICAL/LR_DAMAGELUCK); ie_stats.h:191 (MC_LARGE_CREATURE 0x2000, overlaps MC_PLOT_CRITICAL), :514 (IE_MC_FLAGS 215); plugins/CreImporter/CreImporter.cpp:829 (flags dword → BaseStats[IE_MC_FLAGS])",
 			"target": "packages/sim/src/combat.js (attackRoll damage assembly: alt = weapon.altDiceSides && (target.stats MC_FLAGS & MC_LARGE_CREATURE); dice/bonus swap with only the weapon's own damageBonus exchanged; roll() zero-dice passthrough mirrors LuckyRoll dice<1; per-die luck unmodelled — deviation), constants.js (MC_LARGE_CREATURE), stats.js (STAT.MC_FLAGS 215), area-boot.js (seedBase(STAT.MC_FLAGS, cre.flags) + loadWeapon carries altDiceSides/altDiceThrown/altDamageBonus), index.js (exports)",
-			"status": "done",
-			"tests": "packages/sim/test/combat.test.js (+1: flagged target gets 0d6 → max(altBonus,1) with zero dice consumed, 5d6 alt consumes five dice and drops the weapon's own +5, unflagged target keeps normal dice, AltDamageBonus ADDs); packages/sim/test/area-boot-real-disc.test.js (+1: SAHZOMB flags carry MC_LARGE_CREATURE, FIRKRA02 wields SW2H10, SW2H10 header 0d6+0 alt, MORSWORD 5d6 alt, AR0702 actors boot MC_FLAGS=0)"
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/combat.test.js (+1: flagged target gets 0d6 → max(altBonus,1) with zero dice consumed, 5d6 alt consumes five dice and drops the weapon's own +5, unflagged target keeps normal dice, AltDamageBonus ADDs); packages/sim/test/area-boot-real-disc.test.js (+1: SAHZOMB flags carry MC_LARGE_CREATURE, FIRKRA02 wields SW2H10, SW2H10 header 0d6+0 alt, MORSWORD 5d6 alt, AR0702 actors boot MC_FLAGS=0)"
+			]
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:2837–2855 (tail of Actor::RefreshEffects two-arg overload :2740: if (GetStat(IE_STATE_ID) & STATE_HASTED) { apr = GetStat(IE_NUMBEROFATTACKS); switch ((signed)GetStat(IE_IMPROVEDHASTE)) { case 1: apr += apr; case 0: apr += 2 - apr%2; case -1: if (apr%2) apr++; } Modified[IE_NUMBEROFATTACKS] = apr; } — direct write bypasses SetStat clamp, comment :2837 “possibly exceeding the limit of 5”, :2838 “after ALL other modifiers”)",
-			"portedBy": "packages/sim/src/combat.js applyHasteApr (called by map.js refreshActorEffects — the per-actor recompute bracket reset/refresh/endPass + haste — used by both the map tick and the test brackets); packages/sim/src/stats.js setModifiedRaw (unclamped Modified write, :2854 twin)",
-			"status": "done",
+			"target": "packages/sim/src/combat.js applyHasteApr (called by map.js refreshActorEffects — the per-actor recompute bracket reset/refresh/endPass + haste — used by both the map tick and the test brackets); packages/sim/src/stats.js setModifiedRaw (unclamped Modified write, :2854 twin)",
+			"status": "ported",
 			"discEvidence": "synthetic; BG2-demo disc carries no disc-cast haste in the harness — behavior pinned by stat-mods.test.js (all four rank branches: improved 6→12 past slot-8 max 10, normal 3→4, weak odd 3→4 / even 2 unchanged, default −2 untouched; expiry returns base)",
 			"notes": "Rank −1 (weak/speed-only flavor) case was missing from the round-16 spec summary and is now documented; upstream RefreshPCStats skill effects (:2838) and non-ticking actors are stated deviations. specs/stat-mods.md “Haste” step 7 rewritten; decisions.md 2026-11-09."
 		},
 		{
 			"source": "core/Effects/FXOpcodes.cpp:3478–3535 fx_set_regenerating_state (RPD switch :3501–3519: ROUNDS/TURNS fallthrough scale Parameter1 by round_sec/rounds_per_turn; SECONDS→POINTS/PERCENT→default p3||1; cadence (Parameter4||1)*ticksPerSec through Actor::GetAdjustedTime (Actor.cpp:11699–11709 haste ÷2 by Parameter1-quirk, slow ×2); strict guard Parameter5 >= gameTime :3492–3496 → first heal one tick past the clock, +1 drift per heal; PERCENT converts on first apply via HandlePercentageDamage :958–966 integer division; EE ROUNDS override :3520–3526 gated on HasFeature(ENHANCED_EFFECTS)) + core/Scriptable/Actor.cpp:3117–3125 CON regen limb (+1 HP on GameTime % (GetConHealAmount()==hpconbon col3 Interface.cpp:3996–4011/4006 × ticksPerSec :3158–3169) == 0, inside the InitStats pass of every RefreshEffects, not rest-only)",
-			"portedBy": "packages/sim/src/spells.js fxRegeneration (all five RPD modes + default; RPD_MODE matches the GemRB enum opcode_params.h:17–26 — SECONDS 3, not IESDP's 0; clock on fx._nextHeal, PERCENT points on fx._regenPoints instead of upstream's Parameter5/Parameter1 writeback — classic 48-byte records are never mutated; adjustedTimeStep mirrors the GetAdjustedTime Parameter1-match quirk as-is) + spells.js applyConRegen called from map.js refreshActorEffects before the haste APR tail; ability-bonuses.js ensureHpConMod/hpConModTables lazy loader (readAbilityTable seam, CON_HP_REGEN_COLUMN=3)",
-			"status": "done",
+			"target": "packages/sim/src/spells.js fxRegeneration (all five RPD modes + default; RPD_MODE matches the GemRB enum opcode_params.h:17–26 — SECONDS 3, not IESDP's 0; clock on fx._nextHeal, PERCENT points on fx._regenPoints instead of upstream's Parameter5/Parameter1 writeback — classic 48-byte records are never mutated; adjustedTimeStep mirrors the GetAdjustedTime Parameter1-match quirk as-is) + spells.js applyConRegen called from map.js refreshActorEffects before the haste APR tail; ability-bonuses.js ensureHpConMod/hpConModTables lazy loader (readAbilityTable seam, CON_HP_REGEN_COLUMN=3)",
+			"status": "ported",
 			"discEvidence": "real disc: VAMPREG.ITM op 98 p1=2 p2=3 (RPD_SECONDS) heals a real actor from disc bytes, re-timed to the strict-guard schedule (equip-real-disc.test.js); RPD_POINTS/PERCENT/ROUNDS/TURNS/default + haste/slow cadence + CON limb synthetic (equip-effects.test.js) — BG2 demo carries no other regen user and no hpconbon.2da (banter precedent), so the CON limb is disc-silent and synthetic-table proven",
 			"notes": "EE RPD_ROUNDS regen rewrite proven dead on BG2: bg2ee ships EnhancedEffects = 0 (data/unhardcoded/bg2ee.js:1252; only iwd2 ships 1) — upstream's 'different in iwd2 only?' comment verified. Deviations: Timers.checkHP==2 spawn guard and portrait icons unported; dead actor clamped instead of effect-stripped; rest fast-forward (Game.cpp:1457–1471) awaits a sim rest loop; the State:Poisoned damage twin (FXOpcodes.cpp:1954–1990, same RPD modes, CountEffects dedupe) waits for the poison suite."
 		},
 		{
 			"source": "core/Effects/FXOpcodes.cpp:1921–2024 fx_set_poisoned_state (dead-target NOT_APPLIED :1924–1926; dedupe :1930–1939 CountEffects p1/p2 0xffffffff-wildcards + non-empty-resource filter only, tombstones counted, vs opcode-only 1-based MATCH_LIVE_FX GetEffectOrder — order<count → APPLIED silently; STATE_SET(STATE_POISONED 0x4000 ie_stats.h:102) :1940; RPD switch :1953–2007 over opcode_params.h:17–26 PERCENT 1/POINTS 2/SECONDS 3/ROUNDS 4/TURNS 5/SNAKE 6/RPD_7 7/ENVENOM 8 — PERCENT HandlePercentageDamage :958–968 pool Parameter5 decrement-before-damage, spent pool FX_ABORT :1961 → our FX_RESULT.REMOVE ≡ EffectQueue.cpp:1256–1261 unconditional JUST_EXPIRED tombstone, first-apply tick skips the decrement (one-tick overshoot law); SEVEN p3-seconds interval; SNAKE STAT_SET(IE_HELD 58)+STATE_SET(STATE_HELPLESS 0x20) no damage; ENVENOM NewStat(IE_CONSTITUTION,p1)+FX_ABORT self-removal; cadence (Parameter4||1)*tps through adjustedTimeStep (haste ÷2 slow ×2); gate tmp*=timeStep, if(tmp && GameTime%tmp) APPLIED :2018–2021 — modulo, no anchor, tmp==0 ticks every pass; Damage(d, DAMAGE_POISON 0x20, caster) :2022–2023) + :1360–1368 fx_cure_poisoned_state (BASE_STATE_CURE+RemoveAllEffects(25) → FX_NOT_APPLIED) + :5286–5295 fx_poison_resistance_modifier (NewStat(IE_RESISTPOISON 74, p1, p2) STAT_MOD)",
-			"portedBy": "packages/sim/src/spells.js fxSetPoisonedState/fxCurePoisonedState/fxPoisonResistanceModifier + OPCODE_HANDLERS 25/11/173; packages/sim/src/effects.js FX_RESULT.REMOVE → JUST_EXPIRED in _applyStep; packages/sim/src/stats.js STATE.POISONED; damage rides round-45 damageActor dmginfo reduction (IE_RESISTPOISON via dmginfo.2da)",
+			"target": "packages/sim/src/spells.js fxSetPoisonedState/fxCurePoisonedState/fxPoisonResistanceModifier + OPCODE_HANDLERS 25/11/173; packages/sim/src/effects.js FX_RESULT.REMOVE → JUST_EXPIRED in _applyStep; packages/sim/src/stats.js STATE.POISONED; damage rides round-45 damageActor dmginfo reduction (IE_RESISTPOISON via dmginfo.2da)",
 			"status": "ported",
 			"discEvidence": "BG2 demo KEY indexes ZERO ITM/SPL/EFF (type histogram); all effect content is six loose override files; opcode 173 census = exactly 3 records: vampreg/vampreg1/vampreg2.ITM equipping blocks (index 8) all p1=100 p2=0 timing FX_DURATION_INSTANT_WHILE_EQUIPPED(2) duration 0 → poison-immunity rings, proven equip→RESISTPOISON 100→0 poison damage end-to-end from disc bytes (poison-real-disc.test.js); opcode 25/11 zero users in demo → tick law synthetic-record proven",
 			"notes": "Poison clock deliberately differs from regen's Parameter5>=gameTime anchor: upstream GameTime%interval==0 has no anchor (boundary apply ticks first pass) and tmp==0 skips the guard (every-pass burn) — ported verbatim, tests lock both. PERCENT stores TOTAL in fx._poisonPool + per-tick fx._poisonPts (upstream keeps total in Parameter5, an EE record extension the classic 48-byte record lacks; never mutate parsed records). FX_ABORT has no sim channel: new FX_RESULT.REMOVE maps to upstream's unconditional tombstone (ABORT/NOT_APPLIED deviations unchanged). Dedupe asymmetry (param count over tombstones, order over live-opcode-only) lets mixed-param poisons mutually silence — synthetic tests lock identical-record and A3/B5/C3 patterns. Deviations: poisoned portrait icon and EE STATE_VENOM branch (dead on BG2, EnhancedEffects=0) unported."
@@ -357,42 +373,42 @@
 		{
 			"source": "core/Scriptable/Actor.cpp:4438–4454 (Actor::Damage sleep-on-fists limb: unsigned guard BaseStats[IE_HITPOINTS 0] <= (ieDword)damage — negative damage passes; Modified[IE_MINHITPOINTS 83] <= 0; damagetype & DAMAGE_STUNNING 0x800 damages.h:26; HasEffectWithParamPair fx_sleep_ref op 39 → HasOpcodeWithParamPair EffectQueue.cpp:1796–1820 MATCH_OPCODE|MATCH_LIVE_FX (fx_live :1300–1305, JUST_EXPIRED NOT live) | exact MATCH_PARAM2, p1 0-wildcard — live match: Duration += below1hp×15 s; else CreateEffect(39, 0, 0, FX_DURATION_INSTANT_LIMITED) Duration = 2×GameTime.roundSec + below1hp×15 s + core->ApplyEffect; damage = Modified[IE_HITPOINTS]−1; convertDamageType header 5→0x800 dmginfo.js:158) + core/Effects/FXOpcodes.cpp:2203–2243 fx_set_unconscious_state (EE SS_BLOODRAGE :2205–2207 + IWD2 RULES_3ED race immunity :2210–2213 + SS_PRONE :2231–2233 dead on BG2; STATE_SLEEP 0x1|STATE_HELPLESS 0x20 ie_stats.h:86/92, INSTANT_PERMANENT→BASE :2225 else Modified :2227; BG2 NOAWAKE+EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE :2228–2230 no-op in sim; FX_PERMANENT :2243)",
 			"status": "ported",
-			"portedBy": "packages/sim/src/spells.js fxSetUnconsciousState + OPCODE_HANDLERS 39; damageActor sleep limb (dmg>>>0 unsigned quirk verbatim, sleepSecondsFor, MINHITPOINTS 83 guard, clamp hp=1, OPCODE_STATE_HELPLESS extend-vs-create); packages/sim/src/effects.js OPCODE_STATE_HELPLESS; docs/engine/specs/stat-mods.md \"Sleep-on-fists\" (deviations 17–19); packages/sim/test/sleep-on-fists.test.js (6 cases incl. heal quirk, extend, MINHP bypass, expiry via tombstone+sweep releasing immobileTarget)",
+			"target": "packages/sim/src/spells.js fxSetUnconsciousState + OPCODE_HANDLERS 39; damageActor sleep limb (dmg>>>0 unsigned quirk verbatim, sleepSecondsFor, MINHITPOINTS 83 guard, clamp hp=1, OPCODE_STATE_HELPLESS extend-vs-create); packages/sim/src/effects.js OPCODE_STATE_HELPLESS; docs/engine/specs/stat-mods.md \"Sleep-on-fists\" (deviations 17–19); packages/sim/test/sleep-on-fists.test.js (6 cases incl. heal quirk, extend, MINHP bypass, expiry via tombstone+sweep releasing immobileTarget)",
 			"discEvidence": "ZERO op-39 records and ZERO stun-damage (header damageType 5) weapon headers on the demo disc: blun17 (only loose weapon) damageType 2 bludgeoning; vampreg×3 headerless rings; SpWi609/625.SPL opcode census 220,141,174,177,215,50,146,142 / 174,43,215 — no 39; KEY indexes no ITM/SPL/EFF (round-53 census) → sleep-on-fists-real-disc.test.js asserts the negative census",
 			"notes": "Duration math stays seconds upstream (2 rounds + 15 s/pt), sim stores ticks — ×tps at both sites (deviation 19). Record pushed inline on the owner's queue instead of core->ApplyEffect's global next-tick queue (deviation 17); target.hp doubles as both BaseStats guard and Modified clamp. Sleep stance/icon/InterruptCasting limbs are presentation, unmodelled (deviation 18). Unsigned heal-guard quirk kept verbatim — pinned by a test."
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:10866–10919 (Actor::LuckyRoll: luck = (signed)IE_LUCK 32; += (signed)IE_DAMAGELUCK 145 under LR_DAMAGELUCK :10875–10877; −= opponent IE_LUCK when opponent passed :10880 (assert(this != opponent) :10868 omitted); negate under LR_NEGATIVE :10882–10884; dice<1||size<1 → add+luck>1 ? add+luck : 1 without an RNG draw :10886–10888; per die raw = RAND(1,size) inclusive :10892, misses++ if raw==1 / hits++ if raw==size counted before luck :10892–10897, roll = clamp(raw+luck, 1, size) per die :10898–10903; LR_CRITICAL early-outs :10909–10910 dice==misses → 1 / dice==hits → size×dice; overbearing hack critical && result+add >= size×dice → size×dice−1 :10912–10917) + flags Actor.h:44–47 (LR_CRITICAL 1 / LR_DAMAGELUCK 2 / LR_NEGATIVE 4), decl Actor.h:1035 (declaration default flags = LR_CRITICAL) + callers :7355 GetMiscRule(ATTACK_ROLL_DICE_SIDES), :7530 hit d20 LuckyRoll(1, ATTACK_ROLL_DICE_SIDES, 0, LR_CRITICAL), :7555/:7557 damage LuckyRoll(dice, sides, bonus, LR_DAMAGELUCK) no opponent, sneak attack :9638/:9743 pass opponent (unported), LR_NEGATIVE users spell resistance :7462 + FXOpcodes.cpp:4902/:6075/:7086 (unported consumers); bare calls take the decl default LR_CRITICAL (mirror image :4349, concealment :7514); explicit flags 0: Highlightable.cpp:149 bash 1d10+bonus, saving throws use raw d20 + GetStat(IE_LUCK) :3238/:3288 — not LuckyRoll + GetSafeStat PrevStats read Actor.cpp:451–459 + GameData.cpp:995–1000 miscrule.2da col VALUE + GemRB-bundled unhardcoded/shared/miscrule.2da:9 → 20",
 			"status": "ported",
-			"portedBy": "packages/sim/src/combat.js luckyRoll + LR_CRITICAL/LR_DAMAGELUCK/LR_NEGATIVE + ATTACK_ROLL_DICE_SIDES (=20 hardcoded with cite, ITEM_CASTERLEVEL precedent — miscrule.2da absent from the demo disc); attackRoll hit d20 + normal/MC_LARGE damage rolls ride it (old max(1,…) floor dropped — the short-circuit guarantees ≥1); stats.js STAT.DAMAGELUCK 145; thieving.js argument-luck stub deleted — bash lock :149 and pickpocket :4721–4723 repointed onto the full port (luckOf falls back to a model actor's .thieving.luck when no StatTable)",
+			"target": "packages/sim/src/combat.js luckyRoll + LR_CRITICAL/LR_DAMAGELUCK/LR_NEGATIVE + ATTACK_ROLL_DICE_SIDES (=20 hardcoded with cite, ITEM_CASTERLEVEL precedent — miscrule.2da absent from the demo disc); attackRoll hit d20 + normal/MC_LARGE damage rolls ride it (old max(1,…) floor dropped — the short-circuit guarantees ≥1); stats.js STAT.DAMAGELUCK 145; thieving.js argument-luck stub deleted — bash lock :149 and pickpocket :4721–4723 repointed onto the full port (luckOf falls back to a model actor's .thieving.luck when no StatTable)",
 			"discEvidence": "no CRE luck beyond the signed byte @0x6d (round-46 census); KEY indexes zero ITM/SPL/EFF and nothing seeds 145 — tests seed luck via StatTable.seedBase; nine 0d6 drow weapons land in the dice<1 branch, zero RNG consumed; every golden combat test is luckless, so the swap is RNG-stream-identical there",
 			"notes": "quirks verbatim: pre-luck misses/hits, per-die clamp, no-draw short-circuit, overbearing hack — luck can never fake a nat 20 and the hit chain tests the returned d20 (raw 15 + luck 10 = ordinary hit at 19, pinned by test). Deviations: GetSafeStat PrevStats → the sim reads Modified (converges per tick); assert(this != opponent) omitted; LR_NEGATIVE ported with no ported consumer yet; the thieving stub's luck-as-argument was itself a deviation — resolved by this port. Upstream still rolls damage before the hit check (specs/stat-mods.md deviation 15). Tests: lucky-roll.test.js (11 cases incl. attackRoll + damage wiring); thieving pickpocket/bash integration unchanged."
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:7219–7300 (Actor::GetDefense(headerDamageType, wflags, attacker): damage-type mod switch :7223–7243 (round 43); weapon-style AC block :7247–7263 dead — no IE_PROFICIENCY* writers on BG2; ReverseToHit-true branch :7265–7278: defense = AC.GetTotal(), WEAPON_BYPASS → AC.GetTotal() − AC.GetDeflectionBonus(); !attacker → return :7280; invisible attacker IsInvisibleTo(this,3) :7282–7294 → !third && (wflags & WEAPON_MELEE) && (ieDword)GetStat(IE_BACKSTABDAMAGEMULTIPLIER 56) > 1 → subtract AC.GetDexterityBonus() — unsigned gate, drained −2 wraps and passes; invisible target :7296–7299 → !third → defense += 4 (GemRB quirk: EASIER to hit in the signed-AC form); pstflags tail :7301+ PST-only) + Actor.cpp:11482–11512 (IsInvisibleTo(checker,flags): IE_SEEINVISIBLE 81 on checker → false :11500–11505; flags&1 STATE_INVISIBLE 0x10 :11507, flags&2 adds STATE_INVIS2 0x400000; ankle-stance two-piece-body limb :11496–11498 anim-only) + Actor.cpp:2365–2369/2806/2683 (GetDexterityAC = core->GetDexterityBonus(STAT_DEX_AC 2, IE_DEX); bucket write after effect stack, ResetStats clears) + core/Interface.cpp:96/3982–3994 (dexmod.2da boot load; GetDexterityBonus: column −9999 sentinel :3983, value clamp [0, MaximumAbility=25] :3993) + FXOpcodes.cpp:7261–7272 (op 263 BackstabModifier: NewStat(56, p1, p2), FX_APPLIED; timing rewrite :7266–7269) + Inventory.cpp:1502/1534 + Item.h:55–62 (wflags WEAPON_MELEE 1 always for melee; header RechargeFlags copied verbatim incl. IE_ITEM_BYPASS 0x10000) + CombatInfo.cpp:38–44/62–66/72/91/192 (SetAC p2=16 → SetDeflectionBonus(p1 − GetNatural()) replace semantics; armor/shield/natural buckets setter-less; RULES_3ED false on BG2)",
 			"status": "ported",
-			"portedBy": "packages/sim/src/combat.js getDefense(target, {damageType, wflags, attacker, game}) — the round-43 damage-type limb plus the bypass arm (acTotal − target.deflectionBonus), null-attacker early return, invisible-attacker DEX-AC strip (explicit >>> 0 unsigned read), invisible-target +4; isInvisibleTo (SEEINVISIBLE escape + STATE_INVISIBLE|STATE_INVIS2 mask, anim limb skipped); dexterityACBonus + refreshDexterityAc (per-pass fold of the dexmod AC column into the flat AC slot, called from map.js refreshActorEffects); packages/sim/src/ability-bonuses.js dexModTables + dexterityBonus + ensureDexMods (game.dexMods {maximumAbility, dexmod[3×26]}, column-major, both boot sites in area-boot.js); packages/sim/src/spells.js fxBackstabModifier (op 263 → stats.newStat(56)) + deflectionBonus record in the timed op-0 p2=16 branch; stats.js BACKSTABDAMAGEMULTIPLIER 56 / SEEINVISIBLE 81",
+			"target": "packages/sim/src/combat.js getDefense(target, {damageType, wflags, attacker, game}) — the round-43 damage-type limb plus the bypass arm (acTotal − target.deflectionBonus), null-attacker early return, invisible-attacker DEX-AC strip (explicit >>> 0 unsigned read), invisible-target +4; isInvisibleTo (SEEINVISIBLE escape + STATE_INVISIBLE|STATE_INVIS2 mask, anim limb skipped); dexterityACBonus + refreshDexterityAc (per-pass fold of the dexmod AC column into the flat AC slot, called from map.js refreshActorEffects); packages/sim/src/ability-bonuses.js dexModTables + dexterityBonus + ensureDexMods (game.dexMods {maximumAbility, dexmod[3×26]}, column-major, both boot sites in area-boot.js); packages/sim/src/spells.js fxBackstabModifier (op 263 → stats.newStat(56)) + deflectionBonus record in the timed op-0 p2=16 branch; stats.js BACKSTABDAMAGEMULTIPLIER 56 / SEEINVISIBLE 81",
 			"discEvidence": "dexmod.2da present on the demo disc: 26 rows \"0\"..\"25\" × 3 columns \"R\",\"M\",\"A\", AC column pinned disc-true (dex 0→+5, 5→+1, 6..14→0, 15→−1, 17→−3, 18..20→−4, 24/25→−6) by dexmod-real-disc.test.js; KEY indexes zero ITM/SPL/EFF (round-53 census) → no op-263 record, no WEAPON_BYPASS header, nothing seeds stat 56 — invis/bypass/backstab arms synthetic-record proven (defense.test.js 9 cases incl. the unsigned-wrap golden and the LEAT01-shape deflection record). Tests: defense.test.js (9) + dexmod-real-disc.test.js (1)",
 			"notes": "quirks verbatim: invisible target +4 makes it easier to hit; unsigned backstab gate (seedBase(56, −2) wraps to 4294967294 at the >>> 0 storage and still strips DEX AC). Deviations: weapon-style AC block + third/PST limbs documented dead, not ported; IsInvisibleTo ankle-stance limb skipped (no animation model); DEX→AC lives in the flat AC slot (round-42 law) refreshed once per pass — per-pass reset+refold ≡ the bucket overwrite; op-263 timing rewrite skipped (recompute law lands stacks after bonuses); stat-56 raw read via getStat(56) >>> 0 mirrors ieDword (specs/stat-mods.md \"GetDefense, decoded\")"
 		},
 		{
 			"source": "core/GameScript/Actions.cpp: Wait :1076–1091 (SetWait(int0Parameter × defaultTicksPerSec) :1079 — the duration is int0, not int1) + SmallWait :1109–1122 (same limb, raw ticks in int0) + MoveToPoint :1313 / MoveToPointNoInterrupt :1219 (AF_BLOCKING re-issue wrappers over WalkTo) → core/Scriptable/Movable.cpp:783 Movable::WalkTo, same-cell limb :838–843 (destination shares the actor's searchmap cell → ClearPath(true) clears path AND Destination, head-turn stance, return — InMove stays false, the action releases next tick) + Attack :5295 → AttackCore GSUtils.cpp:1512–1602 (re-resolve stored object; invisible-or-unreachable → queue TRIGGER_TARGETUNREACHABLE 0x26 + release; weaponRange = GetWeaponRange(equipped), +10 doors/containers GSUtils.cpp:1568–1571, limb :1584 — no ITM range read in the sim so walk while PersonalDistance > 0, else swing (deviation; the GetVisualRange cap is Spell::GetCastingDistance Spell.cpp:333/353, seed CREImporter.cpp:827 — corrected round 63)) + Dialogue :2045 / StartDialogueNoSet :2317 (BeginDialog BD_SOURCE|BD_TALKCOUNT|BD_CHECKDIST vs BD_TALKCOUNT|BD_SOURCE — the 40 px approach limb is the only difference; AF_BLOCKING GameScript.cpp:624/:1047) + SetInterrupt :6777 (int0 ? Interrupt() : NoInterrupt() — nonzero ENABLES) + core/GameScript/Triggers.cpp:1347/1361/1375 NumTimesTalkedTo/GT/LT (operand via GetScriptableFromObject, empty defaults to the sender; (ieDword) int0Parameter unsigned compare) + core/Scripting/ParseBCS.cpp:241 text-dump layout %d %d %d %d %d = int0, x, y, int1, int2 (how the int0/int1 bug hid)",
 			"status": "ported",
-			"portedBy": "packages/sim/src/script-actions.js — Wait/SmallWait (int0 durations), MoveToPoint/MoveToPointNoInterrupt (re-issue while movable.walkTo is active), Attack (resolve → isInvisibleTo limb queues TRIGGER_TARGETUNREACHABLE → personalDistancePx walk-or-swing via beginAttack), Dialogue/StartDialogueNoSet → banter.js beginConversation({checkDist, talkCount}) (40 px approach-hold; talkCount++ before the async openDialog), SetInterrupt (IF_NOINT gate, nonzero enables); packages/sim/src/movable.js walkTo same-cell stop limb (path AND Destination cleared, InMove false; external stop() does NOT release MoveToPoint — only the same-cell limb and pathless-on-arrival do); packages/sim/src/script-triggers.js NumTimesTalkedTo/GT/LT via talkCountOf (sender default, int0 >>> 0 unsigned wrap); packages/sim/src/banter.js beginConversation entry hook; packages/sim/src/log.js new central sim logger (dbg/dbgEnabled/info/combat/warn; DEBUG routine mutations, COMBAT hits/damage/death, MESSAGE rare important events, WARNING refusals) wired into script-actions, script-registry, script-runner, movable, game, world, map, pathfinder, projectiles, chargen, inventory, equip, equip-effects, display, entrance, spells, thieving + packages/core/src/logging.js logger.once; hot-path label building gated behind dbgEnabled()",
+			"target": "packages/sim/src/script-actions.js — Wait/SmallWait (int0 durations), MoveToPoint/MoveToPointNoInterrupt (re-issue while movable.walkTo is active), Attack (resolve → isInvisibleTo limb queues TRIGGER_TARGETUNREACHABLE → personalDistancePx walk-or-swing via beginAttack), Dialogue/StartDialogueNoSet → banter.js beginConversation({checkDist, talkCount}) (40 px approach-hold; talkCount++ before the async openDialog), SetInterrupt (IF_NOINT gate, nonzero enables); packages/sim/src/movable.js walkTo same-cell stop limb (path AND Destination cleared, InMove false; external stop() does NOT release MoveToPoint — only the same-cell limb and pathless-on-arrival do); packages/sim/src/script-triggers.js NumTimesTalkedTo/GT/LT via talkCountOf (sender default, int0 >>> 0 unsigned wrap); packages/sim/src/banter.js beginConversation entry hook; packages/sim/src/log.js new central sim logger (dbg/dbgEnabled/info/combat/warn; DEBUG routine mutations, COMBAT hits/damage/death, MESSAGE rare important events, WARNING refusals) wired into script-actions, script-registry, script-runner, movable, game, world, map, pathfinder, projectiles, chargen, inventory, equip, equip-effects, display, entrance, spells, thieving + packages/core/src/logging.js logger.once; hot-path label building gated behind dbgEnabled()",
 			"discEvidence": "actions-round57.test.js asserts every round-57 id resolves in the demo disc ACTION.ids: 0x3 Attack, 0x8 Dialogue, 0x17 MoveToPoint, 0x1F Spell, 0x30 JumpToPoint, 0x3F Wait, 0x53 SmallWait, 0x54 Face, 0x56 SetInterrupt, 0x7F CutSceneID, 0x83 Kill, 0xA0 ApplySpell, 0xA6 SetNumTimesTalkedTo, 0xBF SpellNoDec, 0xC6 StartDialogueNoSet, 0xCF MoveToPointNoInterrupt, 0xE5 FaceObject (39 actions bound overall); TRIGGERS.ids carries NumTimesTalkedTo 0x39 / GT 0x3a / LT 0x3b (chitin 0x4000-offset values); registry census: 24 registered triggers, See 0x1c / Delay 0x27 / Near absent",
 			"notes": "Two boundary laws corrected the model: Wait durations live in int0 (script-runner.test.js + script-registry.test.js were pinned to int1 — both corrected), and the same-cell stop limb (without it same-cell MoveToPoint livelocked — findPath same-cell returns the single-node [destPoint]). Deviations: the SetInterrupt gate only drops trigger dispatch — a cast in flight finishes (no Actor::Interrupt cast-abort); the head-turn stance is presentation, unmodelled; Dialogue busy-target resolution skips GemRB's full GetActorForTalk search (opens on the owner's talk target); Attack omits door/container operand rejection and the CanSee LOS-bitmap leg (the ITM weapon-range read + MoveNearerTo walk landed rounds 65–66, the IsVisibleLOS searchmap-ray leg round 67, and FindPath's own PF_SIGHT goal filter (PathFinder.cpp:458–465, PathFinder.h:151/268, Movable.cpp:662) round 68; see specs/bcs-interpreter.md §12 and specs/movement-pathfinding.md §4/§7); See keeps its default-owner GetTriggerObject resolution law with no distance/LOS limb and Near is unported (the contact-distance law is Attack's walk-or-swing limb, personalDistancePx in spells.js); NumTimesTalkedTo counts dialog openings (increment before open ≡ upstream's StartDialogue increment). FindPathAsync limbs (patched checkout) not ported — sim stays sync-pathfinder. Laws: docs/engine/specs/bcs-interpreter.md §8."
 		},
 		{
 			"source": "core/GameScript/Actions.cpp: SetGlobalTimer :138–145 (StoreGlobalVariable(str0, int0×defaultTicksPerSec + GameTime) — a global timer is a global variable holding an absolute expiry tick) + StartTimer :127–130 → core/Scriptable/Scriptable.cpp:1677–1687 (per-scriptable timer ID→GameTime+int1×tps, re-arm overwrites) + StartCombatCounter :1914–1919 (ignores parameter; PlayAreaSong(AreaSong::Battle,true,true) — battle song) → core/GameScript/Triggers.cpp: GlobalTimerExpired :818–826 + GlobalTimerNotExpired :828–839 (both strict vs GameTime; zero/missing never valid — BG2 never sets ZERO_TIMER_IS_VALID) + TimerExpired :4064–4070 → Scriptable.cpp:1663–1675 (expiry <= GameTime and the entry is ERASED on first true — one-shot consume) + StateCheck :2566–2578 (IE_STATE_ID & int0 on the operand) + NotStateCheck :2596–2608 (stat & ~int0 — NOT negation; zero-state actor fails both arms) + HPPercent :2062 / HPPercentGT :2075 / HPPercentLT :2090 → core/GameScript/GSUtils.cpp:121–136 GetHPPercent (non-actor→0; maxHP<1→0; hp<1→0; integer hp×100/max) + AreaCheck :2816–2823 (area script-resref str0, case-insensitive; BG2 ARE headers carry no script-ref → area name) + CombatCounter :3292 / CombatCounterLT :3306 / CombatCounterGT :3299 (unsigned (ieDword) int0 vs Game->CombatCounter) + Exists :343–350 (true while GetScriptableFromObject resolves; dead actors resolve until removal) → core/Scriptable/Scriptable.cpp GetScriptableFromObject (empty operand defaults to Sender, named-but-unresolvable is NULL → callers `if (!scr) return 0`)",
 			"status": "ported",
-			"portedBy": "packages/sim/src/script-actions.js — SetGlobalTimer (global-variable expiry tick, GLOBAL scope), StartTimer (owner.scriptTimers map), StartCombatCounter (logged no-op, audio unported); packages/sim/src/script-triggers.js — GlobalTimerExpired/GlobalTimerNotExpired (strict, zero/missing false on both, scope = str1), TimerExpired (<= + one-shot erase of scriptTimers entry), StateCheck/NotStateCheck (IE_STATE_ID 206 bitmask via stats.stateGet / getStat & ~mask), HPPercent/HPPercentGT/HPPercentLT (hpPercentOf with zero guards, unsigned int0 via >>>0, effectiveHp honors IF_REALLYDIED), AreaCheck (world.area?.name case-insensitive), CombatCounter/GT/LT (world.combatCounter, unsigned), Exists (resolveTarget truthiness). New resolveTarget helper encodes the GetScriptableFromObject law: empty operand → sender, named-but-unresolvable → null/false; HPEQ/GT/LT and talkCountOf switched to it (the old `?? owner` fallback wrongly answered 'sender').",
+			"target": "packages/sim/src/script-actions.js — SetGlobalTimer (global-variable expiry tick, GLOBAL scope), StartTimer (owner.scriptTimers map), StartCombatCounter (logged no-op, audio unported); packages/sim/src/script-triggers.js — GlobalTimerExpired/GlobalTimerNotExpired (strict, zero/missing false on both, scope = str1), TimerExpired (<= + one-shot erase of scriptTimers entry), StateCheck/NotStateCheck (IE_STATE_ID 206 bitmask via stats.stateGet / getStat & ~mask), HPPercent/HPPercentGT/HPPercentLT (hpPercentOf with zero guards, unsigned int0 via >>>0, effectiveHp honors IF_REALLYDIED), AreaCheck (world.area?.name case-insensitive), CombatCounter/GT/LT (world.combatCounter, unsigned), Exists (resolveTarget truthiness). New resolveTarget helper encodes the GetScriptableFromObject law: empty operand → sender, named-but-unresolvable → null/false; HPEQ/GT/LT and talkCountOf switched to it (the old `?? owner` fallback wrongly answered 'sender').",
 			"discEvidence": "Census probe (round 58): 2725 .bcs files, 0 parse failures; action gap 8538/30108 uses (28.4%), trigger gap 8262/27678 (29.9%). Batch opcodes' disc use: SetGlobalTimer 0x73 ×213, StartTimer 0x3d ×20, StartCombatCounter 0x113 ×2; GlobalTimerExpired 0x40 ×362, StateCheck 0x37 ×720, HPPercentLT 0x2d ×346/GT 0x2e ×3/EQ 0x2c ×1, AreaCheck 0x7e ×309, CombatCounter 0x83 ×223/LT 0x84 ×1, Exists 0x0d ×141, GlobalTimerNotExpired 0x41 ×49, TimerExpired 0x22 ×15, NotStateCheck 0x38 ×3. script-registry.test.js (GRB_TEST_DATA=1) asserts all twelve trigger ids + three action ids bind through the demo KEY TRIGGER.ids/ACTION.ids; script-timers-status.test.js (11 tests) pins the quirky limbs synthetically.",
 			"notes": "Deferred with reasons (specs/bcs-interpreter.md §9 census): HaveSpell (2393) needs the spellbook port; RealSetGlobalTimer/RealGlobalTimerExpired (50) need GemRB's RealTime wall-clock (the sim has only the paused game clock); Clicked/visuals need the host; PartyHasItem/Detect/Contains/Opened/OpenDoor/CloseDoor the container & door-scriptable model; LeaveAreaLUA the worldmap. Deviations: hpPercentOf reads boot-time actor.hpMax (GemRB reads modified IE_MAXHITPOINTS — no max-HP modifiers ported yet); CombatCounter is the sim's decaying game.combatCounter; SetLastTrigger is unmodeled (skipped everywhere); NotStateCheck on an actor without a stats table reads 0 → false."
 		},
 		{
 			"source": "core/Map/Map.cpp: UpdateScripts :424-480 (has_pcs gate, area script first, DF_FREEZE_SCRIPTS return), Map::SetPriority :2395-2430 + GenerateQueues :2427 (hibernate: offscreen actors run scripts on-screen or every 3 ticks), core/Scriptable/Scriptable.cpp: TickScripting stagger :187-190, Actor::Schedule Actor.cpp:8266-8273 + ForceScriptCheck :8390-8400; core/GameScript/Triggers.cpp: SeeCore/GSUtils.cpp:604-641 + WithinRange Core.cpp:201-204/Feet2Pixels :175-181, Range :1535-1581, Time/TimeGT/TimeLT :3262-3288, CheckStat family :2148-2176, XPGT/XPLT :2115/2129, LevelGT :2325-2335, Alignment Objects.cpp:1204-1220, InParty/InPartySlot Triggers.cpp:313-348, AttackedBy :3395-3401; core/GameScript/Objects.cpp: LeaderOf :408-421 (objects.LastFollowed, Scriptable.h:223, writers Actions.cpp:7156/7178/7215/7249 + Actor::SetLeader Actor.cpp:8156); Actions.cpp: NoAction :98-101, ClearActions :3641-3659, ClearAllActions, AddJournalEntry :1738",
 			"status": "ported",
-			"portedBy": "packages/sim/src/map.js updateScripts :212-258 (hasPCs gate ≡ InParty scan, predicate isPC||party.includes; deviation: no hibernate partition, runModeFor always 'run'); packages/sim/src/script-triggers.js (seeCore/Detect/See/Range + diffModes, scheduleMask + Time/TimeGT/TimeLT, CheckStat/CheckStatGT/LT operand-slot+signed+ENCUMBRANCE-refusal, XPGT/XPLT unsigned, LevelGT slot averaging, Alignment nibble bands, InParty/InPartySlot); packages/sim/src/game.js resolveObject case 2 = LastFollowed law (null when unset — no Follow/JoinParty actions ported ⇒ all LeaderOf-gated blocks evaluate false, matching upstream for plain town NPCs); packages/sim/src/area-boot.js (seedBase STAT.VISUALRANGE 28; entrances→map.entrances); packages/sim/src/entrance.js (ENTRANCE_X_OFFSET_PX 2×16); packages/sim/src/script-actions.js (NoAction/ClearActions/ClearAllActions/AddJournalEntry); packages/sim/src/banter.js beginConversation (dialog file from Sender post-swap; BD_TALKCOUNT on InitDialog target DialogHandler.cpp:233-241); apps/web/main.js (PC spawn = map.entrances[0]; game.activeDialog mirror re-renders #dlg)",
+			"target": "packages/sim/src/map.js updateScripts :212-258 (hasPCs gate ≡ InParty scan, predicate isPC||party.includes; deviation: no hibernate partition, runModeFor always 'run'); packages/sim/src/script-triggers.js (seeCore/Detect/See/Range + diffModes, scheduleMask + Time/TimeGT/TimeLT, CheckStat/CheckStatGT/LT operand-slot+signed+ENCUMBRANCE-refusal, XPGT/XPLT unsigned, LevelGT slot averaging, Alignment nibble bands, InParty/InPartySlot); packages/sim/src/game.js resolveObject case 2 = LastFollowed law (null when unset — no Follow/JoinParty actions ported ⇒ all LeaderOf-gated blocks evaluate false, matching upstream for plain town NPCs); packages/sim/src/area-boot.js (seedBase STAT.VISUALRANGE 28; entrances→map.entrances); packages/sim/src/entrance.js (ENTRANCE_X_OFFSET_PX 2×16); packages/sim/src/script-actions.js (NoAction/ClearActions/ClearAllActions/AddJournalEntry); packages/sim/src/banter.js beginConversation (dialog file from Sender post-swap; BD_TALKCOUNT on InitDialog target DialogHandler.cpp:233-241); apps/web/main.js (PC spawn = map.entrances[0]; game.activeDialog mirror re-renders #dlg)",
 			"discEvidence": "GRB_TEST_DATA: combat-reactions-real-disc.test.js (real AR0601 scripts — mephit retaliation runs with a synthetic PC in game.party through the hasPCs gate; LeaderOf-gated blocks provably do not fire: trigger 137→5 numeric fallback + null LeaderOf chain); script-registry.test.js (AttackedBy 0x2/HitBy 0x20/Heard 0x2F id binds; disc TRIGGER.ids decimal except those three); AR0602 greeting block census (See(LeaderOf(Myself)) && Range(LeaderOf(GroupOf(Myself)),10)) — fires only with fake guards, never with the ported law (regression basis of the pin suite). Synthetic pins: script-stats-identity.test.js (13: signed CheckStat vs unsigned XPGT incl. 0x80000000 wrap, ENCUMBRANCE refusal, LevelGT averaging, Alignment zero-nibble wildcard bands, InParty/InPartySlot, Schedule hour windows incl. TimeLT(1)-hour-24-only quirk, See null/dead/cross-map + 28-ft ellipse boundary + VISUALRANGE=1, Range six DiffModes + (int0+1)², queue-housekeeping actions)",
 			"notes": "deviations verbatim in specs/area-boot-sequence.md §8: 10 tps clock; See/Detect line-of-sight limb landed round 93 (audit P08): map->IsVisibleLOS blocks the view for ACTOR senders (GSUtils.cpp:596 via Map.cpp:2314–2317 SIDEWALL), non-actor senders return on range alone per BG2 (GSUtils.cpp:581–595, RULES_3ED false); LastSeen/LastMarked/LastTrigger bookkeeping still skipped (no objects bag); VISUALRANGE seeded 28 by CRE import (CREImporter.cpp:827); no hibernate/viewport actor partition (runModeFor always run — perf-only, behavior equals an always-awake world); fresh-boot spawn = ARE's first entrance vs Start.py/enterVia state; EE trigger ids absent from this disc's TRIGGER.ids ⇒ numeric-id fallback (137→5); dialog freeze surfaced via host activeDialog watcher, no camera pan. Clock quirk kept: TimeLT(h) mask bits 0..h−2 | bit 23 ⇒ TimeLT(1) true only in the hour-24 window (Triggers.cpp:3286)"
 		},
@@ -503,6 +519,147 @@
 			],
 			"discEvidence": "BG2 demo ACTION.ids (chitin table): TakePartyGold = 117 (0x75), TakeItemListPartyNum = 226 (0xE2); TakeItemList absent, TakeItemListParty = 220. BG2 strings.2da: GOTGOLD 17572 / LOSTGOLD 17573 / GOTITEM 17576 / LOSTITEM 17577 (demo ships no STRINGS.2DA → the HC ordinals pass through the resolver identity)",
 			"notes": "Deviations (rule 1): MIC::Full unreachable — the port has no slot capacity, so GSUtils.cpp:705–724 (InventoryFull + VerbalConstant + drop-at-feet via map→AddItemToLocation, GetCurrentArea unported) can never fire, precedent HC 110 in inventory.js; GetItemContainer bag-as-store fallback (GSUtils.cpp:411–432, incl. its count≤0→1 quirk) unported → NoItem; EA_FAMILIAR→FindPC(1) reroute skipped (no familiar model); the count==1 default grant is a bare makeStack, not a CreateItem ITM instantiation; the gold pool lives on party[0].inv.gold (Game::GoldTotal analogue) not a global; TakeItemList/TakeItemListParty (Actions.cpp:4792/:4808) landed round 98 on the same moveItemCore — TakeItemList resolves an O:Target (null/non-actor bails before the table load) and drains every row with no count and no default grant; TakeItemListParty walks the party once per row with NO j++ re-consult, so a member holding two separate stacks of one row resref loses only the reverse-scan FIRST hit (quirk kept); chitin ACTION.ids has no TakeItemList row (219 is ChangeAnimationNoEffect, 278 TakeItemReplace — 277/278 do not exist), so its test binding id is synthetic; the 2DA load holds the action one tick instead of syncing LoadTable (ChangeAIScript precedent), and a world without a peek/load-contract loader bails \"done\" rather than hang; BG2 NoDropCanMove=0 (bg2/gemrb.ini:135) hardcoded into the removal mask; GOLD/XPCHANGE colors + the \"text: value\" join are host presentation (rule 5). Round 99 (give/destroy side, all through the shared addGold funnel): the pool lives on party[0].inv.gold (Game::PartyGold analogue, no global) and a sender's IE_GOLD on the same single inv.gold slot with Modified ≡ Base — so a party[0] GivePartyGold is a net-zero self-transfer, exactly matching upstream where party[0] IS the PartyGold store; the sender clamp reads our single slot (upstream GetStat, clamped) and debits it (upstream SetBase write); GivePartyGoldGlobal rides readScriptVariable (CheckVariable twin — unset key or invalid scope ≡ 0 → silent); GiveGoldForce and CreatePartyGold share ONE handler registered under both names (chitin carries only 171 GiveGoldForce, absence asserted); AddGold's two quirks kept verbatim — the empty-pool \"lost 0\" announcement and the post-clamp delta on every message."
+		},
+		{
+			"source": "core/GlobalTimer.cpp:122–191 (Update order), :17–31 (Freeze/RealTime), :108–120 (UpdateViewport accumulator); core/Interface.h:101 (defaultTicksPerSec 15); core/Interface.cpp:895–915 (ReadGameTimeTable)",
+			"target": "packages/sim/src/time.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/tick-loop.test.js", "packages/sim/test/tick-spine.test.js"],
+			"spec": "docs/engine/specs/tick-loop.md",
+			"notes": "Pure accumulator (no rAF/Date.now); ref-counted freeze + hard pause; realTimeMs always advances. Deviations: fade/shake/viewport-pan limbs (GlobalTimer.cpp:157–164, DoStep/DoFadeStep) are host presentation, unmodelled in sim. Round 233 pass-1 branch diff verified the tick order + freeze gate against game.js worldTick.",
+			"round": 233
+		},
+		{
+			"source": "core/Interface.cpp:1892 (GameLoop) / :2466 (GSUpdate) — host-loop binding; no upstream class (sim host seam)",
+			"target": "packages/sim/src/world.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/tick-loop.test.js"],
+			"spec": "docs/engine/specs/tick-loop.md",
+			"notes": "step(deltaMs) = GlobalTimer.update → Game.advanceTicks; wall time only chooses HOW MANY ticks run, never which (determinism contract).",
+			"round": 233
+		},
+		{
+			"source": "core/GameScript/GameScript.cpp:2020 (Condition::Evaluate), :2095 (ResponseSet::Execute) + Update/continuing block machinery",
+			"target": "packages/sim/src/script-runner.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/script-runner.test.js"],
+			"spec": "docs/engine/specs/bcs-interpreter.md",
+			"notes": "Compiled BCS half: response blocks in order, condition pass → response set; actions queued on the owner (AddAction semantics), not executed synchronously.",
+			"round": 233
+		},
+		{
+			"source": "core/GameScript/GameScript.cpp SetupTriggers (:1394–1395 TF_CONDITION mask) / SetupActions + Actions.cpp/Triggers.cpp id tables + plugins/IDSImporter",
+			"target": "packages/sim/src/script-registry.js",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/script-registry.test.js",
+				"packages/sim/test/actions-round57.test.js",
+				"packages/sim/test/script-actions-census.test.js"
+			],
+			"spec": "docs/engine/specs/bcs-interpreter.md",
+			"notes": "IDS text → numeric handler ids; rawId-then-masked-id resolution (0x4000 condition bake); disc census binds every demo opcode or allowlists it.",
+			"round": 233
+		},
+		{
+			"source": "core/GameScript/GSUtils.cpp (CheckVariable/StoreGlobalVariable family) + core/Game.cpp globals + core/Scriptable/Scriptable.cpp locals; includes/ie_types.h:198–209 (MakeVariable case-preserved)",
+			"target": "packages/sim/src/script-variables.js",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/script-timers-status.test.js",
+				"packages/sim/test/script-actions-take.test.js"
+			],
+			"spec": "docs/engine/specs/bcs-interpreter.md",
+			"notes": "GLOBAL/area/local scope collapse (null/\"0\"/GLOBAL → GLOBAL), uppercased keys.",
+			"round": 233
+		},
+		{
+			"source": "core/GameScript/ParseText.cpp (raw DLG script-text compiler against ACTION.ids/TRIGGER.ids prototype strings)",
+			"target": "packages/sim/src/script-text.js",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/dialog.test.js",
+				"packages/sim/test/dialog-text-real-disc.test.js"
+			],
+			"spec": "docs/engine/specs/dialog.md",
+			"notes": "DLG resources store raw script text; compiled at import into the same Action/Trigger records the BCS runner uses.",
+			"round": 233
+		},
+		{
+			"source": "core/PathFinder.cpp:611–640 (ScaleDeltas/NormalizeDeltas verbatim) + :458–465 (PF_SIGHT goal filter)",
+			"target": "packages/sim/src/pathfinder.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/pathfinder.test.js"],
+			"spec": "docs/engine/specs/movement-pathfinding.md",
+			"notes": "Deviation: synchronous A* on searchmap cells vs upstream Theta* + PathFinderScheduler async workers (movement spec §0); drainCompletedPaths keeps the Game::UpdateScripts seam.",
+			"round": 233
+		},
+		{
+			"source": "core/RNG.cpp (RAND) — replaced by seeded splitmix64/xorshift32 for determinism (implementation-plan §3.4)",
+			"target": "packages/sim/src/rng.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/chargen.test.js"],
+			"notes": "Deviation: the engine RNG stream is not bit-identical to upstream; same-seed reruns ARE byte-identical (golden traces). Math.random/Date.now banned in packages/sim.",
+			"round": 233
+		},
+		{
+			"source": "core/Dialog.cpp (InitDialog:51, EndDialog:131, FindFirstState, DialogChoose:369) + core/DialogHandler.cpp (BD_* flags, speaker panel)",
+			"target": "packages/sim/src/dialog.js",
+			"status": "ported",
+			"tests": [
+				"packages/sim/test/dialog.test.js",
+				"packages/sim/test/dialog-text-real-disc.test.js",
+				"e2e/viewer.spec.js"
+			],
+			"spec": "docs/engine/specs/dialog.md",
+			"notes": "DLG state machine + transition triggers/actions; freezeScripts from the DLG pause bits.",
+			"round": 233
+		},
+		{
+			"source": "core/Game.h:109–115 (JournalSection) + core/Game.cpp (AddJournalEntry/RemoveJournalEntry) + plugins/GAMImporter (GAMJournalEntry)",
+			"target": "packages/sim/src/journal.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/journal.test.js", "packages/sim/test/quest-actions.test.js"],
+			"spec": "docs/engine/mechanics/index.md",
+			"notes": "Plain numeric sections (GAM stores the raw byte); quest journal add/remove/solve.",
+			"round": 233
+		},
+		{
+			"source": "no upstream equivalent — GemRB loads authored encounter areas (core/IniSpawn.cpp / Map spawns); the demo ships none, so the sim spawns a synthetic ambush + lightweight monster AI (deviation, TRAVEL-02)",
+			"target": "packages/sim/src/encounters.js",
+			"status": "ported",
+			"tests": ["packages/sim/test/encounters.test.js"],
+			"notes": "monsterAiTick runs inside the Map::UpdateScripts run loop (map.js): idle ambush creatures acquire + attack the nearest living party member in visual range.",
+			"round": 233
+		},
+		{
+			"source": "plugins/GAMImporter + plugins/SAVImporter + core/SaveGameIterator.cpp (save/load orchestration, area swap-out)",
+			"target": "packages/sim/src/save.js",
+			"status": "ported",
+			"tests": [
+				"packages/core/test/gam.test.js",
+				"packages/core/test/sav.test.js",
+				"e2e/viewer.spec.js (save/load)"
+			],
+			"spec": "docs/engine/specs/savegame.md",
+			"notes": "Native GAM/SAV round-trip; browser autosave/resume, quicksave F2/F3 and ZIP export/import are host seams. Gap: no sim-level unit test for the save.js orchestration itself (core format tests + e2e cover it).",
+			"round": 233
+		},
+		{
+			"source": "plugins/GAMImporter (GAM actor block) + plugins/CREImporter (CRE serialize/parse round-trip)",
+			"target": "packages/sim/src/actor-save.js",
+			"status": "ported",
+			"tests": ["packages/core/test/cre.test.js", "e2e/viewer.spec.js"],
+			"spec": "docs/engine/specs/savegame.md",
+			"notes": "captureActorCre/restore; loaded corpses keep IF_REALLYDIED without IF_JUSTDIED (no post-load script chance).",
+			"round": 233
+		},
+		{
+			"source": "no upstream equivalent — dev log labels (GemRB logs name actors via GetName(), Actor.cpp:4658)",
+			"target": "packages/sim/src/debug-label.js",
+			"status": "ported",
+			"tests": [],
+			"notes": "describeActor ('MEPHIT#1004') used by every sim debug log; host/dev convenience.",
+			"round": 233
 		}
 	]
 }

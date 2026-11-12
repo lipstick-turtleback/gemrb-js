@@ -75,11 +75,19 @@ exists".)
    GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
    npm run check:fix && npm run check # biome lint+format
    npm run build:web                 # web bundle builds
-   npx playwright test               # e2e on the viewer
    ```
 
+   **E2E is deferred** (owner decision, round 233): the Playwright suites
+   (`npm run test:e2e[:smoke]`) pin the current host/mock layer, which is
+   expected to change repeatedly on the road to real GemRB parity — so they
+   are NOT part of the per-commit gate anymore. Run them on demand
+   periodically; do not chase e2e flakes while parity work is in flight.
+   When engine behavior changes land, prefer pinning them with unit tests
+   (headless sim), not new e2e assertions.
+
    The commit message body ends with a `Totals:` line carrying the test
-   counts (`Totals: unit X/Y/Z, e2e A/B`).
+   counts (`Totals: unit X/Y/Z`; append `e2e A/B` only when e2e was actually
+   run).
 9. **npm package installs are pre-approved** by the project owner — install
    what is needed; prefer zero-dep and small, well-known libraries.
 10. **Dig once — GemRB findings must be documented.** Anything dug out of the

@@ -14,6 +14,7 @@ import {
 	DS_NONAME,
 	EA,
 	FT_MISC,
+	IF_JUSTDIED,
 	IF_REALLYDIED,
 	MAX_MAPS_LOADED,
 	MC_BEENINPARTY,
@@ -257,7 +258,7 @@ export class Game extends Scriptable {
 	restParty() {
 		for (const actor of this.party) {
 			actor.hp = actor.hpMax ?? actor.hp;
-			actor.internalFlags = (actor.internalFlags ?? 0) & ~IF_REALLYDIED;
+			actor.internalFlags = (actor.internalFlags ?? 0) & ~(IF_REALLYDIED | IF_JUSTDIED);
 			const list = actor.cre?.memorizedSpells ?? actor.memorizedSpells;
 			for (const m of list ?? []) m.flags = (m.flags ?? 0) | 1;
 		}
@@ -407,9 +408,15 @@ export class Game extends Scriptable {
 	}
 
 	#evict() {
+		// Game::DelMap (Game.cpp, MapIndex guard): the current map can NEVER
+		// be removed, so evict the oldest non-current maps over the limit.
+		// Deviation: DelMap's CanFree() guard (extended-party members,
+		// IF_USEEXIT, AF_CHASE actions targeting PCs) and INISpawn.ExitSpawn
+		// are unported — the saveHook stands in for the save+purge tail.
 		while (this.maps.length > this.maxMapsLoaded) {
-			const [oldest, ...rest] = this.maps;
-			this.maps = rest;
+			const idx = this.maps.findIndex((m) => m !== this.currentMap);
+			if (idx < 0) break;
+			const [oldest] = this.maps.splice(idx, 1);
 			mainLogger.message(
 				"Engine",
 				"unloading area {} (LRU: over {} loaded)",
@@ -841,9 +848,17 @@ export class Game extends Scriptable {
 			return;
 		}
 		this.worldTicks++;
-		for (const map of this.maps) map.updateFog(this);
-		for (const map of this.maps) map.updateEffects(this);
-		for (const map of this.maps) map.updateProjectiles(this);
+		// GlobalTimer.cpp:151/169–171: the fog/effects/projectiles pass runs
+		// on the CURRENT area only (`map = game->GetCurrentArea()`). Actors on
+		// other loaded maps hibernate — their scripts are separately gated by
+		// Map::UpdateScripts' has_pcs check, and their effects do NOT refresh
+		// until the party returns (projectiles in flight freeze the same way).
+		const map = this.currentMap;
+		if (map) {
+			map.updateFog(this);
+			map.updateEffects(this);
+			map.updateProjectiles(this);
+		}
 		this.advanceTime(1);
 		// Party banter has priority over the area comment
 		// (GlobalTimer.cpp:175–177, the tick block after AdvanceTime(1)).
@@ -878,8 +893,11 @@ export class Game extends Scriptable {
 			this.combatCounter--;
 		}
 		// BanterBlockTime self-decrements once per world tick
-		// (Game.cpp:1632–1634, right after StateOverrideTime — which the
-		// effects port handles inside Actor). BanterBlockFlag never ticks.
+		// (Game.cpp:1633–1634). BanterBlockFlag never ticks.
+		// GAP (pass-1 recheck): StateOverrideTime-- (Game.cpp:1631–1632) is
+		// unported — the StateOverrideTime action (Actions.cpp:7696) and its
+		// consumers (Map.cpp:505 HELPLESS-gate override, Actor.cpp:840/4004)
+		// have no sim counterpart; see gameplay-gap-review.md.
 		if (this.banterBlockTime) this.banterBlockTime--;
 		this.#evict();
 	}

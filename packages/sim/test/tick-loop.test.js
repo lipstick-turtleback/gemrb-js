@@ -257,9 +257,13 @@ test("trigger countdown opens after a fired evaluation (5 minus same-tick decrem
 		},
 	});
 	game.addMap(map);
+	// Scriptable.cpp:264–266: the countdown is armed when triggers are
+	// PENDING at evaluation time (before ExecuteScript), not on the fire
+	// itself — store one so the fired pass arms it.
+	actor.addTrigger(0x70, 1);
 	game.advanceTicks(16); // exactly one phase evaluation for this actor
 	assert.ok(fired);
-	// fired → 5, decremented same tick (Scriptable.cpp:269-271) → 4; the
+	// armed 5, decremented same tick (Scriptable.cpp:269-271) → 4; the
 	// countdown then re-opens evaluation on the following phase ticks.
 	assert.equal(actor.triggerCountdown, 4);
 });

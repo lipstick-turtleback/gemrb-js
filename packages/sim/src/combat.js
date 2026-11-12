@@ -32,6 +32,7 @@ import {
 	WEAPON_USESTRENGTH_HIT_FLAGS,
 } from "./ability-bonuses.js";
 import {
+	IF_JUSTDIED,
 	IF_REALLYDIED,
 	MC_LARGE_CREATURE,
 	STATE_INVIS2,
@@ -329,7 +330,11 @@ function defenseModVsDamageType(target, headerDamageType, dmgInfo) {
  */
 export function die(target) {
 	target.hp = 0;
-	target.internalFlags = (target.internalFlags ?? 0) | IF_REALLYDIED;
+	// Actor.cpp:5660 sets BOTH flags: IF_JUSTDIED grants one last script
+	// evaluation pass (the `dead` getter stays false until TickScripting
+	// clears it, Scriptable.cpp:199/268); corpse consumers (GA_NO_DEAD)
+	// already treat JUSTDIED actors as dead (Actor.cpp:5654).
+	target.internalFlags = (target.internalFlags ?? 0) | IF_REALLYDIED | IF_JUSTDIED;
 	target.movable?.stop();
 	target.currentTarget = null;
 	target.inCombat = false;
@@ -341,7 +346,12 @@ export function die(target) {
  * monster AI can acquire the next foe on the following pass. */
 export function reevaluateTargets(map) {
 	for (const a of map?.actors ?? []) {
-		if (a.dead || !a.currentTarget?.dead) continue;
+		// GA_NO_DEAD tests IF_REALLYDIED outright (Actor.cpp:6292–6295) —
+		// JUSTDIED actors count as dead for targeting even while their one
+		// last script pass is still pending (the `dead` getter is the
+		// scripting gate, not the targeting gate).
+		const reallyDead = (x) => ((x?.internalFlags ?? 0) & IF_REALLYDIED) !== 0;
+		if (reallyDead(a) || !reallyDead(a.currentTarget)) continue;
 		a.currentTarget = null;
 		a.inCombat = false;
 		if (a.currentAction?.name === "attack") {

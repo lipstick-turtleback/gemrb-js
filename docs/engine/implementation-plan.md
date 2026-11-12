@@ -8,7 +8,7 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
-**Current position: round 231 (2026-11-12).** The full round-by-round history is the
+**Current position: round 233 (2026-11-12).** The full round-by-round history is the
 append-only [`decisions.md`](./decisions.md) log; this section is only the living
 summary. The player-facing rules and coverage are in the
 [mechanics reference](mechanics/index.md); the systematic code-vs-oracle audit is the
@@ -45,7 +45,10 @@ conventions and the subsystem map.
 ### Next (faithful-port priority order)
 
 Per [full-port-plan.md](./full-port-plan.md): (1) core tick/update order
-(`Interface`→`Game::Update`→`Map::Update`→`Scriptable::Update`→`EffectQueue::Refresh`);
+(`Interface`→`Game::Update`→`Map::Update`→`Scriptable::Update`→`EffectQueue::Refresh`)
+— **pass 1 done round 233**: 11 laws landed (queue Y-order, display cleanup,
+current-area-only, eviction guard, JUSTDIED, countdown arm, charmed throttle,
+SUMMONDISABLE, travel exemption, mid-pass skip) + the manifest normalized;
 (2) EffectQueue full timing/refresh/stacking/dispel; (3) `Actor::RefreshEffects` stat
 rebuild ordering; (4) GameScript action/trigger census; (5) Inventory/Spellbook/
 Projectile quirk passes; (6) animation/rendering faithful port. The

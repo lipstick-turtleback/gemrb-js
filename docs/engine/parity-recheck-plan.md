@@ -127,6 +127,13 @@ Passes 1–3 are the P0 spine; 4–8 are breadth; 9–10 are presentation/host c
 (the sim-side of each still gets the full checklist — presentation deviations are
 ⚠️ with reasons, never silent).
 
+**Status:** pass 1 (tick/update spine) **closed round 233** — 11 branch-diff gaps
+found, fixed + pinned in `tick-spine.test.js`, laws recorded in
+[tick-loop.md §3.5](./specs/tick-loop.md), leftovers in the gap review
+(StateOverrideTime, CanFree, hibernate partition, AdvanceTime ≥1h limbs);
+the §6 manifest finding closed (74 entries, all 48 sim modules, vocabulary
+normalized). Next: pass 2 (effects & stat rebuild).
+
 ## 6. Known starting findings (seed the queue)
 
 Recorded during the 2026-11-12 housekeeping; verify-and-close in pass 1:
@@ -181,7 +188,10 @@ grep -rn "STATE_EXPLODING" _blobs_/gemrb-master/gemrb/
 node -e "const m=require('./port-manifest.json');const t={};for(const e of m.entries)t[e.status]=(t[e.status]||0)+1;console.log(t)"
 
 # evidence chain (rule 8) after each round
-npm test && GRB_TEST_DATA=1 npm test && npm run check && npm run build:web && npx playwright test
+npm test && GRB_TEST_DATA=1 npm test && npm run check && npm run build:web
+# e2e DEFERRED per owner decision (round 233): npx playwright test /
+# npm run test:e2e:smoke run on demand only — the host layer they pin
+# changes repeatedly on the parity road; prefer unit pins for new laws.
 ```
 
 Census tests worth keeping permanently (pattern: full-disc counts that pin a law's

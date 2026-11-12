@@ -26,7 +26,18 @@ const cached = [1254, 1243, 1228]
 
 export default defineConfig({
 	testDir: "./e2e",
-	timeout: 90_000, // decoding KEY'd areas in the browser is not millisecond-fast
+	// Round 233: 90s fit the serial run with full CPU per test; with 5
+	// concurrent KEY-decode-heavy boots a 20s test can stretch past 90s when
+	// the box also runs a browser GUI (observed: 12 timeout-flakes at once on
+	// a loaded machine, every one green solo). 150s absorbs ~7x slowdown.
+	timeout: 150_000,
+	// Round 233: the old serial default ran viewer.spec.js's ~90 tests in one
+	// worker (~7–9 min). Tests are independent (fresh page + fresh context per
+	// test, boot via URL params), so file-level and in-file parallelism are
+	// safe; 10 cores → 5 workers by default. Pre-commit gate is the @smoke
+	// subset (`npm run test:e2e:smoke`); the full suite runs periodically and
+	// before pushes (AGENTS.md rule 8).
+	fullyParallel: true,
 	use: {
 		baseURL: `http://127.0.0.1:${PORT}`,
 		viewport: { width: 1280, height: 800 },

@@ -341,7 +341,9 @@ test("damage that reaches 0 HP runs the sim's die() path", () => {
 	force(FORCE_SPELL, 3938);
 	for (let pass = 0; pass < 8; pass++) caster.processActions();
 	assert.equal(pc.hp, 0);
-	assert.ok(pc.dead, "REALLDYDIED via combat.die()");
+	// combat.die() sets REALLYDIED|JUSTDIED (Actor.cpp:5660); the dead
+	// getter only flips after the one last script pass spends JUSTDIED.
+	assert.ok(pc.internalFlags & IF_REALLYDIED, "REALLYDIED via combat.die()");
 });
 
 test("spellCastingTicks implements Clamp(CastingTime,0,10)×round_size/10", () => {

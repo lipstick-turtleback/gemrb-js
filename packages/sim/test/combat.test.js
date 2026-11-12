@@ -12,6 +12,8 @@ import {
 	createRng,
 	die,
 	FIST,
+	IF_JUSTDIED,
+	IF_REALLYDIED,
 	MC_LARGE_CREATURE,
 	MOD_TYPE,
 	Scriptable,
@@ -311,8 +313,13 @@ test("death zeroes HP, flags REALLYDIED and stops further swings", () => {
 	const total = attackPass({ game: { rng: rngFrom(0.995, 0) }, attacker, target }); // d20 20 + 1d1
 	assert.ok(total.hits >= 1);
 	assert.equal(target.hp, 0);
-	assert.equal(target.dead, true, "Scriptable dead getter must flip on REALLYDIED");
-	// Subsequent passes against the corpse do nothing.
+	// Actor.cpp:5660: die() sets REALLYDIED|JUSTDIED — the scripting dead
+	// getter stays false for one last pass (Scriptable.cpp:199/268), while
+	// targeting already treats the corpse as dead (GA_NO_DEAD, Actor.cpp:6292).
+	assert.ok(target.internalFlags & IF_REALLYDIED, "IF_REALLYDIED set");
+	assert.ok(target.internalFlags & IF_JUSTDIED, "IF_JUSTDIED one-pass window");
+	assert.equal(target.dead, false, "JUSTDIED window still open");
+	// Subsequent passes against the corpse do nothing (hp gate).
 	assert.equal(attackPass({ game: { rng: rngFrom() }, attacker, target }).hits, 0);
 	assert.equal(target.hp, 0);
 });

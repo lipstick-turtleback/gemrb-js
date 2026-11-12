@@ -16,6 +16,7 @@ import {
 	IF_REALLYDIED,
 	MAX_SCRIPTS,
 	STAGGER_TICKS,
+	STATE_CHARMED,
 	STATE_SLEEP,
 	TRIGGER_CLICKED,
 	TRIGGER_COUNTDOWN,
@@ -562,15 +563,6 @@ export class Scriptable {
 		if (this.dead) return false; // Scriptable.cpp:199
 		this.scriptTicks++;
 
-		// BG2 suppresses ordinary script passes during a cutscene, but
-		// Scriptable.update still drains the action queue (Scriptable.cpp:282–286).
-		if (ctx.world?.cutSceneMode) return false;
-
-		// Scriptable.cpp:293–302: a pending blocking override or a running
-		// override belongs to the target's action pass, ahead of its scripts.
-		if (this.currentAction?.overridden || this.actionQueue[0]?.interruptible === false)
-			return false;
-
 		let needsUpdate =
 			!this.currentAction || this.triggerCountdown > 0 || this.idleTicks > IDLE_TICKS_THRESHOLD; // :211
 		if ((this.internalFlags & IF_FORCEUPDATE) !== 0) {
@@ -578,14 +570,44 @@ export class Scriptable {
 			this.internalFlags &= ~IF_FORCEUPDATE; // :214-217
 		}
 		if (!needsUpdate && this.forcedConditions(this)) needsUpdate = true;
+		// Scriptable.cpp:252–254: charmed actors don't get frequent updates —
+		// the needsUpdate verdict is vetoed until 5 idle ticks accumulate.
+		if ((this.state ?? 0) & STATE_CHARMED && this.idleTicks < 5) needsUpdate = false;
 		if (!needsUpdate) {
 			this.idleTicks++;
 			return false;
 		}
 
-		// Scriptable.cpp:306–307 pauses script evaluation. Update() still
-		// calls ProcessActions, so existing waits and actions can finish.
-		if (this.type === TYPE.ACTOR && this.stats?.getStat(STAT.CASTERHOLD)) return false;
+		// Scriptable.cpp:264–272 — the per-pass bookkeeping runs BEFORE
+		// ExecuteScript, so it happens on every evaluated tick even when
+		// ExecuteScript itself is suppressed (cutscene, IF_NOINT/override,
+		// casterhold — Scriptable.cpp:278–340): pending triggers arm the
+		// 5-tick re-evaluation window (armed on ANY pending trigger, not on
+		// a fire), the idle counter resets, the one last JUSTDIED pass is
+		// spent, and the countdown decrements the same tick.
+		if (this.triggers.length) this.triggerCountdown = TRIGGER_COUNTDOWN; // :264-266
+		this.idleTicks = 0; // :267
+		this.internalFlags &= ~IF_JUSTDIED; // :268
+		if (this.triggerCountdown > 0) this.triggerCountdown--; // :269-271
+
+		// BG2 suppresses ordinary script passes during a cutscene, but
+		// Scriptable.update still drains the action queue (Scriptable.cpp:282–286).
+		if (ctx.world?.cutSceneMode) return false;
+
+		// Scriptable.cpp:288–297: a non-interruptible running action or a
+		// pending blocking override belongs to the target's action pass,
+		// ahead of its scripts (ExecuteScript gate).
+		if (this.currentAction?.overridden || this.actionQueue[0]?.interruptible === false)
+			return false;
+
+		// Scriptable.cpp:306–307 pauses script evaluation (CASTERHOLD and
+		// SUMMONDISABLE). Update() still calls ProcessActions, so existing
+		// waits and actions can finish.
+		if (
+			this.type === TYPE.ACTOR &&
+			(this.stats?.getStat(STAT.CASTERHOLD) || this.stats?.getStat(STAT.SUMMONDISABLE))
+		)
+			return false;
 
 		let fired = false;
 		let continuing = false;
@@ -607,7 +629,6 @@ export class Scriptable {
 			continuing = result.continuing ?? continuing;
 		}
 		if (fired) {
-			this.triggerCountdown = TRIGGER_COUNTDOWN; // :265
 			dbg(
 				"Scripting",
 				"{} script pass FIRED ({} pending trigger(s) consumed)",
@@ -619,8 +640,6 @@ export class Scriptable {
 			// lets a Shout reach a staggered listener).
 			this.clearTriggers();
 		}
-		if (this.triggerCountdown > 0) this.triggerCountdown--; // :269-271 (same tick)
-		this.idleTicks = 0; // :267
 		return true;
 	}
 

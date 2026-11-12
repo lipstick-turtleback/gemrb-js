@@ -21,7 +21,7 @@ const EXPECTED = [
 ];
 
 test.describe("creature animation harness", () => {
-	test("renders every representative creature sheet with sane layouts", async ({ page }) => {
+	test("renders every representative creature sheet with sane layouts @smoke", async ({ page }) => {
 		test.setTimeout(180_000); // ~15 creatures × several hundred frame decodes
 		const logs = [];
 		page.on("console", (m) => logs.push(m.text()));

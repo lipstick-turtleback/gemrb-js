@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("HUD selects the party and stops only selected interruptible orders", async ({ page }) => {
+test("HUD selects the party and stops only selected interruptible orders @smoke", async ({
+	page,
+}) => {
 	await page.goto("/?game=/game&area=AR0601");
 	await page.waitForFunction(() => Boolean(window.__grbSim?.pc));
 	const pause = page.getByRole("button", { name: "Pause game" });

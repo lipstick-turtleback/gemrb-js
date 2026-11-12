@@ -119,7 +119,8 @@ npm test                          # unit tests (node --test)
 GRB_TEST_DATA=1 npm test          # + real BG2-demo-disc checks
 npm run check                     # biome lint + format
 npm run build:web                 # web bundle
-npx playwright test               # e2e on the viewer
+npx playwright test               # e2e — deferred: run on demand, not per commit
+                                  # (npm run test:e2e:smoke = 9-test subset)
 node apps/cli/index.js inspect _blobs_/gemrb-master/demo
 npm run dev                       # browser host → http://127.0.0.1:8080/ (esbuild watch + serve)
 ```

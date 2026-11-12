@@ -17,7 +17,8 @@
 		"build:web": "node scripts/build-web.mjs",
 		"dev": "node scripts/dev-web.js",
 		"watch:web": "node scripts/build-web.mjs --watch",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:e2e:smoke": "playwright test --grep @smoke"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",

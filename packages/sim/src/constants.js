@@ -61,6 +61,7 @@ export const STATE_STUNNED = 0x00000008; // ie_stats.h:89
 export const TRIGGER_TARGETUNREACHABLE = 0x26;
 export const STATE_INVISIBLE = 0x00000010; // ie_stats.h:90 — the invisibility bit IsInvisibleTo checks (Actor.cpp:11507, CFGCache.stateInvisible = STATE_INVISIBLE, Actor.cpp:1670)
 export const STATE_HELPLESS = 0x00000020; // ie_stats.h:92 — no scripts while set
+export const STATE_CHARMED = 0x00002000; // ie_stats.h:101 — charmed actors throttle script evaluation (Scriptable.cpp:252–254)
 export const STATE_FROZEN = 0x00000040; // ie_stats.h:93
 export const STATE_PETRIFIED = 0x00000080; // ie_stats.h:94
 /** Stunned|Frozen|Petrified — "not animated", Actor::Immobile consults it

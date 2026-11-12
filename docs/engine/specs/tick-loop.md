@@ -53,6 +53,39 @@ movement is folded in via `DoStepForActor` during `Map::UpdateScripts`):
 
 Then the **script pass** (§4) and the draw pass.
 
+## 3.5 Pass-1 parity recheck findings (round 233, all landed + pinned)
+
+The recursive branch diff of this spine (`tick-spine.test.js` pins each law):
+
+| Law (cite)                                                                                                                                                                                                                                                                           | Was                         | Now                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------- |
+| Run+display queues iterate in **descending screen-Y** order — `Map::SortQueues` (Map.cpp:2465–2472, `b->Pos.y < a->Pos.y`)                                                                                                                                                           | insertion order             | sorted (stable — upstream `std::sort` is unstable; equal-Y ties are our deviation, deterministic) |
+| **Display-queue actors still get `fxqueue.Cleanup()`** — "clean up effects on dead actors too" (Map.cpp:566–571)                                                                                                                                                                     | skipped                     | cleanup runs                                                                                      |
+| Fog/effects/projectiles refresh the **current area only** — `map = game->GetCurrentArea()` (GlobalTimer.cpp:151/169–171); other loaded maps hibernate                                                                                                                                | all maps                    | current map only                                                                                  |
+| **Eviction never removes the current map** — `Game::DelMap` MapIndex guard                                                                                                                                                                                                           | oldest-first blind          | oldest **non-current** first                                                                      |
+| `die()` sets **`IF_REALLYDIED \| IF_JUSTDIED`** (Actor.cpp:5660) — the dead getter (Scriptable.cpp:199) stays false until the one last script pass spends JUSTDIED (Scriptable.cpp:268); targeting (GA_NO_DEAD, Actor.cpp:6292–6295) already treats JUSTDIED as dead                 | REALLYDIED only             | both flags; `reevaluateTargets` reads REALLYDIED                                                  |
+| The **HELPLESS skip clears `IF_JUSTDIED`** (Map.cpp:510) — a stoned/frozen dying actor still finishes dying                                                                                                                                                                          | flag stuck                  | cleared in the skip limb                                                                          |
+| **Pending triggers arm `TriggerCountdown = 5`** before `ExecuteScript` (Scriptable.cpp:264–266) — not only on a fired block                                                                                                                                                          | armed on fire               | armed on any pending trigger                                                                      |
+| **Charmed throttle**: `STATE_CHARMED && IdleTicks < 5` vetoes needsUpdate (Scriptable.cpp:252–254)                                                                                                                                                                                   | missing                     | ported (state bit 0x2000, ie_stats.h:101)                                                         |
+| **SUMMONDISABLE** joins CASTERHOLD in the evaluation pause (Scriptable.cpp:306–307, IE_SUMMONDISABLE 150 ie_stats.h:416)                                                                                                                                                             | CASTERHOLD only             | both stats                                                                                        |
+| **ST_TRAVEL regions exempt from TRAP_DEACTIVATED**: `wasActive = !(Flags & TRAP_DEACTIVATED) \|\| Type == ST_TRAVEL` (Map.cpp:595–604; raw ARE type 2 ≡ ST_TRAVEL 3, AREImporter.cpp:2118)                                                                                           | deactivated travel silenced | exempt                                                                                            |
+| **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:489–491)                                                                                                                                                    | missing                     | `a.map !== this` skip                                                                             |
+| **Bookkeeping precedes suppression**: the countdown arm, `IdleTicks = 0`, JUSTDIED burn and countdown decrement run on EVERY evaluated pass, BEFORE ExecuteScript's cutscene/IF_NOINT/CASTERHOLD/SUMMONDISABLE/dialog suppressions return early (Scriptable.cpp:264–272 vs :278–340) | suppressions skipped it     | restructured to the upstream order (held/cutscene actors drain + finish dying)                    |
+
+Still-open spine gaps (rows in gameplay-gap-review.md §P2): StateOverrideTime
+decrement+action, DelMap CanFree() protections, the hibernate/Ignore queue
+partition, AdvanceTime ≥1h limbs. Verified-clean (read, matched, no change):
+`worldTick` order (frozen-dialog gate ≡ GlobalTimer.cpp:168), `updateScripts`
+order (game script → drain → PartyAttack=false → maps → CombatCounter 150/−1
+→ BanterBlockTime → evict ≡ Game.cpp:1599–1643), `TickScripting` stagger +
+forced-conditions seam + `IF_FORCEUPDATE`, cutscene/override/NOINT suppression,
+banter-before-area-comment + CheckBored (GlobalTimer.cpp:178–181 ≡
+banter.js banterTick). Audio-only limbs kept unported with cites:
+`combatEnded`→ShouldChangeSong (Game.cpp:1616–1629), ChangeSong/ChangeMap in
+AdvanceTime, `SetTimedEvent` death-delay (GUIScript-only caller), EveryoneDead
+DeathWindow (GUI), `CheckPartyBanter`'s RealTime gate reads our worldTick
+counter (banter.js cites it).
+
 ## 4. Script pass (`Game::UpdateScripts`, Game.cpp:1599)
 
 ```

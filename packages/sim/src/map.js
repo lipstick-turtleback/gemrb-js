@@ -9,7 +9,7 @@ import { PATH_MAP_FLAGS } from "@grb/core";
 
 import { CON_FATIGUE_COLUMN, ensureLoreMod, loreBonus } from "./ability-bonuses.js";
 import { applyHasteApr, reevaluateTargets, refreshDexterityAc } from "./combat.js";
-import { STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
+import { IF_JUSTDIED, STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { monsterAiTick } from "./encounters.js";
@@ -492,24 +492,48 @@ export class AreaMap {
 			if (mode === "run") run.push(a);
 			else if (mode === "display") display.push(a);
 		}
+		// Map::SortQueues (Map.cpp:2465–2472): both queues run in descending
+		// screen-Y order (`b->Pos.y < a->Pos.y`). Upstream std::sort is
+		// unstable; we keep a stable sort (deviation: equal-Y ties resolve in
+		// snapshot order — deterministic where upstream is unspecified).
+		const byYDesc = (a, b) => (b.pos?.y ?? 0) - (a.pos?.y ?? 0);
+		run.sort(byYDesc);
+		display.sort(byYDesc);
 		reevaluateTargets(this); // release attackers whose target died
 		for (const a of run) {
-			a.fxqueue?.cleanup(); // expire effects first (Map.cpp:424)
-			if (((a.state ?? 0) & STATE_HELPLESS) !== 0) continue; // frozen/stoned/pacified: no scripts, no movement
+			// Map.cpp:489–491: an actor that moved to another area mid-pass
+			// (area script ran first) no longer scripts from this side.
+			if (a.map !== this) continue;
+			a.fxqueue?.cleanup(); // expire effects first (Map.cpp:501)
+			if (((a.state ?? 0) & STATE_HELPLESS) !== 0) {
+				// frozen/stoned/pacified: no scripts, no movement — but the
+				// death flag still burns down (Map.cpp:510).
+				a.internalFlags = (a.internalFlags ?? 0) & ~IF_JUSTDIED;
+				continue;
+			}
 			monsterAiTick(a, game); // spawned ambush creatures acquire + attack
 			a.update(ctx); // → TickScripting → script slots
 			a.updateActorState?.(game);
 			doStepForActor(a, game.gameTime); // DoStepForActor (Map.cpp:678)
 		}
-		for (const a of display) a.animate?.(game);
+		// Map.cpp:566–571: display-only (dead/twitching) actors still get
+		// their effect queues cleaned up — "clean up effects on dead actors too".
+		for (const a of display) {
+			a.fxqueue?.cleanup();
+			a.animate?.(game);
+		}
 		for (const d of this.doors) d.update?.(game);
 		// Map.cpp:573–576 runs container actions alongside doors and regions.
 		for (const c of this.containers) c.update?.(ctx);
 		for (const ip of this.infoPoints) {
 			ip.update?.(game);
-			// Map.cpp:595–604: enabled ST_TRIGGER regions update their
-			// personal clock and action queue just like other scriptables.
-			if (!(ip.flags & TRAVEL_DEACTIVATED)) ip.scriptable?.update(ctx);
+			// Map.cpp:595–604: enabled regions update their personal clock and
+			// action queue just like other scriptables. TRAP_DEACTIVATED
+			// (0x100) silences traps/triggers, but ST_TRAVEL regions are
+			// exempt (`wasActive = !(Flags & TRAP_DEACTIVATED) || Type ==
+			// ST_TRAVEL`) — travel keeps working while deactivated. Raw ARE
+			// region type 2 = travel (≡ ST_TRAVEL 3, AREImporter.cpp:2118).
+			if (!(ip.flags & TRAVEL_DEACTIVATED) || ip.type === 2) ip.scriptable?.update(ctx);
 		}
 		this.updateSpawns(game);
 	}
