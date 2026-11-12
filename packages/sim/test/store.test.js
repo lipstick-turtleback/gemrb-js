@@ -13,6 +13,7 @@ import {
 	identifyItem,
 	makeInventory,
 	makeStack,
+	restAtInn,
 	sellPrice,
 	sellToStore,
 	stackCount,
@@ -121,6 +122,21 @@ test("buyPrice scales by the reputation modifier (repmodst)", () => {
 	assert.equal(buyPrice(s, 100), 132); // 100*165*80/10000
 	s.repMod = 150; // low reputation markup
 	assert.equal(buyPrice(s, 100), 247); // 247.5 → 247
+});
+
+test("restAtInn charges the room price and heals the party", () => {
+	const s = createSession({ ...STO, roomFlags: 0b0011, roomPrices: [10, 50, 0, 0] });
+	const g = game(100);
+	g.pc.hp = 1;
+	g.party = [g.pc];
+	const r = restAtInn(g, s, 1); // merchant room, 50gp
+	assert.equal(r.ok, true);
+	assert.equal(r.price, 50);
+	assert.equal(r.tier, "merchant");
+	assert.equal(g.pc.inv.gold, 50);
+	assert.equal(g.pc.hp, g.pc.hpMax);
+	assert.equal(restAtInn(g, s, 2).ok, false); // noble not offered
+	assert.equal(restAtInn(game(1), s, 1).ok, false); // too poor
 });
 
 test("buyCure charges the price and returns the cure resref", () => {

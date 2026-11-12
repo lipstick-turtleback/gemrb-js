@@ -97,6 +97,27 @@ export function buyDrink(game, session, index) {
 	return { ok: true, price: drink.price, rumour: drink.rumour, nameStrRef: drink.nameStrRef };
 }
 
+/** Room tiers (STO roomFlags bits 0–3): peasant / merchant / noble / royal. */
+export const ROOM_TIERS = ["peasant", "merchant", "noble", "royal"];
+
+/**
+ * Inn rest service: charges the room price (if the tier is offered) and fully
+ * heals the party. Returns {ok, reason?, price?, tier?}.
+ */
+export function restAtInn(game, session, roomIndex) {
+	const sto = session.sto;
+	if (!(sto.roomFlags & (1 << roomIndex))) return { ok: false, reason: "room not offered" };
+	const price = sto.roomPrices[roomIndex] ?? 0;
+	const pc = game.pc;
+	if ((pc.inv?.gold ?? 0) < price) return { ok: false, reason: "not enough gold" };
+	pc.inv.gold -= price;
+	for (const a of game.party ?? []) {
+		a.internalFlags = (a.internalFlags ?? 0) & ~1; // IF_REALLYDIED
+		a.hp = a.hpMax;
+	}
+	return { ok: true, price, tier: ROOM_TIERS[roomIndex] };
+}
+
 /**
  * Temple cure service: charges the cure price and returns the cure SPL resref
  * for the host to apply (castSpellNow on the PC). Returns {ok, reason?, price?,

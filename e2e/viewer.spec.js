@@ -1914,6 +1914,37 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		).toBe(true);
 	});
 
+	// Inn rooms: rest charges the room price and heals the party.
+	test("inn room rest charges gold and heals", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.paused = true; // no combat while we test the heal
+			window.__grbSim.pc.inv.gold = 1000;
+			window.__grbSim.pc.hp = 1;
+		});
+		await page.locator("#open-store").click();
+		await expect(page.locator("#store .grb-store-row").first()).toBeVisible({ timeout: 15_000 });
+		await page.evaluate(() => {
+			const s = window.__grbMap.store();
+			s.sto.roomFlags = 0b0001;
+			s.sto.roomPrices = [20, 0, 0, 0];
+		});
+		await page.evaluate(() => window.__grbMap.refreshStore());
+		await expect(page.locator("#store .grb-store-drinks", { hasText: "rooms" })).toBeVisible();
+		await page
+			.locator("#store .grb-store-drinks", { hasText: "rooms" })
+			.locator("button")
+			.first()
+			.click();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.pc.hp))
+			.toBe(await page.evaluate(() => window.__grbSim.pc.hpMax));
+		expect(await page.evaluate(() => window.__grbSim.pc.inv.gold)).toBe(980);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

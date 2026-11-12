@@ -99,10 +99,12 @@ import {
 	pickpocket,
 	prepareThievingTables,
 	putIntoContainer,
+	ROOM_TIERS,
 	removeEquipEffects,
 	removeItem,
 	resolveCampaignStart,
 	resolveEntrancePlacement,
+	restAtInn,
 	Scriptable,
 	Searchmap,
 	SLOT_ANY,
@@ -679,6 +681,14 @@ async function refreshMerchant() {
 		sell,
 		drinks,
 		cures,
+		rooms: (storeSession.sto.roomPrices ?? [])
+			.map((price, i) => ({
+				index: i,
+				price,
+				tier: ROOM_TIERS[i],
+				offered: Boolean(storeSession.sto.roomFlags & (1 << i)),
+			}))
+			.filter((r) => r.offered),
 		idPrice: storeSession.sto.idPrice,
 		canIdentify: Boolean(storeSession.sto.flags & STORE_FLAGS.IDENTIFY),
 	});
@@ -763,6 +773,16 @@ bindMerchantHandlers({
 		} else gameLog("status", `Cannot buy cure: ${r.reason}.`);
 		void refreshMerchant();
 		pushChar();
+	},
+	rest: (i) => {
+		if (!storeSession || !sim) return;
+		const r = restAtInn({ pc: sim.pc, party: sim.game.party }, storeSession, i);
+		if (r.ok) gameLog("status", `Rested in the ${r.tier} room for ${r.price} gp.`);
+		else gameLog("status", `Cannot rest: ${r.reason}.`);
+		void refreshMerchant();
+		pushParty();
+		pushChar();
+		draw();
 	},
 	close: () => {
 		storeSession = null;

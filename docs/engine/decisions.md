@@ -4226,3 +4226,11 @@ The projectile server def now carries bamRes1 (.pro @0x104); the host decodes
 frame 0 to a canvas (parseBam + webCompression) and draws it oriented along
 travel, falling back to the vector bolt while loading / when absent (asset
 law: original BG2 sprites). Trail retained. e2e projectile lifecycle unchanged.
+
+## 2026-11-12 — round 160: inn rooms (rest for a price) completes STO services
+
+restAtInn charges the offered room tier price (STO roomFlags/roomPrices:
+peasant/merchant/noble/royal) and fully heals + revives the party. The merchant
+window shows a rooms (rest) section for inn-type stores. With buy/sell/drinks/
+identify/cures/rooms, all STO service types are covered. Unit + e2e (paused so
+combat doesn't interfere).

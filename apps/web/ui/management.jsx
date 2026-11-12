@@ -293,6 +293,20 @@ export function MerchantWindow() {
 					))}
 				</div>
 			) : null}
+			{st.rooms?.length ? (
+				<div class="grb-store-drinks">
+					<h3>rooms (rest)</h3>
+					{st.rooms.map((r) => (
+						<div key={r.index} class="grb-store-row">
+							<span class="grb-store-name">{r.tier}</span>
+							<span class="grb-store-price">{r.price} gp</span>
+							<button type="button" onClick={() => actions?.rest(r.index)}>
+								rest
+							</button>
+						</div>
+					))}
+				</div>
+			) : null}
 		</WindowPanel>
 	);
 }

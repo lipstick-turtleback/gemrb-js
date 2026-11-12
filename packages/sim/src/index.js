@@ -360,6 +360,8 @@ export {
 	createSession,
 	IE_INV_ITEM_IDENTIFIED,
 	identifyItem,
+	ROOM_TIERS,
+	restAtInn,
 	sellPrice,
 	sellToStore,
 } from "./store.js";
