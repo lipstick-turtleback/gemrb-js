@@ -324,6 +324,25 @@ export function equippedMainHand({ inv, slotTypes, slotEffect }) {
 }
 
 /**
+ * Off-hand (dual-wield) selection: the left-hand slot (SLOT_EFFECT_LEFT) when
+ * it holds an item distinct from the main hand. A shield projects no weapon
+ * dice (weaponInfoFromHeader → null), so only an off-hand weapon swings.
+ * GemRB Inventory.cpp:2002–2015 CanUseShieldSlot gates two-handed/not-offhand;
+ * the sim relies on the projection dropping non-weapons.
+ * @param {{ inv: { items: EquippableEntry[] }, slotEffect: number[] }} ctx
+ * @param {number} mainSlot the main-hand slot to exclude
+ * @returns {{ slot: number, entry: EquippableEntry | null }}
+ */
+export function equippedOffHand({ inv, slotEffect }, mainSlot = -1) {
+	for (let i = 0; i < slotEffect.length; i++) {
+		if (slotEffect[i] !== SLOT_EFFECT_LEFT || i === mainSlot) continue;
+		const entry = inv.items.find((e) => e.location === i);
+		if (entry) return { slot: i, entry };
+	}
+	return { slot: -1, entry: null };
+}
+
+/**
  * View helper: equipment slot → entry map (only occupied slots).
  * @param {{ items: EquippableEntry[] }} inv
  */

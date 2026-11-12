@@ -73,6 +73,7 @@ import {
 	EA,
 	equippedBySlot,
 	equippedMainHand,
+	equippedOffHand,
 	equippedSlots,
 	FT_ACTIONS,
 	FT_MISC,
@@ -4305,11 +4306,16 @@ function bindTradeUi() {
 	const syncEquippedWeapon = async (owner) => {
 		const ctx = sim?.equip;
 		if (!ctx || !owner) return;
-		const { entry: carried } = equippedMainHand(ctx);
+		const { slot: mainSlot, entry: carried } = equippedMainHand(ctx);
 		const item = carried ? ctx.itemFor(carried.resref) : null;
 		// The header table only exists after the ITM parse (cached promise).
 		await item?.ready?.catch(() => {});
 		owner.weapon = weaponInfoFromHeader(item?.weapon, carried?.resref);
+		// Dual-wield: project the off-hand weapon (null for a shield / empty).
+		const { entry: off } = equippedOffHand(ctx, mainSlot);
+		const offItem = off ? ctx.itemFor(off.resref) : null;
+		await offItem?.ready?.catch(() => {});
+		owner.offhandWeapon = weaponInfoFromHeader(offItem?.weapon, off?.resref);
 	};
 	// The "New hero" reroll re-derives the melee dice too; expose the seam
 	// without hoisting the whole trade binder.

@@ -568,6 +568,21 @@ export function registerCoreActions(registry) {
 			);
 		}
 	}
+	// Dual-wield off-hand swing (Actor.cpp two-weapon fighting): an extra
+	// off-hand attack at a THAC0 penalty. Deviation: flat +8 off-hand (no
+	// proficiency reduction / main-hand penalty modeled); a shield projects no
+	// off-hand weapon so this is a no-op for sword-and-board.
+	function offhandSwing(owner, target, world) {
+		const off = owner.offhandWeapon;
+		if (!off || target.dead) return;
+		const mainWeapon = owner.weapon;
+		const mainThac0 = owner.thac0;
+		owner.weapon = off;
+		owner.thac0 = (mainThac0 ?? 20) + 8;
+		attackPass({ game: world, attacker: owner, target });
+		owner.weapon = mainWeapon;
+		owner.thac0 = mainThac0;
+	}
 	function beginAttack(owner, target, world) {
 		// Sanctuary (Actor.cpp:10951–10963): a sanctified actor cannot be
 		// targeted by attacks, and making an attack breaks the attacker's own
@@ -610,6 +625,7 @@ export function registerCoreActions(registry) {
 			} else {
 				// out of ammo (or melee): swing instead of shooting
 				attackPass({ game: world, attacker: owner, target });
+				offhandSwing(owner, target, world);
 			}
 		}
 		partyAssist(world, owner, target); // attackers join

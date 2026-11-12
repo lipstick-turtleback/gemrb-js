@@ -4550,3 +4550,12 @@ World-map travel (travelTo) now advances gameTime by the WMP node distance →
 hours (documented scale /50, clamped 1–24; default 8h without a map), so day/night
 and actor schedules progress across the journey, and logs "Travelled N hours".
 Extracted travelTo + a __grbMap.travel hook. e2e: noon + 8h travel → night.
+
+## 2026-11-12 — round 193: dual-wield off-hand attacks (P0)
+
+equippedOffHand (equip.js) selects the left-hand (SLOT_EFFECT_LEFT) weapon
+distinct from the main hand; syncEquippedWeapon projects owner.offhandWeapon
+(a shield projects no dice → null). beginAttack's melee branch adds an
+offhandSwing: an extra off-hand attack at +8 THAC0, restoring the main weapon /
+THAC0 after. Deviation: flat off-hand penalty (no proficiency reduction /
+main-hand penalty). Unit dual-wield.test.js (selector + extra swing + restore).

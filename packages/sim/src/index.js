@@ -201,6 +201,7 @@ export {
 	equipEntry,
 	equippedBySlot,
 	equippedMainHand,
+	equippedOffHand,
 	ITEM_NOT_OFFHAND,
 	ITEM_TWO_HANDED,
 	SLOT_ANY,

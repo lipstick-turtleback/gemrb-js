@@ -15,6 +15,9 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 193 adds dual-wield off-hand attacks (left-hand weapon, +8 THAC0 swing).
+[Gap review](./gameplay-gap-review.md).
+
 Round 192 adds overland travel-time advancement (clock/day-night progress).
 [Gap review](./gameplay-gap-review.md).
 
