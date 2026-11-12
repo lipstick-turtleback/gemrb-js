@@ -1229,6 +1229,29 @@ function fxStoneskin(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** State:Invisible op 20 (FXOpcodes.cpp:1736–1775): p2 0 = normal invisibility,
+ * 1/2 = improved/weak (INVIS2). Feeds IsInvisibleTo / GetDefense invis arms. */
+function fxSetInvisible(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	const bit = fx.parameter2 === 0 ? STATE.INVISIBLE : STATE.INVIS2;
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT) stats.baseStateSet(bit);
+	else stats.stateSet(bit);
+	return FX_RESULT.PERMANENT;
+}
+
+/** Cure:Invisible op 47 (FXOpcodes.cpp:2458): clears both invisibility stacks. */
+function fxCureInvisible(_fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	// drop the live invisibility sources so refresh doesn't re-apply them
+	target.fxqueue?.removeAllEffectsByOpcode?.(20);
+	const bits = STATE.INVISIBLE | STATE.INVIS2;
+	stats.baseStateCure(bits);
+	stats.stateCure(bits);
+	return FX_RESULT.PERMANENT;
+}
+
 /** Color:BriefRGB op 50 / Color:DarkenRGB op 51 (FXOpcodes.cpp:2490–2512).
  * location 0xff = global screen tint (Actor.h:871); actor-slot tints are a
  * sprite-color subsystem deferred here. Brief = additive flash, Darken = tint. */
@@ -1250,6 +1273,8 @@ const OPCODE_HANDLERS = {
 	17: fxCurrentHp,
 	50: fxBriefRgb,
 	51: fxDarkenRgb,
+	20: fxSetInvisible,
+	47: fxCureInvisible,
 	119: fxMirrorImage,
 	159: fxMirrorImage,
 	218: fxStoneskin,

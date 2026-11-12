@@ -185,6 +185,8 @@ export const STATE = Object.freeze({
 	POISONED: 0x4000,
 	HASTED: 0x8000,
 	SLOWED: 0x10000,
+	INVISIBLE: 0x10, // ie_stats.h:90 — op 20 State:Invisible
+	INVIS2: 0x400000, // ie_stats.h:116 — improved/weak invisibility stack
 });
 
 /**

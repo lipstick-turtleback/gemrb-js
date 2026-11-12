@@ -13,6 +13,7 @@ import {
 	DAMAGE_TYPE,
 	damageActor,
 	FX_DURATION,
+	isInvisibleTo,
 	refreshActorEffects,
 	STAT,
 	StatTable,
@@ -191,4 +192,37 @@ test("op 119 mirror image pops an image instead of the body (rng != 1)", () => {
 	assert.equal(dealt, 0, "image absorbs the hit");
 	assert.equal(a.hp, 10);
 	assert.equal(a.stats.getStat(STAT.MIRRORIMAGES), 2);
+});
+
+test("op 20 invisibility hides from observers; op 193 sees through; op 47 cures", () => {
+	const a = makeActor();
+	const watcher = makeActor();
+	const seer = makeActor();
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 20, parameter2: 0 })],
+		resref: "SPL",
+		slot: 0,
+		game: game(),
+	});
+	applyEquipEffects({
+		owner: seer,
+		effects: [eq({ opcode: 193, parameter2: 1 })],
+		resref: "ITEM",
+		slot: 0,
+		game: game(),
+	});
+	refreshActorEffects(a, game());
+	refreshActorEffects(seer, game());
+	assert.equal(isInvisibleTo(a, watcher), true, "invisible to a normal observer");
+	assert.equal(isInvisibleTo(a, seer), false, "see-invisible pierces");
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 47, timingMode: FX_DURATION.INSTANT_PERMANENT })],
+		resref: "SPL",
+		slot: 0,
+		game: game(),
+	});
+	refreshActorEffects(a, game());
+	assert.equal(isInvisibleTo(a, watcher), false, "cure invisibility reveals");
 });

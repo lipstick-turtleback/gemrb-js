@@ -15,6 +15,10 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 184 adds invisibility/cure (op 20/47) + fixes effect-queue cleanup
+(tombstones no longer re-apply on refresh).
+[Gap review](./gameplay-gap-review.md).
+
 Round 183 adds mirror image + stoneskin hit absorption (op 119/159/218).
 [Gap review](./gameplay-gap-review.md).
 

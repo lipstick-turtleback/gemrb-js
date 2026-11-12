@@ -257,6 +257,10 @@ export class EffectQueue {
 	 * effect, running the trigger/expire state machine first.
 	 */
 	refresh(game) {
+		// Sweep JUST_EXPIRED tombstones first (Map::UpdateScripts Cleanup runs
+		// before RefreshEffects each tick, Map.cpp:501) so a removed/cured
+		// effect is not re-applied by the pass below.
+		this.cleanup();
 		for (const fx of this.effects) this._applyStep(fx, 0, game, this.owner);
 	}
 

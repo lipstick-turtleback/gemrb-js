@@ -4472,3 +4472,13 @@ mirror image pops an image on a 1-in-(n+1) miss of the real body
 (Actor.cpp:4346–4354, LuckyRoll). Defensive spells/items now actually protect.
 Unit opcode-batch (absorb physical-not-magic; image pops) green. Deviation:
 decrement writes a stat modifier (upstream decrements the effect param1).
+
+## 2026-11-12 — round 184: invisibility / cure + effect-queue cleanup fix
+
+Added STATE.INVISIBLE/INVIS2 and op 20 State:Invisible (normal vs improved/weak,
+FXOpcodes.cpp:1736) + op 47 Cure:Invisible (drops live sources + cures both
+stacks). Ties into the existing IsInvisibleTo / GetDefense invisibility arms and
+op 193 see-invisible, closing the stealth loop. Fixed a latent queue bug:
+refresh() re-applied JUST_EXPIRED tombstones; it now sweeps cleanup() first
+(Map.cpp:501 Cleanup-before-Refresh order), so cured/removed effects stay gone.
+Unit: invisible to normal observer, see-invisible pierces, cure reveals.
