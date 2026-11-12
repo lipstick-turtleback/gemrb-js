@@ -1150,6 +1150,52 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBeLessThan(27);
 	});
 
+	// Party AI: with only the PC ordered to attack, an idle companion auto-joins.
+	test("party AI auto-engages idle companions", async ({ page }) => {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		await page.check("#party-ai");
+		const pt = await page.evaluate(() => {
+			const { pc, map, game } = window.__grbSim;
+			const enemy = map.actors[0];
+			const companion = map.actors[1];
+			if (!game.party.includes(companion)) game.party.push(companion);
+			for (const a of [pc, companion]) {
+				a.thac0 = 1;
+				a.hp = a.hpMax = 200;
+			}
+			pc.movable.stop();
+			pc.pos = { x: enemy.pos.x + 20, y: enemy.pos.y };
+			pc.movable.stamp();
+			window.__grbSim.selectedParty = new Set([pc]); // only the PC selected
+			const c = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			c.scale = 2;
+			c.tx = width / 2 - enemy.pos.x * c.scale;
+			c.ty = height / 2 - enemy.pos.y * c.scale;
+			return {
+				x: enemy.pos.x * c.scale + c.tx,
+				y: enemy.pos.y * c.scale + c.ty,
+				comp: companion.globalId,
+			};
+		});
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.click(box.x + pt.x, box.y + pt.y);
+		await expect
+			.poll(
+				() =>
+					page.evaluate((id) => {
+						const c = window.__grbSim.game.party.find((a) => a.globalId === id);
+						return Boolean(c && (c.currentTarget || c.inCombat));
+					}, pt.comp),
+				{ timeout: 20_000 },
+			)
+			.toBe(true);
+	});
+
 	// Combat harness: casting a spell mid-fight works (heal on self while the
 	// brawl runs) — spells are not blocked by combat.
 	test("spell can be cast during an active fight", async ({ page }) => {

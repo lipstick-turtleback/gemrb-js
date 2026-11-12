@@ -4454,3 +4454,11 @@ Global location 0xff (Actor.h:871) emits an onScreenColor seam; the host renders
 full-screen fade layer (brief additive flash decays ~800ms; darken = persistent
 tint cleared on area change). Actor-slot sprite tints deferred (documented).
 Unit (opcode-batch) + e2e (tint persists, flash decays).
+
+## 2026-11-12 — round 182: party AI auto-engage (P0)
+
+beginAttack now calls partyAssist both directions: idle companions join a party
+member's attack, and rally to the attacker when a party member is struck. Gated
+by CS_PARTY_AI (Game.h:68); only orders actors with no current action/queue/
+movement so it terminates. Makes fights feel like a party without micromanagement.
+Unit party-ai.test.js (on/off/busy) + e2e (only PC selected, companion auto-joins).

@@ -15,6 +15,9 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 182 adds party AI auto-engage (idle companions join / rally in combat).
+[Gap review](./gameplay-gap-review.md).
+
 Round 181 adds screen darkening + brief RGB flash (op 50/51 global tint).
 [Gap review](./gameplay-gap-review.md).
 

@@ -21,6 +21,7 @@ import {
 import {
 	ANI,
 	CS_HIDEGUI,
+	CS_PARTY_AI,
 	DS_AREA,
 	DS_CONSOLE,
 	DS_HEAD,
@@ -536,6 +537,35 @@ export function registerCoreActions(registry) {
 	// held in AttackReevaluate), and once per combat round it rolls real
 	// THAC0 swings + weapon damage through combat.attackPass.
 	const ROUND_TICKS = 60; // one 6 s GemRB combat round at the 10 Hz sim tick
+	// Party AI auto-engage (gap review P0): when a party member fights, idle
+	// companions join against the same foe; when a party member is struck, the
+	// rest rally to its attacker. Gated by CS_PARTY_AI (Game.h:68) and only
+	// orders actors with no current action/queue/movement, so it terminates.
+	function partyAssist(world, combatant, enemy) {
+		if (!world || !((world.controlStatus ?? 0) & CS_PARTY_AI)) return;
+		const party = world.party ?? [];
+		if (!party.includes(combatant) || !enemy || enemy.dead) return;
+		for (const p of party) {
+			if (p === combatant || p.dead || p === enemy) continue;
+			if (p.currentAction || p.actionQueue?.length || p.movable?.inMove) continue;
+			if (p.currentTarget === enemy) continue;
+			p.queueActions(
+				[
+					{
+						id: 3,
+						name: "attack",
+						int0: 0,
+						int1: 0,
+						int2: 0,
+						str0: "",
+						str1: "",
+						object: { fields: [enemy.globalId, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], name: "" },
+					},
+				],
+				world,
+			);
+		}
+	}
 	function beginAttack(owner, target, world) {
 		owner.movable?.stop(); // GemRB Stop() before turning to attack
 		faceTarget(owner, target);
@@ -572,6 +602,8 @@ export function registerCoreActions(registry) {
 				attackPass({ game: world, attacker: owner, target });
 			}
 		}
+		partyAssist(world, owner, target); // attackers join
+		partyAssist(world, target, owner); // defenders rally
 	}
 	// GameScript::AttackCore walk-or-swing limb (GSUtils.cpp:1582–1590):
 	// out of `weaponRange` feet — Actor::GetWeaponRange = min(header Range+1,
