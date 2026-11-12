@@ -1129,6 +1129,11 @@ async function quickLoad() {
 }
 el("quick-save")?.addEventListener("click", () => void quickSave());
 el("quick-load")?.addEventListener("click", () => void quickLoad());
+el("fallen-load")?.addEventListener("click", () => {
+	el("fallen").hidden = true;
+	void quickLoad();
+});
+el("fallen-restart")?.addEventListener("click", () => location.reload());
 
 async function prepareAreaView(scheduler, name) {
 	const area = await composeAreaView({ scheduler, name });
@@ -2187,14 +2192,17 @@ async function startSim(resume = null) {
 			regen.tick += n;
 			if (pcDead) {
 				if (!regen.deadTicks) gameLog("status", `${sim.pc.name} has fallen.`);
+				el("fallen").hidden = false; // loss/restart affordance
 				regen.deadTicks += n;
 				if (regen.deadTicks >= 36) {
 					sim.pc.internalFlags &= ~IF_REALLYDIED;
 					sim.pc.hp = 1;
 					regen.deadTicks = 0;
+					el("fallen").hidden = true;
 					gameLog("status", `${sim.pc.name} rises again.`);
 				}
 			} else {
+				el("fallen").hidden = true;
 				regen.deadTicks = 0;
 				while (regen.tick >= REGEN_TICKS && sim.pc.hp < sim.pc.hpMax && sim.pc.hp > 0) {
 					regen.tick -= REGEN_TICKS;

@@ -2021,6 +2021,29 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect.poll(() => page.evaluate(() => window.__grbSim.pc.hp)).toBeGreaterThan(1);
 	});
 
+	// Fallen overlay: shows on leader death with Load/Restart, hides on revive.
+	test("fallen overlay offers load/restart on leader death", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.hp = 0;
+			pc.internalFlags = (pc.internalFlags ?? 0) | 0x1; // IF_REALLYDIED
+		});
+		const fallen = page.locator("#fallen");
+		await expect(fallen).toBeVisible({ timeout: 10_000 });
+		await expect(fallen).toContainText("You have fallen");
+		await expect(page.locator("#fallen-restart")).toBeVisible();
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.internalFlags &= ~0x1;
+			pc.hp = 5;
+		});
+		await expect(fallen).toBeHidden({ timeout: 10_000 });
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

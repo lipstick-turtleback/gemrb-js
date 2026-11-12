@@ -185,6 +185,16 @@
 			<div id="ctx-menu" hidden></div>
 			<!-- Mini hover info chip (main.js updateActorTip): hp / race /
 			     class / hostility of the hovered actor, DOM over the canvas. -->
+			<div id="fallen" hidden role="alertdialog" aria-label="party leader fallen">
+				<div class="grb-fallen-card">
+					<h3>You have fallen</h3>
+					<p class="dim">The party leader is down. Load a save or restart the journey.</p>
+					<div class="grb-fallen-actions">
+						<button type="button" id="fallen-load">Load quick save</button>
+						<button type="button" id="fallen-restart">Restart</button>
+					</div>
+				</div>
+			</div>
 			<div id="actor-tip" hidden></div>
 			<!-- Left-click inspect chip: persistent highlight comment for the
 			     selected object / info region (main.js setFocusTarget). -->

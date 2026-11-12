@@ -4296,3 +4296,11 @@ A subtle screen-space radial edge-darkening (transparent center → 0.32 black a
 the corners) draws the eye to the lit party at center and gives the world a
 sense of depth without obscuring the art. Host presentation layer above the
 world raster, below the DOM HUD. Screenshot confirms the focus/depth effect.
+
+## 2026-11-12 — round 169: fallen overlay (intuitive loss / restart)
+
+When the party leader dies (IF_REALLYDIED) a frosted "You have fallen" overlay
+offers Load quick save / Restart (reload); it hides on the host's auto-revive or
+a manual revive. Gives the play loop a clear loss + restart affordance without
+blocking the existing regen/revive demo behavior. e2e asserts show on death and
+hide on revive.

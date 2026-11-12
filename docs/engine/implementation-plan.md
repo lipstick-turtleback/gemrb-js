@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 169 adds a fallen overlay (Load quick save / Restart) on leader death
+for an intuitive loss/restart loop.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 168 adds an atmospheric vignette for spatial depth / focus on the
 party.
 [UI overhaul](../web/ui-overhaul.md).

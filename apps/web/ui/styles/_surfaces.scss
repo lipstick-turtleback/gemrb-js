@@ -737,3 +737,38 @@
 .grb-heal {
 	color: #78ffaf;
 }
+
+#fallen {
+	position: absolute;
+	inset: 0;
+	z-index: 60;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: rgba(10, 6, 4, 0.55);
+	backdrop-filter: blur(3px);
+	-webkit-backdrop-filter: blur(3px);
+}
+#fallen[hidden] {
+	display: none;
+}
+.grb-fallen-card {
+	background: var(--glass-strong);
+	border: 1px solid rgba(255, 90, 78, 0.5);
+	border-radius: 10px;
+	padding: 20px 28px;
+	text-align: center;
+	box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+.grb-fallen-card h3 {
+	margin: 0 0 6px;
+	color: #ff6b5e;
+	font-size: 20px;
+	letter-spacing: 0.04em;
+}
+.grb-fallen-actions {
+	display: flex;
+	gap: 10px;
+	justify-content: center;
+	margin-top: 14px;
+}
