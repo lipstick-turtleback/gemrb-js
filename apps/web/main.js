@@ -893,11 +893,31 @@ async function openWorldMap() {
 		}
 	}
 }
+function travelTo(areaResRef) {
+	worldmap.set({ ...worldmap.get(), open: false });
+	if (!areaResRef) return;
+	// Overland travel advances the world clock (TRAVEL-02): WMP node
+	// distance → hours (documented scale; default 8h without a map), so
+	// day/night and schedules progress across the journey.
+	const map = worldmap.get().map;
+	let hours = 8;
+	if (map && sim?.map?.id) {
+		const key = (r) => (r ?? "").toUpperCase();
+		const from = map.areas.find((a) => key(a.areaResRef) === key(sim.map.id));
+		const to = map.areas.find((a) => key(a.areaResRef) === key(areaResRef));
+		if (from && to) {
+			hours = Math.max(1, Math.min(24, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 50)));
+		}
+	}
+	if (sim?.game) {
+		const t = sim.game.time;
+		sim.game.gameTime += hours * t.hourSec * t.ticksPerSec;
+		gameLog("world", `Travelled ${hours} hours to ${areaResRef}.`);
+	}
+	void loadArea(areaResRef);
+}
 bindWorldMapHandlers({
-	travel: (areaResRef) => {
-		worldmap.set({ ...worldmap.get(), open: false });
-		if (areaResRef) void loadArea(areaResRef);
-	},
+	travel: travelTo,
 	close: () => worldmap.set({ ...worldmap.get(), open: false }),
 });
 el("open-worldmap")?.addEventListener("click", () => void openWorldMap());
@@ -2212,6 +2232,7 @@ async function startSim(resume = null) {
 			worldmap.set({ ...worldmap.get(), map, open: true, selected: null });
 			void ensureWorldMapBitmap(map);
 		},
+		travel: (r) => travelTo(r),
 		worldMapBitmap: () => wmBitmap,
 		castCount: () => castCount,
 		screenColor: (c) => {

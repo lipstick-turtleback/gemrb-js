@@ -4543,3 +4543,10 @@ beginAttack refuses a swing against a sanctified target and breaks the
 attacker's own sanctuary on attack (Actor.cpp:10951–10963); partyAssist skips
 sanctified foes. A pacifist buff now actually prevents being attacked. Unit
 sanctuary.test.js (blocks attacks, cure restores, attack breaks own sanctuary).
+
+## 2026-11-12 — round 192: overland travel advances the world clock (TRAVEL-02)
+
+World-map travel (travelTo) now advances gameTime by the WMP node distance →
+hours (documented scale /50, clamped 1–24; default 8h without a map), so day/night
+and actor schedules progress across the journey, and logs "Travelled N hours".
+Extracted travelTo + a __grbMap.travel hook. e2e: noon + 8h travel → night.

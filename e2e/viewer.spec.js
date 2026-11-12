@@ -1322,6 +1322,35 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#spellbook .grb-sp-spent")).toHaveCount(0, { timeout: 5_000 });
 	});
 
+	// Overland travel advances the world clock by the WMP node distance.
+	test("world-map travel advances the clock", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbMap.setHour(12);
+			window.__grbMap.setWorldMap({
+				width: 800,
+				height: 600,
+				areas: [
+					{ areaResRef: "AR0601", x: 0, y: 0, links: [] },
+					{ areaResRef: "AR0602", x: 400, y: 0, links: [] },
+				],
+				links: [],
+			});
+		});
+		await page.evaluate(() => window.__grbMap.travel("AR0602"));
+		await expect(page.locator("#messages")).toContainText(/Travelled 8 hours/i, {
+			timeout: 30_000,
+		});
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim?.map?.id), { timeout: 30_000 })
+			.toBe("AR0602");
+		// 12:00 + 8h = 20:00 → night
+		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(false);
+	});
+
 	// Preact overlay layer (AGENTS.md pixels-vs-DOM law): the message window
 	// renders the onDisplayString seam (DS_CONSOLE), windows drag by their
 	// title bar and resize by edge handles, and engine state (Scriptable.
