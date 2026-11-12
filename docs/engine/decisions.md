@@ -4144,3 +4144,10 @@ The host applies a subtle global night tint (screen-space overlay) when
 Overlays (persisted). Stated deviation: GemRB reloads per-area light tables on
 the day/night rollover; the sim has no per-area light data, so a global tint
 stands in. __grbMap.setHour/isDay hooks; e2e asserts day/night flips + screenshot.
+
+## 2026-11-12 — round 149: area-map click-to-move
+
+The area-map canvas now issues a walk order on click: canvas coords are mapped
+through the map's fit/zoom transform to world coords and handed to the same
+orderWalk path as world clicks (__grbMap.walkTo). e2e clicks the map and asserts
+the party's destination matches the clicked world point.

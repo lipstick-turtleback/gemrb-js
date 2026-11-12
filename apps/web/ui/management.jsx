@@ -168,7 +168,27 @@ export function MapWindow() {
 				</span>
 			}
 		>
-			<canvas ref={canvasRef} width={460} height={330} class="grb-map-canvas" />
+			<canvas
+				ref={canvasRef}
+				width={460}
+				height={330}
+				class="grb-map-canvas"
+				title="click to move the party"
+				onClick={(e) => {
+					const cv = canvasRef.current;
+					const bmp = window.__grbMap?.bitmap;
+					if (!cv || !bmp) return;
+					const r = cv.getBoundingClientRect();
+					const W = cv.width;
+					const H = cv.height;
+					const scale = Math.min(W / bmp.width, H / bmp.height) * zoom;
+					const ox = (W - bmp.width * scale) / 2;
+					const oy = (H - bmp.height * scale) / 2;
+					const px = ((e.clientX - r.left) / r.width) * W;
+					const py = ((e.clientY - r.top) / r.height) * H;
+					window.__grbMap?.walkTo?.((px - ox) / scale, (py - oy) / scale);
+				}}
+			/>
 		</WindowPanel>
 	);
 }

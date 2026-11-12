@@ -1816,6 +1816,43 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(true);
 	});
 
+	// Area map click-to-move: clicking the map issues a walk order.
+	test("clicking the area map moves the party", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.check("#walk");
+		await page.keyboard.press("m");
+		const cv = page.locator("#map canvas");
+		await expect(cv).toBeVisible();
+		const pt = await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			const bmp = window.__grbMap.bitmap;
+			const W = 460;
+			const H = 330;
+			const scale = Math.min(W / bmp.width, H / bmp.height);
+			const ox = (W - bmp.width * scale) / 2;
+			const oy = (H - bmp.height * scale) / 2;
+			const tx = pc.x + 120;
+			const ty = pc.y + 60;
+			return { px: ox + tx * scale, py: oy + ty * scale, tx, ty };
+		});
+		const bb = await cv.boundingBox();
+		await page.mouse.click(bb.x + (pt.px / 460) * bb.width, bb.y + (pt.py / 330) * bb.height);
+		await expect
+			.poll(() =>
+				page.evaluate(
+					({ tx, ty }) => {
+						const d = window.__grbSim.pc.movable.destination;
+						return d ? Math.hypot(d.x - tx, d.y - ty) : 999;
+					},
+					{ tx: pt.tx, ty: pt.ty },
+				),
+			)
+			.toBeLessThan(40);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

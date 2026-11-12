@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 149 adds area-map click-to-move (map coords → orderWalk).
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 148 adds a day/night ambient tint driven by the sim clock (global
 night overlay; per-area light tables unported), dev-toggleable.
 [Rendering order](./specs/rendering-order.md).

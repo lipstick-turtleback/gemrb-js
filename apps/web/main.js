@@ -1994,6 +1994,7 @@ async function startSim(resume = null) {
 		setWorldMap: (map) => worldmap.set({ ...worldmap.get(), map, open: true, selected: null }),
 		castCount: () => castCount,
 		isDay: () => (sim ? isDay(sim.game) : true),
+		walkTo: (wx, wy) => orderWalk(wx * camera.scale + camera.tx, wy * camera.scale + camera.ty),
 		setHour: (h) => {
 			if (!sim) return;
 			const t = sim.game.time;
