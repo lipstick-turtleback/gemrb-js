@@ -9,8 +9,12 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { CRE_EFFECT_V2_SIZE, decodeCreEffect } from "./cre.js";
+
 /** Feature-block record size (ITMImporter.cpp:245). */
 export const EFFECT_V1_SIZE = 48;
+/** Standalone EFF V2 file: 8-byte header + 264-byte V2 body (EFFImporter.cpp:29–73). */
+export const EFF_V2_FILE_SIZE = 8 + CRE_EFFECT_V2_SIZE;
 
 /** @returns {string} 8-char ResRef from ASCII, NUL-trimmed, upper-cased (same normalization as every format reader here) */
 function readResRef(dv, offset) {
@@ -82,4 +86,33 @@ export function readEffectV1(dv, offset) {
 		isVariable: dv.getUint16(offset + 44, true),
 		isSaveForHalfDamage: dv.getUint16(offset + 46, true),
 	};
+}
+
+/**
+ * Standalone `.EFF` file parser. EFF V2.0 is an 8-byte header ("EFF " + "V2.0")
+ * followed by the 264-byte V2 effect body (the same record embedded in CRE/SPL/
+ * ITM, whose leading 8 bytes echo the signature). EFFImporter.cpp:29–73 reads the
+ * signature, seeks past the header, and decodes the body via GetEffectV20.
+ * @param {Uint8Array|ArrayBuffer} input
+ * @param {string} [name]
+ * @returns {object} the decoded effect (version 2) with the file signature
+ */
+export function parseEff(input, name = "<memory>") {
+	const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+	if (bytes.length < 8) {
+		throw new Error(`EFF ${name}: truncated header (${bytes.length} bytes)`);
+	}
+	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+	let signature = "";
+	let version = "";
+	for (let i = 0; i < 4; i++) signature += String.fromCharCode(dv.getUint8(i));
+	for (let i = 4; i < 8; i++) version += String.fromCharCode(dv.getUint8(i));
+	if (signature !== "EFF " || version !== "V2.0") {
+		throw new Error(`EFF ${name}: unsupported signature "${signature}${version}" (V2.0 only)`);
+	}
+	if (bytes.length < EFF_V2_FILE_SIZE) {
+		throw new Error(`EFF ${name}: truncated body (${bytes.length}, need ${EFF_V2_FILE_SIZE})`);
+	}
+	const body = decodeCreEffect(bytes.subarray(8, 8 + CRE_EFFECT_V2_SIZE));
+	return { name, signature, fileVersion: version, ...body };
 }

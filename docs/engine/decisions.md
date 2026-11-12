@@ -4639,7 +4639,17 @@ effort, super well-tested; original-script end-to-end first, web UI migration la
 New docs/engine/format-coverage.md: recursive inventory of all 44 IE resource types
 (TYPE_BY_EXT) mapped to parser/test/status/usage/structure-authority, with a
 prioritized gap list. Implemented two missing parsers with full named-field decode
-+ sentinel unit tests: vvc.js (0x1EC spell-effect record, IESDP vvc_v1 + GemRB
-ScriptedAnimation.cpp) and chu.js (GUI windows + control table + 6 typed controls,
-IESDP chu_v1 + NearInfinity chu/). Policy recorded: every original parser is wanted
-for preservation even if the web host replaces it at runtime.
+
+- sentinel unit tests: vvc.js (0x1EC spell-effect record, IESDP vvc_v1 + GemRB
+  ScriptedAnimation.cpp) and chu.js (GUI windows + control table + 6 typed controls,
+  IESDP chu_v1 + NearInfinity chu/). Policy recorded: every original parser is wanted
+  for preservation even if the web host replaces it at runtime.
+
+## 2026-11-12 — round 203: standalone EFF V2 + FNT parsers (coverage continues)
+
+parseEff (effect.js) reads the standalone .EFF V2.0 file (8-byte header + 264-byte
+V2 body via decodeCreEffect; EFFImporter.cpp:29–73) + eff.test.js. parseFnt (fnt.js)
+decodes the EE bitmap font — header counts drive char-code/size-metric/glyph-metric/
+kerning/coordinate sections (IESDP fnt_v1) + fnt.test.js. format-coverage.md updated:
+EFF + FNT now ✅. Remaining preservation parsers: VEF, VAR/CHR, WFX/MUS/WAV, TOH/TOT,
+BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF.

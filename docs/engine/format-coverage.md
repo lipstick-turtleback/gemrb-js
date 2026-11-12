@@ -31,7 +31,7 @@ Legend: ✅ parsed + unit-tested · 🟡 partial / host-inline · ❌ no parser 
 | CRE | 0x3f1   | `cre.js`                    | `cre.test.js`, `cre-real-disc`                    | ✅     | creature stats/inventory/spells                    | IESDP + NI `cre/` + WeiDU `cre.ml`          |
 | ITM | 0x3ed   | `itm.js`                    | `itm.test.js`, `itm-real-disc`, `format-crossref` | ✅     | items / weapon headers / equipping fx              | IESDP + NI `itm/`                           |
 | SPL | 0x3ee   | `spl.js`                    | `spl.test.js`, `format-crossref`                  | ✅     | spells / headers / effects                         | IESDP + NI `spl/`                           |
-| EFF | 0x3f8   | `effect.js` (embedded V1)   | `format-crossref`, `effects`                      | 🟡     | effect record (V1 read; **standalone .EFF V2 ❌**) | IESDP + NI `effects/` + GemRB `EFFImporter` |
+| EFF | 0x3f8   | `effect.js` (V1 + standalone V2 `parseEff`) | `format-crossref`, `eff.test.js` | ✅ | effect record (embedded V1 + standalone .EFF V2) | IESDP `eff_v1/v2` + NI `effects/` + GemRB `EFFImporter` |
 | DLG | 0x3f3   | `dlg.js`                    | `dlg.test.js`                                     | ✅     | dialogue state machine                             | IESDP + WeiDU `dlg.ml`                      |
 | BCS | 0x3ef   | `bcs.js`                    | `bcs.test.js`, `bcs-real-disc`                    | ✅     | compiled scripts                                   | IESDP + WeiDU `bcsparser.mly`               |
 | STO | 0x3f6   | `sto.js`                    | `sto.test.js`                                     | ✅     | stores / services                                  | IESDP + NI `sto/`                           |
@@ -57,7 +57,7 @@ The web UI may replace CHU/FNT at runtime, but the bytes must still parse + test
 | WFX          | 0x5             | ❌     | weather effects; NI `other/`                             |
 | MUS          | 0xffe           | 🟡     | music list (host audio); NI `sound/`                     |
 | WAV          | 0x4             | 🟡     | PCM audio (host `sound.js`); NI `sound/`                 |
-| FNT          | 0x400           | ❌     | bitmap fonts (parse even though web uses CSS); NI `fnt/` |
+| FNT          | 0x400           | ✅     | `fnt.js` + `fnt.test.js` — EE bitmap font (sizes/glyphs/kerning/coords); IESDP `fnt_v1` |
 | MVE/WBM      | 0x2             | ❌     | movies (container parse); NI `video/`                    |
 | BIO/RES      | 0x3fe           | ❌     | biography text; NI `text/`                               |
 | INI/SRC      | 0x802/0x803     | ❌     | config / EE script source (text)                         |
@@ -73,12 +73,14 @@ The web UI may replace CHU/FNT at runtime, but the bytes must still parse + test
 2. ✅ **CHU parser** (round 202): `chu.js` decodes header/windows/control table +
    typed controls (button/slider/textedit/textarea/label/scrollbar) + `chu.test.js`.
    Authority: IESDP `chu_v1`, NI `chu/`.
-3. **Standalone EFF V2** (🟡→✅): `effect.js` reads the 48-byte V1 record; add the
-   264-byte V2 reader (`decodeCreEffect` already walks V2 for CRE) as a standalone
-   `.EFF` parser + test. Authority: GemRB `EFFImporter.cpp`, NI `effects/`.
-4. **VEF** (❌): composite visual effect (BAM + VVC + sound timing). Authority: NI
+3. ✅ **Standalone EFF V2** (round 203): `parseEff` reads the 8-byte header + the
+   264-byte V2 body (via `decodeCreEffect`) + `eff.test.js`. Authority: IESDP
+   `eff_v2`, GemRB `EFFImporter.cpp:29–73`.
+4. ✅ **FNT** (round 203): `fnt.js` decodes the EE bitmap font (header counts →
+   char codes / size metrics / glyph metrics / kerning / coordinates) + `fnt.test.js`.
+   Authority: IESDP `fnt_v1`.
+5. **VEF** (❌): composite visual effect (BAM + VVC + sound timing). Authority: NI
    `vef/`.
-5. **FNT** (❌): bitmap font glyphs. Authority: NI `fnt/`, IESDP `fnt_v1`.
 6. **VAR / CHR** (❌): save-variable + exported-character completeness. Authority:
    NI `var/`, `cre/`.
 7. **WFX / MUS / WAV** (❌/🟡): weather + music + PCM. Authority: NI `other/`,
