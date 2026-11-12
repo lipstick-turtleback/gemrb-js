@@ -4631,3 +4631,15 @@ extended header field offsets, pinned against NearInfinity SplResource / IESDP /
 GemRB SPLImporter.cpp:93–134/:172–219 with sentinels (incl. the targetNumber 0⇒1
 and projectileAnimation 0/1-same quirks). Effect V1 + ITM + SPL now all
 cross-referenced to the structure authorities.
+
+## 2026-11-12 — round 202: full format-coverage audit + VVC/CHU parsers
+
+User: parse/document every original data format (even unused ones like CHU), max
+effort, super well-tested; original-script end-to-end first, web UI migration later.
+New docs/engine/format-coverage.md: recursive inventory of all 44 IE resource types
+(TYPE_BY_EXT) mapped to parser/test/status/usage/structure-authority, with a
+prioritized gap list. Implemented two missing parsers with full named-field decode
++ sentinel unit tests: vvc.js (0x1EC spell-effect record, IESDP vvc_v1 + GemRB
+ScriptedAnimation.cpp) and chu.js (GUI windows + control table + 6 typed controls,
+IESDP chu_v1 + NearInfinity chu/). Policy recorded: every original parser is wanted
+for preservation even if the web host replaces it at runtime.

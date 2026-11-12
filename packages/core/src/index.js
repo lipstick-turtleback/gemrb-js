@@ -39,6 +39,7 @@ export {
 } from "./formats/bcs.js";
 export { openBifArchive } from "./formats/bif.js";
 export { decodeBmp } from "./formats/bmp.js";
+export { CHU_CONTROL, CHU_HEADER_SIZE, CHU_WINDOW_SIZE, parseChu } from "./formats/chu.js";
 export {
 	CRE_ITEM_SLOTS,
 	Cre,
@@ -118,6 +119,7 @@ export { parseSto, STO_V1, STO_V1_1, STORE_FLAGS, STORE_TYPE } from "./formats/s
 export { parse2da, queryRow } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk, TLK_FLAG_SOUND } from "./formats/tlk.js";
+export { parseVvc, VVC_SIZE } from "./formats/vvc.js";
 export {
 	parseWed,
 	readDoor,
