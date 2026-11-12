@@ -4611,3 +4611,15 @@ acquires the next foe. Unit reevaluate.test.js. Also rewrote gameplay-gap-review
 to reflect rounds 177–198 (party AI, formations, ammo, dual-wield+proficiency,
 spell resource loop, ~50 opcodes, screen shake/darken, level-up, travel time +
 encounters all ✅) and re-prioritized the remaining gaps.
+
+## 2026-11-12 — round 200: right-drag pan + reference sources + format cross-ref tests
+
+User: right-drag must move the map (no obvious pan before). Right-drag now pans
+the viewport (middle still pans); right-click (no drag) keeps the action menu /
+cancel. Help + hint text updated to the current schema. Registered NearInfinity
+(LGPL-2.1, format structs + opcode classes) and WeiDU (GPL-2.0, parsers + script
+grammars) as read-only structure references alongside the GemRB oracle + IESDP;
+new docs/engine/reference-sources.md maps each subsystem to its best authority
+(GemRB wins behavior; structure refs inform layouts). Added format-crossref.test.js:
+sentinel-value tests pinning the effect V1 (48 B) and ITM extended header (56 B)
+field offsets against NearInfinity/IESDP/GemRB, incl. signed thac0/damage bonuses.

@@ -5168,8 +5168,9 @@ view.addEventListener("wheel", (e) => {
 			closeCtxMenu();
 			view.classList.add("dragging");
 		}
-		if (gesture.button === 1) {
-			// middle button pans the viewport (GameControl.cpp:1537/2266)
+		if (gesture.button === 1 || gesture.button === 2) {
+			// middle or right drag pans the viewport (user: right-drag moves the
+			// map; middle also pans, GameControl.cpp:1537/2266)
 			camera.tx += point.x - gesture.last.x;
 			camera.ty += point.y - gesture.last.y;
 			draw();
@@ -5186,6 +5187,7 @@ view.addEventListener("wheel", (e) => {
 		cancelGesture(event);
 		selRectEl.hidden = true;
 		if (button === 1) return; // middle only pans
+		if (button === 2 && dragged) return; // right-drag pans, no menu
 		if (button === 0 && dragged) {
 			selectInRect(start, point); // left-drag = MakeSelection
 			return;

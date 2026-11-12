@@ -21,10 +21,23 @@ without problems for the foreseeable future — needing nothing but the
 player's original data files. (Full mission statement: README "Why this
 exists".)
 
-- Upstream reference checkout: `_blobs_/gemrb-master` — read-only, never
-  edited, never shipped. Cite it as paths relative to its `gemrb/` dir
-  (e.g. `core/Scriptable/Scriptable.cpp:187`).
-- IESDP reference mirror: [`docs/refs/iesdp`](docs/refs/iesdp).
+- **Behavioral oracle:** `_blobs_/gemrb-master` (GemRB, C++, GPL-2.0) — read-only,
+  never edited, never shipped. Cite it as paths relative to its `gemrb/` dir
+  (e.g. `core/Scriptable/Scriptable.cpp:187`). The authority on _runtime behavior_.
+- **Structure references** (read-only, never shipped) — authorities on _file
+  formats / data layouts_, used to cross-check the `packages/core` parsers:
+  - `_blobs_/NearInfinity-devel` (NearInfinity, Java, LGPL-2.1): per-resource
+    struct definitions under `src/org/infinity/resource/{are,cre,itm,spl,sto,…}`
+    and per-opcode classes under `…/resource/effects/OpcodeNNN.java`; correctness
+    checkers under `…/check/`. Cite as `NearInfinity: src/org/infinity/…`.
+  - `_blobs_/weidu-devel` (WeiDU, OCaml, GPL-2.0): format parsers (`src/cre.ml`,
+    `src/itm.ml`, …) and BCS/BCS-script grammars (`src/bcsparser.mly`,
+    `src/bafparser.mly`). Cite as `WeiDU: src/cre.ml`.
+- IESDP reference mirror: [`docs/refs/iesdp`](docs/refs/iesdp) (opcode/field tables).
+- When sources disagree, **GemRB wins for behavior**, NearInfinity/WeiDU/IESDP
+  inform structure; record the contest and the winner in `docs/engine/decisions.md`
+  (e.g. the signed saves/resists block: GemRB `ieByteSigned` beat IESDP's unsigned
+  labels). See [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md).
 
 ## Non-negotiable rules
 
@@ -122,17 +135,18 @@ The one rule that decides where any new visual belongs:
 
 Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find player-facing rules, port coverage, and links to the subsystem specs.
 
-| Path                                                                       | Purpose                                               |
-| -------------------------------------------------------------------------- | ----------------------------------------------------- |
-| [`_plan_/plan.md`](_plan_/plan.md)                                         | original high-level architecture + milestones (spec)  |
-| [`README.md`](README.md)                                                   | what is actually built; status table; usage           |
-| [`docs/engine/overview.md`](docs/engine/overview.md)                       | how the Infinity Engine works (behavioral model)      |
-| [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria |
-| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port)  |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions                         |
-| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                 |
-| [`docs/refs/iesdp`](docs/refs/iesdp)                                       | IESDP mirror                                          |
-| [`port-manifest.json`](port-manifest.json)                                 | machine-readable porting status                       |
+| Path                                                                       | Purpose                                                               |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| [`_plan_/plan.md`](_plan_/plan.md)                                         | original high-level architecture + milestones (spec)                  |
+| [`README.md`](README.md)                                                   | what is actually built; status table; usage                           |
+| [`docs/engine/overview.md`](docs/engine/overview.md)                       | how the Infinity Engine works (behavioral model)                      |
+| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)     | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem |
+| [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria                 |
+| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port)                  |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions                                         |
+| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                                 |
+| [`docs/refs/iesdp`](docs/refs/iesdp)                                       | IESDP mirror                                                          |
+| [`port-manifest.json`](port-manifest.json)                                 | machine-readable porting status                                       |
 
 ## Repo layout
 

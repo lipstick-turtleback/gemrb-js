@@ -127,16 +127,19 @@ export function HelpOverlay() {
 					</div>
 					<div>
 						<p>
-							<kbd>left click</kbd> select party / inspect object
+							<kbd>left click</kbd> action: attack / talk / open / move · select party
 						</p>
 						<p>
-							<kbd>left drag</kbd> pan camera
+							<kbd>left drag</kbd> select party (rectangle)
 						</p>
 						<p>
-							<kbd>right click</kbd> move on ground / actions on target
+							<kbd>right click</kbd> action menu on target / cancel targeting
 						</p>
 						<p>
 							<kbd>right drag</kbd> pan camera
+						</p>
+						<p>
+							<kbd>middle drag</kbd> pan camera
 						</p>
 						<p>
 							<kbd>double click</kbd> center camera

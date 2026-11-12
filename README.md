@@ -333,6 +333,12 @@ for the current position in the execution order.
 - Hosts: Node.js CLI first; browser and Electron/Apple-silicon shells come with M2+.
 - License: GPL-2.0-or-later (behavioral port of GemRB, GPL-2.0-or-later). Upstream
   reference checkout is pinned at `_blobs_/gemrb-master` (read-only, never shipped).
+- Reference sources (read-only, local only): **GemRB** (`_blobs_/gemrb-master`,
+  behavioral oracle), **NearInfinity** (`_blobs_/NearInfinity-devel`, file-format
+  structs + opcode classes), **WeiDU** (`_blobs_/weidu-devel`, format parsers +
+  script grammars), and the **IESDP** mirror (`docs/refs/iesdp`). See
+  [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md) for which
+  source governs which subsystem and how disagreements are resolved.
 
 ## Layout
 
