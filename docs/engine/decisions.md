@@ -4791,3 +4791,13 @@ excludes tombstones) backs the CheckOpcodeImmunity gate in applyEffect
 (FX_NOT_APPLIED). Protection:Opcode2 (op 166, FX_ABORT) is IWD-only, unported. The
 IE_IMMUNITY bit is presentation-only. 4 unit tests (block/different-opcode/no-
 protection/tombstone).
+
+## 2026-11-12 — round 218: platform-web VideoService (portability foundation)
+
+First concrete step of the platform-interface migration: platform-web/video.js
+createVideoService(canvas) implements the VideoService contract (createCanvas/blit/
+blitScaled/fillRect/drawLine/drawText/setPalette/setTint/setClip/present/screenSize)
+over a 2D canvas, RGBA surfaces via ImageData, packed 0xRRGGBBAA colors. Exported as
+@grb/platform-web/video. 5 unit tests against a recording canvas mock (no DOM). The
+host still draws directly; wiring it in is the next migration step. A non-browser
+host can supply its own VideoService with the same shape.

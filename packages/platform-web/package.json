@@ -7,7 +7,8 @@
 	"exports": {
 		"./filesystem": "./src/filesystem.js",
 		"./compression": "./src/compression.js",
-		"./http-filesystem": "./src/http-filesystem.js"
+		"./http-filesystem": "./src/http-filesystem.js",
+		"./video": "./src/video.js"
 	},
 	"peerDependencies": {
 		"@grb/core": "*"

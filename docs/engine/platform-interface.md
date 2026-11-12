@@ -115,8 +115,12 @@ can supply a no-op or native implementation. The sim never requires it.
 ## Migration status
 
 - filesystem + compression: ✅ injected (node/web/http implementations exist).
-- video/audio/input/time: 🟡 currently called directly by `apps/web/main.js`;
-  to be wrapped behind `VideoService`/`AudioService`/`InputService`/`TimeService`
-  as the faithful port progresses, so the host becomes a thin adapter.
+- video: 🟡 `platform-web/video.js` `createVideoService(canvas)` implements the
+  contract (blit/blitScaled/fillRect/drawLine/drawText/setClip/present/screenSize)
+  with a recording-canvas unit test; the host still draws directly — wiring it in
+  is the next migration step.
+- audio/input/time: 🟡 currently called directly by `apps/web/main.js`; to be
+  wrapped behind `AudioService`/`InputService`/`TimeService` as the faithful port
+  progresses, so the host becomes a thin adapter.
 - The sim already runs headlessly (tests drive `advanceTicks`), proving the logic
   is platform-free; the remaining work is routing the host's I/O through services.
