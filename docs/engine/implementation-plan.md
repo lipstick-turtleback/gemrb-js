@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 153 adds unit coverage for the gold script actions (Create/Destroy/
+GivePartyGold), pinning the signed-compare and own-purse laws.
+[BCS spec](./specs/bcs-interpreter.md).
+
 Round 152 adds party reputation (Set/IncReputation actions + Reputation
 triggers, clamped ×10 scale).
 [BCS spec](./specs/bcs-interpreter.md).

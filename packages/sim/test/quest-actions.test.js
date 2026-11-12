@@ -60,6 +60,24 @@ test("SetReputation / IncReputation clamp and Reputation triggers compare", () =
 	assert.equal(t("Reputation", 10), 0);
 });
 
+test("CreatePartyGold adds to the pool; DestroyGold removes (0 = all)", () => {
+	const { game, pc } = setup();
+	run("CreatePartyGold", { int0: 250 }, pc, game);
+	assert.equal(pc.inv.gold, 250);
+	run("CreatePartyGold", { int0: 50 }, pc, game);
+	assert.equal(pc.inv.gold, 300);
+	run("DestroyGold", { int0: 100 }, pc, game);
+	assert.equal(pc.inv.gold, 200);
+	run("DestroyGold", { int0: 0 }, pc, game); // signed compare: 0 removes 0
+	assert.equal(pc.inv.gold, 200);
+	run("DestroyGold", { int0: 999 }, pc, game); // clamps to pool → all
+	assert.equal(pc.inv.gold, 0);
+	// GivePartyGold transfers from the sender's own purse (clamp to own gold)
+	run("CreatePartyGold", { int0: 100 }, pc, game);
+	run("GivePartyGold", { int0: 40 }, pc, game);
+	assert.equal(pc.inv.gold, 100); // 100-40 own +40 pool = 100 (self-transfer)
+});
+
 test("GiveItemCreate / CreateItem place a stack in the target inventory", () => {
 	const { game, pc } = setup();
 	run("GiveItemCreate", { str0: "POTN08", int0: 1, objects: [pc] }, pc, game);

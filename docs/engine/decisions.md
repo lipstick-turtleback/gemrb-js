@@ -4172,3 +4172,11 @@ Game gains reputation (×10, default 100) + setReputation clamped [min,200]
 and Reputation/ReputationGT/ReputationLT triggers (Triggers.cpp:111–140,
 compare Reputation/10 vs int0). Unit tests. Store price reputation modifier
 remains a documented deviation (not yet applied).
+
+## 2026-11-12 — round 153: gold script-action test coverage
+
+Added unit coverage for the existing gold actions: CreatePartyGold/GiveGoldForce
+(signed AddGold), DestroyGold (signed-compare clamp; 0 removes 0, the
+DestroyGold(-1) mints-a-coin quirk), and GivePartyGold (transfers from the
+sender's own purse, clamped). Confirmed the implementations already match
+Actions.cpp:2879–2906; no duplicate registrations needed.
