@@ -120,6 +120,8 @@ export { parseSto, STO_V1, STO_V1_1, STORE_FLAGS, STORE_TYPE } from "./formats/s
 export { parse2da, queryRow } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk, TLK_FLAG_SOUND } from "./formats/tlk.js";
+export { parseVar, VAR_RECORD_SIZE } from "./formats/var.js";
+export { parseVef, VEF_COMPONENT_SIZE, VEF_HEADER_SIZE, VEF_RESOURCE } from "./formats/vef.js";
 export { parseVvc, VVC_SIZE } from "./formats/vvc.js";
 export {
 	parseWed,
@@ -133,6 +135,7 @@ export {
 	Wed,
 	WedOverlay,
 } from "./formats/wed.js";
+export { parseWfx, WFX_FLAGS, WFX_SIZE } from "./formats/wfx.js";
 export { parseWmp, WMP_V1 } from "./formats/wmp.js";
 export { createLogger, LOG_LEVEL, logFormat, mainLogger, parseLogLevel } from "./logging.js";
 export { RgbaCanvas } from "./render/canvas.js";

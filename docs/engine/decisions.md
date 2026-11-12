@@ -4653,3 +4653,13 @@ decodes the EE bitmap font — header counts drive char-code/size-metric/glyph-m
 kerning/coordinate sections (IESDP fnt_v1) + fnt.test.js. format-coverage.md updated:
 EFF + FNT now ✅. Remaining preservation parsers: VEF, VAR/CHR, WFX/MUS/WAV, TOH/TOT,
 BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF.
+
+## 2026-11-12 — round 204: VEF / WFX / VAR parsers (coverage continues)
+
+parseVef (vef.js): VEF V1.0 header + primary/secondary component tables (0xe0
+records: start/loop ticks, resource type/name, continuous cycles; IESDP vef_v1).
+parseWfx (wfx.js): the 0x108 wave-playback-variation header (srCurveRadius, flags,
+freq/volume variation; IESDP wfx_v1 — WFX is sound variation, not weather).
+parseVar (var.js): 40-byte script-variable records (scope/name/value; IESDP var).
+All with sentinel tests (vef-wfx-var.test.js). format-coverage.md: VEF/WFX/VAR ✅.
+Remaining: CHR, MUS/WAV, TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF.
