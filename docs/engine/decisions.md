@@ -4123,3 +4123,9 @@ caller-supplied maxStack (the ITM MaxStackAmount; the sim has no ITM dictionary)
 before appending overflow as a new stack; without a cap it appends whole
 (legacy). Store buys pass the ITM stack cap so potions stack. Unit tests cover
 merge-to-cap, overflow, and legacy append. Closes an audit inventory gap.
+
+## 2026-11-12 — round 146: healing floaters (green +N)
+
+The onDamage floater seam now distinguishes heals (negative damage) and paints
+them green "+N" (grb-heal) vs red damage numbers, reusing the rise/fade popup
+path. e2e asserts both a damage number and a green heal floater.

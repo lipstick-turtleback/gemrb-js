@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 146 adds green healing floaters (+N) alongside red damage numbers.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 145 implements inventory stack merging (AddItem up to ITM maxStack,
 overflow to a new stack); store buys pass the cap.
 [Inventory spec](./specs/inventory.md).

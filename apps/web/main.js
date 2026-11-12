@@ -257,6 +257,7 @@ function pushPopups() {
 		items.push({
 			key: `dmg${f.id}`,
 			kind: "dmg",
+			heal: f.heal,
 			sx: f.x * camera.scale + camera.tx,
 			sy: (f.y - 30) * camera.scale + camera.ty - t * 24,
 			alpha: t > 0.66 ? (1 - t) / 0.34 : 1,
@@ -1915,11 +1916,13 @@ async function startSim(resume = null) {
 	};
 	g.onDamage = ({ target, damage }) => {
 		if (!target?.pos || !damage) return;
+		const heal = damage < 0;
 		dmgFx.push({
 			id: ++dmgSeq,
 			x: target.pos.x,
 			y: target.pos.y,
-			text: String(damage),
+			text: heal ? `+${-damage}` : String(damage),
+			heal,
 			since: sim.game.gameTime,
 		});
 		if (dmgFx.length > 40) dmgFx.shift();

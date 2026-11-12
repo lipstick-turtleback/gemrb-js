@@ -1794,6 +1794,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(floater.first()).toBeVisible({ timeout: 5_000 });
 		// it fades out of the popup list after its lifetime
 		await expect(floater).toHaveCount(0, { timeout: 5_000 });
+		// a heal shows a green +N floater
+		await page.evaluate((id) => window.__grbMap.damage(id, -5), id);
+		await expect(page.locator(".grb-heal", { hasText: "+5" }).first()).toBeVisible({
+			timeout: 5_000,
+		});
 	});
 
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
