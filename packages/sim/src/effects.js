@@ -213,6 +213,21 @@ export class EffectQueue {
 	}
 
 	/**
+	 * EffectQueue::HasOpcodeWithParam (EffectQueue.cpp): a live (non-tombstoned)
+	 * effect of `opcode` whose Parameter2 equals `param2`. MATCH_LIVE_FX excludes
+	 * JUST_EXPIRED records. Used by the opcode-immunity gate (op 101).
+	 * @returns {object|null}
+	 */
+	hasOpcodeWithParam(opcode, param2) {
+		for (const fx of this.effects) {
+			if (fx.opcode !== opcode) continue;
+			if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue;
+			if ((fx.parameter2 ?? 0) === param2) return fx;
+		}
+		return null;
+	}
+
+	/**
 	 * EffectQueue::RemoveEquippingEffects (EffectQueue.cpp:1396–1408): expire
 	 * every **equipped** effect of one inventory slot — `slotCode =
 	 * 0xffffffff` clears them all (the full-unequip call site is

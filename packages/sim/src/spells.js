@@ -1255,6 +1255,16 @@ function fxSetInvisible(fx, _caster, target) {
 /** Protection:SpellLevel op 102 (FXOpcodes.cpp:3571–3583): STAT_BIT_OR
  * IE_MINORGLOBE with (1 << level) for level ≤ 9 — spells of that level are
  * absorbed (minor globe / spell immunity). */
+/** Protection:Opcode op 101 (FXOpcodes.cpp:3565): the target becomes immune to
+ * the opcode in Parameter2. Upstream sets the IE_IMMUNITY IMM_OPCODE bit and
+ * returns FX_APPLIED; the actual block is the CheckOpcodeImmunity gate reading
+ * the live queue (HasEffectWithParam). The sim keeps the record live (APPLIED)
+ * and checks it in applyEffect; the IE_IMMUNITY bit is presentation-only. */
+function fxProtectionOpcode(_fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED;
+}
+
 function fxProtectionSpellLevel(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -1346,6 +1356,7 @@ const OPCODE_HANDLERS = {
 	51: fxDarkenRgb,
 	20: fxSetInvisible,
 	47: fxCureInvisible,
+	101: fxProtectionOpcode,
 	102: fxProtectionSpellLevel,
 	199: fxBounceSpellLevel,
 	153: fxSanctuary,
@@ -1892,9 +1903,10 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 		fx.parameter1 = roll(world.rng, diceThrown, fx.diceSides, fx.parameter1);
 	}
 
-	// EffectQueue.cpp:746–762 CheckOpcodeImmunity consults the target's
-	// fxqueue — the queue exists (effects.js) but no immunity opcode is
-	// ported yet, so nothing can carry one; GemRB returns false (not immune).
+	// EffectQueue.cpp:746–762 CheckOpcodeImmunity: a live op-101 Protection:Opcode
+	// record whose Parameter2 matches this opcode blocks it (FX_NOT_APPLIED).
+	// Protection:Opcode2 (op 166, FX_ABORT) is IWD-only, unported on BG2.
+	if (target.fxqueue?.hasOpcodeWithParam?.(101, fx.opcode)) return;
 	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared
 	// queue roll vs the target's IE_RESISTMAGIC, signed compare; equipped timing
 	// modes (2/5/8, fx_equipped :251) bypass MR. SELECTIVE_MAGIC_RES / iwd2fx are

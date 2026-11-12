@@ -1,0 +1,93 @@
+// Protection:Opcode op 101 (FXOpcodes.cpp:3565) + the CheckOpcodeImmunity gate
+// (EffectQueue.cpp:746): a live op-101 record whose Parameter2 matches the
+// incoming opcode blocks it (FX_NOT_APPLIED).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { applySpellEffects, FX_DURATION, StatTable } from "@grb/sim";
+
+const TPS = 15;
+const world = { rng: () => 0.5, gameTime: 0, time: { ticksPerSec: TPS } };
+const fx = (o) => ({
+	target: 2,
+	power: 0,
+	parameter1: 0,
+	parameter2: 0,
+	timingMode: FX_DURATION.INSTANT_PERMANENT,
+	resistance: 1,
+	duration: 0,
+	probabilityRangeMin: 0,
+	probabilityRangeMax: 100,
+	resource: "",
+	diceThrown: 0,
+	diceSides: 0,
+	savingThrowType: 0,
+	savingThrowBonus: 0,
+	isVariable: 0,
+	isSaveForHalfDamage: 0,
+	...o,
+});
+const spell = (effects) => ({
+	name: "IMMTEST",
+	spellType: 2,
+	spellLevel: 0,
+	flags: 0,
+	extHeaders: [
+		{
+			form: 1,
+			hostile: 0,
+			location: 2,
+			target: 2,
+			targetNumber: 1,
+			range: 10,
+			requiredLevel: 0,
+			castingTime: 0,
+			featureCount: effects.length,
+			effects,
+		},
+	],
+});
+const makeActor = (hp = 50) => {
+	const a = { x: 0, y: 0, hp, hpMax: hp };
+	a.stats = new StatTable();
+	return a;
+};
+const cast = (caster, target, effects) =>
+	applySpellEffects(caster, spell(effects), 0, 0, target, world);
+
+test("op 101 protection blocks the matching opcode", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 101, parameter2: 12 })]); // protect from damage
+	assert.ok(target.fxqueue, "queue attached");
+	cast(caster, target, [fx({ opcode: 12, parameter1: 5 })]);
+	assert.equal(target.hp, 50, "damage opcode blocked by immunity");
+});
+
+test("op 101 protection does not block a different opcode", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 101, parameter2: 99 })]); // protect from opcode 99
+	cast(caster, target, [fx({ opcode: 12, parameter1: 5 })]);
+	assert.ok(target.hp < 50, "damage (op 12) not blocked by op-99 protection");
+});
+
+test("without protection the damage opcode applies", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 12, parameter1: 5 })]);
+	assert.ok(target.hp < 50);
+});
+
+test("hasOpcodeWithParam ignores tombstoned records", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 101, parameter2: 12 })]);
+	// expire the protection
+	for (const e of target.fxqueue.effects) e.timingMode = FX_DURATION.JUST_EXPIRED;
+	target.fxqueue.cleanup();
+	cast(caster, target, [fx({ opcode: 12, parameter1: 5 })]);
+	assert.ok(target.hp < 50, "expired protection no longer blocks");
+});

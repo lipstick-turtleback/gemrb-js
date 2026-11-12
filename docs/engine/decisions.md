@@ -4780,3 +4780,14 @@ target's IE_RESISTMAGIC (signed compare), with the equipped-timing-mode bypass
 resisted effect is FX_NOT_APPLIED (no save roll after). Reads STAT.RESISTMAGIC
 (falls back to target.magicResistance). 4 unit tests (resist/apply/equipped-bypass/
 irresistible).
+
+## 2026-11-12 — round 217: Protection:Opcode op 101 + CheckOpcodeImmunity gate
+
+Ported op 101 Protection:Opcode (FXOpcodes.cpp:3565): the target becomes immune to
+the opcode in Parameter2; the record stays live (FX_APPLIED) and the new
+EffectQueue.hasOpcodeWithParam (EffectQueue.cpp HasOpcodeWithParam, MATCH_LIVE_FX
+excludes tombstones) backs the CheckOpcodeImmunity gate in applyEffect
+(EffectQueue.cpp:746) — a matching live op-101 record blocks the incoming opcode
+(FX_NOT_APPLIED). Protection:Opcode2 (op 166, FX_ABORT) is IWD-only, unported. The
+IE_IMMUNITY bit is presentation-only. 4 unit tests (block/different-opcode/no-
+protection/tombstone).
