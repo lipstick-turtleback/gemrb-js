@@ -4266,3 +4266,11 @@ the target, fading/scaling out over the burst lifetime. Refactored the BAM
 decode into loadBamCanvas (shared by projectile sprites and the cast icon);
 addCastFx returns the fx so onCastSpell can attach the decoded icon async.
 Vector ring retained as the base cue. e2e cast lifecycle unchanged.
+
+## 2026-11-12 — round 165: world-map MOS raster background
+
+The WorldMapWindow now draws the overland map's MOS raster (mapResRef, decoded
+via parseMos + webCompression to a canvas, cached per resref) under the area
+nodes/links; nodes-only remains the graceful fallback when no WMP/MOS is present
+(the demo ships none, retail installs do). ensureWorldMapBitmap runs on
+openWorldMap and the setWorldMap hook; worldMapBitmap() exposes the canvas.

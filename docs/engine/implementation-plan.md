@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 165 renders the world-map MOS raster under the area nodes (graceful
+nodes-only fallback without a WMP/MOS).
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 164 blooms the spell's own icon BAM at the cast impact (original art
 over the vector ring).
 [Rendering order](./specs/rendering-order.md).

@@ -331,6 +331,12 @@ export function WorldMapWindow() {
 		ctx.clearRect(0, 0, W, H);
 		ctx.fillStyle = "#14100c";
 		ctx.fillRect(0, 0, W, H);
+		// overland MOS raster under the nodes (original art, when present)
+		const wm = window.__grbMap?.worldMapBitmap?.();
+		if (wm) {
+			ctx.imageSmoothingEnabled = true;
+			ctx.drawImage(wm, ox, oy, (map.width || W) * scale, (map.height || H) * scale);
+		}
 		// links between areas
 		ctx.strokeStyle = "rgba(201,162,39,.4)";
 		ctx.lineWidth = 1;

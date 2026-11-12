@@ -28,6 +28,7 @@ import {
 	parseIds,
 	parseItm,
 	parseLogLevel,
+	parseMos,
 	parseSpl,
 	parseSto,
 	parseTlk,
@@ -819,6 +820,33 @@ bindSpellHandlers({
 // Overland world map (WMP). The demo ships no WMP, so openWorldMap tries the
 // common resrefs and otherwise reports empty; setWorldMap lets a host/e2e
 // supply a parsed map. Travel loads the selected area through the normal path.
+// World-map MOS raster background (the overland map art), decoded once per
+// mapResRef and drawn under the area nodes by WorldMapWindow.
+let wmBitmap = null;
+let wmBitmapFor = null;
+async function ensureWorldMapBitmap(map) {
+	const ref = map?.mapResRef;
+	if (!ref || !game?.scheduler || wmBitmapFor === ref) return;
+	wmBitmapFor = ref;
+	wmBitmap = null;
+	try {
+		const bytes = await game.scheduler.getBytes(ref, TYPE_BY_EXT.mos);
+		if (!bytes) return;
+		const mos = await parseMos({ name: ref, bytes }, { compression: webCompression });
+		const { width, height, rgba } = mos.decode();
+		const cv = document.createElement("canvas");
+		cv.width = width;
+		cv.height = height;
+		cv.getContext("2d").putImageData(
+			new ImageData(new Uint8ClampedArray(rgba), width, height),
+			0,
+			0,
+		);
+		wmBitmap = cv;
+	} catch {
+		/* nodes-only fallback */
+	}
+}
 async function openWorldMap() {
 	worldmap.set({ ...worldmap.get(), open: true });
 	if (worldmap.get().map || !game?.scheduler) return;
@@ -829,6 +857,7 @@ async function openWorldMap() {
 			const wmp = parseWmp({ name: ref, bytes });
 			if (wmp.maps.length) {
 				worldmap.set({ ...worldmap.get(), map: wmp.maps[0], selected: null });
+				void ensureWorldMapBitmap(wmp.maps[0]);
 				return;
 			}
 		} catch {
@@ -2056,7 +2085,11 @@ async function startSim(resume = null) {
 		refreshSpells: () => pushSpells(),
 		store: () => storeSession,
 		refreshStore: () => refreshMerchant(),
-		setWorldMap: (map) => worldmap.set({ ...worldmap.get(), map, open: true, selected: null }),
+		setWorldMap: (map) => {
+			worldmap.set({ ...worldmap.get(), map, open: true, selected: null });
+			void ensureWorldMapBitmap(map);
+		},
+		worldMapBitmap: () => wmBitmap,
 		castCount: () => castCount,
 		isDay: () => (sim ? isDay(sim.game) : true),
 		walkTo: (wx, wy) => orderWalk(wx * camera.scale + camera.tx, wy * camera.scale + camera.ty),
