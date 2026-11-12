@@ -1391,6 +1391,7 @@ function drawEntities(ctx) {
 	// regions and spawn circles as areas, animations as actors.
 	const hl = (group) => el(`hl-${group}`).checked;
 	ctx.save();
+	ctx.globalAlpha = 0.8; // let the world art read through the debug overlay
 	ctx.lineWidth = 1.5 * k;
 	ctx.font = `${11 * k}px system-ui, sans-serif`;
 	ctx.textBaseline = "bottom";
@@ -1454,8 +1455,11 @@ function drawEntities(ctx) {
 	for (const s of entities.spawns) {
 		if (!hl("areas")) continue;
 		stroke("#ff4040");
+		// Clamp the spawn radius: otherWalkDistance can be huge and drew
+		// screen-spanning circles that read as stray lines over the world art.
+		const r = Math.min(Math.max(8, s.otherWalkDistance ?? 8), 48);
 		ctx.beginPath();
-		ctx.arc(s.pos.x, s.pos.y, Math.max(8, s.otherWalkDistance), 0, Math.PI * 2);
+		ctx.arc(s.pos.x, s.pos.y, r, 0, Math.PI * 2);
 		ctx.stroke();
 		label(`${s.name} (${s.enabled ? "on" : "off"})`, s.pos.x, s.pos.y);
 	}

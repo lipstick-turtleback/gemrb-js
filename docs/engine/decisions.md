@@ -4249,3 +4249,12 @@ A "wait +6h" dev Simulation button advances the world clock six hours and
 redraws, so the day/night ambient tint can be experienced without playing for
 hours; logs the new hour. e2e advances from noon into night and asserts isDay
 flips.
+
+## 2026-11-12 — round 163: world-overlay refinement (clean first encounter)
+
+Focused refinement pass on the play view: spawn-region circles were drawn with
+an unclamped otherWalkDistance, producing screen-spanning red arcs that read as
+stray lines over the world art — now clamped to [8,48]px. The entity highlight
+overlay is drawn at 0.8 alpha so the distinctive BG2 raster reads through.
+Defaults unchanged (rule-6 e2e asserts highlights start on); the dev panel still
+toggles every group. Screenshot confirms a clean world view.

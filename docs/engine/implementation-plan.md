@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 163 refines the world overlay: clamped spawn radii (no stray giant
+circles) + 0.8-alpha highlights so the BG2 art reads through.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 162 adds a wait +6h control so the day/night cycle is experienceable.
 [UI overhaul](../web/ui-overhaul.md).
 
