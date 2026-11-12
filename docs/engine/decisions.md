@@ -4417,3 +4417,13 @@ updated the schema-dependent tests. Wrote docs/engine/gameplay-gap-review.md: a
 prioritized P0–P3 census of missing/unfinished mechanics & effects vs GemRB
 (opcode coverage ~25/200+, item equip inert for unregistered opcodes, screen
 shake/darken/casting-glow missing, party AI/formations/ammo/dual-wield/level-up).
+
+## 2026-11-12 — round 178: crit screen shake + mechanics verification log
+
+Read the externally added docs/engine/mechanics/* + verification checklist.
+Verified combat/defense/damage against them (focused suites green). Added the
+user-reported screen shake: combat.js now emits `critical` (nat 20) on hit/kill
+onCombatEvent; the host applies a brief decaying camera jitter (GemRB
+Actor.cpp:1572/:9914 "Critical Hit Screen Shake"). Unit test pins nat-20 vs
+ordinary. Appended a dated verification log to the checklist (COM-02/03 match,
+COM-04 partial, MAG-01 mismatch, ITEM-02 partial, HUD match).

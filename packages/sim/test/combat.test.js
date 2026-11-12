@@ -169,6 +169,25 @@ test("natural 20 always hits, even a mathematically impossible AC", () => {
 	assert.ok(target.hp < 100, "natural 20 must damage");
 });
 
+test("hit/kill combat events carry the critical flag (nat 20) for screen shake", () => {
+	const events = [];
+	const game = { onCombatEvent: (e) => events.push(e) };
+	const crit = liveTarget(100, 0);
+	attackRoll({
+		game: { ...game, rng: rngFrom(0.995, 0.5) }, // d20 = 20
+		attacker: { thac0: 20, numAttacks: 1 },
+		target: crit,
+	});
+	assert.equal(events.at(-1).critical, true, "nat 20 is a critical hit");
+	const plain = liveTarget(100, 10); // defense 10: d20 11 + 10 > 20 hits
+	attackRoll({
+		game: { ...game, rng: rngFrom(0.5, 0.5) }, // d20 = 11, ordinary hit
+		attacker: { thac0: 20, numAttacks: 1 },
+		target: plain,
+	});
+	assert.equal(events.at(-1).critical, false, "ordinary hit is not critical");
+});
+
 test("natural 1 always misses, even a guaranteed hit", () => {
 	const target = liveTarget(100, 100); // needs d20 >= -80: everything hits
 	const res = attackRoll({

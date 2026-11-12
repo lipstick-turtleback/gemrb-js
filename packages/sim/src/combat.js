@@ -696,10 +696,13 @@ export function attackRoll({ game, attacker, target }) {
 	// absorbs the blow outright (and > 100 % reverses it into a heal,
 	// HealOn100Plus) — the swing connected, yet nothing was lost.
 	const hpAfter = target.hp ?? 0;
+	// Natural 20 = critical hit; GemRB shakes the screen on crits when the
+	// "Critical Hit Screen Shake" pref is on (Actor.cpp:1572, :9914–9915).
+	const critical = d20 === ATTACK_ROLL_DICE_SIDES;
 	if (hpAfter <= 0) {
-		game?.onCombatEvent?.({ kind: "kill", attacker, target, damage: dealt });
+		game?.onCombatEvent?.({ kind: "kill", attacker, target, damage: dealt, critical });
 	} else {
-		game?.onCombatEvent?.({ kind: "hit", attacker, target, damage: dealt });
+		game?.onCombatEvent?.({ kind: "hit", attacker, target, damage: dealt, critical });
 	}
 	return { damage: dealt, weapon };
 }

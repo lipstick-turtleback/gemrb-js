@@ -1352,6 +1352,9 @@ function draw() {
 		camera.tx = rect.width / 2 - sim.pc.pos.x * camera.scale;
 		camera.ty = rect.height / 2 - sim.pc.pos.y * camera.scale;
 	}
+	const sh = shakeOffset();
+	camera.tx += sh.x;
+	camera.ty += sh.y;
 	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 	ctx.fillStyle = "#0d0b09";
 	ctx.fillRect(0, 0, rect.width, rect.height);
@@ -1391,6 +1394,8 @@ function draw() {
 		layer("vignette", () => drawVignette(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
+	camera.tx -= sh.x;
+	camera.ty -= sh.y;
 }
 
 // ------------------------------------------------------------- door art
@@ -2046,6 +2051,9 @@ async function startSim(resume = null) {
 	// (packages/sim/src/combat.js seam); the host phrases and paints them.
 	g.onCombatEvent = ({ kind, attacker, target, damage, critical }) => {
 		const who = (a) => a?.name ?? actorNames.get(a) ?? a?.creResRef ?? a?.scriptName ?? "something";
+		if (kind === "hit" || kind === "kill") {
+			if (critical) addShake(6); // natural-20 screen shake (Actor.cpp:9914)
+		}
 		if (kind === "hit") {
 			gameLog("combat", `${who(attacker)} hits ${who(target)} for ${damage} damage.`);
 		} else if (kind === "miss") {
@@ -3244,6 +3252,20 @@ let dmgFx = [];
 let dmgSeq = 0;
 let lastXp = null;
 let lastSolved = null;
+// Critical-hit screen shake (GemRB Actor.cpp:1572/:9914 "Critical Hit Screen
+// Shake"): a brief decaying camera jitter on a natural-20 hit/kill.
+let shakeT0 = 0;
+let shakeMag = 0;
+function addShake(m) {
+	shakeT0 = performance.now();
+	shakeMag = Math.max(shakeMag, m);
+}
+function shakeOffset() {
+	const dt = performance.now() - shakeT0;
+	if (dt > 300 || shakeMag <= 0) return { x: 0, y: 0 };
+	const m = shakeMag * (1 - dt / 300);
+	return { x: (Math.random() * 2 - 1) * m, y: (Math.random() * 2 - 1) * m };
+}
 function pumpCastFx() {
 	if (!castFx.length) {
 		castFxPumping = false;
