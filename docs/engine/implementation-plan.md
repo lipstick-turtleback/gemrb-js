@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 156 adds ranged combat: bows launch a projectile whose impact
+delivers the attack roll (melee unchanged).
+[Combat spec](./specs/stat-mods.md).
+
 Round 155 refreshes the help overlay to the current control schema + cheats
 and makes it available before a game loads.
 [UI overhaul](../web/ui-overhaul.md).

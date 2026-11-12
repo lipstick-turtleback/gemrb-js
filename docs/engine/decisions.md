@@ -4195,3 +4195,11 @@ select/inspect, left/right drag pan, right click move/menu, double-click center,
 map click-to-move, hover info) and adds a Developer-cheats reference. The "?"
 hotkey moved before the !sim guard so help opens on the empty state too. e2e
 asserts the updated content + Esc close.
+
+## 2026-11-12 — round 156: ranged combat (bows launch projectiles)
+
+beginAttack now detects a ranged weapon (getWeaponRange > 4 feet) and launches
+a Projectile (Actor::PerformAttack → CreateProjectile) whose onImpact delivers
+the attack roll, instead of an instant melee swing; melee is unchanged. Ammo
+consumption is a documented deviation. Unit test: bow spawns a projectile in
+flight (no instant damage), which drains on impact.

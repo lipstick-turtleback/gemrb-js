@@ -60,6 +60,41 @@ test("SetReputation / IncReputation clamp and Reputation triggers compare", () =
 	assert.equal(t("Reputation", 10), 0);
 });
 
+test("a ranged weapon launches a projectile instead of an instant melee swing", () => {
+	const { game, pc } = setup();
+	const target = new Scriptable({ type: 0, scriptName: "TGT" });
+	target.hp = target.hpMax = 20;
+	const map = {
+		actors: [pc, target],
+		projectiles: [],
+		addProjectile(p) {
+			this.projectiles.push(p);
+		},
+		updateProjectiles(g) {
+			for (const p of [...this.projectiles]) {
+				p.update?.(g);
+				if (p.intact === false) this.projectiles.splice(this.projectiles.indexOf(p), 1);
+			}
+		},
+		isVisibleLOS: () => true,
+	};
+	pc.map = map;
+	target.map = map;
+	pc.pos = { x: 100, y: 100 };
+	target.pos = { x: 140, y: 100 };
+	pc.weapon = { range: 30 }; // bow
+	pc.stats.seedBase(STAT.VISUALRANGE, 28); // CRE boot seeds 28
+	game.maps = [map];
+	const world = Object.create(game);
+	world.resolveObject = (ref) => ref ?? null;
+	run("Attack", { objects: [target] }, pc, world);
+	assert.equal(map.projectiles.length, 1); // projectile in flight
+	assert.equal(target.hp, 20); // not yet damaged
+	// fly to impact → the attack roll lands
+	for (let i = 0; i < 40 && map.projectiles.length; i++) map.updateProjectiles?.(game);
+	assert.equal(map.projectiles.length, 0);
+});
+
 test("CreatePartyGold adds to the pool; DestroyGold removes (0 = all)", () => {
 	const { game, pc } = setup();
 	run("CreatePartyGold", { int0: 250 }, pc, game);

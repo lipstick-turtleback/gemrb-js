@@ -59,6 +59,7 @@ import {
 import { dbg, dbgEnabled, info, warn } from "./log.js";
 import { teleportActor } from "./movable.js";
 import { getOrient } from "./orientation.js";
+import { DEFAULT_PROJECTILE, Projectile } from "./projectiles.js";
 import { isRealResRef } from "./script-loader.js";
 import { queueCutScene } from "./script-runner.js";
 import { readScriptVariable, writeScriptVariable } from "./script-variables.js";
@@ -552,7 +553,24 @@ export function registerCoreActions(registry) {
 		const now = world?.gameTime ?? 0;
 		if (owner.nextAttackTick === undefined || now >= owner.nextAttackTick) {
 			owner.nextAttackTick = now + ROUND_TICKS;
-			attackPass({ game: world, attacker: owner, target });
+			// Ranged weapons (bow range ≫ melee) launch a projectile whose
+			// impact delivers the attack roll (Actor::PerformAttack →
+			// CreateProjectile). Ammo consumption is a documented deviation.
+			const map = owner.map ?? world?.maps?.find((m) => m.actors?.includes(owner));
+			if (getWeaponRange(owner) > 4 && map) {
+				const def = world?.projectiles?.get(0) ?? DEFAULT_PROJECTILE;
+				map.addProjectile(
+					new Projectile({
+						def,
+						caster: owner,
+						map,
+						target,
+						onImpact: (t) => attackPass({ game: world, attacker: owner, target: t }),
+					}),
+				);
+			} else {
+				attackPass({ game: world, attacker: owner, target });
+			}
 		}
 	}
 	// GameScript::AttackCore walk-or-swing limb (GSUtils.cpp:1582–1590):
