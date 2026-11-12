@@ -5344,3 +5344,14 @@ mis-protect level-0 spells.
 spell-protection.test.js updated (asserts the live op-102 record, not the bitmask);
 5 pins in globe-overlay.test.js incl. the level-0 mis-protection regression. Verify:
 unit 1062 (1003 disc-gated-off), GRB_TEST_DATA=1 1062/1062, biome baseline, build:web ok.
+
+## 2026-11-13 — round 246: LoreModifier (op 21) — identify/lore P1
+
+Ported fx_lore_modifier (FXOpcodes.cpp:1804, effects.ids:23 `0x15`):
+NewBase/NewStat(IE_LORE, Parameter1, Parameter2) by timing mode, FX_PERMANENT —
+same shape as the main-ability *Modifier family. The Parameter2==2 special case is
+"guaranteed identification", rewritten to absolute 100 (:1810-1813). Added
+OPCODE_LORE export; 5 pins in lore-modifier.test.js (additive/absolute/mode-2/
+permanent-base/bare-actor). Identify (op 149) remains deferred — it sets
+IE_IDENTIFYMODE + fires the EF_IDENTIFY GUI event (host-side). Verify: unit 1067
+(1008 disc-gated-off), GRB_TEST_DATA=1 1067/1067, biome baseline, build:web ok.

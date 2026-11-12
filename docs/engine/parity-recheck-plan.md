@@ -153,8 +153,9 @@ fear (op 24) + the flee movement chain, and **round 242** State:Feeblemind/
 Cure:Feeblemind (op 76/77), and **round 243** Overlay:Web (op 157)
 (specs/condition-states.md) — **all five P1 crowd-control setters are now ported**;
 **round 245** aligned op 102 to the effect-queue absorption gate and landed the
-globe overlays (op 155/156, specs/spell-protection.md). Remaining P0 combat depth is
-a casting window for instant spellbook casts.
+globe overlays (op 155/156, specs/spell-protection.md), and **round 246**
+LoreModifier (op 21, mode 2 = guaranteed identify). Remaining P0 combat depth is a
+casting window for instant spellbook casts.
 
 ## 6. Known starting findings (seed the queue)
 

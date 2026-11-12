@@ -279,6 +279,9 @@ export const OPCODE_WEB = 157;
 /** Overlay:MinorGlobe (effects.ids:157 `0x9b`) / Overlay:ShieldGlobe (:158 `0x9c`). */
 export const OPCODE_MINOR_GLOBE = 155;
 export const OPCODE_SHIELD_GLOBE = 156;
+/** LoreModifier (effects.ids:23 `0x15`) — IE_LORE modifier; Parameter2==2 is
+ * guaranteed identification (lore 100). */
+export const OPCODE_LORE = 21;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -1314,6 +1317,26 @@ function fxSetShieldglobeState(_fx, _caster, target) {
 }
 
 /**
+ * LoreModifier, op 21 (FXOpcodes.cpp:1804 fx_lore_modifier, effects.ids:23):
+ * NewBase/NewStat(IE_LORE, Parameter1, Parameter2) by timing mode, FX_PERMANENT.
+ * Parameter2==2 is "guaranteed identification" — rewritten to absolute 100
+ * (:1810-1813). Same shape as the main-ability *Modifier family.
+ */
+function fxLoreModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	let mode = fx.parameter2;
+	let value = fx.parameter1;
+	if (mode === 2) {
+		mode = MOD_TYPE.ABSOLUTE; // :1811 guaranteed identification
+		value = 100; // :1812
+	}
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT) stats.newBase(STAT.LORE, value, mode);
+	else stats.newStat(STAT.LORE, value, mode);
+	return FX_RESULT.PERMANENT; // :1819
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1746,6 +1769,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_WEB]: fxSetWebState, // :5051, FX_APPLIED
 	[OPCODE_MINOR_GLOBE]: fxSetMinorglobeState, // :5027, FX_APPLIED
 	[OPCODE_SHIELD_GLOBE]: fxSetShieldglobeState, // :5040, FX_APPLIED
+	[OPCODE_LORE]: fxLoreModifier, // :1804, FX_PERMANENT
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);
