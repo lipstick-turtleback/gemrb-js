@@ -64,7 +64,9 @@ function buildSto({ sale = [], drinks = [], cures = [], purchased = [] } = {}) {
 		writeAscii(dv, o, c.resref, 8);
 		dv.setUint32(o + 0x08, c.price, true);
 	});
-	purchased.forEach((p, i) => dv.setUint32(purchasedOffset + i * 4, p, true));
+	purchased.forEach((p, i) => {
+		dv.setUint32(purchasedOffset + i * 4, p, true);
+	});
 	return new Uint8Array(buf);
 }
 

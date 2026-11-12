@@ -8,6 +8,8 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
+
 Round 176 returns the log-level switcher to the dev panel (quiet COMBAT
 default) and redesigns the NPC chip minimal/graphical with no duplication.
 [UI overhaul](../web/ui-overhaul.md).

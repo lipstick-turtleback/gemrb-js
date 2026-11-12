@@ -120,6 +120,8 @@ The one rule that decides where any new visual belongs:
 
 ## Doc map
 
+Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find player-facing rules, port coverage, and links to the subsystem specs.
+
 | Path                                                                       | Purpose                                               |
 | -------------------------------------------------------------------------- | ----------------------------------------------------- |
 | [`_plan_/plan.md`](_plan_/plan.md)                                         | original high-level architecture + milestones (spec)  |

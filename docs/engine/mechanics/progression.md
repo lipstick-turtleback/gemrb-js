@@ -1,0 +1,93 @@
+# 7. Dialogue, quests, and advancement
+
+[Gameplay index](index.md)
+
+## Dialogue and authored quest state
+
+A DLG contains states and transitions. A conversation selects the
+first eligible entry state using its trigger order. Each displayed
+reply is a transition whose conditions pass. Taking it can add a
+journal entry, run actions, and jump to another state or DLG, or
+end the conversation. The dialogue flags determine how the world
+pauses. Authored BCS actions and scoped globals, actor locals,
+and area locals carry quest progress between conversations and
+areas. `core/DialogHandler.cpp:51–115,259–369`,
+`core/GameScript/GameScript.cpp:1859–1926,2142–2173`.
+[Dialogue runtime](../specs/dialog.md) ·
+[Compiled variable scopes](../specs/bcs-interpreter.md#16-compiled-variable-scopes)
+
+The sim deduplicates journal entries by string reference and
+section. Changing section can update chapter, group and time,
+and a solved transition can replace an existing group. The
+browser projects the journal, a current objective, and a
+completion cue. These displays follow the authored records.
+`core/Game.cpp:1029–1100`.
+[Journal tests](../../../packages/sim/test/journal.test.js) ·
+[Opening quest integration](../specs/feature-audit.md#integrated-dungeon-encounter)
+
+## Companions and party scripts
+
+The original opening sequence recruits Imoen with the authored
+`JoinParty` action. Joining keeps the live actor, updates allegiance
+and party identity, and can switch dialogue through `pdialog.2da`.
+The same companion can then receive orders and cross a party
+exit. Automatic banter, verbal interactions and area comments
+have separate timer and table rules. The demo lacks the banter
+tables, so their port is exercised with synthetic data. The
+broader dismissal, rejoining, and companion relationship paths
+are incomplete. `core/GameScript/Actions.cpp:3097–3139`,
+`core/Game.cpp:433–507,2496–2576`.
+[Opening recruitment](../specs/bcs-interpreter.md#recruitment-after-the-rescue) ·
+[Banter and verbal rules](../specs/banter.md)
+
+## XP awards and level-up
+
+**GemRB.** For a divided party award, divide by the number of
+living party members using integer division and give each
+living member that share. Some award types bypass division.
+Actor XP can include Wisdom and applicable combat difficulty
+or class adjustments. The active class cap is applied after
+adding the result to base XP. For example, a divided 1,001 XP
+award to three living members gives 333 XP each before personal
+modifiers. `core/Game.cpp:1228–1270`,
+`core/Scriptable/Actor.cpp:8172–8207`.
+
+Once an actor meets a threshold in `XPLEVEL`, level-up can apply
+new levels and recalculate HP, saves, THAC0 and lore, plus
+eligible skill, proficiency, spell slot and spell selections.
+Multiclass progress apportions XP by class. Dual-class level-up
+can reactivate the old class. ToB adds high-level abilities.
+`GUIScripts/LUCommon.py:15–145,192–455`,
+`GUIScripts/LevelUp.py:52–278,458–515,603–667`.
+
+**grb-js.** `AddExperienceParty` divides authored rewards among
+living members. `AddXPObject` awards to a resolved actor. The
+sim can apply the loaded Wisdom bonus and class cap and can
+resolve the class through `CLASS.IDS` when `CLASTEXT` is
+missing. XP survives campaign save and reload, and the web
+HUD can display gains. The opening Waste Golem quest exercises
+an authored reward. Interactive level-up, automatic advancement,
+inactive dual-class handling, and full kill XP are pending.
+The numeric helpers used by the default hero do not advance
+an existing character. [XP implementation](../../../packages/sim/src/game.js#L207) ·
+[Quest action tests](../../../packages/sim/test/quest-actions.test.js) ·
+[Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
+
+## Reputation
+
+GemRB stores reputation in tenths. For example, 135 represents
+13.5 internally and compares as 13 in BG2's whole-point
+script triggers. `SetReputation` clamps to the requested minimum
+and 200, then synchronizes party actor stats. Reputation affects
+merchant prices and some dialogue. The core also uses event
+modifiers for actions such as attacking or killing innocents.
+`core/Game.cpp:1391–1403`, `core/GameScript/Actions.cpp:4051–4065`,
+`core/GameScript/Triggers.cpp:111–140`,
+`core/Scriptable/Actor.cpp:4485,5705–5710`.
+
+The sim starts at 100, accepts scripted Set/Inc and comparison
+triggers, and uses reputation in merchant buys and donations.
+Automatic crime consequences, full reaction and companion
+responses, and persistence of the live reputation value are
+still open. [Store reputation and donations](commerce.md) ·
+[Save state](persistence.md#state-that-survives-reload)

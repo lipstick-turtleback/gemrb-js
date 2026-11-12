@@ -4363,3 +4363,19 @@ talkable/friendly · AC n); removed raw class/EA ids and THAC0 noise. The canvas
 no longer draws the hovered actor's name/HP bar (chip is the single readout),
 and the hl-actors overlay skips the hovered name. e2e updated; XP/HUD floater
 tests hardened against tick-timing races.
+
+## 2026-11-12 — BG2 gameplay mechanics reference
+
+Add the [gameplay mechanics index](mechanics/index.md) as the entry point
+for player-facing rules. Keep detailed laws and test vectors in the existing
+specs. The new pages distinguish the GemRB behavior, the current JavaScript
+paths, and features exercised only through the demo or synthetic inputs.
+
+Record the XP-derived starting level from
+`GUIScripts/bg2/GUICG2.py:140–172` and `GUIScripts/LUCommon.py:250–260`.
+The JS hero's level 3–5 and zero XP are independent generated values.
+Document the ability roll limits and 75-point rule
+(`GUIScripts/GUICG4.py:34–67,96–144`), spellbook usability and depletion
+(`core/Spellbook.cpp:281–301,746–763,853–869`), WMP route and encounter
+selection (`core/WorldMap.cpp:248–315,361–395`), and the store, rest, and
+donation gaps with their source locations in the gameplay pages.

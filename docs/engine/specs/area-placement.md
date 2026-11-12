@@ -70,7 +70,8 @@ enum (`Game.cpp:393–431`).
 The demo's data selects AR0602, with party slot 1 at **(3741, 2801)** and
 missing rotation resolving to 0. The `STARTARE` X/Y rows have other
 coordinates. `InitActorPos` reads the actor coordinates from `STARTPOS`.
-Tutorial/expansion selection and saved-party restoration are deferred.
+Tutorial and expansion selection are deferred. Saved-party restoration uses
+the recorded GAM placements through the [campaign save flow](savegame.md#9-browser-save-files).
 
 Explicit `?area=` and `#areas` previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
@@ -127,9 +128,10 @@ current area (`Game.cpp:685–699`). `DelMap` can archive a non-current area
 when it is safe to free (`Game.cpp:745–783`). The browser keeps one active
 map and retains previously booted map objects as an in-memory swap-out
 adapter. Returning to a visited area restores its NPCs, scripts, door and
-container state, and searchmap without re-importing the ARE. Serialized
-swap-out, cross-session saves and offscreen resident-area rules remain
-future work. A failed load leaves the source playable. Switching previews
+container state, and searchmap without re-importing the ARE. The
+[campaign save flow](savegame.md#9-browser-save-files) serializes changed
+areas for cross-session restoration. Offscreen resident-area rules
+remain incomplete. A failed load leaves the source playable. Switching previews
 or installs invalidates an outstanding travel request. A region
 latched by a failed load or an arrival must be exited before it can trigger
 again, which prevents a retry or return loop in the browser.

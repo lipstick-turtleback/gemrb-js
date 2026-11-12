@@ -319,6 +319,8 @@ except the _tick hooks_ they share; ported as silent recording mocks.
 
 ## Spec index
 
+The [BG2 gameplay mechanics reference](mechanics/index.md) follows the player-facing rules in gameplay order.
+
 | Spec                                                             | Content                                                                |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | [specs/tick-loop.md](./specs/tick-loop.md)                       | host loop, ticks, clocks, pause/fade, update order, actor scheduling   |
