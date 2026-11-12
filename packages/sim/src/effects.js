@@ -228,6 +228,23 @@ export class EffectQueue {
 	}
 
 	/**
+	 * EffectQueue::HasOpcodeWithResource (EffectQueue.cpp): a live effect of
+	 * `opcode` whose Resource equals `resource` (case-insensitive ResRef). Used
+	 * by the spell-source immunity gate (op 206 Protection:Spell).
+	 * @returns {object|null}
+	 */
+	hasOpcodeWithResource(opcode, resource) {
+		const want = String(resource ?? "").toUpperCase();
+		if (!want) return null;
+		for (const fx of this.effects) {
+			if (fx.opcode !== opcode) continue;
+			if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue;
+			if (String(fx.resource ?? "").toUpperCase() === want) return fx;
+		}
+		return null;
+	}
+
+	/**
 	 * EffectQueue::RemoveEquippingEffects (EffectQueue.cpp:1396–1408): expire
 	 * every **equipped** effect of one inventory slot — `slotCode =
 	 * 0xffffffff` clears them all (the full-unequip call site is

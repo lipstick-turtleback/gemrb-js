@@ -1265,6 +1265,16 @@ function fxProtectionOpcode(_fx, _caster, target) {
 	return FX_RESULT.APPLIED;
 }
 
+/** Protection:Spell op 206 (FXOpcodes.cpp:5889 fx_resist_spell): the target
+ * becomes immune to the spell named in Resource. Upstream sets IE_IMMUNITY
+ * IMM_RESOURCE and returns FX_APPLIED (the record persists); the block is the
+ * check_type source-immunity gate reading the live queue by Resource. The sim
+ * keeps the record live and checks it in applyEffect; IE_IMMUNITY is presentation. */
+function fxProtectionSpell(_fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED;
+}
+
 function fxProtectionSpellLevel(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -1357,6 +1367,7 @@ const OPCODE_HANDLERS = {
 	20: fxSetInvisible,
 	47: fxCureInvisible,
 	101: fxProtectionOpcode,
+	206: fxProtectionSpell,
 	102: fxProtectionSpellLevel,
 	199: fxBounceSpellLevel,
 	153: fxSanctuary,
@@ -1866,10 +1877,11 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 		if (point) fx.position = { ...point };
 	}
 
-	// Spell.cpp:240–242 (CasterID/CasterLevel/SpellLevel; SourceFlags).
+	// Spell.cpp:240–242 (CasterID/CasterLevel/SpellLevel; SourceFlags/SourceRef).
 	fx.casterLevel = level;
 	fx.spellLevel = spell.spellLevel;
 	fx.sourceFlags = spell.flags;
+	fx.sourceRef = spell.resRef ?? spell.name ?? "";
 	// Spell.cpp:234–236: the Damage opcode always carries SF_HOSTILE on BG2
 	// (pstFriendly is false on this build).
 	if (fx.opcode === OPCODE_DAMAGE) fx.sourceFlags |= SF_HOSTILE;
@@ -1907,6 +1919,10 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 	// record whose Parameter2 matches this opcode blocks it (FX_NOT_APPLIED).
 	// Protection:Opcode2 (op 166, FX_ABORT) is IWD-only, unported on BG2.
 	if (target.fxqueue?.hasOpcodeWithParam?.(101, fx.opcode)) return;
+	// check_type source immunity (EffectQueue.cpp:792–797): a live op-206
+	// Protection:Spell record whose Resource matches this spell's SourceRef
+	// blocks the whole spell. An empty SourceRef is never resisted.
+	if (fx.sourceRef && target.fxqueue?.hasOpcodeWithResource?.(206, fx.sourceRef)) return;
 	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared
 	// queue roll vs the target's IE_RESISTMAGIC, signed compare; equipped timing
 	// modes (2/5/8, fx_equipped :251) bypass MR. SELECTIVE_MAGIC_RES / iwd2fx are

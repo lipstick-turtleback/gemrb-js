@@ -4821,3 +4821,14 @@ with a constructible fake AudioContext (a class ctor — biome rewrites arrow fa
 to non-constructible arrows, so the fake must stay a class). All five service
 contracts (fs/compression/video/time/input/audio) now have browser implementations;
 wiring them into the host is the next migration step.
+
+## 2026-11-12 — round 221: Protection:Spell op 206 + source-immunity gate
+
+Ported op 206 Protection:Spell (FXOpcodes.cpp:5889 fx_resist_spell): the target
+becomes immune to the spell named in Resource; the record stays live (FX_APPLIED).
+Added EffectQueue.hasOpcodeWithResource (HasOpcodeWithResource, case-insensitive
+ResRef, MATCH_LIVE_FX) and the check_type source-immunity gate in applyEffect
+(EffectQueue.cpp:792–797): a live op-206 record whose Resource matches the incoming
+spell's SourceRef blocks it; an empty SourceRef is never resisted. applyEffect now
+stamps fx.sourceRef = spell.resRef ?? spell.name (Spell.cpp:240). Unit test (block by
+resref / different spell applies).

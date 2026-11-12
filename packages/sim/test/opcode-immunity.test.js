@@ -81,6 +81,20 @@ test("without protection the damage opcode applies", () => {
 	assert.ok(target.hp < 50);
 });
 
+test("op 206 Protection:Spell blocks a spell by source resref", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 206, resource: "FIREBALL" })]);
+	// a spell named FIREBALL is blocked
+	const fireball = { ...spell([fx({ opcode: 12, parameter1: 5 })]), name: "FIREBALL" };
+	applySpellEffects(caster, fireball, 0, 0, target, world);
+	assert.equal(target.hp, 50, "FIREBALL blocked by source immunity");
+	// a different spell applies
+	const other = { ...spell([fx({ opcode: 12, parameter1: 5 })]), name: "MAGICMISS" };
+	applySpellEffects(caster, other, 0, 0, target, world);
+	assert.ok(target.hp < 50, "a different spell is not blocked");
+});
+
 test("hasOpcodeWithParam ignores tombstoned records", () => {
 	const caster = makeActor();
 	const target = makeActor();
