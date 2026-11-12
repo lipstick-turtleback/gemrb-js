@@ -66,6 +66,7 @@ import {
 	createTableLoader,
 	DS_NONAME,
 	damageActor,
+	defaultActionFor,
 	deriveSlotTypes,
 	detectTrap,
 	donate,
@@ -1954,6 +1955,7 @@ async function startSim(resume = null) {
 		spellHits: [],
 		audio: createGameAudio(install.scheduler),
 	};
+	setChip({ ready: true, paused: sim.paused });
 	const liveSession = sim;
 	g.onScriptedAreaTransfer = (transfer) => {
 		if (sim !== liveSession) return false;
@@ -2460,6 +2462,7 @@ async function travelToArea(session, { dest, entrance, flags, transfers }) {
 
 function stopSim() {
 	simGen++; // invalidate in-flight boots
+	setChip({ ready: false, paused: false });
 	el("export-save").disabled = true;
 	el("quick-save").disabled = true;
 	el("quick-load").disabled = true;
@@ -3139,7 +3142,10 @@ function cursorFor(target) {
 	if (target.kind === "actor") {
 		const a = target.actor;
 		if (sim && selectableParty().includes(a)) return "";
-		return isHostileTo(a.allegiance) ? CURSOR.attack : CURSOR.talk;
+		const d = defaultActionFor(sim?.pc, target);
+		if (d?.id === "attack") return CURSOR.attack;
+		if (d?.id === "talk") return CURSOR.talk;
+		return CURSOR.inspect;
 	}
 	if (target.kind === "door") return CURSOR.door;
 	if (target.kind === "container") return CURSOR.container;
@@ -3464,13 +3470,7 @@ function drawTint(ctx) {
 // same law the interaction cursor uses (isHostileTo ≡ GameControl.cpp:1435,
 // isTalkable ≡ :1462).
 const actorTip = el("actor-tip");
-let tipIds = null;
-let tipIdsLoading = false;
-function tipSym(ids, kind, value) {
-	const sym = ids?.get(kind)?.symbolOf(value);
-	return sym ? `${value} ${sym}` : `${value}`; // idsName law (creature-info.js)
-}
-function actorTipLines(a, ids) {
+function actorTipLines(a) {
 	// Minimal graphical readout: name, one HP bar, one colored status line.
 	// No duplicated canvas label/bar, no raw class/EA ids or THAC0 noise.
 	const lines = [];
@@ -3504,14 +3504,7 @@ function updateActorTip(a) {
 		tipKey = "";
 		return;
 	}
-	if (!tipIds && !tipIdsLoading && game) {
-		tipIdsLoading = true;
-		void loadIdsTables(game).then((t) => {
-			tipIds = t;
-		});
-	}
-	const ids = tipIds ?? inspectIds; // inspect's cache, once loaded, serves both
-	const lines = actorTipLines(a, ids);
+	const lines = actorTipLines(a);
 	const key = `${a.globalId}|${lines.map((l) => l.join(":")).join("|")}`;
 	if (key !== tipKey) {
 		tipKey = key;
@@ -4473,6 +4466,7 @@ function pushParty() {
 		hp: a.hp ?? 0,
 		hpMax: a.hpMax ?? 0,
 		selected: sim.selectedParty.has(a),
+		protagonist: a === sim.pc,
 		dead: (a.hp ?? 0) <= 0,
 		sleep: Boolean(a.stats?.stateGet(STATE_SLEEP)),
 		held: Boolean(a.stats?.stateGet(STATE_HELPLESS)),
@@ -4498,6 +4492,24 @@ function pushParty() {
 }
 
 bindDockHandlers({
+	selectAll() {
+		// GUICommon.py:92–93 / Game.cpp:575: the web host selects the
+		// eligible party in its current area.
+		if (!sim || sim.traveling || sim.game.cutSceneMode || sim.game.activeDialog) return;
+		sim.selectedParty = new Set(selectableParty());
+		pushParty();
+		draw();
+	},
+	stop() {
+		// ActionsWindow.py:1231–1234 sends Stop only to selected actors.
+		if (!sim || sim.traveling || sim.game.cutSceneMode || sim.game.activeDialog) return;
+		for (const actor of selectableParty()) {
+			if (!sim.selectedParty.has(actor) || !actor.stopPlayerOrder()) continue;
+			// A cancelled walk must not dispatch its browser interaction on arrival.
+			if (actor === sim.pc) pendingAction = null;
+		}
+		draw();
+	},
 	select(id, additive) {
 		const actor = sim?.game.party.find((p) => p.globalId === id);
 		if (!sim || !actor) return;
@@ -4693,9 +4705,16 @@ function toggleJournal(open = !journal.get().open) {
 	if (open) void refreshJournal();
 }
 
-// Space pauses/resumes the world — GemRB's Pause is "stop feeding ticks"
-// (the scheduler freezes; actors and scripts idle in place). While a dialog
-// is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
+// Clock.py:10–26 binds the HUD clock to the same pause toggle as Space.
+function togglePause() {
+	if (!sim || sim.game.activeDialog) return;
+	sim.paused = !sim.paused;
+	setChip({ paused: sim.paused });
+	status(sim.paused ? "PAUSED" : "resumed");
+}
+el("pause-ind").addEventListener("click", togglePause);
+
+// While a dialog is open the viewport hotkeys are off (GemRB routes keys to the GUIWindow).
 window.addEventListener("keydown", (e) => {
 	if (e.defaultPrevented || (e.key !== "Escape" && isFieldKeyTarget(e.target))) return;
 	// P8 help overlay unwinds first, then item detail (Esc law).
@@ -4820,10 +4839,7 @@ window.addEventListener("keydown", (e) => {
 	}
 	if (e.code === "Space") {
 		e.preventDefault(); // the page must not scroll
-		sim.paused = !sim.paused;
-		// Pause stays a log line AND the always-visible status chip (spec §4).
-		setChip({ paused: sim.paused });
-		status(sim.paused ? "PAUSED" : "resumed");
+		togglePause();
 		return;
 	}
 	if (e.key === "t" || e.key === "T") {
@@ -4913,7 +4929,6 @@ view.addEventListener("wheel", (e) => {
 });
 
 {
-	const selectionBox = el("selection-box");
 	let gesture = null;
 
 	function pointerPoint(event) {
@@ -4921,19 +4936,10 @@ view.addEventListener("wheel", (e) => {
 		return { x: event.clientX - rect.left, y: event.clientY - rect.top };
 	}
 
-	function bounds(start, end) {
-		return {
-			left: Math.min(start.x, end.x),
-			top: Math.min(start.y, end.y),
-			right: Math.max(start.x, end.x),
-			bottom: Math.max(start.y, end.y),
-		};
-	}
-
 	function cancelGesture(event) {
 		if (gesture?.pointerId !== event.pointerId) return;
 		gesture = null;
-		selectionBox.hidden = true;
+		el("sel-rect").hidden = true;
 		view.classList.remove("dragging");
 	}
 
@@ -4941,8 +4947,37 @@ view.addEventListener("wheel", (e) => {
 	// selects a party member or highlights an interactive object / info region
 	// and reports it (Game Log + world hint); right-click on open ground moves
 	// the party, on a target opens the action menu (go/steal/fight/inspect/…).
+	// GemRB GameControl mouse law (GameControl.cpp:2164–2350): left = default
+	// action (attack/talk/open/loot/move/select), left-drag = selection rect,
+	// left double-click = center viewport, middle = pan, right = cancel target
+	// mode / float-menu (web convenience). See docs/engine/specs/interaction.md.
+	const selRectEl = el("sel-rect");
+	function showSelRect(a, b) {
+		const x = Math.min(a.x, b.x);
+		const y = Math.min(a.y, b.y);
+		selRectEl.style.left = `${x}px`;
+		selRectEl.style.top = `${y}px`;
+		selRectEl.style.width = `${Math.abs(a.x - b.x)}px`;
+		selRectEl.style.height = `${Math.abs(a.y - b.y)}px`;
+		selRectEl.hidden = false;
+	}
+	function selectInRect(a, b) {
+		const x0 = Math.min(a.x, b.x);
+		const x1 = Math.max(a.x, b.x);
+		const y0 = Math.min(a.y, b.y);
+		const y1 = Math.max(a.y, b.y);
+		const next = new Set();
+		for (const m of selectableParty()) {
+			const sx = m.pos.x * camera.scale + camera.tx;
+			const sy = m.pos.y * camera.scale + camera.ty;
+			if (sx >= x0 && sx <= x1 && sy >= y0 && sy <= y1) next.add(m);
+		}
+		if (next.size) sim.selectedParty = next;
+		pushParty();
+		draw();
+	}
 	view.addEventListener("pointerdown", (event) => {
-		if (gesture || (event.button !== 0 && event.button !== 2)) return;
+		if (gesture || (event.button !== 0 && event.button !== 1 && event.button !== 2)) return;
 		const start = pointerPoint(event);
 		gesture = {
 			start,
@@ -4964,17 +4999,28 @@ view.addEventListener("wheel", (e) => {
 			closeCtxMenu();
 			view.classList.add("dragging");
 		}
-		camera.tx += point.x - gesture.last.x;
-		camera.ty += point.y - gesture.last.y;
+		if (gesture.button === 1) {
+			// middle button pans the viewport (GameControl.cpp:1537/2266)
+			camera.tx += point.x - gesture.last.x;
+			camera.ty += point.y - gesture.last.y;
+			draw();
+		} else if (gesture.button === 0) {
+			// left drag draws the party selection rect (GameControl.cpp:1559)
+			showSelRect(gesture.start, point);
+		}
 		gesture.last = point;
-		draw();
 	});
 	view.addEventListener("pointerup", (event) => {
 		if (gesture?.pointerId !== event.pointerId || gesture.button !== event.button) return;
 		const point = pointerPoint(event);
-		const { button, dragged } = gesture;
+		const { button, dragged, start } = gesture;
 		cancelGesture(event);
-		if (dragged) return; // a drag only pans
+		selRectEl.hidden = true;
+		if (button === 1) return; // middle only pans
+		if (button === 0 && dragged) {
+			selectInRect(start, point); // left-drag = MakeSelection
+			return;
+		}
 		if (sim?.traveling || sim?.game.cutSceneMode) return;
 
 		// Teleport cheat: the next click moves the whole party to that point.
@@ -5033,12 +5079,26 @@ view.addEventListener("wheel", (e) => {
 				draw();
 				return;
 			}
-			// Left-click on a non-party object / region: highlight + report.
-			setFocusTarget(target && target.kind !== "point" ? target : null);
+			// Left-click = the GemRB default action for the cursor target
+			// (GameControl.cpp:2282–2332): attack hostile, talk neutral, open
+			// door/container, use region; plain ground = move.
+			const def = target ? defaultActionFor(sim.pc, target) : null;
+			if (def) {
+				performAction(target, def.id);
+				setFocusTarget(target.kind !== "point" ? target : null);
+			} else {
+				setFocusTarget(null);
+				orderWalk(point.x, point.y);
+			}
 			return;
 		}
 
-		// Right-click: action menu on a target, movement on open ground.
+		// Right-click: cancel an active target mode first (GameControl.cpp:2252),
+		// else the float-menu (web convenience) on a target / move on ground.
+		if (spells.get().pending) {
+			spells.set({ ...spells.get(), pending: null });
+			return;
+		}
 		if (!sim) {
 			if (el("walk").checked) orderWalk(point.x, point.y);
 			return;

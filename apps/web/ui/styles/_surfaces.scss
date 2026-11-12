@@ -854,3 +854,14 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+#sel-rect {
+	position: absolute;
+	z-index: 8;
+	pointer-events: none;
+	border: 1px dashed rgba(120, 255, 175, 0.8);
+	background: rgba(120, 255, 175, 0.08);
+}
+#sel-rect[hidden] {
+	display: none;
+}

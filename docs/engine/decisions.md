@@ -4404,3 +4404,16 @@ protagonist's inventory, so the dock displays them only for a
 sole protagonist selection. The [HUD spec](../web/hud-parity.md)
 records the target mode, actor-specific slots, and group formation
 work needed for broader parity.
+
+## 2026-11-12 — round 177: exact GemRB mouse schema + combat harness + gap review
+
+User: use mouse actions exactly as GemRB; fights were broken because left-click
+didn't attack. Implemented GameControl.cpp:2164–2350 law: left = default action
+(attack hostile / talk neutral / open door+container / use region / move ground),
+left-drag = selection rect, left dblclick = center, middle = pan, right = cancel
+target mode / float menu. defaultActionFor (sim/interaction.js) drives it; cursor
+matches. Added combat harness e2e (single brawl, party brawl, spell mid-fight) and
+updated the schema-dependent tests. Wrote docs/engine/gameplay-gap-review.md: a
+prioritized P0–P3 census of missing/unfinished mechanics & effects vs GemRB
+(opcode coverage ~25/200+, item equip inert for unregistered opcodes, screen
+shake/darken/casting-glow missing, party AI/formations/ammo/dual-wield/level-up).

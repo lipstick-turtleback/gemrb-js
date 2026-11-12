@@ -9,7 +9,6 @@
 	<body>
 		<div id="stage">
 			<canvas id="view"></canvas>
-			<div id="selection-box" hidden aria-hidden="true"></div>
 			<!-- P1 shell (docs/web/ui-overhaul.md §4/§7): status chip with the
 			     always-visible pause indicator, the PERMANENT "Open game folder…"
 			     session button (user law: the only way to start a new game, present
@@ -17,7 +16,14 @@
 			     holding the rest of the old top row's player half. -->
 			<div id="shell-top">
 				<span id="status-chip" role="status">
-					<span id="pause-ind" title="Running (Space pauses)">▶</span>
+					<button
+						type="button"
+						id="pause-ind"
+						aria-label="Pause game"
+						aria-pressed="false"
+						title="Running (Space pauses)"
+						disabled
+					>▶</button>
 					<span id="area-name">no game</span>
 				</span>
 				<button type="button" id="pick">Open game folder…</button>
@@ -209,6 +215,7 @@
 					</div>
 				</div>
 			</div>
+			<div id="sel-rect" hidden></div>
 			<div id="actor-tip" hidden></div>
 			<!-- Left-click inspect chip: persistent highlight comment for the
 			     selected object / info region (main.js setFocusTarget). -->

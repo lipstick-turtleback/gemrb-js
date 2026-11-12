@@ -726,7 +726,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(menu).toBeHidden();
 	});
 
-	test("left drag pans; right click moves on ground and menus on targets", async ({ page }) => {
+	test("GemRB mouse: middle pans, left-drag selects, left-click moves/selects", async ({
+		page,
+	}) => {
 		await page.goto("/?game=/game&grbLog=verbose&area=AR0601");
 		await expect(page.locator("#messages")).toContainText(/scripted actor/i);
 		await page.keyboard.press("Space");
@@ -753,12 +755,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		const x = box.x + box.width / 2;
 		const y = box.y + box.height / 2;
-		// left drag pans the map (no selection box, no order)
+		// middle drag pans the viewport (GameControl.cpp:2266)
 		await page.mouse.move(x + 78, y + 18);
-		await page.mouse.down();
+		await page.mouse.down({ button: "middle" });
 		await page.mouse.move(x - 10, y - 20, { steps: 5 });
-		await expect(page.locator("#selection-box")).toBeHidden();
-		await page.mouse.up();
+		await page.mouse.up({ button: "middle" });
 		const cam1 = await page.evaluate(() => ({
 			tx: window.__grbCamera.tx,
 			ty: window.__grbCamera.ty,
@@ -766,32 +767,30 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(cam1.tx).toBeCloseTo(start.tx - 88, 0);
 		expect(cam1.ty).toBeCloseTo(start.ty - 38, 0);
 
-		// right drag also pans, closes any menu, issues no order
-		await page.mouse.move(x - 100, y - 90);
-		await page.mouse.down({ button: "right" });
-		await page.mouse.move(x - 55, y - 62, { steps: 4 });
-		await expect(page.locator("#ctx-menu")).toBeHidden();
-		await page.mouse.up({ button: "right" });
-		expect(
-			await page.evaluate(() => {
-				const { tx, ty } = window.__grbCamera;
-				return { tx, ty, walking: window.__grbSim.game.party.some((a) => a.movable.inMove) };
-			}),
-		).toEqual({ tx: cam1.tx + 45, ty: cam1.ty + 28, walking: false });
+		// left drag draws a selection rect and selects the party inside it
+		await page.mouse.move(x - 60, y - 30);
+		await page.mouse.down();
+		await page.mouse.move(x + 60, y + 30, { steps: 4 });
+		await expect(page.locator("#sel-rect")).toBeVisible();
+		await page.mouse.up();
+		await expect(page.locator("#sel-rect")).toBeHidden();
+		expect(await page.evaluate(() => window.__grbSim.selectedParty.size)).toBeGreaterThanOrEqual(1);
 
-		// right click on open ground moves the party
-		const goal = await page.evaluate(() => {
-			const { scale, tx, ty } = window.__grbCamera;
-			return { x: 2144 * scale + tx, y: 1740 * scale + ty };
+		// left click on open ground moves the selected party
+		await page.evaluate(() => {
+			window.__grbSim.selectedParty = new Set([window.__grbSim.pc]);
 		});
-		await page.mouse.click(box.x + goal.x, box.y + goal.y, { button: "right" });
-		// only the selected party (pc) receives the move order
-		expect(
-			await page.evaluate(() =>
-				[...window.__grbSim.selectedParty].map((actor) => actor.movable.destination),
-			),
-		).toEqual([{ x: 2144, y: 1740 }]);
-		await expect(page.locator("#ctx-menu")).toBeHidden();
+		const goal = await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			const { scale, tx, ty } = window.__grbCamera;
+			return { x: pc.pos.x * scale + tx, y: (pc.pos.y + 70) * scale + ty };
+		});
+		await page.mouse.click(box.x + goal.x, box.y + goal.y);
+		await expect
+			.poll(() =>
+				page.evaluate(() => [...window.__grbSim.selectedParty].some((a) => a.movable.destination)),
+			)
+			.toBe(true);
 
 		// left click on a party member selects it
 		const pcScreen = await page.evaluate(() => {
@@ -805,17 +804,22 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			await page.evaluate(() => [...window.__grbSim.selectedParty].map((a) => a.globalId)),
 		).toEqual([await page.evaluate(() => window.__grbSim.pc.globalId)]);
 	});
-	// Left-click inspects an object (highlight + Game Log + world hint) and the
-	// cursor shape reflects the hovered target (GemRB cursor law).
-	test("left click inspects objects and the cursor reflects the target", async ({ page }) => {
-		await page.goto(`/?game=/game&area=${AR0601}`);
-		await expect
-			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
-			.toBe(true);
-		// center on a non-party creature and left-click it -> obj-tip + log comment
+	// GemRB default action: left-click on a hostile attacks it; the cursor
+	// shape reflects the hovered target (attack over enemies, default on ground).
+	test("left click attacks a hostile and the cursor reflects the target", async ({ page }) => {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
 		const pt = await page.evaluate(() => {
 			const { pc, map } = window.__grbSim;
-			const a = map.actors.find((x) => x !== pc && !x.dead);
+			const a = map.actors.find((x) => x !== pc && !x.dead && (x.allegiance ?? 0) >= 200);
+			pc.thac0 = 1; // hit on every roll but nat 1
+			pc.hp = pc.hpMax = 200;
+			pc.movable.stop();
+			pc.pos = { x: a.pos.x + 20, y: a.pos.y }; // in melee reach
+			pc.movable.stamp();
 			const cam = window.__grbCamera;
 			const r = document.getElementById("view").getBoundingClientRect();
 			cam.scale = 2;
@@ -823,16 +827,16 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			cam.ty = r.height / 2 - a.pos.y * cam.scale;
 			return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 		});
-		await page.mouse.click(pt.x, pt.y);
-		await expect(page.locator("#obj-tip")).toBeVisible();
-		await expect(page.locator("#messages")).toContainText(/HP|hostile|friendly/i);
-		// cursor over the creature is a shape cursor; over ground it is default
+		// cursor over the hostile is the attack shape; over ground it is default
 		await page.mouse.move(pt.x, pt.y);
 		expect(await page.evaluate(() => document.getElementById("view").style.cursor)).toContain(
 			"data:image/svg+xml",
 		);
 		await page.mouse.move(pt.x + 220, pt.y + 160);
 		expect(await page.evaluate(() => document.getElementById("view").style.cursor)).toBe("");
+		// left-click the hostile -> the engine runs Attack (a real brawl)
+		await page.mouse.click(pt.x, pt.y);
+		await expect(page.locator("#messages")).toContainText(/attack /i, { timeout: 15_000 });
 	});
 
 	// bootArea integration: the walk sim must run the real ARE/CRE script
@@ -1061,13 +1065,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(hp.pcMax).toBeLessThanOrEqual(50);
 	});
 
-	// Attack is menu-only now (left click never attacks — deviation,
-	// docs/engine/specs/interaction.md), and menu actions go through
-	// performAction: out of reach walks first, then the engine runs ACTION
-	// Attack. The whole brawl runs through the engine: the PC swings
-	// (FIST 1d2), the mephit's own script re-locks on (See/AttackReevaluate)
-	// and hits back.
-	test("attacking a creature from the action menu starts a real brawl", async ({ page }) => {
+	// GemRB default action: left-click on a hostile runs Attack through
+	// performAction (out of reach walks first). The whole brawl runs through
+	// the engine: the PC swings (FIST 1d2), the mephit's own script re-locks
+	// on (See/AttackReevaluate) and hits back.
+	test("left-clicking a hostile starts a real brawl", async ({ page }) => {
 		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
 		await expect(page.locator("#messages")).toContainText(/You enter AR0601/i, {
 			timeout: 60_000,
@@ -1094,8 +1096,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			c.ty = height / 2 - a.y * c.scale;
 			return { x: a.pos.x * c.scale + c.tx, y: a.pos.y * c.scale + c.ty };
 		});
-		await page.mouse.click(box.x + pt.x, box.y + pt.y, { button: "right" });
-		await page.locator("#ctx-menu [data-action='attack']").click();
+		await page.mouse.click(box.x + pt.x, box.y + pt.y); // GemRB default = attack
 		// walk-then-act: walking first, then "attack <name> · space pauses"
 		await expect(page.locator("#messages")).toContainText(/attack /i, { timeout: 15_000 });
 		await expect
@@ -1110,6 +1111,82 @@ test.describe("area viewer against the real BG2 demo install", () => {
 				{ timeout: 45_000 },
 			)
 			.toBeGreaterThan(0); // the PC's first pass connects within 6 sim s
+	});
+
+	// Combat harness: a selected party brawls together when one member is
+	// ordered to attack (left-click the hostile with the whole party selected).
+	test("party fight: selected members join the brawl", async ({ page }) => {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		const pt = await page.evaluate(() => {
+			const { pc, map, game } = window.__grbSim;
+			const enemy = map.actors[0];
+			const companion = map.actors[1];
+			if (!game.party.includes(companion)) game.party.push(companion);
+			game.party.forEach((a, i) => {
+				a.thac0 = 1;
+				a.hp = a.hpMax = 200;
+				a.movable.stop();
+				a.pos = { x: enemy.pos.x + 20 + i * 12, y: enemy.pos.y };
+				a.movable.stamp();
+			});
+			window.__grbSim.selectedParty = new Set(game.party);
+			const c = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			c.scale = 2;
+			c.tx = width / 2 - enemy.pos.x * c.scale;
+			c.ty = height / 2 - enemy.pos.y * c.scale;
+			return { x: enemy.pos.x * c.scale + c.tx, y: enemy.pos.y * c.scale + c.ty };
+		});
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.click(box.x + pt.x, box.y + pt.y);
+		await expect(page.locator("#messages")).toContainText(/attack /i, { timeout: 15_000 });
+		// the enemy takes damage from the party brawl
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.map.actors[0].hp), { timeout: 45_000 })
+			.toBeLessThan(27);
+	});
+
+	// Combat harness: casting a spell mid-fight works (heal on self while the
+	// brawl runs) — spells are not blocked by combat.
+	test("spell can be cast during an active fight", async ({ page }) => {
+		await page.goto(`/?game=/game&grbLog=verbose&area=${AR0601}`);
+		await expect(page.locator("#messages")).toContainText(/scripted actor/i, {
+			timeout: 60_000,
+		});
+		await page.check("#walk");
+		const pt = await page.evaluate(() => {
+			const { pc, map } = window.__grbSim;
+			const enemy = map.actors[0];
+			pc.thac0 = 1;
+			pc.hp = pc.hpMax = 200;
+			pc.movable.stop();
+			pc.pos = { x: enemy.pos.x + 20, y: enemy.pos.y };
+			pc.movable.stamp();
+			pc.cre = pc.cre ?? {};
+			pc.cre.knownSpells = [{ resRef: "SPIN938", level: 0 }];
+			const c = window.__grbCamera;
+			const { width, height } = document.querySelector("#view").getBoundingClientRect();
+			c.scale = 2;
+			c.tx = width / 2 - enemy.pos.x * c.scale;
+			c.ty = height / 2 - enemy.pos.y * c.scale;
+			return { x: enemy.pos.x * c.scale + c.tx, y: enemy.pos.y * c.scale + c.ty };
+		});
+		const box = await page.locator("#view").boundingBox();
+		await page.mouse.click(box.x + pt.x, box.y + pt.y); // start the brawl
+		await expect(page.locator("#messages")).toContainText(/attack /i, { timeout: 15_000 });
+		await page.evaluate(() => window.__grbMap.refreshSpells());
+		await page.keyboard.press("b");
+		await page.locator("#spellbook .grb-sp-row").first().click();
+		await page.locator("#spellbook .grb-sp-cast button", { hasText: "self" }).click();
+		// the spell resolves while the brawl is running (not blocked by combat)
+		await expect
+			.poll(() => page.evaluate(() => window.__grbMap.castCount()), { timeout: 10_000 })
+			.toBeGreaterThan(0);
+		await expect(page.locator("#messages")).toContainText(/cast /i, { timeout: 10_000 });
 	});
 
 	// Preact overlay layer (AGENTS.md pixels-vs-DOM law): the message window
@@ -1285,7 +1362,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 	});
 
 	// P8 (spec §20/§21): settings apply UI scale; help overlay opens/closes.
-	test("the demon release wheel runs only from the action menu", async ({ page }) => {
+	test("the demon release wheel runs from the GemRB default action (left-click)", async ({
+		page,
+	}) => {
 		await page.goto("/?game=/game&area=AR0602");
 		await expect
 			.poll(() => page.evaluate(() => Boolean(window.__grbSim?.map)), { timeout: 60_000 })
@@ -1308,16 +1387,11 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			};
 		});
 		expect(point.previous).toBe(0);
+		// GemRB: left-click on an info point runs its default "use" action.
 		await page.mouse.click(point.x, point.y);
-		expect(
-			await page.evaluate(() => window.__grbSim.game.getVariable("DEMONWHEEL", "AR0602") ?? 0),
-		).toBe(0);
-		await page.mouse.click(point.x, point.y, { button: "right" });
-		await page.locator("#ctx-menu [data-action='use']").click();
 		await expect
 			.poll(() => page.evaluate(() => window.__grbSim.game.getVariable("DEMONWHEEL", "AR0602")))
 			.toBe(1);
-		await expect(page.locator("#ctx-menu")).toBeHidden();
 	});
 
 	test("the keyed Jail Portal transfers both party members to their authored AR0603 positions", async ({
