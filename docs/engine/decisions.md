@@ -4811,3 +4811,13 @@ mouse/keyboard state, setCursor; the engine interprets, the service only reports
 destroy() detaches). Exported @grb/platform-web/time and /input. 4 unit tests
 (injected clock + fake event target). AudioService is the remaining seam; wiring
 the services into the host is the next migration step.
+
+## 2026-11-12 — round 220: platform-web AudioService (last service contract)
+
+createAudioService(deps?) wraps Web Audio (decodeAudioData + BufferSource + master
+gain; playSound/playMusic/stopMusic/stopSound/setMasterVolume/setMuted; music loops;
+no-context degrades to silent no-ops). Exported @grb/platform-web/audio. 4 unit tests
+with a constructible fake AudioContext (a class ctor — biome rewrites arrow factories
+to non-constructible arrows, so the fake must stay a class). All five service
+contracts (fs/compression/video/time/input/audio) now have browser implementations;
+wiring them into the host is the next migration step.

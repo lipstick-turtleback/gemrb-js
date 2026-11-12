@@ -10,7 +10,8 @@
 		"./http-filesystem": "./src/http-filesystem.js",
 		"./video": "./src/video.js",
 		"./time": "./src/time.js",
-		"./input": "./src/input.js"
+		"./input": "./src/input.js",
+		"./audio": "./src/audio.js"
 	},
 	"peerDependencies": {
 		"@grb/core": "*"

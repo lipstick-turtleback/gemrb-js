@@ -124,7 +124,9 @@ can supply a no-op or native implementation. The sim never requires it.
 - input: 🟡 `platform-web/input.js` `createInputService(target, keyTarget?)` queues
   raw DOM pointer/key events, tracks mouse/keyboard state, sets the cursor + unit
   test. The engine interprets; the service only reports.
-- audio: 🟡 still called directly by `apps/web/main.js`; an `AudioService` wrapper
-  is the remaining seam. Wiring all services into the host is the next step.
+- audio: 🟡 `platform-web/audio.js` `createAudioService(deps?)` (Web Audio:
+  decodeAudioData + BufferSource + master gain, mute/volume, music loop) + unit
+  test with a fake AudioContext. All five service contracts now have browser
+  implementations; wiring them into the host is the next migration step.
 - The sim already runs headlessly (tests drive `advanceTicks`), proving the logic
   is platform-free; the remaining work is routing the host's I/O through services.
