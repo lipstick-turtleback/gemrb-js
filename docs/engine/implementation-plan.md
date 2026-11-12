@@ -15,6 +15,13 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 200 adds right-drag pan, registers NearInfinity/WeiDU references, and adds
+format cross-reference parser tests.
+[Reference sources](./reference-sources.md).
+
+Round 199 adds target re-evaluation on kill + refreshes the gameplay gap review.
+[Gap review](./gameplay-gap-review.md).
+
 Round 198 adds condition cures (sleep/berserk/stun/feeblemind/panic/hold).
 [Gap review](./gameplay-gap-review.md).
 
