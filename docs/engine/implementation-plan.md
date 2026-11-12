@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 162 adds a wait +6h control so the day/night cycle is experienceable.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 161 adds an overhead 'casts X' bubble and routes spellbook/targeting/
 cure casts through the same onCastSpell seam (burst/audio/overhead).
 [UI overhaul](../web/ui-overhaul.md).

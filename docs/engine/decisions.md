@@ -4242,3 +4242,10 @@ burst / audio / overhead cues fire for spellbook, targeting and cure casts too;
 the host's duplicate addCastFx calls were removed (item-use keeps its own).
 onCastSpell sets caster.overHead = "casts <name>" so a world speech bubble ties
 text to the visible cast. e2e asserts the bubble.
+
+## 2026-11-12 — round 162: wait +6h control (day/night experienceable)
+
+A "wait +6h" dev Simulation button advances the world clock six hours and
+redraws, so the day/night ambient tint can be experienced without playing for
+hours; logs the new hour. e2e advances from noon into night and asserts isDay
+flips.

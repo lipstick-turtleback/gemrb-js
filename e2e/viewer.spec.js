@@ -1965,6 +1965,19 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 	});
 
+	// Wait advances the world clock into night (day/night tint).
+	test("wait +6h advances the clock into night", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => window.__grbMap.setHour(12));
+		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(true);
+		await page.locator("#wait-6h").click(); // 18
+		await page.locator("#wait-6h").click(); // 0
+		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(false);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

@@ -905,6 +905,16 @@ el("cheat-traps")?.addEventListener("click", () => {
 	gameLog("status", n ? `Detected ${n} trap(s).` : "No traps detected.");
 	draw();
 });
+el("wait-6h")?.addEventListener("click", () => {
+	if (!sim?.game) return;
+	const t = sim.game.time;
+	sim.game.gameTime += 6 * t.hourSec * t.ticksPerSec;
+	gameLog(
+		"world",
+		`Time advances to hour ${Math.floor(((sim.game.gameTime / t.ticksPerSec) % t.daySec) / t.hourSec)}.`,
+	);
+	draw();
+});
 
 // Item hover tooltip: name + weight/value + a description line (the full
 // detail stays on right-click / Shift+F10).
