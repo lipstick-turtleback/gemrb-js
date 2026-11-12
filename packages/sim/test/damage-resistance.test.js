@@ -21,6 +21,7 @@ import {
 	DAMAGE_TYPE,
 	damageActor,
 	FX_DURATION,
+	FX_RESISTANCE,
 	MOD_TYPE,
 	OPCODE_MAGICDAMAGERESISTANCE,
 	parseDamageInfoTable,
@@ -377,4 +378,51 @@ test("stat-based chance: a roll above the owner stat skips the effect", () => {
 		}),
 	]);
 	assert.equal(target.hp, 50, "roll above the stat-derived range skips");
+});
+
+// Magic resistance (EffectQueue.cpp:951/984, BG2 2.5-style): the shared queue
+// roll (world.rng=0.5 → 50) vs IE_RESISTMAGIC, signed; equipped modes bypass.
+test("magic resistance: roll below MR resists the effect", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	target.stats.setStat(STAT.RESISTMAGIC, 100); // 50 < 100 → resisted
+	cast(caster, target, [
+		fx({ opcode: 12, parameter1: 5, resistance: FX_RESISTANCE.CAN_RESIST_CAN_DISPEL }),
+	]);
+	assert.equal(target.hp, 50, "resisted: no damage");
+});
+
+test("magic resistance: roll at/above MR applies the effect", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	target.stats.setStat(STAT.RESISTMAGIC, 30); // 50 >= 30 → not resisted
+	cast(caster, target, [
+		fx({ opcode: 12, parameter1: 5, resistance: FX_RESISTANCE.CAN_RESIST_CAN_DISPEL }),
+	]);
+	assert.ok(target.hp < 50, "not resisted: damage applies");
+});
+
+test("magic resistance: equipped timing mode bypasses MR", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	target.stats.setStat(STAT.RESISTMAGIC, 100);
+	cast(caster, target, [
+		fx({
+			opcode: 12,
+			parameter1: 5,
+			resistance: FX_RESISTANCE.CAN_RESIST_CAN_DISPEL,
+			timingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED, // 2 → bypass
+		}),
+	]);
+	assert.ok(target.hp < 50, "equipped effect bypasses MR");
+});
+
+test("magic resistance: NOT_RESISTABLE never rolls MR", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	target.stats.setStat(STAT.RESISTMAGIC, 100);
+	cast(caster, target, [
+		fx({ opcode: 12, parameter1: 5, resistance: FX_RESISTANCE.NOT_RESISTABLE }),
+	]);
+	assert.ok(target.hp < 50, "irresistible effect applies despite MR 100");
 });

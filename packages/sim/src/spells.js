@@ -1895,14 +1895,17 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 	// EffectQueue.cpp:746–762 CheckOpcodeImmunity consults the target's
 	// fxqueue — the queue exists (effects.js) but no immunity opcode is
 	// ported yet, so nothing can carry one; GemRB returns false (not immune).
-	// CheckMagicResistance: only FX_CAN_RESIST_CAN_DISPEL rolls MR; MR reads
-	// 0 on the unported stat system and GemRB returns "not resisted" before
-	// any roll (`if (!MR) return false`).
-	if (
-		fx.resistance === FX_RESISTANCE.CAN_RESIST_CAN_DISPEL &&
-		(target.magicResistance ?? 0) === 0
-	) {
-		// apply (GemRB: not resisted, no RNG)
+	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared
+	// queue roll vs the target's IE_RESISTMAGIC, signed compare; equipped timing
+	// modes (2/5/8, fx_equipped :251) bypass MR. SELECTIVE_MAGIC_RES / iwd2fx are
+	// not BG2 features. A resisted effect is FX_NOT_APPLIED (no save roll after).
+	if (fx.resistance === FX_RESISTANCE.CAN_RESIST_CAN_DISPEL) {
+		const mode = fx.timingMode & 0xff;
+		const equipped = mode === 2 || mode === 5 || mode === 8;
+		if (!equipped) {
+			const mr = (target.stats?.getStat?.(STAT.RESISTMAGIC) ?? target.magicResistance ?? 0) | 0;
+			if ((randomValue | 0) < mr) return; // resisted
+		}
 	}
 
 	// EffectQueue.cpp:994–1076 CheckSaves (BG2 path — no iwd2fx/pstflags/

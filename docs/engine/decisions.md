@@ -4770,3 +4770,13 @@ slot. The sim projects the equipped weapon onto actor.weapon (null = fists; the
 equipped-word/fist-slot ranking is unported), so a non-null projection stands in.
 Unit test (armed/fists/unresolvable). IsActive remains unported (needs the actor
 Schedule + ambient-manager fan-out).
+
+## 2026-11-12 — round 216: full BG2 magic-resistance check (faithful port)
+
+applyEffect's MR placeholder (only checked MR==0) is now the full BG2 2.5-style
+CheckMagicResistance (EffectQueue.cpp:951/984): the shared queue roll vs the
+target's IE_RESISTMAGIC (signed compare), with the equipped-timing-mode bypass
+(2/5/8, fx_equipped :251). SELECTIVE_MAGIC_RES/iwd2fx are not BG2 features. A
+resisted effect is FX_NOT_APPLIED (no save roll after). Reads STAT.RESISTMAGIC
+(falls back to target.magicResistance). 4 unit tests (resist/apply/equipped-bypass/
+irresistible).
