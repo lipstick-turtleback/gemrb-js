@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export {
+	CON_FATIGUE_COLUMN,
 	CON_HP_REGEN_COLUMN,
 	DEX_AC_COLUMN,
 	dexModTables,

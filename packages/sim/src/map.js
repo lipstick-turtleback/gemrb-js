@@ -7,7 +7,7 @@
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 
-import { ensureLoreMod, loreBonus } from "./ability-bonuses.js";
+import { CON_FATIGUE_COLUMN, ensureLoreMod, loreBonus } from "./ability-bonuses.js";
 import { applyHasteApr, reevaluateTargets, refreshDexterityAc } from "./combat.js";
 import { STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
@@ -72,6 +72,30 @@ export function refreshActorEffects(actor, game) {
 			}
 		} else {
 			actor.stats.setBase(STAT.MORALE, 10);
+		}
+		// UpdateFatigue (Actor.cpp:3174–3210): fatigue accrues every 4 in-game
+		// hours since last rest, then the CON fatigue bonus reduces it. The
+		// fatigmod.2da luck modifier is unported (table absent on the demo).
+		if (game.gameTime && !game.activeDialog?.freezeScripts && !game.cutSceneMode) {
+			const hourSize = game.time?.hourSize ?? 4500;
+			actor.timers = actor.timers ?? {};
+			const fatigue = actor.stats.getBase(STAT.FATIGUE) | 0;
+			if (!actor.timers.lastRested) {
+				// just loaded: approximate last rest (:3184)
+				actor.timers.lastRested = game.gameTime - 2 * hourSize * (2 * fatigue + 1);
+			} else if (actor.timers.lastFatigueCheck) {
+				const diff =
+					Math.floor((game.gameTime - actor.timers.lastRested) / (4 * hourSize)) -
+					Math.floor((actor.timers.lastFatigueCheck - actor.timers.lastRested) / (4 * hourSize));
+				if (diff) actor.stats.setBase(STAT.FATIGUE, fatigue + diff);
+			}
+			actor.timers.lastFatigueCheck = game.gameTime;
+			const conmod = game.hpConMod;
+			const max = game.maximumAbility ?? 25;
+			const con = Math.max(0, Math.min(actor.stats.getStat(STAT.CON), max));
+			const fatigueBonus = conmod ? (conmod[CON_FATIGUE_COLUMN * (max + 1) + con] ?? 0) : 0;
+			const cur = actor.stats.getBase(STAT.FATIGUE) | 0;
+			actor.stats.setBase(STAT.FATIGUE, cur >= fatigueBonus ? cur - fatigueBonus : 0);
 		}
 	}
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything

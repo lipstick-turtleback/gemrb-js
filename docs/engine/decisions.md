@@ -4719,3 +4719,12 @@ refreshActorEffects now applies the RefreshPCStats morale-recovery limb
 STAT.MORALERECOVERYTIME (47). ShouldModifyMorale is true on BG2 (no pst/HOF);
 intoxication morale offset unported (0). 5 unit tests (recover/decay/cadence/pin/
 steady).
+
+## 2026-11-12 — round 210: UpdateFatigue (faithful port)
+
+refreshActorEffects now applies UpdateFatigue (Actor.cpp:3174–3210) for PC actors:
+fatigue accrues +1 per 4 in-game hours since last rest (lastRested/lastFatigueCheck
+timers, the just-loaded approximation), then the CON fatigue bonus (conmod column
+4, STAT_CON_FATIGUE) reduces it, clamping at 0. Added STAT.FATIGUE (30) +
+CON_FATIGUE_COLUMN (4). The fatigmod.2da luck modifier is unported (table absent on
+the demo). 4 unit tests (accrual/cadence/CON bonus/clamp).

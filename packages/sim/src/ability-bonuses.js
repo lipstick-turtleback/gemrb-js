@@ -27,6 +27,10 @@ export const STR_DAMAGE = 1;
  * seconds between constitution HP regenerations; zero means none. */
 export const CON_HP_REGEN_COLUMN = 3;
 
+/** Column 4 of conmod — "regen fatigue", STAT_CON_FATIGUE (Interface.h:208),
+ * the fatigue reduction in UpdateFatigue (Actor.cpp:3201). */
+export const CON_FATIGUE_COLUMN = 4;
+
 /** Column 2 of dexmod — "reaction, missile, ac" (Interface.cpp:3989; the
  * STAT_DEX_AC = 2 constant, Interface.h:213), the row Actor::GetDexterityAC
  * (Actor.cpp:2365–2369) feeds the ArmorClass dexterity bucket with
