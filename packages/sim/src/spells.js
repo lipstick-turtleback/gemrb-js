@@ -264,6 +264,11 @@ export const OPCODE_STUN = 45;
 export const OPCODE_CURE_STUN = 46;
 /** State:HoldNoIcon (effects.ids:111 `0x6d`) — Cure:Stun also sweeps it. */
 export const OPCODE_HOLD_NO_ICON = 109;
+/** State:Hold (effects.ids:177 `0xaf`) / State:Hold2 (:187 `0xb9`) — both run
+ * fx_hold_creature; Cure:Hold (effects.ids:164 `0xa2`) removes 175 but NOT 185. */
+export const OPCODE_HOLD = 175;
+export const OPCODE_HOLD2 = 185;
+export const OPCODE_CURE_HOLD = 162;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -1107,6 +1112,88 @@ function fxCureStunState(_fx, _caster, target) {
 }
 
 /**
+ * EffectQueue::match_ids (EffectQueue.cpp:180–241) — the IDS-targeting gate used
+ * by Hold and the apply-effect family. value 0 = no restriction. table selects
+ * the stat: 0 faction, 1 team, 2 EA, 3 general, 4 race, 5 class, 6 specific,
+ * 7 gender, 8 alignment (two 4-bit bands), 9 classmask. Deviations: class (5)
+ * and classmask (9) need GetActiveClass/GetClassMask (unported) → no match; the
+ * GEN_DEAD PST hack in the general arm is dead on BG2; EA uses the port's
+ * Allegiance equality convention (script-triggers.js).
+ */
+export function matchIds(target, table, value) {
+	if (value === 0) return true; // :182 no restriction
+	const stats = target.stats;
+	let stat;
+	switch (table) {
+		case 0:
+			stat = STAT.FACTION;
+			break;
+		case 1:
+			stat = STAT.TEAM;
+			break;
+		case 2:
+			return (target.allegiance ?? 0) === value; // ID_Allegiance
+		case 3:
+			stat = STAT.GENERAL;
+			break;
+		case 4:
+			stat = STAT.RACE;
+			break;
+		case 5:
+			return false; // IE_CLASS / GetActiveClass unported
+		case 6:
+			stat = STAT.SPECIFIC;
+			break;
+		case 7:
+			stat = STAT.SEX;
+			break;
+		case 8: {
+			const align = stats?.getStat(STAT.ALIGNMENT) ?? 0;
+			const lo = value & 15;
+			if (lo && lo !== (align & 15)) return false;
+			const hi = value & 0xf0;
+			if (hi && hi !== (align & 0xf0)) return false;
+			return true;
+		}
+		case 9:
+			return false; // GetClassMask unported
+		default:
+			return false;
+	}
+	return (stats?.getStat(stat) ?? 0) === value;
+}
+
+/**
+ * State:Hold, op 175 / State:Hold2 op 185 (FXOpcodes.cpp:5346 fx_hold_creature,
+ * effects.ids:177/187): dead → NOT_APPLIED; the IWD2 FreeAction/BloodRage/Aegis
+ * spell-state gates are dead on BG2; match_ids gates the IDS targeting; then
+ * STAT_SET(IE_HELD, 1) and FX_APPLIED. IE_HELD feeds isImmobile (no movement,
+ * auto-hit); like Stun it does not set STATE_HELPLESS, so scripts still tick.
+ * SS_HELD spell state + portrait icon are unported/presentation.
+ */
+function fxHoldCreature(fx, _caster, target) {
+	if (target.dead) return FX_RESULT.NOT_APPLIED; // STATE_GET(STATE_DEAD)
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	if (!matchIds(target, fx.parameter2, fx.parameter1)) return FX_RESULT.NOT_APPLIED;
+	stats.newStat(STAT.HELD, 1, MOD_TYPE.ABSOLUTE); // STAT_SET(IE_HELD, 1)
+	return FX_RESULT.APPLIED;
+}
+
+/**
+ * Cure:Hold, op 162 (FXOpcodes.cpp:5124 fx_cure_hold_state, effects.ids:164):
+ * RemoveAllEffects(State:Hold op175) + RemoveAllEffects(State:HoldNoIcon op109);
+ * the portrait-icon sweep is presentation. Upstream quirk kept: it does NOT
+ * remove State:Hold2 (op185). Removing the source effects lets IE_HELD clear on
+ * the next refresh (ResetStats copies Base → Modified). Returns FX_NOT_APPLIED.
+ */
+function fxCureHoldState(_fx, _caster, target) {
+	target.fxqueue?.removeAllEffectsByOpcode(OPCODE_HOLD);
+	target.fxqueue?.removeAllEffectsByOpcode(OPCODE_HOLD_NO_ICON);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1490,7 +1577,7 @@ const OPCODE_HANDLERS = {
 	17: fxCurrentHp,
 	77: makeStateCure(STATE.FEEBLE),
 	161: makeStateCure(STATE.PANIC),
-	162: makeStateCure(STATE.HELPLESS),
+	[OPCODE_CURE_HOLD]: fxCureHoldState, // :5124, removes hold effects (not a state bit)
 	50: fxBriefRgb,
 	51: fxDarkenRgb,
 	20: fxSetInvisible,
@@ -1532,6 +1619,8 @@ const OPCODE_HANDLERS = {
 	[OPCODE_CASTING_SPEED]: fxCastingSpeedModifier, // :238, FX_APPLIED
 	[OPCODE_STUN]: fxSetStunState, // :2397, FX_APPLIED
 	[OPCODE_CURE_STUN]: fxCureStunState, // :2437, FX_NOT_APPLIED
+	[OPCODE_HOLD]: fxHoldCreature, // :5346, FX_APPLIED
+	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);

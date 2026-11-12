@@ -5209,3 +5209,29 @@ OPCODE_STUN/OPCODE_CURE_STUN/OPCODE_HOLD_NO_ICON exports.
 New spec docs/engine/specs/condition-states.md; 6 pins in stun-state.test.js; the
 existing opcode-batch condition-cure test stays green. Verify: unit 1035 (976
 disc-gated-off), GRB_TEST_DATA=1 1035/1035, biome baseline, build:web ok.
+
+## 2026-11-13 — round 240: parity pass 3 (cont.) — State:Hold (op 175/185) + Cure:Hold (op 162) + match_ids
+
+Second P1 crowd-control setter. Ported fx_hold_creature (FXOpcodes.cpp:5346):
+dead -> NOT_APPLIED (:5351), match_ids IDS gate, STAT_SET(IE_HELD,1), FX_APPLIED.
+IE_HELD feeds isImmobile (Actor.cpp:6667) — held actor immobile + auto-hit; like
+Stun it does not set STATE_HELPLESS, so scripts still tick. IWD2 FreeAction/
+BloodRage/Aegis spell-state gates dead on BG2; SS_HELD + portrait icon unported/
+presentation. Both op 175 (State:Hold) and op 185 (State:Hold2) run it.
+
+Ported EffectQueue::match_ids (EffectQueue.cpp:180-241) as exported matchIds:
+value 0 = no restriction; table 0-9 = faction/team/EA/general/race/class/specific/
+gender/alignment(two 4-bit bands)/classmask. Deviations: class(5)/classmask(9)
+need GetActiveClass/GetClassMask (unported) -> no match; GEN_DEAD PST hack dead on
+BG2; EA uses the port's Allegiance equality convention.
+
+Cure:Hold (fx_cure_hold_state :5124) removes the hold EFFECTS (op175 + op109), not
+a state bit — IE_HELD clears on the next refresh. Upstream quirk kept: it does NOT
+remove State:Hold2 (op185, :5127). This supersedes the generic makeStateCure(HELPLESS)
+registration for op 162 (which cleared a state bit Hold never sets); the existing
+opcode-batch condition-cure test stays green (its trailing refresh resets
+Base->Modified). Added OPCODE_HOLD/OPCODE_HOLD2/OPCODE_CURE_HOLD + matchIds exports.
+
+condition-states.md spec extended (Hold + match_ids + Cure:Hold); 7 pins in
+hold-state.test.js. Verify: unit 1042 (983 disc-gated-off), GRB_TEST_DATA=1
+1042/1042, biome baseline, build:web ok.

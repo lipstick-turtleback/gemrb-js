@@ -147,9 +147,10 @@ opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handler
 Next: pass 3 (combat) — **started round 237** with BG2 spell disruption
 (damage interrupts casting, specs/spell-disruption.md) and **round 238** casting
 time (mental speed + op 189 CastingSpeedModifier, specs/casting-time.md) and
-**round 239** State:Stun/Cure:Stun (op 45/46, specs/condition-states.md, first P1
-crowd-control setter); remaining P0 combat depth is a casting window for instant
-spellbook casts, and the hold/fear/web setters remain.
+**round 239** State:Stun/Cure:Stun (op 45/46) and **round 240** State:Hold/
+Cure:Hold (op 175/185/162) + match_ids IDS gate (specs/condition-states.md, P1
+crowd-control setters); remaining P0 combat depth is a casting window for instant
+spellbook casts, and the fear/web setters remain.
 
 ## 6. Known starting findings (seed the queue)
 
