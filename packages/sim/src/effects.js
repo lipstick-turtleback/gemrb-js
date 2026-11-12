@@ -268,6 +268,24 @@ export class EffectQueue {
 	}
 
 	/**
+	 * EffectQueue::HasOpcodeWithParamPair (EffectQueue.cpp): a live effect of
+	 * `opcode` whose Parameter2 equals `param2` and (when `param1` is non-zero)
+	 * whose Parameter1 equals `param1` — 0 is a wildcard for Parameter1. Backs
+	 * the spelltrap gate.
+	 * @returns {object|null}
+	 */
+	hasOpcodeWithParamPair(opcode, param1, param2) {
+		for (const fx of this.effects) {
+			if (fx.opcode !== opcode) continue;
+			if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue;
+			if ((fx.parameter2 ?? 0) !== param2) continue;
+			if (param1 && (fx.parameter1 ?? 0) !== param1) continue;
+			return fx;
+		}
+		return null;
+	}
+
+	/**
 	 * EffectQueue::RemoveEquippingEffects (EffectQueue.cpp:1396–1408): expire
 	 * every **equipped** effect of one inventory slot — `slotCode =
 	 * 0xffffffff` clears them all (the full-unequip call site is

@@ -1310,6 +1310,16 @@ function fxProtectionSpellLevelDec(fx, _caster, target) {
 	return FX_RESULT.APPLIED;
 }
 
+/** SpellTrap op 259 (FXOpcodes.cpp:7222): absorbs spells of the level in
+ * Parameter2, consuming the Parameter1 charge pool and storing the absorbed level
+ * in Parameter3 (upstream RestoreSpellLevel recharges a spell slot on expiry —
+ * unported here). Drops once Parameter1 <= 0. Overlay/icon are presentation-only. */
+function fxSpelltrap(fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if ((fx.parameter1 ?? 0) <= 0) return FX_RESULT.NOT_APPLIED; // :7229
+	return FX_RESULT.APPLIED;
+}
+
 function fxProtectionSpellLevel(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -1403,6 +1413,7 @@ const OPCODE_HANDLERS = {
 	47: fxCureInvisible,
 	101: fxProtectionOpcode,
 	201: fxProtectionSpellLevelDec,
+	259: fxSpelltrap,
 	204: fxProtectionSchool,
 	205: fxProtectionSecondaryType,
 	206: fxProtectionSpell,
@@ -1995,6 +2006,21 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 		target.fxqueue?.hasOpcodeWithParam?.(201, fx.spellLevel)
 	) {
 		if (target.fxqueue.decreaseParam1OfEffect(201, fx.spellLevel)) return;
+	}
+	// check_type spelltrap absorb (EffectQueue.cpp:862–875): a live op-259 record
+	// protecting this spell level stores the absorbed level in Parameter3 and
+	// consumes charges; same self/pierce/bypass-bounce exclusions as Spell Shield.
+	if (
+		fx.spellLevel &&
+		fx.resistance !== FX_RESISTANCE.NO_RESIST_BYPASS_BOUNCE &&
+		caster !== target &&
+		fx.secondaryType !== 4
+	) {
+		const trap = target.fxqueue?.hasOpcodeWithParamPair?.(259, 0, fx.spellLevel);
+		if (trap) {
+			trap.parameter3 = (trap.parameter3 ?? 0) + fx.spellLevel;
+			if (target.fxqueue.decreaseParam1OfEffect(259, fx.spellLevel)) return;
+		}
 	}
 	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared
 	// queue roll vs the target's IE_RESISTMAGIC, signed compare; equipped timing

@@ -4901,3 +4901,14 @@ subtract the spell power, clamp at 0) and the check_type decrementing-level gate
 (EffectQueue.cpp:829–835): consumes charges by the spell's power, skipping self-cast,
 MagicAttack (SecondaryType 4), and the EE NO_RESIST_BYPASS_BOUNCE resistance (now
 correct after round 227). 2 unit tests (charge consumption/exhaustion, level match).
+
+## 2026-11-12 — round 229: SpellTrap op 259 (absorb)
+
+Ported SpellTrap (FXOpcodes.cpp:7222): op 259 absorbs spells of the level in
+Parameter2, consuming the Parameter1 charge pool and storing the absorbed level in
+Parameter3 (upstream RestoreSpellLevel recharges a slot on expiry — unported). Added
+EffectQueue.hasOpcodeWithParamPair (param1=0 wildcard) and the check_type spelltrap
+gate (EffectQueue.cpp:862–875) with the same self/pierce/bypass-bounce exclusions as
+Spell Shield. Unit test (absorb/store/exhaust). The check_type resistance gate chain
+is now substantially complete: opcode/school/secondary/source immunity, decrementing
+level immunity, spelltrap, MR, saves.

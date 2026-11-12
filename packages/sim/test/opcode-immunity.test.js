@@ -150,6 +150,22 @@ test("op 201 Spell Shield does not block a different level", () => {
 	assert.ok(target.hp < 50, "level-2 spell not blocked by a level-3 shield");
 });
 
+test("op 259 SpellTrap absorbs spells and stores the level", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 259, parameter1: 6, parameter2: 3 })]);
+	const lvl3 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), spellLevel: 3 };
+	applySpellEffects(caster, lvl3, 0, 0, target, world);
+	assert.equal(target.hp, 50, "first level-3 spell absorbed");
+	const trap = target.fxqueue.effects.find((e) => e.opcode === 259);
+	assert.equal(trap.parameter3, 3, "absorbed level stored");
+	applySpellEffects(caster, lvl3, 0, 0, target, world);
+	assert.equal(target.hp, 50, "second absorbed");
+	assert.equal(trap.parameter3, 6);
+	applySpellEffects(caster, lvl3, 0, 0, target, world);
+	assert.ok(target.hp < 50, "third lands (trap exhausted)");
+});
+
 test("hasOpcodeWithParam ignores tombstoned records", () => {
 	const caster = makeActor();
 	const target = makeActor();
