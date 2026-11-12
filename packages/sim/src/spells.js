@@ -274,6 +274,8 @@ export const OPCODE_PANIC = 24;
 /** State:Feeblemind (effects.ids:78 `0x4c`) / Cure:Feeblemind (:79 `0x4d`). */
 export const OPCODE_FEEBLEMIND = 76;
 export const OPCODE_CURE_FEEBLEMIND = 77;
+/** Overlay:Web (effects.ids:159 `0x9d`) — entangles the target (held + helpless). */
+export const OPCODE_WEB = 157;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -1261,6 +1263,25 @@ function fxCureFeeblemindedState(_fx, _caster, target) {
 }
 
 /**
+ * Overlay:Web, op 157 (FXOpcodes.cpp:5051 fx_set_web_state, effects.ids:159):
+ * STAT_SET_PCF(IE_WEB, 1) + STAT_SET(IE_HELD, 1) + STATE_SET(STATE_HELPLESS),
+ * FX_APPLIED. Unlike Hold/Stun, web ALSO sets STATE_HELPLESS, so the entangled
+ * target skips scripts (Map.cpp:509) as well as being immobile (IE_HELD). The
+ * IWD2 FreeAction/Aegis spell-state gates and SS_WEB are dead/unported on BG2;
+ * the IE_WEB PCF (web overlay animation) is presentation. No dedicated cure
+ * opcode — the effect expires by duration (FreeAction op 163 only clears
+ * movement modifiers, fx_cure_slow_state :5140).
+ */
+function fxSetWebState(_fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	stats.newStat(STAT.WEB, 1, MOD_TYPE.ABSOLUTE); // STAT_SET_PCF(IE_WEB, 1) :5058
+	stats.newStat(STAT.HELD, 1, MOD_TYPE.ABSOLUTE); // STAT_SET(IE_HELD, 1) :5059
+	stats.stateSet(STATE.HELPLESS); // STATE_SET(STATE_HELPLESS) :5060
+	return FX_RESULT.APPLIED; // :5061
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1690,6 +1711,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
 	[OPCODE_FEEBLEMIND]: fxSetFeeblemindedState, // :3126, FX_APPLIED
+	[OPCODE_WEB]: fxSetWebState, // :5051, FX_APPLIED
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);

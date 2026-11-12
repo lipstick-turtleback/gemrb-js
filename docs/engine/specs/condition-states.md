@@ -161,3 +161,23 @@ effect lets both `STATE_FEEBLE` and the `INT=3` write revert on the next refresh
 (ResetStats copies Base → Modified). Supersedes the earlier generic
 `makeStateCure(STATE.FEEBLE)` registration, which cleared the bit but left the
 effect queued to re-assert INT=3.
+
+## Overlay:Web, op 157 (`0x9d`; FXOpcodes.cpp:5051)
+
+```
+# IWD2 FreeAction/Aegis spell-state gates — dead on BG2
+SetSpellState(SS_WEB)            # spell state, unported
+STAT_SET_PCF(IE_WEB, 1)          # :5058 — web-overlay stack (PCF = presentation)
+STAT_SET(IE_HELD, 1)             # :5059 — immobile, like Hold
+STATE_SET(STATE_HELPLESS)        # :5060 — ALSO skips scripts (unlike Hold/Stun)
+return FX_APPLIED                # :5061
+```
+
+Web is the one crowd-control setter that also sets `STATE_HELPLESS`, so the
+entangled target skips scripts (Map.cpp:509) as well as being immobile
+(`IE_HELD` feeds `isImmobile`). Port (`fxSetWebState`): `newStat(STAT.WEB, 1,
+ABSOLUTE)` + `newStat(STAT.HELD, 1, ABSOLUTE)` + `stateSet(STATE.HELPLESS)`;
+`STAT.WEB = 67` (ie_stats.h:289) added. The `IE_WEB` PCF (web overlay animation)
+is presentation. **No dedicated cure opcode** — the effect expires by duration
+(FreeAction op 163 = `fx_cure_slow_state` :5140 only clears movement modifiers,
+not web). With Web landed, all five P1 crowd-control setters are ported.

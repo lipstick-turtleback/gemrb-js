@@ -5281,3 +5281,21 @@ OPCODE_CURE_FEEBLEMIND exports.
 condition-states.md spec extended (Feeblemind + Cure); 4 pins in
 feeblemind-state.test.js. Verify: unit 1052 (993 disc-gated-off),
 GRB_TEST_DATA=1 1052/1052, biome baseline, build:web ok.
+
+## 2026-11-13 — round 243: parity pass 3 (cont.) — Overlay:Web (op 157); P1 crowd-control setters complete
+
+Fifth and final P1 crowd-control setter. Ported fx_set_web_state
+(FXOpcodes.cpp:5051): STAT_SET_PCF(IE_WEB,1) + STAT_SET(IE_HELD,1) +
+STATE_SET(STATE_HELPLESS) (:5058-5060), FX_APPLIED. Web is the one setter that also
+sets STATE_HELPLESS, so the entangled target skips scripts (Map.cpp:509) as well as
+being immobile (IE_HELD feeds isImmobile). IWD2 FreeAction/Aegis gates + SS_WEB
+dead/unported on BG2; the IE_WEB PCF (web overlay) is presentation. Added STAT.WEB=67
+(ie_stats.h:289) + OPCODE_WEB export. No dedicated cure opcode — the effect expires
+by duration (FreeAction op163 = fx_cure_slow_state :5140 only clears movement
+modifiers, not web).
+
+With Web landed, all five P1 crowd-control setters are ported: Stun (45/46, r239),
+Hold (175/185/162 + match_ids, r240), Panic/fear (24 + flee movement, r241),
+Feeblemind (76/77, r242), Web (157, r243). condition-states.md spec extended; 5 pins
+in web-state.test.js. Verify: unit 1057 (998 disc-gated-off), GRB_TEST_DATA=1
+1057/1057, biome baseline, build:web ok.
