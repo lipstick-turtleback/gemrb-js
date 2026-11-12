@@ -4274,3 +4274,11 @@ via parseMos + webCompression to a canvas, cached per resref) under the area
 nodes/links; nodes-only remains the graceful fallback when no WMP/MOS is present
 (the demo ships none, retail installs do). ensureWorldMapBitmap runs on
 openWorldMap and the setWorldMap hook; worldMapBitmap() exposes the canvas.
+
+## 2026-11-12 — round 166: quick save / quick load (F2/F3, slot 1)
+
+Session menu gains Quick save / Quick load (also F2/F3), reusing the autosave
+capture/pack/checkpoint pipeline on save slot 1 (autosave is slot 0). Buttons
+enable only for a campaign and disable on stopSim; quick-load reports when no
+quick save exists. e2e boots the campaign, clears the opening cutscene, and
+round-trips save→load.

@@ -1978,6 +1978,28 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(false);
 	});
 
+	// Quick save / load (F2/F3) round-trips through save slot 1.
+	test("quick save and quick load round-trip", async ({ page }) => {
+		await page.goto("/?game=/game");
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim?.isCampaign === true), { timeout: 60_000 })
+			.toBe(true);
+		// clear the opening cutscene/dialog/combat so a save is legal, then pause
+		await page.evaluate(() => {
+			const g = window.__grbSim.game;
+			g.cutSceneMode = false;
+			g.activeDialog = null;
+			g.combatCounter = 0;
+			window.__grbSim.paused = true;
+		});
+		await page.locator("#session-btn").click();
+		await expect(page.locator("#quick-save")).toBeEnabled();
+		await page.locator("#quick-save").click();
+		await expect(page.locator("#messages")).toContainText("Quick save.", { timeout: 15_000 });
+		await page.locator("#quick-load").click();
+		await expect(page.locator("#messages")).toContainText("Quick save loaded.", { timeout: 30_000 });
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

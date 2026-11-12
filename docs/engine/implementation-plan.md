@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 166 adds quick save/load (F2/F3, slot 1) via the autosave pipeline.
+[Savegame spec](./specs/savegame.md).
+
 Round 165 renders the world-map MOS raster under the area nodes (graceful
 nodes-only fallback without a WMP/MOS).
 [UI overhaul](../web/ui-overhaul.md).

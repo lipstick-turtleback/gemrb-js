@@ -1101,6 +1101,35 @@ saveFileInput.addEventListener("change", async () => {
 	}
 });
 
+// Quick save / load (F2/F3) use save slot 1, mirroring the autosave (slot 0)
+// path through the same capture/pack/checkpoint pipeline.
+const QUICK_SLOT = 1;
+async function quickSave() {
+	if (!sim?.isCampaign || !sim.game?.onSaveGame) return;
+	try {
+		await sim.game.onSaveGame(QUICK_SLOT);
+		gameLog("world", "Quick save.");
+		el("quick-load").disabled = false;
+	} catch (error) {
+		status(`Quick save failed: ${error.message}`, true);
+	}
+}
+async function quickLoad() {
+	if (!game?.saveKey) return;
+	const request = ++areaLoadId;
+	try {
+		status("Quick loading…");
+		await game.saveReady;
+		const save = await readSaveSlot(game.saveKey, QUICK_SLOT);
+		if (!save) return status("No quick save yet.", true);
+		if (await loadCheckpoint(save, game, request)) gameLog("world", "Quick save loaded.");
+	} catch (error) {
+		if (game && request === areaLoadId) status(`Quick load failed: ${error.message}`, true);
+	}
+}
+el("quick-save")?.addEventListener("click", () => void quickSave());
+el("quick-load")?.addEventListener("click", () => void quickLoad());
+
 async function prepareAreaView(scheduler, name) {
 	const area = await composeAreaView({ scheduler, name });
 	const image = await createImageBitmap(
@@ -1903,6 +1932,8 @@ async function startSim(resume = null) {
 		sim.travelRegion = findTravelForParty(sim)?.region ?? null;
 	}
 	el("export-save").disabled = !sim.isCampaign;
+	el("quick-save").disabled = !sim.isCampaign;
+	el("quick-load").disabled = !sim.isCampaign;
 	if (sim.isCampaign) {
 		const session = sim;
 		g.onSaveGame = (slot) => {
@@ -2361,6 +2392,8 @@ async function travelToArea(session, { dest, entrance, flags, transfers }) {
 function stopSim() {
 	simGen++; // invalidate in-flight boots
 	el("export-save").disabled = true;
+	el("quick-save").disabled = true;
+	el("quick-load").disabled = true;
 	el("party-ai-wrap").hidden = true;
 	closeInspect(); // the inspected actor dies with the sim (new area = new actors)
 	pendingAction = null; // queued walk-then-act dies with it too
@@ -4750,6 +4783,16 @@ window.addEventListener("keydown", (e) => {
 	if (e.key === "m" || e.key === "M") {
 		e.preventDefault();
 		toggleMap();
+		return;
+	}
+	if (e.key === "F2") {
+		e.preventDefault();
+		void quickSave();
+		return;
+	}
+	if (e.key === "F3") {
+		e.preventDefault();
+		void quickLoad();
 		return;
 	}
 });
