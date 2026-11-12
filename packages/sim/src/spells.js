@@ -1229,6 +1229,18 @@ function fxStoneskin(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** Condition cures (Cure:Sleep/Berserk/Stun/Feeblemind/Panic/Hold): clear the
+ * matching STATE bit on both base and modified layers (FXOpcodes cure family). */
+function makeStateCure(bit) {
+	return (_fx, _caster, target) => {
+		const stats = target.stats;
+		if (!stats) return FX_RESULT.NOT_APPLIED;
+		stats.baseStateCure(bit);
+		stats.stateCure(bit);
+		return FX_RESULT.PERMANENT;
+	};
+}
+
 /** State:Invisible op 20 (FXOpcodes.cpp:1736–1775): p2 0 = normal invisibility,
  * 1/2 = improved/weak (INVIS2). Feeds IsInvisibleTo / GetDefense invis arms. */
 function fxSetInvisible(fx, _caster, target) {
@@ -1323,7 +1335,13 @@ function fxDarkenRgb(fx, _caster, _target, world) {
 
 const OPCODE_HANDLERS = {
 	1: fxAprModifier,
+	2: makeStateCure(STATE.SLEEP),
+	4: makeStateCure(STATE.BERSERK),
 	17: fxCurrentHp,
+	46: makeStateCure(STATE.STUNNED),
+	77: makeStateCure(STATE.FEEBLE),
+	161: makeStateCure(STATE.PANIC),
+	162: makeStateCure(STATE.HELPLESS),
 	50: fxBriefRgb,
 	51: fxDarkenRgb,
 	20: fxSetInvisible,

@@ -4593,3 +4593,11 @@ scales the off-hand THAC0 penalty by Two-Weapon style stars: max(2, 8 − 2·sta
 (Actor.cpp:6940–6948 style bonus; documented stand-in for the dwmods/style
 tables). 0 stars keeps the prior +8; 3 stars drops it to +2. Unit dual-wield
 test: proficiency lands the off-hand swing that otherwise misses.
+
+## 2026-11-12 — round 198: condition cures (sleep/berserk/stun/feeblemind/panic/hold)
+
+Added STATE bits (SLEEP/BERSERK/PANIC/STUNNED/HELPLESS/FEEBLE) and a makeStateCure
+factory registering op 2 Cure:Sleep, 4 Cure:Berserk, 46 Cure:Stun, 77
+Cure:Feeblemind, 161 Cure:Panic, 162 Cure:Hold — each clears its state bit on base
++ modified layers (FXOpcodes cure family). Completes the remove-condition family
+alongside the existing cure poison/invisibility/sanctuary. Unit opcode-batch test.

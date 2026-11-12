@@ -15,6 +15,9 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 198 adds condition cures (sleep/berserk/stun/feeblemind/panic/hold).
+[Gap review](./gameplay-gap-review.md).
+
 Round 197 adds two-weapon proficiency (off-hand penalty scales with stars).
 [Gap review](./gameplay-gap-review.md).
 

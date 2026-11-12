@@ -190,6 +190,12 @@ export const STATE = Object.freeze({
 	SLOWED: 0x10000,
 	INVISIBLE: 0x10, // ie_stats.h:90 — op 20 State:Invisible
 	INVIS2: 0x400000, // ie_stats.h:116 — improved/weak invisibility stack
+	SLEEP: 0x1, // ie_stats.h:86 — Cure:Sleep (op 2)
+	BERSERK: 0x2, // :87 — Cure:Berserk (op 4)
+	PANIC: 0x4, // :88 — Cure:Panic (op 161)
+	STUNNED: 0x8, // :89 — Cure:Stun (op 46)
+	HELPLESS: 0x20, // :92 — hold; Cure:Hold (op 162)
+	FEEBLE: 0x100000, // :114 — Cure:Feeblemind (op 77)
 });
 
 /**

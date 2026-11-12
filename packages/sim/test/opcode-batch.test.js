@@ -16,6 +16,7 @@ import {
 	isInvisibleTo,
 	refreshActorEffects,
 	STAT,
+	STATE,
 	StatTable,
 } from "@grb/sim";
 
@@ -225,4 +226,25 @@ test("op 20 invisibility hides from observers; op 193 sees through; op 47 cures"
 	});
 	refreshActorEffects(a, game());
 	assert.equal(isInvisibleTo(a, watcher), false, "cure invisibility reveals");
+});
+
+test("condition cures clear their state bit (stun/sleep/hold/panic)", () => {
+	const a = makeActor();
+	a.stats.stateSet(STATE.STUNNED | STATE.SLEEP | STATE.HELPLESS | STATE.PANIC);
+	const cure = (opcode) =>
+		applyEquipEffects({
+			owner: a,
+			effects: [eq({ opcode, timingMode: FX_DURATION.INSTANT_PERMANENT })],
+			resref: "SPL",
+			slot: 0,
+			game: game(),
+		});
+	cure(46); // Cure:Stun
+	assert.equal(a.stats.stateGet(STATE.STUNNED), 0, "stun cured");
+	assert.ok(a.stats.stateGet(STATE.SLEEP), "sleep untouched");
+	cure(2); // Cure:Sleep
+	cure(162); // Cure:Hold
+	cure(161); // Cure:Panic
+	refreshActorEffects(a, game());
+	assert.equal(a.stats.stateGet(STATE.SLEEP | STATE.HELPLESS | STATE.PANIC), 0, "all cured");
 });
