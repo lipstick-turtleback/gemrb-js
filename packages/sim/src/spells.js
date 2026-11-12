@@ -1299,6 +1299,17 @@ function fxProtectionSecondaryType(_fx, _caster, target) {
 	return FX_RESULT.APPLIED;
 }
 
+/** Protection:SpellLevelDec op 201 (FXOpcodes.cpp:5839, Spell Shield): a
+ * decrementing immunity to the spell level in Parameter2, with Parameter1 as the
+ * charge pool. Upstream removes the effect once Parameter1 < 1; the check_type
+ * gate consumes charges via DecreaseParam1OfEffect. Portrait icon/overlay are
+ * presentation-only here. */
+function fxProtectionSpellLevelDec(fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if ((fx.parameter1 ?? 0) < 1) return FX_RESULT.NOT_APPLIED; // :5843 PlayRemoveEffect
+	return FX_RESULT.APPLIED;
+}
+
 function fxProtectionSpellLevel(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -1391,6 +1402,7 @@ const OPCODE_HANDLERS = {
 	20: fxSetInvisible,
 	47: fxCureInvisible,
 	101: fxProtectionOpcode,
+	201: fxProtectionSpellLevelDec,
 	204: fxProtectionSchool,
 	205: fxProtectionSecondaryType,
 	206: fxProtectionSpell,
@@ -1971,6 +1983,19 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 		target.fxqueue?.hasOpcodeWithParam?.(205, fx.secondaryType)
 	)
 		return;
+	// check_type decrementing level immunity (EffectQueue.cpp:829–835, Spell
+	// Shield): a live op-201 record protecting this spell level consumes charges
+	// (Parameter1) by the spell's power; not self-cast, not MagicAttack, and the
+	// EE bypass-bounce resistance skips it. fx.spellLevel stands in for fx.Power.
+	if (
+		fx.spellLevel &&
+		fx.resistance !== FX_RESISTANCE.NO_RESIST_BYPASS_BOUNCE &&
+		caster !== target &&
+		fx.secondaryType !== 4 &&
+		target.fxqueue?.hasOpcodeWithParam?.(201, fx.spellLevel)
+	) {
+		if (target.fxqueue.decreaseParam1OfEffect(201, fx.spellLevel)) return;
+	}
 	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared
 	// queue roll vs the target's IE_RESISTMAGIC, signed compare; equipped timing
 	// modes (2/5/8, fx_equipped :251) bypass MR. SELECTIVE_MAGIC_RES / iwd2fx are

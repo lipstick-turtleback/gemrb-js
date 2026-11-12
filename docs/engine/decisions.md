@@ -4891,3 +4891,13 @@ NO_RESIST_CAN_DISPEL + NO_RESIST_BYPASS_BOUNCE. Updated the test fx-builder defa
 that meant "not resistable" from 1 to 0. All 990 unit+data tests pass (MR=0 targets
 short-circuit, so behavior is unchanged on the demo; real resistible effects now
 correctly roll MR). This is exactly the class of "random gap" the full port targets.
+
+## 2026-11-12 — round 228: Protection:SpellLevelDec op 201 (Spell Shield)
+
+Ported the decrementing spell-level immunity (FXOpcodes.cpp:5839): op 201 protects
+the level in Parameter2 with a Parameter1 charge pool; the handler drops the effect
+once Parameter1 < 1. Added EffectQueue.decreaseParam1OfEffect (EffectQueue.cpp,
+subtract the spell power, clamp at 0) and the check_type decrementing-level gate
+(EffectQueue.cpp:829–835): consumes charges by the spell's power, skipping self-cast,
+MagicAttack (SecondaryType 4), and the EE NO_RESIST_BYPASS_BOUNCE resistance (now
+correct after round 227). 2 unit tests (charge consumption/exhaustion, level match).

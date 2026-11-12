@@ -245,6 +245,29 @@ export class EffectQueue {
 	}
 
 	/**
+	 * EffectQueue::DecreaseParam1OfEffect (EffectQueue.cpp): for every live effect
+	 * of `opcode`, subtract `amount` from Parameter1 (clamping at 0). Returns
+	 * whether any charge was consumed. Backs the decrementing level immunity
+	 * (Spell Shield) and spelltrap gates.
+	 */
+	decreaseParam1OfEffect(opcode, amount) {
+		let found = false;
+		for (const fx of this.effects) {
+			if (fx.opcode !== opcode) continue;
+			if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue;
+			const left = fx.parameter1 ?? 0;
+			if (left > amount) {
+				fx.parameter1 = left - amount;
+				found = true;
+			} else if (left > 0) {
+				fx.parameter1 = 0;
+				found = true;
+			}
+		}
+		return found;
+	}
+
+	/**
 	 * EffectQueue::RemoveEquippingEffects (EffectQueue.cpp:1396–1408): expire
 	 * every **equipped** effect of one inventory slot — `slotCode =
 	 * 0xffffffff` clears them all (the full-unequip call site is

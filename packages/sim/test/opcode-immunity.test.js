@@ -127,6 +127,29 @@ test("op 205 Protection:SecondaryType blocks a spell by usage type", () => {
 	assert.ok(target.hp < 50, "sectype-4 spell not blocked");
 });
 
+test("op 201 Spell Shield consumes charges by spell level", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	// protect level 3 with a 6-charge pool
+	cast(caster, target, [fx({ opcode: 201, parameter1: 6, parameter2: 3 })]);
+	const lvl3 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), spellLevel: 3 };
+	applySpellEffects(caster, lvl3, 0, 0, target, world);
+	assert.equal(target.hp, 50, "first level-3 spell absorbed");
+	applySpellEffects(caster, lvl3, 0, 0, target, world);
+	assert.equal(target.hp, 50, "second level-3 spell absorbed (pool now 0)");
+	applySpellEffects(caster, lvl3, 0, 0, target, world);
+	assert.ok(target.hp < 50, "third level-3 spell lands (shield exhausted)");
+});
+
+test("op 201 Spell Shield does not block a different level", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 201, parameter1: 6, parameter2: 3 })]);
+	const lvl2 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), spellLevel: 2 };
+	applySpellEffects(caster, lvl2, 0, 0, target, world);
+	assert.ok(target.hp < 50, "level-2 spell not blocked by a level-3 shield");
+});
+
 test("hasOpcodeWithParam ignores tombstoned records", () => {
 	const caster = makeActor();
 	const target = makeActor();
