@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 157 adds trap detection: a find-traps highlight (red/green) + detect
+cheat over trapped ARE regions.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 156 adds ranged combat: bows launch a projectile whose impact
 delivers the attack roll (melee unchanged).
 [Combat spec](./specs/stat-mods.md).

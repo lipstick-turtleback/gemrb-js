@@ -1892,6 +1892,28 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(help).toBeHidden();
 	});
 
+	// Find-traps highlight + detect cheat mark trapped regions detected.
+	test("detect traps marks trapped regions detected", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.map.infoPoints.push({
+				trapped: 1,
+				trapDetected: 0,
+				bbox: { x: 100, y: 100, w: 40, h: 40 },
+			});
+		});
+		await page.locator("#hl-traps").check();
+		await page.locator("#cheat-traps").click();
+		expect(
+			await page.evaluate(() =>
+				window.__grbSim.map.infoPoints.some((p) => p.trapped && p.trapDetected === 1),
+			),
+		).toBe(true);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

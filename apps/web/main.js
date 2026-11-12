@@ -393,6 +393,7 @@ const DEV_PREF_IDS = [
 	"hl-chests",
 	"hl-doors",
 	"hl-areas",
+	"hl-traps",
 ];
 function saveDevPrefs() {
 	const p = {};
@@ -875,6 +876,17 @@ el("cheat-rest")?.addEventListener("click", () => {
 	pushChar();
 	draw();
 });
+el("cheat-traps")?.addEventListener("click", () => {
+	let n = 0;
+	for (const ip of sim?.map?.infoPoints ?? []) {
+		if (ip.trapped && !ip.trapDetected) {
+			ip.trapDetected = 1;
+			n++;
+		}
+	}
+	gameLog("status", n ? `Detected ${n} trap(s).` : "No traps detected.");
+	draw();
+});
 
 // Item hover tooltip: name + weight/value + a description line (the full
 // detail stays on right-click / Shift+F10).
@@ -1256,6 +1268,7 @@ function draw() {
 		layer("focus", () => drawFocus(ctx));
 		layer("castfx", () => drawCastFx(ctx));
 		layer("projectiles", () => drawProjectiles(ctx));
+		layer("traps", () => drawTraps(ctx));
 		layer("tint", () => drawTint(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
@@ -3132,6 +3145,23 @@ function drawProjectiles(ctx) {
 		ctx.beginPath();
 		ctx.arc(p.pos.x, p.pos.y, 2.5 * k, 0, Math.PI * 2);
 		ctx.fill();
+		ctx.restore();
+	}
+}
+
+// ── Trap detection highlight (canvas) ────────────────────────────────────────
+// "find traps" outlines trapped regions: red until detected, green after
+// (GemRB shows detected traps via the thief's FindTraps skill). Host overlay.
+function drawTraps(ctx) {
+	if (!sim?.map || !el("hl-traps")?.checked) return;
+	const k = 1 / camera.scale;
+	for (const ip of sim.map.infoPoints ?? []) {
+		if (!ip.trapped || !ip.bbox) continue;
+		ctx.save();
+		ctx.strokeStyle = ip.trapDetected ? "#78ffaf" : "#ff5a4e";
+		ctx.lineWidth = 1.5 * k;
+		ctx.setLineDash([5 * k, 3 * k]);
+		ctx.strokeRect(ip.bbox.x, ip.bbox.y, ip.bbox.w, ip.bbox.h);
 		ctx.restore();
 	}
 }

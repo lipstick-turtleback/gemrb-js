@@ -4203,3 +4203,11 @@ a Projectile (Actor::PerformAttack → CreateProjectile) whose onImpact delivers
 the attack roll, instead of an instant melee swing; melee is unchanged. Ammo
 consumption is a documented deviation. Unit test: bow spawns a projectile in
 flight (no instant damage), which drains on impact.
+
+## 2026-11-12 — round 157: trap detection highlight + detect cheat
+
+A "traps" highlight (dev Highlights, persisted) outlines trapped ARE regions on
+the canvas — red until detected, green after (thief FindTraps affordance). A
+"detect traps" cheat sets trapDetected on every trapped region. The ARE parser
+already carries trapped/trapDetected per info point; the host renders them.
+e2e injects a trapped region and asserts detection.
