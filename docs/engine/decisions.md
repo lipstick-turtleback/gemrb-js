@@ -4528,9 +4528,18 @@ refreshSpells() calls → pushSpells().
 
 ## 2026-11-12 — round 190: HaveSpell respects depletion (MAG-01 alignment)
 
-HaveSpell now checks for a *usable* memorized copy (Spellbook.cpp:281–301, Flags
+HaveSpell now checks for a _usable_ memorized copy (Spellbook.cpp:281–301, Flags
 bit0) so a spent spell fails the trigger until rest recharges it — closing the
 MAG-01 mismatch logged in the verification checklist. Documented deviation:
 known innate (SPIN) spells are treated as always usable (GemRB memorizes innates
 in the innate book; the sim keeps them known-only). Unit: usable/spent/recharged
-+ known-only arcane not castable; demo scripts unaffected (e2e green).
+
+- known-only arcane not castable; demo scripts unaffected (e2e green).
+
+## 2026-11-12 — round 191: Sanctuary (op 153/160) defensive targeting (P1)
+
+Added Overlay:Sanctuary (op 153, STAT_SET IE_SANCTUARY) + Cure:Sanctuary (op 160).
+beginAttack refuses a swing against a sanctified target and breaks the
+attacker's own sanctuary on attack (Actor.cpp:10951–10963); partyAssist skips
+sanctified foes. A pacifist buff now actually prevents being attacked. Unit
+sanctuary.test.js (blocks attacks, cure restores, attack breaks own sanctuary).

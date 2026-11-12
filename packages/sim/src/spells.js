@@ -1240,6 +1240,27 @@ function fxSetInvisible(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** Overlay:Sanctuary op 153 (FXOpcodes.cpp:5003): STAT_SET IE_SANCTUARY. A
+ * sanctified actor cannot be targeted by attacks; attacking breaks it. */
+function fxSanctuary(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	const val = fx.parameter2 || 1;
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT)
+		stats.newBase(STAT.SANCTUARY, val, MOD_TYPE.ABSOLUTE);
+	else stats.newStat(STAT.SANCTUARY, val, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.PERMANENT;
+}
+
+/** Cure:Sanctuary op 160 (FXOpcodes.cpp:5105–5109): clears IE_SANCTUARY. */
+function fxCureSanctuary(_fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.newBase(STAT.SANCTUARY, 0, MOD_TYPE.ABSOLUTE);
+	stats.newStat(STAT.SANCTUARY, 0, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.PERMANENT;
+}
+
 /** Cure:Invisible op 47 (FXOpcodes.cpp:2458): clears both invisibility stacks. */
 function fxCureInvisible(_fx, _caster, target) {
 	const stats = target.stats;
@@ -1275,6 +1296,8 @@ const OPCODE_HANDLERS = {
 	51: fxDarkenRgb,
 	20: fxSetInvisible,
 	47: fxCureInvisible,
+	153: fxSanctuary,
+	160: fxCureSanctuary,
 	119: fxMirrorImage,
 	159: fxMirrorImage,
 	218: fxStoneskin,

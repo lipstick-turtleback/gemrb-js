@@ -74,7 +74,7 @@ import {
 	spellCoreAction,
 	spellPointCoreAction,
 } from "./spells.js";
-import { isImmobile, STAT } from "./stats.js";
+import { isImmobile, MOD_TYPE, STAT } from "./stats.js";
 import {
 	HC,
 	IE_INV_ITEM_UNSTEALABLE,
@@ -546,6 +546,7 @@ export function registerCoreActions(registry) {
 		if (!world || !((world.controlStatus ?? 0) & CS_PARTY_AI)) return;
 		const party = world.party ?? [];
 		if (!party.includes(combatant) || !enemy || enemy.dead) return;
+		if (enemy.stats?.getStat(STAT.SANCTUARY)) return; // can't target the sanctified
 		for (const p of party) {
 			if (p === combatant || p.dead || p === enemy) continue;
 			if (p.currentAction || p.actionQueue?.length || p.movable?.inMove) continue;
@@ -568,6 +569,13 @@ export function registerCoreActions(registry) {
 		}
 	}
 	function beginAttack(owner, target, world) {
+		// Sanctuary (Actor.cpp:10951–10963): a sanctified actor cannot be
+		// targeted by attacks, and making an attack breaks the attacker's own
+		// sanctuary. Refuse the swing against a sanctified target.
+		if (target?.stats?.getStat(STAT.SANCTUARY)) return;
+		if (owner.stats?.getStat(STAT.SANCTUARY)) {
+			owner.stats.newStat(STAT.SANCTUARY, 0, MOD_TYPE.ABSOLUTE);
+		}
 		owner.movable?.stop(); // GemRB Stop() before turning to attack
 		faceTarget(owner, target);
 		owner.currentTarget = target;

@@ -15,6 +15,9 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 191 adds Sanctuary (op 153/160): blocks targeting, breaks on attack.
+[Gap review](./gameplay-gap-review.md).
+
 Round 190 aligns HaveSpell with depletion (usable memorized copies).
 [Gap review](./gameplay-gap-review.md).
 
