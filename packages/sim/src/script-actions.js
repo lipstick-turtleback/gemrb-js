@@ -2265,6 +2265,34 @@ export function registerCoreActions(registry) {
 		return undefined;
 	});
 
+	// ─── RunAwayFrom family (flee) ───
+	// GameScript::RunAwayFrom / RunAwayFromNoInterrupt (Actions.cpp:1598/1608) →
+	// RunAwayFromCore (GSUtils.cpp:2617). Scoped port: resolve the threat, flee
+	// via Movable::runAwayFrom, hold while the walk is live, release on arrival.
+	// Deviations: the CurrentActionState countdown is driven by the fear handler
+	// re-queuing each round; the NoInterrupt/LeaveArea flags and the LeaveArea
+	// morale reset (GSUtils.cpp:2676) are unported — the flee movement is the
+	// model side. maxDistance = int0 × stepTime / speed (GSUtils.cpp:2662–2666).
+	const runAwayFromAction = ({ owner, world, action, entry }) => {
+		if (owner.type !== TYPE.ACTOR) return "done"; // GSUtils.cpp:2619 cast guard
+		if (!owner.movable) return "done";
+		if (!entry.fled) {
+			entry.fled = true;
+			const obj = actionObject(action);
+			const threat = obj?.pos ? obj : (world.resolveObject?.(obj, owner) ?? owner.lastAttacker);
+			const src = threat?.pos ?? owner.pos;
+			const speed = owner.movable.speed();
+			let maxDistance = action.int0 ?? 0;
+			if (speed) maxDistance = Math.floor((maxDistance * owner.movable.stepTime) / speed);
+			owner.movable.runAwayFrom(src, maxDistance, world.rng);
+		}
+		return owner.movable.inMove ? undefined : "done";
+	};
+	registerAction(registry, "RunAwayFrom", runAwayFromAction);
+	registerAction(registry, "RunAwayFromNoInterrupt", runAwayFromAction);
+	registerAction(registry, "RunAwayFromNoLeaveArea", runAwayFromAction);
+	registerAction(registry, "RunAwayFromNoInterruptNoLeaveArea", runAwayFromAction);
+
 	// ─── Presentation actions ───
 	// GemRB writes these into GUI/timer state (core->timer, game->
 	// controlStatus, audio channels, VEF/VVC cells) which the web host —

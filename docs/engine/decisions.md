@@ -5235,3 +5235,29 @@ Base->Modified). Added OPCODE_HOLD/OPCODE_HOLD2/OPCODE_CURE_HOLD + matchIds expo
 condition-states.md spec extended (Hold + match_ids + Cure:Hold); 7 pins in
 hold-state.test.js. Verify: unit 1042 (983 disc-gated-off), GRB_TEST_DATA=1
 1042/1042, biome baseline, build:web ok.
+
+## 2026-11-13 — round 241: parity pass 3 (cont.) — State:Panic / fear (op 24) + flee movement
+
+Third P1 crowd-control setter. Ported fx_set_panic_state (FXOpcodes.cpp:1868):
+STATE_PANIC (base for INSTANT_PERMANENT, modified otherwise, :1884-1888) + flee —
+RunAwayFromNoInterrupt from the caster when present, else RandomWalk — re-queued
+every round (FirstApply || Ticks % round_size, :1892). fx._panicArmed marker stands
+in for fx.FirstApply (unported); the flee is queued via queueActions (upstream
+AddActionInFront) after releasing the current panic-marked (int2==1) action; party
+deselect + panic verbal are presentation. IWD2 bloodrage / EE eye-mind dead on BG2.
+Cure:Panic (op 161) already ported (makeStateCure).
+
+Ported the flee movement chain scoped: RunAwayFrom/RunAwayFromNoInterrupt actions
+(Actions.cpp:1598/1608 → RunAwayFromCore GSUtils.cpp:2617) + Movable::runAwayFrom
+(Movable.cpp:849 → Map::RunAway Map.cpp:2686 → CalculateRunAwayPoint
+PathFinder.cpp:137). runAwayFrom normalizes the away-vector by stepTime/speed,
+extends up to maxDistance tile-diagonals checking TERRAIN passability
+(allowActors:true — upstream reads tileProps, not actor stamps; the actor's own
+searchmap stamp must not block its flee), random rotation when blocked (16-try
+corner-backoff), then walkTo. maxDistance = int0 × stepTime/speed. Deviations:
+async ScheduleFindPath → sync walkTo; NoInterrupt/LeaveArea flags + LeaveArea morale
+reset unported; action holds while walking, releases on arrival.
+
+condition-states.md spec extended (Fear + flee movement); 6 pins in
+panic-state.test.js; added OPCODE_PANIC export. Verify: unit 1048 (989
+disc-gated-off), GRB_TEST_DATA=1 1048/1048, biome baseline, build:web ok.

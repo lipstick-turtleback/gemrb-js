@@ -269,6 +269,8 @@ export const OPCODE_HOLD_NO_ICON = 109;
 export const OPCODE_HOLD = 175;
 export const OPCODE_HOLD2 = 185;
 export const OPCODE_CURE_HOLD = 162;
+/** State:Panic (effects.ids:26 `0x18`) — fear; Cure:Panic is op 161. */
+export const OPCODE_PANIC = 24;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
@@ -1194,6 +1196,35 @@ function fxCureHoldState(_fx, _caster, target) {
 }
 
 /**
+ * State:Panic (fear), op 24 (FXOpcodes.cpp:1868 fx_set_panic_state,
+ * effects.ids:26): sets STATE_PANIC (base for INSTANT_PERMANENT, modified
+ * otherwise) and makes the target flee — RunAwayFromNoInterrupt from the caster
+ * when there is one, else RandomWalk — re-queued every round so expiry can take
+ * effect. The IWD2 bloodrage / EE eye-mind limbs are dead on BG2; the party
+ * deselect + panic verbal constant are presentation. Deviations: the flee is
+ * queued via queueActions (upstream AddActionInFront) after releasing the
+ * current panic-marked action (int2==1); FirstApply is tracked with a record
+ * marker (the port does not carry fx.FirstApply).
+ */
+function fxSetPanicState(fx, caster, target, game) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT) stats.baseStateSet(STATE.PANIC);
+	else stats.stateSet(STATE.PANIC); // :1884–1888
+	// "run away and reevaluate every round" (:1892): FirstApply || Ticks % round.
+	const roundSize = game?.time?.roundSize ?? ROUND_SIZE_TICKS;
+	if (!fx._panicArmed || (target.ticks ?? 0) % roundSize === 0) {
+		fx._panicArmed = true;
+		if (target.currentAction?.action?.int2 === 1) target.releaseCurrentAction?.(); // :1909–1911
+		const action = caster
+			? { name: "RunAwayFromNoInterrupt", int0: roundSize, objects: [caster], int2: 1 }
+			: { name: "RandomWalk", int0: roundSize, int2: 1 };
+		target.queueActions?.([action], game);
+	}
+	return FX_RESULT.PERMANENT; // :1917
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -1621,6 +1652,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_CURE_STUN]: fxCureStunState, // :2437, FX_NOT_APPLIED
 	[OPCODE_HOLD]: fxHoldCreature, // :5346, FX_APPLIED
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
+	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
 };
 for (const [opcode, stat] of Object.entries(MAIN_ABILITY_OPCODES)) {
 	OPCODE_HANDLERS[opcode] = makeMainStatModifier(stat);

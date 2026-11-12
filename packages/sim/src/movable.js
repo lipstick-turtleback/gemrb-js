@@ -5,11 +5,13 @@
 // window instead of playing the bump animation.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import { SEARCHMAP_DIAGONAL } from "@grb/core";
+
 import { STATE_CANTMOVE } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { dbg, dbgEnabled } from "./log.js";
 import { getOrient } from "./orientation.js";
-import { findPath, scaleDeltas } from "./pathfinder.js";
+import { findPath, normalizeDeltas, scaleDeltas } from "./pathfinder.js";
 import { isImmobile, STAT } from "./stats.js";
 
 /** doStep runs per actor per tick; dbg() gates the label work behind DEBUG. */
@@ -77,6 +79,52 @@ export class Movable {
 			? this.actor.stats.getStat(STAT.MOVEMENTRATE)
 			: (this.actor.movementRate ?? 9); // Actor.cpp:403 fallback
 		return rate > 0 ? Math.floor(1500 / rate) : 0;
+	}
+
+	/**
+	 * Movable::RunAwayFrom (Movable.cpp:849) → Map::RunAway (Map.cpp:2686) →
+	 * PathFinder::CalculateRunAwayPoint (PathFinder.cpp:137). Flee directly away
+	 * from `source`: normalize the away-vector by stepTime/speed, then extend it
+	 * up to `maxDistance` tile-diagonals, checking passability and randomly
+	 * rotating when blocked (the upstream corner-backoff, RAND_DEGREES_OF_FREEDOM
+	 * = 16). ClearPath(true) then walk to the flee point. Returns walkTo's result.
+	 * Deviation: the upstream ScheduleFindPath(RunAway) async request is the
+	 * port's synchronous walkTo (movement spec §0); noBackAway is always false
+	 * here (the fear caller passes false).
+	 * @param {{x:number,y:number}} source the threat to flee from
+	 * @param {number} maxDistance flee distance in tile-diagonals
+	 * @param {() => number} [rng] random source for the blocked-rotation
+	 */
+	runAwayFrom(source, maxDistance, rng = null) {
+		const sm = this.map?.searchmap;
+		const speed = this.speed();
+		if (!sm || !speed) return false; // Map.cpp:2688 !caller->GetSpeed()
+		const pos = this.actor.pos;
+		let dx = pos.x - source.x;
+		let dy = pos.y - source.y;
+		[dx, dy] = normalizeDeltas(dx, dy, this.stepTime / speed); // :145
+		if (dx === 0 && dy === 0) return false; // :146 no away-direction
+		const flip = typeof rng === "function" ? rng : () => 0.5;
+		let p = { x: pos.x, y: pos.y };
+		let xSign = 1;
+		let ySign = 1;
+		let tries = 0;
+		const limit = maxDistance * SEARCHMAP_DIAGONAL; // :147 squared-distance bound
+		while ((p.x - pos.x) ** 2 + (p.y - pos.y) ** 2 < limit * limit) {
+			const rad = {
+				x: Math.round(p.x + 3 * xSign * dx),
+				y: Math.round(p.y + 3 * ySign * dy),
+			};
+			if (sm.isBlocked(rad.x, rad.y, { allowActors: true })) {
+				if (++tries > 16) break; // backed into a corner, PathFinder.cpp:45/153
+				xSign = flip() < 0.5 ? -1 : 1;
+				ySign = flip() < 0.5 ? -1 : 1;
+				continue;
+			}
+			p = rad;
+		}
+		this.clearPath(); // ClearPath(true)
+		return this.walkTo(p);
 	}
 
 	get hasPath() {

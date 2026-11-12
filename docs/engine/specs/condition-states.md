@@ -90,3 +90,43 @@ tombstoned, `IE_HELD` clears on the next refresh (ResetStats copies Base →
 Modified). **Upstream quirk kept:** it does NOT remove State:Hold2 (op 185)
 (`:5127` comment). This supersedes the earlier generic `makeStateCure(HELPLESS)`
 registration for op 162, which cleared a state bit Hold never sets.
+
+## State:Panic (fear), op 24 (`0x18`; FXOpcodes.cpp:1868)
+
+```
+# IWD2 bloodrage / EE eye-mind limbs — dead on BG2
+if TimingMode == INSTANT_PERMANENT: BASE_STATE_SET(STATE_PANIC)   # :1884
+else: STATE_SET(STATE_PANIC)                                      # :1887
+# "run away and reevaluate every round" (:1892): FirstApply || Ticks % round_size
+if FirstApply || Ticks % round_size == 0:
+    if InParty: SelectActor(false)            # deselect (presentation)
+    VerbalConstant(Panic)                     # presentation
+    action = caster ? RunAwayFromNoInterrupt([-1], round_size) : RandomWalk()
+    action.int2 = 1                           # panic-marked
+    if current.int2 == 1: ReleaseCurrentAction()
+    AddActionInFront(action)
+return FX_PERMANENT                           # :1917
+```
+
+Port (`fxSetPanicState`): sets STATE_PANIC (base/modified by timing) and queues
+the flee action — `RunAwayFromNoInterrupt` from the caster when present, else
+`RandomWalk` — re-queued every round (`fx._panicArmed` marker stands in for
+`fx.FirstApply`, which the port does not carry). Deviations: the flee is queued
+via `queueActions` (upstream `AddActionInFront`); the party deselect + panic
+verbal constant are presentation. Cure:Panic (op 161, `makeStateCure`) clears it.
+
+### The flee movement — `Movable::runAwayFrom`
+
+`RunAwayFrom`/`RunAwayFromNoInterrupt` (Actions.cpp:1598/1608) →
+`RunAwayFromCore` (GSUtils.cpp:2617) → `Movable::RunAwayFrom` (Movable.cpp:849)
+→ `Map::RunAway` (Map.cpp:2686) → `PathFinder::CalculateRunAwayPoint`
+(PathFinder.cpp:137). Ported scoped as `Movable::runAwayFrom(source, maxDistance,
+rng)` + the `RunAwayFrom*` action family: normalize the away-vector by
+stepTime/speed, extend it up to `maxDistance` tile-diagonals checking **terrain**
+passability (`allowActors: true` — the upstream `GetBlockedInRadiusTile` reads
+tileProps, not actor stamps), randomly rotating when blocked (corner-backoff,
+16 tries), then `walkTo` the flee point. `maxDistance = int0 × stepTime / speed`
+(GSUtils.cpp:2662). Deviations: the async `ScheduleFindPath(RunAway)` is the
+port's synchronous `walkTo`; the NoInterrupt/LeaveArea flags and the LeaveArea
+morale reset are unported; the action holds while the walk is live and releases
+on arrival (the re-flee cadence is driven by the handler re-queuing each round).
