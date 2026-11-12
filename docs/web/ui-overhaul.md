@@ -1,6 +1,6 @@
 # grb-js Web UI Overhaul — Product, Interaction & Implementation Spec (v2)
 
-**Status:** landed spec, round 111 (2026-11-11). Implementation is phased (§24); no phase may break the rule-6 DOM contract.
+**Status:** landed spec, round 111 (2026-11-11); implementation phases P0–P9 landed rounds 112–118 (§24). Kept as the design reference for the window layer; no change may break the rule-6 DOM contract.
 **Scope:** the browser host's DOM overlay only — `apps/web/index.html`, `apps/web/ui/**`, host wiring in `apps/web/main.js`, styles and build. **The game-rendering canvas (`#view`) and everything drawn into it are explicitly out of scope for this pass** (user law 2026-11-11): world raster, sprites, tint and camera stay byte-faithful; the DOM remains a projection, never a source of truth (AGENTS.md rules 5–6, pixels-vs-DOM split).
 **Supersedes:** the attached `bg2_browser_ui_spec.md` (v1). v1's product principles survive; everything below sharpens, corrects or replaces them where v1 was silent, framework-agnostic, or in conflict with later user laws recorded in the code.
 **Stack (user law):** HTML5 + CSS/SCSS + Preact only, plus **existing BG2 sprites/resources**. No component library, no CSS framework, no state library, no icon font, no replacement art.

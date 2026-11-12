@@ -620,8 +620,10 @@ RemoveTraps instead): ST_DOOR already-open → **silent release**, door pos via
 `Distance` (`:2543–2546`), other types release; in range the pick runs **only
 under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `specs/thieving.md`), same walk branch, then `SetWait(1)` + release.
-`RemoveTraps` (`:2439–2518`) dug but **deferred** — needs `TryDisarm` + the
-trap subsystem. Correction (also `decisions.md` 2026-11-10): the round-70
+`RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
+verb runs the real BCS opcode; disarm is `thieving.js tryDisarm` (a fail springs
+the trap), ST_PROXIMITY unported (`specs/doors.md` §12). Correction (also
+`decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
 `Trigger()` override**; doors only change state via scripts/GUI/boot/
 BG1-`AutoLockDoors` (`specs/doors.md` §9).

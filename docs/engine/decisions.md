@@ -1,6 +1,8 @@
 # Design decision log
 
-Append-only, newest at top. Short entries: the decision, why, and the
+Append-only history — **never rewrite existing entries.** New entries are
+appended at the **end** (newest last); the top of the file holds an older
+newest-first block kept as-is. Short entries: the decision, why, and the
 authority (GemRB source or measured data). Deep behavioral detail belongs in
 [`specs/`](specs/); this file records _why we chose_ a porting approach.
 
@@ -4931,3 +4933,34 @@ dropping once Parameter1 < 1. The check_type gates (EffectQueue.cpp:845–859) c
 one charge per blocked spell (DecreaseEffect), with the school arm honoring the
 self/pierce exclusions. Unit test (charge consumption/exhaustion). The decrementing
 immunity family is now complete alongside Spell Shield (201) and SpellTrap (259).
+
+## 2026-11-12 — docs housekeeping + recursive parity-recheck plan
+
+Refactored the whole docs tree for accuracy and size; **no behavior change**.
+
+- **README 292KB→12KB:** dropped ~216KB of table whitespace padding, the broken
+  "sleep-on-fists" table rows, and ~190 lines of "Recent (…)" changelog prose that
+  duplicated this log / the specs; fixed the "saves not started" contradiction, the
+  Layout (added `packages/sim`, `e2e/`, `apps/web/ui`), and the dead IESDP links.
+- **AGENTS.md 300→197 lines:** the ~15KB "Current focus" changelog became a short
+  pointer to the living docs (rule 10 keeps the detail in specs/decisions).
+- **implementation-plan.md 1556→~140 lines:** §0's ~1470-line round log (it stopped
+  at round 200) collapsed to a current-state summary (round 231) + pointer to this
+  log; §5 "Deferred" refreshed (stores/worldmap/combat depth have landed).
+- **New [`parity-recheck-plan.md`](parity-recheck-plan.md):** recursive
+  subsystem→module→function→branch re-audit of grb-js code vs the GemRB oracle —
+  seven-check checklist, six-class finding taxonomy, 10-pass L0 queue, recording
+  protocol, exit criteria. Seeded with known findings (manifest under-coverage:
+  60 entries vs 48 sim modules; full-port-plan map freshness; stale "deferred" notes).
+- **IESDP mirror** moved `docs/refs/iesdp` → `_blobs_/iesdp-master` (commit c9215b7);
+  fixed all live references (README, AGENTS, reference-sources, mechanics/coverage,
+  and the equipment-effects/cre-format/stat-mods/saving-throws cites; the new mirror
+  is `.htm`). Historical decisions entries left as-is (append-only).
+- **Stale-status sweep:** RemoveTraps (round 74) and StartStore (round 131) no longer
+  "deferred/unported"; HUD Select All/Stop/Pause marked landed (round 179);
+  gameplay-gap-review target re-eval (199) + protection/immunity family + full MR
+  (216–231) refreshed; mechanics/coverage dual-wield/ammo/travel gaps updated;
+  overview combat-spec pointer + full 25-spec index; mechanics index round pin
+  176→231; this header now describes the append-at-end convention; `_plan_` and
+  ui-overhaul got historical/landed banners; full-port-plan stray non-English word
+  removed.

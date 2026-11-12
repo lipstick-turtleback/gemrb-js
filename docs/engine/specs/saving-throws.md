@@ -43,7 +43,8 @@ Ground truth on the demo disc: every AR0601 mephit is
 ## The SavingThrowType word and the bit map
 
 The fx `savingThrowType` word (fx V1 offset `0x24`/V2 `0x24`; vendored
-IESDP `docs/refs/iesdp/file_formats/ie_formats/spl_v1.txt:374–380`) is a
+IESDP `_blobs_/iesdp-master/file_formats/ie_formats/spl_v1.htm`, saving-throw
+word) is a
 **bitmask**, not an enum, and GemRB maps bits through the array
 
 ```

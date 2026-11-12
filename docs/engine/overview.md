@@ -224,9 +224,9 @@ ticks. Conversion table (e.g. 3→0, 4→9, 5→8) and cleanup/FirstApply rules:
 [`specs/effects.md`](./specs/effects.md).
 
 Combat math itself (THAC0, damage roll vs AC, saving throws) lives in
-`Actor::CombatCounters`, `GetCombatExtraFlags`, `Projectile::hit` callbacks —
-ported after effects; the combat spec will land under `specs/` once the
-effects layer exists.
+`Actor::PerformAttack`, `GetDefense`, `LuckyRoll`, and `Projectile::hit`
+callbacks — ported and pinned in [`specs/stat-mods.md`](./specs/stat-mods.md)
+and [`specs/saving-throws.md`](./specs/saving-throws.md).
 
 ## 8. Movement & pathfinding
 
@@ -323,14 +323,32 @@ The [BG2 gameplay mechanics reference](mechanics/index.md) follows the player-fa
 The [mechanics verification checklist](specs/mechanics-verification-checklist.md)
 gives an audit sequence and evidence format for comparing those rules with GemRB.
 
-| Spec                                                             | Content                                                                |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| [specs/tick-loop.md](./specs/tick-loop.md)                       | host loop, ticks, clocks, pause/fade, update order, actor scheduling   |
-| [specs/bcs-interpreter.md](./specs/bcs-interpreter.md)           | BCS format, slots, block/trigger/action evaluation, action queue       |
-| [specs/are-entities.md](./specs/are-entities.md)                 | ARE layout + every entity record (verified strides from real BG2 data) |
-| [specs/cre-format.md](./specs/cre-format.md)                     | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)     |
-| [specs/effects.md](./specs/effects.md)                           | effect record, timing modes, queue lifecycle, opcode dispatch          |
-| [specs/movement-pathfinding.md](./specs/movement-pathfinding.md) | DoStep math, navmap, searchmap flags, pathfinding, doors               |
-| [specs/dialog.md](./specs/dialog.md)                             | DLG runtime model + DialogHandler flow                                 |
-| [specs/savegame.md](./specs/savegame.md)                         | save dir layout, GAM/ARE/WMP, compression, port round-trip             |
-| [implementation-plan.md](./implementation-plan.md)               | what to build/test next, in what order, with what mocks                |
+| Spec                                                                                     | Content                                                                      |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [specs/tick-loop.md](./specs/tick-loop.md)                                               | host loop, ticks, clocks, pause/fade, update order, actor scheduling         |
+| [specs/area-boot-sequence.md](./specs/area-boot-sequence.md)                             | area activation, script stagger, persistent NPCs at campaign boot            |
+| [specs/area-placement.md](./specs/area-placement.md)                                     | entrance placement, live area transfer and return trips                      |
+| [specs/bcs-interpreter.md](./specs/bcs-interpreter.md)                                   | BCS format, slots, block/trigger/action evaluation, action queue             |
+| [specs/are-entities.md](./specs/are-entities.md)                                         | ARE layout + every entity record (verified strides from real BG2 data)       |
+| [specs/cre-format.md](./specs/cre-format.md)                                             | CRE V1.0/V1.1 layout, quirks, round-trip contract (3154/3154 real)           |
+| [specs/effects.md](./specs/effects.md)                                                   | effect record, timing modes, queue lifecycle, opcode dispatch                |
+| [specs/stat-mods.md](./specs/stat-mods.md)                                               | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows |
+| [specs/saving-throws.md](./specs/saving-throws.md)                                       | SavingThrowType bitmask, five-d20 cache, C-unsigned halving                  |
+| [specs/equipment-effects.md](./specs/equipment-effects.md)                               | ITM equipping fx, AC/weapon dice, regeneration, poison                       |
+| [specs/projectiles.md](./specs/projectiles.md)                                           | PRO decode, flight, impact, cast-through-projectile                          |
+| [specs/movement-pathfinding.md](./specs/movement-pathfinding.md)                         | DoStep math, navmap, searchmap flags, pathfinding, LOS                       |
+| [specs/doors.md](./specs/doors.md)                                                       | door state machine, bash/pick/disarm, art swap                               |
+| [specs/containers.md](./specs/containers.md)                                             | ground containers, random treasure, TileMap pick law                         |
+| [specs/inventory.md](./specs/inventory.md)                                               | stack model, slot-matrix equip, icons, paperdoll                             |
+| [specs/thieving.md](./specs/thieving.md)                                                 | lockpick/bash/trap-detect/disarm/pickpocket laws                             |
+| [specs/interaction.md](./specs/interaction.md)                                           | GemRB click law, cursor, right-click menu, mouse controls                    |
+| [specs/dialog.md](./specs/dialog.md)                                                     | DLG runtime model + DialogHandler flow                                       |
+| [specs/banter.md](./specs/banter.md)                                                     | banter + area-comment timer, verbal constants                                |
+| [specs/rendering-order.md](./specs/rendering-order.md)                                   | draw/z-order stack, ground circles                                           |
+| [specs/actor-animations.md](./specs/actor-animations.md)                                 | stance/facing/orientation enum, walk cycles                                  |
+| [specs/avatar-animation.md](./specs/avatar-animation.md)                                 | avatars.2da lookup, BAM blocks, horizontal reflection                        |
+| [specs/savegame.md](./specs/savegame.md)                                                 | save dir layout, GAM/ARE/WMP, compression, port round-trip                   |
+| [specs/feature-audit.md](./specs/feature-audit.md)                                       | playable-slice audit, integrated opening encounter                           |
+| [specs/mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay-rule audit sequence + evidence format                               |
+| [implementation-plan.md](./implementation-plan.md)                                       | what to build/test next, in what order, with what mocks                      |
+| [parity-recheck-plan.md](./parity-recheck-plan.md)                                       | recursive code-vs-GemRB parity re-audit                                      |

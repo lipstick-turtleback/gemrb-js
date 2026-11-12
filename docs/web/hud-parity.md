@@ -9,8 +9,8 @@ windows, responsive docks, original portrait and item art, and canvas
 world. A GemRB control's position and artwork may guide placement.
 Its enabled state, recipient, action, and result define the behavior.
 
-Clickable pause, Select All, Stop, and selection-aware quick slots
-are part of a pending HUD patch described below.
+Clickable pause, Select All, and Stop **landed (round 179)**; selection-aware
+quick slots remain pending, described below.
 
 ## Default placement
 

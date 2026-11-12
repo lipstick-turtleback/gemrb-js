@@ -2,6 +2,12 @@
 
 Architecture specification · C++ → pure JavaScript · Original Baldur's Gate II compatibility · Node.js + Browser
 
+> **Historical spec.** This is the original high-level architecture + milestone
+> plan, kept as the design reference. It is not the living status: for what is
+> actually built see the [README](../README.md) status tables, for execution order
+> see [implementation-plan.md](../docs/engine/implementation-plan.md), and for the
+> code-vs-oracle audit see [parity-recheck-plan.md](../docs/engine/parity-recheck-plan.md).
+
 ## 1. Executive decision
 
 Build GemRB.js, a pure-JavaScript reimplementation of GemRB's runtime, capable of loading and playing the original Baldur's Gate II: Shadows of Amn and eventually Throne of Bhaal without converting the game files.

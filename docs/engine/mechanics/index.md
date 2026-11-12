@@ -4,8 +4,8 @@ This reference follows a game from character creation through the opening
 dungeon, combat, magic, equipment, commerce, progression, and persistence.
 It covers classic BG2: Shadows of Amn as implemented by GemRB, with Throne of
 Bhaal called out where it changes the rules. Within each page, **GemRB**
-describes the upstream rule and **grb-js** describes the JavaScript port at
-round 176. The real-data tests use the original BG2 demo, which has a smaller
+describes the upstream rule and **grb-js** describes the JavaScript port (current
+as of round 231). The real-data tests use the original BG2 demo, which has a smaller
 resource set than a full installation.
 
 ## Gameplay order

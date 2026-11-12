@@ -45,6 +45,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 const ctxCtor = (ctx) =>
 	class {
 		constructor() {
+			// biome-ignore lint/correctness/noConstructorReturn: intentional — `new Ctx()` must yield the shared fake context object, not a fresh instance.
 			return ctx;
 		}
 	};

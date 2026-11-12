@@ -90,7 +90,7 @@ port it verbatim (`MAX_LEVEL = 128` `Actor.h:42`, `MAX_FEATV = 0xffffffff`
 ## Handler law (FXOpcodes)
 
 Main-ability `*Modifier` opcodes (this world's IESDP mirror
-`docs/refs/iesdp/opcodes/bg2tob.txt`: **STR 44, CHR 6, CON 10, DEX 15, INT 19,
+`_blobs_/iesdp-master/opcodes/bg2tob.htm`: **STR 44, CHR 6, CON 10, DEX 15, INT 19,
 WIS 49**) all share the shape of `fx_strength_modifier`
 (`FXOpcodes.cpp:2340–2368`): if `TimingMode == FX_DURATION_INSTANT_PERMANENT`
 then `BASE_MOD(stat)` else `STAT_MOD(stat)`, return `FX_PERMANENT`. The macros

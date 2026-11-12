@@ -33,7 +33,8 @@ exists".)
   - `_blobs_/weidu-devel` (WeiDU, OCaml, GPL-2.0): format parsers (`src/cre.ml`,
     `src/itm.ml`, …) and BCS/BCS-script grammars (`src/bcsparser.mly`,
     `src/bafparser.mly`). Cite as `WeiDU: src/cre.ml`.
-- IESDP reference mirror: [`docs/refs/iesdp`](docs/refs/iesdp) (opcode/field tables).
+- IESDP reference mirror: `_blobs_/iesdp-master` (opcode/field tables; read-only,
+  local only — moved out of `docs/refs/` so the docs tree ships no third-party bytes).
 - When sources disagree, **GemRB wins for behavior**, NearInfinity/WeiDU/IESDP
   inform structure; record the contest and the winner in `docs/engine/decisions.md`
   (e.g. the signed saves/resists block: GemRB `ieByteSigned` beat IESDP's unsigned
@@ -145,10 +146,13 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 | [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)   | strict portability layer (video/audio/input/time/fs) — swap per device         |
 | [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)     | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables) |
 | [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria                          |
+| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md) | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist    |
+| [`docs/engine/gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md) | feature-gap view (P0–P3) vs the oracle, with cites + priorities                |
+| [`docs/engine/format-coverage.md`](docs/engine/format-coverage.md)         | per-format parser/test coverage (recursive byte audit)                         |
 | [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port)                           |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions                                                  |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions (append-only history)                            |
 | [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                                          |
-| [`docs/refs/iesdp`](docs/refs/iesdp)                                       | IESDP mirror                                                                   |
+| `_blobs_/iesdp-master`                                                     | IESDP mirror (read-only, local only)                                           |
 | [`port-manifest.json`](port-manifest.json)                                 | machine-readable porting status                                                |
 
 ## Repo layout
@@ -166,135 +170,28 @@ scripts                  demo extraction + web dev server + one-off probes (dele
 tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
 ```
 
-## Current focus (next)
+## Current focus
 
-Display subsystem (`DS_*` flags, `displayStringCore`, overhead text) + Preact
-window layer (draggable/resizable chrome, message window, world text popups).
-Done since: effects/opcodes (stat mods, equip effects, regen), weapon dice
-(ITM extended headers → combat THAC0/damage bonuses), per-damage-type AC modifiers (op0 bits → the hit check), projectiles, containers
-& trade, chargen PC; the dialog window migrated onto the window layer as a
-wide bottom-docked `.grb-win`; the `#status` HUD was retired into the Game
-Log's category filters (round 84) so `#messages` is its rule-6 successor
-there; the automatic banter + area-comment timer (`sim/banter.js`,
-`docs/engine/specs/banter.md`) landed as a fidelity port — the demo ships
-none of its five tables, so it is proven by synthetic-table tests and
-silent on the disc; the web host now turns `game.subtitles` on (BG2 ships
-the var on via initvar; the engine fallback is off — rule 5); and op 54
-ToHitModifier feeds the hit check through the `STAT.TOHIT` stack + `thac0`
-base rewrite (`specs/stat-mods.md` "ToHitModifier", the
-bonus↔THAC0 form flip); and damage-type resistances — opcodes 27–31/84–89 +
-`dmginfo.2da`-driven reduction inside `damageActor` (`Actor::HandleDamageTypeMods`),
-with melee rerouted through `damageActor` so every hit respects them
-(`specs/stat-mods.md`; the old "resists.2da/dmgtypes.2da" note was a lore
-error — `dmginfo.2da` is the real table); and CRE resistance-byte seeding
-into `RESIST* 14–24` at ARE boot via the raw `StatTable.seedBase` import
-write, with the saves/resists/luck block decoded signed (GemRB
-`ieByteSigned` beats IESDP's unsigned labels, `CREImporter.cpp:1306–1331`);
-and saving throws — save bytes seeded to stats 9–13 (+ luck 32) at boot,
-with `CheckSaves`/`GetSavingThrow`/`RollSaves`: the shared five-d20
-`IF_USEDSAVE` cache, the bit-mapped `SavingThrowType` table, C-unsigned
-halving (`specs/saving-throws.md`); and THAC0/APR parity — the hit check is
-strict `>` under BG2's `ReverseToHit` (`Actor.cpp:7565–7574`), the CRE APR
-byte folds at boot (`CREImporter.cpp:1302–1305`) and `attacksPerRound` runs
-`InitRound`'s doubled encoding, per-round alternation and zero-APR
-exemption (`specs/stat-mods.md` "ReverseToHit and the THAC0/APR import");
-and CRE AC-mod seeding — the four damage-type AC mod words after the AC
-words seed `IE_ACCRUSHINGMOD…ACSLASHINGMOD` at ARE boot
-(`CREImporter.cpp:1294–1299`, `seedBase`), feeding the round-43
-`GetDefense` hit-check lookup (`specs/equipment-effects.md` §5); and the STR→THAC0 ability row —
-melee weapons flagged `IE_ITEM_USESTRENGTH(_HIT)` (`Item.h:55/58`) add the
-wielder's `strmod`/`strmodex` TO_HIT row (`Interface.cpp:3955–3970`,
-`MaximumAbility` 25 — `Interface.cpp:1581`; `strmodex` only at score 18),
-negated per `Actor.cpp:7213` (`sim/ability-bonuses.js`, shared law with the
-thieving port); the finesse DEX branch was dug and proven dead on BG2
-(`IE_FEATS1..3` is IWD2-only, `CREImporter.cpp:1521–1524`)
-(`specs/stat-mods.md`); and the same tables' DAMAGE column riding the
-damage dice — `WeaponDamageBonus` (`Actor.cpp:7675–7689`) gates on
-`WEAPON_USESTRENGTH|WEAPON_USESTRENGTH_DMG` (`Item.h:55/57`, raw bits
-0x01|0x04 — the hit row keeps 0x01|0x08) and ADDS the column-1 row (damage form, no negation) (`specs/stat-mods.md`);
-and the auto-hit limb of the hit chain — `Immobile() || (IE_STATE_ID & STATE_SLEEP)`
-runs **before** the natural-1 limb (`Actor.cpp:7563–7574`), so even a nat 1 lands
-on a sleeper; `combat.js` `immobileTarget()` mirrors the `Actor::Immobile`
-fields (IE_HELD 58 / IE_CASTERHOLD 70 stacks, STATE_STILL =
-stunned|frozen|petrified, `ie_stats.h:132`) plus STATE_SLEEP — the sim's
-clock limb (TimeStoppedFor) is unmodelled (`specs/stat-mods.md`); and the
-MC_LARGE_CREATURE alternative damage dice — a weapon header with
-AltDiceSides swaps its damage dice to AltDiceThrown × AltDiceSides against
-targets flagged 0x2000 (`ie_stats.h:191`), exchanging only the weapon's own
-bonus for AltDamageBonus (`Actor.cpp:7548–7558`), with the CRE flags dword
-seeding `IE_MC_FLAGS` (215) at boot (`CreImporter.cpp:829`); upstream's
-"unused, but working" was disproved on the disc (ten d6 alt headers, two
-wielders in placed areas, SAHZOMB flagged — LuckyRoll's `dice < 1`
-short-circuit covers the 0d6 nine, per-die luck documented as a deviation,
-`specs/stat-mods.md`); and the haste APR block at the tail of `Actor::RefreshEffects`
-(`Actor.cpp:2837–2855`, the two-arg overload :2740 — not `Actor::Haste()`): after
-ALL modifiers, `STATE_HASTED` guards a signed-`IE_IMPROVEDHASTE` scaling of the
-doubled APR (×2 / `+= 2 − apr%2` round-to-even — whole numbers gain +2 — / weak
-flavor odd-only), then a **direct** `Modified[IE_NUMBEROFATTACKS]` write past the
-max-table clamp ("possibly exceeding the limit of 5", `:2837`); ported as `combat.js
-applyHasteApr` called from `map.js refreshActorEffects` with the unclamped
-`StatTable.setModifiedRaw`, consumed by `attacksPerRound` (`specs/stat-mods.md`).
-and **regeneration completed** — op 98 all RPD modes per GemRB's enum (`opcode_params.h:17–26`; SECONDS=3, IESDP's 0 is wrong for us), upstream's strict `Parameter5 >= gameTime` guard (first heal +1 tick, +1 drift/heal), cadence `p4||1` s through `GetAdjustedTime` (`Actor.cpp:11699–11709` — haste ÷2 by the Parameter1-quirk, slow ×2), the EE ROUNDS rewrite proven dead on BG2 (`EnhancedEffects = 0`), and the **not-rest-only** CON limb (`Actor.cpp:3117–3125`) ticking +1 HP per `hpconbon` col-3 seconds in the map tick via `applyConRegen` (table absent from demo → synthetic-table proven) (`specs/equipment-effects.md` §6).
-and **poison completed** — op 25 State:Poisoned runs all eight RPD modes (`opcode_params.h:17–26`, the poison-only SNAKE/RPD_7/ENVENOM too) on upstream's **modulo gate** `GameTime % interval == 0` (`FXOpcodes.cpp:2018–2021` — first-apply boundary tick, `tmp==0` burns every pass, PERCENT pool decrements before the damage so exhaustion overshoots one tick and self-removes via the new `FX_RESULT.REMOVE` ≡ upstream `FX_ABORT` tombstone `EffectQueue.cpp:1256–1261`), with the `:1930–1939` dedupe asymmetry verbatim (param+tombstone count vs. opcode-only order — mixed poisons can mutually silence); op 11 cure tombstones + clears the `STATE_POISONED 0x4000` base bit; op 173 is `NewStat(IE_RESISTPOISON 74)` riding the round-45 dmginfo reduction — the demo KEY indexes zero ITM/SPL/EFF, and vampreg*'s equipping blocks are the whole-disc op 173 census (p1=100 immunity, proven equip→0-damage from disc bytes; op 25/11 zero users → tick law synthetic-record proven) (`specs/equipment-effects.md` §11).
-and **sleep-on-fists completed** — the `Actor::Damage` limb (`Actor.cpp:4438–4454`): under the **unsigned** `BaseStats[HP] <= (ieDword)damage` guard (negative stun-damage passes — quirk kept), `Modified[IE_MINHITPOINTS 83] <= 0` and `damagetype & DAMAGE_STUNNING` (0x800 — melee header damageType 5 via `convertDamageType`), queue op-39 `State:Helpless` for `2 × roundSec + below1hp × 15` **seconds** (ticks in sim, ×tps) — extending a live record via `HasOpcodeWithParamPair` (MATCH_LIVE_FX: tombstones NOT live, the inverse of poison's `CountEffects`; p1=0 wildcard) — then clamp `damage = HP − 1`, a 1-HP sleeper feeding the round-49 auto-hit limb; `fxSetUnconsciousState` (FXOpcodes.cpp:2203–2243) sets STATE_SLEEP|STATE_HELPLESS under the re-assertion law (BASE only INSTANT_PERMANENT), FX_PERMANENT; EE race/bloodrage/SS_PRONE branches dead on BG2, sleep stance/icon presentation. Disc census zero op-39 users / zero stun headers (blun17 bludgeoning) — synthetic-proven (`specs/stat-mods.md` "Sleep-on-fists"); and **LuckyRoll full completed** —
-`Actor::LuckyRoll` (`Actor.cpp:10866–10919`) is now the one dice helper
-(`sim/combat.js luckyRoll`), replacing the thieving port's argument-luck
-stub (deleted) and combat's raw `roll()` + `max(1,…)` floor: the hit d20
-`LuckyRoll(1, ATTACK_ROLL_DICE_SIDES, 0, LR_CRITICAL)` (`:7530`;
-`ATTACK_ROLL_DICE_SIDES` = 20 hardcoded with cite — `miscrule.2da` is
-disc-absent, `ITEM_CASTERLEVEL` precedent) and both damage rolls
-(`:7555`/`:7557`, `LR_DAMAGELUCK`, no opponent); quirks verbatim —
-misses/hits counted from the raw pre-luck roll, per-die luck clamp, the
-`dice < 1` no-RNG short-circuit (all nine 0d6 drow weapons), and the
-**overbearing-luck hack** `:10912–10917` (luck can never fake a nat 20 —
-the hit chain tests the returned d20); `IE_DAMAGELUCK` (145) declared and
-read (op-only, disc-unseeded → golden tests inert); saving throws stay off
-LuckyRoll (`:3238`/`:3288`); deviations PrevStats→Modified read,
-`assert(this != opponent)` omitted (`specs/stat-mods.md` "LuckyRoll,
-decoded"); and **GetDefense decoded** — the whole `Actor::GetDefense` body
-(`Actor.cpp:7219–7300`) now feeds the hit check (`sim/combat.js getDefense`):
-invisible **target** gets `defense += 4` (`:7296–7299` — the GemRB quirk that
-makes it _easier_ to hit, verbatim); invisible **attacker** with
-`wflags & WEAPON_MELEE` and the **unsigned** `getStat(56) >>> 0 > 1` gate
-(drained −2 wraps and still passes) strips the victim's Dexterity AC
-(`:7282–7294`), stat 56 fed by the new op 263 `fxBackstabModifier`
-(`FXOpcodes.cpp:7261–7272`); `isInvisibleTo` = SEEINVISIBLE 81 escape +
-STATE_INVISIBLE|STATE_INVIS2 mask (`:11482–11512`); **WEAPON_BYPASS**
-(0x10000, ITM RechargeFlags via `Inventory.cpp:1534`) defense =
-`acTotal − deflectionBonus` (`:7265–7278`), deflection recorded by the timed
-op-0 p2=16 branch under `SetDeflectionBonus(p1 − natural)` replace semantics
-(`CombatInfo.cpp:38–44/62–66`); DEX→AC is the `dexmod.2da` row — **present on
-the disc** (26×3 R/M/A), boot-loaded as `game.dexMods`
-(`ability-bonuses.js dexterityBonus` ≡ `Interface.cpp:3982–3994` incl. the
-−9999 sentinel) and folded into the flat AC slot once per
-`refreshActorEffects` pass (`refreshDexterityAc`; per-pass reset+refold ≡ the
-`Actor.cpp:2806` bucket overwrite) — dex 0 → **+5**, dex 18 → −4, disc-pinned.
-Dead limbs documented: weapon-style AC (`:7247–7263`), third/RULES_3ED arms,
-PST `pstflags` tail, wisdom-AC twin (`:2803`)
-(`specs/stat-mods.md` "GetDefense, decoded"; `defense.test.js` +
-`dexmod-real-disc.test.js`).
-and **the script engine batch + logging overhaul (round 57)** — actions
-`Wait`/`SmallWait` (**int0** durations, `Actions.cpp:1079`; the text-dump
-layout `ParseBCS.cpp:241` puts int0 first — our sim had read int1 and two
-fixtures were pinned to the wrong slot, both corrected),
-`MoveToPoint`/`MoveToPointNoInterrupt` with the **same-cell stop law**
-(`Movable::WalkTo` `Movable.cpp:783`, limb `:838–843`: destination in your
-own searchmap cell ⇒ `ClearPath(true)` clears path _and_ Destination,
-`InMove` stays false, the action releases next tick — without the limb
-same-cell `MoveToPoint` livelocks), `Attack` re-eval queue, `Dialogue`/
-`StartDialogueNoSet` + banter `beginConversation`, `SetInterrupt` (nonzero
-int0 **enables** interrupts, `Actions.cpp:6777`), triggers
-`NumTimesTalkedTo`/GT/LT (0x39–0x3b, unsigned int0 compare; the
-contact-distance law is `Attack`'s walk-or-swing limb, `Near` unported):
-law: `docs/engine/specs/bcs-interpreter.md` §8; and every world-state
-mutation in `packages/sim` now logs under the level law in
-`packages/sim/src/log.js` (DEBUG routine mutations, COMBAT
-hits/damage/death, MESSAGE rare important events, WARNING refusals) with
-`dbgEnabled()` gating label-building on hot paths.
-Next in this vein: the combat re-census is **complete** — invisible-attacker
-DEX-loss and WEAPON_BYPASS landed above, and weapon-style AC and chunky-death
-were both **dug dead**: no code ever writes
-`IE_PROFICIENCYBASTARDSWORD/…` in BG2 — CREImporter.cpp:619 reads the prof bytes
-into the proficiency column, nothing splits weapon styles — and `STATE_EXPLODING`
-(0x100) is only declared (`ie_stats.h:95/133`) with zero consumers in the whole
-tree, so there is no chunky-death to port.
+The strategy is a **faithful full port of the GemRB core** (see
+[`full-port-plan.md`](docs/engine/full-port-plan.md)): translate behavior + structure
+with every quirk kept and cited, behind the strict
+[platform interface](docs/engine/platform-interface.md), rather than selective
+feature polishing. The web build is the primary surface; the sim stays headless-safe.
+
+Where we are right now lives in the living docs, not in this file:
+
+- **Position & next steps:** [`implementation-plan.md`](docs/engine/implementation-plan.md) §0–§1.
+- **Code-vs-oracle parity audit:** [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)
+  (recursive subsystem → module → function → branch recheck against GemRB).
+- **Feature gaps & priorities:** [`gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md).
+- **Per-subsystem laws:** [`specs/`](docs/engine/specs/); **per-round history:**
+  [`decisions.md`](docs/engine/decisions.md) (append-only).
+
+Recent thrusts (detail in the docs above): the combat hit chain is faithful
+(THAC0/APR/GetDefense/LuckyRoll/saves/resists, typed damage, dual-wield, projectiles);
+the effect queue carries ~50+ opcodes with full timing/refresh; the script engine runs
+the authored opening dungeon end-to-end; stores, world-map travel, level-up, and
+native GAM/SAV save/load work on the demo. The combat re-census is complete —
+weapon-style AC and chunky-death were both dug **dead** on BG2 (no code writes the
+proficiency-style stats; `STATE_EXPLODING` has zero consumers), so there is nothing to
+port there.

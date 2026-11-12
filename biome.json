@@ -10,7 +10,6 @@
 			"!**/dist",
 			"!**/.tmp",
 			"!test-results",
-			"!docs/refs",
 			"!grb-tmp"
 		]
 	},

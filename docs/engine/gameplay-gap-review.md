@@ -1,6 +1,6 @@
 # Gameplay gap review — GemRB feature parity (desktop web)
 
-Date: 2026-11-12 (updated round 198) · Scope: `packages/sim` + `apps/web` vs the
+Date: 2026-11-12 (updated round 231) · Scope: `packages/sim` + `apps/web` vs the
 GemRB oracle (`_blobs_/gemrb-master`, read-only). Target: **desktop web** until the
 game is playable well; phone support explicitly deferred. Method: read the
 upstream handler/cursor/combat code, compare against the port, and record every
@@ -29,8 +29,8 @@ brawl, party brawl, spell mid-fight).
 - ✅ **Oriented formations** (round 185): wedge spread on walk orders.
 - ✅ **Ranged ammo** (round 188): consumption + out-of-ammo melee fallback.
 - ✅ **Dual-wield** (round 193) + **two-weapon proficiency** (round 197).
-- ❌ **Target re-evaluation on kill**: a killed target should release attackers to
-  the next foe (beyond scripted `AttackReevaluate`).
+- ✅ **Target re-evaluation on kill** (round 199): a killed target releases
+  attackers to the next foe (beyond scripted `AttackReevaluate`).
 - ❌ **Concentration / interrupt**: damage while casting should disrupt the spell.
 - ❌ **Casting time / initiative**: spellbook casts resolve instantly (script casts
   use a fixed 60-tick round); mental speed unmodeled.
@@ -51,7 +51,10 @@ recharges. Innates never deplete (documented deviation).
 families: 1 APR, 2/4/46/77/161/162 condition cures, 17 current-HP heal/harm,
 20/47 invisibility/cure, 50/51 brief/darken RGB, 102 spell-level protection
 (minor globe), 119/159 mirror image, 153/160 sanctuary, 193 see-invisible,
-199 spell turning/bounce, 218 stoneskin.
+199 spell turning/bounce, 218 stoneskin; plus the protection/immunity family
+(101 opcode, 201 spell-shield, 204/205/206 school/secondary/source, 223/226
+decrementing, 259 spell-trap) and the full magic-resistance check (rounds
+216–231).
 
 **Still missing high-impact opcodes:**
 
@@ -106,8 +109,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 
 ## Recommended order of attack (remaining)
 
-1. **P0 target re-eval on kill + concentration/interrupt + casting time** (combat
-   depth).
+1. **P0 concentration/interrupt + casting time** (combat depth; target re-eval on
+   kill landed round 199).
 2. **P1 condition setters** (fear/hold/stun/web) + **shield/globes + true seeing**
    (crowd control & spell defense complete) + ITM equip census test.
 3. **P1 casting glow + weather + fuller VVC** (visual completeness).

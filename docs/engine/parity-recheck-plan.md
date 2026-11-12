@@ -1,0 +1,202 @@
+# Recursive parity recheck — grb-js code vs the GemRB oracle
+
+Date: 2026-11-12 (docs housekeeping round) · Status: **active plan** ·
+Oracle: `_blobs_/gemrb-master/gemrb/` (pinned zip commit
+`cf82209b9b668ffb3ff888dc64080214044cc304` — cites are stable against it).
+
+## 1. Why this plan exists
+
+The port grew round-by-round (231+ rounds), selectively: each round dug one law,
+ported it, pinned it. That produced deep fidelity in the dug spots — and the
+round-205 pivot diagnosed the cost: _"details are missing/broken in random places
+because the port was selective."_ Three kinds of drift accumulate:
+
+1. **Code drift** — a module ports function A faithfully but silently simplifies
+   sibling function B (no branch diff was ever done for B).
+2. **Doc drift** — specs/README/status claims fall behind the code (a "deferred"
+   note survives the landing; a round pin goes stale; a link rots).
+3. **Cite drift** — a `File.cpp:NNNN` cite points at the wrong limb after a
+   refactor, or a behavior exists in JS with **no cite at all** (rule 1 violation).
+
+This plan is the **recursive re-audit** that closes all three: descend the whole
+codebase subsystem → module → function → branch, classify every node against the
+oracle, and record the result in the living docs. It is a recheck, not a re-dig:
+rule 10 still holds — where a spec already answers a question, cite the spec;
+open the C++ only to _verify_ the spec/code agreement or to dig a node no doc
+covers yet.
+
+### Relationship to the sibling audits
+
+| Doc                                                                                | Axis                                          | This plan's use                                                        |
+| ---------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
+| [full-port-plan.md](./full-port-plan.md)                                           | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there                          |
+| [format-coverage.md](./format-coverage.md)                                         | per-format **byte** audit (parsers)           | core formats are ✅ there; this plan rechecks their _consumers_ in sim |
+| [correctness-audit.md](./correctness-audit.md)                                     | constant **tables** vs oracle headers         | every table found in a pass gets a row there                           |
+| [gameplay-gap-review.md](./gameplay-gap-review.md)                                 | player-facing **feature** gaps (P0–P3)        | feature-level ❌ findings feed it; this plan is code-level             |
+| [mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay **rules** evidence format            | reuse its evidence format for behavior pins                            |
+| [port-manifest.json](../../port-manifest.json)                                     | machine-readable source→target status         | every pass updates it; it is the progress ledger                       |
+
+## 2. The recursion
+
+Four levels, depth-first per subsystem. A node is **closed** only when its exit
+criteria hold; closing a child never closes the parent automatically — the parent
+re-checks its own cross-child contract (call order, shared state) before closing.
+
+```
+L0 subsystem   (e.g. "effects")          — one full-port-plan map row
+ └ L1 module   (e.g. sim/effects.js)     — one JS file ↔ one-or-more GemRB files
+    └ L2 function (e.g. refreshEffects)  — one exported behavior ↔ one C++ method
+       └ L3 branch/quirk                 — every if/switch limb, mask, compare
+```
+
+- **L0 entry:** list the GemRB files in scope (from the map below) and the spec(s)
+  that claim to cover them. **L0 exit:** every L1 closed + the subsystem's
+  _update-order contract_ verified against the oracle call chain (this is where
+  "random" gaps live — see §5 pass 1).
+- **L1 entry:** enumerate every exported function and every module-level constant
+  table; map each to its C++ counterpart (or mark host-only/deviation).
+  **L1 exit:** every L2 closed, every constant table audited per
+  correctness-audit's checklist, manifest entry updated.
+- **L2 entry:** read the C++ method once, top to bottom; list its branches.
+  **L2 exit:** every L3 classified (§3), the function carries its cite comment,
+  and a test pins the behavior (unit; plus real-disc when the disc exercises it,
+  synthetic-table/census when it doesn't — the banter precedent).
+- **L3:** classify each branch; no exit criteria beyond a recorded classification.
+
+**Recursion triggers (the "re-" in recheck):** a node reopens when (a) its JS or
+its mapped C++ counterpart changes, (b) a test or e2e contradicts a recorded law,
+(c) a doc claim about it is found stale, or (d) a parent pass finds a cross-module
+contract violation. Reopened nodes re-run their own checklist and re-close; the
+manifest entry gets the new round number.
+
+## 3. Classification (every L3 branch, every L2 function)
+
+| Class        | Meaning                                                                                       | Required record                                                                                          |
+| ------------ | --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| ✅ PARITY    | branch ported, behavior identical                                                             | cite in code + spec law + test pin                                                                       |
+| 🌀 QUIRK     | upstream oddity kept verbatim (unsigned compare, off-by-one, sign flip, "unused but working") | cite + spec quirk note + test that _fails_ if "fixed"                                                    |
+| ⚠️ DEVIATION | knowingly different (web convenience, unmodelled clock, host seam)                            | reason in the same code comment (rule 1) + decisions.md entry                                            |
+| 💀 DEAD      | proven never fires on BG2 (IWD2/EE/PST-only limb, zero writers/consumers)                     | the proof (grep census / flag source) in the spec — e.g. finesse DEX, weapon-style AC, `STATE_EXPLODING` |
+| ❌ GAP       | upstream behavior missing from JS                                                             | gap-review row (feature) or spec TODO (law) + priority                                                   |
+| 🔧 STALE     | cite/doc/manifest claim wrong                                                                 | fix in the same session (rule 10)                                                                        |
+
+A function with any ❌ is 🟡 at L1; an L1 with unclassified exports cannot close.
+**Uncited behavior is a finding even when correct** — rule 1 requires the cite;
+add it from the spec (or dig once, then document).
+
+## 4. Per-node checklist (the seven checks)
+
+1. **Cite check** — every behavior comment's `File.cpp:NNNN` resolves in the pinned
+   oracle and points at the limb it claims. (Stable zip ⇒ drift only from our side.)
+2. **Branch diff** — enumerate upstream branches; each gets a §3 class. Watch the
+   known trap families: signed vs unsigned reads (`ieByteSigned`), `>>> 0` masks,
+   strict vs inclusive compares, integer division/truncation, iteration order.
+3. **Quirk census** — the quirks the spec lists for this node are present in code
+   _and_ pinned by a test each (a quirk without a pin will be "fixed" by a future
+   refactor).
+4. **Deviation register** — every ⚠️ has its reason in the code comment and a
+   decisions.md entry; no silent deviations.
+5. **Test evidence** — unit pin exists; real-disc pin when the demo exercises the
+   path; otherwise a synthetic-table test or a negative disc census (zero users)
+   recorded in the spec.
+6. **Dead-limb proof** — every 💀 carries its proof; re-verify cheaply (one grep)
+   when reopening, because a new opcode can revive a limb.
+7. **Doc sync** — spec law matches code; README status row, manifest entry, and
+   gap-review row agree; no "pending/deferred" note survives a landing.
+
+## 5. Pass order (L0 queue)
+
+Priority follows full-port-plan §"Priority order" — the update-order spine first,
+because that is where selective-port gaps hide. Each pass = one or more rounds;
+each round ends with the rule-8 verify chain and a `Totals:` commit.
+
+| #   | L0 subsystem                         | GemRB scope (core/)                                                                                                                                                                | grb-js scope                                                                                                                                 | Spec anchor                                                                                                                                                      |
+| --- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Tick/update spine**                | `Interface.cpp` (Main/GSUpdate), `GlobalTimer.cpp`, `Game.cpp` (UpdateScripts/AdvanceTime), `Map.cpp` (Update*), `Scriptable/Scriptable.cpp` (Update/TickScripting/ProcessActions) | `game.js`, `map.js`, `world.js`, `time.js`, `scriptable.js`, `script-runner.js`                                                              | [tick-loop](./specs/tick-loop.md), [area-boot-sequence](./specs/area-boot-sequence.md)                                                                           |
+| 2   | **Effects & stat rebuild**           | `EffectQueue.cpp`, `Effect.cpp`, `FXOpcodes.cpp` (plugin), `Actor.cpp` (RefreshEffects/RefreshPCStats/InitRound)                                                                   | `effects.js`, `spells.js`, `stats.js`, `equip-effects.js`, `dmginfo.js`, `ability-bonuses.js`                                                | [effects](./specs/effects.md), [stat-mods](./specs/stat-mods.md), [equipment-effects](./specs/equipment-effects.md)                                              |
+| 3   | **Combat**                           | `Actor.cpp` (PerformAttack/GetDefense/LuckyRoll/Damage/HandleDamageTypeMods), `CombatInfo.cpp`, `Projectile.cpp` hit path                                                          | `combat.js`, `projectiles.js`, `orientation.js`                                                                                              | [stat-mods](./specs/stat-mods.md), [saving-throws](./specs/saving-throws.md), [projectiles](./specs/projectiles.md)                                              |
+| 4   | **GameScript census**                | `GameScript/{Actions,Triggers,GSUtils,Objects,Matching,Targets,GameScript,ParseBCS}.cpp`                                                                                           | `script-actions.js`, `script-triggers.js`, `script-variables.js`, `script-registry.js`, `script-loader.js`, `script-text.js`                 | [bcs-interpreter](./specs/bcs-interpreter.md)                                                                                                                    |
+| 5   | **Movement & world entities**        | `Scriptable/Movable.cpp`, `PathFinder*.cpp`, `TraversabilityCache.cpp`, `Scriptable/{Door,Container,InfoPoint,Highlightable}.cpp`, `IniSpawn.cpp`                                  | `movable.js`, `pathfinder.js`, `searchmap.js`, `doors.js`, `containers.js`, `interaction.js`, `entrance.js`, `area-boot.js`, `encounters.js` | [movement-pathfinding](./specs/movement-pathfinding.md), [doors](./specs/doors.md), [containers](./specs/containers.md), [are-entities](./specs/are-entities.md) |
+| 6   | **Inventory, items, stores, spells** | `Inventory.cpp`, `Item.cpp`, `Store.cpp`, `Spellbook.cpp`, `Spell.cpp`, `ProjectileServer.cpp`                                                                                     | `inventory.js`, `equip.js`, `store.js`, `spells.js` (book side), `random-treasure.js`, `thieving.js`                                         | [inventory](./specs/inventory.md), [thieving](./specs/thieving.md)                                                                                               |
+| 7   | **Dialog, display, banter, journal** | `DialogHandler.cpp`, `Dialog.cpp`, `DisplayMessage.cpp`, `Scriptable/OverHeadText.cpp`, `Game.cpp` (journal/banter timers)                                                         | `dialog.js`, `display.js`, `banter.js`, `journal.js`, `log.js`                                                                               | [dialog](./specs/dialog.md), [banter](./specs/banter.md)                                                                                                         |
+| 8   | **Persistence & campaign**           | `SaveGameIterator.cpp`, `SaveGameAREExtractor.cpp`, GAM/SAV/WMP importers (plugins), `WorldMap.cpp`, `Calendar.cpp`                                                                | `save.js`, `actor-save.js`, `levelup.js`, `chargen.js`, core `gam/sav/wmp`                                                                   | [savegame](./specs/savegame.md), mechanics pages                                                                                                                 |
+| 9   | **Animation & render law**           | `CharAnimations.cpp`, `Animation*.cpp`, `ScriptedAnimation.cpp`, `TileMap.cpp`, `FogRenderer.cpp`, `Palette.cpp`                                                                   | core `avatars.js`, `render/`, `formats/bam                                                                                                   | vvc                                                                                                                                                              | vef`, host canvas | [actor-animations](./specs/actor-animations.md), [avatar-animation](./specs/avatar-animation.md), [rendering-order](./specs/rendering-order.md) |
+| 10  | **Platform seams & host**            | `Video/`, `Audio/`, `GUI/` boundaries, `Interface` config/initvars                                                                                                                 | `packages/platform-{node,web}`, `apps/web` seams                                                                                             | [platform-interface](./platform-interface.md), [ui-overhaul](../web/ui-overhaul.md), [hud-parity](../web/hud-parity.md)                                          |
+
+Passes 1–3 are the P0 spine; 4–8 are breadth; 9–10 are presentation/host contracts
+(the sim-side of each still gets the full checklist — presentation deviations are
+⚠️ with reasons, never silent).
+
+## 6. Known starting findings (seed the queue)
+
+Recorded during the 2026-11-12 housekeeping; verify-and-close in pass 1:
+
+- **Manifest under-coverage:** `port-manifest.json` carries 60 entries while
+  `packages/sim/src` has 48 modules + core subsystems; many landed modules have no
+  entry, and status vocabulary drifted (`done` vs `ported` vs `ported-partial`).
+  Pass 1 normalizes the vocabulary to the manifest's own `$comment`
+  (`not-started | in-progress | ported | verified`) and adds one entry per L1
+  module with its GemRB source(s), spec, and tests.
+- **full-port-plan map freshness:** rows still say "to verify" for limbs landed in
+  rounds 207–231 (RefreshPCStats lore/morale/fatigue/intoxication, EffectQueue
+  chance quirk, full MR check, the protection/immunity family, platform services).
+  Update the row statuses as each pass closes.
+- **Round pins in prose:** mechanics pages pinned "round 176"; prefer round-less
+  law statements + a single "current as of round N" line per page (fixed in this
+  housekeeping; keep the convention).
+- **Spec "deferred" notes:** any note older than its landing round is 🔧 STALE —
+  e.g. `RemoveTraps` was dug-deferred in §13 but landed round 74; sweep for the
+  pattern `deferred|pending|unported` per spec during its pass and re-classify.
+
+## 7. Recording protocol (where findings land)
+
+- **Behavior law / quirk / dead-limb proof** → the subsystem spec, same session,
+  with `File.cpp:NNNN` cites (rule 10). New spec section per newly dug area.
+- **Porting choice / deviation / contest winner** → dated `decisions.md` entry
+  (append at the end; never rewrite history).
+- **Constant table verdict** → `correctness-audit.md` row (clean or fixed).
+- **Feature-level gap** → `gameplay-gap-review.md` with priority + cite.
+- **Status** → manifest entry (status + tests + round), README status table only
+  when a milestone-level state changes, implementation-plan §0 summary.
+- **Nothing stays only in a commit message.** A finding without a doc home is an
+  unfinished finding.
+
+## 8. Tooling (cheap censuses, run per pass)
+
+All local; no new runtime deps. One-off probes live in `scripts/` and are deleted
+before commit (repo rule); permanent census _tests_ live beside the subsystem.
+
+```sh
+# uncited behavior sweep: exported functions without a .cpp/.h cite nearby
+grep -n "export function" packages/sim/src/<module>.js
+grep -c "\.cpp:\|\.h:" packages/sim/src/<module>.js
+
+# stale-claim sweep in the subsystem's docs
+grep -n "deferred\|pending\|unported\|not started\|TODO" docs/engine/specs/<spec>.md
+
+# dead-limb re-verification (example pattern)
+grep -rn "STATE_EXPLODING" _blobs_/gemrb-master/gemrb/
+
+# manifest ledger tally
+node -e "const m=require('./port-manifest.json');const t={};for(const e of m.entries)t[e.status]=(t[e.status]||0)+1;console.log(t)"
+
+# evidence chain (rule 8) after each round
+npm test && GRB_TEST_DATA=1 npm test && npm run check && npm run build:web && npx playwright test
+```
+
+Census tests worth keeping permanently (pattern: full-disc counts that pin a law's
+reachability): the BCS opcode census (round 58), the op-173/op-39/stun-header
+censuses, the CRE fold census (352/3155), the loadable-area census (8/358).
+
+## 9. Exit criteria
+
+- **Node:** §4 checklist green, classification recorded, manifest updated.
+- **Subsystem (L0):** all L1 closed; update-order contract verified against the
+  oracle call chain; spec carries no unclassified ❌ on the P0 path; census tests
+  green on unit + disc.
+- **Plan:** every L0 closed; zero uncited behaviors in `packages/sim` +
+  `packages/core` (grep census clean); manifest covers every module with the
+  normalized vocabulary; gap-review holds only deliberate, prioritized ❌ rows;
+  the verify chain green. After that, the plan stays armed: §2 recursion triggers
+  reopen nodes on every future change — parity is a maintained state, not a
+  one-time badge.
