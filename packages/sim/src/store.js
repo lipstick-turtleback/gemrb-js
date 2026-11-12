@@ -97,6 +97,26 @@ export function buyDrink(game, session, index) {
 	return { ok: true, price: drink.price, rumour: drink.rumour, nameStrRef: drink.nameStrRef };
 }
 
+/**
+ * Temple donation (GUISTORE.py DonateGold): subtract the donation from party
+ * gold and raise reputation. The donarumr / IncreaseReputation tables are
+ * unported; a documented +1 rep per 100gp (clamped by setReputation) stands in.
+ * Returns {ok, reason?, repGain?}.
+ */
+export function donate(game, session, amount) {
+	const sto = session.sto;
+	if (!(sto.flags & 16)) return { ok: false, reason: "no donation box" }; // DONATE bit4
+	const pc = game.pc ?? game.party?.[0];
+	if (!pc?.inv) return { ok: false, reason: "no party" };
+	const amt = Math.max(0, amount | 0);
+	if ((pc.inv?.gold ?? 0) < amt) return { ok: false, reason: "not enough gold" };
+	pc.inv.gold -= amt;
+	const gain = Math.floor(amt / 100);
+	const before = game.reputation ?? 100;
+	game.setReputation?.(before + gain * 10);
+	return { ok: true, repGain: (game.reputation ?? before) - before };
+}
+
 /** Room tiers (STO roomFlags bits 0–3): peasant / merchant / noble / royal. */
 export const ROOM_TIERS = ["peasant", "merchant", "noble", "royal"];
 

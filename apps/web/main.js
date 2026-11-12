@@ -68,6 +68,7 @@ import {
 	damageActor,
 	deriveSlotTypes,
 	detectTrap,
+	donate,
 	EA,
 	equippedBySlot,
 	equippedMainHand,
@@ -692,6 +693,7 @@ async function refreshMerchant() {
 			.filter((r) => r.offered),
 		idPrice: storeSession.sto.idPrice,
 		canIdentify: Boolean(storeSession.sto.flags & STORE_FLAGS.IDENTIFY),
+		canDonate: Boolean(storeSession.sto.flags & STORE_FLAGS.DONATE),
 	});
 }
 async function openStore(resref) {
@@ -783,6 +785,18 @@ bindMerchantHandlers({
 		pushParty();
 		pushChar();
 		draw();
+	},
+	donate: (amount) => {
+		if (!storeSession || !sim) return;
+		const r = donate(sim.game, storeSession, amount);
+		if (r.ok)
+			gameLog(
+				"world",
+				`Donated ${amount} gp${r.repGain ? ` (+${r.repGain / 10} reputation)` : ""}.`,
+			);
+		else gameLog("status", `Cannot donate: ${r.reason}.`);
+		void refreshMerchant();
+		pushChar();
 	},
 	close: () => {
 		storeSession = null;

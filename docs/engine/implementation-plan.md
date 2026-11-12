@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 171 adds temple donation (gold -> reputation), completing the temple
+service set.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 170 adds live HUD feedback: damage flash + smooth HP transitions on the
 player strip.
 [UI overhaul](../web/ui-overhaul.md).

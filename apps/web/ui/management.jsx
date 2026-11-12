@@ -307,6 +307,18 @@ export function MerchantWindow() {
 					))}
 				</div>
 			) : null}
+			{st.canDonate ? (
+				<div class="grb-store-drinks">
+					<h3>donate</h3>
+					<div class="grb-store-row">
+						<span class="grb-store-name">temple donation</span>
+						<span class="grb-store-price">100 gp</span>
+						<button type="button" onClick={() => actions?.donate(100)}>
+							donate
+						</button>
+					</div>
+				</div>
+			) : null}
 		</WindowPanel>
 	);
 }

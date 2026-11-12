@@ -2054,6 +2054,29 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#player-hud.ph-hit")).toBeVisible({ timeout: 5_000 });
 	});
 
+	// Temple donation subtracts gold and raises reputation.
+	test("temple donation raises reputation", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc?.inv), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			window.__grbSim.pc.inv.gold = 1000;
+		});
+		await page.locator("#open-store").click();
+		await expect(page.locator("#store .grb-store-row").first()).toBeVisible({ timeout: 15_000 });
+		await page.evaluate(() => {
+			window.__grbMap.store().sto.flags |= 16; // DONATE
+		});
+		await page.evaluate(() => window.__grbMap.refreshStore());
+		const rep0 = await page.evaluate(() => window.__grbSim.game.reputation);
+		await page.locator("#store .grb-store-drinks", { hasText: "donate" }).locator("button").click();
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.reputation))
+			.toBeGreaterThan(rep0);
+		expect(await page.evaluate(() => window.__grbSim.pc.inv.gold)).toBe(900);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

@@ -4311,3 +4311,11 @@ The player HUD pulses red briefly when HP drops (ph-hit keyframe) and the HP bar
 transitions smoothly, so hits read immediately on the always-on strip without
 opening a window. Pure presentation over the live char snapshot. e2e asserts the
 flash on damage.
+
+## 2026-11-12 — round 171: temple donation raises reputation
+
+donate (GUISTORE.py DonateGold) subtracts the donation from party gold and
+raises reputation; the donarumr/IncreaseReputation tables are unported, so a
+documented +1 rep per 100gp stands in (clamped by setReputation). The merchant
+shows a donate row for stores with the DONATE flag. Completes the temple
+service set (cures + donate). Unit + e2e (gold down, reputation up).

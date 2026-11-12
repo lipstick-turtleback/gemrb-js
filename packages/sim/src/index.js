@@ -358,6 +358,7 @@ export {
 	buyFromStore,
 	buyPrice,
 	createSession,
+	donate,
 	IE_INV_ITEM_IDENTIFIED,
 	identifyItem,
 	ROOM_TIERS,

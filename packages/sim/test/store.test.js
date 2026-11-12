@@ -9,6 +9,7 @@ import {
 	buyFromStore,
 	buyPrice,
 	createSession,
+	donate,
 	IE_INV_ITEM_IDENTIFIED,
 	identifyItem,
 	makeInventory,
@@ -137,6 +138,21 @@ test("restAtInn charges the room price and heals the party", () => {
 	assert.equal(g.pc.hp, g.pc.hpMax);
 	assert.equal(restAtInn(g, s, 2).ok, false); // noble not offered
 	assert.equal(restAtInn(game(1), s, 1).ok, false); // too poor
+});
+
+test("donate subtracts gold and raises reputation (DONATE flag)", () => {
+	const s = createSession({ ...STO, flags: 16 });
+	const g = game(500);
+	g.reputation = 100;
+	g.setReputation = (r) => {
+		g.reputation = Math.max(0, Math.min(200, r));
+	};
+	const r = donate(g, s, 200);
+	assert.equal(r.ok, true);
+	assert.equal(g.pc.inv.gold, 300);
+	assert.equal(g.reputation, 120); // +2 rep (200/100 * 10)
+	assert.equal(donate(g, s, 9999).ok, false); // too poor
+	assert.equal(donate(game(500), createSession(STO), 100).ok, false); // no DONATE flag
 });
 
 test("buyCure charges the price and returns the cure resref", () => {
