@@ -129,6 +129,7 @@ export const STAT = Object.freeze({
 	MIRRORIMAGES: 254, // ie_stats.h:560 — hit-absorbing images (op 119/159)
 	SANCTUARY: 63, // :285 (never clamped — bit field)
 	MINORGLOBE: 64, // ie_stats.h:286 — per-level spell absorption bitmask (op 102)
+	BOUNCE: 253, // ie_stats.h:559 — per-level spell reflection bitmask (op 199)
 	MENTALSPEED: 77, // :301
 	PHYSICALSPEED: 78, // :302
 	STR: 36, // IE_STR

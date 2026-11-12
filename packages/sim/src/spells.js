@@ -1256,6 +1256,22 @@ function fxProtectionSpellLevel(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** Bounce:SpellLevel op 199 (FXOpcodes.cpp:5816): spell turning — spells of the
+ * protected level reflect back at the caster. Deviation: modeled as a per-level
+ * bitmask (parameter1 = level) rather than upstream's BNC_LEVEL flag + count. */
+function fxBounceSpellLevel(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	const value = fx.parameter1;
+	if (value > 9) return FX_RESULT.NOT_APPLIED;
+	const bit = 1 << value;
+	const cur = stats.getStat(STAT.BOUNCE) ?? 0;
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT)
+		stats.newBase(STAT.BOUNCE, cur | bit, MOD_TYPE.ABSOLUTE);
+	else stats.newStat(STAT.BOUNCE, cur | bit, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.PERMANENT;
+}
+
 /** Overlay:Sanctuary op 153 (FXOpcodes.cpp:5003): STAT_SET IE_SANCTUARY. A
  * sanctified actor cannot be targeted by attacks; attacking breaks it. */
 function fxSanctuary(fx, _caster, target) {
@@ -1313,6 +1329,7 @@ const OPCODE_HANDLERS = {
 	20: fxSetInvisible,
 	47: fxCureInvisible,
 	102: fxProtectionSpellLevel,
+	199: fxBounceSpellLevel,
 	153: fxSanctuary,
 	160: fxCureSanctuary,
 	119: fxMirrorImage,
@@ -1760,11 +1777,20 @@ export function depleteMemorizedSpell(caster, resRef) {
 export function applySpellEffects(caster, spell, headerIndex, level, target, world, opts = {}) {
 	const header = spell.extHeaders?.[headerIndex];
 	if (!header) return;
+	const spellLevel = spell.spellLevel ?? 0;
+	// Spell turning (IE_BOUNCE, op 199): a spell of a bounced level reflects
+	// back at the caster. The bounced flag stops a reflect loop between two
+	// turning-protected actors.
+	const bounce = target?.stats?.getStat(STAT.BOUNCE) ?? 0;
+	if (bounce && bounce & (1 << spellLevel) && !opts.bounced && caster && caster !== target) {
+		world?.onSpellBounced?.({ target, caster, spellLevel });
+		applySpellEffects(caster, spell, headerIndex, level, caster, world, { ...opts, bounced: true });
+		return;
+	}
 	// Spell-level protection (minor globe / spell immunity, IE_MINORGLOBE):
 	// a spell whose innate level matches a protected bit is absorbed before any
 	// effect lands (FXOpcodes.cpp:3571; EffectQueue immunity gate).
 	const globe = target?.stats?.getStat(STAT.MINORGLOBE) ?? 0;
-	const spellLevel = spell.spellLevel ?? 0;
 	if (globe && globe & (1 << spellLevel)) {
 		world?.onSpellAbsorbed?.({ target, spellLevel });
 		return;

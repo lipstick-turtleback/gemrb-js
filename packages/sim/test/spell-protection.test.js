@@ -56,3 +56,13 @@ test("without protection, spells land normally", () => {
 	applySpellEffects(a, spell(1, [fx({ opcode: 12, parameter1: 5 })]), 0, 1, a, world);
 	assert.ok(a.hp < 50);
 });
+
+test("op 199 spell turning reflects a bounced-level spell back at the caster", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	applySpellEffects(target, spell(0, [fx({ opcode: 199, parameter1: 1 })]), 0, 1, target, world);
+	assert.ok(target.stats.getStat(STAT.BOUNCE) & (1 << 1), "bounce bit set");
+	applySpellEffects(caster, spell(1, [fx({ opcode: 12, parameter1: 5 })]), 0, 1, target, world);
+	assert.equal(target.hp, 50, "target untouched");
+	assert.ok(caster.hp < 50, "spell reflected onto the caster");
+});

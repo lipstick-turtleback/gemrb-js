@@ -4577,3 +4577,11 @@ innate level matches a protected globe bit before any effect lands, firing an
 onSpellAbsorbed seam. Minor globe / spell immunity now actually blocks spells.
 Unit spell-protection.test.js (absorbs protected level, others land, no-protection
 baseline) + casting/damage regression green.
+
+## 2026-11-12 — round 196: spell turning / bounce (P1)
+
+Added STAT.BOUNCE (253) + op 199 Bounce:SpellLevel (per-level bitmask deviation
+from upstream's BNC_LEVEL flag). applySpellEffects reflects a bounced-level spell
+back at the caster (onSpellBounced seam), with a bounced flag to stop reflect
+loops between two turning-protected actors. Bounce takes priority over globe
+absorption. Unit spell-protection.test.js (reflect onto caster, target untouched).
