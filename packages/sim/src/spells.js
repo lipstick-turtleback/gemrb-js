@@ -1560,6 +1560,8 @@ export async function castSpellNow(game, caster, resRef, target) {
 	const level = caster?.level ?? 1;
 	const headerIndex = getHeaderIndexFromLevel(spell.extHeaders, level, spell.flags);
 	applySpellEffects(caster, spell, headerIndex, level, target ?? caster, game);
+	// Same host seam as script casts so burst / audio / overhead cues fire.
+	game?.onCastSpell?.({ caster, resRef, target: target ?? caster });
 	return { ok: true, name: spell.name ?? resRef };
 }
 

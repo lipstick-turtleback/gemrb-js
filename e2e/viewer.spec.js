@@ -1945,6 +1945,26 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(await page.evaluate(() => window.__grbSim.pc.inv.gold)).toBe(980);
 	});
 
+	// Casting shows an overhead "casts X" bubble tied to the cast burst.
+	test("casting shows an overhead casts bubble", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.cre = pc.cre ?? {};
+			pc.cre.knownSpells = [{ resRef: "SPIN938", level: 0 }];
+		});
+		await page.evaluate(() => window.__grbMap.refreshSpells());
+		await page.keyboard.press("b");
+		await page.locator("#spellbook .grb-sp-row").first().click();
+		await page.locator("#spellbook .grb-sp-cast button", { hasText: "self" }).click();
+		await expect(page.locator(".grb-bubble", { hasText: "casts" }).first()).toBeVisible({
+			timeout: 5_000,
+		});
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

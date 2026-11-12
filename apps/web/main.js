@@ -765,7 +765,6 @@ bindMerchantHandlers({
 			gameLog("trade", `Received a cure for ${r.price} gp.`);
 			void castSpellNow(sim.game, sim.pc, r.resref, sim.pc).then((c) => {
 				if (c.ok) {
-					addCastFx(sim.pc.pos, false);
 					gameLog("combat", `${c.name} takes effect.`);
 				}
 				draw();
@@ -805,7 +804,6 @@ bindSpellHandlers({
 		const target = onSelf ? sim.pc : sim.hover && sim.hover !== sim.pc ? sim.hover : sim.pc;
 		void castSpellNow(sim.game, sim.pc, resRef, target).then((r) => {
 			if (r.ok) {
-				addCastFx(target.pos, isHostileTo(target.allegiance));
 				gameLog(
 					"combat",
 					`${sim.pc.name || "You"} cast ${r.name} on ${target.name || target.scriptName || "self"}.`,
@@ -1992,6 +1990,8 @@ async function startSim(resume = null) {
 			spellNames.set(resRef, label);
 		}
 		gameLog("combat", `${who} casts ${label}.`);
+		// Overhead cue tied to the visible cast burst (world text is DOM).
+		if (caster) caster.overHead = { text: `casts ${label}`, since: sim.game.gameTime };
 	};
 	g.onPartyJoin = (actor) => {
 		gameLog("world", `${actorNames.get(actor) ?? actor.scriptName} joined the party.`);
@@ -4786,7 +4786,6 @@ view.addEventListener("wheel", (e) => {
 			spells.set({ ...spells.get(), pending: null });
 			void castSpellNow(sim.game, sim.pc, pending, target).then((r) => {
 				if (r.ok) {
-					addCastFx(target.pos, isHostileTo(target.allegiance));
 					gameLog(
 						"combat",
 						`${sim.pc.name || "You"} cast ${r.name} on ${target.name || target.scriptName || "self"}.`,

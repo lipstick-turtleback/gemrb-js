@@ -4234,3 +4234,11 @@ peasant/merchant/noble/royal) and fully heals + revives the party. The merchant
 window shows a rooms (rest) section for inn-type stores. With buy/sell/drinks/
 identify/cures/rooms, all STO service types are covered. Unit + e2e (paused so
 combat doesn't interfere).
+
+## 2026-11-12 — round 161: overhead "casts X" cue + unified onCastSpell seam
+
+castSpellNow now invokes world.onCastSpell (same seam as script casts) so the
+burst / audio / overhead cues fire for spellbook, targeting and cure casts too;
+the host's duplicate addCastFx calls were removed (item-use keeps its own).
+onCastSpell sets caster.overHead = "casts <name>" so a world speech bubble ties
+text to the visible cast. e2e asserts the bubble.

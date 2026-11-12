@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 161 adds an overhead 'casts X' bubble and routes spellbook/targeting/
+cure casts through the same onCastSpell seam (burst/audio/overhead).
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 160 adds inn rooms (rest for a price), completing all STO service
 types in the merchant window.
 [UI overhaul](../web/ui-overhaul.md).
