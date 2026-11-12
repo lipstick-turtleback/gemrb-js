@@ -280,14 +280,14 @@ Focused suites run: `combat.test.js` (18), `defense.test.js`,
 `equipment-effects`, `spell-casting`, `have-spell`; full `npm test` 827,
 `GRB_TEST_DATA=1` 886, e2e 82.
 
-| Case | Outcome | Evidence |
-|------|---------|----------|
-| COM-02 THAC0/defense | match | combat.test.js equality/nat1/nat20/immobile; defense.test.js typed AC, bypass, invis both directions |
-| COM-03 damage | match | combat.test.js dice/alt-dice/luck; dmginfo resist <,=,>100% (equipment-effects) |
-| COM-04 criticals | partial | nat-20 now emits `critical` on hit/kill + host screen shake (Actor.cpp:9914); full crit multiplier/protection still a gap |
-| MAG-01 HaveSpell | mismatch | sim accepts known OR memorized regardless of usable flag; GemRB Spellbook.cpp:281–301 checks usable memorized only (open, see gap review) |
-| ITEM-02 equip effects | partial | registered opcodes apply; unregistered stay inert (EffectQueue.cpp:1228 parity) — opcode census is the fix path |
-| HUD-01/03 input | match | round 177 exact GemRB mouse schema + combat harness e2e |
+| Case                  | Outcome  | Evidence                                                                                                                                  |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| COM-02 THAC0/defense  | match    | combat.test.js equality/nat1/nat20/immobile; defense.test.js typed AC, bypass, invis both directions                                      |
+| COM-03 damage         | match    | combat.test.js dice/alt-dice/luck; dmginfo resist <,=,>100% (equipment-effects)                                                           |
+| COM-04 criticals      | partial  | nat-20 now emits `critical` on hit/kill + host screen shake (Actor.cpp:9914); full crit multiplier/protection still a gap                 |
+| MAG-01 HaveSpell      | mismatch | sim accepts known OR memorized regardless of usable flag; GemRB Spellbook.cpp:281–301 checks usable memorized only (open, see gap review) |
+| ITEM-02 equip effects | partial  | registered opcodes apply; unregistered stay inert (EffectQueue.cpp:1228 parity) — opcode census is the fix path                           |
+| HUD-01/03 input       | match    | round 177 exact GemRB mouse schema + combat harness e2e                                                                                   |
 
 Unverified/missing cases remain unchecked above; see
 [gameplay-gap-review.md](../gameplay-gap-review.md) for the prioritized fix list.
