@@ -119,8 +119,12 @@ can supply a no-op or native implementation. The sim never requires it.
   contract (blit/blitScaled/fillRect/drawLine/drawText/setClip/present/screenSize)
   with a recording-canvas unit test; the host still draws directly — wiring it in
   is the next migration step.
-- audio/input/time: 🟡 currently called directly by `apps/web/main.js`; to be
-  wrapped behind `AudioService`/`InputService`/`TimeService` as the faithful port
-  progresses, so the host becomes a thin adapter.
+- time: 🟡 `platform-web/time.js` `createTimeService(deps?)` (performance.now +
+  setTimeout, injectable for tests) + unit test.
+- input: 🟡 `platform-web/input.js` `createInputService(target, keyTarget?)` queues
+  raw DOM pointer/key events, tracks mouse/keyboard state, sets the cursor + unit
+  test. The engine interprets; the service only reports.
+- audio: 🟡 still called directly by `apps/web/main.js`; an `AudioService` wrapper
+  is the remaining seam. Wiring all services into the host is the next step.
 - The sim already runs headlessly (tests drive `advanceTicks`), proving the logic
   is platform-free; the remaining work is routing the host's I/O through services.

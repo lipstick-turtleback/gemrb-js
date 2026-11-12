@@ -4801,3 +4801,13 @@ over a 2D canvas, RGBA surfaces via ImageData, packed 0xRRGGBBAA colors. Exporte
 @grb/platform-web/video. 5 unit tests against a recording canvas mock (no DOM). The
 host still draws directly; wiring it in is the next migration step. A non-browser
 host can supply its own VideoService with the same shape.
+
+## 2026-11-12 — round 219: platform-web TimeService + InputService
+
+Continuing the platform-interface migration: time.js createTimeService(deps?)
+(performance.now + setTimeout/clearTimeout, injectable for tests) and input.js
+createInputService(target, keyTarget?) (queues raw DOM pointer/key events, tracks
+mouse/keyboard state, setCursor; the engine interprets, the service only reports;
+destroy() detaches). Exported @grb/platform-web/time and /input. 4 unit tests
+(injected clock + fake event target). AudioService is the remaining seam; wiring
+the services into the host is the next migration step.
