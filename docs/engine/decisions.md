@@ -4832,3 +4832,13 @@ ResRef, MATCH_LIVE_FX) and the check_type source-immunity gate in applyEffect
 spell's SourceRef blocks it; an empty SourceRef is never resisted. applyEffect now
 stamps fx.sourceRef = spell.resRef ?? spell.name (Spell.cpp:240). Unit test (block by
 resref / different spell applies).
+
+## 2026-11-12 — round 222: Protection:School op 204 + school-immunity gate
+
+Ported op 204 Protection:School (FXOpcodes.cpp:5872): immunity to the spell school
+in Parameter2; the record stays live (FX_APPLIED). The check_type school-immunity
+gate (EffectQueue.cpp:811–817) blocks an incoming spell whose PrimaryType matches a
+live op-204 record — except self-cast spells and MagicAttack (SecondaryType 4)
+which pierces. applyEffect now stamps fx.primaryType/fx.secondaryType from the SPL
+header. 2 unit tests (block by school / self-cast bypass). The spell-trap overlay +
+IE_IMMUNITY bit are presentation-only.

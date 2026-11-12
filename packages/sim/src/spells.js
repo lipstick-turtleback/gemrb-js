@@ -1275,6 +1275,16 @@ function fxProtectionSpell(_fx, _caster, target) {
 	return FX_RESULT.APPLIED;
 }
 
+/** Protection:School op 204 (FXOpcodes.cpp:5872): immunity to the spell school in
+ * Parameter2. Upstream sets IE_IMMUNITY IMM_SCHOOL + the spell-trap overlay and
+ * returns FX_APPLIED; the block is the check_type school-immunity gate reading the
+ * live queue by the incoming spell's PrimaryType. Overlay/IE_IMMUNITY are
+ * presentation-only here. */
+function fxProtectionSchool(_fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED;
+}
+
 function fxProtectionSpellLevel(fx, _caster, target) {
 	const stats = target.stats;
 	if (!stats) return FX_RESULT.NOT_APPLIED;
@@ -1367,6 +1377,7 @@ const OPCODE_HANDLERS = {
 	20: fxSetInvisible,
 	47: fxCureInvisible,
 	101: fxProtectionOpcode,
+	204: fxProtectionSchool,
 	206: fxProtectionSpell,
 	102: fxProtectionSpellLevel,
 	199: fxBounceSpellLevel,
@@ -1882,6 +1893,8 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 	fx.spellLevel = spell.spellLevel;
 	fx.sourceFlags = spell.flags;
 	fx.sourceRef = spell.resRef ?? spell.name ?? "";
+	fx.primaryType = spell.primaryType ?? 0; // school (SPL header @37)
+	fx.secondaryType = spell.secondaryType ?? 0;
 	// Spell.cpp:234–236: the Damage opcode always carries SF_HOSTILE on BG2
 	// (pstFriendly is false on this build).
 	if (fx.opcode === OPCODE_DAMAGE) fx.sourceFlags |= SF_HOSTILE;
@@ -1923,6 +1936,17 @@ function applyEffect(caster, spell, raw, level, target, randomValue, world, posi
 	// Protection:Spell record whose Resource matches this spell's SourceRef
 	// blocks the whole spell. An empty SourceRef is never resisted.
 	if (fx.sourceRef && target.fxqueue?.hasOpcodeWithResource?.(206, fx.sourceRef)) return;
+	// check_type school immunity (EffectQueue.cpp:811–817): a live op-204
+	// Protection:School record whose Parameter2 matches the spell's PrimaryType
+	// blocks it — but not self-cast spells, and MagicAttack (SecondaryType 4)
+	// pierces generic magical defences.
+	if (
+		fx.primaryType &&
+		caster !== target &&
+		fx.secondaryType !== 4 &&
+		target.fxqueue?.hasOpcodeWithParam?.(204, fx.primaryType)
+	)
+		return;
 	// CheckMagicResistance (EffectQueue.cpp:951, BG2 2.5-style :984): the shared
 	// queue roll vs the target's IE_RESISTMAGIC, signed compare; equipped timing
 	// modes (2/5/8, fx_equipped :251) bypass MR. SELECTIVE_MAGIC_RES / iwd2fx are

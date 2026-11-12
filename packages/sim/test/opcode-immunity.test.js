@@ -95,6 +95,26 @@ test("op 206 Protection:Spell blocks a spell by source resref", () => {
 	assert.ok(target.hp < 50, "a different spell is not blocked");
 });
 
+test("op 204 Protection:School blocks a spell by school (PrimaryType)", () => {
+	const caster = makeActor();
+	const target = makeActor();
+	cast(caster, target, [fx({ opcode: 204, parameter2: 5 })]); // protect school 5
+	const school5 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), primaryType: 5 };
+	applySpellEffects(caster, school5, 0, 0, target, world);
+	assert.equal(target.hp, 50, "school-5 spell blocked");
+	const school6 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), primaryType: 6 };
+	applySpellEffects(caster, school6, 0, 0, target, world);
+	assert.ok(target.hp < 50, "school-6 spell not blocked");
+});
+
+test("op 204 school immunity does not block self-cast spells", () => {
+	const caster = makeActor();
+	cast(caster, caster, [fx({ opcode: 204, parameter2: 5 })]);
+	const school5 = { ...spell([fx({ opcode: 12, parameter1: 5 })]), primaryType: 5 };
+	applySpellEffects(caster, school5, 0, 0, caster, world);
+	assert.ok(caster.hp < 50, "self-cast bypasses school immunity");
+});
+
 test("hasOpcodeWithParam ignores tombstoned records", () => {
 	const caster = makeActor();
 	const target = makeActor();
