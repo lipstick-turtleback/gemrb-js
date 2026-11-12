@@ -1278,7 +1278,7 @@ async function loadArea(name, campaignStart = null) {
 	stopSim();
 	mainLogger.message("UI", "area preview → {}", name);
 	status(`Rendering ${name}…`);
-	const t0 = performance.now();
+	const t0 = platform.time.now();
 	try {
 		const prepared = await prepareAreaView(install.scheduler, name);
 		if (game !== install || request !== areaLoadId) {
@@ -1287,7 +1287,7 @@ async function loadArea(name, campaignStart = null) {
 		}
 		displayArea(name, prepared, campaignStart);
 		status(
-			`${areaLabel} — ${Math.round(performance.now() - t0)} ms` +
+			`${areaLabel} — ${Math.round(platform.time.now() - t0)} ms` +
 				(prepared.area.searchmap ? " · walk sim available" : ""),
 		);
 		gameLog("world", `You enter ${name}.`);
@@ -3544,7 +3544,7 @@ const MOTES = Array.from({ length: 36 }, (_, i) => ({
 function drawAmbient(ctx) {
 	const dpr = window.devicePixelRatio || 1;
 	const r = view.getBoundingClientRect();
-	const t = performance.now() / 1000;
+	const t = platform.time.now() / 1000;
 	ctx.save();
 	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 	for (const m of MOTES) {
