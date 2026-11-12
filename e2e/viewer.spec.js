@@ -2083,6 +2083,10 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect
 			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
 			.toBe(true);
+		// let a world tick run so the XP baseline is captured before we add XP
+		await expect
+			.poll(() => page.evaluate(() => window.__grbSim.game.gameTime > 0), { timeout: 15_000 })
+			.toBe(true);
 		await page.evaluate(() => {
 			window.__grbSim.pc.xp = (window.__grbSim.pc.xp ?? 0) + 150;
 		});
@@ -2602,13 +2606,12 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect
 			.poll(() => tip.locator(".tip-head").textContent(), { timeout: 15_000 })
 			.toContain("Air Mephit");
-		await expect(tip).toContainText(/hp \d+\/\d+/);
+		// Minimal graphical chip: one HP bar + compact fraction, one colored
+		// status line (● hostile/talkable/friendly · AC n). No raw class/EA ids.
+		await expect(tip).toContainText(/\d+\/\d+/);
 		await expect
 			.poll(() => tip.textContent(), { timeout: 15_000 })
-			// compact meta row (user law 2026-11-10 "more compact mini panel"):
-			// "177 MEPHIT · AC 4 · hit 17" — class IDs name, AC, THAC0.
-			.toMatch(/\d+ [A-Z_]+ · AC \d+ · hit \d+/);
-		await expect(tip).toContainText(/hostile · ea \d+|talkable · ea \d+|friendly · ea \d+/);
+			.toMatch(/● (hostile|talkable|friendly) · AC -?\d+/);
 		// Content follows the sim: damage the actor through engine state and
 		// the chip's hp line must follow (projection only — the DOM is never
 		// a source of truth, rule 5).
@@ -2619,7 +2622,7 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 		await expect
 			.poll(() => tip.textContent(), { timeout: 15_000 })
-			.toContain(`hp ${Math.round(hp0) - 9}/`);
+			.toContain(`${Math.round(hp0) - 9}/`);
 		// Move away to open canvas (top-center, clear of the docked windows):
 		// pick clears, chip hides.
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.15);
@@ -3317,8 +3320,9 @@ test.describe("area viewer against the real BG2 demo install", () => {
 
 		const bootLevel = await page.evaluate(() => window.grbLogger.getLevel());
 		await expect(page.locator("#loglevel")).toHaveValue(String(bootLevel));
-		// dev builds log all (DEBUG) by default; the Game Log does the filtering
-		await expect(page.locator("#loglevel")).toHaveValue("5");
+		// default COMBAT so the console is not spammed per tick; the Developer
+		// panel's Logging select raises it on demand
+		await expect(page.locator("#loglevel")).toHaveValue("4");
 
 		await page.selectOption("#loglevel", "2"); // drop to warning first
 		await page.selectOption("#loglevel", "5");

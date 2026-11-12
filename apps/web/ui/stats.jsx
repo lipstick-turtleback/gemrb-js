@@ -288,7 +288,7 @@ export function PlayerHud() {
 		if (hp == null) return;
 		if (prevHp.current != null && hp < prevHp.current) {
 			setHit(true);
-			const t = setTimeout(() => setHit(false), 320);
+			const t = setTimeout(() => setHit(false), 650);
 			prevHp.current = hp;
 			return () => clearTimeout(t);
 		}

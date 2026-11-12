@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 176 returns the log-level switcher to the dev panel (quiet COMBAT
+default) and redesigns the NPC chip minimal/graphical with no duplication.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 175 adds a quest-complete reward cue (floater + log + chime) on quest
 solve.
 [UI overhaul](../web/ui-overhaul.md).

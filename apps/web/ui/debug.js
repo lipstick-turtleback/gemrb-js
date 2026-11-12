@@ -24,7 +24,7 @@ export function initDebugPanel() {
 	const panel = document.getElementById("devtools");
 	if (!panel) return;
 	// x=56 keeps the left nav rail (8…44px) clear of the open rectangle.
-	const saved = loadGeom("devtools", { x: 56, y: 52, w: 384, h: 460 });
+	const saved = loadGeom("devtools", { x: 56, y: 52, w: 384, h: 620 });
 	panel.open = typeof saved.open === "boolean" ? saved.open : debugDefaultOpen();
 	// Dev-only groups (spec §6.1) exist only in dev/debug builds.
 	if (!debugDefaultOpen()) {

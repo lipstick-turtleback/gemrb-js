@@ -337,14 +337,11 @@ const camera = { scale: 1, tx: 0, ty: 0 };
 // only DEBUG chatter; the game log window now mirrors the same stream
 // (sink wrap below), so world events are visible in-game, not only in
 // the browser console. `?grbLog=` still wins at boot.
-// Dev builds log everything by default (the Game Log window does the
-// filtering); release builds stay at COMBAT. `?grbLog=` still wins.
-const DEV_BUILD = typeof __GRB_DEV__ !== "undefined" && __GRB_DEV__;
+// Default to COMBAT so the browser console is not spammed with per-tick DEBUG
+// chatter; the Developer panel's Logging select (and ?grbLog=) raise it on
+// demand. The Game Log window mirrors world events regardless of console level.
 mainLogger.setLevel(
-	parseLogLevel(
-		new URLSearchParams(location.search).get("grbLog"),
-		DEV_BUILD ? LOG_LEVEL.DEBUG : LOG_LEVEL.COMBAT,
-	),
+	parseLogLevel(new URLSearchParams(location.search).get("grbLog"), LOG_LEVEL.COMBAT),
 );
 globalThis.grbLogger = mainLogger;
 window.__grbPushMessage = pushMessage; // e2e hook (log scrollback overflow law)
@@ -399,6 +396,7 @@ const DEV_PREF_IDS = [
 	"hl-doors",
 	"hl-areas",
 	"hl-traps",
+	"loglevel",
 ];
 function saveDevPrefs() {
 	const p = {};
@@ -425,6 +423,18 @@ function saveDevPrefs() {
 		if (!e || !(id in saved)) continue;
 		if (e.type === "checkbox") e.checked = Boolean(saved[id]);
 		else e.value = String(saved[id]);
+	}
+	// The Logging select is the console-level source of truth in the UI: apply
+	// the restored (or default) value, or sync it to a ?grbLog= override.
+	{
+		const lvl = el("loglevel");
+		if (lvl) {
+			if (new URLSearchParams(location.search).has("grbLog")) {
+				lvl.value = String(mainLogger.getLevel());
+			} else {
+				mainLogger.setLevel(Number(lvl.value));
+			}
+		}
 	}
 	for (const id of DEV_PREF_IDS) el(id)?.addEventListener("change", saveDevPrefs);
 }
@@ -1554,7 +1564,8 @@ function drawEntities(ctx) {
 		if (sim && sim.map.fogEnabled && sim.map.searchmap && !sim.map.isVisible(a.pos)) continue;
 		stroke("#ff40ff");
 		cross(a.pos.x, a.pos.y, 6 * k);
-		label(a.name || a.creResRef, a.pos.x, a.pos.y);
+		// hovered actor's name lives in the chip; don't duplicate it here
+		if (a !== sim?.hover) label(a.name || a.creResRef, a.pos.x, a.pos.y);
 	}
 	for (const an of entities.animations) {
 		if (!hl("actors")) continue;
@@ -3016,7 +3027,7 @@ function drawSim(ctx) {
 	ctx.textAlign = "center";
 	ctx.font = `${11 * k}px ui-sans-serif, system-ui`;
 	for (const a of sim.map.actors) {
-		if (a === pc || a.isPC) continue;
+		if (a === pc || a.isPC || a === sim.hover) continue; // hovered name lives in the chip
 		const name = actorNames.get(a);
 		if (!name) continue;
 		const up = labelAnchor(a) + 2; // hotspot height above the feet (world px)
@@ -3025,25 +3036,9 @@ function drawSim(ctx) {
 		ctx.fillStyle = "rgba(232,232,232,0.8)";
 		ctx.fillText(name, a.pos.x, a.pos.y - up);
 	}
-	// Hovered actor: green health bar + name over the head, like BG2's
-	// cursor-hover HP display.
-	const hv = sim.hover;
-	if (hv?.hp !== undefined) {
-		const frac = Math.max(0, Math.min(1, hv.hp / hv.hpMax));
-		const up = labelAnchor(hv) + 4;
-		ctx.fillStyle = "rgba(0,0,0,0.65)";
-		ctx.fillRect(hv.pos.x - 11, hv.pos.y - up, 22, 3);
-		ctx.fillStyle = "#39ff5a";
-		ctx.fillRect(hv.pos.x - 11, hv.pos.y - up, 22 * frac, 3);
-		const name = actorNames.get(hv); // preloaded at attach time
-		if (name) {
-			ctx.fillStyle = "#e8e8e8";
-			ctx.font = `${11 * k}px ui-sans-serif, system-ui`;
-			ctx.fillText(name, hv.pos.x, hv.pos.y - up - 5);
-		}
-	}
-	// …and the DOM mini tooltip above it (text → DOM per the rendering split).
-	updateActorTip(hv);
+	// The hovered actor's name + HP live only in the DOM chip (no canvas
+	// duplication); the chip is the single graphical readout.
+	updateActorTip(sim.hover);
 	ctx.restore();
 }
 
@@ -3476,35 +3471,29 @@ function tipSym(ids, kind, value) {
 	return sym ? `${value} ${sym}` : `${value}`; // idsName law (creature-info.js)
 }
 function actorTipLines(a, ids) {
+	// Minimal graphical readout: name, one HP bar, one colored status line.
+	// No duplicated canvas label/bar, no raw class/EA ids or THAC0 noise.
 	const lines = [];
 	lines.push([
 		"tip-head",
 		actorNames.get(a) ?? a.shortName ?? a.scriptName ?? a.creResRef ?? `#${a.globalId}`,
 	]);
 	if (a.hp !== undefined) {
-		// The one stat worth a graphic: current/max HP bar (user request
-		// 2026-11-10 — mini panel with the most important stats).
 		lines.push([
 			"tip-hp",
-			`hp ${Math.max(0, Math.round(a.hp))}/${a.hpMax ?? "?"}`,
+			`${Math.max(0, Math.round(a.hp))}/${a.hpMax ?? "?"}`,
 			[Math.max(0, Math.round(a.hp)), a.hpMax ?? 0],
 		]);
 	}
-	// Combat meta row: the numbers that matter when deciding to fight —
-	// class/lvl, effective AC and THAC0 straight off the CRE boot fields
-	// (area-boot.js actor.ac = cre.effectiveAc :292, actor.thac0 :298).
-	const metaBits = [];
-	if (a.cre) {
-		const lv = a.level != null ? ` ${a.level}` : "";
-		metaBits.push(`${tipSym(ids, "class", a.cre.class)}${lv}`);
-	}
-	if (a.stats || a.ac !== undefined) metaBits.push(`AC ${a.stats?.getSignedStat(STAT.AC) ?? a.ac}`);
-	if (a.thac0 !== undefined) metaBits.push(`hit ${a.thac0}`);
-	if (metaBits.length) lines.push(["tip-sub", metaBits.join(" · ")]);
 	const ea = a.allegiance ?? 0;
 	const hostile = isHostileTo(ea);
 	const status = hostile ? "hostile" : isTalkable(ea) ? "talkable" : "friendly";
-	lines.push([hostile ? "tip-bad" : "tip-sub", `${status} · ea ${tipSym(ids, "ea", ea)}`]);
+	const ac = a.stats?.getSignedStat(STAT.AC) ?? a.ac;
+	const meta = ac !== undefined ? ` · AC ${ac}` : "";
+	lines.push([
+		hostile ? "tip-bad" : hostile === false && isTalkable(ea) ? "tip-ok" : "tip-sub",
+		`● ${status}${meta}`,
+	]);
 	return lines;
 }
 /** Rebuild only when the rendered content actually changed (draw runs at rAF). */
@@ -3531,10 +3520,12 @@ function updateActorTip(a) {
 			const div = document.createElement("div");
 			if (cls) div.className = cls;
 			if (bar) {
-				// tip-hp: [progress bar, numeric readout] (user mini-panel).
+				// tip-hp: graphical bar (health-tinted) + compact numeric readout.
 				const prog = document.createElement("progress");
 				prog.value = bar[0];
 				prog.max = bar[1] || 1;
+				const frac = bar[1] ? bar[0] / bar[1] : 0;
+				prog.className = frac <= 0.25 ? "hp-low" : frac <= 0.5 ? "hp-mid" : "hp-ok";
 				const num = document.createElement("span");
 				num.className = "tip-num";
 				num.textContent = text;

@@ -70,16 +70,19 @@
 	backdrop-filter: var(--blur);
 	-webkit-backdrop-filter: var(--blur);
 	border: var(--hair);
-	border-radius: 6px;
-	padding: 5px 9px;
+	border-radius: 8px;
+	padding: 6px 10px;
 	font-size: 11px;
-	line-height: 1.35;
+	line-height: 1.3;
 	white-space: nowrap;
-	min-width: 140px;
+	min-width: 120px;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+	gap: 4px;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+#actor-tip {
+	border-left: 2px solid var(--accent);
 }
 #obj-tip {
 	transform: translate(-50%, -100%);
@@ -98,6 +101,9 @@
 }
 #actor-tip .tip-bad {
 	color: #ff8a70;
+}
+#actor-tip .tip-ok {
+	color: #9ecf9e;
 }
 #actor-tip .tip-hp {
 	display: flex;
@@ -118,12 +124,28 @@
 	background: #3a2c25;
 	border-radius: 2px;
 }
+#actor-tip .tip-hp progress.hp-ok::-webkit-progress-value {
+	background: #7fbf7f;
+}
+#actor-tip .tip-hp progress.hp-mid::-webkit-progress-value {
+	background: #d9a441;
+}
+#actor-tip .tip-hp progress.hp-low::-webkit-progress-value {
+	background: #c05f55;
+}
+#actor-tip .tip-hp progress.hp-ok::-moz-progress-bar {
+	background: #7fbf7f;
+}
+#actor-tip .tip-hp progress.hp-mid::-moz-progress-bar {
+	background: #d9a441;
+}
+#actor-tip .tip-hp progress.hp-low::-moz-progress-bar {
+	background: #c05f55;
+}
 #actor-tip .tip-hp progress::-webkit-progress-value {
-	background: #b64b4b;
 	border-radius: 2px;
 }
 #actor-tip .tip-hp progress::-moz-progress-bar {
-	background: #b64b4b;
 	border-radius: 2px;
 }
 #actor-tip .tip-num {
@@ -781,7 +803,7 @@
 	transition: width 0.25s ease;
 }
 #player-hud.ph-hit {
-	animation: ph-hit 0.32s ease;
+	animation: ph-hit 0.65s ease;
 }
 @keyframes ph-hit {
 	0% {

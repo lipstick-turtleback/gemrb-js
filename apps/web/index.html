@@ -106,6 +106,20 @@
 						>
 					</fieldset>
 					<fieldset>
+						<legend>Logging</legend>
+						<label class="grb-dbg-dev">console level
+							<select id="loglevel" title="Engine console log level (also ?grbLog=)">
+								<option value="-1">all</option>
+								<option value="0">fatal</option>
+								<option value="1">error</option>
+								<option value="2">warning</option>
+								<option value="3">message</option>
+								<option value="4" selected>combat</option>
+								<option value="5">debug</option>
+							</select>
+						</label>
+					</fieldset>
+					<fieldset>
 						<legend>Highlights</legend>
 						<span id="hlwrap" hidden
 							><span class="hl-title">show:</span>

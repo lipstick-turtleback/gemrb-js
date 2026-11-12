@@ -4348,3 +4348,18 @@ The onJournal seam now detects newly-solved entries (solved count increases) and
 fires a gold "Quest complete!" floater over the leader + a world log line + a
 chime, giving visible reward feedback on progression. e2e solves a quest and
 asserts the cue.
+
+## 2026-11-12 — round 176: loglevel back to dev panel + minimal NPC chip
+
+User: return the log-level switcher to the Developer panel and stop spamming the
+browser console every tick. Moved #loglevel from the Game Log header back to a
+dev-panel Logging fieldset (persisted in grb-devprefs), default back to COMBAT
+(?grbLog= still wins). Dev panel default height raised to 620 so the added
+fieldset doesn't clip the cheat buttons under the resize handle.
+
+User: recreate the NPC hover info — minimal/graphical/no duplication. The chip
+now shows name + one health-tinted HP bar + one colored status line (● hostile/
+talkable/friendly · AC n); removed raw class/EA ids and THAC0 noise. The canvas
+no longer draws the hovered actor's name/HP bar (chip is the single readout),
+and the hl-actors overlay skips the hovered name. e2e updated; XP/HUD floater
+tests hardened against tick-timing races.
