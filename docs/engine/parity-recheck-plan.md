@@ -154,7 +154,8 @@ Cure:Feeblemind (op 76/77), and **round 243** Overlay:Web (op 157)
 (specs/condition-states.md) — **all five P1 crowd-control setters are now ported**;
 **round 245** aligned op 102 to the effect-queue absorption gate and landed the
 globe overlays (op 155/156, specs/spell-protection.md), and **round 246**
-LoreModifier (op 21, mode 2 = guaranteed identify). Remaining P0 combat depth is a
+LoreModifier (op 21, mode 2 = guaranteed identify), and **round 247**
+MagicResistanceModifier (op 166, closes the MR loop). Remaining P0 combat depth is a
 casting window for instant spellbook casts.
 
 ## 6. Known starting findings (seed the queue)

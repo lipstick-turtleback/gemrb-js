@@ -81,7 +81,7 @@ export const STAT = Object.freeze({
 	RESISTCOLD: 15, // :235
 	RESISTELECTRICITY: 16, // :236
 	RESISTACID: 17, // :237
-	RESISTMAGIC: 18, // :238 (MagicResistance op 166 writes it — unported)
+	RESISTMAGIC: 18, // :238 — Magic Resistance (op 166 writes it; CheckMagicResistance rolls against it)
 	RESISTMAGICFIRE: 19, // :239
 	RESISTMAGICCOLD: 20, // :240
 	RESISTSLASHING: 21, // :241

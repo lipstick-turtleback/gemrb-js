@@ -5355,3 +5355,16 @@ OPCODE_LORE export; 5 pins in lore-modifier.test.js (additive/absolute/mode-2/
 permanent-base/bare-actor). Identify (op 149) remains deferred — it sets
 IE_IDENTIFYMODE + fires the EF_IDENTIFY GUI event (host-side). Verify: unit 1067
 (1008 disc-gated-off), GRB_TEST_DATA=1 1067/1067, biome baseline, build:web ok.
+
+## 2026-11-13 — round 247: MagicResistanceModifier (op 166) — magic-resistance loop closed
+
+Ported fx_magic_resistance_modifier (FXOpcodes.cpp:5169, effects.ids:168 `0xa6`):
+STAT_MOD(IE_RESISTMAGIC) (:5180), FX_APPLIED (:5181) — always the Modified stack (no
+saved base variant, like op 31). The IWD2 Diamond Soul monk branch (RULES_3ED,
+:5176-5178) is dead on BG2. This closes the magic-resistance loop: the
+CheckMagicResistance gate (rounds 216-231) already rolled against STAT.RESISTMAGIC,
+but nothing wrote it — op 166 is its writer. Added OPCODE_MAGIC_RESISTANCE export;
+STAT.RESISTMAGIC comment updated (was "unported"); 4 pins in
+magic-resistance-modifier.test.js. The physical/elemental resistance family
+(op 27-30/84-89) was already covered by RESISTANCE_OPCODES. Verify: unit 1071
+(1012 disc-gated-off), GRB_TEST_DATA=1 1071/1071, biome baseline, build:web ok.

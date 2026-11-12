@@ -195,9 +195,18 @@ export const DAMAGE_TYPE_POISON = 0x20;
  * variant, so this effect is always stored", FXOpcodes.cpp:2123–2125).
  * Writes STAT.MAGICDAMAGERESISTANCE, the slot of dmginfo's DAMAGE_MAGIC
  * row — percentage reduction of magic damage, *not* Magic Resistance
- * (op 166, unported).
+ * (op 166, OPCODE_MAGIC_RESISTANCE below).
  */
 export const OPCODE_MAGICDAMAGERESISTANCE = 31;
+
+/**
+ * MagicResistanceModifier #166 (`//0xa6`, FXOpcodes.cpp:5169
+ * fx_magic_resistance_modifier): STAT_MOD(IE_RESISTMAGIC) (:5180), FX_APPLIED
+ * (:5181). Writes STAT.RESISTMAGIC, the slot the CheckMagicResistance gate rolls
+ * against. The IWD2 Diamond Soul monk branch (RULES_3ED, :5176-5178) is dead on
+ * BG2. Like op 31, no INSTANT_PERMANENT branch — always the Modified stack.
+ */
+export const OPCODE_MAGIC_RESISTANCE = 166;
 
 /**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
@@ -1350,6 +1359,19 @@ function fxMagicDamageResistance(fx, _caster, target) {
 	return FX_RESULT.APPLIED; // :2125
 }
 
+/**
+ * MagicResistanceModifier, op 166 (FXOpcodes.cpp:5169): STAT_MOD(IE_RESISTMAGIC)
+ * (:5180), FX_APPLIED (:5181). The IWD2 Diamond Soul monk branch (RULES_3ED) is
+ * dead on BG2. No INSTANT_PERMANENT branch — always the Modified stack (the stat
+ * has no saved base variant, like op 31).
+ */
+function fxMagicResistanceModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.newStat(STAT.RESISTMAGIC, fx.parameter1, fx.parameter2); // :5180
+	return FX_RESULT.APPLIED; // :5181
+}
+
 const OPCODE_DIMENSION_DOOR = 124;
 const OPCODE_DISINTEGRATE = 238;
 
@@ -1750,6 +1772,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_AC]: fxAcVsDamageType,
 	[OPCODE_TOHIT]: fxToHitModifier,
 	[OPCODE_MAGICDAMAGERESISTANCE]: fxMagicDamageResistance,
+	[OPCODE_MAGIC_RESISTANCE]: fxMagicResistanceModifier, // :5169, FX_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,
