@@ -132,13 +132,19 @@ found, fixed + pinned in `tick-spine.test.js`, laws recorded in
 [tick-loop.md §3.5](./specs/tick-loop.md), leftovers in the gap review
 (StateOverrideTime, CanFree, hibernate partition, AdvanceTime ≥1h limbs);
 the §6 manifest finding closed (74 entries, all 48 sim modules, vocabulary
-normalized). Pass 2 (effects & stat rebuild) **started round 234** —
+normalized). Pass 2 (effects & stat rebuild) **core closed rounds 234–235** —
 EffectQueue result semantics restored to upstream (unconditional ABORT/
 NOT_APPLIED tombstone, Slow two-pass via FX_PERMANENT, ApplyEffect entry gates,
-reverse UpdateEffects), pinned in `effect-result-semantics.test.js`; remaining
-pass-2 gaps (FirstApply/SetPosition, REINIT_ON_LOAD, charm snap-out, PCF loop,
-checkHP, AddBonusSpells) in the gap review. Next: finish pass 2 (RefreshEffects
-stat-rebuild ordering), then pass 3 (combat).
+reverse UpdateEffects), pinned in `effect-result-semantics.test.js`; the
+RefreshEffects stat-rebuild ordering for the ported limbs verified against
+Actor.cpp:2740–2888 (resetStats→ApplyAllEffects→endPass→DEX-AC→RefreshPCStats→
+haste-APR), and CON regen corrected to PC-only (round 235). The remaining pass-2
+items are **subsystem-dependent** and scoped in the gap review, not half-ported:
+AddBonusSpells needs the SlotCount/SlotCountWithBonus slot model (the port uses
+copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–688); the PCF
+post-change loop, charm snap-out (needs op 5), EFFECT_REINIT_ON_LOAD (needs those
+opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handlers.
+Next: pass 3 (combat) — P0 concentration/interrupt + casting time.
 
 ## 6. Known starting findings (seed the queue)
 

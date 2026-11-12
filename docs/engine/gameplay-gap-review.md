@@ -127,9 +127,12 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   charmer reverts EA and drops the plain charm fx. Dependent on the charm family
   (op 5 fx_set_charmed_state), which is unported.
 - 🟡 **RefreshEffects tail limbs** (Actor.cpp:2740–2888): PCF post-change loop
-  (optional hook only), checkHP delayed-HP hack, AddBonusSpells, sanctuary
-  overlay re-assert — documented deviations in stat-mods.md; gameplay-relevant
-  PCFs (max-HP/sanctuary) still open.
+  (optional hook only), checkHP delayed-HP hack, sanctuary overlay re-assert —
+  documented deviations in stat-mods.md; gameplay-relevant PCFs (max-HP/sanctuary)
+  still open. **AddBonusSpells** (cleric/druid WIS bonus priest slots,
+  Actor.cpp:2721→Spellbook.cpp:660, mxsplwis.2da) needs the
+  SlotCount/SlotCountWithBonus slot model — the port uses copy-based memorization,
+  so this is an architectural prerequisite, not a drop-in handler.
 - ❌ **Targetless EFFECT_NO_ACTOR gate** (EffectQueue.cpp:1235–1238): upstream
   skips opcodes lacking EFFECT_NO_ACTOR when target is null; the port applies
   to the preset target directly (no targetless fan-out yet).
