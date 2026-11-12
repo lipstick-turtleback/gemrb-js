@@ -15,6 +15,9 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 187 adds automatic level-up from XP (XPLEVEL-driven, synthetic-proven).
+[Gap review](./gameplay-gap-review.md).
+
 Round 186 adds combat miss / critical overhead floats.
 [UI overhaul](../web/ui-overhaul.md).
 

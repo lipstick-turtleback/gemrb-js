@@ -23,6 +23,7 @@ import {
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
 import { JOURNAL_SECTION_MAIN, JOURNAL_SECTION_SOLVED } from "./journal.js";
+import { hpTableName, maxHpAtLevel, thac0AtLevel } from "./levelup.js";
 import { info } from "./log.js";
 import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
@@ -265,6 +266,44 @@ export class Game extends Scriptable {
 		const xp = cap > 0 ? Math.min(total, cap) : total;
 		actor.stats?.setBase(STAT.XP, xp);
 		actor.xp = actor.stats?.getBase(STAT.XP) ?? xp >>> 0;
+		this.checkLevelUp(actor);
+	}
+
+	/** Automatic advancement (LUCommon.py / LevelUp.py): while XP meets the
+	 * XPLEVEL threshold for the next level, advance and recalc THAC0 + max HP.
+	 * No-op without the XPLEVEL table (the demo ships none — synthetic-proven). */
+	checkLevelUp(actor) {
+		const xplevel = this.tableLoader?.peek("xplevel");
+		if (!xplevel || !actor.stats) return;
+		const classes = this.tableLoader?.peek("clastext");
+		const className =
+			classes?.rowNames.find((name) => classes.getFieldInt(name, "CLASSID") === actor.classId) ??
+			this.classIds?.symbolOf(actor.classId);
+		const row = className ? xplevel.rows.get(className) : null;
+		if (!row) return;
+		let level = actor.stats.getBase(STAT.LEVEL) || 1;
+		const xp = actor.xp ?? 0;
+		const start = level;
+		while (level < row.length && Number(row[level]) <= xp) level++;
+		if (level === start) return;
+		actor.stats.setBase(STAT.LEVEL, level);
+		actor.level = level;
+		const thac0 = thac0AtLevel(this.tableLoader?.peek("thac0"), className, level);
+		if (thac0 != null) {
+			actor.thac0 = thac0;
+			actor.stats.setBase(STAT.TOHIT, thac0);
+		}
+		const hpName = hpTableName(this.tableLoader?.peek("hpclass"), className);
+		const newMax = hpName
+			? maxHpAtLevel(this.tableLoader?.peek(hpName.toLowerCase()), level)
+			: null;
+		if (newMax != null) {
+			const gain = Math.max(0, newMax - (actor.hpMax ?? 0));
+			actor.hpMax = newMax;
+			actor.hp = Math.min(newMax, (actor.hp ?? 0) + gain);
+		}
+		info("Level", "{} reaches level {}", actor.scriptName ?? actor.name ?? "?", level);
+		this.onLevelUp?.({ actor, level });
 	}
 
 	/** Actions.cpp:3097–3139 and Game.cpp:433–507, BG2 scripted join.

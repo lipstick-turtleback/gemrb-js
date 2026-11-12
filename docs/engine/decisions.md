@@ -4497,3 +4497,12 @@ onCombatEvent now projects a gray italic "miss" and a gold bold "critical!"
 overhead float over the target (DOM popups, pixels-vs-DOM law), alongside the
 existing damage/heal/XP floats and crit screen shake. Combat reads at a glance.
 e2e asserts both floats via a combatEvent test hook.
+
+## 2026-11-12 — round 187: automatic level-up from XP (P2)
+
+grantXP now calls checkLevelUp: while XP meets the XPLEVEL threshold for the next
+level (rows=class, cols=level), advance STAT.LEVEL, recalc THAC0 (thac0AtLevel)
+and max HP (maxHpAtLevel via hpclass TABLE indirection), heal the gained HP, and
+fire onLevelUp. The host shows a gold "Level N!" float + log + chime. The demo
+ships no XPLEVEL, so it is synthetic-table proven (auto-levelup.test.js); retail
+installs advance automatically. Completes the progression loop (XP → level).

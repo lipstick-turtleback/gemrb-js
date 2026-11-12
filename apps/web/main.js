@@ -2132,6 +2132,21 @@ async function startSim(resume = null) {
 		if (caster) caster.overHead = { text: `casts ${label}`, since: sim.game.gameTime };
 	};
 	g.onScreenColor = (c) => setScreenColor(c);
+	g.onLevelUp = ({ actor, level }) => {
+		gameLog("world", `${actor?.name ?? actor?.scriptName ?? "Someone"} reaches level ${level}!`);
+		if (actor?.pos) {
+			dmgFx.push({
+				id: ++dmgSeq,
+				x: actor.pos.x,
+				y: actor.pos.y,
+				text: `Level ${level}!`,
+				xp: true,
+				since: sim.game.gameTime,
+			});
+			if (dmgFx.length > 40) dmgFx.shift();
+		}
+		sim.audio?.cue?.("heal");
+	};
 	g.onPartyJoin = (actor) => {
 		gameLog("world", `${actorNames.get(actor) ?? actor.scriptName} joined the party.`);
 	};
