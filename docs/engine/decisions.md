@@ -4745,3 +4745,12 @@ OneMove are not BG2 actions. Ported SetAreaScript (Actions.cpp:936) — map->Set
 (resref0, int0) targeting the area script (the map's ST_AREA Scriptable), reusing
 the ChangeAIScript peek/hold async-.bcs seam. Unit test (install/swap/clear/out-of-
 range/no-area-script).
+
+## 2026-11-12 — round 213: GameScript trigger census batch (faithful port)
+
+Full trigger census via the registry: 77 registered; the earlier grep missed the
+table-driven ones. Ported four missing common triggers: HP (Triggers.cpp:1928,
+signed base-HP equality; SetLastTrigger unmodeled per the HPGT precedent), InMyArea
+(:2921, sender/target share an area), GlobalTimerExact (:809, variable==GameTime, no
+non-zero guard; missing-var defaults to 0 — documented deviation), Died (:1878 →
+MatchTriggerWithObject trigger_died=0x4a, added TRIGGER_DIED). 4 unit tests.

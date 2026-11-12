@@ -17,6 +17,7 @@ export const TRIGGER_COUNTDOWN = 5;
  * stores the entry for both dialog parties (DialogHandler.cpp:148–151). */
 export const TRIGGER_WASINDIALOG = 0xa5;
 export const TRIGGER_JOINS = 0x4; // Scriptable.h:120
+export const TRIGGER_DIED = 0x4a; // Scriptable.h:150 — Died(O:Object*)
 
 export const TRAVEL_PARTY = 0x4; // Scriptable.h:50, gather the whole party
 export const TRAVEL_DEACTIVATED = 0x100; // TRAP_DEACTIVATED, Scriptable.h:56

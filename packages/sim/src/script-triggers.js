@@ -22,6 +22,7 @@ import {
 import {
 	IF_REALLYDIED,
 	TRIGGER_CLICKED,
+	TRIGGER_DIED,
 	TRIGGER_JOINS,
 	TRIGGER_WASINDIALOG,
 	TYPE,
@@ -319,6 +320,17 @@ export function registerCoreTriggers(registry) {
 			(entry) => entry.id === TRIGGER_JOINS && (!target || entry.param1 === target.globalId),
 		);
 	});
+	// Triggers.cpp:1878 Died(O:Object*) → MatchTriggerWithObject(trigger_died):
+	// scan the stored trigger entries for a death event matching the object
+	// selector (a null selector matches any death). Same shape as Joins/Help.
+	registerTrigger(registry, "Died", ({ trigger, owner, world }) => {
+		const target = trigger.object ? (world.resolveObject?.(trigger.object, owner) ?? null) : null;
+		return owner.triggers?.some?.(
+			(entry) => entry.id === TRIGGER_DIED && (!target || entry.param1 === target.globalId),
+		)
+			? 1
+			: 0;
+	});
 	// Triggers.cpp:849 WasInDialog() → MatchTrigger(trigger_wasindialog):
 	// true while the entry stored by Scriptable::LeftDialog survives; both
 	// conversation participants get one at EndDialog (DialogHandler.cpp:148–151).
@@ -405,6 +417,20 @@ export function registerCoreTriggers(registry) {
 			return target && cmp(effectiveHp(target), trigger.int0) ? 1 : 0;
 		});
 	}
+	// Triggers.cpp:1928 HP(O:Object*,I:HP*): signed GetBase(IE_HITPOINTS) == int0.
+	// The sim's actor.hp mirrors the base (damage lowers base upstream), so
+	// effectiveHp stands in. SetLastTrigger(trigger_hpgt) is unmodeled (the HPGT
+	// precedent above).
+	registerTrigger(registry, "HP", ({ trigger, owner, world }) => {
+		const target = resolveTarget({ trigger, owner, world });
+		return target && effectiveHp(target) === trigger.int0 ? 1 : 0;
+	});
+	// Triggers.cpp:2921 InMyArea(O:Object*): sender and target share an area.
+	registerTrigger(registry, "InMyArea", ({ trigger, owner, world }) => {
+		if (!owner.map) return 0;
+		const target = resolveTarget({ trigger, owner, world });
+		return target && owner.map === target.map ? 1 : 0;
+	});
 	// NumTimesTalkedTo / GT / LT (Triggers.cpp:1347/1361/1375): resolve the
 	// object operand (empty defaults to the sender — `GetScriptableFromObject`,
 	// "in fact this could be used only on Sender, but we want to enhance…"),
@@ -448,6 +474,14 @@ export function registerCoreTriggers(registry) {
 	registerTrigger(registry, "GlobalTimerNotExpired", ({ trigger, owner, world }) => {
 		const value = readScriptVariable(trigger, owner, world) ?? 0;
 		return value !== 0 && value > (world.gameTime ?? 0) ? 1 : 0;
+	});
+	// Triggers.cpp:809 GlobalTimerExact: `valid && value1 == GameTime` — no
+	// non-zero guard (unlike the Real family). The sim's readScriptVariable
+	// defaults a missing variable to 0, so the "exists" guard degrades to that
+	// default (a missing timer only matches at GameTime 0 — documented deviation).
+	registerTrigger(registry, "GlobalTimerExact", ({ trigger, owner, world }) => {
+		const value = readScriptVariable(trigger, owner, world) ?? 0;
+		return value === (world.gameTime ?? 0) ? 1 : 0;
 	});
 	// The RealGlobalTimer family (Triggers.cpp:778–805) is the same three
 	// comparisons with `valid && value1` guards, but against Game::RealTime
