@@ -4219,3 +4219,10 @@ top mute + volume apply); onDamage plays hit/heal and onCastSpell plays cast,
 tying sound to the visible floater/burst. No asset dependency; silent until the
 first user gesture unlocks the context (browser law). Script WAV/ACM playback
 unchanged.
+
+## 2026-11-12 — round 159: projectiles render their original BAM art
+
+The projectile server def now carries bamRes1 (.pro @0x104); the host decodes
+frame 0 to a canvas (parseBam + webCompression) and draws it oriented along
+travel, falling back to the vector bolt while loading / when absent (asset
+law: original BG2 sprites). Trail retained. e2e projectile lifecycle unchanged.

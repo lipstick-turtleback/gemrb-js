@@ -3123,6 +3123,36 @@ function drawCastFx(ctx) {
 // GemRB draws projectiles from PRO/BAM (Projectile.cpp); until that art lands
 // we render each intact sim projectile as an oriented bolt + trail (host
 // presentation only, rule 5). Positions come straight from map.projectiles.
+// Projectile sprite cache: decode the .pro's BAM (frame 0) to a canvas so
+// flights use the original art (asset law); falls back to the vector bolt.
+const projSprites = new Map();
+function projSprite(resref) {
+	if (!resref || !game?.scheduler) return null;
+	const key = resref.toUpperCase();
+	if (projSprites.has(key)) return projSprites.get(key);
+	projSprites.set(key, null); // loading
+	void (async () => {
+		try {
+			const bytes = await game.scheduler.getBytes(key, TYPE_BY_EXT.bam);
+			if (!bytes) return;
+			const bam = await parseBam({ name: key, bytes }, { compression: webCompression });
+			const f = bam.decodeFrame(0);
+			if (!f || f.w < 2 || f.h < 2) return;
+			const cv = document.createElement("canvas");
+			cv.width = f.w;
+			cv.height = f.h;
+			cv.getContext("2d").putImageData(
+				new ImageData(new Uint8ClampedArray(f.rgba), f.w, f.h),
+				0,
+				0,
+			);
+			projSprites.set(key, cv);
+		} catch {
+			/* keep vector bolt */
+		}
+	})();
+	return null;
+}
 function drawProjectiles(ctx) {
 	const list = sim?.map?.projectiles;
 	if (!list?.length) return;
@@ -3142,11 +3172,19 @@ function drawProjectiles(ctx) {
 		ctx.moveTo(p.pos.x - ux * 14 * k, p.pos.y - uy * 14 * k);
 		ctx.lineTo(p.pos.x, p.pos.y);
 		ctx.stroke();
-		// bolt head
-		ctx.fillStyle = "#9fd8ff";
-		ctx.beginPath();
-		ctx.arc(p.pos.x, p.pos.y, 2.5 * k, 0, Math.PI * 2);
-		ctx.fill();
+		const sprite = projSprite(p.def?.bamRes1);
+		if (sprite) {
+			// original BAM art, oriented along travel
+			ctx.translate(p.pos.x, p.pos.y);
+			ctx.rotate(Math.atan2(dy, dx));
+			ctx.imageSmoothingEnabled = false;
+			ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
+		} else {
+			ctx.fillStyle = "#9fd8ff";
+			ctx.beginPath();
+			ctx.arc(p.pos.x, p.pos.y, 2.5 * k, 0, Math.PI * 2);
+			ctx.fill();
+		}
 		ctx.restore();
 	}
 }

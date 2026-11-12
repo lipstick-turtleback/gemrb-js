@@ -137,7 +137,12 @@ export function createProjectileServer(scheduler, typeByExt) {
 				const bytes = await scheduler.getBytes(resRef, typeByExt.pro);
 				if (bytes) {
 					const pro = parsePro(bytes, `${resRef}.pro`);
-					def = { speed: pro.speed, extFlags: pro.extFlags, extension: pro.extension };
+					def = {
+						speed: pro.speed,
+						extFlags: pro.extFlags,
+						extension: pro.extension,
+						bamRes1: pro.bamRes1 || null,
+					};
 				}
 			} catch (err) {
 				mainLogger.warning(

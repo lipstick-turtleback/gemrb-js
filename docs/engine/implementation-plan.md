@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 159 renders projectiles with their original BAM art (oriented along
+travel), vector-bolt fallback.
+[Rendering order](./specs/rendering-order.md).
+
 Round 158 ties combat/cast audio cues to the visible damage/heal/cast
 events through the master mute/volume bus.
 [UI overhaul](../web/ui-overhaul.md).
