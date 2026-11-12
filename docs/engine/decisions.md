@@ -4599,5 +4599,15 @@ test: proficiency lands the off-hand swing that otherwise misses.
 Added STATE bits (SLEEP/BERSERK/PANIC/STUNNED/HELPLESS/FEEBLE) and a makeStateCure
 factory registering op 2 Cure:Sleep, 4 Cure:Berserk, 46 Cure:Stun, 77
 Cure:Feeblemind, 161 Cure:Panic, 162 Cure:Hold — each clears its state bit on base
-+ modified layers (FXOpcodes cure family). Completes the remove-condition family
-alongside the existing cure poison/invisibility/sanctuary. Unit opcode-batch test.
+
+- modified layers (FXOpcodes cure family). Completes the remove-condition family
+  alongside the existing cure poison/invisibility/sanctuary. Unit opcode-batch test.
+
+## 2026-11-12 — round 199: target re-evaluation on kill + gap review refreshed
+
+reevaluateTargets (combat.js, called from Map.updateScripts) releases an actor
+whose current target died (clears target + attack order) so party AI / monster AI
+acquires the next foe. Unit reevaluate.test.js. Also rewrote gameplay-gap-review.md
+to reflect rounds 177–198 (party AI, formations, ammo, dual-wield+proficiency,
+spell resource loop, ~50 opcodes, screen shake/darken, level-up, travel time +
+encounters all ✅) and re-prioritized the remaining gaps.

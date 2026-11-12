@@ -7,7 +7,7 @@
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 
-import { applyHasteApr, refreshDexterityAc } from "./combat.js";
+import { applyHasteApr, reevaluateTargets, refreshDexterityAc } from "./combat.js";
 import { STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
@@ -420,6 +420,7 @@ export class AreaMap {
 			if (mode === "run") run.push(a);
 			else if (mode === "display") display.push(a);
 		}
+		reevaluateTargets(this); // release attackers whose target died
 		for (const a of run) {
 			a.fxqueue?.cleanup(); // expire effects first (Map.cpp:424)
 			if (((a.state ?? 0) & STATE_HELPLESS) !== 0) continue; // frozen/stoned/pacified: no scripts, no movement

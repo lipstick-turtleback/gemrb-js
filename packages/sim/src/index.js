@@ -64,6 +64,7 @@ export {
 	LR_NEGATIVE,
 	luckyRoll,
 	nearerGoalPx,
+	reevaluateTargets,
 	refreshDexterityAc,
 	WEAPON_BYPASS,
 	WEAPON_MELEE,

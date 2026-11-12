@@ -336,6 +336,22 @@ export function die(target) {
 	mainLogger.combat("Actor", "{} died", describeActor(target));
 }
 
+/** Target re-evaluation on kill (GameControl/Actor AttackReevaluate): an actor
+ * whose current target died releases it (and its attack order) so party AI /
+ * monster AI can acquire the next foe on the following pass. */
+export function reevaluateTargets(map) {
+	for (const a of map?.actors ?? []) {
+		if (a.dead || !a.currentTarget?.dead) continue;
+		a.currentTarget = null;
+		a.inCombat = false;
+		if (a.currentAction?.name === "attack") {
+			a.currentAction = null;
+			a.actionQueue?.splice(0, a.actionQueue.length);
+			a.nextAttackTick = undefined;
+		}
+	}
+}
+
 /**
  * One THAC0 swing plus damage roll. Returns null on a miss.
  * The weapon part is the ITM's melee extended header (first header with
