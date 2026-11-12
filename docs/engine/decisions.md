@@ -5299,3 +5299,23 @@ Hold (175/185/162 + match_ids, r240), Panic/fear (24 + flee movement, r241),
 Feeblemind (76/77, r242), Web (157, r243). condition-states.md spec extended; 5 pins
 in web-state.test.js. Verify: unit 1057 (998 disc-gated-off), GRB_TEST_DATA=1
 1057/1057, biome baseline, build:web ok.
+
+## 2026-11-13 — round 244: dig — globe overlays deferred pending the IMMUNITY absorption gate
+
+Investigated the P1 "shield/globes" gap (Overlay:MinorGlobe op 155,
+Overlay:ShieldGlobe op 156) and found a prerequisite that blocks a safe port:
+
+- fx_set_minorglobe_state (FXOpcodes.cpp:5027) does STAT_BIT_OR_PCF(IE_MINORGLOBE, 1)
+  — sets bit 0 (the globe marker); the resisted levels live in the higher bits.
+  fx_set_shieldglobe_state (:5040) does STAT_SET_PCF(IE_SHIELDGLOBE, 1); IE_SHIELDGLOBE
+  has NO consumer in the C++ (a pure marker / presentation).
+- Upstream op 102 Protection:SpellLevel (fx_protection_spelllevel :3571) sets BOTH
+  IE_MINORGLOBE (1 << level) AND IE_IMMUNITY (IMM_LEVEL). The actual spell absorption
+  is gated by the IMMUNITY stat, NOT by reading the MINORGLOBE bitmask.
+- The port's absorption check (spells.js applySpellEffects) reads MINORGLOBE directly
+  (`globe & (1 << spellLevel)`) — a simplification that works for op 102's level bits.
+  Porting op 155's bit 0 on top of that check would mis-protect level-0 spells.
+
+Decision: defer the globe overlays until the IMMUNITY (IMM_LEVEL) absorption gate is
+ported faithfully; recorded in gameplay-gap-review.md P1 table. No behavior change
+this round (docs only). The five P1 crowd-control setters remain complete (r239-243).

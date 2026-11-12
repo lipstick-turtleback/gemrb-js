@@ -67,9 +67,9 @@ decrementing, 259 spell-trap) and the full magic-resistance check (rounds
 
 | Opcode  | Effect                       | Impact                                                                                                                     |
 | ------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 64–67   | shield / globes              | spell immunity                                                                                                             |
+| 155/156 | globe overlays (MinorGlobe/ShieldGlobe) | **deferred (r243 dig):** op 155 sets MINORGLOBE bit 0, op 156 sets SHIELDGLOBE (no consumer). Upstream absorption is gated by IMMUNITY (IMM_LEVEL, set by op 102), not the MINORGLOBE bitmask the port reads directly — porting op 155's bit 0 first would mis-protect level-0 spells. Port the IMMUNITY absorption gate before the globe overlays. |
 | 61      | true seeing                  | counters invis                                                                                                             |
-| 26/157  | feeblemind/web **setters**   | crowd control (Stun 45/46 r239, Hold 175/185/162 + match_ids r240, Panic/fear 24 + flee movement r241 landed; cures exist) |
+| —       | crowd-control setters **complete** | Stun 45/46 r239, Hold 175/185/162 + match_ids r240, Panic/fear 24 + flee movement r241, Feeblemind 76/77 r242, Web 157 r243 all landed (specs/condition-states.md) |
 | 57/58   | raise dead / resurrect       | priest core                                                                                                                |
 | 71–90   | protection/resist from X     | buffs                                                                                                                      |
 | 95/97   | identify / lore              | item use                                                                                                                   |
