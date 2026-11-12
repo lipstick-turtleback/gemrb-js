@@ -49,6 +49,32 @@ test("GlobalTimerExact: variable == GameTime (Triggers.cpp:809)", () => {
 	assert.equal(fire("GlobalTimerExact", trig, owner, world(100, 101)), 0);
 });
 
+test("NearLocation: personal range to a point (Triggers.cpp:1635)", () => {
+	const owner = { x: 0, y: 0, map: {} };
+	const target = { x: 0, y: 0, type: 0 };
+	const world = { resolveObject: () => target };
+	const sel = { fields: [1] };
+	// zero point → (int0,int1), range int2; 100px within 10ft (~160px)
+	assert.equal(
+		fire("NearLocation", { object: sel, point: null, int0: 100, int1: 0, int2: 10 }, owner, world),
+		1,
+	);
+	assert.equal(
+		fire("NearLocation", { object: sel, point: null, int0: 500, int1: 0, int2: 10 }, owner, world),
+		0,
+	);
+	// int0 < 0 → sender position (target at sender → distance 0)
+	assert.equal(
+		fire("NearLocation", { object: sel, point: null, int0: -1, int1: 0, int2: 1 }, owner, world),
+		1,
+	);
+	// real point → range int0
+	assert.equal(
+		fire("NearLocation", { object: sel, point: { x: 100, y: 0 }, int0: 10 }, owner, world),
+		1,
+	);
+});
+
 test("Died: matches a stored death event by object (Triggers.cpp:1878)", () => {
 	const dead = { globalId: 42 };
 	const owner = { triggers: [{ id: TRIGGER_DIED, param1: 42 }] };

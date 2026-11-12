@@ -268,6 +268,22 @@ export function registerCoreTriggers(registry) {
 		const cmp = diffModes[trigger.int1] ?? diffModes[0];
 		return cmp(dx * dx + dy * dy, (trigger.int0 + 1) * (trigger.int0 + 1)) ? 1 : 0;
 	});
+	// Triggers.cpp:1635 NearLocation(O:Object*,P:Point*,I:Range*): with a zero
+	// point, int0<0 uses the sender's position else (int0,int1), range int2;
+	// with a real point, range is int0. WithinPersonalRange (Core.cpp:213).
+	registerTrigger(registry, "NearLocation", ({ trigger, owner, world }) => {
+		const target = resolveTarget({ trigger, owner, world });
+		if (!target) return 0;
+		const point = trigger.point;
+		if (!point || (point.x === 0 && point.y === 0)) {
+			const p =
+				trigger.int0 < 0
+					? { x: owner.x ?? 0, y: owner.y ?? 0 }
+					: { x: trigger.int0, y: trigger.int1 };
+			return withinPersonalRangeFeet(target, p, trigger.int2) ? 1 : 0;
+		}
+		return withinPersonalRangeFeet(target, point, trigger.int0) ? 1 : 0;
+	});
 	// Triggers.cpp Class(O,I): CRE header class byte vs IDS value.
 	registerTrigger(registry, "Class", ({ trigger, owner, world }) => {
 		const target = world.resolveObject?.(trigger.object ?? null, owner) ?? owner;

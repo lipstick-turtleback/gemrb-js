@@ -4754,3 +4754,11 @@ signed base-HP equality; SetLastTrigger unmodeled per the HPGT precedent), InMyA
 (:2921, sender/target share an area), GlobalTimerExact (:809, variable==GameTime, no
 non-zero guard; missing-var defaults to 0 — documented deviation), Died (:1878 →
 MatchTriggerWithObject trigger_died=0x4a, added TRIGGER_DIED). 4 unit tests.
+
+## 2026-11-12 — round 214: GameScript NearLocation (faithful port)
+
+Ported NearLocation (Triggers.cpp:1635): zero point → int0<0 uses the sender's
+position else (int0,int1) with range int2; a real point uses range int0. Reuses
+withinPersonalRangeFeet (Core.cpp:213). IsOverMe/Near/InDoor/HasWeaponEquipped/
+IsActive remain unported (IsOverMe needs the proximity-trap GetAllObjects fan-out).
+Unit test (point/sender-pos/real-point arms).
