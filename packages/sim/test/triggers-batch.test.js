@@ -49,6 +49,22 @@ test("GlobalTimerExact: variable == GameTime (Triggers.cpp:809)", () => {
 	assert.equal(fire("GlobalTimerExact", trig, owner, world(100, 101)), 0);
 });
 
+test("HasWeaponEquipped: true unless on fists (Triggers.cpp:3692)", () => {
+	const owner = { map: {} };
+	const sel = { fields: [1] };
+	const armed = { weapon: { range: 1 } };
+	const fists = { weapon: null };
+	assert.equal(
+		fire("HasWeaponEquipped", { object: sel }, owner, { resolveObject: () => armed }),
+		1,
+	);
+	assert.equal(
+		fire("HasWeaponEquipped", { object: sel }, owner, { resolveObject: () => fists }),
+		0,
+	);
+	assert.equal(fire("HasWeaponEquipped", { object: sel }, owner, { resolveObject: () => null }), 0);
+});
+
 test("NearLocation: personal range to a point (Triggers.cpp:1635)", () => {
 	const owner = { x: 0, y: 0, map: {} };
 	const target = { x: 0, y: 0, type: 0 };

@@ -447,6 +447,14 @@ export function registerCoreTriggers(registry) {
 		const target = resolveTarget({ trigger, owner, world });
 		return target && owner.map === target.map ? 1 : 0;
 	});
+	// Triggers.cpp:3692 HasWeaponEquipped(O:Object*): true unless the main hand
+	// is the fist slot. The sim projects the equipped weapon onto actor.weapon
+	// (null = fists; the equipped-word/fist-slot ranking is unported, equip.js
+	// header note), so a non-null projection stands in for "not fists".
+	registerTrigger(registry, "HasWeaponEquipped", ({ trigger, owner, world }) => {
+		const target = resolveTarget({ trigger, owner, world });
+		return target?.weapon ? 1 : 0;
+	});
 	// NumTimesTalkedTo / GT / LT (Triggers.cpp:1347/1361/1375): resolve the
 	// object operand (empty defaults to the sender — `GetScriptableFromObject`,
 	// "in fact this could be used only on Sender, but we want to enhance…"),

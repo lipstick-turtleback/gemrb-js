@@ -4762,3 +4762,11 @@ position else (int0,int1) with range int2; a real point uses range int0. Reuses
 withinPersonalRangeFeet (Core.cpp:213). IsOverMe/Near/InDoor/HasWeaponEquipped/
 IsActive remain unported (IsOverMe needs the proximity-trap GetAllObjects fan-out).
 Unit test (point/sender-pos/real-point arms).
+
+## 2026-11-12 — round 215: GameScript HasWeaponEquipped (faithful port)
+
+Ported HasWeaponEquipped (Triggers.cpp:3692): true unless the main hand is the fist
+slot. The sim projects the equipped weapon onto actor.weapon (null = fists; the
+equipped-word/fist-slot ranking is unported), so a non-null projection stands in.
+Unit test (armed/fists/unresolvable). IsActive remains unported (needs the actor
+Schedule + ambient-manager fan-out).
