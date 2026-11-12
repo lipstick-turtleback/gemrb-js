@@ -4436,3 +4436,13 @@ the selected actors' interruptible orders; the party dock exposes per-member
 selection (aria-pressed) and the sim gains joinParty + interruptible-order stop
 semantics (scriptable.js). e2e/hud.spec.js asserts select-all/stop/pause. Full
 suite green (unit 827, data 886, e2e incl. hud).
+
+## 2026-11-12 — round 180: opcode batch A (APR/heal/see-invisible) + Haste2 parity fix
+
+Gap-review P1: made item/spell effects actually work through the shared queue.
+Added op 1 AttacksPerRoundModifier (doubled-APR clamp, FXOpcodes.cpp:1039), op 17
+CurrentHPModifier (instant heal/harm additive/absolute/percent, :1609), op 193
+InvisibleDetection (STAT_SET see-invisible, :5718). Fixed a real parity bug:
+OPCODE_HASTE2 was 17, colliding with CurrentHPModifier; bg2/effects.ids:321 maps
+Haste2 to 0x13d=317 (17 is CurrentHPModifier, :19) — corrected, freeing 17 for
+heal. Unit opcode-batch.test.js (4) + stat-mods/effects regression green.

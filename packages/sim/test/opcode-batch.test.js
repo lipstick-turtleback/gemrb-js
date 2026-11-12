@@ -1,0 +1,112 @@
+// Opcode batch A (gap review P1): op 1 AttacksPerRoundModifier, op 17
+// CurrentHPModifier (instant heal/harm), op 193 InvisibleDetection — the
+// handlers that make haste items, cure potions/spells and true-seeing gear
+// actually do something through the shared effect queue.
+// FXOpcodes.cpp:1039 (01), :1609 (11), :5718 (c1).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { applyEquipEffects, FX_DURATION, refreshActorEffects, STAT, StatTable } from "@grb/sim";
+
+const TPS = 15;
+const game = () => ({ gameTime: 0, time: { ticksPerSec: TPS } });
+
+const eq = (o) => ({
+	opcode: 0,
+	target: 1,
+	power: 0,
+	parameter1: 0,
+	parameter2: 0,
+	timingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED,
+	resistance: 1,
+	duration: 0,
+	probabilityRangeMin: 0,
+	probabilityRangeMax: 100,
+	resource: "",
+	diceThrown: 0,
+	diceSides: 0,
+	savingThrowType: 0,
+	savingThrowBonus: 0,
+	isVariable: 0,
+	isSaveForHalfDamage: 0,
+	...o,
+});
+
+const makeActor = ({ hp = 10, hpMax = 10 } = {}) => {
+	const a = { hp, hpMax };
+	a.stats = new StatTable();
+	a.stats.setBase(STAT.APR, 2); // doubled APR 2 = 1 swing/round
+	return a;
+};
+
+test("op 1 APR modifier folds into the doubled encoding and raises swings", () => {
+	const a = makeActor();
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 1, parameter1: 1 })],
+		resref: "ITEM",
+		slot: 0,
+		game: game(),
+	});
+	refreshActorEffects(a, game());
+	// +1 APR → doubled +2 → base 2 + 2 = 4 (2 swings/round)
+	assert.equal(a.stats.getStat(STAT.APR), 4);
+});
+
+test("op 17 CurrentHPModifier heals additively and clamps to max", () => {
+	const a = makeActor({ hp: 3, hpMax: 10 });
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 17, parameter1: 5, timingMode: FX_DURATION.INSTANT_PERMANENT })],
+		resref: "POTN",
+		slot: 0,
+		game: game(),
+	});
+	assert.equal(a.hp, 8);
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 17, parameter1: 50, timingMode: FX_DURATION.INSTANT_PERMANENT })],
+		resref: "POTN",
+		slot: 0,
+		game: game(),
+	});
+	assert.equal(a.hp, 10, "heal clamps to max");
+});
+
+test("op 17 percent heals relative to max HP; harm lowers HP", () => {
+	const a = makeActor({ hp: 2, hpMax: 20 });
+	applyEquipEffects({
+		owner: a,
+		effects: [
+			eq({ opcode: 17, parameter1: 50, parameter2: 2, timingMode: FX_DURATION.INSTANT_PERMANENT }),
+		],
+		resref: "SPL",
+		slot: 0,
+		game: game(),
+	});
+	assert.equal(a.hp, 10, "50% of max 20");
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 17, parameter1: -4, timingMode: FX_DURATION.INSTANT_PERMANENT })],
+		resref: "SPL",
+		slot: 0,
+		game: game(),
+	});
+	assert.equal(a.hp, 6, "harm subtracts");
+});
+
+test("op 193 InvisibleDetection sets see-invisible so invisibility is pierced", () => {
+	const a = makeActor();
+	assert.equal(a.stats.getStat(STAT.SEEINVISIBLE), 0);
+	applyEquipEffects({
+		owner: a,
+		effects: [eq({ opcode: 193, parameter2: 1 })],
+		resref: "ITEM",
+		slot: 0,
+		game: game(),
+	});
+	refreshActorEffects(a, game());
+	assert.equal(a.stats.getStat(STAT.SEEINVISIBLE), 1);
+});

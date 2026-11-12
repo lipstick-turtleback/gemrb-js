@@ -242,10 +242,11 @@ export const RPD_MODE = Object.freeze({
 });
 
 /** Haste #16 / Slow #40 (IESDP opcodes/bg2tob.txt; the `//0x10`/`//0x28`
- * declaration comments on FXOpcodes.cpp:63/87 are hex). GemRB aliases op 17
- * "State:Haste2" to the haste handler (FXOpcodes.cpp:725–726). */
+ * declaration comments on FXOpcodes.cpp:63/87 are hex). "State:Haste2" is
+ * 0x13d = 317 in bg2/effects.ids:321 (NOT 17 — 0x11 is CurrentHPModifier,
+ * effects.ids:19); it aliases the haste handler (FXOpcodes.cpp:726). */
 export const OPCODE_HASTE = 16;
-export const OPCODE_HASTE2 = 17;
+export const OPCODE_HASTE2 = 317;
 export const OPCODE_SLOW = 40;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
@@ -1167,7 +1168,49 @@ function fxPauseTarget(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** AttacksPerRoundModifier, op 1 (FXOpcodes.cpp:1039–1060). Non-percent mods
+ * clamp to ±10 then fold into the doubled APR encoding (>10 → −11). */
+function fxAprModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	let tmp = fx.parameter1 | 0;
+	if (fx.parameter2 !== MOD_TYPE.PERCENT) {
+		tmp = Math.max(-10, Math.min(10, tmp)) << 1;
+		if (tmp > 10) tmp -= 11;
+		else if (tmp < -10) tmp += 11;
+	}
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT)
+		stats.newBase(STAT.APR, tmp, MOD_TYPE.ADDITIVE);
+	else stats.newStat(STAT.APR, tmp, MOD_TYPE.ADDITIVE);
+	return FX_RESULT.PERMANENT;
+}
+
+/** CurrentHPModifier, op 17 (FXOpcodes.cpp:1609–1640): instant heal/harm.
+ * Additive/absolute/percent-of-max write current HP; never stored. */
+function fxCurrentHp(fx, _caster, target) {
+	if (!target || target.hp === undefined) return FX_RESULT.NOT_APPLIED;
+	const max = target.hpMax ?? target.hp;
+	const type = fx.parameter2 & 0xffff;
+	let hp = target.hp;
+	if (type === MOD_TYPE.PERCENT) hp = Math.trunc((max * fx.parameter1) / 100);
+	else if (type === MOD_TYPE.ABSOLUTE) hp = fx.parameter1;
+	else hp = target.hp + fx.parameter1; // additive (and lay-on-hands default)
+	target.hp = Math.max(0, Math.min(max, hp));
+	return FX_RESULT.NOT_APPLIED; // :1639 "never stay permanent"
+}
+
+/** InvisibleDetection, op 193 (FXOpcodes.cpp:5718–5723): STAT_SET see-invisible. */
+function fxSeeInvisible(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.newStat(STAT.SEEINVISIBLE, fx.parameter2, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.PERMANENT;
+}
+
 const OPCODE_HANDLERS = {
+	1: fxAprModifier,
+	17: fxCurrentHp,
+	193: fxSeeInvisible,
 	141: fxVisualSpellHit,
 	165: fxPauseTarget,
 	174: fxPlaySound,
