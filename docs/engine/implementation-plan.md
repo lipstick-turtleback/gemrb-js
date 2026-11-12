@@ -8,6 +8,9 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 143 binds the OpenState trigger (door/container state checks).
+[BCS spec](./specs/bcs-interpreter.md).
+
 Round 142 adds a rest cheat (heal + revive party) for scenario testing.
 [UI overhaul](../web/ui-overhaul.md).
 

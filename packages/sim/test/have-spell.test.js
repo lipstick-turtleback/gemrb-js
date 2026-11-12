@@ -37,3 +37,18 @@ test("HaveSpell resolves an object operand and reads memorized spells", () => {
 	assert.equal(run(other, 2112, empty), 1); // SPWI112 memorized
 	assert.equal(run(other, 3938, empty), 0);
 });
+
+test("OpenState compares door open / container lock state to int0", () => {
+	const open = (object, int0) =>
+		registry.triggersByName.get("openstate")({ trigger: { object, int0 }, owner: mage, world });
+	const doorOpen = { type: 4, isDoorOpen: () => true };
+	const doorClosed = { type: 4, isDoorOpen: () => false };
+	const contLocked = { type: 5, isLocked: () => true };
+	const contOpen = { type: 5, isLocked: () => false };
+	assert.equal(open(doorOpen, 1), 1);
+	assert.equal(open(doorOpen, 0), 0);
+	assert.equal(open(doorClosed, 0), 1);
+	assert.equal(open(contLocked, 1), 1);
+	assert.equal(open(contOpen, 0), 1);
+	assert.equal(open(mage, 1), 0); // not a door/container
+});

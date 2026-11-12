@@ -4100,3 +4100,10 @@ Dev Cheats gains "rest": clears IF_REALLYDIED, restores hp to hpMax and stops
 movement for every party member — a one-click recovery for scenario testing
 (the inverse of combat.js die()). e2e kills the PC, rests, asserts revived at
 full HP.
+
+## 2026-11-12 — round 143: bind OpenState trigger
+
+OpenState(O:OBJECT*,I:STATE*) ported verbatim (Triggers.cpp): door open-state /
+container lock-state double-negation compared to int0; non-door/container
+targets read 0. Unit tests cover open/closed doors and locked/unlocked
+containers. Closes another audit-listed BCS gap.

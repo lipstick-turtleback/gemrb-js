@@ -166,6 +166,15 @@ export function registerCoreTriggers(registry) {
 		);
 		return known || memo ? 1 : 0;
 	});
+	// Triggers.cpp OpenState(O:OBJECT*,I:STATE*): door open-state / container
+	// lock-state compared against int0 (verbatim double-negation).
+	registerTrigger(registry, "OpenState", ({ trigger, owner, world }) => {
+		const tar = resolveTarget({ trigger, owner, world });
+		if (!tar) return 0;
+		if (tar.type === TYPE.DOOR) return !tar.isDoorOpen() === !trigger.int0 ? 1 : 0;
+		if (tar.type === TYPE.CONTAINER) return !tar.isLocked() === !trigger.int0 ? 1 : 0;
+		return 0;
+	});
 	// Triggers.cpp OnCreation(): true only the very first time this
 	// trigger instance evaluates for this scriptable (TRG_ONCE). Compiled
 	// scripts are shared between actors, so the once-flags live per owner.
