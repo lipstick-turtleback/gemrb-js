@@ -1301,6 +1301,27 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 	});
 
+	// Spell depletion + rest recharge: casting spends a memorized copy; rest restores it.
+	test("casting spends a memorized spell and rest re-memorizes it", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.pc), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => {
+			const { pc } = window.__grbSim;
+			pc.cre = pc.cre ?? {};
+			pc.cre.knownSpells = [{ resRef: "SPIN938", level: 0 }];
+			pc.cre.memorizedSpells = [{ resRef: "SPIN938", flags: 1 }];
+			window.__grbMap.refreshSpells();
+		});
+		await page.keyboard.press("b");
+		await page.locator("#spellbook .grb-sp-row").first().click();
+		await page.locator("#spellbook .grb-sp-cast button", { hasText: "self" }).click();
+		await expect(page.locator("#spellbook .grb-sp-spent").first()).toBeVisible({ timeout: 5_000 });
+		await page.locator("#cheat-rest").click();
+		await expect(page.locator("#spellbook .grb-sp-spent")).toHaveCount(0, { timeout: 5_000 });
+	});
+
 	// Preact overlay layer (AGENTS.md pixels-vs-DOM law): the message window
 	// renders the onDisplayString seam (DS_CONSOLE), windows drag by their
 	// title bar and resize by edge handles, and engine state (Scriptable.

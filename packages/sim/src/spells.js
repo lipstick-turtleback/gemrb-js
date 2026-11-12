@@ -1700,7 +1700,21 @@ export async function castSpellNow(game, caster, resRef, target) {
 	applySpellEffects(caster, spell, headerIndex, level, target ?? caster, game);
 	// Same host seam as script casts so burst / audio / overhead cues fire.
 	game?.onCastSpell?.({ caster, resRef, target: target ?? caster });
+	depleteMemorizedSpell(caster, resRef);
 	return { ok: true, name: spell.name ?? resRef };
+}
+
+/** Spellbook.cpp:950 DepleteSpell: casting spends one usable memorized copy
+ * (CREMemorizedSpell.Flags bit0). Innates/known-only spells have no memorized
+ * copy and so never deplete. Rest recharges via restParty. */
+export function depleteMemorizedSpell(caster, resRef) {
+	const list = caster?.cre?.memorizedSpells ?? caster?.memorizedSpells;
+	if (!list) return false;
+	const key = resRef.toUpperCase();
+	const copy = list.find((m) => (m.resRef ?? m).toUpperCase() === key && (m.flags ?? 1) & 1);
+	if (!copy) return false;
+	copy.flags = (copy.flags ?? 1) & ~1;
+	return true;
 }
 
 export function applySpellEffects(caster, spell, headerIndex, level, target, world, opts = {}) {

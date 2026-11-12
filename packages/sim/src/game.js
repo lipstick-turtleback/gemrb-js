@@ -252,6 +252,18 @@ export class Game extends Scriptable {
 		this.reputation = Math.max(min, Math.min(200, r));
 	}
 
+	/** Rest (Game.cpp Rest / GUICommon RestParty): heal + revive the party and
+	 * recharge every memorized spell copy (Spellbook.cpp:931 ChargeSpell). */
+	restParty() {
+		for (const actor of this.party) {
+			actor.hp = actor.hpMax ?? actor.hp;
+			actor.internalFlags = (actor.internalFlags ?? 0) & ~IF_REALLYDIED;
+			const list = actor.cre?.memorizedSpells ?? actor.memorizedSpells;
+			for (const m of list ?? []) m.flags = (m.flags ?? 0) | 1;
+		}
+		this.onRest?.();
+	}
+
 	/** Per-actor XP grant: wisdom bonus (Interface.cpp:4032–4039) + CLASTEXT cap. */
 	grantXP(actor, individual, { classes, caps, wisdom } = {}) {
 		const firstScore = Number(wisdom?.rowNames[0]) || 0; // Interface.cpp:140–164

@@ -315,6 +315,7 @@ export {
 	createSpellLoader,
 	DAMAGE_TYPE_POISON,
 	damageActor,
+	depleteMemorizedSpell,
 	ensureFxqueue,
 	FX_DURATION,
 	FX_RESISTANCE,

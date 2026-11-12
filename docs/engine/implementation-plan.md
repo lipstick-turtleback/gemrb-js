@@ -15,6 +15,9 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 189 adds spell depletion + rest recharge (spellbook spent markers).
+[Gap review](./gameplay-gap-review.md).
+
 Round 188 adds ranged ammunition consumption + out-of-ammo melee fallback.
 [Gap review](./gameplay-gap-review.md).
 

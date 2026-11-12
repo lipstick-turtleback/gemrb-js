@@ -836,6 +836,7 @@ bindSpellHandlers({
 					"combat",
 					`${sim.pc.name || "You"} cast ${r.name} on ${target.name || target.scriptName || "self"}.`,
 				);
+				void pushSpells(); // reflect the spent memorized copy
 			} else {
 				gameLog("status", `Cannot cast: ${r.reason}.`);
 			}
@@ -940,12 +941,10 @@ el("cheat-potion")?.addEventListener("click", () => {
 });
 el("cheat-rest")?.addEventListener("click", () => {
 	if (!sim?.game) return;
-	for (const a of sim.game.party) {
-		a.internalFlags = (a.internalFlags ?? 0) & ~IF_REALLYDIED;
-		a.hp = a.hpMax;
-		a.movable?.stop?.();
-	}
-	gameLog("status", "The party rests: healed and revived.");
+	for (const a of sim.game.party) a.movable?.stop?.();
+	sim.game.restParty(); // heal + revive + recharge memorized spells
+	gameLog("status", "The party rests: healed, revived, spells re-memorized.");
+	void pushSpells();
 	pushParty();
 	pushChar();
 	draw();
@@ -4194,10 +4193,23 @@ async function pushSpells() {
 		known.push({ resRef: sp.resRef, level: sp.level, name, url });
 	}
 	known.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-	const memorized = (cre?.memorizedSpells ?? []).map((m) => m.resRef ?? m);
+	const memoList = cre?.memorizedSpells ?? [];
+	const memorized = memoList.map((m) => m.resRef ?? m);
+	// a resRef is "spent" when every memorized copy has been cast (flags bit0=0)
+	const spent = [
+		...new Set(
+			memorized.filter((r) => !memoList.some((m) => (m.resRef ?? m) === r && (m.flags ?? 1) & 1)),
+		),
+	];
 	// castSpellNow delivers the SPL payload through the world spellLoader;
 	// available once an area (and thus the loader) is booted.
-	spells.set({ ...spells.get(), known, memorized, castable: Boolean(sim?.game?.spellLoader) });
+	spells.set({
+		...spells.get(),
+		known,
+		memorized,
+		spent,
+		castable: Boolean(sim?.game?.spellLoader),
+	});
 }
 function toggleSpellbook(open = !spells.get().open) {
 	autoPauseOnOpen(open);

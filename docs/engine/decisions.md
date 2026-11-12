@@ -4515,3 +4515,13 @@ ammo and falls back to a melee swing when out (Inventory.cpp ammo law). Deviatio
 picks the first ammo stack in the pack rather than a selected-quiver slot. Unit
 ammo.test.js (decrement/remove/out-of-ammo/non-ammo) + the ranged-projectile test
 now equips arrows. Bows expend ammunition and go melee when dry.
+
+## 2026-11-12 — round 189: spell depletion + rest recharge (MAG-01/REST-01)
+
+castSpellNow now spends one usable memorized copy (depleteMemorizedSpell,
+Spellbook.cpp:950, CREMemorizedSpell.Flags bit0); innates/known-only never
+deplete. Game.restParty heals + revives the party and recharges every memorized
+copy (ChargeSpell :931), firing onRest. The spellbook shows spent copies (○, dim)
+vs memorized (●) and refreshes after cast; the rest cheat re-memorizes. Unit
+spell-rest.test.js + e2e (cast spends, rest restores). Fixed two stray
+refreshSpells() calls → pushSpells().

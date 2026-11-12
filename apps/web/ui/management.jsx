@@ -30,6 +30,7 @@ export function SpellbookWindow() {
 	const levels = [...new Set(st.known.map((s) => s.level))].sort((a, b) => a - b);
 	const list = level === 0 ? st.known : st.known.filter((s) => s.level === level);
 	const memorized = new Set(st.memorized);
+	const spent = new Set(st.spent ?? []);
 	return (
 		<WindowPanel
 			id="spellbook"
@@ -66,8 +67,11 @@ export function SpellbookWindow() {
 						<span class="grb-sp-name">{s.name}</span>
 						<span class="grb-sp-lvl">L{s.level}</span>
 						{memorized.has(s.resRef) ? (
-							<span class="grb-sp-mem" title="memorized">
-								●
+							<span
+								class={`grb-sp-mem${spent.has(s.resRef) ? " grb-sp-spent" : ""}`}
+								title={spent.has(s.resRef) ? "spent (rest to re-memorize)" : "memorized"}
+							>
+								{spent.has(s.resRef) ? "○" : "●"}
 							</span>
 						) : null}
 					</button>
