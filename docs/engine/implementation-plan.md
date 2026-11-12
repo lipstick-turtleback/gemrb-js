@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 155 refreshes the help overlay to the current control schema + cheats
+and makes it available before a game loads.
+[UI overhaul](../web/ui-overhaul.md).
+
 Round 154 applies the reputation price modifier (repmodst) to store buy
 prices, completing the reputation loop.
 [UI overhaul](../web/ui-overhaul.md).

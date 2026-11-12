@@ -116,3 +116,13 @@ body[data-density="comfortable"] .grb-party-slot {
 		max-width: 260px;
 	}
 }
+
+.grb-help-note {
+	color: var(--dim);
+	font-size: 12px;
+	line-height: 1.5;
+	max-width: 560px;
+}
+.grb-help-card h3 {
+	margin: 10px 0 4px;
+}

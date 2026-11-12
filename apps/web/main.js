@@ -4414,6 +4414,12 @@ window.addEventListener("keydown", (e) => {
 		itemDetail.set({ ...itemDetail.get(), open: false });
 		return;
 	}
+	// Help is available even before a game loads.
+	if (e.key === "?") {
+		e.preventDefault();
+		help.set({ open: true });
+		return;
+	}
 	if (!sim) return;
 	if (!e.repeat) {
 		mainLogger.debug(

@@ -127,28 +127,40 @@ export function HelpOverlay() {
 					</div>
 					<div>
 						<p>
-							<kbd>left click</kbd> move
+							<kbd>left click</kbd> select party / inspect object
 						</p>
 						<p>
-							<kbd>left drag</kbd> select party box
+							<kbd>left drag</kbd> pan camera
 						</p>
 						<p>
-							<kbd>right click</kbd> actions menu
+							<kbd>right click</kbd> move on ground / actions on target
 						</p>
 						<p>
 							<kbd>right drag</kbd> pan camera
 						</p>
 						<p>
+							<kbd>double click</kbd> center camera
+						</p>
+						<p>
 							<kbd>wheel</kbd> zoom
 						</p>
 						<p>
-							<kbd>right-click item / Shift+F10</kbd> details
+							<kbd>right-click item / Shift+F10</kbd> details + use
 						</p>
 						<p>
 							<kbd>drag item</kbd> transfer to chest / slot
 						</p>
+						<p>
+							<kbd>map click</kbd> move party · <kbd>hover</kbd> info chip
+						</p>
 					</div>
 				</div>
+				<h3>Developer cheats</h3>
+				<p class="grb-help-note">
+					The Developer panel (F9) has scenario cheats: teleport, god mode, heal, rest, unlock
+					doors, +gold, give potion — plus overlays (fog, night tint, follow) and the store /
+					world-map labs. Settings persist across reloads.
+				</p>
 				<button type="button" onClick={() => help.set({ open: false })}>
 					close · Esc
 				</button>

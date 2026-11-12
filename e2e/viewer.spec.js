@@ -1879,6 +1879,19 @@ test.describe("area viewer against the real BG2 demo install", () => {
 			.toBe(true);
 	});
 
+	// Help overlay documents the current mouse schema + developer cheats.
+	test("help overlay documents controls and cheats", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect(page.locator("#empty")).toBeVisible({ timeout: 60_000 });
+		await page.keyboard.press("?");
+		const help = page.locator("#help");
+		await expect(help).toBeVisible();
+		await expect(help).toContainText("pan camera");
+		await expect(help).toContainText("Developer cheats");
+		await page.keyboard.press("Escape");
+		await expect(help).toBeHidden();
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

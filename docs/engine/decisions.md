@@ -4187,3 +4187,11 @@ buyPrice now scales the sell markup by session.repMod (percent), set by the host
 from the repmodst table row 0, column reputation/10-1 (GUISTORE.py:1793–1794);
 100 = no adjustment when the table is absent. Completes the reputation loop
 (stat → actions/triggers → store prices). Unit tests for discount/markup.
+
+## 2026-11-12 — round 155: help overlay refreshed + available before game load
+
+The help overlay's mouse column now documents the current schema (left click
+select/inspect, left/right drag pan, right click move/menu, double-click center,
+map click-to-move, hover info) and adds a Developer-cheats reference. The "?"
+hotkey moved before the !sim guard so help opens on the empty state too. e2e
+asserts the updated content + Esc close.
