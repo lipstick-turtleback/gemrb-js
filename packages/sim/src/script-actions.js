@@ -568,17 +568,20 @@ export function registerCoreActions(registry) {
 			);
 		}
 	}
-	// Dual-wield off-hand swing (Actor.cpp two-weapon fighting): an extra
-	// off-hand attack at a THAC0 penalty. Deviation: flat +8 off-hand (no
-	// proficiency reduction / main-hand penalty modeled); a shield projects no
-	// off-hand weapon so this is a no-op for sword-and-board.
+	// Dual-wield off-hand swing (Actor.cpp:6940–6948 two-weapon fighting): an
+	// extra off-hand attack at a THAC0 penalty reduced by Two-Weapon style
+	// stars (IE_PROFICIENCY2WEAPON). Deviation: penalty = max(2, 8 − 2·stars)
+	// stands in for the dwmods/style-bonus tables; main-hand penalty unmodeled;
+	// a shield projects no off-hand weapon (no-op for sword-and-board).
 	function offhandSwing(owner, target, world) {
 		const off = owner.offhandWeapon;
 		if (!off || target.dead) return;
+		const stars = owner.stats?.getStat(STAT.PROFICIENCY2WEAPON) ?? 0;
+		const penalty = Math.max(2, 8 - 2 * stars);
 		const mainWeapon = owner.weapon;
 		const mainThac0 = owner.thac0;
 		owner.weapon = off;
-		owner.thac0 = (mainThac0 ?? 20) + 8;
+		owner.thac0 = (mainThac0 ?? 20) + penalty;
 		attackPass({ game: world, attacker: owner, target });
 		owner.weapon = mainWeapon;
 		owner.thac0 = mainThac0;

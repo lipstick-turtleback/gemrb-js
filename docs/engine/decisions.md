@@ -4585,3 +4585,11 @@ from upstream's BNC_LEVEL flag). applySpellEffects reflects a bounced-level spel
 back at the caster (onSpellBounced seam), with a bounced flag to stop reflect
 loops between two turning-protected actors. Bounce takes priority over globe
 absorption. Unit spell-protection.test.js (reflect onto caster, target untouched).
+
+## 2026-11-12 — round 197: two-weapon proficiency reduces the off-hand penalty
+
+Added STAT.PROFICIENCY2WEAPON (114, IE_PROFICIENCY2WEAPON). offhandSwing now
+scales the off-hand THAC0 penalty by Two-Weapon style stars: max(2, 8 − 2·stars)
+(Actor.cpp:6940–6948 style bonus; documented stand-in for the dwmods/style
+tables). 0 stars keeps the prior +8; 3 stars drops it to +2. Unit dual-wield
+test: proficiency lands the off-hand swing that otherwise misses.

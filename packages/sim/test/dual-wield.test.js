@@ -12,6 +12,7 @@ import {
 	Game,
 	makeInventory,
 	Scriptable,
+	STAT,
 	StatTable,
 } from "../src/index.js";
 
@@ -65,6 +66,46 @@ const attack = (owner, target, world) =>
 		owner,
 		world,
 	});
+
+test("two-weapon proficiency stars reduce the off-hand THAC0 penalty", () => {
+	// d20 = 5 (rng 0.2): main hand (thac0 1) hits; off-hand misses at +8 (thac0 9)
+	// but hits at +2 with 3 stars (thac0 3). Foe defense 0.
+	const build = (stars) => {
+		const game = new Game({ scriptRegistry: registry, rng: () => 0.2 });
+		const mk = (name, x) => {
+			const a = new Scriptable({ type: 0, scriptName: name });
+			a.stats = new StatTable();
+			a.inv = makeInventory({ gold: 0 });
+			a.pos = { x, y: 0 };
+			a.hp = a.hpMax = 100;
+			a.thac0 = 1;
+			return a;
+		};
+		const pc = mk("PC", 0);
+		pc.isPC = true;
+		pc.weapon = { diceThrown: 1, diceSides: 8, damageBonus: 0, damageType: 3, range: 1 };
+		pc.offhandWeapon = { diceThrown: 1, diceSides: 8, damageBonus: 0, damageType: 3, range: 1 };
+		pc.stats.seedBase(STAT.PROFICIENCY2WEAPON, stars);
+		const foe = mk("FOE", 1);
+		game.party.push(pc);
+		const map = {
+			actors: [pc, foe],
+			projectiles: [],
+			addProjectile() {},
+			isVisibleLOS: () => true,
+		};
+		pc.map = map;
+		foe.map = map;
+		game.maps = [map];
+		const world = Object.create(game);
+		world.resolveObject = (ref) => ref ?? null;
+		attack(pc, foe, world);
+		return 100 - foe.hp;
+	};
+	const noProf = build(0);
+	const withProf = build(3);
+	assert.ok(withProf > noProf, `proficiency lands the off-hand (${withProf} > ${noProf})`);
+});
 
 test("an off-hand weapon adds a second swing (more damage than main-only)", () => {
 	const single = setup(false);
