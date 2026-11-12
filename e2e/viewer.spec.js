@@ -1189,6 +1189,22 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		await expect(page.locator("#messages")).toContainText(/cast /i, { timeout: 10_000 });
 	});
 
+	// Screen darkening: a global DarkenRGB tint persists; a brief flash decays.
+	test("screen color fade darkens and brief flash decays", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => window.__grbMap.screenColor({ mode: "tint", color: 0, speed: -1 }));
+		expect(await page.evaluate(() => window.__grbMap.screenFadeActive())).toBe(true);
+		await page.evaluate(() =>
+			window.__grbMap.screenColor({ mode: "add", color: 0xff0000, speed: 16 }),
+		);
+		await expect
+			.poll(() => page.evaluate(() => window.__grbMap.screenFadeActive()), { timeout: 5_000 })
+			.toBe(false); // brief flash decays away
+	});
+
 	// Preact overlay layer (AGENTS.md pixels-vs-DOM law): the message window
 	// renders the onDisplayString seam (DS_CONSOLE), windows drag by their
 	// title bar and resize by edge handles, and engine state (Scriptable.

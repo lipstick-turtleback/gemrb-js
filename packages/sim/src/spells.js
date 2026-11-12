@@ -1207,9 +1207,27 @@ function fxSeeInvisible(fx, _caster, target) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** Color:BriefRGB op 50 / Color:DarkenRGB op 51 (FXOpcodes.cpp:2490–2512).
+ * location 0xff = global screen tint (Actor.h:871); actor-slot tints are a
+ * sprite-color subsystem deferred here. Brief = additive flash, Darken = tint. */
+function fxBriefRgb(fx, _caster, _target, world) {
+	const speed = (fx.parameter2 >> 16) & 0xff;
+	world.onScreenColor?.({ mode: "add", color: fx.parameter1 >>> 0, speed });
+	return FX_RESULT.NOT_APPLIED;
+}
+function fxDarkenRgb(fx, _caster, _target, world) {
+	const location = fx.parameter2 & 0xff;
+	if (location === 0xff) {
+		world.onScreenColor?.({ mode: "tint", color: fx.parameter1 >>> 0, speed: -1 });
+	}
+	return FX_RESULT.APPLIED;
+}
+
 const OPCODE_HANDLERS = {
 	1: fxAprModifier,
 	17: fxCurrentHp,
+	50: fxBriefRgb,
+	51: fxDarkenRgb,
 	193: fxSeeInvisible,
 	141: fxVisualSpellHit,
 	165: fxPauseTarget,

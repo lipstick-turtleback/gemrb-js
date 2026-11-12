@@ -4446,3 +4446,11 @@ InvisibleDetection (STAT_SET see-invisible, :5718). Fixed a real parity bug:
 OPCODE_HASTE2 was 17, colliding with CurrentHPModifier; bg2/effects.ids:321 maps
 Haste2 to 0x13d=317 (17 is CurrentHPModifier, :19) — corrected, freeing 17 for
 heal. Unit opcode-batch.test.js (4) + stat-mods/effects regression green.
+
+## 2026-11-12 — round 181: screen darkening + brief RGB flash (user-reported gap)
+
+Ported Color:BriefRGB (op 50) / Color:DarkenRGB (op 51), FXOpcodes.cpp:2490–2512.
+Global location 0xff (Actor.h:871) emits an onScreenColor seam; the host renders a
+full-screen fade layer (brief additive flash decays ~800ms; darken = persistent
+tint cleared on area change). Actor-slot sprite tints deferred (documented).
+Unit (opcode-batch) + e2e (tint persists, flash decays).

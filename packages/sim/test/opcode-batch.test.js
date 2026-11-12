@@ -97,6 +97,43 @@ test("op 17 percent heals relative to max HP; harm lowers HP", () => {
 	assert.equal(a.hp, 6, "harm subtracts");
 });
 
+test("op 50/51 global RGB emit a screen-color seam (brief flash / darken tint)", () => {
+	const seen = [];
+	const world = { onScreenColor: (c) => seen.push(c) };
+	const a = makeActor();
+	applyEquipEffects({
+		owner: a,
+		effects: [
+			eq({
+				opcode: 50,
+				parameter1: 0xff0000,
+				parameter2: 0x10 << 16,
+				timingMode: FX_DURATION.INSTANT_PERMANENT,
+			}),
+		],
+		resref: "SPL",
+		slot: 0,
+		game: { ...game(), ...world },
+	});
+	applyEquipEffects({
+		owner: a,
+		effects: [
+			eq({
+				opcode: 51,
+				parameter1: 0x000000,
+				parameter2: 0xff,
+				timingMode: FX_DURATION.INSTANT_PERMANENT,
+			}),
+		],
+		resref: "SPL",
+		slot: 0,
+		game: { ...game(), ...world },
+	});
+	assert.equal(seen.length, 2);
+	assert.equal(seen[0].mode, "add");
+	assert.equal(seen[1].mode, "tint");
+});
+
 test("op 193 InvisibleDetection sets see-invisible so invisibility is pierced", () => {
 	const a = makeActor();
 	assert.equal(a.stats.getStat(STAT.SEEINVISIBLE), 0);

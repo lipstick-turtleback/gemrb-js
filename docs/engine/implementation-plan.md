@@ -15,6 +15,9 @@ covers the remaining engine and HUD audit.
 
 The [BG2 gameplay mechanics reference](mechanics/index.md) maps the current port to the upstream rules in gameplay order. Its [coverage notes](mechanics/coverage.md) record gaps that still affect campaign play.
 
+Round 181 adds screen darkening + brief RGB flash (op 50/51 global tint).
+[Gap review](./gameplay-gap-review.md).
+
 Round 180 adds opcode batch A (op 1 APR, op 17 heal/harm, op 193 see-invisible)
 and fixes the Haste2 opcode parity bug (317, not 17).
 [Gap review](./gameplay-gap-review.md).

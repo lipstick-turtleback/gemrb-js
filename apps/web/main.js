@@ -1206,6 +1206,7 @@ async function prepareAreaView(scheduler, name) {
 }
 
 function displayArea(name, { area, image, doors = new Map() }, campaignStart = null) {
+	screenFade = null; // a new area clears any lingering screen tint
 	el("empty").hidden = true;
 	el("ui").hidden = false;
 	el("hint").hidden = false;
@@ -1391,6 +1392,7 @@ function draw() {
 		layer("traps", () => drawTraps(ctx));
 		layer("ambient", () => drawAmbient(ctx));
 		layer("tint", () => drawTint(ctx));
+		layer("screenfade", () => drawScreenFade(ctx));
 		layer("vignette", () => drawVignette(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
@@ -2116,6 +2118,7 @@ async function startSim(resume = null) {
 		// Overhead cue tied to the visible cast burst (world text is DOM).
 		if (caster) caster.overHead = { text: `casts ${label}`, since: sim.game.gameTime };
 	};
+	g.onScreenColor = (c) => setScreenColor(c);
 	g.onPartyJoin = (actor) => {
 		gameLog("world", `${actorNames.get(actor) ?? actor.scriptName} joined the party.`);
 	};
@@ -2184,6 +2187,11 @@ async function startSim(resume = null) {
 		},
 		worldMapBitmap: () => wmBitmap,
 		castCount: () => castCount,
+		screenColor: (c) => {
+			setScreenColor(c);
+			draw();
+		},
+		screenFadeActive: () => screenFade !== null,
 		isDay: () => (sim ? isDay(sim.game) : true),
 		walkTo: (wx, wy) => orderWalk(wx * camera.scale + camera.tx, wy * camera.scale + camera.ty),
 		setHour: (h) => {
@@ -3265,6 +3273,41 @@ function shakeOffset() {
 	if (dt > 300 || shakeMag <= 0) return { x: 0, y: 0 };
 	const m = shakeMag * (1 - dt / 300);
 	return { x: (Math.random() * 2 - 1) * m, y: (Math.random() * 2 - 1) * m };
+}
+// Screen color fade (GemRB Color:BriefRGB/DarkenRGB, FXOpcodes.cpp:2490–2512,
+// global location 0xff): a brief additive flash or a persistent darkening tint.
+let screenFade = null;
+function setScreenColor({ mode, color, speed }) {
+	screenFade = {
+		mode,
+		r: (color >> 16) & 0xff,
+		g: (color >> 8) & 0xff,
+		b: color & 0xff,
+		t0: performance.now(),
+		speed,
+	};
+}
+function drawScreenFade(ctx) {
+	if (!screenFade) return;
+	const dt = performance.now() - screenFade.t0;
+	let alpha;
+	if (screenFade.mode === "add") {
+		const life = 800;
+		if (dt > life) {
+			screenFade = null;
+			return;
+		}
+		alpha = 0.35 * (1 - dt / life);
+	} else {
+		alpha = 0.4; // persistent darken until cleared
+	}
+	const dpr = window.devicePixelRatio || 1;
+	const rect = view.getBoundingClientRect();
+	ctx.save();
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	ctx.fillStyle = `rgba(${screenFade.r},${screenFade.g},${screenFade.b},${alpha})`;
+	ctx.fillRect(0, 0, rect.width, rect.height);
+	ctx.restore();
 }
 function pumpCastFx() {
 	if (!castFx.length) {
