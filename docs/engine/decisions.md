@@ -4852,3 +4852,13 @@ whose SecondaryType matches a live op-205 record (not self-cast; no pierce
 exception, unlike school immunity). Unit test (block by sectype / other applies).
 The non-decrementing immunity family is now complete: opcode 101, school 204,
 secondary 205, source 206, spell-level/globe 102, MR, saves.
+
+## 2026-11-12 — round 224: host platform-services assembly + first seam wiring
+
+apps/web/platform.js createPlatformServices({canvas, filesystem, keyTarget}) bundles
+the @grb/platform-web adapters into one PlatformServices object (the browser
+compatibility layer). main.js builds it at boot (window.__grbPlatform; filesystem
+attached when a game is picked) and the hover cursor now goes through
+platform.input.setCursor instead of view.style.cursor — the first concrete seam
+wiring. e2e 90/90 confirms no regression. The remaining direct canvas/audio/clock
+calls move onto the seams incrementally.

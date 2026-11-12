@@ -135,6 +135,7 @@ import {
 import { readSaveSlot, saveInstallKey, writeSaveSlot } from "./autosaves.js";
 import { creatureIdentity, creatureSnapshot, loadIdsTables } from "./creature-info.js";
 import { createIconService } from "./icons.js";
+import { createPlatformServices } from "./platform.js";
 import { createPortraitService } from "./portraits.js";
 import { exportSaveFile, importSaveFile } from "./save-file.js";
 import { createGameAudio, unlockGameAudio } from "./sound.js";
@@ -195,6 +196,13 @@ const el = (id) => document.getElementById(id);
 const areasEl = el("areas");
 const view = el("view");
 const ctx = view.getContext("2d", { alpha: false });
+
+// Strict platform-interface services (docs/engine/platform-interface.md): the
+// browser compatibility layer the engine talks to. The filesystem is attached
+// when a game is picked; video/audio/input/time are ready now. main.js is being
+// moved onto these seams incrementally (host wiring migration).
+const platform = createPlatformServices({ canvas: view, filesystem: null });
+window.__grbPlatform = platform;
 
 /** @type {any} */
 let game = null; // { scheduler, areas: string[] }
@@ -3205,10 +3213,11 @@ view.addEventListener("mousemove", (e) => {
 	// GemRB cursor law (GameControl.cpp:1385–1462): the pointer shape reflects
 	// the hovered target — attack / talk / door / container / travel / inspect.
 	// While a spell is pending, the cursor is the casting/attack shape.
-	view.style.cursor =
+	platform.input.setCursor(
 		teleportMode || spells.get().pending
 			? CURSOR.travel
-			: cursorFor(pickTarget(e.offsetX, e.offsetY));
+			: cursorFor(pickTarget(e.offsetX, e.offsetY)),
+	);
 });
 
 // ── Hover cursors (GemRB IE_CURSOR_* as palette SVG cursors) ─────────────────

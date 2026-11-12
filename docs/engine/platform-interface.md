@@ -127,6 +127,11 @@ can supply a no-op or native implementation. The sim never requires it.
 - audio: 🟡 `platform-web/audio.js` `createAudioService(deps?)` (Web Audio:
   decodeAudioData + BufferSource + master gain, mute/volume, music loop) + unit
   test with a fake AudioContext. All five service contracts now have browser
-  implementations; wiring them into the host is the next migration step.
+  implementations.
+- **Host wiring (in progress):** `apps/web/platform.js` `createPlatformServices`
+  assembles the full PlatformServices object; main.js builds it at boot
+  (`window.__grbPlatform`) and the hover cursor now goes through
+  `platform.input.setCursor`. The remaining direct canvas/audio/clock calls in
+  main.js are being moved onto the seams incrementally.
 - The sim already runs headlessly (tests drive `advanceTicks`), proving the logic
   is platform-free; the remaining work is routing the host's I/O through services.
