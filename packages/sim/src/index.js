@@ -186,6 +186,7 @@ export {
 	prepareDuration,
 	triggeredEffect,
 } from "./effects.js";
+export { spawnAmbush } from "./encounters.js";
 export {
 	ADIRF,
 	ORIENT,

@@ -4559,3 +4559,12 @@ distinct from the main hand; syncEquippedWeapon projects owner.offhandWeapon
 offhandSwing: an extra off-hand attack at +8 THAC0, restoring the main weapon /
 THAC0 after. Deviation: flat off-hand penalty (no proficiency reduction /
 main-hand penalty). Unit dual-wield.test.js (selector + extra swing + restore).
+
+## 2026-11-12 — round 194: random travel encounters / ambush (TRAVEL-02)
+
+New sim/encounters.js: spawnAmbush creates a small hostile group near the party
+leader; monsterAiTick (hooked into Map.updateScripts) gives spawned creatures a
+lightweight acquire-and-attack AI against the nearest party member. travelTo now
+rolls an encounter chance (default 0.3) after the area loads and ambushes the
+party. Synthetic-proven (the demo ships no encounter areas); a __grbMap.ambush
+hook drives the e2e. Unit encounters.test.js + e2e (spawn count/hostility/log).

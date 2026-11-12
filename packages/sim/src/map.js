@@ -11,6 +11,7 @@ import { applyHasteApr, refreshDexterityAc } from "./combat.js";
 import { STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
+import { monsterAiTick } from "./encounters.js";
 import { info } from "./log.js";
 import { doStepForActor, Movable } from "./movable.js";
 import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
@@ -422,6 +423,7 @@ export class AreaMap {
 		for (const a of run) {
 			a.fxqueue?.cleanup(); // expire effects first (Map.cpp:424)
 			if (((a.state ?? 0) & STATE_HELPLESS) !== 0) continue; // frozen/stoned/pacified: no scripts, no movement
+			monsterAiTick(a, game); // spawned ambush creatures acquire + attack
 			a.update(ctx); // → TickScripting → script slots
 			a.updateActorState?.(game);
 			doStepForActor(a, game.gameTime); // DoStepForActor (Map.cpp:678)

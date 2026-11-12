@@ -1351,6 +1351,24 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(false);
 	});
 
+	// Travel encounter: an ambush spawns hostile creatures that engage the party.
+	test("ambush spawns hostile creatures", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.map), { timeout: 60_000 })
+			.toBe(true);
+		const before = await page.evaluate(() => window.__grbSim.map.actors.length);
+		const spawned = await page.evaluate(() => window.__grbMap.ambush(2));
+		expect(spawned).toBe(2);
+		await expect(page.locator("#messages")).toContainText(/Ambushed/i);
+		const after = await page.evaluate(() => window.__grbSim.map.actors.length);
+		expect(after).toBe(before + 2);
+		const hostile = await page.evaluate(
+			() => window.__grbSim.map.actors.filter((a) => (a.allegiance ?? 0) >= 200).length,
+		);
+		expect(hostile).toBeGreaterThanOrEqual(2);
+	});
+
 	// Preact overlay layer (AGENTS.md pixels-vs-DOM law): the message window
 	// renders the onDisplayString seam (DS_CONSOLE), windows drag by their
 	// title bar and resize by edge handles, and engine state (Scriptable.

@@ -120,6 +120,7 @@ import {
 	sellPrice,
 	sellToStore,
 	snapToWalkable,
+	spawnAmbush,
 	stackCount,
 	TRAVEL_PARTY,
 	TRIGGER_CLICKED,
@@ -894,7 +895,7 @@ async function openWorldMap() {
 		}
 	}
 }
-function travelTo(areaResRef) {
+async function travelTo(areaResRef, { encounterChance = 0.3 } = {}) {
 	worldmap.set({ ...worldmap.get(), open: false });
 	if (!areaResRef) return;
 	// Overland travel advances the world clock (TRAVEL-02): WMP node
@@ -915,10 +916,19 @@ function travelTo(areaResRef) {
 		sim.game.gameTime += hours * t.hourSec * t.ticksPerSec;
 		gameLog("world", `Travelled ${hours} hours to ${areaResRef}.`);
 	}
-	void loadArea(areaResRef);
+	await loadArea(areaResRef);
+	// Random travel encounter (TRAVEL-02): a chance the journey is ambushed.
+	if (sim?.game && sim.map && (sim.game.rng?.() ?? Math.random()) < encounterChance) {
+		const foes = spawnAmbush(sim.game, sim.map, 2);
+		if (foes.length) {
+			gameLog("world", "Ambushed! Hostile creatures attack the party.");
+			pushParty();
+			draw();
+		}
+	}
 }
 bindWorldMapHandlers({
-	travel: travelTo,
+	travel: (r) => void travelTo(r),
 	close: () => worldmap.set({ ...worldmap.get(), open: false }),
 });
 el("open-worldmap")?.addEventListener("click", () => void openWorldMap());
@@ -2233,7 +2243,15 @@ async function startSim(resume = null) {
 			worldmap.set({ ...worldmap.get(), map, open: true, selected: null });
 			void ensureWorldMapBitmap(map);
 		},
-		travel: (r) => travelTo(r),
+		travel: (r, opts) => travelTo(r, opts),
+		ambush: (n = 2) => {
+			if (!sim?.game || !sim.map) return 0;
+			const foes = spawnAmbush(sim.game, sim.map, n);
+			if (foes.length) gameLog("world", "Ambushed! Hostile creatures attack the party.");
+			pushParty();
+			draw();
+			return foes.length;
+		},
 		worldMapBitmap: () => wmBitmap,
 		castCount: () => castCount,
 		screenColor: (c) => {
