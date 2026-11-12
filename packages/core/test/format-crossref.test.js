@@ -10,7 +10,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseItm, readEffectV1 } from "@grb/core";
+import { parseItm, parseSpl, readEffectV1 } from "@grb/core";
 
 // ── Effect V1 (48 B) ─────────────────────────────────────────────────────────
 // Offset map (NearInfinity BaseOpcode.EffectEntry / IESDP "EFF V1" / GemRB
@@ -127,4 +127,58 @@ test("ITM extended header: thac0Bonus/damageBonus are signed", () => {
 	const h = parseItm({ bytes: buildItm(), name: "SW1H01" }).extHeaders[0];
 	assert.equal(h.thac0Bonus, -2);
 	assert.equal(h.damageBonus, -3);
+});
+
+// ── SPL header + extended header (40 B) ──────────────────────────────────────
+// Offset map (NearInfinity resource/spl/SplResource.java / IESDP "SPL V1" /
+// GemRB SPLImporter.cpp:93–134 header, :172–219 extended header).
+const SPL_EXT_FIELDS = [
+	// [offset, size, sentinel, parser key]
+	[0, 1, 1, "form"],
+	[1, 1, 4, "hostile"],
+	[2, 1, 2, "location"],
+	[12, 1, 1, "target"],
+	[13, 1, 0, "targetNumber"], // 0 ⇒ 1 (SPLImporter.cpp:201)
+	[14, 2, 40, "range"],
+	[16, 2, 5, "requiredLevel"],
+	[18, 4, 3, "castingTime"],
+	[22, 2, 6, "diceSides"],
+	[24, 2, 2, "diceThrown"],
+	[26, 2, 1, "damageBonus"],
+	[28, 2, 8, "damageType"],
+	[30, 2, 0, "featureCount"],
+	[32, 2, 0, "featureOffset"],
+	[34, 2, 1, "charges"],
+	[36, 2, 0, "chargeDepletion"],
+	[38, 2, 9, "projectileAnimation"], // 9 ⇒ 8 (0/1 same, :218)
+];
+
+function buildSpl() {
+	const exOff = 114;
+	const buf = new Uint8Array(exOff + 40);
+	const d = new DataView(buf.buffer);
+	for (let i = 0; i < 8; i++) buf[i] = "SPL V1  ".charCodeAt(i);
+	d.setUint32(52, 3, true); // spellLevel
+	d.setUint32(100, exOff, true); // extHeaderOffset
+	d.setUint16(104, 1, true); // extHeaderCount
+	d.setUint32(106, exOff + 40, true); // featureBlockOffset (none)
+	for (const [off, size, val] of SPL_EXT_FIELDS) {
+		const o = exOff + off;
+		if (size === 1) d.setUint8(o, val);
+		else d.setUint16(o, val, true);
+	}
+	return buf;
+}
+
+test("SPL: spellLevel + extended header read at NearInfinity/IESDP offsets", () => {
+	const spl = parseSpl({ bytes: buildSpl(), name: "SPWI112" });
+	assert.equal(spl.spellLevel, 3, "spellLevel @52");
+	assert.equal(spl.extHeaders.length, 1);
+	const eh = spl.extHeaders[0];
+	for (const [, , val, key] of SPL_EXT_FIELDS) {
+		let expected = val;
+		if (key === "targetNumber") expected = 1; // 0 ⇒ 1
+		if (key === "projectileAnimation") expected = val - 1; // 9 ⇒ 8
+		assert.equal(eh[key], expected, `SPL ext field ${key}`);
+	}
 });

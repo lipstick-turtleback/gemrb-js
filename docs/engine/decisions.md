@@ -4623,3 +4623,11 @@ new docs/engine/reference-sources.md maps each subsystem to its best authority
 (GemRB wins behavior; structure refs inform layouts). Added format-crossref.test.js:
 sentinel-value tests pinning the effect V1 (48 B) and ITM extended header (56 B)
 field offsets against NearInfinity/IESDP/GemRB, incl. signed thac0/damage bonuses.
+
+## 2026-11-12 — round 201: SPL cross-reference parser test
+
+Extended format-crossref.test.js with the SPL V1 header (spellLevel @52) + 40-byte
+extended header field offsets, pinned against NearInfinity SplResource / IESDP /
+GemRB SPLImporter.cpp:93–134/:172–219 with sentinels (incl. the targetNumber 0⇒1
+and projectileAnimation 0/1-same quirks). Effect V1 + ITM + SPL now all
+cross-referenced to the structure authorities.
