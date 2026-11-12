@@ -5078,3 +5078,43 @@ GemRB parity — per-commit gate is unit + disc + biome + build only (AGENTS.md
 rule 8 rewritten); `test:e2e` / `test:e2e:smoke` (@smoke tags + fullyParallel
 kept in-tree) run on demand, and new engine laws are pinned with headless
 unit tests, not e2e assertions.
+
+## 2026-11-13 — round 234: parity recheck pass 2 — EffectQueue result semantics restored
+
+Second pass of [`parity-recheck-plan.md`](./parity-recheck-plan.md) §5 (effects &
+stat rebuild). Branch diff of `EffectQueue::ApplyEffect` (core/EffectQueue.cpp)
+vs effects.js found the port had drifted from its OWN spec: a keep-alive
+deviation let `FX_ABORT`/`FX_NOT_APPLIED` on repeating timing modes stay queued,
+mis-citing the Slow two-pass cancellation. Upstream tombstones both results
+**unconditionally** (EffectQueue.cpp:1250–1255); the Slow survival actually
+rides on `FX_PERMANENT` (the hasted branch falls through to `return
+FX_PERMANENT`, FXOpcodes.cpp:2270, and a PERMANENT result only tombstones
+INSTANT_PERMANENT records, :1264–1274). This is the same class of semantic
+inversion as the round-227 FX_RESISTANCE fix.
+
+Landed (all pinned by the new `effect-result-semantics.test.js`, 8 tests):
+
+- **Unconditional tombstone** for ABORT/NOT_APPLIED/REMOVE on any timing mode.
+  Duplicate Slow (:2264), dead-target poison (:1924), damage (:1412) and unknown
+  opcodes now die like upstream instead of lingering and re-declining every tick.
+- **fxSetSlowedState hasted branch → FX_PERMANENT** (was NOT_APPLIED). Timed Slow
+  survives the cure-haste pass and applies next tick; a permanent-mode Slow on a
+  hasted target cures haste but dies (upstream quirk, kept).
+- **ApplyEffect entry gates**: JUST_EXPIRED early return (:1129–1131) and
+  `Opcode >= MAX_EFFECTS (512)` tombstone+refuse (:1135–1138, EffectQueue.h:194;
+  MAX_EFFECTS exported).
+- **Map::UpdateEffects reverse actor iteration** (`while (i--)`, Map.cpp:1602–1608)
+  — load-bearing for the shared RNG stream when several actors' effects roll dice.
+
+Verified-clean (already ported): probability stat-chance (ProbabilityRangeMin==100,
+spells.js), SF_HOSTILE→AttackedBy on first apply. Test-fixture correction: the
+AR0602 real-disc integration test's bare PC had no StatTable, so its op-44 STR
+buff declined (NOT_APPLIED) and only survived under the old deviation; gave it a
+StatTable (MOVEMENTRATE 15, matching the field so Movable.speed is unchanged) —
+upstream actors always own BaseStats. Specs corrected: stat-mods.md Slow law,
+effects.md result-semantics note. Remaining pass-2 gaps → gameplay-gap-review.md
+(FirstApply/SetPosition on first apply, EFFECT_REINIT_ON_LOAD on save load, charm
+snap-out, PCF loop, checkHP hack, AddBonusSpells, targetless EFFECT_NO_ACTOR gate).
+
+Verify: unit 1015 (956 disc-gated-off), GRB_TEST_DATA=1 1015/1015 ×2 consecutive,
+biome 12 pre-existing warnings (baseline unchanged), build:web ok.

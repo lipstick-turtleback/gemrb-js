@@ -442,9 +442,12 @@ function fxSetHastedState(fx, _caster, target) {
 /**
  * fx_set_slowed_state port (FXOpcodes.cpp:2247–2270). IWD2 FreeAction/Aegis
  * spell-state immunities (:2250–2257) are not ported — treated as absent.
- * The Hasted branch's "return without applying Slow" is the deliberate
- * two-pass cancellation: the still-queued Slow effect re-applies next tick
- * onto the now-unhasted target.
+ * The Hasted branch cures Haste and falls through to `return FX_PERMANENT`
+ * (:2270) — the two-pass cancellation survives because a PERMANENT result
+ * only tombstones INSTANT_PERMANENT records (EffectQueue.cpp:1264–1274), so
+ * a timed Slow stays queued and applies next tick onto the now-unhasted
+ * target. (Round 234 correction: this branch used to return NOT_APPLIED
+ * under a keep-alive deviation; upstream NOT_APPLIED always tombstones.)
  */
 function fxSetSlowedState(_fx, _caster, target) {
 	const stats = target.stats;
@@ -452,7 +455,7 @@ function fxSetSlowedState(_fx, _caster, target) {
 	if ((stats.getStat(STAT.STATE_ID) & STATE.HASTED) !== 0) {
 		stats.baseStateCure(STATE.HASTED); // :2258
 		target.fxqueue?.removeAllEffectsByOpcode(OPCODE_HASTE); // :2259–2260
-		return FX_RESULT.NOT_APPLIED; // :2262
+		return FX_RESULT.PERMANENT; // :2270 fall-through — keeps timed Slow queued
 	}
 	if ((stats.getStat(STAT.STATE_ID) & STATE.SLOWED) !== 0) return FX_RESULT.NOT_APPLIED; // :2264
 	stats.stateSet(STATE.SLOWED); // :2266

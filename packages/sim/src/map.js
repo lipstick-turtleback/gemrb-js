@@ -411,9 +411,14 @@ export class AreaMap {
 		owner.processActions();
 	}
 
-	/** Effects expire/refresh here (phase 6 lands the EffectQueue). */
+	/** Effects expire/refresh here (phase 6 lands the EffectQueue).
+	 * Map::UpdateEffects (Map.cpp:1602–1608) iterates actors in REVERSE
+	 * (`while (i--)`) — the order is load-bearing for the shared RNG stream
+	 * when several actors' effects roll dice in the same tick. */
 	updateEffects(game) {
-		for (const a of this.actors) refreshActorEffects(a, game);
+		for (let i = this.actors.length - 1; i >= 0; i--) {
+			refreshActorEffects(this.actors[i], game);
+		}
 	}
 
 	/** Map::AddProjectile append (see body; GemRB Map.cpp:2485–2501). */

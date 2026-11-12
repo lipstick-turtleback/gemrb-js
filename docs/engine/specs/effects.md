@@ -105,6 +105,19 @@ FX_RESULT codes (`EffectQueue.h:31–40`): ABORT 0, APPLIED 1, PERMANENT 2,
 NOT_APPLIED 3, INSERT 4 — note NOT_APPLIED from the _Delayed_ pre-check
 returns before the result switch, so a not-yet-due effect is NOT tombstoned.
 
+**Round 234 realignment (pass-2 recheck):** the code had drifted from this
+spec — a keep-alive deviation let ABORT/NOT_APPLIED on repeating modes stay
+queued, mis-citing the Slow two-pass cancellation. Upstream (and this spec)
+tombstone unconditionally; the Slow survival actually rides on `FX_PERMANENT`
+(see stat-mods.md). Restored, plus the two `ApplyEffect` entry gates the port
+lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
+(`EffectQueue.cpp:1129–1131`), and `Opcode >= MAX_EFFECTS (512)` is tombstoned
+
+- refused (`:1135–1138`, `EffectQueue.h:194`). `Map::UpdateEffects` also
+  iterates actors in **reverse** (`while (i--)`, `Map.cpp:1602–1608`) — the order
+  is load-bearing for the shared RNG stream. Pins:
+  `packages/sim/test/effect-result-semantics.test.js`.
+
 ### `Cleanup` / persistence / per-tick passes
 
 - `Cleanup` (`EffectQueue.cpp:446–453`) is **only** a tombstone sweep — it

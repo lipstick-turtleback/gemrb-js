@@ -132,7 +132,13 @@ found, fixed + pinned in `tick-spine.test.js`, laws recorded in
 [tick-loop.md §3.5](./specs/tick-loop.md), leftovers in the gap review
 (StateOverrideTime, CanFree, hibernate partition, AdvanceTime ≥1h limbs);
 the §6 manifest finding closed (74 entries, all 48 sim modules, vocabulary
-normalized). Next: pass 2 (effects & stat rebuild).
+normalized). Pass 2 (effects & stat rebuild) **started round 234** —
+EffectQueue result semantics restored to upstream (unconditional ABORT/
+NOT_APPLIED tombstone, Slow two-pass via FX_PERMANENT, ApplyEffect entry gates,
+reverse UpdateEffects), pinned in `effect-result-semantics.test.js`; remaining
+pass-2 gaps (FirstApply/SetPosition, REINIT_ON_LOAD, charm snap-out, PCF loop,
+checkHP, AddBonusSpells) in the gap review. Next: finish pass 2 (RefreshEffects
+stat-rebuild ordering), then pass 3 (combat).
 
 ## 6. Known starting findings (seed the queue)
 

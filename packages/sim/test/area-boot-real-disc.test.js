@@ -127,6 +127,7 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 		EA,
 		FT_MISC,
 		STAT,
+		StatTable,
 		bootArea,
 		buildScriptRegistry,
 		captureCampaignSave,
@@ -203,6 +204,13 @@ test("AR0602 recruits Imoen and reaches the keyed exit from the authored startin
 	pc.hp = pc.hpMax = 500;
 	pc.allegiance = EA.PC;
 	pc.movementRate = 15;
+	// Real actors always own BaseStats (upstream Actor ctor); a StatTable lets
+	// the op-44 STR buff below legitimately apply (FX_PERMANENT) and survive
+	// the pre-save refresh — a stat-less bare actor declines it (NOT_APPLIED
+	// → tombstone, EffectQueue.cpp:1250–1255). MOVEMENTRATE matches the field
+	// so Movable.speed() is unchanged.
+	pc.stats = new StatTable();
+	pc.stats.setBase(STAT.MOVEMENTRATE, 15);
 	pc.inv = makeInventory();
 	pc.movable = new Movable({ actor: pc, map });
 	map.addActor(pc, game);

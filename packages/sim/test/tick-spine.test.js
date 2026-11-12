@@ -100,7 +100,7 @@ test("fog/effects/projectiles run on the current area only", () => {
 	const mkQueue = (side) =>
 		new EffectQueue(
 			{
-				999: (_fx, _c, _t, g) => {
+				500: (_fx, _c, _t, g) => {
 					calls[side].push(g.gameTime);
 					return FX_RESULT.APPLIED;
 				},
@@ -110,14 +110,14 @@ test("fog/effects/projectiles run on the current area only", () => {
 	const oldie = makeActor(old, game, "OLDIE");
 	oldie.fxqueue = mkQueue("old");
 	oldie.fxqueue.applyEffectOnTarget(
-		{ opcode: 999, timingMode: FX_DURATION.INSTANT_LIMITED, duration: 10 },
+		{ opcode: 500, timingMode: FX_DURATION.INSTANT_LIMITED, duration: 10 },
 		{},
 		game,
 	);
 	const pc = makeActor(cur, game, "PC", { pc: true });
 	pc.fxqueue = mkQueue("cur");
 	pc.fxqueue.applyEffectOnTarget(
-		{ opcode: 999, timingMode: FX_DURATION.INSTANT_LIMITED, duration: 10 },
+		{ opcode: 500, timingMode: FX_DURATION.INSTANT_LIMITED, duration: 10 },
 		{},
 		game,
 	);

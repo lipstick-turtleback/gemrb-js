@@ -52,16 +52,18 @@ export const FX_RESULT = Object.freeze({
 	NOT_APPLIED: 3,
 	INSERT: 4,
 	/**
-	 * Upstream `FX_ABORT` tombstones the effect **unconditionally**
-	 * (EffectQueue.cpp:1256–1261 `FX_DURATION_JUST_EXPIRED`) — used e.g. by
-	 * fx_set_poisoned_state when its percentage-damage pool is spent
-	 * (FXOpcodes.cpp:1961). Our ABORT slot keeps the documented deviation
-	 * "unknown/declining limited-mode effects stay queued" (below, the
-	 * haste/slow two-pass cancellation), so a handler that genuinely wants
-	 * removal returns REMOVE.
+	 * Explicit unconditional tombstone — identical to ABORT/NOT_APPLIED since
+	 * round 234 restored the upstream semantics (EffectQueue.cpp:1250–1255:
+	 * both results set FX_DURATION_JUST_EXPIRED on ANY timing mode). Kept as
+	 * a separate code for handler readability (e.g. fx_set_poisoned_state's
+	 * spent percentage pool, FXOpcodes.cpp:1961).
 	 */
 	REMOVE: 5,
 });
+
+/** Globals::MAX_EFFECTS (EffectQueue.h:194): opcode ids at/above this are
+ * rejected outright — tombstone + FX_NOT_APPLIED (EffectQueue.cpp:1135–1138). */
+export const MAX_EFFECTS = 512;
 
 // fx_relative[MAX_TIMING_MODE] — "duration is relative and must be prepared"
 // (EffectQueue.cpp:260; modes 0, 3, 4, 5, 10). Indexed by the *full* word so
@@ -343,6 +345,15 @@ export class EffectQueue {
 	 * first_apply duration preparation.
 	 */
 	_applyStep(fx, firstApply, game, target) {
+		// EffectQueue.cpp:1129–1131: a tombstoned record never re-applies —
+		// the early return is what lets RefreshEffects run before the
+		// UpdateScripts Cleanup sweep without resurrecting removed effects.
+		if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) return FX_RESULT.NOT_APPLIED;
+		// EffectQueue.cpp:1135–1138: out-of-range opcode → tombstone + refuse.
+		if (fx.opcode >= MAX_EFFECTS) {
+			fx.timingMode = FX_DURATION.JUST_EXPIRED;
+			return FX_RESULT.NOT_APPLIED;
+		}
 		const gameTime = game.gameTime;
 		const tps = game.time?.ticksPerSec ?? DEFAULT_TICKS_PER_SEC;
 
@@ -414,23 +425,16 @@ export class EffectQueue {
 				}
 				break;
 			case FX_RESULT.REMOVE:
-				// Upstream FX_ABORT semantics (EffectQueue.cpp:1256–1261):
-				// unconditional tombstone, any timing mode.
-				fx.timingMode = FX_DURATION.JUST_EXPIRED;
-				break;
 			case FX_RESULT.ABORT:
 			case FX_RESULT.NOT_APPLIED:
-				// :1250-1257 "instant effect, pending removal" — e.g. damage.
-				// Deviation (stat-mods spec §Haste/Slow): a *repeating* mode
-				// (limited/permanent duration) that declines is NOT tombstoned
-				// — the Hasted branch of Slow returns FX_NOT_APPLIED precisely
-				// so the still-queued effect re-applies next tick onto the
-				// now-unhasted target (FXOpcodes.cpp:2258–2262 two-pass
-				// cancellation). INSTANT_PERMANENT declines still die like
-				// damage (e.g. a stat handler refusing a stat-less target).
-				if ((fx.timingMode & 0xff) === FX_DURATION.INSTANT_PERMANENT) {
-					fx.timingMode = FX_DURATION.JUST_EXPIRED;
-				}
+				// EffectQueue.cpp:1250-1255 "instant effect, pending removal":
+				// UNCONDITIONAL tombstone on any timing mode (round 234 restored
+				// the upstream semantics — the old keep-alive deviation mis-cited
+				// the Slow two-pass cancellation, which actually survives via
+				// FX_PERMANENT, FXOpcodes.cpp:2270 + EffectQueue.cpp:1264-1274).
+				// Damage (FXOpcodes.cpp:1412), duplicate Slow (:2264), dead-target
+				// poison (:1924) and unknown opcodes all die here like upstream.
+				fx.timingMode = FX_DURATION.JUST_EXPIRED;
 				break;
 			default:
 				break; // APPLIED: normal, keep as-is

@@ -151,9 +151,15 @@ also aliases op 17 `State:Haste2` to the same handler (`:725–726`).
 `fx_set_slowed_state` (`FXOpcodes.cpp:2247–2270`): IWD2 FreeAction/Aegis
 spell-state immunities → `FX_NOT_APPLIED` (spellStates not ported; we treat
 them as absent). If the target is HASTED: base-cure HASTED, remove haste fx +
-icon, **return without applying Slow** — the still-queued Slow effect
-re-applies next tick onto a non-hasted target, a deliberate two-pass
-cancellation. Already SLOWED → `FX_NOT_APPLIED`. Else `STATE_SET(SLOWED)` +
+icon, then **fall through to `return FX_PERMANENT`** (:2270) without applying
+Slow — a timed Slow survives because a PERMANENT result only tombstones
+`INSTANT_PERMANENT` records (`EffectQueue.cpp:1264–1274`), so it re-applies
+next tick onto the now-unhasted target: the deliberate two-pass cancellation.
+(Round 234 correction: this branch used to return `FX_NOT_APPLIED` under a
+keep-alive deviation; upstream `FX_NOT_APPLIED` always tombstones,
+`EffectQueue.cpp:1250–1255` — the survival rides on `FX_PERMANENT`, not on a
+declining result staying queued.) Already SLOWED → `FX_NOT_APPLIED`
+(tombstoned, never queued). Else `STATE_SET(SLOWED)` +
 `STAT_MUL(IE_NUMBEROFATTACKS /*8*/, 50) + STAT_MUL(IE_MOVEMENTRATE, 50) +
 STAT_SUB(IE_MENTALSPEED /*77*/, 2)`; return `FX_PERMANENT`.
 

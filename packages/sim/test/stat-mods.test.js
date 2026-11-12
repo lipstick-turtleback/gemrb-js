@@ -250,7 +250,7 @@ test("Slow on a hasted target: clears haste at the base + removes its fx; queued
 	// point is that the BASE is cured so re-application cannot resurrect it.
 	const hastedFx = target.fxqueue.effects.find((f) => f.opcode === OPCODE_HASTE);
 	assert.equal(hastedFx.timingMode, FX_DURATION.JUST_EXPIRED); // removed by opcode, :1321–1328
-	tick(target, 11); // ResetStats → un-hasted; queued Slow re-applies (NOT_APPLIED keeps mode-0 fx)
+	tick(target, 11); // ResetStats → un-hasted; queued Slow re-applies (PERMANENT result keeps timed fx, :2270)
 	assert.ok(target.stats.stateGet(STATE.SLOWED)); // :2266
 	assert.equal(target.stats.stateGet(STATE.HASTED), 0);
 	assert.equal(target.stats.getStat(STAT.MOVEMENTRATE), 4); // STAT_MUL(251,50) :2267 — floor(9×0.5)

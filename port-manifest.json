@@ -86,8 +86,13 @@
 			"source": "core/EffectQueue.{h,cpp} + core/Effect.cpp:181 (timing tables, ApplyEffect, PrepareDuration, Cleanup)",
 			"target": "packages/sim/src/effects.js",
 			"status": "in-progress",
-			"tests": ["packages/sim/test/effects.test.js", "packages/sim/test/stat-mods.test.js"],
-			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies — stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602–1609); saves pending"
+			"tests": [
+				"packages/sim/test/effects.test.js",
+				"packages/sim/test/stat-mods.test.js",
+				"packages/sim/test/effect-result-semantics.test.js"
+			],
+			"notes": "timing-mode state machine complete incl. conditional NOT_APPLIED/ABORT tombstone (only INSTANT_PERMANENT dies — stat-mods spec); opcode handlers via spells.js (damage, AC vs damage type — **opcode 0**, unhardcoded/bg2/effects.ids — regen 98 RPD_SECONDS, haste/slow, main abilities); removeEquippingEffects (EffectQueue.cpp:1396–1408); per-tick cleanup+refresh wired in map.js (Map.cpp:1602–1609); saves pending Round 234 (pass-2 recheck): restored upstream result semantics — ABORT/NOT_APPLIED tombstone unconditionally (EffectQueue.cpp:1250-1255; the old keep-alive deviation mis-cited the Slow two-pass, which survives via FX_PERMANENT, FXOpcodes.cpp:2270); added ApplyEffect entry gates (JUST_EXPIRED early return :1129-1131, Opcode>=MAX_EFFECTS 512 :1135-1138); Map::UpdateEffects reverse iteration (Map.cpp:1602-1608). Pinned by effect-result-semantics.test.js.",
+			"round": 234
 		},
 		{
 			"source": "plugins/PROImporter/PROImporter.cpp (base record :36–91 + GetAreaExtension :93–131)",

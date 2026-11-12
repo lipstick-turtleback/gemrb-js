@@ -59,8 +59,8 @@ test("timing tables: NeedPrepare / DelayType / TriggeredEffect match GemRB", () 
 
 test("DELAY_PERMANENT (4): onset fires at GameTime, then re-applies every tick as mode 1", () => {
 	const { calls, handler } = counter();
-	const queue = new EffectQueue({ 999: handler }, {});
-	const fx = { opcode: 999, timingMode: FX_DURATION.DELAY_PERMANENT, duration: 30 }; // 30 s
+	const queue = new EffectQueue({ 500: handler }, {});
+	const fx = { opcode: 500, timingMode: FX_DURATION.DELAY_PERMANENT, duration: 30 }; // 30 s
 	queue.applyEffectOnTarget(fx, {}, game(100)); // onset = 100 + 30*15 = 550
 	assert.equal(queue.effects.length, 1);
 	assert.deepEqual(calls, []); // not applied yet — :1200-1202
@@ -77,8 +77,8 @@ test("DELAY_PERMANENT (4): onset fires at GameTime, then re-applies every tick a
 
 test("DELAY_LIMITED (3): onset from Duration, then SecondaryDelay re-prepared", () => {
 	const { calls, handler } = counter();
-	const queue = new EffectQueue({ 999: handler }, {});
-	const fx = { opcode: 999, timingMode: FX_DURATION.DELAY_LIMITED, duration: 30 };
+	const queue = new EffectQueue({ 500: handler }, {});
+	const fx = { opcode: 500, timingMode: FX_DURATION.DELAY_LIMITED, duration: 30 };
 	queue.applyEffectOnTarget(fx, {}, game(100)); // onset = 550, SecondaryDelay = 30 s
 	assert.equal(fx.secondaryDelay, 30); // :1170-1171
 	assert.equal(fx.duration, 550); // onset absolute (:1192)
@@ -104,8 +104,8 @@ test("DELAY_LIMITED (3): onset from Duration, then SecondaryDelay re-prepared", 
 
 test("INSTANT_LIMITED (0): converts to ABSOLUTE, 0-duration applies exactly once", () => {
 	const { calls, handler } = counter();
-	const queue = new EffectQueue({ 999: handler }, {});
-	const zero = { opcode: 999, timingMode: FX_DURATION.INSTANT_LIMITED, duration: 0 };
+	const queue = new EffectQueue({ 500: handler }, {});
+	const zero = { opcode: 500, timingMode: FX_DURATION.INSTANT_LIMITED, duration: 0 };
 	queue.applyEffectOnTarget(zero, {}, game(0));
 	assert.equal(zero.timingMode, FX_DURATION.ABSOLUTE); // :1172-1174
 	assert.equal(zero.duration, 1); // (0 ? 0 : 1) + 0 — :1192/Effect.cpp:181
@@ -127,8 +127,8 @@ test("opcode result NOT_APPLIED (damage law) → tombstone, never persisted", ()
 });
 
 test("cleanup sweeps ONLY JUST_EXPIRED; removeEffect drops by reference", () => {
-	const keep = { opcode: 999, timingMode: FX_DURATION.PERMANENT_UNSAVED, duration: 0 };
-	const gone = { opcode: 999, timingMode: FX_DURATION.JUST_EXPIRED, duration: 0 };
+	const keep = { opcode: 500, timingMode: FX_DURATION.PERMANENT_UNSAVED, duration: 0 };
+	const gone = { opcode: 500, timingMode: FX_DURATION.JUST_EXPIRED, duration: 0 };
 	const queue = new EffectQueue({}, {});
 	queue.addEffect(keep);
 	queue.addEffect(gone); // EffectQueue.cpp:407 bare push

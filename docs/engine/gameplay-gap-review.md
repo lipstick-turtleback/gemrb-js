@@ -114,6 +114,25 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - ❌ **AdvanceTime ≥1h limbs** (Game.cpp:1459–1490): rest fast-forward healing
   (regen effects + CON heal), AutoLockDoors, familiar teleport. The rest
   system heals directly instead.
+- ❌ **Effect FirstApply/SetPosition** (pass-2 recheck, round 234): upstream
+  `ApplyEffect` sets `fx->FirstApply=1` + `SetPosition(target->Pos)` on first
+  apply (EffectQueue.cpp:1141–1143) and clears FirstApply after the handler;
+  the port tracks neither (position only round-trips through save). Handlers
+  that read FirstApply/position are unported, so latent.
+- ❌ **EFFECT_REINIT_ON_LOAD on save load** (EffectQueue.cpp:431–444): upstream
+  `ApplyAllEffects` re-runs first_apply for REINIT opcodes (186 MoveToArea, 215
+  PlayVisualEffect, Protection:Weapons); actor-save.js just re-queues. Latent —
+  those opcodes are unported/presentation-only.
+- ❌ **Charm snap-out** (Actor.cpp:2781–2799): a charmed actor attacked by its
+  charmer reverts EA and drops the plain charm fx. Dependent on the charm family
+  (op 5 fx_set_charmed_state), which is unported.
+- 🟡 **RefreshEffects tail limbs** (Actor.cpp:2740–2888): PCF post-change loop
+  (optional hook only), checkHP delayed-HP hack, AddBonusSpells, sanctuary
+  overlay re-assert — documented deviations in stat-mods.md; gameplay-relevant
+  PCFs (max-HP/sanctuary) still open.
+- ❌ **Targetless EFFECT_NO_ACTOR gate** (EffectQueue.cpp:1235–1238): upstream
+  skips opcodes lacking EFFECT_NO_ACTOR when target is null; the port applies
+  to the preset target directly (no targetless fan-out yet).
 
 ## P3 — polish
 

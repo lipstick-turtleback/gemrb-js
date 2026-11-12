@@ -190,6 +190,7 @@ export {
 	EffectQueue,
 	FX_RESULT,
 	isEquippedTiming,
+	MAX_EFFECTS,
 	needPrepare,
 	prepareDuration,
 	triggeredEffect,
