@@ -4677,3 +4677,17 @@ inventory/spellbook/projectile → animation). First faithful fix: Game::CheckBo
 (Game.cpp:2465–2494) was missing from the tick — ported checkBored (Bored Timeout/2
 gate, random orderable PC Verbal::Bored, reset/back-off) and wired into banterTick
 after banter/area-comment (GlobalTimer.cpp:181). VERBAL.BORED=8 added. 2 unit tests.
+
+## 2026-11-12 — round 206: strict platform-interface portability layer
+
+User: minimize changes to original GemRB logic; route ALL platform-dependent ops
+(drawing primitives, file I/O, sound, mouse/keyboard, timing) through a strict
+interface so the same engine code runs on any device by swapping only that layer.
+New docs/engine/platform-interface.md: layering (host → PlatformServices → sim/core),
+the full service contracts (filesystem/compression existing; video/audio/input/time
+defined), and the rules (no platform imports in core/sim, services injected, one
+implementation per device, faithful logic stays in the engine). Extended
+core/resources/contracts.js with Surface/VideoService/AudioService/InputEvent/
+InputService/TimeService/PlatformServices typedefs. Mirrors GemRB's Video/Audio/
+Interface plugin shape. Migration: fs+compression injected; video/audio/input/time
+to be wrapped as the faithful port progresses (sim already runs headlessly).

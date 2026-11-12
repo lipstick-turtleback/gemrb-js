@@ -1,0 +1,122 @@
+# Platform interface — the strict portability layer
+
+Date: 2026-11-12 (round 206) · **Architecture law (user):** minimize changes to the
+original GemRB logic. All platform-dependent operations (drawing primitives, file
+read/write, sound, mouse/keyboard events, timing) go through a **strict interface**
+— an outer compatibility layer above the ported GemRB logic + files. The same
+engine code must run on any device (browser, Node, SDL, …) by **replacing only this
+layer**.
+
+This extends AGENTS.md rules 4–5: `packages/core` and `packages/sim` never import
+`node:*` or touch DOM/canvas/audio globals; they receive platform services by
+injection. The host (`apps/web`, `apps/cli`, future hosts) supplies the concrete
+implementation.
+
+## Layering
+
+```
+┌─────────────────────────────────────────────────────────┐
+│ Host (apps/web, apps/cli, future SDL/Node host)          │  ← swaps per device
+│   implements PlatformServices with browser/Node/SDL APIs │
+├─────────────────────────────────────────────────────────┤
+│ PlatformServices (strict interface — this doc)           │  ← the only seam
+│   filesystem · compression · video · audio · input · time│
+├─────────────────────────────────────────────────────────┤
+│ packages/sim  (faithful GemRB logic: Game/Map/Actor/…)   │  ← portable, no I/O
+│ packages/core (formats: KEY/BIF/CRE/ITM/SPL/… parsers)   │  ← portable, no I/O
+└─────────────────────────────────────────────────────────┘
+```
+
+The engine asks the platform to _do_ things (blit this BAM frame, play this WAV,
+read this resource, tell me the mouse state); it never calls a browser/Node API
+directly. GemRB itself has this shape (`Video`/`Audio`/`Interface` plugins behind
+`PluginMgr`); we mirror it with injected JS services.
+
+## The interface (PlatformServices)
+
+Typedefs live in `packages/core/src/resources/contracts.js`. A host passes a
+`PlatformServices` object into the engine at boot.
+
+### filesystem (existing)
+
+`GameFilesystem`: `open(path) → RandomAccessFile`, `exists(path)`, `list(path)`.
+`RandomAccessFile`: `name`, `size`, `read(offset, length) → Uint8Array`, `close()`.
+Case-insensitive resolution like GemRB `ResolveFilePath`. Implementations:
+`platform-node/filesystem.js` (fs), `platform-web/filesystem.js` (File System
+Access), `platform-web/http-filesystem.js` (dev server).
+
+### compression (existing)
+
+`CompressionService`: `inflate(bytes) → Uint8Array` (zlib, for BIF/BAMCV1/MOSCV1),
+optional `deflate`. Implementations: node `zlib`, web `DecompressionStream`.
+
+### video (drawing primitives)
+
+`VideoService` — the raster seam (GemRB `Video` plugin):
+
+- `createCanvas(w, h) → Surface` (offscreen RGBA target)
+- `blit(src, dx, dy, opts?)` — draw a surface/frame (BAM frame, MOS, TIS tile)
+- `blitScaled(src, dx, dy, dw, dh, opts?)`
+- `fillRect(x, y, w, h, rgba)`, `drawLine(x0,y0,x1,y1,rgba)`, `drawRect(...)`
+- `drawText(text, x, y, style)` — glyph raster (or a DOM-text seam, see below)
+- `setPalette(pal)`, `setTint(rgba)`, `setClip(rect?)`
+- `present()` — flush the frame to the screen
+- `screenSize() → {w,h}`, `setScreenSize(w,h)`
+
+`Surface`: `{ width, height, data: Uint8Array (RGBA) }` plus host handle. BAM/MOS/
+TIS decode to `Surface` in core; the host only blits. **Pixels-vs-DOM law**
+(AGENTS.md): world raster goes through `VideoService`; text/windows may use a DOM
+overlay seam (`UiService`) — both are platform services, so a non-DOM host can
+implement `UiService` with its own widget toolkit.
+
+### audio
+
+`AudioService` (GemRB `Audio`/`SoundMgr`/`MusicMgr`):
+
+- `playSound(resrefOrBytes, { volume, pan, loop }) → handle`
+- `playMusic(resrefOrBytes, { loop })`, `stopMusic()`
+- `stopSound(handle)`, `setMasterVolume(v)`, `setMuted(bool)`
+- `decode(bytes) → PcmBuffer` (ACM/WAV/OGG decode may live in core; playback here)
+
+### input
+
+`InputService` (GemRB `Interface` event pump):
+
+- `pollEvents() → InputEvent[]` (mouse move/down/up/wheel, key down/up)
+- `mouseState() → { x, y, buttons }`
+- `setCursor(kind)` — the cursor-shape law (attack/talk/door/…)
+- `keyState(code) → bool`
+  The engine translates events into GemRB `GameControl` actions; the host only
+  reports raw events.
+
+### time
+
+`TimeService` (GemRB `GlobalTimer`):
+
+- `now() → ms` (monotonic)
+- `schedule(cb, ms) → id`, `cancel(id)` — the host drives the tick loop; the sim
+  exposes `advanceTicks(n)` so the engine is also drivable headlessly (tests).
+
+### ui (optional, deferred)
+
+`UiService` — windows/text/widgets (the DOM overlay today). A headless or SDL host
+can supply a no-op or native implementation. The sim never requires it.
+
+## Rules
+
+1. **No platform imports in core/sim.** Enforced by review + the zero-dep rule.
+2. **Services are injected, not global.** The engine receives `PlatformServices`;
+   tests inject fakes (a fake video/audio/input) to run headlessly.
+3. **One implementation per device.** Browser host = browser APIs; a future Node
+   CLI = fs + a software rasterizer; SDL = native. The engine code is identical.
+4. **Faithful logic stays in the engine.** The platform layer only _renders/plays/
+   reads/reports_ — it never decides game behavior (rule 5).
+
+## Migration status
+
+- filesystem + compression: ✅ injected (node/web/http implementations exist).
+- video/audio/input/time: 🟡 currently called directly by `apps/web/main.js`;
+  to be wrapped behind `VideoService`/`AudioService`/`InputService`/`TimeService`
+  as the faithful port progresses, so the host becomes a thin adapter.
+- The sim already runs headlessly (tests drive `advanceTicks`), proving the logic
+  is platform-free; the remaining work is routing the host's I/O through services.
