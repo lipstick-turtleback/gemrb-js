@@ -102,8 +102,30 @@ export function useInventoryKey(actor, party, resref, consume = false) {
  * @param {Inventory} inv
  * @param {StackEntry} entry
  */
-export function addItem(inv, entry) {
+export function addItem(inv, entry, maxStack = 0) {
 	if (!entry) return;
+	// Inventory::AddItem merges stackable items into an existing stack up to
+	// the ITM MaxStackAmount before creating a new one. The sim has no ITM
+	// dictionary, so callers that know the cap pass it (maxStack>1); without
+	// it the entry is appended whole (legacy behavior).
+	let remaining = stackCount(entry);
+	if (maxStack > 1 && remaining > 0) {
+		for (const e of inv.items) {
+			if (e.resref.toUpperCase() !== entry.resref.toUpperCase()) continue;
+			const have = stackCount(e);
+			if (have >= maxStack) continue;
+			const room = maxStack - have;
+			const add = Math.min(room, remaining);
+			e.usages[0] = have + add;
+			remaining -= add;
+			if (remaining <= 0) break;
+		}
+		if (remaining <= 0) {
+			dbg("Inventory", "addItem {} merged into existing stack", entry.resref);
+			return;
+		}
+		entry.usages[0] = remaining;
+	}
 	inv.items.push(entry);
 	dbg(
 		"Inventory",

@@ -91,3 +91,18 @@ test("isGroundPile reads the container type (TileMap.h:16)", () => {
 	assert.equal(isGroundPile(pile()), true);
 	assert.equal(isGroundPile(new GroundContainer({ block: { type: 0 } })), false);
 });
+
+test("addItem merges stackable items up to maxStack, overflow starts a new stack", () => {
+	const inv = makeInventory({ gold: 0 });
+	addItem(inv, makeStack({ resref: "POTN08", count: 3 }), 5);
+	assert.equal(inv.items.length, 1);
+	addItem(inv, makeStack({ resref: "POTN08", count: 2 }), 5);
+	assert.equal(inv.items.length, 1); // 3+2 fills the stack of 5
+	assert.equal(stackCount(inv.items[0]), 5);
+	addItem(inv, makeStack({ resref: "POTN08", count: 4 }), 5);
+	assert.equal(inv.items.length, 2); // overflow 4 → new stack
+	assert.equal(stackCount(inv.items[1]), 4);
+	// without a cap, entries append whole (legacy)
+	addItem(inv, makeStack({ resref: "POTN08", count: 1 }));
+	assert.equal(inv.items.length, 3);
+});

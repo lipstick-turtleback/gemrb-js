@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 145 implements inventory stack merging (AddItem up to ITM maxStack,
+overflow to a new stack); store buys pass the cap.
+[Inventory spec](./specs/inventory.md).
+
 Round 144 adds damage floaters (rising/fading numbers over the target) via
 a world.onDamage seam, as DOM world popups.
 [UI overhaul](../web/ui-overhaul.md).

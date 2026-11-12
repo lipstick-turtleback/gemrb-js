@@ -4115,3 +4115,11 @@ numbers above the target as DOM popups (pixels-vs-DOM law: world text is DOM).
 Aged against the sim clock so they pause with the world; capped at 40. e2e
 asserts a hit shows the number and it expires. Complements the overhead speech
 bubbles and cast bursts.
+
+## 2026-11-12 — round 145: inventory stack merging (AddItem law)
+
+addItem now merges stackable items into an existing same-resref stack up to a
+caller-supplied maxStack (the ITM MaxStackAmount; the sim has no ITM dictionary)
+before appending overflow as a new stack; without a cap it appends whole
+(legacy). Store buys pass the ITM stack cap so potions stack. Unit tests cover
+merge-to-cap, overflow, and legacy append. Closes an audit inventory gap.

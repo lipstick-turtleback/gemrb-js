@@ -72,6 +72,7 @@ export function buyFromStore(game, session, index, itemMeta) {
 			count: 1,
 			usages: slot.charges?.[0] ? slot.charges : undefined,
 		}),
+		itemMeta?.maxStack ?? 0,
 	);
 	return { ok: true, price };
 }
