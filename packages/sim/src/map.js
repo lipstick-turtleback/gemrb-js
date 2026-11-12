@@ -59,6 +59,20 @@ export function refreshActorEffects(actor, game) {
 		const wis = actor.stats.getStat(STAT.WIS);
 		const bonus = loreBonus(game.loreMod, 0, int) + loreBonus(game.loreMod, 0, wis);
 		actor.stats.setModifiedRaw?.(STAT.LORE, actor.stats.getStat(STAT.LORE) + bonus);
+		// RefreshPCStats morale recovery (Actor.cpp:3066–3080): every
+		// MORALERECOVERYTIME ticks morale drifts toward 10; no recovery time
+		// pins it at 10. ShouldModifyMorale is true on BG2 (no pst/HOF); the
+		// intoxication morale offset is unported (0).
+		const mrec = actor.stats.getStat(STAT.MORALERECOVERYTIME);
+		if (mrec) {
+			if (game.gameTime % mrec === 0) {
+				const morale = actor.stats.getBase(STAT.MORALE) | 0;
+				if (morale < 10) actor.stats.setBase(STAT.MORALE, morale + 1);
+				else if (morale > 10) actor.stats.setBase(STAT.MORALE, morale - 1);
+			}
+		} else {
+			actor.stats.setBase(STAT.MORALE, 10);
+		}
 	}
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
 }

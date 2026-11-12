@@ -4710,3 +4710,12 @@ GetLoreBonus(INT) + GetLoreBonus(WIS). Added STAT.LORE (25), loreBonus/loreModTa
 ensureLoreMod (ability-bonuses.js, Interface.cpp:4022 column-0 lorebon lookup,
 -9999 sentinel for other columns), lazy lorebon load (demo ships an empty table →
 silent). 3 unit tests (table lookup, PC integration, non-PC skip).
+
+## 2026-11-12 — round 209: RefreshPCStats morale recovery (faithful port)
+
+refreshActorEffects now applies the RefreshPCStats morale-recovery limb
+(Actor.cpp:3066–3080) for PC actors: every MORALERECOVERYTIME ticks morale drifts
+±1 toward 10; no recovery time pins it at 10. Added STAT.MORALE (252) +
+STAT.MORALERECOVERYTIME (47). ShouldModifyMorale is true on BG2 (no pst/HOF);
+intoxication morale offset unported (0). 5 unit tests (recover/decay/cadence/pin/
+steady).

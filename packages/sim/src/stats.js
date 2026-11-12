@@ -138,6 +138,8 @@ export const STAT = Object.freeze({
 	INT: 38,
 	WIS: 39,
 	LORE: 25, // ie_stats.h:245 — INT/WIS lore bonus (RefreshPCStats)
+	MORALE: 252, // ie_stats.h:558 — morale recovery toward 10 (RefreshPCStats)
+	MORALERECOVERYTIME: 47, // ie_stats.h:269 — ticks between morale recovery
 	DEX: 40,
 	CON: 41,
 	CHR: 42,
