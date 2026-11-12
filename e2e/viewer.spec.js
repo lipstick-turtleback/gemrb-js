@@ -1801,6 +1801,21 @@ test.describe("area viewer against the real BG2 demo install", () => {
 		});
 	});
 
+	// Day/night: the sim clock drives isDay; night applies the ambient tint.
+	test("night tint follows the sim clock", async ({ page }) => {
+		await page.goto(`/?game=/game&area=${AR0601}`);
+		await expect
+			.poll(() => page.evaluate(() => !!window.__grbSim?.game), { timeout: 60_000 })
+			.toBe(true);
+		await page.evaluate(() => window.__grbMap.setHour(12));
+		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(true);
+		await page.evaluate(() => window.__grbMap.setHour(23));
+		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(false);
+		await page.screenshot({ path: "test-results/night-tint.png" });
+		await page.evaluate(() => window.__grbMap.setHour(12));
+		expect(await page.evaluate(() => window.__grbMap.isDay())).toBe(true);
+	});
+
 	// P7 management surfaces (spec §14/§16): spellbook, map, two-pane journal.
 	test("spellbook, map and two-pane journal open from hotkeys", async ({ page }) => {
 		await page.goto(`/?game=/game&area=${AR0601}`);

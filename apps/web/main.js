@@ -81,6 +81,7 @@ import {
 	INTERACT_RANGE_PX,
 	identifyItem,
 	inInteractRange,
+	isDay,
 	isHostileTo,
 	isImmobile,
 	isTalkable,
@@ -384,6 +385,7 @@ const DEV_PREF_IDS = [
 	"ents",
 	"grid",
 	"hl-fog",
+	"hl-tint",
 	"hl-portals",
 	"hl-actors",
 	"hl-enemies",
@@ -1244,6 +1246,7 @@ function draw() {
 		layer("focus", () => drawFocus(ctx));
 		layer("castfx", () => drawCastFx(ctx));
 		layer("projectiles", () => drawProjectiles(ctx));
+		layer("tint", () => drawTint(ctx));
 	}
 	pushPopups(); // project the frame actually painted by drawSim
 }
@@ -1990,6 +1993,13 @@ async function startSim(resume = null) {
 		refreshStore: () => refreshMerchant(),
 		setWorldMap: (map) => worldmap.set({ ...worldmap.get(), map, open: true, selected: null }),
 		castCount: () => castCount,
+		isDay: () => (sim ? isDay(sim.game) : true),
+		setHour: (h) => {
+			if (!sim) return;
+			const t = sim.game.time;
+			sim.game.gameTime = h * t.hourSec * t.ticksPerSec;
+			draw();
+		},
 		damage: (id, n) => {
 			const t = sim?.map?.actors.find((a) => a.globalId === id);
 			if (t) damageActor(t, n, 0, sim.pc, 0, sim.game);
@@ -3113,6 +3123,21 @@ function drawProjectiles(ctx) {
 		ctx.fill();
 		ctx.restore();
 	}
+}
+
+// ── Day/night ambient tint (canvas) ──────────────────────────────────────────
+// GemRB reloads area visuals on the day/night rollover (per-area light tables);
+// the sim has no per-area light data, so the host applies a subtle global night
+// tint (documented deviation). Screen-space overlay above the world raster.
+function drawTint(ctx) {
+	if (!sim || !el("hl-tint")?.checked || isDay(sim.game)) return;
+	const dpr = window.devicePixelRatio || 1;
+	const r = view.getBoundingClientRect();
+	ctx.save();
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+	ctx.fillStyle = "rgba(8, 12, 40, 0.28)";
+	ctx.fillRect(0, 0, r.width, r.height);
+	ctx.restore();
 }
 
 // ── Mini actor info on mouse hover ───────────────────────────────────────────

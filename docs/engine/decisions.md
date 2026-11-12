@@ -4136,3 +4136,11 @@ HasItemEquipped (Triggers.cpp:1151–1170) returns true when the resref is in a
 worn slot (sim location>=0), not the backpack; the magic-slot exclusion is
 approximated by the worn test (documented deviation). Unit tests cover worn /
 backpack / absent. Closes another quest-script BCS gap.
+
+## 2026-11-12 — round 148: day/night ambient tint
+
+The host applies a subtle global night tint (screen-space overlay) when
+!isDay(game) (sim clock hour <6 or >20), toggleable via "night tint" in the dev
+Overlays (persisted). Stated deviation: GemRB reloads per-area light tables on
+the day/night rollover; the sim has no per-area light data, so a global tint
+stands in. __grbMap.setHour/isDay hooks; e2e asserts day/night flips + screenshot.

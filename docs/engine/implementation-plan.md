@@ -8,6 +8,10 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
+Round 148 adds a day/night ambient tint driven by the sim clock (global
+night overlay; per-area light tables unported), dev-toggleable.
+[Rendering order](./specs/rendering-order.md).
+
 Round 147 binds HasItemEquipped (worn-slot item check).
 [BCS spec](./specs/bcs-interpreter.md).
 
