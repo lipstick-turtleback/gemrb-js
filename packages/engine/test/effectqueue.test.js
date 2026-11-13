@@ -1,0 +1,168 @@
+// Wave-3 faithful port pins: core/EffectQueue queue-management/query slice
+// (round 325). Timing classification, the query family (live-effect filtering,
+// param wildcards), removal/cleanup, and CreateEffect.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+	delayType,
+	EFFECT_FLAGS,
+	Effect,
+	EffectQueue,
+	FX_DURATION,
+	FX_RESULT,
+	isLive,
+	isRemovable,
+	TimingType,
+	triggeredEffect,
+} from "../src/index.js";
+
+const fx = (o) => Object.assign(new Effect(), o);
+
+test("timing classification tables (EffectQueue.cpp:267–305)", () => {
+	assert.equal(delayType(FX_DURATION.INSTANT_LIMITED), TimingType.Duration);
+	assert.equal(delayType(FX_DURATION.INSTANT_PERMANENT), TimingType.Permanent);
+	assert.equal(delayType(FX_DURATION.DELAY_LIMITED), TimingType.Delayed);
+	assert.equal(delayType(FX_DURATION.INSTANT_LIMITED_TICKS), TimingType.Duration);
+	assert.equal(delayType(99), TimingType.Invalid);
+	// ABSOLUTE bit masked (ieByte truncation)
+	assert.equal(delayType(FX_DURATION.ABSOLUTE | FX_DURATION.INSTANT_LIMITED), TimingType.Duration);
+	assert.ok(isLive(FX_DURATION.INSTANT_LIMITED));
+	assert.ok(!isLive(FX_DURATION.DELAY_LIMITED));
+	assert.ok(!isLive(FX_DURATION.JUST_EXPIRED));
+	assert.ok(isRemovable(FX_DURATION.INSTANT_LIMITED));
+	assert.ok(!isRemovable(FX_DURATION.INSTANT_WHILE_EQUIPPED));
+	assert.equal(triggeredEffect(FX_DURATION.INSTANT_LIMITED), FX_DURATION.JUST_EXPIRED);
+	assert.equal(triggeredEffect(FX_DURATION.DELAY_LIMITED), FX_DURATION.INSTANT_LIMITED);
+});
+
+test("add/remove/count + CreateEffect (EffectQueue.cpp:307–430)", () => {
+	const q = new EffectQueue();
+	const a = fx({ Opcode: 12, Parameter1: 1 });
+	const b = fx({ Opcode: 12, Parameter1: 2 });
+	q.addEffect(a);
+	q.addEffect(b, true); // insert front
+	assert.equal(q.getEffectsCount(), 2);
+	assert.equal(q.effects[0], b, "insert pushes front");
+	assert.ok(q.hasEffects());
+	assert.ok(q.removeEffect(fx({ Opcode: 12, Parameter1: 1 })), "content match");
+	assert.equal(q.getEffectsCount(), 1);
+	assert.ok(!q.removeEffect(fx({ Opcode: 99 })));
+	// CreateEffect defaults
+	const c = q.createEffect(12, 5, 6, FX_DURATION.INSTANT_LIMITED);
+	assert.equal(c.Target, 1, "FX_TARGET_SELF");
+	assert.equal(c.ProbabilityRangeMax, 100);
+	assert.equal(c.Parameter1, 5);
+	assert.ok(c.Pos.isInvalid());
+	assert.equal(q.createEffect(0xffffffff, 0, 0, 0), null);
+	const copy = q.createEffectCopy(c, 17, 9, 8);
+	assert.equal(copy.Opcode, 17);
+	assert.equal(copy.Parameter1, 9);
+	assert.equal(copy.ProbabilityRangeMax, 100, "inherits characteristics");
+});
+
+test("query family: live filtering + param matching (EffectQueue.cpp:1731–1809)", () => {
+	const q = new EffectQueue();
+	q.addEffect(fx({ Opcode: 12, Parameter2: 3, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	q.addEffect(fx({ Opcode: 12, Parameter2: 3, TimingMode: FX_DURATION.JUST_EXPIRED })); // dead
+	q.addEffect(fx({ Opcode: 17, Parameter2: 3, TimingMode: FX_DURATION.INSTANT_PERMANENT }));
+	assert.ok(q.hasOpcode(12), "finds live");
+	assert.equal(q.hasOpcode(99), null);
+	assert.ok(q.hasOpcodeWithParam(12, 3));
+	assert.equal(q.hasOpcodeWithParam(12, 99), null);
+	// param pair: param1 0 wildcard
+	q.addEffect(
+		fx({ Opcode: 100, Parameter1: 5, Parameter2: 7, TimingMode: FX_DURATION.INSTANT_LIMITED }),
+	);
+	assert.ok(q.hasOpcodeWithParamPair(100, 0, 7), "param1 0 wildcard");
+	assert.ok(q.hasOpcodeWithParamPair(100, 5, 7));
+	assert.equal(q.hasOpcodeWithParamPair(100, 6, 7), null);
+	// EffectRef resolution
+	const q2 = new EffectQueue({ resolveEffect: (ref) => (ref.name === "Damage" ? 12 : -1) });
+	q2.addEffect(fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	assert.ok(q2.hasEffect({ name: "Damage", opcode: -1 }));
+	assert.equal(q2.hasEffect({ name: "Unknown", opcode: -1 }), null);
+});
+
+test("CountEffects wildcards (EffectQueue.cpp:2211–2228)", () => {
+	const q = new EffectQueue();
+	q.addEffect(fx({ Opcode: 12, Parameter1: 1, Parameter2: 2, Resource: "R1", SourceRef: "S1" }));
+	q.addEffect(fx({ Opcode: 12, Parameter1: 1, Parameter2: 3, Resource: "R1", SourceRef: "S1" }));
+	q.addEffect(fx({ Opcode: 17, Parameter1: 1, Parameter2: 2, Resource: "R2", SourceRef: "S1" }));
+	assert.equal(q.countEffects(12), 2);
+	assert.equal(q.countEffects(0xffffffff), 3, "opcode wildcard");
+	assert.equal(q.countEffects(12, 1, 2), 1);
+	assert.equal(q.countEffects(12, 0xffffffff, 0xffffffff, "R1"), 2);
+	assert.equal(q.countEffects(12, 0xffffffff, 0xffffffff, "", "S1"), 2);
+});
+
+test("removal marks JUST_EXPIRED + Cleanup sweeps (EffectQueue.cpp:1321,446)", () => {
+	const q = new EffectQueue();
+	q.addEffect(fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	q.addEffect(fx({ Opcode: 12, TimingMode: FX_DURATION.JUST_EXPIRED })); // already dead
+	q.addEffect(fx({ Opcode: 17, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	q.removeAllEffects(12);
+	assert.equal(q.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(q.effects[1].TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(q.effects[2].TimingMode, FX_DURATION.INSTANT_LIMITED, "other opcode untouched");
+	q.cleanup();
+	assert.equal(q.getEffectsCount(), 1);
+	assert.equal(q.effects[0].Opcode, 17);
+});
+
+test("RemoveExpiredEffects duration vs permanent + overflow (EffectQueue.cpp:1623)", () => {
+	const q = new EffectQueue({ getGameTime: () => 100 });
+	q.addEffect(fx({ Opcode: 1, TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 150 }));
+	q.addEffect(fx({ Opcode: 2, TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 50 }));
+	q.addEffect(fx({ Opcode: 3, TimingMode: FX_DURATION.INSTANT_PERMANENT, Duration: 50 }));
+	q.removeExpiredEffects(0);
+	assert.equal(q.effects[0].TimingMode, FX_DURATION.INSTANT_LIMITED, "150 > 100 survives");
+	assert.equal(q.effects[1].TimingMode, FX_DURATION.JUST_EXPIRED, "50 <= 100 expired");
+	assert.equal(q.effects[2].TimingMode, FX_DURATION.INSTANT_PERMANENT, "permanent survives");
+	// futuretime overflow guard
+	const q2 = new EffectQueue({ getGameTime: () => 0xfffffff0 });
+	q2.addEffect(fx({ Opcode: 1, TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 100 }));
+	q2.removeExpiredEffects(0xffffffff);
+	assert.equal(q2.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED, "overflow → max time");
+});
+
+test("RemoveAllNonPermanentEffects + RemoveEquippingEffects (EffectQueue.cpp:1644,1396)", () => {
+	const q = new EffectQueue();
+	q.addEffect(fx({ Opcode: 1, TimingMode: FX_DURATION.INSTANT_LIMITED })); // removable
+	q.addEffect(fx({ Opcode: 2, TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED })); // not removable
+	q.removeAllNonPermanentEffects();
+	assert.equal(q.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(q.effects[1].TimingMode, FX_DURATION.INSTANT_WHILE_EQUIPPED);
+	// equipping by slot
+	const q2 = new EffectQueue();
+	q2.addEffect(fx({ Opcode: 1, InventorySlot: 5, TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED }));
+	q2.addEffect(fx({ Opcode: 2, InventorySlot: 6, TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED }));
+	assert.ok(q2.removeEquippingEffects(5));
+	assert.equal(q2.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED);
+	assert.equal(q2.effects[1].TimingMode, FX_DURATION.INSTANT_WHILE_EQUIPPED);
+	assert.ok(!q2.removeEquippingEffects(99));
+});
+
+test("ApplyAllEffects reinit-on-load flag (EffectQueue.cpp:432–444)", () => {
+	const seen = [];
+	const q = new EffectQueue({
+		opcodeFlags: (op) => (op === 120 ? EFFECT_FLAGS.REINIT_ON_LOAD : 0),
+		applyEffect: (_target, fx, first) => seen.push([fx.Opcode, first]),
+	});
+	q.addEffect(fx({ Opcode: 120 }));
+	q.addEffect(fx({ Opcode: 12 }));
+	q.applyAllEffects({});
+	assert.deepEqual(
+		seen,
+		[
+			[120, 1],
+			[12, 0],
+		],
+		"reinit opcode → first=1",
+	);
+	assert.equal(FX_RESULT.ABORT, 0);
+	assert.equal(FX_RESULT.APPLIED, 1);
+	assert.equal(FX_RESULT.INSERT, 4);
+});

@@ -1530,14 +1530,22 @@
 			"functions": 85,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/EffectQueue.js",
+			"tests": ["packages/engine/test/effectqueue.test.js"],
+			"round": 325,
+			"notes": "queue-management/query slice: FX_RESULT/RL/BNC/IMM/EFFECT_FLAGS, timing tables (delayType/isRemovable/isLive/triggeredEffect), container add/remove/create, query family (HasOpcode/Param/Pair/Resource/CountEffects), removal/cleanup/expiry, ApplyAllEffects; opcode-dispatch ApplyEffect/AddEffect gates pending"
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/EffectQueue.js",
+			"tests": ["packages/engine/test/effectqueue.test.js"],
+			"round": 325,
+			"notes": "queue-management/query slice: FX_RESULT/RL/BNC/IMM/EFFECT_FLAGS, timing tables (delayType/isRemovable/isLive/triggeredEffect), container add/remove/create, query family (HasOpcode/Param/Pair/Resource/CountEffects), removal/cleanup/expiry, ApplyAllEffects; opcode-dispatch ApplyEffect/AddEffect gates pending"
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,

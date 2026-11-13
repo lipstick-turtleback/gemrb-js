@@ -7049,3 +7049,29 @@ round-323 stat system.
 - **dispatchPCFs** (Actor.cpp:2857): the post-change loop — first fires all,
   otherwise only changed stats. Die/VerbalConstant are injected hooks (the full
   Die method + RefreshEffects ordering with fxqueue/AC/PCStats are later slices).
+
+## 2026-11-13 — round 325: EffectQueue queue-management/query slice (wave 3)
+
+`core/EffectQueue.h/.cpp` partial — the container + timing + query slice
+verified (217 engine pins). The opcode-dispatch ApplyEffect/AddEffect gates
+(resistance/level/bounce/immunity + handler dispatch) are the next slice.
+
+- **Vocabularies**: FX_RESULT (ABORT 0/APPLIED 1/PERMANENT 2/NOT_APPLIED 3/
+  INSERT 4), RL_* remove-level flags, BNC_*/IMM_* bounce/immunity bits,
+  EFFECT_FLAGS (REINIT_ON_LOAD 8, NO_ACTOR 4, TAMING 64, …), MAX_EFFECTS 512.
+- **Timing classification** (EffectQueue.cpp:267–305): the fx_prepared/
+  fx_removable/fx_live/fx_triggered tables + delayType/isRemovable/isLive/
+  triggeredEffect. The helpers mask the low byte (upstream takes ieByte,
+  truncating the ABSOLUTE 0x1000 bit) — pinned.
+- **Container**: addEffect (push/insert), removeEffect (content match via
+  Effect.equals), createEffect (FX_TARGET_SELF, ProbabilityRangeMax 100, Pos
+  invalid, 0xffffffff→null), createEffectCopy, modifyAllEffectSources.
+- **Query family** (the MATCH_OPCODE+MATCH_LIVE_FX macros → predicates):
+  hasOpcode/hasEffect (EffectRef resolver injected)/hasOpcodeWithParam/
+  hasOpcodeWithParamPair (param1 0 wildcard)/hasOpcodeWithResource/
+  countEffects (0xffffffff wildcards + resource/source filters).
+- **Removal**: removeAllEffects(opcode)/WithProjectile/RemoveEquippingEffects
+  (slot + INSTANT_WHILE_EQUIPPED) mark JUST_EXPIRED; removeExpiredEffects
+  (duration vs permanent, overflow guard); removeAllNonPermanentEffects
+  (isRemovable); cleanup sweeps tombstones; applyAllEffects (REINIT_ON_LOAD →
+  first=1, injected applyEffect/opcodeFlags).

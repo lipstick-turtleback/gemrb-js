@@ -35,6 +35,20 @@ export {
 	MAX_TIMING_MODE,
 	SF,
 } from "./core/Effect.js";
+export {
+	BNC,
+	delayType,
+	EFFECT_FLAGS,
+	EffectQueue,
+	FX_RESULT,
+	IMM,
+	isLive,
+	isRemovable,
+	MAX_EFFECTS,
+	RL,
+	TimingType,
+	triggeredEffect,
+} from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export {
