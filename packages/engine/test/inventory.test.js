@@ -1,0 +1,327 @@
+// Wave-1 faithful port pins: core/Inventory.cpp core storage slice (round 316).
+// Slot config, weight law, queries, add/remove/merge/destroy, store purchases,
+// depletion/recharge, expiry, and the equipped-slot arithmetic.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+	ASI,
+	CREItem,
+	IE_INV_DEPLETABLE,
+	IE_INV_ITEM,
+	IE_ITEM_RECHARGE,
+	Inventory,
+	ITMExtHeader,
+	Item,
+	ieInventoryType,
+	STOItem,
+	StoreActionType,
+} from "../src/index.js";
+
+// BG2-like slot layout: 0 helm, 1 armor, 2 shield, 3 melee, 4-7 inventory
+function configSlots() {
+	Inventory.init();
+	Inventory.setHeadSlot(0);
+	Inventory.setArmorSlot(1);
+	Inventory.setShieldSlot(2);
+	Inventory.setWeaponSlot(3);
+	Inventory.setInventorySlot(4);
+	Inventory.setInventorySlot(5);
+	Inventory.setInventorySlot(6);
+	Inventory.setInventorySlot(7);
+	Inventory.setFistSlot(8);
+	Inventory.setMagicSlot(9);
+}
+const cre = (o) => Object.assign(new CREItem(), o);
+const inv = (n, services) => {
+	configSlots();
+	const i = new Inventory(services);
+	i.setSlotCount(n);
+	return i;
+};
+
+test("static slot config + IWD2 quickslot mapping (Inventory.cpp:1166–1290)", () => {
+	configSlots();
+	assert.equal(Inventory.getWeaponSlot(), 3);
+	assert.equal(Inventory.getInventorySlot(), 4);
+	assert.equal(Inventory.getArmorSlot(), 1);
+	assert.equal(Inventory.getWeaponQuickSlot(5), 2, "5 − melee 3");
+	Inventory.init(() => true); // IWD2
+	Inventory.setWeaponSlot(3);
+	assert.equal(Inventory.getWeaponQuickSlot(5), 1, "IWD2: (5−3)/2");
+	assert.equal(Inventory.getWeaponSlotFromQuick(1), 5, "IWD2: 1*2+3");
+	configSlots();
+});
+
+test("weight law: cached weight, stack multiply, MOVABLE→UNDROPPABLE (Inventory.cpp:137–171)", () => {
+	const i = inv(4, { getItem: () => ({ Weight: 5 }) });
+	i.Slots[0] = cre({
+		ItemResRef: "A",
+		Weight: -1,
+		Flags: IE_INV_ITEM.MOVABLE,
+		Usages: [3, 0, 0],
+		MaxStackAmount: 10,
+	});
+	i.calculateWeight();
+	assert.equal(i.Slots[0].Weight, 5, "resolved from item");
+	assert.equal(i.getWeight(), 15, "5 × 3 stacked");
+	assert.ok(!(i.Slots[0].Flags & IE_INV_ITEM.UNDROPPABLE), "movable stays droppable");
+	// non-movable becomes undroppable
+	i.Slots[1] = cre({ ItemResRef: "B", Weight: -1, Flags: 0, Usages: [0, 0, 0], MaxStackAmount: 0 });
+	i.calculateWeight();
+	assert.ok(i.Slots[1].Flags & IE_INV_ITEM.UNDROPPABLE);
+	assert.equal(i.getWeight(), 20, "15 + 5×1");
+	// owner encumbrance
+	const owner = {
+		SetBase: (_stat, val) => {
+			owner.enc = val;
+		},
+	};
+	i.setOwner(owner);
+	i.calculateWeight();
+	assert.equal(owner.enc, 20);
+});
+
+test("queries: hasItemInSlot/isSlotEmpty/countItems/hasItem/findItem", () => {
+	const i = inv(10);
+	i.Slots[3] = cre({ ItemResRef: "SW1H01", Flags: IE_INV_ITEM.IDENTIFIED });
+	i.Slots[4] = cre({ ItemResRef: "POTN08", Flags: IE_INV_ITEM.STACKED, Usages: [5, 0, 0] });
+	assert.ok(i.hasItemInSlot("SW1H01", 3));
+	assert.ok(i.hasItemInSlot("", 3));
+	assert.ok(!i.hasItemInSlot("SW1H01", 4));
+	assert.ok(i.isSlotEmpty(0));
+	assert.ok(!i.isSlotEmpty(3));
+	assert.equal(i.countItems("POTN08", true), 5, "stacks counted by heap");
+	assert.equal(i.countItems("POTN08", false), 1);
+	assert.equal(i.countItems("", false), 2);
+	assert.ok(i.hasItem("SW1H01", IE_INV_ITEM.IDENTIFIED));
+	assert.ok(!i.hasItem("SW1H01", IE_INV_ITEM.STOLEN));
+	assert.ok(i.hasItem("SW1H01", IE_INV_ITEM.STOLEN, 0, 1), "negate");
+	assert.equal(i.findItem("POTN08", 0), 4);
+	assert.equal(i.findItem("NOPE", 0), -1);
+	// undroppable skipped when flags 0
+	i.Slots[5] = cre({ ItemResRef: "X", Flags: IE_INV_ITEM.UNDROPPABLE });
+	assert.equal(i.findItem("X", 0), -1);
+	assert.equal(i.findItem("X", IE_INV_ITEM.UNDROPPABLE), 5);
+});
+
+test("removeItem splits stacks; removeItemByRef flag mask (Inventory.cpp:530–584)", () => {
+	const i = inv(6);
+	i.Slots[4] = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [5, 0, 0],
+		Weight: 1,
+		MaxStackAmount: 10,
+	});
+	const split = i.removeItem(4, 2);
+	assert.equal(split.Usages[0], 2);
+	assert.equal(i.Slots[4].Usages[0], 3);
+	assert.ok(i.Slots[4], "slot kept on partial");
+	const all = i.removeItem(4, 99);
+	assert.equal(all.Usages[0], 3);
+	assert.equal(i.Slots[4], null, "full remove nulls the slot");
+	// by-ref: undroppable blocks when flags 0
+	i.Slots[5] = cre({ ItemResRef: "X", Flags: IE_INV_ITEM.UNDROPPABLE });
+	assert.equal(i.removeItemByRef("X", 0).slot, -1);
+	assert.equal(i.removeItemByRef("X", IE_INV_ITEM.UNDROPPABLE).slot, 5);
+});
+
+test("killSlot: heap erase vs creature null (Inventory.cpp:329–360)", () => {
+	const heap = new Inventory();
+	heap.setInventoryType(ieInventoryType.HEAP);
+	heap.addItem(cre({ ItemResRef: "A", Weight: 1 }));
+	heap.addItem(cre({ ItemResRef: "B", Weight: 1 }));
+	heap.killSlot(0);
+	assert.equal(heap.getSlotCount(), 1);
+	assert.equal(heap.Slots[0].ItemResRef, "B", "heap erases");
+	const cre_inv = inv(4);
+	cre_inv.setInventoryType(ieInventoryType.CREATURE);
+	cre_inv.Slots[3] = cre({ ItemResRef: "A", Weight: 1 });
+	cre_inv.killSlot(3);
+	assert.equal(cre_inv.Slots[3], null, "creature nulls");
+	assert.equal(cre_inv.getSlotCount(), 4);
+});
+
+test("destroyItem count + stacked (Inventory.cpp:479–528)", () => {
+	const i = inv(6);
+	i.Slots[4] = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [5, 0, 0],
+		Weight: 1,
+	});
+	i.Slots[5] = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [3, 0, 0],
+		Weight: 1,
+	});
+	assert.equal(i.destroyItem("POTN08", 0, 6), 6, "5 + 1 partial");
+	assert.equal(i.Slots[4].Usages[0], 2, "5 − 3 taken from second... reverse scan");
+});
+
+test("addSlotItem: heap, specific slot, merge, autoequip (Inventory.cpp:603–656)", () => {
+	const heap = new Inventory();
+	heap.setInventoryType(ieInventoryType.HEAP);
+	assert.equal(heap.addSlotItem(cre({ ItemResRef: "A", Weight: 1 }), -1), ASI.SUCCESS);
+	assert.equal(heap.getSlotCount(), 1);
+	const i = inv(8, { getItem: () => ({ Weight: 2 }) });
+	// Weight -1 (uncached) so calculateWeight's resolve branch keeps ACQUIRED
+	assert.equal(i.addSlotItem(cre({ ItemResRef: "SW1H01", Weight: -1 }), 3), ASI.SUCCESS);
+	assert.ok(i.Slots[3]);
+	assert.ok(i.Slots[3].Flags & IE_INV_ITEM.ACQUIRED);
+	// merge into occupied stacked slot
+	i.Slots[4] = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [2, 0, 0],
+		MaxStackAmount: 5,
+		Weight: 1,
+	});
+	const more = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [2, 0, 0],
+		MaxStackAmount: 5,
+		Weight: 1,
+	});
+	assert.equal(i.addSlotItem(more, 4), ASI.SUCCESS);
+	assert.equal(i.Slots[4].Usages[0], 4);
+	// whyCantEquip blocks
+	const blocked = inv(8, { whyCantEquip: () => 0 });
+	assert.equal(blocked.addSlotItem(cre({ ItemResRef: "X" }), 3), ASI.FAILED);
+});
+
+test("mergeItems chunk clamp + partial (Inventory.cpp:2152–2177)", () => {
+	const i = inv(6);
+	i.Slots[4] = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [4, 0, 0],
+		MaxStackAmount: 5,
+		Weight: 1,
+	});
+	const item = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [3, 0, 0],
+		MaxStackAmount: 5,
+		Weight: 1,
+	});
+	assert.equal(i.mergeItems(4, item), ASI.PARTIAL, "only 1 fits");
+	assert.equal(i.Slots[4].Usages[0], 5);
+	assert.equal(item.Usages[0], 2);
+	// full merge
+	const _item2 = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [0, 0, 0],
+		MaxStackAmount: 5,
+	});
+	i.Slots[4].Usages[0] = 3;
+	const item3 = cre({
+		ItemResRef: "POTN08",
+		Flags: IE_INV_ITEM.STACKED,
+		Usages: [2, 0, 0],
+		MaxStackAmount: 5,
+	});
+	assert.equal(i.mergeItems(4, item3), ASI.SUCCESS);
+	assert.equal(item3.Usages[0], 0);
+	// incompatible
+	assert.equal(
+		i.mergeItems(4, cre({ ItemResRef: "OTHER", Flags: IE_INV_ITEM.STACKED })),
+		ASI.FAILED,
+	);
+	assert.ok(i.itemsAreCompatible(i.Slots[4], item3));
+	assert.ok(
+		!i.itemsAreCompatible(i.Slots[4], cre({ ItemResRef: "POTN08", Flags: 0 })),
+		"non-stacked source",
+	);
+});
+
+test("addStoreItem purchase loop + stolen flag (Inventory.cpp:677–711)", () => {
+	const i = inv(8);
+	const sto = Object.assign(new STOItem(), {
+		ItemResRef: "POTN08",
+		PurchasedAmount: 3,
+		AmountInStock: 5,
+		Usages: [1, 0, 0],
+		MaxStackAmount: 5,
+		Weight: 1,
+	});
+	const ret = i.addStoreItem(sto, StoreActionType.BuySell);
+	assert.equal(ret, ASI.SUCCESS);
+	assert.equal(sto.PurchasedAmount, 0);
+	assert.equal(sto.AmountInStock, 2, "5 − 3");
+	// steal flags stolen (non-PST)
+	const i2 = inv(8);
+	const sto2 = Object.assign(new STOItem(), {
+		ItemResRef: "A",
+		PurchasedAmount: 1,
+		AmountInStock: 1,
+		Usages: [0, 0, 0],
+		Weight: 1,
+	});
+	i2.addStoreItem(sto2, StoreActionType.Steal);
+	assert.ok(i2.hasItem("A", IE_INV_ITEM.STOLEN), "stolen flag set (non-PST)");
+});
+
+test("depleteItem + chargeAllItems (Inventory.cpp:730–766, 2070–2091)", () => {
+	const itm = new Item();
+	itm.ItemType = 5;
+	itm.extHeaders = [
+		Object.assign(new ITMExtHeader(), { Charges: 10, RechargeFlags: IE_ITEM_RECHARGE.RECHARGE }),
+	];
+	const i = inv(6, { getItem: () => itm, querySlotType: () => 0 });
+	i.Slots[4] = cre({ ItemResRef: "WAND", Flags: IE_INV_DEPLETABLE, Usages: [5, 0, 0], Weight: 1 });
+	i.Slots[5] = cre({
+		ItemResRef: "CRIT",
+		Flags: IE_INV_DEPLETABLE | IE_INV_ITEM.CRITICAL,
+		Usages: [5, 0, 0],
+		Weight: 1,
+	});
+	i.depleteItem(1);
+	assert.deepEqual(i.Slots[4].Usages, [0, 0, 0], "depleted");
+	assert.equal(i.Slots[5].Usages[0], 5, "critical spared");
+	i.chargeAllItems(3);
+	assert.equal(i.Slots[4].Usages[0], 3, "min(10, 0+3)");
+	i.chargeAllItems(0);
+	assert.equal(i.Slots[4].Usages[0], 10, "full recharge");
+});
+
+test("backpack/blocked/equipped-slot arithmetic + expiry (Inventory.cpp)", () => {
+	const i = inv(10);
+	assert.ok(i.inBackpack(5));
+	assert.ok(!i.inBackpack(3));
+	i.Slots[2] = cre({ ItemResRef: "SHLD", Weight: 1 });
+	assert.ok(i.isSlotBlocked(3), "shield slot occupied blocks melee");
+	assert.equal(i.getEquippedSlot(), Inventory.getFistSlot(), "unequipped → fist");
+	i.setEquipped(0, 0);
+	assert.equal(i.getEquippedSlot(), 3, "0 + melee 3");
+	assert.equal(i.getShieldSlot(), 2);
+	// expiry
+	i.Slots[4] = cre({ ItemResRef: "TEMP", Expired: 2, Weight: 1 });
+	i.resolveItemExpiry(100);
+	assert.equal(i.Slots[4].Expired, 100 + 48 + 255);
+	let broken = -1;
+	i.services.breakItemSlot = (s) => {
+		broken = s;
+	};
+	i.checkExpiry(200); // 403 <= 200+255 → expires
+	assert.equal(broken, 4);
+});
+
+test("copyFrom marks undroppable + preserves equipped (Inventory.cpp:99–128)", () => {
+	const src = inv(6);
+	src.Slots[3] = cre({ ItemResRef: "SW1H01", Weight: 3, Flags: IE_INV_ITEM.IDENTIFIED });
+	src.setEquipped(0, 1);
+	const dst = new Inventory();
+	dst.copyFrom(src);
+	assert.equal(dst.getSlotCount(), 6);
+	assert.ok(dst.Slots[3].Flags & IE_INV_ITEM.UNDROPPABLE);
+	assert.equal(dst.getEquipped(), 0);
+	assert.equal(dst.getEquippedHeader(), 1);
+});

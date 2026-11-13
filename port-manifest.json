@@ -2177,7 +2177,11 @@
 			"functions": 91,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Inventory.js",
+			"tests": ["packages/engine/test/inventory.test.js"],
+			"round": 316,
+			"notes": "core storage slice done: slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, equipped-slot arithmetic, copyFrom. Equip/weapon-animation slice pending (EquipItem/UnEquipItem/WhyCantEquip/AddSlotEffects/CacheWeaponInfo/DropItemAtLocation/GetUsedWeapon/FindRanged*)"
 		},
 		"core/Inventory.h": {
 			"loc": 373,
@@ -2186,7 +2190,7 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/core/Inventory.js",
-			"tests": ["packages/engine/test/store.test.js"],
+			"tests": ["packages/engine/test/inventory.test.js", "packages/engine/test/store.test.js"],
 			"round": 315,
 			"notes": "record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp slices)"
 		},

@@ -6805,3 +6805,42 @@ Effect/Item/Spell data-class trio every importer and subsystem reads.
 - Service injection continues the Item/Spell pattern: gamedata GetItem/
   FreeItem, HasFeature, getSelectedPC arrive via `services`; the logic is
   ported verbatim and pinned with stubs.
+
+## 2026-11-13 — round 316: Inventory core storage slice (wave 1)
+
+`core/Inventory.cpp` partial — the core storage/query/weight/add/remove/merge
+slice (~30 methods) verified; 143 engine pins. The equip/weapon-animation
+methods are the next slice.
+
+- **Static slot configuration** (Inventory.cpp:27–40, 1166–1290): the
+  SLOTTYPE.2DA-driven indices (HEAD/ARMOR/SHIELD/MELEE±LAST/RANGED/QUICK/INV/
+  FIST/MAGIC/LEFT) as module state with Init + setters/getters; the IWD2
+  weapon-set quickslot mapping (HAS_WEAPON_SETS feature, slot/2 ↔ quick*2).
+- **Weight law** (CalculateWeight): cached Weight −1 resolves from the Item;
+  non-MOVABLE items become UNDROPPABLE (the BG2 portal key); cached weights
+  clear ACQUIRED; stack count multiplies (Usages[0] when MaxStackAmount);
+  Owner.SetBase(IE_ENCUMBRANCE). Dug: ACQUIRED is transient — set by
+  AddSlotItem then cleared by CalculateWeight for cached-weight items.
+- **Queries**: HasItemInSlot/IsSlotEmpty/HasItemType (the 256-bit ItemTypes
+  mask)/CountItems (stacks by heap, fist skipped for "")/HasItem (creFlags +
+  IE_ITEM flags, negate bits 1/2)/FindItem (flags^UNDROPPABLE mask,
+  NO_DROP_CAN_MOVE feature, skip count).
+- **Mutation**: KillSlot (HEAP splice vs CREATURE null-out + ItemExcl/ItemTypes
+  clear), RemoveItem (stack split vs full), RemoveItem-by-ref (the
+  flags^UNDROPPABLE transfer mask), DestroyItem (reverse scan, count cap,
+  stacked partial), SetSlotItem, AddSlotItem (heap dump, specific slot with
+  WhyCantEquip gate, merge, autoequip skipping the magic slot + disabled quick
+  slots), TryEquipAll, AddStoreItem (PurchasedAmount loop, STOLEN on steal
+  non-PST, stock decrement, infinite supply), MergeItems (max-stack chunk
+  clamp, PARTIAL/SUCCESS), ItemsAreCompatible.
+- **Upkeep**: DepleteItem (CRITICAL spared, IE_INV_DEPLETABLE mask, weapons
+  spared when flags 0), ChargeAllItems (RECHARGE flag, hours cap),
+  FindCandidateSlot, InBackpack, IsSlotBlocked (shield/IWD2 offhand),
+  GetShieldSlot/GetEquippedSlot (IW_NO_EQUIPPED → fist, IWD2 arithmetic),
+  ResolveItemExpiry/CheckExpiry (the +255 marker), CopyFrom (undroppable
+  simulacrum guard).
+- **Service injection** continues the pattern: gamedata GetItem, HasFeature,
+  QuerySlotType/Effects, store count, displaymsg, and the equip hooks
+  (whyCantEquip/equipItem/breakItemSlot/removeSlotEffects/cacheAllWeaponInfo)
+  arrive via `services` with permissive defaults; the equip slice fills them.
+  CREItem↔STOItem circular import (Store↔Inventory) resolves at call time.

@@ -110,3 +110,689 @@ export class CREItem {
 		this.Expired = hour + this.Expired * 24 + 255;
 	}
 }
+
+// ===========================================================================
+// Inventory class — core storage/query/weight/add/remove/merge slice
+// (round 316, wave 1). The equip/weapon-animation methods (EquipItem,
+// UnEquipItem, WhyCantEquip, AddSlotEffects, CacheWeaponInfo, DropItemAtLocation,
+// GetUsedWeapon, FindRanged*, EnforceUsability, …) land in the next slice; the
+// hooks they fill (whyCantEquip/equipItem/breakItemSlot/removeSlotEffects) are
+// injected here with permissive defaults so the storage law is testable now.
+// ===========================================================================
+
+import { IE } from "../includes/ie_stats.js";
+import { HCStrings } from "../includes/strrefs.js";
+import { GFFlags, setBits } from "./globals.js";
+import { IE_ITEM_RECHARGE } from "./Item.js";
+import { StoreActionType } from "./Store.js";
+
+// --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
+let SLOT_HEAD = -1;
+let SLOT_MAGIC = -1;
+let SLOT_FIST = -1;
+let SLOT_MELEE = -1;
+let LAST_MELEE = -1;
+let SLOT_RANGED = -1;
+let LAST_RANGED = -1;
+let SLOT_QUICK = -1;
+let LAST_QUICK = -1;
+let SLOT_INV = -1;
+let LAST_INV = -1;
+let SLOT_LEFT = -1;
+let SLOT_ARMOR = -1;
+let IWD2 = false;
+
+/** ItemExtHeader (Inventory.h:110–133) — the usable-item mash record. */
+export class ItemExtHeader {
+	constructor() {
+		this.slot = 0;
+		this.headerindex = 0;
+		this.AttackType = 0;
+		this.UseIcon = "";
+		this.Tooltip = 0;
+		this.Target = 0;
+		this.TargetNumber = 0;
+		this.Range = 0;
+		this.Charges = 0;
+		this.ChargeDepletion = 0;
+		this.ProjectileAnimation = 0;
+		this.itemName = "";
+	}
+
+	/** CopyITMExtHeader (Inventory.cpp:51–62). */
+	copyITMExtHeader(src) {
+		this.AttackType = src.AttackType;
+		this.UseIcon = src.UseIcon;
+		this.Tooltip = src.Tooltip;
+		this.Target = src.Target;
+		this.TargetNumber = src.TargetNumber;
+		this.Range = src.Range;
+		this.Charges = src.Charges;
+		this.ChargeDepletion = src.ChargeDepletion;
+		this.ProjectileAnimation = src.ProjectileAnimation;
+	}
+}
+
+const _ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
+
+/** Inventory (Inventory.h:188–372). */
+export class Inventory {
+	constructor(services = {}) {
+		this.Slots = [];
+		this.Owner = null;
+		this.InventoryType = ieInventoryType.HEAP;
+		this.Weight = 0;
+		this.Equipped = IW_NO_EQUIPPED;
+		this.EquippedHeader = 0;
+		this.ItemExcl = 0; // not saved
+		this.ItemTypes = [0, 0, 0, 0, 0, 0, 0, 0]; // 256 bits
+		this.services = services;
+	}
+
+	// --- static slot configuration (Inventory.cpp:74–97, 1166–1290) ---
+	static init(hasFeature = () => false) {
+		SLOT_MAGIC = SLOT_FIST = SLOT_MELEE = LAST_MELEE = -1;
+		SLOT_RANGED = LAST_RANGED = SLOT_QUICK = LAST_QUICK = -1;
+		SLOT_LEFT = SLOT_ARMOR = SLOT_HEAD = SLOT_INV = LAST_INV = -1;
+		IWD2 = hasFeature(GFFlags.HAS_WEAPON_SETS);
+	}
+	static setHeadSlot(arg) {
+		SLOT_HEAD = arg;
+	}
+	static setFistSlot(arg) {
+		SLOT_FIST = arg;
+	}
+	static setMagicSlot(arg) {
+		SLOT_MAGIC = arg;
+	}
+	static setWeaponSlot(arg) {
+		if (SLOT_MELEE === -1) SLOT_MELEE = arg;
+		LAST_MELEE = arg;
+	}
+	static setRangedSlot(arg) {
+		if (SLOT_RANGED === -1) SLOT_RANGED = arg;
+		LAST_RANGED = arg;
+	}
+	static setQuickSlot(arg) {
+		if (SLOT_QUICK === -1) SLOT_QUICK = arg;
+		LAST_QUICK = arg;
+	}
+	static setInventorySlot(arg) {
+		if (SLOT_INV === -1) SLOT_INV = arg;
+		LAST_INV = arg;
+	}
+	static setArmorSlot(arg) {
+		if (SLOT_ARMOR === -1) SLOT_ARMOR = arg;
+	}
+	static setShieldSlot(arg) {
+		if (SLOT_LEFT !== -1) return;
+		SLOT_LEFT = arg;
+	}
+	static getHeadSlot() {
+		return SLOT_HEAD;
+	}
+	static getFistSlot() {
+		return SLOT_FIST;
+	}
+	static getMagicSlot() {
+		return SLOT_MAGIC;
+	}
+	static getWeaponSlot() {
+		return SLOT_MELEE;
+	}
+	static getRangedSlot() {
+		return SLOT_RANGED;
+	}
+	static getQuickSlot() {
+		return SLOT_QUICK;
+	}
+	static getInventorySlot() {
+		return SLOT_INV;
+	}
+	static getArmorSlot() {
+		return SLOT_ARMOR;
+	}
+	static getShieldSlotStatic() {
+		return SLOT_LEFT;
+	}
+	static getWeaponQuickSlot(weaponslot) {
+		let slot = weaponslot - SLOT_MELEE;
+		if (IWD2 && slot >= 0 && slot <= 7) slot = Math.trunc(slot / 2);
+		return slot;
+	}
+	static getWeaponSlotFromQuick(quickslot) {
+		let q = quickslot;
+		if (IWD2 && q >= 0 && q <= 3) q *= 2;
+		return q + SLOT_MELEE;
+	}
+
+	// --- service accessors ---
+	svc() {
+		return {
+			getItem: () => null,
+			hasFeature: () => false,
+			querySlotType: () => SLOT.ANY,
+			querySlotEffects: () => 0,
+			storeCountItems: () => 0,
+			displayMsg: () => {},
+			whyCantEquip: () => HCStrings.count, // count == "no objection"
+			equipItem: () => true,
+			breakItemSlot: (slot) => this.killSlot(slot),
+			removeSlotEffects: () => {},
+			cacheAllWeaponInfo: () => {},
+			...this.services,
+		};
+	}
+
+	setInventoryType(arg) {
+		this.InventoryType = arg;
+	}
+	setOwner(act) {
+		this.Owner = act;
+	}
+	getSlotCount() {
+		return this.Slots.length;
+	}
+	getWeight() {
+		return this.Weight;
+	}
+	getEquipped() {
+		return this.Equipped;
+	}
+	getEquippedHeader() {
+		return this.EquippedHeader;
+	}
+	setEquipped(slot, header) {
+		this.Equipped = slot;
+		this.EquippedHeader = header;
+	}
+
+	/** SetSlotCount (Inventory.cpp:222–231) — first-time only. */
+	setSlotCount(size) {
+		if (this.Slots.length !== 0) throw new Error("Inventory size changed???");
+		this.Slots = new Array(size).fill(null);
+	}
+
+	/** AddItem (Inventory.cpp:130–135) — heap append. */
+	addItem(item) {
+		if (!item) return;
+		this.Slots.push(item);
+		this.calculateWeight();
+	}
+
+	/** CalculateWeight (Inventory.cpp:137–171). */
+	calculateWeight() {
+		const { getItem } = this.svc();
+		this.Weight = 0;
+		for (const slot of this.Slots) {
+			if (!slot) continue;
+			if (slot.Weight === -1) {
+				const itm = getItem(slot.ItemResRef);
+				if (!itm) {
+					slot.Weight = 0;
+					continue;
+				}
+				slot.Weight = itm.Weight;
+				// some items can't be dropped once picked up (BG2 portal key)
+				if (!(slot.Flags & IE_INV_ITEM.MOVABLE)) {
+					slot.Flags |= IE_INV_ITEM.UNDROPPABLE;
+				}
+			} else {
+				slot.Flags &= ~IE_INV_ITEM.ACQUIRED;
+			}
+			if (slot.Weight > 0) {
+				Weight_add(this, slot);
+			}
+		}
+		if (this.Owner?.SetBase) {
+			this.Owner.SetBase(IE.IE_ENCUMBRANCE, this.Weight);
+		}
+	}
+
+	/** GetSlotItem (Inventory.cpp:894–900). */
+	getSlotItem(slot) {
+		if (slot >= this.Slots.length) throw new Error(`Invalid slot: ${slot}`);
+		return this.Slots[slot];
+	}
+
+	/** GetItemFlag (Inventory.cpp:902–909). */
+	getItemFlag(slot) {
+		const item = this.getSlotItem(slot);
+		return item ? item.Flags : 0;
+	}
+
+	/** ChangeItemFlag (Inventory.cpp:911–921). */
+	changeItemFlag(slot, arg, op) {
+		const item = this.getSlotItem(slot);
+		if (!item) return false;
+		item.Flags = setBits(item.Flags, arg, op);
+		return true;
+	}
+
+	/** HasItemInSlot (Inventory.cpp:233–246) — "" checks filled. */
+	hasItemInSlot(resref, slot) {
+		if (slot >= this.Slots.length) return false;
+		const item = this.Slots[slot];
+		if (!item) return false;
+		return resref === "" || item.ItemResRef === resref;
+	}
+
+	/** IsSlotEmpty (Inventory.cpp:248–251). */
+	isSlotEmpty(slot) {
+		return !this.hasItemInSlot("", slot);
+	}
+
+	/** HasItemType (Inventory.cpp:253–261). */
+	hasItemType(type) {
+		if (type > 255) return false;
+		const idx = Math.trunc(type / 32);
+		const bit = type % 32;
+		return (this.ItemTypes[idx] & (1 << bit)) !== 0;
+	}
+
+	/** CountItems (Inventory.cpp:263–296). */
+	countItems(resRef, stacks, checkBags = false) {
+		const { getItem, querySlotType, storeCountItems } = this.svc();
+		let count = 0;
+		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
+			const item = this.Slots[slot];
+			if (!item) continue;
+			if (resRef === "" || item.ItemResRef === resRef) {
+				if (stacks && item.Flags & IE_INV_ITEM.STACKED) {
+					count += item.Usages[0];
+				} else if (resRef === "" && slot === SLOT_FIST) {
+					continue;
+				} else {
+					count++;
+				}
+				continue;
+			}
+			if (!checkBags) continue;
+			const itemStore = getItem(item.ItemResRef);
+			if (!itemStore) continue;
+			if (querySlotType(itemStore.ItemType) & SLOT.BAG) {
+				count += storeCountItems(item.ItemResRef, resRef);
+			}
+		}
+		return count;
+	}
+
+	/** HasItem (Inventory.cpp:298–327). */
+	hasItem(resref, creFlags, flags = 0, negate = 0) {
+		const { getItem } = this.svc();
+		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
+			const item = this.Slots[slot];
+			if (!item) continue;
+			let match = (creFlags & item.Flags) !== creFlags;
+			match = negate & 1 ? !match : match;
+			if (match) continue;
+			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (flags) {
+				const item2 = getItem(item.ItemResRef);
+				if (!item2) continue;
+				match = (flags & item2.Flags) !== flags;
+				match = negate & 2 ? !match : match;
+				if (match) continue;
+			}
+			return true;
+		}
+		return false;
+	}
+
+	/** FindItem (Inventory.cpp:768–792) — flags==0 skips undroppable. */
+	findItem(resref, flags, skip = 0) {
+		const { hasFeature } = this.svc();
+		let mask = flags ^ IE_INV_ITEM.UNDROPPABLE;
+		if (hasFeature(GFFlags.NO_DROP_CAN_MOVE)) mask &= ~IE_INV_ITEM.UNDROPPABLE;
+		let remaining = skip;
+		for (let i = 0; i < this.Slots.length; i++) {
+			const item = this.Slots[i];
+			if (!item) continue;
+			if (mask & item.Flags) continue;
+			if (resref !== "" && item.ItemResRef !== resref) continue;
+			if (remaining) remaining--;
+			else return i;
+		}
+		return -1;
+	}
+
+	/** KillSlot (Inventory.cpp:329–360+) — heap erase vs creature null-out. */
+	killSlot(index) {
+		const { querySlotEffects, removeSlotEffects, cacheAllWeaponInfo, getItem } = this.svc();
+		if (this.InventoryType === ieInventoryType.HEAP) {
+			this.Slots.splice(index, 1);
+			return;
+		}
+		const item = this.Slots[index];
+		if (!item) {
+			cacheAllWeaponInfo();
+			return;
+		}
+		this.Slots[index] = null;
+		this.calculateWeight();
+		const effect = querySlotEffects(index);
+		if (!effect) {
+			cacheAllWeaponInfo();
+			return;
+		}
+		removeSlotEffects(index);
+		const itm = getItem(item.ItemResRef);
+		if (itm) {
+			this.ItemExcl &= ~itm.ItemExcl;
+			const pos = Math.trunc(itm.ItemType / 32);
+			const bit = itm.ItemType % 32;
+			if (pos < 8) this.ItemTypes[pos] &= ~(1 << bit);
+		}
+		cacheAllWeaponInfo();
+	}
+
+	/** DestroyItem (Inventory.cpp:479–528). */
+	destroyItem(resref, flags, count) {
+		const { displayMsg } = this.svc();
+		let destructed = 0;
+		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
+			if (slot === SLOT_FIST) continue;
+			let item = this.Slots[slot];
+			if (!item) continue;
+			if ((flags & item.Flags) !== flags) continue;
+			if (resref !== "" && item.ItemResRef !== resref) continue;
+			let removed;
+			if (item.Flags & IE_INV_ITEM.STACKED) {
+				removed = item.Usages[0];
+				if (count && removed + destructed > count) {
+					removed = count - destructed;
+					item = this.removeItem(slot, removed);
+				} else {
+					this.killSlot(slot);
+				}
+			} else {
+				removed = 1;
+				this.killSlot(slot);
+			}
+			destructed += removed;
+			if (count && destructed >= count) break;
+		}
+		if (destructed && this.Owner?.InParty) {
+			displayMsg(HCStrings.LostItem);
+		}
+		return destructed;
+	}
+
+	/** RemoveItem(slot, count) (Inventory.cpp:530–555) — splits stacks. */
+	removeItem(slot, count = 0) {
+		if (slot >= this.Slots.length) throw new Error(`Invalid slot: ${slot}`);
+		const item = this.Slots[slot];
+		if (!item) return null;
+		if (!count || !(item.Flags & IE_INV_ITEM.STACKED) || count >= item.Usages[0]) {
+			this.killSlot(slot);
+			return item;
+		}
+		const returned = new CREItem();
+		returned.ItemResRef = item.ItemResRef;
+		returned.Expired = item.Expired;
+		returned.Usages = [...item.Usages];
+		returned.Flags = item.Flags;
+		returned.Weight = item.Weight;
+		returned.MaxStackAmount = item.MaxStackAmount;
+		item.Usages[0] -= count;
+		returned.Usages[0] = count;
+		this.calculateWeight();
+		return returned;
+	}
+
+	/** RemoveItem(resref, flags, count) (Inventory.cpp:557–584) — by name. */
+	removeItemByRef(resref, flags, count = 0) {
+		const { hasFeature } = this.svc();
+		let mask = flags ^ IE_INV_ITEM.UNDROPPABLE;
+		if (hasFeature(GFFlags.NO_DROP_CAN_MOVE)) mask &= ~IE_INV_ITEM.UNDROPPABLE;
+		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
+			const item = this.Slots[slot];
+			if (!item) continue;
+			if (flags && (mask & item.Flags) === flags) continue;
+			if (!flags && (mask & item.Flags) !== 0) continue;
+			if (resref !== "" && item.ItemResRef !== resref) continue;
+			return { slot, item: this.removeItem(slot, count) };
+		}
+		return { slot: -1, item: null };
+	}
+
+	/** SetSlotItem (Inventory.cpp:586–601). */
+	setSlotItem(item, slot) {
+		if (slot >= this.Slots.length) throw new Error(`Invalid slot: ${slot}`);
+		this.Slots[slot] = item;
+		this.calculateWeight();
+	}
+
+	/** AddSlotItem (Inventory.cpp:603–656). */
+	addSlotItem(item, slot, slottype = -1, ranged = false) {
+		const { querySlotType, whyCantEquip, equipItem } = this.svc();
+		if (this.InventoryType === ieInventoryType.HEAP && slot < 0) {
+			this.addItem(item);
+			return ASI.SUCCESS;
+		}
+		const twohanded = item.Flags & IE_INV_ITEM.TWOHANDED;
+		if (slot >= 0) {
+			if (slot >= this.Slots.length) throw new Error(`Invalid slot: ${slot}`);
+			if (whyCantEquip(slot, twohanded, ranged) !== HCStrings.count) return ASI.FAILED;
+			if (!this.Slots[slot]) {
+				item.Flags |= IE_INV_ITEM.ACQUIRED;
+				this.setSlotItem(item, slot);
+				equipItem(slot);
+				return ASI.SUCCESS;
+			}
+			return this.mergeItems(slot, item);
+		}
+		const which = slot === SLOT_AUTOEQUIP;
+		let res = ASI.FAILED;
+		for (let i = 0; i < this.Slots.length; i++) {
+			if (i === SLOT_MAGIC) continue; // never autoequip magic slot
+			if ((i < SLOT_INV || i > LAST_INV) !== which) continue;
+			if (!(querySlotType(i) & slottype)) continue;
+			if (
+				i >= SLOT_MELEE &&
+				i <= LAST_MELEE &&
+				this.Owner?.GetQuickSlot &&
+				this.Owner.GetQuickSlot(i - SLOT_MELEE) === 0xffff
+			)
+				continue;
+			const part = this.addSlotItem(item, i);
+			if (part === ASI.SUCCESS) return ASI.SUCCESS;
+			if (part === ASI.PARTIAL) res = ASI.PARTIAL;
+		}
+		return res;
+	}
+
+	/** TryEquipAll (Inventory.cpp:658–675). */
+	tryEquipAll(slot) {
+		for (let i = SLOT_INV; i <= LAST_INV; i++) {
+			const item = this.Slots[i];
+			if (!item) continue;
+			this.Slots[i] = null;
+			if (this.addSlotItem(item, slot) === ASI.SUCCESS) return;
+			if (this.addSlotItem(item, i) !== ASI.SUCCESS) {
+				// item lost (upstream deletes)
+			}
+		}
+	}
+
+	/** AddStoreItem (Inventory.cpp:677–711). */
+	addStoreItem(item, action) {
+		const { hasFeature } = this.svc();
+		let ret = -1;
+		while (item.PurchasedAmount) {
+			const temp = new CREItem(item);
+			temp.Expired = 0;
+			if (action === StoreActionType.Steal && !hasFeature(GFFlags.PST_STATE_FLAGS)) {
+				temp.Flags |= IE_INV_ITEM.STOLEN;
+			}
+			temp.Flags &= ~IE_INV_ITEM.SELECTED;
+			ret = this.addSlotItem(temp, SLOT_ONLYINVENTORY);
+			if (ret !== ASI.SUCCESS) break;
+			if (item.InfiniteSupply !== -1) {
+				if (!item.AmountInStock) break;
+				item.AmountInStock--;
+			}
+			item.PurchasedAmount--;
+		}
+		return ret;
+	}
+
+	/** ItemsAreCompatible (Inventory.cpp:713–728). */
+	itemsAreCompatible(target, source) {
+		if (!target) return true;
+		if (!(source.Flags & IE_INV_ITEM.STACKED)) return false;
+		return target.ItemResRef === source.ItemResRef;
+	}
+
+	/** MergeItems (Inventory.cpp:2152–2177). */
+	mergeItems(slot, item) {
+		const { equipItem } = this.svc();
+		const slotitem = this.Slots[slot];
+		if (slotitem.MaxStackAmount && this.itemsAreCompatible(slotitem, item)) {
+			let chunk = item.Usages[0];
+			if (slotitem.Usages[0] + chunk > slotitem.MaxStackAmount) {
+				chunk = slotitem.MaxStackAmount - slotitem.Usages[0];
+			}
+			if (chunk <= 0) return ASI.FAILED;
+			slotitem.Flags |= IE_INV_ITEM.ACQUIRED;
+			slotitem.Usages[0] += chunk;
+			item.Usages[0] -= chunk;
+			if (this.Owner) equipItem(slot);
+			this.calculateWeight();
+			if (item.Usages[0] === 0) return ASI.SUCCESS;
+			return ASI.PARTIAL;
+		}
+		return ASI.FAILED;
+	}
+
+	/** DepleteItem (Inventory.cpp:730–766). */
+	depleteItem(flags) {
+		const { getItem, querySlotType } = this.svc();
+		for (const item of this.Slots) {
+			if (!item) continue;
+			if ((item.Flags & (IE_INV_ITEM.CRITICAL | IE_INV_DEPLETABLE)) !== IE_INV_DEPLETABLE) continue;
+			if (!flags) {
+				const itm = getItem(item.ItemResRef);
+				if (!itm) continue;
+				const weapon = querySlotType(itm.ItemType) & SLOT.WEAPON;
+				if (weapon) continue;
+			}
+			item.Usages = [0, 0, 0];
+		}
+		return -1;
+	}
+
+	/** ChargeAllItems (Inventory.cpp:2070–2091). */
+	chargeAllItems(hours) {
+		const { getItem } = this.svc();
+		for (const item of this.Slots) {
+			if (!item) continue;
+			const itm = getItem(item.ItemResRef);
+			if (!itm) continue;
+			for (let h = 0; h < item.Usages.length; h++) {
+				const header = itm.getExtHeader(h);
+				if (!header || !(header.RechargeFlags & IE_ITEM_RECHARGE.RECHARGE)) continue;
+				let add = header.Charges;
+				if (hours && add > hours) add = hours;
+				item.Usages[h] = Math.min(add + item.Usages[h], header.Charges);
+			}
+		}
+	}
+
+	/** FindCandidateSlot (Inventory.cpp ~1900). */
+	findCandidateSlot(slottype, first_slot, resref = "") {
+		const { querySlotType } = this.svc();
+		if (first_slot >= this.Slots.length) return -1;
+		for (let i = first_slot; i < this.Slots.length; i++) {
+			if (!(querySlotType(i) & slottype)) continue;
+			const item = this.Slots[i];
+			if (!item) return i;
+			if (resref === "") continue;
+			if (!(item.Flags & IE_INV_ITEM.STACKED)) continue;
+			if (item.ItemResRef !== resref) continue;
+			if (item.Usages[0] < item.MaxStackAmount) return i;
+		}
+		return -1;
+	}
+
+	/** InBackpack (Inventory.cpp:2179–2185). */
+	inBackpack(slot) {
+		if (slot >= this.Slots.length) throw new Error(`Invalid slot: ${slot}`);
+		return slot >= SLOT_INV && slot <= LAST_INV;
+	}
+
+	/** IsSlotBlocked (Inventory.cpp:1989–2001). */
+	isSlotBlocked(slot) {
+		if (slot < SLOT_MELEE || slot > LAST_MELEE) return false;
+		const otherslot = IWD2 ? slot + 1 : SLOT_LEFT;
+		return !this.isSlotEmpty(otherslot);
+	}
+
+	/** GetShieldSlot (Inventory.cpp:1278–1293). */
+	getShieldSlot() {
+		if (IWD2) {
+			if (this.Equipped === IW_NO_EQUIPPED) return SLOT_MELEE + 1;
+			if (this.Equipped >= 0 && this.Equipped <= 3) return this.Equipped * 2 + SLOT_MELEE + 1;
+			return -1;
+		}
+		return SLOT_LEFT;
+	}
+
+	/** GetEquippedSlot (Inventory.cpp:1295–1309). */
+	getEquippedSlot() {
+		if (this.Equipped === IW_NO_EQUIPPED) return SLOT_FIST;
+		if (IWD2 && this.Equipped >= 0) {
+			if (this.Equipped >= 4) return SLOT_MELEE;
+			return this.Equipped * 2 + SLOT_MELEE;
+		}
+		return this.Equipped + SLOT_MELEE;
+	}
+
+	/** ResolveItemExpiry (Inventory.cpp:2216–2221). */
+	resolveItemExpiry(hour) {
+		for (const itm of this.Slots) {
+			if (itm) itm.resolveExpiry(hour);
+		}
+	}
+
+	/** CheckExpiry (Inventory.cpp:2223–2236). */
+	checkExpiry(hour) {
+		const { breakItemSlot } = this.svc();
+		for (let i = 0; i < this.Slots.length; i++) {
+			const itm = this.Slots[i];
+			if (!itm) continue;
+			if (itm.Expired === 0 || itm.Expired > hour + 255) continue;
+			breakItemSlot(i);
+		}
+	}
+
+	/** CopyFrom (Inventory.cpp:99–128) — duplicate, mark undroppable. */
+	copyFrom(source) {
+		if (!source) return;
+		this.setSlotCount(source.getSlotCount());
+		for (let i = 0; i < source.Slots.length; i++) {
+			const item = source.Slots[i];
+			if (item) {
+				const tmp = new CREItem();
+				tmp.ItemResRef = item.ItemResRef;
+				tmp.Expired = item.Expired;
+				tmp.Usages = [...item.Usages];
+				tmp.Flags = item.Flags | IE_INV_ITEM.UNDROPPABLE;
+				tmp.Weight = item.Weight;
+				tmp.MaxStackAmount = item.MaxStackAmount;
+				const ret = this.addSlotItem(tmp, i);
+				if (ret !== ASI.SUCCESS) {
+					// upstream deletes tmp; JS GC
+				}
+			}
+		}
+		this.Equipped = source.getEquipped();
+		this.EquippedHeader = source.getEquippedHeader();
+		this.calculateWeight();
+	}
+}
+
+// weight helper: stack count multiplies (Usages[0] when stacked)
+function Weight_add(inv, slot) {
+	inv.Weight += slot.Weight * (slot.Usages[0] && slot.MaxStackAmount ? slot.Usages[0] : 1);
+}

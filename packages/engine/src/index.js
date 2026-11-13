@@ -64,6 +64,8 @@ export {
 	EQUIP,
 	IE_INV_DEPLETABLE,
 	IE_INV_ITEM,
+	Inventory,
+	ItemExtHeader,
 	IW_NO_EQUIPPED,
 	ieInventoryType,
 	SLOT,
