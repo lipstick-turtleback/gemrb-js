@@ -12,7 +12,9 @@
 import { DAMAGE } from "../../includes/damages.js";
 import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
+import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
+import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { Movable } from "./Movable.js";
 import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
 
@@ -73,6 +75,25 @@ export const DNJ = Object.freeze({
 	JUMP: 4,
 	BIRD: 1 | 2,
 });
+
+/** WEAPON_* flags (Actor.h:245–256) — the GetDefense / GetCombatDetails mask. */
+export const WEAPON = Object.freeze({
+	FIST: 0,
+	MELEE: 1,
+	RANGED: 2,
+	STYLEMASK: 15,
+	LEFTHAND: 16,
+	USESTRENGTH: 32,
+	USESTRENGTH_DMG: 64,
+	USESTRENGTH_HIT: 128,
+	FINESSE: 256,
+	BYPASS: 0x10000,
+	KEEN: 0x20000,
+	BREAKABLE: 0x40000,
+});
+
+/** ITEM_AT_MELEE (Item.h:74) — the extended-header attack type. */
+export const ITEM_AT_MELEE = 1;
 
 /** maximum_values clamp table (Actor.cpp:1504–1521) — 0 means no clamp. */
 export const MAXIMUM_VALUES = [
@@ -163,9 +184,14 @@ export class Actor extends Movable {
 		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
 		// (chunky-death / animation selection reads it).
 		this.lastDamageType = 0;
-		// the ArmorClass object (Actor.h) — AC slice is a later seam; RefreshEffects
-		// recomputes its wisdom/dexterity bonuses when present
-		this.AC = services.AC ?? null;
+		// the ArmorClass + ToHitStats combat objects (Actor.h:514–515), owned by the
+		// actor and mirrored into Modified[IE_ARMORCLASS]/[IE_TOHIT]. services may
+		// inject a substitute (tests).
+		this.AC = services.AC ?? new ArmorClass(services);
+		this.ToHit = services.ToHit ?? new ToHitStats(services);
+		// Actor.cpp:288–289 — bind the owner so the totals mirror into the arrays
+		this.AC.setOwner(this);
+		this.ToHit.setOwner(this);
 		this.timeStartStep = 0; // game->Ticks stamp for an Immobile actor
 		this.previousStates = null; // last PCStats->States key (portrait diff)
 		// the actor's own effect queue (EffectQueue slice wires the real type)
@@ -726,8 +752,8 @@ export class Actor extends Movable {
 
 		// 7. AC wisdom / dexterity bonuses (recomputed: stats or gear may change)
 		if (this.AC) {
-			this.AC.setWisdomBonus(s.getWisdomAC(this));
-			this.AC.setDexterityBonus(s.getDexterityAC(this));
+			this.AC.SetWisdomBonus(s.getWisdomAC(this));
+			this.AC.SetDexterityBonus(s.getDexterityAC(this));
 		}
 
 		// 8. player-class stat recalc + animation id bump on a sex change
@@ -995,6 +1021,151 @@ export class Actor extends Movable {
 	/** SetBaseHP (Actor.cpp:1140–1143). */
 	setBaseHP(hp) {
 		this.BaseStats[IE.IE_HITPOINTS] = hp;
+	}
+
+	/**
+	 * ConvertDamageType (Actor.cpp:4729–4781) — an ITM extended-header damage
+	 * type (0–9) → the damage bits used for the AC-modifier and DamageInfoMap
+	 * lookups. Types 6/7/8 pick the *worse* of two types by comparing the
+	 * target's resistances (a faithful quirk); 4 becomes PIERCINGMISSILE under
+	 * 3ed, MISSILE otherwise; 2 and unknown default to CRUSHING.
+	 */
+	convertDamageType(headerDmgType) {
+		const s = this.svc();
+		const getResistance = (dmgType) => {
+			const info = s.damageInfo?.()?.get(dmgType);
+			return info ? this.getSafeStat(info.resistStat) | 0 : 0;
+		};
+		let dmgType = DAMAGE.DAMAGE_CRUSHING;
+		switch (headerDmgType) {
+			case 1:
+				dmgType = DAMAGE.DAMAGE_PIERCING;
+				break;
+			case 3:
+				dmgType = DAMAGE.DAMAGE_SLASHING;
+				break;
+			case 4:
+				dmgType = s.third ? DAMAGE.DAMAGE_PIERCINGMISSILE : DAMAGE.DAMAGE_MISSILE;
+				break;
+			case 5:
+				dmgType = DAMAGE.DAMAGE_STUNNING;
+				break;
+			case 6:
+				if (getResistance(DAMAGE.DAMAGE_CRUSHING) > getResistance(DAMAGE.DAMAGE_PIERCING))
+					dmgType = DAMAGE.DAMAGE_PIERCING;
+				break;
+			case 7:
+				dmgType = DAMAGE.DAMAGE_SLASHING;
+				if (getResistance(DAMAGE.DAMAGE_SLASHING) > getResistance(DAMAGE.DAMAGE_PIERCING))
+					dmgType = DAMAGE.DAMAGE_PIERCING;
+				break;
+			case 8:
+				if (getResistance(DAMAGE.DAMAGE_CRUSHING) > getResistance(DAMAGE.DAMAGE_SLASHING))
+					dmgType = DAMAGE.DAMAGE_SLASHING;
+				break;
+			case 9:
+				dmgType = DAMAGE.DAMAGE_CRUSHINGMISSILE;
+				break;
+			default:
+				break; // crushing, the default (Actor.cpp:4775)
+		}
+		return dmgType;
+	}
+
+	/**
+	 * GetDefense (Actor.cpp:7219–7318) — the armor class for one incoming damage
+	 * type. Order: per-damage-type AC modifier stat → single/sword-shield weapon
+	 * style bonuses → the AC total (BYPASS strips armor+shield, or just
+	 * deflection under ReverseToHit) → attacker-invisibility (backstab strips the
+	 * dex bonus; 3ed checks uncanny dodge) → self-invisibility (+4) → PST dead
+	 * truce / negative-token → the target's BonusAgainstCreature.
+	 *
+	 * BG2 has ReverseToHit=1 (gemrb.ini:146, round-308 dig) so the deflection
+	 * branch is the live one. Weapon style/proficiency (GetStars/
+	 * GetWeaponStyleBonus), dual-wielding and invisibility ride injected seams;
+	 * the dead-truce/negative-token block is PST-only (feature-gated off).
+	 */
+	getDefense(headerDamageType, wflags = 0, attacker = null) {
+		const s = this.svc();
+		let defense = 0;
+		switch (this.convertDamageType(headerDamageType)) {
+			case DAMAGE.DAMAGE_CRUSHING:
+				defense += this.getStat(IE.IE_ACCRUSHINGMOD);
+				break;
+			case DAMAGE.DAMAGE_PIERCING:
+				defense += this.getStat(IE.IE_ACPIERCINGMOD);
+				break;
+			case DAMAGE.DAMAGE_SLASHING:
+				defense += this.getStat(IE.IE_ACSLASHINGMOD);
+				break;
+			case DAMAGE.DAMAGE_MISSILE:
+				defense += this.getStat(IE.IE_ACMISSILEMOD);
+				break;
+			case DAMAGE.DAMAGE_PIERCINGMISSILE:
+			case DAMAGE.DAMAGE_CRUSHINGMISSILE:
+				if (s.third) defense += this.getStat(IE.IE_ACMISSILEMOD);
+				break;
+			default:
+				break; // stunning etc. — "What about stunning ?" (upstream comment)
+		}
+
+		// single-weapon / sword-and-shield style AC bonuses
+		if (!s.isDualWielding?.(this)) {
+			const header = s.getWeapon?.(this, false);
+			if (header && header.AttackType === ITEM_AT_MELEE) {
+				if (!s.usedWeaponPresent?.(this)) {
+					const stars = s.getStars?.(this, IE.IE_PROFICIENCYSINGLEWEAPON) ?? 0;
+					defense += s.getWeaponStyleBonus?.(WS.SingleWeapon, stars, WSB.ACBase) ?? 0;
+				} else if (this.convertDamageType(headerDamageType) === DAMAGE.DAMAGE_MISSILE) {
+					const stars = s.getStars?.(this, IE.IE_PROFICIENCYSWORDANDSHIELD) ?? 0;
+					defense += s.getWeaponStyleBonus?.(WS.SwordAndShield, stars, WSB.ACMissile) ?? 0;
+				}
+			}
+		}
+
+		if (wflags & WEAPON.BYPASS) {
+			if (s.isReverseToHit?.(this) ?? s.hasFeature?.(GFFlags.REVERSE_TOHIT)) {
+				// deflection stores the armor value in AD&D
+				defense = this.AC.GetTotal() - this.AC.GetDeflectionBonus() + defense;
+			} else {
+				defense += this.AC.GetTotal() - this.AC.GetArmorBonus() - this.AC.GetShieldBonus();
+			}
+		} else if (s.isReverseToHit?.(this) ?? s.hasFeature?.(GFFlags.REVERSE_TOHIT)) {
+			defense = this.AC.GetTotal() + defense;
+		} else {
+			defense += this.AC.GetTotal();
+		}
+
+		if (!attacker) return defense;
+
+		// attacker invisible: lose the dex bonus unless uncanny dodge (3ed) / on a
+		// melee backstab (2ed)
+		if (s.isInvisibleTo?.(attacker, this, 3)) {
+			if (s.third) {
+				if ((this.getStat(IE.IE_UNCANNY_DODGE) & 0x100) === 0)
+					defense -= this.AC.GetDexterityBonus();
+			} else if (wflags & WEAPON.MELEE && attacker.getStat(IE.IE_BACKSTABDAMAGEMULTIPLIER) > 1) {
+				defense -= this.AC.GetDexterityBonus();
+			}
+		}
+
+		// self invisible: +4 (improved invisibility; 2ed only)
+		if (!s.third && s.isInvisibleTo?.(this, attacker, 3)) defense += 4;
+
+		// PST dead truce + negative token bonuses (feature-gated off on BG2)
+		if (s.pstflags) {
+			if (
+				attacker.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD &&
+				s.checkVariable?.(this, "Dead_Truce", "GLOBAL")
+			)
+				defense += 4;
+			const race = attacker.getStat(IE.IE_RACE);
+			if (race >= 53 && race <= 55 && s.partyHasItem?.(this, "NTOKEN")) defense += 3;
+		}
+
+		const acvRef = s.resolveEffect?.({ name: "ACVsCreatureType", opcode: -1 }) ?? -1;
+		defense -= this.fxqueue?.bonusAgainstCreature(acvRef, attacker) ?? 0;
+		return defense;
 	}
 
 	/** Die — injected hook (the full Die method is a later slice). */

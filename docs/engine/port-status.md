@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h) | 492 |
 | Oracle lines of code | 192,072 |
 | Must-port files (kind port + parser) | 321 (131,014 LOC) |
-| Faithful counterparts done (ported + verified) | 122 files · 23,936 LOC · **18.3%** |
+| Faithful counterparts done (ported + verified) | 124 files · 24,383 LOC · **18.6%** |
 | Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 81,160 LOC · 61.9% |
-| Not started | 152 files · 25,918 LOC |
+| Not started | 150 files · 25,471 LOC |
 | Host seams (GUI/Video/Audio boundaries) | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger |
 
@@ -38,7 +38,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 0 | Foundations (streams, RNG, geometry, utils) | 72 | 22,335 | 35 | 0 | 0 | 37 | 21.2% |
 | 1 | Data & formats (items, spells, stores, timers, importers) | 112 | 29,936 | 81 | 8 | 16 | 7 | 60.8% |
-| 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,159 | 2 | 13 | 9 | 0 | 0.9% |
+| 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,159 | 4 | 13 | 7 | 0 | 3.2% |
 | 3 | Effects (EffectQueue + all opcode plugins) | 3 | 13,308 | 0 | 1 | 2 | 0 | 0.0% |
 | 4 | GameScript (actions, triggers, objects, matching) | 13 | 22,822 | 0 | 9 | 4 | 0 | 0.0% |
 | 5 | Orchestration (Game, Map, Interface, world map) | 9 | 13,913 | 1 | 7 | 1 | 0 | 4.1% |
@@ -72,7 +72,7 @@ these notes are the fine-grained view for the giant files).
 
 | File | LOC | Fns | Wave | Status | Progress |
 | --- | --- | --- | --- | --- | --- |
-| `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + damage pipeline (HandleDamageTypeMods/ModifyDamage/Damage) + RE |
+| `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamage |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | 8,678 | 666 | 3 | partial | handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protec |
 | `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
@@ -92,7 +92,7 @@ these notes are the fine-grained view for the giant files).
 | `core/GameScript/Objects.cpp` | 1,389 | 147 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257 | 44 | 3 | not-started |  |
 | `core/Spellbook.cpp` | 1,157 | 57 | 1 | partial | _sim behavioral coverage only — faithful engine not started_ |
-| `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + damage pipeline (HandleDamageTypeMods/ModifyDamage/Damage) + RE |
+| `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamage |
 | `core/GameData.cpp` | 1,115 | 51 | 1 | partial | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) |
 | `core/PathFinderScheduler.cpp` | 1,067 | 17 | 8 | not-started |  |
 | `core/PathFinder.cpp` | 1,035 | 27 | 8 | partial | _sim behavioral coverage only — faithful engine not started_ |

@@ -244,18 +244,13 @@ test("RefreshEffects: no charm snap when the attacker is not good-aligned", () =
 });
 
 test("RefreshEffects: AC wisdom/dexterity bonuses recomputed (Actor.cpp:2815)", () => {
-	const calls = [];
-	const AC = {
-		setWisdomBonus: (v) => calls.push(["wis", v]),
-		setDexterityBonus: (v) => calls.push(["dex", v]),
-	};
-	const [a] = fxActor({ AC, getWisdomAC: () => 2, getDexterityAC: () => 1 }, {});
-	a.AC = AC;
+	// real ArmorClass owned by the actor (round 336) — the totals mirror into it
+	const [a] = fxActor({ getWisdomAC: () => 2, getDexterityAC: () => 1 }, {});
 	a.refreshEffects(false, [...a.BaseStats]);
-	assert.deepEqual(calls, [
-		["wis", 2],
-		["dex", 1],
-	]);
+	assert.equal(a.AC.GetWisdomBonus(), 2, "wisdom AC bonus set");
+	assert.equal(a.AC.GetDexterityBonus(), 1, "dexterity AC bonus set");
+	// AC.GetTotal() reflects natural + the two bonuses (ResetAll cleared the rest)
+	assert.equal(a.AC.GetTotal(), 3);
 });
 
 test("RefreshEffects: Immobile actor resets its step timer", () => {

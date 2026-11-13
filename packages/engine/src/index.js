@@ -182,6 +182,7 @@ export {
 	DamageFlags,
 	DNJ,
 	DR_IMMUNE,
+	ITEM_AT_MELEE,
 	MAX_FEATV,
 	MAX_LEVEL,
 	MAX_STATS,
@@ -201,7 +202,9 @@ export {
 	pcf_stat_str,
 	pcf_stat_wis,
 	SAVING_THROWS,
+	WEAPON,
 } from "./core/Scriptable/Actor.js";
+export { ArmorClass, setBonusInternal, ToHitStats } from "./core/Scriptable/CombatInfo.js";
 export {
 	IE_ANI,
 	MAX_ANIMS,

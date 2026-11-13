@@ -7422,3 +7422,50 @@ application and nothing rebuilt Modified from Base + effects on the periodic pas
   game-time/real-time/ticks scalars. Everything BG2-critical (steps 1–6, 9–13) is
   faithful law; the 3ed save-bonus and barbarian-speed steps are feature-gated
   (`third`) and pinned both ways.
+
+## 2026-11-13 — round 336: CombatInfo (ArmorClass + ToHitStats) + GetDefense (wave 2)
+
+The combat-stat objects land, `verified` end-to-end (323 engine pins — the first
+two whole oracle files promoted to `verified` this thrust). `core/Scriptable/
+CombatInfo.{h,cpp}` (325 LOC) is fully ported to `Scriptable/CombatInfo.js`.
+
+- **SetBonusInternal** (CombatInfo.cpp:20–61) — the shared bonus-fold law the two
+  classes (and later the ToHit/AC setters) route through. mod 0 = cumulative on
+  2ed; on 3ed non-cumulative bonuses DON'T stack, with the upstream cancel-out
+  logic for opposite signs (`(-2+3) > (-2)` but `abs(-2+3) < abs(-2)` — so the
+  sum is taken only when it is actually greater). mod 1 = flat replace, mod 2 =
+  percent `current * bonus / 100` (truncating), anything else errors.
+- **ArmorClass** (CombatInfo.cpp:68–183): natural + deflection + armor + shield +
+  dexterity + wisdom + generic. `SetNatural` writes `Owner.BaseStats[IE_ARMORCLASS]`,
+  `RefreshTotal` mirrors the sum into `Owner.Modified[IE_ARMORCLASS]`; `ResetAll`
+  clears the boni but SKIPS natural (it holds the base). Generic is the ONLY
+  cumulative-on-3ed bonus (the iwd2 dodge). `HandleFxBonus` (the opcode-0/151 arm):
+  permanent writes natural, timed lands on generic additively — both negated under
+  ReverseToHit (BG2).
+- **ToHitStats** (CombatInfo.cpp:188–323): base + proficiency + armor + shield +
+  ability + weapon + generic + fx, mirrored into `Modified[IE_TOHIT]`. The 3ed
+  `babDecrement` cascade `GetTotalForAttackNum(n) = total - (n-1)*decrement`
+  (n ≤ 1 → total, "out of combat we'd get 0 and that's fine"). `HandleFxBonus` is
+  the opcode-40 arm.
+- **Actor now OWNS both** (Actor.h:514–515) — real `ArmorClass`/`ToHitStats`
+  instances bound via `setOwner` in the constructor (Actor.cpp:288–289), replacing
+  round 335's injected-AC seam. `services.AC`/`services.ToHit` still override for
+  tests.
+- **ConvertDamageType** (Actor.cpp:4729–4781): header type 0–9 → damage bits,
+  including the 6/7/8 "pick the WORSE type by comparing the target's two
+  resistances" quirk and type 4 → PIERCINGMISSILE under 3ed else MISSILE. Reads
+  the same GameData.DamageInfoMap as the damage pipeline.
+- **GetDefense** (Actor.cpp:7219–7318) ported in order: per-damage-type AC-modifier
+  stat → single-weapon / sword-and-shield style bonuses → the AC total (BYPASS
+  strips armor+shield normally, or just deflection under BG2's ReverseToHit) →
+  attacker-invisibility (2ed melee backstab / 3ed uncanny-dodge strip the dex
+  bonus) → self-invisibility +4 (2ed) → the PST dead-truce / negative-token block
+  → `fxqueue.BonusAgainstCreature(ACVsCreatureType)`. Weapon style/proficiency
+  (GetStars/GetWeaponStyleBonus/IsDualWielding/GetWeapon) and invisibility ride
+  injected seams; the PST block is feature-gated off on BG2. The `WEAPON_*` flag
+  block (Actor.h:245–256) and ITEM_AT_MELEE ported.
+- **Test-side bugs caught (port was right, tests wrong), three:** a case-sensitive
+  error-message regex; `RULES_3ED` hardcoded as 33 instead of reading the real
+  GFFlags value (37); and a BYPASS expectation that forgot the default actor is
+  NOT ReverseToHit. All fixed in the tests; also `noParameterAssign` on
+  `GetTotalForAttackNum`'s `number--` → `(num - 1)`.

@@ -1,0 +1,333 @@
+// Faithful 1:1 port of GemRB core/Scriptable/CombatInfo.{h,cpp} (round 336,
+// wave 2). The ArmorClass + ToHitStats combat-stat objects that Actor::AC and
+// Actor::ToHit own — they decompose the armor-class and to-hit/thac0 numbers
+// into named bonuses, re-derive the total, and mirror it into the actor's stat
+// arrays.
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Upstream shares SetBonusInternal between the two classes (CombatInfo.cpp:20).
+// The `third` latch is a file-static set from RULES_3ED in each ctor; here it is
+// read from the injected services at construction so the engine stays
+// platform-agnostic. The `mod` argument follows the STAT_* modifier codes:
+// 0 = cumulative (with 3ed's highest-wins + cancel-out logic), 1 = flat,
+// 2 = percent.
+
+import { IE } from "../../includes/ie_stats.js";
+import { GFFlags } from "../globals.js";
+
+/** ReverseToHit — Actor::IsReverseToHit() (set from gemrb.ini). BG2 = 1. */
+function reverseToHit(actor) {
+	const f = actor?.svc?.().hasFeature;
+	// upstream Actor::IsReverseToHit() reads the REVERSE_TOHIT game feature
+	return f ? !!f(GFFlags.REVERSE_TOHIT) : false;
+}
+
+/**
+ * SetBonusInternal (CombatInfo.cpp:20–61) — the shared bonus-fold law.
+ * mod 0: cumulative on 2ed (or when `cumulative`); on 3ed non-cumulative bonuses
+ *   DON'T stack — with the extra sign logic so an opposite-signed bonus first
+ *   cancels the current one out.
+ * mod 1: flat (replaces). mod 2: percent of current. Anything else is an error.
+ */
+export function setBonusInternal(state, key, bonus, mod, third, cumulative = false) {
+	let newBonus = state[key];
+	switch (mod) {
+		case 0: {
+			// cumulative modifier
+			if (!third || cumulative) {
+				newBonus += bonus;
+				break;
+			}
+			// 3ed boni don't stack — but let an opposite-sign bonus cancel first
+			let tmp = bonus;
+			if (state[key] < 0 !== bonus < 0) {
+				tmp = state[key] + bonus;
+			}
+			if (tmp !== bonus) {
+				// we summed the boni, so mind the resulting sign:
+				// (-2+3) > (-2) but abs(-2+3) < abs(-2)
+				if (tmp > state[key]) newBonus = tmp;
+				// else leave it at the current value
+			} else if (Math.abs(tmp) > Math.abs(state[key])) {
+				newBonus = tmp;
+			}
+			break;
+		}
+		case 1: // flat modifier
+			newBonus = bonus;
+			break;
+		case 2: // percent modifier
+			newBonus = Math.trunc((state[key] * bonus) / 100);
+			break;
+		default:
+			throw new Error(`CombatInfo: bad bonus mod type: ${mod}`);
+	}
+	state[key] = newBonus;
+}
+
+/**
+ * ArmorClass (CombatInfo.h:18–61 / .cpp:68–183) — the AC stat decomposed into
+ * natural + deflection + armor + shield + dexterity + wisdom + generic. The
+ * total mirrors into Owner.Modified[IE_ARMORCLASS]; natural into BaseStats.
+ */
+export class ArmorClass {
+	constructor(services = {}) {
+		this.Owner = null;
+		this.third = services.hasFeature ? services.hasFeature(GFFlags.RULES_3ED) : false;
+		// the named bonuses (CombatInfo.h:50–55)
+		this.boni = {
+			deflectionBonus: 0,
+			armorBonus: 0,
+			shieldBonus: 0,
+			dexterityBonus: 0,
+			wisdomBonus: 0,
+			genericBonus: 0,
+		};
+		this.total = 0;
+		this.natural = 0;
+		this.ResetAll();
+	}
+
+	setOwner(owner) {
+		this.Owner = owner;
+		// rerun this, so both the stats get set correctly
+		this.SetNatural(this.natural);
+	}
+
+	GetTotal() {
+		return this.total;
+	}
+
+	/** RefreshTotal (CombatInfo.cpp:87–94) — sum the parts, mirror into Modified. */
+	RefreshTotal() {
+		const b = this.boni;
+		this.total =
+			this.natural +
+			b.deflectionBonus +
+			b.armorBonus +
+			b.shieldBonus +
+			b.dexterityBonus +
+			b.wisdomBonus +
+			b.genericBonus;
+		if (this.Owner) {
+			// not true for a short while during init, but we make amends immediately
+			this.Owner.Modified[IE.IE_ARMORCLASS] = this.total;
+		}
+	}
+
+	/** ResetAll (CombatInfo.cpp:97–106) — natural is skipped (it holds the base). */
+	ResetAll() {
+		for (const k of Object.keys(this.boni)) this.boni[k] = 0;
+		this.RefreshTotal();
+	}
+
+	/** SetNatural (CombatInfo.cpp:108–115) — writes BaseStats[IE_ARMORCLASS]. */
+	SetNatural(AC) {
+		this.natural = AC;
+		if (this.Owner) this.Owner.BaseStats[IE.IE_ARMORCLASS] = AC;
+		this.RefreshTotal();
+	}
+
+	#set(key, bonus, mod, cumulative = false) {
+		setBonusInternal(this.boni, key, bonus, mod, this.third, cumulative);
+		this.RefreshTotal();
+	}
+
+	SetDeflectionBonus(bonus, mod = 1) {
+		this.#set("deflectionBonus", bonus, mod);
+	}
+	SetArmorBonus(bonus, mod = 1) {
+		this.#set("armorBonus", bonus, mod);
+	}
+	SetShieldBonus(bonus, mod = 1) {
+		this.#set("shieldBonus", bonus, mod);
+	}
+	SetDexterityBonus(bonus, mod = 1) {
+		this.#set("dexterityBonus", bonus, mod);
+	}
+	SetWisdomBonus(bonus, mod = 1) {
+		this.#set("wisdomBonus", bonus, mod);
+	}
+
+	/** SetGenericBonus (CombatInfo.cpp:142–146) — the ONLY stacking one (iwd2 dodge). */
+	SetGenericBonus(bonus, mod = 1) {
+		this.#set("genericBonus", bonus, mod, true);
+	}
+
+	GetNatural() {
+		return this.natural;
+	}
+	GetDeflectionBonus() {
+		return this.boni.deflectionBonus;
+	}
+	GetArmorBonus() {
+		return this.boni.armorBonus;
+	}
+	GetShieldBonus() {
+		return this.boni.shieldBonus;
+	}
+	GetDexterityBonus() {
+		return this.boni.dexterityBonus;
+	}
+	GetWisdomBonus() {
+		return this.boni.wisdomBonus;
+	}
+	GetGenericBonus() {
+		return this.boni.genericBonus;
+	}
+
+	/**
+	 * HandleFxBonus (CombatInfo.cpp:154–170) — the opcode-0/151 AC effect arm.
+	 * Permanent writes natural (ReverseToHit negates), otherwise it lands on the
+	 * generic bonus additively (mod 0). Upstream note: "this was actually
+	 * additively modifying Modified directly before".
+	 */
+	HandleFxBonus(mod, permanent) {
+		if (permanent) {
+			if (reverseToHit(this.Owner)) this.SetNatural(this.natural - mod);
+			else this.SetNatural(this.natural + mod);
+			return;
+		}
+		if (reverseToHit(this.Owner)) this.SetGenericBonus(-mod, 0);
+		else this.SetGenericBonus(mod, 0);
+	}
+}
+
+/**
+ * ToHitStats (CombatInfo.h:64–115 / .cpp:188–323) — the to-hit / THAC0 stat
+ * decomposed into base + proficiency + armor + shield + ability + weapon +
+ * generic + fx. Total mirrors into Owner.Modified[IE_TOHIT]; base into BaseStats.
+ */
+export class ToHitStats {
+	constructor(services = {}) {
+		this.Owner = null;
+		this.third = services.hasFeature ? services.hasFeature(GFFlags.RULES_3ED) : false;
+		this.boni = {
+			weaponBonus: 0,
+			armorBonus: 0,
+			shieldBonus: 0,
+			abilityBonus: 0,
+			proficiencyBonus: 0,
+			genericBonus: 0,
+			fxBonus: 0,
+		};
+		this.total = 0;
+		this.base = 0;
+		this.babDecrement = 0; // 3ed: cascading to-hit for succeeding attacks
+		this.ResetAll();
+	}
+
+	setOwner(owner) {
+		this.Owner = owner;
+		this.SetBase(this.base);
+	}
+
+	GetTotal() {
+		return this.total;
+	}
+
+	/** RefreshTotal (CombatInfo.cpp:207–214). */
+	RefreshTotal() {
+		const b = this.boni;
+		this.total =
+			this.base +
+			b.proficiencyBonus +
+			b.armorBonus +
+			b.shieldBonus +
+			b.abilityBonus +
+			b.weaponBonus +
+			b.genericBonus +
+			b.fxBonus;
+		if (this.Owner) this.Owner.Modified[IE.IE_TOHIT] = this.total;
+	}
+
+	/** ResetAll (CombatInfo.cpp:217–226) — zeroes the boni (base is kept). */
+	ResetAll() {
+		for (const k of Object.keys(this.boni)) this.boni[k] = 0;
+		this.RefreshTotal();
+	}
+
+	/** SetBase (CombatInfo.cpp:228–235) — writes BaseStats[IE_TOHIT]. */
+	SetBase(tohit) {
+		this.base = tohit;
+		if (this.Owner) this.Owner.BaseStats[IE.IE_TOHIT] = tohit;
+		this.RefreshTotal();
+	}
+
+	#set(key, bonus, mod) {
+		setBonusInternal(this.boni, key, bonus, mod, this.third, false);
+		this.RefreshTotal();
+	}
+
+	SetProficiencyBonus(bonus, mod = 1) {
+		this.#set("proficiencyBonus", bonus, mod);
+	}
+	SetArmorBonus(bonus, mod = 1) {
+		this.#set("armorBonus", bonus, mod);
+	}
+	SetShieldBonus(bonus, mod = 1) {
+		this.#set("shieldBonus", bonus, mod);
+	}
+	SetAbilityBonus(bonus, mod = 1) {
+		this.#set("abilityBonus", bonus, mod);
+	}
+	SetWeaponBonus(bonus, mod = 1) {
+		this.#set("weaponBonus", bonus, mod);
+	}
+	SetGenericBonus(bonus, mod = 1) {
+		this.#set("genericBonus", bonus, mod);
+	}
+	SetFxBonus(bonus, mod = 1) {
+		this.#set("fxBonus", bonus, mod);
+	}
+
+	GetBase() {
+		return this.base;
+	}
+	GetWeaponBonus() {
+		return this.boni.weaponBonus;
+	}
+	GetArmorBonus() {
+		return this.boni.armorBonus;
+	}
+	GetShieldBonus() {
+		return this.boni.shieldBonus;
+	}
+	GetAbilityBonus() {
+		return this.boni.abilityBonus;
+	}
+	GetProficiencyBonus() {
+		return this.boni.proficiencyBonus;
+	}
+	GetGenericBonus() {
+		return this.boni.genericBonus;
+	}
+	GetFxBonus() {
+		return this.boni.fxBonus;
+	}
+
+	SetBABDecrement(decrement) {
+		this.babDecrement = decrement;
+	}
+
+	/**
+	 * GetTotalForAttackNum (CombatInfo.cpp:301–310) — the 3ed cascading attack
+	 * bonus. Attack 1 uses the full total; each later attack loses babDecrement.
+	 * Out of combat number is 0 and returning the total there is fine upstream.
+	 */
+	GetTotalForAttackNum(num) {
+		if (num <= 1) return this.total; // out of combat, we would get 0 and that is fine
+		return this.total - (num - 1) * this.babDecrement;
+	}
+
+	/** HandleFxBonus (CombatInfo.cpp:278–294) — the opcode-40 arm. */
+	HandleFxBonus(mod, permanent) {
+		if (permanent) {
+			if (reverseToHit(this.Owner)) this.SetBase(this.base - mod);
+			else this.SetBase(this.base + mod);
+			return;
+		}
+		if (reverseToHit(this.Owner)) this.SetFxBonus(-mod, 0);
+		else this.SetFxBonus(mod, 0);
+	}
+}
