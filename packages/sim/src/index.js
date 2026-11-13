@@ -82,7 +82,9 @@ export {
 	withinPersonalRangeFeet,
 } from "./combat.js";
 export {
+	ACT_CAST,
 	ACT_STEALTH,
+	ACT_TURN,
 	COMBAT_COUNTER,
 	CS_PARTY_AI,
 	DS_APPEND,
@@ -119,6 +121,8 @@ export {
 	MAX_MAPS_LOADED,
 	MAX_SCRIPTS,
 	MC_EXPORTABLE,
+	MC_FALLEN_PALADIN,
+	MC_FALLEN_RANGER,
 	MC_LARGE_CREATURE,
 	MC_LIMBO_CREATURE,
 	STAGGER_TICKS,
@@ -312,7 +316,13 @@ export {
 	normalizeDeltas,
 	scaleDeltas,
 } from "./pathfinder.js";
-export { pcfGold, updateHappiness } from "./pcf.js";
+export {
+	pcfGold,
+	pcfReputation,
+	removePaladinHood,
+	removeRangerHood,
+	updateHappiness,
+} from "./pcf.js";
 export {
 	createProjectileServer,
 	DEFAULT_PROJECTILE,

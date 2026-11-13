@@ -92,6 +92,8 @@ export const MC_EXPORTABLE = 0x0800;
  * (BG2)", overlaps with MC_PLOT_CRITICAL (ie_stats.h:191). Gates the
  * AltDice damage-dice swap in the hit path (Actor.cpp:7551–7555). */
 export const MC_LARGE_CREATURE = 0x2000;
+export const MC_FALLEN_PALADIN = 0x0200; // ie_stats.h:186
+export const MC_FALLEN_RANGER = 0x0400; // ie_stats.h:187
 export const MC_LIMBO_CREATURE = 0x4000; // ie_stats.h:192 — limbo creature, blocks map eviction
 export const MC_BEENINPARTY = 0x8000; // Actions.cpp:3737–3738
 export const MC_NO_TALK = 0x80000; // ie_stats.h:198, Actor.cpp:4103
@@ -164,9 +166,10 @@ export const EA = {
 };
 export const EA_EVILCUTOFF = EA.EVILCUTOFF;
 
-/** Action-bar button ids (PCStatStruct.h:29) — the ACT_STEALTH bit of
- * IE_DISABLEDBUTTON that HideFailed sets for one round. */
-export const ACT_STEALTH = 0;
+/** Action-bar button ids (PCStatStruct.h:29–35) — IE_DISABLEDBUTTON bits. */
+export const ACT_STEALTH = 0; // :29 — HideFailed / fallen ranger
+export const ACT_CAST = 2; // :31 — fallen paladin/ranger
+export const ACT_TURN = 6; // :35 — fallen paladin
 
 /** GENERAL.IDS race-general values (ie_stats.h:44/47) — the turning gate. */
 export const GEN_HUMANOID = 1;

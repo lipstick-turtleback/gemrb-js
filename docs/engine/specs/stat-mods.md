@@ -868,9 +868,15 @@ maxhp-modifier.test.js.
   GemRB convenience, not the original engine; UseAsLibrary disables it. Game.addGold
   (game.js) clamps the pool at 0 (GotGold/LostGold via onDisplayString). Registers via
   `game.pcfRegistry.set(STAT.GOLD, pcfGold)`. 7 pins in pcf-gold.test.js.
-- The remaining gameplay PCFs (pcf_xp level-up feedback — GUI-dependent; pcf_reputation
-  fallen ranger/paladin — RemoveRangerHood/RemovePaladinHood + UpdateHappiness;
-  pcf_morale_break) land with their subsystems.
+- **pcf_reputation** (Actor.cpp:905–931 — ported round 300, pcf.js): a party member's
+  reputation dropping to/below the fall cutoff (60 = 10×miscrule 6) makes a ranger/paladin
+  fall — `removeRangerHood`/`removePaladinHood` (Actions.cpp:4076/4091): ApplyKit seam,
+  MC_FALLEN_RANGER(0x400)/MC_FALLEN_PALADIN(0x200), permanent op-144 DisableButton (ranger
+  stealth+cast, paladin turn+cast), fall feedback via onDisplayString; the fallen-table
+  FALLEN==0 column exempts a kit (game.fallenTable). Then UpdateHappiness (r299).
+  ranger/paladin level + kitName are seams. 8 pins in fallen.test.js.
+- The remaining gameplay PCFs (pcf_xp level-up feedback — GUI-dependent; pcf_morale_break)
+  land with their subsystems.
 
 ### PCF post-change loop (Actor.cpp:2858–2864 — ported round 296)
 

@@ -6319,3 +6319,19 @@ effect is not in bg2/effects.ids (an IWD2 generic) — a follow-up; the startup 
 reads actor.ticks. This closes the "companion approval" half of the dialogue gap. 7 pins
 in happiness.test.js. Verify: unit 1350 (1291 disc-gated-off), GRB_TEST_DATA=1 1350/1350,
 biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 300: pcf_reputation fallen ranger/paladin (Actor.cpp:905)
+
+Ported the fallen ranger/paladin mechanic. pcfReputation (pcf.js) ports Actor.cpp:905–931:
+when a party member's reputation drops to/below the fall cutoff (60 = 10×miscrule
+REPUTATION_FALL_CUT_OFF 6), a ranger (match 1) / paladin (match 2) falls unless the kit's
+fallen-table FALLEN column is 0; then UpdateHappiness. removePaladinHood/removeRangerHood
+port Actions.cpp:4076/4091: ApplyKit (actor.applyKit seam), MC_FALLEN_PALADIN(0x200)/
+MC_FALLEN_RANGER(0x400), and permanent op-144 DisableButton effects (paladin turn+cast,
+ranger stealth+cast; applied immediately via applyEffectOnTarget — equivalent to the
+upstream AddEffect-on-refresh for a permanent effect), fall feedback via onDisplayString.
+New constants ACT_CAST=2/ACT_TURN=6, MC_FALLEN_*. Deviations: GetRangerLevel/GetPaladinLevel
+read actor.rangerLevel/paladinLevel seams; the fallen table is game.fallenTable (kit name →
+FALLEN); GetKitName reads actor.kitName. 8 pins in fallen.test.js. Verify: unit 1358 (1299
+disc-gated-off), GRB_TEST_DATA=1 1358/1358, biome 12 baseline warnings, build:web ok.
+e2e skipped per ruleset.

@@ -3,8 +3,98 @@
 // dispatches these via game.pcfRegistry (Map stat → handler) for changed stats.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import {
+	ACT_CAST,
+	ACT_STEALTH,
+	ACT_TURN,
+	MC_FALLEN_PALADIN,
+	MC_FALLEN_RANGER,
+} from "./constants.js";
 import { getHappiness } from "./dialog.js";
+import { FX_DURATION } from "./effects.js";
+import { ensureFxqueue } from "./spells.js";
 import { STAT } from "./stats.js";
+
+// 10 * miscrule.2da REPUTATION_FALL_CUT_OFF(6) — the ×10 reputation scale.
+const REPUTATION_FALL_CUT_OFF = 60;
+
+/** Apply a permanent op-144 DisableButton effect for an action-bar button. The
+ * upstream AddEffect lands it on the next refresh; applyEffectOnTarget applies it
+ * now (and queues it) — equivalent for a permanent effect. */
+function disableButton(actor, button, game) {
+	ensureFxqueue(actor).applyEffectOnTarget(
+		{
+			opcode: 144,
+			target: 2,
+			parameter1: 0,
+			parameter2: button,
+			timingMode: FX_DURATION.INSTANT_PERMANENT,
+			duration: 0,
+			resistance: 0,
+			probabilityRangeMin: 0,
+			probabilityRangeMax: 100,
+			diceThrown: 0,
+			diceSides: 0,
+			savingThrowType: 0,
+			savingThrowBonus: 0,
+			isVariable: 0,
+		},
+		actor,
+		game,
+	);
+}
+
+/**
+ * GameScript::RemovePaladinHood (Actions.cpp:4076–4089): a fallen paladin loses the
+ * kit (ApplyKit seam), gains MC_FALLEN_PALADIN, and the turn/cast buttons disable.
+ * Deviation: ApplyKit (kit removal) is the actor.applyKit host seam; the PaladinFall
+ * feedback rides game.onDisplayString.
+ */
+export function removePaladinHood(actor, game) {
+	actor.applyKit?.(true, "PALADIN"); // :4082 ApplyKit seam
+	actor.mcFlags = (actor.mcFlags ?? 0) | MC_FALLEN_PALADIN; // :4083
+	disableButton(actor, ACT_TURN, game); // :4084
+	disableButton(actor, ACT_CAST, game); // :4086
+	if (actor.isPC) game?.onDisplayString?.({ kind: "paladinFall", actor }); // :4088
+}
+
+/**
+ * GameScript::RemoveRangerHood (Actions.cpp:4091–4104): a fallen ranger loses the
+ * kit (ApplyKit seam), gains MC_FALLEN_RANGER, and the stealth/cast buttons disable.
+ */
+export function removeRangerHood(actor, game) {
+	actor.applyKit?.(true, "RANGER"); // :4097 ApplyKit seam
+	actor.mcFlags = (actor.mcFlags ?? 0) | MC_FALLEN_RANGER; // :4098
+	disableButton(actor, ACT_STEALTH, game); // :4099
+	disableButton(actor, ACT_CAST, game); // :4101
+	if (actor.isPC) game?.onDisplayString?.({ kind: "rangerFall", actor }); // :4103
+}
+
+/**
+ * pcf_reputation (Actor.cpp:905–931): when a party member's reputation drops to/below
+ * the fall cutoff, a ranger/paladin falls (RemoveRangerHood/RemovePaladinHood) unless
+ * the kit's fallen-table FALLEN column exempts it; then UpdateHappiness. Deviations:
+ * GetRangerLevel/GetPaladinLevel read actor.rangerLevel/actor.paladinLevel seams; the
+ * fallen table is game.fallenTable (kit name → FALLEN value); GetKitName reads
+ * actor.kitName.
+ */
+export function pcfReputation(actor, oldValue, newValue, game) {
+	if (oldValue === newValue) return; // :908
+	if (actor.isPC && newValue <= REPUTATION_FALL_CUT_OFF) {
+		// :909
+		let match = 0;
+		if (actor.rangerLevel)
+			match = 1; // :911
+		else if (actor.paladinLevel) match = 2; // :913
+		if (match === 0) return; // :916
+		const fallen = game?.fallenTable; // :919
+		if (fallen && fallen[actor.kitName] === 0) return; // :922 FALLEN==0 exempts
+		if (match === 1)
+			removeRangerHood(actor, game); // :925
+		else removePaladinHood(actor, game); // :927
+	}
+	updateHappiness(actor, game); // :930
+}
 
 /**
  * pcf_gold (Actor.cpp:1277–1287): a party member automatically donates their

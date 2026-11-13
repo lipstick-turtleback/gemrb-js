@@ -1071,6 +1071,14 @@
 			"notes": "Round 299: companion-approval mechanic. Happiness tracks party reputation via happy table (GetHappiness r291); change plays verbal (-80/-160/-300/+80), -300 breaking point leaves party (not protagonist). Verbal/LeaveParty host seams; IgnoreReputationBreakingPoint (IWD2 generic) follow-up. Closes companion-approval half of dialogue gap. 7 pins happiness.test.js.",
 			"tests": ["packages/sim/test/happiness.test.js"],
 			"round": 299
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:905-931 (pcf_reputation); core/GameScript/Actions.cpp:4076-4104 (RemovePaladinHood/RemoveRangerHood)",
+			"target": "packages/sim/src/pcf.js (pcfReputation + removePaladinHood + removeRangerHood) + packages/sim/src/constants.js (ACT_CAST/ACT_TURN, MC_FALLEN_PALADIN/RANGER)",
+			"status": "ported",
+			"notes": "Round 300: fallen ranger/paladin. Reputation ≤ cutoff 60 → ranger/paladin falls (MC_FALLEN flag + op-144 disable turn/cast or stealth/cast + ApplyKit seam), fallen-table FALLEN==0 exempts; then UpdateHappiness. ranger/paladin level + kitName seams, game.fallenTable. 8 pins fallen.test.js.",
+			"tests": ["packages/sim/test/fallen.test.js"],
+			"round": 300
 		}
 	]
 }
