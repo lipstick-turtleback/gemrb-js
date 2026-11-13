@@ -6180,3 +6180,15 @@ op 5 (FXOpcodes.cpp:476 "same as charm"); control_undead (the fallback when
 control_creature is absent) also maps to charm. A good cleric still destroys (:5448).
 2 new pins in turn-undead.test.js (11 total). Verify: unit 1291 (1232 disc-gated-off),
 GRB_TEST_DATA=1 1291/1291, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 290: LingeringSong (SetModal, Actor.cpp:6588)
+
+Ported the LingeringSong setModal limb (the round-282 UpdateModalState lingering
+application was already in place). Leaving BattleSong with the LingeringSong feat now
+sets modal.lingeringSpell = modal.spell, modal.lingeringCount = 2 (Actor.cpp:6588–6591),
+so UpdateModalState keeps applying the song for 2 more rounds after the bard stops.
+HasFeat(Feat::LingeringSong) reads the actor.lingeringSong seam (the full IE_FEATS feat
+system is a follow-up). 3 new pins in modal.test.js (33 total). Also corrected the
+outdated gap-review pickpocket note (the success/chance law is fully ported, not "thin").
+Verify: unit 1294 (1235 disc-gated-off), GRB_TEST_DATA=1 1294/1294, biome 12 baseline
+warnings, build:web ok. e2e skipped per ruleset.

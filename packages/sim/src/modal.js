@@ -99,11 +99,11 @@ export function setModalSpell(actor, state, spell, game) {
 /**
  * Actor::SetModal (Actor.cpp:6557–6614). Validates the state, arms FirstApply on
  * a change, drops the ModalStateCheck effect's source spell when turning off
- * (:6580–6585), and applies the selected-actor toggle law (same state twice →
- * None unless force, :6605–6610). Deviations: the LingeringSong feat limb
- * (:6588–6591, no feat system), the leaving-message / action-bar display
- * (:6593–6603, the onModalChange host seam), and IsSelected (the `selected`
- * option — selection is host-side) are unported/seamed.
+ * (:6580–6585), the LingeringSong limb (:6588–6591, the actor.lingeringSong feat
+ * seam), and applies the selected-actor toggle law (same state twice → None
+ * unless force, :6605–6610). Deviations: the leaving-message / action-bar display
+ * (:6593–6603, the onModalChange host seam) and IsSelected (the `selected`
+ * option — selection is host-side) are seamed; HasFeat reads actor.lingeringSong.
  * @param {object} actor
  * @param {number} newstate a MODAL value
  * @param {{force?: boolean, selected?: boolean, game?: object}} [opts]
@@ -124,7 +124,13 @@ export function setModal(actor, newstate, { force = false, selected = false, gam
 			if (fx) actor.fxqueue.removeAllEffectsBySource(fx.sourceRef);
 		}
 	}
-	// :6588–6591 LingeringSong (BattleSong → LingeringSpell/Count=2) — unported.
+	// :6588–6591 LingeringSong: leaving BattleSong with the feat keeps the song
+	// running for 2 more rounds (UpdateModalState applies LingeringSpell per round).
+	// HasFeat(Feat::LingeringSong) reads the actor.lingeringSong seam (no feat system).
+	if (modal.state === MODAL.BATTLE_SONG && newstate !== MODAL.BATTLE_SONG && actor.lingeringSong) {
+		modal.lingeringSpell = modal.spell;
+		modal.lingeringCount = 2;
+	}
 	if (selected) {
 		// :6593–6603 leaving message + action-bar refresh — host seam.
 		game?.onModalChange?.({ actor, from: modal.state, to: newstate });

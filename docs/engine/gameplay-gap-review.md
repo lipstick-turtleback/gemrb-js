@@ -115,7 +115,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   (SetModal Actor.cpp:6557, MODAL enum, specs/modal-states.md); the per-tick modal-spell
   processing + ModalStates table landed r280–282. **Turn-undead resolution** landed r288
   (op 110 fx_turn_undead + Actor::Turn destroy/panic thresholds) + **evil-cleric control**
-  r289 (ControlCreature op 241, specs/modal-states.md). Bard-song behavior remains unported.
+  r289 (ControlCreature op 241) + **LingeringSong** r290 (SetModal Actor.cpp:6588,
+  specs/modal-states.md). The full IE_FEATS feat system is a follow-up (seams stand in).
 - 🟡 **Stealth / hide / detect illusion**: backstab + invis exist; the modal state layer
   landed r279 (MODAL.STEALTH/DETECT_TRAPS); hide-in-shadows / move-silently /
   detect-illusion behavior (the modal-spell processing) remains unported.
@@ -125,7 +126,10 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   BCS script); firing VVC partial.
 - 🟡 **Dialogue companion checks / reputation reactions**: reputation feeds prices
   - donation; interjections / companion approval ❌.
-- 🟡 **Store steal / pickpocket**: action present; success/chance law thin.
+- ✅ **Store steal / pickpocket**: the success/chance law is ported (thieving.js
+  pickpocket — skill−victim + LuckyRoll vs checkDC 50, the 255 undroppable sentinel,
+  evil gate, u32 gold/item draw, FT_MISC feedback; SLTSTEAL/ppbehave tables absent on
+  the demo). FindStealableItem is a host seam (victim inventory).
 - ✅ **StateOverrideTime** (pass-1 recheck, round 233): the `StateOverrideTime`
   action (Actions.cpp:7696) writes a countdown on Game; while nonzero it
   overrides the HELPLESS script-skip (Map.cpp:505) and two Actor gates

@@ -991,6 +991,14 @@
 			"notes": "Round 289: evil-cleric turn-undead control. Evil cleric at/above death threshold controls (op 241 charm, GEN_UNDEAD gate, dire charm p2=3, 10 rounds) instead of destroying; good cleric destroys. control_undead fallback also maps to charm. 2 new pins (11 total turn-undead).",
 			"tests": ["packages/sim/test/turn-undead.test.js"],
 			"round": 289
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:6588-6591 (SetModal LingeringSong limb); :8016-8019 (UpdateModalState lingering application, ported r282)",
+			"target": "packages/sim/src/modal.js (setModal LingeringSong: leaving BattleSong with the feat sets lingeringSpell/lingeringCount=2)",
+			"status": "ported",
+			"notes": "Round 290: LingeringSong. Leaving BattleSong with the feat keeps the song 2 more rounds (UpdateModalState applies lingeringSpell per round). HasFeat reads actor.lingeringSong seam (full IE_FEATS feat system follow-up). 3 new pins (33 total modal).",
+			"tests": ["packages/sim/test/modal.test.js"],
+			"round": 290
 		}
 	]
 }

@@ -6,10 +6,11 @@ Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 Status: **state machine ported round 279; SetModalSpell + the modal.2da table
 ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281;
 UpdateModalState + ApplyModal ported round 282; wired into the map tick round
-283; TryToHide + SeeAnyOne + HideFailed + DisableButton ported round 284** — the
-modal-ability layer (bard song / detect traps / stealth / turn undead / shaman
-dance) runs in the sim, including the stealth hide-in-shadows skill check. The
-LingeringSong feat is a follow-up.
+283; TryToHide + SeeAnyOne + HideFailed + DisableButton ported round 284; turn
+undead r288–289; LingeringSong r290** — the modal-ability layer (bard song / detect
+traps / stealth / turn undead / shaman dance) runs in the sim, including the stealth
+hide-in-shadows skill check, turn-undead destroy/control/panic, and the bard-song
+lingering. The full feat system (IE_FEATS) is a follow-up (seams stand in).
 
 ## The Modal enum (Actor.h:50–58)
 
@@ -60,11 +61,10 @@ else BattleSong uses the actor's BardSong, otherwise `ModalStates[state].spell`.
 
 ## Deviations / unported follow-ups
 
-- **LingeringSong feat limb** (:6588–6591): no feat system (`HasFeat` reads
-  IE_FEATS1..3) — unported.
-- **Per-tick modal processing**: the modal ability's recurring spell application
-  (the `ApplyModalSpell` / modal state tick) is unported — the state machine is
-  the foundation; stealth / turn undead / bard song behavior lands on top.
+- **LingeringSong feat limb** (:6588–6591): ported round 290 — `HasFeat` reads the
+  `actor.lingeringSong` seam (the full IE_FEATS feat system is a follow-up).
+- **Per-tick modal processing**: ported rounds 282–283 (updateModalState +
+  applyModal, wired into the map tick); the lingering-spell application is included.
 - **RemoveAllEffects tail**: the upstream re-undo of the source spell's
   non-persistent effects (the multi-header clab case) is unported (no clab).
 - **IsSelected / display**: host seams (`selected` option, `onModalChange`).

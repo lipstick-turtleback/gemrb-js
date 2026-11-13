@@ -334,3 +334,46 @@ test("the map tick runs updateModalState (Actor.cpp:7942/7972 wiring)", () => {
 	assert.equal(a.hp, 15, "the map tick applied the modal spell");
 	assert.equal(a.modal.lastApplyTime, g.time.roundSize);
 });
+
+// ── LingeringSong (round 290) ───────────────────────────────────────────────
+
+const bard = (g, { lingeringSong = false } = {}) => {
+	const a = new Scriptable({ scriptName: "BARD" });
+	a.stats = new StatTable();
+	a.hp = a.hpMax = 20;
+	a.pos = { x: 100, y: 100 };
+	a.bardLevel = 3;
+	a.lingeringSong = lingeringSong;
+	setModal(a, MODAL.BATTLE_SONG);
+	setModalSpell(a, MODAL.BATTLE_SONG, "BARDSONG", g);
+	return a;
+};
+
+test("leaving BattleSong with LingeringSong keeps the song for 2 rounds", () => {
+	const g = new Game({ rng: () => 0.5 });
+	const a = bard(g, { lingeringSong: true });
+	setModal(a, MODAL.NONE);
+	assert.equal(a.modal.lingeringSpell, "BARDSONG");
+	assert.equal(a.modal.lingeringCount, 2);
+});
+
+test("leaving BattleSong without the feat does not linger", () => {
+	const g = new Game({ rng: () => 0.5 });
+	const a = bard(g, { lingeringSong: false });
+	setModal(a, MODAL.NONE);
+	assert.equal(a.modal.lingeringCount, 0);
+	assert.equal(a.modal.lingeringSpell, null);
+});
+
+test("updateModalState applies the lingering spell per round and decrements", () => {
+	const { g, map } = modalGame();
+	const a = bard(g, { lingeringSong: true });
+	map.addActor(a, g);
+	setModal(a, MODAL.NONE); // arm lingering (count 2)
+	g.gameTime = g.time.roundSize;
+	updateModalState(a, g.gameTime, g);
+	assert.equal(a.modal.lingeringCount, 1, "one round consumed");
+	g.gameTime = g.time.roundSize * 2;
+	updateModalState(a, g.gameTime, g);
+	assert.equal(a.modal.lingeringCount, 0, "second round consumed");
+});
