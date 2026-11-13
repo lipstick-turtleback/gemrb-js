@@ -714,6 +714,19 @@ export class EffectQueue {
 		return sum;
 	}
 
+	/** MaxParam1 (EffectQueue.cpp:1964–1978) — extreme signed Parameter1 of matching live effects. */
+	maxParam1(opcode, positive) {
+		if (opcode < 0) return 0;
+		let max = 0;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			const param1 = fx.Parameter1 | 0;
+			if ((positive && param1 > max) || (!positive && param1 < max)) max = param1;
+		}
+		return max;
+	}
+
 	/** BonusAgainstCreature (EffectQueue.cpp:1890–1930) — ids-targeted bonus sum. */
 	bonusAgainstCreature(opcode, actor) {
 		if (opcode < 0) return 0;

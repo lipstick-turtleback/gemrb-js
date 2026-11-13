@@ -7158,3 +7158,38 @@ CheckMagicResistance are now real, not injected stubs.
   ids_stats[9] targeting table (FACTION/TEAM/EA/GENERAL/RACE/CLASS/SPECIFIC/
   SEX/ALIGNMENT + GetActiveClass for 5 + class-mask for 9), Parameter3||2
   default bonus. DamageFlags enum + MOD_TYPE ported.
+
+## 2026-11-13 — round 329: the opcode registry + first FXOpcodes batch — END-TO-END effect pipeline
+
+The faithful engine now applies effects end-to-end for the first time (255
+engine pins). Two pieces landed: the opcode registry (Globals) and a first
+batch of FXOpcodes handlers, wired through EffectQueue.applyEffect → registry
+dispatch → handler → Actor.NewStat.
+
+- **OpcodeRegistry** (`core/OpcodeRegistry.js`, the Globals singleton,
+  EffectQueue.cpp:34–160): EffectDesc {name, fn, flags, opcode, strref};
+  registerOpcodes (append + case-insensitive sort, the upstream qsort/bsearch
+  contract), init (bind opcode numbers from an effects.ids map + efftext
+  strrefs, reverse-link desc.opcode, skip unregistered names), findEffect
+  (case-insensitive), resolveEffectRef (name→opcode, −2 when unresolvable),
+  getOpcodeDesc/getOpcodeFlags (the applyEffect dispatch gate). This replaces
+  the round-326 injected getOpcodeDesc stub — opcodes now actually resolve.
+- **First FXOpcodes batch** (`plugins/FXOpcodes/handlers.js`, 10 of ~376):
+  the 6 main-ability modifiers (STR/INT/WIS/DEX/CON/CHR) sharing the
+  HandleMainStatBonus + BASE_MOD/STAT_MOD + FX_PERMANENT pattern, with the
+  STR/DEX/CHR how/pst p2==3 dice quirks; fx_generic_effect (ACVsCreatureType);
+  Protection:Opcode (IE_IMMUNITY |= IMM_OPCODE); StealthModifier (STAT_MOD);
+  AC-vs-damage-type per-type bits (the BG2 ReverseToHit negation from r308).
+  buildFxOpcodes(ctx) injects the global reads (hasFeature/roll/
+  getSpellAbilityDie/resolveEffect) via closure, keeping the faithful 3-arg
+  (Owner, target, fx) dispatch signature.
+- **HandleMainStatBonus** (the 3ed highest-bonus-wins rule) ported faithfully
+  with MaxParam1 added to EffectQueue; inert on BG2 (RULES_3ED false → early
+  return, both +2 effects stack), the 3ed branches (annul non-extreme,
+  count==1 early-apply, strictly-highest applies) pinned in isolation — the
+  emergent refresh-loop behavior waits on the RefreshEffects slice.
+- **Integration proven**: fxopcodes.test.js runs real effects through the whole
+  pipeline (registry bind → EffectQueue.applyEffect timing prep + dispatch →
+  handler → NewStat/NewBase) and asserts the stat deltas, the INSTANT_PERMANENT
+  base write + tombstone, the unknown-opcode ABORT, and the immunity bit. This
+  is the first test that exercises the complete faithful effect system.

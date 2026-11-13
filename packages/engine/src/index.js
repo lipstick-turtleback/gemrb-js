@@ -112,6 +112,7 @@ export {
 	RESREF_SIZE,
 } from "./core/ie_types.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
+export { makeEffectDesc, OpcodeRegistry } from "./core/OpcodeRegistry.js";
 export {
 	clampToOrientation,
 	flipOrientation,
@@ -274,3 +275,4 @@ export { OV } from "./includes/overlays.js";
 export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
+export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";

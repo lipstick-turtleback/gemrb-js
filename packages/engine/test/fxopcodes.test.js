@@ -1,0 +1,360 @@
+// Wave-3 faithful port pins: the opcode registry (Globals) + the first FXOpcodes
+// handler batch + the END-TO-END effect pipeline (round 329). This is the first
+// test that runs an effect all the way through registry binding → EffectQueue
+// dispatch → opcode handler → Actor NewStat, proving the faithful effect system
+// actually applies effects.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+	Actor,
+	buildFxOpcodes,
+	Effect,
+	EffectQueue,
+	FX_DURATION,
+	FX_RESULT,
+	GFFlags,
+	IE,
+	IF,
+	IMM,
+	MOD_TYPE,
+	OpcodeRegistry,
+} from "../src/index.js";
+
+const fx = (o) => Object.assign(new Effect(), o);
+
+// A minimal BG2 effects.ids: opcode → name (real bg2 numbers).
+const BG2_EFFECTS_IDS = {
+	0: "ACVsDamageTypeModifier",
+	6: "CharismaModifier",
+	10: "ConstitutionModifier",
+	15: "DexterityModifier",
+	19: "IntelligenceModifier",
+	44: "StrengthModifier",
+	49: "WisdomModifier",
+	59: "StealthModifier",
+	101: "Protection:Opcode",
+	219: "ACVsCreatureType",
+};
+
+function buildRegistry(ctx = {}) {
+	const reg = new OpcodeRegistry();
+	// the handlers resolve EffectRef names through the registry (Globals::
+	// ResolveEffectRef upstream) — bind resolveEffect to this registry.
+	reg.registerOpcodes(buildFxOpcodes({ ...ctx, resolveEffect: (name) => reg.resolveEffect(name) }));
+	reg.init(BG2_EFFECTS_IDS, { hasFeature: ctx.hasFeature ?? (() => false) });
+	return reg;
+}
+
+// An Actor with a live fxqueue + an EffectQueue wired to the registry.
+function wiredActor(reg, services = {}, stats = {}) {
+	const svc = { rand: (lo) => lo, ...services };
+	const a = new Actor(svc);
+	a.registerDefaultPCFs();
+	a.InternalFlags |= IF.INITIALIZED | IF.USEDSAVE;
+	for (const [k, v] of Object.entries(stats)) a.BaseStats[k] = v;
+	a.Modified = [...a.BaseStats];
+	a.fxqueue = new EffectQueue({
+		resolveEffect: (ref) => reg.resolveEffect(ref),
+		...services,
+	});
+	a.fxqueue.setOwner(a);
+	return a;
+}
+
+// A "spell" EffectQueue whose dispatch reads the registry.
+function spellQueue(reg, services = {}) {
+	return new EffectQueue({
+		getOpcodeDesc: (op) => reg.getOpcodeDesc(op),
+		opcodeFlags: (op) => reg.getOpcodeFlags(op),
+		resolveEffect: (ref) => reg.resolveEffect(ref),
+		getGameTime: () => 0,
+		...services,
+	});
+}
+
+test("OpcodeRegistry binds names ↔ opcodes from effects.ids (EffectQueue.cpp:34–136)", () => {
+	const reg = buildRegistry();
+	assert.equal(reg.resolveEffect("StrengthModifier"), 44);
+	assert.equal(reg.resolveEffect("CharismaModifier"), 6);
+	assert.equal(reg.resolveEffect("strengthmodifier"), 44, "case-insensitive");
+	assert.equal(reg.resolveEffect("NoSuchEffect"), -2, "unresolvable → -2");
+	assert.equal(reg.resolveEffect(44), 44, "numeric passthrough");
+	const desc = reg.getOpcodeDesc(44);
+	assert.ok(desc && desc.name === "StrengthModifier");
+	assert.equal(desc.opcode, 44, "reverse-linked");
+	assert.equal(reg.getOpcodeDesc(999), null, "out of range");
+	assert.equal(reg.getOpcodeFlags(44), 0);
+});
+
+test("OpcodeRegistry: unregistered names in effects.ids are skipped", () => {
+	const reg = new OpcodeRegistry();
+	reg.registerOpcodes(buildFxOpcodes());
+	reg.init({ 44: "StrengthModifier", 500: "SomeUnregisteredEffect" });
+	assert.equal(reg.resolveEffect("StrengthModifier"), 44);
+	assert.equal(reg.getOpcodeDesc(500), null, "no handler → not bound");
+});
+
+test("END-TO-END: StrengthModifier effect raises IE_STR via NewStat", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_STR]: 10 });
+	const q = spellQueue(reg);
+	const f = fx({
+		Opcode: 44,
+		Parameter1: 2,
+		Parameter2: MOD_TYPE.ADDITIVE,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		ProbabilityRangeMax: 100,
+		RandomValue: 50,
+	});
+	f.Pos.invalidate();
+	const res = q.applyEffect(a, f, 1, 0);
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.equal(a.getStat(IE.IE_STR), 12, "10 + 2 additive");
+	assert.equal(a.getBase(IE.IE_STR), 10, "base untouched by STAT_MOD");
+	assert.equal(f.TimingMode, FX_DURATION.ABSOLUTE, "INSTANT_LIMITED prepared → ABSOLUTE");
+});
+
+test("END-TO-END: INSTANT_PERMANENT strength writes the base", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_STR]: 10 });
+	const q = spellQueue(reg);
+	const f = fx({
+		Opcode: 44,
+		Parameter1: 3,
+		Parameter2: MOD_TYPE.ADDITIVE,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		ProbabilityRangeMax: 100,
+		RandomValue: 50,
+	});
+	const res = q.applyEffect(a, f, 1, 0);
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.equal(a.getBase(IE.IE_STR), 13, "BASE_MOD");
+	assert.equal(f.TimingMode, FX_DURATION.JUST_EXPIRED, "permanent executed → tombstone");
+});
+
+test("END-TO-END: all six ability modifiers target their own stat", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(
+		reg,
+		{},
+		{
+			[IE.IE_STR]: 10,
+			[IE.IE_INT]: 10,
+			[IE.IE_WIS]: 10,
+			[IE.IE_DEX]: 10,
+			[IE.IE_CON]: 10,
+			[IE.IE_CHR]: 10,
+		},
+	);
+	const q = spellQueue(reg);
+	for (const [opcode, _stat] of [
+		[44, IE.IE_STR],
+		[19, IE.IE_INT],
+		[49, IE.IE_WIS],
+		[15, IE.IE_DEX],
+		[10, IE.IE_CON],
+		[6, IE.IE_CHR],
+	]) {
+		q.applyEffect(
+			a,
+			fx({
+				Opcode: opcode,
+				Parameter1: 1,
+				Parameter2: MOD_TYPE.ADDITIVE,
+				TimingMode: FX_DURATION.INSTANT_LIMITED,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		);
+	}
+	for (const stat of [IE.IE_STR, IE.IE_INT, IE.IE_WIS, IE.IE_DEX, IE.IE_CON, IE.IE_CHR]) {
+		assert.equal(a.getStat(stat), 11, `stat ${stat} +1`);
+	}
+});
+
+test("END-TO-END: Protection:Opcode sets the IE_IMMUNITY bit", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const q = spellQueue(reg);
+	const res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 101,
+			Parameter1: 12,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(a.getStat(IE.IE_IMMUNITY) & IMM.OPCODE, IMM.OPCODE);
+});
+
+test("END-TO-END: StealthModifier STAT_MOD + AC per-type ReverseToHit sign", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_STEALTH]: 20 });
+	const q = spellQueue(reg);
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 59,
+			Parameter1: 15,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_STEALTH), 35);
+	// AC vs damage type: p1=-2 p2=4 (piercing) → BG2 ReverseToHit negates → +2
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 0,
+			Parameter1: -2,
+			Parameter2: 4,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_ACPIERCINGMOD), 2, "−(−2) = +2 (worse), BG2 ReverseToHit");
+});
+
+test("END-TO-END: generic effect (ACVsCreatureType) just applies", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const q = spellQueue(reg);
+	const res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 219,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+});
+
+test("END-TO-END: unknown opcode → ABORT, effect tombstoned", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const q = spellQueue(reg);
+	const f = fx({
+		Opcode: 300,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		ProbabilityRangeMax: 100,
+		RandomValue: 50,
+	});
+	// opcode 300 has no bound desc
+	const res = q.applyEffect(a, f, 0, 0);
+	assert.equal(res, FX_RESULT.ABORT);
+	assert.equal(f.TimingMode, FX_DURATION.JUST_EXPIRED);
+});
+
+test("HandleMainStatBonus is inert on BG2 (non-3ed) (FXOpcodes.cpp)", () => {
+	// On BG2 (RULES_3ED false), two +2 STR effects both apply (no highest-wins).
+	const reg = buildRegistry({ hasFeature: () => false });
+	const a = wiredActor(reg, { hasFeature: () => false }, { [IE.IE_STR]: 10 });
+	const q = spellQueue(reg, { hasFeature: () => false });
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 44,
+			Parameter1: 2,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 44,
+			Parameter1: 2,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_STR), 14, "2ed stacks both (+2+2)");
+});
+
+test("HandleMainStatBonus 3ed branches (FXOpcodes.cpp)", () => {
+	// On iwd2 (RULES_3ED true) the highest-bonus-wins rule runs. The emergent
+	// "only the max applies" behavior depends on the RefreshEffects loop (not yet
+	// ported); here we exercise the function's three branches faithfully.
+	const ctx = { hasFeature: (f) => f === GFFlags.RULES_3ED };
+	const reg = buildRegistry(ctx);
+	const mk = (stats) => {
+		const a = wiredActor(reg, ctx, stats);
+		a.fxqueue = new EffectQueue({ resolveEffect: (ref) => reg.resolveEffect(ref) });
+		a.fxqueue.setOwner(a);
+		return a;
+	};
+	const q = spellQueue(reg, ctx);
+	const apply = (a, p1) => {
+		const f = fx({
+			Opcode: 44,
+			Parameter1: p1,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		});
+		q.applyEffect(a, f, 1, 0);
+		return f;
+	};
+	const queued = (p1) =>
+		fx({
+			Opcode: 44,
+			Parameter1: p1,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+		});
+
+	// (A) annul: two +2 queued (count=2) and a +9 max → a fresh +2 is not extreme
+	const aA = mk({ [IE.IE_STR]: 10 });
+	aA.fxqueue.addEffect(queued(2));
+	aA.fxqueue.addEffect(queued(2));
+	aA.fxqueue.addEffect(queued(9));
+	const fA = apply(aA, 2);
+	assert.equal(fA.Parameter1, 0, "non-extreme bonus annulled");
+	assert.equal(fA.Parameter3, 2, "stashed for restore");
+	assert.equal(aA.getStat(IE.IE_STR), 10, "annulled → no stat change");
+
+	// (B) count==1 early return: a unique bonus applies normally
+	const aB = mk({ [IE.IE_STR]: 10 });
+	aB.fxqueue.addEffect(queued(9));
+	const fB = apply(aB, 9);
+	assert.equal(fB.Parameter1, 9, "unique effect kept");
+	assert.equal(aB.getStat(IE.IE_STR), 19, "10 + 9 applied");
+
+	// (C) strictly-highest applies: fresh +5 over two +2 (max 2) → 5 > 2
+	const aC = mk({ [IE.IE_STR]: 10 });
+	aC.fxqueue.addEffect(queued(2));
+	aC.fxqueue.addEffect(queued(2));
+	const fC = apply(aC, 5);
+	assert.equal(fC.Parameter1, 5, "strictly highest kept");
+	assert.equal(aC.getStat(IE.IE_STR), 15, "10 + 5 applied");
+});

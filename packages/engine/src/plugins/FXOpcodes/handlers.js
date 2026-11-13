@@ -1,0 +1,192 @@
+// Faithful 1:1 port of the first batch of GemRB plugins/FXOpcodes handlers
+// (round 329, wave 3). These are the foundational stat-modifier opcodes that
+// ride the Actor NewStat/NewBase engine + the OpcodeRegistry dispatch.
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The EffectFunction signature is (Owner, target, fx) → FX_RESULT (EffectQueue.h:
+// 116). The global reads upstream handlers make (core->HasFeature, core->Roll,
+// gamedata->GetSpellAbilityDie, EffectRef resolution) arrive via the `ctx`
+// captured by buildFxOpcodes — keeping the 3-arg dispatch signature faithful.
+//
+// STAT_MOD/BASE_MOD/STAT_BIT_OR macros (EffectQueue.h:87–118) map to the Actor
+// methods. Handlers return FX_RESULT values. This batch: the 6 main-ability
+// modifiers (with HandleMainStatBonus 3ed rule), fx_generic_effect,
+// fx_protection_opcode, fx_stealth_modifier, and the 4 per-damage-type AC
+// modifiers. The remaining ~366 handlers land in subsequent slices.
+
+import { FX_DURATION } from "../../core/Effect.js";
+import { FX_RESULT, IMM } from "../../core/EffectQueue.js";
+import { GFFlags } from "../../core/globals.js";
+import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
+import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { IE } from "../../includes/ie_stats.js";
+
+// STAT_MOD / BASE_MOD / STAT_BIT_OR (EffectQueue.h:87–118)
+const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
+const BASE_MOD = (target, stat, fx) => target.newBase(stat, fx.Parameter1, fx.Parameter2);
+const STAT_BIT_OR = (target, stat, mod) => target.setStat(stat, target.getStat(stat) | mod, 0);
+
+// The main-stat EffectRef names, indexed by (stat − IE_STR): str, strextra→str,
+// int, wis, dex, con, chr (FXOpcodes.cpp HandleMainStatBonus).
+const MAIN_STAT_REF_NAMES = [
+	"StrengthModifier",
+	"StrengthModifier",
+	"IntelligenceModifier",
+	"WisdomModifier",
+	"DexterityModifier",
+	"ConstitutionModifier",
+	"CharismaModifier",
+];
+
+/**
+ * HandleMainStatBonus (FXOpcodes.cpp) — the 3ed highest-bonus-wins rule. Inert
+ * on BG2 (RULES_3ED false → early return); ported faithfully for iwd2.
+ */
+function handleMainStatBonus(target, stat, fx, ctx) {
+	if (!ctx.hasFeature(GFFlags.RULES_3ED) || fx.Parameter2 !== MOD_TYPE.ADDITIVE) return;
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) return; // potion of holy transference
+	let bonus = fx.Parameter1;
+	if (!bonus && fx.Parameter3 !== 0) {
+		bonus = fx.Parameter3;
+		fx.Parameter3 = 0;
+	}
+	if (!bonus) return;
+	const effOpcode = ctx.resolveEffect(MAIN_STAT_REF_NAMES[stat - IE.IE_STR]);
+	if (effOpcode < 0) return;
+	if (target.fxqueue.countEffects(effOpcode, fx.Parameter1, fx.Parameter2) === 1) return;
+	const maxMalus = target.fxqueue.maxParam1(effOpcode, false);
+	const maxBonus = target.fxqueue.maxParam1(effOpcode, true);
+	if (bonus > 0 && bonus > maxBonus) return;
+	if (bonus < 0 && bonus < maxMalus) return;
+	// not the extreme bonus — annul it this tick, stash for restore
+	fx.Parameter1 = 0;
+	fx.Parameter3 = bonus;
+}
+
+/**
+ * The common main-ability modifier body (fx_intelligence/wisdom/constitution
+ * _modifier): HandleMainStatBonus, then BASE_MOD (permanent) or STAT_MOD,
+ * FX_PERMANENT. `pre` runs the per-stat quirks (STR/DEX/CHR).
+ */
+function makeMainStatModifier(stat, pre) {
+	return (_owner, target, fx, ctx) => {
+		if (pre) pre(target, fx, ctx);
+		handleMainStatBonus(target, stat, fx, ctx);
+		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, stat, fx);
+		else STAT_MOD(target, stat, fx);
+		return FX_RESULT.PERMANENT;
+	};
+}
+
+// fx_strength_modifier quirk (FXOpcodes.cpp:2340): p2==3 → roll the spellpower
+// die (how/pst); iwd clamps to 18. Inert on BG2 (p2 is 0/1/2).
+function strPre(target, fx, ctx) {
+	if (fx.Parameter2 === 3) {
+		fx.Parameter1 = ctx.roll(1, ctx.getSpellAbilityDie(target, 1), 0);
+		fx.Parameter2 = MOD_TYPE.ADDITIVE;
+	}
+	if (fx.Parameter2 === 3 && ctx.hasFeature(GFFlags.IWD_MAP_DIMENSIONS)) {
+		const cap =
+			fx.TimingMode === FX_DURATION.INSTANT_PERMANENT
+				? target.getBase(IE.IE_STR)
+				: target.getStat(IE.IE_STR);
+		if (cap + fx.Parameter1 > 18) fx.Parameter1 = 18 - cap;
+	}
+}
+// fx_dexterity_modifier quirk (how cat's grace).
+function dexPre(target, fx, ctx) {
+	if (fx.Parameter2 === 3) {
+		fx.Parameter1 = ctx.roll(1, ctx.getSpellAbilityDie(target, 0), 0);
+		fx.Parameter2 = 0;
+	}
+}
+// fx_charisma_modifier quirk (pst non-stacking + diced Friends).
+function chrPre(target, fx, ctx) {
+	if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS) && fx.SourceType === 2) {
+		const tmp = fx.SourceRef;
+		fx.SourceRef = "";
+		target.fxqueue.removeAllEffects(tmp);
+		fx.SourceRef = tmp;
+	}
+	if (fx.FirstApply === 1 && fx.Parameter1 === 0 && fx.Parameter2 === 0) {
+		fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, 0);
+	}
+}
+
+// fx_ac_vs_damage_type_modifier per-type bits (FXOpcodes.cpp:1022–1033): the
+// mask 1/2/4/8 → ACCRUSHING/ACMISSILE/ACPIERCING/ACSLASHING via HandleBonus.
+// BG2 ReverseToHit=1 → SUB arms (round-308 dig); mask 0 generic + mask 16 cap
+// are the ArmorClass-object paths (Actor AC slice, later) — here only the
+// per-type bits, which write the modifier stats directly.
+const AC_TYPE_BITS = [
+	[1, IE.IE_ACCRUSHINGMOD],
+	[2, IE.IE_ACMISSILEMOD],
+	[4, IE.IE_ACPIERCINGMOD],
+	[8, IE.IE_ACSLASHINGMOD],
+];
+function fxAcVsDamageTypePerType(_owner, target, fx, _ctx) {
+	// The generic (0) and natural-cap (16) branches need the ArmorClass object
+	// (Actor AC slice); this handler covers the per-type modifier bits only.
+	if (fx.Parameter2 === 0 || fx.Parameter2 === 16) return FX_RESULT.PERMANENT;
+	for (const [bit, stat] of AC_TYPE_BITS) {
+		if (fx.Parameter2 & bit) {
+			// HandleBonus ReverseToHit (BG2) → subtract p1
+			const mod = -fx.Parameter1;
+			if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT)
+				target.newBase(stat, mod, MOD_TYPE.ADDITIVE);
+			else target.newStat(stat, mod, MOD_TYPE.ADDITIVE);
+		}
+	}
+	return FX_RESULT.PERMANENT;
+}
+
+/**
+ * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
+ * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect }.
+ * Returns EffectDesc[] ready for OpcodeRegistry.registerOpcodes.
+ */
+export function buildFxOpcodes(ctx = {}) {
+	const c = {
+		hasFeature: () => false,
+		roll: (d, _s, adj) => (adj | 0) + d,
+		getSpellAbilityDie: () => 6,
+		resolveEffect: () => -1,
+		...ctx,
+	};
+	// wrap each handler to inject ctx as the 4th arg (dispatch calls 3)
+	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
+
+	return [
+		makeEffectDesc("ACVsDamageTypeModifier", wrap(fxAcVsDamageTypePerType), 0),
+		makeEffectDesc("CharismaModifier", wrap(makeMainStatModifier(IE.IE_CHR, chrPre)), 0),
+		makeEffectDesc("ConstitutionModifier", wrap(makeMainStatModifier(IE.IE_CON)), 0),
+		makeEffectDesc("DexterityModifier", wrap(makeMainStatModifier(IE.IE_DEX, dexPre)), 0),
+		makeEffectDesc("IntelligenceModifier", wrap(makeMainStatModifier(IE.IE_INT)), 0),
+		makeEffectDesc("StrengthModifier", wrap(makeMainStatModifier(IE.IE_STR, strPre)), 0),
+		makeEffectDesc("WisdomModifier", wrap(makeMainStatModifier(IE.IE_WIS)), 0),
+		// fx_generic_effect (FXOpcodes.cpp) — handled elsewhere, just sticks
+		makeEffectDesc(
+			"ACVsCreatureType",
+			wrap(() => FX_RESULT.APPLIED),
+			0,
+		),
+		// fx_protection_opcode (FXOpcodes.cpp) — IE_IMMUNITY |= IMM_OPCODE
+		makeEffectDesc(
+			"Protection:Opcode",
+			wrap((_o, t) => {
+				STAT_BIT_OR(t, IE.IE_IMMUNITY, IMM.OPCODE);
+				return FX_RESULT.APPLIED;
+			}),
+			0,
+		),
+		// fx_stealth_modifier (FXOpcodes.cpp:2686) — STAT_MOD(IE_STEALTH)
+		makeEffectDesc(
+			"StealthModifier",
+			wrap((_o, t, fx) => {
+				STAT_MOD(t, IE.IE_STEALTH, fx);
+				return FX_RESULT.APPLIED;
+			}),
+			0,
+		),
+	];
+}
