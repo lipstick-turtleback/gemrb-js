@@ -9,7 +9,7 @@ import { ScriptableType, schedule, squaredDistance } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { DiffMode } from "../ie_types.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
-import { diffCore } from "./GSUtils.js";
+import { diffCore, seeCore } from "./GSUtils.js";
 import { TF_PRECOMPILED } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
@@ -189,6 +189,27 @@ function objectEventTrigger(id, useParam = false) {
 		sender.matchTriggerWithObject(id, trigger.objectParameter, useParam ? trigger.int0Parameter : 0)
 			? 1
 			: 0;
+}
+
+/** Range (Triggers.cpp:1535–1580) — squared distance vs (int0+1)^2, DiffMode int1. */
+function rangeTrigger(sender, trigger, runtime) {
+	const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+	if (!scr) return 0;
+	if (sender.getCurrentArea() !== scr.getCurrentArea()) return 0;
+	// Actors mark the target and use the searchmap position; other types use
+	// Pos (InfoPoint UsePoint / Door GetClosestApproach are pending seams).
+	let senderPos = sender.Pos;
+	if (sender.Type === ST_ACTOR) {
+		sender.objects.LastMarked = scr.getGlobalID();
+		senderPos = sender.SMPos ?? sender.Pos;
+	}
+	const distance = squaredDistance(senderPos, scr.Pos);
+	const bound = (trigger.int0Parameter + 1) * (trigger.int0Parameter + 1);
+	if (diffCore(distance, bound, trigger.int1Parameter)) {
+		sender.setLastTrigger(TRIGGER.range, scr.getGlobalID());
+		return 1;
+	}
+	return 0;
 }
 
 export const statTriggerLinks = [
@@ -406,26 +427,21 @@ export const statTriggerLinks = [
 		0,
 	],
 	// Range (Triggers.cpp:1535–1580) — squared distance vs (int0+1)^2, DiffMode int1.
+	["range", rangeTrigger, 0],
+	// See / Detect / LOS (Triggers.cpp:2377–2404) — perception via SeeCore.
 	[
-		"range",
+		"see",
+		(sender, trigger, runtime) =>
+			seeCore(sender, trigger, runtime.hasFeature(GFFlags.RULES_3ED) ? 0 : 4, runtime),
+		0,
+	],
+	["detect", (sender, trigger, runtime) => seeCore(sender, trigger, 2, runtime), 0],
+	[
+		"los",
 		(sender, trigger, runtime) => {
-			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
-			if (!scr) return 0;
-			if (sender.getCurrentArea() !== scr.getCurrentArea()) return 0;
-			// Actors mark the target and use the searchmap position; other types use
-			// Pos (InfoPoint UsePoint / Door GetClosestApproach are pending seams).
-			let senderPos = sender.Pos;
-			if (sender.Type === ST_ACTOR) {
-				sender.objects.LastMarked = scr.getGlobalID();
-				senderPos = sender.SMPos ?? sender.Pos;
-			}
-			const distance = squaredDistance(senderPos, scr.Pos);
-			const bound = (trigger.int0Parameter + 1) * (trigger.int0Parameter + 1);
-			if (diffCore(distance, bound, trigger.int1Parameter)) {
-				sender.setLastTrigger(TRIGGER.range, scr.getGlobalID());
-				return 1;
-			}
-			return 0;
+			const see = seeCore(sender, trigger, runtime.hasFeature(GFFlags.RULES_3ED) ? 3 : 5, runtime);
+			if (!see) return 0;
+			return rangeTrigger(sender, trigger, runtime); // same as range
 		},
 		0,
 	],

@@ -1762,10 +1762,11 @@
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
-				"packages/engine/test/game-state-triggers.test.js"
+				"packages/engine/test/game-state-triggers.test.js",
+				"packages/engine/test/perception.test.js"
 			],
-			"round": 352,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS and DiffCore (the comparison/binary-mode switch) ported. Other GSUtils functions remain open."
+			"round": 357,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open."
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -1870,11 +1871,12 @@
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
-				"packages/engine/test/event-triggers.test.js"
+				"packages/engine/test/event-triggers.test.js",
+				"packages/engine/test/perception.test.js"
 			],
-			"round": 356,
+			"round": 357,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + a 67-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state triggers + 29 event triggers (WasInDialog/Die/TookDamage/NamelessBitTheDust, WalkedToTrigger/Clicked/Disarmed/StealFailed/PickpocketFailed/PickLockFailed/OpenFailed/DisarmFailed/Opened/HarmlessOpened/Closed/HarmlessClosed/Unlocked/Entered/HarmlessEntered/Died/PartyMemberDied/Killed/AttackedBy/HitBy/Heard/Detected/ReceivedOrder/Joins/Leaves). Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct False/True/OR/OnCreation + a 70-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state + 29 event triggers + See/Detect/LOS perception (via SeeCore). Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,

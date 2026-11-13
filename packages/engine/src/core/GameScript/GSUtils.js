@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Object matching helpers from GemRB core/GameScript/GSUtils.cpp.
 
-import { IE } from "../../includes/ie_stats.js";
-import { squaredDistance } from "../Core.js";
+import { GA, IE } from "../../includes/ie_stats.js";
+import { ScriptableType, squaredDistance, withinRange } from "../Core.js";
+import { GFFlags } from "../globals.js";
 import { DiffMode } from "../ie_types.js";
 import { Point, Region } from "../Region.js";
+import { Scriptable } from "../Scriptable/Scriptable.js";
+
+const { ST_ACTOR } = ScriptableType;
+const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 
@@ -56,6 +61,64 @@ export function diffCore(a, b, mode) {
 		default: // LESS_OR_EQUALS
 			return a <= b;
 	}
+}
+
+/**
+ * CanSee (GSUtils.cpp:561–599) — validity + same-area + visual-range + LOS.
+ * Non-actor senders use the voodoo range and only get LOS under 3ed.
+ */
+export function canSee(sender, target, range, seeflag, hasFeature, halveRange = false) {
+	if (target.Type === ST_ACTOR && !target.validTarget(seeflag, sender)) return 0;
+	const map = target.getCurrentArea();
+	if (!map || map !== sender.getCurrentArea()) return 0;
+	const snd = asActor(sender);
+	if (range) {
+		let dist;
+		let los = true;
+		if (snd) {
+			dist = snd.getVisualRange();
+			if (halveRange) dist = Math.trunc(dist / 2);
+		} else {
+			dist = Scriptable.VOODOO_VISUAL_RANGE;
+			// iwd2 ar6102 SeeDeadMandal would detect you over a thick side wall otherwise
+			los = hasFeature(GFFlags.RULES_3ED);
+		}
+		if (!withinRange(target, sender.Pos, dist)) return 0;
+		if (!los) return 1;
+	}
+	return map.isVisibleLOS(target.SMPos, sender.SMPos) ? 1 : 0;
+}
+
+/**
+ * SeeCore (GSUtils.cpp:604–640) — the See/Detect/LOS perception core. extraFlags:
+ * 1 = just LOS, 2 = Detect (sees all), 4 = no-hidden. Marks LastSeen/LastMarked/
+ * LastTrigger on a successful see.
+ */
+export function seeCore(sender, trigger, extraFlags, runtime) {
+	// see dead; unscheduled actors are never visible, though
+	let flags = GA.NO_UNSCHEDULED;
+	if (extraFlags & 2) flags |= GA.DETECT; // Detect sees all
+	if (extraFlags & 4) flags |= GA.NO_HIDDEN;
+	if (!trigger.int0Parameter) flags |= GA.NO_DEAD; // can See see deaders?
+	const tar = runtime.matching.getScriptableFromObject(sender, trigger, flags);
+	if (!tar) return 0;
+
+	if (canSee(sender, tar, true, flags, runtime.hasFeature)) {
+		if (extraFlags & 1) {
+			// just LOS
+			sender.objects.LastTrigger = tar.getGlobalID();
+			return 1;
+		}
+		// don't set LastSeen if this isn't an actor ... except in iwd2 (ar6104 61pvpost.bcs)
+		const setSeen = runtime.hasFeature(GFFlags.RULES_3ED) || sender.Type === ST_ACTOR;
+		if (setSeen && tar.Type === ST_ACTOR && sender !== tar) {
+			sender.objects.LastSeen = tar.getGlobalID();
+			sender.objects.LastMarked = tar.getGlobalID();
+		}
+		sender.objects.LastTrigger = tar.getGlobalID();
+		return 1;
+	}
+	return 0;
 }
 
 /** ParamCopyNoOverride (GSUtils.cpp:1737–1751). A new action starts with zero flags. */

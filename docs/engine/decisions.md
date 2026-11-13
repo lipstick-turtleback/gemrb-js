@@ -7946,3 +7946,26 @@ and the Scriptable.matchTriggerWithObject primitive they ride.
 - **Tests**: 9 pins — matchTriggerWithObject id/param2/actor-existence filtering,
   each event family, the Opened/AttackedBy quirks, and one end-to-end Died through
   initializeIEScript + evaluateTrigger. Two lint fixes (optional chain, unused import).
+
+## 2026-11-13 — round 357: CanSee/SeeCore + See/Detect/LOS perception (wave 4)
+
+Mechanical sweep: +3 perception triggers (540 engine pins, 70 in StatTriggerLinks.js)
+and the CanSee/SeeCore helpers they ride.
+
+- **CanSee** (GSUtils.cpp:561–599): target ValidTarget(seeflag) → same-area →
+  visual-range (WithinRange) → LOS (map.IsVisibleLOS). Actor senders use
+  GetVisualRange (halved when halveRange); non-actor senders use the voodoo range
+  and only do the LOS check under RULES_3ED (the iwd2 ar6102 SeeDeadMandal
+  thick-wall quirk). range=false skips the range check but NOT the final LOS check.
+- **SeeCore** (GSUtils.cpp:604–640): builds the GA flags (NO_UNSCHEDULED always;
+  +DETECT for extraFlags&2, +NO_HIDDEN for &4, +NO_DEAD when int0==0), resolves the
+  target, then CanSee. On success marks LastSeen/LastMarked (actors, or 3ed) +
+  LastTrigger; extraFlags&1 (pure LOS) marks only LastTrigger.
+- **See / Detect / LOS** (Triggers.cpp:2377–2404): See = SeeCore(4) (0 under 3ed),
+  Detect = SeeCore(2), LOS = SeeCore(5) (3 under 3ed) AND then Range. The Range
+  handler was extracted to a named rangeTrigger so LOS reuses it.
+- **Tests**: 14 pins — CanSee area/range/LOS/validity branches, the non-actor voodoo
+  path, SeeCore marking + pure-LOS + dead-target gating, the three triggers, and one
+  end-to-end See through initializeIEScript + evaluateTrigger. Two test-side bugs
+  caught (port faithful): range=false still does the final LOS check; See's symbol
+  0x401C masks to trigger ID 0x1C (the 0x4000 condition bit) for evaluateTrigger.
