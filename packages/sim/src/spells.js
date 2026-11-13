@@ -279,6 +279,13 @@ export const OPCODE_SPELL_CAST = 146;
 export const OPCODE_SPELL_CAST_POINT = 148;
 
 /**
+ * Spell:Learn #147 (`//0x93`, FXOpcodes.cpp:4787 fx_learn_spell): LearnSpell
+ * (fx.Resource, fx.Parameter1 ^ LS_STATS) — add the spell to the known spellbook
+ * (learnSpell, Actor.cpp:6405). FX_NOT_APPLIED (instant).
+ */
+export const OPCODE_SPELL_LEARN = 147;
+
+/**
  * Identify #149 (`//0x95`, FXOpcodes.cpp:4822 fx_identify): for a party-member
  * target, BASE_SET(IE_IDENTIFYMODE, 1) and raise the EF_IDENTIFY event (the
  * host's identify screen). FX_NOT_APPLIED (instant). The item-identification UI
@@ -1576,6 +1583,16 @@ function fxIdentify(_fx, _caster, target, game) {
 }
 
 /**
+ * Spell:Learn, op 147 (FXOpcodes.cpp:4787 fx_learn_spell): LearnSpell(Resource,
+ * Parameter1 ^ LS_STATS) — LS_STATS is on by default (the int learn-chance check).
+ * FX_NOT_APPLIED (instant). The learning itself is learnSpell (Actor.cpp:6405).
+ */
+function fxLearnSpell(fx, _caster, target, game) {
+	learnSpell(game, target, fx.resource, (fx.parameter1 ?? 0) ^ LS_STATS); // :4793
+	return FX_RESULT.NOT_APPLIED; // :4794
+}
+
+/**
  * Spell:Cast, op 146 (FXOpcodes.cpp:4741 fx_cast_spell): cast another spell by
  * queuing the existing ForceSpell / ReallyForceSpell actions on the caster — the
  * async cast rides the SpellCore action system (the effect handler is sync, the
@@ -2049,6 +2066,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_CURE_DEATH]: fxCureDeadState, // :2128, FX_NOT_APPLIED
 	[OPCODE_SPELL_CAST]: fxCastSpell, // :4741, FX_NOT_APPLIED
 	[OPCODE_SPELL_CAST_POINT]: fxCastSpellPoint, // :4799, FX_NOT_APPLIED
+	[OPCODE_SPELL_LEARN]: fxLearnSpell, // :4787, FX_NOT_APPLIED
 	[OPCODE_IDENTIFY]: fxIdentify, // :4822, FX_NOT_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
@@ -2523,6 +2541,55 @@ export function depleteMemorizedSpell(caster, resRef) {
 	if (!copy) return false;
 	copy.flags = (copy.flags ?? 1) & ~1;
 	return true;
+}
+
+/** LearnSpell flags (Spellbook.h:33-37). */
+export const LS_ADDXP = 1; // give XP for learning it
+export const LS_LEARN = 2; // give a message when learned
+export const LS_STATS = 4; // the learn-chance roll
+export const LS_MEMO = 8; // memorize it instantly (add innate)
+export const LS_NOXP = 16; // disable the XP (overrides LS_ADDXP)
+
+/**
+ * Actor::LearnSpell (Actor.cpp:6405) — add a spell to the known spellbook (and
+ * memorize it when LS_MEMO). Already-known + !LS_MEMO → no-op (LSR_KNOWN). The
+ * spell is read from the hot cache when present, else loaded async and learned on
+ * resolution. Innates are always memorized (Actor.cpp:6417). The LS_STATS
+ * learn-chance roll (Actor.cpp:6425) only fires at difficulty > Normal — the sim
+ * operates at Normal and intmod is not on the demo, so it is skipped (documented
+ * deviation). LS_LEARN message + LS_ADDXP XP ride the onLearnSpell host seam.
+ */
+export function learnSpell(game, actor, resRef, flags = 0) {
+	if (!actor || !resRef) return;
+	const key = resRef.toUpperCase();
+	if (!(flags & LS_MEMO) && (actor.spells ?? []).includes(key)) return; // LSR_KNOWN
+	const loader = game?.spellLoader;
+	const cached = loader?.peek?.(key);
+	if (cached !== undefined) {
+		if (cached) learnSpellApply(game, actor, key, cached, flags);
+		return; // null → LSR_INVALID (not a real spell)
+	}
+	loader?.load?.(key).then((spl) => {
+		if (spl) learnSpellApply(game, actor, key, spl, flags);
+	});
+}
+
+function learnSpellApply(game, actor, key, spell, flags) {
+	let memo = flags;
+	if (spell.spellType === 4) memo |= LS_MEMO; // IE_SPL_INNATE, Actor.cpp:6417
+	actor.spells = actor.spells ?? [];
+	if (!actor.spells.includes(key)) actor.spells.push(key);
+	if (memo & LS_MEMO) {
+		const copy = { resRef: key, flags: 1 };
+		if (actor.cre?.memorizedSpells) {
+			actor.cre.memorizedSpells.push(copy);
+		} else {
+			actor.memorizedSpells = actor.memorizedSpells ?? [];
+			actor.memorizedSpells.push(copy);
+		}
+	}
+	// LS_LEARN message (Actor.cpp:6450) + LS_ADDXP XP (Actor.cpp:6470) — host seam.
+	game?.onLearnSpell?.({ actor, resRef: key, spell, flags: memo });
 }
 
 export function applySpellEffects(caster, spell, headerIndex, level, target, world, opts = {}) {

@@ -772,6 +772,14 @@
 			"notes": "Round 262: party-member target → BASE_SET(IDENTIFYMODE,1) + game.onIdentify seam (EF_IDENTIFY); identify screen host-side. FX_NOT_APPLIED.",
 			"tests": ["packages/sim/test/identify.test.js"],
 			"round": 262
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4787 (fx_learn_spell); core/Scriptable/Actor.cpp:6405 (LearnSpell); core/Spellbook.h:33-37 (LS_* flags)",
+			"target": "packages/sim/src/spells.js (Spell:Learn op147 + learnSpell + LS_* flags)",
+			"status": "ported",
+			"notes": "Round 263: learnSpell — known-spell array + innate memorization (LS_MEMO), hot-cache peek / async load, already-known no-op, invalid no-op; onLearnSpell seam (message+XP). Learn-chance roll skipped at Normal difficulty (intmod not on demo); full book-type/level/slot model + GetBookMask unported.",
+			"tests": ["packages/sim/test/spell-learn.test.js"],
+			"round": 263
 		}
 	]
 }

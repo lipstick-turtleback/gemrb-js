@@ -2,8 +2,12 @@
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_learn_spell`), `core/Scriptable/
 Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbook.cpp`
-(`Spellbook::LearnSpell`). Status: **mapped round 258, port deferred** — needs the
-spellbook-learning subsystem (see Deviations).
+(`Spellbook::LearnSpell`). Status: **core learning ported round 263** (`learnSpell`:
+known-spell array + innate memorization, hot-cache peek / async load, already-known and
+invalid no-ops, `onLearnSpell` seam for the LS_LEARN message + LS_ADDXP XP). The LS_STATS
+learn-chance roll is skipped at Normal difficulty (the sim's operating point; intmod not
+on the demo); the full book-type/level/slot `Spellbook` model + GetBookMask remain
+unported (see Deviations).
 
 ## Opcode
 

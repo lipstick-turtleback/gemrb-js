@@ -5702,3 +5702,21 @@ STAT.IDENTIFYMODE=61 (ie_stats.h:283) + OPCODE_IDENTIFY export; FX_NOT_APPLIED (
 3 pins in identify.test.js (party member sets mode + fires seam / non-party no-op /
 instant no live record). The item-identification UI remains host-side (rule 5). Verify:
 unit 1106 (1047 disc-gated-off), GRB_TEST_DATA=1 1106/1106, biome baseline, build:web ok.
+
+## 2026-11-13 — round 263: Spell:Learn (op 147) + learnSpell — core spellbook learning landed
+
+Ported Spell:Learn (op 147, fx_learn_spell FXOpcodes.cpp:4787): LearnSpell(Resource,
+Parameter1 ^ LS_STATS). Added learnSpell (Actor.cpp:6405) + LS_* flags (Spellbook.h:33-37):
+already-known + !LS_MEMO → no-op (LSR_KNOWN); the spell is read from the spellLoader hot
+cache, else loaded async and learned on resolution; innates (spellType 4) always memorized
+(:6417); LS_MEMO adds a usable memorized copy; invalid spell → no-op (LSR_INVALID).
+LS_LEARN message + LS_ADDXP XP ride the game.onLearnSpell host seam. Added
+OPCODE_SPELL_LEARN + learnSpell + LS_* exports; 7 pins in spell-learn.test.js.
+
+Key simplification: the LS_STATS learn-chance roll (Actor.cpp:6425, GetIntelligenceBonus /
+intmod) only fires at difficulty > Normal — the sim operates at Normal (spells.js
+difficulty note) and intmod.2da is not on the demo, so the roll is skipped (documented
+deviation). The full book-type/level/slot Spellbook model and GetBookMask remain unported
+(the sim's actor.spells known-resref array + memorizedSpells is the operating model).
+Verify: unit 1113 (1054 disc-gated-off), GRB_TEST_DATA=1 1113/1113, biome baseline,
+build:web ok.

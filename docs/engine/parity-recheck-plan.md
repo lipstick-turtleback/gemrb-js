@@ -164,13 +164,13 @@ complete — and **round 254** Cure:Death (op 32, Raise Dead / Resurrect,
 specs/resurrection.md), and **round 256** Spell:Cast (op 146, via the
 ForceSpell/ReallyForceSpell action bridge + the name-dispatch case fix) and **round
 257** Spell:CastPoint (op 148, ForceSpellPoint/ReallyForceSpellPoint bridge), and
-**round 258** mapped Spell:Learn (op 147, deferred pending the spellbook-learning
-subsystem, specs/spellbook-learning.md), and **round 261** landed the spellbook casting
-window (option B, specs/casting-window.md — deplete at cast start, interruptible
-SpellbookCast action, completion promise keeps the host .then() contract). The P0
-spellcasting core is now faithful; **round 262** added Identify (op 149, IDENTIFYMODE stat
-
-- onIdentify seam). Remaining depth is the spellbook-learning subsystem.
+**round 261** landed the spellbook casting window (option B, specs/casting-window.md —
+deplete at cast start, interruptible SpellbookCast action, completion promise keeps the
+host .then() contract). The P0 spellcasting core is now faithful; **round 262** added
+Identify (op 149, IDENTIFYMODE stat and onIdentify seam) and **round 263** Spell:Learn
+(op 147, core learnSpell — known-spell array and innate memorization,
+specs/spellbook-learning.md). Remaining depth is the full book-type/level/slot spellbook
+model.
 
 ## 6. Known starting findings (seed the queue)
 
