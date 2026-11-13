@@ -5502,3 +5502,26 @@ Lesson recorded: edit formatted docs by exact/line-prefix match (or the edit too
 never fragile substring `.replace()`/`.includes()` against biome-padded tables or
 compound manifest targets; verify the edit landed (grep) in the same round. No code
 change; tests unchanged (unit 1088, disc 1088/1088).
+
+## 2026-11-13 — round 254: Cure:Death (op 32) — Raise Dead / Resurrect
+
+Ported the resurrection opcode. Dig: the gap-review's "57/58 raise dead" numbers were
+wrong (0x39=Alignment:Change, 0x3a=DispelEffects); the real opcode is Cure:Death
+0x20=32 (fx_cure_dead_state, FXOpcodes.cpp:2128, EFFECT_TAMING). "True seeing" has no
+separate opcode — it is a spell bundling op 193 see-invisible (already ported).
+
+- combat.js resurrectActor (Actor::Resurrect, Actor.cpp:5455): gate on IF_REALLYDIED
+  (the port's STATE_DEAD substitute), clear the death flags + STATE_DEAD bit, HP=1
+  (:5471 — Raise Dead leaves 1; a Resurrect spell sets max in a separate effect),
+  stop, reposition via teleportActor when destPoint non-zero. Deviations: the
+  IF_FROMGAME/ACTIVE/VISIBLE shuffle, GEN_HUMANOID reset, morale=10, IE_ANI_EMERGE
+  stance (presentation), HAS_KAPUTZ death-variable (IWD2) unported.
+- spells.js fxCureDeadState (op 32): if dead, resurrectActor(target, fx.position);
+  FX_NOT_APPLIED. The inter-area MoveBetweenAreasCore limb of the upstream Resurrect
+  helper (:950) is unported (same-area only). Added OPCODE_CURE_DEATH + resurrectActor
+  exports; 6 pins in raise-dead.test.js.
+
+gap-review raise-dead row corrected to op 32 (landed) and true-seeing row noted as
+op 193 bundle; manifest dedicated round-254 entry; implementation-plan pin 254.
+Verify: unit 1094 (1035 disc-gated-off), GRB_TEST_DATA=1 1094/1094, biome baseline,
+build:web ok.

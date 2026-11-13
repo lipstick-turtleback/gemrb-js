@@ -724,6 +724,14 @@
 				"packages/sim/test/equip-real-disc.test.js"
 			],
 			"round": 252
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:2128 (fx_cure_dead_state), :942 (Resurrect helper); core/Scriptable/Actor.cpp:5455 (Actor::Resurrect)",
+			"target": "packages/sim/src/combat.js (resurrectActor) + packages/sim/src/spells.js (Cure:Death op32)",
+			"status": "ported",
+			"notes": "Round 254: Raise Dead / Resurrect — gate IF_REALLYDIED, clear death flags + STATE_DEAD, HP=1, reposition. Inter-area limb + morale/stance/GEN_HUMANOID/KAPUTZ unported. The gap-review 57/58 numbers were wrong; real opcode 0x20=32.",
+			"tests": ["packages/sim/test/raise-dead.test.js"],
+			"round": 254
 		}
 	]
 }

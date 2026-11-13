@@ -59,6 +59,7 @@ import {
 	immobileTarget,
 	isInvisibleTo,
 	luckyRoll,
+	resurrectActor,
 } from "./combat.js";
 import {
 	DS_CONSOLE,
@@ -245,6 +246,15 @@ export const OPCODE_PROTECTION_CREATURE = 100;
  * value bits are the inventory-flag space (ITM flags <<8, Interface.cpp:3336).
  */
 export const OPCODE_PROTECTION_WEAPONS = 120;
+
+/**
+ * Cure:Death #32 (`//0x20`, FXOpcodes.cpp:2128 fx_cure_dead_state,
+ * EFFECT_TAMING) — the Raise Dead / Resurrect opcode. If the target is dead it
+ * resurrects (Actor::Resurrect, Actor.cpp:5455, ported as combat.js
+ * resurrectActor); FX_NOT_APPLIED (instant, does not stick). The gap-review's
+ * old "57/58" numbers were wrong (0x39=Alignment:Change, 0x3a=DispelEffects).
+ */
+export const OPCODE_CURE_DEATH = 32;
 
 /**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
@@ -1509,6 +1519,19 @@ function fxImmuneToWeapon(fx, _caster, target) {
 	return FX_RESULT.APPLIED; // :3980
 }
 
+/**
+ * Cure:Death, op 32 (FXOpcodes.cpp:2128 fx_cure_dead_state): only if the target
+ * is dead, resurrect it (Resurrect → Actor::Resurrect, ported as resurrectActor);
+ * FX_NOT_APPLIED (instant). The inter-area MoveBetweenAreasCore limb of the
+ * upstream Resurrect helper (:950) is unported — same-area resurrection only.
+ */
+function fxCureDeadState(fx, _caster, target) {
+	if ((target.internalFlags ?? 0) & IF_REALLYDIED) {
+		resurrectActor(target, fx.position); // :2133 Resurrect(Owner, target, fx, fx->Pos)
+	}
+	return FX_RESULT.NOT_APPLIED; // :2135
+}
+
 const OPCODE_DIMENSION_DOOR = 124;
 const OPCODE_DISINTEGRATE = 238;
 
@@ -1913,6 +1936,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_PROTECTION_PROJECTILE]: fxProtectionFromProjectile, // :3317, FX_APPLIED
 	[OPCODE_PROTECTION_CREATURE]: fxProtectionCreature, // :3557, FX_APPLIED
 	[OPCODE_PROTECTION_WEAPONS]: fxImmuneToWeapon, // :3922, FX_APPLIED
+	[OPCODE_CURE_DEATH]: fxCureDeadState, // :2128, FX_NOT_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,

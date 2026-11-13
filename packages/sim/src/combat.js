@@ -43,6 +43,7 @@ import {
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { FX_DURATION } from "./effects.js";
+import { teleportActor } from "./movable.js";
 import { circleSize2Radius, damageActor, personalDistancePx } from "./spells.js";
 import { isImmobile, STAT, STATE } from "./stats.js";
 
@@ -384,6 +385,31 @@ export function die(target) {
 	target.currentTarget = null;
 	target.inCombat = false;
 	mainLogger.combat("Actor", "{} died", describeActor(target));
+}
+
+/**
+ * Actor::Resurrect (Actor.cpp:5455) — the inverse of die(). Gate on really-dead
+ * (the port's STATE_DEAD substitute is IF_REALLYDIED). Clears the death flags and
+ * the STATE_DEAD bit, leaves HP at 1 (:5471 — a Resurrect spell sets max HP in a
+ * separate effect; Raise Dead leaves 1), stops, and repositions to destPoint when
+ * non-zero (:5466 SetPosition). Deviations: the IF_FROMGAME/ACTIVE/VISIBLE flag
+ * shuffle, GEN_HUMANOID reset, morale=10 (ShouldModifyMorale), the IE_ANI_EMERGE
+ * stance (presentation) and the HAS_KAPUTZ death-variable readjust (IWD2) are
+ * unported.
+ */
+export function resurrectActor(target, destPoint) {
+	if (!((target.internalFlags ?? 0) & IF_REALLYDIED)) return; // :5456 STATE_DEAD gate
+	target.internalFlags = (target.internalFlags ?? 0) & ~(IF_REALLYDIED | IF_JUSTDIED);
+	target.stats?.stateCure?.(STATE.DEAD); // SetBase(IE_STATE_ID, 0) death bit :5462
+	if (typeof target.state === "number") target.state &= ~STATE.DEAD;
+	target.hp = 1; // :5471
+	target.movable?.stop(); // Stop() :5472
+	target.currentTarget = null;
+	target.inCombat = false;
+	if (destPoint && (destPoint.x || destPoint.y)) {
+		teleportActor(target, destPoint.x, destPoint.y);
+	}
+	mainLogger.combat("Actor", "{} resurrected", describeActor(target));
 }
 
 /** Target re-evaluation on kill (GameControl/Actor AttackReevaluate): an actor
