@@ -1532,9 +1532,12 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/core/EffectQueue.js",
-			"tests": ["packages/engine/test/effectqueue.test.js"],
-			"round": 325,
-			"notes": "queue-management/query slice: FX_RESULT/RL/BNC/IMM/EFFECT_FLAGS, timing tables (delayType/isRemovable/isLive/triggeredEffect), container add/remove/create, query family (HasOpcode/Param/Pair/Resource/CountEffects), removal/cleanup/expiry, ApplyAllEffects; opcode-dispatch ApplyEffect/AddEffect gates pending"
+			"tests": [
+				"packages/engine/test/effectqueue.test.js",
+				"packages/engine/test/effectqueue-apply.test.js"
+			],
+			"round": 326,
+			"notes": "queue/query + ApplyEffect dispatch: timing tables (+needPrepare/isEquipped), ApplyEffect (first-prepare/delayed-trigger/duration-expiry/resistance/targetless/opcode-dispatch/result-handling, injected EffectDesc); AddEffect level/bounce/immunity gates + CheckResistances pending"
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -1543,9 +1546,12 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/core/EffectQueue.js",
-			"tests": ["packages/engine/test/effectqueue.test.js"],
-			"round": 325,
-			"notes": "queue-management/query slice: FX_RESULT/RL/BNC/IMM/EFFECT_FLAGS, timing tables (delayType/isRemovable/isLive/triggeredEffect), container add/remove/create, query family (HasOpcode/Param/Pair/Resource/CountEffects), removal/cleanup/expiry, ApplyAllEffects; opcode-dispatch ApplyEffect/AddEffect gates pending"
+			"tests": [
+				"packages/engine/test/effectqueue.test.js",
+				"packages/engine/test/effectqueue-apply.test.js"
+			],
+			"round": 326,
+			"notes": "queue/query + ApplyEffect dispatch: timing tables (+needPrepare/isEquipped), ApplyEffect (first-prepare/delayed-trigger/duration-expiry/resistance/targetless/opcode-dispatch/result-handling, injected EffectDesc); AddEffect level/bounce/immunity gates + CheckResistances pending"
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,

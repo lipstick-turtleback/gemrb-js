@@ -113,6 +113,21 @@ const fx_triggered = [
 	FX_DURATION.JUST_EXPIRED, // 9,10
 	FX_DURATION.JUST_EXPIRED, // 11
 ];
+const fx_relative = [true, false, false, true, true, true, false, false, false, false, true, false];
+const fx_equipped = [
+	false,
+	false,
+	true,
+	false,
+	false,
+	true,
+	false,
+	false,
+	true,
+	false,
+	false,
+	false,
+];
 
 export function delayType(timingmode) {
 	const t = timingmode & 0xff;
@@ -134,6 +149,16 @@ export function triggeredEffect(timingmode) {
 	if (t >= MAX_TIMING_MODE) return false;
 	return fx_triggered[t];
 }
+export function needPrepare(timingmode) {
+	const t = timingmode & 0xff;
+	if (t >= MAX_TIMING_MODE) return false;
+	return fx_relative[t];
+}
+export function isEquipped(timingmode) {
+	const t = timingmode & 0xff;
+	if (t >= MAX_TIMING_MODE) return false;
+	return fx_equipped[t];
+}
 
 /** EffectQueue (EffectQueue.h:225–387). */
 export class EffectQueue {
@@ -149,6 +174,13 @@ export class EffectQueue {
 			getGameTime: () => 0,
 			defaultTicksPerSec: 15,
 			opcodeFlags: () => 0,
+			getOpcodeDesc: () => null, // { flags, fn, strref } | null
+			checkResistances: () => -1,
+			attackedBy: () => {},
+			displayString: () => {},
+			hasOpcodeWithSource: () => false,
+			hasEffectWithParamPair: () => null,
+			pstflags: false,
 			applyEffect: () => FX_RESULT.APPLIED,
 			...this.services,
 		};
@@ -342,6 +374,129 @@ export class EffectQueue {
 	/** Cleanup (EffectQueue.cpp:446–456) — sweep JUST_EXPIRED tombstones. */
 	cleanup() {
 		this.effects = this.effects.filter((fx) => fx.TimingMode !== FX_DURATION.JUST_EXPIRED);
+	}
+
+	/**
+	 * ApplyEffect (EffectQueue.cpp:1127–1284) — the timing transition + opcode
+	 * dispatch. CheckResistances/AttackedBy/DisplayString/the opcode handler are
+	 * injected; the timing law (first-apply preparation, delayed trigger,
+	 * duration expiry, result handling) is ported 1:1.
+	 */
+	applyEffect(target, fx, first_apply = 0, resistance = 0) {
+		const s = this.svc();
+		if (fx.TimingMode === FX_DURATION.JUST_EXPIRED) return FX_RESULT.NOT_APPLIED;
+		if (fx.Opcode >= MAX_EFFECTS) {
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+			return FX_RESULT.NOT_APPLIED;
+		}
+		const GameTime = s.getGameTime();
+
+		if (first_apply) {
+			fx.FirstApply = 1;
+			if (target) fx.setPosition(target.Pos);
+			// gemrb stat-based chance: ProbabilityRangeMin==100 → read the stat
+			const OwnerActor = this.Owner && this.Owner.Type === 0 ? this.Owner : null;
+			if (fx.ProbabilityRangeMin === 100 && OwnerActor) {
+				fx.ProbabilityRangeMin = 0;
+				fx.ProbabilityRangeMax = OwnerActor.getSafeStat(fx.ProbabilityRangeMax);
+			}
+			if (resistance) {
+				const resisted = s.checkResistances(fx, target);
+				if (resisted !== -1) {
+					fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+					return resisted;
+				}
+			}
+			// SF_HOSTILE (0x400) → AttackedBy
+			if (fx.SourceFlags & 0x400) {
+				if (target && target !== this.Owner && OwnerActor) s.attackedBy(target, OwnerActor);
+			}
+			if (needPrepare(fx.TimingMode)) {
+				fx.SecondaryDelay = fx.Duration;
+				let inTicks = false;
+				if (fx.TimingMode === FX_DURATION.INSTANT_LIMITED) {
+					fx.TimingMode = FX_DURATION.ABSOLUTE;
+				} else if (fx.TimingMode === FX_DURATION.DELAY_LIMITED && fx.IsVariable && s.pstflags) {
+					fx.Duration = fx.IsVariable;
+					inTicks = true;
+				}
+				if (fx.TimingMode === FX_DURATION.INSTANT_LIMITED_TICKS) {
+					fx.TimingMode = FX_DURATION.ABSOLUTE;
+					inTicks = true;
+				} else if (
+					s.pstflags &&
+					!(fx.SourceFlags & 0x40) &&
+					fx.TimingMode !== FX_DURATION.ABSOLUTE
+				) {
+					inTicks = true;
+				}
+				if (inTicks) {
+					fx.Duration = (fx.Duration ? fx.Duration : 1) + GameTime;
+				} else {
+					fx.prepareDuration(GameTime, s.defaultTicksPerSec);
+				}
+			}
+		}
+
+		// triggered or expired?
+		switch (delayType(fx.TimingMode & 0xff)) {
+			case TimingType.Delayed:
+				if (fx.Duration > GameTime) return FX_RESULT.NOT_APPLIED;
+				if (needPrepare(fx.TimingMode)) {
+					fx.Duration = fx.SecondaryDelay;
+					fx.prepareDuration(GameTime, s.defaultTicksPerSec);
+				}
+				fx.TimingMode = triggeredEffect(fx.TimingMode);
+				break;
+			case TimingType.Duration:
+				if (fx.Duration <= GameTime) fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+				break;
+			case TimingType.Permanent:
+				break;
+			default:
+				break;
+		}
+
+		let res = FX_RESULT.ABORT;
+		if (fx.Opcode >= MAX_EFFECTS) return res;
+		const ed = s.getOpcodeDesc(fx.Opcode);
+		if (!ed) return res; // unknown opcode → ABORT
+		if (!target && !(ed.flags & EFFECT_FLAGS.NO_ACTOR)) return FX_RESULT.NOT_APPLIED;
+
+		if (target && fx.FirstApply) {
+			if (!s.hasEffectWithParamPair(target, fx.Parameter1, 0)) {
+				s.displayString(ed.strref, target);
+			}
+		}
+
+		// tobex SF_LIMIT_EFFECT_STACKING (0x800000)
+		if (
+			fx.SavingThrowType & 0x800000 &&
+			s.hasOpcodeWithSource(target, fx.Opcode, fx.SourceRef, fx)
+		) {
+			res = FX_RESULT.APPLIED; // skip execution, keep around
+		} else {
+			res = ed.fn(this.Owner, target, fx);
+			fx.FirstApply = 0;
+		}
+
+		switch (res) {
+			case FX_RESULT.APPLIED:
+				break;
+			case FX_RESULT.ABORT:
+			case FX_RESULT.NOT_APPLIED:
+				fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+				break;
+			case FX_RESULT.INSERT:
+			case FX_RESULT.PERMANENT:
+				if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
+					fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+				}
+				break;
+			default:
+				break;
+		}
+		return res;
 	}
 
 	/** ApplyAllEffects (EffectQueue.cpp:432–444) — reinit-on-load flag. */

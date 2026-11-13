@@ -7075,3 +7075,25 @@ verified (217 engine pins). The opcode-dispatch ApplyEffect/AddEffect gates
   (duration vs permanent, overflow guard); removeAllNonPermanentEffects
   (isRemovable); cleanup sweeps tombstones; applyAllEffects (REINIT_ON_LOAD →
   first=1, injected applyEffect/opcodeFlags).
+
+## 2026-11-13 — round 326: EffectQueue.ApplyEffect dispatch (wave 3)
+
+`core/EffectQueue.cpp` ApplyEffect verified (225 engine pins). The timing
+transition + opcode dispatch — the behavioral heart of the effect system.
+
+- **needPrepare/isEquipped** tables (fx_relative/fx_equipped, EffectQueue.cpp:
+  250–264) added to the timing classification.
+- **ApplyEffect** (EffectQueue.cpp:1127–1284) ported 1:1: JUST_EXPIRED/opcode-
+  overflow early exits; first-apply (FirstApply=1, SetPosition only-if-invalid,
+  the gemrb stat-based chance ProbabilityRangeMin==100 → read the stat,
+  CheckResistances gate, SF_HOSTILE→AttackedBy, NeedPrepare duration preparation
+  with the INSTANT_LIMITED→ABSOLUTE / INSTANT_LIMITED_TICKS inTicks / pst
+  variants); the DelayType switch (Delayed trigger via TriggeredEffect +
+  SecondaryDelay re-prepare, Duration expiry, Permanent); the EffectDesc lookup
+  (unknown→ABORT), EFFECT_NO_ACTOR targetless gate, first-apply display string,
+  SF_LIMIT_EFFECT_STACKING skip; the result switch (APPLIED keeps, ABORT/
+  NOT_APPLIED→JUST_EXPIRED, INSERT/PERMANENT→JUST_EXPIRED if INSTANT_PERMANENT).
+- **Injected services**: getOpcodeDesc ({flags,fn,strref}), checkResistances,
+  attackedBy, displayString, hasOpcodeWithSource, hasEffectWithParamPair,
+  pstflags. The opcode handlers themselves are the FXOpcodes plugin (next
+  slice); CheckResistances + the AddEffect level/bounce/immunity gates follow.
