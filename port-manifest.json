@@ -1031,6 +1031,14 @@
 			"notes": "Round 294: thieving-skill dex/race bonuses. getSkillBonus = skillrac[race][col] + skilldex[dex][col]; RefreshPCStats applies each skill (pp/ol/ft/ms/his/di/st), tiefling +20 pp. skillrac/skilldex retail tables injected (game.skillRac/skillDex). PC-only. 7 pins skill-bonus.test.js.",
 			"tests": ["packages/sim/test/skill-bonus.test.js"],
 			"round": 294
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:2780-2801 (RefreshEffects charm-break), :6633-6640 (AttackedBy)",
+			"target": "packages/sim/src/map.js (refreshActorEffects charm-break) + packages/sim/src/spells.js (damageActor attackedBy wiring) + packages/sim/src/game.js (getActorByGlobalId) + packages/sim/src/constants.js (TRIGGER_ATTACKEDBY)",
+			"status": "ported",
+			"notes": "Round 295: charm-break. Charmed target hurt by its charmer snaps out of plain charm (EA_CHARMED+good→ENEMY, EA_CHARMEDPC+evil→PC, remove op5 p2=1/1001). damageActor calls attackedBy on the damage path. Reads lastAttacker reference (deviation from trigger-list iteration). 6 pins charm-break.test.js.",
+			"tests": ["packages/sim/test/charm-break.test.js"],
+			"round": 295
 		}
 	]
 }

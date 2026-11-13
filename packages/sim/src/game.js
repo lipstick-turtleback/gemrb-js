@@ -877,6 +877,16 @@ export class Game extends Scriptable {
 		return null;
 	}
 
+	/** Game::GetActorByGlobalID — the actor with this global id across loaded maps. */
+	getActorByGlobalId(id) {
+		if (!id) return null;
+		for (const map of this.maps) {
+			const hit = map.actors.find((a) => a.globalId === id);
+			if (hit) return hit;
+		}
+		return null;
+	}
+
 	/**
 	 * Map::GetScriptableByDialog (Map.cpp:2098–2110) for BG2-style discs:
 	 * first actor whose CRE dialog field matches, checked across loaded maps

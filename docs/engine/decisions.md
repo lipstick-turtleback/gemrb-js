@@ -6245,3 +6245,20 @@ The skillrac/skilldex tables are retail data — injected via game.skillRac / ga
 (arrays of rows, row[0] = race/dex key). PC-only (RefreshPCStats gate). 7 pins in
 skill-bonus.test.js. Verify: unit 1321 (1262 disc-gated-off), GRB_TEST_DATA=1 1321/1321,
 biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 295: RefreshEffects charm-break (Actor.cpp:2780) + AttackedBy wiring
+
+Ported the RefreshEffects charm-break: a charmed target snaps out of a plain charm
+when its charmer hurts it. refreshActorEffects (map.js) reads actor.lastAttacker (the
+attacker reference the existing attackedBy helper stores) — EA_CHARMED + a good
+attacker (EA ≤ GOODCUTOFF) → revert to ENEMY; EA_CHARMEDPC + an evil attacker (EA ≥
+EVILCUTOFF) → revert to PC; the plain charm effect (op 5 Parameter2 1, or its
+no-message twin 1001) is removed and the EA stat/allegiance reverted. damageActor
+(spells.js) now calls attackedBy on the damage path (Actor::AttackedBy :6633), so the
+combat hit chain records LastAttacker too (the spell path already did via the
+SF_HOSTILE limb). New game.getActorByGlobalId (Game::GetActorByGlobalID) +
+TRIGGER_ATTACKEDBY=0x2 constant. Deviation: the sim reads lastAttacker directly
+instead of iterating the attackedby trigger list + GetActorByGlobalID; the attackedBy
+PC-only LastAttacker filter + InParty Autopause remain as the existing helper documents.
+6 pins in charm-break.test.js. Verify: unit 1327 (1268 disc-gated-off),
+GRB_TEST_DATA=1 1327/1327, biome 12 baseline warnings, build:web ok. e2e skipped.

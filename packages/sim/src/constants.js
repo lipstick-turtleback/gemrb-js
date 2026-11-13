@@ -121,6 +121,7 @@ export const DS_APPEND = 2048; // PST onscreen_dialog_append — never BG2
 // results and the host feeds them to the area script (deviation documented
 // in thieving.js). Values verbatim; trigger_entered collides with
 // trigger_gender (0x4c) — same int, different receiver, as in GemRB.
+export const TRIGGER_ATTACKEDBY = 0x2; // Scriptable.h:118 trigger_attackedby (charm break)
 export const TRIGGER_TURNEDBY = 0x8; // Scriptable.h:124 trigger_turnedby (turn undead)
 export const TRIGGER_ENTERED = 0x4c; // Scriptable.h:152 trigger_entered
 export const TRIGGER_OPENED = 0x52; // Scriptable.h:154

@@ -2827,6 +2827,9 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 	// "repeating damage effects" guard) — post-resistance damage only.
 	const hitterId = hitter?.globalId ?? 0;
 	if (dmg > 0 && hitterId && !target.lastHitter) target.lastHitter = hitterId;
+	// Actor::AttackedBy (:6633) — record the attackedby trigger / LastAttacker so
+	// RefreshEffects can snap a charmed target out of charm when its charmer hurts it.
+	if (dmg > 0 && hitter) attackedBy(target, hitter, world);
 
 	// Actor.cpp:4438–4454 — the "sleep on fists" limb: a lethal *stunning*
 	// blow does not kill, it puts the target to sleep for 2 rounds + 15 s per

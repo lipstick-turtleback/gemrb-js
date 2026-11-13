@@ -31,7 +31,7 @@ import { doStepForActor, Movable } from "./movable.js";
 import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
 import { roll } from "./rng.js";
 import { Scriptable } from "./scriptable.js";
-import { applyConRegen } from "./spells.js";
+import { applyConRegen, OPCODE_CHARM } from "./spells.js";
 import { STAT, STATE, StatTable } from "./stats.js";
 import { triggerTrap } from "./thieving.js";
 
@@ -88,6 +88,30 @@ export function refreshActorEffects(actor, game) {
 	actor.stats?.resetStats();
 	actor.fxqueue?.refresh(game);
 	actor.stats?.endPass();
+	// RefreshEffects charm-break (Actor.cpp:2780–2801): the charmer hurt us
+	// (attackedBy recorded LastAttacker) — snap out of a plain charm. EA_CHARMED +
+	// a good attacker → ENEMY; EA_CHARMEDPC + an evil attacker → PC; remove the
+	// plain charm effect (Parameter2 1, or its no-message twin 1001). Deviation:
+	// the sim reads actor.lastAttacker (the attacker reference attackedBy stores)
+	// instead of iterating the attackedby trigger list + GetActorByGlobalID.
+	const attacker = actor.lastAttacker;
+	if (attacker && actor.fxqueue) {
+		const ea = actor.stats?.getStat(STAT.EA) ?? actor.allegiance ?? 0;
+		const attackerEA = attacker.stats?.getStat(STAT.EA) ?? attacker.allegiance ?? 0;
+		let revertToEA = 0;
+		if (ea === EA.CHARMED && attackerEA <= EA.GOODCUTOFF)
+			revertToEA = EA.ENEMY; // :2785
+		else if (ea === EA.CHARMEDPC && attackerEA >= EA.EVILCUTOFF) revertToEA = EA.PC; // :2787
+		if (revertToEA) {
+			let charmfx = actor.fxqueue.hasOpcodeWithParam(OPCODE_CHARM, 1); // :2792
+			if (!charmfx) charmfx = actor.fxqueue.hasOpcodeWithParam(OPCODE_CHARM, 1001); // :2793
+			if (charmfx) {
+				actor.stats?.setBase(STAT.EA, revertToEA); // :2795 SetStat(IE_EA)
+				actor.allegiance = revertToEA;
+				actor.fxqueue.removeEffect(charmfx); // :2796
+			}
+		}
+	}
 	// DEX→AC bucket (combat.js refreshDexterityAc — SetDexterityBonus at
 	// Actor.cpp:2806, before the haste tail; wisdom :2803 is dead-0 on BG2).
 	refreshDexterityAc(actor, game);

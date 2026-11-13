@@ -861,6 +861,22 @@ base/permanent mode is exact); the chargen RealTime<1000 lastConBonus limb (:283
 is unported; the sim reads actor.hp (the base-HP stand-in). 13 pins in
 maxhp-modifier.test.js.
 
+### Charm-break (Actor.cpp:2780–2801 — ported round 295)
+
+After `fxqueue.ApplyAllEffects`, RefreshEffects walks the attackedby triggers: if the
+charmer hurt us, snap out of a plain charm. `attacker = GetActorByGlobalID(LastAttacker)`;
+`EA_CHARMED && attacker.EA ≤ GOODCUTOFF → revertToEA = ENEMY`; `EA_CHARMEDPC &&
+attacker.EA ≥ EVILCUTOFF → revertToEA = PC`. If reverting, find the plain charm effect
+(`HasEffectWithParam(charm, 1)`, else the no-message twin `1001`), `SetStat(IE_EA,
+revertToEA)` and `RemoveEffect(charmfx)`.
+
+**Port:** `refreshActorEffects` (map.js) reads `actor.lastAttacker` (the attacker
+reference the `attackedBy` helper stores) instead of iterating the trigger list +
+`GetActorByGlobalID` (deviation). `damageActor` (spells.js) calls `attackedBy` on the
+damage path (Actor::AttackedBy :6633) so the combat hit chain records LastAttacker (the
+spell path already did via the SF_HOSTILE limb). `game.getActorByGlobalId` ports
+Game::GetActorByGlobalID. 6 pins in charm-break.test.js.
+
 ### Sanctuary overlay re-assert (Actor.cpp:2869–2870)
 
 `if (Modified[IE_SANCTUARY] != BaseStats[IE_SANCTUARY]) pcf_sanctuary(this,
