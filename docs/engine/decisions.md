@@ -7855,3 +7855,27 @@ plus the reusable DiffCore helper and the Game state they read.
 - **Tests**: 10 pins — every DiffCore mode, each trigger family, Game defaults, and
   one end-to-end Morale through initializeIEScript + evaluateTrigger. Four unused
   `sender` params prefixed (Difficulty/CombatCounter ignore the sender upstream).
+
+## 2026-11-13 — round 353: OverHeadText ported whole → verified (wave 2)
+
+First whole-file `verified` promotion of the mechanical sweep: core/Scriptable/
+OverHeadText.{h,cpp} (200 LOC) → Scriptable/OverHeadText.js (499 engine pins).
+
+- **Model/view split (rule 5)**: the message queue, timing and display lifecycle are
+  engine state; the pixel rendering (font, colors, viewport, background layer) is
+  presentation and rides a `renderMessage` host seam. OverHeadMsg.Draw's timing/
+  expiry half is ported (`drawTiming`); its drawing half belongs to the host.
+- **Faithful quirks pinned**: with ONSCREEN_TEXT (PST) EVERY SetText appends a new
+  slot (slot 0 stays reserved/empty); actors get scrollOffset (0,100); the minGap
+  spacing is (150 + 30×newlineCount)×ticksPerSec/defaultTicksPerSec — Count counts
+  '\n' characters, so a single word is 0 (minGap 150, not 180); SetText("") only
+  invalidates pos + Display(false), it does NOT clear the text; Display(false)
+  erases the slot when the queue has >1 message, else resets; Draw keeps the
+  reserved slot 0 even when expired.
+- **Wired as Scriptable.overHead** (Scriptable.h:292 `OverHeadText overHead{this}`),
+  so every actor/area owns a floating-text queue — connects to the DisplayStringHead
+  action's host seam.
+- **Tests**: 11 pins covering SetText/Display/FixPos/GetHeightOffset, the PST append
+  - spacing, drawTiming future/live/expired, and Draw queue cleanup. Four test-side
+    bugs caught (port faithful): the reserved-slot append semantics, the newline-count
+    minGap, and SetText("") not clearing text.

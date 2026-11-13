@@ -3062,14 +3062,22 @@
 			"functions": 7,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
+			"tests": ["packages/engine/test/overhead-text.test.js"],
+			"round": 353,
+			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292)."
 		},
 		"core/Scriptable/OverHeadText.h": {
 			"loc": 50,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
+			"tests": ["packages/engine/test/overhead-text.test.js"],
+			"round": 353,
+			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292)."
 		},
 		"core/Scriptable/PCStatStruct.cpp": {
 			"loc": 275,
@@ -3098,7 +3106,7 @@
 				"packages/engine/test/script-tick.test.js",
 				"packages/engine/test/script-variables.test.js"
 			],
-			"round": 343,
+			"round": 353,
 			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open."
 		},
 		"core/Scriptable/Scriptable.h": {

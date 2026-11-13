@@ -21,6 +21,7 @@ import {
 import { GFFlags, setBits } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
+import { OverHeadText } from "./OverHeadText.js";
 
 export const MAX_GROUND_ICON_DRAWN = 3;
 export const MAX_TRAVELING_DISTANCE = 400;
@@ -245,6 +246,8 @@ export class Scriptable {
 		this.CurrentAction = null;
 		this.Pos = new Point(0, 0);
 		this.SMPos = new SearchmapPoint(0, 0);
+		// Scriptable.h:292 — the floating-text queue owned by every scriptable.
+		this.overHead = new OverHeadText(this, services);
 		this.BBox = new Region();
 		this.DialogName = ieStrRef.INVALID;
 		this.CurrentActionState = 0;

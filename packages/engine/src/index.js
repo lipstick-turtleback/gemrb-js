@@ -234,6 +234,7 @@ export {
 	Movable,
 	MovementState,
 } from "./core/Scriptable/Movable.js";
+export { OverHeadMsg, OverHeadText } from "./core/Scriptable/OverHeadText.js";
 export {
 	AI_SCRIPT_LEVEL,
 	CT,
