@@ -54,6 +54,7 @@ export {
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
+export { Targets } from "./core/GameScript/Targets.js";
 export {
 	angleFromPoints,
 	area2,
@@ -277,7 +278,7 @@ export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";
 export { Feat } from "./includes/ie_feats.js";
-export { IE } from "./includes/ie_stats.js";
+export { GA, IE } from "./includes/ie_stats.js";
 export { OpcodeParams, PI } from "./includes/opcode_params.js";
 export { OV } from "./includes/overlays.js";
 export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";

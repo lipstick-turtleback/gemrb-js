@@ -1941,14 +1941,26 @@
 			"functions": 10,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/GameScript/Targets.js",
+			"tests": [
+				"packages/engine/test/targets-valid.test.js"
+			],
+			"round": 337,
+			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m))."
 		},
 		"core/GameScript/Targets.h": {
 			"loc": 45,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/GameScript/Targets.js",
+			"tests": [
+				"packages/engine/test/targets-valid.test.js"
+			],
+			"round": 337,
+			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m))."
 		},
 		"core/GameScript/Triggers.cpp": {
 			"loc": 4908,
@@ -3039,10 +3051,11 @@
 				"packages/engine/test/actor-damage.test.js",
 				"packages/engine/test/actor-refresh.test.js",
 				"packages/engine/test/combat-info.test.js",
+				"packages/engine/test/targets-valid.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 336,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense; PerformAttack/GetCombatDetails/Die + class levels pending"
+			"round": 337,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense + ValidTarget (the full GA_* veto chain); PerformAttack/GetCombatDetails/Die + class levels pending"
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3058,10 +3071,11 @@
 				"packages/engine/test/actor-damage.test.js",
 				"packages/engine/test/actor-refresh.test.js",
 				"packages/engine/test/combat-info.test.js",
+				"packages/engine/test/targets-valid.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 336,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense; PerformAttack/GetCombatDetails/Die + class levels pending"
+			"round": 337,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense + ValidTarget (the full GA_* veto chain); PerformAttack/GetCombatDetails/Die + class levels pending"
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
@@ -4140,7 +4154,7 @@
 			"tests": [
 				"packages/engine/test/core.test.js"
 			],
-			"round": 310,
+			"round": 337,
 			"notes": "486 constants mechanically transcribed (EA/GEN/GENDER/SEX/STATE/EXTSTATE/MC/AL + all IE_* stat ids); composites >>> 0"
 		},
 		"includes/ie_types.h": {

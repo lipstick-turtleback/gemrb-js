@@ -7469,3 +7469,54 @@ CombatInfo.{h,cpp}` (325 LOC) is fully ported to `Scriptable/CombatInfo.js`.
   GFFlags value (37); and a BYPASS expectation that forgot the default actor is
   NOT ReverseToHit. All fixed in the tests; also `noParameterAssign` on
   `GetTotalForAttackNum`'s `number--` → `(num - 1)`.
+
+## 2026-11-13 — round 337: ValidTarget + GameScript::Targets — the targeting law (waves 2, 4)
+
+342 engine pins; `core/GameScript/Targets.{h,cpp}` ported whole and promoted to
+`verified` (ledger 18.6% → 18.8%), and with it the GA_* targeting law every
+targeting action and every `GetAllActorsInRadius` consumer depends on.
+
+- **`GA_*` flag block** transcribed from Actor.h:112–157 into a `GA` registry in
+  `includes/ie_stats.js` (DEFAULT/TALK/ATTACK/SPELL/DEFEND/PICK, ACTION mask 15,
+  SELECT 16, NO_DEAD 32, POINT, NO_HIDDEN, NO_ALLY, NO_ENEMY, NO_NEUTRAL,
+  NO_SELF, NO_LOS, DETECT, NO_UNSCHEDULED, ONLY_BUMPABLE, CAN_BUMP, BIGBAD).
+  `GA_GLOBAL 4096` is documented dead upstream (the slot reused by NO_LOS) — kept
+  as a comment, not a key.
+- **ValidTarget** (Actor.cpp:6245–6327) — the full independent-veto chain in
+  upstream order: NO_SELF → NO_UNSCHEDULED (party exempt; AVATARREMOVAL then
+  Schedule) → NO_HIDDEN → the EA cutoff trio → the `GA_ACTION` switch (PICK /
+  TALK) → NO_DEAD (IF_REALLYDIED or STATE_DEAD) → SELECT (UnselectableTimer,
+  Immobile, the MINDLESS^CHARMED mask, party-charmed refusal, berserk+check) →
+  ONLY_BUMPABLE (combat counter, hostile, the 0x4000–0x4112 sitting-patron range,
+  moving stance) → CAN_BUMP (EA_CONTROLLABLE or IE_NPCBUMP) → BIGBAD (the
+  animation-id range gates). Game/animation law (Schedule, IsInvisibleTo,
+  anims->GetCircleSize, IsInMovingStance, game->CombatCounter/GameTime, Immobile)
+  rides injected seams.
+- **DUG — the two XOR mask idioms** (they are bit-xors building a mask, *not*
+  logical exclusion, and the result is surprising):
+  `STATE_CANTLISTEN = (STATE_CANTSEE | STATE_STUNNED | STATE_MINDLESS) ^
+  (STATE_CHARMED | STATE_FEEBLE)` (ie_stats.h:140), and ValidTarget then tests
+  `STATE_CANTLISTEN ^ STATE_SLEEP`. Because CANTSEE already includes the dead
+  states, the mask DOES contain STATE_DEAD (so dead actors can't be talked to),
+  while the extra `^ STATE_SLEEP` **cancels the SLEEP bit back out** — a merely
+  sleeping actor remains a valid TALK target. `STATE_MINDLESS ^ STATE_CHARMED`
+  in the SELECT arm works the same way (one combined mask, not "mindless xor
+  charmed"). Both kept literally; pinned in `targets-valid.test.js`.
+- **`Targets`** (Targets.cpp:13–139) — the distance-sorted target list. The
+  upstream `std::list<targettype>` with iterator reference-params
+  (`GetFirstTarget(m, type)` / `GetNextTarget(m, type)` / `RemoveTargetAt(m)`,
+  the in-place filter idiom used all over Matching.cpp) becomes an array plus a
+  mutable `{ index }` cursor box: the caller passes the same box each step, and
+  because `splice` shifts later elements down, leaving the cursor in place
+  reproduces `m = objects.erase(m)` exactly. Return-type split kept: the cursor
+  walks and `GetLastTarget` return **entries** (`targettype*`), while `GetTarget`
+  returns the **actor** — caught by a test that assumed otherwise.
+  `AddTarget` inserts before the first strictly-farther entry (so ties keep
+  insertion order), refuses nulls, refuses ST_GLOBAL/ST_ANY ("this doesn't seem a
+  good idea to allow"), and gates ST_ACTOR through `ValidTarget` only when flags
+  are nonzero. `FilterObjectRect` takes the GSUtils `IsInObjectRect` law as an
+  injected seam (GSUtils is a later slice) and is a no-op on a degenerate rect,
+  as upstream.
+- **Test-side bugs caught (port correct, tests wrong), three:** comparing a
+  cursor/`GetLastTarget` **entry** against a raw actor twice, and asserting the
+  sleep-xor blocked TALK when it deliberately un-blocks it.

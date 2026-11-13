@@ -1054,3 +1054,29 @@ export const IE = Object.freeze({
 	IE_BOUNCE,
 	IE_MIRRORIMAGES,
 });
+
+// --- ValidTarget ga_flags (Actor.h:112–157) ---
+export const GA = Object.freeze({
+	DEFAULT: 0, // default action
+	TALK: 1, // actor selected for talk
+	ATTACK: 2, // actor selected for attack
+	SPELL: 3, // actor selected for spell target
+	DEFEND: 4, // actor selected for defend
+	PICK: 5, // actor selected for pick pockets
+	ACTION: 15, // action mask
+	SELECT: 16, // unselectable actor may not be selected (can still block)
+	NO_DEAD: 32, // dead actor may not be selected
+	POINT: 64, // any point could be selected (area effect)
+	NO_HIDDEN: 128, // hidden actor may not be selected
+	NO_ALLY: 256, // party members cannot be selected
+	NO_ENEMY: 512, // only party members could be selected
+	NO_NEUTRAL: 1024,
+	NO_SELF: 2048, // cannot target self
+	// GA_GLOBAL 4096 is unused and removed upstream
+	NO_LOS: 4096, // line of sight is ignored (for GetAllActorsInRadius)
+	DETECT: 8192, // Detect() mode: IDS matching ignores invisibility
+	NO_UNSCHEDULED: 16384, // cannot target unscheduled actors
+	ONLY_BUMPABLE: 32768,
+	CAN_BUMP: 65536,
+	BIGBAD: 131072,
+});

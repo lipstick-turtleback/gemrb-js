@@ -10,7 +10,7 @@
 // via registerPCF (the PCF slice wires the 51 named functions).
 
 import { DAMAGE } from "../../includes/damages.js";
-import { IE } from "../../includes/ie_stats.js";
+import { GA, IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
@@ -178,7 +178,7 @@ export class Actor extends Movable {
 		this.maximumValues = MAXIMUM_VALUES;
 		// Timers (Actor.h) — the delayed-HP hack state
 		this.Timers = { checkHP: 0, checkHPTime: 0, lastConBonus: 0 };
-		this.InParty = false;
+		this.InParty = services.InParty ?? false; // Actor.h:466
 		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: 0 };
 		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
@@ -194,6 +194,7 @@ export class Actor extends Movable {
 		this.ToHit.setOwner(this);
 		this.timeStartStep = 0; // game->Ticks stamp for an Immobile actor
 		this.previousStates = null; // last PCStats->States key (portrait diff)
+		this.UnselectableTimer = 0; // Actor.h — the no-select countdown (ValidTarget GA_SELECT)
 		// the actor's own effect queue (EffectQueue slice wires the real type)
 		this.fxqueue = services.fxqueue ?? null;
 		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
@@ -488,7 +489,7 @@ export class Actor extends Movable {
 			// game + class state the refresh consults (deep slices injected)
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
 			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
-			gameTime: 0, // game->GameTime (delayed-HP hack)
+			gameTime: 0, // game->GameTime (delayed-HP hack + ValidTarget schedule)
 			realTime: 0, // game->RealTime (chargen CON-bonus window)
 			ticks: 0, // game->Ticks (Immobile step reset)
 			getPaladinLevel: () => 0,
@@ -501,6 +502,12 @@ export class Actor extends Movable {
 			addBonusSpells: null,
 			immobile: () => false,
 			checkPuppet: null,
+			// --- ValidTarget seams (Actor.cpp:6245) — game/animation law ---
+			schedule: () => true, // Actor::Schedule(gameTime, true)
+			isInvisibleTo: () => false, // Actor::IsInvisibleTo(checker)
+			isInMovingStance: () => false, // Actor::IsInMovingStance()
+			circleSize: 1, // anims->GetCircleSize(); 0 = bats/birds
+			combatCounter: 0, // game->CombatCounter
 			...this.services,
 		};
 	}
@@ -1016,6 +1023,115 @@ export class Actor extends Movable {
 			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
 		}
 		return damage;
+	}
+
+	/**
+	 * ValidTarget (Actor.cpp:6245–6327) — the targeting law every GA_* flag gate
+	 * consults. Each flag is an independent veto; the mask order is upstream's:
+	 * NO_SELF, NO_UNSCHEDULED (party only, needs the game schedule), NO_HIDDEN,
+	 * NO_ALLY / NO_ENEMY / NO_NEUTRAL (the EA cutoffs), the GA_ACTION switch
+	 * (PICK / TALK), NO_DEAD, SELECT (unselectable timer / immobile / mindless /
+	 * charmed-by-party / berserk), ONLY_BUMPABLE, CAN_BUMP, BIGBAD (the
+	 * animation-id ranges).
+	 *
+	 * NOTE the upstream XOR idioms: `STATE_CANTLISTEN ^ STATE_SLEEP` and
+	 * `STATE_MINDLESS ^ STATE_CHARMED` are literal bit-xors building a mask, not
+	 * logical exclusions — STATE_CANTLISTEN (0x8000FA2D) already contains
+	 * STATE_SLEEP so the xor clears that bit. Kept exactly.
+	 *
+	 * Game/animation law (schedule, invisibility, circle size, moving stance,
+	 * combat counter) rides injected seams.
+	 */
+	validTarget(gaFlags, checker = null) {
+		const s = this.svc();
+		if (gaFlags & GA.NO_SELF) {
+			if (checker && checker === this) return false;
+		}
+
+		if (gaFlags & GA.NO_UNSCHEDULED && !this.InParty) {
+			if (this.Modified[IE.IE_AVATARREMOVAL]) return false;
+			if (!s.schedule(this, s.gameTime, true)) return false;
+		}
+
+		if (gaFlags & GA.NO_HIDDEN) {
+			if (s.isInvisibleTo(this, checker)) return false;
+		}
+
+		if (gaFlags & GA.NO_ALLY) {
+			if (this.InParty) return false;
+			if (this.Modified[IE.IE_EA] <= IE.EA_GOODCUTOFF) return false;
+		}
+
+		if (gaFlags & GA.NO_ENEMY) {
+			if (!this.InParty && this.Modified[IE.IE_EA] >= IE.EA_EVILCUTOFF) return false;
+		}
+
+		if (gaFlags & GA.NO_NEUTRAL) {
+			if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && this.Modified[IE.IE_EA] < IE.EA_EVILCUTOFF)
+				return false;
+		}
+
+		switch (gaFlags & GA.ACTION) {
+			case GA.PICK:
+				if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTSTEAL) return false;
+				break;
+			case GA.TALK: {
+				// can't talk to dead
+				if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_CANTLISTEN ^ IE.STATE_SLEEP)) return false;
+				// can't talk to hostile
+				if (this.Modified[IE.IE_EA] >= IE.EA_EVILCUTOFF) return false;
+				// neither to bats and birds
+				if (s.circleSize === 0) return false;
+				break;
+			}
+			default:
+				break;
+		}
+
+		if (gaFlags & GA.NO_DEAD) {
+			if (this.InternalFlags & IF.REALLYDIED) return false;
+			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return false;
+		}
+
+		if (gaFlags & GA.SELECT) {
+			if (this.UnselectableTimer) return false;
+			if (s.immobile(this)) return false;
+			if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_MINDLESS ^ IE.STATE_CHARMED)) return false;
+			// charmed actors are only selectable if they were charmed by the party
+			if (
+				this.Modified[IE.IE_STATE_ID] & IE.STATE_CHARMED &&
+				this.Modified[IE.IE_EA] === IE.EA_CHARMEDPC
+			)
+				return false;
+			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_BERSERK) {
+				if (this.Modified[IE.IE_CHECKFORBERSERK]) return false;
+			}
+		}
+
+		if (gaFlags & GA.ONLY_BUMPABLE) {
+			if (s.combatCounter) return false; // game->CombatCounter
+			if (this.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return false;
+			// Skip sitting patrons
+			const anim = this.getStat(IE.IE_ANIMATION_ID);
+			if (anim >= 0x4000 && anim <= 0x4112) return false;
+			if (s.isInMovingStance(this)) return false;
+		}
+
+		if (gaFlags & GA.CAN_BUMP) {
+			if (s.combatCounter) return false; // game->CombatCounter
+			if (!(this.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE || this.getStat(IE.IE_NPCBUMP)))
+				return false;
+		}
+
+		if (gaFlags & GA.BIGBAD) {
+			const animID = this.Modified[IE.IE_ANIMATION_ID];
+			// accept only a subset of ranges 0x1200-0x12FF and 0x1400-0x1FFF
+			if (animID < 0x1200 || (animID >= 0x1300 && animID < 0x1400)) return false;
+			if (animID >= 0x2000) return false;
+			if ((animID & 0xf00) !== 0x200 || (animID & 0xf) >= 9) return false;
+		}
+
+		return true;
 	}
 
 	/** SetBaseHP (Actor.cpp:1140–1143). */
