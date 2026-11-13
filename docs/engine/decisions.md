@@ -5428,3 +5428,27 @@ game.js) excludes protected candidates. Added OPCODE_PROTECTION_CREATURE export;
 pins in protection-creature.test.js (live record / EA match / RACE match / no-match
 / Nearest skips protected). Protection:Weapons (120) remains. Verify: unit 1080
 (1021 disc-gated-off), GRB_TEST_DATA=1 1080/1080, biome baseline, build:web ok.
+
+## 2026-11-13 — round 251: dig — Protection:Weapons (op 120) mechanic mapped, port deferred
+
+Mapped Protection:Weapons (op 120, effects.ids:122 `0x78`), the last of the
+protection family. Handler fx_immune_to_weapon (FXOpcodes.cpp:3922,
+EFFECT_NO_ACTOR | EFFECT_REINIT_ON_LOAD): on FirstApply it decodes Parameter2 into
+(level, mask, value) — 0=enchantment threshold, 1/2=magical/non-magical,
+3/4=silver/non-silver, 5=non-magical non-silver, 6/7=two-handed/not,
+8/9=cursed/non-cursed, 10/11=cold-iron/non, 12/13=custom mask/value from
+Parameter1 — and stores them back as Parameter1=level, Parameter3=mask,
+Parameter4=value; FX_APPLIED (record stays live).
+
+Consumer EffectQueue::WeaponImmunity (EffectQueue.cpp:1988): for each live op-120
+record, magic=Parameter1, mask=Parameter3, value=Parameter4; the weapon is blocked
+when the enchantment passes the threshold (magic==0 blocks only enchantment 0;
+magic>0 blocks enchantment<=magic) AND (weapontype & mask)==value. Called from
+Actor::ModifyWeaponDamage (Actor.cpp:9621) with AdjustEnchantment(this,target,wi)
+and wi.itemflags.
+
+Decision: defer the port. The consumer needs the weapon enchantment + item-flags
+model (AdjustEnchantment / ModifyWeaponDamage / wi.itemflags), which the port's
+combat.js does not yet have — a prerequisite subsystem, not a drop-in handler.
+Recorded here so the next session can port the weapon-enchantment model and then
+wire WeaponImmunity without re-digging. No behavior change this round (docs only).
