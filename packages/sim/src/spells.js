@@ -2272,6 +2272,33 @@ function handleDamageTypeMods(target, dmgInfo, damageType, damage) {
  *   engines and fires its triggers.
  * @returns {number} damage applied (negative = healed)
  */
+/**
+ * Charm snap-out (Actor.cpp:2781-2799, the attackedby-trigger limb): a charmed
+ * actor hurt by its charmer snaps out. EA_CHARMED hit by a good attacker
+ * (EA <= GOODCUTOFF) reverts to ENEMY; EA_CHARMEDPC hit by an evil attacker
+ * (EA >= EVILCUTOFF) reverts to PC. Only the plain charm effect (Parameter2 1 or
+ * 1001) is removed. The upstream reads objects.LastAttacker in the trigger loop;
+ * the sim runs it from damageActor with the hitter (the attack source). Removing
+ * the charm fx tombstones it, so the expiry-pass allegiance restore does not fire
+ * and the reverted EA sticks.
+ */
+function charmSnapOut(target, hitter) {
+	if (!hitter || !target.fxqueue) return;
+	const ea = target.allegiance ?? target.stats?.getStat(STAT.EA) ?? 0;
+	const hitterEA = hitter.allegiance ?? hitter.stats?.getStat(STAT.EA) ?? EA.NEUTRAL;
+	let revertToEA = 0;
+	if (ea === EA.CHARMED && hitterEA <= EA.GOODCUTOFF) revertToEA = EA.ENEMY;
+	else if (ea === EA.CHARMEDPC && hitterEA >= EA.EVILCUTOFF) revertToEA = EA.PC;
+	if (!revertToEA) return;
+	let charmfx = target.fxqueue.hasOpcodeWithParam(OPCODE_CHARM, 1);
+	if (!charmfx) charmfx = target.fxqueue.hasOpcodeWithParam(OPCODE_CHARM, 1001);
+	if (charmfx) {
+		target.stats?.setStat(STAT.EA, revertToEA);
+		target.allegiance = revertToEA;
+		target.fxqueue.removeEffect(charmfx);
+	}
+}
+
 export function damageActor(target, damage, damageType, hitter, modType = 0, world = undefined) {
 	// Actor.cpp:4318–4331 scales the local `damage` in place per modType;
 	// we mirror that with a local (biome noParameterAssign).
@@ -2399,6 +2426,7 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
 	// (Scriptable.cpp:184). currentSpell ≠ null is the sim's "casting" state
 	// (objects.LastSpellTarget set).
 	if (dmg > 0 && target.currentSpell) target.interruptCasting = true;
+	if (dmg > 0) charmSnapOut(target, hitter); // Actor.cpp:2781-2799 attackedby limb
 
 	// :4500–4501 triggers.
 	const registry = world?.scriptRegistry;

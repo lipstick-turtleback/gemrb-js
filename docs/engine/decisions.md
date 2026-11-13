@@ -5797,3 +5797,16 @@ SevenEyes gates + SS_DOMINATION spell-state unported (no spell-state system); ch
 host-side; allegiance restoration on cure-removal (tombstone without an expiry handler
 pass) is a follow-up. 7 pins in charm-state.test.js. Verify: unit 1136 (1077 disc-gated-off),
 GRB_TEST_DATA=1 1136/1136, biome baseline, build:web ok.
+
+## 2026-11-13 — round 269: Charm snap-out (Actor.cpp:2781-2799) landed
+
+Ported the charm snap-out (the attackedby-trigger limb): a charmed actor hurt by its
+charmer snaps out. EA_CHARMED hit by a good attacker (EA<=GOODCUTOFF) reverts to ENEMY;
+EA_CHARMEDPC hit by an evil attacker (EA>=EVILCUTOFF) reverts to PC. Only the plain charm
+effect (Parameter2 1 or 1001) is removed — dire charm (2/3/1002/1003) stays. New
+charmSnapOut(target,hitter) in spells.js, called from damageActor when dmg>0. Deviation:
+upstream reads objects.LastAttacker in the RefreshEffects trigger loop (objects struct
+unported); the sim runs it from damageActor with the hitter (the attack source). Removing
+the charm fx tombstones it, so the r268 expiry-pass allegiance restore does not fire and
+the reverted EA sticks. 5 pins in charm-snapout.test.js. Verify: unit 1141 (1082
+disc-gated-off), GRB_TEST_DATA=1 1141/1141, biome baseline, build:web ok.

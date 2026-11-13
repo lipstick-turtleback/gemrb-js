@@ -13,7 +13,12 @@ FirstApply ClearActions + caster-enemy/player-charmed flags in DiceThrown/DiceSi
 newest-only suppression (countEffects/getEffectOrder). IE_EA via setStat (resetStats
 restores); actor.allegiance flipped and restored on the expiry pass. EA_CHARMEDPC=254,
 IE_THRULLCHARM=149. IWD2 spell-state gates + SS_DOMINATION unported; charm message
-host-side; cure-removal allegiance restoration a follow-up.
+host-side; cure-removal allegiance restoration a follow-up. Charm snap-out
+(Actor.cpp:2781-2799) landed r269: a charmed actor hurt by its charmer snaps out —
+EA_CHARMED + good attacker (EA<=GOODCUTOFF) → ENEMY, EA_CHARMEDPC + evil attacker
+(EA>=EVILCUTOFF) → PC; only the plain charm (Parameter2 1/1001) is removed, dire stays.
+The sim runs the attackedby limb from damageActor with the hitter (objects.LastAttacker
+unported); the tombstoned charm skips the expiry restore so the reverted EA sticks.
 
 ## State:Stun, op 45 (`0x2d`, effects.ids:47; FXOpcodes.cpp:2397)
 

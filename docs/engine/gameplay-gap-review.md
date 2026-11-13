@@ -131,9 +131,9 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - ✅ **EFFECT_REINIT_ON_LOAD on save load** (EffectQueue.cpp:431–444): upstream
   `ApplyAllEffects` re-runs first_apply for REINIT opcodes (186 MoveToArea, 215
   PlayVisualEffect, Protection:Weapons); Landed r266: REINIT_ON_LOAD set {120,186,215} + EffectQueue.reinitOnLoad re-runs firstApply=1 on load (rebuilds op120 Parameter3/4, which the CRE record does not carry); wired into restoreActorCreState. Only op120 ported.
-- ❌ **Charm snap-out** (Actor.cpp:2781–2799): a charmed actor attacked by its
+- ✅ **Charm snap-out** (Actor.cpp:2781–2799): a charmed actor attacked by its
   charmer reverts EA and drops the plain charm fx. Dependent on the charm family
-  (op 5 fx_set_charmed_state), which landed r268 (EA flip + STATE_CHARMED); snap-out itself still open.
+  (op 5 fx_set_charmed_state), which landed r268 (EA flip + STATE_CHARMED); snap-out landed r269 (damageActor attackedby limb; plain charm 1/1001 removed, dire stays).
 - 🟡 **RefreshEffects tail limbs** (Actor.cpp:2740–2888): PCF post-change loop
   (optional hook only), checkHP delayed-HP hack, sanctuary overlay re-assert —
   documented deviations in stat-mods.md; gameplay-relevant PCFs (max-HP/sanctuary)
