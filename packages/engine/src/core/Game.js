@@ -192,8 +192,7 @@ export class Game extends Scriptable {
 			this.anotherArea = name;
 			if (!forced) return -1;
 		}
-		// CanFree is required before purging. Until supplied, keep the area resident.
-		if (!this.services.canFreeMap?.(map)) return 1;
+		if (!map.canFree(this) || this.services.canFreeMap?.(map) === false) return 1;
 		const protagonist = this.pcs[0];
 		for (const npc of this.npcs) {
 			if (
@@ -249,14 +248,14 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** UpdateScripts (Game.cpp:1599–1671). Map::UpdateScripts is a separate port. */
+	/** UpdateScripts (Game.cpp:1599–1671). */
 	updateScripts() {
 		this.update();
 		const { pathFinderScheduler } = this.services;
 		pathFinderScheduler?.drainCompletedPathsEarly?.();
 		this.partyAttack = false;
 		for (let index = 0; index < this.maps.length; index++) {
-			this.maps[index].updateScripts?.(this);
+			this.maps[index].updateScripts(this);
 		}
 
 		let combatEnded = false;

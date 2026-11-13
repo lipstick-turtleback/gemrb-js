@@ -283,6 +283,8 @@ export function bg2TimeStruct() {
  * offset by half an hour: bit 0 covers 00:30–01:29, bit 1 01:30–02:29, etc.
  */
 export function schedule(scheduleBits, time, timeStruct) {
-	const mask = 1 << timeStruct.getHour(time - Math.trunc(timeStruct.hour_size / 2));
+	// GetHour takes unsigned int (Interface.h:115), including at game start.
+	const hour = timeStruct.getHour((time - Math.trunc(timeStruct.hour_size / 2)) >>> 0);
+	const mask = 1 << hour;
 	return (scheduleBits & mask) !== 0;
 }

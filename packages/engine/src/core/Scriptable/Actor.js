@@ -11,7 +11,7 @@
 
 import { DAMAGE } from "../../includes/damages.js";
 import { GA, IE } from "../../includes/ie_stats.js";
-import { ScriptableType } from "../Core.js";
+import { bg2TimeStruct, ScriptableType, schedule } from "../Core.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
@@ -21,6 +21,7 @@ import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
 export const MAX_FEATV = 4294967295; // Actor.cpp:54 (1<<32 - 1)
+const defaultScheduleTime = bg2TimeStruct();
 
 /** MOD_TYPE — stat modifier types (Actor.h:61–71). */
 export const MOD_TYPE = Object.freeze({
@@ -180,9 +181,19 @@ export class Actor extends Movable {
 		this.pcfRegistry = new Map(); // stat index → fn(actor, old, new)
 		this.maximumValues = MAXIMUM_VALUES;
 		// Timers (Actor.h) — the delayed-HP hack state
-		this.Timers = { checkHP: 0, checkHPTime: 0, lastConBonus: 0 };
+		this.Timers = {
+			checkHP: 0,
+			checkHPTime: 0,
+			lastConBonus: 0,
+			lastScriptCheck: 0,
+			lastPosTicks: 0,
+		};
 		this.InParty = services.InParty ?? false; // Actor.h:466
 		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
+		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
+		this.InTrap = 0;
+		this.lastExit = 0;
+		this.walkScale = 0;
 		this.TalkCount = services.TalkCount ?? 0;
 		this.InteractCount = services.InteractCount ?? 0;
 		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
@@ -209,6 +220,79 @@ export class Actor extends Movable {
 		// portrait-icon presentation state (PCStats-gated; full PCStats is later)
 		this.hasPCStats = services.hasPCStats ?? false;
 		this.portraitStates = new Set();
+	}
+
+	/** Schedule (Actor.cpp:8266–8274). */
+	schedule(gameTime, checkHide, time = this.services.game?.time ?? defaultScheduleTime) {
+		return (
+			(!checkHide || Boolean(this.InternalFlags & IF.VISIBLE)) &&
+			schedule(this.appearance, gameTime, time)
+		);
+	}
+
+	/** ForceScriptCheck (Actor.cpp:8390–8400). Counts queue checks against the actor's ticks. */
+	forceScriptCheck() {
+		if (!this.Timers.lastScriptCheck) this.Timers.lastScriptCheck = this.Ticks;
+		this.Timers.lastScriptCheck = (this.Timers.lastScriptCheck + 1) >>> 0;
+		if ((this.Timers.lastScriptCheck - this.Ticks) >>> 0 < 3) return false;
+		this.Timers.lastScriptCheck = this.Ticks;
+		return true;
+	}
+
+	/** IsInExtendedParty (Actor.cpp:11353–11357). */
+	isInExtendedParty() {
+		return this.getStat(IE.IE_EA) <= IE.EA_FAMILIAR || this.InParty > 0;
+	}
+
+	/** SetInTrap (Actor.cpp:8277–8285). */
+	setInTrap(index) {
+		this.InTrap = index;
+		if (index) this.InternalFlags |= IF.INTRAP;
+		else this.InternalFlags &= ~IF.INTRAP;
+	}
+
+	/** CannotPassEntrance / UseExit (Actor.cpp:10823–10859). */
+	cannotPassEntrance(exitID) {
+		return (
+			this.lastExit !== exitID ||
+			Boolean(this.InternalFlags & IF.PST_WMAPPING) ||
+			!(this.InternalFlags & IF.USEEXIT)
+		);
+	}
+
+	useExit(exitID) {
+		if (exitID) this.InternalFlags |= IF.USEEXIT;
+		else {
+			this.InternalFlags &= ~IF.USEEXIT;
+			this.LastArea = this.AreaName;
+			this.UsedExit =
+				this.getCurrentArea()?.getInfoPointByGlobalID?.(this.lastExit)?.getScriptName() ?? "";
+		}
+		this.lastExit = exitID;
+	}
+
+	/** UpdatePosCounter (Actor.cpp:11844–11851). */
+	updatePosCounter(increase) {
+		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
+	}
+
+	/** GetSpeed / SetSpeed (Actor.h:718–719). Animation-derived CalculateSpeed is injected. */
+	getSpeed() {
+		return this.walkScale;
+	}
+
+	setSpeed(feedback) {
+		this.walkScale = this.services.calculateSpeed?.(this, feedback) ?? this.walkScale;
+	}
+
+	/** Immobile (Actor.cpp:6662–6678). */
+	immobile(game = this.services.game) {
+		return Boolean(
+			this.getStat(IE.IE_CASTERHOLD) ||
+				this.getStat(IE.IE_HELD) ||
+				this.getStat(IE.IE_STATE_ID) & IE.STATE_STILL ||
+				game?.timeStoppedFor?.(this),
+		);
 	}
 
 	/** registerPCF — wire a post-change function (PCF slice). */
@@ -495,7 +579,7 @@ export class Actor extends Movable {
 			// game + class state the refresh consults (deep slices injected)
 			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
 			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
-			gameTime: 0, // game->GameTime (delayed-HP hack + ValidTarget schedule)
+			gameTime: this.services.game?.gameTime ?? 0, // delayed-HP hack + ValidTarget schedule
 			realTime: 0, // game->RealTime (chargen CON-bonus window)
 			ticks: 0, // game->Ticks (Immobile step reset)
 			getPaladinLevel: () => 0,
@@ -506,14 +590,14 @@ export class Actor extends Movable {
 			refreshPCStats: null,
 			updateAnimationID: null,
 			addBonusSpells: null,
-			immobile: () => false,
+			immobile: (actor, game) => actor.immobile(game),
 			checkPuppet: null,
 			// --- ValidTarget seams (Actor.cpp:6245) — game/animation law ---
-			schedule: () => true, // Actor::Schedule(gameTime, true)
+			schedule: (actor, time, checkHide, timeStruct) => actor.schedule(time, checkHide, timeStruct),
 			isInvisibleTo: () => false, // Actor::IsInvisibleTo(checker)
 			isInMovingStance: () => false, // Actor::IsInMovingStance()
 			circleSize: 1, // anims->GetCircleSize(); 0 = bats/birds
-			combatCounter: 0, // game->CombatCounter
+			combatCounter: this.services.game?.combatCounter ?? 0,
 			...this.services,
 		};
 	}
@@ -1048,15 +1132,17 @@ export class Actor extends Movable {
 	 * Game/animation law (schedule, invisibility, circle size, moving stance,
 	 * combat counter) rides injected seams.
 	 */
-	validTarget(gaFlags, checker = null) {
+	validTarget(gaFlags, checker = null, game = this.services.game) {
 		const s = this.svc();
+		const combatCounter = this.services.combatCounter ?? game?.combatCounter ?? s.combatCounter;
 		if (gaFlags & GA.NO_SELF) {
 			if (checker && checker === this) return false;
 		}
 
 		if (gaFlags & GA.NO_UNSCHEDULED && !this.InParty) {
 			if (this.Modified[IE.IE_AVATARREMOVAL]) return false;
-			if (!s.schedule(this, s.gameTime, true)) return false;
+			const gameTime = this.services.gameTime ?? game?.gameTime ?? s.gameTime;
+			if (!s.schedule(this, gameTime, true, game?.time)) return false;
 		}
 
 		if (gaFlags & GA.NO_HIDDEN) {
@@ -1115,7 +1201,7 @@ export class Actor extends Movable {
 		}
 
 		if (gaFlags & GA.ONLY_BUMPABLE) {
-			if (s.combatCounter) return false; // game->CombatCounter
+			if (combatCounter) return false; // game->CombatCounter
 			if (this.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return false;
 			// Skip sitting patrons
 			const anim = this.getStat(IE.IE_ANIMATION_ID);
@@ -1124,7 +1210,7 @@ export class Actor extends Movable {
 		}
 
 		if (gaFlags & GA.CAN_BUMP) {
-			if (s.combatCounter) return false; // game->CombatCounter
+			if (combatCounter) return false; // game->CombatCounter
 			if (!(this.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE || this.getStat(IE.IE_NPCBUMP)))
 				return false;
 		}

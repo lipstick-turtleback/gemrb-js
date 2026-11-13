@@ -7,6 +7,7 @@ import { Actor, AreaMap, Game, GFFlags, IE, IF, ProtagonistMode } from "../src/i
 test("world script pass updates the game, drains paths, and visits maps added during the pass", () => {
 	const trace = [];
 	const game = new Game({
+		canFreeMap: () => false,
 		pathFinderScheduler: {
 			drainCompletedPathsEarly: () => trace.push(["drain", game.Ticks, game.partyAttack]),
 			sync: (maps) => trace.push(["sync", ...maps.map((map) => map.getScriptRef())]),

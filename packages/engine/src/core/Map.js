@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Map.cpp actor and scriptable registry slice.
+// Map.cpp area script pass and actor/scriptable registries.
 
-import { ScriptableType } from "./Core.js";
+import { GA, IE } from "../includes/ie_stats.js";
+import { personalDistance, ScriptableType } from "./Core.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
+import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { GFFlags } from "./globals.js";
 import { RESREF_SIZE } from "./ie_types.js";
-import { IF, Scriptable } from "./Scriptable/Scriptable.js";
+import { Point } from "./Region.js";
+import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
+import { IF, PORTAL_TRAVEL, Scriptable, TRAP } from "./Scriptable/Scriptable.js";
 
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
+const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
@@ -16,7 +22,10 @@ export class AreaMap extends Scriptable {
 		this.setMap(this);
 		this.tileMap = tileMap;
 		this.actors = [];
-		this.masterArea = services.masterArea ?? false;
+		this.runQueue = [];
+		this.displayQueue = [];
+		this.hostilesVisible = false;
+		this.masterArea = services.masterArea ?? services.game?.masterArea(name) ?? false; // Map.cpp:198
 		// Map.h — the area type flags (AT_*), loaded from the ARE header.
 		this.AreaType = services.AreaType ?? 0;
 	}
@@ -28,6 +37,232 @@ export class AreaMap extends Scriptable {
 
 	getTileMap() {
 		return this.tileMap;
+	}
+
+	/** UpdateScripts (Map.cpp:424–646). Movement, spawn and region primitives are injected. */
+	updateScripts(game) {
+		this.services.traversabilityCache?.markNewFrame();
+		const hasPCs = this.actors.some((actor) => actor.InParty);
+		this.generateQueues(game);
+		this.sortQueues();
+		if (!hasPCs && !(this.masterArea && this.actors.length)) return;
+		if (hasPCs) this.update();
+		else this.processActions();
+
+		const control = this.services.gameControl ?? game.services.gameControl;
+		if (control?.getDialogueFlags?.() & DF_FREEZE_SCRIPTS) return;
+		if (!game.isTimestopActive()) game.timestopper = null;
+		const time = game.Ticks;
+		const runQueue = this.runQueue;
+		const third = this.#isThirdEdition(game);
+		for (let index = runQueue.length - 1; index >= 0; index--) {
+			const actor = runQueue[index];
+			if (actor.getCurrentArea() !== this || game.timeStoppedFor(actor)) continue;
+			actor.fxqueue?.cleanup();
+			if (
+				!game.stateOverrideFlag &&
+				!game.stateOverrideTime &&
+				actor.getStat(IE.IE_STATE_ID) & IE.STATE_HELPLESS &&
+				(!third || actor.getStat(IE.IE_RACE) !== 190)
+			) {
+				actor.InternalFlags &= ~IF.JUSTDIED;
+				continue;
+			}
+			actor.update();
+			this.services.updateActorState?.(actor);
+			actor.setSpeed(false);
+			this.#updateMovement(actor, time, game, control);
+		}
+
+		for (let index = this.displayQueue.length - 1; index >= 0; index--)
+			this.displayQueue[index].fxqueue?.cleanup();
+		for (const door of this.tileMap?.getDoors() ?? []) door.update();
+		for (const container of this.tileMap?.getContainers() ?? []) container.update();
+		this.#updateInfoPoints(runQueue, control);
+		this.services.updateSpawns?.(this);
+		this.generateQueues(game);
+		this.sortQueues();
+	}
+
+	/** SetPriority (Map.cpp:2395–2432). Visibility comes from the area fog map. */
+	#setPriority(actor, game) {
+		const stance = actor.getStance();
+		const flags = actor.getInternalFlag();
+		const scheduled = actor.schedule(game.gameTime, false, game.time);
+		if (flags & IF.ACTIVE) {
+			if (this.isVisible(actor.Pos) && !actor.getStat(IE.IE_AVATARREMOVAL))
+				this.#recordVisibleHostile(actor, game);
+			if (stance === IE_ANI.TWITCH && flags & IF.IDLE) return Priority.Display;
+			return scheduled ? Priority.RunScripts : Priority.Ignore;
+		}
+		if (stance === IE_ANI.TWITCH || stance === IE_ANI.DIE) return Priority.Display;
+		const visible = this.isVisible(actor.Pos);
+		if (!scheduled || !(visible || actor.forceScriptCheck())) return Priority.Ignore;
+		actor.activate();
+		if (visible && !actor.getStat(IE.IE_AVATARREMOVAL)) {
+			// ActorSpottedByPlayer's avatar/bestiary table lookup (Map.cpp:1684–1698).
+			this.services.actorSpottedByPlayer?.(actor);
+			this.#recordVisibleHostile(actor, game);
+		}
+		return Priority.RunScripts;
+	}
+
+	/** HandleAutopauseForVisible (Map.cpp:1704–1715). */
+	#recordVisibleHostile(actor, game) {
+		const flags = actor.getInternalFlag();
+		if (
+			actor.getStat(IE.IE_EA) <= IE.EA_EVILCUTOFF ||
+			flags & IF.STOPATTACK ||
+			(this.#isThirdEdition(game) && actor.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_ENABLED)
+		)
+			return;
+		if (!this.hostilesVisible && !(flags & IF.TRIGGER_AP)) this.services.autopauseEnemy?.(actor);
+		actor.InternalFlags |= IF.TRIGGER_AP;
+		this.#hostilesNew = true;
+	}
+
+	#hostilesNew = false;
+
+	#isThirdEdition(game) {
+		return (this.services.hasFeature ?? game.svc().hasFeature)(GFFlags.RULES_3ED);
+	}
+
+	/** GenerateQueues / SortQueues (Map.cpp:2436–2472). JS preserves insertion order for equal Y. */
+	generateQueues(game) {
+		this.runQueue = [];
+		this.displayQueue = [];
+		this.#hostilesNew = false;
+		for (let index = this.actors.length - 1; index >= 0; index--) {
+			const actor = this.actors[index];
+			// CheckOnDeath finalization is injected pending the Actor death port.
+			if (actor.getInternalFlag() & IF.CLEANUP || this.services.checkOnDeath?.(actor, game)) {
+				this.#deleteActor(index, game);
+				continue;
+			}
+			const priority = this.#setPriority(actor, game);
+			if (priority === Priority.RunScripts) this.runQueue.push(actor);
+			else if (priority === Priority.Display) this.displayQueue.push(actor);
+		}
+		this.hostilesVisible = this.#hostilesNew;
+	}
+
+	sortQueues() {
+		const descendingY = (a, b) => b.Pos.y - a.Pos.y;
+		this.runQueue.sort(descendingY);
+		this.displayQueue.sort(descendingY);
+	}
+
+	/** DeleteActor (Map.cpp:1773–1795). Roster demotion and spatial cleanup use services. */
+	#deleteActor(index, game) {
+		const actor = this.actors[index];
+		actor.stop();
+		this.services.leaveParty?.(actor, game);
+		this.services.clearSearchMapFor?.(actor);
+		actor.setMap(null);
+		actor.AreaName = "";
+		this.actors.splice(index, 1);
+	}
+
+	/** Movement phase (Map.cpp:530–563). WalkTo, DoStep, and effect application are separate ports. */
+	#updateMovement(actor, time, game, control) {
+		if (actor.getRandomBackoff()) {
+			actor.decreaseBackoff();
+			if (!actor.getRandomBackoff() && actor.getSpeed() > 0) this.#newPath(actor);
+			return;
+		}
+		if (actor.inMove() && actor.getSpeed()) {
+			const radius = actor.validTarget(GA.CAN_BUMP, null, game)
+				? actor.svc().circleSize
+				: actor.circleSize2Radius() * 4;
+			const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
+			if (this.getActorInRadius(actor.Pos, flags, radius, actor, game)) this.#newPath(actor);
+			const lastPos = new Point(actor.Pos.x, actor.Pos.y);
+			this.doStepForActor(actor, time, game);
+			actor.updatePosCounter(lastPos.equals(actor.Pos));
+			if (
+				actor.Timers.lastPosTicks > 10 &&
+				control?.inCutscene?.() &&
+				!actor.validTarget(GA.CAN_BUMP, null, game)
+			)
+				this.services.applyNPCBump?.(actor, game.time.round_sec);
+		} else {
+			this.doStepForActor(actor, time, game);
+		}
+	}
+
+	/** NewPath's guards (Actor.cpp:8293–8311). */
+	#newPath(actor) {
+		if (actor.Destination.equals(actor.Pos)) return;
+		if (actor.getPathTries() > MAX_PATH_TRIES) {
+			actor.clearPath(true);
+			actor.resetPathTries();
+			return;
+		}
+		this.services.walkToFromNewPath?.(
+			actor,
+			new Point(actor.Destination.x, actor.Destination.y),
+			actor.getInternalFlag(),
+			actor.pathfindingDistance,
+		);
+	}
+
+	/** DoStepForActor (Map.cpp:678–689). */
+	doStepForActor(actor, time, game) {
+		const speed = actor.getSpeed();
+		if (
+			actor.svc().immobile(actor, game) ||
+			!speed ||
+			actor.getCurrentArea() !== this ||
+			!actor.validTarget(GA.NO_DEAD) ||
+			actor.getBase(IE.IE_STATE_ID) & IE.STATE_CANTMOVE
+		)
+			return;
+		this.services.doStep?.(actor, speed, time);
+	}
+
+	/** InfoPoint script phase (Map.cpp:586–642). */
+	#updateInfoPoints(runQueue, control) {
+		const infoPoints = this.tileMap?.getInfoPoints() ?? [];
+		for (let index = 0; infoPoints[index]; index++) {
+			const info = infoPoints[index];
+			if (info.isPortal?.()) this.services.drawPortal?.(info, info.Trapped & PORTAL_TRAVEL);
+			if (info.Flags & TRAP.DEACTIVATED && info.Type !== ScriptableType.ST_TRAVEL) continue;
+			if (info.Type !== ScriptableType.ST_TRIGGER) {
+				let enteredTrap = false;
+				for (let i = runQueue.length - 1; i >= 0; i--) {
+					const actor = runQueue[i];
+					if (info.Type === ScriptableType.ST_PROXIMITY) {
+						if (info.entered?.(actor)) {
+							actor.setInTrap(index + 1);
+							enteredTrap = true;
+						}
+					} else if (!actor.cannotPassEntrance(info.getGlobalID())) {
+						if (control?.getDialogueFlags?.() & DF_IN_DIALOG)
+							this.services.dialogNoAreaMove?.(actor);
+						else if (info.entered?.(actor)) this.services.useExit?.(actor, info);
+					}
+				}
+				if (enteredTrap) this.services.playEnterSound?.(info);
+			}
+			info.update();
+		}
+	}
+
+	/** CanFree (Map.cpp:2607–2636). */
+	canFree(game) {
+		const actionFlags = (this.services.scriptRuntime ?? game.services.scriptRuntime)?.actionFlags;
+		const cutsceneRunner = this.services.getCutsceneRunner ?? game.services.getCutsceneRunner;
+		for (const actor of this.actors) {
+			if (actor.isInExtendedParty() || actor.getInternalFlag() & IF.USEEXIT) return false;
+			const action = actor.getCurrentAction();
+			if (action && actionFlags?.[action.actionID] & AF_CHASE) {
+				const target = this.getActorByGlobalID(actor.CurrentActionTarget);
+				if (target?.InParty) return false;
+			}
+			if (actor === cutsceneRunner?.() || actor.getStat(IE.IE_MC_FLAGS) & IE.MC_LIMBO_CREATURE)
+				return false;
+		}
+		return true;
 	}
 
 	/** AddActor (Map.cpp:1742–1753). */
@@ -67,13 +302,30 @@ export class AreaMap extends Scriptable {
 		return id ? (this.actors.find((actor) => actor.getGlobalID() === id) ?? null) : null;
 	}
 
+	/** GetActorInRadius (Map.cpp:1935–1947). */
+	getActorInRadius(pos, flags, radius, checker, game) {
+		return (
+			this.actors.find(
+				(actor) =>
+					personalDistance(pos, actor) <= radius && actor.validTarget(flags, checker, game),
+			) ?? null
+		);
+	}
+
+	/** GetInfoPointByGlobalID (Map.cpp:1847–1857). */
+	getInfoPointByGlobalID(id) {
+		return id
+			? (this.tileMap?.getInfoPoints().find((info) => info.getGlobalID() === id) ?? null)
+			: null;
+	}
+
 	/** GetScriptableByGlobalID (Map.cpp:1797–1857). */
 	getScriptableByGlobalID(id) {
 		if (!id) return null;
 		const matches = (entity) => entity.getGlobalID() === id;
 		return (
 			this.getActorByGlobalID(id) ??
-			this.tileMap?.getInfoPoints().find(matches) ??
+			this.getInfoPointByGlobalID(id) ??
 			this.tileMap?.getContainers().find(matches) ??
 			this.tileMap?.getDoors().find(matches) ??
 			(this.getGlobalID() === id ? this : null)
@@ -91,6 +343,10 @@ export class AreaMap extends Scriptable {
 	}
 
 	// Map.cpp fog, search map, and PST item-dialog implementations land separately.
+	isVisible(pos) {
+		return this.services.isVisible?.(pos) ?? false;
+	}
+
 	isExplored(pos) {
 		return this.services.isExplored?.(pos) ?? false;
 	}

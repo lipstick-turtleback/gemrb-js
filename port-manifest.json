@@ -1411,7 +1411,7 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/Core.js",
 			"tests": ["packages/engine/test/core.test.js"],
-			"round": 310,
+			"round": 362,
 			"notes": "distance/range family + Feet2Pixels + EARelation + Schedule + TimeStruct; pseudoAtan2 chain + float32 boundary quirk kept"
 		},
 		"core/DataFileMgr.h": {
@@ -1646,17 +1646,18 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 361,
+			"round": 362,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
 				"packages/engine/test/gold-actions.test.js",
-				"packages/engine/test/game-update.test.js"
+				"packages/engine/test/game-update.test.js",
+				"packages/engine/test/map-update.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Map script pass and CanFree are pending."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -2516,12 +2517,13 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor attachment and area actor, scriptable and dialogue lookup. Loading, map tick and spatial behavior remain open.",
-			"round": 360,
+			"notes": "Actor attachment and scriptable lookup, area script pass and queue ordering, movement and region dispatch, and CanFree. Fog, death finalization, movement primitives, area loading and region mechanics remain partial.",
+			"round": 362,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
-				"packages/engine/test/area-xp-triggers.test.js"
+				"packages/engine/test/area-xp-triggers.test.js",
+				"packages/engine/test/map-update.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2531,12 +2533,13 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor attachment and area actor, scriptable and dialogue lookup. Loading, map tick and spatial behavior remain open.",
-			"round": 360,
+			"notes": "Actor attachment and scriptable lookup, area script pass and queue ordering, movement and region dispatch, and CanFree. Fog, death finalization, movement primitives, area loading and region mechanics remain partial.",
+			"round": 362,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
-				"packages/engine/test/area-xp-triggers.test.js"
+				"packages/engine/test/area-xp-triggers.test.js",
+				"packages/engine/test/map-update.test.js"
 			]
 		},
 		"core/MapMgr.h": {
@@ -2948,10 +2951,11 @@
 				"packages/engine/test/targets-valid.test.js",
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/dialog-links.test.js",
-				"packages/engine/test/token-actions.test.js"
+				"packages/engine/test/token-actions.test.js",
+				"packages/engine/test/map-update.test.js"
 			],
-			"round": 359,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense + ValidTarget (the full GA_* veto chain); PerformAttack/GetCombatDetails/Die + class levels pending Checked dialog reference and dialog verbal selection ported."
+			"round": 362,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -2968,10 +2972,11 @@
 				"packages/engine/test/actor-refresh.test.js",
 				"packages/engine/test/combat-info.test.js",
 				"packages/engine/test/targets-valid.test.js",
-				"packages/engine/test/fxopcodes.test.js"
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/map-update.test.js"
 			],
-			"round": 337,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense + ValidTarget (the full GA_* veto chain); PerformAttack/GetCombatDetails/Die + class levels pending"
+			"round": 362,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial."
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
@@ -5305,19 +5310,19 @@
 			"source": "gameplay-gap-review.md P2"
 		},
 		{
-			"id": "canfree-limbs",
+			"id": "state-override-limbs",
 			"priority": "P2",
-			"title": "CanFree AF_CHASE + cutscene limbs; StateOverride morale/charm gates",
-			"detail": "CanFree core landed r270; StateOverrideTime HELPLESS override landed r264, Actor.cpp:840/4004 gates unported.",
+			"title": "StateOverride morale and charm gates",
+			"detail": "Game and Map handle the timed helpless override. Actor.cpp:840/4004 still need the override for morale and charm.",
 			"cites": ["Actor.cpp:840", "Actor.cpp:4004"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{
-			"id": "hibernate",
+			"id": "area-script-primitives",
 			"priority": "P3",
-			"title": "Direct area script pass and actor queues",
-			"detail": "Game.updateScripts dispatches resident maps. Port AreaMap.UpdateScripts, SetPriority/GenerateQueues, and the CanFree predicate used by Game.delMap. Legacy sim uses a simplified queue.",
-			"cites": ["Map.cpp:424–646", "Map.cpp:2395–2472", "Game.cpp:780"],
+			"title": "Area script pass dependencies",
+			"detail": "AreaMap dispatches actor and region updates. Port actor state/death, WalkTo/DoStep, fog, InfoPoint entry and travel, and spawn primitives.",
+			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "InfoPoint.cpp:151"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

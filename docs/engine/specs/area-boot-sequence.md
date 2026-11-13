@@ -64,8 +64,8 @@ the engine's actual design, but the mechanism is not a radius partition:
 - **Actor-level hibernation** (`Map::SetPriority` `core/Map/Map.cpp:2395–2430`,
   called from `GenerateQueues` :2457): an actor whose `IF_ACTIVE` flag is **not**
   set runs scripts only when `scheduled && (IsVisible(actor->Pos) ||
-  ForceScriptCheck())` (:2418–2420) — i.e. **only when it is inside the camera
-  viewport, or at most every 3 ticks off-screen** (`Actor::ForceScriptCheck`
+  ForceScriptCheck())` (:2418–2420) — when its fog tile is visible
+  (`Map.cpp:2711–2714`), or after three eligible queue checks (`Actor::ForceScriptCheck`
   `core/Scriptable/Actor.cpp:8390–8400`). First time it qualifies it is
   "activated" (`actor->Activate()` :2421, `Scriptable::Activate`
   `core/Scriptable/Scriptable.cpp:608–612`). An active actor instead runs on

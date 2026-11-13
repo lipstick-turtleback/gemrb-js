@@ -124,8 +124,11 @@ selected-party map handling (`Interface.cpp:1892–1912`). The pass itself:
    zero before opening the reform window (`Game.cpp:1517–1573,1657–1671`).
 
 The direct engine port stores the silent-tick counter on the `Game` instance.
-Music, UI, scheduler and area services supply the side effects. In the absence
-of a `CanFree` implementation, areas stay resident.
+Music, UI, scheduler and area services supply the side effects.
+`AreaMap.canFree` blocks eviction for extended-party actors (party members
+or EA at most familiar), actors using an exit, chasers with a local PC target,
+the cutscene runner and limbo creatures (`Map.cpp:2607–2636`,
+`Actor.cpp:11353–11357`). The optional host check can veto eviction too.
 
 ### Map script pass
 
@@ -143,6 +146,17 @@ and visible or due for `ForceScriptCheck`. Visible active or newly activated
 actors can trigger autopause, and newly activated visible actors can trigger
 spotting. Avatar removal suppresses both notifications. Queues are sorted
 by descending Y (`Map.cpp:2395–2472`).
+Visible hostiles must have EA strictly above the evil cutoff and lack
+`IF_STOPATTACK`. IWD2 also excludes `MC_ENABLED`. Eligible enemies set
+`IF_TRIGGER_AP`. The prior queue build's visible-hostile state and the
+actor's trigger flag suppress repeated pauses (`Map.cpp:1704–1715`).
+The direct port preserves reverse actor insertion order for equal-Y ties.
+`ForceScriptCheck` increments a counter on each eligible invisible queue
+check and activates after three checks against the actor's tick counter.
+The pre- and post-script builds can both advance it (`Actor.cpp:8390–8400`).
+Schedule masks use the half-hour offset and GemRB's unsigned `GetHour` input.
+With the BG2 time table, time zero resolves to schedule bit 4
+(`Core.cpp:256–262`, `Interface.h:115`, `includes/globals.h:158`).
 
 After the dialog gate the map clears the owner of an expired time stop.
 `TimeStoppedFor` checks for a stored owner, with exceptions for the owner
@@ -158,6 +172,12 @@ is active or the IWD2 race-190 exception applies. Actors that proceed run
 decrement to a repath without a step. Moving actors can repath around nearby
 actors before stepping, and stalled cutscene actors can bump. The Display
 queue gets effect cleanup only (`Map.cpp:485–571`).
+The step gate checks current-map membership, speed, immobility, death and
+the actor's base `STATE_CANTMOVE` mask (`Map.cpp:678–689`). Immobility
+checks caster hold, held, still states and time stop
+(`Actor.cpp:6662–6678`). A repath skips an unchanged destination and clears
+the path and retry counter when the retry limit has already been exceeded
+(`Actor.cpp:8293–8311`).
 
 Doors and containers update before regions. Regions draw portals before the
 activation check, and travel regions are exempt from deactivation. Generic
@@ -165,6 +185,11 @@ triggers update directly. Proximity regions test entry, record the one-based
 trap index, and play the enter sound when used. Travel regions check entrance
 eligibility and dialog before testing entry and using the exit. Spawn updates
 are followed by queue regeneration and sorting (`Map.cpp:573–646`).
+The direct pass calls injected actor-state, movement, region entry and exit,
+spawn, bestiary, and presentation operations. Queue removal handles
+`IF_CLEANUP`, stops and detaches actors, and delegates death finalization,
+party demotion and search-map cleanup (`Actor.cpp:5788–5856`,
+`Map.cpp:1773–1795`).
 
 ## 5. Scriptable update and scheduling
 
@@ -279,7 +304,7 @@ rest-spawn.test.js.
 | --------------------- | ----------------------------------------------------------------------------- |
 | `GlobalTimer`         | `packages/sim/src/time.js` — pure accumulator, no rAF                         |
 | `Game::UpdateScripts` | `packages/engine/src/core/Game.js`; legacy tick in `packages/sim/src/game.js` |
-| `Map::UpdateScripts`  | `packages/sim/src/map.js`                                                     |
+| `Map::UpdateScripts`  | `packages/engine/src/core/Map.js`; legacy tick in `packages/sim/src/map.js`   |
 | `TickScripting`       | `packages/engine/src/core/Scriptable/Scriptable.js`                           |
 | `DoStepForActor`      | `packages/sim/src/movable.js`                                                 |
 

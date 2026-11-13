@@ -175,7 +175,8 @@ test("Schedule half-hour offset: bit 0 = 00:30–01:29 (Core.cpp:254–260, glob
 	assert.ok(schedule(1 << 0, ticks(1, 29), t), "01:29 → bit 0");
 	assert.ok(!schedule(1 << 0, ticks(1, 30), t), "01:30 → bit 1");
 	assert.ok(schedule(1 << 1, ticks(1, 30), t));
-	assert.ok(schedule(1 << 0, ticks(0, 0), t), "00:00 wraps to bit 0 (negative-mod truncation)");
+	assert.ok(schedule(1 << 4, ticks(0, 0), t), "00:00 wraps to bit 4 (unsigned GetHour input)");
+	assert.ok(!schedule(1 << 0, ticks(0, 0), t));
 	assert.ok(!schedule(1 << 0, ticks(2, 0), t));
 	assert.ok(schedule(0xffffffff, ticks(13, 37), t), "all-day schedule");
 	assert.ok(!schedule(0, ticks(13, 37), t));

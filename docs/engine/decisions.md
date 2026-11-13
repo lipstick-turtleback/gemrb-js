@@ -8043,3 +8043,22 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   The browser still runs the legacy sim. See [the tick spec](specs/tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671).
 - Nine headless tests cover ordering, live map iteration, music, eviction,
   timed events, party end conditions and time stop.
+
+## 2026-11-14 — round 362: area script pass and actor queues (waves 2 and 5)
+
+- Ported the `Map::UpdateScripts` pass and its queue generation, sorting,
+  visibility autopause and step gates (`Map.cpp:424–646,678–689,1704–1715,
+  2395–2472`). Equal-Y actors retain reverse insertion order under stable
+  JS sorting. Fog, the unported actor-state/death and movement primitives,
+  region entry and travel, spawn processing and presentation use services.
+- Ported `CanFree` and connected it to `Game.delMap`. Extended party, exit
+  flags, chase actions targeting a local PC, the cutscene runner and limbo
+  all block eviction (`Map.cpp:2607–2636`). The existing host service can
+  still veto eviction.
+- Added actor scheduling, forced checks, immobility and trap/exit bookkeeping
+  (`Actor.cpp:6662–6678,8266–8285,8390–8400,10823–10859,11353–11357`).
+  The half-hour schedule subtraction now wraps through unsigned 32-bit before
+  `GetHour`, matching `Interface.h:115` and `includes/globals.h:158`.
+- Eight headless tests pin area sequencing, queue membership, time stop,
+  movement gates, region dispatch and eviction. The browser continues to
+  use the legacy sim. See [the tick spec](specs/tick-loop.md#map-script-pass).
