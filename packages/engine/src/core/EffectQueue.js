@@ -12,14 +12,32 @@
 // The MATCH_* macros become predicate helpers; the timing helpers mask the
 // low byte (upstream takes ieByte, truncating the ABSOLUTE 0x1000 bit).
 
+import { DAMAGE } from "../includes/damages.js";
 import { IE } from "../includes/ie_stats.js";
 import { Effect, FX_DURATION } from "./Effect.js";
 import { GFFlags } from "./globals.js";
 import { Point } from "./Region.js";
+import { DamageFlags } from "./Scriptable/Actor.js";
 
 const IE_STATE_ID = IE.IE_STATE_ID;
 const IE_EA = IE.IE_EA;
 const IE_SPECIFIC = IE.IE_SPECIFIC;
+const IE_RESISTMAGIC = IE.IE_RESISTMAGIC;
+const DAMAGE_ELECTRICITY = DAMAGE.DAMAGE_ELECTRICITY;
+const DAMAGE_FIRE = DAMAGE.DAMAGE_FIRE;
+
+/** ids_stats (EffectQueue.cpp:1887) — BonusAgainstCreature ids → stat index. */
+const IDS_STATS = [
+	IE.IE_FACTION,
+	IE.IE_TEAM,
+	IE.IE_EA,
+	IE.IE_GENERAL,
+	IE.IE_RACE,
+	IE.IE_CLASS,
+	IE.IE_SPECIFIC,
+	IE.IE_SEX,
+	IE.IE_ALIGNMENT,
+];
 
 // --- FX_RESULT (EffectQueue.h:33–42) ---
 export const FX_RESULT = Object.freeze({
@@ -189,8 +207,9 @@ export class EffectQueue {
 			applyEffect: () => FX_RESULT.APPLIED,
 			roll: (dice, _sides, adj) => (adj | 0) + dice, // resistance pipeline dice
 			hasFeature: () => false,
-			checkMagicResistance: () => -1, // -1 = not resisted
-			checkSaves: () => -1,
+			checkMagicResistance: (target, fx, caster) => this.checkMagicResistance(target, fx, caster),
+			checkSaves: (target, fx) => this.checkSaves(target, fx),
+			getCasterObject: () => null, // game->GetActorByGlobalID(fx.CasterID)
 			getActors: () => [], // area actor enumeration (party=true → all incl. party; false → non-party)
 			getParty: () => [], // game->GetPC list (FX_TARGET_PARTY)
 			...this.services,
@@ -577,12 +596,150 @@ export class EffectQueue {
 		if (target.hasSpellState?.(75)) return -1; // SS_ANTIMAGIC
 		const immune = this.checkOpcodeImmunity(fx, target);
 		if (immune !== -1) return immune;
+		const caster = s.getCasterObject ? s.getCasterObject(fx) : null;
 		// FX_CAN_RESIST_CAN_DISPEL == 1
-		if (fx.Resistance === 1 && s.checkMagicResistance(target, fx) === FX_RESULT.NOT_APPLIED) {
+		if (
+			fx.Resistance === 1 &&
+			s.checkMagicResistance(target, fx, caster) === FX_RESULT.NOT_APPLIED
+		) {
 			const sequencer = s.resolveEffect({ name: "Sequencer:Activate", opcode: -1 });
 			if ((fx.Opcode | 0) !== sequencer) return FX_RESULT.NOT_APPLIED;
 		}
 		return s.checkSaves(target, fx);
+	}
+
+	/**
+	 * CheckMagicResistance (EffectQueue.cpp:951–991) — self/equipped exempt;
+	 * 3ed (iwd2fx) rolls d20+casterLevel+penetration vs RESISTMAGIC, 2.5 compares
+	 * the pre-rolled RandomValue. Returns FX_NOT_APPLIED if resisted, else -1.
+	 */
+	checkMagicResistance(actor, fx, caster) {
+		const s = this.svc();
+		if (fx.CasterID === actor.getGlobalID() && s.hasFeature(GFFlags.SELECTIVE_MAGIC_RES)) return -1;
+		if (isEquipped(fx.TimingMode)) return -1;
+		const val = actor.getStat(IE_RESISTMAGIC);
+		let resisted = false;
+		if (s.iwd2fx) {
+			const roll = s.roll(1, 20, 0);
+			let check = fx.CasterLevel + roll;
+			if (caster?.getFeat) check += 2 * caster.getFeat("SpellPenetration");
+			resisted = (check | 0) < (val | 0);
+		} else {
+			resisted = (fx.RandomValue | 0) < (val | 0);
+		}
+		if (resisted) {
+			if (s.displayConstantString) s.displayConstantString("MagicResisted", actor);
+			return FX_RESULT.NOT_APPLIED;
+		}
+		return -1;
+	}
+
+	/**
+	 * CheckSaves (EffectQueue.cpp:994–1076) — the saving-throw orchestration:
+	 * school/creature/focus/specialist bonuses, the 5 save-type loop, and the
+	 * save-for-half / evasion / fail-for-half damage adjustments.
+	 */
+	checkSaves(actor, fx) {
+		if (!actor) return -1;
+		const s = this.svc();
+		const caster = s.getCasterObject ? s.getCasterObject(fx) : null;
+		const re = (name) => s.resolveEffect({ name, opcode: -1 });
+
+		let bonus =
+			fx.SavingThrowBonus +
+			(actor.fxqueue ? actor.fxqueue.bonusForParam2(re("SpellResistance"), fx.PrimaryType) : 0);
+		if (caster) {
+			// generic AC&saves bonus vs this creature type (actor's queue, caster as target)
+			if (actor.fxqueue)
+				bonus += actor.fxqueue.bonusAgainstCreature(re("ACVsCreatureType"), caster);
+			// caster's school focus makes the save harder (caster's queue)
+			if (caster.fxqueue) bonus -= caster.fxqueue.bonusForParam2(re("SpellFocus"), fx.PrimaryType);
+		}
+		if (!s.pstflags && !s.iwd2fx && fx.PrimaryType) {
+			if (caster?.getSpecialistSaveBonus) bonus -= caster.getSpecialistSaveBonus(fx.PrimaryType);
+			if (actor.getSpecialistSaveBonus) bonus += actor.getSpecialistSaveBonus(fx.PrimaryType);
+		}
+		const damageOpcode = re("Damage");
+		const isDamageFx = (fx.Opcode | 0) === damageOpcode;
+		if (
+			s.hasFeature(GFFlags.IWD_REST_SPAWNS) &&
+			isDamageFx &&
+			fx.Parameter2 & ((DAMAGE_ELECTRICITY | DAMAGE_FIRE) << 16) &&
+			actor.getDruidLevel?.()
+		) {
+			bonus += 2;
+		}
+
+		let saved = false;
+		for (let i = 0; i < 5; i++) {
+			if (fx.SavingThrowType & (1 << i)) {
+				saved = actor.getSavingThrow(i, s.iwd2fx ? bonus - fx.SavingThrowBonus : bonus, fx);
+				if (saved) break;
+			}
+		}
+
+		const saveForHalf =
+			fx.IsSaveForHalfDamage || (isDamageFx && fx.IsVariable & DamageFlags.SaveForHalf);
+		if (saved && saveForHalf) {
+			if (
+				s.iwd2fx &&
+				((actor.getThiefLevel && actor.getThiefLevel() > 1) || actor.getMonkLevel?.())
+			) {
+				fx.Parameter1 = 0; // evasion: no damage
+				return FX_RESULT.NOT_APPLIED;
+			}
+			fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+		} else if (saved) {
+			return FX_RESULT.NOT_APPLIED;
+		} else {
+			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf)
+				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.("ImprovedEvasion")) {
+				fx.Parameter1 = Math.trunc(fx.Parameter1 / 2);
+			}
+		}
+		return -1;
+	}
+
+	/** BonusForParam2 (EffectQueue.cpp:1942–1952) — sum Parameter1 of matching live effects. */
+	bonusForParam2(opcode, param2) {
+		if (opcode < 0) return 0;
+		let sum = 0;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (fx.Parameter2 !== param2) continue;
+			sum += fx.Parameter1;
+		}
+		return sum;
+	}
+
+	/** BonusAgainstCreature (EffectQueue.cpp:1890–1930) — ids-targeted bonus sum. */
+	bonusAgainstCreature(opcode, actor) {
+		if (opcode < 0) return 0;
+		let sum = 0;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (fx.Parameter1) {
+				const ids = fx.Parameter2;
+				let param1;
+				if (ids === 5) {
+					param1 = actor.getActiveClass ? actor.getActiveClass() : 0;
+					if (param1 !== fx.Parameter1) continue;
+				} else if (ids === 9) {
+					param1 = (actor.getClassMask ? actor.getClassMask() : 0) & fx.Parameter1;
+					if (!param1) continue;
+				} else if (ids <= 8 && IDS_STATS[ids] !== undefined) {
+					param1 = actor.getStat(IDS_STATS[ids]);
+					if (param1 !== fx.Parameter1) continue;
+				} else {
+					continue;
+				}
+			}
+			sum += fx.Parameter3 || 2;
+		}
+		return sum;
 	}
 
 	/**

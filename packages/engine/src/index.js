@@ -177,10 +177,12 @@ export {
 } from "./core/RNG.js";
 export {
 	Actor,
+	DamageFlags,
 	MAX_FEATV,
 	MAX_LEVEL,
 	MAX_STATS,
 	MAXIMUM_VALUES,
+	MOD_TYPE,
 	PCF_NAMES,
 	pcf_hitpoint,
 	pcf_maxhitpoint,
@@ -192,6 +194,7 @@ export {
 	pcf_stat_int,
 	pcf_stat_str,
 	pcf_stat_wis,
+	SAVING_THROWS,
 } from "./core/Scriptable/Actor.js";
 export {
 	IE_ANI,

@@ -7113,12 +7113,48 @@ transition + opcode dispatch — the behavioral heart of the effect system.
 - **AddAllEffects**: pre-roll one d100 stowed in every fx.RandomValue, RollSaves
   once, fan out via AddEffect, ABORT stops the stack (iwd2 on-the-fly MR).
 - **AddEffect FX_TARGET dispatch**: the container self-target hack (ST_CONTAINER
-  + SELF → PRESET), caster/source stamping, OWN_SIDE/OTHER_SIDE→PARTY remap when
-  the caster/pretarget is in-party, and the nine target cases. PARTY uses the
-  game GetPC list (getParty), the area cases use GetActorCount(true/false)
-  (getActors); ALL sets Target=SELF before queueing; ALL_BUT_PARTY skips
-  EA_FAMILIAR. ApplyEffect is called with resistance=1 (the header default) so
-  resistances are checked on the AddEffect path.
+  - SELF → PRESET), caster/source stamping, OWN_SIDE/OTHER_SIDE→PARTY remap when
+    the caster/pretarget is in-party, and the nine target cases. PARTY uses the
+    game GetPC list (getParty), the area cases use GetActorCount(true/false)
+    (getActors); ALL sets Target=SELF before queueing; ALL_BUT_PARTY skips
+    EA_FAMILIAR. ApplyEffect is called with resistance=1 (the header default) so
+    resistances are checked on the AddEffect path.
 - MR / saves / dice / opcode handlers stay injected (checkMagicResistance,
   checkSaves, roll, getOpcodeDesc) — the FXOpcodes plugin + Actor save/MR code
   land next and plug in.
+
+## 2026-11-13 — round 328: the stat-modifier engine + saving-throw / magic-resistance pipeline (waves 2–3)
+
+Actor NewStat/NewBase + the complete save/MR path verified (244 engine pins).
+This closes the resistance pipeline wired in round 327 — CheckSaves and
+CheckMagicResistance are now real, not injected stubs.
+
+- **MOD_TYPE engine** (Actor.cpp:3403–3511): NewStat (Modified) / NewBase
+  (BaseStats) with all 11 modifier types — ADDITIVE/ABSOLUTE/PERCENT/
+  MULTIPLICATIVE/DIVISIVE/MODULUS/LOGAND/LOGOR/BITAND/BITOR/INVERSE. The
+  PERCENT-and-above types read BaseStats (not Modified); div/mod by zero is a
+  guarded no-op; NewBase rides SetBase so the Modified diff is preserved. The
+  ability clamp (IE_STR max 25) applies through SetStat — a ×3 on base 10 lands
+  25, not 30 (pinned). This is the primitive nearly every FXOpcode handler uses.
+- **Saving throws** (Actor.cpp:3233–3400): RollSaves pre-rolls d(SAVING_THROW_
+  DICE_SIDES) per type under IF_USEDSAVE (cleared after); GetSavingThrow 2ed
+  path (roll + modifier + IE_LUCK, AdjustSaveVsSchool, PST litany-of-curses
+  malus, `ret >= GetStat(save)` DC, STATE_DEAD auto-fail, prevType/prevRoll
+  rate-limit) and the full 3ed path (roll+save+mod vs 10+spellLevel+saveBonus,
+  fortitude-vs-poison race/feat bonuses, trap reflex, aura of courage, race/
+  kit/specialist bonuses, animal-taming DC) with the deep iwd2 limbs injected.
+  GetSpecialistSaveBonus (kit bit school+5). SAVING_THROWS order pinned.
+- **CheckMagicResistance** (EffectQueue.cpp:951–991): self-cast (SELECTIVE_
+  MAGIC_RES) and equipped effects exempt; 3ed rolls d20+casterLevel+2×
+  SpellPenetration feat vs RESISTMAGIC, 2.5 compares the pre-rolled RandomValue.
+- **CheckSaves** (EffectQueue.cpp:994–1076): the bonus stack — SpellResistance
+  (actor's queue), ACVsCreatureType (actor's queue, caster target), SpellFocus
+  (caster's queue, subtracted), specialist-mage school bonuses (2ed only), iwd
+  druid vs electricity/fire; the 5-bit save loop; save-for-half / iwd2 evasion
+  (thief>1 or monk → no damage) / fail-for-half / improved-evasion damage
+  adjustments. **Bug caught by the test:** the bonus helpers read `actor->fxqueue`
+  and `caster->fxqueue`, NOT the applying queue — first draft used `this`.
+- **BonusForParam2 / BonusAgainstCreature** (EffectQueue.cpp:1890–1962): the
+  ids_stats[9] targeting table (FACTION/TEAM/EA/GENERAL/RACE/CLASS/SPECIFIC/
+  SEX/ALIGNMENT + GetActiveClass for 5 + class-mask for 9), Parameter3||2
+  default bonus. DamageFlags enum + MOD_TYPE ported.

@@ -19,6 +19,48 @@ export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
 export const MAX_FEATV = 4294967295; // Actor.cpp:54 (1<<32 - 1)
 
+/** MOD_TYPE — stat modifier types (Actor.h:61–71). */
+export const MOD_TYPE = Object.freeze({
+	ADDITIVE: 0,
+	ABSOLUTE: 1,
+	PERCENT: 2,
+	MULTIPLICATIVE: 3,
+	DIVISIVE: 4,
+	MODULUS: 5,
+	LOGAND: 6,
+	LOGOR: 7,
+	BITAND: 8,
+	BITOR: 9,
+	INVERSE: 10,
+});
+
+/** DamageFlags (Actor.h:366–379). */
+export const DamageFlags = Object.freeze({
+	DrainFromTarget: 1,
+	DrainFromSource: 2,
+	FistOnly: 4,
+	DrainFromTargetNC: 8,
+	DrainFromSourceNC: 0x10,
+	NoFeedback: 0x20,
+	CapToTarget: 0x40,
+	CapToSource: 0x80,
+	SaveForHalf: 0x100,
+	FailForHalf: 0x200,
+	NoAwake: 0x400,
+});
+
+/**
+ * savingThrows stat order (Actor.cpp:3260) — indexed by save type bit:
+ * 0 spells, 1 breath, 2 death, 3 wands, 4 polymorph.
+ */
+export const SAVING_THROWS = [
+	IE.IE_SAVEVSSPELL,
+	IE.IE_SAVEVSBREATH,
+	IE.IE_SAVEVSDEATH,
+	IE.IE_SAVEVSWANDS,
+	IE.IE_SAVEVSPOLY,
+];
+
 /** maximum_values clamp table (Actor.cpp:1504–1521) — 0 means no clamp. */
 export const MAXIMUM_VALUES = [
 	32767, 32767, 20, 100, 100, 100, 100, 25, 10, 25, 25, 25, 25, 25, 200, 200, 200, 200, 200, 200,
@@ -103,6 +145,10 @@ export class Actor extends Movable {
 		// Timers (Actor.h) — the delayed-HP hack state
 		this.Timers = { checkHP: 0, checkHPTime: 0, lastConBonus: 0 };
 		this.InParty = false;
+		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
+		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: 0 };
+		// the actor's own effect queue (EffectQueue slice wires the real type)
+		this.fxqueue = services.fxqueue ?? null;
 	}
 
 	/** registerPCF — wire a post-change function (PCF slice). */
@@ -198,6 +244,206 @@ export class Actor extends Movable {
 		return Math.trunc(value / 2) - 5;
 	}
 
+	/** NewStat (Actor.cpp:3403–3456) — modify Modified by type; returns the change. */
+	newStat(StatIndex, ModifierValue, ModifierType) {
+		const oldmod = this.Modified[StatIndex];
+		const base = this.BaseStats[StatIndex];
+		switch (ModifierType) {
+			case MOD_TYPE.ADDITIVE:
+				this.setStat(StatIndex, this.Modified[StatIndex] + ModifierValue, 1);
+				break;
+			case MOD_TYPE.ABSOLUTE:
+				this.setStat(StatIndex, ModifierValue, 1);
+				break;
+			case MOD_TYPE.PERCENT:
+				this.setStat(StatIndex, Math.trunc((base * ModifierValue) / 100), 1);
+				break;
+			case MOD_TYPE.MULTIPLICATIVE:
+				this.setStat(StatIndex, base * ModifierValue, 1);
+				break;
+			case MOD_TYPE.DIVISIVE:
+				if (ModifierValue === 0) break;
+				this.setStat(StatIndex, Math.trunc(base / ModifierValue), 1);
+				break;
+			case MOD_TYPE.MODULUS:
+				if (ModifierValue === 0) break;
+				this.setStat(StatIndex, base % ModifierValue, 1);
+				break;
+			case MOD_TYPE.LOGAND:
+				this.setStat(StatIndex, base && ModifierValue ? 1 : 0, 1);
+				break;
+			case MOD_TYPE.LOGOR:
+				this.setStat(StatIndex, base || ModifierValue ? 1 : 0, 1);
+				break;
+			case MOD_TYPE.BITAND:
+				this.setStat(StatIndex, base & ModifierValue, 1);
+				break;
+			case MOD_TYPE.BITOR:
+				this.setStat(StatIndex, base | ModifierValue, 1);
+				break;
+			case MOD_TYPE.INVERSE:
+				this.setStat(StatIndex, base ? 0 : 1, 1);
+				break;
+			default:
+				break;
+		}
+		return this.Modified[StatIndex] - oldmod;
+	}
+
+	/** NewBase (Actor.cpp:3458–3511) — modify BaseStats by type; returns the change. */
+	newBase(StatIndex, ModifierValue, ModifierType) {
+		const oldmod = this.BaseStats[StatIndex];
+		const base = this.BaseStats[StatIndex];
+		switch (ModifierType) {
+			case MOD_TYPE.ADDITIVE:
+				this.setBase(StatIndex, this.BaseStats[StatIndex] + ModifierValue);
+				break;
+			case MOD_TYPE.ABSOLUTE:
+				this.setBase(StatIndex, ModifierValue);
+				break;
+			case MOD_TYPE.PERCENT:
+				this.setBase(StatIndex, Math.trunc((base * ModifierValue) / 100));
+				break;
+			case MOD_TYPE.MULTIPLICATIVE:
+				this.setBase(StatIndex, base * ModifierValue);
+				break;
+			case MOD_TYPE.DIVISIVE:
+				if (ModifierValue === 0) break;
+				this.setBase(StatIndex, Math.trunc(base / ModifierValue));
+				break;
+			case MOD_TYPE.MODULUS:
+				if (ModifierValue === 0) break;
+				this.setBase(StatIndex, base % ModifierValue);
+				break;
+			case MOD_TYPE.LOGAND:
+				this.setBase(StatIndex, base && ModifierValue ? 1 : 0);
+				break;
+			case MOD_TYPE.LOGOR:
+				this.setBase(StatIndex, base || ModifierValue ? 1 : 0);
+				break;
+			case MOD_TYPE.BITAND:
+				this.setBase(StatIndex, base & ModifierValue);
+				break;
+			case MOD_TYPE.BITOR:
+				this.setBase(StatIndex, base | ModifierValue);
+				break;
+			case MOD_TYPE.INVERSE:
+				this.setBase(StatIndex, base ? 0 : 1);
+				break;
+			default:
+				break;
+		}
+		return this.BaseStats[StatIndex] - oldmod;
+	}
+
+	/** RollSaves (Actor.cpp:3233–3242) — pre-roll d(saveDiceSides) per save type. */
+	rollSaves() {
+		const { rand, saveDiceSides } = this.svc();
+		const sides = saveDiceSides ?? 20;
+		if (this.InternalFlags & IF.USEDSAVE) {
+			for (let i = 0; i < this.lastSave.savingThrow.length; i++) {
+				this.lastSave.savingThrow[i] = rand(1, sides);
+			}
+			this.InternalFlags &= ~IF.USEDSAVE;
+		}
+	}
+
+	/** GetMageLevel — class-level accessor (full class system is a later slice). */
+	getMageLevel() {
+		return this.services.getMageLevel ? this.services.getMageLevel(this) : 0;
+	}
+
+	/** GetSpecialistSaveBonus (Actor.cpp:612–622) — specialist mage school bonus. */
+	getSpecialistSaveBonus(school) {
+		let bonus = 0;
+		const specialist = this.Modified[IE.IE_KIT];
+		if (this.getMageLevel() && specialist !== 0x4000 /* KIT_BASECLASS */) {
+			if (specialist & (1 << (school + 5))) bonus = 2;
+		}
+		return bonus;
+	}
+
+	/**
+	 * GetSavingThrow (Actor.cpp:3279–3400) — true if the save was made.
+	 * 2ed (BG2): the stat is the DC the roll+boni must reach; 3ed: roll+save+mod
+	 * vs 10+spellLevel+saveBonus. The deep iwd2/3ed limbs (trap saves, aura of
+	 * courage, feats, race bonuses) use injected services.
+	 */
+	getSavingThrow(type, modifier, fx) {
+		this.InternalFlags |= IF.USEDSAVE;
+		let ret = this.lastSave.savingThrow[type];
+		if (this.Modified[IE.IE_STATE_ID] & 0x800 /* STATE_DEAD */) return false;
+		const s = this.svc();
+		const sfx = this.fxqueue
+			? this.fxqueue.hasEffect(
+					s.saveVsSchoolBonusRef ?? { name: "SaveVsSchoolModifier", opcode: -1 },
+				)
+			: null;
+
+		if (!this.third) {
+			// 2ed path (BG2)
+			ret += modifier + this.getStat(IE.IE_LUCK);
+			if (fx && sfx) ret = adjustSaveVsSchool(ret, fx.PrimaryType, sfx);
+			if (this.pst_flags && fx && fx.SourceRef === "spin101" && fx.Opcode !== 45) {
+				ret -= s.checkVariable ? s.checkVariable("Morte_Taunt", "GLOBAL") : 0;
+			}
+			const success = ret >= (this.getStat(SAVING_THROWS[type]) | 0);
+			this.lastSave.prevType = type;
+			this.lastSave.prevRoll = ret;
+			return success;
+		}
+
+		// 3ed path (iwd2)
+		const roll = ret;
+		const save = this.getStat(SAVING_THROWS[type]);
+		ret = roll + save + modifier;
+		const spellLevel = fx ? fx.SpellLevel : 0;
+		const saveBonus = fx ? fx.SavingThrowBonus : 0;
+		let saveDC = 10 + spellLevel + saveBonus;
+		const stat = SAVING_THROWS[type];
+		// vs poison (fortitude) hardcoded bonuses
+		if (stat === IE.IE_SAVEFORTITUDE && fx && fx.Opcode === 25) {
+			if (this.BaseStats[IE.IE_RACE] === 4) ret += 2; // DWARF
+			if (s.hasFeat?.(this, "SnakeBlood")) ret += 2;
+			if (s.hasFeat?.(this, "ResistPoison")) ret += 4;
+		}
+		// trap reflex saves
+		const caster = fx && s.getScriptableByGlobalID ? s.getScriptableByGlobalID(fx.CasterID) : null;
+		if (stat === IE.IE_SAVEREFLEX && caster && caster.Type !== ScriptableType.ST_ACTOR) {
+			ret += s.getTrapReflexBonus ? s.getTrapReflexBonus(this) : 0;
+		}
+		// will save: aura of courage, race, subrace
+		if (stat === IE.IE_SAVEWILL) {
+			if (
+				this.Modified[IE.IE_EA] < IE.EA_GOODCUTOFF &&
+				fx?.SourceRef !== "SPWI420" &&
+				s.getAuraOfCourageBonus
+			) {
+				ret += s.getAuraOfCourageBonus(this);
+			}
+			if (fx && fx.Opcode === 24 && this.BaseStats[IE.IE_RACE] === 5) ret += 2; // HALFLING vs fear
+			if (s.getSubRace && s.getSubRace(this) === 0x20001) ret += 2; // DROW
+			const cleric = caster && caster.Type === ScriptableType.ST_ACTOR ? caster : null;
+			if (cleric && s.getClericLevel?.(cleric) && cleric.BaseStats[IE.IE_KIT] & 0x200000)
+				saveDC += 1;
+		}
+		// general bonuses
+		if (this.Modified[IE.IE_EA] !== IE.EA_PC) ret += s.difficultySaveMod ?? 0;
+		const race = this.BaseStats[IE.IE_RACE];
+		if ((race === 2 || race === 3) && fx && fx.PrimaryType === 4) ret += 2; // (half)elf vs enchantment
+		if (race === 6 && fx && fx.PrimaryType === 5) ret += 2; // gnome vs illusion
+		if (race === 4 && fx && fx.Resistance <= 1) ret += 2; // dwarf vs spells
+		if (s.getMonkLevel && s.getMonkLevel(this) >= 3 && fx && fx.PrimaryType === 4) ret += 2;
+		if (s.getMageLevel?.(this) && fx && (1 << (fx.PrimaryType + 5)) & this.BaseStats[IE.IE_KIT])
+			ret += 2;
+		// animal taming
+		if (fx && fx.SourceRef !== "SPIN108" && fx.Opcode === 5) {
+			saveDC = 5 + (s.getAnimalTamingDC ? s.getAnimalTamingDC(this, fx) : 0);
+		}
+		ret = adjustSaveVsSchool(ret, fx ? fx.PrimaryType : 0, sfx);
+		return ret >= saveDC;
+	}
+
 	/**
 	 * ResetStats (Actor.cpp:2669–2700) — capture prev, Modified = BaseStats.
 	 * The spellbook/AC/ToHit/projectile cleanup are injected hooks (later slices).
@@ -279,6 +525,16 @@ export class Actor extends Movable {
 	dump() {
 		return `Actor ${this.getScriptName()}`;
 	}
+}
+
+/** AdjustSaveVsSchool (Actor.cpp:3245–3257) — SaveVsSchoolModifier effect. */
+function adjustSaveVsSchool(base, school, fx) {
+	if (fx && fx.IsVariable === school) {
+		if (fx.Parameter2 === 1) return fx.Parameter1;
+		if (fx.Parameter2 === 2) return Math.trunc((base * fx.Parameter1) / 100);
+		return base + fx.Parameter1;
+	}
+	return base;
 }
 
 // --- Post-change functions (Actor.cpp:1145–1210) — module-level, faithful to

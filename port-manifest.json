@@ -1737,10 +1737,11 @@
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
 				"packages/engine/test/effectqueue-apply.test.js",
-				"packages/engine/test/effectqueue-resist.test.js"
+				"packages/engine/test/effectqueue-resist.test.js",
+				"packages/engine/test/actor-saves.test.js"
 			],
-			"round": 327,
-			"notes": "queue/query + ApplyEffect dispatch + resistance pipeline (CheckProbability/CheckLevel/CheckOpcodeImmunity/CheckResistances) + AddAllEffects + AddEffect FX_TARGET dispatch (SELF/ORIGINAL/PRESET/PARTY/ALL/ALL_BUT_SELF/ALL_BUT_PARTY/OWN_SIDE/OTHER_SIDE); MR+saves+opcode handlers injected (FXOpcodes next)"
+			"round": 328,
+			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected"
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -1752,10 +1753,11 @@
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
 				"packages/engine/test/effectqueue-apply.test.js",
-				"packages/engine/test/effectqueue-resist.test.js"
+				"packages/engine/test/effectqueue-resist.test.js",
+				"packages/engine/test/actor-saves.test.js"
 			],
-			"round": 327,
-			"notes": "queue/query + ApplyEffect dispatch + resistance pipeline (CheckProbability/CheckLevel/CheckOpcodeImmunity/CheckResistances) + AddAllEffects + AddEffect FX_TARGET dispatch (SELF/ORIGINAL/PRESET/PARTY/ALL/ALL_BUT_SELF/ALL_BUT_PARTY/OWN_SIDE/OTHER_SIDE); MR+saves+opcode handlers injected (FXOpcodes next)"
+			"round": 328,
+			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected"
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,
@@ -3029,10 +3031,11 @@
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
-				"packages/engine/test/actor-pcf.test.js"
+				"packages/engine/test/actor-pcf.test.js",
+				"packages/engine/test/actor-saves.test.js"
 			],
-			"round": 324,
-			"notes": "stat-system + PCF/RefreshEffects slice: accessors, maximum_values/PCF tables, GetAbilityBonus, ResetStats, pcf_hitpoint/maxhitpoint/minhitpoint/stat(+ability), applyHasteApr, dispatchPCFs; full RefreshEffects ordering/combat/remaining PCFs pending"
+			"round": 328,
+			"notes": "stat-system + PCF + stat-modifier engine (NewStat/NewBase MOD_TYPE) + save pipeline (RollSaves/GetSavingThrow 2ed+3ed/GetSpecialistSaveBonus/AdjustSaveVsSchool); RefreshEffects ordering + combat + class levels pending"
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3043,10 +3046,11 @@
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
-				"packages/engine/test/actor-pcf.test.js"
+				"packages/engine/test/actor-pcf.test.js",
+				"packages/engine/test/actor-saves.test.js"
 			],
-			"round": 324,
-			"notes": "stat-system + PCF/RefreshEffects slice: accessors, maximum_values/PCF tables, GetAbilityBonus, ResetStats, pcf_hitpoint/maxhitpoint/minhitpoint/stat(+ability), applyHasteApr, dispatchPCFs; full RefreshEffects ordering/combat/remaining PCFs pending"
+			"round": 328,
+			"notes": "stat-system + PCF + stat-modifier engine (NewStat/NewBase MOD_TYPE) + save pipeline (RollSaves/GetSavingThrow 2ed+3ed/GetSpecialistSaveBonus/AdjustSaveVsSchool); RefreshEffects ordering + combat + class levels pending"
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
