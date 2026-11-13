@@ -236,6 +236,14 @@ export {
 } from "./core/Scriptable/Movable.js";
 export { OverHeadMsg, OverHeadText } from "./core/Scriptable/OverHeadText.js";
 export {
+	ACT,
+	Favourite,
+	MAX_PORTRAIT_ICONS,
+	ModalFeat,
+	PCState,
+	PCStatsStruct,
+} from "./core/Scriptable/PCStatStruct.js";
+export {
 	AI_SCRIPT_LEVEL,
 	CT,
 	IF,

@@ -3084,14 +3084,22 @@
 			"functions": 10,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
+			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
+			"round": 354,
+			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it)."
 		},
 		"core/Scriptable/PCStatStruct.h": {
 			"loc": 168,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
+			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
+			"round": 354,
+			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it)."
 		},
 		"core/Scriptable/Scriptable.cpp": {
 			"loc": 1688,

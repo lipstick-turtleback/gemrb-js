@@ -7879,3 +7879,27 @@ OverHeadText.{h,cpp} (200 LOC) → Scriptable/OverHeadText.js (499 engine pins).
   - spacing, drawTiming future/live/expired, and Draw queue cleanup. Four test-side
     bugs caught (port faithful): the reserved-slot append semantics, the newline-count
     minGap, and SetText("") not clearing text.
+
+## 2026-11-13 — round 354: PCStatStruct ported whole → verified (wave 2)
+
+Second whole-file `verified` promotion: core/Scriptable/PCStatStruct.{h,cpp}
+(275 LOC) → Scriptable/PCStatStruct.js (509 engine pins). The per-PC stats block.
+
+- **Ported**: kill records (NotifyKill best-kill `<=` tie-break + chapter/total
+  accumulators, IncrementChapter), quick item/weapon slots (InitQuickSlot's
+  ACT_QSLOT/ACT_WEAPON/ACT_IWDQITEM switch, the offhand slot+1 pairing, the
+  which=0 header-update path, GetSlotAndIndex, GetHeaderForSlot), the favourite
+  spell/weapon usage-count swap logic (RegisterFavorite bubbles a reused favourite
+  past the running-min slot, caps at 0xffff), and portrait-icon States
+  (EnableState/DisableState/GetStateString, char = state+66).
+- **Constants**: the ACT_* action-button IDs (opcode #144 order, including the
+  intentional QSLOT4=10/QSLOT5=31 quirks), ModalFeat (iwd2 presets), Favourite,
+  and the MAX_* sizes — all exported.
+- **C++ aggregate-init quirk reproduced**: `std::array<T,N> a {0xffff}` sets only
+  a[0]=0xffff (rest value-init to 0), NOT all-0xffff. GemRB relies on this —
+  Actor.cpp:5770 tests `QuickWeaponSlots[0] != 0xffff`. Pinned explicitly.
+- **Tests**: 10 pins. One test-side bug caught (port faithful): 5+66=71='G', not
+  'H' — a char-code arithmetic slip in the assertion.
+- Integration note: Actor's simplified portraitStates Set (round 331) can later be
+  replaced by PCStatsStruct.States; the AddPortraitIcon/DisablePortraitIcon seams
+  already gate on hasPCStats.
