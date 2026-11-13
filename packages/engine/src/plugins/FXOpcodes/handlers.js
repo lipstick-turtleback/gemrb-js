@@ -19,7 +19,7 @@ import { EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQueue.j
 import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
-import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { DamageFlags, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 
@@ -437,6 +437,45 @@ function fxCureHold(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_damage (op 0x0c, FXOpcodes.cpp:1372–1413) — the damage entry. Parameter2
+// packs the damage type in the high word and the mod type in the low 2 bits;
+// modtype 3 means "save for half" which is too late to set here, so it is
+// cleared (the save pass already halved Parameter1). The effect never sticks.
+function fxDamage(_owner, target, fx, ctx) {
+	const damagetype = (fx.Parameter2 >>> 16) & 0xffff;
+	let modtype = fx.Parameter2 & 3;
+	if (modtype === 3) modtype &= ~3;
+	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+	const source = caster?.isActor?.() ? caster : null;
+
+	// FistOnly: waits for SLOT_FIST; while waiting, later opcodes don't evaluate
+	if (
+		fx.IsVariable & DamageFlags.FistOnly &&
+		source?.inventory?.isSlotEmpty?.(source.inventory.fistSlot?.() ?? 0)
+	) {
+		return FX_RESULT.ABORT;
+	}
+
+	// gemrb extension: Parameter3 marks the hitter (LastHitter + HitBy trigger)
+	if (fx.Parameter3 && ctx.addHitterTrigger) ctx.addHitterTrigger(target, caster);
+
+	if (ctx.hasFeature(GFFlags.RULES_3ED) && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
+		return FX_RESULT.NOT_APPLIED;
+	}
+
+	target.damage(
+		fx.Parameter1,
+		damagetype,
+		caster,
+		modtype,
+		fx.IsVariable,
+		fx.SavingThrowType,
+		fx.IsVariable,
+	);
+	// this effect doesn't stick
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /**
  * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
  * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel,
@@ -462,6 +501,7 @@ export function buildFxOpcodes(ctx = {}) {
 		resurrect: null,
 		getSpecialHealAmount: null,
 		getCasterObject: () => null,
+		addHitterTrigger: null,
 		...ctx,
 	};
 	// wrap each handler to inject ctx as the 4th arg (dispatch calls 3)
@@ -563,6 +603,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Hold", wrap(fxHoldCreature), 0),
 		makeEffectDesc("State:Hold2", wrap(fxHoldCreature), 0),
 		makeEffectDesc("Cure:Hold", wrap(fxCureHold), 0),
+		// --- damage ---
+		makeEffectDesc("Damage", wrap(fxDamage), 0),
 		// --- save-throw modifiers (HandleBonus, ReverseToHit-negated on BG2) ---
 		makeEffectDesc("SaveVsDeathModifier", wrap(makeSaveModifier(IE.IE_SAVEVSDEATH)), UNDO),
 		makeEffectDesc("SaveVsWandsModifier", wrap(makeSaveModifier(IE.IE_SAVEVSWANDS)), UNDO),

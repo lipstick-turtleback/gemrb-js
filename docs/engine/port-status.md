@@ -27,7 +27,7 @@ Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core,
 
 Two layers coexist during the strangler-pattern port (roadmap §2):
 
-- **Faithful engine** (`@grb/engine`, the 1:1 target): **56 / 324** BG2 opcodes bound to a faithful handler (17.3%) — 56 registered EffectDesc names. This is the roadmap target layer (waves 3+).
+- **Faithful engine** (`@grb/engine`, the 1:1 target): **57 / 324** BG2 opcodes bound to a faithful handler (17.6%) — 57 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 - **Legacy behavioral sim** (`@grb/sim`, the working reference): **98 / 324** BG2 opcodes in the legacy behavioral sim (30.2%) — the working reference being replaced by @grb/engine (strangler pattern, roadmap §2).
 
 Unregistered opcodes stay queued inert in both — upstream ABORT parity (EffectQueue.cpp:1228).
@@ -72,11 +72,11 @@ these notes are the fine-grained view for the giant files).
 
 | File | LOC | Fns | Wave | Status | Progress |
 | --- | --- | --- | --- | --- | --- |
-| `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellStat |
-| `plugins/FXOpcodes/FXOpcodes.cpp` | 8,678 | 666 | 3 | partial | handler batch grown to 56 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods (HandleBonus ReverseToHit), 8 skill mods (Lore/Luck/OpenLocks/FindTrap |
+| `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmgi |
+| `plugins/FXOpcodes/FXOpcodes.cpp` | 8,678 | 666 | 3 | partial | handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protec |
 | `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
-| `core/Interface.cpp` | 4,292 | 156 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
+| `core/Interface.cpp` | 4,292 | 156 | 5 | partial |  / ReadDamageTypeTable (dmginfo) ported into GameData |
 | `core/Map.cpp` | 3,518 | 148 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373 | 0 | 3 | not-started |  |
 | `core/CharAnimations.cpp` | 3,031 | 58 | 6 | partial | stance/animation selection law (sim-side); raster is host |
@@ -92,7 +92,7 @@ these notes are the fine-grained view for the giant files).
 | `core/GameScript/Objects.cpp` | 1,389 | 147 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257 | 44 | 3 | not-started |  |
 | `core/Spellbook.cpp` | 1,157 | 57 | 1 | partial | _sim behavioral coverage only — faithful engine not started_ |
-| `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellStat |
+| `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmgi |
 | `core/GameData.cpp` | 1,115 | 51 | 1 | partial | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) |
 | `core/PathFinderScheduler.cpp` | 1,067 | 17 | 8 | not-started |  |
 | `core/PathFinder.cpp` | 1,035 | 27 | 8 | partial | _sim behavioral coverage only — faithful engine not started_ |

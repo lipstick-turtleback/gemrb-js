@@ -1850,7 +1850,7 @@
 			"tests": [
 				"packages/engine/test/gamedata.test.js"
 			],
-			"round": 320,
+			"round": 334,
 			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves)"
 		},
 		"core/GameData.h": {
@@ -2421,7 +2421,8 @@
 			"functions": 156,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "partial",
+			"notes": " | ReadDamageTypeTable (dmginfo) ported into GameData"
 		},
 		"core/Interface.h": {
 			"loc": 755,
@@ -3035,10 +3036,11 @@
 				"packages/engine/test/actor-stats.test.js",
 				"packages/engine/test/actor-pcf.test.js",
 				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/actor-damage.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 331,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellState) + portrait icons (PCStats-gated); RefreshEffects ordering/combat/class-levels pending"
+			"round": 334,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmginfo resistance law, stoneskin soak, chunky-death, HP write via SetBase→pcf_hitpoint→Die); GetDefense/PerformAttack/combat + RefreshEffects ordering + class levels pending"
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3051,10 +3053,11 @@
 				"packages/engine/test/actor-stats.test.js",
 				"packages/engine/test/actor-pcf.test.js",
 				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/actor-damage.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 331,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellState) + portrait icons (PCStats-gated); RefreshEffects ordering/combat/class-levels pending"
+			"round": 334,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmginfo resistance law, stoneskin soak, chunky-death, HP write via SetBase→pcf_hitpoint→Die); GetDefense/PerformAttack/combat + RefreshEffects ordering + class levels pending"
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
@@ -4642,12 +4645,12 @@
 			"kind": "port",
 			"wave": 3,
 			"status": "partial",
-			"notes": "handler batch grown to 56 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods (HandleBonus ReverseToHit), 8 skill mods (Lore/Luck/OpenLocks/FindTraps/PickPockets/Fatigue/Intoxication/Tracking), Alchemy, HideInShadows/DetectIllusions, Stealth, generic, Protection:Opcode, AC-vs-damage-type bits, 10 state setters/cures, Icon:Display/Disable, CurrentHPModifier, Hold family; built on NewStat/NewBase + STAT_ADD/SUB/SET + handleBonus + OpcodeRegistry",
+			"notes": "handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode, AC-vs-damage-type bits, 10 state setters/cures, Icon:Display/Disable, CurrentHPModifier, Hold family, + Damage (op 12) riding the Actor damage pipeline",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
 			"tests": [
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 333
+			"round": 334
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
 			"loc": 1262,

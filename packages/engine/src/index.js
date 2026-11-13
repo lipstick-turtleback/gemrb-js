@@ -180,6 +180,8 @@ export {
 export {
 	Actor,
 	DamageFlags,
+	DNJ,
+	DR_IMMUNE,
 	MAX_FEATV,
 	MAX_LEVEL,
 	MAX_STATS,

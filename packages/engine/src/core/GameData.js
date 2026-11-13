@@ -11,6 +11,7 @@
 // fields. The animation/sprite/factory methods are host presentation (later
 // waves); this slice is the data + rules core.
 
+import { IE } from "../includes/ie_stats.js";
 import { RCCache } from "./Cache.js";
 import { GFFlags } from "./globals.js";
 import { Table } from "./Table.js";
@@ -80,6 +81,7 @@ export class GameData {
 		this.SpellCache = new RCCache();
 		this.EffectCache = new Map();
 		this.tables = new Map();
+		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
 		this.stores = new Map();
 		this.SpecialSpells = [];
 		this.SurgeSpells = [];
@@ -214,6 +216,55 @@ export class GameData {
 		if (reputation > 19) reputation = 19;
 		else if (reputation < 0) reputation = 0;
 		return reputationMod.queryFieldSigned(reputation, column);
+	}
+
+	/**
+	 * ReadDamageTypeTable (Interface.cpp:937–955) — build the DamageInfoMap from
+	 * dmginfo.2da, keyed by the damage-bit VALUE (a multimap upstream, but the
+	 * keys are unique so a Map is equivalent). VALUE is base-16 (`strtounsigned`
+	 * with base 16, :946).
+	 *
+	 * Column 1 is a stat NAME resolved by TranslateStat (Interface.cpp:4154),
+	 * which looks it up in GemRB's generated `stats` symbol. Deviation (same one
+	 * the sim documents in dmginfo.js): that symbol is compiled from ie_stats.h
+	 * and is not shipped as a table, so we resolve against the transcribed `IE`
+	 * registry — trying the bare name the 2da writes (`RESISTACID`) and the
+	 * registry's `IE_`-prefixed key. Anything unresolved → 0, which is exactly
+	 * what TranslateStat's unknown-name path yields, and handleDamageTypeMods's
+	 * `if (!resist_stat) return 0` (Actor.cpp:7825) then skips the row. Same
+	 * outcome, and it covers the 4 shipped rows that name no stat.
+	 */
+	readDamageTypeTable() {
+		if (this.DamageInfoMap) return this.DamageInfoMap;
+		const tm = this.loadTable("dmginfo");
+		const map = new Map();
+		if (!tm) {
+			this.DamageInfoMap = map;
+			return map;
+		}
+		// TranslateStat (Interface.cpp:4154–4170): a numeric cell is the index.
+		const translateStat = (raw) => {
+			const name = String(raw).trim();
+			if (/^\d+$/.test(name)) return Number.parseInt(name, 10);
+			const upper = name.toUpperCase();
+			const v = IE[upper] ?? IE[`IE_${upper}`];
+			return typeof v === "number" ? v : 0;
+		};
+		const rows = tm.getRowCount();
+		for (let i = 0; i < rows; i++) {
+			const value = Number.parseInt(tm.queryField(i, 2), 16);
+			if (Number.isNaN(value)) continue;
+			map.set(value, {
+				strref: tm.queryFieldUnsigned(i, 0),
+				resistStat: translateStat(tm.queryField(i, 1)),
+				value,
+				iwdModType: tm.queryFieldSigned(i, 3),
+				reduction: tm.queryFieldSigned(i, 4),
+				chunking: tm.queryFieldSigned(i, 5),
+			});
+		}
+		this.DamageInfoMap = map;
+		return map;
 	}
 
 	/** GetSpecialSpell (GameData.cpp:717–748) — splspec.2da flags. */

@@ -7329,3 +7329,59 @@ thief/lore skill modifiers, all proven end-to-end.
   FX_APPLIED. **HideInShadows (275) / DetectIllusions (276)**: STAT_MOD-only +
   FX_APPLIED (no saved base variant), via a makeStatModApplied factory shared
   with the round-329 StealthModifier.
+
+## 2026-11-13 — round 334: the damage pipeline — dmginfo table, resistance law, HP application (waves 1–3)
+
+The heart of combat lands: 289 engine pins. `fx_damage` (op 12) now runs a real
+Actor through resistance → stoneskin soak → HP loss → death routing.
+
+- **ReadDamageTypeTable** ported into `GameData.readDamageTypeTable`
+  (Interface.cpp:937–955): dmginfo.2da → Map keyed by the damage-bit VALUE,
+  parsed **base 16** (`strtounsigned(..., 16)`, :946 — the sim documents this).
+  Fields kept: strref / resistStat / iwdModType / reduction / chunking.
+- **DEVIATION (documented, matching the sim's `dmginfo.js`):** `TranslateStat`
+  (Interface.cpp:4154) resolves the RESIST_STAT name against GemRB's **generated
+  `stats` symbol**, which is compiled from ie_stats.h and ships as no table. The
+  engine resolves the name against the transcribed `IE` registry instead — trying
+  the bare name the 2da writes (`RESISTACID`) and the registry's `IE_`-prefixed
+  key. Unresolved → 0, exactly what TranslateStat's unknown-name path yields, and
+  `handleDamageTypeMods`' `if (!resist_stat) return 0` (Actor.cpp:7825) then skips
+  the row. Verified against the vendored table: fire→14, cold→15, electricity→16,
+  acid→17, missile→24, slashing→21, crushing→22, piercing→23, magic→73
+  (MAGICDAMAGERESISTANCE), poison→74 — and the 4 rows whose RESIST_STAT is the
+  literal `0` (stunning/souleater/disease/chunking) correctly resolve to 0.
+- **HandleDamageTypeMods** (Actor.cpp:7815–7875) — the 2ed percentage law:
+  `resisted = damage × resistance / 100` (truncating), the **"avoid buggy data"
+  guard** zeroing a resistance whose |value| exceeds `maximum_values[resistStat]`
+  (:7858), and the `DR_IMMUNE` (=999999, Actor.h:220) sentinel when damage lands
+  at ≤ 0 — floored to 0 unless HEAL_ON_100PLUS (BG2 sets it, so a >100% resist
+  HEALS: -20 damage survives). Negative resistance = vulnerability applies too.
+  Upstream mutates `int& damage`; JS has no out-params, so the port returns
+  `{ damage, resisted }`.
+- **ModifyDamage** (Actor.cpp:7723–7812) — the soak layer ahead of resistance:
+  the **stoneskin family for physical types only**, using upstream's mask trick
+  (`DAMAGE_CRUSHING` is 0 so you can't AND-test it — instead
+  `!(damagetype & ~(PIERCING|SLASHING|MISSILE))`). IE_STONESKINS and
+  IE_STONESKINSGOLEM are separate counters, each consuming one charge per hit and
+  zeroing that hit. Guardian Mantle (PST) is gated behind `IMM_GUARDIAN`. The PST
+  spwi102 armor soak + iwd2 ironskin branches are feature-gated off on BG2 and
+  left out (noted).
+- **Damage** (Actor.cpp:4296–4581, 286 lines) — this slice covers the BG2-relevant
+  core: the IF_REALLYDIED guard, hidden (`IE_AVATARREMOVAL`) and
+  non-jumper/`DNJ_BIRD` immunity, the difficulty damage modifier (only vs EA >
+  EA_GOODCUTOFF, `CFGCache.difficultyDamageMod`, suppressed by
+  noExtraDifficultyDmg when positive), iwd2 `MC_INVULNERABLE`, the
+  resistance/soak pass, **instant chunky death for petrified/frozen** (the
+  deliberately-arbitrary 123456), the chunky-limit rule (`chunking+1` from the
+  dmginfo row, 20 for EA_PC, `canGetChunked`: summons with MINHITPOINTS /
+  IE_DISABLECHUNKING / PST never burst), and the HP write.
+- **HP write is a single `SetBase(IE_HITPOINTS, GetBase - damage)`** (:4517) —
+  SetBase re-runs SetStat with the PCF bit when initialized, so **pcf_hitpoint
+  (round 328) does the min/max clamp and the `hp <= 0 → Die` routing**. Faithful
+  detail pinned: `ClampStat` (Actor.cpp:1504) refuses to clamp negatives
+  (`(signed)Value > 0` guard), so with MINHITPOINTS=0 a killing blow leaves the
+  HP **negative** — the zeroing belongs to the full `Die`, a later slice. Not yet
+  modeled (each feature-gated off on BG2 or host/presentation law): PST crits,
+  Tortoise Shell, cleave, the drain/cap-to-source bits, the stunning
+  "sleep-instead-of-die" path (needs ApplyEffectCopy), combat feedback strings,
+  reputation + autopause side effects.

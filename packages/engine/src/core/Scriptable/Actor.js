@@ -9,6 +9,7 @@
 // combat, and the rest of Actor land in subsequent slices; PCFs are registered
 // via registerPCF (the PCF slice wires the 51 named functions).
 
+import { DAMAGE } from "../../includes/damages.js";
 import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
 import { GFFlags } from "../globals.js";
@@ -60,6 +61,18 @@ export const SAVING_THROWS = [
 	IE.IE_SAVEVSWANDS,
 	IE.IE_SAVEVSPOLY,
 ];
+
+/** DR_IMMUNE (Actor.h:220) — the "fully immune" sentinel returned by the
+ * damage-type modifier pass so callers skip feedback / handle it specially. */
+export const DR_IMMUNE = 999999;
+
+/** DNJ_* (Actor.h:75–78) — IE_DONOTJUMP bits; DNJ_BIRD marks non-jumpers. */
+export const DNJ = Object.freeze({
+	FIT: 1,
+	UNHINDERED: 2,
+	JUMP: 4,
+	BIRD: 1 | 2,
+});
 
 /** maximum_values clamp table (Actor.cpp:1504–1521) — 0 means no clamp. */
 export const MAXIMUM_VALUES = [
@@ -147,6 +160,9 @@ export class Actor extends Movable {
 		this.InParty = false;
 		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: 0 };
+		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
+		// (chunky-death / animation selection reads it).
+		this.lastDamageType = 0;
 		// the actor's own effect queue (EffectQueue slice wires the real type)
 		this.fxqueue = services.fxqueue ?? null;
 		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
@@ -414,6 +430,29 @@ export class Actor extends Movable {
 		}
 	}
 
+	/**
+	 * Actor-level service defaults on top of Scriptable's — the damage pipeline
+	 * (HandleDamageTypeMods / ModifyDamage / Damage) reads these. `damageInfo()`
+	 * returns GameData's DamageInfoMap (Interface.cpp:937); `third`/`pstflags`/
+	 * `iwd2fx` mirror the Globals latches; the difficulty-mod trio is the
+	 * CFGCache/game state the upstream Damage consults.
+	 */
+	svc() {
+		return {
+			...super.svc(),
+			third: false,
+			iwd2fx: false,
+			pstflags: false,
+			damageInfo: () => null, // Map<damageBits, DamageInfoStruct>
+			resolveEffect: () => -1,
+			difficultyDamageMod: 0, // CFGCache.difficultyDamageMod
+			noExtraDifficultyDmg: false, // CFGCache.noExtraDifficultyDmg
+			damageModActor: () => null, // core->GetGame()->GetActorByGlobalID(damageMod)
+			IMM_GUARDIAN: 0, // IMM_GUARDIAN (EffectQueue.h) — PST only
+			...this.services,
+		};
+	}
+
 	/** GetMageLevel — class-level accessor (full class system is a later slice). */
 	getMageLevel() {
 		return this.services.getMageLevel ? this.services.getMageLevel(this) : 0;
@@ -557,6 +596,204 @@ export class Actor extends Movable {
 				if (f) f(this, previous[i], this.Modified[i]);
 			}
 		}
+	}
+
+	/**
+	 * HandleDamageTypeMods (Actor.cpp:7815–7875) — the damage-resistance law:
+	 * look up the dmginfo row for the type, apply its resist_stat percentage,
+	 * and flag full immunity. Returns the resisted amount (or DR_IMMUNE).
+	 *
+	 * 2ed (BG2) path: `resisted = damage × resistance / 100` (C++ int division
+	 * toward zero), with the upstream "avoid buggy data" guard zeroing a
+	 * resistance that exceeds maximum_values[resist_stat]. The iwd2 (third) flat
+	 * resistance + damage-reduction branch and the SPECIFIC_DMG_BONUS attacker
+	 * bonus are feature-gated off on BG2.
+	 *
+	 * Upstream mutates `damage` in place (`int& damage`) and returns the resisted
+	 * amount; JS has no out-params, so this returns { damage, resisted }.
+	 */
+	handleDamageTypeMods(dmgType, attacker, damageIn, weaponEnchantment = 0) {
+		const s = this.svc();
+		let damage = damageIn; // upstream mutates int& damage in place
+		const info = s.damageInfo?.()?.get(dmgType);
+		if (!info) {
+			// upstream: Log(ERROR, "Unhandled damagetype")
+			return { damage, resisted: 0 };
+		}
+		if (!info.resistStat) return { damage, resisted: 0 };
+
+		let resisted = 0;
+		// attacker damage bonus vs this type (SPECIFIC_DMG_BONUS — iwd)
+		if (s.hasFeature?.(GFFlags.SPECIFIC_DMG_BONUS) && attacker?.fxqueue) {
+			const bonusRef = s.resolveEffect?.({ name: "DamageBonusModifier", opcode: -1 });
+			const bonus = bonusRef >= 0 ? attacker.fxqueue.bonusForParam2(bonusRef, info.iwdModType) : 0;
+			if (bonus) resisted -= Math.trunc((damage * bonus) / 100);
+		}
+
+		let resistance = this.getSafeStat(info.resistStat);
+		if (s.third) {
+			// 3ed flat resistance / damage reduction (later slice)
+			if (attacker && info.reduction) {
+				resisted += this.getDamageReduction?.(info.resistStat, weaponEnchantment) ?? 0;
+			} else {
+				resisted += resistance;
+			}
+		} else {
+			// avoid buggy data (Actor.cpp:7858–7861)
+			const max = MAXIMUM_VALUES[info.resistStat] ?? 0;
+			if (Math.abs(resistance) > max) resistance = 0;
+			resisted += Math.trunc((damage * resistance) / 100);
+		}
+		damage -= resisted;
+
+		// PST / BG1 may heal on negative damage; BG2 has no HEAL_ON_100PLUS
+		// behaviour change here beyond the flag below
+		if (damage <= 0) {
+			resisted = DR_IMMUNE;
+			if (!s.hasFeature?.(GFFlags.HEAL_ON_100PLUS)) damage = 0;
+		}
+		return { damage, resisted };
+	}
+
+	/**
+	 * CanGetChunked (Actor.cpp:4282–4290) — chunky-death eligibility.
+	 * A nonzero MINHITPOINTS (a summon / familiar) never chunks, nor does a
+	 * chunking-disabled actor, nor PST (no animations).
+	 */
+	canGetChunked() {
+		const s = this.svc();
+		if (this.getStat(IE.IE_MINHITPOINTS)) return false;
+		if (this.getStat(IE.IE_DISABLECHUNKING)) return false;
+		if (s.hasFeature?.(GFFlags.PST_STATE_FLAGS)) return false;
+		return true;
+	}
+
+	/**
+	 * ModifyDamage (Actor.cpp:7723–7812) — the pre-resistance damage soak layer.
+	 * Guardian Mantle (PST), the stoneskin family (physical damage types only),
+	 * then HandleDamageTypeMods. Returns the resisted amount.
+	 *
+	 * Scope note: the PST spwi102 armor soak and the iwd2 ironskin branch are
+	 * feature-gated off on BG2 and not modeled yet; the stoneskin counters are.
+	 */
+	modifyDamage(hitter, damageIn, damagetype) {
+		const s = this.svc();
+		let damage = damageIn; // upstream mutates int& damage in place
+		let resisted = 0;
+		const attacker = hitter?.isActor?.() ? hitter : null;
+
+		// guardian mantle for PST (IE_IMMUNITY bit): a failed attacker save zeroes it
+		if (attacker && this.getStat(IE.IE_IMMUNITY) & (s.IMM_GUARDIAN ?? 0)) {
+			if (!attacker.getSavingThrow(0, -4)) {
+				return { damage: 0, resisted: 0 };
+			}
+		}
+
+		const weaponEnchantment = attacker?.weaponInfo?.[attacker.usedLeftHand ?? 0]?.enchantment ?? 0;
+
+		// only check stone skins if damage type is physical; DAMAGE_CRUSHING is 0
+		// so we can't AND with it — instead mask OFF the physical types
+		let stoneskinTypes = DAMAGE.DAMAGE_PIERCING | DAMAGE.DAMAGE_SLASHING | DAMAGE.DAMAGE_MISSILE;
+		if (s.third) stoneskinTypes |= DAMAGE.DAMAGE_PIERCINGMISSILE | DAMAGE.DAMAGE_CRUSHINGMISSILE;
+		if (!(damagetype & ~stoneskinTypes)) {
+			let stoneskins = this.Modified[IE.IE_STONESKINS];
+			if (stoneskins) {
+				this.Modified[IE.IE_STONESKINS] = stoneskins - 1;
+				return { damage: 0, resisted: 0 };
+			}
+			stoneskins = this.getSafeStat(IE.IE_STONESKINSGOLEM);
+			if (stoneskins) {
+				this.Modified[IE.IE_STONESKINSGOLEM] = stoneskins - 1;
+				return { damage: 0, resisted: 0 };
+			}
+		}
+
+		// HandleDamageTypeMods reduces `damage` in place upstream and returns the
+		// resisted amount into ModifyDamage's out-param
+		if (damage > 0) {
+			const out = this.handleDamageTypeMods(damagetype, attacker, damage, weaponEnchantment);
+			damage = out.damage;
+			resisted = out.resisted;
+		}
+		return { damage, resisted };
+	}
+
+	/**
+	 * Damage (Actor.cpp:4296–4581) — the damage entry point. This slice covers
+	 * the BG2-relevant core: the already-dead / untargetable guards, the
+	 * difficulty damage modifier, the stoneskin/resistance pass, instant chunky
+	 * death for frozen/petrified actors, the chunky-death threshold flag, and the
+	 * HP reduction (which rides pcf_hitpoint → Die).
+	 *
+	 * Not yet modeled (feature-gated off or host/presentation law): the PST
+	 * crits / specialFlags, Tortoise Shell, cleave, drain/cap-to-source bits,
+	 * the stunning "sleep instead of die" path (needs ApplyEffectCopy), combat
+	 * feedback strings, and reputation/autopause side effects.
+	 */
+	damage(
+		dmgIn,
+		damagetype,
+		hitter,
+		_modType = 0,
+		criticalIn = 0,
+		_saveflags = 0,
+		specialFlagsIn = 0,
+	) {
+		const s = this.svc();
+		let dmg = dmgIn;
+		let _critical = criticalIn;
+		let _specialFlags = specialFlagsIn;
+		// won't get any more hurt
+		if (this.InternalFlags & IF.REALLYDIED) return 0;
+		// hidden creatures + non-jumpers (seagulls) are immune
+		if (this.Modified[IE.IE_AVATARREMOVAL] || this.Modified[IE.IE_DONOTJUMP] === DNJ.BIRD) return 0;
+
+		// only pst has special crits; specialFlags needs EE effects
+		if (!s.pstflags) _critical = 0;
+		if (!s.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) _specialFlags = 0;
+
+		// difficulty damage modifier vs non-good targets
+		if (s.damageModActor?.() && this.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF) {
+			const adjustmentPercent = s.difficultyDamageMod ?? 0;
+			if (!s.noExtraDifficultyDmg || adjustmentPercent < 0) {
+				dmg += Math.trunc((dmg * adjustmentPercent) / 100);
+			}
+		}
+
+		// iwd2: an invulnerable target takes nothing
+		if (s.third && this.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) return 0;
+
+		this.lastDamageType = damagetype;
+		const res = this.modifyDamage(hitter, dmg, damagetype);
+		let damage = res.damage;
+		const _resisted = res.resisted;
+
+		if (damage > 0) {
+			// instant chunky death if petrified or frozen
+			let allowChunking = this.canGetChunked();
+			if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_FROZEN | IE.STATE_PETRIFIED) && allowChunking) {
+				damage = 123456; // arbitrarily high; won't be displayed
+				this.lastDamageType |= DAMAGE.DAMAGE_CHUNKING;
+			}
+			// chunky death below -19 hp (PC) or a type-dependent threshold
+			let chunkyLimit = 1;
+			const info = s.damageInfo?.()?.get(damagetype);
+			if (info) chunkyLimit = info.chunking + 1;
+			if (chunkyLimit === 1) allowChunking = false;
+			chunkyLimit = this.BaseStats[IE.IE_EA] === IE.EA_PC ? 20 : chunkyLimit;
+			if (damage >>> 0 >= this.Modified[IE.IE_HITPOINTS] + chunkyLimit && allowChunking) {
+				this.lastDamageType |= DAMAGE.DAMAGE_CHUNKING;
+			}
+		}
+
+		// the HP write (Actor.cpp:4517) — a single SetBase; SetBase re-runs
+		// SetStat with the PCF bit when initialized, so pcf_hitpoint (r328) does
+		// the clamp and the death routing. Negative damage heals through the
+		// same line (the drain/cap branches that produce it are not ported).
+		if (damage !== 0) {
+			this.setBase(IE.IE_HITPOINTS, this.getBase(IE.IE_HITPOINTS) - damage);
+		}
+		return damage;
 	}
 
 	/** SetBaseHP (Actor.cpp:1140–1143). */
