@@ -826,3 +826,35 @@ GetDefense round (round 56):
 24. The backstab gate reads `getStat(56) >>> 0` — GemRB's unsigned `ieDword`
     compare (`Actor.cpp:7290`); JS stats are `>>> 0`-wrapped already, so a
     seeded −2 (4294967294) passes `> 1` exactly like upstream.
+
+## RefreshEffects tail limbs (dug round 286 — unported, ready to port)
+
+`Actor::RefreshEffects` (Actor.cpp:2740–2888) runs after the stat recompute. Two
+tail limbs remain unported (the haste APR block is already ported, combat.js):
+
+### checkHP delayed-HP hack (Actor.cpp:2822–2836)
+
+After a max-HP modification, the current HP is re-asserted to the base HP on the
+NEXT tick (the PCF fires one tick late):
+
+- `pcf_maxhitpoint` (:1177–1183): on a max-HP change, if `!Timers.checkHP` set
+  `checkHP = 1`, `checkHPTime = GameTime`.
+- RefreshEffects tail: `if (first && checkHP == 2) checkHPTime = GameTime;`
+  `else if (checkHP && checkHPTime != GameTime) { checkHP = 0; newHP =
+  BaseStats[IE_HITPOINTS]; if (RealTime < 1000) newHP += Timers.lastConBonus;
+  if (!(BaseStats[IE_STATE_ID] & STATE_DEAD)) pcf_hitpoint(this, 0, newHP); }`.
+- Dependencies: the PCF dispatch for IE_MAXHITPOINTS / IE_HITPOINTS
+  (`pcf_maxhitpoint` / `pcf_hitpoint`, the PCF table :1527+), `Timers.checkHP` /
+  `checkHPTime` / `lastConBonus`, `RealTime`. The sim exposes PCF as an optional
+  hook (stat-mods §Stat storage) but does not wire these side effects.
+
+### Sanctuary overlay re-assert (Actor.cpp:2869–2870)
+
+`if (Modified[IE_SANCTUARY] != BaseStats[IE_SANCTUARY]) pcf_sanctuary(this,
+BaseStats[IE_SANCTUARY], Modified[IE_SANCTUARY]);` — `pcf_sanctuary` (:1367–1382)
+walks the changed overlay bits (`newValue ^ oldValue`) and calls `handle_overlay`
+(set) / `RemoveVVCells` (clear) per overlay (overlay.2da, OV_SANCTUARY etc.). This
+is **presentation** (the VVC overlay cells): the sim models the IE_SANCTUARY stat
+(op 153 fxSanctuary already ports the stat); the overlay re-assert belongs to the
+host view layer (a sanctuary-change seam), not the sim model. The same pattern
+covers pcf_shieldglobe (:1385) / pcf_minorglobe (:1397).
