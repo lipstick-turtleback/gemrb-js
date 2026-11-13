@@ -10,84 +10,93 @@ the only place progress is reported; other docs link here instead of duplicating
 
 ## Completeness
 
-| Measure | Value |
-| --- | --- |
-| Oracle source files (core + plugins + includes, .cpp/.h) | 492 |
-| Oracle lines of code | 192,072 |
-| Must-port files (kind port + parser) | 321 (131,014 LOC) |
-| Faithful counterparts done (ported + verified) | 122 files · 23,936 LOC · **18.3%** |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 81,160 LOC · 61.9% |
-| Not started | 152 files · 25,918 LOC |
-| Host seams (GUI/Video/Audio boundaries) | 77 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger |
+| Measure                                                       | Value                                                 |
+| ------------------------------------------------------------- | ----------------------------------------------------- |
+| Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
+| Oracle lines of code                                          | 192,072                                               |
+| Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 122 files · 23,936 LOC · **18.3%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 81,160 LOC · 61.9%                         |
+| Not started                                                   | 152 files · 25,918 LOC                                |
+| Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
 Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core, no structural 1:1 counterpart) → `ported` (faithful counterpart) → `verified` (+ unit tests pinning the law).
 
 ### Effect-queue opcode census (live)
 
-**98 / 324** BG2 opcodes registered in the sim handler table (30.2%). Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).
+Two layers coexist during the strangler-pattern port (roadmap §2):
+
+- **Faithful engine** (`@grb/engine`, the 1:1 target): **40 / 324** BG2 opcodes bound to a faithful handler (12.3%) — 40 registered EffectDesc names. This is the roadmap target layer (waves 3+).
+- **Legacy behavioral sim** (`@grb/sim`, the working reference): **98 / 324** BG2 opcodes in the legacy behavioral sim (30.2%) — the working reference being replaced by @grb/engine (strangler pattern, roadmap §2).
+
+Unregistered opcodes stay queued inert in both — upstream ABORT parity (EffectQueue.cpp:1228).
 
 ## Waves (default queue; rounds may pull files forward when a behavior demands it)
 
-| Wave | Scope | Files | LOC | Done | Partial | Not started | Seam/replaced | LOC done |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Foundations (streams, RNG, geometry, utils) | 72 | 22,335 | 35 | 0 | 0 | 37 | 21.2% |
-| 1 | Data & formats (items, spells, stores, timers, importers) | 112 | 29,936 | 81 | 8 | 16 | 7 | 60.8% |
-| 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,159 | 2 | 13 | 9 | 0 | 0.9% |
-| 3 | Effects (EffectQueue + all opcode plugins) | 3 | 13,308 | 0 | 1 | 2 | 0 | 0.0% |
-| 4 | GameScript (actions, triggers, objects, matching) | 13 | 22,822 | 0 | 9 | 4 | 0 | 0.0% |
-| 5 | Orchestration (Game, Map, Interface, world map) | 9 | 13,913 | 1 | 7 | 1 | 0 | 4.1% |
-| 6 | Projectiles & animation law | 36 | 12,011 | 0 | 4 | 32 | 0 | 0.0% |
-| 7 | Host seams (GUI/Video/Audio boundaries, input) | 124 | 29,435 | 0 | 1 | 1 | 122 | 0.0% |
-| 8 | Campaign, variants & leftovers | 99 | 29,153 | 3 | 4 | 87 | 5 | 0.9% |
+| Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
+| ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
+| 0    | Foundations (streams, RNG, geometry, utils)               | 72    | 22,335 | 35   | 0       | 0           | 37            | 21.2%    |
+| 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 8       | 16          | 7             | 60.8%    |
+| 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 2    | 13      | 9           | 0             | 0.9%     |
+| 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
+| 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 0    | 9       | 4           | 0             | 0.0%     |
+| 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 1    | 7       | 1           | 0             | 4.1%     |
+| 6    | Projectiles & animation law                               | 36    | 12,011 | 0    | 4       | 32          | 0             | 0.0%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
+| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 3    | 4       | 87          | 5             | 0.9%     |
 
 ## Pending work queue (prioritized)
 
 The canonical "what is left" list. Detail/analysis lives in the linked docs;
 status changes happen here (port-manifest.json → pending).
 
-| Priority | Item | Detail | Source |
-| --- | --- | --- | --- |
-| P1 | **Wild surge case 3 recursive reroll** | HandleHardcodedSurge case 3 (recursive reroll) unported; cases 0/1/2/4/5/6/7/8/+ landed r277/r304. (Scriptable.cpp:1573+) | gameplay-gap-review.md P0 |
-| P1 | **Full spellbook slot model (book type/level/slots)** | Copy-based memorization stands in for SlotCount/SlotCountWithBonus; prerequisite for AddBonusSpells application (Spellbook.cpp:660-688; WIS table lookup landed r297). (Spellbook.cpp:660) | gameplay-gap-review.md P2 |
-| P2 | **Detect-illusion resolution (skill vs illusion level)** | Modal layer + thieving skill bonuses landed r279-294; the resolution roll remains. (Actor.cpp (TryToHide/ModalStates)) | gameplay-gap-review.md P2 |
-| P2 | **Authored encounter-area loading (retail data)** | Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path. | gameplay-gap-review.md P2 |
-| P2 | **Rest-interrupt CRE load from rest header** | CheckRestInterruptsAndPassTime landed r286 with a synthetic spawn seam; load the authored CRE. (Map.cpp:2943) | gameplay-gap-review.md P2 |
-| P2 | **CanFree AF_CHASE + cutscene limbs; StateOverride morale/charm gates** | CanFree core landed r270; StateOverrideTime HELPLESS override landed r264, Actor.cpp:840/4004 gates unported. (Actor.cpp:840; Actor.cpp:4004) | gameplay-gap-review.md P2 |
-| P3 | **Hibernate partition (perf-only deviation)** | Sim runs every actor every tick; upstream schedules off-screen every 3 ticks, skips Ignore priority. Behavior-equal on demo. (Map.cpp SetPriority/GenerateQueues) | gameplay-gap-review.md P2 |
-| P3 | **VVC rotated/sequenced/area overlays** | One-shot unrotated/blended subset renders; full ScriptedAnimation port is wave 6. | gameplay-gap-review.md P1 |
-| P3 | **Remaining preservation parsers** | TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio). | format-coverage.md gaps |
-| P3 | **Re-pin e2e after core parity** | Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in. | AGENTS.md rule 8 |
+| Priority | Item                                                                    | Detail                                                                                                                                                                                     | Source                    |
+| -------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| P1       | **Wild surge case 3 recursive reroll**                                  | HandleHardcodedSurge case 3 (recursive reroll) unported; cases 0/1/2/4/5/6/7/8/+ landed r277/r304. (Scriptable.cpp:1573+)                                                                  | gameplay-gap-review.md P0 |
+| P1       | **Full spellbook slot model (book type/level/slots)**                   | Copy-based memorization stands in for SlotCount/SlotCountWithBonus; prerequisite for AddBonusSpells application (Spellbook.cpp:660-688; WIS table lookup landed r297). (Spellbook.cpp:660) | gameplay-gap-review.md P2 |
+| P2       | **Detect-illusion resolution (skill vs illusion level)**                | Modal layer + thieving skill bonuses landed r279-294; the resolution roll remains. (Actor.cpp (TryToHide/ModalStates))                                                                     | gameplay-gap-review.md P2 |
+| P2       | **Authored encounter-area loading (retail data)**                       | Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.                                                                                        | gameplay-gap-review.md P2 |
+| P2       | **Rest-interrupt CRE load from rest header**                            | CheckRestInterruptsAndPassTime landed r286 with a synthetic spawn seam; load the authored CRE. (Map.cpp:2943)                                                                              | gameplay-gap-review.md P2 |
+| P2       | **CanFree AF_CHASE + cutscene limbs; StateOverride morale/charm gates** | CanFree core landed r270; StateOverrideTime HELPLESS override landed r264, Actor.cpp:840/4004 gates unported. (Actor.cpp:840; Actor.cpp:4004)                                              | gameplay-gap-review.md P2 |
+| P3       | **Hibernate partition (perf-only deviation)**                           | Sim runs every actor every tick; upstream schedules off-screen every 3 ticks, skips Ignore priority. Behavior-equal on demo. (Map.cpp SetPriority/GenerateQueues)                          | gameplay-gap-review.md P2 |
+| P3       | **VVC rotated/sequenced/area overlays**                                 | One-shot unrotated/blended subset renders; full ScriptedAnimation port is wave 6.                                                                                                          | gameplay-gap-review.md P1 |
+| P3       | **Remaining preservation parsers**                                      | TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).                                                                                                                   | format-coverage.md gaps   |
+| P3       | **Re-pin e2e after core parity**                                        | Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.                                                                       | AGENTS.md rule 8          |
 
 ## Biggest remaining files (LOC-ordered work queue)
 
-| File | LOC | Fns | Wave | Status |
-| --- | --- | --- | --- | --- |
-| `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial |
-| `plugins/FXOpcodes/FXOpcodes.cpp` | 8,678 | 666 | 3 | partial |
-| `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial |
-| `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial |
-| `core/Interface.cpp` | 4,292 | 156 | 5 | partial |
-| `core/Map.cpp` | 3,518 | 148 | 5 | partial |
-| `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373 | 0 | 3 | not-started |
-| `core/CharAnimations.cpp` | 3,031 | 58 | 6 | partial |
-| `core/GUI/GameControl.cpp` | 2,931 | 89 | 7 | partial |
-| `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial |
-| `core/Game.cpp` | 2,622 | 101 | 5 | partial |
-| `core/EffectQueue.cpp` | 2,521 | 85 | 1 | partial |
-| `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial |
-| `core/Projectile.cpp` | 2,258 | 67 | 6 | partial |
-| `core/Inventory.cpp` | 2,237 | 91 | 1 | partial |
-| `core/Scriptable/Scriptable.cpp` | 1,688 | 64 | 2 | partial |
-| `core/GameScript/GameScript.h` | 1,457 | 0 | 4 | partial |
-| `core/GameScript/Objects.cpp` | 1,389 | 147 | 4 | partial |
-| `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257 | 44 | 3 | not-started |
-| `core/Spellbook.cpp` | 1,157 | 57 | 1 | partial |
-| `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial |
-| `core/GameData.cpp` | 1,115 | 51 | 1 | partial |
-| `core/PathFinderScheduler.cpp` | 1,067 | 17 | 8 | not-started |
-| `core/PathFinder.cpp` | 1,035 | 27 | 8 | partial |
-| `core/Scriptable/Movable.cpp` | 994 | 28 | 2 | partial |
+`partial` files carry a progress note — the slice that has landed so far
+(the file-level % above only moves when a whole file flips to verified, so
+these notes are the fine-grained view for the giant files).
+
+| File                                | LOC    | Fns | Wave | Status      | Progress                                                                                                                                                         |
+| ----------------------------------- | ------ | --- | ---- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/Scriptable/Actor.cpp`         | 11,905 | 295 | 2    | partial     | stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellStat |
+| `plugins/FXOpcodes/FXOpcodes.cpp`   | 8,678  | 666 | 3    | partial     | handler batch grown to 40 of ~376: 6 main-ability modifiers, 13 resistances, generic, Protection:Opcode, StealthModifier, AC-vs-damage-type bits, 10 state sette |
+| `core/GameScript/Actions.cpp`       | 7,955  | 515 | 4    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/GameScript/Triggers.cpp`      | 4,908  | 378 | 4    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Interface.cpp`                | 4,292  | 156 | 5    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Map.cpp`                      | 3,518  | 148 | 5    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373  | 0   | 3    | not-started |                                                                                                                                                                  |
+| `core/CharAnimations.cpp`           | 3,031  | 58  | 6    | partial     | stance/animation selection law (sim-side); raster is host                                                                                                        |
+| `core/GUI/GameControl.cpp`          | 2,931  | 89  | 7    | partial     | interaction/cursor/default-action law is behavior — port; window chrome stays DOM                                                                                |
+| `core/GameScript/GSUtils.cpp`       | 2,726  | 0   | 4    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Game.cpp`                     | 2,622  | 101 | 5    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/EffectQueue.cpp`              | 2,521  | 85  | 1    | partial     | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |
+| `core/GameScript/GameScript.cpp`    | 2,405  | 15  | 4    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Projectile.cpp`               | 2,258  | 67  | 6    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Inventory.cpp`                | 2,237  | 91  | 1    | partial     | core storage slice done: slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, equipped-slot arithmetic |
+| `core/Scriptable/Scriptable.cpp`    | 1,688  | 64  | 2    | partial     | base state slice done: vocabularies (SCR/IF/TRAP/TRIGGER/CT/XP), TriggerEntry/StoredObjects, construction/globalID, accessors/flags/triggers/timers/action-queue |
+| `core/GameScript/GameScript.h`      | 1,457  | 0   | 4    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/GameScript/Objects.cpp`       | 1,389  | 147 | 4    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257  | 44  | 3    | not-started |                                                                                                                                                                  |
+| `core/Spellbook.cpp`                | 1,157  | 57  | 1    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Scriptable/Actor.h`           | 1,116  | 0   | 2    | partial     | stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellStat |
+| `core/GameData.cpp`                 | 1,115  | 51  | 1    | partial     | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves)                                        |
+| `core/PathFinderScheduler.cpp`      | 1,067  | 17  | 8    | not-started |                                                                                                                                                                  |
+| `core/PathFinder.cpp`               | 1,035  | 27  | 8    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Scriptable/Movable.cpp`       | 994    | 28  | 2    | partial     | movement state machine slice: MovementState, stance/orientation/ClearPath/Stop/Backoff/GetMostLikelyPosition; pathfinding behavioral methods pending (DoStep/Wal |
 
 ## Curated behavioral ledger (entries)
 
@@ -95,12 +104,12 @@ status changes happen here (port-manifest.json → pending).
 
 ## Where everything lives
 
-| Question | Answer |
-| --- | --- |
-| What is done / what is left? | **this page** (generated from port-manifest.json) |
-| How do we get to 100%? | [full-port-roadmap.md](./full-port-roadmap.md) |
-| Why was X ported this way? | [decisions.md](./decisions.md) (append-only history) |
+| Question                         | Answer                                               |
+| -------------------------------- | ---------------------------------------------------- |
+| What is done / what is left?     | **this page** (generated from port-manifest.json)    |
+| How do we get to 100%?           | [full-port-roadmap.md](./full-port-roadmap.md)       |
+| Why was X ported this way?       | [decisions.md](./decisions.md) (append-only history) |
 | What is the law for subsystem X? | [specs/](./specs/) (behavior specs with GemRB cites) |
-| How does the audit work? | [parity-recheck-plan.md](./parity-recheck-plan.md) |
-| Player-facing rules & coverage? | [mechanics/index.md](./mechanics/index.md) |
-| Format parser details? | [format-coverage.md](./format-coverage.md) |
+| How does the audit work?         | [parity-recheck-plan.md](./parity-recheck-plan.md)   |
+| Player-facing rules & coverage?  | [mechanics/index.md](./mechanics/index.md)           |
+| Format parser details?           | [format-coverage.md](./format-coverage.md)           |

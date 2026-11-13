@@ -7278,3 +7278,28 @@ whole IDS-targeted effect family (hold/charm/sleep/kill).
   removes State:Hold + State:HoldNoIcon + the Icon:Display(HELD). Registration
   names match bg2 effects.ids exactly (State:HoldNoIcon, not HoldCreatureNoIcon —
   caught against the .ids).
+
+## 2026-11-13 — round 332 (cont.): coverage stats — the opcode census now reports BOTH layers
+
+Owner prompt: "what about update coverage stats in docs?" Audit found the
+generated report's opcode census was stale-by-omission: it counted only the
+legacy `@grb/sim` handler table (98/324), hiding the faithful `@grb/engine`
+FXOpcodes port that rounds 329–332 built (40/324). Since the port now has two
+coexisting effect implementations (strangler pattern), one number was misleading.
+
+- **port-status.mjs census split into two layers**: the faithful engine count
+  (buildFxOpcodes() bound against the real bg2 effects.ids → opcodes resolved to
+  a handler) and the legacy sim count, each labeled with its role. The engine
+  number is the roadmap target; the sim number is the reference being replaced.
+- **Partial-file progress notes surfaced**: the ledger's file-level % only moves
+  when a whole file flips to `verified`, so the giant partials (Actor.cpp 11.9k,
+  FXOpcodes.cpp 8.7k, EffectQueue.cpp 2.5k) showed no incremental progress. The
+  "Biggest remaining files" table now renders each partial file's `notes` (the
+  landed slice); partials with no engine work yet read "sim behavioral coverage
+  only — faithful engine not started" so `partial` is unambiguous.
+- **Other coverage docs verified NOT stale**: format-coverage.md tracks the core
+  parsers (the engine reuses them — unchanged); mechanics/coverage.md is the
+  player-facing gap view (describes the sim, still accurate); README's "~100
+  opcodes" defers to port-status for the live count. No edits needed there.
+- Regenerate with `npm run port:report`; port-status.md stays the single source
+  of truth (AGENTS rule 7).

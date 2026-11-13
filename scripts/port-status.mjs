@@ -85,26 +85,53 @@ const remaining = Object.entries(files)
 	.sort((a, b) => b[1].loc - a[1].loc);
 
 // ---------------------------------------------------------------------------
-// Live opcode census (sim handler table vs the BG2 effects.ids table)
+// Live opcode census — TWO layers:
+//   1. @grb/engine: the faithful 1:1 FXOpcodes port (the roadmap target). Counted
+//      by binding buildFxOpcodes() against the real bg2 effects.ids and tallying
+//      how many of the 324 opcodes resolve to a handler.
+//   2. @grb/sim: the legacy behavioral sim (the working reference being replaced).
 // ---------------------------------------------------------------------------
 
-let opcodeLine = "opcode census unavailable (sim import failed)";
+// Parse bg2 effects.ids → { opcode: name } + the total count.
+function loadEffectsIds() {
+	const idsPath = join(ROOT, "_blobs_/gemrb-master/gemrb/unhardcoded/bg2/effects.ids");
+	if (!existsSync(idsPath)) return null;
+	const map = new Map();
+	for (const line of readFileSync(idsPath, "utf8").split("\n")) {
+		const m = line.match(/^0x([0-9a-f]+)\s+(\S+)/i);
+		if (m) map.set(Number.parseInt(m[1], 16), m[2]);
+	}
+	return map;
+}
+
+const idsMap = loadEffectsIds();
+const idsTotal = idsMap ? idsMap.size : null;
+
+let engineLine = "engine opcode census unavailable";
+try {
+	const { OpcodeRegistry, buildFxOpcodes } = await import("@grb/engine");
+	const reg = new OpcodeRegistry();
+	reg.registerOpcodes(buildFxOpcodes());
+	if (idsMap) reg.init(idsMap);
+	const bound = reg.opcodes.filter(Boolean).length;
+	const descs = buildFxOpcodes().length;
+	engineLine = idsTotal
+		? `**${bound} / ${idsTotal}** BG2 opcodes bound to a faithful handler (${pct(bound, idsTotal)}%) — ${descs} registered EffectDesc names. This is the roadmap target layer (waves 3+).`
+		: `**${descs}** faithful EffectDesc handlers registered (oracle effects.ids absent — cannot bind opcodes).`;
+} catch (e) {
+	engineLine = `engine opcode census unavailable: ${e.message}`;
+}
+
+let simLine = "sim opcode census unavailable";
 try {
 	const { ensureFxqueue, Scriptable } = await import("@grb/sim");
 	const handlers = ensureFxqueue(new Scriptable({ scriptName: "STATUS" })).handlers;
 	const registered = Object.keys(handlers).length;
-	const idsPath = join(ROOT, "_blobs_/gemrb-master/gemrb/unhardcoded/bg2/effects.ids");
-	let total = null;
-	if (existsSync(idsPath)) {
-		total = readFileSync(idsPath, "utf8")
-			.split("\n")
-			.filter((l) => /^0x[0-9a-f]+\s/i.test(l)).length;
-	}
-	opcodeLine = total
-		? `**${registered} / ${total}** BG2 opcodes registered in the sim handler table (${pct(registered, total)}%). Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).`
-		: `**${registered}** opcodes registered in the sim handler table (oracle effects.ids not present for the denominator).`;
+	simLine = idsTotal
+		? `**${registered} / ${idsTotal}** BG2 opcodes in the legacy behavioral sim (${pct(registered, idsTotal)}%) — the working reference being replaced by @grb/engine (strangler pattern, roadmap §2).`
+		: `**${registered}** opcodes in the legacy behavioral sim.`;
 } catch (e) {
-	opcodeLine = `opcode census unavailable: ${e.message}`;
+	simLine = `sim opcode census unavailable: ${e.message}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +203,14 @@ L.push(
 L.push(``);
 L.push(`### Effect-queue opcode census (live)`);
 L.push(``);
-L.push(opcodeLine);
+L.push(`Two layers coexist during the strangler-pattern port (roadmap §2):`);
+L.push(``);
+L.push(`- **Faithful engine** (\`@grb/engine\`, the 1:1 target): ${engineLine}`);
+L.push(`- **Legacy behavioral sim** (\`@grb/sim\`, the working reference): ${simLine}`);
+L.push(``);
+L.push(
+	`Unregistered opcodes stay queued inert in both — upstream ABORT parity (EffectQueue.cpp:1228).`,
+);
 L.push(``);
 L.push(`## Waves (default queue; rounds may pull files forward when a behavior demands it)`);
 L.push(``);
@@ -204,11 +238,18 @@ for (const p of pending) {
 L.push(``);
 L.push(`## Biggest remaining files (LOC-ordered work queue)`);
 L.push(``);
-L.push(`| File | LOC | Fns | Wave | Status |`);
-L.push(`| --- | --- | --- | --- | --- |`);
+L.push(`\`partial\` files carry a progress note — the slice that has landed so far`);
+L.push(`(the file-level % above only moves when a whole file flips to verified, so`);
+L.push(`these notes are the fine-grained view for the giant files).`);
+L.push(``);
+L.push(`| File | LOC | Fns | Wave | Status | Progress |`);
+L.push(`| --- | --- | --- | --- | --- | --- |`);
 for (const [rel, rec] of remaining.slice(0, 25)) {
+	let note = rec.notes ? rec.notes.replace(/\|/g, "/").slice(0, 160) : "";
+	if (!note && rec.status === "partial")
+		note = "_sim behavioral coverage only — faithful engine not started_";
 	L.push(
-		`| \`${rel}\` | ${rec.loc.toLocaleString("en-US")} | ${rec.functions} | ${rec.wave} | ${rec.status} |`,
+		`| \`${rel}\` | ${rec.loc.toLocaleString("en-US")} | ${rec.functions} | ${rec.wave} | ${rec.status} | ${note} |`,
 	);
 }
 L.push(``);
