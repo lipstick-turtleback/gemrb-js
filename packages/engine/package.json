@@ -8,5 +8,8 @@
 		".": "./src/index.js",
 		"./core/*": "./src/core/*"
 	},
+	"peerDependencies": {
+		"@grb/core": "*"
+	},
 	"sideEffects": false
 }

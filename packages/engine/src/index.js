@@ -2,6 +2,7 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
 export {
@@ -94,12 +95,24 @@ export {
 	RNG,
 	seedInstance,
 } from "./core/RNG.js";
+export {
+	DataStream,
+	GEM_CURRENT_POS,
+	GEM_STREAM_END,
+	GEM_STREAM_START,
+	InvalidPos,
+	StreamError,
+} from "./core/Streams/DataStream.js";
+export { MemoryStream } from "./core/Streams/MemoryStream.js";
+export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";
 export { Feat } from "./includes/ie_feats.js";
 export { IE } from "./includes/ie_stats.js";
+export { OpcodeParams, PI } from "./includes/opcode_params.js";
 export { OV } from "./includes/overlays.js";
 export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
+export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";

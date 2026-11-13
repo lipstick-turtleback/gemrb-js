@@ -1318,7 +1318,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Bitmap.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "1-bit LSB-first packing; GetAt oobval fog-edge law"
 		},
 		"core/BucketPriorityQueue.h": {
 			"loc": 317,
@@ -2979,14 +2983,22 @@
 			"functions": 15,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Streams/DataStream.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)"
 		},
 		"core/Streams/DataStream.h": {
 			"loc": 212,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Streams/DataStream.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)"
 		},
 		"core/Streams/File.h": {
 			"loc": 30,
@@ -3000,58 +3012,78 @@
 		"core/Streams/FileCache.cpp": {
 			"loc": 46,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime"
 		},
 		"core/Streams/FileCache.h": {
 			"loc": 17,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime"
 		},
 		"core/Streams/FileStream.cpp": {
 			"loc": 195,
 			"functions": 12,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)"
 		},
 		"core/Streams/FileStream.h": {
 			"loc": 72,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 0,
-			"status": "partial"
+			"status": "ported",
+			"round": 312,
+			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)"
 		},
 		"core/Streams/MappedFileMemoryStream.cpp": {
 			"loc": 114,
 			"functions": 5,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "mmap transport — platform fs reads bytes into MemoryStream"
 		},
 		"core/Streams/MappedFileMemoryStream.h": {
 			"loc": 34,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "mmap transport — platform fs reads bytes into MemoryStream"
 		},
 		"core/Streams/MemoryStream.cpp": {
 			"loc": 85,
 			"functions": 4,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Streams/MemoryStream.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "Uint8Array transport; no partial reads; seek END subtracts"
 		},
 		"core/Streams/MemoryStream.h": {
 			"loc": 31,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Streams/MemoryStream.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "Uint8Array transport; no partial reads; seek END subtracts"
 		},
 		"core/Streams/PosixFile.cpp": {
 			"loc": 83,
@@ -3076,14 +3108,22 @@
 			"functions": 4,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Streams/SlicedStream.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold"
 		},
 		"core/Streams/SlicedStream.h": {
 			"loc": 35,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Streams/SlicedStream.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold"
 		},
 		"core/StringMgr.h": {
 			"loc": 71,
@@ -3429,37 +3469,47 @@
 		"includes/fmt/args.h": {
 			"loc": 221,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/base.h": {
 			"loc": 3011,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/chrono.h": {
 			"loc": 2247,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/color.h": {
 			"loc": 638,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/compile.h": {
 			"loc": 589,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/core.h": {
 			"loc": 6,
@@ -3467,64 +3517,80 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"notes": "fmt formatting library — JS template literals",
-			"round": 309
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"round": 312
 		},
 		"includes/fmt/format-inl.h": {
 			"loc": 1949,
 			"functions": 2,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/format.h": {
 			"loc": 4396,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/os.h": {
 			"loc": 428,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/ostream.h": {
 			"loc": 168,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/printf.h": {
 			"loc": 625,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/ranges.h": {
 			"loc": 852,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/std.h": {
 			"loc": 728,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/fmt/xchar.h": {
 			"loc": 357,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
 		"includes/globals.h": {
 			"loc": 324,
@@ -3585,7 +3651,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/includes/opcode_params.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "RPD/COND/EYE/SS vocabularies (174) + PI portrait icons (73)"
 		},
 		"includes/overlays.h": {
 			"loc": 51,
@@ -3609,9 +3679,11 @@
 		"includes/plugindef.h": {
 			"loc": 210,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 312,
+			"notes": "plugin registration macros — plain ESM imports (AGENTS mock table)"
 		},
 		"includes/Plugins/ImporterPlugin.h": {
 			"loc": 41,
@@ -3685,7 +3757,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/includes/strrefs.js",
+			"tests": ["packages/engine/test/streams.test.js"],
+			"round": 312,
+			"notes": "HCStrings strings.2da indices (201)"
 		},
 		"includes/versions.h": {
 			"loc": 34,

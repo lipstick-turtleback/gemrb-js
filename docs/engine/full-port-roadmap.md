@@ -201,6 +201,8 @@ complete when the port is.
    ie_cursors/defsounds/voodooconst/SClassID/ie_feats + RGBAColor (g/b-swap
    quirk kept) + MurmurHash3_32 (BigInt cross-check) + Palette +
    CircularBuffer + RCCache; Predicates → replaced. Ledger at 12.6%.
-6. **Next**: finish wave 0 — Streams audit (DataStream/FileStream/
-   MemoryStream/SlicedStream/FileCache vs core's BinaryReader), StringView/
-   CString conventions; then wave 1 data classes (Item/Spell/Effect).
+6. ~~finish wave 0~~ — **WAVE 0 COMPLETE (round 312)**: streams (DataStream/
+   MemoryStream/SlicedStream + encryption), Bitmap, strrefs/opcode_params;
+   fmt/plugindef/FileCache/MappedFile reclassified honestly. Ledger 15.1%.
+7. **Next: WAVE 1** — data classes (Item/Spell/Effect/Inventory/Spellbook/
+   Store) + the remaining importers, riding the faithful stream layer.

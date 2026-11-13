@@ -6665,3 +6665,41 @@ The biggest wave-0 batch yet: ledger 11.9% → 12.6%, 83 engine pins.
   that would not compile if instantiated; ported as the obvious intent.
 - **Predicates.h → replaced**: And/Or compound predicate templates are JS
   function composition (`p1(x) && p2(x)`); no runtime machinery to port.
+
+## 2026-11-13 — round 312: WAVE 0 COMPLETE — stream layer, Bitmap, strrefs/opcode_params; fmt reclassified
+
+**Wave 0 (foundations) is closed**: every wave-0 `port` file is `verified` or
+honestly dispositioned (ledger 12.6% → 15.1%; 95 engine pins). The faithful
+engine now has its I/O foundation, and wave 1 (data classes) is next.
+
+- **Streams ported** (DataStream/MemoryStream/SlicedStream): the exact read
+  laws — no partial reads ("partial reads are evil"), LE scalars with
+  sign-extension at the source width, ReadResRef/Variable NUL-terminate then
+  RTrim the `"\n\t\r "` set (String.h:22 — NOT nulls; FixedSizeString is
+  C-string terminated), ReadPoint = 2×int16 / ReadSize = 2×uint16 / ReadRegion
+  asPoints subtracts the origin, ReadLine's CRLF peek-back + lone-CR + tab→space
+  - the maxlen-0 size_t-underflow unlimited quirk. Encryption: 0xFFFF marker,
+    size −= 2, XOR key[(Pos+i)&63] — the key is REUSED from @grb/core encr.js
+    (verified vs IESDP); @grb/engine now peer-depends on @grb/core (roadmap §2
+    reuse law). MemoryStream seek END is size − newpos (subtraction); SlicedStream
+    supports CURRENT/START only; SliceStream's ≤16384-byte threshold reads small
+    windows into memory (the BIF mechanism).
+  * **JS deviations**: signed readers return null on error (C++ separates the
+    length return from the out-param; a legitimate −1 value must not collide
+    with the Error sentinel); the sentinel export is named StreamError (an
+    `Error` binding shadows the global constructor — caught by the tests);
+    file transports (FileStream/MappedFileMemoryStream) are the platform seam:
+    hosts fetch bytes, the engine wraps them in MemoryStream (no sync file I/O
+    in browsers). FileCache → replaced (the core scheduler caches).
+- **Bitmap.h ported**: 1-bit LSB-first packing (bit i → byte i/8, bit i%8),
+  Point index y*w+x, GetAt's out-of-bounds oobval (the fog-edge law),
+  ceil(w*h/8) storage. This is the explored/fog mask structure.
+- **strrefs.h (201 HCStrings indices) + opcode_params.h (174 defines + 73 PI
+  portrait icons)** transcribed mechanically — the feedback-string and
+  opcode-parameter vocabularies (RPD/COND/EYE/SS; PI aliases like STUN=TENSER=55
+  kept).
+- **fmt/ reclassified (14 files, ~16k LOC)**: the vendored fmtlib (Victor
+  Zverovich, MIT) is third-party formatting infrastructure, not GemRB behavior
+  → `replaced` (JS template literals). plugindef.h → replaced (ESM imports).
+  This is ledger honesty, not porting: the must-port denominator dropped and
+  the percentage rose accordingly.

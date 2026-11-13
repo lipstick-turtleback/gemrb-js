@@ -1,0 +1,79 @@
+// Faithful 1:1 port of GemRB core/Streams/SlicedStream.h + SlicedStream.cpp
+// (round 312, wave 0).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// A window into a cloned parent stream (the BIF-entry mechanism). Read
+// refuses partial reads; Seek supports CURRENT/START only (END → Error,
+// unlike MemoryStream). SliceStream is the factory: ≤16384 bytes are read
+// into a MemoryStream ("small substream, avoid expensive file I/O"), larger
+// windows stay sliced (SlicedStream.cpp:82–99).
+
+import { DataStream, GEM_CURRENT_POS, GEM_STREAM_START, StreamError } from "./DataStream.js";
+import { MemoryStream } from "./MemoryStream.js";
+
+export class SlicedStream extends DataStream {
+	/** SlicedStream(cfs, startPos, streamSize) (SlicedStream.cpp:12–21). */
+	constructor(cfs, startPos, streamSize) {
+		super();
+		this.str = cfs.clone();
+		this.size = streamSize;
+		this.startpos = startPos;
+		this.originalfile = cfs.originalfile;
+		this.filename = cfs.filename;
+		this.str.seek(startPos, GEM_STREAM_START);
+	}
+
+	/** Clone (SlicedStream.cpp:28–31). */
+	clone() {
+		return new SlicedStream(this.str, this.startpos, this.size);
+	}
+
+	/** Read (SlicedStream.cpp:33–50) — parent transport, decrypt if flagged. */
+	read(length) {
+		if (this.Pos + length > this.size) return StreamError;
+		const dest = this.str.read(length);
+		if (dest === StreamError || dest.length !== length) return StreamError;
+		if (this.Encrypted) this.readDecrypted(dest);
+		this.Pos += length;
+		return dest;
+	}
+
+	/** Write (SlicedStream.cpp:52–55) — upstream errors out; not implemented. */
+	write() {
+		throw new Error("SlicedStream: Attempted to use unimplemented SlicedStream::Write method!");
+	}
+
+	/** Seek (SlicedStream.cpp:57–79) — CURRENT/START only; parent follows. */
+	seek(newpos, type) {
+		switch (type) {
+			case GEM_CURRENT_POS:
+				this.Pos += newpos;
+				break;
+			case GEM_STREAM_START:
+				this.Pos = newpos;
+				break;
+			default:
+				return StreamError;
+		}
+		this.str.seek(this.startpos + this.Pos, GEM_STREAM_START);
+		if (this.Pos < 0 || this.Pos > this.size) return StreamError;
+		return 0;
+	}
+}
+
+/** SliceStream (SlicedStream.cpp:82–99) — the 16384-byte threshold factory. */
+export function sliceStream(str, startpos, size, preservepos = false) {
+	if (size <= 16384) {
+		let oldpos = 0;
+		if (preservepos) oldpos = str.getPos();
+		str.seek(startpos, GEM_STREAM_START);
+		const data = str.read(size);
+		if (preservepos) str.seek(oldpos, GEM_STREAM_START);
+		return new MemoryStream(
+			str.originalfile,
+			data === StreamError ? new Uint8Array(0) : data,
+			size,
+		);
+	}
+	return new SlicedStream(str, startpos, size);
+}

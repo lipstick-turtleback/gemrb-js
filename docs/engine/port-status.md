@@ -14,12 +14,12 @@ the only place progress is reported; other docs link here instead of duplicating
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 347 (149,269 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 87 files · 18,737 LOC · **12.6%**                     |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 57 files · 84,033 LOC · 56.3%                         |
-| Not started                                                   | 203 files · 46,499 LOC                                |
-| Host seams (GUI/Video/Audio boundaries)                       | 69 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 76 files — reasons in the ledger                      |
+| Must-port files (kind port + parser)                          | 327 (132,372 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 96 files · 20,021 LOC · **15.1%**                     |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 55 files · 83,802 LOC · 63.3%                         |
+| Not started                                                   | 176 files · 28,549 LOC                                |
+| Host seams (GUI/Video/Audio boundaries)                       | 71 files — interface ported, implementation host-side |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
 Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core, no structural 1:1 counterpart) → `ported` (faithful counterpart) → `verified` (+ unit tests pinning the law).
 
@@ -31,7 +31,7 @@ Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core,
 
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
-| 0    | Foundations (streams, RNG, geometry, utils)               | 72    | 22,335 | 26   | 2       | 27          | 17            | 15.5%    |
+| 0    | Foundations (streams, RNG, geometry, utils)               | 72    | 22,335 | 35   | 0       | 0           | 37            | 21.2%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 59   | 15      | 37          | 1             | 50.7%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 0    | 12      | 12          | 0             | 0.0%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
@@ -67,27 +67,27 @@ status changes happen here (port-manifest.json → pending).
 | `plugins/FXOpcodes/FXOpcodes.cpp`   | 8,678  | 666 | 3    | partial     |
 | `core/GameScript/Actions.cpp`       | 7,955  | 515 | 4    | partial     |
 | `core/GameScript/Triggers.cpp`      | 4,908  | 378 | 4    | partial     |
-| `includes/fmt/format.h`             | 4,396  | 0   | 0    | not-started |
 | `core/Interface.cpp`                | 4,292  | 156 | 5    | partial     |
 | `core/Map.cpp`                      | 3,518  | 148 | 5    | partial     |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373  | 0   | 3    | not-started |
 | `core/CharAnimations.cpp`           | 3,031  | 58  | 6    | partial     |
-| `includes/fmt/base.h`               | 3,011  | 0   | 0    | not-started |
 | `core/GUI/GameControl.cpp`          | 2,931  | 89  | 7    | partial     |
 | `core/GameScript/GSUtils.cpp`       | 2,726  | 0   | 4    | partial     |
 | `core/Game.cpp`                     | 2,622  | 101 | 5    | partial     |
 | `core/EffectQueue.cpp`              | 2,521  | 85  | 1    | partial     |
 | `core/GameScript/GameScript.cpp`    | 2,405  | 15  | 4    | partial     |
 | `core/Projectile.cpp`               | 2,258  | 67  | 6    | partial     |
-| `includes/fmt/chrono.h`             | 2,247  | 0   | 0    | not-started |
 | `core/Inventory.cpp`                | 2,237  | 91  | 1    | partial     |
-| `includes/fmt/format-inl.h`         | 1,949  | 2   | 0    | not-started |
 | `core/Scriptable/Scriptable.cpp`    | 1,688  | 64  | 2    | partial     |
 | `core/GameScript/GameScript.h`      | 1,457  | 0   | 4    | partial     |
 | `core/GameScript/Objects.cpp`       | 1,389  | 147 | 4    | partial     |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257  | 44  | 3    | not-started |
 | `core/Spellbook.cpp`                | 1,157  | 57  | 1    | partial     |
 | `core/Scriptable/Actor.h`           | 1,116  | 0   | 2    | partial     |
+| `core/GameData.cpp`                 | 1,115  | 51  | 1    | partial     |
+| `core/PathFinderScheduler.cpp`      | 1,067  | 17  | 8    | not-started |
+| `core/PathFinder.cpp`               | 1,035  | 27  | 8    | partial     |
+| `core/Scriptable/Movable.cpp`       | 994    | 28  | 2    | partial     |
 
 ## Curated behavioral ledger (entries)
 
