@@ -228,6 +228,7 @@ export const STATE = Object.freeze({
 	PETRIFIED: 0x80, // :94 — petrified death (op 18 gate)
 	FLAME: 0x200, // :97 — charred to death (op 18 gate)
 	ACID: 0x400, // :98 — dissolved to death (op 18 gate)
+	BLIND: 0x40000, // :108 — blindness negates the dex AC bonus (BlindFight feat)
 });
 
 /**

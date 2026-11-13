@@ -43,6 +43,7 @@ import {
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
 import { FX_DURATION } from "./effects.js";
+import { FEAT, hasFeat } from "./feats.js";
 import { teleportActor } from "./movable.js";
 import { circleSize2Radius, damageActor, personalDistancePx } from "./spells.js";
 import { isImmobile, STAT, STATE } from "./stats.js";
@@ -525,7 +526,12 @@ export function isInvisibleTo(actor, checker) {
  */
 export function dexterityACBonus(actor, game) {
 	if (!actor.stats) return 0;
-	return dexterityBonus(game?.dexMods, DEX_AC_COLUMN, actor.stats.getStat(STAT.DEX));
+	let bonus = dexterityBonus(game?.dexMods, DEX_AC_COLUMN, actor.stats.getStat(STAT.DEX));
+	// GetDexterityAC :2386 — blindness negates the dex bonus unless BlindFight.
+	if (actor.stats.getStat(STAT.STATE_ID) & STATE.BLIND && !hasFeat(actor, FEAT.BlindFight)) {
+		bonus = 0;
+	}
+	return bonus;
 }
 
 /**

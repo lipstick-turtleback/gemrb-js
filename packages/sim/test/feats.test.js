@@ -7,12 +7,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	dexterityACBonus,
 	FEAT,
 	Game,
 	hasFeat,
 	MODAL,
 	Scriptable,
 	STAT,
+	STATE,
 	StatTable,
 	setFeat,
 	setModal,
@@ -87,4 +89,36 @@ test("setModal LingeringSong without the feat does not linger", () => {
 	setModalSpell(a, MODAL.BATTLE_SONG, "BARDSONG", g);
 	setModal(a, MODAL.NONE);
 	assert.equal(a.modal.lingeringCount, 0);
+});
+
+// ── BlindFight: blindness negates the dex AC bonus (GetDexterityAC :2386) ─────
+
+const dexGame = () => {
+	const g = new Game({ rng: () => 0.5 });
+	const dexmod = Array(3 * 26).fill(0);
+	dexmod[2 * 26 + 18] = -4; // DEX 18 → AC −4 (column 2)
+	g.dexMods = { maximumAbility: 25, dexmod };
+	return g;
+};
+const dexActor = (_g, { blind = false, blindFight = false } = {}) => {
+	const a = makeActor();
+	a.stats.setBase(STAT.DEX, 18);
+	if (blind) a.stats.setBase(STAT.STATE_ID, STATE.BLIND);
+	if (blindFight) setFeat(a, FEAT.BlindFight);
+	return a;
+};
+
+test("a sighted actor keeps the dex AC bonus", () => {
+	const g = dexGame();
+	assert.equal(dexterityACBonus(dexActor(g), g), -4);
+});
+
+test("blindness negates the dex AC bonus without BlindFight", () => {
+	const g = dexGame();
+	assert.equal(dexterityACBonus(dexActor(g, { blind: true }), g), 0);
+});
+
+test("BlindFight preserves the dex AC bonus when blind", () => {
+	const g = dexGame();
+	assert.equal(dexterityACBonus(dexActor(g, { blind: true, blindFight: true }), g), -4);
 });

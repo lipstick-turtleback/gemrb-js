@@ -1015,6 +1015,14 @@
 			"notes": "Round 292: the 96-bit feat bitfield across IE_FEATS1/2/3 (feat N in word N>>5 bit N&31). hasFeat reads the base stat; FEAT alphabetical enum (75 feats, count=96). setModal LingeringSong reads hasFeat (actor.lingeringSong seam fallback). Individual feat mechanics land with their subsystems. 8 pins feats.test.js.",
 			"tests": ["packages/sim/test/feats.test.js"],
 			"round": 292
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:2386-2388 (GetDexterityAC blindness gate, BlindFight feat)",
+			"target": "packages/sim/src/combat.js (dexterityACBonus blindness gate) + packages/sim/src/stats.js (STATE.BLIND)",
+			"status": "ported",
+			"notes": "Round 293: BlindFight feat-consuming mechanic. STATE_BLIND negates the dex AC bonus unless hasFeat(BlindFight). New STATE.BLIND=0x40000. The 3ed SnakeBlood/ResistPoison save bonuses are dead on BG2 (IE_SAVEFORTITUDE branch). 3 new pins (11 total feats).",
+			"tests": ["packages/sim/test/feats.test.js"],
+			"round": 293
 		}
 	]
 }

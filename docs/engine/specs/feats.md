@@ -31,8 +31,17 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
 as a host convenience fallback). The turn-undead `GetPaladinLevel` and other
 feat-gated mechanics can now read the bitfield instead of ad-hoc seams.
 
+## Feat-consuming mechanics
+
+- **BlindFight** (ported round 293): `dexterityACBonus` (combat.js) ports
+  GetDexterityAC :2386 — `STATE_BLIND(0x40000)` negates the dex AC bonus unless
+  `hasFeat(actor, FEAT.BlindFight)`. New STATE.BLIND.
+- The 3ed save bonuses (SnakeBlood/ResistPoison, Actor.cpp:3329–3330) live in the
+  IE_SAVEFORTITUDE branch — dead on BG2 (the classic 5 saves are used), unported.
+
 ## Tests
 
-`packages/sim/test/feats.test.js` — 8 pins: unset feat false, set/clear, the
+`packages/sim/test/feats.test.js` — 11 pins: unset feat false, set/clear, the
 `>= count` refuse, the three-word span (LingeringSong=36 → FEATS2 bit 4),
-cross-word non-collision, and the modal LingeringSong reading the feat bitfield.
+cross-word non-collision, the modal LingeringSong reading the feat bitfield, and
+the BlindFight blindness gate (sighted / blind / blind+BlindFight dex AC).

@@ -6220,3 +6220,14 @@ kept as a host fallback). The individual feat-consuming mechanics (BlindFight bl
 gate, SnakeBlood/ResistPoison save bonuses, etc.) land with their subsystems. 8 pins
 in feats.test.js. Verify: unit 1311 (1252 disc-gated-off), GRB_TEST_DATA=1 1311/1311,
 biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 293: BlindFight blindness gate (GetDexterityAC, Actor.cpp:2386)
+
+Ported the first feat-consuming mechanic on the round-292 bitfield. dexterityACBonus
+(combat.js) now ports GetDexterityAC :2386 — STATE_BLIND negates the dex AC bonus
+unless hasFeat(actor, FEAT.BlindFight). New STATE.BLIND=0x40000 (ie_stats.h:108).
+Dig note: the SnakeBlood/ResistPoison save bonuses (Actor.cpp:3329–3330) live in the
+IE_SAVEFORTITUDE branch (the 3ed fortitude save) — dead on BG2, which uses the classic
+5 saves, so they are unported. 3 new pins in feats.test.js (11 total). Verify: unit
+1314 (1255 disc-gated-off), GRB_TEST_DATA=1 1314/1314, biome 12 baseline warnings,
+build:web ok. e2e skipped per ruleset.
