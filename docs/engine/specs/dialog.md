@@ -220,3 +220,19 @@ The rmodrep/rmodchr/happy tables are retail data (absent on the demo) — inject
 `game.rmodRep` / `game.rmodChr` / `game.happy`, read through `reactionCell` (a 2da-like
 `queryField(row,col)` object or a plain 2D array). New STAT.REPUTATION=48,
 AL_GE_MASK=3 / AL_GE_NEUTRAL=2. 9 pins in reaction.test.js.
+
+## Companion approval — UpdateHappiness (ported round 299)
+
+`updateHappiness(actor, game)` (pcf.js) ports `UpdateHappiness` (Actor.cpp:870–902):
+
+- InParty only; happiness = `GetHappiness(actor, game.Reputation)` (the happy table).
+- unchanged → return; else store `actor.happiness` (PCStats.Happiness).
+- startup (`!actor.ticks`) → skip feedback.
+- verbal constants: −80 unhappy, −160 unhappySerious, −300 breakingPoint, +80 happy.
+- at −300 the companion leaves the party unless it is the protagonist (PC(0)); the
+  IgnoreReputationBreakingPoint effect (an IWD2 generic, absent from bg2/effects.ids)
+  would also exempt it — a follow-up.
+
+Deviations: the HAPPINESS feature is BG2-on (assumed); the verbal constants ride the
+`game.onVerbal` host seam and LeaveParty the `game.onLeaveParty` seam (rule 5). 7 pins
+in happiness.test.js.

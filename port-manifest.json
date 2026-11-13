@@ -1063,6 +1063,14 @@
 			"notes": "Round 298: first individual gameplay PCF. pcfGold auto-donates a party member's base gold to the party pool (GemRB convenience), zeroes it; UseAsLibrary disables. Game.addGold clamps at 0, GotGold/LostGold via onDisplayString. Registers via game.pcfRegistry. 7 pins pcf-gold.test.js.",
 			"tests": ["packages/sim/test/pcf-gold.test.js"],
 			"round": 298
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:870-902 (UpdateHappiness companion approval)",
+			"target": "packages/sim/src/pcf.js (updateHappiness)",
+			"status": "ported",
+			"notes": "Round 299: companion-approval mechanic. Happiness tracks party reputation via happy table (GetHappiness r291); change plays verbal (-80/-160/-300/+80), -300 breaking point leaves party (not protagonist). Verbal/LeaveParty host seams; IgnoreReputationBreakingPoint (IWD2 generic) follow-up. Closes companion-approval half of dialogue gap. 7 pins happiness.test.js.",
+			"tests": ["packages/sim/test/happiness.test.js"],
+			"round": 299
 		}
 	]
 }

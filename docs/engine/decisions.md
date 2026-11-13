@@ -6305,3 +6305,17 @@ the onDisplayString host seam). New game.partyGold + STAT.GOLD=45. The handler r
 via game.pcfRegistry (Map STAT.GOLD → pcfGold). 7 pins in pcf-gold.test.js (incl. the
 PCF-loop integration). Verify: unit 1343 (1284 disc-gated-off), GRB_TEST_DATA=1
 1343/1343, biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 299: UpdateHappiness companion approval (Actor.cpp:870)
+
+Ported the companion-approval mechanic. updateHappiness (pcf.js) ports Actor.cpp:870–902:
+a party member's happiness tracks the party reputation via the happy table (GetHappiness,
+r291); a change plays a verbal constant (−80 unhappy, −160 unhappySerious, −300
+breakingPoint, +80 happy) and at the −300 breaking point the companion leaves the party
+(the protagonist never does). Deviations: the HAPPINESS feature is BG2-on (assumed);
+PCStats.Happiness is actor.happiness; the verbal constants ride game.onVerbal and
+LeaveParty game.onLeaveParty host seams (rule 5); the IgnoreReputationBreakingPoint
+effect is not in bg2/effects.ids (an IWD2 generic) — a follow-up; the startup Ticks guard
+reads actor.ticks. This closes the "companion approval" half of the dialogue gap. 7 pins
+in happiness.test.js. Verify: unit 1350 (1291 disc-gated-off), GRB_TEST_DATA=1 1350/1350,
+biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
