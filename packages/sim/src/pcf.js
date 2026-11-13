@@ -213,3 +213,25 @@ export function pcfXp(actor, _oldValue, _newValue, game) {
 	game?.onDisplayString?.({ kind: "levelUp", actor }); // :1266–1271
 	actor.gotLUFeedback = true; // :1273
 }
+
+/**
+ * pcf_sanctuary (Actor.cpp:1367–1382) — the sanctuary/overlay bitfield re-assert.
+ * Walks the changed overlay bits (newValue ^ oldValue) over OVERLAY_COUNT(32) and
+ * notifies the host to add (handle_overlay) or remove (RemoveVVCells) each overlay's
+ * VVC. This is presentation (rule 5): the sim models the IE_SANCTUARY bitfield and
+ * rides the game.onOverlayChange seam ({actor, overlay, active}); the host renders.
+ * OV_SANCTUARY=0, OV_SHIELDGLOBE=3, OV_MINORGLOBE=6 (overlays.h).
+ */
+export function pcfSanctuary(actor, oldValue, newValue, game) {
+	const changed = (newValue ^ oldValue) >>> 0; // :1369
+	if (!changed) return; // :1371
+	for (let i = 0; i < 32; i++) {
+		// OVERLAY_COUNT
+		const mask = (1 << i) >>> 0;
+		if (changed & mask) {
+			if (newValue & mask)
+				game?.onOverlayChange?.({ actor, overlay: i, active: true }); // :1375
+			else if (oldValue & mask) game?.onOverlayChange?.({ actor, overlay: i, active: false }); // :1377
+		}
+	}
+}

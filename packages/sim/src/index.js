@@ -320,6 +320,7 @@ export {
 	pcfGold,
 	pcfMorale,
 	pcfReputation,
+	pcfSanctuary,
 	pcfXp,
 	removePaladinHood,
 	removeRangerHood,

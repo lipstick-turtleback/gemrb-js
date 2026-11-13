@@ -29,6 +29,7 @@ import { info } from "./log.js";
 import { updateModalState } from "./modal.js";
 import { doStepForActor, Movable } from "./movable.js";
 import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
+import { pcfSanctuary } from "./pcf.js";
 import { roll } from "./rng.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen, OPCODE_CHARM } from "./spells.js";
@@ -244,6 +245,13 @@ export function refreshActorEffects(actor, game) {
 			const cur = actor.stats.getStat(stat);
 			if (cur !== prev) handler(actor, prev, cur, game);
 		}
+	}
+	// RefreshEffects sanctuary re-assert (Actor.cpp:2869–2870): the overlay bitfield
+	// (IE_SANCTUARY) changed from base → re-assert the overlay VVCs (presentation seam).
+	if (actor.stats) {
+		const base = actor.stats.getBase(STAT.SANCTUARY);
+		const mod = actor.stats.getStat(STAT.SANCTUARY);
+		if (mod !== base) pcfSanctuary(actor, base, mod, game);
 	}
 }
 

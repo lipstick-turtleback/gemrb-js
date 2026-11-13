@@ -919,7 +919,7 @@ damage path (Actor::AttackedBy :6633) so the combat hit chain records LastAttack
 spell path already did via the SF_HOSTILE limb). `game.getActorByGlobalId` ports
 Game::GetActorByGlobalID. 6 pins in charm-break.test.js.
 
-### Sanctuary overlay re-assert (Actor.cpp:2869–2870)
+### Sanctuary overlay re-assert (Actor.cpp:2869–2870 — ported round 303)
 
 `if (Modified[IE_SANCTUARY] != BaseStats[IE_SANCTUARY]) pcf_sanctuary(this,
 BaseStats[IE_SANCTUARY], Modified[IE_SANCTUARY]);` — `pcf_sanctuary` (:1367–1382)
@@ -929,3 +929,10 @@ is **presentation** (the VVC overlay cells): the sim models the IE_SANCTUARY sta
 (op 153 fxSanctuary already ports the stat); the overlay re-assert belongs to the
 host view layer (a sanctuary-change seam), not the sim model. The same pattern
 covers pcf_shieldglobe (:1385) / pcf_minorglobe (:1397).
+
+**Port (round 303):** `pcfSanctuary` (pcf.js) walks the changed bits over
+OVERLAY_COUNT(32) and rides the `game.onOverlayChange({actor, overlay, active})` host
+seam (handle_overlay → active:true, RemoveVVCells → active:false). The RefreshEffects
+re-assert is wired into `refreshActorEffects` (map.js): modified IE_SANCTUARY ≠ base →
+pcfSanctuary. OV_SANCTUARY=0 / OV_SHIELDGLOBE=3 / OV_MINORGLOBE=6 (overlays.h). 5 pins
+in sanctuary-overlay.test.js.

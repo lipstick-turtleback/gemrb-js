@@ -6360,3 +6360,16 @@ seam (rule 5). With pcf_gold/pcf_reputation/pcf_morale/pcf_xp, the gameplay-rele
 are ported (the rest are presentation — icons/VVC/circle-size). 5 pins in pcf-xp.test.js.
 Verify: unit 1371 (1312 disc-gated-off), GRB_TEST_DATA=1 1371/1371, biome 12 baseline
 warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 303: sanctuary overlay re-assert (Actor.cpp:1367/2869)
+
+Ported the sanctuary/overlay bitfield re-assert as a presentation seam. pcfSanctuary
+(pcf.js) ports Actor.cpp:1367–1382: walks the changed overlay bits (newValue ^ oldValue)
+over OVERLAY_COUNT(32) and notifies the host via game.onOverlayChange ({actor, overlay,
+active}) to add (handle_overlay) / remove (RemoveVVCells) each overlay's VVC. The
+RefreshEffects re-assert (Actor.cpp:2869–2870) is wired into refreshActorEffects: when
+IE_SANCTUARY's modified value differs from base, pcfSanctuary fires. OV_SANCTUARY=0,
+OV_SHIELDGLOBE=3, OV_MINORGLOBE=6 (overlays.h). This is presentation (rule 5) — the sim
+models the bitfield, the host renders the overlay. 5 pins in sanctuary-overlay.test.js.
+Verify: unit 1376 (1317 disc-gated-off), GRB_TEST_DATA=1 1376/1376, biome 12 baseline
+warnings, build:web ok. e2e skipped per ruleset.

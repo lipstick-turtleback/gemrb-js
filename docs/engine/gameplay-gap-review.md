@@ -164,8 +164,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   (op 5 fx_set_charmed_state), which landed r268 (EA flip + STATE_CHARMED); snap-out landed r269 (damageActor attackedby limb; plain charm 1/1001 removed, dire stays).
 - 🟡 **RefreshEffects tail limbs** (Actor.cpp:2740–2888): **checkHP delayed-HP hack +
   op 18 MaximumHPModifier** landed r287, **charm-break** r295, **PCF post-change loop**
-  r296 (game.pcfRegistry dispatch, stat-mods.md). Sanctuary overlay re-assert
-  (presentation) remains. **AddBonusSpells**: the **GetBonusSpells WIS table lookup**
+  r296 (game.pcfRegistry dispatch), **sanctuary overlay re-assert** r303 (onOverlayChange
+  presentation seam, stat-mods.md). **AddBonusSpells**: the **GetBonusSpells WIS table lookup**
   landed r297 (GameData.cpp:896, game.mxsplWis seam); the BonusSpells application
   (Spellbook.cpp:660) needs the SlotCount/SlotCountWithBonus slot model — the port uses
   copy-based memorization, so this is an architectural prerequisite, not a drop-in handler.
