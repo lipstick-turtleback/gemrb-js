@@ -6502,3 +6502,40 @@ the oracle. **GemRB wins; the specs were wrong.**
   the two stale spec claims corrected. The census inert set dropped 173/206
   (both registered). Roadmap consequence: port ALL branches behind feature
   flags instead of declaring limbs dead by hand.
+
+## 2026-11-13 — round 308: @grb/engine launched; first faithful files (Region + Geometry, wave 0)
+
+Owner confirmed the package shape: the faithful 1:1 core lives in
+**`packages/engine`** (`@grb/engine`, zero-dep, mirrors the GemRB tree), beside
+the working sim (strangler pattern, roadmap §2). First files through the full
+per-file loop: `core/Region.h/.cpp` + `core/Geometry.h/.cpp` →
+`packages/engine/src/core/{Region,Geometry}.js`, status `verified` (26 pins in
+`packages/engine/test/`). Translation conventions fixed here for all future
+files: upstream method names verbatim (PascalCase); operators → named methods
+(`add`/`sub`/`iadd`/`isub`/`div`/`mul`/`equals`/`notEquals`/`less`); C++ int
+division → `Math.trunc(a/b) | 0` (truncation toward zero **and** `-0`
+normalization — C++ int has no negative zero; `Math.trunc(-1/16)` is `-0` in JS,
+which fails strict equality and would leak into coordinates).
+
+Quirks dug and kept (rule 10):
+
+- **`BasePoint::operator<` is component-wise `<=`** (`Region.cpp:11–14`) — NOT a
+  strict weak ordering; the lexicographic map ordering is the separate `Cmp`
+  functor (`Region.h:66–71`). Both ported (`less` vs static `cmp`).
+- **`pseudoAtan2` range is [−π/2, 3π/2), not wrap-normalized**
+  (`Geometry.cpp:16–37`): the quadrant offset `q=2` for x<0,y<0 yields angles
+  past π instead of negative ones. It is the DEFAULT angle source
+  (`AngleFromPoints` exact=false), max error 0.1620° (pinned as a property over
+  1080 samples). Float32 bit-reinterpretation ported via a shared
+  Float32/Uint32 view + `Math.fround` at each C++ float step.
+- **`intersectSegments` "rounded down" comment lies** (`Geometry.cpp:95–117`):
+  the int cast truncates toward zero — kept, pinned with a (1.5,1.5)→(1,1) case.
+- **`Region::Intersect` returns negative-size regions for disjoint rects**
+  (`Region.cpp:161–169`) — no empty-rect normalization; pinned.
+- **`PlotCircle` emits the final GenOctants after x passes y**
+  (`Geometry.cpp:168–192`) — r=2 octant-0 sequence is (2,0),(2,1),(1,2);
+  octant order is the fill-line contract (Geometry.h diagram).
+- **`Size::IsInvalid` is non-positive** (`Region.h:133`), `PointInside` is
+  half-open everywhere; `SearchmapPoint(Point)` truncates negatives toward zero
+  (−1px → tile 0). `Distance` is deliberately sqrt-not-hypot (Geometry.h:24–38
+  upstream comment: exact-integer range at IE map scales).

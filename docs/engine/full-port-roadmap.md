@@ -74,11 +74,14 @@ adapters → new e2e → then refactor.** How each step lands here:
 The current sim (`packages/sim`, 51 modules) keeps the demo playable and stays
 the **behavioral reference** while the faithful core grows beside it:
 
-- **`packages/engine` (`@grb/engine`)** — new zero-dependency package mirroring
-  the GemRB tree 1:1: `src/core/Scriptable/Actor.js`, `src/core/GameScript/Actions.js`,
-  `src/plugins/FXOpcodes/FXOpcodes.js`, … Same platform injection as sim; no
-  `node:*`, no DOM (AGENTS.md rule 4). _(Package name/shape pending owner
-  confirmation — the alternative is growing `packages/sim/src/gemrb/` in place.)_
+- **`packages/engine` (`@grb/engine`)** — zero-dependency package mirroring
+  the GemRB tree 1:1: `src/core/Region.js`, `src/core/Geometry.js` landed round
+  308; `src/core/Scriptable/Actor.js`, `src/plugins/FXOpcodes/FXOpcodes.js`, …
+  follow with the waves. Same platform injection as sim; no `node:*`, no DOM
+  (AGENTS.md rule 4). **Owner-confirmed round 308.** Upstream method names are
+  kept verbatim (PascalCase); C++ operators map to named methods
+  (`add`/`sub`/`iadd`/`equals`/`less`/…); int division truncates toward zero
+  with `-0` normalized (C++ int has no negative zero).
 - **Reuse, don't duplicate:** `@grb/engine` imports `@grb/core` parsers/tables;
   the sim's verified pure helpers (rng, searchmap, pathfinder math) migrate into
   the faithful counterparts file-by-file, keeping their tests.
@@ -184,9 +187,10 @@ complete when the port is.
 
 ## 9. Immediate next steps
 
-1. Owner confirms the package shape (§2: `packages/engine` vs in-sim growth).
-2. Fix the P0 `pending` sign bug in the current sim (it is the behavioral
-   reference; the specs must be right before they become test oracles).
-3. Wave 0 start: faithful Streams/Geometry/Region counterparts + re-pointed math
-   tests — the first pass through the full per-file loop (§4), proving the
-   pipeline end-to-end on small files before the Actor.cpp mountain.
+1. ~~Owner confirms the package shape~~ — **done round 308**: `packages/engine`.
+2. ~~Fix the P0 sign bug in the current sim~~ — **done round 308** (decisions.md).
+3. ~~Wave 0 start~~ — **started round 308**: Region.h/.cpp + Geometry.h/.cpp
+   ported 1:1 and `verified` (26 pins), proving the per-file loop end-to-end.
+   Next wave-0 files: the remaining foundations (Streams semantics already in
+   core's BinaryReader — audit + mark; Core.cpp utils, Debug/Log levels,
+   StringView/Holder conventions), then wave 1 data classes (Item/Spell/Effect).

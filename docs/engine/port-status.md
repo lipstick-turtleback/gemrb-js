@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h) | 492 |
 | Oracle lines of code | 192,072 |
 | Must-port files (kind port + parser) | 364 (149,970 LOC) |
-| Faithful counterparts done (ported + verified) | 59 files · 15,189 LOC · **10.1%** |
+| Faithful counterparts done (ported + verified) | 63 files · 16,059 LOC · **10.7%** |
 | Behavioral coverage exists, 1:1 counterpart pending (partial) | 64 files · 85,358 LOC · 56.9% |
-| Not started | 241 files · 49,423 LOC |
+| Not started | 237 files · 48,553 LOC |
 | Host seams (GUI/Video/Audio boundaries) | 64 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 64 files — reasons in the ledger |
 
@@ -31,7 +31,7 @@ Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core,
 
 | Wave | Scope | Files | LOC | Done | Partial | Not started | Seam/replaced | LOC done |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0 | Foundations (streams, RNG, geometry, utils) | 72 | 22,335 | 0 | 9 | 63 | 0 | 0.0% |
+| 0 | Foundations (streams, RNG, geometry, utils) | 72 | 22,335 | 4 | 9 | 59 | 0 | 3.9% |
 | 1 | Data & formats (items, spells, stores, timers, importers) | 112 | 29,936 | 59 | 15 | 37 | 1 | 50.7% |
 | 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,159 | 0 | 12 | 12 | 0 | 0.0% |
 | 3 | Effects (EffectQueue + all opcode plugins) | 3 | 13,308 | 0 | 1 | 2 | 0 | 0.0% |
