@@ -209,6 +209,17 @@ export const OPCODE_MAGICDAMAGERESISTANCE = 31;
 export const OPCODE_MAGIC_RESISTANCE = 166;
 
 /**
+ * Protection:Projectile #83 (`//0x53`, FXOpcodes.cpp:3317
+ * fx_protection_from_projectile): upstream sets IE_IMMUNITY IMM_PROJECTILE and
+ * returns FX_APPLIED; the actual block is the check_type gate
+ * (EffectQueue.cpp:806 HasEffectWithParam(op83, fx.Projectile)). In the port's
+ * effect-queue approach the record stays live (Parameter2 = the PRO index it
+ * blocks) and applySpellEffects reads it via opts.projectile; the IMM_PROJECTILE
+ * stat bit is presentation.
+ */
+export const OPCODE_PROTECTION_PROJECTILE = 83;
+
+/**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
  * 27–30 + 84–89; upstream prototypes tagged `//1b`–`//1e`, `//54`–`//59`,
  * FXOpcodes.cpp:74–77, 132–137). All ten handlers share the identical
@@ -1372,6 +1383,17 @@ function fxMagicResistanceModifier(fx, _caster, target) {
 	return FX_RESULT.APPLIED; // :5181
 }
 
+/**
+ * Protection:Projectile, op 83 (FXOpcodes.cpp:3317): the record stays live
+ * (FX_APPLIED); Parameter2 is the PRO index it blocks. The applySpellEffects
+ * projectile gate reads it via opts.projectile (EffectQueue.cpp:806). The
+ * IMM_PROJECTILE stat bit is presentation in the port's effect-queue approach.
+ */
+function fxProtectionFromProjectile(_fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED; // :3321
+}
+
 const OPCODE_DIMENSION_DOOR = 124;
 const OPCODE_DISINTEGRATE = 238;
 
@@ -1773,6 +1795,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_TOHIT]: fxToHitModifier,
 	[OPCODE_MAGICDAMAGERESISTANCE]: fxMagicDamageResistance,
 	[OPCODE_MAGIC_RESISTANCE]: fxMagicResistanceModifier, // :5169, FX_APPLIED
+	[OPCODE_PROTECTION_PROJECTILE]: fxProtectionFromProjectile, // :3317, FX_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,
@@ -2139,6 +2162,7 @@ export function castSpellEnd(caster, cast, world) {
 					onImpact: (t) =>
 						applySpellEffects(caster, spell, cast.headerIndex, cast.level, t, world, {
 							skipSelf: true,
+							projectile: header.projectileAnimation,
 						}),
 				}),
 			);
@@ -2244,6 +2268,15 @@ export function applySpellEffects(caster, spell, headerIndex, level, target, wor
 	// (bit 0) cannot mis-protect level-0 spells.
 	if (target?.fxqueue?.hasOpcodeWithParam1?.(102, spellLevel)) {
 		world?.onSpellAbsorbed?.({ target, spellLevel });
+		return;
+	}
+	// check_type projectile immunity (EffectQueue.cpp:806): a live op-83
+	// Protection:Projectile record whose Parameter2 matches the incoming
+	// projectile blocks the payload. opts.projectile is the PRO index
+	// (fx.Projectile, Spell.cpp:281); self-target effects carry projectile 0 and
+	// are delivered at cast end, so they never ride this gate. The IMM_PROJECTILE
+	// stat bit is presentation in the port's effect-queue approach.
+	if (opts.projectile && target?.fxqueue?.hasOpcodeWithParam?.(83, opts.projectile)) {
 		return;
 	}
 	// Spell.cpp:271–277 split: a projectile payload pass excludes the
@@ -3064,6 +3097,7 @@ export function castSpellPointEnd(caster, cast, world) {
 					applySpellEffects(caster, spell, cast.headerIndex, cast.level, t, world, {
 						skipSelf: true,
 						position: cast.point,
+						projectile: header.projectileAnimation,
 					}),
 			}),
 		);

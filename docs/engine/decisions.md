@@ -5368,3 +5368,25 @@ STAT.RESISTMAGIC comment updated (was "unported"); 4 pins in
 magic-resistance-modifier.test.js. The physical/elemental resistance family
 (op 27-30/84-89) was already covered by RESISTANCE_OPCODES. Verify: unit 1071
 (1012 disc-gated-off), GRB_TEST_DATA=1 1071/1071, biome baseline, build:web ok.
+
+## 2026-11-13 — round 248: Protection:Projectile (op 83) — projectile immunity
+
+Ported fx_protection_from_projectile (FXOpcodes.cpp:3317, effects.ids:85 `0x53`):
+the record stays live (FX_APPLIED, Parameter2 = the PRO index it blocks); the block
+is the check_type gate EffectQueue.cpp:806 HasEffectWithParam(op83, fx.Projectile).
+Dig: the IMM_PROJECTILE stat bit (EffectQueue.h:63) is SET by the handler but never
+read anywhere in the tree — the real gate reads the live op-83 record, consistent
+with the port's immunity-family effect-queue approach (IE_IMMUNITY presentation).
+
+- applySpellEffects gains the projectile gate: `opts.projectile` (the PRO index,
+  fx.Projectile = pro, Spell.cpp:281) matched against a live op-83 record's
+  Parameter2. Self-target effects carry projectile 0 and are delivered at cast end,
+  so they never ride the gate.
+- Both projectile onImpact payload wirings (target-cast + point-cast) now pass
+  `projectile: header.projectileAnimation`.
+- Added OPCODE_PROTECTION_PROJECTILE export; 4 pins in protection-projectile.test.js
+  (live record / blocked payload / other-PRO lands / cast-end not blocked).
+
+Protection:Weapons (120, FirstApply + enchantment/material switch) and
+Protection:Creature (100, fx_generic_effect) remain. Verify: unit 1075 (1016
+disc-gated-off), GRB_TEST_DATA=1 1075/1075, biome baseline, build:web ok.
