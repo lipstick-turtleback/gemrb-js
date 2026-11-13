@@ -151,6 +151,9 @@ export const STAT = Object.freeze({
 	CON: 41,
 	CHR: 42,
 	REPUTATION: 48, // IE_REPUTATION, ie_stats.h:270 — GetReaction non-PC rep source
+	FEATS1: 131, // IE_FEATS1, ie_stats.h:394 — feat bitfield word 0 (feats 0–31)
+	FEATS2: 132, // IE_FEATS2, ie_stats.h:396 — feat bitfield word 1 (feats 32–63)
+	FEATS3: 133, // IE_FEATS3, ie_stats.h:398 — feat bitfield word 2 (feats 64–95)
 	IMPROVEDHASTE: 155, // :421 (haste flavor rank, signed: -2/-1/0/1)
 	HELD: 58, // IE_HELD, ie_stats.h:280 — hold-effect stack, Actor::Immobile reads it
 	CASTERHOLD: 70, // IE_CASTERHOLD, :294 — caster-hold stack, same reader

@@ -244,6 +244,7 @@ export {
 	removeEquipEffects,
 	SLOT_ALL,
 } from "./equip-effects.js";
+export { FEAT, hasFeat, setFeat } from "./feats.js";
 export { Game } from "./game.js";
 export {
 	availableActions,

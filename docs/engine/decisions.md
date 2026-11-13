@@ -6207,3 +6207,16 @@ Ported the dialog reaction laws. getReaction (dialog.js) ports GSUtils.cpp:69–
   game.rmodRep / game.rmodChr / game.happy (2da-like queryField or plain 2D array; absent →
   base 10 / 0). 9 pins in reaction.test.js. Verify: unit 1303 (1244 disc-gated-off),
   GRB_TEST_DATA=1 1303/1303, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 292: the IE_FEATS feat bitfield (HasFeat/SetFeat + Feat enum)
+
+Ported the feat system (feats.js): the 96-bit bitfield across IE_FEATS1/2/3
+(131/132/133), feat N in word N>>5 bit N&31. hasFeat ports Actor::HasFeat (feat >=
+count(96) → false; reads the BASE stat word); setFeat sets/clears the bit. The FEAT
+enum is the alphabetical 0-indexed table (ie_feats.h:12–90, 75 feats + count=96;
+BlindFight=6, LingeringSong=36). New STAT.FEATS1/2/3. The setModal LingeringSong limb
+now reads hasFeat(actor, FEAT.LingeringSong) (the actor.lingeringSong boolean seam is
+kept as a host fallback). The individual feat-consuming mechanics (BlindFight blind
+gate, SnakeBlood/ResistPoison save bonuses, etc.) land with their subsystems. 8 pins
+in feats.test.js. Verify: unit 1311 (1252 disc-gated-off), GRB_TEST_DATA=1 1311/1311,
+biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.

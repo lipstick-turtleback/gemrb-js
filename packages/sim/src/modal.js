@@ -11,6 +11,7 @@ import { resetCommentTime } from "./banter.js";
 import { immobileTarget, isInvisibleTo, luckyRoll } from "./combat.js";
 import { ACT_STEALTH, EA } from "./constants.js";
 import { FX_DURATION } from "./effects.js";
+import { FEAT, hasFeat } from "./feats.js";
 import { applySpellEffects, ensureFxqueue, getHeaderIndexFromLevel } from "./spells.js";
 import { STAT, STATE } from "./stats.js";
 
@@ -126,8 +127,10 @@ export function setModal(actor, newstate, { force = false, selected = false, gam
 	}
 	// :6588–6591 LingeringSong: leaving BattleSong with the feat keeps the song
 	// running for 2 more rounds (UpdateModalState applies LingeringSpell per round).
-	// HasFeat(Feat::LingeringSong) reads the actor.lingeringSong seam (no feat system).
-	if (modal.state === MODAL.BATTLE_SONG && newstate !== MODAL.BATTLE_SONG && actor.lingeringSong) {
+	// HasFeat(Feat::LingeringSong) reads the IE_FEATS bitfield (feats.js); the
+	// actor.lingeringSong boolean seam is kept as a host convenience fallback.
+	const lingering = hasFeat(actor, FEAT.LingeringSong) || actor.lingeringSong;
+	if (modal.state === MODAL.BATTLE_SONG && newstate !== MODAL.BATTLE_SONG && lingering) {
 		modal.lingeringSpell = modal.spell;
 		modal.lingeringCount = 2;
 	}
