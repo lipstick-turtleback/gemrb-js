@@ -158,6 +158,33 @@ rolls the area's day/night rest-header chance, spawns CREs under a difficulty
 budget `partyLevel * RestHeader.Difficulty`, and advances `GameTime` by the
 hours slept (10-minute steps, healing on top — ported in the rest work).
 
+### CheckRestInterruptsAndPassTime law (dug round 285 — unported, ready to port)
+
+`Map::CheckRestInterruptsAndPassTime(pos, hours, day)` (Map.cpp:2943–3005), called
+by `Game::RestPartyInternal` (Game.cpp:1849, :1859) per rest hour-block:
+
+1. No rest header (`!RestHeader.CreatureNum || !Enabled || !Maximum`) →
+   `AdvanceTime(hours * hour_size)`, return 0 (no interrupt).
+2. `chance = day ? RestHeader.DayChance : RestHeader.NightChance`;
+   `interrupt = RAND(0,99) < chance`. Not interrupted → `AdvanceTime(hours *
+   hour_size)`, return 0.
+3. BG2 branch (the `IWD_REST_SPAWNS` branch :2962 is dead on BG2):
+   `spawnamount = GetTotalPartyLevel(true) * RestHeader.Difficulty` (min 1).
+   For each hour `i` in `0..hours`: pick `idx = RAND(0, CreatureNum-1)`, load
+   `RestHeader.CreResRef[idx]` (missing → AdvanceTime(1h), continue); display
+   `RestHeader.Strref[idx]`; spawn while `spawnamount > 0 && spawncount <
+   RestHeader.Maximum` via `SpawnCreature(pos, CreResRef[idx], Size(20,20),
+   RandomWalkDistance, &spawnamount, &spawncount)`; **return `hours - i`** (the
+   hours NOT slept — the rest is interrupted). Return 0 if the loop completes.
+
+`Game::RestParty` (Game.cpp:1920) loops `RestPartyInternal` until it returns 0
+(interrupted) or the hours are consumed; `RestPartyInternal` heals on top. The
+RestHeader fields (CreatureNum/Enabled/Maximum/DayChance/NightChance/CreResRef[]/
+Strref[]/Difficulty/RandomWalkDistance) come from the ARE rest header. Dependencies
+to port first: the ARE RestHeader parse, `SpawnCreature` (the spawn-point CRE
+mount), `GetTotalPartyLevel`. The sim's `restParty` (game.js:264) currently heals
+directly without the interrupt loop.
+
 ## 7. Port mapping
 
 | GemRB                 | grb-js target                                         |
