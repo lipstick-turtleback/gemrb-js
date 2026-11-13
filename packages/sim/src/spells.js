@@ -2666,6 +2666,17 @@ export async function castSpellNow(game, caster, resRef, target) {
 	// .then() fires when the cast completes, preserving the {ok,name} contract.
 	// onCastSpell fires at delivery in castSpellEnd, not here.
 	depleteMemorizedSpell(caster, resRef);
+	// CommandActor (Actor.cpp:3808–3814): a GUI spell command clears the previous
+	// order before AddAction. ClearActions() defaults to skipFlags=0
+	// (Scriptable.h:362) — unlike Stop(3) it releases even a non-interruptible
+	// current action and wipes the queue (Scriptable.cpp:439–486), then resets
+	// WaitCounter and Interrupt()s the actor. Without this the SpellbookCast
+	// queues behind a held Attack action and the delivery promise never resolves
+	// (round 275). ResetAttackProjectile is unmodelled (same deviation as stop()).
+	caster.releaseCurrentAction?.();
+	if (caster.actionQueue) caster.actionQueue.length = 0;
+	caster.waitCounter = 0;
+	caster.interrupt?.();
 	return new Promise((resolve) => {
 		caster.queueActions(
 			[

@@ -77,13 +77,21 @@ exists".)
    npm run build:web                 # web bundle builds
    ```
 
-   **E2E is deferred** (owner decision, round 233): the Playwright suites
+   **E2E is SKIPPED until full code parity is achieved** (owner decision,
+   round 233; reaffirmed round 275): the Playwright suites
    (`npm run test:e2e[:smoke]`) pin the current host/mock layer, which is
    expected to change repeatedly on the road to real GemRB parity — so they
-   are NOT part of the per-commit gate anymore. Run them on demand
-   periodically; do not chase e2e flakes while parity work is in flight.
-   When engine behavior changes land, prefer pinning them with unit tests
-   (headless sim), not new e2e assertions.
+   are NOT part of the per-commit gate. **Newly ported engine code is
+   expected to break existing e2e assertions** (a faithful behavior change
+   invalidates the old host-layer pin); that is not a regression to chase and
+   must not block a port commit. Do not run e2e to validate parity work, and
+   do not "fix" engine behavior to satisfy a stale e2e pin. The validation
+   gate is the **unit suite** (headless sim): when engine behavior lands, pin
+   it with unit tests, not e2e assertions. E2E is revisited only once the core
+   port reaches parity, to re-pin the settled host layer. **Every ported piece
+   of GemRB functionality gets a unit test** pinning its behavior (owner
+   principle, round 275) — a port increment is not done until its law is
+   exercised headlessly.
 
    The commit message body ends with a `Totals:` line carrying the test
    counts (`Totals: unit X/Y/Z`; append `e2e A/B` only when e2e was actually

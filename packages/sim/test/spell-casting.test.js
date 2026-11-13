@@ -408,3 +408,35 @@ test("castSpellNow gates on a missing backend or unknown spell", async () => {
 	assert.equal((await castSpellNow(game, caster, "SPIN938", pc)).ok, false);
 	assert.equal((await castSpellNow({}, caster, "SPIN938", pc)).ok, false);
 });
+
+// CommandActor (Actor.cpp:3808–3814): a GUI spell command runs ClearActions()
+// before AddAction. ClearActions defaults to skipFlags=0 (Scriptable.h:362),
+// so it releases the current action unconditionally and wipes the queue
+// (Scriptable.cpp:439–486) — the spell takes over from a held Attack instead
+// of queueing behind it forever (which hung the delivery promise).
+test("castSpellNow clears a held order first (CommandActor ClearActions(0))", async () => {
+	const { game, caster, pc } = setup({ SPIN938: spell938() });
+	// A held blocking action with no resolvable handler — processActions keeps
+	// it forever (stands in for a held Attack during auto-combat).
+	caster.currentAction = { action: { name: "HeldBlock" }, world: game };
+	const p = castSpellNow(game, caster, "SPIN938", pc);
+	await new Promise((r) => setTimeout(r, 0)); // let the async load queue the cast
+	assert.equal(caster.currentAction, null, "held order cleared by the spell command");
+	assert.equal(caster.actionQueue.length, 1, "SpellbookCast queued in front");
+	for (let i = 0; i < 12; i++) caster.processActions();
+	const r = await p;
+	assert.equal(r.ok, true);
+	assert.ok(pc.hp < 20, "spell delivered after taking over the held order");
+});
+
+test("castSpellNow releases even a non-interruptible held order (skipFlags=0, not Stop(3))", async () => {
+	const { game, caster, pc } = setup({ SPIN938: spell938() });
+	// Stop(3) would SAVE a non-interruptible current action; CommandActor's
+	// ClearActions(0) does not — a player spell command overrides it.
+	caster.currentAction = { action: { name: "HeldBlock" }, world: game, interruptible: false };
+	const p = castSpellNow(game, caster, "SPIN938", pc);
+	await new Promise((r) => setTimeout(r, 0));
+	assert.equal(caster.currentAction, null, "non-interruptible order still cleared");
+	for (let i = 0; i < 12; i++) caster.processActions();
+	assert.equal((await p).ok, true);
+});

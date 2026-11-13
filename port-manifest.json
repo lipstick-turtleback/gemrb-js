@@ -871,6 +871,14 @@
 			"notes": "Round 274: rest-skip familiar teleport to protagonist, gated on AREA_TYPE.DAYNIGHT. Scans loaded maps for allegiance===EA.FAMILIAR (no NPCs list; upstream GetBase(IE_EA) global NPCs). moveActorTo (MoveBetweenAreasCore). Evicted-map familiars not reached (deviation). Completes AdvanceTime >= 1h limbs with r272/r273.",
 			"tests": ["packages/sim/test/movefamiliars.test.js"],
 			"round": 274
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:3808-3814 (CommandActor); core/Scriptable/Scriptable.cpp:439-486 (ClearActions), Scriptable.h:362 (skipFlags=0 default)",
+			"target": "packages/sim/src/spells.js (castSpellNow CommandActor clear before queuing SpellbookCast)",
+			"status": "ported",
+			"notes": "Round 275: GUI spell command clears the previous order before AddAction (ClearActions skipFlags=0 — releases even non-interruptible current action + wipes queue + WaitCounter=0 + Interrupt). Fixes the r261 casting-window gap where a spellbook cast queued behind a held Attack action and the delivery promise hung. Not stop()/ClearActions(3) (which saves protected actions). ResetAttackProjectile unmodelled.",
+			"tests": ["packages/sim/test/spell-casting.test.js"],
+			"round": 275
 		}
 	]
 }

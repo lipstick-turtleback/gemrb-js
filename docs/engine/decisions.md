@@ -5878,3 +5878,32 @@ list) and moves each via MoveBetweenAreasCore (map.moveActorTo). Wired into adva
 > (maxMapsLoaded=2). 4 pins in movefamiliars.test.js. With r272 (heal) + r273 (AutoLockDoors)
 > the AdvanceTime >= 1h limbs are complete (ResetCommentTime remains unported). Verify:
 > unit 1166 (1107 disc-gated-off), GRB_TEST_DATA=1 1166/1166, biome baseline, build:web ok.
+
+## 2026-11-13 — round 275: e2e skipped until full parity (ruleset) + castSpellNow CommandActor clear
+
+**Owner decision (ruleset):** e2e is SKIPPED until the core port reaches full code
+parity. Newly ported engine code is *expected* to break existing e2e assertions (a
+faithful behavior change invalidates the old host-layer pin); that is not a regression
+to chase and must not block a port commit. The validation gate is the **unit suite**
+(headless sim). Reinforced owner principle: **every ported piece of GemRB functionality
+gets a unit test.** AGENTS.md rule 8 rewritten accordingly; e2e is revisited only once
+the core port settles, to re-pin the host layer. (Context: a combat-regression report
+was triaged — the combat e2e pins (brawl/party/cursor/auto-engage) all pass; the failing
+"spell can be cast during an active fight" pin encoded the pre-r261 instant-cast behavior
+that the faithful casting window superseded, so it is a stale pin, not a regression.)
+
+**Ported:** the CommandActor clear that the round-261 spellbook casting window omitted.
+GemRB's GUI command entry `Actor::CommandActor` (Actor.cpp:3808–3814) runs `ClearActions()`
+before `AddAction`. `ClearActions` defaults to **skipFlags=0** (Scriptable.h:362), so it
+releases the current action *unconditionally* — even a non-interruptible one — and wipes
+the queue (Scriptable.cpp:439–486), then resets WaitCounter and Interrupt()s the actor.
+`castSpellNow` (spells.js) queued `SpellbookCast` with `queueActions` (tail-append) without
+clearing, so a spellbook cast issued mid-auto-attack sat behind the held `Attack` action
+forever and the delivery promise never resolved (the host logged neither "cast X" nor
+"Cannot cast"). Fix: before queuing, `releaseCurrentAction()` + wipe `actionQueue` +
+`waitCounter=0` + `interrupt()` — the ClearActions(0) law. Note this is **not** `stop()`
+(the ClearActions(3) port, which *saves* non-interruptible actions): a player spell
+command overrides even a protected order (skipFlags=0). ResetAttackProjectile unmodelled
+(same deviation as stop()). 2 pins in spell-casting.test.js (held-order takeover +
+non-interruptible override). Verify: unit 1168 (1109 disc-gated-off), GRB_TEST_DATA=1
+1168/1168, biome 12 baseline warnings, build:web ok. e2e skipped per the ruleset above.
