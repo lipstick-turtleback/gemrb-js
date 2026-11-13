@@ -47,6 +47,24 @@ host `.then()` semantics (fires on delivery). Needs an async completion notifica
 a promise stored on `owner.currentSpell` that the delivery/disruption path resolves.
 More wiring, but no host-contract change.
 
+## Implementation subtleties (round 260 dig)
+
+- **Level**: the registered `Spell` wrapper is NO_DEAD|RANGE_CHECK|DEPLETE|AURA_CHECK
+  (no SETLEVEL), so spellCoreAction computes `level=0` (spells.js:2816). A spellbook cast
+  must use the **caster level** → queue a SETLEVEL action (resref form reads level from
+  int0) or add a caster-level fallback; do not reuse the plain Spell wrapper as-is.
+- **Target**: resolveObject has no raw-actor passthrough → `objects:[target.globalId]`.
+- **Completion promise (B)**: attach `action._completion={resolve}`; copy onto the cast at
+  makeCast (spells.js:2826 hot-cache / :2852 from-placeholder) AND onto the pending
+  placeholder (:2831) so it survives the async-load phase.
+- **Release points** that must resolve the promise: :2806 (target null), :2849 (load fail),
+  :2875 (interruptCasting), :2880 (immobile), :2897 (target invisible), :2940
+  (spellCorePass delivery), :3087 (continueCast delivery). Delivery → {ok:true,name}; the
+  rest → {ok:false,reason}. A `releaseCast(owner,result)` helper keeps script casts (no
+  _completion) unaffected.
+- **Deplete** moves from delivery to cast start (lost on disruption); onCastSpell already
+  fires at delivery in castSpellEnd (:2354).
+
 ## Open questions for the port
 
 - Deplete timing must move from delivery (current castSpellNow) to cast start, and a

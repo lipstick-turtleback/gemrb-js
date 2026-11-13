@@ -5643,3 +5643,28 @@ plus deplete-timing move (castSpellNow currently depletes at delivery; upstream 
 at cast start, HandleCastingStance Scriptable.cpp:1311, lost on disruption). Recorded the
 full design so the next session can pick A/B and wire it without re-digging. No behavior
 change this round (docs only).
+
+## 2026-11-13 — round 260: dig — casting-window option-B implementation subtleties pinned
+
+Refined the round-259 casting-window design with the concrete implementation details
+read out of spellCoreAction / spellCorePass / continueCast, so the port can be wired
+without re-digging:
+
+- **Level**: the registered Spell wrapper is NO_DEAD|RANGE_CHECK|DEPLETE|AURA_CHECK (no
+  SETLEVEL), so spellCoreAction computes level=0 (spells.js:2816). A spellbook cast must
+  use the caster level → queue a SETLEVEL action (resref form reads level from int0) or
+  add a caster-level fallback; do NOT reuse the plain Spell wrapper as-is.
+- **Target**: resolveObject has no raw-actor passthrough → objects must carry
+  target.globalId (as op 146 does).
+- **Completion promise (option B)**: attach action._completion={resolve}; copy it onto the
+  cast at makeCast (spells.js:2826 hot-cache / :2852 from-placeholder) AND onto the
+  pending placeholder (:2831) so it survives the async-load phase.
+- **Release points** that must resolve the promise: :2806 (target null), :2849 (load
+  fail), :2875 (interruptCasting), :2880 (immobile), :2897 (target invisible),
+  :2940 (spellCorePass delivery) and :3087 (continueCast delivery). Delivery resolves
+  {ok:true,name}; the rest {ok:false,reason}. A releaseCast(owner,result) helper keeps
+  script casts (no _completion) unaffected.
+- **Deplete** moves from delivery to cast start (lost on disruption); onCastSpell already
+  fires at delivery in castSpellEnd (:2354).
+  Decision: still deferred — a host-contract change with 7 release points + level/target
+  wiring; recorded so the next session implements it directly. No behavior change (docs only).
