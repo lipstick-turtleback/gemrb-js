@@ -104,6 +104,53 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
   `GetBaseCasterLevel + CastingLevelBonus` (no class-stat system).
 - **Wild Surge / ChaosShield display**: host seam (`onWildSurge`), not sim text.
 
+## HandleHardcodedSurge law (dug round 276 — unported, ready to port)
+
+`Scriptable::HandleHardcodedSurge` (Scriptable.cpp:1495–1598) handles the
+wildmag.2da rows that are not real spells. The row string is `ID` / `ID.param1`
+/ `+SPELLREF` (split on `.`, :1504). `lvl = spl->SpellLevel - 1`,
+`level = GetCasterLevel(spl->SpellType)`, `types = spellbook.GetTypes()`. The
+first character selects the case:
+
+| Prefix | Meaning                                     | Effect                                                                                                                                 |
+| ------ | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `+`    | cast normally, but also cast SPELLREF first | `ApplySpell(SubStr(surgeSpell,1), caster, caster, level)` (:1509)                                                                      |
+| `0`    | cast spell param1 times                     | `wildSurgeMods.num_castings = param1` (:1513)                                                                                          |
+| `1`    | change projectile id to param1              | `wildSurgeMods.projectile_id = param1` (:1517)                                                                                         |
+| `2`    | also target target-type param1              | `target_type = param1`, `target_change_type = WSTC_ADDTYPE` (:1521)                                                                    |
+| `3`    | roll param1 more times                      | save FORCESURGE + WMLevelMod, set FORCESURGE=7, loop param1 × CastSpell/CastSpellPoint (instant) + CastSpell*End, restore (:1524–1560) |
+| `4`    | change target type to param1                | `target_type = param1`, `target_change_type = WSTC_SETTYPE` (:1563)                                                                    |
+| `5`    | random target                               | `target_change_type = WSTC_RANDOMIZE` (:1567)                                                                                          |
+| `6`    | saving throw +param1                        | `wildSurgeMods.saving_throw_mod = param1` (:1571)                                                                                      |
+| `7`    | random spell of the same level              | pick a random known spell across types at lvl, `SpellResRef = ck->SpellResRef` (:1573–1585)                                            |
+| `8`    | projectile speed param1 %                   | `wildSurgeMods.projectile_speed_mod = param1` (:1588)                                                                                  |
+| other  | abort                                       | `SpellResRef.Reset()`, log, `SetStance(READY)`, return false (:1590–1595)                                                              |
+
+Returns true on success, false on the default (abort) case.
+
+### WildSurgeSpellMods (Actor.h:228–236) + WSTC (Actor.h:225–227)
+
+```
+struct WildSurgeSpellMods {
+  num_castings;          // times to cast
+  num_wildrolls;         // times to roll
+  projectile_id;         // new projectile id
+  target_change_type;    // WSTC_SETTYPE=1 / WSTC_ADDTYPE=2 / WSTC_RANDOMIZE=3
+  target_type;           // type when not RANDOMIZE
+  projectile_speed_mod;  // percent factor
+  saving_throw_mod;      // (signed)
+};
+```
+
+The mods are consumed by the SpellCast spell-shaping (Scriptable.cpp:705–937):
+target_change_type/target_type reshape `feature.Target` (:705–721),
+saving_throw_mod adds to `feature.SavingThrowBonus` (:765–768), projectile_id
+overrides `ext_headers[SpellHeader].ProjectileAnimation` (:773–774),
+projectile_speed_mod scales `pro->Speed` (:789–790), num_castings sets the
+projectile count (:812). The struct is zeroed after the cast (:937). Porting
+HandleHardcodedSurge requires this struct + the shaping pass first (the `+`, `7`
+and default cases are self-contained and could land ahead of it).
+
 ## Tests
 
 `packages/sim/test/wild-surge.test.js` — 17 pins: the roll gate (surgemod /
