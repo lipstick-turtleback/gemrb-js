@@ -5863,3 +5863,18 @@ door that can auto-close (not DOOR_CANTCLOSE|DOOR_LOCKED, Door.h:110 CantAutoClo
 into advanceTime's >= hourSize limb after the heal loop (the upstream !healOnly branch;
 the sim has no healOnly parameter — documented). 5 pins in autolockdoors.test.js. Verify:
 unit 1162 (1103 disc-gated-off), GRB_TEST_DATA=1 1162/1162, biome baseline, build:web ok.
+
+## 2026-11-13 — round 274: Game::MoveFamiliars (Game.cpp:2597) — AdvanceTime limbs complete
+
+Ported MoveFamiliars, the last AdvanceTime rest-skip limb. Game.moveFamiliars(targetArea,
+targetPoint, orientation) scans every loaded map's actors for allegiance === EA.FAMILIAR
+(the upstream iterates the global NPCs list reading GetBase(IE_EA); the sim has no NPCs
+list) and moves each via MoveBetweenAreasCore (map.moveActorTo). Wired into advanceTime's
+
+> = hourSize limb after AutoLockDoors, gated on currentMap.areaType & AREA_TYPE.DAYNIGHT
+> (Game.cpp:1481-1484), targeting party[0].pos. Deviations: a familiar in an evicted map is
+> out of this.maps and not reached (the upstream NPCs list is global). Test gotcha pinned:
+> MAX_MAPS_LOADED=1 evicts the source map on addMap(dest), so the test holds both maps
+> (maxMapsLoaded=2). 4 pins in movefamiliars.test.js. With r272 (heal) + r273 (AutoLockDoors)
+> the AdvanceTime >= 1h limbs are complete (ResetCommentTime remains unported). Verify:
+> unit 1166 (1107 disc-gated-off), GRB_TEST_DATA=1 1166/1166, biome baseline, build:web ok.

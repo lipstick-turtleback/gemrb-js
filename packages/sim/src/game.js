@@ -4,7 +4,7 @@
 // wall clock (the host feeds ticks through advanceTicks()/step()).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { mainLogger } from "@grb/core";
+import { AREA_TYPE, mainLogger } from "@grb/core";
 
 import { banterTick } from "./banter.js";
 import { isInvisibleTo, withinRangeFeet } from "./combat.js";
@@ -269,6 +269,28 @@ export class Game extends Scriptable {
 			for (const m of list ?? []) m.flags = (m.flags ?? 0) | 1;
 		}
 		this.onRest?.();
+	}
+
+	/**
+	 * Game::MoveFamiliars (Game.cpp:2597): teleport familiars to the protagonist
+	 * on a rest time-skip. The sim has no NPCs list, so it scans every loaded
+	 * map's actors for EA_FAMILIAR (the upstream reads GetBase(IE_EA); the sim's
+	 * EA store is actor.allegiance). Each familiar with a current area is moved
+	 * via MoveBetweenAreasCore (moveActorTo). Deviation: a familiar in an evicted
+	 * map is out of this.maps and not reached (the upstream NPCs list is global).
+	 */
+	moveFamiliars(targetArea, targetPoint, orientation = -1) {
+		const dest = this.maps.find((m) => m.id.toUpperCase() === String(targetArea).toUpperCase());
+		if (!dest) return;
+		const familiars = [];
+		for (const map of this.maps) {
+			for (const actor of map.actors) {
+				if (actor.map && actor.allegiance === EA.FAMILIAR) familiars.push(actor);
+			}
+		}
+		for (const familiar of familiars) {
+			familiar.map.moveActorTo(familiar, dest, { pos: targetPoint, face: orientation });
+		}
 	}
 
 	/** Per-actor XP grant: wisdom bonus (Interface.cpp:4032–4039) + CLASTEXT cap. */
@@ -876,6 +898,11 @@ export class Game extends Scriptable {
 			// Game.cpp:1478 AutoLockDoors (the !healOnly branch; the sim has no
 			// healOnly parameter). A no-op on BG2 (RANDOM_BANTER_DIALOGS off).
 			this.currentMap?.autoLockDoors(this);
+			// Game.cpp:1481-1484: on AT_DAYNIGHT areas, teleport the familiar to
+			// the protagonist (rest already gathers the party in one area).
+			if (this.currentMap && this.currentMap.areaType & AREA_TYPE.DAYNIGHT && this.party[0]) {
+				this.moveFamiliars(this.currentMap.id, this.party[0].pos, -1);
+			}
 		}
 		return this.dayNightChange;
 	}

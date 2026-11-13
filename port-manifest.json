@@ -863,6 +863,14 @@
 			"notes": "Round 273: rest-skip door closing, gated on RANDOM_BANTER_DIALOGS (BG1; BG2 off = no-op). CantAutoClose (DOOR_CANTCLOSE|DOOR_LOCKED) skipped; 50% Roll(1,2,-1) close via setDoorOpen(false). Wired into advanceTime >= 1h limb (!healOnly branch; sim has no healOnly).",
 			"tests": ["packages/sim/test/autolockdoors.test.js"],
 			"round": 273
+		},
+		{
+			"source": "core/Game.cpp:2597 (MoveFamiliars), :1481-1484 (AdvanceTime AT_DAYNIGHT call); core/Map.h:70 (AT_DAYNIGHT)",
+			"target": "packages/sim/src/game.js (Game.moveFamiliars + advanceTime >= hourSize call)",
+			"status": "ported",
+			"notes": "Round 274: rest-skip familiar teleport to protagonist, gated on AREA_TYPE.DAYNIGHT. Scans loaded maps for allegiance===EA.FAMILIAR (no NPCs list; upstream GetBase(IE_EA) global NPCs). moveActorTo (MoveBetweenAreasCore). Evicted-map familiars not reached (deviation). Completes AdvanceTime >= 1h limbs with r272/r273.",
+			"tests": ["packages/sim/test/movefamiliars.test.js"],
+			"round": 274
 		}
 	]
 }
