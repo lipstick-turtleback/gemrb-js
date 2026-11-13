@@ -23,6 +23,7 @@ import { describeActor } from "./debug-label.js";
 import { DOOR_CANTCLOSE, DOOR_LOCKED } from "./doors.js";
 import { monsterAiTick } from "./encounters.js";
 import { info } from "./log.js";
+import { updateModalState } from "./modal.js";
 import { doStepForActor, Movable } from "./movable.js";
 import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
 import { Scriptable } from "./scriptable.js";
@@ -569,6 +570,9 @@ export class AreaMap {
 			monsterAiTick(a, game); // spawned ambush creatures acquire + attack
 			a.update(ctx); // → TickScripting → script slots
 			a.updateActorState?.(game);
+			// Actor.cpp:7942/7972 UpdateModalState runs at the end of the actor's
+			// animation/state update, once per tick (round 283).
+			updateModalState(a, game.gameTime, game);
 			doStepForActor(a, game.gameTime); // DoStepForActor (Map.cpp:678)
 		}
 		// Map.cpp:566–571: display-only (dead/twitching) actors still get

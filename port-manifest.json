@@ -935,6 +935,14 @@
 			"notes": "Round 282: per-tick modal processing — round-boundary application, lingering spells, immobility/blocking-state gate, skill-check→apply/failed→None, FirstApply feedback, ResetPartyCommentTimes. ApplyModal aoe_spell routing (point/area/self). Hot-cache spell read (cold cache async skip); AUTOSEARCH dead on BG2; StopAttack hack unported; map-tick wiring + TryToHide + LingeringSong follow-ups. Modal layer structurally complete. 9 new pins (29 total modal).",
 			"tests": ["packages/sim/test/modal.test.js"],
 			"round": 282
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:7942/7972 (UpdateModalState call sites in the actor animation/state update)",
+			"target": "packages/sim/src/map.js (updateScripts actor loop calls updateModalState after updateActorState)",
+			"status": "ported",
+			"notes": "Round 283: wire the modal layer into the per-tick actor update so modal abilities run during normal map ticks. Map.updateScripts freezes without a party member on the map (area-activation guard). 1 new pin (30 total modal).",
+			"tests": ["packages/sim/test/modal.test.js"],
+			"round": 283
 		}
 	]
 }

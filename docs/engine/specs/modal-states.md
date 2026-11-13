@@ -5,10 +5,10 @@ Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_modal_movement_check` :8643, op 0x16b).
 Status: **state machine ported round 279; SetModalSpell + the modal.2da table
 ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281;
-UpdateModalState + ApplyModal ported round 282** — the modal-ability layer (bard
-song / detect traps / stealth / turn undead / shaman dance) is structurally
-complete. TryToHide (the hide-in-shadows skill check), the LingeringSong feat, and
-wiring updateModalState into the map tick are follow-ups.
+UpdateModalState + ApplyModal ported round 282; wired into the map tick round
+283** — the modal-ability layer (bard song / detect traps / stealth / turn undead
+/ shaman dance) runs in the sim. TryToHide (the hide-in-shadows skill check) and
+the LingeringSong feat are follow-ups.
 
 ## The Modal enum (Actor.h:50–58)
 

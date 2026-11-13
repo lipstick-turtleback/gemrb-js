@@ -321,3 +321,13 @@ test("updateModalState resets the party comment times", () => {
 	updateModalState(a, g.time.roundSize, g);
 	assert.ok(a.nextComment > 0, "ResetPartyCommentTimes ran");
 });
+
+test("the map tick runs updateModalState (Actor.cpp:7942/7972 wiring)", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	g.party.push(a); // the map update freezes without a party member on the map
+	g.gameTime = g.time.roundSize; // a round boundary
+	map.updateScripts(g);
+	assert.equal(a.hp, 15, "the map tick applied the modal spell");
+	assert.equal(a.modal.lastApplyTime, g.time.roundSize);
+});

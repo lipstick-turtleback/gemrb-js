@@ -6062,3 +6062,18 @@ updateModalState into the map tick + TryToHide + the LingeringSong feat are foll
 parameter1, so a heal needs a POSITIVE parameter1. Verify: unit 1237 (1178
 disc-gated-off), GRB_TEST_DATA=1 1237/1237, biome 12 baseline warnings, build:web ok.
 e2e skipped per ruleset.
+
+## 2026-11-13 — round 283: wire UpdateModalState into the map tick (Actor.cpp:7942/7972)
+
+Wired updateModalState into the sim's per-tick actor update so the modal-ability
+layer actually runs. GemRB calls UpdateModalState(game->GameTime) at the end of the
+actor's animation/state update (Actor.cpp:7942 and :7972, both once per tick); the
+sim's map.js updateScripts actor loop now calls updateModalState(a, game.gameTime,
+game) right after a.updateActorState?.(game) (the animation/state-update seam) and
+before doStepForActor. The modal layer (r279–r282) is now live: a STEALTH/DETECT_TRAPS/
+TURN_UNDEAD/BATTLE_SONG actor applies its modal spell on each round boundary during
+normal map ticks. Test gotcha pinned: map.updateScripts freezes without a party member
+on the map (the Map.cpp:428–449 area-activation guard, map.js:530), so the wiring test
+adds the actor to game.party. 1 new pin in modal.test.js (30 total). Verify: unit 1238
+(1179 disc-gated-off), GRB_TEST_DATA=1 1238/1238, biome 12 baseline warnings, build:web
+ok. e2e skipped per ruleset.
