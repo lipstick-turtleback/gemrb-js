@@ -189,8 +189,13 @@ complete when the port is.
 
 1. ~~Owner confirms the package shape~~ — **done round 308**: `packages/engine`.
 2. ~~Fix the P0 sign bug in the current sim~~ — **done round 308** (decisions.md).
-3. ~~Wave 0 start~~ — **started round 308**: Region.h/.cpp + Geometry.h/.cpp
-   ported 1:1 and `verified` (26 pins), proving the per-file loop end-to-end.
-   Next wave-0 files: the remaining foundations (Streams semantics already in
-   core's BinaryReader — audit + mark; Core.cpp utils, Debug/Log levels,
-   StringView/Holder conventions), then wave 1 data classes (Item/Spell/Effect).
+3. ~~Wave 0 start~~ — **rounds 308–309**: Region/Geometry + RNG (mt19937_64,
+   reference-vector pinned) + globals/GFFlags + Debug + ie_types + versions +
+   errors, all `verified` (51 engine pins); C++ infrastructure dispositions
+   recorded. Ledger at 11.3%.
+4. **Next**: Core.cpp (Distance/PersonalDistance/Feet2Pixels/WithinRange/
+   EARelation/Schedule — the globals.h-declared family; sim has behavioral
+   versions in combat.js to re-point), then the remaining wave-0 constants
+   (damages.h, overlays.h, ie_feats.h, ie_cursors.h, defsounds.h, voodooconst.h,
+   SClassID.h, RGBAColor.h, Palette) and Streams audit; then wave 1 data classes
+   (Item/Spell/Effect).

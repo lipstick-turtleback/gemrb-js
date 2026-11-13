@@ -1,0 +1,180 @@
+// Faithful 1:1 port of GemRB core/RNG.h + core/RNG.cpp (round 309, wave 0).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Upstream is std::mt19937_64 + std::uniform_int_distribution /
+// std::bernoulli_distribution. The distribution algorithms are
+// implementation-defined; this port pins **libstdc++ (GCC/Linux)** — GemRB's
+// reference toolchain (decisions.md round 309). BigInt carries the 64-bit
+// state exactly; Number() conversion happens only at the int32 result
+// boundary (and the canonical-double division, which is exact).
+//
+// Deviations (documented, AGENTS rule 1):
+// - The time-hash seeding constructor (RNG.cpp:19–35) is replaced by explicit
+//   seeding: the engine must be deterministic (injected-RNG law). The default
+//   seed is std::mt19937_64's own default 5489, not a timestamp.
+// - The thread_local singleton (RNG.cpp:40–44) becomes a module instance with
+//   an explicit seedInstance() for tests/hosts; RAND/RandomPoint/RandomFlip
+//   keep their upstream free-function shape against it.
+
+const N = 312;
+const M = 156;
+const MATRIX_A = 0xb5026f5aa96619e9n;
+const UPPER_MASK = 0xffffffff80000000n; // most significant 33 bits
+const LOWER_MASK = 0x7fffffffn; // least significant 31 bits
+const MASK64 = 0xffffffffffffffffn;
+const INIT_MULT = 6364136223846793005n;
+
+/**
+ * std::mt19937_64 — the 64-bit Mersenne Twister (Matsumoto & Nishimura).
+ * Seeding and tempering follow the C++ standard's exact constants; the
+ * reference vector (seed 5489 → 14514284786278117030, …) is pinned in the
+ * test suite.
+ */
+export class MT19937_64 {
+	constructor(seed = 5489n) {
+		this.mt = new Array(N);
+		this.index = N;
+		this.seed(seed);
+	}
+
+	/** seed() — standard init: mt[i] = f*(mt[i-1] ^ (mt[i-1] >> 62)) + i. */
+	seed(s) {
+		this.mt[0] = BigInt(s) & MASK64;
+		for (let i = 1; i < N; i++) {
+			const prev = this.mt[i - 1];
+			this.mt[i] = (INIT_MULT * (prev ^ (prev >> 62n)) + BigInt(i)) & MASK64;
+		}
+		this.index = N;
+	}
+
+	twist() {
+		for (let i = 0; i < N; i++) {
+			const x = (this.mt[i] & UPPER_MASK) | (this.mt[(i + 1) % N] & LOWER_MASK);
+			let xA = x >> 1n;
+			if (x & 1n) xA ^= MATRIX_A;
+			this.mt[i] = this.mt[(i + M) % N] ^ xA;
+		}
+		this.index = 0;
+	}
+
+	/** operator() — one tempered 64-bit draw (u=29/d=0x5555…, s=17/b=0x71D6…,
+	 * t=37/c=0xFFF7…, l=43 — the standard mt19937_64 tempering). */
+	next() {
+		if (this.index >= N) this.twist();
+		let x = this.mt[this.index++];
+		x ^= (x >> 29n) & 0x5555555555555555n;
+		x ^= (x << 17n) & 0x71d67fffeda60000n;
+		x ^= (x << 37n) & 0xfff7eee000000000n;
+		x ^= x >> 43n;
+		return x & MASK64;
+	}
+
+	min() {
+		return 0n;
+	}
+
+	max() {
+		return MASK64;
+	}
+}
+
+/**
+ * std::uniform_int_distribution (libstdc++ bits/uniform_int_dist.h) for an
+ * int32 [a,b] over mt19937_64: downscale with rejection.
+ *   uerange = b-a+1; scaling = (2^64-1)/uerange; past = uerange*scaling;
+ *   draw until ret < past; ret /= scaling; + a.
+ * The upscaling branch (urngrange < urange) cannot fire for int32 ranges over
+ * a 64-bit engine — omitted, like the C++ template's dead instantiation.
+ */
+function uniformInt(engine, a, b) {
+	const urngrange = MASK64; // max() - min()
+	const urange = BigInt(b - a);
+	if (urngrange > urange) {
+		const uerange = urange + 1n;
+		const scaling = urngrange / uerange;
+		const past = uerange * scaling;
+		let ret;
+		do {
+			ret = engine.next();
+		} while (ret >= past);
+		return Number(ret / scaling) + a;
+	}
+	// full-range equality branch (not reachable for int32, kept for shape)
+	return Number(engine.next()) + a;
+}
+
+/**
+ * RNG (RNG.h:27–70). rand() carries the upstream quirks: min==max returns
+ * without a draw; (0, negative) computes −rand(0, +|max|) (the "rand() % -foo"
+ * rescue); min>max is an upstream assert(false) → RangeError here.
+ */
+export class RNG {
+	constructor(seed) {
+		this.engine = new MT19937_64(seed === undefined ? 5489n : BigInt(seed));
+	}
+
+	/** rand<NUM_T=int32_t> (RNG.h:36–60); default max = INT32_MAX-1. */
+	rand(min = 0, max = 0x7ffffffe) {
+		let signum = 1;
+		let hi = max;
+		if (min === max) {
+			// "For complete fairness and equal timing, this should be a roll,
+			// but let's skip it anyway" (RNG.h:40–42)
+			return max;
+		}
+		if (min === 0 && max < 0) {
+			signum = -1;
+			hi = -max;
+		} else if (min > max) {
+			throw new RangeError("RNG.rand: min > max (upstream assert, RNG.h:50)");
+		}
+		return signum * uniformInt(this.engine, min, hi);
+	}
+
+	/**
+	 * randPct (RNG.h:62–66) — std::bernoulli_distribution(pct): libstdc++
+	 * compares generate_canonical<double,53>(engine) < pct. For mt19937_64
+	 * that is ONE draw: k = ceil(53/64) = 1, canonical = draw / 2^64 (the
+	 * double rounding of the 64-bit integer is Number()'s own round-to-nearest,
+	 * identical to the C++ static_cast; the /2^64 is exact).
+	 */
+	randPct(pct) {
+		return Number(this.engine.next()) / 2 ** 64 < pct;
+	}
+}
+
+// --- singleton + free functions (RNG.h:72–95) ------------------------------
+
+let instance = null;
+
+/** RNG::getInstance() (RNG.cpp:40–44) — lazy module singleton. */
+export function getInstance() {
+	if (!instance) instance = new RNG();
+	return instance;
+}
+
+/**
+ * Deterministic re-seed of the singleton (deviation: upstream seeds once from
+ * a time hash; hosts/tests inject the seed — the injected-RNG law).
+ */
+export function seedInstance(seed) {
+	instance = new RNG(seed);
+	return instance;
+}
+
+/** RAND(min, max) (RNG.h:72–86) — int32 form; the <short promotion is a no-op here. */
+export function RAND(min = 0, max = 0x7ffffffe) {
+	return getInstance().rand(min, max);
+}
+
+/** RandomPoint (RNG.h:88–94) — x draw first, then y (order matters). */
+export function RandomPoint(xmin = 0, xmax = 0x7ffffffe, ymin = 0, ymax = 0x7ffffffe) {
+	const x = RAND(xmin, xmax);
+	const y = RAND(ymin, ymax);
+	return { x, y };
+}
+
+/** RandomFlip (RNG.h:96–99) — rand(0,1). */
+export function RandomFlip() {
+	return getInstance().rand(0, 1);
+}

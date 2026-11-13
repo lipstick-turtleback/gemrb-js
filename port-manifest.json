@@ -1351,9 +1351,11 @@
 		"core/Callback.h": {
 			"loc": 31,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "std::function/bind — JS functions",
+			"round": 309
 		},
 		"core/CharAnimations.cpp": {
 			"loc": 3031,
@@ -1396,14 +1398,20 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Debug.js",
+			"tests": ["packages/engine/test/globals.test.js"],
+			"round": 309
 		},
 		"core/Debug.h": {
 			"loc": 33,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Debug.js",
+			"tests": ["packages/engine/test/globals.test.js"],
+			"round": 309
 		},
 		"core/Dialog.cpp": {
 			"loc": 56,
@@ -1492,9 +1500,11 @@
 		"core/EnumFlags.h": {
 			"loc": 96,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "C++ enum bit-op templates — JS native bitwise ops on numeric enums are the direct equivalent (no runtime behavior)",
+			"round": 309
 		},
 		"core/EnumIndex.h": {
 			"loc": 209,
@@ -2059,9 +2069,11 @@
 		"core/Holder.h": {
 			"loc": 24,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "shared_ptr alias — GC (full-port-plan convention)",
+			"round": 309
 		},
 		"core/ImageFactory.cpp": {
 			"loc": 17,
@@ -2578,14 +2590,22 @@
 			"functions": 1,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/RNG.js",
+			"tests": ["packages/engine/test/rng.test.js"],
+			"round": 309,
+			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed"
 		},
 		"core/RNG.h": {
 			"loc": 102,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/RNG.js",
+			"tests": ["packages/engine/test/rng.test.js"],
+			"round": 309,
+			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed"
 		},
 		"core/SaveGame.h": {
 			"loc": 77,
@@ -2947,9 +2967,11 @@
 		"core/Streams/File.h": {
 			"loc": 30,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 0,
-			"status": "not-started"
+			"status": "not-started",
+			"notes": "abstract file interface — platform fs contract (platform-interface.md)",
+			"round": 309
 		},
 		"core/Streams/FileCache.cpp": {
 			"loc": 46,
@@ -3010,16 +3032,20 @@
 		"core/Streams/PosixFile.cpp": {
 			"loc": 83,
 			"functions": 9,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "POSIX file API — @grb/platform-node fs adapter",
+			"round": 309
 		},
 		"core/Streams/PosixFile.h": {
 			"loc": 40,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "POSIX file API — @grb/platform-node fs adapter",
+			"round": 309
 		},
 		"core/Streams/SlicedStream.cpp": {
 			"loc": 102,
@@ -3311,9 +3337,11 @@
 		"includes/attributes.h": {
 			"loc": 27,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "compiler attributes — no JS counterpart",
+			"round": 309
 		},
 		"includes/CircularBuffer.h": {
 			"loc": 72,
@@ -3325,9 +3353,11 @@
 		"includes/CocoaWrapper.h": {
 			"loc": 42,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "macOS glue — host-side",
+			"round": 309
 		},
 		"includes/damages.h": {
 			"loc": 45,
@@ -3348,14 +3378,19 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/errors.js",
+			"tests": ["packages/engine/test/globals.test.js"],
+			"round": 309
 		},
 		"includes/exports.h": {
 			"loc": 68,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "DLL export macros — ESM exports",
+			"round": 309
 		},
 		"includes/fmt/args.h": {
 			"loc": 221,
@@ -3395,9 +3430,11 @@
 		"includes/fmt/core.h": {
 			"loc": 6,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "fmt formatting library — JS template literals",
+			"round": 309
 		},
 		"includes/fmt/format-inl.h": {
 			"loc": 1949,
@@ -3460,7 +3497,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/globals.js",
+			"tests": ["packages/engine/test/globals.test.js"],
+			"round": 309,
+			"notes": "GFFlags registry + BitOp/SetBits + strto*; Distance/Feet2Pixels family implemented in Core.cpp (pending)"
 		},
 		"includes/ie_cursors.h": {
 			"loc": 48,
@@ -3488,7 +3529,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/ie_types.js",
+			"tests": ["packages/engine/test/ie-types.test.js"],
+			"round": 309,
+			"notes": "ieStrRef + ieVarsMap + MakeVariable + DiffMode; ie* aliases are the masking conventions"
 		},
 		"includes/opcode_params.h": {
 			"loc": 290,
@@ -3507,9 +3552,11 @@
 		"includes/Platform.h": {
 			"loc": 29,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "OS detection — platform adapters (platform-interface.md)",
+			"round": 309
 		},
 		"includes/plugindef.h": {
 			"loc": 210,
@@ -3521,30 +3568,38 @@
 		"includes/Plugins/ImporterPlugin.h": {
 			"loc": 41,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 0,
-			"status": "not-started"
+			"status": "not-started",
+			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"round": 309
 		},
 		"includes/Plugins/IndexedArchive.h": {
 			"loc": 24,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 0,
-			"status": "not-started"
+			"status": "not-started",
+			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"round": 309
 		},
 		"includes/Plugins/TileMapMgr.h": {
 			"loc": 33,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 0,
-			"status": "not-started"
+			"status": "not-started",
+			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"round": 309
 		},
 		"includes/Plugins/TileSetMgr.h": {
 			"loc": 27,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 0,
-			"status": "not-started"
+			"status": "not-started",
+			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"round": 309
 		},
 		"includes/Predicates.h": {
 			"loc": 68,
@@ -3579,7 +3634,10 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/versions.js",
+			"tests": ["packages/engine/test/ie-types.test.js"],
+			"round": 309
 		},
 		"includes/voodooconst.h": {
 			"loc": 53,
@@ -3591,9 +3649,11 @@
 		"includes/win32def.h": {
 			"loc": 32,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"notes": "Windows type definitions — JS numbers + masking conventions",
+			"round": 309
 		},
 		"plugins/2DAImporter/2DAImporter.cpp": {
 			"loc": 200,

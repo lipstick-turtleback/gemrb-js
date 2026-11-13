@@ -6539,3 +6539,49 @@ Quirks dug and kept (rule 10):
   half-open everywhere; `SearchmapPoint(Point)` truncates negatives toward zero
   (−1px → tile 0). `Distance` is deliberately sqrt-not-hypot (Geometry.h:24–38
   upstream comment: exact-integer range at IE map scales).
+
+## 2026-11-13 — round 309: wave-0 foundations — faithful RNG (mt19937_64), globals/GFFlags, Debug, ie_types, versions
+
+Second pass through the per-file loop; six more oracle files `verified`
+(ledger 10.7% → 11.3%), plus honest dispositions for the C++ infrastructure.
+
+- **RNG contest resolved — the sim's rng.js is NOT MT19937.** The full-port-plan
+  map claimed "RNG.cpp → rng.js ✅ MT19937", but `packages/sim/src/rng.js` is a
+  32-bit xorshift with `floor(rng()*sides)` rolls. Upstream is
+  **`std::mt19937_64`** (`RNG.h:30`) + `std::uniform_int_distribution` /
+  `std::bernoulli_distribution`. The faithful port now lives in
+  `packages/engine/src/core/RNG.js`: BigInt 64-bit state, standard seeding
+  (f=6364136223846793005, shift 62), tempering u=29/d=0x5555…, s=17/b=0x71D6…,
+  t=37/c=0xFFF7…, l=43 — **pinned against the reference vectors** (seed 5489 →
+  14514284786278117030, …, 10 consecutive exact 64-bit matches). The sim keeps
+  its xorshift (behavioral reference, injected-RNG determinism); engine
+  consumers will ride the faithful RNG as waves land.
+- **Toolchain choice (distribution algorithms are implementation-defined):**
+  the port pins **libstdc++ (GCC/Linux)** — GemRB's reference toolchain:
+  downscale-with-rejection (`scaling = (2^64−1)/uerange`, `past = uerange*scaling`,
+  draw until `< past`, divide). bernoulli = `generate_canonical<double,53> < p`,
+  which for mt19937_64 is ONE draw / 2^64 (k=ceil(53/64)=1). Differential traces
+  vs a GemRB build must use the same toolchain; a libc++ build would diverge in
+  the distribution layer, not the engine.
+- **RNG quirks kept** (RNG.h:36–60): min==max returns without a draw; the
+  `rand() % -foo` rescue (min 0, max<0 → −rand(0,|max|)); min>max is an upstream
+  assert → RangeError. Deviations: time-hash seeding (RNG.cpp:19–35) replaced by
+  explicit injected seeds (default 5489, std's own); thread_local singleton →
+  module instance + seedInstance().
+- **globals.h ported**: the **GFFlags registry** (91 flags, order-is-value,
+  transcribed mechanically from the enum) — the backbone of the "all variants
+  behind flags" law; BitOp/SetBits (incl. the SET/NAND gemrb extensions; JS
+  deviation: returns the new value, null on invalid op — numbers are values);
+  strtol/strtoul base-0 parsing with type clamping (octal "08" stops at the 8;
+  positives saturate then clamp, negatives wrap-to-huge then clamp).
+- **ie_types.h ported**: ieStrRef hardcoded strrefs (INVALID=0xFFFFFFFF, BIO
+  range, ALTREF, ROLL0–23), **ieVarsMap** (insertion-ordered case-insensitive
+  variable map; the Create-duplicates-order quirk kept), MakeVariable (32
+  SOURCE-char budget, whitespace counts against it), DiffMode (−1..11).
+  versions.h (GAM/CRE/ARE version enums), errors.h, Debug.h/.cpp (DebugMode
+  bitmask) likewise verified. 51 engine pins total.
+- **Infrastructure dispositions** (ledger honesty): EnumFlags.h, fmt/core.h,
+  win32def.h, exports.h, Platform.h, CocoaWrapper.h, attributes.h, Holder.h,
+  Callback.h, PosixFile → `replaced` with per-file reasons (JS bitwise ops,
+  template literals, ESM, GC, platform adapters); File.h + the Plugins/*
+  interfaces → `seam` (platform fs / ESM-import contracts).
