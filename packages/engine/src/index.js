@@ -55,6 +55,7 @@ export {
 	triggeredEffect,
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
+export { Game } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
 export { GroupType, getGroup, isInObjectRect } from "./core/GameScript/GSUtils.js";
@@ -130,6 +131,7 @@ export {
 	RESREF_SIZE,
 } from "./core/ie_types.js";
 export { Journal, JournalSection } from "./core/Journal.js";
+export { AreaMap } from "./core/Map.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
 export { makeEffectDesc, OpcodeRegistry } from "./core/OpcodeRegistry.js";
 export {

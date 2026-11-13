@@ -77,12 +77,12 @@ these notes are the fine-grained view for the giant files).
 | `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial | Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handle |
 | `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | Direct False, True, OR and OnCreation handlers registered; remaining handlers open. Scoped comparisons, timer predicates and Switch in VariableLinks.js. NumTime |
 | `core/Interface.cpp` | 4,292 | 156 | 5 | partial |  / ReadDamageTypeTable (dmginfo) ported into GameData |
-| `core/Map.cpp` | 3,518 | 148 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
+| `core/Map.cpp` | 3,518 | 148 | 5 | partial | Actor attachment and area actor, scriptable and dialogue lookup. Loading, map tick and spatial behavior remain open. |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373 | 0 | 3 | not-started |  |
 | `core/CharAnimations.cpp` | 3,031 | 58 | 6 | partial | stance/animation selection law (sim-side); raster is host |
 | `core/GUI/GameControl.cpp` | 2,931 | 89 | 7 | partial | interaction/cursor/default-action law is behavior — port; window chrome stays DOM |
 | `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial | IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. Scoped variable operations in ScriptVariables.js. BeginDialog and  |
-| `core/Game.cpp` | 2,622 | 101 | 5 | partial | Journal records, mutation, lookup and feedback ported. Remaining Game state and orchestration open. |
+| `core/Game.cpp` | 2,622 | 101 | 5 | partial | Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open. |
 | `core/EffectQueue.cpp` | 2,521 | 85 | 1 | partial | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |
 | `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial | Script cache, compiled stream loop, execution, cutscene, text wrappers and IDS initialization ported. Ordered link tables currently include only ported handlers |
 | `core/Projectile.cpp` | 2,258 | 67 | 6 | partial | _sim behavioral coverage only — faithful engine not started_ |

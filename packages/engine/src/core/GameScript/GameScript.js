@@ -83,7 +83,9 @@ export class ScriptRuntime {
 				hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
 			});
 		this.journal =
-			journal ?? new Journal(this.variables.game ?? {}, { ...journalOptions, hasFeature });
+			journal ??
+			this.variables.game?.journal ??
+			new Journal(this.variables.game ?? {}, { ...journalOptions, hasFeature });
 		this.dialogHandler = dialogHandler;
 		this.dialogTokens = dialogTokens;
 		this.dialogMovement = dialogMovement;

@@ -1856,12 +1856,14 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 348,
+			"round": 349,
 			"tests": [
-				"packages/engine/test/journal.test.js"
+				"packages/engine/test/journal.test.js",
+				"packages/engine/test/game-area.test.js",
+				"packages/engine/test/script-variables.test.js"
 			],
-			"target": "packages/engine/src/core/Journal.js",
-			"notes": "Journal records, mutation, lookup and feedback ported. Remaining Game state and orchestration open."
+			"target": "packages/engine/src/core/Game.js",
+			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1869,12 +1871,14 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 348,
+			"round": 349,
 			"tests": [
-				"packages/engine/test/journal.test.js"
+				"packages/engine/test/journal.test.js",
+				"packages/engine/test/game-area.test.js",
+				"packages/engine/test/script-variables.test.js"
 			],
-			"target": "packages/engine/src/core/Journal.js",
-			"notes": "Journal records, mutation, lookup and feedback ported. Remaining Game state and orchestration open."
+			"target": "packages/engine/src/core/Game.js",
+			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,
@@ -2735,14 +2739,28 @@
 			"functions": 148,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Map.js",
+			"notes": "Actor attachment and area actor, scriptable and dialogue lookup. Loading, map tick and spatial behavior remain open.",
+			"round": 349,
+			"tests": [
+				"packages/engine/test/game-area.test.js",
+				"packages/engine/test/script-variables.test.js"
+			]
 		},
 		"core/Map.h": {
 			"loc": 647,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Map.js",
+			"notes": "Actor attachment and area actor, scriptable and dialogue lookup. Loading, map tick and spatial behavior remain open.",
+			"round": 349,
+			"tests": [
+				"packages/engine/test/game-area.test.js",
+				"packages/engine/test/script-variables.test.js"
+			]
 		},
 		"core/MapMgr.h": {
 			"loc": 37,

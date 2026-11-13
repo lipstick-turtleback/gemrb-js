@@ -7743,3 +7743,18 @@ duplicate handling, section moves, group deletion and feedback
   headless tests cover dialogue writes, registered actions and a GAM
   round trip. Campaign save orchestration and host presentation remain
   separate work.
+
+## 2026-11-13 — round 349: structural Game and area registries (wave 5)
+
+Ported loaded-area ordering, current-area state, party and NPC lookups,
+actor and scriptable IDs, and area dialogue lookup. Script matching,
+scoped variables and dialogue can now use the same structural Game and
+AreaMap. The runtime reuses the game's journal. The
+[lookup spec](specs/game-area-lookup.md) records lookup order, dead party
+slots and the injected area services.
+
+- Headless coverage runs registered journal, variable and dialogue actions
+  through these registries. The original BG2 demo's AR0602 startup test
+  now uses the structural Game and AreaMap for its authored write.
+- ARE loading, area-entry side effects, fog and PST item dialogue are
+  injected pending their direct ports.

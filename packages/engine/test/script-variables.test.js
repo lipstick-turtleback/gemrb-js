@@ -5,6 +5,8 @@ import { test } from "node:test";
 import { parseIds } from "@grb/core";
 import { TF_NEGATE } from "../src/core/GameScript/ScriptFlags.js";
 import {
+	AreaMap,
+	Game,
 	GFFlags,
 	ieVarsMap,
 	initializeIEScript,
@@ -233,9 +235,7 @@ test("the structural runtime applies the BG2 demo's authored AR0602 startup vari
 	}
 	tables.gemtrig = parseIds(UNHARDCODED_SHARED["gemtrig.ids"]);
 	const bytes = await scheduler.getBytes("AR0602", TYPE_BY_EXT.bcs);
-	const game = gameState();
-	game.findMap = (name) => (name === "AR0602" ? 0 : -1);
-	game.getMap = () => sender;
+	const game = new Game();
 	const { runtime } = initializeIEScript({
 		game,
 		loadSymbol: (name) => tables[name],
@@ -245,7 +245,9 @@ test("the structural runtime applies the BG2 demo's authored AR0602 startup vari
 			),
 		runtimeOptions: { readScriptStream: () => new MemoryStream("AR0602", bytes), rand: () => 0 },
 	});
-	const sender = new Scriptable(ScriptableType.ST_AREA, { scriptRuntime: runtime });
+	const sender = new AreaMap("AR0602", null, { scriptRuntime: runtime });
+	game.addMap(sender);
+	game.getMap("AR0602", true);
 	sender.setScript("AR0602", 0);
 	sender.update();
 	assert.equal(sender.locals.find("NewGame")?.value, 1);
