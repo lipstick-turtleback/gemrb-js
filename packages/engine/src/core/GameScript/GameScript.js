@@ -3,11 +3,14 @@
 // the dispatch tables and RandomNumValue shared by a game's ScriptRuntime.
 
 import { GA, IE } from "../../includes/ie_stats.js";
+import { SClassID } from "../../includes/SClassID.js";
+import { RCCache } from "../Cache.js";
 import { ScriptableType } from "../Core.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
+import { ParseBCS } from "./ParseBCS.js";
 import {
 	ACF_OVERRIDE,
 	ACF_REALLOW_SCRIPTS,
@@ -46,6 +49,8 @@ export class ScriptRuntime {
 		setCutSceneRunner = () => {},
 		generateAction,
 		generateTrigger,
+		readScriptStream = () => null,
+		parser,
 	} = {}) {
 		this.triggers = triggers;
 		this.actions = actions;
@@ -63,6 +68,26 @@ export class ScriptRuntime {
 		this.generateAction = generateAction;
 		this.generateTrigger = generateTrigger;
 		this.randomNumValue = 0;
+		this.readScriptStream = readScriptStream;
+		this.parser = parser ?? new ParseBCS({ actionFlags, log });
+		this.bcsCache = new RCCache();
+	}
+
+	/** CacheScript and constructor (GameScript.cpp:1804–1809,1816–1849). */
+	createScript(name, owner, level, ai = false) {
+		// ResRef comparison folds case, and the cache key excludes the resource type.
+		const key = name.toLowerCase();
+		let script = this.bcsCache.getResource(key);
+		if (!script) {
+			const type = ai ? SClassID.IE_BS_CLASS_ID : SClassID.IE_BCS_CLASS_ID;
+			const stream = this.readScriptStream(name, type);
+			if (stream) script = this.parser.readScript(stream);
+			if (script) this.bcsCache.setAt(key, script);
+		}
+		const instance = new GameScript(name, owner, script, this);
+		instance.scriptlevel = level;
+		if (script) instance.releaseCachedScript = () => this.bcsCache.decRef(key, true);
+		return instance;
 	}
 
 	/** Condition::Evaluate (GameScript.cpp:2020–2064). */
@@ -253,6 +278,14 @@ export class GameScript {
 		this.lastResponseBlock = -1;
 		this.running = false;
 		this.dead = false;
+		this.releaseCachedScript = null;
+	}
+
+	/** Cache lifetime follows slot ownership (GameScript.cpp:1811–1814). */
+	dispose() {
+		this.releaseCachedScript?.();
+		this.releaseCachedScript = null;
+		this.script = null;
 	}
 
 	/** Update (GameScript.cpp:1859–1927). The optional objects carry bool* output values. */

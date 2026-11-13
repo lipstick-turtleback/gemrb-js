@@ -4,11 +4,11 @@
 //
 // Scriptable is the base for Actor/Door/Container/InfoPoint/Area. This slice
 // ports the state fields, the constant vocabularies, and the non-executor
-// methods. ProcessActions uses the GameScript dispatcher. The outer
-// Update/TickScripting/ExecuteScript and spellcasting arrive in later slices.
+// methods. Script scheduling and queue processing use GameScript. Actor
+// policy and game-control queries arrive through engine services.
 // Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
 
-import { IE } from "../../includes/ie_stats.js";
+import { GA, IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
 import {
 	ACF_OVERRIDE,
@@ -37,6 +37,12 @@ export const SCR = Object.freeze({
 });
 export const MAX_SCRIPTS = 8;
 export const AI_SCRIPT_LEVEL = 4; // GameScript.h:340
+const CS_PARTY_AI = 1; // Game.h:68
+const SELECT_QUIET = 2; // Game.h:58
+const EF_PORTRAIT = 4; // Interface.h:156
+const DF_POSTPONE_SCRIPTS = 256; // GameControlDefs.h:17
+const BATTLE_SONG = 1; // Actor.h:50–56
+const SHAMAN_DANCE = 5;
 
 // pst trap flags (portal) (Scriptable.h:54–55)
 export const PORTAL_CURSOR = 1;
@@ -313,6 +319,30 @@ export class Scriptable {
 		this.area = map;
 	}
 
+	/** SetScript (Scriptable.cpp:120–138). */
+	setScript(name, index, ai = false) {
+		if (!Number.isInteger(index) || index < 0 || index >= MAX_SCRIPTS) {
+			throw new RangeError("Invalid script index");
+		}
+		const previous = this.Scripts[index];
+		if (previous?.running) {
+			previous.dead = true;
+		} else {
+			previous?.dispose();
+		}
+		// A running script stays in its slot when it clears itself. The slot
+		// loop releases it after Update, unless a replacement has taken over.
+		if (!previous?.running) this.Scripts[index] = null;
+		if (name && (this.services.useAsLibrary || name.toLowerCase() !== "none")) {
+			this.Scripts[index] = this.services.scriptRuntime.createScript(
+				name,
+				this,
+				index,
+				ai && index === AI_SCRIPT_LEVEL,
+			);
+		}
+	}
+
 	/** SetSpellResRef (Scriptable.cpp:140–143). */
 	setSpellResRef(resref) {
 		this.SpellResRef = resref;
@@ -330,6 +360,170 @@ export class Scriptable {
 	isPC() {
 		if (this.Type !== ScriptableType.ST_ACTOR) return false;
 		return this.getStat(IE.IE_EA) <= IE.EA_CHARMED;
+	}
+
+	/** Update (Scriptable.cpp:161–185). */
+	update() {
+		this.Ticks++;
+		this.AdjustedTicks++;
+		if (this.AuraCooldown) this.AuraCooldown--;
+		if (this.UnselectableTimer && --this.UnselectableTimer === 0) {
+			if (this.Type === ScriptableType.ST_ACTOR) {
+				this.services.setCircleSize?.(this);
+				if (this.InParty) {
+					this.services.game?.selectActor(this, true, SELECT_QUIET);
+					this.services.setEventFlag?.(EF_PORTRAIT);
+				}
+			}
+			this.UnselectableType = 0;
+		}
+		this.tickScripting();
+		this.processActions();
+		this.InterruptCasting = false;
+	}
+
+	/** Exploration part of TickScripting (Scriptable.cpp:221–235). */
+	#isScriptRegionExplored(actor, region) {
+		if (!this.area) return true;
+		if (!actor) return this.area.isExplored(this.Pos);
+		const right = region.x + region.w;
+		const bottom = region.y + region.h;
+		return (
+			this.area.isExplored(new Point(right, bottom)) ||
+			this.area.isExplored(new Point(right, region.y)) ||
+			this.area.isExplored(region.origin) ||
+			this.area.isExplored(new Point(region.x, bottom))
+		);
+	}
+
+	/** TickScripting (Scriptable.cpp:187–274). */
+	tickScripting() {
+		if (
+			this.Ticks % 16 !== this.globalID % 16 &&
+			(this.Type !== ScriptableType.ST_AREA || this.Ticks > 1)
+		)
+			return;
+		const actor = this.Type === ScriptableType.ST_ACTOR;
+		const state = actor ? this.getStat(IE.IE_STATE_ID) : 0;
+		if ((this.InternalFlags & (IF.REALLYDIED | IF.JUSTDIED)) === IF.REALLYDIED) return;
+
+		this.ScriptTicks++;
+		let needsUpdate = !this.CurrentAction || this.TriggerCountdown > 0 || this.IdleTicks > 15;
+		if (this.InternalFlags & IF.FORCEUPDATE) {
+			needsUpdate = true;
+			this.InternalFlags &= ~IF.FORCEUPDATE;
+		}
+		const viewport = this.services.gameControl?.viewport?.() ?? new Region();
+		const region = actor ? this.drawingRegion() : null;
+		const explored = this.#isScriptRegionExplored(actor, region);
+		if (!needsUpdate && viewport.pointInside(this.Pos) && explored) needsUpdate = true;
+
+		if (actor && !this.startActive) {
+			const forced =
+				this.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_IGNORE_INHIBIT_AI ||
+				this.getSafeStat(IE.IE_ENABLEOFFSCREENAI);
+			if (!forced) {
+				const ea = this.getSafeStat(IE.IE_EA);
+				if (
+					ea > IE.EA_CONTROLLABLE &&
+					ea < IE.EA_EVILCUTOFF &&
+					(!explored || !region.intersectsRegion(viewport))
+				)
+					return;
+			}
+		}
+		if (state & IE.STATE_CHARMED && this.IdleTicks < 5) needsUpdate = false;
+		if (!needsUpdate) {
+			this.IdleTicks++;
+			return;
+		}
+		if (this.triggers.length) this.TriggerCountdown = 5;
+		this.IdleTicks = 0;
+		this.InternalFlags &= ~IF.JUSTDIED;
+		if (this.TriggerCountdown > 0) this.TriggerCountdown--;
+		this.executeScript(MAX_SCRIPTS);
+	}
+
+	/** ExecuteScript (Scriptable.cpp:276–369). */
+	executeScript(scriptCount = MAX_SCRIPTS) {
+		const { hasFeature, gameControl, game } = this.svc();
+		const areaCutscenes = hasFeature(GFFlags.CUTSCENE_AREASCRIPTS);
+		if (
+			gameControl?.inCutscene?.() &&
+			!(
+				areaCutscenes &&
+				(this.Type === ScriptableType.ST_AREA || this.Type === ScriptableType.ST_PROXIMITY)
+			)
+		)
+			return;
+
+		const busy = this.CurrentAction || this.getNextAction();
+		if (this.InternalFlags & IF.NOINT && busy) return;
+		if (!this.CurrentActionInterruptible) {
+			if (!busy) throw new Error("No current action and no next action.");
+			return;
+		}
+		if (this.CurrentAction?.flags & ACF_OVERRIDE) return;
+
+		const actor = this.Type === ScriptableType.ST_ACTOR;
+		if (actor && (this.getStat(IE.IE_CASTERHOLD) || this.getStat(IE.IE_SUMMONDISABLE))) return;
+		if (
+			this.UnselectableTimer &&
+			!(this.UnselectableType & 1) &&
+			(!actor || !this.InParty || this.getName() !== "Edwin")
+		)
+			return;
+		if (
+			this.Type === ScriptableType.ST_AREA &&
+			!areaCutscenes &&
+			gameControl?.getDialogueFlags?.() & DF_POSTPONE_SCRIPTS
+		)
+			return;
+		if (
+			gameControl?.inDialog?.() &&
+			gameControl.hasDialogParticipant?.(this) &&
+			(!actor || !this.getStat(IE.IE_IGNOREDIALOGPAUSE))
+		)
+			return;
+
+		let count = scriptCount;
+		if (actor) {
+			if (this.InParty && game) {
+				const modal = this.services.getModalState?.(this);
+				if (
+					game.nextBored > 100 &&
+					(this.CurrentAction || modal === BATTLE_SONG || modal === SHAMAN_DANCE) &&
+					this.validTarget(GA.SELECT)
+				) {
+					game.nextBored = 0;
+				}
+				if (!(game.controlStatus & CS_PARTY_AI)) count = 1;
+			}
+			if (this.services.overrideActions?.(this)) {
+				this.clearTriggers();
+				return;
+			}
+		}
+
+		let changed = false;
+		const continuing = { value: false };
+		const done = { value: false };
+		for (this.scriptLevel = 0; this.scriptLevel < count; this.scriptLevel++) {
+			const script = this.Scripts[this.scriptLevel];
+			if (script) {
+				try {
+					changed = script.update(continuing, done) || changed;
+				} finally {
+					if (script.dead) {
+						script.dispose();
+						if (this.Scripts[this.scriptLevel] === script) this.Scripts[this.scriptLevel] = null;
+					}
+				}
+			}
+			if (done.value) break;
+		}
+		if (changed) this.clearTriggers();
+		if (actor) this.services.idleActions?.(this, this.CurrentAction !== null);
 	}
 
 	setWait(time) {
@@ -620,9 +814,6 @@ export class Scriptable {
 	}
 	hasMovementInProgress() {
 		throw new Error("Scriptable.hasMovementInProgress is abstract (Movable)");
-	}
-	update() {
-		throw new Error("Scriptable.update is abstract");
 	}
 	dump() {
 		throw new Error("Scriptable.dump is abstract");

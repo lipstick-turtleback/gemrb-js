@@ -7592,3 +7592,21 @@ handlers, text generation and game-control services. The
 - A compiled-script test runs decoded records through block selection and
   queue processing across a wait. The outer scriptable tick, opcode
   registration and resource caching remain separate slices.
+
+## 2026-11-13 — round 341: script slot lifecycle and outer tick (waves 2, 4)
+
+Ported `Scriptable::SetScript`, `Update`, `TickScripting` and `ExecuteScript`
+against the existing script runner and action queue
+(`Scriptable.cpp:120–138,161–369`). The
+[tick-loop spec](specs/tick-loop.md#5-scriptable-update-and-scheduling)
+records update order, stagger phase, the four fog probes, and the gates
+that run before slot evaluation.
+
+- The runtime loads BCS or BS through an injected stream reader and uses
+  the existing `RCCache`. A case-folded resref is shared across resource
+  types. Slot replacement or removal releases the reference. A running
+  script can replace itself while retaining its own resource until its
+  update returns (`GameScript.cpp:1804–1849`, `Scriptable.cpp:125–136,347–354`).
+- Viewport, dialogue, selection and portrait refresh use game interfaces.
+  Actor modal state, hardcoded overrides, idle behavior and circle refresh
+  use injected actor services pending their direct ports.

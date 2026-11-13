@@ -31,8 +31,14 @@ reader consumes a `DataStream` and returns `{ responseBlocks }` with GemRB's
 condition, response-set, trigger and action fields. `GameScript::CacheScript`
 reads the `SC` prefix, then reads blocks until a line lacks the `CR` prefix.
 It consumes each closing `CR` separately (`GameScript.cpp:1830–1847`).
-The resource cache belongs to the caller. The simulator still uses the
-record API in `packages/core/src/formats/bcs.js`.
+`ScriptRuntime` supplies the stream and owns the reference-counted cache.
+The cache compares resrefs case-insensitively and shares entries between
+BCS and BS requests. Slot 4 selects the BS type for a party AI request.
+A missing or invalid resource leaves the slot inert and is retried on a
+later load. Clearing a slot with an empty name or `NONE` releases its
+reference. Library mode allows `NONE` as a resource name
+(`GameScript.cpp:1804–1849`, `Scriptable.cpp:120–138`).
+The simulator still uses the record API in `packages/core/src/formats/bcs.js`.
 
 ### Compiled selector layout
 
@@ -167,9 +173,10 @@ evaluates blocks and uses ordinary response selection on the original sender
 
 The structural runner consumes decoded BCS records and receives the
 opcode handlers, text generators and game-control services from the caller.
-The outer scriptable tick and script-table initialization are separate
-slices. Existing headless tests drive decoded records through both
-`GameScript.update` and `Scriptable.processActions`.
+[Script scheduling](./tick-loop.md#5-scriptable-update-and-scheduling)
+drives the runner from the outer tick. Opcode table initialization remains
+a separate slice. Headless tests drive decoded records through slot
+evaluation and `Scriptable.processActions`.
 
 ## 5. Trigger/action implementation surface (what to port first)
 

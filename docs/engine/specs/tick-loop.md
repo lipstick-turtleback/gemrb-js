@@ -120,34 +120,67 @@ for ip in infoPoints: ip.Update()
 UpdateSpawns()                                # Map.cpp:2915, §6
 ```
 
-## 5. Actor script scheduling (`Scriptable::TickScripting`, Scriptable.cpp:187)
+## 5. Scriptable update and scheduling
 
-Called once per world tick per actor; decides whether scripts run:
+`Scriptable::Update` increments both tick counters, reduces the aura cooldown,
+and updates the unselectable timer. On expiry, an actor refreshes its circle
+and a party member is selected quietly with a portrait refresh event.
+Scripting runs before action processing. The cast-interruption flag resets
+after both (`Scriptable.cpp:161–185`).
 
-```
-if Ticks % 16 != GlobalID % 16 and (type != ST_AREA or Ticks > 1): return
-needsUpdate = (CurrentAction == null)
-           or TriggerCountdown > 0
-           or IdleTicks > 15
-if needsUpdate:
-    needsUpdate = forced_conditions(actor)
-        # forced: on screen && explored; hostile && visible;
-        # off-screen but EA < EA_CONTROLLABLE or EA > EA_EVILCUTOFF
-        # (PCs, summons, hostile AI always evaluate when off-screen;
-        #  neutral off-screen unexplored actors are skipped in BG2)
-if not needsUpdate: return
-execute scripts:
-    for slot in 0..7:
-        if suppressed(dialog/cutscene/IF_NOINT/ACF_OVERRIDE rules): break
-        if GameScript[slot].Update(continuing, done): ...
-        if done: break
-    TriggerCountdown = 5   # if any trigger fired this evaluation
-```
+`TickScripting` runs at `Ticks % 16 == GlobalID % 16` with an exception
+for an area on its first tick. The phase gate precedes forced updates and
+the death check. An actor with `IF_REALLYDIED` and `IF_JUSTDIED` can evaluate
+once more. A really dead actor without `IF_JUSTDIED` stops before incrementing
+the script tick counter (`Scriptable.cpp:187–206`).
 
-Determinism note: `GlobalID` is assigned in load/creation order, so the
-stagger phase is reproducible for a given save/seed. Our port must assign
-GlobalIDs in creation order. The sim's area script wrapper uses its map's
-ID and gets an unconditional first pass before returning to its phase.
+- An empty current action, positive trigger countdown, more than 15 idle
+  checks or a forced update requests evaluation. The forced flag clears
+  once consumed. A scriptable whose position is on-screen can also
+  request evaluation if explored. Actors check the four corners of their
+  drawing bounds. Other scriptables check their position. A mapless
+  scriptable counts as explored (`Scriptable.cpp:208–238`).
+- Games without `START_ACTIVE` inhibit actors strictly between the
+  controllable and evil cutoffs when unexplored or when their drawing
+  bounds do not intersect the viewport. `MC_IGNORE_INHIBIT_AI` and
+  `IE_ENABLEOFFSCREENAI` bypass this gate. BG2 enables `START_ACTIVE`
+  (`Scriptable.cpp:240–252`, BG2 `gemrb.ini:155`).
+- Charm suppresses updates until five idle checks have accumulated, including
+  when an event requests evaluation. On a permitted pass, existing triggers
+  set the countdown to five, the idle count and `IF_JUSTDIED` clear, and a
+  positive countdown decrements before script slots run
+  (`Scriptable.cpp:254–274`).
+
+`ExecuteScript` applies the following gates before visiting slots
+(`Scriptable.cpp:276–345`):
+
+- Cutscenes suppress scripts unless `CUTSCENE_AREASCRIPTS` permits area or
+  proximity scripts. The same feature exempts area scripts from the
+  final-dialog `DF_POSTPONE_SCRIPTS` gate.
+- A busy sender with `IF_NOINT`, an uninterruptible current or queued action,
+  or a current `ActionOverride` action suppresses evaluation. A false
+  interruptible flag with no current or queued action signals an invariant
+  violation.
+- Actor caster hold or summon-disable stats suppress evaluation. An active
+  unselectable timer with type bit zero clear suppresses evaluation except
+  for a party actor named Edwin.
+- Actual dialog participants skip evaluation unless the actor has
+  `IE_IGNOREDIALOGPAUSE`. This check applies independently of
+  `DF_FREEZE_SCRIPTS`.
+- A selectable party actor with a current action, battle song or shaman
+  dance clears the boredom timer when it exceeds 100. Disabling party AI
+  limits the party actor to its override slot. A hardcoded actor action
+  override consumes triggers and returns before the slot loop.
+
+The slot loop carries `Continue` forward, stops on `done` and clears triggers
+if a slot reported a change. Actor idle handling follows the loop. Running
+scripts can mark themselves dead when replaced or cleared. Their resources
+remain alive through the current update and are released after it, while a
+replacement keeps its slot (`Scriptable.cpp:120–138,347–369`).
+
+The engine takes the viewport, dialog and cutscene state from its game-control
+interface. Actor circle, modal, hardcoded override and idle behavior use
+injected services pending their direct ports.
 
 ## 6. Spawn points & rest interrupts
 
@@ -201,7 +234,7 @@ rest-spawn.test.js.
 | `GlobalTimer`         | `packages/sim/src/time.js` — pure accumulator, no rAF |
 | `Game::UpdateScripts` | `packages/sim/src/game.js` `#updateScripts()`         |
 | `Map::UpdateScripts`  | `packages/sim/src/map.js`                             |
-| `TickScripting`       | `packages/sim/src/scriptable.js`                      |
+| `TickScripting`       | `packages/engine/src/core/Scriptable/Scriptable.js`   |
 | `DoStepForActor`      | `packages/sim/src/movable.js`                         |
 
 The sim package must run headless: `advanceTicks(n)` with an injected RNG

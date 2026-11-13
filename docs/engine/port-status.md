@@ -84,11 +84,11 @@ these notes are the fine-grained view for the giant files).
 | `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial | IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. |
 | `core/Game.cpp` | 2,622 | 101 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/EffectQueue.cpp` | 2,521 | 85 | 1 | partial | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |
-| `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial | CacheScript stream loop, Update, cutscene and text wrappers, trigger/condition evaluation, response selection and action dispatch ported. Opcode setup, resource |
+| `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial | Resource cache, compiled stream loop, Update, cutscene and text wrappers, trigger/condition evaluation, response selection and action dispatch ported. Opcode se |
 | `core/Projectile.cpp` | 2,258 | 67 | 6 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/Inventory.cpp` | 2,237 | 91 | 1 | partial | core storage slice done: slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, equipped-slot arithmetic |
-| `core/Scriptable/Scriptable.cpp` | 1,688 | 64 | 2 | partial | Base state, triggers, timers, visual range and action queue ported, including AddAction, ClearActions and ProcessActions. Outer Update/TickScripting/ExecuteScri |
-| `core/GameScript/GameScript.h` | 1,457 | 0 | 4 | partial | Compiled record and runtime flags ported; GameScript instance and execution methods in GameScript.js. Opcode setup and remaining declarations open. |
+| `core/Scriptable/Scriptable.cpp` | 1,688 | 64 | 2 | partial | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcastin |
+| `core/GameScript/GameScript.h` | 1,457 | 0 | 4 | partial | Compiled record and runtime flags ported; GameScript instance, cached script ownership and execution methods in GameScript.js. Opcode setup and remaining declar |
 | `core/GameScript/Objects.cpp` | 1,389 | 147 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257 | 44 | 3 | not-started |  |
 | `core/Spellbook.cpp` | 1,157 | 57 | 1 | partial | _sim behavioral coverage only — faithful engine not started_ |

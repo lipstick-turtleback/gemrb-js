@@ -1882,10 +1882,11 @@
 			"target": "packages/engine/src/core/GameScript/GameScript.js",
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
-				"packages/engine/test/game-script.test.js"
+				"packages/engine/test/game-script.test.js",
+				"packages/engine/test/script-tick.test.js"
 			],
-			"round": 340,
-			"notes": "CacheScript stream loop, Update, cutscene and text wrappers, trigger/condition evaluation, response selection and action dispatch ported. Opcode setup, resource cache and remaining helpers open."
+			"round": 341,
+			"notes": "Resource cache, compiled stream loop, Update, cutscene and text wrappers, trigger/condition evaluation, response selection and action dispatch ported. Opcode setup and remaining helpers open."
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -1896,10 +1897,11 @@
 			"target": "packages/engine/src/core/GameScript/ScriptFlags.js",
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
-				"packages/engine/test/game-script.test.js"
+				"packages/engine/test/game-script.test.js",
+				"packages/engine/test/script-tick.test.js"
 			],
-			"round": 340,
-			"notes": "Compiled record and runtime flags ported; GameScript instance and execution methods in GameScript.js. Opcode setup and remaining declarations open."
+			"round": 341,
+			"notes": "Compiled record and runtime flags ported; GameScript instance, cached script ownership and execution methods in GameScript.js. Opcode setup and remaining declarations open."
 		},
 		"core/GameScript/GSUtils.cpp": {
 			"loc": 2726,
@@ -3267,10 +3269,11 @@
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
 			"tests": [
 				"packages/engine/test/scriptable.test.js",
-				"packages/engine/test/game-script.test.js"
+				"packages/engine/test/game-script.test.js",
+				"packages/engine/test/script-tick.test.js"
 			],
-			"round": 340,
-			"notes": "Base state, triggers, timers, visual range and action queue ported, including AddAction, ClearActions and ProcessActions. Outer Update/TickScripting/ExecuteScript and spellcasting remain open."
+			"round": 341,
+			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open."
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3281,10 +3284,11 @@
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
 			"tests": [
 				"packages/engine/test/scriptable.test.js",
-				"packages/engine/test/game-script.test.js"
+				"packages/engine/test/game-script.test.js",
+				"packages/engine/test/script-tick.test.js"
 			],
-			"round": 340,
-			"notes": "Base state, triggers, timers, visual range and action queue ported, including AddAction, ClearActions and ProcessActions. Outer Update/TickScripting/ExecuteScript and spellcasting remain open."
+			"round": 341,
+			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open."
 		},
 		"core/Scriptable/Selectable.cpp": {
 			"loc": 119,
