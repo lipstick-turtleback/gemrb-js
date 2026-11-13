@@ -189,8 +189,8 @@ function strToNum(str, signed, bits, base = 0) {
 }
 
 /** strtosigned<T> (globals.h:158–175) — default int32. */
-export function strtosigned(str, bits = 32) {
-	return strToNum(str, true, bits);
+export function strtosigned(str, bits = 32, base = 0) {
+	return strToNum(str, true, bits, base);
 }
 
 /** strtounsigned<T> (globals.h:186–201) — default uint32. */

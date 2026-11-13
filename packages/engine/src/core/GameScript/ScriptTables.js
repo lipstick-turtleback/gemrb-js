@@ -6,6 +6,7 @@ import { TABLE_NPOS } from "../Table.js";
 import { ScriptRuntime } from "./GameScript.js";
 import { Matching } from "./Matching.js";
 import { ParseBCS } from "./ParseBCS.js";
+import { ParseText } from "./ParseText.js";
 import {
 	AF_CHASE,
 	AF_DLG_INSTANT,
@@ -251,7 +252,19 @@ export function initializeIEScript({
 		getObjectFilterName: (id) => objectSymbols.symbolOf(id),
 		warn: (message) => log("warning", message),
 	});
+	const textCompiler = new ParseText({
+		...layout,
+		loadSymbol,
+		actionSymbols,
+		triggerSymbols,
+		overrideActions: gemact,
+		actionFlags: actions.flags,
+		triggerFlags: triggers.flags,
+		log,
+	});
 	const runtime = new ScriptRuntime({
+		generateAction: (text) => textCompiler.generateAction(text),
+		generateTrigger: (text) => textCompiler.generateTrigger(text),
 		...runtimeOptions,
 		hasFeature,
 		log,
@@ -267,6 +280,7 @@ export function initializeIEScript({
 	return {
 		runtime,
 		parser,
+		textCompiler,
 		matching,
 		layout,
 		nextTriggerObjectID,

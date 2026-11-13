@@ -3,7 +3,7 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
-import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT } from "./ScriptFlags.js";
+import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
 
 // Actions.cpp:1076–1122. The count lives in CurrentActionState.
 function wait(sender, ticks) {
@@ -12,9 +12,12 @@ function wait(sender, ticks) {
 	if (sender.CurrentActionState < 0) throw new RangeError("Negative script wait");
 }
 
+const noAction = () => {}; // Actions.cpp:98–101
+
 export const actionLinks = [
+	["actionoverride", noAction, AF_INVALID], // GameScript.cpp:488
 	["continue", () => {}, AF_IMMEDIATE | AF_CONTINUE], // Actions.cpp:1957
-	["noaction", () => {}, 0], // Actions.cpp:98
+	["noaction", noAction, 0],
 	[
 		"setinterrupt",
 		(sender, action) => {

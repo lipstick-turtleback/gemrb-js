@@ -210,6 +210,38 @@ share the resulting dispatch metadata. The JS port treats out-of-range
 action and object indices as invalid and lets per-game tables become
 unreachable with their runtime.
 
+### Text action and trigger compilation
+
+`ParseText` compiles one statement into the same record shape as the
+compiled BCS reader. Action lookup checks `gemact` before the main action
+table. Trigger lookup uses the main trigger table and preserves a leading
+negation. Lookup within each table scans backwards by the name through its
+opening parenthesis (`ParseText.cpp:464–532`).
+
+- Integer parameters use the prototype's optional IDS suffix and accept a
+  numeric token first. Point coordinates always parse as decimal.
+  Values after the second integer overwrite the third integer slot
+  (`ParseText.cpp:28–79,185–205,357–377`).
+- Objects use script names, the dialog-specific IDS field order or
+  innermost-first filters. A bracket nested under filters can leave
+  `-1` as the first filter when the empty object token misses the IDS
+  lookup. Matching skips negative filters. An omitted object at a closing
+  parenthesis becomes Myself (`ParseText.cpp:80–146`,
+  `Matching.cpp:73–76`).
+- Actions normally use object slots one and two. ActionOverride transfers
+  its sender to slot zero of the inner action. Direct actions seed a
+  global-ID selector and `GenerateActionDirect` fills the ID and invalidates
+  the point (`ParseText.cpp:165–173,208–249,534–544`).
+- Merged strings reserve six characters for scope and require the context
+  immediately after a comma and quote. String parsing retains the original
+  hash-delimiter rules. An action string stops at a comma, while a trigger
+  string can include it (`ParseText.cpp:148–156,251–327,384–454`).
+
+The engine binds text generation by default when initializing script
+tables. Callers still supply individual statements from dialogue records.
+The JS compiler bounds text reads and rejects opcode IDs outside the
+dispatch tables.
+
 ## 5. Trigger/action implementation surface (what to port first)
 
 Implement a subset registry `{ id: {name, evaluate|perform} }` loaded from
@@ -499,8 +531,8 @@ suffix resolves non-numeric text against the ids table of that name —
 30–53`): numeric literal wins; the `anyone` prefix is Nothing (0,
 `ParseText.cpp:47–48`); otherwise `core->LoadSymbol(table)` **lazily** loads
 the table by name. A missing table logs ERROR and returns **−1**
-(`ParseText.cpp:43–45`); a loaded table with an unknown symbol returns **0**
-(IdsMgr default). `-1` is not a safe sentinel: `SetInterrupt` treats any
+(`ParseText.cpp:43–45`); a loaded table with an unknown symbol also returns **−1**
+(`IDSImporter.cpp:39–47`). `-1` is not a safe sentinel: `SetInterrupt` treats any
 nonzero int0 as _enable_ (`Actions.cpp:6777`), so a missing `boolean.ids`
 turns `SetInterrupt(FALSE)` into "enable interrupts" — the silent inversion
 seen in the AR0603 console dump. Since our host compiles text lazily at

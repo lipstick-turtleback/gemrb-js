@@ -7652,3 +7652,22 @@ and timer boundary behavior.
   `Scriptable.cpp:1654–1687`).
 - A BG2 demo test runs AR0602's compiled area script through the structural
   runtime and observes the authored first-tick `NewGame` write.
+
+## 2026-11-13 — round 344: structural text script compiler (wave 4)
+
+Ported `ParseText.cpp` to produce the structural action and trigger
+records and connected it to the initialized runtime's text entry points.
+The [BCS spec](specs/bcs-interpreter.md#text-action-and-trigger-compilation)
+records opcode precedence, typed operands, nested selectors, merged
+strings and direct actions.
+
+- An unresolved symbol in a loaded IDS table returns -1, the same numeric
+  result as a missing IDS table. The latter logs an error
+  (`ParseText.cpp:28–53`, `IDSImporter.cpp:39–47`).
+- A nested bracket selector can leave a leading -1 from the empty object
+  token. Matching skips that entry and continues with the inner filters
+  (`ParseText.cpp:124–144`, `Matching.cpp:73–76`).
+- The compiler bounds malformed inputs before reading past the string and
+  rejects invalid dispatch indices. Dialogue statement splitting remains
+  the caller's responsibility. A BG2 demo test runs the authored AJANTI
+  dialogue's SetGlobal through the structural action queue.
