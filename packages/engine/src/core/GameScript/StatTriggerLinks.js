@@ -5,9 +5,11 @@
 // handler is (sender, trigger, runtime) => 0|1, matching ScriptLinks.js.
 
 import { GA, IE } from "../../includes/ie_stats.js";
-import { ScriptableType, schedule } from "../Core.js";
+import { ScriptableType, schedule, squaredDistance } from "../Core.js";
 import { GFFlags } from "../globals.js";
+import { DiffMode } from "../ie_types.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
+import { diffCore } from "./GSUtils.js";
 import { TF_PRECOMPILED } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
@@ -144,6 +146,30 @@ function numCreatures(compare) {
 		const value = runtime.matching.getObjectCount(sender, trigger);
 		// NOTE: upstream ignores LastTrigger here (no single target to mark).
 		return compare(value, trigger.int0Parameter) ? 1 : 0;
+	};
+}
+
+/** Morale family (Triggers.cpp:2502–2545) — signed IE_MORALEBREAK on the target. */
+function moraleCompare(compare) {
+	return (sender, trigger, runtime) => {
+		const actor = resolveActor(sender, trigger, runtime);
+		if (!actor) return 0;
+		if (compare(actor.getStat(IE.IE_MORALEBREAK) | 0, trigger.int0Parameter)) {
+			sender.setLastTrigger(TRIGGER.morale, actor.getGlobalID());
+			return 1;
+		}
+		return 0;
+	};
+}
+
+/** Reputation family (Triggers.cpp:111–140) — game reputation / 10; mark if resolved. */
+function reputationCompare(compare) {
+	return (sender, trigger, runtime) => {
+		const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+		const rep = Math.trunc((runtime.matching.game?.reputation ?? 0) / 10);
+		const matched = compare(rep, trigger.int0Parameter >>> 0);
+		if (matched && scr) sender.setLastTrigger(TRIGGER.reputation, scr.getGlobalID());
+		return matched ? 1 : 0;
 	};
 }
 
@@ -311,4 +337,83 @@ export const statTriggerLinks = [
 	["numcreatures", numCreatures((a, b) => a === b), 0],
 	["numcreatureslt", numCreatures((a, b) => a < b), 0],
 	["numcreaturesgt", numCreatures((a, b) => a > b), 0],
+	// Morale / MoraleGT / MoraleLT (Triggers.cpp:2502–2545) — IE_MORALEBREAK, signed.
+	["morale", moraleCompare((a, b) => a === b), 0],
+	["moralegt", moraleCompare((a, b) => a > b), 0],
+	["moralelt", moraleCompare((a, b) => a < b), 0],
+	// Reputation / ReputationGT / ReputationLT (Triggers.cpp:111–140) — game rep / 10.
+	["reputation", reputationCompare((a, b) => a === b), 0],
+	["reputationgt", reputationCompare((a, b) => a > b), 0],
+	["reputationlt", reputationCompare((a, b) => a < b), 0],
+	// Difficulty / DifficultyGT / DifficultyLT (Triggers.cpp:3579–3603).
+	[
+		"difficulty",
+		(_sender, trigger, runtime) => {
+			const diff = (runtime.matching.game?.difficulty ?? 0) + 1;
+			// hack for compatibility: mode 0 means EQUALS
+			const mode = trigger.int1Parameter || DiffMode.EQUALS;
+			return diffCore(diff, trigger.int0Parameter >>> 0, mode) ? 1 : 0;
+		},
+		0,
+	],
+	[
+		"difficultygt",
+		(_sender, trigger, runtime) =>
+			(runtime.matching.game?.difficulty ?? 0) + 1 > trigger.int0Parameter >>> 0 ? 1 : 0,
+		0,
+	],
+	[
+		"difficultylt",
+		(_sender, trigger, runtime) =>
+			(runtime.matching.game?.difficulty ?? 0) + 1 < trigger.int0Parameter >>> 0 ? 1 : 0,
+		0,
+	],
+	// HotKey (Triggers.cpp:3287–3290)
+	[
+		"hotkey",
+		(sender, trigger) => (sender.matchTrigger(TRIGGER.hotkey, trigger.int0Parameter) ? 1 : 0),
+		0,
+	],
+	// CombatCounter (Triggers.cpp:3292–3295)
+	[
+		"combatcounter",
+		(_sender, trigger, runtime) =>
+			(runtime.matching.game?.combatCounter ?? 0) === trigger.int0Parameter >>> 0 ? 1 : 0,
+		0,
+	],
+	// InMyArea (Triggers.cpp:2921–2932)
+	[
+		"inmyarea",
+		(sender, trigger, runtime) => {
+			if (!sender.getCurrentArea()) return 0;
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!tar) return 0;
+			return sender.getCurrentArea() === tar.getCurrentArea() ? 1 : 0;
+		},
+		0,
+	],
+	// Range (Triggers.cpp:1535–1580) — squared distance vs (int0+1)^2, DiffMode int1.
+	[
+		"range",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!scr) return 0;
+			if (sender.getCurrentArea() !== scr.getCurrentArea()) return 0;
+			// Actors mark the target and use the searchmap position; other types use
+			// Pos (InfoPoint UsePoint / Door GetClosestApproach are pending seams).
+			let senderPos = sender.Pos;
+			if (sender.Type === ST_ACTOR) {
+				sender.objects.LastMarked = scr.getGlobalID();
+				senderPos = sender.SMPos ?? sender.Pos;
+			}
+			const distance = squaredDistance(senderPos, scr.Pos);
+			const bound = (trigger.int0Parameter + 1) * (trigger.int0Parameter + 1);
+			if (diffCore(distance, bound, trigger.int1Parameter)) {
+				sender.setLastTrigger(TRIGGER.range, scr.getGlobalID());
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
 ];

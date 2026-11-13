@@ -1646,11 +1646,12 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 349,
+			"round": 352,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/game-state-triggers.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
 			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
@@ -1661,11 +1662,12 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 349,
+			"round": 352,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/game-state-triggers.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
 			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
@@ -1757,10 +1759,11 @@
 				"packages/engine/test/game-script.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/dialog-links.test.js",
-				"packages/engine/test/stat-trigger-links.test.js"
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/game-state-triggers.test.js"
 			],
-			"round": 350,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride and OverrideStatsIDS (3ed stat remap) ported. Other GSUtils functions remain open."
+			"round": 352,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS and DiffCore (the comparison/binary-mode switch) ported. Other GSUtils functions remain open."
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -1863,11 +1866,12 @@
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/dialog-links.test.js",
-				"packages/engine/test/stat-trigger-links.test.js"
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/game-state-triggers.test.js"
 			],
-			"round": 350,
+			"round": 352,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + a 25-handler stat/state/IDS/time/count batch (Allegiance, InParty/AllowDead, Exists, Dead, HP/HPGT/HPLT, StateCheck/ExtendedStateCheck, Race/Gender/General/Specifics/Kit, CheckStat/GT/LT, Time/TimeGT/TimeLT/TimeOfDay, NumCreatures/LT/GT) in StatTriggerLinks.js. Scoped comparisons, timer predicates and Switch in VariableLinks.js; dialogue triggers in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct False/True/OR/OnCreation + a 38-handler stat/state/IDS/time/count/game-state batch (StatTriggerLinks.js): Allegiance, InParty, Exists, Dead, HP, StateCheck, Race/Gender/General/Specifics/Kit, CheckStat, Time/TimeOfDay, NumCreatures, Morale, Reputation, Difficulty, HotKey, CombatCounter, InMyArea, Range. Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,

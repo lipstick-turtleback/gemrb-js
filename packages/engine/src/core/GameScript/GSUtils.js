@@ -3,6 +3,7 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { squaredDistance } from "../Core.js";
+import { DiffMode } from "../ie_types.js";
 import { Point, Region } from "../Region.js";
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
@@ -21,6 +22,40 @@ export function getGroup(actor) {
 	if (allegiance <= IE.EA_GOODCUTOFF) return GroupType.PC;
 	if (allegiance >= IE.EA_EVILCUTOFF) return GroupType.Enemy;
 	return GroupType.Neutral;
+}
+
+/**
+ * DiffCore (GSUtils.cpp:1890–1917) — the comparison/binary-mode switch the
+ * Difficulty/Range/CheckStat-style triggers use. The default arm is LESS_OR_EQUALS
+ * (DiffMode 0), matching upstream's `default: //less or equals`.
+ */
+export function diffCore(a, b, mode) {
+	switch (mode) {
+		case DiffMode.LESS_THAN:
+			return a < b;
+		case DiffMode.EQUALS:
+			return a === b;
+		case DiffMode.GREATER_THAN:
+			return a > b;
+		case DiffMode.GREATER_OR_EQUALS:
+			return a >= b;
+		case DiffMode.NOT_EQUALS:
+			return a !== b;
+		case DiffMode.BINARY_LESS_OR_EQUALS:
+			return (a & b) === a;
+		case DiffMode.BINARY_MORE:
+			return (a & b) !== a;
+		case DiffMode.BINARY_MORE_OR_EQUALS:
+			return (a & b) === b;
+		case DiffMode.BINARY_LESS:
+			return (a & b) !== b;
+		case DiffMode.BINARY_INTERSECT:
+			return Boolean(a & b);
+		case DiffMode.BINARY_NOT_INTERSECT:
+			return !(a & b);
+		default: // LESS_OR_EQUALS
+			return a <= b;
+	}
 }
 
 /** ParamCopyNoOverride (GSUtils.cpp:1737–1751). A new action starts with zero flags. */

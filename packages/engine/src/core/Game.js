@@ -29,6 +29,11 @@ export class Game extends Scriptable {
 		this.realTime = 0;
 		this.controlStatus = 0;
 		this.expansion = 0;
+		// Game.h:238,261 — combat rounds elapsed and the party reputation (×10).
+		this.combatCounter = 0;
+		this.reputation = 0;
+		// "Difficulty Level" config (Interface dictionary); the host sets it.
+		this.difficulty = services.difficulty ?? 0;
 		this.banterBlockFlag = 0;
 		this.banterBlockTime = 0;
 		this.nextBored = 0;

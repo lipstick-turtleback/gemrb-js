@@ -7833,3 +7833,25 @@ wired into the ordered action table in ScriptTables.js.
   presentation seams, the DisplayStringWait blocking lifecycle, and one end-to-end
   DisplayString through initializeIEScript + ScriptRuntime.executeAction. One
   test-side fix (unused ST_ACTOR import).
+
+## 2026-11-13 — round 352: second trigger batch + DiffCore + Game state (wave 4)
+
+Mechanical sweep continues: +13 triggers (488 engine pins, 38 in StatTriggerLinks.js)
+plus the reusable DiffCore helper and the Game state they read.
+
+- **DiffCore** (GSUtils.cpp:1890–1917) ported into GSUtils.js — the comparison /
+  binary-mode switch (LESS_THAN/EQUALS/GREATER_THAN/GREATER_OR_EQUALS/NOT_EQUALS +
+  the six BINARY_* bit modes), default arm LESS_OR_EQUALS. DiffMode was already
+  transcribed in ie_types.js; DiffCore is its consumer, used by Range/Difficulty.
+- **Game state**: added `reputation` (Game.h:261, ×10), `combatCounter` (Game.h:238)
+  and `difficulty` (the "Difficulty Level" config, host-set) to the structural Game.
+- **Triggers**: Morale/GT/LT (signed IE_MORALEBREAK — NOT IE_MORALE), Reputation/GT/LT
+  (game.reputation/10, mark LastTrigger only when a target resolves), Difficulty/GT/LT
+  (difficulty+1; Difficulty's mode-0→EQUALS compatibility hack), HotKey (matchTrigger),
+  CombatCounter, InMyArea (same-area), Range (squared distance vs (int0+1)^2 under
+  DiffMode int1; actors mark objects.LastMarked and use SMPos).
+- **Range position seams**: InfoPoint UsePoint / Door GetClosestApproach are not yet
+  ported, so non-actor senders use Pos (documented); actors use SMPos faithfully.
+- **Tests**: 10 pins — every DiffCore mode, each trigger family, Game defaults, and
+  one end-to-end Morale through initializeIEScript + evaluateTrigger. Four unused
+  `sender` params prefixed (Difficulty/CombatCounter ignore the sender upstream).
