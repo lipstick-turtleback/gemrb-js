@@ -200,12 +200,15 @@ test("ShamanDance always passes; None fails", () => {
 	assert.equal(modalSpellSkillCheck(skilled(MODAL.NONE)), false);
 });
 
-test("Stealth runs the TryToHide seam (default false, overridable)", () => {
-	assert.equal(modalSpellSkillCheck(skilled(MODAL.STEALTH)), false);
+test("Stealth runs TryToHide (real check; overridable via actor.tryToHide)", () => {
+	const g = new Game({ rng: () => 0.5 });
+	// default: zero stealth skill → chance 0 → the roll fails the check (r284).
+	assert.equal(modalSpellSkillCheck(skilled(MODAL.STEALTH), g), false);
+	// the host/test override still wins.
 	const a = skilled(MODAL.STEALTH, (x) => {
 		x.tryToHide = () => true;
 	});
-	assert.equal(modalSpellSkillCheck(a), true);
+	assert.equal(modalSpellSkillCheck(a, g), true);
 });
 
 // ── ApplyModal + UpdateModalState (round 282) ───────────────────────────────

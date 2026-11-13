@@ -6,9 +6,10 @@ Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 Status: **state machine ported round 279; SetModalSpell + the modal.2da table
 ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281;
 UpdateModalState + ApplyModal ported round 282; wired into the map tick round
-283** — the modal-ability layer (bard song / detect traps / stealth / turn undead
-/ shaman dance) runs in the sim. TryToHide (the hide-in-shadows skill check) and
-the LingeringSong feat are follow-ups.
+283; TryToHide + SeeAnyOne + HideFailed + DisableButton ported round 284** — the
+modal-ability layer (bard song / detect traps / stealth / turn undead / shaman
+dance) runs in the sim, including the stealth hide-in-shadows skill check. The
+LingeringSong feat is a follow-up.
 
 ## The Modal enum (Actor.h:50–58)
 
@@ -141,7 +142,7 @@ follow-up seam (returns false until the hide-in-shadows skill check lands;
 overridable via `actor.tryToHide`). The silenced message rides the
 `onModalFeedback` host seam.
 
-## TryToHide law (dug round 283 — unported, ready to port)
+## TryToHide law (dug round 283 — ported round 284)
 
 `Actor::TryToHide` (Actor.cpp:11099–11168) — the Stealth modal's skill check (the
 `tryToHide` seam currently returns false). BG2 (non-3ed) path:
@@ -173,6 +174,21 @@ opens with `if (!third) return 0;` (:11382) — on BG2 the armor check penalty i
 **always 0**, so step 3's roll is just `LuckyRoll(1, 100, 0)`. No armor-penalty
 port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 3ed-only).
+
+**Port (round 284):** `tryToHide(actor, game)` (modal.js) ports the BG2 path
+verbatim (the `actor.tryToHide` host override still wins). `seeAnyOne(actor,
+enemy, seenby, game)` ports the detection with the ValidTarget EA filter
+(GA_NO_ALLY/ENEMY/NEUTRAL, Actor.cpp:6264–6275); GA_NO_UNSCHEDULED is unported
+(no schedule system). `hideFailed(actor, game)` applies a 1-round DisableButton
+(op 144, ACT_STEALTH) effect — `fxDisableButton` (spells.js) ports
+FXOpcodes.cpp:4669 (STAT_BIT_OR IE_DISABLEDBUTTON). New constants: STAT.STEALTH=27
+/ DISABLEDBUTTON=204 / KIT=152, ACT_STEALTH=0, EA.CONTROLLABLE=15. Deviations:
+GetLightLevel reads the `map.getLightLevel` seam (the lightmap is unported;
+default ref_lightness=43 → no light penalty); GetThiefLevel reads the
+`actor.thiefLevel` seam (no class-level system); the 3ed branches are dead on BG2;
+the Hide verbal rides onModalFeedback. Effect duration is in SECONDS
+(prepareDuration ×tps), so HideFailed uses roundSec (6), not roundSize. 12 pins
+in stealth.test.js.
 
 ## Tests
 

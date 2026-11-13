@@ -147,6 +147,7 @@ export const EA = {
 	FAMILIAR: 3, // ie_stats.h:22 — IsInExtendedParty EA ceiling
 	ALLY: 4,
 	CHARMED: 6,
+	CONTROLLABLE: 15, // ie_stats.h:27 — EA ceiling for the EF_ACTION refresh (op 144)
 	GOODBUTRED: 28,
 	GOODCUTOFF: 30,
 	NEUTRAL: 128,
@@ -155,6 +156,10 @@ export const EA = {
 	ENEMY: 255,
 };
 export const EA_EVILCUTOFF = EA.EVILCUTOFF;
+
+/** Action-bar button ids (PCStatStruct.h:29) — the ACT_STEALTH bit of
+ * IE_DISABLEDBUTTON that HideFailed sets for one round. */
+export const ACT_STEALTH = 0;
 
 // Feedback channels (Interface.h:243–252). `HasFeedback(type) =
 // FeedbackLevel & type` (Interface.cpp:3040–3042); FeedbackLevel defaults to

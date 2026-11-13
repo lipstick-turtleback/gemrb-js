@@ -173,7 +173,10 @@ export const STAT = Object.freeze({
 	// own read in GetActor, :837).
 	LEVEL: 34, // IE_LEVEL, ie_stats.h:254 — first-class level (GetXPLevel, :5162)
 	TRAPS: 28, // IE_TRAPS, ie_stats.h:248 — detect/disarm skill; DetectTraps modal gate
+	STEALTH: 27, // IE_STEALTH, ie_stats.h:247 — hide-in-shadows skill (TryToHide)
 	TURNUNDEADLEVEL: 55, // IE_TURNUNDEADLEVEL, ie_stats.h:277 — TurnUndead modal gate
+	DISABLEDBUTTON: 204, // IE_DISABLEDBUTTON, ie_stats.h:501 — action-button disable bits (op 144)
+	KIT: 152, // IE_KIT, ie_stats.h:418 — kit flags (shadowdancer hide-in-plain-sight)
 	SEX: 35, // :256 — SEX.IDS; Gender() reads THIS slot, not IE_GENDER (Objects.cpp:1370)
 	XP: 44, // :266 — experience points (XPGT/XPLT read GetStat, Triggers.cpp:2115/2129)
 	LEVEL2: 68, // :290 — second class (multiclass / dualclass)

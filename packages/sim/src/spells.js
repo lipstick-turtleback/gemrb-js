@@ -2401,9 +2401,24 @@ function fxDarkenRgb(fx, _caster, _target, world) {
 	return FX_RESULT.APPLIED;
 }
 
+/** DisableButton, op 144 (FXOpcodes.cpp:4669 fx_disable_button): STAT_BIT_OR
+ * IE_DISABLEDBUTTON with 1 << Parameter2 (the ACT_* button id). BG2 always takes
+ * the non-IWD-spellbook branch (:4679). The FirstApply + EA < EA_CONTROLLABLE
+ * EF_ACTION refresh (:4681) is a host event, unported. FX_APPLIED. */
+function fxDisableButton(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.setStat(
+		STAT.DISABLEDBUTTON,
+		stats.getStat(STAT.DISABLEDBUTTON) | (1 << (fx.parameter2 ?? 0)),
+	);
+	return FX_RESULT.APPLIED; // :4684
+}
+
 const OPCODE_HANDLERS = {
 	1: fxAprModifier,
 	2: makeStateCure(STATE.SLEEP),
+	144: fxDisableButton, // :4669, FX_APPLIED
 	4: makeStateCure(STATE.BERSERK),
 	17: fxCurrentHp,
 	77: fxCureFeeblemindedState, // :3141, removes the feeblemind effect (not just a state bit)

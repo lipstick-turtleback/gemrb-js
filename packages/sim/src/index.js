@@ -81,6 +81,7 @@ export {
 	withinPersonalRangeFeet,
 } from "./combat.js";
 export {
+	ACT_STEALTH,
 	COMBAT_COUNTER,
 	CS_PARTY_AI,
 	DS_APPEND,
@@ -278,10 +279,12 @@ export {
 	applyModal,
 	checkSilenced,
 	ensureModalStates,
+	hideFailed,
 	MODAL,
 	makeModalState,
 	modalSpellSkillCheck,
 	OPCODE_MODAL_STATE_CHECK,
+	seeAnyOne,
 	setModal,
 	setModalSpell,
 	tryToHide,

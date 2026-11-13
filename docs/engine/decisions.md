@@ -6077,3 +6077,25 @@ on the map (the Map.cpp:428–449 area-activation guard, map.js:530), so the wir
 adds the actor to game.party. 1 new pin in modal.test.js (30 total). Verify: unit 1238
 (1179 disc-gated-off), GRB_TEST_DATA=1 1238/1238, biome 12 baseline warnings, build:web
 ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 284: TryToHide + SeeAnyOne + HideFailed + DisableButton (stealth skill check)
+
+Ported the Stealth modal's hide-in-shadows skill check, completing the modal-ability
+layer's behavior. tryToHide(actor, game) (modal.js) ports Actor.cpp:11099–11168 (BG2
+non-3ed): the disabled-button gate (:11101), LuckyRoll(1,100,0) with critical-failure
+1 (:11116–11121, GetArmorSkillPenalty is 0 on BG2), SeeAnyOne(true,true) detection
+(:11126), IE_STEALTH skill (:11132), the shadowdancer hide-in-plain-sight kit check
+(:11136), the light-level chance (:11143–11147), and the roll>chance failure (:11158).
+seeAnyOne ports :11067–11097 with the ValidTarget EA filter (GA_NO_ALLY/ENEMY/NEUTRAL,
+:6264–6275). hideFailed ports :11036 (a 1-round DisableButton ACT_STEALTH effect);
+fxDisableButton (op 144, spells.js) ports FXOpcodes.cpp:4669 (STAT_BIT_OR
+IE_DISABLEDBUTTON). New constants: STAT.STEALTH=27/DISABLEDBUTTON=204/KIT=152,
+ACT_STEALTH=0 (PCStatStruct.h:29), EA.CONTROLLABLE=15. Deviations: GetLightLevel reads
+the map.getLightLevel seam (lightmap unported, default ref_lightness=43 → no light
+penalty); GetThiefLevel reads actor.thiefLevel (no class-level system);
+GA_NO_UNSCHEDULED unported (no schedule system); the 3ed branches dead on BG2; the Hide
+verbal rides onModalFeedback; the actor.tryToHide host override still wins. Test gotcha
+pinned: effect duration is in SECONDS (prepareDuration ×tps), so HideFailed uses roundSec
+(6) not roundSize. 12 pins in stealth.test.js; the r281 modal seam test updated to the
+real check. Verify: unit 1250 (1191 disc-gated-off), GRB_TEST_DATA=1 1250/1250, biome 12
+baseline warnings, build:web ok. e2e skipped per ruleset.

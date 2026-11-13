@@ -8,8 +8,10 @@
 
 import { parse2da, UNHARDCODED_BG2 } from "@grb/core";
 import { resetCommentTime } from "./banter.js";
-import { immobileTarget } from "./combat.js";
-import { applySpellEffects, getHeaderIndexFromLevel } from "./spells.js";
+import { immobileTarget, isInvisibleTo, luckyRoll } from "./combat.js";
+import { ACT_STEALTH, EA } from "./constants.js";
+import { FX_DURATION } from "./effects.js";
+import { applySpellEffects, ensureFxqueue, getHeaderIndexFromLevel } from "./spells.js";
 import { STAT, STATE } from "./stats.js";
 
 /** Modal enum (Actor.h:50–58). */
@@ -142,13 +144,128 @@ export function checkSilenced(actor) {
 	return ((actor.stats?.getStat(STAT.STATE_ID) ?? 0) & STATE.SILENCED) !== 0;
 }
 
+/** VOODOO_VISUAL_RANGE (Interface.cpp:1595) — the broad seenby query radius. */
+const VOODOO_VISUAL_RANGE = 34;
+/** ref_lightness (Actor.cpp:53) — the reference light level for the hide chance. */
+const REF_LIGHTNESS = 43;
+
 /**
- * TryToHide — the hide-in-shadows skill check (Actor.cpp:11036+, HideFailed /
- * SeeAnyOne). Unported follow-up: returns false (the Stealth modal fails its
- * skill check until it lands). A host/test may override via actor.tryToHide.
+ * Actor::SeeAnyOne (Actor.cpp:11067–11097) — does the actor see an enemy
+ * (enemy=true, seenby=false) or is it seen by an enemy (seenby=true)? The GA
+ * flag EA filter (ValidTarget, Actor.cpp:6264–6275): a good hider (EA ≤
+ * GOODCUTOFF) looks for evil actors (GA_NO_ALLY|GA_NO_NEUTRAL); an evil hider
+ * (EA ≥ EVILCUTOFF) looks for good/party actors (GA_NO_ENEMY|GA_NO_NEUTRAL); a
+ * neutral has no enemy. Deviations: GA_NO_UNSCHEDULED (the schedule/avatar-removal
+ * filter) is unported (no schedule system); the seenby radius uses the fixed
+ * VOODOO_VISUAL_RANGE/2 broad filter then each watcher's own visualRange/2.
  */
-export function tryToHide(actor, _game) {
-	return actor.tryToHide?.() ?? false;
+export function seeAnyOne(actor, enemy, seenby, game) {
+	const map = actor.map ?? game?.maps?.find((m) => m.actors?.includes(actor));
+	if (!map || !actor.pos) return false;
+	const ea = actor.stats?.getStat(STAT.EA) ?? actor.allegiance ?? 0;
+	let lookForEvil = true;
+	if (enemy) {
+		if (ea >= EA.EVILCUTOFF) lookForEvil = false;
+		else if (ea <= EA.GOODCUTOFF) lookForEvil = true;
+		else return false; // :11081 neutrals got no enemy
+	}
+	const broadRadius = seenby
+		? VOODOO_VISUAL_RANGE / 2
+		: (actor.stats?.getStat(STAT.VISUALRANGE) ?? 0) / 2;
+	for (const other of map.actors) {
+		if (other === actor || other.dead || !other.pos) continue; // GA_NO_SELF | GA_NO_DEAD
+		const oea = other.stats?.getStat(STAT.EA) ?? other.allegiance ?? 0;
+		const inParty = other.isPC || game?.party?.includes(other);
+		if (enemy) {
+			if (oea > EA.GOODCUTOFF && oea < EA.EVILCUTOFF) continue; // GA_NO_NEUTRAL
+			if (lookForEvil) {
+				if (inParty || oea <= EA.GOODCUTOFF) continue; // GA_NO_ALLY
+			} else if (!inParty && oea >= EA.EVILCUTOFF) continue; // GA_NO_ENEMY
+		}
+		if (!seenby && isInvisibleTo(other, actor)) continue; // GA_NO_HIDDEN
+		const dist = Math.hypot(other.pos.x - actor.pos.x, other.pos.y - actor.pos.y);
+		if (dist > broadRadius) continue;
+		if (seenby) {
+			// :11091 WithinRange(toCheck, Pos, toCheck->GetVisualRange()/2)
+			const watcherRange = (other.stats?.getStat(STAT.VISUALRANGE) ?? 0) / 2;
+			if (dist > watcherRange) continue;
+		}
+		return true;
+	}
+	return false;
+}
+
+/**
+ * HideFailed (Actor.cpp:11036–11064) — applies a 1-round DisableButton
+ * (op 144, ACT_STEALTH) effect so the stealth button stays disabled for a round.
+ * The 3ed roll-feedback messages (:11042+) are dead on BG2.
+ */
+export function hideFailed(actor, game) {
+	const fx = {
+		opcode: 144,
+		target: 2,
+		parameter1: 0,
+		parameter2: ACT_STEALTH,
+		timingMode: FX_DURATION.INSTANT_LIMITED,
+		duration: game?.time?.roundSec ?? 6, // :11039 round_sec (seconds; prepareDuration ×tps)
+		resistance: 0,
+		resource: "",
+		source: "HideFailed",
+	};
+	ensureFxqueue(actor).applyEffectOnTarget(fx, actor, game);
+}
+
+/**
+ * Actor::TryToHide (Actor.cpp:11099–11168) — the Stealth modal's hide-in-shadows
+ * skill check, BG2 (non-3ed) path. GetArmorSkillPenalty is 0 on BG2 (:11382), so
+ * the roll is LuckyRoll(1,100,0); a raw 1 is a critical failure. An enemy seeing
+ * the hider (SeeAnyOne(true,true)) fails the hide unless the hider is a
+ * shadowdancer (hide in plain sight). The chance scales with the spot's light
+ * level. Deviations: GetLightLevel reads the map.getLightLevel seam (the lightmap
+ * is unported; default ref_lightness=43 → no light penalty); GetThiefLevel reads
+ * the actor.thiefLevel seam (no class-level system); the 3ed branches
+ * (TryToHideIWD2, crelight, d20) are dead on BG2; the Hide verbal rides
+ * onModalFeedback. A host/test may still override via actor.tryToHide.
+ */
+export function tryToHide(actor, game) {
+	if (actor.tryToHide) return actor.tryToHide();
+	const stats = actor.stats;
+	// :11101 the stealth button is disabled (a recent failed hide).
+	if ((stats?.getStat(STAT.DISABLEDBUTTON) ?? 0) & (1 << ACT_STEALTH)) {
+		hideFailed(actor, game);
+		return false;
+	}
+	// :11116 roll = LuckyRoll(1, 100, GetArmorSkillPenalty(0)=0 on BG2).
+	const roll = luckyRoll({
+		rng: game?.rng ?? Math.random,
+		roller: actor,
+		dice: 1,
+		sides: 100,
+		add: 0,
+	});
+	if (roll === 1) {
+		// :11118 critical failure.
+		hideFailed(actor, game);
+		return false;
+	}
+	const seen = seeAnyOne(actor, true, true, game); // :11126
+	const skill = stats?.getStat(STAT.STEALTH) ?? 0; // :11132 IE_STEALTH (BG2)
+	// :11136 shadowdancer hide-in-plain-sight.
+	const shadow = (actor.thiefLevel ?? 0) && ((stats?.getStat(STAT.KIT) ?? 0) & 0xffffbfff) === 0x21;
+	if (seen && !shadow) hideFailed(actor, game); // :11137 (reason 1)
+	// :11143–11147 the spot's light level scales the chance.
+	const lightness = game?.currentMap?.getLightLevel?.(actor.pos) ?? REF_LIGHTNESS;
+	const lightDiff = Math.trunc(
+		Math.trunc(((lightness - REF_LIGHTNESS) * 100) / (100 - REF_LIGHTNESS)) / 2,
+	);
+	const chance = Math.trunc(((100 - lightDiff) * skill) / 100);
+	if (roll > chance) {
+		// :11158 failed the skill check (reason 0).
+		hideFailed(actor, game);
+		return false;
+	}
+	game?.onModalFeedback?.({ actor, kind: "hide" }); // :11162 VerbalConstant(Hide)
+	return true;
 }
 
 /**
@@ -157,7 +274,8 @@ export function tryToHide(actor, _game) {
  * level and no silence; DetectTraps/TurnUndead need their skill stat > 0; Stealth
  * runs TryToHide; ShamanDance always passes; None/default fails. Deviations:
  * GetBardLevel (GetClassLevel(ISBARD), Actor.h:1014) reads the actor.bardLevel
- * seam (the class-level system is unported); the Stealth TryToHide is a follow-up.
+ * seam (the class-level system is unported); the Stealth TryToHide is ported
+ * (round 284, the BG2 hide-in-shadows skill check).
  * @param {object} actor
  * @param {object} [game]
  */

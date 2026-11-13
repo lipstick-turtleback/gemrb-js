@@ -943,6 +943,14 @@
 			"notes": "Round 283: wire the modal layer into the per-tick actor update so modal abilities run during normal map ticks. Map.updateScripts freezes without a party member on the map (area-activation guard). 1 new pin (30 total modal).",
 			"tests": ["packages/sim/test/modal.test.js"],
 			"round": 283
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:11099-11168 (TryToHide), :11067-11097 (SeeAnyOne), :11036-11064 (HideFailed), :6264-6275 (ValidTarget EA filter); plugins/FXOpcodes/FXOpcodes.cpp:4669 (fx_disable_button op 144); core/Scriptable/PCStatStruct.h:29 (ACT_STEALTH)",
+			"target": "packages/sim/src/modal.js (tryToHide + seeAnyOne + hideFailed) + packages/sim/src/spells.js (fxDisableButton op 144) + packages/sim/src/stats.js (STAT.STEALTH/DISABLEDBUTTON/KIT) + packages/sim/src/constants.js (ACT_STEALTH, EA.CONTROLLABLE)",
+			"status": "ported",
+			"notes": "Round 284: Stealth modal hide-in-shadows skill check (BG2 non-3ed). Disabled-button gate, LuckyRoll(1,100,0) critical-failure 1, SeeAnyOne detection, IE_STEALTH skill, shadowdancer kit, light-level chance, roll>chance failure. GetLightLevel/GetThiefLevel seams; GA_NO_UNSCHEDULED unported; 3ed dead on BG2. Effect duration in seconds (roundSec). 12 pins stealth.test.js.",
+			"tests": ["packages/sim/test/stealth.test.js"],
+			"round": 284
 		}
 	]
 }
