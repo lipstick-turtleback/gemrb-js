@@ -1127,6 +1127,14 @@
 			"notes": "Round 306: ChangeWeather. StartRainOrSnow(false, p1 & WB_TYPEMASK) sets weatherBits | WB_HASWEATHER; conditional arm skips rain/snow when already raining/snowing (fog=3 carries both bits). Lightning/audio → onWeatherChange seam. 6 pins weather.test.js.",
 			"tests": ["packages/sim/test/weather.test.js"],
 			"round": 306
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4561-4607 (fx_casting_glow op 140, 0x8c)",
+			"target": "packages/sim/src/spells.js (fxCastingGlow op 140, onCastingGlow presentation seam)",
+			"status": "ported",
+			"notes": "Round 307: CastingGlow presentation seam. onCastingGlow({actor, glowIndex, spellCastEffect, resource, duration}); VVC rendering + sparkle fallback host-side (rule 5). FX_NOT_APPLIED. 4 pins casting-glow.test.js.",
+			"tests": ["packages/sim/test/casting-glow.test.js"],
+			"round": 307
 		}
 	]
 }

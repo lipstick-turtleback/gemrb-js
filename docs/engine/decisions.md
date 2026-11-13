@@ -6408,3 +6408,15 @@ The lightning/audio playback is presentation — the onWeatherChange host seam c
 new weather (rule 5). New game.weatherBits + WB_* constants (Game.h:78–97). 6 pins in
 weather.test.js. Verify: unit 1386 (1327 disc-gated-off), GRB_TEST_DATA=1 1386/1386,
 biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 307: CastingGlow op 140 presentation seam (FXOpcodes.cpp:4561)
+
+Ported the casting-glow opcode as a presentation seam. fxCastingGlow (op 140, spells.js)
+ports FXOpcodes.cpp:4561: the casting-glow VVC (castingGlows[Parameter2], or
+castingHits[Parameter2] in the Parameter4 SpellCastEffect mode; the out-of-range sparkle
+fallback is host-side too) and the termination sound (Duration−GameTime==1 && Resource).
+The sim notifies via the onCastingGlow host seam ({actor, glowIndex, spellCastEffect,
+resource, duration}); the VVC rendering is the host's (rule 5). FX_NOT_APPLIED (:4606) —
+the VVC is not a queue effect. 4 pins in casting-glow.test.js. Verify: unit 1390 (1331
+disc-gated-off), GRB_TEST_DATA=1 1390/1390, biome 12 baseline warnings, build:web ok.
+e2e skipped per ruleset.

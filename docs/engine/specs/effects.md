@@ -341,3 +341,14 @@ Weather types (Game.h:78–82): 0 normal / 1 rain / 2 snow / 3 fog; `WB_TYPEMASK
   carries `{weather, weatherBits}` (rule 5).
 
 EFFECT_NO_ACTOR (no target needed); FX_NOT_APPLIED (:8063). 6 pins in weather.test.js.
+
+## CastingGlow — op 140 (ported round 307)
+
+`fxCastingGlow` (spells.js) ports `fx_casting_glow` (FXOpcodes.cpp:4561, effects.ids
+0x8c) as a **presentation seam** (rule 5). The casting-glow VVC uses
+`castingGlows[Parameter2]` (or `castingHits[Parameter2]` in the Parameter4
+SpellCastEffect mode); an out-of-range Parameter2 falls back to a sparkle glow. The
+termination sound plays when `Duration − GameTime == 1 && Resource` (:4601). The sim
+notifies via `game.onCastingGlow({actor, glowIndex, spellCastEffect, resource,
+duration})`; the VVC rendering / sparkle / audio are the host's. FX_NOT_APPLIED
+(:4606) — the VVC is not a queue effect. 4 pins in casting-glow.test.js.

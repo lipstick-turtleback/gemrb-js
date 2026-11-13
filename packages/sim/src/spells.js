@@ -2362,6 +2362,25 @@ function fxChangeWeather(fx, _caster, _target, game) {
 	return FX_RESULT.NOT_APPLIED; // :8063
 }
 
+/**
+ * CastingGlow, op 140 (FXOpcodes.cpp:4561 fx_casting_glow, effects.ids 0x8c): the
+ * casting-glow VVC. Presentation (rule 5) — the host renders the scripted animation
+ * (castingGlows[Parameter2], or castingHits[Parameter2] in the Parameter4
+ * SpellCastEffect mode; the out-of-range sparkle fallback is host-side too) and the
+ * termination sound (Duration−GameTime==1 && Resource). The sim notifies via the
+ * onCastingGlow seam. FX_NOT_APPLIED (:4606) — the VVC is not a queue effect.
+ */
+function fxCastingGlow(fx, _caster, target, game) {
+	game?.onCastingGlow?.({
+		actor: target,
+		glowIndex: fx.parameter2 ?? 0, // :4563/:4565
+		spellCastEffect: !!fx.parameter4, // :4566
+		resource: fx.resource ?? "", // :4601 termination sound
+		duration: fx.duration ?? 0,
+	});
+	return FX_RESULT.NOT_APPLIED; // :4606
+}
+
 /** InvisibleDetection, op 193 (FXOpcodes.cpp:5718–5723): STAT_SET see-invisible. */
 function fxSeeInvisible(fx, _caster, target) {
 	const stats = target.stats;
@@ -2652,6 +2671,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
 	110: fxTurnUndead, // :3683 fx_turn_undead (BG2 0x6e RetreatFrom2), FX_APPLIED
+	140: fxCastingGlow, // :4561 fx_casting_glow (0x8c), FX_NOT_APPLIED (presentation seam)
 	320: fxChangeWeather, // :8057 fx_change_weather (0x140), FX_NOT_APPLIED
 	[OPCODE_CHARM]: fxSetCharmedState, // :1141, FX_PERMANENT
 	241: fxSetCharmedState, // :1140 ControlCreature (0xf1) — same charm handler

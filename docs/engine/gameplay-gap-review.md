@@ -95,7 +95,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - ✅ **Screen shake** on crit (round 186, `Actor.cpp:9914`).
 - ✅ **Screen darkening / brief RGB** (round 181, op 50/51).
 - ✅ **Miss / critical overhead floats** (round 186).
-- ❌ **Casting glow** (`fx_casting_glow`).
+- ✅ **Casting glow** (`fx_casting_glow` op 140) landed r307 — onCastingGlow presentation
+  seam (glow index / SpellCastEffect mode / termination sound); VVC rendering host-side.
 - 🟡 **Spell hit VVC/BAM**: one-shot unrotated/blended subset; rotated/sequenced/
   area overlays skipped.
 - ✅ **Weather** (`fx_change_weather` op 320) landed r306 — Game.startRainOrSnow sets
