@@ -5966,3 +5966,23 @@ pinned: the RANDOMIZE while-loop (pick != caster, :735) relies on a random roll 
 a constant-0 rng picks the caster forever (infinite loop); the test uses rng 0.99.
 18 pins in wild-surge-hardcoded.test.js. Verify: unit 1203 (1144 disc-gated-off),
 GRB_TEST_DATA=1 1203/1203, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 278: Actor::ResetCommentTime (Actor.cpp:11359) — AdvanceTime limbs now fully complete
+
+Ported ResetCommentTime, the last unported AdvanceTime >= 1h limb (with r272 heal +
+r273 AutoLockDoors + r274 MoveFamiliars the block is now complete). resetCommentTime
+(actor, game) (banter.js) ports Actor.cpp:11359–11368 verbatim: with a Bored Timeout
+config, actor.nextComment = GameTime + Roll(5, 1000, boredTimeout/2); else
+game.nextBored = 0 and nextComment = GameTime + Roll(10, 500, 150). The boredTimeout
+source matches checkBored (game.vars["Bored Timeout"] ?? 3000, the config default
+GetDictionary().Get("Bored Timeout", 3000), Game.cpp:2467). Wired into advanceTime's
+
+> = hourSize block as a per-PC loop BEFORE the heal (Game.cpp:1462 calls it first in
+> the loop) — and for EVERY PC including dead ones (the heal loop's dead-skip is a
+> separate deviation; ResetCommentTime runs for all, faithful to the upstream loop).
+> nextComment is the per-actor banter comment timer (Timers.nextComment, consumed by
+> the audible-range UpdateComment, Actor.cpp:3888–3926 — that consumer is unported;
+> the timer is set faithfully for it to read later). 5 pins in reset-comment-time.test.js
+> (both roll branches, custom timeout, >= 1h resets all PCs incl. dead, < 1h no reset).
+> Verify: unit 1208 (1149 disc-gated-off), GRB_TEST_DATA=1 1208/1208, biome 12 baseline
+> warnings, build:web ok. e2e skipped per ruleset.

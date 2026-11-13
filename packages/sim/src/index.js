@@ -40,6 +40,7 @@ export {
 	I_NONE,
 	I_SPECIAL,
 	isDay,
+	resetCommentTime,
 	VERBAL,
 	verbalConstant,
 } from "./banter.js";

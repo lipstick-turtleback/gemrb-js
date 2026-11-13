@@ -127,8 +127,11 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   off-screen actors every 3 ticks and skips Ignore-priority actors entirely.
   Behavior-equal on the demo, perf-only deviation — documented in
   area-boot-sequence.md §8.
-- 🟡 **AdvanceTime ≥1h limbs** (Game.cpp:1459–1490): rest fast-forward healing
-  rest fast-forward heal landed r272 (regen effect → heal-to-full, CON regen → ticks/rate; getConHealAmount). AutoLockDoors landed r273 (RANDOM_BANTER_DIALOGS-gated, BG2 no-op); MoveFamiliars landed r274 (AT_DAYNIGHT-gated familiar teleport); ResetCommentTime unported; restParty still heals directly.
+- ✅ **AdvanceTime ≥1h limbs complete** (Game.cpp:1459–1490): rest fast-forward heal
+  landed r272 (regen effect → heal-to-full, CON regen → ticks/rate; getConHealAmount).
+  AutoLockDoors landed r273 (RANDOM_BANTER_DIALOGS-gated, BG2 no-op); MoveFamiliars landed
+  r274 (AT_DAYNIGHT-gated familiar teleport); ResetCommentTime landed r278 (per-PC banter
+  comment timer reset, Actor.cpp:11359). restParty still heals directly (separate path).
 - ✅ **Effect FirstApply/SetPosition** (pass-2 recheck, round 234): upstream
   `ApplyEffect` sets `fx->FirstApply=1` + `SetPosition(target->Pos)` on first
   apply (EffectQueue.cpp:1141–1143) and clears FirstApply after the handler;

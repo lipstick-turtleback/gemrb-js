@@ -6,7 +6,7 @@
 
 import { AREA_TYPE, mainLogger } from "@grb/core";
 
-import { banterTick } from "./banter.js";
+import { banterTick, resetCommentTime } from "./banter.js";
 import { isInvisibleTo, withinRangeFeet } from "./combat.js";
 import {
 	COMBAT_COUNTER,
@@ -881,10 +881,13 @@ export class Game extends Scriptable {
 			info("Game", "hour rolls over to {} (gameTime {})", this.lastHour, this.gameTime);
 		// Game.cpp:1459-1476: a skip of at least an hour fast-forward-heals the
 		// party — a regeneration effect heals-to-full (Heal(0), Actor.cpp:8162),
-		// else CON regen heals ticks/rate HP. Deviations: ResetCommentTime,
-		// AutoLockDoors (BG1) and MoveFamiliars (AT_DAYNIGHT) are unported; dead
-		// PCs are skipped (the applyConRegen convention — rest revival is separate).
+		// else CON regen heals ticks/rate HP. ResetCommentTime (r278) runs per PC
+		// first (Game.cpp:1462); AutoLockDoors (BG1) and MoveFamiliars (AT_DAYNIGHT)
+		// landed r273/r274. Deviation: dead PCs are skipped for the heal (the
+		// applyConRegen convention — rest revival is separate); ResetCommentTime
+		// runs for every PC, faithful to the upstream loop.
 		if (ticks >= (this.time?.hourSize ?? 0)) {
+			for (const pc of this.party) resetCommentTime(pc, this);
 			for (const pc of this.party) {
 				if ((pc.hp ?? 0) <= 0) continue;
 				if ((pc.fxqueue?.countEffects(OPCODE_REGENERATION) ?? 0) > 0) {

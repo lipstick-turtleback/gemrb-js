@@ -553,6 +553,28 @@ export function checkBored(game) {
 	else game.nextBored -= game.time?.roundSize ?? 90;
 }
 
+/**
+ * Actor::ResetCommentTime (Actor.cpp:11359–11368). Resets the per-actor banter
+ * comment timer (Timers.nextComment) after a time skip; with no Bored Timeout
+ * config it also zeroes the CheckBored counter (game.nextBored). Called per PC
+ * by AdvanceTime's >= 1h limb (Game.cpp:1462) before the fast-forward heal. The
+ * boredTimeout source matches checkBored (game.vars["Bored Timeout"] ?? 3000,
+ * the config default GetDictionary().Get("Bored Timeout", 3000), Game.cpp:2467).
+ * Deviation: the audible-range UpdateComment consumer (Actor.cpp:3888–3926) is
+ * unported; the nextComment timer is set faithfully here for it to read later.
+ */
+export function resetCommentTime(actor, game) {
+	const boredTimeout = game.vars?.["Bored Timeout"] ?? 3000;
+	if (boredTimeout) {
+		// :11363 GameTime + Roll(5, 1000, boredTimeout/2)
+		actor.nextComment = game.gameTime + roll(game.rng, 5, 1000, Math.floor(boredTimeout / 2));
+	} else {
+		// :11365–11366 nextBored = 0; GameTime + Roll(10, 500, 150)
+		game.nextBored = 0;
+		actor.nextComment = game.gameTime + roll(game.rng, 10, 500, 150);
+	}
+}
+
 export function banterTick(game) {
 	ensureBanterTables(game);
 	const bantered = checkPartyBanter(game);

@@ -895,6 +895,14 @@
 			"notes": "Round 277: hardcoded surge cases (0/1/2/4/5/6/8 populate wildSurgeMods, '+' extra cast, default abort) + the ModifyProjectile spell-shaping (target_change_type SETTYPE/ADDTYPE/RANDOMIZE, saving_throw_mod, projectile_id, projectile_speed_mod, num_castings). Clones the spell so the cached SPL is untouched; clears mods after delivery. Cases '3' (recursive rerolls) + '7' (random known spell) no-op follow-ups; ADDTYPE uses one shared-roll pass; '+' skips cold cache. 18 pins.",
 			"tests": ["packages/sim/test/wild-surge-hardcoded.test.js"],
 			"round": 277
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:11359-11368 (ResetCommentTime); core/Game.cpp:1462 (AdvanceTime >= hour_size per-PC call)",
+			"target": "packages/sim/src/banter.js (resetCommentTime) + packages/sim/src/game.js (advanceTime >= hourSize per-PC loop)",
+			"status": "ported",
+			"notes": "Round 278: last AdvanceTime >= 1h limb. nextComment = GameTime + Roll(5,1000,boredTimeout/2) with a Bored Timeout config, else nextBored=0 + GameTime + Roll(10,500,150). Runs for every PC (incl. dead) before the heal. UpdateComment audible-range consumer (Actor.cpp:3888-3926) unported; timer set faithfully. Completes the AdvanceTime block with r272/r273/r274. 5 pins.",
+			"tests": ["packages/sim/test/reset-comment-time.test.js"],
+			"round": 278
 		}
 	]
 }
