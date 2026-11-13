@@ -633,16 +633,69 @@ function makeMainStatModifier(stat) {
 }
 
 /**
+ * HandleBonus (FXOpcodes.cpp:876–890) — the save-throw modifiers (ops 33–37).
+ * BG2 sets ReverseToHit=1 (unhardcoded/bg2/gemrb.ini:146 → Actor.cpp:1673), so
+ * HandleBonus takes the SUBTRACTION arms: BASE_SUB for INSTANT_PERMANENT,
+ * STAT_SUB otherwise (EffectQueue.h:89). Parameter1 is bonus-form (positive =
+ * beneficial): CLCK01's +1 lowers the descending save stats by 1. The
+ * IsReverseToHit-false ADD arms are the IWD2 path. FX_PERMANENT.
+ */
+function makeSaveModifier(stat) {
+	return (fx, _caster, target) => {
+		const stats = target.stats;
+		if (!stats) return FX_RESULT.NOT_APPLIED;
+		if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT) {
+			stats.newBase(stat, -fx.parameter1, MOD_TYPE.ADDITIVE);
+		} else {
+			stats.newStat(stat, -fx.parameter1, MOD_TYPE.ADDITIVE);
+		}
+		return FX_RESULT.PERMANENT;
+	};
+}
+
+/**
+ * STAT_MOD (EffectQueue.h:101) — NewStat(stat, Parameter1, Parameter2), FX_APPLIED.
+ * The stealth (59) / hide-in-shadows (275) skill modifiers. Unlike the main-ability
+ * modifiers there is no INSTANT_PERMANENT base branch (STAT_MOD is always NewStat).
+ */
+function makeStatModApplied(stat) {
+	return (fx, _caster, target) => {
+		const stats = target.stats;
+		if (!stats) return FX_RESULT.NOT_APPLIED;
+		stats.newStat(stat, fx.parameter1, fx.parameter2);
+		return FX_RESULT.APPLIED;
+	};
+}
+
+/**
+ * MovementRateModifier, op 126 (FXOpcodes.cpp:4088 fx_movement_modifier): STAT_MOD
+ * on IE_MOVEMENTRATE, but a cutscene skips the modification (FX_APPLIED, :4097).
+ * Deviations: the IWD2 SS_FREEACTION/SS_AEGIS spell-state guards (:4093/:4096), the
+ * BG1 BREAKABLE_WEAPONS absolute-mode clamp (:4100) and the EE mode-5 multiplicative
+ * branch (:4117) are dead on BG2; the hasted portrait icon (:4124) is presentation.
+ */
+function fxMovementModifier(fx, _caster, target, game) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	if (game?.cutSceneMode) return FX_RESULT.APPLIED; // :4097
+	stats.newStat(STAT.MOVEMENTRATE, fx.parameter1, fx.parameter2); // :4121
+	return FX_RESULT.APPLIED;
+}
+
+/**
  * fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:979–1035), **opcode 0**
  * (`unhardcoded/bg2/effects.ids:2`, NOT IESDP's EE-table 2) — the
  * armor/equipment AC feeder, classic payload of equipping blocks.
  * `fx.parameter2` is the damage-type mask:
- * - mask 0 (generic): ArmorClass::HandleFxBonus (CombatInfo.cpp:44–57) —
- *   INSTANT_PERMANENT raises natural AC directly (SetNatural writes
- *   BaseStats[IE_ARMORCLASS], CombatInfo.cpp:106–114), anything else lands
- *   as a cumulative generic bonus, which is exactly our per-tick
- *   newStat(AC, p1, ADDITIVE) recompute law (stat-mods spec). Both paths
- *   return FX_PERMANENT (:1000);
+ * - mask 0 (generic): ArmorClass::HandleFxBonus (CombatInfo.cpp:154–170) —
+ *   BG2 sets ReverseToHit=1 (unhardcoded/bg2/gemrb.ini:146 → Actor.cpp:1673),
+ *   so the bonus is NEGATED: INSTANT_PERMANENT lowers natural AC
+ *   (SetNatural(natural − mod), writes BaseStats[IE_ARMORCLASS],
+ *   CombatInfo.cpp:106–114), anything else lands as a cumulative generic
+ *   bonus SetGenericBonus(−mod), which is exactly our per-tick
+ *   newStat(AC, −p1, ADDITIVE) recompute law (stat-mods spec). Bonus-form
+ *   payload: CLCK01's +1 improves AC by 1. Both paths return FX_PERMANENT
+ *   (:1000);
  * - mask 16 ("natural AC" cap — the LEAT01 armor path; returns FX_INSERT
  *   :1016):
  *   - permanent: `if (GetNatural() > p1) SetNatural(p1)` (:1003–1008) — a
@@ -657,16 +710,19 @@ function makeMainStatModifier(stat) {
  *     (upstream evaluates it once at apply time), diverging only if other
  *     bonuses pull Total back under p1;
  * - damage-type bits (1/2/4/8): `HandleBonus(target, stat, p1, TimingMode)`
- *   (:1023–1032, HandleBonus :876–889) onto the per-damage-type AC modifier
+ *   (:1023–1032, HandleBonus :876–890) onto the per-damage-type AC modifier
  *   stats IE_ACCRUSHINGMOD (bit 1), IE_ACMISSILEMOD (bit 2),
  *   IE_ACPIERCINGMOD (bit 4), IE_ACSLASHINGMOD (bit 8) (ie_stats.h:220–223),
  *   and the hit check adds the modifier matching the weapon's damage type
- *   (Actor::GetDefense, Actor.cpp:7219–7242; see combat.js). INSTANT_-
- *   PERMANENT modifies the base, anything else (equipped/timed) the modified
- *   value — the recompute law makes the STAT_ADD path idempotent. Reverse-
- *   to-hit (IWD2) sign flip inside HandleBonus omitted, like everywhere else;
- *   returns FX_PERMANENT (:1035). Disc payload of this branch: LEAT01/02
- *   carry p1=−2 vs piercing (4) + missile (2), LEAT04 +1/+2/+1.
+ *   (Actor::GetDefense, Actor.cpp:7219–7242; see combat.js). BG2's
+ *   ReverseToHit=1 (gemrb.ini:146) selects the BASE_SUB/STAT_SUB arms —
+ *   the write is NEGATED (bonus-form payload: CHAN01's +2 slashing improves
+ *   AC vs slashing by 2, its −2 crushing worsens it by 2 — AD&D chain mail).
+ *   INSTANT_PERMANENT modifies the base, anything else (equipped/timed) the
+ *   modified value — the recompute law makes the STAT_SUB path idempotent.
+ *   Returns FX_PERMANENT (:1035). Disc payload of this branch: LEAT01/02
+ *   carry p1=−2 vs piercing (4) + missile (2) → +2 AC (worse) under the
+ *   negation, LEAT04 +1/+2/+1 → −1/−2/−1 (better).
  * - `fx.IsVariable` deflect-arrows branch (blocked by any equipped shield
  *   or two-handed weapon, :983–991) — deviation: not ported; no disc
  *   equipping record uses it.
@@ -688,13 +744,13 @@ function fxAcVsDamageType(fx, _caster, target) {
 	const permanent = fx.timingMode === FX_DURATION.INSTANT_PERMANENT;
 	if (fx.parameter2 === 0) {
 		if (permanent) {
-			// CombatInfo.cpp:46–51: SetNatural(natural + mod).
-			stats.setBase(STAT.AC, stats.getBase(STAT.AC) + fx.parameter1);
+			// CombatInfo.cpp:156–161 (ReverseToHit arm): SetNatural(natural − mod).
+			stats.setBase(STAT.AC, stats.getBase(STAT.AC) - fx.parameter1);
 		} else {
-			// CombatInfo.cpp:52–56: SetGenericBonus(mod, 0) — cumulative;
-			// the recompute law re-applies live effects onto a clean base
-			// each tick, so one additive newStat per pass equals the sum.
-			stats.newStat(STAT.AC, fx.parameter1, MOD_TYPE.ADDITIVE);
+			// CombatInfo.cpp:164–169 (ReverseToHit arm): SetGenericBonus(−mod, 0)
+			// — cumulative; the recompute law re-applies live effects onto a
+			// clean base each tick, so one additive newStat per pass equals the sum.
+			stats.newStat(STAT.AC, -fx.parameter1, MOD_TYPE.ADDITIVE);
 		}
 		return FX_RESULT.PERMANENT; // FXOpcodes.cpp:1000
 	}
@@ -725,11 +781,11 @@ function fxAcVsDamageType(fx, _caster, target) {
 	for (const [bit, stat] of AC_VS_DAMAGE_TYPE_BITS) {
 		if (fx.parameter2 & bit) {
 			if (permanent) {
-				// HandleBonus :878–882 BASE_ADD → our NewBase additive law.
-				stats.newBase(stat, fx.parameter1, MOD_TYPE.ADDITIVE);
+				// HandleBonus :878–882 ReverseToHit arm: BASE_SUB → NewBase −p1.
+				stats.newBase(stat, -fx.parameter1, MOD_TYPE.ADDITIVE);
 			} else {
-				// HandleBonus :883–888 STAT_ADD → per-tick additive re-apply.
-				stats.newStat(stat, fx.parameter1, MOD_TYPE.ADDITIVE);
+				// HandleBonus :883–888 ReverseToHit arm: STAT_SUB → per-tick −p1.
+				stats.newStat(stat, -fx.parameter1, MOD_TYPE.ADDITIVE);
 			}
 		}
 	}
@@ -1137,8 +1193,10 @@ function fxSetUnconsciousState(fx, _caster, target) {
  *   op54 p2=1/2 (they are the exotic branches), so the synthetic tests
  *   pin our literal-form translation; the additive law — the one Bless
  *   and every real record use — is exact.
- * - `Actor::IsReverseToHit()` (IWD2/BB reverse THAC0) is BG2-inert and not
- *   ported (the handler reads as the false-branch only).
+ * - `Actor::IsReverseToHit()` is TRUE on BG2 (gemrb.ini:146 → Actor.cpp:1673):
+ *   ToHitStats::HandleFxBonus stores SetBase(base − mod) / SetFxBonus(−mod)
+ *   (CombatInfo.cpp:278–294). This handler implements that BG2 arm translated
+ *   into our threshold form (the IWD2 false-branch would add instead).
  * - Upstream's switch lets unknown p2 fall into the additive branch
  *   (`default:` before `case MOD_ADDITIVE`, :2557–2558) — copied verbatim.
  * - The EffectDesc carries EFFECT_SPECIAL_UNDO (FXOpcodes.cpp:760); no
@@ -2671,7 +2729,15 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
 	110: fxTurnUndead, // :3683 fx_turn_undead (BG2 0x6e RetreatFrom2), FX_APPLIED
+	33: makeSaveModifier(STAT.SAVEVSDEATH), // :2139 SaveVsDeathModifier (HandleBonus)
+	34: makeSaveModifier(STAT.SAVEVSWANDS), // :2148 SaveVsWandsModifier
+	35: makeSaveModifier(STAT.SAVEVSPOLY), // :2156 SaveVsPolyModifier
+	36: makeSaveModifier(STAT.SAVEVSBREATH), // SaveVsBreathModifier
+	37: makeSaveModifier(STAT.SAVEVSSPELL), // SaveVsSpellsModifier
+	59: makeStatModApplied(STAT.STEALTH), // :2686 StealthModifier (STAT_MOD)
+	126: fxMovementModifier, // :4088 MovementRateModifier (0x7e)
 	140: fxCastingGlow, // :4561 fx_casting_glow (0x8c), FX_NOT_APPLIED (presentation seam)
+	275: makeStatModApplied(STAT.HIDEINSHADOWS), // :7547 HideInShadowsModifier (STAT_MOD)
 	320: fxChangeWeather, // :8057 fx_change_weather (0x140), FX_NOT_APPLIED
 	[OPCODE_CHARM]: fxSetCharmedState, // :1141, FX_PERMANENT
 	241: fxSetCharmedState, // :1140 ControlCreature (0xf1) — same charm handler

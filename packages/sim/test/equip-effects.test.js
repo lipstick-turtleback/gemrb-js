@@ -88,13 +88,14 @@ test("applyEquipEffects queues stamped records and the first pass writes AC (Ite
 	assert.equal(fx.sourceType, 1);
 	assert.equal(fx.sourceRef, "LEAT01");
 	assert.equal(fx.caster, owner); // the wearer "casts" the item's block
-	// Timed generic bonus: additive onto the natural base, no base mutation.
-	assert.equal(owner.stats.getStat(STAT.AC), 13);
+	// Timed generic bonus: BG2 ReverseToHit negates the bonus-form payload
+	// (CombatInfo.cpp:164–169) — +3 improves AC 10 → 7, no base mutation.
+	assert.equal(owner.stats.getStat(STAT.AC), 7);
 	assert.equal(owner.stats.getBase(STAT.AC), 10);
 	// Idempotent across recompute passes (the stat-mods recompute law).
 	equipPass(owner, 101);
 	equipPass(owner, 102);
-	assert.equal(owner.stats.getStat(STAT.AC), 13);
+	assert.equal(owner.stats.getStat(STAT.AC), 7);
 });
 
 test("RemoveEquippingEffects targets one slot, leaves others and non-equipped records (EffectQueue.cpp:1396–1408)", () => {
@@ -125,7 +126,7 @@ test("RemoveEquippingEffects targets one slot, leaves others and non-equipped re
 		owner,
 		game,
 	);
-	assert.equal(owner.stats.getStat(STAT.AC), 20); // 10 + 3 + 1 + 4 + 2
+	assert.equal(owner.stats.getStat(STAT.AC), 0); // 10 − 3 − 1 − 4 − 2 (BG2 negation)
 	assert.equal(owner.fxqueue.effects.length, 4);
 
 	assert.equal(removeEquipEffects({ owner, slot: 16 }), true);
@@ -145,7 +146,7 @@ test("RemoveEquippingEffects targets one slot, leaves others and non-equipped re
 		owner.fxqueue.effects.some((f) => f.timingMode === FX_DURATION.ABSOLUTE),
 		"timed spell effect untouched (INSTANT_LIMITED prepared to ABSOLUTE on apply)",
 	);
-	assert.equal(owner.stats.getStat(STAT.AC), 16); // 10 + 4 + 2
+	assert.equal(owner.stats.getStat(STAT.AC), 4); // 10 − 4 − 2 (BG2 negation)
 });
 
 test("SLOT_ALL clears every equipped slot at once (the 0xffffffff full-clear, IniSpawn.cpp:607)", () => {
@@ -163,14 +164,14 @@ test("SLOT_ALL clears every equipped slot at once (the 0xffffffff full-clear, In
 			game,
 		});
 	}
-	assert.equal(owner.stats.getStat(STAT.AC), 14);
+	assert.equal(owner.stats.getStat(STAT.AC), 6); // 10 − 3 − 1 (BG2 negation)
 	assert.equal(removeEquipEffects({ owner, slot: SLOT_ALL }), true);
 	equipPass(owner, 1);
 	assert.equal(owner.stats.getStat(STAT.AC), 10);
 	assert.equal(removeEquipEffects({ owner, slot: SLOT_ALL }), false);
 });
 
-test("op 0 INSTANT_PERMANENT raises natural AC via SetNatural, not a per-tick bonus (CombatInfo.cpp:46–51)", () => {
+test("op 0 INSTANT_PERMANENT lowers natural AC via SetNatural, not a per-tick bonus (CombatInfo.cpp:156–161)", () => {
 	const owner = makeActor();
 	applyEquipEffects({
 		owner,
@@ -181,11 +182,12 @@ test("op 0 INSTANT_PERMANENT raises natural AC via SetNatural, not a per-tick bo
 	});
 	// The permanent variant executes once and is not kept on the queue
 	// ("don't stick around if executed permanently", EffectQueue.cpp:1264–1274).
-	assert.equal(owner.stats.getBase(STAT.AC), 15);
-	assert.equal(owner.stats.getStat(STAT.AC), 15);
+	// BG2 ReverseToHit: SetNatural(natural − mod) — +5 improves AC 10 → 5.
+	assert.equal(owner.stats.getBase(STAT.AC), 5);
+	assert.equal(owner.stats.getStat(STAT.AC), 5);
 	equipPass(owner, 1); // swept tombstone must not re-raise the base
-	assert.equal(owner.stats.getBase(STAT.AC), 15);
-	assert.equal(owner.stats.getStat(STAT.AC), 15);
+	assert.equal(owner.stats.getBase(STAT.AC), 5);
+	assert.equal(owner.stats.getStat(STAT.AC), 5);
 });
 
 test("op 0 mask 16 caps AC to p1 while equipped — the LEAT01 armor path (FXOpcodes.cpp:1009–1016)", () => {
@@ -227,6 +229,8 @@ test("op 0 damage-type bits 1/2/4/8 feed the per-type AC modifier stats (FXOpcod
 	// LEAT01's two −2 records verbatim (piercing p2=4, missile p2=2) plus a
 	// LEAT04-style +2 slashing (p2=8): each bit must write only its own stat,
 	// signed, while the AC total stays untouched (that is the cap's job).
+	// BG2 ReverseToHit negates (HandleBonus SUB arms): −2 → +2 (worse),
+	// +2 → −2 (better) — the AD&D leather/chain-mail behavior.
 	const owner = makeActor(); // base AC 10
 	applyEquipEffects({
 		owner,
@@ -240,13 +244,13 @@ test("op 0 damage-type bits 1/2/4/8 feed the per-type AC modifier stats (FXOpcod
 		game: gameAt(0),
 	});
 	assert.equal(owner.stats.getSignedStat(STAT.AC), 10, "total AC is not the per-type line");
-	assert.equal(owner.stats.getSignedStat(STAT.ACPIERCINGMOD), -2);
-	assert.equal(owner.stats.getSignedStat(STAT.ACMISSILEMOD), -2, "missile line");
+	assert.equal(owner.stats.getSignedStat(STAT.ACPIERCINGMOD), 2);
+	assert.equal(owner.stats.getSignedStat(STAT.ACMISSILEMOD), 2, "missile line");
 	assert.equal(owner.stats.getSignedStat(STAT.ACCRUSHINGMOD), 0, "crushing line untouched");
-	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), 2);
+	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), -2);
 	equipPass(owner, 1);
-	assert.equal(owner.stats.getSignedStat(STAT.ACPIERCINGMOD), -2, "idempotent across passes");
-	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), 2);
+	assert.equal(owner.stats.getSignedStat(STAT.ACPIERCINGMOD), 2, "idempotent across passes");
+	assert.equal(owner.stats.getSignedStat(STAT.ACSLASHINGMOD), -2);
 	// A combined mask (1|4 = crushing+piercing) applies both (:1022–1030).
 	const duo = makeActor();
 	applyEquipEffects({
@@ -256,8 +260,8 @@ test("op 0 damage-type bits 1/2/4/8 feed the per-type AC modifier stats (FXOpcod
 		slot: 8,
 		game: gameAt(0),
 	});
-	assert.equal(duo.stats.getSignedStat(STAT.ACCRUSHINGMOD), 1);
-	assert.equal(duo.stats.getSignedStat(STAT.ACPIERCINGMOD), 1);
+	assert.equal(duo.stats.getSignedStat(STAT.ACCRUSHINGMOD), -1);
+	assert.equal(duo.stats.getSignedStat(STAT.ACPIERCINGMOD), -1);
 	// Unequipping returns every line to zero.
 	assert.equal(removeEquipEffects({ owner, slot: 8 }), true);
 	equipPass(owner, 2);
@@ -525,7 +529,7 @@ test("combat reads the recomputed AC line, not the legacy field (CombatInfo.cpp:
 	assert.equal(attackRoll({ game, attacker, target }), null, "AC −3 ducks the swing");
 	applyEquipEffects({
 		owner: target,
-		effects: [eq({ opcode: OPCODE_AC, parameter1: 7 })], // −3 + 7 = +4
+		effects: [eq({ opcode: OPCODE_AC, parameter1: -7 })], // −3 − (−7) = +4 (BG2 negation)
 		resref: "PLAT01",
 		slot: 8,
 		game: gameAt(0),

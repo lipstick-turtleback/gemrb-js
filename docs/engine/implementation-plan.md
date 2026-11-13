@@ -8,54 +8,27 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
-**Current position: round 307 (2026-11-13).** The full round-by-round history is the
-append-only [`decisions.md`](./decisions.md) log; this section is only the living
-summary. The player-facing rules and coverage are in the
-[mechanics reference](mechanics/index.md); the systematic code-vs-oracle audit is the
-[parity recheck plan](./parity-recheck-plan.md); the feature-gap view is the
-[gap review](./gameplay-gap-review.md).
+**Current position: round 308 (2026-11-13).** Progress is reported in exactly one
+place: **[port-status.md](./port-status.md)** (generated from `port-manifest.json`,
+the single source of truth — `npm run port:report`). The strategy for porting
+**all** of GemRB is the **[full-port roadmap](./full-port-roadmap.md)**: a
+mechanical completeness ledger (492 oracle files), structural 1:1 translation in
+dependency waves, the working sim kept as behavioral reference until the faithful
+core swaps in. The append-only [`decisions.md`](./decisions.md) log carries the
+round-by-round history; the [mechanics reference](mechanics/index.md) carries
+player-facing rules; the [parity recheck plan](./parity-recheck-plan.md) drives
+the recursive code-vs-oracle audit.
 
-**Strategy (round 205 pivot):** a faithful full port of the GemRB core — translate
-behavior + structure with every quirk kept and cited — behind the strict
-[platform interface](./platform-interface.md) (round 206), rather than selective
-feature polishing. See [full-port-plan.md](./full-port-plan.md) for the C++→JS
-conventions and the subsystem map.
+**Strategy (round 205 pivot, round 308 completion contract):** a faithful full
+port of the GemRB core — translate behavior + structure with every quirk kept and
+cited — behind the strict [platform interface](./platform-interface.md) (round
+206). See [full-port-plan.md](./full-port-plan.md) for the C++→JS conventions and
+[full-port-roadmap.md](./full-port-roadmap.md) for the waves, the per-file loop,
+and the finish line (zero unported files in the ledger).
 
-### Done (milestone level)
-
-- **Formats & resources (M1):** every gameplay format parses byte-exact with synthetic
-  - real-disc tests; the preservation parser sweep added VVC/CHU/EFF-V2/FNT/VEF/VAR/WFX
-    (rounds 202–204). Coverage table: [format-coverage.md](./format-coverage.md).
-- **Rendering & movement (M2):** ARE→WED→TIS→MOS floor, depth-sorted BAM sprites,
-  day/night tint, fog, door art; A* + `DoStep` with pixel-exact goal test and LOS.
-- **Simulation (M3, strong):** tick loop, staggered BCS scripting, the faithful combat
-  hit chain (THAC0/APR/GetDefense/LuckyRoll/saves/resists, typed damage, dual-wield +
-  proficiency, ranged ammo, projectiles), ~50+ opcodes with full timing/refresh, the
-  spell-protection/immunity family (ops 101/201/204/205/206/223/226/259) and the full
-  magic-resistance check. The authored opening dungeon plays end-to-end.
-- **Dialog & journal (M4):** DLG state machine, recruitment, quest journal, banter timer.
-- **GUI (M5, in progress):** frosted-glass Preact shell, window manager v2, party/action
-  docks, game log, spellbook/map/journal, HUD; creature/script/dialog harnesses.
-- **Persistence (M6, core):** native GAM/SAV round-trip, browser autosave/resume,
-  quicksave (F2/F3), ZIP export/import; stores, world-map travel, level-up, rest.
-- **Correctness:** constant-table audit vs the oracle found + fixed the `FX_RESISTANCE`
-  inversion (round 227); verified tables recorded in
-  [correctness-audit.md](./correctness-audit.md).
-
-### Next (faithful-port priority order)
-
-Per [full-port-plan.md](./full-port-plan.md): (1) core tick/update order
-(`Interface`→`Game::Update`→`Map::Update`→`Scriptable::Update`→`EffectQueue::Refresh`)
-— **pass 1 done round 233**: 11 laws landed (queue Y-order, display cleanup,
-current-area-only, eviction guard, JUSTDIED, countdown arm, charmed throttle,
-SUMMONDISABLE, travel exemption, mid-pass skip) + the manifest normalized;
-(2) EffectQueue full timing/refresh/stacking/dispel; (3) `Actor::RefreshEffects` stat
-rebuild ordering; (4) GameScript action/trigger census; (5) Inventory/Spellbook/
-Projectile quirk passes; (6) animation/rendering faithful port. The
-[parity recheck plan](./parity-recheck-plan.md) drives the recursive verification of
-each, and the [gap review](./gameplay-gap-review.md) tracks campaign-depth gaps
-(casting time/concentration, condition setters, turn undead/bard song, stealth, full
-save compatibility).
+The phase table below (§1) is the original M1–M6 execution order, kept for
+historical reference — all ten phases landed; the roadmap's waves supersede it
+as the work queue.
 
 Selection principle: **the sim must reach "an actor walks, sees, casts,
 dies, and the game can save/load around it" with zero rendering, zero

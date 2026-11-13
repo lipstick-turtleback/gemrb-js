@@ -64,10 +64,14 @@ exists".)
 6. **Existing e2e DOM ids are API.** `#pick #areas #ents #walk #messages
    #view #hint #dlg #dlg-text #dlg-opts #journal #empty #loglevel #ctx-menu`
    must keep working when UI frameworks are introduced; migrate incrementally.
-7. **Docs ride the code.** When a subsystem lands or a design choice is made,
-   update the README status table, `docs/engine/implementation-plan.md` §0,
-   and [`docs/engine/decisions.md`](docs/engine/decisions.md) (append dated
-   entries; never rewrite history there).
+7. **Docs ride the code; status lives in ONE place.** When a subsystem lands or
+   a design choice is made: update the ledger (`port-manifest.json` — file
+   status, `pending` queue), append a dated entry to
+   [`docs/engine/decisions.md`](docs/engine/decisions.md) (never rewrite history
+   there), and regenerate the report (`npm run port:report` →
+   [`docs/engine/port-status.md`](docs/engine/port-status.md), the single
+   source of truth for progress — never hand-edit it). Other docs link to the
+   report; they do not carry their own status tables.
 8. **Verify before every commit** (all green, from repo root):
 
    ```sh
@@ -152,24 +156,26 @@ The one rule that decides where any new visual belongs:
 
 Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find player-facing rules, port coverage, and links to the subsystem specs.
 
-| Path                                                                       | Purpose                                                                        |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| [`_plan_/plan.md`](_plan_/plan.md)                                         | original high-level architecture + milestones (spec)                           |
-| [`README.md`](README.md)                                                   | what is actually built; status table; usage                                    |
-| [`docs/engine/overview.md`](docs/engine/overview.md)                       | how the Infinity Engine works (behavioral model)                               |
-| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)     | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem          |
-| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)           | faithful full GemRB-core port: C++→JS conventions + subsystem map              |
-| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)   | strict portability layer (video/audio/input/time/fs) — swap per device         |
-| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)     | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables) |
-| [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria                          |
-| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md) | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist    |
-| [`docs/engine/gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md) | feature-gap view (P0–P3) vs the oracle, with cites + priorities                |
-| [`docs/engine/format-coverage.md`](docs/engine/format-coverage.md)         | per-format parser/test coverage (recursive byte audit)                         |
-| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port)                           |
-| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions (append-only history)                            |
-| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                                          |
-| `_blobs_/iesdp-master`                                                     | IESDP mirror (read-only, local only)                                           |
-| [`port-manifest.json`](port-manifest.json)                                 | machine-readable porting status                                                |
+| Path                                                                       | Purpose                                                                              |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [`_plan_/plan.md`](_plan_/plan.md)                                         | original high-level architecture + milestones (spec)                                 |
+| [`README.md`](README.md)                                                   | what is actually built; status table; usage                                          |
+| [`docs/engine/overview.md`](docs/engine/overview.md)                       | how the Infinity Engine works (behavioral model)                                     |
+| [`docs/engine/reference-sources.md`](docs/engine/reference-sources.md)     | GemRB/NearInfinity/WeiDU/IESDP — which source governs which subsystem                |
+| [`docs/engine/full-port-plan.md`](docs/engine/full-port-plan.md)           | faithful full GemRB-core port: C++→JS conventions + subsystem map                    |
+| [`docs/engine/full-port-roadmap.md`](docs/engine/full-port-roadmap.md)     | **the plan to port ALL of GemRB**: completeness contract, waves, per-file loop       |
+| [`docs/engine/port-status.md`](docs/engine/port-status.md)                 | **single source of truth for progress** (generated; `npm run port:report`)           |
+| [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)   | strict portability layer (video/audio/input/time/fs) — swap per device               |
+| [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)     | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)       |
+| [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria                                |
+| [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md) | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist          |
+| [`docs/engine/gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md) | feature-gap view (P0–P3) vs the oracle, with cites + priorities                      |
+| [`docs/engine/format-coverage.md`](docs/engine/format-coverage.md)         | per-format parser/test coverage (recursive byte audit)                               |
+| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port)                                 |
+| [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions (append-only history)                                  |
+| [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                                                |
+| `_blobs_/iesdp-master`                                                     | IESDP mirror (read-only, local only)                                                 |
+| [`port-manifest.json`](port-manifest.json)                                 | **single source of truth**: completeness ledger + behavioral entries + pending queue |
 
 ## Repo layout
 
@@ -188,18 +194,25 @@ tests/fixtures           synthetic fixtures + GPL demo-derived fixtures
 
 ## Current focus
 
-The strategy is a **faithful full port of the GemRB core** (see
-[`full-port-plan.md`](docs/engine/full-port-plan.md)): translate behavior + structure
-with every quirk kept and cited, behind the strict
-[platform interface](docs/engine/platform-interface.md), rather than selective
-feature polishing. The web build is the primary surface; the sim stays headless-safe.
+The strategy is a **faithful full port of ALL of GemRB** (see
+[`full-port-roadmap.md`](docs/engine/full-port-roadmap.md)): a mechanical
+completeness ledger accounts for every oracle source file; structural 1:1
+translation proceeds in dependency waves with every quirk kept and cited, behind
+the strict [platform interface](docs/engine/platform-interface.md). The working
+sim stays the behavioral reference until the faithful core swaps in (strangler
+pattern — the demo must play after every round). The web build is the primary
+surface; the engine stays headless-safe.
 
-Where we are right now lives in the living docs, not in this file:
+Where we are right now lives in the generated report, not in this file:
 
-- **Position & next steps:** [`implementation-plan.md`](docs/engine/implementation-plan.md) §0–§1.
+- **Progress (single source of truth):** [`port-status.md`](docs/engine/port-status.md)
+  — generated from [`port-manifest.json`](port-manifest.json) via `npm run port:report`.
+- **The plan to 100%:** [`full-port-roadmap.md`](docs/engine/full-port-roadmap.md)
+  (waves, per-file loop, verification ladder); conventions in
+  [`full-port-plan.md`](docs/engine/full-port-plan.md).
 - **Code-vs-oracle parity audit:** [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)
   (recursive subsystem → module → function → branch recheck against GemRB).
-- **Feature gaps & priorities:** [`gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md).
+- **Gap analysis (detail, not status):** [`gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md).
 - **Per-subsystem laws:** [`specs/`](docs/engine/specs/); **per-round history:**
   [`decisions.md`](docs/engine/decisions.md) (append-only).
 

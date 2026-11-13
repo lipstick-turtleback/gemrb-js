@@ -1,5 +1,11 @@
 # Gameplay gap review — GemRB feature parity (desktop web)
 
+> **Status lives elsewhere (round 308).** The canonical "what is left" queue is
+> `port-manifest.json → pending`, rendered in [port-status.md](./port-status.md);
+> the plan to close it is the [full-port roadmap](./full-port-roadmap.md). This
+> document keeps the **detailed analysis** (cites, mechanics, landing history) —
+> its ✅/🟡 marks are historical annotations, not the live status.
+
 Date: 2026-11-12 (updated round 231) · Scope: `packages/sim` + `apps/web` vs the
 GemRB oracle (`_blobs_/gemrb-master`, read-only). Target: **desktop web** until the
 game is playable well; phone support explicitly deferred. Method: read the
@@ -88,7 +94,8 @@ decrementing, 259 spell-trap) and the full magic-resistance check (rounds
 
 **Item equip/effects — 🟡** registered opcodes apply through the shared queue;
 unregistered ones stay inert (upstream `EffectQueue.cpp:1228` parity). Growing the
-registry above is the fix path; an ITM-equipping-opcode census test is still TODO.
+registry above is the fix path; the ITM-equipping-opcode census test landed
+round 308 (`itm-equip-census.test.js`, demo-disc gated).
 
 ### Screen feedback — ✅ mostly landed (user-reported gaps closed)
 
@@ -184,6 +191,11 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 
 ## Recommended order of attack (remaining)
 
+Superseded (round 308): the work queue is `port-manifest.json → pending`
+(rendered in [port-status.md](./port-status.md)), ordered by the
+[full-port roadmap](./full-port-roadmap.md) waves. The historical list below is
+kept for context; most of it landed in rounds 237–307.
+
 1. **P0 concentration/interrupt + casting time** (combat depth; target re-eval on
    kill landed round 199).
 2. **P1 condition setters** (fear/hold/stun/web) + **shield/globes + true seeing**
@@ -192,4 +204,5 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 4. **P2 turn undead / bard song / stealth toggles / trap trigger damage**.
 5. Retail-data paths: encounter areas, XPLEVEL/HP tables on a real install.
 
-Each step lands with a harness e2e and a unit census, per AGENTS.md rule 8.
+Each step lands with a unit census pinning its law, per AGENTS.md rule 8
+(e2e stays skipped until parity, rounds 233/275).

@@ -147,11 +147,16 @@ Cure:Sleep records modify AC.
   `ACPIERCINGMOD`/`ACSLASHINGMOD` = 3/4/5/6, `ie_stats.h:220–223`;
   `HandleBonus` `:1022–1033`) — **ported**: each set bit calls
   `HandleBonus(target, stat, p1, timing)` (`:876–890`:
-  INSTANT_PERMANENT → BASE_ADD, else STAT_ADD; the ReverseToHit sign flips
-  never fire in BG2), i.e. `newBase`/`newStat` + ADDITIVE on our
+  INSTANT_PERMANENT → BASE_SUB, else STAT_SUB — **BG2 sets ReverseToHit=1**,
+  `unhardcoded/bg2/gemrb.ini:146` → `Actor.cpp:1673`, so the subtraction arms
+  fire and the bonus-form payload is negated; round-308 contest resolved in
+  decisions.md), i.e. `newBase`/`newStat` with **−p1** + ADDITIVE on our
   `StatTable`, then the handler returns `FX_PERMANENT` (`:1035`).
-  LEAT01's `p1=-2 p2=2/4` (−2 AC vs missile/piercing) and LEAT04's
-  +1/+2/+1 land here.
+  LEAT01's `p1=-2 p2=2/4` therefore lands **+2 AC vs missile/piercing (worse)**
+  and LEAT04's +1/+2/+1 land −1/−2/−1 (better) — the AD&D armor behavior
+  (CHAN01: +2 slashing better, −2 crushing worse). The generic mask-0 branch
+  negates too (`ArmorClass::HandleFxBonus`, `CombatInfo.cpp:154–170`):
+  CLCK01's +1 improves AC by 1.
   - **These four slots are also import-seeded from the CRE.** The same
     `IE_ACCRUSHINGMOD…ACSLASHINGMOD` (3/4/5/6) are the destination of four
     consecutive `ieWordSigned` words right after the AC words —
@@ -375,9 +380,12 @@ host re-derives `sim.pc.weapon` on each equip/unequip click from the lowest
 existing SLOTTYPE.2DA slot whose col0 mask carries `SLOT.weapon`
 (0x0100). GemRB recomputes per attack and supports the off-hand
 (`IsDualWielding`, `IE_DAMAGEBONUSLEFT/RIGHT`); we keep the main hand only —
-dual-wield, ranged launcher bonuses (`wi.launcherTHAC0Bonus`,
-:6994), proficiency `GetWSpecialBonus`, and `ReverseToHit` (never set on
-BG2 discs; we read `THAC0Bonus` signed instead) are backlog.
+ranged launcher bonuses (`wi.launcherTHAC0Bonus`,
+:6994) and proficiency `GetWSpecialBonus` are backlog. `ReverseToHit` IS set on
+BG2 (`gemrb.ini:146`): upstream reads `THAC0Bonus` unsigned and negates it at
+`GetCombatDetails` (`Actor.cpp:6995`); we read it signed and subtract in
+`combat.js` — the same net threshold (round-308 correction; the earlier "never
+set on BG2 discs" note was wrong).
 
 ## 11. Opcode 25 — State:Poisoned (fx_set_poisoned_state)
 

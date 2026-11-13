@@ -1,0 +1,254 @@
+// port-status.mjs — renders docs/engine/port-status.md, the single
+// human-readable porting-progress report. Source of truth: port-manifest.json
+// (mechanical `files` ledger + curated `entries` + `pending` queue).
+//
+// NEVER edit port-status.md by hand — run `npm run port:status` (or
+// `npm run port:report` to rescan the oracle first).
+//
+// Usage: node scripts/port-status.mjs
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const manifest = JSON.parse(readFileSync(join(ROOT, "port-manifest.json"), "utf8"));
+const files = manifest.files ?? {};
+const entries = manifest.entries ?? [];
+const pending = manifest.pending ?? [];
+const meta = manifest.meta ?? {};
+
+// ---------------------------------------------------------------------------
+// Tallies
+// ---------------------------------------------------------------------------
+
+const DONE = new Set(["ported", "verified"]);
+const byStatus = {};
+const byKind = {};
+for (const rec of Object.values(files)) {
+	byStatus[rec.status] = (byStatus[rec.status] ?? 0) + 1;
+	byKind[rec.kind] = (byKind[rec.kind] ?? 0) + 1;
+}
+
+// The "must port" denominator: faithful counterparts (port) + format parsers.
+// seam/replaced files are tracked separately (boundary contracts, not code).
+const mustPort = Object.entries(files).filter(([, r]) => r.kind === "port" || r.kind === "parser");
+const mustPortLoc = mustPort.reduce((s, [, r]) => s + r.loc, 0);
+const doneLoc = mustPort.filter(([, r]) => DONE.has(r.status)).reduce((s, [, r]) => s + r.loc, 0);
+const partialLoc = mustPort
+	.filter(([, r]) => r.status === "partial")
+	.reduce((s, [, r]) => s + r.loc, 0);
+const pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) : "0.0");
+
+// Wave rollup
+const waves = {};
+for (const rec of Object.values(files)) {
+	if (!waves[rec.wave]) {
+		waves[rec.wave] = {
+			files: 0,
+			loc: 0,
+			done: 0,
+			doneLoc: 0,
+			partial: 0,
+			notStarted: 0,
+			seam: 0,
+			replaced: 0,
+		};
+	}
+	const w = waves[rec.wave];
+	w.files++;
+	w.loc += rec.loc;
+	if (rec.kind === "seam") w.seam++;
+	else if (rec.kind === "replaced") w.replaced++;
+	else if (DONE.has(rec.status)) {
+		w.done++;
+		w.doneLoc += rec.loc;
+	} else if (rec.status === "partial") w.partial++;
+	else w.notStarted++;
+}
+
+const WAVE_NAMES = {
+	0: "Foundations (streams, RNG, geometry, utils)",
+	1: "Data & formats (items, spells, stores, timers, importers)",
+	2: "Scriptables (Actor, Movable, doors/containers/infopoints)",
+	3: "Effects (EffectQueue + all opcode plugins)",
+	4: "GameScript (actions, triggers, objects, matching)",
+	5: "Orchestration (Game, Map, Interface, world map)",
+	6: "Projectiles & animation law",
+	7: "Host seams (GUI/Video/Audio boundaries, input)",
+	8: "Campaign, variants & leftovers",
+};
+
+// Biggest remaining files (the work queue, LOC-ordered)
+const remaining = Object.entries(files)
+	.filter(([, r]) => (r.kind === "port" || r.kind === "parser") && !DONE.has(r.status))
+	.sort((a, b) => b[1].loc - a[1].loc);
+
+// ---------------------------------------------------------------------------
+// Live opcode census (sim handler table vs the BG2 effects.ids table)
+// ---------------------------------------------------------------------------
+
+let opcodeLine = "opcode census unavailable (sim import failed)";
+try {
+	const { ensureFxqueue, Scriptable } = await import("@grb/sim");
+	const handlers = ensureFxqueue(new Scriptable({ scriptName: "STATUS" })).handlers;
+	const registered = Object.keys(handlers).length;
+	const idsPath = join(ROOT, "_blobs_/gemrb-master/gemrb/unhardcoded/bg2/effects.ids");
+	let total = null;
+	if (existsSync(idsPath)) {
+		total = readFileSync(idsPath, "utf8")
+			.split("\n")
+			.filter((l) => /^0x[0-9a-f]+\s/i.test(l)).length;
+	}
+	opcodeLine = total
+		? `**${registered} / ${total}** BG2 opcodes registered in the sim handler table (${pct(registered, total)}%). Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).`
+		: `**${registered}** opcodes registered in the sim handler table (oracle effects.ids not present for the denominator).`;
+} catch (e) {
+	opcodeLine = `opcode census unavailable: ${e.message}`;
+}
+
+// ---------------------------------------------------------------------------
+// Hygiene: curated entries pointing at missing files
+// ---------------------------------------------------------------------------
+
+const broken = [];
+for (const e of entries) {
+	for (const t of [e.target, ...(e.tests ?? [])]) {
+		if (!t) continue;
+		// targets/tests may join several paths with " + " and carry annotations;
+		// extract every path-like token and check each.
+		for (const m of String(t).matchAll(/(?:packages|apps|e2e)\/[\w./-]+\.(?:jsx|js|mjs|html)/g)) {
+			if (!existsSync(join(ROOT, m[0])))
+				broken.push(`\`${String(e.source).slice(0, 60)}…\` → ${m[0]}`);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Render
+// ---------------------------------------------------------------------------
+
+const L = [];
+L.push(
+	`<!-- GENERATED by scripts/port-status.mjs from port-manifest.json — do not edit by hand. Run: npm run port:report -->`,
+);
+L.push(``);
+L.push(`# Port status — single source of truth`);
+L.push(``);
+L.push(
+	`Round **${meta.round ?? "?"}** · ${meta.updated ?? meta.ledgerGenerated ?? ""} · strategy: [full-port-roadmap.md](./full-port-roadmap.md) · history: [decisions.md](./decisions.md)`,
+);
+L.push(``);
+L.push(`Every GemRB core/plugin source file is accounted for in the mechanical ledger`);
+L.push(`(\`port-manifest.json → files\`, regenerated by \`npm run port:ledger\`). This page is`);
+L.push(`the only place progress is reported; other docs link here instead of duplicating it.`);
+L.push(``);
+L.push(`## Completeness`);
+L.push(``);
+L.push(`| Measure | Value |`);
+L.push(`| --- | --- |`);
+L.push(
+	`| Oracle source files (core + plugins + includes, .cpp/.h) | ${Object.keys(files).length} |`,
+);
+L.push(`| Oracle lines of code | ${meta.oracleLoc?.toLocaleString("en-US") ?? "?"} |`);
+L.push(
+	`| Must-port files (kind port + parser) | ${mustPort.length} (${mustPortLoc.toLocaleString("en-US")} LOC) |`,
+);
+L.push(
+	`| Faithful counterparts done (ported + verified) | ${mustPort.filter(([, r]) => DONE.has(r.status)).length} files · ${doneLoc.toLocaleString("en-US")} LOC · **${pct(doneLoc, mustPortLoc)}%** |`,
+);
+L.push(
+	`| Behavioral coverage exists, 1:1 counterpart pending (partial) | ${mustPort.filter(([, r]) => r.status === "partial").length} files · ${partialLoc.toLocaleString("en-US")} LOC · ${pct(partialLoc, mustPortLoc)}% |`,
+);
+L.push(
+	`| Not started | ${mustPort.filter(([, r]) => r.status === "not-started").length} files · ${(mustPortLoc - doneLoc - partialLoc).toLocaleString("en-US")} LOC |`,
+);
+L.push(
+	`| Host seams (GUI/Video/Audio boundaries) | ${byKind.seam ?? 0} files — interface ported, implementation host-side |`,
+);
+L.push(
+	`| Deliberately replaced (drivers, Python GUI, movies, profiler) | ${byKind.replaced ?? 0} files — reasons in the ledger |`,
+);
+L.push(``);
+L.push(
+	`Status vocabulary: \`not-started\` → \`partial\` (behavioral coverage in sim/core, no structural 1:1 counterpart) → \`ported\` (faithful counterpart) → \`verified\` (+ unit tests pinning the law).`,
+);
+L.push(``);
+L.push(`### Effect-queue opcode census (live)`);
+L.push(``);
+L.push(opcodeLine);
+L.push(``);
+L.push(`## Waves (default queue; rounds may pull files forward when a behavior demands it)`);
+L.push(``);
+L.push(`| Wave | Scope | Files | LOC | Done | Partial | Not started | Seam/replaced | LOC done |`);
+L.push(`| --- | --- | --- | --- | --- | --- | --- | --- | --- |`);
+for (const w of Object.keys(waves).sort((a, b) => a - b)) {
+	const v = waves[w];
+	L.push(
+		`| ${w} | ${WAVE_NAMES[w] ?? ""} | ${v.files} | ${v.loc.toLocaleString("en-US")} | ${v.done} | ${v.partial} | ${v.notStarted} | ${v.seam + v.replaced} | ${pct(v.doneLoc, v.loc)}% |`,
+	);
+}
+L.push(``);
+L.push(`## Pending work queue (prioritized)`);
+L.push(``);
+L.push(`The canonical "what is left" list. Detail/analysis lives in the linked docs;`);
+L.push(`status changes happen here (port-manifest.json → pending).`);
+L.push(``);
+L.push(`| Priority | Item | Detail | Source |`);
+L.push(`| --- | --- | --- | --- |`);
+for (const p of pending) {
+	L.push(
+		`| ${p.priority} | **${p.title}** | ${p.detail}${p.cites?.length ? ` (${p.cites.join("; ")})` : ""} | ${p.source ?? ""} |`,
+	);
+}
+L.push(``);
+L.push(`## Biggest remaining files (LOC-ordered work queue)`);
+L.push(``);
+L.push(`| File | LOC | Fns | Wave | Status |`);
+L.push(`| --- | --- | --- | --- | --- |`);
+for (const [rel, rec] of remaining.slice(0, 25)) {
+	L.push(
+		`| \`${rel}\` | ${rec.loc.toLocaleString("en-US")} | ${rec.functions} | ${rec.wave} | ${rec.status} |`,
+	);
+}
+L.push(``);
+L.push(`## Curated behavioral ledger (entries)`);
+L.push(``);
+const eTally = {};
+for (const e of entries) eTally[e.status] = (eTally[e.status] ?? 0) + 1;
+L.push(
+	`${entries.length} source→target mappings: ${Object.entries(eTally)
+		.map(([k, v]) => `${v} ${k}`)
+		.join(
+			", ",
+		)}. These record the behavioral port milestones (rounds 1–${meta.round ?? "?"}); the mechanical ledger above records structural completeness. Full list: \`port-manifest.json → entries\`.`,
+);
+L.push(``);
+if (broken.length) {
+	L.push(`### Hygiene warnings`);
+	L.push(``);
+	for (const b of broken) L.push(`- missing target/test: ${b}`);
+	L.push(``);
+}
+L.push(`## Where everything lives`);
+L.push(``);
+L.push(`| Question | Answer |`);
+L.push(`| --- | --- |`);
+L.push(`| What is done / what is left? | **this page** (generated from port-manifest.json) |`);
+L.push(`| How do we get to 100%? | [full-port-roadmap.md](./full-port-roadmap.md) |`);
+L.push(`| Why was X ported this way? | [decisions.md](./decisions.md) (append-only history) |`);
+L.push(
+	`| What is the law for subsystem X? | [specs/](./specs/) (behavior specs with GemRB cites) |`,
+);
+L.push(`| How does the audit work? | [parity-recheck-plan.md](./parity-recheck-plan.md) |`);
+L.push(`| Player-facing rules & coverage? | [mechanics/index.md](./mechanics/index.md) |`);
+L.push(`| Format parser details? | [format-coverage.md](./format-coverage.md) |`);
+L.push(``);
+
+const out = join(ROOT, "docs/engine/port-status.md");
+writeFileSync(out, L.join("\n"));
+console.log(`wrote docs/engine/port-status.md (${L.length} lines)`);
+console.log(
+	`must-port: ${pct(doneLoc, mustPortLoc)}% done, ${pct(partialLoc, mustPortLoc)}% partial`,
+);
+if (broken.length) console.log(`hygiene: ${broken.length} broken entry paths`);

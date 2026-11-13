@@ -183,7 +183,8 @@ test("LEAT01's equipping block caps a real actor's AC to 8 from disc bytes", { s
 		name: "LEAT01",
 	});
 	// The full equipping block as the disc stores it (§1 of the spec):
-	// the AC cap, two per-type −2 penalties, immunities, op145.
+	// the AC cap, two per-type −2 records (negated to +2 by BG2's
+	// ReverseToHit HandleBonus SUB arms), immunities, op145.
 	assert.equal(armor.equippingEffects.length, 7);
 
 	const TPS = 15;
@@ -199,16 +200,17 @@ test("LEAT01's equipping block caps a real actor's AC to 8 from disc bytes", { s
 	pass(1);
 	assert.equal(owner.stats.getSignedStat(STAT.AC), 8, "op0 p1=8 p2=16 caps AC 10 → 8");
 	// The per-type −2 records (FXOpcodes.cpp:1022–1033) land on the AC
-	// modifier stats: piercing (p2=4) and missile (p2=2).
+	// modifier stats NEGATED (HandleBonus SUB arm, BG2 ReverseToHit=1,
+	// gemrb.ini:146): piercing (p2=4) and missile (p2=2) get +2 (worse).
 	assert.equal(
 		owner.stats.getSignedStat(STAT.ACPIERCINGMOD),
-		-2,
-		"op0 p1=-2 p2=4 → piercing AC modifier −2",
+		2,
+		"op0 p1=-2 p2=4 → piercing AC modifier +2 (BG2 negation)",
 	);
 	assert.equal(
 		owner.stats.getSignedStat(STAT.ACMISSILEMOD),
-		-2,
-		"op0 p1=-2 p2=2 → missile AC modifier −2",
+		2,
+		"op0 p1=-2 p2=2 → missile AC modifier +2 (BG2 negation)",
 	);
 	assert.equal(
 		owner.stats.getSignedStat(STAT.ACCRUSHINGMOD),
@@ -224,7 +226,7 @@ test("LEAT01's equipping block caps a real actor's AC to 8 from disc bytes", { s
 	assert.equal(owner.stats.getSignedStat(STAT.AC), 8, "cap is stable across passes");
 	assert.equal(
 		owner.stats.getSignedStat(STAT.ACPIERCINGMOD),
-		-2,
+		2,
 		"per-type modifiers stable across passes",
 	);
 	// The op7/op145 records are unported; they stay queued inert, exactly

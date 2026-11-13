@@ -99,8 +99,13 @@ then `BASE_MOD(stat)` else `STAT_MOD(stat)`, return `FX_PERMANENT`. The macros
 Deviations: `Parameter2 == 3` doubles as "roll a spellpower die" for strength
 (`GetSpellAbilityDie`, `:2345–2346`) — not ported (BG2 data uses 0/1/2);
 `HandleMainStatBonus` (`:892+`) is the RULES_3ED-only highest-bonus-wins rule,
-inert for BG2 2ed so omitted; reverse-to-hit (`Actor::IsReverseToHit()`, used
-by `HandleBonus` `:875–890` to invert AC/THAC0 bonuses) is IWD2-only and omitted.
+inert for BG2 2ed so omitted; reverse-to-hit (`Actor::IsReverseToHit()`) is
+**TRUE on BG2** (`unhardcoded/bg2/gemrb.ini:146` → `Actor.cpp:1673`): the
+`HandleBonus` `:876–890` BASE_SUB/STAT_SUB arms and the
+`ArmorClass`/`ToHitStats::HandleFxBonus` negations (`CombatInfo.cpp:154/278`)
+are the BG2 path — bonus-form payloads (positive = beneficial) enter the
+descending AC/save/THAC0 stats negated (round-308 contest, decisions.md; the
+earlier "IWD2-only" note here was wrong).
 
 `STAT_*` macros (`EffectQueue.h:87–98`): `STAT_ADD/SUB` read `Modified` and
 `SetStat(..., pcf=0)`; `STAT_SET` likewise; `STAT_MUL(stat,50)` is

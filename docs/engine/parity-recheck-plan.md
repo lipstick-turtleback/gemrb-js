@@ -201,8 +201,10 @@ Recorded during the 2026-11-12 housekeeping; verify-and-close in pass 1:
   (append at the end; never rewrite history).
 - **Constant table verdict** → `correctness-audit.md` row (clean or fixed).
 - **Feature-level gap** → `gameplay-gap-review.md` with priority + cite.
-- **Status** → manifest entry (status + tests + round), README status table only
-  when a milestone-level state changes, implementation-plan §0 summary.
+- **Status** → the ledger (`port-manifest.json → files`, file status + tests +
+  round) and the `pending` queue; regenerate the single report
+  (`npm run port:report` → `port-status.md`). README/implementation-plan §0 only
+  link to it — they no longer carry status tables (round 308 consolidation).
 - **Nothing stays only in a commit message.** A finding without a doc home is an
   unfinished finding.
 
