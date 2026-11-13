@@ -1699,10 +1699,9 @@ function surgeCasterLevel(caster) {
  * The caller resolves the surge spell's existence: a real spell replaces the
  * cast; a missing one aborts (the upstream "HandleHardcodedSurge failed →
  * return 1" path, :1479–1483). The roll / gate / arithmetic are ported
- * verbatim. Deviations / follow-ups: HandleHardcodedSurge (:1495) and the
- * wildSurgeMods spell-shaping (Scriptable.cpp:705–937) are unported; the
- * chaos-shield counter decrement (DecreaseParam1OfEffect, :1464) and the
- * "Wild Surge" display (:1473–1475) ride the onWildSurge host seam.
+ * verbatim. HandleHardcodedSurge (:1495) + wildSurgeMods shaping landed r277
+ * (case '7' r304); the chaos-shield counter decrement (:1464, op 299) landed
+ * r305. The "Wild Surge" display (:1473–1475) rides the onWildSurge host seam.
  */
 export function checkWildSurge(caster, spell, game) {
 	const none = { surged: false, check: 0, resRef: null, message: null };
@@ -1723,8 +1722,12 @@ export function checkWildSurge(caster, spell, game) {
 	let check = rollValue + surgemod;
 	// :1457 skip the caster-level bonus inside a complicated surge (forcesurge==7).
 	if (forcesurge !== 7) check += surgeCasterLevel(caster);
-	// :1461 chaos shield averts the surge (counter decrement is a follow-up).
-	if (caster?.stats?.getStat(STAT.CHAOSSHIELD)) check = 0;
+	// :1461–1465 chaos shield averts the surge and decrements the counter.
+	if (caster?.stats?.getStat(STAT.CHAOSSHIELD)) {
+		check = 0;
+		caster.fxqueue?.decreaseParam1OfEffect(299, 1); // ChaosShieldModifier (0x12b), :1464
+		game?.onDisplayString?.({ kind: "chaosShield", actor: caster }); // :1465
+	}
 	// :1469 hundred or more means a normal cast; same for ≤ 0 (absurd antisurge).
 	if (check > 0 && check < 100) {
 		ensureSurgeTable(game);

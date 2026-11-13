@@ -50,8 +50,8 @@ brawl, party brawl, spell mid-fight).
   replacement; specs/wild-surge.md). **HandleHardcodedSurge + wildSurgeMods spell-shaping**
   landed r277 (cases 0/1/2/4/5/6/8/'+'/default + ModifyProjectile target/saves/projectile/
   speed/num_castings shaping) + **random-known-spell ('7')** r304 (flat known-spell level
-  filter → replacement_spell). Remaining: recursive-reroll ('3') case, chaos-shield
-  counter decrement.
+  filter → replacement_spell) + **chaos-shield counter decrement** r305 (op 299
+  DecreaseParam1OfEffect). Remaining: recursive-reroll ('3') case.
 
 ### Spellcasting resource loop — ✅ (rounds 189–190)
 

@@ -8,7 +8,7 @@ Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
 :1495–1598, `ModifyProjectile` :696–795, `CreateProjectile` :812). Status:
 **core check ported round 276; HandleHardcodedSurge + wildSurgeMods spell-shaping
 ported round 277; random-known-spell ('7') round 304.** Remaining follow-ups: the
-recursive-reroll ('3') hardcoded case and the chaos-shield counter decrement.
+recursive-reroll ('3') hardcoded case (the chaos-shield counter decrement landed r305).
 
 ## The law (CheckWildSurge, Scriptable.cpp:1425–1493)
 
@@ -97,9 +97,10 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
   (need the recursive-cast / spellbook
   known-spell infrastructure). The other cases (0/1/2/4/5/6/8, '+', default) are
   ported (round 277).
-- **Chaos-shield counter decrement** (:1464 `DecreaseParam1OfEffect`): the avert
-  (`check=0`) is ported; decrementing the chaos-shield effect's Parameter1 is a
-  follow-up.
+- **Chaos-shield counter decrement** (:1464 `DecreaseParam1OfEffect`): ported round
+  305 — the avert (`check=0`) decrements the ChaosShieldModifier (op 299) Parameter1
+  via `fxqueue.decreaseParam1OfEffect(299, 1)`; the ChaosShield message rides
+  onDisplayString.
 - **GetCasterLevel** class-stat precision: `caster.level` stands in for
   `GetBaseCasterLevel + CastingLevelBonus` (no class-stat system).
 - **Wild Surge / ChaosShield display**: host seam (`onWildSurge`), not sim text.

@@ -16,7 +16,9 @@ import {
 	castSpellNow,
 	checkWildSurge,
 	containsTamingOpcode,
+	ensureFxqueue,
 	ensureSurgeTable,
+	FX_DURATION,
 	Game,
 	Scriptable,
 	SF,
@@ -125,6 +127,32 @@ test("chaos shield averts the surge (check forced to 0)", () => {
 	const r = checkWildSurge(caster, spell(), surgeGame(rngForRoll(50)));
 	assert.equal(r.surged, false);
 	assert.equal(r.check, 0);
+});
+
+test("chaos shield decrements the ChaosShieldModifier counter (op 299)", () => {
+	const caster = makeCaster({ forcesurge: 1, chaosshield: 1, level: 1 });
+	ensureFxqueue(caster).addEffect({
+		opcode: 299,
+		target: 2,
+		parameter1: 3,
+		parameter2: 0,
+		timingMode: FX_DURATION.INSTANT_LIMITED,
+		duration: 99999,
+		resistance: 0,
+		probabilityRangeMin: 0,
+		probabilityRangeMax: 100,
+		diceThrown: 0,
+		diceSides: 0,
+		savingThrowType: 0,
+		savingThrowBonus: 0,
+		isVariable: 0,
+	});
+	const g = surgeGame(rngForRoll(50));
+	const events = [];
+	g.onDisplayString = (e) => events.push(e.kind);
+	checkWildSurge(caster, spell(), g);
+	assert.equal(caster.fxqueue.effects[0].parameter1, 2); // 3 → 2
+	assert.deepEqual(events, ["chaosShield"]);
 });
 
 test("check >= 100 is a normal cast (no surge)", () => {

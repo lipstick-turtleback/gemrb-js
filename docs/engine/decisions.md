@@ -6386,3 +6386,13 @@ flat-array level filter is the sim equivalent. Case '3' (recursive rerolls) rema
 unported follow-up (needs the recursive-cast infrastructure). 3 new pins in
 wild-surge-hardcoded.test.js (21 total). Verify: unit 1379 (1320 disc-gated-off),
 GRB_TEST_DATA=1 1379/1379, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 305: chaos-shield counter decrement (Scriptable.cpp:1464)
+
+Ported the chaos-shield counter decrement in checkWildSurge. When IE_CHAOSSHIELD averts
+the surge (check=0), the ChaosShieldModifier effect's (op 299, 0x12b) Parameter1 is
+decremented via fxqueue.decreaseParam1OfEffect(299, 1) and the ChaosShield message rides
+the onDisplayString host seam (Scriptable.cpp:1461–1465). The only remaining wild-magic
+follow-up is the recursive-reroll case '3' (needs the recursive-cast infrastructure).
+1 new pin in wild-surge.test.js (18 total). Verify: unit 1380 (1321 disc-gated-off),
+GRB_TEST_DATA=1 1380/1380, biome 12 baseline warnings, build:web ok. e2e skipped.

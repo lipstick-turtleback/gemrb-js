@@ -1111,6 +1111,14 @@
 			"notes": "Round 304: wild surge case '7'. Flat actor.spells filtered by original spellLevel via hot cache, random pick → replacement_spell; cast loop re-surges it. Deviation from type/level slot model (GetKnownSpellsCount). Case '3' recursive rerolls still follow-up. 3 new pins (21 total wild-surge-hardcoded).",
 			"tests": ["packages/sim/test/wild-surge-hardcoded.test.js"],
 			"round": 304
+		},
+		{
+			"source": "core/Scriptable/Scriptable.cpp:1461-1465 (CheckWildSurge chaos-shield counter decrement)",
+			"target": "packages/sim/src/spells.js (checkWildSurge chaos-shield decreaseParam1OfEffect(299,1) + onDisplayString)",
+			"status": "ported",
+			"notes": "Round 305: chaos-shield counter decrement. IE_CHAOSSHIELD avert (check=0) now decrements the ChaosShieldModifier (op 299) Parameter1 + ChaosShield message seam. Only wild-magic follow-up left: recursive-reroll case '3'. 1 new pin (18 total wild-surge).",
+			"tests": ["packages/sim/test/wild-surge.test.js"],
+			"round": 305
 		}
 	]
 }
