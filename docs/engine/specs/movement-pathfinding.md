@@ -113,6 +113,42 @@ not DoStep — the port omits it here.
 
 ## 4. A* (PathFinder::FindPath, PathFinder.cpp:970, sync spec)
 
+### Direct search-map queries and landing placement
+
+The direct engine owns a mutable copy of the decoded SR flags per area.
+Actor footprints paint Bresenham spans of radius `clamp(size, 1, 8) - 1`
+on passable or travel terrain, retaining terrain and door bits. Clearing
+removes the old mark and repaints nearby valid blocking actors in area order.
+The proximity limit is nine feet via `WithinRange`. The actor mark uses
+`IsPC` (EA at most CHARMED)
+(`TileProps.cpp:124–175`, `PathFinder.cpp:640–680`, `Interface.h:194`).
+
+Tile queries add PASSABLE to TRAVEL, clear PASSABLE for actors or impassable
+doors, and replace opaque doors with SIDEWALL. Radius queries sample
+`clamp(size, 2, 8) - 2`, can stop at a zero flag, and clear PASSABLE when
+the accumulated flags contain sidewalls, impassable doors or actor marks
+(`PathFinder.h:164–177`, `PathFinder.cpp:703–762`).
+
+The grid ray skips the source, includes the destination, and advances both
+axes at exact corners. Tile endpoints use cell centers. Pixel endpoints
+retain their subcell coordinates. LOS checks SIDEWALL only. Walkability
+stops on zero flags, rejects geometry, and uses the actor-blocking flag
+when interpreting accumulated actor marks
+(`PathFinder.h:370–437`, `PathFinder.cpp:766–867`).
+
+Arrival adjustment clamps coordinates above the map dimensions to the
+dimensions, then scans the perimeter at the starting radius. Each radius
+uses one random bit to choose which axis to scan first. Horizontal scans
+advance X and test top before bottom. Vertical scans advance Y and test
+left before right. Each radius grows by one per axis until it reaches that
+axis's map size. An exhausted search leaves the clamped goal. The directed
+variant visits a cone of deduplicated offsets ordered by X then Y. It picks
+the farthest candidate within the requested distance, the nearest when all
+are outside, or falls back to the perimeter scan. Equal-distance candidates
+overwrite earlier candidates (`PathFinder.cpp:869–1034`).
+
+### Legacy simulation path search
+
 - `q = CircleCheckDistanceFromPath` — actor's 32-bit circle template
   scaled to `circleSize` (creature size 1–10; BG2 PC = circle 4?).
 - Open list = **priority queue** ordered by `f + g/1000` (tie-break

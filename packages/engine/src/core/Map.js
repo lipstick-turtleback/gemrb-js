@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Map.cpp area script pass and actor/scriptable registries.
 
+import { PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../includes/ie_stats.js";
 import { personalDistance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
@@ -8,7 +9,16 @@ import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { GFFlags } from "./globals.js";
 import { RESREF_SIZE } from "./ie_types.js";
 import { Orient } from "./Orientation.js";
-import { Point } from "./Region.js";
+import {
+	adjustPosition,
+	blockSearchMapFor,
+	clearSearchMapFor,
+	getBlockedInRadiusTile,
+	getBlockedTile,
+	isVisibleLOS,
+	isWalkableTo,
+} from "./PathFinder.js";
+import { Point, SearchmapPoint } from "./Region.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
 	CT,
@@ -19,6 +29,7 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "./Scriptable/Scriptable.js";
+import { TileProps } from "./TileProps.js";
 
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
@@ -32,6 +43,7 @@ export class AreaMap extends Scriptable {
 		this.setScriptName(name);
 		this.setMap(this);
 		this.tileMap = tileMap;
+		this.tileProps = services.searchMap ? new TileProps(services.searchMap) : null;
 		this.actors = [];
 		this.runQueue = [];
 		this.displayQueue = [];
@@ -391,6 +403,8 @@ export class AreaMap extends Scriptable {
 		if (!this.actors.includes(actor)) this.actors.push(actor);
 		if (init) {
 			actor.setMap(this);
+			// Actor::SetMap stamps after attachment (Actor.cpp:5135).
+			if (this.tileProps && actor.blocksSearchMap()) this.blockSearchMapFor(actor);
 			this.services.markVisited?.(actor, this);
 		}
 	}
@@ -409,17 +423,36 @@ export class AreaMap extends Scriptable {
 		this.actors.splice(index, 1);
 	}
 
-	// Map.cpp:703–711,2680–2683. Tile-property and pathfinder seams.
+	// Map.cpp:701–711,2680–2683. Retain the adapter for areas without decoded tile properties.
 	clearSearchMapFor(actor) {
-		this.services.clearSearchMapFor?.(actor);
+		if (this.tileProps) clearSearchMapFor(this.tileProps, this.actors, actor, this.game);
+		else this.services.clearSearchMapFor?.(actor);
 	}
 
 	blockSearchMapFor(actor) {
-		this.services.blockSearchMapFor?.(actor);
+		if (this.tileProps) blockSearchMapFor(this.tileProps, actor);
+		else this.services.blockSearchMapFor?.(actor);
 	}
 
 	adjustPosition(point, radius, size) {
-		this.services.adjustPosition?.(point, radius, size);
+		if (this.tileProps)
+			adjustPosition(this.tileProps, point, radius, size, this.services.randomFlip);
+		else this.services.adjustPosition?.(point, radius, size);
+	}
+
+	/** GetBlocked / GetBlockedTile / GetBlockedInRadius (Map.cpp:2296–2312). */
+	getBlocked(point) {
+		return this.getBlockedTile(new SearchmapPoint(point));
+	}
+
+	getBlockedTile(point) {
+		return this.tileProps ? getBlockedTile(this.tileProps, point) : PATH_MAP_FLAGS.IMPASSABLE;
+	}
+
+	getBlockedInRadius(point, size, stopOnImpassable = true) {
+		return this.tileProps
+			? getBlockedInRadiusTile(this.tileProps, new SearchmapPoint(point), size, stopOnImpassable)
+			: PATH_MAP_FLAGS.IMPASSABLE;
 	}
 
 	/** GetActor name and index overloads (Map.cpp:1969–1985,2084–2096). */
@@ -499,7 +532,17 @@ export class AreaMap extends Scriptable {
 	}
 
 	isVisibleLOS(from, to) {
-		return this.services.isVisibleLOS?.(from, to) ?? false;
+		return this.tileProps
+			? isVisibleLOS(this.tileProps, from, to)
+			: (this.services.isVisibleLOS?.(from, to) ?? false);
+	}
+
+	/** IsWalkableTo (Map.cpp:2324–2335). */
+	isWalkableTo(from, to, actorsAreBlocking, caller) {
+		return Boolean(
+			this.tileProps &&
+				isWalkableTo(this.tileProps, from, to, actorsAreBlocking, caller?.circleSize),
+		);
 	}
 
 	getItemByDialog(name) {

@@ -306,6 +306,7 @@ export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { TileMap } from "./core/TileMap.js";
+export { TileProps } from "./core/TileProps.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,

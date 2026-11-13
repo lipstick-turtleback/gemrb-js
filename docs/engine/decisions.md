@@ -8116,3 +8116,17 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   NPC level and quick-slot initialization remain separate.
 - Five tests cover deferred arrival, effect reinitialization, resident and
   immediate destinations, immunity, and reattachment after eviction.
+
+## 2026-11-14 — round 366: direct search-map queries and arrival adjustment (waves 5 and 8)
+
+- Added `TileProps` storage for decoded SR flags and the direct PathFinder
+  queries, actor footprints, overlap clearing, grid rays and position
+  adjustment (`TileProps.cpp:124–175`, `PathFinder.cpp:640–680,703–1034`,
+  `PathFinder.h:164–177,370–437`). The mutable flag buffer belongs to
+  the area. Material, elevation, and lighting properties remain pending.
+- Connected `AreaMap` occupancy, walkability, LOS, and arrival adjustment
+  to the decoded SR terrain. Area instances without SR terrain can still use
+  the existing callbacks. Full path search and movement remain separate.
+- Eight tests cover flag fixups, footprints, LOS, adjustment order and
+  arrival, including relocation on the original BG2 demo AR0601 search map.
+  The browser continues to use the legacy sim.

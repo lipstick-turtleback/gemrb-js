@@ -141,7 +141,10 @@ keeps actions that may be valid after the move (`Map.cpp:2588–2600`).
 (`Map.cpp:1742–1752`). The area's backlink and initial equipment setup are
 separate concerns (`Actor.cpp:5080–5121`), and `SetPosition` clears the path
 and can adjust the landing point (`Actor.cpp:5139–5156`).
-The direct engine keeps the authored pixel if position adjustment leaves
+With decoded SR terrain, the direct engine uses
+[GemRB's perimeter scan](movement-pathfinding.md#direct-search-map-queries-and-landing-placement)
+for position adjustment and stamps the actor's footprint after arrival.
+It keeps the authored pixel if position adjustment leaves
 the search-map cell unchanged, and uses the new cell's center otherwise.
 The transfer updates the actor registries and search-map coordinates, marks
 previously unvisited world-map entries visible and visited for party

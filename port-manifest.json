@@ -2525,8 +2525,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals.",
-			"round": 365,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags.",
+			"round": 366,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2534,7 +2534,8 @@
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/area-transfer.test.js",
-				"packages/engine/test/movement-effect.test.js"
+				"packages/engine/test/movement-effect.test.js",
+				"packages/engine/test/search-map-runtime.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2692,14 +2693,22 @@
 			"functions": 27,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/PathFinder.js",
+			"tests": ["packages/engine/test/search-map-runtime.test.js"],
+			"notes": "Direct terrain/radius queries, actor footprints, grid LOS and walkability, and ordinary and directed position adjustment. A* and worker snapshot handling remain pending.",
+			"round": 366
 		},
 		"core/PathFinder.h": {
 			"loc": 456,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/PathFinder.js",
+			"tests": ["packages/engine/test/search-map-runtime.test.js"],
+			"notes": "Search-map flag fixups and GridRayCast are direct. Path representation and the full search remain pending.",
+			"round": 366
 		},
 		"core/PathFinderRequest.h": {
 			"loc": 282,
@@ -3716,14 +3725,22 @@
 			"functions": 11,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/TileProps.js",
+			"tests": ["packages/engine/test/search-map-runtime.test.js"],
+			"notes": "Mutable search-map flags and actor footprint painting. Material, elevation, and lighting remain pending.",
+			"round": 366
 		},
 		"core/TileProps.h": {
 			"loc": 161,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/TileProps.js",
+			"tests": ["packages/engine/test/search-map-runtime.test.js"],
+			"notes": "Search-map storage and query over decoded SR flags. Other tile properties remain pending.",
+			"round": 366
 		},
 		"core/Timer.h": {
 			"loc": 81,
@@ -5379,8 +5396,8 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap runs region entry, direct travel and deferred NPC arrivals. Port actor state/death, WalkTo/DoStep, fog, landing-cell adjustment and spawn primitives.",
-			"cites": ["Map.cpp:424–646", "Map.cpp:2680", "Actor.cpp:5139/5788"],
+			"detail": "AreaMap runs region entry, direct travel, deferred NPC arrivals and SR-based position adjustment. Port actor state/death, path search, WalkTo/DoStep, fog and spawn primitives.",
+			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "PathFinder.cpp:291"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

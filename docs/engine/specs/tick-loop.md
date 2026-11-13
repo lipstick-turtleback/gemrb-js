@@ -186,8 +186,9 @@ trap index, and play the enter sound when used. Travel regions check entrance
 eligibility and dialog before testing entry and using the exit. Spawn updates
 are followed by queue regeneration and sorting (`Map.cpp:573–646`).
 The direct pass uses the mounted region's entry and travel rules and
-executes destination transfers through the script runtime. Area loading,
-landing-cell adjustment, most actor-state work, movement, spawns, bestiary
+executes destination transfers through the script runtime. A decoded
+search map supplies direct landing-cell adjustment and occupancy. Area
+loading, most actor-state work, movement, spawns, bestiary
 and presentation use injected operations. Queue removal handles
 `IF_CLEANUP`, stops and detaches actors, and delegates death finalization,
 party demotion and search-map cleanup (`Actor.cpp:5788–5856`,
