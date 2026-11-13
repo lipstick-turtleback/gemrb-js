@@ -67,6 +67,56 @@ else BattleSong uses the actor's BardSong, otherwise `ModalStates[state].spell`.
   non-persistent effects (the multi-header clab case) is unported (no clab).
 - **IsSelected / display**: host seams (`selected` option, `onModalChange`).
 
+## Modal processing law (dug round 280 — unported, ready to port)
+
+The per-tick layer that turns the state machine into behavior. Three functions:
+
+### UpdateModalState (Actor.cpp:7975–8060)
+
+Called each tick with gameTime. Order:
+
+1. `LastApplyTime == gameTime` → return (once per tick, :7977).
+2. `roundFraction = (gameTime - LastApplyTime) % GetAdjustedTime(attack_round_size)`
+   (:7982) — the combat round boundary.
+3. AUTOSEARCH_HIDDEN (iwd2/3ed) → ApplySpell("detect") each second (:7987–7989) —
+   dead on BG2.
+4. The StopAttack hack (:7995–8005): if LastTarget + lastAttack stale and the
+   target is dead/gone/walking-away, StopAttack; clear lastAttack.
+5. `State == None && !LingeringCount` → return (:8007).
+6. On `roundFraction == 0` (round start, :8015):
+   - LingeringCount + LingeringSpell → decrement + ApplyModal(LingeringSpell)
+     (:8017–8020).
+   - State == None → return (:8021).
+   - Immobile() or state & (CONFUSED|DEAD|HELPLESS|PANIC|BERSERK|SLEEP) → return
+     (:8027) — note: NOT DISABLED/FROZEN/PETRIFIED (upstream quirk).
+   - LastApplyTime = gameTime (:8032).
+   - Modal.Spell empty → warn + set "*"; else if not star →
+     ModalSpellSkillCheck() ? ApplyModal(Modal.Spell) + entering feedback
+     (repeat_msg || FirstApply, then FirstApply=false) : failed feedback +
+     State=None (:8034–8054).
+   - ResetPartyCommentTimes() (:8058) — the r278 resetCommentTime per PC.
+
+### ApplyModal (Actor.cpp:8062+)
+
+`aoe = ModalStates[State].aoe_spell`: 1 → ApplySpellPoint at Pos; 2 → ApplySpell
+to each actor in visualRange/2 (iwd2 songs); else (0) → ApplySpell on self.
+
+### ModalSpellSkillCheck (Actor.cpp:11009–11034)
+
+| State        | Check                                             |
+| ------------ | ------------------------------------------------- |
+| BattleSong   | GetBardLevel() && !CheckSilenced() (silenced msg) |
+| DetectTraps  | Modified[IE_TRAPS] (28) > 0                       |
+| TurnUndead   | Modified[IE_TURNUNDEADLEVEL] (55) > 0             |
+| Stealth      | TryToHide() (the hide-in-shadows skill check)     |
+| ShamanDance  | true                                              |
+| None/default | false                                             |
+
+New stats needed: IE_TRAPS=28, IE_TURNUNDEADLEVEL=55 (ie_stats.h:248/277). The
+Stealth limb needs TryToHide (Actor.cpp:11036+ HideFailed / SeeAnyOne), the
+BattleSong limb needs GetBardLevel + CheckSilenced. The sim's thieving skill seam
+(thievingOf) already reads IE_TRAPS for detect/disarm.
+
 ## Tests
 
 `packages/sim/test/modal.test.js` — 8 pins: state set + FirstApply, invalid-state
