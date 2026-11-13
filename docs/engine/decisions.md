@@ -5592,3 +5592,28 @@ Projectile::Payload()'s caster-fallback (Projectile.cpp:436–441). Added
 OPCODE_SPELL_CAST_POINT export; 3 pins in spell-cast-point-opcode.test.js. Spell:Learn
 (op 147) remains. Verify: unit 1101 (1042 disc-gated-off), GRB_TEST_DATA=1 1101/1101,
 biome baseline, build:web ok.
+
+## 2026-11-13 — round 258: dig — Spell:Learn (op 147) / Actor::LearnSpell mapped, port deferred
+
+Mapped Spell:Learn (op 147, fx_learn_spell FXOpcodes.cpp:4787): LearnSpell(fx.Resource,
+fx.Parameter1 ^ LS_STATS), FX_NOT_APPLIED. Actor::LearnSpell (Actor.cpp:6405) is the
+spellbook-learning subsystem:
+
+- !(flags & LS_MEMO) && spellbook.HaveSpell(name,0) → LSR_KNOWN (innates may re-memorize).
+- gamedata->GetSpell(name) null → LSR_INVALID.
+- IE_SPL_INNATE → flags |= LS_MEMO (innates always memorized when gained).
+- kit = GetStat(IE_KIT); if (flags & LS_STATS) && difficulty > Normal: learn-chance
+  LuckyRoll(1,100,0), specialist mage ±15 (kit == 1<<(PrimaryType+5)), and
+  roll > GetIntelligenceBonus(0, IE_INT) → LSR_FAILED.
+- bookmask = GetBookMask() when -1; explev = spellbook.LearnSpell(spell, flags&LS_MEMO,
+  bookmask, kit, level); !explev → LSR_INVALID.
+- LS_LEARN → GotSpell/GotAbility/GotSong message; LS_ADDXP && !LS_NOXP →
+  ShareXP(GetXPBonus(XP_LEARNSPELL, explev), SX_DIVIDE); return LSR_OK.
+  LS flags (Spellbook.h:33-37): LS_ADDXP=1, LS_LEARN=2, LS_STATS=4, LS_MEMO=8, LS_NOXP=16.
+
+Decision: defer the port. The port's spellbook is a simplified model (actor.spells =
+known-resref array, cre.memorizedSpells); it lacks the INT learn-chance table
+(GetIntelligenceBonus / intmod), Spellbook.LearnSpell (book types / levels / memorization),
+and GetBookMask. Porting op 147 faithfully needs that subsystem first. Recorded in
+specs/spellbook-learning.md so the next session can build it without re-digging. No
+behavior change this round (docs only).
