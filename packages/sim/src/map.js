@@ -20,6 +20,7 @@ import {
 } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
+import { DOOR_CANTCLOSE, DOOR_LOCKED } from "./doors.js";
 import { monsterAiTick } from "./encounters.js";
 import { info } from "./log.js";
 import { doStepForActor, Movable } from "./movable.js";
@@ -255,6 +256,22 @@ export class AreaMap {
 			if ((actor.stats?.getStat(STAT.MC_FLAGS) ?? 0) & MC_LIMBO_CREATURE) return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Map::AutoLockDoors (Map.cpp:253 → TileMap.cpp:113): on a rest time-skip,
+	 * randomly close doors — but only with RANDOM_BANTER_DIALOGS (BG1; BG2 has
+	 * it off, gemrb.ini:144, so this is a no-op on the demo). Each door that can
+	 * auto-close (not DOOR_CANTCLOSE|DOOR_LOCKED, Door.h:110 CantAutoClose) has a
+	 * 50% chance (Roll(1,2,-1)) of being closed.
+	 */
+	autoLockDoors(game) {
+		if (!game.randomBanterDialogs) return; // TileMap.cpp:115 feature gate
+		for (const door of this.doors) {
+			if (door.flags & (DOOR_CANTCLOSE | DOOR_LOCKED)) continue; // CantAutoClose
+			if (game.rng() < 0.5) continue; // Roll(1,2,-1) — 50% skip
+			door.setDoorOpen(false, { playsound: false, openerId: 0 });
+		}
 	}
 
 	/** MoveBetweenAreasCore (GSUtils.cpp:1382–1413): move the existing actor.

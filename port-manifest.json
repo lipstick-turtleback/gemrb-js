@@ -855,6 +855,14 @@
 			"notes": "Round 272: time skip >= 1h heals living party — regen effect heal-to-full, else CON regen floor(ticks/rate) clamped. getConHealAmount = hpconbon.2da col3 seconds × tps. ResetCommentTime/AutoLockDoors/MoveFamiliars unported; dead PCs skipped.",
 			"tests": ["packages/sim/test/advancetime-heal.test.js"],
 			"round": 272
+		},
+		{
+			"source": "core/Map.cpp:253 (AutoLockDoors); core/TileMap.cpp:113 (feature gate + 50% close); core/Scriptable/Door.h:110 (CantAutoClose)",
+			"target": "packages/sim/src/map.js (AreaMap.autoLockDoors) + packages/sim/src/game.js (advanceTime >= hourSize call)",
+			"status": "ported",
+			"notes": "Round 273: rest-skip door closing, gated on RANDOM_BANTER_DIALOGS (BG1; BG2 off = no-op). CantAutoClose (DOOR_CANTCLOSE|DOOR_LOCKED) skipped; 50% Roll(1,2,-1) close via setDoorOpen(false). Wired into advanceTime >= 1h limb (!healOnly branch; sim has no healOnly).",
+			"tests": ["packages/sim/test/autolockdoors.test.js"],
+			"round": 273
 		}
 	]
 }

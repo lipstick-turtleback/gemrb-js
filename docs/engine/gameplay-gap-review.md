@@ -123,7 +123,7 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   Behavior-equal on the demo, perf-only deviation — documented in
   area-boot-sequence.md §8.
 - 🟡 **AdvanceTime ≥1h limbs** (Game.cpp:1459–1490): rest fast-forward healing
-  rest fast-forward heal landed r272 (regen effect → heal-to-full, CON regen → ticks/rate; getConHealAmount). AutoLockDoors / MoveFamiliars / ResetCommentTime unported; restParty still heals directly.
+  rest fast-forward heal landed r272 (regen effect → heal-to-full, CON regen → ticks/rate; getConHealAmount). AutoLockDoors landed r273 (RANDOM_BANTER_DIALOGS-gated, BG2 no-op); MoveFamiliars / ResetCommentTime unported; restParty still heals directly.
 - ✅ **Effect FirstApply/SetPosition** (pass-2 recheck, round 234): upstream
   `ApplyEffect` sets `fx->FirstApply=1` + `SetPosition(target->Pos)` on first
   apply (EffectQueue.cpp:1141–1143) and clears FirstApply after the handler;

@@ -873,6 +873,9 @@ export class Game extends Scriptable {
 					if (amount > 0) pc.hp = Math.min((pc.hp ?? 0) + amount, pc.hpMax ?? pc.hp);
 				}
 			}
+			// Game.cpp:1478 AutoLockDoors (the !healOnly branch; the sim has no
+			// healOnly parameter). A no-op on BG2 (RANDOM_BANTER_DIALOGS off).
+			this.currentMap?.autoLockDoors(this);
 		}
 		return this.dayNightChange;
 	}

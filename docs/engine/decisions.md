@@ -5852,3 +5852,14 @@ rest-loop concern. Test gotcha pinned: the limb always skips >= hourSize, so a
 proportional (unclamped) heal needs a slow CON rate (60s/HP → 5 HP/hour). 5 pins in
 advancetime-heal.test.js. Verify: unit 1157 (1098 disc-gated-off), GRB_TEST_DATA=1
 1157/1157, biome baseline, build:web ok.
+
+## 2026-11-13 — round 273: Map::AutoLockDoors (Map.cpp:253 / TileMap.cpp:113) landed
+
+Ported AutoLockDoors, the AdvanceTime rest-skip door-closing limb. AreaMap.autoLockDoors
+(game) is gated on RANDOM_BANTER_DIALOGS (game.randomBanterDialogs) — BG1 only; BG2 has
+it off (gemrb.ini:144), so it is a faithful no-op on the demo. With the feature on, each
+door that can auto-close (not DOOR_CANTCLOSE|DOOR_LOCKED, Door.h:110 CantAutoClose) has a
+50% chance (Roll(1,2,-1) → rng()<0.5 skip) of being closed via setDoorOpen(false). Wired
+into advanceTime's >= hourSize limb after the heal loop (the upstream !healOnly branch;
+the sim has no healOnly parameter — documented). 5 pins in autolockdoors.test.js. Verify:
+unit 1162 (1103 disc-gated-off), GRB_TEST_DATA=1 1162/1162, biome baseline, build:web ok.
