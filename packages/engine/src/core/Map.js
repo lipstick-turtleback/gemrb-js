@@ -13,10 +13,12 @@ import {
 	adjustPosition,
 	blockSearchMapFor,
 	clearSearchMapFor,
+	findPath,
 	getBlockedInRadiusTile,
 	getBlockedTile,
 	isVisibleLOS,
 	isWalkableTo,
+	PF,
 } from "./PathFinder.js";
 import { Point, SearchmapPoint } from "./Region.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
@@ -30,6 +32,7 @@ import {
 	TriggerEntry,
 } from "./Scriptable/Scriptable.js";
 import { TileProps } from "./TileProps.js";
+import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
 
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
@@ -453,6 +456,39 @@ export class AreaMap extends Scriptable {
 		return this.tileProps
 			? getBlockedInRadiusTile(this.tileProps, new SearchmapPoint(point), size, stopOnImpassable)
 			: PATH_MAP_FLAGS.IMPASSABLE;
+	}
+
+	/** Synchronous requests (PathFinderScheduler.cpp:766–817). */
+	findPath(actor, destination, minDistance = 0, flags = PF.SIGHT, retryIgnoringActors = false) {
+		if (!this.tileProps) return [];
+		const traversability = buildTraversabilitySnapshot(this.actors, this.tileProps.size, this.game);
+		const context = {
+			circleSize: actor.circleSize,
+			selfBumpable: actor.validTarget(GA.ONLY_BUMPABLE, null, this.game),
+		};
+		const options = {
+			randomFlip: this.services.randomFlip,
+			getMilliseconds: this.services.getMilliseconds,
+		};
+		const search = (pathFlags) =>
+			findPath(
+				traversability,
+				this.tileProps,
+				actor.Pos,
+				destination,
+				context,
+				minDistance,
+				pathFlags,
+				options,
+			);
+		const blocks = actor.blocksSearchMap();
+		if (blocks) this.clearSearchMapFor(actor);
+		try {
+			const path = search(flags);
+			return path.length || !retryIgnoringActors ? path : search(flags & ~PF.ACTORS_ARE_BLOCKING);
+		} finally {
+			if (blocks) this.blockSearchMapFor(actor);
+		}
 	}
 
 	/** GetActor name and index overloads (Map.cpp:1969–1985,2084–2096). */

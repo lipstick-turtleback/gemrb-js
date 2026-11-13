@@ -1337,7 +1337,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/BucketPriorityQueue.js",
+			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage.",
+			"tests": ["packages/engine/test/find-path.test.js"],
+			"round": 367
 		},
 		"core/Cache.h": {
 			"loc": 106,
@@ -2525,8 +2529,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags.",
-			"round": 366,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. AreaMap.findPath supplies synchronous direct route requests.",
+			"round": 367,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2535,7 +2539,8 @@
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/movement-effect.test.js",
-				"packages/engine/test/search-map-runtime.test.js"
+				"packages/engine/test/search-map-runtime.test.js",
+				"packages/engine/test/find-path.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2695,9 +2700,12 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/PathFinder.js",
-			"tests": ["packages/engine/test/search-map-runtime.test.js"],
-			"notes": "Direct terrain/radius queries, actor footprints, grid LOS and walkability, and ordinary and directed position adjustment. A* and worker snapshot handling remain pending.",
-			"round": 366
+			"tests": [
+				"packages/engine/test/search-map-runtime.test.js",
+				"packages/engine/test/find-path.test.js"
+			],
+			"notes": "Direct terrain queries, adjustment, Theta*/A* path search and reconstruction. Runaway, random walk and line path construction remain pending.",
+			"round": 367
 		},
 		"core/PathFinder.h": {
 			"loc": 456,
@@ -2706,9 +2714,12 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/PathFinder.js",
-			"tests": ["packages/engine/test/search-map-runtime.test.js"],
-			"notes": "Search-map flag fixups and GridRayCast are direct. Path representation and the full search remain pending.",
-			"round": 366
+			"tests": [
+				"packages/engine/test/search-map-runtime.test.js",
+				"packages/engine/test/find-path.test.js"
+			],
+			"notes": "Search-map fixups, GridRayCast, path flags and FindPath are direct. Full Path API and remaining path helpers are pending.",
+			"round": 367
 		},
 		"core/PathFinderRequest.h": {
 			"loc": 282,
@@ -2722,7 +2733,11 @@
 			"functions": 17,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/Map.js",
+			"notes": "Synchronous requests snapshot traversability, clear and restore the mover stamp, and retry with bumping. Worker orchestration remains pending.",
+			"tests": ["packages/engine/test/find-path.test.js"],
+			"round": 367
 		},
 		"core/PathFinderScheduler.h": {
 			"loc": 417,
@@ -3754,14 +3769,22 @@
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/TraversabilityCache.js",
+			"notes": "Footprint bounds and token snapshot construction. Incremental invalidation remains pending.",
+			"tests": ["packages/engine/test/find-path.test.js"],
+			"round": 367
 		},
 		"core/TraversabilityCache.h": {
 			"loc": 209,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/TraversabilityCache.js",
+			"notes": "Actor footprint and cell tokens. Incremental cache state remains pending.",
+			"tests": ["packages/engine/test/find-path.test.js"],
+			"round": 367
 		},
 		"core/TypeID.h": {
 			"loc": 18,
@@ -5396,8 +5419,8 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap runs region entry, direct travel, deferred NPC arrivals and SR-based position adjustment. Port actor state/death, path search, WalkTo/DoStep, fog and spawn primitives.",
-			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "PathFinder.cpp:291"],
+			"detail": "AreaMap has direct travel, search-map queries and synchronous route search. Port actor state/death, WalkTo/DoStep, worker scheduling, fog and spawn primitives.",
+			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "Movable.cpp:290"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

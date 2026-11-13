@@ -8130,3 +8130,18 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 - Eight tests cover flag fixups, footprints, LOS, adjustment order and
   arrival, including relocation on the original BG2 demo AR0601 search map.
   The browser continues to use the legacy sim.
+
+## 2026-11-14 — round 367: direct route search (waves 5 and 8)
+
+- Ported the weighted Theta*/A* search, its sight and distance stop tests,
+  path reconstruction and facing (`PathFinder.cpp:293–610`). The JS port
+  uses request-local arrays and sparse priority buckets, preserving the
+  four-slot chunk traversal and equal-cost pop order.
+- Added actor footprint token snapshots and the synchronous area request
+  entry point (`TraversabilityCache.cpp:36–61,68–84,305–318`,
+  `PathFinderScheduler.cpp:766–817`). The synchronous port builds each
+  snapshot from live actors. Incremental caching and worker scheduling
+  remain separate.
+- Nine tests cover queue ordering, wall detours, strict approach range, actor
+  blocking, facing, and a route through the original BG2 demo AR0601.
+  The area can return a path. WalkTo and DoStep still need to consume it.

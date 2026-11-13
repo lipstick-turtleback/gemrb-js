@@ -147,6 +147,38 @@ the farthest candidate within the requested distance, the nearest when all
 are outside, or falls back to the perimeter scan. Equal-distance candidates
 overwrite earlier candidates (`PathFinder.cpp:869–1034`).
 
+### Direct route search
+
+`AreaMap.findPath` takes a synchronous actor request. It builds a
+traversability snapshot, clears the requester's search-map stamp for the
+search, restores that stamp on exit, and can retry a failed blocking search
+with bumping enabled (`PathFinderScheduler.cpp:766–817`). Snapshot cells
+sum one token per bumpable actor and 15 per non-bumpable actor. Bounds come
+from the actor's exact pixel ellipse, including the far edge for size two
+and above. The search subtracts the mover's token inside its footprint.
+With bumping enabled, line queries still reject non-bumpable occupants
+(`TraversabilityCache.cpp:36–61,68–84,305–318`,
+`PathFinder.cpp:274–289,324–340,397–409,493–501`).
+
+The direct search visits eight neighbors in upstream order, uses fixed-point
+Euclidean costs scaled by 256, and applies a 1.5-weighted heuristic. It
+tries the current node's parent first. When that line is blocked it checks
+closed neighbors, testing walkability on diagonal fallback edges. The
+open queue holds one entry per cell, pops the exact cheapest cost, and
+keeps the upstream four-slot chunk order for ties. The JS implementation
+allocates request-local arrays and uses sparse buckets in place of GemRB's
+thread-local arrays, chunk pool, and occupancy bitmap
+(`PathFinder.cpp:42–50,82–95,293–550`, `BucketPriorityQueue.h:86–145,192–300`).
+
+The exact destination tile ends the search. The approach-distance test is
+strict, excludes the source, and checks LOS to the unadjusted goal when
+`PF_SIGHT` is set. Blocked destinations use the directed adjustment.
+Reconstruction straightens from the actor's actual pixel, includes the
+source-center stub only when needed, and ends at a tile center.
+`PF_BACKAWAY` reverses a leg's facing when its next leg satisfies the
+relaxed collinearity check. When a clock is supplied, the search checks
+the 15-second limit every 25 iterations (`PathFinder.cpp:308–340,430–470,550–603`).
+
 ### Legacy simulation path search
 
 - `q = CircleCheckDistanceFromPath` — actor's 32-bit circle template

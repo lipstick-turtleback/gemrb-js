@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 140 files · 28,080 LOC · **21.4%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 48 files · 80,169 LOC · 61.2%                         |
-| Not started                                                   | 133 files · 22,765 LOC                                |
+| Faithful counterparts done (ported + verified)                | 141 files · 28,397 LOC · **21.7%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 51 files · 81,779 LOC · 62.4%                         |
+| Not started                                                   | 129 files · 20,838 LOC                                |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
@@ -44,25 +44,25 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 1    | 7       | 1           | 0             | 4.1%     |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 2    | 5       | 29          | 0             | 3.8%     |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
-| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 7    | 5       | 82          | 5             | 3.3%     |
+| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 8    | 8       | 78          | 5             | 4.4%     |
 
 ## Pending work queue (prioritized)
 
 The canonical "what is left" list. Detail/analysis lives in the linked docs;
 status changes happen here (port-manifest.json → pending).
 
-| Priority | Item                                                     | Detail                                                                                                                                                                                                                                | Source                    |
-| -------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| P1       | **Wild surge case 3 recursive reroll**                   | HandleHardcodedSurge case 3 (recursive reroll) unported; cases 0/1/2/4/5/6/7/8/+ landed r277/r304. (Scriptable.cpp:1573+)                                                                                                             | gameplay-gap-review.md P0 |
-| P1       | **Full spellbook slot model (book type/level/slots)**    | Copy-based memorization stands in for SlotCount/SlotCountWithBonus; prerequisite for AddBonusSpells application (Spellbook.cpp:660-688; WIS table lookup landed r297). (Spellbook.cpp:660)                                            | gameplay-gap-review.md P2 |
-| P2       | **Detect-illusion resolution (skill vs illusion level)** | Modal layer + thieving skill bonuses landed r279-294; the resolution roll remains. (Actor.cpp (TryToHide/ModalStates))                                                                                                                | gameplay-gap-review.md P2 |
-| P2       | **Authored encounter-area loading (retail data)**        | Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.                                                                                                                                   | gameplay-gap-review.md P2 |
-| P2       | **Rest-interrupt CRE load from rest header**             | CheckRestInterruptsAndPassTime landed r286 with a synthetic spawn seam; load the authored CRE. (Map.cpp:2943)                                                                                                                         | gameplay-gap-review.md P2 |
-| P2       | **StateOverride morale and charm gates**                 | Game and Map handle the timed helpless override. Actor.cpp:840/4004 still need the override for morale and charm. (Actor.cpp:840; Actor.cpp:4004)                                                                                     | gameplay-gap-review.md P2 |
-| P3       | **Area script pass dependencies**                        | AreaMap runs region entry, direct travel, deferred NPC arrivals and SR-based position adjustment. Port actor state/death, path search, WalkTo/DoStep, fog and spawn primitives. (Map.cpp:424–646; Actor.cpp:5788; PathFinder.cpp:291) | gameplay-gap-review.md P2 |
-| P3       | **VVC rotated/sequenced/area overlays**                  | One-shot unrotated/blended subset renders; full ScriptedAnimation port is wave 6.                                                                                                                                                     | gameplay-gap-review.md P1 |
-| P3       | **Remaining preservation parsers**                       | TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).                                                                                                                                                              | format-coverage.md gaps   |
-| P3       | **Re-pin e2e after core parity**                         | Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.                                                                                                                  | AGENTS.md rule 8          |
+| Priority | Item                                                     | Detail                                                                                                                                                                                                             | Source                    |
+| -------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| P1       | **Wild surge case 3 recursive reroll**                   | HandleHardcodedSurge case 3 (recursive reroll) unported; cases 0/1/2/4/5/6/7/8/+ landed r277/r304. (Scriptable.cpp:1573+)                                                                                          | gameplay-gap-review.md P0 |
+| P1       | **Full spellbook slot model (book type/level/slots)**    | Copy-based memorization stands in for SlotCount/SlotCountWithBonus; prerequisite for AddBonusSpells application (Spellbook.cpp:660-688; WIS table lookup landed r297). (Spellbook.cpp:660)                         | gameplay-gap-review.md P2 |
+| P2       | **Detect-illusion resolution (skill vs illusion level)** | Modal layer + thieving skill bonuses landed r279-294; the resolution roll remains. (Actor.cpp (TryToHide/ModalStates))                                                                                             | gameplay-gap-review.md P2 |
+| P2       | **Authored encounter-area loading (retail data)**        | Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.                                                                                                                | gameplay-gap-review.md P2 |
+| P2       | **Rest-interrupt CRE load from rest header**             | CheckRestInterruptsAndPassTime landed r286 with a synthetic spawn seam; load the authored CRE. (Map.cpp:2943)                                                                                                      | gameplay-gap-review.md P2 |
+| P2       | **StateOverride morale and charm gates**                 | Game and Map handle the timed helpless override. Actor.cpp:840/4004 still need the override for morale and charm. (Actor.cpp:840; Actor.cpp:4004)                                                                  | gameplay-gap-review.md P2 |
+| P3       | **Area script pass dependencies**                        | AreaMap has direct travel, search-map queries and synchronous route search. Port actor state/death, WalkTo/DoStep, worker scheduling, fog and spawn primitives. (Map.cpp:424–646; Actor.cpp:5788; Movable.cpp:290) | gameplay-gap-review.md P2 |
+| P3       | **VVC rotated/sequenced/area overlays**                  | One-shot unrotated/blended subset renders; full ScriptedAnimation port is wave 6.                                                                                                                                  | gameplay-gap-review.md P1 |
+| P3       | **Remaining preservation parsers**                       | TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).                                                                                                                                           | format-coverage.md gaps   |
+| P3       | **Re-pin e2e after core parity**                         | Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.                                                                                               | AGENTS.md rule 8          |
 
 ## Biggest remaining files (LOC-ordered work queue)
 
@@ -94,8 +94,8 @@ these notes are the fine-grained view for the giant files).
 | `core/Spellbook.cpp`                | 1,157  | 57  | 1    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
 | `core/Scriptable/Actor.h`           | 1,116  | 0   | 2    | partial     | Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/e |
 | `core/GameData.cpp`                 | 1,115  | 51  | 1    | partial     | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves)                                        |
-| `core/PathFinderScheduler.cpp`      | 1,067  | 17  | 8    | not-started |                                                                                                                                                                  |
-| `core/PathFinder.cpp`               | 1,035  | 27  | 8    | partial     | Direct terrain/radius queries, actor footprints, grid LOS and walkability, and ordinary and directed position adjustment. A* and worker snapshot handling remain |
+| `core/PathFinderScheduler.cpp`      | 1,067  | 17  | 8    | partial     | Synchronous requests snapshot traversability, clear and restore the mover stamp, and retry with bumping. Worker orchestration remains pending.                   |
+| `core/PathFinder.cpp`               | 1,035  | 27  | 8    | partial     | Direct terrain queries, adjustment, Theta*/A* path search and reconstruction. Runaway, random walk and line path construction remain pending.                    |
 | `core/Scriptable/Movable.cpp`       | 994    | 28  | 2    | partial     | movement state machine slice: MovementState, stance/orientation/ClearPath/Stop/Backoff/GetMostLikelyPosition; pathfinding behavioral methods pending (DoStep/Wal |
 
 ## Curated behavioral ledger (entries)

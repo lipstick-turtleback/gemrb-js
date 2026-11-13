@@ -673,7 +673,7 @@ export class Actor extends Movable {
 			// --- ValidTarget seams (Actor.cpp:6245) — game/animation law ---
 			schedule: (actor, time, checkHide, timeStruct) => actor.schedule(time, checkHide, timeStruct),
 			isInvisibleTo: () => false, // Actor::IsInvisibleTo(checker)
-			isInMovingStance: () => false, // Actor::IsInMovingStance()
+			isInMovingStance: (actor) => actor.isInMovingStance(), // Movable.h
 			circleSize: 1, // anims->GetCircleSize(); 0 = bats/birds
 			combatCounter: this.services.game?.combatCounter ?? 0,
 			...this.services,

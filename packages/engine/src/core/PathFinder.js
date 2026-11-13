@@ -3,12 +3,179 @@
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 import { GA } from "../includes/ie_stats.js";
+import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
 import { withinRange } from "./Core.js";
-import { squaredDistance } from "./Geometry.js";
-import { nextOrientation, orientedOffset, prevOrientation } from "./Orientation.js";
-import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH, SearchmapPoint, Size } from "./Region.js";
+import { area2, squaredDistance } from "./Geometry.js";
+import { getOrient, nextOrientation, orientedOffset, prevOrientation } from "./Orientation.js";
+import {
+	Point,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+	SearchmapPoint,
+	Size,
+} from "./Region.js";
 import { RandomFlip } from "./RNG.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
+import { ACTOR_TOKEN, computeActorFootprint, SOLID_ACTOR_TOKEN } from "./TraversabilityCache.js";
+
+export const PF = Object.freeze({ SIGHT: 1, BACKAWAY: 2, ACTORS_ARE_BLOCKING: 4 }); // PathFinder.h:150–154
+const neighbors = [
+	[1, 0],
+	[0, 1],
+	[-1, 0],
+	[0, -1],
+	[1, 1],
+	[1, -1],
+	[-1, 1],
+	[-1, -1],
+];
+const COST_SCALE = 256; // PathFinder.cpp:42–50
+const f = Math.fround;
+
+function fixedDistance(a, b, weight = 1) {
+	const dx = a.x - b.x;
+	const dy = a.y - b.y;
+	return Math.floor(f(f(f(weight * f(Math.sqrt(f(dx * dx + dy * dy)))) * COST_SCALE) + 0.5));
+}
+
+/** Parent-chain reconstruction and pixel-based straightening (PathFinder.cpp:550–603). */
+function buildPath(parents, width, start, source, end, walkable, flags) {
+	const waypoints = [];
+	for (let index = end; index !== start; index = parents[index])
+		waypoints.push(new SearchmapPoint(index % width, Math.trunc(index / width)).toNavmapCenter());
+	waypoints.reverse();
+	const sourceCenter = new SearchmapPoint(source).toNavmapCenter();
+	if (!sourceCenter.equals(source)) waypoints.unshift(sourceCenter);
+	let anchor = source;
+	const points = [];
+	for (let i = 0; i + 1 < waypoints.length; i++) {
+		if (!walkable(anchor, waypoints[i + 1])) {
+			anchor = waypoints[i];
+			points.push(anchor);
+		}
+	}
+	points.push(waypoints.at(-1));
+	return points.map((point, i) => {
+		const previous = points[i - 1] ?? source;
+		const next = points[i + 1];
+		const backwards = flags & PF.BACKAWAY && next && Math.abs(area2(point, next, previous)) < 300;
+		return {
+			point,
+			orient: backwards ? getOrient(point, previous) : getOrient(previous, point),
+			waypoint: false,
+		};
+	});
+}
+
+/** FindPath (PathFinder.cpp:293–610), using request-local search arrays. */
+export function findPath(
+	traversability,
+	tileProps,
+	source,
+	destination,
+	actorContext,
+	minDistance = 0,
+	flags = PF.SIGHT,
+	{ randomFlip, getMilliseconds } = {},
+) {
+	const { circleSize, selfBumpable = true } = actorContext;
+	const actorsBlock = Boolean(flags & PF.ACTORS_ARE_BLOCKING);
+	const threshold = actorsBlock ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
+	const selfToken = selfBumpable ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
+	const src = new Point(source.x, source.y);
+	const dst = new Point(destination.x, destination.y);
+	const originalGoal = new SearchmapPoint(dst);
+	if (!(getBlockedInRadiusTile(tileProps, originalGoal, circleSize) & PASSABLE))
+		adjustPositionDirected(
+			tileProps,
+			dst,
+			getOrient(dst, src),
+			circleSize,
+			minDistance,
+			randomFlip,
+		);
+
+	const start = new SearchmapPoint(src);
+	const goal = new SearchmapPoint(dst);
+	if (start.equals(goal) || !tileProps.size.pointInside(start)) return [];
+	if (
+		minDistance < circleSize &&
+		!(getBlockedInRadiusTile(tileProps, goal, circleSize) & (PASSABLE | ACTOR))
+	)
+		return [];
+
+	const { w, h } = tileProps.size;
+	const footprint = computeActorFootprint(src, circleSize, w, h);
+	const indexOf = (tile) => tile.y * w + tile.x;
+	const occupied = (tile) => {
+		const token = traversability[indexOf(tile)];
+		return token >= threshold && (!footprint.covers(tile) || token - selfToken >= threshold);
+	};
+	const walkable = (from, to) =>
+		isWalkableTo(tileProps, from, to, actorsBlock, circleSize, actorsBlock ? undefined : occupied);
+
+	const startIndex = indexOf(start);
+	const open = new BucketPriorityQueue();
+	const closed = new Uint8Array(w * h);
+	const parents = new Int32Array(w * h);
+	const distances = new Uint32Array(w * h).fill(0xffffffff);
+	distances[startIndex] = 0;
+	parents[startIndex] = startIndex;
+	open.push(startIndex, 0);
+	const minDistanceSquared = Math.imul(minDistance, minDistance) >>> 0;
+	const startTime = getMilliseconds?.();
+	let iterations = 0;
+
+	while (open.size) {
+		if (getMilliseconds && ++iterations % 25 === 0 && getMilliseconds() - startTime > 15000)
+			return [];
+		const index = open.pop();
+		const current = new SearchmapPoint(index % w, Math.trunc(index / w));
+		if (
+			current.equals(goal) ||
+			(minDistance &&
+				index !== startIndex &&
+				squaredDistance(current.toNavmapCenter(), dst) < minDistanceSquared &&
+				(!(flags & PF.SIGHT) || isVisibleLOS(tileProps, current, originalGoal)))
+		)
+			return buildPath(parents, w, startIndex, src, index, walkable, flags);
+
+		closed[index] = 1;
+		const parentIndex = parents[index];
+		const parent = new SearchmapPoint(parentIndex % w, Math.trunc(parentIndex / w));
+		for (const [dx, dy] of neighbors) {
+			const child = new SearchmapPoint(current.x + dx, current.y + dy);
+			if (!tileProps.size.pointInside(child)) continue;
+			const childIndex = indexOf(child);
+			if (closed[childIndex]) continue;
+			const block = getBlockedTile(tileProps, child, circleSize > 2 ? circleSize : -1);
+			if (!(block & (PASSABLE | ACTOR)) || occupied(child)) continue;
+			const oldDistance = distances[childIndex];
+			let bestDistance = (distances[parentIndex] + fixedDistance(parent, child)) >>> 0;
+			if (bestDistance >= oldDistance) continue;
+			let bestParent = parentIndex;
+			if (!walkable(parent, child)) {
+				bestDistance = 0xffffffff;
+				for (const [vx, vy] of neighbors) {
+					const visited = new SearchmapPoint(child.x + vx, child.y + vy);
+					if (!tileProps.size.pointInside(visited)) continue;
+					const visitedIndex = indexOf(visited);
+					if (!closed[visitedIndex] || (vx && vy && !walkable(visited, child))) continue;
+					const distance = (distances[visitedIndex] + fixedDistance(visited, child)) >>> 0;
+					if (distance < bestDistance) {
+						bestDistance = distance;
+						bestParent = visitedIndex;
+					}
+				}
+				if (bestDistance >= oldDistance) continue;
+			}
+			parents[childIndex] = bestParent;
+			distances[childIndex] = bestDistance;
+			open.push(childIndex, (bestDistance + fixedDistance(child, goal, 1.5)) >>> 0);
+		}
+	}
+	return [];
+}
 
 const {
 	ACTOR,
@@ -98,9 +265,10 @@ export function isVisibleLOS(tileProps, from, to) {
 }
 
 /** IsWalkableTo and line accumulation (PathFinder.cpp:766–795,837–867). */
-export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0) {
+export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0, occupied) {
 	let result = IMPASSABLE;
 	for (const tile of gridRayCast(from, to)) {
+		if (occupied?.(tile)) return false;
 		const flags = circleSize
 			? getBlockedInRadiusTile(tileProps, tile, circleSize)
 			: getBlockedTile(tileProps, tile);
