@@ -17,6 +17,7 @@
 import { FX_DURATION } from "../../core/Effect.js";
 import { EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
+import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, MOD_TYPE } from "../../core/Scriptable/Actor.js";
@@ -476,6 +477,32 @@ function fxDamage(_owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** MoveToArea (FXOpcodes.cpp:5492–5538). Parameter6 survives effect reload. */
+function fxMoveToArea(_owner, target, fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (!game) return FX_RESULT.APPLIED;
+	const destination = fx.Resource.toLowerCase();
+	const arrived = game.currentArea.toLowerCase() === destination;
+	if (fx.FirstApply && !fx.Parameter6) {
+		fx.Parameter6 = 1;
+		if (!arrived) {
+			game.addNPC(target);
+			target.getCurrentArea()?.removeActor(target);
+			target.AreaName = fx.Resource;
+			return FX_RESULT.APPLIED;
+		}
+	}
+	if (!arrived) return FX_RESULT.APPLIED;
+	const index = game.inStore(target);
+	if (index >= 0) {
+		game.delNPC(index);
+		if (!target.InParty) target.setPersistent(-1);
+	}
+	if (fx.Pos.isZero() || fx.Pos.isInvalid()) fx.Pos = fx.Source;
+	moveBetweenAreasCore(game, target, fx.Resource, fx.Pos, fx.Parameter2 | 0, true);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /**
  * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
  * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel,
@@ -509,6 +536,7 @@ export function buildFxOpcodes(ctx = {}) {
 	const UNDO = EFFECT_FLAGS.SPECIAL_UNDO;
 
 	return [
+		makeEffectDesc("MoveToArea", wrap(fxMoveToArea), EFFECT_FLAGS.REINIT_ON_LOAD),
 		makeEffectDesc("ACVsDamageTypeModifier", wrap(fxAcVsDamageTypePerType), 0),
 		makeEffectDesc("CharismaModifier", wrap(makeMainStatModifier(IE.IE_CHR, chrPre)), 0),
 		makeEffectDesc("ConstitutionModifier", wrap(makeMainStatModifier(IE.IE_CON)), 0),

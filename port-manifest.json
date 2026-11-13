@@ -1646,7 +1646,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 364,
+			"round": 365,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1656,10 +1656,11 @@
 				"packages/engine/test/game-update.test.js",
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/info-point.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/movement-effect.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1717,11 +1718,12 @@
 				"packages/engine/test/action-links-batch2.test.js",
 				"packages/engine/test/gold-actions.test.js",
 				"packages/engine/test/token-actions.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/movement-effect.test.js"
 			],
-			"round": 364,
+			"round": 365,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1776,10 +1778,11 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
 				"packages/engine/test/perception.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/movement-effect.test.js"
 			],
-			"round": 364,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open. MoveBetweenAreasCore and the entries-table lookup support direct travel actions."
+			"round": 365,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open. MoveBetweenAreasCore and the entries-table lookup support direct travel actions. CreateMovementEffect generates the registry-bound self effect."
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -2522,15 +2525,16 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct.",
-			"round": 364,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals.",
+			"round": 365,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/area-xp-triggers.test.js",
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/info-point.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/movement-effect.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2971,10 +2975,11 @@
 				"packages/engine/test/token-actions.test.js",
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/info-point.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/movement-effect.test.js"
 			],
-			"round": 364,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel."
+			"round": 365,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -4578,10 +4583,13 @@
 			"kind": "port",
 			"wave": 3,
 			"status": "partial",
-			"notes": "handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode, AC-vs-damage-type bits, 10 state setters/cures, Icon:Display/Disable, CurrentHPModifier, Hold family, + Damage (op 12) riding the Actor damage pipeline",
+			"notes": "handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode, AC-vs-damage-type bits, 10 state setters/cures, Icon:Display/Disable, CurrentHPModifier, Hold family, + Damage (op 12) riding the Actor damage pipeline MoveToArea (186) covers deferred NPC travel and effect reinitialization.",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
-			"tests": ["packages/engine/test/fxopcodes.test.js"],
-			"round": 334
+			"tests": [
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/movement-effect.test.js"
+			],
+			"round": 365
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
 			"loc": 1262,
@@ -5371,8 +5379,8 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap runs region entry and direct travel. Port actor state/death, WalkTo/DoStep, fog, landing-cell adjustment, the deferred MoveToArea effect and spawn primitives.",
-			"cites": ["Map.cpp:424–646", "Actor.cpp:5139/5788", "FXOpcodes.cpp:5493"],
+			"detail": "AreaMap runs region entry, direct travel and deferred NPC arrivals. Port actor state/death, WalkTo/DoStep, fog, landing-cell adjustment and spawn primitives.",
+			"cites": ["Map.cpp:424–646", "Map.cpp:2680", "Actor.cpp:5139/5788"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

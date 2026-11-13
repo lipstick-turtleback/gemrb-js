@@ -85,6 +85,30 @@ export class Game extends Scriptable {
 		return this.npcs.indexOf(actor);
 	}
 
+	/** AddNPC / DelNPC (Game.cpp:955–978,276–288). */
+	addNPC(actor) {
+		const existing = this.inStore(actor);
+		if (existing >= 0) return existing;
+		if (
+			this.inParty(actor) >= 0 ||
+			(this.svc().hasFeature(GFFlags.RULES_3ED) && this.services.saveAsOriginal)
+		)
+			return -1;
+		actor.setPersistent(0);
+		const index = this.npcs.push(actor) - 1;
+		if (actor.Selected && this.services.selectActor) {
+			actor.Selected = 0;
+			this.services.selectActor(actor, true);
+		}
+		return index;
+	}
+
+	delNPC(index) {
+		if (!this.npcs[index]) return -1;
+		this.npcs.splice(index, 1);
+		return 0;
+	}
+
 	/** AddGold (Game.cpp:1414–1427) — clamp at 0; gain/loss feedback is a host seam. */
 	addGold(add) {
 		if (!add) return;
@@ -185,12 +209,16 @@ export class Game extends Scriptable {
 			const map = this.services.loadMap?.(name, change, this);
 			if (!map) return null;
 			index = this.addMap(map);
+			this.placePersistents(map, name);
 		}
 		const map = this.maps[index];
 		if (!change) return map;
 		this.mapIndex = index;
 		this.setMap(map);
 		this.currentArea = name;
+		// LoadMap is a cache hit for resident destinations. Attach transfers that
+		// started after the area was loaded so its effect pass can finish them.
+		this.placePersistents(map, name);
 		if (map.masterArea) this.lastMasterArea = name;
 		this.services.enterArea?.(map, this.isDay(), this);
 		return map;
@@ -206,12 +234,23 @@ export class Game extends Scriptable {
 	}
 
 	addMap(map) {
+		map.game = this;
 		if (this.masterArea(map.getScriptRef())) {
 			this.maps.unshift(map);
 			this.mapIndex++;
 			return 0;
 		}
 		return this.maps.push(map) - 1;
+	}
+
+	/** Roster placement (Game.cpp:828–844,882–889). NPC level replacement remains separate. */
+	placePersistents(map, name) {
+		const key = resref(name);
+		for (const roster of [this.pcs, this.npcs]) {
+			for (const actor of roster) {
+				if (!actor.getCurrentArea() && resref(actor.AreaName) === key) map.addActor(actor, true);
+			}
+		}
 	}
 
 	/** DelMap (Game.cpp:747–824). Area-specific eviction work is supplied by the area services. */
@@ -245,6 +284,14 @@ export class Game extends Scriptable {
 		this.services.unselectAreaActors?.(map);
 		this.services.swapOutArea?.(map);
 		this.services.pathFinderScheduler?.onMapDeletion?.(map);
+		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
+		// Keep each GAM actor's area name so it can attach to a fresh map later.
+		for (const actor of [...map.actors]) {
+			if (!actor.persistent() || actor.getCurrentArea() !== map) continue;
+			const areaName = actor.AreaName;
+			map.removeActor(actor);
+			actor.AreaName = areaName;
+		}
 		this.maps.splice(index, 1);
 		if (this.mapIndex > index) this.mapIndex--;
 		return 1;

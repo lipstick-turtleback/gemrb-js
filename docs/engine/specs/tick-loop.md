@@ -193,6 +193,10 @@ and presentation use injected operations. Queue removal handles
 party demotion and search-map cleanup (`Actor.cpp:5788–5856`,
 `Map.cpp:1773–1795`).
 
+`AreaMap.updateEffects` refreshes resident actors in reverse order
+(`Map.cpp:1602–1609`). Deferred NPC arrivals complete in that phase
+once their destination is current. See [deferred NPC transfers](area-placement.md#deferred-npc-transfers).
+
 ## 5. Scriptable update and scheduling
 
 `Scriptable::Update` increments both tick counters, reduces the aura cooldown,

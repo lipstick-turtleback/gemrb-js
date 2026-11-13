@@ -216,6 +216,7 @@ export class Actor extends Movable {
 		this.UnselectableTimer = 0; // Actor.h — the no-select countdown (ValidTarget GA_SELECT)
 		// the actor's own effect queue (EffectQueue slice wires the real type)
 		this.fxqueue = services.fxqueue ?? null;
+		this.projectileImmunity = [];
 		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
 		this.spellStatesSize = services.spellStatesSize ?? 8; // 256 bits
 		this.spellStates = new Array(this.spellStatesSize).fill(0);
@@ -265,6 +266,25 @@ export class Actor extends Movable {
 	/** Persistent (Actor.cpp:6332–6338). */
 	persistent() {
 		return Boolean(this.InParty || this.InternalFlags & IF.FROMGAME);
+	}
+
+	/** SetPersistent (Actor.cpp:5755–5776). PC stats and quick-slot initialization are injected. */
+	setPersistent(slot) {
+		this.InParty = slot < 0 ? 0 : slot & 0xff;
+		if (slot < 0) this.InternalFlags &= ~IF.FROMGAME;
+		else {
+			this.InternalFlags |= IF.FROMGAME;
+			this.services.initPersistentStats?.(this);
+		}
+	}
+
+	/** ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10453–10465). */
+	immuneToProjectile(projectile) {
+		return this.projectileImmunity[projectile] === true;
+	}
+
+	addProjectileImmunity(projectile) {
+		this.projectileImmunity[projectile] = true;
 	}
 
 	/** BlocksSearchMap (Actor.cpp:10815–10821). */

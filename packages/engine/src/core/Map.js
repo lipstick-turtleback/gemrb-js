@@ -53,6 +53,12 @@ export class AreaMap extends Scriptable {
 		return this.tileMap;
 	}
 
+	/** UpdateEffects (Map.cpp:1602–1609). An effect can detach its own actor. */
+	updateEffects() {
+		for (let index = this.actors.length - 1; index >= 0; index--)
+			this.actors[index].refreshEffectsNow();
+	}
+
 	/** UpdateScripts (Map.cpp:424–646). Movement, spawn and region primitives are injected. */
 	updateScripts(game) {
 		this.services.traversabilityCache?.markNewFrame();

@@ -3,6 +3,8 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { ScriptableType, squaredDistance, withinRange } from "../Core.js";
+import { FX_DURATION } from "../Effect.js";
+import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { DiffMode, RESREF_SIZE } from "../ie_types.js";
 import { clampToOrientation } from "../Orientation.js";
@@ -13,6 +15,35 @@ import { WMP_ENTRY } from "../WorldMap.js";
 
 const { ST_ACTOR } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+/** CreateMovementEffect (GSUtils.cpp:1363–1379, Interface.cpp:3679–3721). */
+export function createMovementEffect(game, actor, area, position, face) {
+	if (actor.AreaName.slice(0, RESREF_SIZE).toLowerCase() === area.toLowerCase()) return false;
+	if (game.svc().hasFeature(GFFlags.RULES_3ED) && game.services.saveAsOriginal && !actor.InParty)
+		return true;
+
+	const effects = actor.fxqueue;
+	if (!effects) return false;
+	const opcode = effects.svc().resolveEffect({ name: "MoveToArea", opcode: -1 });
+	if (!Number.isInteger(opcode) || opcode < 0 || opcode >= MAX_EFFECTS) return false;
+	const effect = effects.createEffect(opcode, 0, face >>> 0, FX_DURATION.INSTANT_PERMANENT);
+	if (!effect) return false;
+	effect.setPosition(position);
+	effect.Source.invalidate();
+	effect.Resource = area;
+	const queue = new EffectQueue(effects.services);
+	queue.setOwner(actor);
+	queue.addEffect(effect);
+	// Interface's generic CheckImmunity is still pending. The generated effect
+	// has no source ref, power, school or secondary type, but can hit projectile immunity.
+	const protection = effects.svc().resolveEffect({ name: "Protection:Projectile", opcode: -1 });
+	if (
+		!actor.immuneToProjectile(effect.Projectile) &&
+		!(protection >= 0 && effects.hasEffectWithParam(protection, effect.Projectile))
+	)
+		queue.addAllEffects(actor, new Point(-1, -1));
+	return true;
+}
 
 /** MoveBetweenAreasCore (GSUtils.cpp:1382–1417). A failed load keeps the source intact. */
 export function moveBetweenAreasCore(game, actor, area, position, face, adjust) {

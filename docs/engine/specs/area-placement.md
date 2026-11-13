@@ -125,8 +125,9 @@ variant first treats that string as loading art and then reads
 coordinates replace the action's point before transfer. The panic
 variants only set loading art. `MoveBetweenAreas` and its effect alias
 request the optional travel visual and share the same move or defer gate.
-Nonpersistent movement effects use a service. IWD2 original-save mode
-reports deferred success for nonparty actors crossing to a different area.
+Nonpersistent actors use the registered `MoveToArea` effect. IWD2
+original-save mode skips effect creation and reports deferred success for
+nonparty actors crossing to a different area.
 A successful `LeaveArea` for the first PC also transfers familiars with
 an area (`Actions.cpp:2671–2684,3194–3275`, `GSUtils.cpp:1365–1417,2005–2016`,
 `Game.cpp:2597–2604`).
@@ -146,6 +147,33 @@ The transfer updates the actor registries and search-map coordinates, marks
 previously unvisited world-map entries visible and visited for party
 crossings, and requests host centering. A failed load leaves the actor and
 its path in the source area.
+
+## Deferred NPC transfers
+
+`CreateMovementEffect` resolves `MoveToArea` through the opcode registry
+and applies an instant-permanent self effect. An unbound opcode falls
+back to the direct action. Projectile immunity can block the generated
+effect while the action still takes the effect path
+(`GSUtils.cpp:1363–1379`, `Interface.cpp:3679–3721`,
+`EffectQueue.cpp:774–817,2277–2307`).
+
+On the first application, opcode 186 sets `Parameter6` to 1. If the
+destination differs from the current game area, it moves the actor into
+the global NPC roster, removes the actor from its source map, and records
+the destination resref. The effect stays live. Map loading attaches
+roster actors whose saved area matches. When that area is current and
+refreshes its effects, the opcode removes the NPC from the global roster,
+restores area-local persistence, and places it at the effect point or
+the source point if the effect point is zero or invalid. It then expires.
+`EFFECT_REINIT_ON_LOAD` repeats first-apply dispatch, so the stored
+`Parameter6` prevents repeated departure
+(`FXOpcodes.cpp:617,5492–5538`, `EffectQueue.cpp:432–444`,
+`Game.cpp:828–844,882–889,955–978`, `Actor.cpp:5755–5776`).
+
+The direct engine also attaches pending roster actors when selecting a
+resident destination. The upstream loader skips roster placement on
+cache hits (`Game.cpp:847–854`). NPC level replacement and persistent
+quick-slot initialization remain outside this slice.
 
 The browser stages the destination view and, on first entry, calls
 `bootArea({ mount: false })`. During asynchronous loading the source remains

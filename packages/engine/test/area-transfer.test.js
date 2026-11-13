@@ -170,14 +170,9 @@ test("whole-party and selected travel visit local PCs and eligible NPCs in rever
 	assert.equal(events[0][0], "pc2");
 });
 
-test("travel links apply loading art, entries table coordinates, movement effect and IWD2 guards", () => {
-	const calls = [];
+test("travel links apply loading art, entries table coordinates and IWD2 guards", () => {
 	const game = new Game({
 		loadTable: (name) => (name === "entries" ? new Table("2DA V1.0\n*\nGATE\nAR2000 45.54") : null),
-		createMovementEffect: (...args) => {
-			calls.push(args);
-			return true;
-		},
 	});
 	const source = new AreaMap("AR1000", new TileMap());
 	const dest = new AreaMap("AR2000", new TileMap());
@@ -197,8 +192,7 @@ test("travel links apply loading art, entries table coordinates, movement effect
 	assert.equal(game.loadMos, "gate");
 	assert.equal(pc.getCurrentArea(), source);
 	handlers.forceleavearealua(pc, action, rt);
-	assert.deepEqual(calls, [[npc, "ar2000", action.pointParameter, -1]]);
-	assert.equal(npc.getCurrentArea(), source);
+	assert.equal(npc.getCurrentArea(), dest); // With no opcode loaded, the action moves directly.
 	pc.CurrentAction = action;
 	handlers.leavearealuaentry(pc, action, rt);
 	assert.deepEqual(pc.Pos, new Point(45, 54));
@@ -208,9 +202,8 @@ test("travel links apply loading art, entries table coordinates, movement effect
 	assert.equal(action.string1Parameter, "");
 	game.services.hasFeature = (flag) => flag === GFFlags.RULES_3ED;
 	game.services.saveAsOriginal = true;
-	handlers.movebetweenareaseffect(npc, action, rt);
-	assert.equal(calls.length, 1);
-	assert.equal(npc.getCurrentArea(), source);
+	handlers.movebetweenareaseffect(npc, { ...action, string0Parameter: "AR1000" }, rt);
+	assert.equal(npc.getCurrentArea(), dest);
 });
 
 test("a mounted travel region moves the party through the real LeaveArea script dispatcher", () => {

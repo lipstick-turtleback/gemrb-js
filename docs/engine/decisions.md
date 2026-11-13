@@ -8097,3 +8097,22 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 - Five tests cover entrance fallbacks, transfer state, roster order, action
   variants, and a travel region executing through the real dispatcher.
   The browser continues to use the legacy sim.
+
+## 2026-11-14 — round 365: deferred NPC travel (waves 2–5)
+
+- Replaced the travel effect service with direct `CreateMovementEffect`
+  and opcode 186 dispatch (`GSUtils.cpp:1363–1379`,
+  `FXOpcodes.cpp:617,5492–5538`). A persistent effect carries the destination,
+  point, facing, and the one-time departure marker in `Parameter6`.
+- Ported NPC roster insertion/removal and attachment during map loading
+  (`Game.cpp:276–288,828–844,882–889,955–978`). A resident destination also
+  attaches pending actors when selected so the effect can finish on its next
+  refresh. Eviction drops persistent actors' map backlinks while keeping
+  their area names (`Map.cpp:2025–2036`).
+- Ported map effect refresh, actor persistence flags and the projectile
+  immunity gate relevant to the generated self effect
+  (`Map.cpp:1602–1609`, `Actor.cpp:5755–5776,10453–10465`,
+  `EffectQueue.cpp:774–817,2277–2307`). Generic outer effect immunity and
+  NPC level and quick-slot initialization remain separate.
+- Five tests cover deferred arrival, effect reinitialization, resident and
+  immediate destinations, immunity, and reattachment after eviction.

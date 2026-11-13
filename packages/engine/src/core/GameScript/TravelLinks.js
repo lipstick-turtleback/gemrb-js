@@ -1,23 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { ScriptableType } from "../Core.js";
-import { GFFlags } from "../globals.js";
 import { RESREF_SIZE } from "../ie_types.js";
 import { Point } from "../Region.js";
-import { moveBetweenAreasCore } from "./GSUtils.js";
+import { createMovementEffect, moveBetweenAreasCore } from "./GSUtils.js";
 import { AF_BLOCKING } from "./ScriptFlags.js";
 
 const asActor = (sender) => (sender?.Type === ScriptableType.ST_ACTOR ? sender : null);
 const resref = (value = "") => value.slice(0, RESREF_SIZE).toLowerCase();
 const getGame = (sender, runtime) => runtime.variables?.game ?? sender.services.game;
 
-/** CreateMovementEffect (GSUtils.cpp:1365–1379). Effect creation is injected pending MoveToArea. */
 function moveActor(game, actor, area, point, face) {
-	if (!actor.persistent() && actor.AreaName.toLowerCase() !== area) {
-		if (game.svc().hasFeature(GFFlags.RULES_3ED) && game.services.saveAsOriginal && !actor.InParty)
-			return false;
-		if (game.services.createMovementEffect?.(actor, area, point, face)) return false;
-	}
+	if (!actor.persistent() && createMovementEffect(game, actor, area, point, face)) return false;
 	return moveBetweenAreasCore(game, actor, area, point, face, true);
 }
 
