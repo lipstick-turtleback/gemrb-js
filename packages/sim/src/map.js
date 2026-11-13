@@ -513,9 +513,14 @@ export class AreaMap {
 			// (area script ran first) no longer scripts from this side.
 			if (a.map !== this) continue;
 			a.fxqueue?.cleanup(); // expire effects first (Map.cpp:501)
-			if (((a.state ?? 0) & STATE_HELPLESS) !== 0) {
+			if (
+				((a.state ?? 0) & STATE_HELPLESS) !== 0 &&
+				!game.stateOverrideFlag &&
+				!game.stateOverrideTime
+			) {
 				// frozen/stoned/pacified: no scripts, no movement — but the
-				// death flag still burns down (Map.cpp:510).
+				// death flag still burns down (Map.cpp:510). StateOverrideFlag/Time
+				// override the skip (Map.cpp:505).
 				a.internalFlags = (a.internalFlags ?? 0) & ~IF_JUSTDIED;
 				continue;
 			}

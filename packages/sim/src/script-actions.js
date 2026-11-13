@@ -389,6 +389,20 @@ export function registerCoreActions(registry) {
 		info("GameScript", "banterBlockTime = {}", action.int0);
 		return "done";
 	});
+	// GameScript.cpp StateOverrideFlag(I:FLAG) / StateOverrideTime(I:TIME) —
+	// Actions.cpp:7691–7698: raw ints onto the game. While active they override
+	// the HELPLESS script-skip (Map.cpp:505); Time self-decrements per world tick
+	// (Game.cpp:1631–1632), Flag never ticks.
+	registerAction(registry, "StateOverrideFlag", ({ action, world }) => {
+		world.stateOverrideFlag = action.int0;
+		info("GameScript", "stateOverrideFlag = {}", action.int0);
+		return "done";
+	});
+	registerAction(registry, "StateOverrideTime", ({ action, world }) => {
+		world.stateOverrideTime = action.int0;
+		info("GameScript", "stateOverrideTime = {}", action.int0);
+		return "done";
+	});
 	// GameScript.cpp SetGlobalTimer(S:TimerName*, I:Seconds) —
 	// Actions.cpp:138–145: the addressed variable holds the absolute expiry tick:
 	// `int0 * defaultTicksPerSec + GameTime`. The readers compare the value

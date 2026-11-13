@@ -5720,3 +5720,15 @@ deviation). The full book-type/level/slot Spellbook model and GetBookMask remain
 (the sim's actor.spells known-resref array + memorizedSpells is the operating model).
 Verify: unit 1113 (1054 disc-gated-off), GRB_TEST_DATA=1 1113/1113, biome baseline,
 build:web ok.
+
+## 2026-11-13 — round 264: StateOverrideFlag / StateOverrideTime — HELPLESS-skip override landed
+
+Ported the pass-1 StateOverrideTime gap (round 233). StateOverrideFlag (Actions.cpp:7691)
+and StateOverrideTime (Actions.cpp:7696) set raw ints on the Game (registered beside the
+BanterBlock actions). StateOverrideTime self-decrements per world tick (Game.cpp:1631–1632,
+beside banterBlockTime); Flag never ticks. The map.js HELPLESS script-skip is now gated on
+!stateOverrideFlag && !stateOverrideTime (Map.cpp:505), so an active override lets a
+HELPLESS actor script. The Actor.cpp:840/4004 morale/charm gates are unported (the sim has
+no morale-break / charm-override system) — documented deviation. 5 pins in
+state-override.test.js. Verify: unit 1118 (1059 disc-gated-off), GRB_TEST_DATA=1 1118/1118,
+biome baseline, build:web ok.

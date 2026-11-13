@@ -780,6 +780,14 @@
 			"notes": "Round 263: learnSpell — known-spell array + innate memorization (LS_MEMO), hot-cache peek / async load, already-known no-op, invalid no-op; onLearnSpell seam (message+XP). Learn-chance roll skipped at Normal difficulty (intmod not on demo); full book-type/level/slot model + GetBookMask unported.",
 			"tests": ["packages/sim/test/spell-learn.test.js"],
 			"round": 263
+		},
+		{
+			"source": "core/GameScript/Actions.cpp:7691/7696 (StateOverrideFlag/Time); core/Game.cpp:1631-1632 (decrement); core/Map.cpp:505 (HELPLESS-skip override)",
+			"target": "packages/sim/src/game.js (stateOverrideFlag/Time fields + worldTick decrement) + packages/sim/src/script-actions.js (actions) + packages/sim/src/map.js (HELPLESS-skip gate)",
+			"status": "ported",
+			"notes": "Round 264: StateOverrideFlag/Time actions set game fields; Time self-decrements per worldTick, Flag never; HELPLESS script-skip overridden while either active. Actor.cpp:840/4004 morale/charm gates unported (no morale-break/charm system).",
+			"tests": ["packages/sim/test/state-override.test.js"],
+			"round": 264
 		}
 	]
 }

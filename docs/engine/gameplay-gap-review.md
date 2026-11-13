@@ -109,10 +109,10 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - 🟡 **Dialogue companion checks / reputation reactions**: reputation feeds prices
   - donation; interjections / companion approval ❌.
 - 🟡 **Store steal / pickpocket**: action present; success/chance law thin.
-- ❌ **StateOverrideTime** (pass-1 recheck, round 233): the `StateOverrideTime`
+- ✅ **StateOverrideTime** (pass-1 recheck, round 233): the `StateOverrideTime`
   action (Actions.cpp:7696) writes a countdown on Game; while nonzero it
   overrides the HELPLESS script-skip (Map.cpp:505) and two Actor gates
-  (Actor.cpp:840/4004). No sim counterpart; decrement site noted in game.js.
+  (Actor.cpp:840/4004). Landed r264 (StateOverrideFlag+Time actions, worldTick decrement, HELPLESS-skip override; Actor morale/charm gates unported).
 - ❌ **DelMap CanFree() guard** (round 233): eviction never removes the current
   map (ported), but the extended-party / IF_USEEXIT / AF_CHASE protections
   (Map.cpp CanFree) and INISpawn.ExitSpawn are unported; saveHook stands in.

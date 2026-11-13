@@ -111,6 +111,11 @@ export class Game extends Scriptable {
 		 * Law: docs/engine/specs/banter.md. */
 		this.banterBlockFlag = 0;
 		this.banterBlockTime = 0;
+		// StateOverrideFlag / StateOverrideTime (Actions.cpp:7691/7696): while
+		// active they override the HELPLESS script-skip (Map.cpp:505). Time
+		// self-decrements per world tick (Game.cpp:1631–1632); Flag never ticks.
+		this.stateOverrideFlag = 0;
+		this.stateOverrideTime = 0;
 		/** upstream uses two file-static prevPC counters in Game.cpp
 		 * (batter :2521, comment :2555); per-game fields keep tests pure. */
 		this.banterState = { prevOriginator: null, prevCommenter: null };
@@ -922,10 +927,11 @@ export class Game extends Scriptable {
 		}
 		// BanterBlockTime self-decrements once per world tick
 		// (Game.cpp:1633–1634). BanterBlockFlag never ticks.
-		// GAP (pass-1 recheck): StateOverrideTime-- (Game.cpp:1631–1632) is
-		// unported — the StateOverrideTime action (Actions.cpp:7696) and its
-		// consumers (Map.cpp:505 HELPLESS-gate override, Actor.cpp:840/4004)
-		// have no sim counterpart; see gameplay-gap-review.md.
+		// StateOverrideTime self-decrements once per world tick (Game.cpp:1631–1632);
+		// StateOverrideFlag never ticks. While active they override the HELPLESS
+		// script-skip (Map.cpp:505). The Actor.cpp:840/4004 morale/charm gates are
+		// unported (the sim has no morale-break / charm-override system).
+		if (this.stateOverrideTime) this.stateOverrideTime--;
 		if (this.banterBlockTime) this.banterBlockTime--;
 		this.#evict();
 	}
