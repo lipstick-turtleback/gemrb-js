@@ -919,6 +919,14 @@
 			"notes": "Round 280: modal-spell resolution + the modal.2da table. Explicit spell wins; out-of-range state resets; BattleSong uses actor.bardSong; else the table SPELL. modal.2da parses to game.modalStates (5 rows; ShamanDance reads the '*' default). Per-tick UpdateModalState processing remains the follow-up. 6 new pins (14 total modal).",
 			"tests": ["packages/sim/test/modal.test.js"],
 			"round": 280
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:11009-11034 (ModalSpellSkillCheck), :4215-4220 (CheckSilenced); core/Scriptable/Actor.h:1014 (GetBardLevel); includes/ie_stats.h:248/277/100/130 (IE_TRAPS/IE_TURNUNDEADLEVEL/STATE_SILENCED/STATE_CONFUSED)",
+			"target": "packages/sim/src/modal.js (modalSpellSkillCheck + checkSilenced + tryToHide seam) + packages/sim/src/stats.js (STAT.TRAPS/TURNUNDEADLEVEL, STATE.SILENCED/CONFUSED)",
+			"status": "ported",
+			"notes": "Round 281: per-state modal skill gate. BattleSong bardLevel+!silenced; DetectTraps TRAPS>0; TurnUndead TURNUNDEADLEVEL>0; Stealth TryToHide (follow-up seam); ShamanDance true; None false. GetBardLevel reads actor.bardLevel seam (class system unported); CheckSilenced feat/spell-state exemptions follow-ups. 6 new pins (20 total modal).",
+			"tests": ["packages/sim/test/modal.test.js"],
+			"round": 281
 		}
 	]
 }

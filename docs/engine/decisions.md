@@ -6022,3 +6022,20 @@ ModalState struct, Actor.h:292–299). The per-tick UpdateModalState modal-spell
 remains the follow-up that turns this state layer into stealth/turn-undead/bard-song
 behavior. 6 new pins in modal.test.js (14 total). Verify: unit 1222 (1163 disc-gated-off),
 GRB_TEST_DATA=1 1222/1222, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 281: ModalSpellSkillCheck + CheckSilenced (Actor.cpp:11009 / 4215)
+
+Continued the modal-ability foundation. modalSpellSkillCheck(actor, game) (modal.js)
+ports Actor.cpp:11009–11034 verbatim: BattleSong needs GetBardLevel() && !CheckSilenced()
+(silenced message); DetectTraps needs IE_TRAPS>0; TurnUndead needs IE_TURNUNDEADLEVEL>0;
+Stealth runs TryToHide; ShamanDance always passes; None/default fails. checkSilenced
+ports the STATE_SILENCED gate (:4215–4220). New constants: STAT.TRAPS=28 /
+STAT.TURNUNDEADLEVEL=55 (ie_stats.h:248/277), STATE.SILENCED=0x1000 (:100),
+STATE.CONFUSED=0x80000000 (:130 — the UpdateModalState gate). Deviations: GetBardLevel
+(GetClassLevel(ISBARD), Actor.h:1014) reads the actor.bardLevel seam (class-level system
+unported); CheckSilenced's SubvocalCasting feat + SS_VOCALIZE spell-state exemptions are
+follow-ups; the Stealth TryToHide is a follow-up seam (returns false until the
+hide-in-shadows skill check lands; overridable via actor.tryToHide); the silenced message
+rides onModalFeedback. 6 new pins in modal.test.js (20 total). Verify: unit 1228 (1169
+disc-gated-off), GRB_TEST_DATA=1 1228/1228, biome 12 baseline warnings, build:web ok.
+e2e skipped per ruleset.

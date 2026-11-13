@@ -172,6 +172,8 @@ export const STAT = Object.freeze({
 	// :1368–1375 EA/general/race/class/specific/sex/alignment; XP rides its
 	// own read in GetActor, :837).
 	LEVEL: 34, // IE_LEVEL, ie_stats.h:254 — first-class level (GetXPLevel, :5162)
+	TRAPS: 28, // IE_TRAPS, ie_stats.h:248 — detect/disarm skill; DetectTraps modal gate
+	TURNUNDEADLEVEL: 55, // IE_TURNUNDEADLEVEL, ie_stats.h:277 — TurnUndead modal gate
 	SEX: 35, // :256 — SEX.IDS; Gender() reads THIS slot, not IE_GENDER (Objects.cpp:1370)
 	XP: 44, // :266 — experience points (XPGT/XPLT read GetStat, Triggers.cpp:2115/2129)
 	LEVEL2: 68, // :290 — second class (multiclass / dualclass)
@@ -212,6 +214,8 @@ export const STATE = Object.freeze({
 	HELPLESS: 0x20, // :92 — hold; Cure:Hold (op 162)
 	FEEBLE: 0x100000, // :114 — Cure:Feeblemind (op 77)
 	CHARMED: 0x2000, // :101 — State:Charmed (op 5); charmed actors throttle scripts
+	SILENCED: 0x1000, // :100 — blocks bard song (CheckSilenced, Actor.cpp:4215)
+	CONFUSED: 0x80000000, // :130 — disables modal actions (UpdateModalState, Actor.cpp:8027)
 });
 
 /**

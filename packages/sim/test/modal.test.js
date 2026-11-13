@@ -9,13 +9,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	checkSilenced,
 	ensureFxqueue,
 	ensureModalStates,
 	FX_DURATION,
 	Game,
 	MODAL,
+	modalSpellSkillCheck,
 	OPCODE_MODAL_STATE_CHECK,
 	Scriptable,
+	STAT,
+	STATE,
+	StatTable,
 	setModal,
 	setModalSpell,
 } from "@grb/sim";
@@ -139,4 +144,63 @@ test("setModalSpell: Stealth / TurnUndead resolve from the table", () => {
 	assert.equal(a.modal.spell, "SNEAK");
 	setModalSpell(a, MODAL.TURN_UNDEAD, null, g);
 	assert.equal(a.modal.spell, "TURN");
+});
+
+// ── ModalSpellSkillCheck (round 281) ────────────────────────────────────────
+
+const skilled = (state, setup) => {
+	const a = new Scriptable({});
+	a.stats = new StatTable();
+	setModal(a, state);
+	setup?.(a);
+	return a;
+};
+
+test("DetectTraps passes only with IE_TRAPS > 0", () => {
+	assert.equal(modalSpellSkillCheck(skilled(MODAL.DETECT_TRAPS)), false);
+	assert.equal(
+		modalSpellSkillCheck(skilled(MODAL.DETECT_TRAPS, (a) => a.stats.setBase(STAT.TRAPS, 30))),
+		true,
+	);
+});
+
+test("TurnUndead passes only with IE_TURNUNDEADLEVEL > 0", () => {
+	assert.equal(modalSpellSkillCheck(skilled(MODAL.TURN_UNDEAD)), false);
+	assert.equal(
+		modalSpellSkillCheck(
+			skilled(MODAL.TURN_UNDEAD, (a) => a.stats.setBase(STAT.TURNUNDEADLEVEL, 5)),
+		),
+		true,
+	);
+});
+
+test("BattleSong needs a bard level and no silence", () => {
+	assert.equal(modalSpellSkillCheck(skilled(MODAL.BATTLE_SONG)), false, "no bard level");
+	const bard = skilled(MODAL.BATTLE_SONG, (a) => {
+		a.bardLevel = 3;
+	});
+	assert.equal(modalSpellSkillCheck(bard), true);
+	bard.stats.setBase(STAT.STATE_ID, STATE.SILENCED);
+	assert.equal(modalSpellSkillCheck(bard), false, "silenced");
+});
+
+test("checkSilenced reads STATE_SILENCED", () => {
+	const a = new Scriptable({});
+	a.stats = new StatTable();
+	assert.equal(checkSilenced(a), false);
+	a.stats.setBase(STAT.STATE_ID, STATE.SILENCED);
+	assert.equal(checkSilenced(a), true);
+});
+
+test("ShamanDance always passes; None fails", () => {
+	assert.equal(modalSpellSkillCheck(skilled(MODAL.SHAMAN_DANCE)), true);
+	assert.equal(modalSpellSkillCheck(skilled(MODAL.NONE)), false);
+});
+
+test("Stealth runs the TryToHide seam (default false, overridable)", () => {
+	assert.equal(modalSpellSkillCheck(skilled(MODAL.STEALTH)), false);
+	const a = skilled(MODAL.STEALTH, (x) => {
+		x.tryToHide = () => true;
+	});
+	assert.equal(modalSpellSkillCheck(a), true);
 });

@@ -7,6 +7,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { parse2da, UNHARDCODED_BG2 } from "@grb/core";
+import { STAT, STATE } from "./stats.js";
 
 /** Modal enum (Actor.h:50–58). */
 export const MODAL = {
@@ -126,5 +127,56 @@ export function setModal(actor, newstate, { force = false, selected = false, gam
 		modal.state = !force && modal.state === newstate ? MODAL.NONE : newstate;
 	} else {
 		modal.state = newstate; // :6612
+	}
+}
+
+/**
+ * CheckSilenced (Actor.cpp:4215–4220): the STATE_SILENCED gate. Deviations: the
+ * SubvocalCasting feat (:4217) and SS_VOCALIZE spell-state (:4218) exemptions are
+ * follow-ups (no feat / spell-state system).
+ */
+export function checkSilenced(actor) {
+	return ((actor.stats?.getStat(STAT.STATE_ID) ?? 0) & STATE.SILENCED) !== 0;
+}
+
+/**
+ * TryToHide — the hide-in-shadows skill check (Actor.cpp:11036+, HideFailed /
+ * SeeAnyOne). Unported follow-up: returns false (the Stealth modal fails its
+ * skill check until it lands). A host/test may override via actor.tryToHide.
+ */
+export function tryToHide(actor, _game) {
+	return actor.tryToHide?.() ?? false;
+}
+
+/**
+ * Actor::ModalSpellSkillCheck (Actor.cpp:11009–11034) — the per-state skill gate
+ * UpdateModalState runs before applying the modal spell. BattleSong needs a bard
+ * level and no silence; DetectTraps/TurnUndead need their skill stat > 0; Stealth
+ * runs TryToHide; ShamanDance always passes; None/default fails. Deviations:
+ * GetBardLevel (GetClassLevel(ISBARD), Actor.h:1014) reads the actor.bardLevel
+ * seam (the class-level system is unported); the Stealth TryToHide is a follow-up.
+ * @param {object} actor
+ * @param {object} [game]
+ */
+export function modalSpellSkillCheck(actor, game) {
+	const modal = actor.modal;
+	if (!modal) return false;
+	switch (modal.state) {
+		case MODAL.BATTLE_SONG: {
+			if (!(actor.bardLevel ?? 0)) return false; // :11013 GetBardLevel()
+			const silenced = checkSilenced(actor); // :11014
+			if (silenced) game?.onModalFeedback?.({ actor, kind: "BardSongSilenced" }); // :11015
+			return !silenced; // :11016
+		}
+		case MODAL.DETECT_TRAPS:
+			return (actor.stats?.getStat(STAT.TRAPS) ?? 0) > 0; // :11020
+		case MODAL.TURN_UNDEAD:
+			return (actor.stats?.getStat(STAT.TURNUNDEADLEVEL) ?? 0) > 0; // :11023
+		case MODAL.STEALTH:
+			return tryToHide(actor, game); // :11026
+		case MODAL.SHAMAN_DANCE:
+			return true; // :11028
+		default:
+			return false; // :11030–11032 None/default
 	}
 }

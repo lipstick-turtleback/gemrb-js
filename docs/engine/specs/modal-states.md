@@ -4,9 +4,10 @@ Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 :6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, Modal struct :293),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_modal_movement_check` :8643, op 0x16b).
 Status: **state machine ported round 279; SetModalSpell + the modal.2da table
-ported round 280** — the foundational layer the modal abilities (bard song /
-detect traps / stealth / turn undead / shaman dance) build on. The per-tick
-modal-spell processing (UpdateModalState) and the LingeringSong feat are
+ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281** — the
+foundational layer the modal abilities (bard song / detect traps / stealth / turn
+undead / shaman dance) build on. The per-tick modal-spell processing
+(UpdateModalState / ApplyModal), TryToHide, and the LingeringSong feat are
 follow-ups.
 
 ## The Modal enum (Actor.h:50–58)
@@ -116,6 +117,16 @@ New stats needed: IE_TRAPS=28, IE_TURNUNDEADLEVEL=55 (ie_stats.h:248/277). The
 Stealth limb needs TryToHide (Actor.cpp:11036+ HideFailed / SeeAnyOne), the
 BattleSong limb needs GetBardLevel + CheckSilenced. The sim's thieving skill seam
 (thievingOf) already reads IE_TRAPS for detect/disarm.
+
+**Port (round 281):** `modalSpellSkillCheck(actor, game)` (modal.js) ports the
+switch verbatim. Added `STAT.TRAPS=28`, `STAT.TURNUNDEADLEVEL=55`,
+`STATE.SILENCED=0x1000`, `STATE.CONFUSED=0x80000000` (stats.js). `checkSilenced`
+ports the STATE_SILENCED gate (the SubvocalCasting feat + SS_VOCALIZE spell-state
+exemptions are follow-ups). Deviations: GetBardLevel reads the `actor.bardLevel`
+seam (the class-level system is unported); the Stealth limb's `tryToHide` is a
+follow-up seam (returns false until the hide-in-shadows skill check lands;
+overridable via `actor.tryToHide`). The silenced message rides the
+`onModalFeedback` host seam.
 
 ## Tests
 
