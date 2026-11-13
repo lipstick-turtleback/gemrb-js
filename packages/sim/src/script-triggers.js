@@ -112,6 +112,9 @@ export function registerCoreTriggers(registry) {
 	const seeCore = ({ trigger, owner, world, detect }) => {
 		const target = world.resolveObject?.(trigger.object ?? null, owner) ?? null;
 		if (!target) return 0;
+		// Protection:Creature (op 100, Matching.cpp:125-137): a protected target
+		// is un-matchable by this source.
+		if (world.isProtectedFromCreature?.(target, owner)) return 0;
 		if (!trigger.int0 && target.dead) return 0; // GA_NO_DEAD
 		if (!target.map || target.map !== owner.map) return 0;
 		const feet = owner.stats?.getStat?.(STAT.VISUALRANGE) ?? 28;

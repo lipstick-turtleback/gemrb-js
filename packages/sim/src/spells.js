@@ -220,6 +220,16 @@ export const OPCODE_MAGIC_RESISTANCE = 166;
 export const OPCODE_PROTECTION_PROJECTILE = 83;
 
 /**
+ * Protection:Creature #100 (`//0x64`, FXOpcodes.cpp:3557 → fx_generic_effect
+ * :3558, a no-op marker returning FX_APPLIED). The record stays live and the
+ * block is the GameScript object-matching filter (Matching.cpp:125-137
+ * DoObjectChecks): the source's seven IDS stats are matched against the record's
+ * Parameter1 (value) + Parameter2 (IDS-type index i+2); a match makes the target
+ * un-matchable. The port reads the live record via Game.isProtectedFromCreature.
+ */
+export const OPCODE_PROTECTION_CREATURE = 100;
+
+/**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
  * 27–30 + 84–89; upstream prototypes tagged `//1b`–`//1e`, `//54`–`//59`,
  * FXOpcodes.cpp:74–77, 132–137). All ten handlers share the identical
@@ -1394,6 +1404,18 @@ function fxProtectionFromProjectile(_fx, _caster, target) {
 	return FX_RESULT.APPLIED; // :3321
 }
 
+/**
+ * Protection:Creature, op 100 (FXOpcodes.cpp:3557 → fx_generic_effect :3558):
+ * a no-op marker — the record stays live (FX_APPLIED) and the block is the
+ * object-matching filter (Matching.cpp:125-137), ported as
+ * Game.isProtectedFromCreature. Parameter1 = the IDS stat value, Parameter2 =
+ * the IDS-type index (2=EA … 8=ALIGNMENT).
+ */
+function fxProtectionCreature(_fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED; // :3560
+}
+
 const OPCODE_DIMENSION_DOOR = 124;
 const OPCODE_DISINTEGRATE = 238;
 
@@ -1796,6 +1818,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_MAGICDAMAGERESISTANCE]: fxMagicDamageResistance,
 	[OPCODE_MAGIC_RESISTANCE]: fxMagicResistanceModifier, // :5169, FX_APPLIED
 	[OPCODE_PROTECTION_PROJECTILE]: fxProtectionFromProjectile, // :3317, FX_APPLIED
+	[OPCODE_PROTECTION_CREATURE]: fxProtectionCreature, // :3557, FX_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,

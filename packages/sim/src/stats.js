@@ -174,7 +174,9 @@ export const STAT = Object.freeze({
 	ENCUMBRANCE: 71, // :295 — CheckStat refuses it outright (Triggers.cpp:2172)
 	ALIGNMENT: 217, // :516 — ALIGNMENT.IDS; Alignment() masks two 4-bit bands (Objects.cpp:1204–1220)
 	RACE: 231, // :532 — RACE.IDS (Race() trigger)
+	CLASS: 232, // :533 — CLASS.IDS (Protection:Creature IDS match, Matching.cpp:128)
 	GENERAL: 233, // :534 — GENERAL.IDS (General() trigger)
+	EA: 234, // :535 — EA.IDS; the sim stores allegiance on actor.allegiance, this is the stat slot
 	MOVEMENTRATE: 251, // :557
 });
 

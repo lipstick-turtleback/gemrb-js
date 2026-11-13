@@ -5409,3 +5409,22 @@ Decision: defer the port. The consumer lives in the object-matching predicate
 nearest / #isVisibleEnemyOf chain (game.js) — a complex integration, not a drop-in
 handler. Recorded here so the next session can wire the op-100 record check into
 the matching filter without re-digging. No behavior change this round (docs only).
+
+## 2026-11-13 — round 250: Protection:Creature (op 100) — creature-targeting immunity
+
+Resolved the round-249 deferral. Ported Protection:Creature (op 100, effects.ids:102
+`0x64`): fx_generic_effect (FXOpcodes.cpp:3558) is a no-op marker (FX_APPLIED); the
+record stays live and the block is the object-matching filter Matching.cpp:125-137
+(DoObjectChecks). Ported as Game.isProtectedFromCreature(target, source): the
+source's seven IDS stats (EA/GENERAL/RACE/CLASS/SPECIFIC/SEX/ALIGNMENT) are matched
+against the live op-100 record's Parameter1 (value) + Parameter2 (IDS index i+2) via
+hasOpcodeWithParamPair (param1=0 wildcard, faithful to EffectQueue.cpp
+HasOpcodeWithParamPair). EA reads actor.allegiance; CLASS approximates
+GetActiveClass. Added STAT.CLASS=232 / STAT.EA=234.
+
+Wired into the two matching paths: seeCore (See/Detect, script-triggers.js) returns
+0 for a protected target; the nearest candidate filter (Nearest/NearestEnemyOf,
+game.js) excludes protected candidates. Added OPCODE_PROTECTION_CREATURE export; 5
+pins in protection-creature.test.js (live record / EA match / RACE match / no-match
+/ Nearest skips protected). Protection:Weapons (120) remains. Verify: unit 1080
+(1021 disc-gated-off), GRB_TEST_DATA=1 1080/1080, biome baseline, build:web ok.

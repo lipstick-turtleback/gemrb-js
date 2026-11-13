@@ -156,8 +156,9 @@ Cure:Feeblemind (op 76/77), and **round 243** Overlay:Web (op 157)
 globe overlays (op 155/156, specs/spell-protection.md), and **round 246**
 LoreModifier (op 21, mode 2 = guaranteed identify), and **round 247**
 MagicResistanceModifier (op 166, closes the MR loop), and **round 248**
-Protection:Projectile (op 83, live-record projectile-immunity gate). Remaining P0
-combat depth is a casting window for instant spellbook casts.
+Protection:Projectile (op 83, live-record projectile-immunity gate), and **round
+250** Protection:Creature (op 100, isProtectedFromCreature wired into seeCore /
+nearest). Remaining P0 combat depth is a casting window for instant spellbook casts.
 
 ## 6. Known starting findings (seed the queue)
 

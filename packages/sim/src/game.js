@@ -493,6 +493,7 @@ export class Game extends Scriptable {
 						a !== subject &&
 						!((a.internalFlags ?? 0) & IF_REALLYDIED) &&
 						!a.dead &&
+						!this.isProtectedFromCreature(a, subject) &&
 						(!hostileOnly || this.#isVisibleEnemyOf(a, subject, map)),
 				)
 				.sort(
@@ -656,6 +657,33 @@ export class Game extends Scriptable {
 	// Matching.cpp:721–769, GSUtils.cpp:1920–1928: the two EA groups are
 	// enemies to each other. DoObjectChecks (Matching.cpp:96–137) gates
 	// visibility. Creature-protection effects and schedules are unmodeled.
+	/**
+	 * Protection:Creature (op 100) — Matching.cpp:125-137 (DoObjectChecks). A
+	 * target carrying a live op-100 record is un-matchable by a source whose IDS
+	 * stats (EA/GENERAL/RACE/CLASS/SPECIFIC/SEX/ALIGNMENT) match the record's
+	 * Parameter1 (value) + Parameter2 (IDS-type index i+2). param1=0 is a
+	 * wildcard (HasOpcodeWithParamPair, EffectQueue.cpp). EA reads
+	 * actor.allegiance (the sim's EA store); CLASS approximates GetActiveClass.
+	 * @returns {boolean} true when the target is protected from the source
+	 */
+	isProtectedFromCreature(target, source) {
+		if (!target?.fxqueue || !source) return false;
+		const stats = source.stats;
+		const idsValues = [
+			source.allegiance ?? stats?.getStat?.(STAT.EA) ?? 0, // IE_EA
+			stats?.getStat?.(STAT.GENERAL) ?? 0,
+			stats?.getStat?.(STAT.RACE) ?? 0,
+			stats?.getStat?.(STAT.CLASS) ?? 0,
+			stats?.getStat?.(STAT.SPECIFIC) ?? 0,
+			stats?.getStat?.(STAT.SEX) ?? 0,
+			stats?.getStat?.(STAT.ALIGNMENT) ?? 0,
+		];
+		for (let i = 0; i < idsValues.length; i++) {
+			if (target.fxqueue.hasOpcodeWithParamPair(100, idsValues[i], i + 2)) return true;
+		}
+		return false;
+	}
+
 	#isVisibleEnemyOf(candidate, subject, map) {
 		const originEA = subject.allegiance ?? EA.NEUTRAL;
 		const targetEA = candidate.allegiance ?? EA.NEUTRAL;
