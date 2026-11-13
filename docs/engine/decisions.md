@@ -5390,3 +5390,22 @@ with the port's immunity-family effect-queue approach (IE_IMMUNITY presentation)
 Protection:Weapons (120, FirstApply + enchantment/material switch) and
 Protection:Creature (100, fx_generic_effect) remain. Verify: unit 1075 (1016
 disc-gated-off), GRB_TEST_DATA=1 1075/1075, biome baseline, build:web ok.
+
+## 2026-11-13 — round 249: dig — Protection:Creature (op 100) consumer located, port deferred
+
+Investigated Protection:Creature (op 100, effects.ids:102 `0x64`). It is registered
+to fx_generic_effect (FXOpcodes.cpp:3558) — a no-op marker returning FX_APPLIED
+("generic effects are handled in individually most appropriate places"). The real
+consumer is the GameScript object-matching filter, Matching.cpp:125-137: when a
+target carries a live op-100 record, the source's seven IDS stats
+(EA/GENERAL/RACE/CLASS/SPECIFIC/SEX/ALIGNMENT) are matched against the record's
+Parameter1 (stat value) + Parameter2 (IDS-type index i+2); a match makes the target
+un-matchable (the protected creature cannot be targeted by that source). There is
+no IMM_CREATURE stat bit — consistent with the EffectQueue.h:62 note that normal
+immunities are checked against the opcode/record directly, ignoring IE_IMMUNITY.
+
+Decision: defer the port. The consumer lives in the object-matching predicate
+(visual-range + LOS + IDS filter), which in the port is the resolveObject /
+nearest / #isVisibleEnemyOf chain (game.js) — a complex integration, not a drop-in
+handler. Recorded here so the next session can wire the op-100 record check into
+the matching filter without re-digging. No behavior change this round (docs only).
