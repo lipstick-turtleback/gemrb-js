@@ -1087,6 +1087,14 @@
 			"notes": "Round 301: morale break/recovery. Base morale clamps [0,20]; morale ≤ MORALEBREAK (not panicked/overridden) → op-24 INSTANT_PERMANENT panic (flee from LastAttacker); morale rise above break → recover (clear STATE_PANIC + actions). ACF_OVERRIDE/random PanicMode simplified. 8 pins morale-break.test.js.",
 			"tests": ["packages/sim/test/morale-break.test.js"],
 			"round": 301
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:1258-1275 (pcf_xp level-up feedback)",
+			"target": "packages/sim/src/pcf.js (pcfXp)",
+			"status": "ported",
+			"notes": "Round 302: last individual gameplay PCF. Level-up feedback once (gotLUFeedback) when canLevelUp (game.canLevelUp seam); actual advancement is game.checkLevelUp; feedback via onDisplayString. Gameplay PCFs (gold/reputation/morale/xp) now ported; rest are presentation. 5 pins pcf-xp.test.js.",
+			"tests": ["packages/sim/test/pcf-xp.test.js"],
+			"round": 302
 		}
 	]
 }

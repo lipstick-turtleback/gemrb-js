@@ -881,8 +881,15 @@ maxhp-modifier.test.js.
   INSTANT_PERMANENT panic (baseStateSet, flee from LastAttacker); a panicked actor whose
   morale rises above the break recovers (baseStateCure + releaseCurrentAction).
   ACF_OVERRIDE / random PanicMode simplified. 8 pins in morale-break.test.js.
-- The remaining gameplay PCF (pcf_xp level-up feedback — GUI-dependent) lands with its
-  subsystem.
+- **pcf_xp** (Actor.cpp:1258–1275 — ported round 302, pcf.js): the level-up feedback —
+  when a party member's XP changes and they can level up (game.canLevelUp seam) and have
+  not had the feedback, display "Level Up" once (actor.gotLUFeedback). The actual
+  advancement is game.checkLevelUp; the feedback rides onDisplayString. 5 pins in
+  pcf-xp.test.js.
+
+With pcf_gold / pcf_reputation / pcf_morale / pcf_xp, the gameplay-relevant PCFs are
+ported; the remaining post_change_functions are presentation (portrait icons, VVC
+overlays, circle size) and belong to the host view layer.
 
 ### PCF post-change loop (Actor.cpp:2858–2864 — ported round 296)
 

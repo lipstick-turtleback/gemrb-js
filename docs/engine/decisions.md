@@ -6348,3 +6348,15 @@ ACF_OVERRIDE current-action flag and the random PanicMode(1–3) are simplified 
 rides op 24); LastAttacker is the sim's attacker reference. 8 pins in morale-break.test.js.
 Verify: unit 1366 (1307 disc-gated-off), GRB_TEST_DATA=1 1366/1366, biome 12 baseline
 warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 302: pcf_xp level-up feedback (Actor.cpp:1258)
+
+Ported the last individual gameplay PCF. pcfXp (pcf.js) ports Actor.cpp:1258–1275: when a
+party member's XP changes and they can level up (and have not already had the feedback),
+display the "Level Up" message once (actor.gotLUFeedback). Deviations: the GUIScriptEngine
+CanLevelUp check is the game.canLevelUp host seam (the actual advancement is the existing
+game.checkLevelUp); the ONSCREEN_TEXT overhead-vs-displaymsg branch is the onDisplayString
+seam (rule 5). With pcf_gold/pcf_reputation/pcf_morale/pcf_xp, the gameplay-relevant PCFs
+are ported (the rest are presentation — icons/VVC/circle-size). 5 pins in pcf-xp.test.js.
+Verify: unit 1371 (1312 disc-gated-off), GRB_TEST_DATA=1 1371/1371, biome 12 baseline
+warnings, build:web ok. e2e skipped per ruleset.

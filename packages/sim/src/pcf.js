@@ -198,3 +198,18 @@ export function pcfMorale(actor, oldValue, newValue, game) {
 		stats.setBase(STAT.MORALE, 20);
 	}
 }
+
+/**
+ * pcf_xp (Actor.cpp:1258–1275) — the level-up feedback. When a party member's XP
+ * changes and they can level up (and have not already had the feedback), display the
+ * "Level Up" message once (GotLUFeedback). Deviations: the GUIScriptEngine CanLevelUp
+ * check is the game.canLevelUp host seam (the actual advancement is game.checkLevelUp);
+ * the ONSCREEN_TEXT overhead-vs-displaymsg branch is the onDisplayString seam (rule 5).
+ */
+export function pcfXp(actor, _oldValue, _newValue, game) {
+	if (!actor.isPC || actor.gotLUFeedback) return; // :1262 InParty && !GotLUFeedback
+	const canLevel = game?.canLevelUp?.(actor) ?? false; // :1263 CanLevelUp seam
+	if (!canLevel) return; // :1264
+	game?.onDisplayString?.({ kind: "levelUp", actor }); // :1266–1271
+	actor.gotLUFeedback = true; // :1273
+}
