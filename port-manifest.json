@@ -1103,6 +1103,14 @@
 			"notes": "Round 303: sanctuary/overlay bitfield re-assert as presentation seam. Changed overlay bits (new^old) over 32 → game.onOverlayChange({actor,overlay,active}); RefreshEffects re-assert when IE_SANCTUARY modified != base. Host renders VVC (rule 5). 5 pins sanctuary-overlay.test.js.",
 			"tests": ["packages/sim/test/sanctuary-overlay.test.js"],
 			"round": 303
+		},
+		{
+			"source": "core/Scriptable/Scriptable.cpp:1573-1585 (HandleHardcodedSurge case '7' random known spell)",
+			"target": "packages/sim/src/spells.js (handleHardcodedSurge case '7' + wildSurgeMods.replacement_spell + cast-loop re-surge)",
+			"status": "ported",
+			"notes": "Round 304: wild surge case '7'. Flat actor.spells filtered by original spellLevel via hot cache, random pick → replacement_spell; cast loop re-surges it. Deviation from type/level slot model (GetKnownSpellsCount). Case '3' recursive rerolls still follow-up. 3 new pins (21 total wild-surge-hardcoded).",
+			"tests": ["packages/sim/test/wild-surge-hardcoded.test.js"],
+			"round": 304
 		}
 	]
 }

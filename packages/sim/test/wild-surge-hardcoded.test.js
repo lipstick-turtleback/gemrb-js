@@ -2,8 +2,9 @@
 // (Scriptable.cpp:1495–1598) and ModifyProjectile (:696–795) + the num_castings
 // limb of CreateProjectile (:812). The wildmag.2da rows that are not real spells
 // (ID / ID.param1 / +SPELLREF) populate WildSurgeSpellMods (Actor.h:228–236),
-// consumed at delivery by applyWildSurgeMods. Cases '3' (recursive rerolls) and
-// '7' (random known spell) are unported follow-ups (no-op).
+// consumed at delivery by applyWildSurgeMods. Case '7' (random known spell of the
+// same level) filters the flat known-spell array by level; case '3' (recursive
+// rerolls) is an unported follow-up (no-op).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -94,10 +95,43 @@ test("default case aborts (returns false)", () => {
 	assert.equal(handleHardcodedSurge(c, "XYZ", spell([]), new Game({})), false);
 });
 
-test("cases 3 and 7 are no-op follow-ups (return true)", () => {
+test("case 3 is a no-op follow-up (returns true)", () => {
 	const c = makeCaster();
 	assert.equal(handleHardcodedSurge(c, "3.2", spell([]), new Game({})), true);
-	assert.equal(handleHardcodedSurge(c, "7", spell([]), new Game({})), true);
+});
+
+// case 7: random known spell of the same level (hot-cache level filter).
+const surgeGame = (known) => {
+	const g = new Game({ rng: () => 0 }); // roll 1 → index 0
+	g.spellLoader = { peek: (key) => known[key.toUpperCase()] ?? null };
+	return g;
+};
+
+test("case 7 picks a known spell of the same level", () => {
+	const c = makeCaster();
+	c.spells = ["SPWI112", "SPWI211"]; // level 1 + level 2
+	const known = {
+		SPWI112: { spellLevel: 1 },
+		SPWI211: { spellLevel: 2 },
+	};
+	const g = surgeGame(known);
+	assert.equal(handleHardcodedSurge(c, "7", spell([]), g), true); // original level 1
+	assert.equal(c.wildSurgeMods.replacement_spell, "SPWI112");
+});
+
+test("case 7 with no same-level known spell sets no replacement", () => {
+	const c = makeCaster();
+	c.spells = ["SPWI211"]; // only level 2
+	const g = surgeGame({ SPWI211: { spellLevel: 2 } });
+	handleHardcodedSurge(c, "7", spell([]), g); // original level 1
+	assert.equal(c.wildSurgeMods.replacement_spell, null);
+});
+
+test("case 7 with no known spells sets no replacement", () => {
+	const c = makeCaster();
+	const g = surgeGame({});
+	handleHardcodedSurge(c, "7", spell([]), g);
+	assert.equal(c.wildSurgeMods.replacement_spell, null);
 });
 
 test("case +: applies the extra hot-cached spell to the caster", () => {

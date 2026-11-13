@@ -1747,6 +1747,7 @@ export function makeWildSurgeMods() {
 		target_type: 0,
 		projectile_speed_mod: 0,
 		saving_throw_mod: 0,
+		replacement_spell: null, // case '7' — random known spell of the same level
 	};
 }
 
@@ -1755,10 +1756,11 @@ export function makeWildSurgeMods() {
  * rows that are not real spells. Format: `ID` / `ID.param1` / `+SPELLREF`
  * (split on '.', :1504). Populates caster.wildSurgeMods (consumed by
  * applyWildSurgeMods at delivery) and returns true (the cast continues), or
- * false on the default case (:1590–1595, abort). Deviations: case '3'
- * (recursive surge rerolls, :1524–1560) and case '7' (random known spell of the
- * same level, :1573–1585) need the recursive-cast / spellbook known-spell
- * infrastructure — unported follow-ups (no-op, the cast continues normally).
+ * false on the default case (:1590–1595, abort). Case '7' (random known spell of
+ * the same level, :1573–1585) filters the flat actor.spells by level via the hot
+ * cache and rides mods.replacement_spell (the caller re-surges it). Deviation:
+ * case '3' (recursive surge rerolls, :1524–1560) needs the recursive-cast
+ * infrastructure — an unported follow-up (no-op, the cast continues normally).
  * The '+' extra cast (:1509 ApplySpell) applies the hot-cached spell; a cold
  * cache skips it (the sim's async-load deviation, same as the surge replace).
  */
@@ -1801,8 +1803,23 @@ export function handleHardcodedSurge(caster, surgeSpell, _spell, game) {
 		case "6": // :1571 change saving throw (+param1)
 			mods.saving_throw_mod = param1;
 			break;
-		case "7": // :1573 random spell of the same level — unported follow-up
+		case "7": {
+			// :1573–1585 random known spell of the same level. The sim's known spells
+			// are a flat actor.spells array (no type/level slot model); filter by the
+			// spell's level via the hot cache and pick one at random. The replacement
+			// resRef rides mods.replacement_spell (the caller re-surges it next pass).
+			const lvl = _spell?.spellLevel ?? 0;
+			const candidates = [];
+			for (const key of caster.spells ?? []) {
+				const spl = game?.spellLoader?.peek?.(key);
+				if (spl && spl.spellLevel === lvl) candidates.push(key);
+			}
+			if (candidates.length) {
+				const id = roll(game?.rng ?? Math.random, 1, candidates.length, -1); // :1578
+				mods.replacement_spell = candidates[id]; // :1581
+			}
 			break;
+		}
 		case "8": // :1588 set projectile speed to param1 %
 			mods.projectile_speed_mod = param1;
 			break;
@@ -3822,14 +3839,30 @@ function continueCast(owner, world, flags) {
 				releaseCast(owner, { ok: false, reason: "wild surge" });
 				return "done";
 			} else {
-				surge.resRef = null; // hardcoded case handled (mods populated)
+				const repl = owner.wildSurgeMods?.replacement_spell ?? null;
+				if (repl) {
+					// case '7': re-surge the random known spell next pass.
+					owner.wildSurgeMods.replacement_spell = null;
+					surge.resRef = repl;
+					surge._loaded = undefined; // reload the replacement
+				} else {
+					surge.resRef = null; // hardcoded case handled (mods populated)
+				}
 			}
 		} else if (!handleHardcodedSurge(owner, surge.resRef, cast.spell, world)) {
 			// No loader / known-missing → HandleHardcodedSurge (:1479); abort on fail.
 			releaseCast(owner, { ok: false, reason: "wild surge" });
 			return "done";
 		} else {
-			surge.resRef = null; // hardcoded case handled (mods populated)
+			const repl = owner.wildSurgeMods?.replacement_spell ?? null;
+			if (repl) {
+				// case '7': re-surge the random known spell next pass.
+				owner.wildSurgeMods.replacement_spell = null;
+				surge.resRef = repl;
+				surge._loaded = undefined; // reload the replacement
+			} else {
+				surge.resRef = null; // hardcoded case handled (mods populated)
+			}
 		}
 	}
 	// Scriptable.cpp:1346–1390 SpellCast. The `if (!level) level =

@@ -6373,3 +6373,16 @@ OV_SHIELDGLOBE=3, OV_MINORGLOBE=6 (overlays.h). This is presentation (rule 5) â€
 models the bitfield, the host renders the overlay. 5 pins in sanctuary-overlay.test.js.
 Verify: unit 1376 (1317 disc-gated-off), GRB_TEST_DATA=1 1376/1376, biome 12 baseline
 warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 â€” round 304: wild surge case '7' random known spell (Scriptable.cpp:1573)
+
+Ported the HandleHardcodedSurge case '7' (random known spell of the same level). The
+sim's known spells are a flat actor.spells array (no type/level slot model), so case '7'
+filters by the original spell's spellLevel via the hot cache and picks one at random
+(roll 1..count). The replacement resRef rides wildSurgeMods.replacement_spell; the cast
+loop re-surges it next pass (surge.resRef = replacement, _loaded reset). Deviation: the
+upstream iterates spell types via GetKnownSpellsCount/GetKnownSpell (the slot model); the
+flat-array level filter is the sim equivalent. Case '3' (recursive rerolls) remains an
+unported follow-up (needs the recursive-cast infrastructure). 3 new pins in
+wild-surge-hardcoded.test.js (21 total). Verify: unit 1379 (1320 disc-gated-off),
+GRB_TEST_DATA=1 1379/1379, biome 12 baseline warnings, build:web ok. e2e skipped.

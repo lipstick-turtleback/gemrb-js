@@ -49,8 +49,9 @@ brawl, party brawl, spell mid-fight).
   arithmetic, HLA/trigger/taming skips, chaos-shield avert, wildmag.2da lookup + spell
   replacement; specs/wild-surge.md). **HandleHardcodedSurge + wildSurgeMods spell-shaping**
   landed r277 (cases 0/1/2/4/5/6/8/'+'/default + ModifyProjectile target/saves/projectile/
-  speed/num_castings shaping). Remaining: recursive-reroll ('3') + random-known-spell ('7')
-  cases, chaos-shield counter decrement.
+  speed/num_castings shaping) + **random-known-spell ('7')** r304 (flat known-spell level
+  filter → replacement_spell). Remaining: recursive-reroll ('3') case, chaos-shield
+  counter decrement.
 
 ### Spellcasting resource loop — ✅ (rounds 189–190)
 
