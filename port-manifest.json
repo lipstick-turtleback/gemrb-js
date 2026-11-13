@@ -999,6 +999,14 @@
 			"notes": "Round 290: LingeringSong. Leaving BattleSong with the feat keeps the song 2 more rounds (UpdateModalState applies lingeringSpell per round). HasFeat reads actor.lingeringSong seam (full IE_FEATS feat system follow-up). 3 new pins (33 total modal).",
 			"tests": ["packages/sim/test/modal.test.js"],
 			"round": 290
+		},
+		{
+			"source": "core/GameScript/GSUtils.cpp:69-98 (GetReaction), :100-119 (GetHappiness)",
+			"target": "packages/sim/src/dialog.js (getReaction + getHappiness + reactionCell/reactionColumns seams) + packages/sim/src/stats.js (STAT.REPUTATION) + packages/sim/src/constants.js (AL_GE_MASK/AL_GE_NEUTRAL)",
+			"status": "ported",
+			"notes": "Round 291: reputation reactions. GetReaction base 10 + rmodrep (PC party rep / non-PC IE_REPUTATION) + rmodchr (CHR-1); GetHappiness happy-table by rep row + good/evil alignment column. rmodrep/rmodchr/happy retail tables injected (game.rmodRep/rmodChr/happy). 3ed racial-enemy limb dead on BG2. 9 pins reaction.test.js.",
+			"tests": ["packages/sim/test/reaction.test.js"],
+			"round": 291
 		}
 	]
 }

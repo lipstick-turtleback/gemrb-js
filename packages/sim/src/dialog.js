@@ -32,6 +32,8 @@ import {
 } from "@grb/core";
 import { immobileTarget } from "./combat.js";
 import {
+	AL_GE_MASK,
+	AL_GE_NEUTRAL,
 	DS_CONSOLE,
 	DS_SPEECH,
 	EA,
@@ -51,6 +53,61 @@ import {
 } from "./journal.js";
 import { compileTextActions, compileTextCondition } from "./script-text.js";
 import { STAT } from "./stats.js";
+
+/** Read a signed cell from a reaction table — a 2da-like object (queryField) or
+ * a plain 2D array (the injectable seam for the retail rmodrep/rmodchr/happy). */
+function reactionCell(table, row, col) {
+	if (!table) return 0;
+	if (typeof table.queryField === "function") return Number(table.queryField(row, col)) || 0;
+	return Number(table[row]?.[col]) || 0;
+}
+function reactionColumns(table) {
+	if (typeof table?.getColumnCount === "function") return table.getColumnCount();
+	return table?.[0]?.length ?? 0;
+}
+
+/**
+ * GetReaction (GSUtils.cpp:69–98): the base-10 reaction adjusted by the
+ * reputation modifier (rmodrep — the party reputation for a PC target, the
+ * target's IE_REPUTATION otherwise, /10−1 clamped to the table columns) and the
+ * charisma modifier (rmodchr — IE_CHR−1 clamped to [0,24]). The 3ed racial-enemy
+ * penalty (:93) is dead on BG2. The tables are retail data — injected via
+ * game.rmodRep / game.rmodChr (absent → the base 10 stands).
+ */
+export function getReaction(target, _sender, game) {
+	let reaction = 10; // :71
+	const repMod = game?.rmodRep;
+	if (repMod) {
+		const ea = target.stats?.getStat(STAT.EA) ?? 0;
+		const repSource =
+			ea === EA.PC ? (game.reputation ?? 100) : (target.stats?.getStat(STAT.REPUTATION) ?? 0);
+		let rep = Math.floor(repSource / 10) - 1; // :77/:79
+		rep = Math.max(0, Math.min(rep, reactionColumns(repMod) - 1)); // :81
+		reaction += reactionCell(repMod, 0, rep); // :82
+	}
+	const chrMod = game?.rmodChr;
+	if (chrMod) {
+		const chr = Math.max(0, Math.min((target.stats?.getStat(STAT.CHR) ?? 0) - 1, 24)); // :87
+		reaction += reactionCell(chrMod, 0, chr); // :88
+	}
+	return reaction; // :97 (the 3ed racial-enemy limb :93 is dead on BG2)
+}
+
+/**
+ * GetHappiness (GSUtils.cpp:100–119): the happy-table lookup by reputation
+ * (clamped [10,200], /10−1 row) and the sender's good/evil alignment band
+ * (IE_ALIGNMENT & AL_GE_MASK, unset → AL_GE_NEUTRAL; alignment−1 column). The
+ * happy table is retail data — injected via game.happy (absent → 0).
+ */
+export function getHappiness(sender, reputation, game) {
+	if (!sender?.stats) return 0; // :103
+	let alignment = sender.stats.getStat(STAT.ALIGNMENT) & AL_GE_MASK; // :107
+	if (!alignment) alignment = AL_GE_NEUTRAL; // :109
+	const rep = Math.max(10, Math.min(reputation, 200)); // :112
+	const happy = game?.happy;
+	if (happy) return reactionCell(happy, Math.floor(rep / 10) - 1, alignment - 1); // :116
+	return 0; // :118
+}
 
 // DialogHandler ctor (DialogHandler.cpp:28–32): on games with
 // JOURNAL_HAS_SECTIONS (BG2, globals.h:94) the transition's section bits

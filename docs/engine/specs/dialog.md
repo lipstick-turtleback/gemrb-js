@@ -198,3 +198,25 @@ The headless test harness drives dialogs exactly like a player:
 - TalkCount increment exactly once per dialog start.
 - Freeze accounting: nested dialog inside freeze doesn't underflow the
   freeze counter.
+
+## Reputation reactions (ported round 291)
+
+`getReaction(target, sender, game)` ports `GetReaction` (GSUtils.cpp:69–98):
+
+- base reaction 10 (:71).
+- rmodrep modifier (:73–83): `rep = (EA_PC ? game.Reputation : target.IE_REPUTATION)
+  / 10 − 1`, clamped to `[0, columns−1]`; `reaction += rmodrep[0][rep]`.
+- rmodchr modifier (:85–89): `chr = clamp(IE_CHR − 1, 0, 24)`; `reaction +=
+  rmodchr[0][chr]`.
+- the 3ed racial-enemy penalty (:93, `RULES_3ED && GetRangerLevel`) is dead on BG2.
+
+`getHappiness(sender, reputation, game)` ports `GetHappiness` (GSUtils.cpp:100–119):
+
+- alignment = `IE_ALIGNMENT & AL_GE_MASK(3)`; unset → `AL_GE_NEUTRAL(2)` (:107–110).
+- reputation clamped `[10,200]` (:112); `happy[reputation/10 − 1][alignment − 1]`
+  (:116); no table / no sender → 0.
+
+The rmodrep/rmodchr/happy tables are retail data (absent on the demo) — injected via
+`game.rmodRep` / `game.rmodChr` / `game.happy`, read through `reactionCell` (a 2da-like
+`queryField(row,col)` object or a plain 2D array). New STAT.REPUTATION=48,
+AL_GE_MASK=3 / AL_GE_NEUTRAL=2. 9 pins in reaction.test.js.

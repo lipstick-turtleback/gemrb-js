@@ -175,6 +175,8 @@ export {
 	createDlgLoader,
 	createTableLoader,
 	DialogSession,
+	getHappiness,
+	getReaction,
 	openDialog,
 	registerDialogActions,
 } from "./dialog.js";

@@ -124,8 +124,9 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   (InfoPoint::Entered ST_PROXIMITY arm, TRAP_NPC XOR party, IF_INTRAP guard, triggers →
   region script; specs/thieving.md). The trap spell damage is script-driven (fires via the
   BCS script); firing VVC partial.
-- 🟡 **Dialogue companion checks / reputation reactions**: reputation feeds prices
-  - donation; interjections / companion approval ❌.
+- 🟡 **Dialogue companion checks / reputation reactions**: reputation feeds prices +
+  donation; **GetReaction + GetHappiness** landed r291 (GSUtils.cpp:69/100 — rmodrep/
+  rmodchr/happy injectable tables, specs/dialog.md). Interjections / companion approval ❌.
 - ✅ **Store steal / pickpocket**: the success/chance law is ported (thieving.js
   pickpocket — skill−victim + LuckyRoll vs checkDC 50, the 255 undroppable sentinel,
   evil gate, u32 gold/item draw, FT_MISC feedback; SLTSTEAL/ppbehave tables absent on

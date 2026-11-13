@@ -171,6 +171,10 @@ export const ACT_STEALTH = 0;
 export const GEN_HUMANOID = 1;
 export const GEN_UNDEAD = 4; // ie_stats.h:47 — turnable undead
 
+/** ALIGNMENT good/evil band (ie_stats.h:66/68) — GetHappiness row selector. */
+export const AL_GE_MASK = 3;
+export const AL_GE_NEUTRAL = 2;
+
 // Feedback channels (Interface.h:243–252). `HasFeedback(type) =
 // FeedbackLevel & type` (Interface.cpp:3040–3042); FeedbackLevel defaults to
 // 0 (Interface.h:697) so a headless engine suppresses every

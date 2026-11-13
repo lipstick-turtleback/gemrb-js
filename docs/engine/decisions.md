@@ -6192,3 +6192,18 @@ system is a follow-up). 3 new pins in modal.test.js (33 total). Also corrected t
 outdated gap-review pickpocket note (the success/chance law is fully ported, not "thin").
 Verify: unit 1294 (1235 disc-gated-off), GRB_TEST_DATA=1 1294/1294, biome 12 baseline
 warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 291: reputation reactions (GetReaction + GetHappiness, GSUtils.cpp:69/100)
+
+Ported the dialog reaction laws. getReaction (dialog.js) ports GSUtils.cpp:69–98: base 10
+
+- the rmodrep reputation modifier (the party reputation for a PC target, the target's
+  IE_REPUTATION otherwise, /10−1 clamped to the table columns) + the rmodchr charisma
+  modifier (IE_CHR−1 clamped [0,24]); the 3ed racial-enemy penalty (:93) is dead on BG2.
+  getHappiness ports GSUtils.cpp:100–119: the happy-table lookup by reputation (clamped
+  [10,200], /10−1 row) and the sender's good/evil alignment band (IE_ALIGNMENT & AL_GE_MASK,
+  unset → AL_GE_NEUTRAL, alignment−1 column). New STAT.REPUTATION=48, AL_GE_MASK=3 /
+  AL_GE_NEUTRAL=2. The rmodrep/rmodchr/happy tables are retail data — injected via
+  game.rmodRep / game.rmodChr / game.happy (2da-like queryField or plain 2D array; absent →
+  base 10 / 0). 9 pins in reaction.test.js. Verify: unit 1303 (1244 disc-gated-off),
+  GRB_TEST_DATA=1 1303/1303, biome 12 baseline warnings, build:web ok. e2e skipped.
