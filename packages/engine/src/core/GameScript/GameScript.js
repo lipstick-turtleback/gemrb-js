@@ -27,6 +27,7 @@ import {
 	TF_NEGATE,
 	TF_SAVED,
 } from "./ScriptFlags.js";
+import { ScriptVariables } from "./ScriptVariables.js";
 
 const { ST_ACTOR } = ScriptableType;
 const falseTrigger = () => 0;
@@ -45,6 +46,7 @@ export class ScriptRuntime {
 		getTriggerName = () => "",
 		getActionName = () => "",
 		matching,
+		variables,
 		inDialog = () => false,
 		isFading = () => false,
 		reallowScripts = () => {},
@@ -64,6 +66,12 @@ export class ScriptRuntime {
 		this.getTriggerName = getTriggerName;
 		this.getActionName = getActionName;
 		this.matching = matching;
+		this.variables =
+			variables ??
+			new ScriptVariables(matching?.game, {
+				noCreate: hasFeature(GFFlags.NO_NEW_VARIABLES),
+				hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
+			});
 		this.inDialog = inDialog;
 		this.isFading = isFading;
 		this.reallowScripts = reallowScripts;

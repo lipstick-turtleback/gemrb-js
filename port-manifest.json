@@ -1873,11 +1873,12 @@
 			"wave": 4,
 			"status": "partial",
 			"tests": [
-				"packages/engine/test/script-tables.test.js"
+				"packages/engine/test/script-tables.test.js",
+				"packages/engine/test/script-variables.test.js"
 			],
-			"round": 342,
+			"round": 343,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open."
+			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1920,10 +1921,11 @@
 			"target": "packages/engine/src/core/GameScript/GSUtils.js",
 			"tests": [
 				"packages/engine/test/matching.test.js",
-				"packages/engine/test/game-script.test.js"
+				"packages/engine/test/game-script.test.js",
+				"packages/engine/test/script-variables.test.js"
 			],
-			"round": 340,
-			"notes": "IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open."
+			"round": 343,
+			"notes": "IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. Scoped variable operations in ScriptVariables.js."
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -2030,11 +2032,12 @@
 			"wave": 4,
 			"status": "partial",
 			"tests": [
-				"packages/engine/test/script-tables.test.js"
+				"packages/engine/test/script-tables.test.js",
+				"packages/engine/test/script-variables.test.js"
 			],
-			"round": 342,
+			"round": 343,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False, True, OR and OnCreation handlers registered; remaining handlers open."
+			"notes": "Direct False, True, OR and OnCreation handlers registered; remaining handlers open. Scoped comparisons, timer predicates and Switch in VariableLinks.js."
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -3290,9 +3293,10 @@
 			"tests": [
 				"packages/engine/test/scriptable.test.js",
 				"packages/engine/test/game-script.test.js",
-				"packages/engine/test/script-tick.test.js"
+				"packages/engine/test/script-tick.test.js",
+				"packages/engine/test/script-variables.test.js"
 			],
-			"round": 341,
+			"round": 343,
 			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open."
 		},
 		"core/Scriptable/Scriptable.h": {

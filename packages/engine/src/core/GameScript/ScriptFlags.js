@@ -35,3 +35,5 @@ export const TF_SAVED = 2; // GameScript.h:254 (trigger metadata)
 export const AF_CHASE = 1024; // GameScript.h:306
 export const AF_FILE_MASK = AF_SCR_INSTANT - 1; // GameScript.h:310
 export const MAX_OBJECTS = 256; // GameScript.h:339
+export const AF_MERGESTRINGS = 8; // GameScript.h:297
+export const TF_MERGESTRINGS = 8; // GameScript.h:255 (trigger metadata)

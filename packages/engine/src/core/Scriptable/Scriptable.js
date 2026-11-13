@@ -282,7 +282,8 @@ export class Scriptable {
 	svc() {
 		return {
 			hasFeature: () => false,
-			getGameTime: () => 0,
+			getGameTime: () =>
+				this.services.game?.gameTime ?? this.services.scriptRuntime?.variables.game?.gameTime ?? 0,
 			defaultTicksPerSec: 15,
 			triggerSaved: (id) => this.services.scriptRuntime?.isSavedTrigger(id) ?? false,
 			getScriptableByGlobalID: () => null,
@@ -728,23 +729,23 @@ export class Scriptable {
 
 	// --- timers (Scriptable.cpp:1654–1687) ---
 	timerActive(ID) {
-		const t = this.scriptTimers.get(ID);
+		const t = this.scriptTimers.get(ID >>> 0);
 		if (t === undefined) return false;
 		return t > this.svc().getGameTime();
 	}
 	timerExpired(ID) {
-		const t = this.scriptTimers.get(ID);
+		const t = this.scriptTimers.get(ID >>> 0);
 		if (t === undefined) return false;
 		if (t <= this.svc().getGameTime()) {
-			this.scriptTimers.delete(ID); // expired timers become inactive
+			this.scriptTimers.delete(ID >>> 0); // expired timers become inactive
 			return true;
 		}
 		return false;
 	}
 	startTimer(ID, expiration) {
 		const { getGameTime, defaultTicksPerSec } = this.svc();
-		const newTime = getGameTime() + expiration * defaultTicksPerSec;
-		this.scriptTimers.set(ID, newTime);
+		const newTime = (getGameTime() + Math.imul(expiration, defaultTicksPerSec)) >>> 0;
+		this.scriptTimers.set(ID >>> 0, newTime);
 	}
 
 	getGlobalID() {

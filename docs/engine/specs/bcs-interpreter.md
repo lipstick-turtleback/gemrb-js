@@ -882,6 +882,32 @@ the same case-insensitive address.
   `GlobalTimerExact` permits zero equality in a valid scope
   (`Triggers.cpp:806–815`) and remains unbound in the sim.
 
+The structural engine uses the game and scriptables' `ieVarsMap` stores.
+Named scopes access only loaded maps via `FindMap` and indexed `GetMap`.
+`KAPUTZ` uses its own store when enabled. With `NO_NEW_VARIABLES`, writes
+update existing keys but leave missing keys absent. Variable names are
+case-insensitive and limited to 32 bytes. The point helpers store x in
+the low half and y in the high half of the unsigned word
+(`GSUtils.cpp:1753–1860`, `Game.cpp:665–683`).
+
+`GlobalLTGlobal` and `GlobalGTGlobal` compare signed values in two packed
+scopes. `Globals*` and `Locals*` compare unsigned values in a fixed scope.
+`GlobalSetGlobal` copies the first variable into the second.
+`IncrementGlobalOnce` sets the first variable to one and adds to the
+second only when the first read yields zero
+(`Triggers.cpp:713–777`, `Actions.cpp:3403–3407,3437–3447`).
+
+`GlobalTimerStarted` tests existence using the literal name across the
+current area, sender, enabled Kaputz store, globals and the named loaded
+area. A stored zero counts as present. `ZERO_TIMER_IS_VALID` affects only
+game-time expiry, while the real-time checks require a nonzero value.
+`SetGlobalTimerOnce` writes when the current deadline reads zero.
+`SetGlobalTimerRandom` uses the script's random value and an inclusive
+interval, accepting either endpoint order. `Switch` stores the low byte
+of its variable and returns false before trigger negation
+(`GSUtils.cpp:1862–1888`, `Triggers.cpp:779–846,4881–4886`,
+`Actions.cpp:138–182`).
+
 The real-disc test loads AR0602, runs its authored `OnCreation` block
 and checks `AR0602:NEWGAME` on tick one. A later pass sets
 `AR0602:TAKEIMPORTITEMS` and `GLOBAL:CHAPTER`. This proves those quest

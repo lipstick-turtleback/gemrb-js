@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { GFFlags } from "../globals.js";
+import { AF_MERGESTRINGS, TF_MERGESTRINGS } from "./ScriptFlags.js";
+
+const equal = (a, b) => a === b;
+const greater = (a, b) => a > b;
+const less = (a, b) => a < b;
+
+/** Signed comparisons, with an invalid-scope veto (Triggers.cpp:666–735). */
+function compareVariable(compare, context = "") {
+	return (sender, trigger, { variables }) => {
+		const value = variables.checkVariable(sender, trigger.string0Parameter, context);
+		return value !== null && compare(value | 0, trigger.int0Parameter);
+	};
+}
+
+function compareVariables(compare, context = "") {
+	return (sender, trigger, { variables }) => {
+		const first = variables.checkVariable(sender, trigger.string0Parameter, context);
+		if (first === null) return false;
+		const second = variables.checkVariable(sender, trigger.string1Parameter, context);
+		if (second === null) return false;
+		// Explicit Globals/Locals compare unsigned words (Triggers.cpp:737–777).
+		return context ? compare(first, second) : compare(first | 0, second | 0);
+	};
+}
+
+function clock(sender, runtime, real) {
+	const game = runtime.variables.game;
+	return (real ? (game?.realTime ?? 0) : (game?.gameTime ?? sender.svc().getGameTime())) >>> 0;
+}
+
+/** Global and real-time timer comparisons (Triggers.cpp:779–837). */
+function compareTimer(compare, real = false, allowZero = () => false) {
+	return (sender, trigger, runtime) => {
+		const value = runtime.variables.checkVariable(
+			sender,
+			trigger.string0Parameter,
+			trigger.string1Parameter,
+		);
+		return (
+			value !== null &&
+			(value !== 0 || allowZero(runtime)) &&
+			compare(value, clock(sender, runtime, real))
+		);
+	};
+}
+
+/** Absolute timer deadline (Actions.cpp:138–182). */
+function writeTimer(sender, action, runtime, seconds, real = false) {
+	const ticks = Math.imul(seconds, sender.svc().defaultTicksPerSec);
+	runtime.variables.setVariable(
+		sender,
+		action.string0Parameter,
+		ticks + clock(sender, runtime, real),
+	);
+}
+
+const setGlobal = (sender, action, { variables }) =>
+	variables.setVariable(sender, action.string0Parameter, action.int0Parameter); // Actions.cpp:108–111
+const globalsEqual = compareVariables(equal, "GLOBAL"); // Triggers.cpp:737–742
+const incrementOnce = (sender, action, { variables }) => {
+	if (variables.checkVariable(sender, action.string0Parameter)) return;
+	variables.setVariable(sender, action.string0Parameter, 1);
+	const value = variables.checkVariable(sender, action.string1Parameter);
+	variables.setVariable(sender, action.string1Parameter, value + action.int0Parameter);
+}; // Actions.cpp:3437–3447
+
+export const variableActionLinks = [
+	["globalset", setGlobal, AF_MERGESTRINGS],
+	[
+		"globalsetglobal",
+		(sender, action, { variables }) => {
+			const value = variables.checkVariable(sender, action.string0Parameter);
+			variables.setVariable(sender, action.string1Parameter, value);
+		},
+		AF_MERGESTRINGS,
+	], // Actions.cpp:3403–3407
+	[
+		"incrementglobal",
+		(sender, action, { variables }) => {
+			const value = variables.checkVariable(sender, action.string0Parameter);
+			variables.setVariable(sender, action.string0Parameter, value + action.int0Parameter);
+		},
+		AF_MERGESTRINGS,
+	], // Actions.cpp:3428–3433
+	["incrementglobalonce", incrementOnce, AF_MERGESTRINGS],
+	["incrementglobalonceex", incrementOnce, 0],
+	[
+		"realsetglobaltimer",
+		(sender, action, runtime) => writeTimer(sender, action, runtime, action.int0Parameter, true),
+		AF_MERGESTRINGS,
+	],
+	["setglobal", setGlobal, AF_MERGESTRINGS],
+	[
+		"setglobaltimer",
+		(sender, action, runtime) => writeTimer(sender, action, runtime, action.int0Parameter),
+		AF_MERGESTRINGS,
+	],
+	[
+		"setglobaltimeronce",
+		(sender, action, runtime) => {
+			if (!runtime.variables.checkVariable(sender, action.string0Parameter)) {
+				writeTimer(sender, action, runtime, action.int0Parameter);
+			}
+		},
+		AF_MERGESTRINGS,
+	],
+	[
+		"setglobaltimerrandom",
+		(sender, action, runtime) => {
+			const lo = Math.min(action.int0Parameter, action.int1Parameter);
+			const hi = Math.max(action.int0Parameter, action.int1Parameter);
+			const seconds = (runtime.randomNumValue % (hi - lo + 1)) + lo;
+			writeTimer(sender, action, runtime, seconds);
+		},
+		AF_MERGESTRINGS,
+	],
+	[
+		"sg",
+		(sender, action, { variables }) =>
+			variables.setVariable(sender, action.string0Parameter, action.int0Parameter, "GLOBAL"),
+		0,
+	], // Actions.cpp:103–106
+	[
+		"starttimer",
+		(sender, action) => sender.startTimer(action.int0Parameter >>> 0, action.int1Parameter >>> 0),
+		0,
+	], // Actions.cpp:127–130
+];
+
+export const variableTriggerLinks = [
+	["g", compareVariable(equal, "GLOBAL"), 0],
+	["ggt", compareVariable(greater, "GLOBAL"), 0],
+	["glt", compareVariable(less, "GLOBAL"), 0],
+	["global", compareVariable(equal), TF_MERGESTRINGS],
+	["globalequalsglobal", globalsEqual, TF_MERGESTRINGS],
+	["globalgt", compareVariable(greater), TF_MERGESTRINGS],
+	["globalgtglobal", compareVariables(greater), TF_MERGESTRINGS],
+	["globallt", compareVariable(less), TF_MERGESTRINGS],
+	["globalltglobal", compareVariables(less), TF_MERGESTRINGS],
+	["globalsequal", globalsEqual, 0],
+	["globalsgt", compareVariables(greater, "GLOBAL"), 0],
+	["globalslt", compareVariables(less, "GLOBAL"), 0],
+	["globaltimerexact", compareTimer(equal, false, () => true), 0],
+	[
+		"globaltimerexpired",
+		compareTimer(less, false, (runtime) => runtime.hasFeature(GFFlags.ZERO_TIMER_IS_VALID)),
+		0,
+	],
+	["globaltimernotexpired", compareTimer(greater), 0],
+	[
+		"globaltimerstarted",
+		(sender, trigger, { variables }) =>
+			variables.variableExists(sender, trigger.string0Parameter, trigger.string1Parameter),
+		0,
+	], // Triggers.cpp:840–846
+	["localsequal", compareVariables(equal, "LOCALS"), 0],
+	["localsgt", compareVariables(greater, "LOCALS"), 0],
+	["localslt", compareVariables(less, "LOCALS"), 0],
+	["realglobaltimerexact", compareTimer(equal, true), 0],
+	["realglobaltimerexpired", compareTimer(less, true), 0],
+	["realglobaltimernotexpired", compareTimer(greater, true), 0],
+	[
+		"switch",
+		(sender, trigger, { variables }) => {
+			sender.weightsAsCases =
+				variables.checkVariable(sender, trigger.string0Parameter, trigger.string1Parameter) & 0xff;
+			return 0;
+		},
+		0,
+	], // Triggers.cpp:4881–4886
+	["timeractive", (sender, trigger) => sender.timerActive(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4072–4078
+	["timerexpired", (sender, trigger) => sender.timerExpired(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4064–4070
+];

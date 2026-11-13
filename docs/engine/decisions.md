@@ -7632,3 +7632,23 @@ scan direction, alias handling, override precedence and metadata tables.
   A compiled fixture drives the actual linked SmallWait handler through
   the script tick. Remaining opcode handler links are tracked under
   Actions, Triggers and Objects in the port ledger.
+
+## 2026-11-13 — round 343: script variables and timers (wave 4)
+
+Ported the scoped variable helpers and registered variable comparisons,
+writes, copies, increments, Switch and global and local timer handlers.
+The [BCS scope spec](specs/bcs-interpreter.md#16-compiled-variable-scopes)
+records packed operands, store selection, signed and unsigned comparisons,
+and timer boundary behavior.
+
+- Reused `ieVarsMap` and the loaded-area lookup interface. A null JS result
+  represents an invalid scope and a valid missing key reads as zero.
+  Mapless MYAREA uses the invalid-scope result
+  (`GSUtils.cpp:1753–1888`, `Game.cpp:665–683`).
+- The variable timer handlers use the game's real and game clocks.
+  Scriptable timers now wrap deadlines to an unsigned word and use the
+  runtime game clock when an explicit clock was not supplied
+  (`Actions.cpp:138–182`, `Triggers.cpp:779–846`,
+  `Scriptable.cpp:1654–1687`).
+- A BG2 demo test runs AR0602's compiled area script through the structural
+  runtime and observes the authored first-tick `NewGame` write.

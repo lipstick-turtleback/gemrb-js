@@ -24,6 +24,7 @@ import {
 	TF_SAVED,
 } from "./ScriptFlags.js";
 import { actionLinks, idsLinks, objectLinks, triggerLinks } from "./ScriptLinks.js";
+import { variableActionLinks, variableTriggerLinks } from "./VariableLinks.js";
 
 /** FindLink (GameScript.cpp:1284–1298) compares a prefix up to the opening paren. */
 function findLink(symbol, links) {
@@ -197,14 +198,14 @@ export function initializeIEScript({
 		"trigger",
 		MAX_TRIGGERS,
 		triggerSymbols,
-		[...triggerLinks, ...(links.triggers ?? [])],
+		[...triggerLinks, ...variableTriggerLinks, ...(links.triggers ?? [])],
 		log,
 	);
 	const actions = createOpcodeTable(
 		"action",
 		MAX_ACTIONS,
 		actionSymbols,
-		[...actionLinks, ...(links.actions ?? [])],
+		[...actionLinks, ...variableActionLinks, ...(links.actions ?? [])],
 		log,
 	);
 	applyOverrides(actions, gemact, log);
