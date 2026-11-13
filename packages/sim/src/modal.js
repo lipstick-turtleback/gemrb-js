@@ -7,6 +7,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { parse2da, UNHARDCODED_BG2 } from "@grb/core";
+import { resetCommentTime } from "./banter.js";
+import { immobileTarget } from "./combat.js";
+import { applySpellEffects, getHeaderIndexFromLevel } from "./spells.js";
 import { STAT, STATE } from "./stats.js";
 
 /** Modal enum (Actor.h:50–58). */
@@ -179,4 +182,88 @@ export function modalSpellSkillCheck(actor, game) {
 		default:
 			return false; // :11030–11032 None/default
 	}
+}
+
+/**
+ * Actor::ApplyModal (Actor.cpp:8062–8078). Applies the modal spell by the
+ * ModalStates aoe_spell routing: 1 → at the caster's Pos (ApplySpellPoint),
+ * 2 → to each living actor within visualRange/2 (iwd2 songs), else (0) → on
+ * self. Deviation: the spell is read from the hot cache (spellLoader.peek); a
+ * cold cache kicks the async load and skips this application (the sim's
+ * async-load deviation, same as the cast/surge patterns). The point route passes
+ * opts.position (the sim has no separate ApplySpellPoint area target).
+ */
+export function applyModal(actor, modalSpellResRef, game) {
+	const modal = actor.modal;
+	if (!modal || !modalSpellResRef || modalSpellResRef === "*") return;
+	ensureModalStates(game);
+	const aoe = game?.modalStates?.[modal.state]?.aoe_spell ?? 0;
+	const loader = game?.spellLoader;
+	const spell = loader?.peek?.(modalSpellResRef);
+	if (!spell) {
+		loader?.load?.(modalSpellResRef); // cold cache — kick the load
+		return;
+	}
+	const hi = getHeaderIndexFromLevel(spell.extHeaders, 0, spell.flags);
+	if (aoe === 1) {
+		// :8065 ApplySpellPoint at Pos.
+		applySpellEffects(actor, spell, hi, 0, actor, game, { position: actor.pos });
+	} else if (aoe === 2) {
+		// :8071–8074 actors within visualRange/2 (GA_NO_DEAD).
+		const map = actor.map ?? game?.maps?.find((m) => m.actors?.includes(actor));
+		const radius = (actor.stats?.getStat(STAT.VISUALRANGE) ?? 0) / 2;
+		for (const n of map?.actors ?? []) {
+			if (n.dead || !n.pos || !actor.pos) continue;
+			if (Math.hypot(n.pos.x - actor.pos.x, n.pos.y - actor.pos.y) <= radius) {
+				applySpellEffects(actor, spell, hi, 0, n, game);
+			}
+		}
+	} else {
+		applySpellEffects(actor, spell, hi, 0, actor, game); // :8076 self
+	}
+}
+
+/**
+ * Actor::UpdateModalState (Actor.cpp:7975–8060) — the per-tick modal processing.
+ * Once per tick (:7977), on the combat-round boundary (:7982/:8015) it applies
+ * the lingering spell, then (unless disabled by immobility / a blocking state,
+ * :8027) the modal spell when ModalSpellSkillCheck passes, with entering/failed
+ * feedback, and resets the party comment times (:8058). Deviations: the
+ * AUTOSEARCH_HIDDEN limb (:7987) is dead on BG2; the StopAttack hack (:7995–8005,
+ * objects.LastTarget / Timers.lastAttack) is unported; GetAdjustedTime uses the
+ * round size directly; the feedback display rides the onModalFeedback host seam.
+ */
+export function updateModalState(actor, gameTime, game) {
+	const modal = actor.modal;
+	if (!modal) return;
+	if (modal.lastApplyTime === gameTime) return; // :7977
+	const roundSize = game?.time?.roundSize ?? 60;
+	const roundFraction = (gameTime - modal.lastApplyTime) % roundSize; // :7982
+	if (modal.state === MODAL.NONE && !modal.lingeringCount) return; // :8007
+	if (roundFraction !== 0) return; // :8015 round start only
+	// :8017–8020 lingering modal spells (iwd2 bard song).
+	if (modal.lingeringCount && modal.lingeringSpell) {
+		modal.lingeringCount--;
+		applyModal(actor, modal.lingeringSpell, game);
+	}
+	if (modal.state === MODAL.NONE) return; // :8021
+	// :8027 immobility + the blocking states (NOT DISABLED/FROZEN/PETRIFIED).
+	const state = actor.stats?.getStat(STAT.STATE_ID) ?? 0;
+	const blocked =
+		STATE.CONFUSED | STATE.DEAD | STATE.HELPLESS | STATE.PANIC | STATE.BERSERK | STATE.SLEEP;
+	if (immobileTarget(actor) || state & blocked) return;
+	modal.lastApplyTime = gameTime; // :8032
+	if (!modal.spell || modal.spell === "*") {
+		modal.spell = "*"; // :8034–8036 not set — warn (host seam), no application
+	} else if (modalSpellSkillCheck(actor, game)) {
+		applyModal(actor, modal.spell, game); // :8039
+		const feedback = game?.modalStates?.[modal.state]?.repeat_msg || modal.firstApply; // :8042
+		modal.firstApply = false; // :8043
+		if (feedback) game?.onModalFeedback?.({ actor, kind: "entering", state: modal.state }); // :8044–8047
+	} else {
+		game?.onModalFeedback?.({ actor, kind: "failed", state: modal.state }); // :8049–8052
+		modal.state = MODAL.NONE; // :8053
+	}
+	// :8058 ResetPartyCommentTimes — keep the party quiet on long recon missions.
+	for (const pc of game?.party ?? []) resetCommentTime(pc, game);
 }

@@ -6039,3 +6039,26 @@ hide-in-shadows skill check lands; overridable via actor.tryToHide); the silence
 rides onModalFeedback. 6 new pins in modal.test.js (20 total). Verify: unit 1228 (1169
 disc-gated-off), GRB_TEST_DATA=1 1228/1228, biome 12 baseline warnings, build:web ok.
 e2e skipped per ruleset.
+
+## 2026-11-13 — round 282: UpdateModalState + ApplyModal (Actor.cpp:7975 / 8062) — modal layer structurally complete
+
+Ported the per-tick modal processing, completing the modal-ability layer structurally
+(r279 state machine + r280 spell resolution + r281 skill check + r282 processing).
+applyModal(actor, resRef, game) ports Actor.cpp:8062–8078: the ModalStates aoe_spell
+routing (1 → ApplySpellPoint at Pos, 2 → living actors within visualRange/2 for iwd2
+songs, 0 → self). updateModalState(actor, gameTime, game) ports :7975–8060: the
+once-per-tick guard (:7977), the round-boundary gate (:7982/:8015), the lingering-spell
+application (:8017–8020), the immobility + blocking-state gate (:8027 —
+CONFUSED|DEAD|HELPLESS|PANIC|BERSERK|SLEEP, NOT DISABLED/FROZEN/PETRIFIED, the upstream
+quirk), the ModalSpellSkillCheck → apply / failed → None branch (:8034–8054),
+FirstApply/entering feedback, and ResetPartyCommentTimes (:8058, the r278
+resetCommentTime per PC). Deviations: the spell is read from the hot cache (cold cache
+kicks the async load and skips — the sim's async deviation); AUTOSEARCH_HIDDEN (:7987)
+is dead on BG2; the StopAttack hack (:7995–8005, objects.LastTarget/Timers.lastAttack) is
+unported; GetAdjustedTime uses roundSize directly; the point route passes opts.position
+(no separate ApplySpellPoint area target); feedback rides onModalFeedback. Wiring
+updateModalState into the map tick + TryToHide + the LingeringSong feat are follow-ups.
+9 new pins in modal.test.js (29 total). Test gotcha pinned: op17 additive is hp +
+parameter1, so a heal needs a POSITIVE parameter1. Verify: unit 1237 (1178
+disc-gated-off), GRB_TEST_DATA=1 1237/1237, biome 12 baseline warnings, build:web ok.
+e2e skipped per ruleset.

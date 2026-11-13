@@ -4,11 +4,11 @@ Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 :6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, Modal struct :293),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_modal_movement_check` :8643, op 0x16b).
 Status: **state machine ported round 279; SetModalSpell + the modal.2da table
-ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281** — the
-foundational layer the modal abilities (bard song / detect traps / stealth / turn
-undead / shaman dance) build on. The per-tick modal-spell processing
-(UpdateModalState / ApplyModal), TryToHide, and the LingeringSong feat are
-follow-ups.
+ported round 280; ModalSpellSkillCheck + CheckSilenced ported round 281;
+UpdateModalState + ApplyModal ported round 282** — the modal-ability layer (bard
+song / detect traps / stealth / turn undead / shaman dance) is structurally
+complete. TryToHide (the hide-in-shadows skill check), the LingeringSong feat, and
+wiring updateModalState into the map tick are follow-ups.
 
 ## The Modal enum (Actor.h:50–58)
 
@@ -68,7 +68,7 @@ else BattleSong uses the actor's BardSong, otherwise `ModalStates[state].spell`.
   non-persistent effects (the multi-header clab case) is unported (no clab).
 - **IsSelected / display**: host seams (`selected` option, `onModalChange`).
 
-## Modal processing law (dug round 280 — unported, ready to port)
+## Modal processing law (dug round 280 — UpdateModalState + ApplyModal ported round 282)
 
 The per-tick layer that turns the state machine into behavior. Three functions:
 
@@ -117,6 +117,19 @@ New stats needed: IE_TRAPS=28, IE_TURNUNDEADLEVEL=55 (ie_stats.h:248/277). The
 Stealth limb needs TryToHide (Actor.cpp:11036+ HideFailed / SeeAnyOne), the
 BattleSong limb needs GetBardLevel + CheckSilenced. The sim's thieving skill seam
 (thievingOf) already reads IE_TRAPS for detect/disarm.
+
+**Port (round 282):** `applyModal(actor, resRef, game)` ports the aoe_spell routing
+(1 → at Pos via opts.position, 2 → living actors within visualRange/2, 0 → self);
+the spell is read from the hot cache (a cold cache kicks the async load and skips,
+the sim's async deviation). `updateModalState(actor, gameTime, game)` ports the
+per-tick flow: once-per-tick guard, round-boundary gate, lingering application,
+the immobility + blocking-state gate (CONFUSED|DEAD|HELPLESS|PANIC|BERSERK|SLEEP —
+not DISABLED/FROZEN/PETRIFIED), the skill-check → apply / failed → None branch,
+FirstApply/feedback, and ResetPartyCommentTimes (the r278 resetCommentTime per PC).
+Deviations: AUTOSEARCH_HIDDEN (dead on BG2), the StopAttack hack (no
+objects.LastTarget/Timers.lastAttack), GetAdjustedTime uses roundSize directly,
+feedback rides onModalFeedback. Wiring updateModalState into the map tick is a
+follow-up. 9 new pins in modal.test.js (29 total).
 
 **Port (round 281):** `modalSpellSkillCheck(actor, game)` (modal.js) ports the
 switch verbatim. Added `STAT.TRAPS=28`, `STAT.TURNUNDEADLEVEL=55`,

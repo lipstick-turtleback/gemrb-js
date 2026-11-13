@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	AreaMap,
+	applyModal,
 	checkSilenced,
 	ensureFxqueue,
 	ensureModalStates,
@@ -23,6 +25,7 @@ import {
 	StatTable,
 	setModal,
 	setModalSpell,
+	updateModalState,
 } from "@grb/sim";
 
 const liveFx = (opcode, sourceRef) => ({
@@ -203,4 +206,118 @@ test("Stealth runs the TryToHide seam (default false, overridable)", () => {
 		x.tryToHide = () => true;
 	});
 	assert.equal(modalSpellSkillCheck(a), true);
+});
+
+// ── ApplyModal + UpdateModalState (round 282) ───────────────────────────────
+
+// SNEAK is aoe_spell 0 (self) in modal.2da; a synthetic op17 heal makes the
+// application observable (hp +5 — op17 additive is hp + parameter1, so +5 heals).
+const modalGame = () => {
+	const g = new Game({ rng: () => 0.5 });
+	const map = new AreaMap({ id: "ARWM" });
+	g.addMap(map);
+	const sneak = {
+		name: "SNEAK",
+		spellType: 4,
+		spellLevel: 0,
+		flags: 0,
+		extHeaders: [
+			{
+				castingTime: 0,
+				effects: [{ opcode: 17, target: 1, parameter1: 5, parameter2: 0, timingMode: 1 }],
+			},
+		],
+	};
+	g.spellLoader = {
+		peek: (r) => (r === "SNEAK" ? sneak : null),
+		load: async (r) => (r === "SNEAK" ? sneak : null),
+	};
+	return { g, map };
+};
+const hider = (g, map) => {
+	const a = new Scriptable({ scriptName: "THIEF" });
+	a.stats = new StatTable();
+	a.hp = 10;
+	a.hpMax = 20;
+	a.pos = { x: 100, y: 100 };
+	a.tryToHide = () => true;
+	map.addActor(a, g);
+	setModal(a, MODAL.STEALTH);
+	setModalSpell(a, MODAL.STEALTH, null, g); // SNEAK
+	return a;
+};
+
+test("applyModal aoe=0 applies the modal spell to self", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	applyModal(a, "SNEAK", g);
+	assert.equal(a.hp, 15, "self heal +5");
+});
+
+test("applyModal skips a '*' spell and a cold cache", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	applyModal(a, "*", g);
+	assert.equal(a.hp, 10, "star spell skipped");
+	applyModal(a, "UNKNOWN", g); // cold cache → load kicked, no application
+	assert.equal(a.hp, 10);
+});
+
+test("updateModalState applies the modal spell on the round boundary", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	const round = g.time.roundSize;
+	updateModalState(a, round, g);
+	assert.equal(a.hp, 15, "modal spell applied at the round start");
+	assert.equal(a.modal.firstApply, false);
+	assert.equal(a.modal.lastApplyTime, round);
+});
+
+test("updateModalState is a no-op when lastApplyTime == gameTime", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	const round = g.time.roundSize;
+	updateModalState(a, round, g);
+	updateModalState(a, round, g); // same tick → no re-application
+	assert.equal(a.hp, 15);
+});
+
+test("updateModalState skips off the round boundary", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	updateModalState(a, g.time.roundSize + 1, g);
+	assert.equal(a.hp, 10, "not a round start");
+});
+
+test("updateModalState no-op when state None and no lingering", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	setModal(a, MODAL.NONE);
+	updateModalState(a, g.time.roundSize, g);
+	assert.equal(a.hp, 10);
+});
+
+test("updateModalState failed skill check turns the state off", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	a.tryToHide = () => false; // stealth now fails
+	updateModalState(a, g.time.roundSize, g);
+	assert.equal(a.modal.state, MODAL.NONE);
+	assert.equal(a.hp, 10, "no application on a failed check");
+});
+
+test("updateModalState blocked by SLEEP", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	a.stats.setBase(STAT.STATE_ID, STATE.SLEEP);
+	updateModalState(a, g.time.roundSize, g);
+	assert.equal(a.hp, 10, "sleeping actor does not apply the modal");
+});
+
+test("updateModalState resets the party comment times", () => {
+	const { g, map } = modalGame();
+	const a = hider(g, map);
+	g.party.push(a);
+	updateModalState(a, g.time.roundSize, g);
+	assert.ok(a.nextComment > 0, "ResetPartyCommentTimes ran");
 });

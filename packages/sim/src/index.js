@@ -275,6 +275,7 @@ export {
 export { goldForClass, hpTableName, maxHpAtLevel, thac0AtLevel } from "./levelup.js";
 export { AreaMap, refreshActorEffects } from "./map.js";
 export {
+	applyModal,
 	checkSilenced,
 	ensureModalStates,
 	MODAL,
@@ -284,6 +285,7 @@ export {
 	setModal,
 	setModalSpell,
 	tryToHide,
+	updateModalState,
 } from "./modal.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 // GemRB orient_t law (Orientation.h); ORIENT rides the entrance.js re-export above.
