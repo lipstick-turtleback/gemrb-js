@@ -24,6 +24,7 @@ import {
 import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
 import { BitOp, GFFlags } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
+import { JournalSection } from "./Journal.js";
 import { Point } from "./Region.js";
 import { IF } from "./Scriptable/Scriptable.js";
 
@@ -41,6 +42,7 @@ export class DialogHandler {
 		gameControl,
 		runtime,
 		loadDialog,
+		journal = runtime.journal,
 		loadTable = () => null,
 		dictionary = new Map(),
 		emit = () => {},
@@ -64,10 +66,11 @@ export class DialogHandler {
 			setEventFlag,
 			hasMessageArea,
 		});
-		// JournalSection { Main, Unsolved, Solved, User, UserBit } (Game.h:109–115).
+		this.journal = journal;
+		const { Main, Unsolved, Solved, UserBit } = JournalSection;
 		this.sectionMap = runtime.hasFeature(GFFlags.JOURNAL_HAS_SECTIONS)
-			? [4, 1, 2, 0]
-			: [0, 0, 0, 0];
+			? [UserBit, Unsolved, Solved, Main]
+			: [Main, Main, Main, Main];
 		this.dlg = null;
 		this.ds = null;
 		this.speakerID = 0;
@@ -168,7 +171,7 @@ export class DialogHandler {
 		const index =
 			Number(Boolean(transition.Flags & DLG_TR_UNSOLVED)) |
 			(Number(Boolean(transition.Flags & DLG_TR_SOLVED)) << 1);
-		this.game.addJournalEntry(
+		this.journal.addJournalEntry(
 			transition.journalStrRef,
 			this.sectionMap[index],
 			(transition.Flags >>> 16) & 0xff,

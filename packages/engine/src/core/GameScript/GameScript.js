@@ -8,6 +8,7 @@ import { RCCache } from "../Cache.js";
 import { ScriptableType } from "../Core.js";
 import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { BitOp, GFFlags } from "../globals.js";
+import { Journal } from "../Journal.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
@@ -48,6 +49,8 @@ export class ScriptRuntime {
 		getActionName = () => "",
 		matching,
 		variables,
+		journal,
+		journalOptions,
 		inDialog,
 		isFading = () => false,
 		reallowScripts,
@@ -79,6 +82,8 @@ export class ScriptRuntime {
 				noCreate: hasFeature(GFFlags.NO_NEW_VARIABLES),
 				hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
 			});
+		this.journal =
+			journal ?? new Journal(this.variables.game ?? {}, { ...journalOptions, hasFeature });
 		this.dialogHandler = dialogHandler;
 		this.dialogTokens = dialogTokens;
 		this.dialogMovement = dialogMovement;

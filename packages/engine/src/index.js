@@ -129,6 +129,7 @@ export {
 	makeVariable,
 	RESREF_SIZE,
 } from "./core/ie_types.js";
+export { Journal, JournalSection } from "./core/Journal.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
 export { makeEffectDesc, OpcodeRegistry } from "./core/OpcodeRegistry.js";
 export {

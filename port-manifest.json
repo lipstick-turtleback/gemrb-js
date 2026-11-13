@@ -1855,14 +1855,26 @@
 			"functions": 101,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "partial",
+			"round": 348,
+			"tests": [
+				"packages/engine/test/journal.test.js"
+			],
+			"target": "packages/engine/src/core/Journal.js",
+			"notes": "Journal records, mutation, lookup and feedback ported. Remaining Game state and orchestration open."
 		},
 		"core/Game.h": {
 			"loc": 508,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "partial",
+			"round": 348,
+			"tests": [
+				"packages/engine/test/journal.test.js"
+			],
+			"target": "packages/engine/src/core/Journal.js",
+			"notes": "Journal records, mutation, lookup and feedback ported. Remaining Game state and orchestration open."
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,
@@ -1900,11 +1912,12 @@
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/dialog-handler.test.js",
-				"packages/engine/test/dialog-links.test.js"
+				"packages/engine/test/dialog-links.test.js",
+				"packages/engine/test/journal.test.js"
 			],
-			"round": 347,
+			"round": 348,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js. BreakInstants registered for dialog action queues. Dialogue-start family and talk count actions in DialogLinks.js."
+			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js. BreakInstants registered for dialog action queues. Dialogue-start family and talk count actions in DialogLinks.js. Journal action family in JournalLinks.js."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,

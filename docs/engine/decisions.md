@@ -7728,3 +7728,18 @@ records range, swap, reference and busy-target rules.
 - Headless tests run registered text actions through script dispatch,
   matching and dialogue initialization. Browser input and rendering
   continue to use the existing host implementation.
+
+## 2026-11-13 — round 348: structural journal state and opcodes (waves 4, 5)
+
+Ported the Game journal methods into a runtime-owned Journal until the
+structural Game class lands. Dialogue transitions and registered journal
+actions use the same instance. The [journal spec](specs/journal.md) records
+duplicate handling, section moves, group deletion and feedback
+(`Game.cpp:1009–1127`, `Actions.cpp:3853–3869`).
+
+- Reused GAM journal records from the core parser and writer. The loaded
+  entry path preserves duplicate records, order and the opaque byte.
+- New entries emit host presentation events for text and sound. The
+  headless tests cover dialogue writes, registered actions and a GAM
+  round trip. Campaign save orchestration and host presentation remain
+  separate work.

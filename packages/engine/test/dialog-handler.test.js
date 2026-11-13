@@ -68,7 +68,7 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 	const redirect = new Actor();
 	const actors = [speaker, target, redirect];
 	const events = [];
-	const journal = [];
+
 	const dialogs = new Map();
 	const logs = [];
 	const area = {
@@ -82,8 +82,9 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 	for (const actor of actors) actor.setMap(area);
 	target.setPos(new Point(10, 20));
 	const game = {
+		gameTime: 123,
 		getCurrentArea: () => area,
-		addJournalEntry: (...entry) => journal.push(entry),
+
 		setControlStatus: (value) => events.push({ type: "control", value }),
 	};
 	const gameControl = {
@@ -96,6 +97,7 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		},
 	};
 	const runtime = new ScriptRuntime({
+		matching: { game },
 		hasFeature: (flag) => features.includes(flag),
 		triggers: { 1: () => 0 },
 		generateAction: (text) =>
@@ -127,7 +129,7 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		handler,
 		dialogs,
 		events,
-		journal,
+		journal: runtime.journal,
 		logs,
 	};
 }
@@ -226,7 +228,14 @@ test("final transitions drain prior work, queue dialogue actions, write the jour
 	handler.dialogChoose();
 	target.addAction(action(9));
 	assert.equal(handler.dialogChoose(0), false);
-	assert.deepEqual(journal, [[44, 1, 23]]);
+	assert.deepEqual(journal.getJournalEntry(0), {
+		strRef: 44,
+		section: 1,
+		group: 23,
+		gameTime: 123,
+		chapter: 0,
+		unknown09: 0,
+	});
 	assert.deepEqual(
 		target.actionQueue.map((a) => a.actionID),
 		[1, 2, 8, 3],

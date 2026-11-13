@@ -5,6 +5,7 @@ import { GFFlags } from "../globals.js";
 import { TABLE_NPOS } from "../Table.js";
 import { dialogActionLinks, dialogTriggerLinks } from "./DialogLinks.js";
 import { ScriptRuntime } from "./GameScript.js";
+import { journalActionLinks } from "./JournalLinks.js";
 import { Matching } from "./Matching.js";
 import { ParseBCS } from "./ParseBCS.js";
 import { ParseText } from "./ParseText.js";
@@ -207,7 +208,13 @@ export function initializeIEScript({
 		"action",
 		MAX_ACTIONS,
 		actionSymbols,
-		[...actionLinks, ...variableActionLinks, ...dialogActionLinks, ...(links.actions ?? [])],
+		[
+			...actionLinks,
+			...variableActionLinks,
+			...dialogActionLinks,
+			...journalActionLinks,
+			...(links.actions ?? []),
+		],
 		log,
 	);
 	applyOverrides(actions, gemact, log);

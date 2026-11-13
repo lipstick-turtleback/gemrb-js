@@ -182,7 +182,7 @@ GUI: show options; player pick → DialogChoose(x); END/CONTINUE windows
 ```
 tr = ds->transitions[choose]
 journal: if TR_JOURNAL → AddJournalEntry(journalStrRef, section, group)
-         section = unsolved|solved bits → 1|2 (+ADDJOURNAL at flags>>16)
+         section = mapped unsolved|solved bits, group = (flags >> 16) & 255
 display player's text (DIALOGPARTY color, ALLOW_ZERO for PST)
 target.ImmediateEvent(); target.ProcessActions()    # drain queue first
 if tr.actions:
@@ -231,9 +231,8 @@ records are skipped (`DialogHandler.cpp:73–110,180–228,306–367,451–517`)
   the flags; `LastAttacker` checks snap charm, see effects spec).
 - `DF_POSTPONE_SCRIPTS` + the scriptable `IF_NOINT`/freeze interaction is
   exactly the interrupt matrix in the BCS spec.
-- Journal is pure game state: entries `{strRef, section, gameTime}` with a
-  per-entry "seen" bit — lives in `Game`, saved in the GAM journal block
-  (savegame spec).
+- [Journal state](./journal.md) uses the GAM entry fields and is shared by
+  dialogue transitions and journal actions.
 
 ## 7. Port mapping
 
