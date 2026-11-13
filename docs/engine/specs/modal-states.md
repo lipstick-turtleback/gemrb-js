@@ -141,6 +141,33 @@ follow-up seam (returns false until the hide-in-shadows skill check lands;
 overridable via `actor.tryToHide`). The silenced message rides the
 `onModalFeedback` host seam.
 
+## TryToHide law (dug round 283 — unported, ready to port)
+
+`Actor::TryToHide` (Actor.cpp:11099–11168) — the Stealth modal's skill check (the
+`tryToHide` seam currently returns false). BG2 (non-3ed) path:
+
+1. `IE_DISABLEDBUTTON & (1 << ACT_STEALTH)` → HideFailed, return false (:11101).
+2. continuation = `IE_STATE_ID & stateInvisible`; the 3ed continuation branch
+   (TryToHideIWD2, :11171) is dead on BG2 (:11107–11110).
+3. `roll = LuckyRoll(1, 100, GetArmorSkillPenalty(0))` (:11116); **critical
+   failure** roll == 1 → HideFailed, return false (:11118).
+4. `seen = SeeAnyOne(true, true)` (:11126) — an enemy sees the hider.
+5. `skill = GetStat(IE_STEALTH)` (BG2; the HAS_HIDE_IN_SHADOWS average of
+   IE_HIDEINSHADOWS+IE_STEALTH is EE-only, :11129–11133).
+6. shadowdancer hide-in-plain-sight: `GetThiefLevel() && (IE_KIT & 0xFFFFBFFF)==0x21`
+   (:11136); if seen && !shadow → HideFailed(reason 1) (:11137).
+7. lightness = `GetCurrentArea()->GetLightLevel(Pos)` (0–100, :11143);
+   `light_diff = (lightness - ref_lightness)*100/(100-ref_lightness)/2`;
+   `chance = (100 - light_diff)*skill/100` (:11146–11147).
+8. `roll > chance` → HideFailed(reason 0, skill, roll), return false (:11158).
+9. success: `VerbalConstant(Verbal::Hide)` if not continuation (:11162), return true.
+
+Dependencies to port first: `GetArmorSkillPenalty` (Actor.cpp:11371), `SeeAnyOne`
+(:11067, enemy visibility/detection), `GetLightLevel` (the area lightmap),
+`HideFailed` (:11036 — applies a 1-round fx_disable_button ACT_STEALTH effect),
+IE_STEALTH stat, the kit check. `ref_lightness` is a GemRB constant. The 3ed
+branches (crelight table, d20 roll, TryToHideIWD2) are dead on BG2.
+
 ## Tests
 
 `packages/sim/test/modal.test.js` — 8 pins: state set + FirstApply, invalid-state
