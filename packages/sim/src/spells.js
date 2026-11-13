@@ -73,6 +73,7 @@ import {
 	TRIGGER_TARGETUNREACHABLE,
 	TRIGGER_TURNEDBY,
 	TYPE,
+	WB_TYPEMASK,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
@@ -2350,6 +2351,17 @@ function fxMaximumHpModifier(fx, _caster, target, game) {
 	return FX_RESULT.PERMANENT; // :1715
 }
 
+/**
+ * ChangeWeather, op 320 (FXOpcodes.cpp:8057 fx_change_weather, effects.ids 0x140):
+ * sets the weather to Parameter1 & WB_TYPEMASK (0 normal / 1 rain / 2 snow / 3 fog)
+ * via Game::StartRainOrSnow. EFFECT_NO_ACTOR (no target needed). The lightning/audio
+ * is presentation (the onWeatherChange host seam). FX_NOT_APPLIED (:8063).
+ */
+function fxChangeWeather(fx, _caster, _target, game) {
+	game?.startRainOrSnow(false, (fx.parameter1 ?? 0) & WB_TYPEMASK); // :8061
+	return FX_RESULT.NOT_APPLIED; // :8063
+}
+
 /** InvisibleDetection, op 193 (FXOpcodes.cpp:5718–5723): STAT_SET see-invisible. */
 function fxSeeInvisible(fx, _caster, target) {
 	const stats = target.stats;
@@ -2640,6 +2652,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
 	110: fxTurnUndead, // :3683 fx_turn_undead (BG2 0x6e RetreatFrom2), FX_APPLIED
+	320: fxChangeWeather, // :8057 fx_change_weather (0x140), FX_NOT_APPLIED
 	[OPCODE_CHARM]: fxSetCharmedState, // :1141, FX_PERMANENT
 	241: fxSetCharmedState, // :1140 ControlCreature (0xf1) — same charm handler
 	[OPCODE_FEEBLEMIND]: fxSetFeeblemindedState, // :3126, FX_APPLIED

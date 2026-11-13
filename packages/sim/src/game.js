@@ -20,6 +20,9 @@ import {
 	MC_BEENINPARTY,
 	STATE_CANTMOVE,
 	TRIGGER_JOINS,
+	WB_HASWEATHER,
+	WB_RAIN,
+	WB_SNOW,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { displayStringCore } from "./display.js";
@@ -70,6 +73,8 @@ export class Game extends Scriptable {
 		this.reputation = 100;
 		/** Party gold pool (Game.h PartyGold) — pcf_gold auto-donates member gold here. */
 		this.partyGold = 0;
+		/** Weather bitfield (Game.h WeatherBits) — ChangeWeather (op 320) sets it. */
+		this.weatherBits = 0;
 		/**
 		 * Game::GameControlStatus (Game.h:69–77) — bitset fed by script
 		 * actions: HideGUI/UnhideGUI toggle CS_HIDEGUI (0x10, Game.h:73)
@@ -272,6 +277,18 @@ export class Game extends Scriptable {
 		} else {
 			this.onDisplayString?.({ kind: "lostGold", amount: old - this.partyGold });
 		}
+	}
+
+	/** Game::StartRainOrSnow (Game.cpp) — set the weather bitfield. The conditional
+	 * arm skips a rain/snow request when it is already raining/snowing. The
+	 * lightning/audio playback is presentation — the onWeatherChange host seam
+	 * carries the new weather (rule 5). */
+	startRainOrSnow(conditional, w) {
+		if (conditional && w & (WB_RAIN | WB_SNOW)) {
+			if (this.weatherBits & (WB_RAIN | WB_SNOW)) return;
+		}
+		this.weatherBits = w | WB_HASWEATHER;
+		this.onWeatherChange?.({ weather: w, weatherBits: this.weatherBits });
 	}
 
 	/** Game::GetTotalPartyLevel (Game.cpp) — the sum of the party's character

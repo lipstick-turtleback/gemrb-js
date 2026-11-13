@@ -98,7 +98,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - ❌ **Casting glow** (`fx_casting_glow`).
 - 🟡 **Spell hit VVC/BAM**: one-shot unrotated/blended subset; rotated/sequenced/
   area overlays skipped.
-- ❌ **Weather** (`fx_change_weather`).
+- ✅ **Weather** (`fx_change_weather` op 320) landed r306 — Game.startRainOrSnow sets
+  weatherBits (rain/snow/fog), onWeatherChange host seam; lightning/audio presentation.
 
 ---
 

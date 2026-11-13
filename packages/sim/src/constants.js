@@ -179,6 +179,14 @@ export const GEN_UNDEAD = 4; // ie_stats.h:47 — turnable undead
 export const AL_GE_MASK = 3;
 export const AL_GE_NEUTRAL = 2;
 
+/** Weather bits (Game.h:78–97) — the ChangeWeather opcode (op 320). */
+export const WB_NORMAL = 0;
+export const WB_RAIN = 1;
+export const WB_SNOW = 2;
+export const WB_FOG = 3;
+export const WB_TYPEMASK = 3;
+export const WB_HASWEATHER = 0x200;
+
 // Feedback channels (Interface.h:243–252). `HasFeedback(type) =
 // FeedbackLevel & type` (Interface.cpp:3040–3042); FeedbackLevel defaults to
 // 0 (Interface.h:697) so a headless engine suppresses every

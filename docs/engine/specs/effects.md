@@ -324,3 +324,20 @@ every PCM sample against hashes from GemRB's original unpacker and
 subband decoder. Chromium verifies that Dimension Door starts a
 stereo Web Audio source for the original cue.
 The demo census decoded all 4,112 WAVC/ACM resources.
+
+## ChangeWeather — op 320 (ported round 306)
+
+`fxChangeWeather` (spells.js) ports `fx_change_weather` (FXOpcodes.cpp:8057,
+effects.ids 0x140): `Game::StartRainOrSnow(false, Parameter1 & WB_TYPEMASK)`.
+Weather types (Game.h:78–82): 0 normal / 1 rain / 2 snow / 3 fog; `WB_TYPEMASK=3`.
+
+`Game.startRainOrSnow(conditional, w)` (game.js) ports `Game::StartRainOrSnow`:
+
+- the conditional arm skips a rain/snow request when `WeatherBits` already has
+  rain/snow. Note `WB_FOG=3` carries both rain/snow bits, so a conditional fog
+  request is skipped too (GemRB parity).
+- `WeatherBits = w | WB_HASWEATHER(0x200)`.
+- the lightning/audio playback is presentation — the `onWeatherChange` host seam
+  carries `{weather, weatherBits}` (rule 5).
+
+EFFECT_NO_ACTOR (no target needed); FX_NOT_APPLIED (:8063). 6 pins in weather.test.js.

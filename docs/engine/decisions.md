@@ -6396,3 +6396,15 @@ the onDisplayString host seam (Scriptable.cpp:1461–1465). The only remaining w
 follow-up is the recursive-reroll case '3' (needs the recursive-cast infrastructure).
 1 new pin in wild-surge.test.js (18 total). Verify: unit 1380 (1321 disc-gated-off),
 GRB_TEST_DATA=1 1380/1380, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 306: ChangeWeather op 320 + Game::StartRainOrSnow
+
+Ported the weather opcode. fxChangeWeather (op 320, spells.js) ports FXOpcodes.cpp:8057:
+StartRainOrSnow(false, Parameter1 & WB_TYPEMASK) — weather types 0 normal / 1 rain /
+2 snow / 3 fog. Game.startRainOrSnow (game.js) ports Game::StartRainOrSnow: the
+conditional arm skips a rain/snow request when already raining/snowing (note WB_FOG=3
+carries both rain/snow bits, so it is skipped too); WeatherBits = w | WB_HASWEATHER.
+The lightning/audio playback is presentation — the onWeatherChange host seam carries the
+new weather (rule 5). New game.weatherBits + WB_* constants (Game.h:78–97). 6 pins in
+weather.test.js. Verify: unit 1386 (1327 disc-gated-off), GRB_TEST_DATA=1 1386/1386,
+biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
