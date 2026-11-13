@@ -128,10 +128,9 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   `ApplyEffect` sets `fx->FirstApply=1` + `SetPosition(target->Pos)` on first
   apply (EffectQueue.cpp:1141–1143) and clears FirstApply after the handler;
   Landed r265: _applyStep sets fx.firstApply=1 + carries the target position on first apply (pre-set point-target position kept), cleared after the handler; op 120 now reads fx.firstApply.
-- ❌ **EFFECT_REINIT_ON_LOAD on save load** (EffectQueue.cpp:431–444): upstream
+- ✅ **EFFECT_REINIT_ON_LOAD on save load** (EffectQueue.cpp:431–444): upstream
   `ApplyAllEffects` re-runs first_apply for REINIT opcodes (186 MoveToArea, 215
-  PlayVisualEffect, Protection:Weapons); actor-save.js just re-queues. Latent —
-  those opcodes are unported/presentation-only.
+  PlayVisualEffect, Protection:Weapons); Landed r266: REINIT_ON_LOAD set {120,186,215} + EffectQueue.reinitOnLoad re-runs firstApply=1 on load (rebuilds op120 Parameter3/4, which the CRE record does not carry); wired into restoreActorCreState. Only op120 ported.
 - ❌ **Charm snap-out** (Actor.cpp:2781–2799): a charmed actor attacked by its
   charmer reverts EA and drops the plain charm fx. Dependent on the charm family
   (op 5 fx_set_charmed_state), which is unported.

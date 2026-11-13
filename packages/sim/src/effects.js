@@ -65,6 +65,12 @@ export const FX_RESULT = Object.freeze({
  * rejected outright — tombstone + FX_NOT_APPLIED (EffectQueue.cpp:1135–1138). */
 export const MAX_EFFECTS = 512;
 
+/** EFFECT_REINIT_ON_LOAD opcodes (EffectQueue.h:150 flag; FXOpcodes.cpp EffectDesc):
+ * MoveToArea (186), PlayVisualEffect (215), Protection:Weapons (120). On save load
+ * their first apply is re-run (EffectQueue.cpp:431-444) because decoded state (e.g.
+ * op120's Parameter3/4) is not part of the CRE effect record. Only op120 is ported. */
+export const REINIT_ON_LOAD = new Set([120, 186, 215]);
+
 // fx_relative[MAX_TIMING_MODE] — "duration is relative and must be prepared"
 // (EffectQueue.cpp:260; modes 0, 3, 4, 5, 10). Indexed by the *full* word so
 // FX_DURATION_ABSOLUTE (0x1000 ≥ 12) is out of range → false (:263-266
@@ -339,6 +345,22 @@ export class EffectQueue {
 			this.addEffect(fx, res === FX_RESULT.INSERT);
 		}
 		return res;
+	}
+
+	/**
+	 * EffectQueue::ApplyAllEffects (EffectQueue.cpp:431-444): on save load, re-run
+	 * the first apply for REINIT_ON_LOAD opcodes to rebuild decoded state that the
+	 * CRE effect record does not carry (op120's Parameter3/4). The handler is re-run
+	 * with firstApply=1; the probability/resistance gates are not re-rolled on load.
+	 */
+	reinitOnLoad(target) {
+		for (const fx of this.effects) {
+			if (!REINIT_ON_LOAD.has(fx.opcode)) continue;
+			fx.firstApply = 1;
+			const handler = this.handlers[fx.opcode];
+			if (handler) handler(fx, fx.caster ?? null, target, undefined);
+			fx.firstApply = 0;
+		}
 	}
 
 	/**

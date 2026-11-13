@@ -799,6 +799,14 @@
 				"packages/sim/test/protection-weapons.test.js"
 			],
 			"round": 265
+		},
+		{
+			"source": "core/EffectQueue.cpp:431-444 (ApplyAllEffects REINIT); core/EffectQueue.h:150 (EFFECT_REINIT_ON_LOAD)",
+			"target": "packages/sim/src/effects.js (REINIT_ON_LOAD set + reinitOnLoad) + packages/sim/src/actor-save.js (restoreActorCreState call)",
+			"status": "ported",
+			"notes": "Round 266: on save load re-run firstApply=1 for REINIT opcodes {120,186,215} to rebuild decoded state the CRE record does not carry (op120 Parameter3/4). Probability/resistance not re-rolled. Only op120 ported (186/215 presentation).",
+			"tests": ["packages/sim/test/effect-reinit.test.js"],
+			"round": 266
 		}
 	]
 }

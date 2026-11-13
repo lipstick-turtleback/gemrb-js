@@ -223,6 +223,9 @@ export function restoreActorCreState(actor, cre) {
 			caster: null, // live GlobalIDs are reassigned on load
 		});
 	}
+	// EffectQueue.cpp:431-444: re-run first apply for REINIT_ON_LOAD opcodes so
+	// decoded state the CRE record doesn't carry (op120 Parameter3/4) is rebuilt.
+	actor.fxqueue?.reinitOnLoad(actor);
 }
 
 /** Fields the current character sheet and skill reads project on PCs. */

@@ -5743,3 +5743,15 @@ now reads fx.firstApply for its decode-once gate instead of the private _weaponD
 marker (removed). 4 pins in effect-firstapply.test.js; protection-weapons 8/8 still green.
 Verify: unit 1122 (1063 disc-gated-off), GRB_TEST_DATA=1 1122/1122, biome baseline,
 build:web ok.
+
+## 2026-11-13 — round 266: EFFECT_REINIT_ON_LOAD on save load — op120 decoded state rebuilt
+
+Ported the pass-2 EFFECT_REINIT_ON_LOAD gap (round 234). The CRE effect record carries
+only parameter1/2 (upstream CREImporter has no Parameter3/4 either — format-faithful), so
+op120's decoded mask/value (Parameter3/4) are lost on save. Added REINIT_ON_LOAD set
+{120,186,215} (EffectQueue.h:150 flag) + EffectQueue.reinitOnLoad (EffectQueue.cpp:431-444
+ApplyAllEffects): re-runs the handler with firstApply=1 for REINIT opcodes on load,
+rebuilding the decoded state; probability/resistance gates are not re-rolled. Wired into
+restoreActorCreState after the effect re-queue. Only op120 is ported (186/215 presentation).
+3 pins in effect-reinit.test.js. Verify: unit 1125 (1066 disc-gated-off),
+GRB_TEST_DATA=1 1125/1125, biome baseline, build:web ok.
