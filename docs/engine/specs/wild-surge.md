@@ -4,10 +4,11 @@ Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
 `HandleHardcodedSurge` :1495, `CastSpell` :1301–1340), `core/GameData.cpp`
 (`GetSurgeSpell` :772–789), `core/Spell.cpp` (`ContainsTamingOpcode` :373–384),
 `core/EffectQueue.cpp` (`IsTamingOpcode` :2354), `core/Scriptable/Actor.cpp`
-(`GetCasterLevel` :5296). Status: **core check ported round 276** — the roll,
-the check arithmetic, the skips, the wildmag.2da lookup and the spell
-replacement. `HandleHardcodedSurge` and the `wildSurgeMods` spell-shaping are
-unported follow-ups (below).
+(`GetCasterLevel` :5296), `core/Scriptable/Scriptable.cpp` (`HandleHardcodedSurge`
+:1495–1598, `ModifyProjectile` :696–795, `CreateProjectile` :812). Status:
+**core check ported round 276; HandleHardcodedSurge + wildSurgeMods spell-shaping
+ported round 277.** Remaining follow-ups: the recursive-reroll ('3') and
+random-known-spell ('7') hardcoded cases, and the chaos-shield counter decrement.
 
 ## The law (CheckWildSurge, Scriptable.cpp:1425–1493)
 
@@ -89,14 +90,11 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
 
 ## Deviations / unported follow-ups
 
-- **HandleHardcodedSurge** (Scriptable.cpp:1495–1600): the `+SPELLREF` / bare-ID
-  surge cases (cast-at-double-level, target randomize, projectile swap,
-  save-mod, etc.) are unported — a missing surge spell aborts the cast (the
-  upstream "hardcoded failed → return 1" path). Most wildmag.2da rows are real
-  `SPWM1xx` spells, so the replacement path covers the common surges.
-- **wildSurgeMods spell-shaping** (Scriptable.cpp:705–937, `WildSurgeSpellMods`
-  Actor.h:228): the surge modifiers that reshape a spell's target / projectile /
-  saves / num-castings are unported (no `wildSurgeMods` struct).
+- **HandleHardcodedSurge cases '3' and '7'** (Scriptable.cpp:1524–1560 /
+  1573–1585): the recursive surge rerolls ('3') and the random-known-spell-of-the-
+  same-level ('7') are no-op follow-ups (need the recursive-cast / spellbook
+  known-spell infrastructure). The other cases (0/1/2/4/5/6/8, '+', default) are
+  ported (round 277).
 - **Chaos-shield counter decrement** (:1464 `DecreaseParam1OfEffect`): the avert
   (`check=0`) is ported; decrementing the chaos-shield effect's Parameter1 is a
   follow-up.
@@ -104,7 +102,7 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
   `GetBaseCasterLevel + CastingLevelBonus` (no class-stat system).
 - **Wild Surge / ChaosShield display**: host seam (`onWildSurge`), not sim text.
 
-## HandleHardcodedSurge law (dug round 276 — unported, ready to port)
+## HandleHardcodedSurge law (dug round 276 — ported round 277)
 
 `Scriptable::HandleHardcodedSurge` (Scriptable.cpp:1495–1598) handles the
 wildmag.2da rows that are not real spells. The row string is `ID` / `ID.param1`
@@ -147,9 +145,22 @@ target_change_type/target_type reshape `feature.Target` (:705–721),
 saving_throw_mod adds to `feature.SavingThrowBonus` (:765–768), projectile_id
 overrides `ext_headers[SpellHeader].ProjectileAnimation` (:773–774),
 projectile_speed_mod scales `pro->Speed` (:789–790), num_castings sets the
-projectile count (:812). The struct is zeroed after the cast (:937). Porting
-HandleHardcodedSurge requires this struct + the shaping pass first (the `+`, `7`
-and default cases are self-contained and could land ahead of it).
+projectile count (:812). The struct is zeroed after the cast (:937).
+
+**Port (round 277):** `handleHardcodedSurge(caster, surgeSpell, spell, game)`
+populates `caster.wildSurgeMods` (cases 0/1/2/4/5/6/8), applies the `+` extra
+spell to the caster (hot-cached), and returns false on the default (abort) case.
+`applyWildSurgeMods(caster, cast, world)` (called at the top of `castSpellEnd`)
+clones the spell header + effects (GemRB copies the spell, `Spell spl(*splBase)`
+:800, so the cached SPL is untouched), applies target_change_type
+(SETTYPE/ADDTYPE/RANDOMIZE), saving_throw_mod and projectile_id, returns
+`{speedMod, count}` for the Projectile creation (speed :789–794, count :812), and
+clears the mods (:937). `continueCast` routes a missing surge spell through
+`handleHardcodedSurge` (abort only when it returns false). Deviations: case '3'
+(recursive rerolls) and '7' (random known spell) are no-op follow-ups (need the
+recursive-cast / spellbook known-spell infrastructure); ADDTYPE applies the
+non-self features via one shared-roll `applySpellEffects` pass (GemRB uses
+per-feature `core->ApplyEffect`); the `+` extra cast skips a cold cache.
 
 ## Tests
 

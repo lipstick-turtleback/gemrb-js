@@ -5938,3 +5938,31 @@ seam. 17 pins in wild-surge.test.js (roll gate, skips, arithmetic, chaos shield,
 table parse, continueCast replace/abort/normal). Verify: unit 1185 (1126
 disc-gated-off), GRB_TEST_DATA=1 1185/1185, biome 12 baseline warnings, build:web
 ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 277: HandleHardcodedSurge + wildSurgeMods spell-shaping landed
+
+Completed the wild-magic surge mechanic's hardcoded cases + spell-shaping (the
+round-276 follow-up). `handleHardcodedSurge(caster, surgeSpell, spell, game)`
+(Scriptable.cpp:1495–1598) parses the wildmag.2da non-spell rows (ID / ID.param1 /
++SPELLREF, split on '.' :1504): cases 0/1/2/4/5/6/8 populate caster.wildSurgeMods
+(num_castings / projectile_id / target_type+ADDTYPE / target_type+SETTYPE /
+RANDOMIZE / saving_throw_mod / projectile_speed_mod), '+' applies the extra
+hot-cached spell to the caster (:1509 ApplySpell), default returns false (abort,
+:1590–1595). `applyWildSurgeMods(caster, cast, world)` (ModifyProjectile :696–795 +
+CreateProjectile num_castings :812) runs at the top of castSpellEnd: clones the
+spell header+effects (GemRB copies the spell, `Spell spl(*splBase)` :800, so the
+cached SPL is untouched), reshapes feature.Target (SETTYPE/ADDTYPE/RANDOMIZE
+:705–762), adds saving_throw_mod to feature.SavingThrowBonus (:765–770), overrides
+projectile_id (:773–786, self→preset), returns {speedMod,count} for the Projectile
+(speed :789–794 with 0→1, count :812), and clears the mods (:937 memset).
+continueCast now routes a missing surge spell through handleHardcodedSurge (abort
+only on false) instead of always aborting. New infra: WSTC {SETTYPE:1,ADDTYPE:2,
+RANDOMIZE:3} (Actor.h:225–227), makeWildSurgeMods (Actor.h:228–236). Deviations:
+cases '3' (recursive rerolls :1524–1560) and '7' (random known spell :1573–1585)
+are no-op follow-ups (need recursive-cast / spellbook known-spell infra); ADDTYPE
+applies non-self features via one shared-roll applySpellEffects pass (GemRB uses
+per-feature core->ApplyEffect); '+' extra cast skips a cold cache. Test gotcha
+pinned: the RANDOMIZE while-loop (pick != caster, :735) relies on a random roll —
+a constant-0 rng picks the caster forever (infinite loop); the test uses rng 0.99.
+18 pins in wild-surge-hardcoded.test.js. Verify: unit 1203 (1144 disc-gated-off),
+GRB_TEST_DATA=1 1203/1203, biome 12 baseline warnings, build:web ok. e2e skipped.

@@ -887,6 +887,14 @@
 			"notes": "Round 276: wild-magic surge check core. Roll(1,100,0) gate (roll<=5 && SURGEMOD) || FORCESURGE; SF_HLA|SF_TRIGGER + EFFECT_TAMING skips; check = roll+SURGEMOD+(forcesurge!=7?casterLevel:0); CHAOSSHIELD avert; 0<check<100 → wildmag.2da row-(check-1) replaces the cast spell, missing → abort. HandleHardcodedSurge (:1495) + wildSurgeMods spell-shaping (:705-937) + chaos-shield Parameter1 decrement unported (follow-ups). GetCasterLevel stands in as caster.level. 17 pins.",
 			"tests": ["packages/sim/test/wild-surge.test.js"],
 			"round": 276
+		},
+		{
+			"source": "core/Scriptable/Scriptable.cpp:1495-1598 (HandleHardcodedSurge), :696-795 (ModifyProjectile), :812 (CreateProjectile num_castings); core/Scriptable/Actor.h:225-236 (WSTC + WildSurgeSpellMods)",
+			"target": "packages/sim/src/spells.js (handleHardcodedSurge + applyWildSurgeMods + makeWildSurgeMods + WSTC, wired into continueCast + castSpellEnd)",
+			"status": "ported",
+			"notes": "Round 277: hardcoded surge cases (0/1/2/4/5/6/8 populate wildSurgeMods, '+' extra cast, default abort) + the ModifyProjectile spell-shaping (target_change_type SETTYPE/ADDTYPE/RANDOMIZE, saving_throw_mod, projectile_id, projectile_speed_mod, num_castings). Clones the spell so the cached SPL is untouched; clears mods after delivery. Cases '3' (recursive rerolls) + '7' (random known spell) no-op follow-ups; ADDTYPE uses one shared-roll pass; '+' skips cold cache. 18 pins.",
+			"tests": ["packages/sim/test/wild-surge-hardcoded.test.js"],
+			"round": 277
 		}
 	]
 }

@@ -47,8 +47,10 @@ brawl, party brawl, spell mid-fight).
   (op 281) landed r271 (IE_FORCESURGE / IE_SURGEMOD; STAT_MOD_VAR quirk ported). The
   surge **check** landed r276 (CheckWildSurge Scriptable.cpp:1425 — roll gate, check
   arithmetic, HLA/trigger/taming skips, chaos-shield avert, wildmag.2da lookup + spell
-  replacement; specs/wild-surge.md). HandleHardcodedSurge + wildSurgeMods spell-shaping
-  remain unported.
+  replacement; specs/wild-surge.md). **HandleHardcodedSurge + wildSurgeMods spell-shaping**
+  landed r277 (cases 0/1/2/4/5/6/8/'+'/default + ModifyProjectile target/saves/projectile/
+  speed/num_castings shaping). Remaining: recursive-reroll ('3') + random-known-spell ('7')
+  cases, chaos-shield counter decrement.
 
 ### Spellcasting resource loop — ✅ (rounds 189–190)
 

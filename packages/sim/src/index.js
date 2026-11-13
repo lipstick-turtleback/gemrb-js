@@ -324,6 +324,7 @@ export {
 	applyConRegen,
 	applyItemUsage,
 	applySpellEffects,
+	applyWildSurgeMods,
 	attackedBy,
 	canCast,
 	castSpellEnd,
@@ -342,6 +343,7 @@ export {
 	FX_TARGET,
 	getHeaderIndexFromLevel,
 	handleCastingStance,
+	handleHardcodedSurge,
 	LS_ADDXP,
 	LS_LEARN,
 	LS_MEMO,
@@ -349,6 +351,7 @@ export {
 	LS_STATS,
 	learnSpell,
 	MAIN_ABILITY_OPCODES,
+	makeWildSurgeMods,
 	matchIds,
 	OPCODE_AC,
 	OPCODE_BACKSTAB_MODIFIER,
@@ -398,6 +401,7 @@ export {
 	spellCastingTicks,
 	spellCoreAction,
 	TAMING_OPCODES,
+	WSTC,
 } from "./spells.js";
 export {
 	buildMaximumValues,

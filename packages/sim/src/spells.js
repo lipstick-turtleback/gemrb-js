@@ -1649,6 +1649,167 @@ export function checkWildSurge(caster, spell, game) {
 	return { surged: false, check, resRef: null, message: null };
 }
 
+/** Wild-surge target-change types (Actor.h:225–227). */
+export const WSTC = { SETTYPE: 1, ADDTYPE: 2, RANDOMIZE: 3 };
+
+/** WildSurgeSpellMods (Actor.h:228–236), zero-initialized (Actor.h:524 `{}`). */
+export function makeWildSurgeMods() {
+	return {
+		num_castings: 0,
+		num_wildrolls: 0,
+		projectile_id: 0,
+		target_change_type: 0,
+		target_type: 0,
+		projectile_speed_mod: 0,
+		saving_throw_mod: 0,
+	};
+}
+
+/**
+ * Scriptable::HandleHardcodedSurge (Scriptable.cpp:1495–1598) — the wildmag.2da
+ * rows that are not real spells. Format: `ID` / `ID.param1` / `+SPELLREF`
+ * (split on '.', :1504). Populates caster.wildSurgeMods (consumed by
+ * applyWildSurgeMods at delivery) and returns true (the cast continues), or
+ * false on the default case (:1590–1595, abort). Deviations: case '3'
+ * (recursive surge rerolls, :1524–1560) and case '7' (random known spell of the
+ * same level, :1573–1585) need the recursive-cast / spellbook known-spell
+ * infrastructure — unported follow-ups (no-op, the cast continues normally).
+ * The '+' extra cast (:1509 ApplySpell) applies the hot-cached spell; a cold
+ * cache skips it (the sim's async-load deviation, same as the surge replace).
+ */
+export function handleHardcodedSurge(caster, surgeSpell, _spell, game) {
+	if (!caster.wildSurgeMods) caster.wildSurgeMods = makeWildSurgeMods();
+	const mods = caster.wildSurgeMods;
+	const parts = surgeSpell.split(".");
+	const param1 = Number.parseInt(parts[1] ?? "0", 10) || 0;
+	switch (surgeSpell[0]) {
+		case "+": {
+			// :1509 cast normally, but also cast SPELLREF first on the caster.
+			const extra = surgeSpell.slice(1);
+			const spl = game?.spellLoader?.peek?.(extra);
+			if (spl) {
+				const level = surgeCasterLevel(caster);
+				const hi = getHeaderIndexFromLevel(spl.extHeaders, level, spl.flags);
+				applySpellEffects(caster, spl, hi, level, caster, game);
+			}
+			break;
+		}
+		case "0": // :1513 cast spell param1 times
+			mods.num_castings = param1;
+			break;
+		case "1": // :1517 change projectile id to param1
+			mods.projectile_id = param1;
+			break;
+		case "2": // :1521 also target target-type param1
+			mods.target_type = param1;
+			mods.target_change_type = WSTC.ADDTYPE;
+			break;
+		case "3": // :1524 roll param1 more times — unported follow-up
+			break;
+		case "4": // :1563 change the target type to param1
+			mods.target_type = param1;
+			mods.target_change_type = WSTC.SETTYPE;
+			break;
+		case "5": // :1567 change the target to a random actor
+			mods.target_change_type = WSTC.RANDOMIZE;
+			break;
+		case "6": // :1571 change saving throw (+param1)
+			mods.saving_throw_mod = param1;
+			break;
+		case "7": // :1573 random spell of the same level — unported follow-up
+			break;
+		case "8": // :1588 set projectile speed to param1 %
+			mods.projectile_speed_mod = param1;
+			break;
+		default:
+			return false; // :1590–1595 new spell not found, abort mid-surge
+	}
+	return true;
+}
+
+/**
+ * Scriptable::ModifyProjectile (Scriptable.cpp:696–795) + the num_castings limb
+ * of CreateProjectile (:812). Shapes the spell being cast by caster.wildSurgeMods
+ * at delivery: target_change_type reshapes feature.Target (:705–762),
+ * saving_throw_mod adds to feature.SavingThrowBonus (:765–770), projectile_id
+ * overrides the header's ProjectileAnimation (:773–786). GemRB copies the spell
+ * (`Spell spl(*splBase)`, :800) so the cached resource is untouched — we clone
+ * the header + effects. Returns the projectile shaping {speedMod, count} for the
+ * caller's Projectile creation (:789–794 speed, :812 count) and clears the mods
+ * (Scriptable.cpp:937 memset). RANDOMIZE picks a random area actor != caster
+ * (:731–758); ADDTYPE also applies the non-self features to the caster (:724).
+ */
+export function applyWildSurgeMods(caster, cast, world) {
+	const result = { speedMod: 0, count: 1 };
+	const mods = caster.wildSurgeMods;
+	if (!mods) return result;
+	caster.wildSurgeMods = null; // :937 consumed once
+	const header = cast.spell.extHeaders?.[cast.headerIndex];
+	if (!header) return result;
+	// Clone the spell header + effects so the cached SPL is not mutated.
+	const clonedEffects = (header.effects ?? []).map((fx) => ({ ...fx }));
+	const clonedHeader = { ...header, effects: clonedEffects };
+	const clonedSpell = {
+		...cast.spell,
+		extHeaders: cast.spell.extHeaders.map((h, i) => (i === cast.headerIndex ? clonedHeader : h)),
+	};
+	const map = caster.map ?? world?.maps?.find((m) => m.actors?.includes(caster));
+	switch (mods.target_change_type) {
+		case WSTC.SETTYPE: // :706–715
+			for (const fx of clonedEffects) fx.target = mods.target_type;
+			break;
+		case WSTC.ADDTYPE: {
+			// :724 also apply the non-self features to the caster (one pass,
+			// original targets — the sim's shared-roll applySpellEffects stands
+			// in for GemRB's per-feature core->ApplyEffect).
+			if (clonedEffects.some((fx) => fx.target !== FX_TARGET.SELF)) {
+				applySpellEffects(caster, clonedSpell, cast.headerIndex, cast.level, caster, world, {
+					skipSelf: true,
+				});
+			}
+			// :720–721 then retarget the self features to target_type.
+			for (const fx of clonedEffects) {
+				if (fx.target === FX_TARGET.SELF) fx.target = mods.target_type;
+			}
+			break;
+		}
+		case WSTC.RANDOMIZE: {
+			// :731–758 pick a random area actor (not the caster, when >1).
+			const actors = (map?.actors ?? []).filter((a) => !a.dead);
+			if (actors.length) {
+				let pick = actors[roll(world?.rng ?? Math.random, 1, actors.length, -1)];
+				if (actors.length > 1) {
+					while (pick === caster)
+						pick = actors[roll(world?.rng ?? Math.random, 1, actors.length, -1)];
+				}
+				cast.target = pick;
+				for (const fx of clonedEffects) {
+					if (fx.target === FX_TARGET.SELF) fx.target = FX_TARGET.PRESET;
+				}
+			}
+			break;
+		}
+		default: // 0 — do nothing (:760)
+			break;
+	}
+	if (mods.saving_throw_mod) {
+		// :765–770
+		for (const fx of clonedEffects)
+			fx.savingThrowBonus = (fx.savingThrowBonus ?? 0) + mods.saving_throw_mod;
+	}
+	if (mods.projectile_id) {
+		// :773–786
+		clonedHeader.projectileAnimation = mods.projectile_id;
+		for (const fx of clonedEffects) {
+			if (fx.target === FX_TARGET.SELF) fx.target = FX_TARGET.PRESET;
+		}
+	}
+	cast.spell = clonedSpell;
+	result.speedMod = mods.projectile_speed_mod; // :789–794 applied to pro.Speed
+	result.count = Math.max(1, mods.num_castings); // :812
+	return result;
+}
+
 /**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
@@ -2628,6 +2789,10 @@ export function damageActor(target, damage, damageType, hitter, modType = 0, wor
  *   the documented no-server deviation.
  */
 export function castSpellEnd(caster, cast, world) {
+	// Scriptable.cpp:696–795 ModifyProjectile + :812 num_castings: a wild surge
+	// shapes the spell (target / saves / projectile) before delivery. No-op for
+	// a normal cast (wildSurgeMods absent). Clones cast.spell, so read it after.
+	const surgeShape = applyWildSurgeMods(caster, cast, world);
 	const spell = cast.spell;
 	const spellID = spellResRefToNumber(cast.resRef) ?? 0;
 	const registry = world.scriptRegistry;
@@ -2674,8 +2839,10 @@ export function castSpellEnd(caster, cast, world) {
 			});
 			// Spell::GetProjectile + Map::AddProjectile (Spell.cpp:279–290,
 			// Map.cpp:2485–2501): the block lands when the flight arrives.
-			map.addProjectile(
-				new Projectile({
+			// CreateProjectile :812 replicates the projectile num_castings times;
+			// ModifyProjectile :789–794 scales pro.Speed (0 → 1).
+			for (let i = 0; i < surgeShape.count; i++) {
+				const pro = new Projectile({
 					def: proDef,
 					caster,
 					map,
@@ -2685,13 +2852,21 @@ export function castSpellEnd(caster, cast, world) {
 							skipSelf: true,
 							projectile: header.projectileAnimation,
 						}),
-				}),
-			);
+				});
+				if (surgeShape.speedMod) {
+					pro.speed = Math.floor((pro.speed * surgeShape.speedMod) / 100);
+					if (!pro.speed) pro.speed = 1;
+				}
+				map.addProjectile(pro);
+			}
 		} else {
 			// No server (tests), no map, area-extension .PRO (unported —
 			// spec §7), or a cold .pro cache: direct-apply route. Kick the
-			// cache load so later casts ride the projectile.
-			applySpellEffects(caster, spell, cast.headerIndex, cast.level, cast.target, world);
+			// cache load so later casts ride the projectile. num_castings
+			// ("cast spell param1 times", :1511) repeats the direct delivery.
+			for (let i = 0; i < surgeShape.count; i++) {
+				applySpellEffects(caster, spell, cast.headerIndex, cast.level, cast.target, world);
+			}
 			if (header && proDef === undefined && world.projectiles) {
 				world.projectiles.ensure(header.projectileAnimation);
 			}
@@ -3478,17 +3653,23 @@ function continueCast(owner, world, flags) {
 					});
 			}
 			if (surge._loaded === undefined) return undefined; // still loading
-			if (surge._loaded === null) {
+			if (surge._loaded) {
+				cast.resRef = surge.resRef;
+				cast.spell = surge._loaded;
+				surge.resRef = null;
+			} else if (!handleHardcodedSurge(owner, surge.resRef, cast.spell, world)) {
+				// :1479–1483 missing surge spell + HandleHardcodedSurge failed → abort.
 				releaseCast(owner, { ok: false, reason: "wild surge" });
 				return "done";
+			} else {
+				surge.resRef = null; // hardcoded case handled (mods populated)
 			}
-			cast.resRef = surge.resRef;
-			cast.spell = surge._loaded;
-			surge.resRef = null;
-		} else {
-			// No loader, or the surge spell is known-missing → abort.
+		} else if (!handleHardcodedSurge(owner, surge.resRef, cast.spell, world)) {
+			// No loader / known-missing → HandleHardcodedSurge (:1479); abort on fail.
 			releaseCast(owner, { ok: false, reason: "wild surge" });
 			return "done";
+		} else {
+			surge.resRef = null; // hardcoded case handled (mods populated)
 		}
 	}
 	// Scriptable.cpp:1346–1390 SpellCast. The `if (!level) level =
