@@ -72,7 +72,7 @@ these notes are the fine-grained view for the giant files).
 
 | File | LOC | Fns | Wave | Status | Progress |
 | --- | --- | --- | --- | --- | --- |
-| `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmgi |
+| `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + damage pipeline (HandleDamageTypeMods/ModifyDamage/Damage) + RE |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | 8,678 | 666 | 3 | partial | handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protec |
 | `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
@@ -92,7 +92,7 @@ these notes are the fine-grained view for the giant files).
 | `core/GameScript/Objects.cpp` | 1,389 | 147 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257 | 44 | 3 | not-started |  |
 | `core/Spellbook.cpp` | 1,157 | 57 | 1 | partial | _sim behavioral coverage only — faithful engine not started_ |
-| `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmgi |
+| `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + damage pipeline (HandleDamageTypeMods/ModifyDamage/Damage) + RE |
 | `core/GameData.cpp` | 1,115 | 51 | 1 | partial | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) |
 | `core/PathFinderScheduler.cpp` | 1,067 | 17 | 8 | not-started |  |
 | `core/PathFinder.cpp` | 1,035 | 27 | 8 | partial | _sim behavioral coverage only — faithful engine not started_ |

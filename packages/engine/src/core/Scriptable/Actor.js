@@ -14,7 +14,7 @@ import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { Movable } from "./Movable.js";
-import { IF } from "./Scriptable.js";
+import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
@@ -163,6 +163,11 @@ export class Actor extends Movable {
 		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
 		// (chunky-death / animation selection reads it).
 		this.lastDamageType = 0;
+		// the ArmorClass object (Actor.h) — AC slice is a later seam; RefreshEffects
+		// recomputes its wisdom/dexterity bonuses when present
+		this.AC = services.AC ?? null;
+		this.timeStartStep = 0; // game->Ticks stamp for an Immobile actor
+		this.previousStates = null; // last PCStats->States key (portrait diff)
 		// the actor's own effect queue (EffectQueue slice wires the real type)
 		this.fxqueue = services.fxqueue ?? null;
 		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
@@ -449,6 +454,27 @@ export class Actor extends Movable {
 			noExtraDifficultyDmg: false, // CFGCache.noExtraDifficultyDmg
 			damageModActor: () => null, // core->GetGame()->GetActorByGlobalID(damageMod)
 			IMM_GUARDIAN: 0, // IMM_GUARDIAN (EffectQueue.h) — PST only
+			// --- RefreshEffects seams (Actor.cpp:2740–2888) ---
+			// presentation (host view, rule 5): locked palette + overlay VVCs
+			setLockedPalette: null, // (name) → apply fullstone/fullwhite
+			onOverlayChange: null, // ({ actor, overlay, active }) host seam
+			vfxQueue: null, // owned spell-VVCs (effect_owned deactivation)
+			// game + class state the refresh consults (deep slices injected)
+			gameActorByGlobalID: () => null, // game->GetActorByGlobalID
+			getGlobal: () => 0, // game->GetGlobal (PST APPEARANCE)
+			gameTime: 0, // game->GameTime (delayed-HP hack)
+			realTime: 0, // game->RealTime (chargen CON-bonus window)
+			ticks: 0, // game->Ticks (Immobile step reset)
+			getPaladinLevel: () => 0,
+			getBarbarianLevel: () => 0,
+			getWisdomAC: () => 0,
+			getDexterityAC: () => 0,
+			hasPlayerClass: () => false,
+			refreshPCStats: null,
+			updateAnimationID: null,
+			addBonusSpells: null,
+			immobile: () => false,
+			checkPuppet: null,
 			...this.services,
 		};
 	}
@@ -596,6 +622,176 @@ export class Actor extends Movable {
 				if (f) f(this, previous[i], this.Modified[i]);
 			}
 		}
+	}
+
+	/**
+	 * RefreshEffects (Actor.cpp:2740–2888) — the stat-rebuild orchestration, in
+	 * upstream's exact order. This is the loop that makes the effect queue and
+	 * the PCF system actually govern an actor each tick:
+	 *
+	 *   1. deactivate effect-owned spell VVCs (re-asserted by the effects below)
+	 *   2. palette changes not owned by persistent effects (petrified / frozen)
+	 *   3. the 3ed ability-based save bonuses, BEFORE effects (they may roll)
+	 *   4. fxqueue.ApplyAllEffects(this)
+	 *   5. puppet re-link, then release PrevStats
+	 *   6. trigger pass: mark processed + snap out of charm when the charmer
+	 *      attacks us
+	 *   7. AC wisdom/dexterity recompute
+	 *   8. RefreshPCStats for player-class actors, then the sex-change anim bump
+	 *   9. the delayed HP adjustment hack (runs before this tick's PCFs)
+	 *  10. the haste APR tail (applyHasteApr)
+	 *  11. the PCF dispatch loop (dispatchPCFs)
+	 *  12. the manual sanctuary overlay re-assert (no PCF: they'd trample)
+	 *  13. bonus spells, iwd2 barbarian speed, portrait-icon diff, Immobile
+	 *
+	 * Deep game/animation/PCStats limbs ride injected seams (documented per
+	 * branch); everything BG2-critical — 1–6, 9–13 — is faithful law here.
+	 */
+	refreshEffects(first = false, previous = null) {
+		const s = this.svc();
+		const prev = previous ?? this.PrevStats ?? this.BaseStats;
+
+		// 1. VVCs controlled by stats: effect_owned ones go inactive until re-added
+		if (s.vfxQueue) {
+			for (const vvc of s.vfxQueue) {
+				if (vvc.effect_owned) vvc.active = false;
+			}
+		}
+
+		// 2. locked palette for petrified / frozen (presentation seam)
+		if (s.setLockedPalette) {
+			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_PETRIFIED) s.setLockedPalette(this, "fullstone");
+			else if (this.Modified[IE.IE_STATE_ID] & IE.STATE_FROZEN)
+				s.setLockedPalette(this, "fullwhite");
+		}
+
+		// 3. 3ed save bonuses, given BEFORE the effects so they may roll extra
+		if (s.third) {
+			this.Modified[IE.IE_SAVEWILL] += this.getAbilityBonus(IE.IE_WIS);
+			this.Modified[IE.IE_SAVEREFLEX] += this.getAbilityBonus(IE.IE_DEX);
+			this.Modified[IE.IE_SAVEFORTITUDE] += this.getAbilityBonus(IE.IE_CON);
+			// paladins add their charisma modifier to all three saves
+			if (s.getPaladinLevel(this)) {
+				const chr = this.getAbilityBonus(IE.IE_CHR);
+				this.Modified[IE.IE_SAVEWILL] += chr;
+				this.Modified[IE.IE_SAVEREFLEX] += chr;
+				this.Modified[IE.IE_SAVEFORTITUDE] += chr;
+			}
+		}
+
+		// 4. the effects themselves
+		if (this.fxqueue) this.fxqueue.applyAllEffects(this);
+
+		// 5. puppet re-link + release the previous snapshot
+		const puppetId = prev[IE.IE_PUPPETID];
+		if (puppetId && s.checkPuppet) {
+			s.checkPuppet(this, s.gameActorByGlobalID(puppetId), prev[IE.IE_PUPPETTYPE]);
+		}
+		this.PrevStats = null;
+
+		// 6. trigger pass — mark processed, and break charm when the charmer hits us
+		for (const trigger of this.triggers) {
+			trigger.flags |= TEF_PROCESSED_EFFECTS;
+			if (trigger.triggerID !== TRIGGER.attackedby) continue;
+			const attacker = s.gameActorByGlobalID(this.objects.LastAttacker);
+			if (!attacker) continue;
+			let revertToEA = 0;
+			if (
+				this.Modified[IE.IE_EA] === IE.EA_CHARMED &&
+				attacker.getStat(IE.IE_EA) <= IE.EA_GOODCUTOFF
+			) {
+				revertToEA = IE.EA_ENEMY;
+			} else if (
+				this.Modified[IE.IE_EA] === IE.EA_CHARMEDPC &&
+				attacker.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF
+			) {
+				revertToEA = IE.EA_PC;
+			}
+			if (!revertToEA) continue;
+			// remove only the plain charm effect
+			let charmfx = this.fxqueue?.hasEffectWithParam(
+				s.resolveEffect({ name: "State:Charmed", opcode: -1 }),
+				1,
+			);
+			if (!charmfx)
+				charmfx = this.fxqueue?.hasEffectWithParam(
+					s.resolveEffect({ name: "State:Charmed", opcode: -1 }),
+					1001,
+				);
+			if (charmfx) {
+				this.setStat(IE.IE_EA, revertToEA, 1);
+				this.fxqueue.removeEffect(charmfx);
+			}
+		}
+
+		// 7. AC wisdom / dexterity bonuses (recomputed: stats or gear may change)
+		if (this.AC) {
+			this.AC.setWisdomBonus(s.getWisdomAC(this));
+			this.AC.setDexterityBonus(s.getDexterityAC(this));
+		}
+
+		// 8. player-class stat recalc + animation id bump on a sex change
+		if (s.hasPlayerClass(this) && s.refreshPCStats) s.refreshPCStats(this);
+		let pstAppearance = 0;
+		if (s.pstflags) pstAppearance = s.getGlobal("APPEARANCE", 0);
+		if (
+			this.Modified[IE.IE_SEX] !== this.BaseStats[IE.IE_SEX] &&
+			!pstAppearance &&
+			s.updateAnimationID
+		) {
+			s.updateAnimationID(this, true);
+		}
+
+		// 9. the delayed HP adjustment hack (fired by last tick's PCFs)
+		if (first && this.Timers.checkHP === 2) {
+			this.Timers.checkHPTime = s.gameTime; // could not set this in the ctor
+		} else if (this.Timers.checkHP && this.Timers.checkHPTime !== s.gameTime) {
+			this.Timers.checkHP = 0;
+			let newHP = this.BaseStats[IE.IE_HITPOINTS];
+			if (s.realTime < 1000) newHP += this.Timers.lastConBonus; // fresh out of chargen
+			if (!(this.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD)) {
+				pcf_hitpoint(this, 0, newHP);
+			}
+		}
+
+		// 10. haste APR — must run after ALL other modifiers (incl. RefreshPCStats)
+		this.applyHasteApr();
+
+		// 11. the post-change function pass
+		this.dispatchPCFs(first, prev);
+
+		// 12. sanctuary overlays re-asserted manually, without PCFs (they trample)
+		if (this.Modified[IE.IE_SANCTUARY] !== this.BaseStats[IE.IE_SANCTUARY]) {
+			pcf_sanctuary(this, this.BaseStats[IE.IE_SANCTUARY], this.Modified[IE.IE_SANCTUARY]);
+		}
+
+		// 13. bonus spellbooks, iwd2 barbarian speed, portrait diff, Immobile
+		if (s.addBonusSpells) s.addBonusSpells(this);
+		if (s.third && s.getBarbarianLevel(this)) this.Modified[IE.IE_MOVEMENTRATE] += 1;
+		if (s.onPortraitRefresh && this.hasPCStats) {
+			const states = this.portraitKey();
+			if (states !== this.previousStates) {
+				s.onPortraitRefresh(this);
+				this.previousStates = states;
+			}
+		}
+		if (s.immobile(this)) this.timeStartStep = s.ticks;
+	}
+
+	/**
+	 * RefreshEffects() no-arg overload (Actor.cpp:2890–2894) — the entry callers
+	 * actually use: `first = !(IF_INITIALIZED)`, and Modified is reset from Base
+	 * (ResetStats) before the orchestration re-applies every effect.
+	 */
+	refreshEffectsNow() {
+		const first = !(this.InternalFlags & IF.INITIALIZED);
+		const prev = this.resetStats(first);
+		this.refreshEffects(first, prev);
+	}
+
+	/** Stable key over the portrait-icon set (the PCStats->States bitset twin). */
+	portraitKey() {
+		return [...this.portraitStates].sort((a, b) => a - b).join(",");
 	}
 
 	/**
@@ -908,4 +1104,29 @@ export function pcf_stat_wis(actor, _o, n) {
 }
 export function pcf_stat_cha(actor, _o, n) {
 	pcf_stat(actor, n, IE.IE_CHR);
+}
+
+/** OVERLAY_COUNT (overlays.h:14) — the IE_SANCTUARY bitfield width. */
+export const OVERLAY_COUNT = 32;
+
+/**
+ * pcf_sanctuary (Actor.cpp:1367–1382) — the sanctuary/globe overlay re-assert.
+ * Walks the changed overlay bits (`newValue ^ oldValue`) over OVERLAY_COUNT and
+ * adds (handle_overlay) or removes (RemoveVVCells) each overlay's VVC. Both are
+ * presentation (rule 5), so this rides the `onOverlayChange` host seam
+ * ({ actor, overlay, active }) — the sim-side twin is pcf.js pcfSanctuary.
+ * OV_SANCTUARY=0 / OV_SHIELDGLOBE=3 / OV_MINORGLOBE=6 (overlays.h).
+ */
+export function pcf_sanctuary(actor, oldValue, newValue) {
+	const changed = (newValue ^ oldValue) >>> 0;
+	if (!changed) return;
+	const { onOverlayChange } = actor.svc();
+	if (!onOverlayChange) return;
+	for (let i = 0; i < OVERLAY_COUNT; i++) {
+		const mask = (1 << i) >>> 0;
+		if (changed & mask) {
+			if (newValue & mask) onOverlayChange({ actor, overlay: i, active: true });
+			else if (oldValue & mask) onOverlayChange({ actor, overlay: i, active: false });
+		}
+	}
 }

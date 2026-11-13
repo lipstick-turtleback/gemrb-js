@@ -3037,10 +3037,11 @@
 				"packages/engine/test/actor-pcf.test.js",
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/actor-damage.test.js",
+				"packages/engine/test/actor-refresh.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 334,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmginfo resistance law, stoneskin soak, chunky-death, HP write via SetBase→pcf_hitpoint→Die); GetDefense/PerformAttack/combat + RefreshEffects ordering + class levels pending"
+			"round": 335,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + damage pipeline (HandleDamageTypeMods/ModifyDamage/Damage) + REFRESHEFFECTS orchestration (the no-arg overload, reset→ApplyAllEffects→3ed saves→charm snap→AC→delayed-HP→haste APR→PCF dispatch→sanctuary overlays→barbarian/portrait/immobile) + pcf_sanctuary; GetDefense/PerformAttack/combat + class levels pending"
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3054,10 +3055,11 @@
 				"packages/engine/test/actor-pcf.test.js",
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/actor-damage.test.js",
+				"packages/engine/test/actor-refresh.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 334,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + DAMAGE PIPELINE (HandleDamageTypeMods/ModifyDamage/Damage: dmginfo resistance law, stoneskin soak, chunky-death, HP write via SetBase→pcf_hitpoint→Die); GetDefense/PerformAttack/combat + RefreshEffects ordering + class levels pending"
+			"round": 335,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait icons + damage pipeline (HandleDamageTypeMods/ModifyDamage/Damage) + REFRESHEFFECTS orchestration (the no-arg overload, reset→ApplyAllEffects→3ed saves→charm snap→AC→delayed-HP→haste APR→PCF dispatch→sanctuary overlays→barbarian/portrait/immobile) + pcf_sanctuary; GetDefense/PerformAttack/combat + class levels pending"
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,

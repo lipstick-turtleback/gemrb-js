@@ -7385,3 +7385,40 @@ Actor through resistance → stoneskin soak → HP loss → death routing.
   Tortoise Shell, cleave, the drain/cap-to-source bits, the stunning
   "sleep-instead-of-die" path (needs ApplyEffectCopy), combat feedback strings,
   reputation + autopause side effects.
+
+## 2026-11-13 — round 335: RefreshEffects — the stat-rebuild orchestration (wave 2)
+
+The effect queue + PCF system now actually govern an actor each tick (305 engine
+pins). This was the missing linchpin: without it, ApplyEffect only ran on direct
+application and nothing rebuilt Modified from Base + effects on the periodic pass.
+
+- **RefreshEffects(first, previous)** (Actor.cpp:2740–2888, 149 lines) ported in
+  upstream's exact 13-step order: (1) deactivate effect-owned VVCs, (2) locked
+  palette for petrified/frozen, (3) 3ed ability save bonuses BEFORE effects (so
+  they may roll), (4) `fxqueue.applyAllEffects(this)`, (5) puppet re-link then
+  `PrevStats = null`, (6) trigger pass marking TEF_PROCESSED_EFFECTS + the charm
+  snap-out, (7) AC wisdom/dexterity recompute, (8) RefreshPCStats + sex-change
+  animation bump, (9) the delayed-HP hack, (10) haste APR tail, (11) the PCF
+  dispatch loop, (12) manual sanctuary overlay re-assert, (13) bonus spells /
+  iwd2 barbarian speed / portrait diff / Immobile step-timer.
+- **The no-arg `refreshEffectsNow()` overload** (Actor.cpp:2890–2894) is the real
+  public entry callers use: `first = !(IF_INITIALIZED)` then
+  `RefreshEffects(first, ResetStats(first))`. Pinned that it resets Modified from
+  Base before re-applying effects (a hand-corrupted Modified is re-derived, not
+  kept) — the two-arg form alone does NOT reset, which is the faithful split.
+- **pcf_sanctuary** (Actor.cpp:1367–1382) + OVERLAY_COUNT(32): walks the changed
+  overlay bits (`newValue ^ oldValue`) and rides the `onOverlayChange` host seam
+  (the sim-side twin, already documented in stat-mods.md:935). RefreshEffects
+  re-asserts it manually with PCFs off so the overlays don't trample each other.
+- **Charm snap-out** (Actor.cpp:2785–2812): on an `attackedby` trigger, a charmed
+  actor (EA_CHARMED) attacked by a good-aligned foe reverts to EA_ENEMY (and
+  EA_CHARMEDPC by an evil foe → EA_PC), removing ONLY the plain charm effect
+  (State:Charmed param2 1 or 1001). `RemoveEffect` ERASES from the queue
+  (EffectQueue.cpp:418), it does not tombstone with JUST_EXPIRED — pinned both
+  the revert and the erase (a test caught my wrong tombstone assumption).
+- **Deep limbs injected** (documented per branch): VVC queue, locked palette,
+  puppet check, AC object wisdom/dex, RefreshPCStats, UpdateAnimationID,
+  AddBonusSpells, class levels (paladin/barbarian), getGlobal, Immobile, and the
+  game-time/real-time/ticks scalars. Everything BG2-critical (steps 1–6, 9–13) is
+  faithful law; the 3ed save-bonus and barbarian-speed steps are feature-gated
+  (`third`) and pinned both ways.
