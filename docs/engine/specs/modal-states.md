@@ -162,11 +162,17 @@ overridable via `actor.tryToHide`). The silenced message rides the
 8. `roll > chance` → HideFailed(reason 0, skill, roll), return false (:11158).
 9. success: `VerbalConstant(Verbal::Hide)` if not continuation (:11162), return true.
 
-Dependencies to port first: `GetArmorSkillPenalty` (Actor.cpp:11371), `SeeAnyOne`
-(:11067, enemy visibility/detection), `GetLightLevel` (the area lightmap),
-`HideFailed` (:11036 — applies a 1-round fx_disable_button ACT_STEALTH effect),
-IE_STEALTH stat, the kit check. `ref_lightness` is a GemRB constant. The 3ed
-branches (crelight table, d20 roll, TryToHideIWD2) are dead on BG2.
+Dependencies to port first: `SeeAnyOne` (:11067, enemy visibility/detection),
+`GetLightLevel` (the area lightmap), `HideFailed` (:11036 — applies a 1-round
+fx_disable_button ACT_STEALTH effect), IE_STEALTH stat, the kit check.
+`ref_lightness` is a GemRB constant. The 3ed branches (crelight table, d20 roll,
+TryToHideIWD2) are dead on BG2.
+
+**BG2 simplification (dug round 283):** `GetArmorSkillPenalty` (Actor.cpp:11371)
+opens with `if (!third) return 0;` (:11382) — on BG2 the armor check penalty is
+**always 0**, so step 3's roll is just `LuckyRoll(1, 100, 0)`. No armor-penalty
+port is needed for BG2 (the whole armor/shield weight-class feat machinery is
+3ed-only).
 
 ## Tests
 
