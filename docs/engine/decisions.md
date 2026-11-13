@@ -6293,3 +6293,15 @@ is duplication of responses)", no consumer in core; the gap-review interjection 
 corrected accordingly. (2) BonusSpells/ClearBonus (Spellbook.cpp:660/678) confirmed to
 require the slot model. Verify: unit 1336 (1277 disc-gated-off), GRB_TEST_DATA=1
 1336/1336, biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 298: pcf_gold auto-donate + Game::AddGold (Actor.cpp:1277)
+
+Ported the first individual gameplay PCF on the round-296 loop. pcfGold (pcf.js) ports
+Actor.cpp:1277–1287: a party member auto-donates their carried gold to the party pool (a
+GemRB convenience, not the original engine); the gold is read from the BASE stat
+(IE_GOLD) and zeroed; UseAsLibrary (test runners) disables it so saves appear identical.
+Game.addGold (game.js) ports Game::AddGold (clamp the pool at 0; GotGold/LostGold ride
+the onDisplayString host seam). New game.partyGold + STAT.GOLD=45. The handler registers
+via game.pcfRegistry (Map STAT.GOLD → pcfGold). 7 pins in pcf-gold.test.js (incl. the
+PCF-loop integration). Verify: unit 1343 (1284 disc-gated-off), GRB_TEST_DATA=1
+1343/1343, biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.

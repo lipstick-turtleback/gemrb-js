@@ -312,6 +312,7 @@ export {
 	normalizeDeltas,
 	scaleDeltas,
 } from "./pathfinder.js";
+export { pcfGold } from "./pcf.js";
 export {
 	createProjectileServer,
 	DEFAULT_PROJECTILE,

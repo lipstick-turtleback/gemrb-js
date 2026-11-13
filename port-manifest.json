@@ -1055,6 +1055,14 @@
 			"notes": "Round 297: GetBonusSpells WIS bonus priest-slot table lookup (ability 0/no table → 9-zero NoBonus, else row for ability score). mxsplwis retail table injected (game.mxsplWis). BonusSpells application needs SlotCount/SlotCountWithBonus slot model (architectural follow-up). Interjection flag dug dead/unknown in GemRB (Dialog.h:22). 4 pins bonus-spells.test.js.",
 			"tests": ["packages/sim/test/bonus-spells.test.js"],
 			"round": 297
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:1277-1287 (pcf_gold); core/Game.cpp (Game::AddGold)",
+			"target": "packages/sim/src/pcf.js (pcfGold) + packages/sim/src/game.js (partyGold + addGold) + packages/sim/src/stats.js (STAT.GOLD)",
+			"status": "ported",
+			"notes": "Round 298: first individual gameplay PCF. pcfGold auto-donates a party member's base gold to the party pool (GemRB convenience), zeroes it; UseAsLibrary disables. Game.addGold clamps at 0, GotGold/LostGold via onDisplayString. Registers via game.pcfRegistry. 7 pins pcf-gold.test.js.",
+			"tests": ["packages/sim/test/pcf-gold.test.js"],
+			"round": 298
 		}
 	]
 }

@@ -861,6 +861,17 @@ base/permanent mode is exact); the chargen RealTime<1000 lastConBonus limb (:283
 is unported; the sim reads actor.hp (the base-HP stand-in). 13 pins in
 maxhp-modifier.test.js.
 
+### Individual gameplay PCFs
+
+- **pcf_gold** (Actor.cpp:1277–1287 — ported round 298, pcf.js): a party member
+  auto-donates their carried gold (BASE IE_GOLD) to the party pool and zeroes it — a
+  GemRB convenience, not the original engine; UseAsLibrary disables it. Game.addGold
+  (game.js) clamps the pool at 0 (GotGold/LostGold via onDisplayString). Registers via
+  `game.pcfRegistry.set(STAT.GOLD, pcfGold)`. 7 pins in pcf-gold.test.js.
+- The remaining gameplay PCFs (pcf_xp level-up feedback — GUI-dependent; pcf_reputation
+  fallen ranger/paladin — RemoveRangerHood/RemovePaladinHood + UpdateHappiness;
+  pcf_morale_break) land with their subsystems.
+
 ### PCF post-change loop (Actor.cpp:2858–2864 — ported round 296)
 
 After ALL modifiers (effects + RefreshPCStats + checkHP), RefreshEffects walks every

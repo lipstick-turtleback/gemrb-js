@@ -68,6 +68,8 @@ export class Game extends Scriptable {
 		this.gameTime = 0;
 		/** Party reputation, stored ×10 (Game.h Reputation; 100 = rep 10). */
 		this.reputation = 100;
+		/** Party gold pool (Game.h PartyGold) — pcf_gold auto-donates member gold here. */
+		this.partyGold = 0;
 		/**
 		 * Game::GameControlStatus (Game.h:69–77) — bitset fed by script
 		 * actions: HideGUI/UnhideGUI toggle CS_HIDEGUI (0x10, Game.h:73)
@@ -257,6 +259,19 @@ export class Game extends Scriptable {
 	/** Game::SetReputation (Game.cpp:1391): clamp to [min,200] (×10 scale). */
 	setReputation(r, min = 0) {
 		this.reputation = Math.max(min, Math.min(200, r));
+	}
+
+	/** Game::AddGold (Game.cpp) — add to the party pool, clamped at 0; the
+	 * GotGold/LostGold display rides the onDisplayString host seam (rule 5). */
+	addGold(add) {
+		if (!add) return;
+		const old = this.partyGold;
+		this.partyGold = Math.max(0, old + add);
+		if (old < this.partyGold) {
+			this.onDisplayString?.({ kind: "gotGold", amount: this.partyGold - old });
+		} else {
+			this.onDisplayString?.({ kind: "lostGold", amount: old - this.partyGold });
+		}
 	}
 
 	/** Game::GetTotalPartyLevel (Game.cpp) — the sum of the party's character

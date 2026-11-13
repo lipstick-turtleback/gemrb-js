@@ -151,6 +151,7 @@ export const STAT = Object.freeze({
 	CON: 41,
 	CHR: 42,
 	REPUTATION: 48, // IE_REPUTATION, ie_stats.h:270 — GetReaction non-PC rep source
+	GOLD: 45, // IE_GOLD, ie_stats.h:267 — the actor's carried gold (pcf_gold auto-donate)
 	FEATS1: 131, // IE_FEATS1, ie_stats.h:394 — feat bitfield word 0 (feats 0–31)
 	FEATS2: 132, // IE_FEATS2, ie_stats.h:396 — feat bitfield word 1 (feats 32–63)
 	FEATS3: 133, // IE_FEATS3, ie_stats.h:398 — feat bitfield word 2 (feats 64–95)
