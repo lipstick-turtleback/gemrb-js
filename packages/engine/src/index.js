@@ -116,6 +116,16 @@ export {
 	seedInstance,
 } from "./core/RNG.js";
 export {
+	IE_SPELL_TYPE_SONG,
+	IE_SPL,
+	NUM_SPELL_TYPES,
+	PEF_LINE,
+	SPL_FLAGS,
+	SPLExtHeader,
+	Spell,
+	TAMING_OPCODES,
+} from "./core/Spell.js";
+export {
 	DataStream,
 	GEM_CURRENT_POS,
 	GEM_STREAM_END,

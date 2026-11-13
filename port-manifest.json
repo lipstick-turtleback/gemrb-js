@@ -2908,14 +2908,22 @@
 			"functions": 7,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Spell.js",
+			"tests": ["packages/engine/test/spell.test.js"],
+			"round": 314,
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept"
 		},
 		"core/Spell.h": {
 			"loc": 163,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Spell.js",
+			"tests": ["packages/engine/test/spell.test.js"],
+			"round": 314,
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept"
 		},
 		"core/Spellbook.cpp": {
 			"loc": 1157,

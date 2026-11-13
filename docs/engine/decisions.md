@@ -6743,3 +6743,35 @@ and every subsystem reads.
   until EffectQueue::ResolveEffect lands. The SELF-vs-projectile split, the
   RechargeFlags→SourceFlags stamp, and the PST pulse glow (PAL32[16]→RGB,
   speed 128<<16) are pinned with stub services.
+
+## 2026-11-13 — round 314: Spell record (wave 1) — the IE_SPELL_TYPE_SONG quirk
+
+`core/Spell.h/.cpp` verified (123 engine pins). The .spl record completes the
+Effect/Item/Spell data-class trio every importer and subsystem reads.
+
+- **Spell + SPLExtHeader** verbatim; SPL_FLAGS usability registry (exported
+  under that name to avoid colliding with Effect.js's SF save flags — upstream
+  uses SF_ for both), IE_SPL types (ITEM 0…SONG 5), NUM_SPELL_TYPES 6.
+- **Pure methods exact**: GetExtHeader forces header 0 under SIMPLIFIED_DURATION
+  _before_ the bounds check (so getExtHeader(9) returns header 0, not null);
+  GetHeaderIndexFromLevel's RequiredLevel scan (simplified → level is the
+  index); GetCastingDistance = min(header Range, visual range), TARGET_DEAD →
+  0x7fffffff, level floored at 1; ContainsDamageOpcode breaks after header 0
+  when simplified; ContainsTamingOpcode ignores casting_features.
+- **QUIRK KEPT — IE_SPELL_TYPE_SONG = 3** (Spellbook.h:53): GetEffectBlock's
+  song-duration branch compares SpellType (an IE_SPL_* value) against 3, which
+  is PSION, not SONG (5). The branch fires for psion spells; songs are
+  untouched. Upstream bug, GemRB is the oracle — pinned both directions.
+- **Taming opcodes dug** (EFFECT_TAMING EffectDesc flags, FXOpcodes.cpp): BG2
+  set = {32 Cure:Death, 192 FindFamiliar, 214 CastFromList, 232
+  CastSpellOnCondition, 234 CreateContingency, 256 Sequencer:Store, 257
+  Sequencer:Create}. PEF_LINE = 16384 (Projectile.h:80, scorcher).
+- **Service-injected methods** (same pattern as Item): GetEffectBlock (the
+  CasterLevel/InventorySlot 0xffff/SourceFlags+SF_HOSTILE/CasterID/SpellLevel
+  stamps, PST-friendly = !(Hostile&4), simplified-duration TimePerLevel hack,
+  AdjustPSTDurations spldurat override, mage/priest duration-mod stats 53/54,
+  splfocus save bonuses, target override, SELF split); AddCastingGlow (BG2
+  CHA_{g}{t}{nn} vs BG1 CAS_P{t}{min(cgsound,9)}{g} naming, gender sound
+  selection, op 140 ABSOLUTE glow); GetProjectile (the iwd scorcher 108/PEF_LINE
+  3d6 payload hardcode). Defaults use BG2 effects.ids values until the wave-3
+  EffectQueue resolver lands.
