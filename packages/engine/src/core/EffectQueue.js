@@ -368,6 +368,30 @@ export class EffectQueue {
 		}
 	}
 
+	/** RemoveAllEffectsWithResource (EffectQueue.cpp:1513–1524). */
+	removeAllEffectsWithResource(opcode, resource) {
+		if (opcode < 0) return;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (fx.Resource !== resource) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
+	/** RemoveAllEffectsWithParam (EffectQueue.cpp:1572–1585) — param1=false matches Parameter2. */
+	removeAllEffectsWithParam(opcode, param, param1 = false) {
+		if (opcode < 0) return;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (param1) {
+				if (fx.Parameter1 !== param) continue;
+			} else if (fx.Parameter2 !== param) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
 	/** RemoveEquippingEffects (EffectQueue.cpp:1396–1409). */
 	removeEquippingEffects(slotCode) {
 		let removed = false;

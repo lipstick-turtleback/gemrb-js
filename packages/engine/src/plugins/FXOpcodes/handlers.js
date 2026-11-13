@@ -16,10 +16,12 @@
 
 import { FX_DURATION } from "../../core/Effect.js";
 import { EFFECT_FLAGS, FX_RESULT, IMM } from "../../core/EffectQueue.js";
+import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE } from "../../includes/ie_stats.js";
+import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 
 // STAT_MOD / BASE_MOD / STAT_BIT_OR (EffectQueue.h:87–118)
 const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
@@ -180,9 +182,105 @@ function fxPoisonResistance(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// --- state setters / cures (FXOpcodes.cpp) ---------------------------------
+
+/**
+ * The Eye of Fortitude (Seven Eyes) prelude shared by several state setters
+ * (FXOpcodes.cpp:2188, 2403, 3060, 3279). Returns true → the caller ABORTs.
+ * On BG2 the EyeOfFortitude ref is unregistered (resolveEffect → -2) and the
+ * EXTSTATE bit is never set, so this is inert; ported faithfully for iwd2/pst.
+ */
+function eyeOfFortitude(target, ctx) {
+	if (!target.extstateGet(IE.EXTSTATE_EYE_FORT)) return false;
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfFortitude"));
+	if (ctx.spellbookRemoveSpell) ctx.spellbookRemoveSpell(target, SevenEyes[OpcodeParams.EYE_FORT]);
+	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_FORT, false);
+	return true;
+}
+
+// fx_set_nondetection_state (op 0x45) / fx_cure_nondetection_state (0x46)
+function fxSetNondetection(_o, target, fx) {
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_NONDET);
+	else target.stateSet(IE.STATE_NONDET);
+	return FX_RESULT.PERMANENT;
+}
+function fxCureNondetection(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_NONDET);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Nondetection"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_silenced_state (op 0x26) / fx_cure_silenced_state (0x30)
+function fxSetSilenced(_o, target, fx, ctx) {
+	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_SILENCED);
+	else target.stateSet(IE.STATE_SILENCED);
+	return FX_RESULT.PERMANENT;
+}
+function fxCureSilenced(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_SILENCED);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Silenced"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_deaf_state (op 0x50) / fx_cure_deaf_state (0x51)
+function fxSetDeaf(_o, target, _fx, ctx) {
+	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
+	// adopted IWD2 method: spell failure handled internally via the spell state
+	if (target.setSpellState(OpcodeParams.SS_DEAF)) return FX_RESULT.APPLIED;
+	target.extstateSet(IE.EXTSTATE_DEAF); // iwd1/how needs this
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.DEAFNESS);
+	return FX_RESULT.APPLIED;
+}
+function fxCureDeaf(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Deafness"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
+function fxSetStun(_o, target, fx, ctx) {
+	// the original engine skips this effect if the target is dead
+	if (target.stateGet(IE.STATE_DEAD) || ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED; // iwd ext
+	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
+	if (fx.Parameter2 === 2 && fx.FirstApply) {
+		// power word stun (iwd2) — don't reroll the duration next time
+		return ctx.powerWordStunIwd2 ? ctx.powerWordStunIwd2(target, fx) : FX_RESULT.APPLIED;
+	}
+	target.stateSet(IE.STATE_STUNNED);
+	target.addPortraitIcon(ctx.hasFeature(GFFlags.IWD2_SCRIPTNAME) ? PI.STUN_IWD : PI.STUN);
+	if (fx.Parameter2 === 1) target.setSpellState(OpcodeParams.SS_AWAKE);
+	return FX_RESULT.APPLIED;
+}
+function fxCureStun(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_STUNNED);
+	const q = target.fxqueue;
+	q.removeAllEffects(ctx.resolveEffect("State:Stun"));
+	q.removeAllEffects(ctx.resolveEffect("State:HoldNoIcon"));
+	q.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.HELD);
+	q.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.HOPELESS);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_feebleminded_state (op 0x4c) / fx_cure_feebleminded_state (0x4d)
+function fxSetFeeblemind(_o, target, _fx, ctx) {
+	target.stateSet(IE.STATE_FEEBLE);
+	target.setStat(IE.IE_INT, 3, 0); // STAT_SET(IE_INT, 3)
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.FEEBLEMIND);
+	// always stored (FX_APPLIED): the portrait icon + int stat need curing
+	return FX_RESULT.APPLIED;
+}
+function fxCureFeeblemind(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_FEEBLE);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Feeblemind"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.FEEBLEMIND);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /**
  * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
- * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel }.
+ * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel,
+ *        inCutSceneMode, spellbookRemoveSpell, powerWordStunIwd2 }.
  * Returns EffectDesc[] ready for OpcodeRegistry.registerOpcodes.
  */
 export function buildFxOpcodes(ctx = {}) {
@@ -192,6 +290,9 @@ export function buildFxOpcodes(ctx = {}) {
 		getSpellAbilityDie: () => 6,
 		getMonkLevel: () => 0,
 		resolveEffect: () => -1,
+		inCutSceneMode: () => false,
+		spellbookRemoveSpell: null,
+		powerWordStunIwd2: null,
 		...ctx,
 	};
 	// wrap each handler to inject ctx as the 4th arg (dispatch calls 3)
@@ -273,5 +374,16 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("MagicDamageResistanceModifier", wrap(fxMagicDamageResistance), 0),
 		makeEffectDesc("MagicResistanceModifier", wrap(fxMagicResistance), 0),
 		makeEffectDesc("PoisonResistanceModifier", wrap(fxPoisonResistance), 0),
+		// --- state setters / cures ---
+		makeEffectDesc("State:Nondetection", wrap(fxSetNondetection), 0),
+		makeEffectDesc("Cure:Nondetection", wrap(fxCureNondetection), 0),
+		makeEffectDesc("State:Silenced", wrap(fxSetSilenced), 0),
+		makeEffectDesc("Cure:Silence", wrap(fxCureSilenced), 0),
+		makeEffectDesc("State:Deafness", wrap(fxSetDeaf), 0),
+		makeEffectDesc("Cure:Deafness", wrap(fxCureDeaf), 0),
+		makeEffectDesc("State:Stun", wrap(fxSetStun), 0),
+		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
+		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),
+		makeEffectDesc("Cure:Feeblemind", wrap(fxCureFeeblemind), 0),
 	];
 }

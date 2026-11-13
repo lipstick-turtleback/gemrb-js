@@ -20,7 +20,9 @@ import {
 	IF,
 	IMM,
 	MOD_TYPE,
+	OpcodeParams,
 	OpcodeRegistry,
+	PI,
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
@@ -37,9 +39,19 @@ const BG2_EFFECTS_IDS = {
 	29: "ElectricityResistanceModifier",
 	30: "FireResistanceModifier",
 	31: "MagicDamageResistanceModifier",
+	38: "State:Silenced",
 	44: "StrengthModifier",
+	45: "State:Stun",
+	46: "Cure:Stun",
+	48: "Cure:Silence",
 	49: "WisdomModifier",
 	59: "StealthModifier",
+	69: "State:NonDetection",
+	70: "Cure:NonDetection",
+	76: "State:Feeblemind",
+	77: "Cure:Feeblemind",
+	80: "State:Deafness",
+	81: "Cure:Deafness",
 	84: "MagicalFireResistanceModifier",
 	85: "MagicalColdResistanceModifier",
 	86: "SlashingResistanceModifier",
@@ -47,6 +59,8 @@ const BG2_EFFECTS_IDS = {
 	88: "PiercingResistanceModifier",
 	89: "MissilesResistanceModifier",
 	101: "Protection:Opcode",
+	109: "State:HoldNoIcon",
+	142: "Icon:Display",
 	166: "MagicResistanceModifier",
 	173: "PoisonResistanceModifier",
 	219: "ACVsCreatureType",
@@ -63,7 +77,7 @@ function buildRegistry(ctx = {}) {
 
 // An Actor with a live fxqueue + an EffectQueue wired to the registry.
 function wiredActor(reg, services = {}, stats = {}) {
-	const svc = { rand: (lo) => lo, ...services };
+	const svc = { rand: (lo) => lo, hasPCStats: true, ...services };
 	const a = new Actor(svc);
 	a.registerDefaultPCFs();
 	a.InternalFlags |= IF.INITIALIZED | IF.USEDSAVE;
@@ -524,4 +538,288 @@ test("HandleMainStatBonus 3ed branches (FXOpcodes.cpp)", () => {
 	const fC = apply(aC, 5);
 	assert.equal(fC.Parameter1, 5, "strictly highest kept");
 	assert.equal(aC.getStat(IE.IE_STR), 15, "10 + 5 applied");
+});
+
+// --- state setters / cures (round 331) ---
+
+test("END-TO-END: State:Stun sets the bit + portrait icon; guards dead/cutscene/bloodrage", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const q = spellQueue(reg);
+	const res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 45,
+			Parameter2: 0,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.stateGet(IE.STATE_STUNNED), "STATE_STUNNED set");
+	assert.ok(a.portraitStates.has(PI.STUN), "stun portrait icon (bg2, not iwd)");
+	// dead target → NOT_APPLIED, no state
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	const r2 = spellQueue(reg).applyEffect(
+		dead,
+		fx({
+			Opcode: 45,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(r2, FX_RESULT.NOT_APPLIED);
+	assert.ok(!dead.stateGet(IE.STATE_STUNNED));
+	// bloodrage → NOT_APPLIED
+	const raging = wiredActor(reg);
+	raging.setSpellState(OpcodeParams.SS_BLOODRAGE);
+	assert.equal(
+		spellQueue(reg).applyEffect(
+			raging,
+			fx({
+				Opcode: 45,
+				TimingMode: FX_DURATION.INSTANT_LIMITED,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// Parameter2==1 → SS_AWAKE set
+	const awake = wiredActor(reg);
+	spellQueue(reg).applyEffect(
+		awake,
+		fx({
+			Opcode: 45,
+			Parameter2: 1,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(awake.hasSpellState(OpcodeParams.SS_AWAKE));
+});
+
+test("END-TO-END: Cure:Stun clears the bit + removes the State:Stun effect", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	a.stateSet(IE.STATE_STUNNED);
+	// queue a live State:Stun (45, registered) + an unrelated effect
+	a.fxqueue.addEffect(fx({ Opcode: 45, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	a.fxqueue.addEffect(fx({ Opcode: 999, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	const res = spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 46,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.ok(!a.stateGet(IE.STATE_STUNNED), "stun bit cured");
+	assert.equal(a.fxqueue.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED, "State:Stun removed");
+	assert.equal(a.fxqueue.effects[1].TimingMode, FX_DURATION.INSTANT_LIMITED, "unrelated kept");
+	// NOTE: the cure also calls RemoveAllEffects(State:HoldNoIcon) and
+	// RemoveAllEffectsWithParam(Icon:Display, HELD/HOPELESS); those opcodes are
+	// not yet registered, so resolveEffect → -2 and the removal is a faithful
+	// no-op until their handlers land.
+});
+
+test("END-TO-END: State:Feeblemind sets bit + INT 3; cure clears", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_INT]: 14 });
+	const q = spellQueue(reg);
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 76,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(a.stateGet(IE.STATE_FEEBLE));
+	assert.equal(a.getStat(IE.IE_INT), 3, "INT set to 3");
+	// cure
+	a.fxqueue.addEffect(fx({ Opcode: 76, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 77,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(!a.stateGet(IE.STATE_FEEBLE), "feeblemind cured");
+	assert.equal(a.fxqueue.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED, "setter removed");
+});
+
+test("END-TO-END: State:Silenced base-vs-modified + cure", () => {
+	const reg = buildRegistry();
+	// timed → Modified only
+	const a = wiredActor(reg);
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 38,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(a.stateGet(IE.STATE_SILENCED));
+	assert.ok(!(a.getBase(IE.IE_STATE_ID) & IE.STATE_SILENCED), "timed → not in base");
+	// permanent → base
+	const b = wiredActor(reg);
+	spellQueue(reg).applyEffect(
+		b,
+		fx({
+			Opcode: 38,
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(b.getBase(IE.IE_STATE_ID) & IE.STATE_SILENCED, "permanent → base");
+	// cure clears base + removes setter
+	b.fxqueue.addEffect(fx({ Opcode: 38, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	spellQueue(reg).applyEffect(
+		b,
+		fx({
+			Opcode: 48,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(!(b.getBase(IE.IE_STATE_ID) & IE.STATE_SILENCED), "cured from base");
+});
+
+test("END-TO-END: State:Nondetection set + cure", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 69,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(a.stateGet(IE.STATE_NONDET));
+	a.fxqueue.addEffect(fx({ Opcode: 69, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 70,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(!a.stateGet(IE.STATE_NONDET));
+	assert.equal(a.fxqueue.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED);
+});
+
+test("END-TO-END: State:Deafness sets spell state + extstate; cure removes", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const res = spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 80,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.hasSpellState(OpcodeParams.SS_DEAF), "SS_DEAF set");
+	assert.ok(a.extstateGet(IE.EXTSTATE_DEAF), "EXTSTATE_DEAF set");
+	// re-applying when already deaf → APPLIED (no double-set)
+	const res2 = spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 80,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res2, FX_RESULT.APPLIED);
+	// cure removes the State:Deafness effect
+	a.fxqueue.addEffect(fx({ Opcode: 80, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 81,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.fxqueue.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED);
+});
+
+test("END-TO-END: Eye of Fortitude prelude aborts a state setter", () => {
+	let removedSpell = null;
+	// the handler ctx needs spellbookRemoveSpell — build the registry with it
+	const reg2 = buildRegistry({
+		spellbookRemoveSpell: (_t, res) => {
+			removedSpell = res;
+		},
+	});
+	const a2 = wiredActor(reg2);
+	a2.extstateSet(IE.EXTSTATE_EYE_FORT);
+	const res = spellQueue(reg2).applyEffect(
+		a2,
+		fx({
+			Opcode: 45,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.ABORT, "eye consumed → abort");
+	assert.ok(!a2.extstateGet(IE.EXTSTATE_EYE_FORT), "eye bit cleared");
+	assert.ok(!a2.stateGet(IE.STATE_STUNNED), "stun not applied");
+	assert.equal(removedSpell, "spin131", "SevenEyes[EYE_FORT] removed from spellbook");
 });

@@ -7215,3 +7215,35 @@ resistance family, all proven end-to-end through the registry/dispatch pipeline.
   NewBase) incl. the timed-vs-permanent base/modified split, the monk and EE
   feature branches. The resistance stats feed the dmginfo damage-reduction rows
   (the Actor Damage pipeline, a later slice).
+
+## 2026-11-13 — round 331: Actor state accessors + FXOpcodes state setter/cure batch (waves 2–3)
+
+The handler batch grows from 23 to 33 (266 engine pins): the state setters/cures,
+plus the Actor primitives they ride.
+
+- **Actor STATE_* accessors** (the EffectQueue.h:96–114 macros): stateGet/
+  stateSet/stateCure on Modified[IE_STATE_ID], extstateGet/extstateSet on
+  IE_EXTSTATE_ID, baseStateSet/baseStateCure via SetBaseBit. **Spell states**:
+  the spellStates bit array + SetSpellState (returns true if already set) /
+  HasSpellState, sized by spellStatesSize (default 8 dwords = 256 bits).
+  **Portrait icons**: a PCStats-gated Set (addPortraitIcon/disablePortraitIcon) —
+  the full PCStatsStruct is a later slice; the gate (`if (!PCStats) return`) is
+  faithful via hasPCStats.
+- **EffectQueue removal family completed**: RemoveAllEffectsWithResource,
+  RemoveAllEffectsWithParam (param1 flag selects Parameter1 vs Parameter2),
+  both opcode<0-guarded so an unresolved EffectRef is a safe no-op.
+- **10 state handlers** (5 set/cure pairs): Stun (45/46 — dead/cutscene/
+  bloodrage guards, Eye-of-Fortitude prelude, power-word-stun iwd2 hook,
+  STATE_STUNNED + STUN/STUN_IWD portrait icon, SS_AWAKE on p2==1; cure does
+  BASE_STATE_CURE + removes State:Stun/HoldNoIcon + Icon:Display HELD/HOPELESS),
+  Silence (38/48 — base-vs-modified by timing), Deafness (80/81 — SS_DEAF spell
+  state + EXTSTATE_DEAF + EE portrait), Nondetection (69/70), Feeblemind
+  (76/77 — STATE_FEEBLE + STAT_SET IE_INT 3, FX_APPLIED so it stays curable).
+- **Eye-of-Fortitude prelude** (the Seven Eyes shared by stun/silence/deaf/blind
+  setters): consumes the eye (RemoveAllEffects + spellbook RemoveSpell spin131 +
+  clear EXTSTATE_EYE_FORT) and ABORTs. Inert on BG2 (the ref is unregistered →
+  resolveEffect −2 → no-op; the EXTSTATE bit is never set) — pinned both ways.
+- **Faithful no-op noted**: Cure:Stun's RemoveAllEffects(State:HoldNoIcon) and
+  RemoveAllEffectsWithParam(Icon:Display, …) resolve to −2 until those opcodes
+  are registered, so they no-op exactly as upstream would with an unresolved ref
+  — the test documents this rather than asserting a removal that can't happen yet.

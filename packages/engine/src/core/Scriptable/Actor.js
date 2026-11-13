@@ -149,6 +149,12 @@ export class Actor extends Movable {
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: 0 };
 		// the actor's own effect queue (EffectQueue slice wires the real type)
 		this.fxqueue = services.fxqueue ?? null;
+		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
+		this.spellStatesSize = services.spellStatesSize ?? 8; // 256 bits
+		this.spellStates = new Array(this.spellStatesSize).fill(0);
+		// portrait-icon presentation state (PCStats-gated; full PCStats is later)
+		this.hasPCStats = services.hasPCStats ?? false;
+		this.portraitStates = new Set();
 	}
 
 	/** registerPCF — wire a post-change function (PCF slice). */
@@ -236,6 +242,66 @@ export class Actor extends Movable {
 				this.InternalFlags & IF.INITIALIZED ? 1 : 0,
 			);
 		return true;
+	}
+
+	// --- STATE_* macros (EffectQueue.h:96–114) — bit ops on IE_STATE_ID /
+	// IE_EXTSTATE_ID. These are the primitives every state setter/cure uses. ---
+
+	/** STATE_GET(mod) — Modified[IE_STATE_ID] & mod. */
+	stateGet(mod) {
+		return this.Modified[IE.IE_STATE_ID] & mod;
+	}
+	/** STATE_SET(mod) — Modified[IE_STATE_ID] |= mod. */
+	stateSet(mod) {
+		this.Modified[IE.IE_STATE_ID] = (this.Modified[IE.IE_STATE_ID] | mod) >>> 0;
+	}
+	/** STATE_CURE(mod) — Modified[IE_STATE_ID] &= ~mod. */
+	stateCure(mod) {
+		this.Modified[IE.IE_STATE_ID] = (this.Modified[IE.IE_STATE_ID] & ~mod) >>> 0;
+	}
+	/** EXTSTATE_GET(mod) (EffectQueue.h:100). */
+	extstateGet(mod) {
+		return this.Modified[IE.IE_EXTSTATE_ID] & mod;
+	}
+	/** EXTSTATE_SET(mod) (EffectQueue.h:98). */
+	extstateSet(mod) {
+		this.Modified[IE.IE_EXTSTATE_ID] = (this.Modified[IE.IE_EXTSTATE_ID] | mod) >>> 0;
+	}
+	/** BASE_STATE_SET(mod) (EffectQueue.h:113). */
+	baseStateSet(mod) {
+		this.setBaseBit(IE.IE_STATE_ID, mod, true);
+	}
+	/** BASE_STATE_CURE(mod) (EffectQueue.h:114). */
+	baseStateCure(mod) {
+		this.setBaseBit(IE.IE_STATE_ID, mod, false);
+	}
+
+	/** SetSpellState (Actor.cpp) — bit array; returns true if already set. */
+	setSpellState(spellstate) {
+		if (spellstate >= this.spellStatesSize << 5) return true;
+		const pos = spellstate >> 5;
+		const bit = 1 << (spellstate & 31);
+		if (this.spellStates[pos] & bit) return true;
+		this.spellStates[pos] |= bit;
+		return false;
+	}
+	/** HasSpellState (Actor.cpp) — true if already set. */
+	hasSpellState(spellstate) {
+		if (spellstate >= this.spellStatesSize << 5) return false;
+		const pos = spellstate >> 5;
+		const bit = 1 << (spellstate & 31);
+		return (this.spellStates[pos] & bit) !== 0;
+	}
+
+	/** AddPortraitIcon (Actor.cpp) — PCStats-gated presentation bitset. */
+	addPortraitIcon(icon) {
+		if (!this.hasPCStats) return;
+		this.portraitStates.add(icon);
+	}
+	/** DisablePortraitIcon (Actor.cpp). */
+	disablePortraitIcon(icon) {
+		if (!this.hasPCStats) return;
+		this.portraitStates.delete(icon);
 	}
 
 	/** GetAbilityBonus (Actor.cpp:10382–10390) — the AD&D ability modifier. */

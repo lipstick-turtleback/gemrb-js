@@ -1741,8 +1741,8 @@
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 329,
-			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1"
+			"round": 331,
+			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added"
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -1758,8 +1758,8 @@
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 329,
-			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1"
+			"round": 331,
+			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added"
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,
@@ -3034,10 +3034,11 @@
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
 				"packages/engine/test/actor-pcf.test.js",
-				"packages/engine/test/actor-saves.test.js"
+				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 328,
-			"notes": "stat-system + PCF + stat-modifier engine (NewStat/NewBase MOD_TYPE) + save pipeline (RollSaves/GetSavingThrow 2ed+3ed/GetSpecialistSaveBonus/AdjustSaveVsSchool); RefreshEffects ordering + combat + class levels pending"
+			"round": 331,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellState) + portrait icons (PCStats-gated); RefreshEffects ordering/combat/class-levels pending"
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3049,10 +3050,11 @@
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
 				"packages/engine/test/actor-pcf.test.js",
-				"packages/engine/test/actor-saves.test.js"
+				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 328,
-			"notes": "stat-system + PCF + stat-modifier engine (NewStat/NewBase MOD_TYPE) + save pipeline (RollSaves/GetSavingThrow 2ed+3ed/GetSpecialistSaveBonus/AdjustSaveVsSchool); RefreshEffects ordering + combat + class levels pending"
+			"round": 331,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_* accessors (stateGet/Set/Cure, extstate, baseState) + spell states (SetSpellState/HasSpellState) + portrait icons (PCStats-gated); RefreshEffects ordering/combat/class-levels pending"
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
@@ -4640,12 +4642,12 @@
 			"kind": "port",
 			"wave": 3,
 			"status": "partial",
-			"notes": "handler batch grown to 23 of ~376: 6 main-ability modifiers, the 10 elemental/physical resistances (Acid/Cold/Electricity/Fire/MagicalFire/MagicalCold/Slashing/Crushing/Piercing/Missiles, EFFECT_SPECIAL_UNDO), MagicDamage(31)/Magic(166,+iwd2 monk)/Poison(173,+EE) resistances (FX_APPLIED), fx_generic_effect, Protection:Opcode, StealthModifier, AC-vs-damage-type per-type bits; built on NewStat/NewBase + OpcodeRegistry; end-to-end pipeline proven",
+			"notes": "handler batch grown to 33 of ~376: 6 main-ability modifiers, 13 resistances, fx_generic_effect, Protection:Opcode, StealthModifier, AC-vs-damage-type per-type bits, + 10 state setters/cures (Stun/Silence/Deaf/Nondetection/Feeblemind) with the Eye-of-Fortitude prelude; built on NewStat/NewBase + state accessors + OpcodeRegistry",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
 			"tests": [
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 330
+			"round": 331
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
 			"loc": 1262,
