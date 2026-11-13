@@ -593,6 +593,17 @@ export class Scriptable {
 		}
 		return false;
 	}
+	/** MatchTriggerWithObject (Scriptable.cpp) — param matches param2, object via MatchActor. */
+	matchTriggerWithObject(id, obj, param = 0) {
+		const matching = this.services.scriptRuntime?.matching;
+		for (const trigger of this.triggers) {
+			if (trigger.triggerID !== id) continue;
+			if (param && trigger.param2 !== param) continue;
+			if (!matching?.matchActor(this, trigger.param1, obj)) continue;
+			return true;
+		}
+		return false;
+	}
 	getMatchingTrigger(id, notflags = 0) {
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;

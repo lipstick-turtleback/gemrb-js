@@ -178,6 +178,19 @@ function gameTime(sender, runtime) {
 	return (runtime.matching.game?.gameTime ?? sender.svc().getGameTime()) >>> 0;
 }
 
+/** A plain event trigger: MatchTrigger(id) (Triggers.cpp, e.g. Die/WasInDialog). */
+function eventTrigger(id) {
+	return (sender) => (sender.matchTrigger(id) ? 1 : 0);
+}
+
+/** An object event trigger: MatchTriggerWithObject(id, obj[, int0]). */
+function objectEventTrigger(id, useParam = false) {
+	return (sender, trigger) =>
+		sender.matchTriggerWithObject(id, trigger.objectParameter, useParam ? trigger.int0Parameter : 0)
+			? 1
+			: 0;
+}
+
 export const statTriggerLinks = [
 	// Allegiance (Triggers.cpp:156–169)
 	[
@@ -416,4 +429,60 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
+	// --- plain event triggers (MatchTrigger) ---
+	["wasindialog", eventTrigger(TRIGGER.wasindialog), 0], // Triggers.cpp:849
+	["die", eventTrigger(TRIGGER.die), 0], // Triggers.cpp:1873
+	["tookdamage", eventTrigger(TRIGGER.tookdamage), 0], // Triggers.cpp:3405
+	["namelessbitthedust", eventTrigger(TRIGGER.namelessbitthedust), 0], // Triggers.cpp:1888
+	// --- object event triggers (MatchTriggerWithObject) ---
+	["walkedtotrigger", objectEventTrigger(TRIGGER.walkedtotrigger), 0], // Triggers.cpp:1699
+	["clicked", objectEventTrigger(TRIGGER.clicked), 0], // Triggers.cpp:1704
+	["disarmed", objectEventTrigger(TRIGGER.disarmed), 0], // Triggers.cpp:1709
+	["stealfailed", objectEventTrigger(TRIGGER.stealfailed), 0], // Triggers.cpp:1715
+	["pickpocketfailed", objectEventTrigger(TRIGGER.pickpocketfailed), 0], // Triggers.cpp:1720
+	["picklockfailed", objectEventTrigger(TRIGGER.picklockfailed), 0], // Triggers.cpp:1725
+	["openfailed", objectEventTrigger(TRIGGER.failedtoopen), 0], // Triggers.cpp:1730
+	["disarmfailed", objectEventTrigger(TRIGGER.disarmfailed), 0], // Triggers.cpp:1735
+	// Opened also fires on a failed disarm (Triggers.cpp:1741–1745).
+	[
+		"opened",
+		(sender, trigger) =>
+			sender.matchTriggerWithObject(TRIGGER.opened, trigger.objectParameter) ||
+			sender.matchTriggerWithObject(TRIGGER.disarmfailed, trigger.objectParameter)
+				? 1
+				: 0,
+		0,
+	],
+	["harmlessopened", objectEventTrigger(TRIGGER.harmlessopened), 0], // Triggers.cpp:1747
+	["closed", objectEventTrigger(TRIGGER.closed), 0], // Triggers.cpp:1753
+	["harmlessclosed", objectEventTrigger(TRIGGER.harmlessclosed), 0], // Triggers.cpp:1758
+	["unlocked", objectEventTrigger(TRIGGER.unlocked), 0], // Triggers.cpp:1764
+	["entered", objectEventTrigger(TRIGGER.entered), 0], // Triggers.cpp:1769
+	["harmlessentered", objectEventTrigger(TRIGGER.harmlessentered), 0], // Triggers.cpp:1774
+	["died", objectEventTrigger(TRIGGER.died), 0], // Triggers.cpp:1878
+	["partymemberdied", objectEventTrigger(TRIGGER.partymemberdied), 0], // Triggers.cpp:1883
+	["killed", objectEventTrigger(TRIGGER.killed), 0], // Triggers.cpp:1893
+	// AttackedBy marks the attacker as LastMarked (Triggers.cpp:3395–3403).
+	[
+		"attackedby",
+		(sender, trigger, runtime) => {
+			const match = sender.matchTriggerWithObject(
+				TRIGGER.attackedby,
+				trigger.objectParameter,
+				trigger.int0Parameter,
+			);
+			const target = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (match && target && target !== sender && sender.Type === ST_ACTOR) {
+				sender.objects.LastMarked = target.getGlobalID();
+			}
+			return match ? 1 : 0;
+		},
+		0,
+	],
+	["hitby", objectEventTrigger(TRIGGER.hitby, true), 0], // Triggers.cpp:3410
+	["heard", objectEventTrigger(TRIGGER.heard, true), 0], // Triggers.cpp:3415
+	["detected", objectEventTrigger(TRIGGER.detected, true), 0], // Triggers.cpp:3420
+	["receivedorder", objectEventTrigger(TRIGGER.receivedorder, true), 0], // Triggers.cpp:3510
+	["joins", objectEventTrigger(TRIGGER.joins), 0], // Triggers.cpp:3515
+	["leaves", objectEventTrigger(TRIGGER.leaves), 0], // Triggers.cpp:3520
 ];

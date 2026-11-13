@@ -1869,11 +1869,12 @@
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
-				"packages/engine/test/game-state-triggers.test.js"
+				"packages/engine/test/game-state-triggers.test.js",
+				"packages/engine/test/event-triggers.test.js"
 			],
-			"round": 352,
+			"round": 356,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + a 38-handler stat/state/IDS/time/count/game-state batch (StatTriggerLinks.js): Allegiance, InParty, Exists, Dead, HP, StateCheck, Race/Gender/General/Specifics/Kit, CheckStat, Time/TimeOfDay, NumCreatures, Morale, Reputation, Difficulty, HotKey, CombatCounter, InMyArea, Range. Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct False/True/OR/OnCreation + a 67-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state triggers + 29 event triggers (WasInDialog/Die/TookDamage/NamelessBitTheDust, WalkedToTrigger/Clicked/Disarmed/StealFailed/PickpocketFailed/PickLockFailed/OpenFailed/DisarmFailed/Opened/HarmlessOpened/Closed/HarmlessClosed/Unlocked/Entered/HarmlessEntered/Died/PartyMemberDied/Killed/AttackedBy/HitBy/Heard/Detected/ReceivedOrder/Joins/Leaves). Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -3114,9 +3115,10 @@
 				"packages/engine/test/scriptable.test.js",
 				"packages/engine/test/game-script.test.js",
 				"packages/engine/test/script-tick.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/event-triggers.test.js"
 			],
-			"round": 353,
+			"round": 356,
 			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open."
 		},
 		"core/Scriptable/Scriptable.h": {

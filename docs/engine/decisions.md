@@ -7923,3 +7923,26 @@ Mechanical sweep: +8 actions (517 engine pins, 21 in ActionLinks.js).
   SetAreaScript/SetMusic guards, the cutscene toggle, and one end-to-end SetFaction
   through initializeIEScript + executeAction. One lint fix (??= assignment-in-
   expression split into a statement).
+
+## 2026-11-13 — round 356: event-trigger batch + matchTriggerWithObject (waves 2, 4)
+
+Mechanical sweep: +29 event triggers (526 engine pins, 67 in StatTriggerLinks.js)
+and the Scriptable.matchTriggerWithObject primitive they ride.
+
+- **matchTriggerWithObject** (Scriptable.cpp) ported to Scriptable: iterates the
+  trigger list, matches triggerID, filters param2 when a param is given, then
+  delegates the object check to matching.matchActor(this, param1, obj) via the
+  services.scriptRuntime seam. Complements the existing matchTrigger.
+- **Plain event triggers** (MatchTrigger): WasInDialog, Die, TookDamage,
+  NamelessBitTheDust.
+- **Object event triggers** (MatchTriggerWithObject): WalkedToTrigger, Clicked,
+  Disarmed, StealFailed, PickpocketFailed, PickLockFailed, OpenFailed, DisarmFailed,
+  HarmlessOpened, Closed, HarmlessClosed, Unlocked, Entered, HarmlessEntered, Died,
+  PartyMemberDied, Killed, Joins, Leaves; and the int0-param variants HitBy, Heard,
+  Detected, ReceivedOrder.
+- **Faithful quirks**: Opened also fires on DisarmFailed (Triggers.cpp:1741);
+  AttackedBy marks the resolved attacker as objects.LastMarked when it is a
+  different actor (Triggers.cpp:3395).
+- **Tests**: 9 pins — matchTriggerWithObject id/param2/actor-existence filtering,
+  each event family, the Opened/AttackedBy quirks, and one end-to-end Died through
+  initializeIEScript + evaluateTrigger. Two lint fixes (optional chain, unused import).
