@@ -8007,3 +8007,20 @@ dialog/text token-substitution primitives.
   only; the name, not the scriptname).
 - **Tests**: 5 pins — each token action, the non-actor no-op, and one end-to-end
   SetToken through initializeIEScript + executeAction (getString via runtimeOptions).
+
+## 2026-11-13 — round 360: area/XP triggers (wave 4)
+
+Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
+
+- **AreaCheck** (Triggers.cpp:2816): current area's GetScriptRef vs the resref
+  (string0), case-insensitive (ResRef semantics); no area -> 0.
+- **AreaType** (Triggers.cpp:2934): map.AreaType & int0; AreaMap gains an AreaType
+  field (the AT_* flags from the ARE header). Upstream returns 1 when there is no
+  map — kept.
+- **XP / XPGT / XPLT** (Triggers.cpp:2101–2140): unsigned IE_XP compare on the
+  resolved target.
+- CheckSkill/GT/LT deferred: GetSkill needs the skillstats/stat2skill thieving-skill
+  tables (a later slice).
+- **Tests**: 4 pins — AreaCheck case-insensitivity + no-area, AreaType flags + the
+  no-map->1 quirk, the XP family, and one end-to-end AreaCheck through
+  initializeIEScript + evaluateTrigger.

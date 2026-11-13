@@ -1877,11 +1877,12 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
 				"packages/engine/test/event-triggers.test.js",
-				"packages/engine/test/perception.test.js"
+				"packages/engine/test/perception.test.js",
+				"packages/engine/test/area-xp-triggers.test.js"
 			],
-			"round": 357,
+			"round": 360,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + a 70-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state + 29 event triggers + See/Detect/LOS perception (via SeeCore). Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct False/True/OR/OnCreation + a 75-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state + 29 event triggers + See/Detect/LOS perception + AreaCheck/AreaType/XP/XPGT/XPLT. Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -2514,10 +2515,11 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
 			"notes": "Actor attachment and area actor, scriptable and dialogue lookup. Loading, map tick and spatial behavior remain open.",
-			"round": 349,
+			"round": 360,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/area-xp-triggers.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2528,10 +2530,11 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
 			"notes": "Actor attachment and area actor, scriptable and dialogue lookup. Loading, map tick and spatial behavior remain open.",
-			"round": 349,
+			"round": 360,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/area-xp-triggers.test.js"
 			]
 		},
 		"core/MapMgr.h": {

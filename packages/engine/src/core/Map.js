@@ -17,6 +17,8 @@ export class AreaMap extends Scriptable {
 		this.tileMap = tileMap;
 		this.actors = [];
 		this.masterArea = services.masterArea ?? false;
+		// Map.h — the area type flags (AT_*), loaded from the ARE header.
+		this.AreaType = services.AreaType ?? 0;
 	}
 
 	/** GetScriptRef (Map.h:434). */

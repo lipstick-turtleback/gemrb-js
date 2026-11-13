@@ -212,6 +212,15 @@ function rangeTrigger(sender, trigger, runtime) {
 	return 0;
 }
 
+/** XP family (Triggers.cpp:2101–2140) — unsigned IE_XP on the resolved target. */
+function xpCompare(compare) {
+	return (sender, trigger, runtime) => {
+		const actor = resolveActor(sender, trigger, runtime);
+		if (!actor) return 0;
+		return compare(actor.getStat(IE.IE_XP) >>> 0, trigger.int0Parameter >>> 0) ? 1 : 0;
+	};
+}
+
 export const statTriggerLinks = [
 	// Allegiance (Triggers.cpp:156–169)
 	[
@@ -501,4 +510,30 @@ export const statTriggerLinks = [
 	["receivedorder", objectEventTrigger(TRIGGER.receivedorder, true), 0], // Triggers.cpp:3510
 	["joins", objectEventTrigger(TRIGGER.joins), 0], // Triggers.cpp:3515
 	["leaves", objectEventTrigger(TRIGGER.leaves), 0], // Triggers.cpp:3520
+	// AreaCheck (Triggers.cpp:2816–2825) — current area's script ref (case-insensitive).
+	[
+		"areacheck",
+		(sender, trigger) => {
+			const area = sender.getCurrentArea();
+			if (!area) return 0;
+			return area.getScriptRef().toLowerCase() === String(trigger.string0Parameter).toLowerCase()
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// AreaType (Triggers.cpp:2934–2941) — area flags; no map returns 1 (upstream).
+	[
+		"areatype",
+		(sender, trigger) => {
+			const map = sender.getCurrentArea();
+			if (!map) return 1;
+			return (map.AreaType & trigger.int0Parameter) > 0 ? 1 : 0;
+		},
+		0,
+	],
+	// XP / XPGT / XPLT (Triggers.cpp:2101–2140) — unsigned IE_XP compare.
+	["xp", xpCompare((a, b) => a === b), 0],
+	["xpgt", xpCompare((a, b) => a > b), 0],
+	["xplt", xpCompare((a, b) => a < b), 0],
 ];
