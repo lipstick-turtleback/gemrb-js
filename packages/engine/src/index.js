@@ -2,6 +2,8 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export { RCCache } from "./core/Cache.js";
+export { CircularBuffer } from "./core/CircularBuffer.js";
 export {
 	bg2TimeStruct,
 	distance,
@@ -55,6 +57,8 @@ export {
 	makeVariable,
 	RESREF_SIZE,
 } from "./core/ie_types.js";
+export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
+export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
 export {
 	BasePoint,
 	Point,
@@ -66,6 +70,22 @@ export {
 	Size,
 } from "./core/Region.js";
 export {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorBlueDark,
+	ColorCyan,
+	ColorGray,
+	ColorGreen,
+	ColorGreenDark,
+	ColorMagenta,
+	ColorOrange,
+	ColorRed,
+	ColorViolet,
+	ColorWhite,
+	ColorYellow,
+} from "./core/RGBAColor.js";
+export {
 	getInstance,
 	MT19937_64,
 	RAND,
@@ -75,4 +95,11 @@ export {
 	seedInstance,
 } from "./core/RNG.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
+export { DAMAGE } from "./includes/damages.js";
+export { DS } from "./includes/defsounds.js";
+export { IE_CURSOR } from "./includes/ie_cursors.js";
+export { Feat } from "./includes/ie_feats.js";
 export { IE } from "./includes/ie_stats.js";
+export { OV } from "./includes/overlays.js";
+export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
+export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";

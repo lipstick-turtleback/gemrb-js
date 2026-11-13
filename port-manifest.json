@@ -1332,7 +1332,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Cache.js",
+			"tests": ["packages/engine/test/color-palette.test.js"],
+			"round": 311,
+			"notes": "RCCache refcount semantics; upstream RefCount typo noted"
 		},
 		"core/Calendar.cpp": {
 			"loc": 60,
@@ -2329,14 +2333,22 @@
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/MurmurHash.js",
+			"tests": ["packages/engine/test/color-palette.test.js"],
+			"round": 311,
+			"notes": "incremental Murmur3_32; BigInt cross-check pinned"
 		},
 		"core/MurmurHash.h": {
 			"loc": 42,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/MurmurHash.js",
+			"tests": ["packages/engine/test/color-palette.test.js"],
+			"round": 311,
+			"notes": "incremental Murmur3_32; BigInt cross-check pinned"
 		},
 		"core/MusicMgr.h": {
 			"loc": 38,
@@ -2364,14 +2376,22 @@
 			"functions": 10,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Palette.js",
+			"tests": ["packages/engine/test/color-palette.test.js"],
+			"round": 311,
+			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier"
 		},
 		"core/Palette.h": {
 			"loc": 83,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Palette.js",
+			"tests": ["packages/engine/test/color-palette.test.js"],
+			"round": 311,
+			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier"
 		},
 		"core/PalettedImageMgr.cpp": {
 			"loc": 12,
@@ -3352,7 +3372,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/CircularBuffer.js",
+			"tests": ["packages/engine/test/color-palette.test.js"],
+			"round": 311,
+			"notes": "unique move-to-back, front eviction, newest-first Retrieve"
 		},
 		"includes/CocoaWrapper.h": {
 			"loc": 42,
@@ -3368,14 +3392,20 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/includes/damages.js",
+			"tests": ["packages/engine/test/constants.test.js"],
+			"round": 311
 		},
 		"includes/defsounds.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/includes/defsounds.js",
+			"tests": ["packages/engine/test/constants.test.js"],
+			"round": 311
 		},
 		"includes/errors.h": {
 			"loc": 17,
@@ -3512,14 +3542,21 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/includes/ie_cursors.js",
+			"tests": ["packages/engine/test/constants.test.js"],
+			"round": 311
 		},
 		"includes/ie_feats.h": {
 			"loc": 95,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/includes/ie_feats.js",
+			"tests": ["packages/engine/test/constants.test.js"],
+			"round": 311,
+			"notes": "75 feat indices + count 96"
 		},
 		"includes/ie_stats.h": {
 			"loc": 565,
@@ -3555,7 +3592,10 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/includes/overlays.js",
+			"tests": ["packages/engine/test/constants.test.js"],
+			"round": 311
 		},
 		"includes/Platform.h": {
 			"loc": 29,
@@ -3612,23 +3652,33 @@
 		"includes/Predicates.h": {
 			"loc": 68,
 			"functions": 0,
-			"kind": "port",
+			"kind": "replaced",
 			"wave": 0,
-			"status": "not-started"
+			"status": "ported",
+			"round": 311,
+			"notes": "C++ predicate templates (And/Or compound) — JS function composition is the direct equivalent (p1(x) && p2(x)); no runtime machinery"
 		},
 		"includes/RGBAColor.h": {
 			"loc": 112,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/RGBAColor.js",
+			"tests": ["packages/engine/test/color-palette.test.js"],
+			"round": 311,
+			"notes": "g/b swap quirk in +,-,/ kept; +=/*= member-wise; uchar wrap; ColorOrange=yellow"
 		},
 		"includes/SClassID.h": {
 			"loc": 93,
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/includes/SClassID.js",
+			"tests": ["packages/engine/test/constants.test.js"],
+			"round": 311,
+			"notes": "resource class IDs + PLUGIN enum"
 		},
 		"includes/strrefs.h": {
 			"loc": 229,
@@ -3652,7 +3702,10 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/includes/voodooconst.js",
+			"tests": ["packages/engine/test/constants.test.js"],
+			"round": 311
 		},
 		"includes/win32def.h": {
 			"loc": 32,

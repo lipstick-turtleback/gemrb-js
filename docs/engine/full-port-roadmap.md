@@ -197,7 +197,10 @@ complete when the port is.
    family, Feet2Pixels, EARelation, Schedule, TimeStruct) + the full
    ie_stats.h registry (486 constants) verified; float32 boundary quirk
    pinned. Ledger at 11.9%.
-5. **Next**: remaining wave-0 constants (damages.h, overlays.h, ie_feats.h,
-   ie_cursors.h, defsounds.h, voodooconst.h, SClassID.h, RGBAColor.h,
-   Palette.cpp/h, CircularBuffer.h, Predicates.h, Cache.h) + Streams audit;
-   then wave 1 data classes (Item/Spell/Effect).
+5. ~~remaining wave-0 constants~~ — **done round 311**: damages/overlays/
+   ie_cursors/defsounds/voodooconst/SClassID/ie_feats + RGBAColor (g/b-swap
+   quirk kept) + MurmurHash3_32 (BigInt cross-check) + Palette +
+   CircularBuffer + RCCache; Predicates → replaced. Ledger at 12.6%.
+6. **Next**: finish wave 0 — Streams audit (DataStream/FileStream/
+   MemoryStream/SlicedStream/FileCache vs core's BinaryReader), StringView/
+   CString conventions; then wave 1 data classes (Item/Spell/Effect).

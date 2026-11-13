@@ -6624,3 +6624,44 @@ Wave 0 continues: `core/Core.cpp` and `includes/ie_stats.h` verified (ledger
 - **EARelation matrix pinned** incl. the non-actor-owner = EA_ENEMY rule and
   the 30/200 cutoff edges; ScriptableType + EAR_* constants land in Core.js
   provisionally (they move when Scriptable.h/Interface.h port).
+
+## 2026-11-13 — round 311: wave-0 color/palette/hash stack + 7 constant headers (14 files verified)
+
+The biggest wave-0 batch yet: ledger 11.9% → 12.6%, 83 engine pins.
+
+- **Constant headers transcribed mechanically** (same method as ie_stats):
+  damages.h (27: DAMAGE_* types incl. the iwd2 value aliases + DL_* levels),
+  overlays.h (34: OV_* with OV_WISP=OV_SPELLTRAP=2 game alias), ie_cursors.h
+  (32: cursor ids, MASK 127/GRAY 128, WAY=INFO2 PST alias), defsounds.h (27:
+  defsound.2da symbols), voodooconst.h (existence delay 300, dialog range 15),
+  SClassID.h (52 resource class IDs + PLUGIN_BASE_VERSION 0xABCE000 + the 9
+  plugin ids), ie_feats.h (75 feat indices + count 96 — matches the sim's
+  r292 feat bitfield). All spot-pinned in constants.test.js.
+- **RGBAColor.h — upstream bug kept**: the value-returning operators build
+  `Color(r, b, g, a)` through the (r,g,b,a) ctor, so **+,-,/ swap g and b**
+  (RGBAColor.h:36–49). +=/*= mutate members directly (r+=, b+=, g+=) — NO
+  observable swap there (the round's first test draft got this wrong; the
+  port was right). uchar wrap mod 256 on every channel write; int division;
+  ColorOrange is {ff,ff,00} = yellow upstream, kept. Packed()/FromBGRA/ARGB/
+  ABGR are correct and pinned.
+- **MurmurHash3_32** (core/MurmurHash.cpp): GemRB's simplified incremental
+  variant — one Feed per uint32 word, finalization XORs calls*4 (not a byte
+  length). Ported with Math.imul + >>>0 at every overflow point and
+  **cross-checked against an independent BigInt implementation** in the test
+  (different numeric representation, 6 word-sequence cases). This is the
+  palette versioning hash.
+- **Palette** (core/Palette.cpp): gradient ctor keeps the IE transparency
+  quirk — index 0 = (0,255,0,0) transparent green, indices 1–255 a back→color
+  lerp clamped 255 with alpha forced opaque (the SDL2 FIXME). Equality is
+  VERSION equality (Murmur over all 256 Packed() words); TranslucentShadowColor
+  sets index-1 alpha 128/255 (disable sets 255, not the original alpha —
+  pinned). RGBModifier (NONE/ADD/TINT/BRIGHTEN) ported.
+- **CircularBuffer** (includes/CircularBuffer.h): Append(unique) erases-then-
+  pushes-back (move-to-back recency), evicts the FRONT at capacity; Retrieve
+  remaps index 0 = newest, out-of-range → shared default. **RCCache**
+  (core/Cache.h): refcount semantics kept (initial 1, GetResource bumps,
+  DecRef(remove) evicts at 0, floor at 0, −1 absent); upstream RefCount()
+  reads a non-existent `RefCount` member (capital R, Cache.h:92) — a template
+  that would not compile if instantiated; ported as the obvious intent.
+- **Predicates.h → replaced**: And/Or compound predicate templates are JS
+  function composition (`p1(x) && p2(x)`); no runtime machinery to port.
