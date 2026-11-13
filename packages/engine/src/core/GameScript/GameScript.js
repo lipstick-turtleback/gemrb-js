@@ -60,6 +60,11 @@ export class ScriptRuntime {
 			walkTo: (actor, point, flags, range) => actor.services.walkTo?.(actor, point, flags, range),
 			useExit: (actor, id) => actor.services.useExit?.(actor, id),
 		},
+		// Presentation seams (rule 5): the DisplayString/PlaySound actions resolve
+		// the target + flags, then hand off to the host. DisplayStringCore's
+		// subtitle/console/sound policy lives in the host, not the engine.
+		displayString = () => {},
+		playSound = () => {},
 		setCutSceneRunner = () => {},
 		generateAction,
 		generateTrigger,
@@ -90,6 +95,8 @@ export class ScriptRuntime {
 		this.dialogHandler = dialogHandler;
 		this.dialogTokens = dialogTokens;
 		this.dialogMovement = dialogMovement;
+		this.displayString = displayString;
+		this.playSound = playSound;
 		this.maxOperatingDistance = hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40; // GameScript.cpp:53,1743–1745
 		this.inDialog =
 			inDialog ??

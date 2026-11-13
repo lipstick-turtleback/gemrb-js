@@ -40,3 +40,19 @@ export const TF_MERGESTRINGS = 8; // GameScript.h:255 (trigger metadata)
 export const AF_DIRECT = 256; // GameScript.h:304
 export const AF_INVALID = 128; // GameScript.h:303
 export const AF_DIALOG = 32; // GameScript.h:301
+
+// DisplayString flags (GameScript.h:29–41). Named DSF to avoid the defsound DS namespace.
+export const DSF = Object.freeze({
+	WAIT: 1,
+	HEAD: 2,
+	CONSOLE: 4,
+	CONST: 8,
+	NONAME: 16,
+	SILENT: 32,
+	SPEECH: 64,
+	AREA: 128,
+	QUEUE: 256,
+	CIRCLE: 512,
+	RESOLVED: 1024,
+	APPEND: 2048,
+});

@@ -1703,11 +1703,12 @@
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/dialog-handler.test.js",
 				"packages/engine/test/dialog-links.test.js",
-				"packages/engine/test/journal.test.js"
+				"packages/engine/test/journal.test.js",
+				"packages/engine/test/action-links.test.js"
 			],
-			"round": 348,
+			"round": 351,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js. BreakInstants registered for dialog action queues. Dialogue-start family and talk count actions in DialogLinks.js. Journal action family in JournalLinks.js."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 13-action batch (ActionLinks.js): DisplayString/Head/NoName/NoNameHead/Message/Wait, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound. Presentation rides runtime displayString/playSound host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1721,9 +1722,10 @@
 				"packages/engine/test/game-script.test.js",
 				"packages/engine/test/script-tick.test.js",
 				"packages/engine/test/script-tables.test.js",
-				"packages/engine/test/stat-trigger-links.test.js"
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/action-links.test.js"
 			],
-			"round": 350,
+			"round": 351,
 			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open."
 		},
 		"core/GameScript/GameScript.h": {
@@ -1737,9 +1739,10 @@
 				"packages/engine/test/parse-bcs.test.js",
 				"packages/engine/test/game-script.test.js",
 				"packages/engine/test/script-tick.test.js",
-				"packages/engine/test/script-tables.test.js"
+				"packages/engine/test/script-tables.test.js",
+				"packages/engine/test/action-links.test.js"
 			],
-			"round": 342,
+			"round": 351,
 			"notes": "Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open."
 		},
 		"core/GameScript/GSUtils.cpp": {

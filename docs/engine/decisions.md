@@ -7793,3 +7793,43 @@ bread-and-butter predicates authored BG2 scripts test every tick. New
   `initializeIEScript` + `ScriptRuntime.evaluateTrigger`. Two test-side bugs caught
   (port correct): the schedule tick offset, and asserting a literal Time(24) when
   upstream only converts Time(0).
+
+## 2026-11-13 — round 351: owner directive — mechanical sweep, verified
+
+Owner asked "can we just recursively convert all c++ files to js one by one?" and
+selected **mechanical sweep, verified**: port more files per round in dependency
+order with less per-round scoping deliberation, while keeping (a) dependency
+ordering, (b) platform seams for the 77 seam / 94 replaced files, (c) one unit test
+per ported piece, and (d) the full verify gate. The ledger already enumerates all
+492 files (321 must-port 1:1); the waves order them so deps exist. Pace note: 41.7%
+of must-port files done by count, 20.6% by LOC — the remainder is dominated by the
+giants (Actor/Actions/Triggers/Map/Interface), which stay test-driven.
+
+## 2026-11-13 — round 351 (cont.): the first action batch (wave 4)
+
+First increment under the owner's mechanical-sweep directive: grew the action
+census by 13 handlers (478 engine pins) in a new `GameScript/ActionLinks.js`,
+wired into the ordered action table in ScriptTables.js.
+
+- **DisplayString family** (Actions.cpp:1624–1788): DisplayString, DisplayStringHead
+  (ONSCREEN_TEXT >1000000 append hack), DisplayStringNoName, DisplayStringNoNameHead,
+  DisplayMessage, and the blocking DisplayStringWait (CurrentActionState + the
+  int2Parameter deadline hijack, GetWait-or-round_size). Each resolves the target
+  (falling back to the sender) and computes the DS_* flags faithfully, then hands
+  off to a new `runtime.displayString(target, strref, flags)` host seam — rule 5:
+  DisplayStringCore's subtitle/console/sound policy is presentation, not engine.
+- **Orientation**: Face (−1 = random, SetWait(1), release; the PST cutscene
+  ExploreMapChunk hack kept as an optional guarded seam), FaceObject (orient toward
+  the target), ForceFacing (orients the TARGET, releases only on failure).
+- **Variable arithmetic**: IncrementGlobal, GlobalSubGlobal (unsigned wrap on
+  negative, matching SetVariable's ieDword store), following the existing
+  empty-context global convention from VariableLinks.
+- **SetVisualRange** (0 → VOODOO_VISUAL_RANGE 28, IE_EXPLORE for non-evil, optional
+  map.updateFog seam) and **PlaySound** (speech-vs-spatial flag to a playSound seam).
+- **DSF flag registry** (GameScript.h:29–41) added to ScriptFlags.js — named DSF,
+  not DS, because the defsound namespace already owns `DS` (defsounds.js). Both
+  coexist; upstream prefixes both sets `DS_*` in different headers.
+- **Tests**: 12 pins — per-handler logic against a controlled runtime spying the
+  presentation seams, the DisplayStringWait blocking lifecycle, and one end-to-end
+  DisplayString through initializeIEScript + ScriptRuntime.executeAction. One
+  test-side fix (unused ST_ACTOR import).

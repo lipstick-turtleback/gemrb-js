@@ -1,0 +1,197 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Ported action handlers from the ordered link table in GameScript.cpp
+// (Actions.cpp). Each handler is (sender, action, runtime), matching
+// ScriptLinks.js. Presentation (DisplayStringCore / audio) rides the runtime's
+// displayString / playSound host seams (rule 5) — the actions resolve the target
+// and compute the flags; the host renders.
+
+import { IE } from "../../includes/ie_stats.js";
+import { ScriptableType } from "../Core.js";
+import { GFFlags } from "../globals.js";
+import { clampToOrientation, randomOrientation } from "../Orientation.js";
+import { Scriptable } from "../Scriptable/Scriptable.js";
+import { AF_BLOCKING, DSF } from "./ScriptFlags.js";
+
+const { ST_ACTOR } = ScriptableType;
+const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+/** GetScriptableFromObject with the DisplayString "fall back to Sender" rule. */
+function displayTarget(sender, action, runtime) {
+	return runtime.matching.getScriptableFromObject(sender, action) ?? sender;
+}
+
+export const actionLinksBatch = [
+	// DisplayString (Actions.cpp:1750–1765)
+	[
+		"displaystring",
+		(sender, action, runtime) => {
+			const target = displayTarget(sender, action, runtime);
+			let flags = DSF.CONSOLE;
+			if (sender.Type !== ST_ACTOR) flags |= DSF.AREA;
+			runtime.displayString(target, action.int0Parameter, flags);
+		},
+		0,
+	],
+	// DisplayStringHead (Actions.cpp:1656–1671) — float message over the target.
+	[
+		"displaystringhead",
+		(sender, action, runtime) => {
+			const target = displayTarget(sender, action, runtime);
+			let flags = DSF.HEAD | DSF.SPEECH;
+			let strRef = action.int0Parameter;
+			if (runtime.hasFeature(GFFlags.ONSCREEN_TEXT) && strRef > 1000000) {
+				flags |= DSF.APPEND; // force append so several messages can queue
+				strRef -= 1000000;
+			}
+			runtime.displayString(target, strRef, flags);
+		},
+		0,
+	],
+	// DisplayStringNoName (Actions.cpp:1624–1637)
+	[
+		"displaystringnoname",
+		(sender, action, runtime) => {
+			const target = displayTarget(sender, action, runtime);
+			const flags =
+				sender.Type === ST_ACTOR ? DSF.CONSOLE | DSF.NONAME : DSF.AREA | DSF.CONSOLE | DSF.NONAME;
+			runtime.displayString(target, action.int0Parameter, flags);
+		},
+		0,
+	],
+	// DisplayStringNoNameHead (Actions.cpp:1639–1648)
+	[
+		"displaystringnonamehead",
+		(sender, action, runtime) => {
+			const target = displayTarget(sender, action, runtime);
+			runtime.displayString(target, action.int0Parameter, DSF.HEAD | DSF.CONSOLE | DSF.NONAME);
+		},
+		0,
+	],
+	// DisplayMessage (Actions.cpp:1650–1653) — console message on the sender.
+	[
+		"displaymessage",
+		(sender, action, runtime) => {
+			runtime.displayString(sender, action.int0Parameter, DSF.CONSOLE | DSF.NONAME);
+		},
+		0,
+	],
+	// DisplayStringWait (Actions.cpp:1767–1788) — DisplayStringHead, but blocking.
+	[
+		"displaystringwait",
+		(sender, action, runtime) => {
+			const gt = (runtime.matching.game?.gameTime ?? sender.svc().getGameTime()) >>> 0;
+			if (sender.CurrentActionState) {
+				if (gt >= action.int2Parameter >>> 0) sender.releaseCurrentAction();
+				return;
+			}
+			const target = displayTarget(sender, action, runtime);
+			runtime.displayString(
+				target,
+				action.int0Parameter,
+				DSF.CONSOLE | DSF.WAIT | DSF.SPEECH | DSF.HEAD,
+			);
+			sender.CurrentActionState = 1;
+			// int2Parameter is hijacked to store the wait deadline; wait at least one
+			// round so strings without audio still have time to display.
+			const waitCounter = target.getWait();
+			action.int2Parameter = gt + (waitCounter > 0 ? waitCounter : runtime.timeStruct.round_size);
+		},
+		AF_BLOCKING,
+	],
+	// Face (Actions.cpp:1800–1819) — -1 means a random facing.
+	[
+		"face",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (action.int0Parameter === -1) actor.setOrientation(randomOrientation(), false);
+			else actor.setOrientation(clampToOrientation(action.int0Parameter), false);
+			// PST cutscene visibility hack (1500cs14) — inert on BG2; the map seam is
+			// optional until ExploreMapChunk lands.
+			if (runtime.inCutSceneMode?.() && actor.getCurrentArea()) {
+				actor.getCurrentArea().exploreMapChunk?.(actor.SMPos ?? actor.Pos, 10, 1);
+			}
+			actor.setWait(1);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// FaceObject (Actions.cpp:1821–1838)
+	[
+		"faceobject",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const target = runtime.matching.getScriptableFromObject(sender, action);
+			if (!target) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			actor.setOrientationFromPoints(actor.Pos, target.Pos, false);
+			actor.setWait(1);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// ForceFacing (Actions.cpp:1789–1798) — orient the TARGET, release only on failure.
+	[
+		"forcefacing",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			actor.setOrientation(clampToOrientation(action.int0Parameter), false);
+		},
+		0,
+	],
+	// IncrementGlobal (Actions.cpp:3428–3433)
+	[
+		"incrementglobal",
+		(sender, action, { variables }) => {
+			const value = variables.checkVariable(sender, action.string0Parameter);
+			variables.setVariable(sender, action.string0Parameter, (value ?? 0) + action.int0Parameter);
+		},
+		0,
+	],
+	// GlobalSubGlobal (Actions.cpp:3450–3458)
+	[
+		"globalsubglobal",
+		(sender, action, { variables }) => {
+			const value1 = variables.checkVariable(sender, action.string0Parameter);
+			const value2 = variables.checkVariable(sender, action.string1Parameter);
+			variables.setVariable(sender, action.string0Parameter, (value1 ?? 0) - (value2 ?? 0));
+		},
+		0,
+	],
+	// SetVisualRange (Actions.cpp:3780–3799) — 0 resets to the voodoo default.
+	[
+		"setvisualrange",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			let range = action.int0Parameter;
+			if (range === 0) range = Scriptable.VOODOO_VISUAL_RANGE;
+			actor.setBase(IE.IE_VISUALRANGE, range);
+			if (actor.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF) actor.setBase(IE.IE_EXPLORE, 1);
+			// ensure the fog update happens this tick (map seam until UpdateFog lands)
+			sender.getCurrentArea()?.updateFog?.();
+		},
+		0,
+	],
+	// PlaySound (Actions.cpp:1933–1944) — int0 selects speech vs spatial sound.
+	[
+		"playsound",
+		(sender, action, runtime) => {
+			runtime.playSound(sender, action.string0Parameter, action.int0Parameter);
+		},
+		0,
+	],
+];

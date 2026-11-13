@@ -3,6 +3,7 @@
 
 import { GFFlags } from "../globals.js";
 import { TABLE_NPOS } from "../Table.js";
+import { actionLinksBatch } from "./ActionLinks.js";
 import { dialogActionLinks, dialogTriggerLinks } from "./DialogLinks.js";
 import { ScriptRuntime } from "./GameScript.js";
 import { journalActionLinks } from "./JournalLinks.js";
@@ -217,6 +218,7 @@ export function initializeIEScript({
 		actionSymbols,
 		[
 			...actionLinks,
+			...actionLinksBatch,
 			...variableActionLinks,
 			...dialogActionLinks,
 			...journalActionLinks,
