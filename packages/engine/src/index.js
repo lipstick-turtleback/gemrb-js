@@ -55,7 +55,7 @@ export {
 	triggeredEffect,
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
-export { Game } from "./core/Game.js";
+export { Game, ProtagonistMode } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
 export {

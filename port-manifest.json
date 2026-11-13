@@ -1646,16 +1646,17 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 358,
+			"round": 361,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
-				"packages/engine/test/gold-actions.test.js"
+				"packages/engine/test/gold-actions.test.js",
+				"packages/engine/test/game-update.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Map script pass and CanFree are pending."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1663,16 +1664,17 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 358,
+			"round": 361,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
-				"packages/engine/test/gold-actions.test.js"
+				"packages/engine/test/gold-actions.test.js",
+				"packages/engine/test/game-update.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
+			"notes": "Game.js also holds world-pass state: combat, overrides, party limits, timed events and time-stop owner/expiry."
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,
@@ -5313,9 +5315,9 @@
 		{
 			"id": "hibernate",
 			"priority": "P3",
-			"title": "Hibernate partition (perf-only deviation)",
-			"detail": "Sim runs every actor every tick; upstream schedules off-screen every 3 ticks, skips Ignore priority. Behavior-equal on demo.",
-			"cites": ["Map.cpp SetPriority/GenerateQueues"],
+			"title": "Direct area script pass and actor queues",
+			"detail": "Game.updateScripts dispatches resident maps. Port AreaMap.UpdateScripts, SetPriority/GenerateQueues, and the CanFree predicate used by Game.delMap. Legacy sim uses a simplified queue.",
+			"cites": ["Map.cpp:424–646", "Map.cpp:2395–2472", "Game.cpp:780"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

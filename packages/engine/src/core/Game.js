@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Game.cpp registry and current-area slice. ARE loading and area-entry
-// side effects are injected until their respective engine ports land.
+// Game.cpp world, registry and current-area slices.
 
 import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, ScriptableType } from "./Core.js";
-import { setBits } from "./globals.js";
+import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
+import { GFFlags, setBits } from "./globals.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
-import { Scriptable } from "./Scriptable/Scriptable.js";
+import { IF, Scriptable } from "./Scriptable/Scriptable.js";
 
 const EF_CONTROL = 1; // Interface.h:154
+const MAX_MAPS_LOADED = 1; // Game.cpp:67
+export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
 const resref = (name) => name.slice(0, RESREF_SIZE).toLowerCase();
 const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD); // Game.cpp:145–151
 
@@ -29,8 +31,18 @@ export class Game extends Scriptable {
 		this.realTime = 0;
 		this.controlStatus = 0;
 		this.expansion = 0;
-		// Game.h:238,261 — combat rounds elapsed and the party reputation (×10).
+		// Game.h:238–261 — recent combat, party limits and reputation (×10).
 		this.combatCounter = 0;
+		this.partyAttack = false;
+		this.stateOverrideFlag = 0;
+		this.stateOverrideTime = 0;
+		this.protagonistMode = ProtagonistMode.Yes;
+		this.partySizeLimit = 6;
+		this.silentTicks = 0;
+		this.eventHandler = null;
+		this.eventTimer = 0;
+		this.timestopper = null;
+		this.timestopEnd = 0;
 		this.reputation = 0;
 		// Game.h — the party's shared gold pool.
 		this.partyGold = 0;
@@ -45,6 +57,7 @@ export class Game extends Scriptable {
 		this.maps = [];
 		this.mapIndex = -1;
 		this.currentArea = "";
+		this.anotherArea = "";
 		this.lastMasterArea = "";
 		this.masterAreas = new Set();
 		this.time = services.time ?? bg2TimeStruct();
@@ -162,6 +175,155 @@ export class Game extends Scriptable {
 			return 0;
 		}
 		return this.maps.push(map) - 1;
+	}
+
+	/** DelMap (Game.cpp:747–824). Area-specific eviction work is supplied by the area services. */
+	delMap(index, forced = false) {
+		const map = this.maps[index];
+		if (!map) return -1;
+		const name = map.getScriptRef();
+		if (this.mapIndex === index) {
+			this.anotherArea = name;
+			return -1;
+		}
+		this.services.exitSpawn?.(map);
+		if (!forced && this.maps.length <= MAX_MAPS_LOADED) return 0;
+		if (this.masterArea(name) && !this.anotherArea) {
+			this.anotherArea = name;
+			if (!forced) return -1;
+		}
+		// CanFree is required before purging. Until supplied, keep the area resident.
+		if (!this.services.canFreeMap?.(map)) return 1;
+		const protagonist = this.pcs[0];
+		for (const npc of this.npcs) {
+			if (
+				protagonist &&
+				npc.getCurrentArea() &&
+				npc.getBase(IE.IE_EA) === IE.EA_FAMILIAR &&
+				npc.getCurrentAction()?.actionID !== 108
+			)
+				this.services.positionFamiliar?.(npc, protagonist.Pos);
+		}
+		if (this.svc().hasFeature(GFFlags.PST_STATE_FLAGS)) map.processActions();
+		this.services.purgeArea?.(map);
+		this.services.unselectAreaActors?.(map);
+		this.services.swapOutArea?.(map);
+		this.services.pathFinderScheduler?.onMapDeletion?.(map);
+		this.maps.splice(index, 1);
+		if (this.mapIndex > index) this.mapIndex--;
+		return 1;
+	}
+
+	/** PartyOverflow (Game.cpp:1517–1531). */
+	partyOverflow() {
+		const control = this.services.gameControl;
+		return Boolean(
+			control &&
+				!(control.getDialogueFlags() & (DF_IN_DIALOG | DF_IN_CONTAINER | DF_FREEZE_SCRIPTS)) &&
+				this.partySizeLimit &&
+				this.pcs.length > this.partySizeLimit,
+		);
+	}
+
+	/** EveryoneDead (Game.cpp:1543–1573). */
+	everyoneDead() {
+		const pc = this.pcs[0];
+		if (!pc) return true;
+		const noSave = (actor) => Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_NOSAVE);
+		if (this.protagonistMode === ProtagonistMode.No) {
+			if (noSave(pc) && this.svc().hasFeature(GFFlags.PST_STATE_FLAGS))
+				this.services.respawnNameless?.(this.getCurrentArea());
+			return false;
+		}
+		if (this.protagonistMode === ProtagonistMode.Yes)
+			return noSave(pc) || Boolean(pc.getInternalFlag() & IF.JUSTDIED);
+		return this.pcs.every(noSave);
+	}
+
+	/** ShouldChangeSong (Game.cpp:1576–1596). The silence counter belongs to this Game. */
+	shouldChangeSong(combatChange) {
+		if (combatChange) return true;
+		if (this.services.isMusicPlaying?.()) return false;
+		if (++this.silentTicks < this.time.round_size) return false;
+		this.silentTicks = 0;
+		return true;
+	}
+
+	/** UpdateScripts (Game.cpp:1599–1671). Map::UpdateScripts is a separate port. */
+	updateScripts() {
+		this.update();
+		const { pathFinderScheduler } = this.services;
+		pathFinderScheduler?.drainCompletedPathsEarly?.();
+		this.partyAttack = false;
+		for (let index = 0; index < this.maps.length; index++) {
+			this.maps[index].updateScripts?.(this);
+		}
+
+		let combatEnded = false;
+		if (this.partyAttack) this.combatCounter = 150;
+		else if (this.combatCounter) combatEnded = --this.combatCounter === 0;
+		if (this.shouldChangeSong(this.partyAttack || combatEnded))
+			this.services.changeSong?.(false, this.partyAttack);
+
+		if (this.stateOverrideTime) this.stateOverrideTime--;
+		if (this.banterBlockTime) this.banterBlockTime--;
+		const mapCount = this.maps.length;
+		if (mapCount > MAX_MAPS_LOADED) {
+			for (let index = 0; index < mapCount; index++) this.delMap(index);
+		}
+		pathFinderScheduler?.sync?.(this.maps);
+
+		if (this.eventHandler) {
+			if (!this.eventTimer) {
+				this.eventHandler();
+				this.eventHandler = null;
+			}
+			this.eventTimer--;
+		}
+
+		if (this.everyoneDead()) {
+			this.setProtagonistMode(ProtagonistMode.No);
+			this.services.openDeathWindow?.();
+			this.services.toggleViewsEnabled?.(false, "NOT_DLG");
+		} else if (this.partyOverflow()) {
+			this.setPartySize(0);
+			this.services.openPartyReformWindow?.();
+		}
+	}
+
+	/** SetTimedEvent / SetProtagonistMode / SetPartySize (Game.cpp:1673–1690). */
+	setTimedEvent(handler, count) {
+		this.eventTimer = count;
+		this.eventHandler = handler;
+	}
+
+	setProtagonistMode(mode) {
+		this.protagonistMode = mode;
+	}
+
+	setPartySize(size) {
+		if (size >= 0) this.partySizeLimit = size;
+	}
+
+	/** TimeStop / TimeStoppedFor (Game.cpp:2137–2152). The map clears the expired owner. */
+	timeStop(owner, end) {
+		this.timestopper = owner;
+		this.timestopEnd = end >>> 0;
+	}
+
+	timeStoppedFor(target) {
+		return Boolean(
+			this.timestopper && target !== this.timestopper && !target.getStat(IE.IE_DISABLETIMESTOP),
+		);
+	}
+
+	/** RemainingTimestop / IsTimestopActive (Game.cpp:2431–2440). */
+	remainingTimestop() {
+		return Math.max(0, (this.timestopEnd - this.gameTime) | 0);
+	}
+
+	isTimestopActive() {
+		return this.timestopEnd > this.gameTime;
 	}
 
 	/** SetControlStatus (Game.cpp:1405–1412). A recognized mode signals even on a no-op. */

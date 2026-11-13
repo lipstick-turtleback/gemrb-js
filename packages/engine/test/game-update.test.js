@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "../src/core/DialogFlags.js";
+import { Actor, AreaMap, Game, GFFlags, IE, IF, ProtagonistMode } from "../src/index.js";
+
+test("world script pass updates the game, drains paths, and visits maps added during the pass", () => {
+	const trace = [];
+	const game = new Game({
+		pathFinderScheduler: {
+			drainCompletedPathsEarly: () => trace.push(["drain", game.Ticks, game.partyAttack]),
+			sync: (maps) => trace.push(["sync", ...maps.map((map) => map.getScriptRef())]),
+		},
+		changeSong: (...args) => trace.push(["song", ...args]),
+	});
+	const first = new AreaMap("first");
+	const second = new AreaMap("second");
+	game.pcs.push(new Actor());
+	game.addMap(first);
+	game.partyAttack = true;
+	game.stateOverrideTime = 2;
+	game.banterBlockTime = 1;
+	first.updateScripts = (currentGame) => {
+		assert.equal(currentGame, game);
+		trace.push(["first", game.partyAttack]);
+		game.addMap(second);
+	};
+	second.updateScripts = () => {
+		trace.push(["second", game.banterBlockTime]);
+		game.partyAttack = true;
+	};
+	game.setTimedEvent(() => trace.push(["event", game.stateOverrideTime, game.banterBlockTime]), 0);
+
+	game.updateScripts();
+
+	assert.deepEqual(trace, [
+		["drain", 1, true],
+		["first", false],
+		["second", 1],
+		["song", false, true],
+		["sync", "first", "second"],
+		["event", 1, 0],
+	]);
+	assert.equal(game.combatCounter, 150);
+	assert.equal(game.eventHandler, null);
+	assert.equal(game.eventTimer, -1);
+});
+
+test("combat transitions and accumulated silent ticks drive song changes", () => {
+	let playing = false;
+	const songs = [];
+	const game = new Game({
+		time: { round_size: 2 },
+		isMusicPlaying: () => playing,
+		changeSong: (...args) => songs.push(args),
+	});
+	const map = new AreaMap("area");
+	game.addMap(map);
+	game.pcs.push(new Actor());
+	game.updateScripts();
+	playing = true;
+	game.updateScripts();
+	playing = false;
+	assert.deepEqual(songs, []);
+
+	map.updateScripts = () => {
+		game.partyAttack = true;
+	};
+	game.updateScripts();
+	assert.equal(game.combatCounter, 150);
+	map.updateScripts = () => {};
+	game.combatCounter = 2;
+	game.updateScripts();
+	assert.equal(game.combatCounter, 1);
+	assert.deepEqual(songs, [
+		[false, true],
+		[false, false],
+	]);
+	game.updateScripts();
+	assert.equal(game.combatCounter, 0);
+	assert.deepEqual(songs, [
+		[false, true],
+		[false, false],
+		[false, false],
+	]);
+	game.updateScripts();
+	assert.equal(songs.length, 3);
+});
+
+test("area eviction preserves the current map and keeps the forward-index pass after removal", () => {
+	const trace = [];
+	const game = new Game({
+		exitSpawn: (map) => trace.push(["exit", map.getScriptRef()]),
+		canFreeMap: (map) => {
+			trace.push(["can free", map.getScriptRef()]);
+			return true;
+		},
+		purgeArea: (map) => trace.push(["purge", map.getScriptRef()]),
+		unselectAreaActors: (map) => trace.push(["unselect", map.getScriptRef()]),
+		swapOutArea: (map) => trace.push(["swap", map.getScriptRef()]),
+		pathFinderScheduler: {
+			onMapDeletion: (map) => trace.push(["delete", map.getScriptRef()]),
+			sync: (maps) => trace.push(["sync", ...maps.map((map) => map.getScriptRef())]),
+		},
+	});
+	game.setMasterArea("master");
+	for (const name of ["master", "away", "skipped", "active"]) game.addMap(new AreaMap(name));
+	game.getMap("active", true);
+	game.pcs.push(new Actor());
+
+	game.updateScripts();
+
+	assert.deepEqual(trace, [
+		["exit", "master"],
+		["exit", "away"],
+		["can free", "away"],
+		["purge", "away"],
+		["unselect", "away"],
+		["swap", "away"],
+		["delete", "away"],
+		["sync", "master", "skipped", "active"],
+	]);
+	assert.equal(game.anotherArea, "active");
+	assert.equal(game.mapIndex, 2);
+	assert.equal(game.getCurrentArea(), game.getMap(2));
+	assert.equal(game.delMap(2, true), -1);
+});
+
+test("DelMap calls exit spawn before its size gate and preserves an area that cannot be freed", () => {
+	const trace = [];
+	let canFree = false;
+	const game = new Game({
+		exitSpawn: () => trace.push("exit"),
+		canFreeMap: () => canFree,
+		purgeArea: () => trace.push("purge"),
+	});
+	game.addMap(new AreaMap("away"));
+	assert.equal(game.delMap(0), 0);
+	assert.equal(game.delMap(0, true), 1);
+	assert.equal(game.maps.length, 1);
+	assert.deepEqual(trace, ["exit", "exit"]);
+	canFree = true;
+	assert.equal(game.delMap(0, true), 1);
+	assert.equal(game.maps.length, 0);
+	assert.deepEqual(trace, ["exit", "exit", "exit", "purge"]);
+});
+
+test("eviction repositions resident familiars except those running EscapeArea", () => {
+	const moved = [];
+	const game = new Game({
+		canFreeMap: () => true,
+		positionFamiliar: (actor, pos) => moved.push([actor, pos]),
+	});
+	const map = new AreaMap("away");
+	game.addMap(map);
+	const pc = new Actor();
+	game.pcs.push(pc);
+	const familiar = new Actor();
+	const escaping = new Actor();
+	const mapless = new Actor();
+	for (const actor of [familiar, escaping, mapless]) actor.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+	familiar.setMap(map);
+	escaping.setMap(map);
+	escaping.CurrentAction = { actionID: 108 };
+	game.npcs.push(familiar, escaping, mapless);
+
+	game.delMap(0, true);
+
+	assert.deepEqual(moved, [[familiar, pc.Pos]]);
+});
+
+test("timed events fire on the zero-count pass before game-over and suppress party reform on death", () => {
+	const trace = [];
+	const game = new Game({
+		gameControl: { getDialogueFlags: () => 0 },
+		openDeathWindow: () => trace.push("death"),
+		toggleViewsEnabled: (...args) => trace.push(args),
+		openPartyReformWindow: () => trace.push("reform"),
+	});
+	assert.equal(game.everyoneDead(), true);
+	const pc = new Actor();
+	game.pcs.push(pc);
+	game.setTimedEvent(() => {
+		trace.push("event");
+		pc.InternalFlags |= IF.JUSTDIED;
+		game.pcs.push(new Actor());
+	}, 1);
+	game.setPartySize(1);
+	game.updateScripts();
+	assert.deepEqual(trace, []);
+	assert.equal(game.eventTimer, 0);
+	game.updateScripts();
+	assert.deepEqual(trace, ["event", "death", [false, "NOT_DLG"]]);
+	assert.equal(game.protagonistMode, ProtagonistMode.No);
+	assert.equal(game.partySizeLimit, 1);
+});
+
+test("party overflow waits for clear dialogue flags and disarms before opening reform", () => {
+	let flags;
+	const limits = [];
+	const game = new Game({
+		gameControl: { getDialogueFlags: () => flags },
+		openPartyReformWindow: () => limits.push(game.partySizeLimit),
+	});
+	game.pcs.push(new Actor(), new Actor());
+	game.setPartySize(1);
+	game.setPartySize(-1);
+	for (const blocked of [DF_IN_DIALOG, DF_IN_CONTAINER, DF_FREEZE_SCRIPTS]) {
+		flags = blocked;
+		game.updateScripts();
+	}
+	assert.deepEqual(limits, []);
+	flags = 0;
+	game.updateScripts();
+	game.updateScripts();
+	assert.deepEqual(limits, [0]);
+	assert.equal(new Game().partyOverflow(), false);
+});
+
+test("team death uses the no-save states, and PST mode can respawn Nameless", () => {
+	const respawns = [];
+	const game = new Game({
+		hasFeature: (flag) => flag === GFFlags.PST_STATE_FLAGS,
+		respawnNameless: (map) => respawns.push(map),
+	});
+	const pc = new Actor();
+	const other = new Actor();
+	const map = new AreaMap("area");
+	game.setMap(map);
+	game.pcs.push(pc, other);
+	game.setProtagonistMode(ProtagonistMode.Team);
+	pc.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
+	other.InternalFlags |= IF.JUSTDIED;
+	assert.equal(game.everyoneDead(), false);
+	other.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
+	assert.equal(game.everyoneDead(), true);
+	game.setProtagonistMode(ProtagonistMode.No);
+	assert.equal(game.everyoneDead(), false);
+	assert.deepEqual(respawns, [map]);
+});
+
+test("time stop exempts its caster and immune actors and uses a strict expiry boundary", () => {
+	const game = new Game();
+	const caster = new Actor();
+	const target = new Actor();
+	const immune = new Actor();
+	immune.setBase(IE.IE_DISABLETIMESTOP, 1);
+	assert.equal(game.timeStoppedFor(target), false);
+	game.gameTime = 8;
+	game.timeStop(caster, 10);
+	assert.equal(game.timeStoppedFor(caster), false);
+	assert.equal(game.timeStoppedFor(immune), false);
+	assert.equal(game.timeStoppedFor(target), true);
+	assert.equal(game.isTimestopActive(), true);
+	assert.equal(game.remainingTimestop(), 2);
+	game.gameTime = 10;
+	assert.equal(game.isTimestopActive(), false);
+	assert.equal(game.remainingTimestop(), 0);
+	assert.equal(game.timeStoppedFor(target), true);
+	game.gameTime++;
+	assert.equal(game.remainingTimestop(), 0);
+});

@@ -17,7 +17,7 @@ Status of every cited line: verified by reading this checkout.
 | `TriggerCountdown`                           | 5 ticks                     | `Scriptable.cpp`                    | extra evaluation window after a trigger fires                        |
 | `IdleTicks` threshold                        | 15                          | `TickScripting`                     | idle actors force-evaluate after 15 idle ticks                       |
 | `MAX_SCRIPTS`                                | 8                           | `Scriptable.h`                      | script slots                                                         |
-| `MAX_MAPS_LOADED`                            | table                       | `Game.cpp`                          | area eviction limit                                                  |
+| `MAX_MAPS_LOADED`                            | 1                           | `Game.cpp:67`                       | resident count above which the script pass attempts eviction         |
 | `CombatCounter` set value                    | 150                         | `Game.cpp`                          | ticks of "recent combat" after an attack                             |
 
 ## 2. Host loop (per frame)
@@ -72,7 +72,7 @@ The recursive branch diff of this spine (`tick-spine.test.js` pins each law):
 | **Mid-pass area departure**: an actor moved to another area by the area script no longer scripts from this side (Map.cpp:489–491)                                                                                                                                                    | missing                     | `a.map !== this` skip                                                                             |
 | **Bookkeeping precedes suppression**: the countdown arm, `IdleTicks = 0`, JUSTDIED burn and countdown decrement run on EVERY evaluated pass, BEFORE ExecuteScript's cutscene/IF_NOINT/CASTERHOLD/SUMMONDISABLE/dialog suppressions return early (Scriptable.cpp:264–272 vs :278–340) | suppressions skipped it     | restructured to the upstream order (held/cutscene actors drain + finish dying)                    |
 
-Still-open spine gaps (rows in gameplay-gap-review.md §P2): StateOverrideTime
+Legacy sim notes (rows in gameplay-gap-review.md §P2): StateOverrideTime
 decrement+action, DelMap CanFree() protections, the hibernate/Ignore queue
 partition, AdvanceTime ≥1h limbs. Verified-clean (read, matched, no change):
 `worldTick` order (frozen-dialog gate ≡ GlobalTimer.cpp:168), `updateScripts`
@@ -86,39 +86,85 @@ AdvanceTime, `SetTimedEvent` death-delay (GUIScript-only caller), EveryoneDead
 DeathWindow (GUI), `CheckPartyBanter`'s RealTime gate reads our worldTick
 counter (banter.js cites it).
 
-## 4. Script pass (`Game::UpdateScripts`, Game.cpp:1599)
+## 4. Script pass (`Game::UpdateScripts`, Game.cpp:1599–1671)
 
-```
-UpdateScripts():
-  scripts[SCR_GLOBAL].update()          # game script
-  drain completed async pathfinding     # GemRB deviation (original: sync A*)
-  for map in maps:
-      map->UpdateScripts()
-  if CombatCounter: CombatCounter--
-  evict least-recently-used maps beyond MAX_MAPS_LOADED  # save+drop
-```
+`Interface` calls the script pass after a successful `GSUpdate` and
+selected-party map handling (`Interface.cpp:1892–1912`). The pass itself:
 
-`Map::UpdateScripts` (Map.cpp:424) per map:
+1. Runs the game's normal `Scriptable::Update`, drains completed paths, and
+   clears `PartyAttack`. It visits resident maps by index against the live
+   map count, so a map appended during the pass can run immediately.
+2. Sets the combat counter to 150 on an attack. Otherwise a positive counter
+   loses one tick. An attack hard-switches the song and reaching zero requests
+   a soft switch. On other ticks, silence accumulates until one round of
+   silent ticks has elapsed and requests a soft switch. Music playback and
+   combat transitions leave the partial silence count in place
+   (`Game.cpp:1576–1596,1614–1629`).
+3. Decrements positive state-override and banter timers. Above the resident
+   limit it attempts eviction over forward indexes using the initial count.
+   When deletion shifts a map into the just-visited slot, that map waits for
+   a later pass. The current map is protected, as is a master area if
+   `AnotherArea` is empty and eviction is unforced. The latter records the
+   master area; encountering the current map records that map. The exit
+   spawn runs before the size and master gates. `CanFree` precedes familiar
+   repositioning (skip mapless familiars and those running EscapeArea),
+   PST's final action processing, purge, deselection, swapout and pathfinder
+   deletion notification. Removing an earlier slot adjusts `MapIndex`
+   (`Game.cpp:747–824`).
+4. Synchronizes the path scheduler against the resulting map list. A pending
+   event runs when its counter is zero and is then cleared. The timer still
+   decrements on the firing tick (`Game.cpp:1643–1655,1673–1677`).
+5. Checks game over before party overflow. An empty roster ends the game.
+   Protagonist mode tests the first PC's no-save states and `IF_JUSTDIED`.
+   Team mode requires all PCs to have no-save states. With death checks off,
+   PST can respawn Nameless when the first PC is in a no-save state. Game
+   over disables further protagonist checks, opens the death window and
+   disables the non-dialog views. Overflow is gated by game control, dialog,
+   container and freeze flags, and a positive party limit. The limit is set to
+   zero before opening the reform window (`Game.cpp:1517–1573,1657–1671`).
 
-```
-queue[RunScripts/Display/Ignore] ← actors partitioned by on-screen &
-    explored status (display-only actors still animate, never script)
-if area script active: area->Update()         # scripts can add actors,
-                                              # so re-snapshot actors list
-for actor in queue[RunScripts]:
-    actor.fxqueue.Cleanup()                   # expire effects first
-    if actor has STATE_HELPLESS: continue     # frozen/stoned/pacified:
-                                              # no scripts this tick
-    actor.Update()                            # → TickScripting → slots
-    actor.UpdateActorState()                  # state-dependent bookkeeping
-    repath check (if path blocked/actor moved): WalkTo(pathEnd)
-    DoStepForActor(actor, game->Ticks)        # Map.cpp:678 — movement
-for actor in queue[Display]: actor.Update()   # animation only (not scripts)
-for door in doors: door.Update()
-for container in containers: container.Update()
-for ip in infoPoints: ip.Update()
-UpdateSpawns()                                # Map.cpp:2915, §6
-```
+The direct engine port stores the silent-tick counter on the `Game` instance.
+Music, UI, scheduler and area services supply the side effects. In the absence
+of a `CanFree` implementation, areas stay resident.
+
+### Map script pass
+
+The map marks a new traversal-cache frame and samples party presence before
+generating and sorting the actor queues. A non-master area with no PCs, or
+an empty master area with no PCs, returns. An area with PCs calls `Update`;
+a nonempty master area with NPCs only calls `ProcessActions`. The dialog freeze
+check follows those calls (`Map.cpp:424–478`).
+
+Queue generation walks actors backwards, deleting actors whose
+`CheckOnDeath` succeeds. Active, idle twitching actors go into Display;
+other active actors run only when scheduled. Inactive twitching or dying
+actors go into Display. Other inactive actors activate and run when scheduled
+and visible or due for `ForceScriptCheck`. Visible active or newly activated
+actors can trigger autopause, and newly activated visible actors can trigger
+spotting. Avatar removal suppresses both notifications. Queues are sorted
+by descending Y (`Map.cpp:2395–2472`).
+
+After the dialog gate the map clears the owner of an expired time stop.
+`TimeStoppedFor` checks for a stored owner, with exceptions for the owner
+and actors with `IE_DISABLETIMESTOP`. The duration query clamps the signed
+remaining time at zero, and a time stop is active strictly before its end
+tick (`Map.cpp:480–483`, `Game.cpp:2137–2152,2431–2440`).
+
+The map walks the original RunScripts queue in reverse, skipping actors that
+have moved away or are frozen by time stop. It cleans effects before checking
+`STATE_HELPLESS`. The helpless skip clears `IF_JUSTDIED` unless state override
+is active or the IWD2 race-190 exception applies. Actors that proceed run
+`Update`, `UpdateActorState` and `SetSpeed` before movement. Backoff can
+decrement to a repath without a step. Moving actors can repath around nearby
+actors before stepping, and stalled cutscene actors can bump. The Display
+queue gets effect cleanup only (`Map.cpp:485–571`).
+
+Doors and containers update before regions. Regions draw portals before the
+activation check, and travel regions are exempt from deactivation. Generic
+triggers update directly. Proximity regions test entry, record the one-based
+trap index, and play the enter sound when used. Travel regions check entrance
+eligibility and dialog before testing entry and using the exit. Spawn updates
+are followed by queue regeneration and sorting (`Map.cpp:573–646`).
 
 ## 5. Scriptable update and scheduling
 
@@ -229,13 +275,13 @@ rest-spawn.test.js.
 
 ## 7. Port mapping
 
-| GemRB                 | grb-js target                                         |
-| --------------------- | ----------------------------------------------------- |
-| `GlobalTimer`         | `packages/sim/src/time.js` — pure accumulator, no rAF |
-| `Game::UpdateScripts` | `packages/sim/src/game.js` `#updateScripts()`         |
-| `Map::UpdateScripts`  | `packages/sim/src/map.js`                             |
-| `TickScripting`       | `packages/engine/src/core/Scriptable/Scriptable.js`   |
-| `DoStepForActor`      | `packages/sim/src/movable.js`                         |
+| GemRB                 | grb-js target                                                                 |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `GlobalTimer`         | `packages/sim/src/time.js` — pure accumulator, no rAF                         |
+| `Game::UpdateScripts` | `packages/engine/src/core/Game.js`; legacy tick in `packages/sim/src/game.js` |
+| `Map::UpdateScripts`  | `packages/sim/src/map.js`                                                     |
+| `TickScripting`       | `packages/engine/src/core/Scriptable/Scriptable.js`                           |
+| `DoStepForActor`      | `packages/sim/src/movable.js`                                                 |
 
 The sim package must run headless: `advanceTicks(n)` with an injected RNG
 (see plan) and **zero renderer/audio calls in the tick path** — rendering
@@ -253,5 +299,5 @@ fade, stays host-side in JS).
   ticks (mock script counts evaluations).
 - `STATE_HELPLESS` skips scripts but effects still tick (sleeping actor's
   regeneration still accrues, movement halts).
-- eviction: `MAX_MAPS_LOADED+1` maps → LRU swapped out (assert save-hook
-  called exactly once).
+- eviction: `MAX_MAPS_LOADED+1` maps → eligible non-current map swapped out
+  (assert save-hook called exactly once).

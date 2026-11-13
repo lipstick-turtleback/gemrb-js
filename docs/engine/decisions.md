@@ -8024,3 +8024,22 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 - **Tests**: 4 pins — AreaCheck case-insensitivity + no-area, AreaType flags + the
   no-map->1 quirk, the XP family, and one end-to-end AreaCheck through
   initializeIEScript + evaluateTrigger.
+
+## 2026-11-14 — round 361: Game world script pass (wave 5)
+
+- Ported the world script pass in `packages/engine` (`Game.cpp:1599–1690`).
+  The path scheduler drains before map updates and synchronizes after eviction.
+  Combat and music transitions, state-override/banter counters, timed events,
+  and death/reform precedence follow the upstream order. The silent-tick
+  counter is scoped to the Game instance so independent engines can coexist.
+- Ported `DelMap`'s current/master-map protections, forward-index eviction,
+  familiar and PST conditions, and post-removal index adjustment
+  (`Game.cpp:747–824`). The engine keeps areas resident until a `CanFree`
+  service is present. Area purge, swapout, pathfinding, music and UI use
+  injected services.
+- Ported the time-stop owner, immunity, and expiry queries
+  (`Game.cpp:2137–2152,2431–2440`). The area pass clears the expired owner
+  (`Map.cpp:480–483`) and remains a follow-up with actor queues and `CanFree`.
+  The browser still runs the legacy sim. See [the tick spec](specs/tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671).
+- Nine headless tests cover ordering, live map iteration, music, eviction,
+  timed events, party end conditions and time stop.
