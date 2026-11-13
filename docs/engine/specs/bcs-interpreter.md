@@ -238,7 +238,7 @@ opening parenthesis (`ParseText.cpp:464–532`).
   string can include it (`ParseText.cpp:148–156,251–327,384–454`).
 
 The engine binds text generation by default when initializing script
-tables. Callers still supply individual statements from dialogue records.
+tables. The structural dialogue importer [splits dialogue text](./dialog.md#2-runtime-objects) before compilation.
 The JS compiler bounds text reads and rejects opcode IDs outside the
 dispatch tables.
 

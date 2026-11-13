@@ -26,6 +26,7 @@ export {
 	withinRange,
 } from "./core/Core.js";
 export { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
+export { Dialog } from "./core/Dialog.js";
 export {
 	Effect,
 	FX_DURATION,
@@ -298,4 +299,5 @@ export { OV } from "./includes/overlays.js";
 export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
+export { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";

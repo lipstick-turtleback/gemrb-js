@@ -55,6 +55,30 @@ journal section sub-bits live at `flags >> 16`. Dialog-level flags:
 Dialog, stateIndex }` — `core/Dialog.h:36-70`. Triggers/actions are the
 **same compiled objects** as in the BCS interpreter: reuse them.
 
+The structural importer reuses the core binary decoder and compiles state
+and transition conditions and actions through the initialized script runtime.
+Each state gets its own transition records, even when two states reference
+the same transition index. A zero-length state trigger yields no condition.
+A zero-length transition trigger at a valid index yields an empty condition.
+Out-of-range transition indices give null entries. Version 100 defaults
+to flag 1 unless `FORCE_DIALOGPAUSE` is enabled. Version 104 reads the
+stored flags (`DLGImporter.cpp:20–92,118–219`).
+
+Statement extraction counts calls before extracting them. Balanced calls
+can be adjacent, and a newline resets the count pass if a quote or comment
+is open. Extraction strips whitespace even inside quotes, removes a dot
+before a comma and tolerates the PST semicolon immediately before CRLF and
+`SetGlobal`. A leading comment is skipped by the action-length scan. A
+comment without a closing call can consume the remaining text and leave
+empty statements. Invalid statements are logged and omitted from the
+compiled condition or action list (`DLGImporter.cpp:131–144,193–356`).
+
+`FindFirstState` scans the trigger order array. `FindRandomState` draws
+a starting index and scans in state file order, wrapping once. Both require
+a condition. An empty compiled condition evaluates true, while an absent
+condition cannot open a dialog (`Dialog.cpp:17–53`,
+`GameScript.cpp:2020–2028`).
+
 ## 3. Starting a dialog (`BeginDialog` action → `InitDialog`, DialogHandler.cpp:51)
 
 ```
@@ -173,12 +197,12 @@ re-enabling its scripts).
 
 ## 7. Port mapping
 
-| GemRB                   | grb-js                                                                                                                                                                                                                           |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| DLGImporter             | `packages/core/src/formats/dlg.js` — decode to plain objects, **compile triggers/actions with the sim's BCS compilers via injection** (core stays format-only: decode to `{triggerText, actionText}` string lines; sim compiles) |
-| Dialog/State/Transition | `packages/sim/src/dialog.js`                                                                                                                                                                                                     |
-| DialogHandler           | `packages/sim/src/dialog-handler.js` — a small state machine, _no DOM_: emits `{stateText, options[]}` events, consumes `choose(n)`                                                                                              |
-| TextArea/GUI window     | `apps/web` overlay: portrait, text, option buttons; END/CONTINUE handled by the harness in tests                                                                                                                                 |
+| GemRB                   | grb-js                                                                                                                                                                            |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DLGImporter             | `packages/core/src/formats/dlg.js` — decode to plain objects, **compile triggers/actions in the structural importer** at `packages/engine/src/plugins/DLGImporter/DLGImporter.js` |
+| Dialog/State/Transition | `packages/sim/src/dialog.js`                                                                                                                                                      |
+| DialogHandler           | `packages/sim/src/dialog-handler.js` — a small state machine, _no DOM_: emits `{stateText, options[]}` events, consumes `choose(n)`                                               |
+| TextArea/GUI window     | `apps/web` overlay: portrait, text, option buttons; END/CONTINUE handled by the harness in tests                                                                                  |
 
 The headless test harness drives dialogs exactly like a player:
 `start → choose(i) → …` asserting journal/game-state side effects.

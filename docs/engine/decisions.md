@@ -7671,3 +7671,20 @@ strings and direct actions.
   rejects invalid dispatch indices. Dialogue statement splitting remains
   the caller's responsibility. A BG2 demo test runs the authored AJANTI
   dialogue's SetGlobal through the structural action queue.
+
+## 2026-11-13 — round 345: structural dialogue importer and state selection (waves 1, 8)
+
+Ported the structural half of the DLG importer over the existing core
+decoder. It extracts authored statements using GemRB's two-pass scanner,
+then compiles them with the initialized script runtime. It preserves
+per-state transition ownership and the distinction between absent state
+conditions and empty transition conditions
+(`DLGImporter.cpp:51–356`).
+
+- Ported the complete `Dialog` data model and state selection. The first
+  passing state uses trigger order. Random entry starts at a random file
+  index and wraps in file order (`Dialog.cpp:17–53`, `Dialog.h:36–70`).
+- The [dialog spec](specs/dialog.md#2-runtime-objects) records scanner quirks
+  and condition presence rules. Tests cover both format versions and
+  import an original AJANTI transition before running its compiled action.
+  Conversation lifecycle remains in the DialogHandler work.

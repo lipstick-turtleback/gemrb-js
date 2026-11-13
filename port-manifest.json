@@ -1644,14 +1644,26 @@
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Dialog.js",
+			"tests": [
+				"packages/engine/test/dialog.test.js"
+			],
+			"round": 345,
+			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState."
 		},
 		"core/Dialog.h": {
 			"loc": 71,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Dialog.js",
+			"tests": [
+				"packages/engine/test/dialog.test.js"
+			],
+			"round": 345,
+			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState."
 		},
 		"core/DialogHandler.cpp": {
 			"loc": 520,
@@ -4723,16 +4735,28 @@
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/dlg.js"
+			"status": "verified",
+			"target": "packages/core/src/formats/dlg.js",
+			"tests": [
+				"packages/core/test/dlg.test.js",
+				"packages/engine/test/dialog.test.js"
+			],
+			"round": 345,
+			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js."
 		},
 		"plugins/DLGImporter/DLGImporter.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "ported",
-			"target": "packages/core/src/formats/dlg.js"
+			"status": "verified",
+			"target": "packages/core/src/formats/dlg.js",
+			"tests": [
+				"packages/core/test/dlg.test.js",
+				"packages/engine/test/dialog.test.js"
+			],
+			"round": 345,
+			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js."
 		},
 		"plugins/EFFImporter/EFFImporter.cpp": {
 			"loc": 292,
