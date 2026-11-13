@@ -5,7 +5,7 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { RCCache } from "../Cache.js";
-import { ScriptableType } from "../Core.js";
+import { bg2TimeStruct, ScriptableType } from "../Core.js";
 import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { Journal } from "../Journal.js";
@@ -65,6 +65,7 @@ export class ScriptRuntime {
 		generateTrigger,
 		readScriptStream = () => null,
 		parser,
+		timeStruct,
 	} = {}) {
 		this.triggers = triggers;
 		this.actions = actions;
@@ -103,6 +104,8 @@ export class ScriptRuntime {
 		this.randomNumValue = 0;
 		this.readScriptStream = readScriptStream;
 		this.parser = parser ?? new ParseBCS({ actionFlags, triggerFlags, log });
+		// core->Time — the game clock the Time/TimeOfDay triggers read (Interface.h:100).
+		this.timeStruct = timeStruct ?? bg2TimeStruct();
 		this.bcsCache = new RCCache();
 	}
 

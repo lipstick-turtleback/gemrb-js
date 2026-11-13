@@ -1,0 +1,376 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Pins for the stat/state/IDS/time/count trigger batch (StatTriggerLinks.js) and
+// the idAllegiance / overrideStatsIDS helpers. Unit tests drive the handlers with
+// a controlled runtime; one integration test runs a trigger end-to-end through
+// initializeIEScript + ScriptRuntime.evaluateTrigger.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseIds } from "@grb/core";
+import {
+	idAllegiance,
+	overrideStatsIDS,
+	statTriggerLinks,
+} from "../src/core/GameScript/StatTriggerLinks.js";
+import {
+	Actor,
+	bg2TimeStruct,
+	GFFlags,
+	IE,
+	initializeIEScript,
+	Table,
+	TRIGGER,
+} from "../src/index.js";
+
+const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
+
+// An actor with both stat arrays populated (triggers read getStat AND getBase).
+function mkActor(stats = {}, services = {}) {
+	const a = new Actor(services);
+	a.activate();
+	for (const [k, v] of Object.entries(stats)) {
+		a.BaseStats[k] = v;
+		a.Modified[k] = v;
+	}
+	return a;
+}
+
+// A sender that records SetLastTrigger calls instead of relying on saved-trigger
+// metadata, so the side effect is observable in isolation.
+function mkSender(stats = {}) {
+	const a = mkActor(stats);
+	a.lastTriggers = [];
+	const orig = a.setLastTrigger.bind(a);
+	a.setLastTrigger = (id, gid) => {
+		a.lastTriggers.push([id, gid]);
+		return orig(id, gid);
+	};
+	return a;
+}
+
+// A controlled runtime: matching resolves the trigger's object to `target`.
+function rt({ target = null, game = {}, count = 0, vars = {}, features = [], time = 0 } = {}) {
+	return {
+		matching: {
+			getScriptableFromObject: () => target,
+			getObjectCount: () => count,
+			game: { gameTime: time, inParty: (a) => game.inParty?.(a) ?? -1, ...game },
+		},
+		variables: { checkVariable: (_s, name, ctx) => vars[`${ctx}:${name}`] ?? null },
+		hasFeature: (f) => features.includes(f),
+		timeStruct: bg2TimeStruct(),
+	};
+}
+
+const trig = (o = {}) => ({
+	int0Parameter: 0,
+	int1Parameter: 0,
+	string0Parameter: "",
+	flags: 0,
+	objectParameter: null,
+	...o,
+});
+
+// --- helpers ---
+
+test("idAllegiance: the EA cutoff bands (Objects.cpp:1218)", () => {
+	const ea = (v) => mkActor({ [IE.IE_EA]: v });
+	assert.equal(idAllegiance(ea(10), IE.EA_GOODCUTOFF), true, "10 <= 30");
+	assert.equal(idAllegiance(ea(100), IE.EA_GOODCUTOFF), false);
+	assert.equal(idAllegiance(ea(31), IE.EA_NOTGOOD), true, "31 >= 31");
+	assert.equal(idAllegiance(ea(10), IE.EA_NOTGOOD), false);
+	assert.equal(idAllegiance(ea(255), IE.EA_NOTNEUTRAL), true, "evil");
+	assert.equal(idAllegiance(ea(10), IE.EA_NOTNEUTRAL), true, "good");
+	assert.equal(idAllegiance(ea(100), IE.EA_NOTNEUTRAL), false, "neutral excluded");
+	assert.equal(idAllegiance(ea(199), IE.EA_NOTEVIL), true, "199 <= 199");
+	assert.equal(idAllegiance(ea(200), IE.EA_NOTEVIL), false);
+	assert.equal(idAllegiance(ea(200), IE.EA_EVILCUTOFF), true, "200 >= 200");
+	assert.equal(idAllegiance(ea(199), IE.EA_EVILCUTOFF), false);
+	assert.equal(idAllegiance(ea(123), IE.EA_ANYTHING), true, "anything");
+	assert.equal(idAllegiance(ea(123), 0), true, "0 matches all");
+	assert.equal(idAllegiance(ea(123), 123), true, "exact value");
+	assert.equal(idAllegiance(ea(123), 124), false);
+});
+
+test("overrideStatsIDS: inert on BG2, remaps on 3ed (GSUtils.cpp:2711)", () => {
+	const no = () => false;
+	const yes = (f) => f === GFFlags.RULES_3ED;
+	assert.equal(overrideStatsIDS(12, no), 12, "BG2 passthrough");
+	assert.equal(overrideStatsIDS(12, yes), 25, "3ed 12 -> 25");
+	assert.equal(overrideStatsIDS(89, yes), 152, "3ed 89 -> 152 (kit)");
+	assert.equal(overrideStatsIDS(50, yes), 50, "unmapped passthrough");
+});
+
+// --- allegiance / exists / inparty ---
+
+test("allegiance trigger sets LastTrigger on match", () => {
+	const target = mkActor({ [IE.IE_EA]: 255 });
+	const sender = mkSender();
+	assert.equal(
+		handlers.allegiance(sender, trig({ int0Parameter: IE.EA_EVILCUTOFF }), rt({ target })),
+		1,
+	);
+	assert.deepEqual(sender.lastTriggers, [[TRIGGER.allegiance, target.getGlobalID()]]);
+	assert.equal(
+		handlers.allegiance(sender, trig({ int0Parameter: IE.EA_GOODCUTOFF }), rt({ target })),
+		0,
+	);
+	assert.equal(handlers.allegiance(sender, trig(), rt({ target: null })), 0, "no actor -> 0");
+});
+
+test("exists trigger: any resolved scriptable counts", () => {
+	const sender = mkSender();
+	const target = mkActor();
+	assert.equal(handlers.exists(sender, trig(), rt({ target })), 1);
+	assert.deepEqual(sender.lastTriggers, [[TRIGGER.exists, target.getGlobalID()]]);
+	assert.equal(handlers.exists(sender, trig(), rt({ target: null })), 0);
+});
+
+test("inparty: party membership, dead/hidden veto, allowdead variant", () => {
+	const member = mkActor({ [IE.IE_EA]: 2 });
+	const sender = mkSender();
+	const inPartyGame = { inParty: (a) => (a === member ? 0 : -1) };
+	// objectParameter present -> resolve target
+	const t = trig({ objectParameter: { objectName: "x" } });
+	assert.equal(handlers.inparty(sender, t, rt({ target: member, game: inPartyGame })), 1);
+	// dead member is vetoed unless allowdead
+	member.Modified[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	assert.equal(
+		handlers.inparty(sender, t, rt({ target: member, game: inPartyGame })),
+		0,
+		"dead vetoed",
+	);
+	assert.equal(
+		handlers.inpartyallowdead(sender, t, rt({ target: member, game: inPartyGame })),
+		1,
+		"allowdead passes",
+	);
+	// avatar-removed (maze) vetoed even when alive
+	member.Modified[IE.IE_STATE_ID] = 0;
+	member.Modified[IE.IE_AVATARREMOVAL] = 1;
+	assert.equal(
+		handlers.inparty(sender, t, rt({ target: member, game: inPartyGame })),
+		0,
+		"maze vetoed",
+	);
+	// no objectParameter -> checks the sender itself
+	const solo = mkSender({ [IE.IE_EA]: 2 });
+	assert.equal(
+		handlers.inparty(solo, trig(), rt({ game: { inParty: (a) => (a === solo ? 1 : -1) } })),
+		1,
+	);
+});
+
+// --- dead ---
+
+test("dead: object path (missing actor = dead) and death-global path", () => {
+	const sender = mkSender();
+	const alive = mkActor({ [IE.IE_STATE_ID]: 0 });
+	const dead = mkActor({ [IE.IE_STATE_ID]: IE.STATE_DEAD });
+	assert.equal(handlers.dead(sender, trig(), rt({ target: alive })), 0);
+	assert.equal(handlers.dead(sender, trig(), rt({ target: dead })), 1);
+	assert.equal(handlers.dead(sender, trig(), rt({ target: null })), 1, "missing actor counts dead");
+	// death-global path: SPRITE_IS_DEAD<name> in GLOBAL
+	const vars = { "GLOBAL:SPRITE_IS_DEADIMOEN": 1 };
+	assert.equal(handlers.dead(sender, trig({ string0Parameter: "IMOEN" }), rt({ vars })), 1);
+	assert.equal(
+		handlers.dead(sender, trig({ string0Parameter: "MINSC" }), rt({ vars })),
+		0,
+		"unset -> 0",
+	);
+	// KAPUTZ path uses <name>_DEAD in KAPUTZ
+	const kvars = { "KAPUTZ:IMOEN_DEAD": 2 };
+	assert.equal(
+		handlers.dead(
+			sender,
+			trig({ string0Parameter: "IMOEN" }),
+			rt({ vars: kvars, features: [GFFlags.HAS_KAPUTZ] }),
+		),
+		1,
+	);
+});
+
+// --- HP family ---
+
+test("hp/hpgt/hplt compare signed base HP, all set hpgt", () => {
+	const target = mkActor({ [IE.IE_HITPOINTS]: 10 });
+	const sender = mkSender();
+	const r = rt({ target });
+	assert.equal(handlers.hp(sender, trig({ int0Parameter: 10 }), r), 1);
+	assert.equal(handlers.hp(sender, trig({ int0Parameter: 9 }), r), 0);
+	assert.equal(handlers.hpgt(sender, trig({ int0Parameter: 9 }), r), 1);
+	assert.equal(handlers.hpgt(sender, trig({ int0Parameter: 10 }), r), 0);
+	assert.equal(handlers.hplt(sender, trig({ int0Parameter: 11 }), r), 1);
+	assert.equal(handlers.hplt(sender, trig({ int0Parameter: 10 }), r), 0);
+	assert.ok(
+		sender.lastTriggers.every(([id]) => id === TRIGGER.hpgt),
+		"all use trigger_hpgt",
+	);
+	// base (not modified) HP is what's compared
+	target.Modified[IE.IE_HITPOINTS] = 99;
+	assert.equal(handlers.hp(sender, trig({ int0Parameter: 10 }), r), 1, "reads GetBase");
+});
+
+// --- state checks ---
+
+test("statecheck / extendedstatecheck test the state bitmasks", () => {
+	const target = mkActor({
+		[IE.IE_STATE_ID]: IE.STATE_DEAD | IE.STATE_STUNNED,
+		[IE.IE_EXTSTATE_ID]: 0x40,
+	});
+	const sender = mkSender();
+	const r = rt({ target });
+	assert.equal(handlers.statecheck(sender, trig({ int0Parameter: IE.STATE_DEAD }), r), 1);
+	assert.equal(handlers.statecheck(sender, trig({ int0Parameter: IE.STATE_CHARMED }), r), 0);
+	assert.equal(handlers.extendedstatecheck(sender, trig({ int0Parameter: 0x40 }), r), 1);
+	assert.equal(handlers.extendedstatecheck(sender, trig({ int0Parameter: 0x80 }), r), 0);
+});
+
+// --- IDS stat triggers ---
+
+test("race/gender/general/specifics/kit match their stats", () => {
+	const target = mkActor({
+		[IE.IE_RACE]: 3,
+		[IE.IE_SEX]: 2,
+		[IE.IE_GENERAL]: 1,
+		[IE.IE_SPECIFIC]: 7,
+		[IE.IE_KIT]: 0x4000,
+	});
+	const sender = mkSender();
+	const r = rt({ target });
+	assert.equal(handlers.race(sender, trig({ int0Parameter: 3 }), r), 1);
+	assert.equal(handlers.race(sender, trig({ int0Parameter: 4 }), r), 0);
+	assert.equal(handlers.gender(sender, trig({ int0Parameter: 2 }), r), 1);
+	assert.equal(handlers.general(sender, trig({ int0Parameter: 1 }), r), 1);
+	assert.equal(handlers.specifics(sender, trig({ int0Parameter: 7 }), r), 1);
+	assert.equal(handlers.kit(sender, trig({ int0Parameter: 0x4000 }), r), 1);
+	assert.equal(handlers.kit(sender, trig({ int0Parameter: 0x8000 }), r), 0);
+	// general/specifics fall back to the sender when no target resolves
+	const solo = mkSender({ [IE.IE_GENERAL]: 5 });
+	assert.equal(
+		handlers.general(solo, trig({ int0Parameter: 5 }), rt({ target: null })),
+		1,
+		"sender fallback",
+	);
+	assert.equal(
+		handlers.race(sender, trig({ int0Parameter: 3 }), rt({ target: null })),
+		0,
+		"race has no fallback",
+	);
+});
+
+// --- CheckStat family ---
+
+test("checkstat/gt/lt compare the stat, veto ENCUMBRANCE, honor 3ed remap", () => {
+	const target = mkActor({ [IE.IE_STR]: 18 });
+	const sender = mkSender();
+	const r = rt({ target });
+	const s = (stat, val) => trig({ int1Parameter: stat, int0Parameter: val });
+	assert.equal(handlers.checkstat(sender, s(IE.IE_STR, 18), r), 1);
+	assert.equal(handlers.checkstatgt(sender, s(IE.IE_STR, 17), r), 1);
+	assert.equal(handlers.checkstatlt(sender, s(IE.IE_STR, 19), r), 1);
+	assert.equal(handlers.checkstat(sender, s(IE.IE_STR, 17), r), 0);
+	// ENCUMBRANCE is always vetoed
+	assert.equal(handlers.checkstat(sender, s(IE.IE_ENCUMBRANCE, 0), r), 0);
+	assert.equal(handlers.checkstatgt(sender, s(IE.IE_ENCUMBRANCE, -1), r), 0);
+	// 3ed remap: precompiled stat 89 -> 152 (IE_KIT)
+	const kitted = mkActor({ [IE.IE_KIT]: 0x4000 });
+	const r3 = rt({ target: kitted, features: [GFFlags.RULES_3ED] });
+	const pre = trig({ int1Parameter: 89, int0Parameter: 0x4000, flags: 16 /* TF_PRECOMPILED */ });
+	assert.equal(handlers.checkstat(sender, pre, r3), 1, "89 remapped to kit 152");
+});
+
+// --- Time family ---
+
+// bg2TimeStruct: hour_sec=300, defaultTicksPerSec=15 -> hour_size=4500 ticks.
+// schedule() reads getHour(time - hour_size/2), so a gameTime of h*4500 lands in
+// schedule bit h-1 (the half-hour offset centers bit h-1 on hour h).
+const ticksAtHour = (h) => h * 4500;
+
+test("time/timegt/timelt use the hour schedule masks", () => {
+	const sender = mkSender();
+	// At hour 10, Time(10) matches; Time(9) does not.
+	const r10 = rt({ time: ticksAtHour(10) });
+	assert.equal(handlers.time(sender, trig({ int0Parameter: 10 }), r10), 1);
+	assert.equal(handlers.time(sender, trig({ int0Parameter: 9 }), r10), 0);
+	// hour 0 maps to 24 -> schedule bit 23, live in the 23:30–24:00 window.
+	// (A literal 24 is rejected by the >23 guard before the 0->24 conversion.)
+	assert.equal(
+		handlers.time(sender, trig({ int0Parameter: 0 }), rt({ time: 106500 })),
+		1,
+		"0 -> 24",
+	);
+	assert.equal(handlers.time(sender, trig({ int0Parameter: 24 }), r10), 0, "literal 24 rejected");
+	assert.equal(handlers.time(sender, trig({ int0Parameter: 25 }), r10), 0, "out of range");
+	// TimeGT(9) at hour 10 -> true; TimeLT(11) at hour 10 -> true
+	assert.equal(handlers.timegt(sender, trig({ int0Parameter: 9 }), r10), 1);
+	assert.equal(handlers.timelt(sender, trig({ int0Parameter: 11 }), r10), 1);
+	assert.equal(
+		handlers.timegt(sender, trig({ int0Parameter: 10 }), r10),
+		0,
+		"not strictly greater",
+	);
+});
+
+test("timeofday: day/dusk/night/morning bands", () => {
+	const sender = mkSender();
+	const at = (h, p) =>
+		handlers.timeofday(sender, trig({ int0Parameter: p }), rt({ time: ticksAtHour(h) }));
+	assert.equal(at(12, 0), 1, "noon is day");
+	assert.equal(at(6, 0), 0, "6 is not day");
+	assert.equal(at(21, 1), 1, "21 is dusk");
+	assert.equal(at(23, 2), 1, "23 is night");
+	assert.equal(at(3, 2), 1, "3 is night");
+	assert.equal(at(6, 3), 1, "6 is morning");
+	assert.equal(at(7, 3), 0, "7 is not morning");
+});
+
+// --- NumCreatures ---
+
+test("numcreatures/lt/gt compare the object count", () => {
+	const sender = mkSender();
+	assert.equal(handlers.numcreatures(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreatures(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 0);
+	assert.equal(handlers.numcreatureslt(sender, trig({ int0Parameter: 4 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreaturesgt(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 1);
+	assert.equal(handlers.numcreaturesgt(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 0);
+});
+
+// --- integration through the runtime dispatch ---
+
+test("integration: a registered stat trigger evaluates through ScriptRuntime", () => {
+	const layout = `2DA V1.0
+0
+ DATA 1 2
+OBJECT_IDS_COUNT 2 race gender
+MAX_OBJECT_NESTING 2
+ADDITIONAL_RECT 1
+EXTRA_PARAMETERS_COUNT 1
+TRIGGER_POINT 1
+DIALOG_IDS_COUNT 2 gender race
+DIALOG_IDS_ORDER 0 2 1`;
+	// Give StateCheck id 0x37 and True id 0x23 in the symbol table.
+	const source = {
+		trigger: "IDS\n0x37 StateCheck(O:Object*,I:State*)\n0x23 True()",
+		action: "IDS\n9 NoAction()",
+		object: "IDS\n1 Myself",
+		instant: "IDS\n9 NoAction",
+	};
+	const tables = Object.fromEntries(Object.entries(source).map(([n, t]) => [n, parseIds(t, n)]));
+	const { runtime } = initializeIEScript({
+		loadSymbol: (n) => tables[n],
+		loadTable: () => new Table(layout),
+	});
+	// A sender with a resolved target whose STATE_ID has the DEAD bit.
+	const target = mkActor({ [IE.IE_STATE_ID]: IE.STATE_DEAD });
+	const sender = mkSender();
+	runtime.matching.getScriptableFromObject = () => target;
+	const trigger = {
+		triggerID: 0x37,
+		int0Parameter: IE.STATE_DEAD,
+		flags: 0,
+		objectParameter: null,
+	};
+	assert.equal(runtime.evaluateTrigger(trigger, sender), 1, "StateCheck dispatches to the handler");
+	assert.equal(runtime.evaluateTrigger({ ...trigger, int0Parameter: IE.STATE_CHARMED }, sender), 0);
+});

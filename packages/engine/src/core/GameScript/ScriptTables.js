@@ -27,6 +27,7 @@ import {
 	TF_SAVED,
 } from "./ScriptFlags.js";
 import { actionLinks, idsLinks, objectLinks, triggerLinks } from "./ScriptLinks.js";
+import { statTriggerLinks } from "./StatTriggerLinks.js";
 import { variableActionLinks, variableTriggerLinks } from "./VariableLinks.js";
 
 /** FindLink (GameScript.cpp:1284–1298) compares a prefix up to the opening paren. */
@@ -201,7 +202,13 @@ export function initializeIEScript({
 		"trigger",
 		MAX_TRIGGERS,
 		triggerSymbols,
-		[...triggerLinks, ...variableTriggerLinks, ...dialogTriggerLinks, ...(links.triggers ?? [])],
+		[
+			...triggerLinks,
+			...statTriggerLinks,
+			...variableTriggerLinks,
+			...dialogTriggerLinks,
+			...(links.triggers ?? []),
+		],
 		log,
 	);
 	const actions = createOpcodeTable(

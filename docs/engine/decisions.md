@@ -7492,7 +7492,7 @@ targeting action and every `GetAllActorsInRadius` consumer depends on.
   animation-id range gates). Game/animation law (Schedule, IsInvisibleTo,
   anims->GetCircleSize, IsInMovingStance, game->CombatCounter/GameTime, Immobile)
   rides injected seams.
-- **DUG — the two XOR mask idioms** (they are bit-xors building a mask, *not*
+- **DUG — the two XOR mask idioms** (they are bit-xors building a mask, _not_
   logical exclusion, and the result is surprising):
   `STATE_CANTLISTEN = (STATE_CANTSEE | STATE_STUNNED | STATE_MINDLESS) ^
   (STATE_CHARMED | STATE_FEEBLE)` (ie_stats.h:140), and ValidTarget then tests
@@ -7758,3 +7758,38 @@ slots and the injected area services.
   now uses the structural Game and AreaMap for its authored write.
 - ARE loading, area-entry side effects, fog and PST item dialogue are
   injected pending their direct ports.
+
+## 2026-11-13 — round 350: the stat/state/IDS/time/count trigger batch (wave 4)
+
+Grew the GameScript trigger census by 25 handlers (466 engine pins) — the
+bread-and-butter predicates authored BG2 scripts test every tick. New
+`GameScript/StatTriggerLinks.js`, wired into the ordered trigger table in
+`ScriptTables.js` alongside the existing base/variable/dialog links.
+
+- **Predicates ported** (Triggers.cpp): Allegiance (156), InParty /
+  InPartyAllowDead (300–333), Exists (343), Dead (1813, both the death-global and
+  object paths), HP / HPGT / HPLT (1928–1973), StateCheck / ExtendedStateCheck
+  (2566), Race / Gender / General / Specifics (1898, 471), Kit (453), CheckStat /
+  CheckStatGT / CheckStatLT (2159–2285), Time / TimeGT / TimeLT (3262), TimeOfDay
+  (3965), NumCreatures / NumCreaturesLT / NumCreaturesGT (2406–2470).
+- **Helpers**: `idAllegiance` (Objects.cpp:1218 — the EA_GOODCUTOFF / NOTGOOD /
+  NOTNEUTRAL / NOTEVIL / EVILCUTOFF / ANYTHING band matcher) and `overrideStatsIDS`
+  (GSUtils.cpp:2711 — the 3ed precompiled-stat remap, inert on BG2). Both exported
+  from the package index for reuse.
+- **Faithful quirks kept**: HP/HPGT/HPLT all set `trigger_hpgt` (upstream copy-paste);
+  HP compares `GetBase` (not Modified); CheckStat vetoes IE_ENCUMBRANCE outright;
+  General/Specifics fall back to the sender when no object resolves but Race does
+  not; Dead treats a _missing_ actor as dead and reads `SPRITE_IS_DEAD<name>` in
+  GLOBAL (or `<name>_DEAD` in KAPUTZ) — the fmt "{}" substitution has NO underscore
+  before the name (Interface.cpp:169); NumCreatures deliberately does not set
+  LastTrigger (no single target to mark).
+- **Time wiring**: `ScriptRuntime` now carries a `timeStruct` (default
+  `bg2TimeStruct()`), the `core->Time` the Time/TimeOfDay triggers read. `schedule`
+  offsets by half an hour (Core.cpp:257), so a gameTime of h*4500 lands in schedule
+  bit h-1; Time(0) is converted to 24 _after_ the >23 range guard (a literal 24 is
+  rejected). Pinned the day/dusk/night/morning bands and the GT/LT masks.
+- **Tests**: 14 pins — helper unit tests, per-handler logic against a controlled
+  runtime, and one end-to-end test driving StateCheck through
+  `initializeIEScript` + `ScriptRuntime.evaluateTrigger`. Two test-side bugs caught
+  (port correct): the schedule tick offset, and asserting a literal Time(24) when
+  upstream only converts Time(0).

@@ -71,6 +71,7 @@ export { ParseBCS } from "./core/GameScript/ParseBCS.js";
 export { ParseText } from "./core/GameScript/ParseText.js";
 export { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 export { ScriptVariables } from "./core/GameScript/ScriptVariables.js";
+export { idAllegiance, overrideStatsIDS } from "./core/GameScript/StatTriggerLinks.js";
 export { Targets } from "./core/GameScript/Targets.js";
 export {
 	angleFromPoints,

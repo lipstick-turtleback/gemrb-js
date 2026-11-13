@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Ported stat/state/IDS/time/count trigger handlers from the ordered link table
+// in GameScript.cpp (Triggers.cpp + the ID_* helpers in Objects.cpp). These are
+// the bread-and-butter predicates authored BG2 scripts test every tick. Each
+// handler is (sender, trigger, runtime) => 0|1, matching ScriptLinks.js.
+
+import { GA, IE } from "../../includes/ie_stats.js";
+import { ScriptableType, schedule } from "../Core.js";
+import { GFFlags } from "../globals.js";
+import { TRIGGER } from "../Scriptable/Scriptable.js";
+import { TF_PRECOMPILED } from "./ScriptFlags.js";
+
+const { ST_ACTOR } = ScriptableType;
+const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+/** Resolve the trigger's object to an Actor (GetScriptableFromObject + As<Actor>). */
+function resolveActor(sender, trigger, runtime) {
+	return asActor(runtime.matching.getScriptableFromObject(sender, trigger));
+}
+
+/**
+ * ID_Allegiance (Objects.cpp:1218–1243) — the EA cutoff matcher. The named
+ * cutoffs select a band; anything else is an exact EA value (0/EA_ANYTHING
+ * match all).
+ */
+export function idAllegiance(actor, parameter) {
+	const value = actor.getStat(IE.IE_EA);
+	switch (parameter) {
+		case IE.EA_GOODCUTOFF:
+			return value <= IE.EA_GOODCUTOFF;
+		case IE.EA_NOTGOOD:
+			return value >= IE.EA_NOTGOOD;
+		case IE.EA_NOTNEUTRAL:
+			return value >= IE.EA_EVILCUTOFF || value <= IE.EA_GOODCUTOFF;
+		case IE.EA_NOTEVIL:
+			return value <= IE.EA_NOTEVIL;
+		case IE.EA_EVILCUTOFF:
+			return value >= IE.EA_EVILCUTOFF;
+		case 0:
+		case IE.EA_ANYTHING:
+			return true;
+		default:
+			return parameter === value;
+	}
+}
+
+/**
+ * OverrideStatsIDS (GSUtils.cpp:2711–2727) — 3ed remaps a handful of precompiled
+ * stat slots to their iwd2 numbers. Inert on BG2 (RULES_3ED off).
+ */
+const BAD_STATS_3ED = new Map([
+	[12, 25],
+	[25, 115],
+	[89, 152],
+	[90, 135],
+	[91, 177],
+	[92, 180],
+	[93, 222],
+	[94, 123],
+	[95, 216],
+	[96, 240],
+	[97, 241],
+	[98, 242],
+	[99, 243],
+	[100, 34],
+	[101, 244],
+	[102, 245],
+	[103, 246],
+	[104, 69],
+	[105, 247],
+	[106, 68],
+]);
+export function overrideStatsIDS(stat, hasFeature) {
+	if (!hasFeature(GFFlags.RULES_3ED)) return stat;
+	return BAD_STATS_3ED.get(stat) ?? stat;
+}
+
+/** The shared CheckStat body (Triggers.cpp:2159–2285): stat compare + ENCUMBRANCE veto. */
+function checkStat(compare) {
+	return (sender, trigger, runtime) => {
+		const actor = resolveActor(sender, trigger, runtime);
+		if (!actor) return 0;
+		let stat = trigger.int1Parameter;
+		if (trigger.flags & TF_PRECOMPILED) stat = overrideStatsIDS(stat, runtime.hasFeature);
+		// cripple for this stat, since it's only really used once and we use it differently
+		if (stat === IE.IE_ENCUMBRANCE) return 0;
+		if (compare(actor.getStat(stat) | 0, trigger.int0Parameter)) {
+			sender.setLastTrigger(TRIGGER.checkstat, actor.getGlobalID());
+			return 1;
+		}
+		return 0;
+	};
+}
+
+/** The shared HP body (Triggers.cpp:1928–1973): signed base-HP compare, all set hpgt. */
+function hpCompare(compare) {
+	return (sender, trigger, runtime) => {
+		const actor = resolveActor(sender, trigger, runtime);
+		if (!actor) return 0;
+		if (compare(actor.getBase(IE.IE_HITPOINTS) | 0, trigger.int0Parameter)) {
+			sender.setLastTrigger(TRIGGER.hpgt, actor.getGlobalID());
+			return 1;
+		}
+		return 0;
+	};
+}
+
+/** A simple IDS stat equality trigger (Race/Gender/General/Specifics). */
+function idsStat(stat, triggerID, fallbackToSender = false) {
+	return (sender, trigger, runtime) => {
+		let scr = runtime.matching.getScriptableFromObject(sender, trigger);
+		if (!scr && fallbackToSender) scr = sender;
+		const actor = asActor(scr);
+		if (!actor) return 0;
+		if (actor.getStat(stat) === trigger.int0Parameter) {
+			sender.setLastTrigger(triggerID, actor.getGlobalID());
+			return 1;
+		}
+		return 0;
+	};
+}
+
+/** InParty / InPartyAllowDead (Triggers.cpp:300–333). */
+function inParty(allowDead) {
+	return (sender, trigger, runtime) => {
+		const scr = trigger.objectParameter
+			? runtime.matching.getScriptableFromObject(sender, trigger)
+			: sender;
+		const act = asActor(scr);
+		if (!act) return 0;
+		// don't allow dead, don't allow maze and similar effects
+		if (!allowDead && (!act.validTarget(GA.NO_DEAD) || act.getStat(IE.IE_AVATARREMOVAL) !== 0)) {
+			return 0;
+		}
+		const matched = runtime.matching.game.inParty(act) >= 0;
+		if (matched) sender.setLastTrigger(TRIGGER.inparty, scr.getGlobalID());
+		return matched ? 1 : 0;
+	};
+}
+
+/** NumCreatures / LT / GT (Triggers.cpp:2406–2470) — object count compare. */
+function numCreatures(compare) {
+	return (sender, trigger, runtime) => {
+		const value = runtime.matching.getObjectCount(sender, trigger);
+		// NOTE: upstream ignores LastTrigger here (no single target to mark).
+		return compare(value, trigger.int0Parameter) ? 1 : 0;
+	};
+}
+
+/** The game clock the Time triggers read (core->GetGame()->GameTime). */
+function gameTime(sender, runtime) {
+	return (runtime.matching.game?.gameTime ?? sender.svc().getGameTime()) >>> 0;
+}
+
+export const statTriggerLinks = [
+	// Allegiance (Triggers.cpp:156–169)
+	[
+		"allegiance",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const matched = idAllegiance(actor, trigger.int0Parameter);
+			if (matched) sender.setLastTrigger(TRIGGER.allegiance, actor.getGlobalID());
+			return matched ? 1 : 0;
+		},
+		0,
+	],
+	// InParty / InPartyAllowDead (Triggers.cpp:326–333)
+	["inparty", inParty(false), 0],
+	["inpartyallowdead", inParty(true), 0],
+	// Exists (Triggers.cpp:343–351)
+	[
+		"exists",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!scr) return 0;
+			sender.setLastTrigger(TRIGGER.exists, scr.getGlobalID());
+			return 1;
+		},
+		0,
+	],
+	// Dead (Triggers.cpp:1813–1845) — death-global path, then the object path.
+	[
+		"dead",
+		(sender, trigger, runtime) => {
+			if (trigger.string0Parameter) {
+				const name = trigger.string0Parameter;
+				const kaputz = runtime.hasFeature(GFFlags.HAS_KAPUTZ);
+				// Interface.cpp:168–169 death-var formats (fmt "{}" substitution).
+				const varName = kaputz ? `${name}_DEAD` : `SPRITE_IS_DEAD${name}`;
+				const value = runtime.variables.checkVariable(
+					sender,
+					varName,
+					kaputz ? "KAPUTZ" : "GLOBAL",
+				);
+				return value !== null && value > 0 ? 1 : 0;
+			}
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 1; // a missing actor counts as dead
+			return actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD ? 1 : 0;
+		},
+		0,
+	],
+	// HP / HPGT / HPLT (Triggers.cpp:1928–1973)
+	["hp", hpCompare((a, b) => a === b), 0],
+	["hpgt", hpCompare((a, b) => a > b), 0],
+	["hplt", hpCompare((a, b) => a < b), 0],
+	// StateCheck / ExtendedStateCheck (Triggers.cpp:2566–2590)
+	[
+		"statecheck",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (actor.getStat(IE.IE_STATE_ID) & trigger.int0Parameter) {
+				sender.setLastTrigger(TRIGGER.statecheck, actor.getGlobalID());
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	[
+		"extendedstatecheck",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (actor.getStat(IE.IE_EXTSTATE_ID) & trigger.int0Parameter) {
+				sender.setLastTrigger(TRIGGER.statecheck, actor.getGlobalID());
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// Race / Gender / General / Specifics (Triggers.cpp:1898–1927,471–505)
+	["race", idsStat(IE.IE_RACE, TRIGGER.race), 0],
+	["gender", idsStat(IE.IE_SEX, TRIGGER.gender), 0],
+	["general", idsStat(IE.IE_GENERAL, TRIGGER.general, true), 0],
+	["specifics", idsStat(IE.IE_SPECIFIC, TRIGGER.specifics, true), 0],
+	// Kit (Triggers.cpp:453–468) — exact IE_KIT match, no LastTrigger.
+	[
+		"kit",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			return actor.getStat(IE.IE_KIT) === trigger.int0Parameter >>> 0 ? 1 : 0;
+		},
+		0,
+	],
+	// CheckStat / CheckStatGT / CheckStatLT (Triggers.cpp:2159–2285)
+	["checkstat", checkStat((a, b) => a === b), 0],
+	["checkstatgt", checkStat((a, b) => a > b), 0],
+	["checkstatlt", checkStat((a, b) => a < b), 0],
+	// Time / TimeGT / TimeLT (Triggers.cpp:3262–3285) — hour schedule masks.
+	[
+		"time",
+		(sender, trigger, runtime) => {
+			let hour = trigger.int0Parameter;
+			if (hour < 0 || hour > 23) return 0;
+			if (!hour) hour = 24;
+			return schedule(1 << (hour - 1), gameTime(sender, runtime), runtime.timeStruct) ? 1 : 0;
+		},
+		0,
+	],
+	[
+		"timegt",
+		(sender, trigger, runtime) => {
+			const hour = trigger.int0Parameter;
+			if (hour < 0 || hour > 22) return 0;
+			return schedule((0xffffff << hour) & 0x7fffff, gameTime(sender, runtime), runtime.timeStruct)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	[
+		"timelt",
+		(sender, trigger, runtime) => {
+			const hour = trigger.int0Parameter;
+			if (hour < 1 || hour > 23) return 0;
+			return schedule(
+				(0xffffff >>> (25 - hour)) | (1 << 23),
+				gameTime(sender, runtime),
+				runtime.timeStruct,
+			)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// TimeOfDay (Triggers.cpp:3965–3981) — day/dusk/night/morning bands.
+	[
+		"timeofday",
+		(sender, trigger, runtime) => {
+			const hour = runtime.timeStruct.getHour(gameTime(sender, runtime));
+			const p = trigger.int0Parameter;
+			// TIMEOFDAY_DAY 0 (7–21), DUSK 1 (21), NIGHT 2 (22–6), MORNING 3 (6)
+			if (
+				(p === 0 && hour >= 7 && hour < 21) ||
+				(p === 1 && hour === 21) ||
+				(p === 2 && (hour >= 22 || hour < 6)) ||
+				(p === 3 && hour === 6)
+			) {
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// NumCreatures / NumCreaturesLT / NumCreaturesGT (Triggers.cpp:2406–2470)
+	["numcreatures", numCreatures((a, b) => a === b), 0],
+	["numcreatureslt", numCreatures((a, b) => a < b), 0],
+	["numcreaturesgt", numCreatures((a, b) => a > b), 0],
+];
