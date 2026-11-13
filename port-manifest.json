@@ -2766,9 +2766,12 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
-			"tests": ["packages/engine/test/actor-stats.test.js"],
-			"round": 323,
-			"notes": "stat-system slice done: BaseStats/Modified/PrevStats (MAX_STATS 256), GetStat/GetSafeStat/ClampStat/SetStat/GetBase/SetBase/SetBaseNoPCF/SetBaseBit, maximum_values clamp table + PCF name registry (51); PCF bodies/RefreshEffects/combat pending (later slices)"
+			"tests": [
+				"packages/engine/test/actor-stats.test.js",
+				"packages/engine/test/actor-pcf.test.js"
+			],
+			"round": 324,
+			"notes": "stat-system + PCF/RefreshEffects slice: accessors, maximum_values/PCF tables, GetAbilityBonus, ResetStats, pcf_hitpoint/maxhitpoint/minhitpoint/stat(+ability), applyHasteApr, dispatchPCFs; full RefreshEffects ordering/combat/remaining PCFs pending"
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -2777,9 +2780,12 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
-			"tests": ["packages/engine/test/actor-stats.test.js"],
-			"round": 323,
-			"notes": "stat-system slice done: BaseStats/Modified/PrevStats (MAX_STATS 256), GetStat/GetSafeStat/ClampStat/SetStat/GetBase/SetBase/SetBaseNoPCF/SetBaseBit, maximum_values clamp table + PCF name registry (51); PCF bodies/RefreshEffects/combat pending (later slices)"
+			"tests": [
+				"packages/engine/test/actor-stats.test.js",
+				"packages/engine/test/actor-pcf.test.js"
+			],
+			"round": 324,
+			"notes": "stat-system + PCF/RefreshEffects slice: accessors, maximum_values/PCF tables, GetAbilityBonus, ResetStats, pcf_hitpoint/maxhitpoint/minhitpoint/stat(+ability), applyHasteApr, dispatchPCFs; full RefreshEffects ordering/combat/remaining PCFs pending"
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,

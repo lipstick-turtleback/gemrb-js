@@ -11,6 +11,7 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
+import { GFFlags } from "../globals.js";
 import { Movable } from "./Movable.js";
 import { IF } from "./Scriptable.js";
 
@@ -99,6 +100,9 @@ export class Actor extends Movable {
 		this.PrevStats = null;
 		this.pcfRegistry = new Map(); // stat index → fn(actor, old, new)
 		this.maximumValues = MAXIMUM_VALUES;
+		// Timers (Actor.h) — the delayed-HP hack state
+		this.Timers = { checkHP: 0, checkHPTime: 0, lastConBonus: 0 };
+		this.InParty = false;
 	}
 
 	/** registerPCF — wire a post-change function (PCF slice). */
@@ -188,6 +192,84 @@ export class Actor extends Movable {
 		return true;
 	}
 
+	/** GetAbilityBonus (Actor.cpp:10382–10390) — the AD&D ability modifier. */
+	getAbilityBonus(ability, value = -1) {
+		if (value === -1) return Math.trunc(this.getStat(ability) / 2) - 5;
+		return Math.trunc(value / 2) - 5;
+	}
+
+	/**
+	 * ResetStats (Actor.cpp:2669–2700) — capture prev, Modified = BaseStats.
+	 * The spellbook/AC/ToHit/projectile cleanup are injected hooks (later slices).
+	 */
+	resetStats(init = false) {
+		const cleanup = this.services.resetCleanup;
+		if (cleanup) cleanup(this);
+		let prev;
+		if (init) {
+			this.InternalFlags |= IF.INITIALIZED;
+			prev = [...this.BaseStats];
+		} else {
+			prev = [...this.Modified];
+		}
+		this.PrevStats = prev;
+		this.Modified = [...this.BaseStats];
+		return prev;
+	}
+
+	/** applyHasteApr — the RefreshEffects haste tail (Actor.cpp:2837–2855). */
+	applyHasteApr() {
+		if (!(this.getStat(IE.IE_STATE_ID) & 0x8000)) return; // STATE_HASTED
+		let apr = this.getStat(IE.IE_NUMBEROFATTACKS);
+		switch (this.getStat(IE.IE_IMPROVEDHASTE) | 0) {
+			case 1:
+				apr += apr;
+				break; // improved ×2
+			case 0:
+				apr += 2 - (apr % 2);
+				break; // normal +1 round down
+			case -1:
+				if (apr % 2) apr++;
+				break; // weak round up
+			default:
+				break;
+		}
+		this.Modified[IE.IE_NUMBEROFATTACKS] = apr;
+	}
+
+	/** dispatchPCFs — the RefreshEffects post-change loop (Actor.cpp:2857–2864). */
+	dispatchPCFs(first, previous) {
+		for (let i = 0; i < MAX_STATS; i++) {
+			if (first || this.Modified[i] !== previous[i]) {
+				const f = this.pcfRegistry.get(i);
+				if (f) f(this, previous[i], this.Modified[i]);
+			}
+		}
+	}
+
+	/** SetBaseHP (Actor.cpp:1140–1143). */
+	setBaseHP(hp) {
+		this.BaseStats[IE.IE_HITPOINTS] = hp;
+	}
+
+	/** Die — injected hook (the full Die method is a later slice). */
+	die(killer) {
+		if (this.services.die) this.services.die(this, killer);
+	}
+
+	/** registerDefaultPCFs — wire the core PCFs (this slice). */
+	registerDefaultPCFs() {
+		this.registerPCF(IE.IE_HITPOINTS, pcf_hitpoint);
+		this.registerPCF(IE.IE_MAXHITPOINTS, pcf_maxhitpoint);
+		this.registerPCF(IE.IE_MINHITPOINTS, pcf_minhitpoint);
+		this.registerPCF(IE.IE_STR, pcf_stat_str);
+		this.registerPCF(IE.IE_DEX, pcf_stat_dex);
+		this.registerPCF(IE.IE_CON, pcf_stat_con);
+		this.registerPCF(IE.IE_INT, pcf_stat_int);
+		this.registerPCF(IE.IE_WIS, pcf_stat_wis);
+		this.registerPCF(IE.IE_CHR, pcf_stat_cha);
+	}
+
 	getLongName() {
 		return this.LongName ?? this.getScriptName();
 	}
@@ -197,4 +279,74 @@ export class Actor extends Movable {
 	dump() {
 		return `Actor ${this.getScriptName()}`;
 	}
+}
+
+// --- Post-change functions (Actor.cpp:1145–1210) — module-level, faithful to
+// the upstream static functions. Registered via Actor.registerDefaultPCFs. ---
+
+/** pcf_hitpoint (Actor.cpp:1145–1175) — clamp HP to max/min, Die at <= 0. */
+export function pcf_hitpoint(actor, _oldValue, hp) {
+	if (actor.Timers.checkHP === 2) return;
+	if (actor.getInternalFlag() & IF.REALLYDIED) return;
+	let h = hp | 0;
+	const maxhp = actor.getSafeStat(IE.IE_MAXHITPOINTS) | 0;
+	// ERWAN.CRE has max 0 and still survives — maxhp 0 means no clamp
+	if (maxhp && h > maxhp) h = maxhp;
+	const minhp = actor.getSafeStat(IE.IE_MINHITPOINTS) | 0;
+	if (minhp && h < minhp) h = minhp;
+	if (h <= 0) {
+		actor.die(null);
+	}
+	actor.setBaseHP(h);
+	actor.Modified[IE.IE_HITPOINTS] = h;
+}
+
+/** pcf_maxhitpoint (Actor.cpp:1177–1184) — arm the delayed-HP timer. */
+export function pcf_maxhitpoint(actor, _oldValue, _newValue) {
+	if (!actor.Timers.checkHP) {
+		actor.Timers.checkHP = 1;
+		actor.Timers.checkHPTime = actor.svc().getGameTime();
+	}
+}
+
+/** pcf_minhitpoint (Actor.cpp:1186–1194). */
+export function pcf_minhitpoint(actor, _oldValue, hp) {
+	if ((hp | 0) > (actor.BaseStats[IE.IE_HITPOINTS] | 0)) {
+		actor.setBaseHP(hp);
+		pcf_hitpoint(actor, 0, hp);
+	}
+}
+
+/** pcf_stat (Actor.cpp:1196–1207) — death-on-zero-stat or floor 1. */
+export function pcf_stat(actor, newValue, stat) {
+	if ((newValue | 0) <= 0) {
+		const { hasFeature, hasEffectWithParam } = actor.svc();
+		if (
+			hasFeature(GFFlags.DEATH_ON_ZERO_STAT) &&
+			!hasEffectWithParam?.(actor, "MinimumBaseStats", 1)
+		) {
+			actor.die(null);
+		} else {
+			actor.Modified[stat] = 1;
+		}
+	}
+}
+
+export function pcf_stat_str(actor, _o, n) {
+	pcf_stat(actor, n, IE.IE_STR);
+}
+export function pcf_stat_dex(actor, _o, n) {
+	pcf_stat(actor, n, IE.IE_DEX);
+}
+export function pcf_stat_con(actor, _o, n) {
+	pcf_stat(actor, n, IE.IE_CON);
+}
+export function pcf_stat_int(actor, _o, n) {
+	pcf_stat(actor, n, IE.IE_INT);
+}
+export function pcf_stat_wis(actor, _o, n) {
+	pcf_stat(actor, n, IE.IE_WIS);
+}
+export function pcf_stat_cha(actor, _o, n) {
+	pcf_stat(actor, n, IE.IE_CHR);
 }

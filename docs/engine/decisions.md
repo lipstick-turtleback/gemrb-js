@@ -7027,3 +7027,25 @@ RefreshEffects, combat, and the rest of Actor land in subsequent slices.
 - **Unsigned law**: stat_t is ieDword, so ClampStat coerces Value >>> 0 at
   entry (C++ converts at the call site); a −5 input becomes 4294967291 and is
   not clamped (the (signed)Value > 0 guard). Caught by the test.
+
+## 2026-11-13 — round 324: Actor PCF / RefreshEffects slice (wave 2)
+
+`core/Scriptable/Actor.cpp` PCF slice verified (209 engine pins). Builds on the
+round-323 stat system.
+
+- **GetAbilityBonus** (Actor.cpp:10382): the AD&D modifier value/2 − 5 (default
+  reads the current stat).
+- **ResetStats** (Actor.cpp:2669): captures prev (BaseStats on init, Modified
+  otherwise), sets IF_INITIALIZED, PrevStats, Modified = BaseStats. The
+  spellbook/AC/ToHit/projectile cleanup is an injected resetCleanup hook.
+- **HP PCFs**: pcf_hitpoint (clamp to max/min — maxhp 0 means no clamp, the
+  ERWAN.CRE quirk; Die at <= 0; checkHP==2 and IF_REALLYDIED skip),
+  pcf_maxhitpoint (arm the delayed-HP timer), pcf_minhitpoint, SetBaseHP.
+- **pcf_stat** (death-on-zero-stat via DEATH_ON_ZERO_STAT feature + the
+  MinimumBaseStats effect guard, else floor 1) + the six ability wrappers
+  (str/dex/con/int/wis/cha). registerDefaultPCFs wires the 9 core PCFs.
+- **applyHasteApr** (the RefreshEffects haste tail, Actor.cpp:2837): STATE_HASTED
+  → improved ×2 / normal +1-round-down / weak round-up on IE_NUMBEROFATTACKS.
+- **dispatchPCFs** (Actor.cpp:2857): the post-change loop — first fires all,
+  otherwise only changed stats. Die/VerbalConstant are injected hooks (the full
+  Die method + RefreshEffects ordering with fxqueue/AC/PCStats are later slices).

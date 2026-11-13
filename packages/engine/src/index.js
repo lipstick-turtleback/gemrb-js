@@ -166,6 +166,16 @@ export {
 	MAX_STATS,
 	MAXIMUM_VALUES,
 	PCF_NAMES,
+	pcf_hitpoint,
+	pcf_maxhitpoint,
+	pcf_minhitpoint,
+	pcf_stat,
+	pcf_stat_cha,
+	pcf_stat_con,
+	pcf_stat_dex,
+	pcf_stat_int,
+	pcf_stat_str,
+	pcf_stat_wis,
 } from "./core/Scriptable/Actor.js";
 export {
 	IE_ANI,
