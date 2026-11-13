@@ -1079,6 +1079,14 @@
 			"notes": "Round 300: fallen ranger/paladin. Reputation ≤ cutoff 60 → ranger/paladin falls (MC_FALLEN flag + op-144 disable turn/cast or stealth/cast + ApplyKit seam), fallen-table FALLEN==0 exempts; then UpdateHappiness. ranger/paladin level + kitName seams, game.fallenTable. 8 pins fallen.test.js.",
 			"tests": ["packages/sim/test/fallen.test.js"],
 			"round": 300
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp (pcf_morale / pcf_morale_break)",
+			"target": "packages/sim/src/pcf.js (pcfMorale) + packages/sim/src/stats.js (STAT.MORALEBREAK)",
+			"status": "ported",
+			"notes": "Round 301: morale break/recovery. Base morale clamps [0,20]; morale ≤ MORALEBREAK (not panicked/overridden) → op-24 INSTANT_PERMANENT panic (flee from LastAttacker); morale rise above break → recover (clear STATE_PANIC + actions). ACF_OVERRIDE/random PanicMode simplified. 8 pins morale-break.test.js.",
+			"tests": ["packages/sim/test/morale-break.test.js"],
+			"round": 301
 		}
 	]
 }

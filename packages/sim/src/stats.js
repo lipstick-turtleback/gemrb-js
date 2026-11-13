@@ -144,6 +144,7 @@ export const STAT = Object.freeze({
 	WIS: 39,
 	LORE: 25, // ie_stats.h:245 — INT/WIS lore bonus (RefreshPCStats)
 	MORALE: 252, // ie_stats.h:558 — morale recovery toward 10 (RefreshPCStats)
+	MORALEBREAK: 46, // IE_MORALEBREAK, ie_stats.h:268 — the morale panic threshold
 	MORALERECOVERYTIME: 47, // ie_stats.h:269 — ticks between morale recovery
 	FATIGUE: 30, // ie_stats.h:250 — UpdateFatigue (RefreshPCStats)
 	INTOXICATION: 31, // ie_stats.h:251 — intoxication recovery (RefreshPCStats)

@@ -875,8 +875,14 @@ maxhp-modifier.test.js.
   stealth+cast, paladin turn+cast), fall feedback via onDisplayString; the fallen-table
   FALLEN==0 column exempts a kit (game.fallenTable). Then UpdateHappiness (r299).
   ranger/paladin level + kitName are seams. 8 pins in fallen.test.js.
-- The remaining gameplay PCFs (pcf_xp level-up feedback — GUI-dependent; pcf_morale_break)
-  land with their subsystems.
+- **pcf_morale** (Actor.cpp — ported round 301, pcf.js): the morale-break mechanic.
+  ShouldModifyMorale is BG2-true; base morale clamps [0,20]; morale ≤ MORALEBREAK(46)
+  (not already panicked / overridden by cutscene / state-override / first-run) → op-24
+  INSTANT_PERMANENT panic (baseStateSet, flee from LastAttacker); a panicked actor whose
+  morale rises above the break recovers (baseStateCure + releaseCurrentAction).
+  ACF_OVERRIDE / random PanicMode simplified. 8 pins in morale-break.test.js.
+- The remaining gameplay PCF (pcf_xp level-up feedback — GUI-dependent) lands with its
+  subsystem.
 
 ### PCF post-change loop (Actor.cpp:2858–2864 — ported round 296)
 

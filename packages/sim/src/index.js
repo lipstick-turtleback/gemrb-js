@@ -318,6 +318,7 @@ export {
 } from "./pathfinder.js";
 export {
 	pcfGold,
+	pcfMorale,
 	pcfReputation,
 	removePaladinHood,
 	removeRangerHood,

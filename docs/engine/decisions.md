@@ -6335,3 +6335,16 @@ read actor.rangerLevel/paladinLevel seams; the fallen table is game.fallenTable 
 FALLEN); GetKitName reads actor.kitName. 8 pins in fallen.test.js. Verify: unit 1358 (1299
 disc-gated-off), GRB_TEST_DATA=1 1358/1358, biome 12 baseline warnings, build:web ok.
 e2e skipped per ruleset.
+
+## 2026-11-13 — round 301: pcf_morale morale break/recovery (Actor.cpp)
+
+Ported the morale-break mechanic. pcfMorale (pcf.js) ports pcf_morale: ShouldModifyMorale
+is BG2-true (pst/HoF branches dead); base morale clamps to [0,20]; when morale falls to/
+below MORALEBREAK (and not already panicked / overridden by cutscene / state-override /
+first-run oldValue 0) the actor panics via an op-24 INSTANT_PERMANENT effect (baseStateSet,
+flee from LastAttacker); a panicked actor whose morale rises back above the break recovers
+(baseStateCure STATE_PANIC + releaseCurrentAction). New STAT.MORALEBREAK=46. Deviations: the
+ACF_OVERRIDE current-action flag and the random PanicMode(1–3) are simplified (the panic
+rides op 24); LastAttacker is the sim's attacker reference. 8 pins in morale-break.test.js.
+Verify: unit 1366 (1307 disc-gated-off), GRB_TEST_DATA=1 1366/1366, biome 12 baseline
+warnings, build:web ok. e2e skipped per ruleset.

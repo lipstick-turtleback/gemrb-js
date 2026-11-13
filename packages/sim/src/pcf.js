@@ -12,8 +12,8 @@ import {
 } from "./constants.js";
 import { getHappiness } from "./dialog.js";
 import { FX_DURATION } from "./effects.js";
-import { ensureFxqueue } from "./spells.js";
-import { STAT } from "./stats.js";
+import { ensureFxqueue, OPCODE_PANIC } from "./spells.js";
+import { STAT, STATE } from "./stats.js";
 
 // 10 * miscrule.2da REPUTATION_FALL_CUT_OFF(6) — the ×10 reputation scale.
 const REPUTATION_FALL_CUT_OFF = 60;
@@ -141,5 +141,60 @@ export function updateHappiness(actor, game) {
 			break;
 		default:
 			break; // :900 case 0
+	}
+}
+
+/**
+ * pcf_morale (Actor.cpp) — the morale-break / recovery mechanic. ShouldModifyMorale
+ * is BG2-true (the pst/HoF branches are dead). Base morale clamps to [0,20]; when
+ * morale falls to/below MORALEBREAK (and not already panicked / overridden) the actor
+ * panics (op-24 flee from LastAttacker); when a panicked actor's morale rises back
+ * above the break it recovers (clear STATE_PANIC + actions). Deviations: the
+ * ACF_OVERRIDE current-action flag and the random PanicMode (1–3) are simplified —
+ * the panic rides the op-24 effect; LastAttacker is the sim's attacker reference.
+ */
+export function pcfMorale(actor, oldValue, newValue, game) {
+	const stats = actor.stats;
+	if (!stats) return; // ShouldModifyMorale (BG2 → true)
+	if ((stats.getBase(STAT.MORALE) | 0) < 0) {
+		stats.setBase(STAT.MORALE, 0);
+		stats.setModifiedRaw(STAT.MORALE, 0);
+	}
+	const diff = newValue - oldValue;
+	const overriding =
+		game?.cutSceneMode || (game?.stateOverrideFlag && game?.stateOverrideTime) || oldValue === 0; // first run
+	const panicked = (stats.getBase(STAT.STATE_ID) & STATE.PANIC) !== 0;
+	const morale = stats.getStat(STAT.MORALE);
+	const moraleBreak = stats.getStat(STAT.MORALEBREAK);
+	const lowMorale = morale <= moraleBreak;
+	if (!panicked && lowMorale && moraleBreak !== 0 && !overriding) {
+		const fx = {
+			opcode: OPCODE_PANIC,
+			target: 2,
+			parameter1: 0,
+			parameter2: 0,
+			// INSTANT_PERMANENT → baseStateSet (the GemRB Panic sets the base state;
+			// the morale recovery above clears it when morale rises).
+			timingMode: FX_DURATION.INSTANT_PERMANENT,
+			duration: 0,
+			resistance: 0,
+			probabilityRangeMin: 0,
+			probabilityRangeMax: 100,
+			diceThrown: 0,
+			diceSides: 0,
+			savingThrowType: 0,
+			savingThrowBonus: 0,
+			isVariable: 0,
+			caster: actor.lastAttacker ?? null,
+		};
+		ensureFxqueue(actor).applyEffectOnTarget(fx, actor, game);
+	} else if (panicked && diff > 0) {
+		const recovered = morale - diff <= moraleBreak && !lowMorale;
+		if (recovered || moraleBreak === 0) {
+			stats.baseStateCure(STATE.PANIC);
+			actor.releaseCurrentAction?.(); // ClearActions
+		}
+	} else if ((stats.getBase(STAT.MORALE) | 0) > 20) {
+		stats.setBase(STAT.MORALE, 20);
 	}
 }
