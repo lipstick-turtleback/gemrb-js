@@ -150,6 +150,7 @@ export const STAT = Object.freeze({
 	HELD: 58, // IE_HELD, ie_stats.h:280 — hold-effect stack, Actor::Immobile reads it
 	CASTERHOLD: 70, // IE_CASTERHOLD, :294 — caster-hold stack, same reader
 	WEB: 67, // IE_WEB, ie_stats.h:289 — web-overlay stack (op 157), read by the web PCF
+	IDENTIFYMODE: 61, // IE_IDENTIFYMODE, ie_stats.h:283 — Identify (op 149) sets it for party members
 	SUMMONDISABLE: 150, // IE_SUMMONDISABLE, ie_stats.h:416 — summons frozen, ExecuteScript gate (Scriptable.cpp:306–307)
 	STATE_ID: 206, // IE_STATE_ID, ie_stats.h:503
 	EXTSTATE_ID: 207, // :504

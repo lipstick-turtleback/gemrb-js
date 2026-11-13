@@ -168,7 +168,9 @@ ForceSpell/ReallyForceSpell action bridge + the name-dispatch case fix) and **ro
 subsystem, specs/spellbook-learning.md), and **round 261** landed the spellbook casting
 window (option B, specs/casting-window.md — deplete at cast start, interruptible
 SpellbookCast action, completion promise keeps the host .then() contract). The P0
-spellcasting core is now faithful; remaining depth is the spellbook-learning subsystem.
+spellcasting core is now faithful; **round 262** added Identify (op 149, IDENTIFYMODE stat
+
+- onIdentify seam). Remaining depth is the spellbook-learning subsystem.
 
 ## 6. Known starting findings (seed the queue)
 

@@ -5692,3 +5692,13 @@ queues — the real host's rAF loop is async and unaffected. Updated the instant
 pin to a casting-window pin + added headless-instant and disruption pins (3 total).
 Verify: unit 1103 (1044 disc-gated-off), GRB_TEST_DATA=1 1103/1103, biome baseline,
 build:web ok.
+
+## 2026-11-13 — round 262: Identify (op 149) — identify-mode stat + host seam
+
+Ported Identify (op 149, fx_identify FXOpcodes.cpp:4822): for a party-member target
+(game.party.includes), BASE_SET(IE_IDENTIFYMODE, 1) and raise EF_IDENTIFY — fired as the
+game.onIdentify({target}) host seam (the identify screen itself is host-side). Added
+STAT.IDENTIFYMODE=61 (ie_stats.h:283) + OPCODE_IDENTIFY export; FX_NOT_APPLIED (instant).
+3 pins in identify.test.js (party member sets mode + fires seam / non-party no-op /
+instant no live record). The item-identification UI remains host-side (rule 5). Verify:
+unit 1106 (1047 disc-gated-off), GRB_TEST_DATA=1 1106/1106, biome baseline, build:web ok.

@@ -279,6 +279,14 @@ export const OPCODE_SPELL_CAST = 146;
 export const OPCODE_SPELL_CAST_POINT = 148;
 
 /**
+ * Identify #149 (`//0x95`, FXOpcodes.cpp:4822 fx_identify): for a party-member
+ * target, BASE_SET(IE_IDENTIFYMODE, 1) and raise the EF_IDENTIFY event (the
+ * host's identify screen). FX_NOT_APPLIED (instant). The item-identification UI
+ * itself is host-side; the sim sets the mode stat and fires the onIdentify seam.
+ */
+export const OPCODE_IDENTIFY = 149;
+
+/**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
  * 27–30 + 84–89; upstream prototypes tagged `//1b`–`//1e`, `//54`–`//59`,
  * FXOpcodes.cpp:74–77, 132–137). All ten handlers share the identical
@@ -1555,6 +1563,19 @@ function fxCureDeadState(fx, _caster, target) {
 }
 
 /**
+ * Identify, op 149 (FXOpcodes.cpp:4822 fx_identify): a party-member target enters
+ * identify mode — BASE_SET(IE_IDENTIFYMODE, 1) and the EF_IDENTIFY event (the
+ * host's identify screen, fired here as the onIdentify seam). FX_NOT_APPLIED.
+ */
+function fxIdentify(_fx, _caster, target, game) {
+	if (game?.party?.includes(target)) {
+		target.stats?.newBase(STAT.IDENTIFYMODE, 1, MOD_TYPE.ABSOLUTE); // :4826 BASE_SET
+		game?.onIdentify?.({ target }); // :4827 SetEventFlag(EF_IDENTIFY)
+	}
+	return FX_RESULT.NOT_APPLIED; // :4829
+}
+
+/**
  * Spell:Cast, op 146 (FXOpcodes.cpp:4741 fx_cast_spell): cast another spell by
  * queuing the existing ForceSpell / ReallyForceSpell actions on the caster — the
  * async cast rides the SpellCore action system (the effect handler is sync, the
@@ -2028,6 +2049,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_CURE_DEATH]: fxCureDeadState, // :2128, FX_NOT_APPLIED
 	[OPCODE_SPELL_CAST]: fxCastSpell, // :4741, FX_NOT_APPLIED
 	[OPCODE_SPELL_CAST_POINT]: fxCastSpellPoint, // :4799, FX_NOT_APPLIED
+	[OPCODE_IDENTIFY]: fxIdentify, // :4822, FX_NOT_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,
