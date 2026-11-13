@@ -197,3 +197,31 @@ no-op, the None transition removing the ModalStateCheck source spell (sibling
 tombstoned, unrelated source survives), the selected toggle (off / force), the
 not-selected no-toggle, FirstApply not re-armed on unchanged state, and
 FirstApply armed on a state switch.
+
+## Turn undead resolution (ported round 288)
+
+The TURN modal spell's effect. `fxTurnUndead` (op 110, spells.js) ports
+FXOpcodes.cpp:3683 — in BG2 the effect is `0x6e RetreatFrom2` (the PST opcode
+reused for turning; the `0x118 TurnUndead` name is ForceSurgeModifier in BG2's
+effects.ids, the round-267 numbering quirk). The IE_NOTURNABLE (187) + self-target
+gate (:3685); Parameter1 overrides the turn level, else the caster's
+IE_TURNUNDEADLEVEL (:3688–3695).
+
+`turnUndead(target, cleric, baseTurn, game)` ports `Actor::Turn`
+(Actor.cpp:5387–5453):
+
+- turnlevel 0 / dead cleric / cleric invisible to the target → return (CanSee
+  simplified, :5398).
+- evilcleric = cleric EA ≥ EVILCUTOFF (:5403); level = target level (:5408);
+  turnlevel += RAND(0,3) (:5409).
+- non-undead (GENERAL ≠ GEN_UNDEAD=4): only an evil cleric with a paladin level
+  turns; at/above paladinLevel + TURN_DEATH_LVL_MOD → panic (:5412–5424).
+- undead: AddTrigger(TRIGGER_TURNEDBY=0x8); at/above level + TURN_DEATH_LVL_MOD(7)
+  → destroy (the evil-cleric control_creature/control_undead effect is an unported
+  follow-up, so it falls through to Die like BG1, :5448); at/above level +
+  TURN_PANIC_LVL_MOD(3) → panic (:5449).
+
+The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
+TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fxSetPanicState (op 24).
+Deviations: CanSee LOS/range legs unported; the evil-cleric control effect and
+GetPaladinLevel (paladinLevel seam) are follow-ups. 9 pins in turn-undead.test.js.

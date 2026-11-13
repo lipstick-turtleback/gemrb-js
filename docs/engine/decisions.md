@@ -6150,3 +6150,21 @@ the chargen RealTime<1000 lastConBonus limb (:2830) is unported; the sim reads a
 (the base-HP stand-in). 13 pins in maxhp-modifier.test.js. Verify: unit 1280 (1221
 disc-gated-off), GRB_TEST_DATA=1 1280/1280, biome 12 baseline warnings, build:web ok.
 e2e skipped per ruleset.
+
+## 2026-11-13 — round 288: turn undead (op 110 fx_turn_undead + Actor::Turn)
+
+Ported the turn-undead resolution, completing the turn-undead modal ability's behavior
+(the modal layer r279–282 fires the TURN spell). fxTurnUndead (op 110, spells.js) ports
+FXOpcodes.cpp:3683 (BG2 effects.ids 0x6e RetreatFrom2 — the PST opcode reused for
+turning): the IE_NOTURNABLE + self-target gate (:3685), Parameter1 overrides the turn
+level else the caster's IE_TURNUNDEADLEVEL (:3688–3695). turnUndead ports Actor::Turn
+(Actor.cpp:5387–5453): turnlevel + RAND(0,3) vs the target's level + the miscrule
+TURN_DEATH_LVL_MOD=7 / TURN_PANIC_LVL_MOD=3 thresholds — an undead at/above the death
+threshold is destroyed (the evil-cleric control_creature effect is an unported
+follow-up, so it falls through to Die like BG1 :5448), at/above the panic threshold it
+panics (fxSetPanicState); a non-undead is only affected by an evil cleric with a paladin
+level. New constants: STAT.NOTURNABLE=187, GEN_UNDEAD=4/GEN_HUMANOID=1, TRIGGER_TURNEDBY=0x8.
+Deviations: CanSee simplified to "cleric alive + not invisible to the target" (LOS/range
+unported); the evil-cleric control effect + GetPaladinLevel are follow-ups (paladinLevel
+seam). 9 pins in turn-undead.test.js. Verify: unit 1289 (1230 disc-gated-off),
+GRB_TEST_DATA=1 1289/1289, biome 12 baseline warnings, build:web ok. e2e skipped.

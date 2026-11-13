@@ -66,10 +66,12 @@ import {
 import {
 	DS_CONSOLE,
 	EA,
+	GEN_UNDEAD,
 	IF_REALLYDIED,
 	STATE_HELPLESS,
 	STATE_SLEEP,
 	TRIGGER_TARGETUNREACHABLE,
+	TRIGGER_TURNEDBY,
 	TYPE,
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
@@ -1358,6 +1360,66 @@ function fxSetPanicState(fx, caster, target, game) {
 	return FX_RESULT.PERMANENT; // :1917
 }
 
+// miscrule.2da TURN_DEATH_LVL_MOD / TURN_PANIC_LVL_MOD (unhardcoded/shared).
+const TURN_DEATH_LVL_MOD = 7;
+const TURN_PANIC_LVL_MOD = 3;
+
+/**
+ * Actor::Turn (Actor.cpp:5387–5453) — the turn-undead resolution. A turn level
+ * (the cleric's IE_TURNUNDEADLEVEL or the effect's Parameter1) + RAND(0,3) is
+ * compared against the target's level + the death/panic modifiers: an undead at
+ * or above the death threshold is destroyed (an evil cleric would control it —
+ * the control_creature effect is an unported follow-up, so it falls through to
+ * Die like BG1), at or above the panic threshold it panics. A non-undead is only
+ * affected by an evil cleric with a paladin level (GetPaladinLevel seam).
+ * Deviations: CanSee is simplified to "cleric alive + not invisible to the
+ * target" (the LOS/range legs are unported); the evil-cleric control effect and
+ * the paladin class level are follow-ups.
+ */
+export function turnUndead(target, cleric, baseTurn, game) {
+	if (!baseTurn || !cleric || cleric.dead) return; // :5393
+	if (isInvisibleTo(cleric, target)) return; // :5398 CanSee (simplified)
+	const evilcleric = (cleric.allegiance ?? cleric.stats?.getStat(STAT.EA) ?? 0) >= EA.EVILCUTOFF; // :5403
+	const level = target.level ?? 1; // :5408 GetXPLevel
+	const turnlevel = baseTurn + roll(game?.rng ?? Math.random, 1, 4, -1); // :5409 RAND(0,3)
+	const general = target.stats?.getStat(STAT.GENERAL) ?? 0;
+	if (general !== GEN_UNDEAD) {
+		// :5412–5424 non-undead: only an evil cleric with a paladin level turns.
+		const paladinLevel = target.paladinLevel ?? 0; // GetPaladinLevel seam
+		if (!(evilcleric && paladinLevel)) return;
+		target.addTrigger?.(TRIGGER_TURNEDBY, cleric.globalId);
+		if (turnlevel >= paladinLevel + TURN_DEATH_LVL_MOD) {
+			fxSetPanicState({ timingMode: FX_DURATION.INSTANT_LIMITED }, cleric, target, game);
+		}
+		return;
+	}
+	// :5428 undead.
+	target.addTrigger?.(TRIGGER_TURNEDBY, cleric.globalId);
+	if (turnlevel >= level + TURN_DEATH_LVL_MOD) {
+		// :5434 evil cleric controls (control_creature/control_undead) — unported
+		// follow-up; without the effect GemRB falls through for BG1 → Die (:5448).
+		die(target);
+	} else if (turnlevel >= level + TURN_PANIC_LVL_MOD) {
+		// :5449 panic.
+		fxSetPanicState({ timingMode: FX_DURATION.INSTANT_LIMITED }, cleric, target, game);
+	}
+}
+
+/**
+ * TurnUndead / RetreatFrom2, op 110 (FXOpcodes.cpp:3683 fx_turn_undead, BG2
+ * effects.ids 0x6e RetreatFrom2 — the PST opcode reused for turning). The
+ * IE_NOTURNABLE gate and self-target refuse (:3685); Parameter1 overrides the
+ * turn level, else the caster's IE_TURNUNDEADLEVEL (:3688–3695). FX_APPLIED.
+ */
+function fxTurnUndead(fx, caster, target, game) {
+	if ((target.stats?.getStat(STAT.NOTURNABLE) ?? 0) || caster === target) {
+		return FX_RESULT.NOT_APPLIED; // :3685
+	}
+	const turnlevel = fx.parameter1 || (caster?.stats?.getStat(STAT.TURNUNDEADLEVEL) ?? 0);
+	turnUndead(target, caster, turnlevel, game);
+	return FX_RESULT.APPLIED; // :3697
+}
+
 /**
  * State:Charmed, op 5 (FXOpcodes.cpp:1141 fx_set_charmed_state, effects.ids:5):
  * the target's EA flips to the caster's side for the duration. Parameter1 is a
@@ -2534,6 +2596,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HOLD]: fxHoldCreature, // :5346, FX_APPLIED
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
+	110: fxTurnUndead, // :3683 fx_turn_undead (BG2 0x6e RetreatFrom2), FX_APPLIED
 	[OPCODE_CHARM]: fxSetCharmedState, // :1141, FX_PERMANENT
 	[OPCODE_FEEBLEMIND]: fxSetFeeblemindedState, // :3126, FX_APPLIED
 	[OPCODE_WEB]: fxSetWebState, // :5051, FX_APPLIED

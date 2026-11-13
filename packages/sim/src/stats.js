@@ -175,6 +175,7 @@ export const STAT = Object.freeze({
 	TRAPS: 28, // IE_TRAPS, ie_stats.h:248 — detect/disarm skill; DetectTraps modal gate
 	STEALTH: 27, // IE_STEALTH, ie_stats.h:247 — hide-in-shadows skill (TryToHide)
 	TURNUNDEADLEVEL: 55, // IE_TURNUNDEADLEVEL, ie_stats.h:277 — TurnUndead modal gate
+	NOTURNABLE: 187, // IE_NOTURNABLE, ie_stats.h:475 — immune to turning (op 110 gate)
 	DISABLEDBUTTON: 204, // IE_DISABLEDBUTTON, ie_stats.h:501 — action-button disable bits (op 144)
 	KIT: 152, // IE_KIT, ie_stats.h:418 — kit flags (shadowdancer hide-in-plain-sight)
 	SEX: 35, // :256 — SEX.IDS; Gender() reads THIS slot, not IE_GENDER (Objects.cpp:1370)

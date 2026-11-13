@@ -121,6 +121,7 @@ export const DS_APPEND = 2048; // PST onscreen_dialog_append — never BG2
 // results and the host feeds them to the area script (deviation documented
 // in thieving.js). Values verbatim; trigger_entered collides with
 // trigger_gender (0x4c) — same int, different receiver, as in GemRB.
+export const TRIGGER_TURNEDBY = 0x8; // Scriptable.h:124 trigger_turnedby (turn undead)
 export const TRIGGER_ENTERED = 0x4c; // Scriptable.h:152 trigger_entered
 export const TRIGGER_OPENED = 0x52; // Scriptable.h:154
 export const TRIGGER_CLOSED = 0x53; // Scriptable.h:155
@@ -165,6 +166,10 @@ export const EA_EVILCUTOFF = EA.EVILCUTOFF;
 /** Action-bar button ids (PCStatStruct.h:29) — the ACT_STEALTH bit of
  * IE_DISABLEDBUTTON that HideFailed sets for one round. */
 export const ACT_STEALTH = 0;
+
+/** GENERAL.IDS race-general values (ie_stats.h:44/47) — the turning gate. */
+export const GEN_HUMANOID = 1;
+export const GEN_UNDEAD = 4; // ie_stats.h:47 — turnable undead
 
 // Feedback channels (Interface.h:243–252). `HasFeedback(type) =
 // FeedbackLevel & type` (Interface.cpp:3040–3042); FeedbackLevel defaults to
