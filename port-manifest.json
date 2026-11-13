@@ -2443,7 +2443,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Orientation.js",
+			"tests": ["packages/engine/test/movable.test.js"],
+			"round": 322,
+			"notes": "16-orient compass + GetOrient/GetNextFace/OrientedOffset/helpers"
 		},
 		"core/Palette.cpp": {
 			"loc": 108,
@@ -2844,14 +2848,22 @@
 			"functions": 28,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/Movable.js",
+			"tests": ["packages/engine/test/movable.test.js"],
+			"round": 322,
+			"notes": "movement state machine slice: MovementState, stance/orientation/ClearPath/Stop/Backoff/GetMostLikelyPosition; pathfinding behavioral methods pending (DoStep/WalkTo/ScheduleFindPath)"
 		},
 		"core/Scriptable/Movable.h": {
 			"loc": 203,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/Movable.js",
+			"tests": ["packages/engine/test/movable.test.js"],
+			"round": 322,
+			"notes": "movement state machine slice: MovementState, stance/orientation/ClearPath/Stop/Backoff/GetMostLikelyPosition; pathfinding behavioral methods pending (DoStep/WalkTo/ScheduleFindPath)"
 		},
 		"core/Scriptable/OverHeadText.cpp": {
 			"loc": 200,
@@ -2908,14 +2920,22 @@
 			"functions": 11,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/Selectable.js",
+			"tests": ["packages/engine/test/movable.test.js"],
+			"round": 322,
+			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation"
 		},
 		"core/Scriptable/Selectable.h": {
 			"loc": 45,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/Selectable.js",
+			"tests": ["packages/engine/test/movable.test.js"],
+			"round": 322,
+			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation"
 		},
 		"core/Scriptable/TileObject.cpp": {
 			"loc": 38,

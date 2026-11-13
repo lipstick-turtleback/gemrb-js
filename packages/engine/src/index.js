@@ -96,6 +96,23 @@ export {
 	RESREF_SIZE,
 } from "./core/ie_types.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
+export {
+	clampToOrientation,
+	flipOrientation,
+	getMathyOrientation,
+	getNextFace,
+	getOrient,
+	MAX_ORIENT,
+	nextOrientation,
+	Orient,
+	orientedOffset,
+	prevOrientation,
+	randomOrientation,
+	reduceToHalf,
+	reflectOrientation,
+	SixteenToFive,
+	SixteenToNine,
+} from "./core/Orientation.js";
 export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
 export {
 	BasePoint,
@@ -143,6 +160,13 @@ export {
 	seedInstance,
 } from "./core/RNG.js";
 export {
+	IE_ANI,
+	MAX_ANIMS,
+	MAX_PATH_TRIES,
+	Movable,
+	MovementState,
+} from "./core/Scriptable/Movable.js";
+export {
 	AI_SCRIPT_LEVEL,
 	CT,
 	IF,
@@ -163,6 +187,7 @@ export {
 	TriggerEntry,
 	XP,
 } from "./core/Scriptable/Scriptable.js";
+export { Selectable } from "./core/Scriptable/Selectable.js";
 export {
 	IE_SPELL_TYPE_SONG,
 	IE_SPL,

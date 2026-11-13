@@ -6977,3 +6977,31 @@ ride on GameScript (wave 4) and are abstract here.
 - Stat-dependent methods call this.getStat/getLongName/hasMovementInProgress
   (abstract in the base, provided by Actor/Movable subclasses). Host reads
   (HasFeature/GameTime/trigger flags/area lookup) injected.
+
+## 2026-11-13 — round 322: Orientation + Selectable + Movable state slice (wave 2)
+
+`core/Orientation.h` + `Selectable.h/.cpp` verified; `Movable.h/.cpp` partial
+(movement-state slice) — 193 engine pins. The Scriptable→Selectable→Movable
+inheritance chain is now in place for Actor.
+
+- **Orientation.h**: the 16-orientation compass (S=0 clockwise, MAX_ORIENT 16)
+  - SixteenToNine/Five maps + the helpers (clamp/next/prev/reflect/flip/
+    reduceToHalf). GetOrient reverses Y for the game coordinate system and rides
+    AngleFromPoints (pseudoAtan2 default); GetNextFace slow-turns one step;
+    OrientedOffset maps face→(x,y) sign.
+- **Selectable**: CircleSize2Radius ((size−1)×4, floor 3), IsOverCircle (size<2
+  → ±8/±6 half-open box, else IsWithinEllipse(size−1)), Select's 0x80
+  unselectable guard, SetCircle (overColor = color halved, alpha kept).
+  DrawCircle is host presentation (omitted).
+- **Movable** state slice: the MovementState machine (NoMovement/
+  FindPathScheduled/PathSearchFailed/Moving) with the documented invariant
+  (Moving ⇒ non-empty path; FindPathScheduled keeps walking the previous path;
+  HasMovementInProgress = Moving||Scheduled). IE_ANI stance IDs (CharAnimations.h,
+  RUN=HIDE=15), MAX_ANIMS 19, MAX_PATH_TRIES 8. SetStance (death guard via
+  IF_REALLYDIED, invalid→AWAKE, random attack animation by AttackMovements
+  chances), SetOrientation (slow keeps current), ClearPath (reset destination
+  to Pos, walk/run→AWAKE, drop NORETICLE, state→NoMovement), Stop, Backoff
+  (running vs walk randomBackoff ranges), GetMostLikelyPosition (halfway path
+  node + (8,6)). The pathfinding behavioral methods (DoStep/WalkTo/
+  ScheduleFindPath/OnPathCalculated/BumpAway/RandomWalk) ride on the PathFinder
+  and land in the movement slice.
