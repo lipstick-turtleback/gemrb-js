@@ -382,6 +382,10 @@ export const OPCODE_LORE = 21;
 /** FXOpcodes.cpp:7261–7272 BackstabModifier — writes IE_BACKSTAB_
  * DAMAGEMULTIPLIER (56); the invisible-attacker AC arm is its only reader. */
 export const OPCODE_BACKSTAB_MODIFIER = 263; // 0x107
+/** ForceSurgeModifier (effects.ids:280 `0x118`) / WildSurgeModifier (:281 `0x119`) —
+ * set IE_FORCESURGE / IE_SURGEMOD for the wild-magic surge check. */
+export const OPCODE_FORCE_SURGE = 280;
+export const OPCODE_WILD_SURGE = 281;
 
 /** Main-ability `*Modifier` opcodes → their stat slot (stat-mods spec §"Handler law"). */
 export const MAIN_ABILITY_OPCODES = Object.freeze({
@@ -1505,6 +1509,32 @@ function fxLoreModifier(fx, _caster, target) {
 }
 
 /**
+ * ForceSurgeModifier, op 280 (FXOpcodes.cpp:7587 fx_force_surge_modifier):
+ * STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE) — the _VAR macro swaps value/mode
+ * (EffectQueue.h:102): NewStat(IE_FORCESURGE, MOD_ABSOLUTE, Parameter2), so the
+ * value is the MOD_ABSOLUTE constant and Parameter2 is the mod type. FX_APPLIED.
+ * The stat feeds the wild-magic force-surge check (surge mechanic unported).
+ */
+function fxForceSurgeModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	stats.newStat(STAT.FORCESURGE, MOD_TYPE.ABSOLUTE, fx.parameter2 ?? MOD_TYPE.ADDITIVE);
+	return FX_RESULT.APPLIED; // :7591
+}
+
+/**
+ * WildSurgeModifier, op 281 (FXOpcodes.cpp:7595 fx_wild_surge_modifier):
+ * STAT_MOD(IE_SURGEMOD) — NewStat(IE_SURGEMOD, Parameter1, Parameter2).
+ * FX_APPLIED. The stat feeds the wild-magic surge check (surge mechanic unported).
+ */
+function fxWildSurgeModifier(fx, _caster, target) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	stats.newStat(STAT.SURGEMOD, fx.parameter1, fx.parameter2 ?? MOD_TYPE.ADDITIVE);
+	return FX_RESULT.APPLIED; // :7600
+}
+
+/**
  * Opcode 31 (FXOpcodes.cpp:2118–2125): always STAT_MOD (newStat —
  * EffectQueue.h:101), never the base rewrite, and FX_APPLIED — the effect
  * stays in the queue because IE_MAGICDAMAGERESISTANCE (73) has no saved
@@ -2150,6 +2180,8 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HASTE2]: fxSetHastedState, // FXOpcodes.cpp:725–726
 	[OPCODE_SLOW]: fxSetSlowedState,
 	[OPCODE_BACKSTAB_MODIFIER]: fxBackstabModifier, // :7261, FX_APPLIED
+	[OPCODE_FORCE_SURGE]: fxForceSurgeModifier, // :7587, FX_APPLIED
+	[OPCODE_WILD_SURGE]: fxWildSurgeModifier, // :7595, FX_APPLIED
 	[OPCODE_CASTING_SPEED]: fxCastingSpeedModifier, // :238, FX_APPLIED
 	[OPCODE_STUN]: fxSetStunState, // :2397, FX_APPLIED
 	[OPCODE_CURE_STUN]: fxCureStunState, // :2437, FX_NOT_APPLIED

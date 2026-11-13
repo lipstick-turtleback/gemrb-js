@@ -5824,3 +5824,16 @@ still stands in via saveHook. Test gotcha pinned: currentMap is the LAST maps en
 (addMap's setter pushes each new map to the tail), so an eviction test must add the
 CanFree victim before the final current map. 6 pins in map-canfree.test.js. Verify:
 unit 1147 (1088 disc-gated-off), GRB_TEST_DATA=1 1147/1147, biome baseline, build:web ok.
+
+## 2026-11-13 — round 271: ForceSurgeModifier (op 280) / WildSurgeModifier (op 281) landed
+
+Ported the wild-magic surge stat modifiers (the "spell failure / wild magic" gap's
+modifier limb). ForceSurgeModifier (op 280, fx_force_surge_modifier FXOpcodes.cpp:7587):
+STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE) — the _VAR macro (EffectQueue.h:102) swaps
+value/mode, so NewStat(IE_FORCESURGE, MOD_ABSOLUTE, Parameter2): the value is the
+MOD_ABSOLUTE constant (1) and Parameter2 is the mod type (quirk ported verbatim).
+WildSurgeModifier (op 281, :7595): STAT_MOD(IE_SURGEMOD) = NewStat(stat, Parameter1,
+Parameter2). Both FX_APPLIED. New STAT.FORCESURGE=153 / SURGEMOD=154 (ie_stats.h:419-420).
+The stats feed the wild-magic surge check; the surge mechanic itself (surge tables /
+random effects) remains unported. 5 pins in surge-modifier.test.js. Verify: unit 1152
+(1093 disc-gated-off), GRB_TEST_DATA=1 1152/1152, biome baseline, build:web ok.

@@ -43,7 +43,9 @@ brawl, party brawl, spell mid-fight).
   specs/casting-window.md): deplete at start, interruptible SpellbookCast action, promise
   resolves on delivery (host contract kept).
   The EE/IWD2 concentration roll (concentr.2da) is dead on BG2 — not ported.
-- ❌ **Spell failure / wild magic** (`fx_spell_failure`, `fx_wild_surge`).
+- 🟡 **Spell failure / wild magic**: ForceSurgeModifier (op 280) / WildSurgeModifier
+  (op 281) landed r271 (IE_FORCESURGE / IE_SURGEMOD; STAT_MOD_VAR quirk ported). The
+  surge mechanic itself (surge tables / random effects) remains unported.
 
 ### Spellcasting resource loop — ✅ (rounds 189–190)
 
