@@ -6,7 +6,7 @@
 
 import { AREA_TYPE, mainLogger } from "@grb/core";
 
-import { banterTick, resetCommentTime } from "./banter.js";
+import { banterTick, isDay, resetCommentTime } from "./banter.js";
 import { isInvisibleTo, withinRangeFeet } from "./combat.js";
 import {
 	COMBAT_COUNTER,
@@ -259,16 +259,41 @@ export class Game extends Scriptable {
 		this.reputation = Math.max(min, Math.min(200, r));
 	}
 
+	/** Game::GetTotalPartyLevel (Game.cpp) — the sum of the party's character
+	 * levels (the `true` arg counts only the active class; the sim reads
+	 * actor.level, the single-level model). Used by the rest-spawn difficulty
+	 * budget (r286). */
+	getTotalPartyLevel() {
+		let total = 0;
+		for (const a of this.party) total += a.level ?? 1;
+		return total;
+	}
+
 	/** Rest (Game.cpp Rest / GUICommon RestParty): heal + revive the party and
-	 * recharge every memorized spell copy (Spellbook.cpp:931 ChargeSpell). */
-	restParty() {
+	 * recharge every memorized spell copy (Spellbook.cpp:931 ChargeSpell).
+	 * Round 286: the rest now runs the area's rest-interrupt loop
+	 * (CheckRestInterruptsAndPassTime) — a spawn interrupt cuts the sleep short.
+	 * Deviation: the sim heals the full amount up front (the upstream heals per
+	 * slept hour); the interrupt still shortens the time skip. */
+	restParty(hours = 8) {
+		const map = this.currentMap;
+		const leader = this.party.find((a) => a.pos && !a.dead) ?? this.party[0];
+		let slept = hours;
+		if (map && leader?.pos) {
+			const day = isDay(this);
+			// RestPartyInternal returns the hours NOT slept on an interrupt.
+			const left = map.checkRestInterruptsAndPassTime(leader.pos, hours, day, this);
+			slept = hours - left;
+		} else {
+			this.advanceTime(hours * (this.time?.hourSize ?? 0));
+		}
 		for (const actor of this.party) {
 			actor.hp = actor.hpMax ?? actor.hp;
 			actor.internalFlags = (actor.internalFlags ?? 0) & ~(IF_REALLYDIED | IF_JUSTDIED);
 			const list = actor.cre?.memorizedSpells ?? actor.memorizedSpells;
 			for (const m of list ?? []) m.flags = (m.flags ?? 0) | 1;
 		}
-		this.onRest?.();
+		this.onRest?.({ hours: slept });
 	}
 
 	/**

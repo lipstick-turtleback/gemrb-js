@@ -158,7 +158,7 @@ rolls the area's day/night rest-header chance, spawns CREs under a difficulty
 budget `partyLevel * RestHeader.Difficulty`, and advances `GameTime` by the
 hours slept (10-minute steps, healing on top — ported in the rest work).
 
-### CheckRestInterruptsAndPassTime law (dug round 285 — unported, ready to port)
+### CheckRestInterruptsAndPassTime law (dug round 285 — ported round 286)
 
 `Map::CheckRestInterruptsAndPassTime(pos, hours, day)` (Map.cpp:2943–3005), called
 by `Game::RestPartyInternal` (Game.cpp:1849, :1859) per rest hour-block:
@@ -180,10 +180,19 @@ by `Game::RestPartyInternal` (Game.cpp:1849, :1859) per rest hour-block:
 `Game::RestParty` (Game.cpp:1920) loops `RestPartyInternal` until it returns 0
 (interrupted) or the hours are consumed; `RestPartyInternal` heals on top. The
 RestHeader fields (CreatureNum/Enabled/Maximum/DayChance/NightChance/CreResRef[]/
-Strref[]/Difficulty/RandomWalkDistance) come from the ARE rest header. Dependencies
-to port first: the ARE RestHeader parse, `SpawnCreature` (the spawn-point CRE
-mount), `GetTotalPartyLevel`. The sim's `restParty` (game.js:264) currently heals
-directly without the interrupt loop.
+Strref[]/Difficulty/RandomWalkDistance) come from the ARE rest header.
+
+**Port (round 286):** `AreaMap.checkRestInterruptsAndPassTime(pos, hours, day,
+game)` (map.js) ports the law; `Game.restParty(hours=8)` runs it (the interrupt
+shortens the sleep) and `Game.getTotalPartyLevel()` sums the party levels. The ARE
+restHeader (already parsed, are.js:673) is mounted on the map at area boot.
+`spawnRestCreature` is the SpawnCreature seam: the host/test may override via
+`map.onSpawnRestCreature`; the default mounts a synthetic hostile creature (the
+spawnAmbush pattern, cost 1). Deviations: the actual CRE load from
+restHeader.creatureRefs (gamedata->GetCreature + AddActor) and SpawnGroups
+(spawns.2da) are follow-ups; the sim heals the full amount up front (the upstream
+heals per slept hour); the IWD_REST_SPAWNS branch is dead on BG2. 8 pins in
+rest-spawn.test.js.
 
 ## 7. Port mapping
 

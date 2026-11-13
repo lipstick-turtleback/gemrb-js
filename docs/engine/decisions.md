@@ -6116,3 +6116,20 @@ Deviations: the travel-region / TRAP_USEPOINT distance arms (:171–184) are tra
 unported here; the trap spell is script-driven. 9 pins in trap-walk.test.js. Verify: unit
 1259 (1200 disc-gated-off), GRB_TEST_DATA=1 1259/1259, biome 12 baseline warnings,
 build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 286: rest spawn-on-rest (CheckRestInterruptsAndPassTime, Map.cpp:2943)
+
+Ported the rest-interrupt loop. AreaMap.checkRestInterruptsAndPassTime(pos, hours, day,
+game) (map.js) ports Map.cpp:2943–3005: no rest header → advance the full time, return 0;
+else roll the day/night chance (RAND(0,99) < chance), and on an interrupt spawn CREs under
+the difficulty budget partyLevel*Difficulty (each spawn costs the creature's XP level,
+SpawnCreature :2844/:2855) up to Maximum, returning the hours NOT slept. Game.restParty
+(hours=8) now runs the loop (the interrupt shortens the sleep) and Game.getTotalPartyLevel
+sums the party levels. The ARE restHeader (already parsed, are.js:673) is mounted on the
+map at area boot. spawnRestCreature is the SpawnCreature seam (host/test override via
+map.onSpawnRestCreature; default mounts a synthetic hostile creature, the spawnAmbush
+pattern, cost 1). Deviations: the actual CRE load from restHeader.creatureRefs
+(gamedata->GetCreature + AddActor) and SpawnGroups (spawns.2da) are follow-ups; the sim
+heals the full amount up front (upstream heals per slept hour); IWD_REST_SPAWNS dead on
+BG2. 8 pins in rest-spawn.test.js. Verify: unit 1267 (1208 disc-gated-off),
+GRB_TEST_DATA=1 1267/1267, biome 12 baseline warnings, build:web ok. e2e skipped.

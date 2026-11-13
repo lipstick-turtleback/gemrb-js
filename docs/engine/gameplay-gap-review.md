@@ -105,8 +105,10 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 
 - ✅ **Level-up / XP** (round 187): XPLEVEL-driven advancement, THAC0 + max-HP
   recalc, level-up cue (synthetic-proven; demo ships no XPLEVEL).
-- ✅ **Rest recharge** (round 189): heal + revive + re-memorize. ❌ rest interrupt /
-  spawn-on-rest.
+- ✅ **Rest recharge** (round 189): heal + revive + re-memorize. **Rest interrupt /
+  spawn-on-rest** landed r286 (CheckRestInterruptsAndPassTime Map.cpp:2943 — day/night
+  chance, difficulty-budget spawns, interrupt shortens sleep; specs/tick-loop.md §6).
+  The actual CRE load from the rest header is a follow-up (synthetic spawn seam).
 - ✅ **Travel time** (round 192) + **random encounters / ambush** (round 194,
   synthetic monster AI). ❌ authored encounter-area loading (retail data).
 - 🟡 **Turn undead / bard song**: the modal state machine foundation landed r279

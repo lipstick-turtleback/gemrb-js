@@ -8,7 +8,7 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 
 import { CON_FATIGUE_COLUMN, ensureLoreMod, loreBonus } from "./ability-bonuses.js";
-import { applyHasteApr, reevaluateTargets, refreshDexterityAc } from "./combat.js";
+import { applyHasteApr, FIST, reevaluateTargets, refreshDexterityAc } from "./combat.js";
 import {
 	EA,
 	IF_INTRAP,
@@ -19,6 +19,7 @@ import {
 	TRAP_NPC,
 	TRAVEL_DEACTIVATED,
 	TRIGGER_CLICKED,
+	TYPE,
 } from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
@@ -28,9 +29,10 @@ import { info } from "./log.js";
 import { updateModalState } from "./modal.js";
 import { doStepForActor, Movable } from "./movable.js";
 import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
+import { roll } from "./rng.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
-import { STAT } from "./stats.js";
+import { STAT, StatTable } from "./stats.js";
 import { triggerTrap } from "./thieving.js";
 
 // Party sight radius in searchmap cells (≈ GemRB Explore::MaxVisibility on
@@ -174,6 +176,9 @@ export class AreaMap {
 		this.infoPoints = [];
 		/** @type {{ flags?: number }[]} spawn points (phase 10 rest/spawn work). */
 		this.spawnPoints = [];
+		/** ARE rest-encounter header (GetRestHeader, AREImporter.cpp:522); null
+		 * when the area has no rest spawns. Mounted at area boot (r286). */
+		this.restHeader = null;
 		/**
 		 * Live projectiles (GemRB Map::projectiles, Map.h) — drained each
 		 * tick by updateProjectiles (Map.cpp:1610–1620).
@@ -283,6 +288,89 @@ export class AreaMap {
 			}
 		}
 		if (!inTrap) actor.internalFlags = (actor.internalFlags ?? 0) & ~IF_INTRAP;
+	}
+
+	/**
+	 * Map::CheckRestInterruptsAndPassTime (Map.cpp:2943–3005) — the rest-spawn
+	 * interrupt loop, called per rest hour-block by Game::RestPartyInternal
+	 * (Game.cpp:1849). No rest header → advance the full time, return 0. Else roll
+	 * the day/night chance; on an interrupt, spawn CREs under the difficulty
+	 * budget `partyLevel * Difficulty` (each spawn costs the creature's XP level,
+	 * SpawnCreature :2844/:2855) up to Maximum, and return the hours NOT slept.
+	 * Deviations: the IWD_REST_SPAWNS branch (:2962) is dead on BG2; the spawn
+	 * itself rides the spawnRestCreature seam (the actual CRE load is a follow-up).
+	 * @returns {number} hours not slept (0 = the full rest passed)
+	 */
+	checkRestInterruptsAndPassTime(pos, hours, day, game) {
+		const rh = this.restHeader;
+		const hourSize = game.time?.hourSize ?? 0;
+		if (!rh?.creatureNum || !rh?.enabled || !rh?.maximum) {
+			game.advanceTime(hours * hourSize); // :2947
+			return 0;
+		}
+		const chance = day ? rh.dayChance : rh.nightChance; // :2952
+		if (roll(game.rng, 1, 100, -1) >= chance) {
+			// :2953 RAND(0,99) < chance interrupts; no interrupt → full time.
+			game.advanceTime(hours * hourSize);
+			return 0;
+		}
+		let spawnamount = Math.max(1, game.getTotalPartyLevel() * rh.difficulty); // :2985
+		let spawncount = 0;
+		for (let i = 0; i < hours; i++) {
+			const idx = roll(game.rng, 1, rh.creatureNum, -1); // :2989
+			const creResRef = rh.creatureRefs[idx];
+			if (!creResRef || creResRef === "*") {
+				game.advanceTime(hourSize); // :2992 missing creature
+				continue;
+			}
+			game.onRestInterrupt?.({ strref: rh.strrefs[idx], creResRef }); // :2996
+			while (spawnamount > 0 && spawncount < rh.maximum) {
+				// :2998 SpawnCreature decrements the budget by the creature's level.
+				const cost = this.spawnRestCreature(
+					pos,
+					creResRef,
+					rh,
+					game,
+					spawnamount,
+					spawncount === 0,
+				);
+				if (!cost) break;
+				spawnamount -= cost;
+				spawncount++;
+			}
+			return hours - i; // :3002 interrupted — the hours not slept
+		}
+		return 0;
+	}
+
+	/**
+	 * Map::SpawnCreature (Map.cpp:2819) rest-spawn seam. Spawns one rest creature
+	 * near pos and returns its XP-level budget cost (0 = no spawn). The host/test
+	 * may override via map.onSpawnRestCreature. Default: a synthetic hostile
+	 * creature (the spawnAmbush pattern, cost 1) — deviation: the actual CRE load
+	 * from restHeader.creatureRefs (gamedata->GetCreature + AddActor) is a
+	 * follow-up; SpawnGroups (spawns.2da) are unported.
+	 */
+	spawnRestCreature(pos, creResRef, rh, game, budget, first) {
+		if (this.onSpawnRestCreature) {
+			return this.onSpawnRestCreature(pos, creResRef, rh, game, budget, first);
+		}
+		const cpl = 1; // the synthetic creature's power level (IE_XP stand-in)
+		if (!first && budget < cpl) return 0; // :2848 level >= cpl || first
+		const a = new Scriptable({ type: TYPE.ACTOR, scriptName: creResRef });
+		a.stats = new StatTable();
+		a.stats.seedBase(STAT.VISUALRANGE, 28);
+		a.stats.seedBase(STAT.APR, 2);
+		a.hp = a.hpMax = 12;
+		a.allegiance = EA.EVILCUTOFF + 1;
+		a.ac = 6;
+		a.thac0 = 15;
+		a.weapon = { ...FIST };
+		a.monsterAi = true;
+		a.pos = { x: pos.x, y: pos.y };
+		a.movable = new Movable({ actor: a, map: this });
+		this.addActor(a, game);
+		return cpl;
 	}
 
 	/**

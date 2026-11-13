@@ -251,6 +251,7 @@ export async function bootArea({
 		doorCount++;
 	}
 	for (const sp of entities.spawns ?? []) map.spawnPoints.push(sp);
+	map.restHeader = entities.restHeader ?? null; // ARE rest encounters (r286)
 	emit(
 		`infoPoints ${map.infoPoints.length} containers ${map.containers.length} (${resolvedItemCount} items) doors ${doorCount} spawns ${map.spawnPoints.length}`,
 		LOG_LEVEL.MESSAGE,

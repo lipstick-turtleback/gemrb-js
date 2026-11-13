@@ -959,6 +959,14 @@
 			"notes": "Round 285: walk-triggered trap regions. Point-in-polygon/bbox, IF_INTRAP guard, disarm exemption, TRAP_NPC XOR extended-party, TriggerTrap triggers → region scriptable (trap spell is script-driven). Travel/TRAP_USEPOINT distance arms unported (travel-only). 9 pins trap-walk.test.js.",
 			"tests": ["packages/sim/test/trap-walk.test.js"],
 			"round": 285
+		},
+		{
+			"source": "core/Map.cpp:2943-3005 (CheckRestInterruptsAndPassTime), :2819-2866 (SpawnCreature budget); core/Game.cpp:1849/1920 (RestPartyInternal/RestParty)",
+			"target": "packages/sim/src/map.js (checkRestInterruptsAndPassTime + spawnRestCreature seam + restHeader mount) + packages/sim/src/game.js (restParty interrupt loop + getTotalPartyLevel) + packages/sim/src/area-boot.js (restHeader mount)",
+			"status": "ported",
+			"notes": "Round 286: rest spawn-on-rest. Day/night interrupt chance, difficulty-budget spawns (partyLevel*Difficulty, cost=creature XP level, Maximum cap), interrupt returns hours not slept. spawnRestCreature seam (synthetic default); actual CRE load + SpawnGroups follow-ups; heals full up front. 8 pins rest-spawn.test.js.",
+			"tests": ["packages/sim/test/rest-spawn.test.js"],
+			"round": 286
 		}
 	]
 }
