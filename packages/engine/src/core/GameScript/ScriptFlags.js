@@ -29,3 +29,9 @@ export const AF_DLG_INSTANT = 4096;
 export const AF_SCR_INSTANT = 8192;
 export const AF_INSTANT = AF_DLG_INSTANT | AF_SCR_INSTANT;
 export const AF_IWD2_OVERRIDE = 16384;
+
+export const TF_CONDITION = 1; // GameScript.h:253 (trigger metadata)
+export const TF_SAVED = 2; // GameScript.h:254 (trigger metadata)
+export const AF_CHASE = 1024; // GameScript.h:306
+export const AF_FILE_MASK = AF_SCR_INSTANT - 1; // GameScript.h:310
+export const MAX_OBJECTS = 256; // GameScript.h:339

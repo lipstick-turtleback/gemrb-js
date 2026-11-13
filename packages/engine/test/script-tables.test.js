@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseIds } from "@grb/core";
+import {
+	AF_CHASE,
+	AF_DLG_INSTANT,
+	AF_HAS_OBJECT,
+	AF_INSTANT,
+	AF_SCR_INSTANT,
+	AF_SLEEP,
+	TF_CONDITION,
+	TF_HAS_OBJECT,
+	TF_SAVED,
+} from "../src/core/GameScript/ScriptFlags.js";
+import {
+	GA,
+	GFFlags,
+	initializeIEScript,
+	MemoryStream,
+	Scriptable,
+	ScriptableType,
+	Table,
+	TRIGGER,
+} from "../src/index.js";
+
+const layout = `2DA V1.0
+0
+ DATA 1 2
+OBJECT_IDS_COUNT 2 race gender
+MAX_OBJECT_NESTING 2
+ADDITIONAL_RECT 1
+EXTRA_PARAMETERS_COUNT 1
+TRIGGER_POINT 1
+DIALOG_IDS_COUNT 2 gender race
+DIALOG_IDS_ORDER 0 2 1`;
+
+function initialize(symbolText = {}, options = {}) {
+	const source = {
+		trigger: "IDS\n16401 True()\n18 False()",
+		action: "IDS\n9 NoAction()",
+		object: "IDS\n1 Myself",
+		instant: "IDS\n9 NoAction",
+		...symbolText,
+	};
+	const tables = Object.fromEntries(
+		Object.entries(source)
+			.filter(([, text]) => text !== null)
+			.map(([name, text]) => [name, parseIds(text, name)]),
+	);
+	return initializeIEScript({
+		loadSymbol: (name) => tables[name],
+		loadTable: () => new Table(layout),
+		...options,
+	});
+}
+
+test("setup masks trigger IDs, keeps first actions and triggers, and resolves objects backwards", () => {
+	const logs = [];
+	const a = () => {};
+	const b = () => {};
+	const {
+		runtime,
+		matching,
+		layout: parsed,
+	} = initialize(
+		{
+			trigger: "IDS\n16401 Unknown()\n16401 True(O:Target*)\n17 False()\n300 True()",
+			action: "IDS\n9 Alp()\n9 Beta()\n500 Alpha()\n-1 Alpha()",
+			object: "IDS\n2 Early\n2 Late\n256 Early",
+		},
+		{
+			links: {
+				actions: [
+					["alpha", a],
+					["beta", b],
+				],
+				objects: [
+					["early", a],
+					["late", b],
+				],
+			},
+			log: (...args) => logs.push(args),
+		},
+	);
+	assert.equal(runtime.evaluateTrigger({ triggerID: 17 }, null), 1);
+	assert.equal(runtime.triggerFlags[17], TF_CONDITION | TF_HAS_OBJECT);
+	assert.equal(runtime.actions[9], a);
+	assert.equal(matching.objects[2], b);
+	assert.equal(logs.filter(([level]) => level === "error").length, 4);
+	assert.ok(logs.some(([, message]) => message.includes("UNKNOWN() is a synonym of true")));
+	assert.deepEqual(parsed.objectIDSTableNames, ["race", "gender"]);
+	assert.deepEqual(parsed.dialogIDSTableNames, ["gender", "race"]);
+	assert.deepEqual(parsed.dialogIDSOrder, [1, 0]);
+	assert.ok(matching.idTargets[0]({ getStat: () => 21 }, 21));
+});
+
+test("override tables replace handlers, append symbols only for empty slots and discover the first trigger override", () => {
+	const { runtime, symbols, parser, nextTriggerObjectID } = initialize({
+		gemact: "IDS\n9 SetInterrupt(I:Interrupt*)\n10 SmallWait(I:Ticks*)",
+		gemtrig:
+			"IDS\n0x40e0 NextTriggerObject(O:Object*)\n0x4100 NextTriggerObject(O:Object*)\n0x4011 False()\n0x4013 True(O:Target*)",
+	});
+	assert.equal(symbols.actions.symbolOf(9), "NOACTION()");
+	assert.equal(symbols.actions.valueOf("SmallWait"), 10);
+	assert.equal(symbols.actions.prototypeOf("SmallWait"), "i:ticks*");
+	assert.equal(symbols.triggers.symbolOf(0x4011), "TRUE()");
+	assert.equal(symbols.triggers.valueOf("True(O:Target*)"), 0x4013);
+	assert.equal(runtime.evaluateTrigger({ triggerID: 17 }, null), 0);
+	assert.equal(runtime.actionFlags[9], AF_INSTANT);
+	assert.equal(runtime.triggerFlags[19], TF_CONDITION | TF_HAS_OBJECT);
+	assert.equal(nextTriggerObjectID, 224);
+	assert.equal(parser.nextTriggerObjectID, 224);
+});
+
+test("instant, sleep, chase and saved-trigger metadata are loaded only for registered opcodes", () => {
+	const { runtime, maxOperatingDistance } = initialize(
+		{
+			action: "IDS\n9 NoAction()\n10 Wait(I:Time*)",
+			dlginst: "IDS\n9 NoAction\n499 Unregistered",
+			scrinst: "IDS\n10 Wait",
+			actsleep: "IDS\n9 NoAction",
+			chase: "IDS\n10 Wait",
+			svtriobj: "IDS\n0x4011 True\n0x4130 Unregistered",
+		},
+		{ hasFeature: (flag) => flag === GFFlags.AREA_OVERRIDE },
+	);
+	assert.equal(maxOperatingDistance, 120);
+	assert.equal(runtime.actionFlags[9], AF_DLG_INSTANT | AF_SLEEP);
+	assert.ok(runtime.actionFlags[10] & AF_SCR_INSTANT);
+	assert.ok(runtime.actionFlags[10] & AF_CHASE);
+	assert.equal(runtime.actionFlags[499], undefined);
+	assert.equal(runtime.triggerFlags[17], TF_CONDITION | TF_SAVED);
+	const owner = new Scriptable(ScriptableType.ST_AREA, { scriptRuntime: runtime });
+	owner.setLastTrigger(17, 99);
+	owner.setLastTrigger(TRIGGER.oncreation, 88);
+	assert.equal(owner.objects.LastTrigger, 99);
+	assert.throws(() => initialize({ instant: null }), /instant symbols/);
+	assert.throws(() => initialize({ dlginst: "IDS", scrinst: null }), /scrinst symbols/);
+	assert.throws(() => initialize({ object: null }), /critical scripting file/);
+});
+
+test("initialized runtime decodes IDS-selected action and trigger records and executes SmallWait", () => {
+	const nil = '0 0 0 "" 0 OB';
+	const bytes = new TextEncoder().encode(
+		[
+			"SC",
+			"CR",
+			"CO",
+			"TR",
+			'16401 0 0 0 0 [0,0] "" "" OB',
+			nil,
+			"TR",
+			"CO",
+			"RS",
+			"RE",
+			"100AC",
+			"9OB",
+			nil,
+			"OB",
+			nil,
+			"OB",
+			nil,
+			'2 0 0 0 0"" "" AC',
+			"RE",
+			"RS",
+			"CR",
+			"SC",
+		].join("\n"),
+	);
+	const { runtime } = initialize(
+		{ action: "IDS\n9 SmallWait(I:Ticks*,O:Object*)" },
+		{
+			runtimeOptions: { readScriptStream: () => new MemoryStream("wait", bytes) },
+		},
+	);
+	const owner = new Scriptable(ScriptableType.ST_AREA, { scriptRuntime: runtime });
+	owner.setMap({
+		getActorCount: () => 0,
+		getScriptableByGlobalID: () => owner,
+		isExplored: () => true,
+	});
+	owner.setScript("wait", 0);
+	owner.update();
+	assert.ok(runtime.actionFlags[9] & AF_HAS_OBJECT);
+	// Instant-list membership tries the action as it is added. ProcessActions
+	// then runs the still-blocking action a second time in the same update.
+	assert.equal(owner.CurrentActionState, 1);
+	owner.processActions();
+	assert.equal(owner.getCurrentAction(), null);
+	assert.equal(
+		runtime.matching.getScriptableFromObject(owner, { objectFilters: [1] }, GA.NO_UNSCHEDULED),
+		owner,
+	);
+	owner.setMap(null);
+	runtime.matching.game = { getActorByGlobalID: () => owner };
+	assert.equal(runtime.matching.getScriptableFromObject(owner, { objectFilters: [1] }), owner);
+});
+
+test("initializes against BG2 demo IDS and GemRB's shared override table", {
+	skip: process.env.GRB_TEST_DATA !== "1",
+}, async () => {
+	const { createGameSources, TYPE_BY_EXT, UNHARDCODED_SHARED } = await import("@grb/core");
+	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { scheduler, key } = await createGameSources(
+		new NodeFilesystem(gamePath),
+		{ gamePath },
+		{ compression: nodeCompression },
+	);
+	const tables = {};
+	for (const name of [
+		"trigger",
+		"action",
+		"object",
+		"instant",
+		"dlginst",
+		"scrinst",
+		"actsleep",
+		"chase",
+		"svtriobj",
+	]) {
+		if (key.lookup(name, TYPE_BY_EXT.ids)) {
+			const bytes = await scheduler.getBytes(name, TYPE_BY_EXT.ids);
+			tables[name] = parseIds(new TextDecoder().decode(bytes), name);
+		}
+	}
+	tables.gemtrig = parseIds(UNHARDCODED_SHARED["gemtrig.ids"]);
+	const bg2Layout = new Table(`2DA V1.0
+0
+DATA 1 2 3 4 5 6 7
+OBJECT_IDS_COUNT 7 ea general race class specific gender alignmen
+MAX_OBJECT_NESTING 5`);
+	const { runtime, nextTriggerObjectID } = initializeIEScript({
+		loadSymbol: (name) => tables[name],
+		loadTable: () => bg2Layout,
+	});
+	assert.equal(nextTriggerObjectID, 224);
+	assert.equal(
+		runtime.evaluateTrigger({ triggerID: tables.trigger.valueOf("True") & 0x3fff }, null),
+		1,
+	);
+	assert.ok(runtime.actions[tables.action.valueOf("Wait")]);
+	assert.ok(runtime.matching.objects[tables.object.valueOf("Myself")]);
+});

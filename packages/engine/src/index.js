@@ -65,6 +65,7 @@ export {
 	xthNearestOf,
 } from "./core/GameScript/Matching.js";
 export { ParseBCS } from "./core/GameScript/ParseBCS.js";
+export { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 export { Targets } from "./core/GameScript/Targets.js";
 export {
 	angleFromPoints,

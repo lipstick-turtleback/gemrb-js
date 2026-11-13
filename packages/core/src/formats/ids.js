@@ -149,6 +149,23 @@ export class IdsTable {
 		}
 		return -1;
 	}
+	/** AddSymbol (IDSImporter.cpp:95–98) appends without replacing earlier pairs. */
+	addSymbol(symbol, value) {
+		const name = symbol.toUpperCase();
+		this.entries.push({ value, symbol: name });
+		if (!this.symbolToValue.has(name)) this.symbolToValue.set(name, value);
+		if (!this.valueToSymbol.has(value)) this.valueToSymbol.set(value, name);
+		const paren = name.indexOf("(");
+		if (paren > 0) {
+			this.prototypes.set(
+				name.slice(0, paren).trim(),
+				name
+					.slice(paren + 1)
+					.replace(/\)$/, "")
+					.toLowerCase(),
+			);
+		}
+	}
 }
 
 /**

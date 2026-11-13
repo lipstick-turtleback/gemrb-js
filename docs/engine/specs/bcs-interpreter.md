@@ -174,9 +174,41 @@ evaluates blocks and uses ordinary response selection on the original sender
 The structural runner consumes decoded BCS records and receives the
 opcode handlers, text generators and game-control services from the caller.
 [Script scheduling](./tick-loop.md#5-scriptable-update-and-scheduling)
-drives the runner from the outer tick. Opcode table initialization remains
-a separate slice. Headless tests drive decoded records through slot
-evaluation and `Scriptable.processActions`.
+drives the runner from the outer tick. Headless tests drive decoded records
+through slot evaluation and `Scriptable.processActions`.
+
+### Opcode table initialization
+
+`initializeIEScript` reads the required trigger, action and object IDS tables
+and `script.2da`. The trigger scan masks IDs to 14 bits and stores the
+condition flag from bit 14. Triggers and actions keep the first linked
+handler for an ID, while object filters scan backwards. Unresolved names
+are checked for synonyms after the scan. The name before the first
+parenthesis is a case-insensitive prefix of the first matching link.
+Identifier-field names require an exact case-insensitive match
+(`GameScript.cpp:1284–1310,1383–1553`).
+
+`gemact` and `gemtrig` replace handlers and flags. A successful override of
+an empty slot appends its symbol to the main table. A replacement of an
+existing slot keeps the original symbol. The first nonzero
+`NextTriggerObject` override ID is recorded even when that name has no
+handler. A prototype containing `o:` adds the matching object flag
+(`GameScript.cpp:1555–1635`).
+
+When `dlginst` exists, it and `scrinst` set separate instant flags.
+Otherwise `instant` sets both flags. The optional `actsleep`, `chase` and
+`svtriobj` tables add metadata only to linked opcodes. The runtime uses
+the saved-trigger flag when updating `LastTrigger`
+(`GameScript.cpp:1341–1370,1637–1664,1789–1801`,
+`Scriptable.cpp:642–645`).
+
+`script.2da` configures the compiled and dialog object layouts independently.
+Dialog names default to the compiled field names, and dialog field order
+defaults to identity. Explicit order entries are one-based
+(`GameScript.cpp:1666–1734`). The initialized parser, matcher and runtime
+share the resulting dispatch metadata. The JS port treats out-of-range
+action and object indices as invalid and lets per-game tables become
+unreachable with their runtime.
 
 ## 5. Trigger/action implementation surface (what to port first)
 

@@ -74,8 +74,8 @@ these notes are the fine-grained view for the giant files).
 | --- | --- | --- | --- | --- | --- |
 | `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamage |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | 8,678 | 666 | 3 | partial | handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protec |
-| `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
-| `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
+| `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial | Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. |
+| `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | Direct False, True, OR and OnCreation handlers registered; remaining handlers open. |
 | `core/Interface.cpp` | 4,292 | 156 | 5 | partial |  / ReadDamageTypeTable (dmginfo) ported into GameData |
 | `core/Map.cpp` | 3,518 | 148 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373 | 0 | 3 | not-started |  |
@@ -84,12 +84,12 @@ these notes are the fine-grained view for the giant files).
 | `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial | IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. |
 | `core/Game.cpp` | 2,622 | 101 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/EffectQueue.cpp` | 2,521 | 85 | 1 | partial | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |
-| `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial | Resource cache, compiled stream loop, Update, cutscene and text wrappers, trigger/condition evaluation, response selection and action dispatch ported. Opcode se |
+| `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial | Script cache, compiled stream loop, execution, cutscene, text wrappers and IDS initialization ported. Ordered link tables currently include only ported handlers |
 | `core/Projectile.cpp` | 2,258 | 67 | 6 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/Inventory.cpp` | 2,237 | 91 | 1 | partial | core storage slice done: slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, equipped-slot arithmetic |
 | `core/Scriptable/Scriptable.cpp` | 1,688 | 64 | 2 | partial | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcastin |
-| `core/GameScript/GameScript.h` | 1,457 | 0 | 4 | partial | Compiled record and runtime flags ported; GameScript instance, cached script ownership and execution methods in GameScript.js. Opcode setup and remaining declar |
-| `core/GameScript/Objects.cpp` | 1,389 | 147 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
+| `core/GameScript/GameScript.h` | 1,457 | 0 | 4 | partial | Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open. |
+| `core/GameScript/Objects.cpp` | 1,389 | 147 | 4 | partial | Direct Myself and simple stat comparison IDS links registered; remaining filters and class/allegiance predicates open. |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257 | 44 | 3 | not-started |  |
 | `core/Spellbook.cpp` | 1,157 | 57 | 1 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/Scriptable/Actor.h` | 1,116 | 0 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamage |

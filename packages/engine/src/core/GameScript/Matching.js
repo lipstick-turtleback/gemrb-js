@@ -187,7 +187,7 @@ export class Matching {
 				this.warn(`Unknown object filter: ${id} ${this.getObjectFilterName(id)}`);
 				continue;
 			}
-			filtered = filter(sender, filtered, filterFlags);
+			filtered = filter(sender, filtered, filterFlags, this);
 			if (!filtered.Count()) return null;
 		}
 		return filtered;

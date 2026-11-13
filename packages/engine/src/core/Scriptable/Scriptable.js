@@ -284,7 +284,7 @@ export class Scriptable {
 			hasFeature: () => false,
 			getGameTime: () => 0,
 			defaultTicksPerSec: 15,
-			triggerSaved: () => false,
+			triggerSaved: (id) => this.services.scriptRuntime?.isSavedTrigger(id) ?? false,
 			getScriptableByGlobalID: () => null,
 			...this.services,
 		};

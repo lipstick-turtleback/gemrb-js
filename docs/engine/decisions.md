@@ -7610,3 +7610,25 @@ that run before slot evaluation.
 - Viewport, dialogue, selection and portrait refresh use game interfaces.
   Actor modal state, hardcoded overrides, idle behavior and circle refresh
   use injected actor services pending their direct ports.
+
+## 2026-11-13 — round 342: GameScript table initialization (wave 4)
+
+Ported the IDS setup and `script.2da` configuration
+(`GameScript.cpp:1284–1801`). The initialized runtime shares opcode flags
+with the compiled reader, binds object filters and identifier predicates
+to the matcher, and exposes saved-trigger metadata to Scriptable. The
+[BCS spec](specs/bcs-interpreter.md#opcode-table-initialization) records
+scan direction, alias handling, override precedence and metadata tables.
+
+- Reused the core IDS parser and added the ordered `AddSymbol` operation
+  for override-only names (`IDSImporter.cpp:95–98`).
+- Ported the initial links for flow, wait, interrupt and creation
+  handling, Myself and the simple IDS comparisons
+  (`Actions.cpp:98,1076–1122,1957,6777`,
+  `Triggers.cpp:854,1341,1516,1689`, `Objects.cpp:27–42,1339–1386`).
+  Wait counts down in `CurrentActionState`. Wait uses the default tick
+  rate, WaitSync uses the current rate, and SmallWait takes raw ticks.
+- Tests initialize from the BG2 demo IDS and shared GemRB overrides.
+  A compiled fixture drives the actual linked SmallWait handler through
+  the script tick. Remaining opcode handler links are tracked under
+  Actions, Triggers and Objects in the port ledger.

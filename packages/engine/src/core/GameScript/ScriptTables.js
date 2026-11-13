@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GameScript.cpp:1284–1801. Resource loading is supplied by the caller.
+
+import { GFFlags } from "../globals.js";
+import { TABLE_NPOS } from "../Table.js";
+import { ScriptRuntime } from "./GameScript.js";
+import { Matching } from "./Matching.js";
+import { ParseBCS } from "./ParseBCS.js";
+import {
+	AF_CHASE,
+	AF_DLG_INSTANT,
+	AF_FILE_MASK,
+	AF_HAS_OBJECT,
+	AF_INSTANT,
+	AF_SCR_INSTANT,
+	AF_SLEEP,
+	MAX_ACTIONS,
+	MAX_NESTING,
+	MAX_OBJECT_FIELDS,
+	MAX_OBJECTS,
+	MAX_TRIGGERS,
+	TF_CONDITION,
+	TF_HAS_OBJECT,
+	TF_SAVED,
+} from "./ScriptFlags.js";
+import { actionLinks, idsLinks, objectLinks, triggerLinks } from "./ScriptLinks.js";
+
+/** FindLink (GameScript.cpp:1284–1298) compares a prefix up to the opening paren. */
+function findLink(symbol, links) {
+	const name = symbol.toLowerCase().split("(")[0];
+	return name ? links.find(([link]) => link.startsWith(name)) : undefined;
+}
+
+function createOpcodeTable(kind, limit, symbols, links, log) {
+	const handlers = [];
+	const flags = [];
+	const missing = [];
+	const isTrigger = kind === "trigger";
+	const opcode = (value) => (isTrigger ? value & 0x3fff : value);
+	const metadata = (symbol, value, defaults) =>
+		defaults |
+		(isTrigger && value & 0x4000 ? TF_CONDITION : 0) |
+		(symbol.toLowerCase().includes("o:") ? (isTrigger ? TF_HAS_OBJECT : AF_HAS_OBJECT) : 0);
+	const entries = kind === "object" ? symbols.entries.toReversed() : symbols.entries;
+
+	// SetupTriggers / SetupActions / SetupObjects (GameScript.cpp:1383–1553).
+	for (const { value, symbol } of entries) {
+		const id = opcode(value);
+		if (id < 0 || id >= limit) {
+			log("error", `${kind} ${id} (${symbol}) is out of range, ignoring`);
+			continue;
+		}
+		const link = findLink(symbol, links);
+		if (handlers[id]) {
+			if (link && handlers[id] !== link[1]) log("warning", `${symbol} collides at ${kind} ${id}`);
+		} else if (link) {
+			handlers[id] = link[1];
+			if (kind !== "object") flags[id] = metadata(symbol, value, link[2] ?? 0);
+		} else {
+			missing.push({ id, symbol });
+		}
+	}
+	for (const { id, symbol } of missing) {
+		const existing = handlers[id];
+		if (existing) {
+			const link = links.find(([, handler]) => handler === existing);
+			log("message", `${symbol} is a synonym of ${link[0]}`);
+		} else {
+			log("warning", `Couldn't assign function to ${kind}: ${id} ${symbol}`);
+		}
+	}
+	return { handlers, flags, metadata, opcode, symbols, links, kind, limit };
+}
+
+/** SetupOverrideActions / SetupOverrideTriggers (GameScript.cpp:1555–1635). */
+function applyOverrides(table, overrides, log) {
+	let nextTriggerObjectID = 0;
+	for (const { value, symbol } of overrides?.entries ?? []) {
+		const id = table.opcode(value);
+		if (id < 0 || id >= table.limit) {
+			log("error", `${table.kind} ${id} (${symbol}) is out of range, ignoring`);
+			continue;
+		}
+		const isTrigger = table.kind === "trigger";
+		if (
+			isTrigger &&
+			!nextTriggerObjectID &&
+			symbol.toLowerCase() === "nexttriggerobject(o:object*)"
+		) {
+			nextTriggerObjectID = id;
+		}
+		const link = findLink(symbol, table.links);
+		if (!link) continue;
+		const [, handler, defaults = 0] = link;
+		const flags = table.metadata(symbol, value, defaults);
+		if (!table.handlers[id]) {
+			table.symbols.addSymbol(symbol, value);
+		} else {
+			const differs = isTrigger
+				? table.flags[id] !== (defaults | (value & 0x4000 ? TF_CONDITION : 0))
+				: (table.flags[id] & AF_FILE_MASK) !== (defaults & AF_FILE_MASK);
+			if (table.handlers[id] !== handler || differs) {
+				log("message", `${symbol} overrides existing ${table.kind} ${id}`);
+			}
+		}
+		table.handlers[id] = handler;
+		table.flags[id] = flags;
+	}
+	return nextTriggerObjectID;
+}
+
+/** LoadActionFlags / SetupSavedTriggers (GameScript.cpp:1341–1370,1637–1664). */
+function applyFlags(table, symbols, name, flag, log) {
+	for (const { value, symbol } of symbols.entries.toReversed()) {
+		const id = table.opcode(value);
+		if (id < 0 || id >= table.limit) {
+			log("error", `${name} ${table.kind} ${id} (${symbol}) is out of range, ignoring`);
+		} else if (!table.handlers[id]) {
+			log("warning", `${name} ${table.kind} ${id} (${symbol}) doesn't exist, ignoring`);
+		} else {
+			table.flags[id] |= flag;
+		}
+	}
+}
+
+/** InitializeObjectIDS / InitializeDialogObjectIDS (GameScript.cpp:1666–1734). */
+function readObjectLayouts(table, links, log) {
+	const field = (name) => table.queryFieldSigned(name, "DATA");
+	const objectIDSCount = field("OBJECT_IDS_COUNT");
+	const maxObjectNesting = field("MAX_OBJECT_NESTING");
+	const extraParametersCount = field("EXTRA_PARAMETERS_COUNT");
+	const hasAdditionalRect = field("ADDITIONAL_RECT") !== 0;
+	const hasTriggerPoint = field("TRIGGER_POINT") !== 0;
+	if (objectIDSCount < 0 || objectIDSCount > MAX_OBJECT_FIELDS)
+		throw new RangeError("Invalid object IDS count");
+	if (maxObjectNesting < 0 || maxObjectNesting > MAX_NESTING)
+		throw new RangeError("Invalid object nesting");
+	const idsRow = table.getRowIndex("OBJECT_IDS_COUNT");
+	const dialogRow = table.getRowIndex("DIALOG_IDS_COUNT");
+	const orderRow = table.getRowIndex("DIALOG_IDS_ORDER");
+	const objectIDSTableNames = Array.from({ length: objectIDSCount }, (_, i) =>
+		table.queryField(idsRow, i + 1),
+	);
+	const dialogIDSTableNames =
+		dialogRow === TABLE_NPOS
+			? [...objectIDSTableNames]
+			: Array.from({ length: table.queryFieldSigned(dialogRow, 0) }, (_, i) =>
+					table.queryField(dialogRow, i + 1),
+				);
+	const dialogIDSOrder = dialogIDSTableNames.map((_, i) =>
+		orderRow === TABLE_NPOS ? i : table.queryFieldSigned(orderRow, i + 1) - 1,
+	);
+	const idTargets = objectIDSTableNames.map((name) => {
+		const match = links.find(([link]) => link === name.toLowerCase());
+		if (!match) log("warning", `Couldn't assign ids target: ${name}`);
+		return match?.[1];
+	});
+	return {
+		objectIDSCount,
+		maxObjectNesting,
+		extraParametersCount,
+		hasAdditionalRect,
+		hasTriggerPoint,
+		objectIDSTableNames,
+		dialogIDSTableNames,
+		dialogIDSOrder,
+		idTargets,
+	};
+}
+
+/**
+ * InitializeIEScript (GameScript.cpp:1736–1801). Each game supplies its loaded
+ * IdsTable/Table resources. Optional ordered link lists extend the ported
+ * handlers. The runtime, parser and matcher share the resulting tables.
+ */
+export function initializeIEScript({
+	loadSymbol,
+	loadTable,
+	game,
+	hasFeature = () => false,
+	log = () => {},
+	links = {},
+	matchingOptions = {},
+	runtimeOptions = {},
+}) {
+	const triggerSymbols = loadSymbol("trigger");
+	const actionSymbols = loadSymbol("action");
+	const objectSymbols = loadSymbol("object");
+	const gemact = loadSymbol("gemact");
+	const gemtrig = loadSymbol("gemtrig");
+	const scriptTable = loadTable("script");
+	if (!triggerSymbols || !actionSymbols || !objectSymbols || !scriptTable) {
+		throw new Error("A critical scripting file is missing");
+	}
+	const layout = readObjectLayouts(scriptTable, [...idsLinks, ...(links.ids ?? [])], log);
+	const triggers = createOpcodeTable(
+		"trigger",
+		MAX_TRIGGERS,
+		triggerSymbols,
+		[...triggerLinks, ...(links.triggers ?? [])],
+		log,
+	);
+	const actions = createOpcodeTable(
+		"action",
+		MAX_ACTIONS,
+		actionSymbols,
+		[...actionLinks, ...(links.actions ?? [])],
+		log,
+	);
+	applyOverrides(actions, gemact, log);
+	const nextTriggerObjectID = applyOverrides(triggers, gemtrig, log);
+	const objects = createOpcodeTable(
+		"object",
+		MAX_OBJECTS,
+		objectSymbols,
+		[...objectLinks, ...(links.objects ?? [])],
+		log,
+	);
+	const loadActionFlags = (name, flag, required = false) => {
+		const symbols = loadSymbol(name);
+		if (symbols) applyFlags(actions, symbols, name, flag, log);
+		else if (required) throw new Error(`Couldn't find ${name} symbols`);
+	};
+	const dlginst = loadSymbol("dlginst");
+	if (dlginst) {
+		applyFlags(actions, dlginst, "dlginst", AF_DLG_INSTANT, log);
+		loadActionFlags("scrinst", AF_SCR_INSTANT, true);
+	} else {
+		loadActionFlags("instant", AF_INSTANT, true);
+	}
+	loadActionFlags("actsleep", AF_SLEEP);
+	loadActionFlags("chase", AF_CHASE);
+	const saved = loadSymbol("svtriobj");
+	if (saved) applyFlags(triggers, saved, "svtriobj", TF_SAVED, log);
+	else log("warning", "Couldn't find saved trigger symbols!");
+
+	const parser = new ParseBCS({
+		...layout,
+		nextTriggerObjectID,
+		actionFlags: actions.flags,
+		triggerFlags: triggers.flags,
+		log,
+	});
+	const matching = new Matching({
+		...matchingOptions,
+		...layout,
+		game,
+		hasFeature,
+		objects: objects.handlers,
+		getObjectFilterName: (id) => objectSymbols.symbolOf(id),
+		warn: (message) => log("warning", message),
+	});
+	const runtime = new ScriptRuntime({
+		...runtimeOptions,
+		hasFeature,
+		log,
+		parser,
+		matching,
+		triggers: triggers.handlers,
+		actions: actions.handlers,
+		actionFlags: actions.flags,
+		triggerFlags: triggers.flags,
+		getActionName: (id) => actionSymbols.symbolOf(id),
+		getTriggerName: (id) => triggerSymbols.symbolOf(id),
+	});
+	return {
+		runtime,
+		parser,
+		matching,
+		layout,
+		nextTriggerObjectID,
+		noCreate: hasFeature(GFFlags.NO_NEW_VARIABLES),
+		hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
+		maxOperatingDistance: hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40,
+		symbols: { triggers: triggerSymbols, actions: actionSymbols, objects: objectSymbols },
+	};
+}

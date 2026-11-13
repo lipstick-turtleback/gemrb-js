@@ -1871,7 +1871,13 @@
 			"functions": 515,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "partial",
+			"tests": [
+				"packages/engine/test/script-tables.test.js"
+			],
+			"round": 342,
+			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
+			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1883,10 +1889,11 @@
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
 				"packages/engine/test/game-script.test.js",
-				"packages/engine/test/script-tick.test.js"
+				"packages/engine/test/script-tick.test.js",
+				"packages/engine/test/script-tables.test.js"
 			],
-			"round": 341,
-			"notes": "Resource cache, compiled stream loop, Update, cutscene and text wrappers, trigger/condition evaluation, response selection and action dispatch ported. Opcode setup and remaining helpers open."
+			"round": 342,
+			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers and IDS initialization ported. Ordered link tables currently include only ported handlers."
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -1898,10 +1905,11 @@
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
 				"packages/engine/test/game-script.test.js",
-				"packages/engine/test/script-tick.test.js"
+				"packages/engine/test/script-tick.test.js",
+				"packages/engine/test/script-tables.test.js"
 			],
-			"round": 341,
-			"notes": "Compiled record and runtime flags ported; GameScript instance, cached script ownership and execution methods in GameScript.js. Opcode setup and remaining declarations open."
+			"round": 342,
+			"notes": "Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open."
 		},
 		"core/GameScript/GSUtils.cpp": {
 			"loc": 2726,
@@ -1961,7 +1969,13 @@
 			"functions": 147,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "partial",
+			"tests": [
+				"packages/engine/test/script-tables.test.js"
+			],
+			"round": 342,
+			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
+			"notes": "Direct Myself and simple stat comparison IDS links registered; remaining filters and class/allegiance predicates open."
 		},
 		"core/GameScript/ParseBCS.cpp": {
 			"loc": 275,
@@ -2014,7 +2028,13 @@
 			"functions": 378,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "partial",
+			"tests": [
+				"packages/engine/test/script-tables.test.js"
+			],
+			"round": 342,
+			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
+			"notes": "Direct False, True, OR and OnCreation handlers registered; remaining handlers open."
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,

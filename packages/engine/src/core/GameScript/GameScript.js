@@ -25,6 +25,7 @@ import {
 	AF_SLEEP,
 	MAX_TRIGGERS,
 	TF_NEGATE,
+	TF_SAVED,
 } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
@@ -37,6 +38,7 @@ export class ScriptRuntime {
 		triggers = [],
 		actions = [],
 		actionFlags = [],
+		triggerFlags = [],
 		hasFeature = () => false,
 		rand = RAND,
 		log = () => {},
@@ -55,6 +57,7 @@ export class ScriptRuntime {
 		this.triggers = triggers;
 		this.actions = actions;
 		this.actionFlags = actionFlags;
+		this.triggerFlags = triggerFlags;
 		this.hasFeature = hasFeature;
 		this.rand = rand;
 		this.log = log;
@@ -69,8 +72,13 @@ export class ScriptRuntime {
 		this.generateTrigger = generateTrigger;
 		this.randomNumValue = 0;
 		this.readScriptStream = readScriptStream;
-		this.parser = parser ?? new ParseBCS({ actionFlags, log });
+		this.parser = parser ?? new ParseBCS({ actionFlags, triggerFlags, log });
 		this.bcsCache = new RCCache();
+	}
+
+	/** Trigger metadata used by Scriptable::SetLastTrigger (Scriptable.cpp:642–645). */
+	isSavedTrigger(id) {
+		return Boolean(this.triggerFlags[id] & TF_SAVED);
 	}
 
 	/** CacheScript and constructor (GameScript.cpp:1804–1809,1816–1849). */
