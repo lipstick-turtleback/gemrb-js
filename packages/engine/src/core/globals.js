@@ -147,12 +147,12 @@ export function setBits(flag, value, mode) {
 const WS = /^[ \t\n\r\f\v]*/;
 
 /**
- * Parse one C strtol/strtoul token (base 0: 0x hex, leading-0 octal, else
- * decimal; leading whitespace; optional sign; stops at the first invalid
+ * Parse one C strtol/strtoul token (base 0 detects hex and octal, base 10
+ * parses decimal; leading whitespace; optional sign; stops at the first invalid
  * digit). Returns { val, end } — end is the endptr analog (0 = nothing
  * consumed, the valid_*number failure case).
  */
-function strToNum(str, signed, bits) {
+function strToNum(str, signed, bits, base = 0) {
 	const s = String(str);
 	const ws = WS.exec(s)[0].length;
 	const rest = s.slice(ws);
@@ -160,10 +160,10 @@ function strToNum(str, signed, bits) {
 	const body = rest[0] === "+" || rest[0] === "-" ? rest.slice(1) : rest;
 	let digits;
 	let radix;
-	if (/^0[xX][0-9a-fA-F]/.test(body)) {
+	if (base === 0 && /^0[xX][0-9a-fA-F]/.test(body)) {
 		digits = /^0[xX][0-9a-fA-F]+/.exec(body)[0];
 		radix = 16;
-	} else if (/^0/.test(body)) {
+	} else if (base === 0 && /^0/.test(body)) {
 		// leading 0 = octal; "08" parses the 0 and stops at the 8 (strtol)
 		digits = /^0[0-7]*/.exec(body)[0];
 		radix = 8;
@@ -194,8 +194,8 @@ export function strtosigned(str, bits = 32) {
 }
 
 /** strtounsigned<T> (globals.h:186–201) — default uint32. */
-export function strtounsigned(str, bits = 32) {
-	return strToNum(str, false, bits);
+export function strtounsigned(str, bits = 32, base = 0) {
+	return strToNum(str, false, bits, base);
 }
 
 /** valid_signednumber (globals.h:177–183) — true iff any input was consumed. */

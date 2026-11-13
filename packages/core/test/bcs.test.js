@@ -64,6 +64,10 @@ test("NextTriggerObject re-points the next trigger (ParseBCS.cpp:158)", () => {
 		'100 0 0 0 0 "" "" OB',
 		sel(2, "NPC2"),
 		"TR",
+		"TR",
+		'16491 2 0 0 0 "" "" OB', // 0x406b, NumInPartyGT
+		sel(0, ""),
+		"TR",
 		"CO",
 		"RS",
 		"RE",
@@ -83,13 +87,12 @@ test("NextTriggerObject re-points the next trigger (ParseBCS.cpp:158)", () => {
 	].join("\n");
 	const { blocks } = parseBcs({ name: "test.bcs", bytes: new TextEncoder().encode(text) });
 	const triggers = blocks[0].conditions[0].triggers;
-	assert.equal(triggers.length, 1); // NTO itself does not evaluate
-	assert.equal(triggers[0].id, 100);
-	// the following trigger's selector is *replaced* by the NTO object
 	assert.deepEqual(
-		triggers.map((t) => t.object?.name),
-		["NPC1"],
+		triggers.map((t) => t.id),
+		[100, 107],
 	);
+	assert.equal(triggers[0].object.name, "NPC1");
+	assert.equal(triggers[1].int0, 2);
 });
 
 test("rejects non-script data", () => {

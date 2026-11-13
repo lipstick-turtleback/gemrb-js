@@ -26,20 +26,60 @@ CR                       ← response block begins (IF/THEN pair)
 CR                       ← next block …
 ```
 
-Parser: `GameScript::CacheScript` reads the `SC` line then loops
-`ReadResponseBlock` until a non-`CR` line (GameScript.cpp:1818-1850).
-`ReadTrigger` sscanf's the fixed TR fields (`ParseBCS.cpp:103-138`),
-`DecodeObject` parses the `OB` object spec — 8+1 int fields, optional
-EE rectangle `[x1 y1 x2 y2]`, quoted object name, per-game extra ints
-(`ObjectFieldsCount`/`ExtraParametersCount`/`HasAdditionalRect` game flags).
-`triggerID &= 0x3fff` (14-bit ids). Triggers ≥ `MAX_TRIGGERS` are dropped.
-Scripts are cached per resref (`BcsCache`) and shared between actors.
+The structural [`ParseBCS`](../../../packages/engine/src/core/GameScript/ParseBCS.js)
+reader consumes a `DataStream` and returns `{ responseBlocks }` with GemRB's
+condition, response-set, trigger and action fields. `GameScript::CacheScript`
+reads the `SC` prefix, then reads blocks until a line lacks the `CR` prefix.
+It consumes each closing `CR` separately (`GameScript.cpp:1830–1847`).
+The resource cache belongs to the caller. The simulator still uses the
+record API in `packages/core/src/formats/bcs.js`.
 
-**Port note:** BCS parsing is a small pure module; we parse to
-`{responseBlocks: [{condition, responseSet}]}` once and cache by resref.
-The trigger/action _tables_ (`trig.ids`, `action.ids`, per-game ids like
-`NextTriggerObjectID`) load from the game's IDS tables, matching
-`GameScript::InitTables`.
+### Compiled selector layout
+
+- `script.2da` supplies `ObjectIDSCount`, `ExtraParametersCount`,
+  `MaxObjectNesting`, `HasAdditionalRect` and `HasTriggerPoint`. A selector
+  starts with `ObjectIDSCount - ExtraParametersCount` IDS values and the
+  configured filter count. A rectangle, when enabled and present, gives
+  left, top, right and bottom. The reader subtracts the origin to get the
+  width and height. The quoted name comes next, followed by trailing IDS
+  values. BG2 has seven IDS values and five filters. IWD2 puts eight
+  IDS values up front and two after the name
+  (`GameScript.cpp:1670–1700`, `ParseBCS.cpp:48–101`).
+- Object integers scan digits and minus signs up to 32 bytes, then consume
+  one separator even if the token was empty. The IWD2 object name
+  `"0.0.0.0 "` resets to empty. A selector is null if its name, first
+  filter and all primary IDS fields are empty. Its rectangle, subsequent
+  filters and trailing IDS fields do not affect that check
+  (`ParseBCS.cpp:16–46, 76–100`, `GameScript.cpp:2342–2355`).
+
+### Trigger and action records
+
+- Trigger fields are ID, int0, flags, int1 and int2, then an optional
+  `[x,y]` for PST and two quoted strings. Mask the ID with `0x3fff`
+  and discard IDs at or above 300. Trigger metadata marks a null selector
+  as `TF_MISSING_OBJECT` when an object is expected. All compiled triggers
+  carry `TF_PRECOMPILED` (`ParseBCS.cpp:103–140`).
+- `NextTriggerObject` uses the first matching definition in the override
+  table. The shared table starts with `0x40e0`, or 224 after masking.
+  `0x406b` is `NumInPartyGT`. A pending selector applies to the next
+  trigger before that trigger's ID is checked, so consecutive override
+  opcodes behave differently from two independent overrides. Replacing
+  the selector leaves the recipient's decoded flags intact
+  (`GameScript.cpp:1590–1606`, `ParseBCS.cpp:150–174`, shared
+  `gemtrig.ids:3`).
+- Response weights and action IDs parse as saturated unsigned decimal
+  values of 8 and 16 bits respectively. Actions follow only when `AC`
+  immediately follows the weight. Three selectors precede int0, x, y,
+  int1 and int2. Invalid action IDs at or above 500 become zero.
+  `AF_SCRIPTLEVEL` marks int0 as -1 until execution. `AF_HAS_OBJECT` marks
+  `ACF_MISSING_OBJECT` when the first two slots are empty. All compiled
+  actions carry `ACF_PRECOMPILED` (`ParseBCS.cpp:210–272`).
+- Trigger and action strings are lowercased. An empty first quoted string
+  makes the C scanset stop, leaving the second string empty. The JS reader
+  bounds fixed-width string writes, checks layout counts and stops reading
+  actions at EOF if a response is truncated. Invalid trigger IDs are
+  discarded without indexing the flags table
+  (`ParseBCS.cpp:115–138, 241–267`, `GameScript.h:89`).
 
 ## 2. Script slots
 
@@ -145,7 +185,7 @@ GemRB `GameScript/Scriptable.cpp` — same rules as our `GetObjectsForExpr`).
 
 | GemRB                    | grb-js target                                                   |
 | ------------------------ | --------------------------------------------------------------- |
-| ParseBCS.cpp             | `packages/sim/src/bcs/parse.js`                                 |
+| ParseBCS.cpp             | `packages/engine/src/core/GameScript/ParseBCS.js`               |
 | GameScript.cpp           | `packages/sim/src/bcs/game-script.js`                           |
 | Triggers.cpp/Actions.cpp | `packages/sim/src/bcs/triggers/*.js`, `actions/*.js` (registry) |
 | IDS tables               | reuse `packages/core/src/formats/ids.js`                        |

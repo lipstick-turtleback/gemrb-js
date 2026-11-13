@@ -7547,3 +7547,26 @@ visibility checks, filter dispatch, stored action targets and ranked selectors.
 - Report regeneration now preserves recorded file kinds and wave assignments
   alongside status and notes. It continues to recalculate the source size and
   approximate function count.
+
+## 2026-11-13 — round 339: compiled GameScript stream reader (wave 4)
+
+Ported `ParseBCS.cpp` against the engine's existing `DataStream` and wired
+its compiled selector records directly into the `Matching` API. The reader
+takes per-game layout and opcode metadata and keeps resource caching at the
+caller. The [BCS interpreter spec](specs/bcs-interpreter.md) records selector
+layouts, trigger and action metadata, and the limits on malformed input.
+
+- Preserved single-separator object decoding, IWD2's trailing IDS fields
+  and null-object test, PST trigger points, and the scanset rule that an
+  empty first string leaves the second empty
+  (`ParseBCS.cpp:16–138,241–247`, `GameScript.cpp:2342–2355`).
+- The demo corpus check found that the simulator decoder was dropping
+  `NumInPartyGT` (0x406b) as a trigger override. Corrected it to use
+  the shared override definition 0x40e0 (masked to 224) and applied
+  GemRB's precedence for a pending override
+  (`GameScript.cpp:1590–1606`, `ParseBCS.cpp:158–172`,
+  shared `gemtrig.ids:3`).
+- Reused the engine's unsigned conversion with an explicit decimal mode
+  for response weights and action IDs. The structural reader bounds
+  strings and terminates truncated responses at EOF
+  (`ParseBCS.cpp:218–270`, `GameScript.h:89`).

@@ -63,6 +63,7 @@ export {
 	xthNearestMyGroupOfType,
 	xthNearestOf,
 } from "./core/GameScript/Matching.js";
+export { ParseBCS } from "./core/GameScript/ParseBCS.js";
 export { Targets } from "./core/GameScript/Targets.js";
 export {
 	angleFromPoints,

@@ -6,12 +6,11 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { GFFlags } from "../globals.js";
+import { ACF_MISSING_OBJECT, TF_MISSING_OBJECT } from "./GameScript.js";
 import { GroupType, getGroup, isInObjectRect } from "./GSUtils.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_ANY, ST_DOOR } = ScriptableType;
-const ACF_MISSING_OBJECT = 0x2000; // GameScript.h:71
-const TF_MISSING_OBJECT = 8; // GameScript.h:83
 const protectionCreature = { name: "Protection:Creature", opcode: -1 };
 const protectionStats = [
 	IE.IE_EA,

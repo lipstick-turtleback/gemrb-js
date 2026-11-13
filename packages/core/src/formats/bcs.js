@@ -21,9 +21,9 @@ const TAG_OB = "OB";
 /** GemRB StringToLower on decode — shipped strings are uppercase. */
 const lower = (s) => s.toLowerCase();
 
-/** Trigger id of NextTriggerObject (GameScript.h); the trigger itself never
- * evaluates — it re-points the *next* trigger's object (ParseBCS.cpp:158). */
-export const NEXT_TRIGGER_OBJECT_ID = 107;
+/** BG2's first NextTriggerObject definition (shared/gemtrig.ids:3,
+ * GameScript.cpp:1592–1606). Decode the lower 14 bits of 0x40e0. */
+export const NEXT_TRIGGER_OBJECT_ID = 224;
 /** Trigger ids carry an OR-block flag in the top 2 bits (ParseBCS.cpp:127). */
 const TRIGGER_ID_MASK = 0x3fff;
 
@@ -265,13 +265,12 @@ function readCondition(cursor, name) {
 		const t = readTrigger(cursor, name);
 		// NextTriggerObject does not evaluate; its selector applies to the
 		// next trigger instead.
-		if (t.id === NEXT_TRIGGER_OBJECT_ID) {
-			if (t.object) triggerer = t.object;
-			continue;
-		}
 		if (triggerer) {
 			t.object = triggerer;
 			triggerer = null;
+		} else if (t.id === NEXT_TRIGGER_OBJECT_ID) {
+			triggerer = t.object;
+			continue;
 		}
 		triggers.push(t);
 	}

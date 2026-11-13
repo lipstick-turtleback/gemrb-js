@@ -1878,14 +1878,26 @@
 			"functions": 15,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/GameScript/ParseBCS.js",
+			"tests": [
+				"packages/engine/test/parse-bcs.test.js"
+			],
+			"round": 339,
+			"notes": "CacheScript stream loop ported. Resource cache, script execution and table initialization remain open."
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/GameScript/GameScript.js",
+			"tests": [
+				"packages/engine/test/parse-bcs.test.js"
+			],
+			"round": 339,
+			"notes": "Compiled record sizes and flags used by ParseBCS and Matching ported. Dispatch and runtime declarations remain open."
 		},
 		"core/GameScript/GSUtils.cpp": {
 			"loc": 2726,
@@ -1951,7 +1963,13 @@
 			"functions": 3,
 			"kind": "port",
 			"wave": 4,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/GameScript/ParseBCS.js",
+			"tests": [
+				"packages/engine/test/parse-bcs.test.js"
+			],
+			"round": 339,
+			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus."
 		},
 		"core/GameScript/ParseText.cpp": {
 			"loc": 547,
