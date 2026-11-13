@@ -6892,3 +6892,31 @@ faithful QUERY interface and the loader contracts.
   tooltip/itemexcl/itemdial AutoTables (ItemMgr.cpp:14–19). Abstract methods
   are prototype methods that throw (class fields would shadow subclass
   overrides — caught by the test).
+
+## 2026-11-13 — round 319: WorldMap — the travel-distance graph (wave 1)
+
+`core/WorldMap.h/.cpp` verified (168 engine pins). The WMP runtime data model
+(the decode is in @grb/core wmp.js).
+
+- **WMPAreaEntry/WMPAreaLink** records + WMPDirection (NORTH 0/WEST 1/SOUTH 2/
+  EAST 3, NONE 0xff) + WMP_ENTRY status flags (WALKABLE=VISIBLE|ACCESSIBLE,
+  PASSABLE adds VISITED). GetAreaStatus's KNOW_WORLD reveal (not when saving);
+  GetMapIcon's frame law (accessible→0, visited→4, both→1, neither→2; cycles
+  <5 → single-frame 0); caption/tooltip lazy GetString cache.
+- **GetArea** three-pass lookup (AreaName, AreaResRef, FLEXIBLE_WMAP rounded
+  subarea ar4101→ar4100 with diff<100); **FindNearestEntry** decrements the
+  numeric suffix to the 1000 boundary (AR8001-style entries).
+- **CalculateDistances** — the BFS relaxation: Distances/GotHereFrom arrays,
+  per-direction link ranges, first-seen-link dedup, WALKABLE gate,
+  DistanceScale×4 cost, unsigned compare for "nonexisting distance is biggest".
+  NONE direction skips pathfinding (returns 0, Distances stays empty —
+  GetDistance after is upstream UB, not modeled).
+- **GetEncounterLink** walks GotHereFrom back to the source (WhoseLinkAmI),
+  rolls EncounterChance > RAND(0,99) from the source end; **SetEncounterArea**
+  inserts a temporary midpoint area (pos averaged, two half-distance links per
+  direction, IconSeq −1); **ClearEncounterArea** splices them back out.
+- **UpdateAreaVisibility** (current visited+visible+accessible, ADJACENT
+  neighbors revealed), **UpdateReachableAreas** (worlde.2da var→area globals),
+  InsertAreaLink's global index shift, **WorldMapArray** (FindAndSetCurrentMap).
+  Host reads (GetString/HasFeature/worlde/game globals/icon BAM/encounter RNG)
+  injected via services.

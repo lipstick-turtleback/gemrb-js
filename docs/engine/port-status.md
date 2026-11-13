@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 327 (132,372 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 117 files · 22,845 LOC · **17.3%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 49 files · 82,354 LOC · 62.2%                         |
-| Not started                                                   | 161 files · 27,173 LOC                                |
+| Faithful counterparts done (ported + verified)                | 119 files · 23,613 LOC · **17.8%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 48 files · 81,789 LOC · 61.8%                         |
+| Not started                                                   | 160 files · 26,970 LOC                                |
 | Host seams (GUI/Video/Audio boundaries)                       | 71 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
@@ -32,11 +32,11 @@ Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core,
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
 | 0    | Foundations (streams, RNG, geometry, utils)               | 72    | 22,335 | 35   | 0       | 0           | 37            | 21.2%    |
-| 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 80   | 9       | 22          | 1             | 60.2%    |
+| 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 9       | 21          | 1             | 60.8%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 0    | 12      | 12          | 0             | 0.0%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 0    | 9       | 4           | 0             | 0.0%     |
-| 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 0    | 8       | 1           | 0             | 0.0%     |
+| 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 1    | 7       | 1           | 0             | 4.1%     |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 0    | 4       | 32          | 0             | 0.0%     |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
 | 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 2    | 5       | 87          | 5             | 0.3%     |

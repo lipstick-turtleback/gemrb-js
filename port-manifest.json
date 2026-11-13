@@ -3470,14 +3470,22 @@
 			"functions": 29,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/WorldMap.js",
+			"tests": ["packages/engine/test/worldmap.test.js"],
+			"round": 319,
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core"
 		},
 		"core/WorldMap.h": {
 			"loc": 203,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/WorldMap.js",
+			"tests": ["packages/engine/test/worldmap.test.js"],
+			"round": 319,
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core"
 		},
 		"core/WorldMapMgr.h": {
 			"loc": 38,

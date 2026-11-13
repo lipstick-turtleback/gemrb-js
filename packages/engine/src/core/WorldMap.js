@@ -1,0 +1,524 @@
+// Faithful 1:1 port of GemRB core/WorldMap.h + core/WorldMap.cpp (round 319, wave 1).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The top-level world map: area entries + directional links, the travel
+// distance graph (CalculateDistances BFS relaxation), encounter resolution,
+// and area visibility. The WMP decode is in @grb/core (wmp.js); this is the
+// runtime data model. Host reads (GetString, HasFeature, worlde.2da + game
+// globals, the icon BAM, the encounter RNG) arrive via injected services.
+
+import { BitOp, GFFlags, setBits } from "./globals.js";
+import { ieStrRef } from "./ie_types.js";
+import { Point } from "./Region.js";
+import { RAND } from "./RNG.js";
+
+/** WMPDirection (WorldMap.h:27–34) — physical link order in WMPAreaEntry. */
+export const WMPDirection = Object.freeze({
+	NONE: 0xff,
+	NORTH: 0,
+	WEST: 1,
+	SOUTH: 2,
+	EAST: 3,
+	count: 4,
+});
+const DIRECTIONS = [WMPDirection.NORTH, WMPDirection.WEST, WMPDirection.SOUTH, WMPDirection.EAST];
+
+/** Area status flags (WorldMap.h:37–46). */
+export const WMP_ENTRY = Object.freeze({
+	VISIBLE: 0x1,
+	ADJACENT: 0x2,
+	ACCESSIBLE: 0x4,
+	VISITED: 0x8,
+	WALKABLE: 0x1 | 0x4,
+	PASSABLE: 0x1 | 0x4 | 0x8,
+});
+
+/** WMPAreaEntry (WorldMap.h:52–83). */
+export class WMPAreaEntry {
+	constructor() {
+		this.AreaStatus = 0;
+		this.MapIcon = null;
+		this.StrCaption = "";
+		this.StrTooltip = "";
+		this.SingleFrame = false;
+		this.AreaName = "";
+		this.AreaResRef = "";
+		this.ScriptName = "";
+		this.IconSeq = 0;
+		this.pos = new Point(0, 0);
+		this.LocCaptionName = ieStrRef.INVALID;
+		this.LocTooltipName = ieStrRef.INVALID;
+		this.LoadScreenResRef = "";
+		this.AreaLinksIndex = [0, 0, 0, 0];
+		this.AreaLinksCount = [0, 0, 0, 0];
+	}
+
+	/** SetAreaStatus (WorldMap.cpp:20–24) — clears the cached icon. */
+	setAreaStatus(arg, op) {
+		this.AreaStatus = setBits(this.AreaStatus, arg, op);
+		this.MapIcon = null;
+	}
+
+	/** GetCaption (WorldMap.cpp:26–32). */
+	getCaption(services = {}) {
+		const getString = services.getString ?? ((s) => String(s));
+		if (this.StrCaption === "") this.StrCaption = getString(this.LocCaptionName);
+		return this.StrCaption;
+	}
+
+	/** GetTooltip (WorldMap.cpp:34–40). */
+	getTooltip(services = {}) {
+		const getString = services.getString ?? ((s) => String(s));
+		if (this.StrTooltip === "") this.StrTooltip = getString(this.LocTooltipName);
+		return this.StrTooltip;
+	}
+
+	/**
+	 * GetMapIcon (WorldMap.cpp:42–76) — the frame-selection law: accessible→0,
+	 * visited→4, both→1, neither→2; cycles <5 frames → single-frame 0.
+	 * `bam` = { getCycleSize(seq), getFrame(frame, seq) } (host AnimationFactory).
+	 */
+	getMapIcon(bam) {
+		if (!bam || this.IconSeq === 0xffffffff) return null;
+		if (!this.MapIcon) {
+			let frame = 0;
+			switch (this.AreaStatus & (WMP_ENTRY.ACCESSIBLE | WMP_ENTRY.VISITED)) {
+				case WMP_ENTRY.ACCESSIBLE:
+					frame = 0;
+					break;
+				case WMP_ENTRY.VISITED:
+					frame = 4;
+					break;
+				case WMP_ENTRY.ACCESSIBLE | WMP_ENTRY.VISITED:
+					frame = 1;
+					break;
+				case 0:
+					frame = 2;
+					break;
+				default:
+					break;
+			}
+			if (bam.getCycleSize(this.IconSeq) < 5) {
+				this.SingleFrame = true;
+				frame = 0;
+			}
+			this.MapIcon = bam.getFrame(frame, this.IconSeq);
+			if (!this.MapIcon) return null;
+		}
+		return this.MapIcon;
+	}
+
+	highlightSelected() {
+		return this.SingleFrame;
+	}
+
+	/** GetAreaStatus (WorldMap.cpp:78–86) — KNOW_WORLD reveals all. */
+	getAreaStatus(saving = false, services = {}) {
+		const hasFeature = services.hasFeature ?? (() => false);
+		let tmp = this.AreaStatus;
+		if (!saving && hasFeature(GFFlags.KNOW_WORLD)) tmp |= WMP_ENTRY.VISITED;
+		return tmp;
+	}
+}
+
+/** WMPAreaLink (WorldMap.h:89–96). */
+export class WMPAreaLink {
+	constructor() {
+		this.AreaIndex = 0;
+		this.DestEntryPoint = "";
+		this.DistanceScale = 0;
+		this.DirectionFlags = 0;
+		this.EncounterAreaResRef = ["", "", "", "", ""];
+		this.EncounterChance = 0;
+	}
+}
+
+/** WorldMap (WorldMap.h:103–163). */
+export class WorldMap {
+	constructor(services = {}) {
+		this.services = services;
+		this.MapResRef = "";
+		this.Width = 0;
+		this.Height = 0;
+		this.MapNumber = 0;
+		this.AreaName = ieStrRef.INVALID;
+		this.unknown1 = 0;
+		this.unknown2 = 0;
+		this.MapIconResRef = "";
+		this.Flags = 0;
+		this.endGarbage = new Uint8Array(124);
+		this.bam = null;
+		this.MapMOS = null;
+		this.area_entries = [];
+		this.area_links = [];
+		this.Distances = [];
+		this.GotHereFrom = [];
+		this.encounterArea = -1;
+	}
+
+	svc() {
+		return {
+			getString: (s) => String(s),
+			hasFeature: () => false,
+			loadTable: () => null,
+			getGlobal: () => 0,
+			rand: (min, max) => RAND(min, max),
+			...this.services,
+		};
+	}
+
+	setMapIcons(bam) {
+		this.bam = bam;
+	}
+	getMapMOS() {
+		return this.MapMOS;
+	}
+	setMapMOS(mos) {
+		this.MapMOS = mos;
+	}
+	getEntryCount() {
+		return this.area_entries.length;
+	}
+	getEntry(index) {
+		return this.area_entries[index];
+	}
+	getLinkCount() {
+		return this.area_links.length;
+	}
+	getLinkByIndex(index) {
+		return this.area_links[index];
+	}
+
+	/** AddAreaEntry / AddAreaLink (WorldMap.cpp:89–97). */
+	addAreaEntry(ae) {
+		this.area_entries.push(ae);
+	}
+	addAreaLink(al) {
+		this.area_links.push(al);
+	}
+
+	/** SetAreaEntry (WorldMap.cpp:99–112). */
+	setAreaEntry(x, ae) {
+		if (x > this.area_entries.length)
+			throw new Error(`WorldMap: invalid entry ${x}/${this.area_entries.length}`);
+		if (x < this.area_entries.length) this.area_entries[x] = ae;
+		else this.area_entries.push(ae);
+	}
+
+	/** InsertAreaLink (WorldMap.cpp:114–132) — shifts link indices globally. */
+	insertAreaLink(areaIdx, dir, arealink) {
+		const idx = this.area_entries[areaIdx].AreaLinksIndex[dir];
+		this.area_links.splice(idx, 0, arealink);
+		for (let pos = 0; pos < this.area_entries.length; pos++) {
+			const ae = this.area_entries[pos];
+			for (const k of DIRECTIONS) {
+				if (pos === areaIdx && k === dir) {
+					ae.AreaLinksCount[k]++;
+					continue;
+				}
+				if (ae.AreaLinksIndex[k] >= idx) ae.AreaLinksIndex[k]++;
+			}
+		}
+	}
+
+	/** SetAreaLink (WorldMap.cpp:134–147). */
+	setAreaLink(x, arealink) {
+		if (x > this.area_links.length)
+			throw new Error(`WorldMap: invalid link ${x}/${this.area_links.length}`);
+		if (x < this.area_links.length) this.area_links[x] = arealink;
+		else this.area_links.push(arealink);
+	}
+
+	/** GetArea (WorldMap.cpp:159–203) — AreaName, AreaResRef, FLEXIBLE_WMAP rounded. */
+	getArea(areaName) {
+		const { hasFeature } = this.svc();
+		const n = this.area_entries.length;
+		for (let i = n - 1; i >= 0; i--) {
+			if (areaName === this.area_entries[i].AreaName) return this.area_entries[i];
+		}
+		for (let i = n - 1; i >= 0; i--) {
+			if (areaName === this.area_entries[i].AreaResRef) return this.area_entries[i];
+		}
+		if (!hasFeature(GFFlags.FLEXIBLE_WMAP)) return null;
+		const areaID = parseInt(areaName.slice(2), 10) || 0;
+		for (let i = n - 1; i >= 0; i--) {
+			const curID = parseInt(this.area_entries[i].AreaName.slice(2), 10) || 0;
+			if (areaID > curID && areaID - curID < 100) return this.area_entries[i];
+		}
+		return null;
+	}
+
+	/** GetArea with index out (WorldMap.cpp:171–203). */
+	getAreaIndex(areaName) {
+		const n = this.area_entries.length;
+		for (let i = n - 1; i >= 0; i--) {
+			if (areaName === this.area_entries[i].AreaName)
+				return { entry: this.area_entries[i], index: i };
+		}
+		for (let i = n - 1; i >= 0; i--) {
+			if (areaName === this.area_entries[i].AreaResRef)
+				return { entry: this.area_entries[i], index: i };
+		}
+		return { entry: null, index: n };
+	}
+
+	/** FindNearestEntry (WorldMap.cpp:228–246) — decrement to the 1000 boundary. */
+	findNearestEntry(areaName) {
+		let value = parseInt(areaName.slice(2, 6), 10) || 0;
+		const prefix = areaName.slice(0, 2);
+		for (;;) {
+			const tmp = prefix + String(value).padStart(4, "0");
+			const ret = this.getArea(tmp);
+			if (ret) return ret;
+			if (value % 1000 === 0) break;
+			value--;
+		}
+		return null;
+	}
+
+	/** CalculateDistances (WorldMap.cpp:248–317) — BFS relaxation, ×4 scale. */
+	calculateDistances(areaName, direction) {
+		this.updateReachableAreas();
+		this.updateAreaVisibility(areaName, direction);
+		if (direction === WMPDirection.NONE) return 0;
+		const { entry, index } = this.getAreaIndex(areaName);
+		if (!entry) return -1;
+
+		const n = this.area_entries.length;
+		this.Distances = new Array(n).fill(-1);
+		this.GotHereFrom = new Array(n).fill(-1);
+		this.Distances[index] = 0;
+		this.GotHereFrom[index] = -1;
+		const seen_entry = new Array(n);
+		const pending = [index];
+		while (pending.length) {
+			const i = pending.shift();
+			const ae = this.area_entries[i];
+			seen_entry.fill(-1);
+			for (const d of DIRECTIONS) {
+				let j = ae.AreaLinksIndex[d];
+				const k = j + ae.AreaLinksCount[d];
+				if (k > this.area_links.length) break; // corrupted worldmap
+				for (; j < k; j++) {
+					const al = this.area_links[j];
+					const ae2 = this.area_entries[al.AreaIndex];
+					let mydistance = this.Distances[i] >>> 0;
+					// only the FIRST seen link to each area from this one
+					if (seen_entry[al.AreaIndex] !== -1) continue;
+					seen_entry[al.AreaIndex] = 0;
+					if ((ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.WALKABLE) === WMP_ENTRY.WALKABLE) {
+						mydistance += al.DistanceScale * 4;
+						if (this.Distances[al.AreaIndex] >>> 0 > mydistance) {
+							this.Distances[al.AreaIndex] = mydistance;
+							this.GotHereFrom[al.AreaIndex] = j;
+							pending.push(al.AreaIndex);
+						}
+					}
+				}
+			}
+		}
+		return 0;
+	}
+
+	/** WhoseLinkAmI (WorldMap.cpp:319–335). */
+	whoseLinkAmI(linkIndex) {
+		for (let i = 0; i < this.area_entries.length; i++) {
+			const ae = this.area_entries[i];
+			for (const dir of DIRECTIONS) {
+				let j = ae.AreaLinksIndex[dir];
+				if (linkIndex < j) continue;
+				j += ae.AreaLinksCount[dir];
+				if (linkIndex < j) return i;
+			}
+		}
+		return -1;
+	}
+
+	/** GetLink(A, B) (WorldMap.cpp:337–359). */
+	getLink(A, B) {
+		const ae = this.getArea(A);
+		if (!ae) return null;
+		for (const dir of DIRECTIONS) {
+			let count = ae.AreaLinksCount[dir];
+			let k = ae.AreaLinksIndex[dir];
+			while (count--) {
+				const al = this.area_links[k++];
+				if (this.area_entries[al.AreaIndex].AreaName === B) return al;
+			}
+		}
+		return null;
+	}
+
+	/** GetEncounterLink (WorldMap.cpp:361–399) — walk the path, roll encounters. */
+	getEncounterLink(areaName) {
+		const { rand } = this.svc();
+		let { index: i } = this.getAreaIndex(areaName);
+		if (!this.area_entries[i] || this.getArea(areaName) === null)
+			return { link: null, encounter: false };
+		const walkpath = [];
+		while (this.GotHereFrom[i] !== -1) {
+			walkpath.push(this.area_links[this.GotHereFrom[i]]);
+			i = this.whoseLinkAmI(this.GotHereFrom[i]);
+			if (i === -1) throw new Error("WorldMap: incorrect path");
+		}
+		if (walkpath.length === 0) return { link: null, encounter: false };
+		let encounter = false;
+		let lastpath = null;
+		for (let p = walkpath.length - 1; p >= 0; p--) {
+			lastpath = walkpath[p];
+			if (lastpath.EncounterChance > rand(0, 99)) {
+				encounter = true;
+				break;
+			}
+		}
+		return { link: lastpath, encounter };
+	}
+
+	/** SetEncounterArea (WorldMap.cpp:401–463) — temporary midpoint area. */
+	setEncounterArea(area, link) {
+		if (this.getArea(area)) return;
+		let j = 0;
+		const cnt = this.getLinkCount();
+		for (; j < cnt; j++) {
+			if (link === this.area_links[j]) break;
+		}
+		const i = this.whoseLinkAmI(j);
+		if (i === -1) return;
+
+		const ae = new WMPAreaEntry();
+		ae.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ACCESSIBLE | WMP_ENTRY.VISITED, BitOp.SET);
+		ae.AreaName = area;
+		ae.AreaResRef = area;
+		ae.LocCaptionName = ieStrRef.INVALID;
+		ae.LocTooltipName = ieStrRef.INVALID;
+		ae.IconSeq = -1;
+		ae.LoadScreenResRef = "";
+		const src = this.area_entries[i];
+		const dest = this.area_entries[link.AreaIndex];
+		ae.pos.x = src.pos.x + Math.trunc((dest.pos.x - src.pos.x) / 2);
+		ae.pos.y = src.pos.y + Math.trunc((dest.pos.y - src.pos.y) / 2);
+
+		const backLink = this.getLink(dest.AreaName, src.AreaName);
+		if (!backLink) return;
+		const ldest = Object.assign(new WMPAreaLink(), backLink, {
+			DistanceScale: Math.trunc(backLink.DistanceScale / 2),
+			EncounterChance: 0,
+		});
+		const lsrc = Object.assign(new WMPAreaLink(), backLink, {
+			DistanceScale: Math.trunc(backLink.DistanceScale / 2),
+			EncounterChance: 0,
+		});
+		const idx = this.area_links.length >>> 0;
+		this.addAreaLink(ldest);
+		this.addAreaLink(lsrc);
+		for (const dir of DIRECTIONS) {
+			ae.AreaLinksCount[dir] = 2;
+			ae.AreaLinksIndex[dir] = idx;
+		}
+		this.encounterArea = this.area_entries.length;
+		this.addAreaEntry(ae);
+	}
+
+	/** ClearEncounterArea (WorldMap.cpp:465–481). */
+	clearEncounterArea() {
+		if (this.encounterArea >= this.area_entries.length) return;
+		const ea = this.area_entries[this.encounterArea];
+		const begin = ea.AreaLinksIndex[WMPDirection.NORTH];
+		this.area_links.splice(begin, ea.AreaLinksCount[WMPDirection.NORTH]);
+		this.area_entries.splice(this.encounterArea, 1);
+		this.encounterArea = -1;
+	}
+
+	/** GetDistance (WorldMap.cpp:483–490). */
+	getDistance(areaName) {
+		const { entry, index } = this.getAreaIndex(areaName);
+		if (entry) return this.Distances[index];
+		return -1;
+	}
+
+	/** UpdateAreaVisibility (WorldMap.cpp:492–511). */
+	updateAreaVisibility(areaName, direction) {
+		const ae = this.getArea(areaName);
+		if (!ae) return;
+		ae.setAreaStatus(WMP_ENTRY.VISITED | WMP_ENTRY.VISIBLE | WMP_ENTRY.ACCESSIBLE, BitOp.OR);
+		if (direction === WMPDirection.NONE) return;
+		let i = ae.AreaLinksCount[direction];
+		while (i--) {
+			const al = this.area_links[ae.AreaLinksIndex[direction] + i];
+			const ae2 = this.area_entries[al.AreaIndex];
+			if (ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.ADJACENT) {
+				ae2.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ACCESSIBLE, BitOp.OR);
+			}
+		}
+	}
+
+	/** SetAreaStatus (WorldMap.cpp:513–518). */
+	setAreaStatus(areaName, bits, op) {
+		const ae = this.getArea(areaName);
+		if (!ae) return;
+		ae.setAreaStatus(bits, op);
+	}
+
+	/** UpdateReachableAreas (WorldMap.cpp:520–541) — worlde.2da globals. */
+	updateReachableAreas() {
+		const { loadTable, getGlobal } = this.svc();
+		const tab = loadTable("worlde", true);
+		if (!tab) return;
+		for (let idx = tab.getRowCount() - 1; idx >= 0; idx--) {
+			const varname = tab.queryField(idx, 0);
+			if (getGlobal(varname, 0)) {
+				const areaname = tab.queryField(idx, 1);
+				this.setAreaStatus(
+					areaname,
+					WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT | WMP_ENTRY.ACCESSIBLE,
+					BitOp.OR,
+				);
+			}
+		}
+	}
+}
+
+/** WorldMapArray (WorldMap.h:165–184). */
+export class WorldMapArray {
+	constructor(count, services = {}) {
+		this.maps = Array.from({ length: count }, () => new WorldMap(services));
+		this.CurrentMap = 0;
+		this.single = true;
+	}
+
+	isSingle() {
+		return this.single;
+	}
+	setSingle(arg) {
+		this.single = arg;
+	}
+	getMapCount() {
+		return this.maps.length;
+	}
+	getCurrentMapIndex() {
+		return this.CurrentMap;
+	}
+	newWorldMap(index) {
+		return this.maps[index];
+	}
+	getWorldMap(index) {
+		return this.maps[index];
+	}
+	getCurrentMap() {
+		return this.maps[this.CurrentMap];
+	}
+	setCurrentMap(index) {
+		this.CurrentMap = index;
+	}
+
+	/** FindAndSetCurrentMap (WorldMap.cpp:548–557). */
+	findAndSetCurrentMap(area) {
+		for (let i = 0; i < this.maps.length; i++) {
+			if (this.maps[i].getArea(area)) {
+				this.CurrentMap = i;
+				return i;
+			}
+		}
+		return this.CurrentMap;
+	}
+}

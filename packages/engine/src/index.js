@@ -172,6 +172,14 @@ export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
+export {
+	WMP_ENTRY,
+	WMPAreaEntry,
+	WMPAreaLink,
+	WMPDirection,
+	WorldMap,
+	WorldMapArray,
+} from "./core/WorldMap.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";
