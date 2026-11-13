@@ -1646,12 +1646,13 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 352,
+			"round": 358,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
-				"packages/engine/test/game-state-triggers.test.js"
+				"packages/engine/test/game-state-triggers.test.js",
+				"packages/engine/test/gold-actions.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
 			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
@@ -1662,12 +1663,13 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 352,
+			"round": 358,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
-				"packages/engine/test/game-state-triggers.test.js"
+				"packages/engine/test/game-state-triggers.test.js",
+				"packages/engine/test/gold-actions.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
 			"notes": "Party and NPC lookup, loaded maps, current area, control status and daylight in Game.js. Journal in Journal.js. Remaining Game orchestration open."
@@ -1707,11 +1709,12 @@
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/action-links.test.js",
-				"packages/engine/test/action-links-batch2.test.js"
+				"packages/engine/test/action-links-batch2.test.js",
+				"packages/engine/test/gold-actions.test.js"
 			],
-			"round": 355,
+			"round": 358,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 21-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode. Presentation rides displayString/playSound/setCutSceneMode host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 24-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,

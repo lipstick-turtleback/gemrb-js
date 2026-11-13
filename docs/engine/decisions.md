@@ -7969,3 +7969,23 @@ and the CanSee/SeeCore helpers they ride.
   end-to-end See through initializeIEScript + evaluateTrigger. Two test-side bugs
   caught (port faithful): range=false still does the final LOS check; See's symbol
   0x401C masks to trigger ID 0x1C (the 0x4000 condition bit) for evaluateTrigger.
+
+## 2026-11-13 — round 358: party-gold actions + Game.addGold (waves 4, 5)
+
+Mechanical sweep: +3 gold actions (549 engine pins, 24 in ActionLinks.js) and the
+Game party-gold pool they ride.
+
+- **Game.partyGold + addGold** (Game.cpp:1414–1427): the shared pool, clamped at 0
+  with signed arithmetic; gain/loss feedback rides a goldFeedback host seam
+  (DisplayConstantStringValue GotGold/LostGold is presentation).
+- **GivePartyGold** (Actions.cpp:2884): the sender contributes min(requested, its
+  own IE_GOLD), debits its own base gold, and adds to the pool; a non-actor sender
+  gives the full amount.
+- **DestroyPartyGold** (Actions.cpp:2900): removes min(pool, requested).
+- **TakePartyGold** (Actions.cpp:2910): removes min(pool, requested) from the pool
+  and pays it to the sender ONLY if the sender is not InParty (the PST limlim shop
+  fix — party members don't receive the taken gold).
+- **Tests**: 9 pins — addGold accumulate/clamp/no-op/feedback, each gold action's
+  caps and party/non-party behavior, and one end-to-end GivePartyGold through
+  initializeIEScript + executeAction. One test-side fix: the game must be passed as
+  initializeIEScript's top-level `game` param (it overrides matchingOptions.game).

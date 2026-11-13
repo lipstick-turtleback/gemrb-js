@@ -267,4 +267,47 @@ export const actionLinksBatch = [
 	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:840–848).
 	["startcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(true), 0],
 	["endcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(false), 0],
+	// GivePartyGold (Actions.cpp:2884–2898) — sender contributes up to its own gold.
+	[
+		"givepartygold",
+		(sender, action, runtime) => {
+			let gold = action.int0Parameter >>> 0;
+			const act = asActor(sender);
+			if (act) {
+				const mygold = act.getStat(IE.IE_GOLD);
+				if (mygold < gold) gold = mygold;
+				// will get saved, not adjusted
+				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold);
+			}
+			runtime.matching.game?.addGold(gold);
+		},
+		0,
+	],
+	// DestroyPartyGold (Actions.cpp:2900–2908).
+	[
+		"destroypartygold",
+		(_sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let gold = game.partyGold;
+			if (gold > action.int0Parameter) gold = action.int0Parameter;
+			game.addGold(-gold);
+		},
+		0,
+	],
+	// TakePartyGold (Actions.cpp:2910–2921) — non-party sender receives the gold.
+	[
+		"takepartygold",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			let gold = game.partyGold;
+			if (gold > action.int0Parameter) gold = action.int0Parameter;
+			game.addGold(-(gold | 0));
+			const act = asActor(sender);
+			// fixes PST limlim shop: party members don't receive the taken gold
+			if (act && !act.InParty) act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) + gold);
+		},
+		0,
+	],
 ];

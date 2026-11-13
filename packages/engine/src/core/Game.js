@@ -32,6 +32,8 @@ export class Game extends Scriptable {
 		// Game.h:238,261 — combat rounds elapsed and the party reputation (×10).
 		this.combatCounter = 0;
 		this.reputation = 0;
+		// Game.h — the party's shared gold pool.
+		this.partyGold = 0;
 		// "Difficulty Level" config (Interface dictionary); the host sets it.
 		this.difficulty = services.difficulty ?? 0;
 		this.banterBlockFlag = 0;
@@ -64,6 +66,15 @@ export class Game extends Scriptable {
 
 	inStore(actor) {
 		return this.npcs.indexOf(actor);
+	}
+
+	/** AddGold (Game.cpp:1414–1427) — clamp at 0; gain/loss feedback is a host seam. */
+	addGold(add) {
+		if (!add) return;
+		const old = this.partyGold;
+		this.partyGold = Math.max(0, (this.partyGold | 0) + add);
+		if (old < this.partyGold) this.services.goldFeedback?.(this.partyGold - old, true);
+		else this.services.goldFeedback?.(old - this.partyGold, false);
 	}
 
 	inParty(actor) {
