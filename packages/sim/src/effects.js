@@ -230,6 +230,34 @@ export class EffectQueue {
 	}
 
 	/**
+	 * EffectQueue::CountEffects (EffectQueue.cpp): the number of live effects of
+	 * `opcode`. Used by the charm family to suppress all but the newest charm.
+	 */
+	countEffects(opcode) {
+		let n = 0;
+		for (const fx of this.effects) {
+			if (fx.opcode === opcode && (fx.timingMode & 0xff) !== FX_DURATION.JUST_EXPIRED) n++;
+		}
+		return n;
+	}
+
+	/**
+	 * EffectQueue::GetEffectOrder (EffectQueue.cpp:2229): the 1-based position of
+	 * `fx2` among the live effects of `opcode` — cnt starts at 1 and increments per
+	 * matching live record until fx2 is reached.
+	 */
+	getEffectOrder(opcode, fx2) {
+		let cnt = 1;
+		for (const fx of this.effects) {
+			if (fx.opcode !== opcode) continue;
+			if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue;
+			if (fx === fx2) break;
+			cnt++;
+		}
+		return cnt;
+	}
+
+	/**
 	 * EffectQueue::HasOpcodeWithParam (EffectQueue.cpp): a live (non-tombstoned)
 	 * effect of `opcode` whose Parameter2 equals `param2`. MATCH_LIVE_FX excludes
 	 * JUST_EXPIRED records. Used by the opcode-immunity gate (op 101).

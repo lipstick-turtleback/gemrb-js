@@ -815,6 +815,14 @@
 			"notes": "Round 267: targetless apply of a non-NO_ACTOR opcode returns NOT_APPLIED. NO_ACTOR BG2 set {67,117,120,125,127,146,152,168,174,177,180,253,254,265,269,273,298,304,320} resolved from bg2/effects.ids (hex) cross-referenced with EffectDesc EFFECT_NO_ACTOR flags. Dig: effectnames[] is alphabetical with opcode=-1; numbers assigned by Globals::Init from the effects.ids symbol table.",
 			"tests": ["packages/sim/test/effect-noactor.test.js"],
 			"round": 267
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1141 (fx_set_charmed_state); core/EffectQueue.cpp:2229 (GetEffectOrder); includes/ie_stats.h:40 (EA_CHARMEDPC), :415 (IE_THRULLCHARM)",
+			"target": "packages/sim/src/spells.js (State:Charmed op5) + packages/sim/src/effects.js (countEffects/getEffectOrder) + packages/sim/src/stats.js (STATE.CHARMED, STAT.THULLCHARM) + packages/sim/src/constants.js (EA.CHARMEDPC)",
+			"status": "ported",
+			"notes": "Round 268: charm EA flip (GENERAL gate, flavor switch, newest-only suppression, FirstApply ClearActions + direction flags). IE_EA via setStat (resetStats restores); allegiance flipped + restored on expiry pass. Deviations: IWD2 spell-state gates + SS_DOMINATION unported, charm message host-side, cure-removal allegiance restoration follow-up.",
+			"tests": ["packages/sim/test/charm-state.test.js"],
+			"round": 268
 		}
 	]
 }

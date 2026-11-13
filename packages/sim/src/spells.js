@@ -353,6 +353,9 @@ export const OPCODE_SLOW = 40;
  * IE_MENTALSPEED (FXOpcodes.cpp:238 STAT_MOD), and Parameter2==2 additionally
  * caps casting time at Parameter1 — consumed in SpellCast (Scriptable.cpp:1365). */
 export const OPCODE_CASTING_SPEED = 189;
+/** State:Charmed (effects.ids:5 `0x5`) — charm/dire charm/domination/thrall; the
+ * target's EA flips to the caster's side for the duration (FXOpcodes.cpp:1141). */
+export const OPCODE_CHARM = 5;
 /** State:Stun (effects.ids:47 `0x2d`) / Cure:Stun (:48 `0x2e`). */
 export const OPCODE_STUN = 45;
 export const OPCODE_CURE_STUN = 46;
@@ -1330,6 +1333,77 @@ function fxSetPanicState(fx, caster, target, game) {
 }
 
 /**
+ * State:Charmed, op 5 (FXOpcodes.cpp:1141 fx_set_charmed_state, effects.ids:5):
+ * the target's EA flips to the caster's side for the duration. Parameter1 is a
+ * GENERAL race gate; Parameter2 selects the charm flavor (0/1 charmed neutral/
+ * hostile, 2/3 dire, 4 domination, 5 thrall; 1000+ are the no-message twins).
+ * FirstApply clears the target's actions and records the caster-enemy / player-
+ * charmed flags in DiceThrown/DiceSides (read back on refresh). Only the newest
+ * charm effect applies (CountEffects/GetEffectOrder). The IE_EA stat is set via
+ * setStat (resetStats restores it on expiry); actor.allegiance — the sim's EA
+ * store — is flipped too and restored on the expiry pass from fx._charmEA.
+ * Deviations: the IWD2 SS_BLOODRAGE/SS_PROTFROMEVIL/SevenEyes gates and the
+ * SS_DOMINATION spell-state are unported (no spell-state system); the charm
+ * message is host-side; allegiance restoration on cure-removal (tombstone without
+ * an expiry handler pass) is a follow-up.
+ */
+function fxSetCharmedState(fx, caster, target, game) {
+	const stats = target.stats;
+	if (!stats) return FX_RESULT.NOT_APPLIED; // plain mobs carry no StatTable
+	// Expiry pass: the handler still runs on the pass that tombstones the effect;
+	// restore the pre-charm allegiance (the IE_EA stat is restored by resetStats).
+	if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) {
+		if (fx._charmEA !== undefined) target.allegiance = fx._charmEA;
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.parameter1 && stats.getStat(STAT.GENERAL) !== fx.parameter1) {
+		return FX_RESULT.NOT_APPLIED; // :1155 GENERAL gate
+	}
+	// Suppress all but the newest charm effect (:1166-1169).
+	const count = target.fxqueue.countEffects(OPCODE_CHARM);
+	if (count > 1 && target.fxqueue.getEffectOrder(OPCODE_CHARM, fx) < count) {
+		return FX_RESULT.PERMANENT;
+	}
+	let casterenemy;
+	let playercharmed;
+	if (fx.firstApply) {
+		target.stop?.(); // :1175 ClearActions — the charmed target forgets its action
+		const casterEA = caster?.allegiance ?? caster?.stats?.getStat?.(STAT.EA) ?? EA.NEUTRAL;
+		casterenemy = casterEA > EA.GOODCUTOFF; // :1182
+		playercharmed = !!target.isPC || (game?.party?.includes(target) ?? false);
+		fx.diceThrown = casterenemy ? 1 : 0; // :1186
+		fx.diceSides = playercharmed ? 1 : 0; // :1189
+		fx._charmEA = target.allegiance; // original allegiance, restored on expiry
+	} else {
+		casterenemy = !!fx.diceThrown;
+		playercharmed = !!fx.diceSides;
+	}
+	const mode = (fx.parameter2 ?? 0) % 1000; // 1000+ = no-message twins
+	if ((mode === 1 || mode === 3 || mode === 4) && !playercharmed) {
+		target.allegiance = EA.ENEMY; // :1209/1223/1237 SetBaseNoPCF(IE_EA, EA_ENEMY)
+	}
+	if (mode === 5) {
+		// thrall (:1242-1249): EA_ENEMY + IE_THRULLCHARM, no STATE_CHARMED
+		stats.setStat(STAT.EA, EA.ENEMY);
+		stats.setStat(STAT.THULLCHARM, 1);
+		target.allegiance = EA.ENEMY;
+		return FX_RESULT.PERMANENT;
+	}
+	if (fx.timingMode === FX_DURATION.INSTANT_PERMANENT) stats.baseStateSet(STATE.CHARMED);
+	else stats.stateSet(STATE.CHARMED); // :1253 STATE_SET(STATE_CHARMED)
+	const ea = playercharmed
+		? casterenemy
+			? EA.CHARMEDPC
+			: EA.CHARMED
+		: casterenemy
+			? EA.ENEMY
+			: EA.CHARMED; // :1254-1258
+	stats.setStat(STAT.EA, ea);
+	target.allegiance = ea;
+	return FX_RESULT.PERMANENT; // :1260
+}
+
+/**
  * State:Feeblemind, op 76 (FXOpcodes.cpp:3126 fx_set_feebleminded_state,
  * effects.ids:78): STATE_SET(STATE_FEEBLE) + STAT_SET(IE_INT, 3) — the target's
  * intellect is irrevocably dropped to 3 while the effect lives. Always
@@ -2082,6 +2156,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_HOLD]: fxHoldCreature, // :5346, FX_APPLIED
 	[OPCODE_HOLD2]: fxHoldCreature, // :5346 (State:Hold2), FX_APPLIED
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
+	[OPCODE_CHARM]: fxSetCharmedState, // :1141, FX_PERMANENT
 	[OPCODE_FEEBLEMIND]: fxSetFeeblemindedState, // :3126, FX_APPLIED
 	[OPCODE_WEB]: fxSetWebState, // :5051, FX_APPLIED
 	[OPCODE_MINOR_GLOBE]: fxSetMinorglobeState, // :5027, FX_APPLIED

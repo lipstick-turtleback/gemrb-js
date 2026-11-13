@@ -110,6 +110,7 @@ export const STAT = Object.freeze({
 	// reset to 28).
 	VISUALRANGE: 147,
 	EXPLORE: 148, // ie_stats.h:414, enabled on joining (Game.cpp:438)
+	THULLCHARM: 149, // IE_THRULLCHARM, ie_stats.h:415 — thrall charm (op 5 case 5)
 	// IE_BACKSTABDAMAGEMULTIPLIER :278. Only two readers: op 263
 	// BackstabModifier writes it (FXOpcodes.cpp:7261–7272, STAT_MOD →
 	// NewStat; its INSTANT_PERMANENT→INSTANT_PERMANENT_AFTER_BONUSES
@@ -207,6 +208,7 @@ export const STATE = Object.freeze({
 	STUNNED: 0x8, // :89 — Cure:Stun (op 46)
 	HELPLESS: 0x20, // :92 — hold; Cure:Hold (op 162)
 	FEEBLE: 0x100000, // :114 — Cure:Feeblemind (op 77)
+	CHARMED: 0x2000, // :101 — State:Charmed (op 5); charmed actors throttle scripts
 });
 
 /**

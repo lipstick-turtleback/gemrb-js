@@ -5776,3 +5776,24 @@ EFFECT_NO_ACTOR flags with bg2/effects.ids: {67,117,120,125,127,146,152,168,174,
 (op0 in BG2 is ACVsDamageTypeModifier, not Crash). opcode_params.h holds only parameter
 constants (RPD_*), not opcode numbers. Verify: unit 1129 (1070 disc-gated-off),
 GRB_TEST_DATA=1 1129/1129, biome baseline, build:web ok.
+
+## 2026-11-13 — round 268: State:Charmed (op 5) — sixth crowd-control setter landed
+
+Ported State:Charmed (op 5, fx_set_charmed_state FXOpcodes.cpp:1141), completing the
+crowd-control setter family (Stun/Hold/Panic/Feeblemind/Web + Charm). The target's EA
+flips to the caster's side for the duration: Parameter1 is a GENERAL race gate;
+Parameter2 selects the flavor (0/1 charmed neutral/hostile, 2/3 dire, 4 domination,
+5 thrall; 1000+ no-message twins). FirstApply clears the target's actions (stop()) and
+records caster-enemy / player-charmed in DiceThrown/DiceSides (read back on refresh);
+only the newest charm applies (new EffectQueue.countEffects/getEffectOrder,
+EffectQueue.cpp:2229). EA: playercharmed → CHARMEDPC(254)/CHARMED(6) by caster-enemy;
+else ENEMY/CHARMED. Thrall sets EA_ENEMY + IE_THRULLCHARM, no STATE_CHARMED.
+
+New infra: STATE.CHARMED=0x2000, EA.CHARMEDPC=254 (ie_stats.h:40 EVILBYCHARM),
+STAT.THULLCHARM=149, EffectQueue.countEffects/getEffectOrder. EA model: IE_EA via setStat
+(resetStats restores on expiry); actor.allegiance (the sim's EA store) is flipped too and
+restored on the expiry pass from fx._charmEA. Deviations: IWD2 SS_BLOODRAGE/PROTFROMEVIL/
+SevenEyes gates + SS_DOMINATION spell-state unported (no spell-state system); charm message
+host-side; allegiance restoration on cure-removal (tombstone without an expiry handler
+pass) is a follow-up. 7 pins in charm-state.test.js. Verify: unit 1136 (1077 disc-gated-off),
+GRB_TEST_DATA=1 1136/1136, biome baseline, build:web ok.

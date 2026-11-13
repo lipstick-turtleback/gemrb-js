@@ -148,6 +148,7 @@ export const EA = {
 	GOODCUTOFF: 30,
 	NEUTRAL: 128,
 	EVILCUTOFF: 200,
+	CHARMEDPC: 254, // ie_stats.h:40 — EVILBYCHARM in the original; a charmed PC
 	ENEMY: 255,
 };
 export const EA_EVILCUTOFF = EA.EVILCUTOFF;

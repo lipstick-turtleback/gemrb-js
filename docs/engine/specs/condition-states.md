@@ -4,8 +4,16 @@ Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_set_stun_state`,
 `fx_cure_stun_state`, `fx_hold_creature`, `fx_cure_hold_state`),
 `core/EffectQueue.{h,cpp}` (STATE_SET / BASE_STATE_CURE / `match_ids`),
 `unhardcoded/bg2/effects.ids`. Status: Stun ported round 239, Hold round 240
-(pass-3 recheck), pinned by `stun-state.test.js` / `hold-state.test.js`. Part of
-the P1 crowd-control setter family (fear / web remain — gameplay-gap-review.md).
+(pass-3 recheck), pinned by `stun-state.test.js` / `hold-state.test.js`. The P1
+crowd-control setter family is complete: Panic/fear r241, Feeblemind r242, Web r243,
+and Charm (op 5) r268 (`charm-state.test.js`). Charm flips the target's EA to the
+caster's side (FXOpcodes.cpp:1141): GENERAL race gate (Parameter1), flavor switch
+(Parameter2: 0/1 charmed, 2/3 dire, 4 domination, 5 thrall; 1000+ no-message twins),
+FirstApply ClearActions + caster-enemy/player-charmed flags in DiceThrown/DiceSides,
+newest-only suppression (countEffects/getEffectOrder). IE_EA via setStat (resetStats
+restores); actor.allegiance flipped and restored on the expiry pass. EA_CHARMEDPC=254,
+IE_THRULLCHARM=149. IWD2 spell-state gates + SS_DOMINATION unported; charm message
+host-side; cure-removal allegiance restoration a follow-up.
 
 ## State:Stun, op 45 (`0x2d`, effects.ids:47; FXOpcodes.cpp:2397)
 
