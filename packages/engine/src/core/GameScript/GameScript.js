@@ -56,6 +56,10 @@ export class ScriptRuntime {
 		reallowScripts,
 		dialogHandler = null,
 		dialogTokens = new Map(),
+		// core->GetTokenDictionary() — the global dialog/text token substitution map.
+		tokenDictionary = new Map(),
+		// core->GetString(strref) — TLK resolution is a host seam.
+		getString = () => "",
 		dialogMovement = {
 			walkTo: (actor, point, flags, range) => actor.services.walkTo?.(actor, point, flags, range),
 			useExit: (actor, id) => actor.services.useExit?.(actor, id),
@@ -95,6 +99,8 @@ export class ScriptRuntime {
 			new Journal(this.variables.game ?? {}, { ...journalOptions, hasFeature });
 		this.dialogHandler = dialogHandler;
 		this.dialogTokens = dialogTokens;
+		this.tokenDictionary = tokenDictionary;
+		this.getString = getString;
 		this.dialogMovement = dialogMovement;
 		this.displayString = displayString;
 		this.playSound = playSound;

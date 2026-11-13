@@ -310,4 +310,31 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// SetToken (Actions.cpp:3278–3283) — strref text into a token (TLK via host seam).
+	[
+		"settoken",
+		(_sender, action, runtime) => {
+			runtime.tokenDictionary.set(action.string0Parameter, runtime.getString(action.int0Parameter));
+		},
+		0,
+	],
+	// SetTokenGlobal (Actions.cpp:3286–3290) — a numeric variable into a token.
+	[
+		"settokenglobal",
+		(sender, action, runtime) => {
+			const value = runtime.variables.checkVariable(sender, action.string0Parameter);
+			runtime.tokenDictionary.set(action.string1Parameter, String(value ?? 0));
+		},
+		0,
+	],
+	// SetTokenObject (Actions.cpp:3292–3302) — the target's short name into a token.
+	[
+		"settokenobject",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			runtime.tokenDictionary.set(action.string0Parameter, actor.getShortName());
+		},
+		0,
+	],
 ];

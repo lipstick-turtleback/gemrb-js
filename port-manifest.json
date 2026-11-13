@@ -1710,11 +1710,12 @@
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/action-links.test.js",
 				"packages/engine/test/action-links-batch2.test.js",
-				"packages/engine/test/gold-actions.test.js"
+				"packages/engine/test/gold-actions.test.js",
+				"packages/engine/test/token-actions.test.js"
 			],
-			"round": 358,
+			"round": 359,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 24-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1730,9 +1731,10 @@
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/action-links.test.js",
-				"packages/engine/test/action-links-batch2.test.js"
+				"packages/engine/test/action-links-batch2.test.js",
+				"packages/engine/test/token-actions.test.js"
 			],
-			"round": 355,
+			"round": 359,
 			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open."
 		},
 		"core/GameScript/GameScript.h": {
@@ -2940,9 +2942,10 @@
 				"packages/engine/test/combat-info.test.js",
 				"packages/engine/test/targets-valid.test.js",
 				"packages/engine/test/fxopcodes.test.js",
-				"packages/engine/test/dialog-links.test.js"
+				"packages/engine/test/dialog-links.test.js",
+				"packages/engine/test/token-actions.test.js"
 			],
-			"round": 347,
+			"round": 359,
 			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense + ValidTarget (the full GA_* veto chain); PerformAttack/GetCombatDetails/Die + class levels pending Checked dialog reference and dialog verbal selection ported."
 		},
 		"core/Scriptable/Actor.h": {

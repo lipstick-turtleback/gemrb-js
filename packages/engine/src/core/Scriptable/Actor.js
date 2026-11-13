@@ -1327,6 +1327,10 @@ export class Actor extends Movable {
 		else play("initialMeet");
 	}
 
+	/** GetShortName (Actor.h:677) — the tooltip/short name. */
+	getShortName() {
+		return this.ShortName ?? "";
+	}
 	getLongName() {
 		return this.LongName ?? this.getScriptName();
 	}

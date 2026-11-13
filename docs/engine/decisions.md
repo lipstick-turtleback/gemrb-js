@@ -7989,3 +7989,21 @@ Game party-gold pool they ride.
   caps and party/non-party behavior, and one end-to-end GivePartyGold through
   initializeIEScript + executeAction. One test-side fix: the game must be passed as
   initializeIEScript's top-level `game` param (it overrides matchingOptions.game).
+
+## 2026-11-13 — round 359: dialog token actions (wave 4)
+
+Mechanical sweep: +3 token actions (554 engine pins, 27 in ActionLinks.js) — the
+dialog/text token-substitution primitives.
+
+- **Parameter union clarified**: upstream Action's string0Parameter /
+  variable0Parameter / resref0Parameter are a union (same memory, GameScript.h:156);
+  the engine's string0Parameter/string1Parameter carry all three interpretations.
+- **ScriptRuntime.tokenDictionary** (core->GetTokenDictionary()) + a **getString**
+  host seam (TLK resolution is presentation). Actor.getShortName (Actor.h:677) added.
+- **SetToken** (Actions.cpp:3278): tokenDictionary[string0] = getString(int0).
+- **SetTokenGlobal** (3286): tokenDictionary[string1] = String(CheckVariable(string0))
+  — SetTokenAsString's fmt "{}" numeric-to-string.
+- **SetTokenObject** (3292): tokenDictionary[string0] = target.GetShortName() (actor
+  only; the name, not the scriptname).
+- **Tests**: 5 pins — each token action, the non-actor no-op, and one end-to-end
+  SetToken through initializeIEScript + executeAction (getString via runtimeOptions).
