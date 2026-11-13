@@ -16,7 +16,11 @@ export {
 export { decodeBase64, encodeBase64 } from "./binary/base64.js";
 export { BinaryFormatError, UnsupportedFormatError } from "./binary/errors.js";
 export { BinaryReader } from "./binary/reader.js";
-export { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
+export {
+	UNHARDCODED_BG2,
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_SHARED,
+} from "./data/unhardcoded/index.js";
 export { decodeAcm } from "./formats/acm.js";
 export {
 	AF_CRE_NOT_LOADED,

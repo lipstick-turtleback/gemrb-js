@@ -45,7 +45,10 @@ brawl, party brawl, spell mid-fight).
   The EE/IWD2 concentration roll (concentr.2da) is dead on BG2 — not ported.
 - 🟡 **Spell failure / wild magic**: ForceSurgeModifier (op 280) / WildSurgeModifier
   (op 281) landed r271 (IE_FORCESURGE / IE_SURGEMOD; STAT_MOD_VAR quirk ported). The
-  surge mechanic itself (surge tables / random effects) remains unported.
+  surge **check** landed r276 (CheckWildSurge Scriptable.cpp:1425 — roll gate, check
+  arithmetic, HLA/trigger/taming skips, chaos-shield avert, wildmag.2da lookup + spell
+  replacement; specs/wild-surge.md). HandleHardcodedSurge + wildSurgeMods spell-shaping
+  remain unported.
 
 ### Spellcasting resource loop — ✅ (rounds 189–190)
 

@@ -47,9 +47,11 @@
 import {
 	LOG_LEVEL,
 	mainLogger,
+	parse2da,
 	parseSpl,
 	spellNumberToResRef,
 	spellResRefToNumber,
+	UNHARDCODED_BG2,
 } from "@grb/core";
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
 import {
@@ -100,6 +102,8 @@ export const SC = {
  * BG2 spell, but the check is ported). */
 export const SF = {
 	NO_LOS: 0x800,
+	HLA: 0x4000, // Spell.h:31 — nonmagical ability; ignores dead-magic + wild surge
+	TRIGGER: 0x8000, // Spell.h:32 — trigger spell; ignores wild surge
 	TARGETS_INVISIBLE: 0x1000000,
 };
 
@@ -1550,6 +1554,99 @@ function fxWildSurgeModifier(fx, _caster, target) {
 	if (!stats) return FX_RESULT.NOT_APPLIED;
 	stats.newStat(STAT.SURGEMOD, fx.parameter1, fx.parameter2 ?? MOD_TYPE.ADDITIVE);
 	return FX_RESULT.APPLIED; // :7600
+}
+
+/**
+ * EFFECT_TAMING opcodes (EffectQueue.h:153; the FXOpcodes.cpp effectnames[]
+ * flag column), mapped to BG2 numbers via unhardcoded/bg2/effects.ids (the
+ * round-267 opcode-numbering dig): CastFromList 0xd6, CastSpellOnCondition
+ * 0xe8, CreateContingency 0xea, Cure:Death 0x20, FindFamiliar 0xc0,
+ * Sequencer:Create 0x101, Sequencer:Store 0x100.
+ */
+export const TAMING_OPCODES = new Set([0xd6, 0xe8, 0xea, 0x20, 0xc0, 0x101, 0x100]);
+
+/** Spell::ContainsTamingOpcode (Spell.cpp:373–384): any feature whose opcode
+ * carries EFFECT_TAMING (EffectQueue::IsTamingOpcode, EffectQueue.cpp:2354)
+ * disables wild surges for the whole spell. */
+export function containsTamingOpcode(spell) {
+	for (const header of spell?.extHeaders ?? []) {
+		for (const fx of header.effects ?? []) {
+			if (TAMING_OPCODES.has(fx.opcode)) return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * GameData::GetSurgeSpell (GameData.cpp:772–789): wildmag.2da rows →
+ * {spell (col 0 SPELL), message (col 1 STRREF)}. wildmag.2da is a GemRB engine
+ * file (unhardcoded/bg2/wildmag.2da, vendored under core data/), so it parses
+ * synchronously from the vendored bytes; a host/test may inject game.surgeTable
+ * to override. The COMMENT column is ignored (:782).
+ */
+export function ensureSurgeTable(game) {
+	if (!game || game.surgeTable) return;
+	const text = UNHARDCODED_BG2["wildmag.2da"];
+	if (!text) return;
+	const table = parse2da(text, "wildmag");
+	const rows = [];
+	for (let i = 0; i < table.rowCount; i++) {
+		const row = table.getRowByIndex(i) ?? [];
+		rows.push({ spell: (row[0] ?? "").toUpperCase(), message: row[1] ?? "*" });
+	}
+	game.surgeTable = rows;
+}
+
+/** Actor::GetCasterLevel (Actor.cpp:5296) = GetBaseCasterLevel + CastingLevelBonus.
+ * Deviation: the sim has no class-stat system, so BG2 casters read actor.level
+ * (the same convention as spellCastingTicks / continueCast, spells.js:3227). */
+function surgeCasterLevel(caster) {
+	return caster?.level ?? 1;
+}
+
+/**
+ * Scriptable::CheckWildSurge (Scriptable.cpp:1425–1493) — the wild-magic surge
+ * roll. Returns the surge decision for the spell being cast:
+ *   { surged, check, resRef, message }
+ * - surged: a wild surge triggered (0 < check < 100, :1469).
+ * - resRef: the wildmag.2da surge spell that replaces SpellResRef (:1487), or
+ *   null when the row is missing / a hardcoded case.
+ * The caller resolves the surge spell's existence: a real spell replaces the
+ * cast; a missing one aborts (the upstream "HandleHardcodedSurge failed →
+ * return 1" path, :1479–1483). The roll / gate / arithmetic are ported
+ * verbatim. Deviations / follow-ups: HandleHardcodedSurge (:1495) and the
+ * wildSurgeMods spell-shaping (Scriptable.cpp:705–937) are unported; the
+ * chaos-shield counter decrement (DecreaseParam1OfEffect, :1464) and the
+ * "Wild Surge" display (:1473–1475) ride the onWildSurge host seam.
+ */
+export function checkWildSurge(caster, spell, game) {
+	const none = { surged: false, check: 0, resRef: null, message: null };
+	// :1431 InCutSceneMode suppresses surges (:1428 Type != ST_ACTOR is
+	// implicit — the sim caster is an actor).
+	if (game?.cutSceneMode) return none;
+	const surgemod = caster?.stats?.getStat(STAT.SURGEMOD) ?? 0;
+	const forcesurge = caster?.stats?.getStat(STAT.FORCESURGE) ?? 0;
+	// :1437 roll = core->Roll(1, 100, 0) → 1..100.
+	const rollValue = roll(game?.rng ?? Math.random, 1, 100, 0);
+	// :1438 surge only when (roll ≤ 5 AND surgemod nonzero) OR forcesurge nonzero.
+	if (!((rollValue <= 5 && surgemod) || forcesurge)) return none;
+	// :1446 ignore non-magic "spells" (SF_HLA | SF_TRIGGER).
+	if ((spell?.flags ?? 0) & (SF.HLA | SF.TRIGGER)) return none;
+	// :1452 a taming opcode anywhere in the spell disables surges.
+	if (containsTamingOpcode(spell)) return none;
+	// :1456 check = roll + surgemod.
+	let check = rollValue + surgemod;
+	// :1457 skip the caster-level bonus inside a complicated surge (forcesurge==7).
+	if (forcesurge !== 7) check += surgeCasterLevel(caster);
+	// :1461 chaos shield averts the surge (counter decrement is a follow-up).
+	if (caster?.stats?.getStat(STAT.CHAOSSHIELD)) check = 0;
+	// :1469 hundred or more means a normal cast; same for ≤ 0 (absurd antisurge).
+	if (check > 0 && check < 100) {
+		ensureSurgeTable(game);
+		const surge = game?.surgeTable?.[check - 1];
+		return { surged: true, check, resRef: surge?.spell || null, message: surge?.message ?? null };
+	}
+	return { surged: false, check, resRef: null, message: null };
 }
 
 /**
@@ -3340,6 +3437,60 @@ function continueCast(owner, world, flags) {
 	}
 	// Scriptable.cpp:1332 LastSpellTarget = target->GetGlobalID().
 	owner.lastSpellTarget = cast.target.globalId;
+	// Scriptable.cpp:1329 CheckWildSurge — once per cast (continueCast runs only
+	// at cast start; the countdown branch never re-enters, so the roll is not
+	// repeated). A surge replaces the spell being cast (SpellResRef =
+	// surgeSpell.spell, :1487); a missing surge spell aborts (the upstream
+	// HandleHardcodedSurge-failed → return 1 path, :1479–1483; hardcoded surges
+	// are unported). The result is cached on the cast so an async-load hold does
+	// not re-roll.
+	if (cast._surge === undefined) {
+		cast._surge = checkWildSurge(owner, cast.spell, world);
+		if (cast._surge.surged) {
+			world.onWildSurge?.({
+				caster: owner,
+				resRef: cast._surge.resRef,
+				message: cast._surge.message,
+				check: cast._surge.check,
+			});
+		}
+	}
+	const surge = cast._surge;
+	if (surge.surged && surge.resRef) {
+		const loader = world.spellLoader;
+		const cached = loader?.peek?.(surge.resRef);
+		if (cached) {
+			cast.resRef = surge.resRef;
+			cast.spell = cached;
+			surge.resRef = null; // consumed — do not replace again
+		} else if (cached === undefined && loader?.load) {
+			// Surge spell not cached yet — load async and hold the cast; the
+			// next pass re-enters continueCast (cast.state still < 0).
+			if (!surge._loading) {
+				surge._loading = true;
+				loader
+					.load(surge.resRef)
+					.then((spl) => {
+						surge._loaded = spl ?? null;
+					})
+					.catch(() => {
+						surge._loaded = null;
+					});
+			}
+			if (surge._loaded === undefined) return undefined; // still loading
+			if (surge._loaded === null) {
+				releaseCast(owner, { ok: false, reason: "wild surge" });
+				return "done";
+			}
+			cast.resRef = surge.resRef;
+			cast.spell = surge._loaded;
+			surge.resRef = null;
+		} else {
+			// No loader, or the surge spell is known-missing → abort.
+			releaseCast(owner, { ok: false, reason: "wild surge" });
+			return "done";
+		}
+	}
 	// Scriptable.cpp:1346–1390 SpellCast. The `if (!level) level =
 	// actor->GetCasterLevel(...)` fallback needs the class stat system
 	// (unported → stays 0); the brawl spells are single-header so header 0

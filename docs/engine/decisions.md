@@ -5882,7 +5882,7 @@ list) and moves each via MoveBetweenAreasCore (map.moveActorTo). Wired into adva
 ## 2026-11-13 — round 275: e2e skipped until full parity (ruleset) + castSpellNow CommandActor clear
 
 **Owner decision (ruleset):** e2e is SKIPPED until the core port reaches full code
-parity. Newly ported engine code is *expected* to break existing e2e assertions (a
+parity. Newly ported engine code is _expected_ to break existing e2e assertions (a
 faithful behavior change invalidates the old host-layer pin); that is not a regression
 to chase and must not block a port commit. The validation gate is the **unit suite**
 (headless sim). Reinforced owner principle: **every ported piece of GemRB functionality
@@ -5895,15 +5895,46 @@ that the faithful casting window superseded, so it is a stale pin, not a regress
 **Ported:** the CommandActor clear that the round-261 spellbook casting window omitted.
 GemRB's GUI command entry `Actor::CommandActor` (Actor.cpp:3808–3814) runs `ClearActions()`
 before `AddAction`. `ClearActions` defaults to **skipFlags=0** (Scriptable.h:362), so it
-releases the current action *unconditionally* — even a non-interruptible one — and wipes
+releases the current action _unconditionally_ — even a non-interruptible one — and wipes
 the queue (Scriptable.cpp:439–486), then resets WaitCounter and Interrupt()s the actor.
 `castSpellNow` (spells.js) queued `SpellbookCast` with `queueActions` (tail-append) without
 clearing, so a spellbook cast issued mid-auto-attack sat behind the held `Attack` action
 forever and the delivery promise never resolved (the host logged neither "cast X" nor
 "Cannot cast"). Fix: before queuing, `releaseCurrentAction()` + wipe `actionQueue` +
 `waitCounter=0` + `interrupt()` — the ClearActions(0) law. Note this is **not** `stop()`
-(the ClearActions(3) port, which *saves* non-interruptible actions): a player spell
+(the ClearActions(3) port, which _saves_ non-interruptible actions): a player spell
 command overrides even a protected order (skipFlags=0). ResetAttackProjectile unmodelled
 (same deviation as stop()). 2 pins in spell-casting.test.js (held-order takeover +
 non-interruptible override). Verify: unit 1168 (1109 disc-gated-off), GRB_TEST_DATA=1
 1168/1168, biome 12 baseline warnings, build:web ok. e2e skipped per the ruleset above.
+
+## 2026-11-13 — round 276: wild-magic surge check (CheckWildSurge, Scriptable.cpp:1425)
+
+Ported the wild-magic surge mechanic's core check — the P0 "spell failure / wild
+magic" gap whose stat modifiers (ops 280/281) landed round 271. `checkWildSurge
+(caster, spell, game)` (spells.js) ports Scriptable::CheckWildSurge (:1425–1493)
+verbatim: the Roll(1,100,0) gate `(roll<=5 && IE_SURGEMOD) || IE_FORCESURGE`
+(:1438); the SF_HLA|SF_TRIGGER non-magic skip (:1446); ContainsTamingOpcode
+(:1452, Spell.cpp:373 — EFFECT_TAMING set {0x20,0xc0,0xd6,0xe8,0xea,0x100,0x101}
+mapped via bg2/effects.ids, the r267 numbering dig); `check = roll + SURGEMOD +
+(forcesurge!=7 ? GetCasterLevel : 0)` (:1456–1460); the IE_CHAOSSHIELD(189) avert
+(:1461); and the `0<check<100` wildmag.2da row-(check-1) lookup (:1469–1488).
+Wired into continueCast (the CastSpell arm, after lastSpellTarget ≡ :1329): a
+surge replaces cast.spell/resRef (SpellResRef = surgeSpell.spell, :1487), cached
+on cast._surge so an async-load hold never re-rolls; a missing surge spell aborts
+(the upstream HandleHardcodedSurge-failed → return 1 path, :1479–1483).
+
+New infra: SF.HLA=0x4000 / SF.TRIGGER=0x8000 (Spell.h:31–32), STAT.CHAOSSHIELD=189
+(ie_stats.h:478), TAMING_OPCODES + containsTamingOpcode + ensureSurgeTable.
+wildmag.2da vendored (GemRB engine table, rule 2) via scripts/vendor-unhardcoded.mjs
+allowlist + UNHARDCODED_BG2 exported from @grb/core; ensureSurgeTable parses its
+100 rows ({spell,message}) synchronously (host may inject game.surgeTable).
+GetCasterLevel stands in as caster.level (no class-stat system — same convention
+as spellCastingTicks). Deviations/follow-ups (specs/wild-surge.md):
+HandleHardcodedSurge (:1495, the +SPELLREF/bare-ID cases) and the wildSurgeMods
+spell-shaping (:705–937, WildSurgeSpellMods Actor.h:228) unported; the chaos-shield
+Parameter1 decrement (:1464) and the Wild Surge display ride the onWildSurge host
+seam. 17 pins in wild-surge.test.js (roll gate, skips, arithmetic, chaos shield,
+table parse, continueCast replace/abort/normal). Verify: unit 1185 (1126
+disc-gated-off), GRB_TEST_DATA=1 1185/1185, biome 12 baseline warnings, build:web
+ok. e2e skipped per ruleset.

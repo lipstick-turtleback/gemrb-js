@@ -1,0 +1,114 @@
+# Spec: wild-magic surge check
+
+Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
+`HandleHardcodedSurge` :1495, `CastSpell` :1301–1340), `core/GameData.cpp`
+(`GetSurgeSpell` :772–789), `core/Spell.cpp` (`ContainsTamingOpcode` :373–384),
+`core/EffectQueue.cpp` (`IsTamingOpcode` :2354), `core/Scriptable/Actor.cpp`
+(`GetCasterLevel` :5296). Status: **core check ported round 276** — the roll,
+the check arithmetic, the skips, the wildmag.2da lookup and the spell
+replacement. `HandleHardcodedSurge` and the `wildSurgeMods` spell-shaping are
+unported follow-ups (below).
+
+## The law (CheckWildSurge, Scriptable.cpp:1425–1493)
+
+A wild-magic caster's spell may "surge" into a different spell from
+`wildmag.2da`. The check runs **once per cast**, inside `CastSpell` after
+`LastSpellTarget` is set and before `SpellCast` (:1329):
+
+1. **Actor + cutscene gates** (:1428/:1431): only actors surge; cutscene mode
+   suppresses.
+2. **Roll** (:1437): `Roll(1, 100, 0)` → 1..100.
+3. **Surge gate** (:1438): a surge is possible only when
+   `(roll <= 5 && Modified[IE_SURGEMOD]) || Modified[IE_FORCESURGE]`.
+   `IE_SURGEMOD` (154) and `IE_FORCESURGE` (153) are written by ops 281/280
+   (round 271). Without either, no surge — the roll is wasted.
+4. **Non-magic skip** (:1446): `SF_HLA` (0x4000) | `SF_TRIGGER` (0x8000) spells
+   ignore surges (Spell.h:31–32).
+5. **Taming skip** (:1452): `Spell::ContainsTamingOpcode` — any feature whose
+   opcode carries `EFFECT_TAMING` (EffectQueue.h:153) disables surges for the
+   whole spell.
+6. **Check arithmetic** (:1456–1460): `check = roll + IE_SURGEMOD`; if
+   `IE_FORCESURGE != 7`, `check += GetCasterLevel(spellType)` (the caster-level
+   bonus is skipped inside an already-complicated surge, forcesurge==7).
+7. **Chaos shield** (:1461–1466): `IE_CHAOSSHIELD` (189, ie_stats.h:478) averts
+   the surge — `check = 0`, decrement the chaos-shield effect's Parameter1
+   (`DecreaseParam1OfEffect`), display the ChaosShield string.
+8. **Outcome** (:1469): `check >= 100` or `check <= 0` → normal cast. Otherwise
+   `0 < check < 100` → look up `wildmag.2da` row `check - 1`
+   (`GetSurgeSpell(check-1)`), display "Wild Surge: <message>", and:
+   - if the surge spell **exists** → `SpellResRef = surgeSpell.spell` (:1487):
+     the cast continues as the surge spell.
+   - if it **does not exist** → `HandleHardcodedSurge` (:1479); if that fails,
+     `CheckWildSurge` returns 1 → `CastSpell` returns -1 (the cast aborts).
+
+`CheckWildSurge` returns 0 (continue, possibly with a replaced SpellResRef) or
+1 (abort). The caller (`CastSpell` :1329) aborts on 1.
+
+## wildmag.2da (GetSurgeSpell, GameData.cpp:772–789)
+
+Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
+(ignored). 100 rows. Row 1 = `SPWM101` … most rows are real surge spells
+(`SPWM1xx`); some are **hardcoded cases** prefixed `+` (e.g. row 99
+`+AT2XLVL` = "cast at double level") or bare IDs handled by
+`HandleHardcodedSurge`. The table is a GemRB engine file
+(`unhardcoded/bg2/wildmag.2da`), vendored under `packages/core/src/data/`
+(rule 2) and parsed synchronously by `ensureSurgeTable` (a host/test may inject
+`game.surgeTable` to override).
+
+## EFFECT_TAMING opcodes (BG2 numbers via effects.ids, round-267 dig)
+
+| Name                 | Opcode |
+| -------------------- | ------ |
+| Cure:Death           | 0x20   |
+| FindFamiliar         | 0xc0   |
+| CastFromList         | 0xd6   |
+| CastSpellOnCondition | 0xe8   |
+| CreateContingency    | 0xea   |
+| Sequencer:Store      | 0x100  |
+| Sequencer:Create     | 0x101  |
+
+## Port (packages/sim/src/spells.js)
+
+- `checkWildSurge(caster, spell, game)` → `{ surged, check, resRef, message }`.
+  Ports steps 1–8 verbatim. `surged` = `0 < check < 100`; `resRef` = the
+  wildmag.2da surge spell (or null for a missing/hardcoded row). The caller
+  resolves existence: a real spell replaces the cast, a missing one aborts.
+- `containsTamingOpcode(spell)` / `TAMING_OPCODES` — step 5.
+- `ensureSurgeTable(game)` — parses the vendored wildmag.2da into
+  `game.surgeTable` (`{spell, message}[]`).
+- `surgeCasterLevel(caster)` — `GetCasterLevel` stand-in: `caster.level` (the
+  sim has no class-stat system; same convention as `spellCastingTicks`).
+- Wired into `continueCast` (the `CastSpell` arm) after `lastSpellTarget`: the
+  result is cached on `cast._surge` so an async-load hold does not re-roll; a
+  cached surge spell replaces `cast.spell`/`cast.resRef` synchronously, an
+  uncached one loads async (cast holds), a missing one releases the cast with
+  `{ok:false, reason:"wild surge"}`. The "Wild Surge" display rides the
+  `onWildSurge` host seam.
+- Constants: `SF.HLA`/`SF.TRIGGER` (spells.js), `STAT.CHAOSSHIELD=189`
+  (stats.js).
+
+## Deviations / unported follow-ups
+
+- **HandleHardcodedSurge** (Scriptable.cpp:1495–1600): the `+SPELLREF` / bare-ID
+  surge cases (cast-at-double-level, target randomize, projectile swap,
+  save-mod, etc.) are unported — a missing surge spell aborts the cast (the
+  upstream "hardcoded failed → return 1" path). Most wildmag.2da rows are real
+  `SPWM1xx` spells, so the replacement path covers the common surges.
+- **wildSurgeMods spell-shaping** (Scriptable.cpp:705–937, `WildSurgeSpellMods`
+  Actor.h:228): the surge modifiers that reshape a spell's target / projectile /
+  saves / num-castings are unported (no `wildSurgeMods` struct).
+- **Chaos-shield counter decrement** (:1464 `DecreaseParam1OfEffect`): the avert
+  (`check=0`) is ported; decrementing the chaos-shield effect's Parameter1 is a
+  follow-up.
+- **GetCasterLevel** class-stat precision: `caster.level` stands in for
+  `GetBaseCasterLevel + CastingLevelBonus` (no class-stat system).
+- **Wild Surge / ChaosShield display**: host seam (`onWildSurge`), not sim text.
+
+## Tests
+
+`packages/sim/test/wild-surge.test.js` — 17 pins: the roll gate (surgemod /
+forcesurge / low-roll), HLA + trigger + taming skips, the caster-level bonus and
+the forcesurge==7 skip, the chaos-shield avert, the check≥100 / check≤0 normal
+casts, cutscene suppression, the vendored table parse, and the continueCast
+integration (surge replaces the spell; missing surge spell aborts; no surge stat
+casts normally).

@@ -879,6 +879,14 @@
 			"notes": "Round 275: GUI spell command clears the previous order before AddAction (ClearActions skipFlags=0 — releases even non-interruptible current action + wipes queue + WaitCounter=0 + Interrupt). Fixes the r261 casting-window gap where a spellbook cast queued behind a held Attack action and the delivery promise hung. Not stop()/ClearActions(3) (which saves protected actions). ResetAttackProjectile unmodelled.",
 			"tests": ["packages/sim/test/spell-casting.test.js"],
 			"round": 275
+		},
+		{
+			"source": "core/Scriptable/Scriptable.cpp:1425-1493 (CheckWildSurge), :1329 (CastSpell call); core/GameData.cpp:772-789 (GetSurgeSpell/wildmag.2da); core/Spell.cpp:373-384 (ContainsTamingOpcode); core/EffectQueue.cpp:2354 (IsTamingOpcode); core/Scriptable/Actor.cpp:5296 (GetCasterLevel)",
+			"target": "packages/sim/src/spells.js (checkWildSurge + containsTamingOpcode + ensureSurgeTable + TAMING_OPCODES, wired into continueCast) + packages/sim/src/stats.js (STAT.CHAOSSHIELD) + packages/core/src/data/unhardcoded/bg2.js (wildmag.2da vendored)",
+			"status": "ported",
+			"notes": "Round 276: wild-magic surge check core. Roll(1,100,0) gate (roll<=5 && SURGEMOD) || FORCESURGE; SF_HLA|SF_TRIGGER + EFFECT_TAMING skips; check = roll+SURGEMOD+(forcesurge!=7?casterLevel:0); CHAOSSHIELD avert; 0<check<100 → wildmag.2da row-(check-1) replaces the cast spell, missing → abort. HandleHardcodedSurge (:1495) + wildSurgeMods spell-shaping (:705-937) + chaos-shield Parameter1 decrement unported (follow-ups). GetCasterLevel stands in as caster.level. 17 pins.",
+			"tests": ["packages/sim/test/wild-surge.test.js"],
+			"round": 276
 		}
 	]
 }
