@@ -3,6 +3,7 @@
 
 import { GFFlags } from "../globals.js";
 import { TABLE_NPOS } from "../Table.js";
+import { dialogActionLinks, dialogTriggerLinks } from "./DialogLinks.js";
 import { ScriptRuntime } from "./GameScript.js";
 import { Matching } from "./Matching.js";
 import { ParseBCS } from "./ParseBCS.js";
@@ -199,14 +200,14 @@ export function initializeIEScript({
 		"trigger",
 		MAX_TRIGGERS,
 		triggerSymbols,
-		[...triggerLinks, ...variableTriggerLinks, ...(links.triggers ?? [])],
+		[...triggerLinks, ...variableTriggerLinks, ...dialogTriggerLinks, ...(links.triggers ?? [])],
 		log,
 	);
 	const actions = createOpcodeTable(
 		"action",
 		MAX_ACTIONS,
 		actionSymbols,
-		[...actionLinks, ...variableActionLinks, ...(links.actions ?? [])],
+		[...actionLinks, ...variableActionLinks, ...dialogActionLinks, ...(links.actions ?? [])],
 		log,
 	);
 	applyOverrides(actions, gemact, log);

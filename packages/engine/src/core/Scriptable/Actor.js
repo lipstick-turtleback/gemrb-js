@@ -168,6 +168,9 @@ export const PCF_NAMES = Object.freeze({
 });
 
 /** Actor (Actor.h) — stat-system slice. */
+export const GD_CHECK = 1;
+export const GD_FEEDBACK = 2; // Actor.h:89–91
+
 export class Actor extends Movable {
 	constructor(services = {}) {
 		super(ScriptableType.ST_ACTOR, services);
@@ -179,6 +182,7 @@ export class Actor extends Movable {
 		// Timers (Actor.h) — the delayed-HP hack state
 		this.Timers = { checkHP: 0, checkHPTime: 0, lastConBonus: 0 };
 		this.InParty = services.InParty ?? false; // Actor.h:466
+		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
 		this.TalkCount = services.TalkCount ?? 0;
 		this.InteractCount = services.InteractCount ?? 0;
 		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
@@ -1302,6 +1306,25 @@ export class Actor extends Movable {
 		this.registerPCF(IE.IE_INT, pcf_stat_int);
 		this.registerPCF(IE.IE_WIS, pcf_stat_wis);
 		this.registerPCF(IE.IE_CHR, pcf_stat_cha);
+	}
+
+	/** GetDialog (Actor.cpp:6487–6504). Feedback carries the actor's short name. */
+	getDialog(flags = 0, busy = () => {}) {
+		if (!flags) return super.getDialog();
+		if (this.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return "";
+		if (this.InternalFlags & IF.NOINT && this.CurrentAction) {
+			if (flags > GD_CHECK) busy(this.ShortName ?? this.getLongName());
+			return "";
+		}
+		return super.getDialog();
+	}
+
+	/** DialogInterrupt (Actor.cpp:4100–4114). Speech rides the presentation seam. */
+	dialogInterrupt(play) {
+		if (this.getStat(IE.IE_MC_FLAGS) & IE.MC_NO_TALK) return;
+		if (this.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) play("hostile");
+		else if (this.TalkCount && this.services.hasDialogVerbal?.(this)) play("dialog");
+		else play("initialMeet");
 	}
 
 	getLongName() {

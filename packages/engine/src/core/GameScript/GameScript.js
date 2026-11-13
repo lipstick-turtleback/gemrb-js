@@ -6,6 +6,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { SClassID } from "../../includes/SClassID.js";
 import { RCCache } from "../Cache.js";
 import { ScriptableType } from "../Core.js";
+import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { BitOp, GFFlags } from "../globals.js";
 import { RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
@@ -47,9 +48,15 @@ export class ScriptRuntime {
 		getActionName = () => "",
 		matching,
 		variables,
-		inDialog = () => false,
+		inDialog,
 		isFading = () => false,
-		reallowScripts = () => {},
+		reallowScripts,
+		dialogHandler = null,
+		dialogTokens = new Map(),
+		dialogMovement = {
+			walkTo: (actor, point, flags, range) => actor.services.walkTo?.(actor, point, flags, range),
+			useExit: (actor, id) => actor.services.useExit?.(actor, id),
+		},
 		setCutSceneRunner = () => {},
 		generateAction,
 		generateTrigger,
@@ -72,9 +79,17 @@ export class ScriptRuntime {
 				noCreate: hasFeature(GFFlags.NO_NEW_VARIABLES),
 				hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
 			});
-		this.inDialog = inDialog;
+		this.dialogHandler = dialogHandler;
+		this.dialogTokens = dialogTokens;
+		this.dialogMovement = dialogMovement;
+		this.maxOperatingDistance = hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40; // GameScript.cpp:53,1743–1745
+		this.inDialog =
+			inDialog ??
+			(() => Boolean(this.dialogHandler?.gameControl?.getDialogueFlags() & DF_IN_DIALOG));
 		this.isFading = isFading;
-		this.reallowScripts = reallowScripts;
+		this.reallowScripts =
+			reallowScripts ??
+			(() => this.dialogHandler?.gameControl?.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.NAND));
 		this.setCutSceneRunner = setCutSceneRunner;
 		this.generateAction = generateAction;
 		this.generateTrigger = generateTrigger;

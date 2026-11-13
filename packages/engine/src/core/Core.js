@@ -67,7 +67,7 @@ export function personalDistance(a, b) {
 	const q = posOf(b);
 	let ret = Math.hypot(p.x - q.x, p.y - q.y);
 	if (b.Type === ScriptableType.ST_ACTOR) {
-		ret -= b.CircleSize2Radius() * DistanceFactor;
+		ret -= (b.circleSize2Radius?.() ?? b.CircleSize2Radius()) * DistanceFactor;
 	}
 	if (ret < 0) return 0;
 	return Math.trunc(ret);
@@ -92,8 +92,10 @@ export function squaredPersonalDistance(a, b) {
 /** PersonalDistance(Scriptable, Scriptable) (Core.cpp:83–98) — both circles. */
 export function personalDistanceScriptables(a, b) {
 	let ret = Math.hypot(a.Pos.x - b.Pos.x, a.Pos.y - b.Pos.y);
-	if (a.Type === ScriptableType.ST_ACTOR) ret -= a.CircleSize2Radius() * DistanceFactor;
-	if (b.Type === ScriptableType.ST_ACTOR) ret -= b.CircleSize2Radius() * DistanceFactor;
+	if (a.Type === ScriptableType.ST_ACTOR)
+		ret -= (a.circleSize2Radius?.() ?? a.CircleSize2Radius()) * DistanceFactor;
+	if (b.Type === ScriptableType.ST_ACTOR)
+		ret -= (b.circleSize2Radius?.() ?? b.CircleSize2Radius()) * DistanceFactor;
 	if (ret < 0) return 0;
 	return Math.trunc(ret);
 }

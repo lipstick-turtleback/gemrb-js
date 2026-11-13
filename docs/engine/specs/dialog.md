@@ -111,6 +111,34 @@ BeginDialog(dialogRef | actor.dialog(GD_NORMAL)):
 dialog with no pause bits keeps the world running while the window is
 open (BG2's "game continues behind dialog").
 
+The structural script runtime registers the `Dialogue`, `StartDialogue`,
+override, interrupt, no-set, player and banter action variants. They resolve
+a stored live actor, check sender visibility, and route to the same
+`DialogHandler`. The protagonist becomes the speaker when targeted.
+For another party target, the swap happens when the original speaker is
+not the protagonist. Inanimate speakers always swap
+(`Actions.cpp:2045–2053,2199–2239,2310–2334`,
+`GSUtils.cpp:1116–1197`).
+
+Distance-checked actions use personal distance, the speaker's base
+dialogue range and the PST allowance. Approaching an actor requests the
+base operating distance as the final path distance, with cross-area
+targets routed through the connecting exit. Inanimate senders wait for
+a moving target and approach the use point, talk position or trap launch
+as appropriate. Walk requests and exit bookkeeping use injected movement
+services (`GSUtils.cpp:1044–1073,1169–1197,1606–1682`).
+
+The action chooses the reference before swapping, using the explicit
+string, source, checked target, PLAYER1, or `interdia` as directed by the
+opcode. Checked actor references can be refused for hostility or a
+noninterruptible current action. A protected target with only a queued
+action also refuses the start. IWD2 clears party queues with its
+spell-preservation mode. Actors turn where allowed and the listener's
+verbal feedback is emitted before opening. Talk and interact counts
+are requested before initialization and consumed by the initial choice.
+`DialogChoose = -1` is published for that first choice
+(`Actor.cpp:4100–4114,6487–6504`, `GSUtils.cpp:1199–1361`).
+
 ## 4. Presenting a state (`DialogChoose(choose)`, DialogHandler.cpp:369)
 
 `choose == -1` is the initial entry:

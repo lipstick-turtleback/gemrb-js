@@ -1899,11 +1899,12 @@
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",
-				"packages/engine/test/dialog-handler.test.js"
+				"packages/engine/test/dialog-handler.test.js",
+				"packages/engine/test/dialog-links.test.js"
 			],
-			"round": 346,
+			"round": 347,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js. BreakInstants registered for dialog action queues."
+			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js. BreakInstants registered for dialog action queues. Dialogue-start family and talk count actions in DialogLinks.js."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1947,10 +1948,11 @@
 			"tests": [
 				"packages/engine/test/matching.test.js",
 				"packages/engine/test/game-script.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/dialog-links.test.js"
 			],
-			"round": 343,
-			"notes": "IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. Scoped variable operations in ScriptVariables.js."
+			"round": 347,
+			"notes": "IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. Scoped variable operations in ScriptVariables.js. BeginDialog and its movement branches in DialogLinks.js."
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -2064,11 +2066,12 @@
 			"status": "partial",
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/dialog-links.test.js"
 			],
-			"round": 343,
+			"round": 347,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False, True, OR and OnCreation handlers registered; remaining handlers open. Scoped comparisons, timer predicates and Switch in VariableLinks.js."
+			"notes": "Direct False, True, OR and OnCreation handlers registered; remaining handlers open. Scoped comparisons, timer predicates and Switch in VariableLinks.js. NumTimesTalkedTo comparisons in DialogLinks.js."
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -3153,10 +3156,11 @@
 				"packages/engine/test/actor-refresh.test.js",
 				"packages/engine/test/combat-info.test.js",
 				"packages/engine/test/targets-valid.test.js",
-				"packages/engine/test/fxopcodes.test.js"
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/dialog-links.test.js"
 			],
-			"round": 337,
-			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense + ValidTarget (the full GA_* veto chain); PerformAttack/GetCombatDetails/Die + class levels pending"
+			"round": 347,
+			"notes": "stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamageType + GetDefense + ValidTarget (the full GA_* veto chain); PerformAttack/GetCombatDetails/Die + class levels pending Checked dialog reference and dialog verbal selection ported."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,

@@ -39,3 +39,4 @@ export const AF_MERGESTRINGS = 8; // GameScript.h:297
 export const TF_MERGESTRINGS = 8; // GameScript.h:255 (trigger metadata)
 export const AF_DIRECT = 256; // GameScript.h:304
 export const AF_INVALID = 128; // GameScript.h:303
+export const AF_DIALOG = 32; // GameScript.h:301

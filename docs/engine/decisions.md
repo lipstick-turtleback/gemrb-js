@@ -7708,3 +7708,23 @@ records the lifecycle details.
 - Guarded missing transition records and missing banter rows in the JS
   handler. StartDialogue action routing and host UI integration remain
   separate work.
+
+## 2026-11-13 — round 347: script-driven dialogue starts (waves 2, 4, 8)
+
+Registered the dialogue-start action family, including player-initiated
+direct targets, and routed it through the structural dialogue handler
+(`GSUtils.cpp:1044–1073,1109–1361`). The
+[dialog spec](specs/dialog.md#3-starting-a-dialog-begindialog-action--initdialog-dialoghandlercpp51)
+records range, swap, reference and busy-target rules.
+
+- Ported the dialogue-facing movement branches through the existing
+  actor position and distance APIs. Path requests and exit bookkeeping
+  use injected services pending the full movement port
+  (`GSUtils.cpp:1606–1682`).
+- Ported the checked actor dialogue getter, listener verbal selection,
+  the talk-flag action, and unsigned talk-count triggers
+  (`Actor.cpp:4100–4114,6487–6504`, `Actions.cpp:3661–3668,6705–6716`,
+  `Triggers.cpp:1347–1388`).
+- Headless tests run registered text actions through script dispatch,
+  matching and dialogue initialization. Browser input and rendering
+  continue to use the existing host implementation.

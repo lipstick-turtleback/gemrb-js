@@ -75,13 +75,13 @@ these notes are the fine-grained view for the giant files).
 | `core/Scriptable/Actor.cpp` | 11,905 | 295 | 2 | partial | stat-system + PCF + stat-modifier engine + save pipeline + STATE_*/spell-states/portrait + damage pipeline + RefreshEffects + AC/ToHit ownership + ConvertDamage |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | 8,678 | 666 | 3 | partial | handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protec |
 | `core/GameScript/Actions.cpp` | 7,955 | 515 | 4 | partial | Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handle |
-| `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | Direct False, True, OR and OnCreation handlers registered; remaining handlers open. Scoped comparisons, timer predicates and Switch in VariableLinks.js. |
+| `core/GameScript/Triggers.cpp` | 4,908 | 378 | 4 | partial | Direct False, True, OR and OnCreation handlers registered; remaining handlers open. Scoped comparisons, timer predicates and Switch in VariableLinks.js. NumTime |
 | `core/Interface.cpp` | 4,292 | 156 | 5 | partial |  / ReadDamageTypeTable (dmginfo) ported into GameData |
 | `core/Map.cpp` | 3,518 | 148 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373 | 0 | 3 | not-started |  |
 | `core/CharAnimations.cpp` | 3,031 | 58 | 6 | partial | stance/animation selection law (sim-side); raster is host |
 | `core/GUI/GameControl.cpp` | 2,931 | 89 | 7 | partial | interaction/cursor/default-action law is behavior — port; window chrome stays DOM |
-| `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial | IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. Scoped variable operations in ScriptVariables.js. |
+| `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial | IsInObjectRect, GetGroup and ParamCopyNoOverride ported. Other GSUtils functions remain open. Scoped variable operations in ScriptVariables.js. BeginDialog and  |
 | `core/Game.cpp` | 2,622 | 101 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/EffectQueue.cpp` | 2,521 | 85 | 1 | partial | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |
 | `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial | Script cache, compiled stream loop, execution, cutscene, text wrappers and IDS initialization ported. Ordered link tables currently include only ported handlers |
