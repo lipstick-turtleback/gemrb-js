@@ -39,7 +39,8 @@ brawl, party brawl, spell mid-fight).
 - 🟡 **Casting time / initiative**: script casts honor header casting time,
   mental speed (signed IE_MENTALSPEED subtract) and the CastingSpeedModifier cap
   (op 189, round 238 — Scriptable.cpp:1346–1390); Slow now lengthens casts.
-  Spellbook casts (`castSpellNow`) still resolve instantly — no casting window.
+  Spellbook casts (`castSpellNow`) still resolve instantly — no casting window;
+  design mapped r259 (specs/casting-window.md), port deferred (host-contract change).
   The EE/IWD2 concentration roll (concentr.2da) is dead on BG2 — not ported.
 - ❌ **Spell failure / wild magic** (`fx_spell_failure`, `fx_wild_surge`).
 

@@ -165,8 +165,9 @@ specs/resurrection.md), and **round 256** Spell:Cast (op 146, via the
 ForceSpell/ReallyForceSpell action bridge + the name-dispatch case fix) and **round
 257** Spell:CastPoint (op 148, ForceSpellPoint/ReallyForceSpellPoint bridge), and
 **round 258** mapped Spell:Learn (op 147, deferred pending the spellbook-learning
-subsystem, specs/spellbook-learning.md). Remaining P0 combat depth is a casting window
-for instant spellbook casts.
+subsystem, specs/spellbook-learning.md), and **round 259** mapped the spellbook
+casting-window design (specs/casting-window.md, deferred — host-contract change). The
+remaining P0 combat depth is wiring that casting window (design A/B recorded).
 
 ## 6. Known starting findings (seed the queue)
 

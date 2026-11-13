@@ -5617,3 +5617,29 @@ known-resref array, cre.memorizedSpells); it lacks the INT learn-chance table
 and GetBookMask. Porting op 147 faithfully needs that subsystem first. Recorded in
 specs/spellbook-learning.md so the next session can build it without re-digging. No
 behavior change this round (docs only).
+
+## 2026-11-13 — round 259: dig — spellbook casting-window design mapped, port deferred
+
+Mapped the P0 "casting window for instant spellbook casts" gap (gap-review §Spellcasting).
+Current: castSpellNow (spells.js:2455) loads the SPL, applySpellEffects instantly, fires
+onCastSpell, depleteMemorizedSpell, returns {ok,name}; the host's 3 callers
+(main.js:792/843/5235) all .then() on {ok,name} to log "cast X" + pushSpells/draw. The
+host drives sim.game.worldTick() via requestAnimationFrame (main.js:2316–2330).
+
+The port ALREADY has the casting machinery for script casts: spellCoreAction (SpellCore
+state machine, casting countdown + interruptCasting disruption, GSUtils.cpp:2197),
+spellCastingTicks (round 238, Scriptable.cpp:1346–1390). The gap is routing spellbook
+casts through it. Two designs (specs/casting-window.md):
+
+- A (initiation-return): castSpellNow queues a Spell action, returns {ok,name} at
+  initiation; cast rides worldTick→processActions; deplete at start; host .then() logs
+  at initiation (contract change: "cast X" before delivery).
+- B (delivery-return): castSpellNow awaits the countdown, resolves on delivery —
+  preserves the host .then() semantics, needs an async completion notification from the
+  SpellCore delivery (a promise the cast resolves).
+
+Decision: defer the port — it is a host-contract change (initiation vs delivery return)
+plus deplete-timing move (castSpellNow currently depletes at delivery; upstream depletes
+at cast start, HandleCastingStance Scriptable.cpp:1311, lost on disruption). Recorded the
+full design so the next session can pick A/B and wire it without re-digging. No behavior
+change this round (docs only).

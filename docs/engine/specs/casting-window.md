@@ -1,0 +1,56 @@
+# Spec: spellbook casting window (design — port deferred)
+
+Oracle: `core/GameScript/GSUtils.cpp` (SpellCore), `core/Scriptable/Scriptable.cpp`
+(CastSpell / HandleCastingStance / casting time), `core/Scriptable/Actor.cpp`
+(GetHit / CheckSpellDisruption). Status: **design mapped round 259, port deferred** —
+a host-contract change. The script-cast machinery is already ported; the gap is routing
+spellbook casts through it.
+
+## Current state
+
+`castSpellNow(game, caster, resRef, target)` (spells.js:2455) is the host-facing
+spellbook API: load SPL → `applySpellEffects` **instantly** → `onCastSpell` seam →
+`depleteMemorizedSpell` → return `{ok, name}`. The host's 3 callers
+(main.js:792/843/5235) `.then((r) => …)` on `{ok,name}` to log "cast X" and
+pushSpells/draw. The host drives `sim.game.worldTick()` via requestAnimationFrame
+(main.js:2316–2330).
+
+## Upstream law
+
+A spellbook cast initiates a cast with a **casting-time countdown** (SpellCore): the
+caster enters the casting stance, the countdown decrements per scheduler tick, and the
+payload fires at zero. A hit during the window sets `interruptCasting`
+(GetHit → CheckSpellDisruption `!third → true`, Actor.cpp:4135/4181), which aborts the
+cast's next SpellCore pass (GSUtils.cpp:2197) and resets each Update
+(Scriptable.cpp:184). The memorized copy is **depleted at cast start**
+(HandleCastingStance, Scriptable.cpp:1311) — a disrupted cast is lost.
+
+## Port infrastructure (already present)
+
+- `spellCoreAction(flags)` — the SpellCore state machine (casting countdown +
+  interruptCasting disruption), used by the script Spell/ForceSpell wrappers.
+- `spellCastingTicks(header, instant, caster)` (round 238) — casting time, mental speed,
+  op-189 cap (Scriptable.cpp:1346–1390).
+- `owner.currentSpell` / `owner.interruptCasting` — the cast state + disruption flag.
+
+## Design options (host-contract tradeoff)
+
+**A — initiation-return.** `castSpellNow` queues a `Spell` action on the caster and
+returns `{ok,name}` at initiation; the cast rides `worldTick → processActions`. Deplete
+at start. The host `.then()` fires at initiation, so "cast X" logs **before** delivery
+(a contract change), and a disrupted cast still logged "cast X". Simplest wiring (reuses
+the Spell action), but the host log/spellbook-refresh semantics shift.
+
+**B — delivery-return.** `castSpellNow` starts the cast and returns a promise that
+resolves when the SpellCore delivery fires (or rejects on disruption). Preserves the
+host `.then()` semantics (fires on delivery). Needs an async completion notification —
+a promise stored on `owner.currentSpell` that the delivery/disruption path resolves.
+More wiring, but no host-contract change.
+
+## Open questions for the port
+
+- Deplete timing must move from delivery (current castSpellNow) to cast start, and a
+  disrupted cast must stay depleted (upstream law).
+- The `onCastSpell` seam (burst/audio/overhead) should fire at delivery, not initiation.
+- Innates / known-only spells (no memorized copy) never deplete (depleteMemorizedSpell).
+- Recommend **B** to keep the host contract; the completion promise is the only new seam.
