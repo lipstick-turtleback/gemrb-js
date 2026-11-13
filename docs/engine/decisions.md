@@ -6231,3 +6231,17 @@ IE_SAVEFORTITUDE branch (the 3ed fortitude save) — dead on BG2, which uses the
 5 saves, so they are unported. 3 new pins in feats.test.js (11 total). Verify: unit
 1314 (1255 disc-gated-off), GRB_TEST_DATA=1 1314/1314, biome 12 baseline warnings,
 build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 294: thieving-skill dex/race bonuses (RefreshPCStats, Actor.cpp:3128)
+
+Ported the RefreshPCStats thieving-skill adjustment. getSkillBonus (map.js) ports
+Actor::GetSkillBonus: skilldex empty → 0; the skillrac race row (GetSubRace = IE_RACE
+on BG2, the 3ed subrace mangle dead) sets the base, the skilldex dex row (IE_DEX) adds.
+refreshActorEffects applies each skill += GetSkillBonus(col) (Actor.cpp:3131–3143):
+pickpocket(1), open locks(2), find traps(3), move silently(4), hide in shadows(5),
+detect illusion(6), set traps(7); tieflings (race 153) get +20 pickpocket (:3132). New
+STAT.LOCKPICKING=26/PICKPOCKET=29/HIDEINSHADOWS=135/DETECTILLUSIONS=136/SETTRAPS=137.
+The skillrac/skilldex tables are retail data — injected via game.skillRac / game.skillDex
+(arrays of rows, row[0] = race/dex key). PC-only (RefreshPCStats gate). 7 pins in
+skill-bonus.test.js. Verify: unit 1321 (1262 disc-gated-off), GRB_TEST_DATA=1 1321/1321,
+biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.

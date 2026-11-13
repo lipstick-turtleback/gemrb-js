@@ -56,6 +56,34 @@ const FOG_EVERY = 3;
  * @param {import("./scriptable.js").Scriptable} actor
  * @param {import("./game.js").Game} game
  */
+/**
+ * Actor::GetSkillBonus (Actor.cpp) — the thieving-skill race + dex bonus for a
+ * skillrac/skilldex column. skilldex empty → 0; the race row (GetSubRace, which
+ * is IE_RACE on BG2 — the 3ed subrace mangle is dead) sets the base, the dex row
+ * (IE_DEX) adds. The skillrac/skilldex tables are retail data — injected via
+ * game.skillRac / game.skillDex (arrays of rows, row[0] = race/dex key).
+ */
+export function getSkillBonus(actor, col, game) {
+	const skilldex = game?.skillDex;
+	if (!skilldex?.length) return 0; // skilldex.empty() → 0
+	let bonus = 0;
+	const race = actor.stats?.getStat(STAT.RACE) ?? 0; // GetSubRace (BG2 = IE_RACE)
+	for (const row of game?.skillRac ?? []) {
+		if (row[0] === race && col < row.length) {
+			bonus = row[col] ?? 0;
+			break;
+		}
+	}
+	const dex = actor.stats?.getStat(STAT.DEX) ?? 0;
+	for (const row of skilldex) {
+		if (row[0] === dex && col < row.length) {
+			bonus += row[col] ?? 0;
+			break;
+		}
+	}
+	return bonus;
+}
+
 export function refreshActorEffects(actor, game) {
 	actor.stats?.resetStats();
 	actor.fxqueue?.refresh(game);
@@ -67,6 +95,24 @@ export function refreshActorEffects(actor, game) {
 	// bonuses. Only player-class actors get RefreshPCStats upstream.
 	if (actor.stats && actor.isPC) {
 		ensureLoreMod(game);
+		// RefreshPCStats thieving-skill dex/race bonuses (Actor.cpp:3128–3143):
+		// each skill += GetSkillBonus(col). BG2 (non-3ed) also adjusts traps /
+		// detect illusion / set traps; tieflings (race 153) get +20 pickpocket.
+		const addSkill = (stat, col) =>
+			actor.stats.setModifiedRaw?.(
+				stat,
+				actor.stats.getStat(stat) + getSkillBonus(actor, col, game),
+			);
+		addSkill(STAT.PICKPOCKET, 1); // :3131
+		if ((actor.stats.getStat(STAT.RACE) ?? 0) === 153) {
+			actor.stats.setModifiedRaw?.(STAT.PICKPOCKET, actor.stats.getStat(STAT.PICKPOCKET) + 20); // :3132
+		}
+		addSkill(STAT.LOCKPICKING, 2); // :3135
+		addSkill(STAT.TRAPS, 3); // :3138
+		addSkill(STAT.DETECTILLUSIONS, 6); // :3139
+		addSkill(STAT.SETTRAPS, 7); // :3140
+		addSkill(STAT.STEALTH, 4); // :3142
+		addSkill(STAT.HIDEINSHADOWS, 5); // :3143
 		// RefreshPCStats intoxication (Actor.cpp:3035–3055): recover 1 point per
 		// RECOVERY_RATE seconds (intoxcon, by CON); intoxmod gives the luck/morale
 		// offsets at the current intoxication level. Both tables are absent on the

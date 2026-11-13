@@ -178,6 +178,11 @@ export const STAT = Object.freeze({
 	LEVEL: 34, // IE_LEVEL, ie_stats.h:254 — first-class level (GetXPLevel, :5162)
 	TRAPS: 28, // IE_TRAPS, ie_stats.h:248 — detect/disarm skill; DetectTraps modal gate
 	STEALTH: 27, // IE_STEALTH, ie_stats.h:247 — hide-in-shadows skill (TryToHide)
+	LOCKPICKING: 26, // IE_LOCKPICKING, ie_stats.h:246 — open locks skill
+	PICKPOCKET: 29, // IE_PICKPOCKET, ie_stats.h:249 — pick pockets skill
+	HIDEINSHADOWS: 135, // IE_HIDEINSHADOWS, ie_stats.h:401
+	DETECTILLUSIONS: 136, // IE_DETECTILLUSIONS, ie_stats.h:402
+	SETTRAPS: 137, // IE_SETTRAPS, ie_stats.h:403
 	TURNUNDEADLEVEL: 55, // IE_TURNUNDEADLEVEL, ie_stats.h:277 — TurnUndead modal gate
 	NOTURNABLE: 187, // IE_NOTURNABLE, ie_stats.h:475 — immune to turning (op 110 gate)
 	DISABLEDBUTTON: 204, // IE_DISABLEDBUTTON, ie_stats.h:501 — action-button disable bits (op 144)

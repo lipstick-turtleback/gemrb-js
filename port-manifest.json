@@ -1023,6 +1023,14 @@
 			"notes": "Round 293: BlindFight feat-consuming mechanic. STATE_BLIND negates the dex AC bonus unless hasFeat(BlindFight). New STATE.BLIND=0x40000. The 3ed SnakeBlood/ResistPoison save bonuses are dead on BG2 (IE_SAVEFORTITUDE branch). 3 new pins (11 total feats).",
 			"tests": ["packages/sim/test/feats.test.js"],
 			"round": 293
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:3128-3143 (RefreshPCStats thieving-skill adjustment), Actor::GetSkillBonus",
+			"target": "packages/sim/src/map.js (getSkillBonus + refreshActorEffects skill adjustment) + packages/sim/src/stats.js (STAT.LOCKPICKING/PICKPOCKET/HIDEINSHADOWS/DETECTILLUSIONS/SETTRAPS)",
+			"status": "ported",
+			"notes": "Round 294: thieving-skill dex/race bonuses. getSkillBonus = skillrac[race][col] + skilldex[dex][col]; RefreshPCStats applies each skill (pp/ol/ft/ms/his/di/st), tiefling +20 pp. skillrac/skilldex retail tables injected (game.skillRac/skillDex). PC-only. 7 pins skill-bonus.test.js.",
+			"tests": ["packages/sim/test/skill-bonus.test.js"],
+			"round": 294
 		}
 	]
 }

@@ -283,7 +283,7 @@ export {
 	JOURNAL_SECTION_USER_BIT,
 } from "./journal.js";
 export { goldForClass, hpTableName, maxHpAtLevel, thac0AtLevel } from "./levelup.js";
-export { AreaMap, refreshActorEffects } from "./map.js";
+export { AreaMap, getSkillBonus, refreshActorEffects } from "./map.js";
 export {
 	applyModal,
 	checkSilenced,

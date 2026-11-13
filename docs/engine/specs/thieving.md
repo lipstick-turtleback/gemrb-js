@@ -263,3 +263,25 @@ fist slot 10, left/shield 9, melee base 38; `GetEquippedSlot()` =
   are events; gold pays into `pc.gold`), `GroundContainer` is not a
   `Scriptable` so trigger lists are recorded, not consumed, and hostility
   tables (`AttackedBy`) are logged until the combat round.
+
+## Thieving-skill dex/race bonuses (ported round 294)
+
+`RefreshPCStats` (Actor.cpp:3128–3143) adjusts each thieving skill by
+`GetSkillBonus(col)`:
+
+| col | skill           | stat                    |
+| --- | --------------- | ----------------------- |
+| 1   | pick pockets    | IE_PICKPOCKET(29)       |
+| 2   | open locks      | IE_LOCKPICKING(26)      |
+| 3   | find traps      | IE_TRAPS(28)            |
+| 4   | move silently   | IE_STEALTH(27)          |
+| 5   | hide in shadows | IE_HIDEINSHADOWS(135)   |
+| 6   | detect illusion | IE_DETECTILLUSIONS(136) |
+| 7   | set traps       | IE_SETTRAPS(137)        |
+
+`GetSkillBonus` (map.js `getSkillBonus`): skilldex empty → 0; the skillrac race row
+(`GetSubRace` = IE_RACE on BG2 — the 3ed subrace mangle is dead) sets the base, the
+skilldex dex row (IE_DEX) adds. Tieflings (race 153) get +20 pickpocket (:3132).
+PC-only (the RefreshPCStats HasPlayerClass gate). The skillrac/skilldex tables are
+retail data — injected via `game.skillRac` / `game.skillDex` (arrays of rows, row[0] =
+race/dex key). 7 pins in skill-bonus.test.js.

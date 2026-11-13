@@ -119,8 +119,10 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   **the IE_FEATS feat bitfield** r292 (HasFeat/SetFeat + Feat enum, specs/feats.md).
   Individual feat-consuming mechanics land with their subsystems.
 - 🟡 **Stealth / hide / detect illusion**: backstab + invis exist; the modal state layer
-  landed r279 (MODAL.STEALTH/DETECT_TRAPS); hide-in-shadows / move-silently /
-  detect-illusion behavior (the modal-spell processing) remains unported.
+  landed r279 (MODAL.STEALTH/DETECT_TRAPS), TryToHide r284, modal-spell processing
+  r282–283; **thieving-skill dex/race bonuses** (incl. detect-illusion skill) landed r294
+  (GetSkillBonus + RefreshPCStats, specs/thieving.md). The detect-illusion resolution
+  (skill vs illusion level) remains unported.
 - 🟡 **Traps**: detect/disarm exist; **walk-triggered trap regions** landed r285
   (InfoPoint::Entered ST_PROXIMITY arm, TRAP_NPC XOR party, IF_INTRAP guard, triggers →
   region script; specs/thieving.md). The trap spell damage is script-driven (fires via the
