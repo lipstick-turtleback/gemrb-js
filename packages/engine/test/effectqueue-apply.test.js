@@ -58,7 +58,8 @@ test("ApplyEffect first-apply: position + stat-based chance (EffectQueue.cpp:114
 });
 
 test("ApplyEffect resistance gate (EffectQueue.cpp:1155–1161)", () => {
-	const q = new EffectQueue({ checkResistances: () => FX_RESULT.NOT_APPLIED });
+	const q = new EffectQueue();
+	q.checkResistances = () => FX_RESULT.NOT_APPLIED; // spy on the method
 	const f = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED });
 	const res = q.applyEffect({}, f, 1, 1);
 	assert.equal(res, FX_RESULT.NOT_APPLIED);

@@ -12,8 +12,14 @@
 // The MATCH_* macros become predicate helpers; the timing helpers mask the
 // low byte (upstream takes ieByte, truncating the ABSOLUTE 0x1000 bit).
 
+import { IE } from "../includes/ie_stats.js";
 import { Effect, FX_DURATION } from "./Effect.js";
+import { GFFlags } from "./globals.js";
 import { Point } from "./Region.js";
+
+const IE_STATE_ID = IE.IE_STATE_ID;
+const IE_EA = IE.IE_EA;
+const IE_SPECIFIC = IE.IE_SPECIFIC;
 
 // --- FX_RESULT (EffectQueue.h:33–42) ---
 export const FX_RESULT = Object.freeze({
@@ -175,13 +181,18 @@ export class EffectQueue {
 			defaultTicksPerSec: 15,
 			opcodeFlags: () => 0,
 			getOpcodeDesc: () => null, // { flags, fn, strref } | null
-			checkResistances: () => -1,
 			attackedBy: () => {},
 			displayString: () => {},
 			hasOpcodeWithSource: () => false,
 			hasEffectWithParamPair: () => null,
 			pstflags: false,
 			applyEffect: () => FX_RESULT.APPLIED,
+			roll: (dice, _sides, adj) => (adj | 0) + dice, // resistance pipeline dice
+			hasFeature: () => false,
+			checkMagicResistance: () => -1, // -1 = not resisted
+			checkSaves: () => -1,
+			getActors: () => [], // area actor enumeration (party=true → all incl. party; false → non-party)
+			getParty: () => [], // game->GetPC list (FX_TARGET_PARTY)
 			...this.services,
 		};
 	}
@@ -401,7 +412,7 @@ export class EffectQueue {
 				fx.ProbabilityRangeMax = OwnerActor.getSafeStat(fx.ProbabilityRangeMax);
 			}
 			if (resistance) {
-				const resisted = s.checkResistances(fx, target);
+				const resisted = this.checkResistances(fx, target);
 				if (resisted !== -1) {
 					fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 					return resisted;
@@ -501,10 +512,198 @@ export class EffectQueue {
 
 	/** ApplyAllEffects (EffectQueue.cpp:432–444) — reinit-on-load flag. */
 	applyAllEffects(target) {
-		const { opcodeFlags, applyEffect } = this.svc();
+		const { opcodeFlags } = this.svc();
 		for (const fx of this.effects) {
 			const first = opcodeFlags(fx.Opcode) & EFFECT_FLAGS.REINIT_ON_LOAD ? 1 : 0;
-			applyEffect(target, fx, first);
+			this.applyEffect(target, fx, first, 0);
+		}
+	}
+
+	// --- resistance pipeline (EffectQueue.cpp:736–1115) ---
+
+	/** CheckProbability (EffectQueue.cpp:736–744) — d100 in [Min, Max]. */
+	checkProbability(fx) {
+		return !(fx.RandomValue < fx.ProbabilityRangeMin || fx.RandomValue > fx.ProbabilityRangeMax);
+	}
+
+	/**
+	 * CheckLevel (EffectQueue.cpp:695–733) — true if resisted. EFFECT_DICED
+	 * pre-rolls Parameter1; NO_LEVEL_CHECK/NO_ACTOR skip; Min/MaxAffectedLevel
+	 * vs the target's XP level. Dice roll + opcode flags injected.
+	 */
+	checkLevel(target, fx) {
+		const s = this.svc();
+		const flags = s.opcodeFlags(fx.Opcode);
+		if (flags & EFFECT_FLAGS.DICED) {
+			if (fx.IsVariable) fx.DiceThrown += fx.CasterLevel;
+			fx.Parameter1 = s.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1 | 0);
+			if (s.hasFeature(GFFlags.SAVE_FOR_HALF)) {
+				if (fx.Resource !== "" && !fx.Resource.startsWith("NEG")) fx.IsSaveForHalfDamage = 1;
+			} else if ((fx.Parameter2 & 3) === 3) {
+				fx.IsSaveForHalfDamage = 1;
+			}
+			return false;
+		}
+		if (flags & (EFFECT_FLAGS.NO_LEVEL_CHECK | EFFECT_FLAGS.NO_ACTOR)) return false;
+		if (!target || fx.Target === 1) return false; // FX_TARGET_SELF
+		const level = target.getXPLevel(true);
+		if ((fx.MinAffectedLevel | 0) > 0 && (level | 0) < (fx.MinAffectedLevel | 0)) return true;
+		if ((fx.MaxAffectedLevel | 0) > 0 && (level | 0) > (fx.MaxAffectedLevel | 0)) return true;
+		return false;
+	}
+
+	/** CheckOpcodeImmunity (EffectQueue.cpp:746–762) — op 101 / iwd op2. */
+	checkOpcodeImmunity(fx, target) {
+		const s = this.svc();
+		const imm1 = s.resolveEffect({ name: "Protection:Opcode", opcode: -1 });
+		if (imm1 >= 0 && target.fxqueue.hasEffectWithParam(imm1, fx.Opcode))
+			return FX_RESULT.NOT_APPLIED;
+		const imm2 = s.resolveEffect({ name: "Protection:Opcode2", opcode: -1 });
+		if (imm2 >= 0 && target.fxqueue.hasEffectWithParam(imm2, fx.Opcode)) return FX_RESULT.ABORT;
+		return -1;
+	}
+
+	/**
+	 * CheckResistances (EffectQueue.cpp:1078–1115) — probability → level →
+	 * antimagic → opcode immunity → magic resistance → saves. MR/saves injected.
+	 * Returns -1 when not resisted, else the FX_RESULT to abort with.
+	 */
+	checkResistances(fx, target) {
+		const s = this.svc();
+		if (!this.checkProbability(fx)) return FX_RESULT.NOT_APPLIED;
+		if (this.checkLevel(target, fx)) return FX_RESULT.NOT_APPLIED;
+		if (!target) return -1;
+		if (s.pstflags && target.getSafeStat(IE_STATE_ID) & 0x10000000) return -1; // STATE_ANTIMAGIC
+		if (target.hasSpellState?.(75)) return -1; // SS_ANTIMAGIC
+		const immune = this.checkOpcodeImmunity(fx, target);
+		if (immune !== -1) return immune;
+		// FX_CAN_RESIST_CAN_DISPEL == 1
+		if (fx.Resistance === 1 && s.checkMagicResistance(target, fx) === FX_RESULT.NOT_APPLIED) {
+			const sequencer = s.resolveEffect({ name: "Sequencer:Activate", opcode: -1 });
+			if ((fx.Opcode | 0) !== sequencer) return FX_RESULT.NOT_APPLIED;
+		}
+		return s.checkSaves(target, fx);
+	}
+
+	/**
+	 * AddAllEffects (EffectQueue.cpp:657–690) — pre-roll d100, RollSaves, then
+	 * fan each effect out via addEffectToTarget; ABORT stops the stack.
+	 */
+	addAllEffects(target, destination) {
+		const s = this.svc();
+		let res = FX_RESULT.NOT_APPLIED;
+		const randomValue = s.roll(1, 100, -1);
+		if (target?.rollSaves) target.rollSaves();
+		for (const fx of this.effects) {
+			fx.RandomValue = randomValue;
+			const tmp = this.addEffectToTarget(fx.clone(), this.Owner, target, destination);
+			if (tmp === FX_RESULT.ABORT) {
+				res = FX_RESULT.NOT_APPLIED;
+				break;
+			}
+			if (tmp !== FX_RESULT.NOT_APPLIED) res = FX_RESULT.APPLIED;
+		}
+		return res;
+	}
+
+	/**
+	 * AddEffect(fx, self, pretarget, dest) (EffectQueue.cpp:458–650) — the
+	 * FX_TARGET_* resolution. Single-target (SELF/ORIGINAL/PRESET) applies to
+	 * one actor; area targets fan out over the map (injected getActors). The
+	 * applyEffect + queue insertion use this queue's applyEffect/addEffect.
+	 */
+	addEffectToTarget(fx, self, pretarget, dest) {
+		const s = this.svc();
+		const st = self && self.Type === 0 ? self : null;
+		// container self-target hack (00p2229.baf)
+		if (!st && self && self.Type === 5 && fx.Target === 1) fx.Target = 2; // ST_CONTAINER, SELF→PRESET
+		if (self) {
+			fx.CasterID = self.getGlobalID();
+			fx.setSourcePosition(self.Pos);
+		} else if (this.Owner) {
+			fx.CasterID = this.Owner.getGlobalID();
+			fx.setSourcePosition(this.Owner.Pos);
+		}
+		let targetType = fx.Target;
+		if (
+			(targetType === 6 && (!st || st.InParty)) ||
+			(targetType === 7 && (!pretarget || pretarget.InParty))
+		) {
+			targetType = 3; // OWN_SIDE/OTHER_SIDE → PARTY
+		}
+		const applyAndKeep = (actor, effect, pos) => {
+			effect.setPosition(pos);
+			const flg = this.applyEffect(actor, effect, 1, 1);
+			if (effect.TimingMode !== FX_DURATION.JUST_EXPIRED && actor) {
+				actor.fxqueue.addEffect(effect, flg === FX_RESULT.INSERT);
+			}
+			return flg;
+		};
+		switch (targetType) {
+			case 9: // ORIGINAL
+				return applyAndKeep(st, fx, self.Pos);
+			case 1: // SELF
+				return applyAndKeep(st, fx, dest);
+			case 2: {
+				// PRESET
+				return applyAndKeep(pretarget, fx, dest);
+			}
+			case 3: {
+				// PARTY — game->GetPC list (not area actors)
+				let flg = FX_RESULT.APPLIED;
+				for (const actor of s.getParty()) {
+					flg = applyAndKeep(actor, fx.clone(), actor.Pos);
+				}
+				return flg;
+			}
+			case 8: {
+				// ALL_BUT_SELF
+				for (const actor of s.getActors(true)) {
+					if (st === actor) continue;
+					applyAndKeep(actor, fx.clone(), actor.Pos);
+				}
+				return FX_RESULT.APPLIED;
+			}
+			case 4: {
+				// ALL
+				for (const actor of s.getActors(true)) {
+					const nf = fx.clone();
+					const flg = this.applyEffect(actor, nf, 1, 1);
+					if (nf.TimingMode !== FX_DURATION.JUST_EXPIRED) {
+						nf.Target = 1;
+						actor.fxqueue.addEffect(nf, flg === FX_RESULT.INSERT);
+					}
+				}
+				return FX_RESULT.APPLIED;
+			}
+			case 5: {
+				// ALL_BUT_PARTY
+				for (const actor of s.getActors(false)) {
+					if (actor.getBase(IE_EA) === 3) continue; // EA_FAMILIAR
+					applyAndKeep(actor, fx.clone(), actor.Pos);
+				}
+				return FX_RESULT.APPLIED;
+			}
+			case 6: {
+				// OWN_SIDE
+				const spec = st.getStat(IE_SPECIFIC);
+				for (const actor of s.getActors(false)) {
+					if (actor.getStat(IE_SPECIFIC) !== spec) continue;
+					applyAndKeep(actor, fx.clone(), actor.Pos);
+				}
+				return FX_RESULT.APPLIED;
+			}
+			case 7: {
+				// OTHER_SIDE
+				const spec = pretarget.getStat(IE_SPECIFIC);
+				for (const actor of s.getActors(false)) {
+					if (actor.getStat(IE_SPECIFIC) !== spec) continue;
+					applyAndKeep(actor, fx.clone(), actor.Pos);
+				}
+				return FX_RESULT.APPLIED;
+			}
+			default:
+				return FX_RESULT.ABORT;
 		}
 	}
 }

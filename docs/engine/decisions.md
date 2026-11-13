@@ -7097,3 +7097,28 @@ transition + opcode dispatch — the behavioral heart of the effect system.
   attackedBy, displayString, hasOpcodeWithSource, hasEffectWithParamPair,
   pstflags. The opcode handlers themselves are the FXOpcodes plugin (next
   slice); CheckResistances + the AddEffect level/bounce/immunity gates follow.
+
+## 2026-11-13 — round 327: EffectQueue resistance pipeline + AddEffect target dispatch (wave 3)
+
+`core/EffectQueue.cpp` resistance + dispatch slice verified (232 engine pins).
+
+- **CheckProbability** (d100 in [Min,Max] inclusive), **CheckLevel** (EFFECT_DICED
+  pre-rolls Parameter1 + IsVariable adds CasterLevel to dice + SAVE_FOR_HALF /
+  (p2&3)==3 sets IsSaveForHalfDamage; NO_LEVEL_CHECK/NO_ACTOR/SELF skip; Min/Max
+  AffectedLevel vs GetXPLevel), **CheckOpcodeImmunity** (op 101 Protection:Opcode
+  → NOT_APPLIED, iwd Protection:Opcode2 → ABORT), **CheckResistances** (the full
+  chain: probability → level → PST STATE_ANTIMAGIC → SS_ANTIMAGIC(75) → opcode
+  immunity → MR when Resistance==CAN_RESIST_CAN_DISPEL with the Sequencer:Activate
+  exception → saves).
+- **AddAllEffects**: pre-roll one d100 stowed in every fx.RandomValue, RollSaves
+  once, fan out via AddEffect, ABORT stops the stack (iwd2 on-the-fly MR).
+- **AddEffect FX_TARGET dispatch**: the container self-target hack (ST_CONTAINER
+  + SELF → PRESET), caster/source stamping, OWN_SIDE/OTHER_SIDE→PARTY remap when
+  the caster/pretarget is in-party, and the nine target cases. PARTY uses the
+  game GetPC list (getParty), the area cases use GetActorCount(true/false)
+  (getActors); ALL sets Target=SELF before queueing; ALL_BUT_PARTY skips
+  EA_FAMILIAR. ApplyEffect is called with resistance=1 (the header default) so
+  resistances are checked on the AddEffect path.
+- MR / saves / dice / opcode handlers stay injected (checkMagicResistance,
+  checkSaves, roll, getOpcodeDesc) — the FXOpcodes plugin + Actor save/MR code
+  land next and plug in.

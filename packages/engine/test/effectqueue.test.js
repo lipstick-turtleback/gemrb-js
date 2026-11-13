@@ -149,8 +149,9 @@ test("ApplyAllEffects reinit-on-load flag (EffectQueue.cpp:432–444)", () => {
 	const seen = [];
 	const q = new EffectQueue({
 		opcodeFlags: (op) => (op === 120 ? EFFECT_FLAGS.REINIT_ON_LOAD : 0),
-		applyEffect: (_target, fx, first) => seen.push([fx.Opcode, first]),
 	});
+	// spy on the method — applyAllEffects now routes through the real applyEffect
+	q.applyEffect = (_target, fx, first) => seen.push([fx.Opcode, first]);
 	q.addEffect(fx({ Opcode: 120 }));
 	q.addEffect(fx({ Opcode: 12 }));
 	q.applyAllEffects({});
