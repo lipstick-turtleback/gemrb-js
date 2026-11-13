@@ -831,6 +831,14 @@
 			"notes": "Round 269: charmed actor hurt by charmer snaps out — EA_CHARMED+good attacker→ENEMY, EA_CHARMEDPC+evil attacker→PC; removes only plain charm (Parameter2 1/1001). Runs from damageActor with the hitter (objects.LastAttacker unported). Tombstoned charm skips the expiry allegiance restore so the reverted EA sticks.",
 			"tests": ["packages/sim/test/charm-snapout.test.js"],
 			"round": 269
+		},
+		{
+			"source": "core/Map.cpp:2607 (CanFree); core/Scriptable/Actor.cpp:11353 (IsInExtendedParty); core/Scriptable/Scriptable.h:74 (IF_USEEXIT); includes/ie_stats.h:192 (MC_LIMBO_CREATURE), :22 (EA_FAMILIAR)",
+			"target": "packages/sim/src/map.js (AreaMap.canFree) + packages/sim/src/game.js (#evict CanFree gate) + packages/sim/src/constants.js (IF_USEEXIT, MC_LIMBO_CREATURE, EA.FAMILIAR)",
+			"status": "ported",
+			"notes": "Round 270: map eviction blocked for maps holding extended-party (IE_EA<=EA_FAMILIAR || InParty) / IF_USEEXIT / MC_LIMBO_CREATURE actors. #evict only removes non-current CanFree maps. AF_CHASE + cutscene-runner limbs unported; INISpawn.ExitSpawn via saveHook.",
+			"tests": ["packages/sim/test/map-canfree.test.js"],
+			"round": 270
 		}
 	]
 }

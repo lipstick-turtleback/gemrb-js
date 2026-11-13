@@ -414,12 +414,13 @@ export class Game extends Scriptable {
 
 	#evict() {
 		// Game::DelMap (Game.cpp, MapIndex guard): the current map can NEVER
-		// be removed, so evict the oldest non-current maps over the limit.
-		// Deviation: DelMap's CanFree() guard (extended-party members,
-		// IF_USEEXIT, AF_CHASE actions targeting PCs) and INISpawn.ExitSpawn
-		// are unported — the saveHook stands in for the save+purge tail.
+		// be removed, so evict the oldest non-current CanFree() maps over the
+		// limit. CanFree (Map.cpp:2607) blocks eviction of maps holding extended-
+		// party / IF_USEEXIT / MC_LIMBO_CREATURE actors (AF_CHASE + cutscene limbs
+		// unported). Deviation: INISpawn.ExitSpawn is unported — the saveHook
+		// stands in for the save+purge tail.
 		while (this.maps.length > this.maxMapsLoaded) {
-			const idx = this.maps.findIndex((m) => m !== this.currentMap);
+			const idx = this.maps.findIndex((m) => m !== this.currentMap && m.canFree(this));
 			if (idx < 0) break;
 			const [oldest] = this.maps.splice(idx, 1);
 			mainLogger.message(

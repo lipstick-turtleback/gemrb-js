@@ -113,9 +113,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   action (Actions.cpp:7696) writes a countdown on Game; while nonzero it
   overrides the HELPLESS script-skip (Map.cpp:505) and two Actor gates
   (Actor.cpp:840/4004). Landed r264 (StateOverrideFlag+Time actions, worldTick decrement, HELPLESS-skip override; Actor morale/charm gates unported).
-- ❌ **DelMap CanFree() guard** (round 233): eviction never removes the current
-  map (ported), but the extended-party / IF_USEEXIT / AF_CHASE protections
-  (Map.cpp CanFree) and INISpawn.ExitSpawn are unported; saveHook stands in.
+- ✅ **DelMap CanFree() guard** (round 233): eviction never removes the current
+  map (ported), CanFree landed r270 (extended-party/IF_USEEXIT/MC_LIMBO_CREATURE block eviction; AF_CHASE + cutscene limbs unported); INISpawn.ExitSpawn still stands in via saveHook.
 - 🟡 **Hibernate partition** (Map.cpp SetPriority/GenerateQueues): the sim
   runs every actor every tick (`runModeFor` = run); upstream schedules
   off-screen actors every 3 ticks and skips Ignore-priority actors entirely.

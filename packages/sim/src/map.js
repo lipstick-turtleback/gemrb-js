@@ -9,7 +9,15 @@ import { PATH_MAP_FLAGS } from "@grb/core";
 
 import { CON_FATIGUE_COLUMN, ensureLoreMod, loreBonus } from "./ability-bonuses.js";
 import { applyHasteApr, reevaluateTargets, refreshDexterityAc } from "./combat.js";
-import { IF_JUSTDIED, STATE_HELPLESS, TRAVEL_DEACTIVATED, TRIGGER_CLICKED } from "./constants.js";
+import {
+	EA,
+	IF_JUSTDIED,
+	IF_USEEXIT,
+	MC_LIMBO_CREATURE,
+	STATE_HELPLESS,
+	TRAVEL_DEACTIVATED,
+	TRIGGER_CLICKED,
+} from "./constants.js";
 import { containerAt as containerAtLaw } from "./containers.js";
 import { describeActor } from "./debug-label.js";
 import { monsterAiTick } from "./encounters.js";
@@ -230,6 +238,23 @@ export class AreaMap {
 		if (!game) throw new Error("Map.addActor requires the owning Game (GlobalID assignment)");
 		actor.globalId = game.nextGlobalId();
 		return this.#attachActor(actor);
+	}
+
+	/**
+	 * Map::CanFree (Map.cpp:2607): a map with protected actors cannot be evicted.
+	 * IsInExtendedParty (Actor.cpp:11353: IE_EA <= EA_FAMILIAR || InParty),
+	 * IF_USEEXIT, and MC_LIMBO_CREATURE each block eviction. Deviations: the
+	 * AF_CHASE-action-targeting-a-PC and cutscene-runner limbs are unported (no
+	 * action flags / CurrentActionTarget / cutscene runner in the sim).
+	 */
+	canFree(game) {
+		for (const actor of this.actors) {
+			const ea = actor.allegiance ?? actor.stats?.getStat(STAT.EA) ?? EA.NEUTRAL;
+			if (ea <= EA.FAMILIAR || game.party.includes(actor)) return false;
+			if ((actor.internalFlags ?? 0) & IF_USEEXIT) return false;
+			if ((actor.stats?.getStat(STAT.MC_FLAGS) ?? 0) & MC_LIMBO_CREATURE) return false;
+		}
+		return true;
 	}
 
 	/** MoveBetweenAreasCore (GSUtils.cpp:1382–1413): move the existing actor.

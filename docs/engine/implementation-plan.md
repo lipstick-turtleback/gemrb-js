@@ -8,7 +8,7 @@ how each step is proven. Every step lands with tests and its own commit.
 
 ## 0. Where we are
 
-**Current position: round 269 (2026-11-13).** The full round-by-round history is the
+**Current position: round 270 (2026-11-13).** The full round-by-round history is the
 append-only [`decisions.md`](./decisions.md) log; this section is only the living
 summary. The player-facing rules and coverage are in the
 [mechanics reference](mechanics/index.md); the systematic code-vs-oracle audit is the

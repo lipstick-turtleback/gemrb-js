@@ -48,6 +48,7 @@ export const IF_REALLYDIED = 0x1; // Scriptable.cpp:199 — dead actors stop scr
 export const IF_JUSTDIED = 0x2;
 export const IF_FORCEUPDATE = 0x4; // Scriptable.cpp:214
 export const IF_NOINT = 0x8; // Scriptable.cpp:288 — non-interruptible action
+export const IF_USEEXIT = 0x1000; // Scriptable.h:74 — using an exit, blocks map eviction
 
 // State bits used by the scheduler (ie_stats.h); full STATE_* table comes
 // with the effects/actor port.
@@ -86,6 +87,7 @@ export const MC_EXPORTABLE = 0x0800;
  * (BG2)", overlaps with MC_PLOT_CRITICAL (ie_stats.h:191). Gates the
  * AltDice damage-dice swap in the hit path (Actor.cpp:7551–7555). */
 export const MC_LARGE_CREATURE = 0x2000;
+export const MC_LIMBO_CREATURE = 0x4000; // ie_stats.h:192 — limbo creature, blocks map eviction
 export const MC_BEENINPARTY = 0x8000; // Actions.cpp:3737–3738
 export const MC_NO_TALK = 0x80000; // ie_stats.h:198, Actor.cpp:4103
 
@@ -142,6 +144,7 @@ export const XP_PICKPOCKET = 3;
 export const EA = {
 	INANIMATE: 1,
 	PC: 2,
+	FAMILIAR: 3, // ie_stats.h:22 — IsInExtendedParty EA ceiling
 	ALLY: 4,
 	CHARMED: 6,
 	GOODBUTRED: 28,

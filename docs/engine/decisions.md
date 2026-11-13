@@ -5810,3 +5810,17 @@ unported); the sim runs it from damageActor with the hitter (the attack source).
 the charm fx tombstones it, so the r268 expiry-pass allegiance restore does not fire and
 the reverted EA sticks. 5 pins in charm-snapout.test.js. Verify: unit 1141 (1082
 disc-gated-off), GRB_TEST_DATA=1 1141/1141, biome baseline, build:web ok.
+
+## 2026-11-13 — round 270: DelMap CanFree() guard (Map.cpp:2607) landed
+
+Ported the map-eviction CanFree guard (round-233 gap). AreaMap.canFree(game) returns
+false when any actor is IsInExtendedParty (Actor.cpp:11353: IE_EA <= EA_FAMILIAR(3) ||
+InParty), has IF_USEEXIT (0x1000, Scriptable.h:74), or MC_LIMBO_CREATURE (0x4000,
+ie_stats.h:192). #evict now only removes non-current CanFree maps (a guarded map stays
+loaded over the limit, matching upstream). New constants: IF_USEEXIT, MC_LIMBO_CREATURE,
+EA.FAMILIAR. Deviations: the AF_CHASE-action-targeting-a-PC and cutscene-runner limbs are
+unported (no action flags / CurrentActionTarget / cutscene runner); INISpawn.ExitSpawn
+still stands in via saveHook. Test gotcha pinned: currentMap is the LAST maps entry
+(addMap's setter pushes each new map to the tail), so an eviction test must add the
+CanFree victim before the final current map. 6 pins in map-canfree.test.js. Verify:
+unit 1147 (1088 disc-gated-off), GRB_TEST_DATA=1 1147/1147, biome baseline, build:web ok.
