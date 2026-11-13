@@ -6133,3 +6133,20 @@ pattern, cost 1). Deviations: the actual CRE load from restHeader.creatureRefs
 heals the full amount up front (upstream heals per slept hour); IWD_REST_SPAWNS dead on
 BG2. 8 pins in rest-spawn.test.js. Verify: unit 1267 (1208 disc-gated-off),
 GRB_TEST_DATA=1 1267/1267, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 287: op 18 MaximumHPModifier + checkHP delayed-HP hack
+
+Ported the max-HP modifier and the RefreshEffects checkHP tail. fxMaximumHpModifier
+(op 18, spells.js) ports FXOpcodes.cpp:1645: modes 0/3 additive, 1/4 set, 2/5 percent,
+with/without the current-HP bonus; the dead/petrified/frozen/acid/flame gate (:1650) and
+the base-HP>0 gate (:1654); arms actor.timers.checkHP/checkHPTime (pcf_maxhitpoint :1177).
+The checkHP tail in refreshActorEffects (map.js) ports Actor.cpp:2822–2836: on the next
+tick re-assert the current HP through the pcf_hitpoint clamp (:1145) — clamp to the new
+max (the `if (maxhp && hp > maxhp)` ERWAN.CRE maxhp-0 survival quirk :1151), die if it
+lands at 0. New STATE.FROZEN=0x40/PETRIFIED=0x80/FLAME=0x200/ACID=0x400. Deviations: op 18
+lands once (firstApply) — the sim models max HP as actor.hpMax (not a recompute stat), so
+the timed-mode per-tick re-apply/expiry is a follow-up (the base/permanent mode is exact);
+the chargen RealTime<1000 lastConBonus limb (:2830) is unported; the sim reads actor.hp
+(the base-HP stand-in). 13 pins in maxhp-modifier.test.js. Verify: unit 1280 (1221
+disc-gated-off), GRB_TEST_DATA=1 1280/1280, biome 12 baseline warnings, build:web ok.
+e2e skipped per ruleset.

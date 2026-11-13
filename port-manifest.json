@@ -967,6 +967,14 @@
 			"notes": "Round 286: rest spawn-on-rest. Day/night interrupt chance, difficulty-budget spawns (partyLevel*Difficulty, cost=creature XP level, Maximum cap), interrupt returns hours not slept. spawnRestCreature seam (synthetic default); actual CRE load + SpawnGroups follow-ups; heals full up front. 8 pins rest-spawn.test.js.",
 			"tests": ["packages/sim/test/rest-spawn.test.js"],
 			"round": 286
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:1645-1716 (fx_maximum_hp_modifier op 18); core/Scriptable/Actor.cpp:2822-2836 (checkHP tail), :1145-1183 (pcf_hitpoint/pcf_maxhitpoint)",
+			"target": "packages/sim/src/spells.js (fxMaximumHpModifier op 18) + packages/sim/src/map.js (refreshActorEffects checkHP tail) + packages/sim/src/stats.js (STATE.FROZEN/PETRIFIED/FLAME/ACID)",
+			"status": "ported",
+			"notes": "Round 287: max-HP modifier (modes 0/3 additive, 1/4 set, 2/5 percent, with/without current-HP bonus) + the checkHP delayed-HP re-clamp on the next tick (ERWAN.CRE maxhp-0 survival quirk). op 18 lands once (firstApply); timed-mode re-apply/expiry follow-up (actor.hpMax not a recompute stat); chargen lastConBonus limb unported. 13 pins maxhp-modifier.test.js.",
+			"tests": ["packages/sim/test/maxhp-modifier.test.js"],
+			"round": 287
 		}
 	]
 }

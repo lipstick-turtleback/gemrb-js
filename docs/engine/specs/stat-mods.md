@@ -832,7 +832,7 @@ GetDefense round (round 56):
 `Actor::RefreshEffects` (Actor.cpp:2740–2888) runs after the stat recompute. Two
 tail limbs remain unported (the haste APR block is already ported, combat.js):
 
-### checkHP delayed-HP hack (Actor.cpp:2822–2836)
+### checkHP delayed-HP hack (Actor.cpp:2822–2836 — ported round 287)
 
 After a max-HP modification, the current HP is re-asserted to the base HP on the
 NEXT tick (the PCF fires one tick late):
@@ -847,6 +847,19 @@ NEXT tick (the PCF fires one tick late):
   (`pcf_maxhitpoint` / `pcf_hitpoint`, the PCF table :1527+), `Timers.checkHP` /
   `checkHPTime` / `lastConBonus`, `RealTime`. The sim exposes PCF as an optional
   hook (stat-mods §Stat storage) but does not wire these side effects.
+
+**Port (round 287):** op 18 `fxMaximumHpModifier` (spells.js) ports
+FXOpcodes.cpp:1645 (modes 0/3 additive, 1/4 set, 2/5 percent, with/without the
+current-HP bonus; the dead/petrified/frozen/acid/flame + base-HP>0 gates) and arms
+`actor.timers.checkHP`/`checkHPTime` (pcf_maxhitpoint). The checkHP tail in
+`refreshActorEffects` (map.js) re-asserts the current HP on the next tick: clamp to
+the new max (the `if (maxhp && hp > maxhp)` ERWAN.CRE maxhp-0 survival quirk :1151),
+die if it lands at 0. New STATE.FROZEN/PETRIFIED/FLAME/ACID constants. Deviations:
+op 18 lands once (firstApply) — the sim models max HP as actor.hpMax (not a
+recompute stat), so the timed-mode per-tick re-apply/expiry is a follow-up (the
+base/permanent mode is exact); the chargen RealTime<1000 lastConBonus limb (:2830)
+is unported; the sim reads actor.hp (the base-HP stand-in). 13 pins in
+maxhp-modifier.test.js.
 
 ### Sanctuary overlay re-assert (Actor.cpp:2869–2870)
 

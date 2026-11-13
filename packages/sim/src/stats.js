@@ -219,6 +219,10 @@ export const STATE = Object.freeze({
 	CHARMED: 0x2000, // :101 — State:Charmed (op 5); charmed actors throttle scripts
 	SILENCED: 0x1000, // :100 — blocks bard song (CheckSilenced, Actor.cpp:4215)
 	CONFUSED: 0x80000000, // :130 — disables modal actions (UpdateModalState, Actor.cpp:8027)
+	FROZEN: 0x40, // :93 — frozen death (op 18 gate)
+	PETRIFIED: 0x80, // :94 — petrified death (op 18 gate)
+	FLAME: 0x200, // :97 — charred to death (op 18 gate)
+	ACID: 0x400, // :98 — dissolved to death (op 18 gate)
 });
 
 /**

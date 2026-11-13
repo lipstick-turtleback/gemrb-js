@@ -8,7 +8,7 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 
 import { CON_FATIGUE_COLUMN, ensureLoreMod, loreBonus } from "./ability-bonuses.js";
-import { applyHasteApr, FIST, reevaluateTargets, refreshDexterityAc } from "./combat.js";
+import { applyHasteApr, die, FIST, reevaluateTargets, refreshDexterityAc } from "./combat.js";
 import {
 	EA,
 	IF_INTRAP,
@@ -32,7 +32,7 @@ import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
 import { roll } from "./rng.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
-import { STAT, StatTable } from "./stats.js";
+import { STAT, STATE, StatTable } from "./stats.js";
 import { triggerTrap } from "./thieving.js";
 
 // Party sight radius in searchmap cells (≈ GemRB Explore::MaxVisibility on
@@ -140,6 +140,25 @@ export function refreshActorEffects(actor, game) {
 		applyConRegen(actor, game);
 	}
 	if (actor.stats) applyHasteApr(actor.stats); // :2839, after everything
+	// checkHP delayed-HP hack (Actor.cpp:2822–2836): a max-HP change arms
+	// Timers.checkHP (pcf_maxhitpoint :1177); on the NEXT tick re-assert the
+	// current HP through the pcf_hitpoint clamp (:1145) — clamp to the new max,
+	// die if it lands at 0. Deviation: the chargen RealTime<1000 lastConBonus
+	// limb (:2830) is unported (no chargen RealTime context); the sim reads
+	// actor.hp (the base-HP stand-in) rather than BaseStats[IE_HITPOINTS].
+	const timers = actor.timers;
+	if (timers?.checkHP && timers.checkHPTime !== game.gameTime) {
+		timers.checkHP = 0; // :2828
+		let newHP = actor.hp ?? 0;
+		const maxhp = actor.hpMax ?? 0;
+		if (maxhp && newHP > maxhp) newHP = maxhp; // :1152
+		const state = actor.stats?.getStat(STAT.STATE_ID) ?? 0;
+		if (!(state & STATE.DEAD)) {
+			// :2833
+			if (newHP <= 0) die(actor);
+			else actor.hp = newHP;
+		}
+	}
 }
 
 export class AreaMap {

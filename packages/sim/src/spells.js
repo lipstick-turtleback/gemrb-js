@@ -2191,6 +2191,60 @@ function fxCurrentHp(fx, _caster, target) {
 	return FX_RESULT.NOT_APPLIED; // :1639 "never stay permanent"
 }
 
+/**
+ * MaximumHPModifier, op 18 (FXOpcodes.cpp:1645 fx_maximum_hp_modifier). Raises /
+ * sets / scales the max HP, with a current-HP bonus on the base (INSTANT_PERMANENT)
+ * modes 0/1/2. Parameter2: 0 additive+HP, 3 additive, 1 set+HP, 4 set, 2 percent+HP,
+ * 5 percent. The dead/petrified/frozen/acid/flame gate (:1650) and the base-HP>0
+ * gate (:1654) refuse. The max-HP change arms the checkHP delayed-HP re-assert
+ * (pcf_maxhitpoint :1177). Deviation: the modification lands once (firstApply) —
+ * the sim models max HP as actor.hpMax (not a recompute stat), so the timed-mode
+ * per-tick re-apply / expiry is a follow-up; the base (permanent) mode is exact.
+ * FX_PERMANENT (:1715).
+ */
+function fxMaximumHpModifier(fx, _caster, target, game) {
+	const state = target.stats?.getStat(STAT.STATE_ID) ?? 0;
+	if (state & (STATE.DEAD | STATE.PETRIFIED | STATE.FROZEN | STATE.ACID | STATE.FLAME)) {
+		return FX_RESULT.NOT_APPLIED; // :1650
+	}
+	if ((target.hp ?? 0) <= 0) return FX_RESULT.NOT_APPLIED; // :1654
+	if (!fx.firstApply) return FX_RESULT.PERMANENT; // land once (see deviation)
+	const p1 = fx.parameter1 ?? 0;
+	const p2 = fx.parameter2 ?? 0;
+	const hpMax = target.hpMax ?? 0;
+	const hp = target.hp ?? 0;
+	switch (p2) {
+		case 0: // :1661 additive + current HP
+			target.hpMax = hpMax + p1;
+			target.hp = hp + p1;
+			break;
+		case 3: // :1674 additive, no current HP
+			target.hpMax = hpMax + p1;
+			break;
+		case 1: // :1682 set + current HP
+			target.hpMax = p1;
+			target.hp = hp + p1;
+			break;
+		case 4: // :1683 set, no current HP
+			target.hpMax = p1;
+			break;
+		case 2: // :1695 percent + current HP
+			target.hpMax = Math.trunc((hpMax * p1) / 100);
+			target.hp = Math.trunc((hp * p1) / 100);
+			break;
+		case 5: // :1707 percent, no current HP
+			target.hpMax = Math.trunc((hpMax * p1) / 100);
+			break;
+	}
+	// pcf_maxhitpoint (:1177–1183): arm the delayed current-HP re-assert.
+	target.timers = target.timers ?? {};
+	if (!target.timers.checkHP) {
+		target.timers.checkHP = 1;
+		target.timers.checkHPTime = game?.gameTime ?? 0;
+	}
+	return FX_RESULT.PERMANENT; // :1715
+}
+
 /** InvisibleDetection, op 193 (FXOpcodes.cpp:5718–5723): STAT_SET see-invisible. */
 function fxSeeInvisible(fx, _caster, target) {
 	const stats = target.stats;
@@ -2421,6 +2475,7 @@ const OPCODE_HANDLERS = {
 	144: fxDisableButton, // :4669, FX_APPLIED
 	4: makeStateCure(STATE.BERSERK),
 	17: fxCurrentHp,
+	18: fxMaximumHpModifier, // :1645, FX_PERMANENT
 	77: fxCureFeeblemindedState, // :3141, removes the feeblemind effect (not just a state bit)
 	161: makeStateCure(STATE.PANIC),
 	[OPCODE_CURE_HOLD]: fxCureHoldState, // :5124, removes hold effects (not a state bit)
