@@ -7303,3 +7303,29 @@ coexisting effect implementations (strangler pattern), one number was misleading
   opcodes" defers to port-status for the live count. No edits needed there.
 - Regenerate with `npm run port:report`; port-status.md stays the single source
   of truth (AGENTS rule 7).
+
+## 2026-11-13 — round 333: FXOpcodes save + skill modifier batch (wave 3)
+
+The handler batch grows from 40 to 56 (278 engine pins) — the save-throw and
+thief/lore skill modifiers, all proven end-to-end.
+
+- **The STAT_ADD/SUB/SET + BASE_ADD/SUB macros** (EffectQueue.h:88–117) added —
+  direct SetStat/SetBase with pcf=0 (distinct from NewStat/NewBase which carry
+  the modifier type). These accumulate onto the live Modified value within a
+  refresh pass, matching the upstream macro semantics.
+- **HandleBonus** (FXOpcodes.cpp:876–890) ported with the ReverseToHit gate:
+  BG2 (gemrb.ini:146 REVERSE_TOHIT=1) takes the SUB arms, so a positive
+  (beneficial) Parameter1 LOWERS the descending save stat — the round-308 dig,
+  now faithful in the engine and pinned BOTH ways (ReverseToHit on → 10−2=8;
+  off → 10+2=12). The 5 save modifiers (SaveVsDeath/Wands/Poly/Breath/Spells,
+  ops 33–37) ride it, FX_PERMANENT.
+- **8 skill modifiers** share the generalized makeBaseOrStatModifier factory
+  (renamed from makeResistanceModifier — same BASE_MOD/STAT_MOD+FX_PERMANENT
+  body as the resistances): OpenLocks(90)/FindTraps(91)/PickPockets(92)/
+  Fatigue(93)/Intoxication(94)/Tracking(95), plus Lore (mode 2 = guaranteed
+  identification → absolute 100) and Luck (pst dices on first apply). Flags
+  match upstream (most EFFECT_SPECIAL_UNDO; Luck also NO_LEVEL_CHECK).
+- **Alchemy** (op 61): the p2 switch (0 add / 1 set / 2 guaranteed-100),
+  FX_APPLIED. **HideInShadows (275) / DetectIllusions (276)**: STAT_MOD-only +
+  FX_APPLIED (no saved base variant), via a makeStatModApplied factory shared
+  with the round-329 StealthModifier.

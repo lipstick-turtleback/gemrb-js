@@ -27,6 +27,46 @@ import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
 const BASE_MOD = (target, stat, fx) => target.newBase(stat, fx.Parameter1, fx.Parameter2);
 const STAT_BIT_OR = (target, stat, mod) => target.setStat(stat, target.getStat(stat) | mod, 0);
+// STAT_ADD/SUB/SET, BASE_ADD/SUB (EffectQueue.h:88–117) — direct SetStat/SetBase,
+// pcf=0 (these accumulate onto the live Modified value within a refresh pass).
+const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
+const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
+const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
+const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
+const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
+
+/**
+ * HandleBonus (FXOpcodes.cpp:876–890) — the save-throw / bonus-stat helper.
+ * BG2 sets ReverseToHit=1 (gemrb.ini:146), so the SUB arms fire: a positive
+ * (beneficial) Parameter1 LOWERS the descending save stat. INSTANT_PERMANENT
+ * writes the base, otherwise the modified value.
+ */
+function handleBonus(target, stat, mod, timingMode, ctx) {
+	const reverse = ctx.hasFeature(GFFlags.REVERSE_TOHIT);
+	if (timingMode === FX_DURATION.INSTANT_PERMANENT) {
+		if (reverse) BASE_SUB(target, stat, mod);
+		else BASE_ADD(target, stat, mod);
+		return;
+	}
+	if (reverse) STAT_SUB(target, stat, mod);
+	else STAT_ADD(target, stat, mod);
+}
+
+/** The save-throw modifiers (ops 33–37): HandleBonus + FX_PERMANENT. */
+function makeSaveModifier(stat) {
+	return (_owner, target, fx, ctx) => {
+		handleBonus(target, stat, fx.Parameter1, fx.TimingMode, ctx);
+		return FX_RESULT.PERMANENT;
+	};
+}
+
+/** STAT_MOD-only modifiers that return FX_APPLIED (no saved base variant). */
+function makeStatModApplied(stat) {
+	return (_owner, target, fx) => {
+		STAT_MOD(target, stat, fx);
+		return FX_RESULT.APPLIED;
+	};
+}
 
 // The main-stat EffectRef names, indexed by (stat − IE_STR): str, strextra→str,
 // int, wis, dex, con, chr (FXOpcodes.cpp HandleMainStatBonus).
@@ -143,17 +183,58 @@ function fxAcVsDamageTypePerType(_owner, target, fx, _ctx) {
 }
 
 /**
- * The elemental/physical resistance modifier pattern (FXOpcodes.cpp:2066+):
- * INSTANT_PERMANENT → BASE_MOD, else STAT_MOD, FX_PERMANENT. Registered with
- * EFFECT_SPECIAL_UNDO. One factory covers fire/cold/electricity/acid/magical-
- * fire/magical-cold/slashing/crushing/piercing/missiles.
+ * The shared BASE_MOD/STAT_MOD + FX_PERMANENT pattern (FXOpcodes.cpp) — used by
+ * the elemental/physical resistances (registered with EFFECT_SPECIAL_UNDO) AND
+ * the skill modifiers (OpenLocks/FindTraps/PickPockets/Fatigue/Intoxication/
+ * Tracking, registered with flag 0). INSTANT_PERMANENT → BASE_MOD, else STAT_MOD.
  */
-function makeResistanceModifier(stat) {
+function makeBaseOrStatModifier(stat) {
 	return (_owner, target, fx) => {
 		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, stat, fx);
 		else STAT_MOD(target, stat, fx);
 		return FX_RESULT.PERMANENT;
 	};
+}
+
+// fx_lore_modifier (op 0x15) — mode 2 is "guaranteed identification" (absolute 100).
+function fxLoreModifier(_owner, target, fx) {
+	let mode = fx.Parameter2;
+	let value = fx.Parameter1;
+	if (mode === 2) {
+		mode = MOD_TYPE.ABSOLUTE;
+		value = 100;
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.newBase(IE.IE_LORE, value, mode);
+	else target.newStat(IE.IE_LORE, value, mode);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_luck_modifier (op 0x16) — pst dices it on first apply; else BASE/STAT_MOD.
+function fxLuckModifier(_owner, target, fx, ctx) {
+	if (fx.FirstApply === 1 && fx.Parameter1 === 0 && fx.Parameter2 === 0) {
+		fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, 0);
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, IE.IE_LUCK, fx);
+	else STAT_MOD(target, IE.IE_LUCK, fx);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_alchemy_modifier (op 0x3d) — p2: 0 add, 1 set, 2 set 100 (guaranteed).
+function fxAlchemyModifier(_owner, target, fx) {
+	switch (fx.Parameter2) {
+		case 0:
+			STAT_ADD(target, IE.IE_ALCHEMY, fx.Parameter1);
+			break;
+		case 1:
+			STAT_SET(target, IE.IE_ALCHEMY, fx.Parameter1);
+			break;
+		case 2:
+			STAT_SET(target, IE.IE_ALCHEMY, 100);
+			break;
+		default:
+			break;
+	}
+	return FX_RESULT.APPLIED;
 }
 
 // fx_magic_damage_resistance_modifier (op 31, FXOpcodes.cpp:2118) — no saved
@@ -420,42 +501,42 @@ export function buildFxOpcodes(ctx = {}) {
 			0,
 		),
 		// --- resistance family (elemental/physical: BASE_MOD/STAT_MOD + UNDO) ---
-		makeEffectDesc("AcidResistanceModifier", wrap(makeResistanceModifier(IE.IE_RESISTACID)), UNDO),
-		makeEffectDesc("ColdResistanceModifier", wrap(makeResistanceModifier(IE.IE_RESISTCOLD)), UNDO),
+		makeEffectDesc("AcidResistanceModifier", wrap(makeBaseOrStatModifier(IE.IE_RESISTACID)), UNDO),
+		makeEffectDesc("ColdResistanceModifier", wrap(makeBaseOrStatModifier(IE.IE_RESISTCOLD)), UNDO),
 		makeEffectDesc(
 			"ElectricityResistanceModifier",
-			wrap(makeResistanceModifier(IE.IE_RESISTELECTRICITY)),
+			wrap(makeBaseOrStatModifier(IE.IE_RESISTELECTRICITY)),
 			UNDO,
 		),
-		makeEffectDesc("FireResistanceModifier", wrap(makeResistanceModifier(IE.IE_RESISTFIRE)), UNDO),
+		makeEffectDesc("FireResistanceModifier", wrap(makeBaseOrStatModifier(IE.IE_RESISTFIRE)), UNDO),
 		makeEffectDesc(
 			"MagicalFireResistanceModifier",
-			wrap(makeResistanceModifier(IE.IE_RESISTMAGICFIRE)),
+			wrap(makeBaseOrStatModifier(IE.IE_RESISTMAGICFIRE)),
 			UNDO,
 		),
 		makeEffectDesc(
 			"MagicalColdResistanceModifier",
-			wrap(makeResistanceModifier(IE.IE_RESISTMAGICCOLD)),
+			wrap(makeBaseOrStatModifier(IE.IE_RESISTMAGICCOLD)),
 			UNDO,
 		),
 		makeEffectDesc(
 			"SlashingResistanceModifier",
-			wrap(makeResistanceModifier(IE.IE_RESISTSLASHING)),
+			wrap(makeBaseOrStatModifier(IE.IE_RESISTSLASHING)),
 			UNDO,
 		),
 		makeEffectDesc(
 			"CrushingResistanceModifier",
-			wrap(makeResistanceModifier(IE.IE_RESISTCRUSHING)),
+			wrap(makeBaseOrStatModifier(IE.IE_RESISTCRUSHING)),
 			UNDO,
 		),
 		makeEffectDesc(
 			"PiercingResistanceModifier",
-			wrap(makeResistanceModifier(IE.IE_RESISTPIERCING)),
+			wrap(makeBaseOrStatModifier(IE.IE_RESISTPIERCING)),
 			UNDO,
 		),
 		makeEffectDesc(
 			"MissilesResistanceModifier",
-			wrap(makeResistanceModifier(IE.IE_RESISTMISSILE)),
+			wrap(makeBaseOrStatModifier(IE.IE_RESISTMISSILE)),
 			UNDO,
 		),
 		// --- the FX_APPLIED resistances (no saved base variant) ---
@@ -482,5 +563,24 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Hold", wrap(fxHoldCreature), 0),
 		makeEffectDesc("State:Hold2", wrap(fxHoldCreature), 0),
 		makeEffectDesc("Cure:Hold", wrap(fxCureHold), 0),
+		// --- save-throw modifiers (HandleBonus, ReverseToHit-negated on BG2) ---
+		makeEffectDesc("SaveVsDeathModifier", wrap(makeSaveModifier(IE.IE_SAVEVSDEATH)), UNDO),
+		makeEffectDesc("SaveVsWandsModifier", wrap(makeSaveModifier(IE.IE_SAVEVSWANDS)), UNDO),
+		makeEffectDesc("SaveVsPolyModifier", wrap(makeSaveModifier(IE.IE_SAVEVSPOLY)), UNDO),
+		makeEffectDesc("SaveVsBreathModifier", wrap(makeSaveModifier(IE.IE_SAVEVSBREATH)), UNDO),
+		makeEffectDesc("SaveVsSpellsModifier", wrap(makeSaveModifier(IE.IE_SAVEVSSPELL)), UNDO),
+		// --- skill modifiers (BASE_MOD/STAT_MOD + FX_PERMANENT) ---
+		makeEffectDesc("LoreModifier", wrap(fxLoreModifier), UNDO),
+		makeEffectDesc("LuckModifier", wrap(fxLuckModifier), EFFECT_FLAGS.NO_LEVEL_CHECK | UNDO),
+		makeEffectDesc("OpenLocksModifier", wrap(makeBaseOrStatModifier(IE.IE_LOCKPICKING)), UNDO),
+		makeEffectDesc("FindTrapsModifier", wrap(makeBaseOrStatModifier(IE.IE_TRAPS)), UNDO),
+		makeEffectDesc("PickPocketsModifier", wrap(makeBaseOrStatModifier(IE.IE_PICKPOCKET)), UNDO),
+		makeEffectDesc("FatigueModifier", wrap(makeBaseOrStatModifier(IE.IE_FATIGUE)), UNDO),
+		makeEffectDesc("IntoxicationModifier", wrap(makeBaseOrStatModifier(IE.IE_INTOXICATION)), UNDO),
+		makeEffectDesc("TrackingModifier", wrap(makeBaseOrStatModifier(IE.IE_TRACKING)), UNDO),
+		// --- STAT_MOD-only skill modifiers (FX_APPLIED, no saved base) ---
+		makeEffectDesc("AlchemyModifier", wrap(fxAlchemyModifier), 0),
+		makeEffectDesc("HideInShadowsModifier", wrap(makeStatModApplied(IE.IE_HIDEINSHADOWS)), 0),
+		makeEffectDesc("DetectIllusionsModifier", wrap(makeStatModApplied(IE.IE_DETECTILLUSIONS)), 0),
 	];
 }

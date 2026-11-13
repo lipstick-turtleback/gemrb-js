@@ -36,11 +36,18 @@ const BG2_EFFECTS_IDS = {
 	15: "DexterityModifier",
 	17: "CurrentHPModifier",
 	19: "IntelligenceModifier",
+	21: "LoreModifier",
+	22: "LuckModifier",
 	27: "AcidResistanceModifier",
 	28: "ColdResistanceModifier",
 	29: "ElectricityResistanceModifier",
 	30: "FireResistanceModifier",
 	31: "MagicDamageResistanceModifier",
+	33: "SaveVsDeathModifier",
+	34: "SaveVsWandsModifier",
+	35: "SaveVsPolyModifier",
+	36: "SaveVsBreathModifier",
+	37: "SaveVsSpellsModifier",
 	38: "State:Silenced",
 	44: "StrengthModifier",
 	45: "State:Stun",
@@ -48,6 +55,7 @@ const BG2_EFFECTS_IDS = {
 	48: "Cure:Silence",
 	49: "WisdomModifier",
 	59: "StealthModifier",
+	61: "AlchemyModifier",
 	69: "State:NonDetection",
 	70: "Cure:NonDetection",
 	76: "State:Feeblemind",
@@ -60,6 +68,12 @@ const BG2_EFFECTS_IDS = {
 	87: "CrushingResistanceModifier",
 	88: "PiercingResistanceModifier",
 	89: "MissilesResistanceModifier",
+	90: "OpenLocksModifier",
+	91: "FindTrapsModifier",
+	92: "PickPocketsModifier",
+	93: "FatigueModifier",
+	94: "IntoxicationModifier",
+	95: "TrackingModifier",
 	101: "Protection:Opcode",
 	109: "State:HoldNoIcon",
 	142: "Icon:Display",
@@ -70,6 +84,8 @@ const BG2_EFFECTS_IDS = {
 	175: "State:Hold",
 	185: "State:Hold2",
 	219: "ACVsCreatureType",
+	275: "HideInShadowsModifier",
+	276: "DetectIllusionsModifier",
 };
 
 function buildRegistry(ctx = {}) {
@@ -1108,4 +1124,291 @@ test("END-TO-END: State:HoldNoIcon sets HELPLESS + no portrait (FXOpcodes.cpp:53
 		),
 		FX_RESULT.NOT_APPLIED,
 	);
+});
+
+// --- skill + save modifiers (round 333) ---
+
+// BG2-like ctx: ReverseToHit on (HandleBonus subtracts), 3ed off.
+const BG2_CTX = { hasFeature: (f) => f === GFFlags.REVERSE_TOHIT };
+
+test("END-TO-END: save modifiers use HandleBonus (BG2 ReverseToHit subtracts)", () => {
+	const reg = buildRegistry(BG2_CTX);
+	const a = wiredActor(reg, BG2_CTX, { [IE.IE_SAVEVSDEATH]: 10 });
+	const q = spellQueue(reg, BG2_CTX);
+	// +2 bonus to save vs death → descending stat DECREASES by 2 (better save)
+	const res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 33,
+			Parameter1: 2,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.equal(a.getStat(IE.IE_SAVEVSDEATH), 8, "10 - 2 (ReverseToHit SUB arm)");
+	// permanent → writes the base
+	const b = wiredActor(reg, BG2_CTX, { [IE.IE_SAVEVSSPELL]: 12 });
+	spellQueue(reg, BG2_CTX).applyEffect(
+		b,
+		fx({
+			Opcode: 37,
+			Parameter1: 3,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(b.getBase(IE.IE_SAVEVSSPELL), 9, "12 - 3 base");
+	// each save type targets its own stat
+	const c = wiredActor(reg, BG2_CTX, {
+		[IE.IE_SAVEVSWANDS]: 10,
+		[IE.IE_SAVEVSPOLY]: 10,
+		[IE.IE_SAVEVSBREATH]: 10,
+	});
+	const qc = spellQueue(reg, BG2_CTX);
+	qc.applyEffect(
+		c,
+		fx({
+			Opcode: 34,
+			Parameter1: 1,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	qc.applyEffect(
+		c,
+		fx({
+			Opcode: 35,
+			Parameter1: 2,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	qc.applyEffect(
+		c,
+		fx({
+			Opcode: 36,
+			Parameter1: 3,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(c.getStat(IE.IE_SAVEVSWANDS), 9);
+	assert.equal(c.getStat(IE.IE_SAVEVSPOLY), 8);
+	assert.equal(c.getStat(IE.IE_SAVEVSBREATH), 7);
+});
+
+test("END-TO-END: save modifiers ADD when ReverseToHit is off (iwd2)", () => {
+	const ctx = { hasFeature: () => false }; // no ReverseToHit
+	const reg = buildRegistry(ctx);
+	const a = wiredActor(reg, ctx, { [IE.IE_SAVEVSDEATH]: 10 });
+	spellQueue(reg, ctx).applyEffect(
+		a,
+		fx({
+			Opcode: 33,
+			Parameter1: 2,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_SAVEVSDEATH), 12, "ADD arm when not ReverseToHit");
+});
+
+test("END-TO-END: skill modifiers (BASE_MOD/STAT_MOD + FX_PERMANENT)", () => {
+	const reg = buildRegistry();
+	const cases = [
+		[90, IE.IE_LOCKPICKING],
+		[91, IE.IE_TRAPS],
+		[92, IE.IE_PICKPOCKET],
+		[93, IE.IE_FATIGUE],
+		[94, IE.IE_INTOXICATION],
+		[95, IE.IE_TRACKING],
+	];
+	for (const [opcode, stat] of cases) {
+		const a = wiredActor(reg, {}, { [stat]: 20 });
+		const res = spellQueue(reg).applyEffect(
+			a,
+			fx({
+				Opcode: opcode,
+				Parameter1: 10,
+				Parameter2: MOD_TYPE.ADDITIVE,
+				TimingMode: FX_DURATION.INSTANT_LIMITED,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		);
+		assert.equal(res, FX_RESULT.PERMANENT, `op ${opcode}`);
+		assert.equal(a.getStat(stat), 30, `op ${opcode} +10`);
+		assert.equal(a.getBase(stat), 20, `op ${opcode} base untouched`);
+	}
+});
+
+test("END-TO-END: LoreModifier mode 2 = guaranteed identification", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_LORE]: 5 });
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 21,
+			Parameter1: 7,
+			Parameter2: 2,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_LORE), 100, "mode 2 → absolute 100 (ignores Parameter1)");
+	// normal additive mode
+	const b = wiredActor(reg, {}, { [IE.IE_LORE]: 5 });
+	spellQueue(reg).applyEffect(
+		b,
+		fx({
+			Opcode: 21,
+			Parameter1: 7,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(b.getStat(IE.IE_LORE), 12, "5 + 7 additive");
+});
+
+test("END-TO-END: LuckModifier pst diced first-apply", () => {
+	// FirstApply=1, p1=0, p2=0 → roll the dice
+	const reg = buildRegistry({ roll: (_d, _s, _adj) => 4 });
+	const a = wiredActor(reg, { roll: () => 4 }, { [IE.IE_LUCK]: 0 });
+	spellQueue(reg, { roll: () => 4 }).applyEffect(
+		a,
+		fx({
+			Opcode: 22,
+			Parameter1: 0,
+			Parameter2: 0,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			FirstApply: 1,
+			DiceThrown: 1,
+			DiceSides: 6,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_LUCK), 4, "diced luck value applied");
+});
+
+test("END-TO-END: AlchemyModifier switch (add/set/guaranteed)", () => {
+	const reg = buildRegistry();
+	// p2=0 → add
+	const a = wiredActor(reg, {}, { [IE.IE_ALCHEMY]: 10 });
+	const res = spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 61,
+			Parameter1: 5,
+			Parameter2: 0,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(a.getStat(IE.IE_ALCHEMY), 15, "add");
+	// p2=1 → set
+	const b = wiredActor(reg, {}, { [IE.IE_ALCHEMY]: 10 });
+	spellQueue(reg).applyEffect(
+		b,
+		fx({
+			Opcode: 61,
+			Parameter1: 30,
+			Parameter2: 1,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(b.getStat(IE.IE_ALCHEMY), 30, "set");
+	// p2=2 → guaranteed 100
+	const c = wiredActor(reg, {}, { [IE.IE_ALCHEMY]: 10 });
+	spellQueue(reg).applyEffect(
+		c,
+		fx({
+			Opcode: 61,
+			Parameter1: 0,
+			Parameter2: 2,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(c.getStat(IE.IE_ALCHEMY), 100, "guaranteed");
+});
+
+test("END-TO-END: HideInShadows/DetectIllusions STAT_MOD + FX_APPLIED", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_HIDEINSHADOWS]: 30, [IE.IE_DETECTILLUSIONS]: 0 });
+	const q = spellQueue(reg);
+	let res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 275,
+			Parameter1: 15,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED, "FX_APPLIED (no saved base)");
+	assert.equal(a.getStat(IE.IE_HIDEINSHADOWS), 45);
+	res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 276,
+			Parameter1: 20,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(a.getStat(IE.IE_DETECTILLUSIONS), 20);
 });
