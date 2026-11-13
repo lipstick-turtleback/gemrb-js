@@ -788,6 +788,17 @@
 			"notes": "Round 264: StateOverrideFlag/Time actions set game fields; Time self-decrements per worldTick, Flag never; HELPLESS script-skip overridden while either active. Actor.cpp:840/4004 morale/charm gates unported (no morale-break/charm system).",
 			"tests": ["packages/sim/test/state-override.test.js"],
 			"round": 264
+		},
+		{
+			"source": "core/EffectQueue.cpp:1141-1143 (FirstApply=1 + SetPosition), :1253 (clear after handler)",
+			"target": "packages/sim/src/effects.js (_applyStep firstApply + position carry) + packages/sim/src/spells.js (op120 reads fx.firstApply)",
+			"status": "ported",
+			"notes": "Round 265: _applyStep sets fx.firstApply=1 + fx.position=target.pos on first apply (pre-set point-target position preserved), clears firstApply after the handler. op120 decode-once gate now reads fx.firstApply (removed _weaponDecoded marker).",
+			"tests": [
+				"packages/sim/test/effect-firstapply.test.js",
+				"packages/sim/test/protection-weapons.test.js"
+			],
+			"round": 265
 		}
 	]
 }

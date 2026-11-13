@@ -124,11 +124,10 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - ❌ **AdvanceTime ≥1h limbs** (Game.cpp:1459–1490): rest fast-forward healing
   (regen effects + CON heal), AutoLockDoors, familiar teleport. The rest
   system heals directly instead.
-- ❌ **Effect FirstApply/SetPosition** (pass-2 recheck, round 234): upstream
+- ✅ **Effect FirstApply/SetPosition** (pass-2 recheck, round 234): upstream
   `ApplyEffect` sets `fx->FirstApply=1` + `SetPosition(target->Pos)` on first
   apply (EffectQueue.cpp:1141–1143) and clears FirstApply after the handler;
-  the port tracks neither (position only round-trips through save). Handlers
-  that read FirstApply/position are unported, so latent.
+  Landed r265: _applyStep sets fx.firstApply=1 + carries the target position on first apply (pre-set point-target position kept), cleared after the handler; op 120 now reads fx.firstApply.
 - ❌ **EFFECT_REINIT_ON_LOAD on save load** (EffectQueue.cpp:431–444): upstream
   `ApplyAllEffects` re-runs first_apply for REINIT opcodes (186 MoveToArea, 215
   PlayVisualEffect, Protection:Weapons); actor-save.js just re-queues. Latent —

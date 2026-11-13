@@ -5732,3 +5732,14 @@ HELPLESS actor script. The Actor.cpp:840/4004 morale/charm gates are unported (t
 no morale-break / charm-override system) — documented deviation. 5 pins in
 state-override.test.js. Verify: unit 1118 (1059 disc-gated-off), GRB_TEST_DATA=1 1118/1118,
 biome baseline, build:web ok.
+
+## 2026-11-13 — round 265: Effect FirstApply / SetPosition — first-apply flag + position carry landed
+
+Ported the pass-2 Effect FirstApply/SetPosition gap (round 234). _applyStep (effects.js)
+now sets fx.firstApply=1 on first apply and carries the target position
+(fx.position = target.pos, EffectQueue.cpp:1141-1143), preserving a pre-set point-target
+position; fx.firstApply is cleared after the handler (:1253). op 120 (Protection:Weapons)
+now reads fx.firstApply for its decode-once gate instead of the private _weaponDecoded
+marker (removed). 4 pins in effect-firstapply.test.js; protection-weapons 8/8 still green.
+Verify: unit 1122 (1063 disc-gated-off), GRB_TEST_DATA=1 1122/1122, biome baseline,
+build:web ok.

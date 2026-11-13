@@ -426,9 +426,16 @@ export class EffectQueue {
 				break;
 		}
 
+		// EffectQueue.cpp:1141-1143: first apply marks FirstApply and carries the
+		// target position (a point-target position already set upstream is kept).
+		if (firstApply) {
+			fx.firstApply = 1;
+			if (target?.pos && !fx.position) fx.position = { x: target.pos.x, y: target.pos.y };
+		}
 		// Opcode dispatch (EffectQueue.cpp:1224-1233): `globals.Opcodes[fx->Opcode]`.
 		const handler = this.handlers[fx.opcode];
 		const res = handler ? handler(fx, fx.caster ?? null, target, game) : FX_RESULT.ABORT;
+		fx.firstApply = 0; // cleared after the handler (EffectQueue.cpp:1253)
 
 		// Result bookkeeping (EffectQueue.cpp:1240-1283).
 		switch (res) {

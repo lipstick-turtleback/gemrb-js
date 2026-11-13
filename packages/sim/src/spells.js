@@ -1490,8 +1490,7 @@ function fxProtectionCreature(_fx, _caster, target) {
  */
 function fxImmuneToWeapon(fx, _caster, target) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
-	if (fx._weaponDecoded) return FX_RESULT.APPLIED; // :3924 FirstApply gate
-	fx._weaponDecoded = true;
+	if (!fx.firstApply) return FX_RESULT.APPLIED; // :3924 FirstApply gate
 	const param1 = fx.parameter1 ?? 0;
 	let level = -1;
 	let mask = 0;
