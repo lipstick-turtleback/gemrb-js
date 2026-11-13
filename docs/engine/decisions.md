@@ -5525,3 +5525,31 @@ gap-review raise-dead row corrected to op 32 (landed) and true-seeing row noted 
 op 193 bundle; manifest dedicated round-254 entry; implementation-plan pin 254.
 Verify: unit 1094 (1035 disc-gated-off), GRB_TEST_DATA=1 1094/1094, biome baseline,
 build:web ok.
+
+## 2026-11-13 — round 255: dig — Spell:Cast / Spell:Learn / Spell:CastPoint mapped, port deferred
+
+Mapped the "cast spell at point/creature" P1 gap. The gap-review's "146/147" label was
+imprecise; the real opcodes (bg2/effects.ids:148-150):
+
+- **Spell:Cast = 0x92 = 146** (fx_cast_spell, FXOpcodes.cpp:4741, EFFECT_NO_ACTOR).
+- **Spell:Learn = 0x93 = 147** (fx_learn_spell, :4787).
+- **Spell:CastPoint = 0x94 = 148** (fx_cast_spell_point, :4799).
+
+fx_cast_spell: if the owner is an actor and !ValidTarget(GA_NO_DEAD) → FX_NOT_APPLIED
+(prevents e.g. True Sight continuing after death). Parameter2==0 (or a non-actor target
+at fx.Pos): queue a `ForceSpellRES("<Resource>",[-1],<Parameter1>)` action via
+GenerateActionDirect + AddActionInFront + ImmediateEvent (no deplete, no interrupt,
+caster-or-provided level). Parameter2==1: DirectlyCastSpell(target, Resource,
+CasterLevel, instant, no-interrupt); Parameter2==2 (EE): same at Parameter1 level.
+Returns FX_NOT_APPLIED. fx_learn_spell: LearnSpell(Resource, Parameter1 ^ LS_STATS).
+fx_cast_spell_point: ForceSpellPointRES / DirectlyCastSpellPoint at fx.Pos.
+
+The port ALREADY has the ForceSpell / ReallyForceSpell / ForceSpellPoint actions
+(spellCoreAction / spellPointCoreAction, script-actions.js:1222-1239). Decision: defer
+the opcode port — the handler must trigger a cast from INSIDE an effect handler, which
+upstream does via the action queue (AddActionInFront + ImmediateEvent) or
+DirectlyCastSpell; the port's castSpellNow is async (spellLoader) while effect handlers
+are sync, so it needs an action-queue bridge (queue a ForceSpell action on the owner)
+or a sync cast path — a complex integration, not a drop-in handler. Recorded so the
+next session can wire op 146/148 to the existing ForceSpell actions without re-digging.
+No behavior change this round (docs only).
