@@ -143,6 +143,27 @@ export {
 	seedInstance,
 } from "./core/RNG.js";
 export {
+	AI_SCRIPT_LEVEL,
+	CT,
+	IF,
+	INFO_DOOR,
+	MAX_GROUND_ICON_DRAWN,
+	MAX_SCRIPTS,
+	MAX_TRAVELING_DISTANCE,
+	PORTAL_CURSOR,
+	PORTAL_TRAVEL,
+	resetGlobalActorCounter,
+	SCR,
+	Scriptable,
+	StoredObjects,
+	TEF_PROCESSED_EFFECTS,
+	TRAP,
+	TRAVEL_PARTY,
+	TRIGGER,
+	TriggerEntry,
+	XP,
+} from "./core/Scriptable/Scriptable.js";
+export {
 	IE_SPELL_TYPE_SONG,
 	IE_SPL,
 	NUM_SPELL_TYPES,

@@ -1,0 +1,560 @@
+// Faithful 1:1 port of GemRB core/Scriptable/Scriptable.h + the state/accessor/
+// trigger/timer/action-queue slice of Scriptable.cpp (round 321, wave 2).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Scriptable is the base for Actor/Door/Container/InfoPoint/Area. This slice
+// ports the state fields, the constant vocabularies, and the non-executor
+// methods. The script-execution (Update/TickScripting/ExecuteScript/
+// ProcessActions) and spellcasting methods ride on GameScript (wave 4) and
+// Actor (wave 2) — they are abstract here, filled by subclasses/later slices.
+// Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
+
+import { IE } from "../../includes/ie_stats.js";
+import { ScriptableType } from "../Core.js";
+import { GFFlags, setBits } from "../globals.js";
+import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
+import { Point, Region, SearchmapPoint } from "../Region.js";
+
+export const MAX_GROUND_ICON_DRAWN = 3;
+export const MAX_TRAVELING_DISTANCE = 400;
+
+// script levels / slots (scrlev.ids) (Scriptable.h:42–51)
+export const SCR = Object.freeze({
+	OVERRIDE: 0,
+	AREA: 1,
+	SPECIFICS: 2,
+	RESERVED: 3,
+	CLASS: 4,
+	RACE: 5,
+	GENERAL: 6,
+	DEFAULT: 7,
+});
+export const MAX_SCRIPTS = 8;
+export const AI_SCRIPT_LEVEL = 4; // GameScript.h:340
+
+// pst trap flags (portal) (Scriptable.h:54–55)
+export const PORTAL_CURSOR = 1;
+export const PORTAL_TRAVEL = 2;
+
+// trigger flags (Scriptable.h:58–70)
+export const TRAP = Object.freeze({
+	INVISIBLE: 1,
+	RESET: 2,
+	DETECTABLE: 8,
+	TUTORIAL: 32,
+	NPC: 64,
+	SILENT: 128,
+	DEACTIVATED: 256,
+});
+export const TRAVEL_PARTY = 4;
+export const _TRAVEL_NONPC = 512;
+export const _TRAP_USEPOINT = 1024;
+export const INFO_DOOR = 2048;
+
+// internal actor flags (Scriptable.h:73–95)
+export const IF = Object.freeze({
+	JUSTDIED: 2,
+	FROMGAME: 4,
+	REALLYDIED: 8,
+	NORETICLE: 16,
+	NOINT: 32,
+	CLEANUP: 64,
+	RUNNING: 128,
+	RUNFLAGS: 128 | 16 | 32,
+	INITIALIZED: 0x200,
+	USEDSAVE: 0x400,
+	GOTAREA: 0x800,
+	USEEXIT: 0x1000,
+	INTRAP: 0x2000,
+	PST_WMAPPING: 0x8000,
+	ACTIVE: 0x10000,
+	VISIBLE: 0x40000,
+	IDLE: 0x100000,
+	FORCEUPDATE: 0x400000,
+	TRIGGER_AP: 0x800000,
+	DUMPED: 0x1000000,
+	STOPATTACK: 2 | 8 | 64 | 0x100000,
+});
+
+// CheckTravel return values (Scriptable.h:98–104)
+export const CT = Object.freeze({
+	CANTMOVE: 0,
+	ACTIVE: 1,
+	GO_CLOSER: 2,
+	WHOLE: 3,
+	SELECTED: 4,
+	MOVE_SELECTED: 5,
+});
+
+// xp bonus types (xpbonus.2da) (Scriptable.h:107–110)
+export const XP = Object.freeze({ LOCKPICK: 0, DISARM: 1, LEARNSPELL: 2, PICKPOCKET: 3 });
+
+// trigger IDs (Scriptable.h:120–186)
+export const TRIGGER = Object.freeze({
+	acquired: 0x1,
+	attackedby: 0x2,
+	help: 0x3,
+	joins: 0x4,
+	leaves: 0x5,
+	receivedorder: 0x6,
+	said: 0x7,
+	turnedby: 0x8,
+	unusable: 0x9,
+	alignment: 0xa,
+	allegiance: 0xb,
+	class: 0xc,
+	exists: 0xd,
+	general: 0xe,
+	hpgt: 0x11,
+	morale: 0x14,
+	race: 0x17,
+	range: 0x18,
+	reputation: 0x19,
+	specifics: 0x1d,
+	hitby: 0x20,
+	hotkey: 0x21,
+	timerexpired: 0x22,
+	trigger: 0x24,
+	die: 0x25,
+	targetunreachable: 0x26,
+	heard: 0x2f,
+	becamevisible: 0x33,
+	oncreation: 0x36,
+	statecheck: 0x37,
+	reaction: 0x3c,
+	inparty: 0x43,
+	checkstat: 0x44,
+	died: 0x4a,
+	killed: 0x4b,
+	entered: 0x4c,
+	gender: 0x4c,
+	opened: 0x52,
+	closed: 0x53,
+	detected: 0x54,
+	reset: 0x55,
+	disarmed: 0x56,
+	unlocked: 0x57,
+	breakingpoint: 0x5c,
+	pickpocketfailed: 0x5d,
+	stealfailed: 0x5e,
+	disarmfailed: 0x5f,
+	picklockfailed: 0x60,
+	clicked: 0x70,
+	triggerclick: 0x79,
+	traptriggered: 0x87,
+	partymemberdied: 0x88,
+	spellcast: 0x91,
+	partyrested: 0x93,
+	vacant: 0x94,
+	summoned: 0x97,
+	harmlessopened: 0x9d,
+	harmlessclosed: 0x9e,
+	harmlessentered: 0x9f,
+	spellcastonme: 0xa1,
+	nulldialog: 0xa4,
+	wasindialog: 0xa5,
+	spellcastpriest: 0xa6,
+	spellcastinnate: 0xa7,
+	namelessbitthedust: 0xab,
+	failedtoopen: 0xaf,
+	tookdamage: 0xcc,
+	walkedtotrigger: 0xd6,
+	secreddoordetected: 0x100,
+});
+export const TEF_PROCESSED_EFFECTS = 1;
+
+const ClearActionsID = 133; // Scriptable.cpp:33
+
+/** TriggerEntry (Scriptable.h:194–204). */
+export class TriggerEntry {
+	constructor(triggerID, param1 = 0, param2 = 0) {
+		this.triggerID = triggerID;
+		this.param1 = param1;
+		this.param2 = param2;
+		this.flags = 0;
+	}
+}
+
+/** StoredObjects (Scriptable.h:207–238). */
+export class StoredObjects {
+	constructor() {
+		this.LastAttacker = 0;
+		this.LastCommander = 0;
+		this.LastProtector = 0;
+		this.LastProtectee = 0;
+		this.LastHitter = 0;
+		this.LastHelp = 0;
+		this.LastTrigger = 0;
+		this.LastSeen = 0;
+		this.LastTalker = 0;
+		this.LastHeard = 0;
+		this.LastSummoner = 0;
+		this.LastFollowed = 0;
+		this.LastMarked = 0;
+		this.MyTarget = 0;
+		this.LastKilled = 0;
+		this.LastMarkedSpell = 0;
+		this.LastSpellTarget = 0;
+		this.LastTargetPos = new Point(0, 0);
+		this.LastTarget = 0;
+		this.LastTargetPersistent = 0;
+		this.LastSpellOnMe = 0xffffffff;
+	}
+}
+
+// global ID counter (Scriptable.cpp:29) — starts at 10000
+let globalActorCounter = 10000;
+/** Reset the global counter (test seam). */
+export function resetGlobalActorCounter() {
+	globalActorCounter = 10000;
+}
+
+/** Scriptable (Scriptable.h:240–420). */
+export class Scriptable {
+	constructor(type, services = {}) {
+		this.services = services;
+		const hasFeature = services.hasFeature ?? (() => false);
+		this.startActive = hasFeature(GFFlags.START_ACTIVE);
+		this.third = hasFeature(GFFlags.RULES_3ED);
+		this.pst_flags = hasFeature(GFFlags.PST_STATE_FLAGS);
+
+		globalActorCounter = (globalActorCounter + 1) >>> 0;
+		this.globalID = globalActorCounter;
+
+		this.Type = type;
+		this.WaitCounter = 0;
+		this.scriptTimers = new Map();
+		this.triggers = [];
+		this.area = null;
+		this.scriptName = "";
+		this.InternalFlags = 0;
+		this.Dialog = "";
+		this.actionQueue = [];
+		this.CurrentAction = null;
+		this.Pos = new Point(0, 0);
+		this.SMPos = new SearchmapPoint(0, 0);
+		this.BBox = new Region();
+		this.DialogName = ieStrRef.INVALID;
+		this.CurrentActionState = 0;
+		this.CurrentActionTarget = 0;
+		this.CurrentActionInterruptible = true;
+		this.CurrentActionTicks = 0;
+		this.Scripts = new Array(MAX_SCRIPTS).fill(null);
+		this.scriptLevel = 0;
+		this.Ticks = 0;
+		this.AdjustedTicks = 0;
+		this.ScriptTicks = 0;
+		this.IdleTicks = 0;
+		this.AuraCooldown = 0;
+		this.TriggerCountdown = 0;
+		this.locals = new ieVarsMap();
+		this.objects = new StoredObjects();
+		this.UnselectableTimer = 0;
+		this.UnselectableType = 0;
+		this.weightsAsCases = 0;
+		this.SpellHeader = 0;
+		this.SpellResRef = "";
+		this.InterruptCasting = false;
+
+		if (type === ScriptableType.ST_ACTOR) {
+			this.InternalFlags = IF.VISIBLE | IF.USEDSAVE;
+			if (this.startActive) this.InternalFlags |= IF.ACTIVE;
+		} else {
+			this.InternalFlags = IF.ACTIVE | IF.VISIBLE | IF.NOINT;
+		}
+		this.resetCastingState();
+		this.clearTriggers();
+		this.addTrigger(new TriggerEntry(TRIGGER.oncreation));
+	}
+
+	svc() {
+		return {
+			hasFeature: () => false,
+			getGameTime: () => 0,
+			defaultTicksPerSec: 15,
+			triggerSaved: () => false,
+			getScriptableByGlobalID: () => null,
+			...this.services,
+		};
+	}
+
+	/** GetLocal (Scriptable.cpp:73–81). */
+	getLocal(key, fallback) {
+		const entry = this.locals.find(key);
+		return entry !== undefined ? entry.value : fallback;
+	}
+
+	/** SetScriptName (Scriptable.cpp:83–88) — MakeVariable strips spaces. */
+	setScriptName(text) {
+		this.scriptName = makeVariable(text);
+	}
+	getScriptName() {
+		return this.scriptName;
+	}
+
+	/** SetDialog (Scriptable.cpp:95–100). */
+	setDialog(resref) {
+		if (resref !== "") this.Dialog = resref;
+	}
+	getDialog() {
+		return this.Dialog;
+	}
+
+	getCurrentArea() {
+		return this.area;
+	}
+	setMap(map) {
+		this.area = map;
+	}
+
+	/** SetSpellResRef (Scriptable.cpp:140–143). */
+	setSpellResRef(resref) {
+		this.SpellResRef = resref;
+	}
+
+	drawingRegion() {
+		return this.BBox;
+	}
+
+	immediateEvent() {
+		this.InternalFlags |= IF.FORCEUPDATE;
+	}
+
+	/** IsPC (Scriptable.cpp:155–159) — EA <= CHARMED. */
+	isPC() {
+		if (this.Type !== ScriptableType.ST_ACTOR) return false;
+		return this.getStat(IE.IE_EA) <= IE.EA_CHARMED;
+	}
+
+	setWait(time) {
+		this.WaitCounter = time;
+	}
+	getWait() {
+		return this.WaitCounter;
+	}
+
+	leftDialog() {
+		this.addTrigger(new TriggerEntry(TRIGGER.wasindialog));
+	}
+	hide() {
+		this.InternalFlags &= ~IF.VISIBLE;
+	}
+	unhide() {
+		this.InternalFlags |= IF.VISIBLE;
+	}
+	interrupt() {
+		this.InternalFlags &= ~IF.NOINT;
+	}
+	noInterrupt() {
+		this.InternalFlags |= IF.NOINT;
+	}
+	deactivate() {
+		this.InternalFlags &= ~(IF.ACTIVE | IF.IDLE);
+	}
+	activate() {
+		this.InternalFlags |= IF.ACTIVE;
+		this.InternalFlags &= ~IF.IDLE;
+	}
+	partyRested() {
+		this.addTrigger(new TriggerEntry(TRIGGER.partyrested));
+	}
+
+	getInternalFlag() {
+		return this.InternalFlags;
+	}
+	setInternalFlag(value, mode) {
+		this.InternalFlags = setBits(this.InternalFlags, value, mode);
+	}
+
+	// --- triggers (Scriptable.cpp:629–694) ---
+	clearTriggers() {
+		this.triggers = [];
+	}
+	addTrigger(trigger) {
+		this.triggers.push(trigger);
+		this.immediateEvent();
+		this.setLastTrigger(trigger.triggerID, trigger.param1);
+	}
+	setLastTrigger(triggerID, scriptableID) {
+		const { triggerSaved } = this.svc();
+		if (triggerSaved(triggerID)) {
+			this.objects.LastTrigger = scriptableID;
+		}
+	}
+	matchTrigger(id, param = 0) {
+		for (const trigger of this.triggers) {
+			if (trigger.triggerID !== id) continue;
+			if (param && trigger.param1 !== param) continue;
+			return true;
+		}
+		return false;
+	}
+	getMatchingTrigger(id, notflags = 0) {
+		for (const trigger of this.triggers) {
+			if (trigger.triggerID !== id) continue;
+			if (notflags & trigger.flags) continue;
+			return trigger;
+		}
+		return null;
+	}
+
+	// --- action queue (Scriptable.cpp:371–505) ---
+	addAction(aC) {
+		this.actionQueue.push(aC);
+	}
+	addActionInFront(aC) {
+		this.actionQueue.unshift(aC);
+	}
+	getCurrentAction() {
+		return this.CurrentAction;
+	}
+	getNextAction() {
+		return this.actionQueue.length ? this.actionQueue[0] : null;
+	}
+	popNextAction() {
+		return this.actionQueue.length ? this.actionQueue.shift() : null;
+	}
+	releaseCurrentAction() {
+		this.CurrentAction = null;
+		this.CurrentActionState = 0;
+		this.CurrentActionTarget = 0;
+		this.CurrentActionInterruptible = true;
+		this.CurrentActionTicks = 0;
+	}
+	/** ClearActions (Scriptable.cpp:439–487) — skipFlags preservation law. */
+	clearActions(skipFlags = 0) {
+		let savedCurrentAction = false;
+		if (this.pst_flags && this.CurrentAction && this.CurrentAction.actionID === ClearActionsID) {
+			this.releaseCurrentAction();
+		} else {
+			if (
+				skipFlags === 3 &&
+				(this.CurrentActionInterruptible === false || this.InternalFlags & IF.NOINT)
+			) {
+				savedCurrentAction = true;
+			} else {
+				this.releaseCurrentAction();
+			}
+			for (let i = 0; i < this.actionQueue.length; i++) {
+				const aC = this.actionQueue[i];
+				if (skipFlags === 3 && aC === this.CurrentAction && savedCurrentAction) continue;
+				this.actionQueue.splice(i, 1);
+				i--;
+			}
+		}
+		if (savedCurrentAction) return;
+		this.WaitCounter = 0;
+		this.objects.LastTarget = 0;
+		this.objects.LastTargetPos.invalidate();
+		this.objects.LastSpellTarget = 0;
+		if (this.Type === ScriptableType.ST_ACTOR) this.interrupt();
+		else this.noInterrupt();
+	}
+	stop(flags = 0) {
+		this.clearActions(flags);
+	}
+
+	/** InMove (Scriptable.cpp:556–565) — Actor movement state. */
+	inMove() {
+		if (this.Type !== ScriptableType.ST_ACTOR) return false;
+		return this.hasMovementInProgress();
+	}
+
+	// --- timers (Scriptable.cpp:1654–1687) ---
+	timerActive(ID) {
+		const t = this.scriptTimers.get(ID);
+		if (t === undefined) return false;
+		return t > this.svc().getGameTime();
+	}
+	timerExpired(ID) {
+		const t = this.scriptTimers.get(ID);
+		if (t === undefined) return false;
+		if (t <= this.svc().getGameTime()) {
+			this.scriptTimers.delete(ID); // expired timers become inactive
+			return true;
+		}
+		return false;
+	}
+	startTimer(ID, expiration) {
+		const { getGameTime, defaultTicksPerSec } = this.svc();
+		const newTime = getGameTime() + expiration * defaultTicksPerSec;
+		this.scriptTimers.set(ID, newTime);
+	}
+
+	getGlobalID() {
+		return this.globalID;
+	}
+
+	/** GetVisualRange (Scriptable.cpp:1644–1652). */
+	getVisualRange() {
+		if (this.pst_flags || this.Type !== ScriptableType.ST_ACTOR) {
+			return Scriptable.VOODOO_VISUAL_RANGE;
+		}
+		return this.getStat(IE.IE_VISUALRANGE);
+	}
+
+	/** AuraPolluted (Scriptable.cpp:1626–1642). */
+	auraPolluted() {
+		if (this.Type !== ScriptableType.ST_ACTOR || this.AuraCooldown === 0) return false;
+		if (this.getStat(IE.IE_AURACLEANSING)) {
+			this.AuraCooldown = 0;
+			return false;
+		}
+		return true;
+	}
+
+	/** GetName (Scriptable.cpp:1600–1620). */
+	getName() {
+		switch (this.Type) {
+			case ScriptableType.ST_PROXIMITY:
+				return "Proximity";
+			case ScriptableType.ST_TRIGGER:
+				return "Trigger";
+			case ScriptableType.ST_TRAVEL:
+				return "Travel";
+			case ScriptableType.ST_DOOR:
+				return "Door";
+			case ScriptableType.ST_CONTAINER:
+				return "Container";
+			case ScriptableType.ST_AREA:
+				return "Area";
+			case ScriptableType.ST_GLOBAL:
+				return "Global";
+			case ScriptableType.ST_ACTOR:
+				return this.getLongName();
+			default:
+				return "NONE";
+		}
+	}
+
+	/** SetPos (Scriptable.h:330–334). */
+	setPos(pos) {
+		this.Pos = new Point(pos.x, pos.y);
+		this.SMPos = new SearchmapPoint(pos);
+	}
+
+	resetCastingState() {
+		this.SpellHeader = 0;
+		this.SpellResRef = "";
+		this.InterruptCasting = false;
+	}
+
+	// --- abstract: filled by Actor / later slices (GameScript wave 4) ---
+	getStat(_id) {
+		throw new Error("Scriptable.getStat is abstract (Actor)");
+	}
+	getLongName() {
+		throw new Error("Scriptable.getLongName is abstract (Actor)");
+	}
+	hasMovementInProgress() {
+		throw new Error("Scriptable.hasMovementInProgress is abstract (Movable)");
+	}
+	update() {
+		throw new Error("Scriptable.update is abstract");
+	}
+	dump() {
+		throw new Error("Scriptable.dump is abstract");
+	}
+}
+
+Scriptable.VOODOO_VISUAL_RANGE = 28; // Scriptable.cpp:34

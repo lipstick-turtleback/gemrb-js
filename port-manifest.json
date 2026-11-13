@@ -2886,14 +2886,22 @@
 			"functions": 64,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
+			"tests": ["packages/engine/test/scriptable.test.js"],
+			"round": 321,
+			"notes": "base state slice done: vocabularies (SCR/IF/TRAP/TRIGGER/CT/XP), TriggerEntry/StoredObjects, construction/globalID, accessors/flags/triggers/timers/action-queue, GetVisualRange/AuraPolluted/IsPC/GetName/SetPos; executor (Update/TickScripting/ExecuteScript/ProcessActions) + spellcasting pending (GameScript wave 4)"
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
+			"tests": ["packages/engine/test/scriptable.test.js"],
+			"round": 321,
+			"notes": "base state slice done: vocabularies (SCR/IF/TRAP/TRIGGER/CT/XP), TriggerEntry/StoredObjects, construction/globalID, accessors/flags/triggers/timers/action-queue, GetVisualRange/AuraPolluted/IsPC/GetName/SetPos; executor (Update/TickScripting/ExecuteScript/ProcessActions) + spellcasting pending (GameScript wave 4)"
 		},
 		"core/Scriptable/Selectable.cpp": {
 			"loc": 119,

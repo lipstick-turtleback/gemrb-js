@@ -6948,3 +6948,32 @@ SaveGameIterator) are behavioral depth that rides on Actor (wave 2).
   SaveGameIterator → platform fs + core sav.js (seam); DirectoryImporter →
   core directory-source.js (seam). These are the resource pipeline already
   ported behaviorally in core.
+
+## 2026-11-13 — round 321: WAVE 2 begins — Scriptable base state slice
+
+`core/Scriptable/Scriptable.h/.cpp` partial — the base state/accessor/trigger/
+timer/action-queue slice verified (184 engine pins). Scriptable is the base
+for Actor/Door/Container/InfoPoint/Area; the executor + spellcasting methods
+ride on GameScript (wave 4) and are abstract here.
+
+- **Vocabularies**: SCR_* script slots (MAX_SCRIPTS 8, AI_SCRIPT_LEVEL 4),
+  PORTAL_*, TRAP_*/TRAVEL_PARTY/INFO_DOOR trigger flags, IF_* internal flags
+  (RUNFLAGS, STOPATTACK composites), CT_* travel returns, XP_* bonus types,
+  the full trigger_* ID table, TEF_PROCESSED_EFFECTS.
+- **TriggerEntry/StoredObjects** records (LastSpellOnMe 0xffffffff default).
+- **Construction**: globalActorCounter starts 10000 (module state +
+  resetGlobalActorCounter test seam); actor flags VISIBLE|USEDSAVE (+ACTIVE if
+  START_ACTIVE), non-actor ACTIVE|VISIBLE|NOINT; the oncreation trigger calls
+  ImmediateEvent → IF_FORCEUPDATE is set at construction (faithful — caught by
+  the test). resetCastingState + clearTriggers + oncreation.
+- **Methods**: GetLocal (ieVarsMap), SetScriptName (MakeVariable), SetDialog
+  (empty no-clear), flags (hide/unhide/interrupt/noInterrupt/activate/
+  deactivate/immediateEvent), triggers (add/match/getMatching with notflags/
+  clear, SetLastTrigger gated on TF_SAVED), action queue (add/addInFront/
+  getNext/pop/release/ClearActions skipFlags-3 uninterruptible preservation),
+  timers (start/active/expired one-shot consume), GetVisualRange (pst/non-actor
+  → VOODOO 28, actor → IE_VISUALRANGE), AuraPolluted (improved alacrity
+  cleanses), IsPC (EA<=CHARMED), GetName, SetPos (Pos + SMPos).
+- Stat-dependent methods call this.getStat/getLongName/hasMovementInProgress
+  (abstract in the base, provided by Actor/Movable subclasses). Host reads
+  (HasFeature/GameTime/trigger flags/area lookup) injected.
