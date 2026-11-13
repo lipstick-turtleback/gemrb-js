@@ -232,12 +232,13 @@ export class WorldMap {
 	/** GetArea (WorldMap.cpp:159–203) — AreaName, AreaResRef, FLEXIBLE_WMAP rounded. */
 	getArea(areaName) {
 		const { hasFeature } = this.svc();
+		const key = areaName.toLowerCase();
 		const n = this.area_entries.length;
 		for (let i = n - 1; i >= 0; i--) {
-			if (areaName === this.area_entries[i].AreaName) return this.area_entries[i];
+			if (key === this.area_entries[i].AreaName.toLowerCase()) return this.area_entries[i];
 		}
 		for (let i = n - 1; i >= 0; i--) {
-			if (areaName === this.area_entries[i].AreaResRef) return this.area_entries[i];
+			if (key === this.area_entries[i].AreaResRef.toLowerCase()) return this.area_entries[i];
 		}
 		if (!hasFeature(GFFlags.FLEXIBLE_WMAP)) return null;
 		const areaID = parseInt(areaName.slice(2), 10) || 0;
@@ -250,13 +251,14 @@ export class WorldMap {
 
 	/** GetArea with index out (WorldMap.cpp:171–203). */
 	getAreaIndex(areaName) {
+		const key = areaName.toLowerCase();
 		const n = this.area_entries.length;
 		for (let i = n - 1; i >= 0; i--) {
-			if (areaName === this.area_entries[i].AreaName)
+			if (key === this.area_entries[i].AreaName.toLowerCase())
 				return { entry: this.area_entries[i], index: i };
 		}
 		for (let i = n - 1; i >= 0; i--) {
-			if (areaName === this.area_entries[i].AreaResRef)
+			if (key === this.area_entries[i].AreaResRef.toLowerCase())
 				return { entry: this.area_entries[i], index: i };
 		}
 		return { entry: null, index: n };

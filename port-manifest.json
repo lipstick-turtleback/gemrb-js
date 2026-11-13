@@ -1646,7 +1646,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 363,
+			"round": 364,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1655,10 +1655,11 @@
 				"packages/engine/test/gold-actions.test.js",
 				"packages/engine/test/game-update.test.js",
 				"packages/engine/test/map-update.test.js",
-				"packages/engine/test/info-point.test.js"
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1715,11 +1716,12 @@
 				"packages/engine/test/action-links.test.js",
 				"packages/engine/test/action-links-batch2.test.js",
 				"packages/engine/test/gold-actions.test.js",
-				"packages/engine/test/token-actions.test.js"
+				"packages/engine/test/token-actions.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 359,
+			"round": 364,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1736,10 +1738,11 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/action-links.test.js",
 				"packages/engine/test/action-links-batch2.test.js",
-				"packages/engine/test/token-actions.test.js"
+				"packages/engine/test/token-actions.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 359,
-			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open."
+			"round": 364,
+			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables."
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -1772,10 +1775,11 @@
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
-				"packages/engine/test/perception.test.js"
+				"packages/engine/test/perception.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 357,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open."
+			"round": 364,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open. MoveBetweenAreasCore and the entries-table lookup support direct travel actions."
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -2518,14 +2522,15 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Destination transfer, fog, death finalization and movement primitives remain pending.",
-			"round": 363,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct.",
+			"round": 364,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/area-xp-triggers.test.js",
 				"packages/engine/test/map-update.test.js",
-				"packages/engine/test/info-point.test.js"
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2535,14 +2540,15 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Destination transfer, fog, death finalization and movement primitives remain pending.",
-			"round": 363,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrances, area flags and direction flags support scripted travel.",
+			"round": 364,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/area-xp-triggers.test.js",
 				"packages/engine/test/map-update.test.js",
-				"packages/engine/test/info-point.test.js"
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			]
 		},
 		"core/MapMgr.h": {
@@ -2964,10 +2970,11 @@
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/token-actions.test.js",
 				"packages/engine/test/map-update.test.js",
-				"packages/engine/test/info-point.test.js"
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 363,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release."
+			"round": 364,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -2985,10 +2992,11 @@
 				"packages/engine/test/combat-info.test.js",
 				"packages/engine/test/targets-valid.test.js",
 				"packages/engine/test/fxopcodes.test.js",
-				"packages/engine/test/map-update.test.js"
+				"packages/engine/test/map-update.test.js",
+				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 362,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial."
+			"round": 364,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Position reset and movement-command entry points support travel."
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
@@ -3677,9 +3685,12 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending.",
-			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. Tile cell dimensions supply direction-based arrival placement.",
+			"tests": [
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/area-transfer.test.js"
+			],
+			"round": 364
 		},
 		"core/TileOverlay.cpp": {
 			"loc": 96,
@@ -3793,9 +3804,12 @@
 			"wave": 5,
 			"status": "verified",
 			"target": "packages/engine/src/core/WorldMap.js",
-			"tests": ["packages/engine/test/worldmap.test.js"],
-			"round": 319,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core"
+			"tests": [
+				"packages/engine/test/worldmap.test.js",
+				"packages/engine/test/area-transfer.test.js"
+			],
+			"round": 364,
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core ResRef area lookup is case-insensitive."
 		},
 		"core/WorldMap.h": {
 			"loc": 203,
@@ -5357,8 +5371,8 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap runs the area pass and direct region entry. Port actor state/death, WalkTo/DoStep, fog, destination transfer and spawn primitives.",
-			"cites": ["Map.cpp:258–354", "Map.cpp:424–646", "Actor.cpp:5788"],
+			"detail": "AreaMap runs region entry and direct travel. Port actor state/death, WalkTo/DoStep, fog, landing-cell adjustment, the deferred MoveToArea effect and spawn primitives.",
+			"cites": ["Map.cpp:424–646", "Actor.cpp:5139/5788", "FXOpcodes.cpp:5493"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

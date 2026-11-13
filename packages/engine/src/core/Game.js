@@ -4,6 +4,7 @@
 import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
+import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
@@ -58,6 +59,8 @@ export class Game extends Scriptable {
 		this.maps = [];
 		this.mapIndex = -1;
 		this.currentArea = "";
+		this.worldMapArea = "";
+		this.loadMos = "";
 		this.anotherArea = "";
 		this.lastMasterArea = "";
 		this.masterAreas = new Set();
@@ -116,6 +119,14 @@ export class Game extends Scriptable {
 
 	getNPC(index) {
 		return this.npcs[index] ?? null;
+	}
+
+	/** MoveFamiliars (Game.cpp:2597–2604). */
+	moveFamiliars(area, position, face) {
+		for (const npc of this.npcs) {
+			if (npc.getBase(IE.IE_EA) === IE.EA_FAMILIAR && npc.getCurrentArea())
+				moveBetweenAreasCore(this, npc, area, position, face, true);
+		}
 	}
 
 	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1273–1327). */

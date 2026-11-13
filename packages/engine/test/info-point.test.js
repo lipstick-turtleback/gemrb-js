@@ -291,8 +291,8 @@ test("party travel checks distance, familiars and selection, and rate-limits gat
 	const trace = [];
 	const map = area({
 		gatherPartyFeedback: () => trace.push("gather"),
-		moveToNewArea: (...args) => trace.push(args),
 	});
+	map.moveToNewArea = (...args) => trace.push(args.slice(0, 5));
 	const game = new Game();
 	const pc = addActor(map, 110, 110, 1);
 	const other = addActor(map, 511, 110, 2);

@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import assert from "node:assert/strict";
+import test from "node:test";
+import { parseIds } from "@grb/core";
+import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
+import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
+import { CT, TRAVEL_PARTY } from "../src/core/Scriptable/Scriptable.js";
+import {
+	Actor,
+	ADIRF,
+	AreaMap,
+	DNJ,
+	Game,
+	GFFlags,
+	IE,
+	IE_ANI,
+	IF,
+	initializeIEScript,
+	MovementState,
+	Orient,
+	Point,
+	SearchmapPoint,
+	Table,
+	TileMap,
+	WMP_ENTRY,
+	WMPAreaEntry,
+	WorldMap,
+} from "../src/index.js";
+
+const handlers = Object.fromEntries(travelActionLinks.map(([name, handler]) => [name, handler]));
+const actorAt = (map, party = 0) => {
+	const actor = new Actor({ InParty: party });
+	actor.setPos(new Point(110, 110));
+	actor.activate();
+	map.addActor(actor, true);
+	return actor;
+};
+
+test("entrances preserve the facing offset and fall back in compass-flag order", () => {
+	const messages = [];
+	const map = new AreaMap("ar2000", new TileMap({ XCellCount: 10, YCellCount: 8 }), {
+		log: (level) => messages.push(level),
+	});
+	for (const [face, x] of [
+		[Orient.N, 68],
+		[Orient.S, 132],
+		[Orient.W, 100],
+		[Orient.E, 100],
+	]) {
+		const name = `gate${face}`;
+		map.addEntrance(name, new Point(100, 120), face);
+		assert.deepEqual(map.resolveEntrance(name, ADIRF.WEST), { pos: new Point(x, 120), face });
+	}
+	for (const [flags, x, y] of [
+		[ADIRF.NORTH | ADIRF.EAST, 320, 64],
+		[ADIRF.EAST, 640, 256],
+		[ADIRF.SOUTH, 320, 448],
+		[ADIRF.WEST, 0, 256],
+		[ADIRF.CENTER, 320, 256],
+		[0, 640, 512],
+	]) {
+		assert.deepEqual(map.resolveEntrance("", flags), { pos: new Point(x, y), face: -1 });
+	}
+	assert.deepEqual(map.resolveEntrance("Gate8", ADIRF.CENTER), {
+		pos: new Point(320, 256),
+		face: -1,
+	});
+	assert.deepEqual(messages, ["warning", "error"]);
+});
+
+test("core transfer preserves actions and identity, adjusts the landing cell and keeps the current view", () => {
+	const events = [];
+	const worldMap = new WorldMap();
+	const entry = new WMPAreaEntry();
+	entry.AreaName = "AR2000";
+	worldMap.area_entries.push(entry);
+	const game = new Game({
+		getWorldMap: () => worldMap,
+		centerOnActor: (actor) => events.push(["center", actor]),
+	});
+	const source = new AreaMap("AR1000", new TileMap(), {
+		clearSearchMapFor: (actor) => events.push(["source clear", actor]),
+	});
+	const dest = new AreaMap("AR2000", new TileMap(), {
+		clearSearchMapFor: (actor) => events.push(["dest clear", actor]),
+		blockSearchMapFor: (actor) => events.push(["dest block", actor]),
+		adjustPosition: (tile) => {
+			tile.x++;
+		},
+	});
+	game.addMap(source);
+	game.addMap(dest);
+	game.getMap("AR1000", true);
+	const pc = actorAt(source, 1);
+	const id = pc.getGlobalID();
+	pc.setMovementState(MovementState.Moving);
+	pc.pathTries = 3;
+	pc.actionQueue.push({ actionID: 99 });
+	assert.equal(moveBetweenAreasCore(game, pc, "missing", new Point(32, 24), Orient.N, true), false);
+	assert.equal(pc.getCurrentArea(), source);
+	assert.equal(pc.inMove(), true);
+	assert.equal(moveBetweenAreasCore(game, pc, "ar2000", new Point(33, 25), Orient.N, true), true);
+	assert.equal(source.getActorByGlobalID(id), null);
+	assert.equal(dest.getActorByGlobalID(id), pc);
+	assert.equal(game.getCurrentArea(), source);
+	assert.equal(pc.AreaName, "AR2000");
+	assert.equal(pc.inMove(), false);
+	assert.equal(pc.pathTries, 0);
+	assert.equal(pc.getNextAction().actionID, 99);
+	assert.equal(pc.getStance(), IE_ANI.READY);
+	assert.equal(pc.getOrientation(), Orient.N);
+	assert.deepEqual(pc.Pos, new Point(56, 30));
+	assert.deepEqual(pc.SMPos, new SearchmapPoint(3, 2));
+	assert.deepEqual(pc.Destination, pc.Pos);
+	assert.equal(entry.getAreaStatus(), WMP_ENTRY.VISIBLE | WMP_ENTRY.VISITED);
+	assert.deepEqual(
+		events.map(([name]) => name),
+		["source clear", "dest clear", "dest clear", "dest block", "center"],
+	);
+	pc.setBase(IE.IE_DONOTJUMP, DNJ.FIT);
+	moveBetweenAreasCore(game, pc, "AR2000", new Point(33, 25), -1, true);
+	assert.deepEqual(pc.Pos, new Point(33, 25));
+	assert.equal(pc.getOrientation(), Orient.N);
+	assert.equal(dest.actors.length, 1);
+});
+
+test("whole-party and selected travel visit local PCs and eligible NPCs in reverse roster order", () => {
+	const events = [];
+	const worldMap = new WorldMap();
+	const entry = new WMPAreaEntry();
+	entry.AreaName = "AR2000";
+	worldMap.area_entries.push(entry);
+	const game = new Game({
+		getWorldMap: () => worldMap,
+		autosaveTravel: () => events.push("autosave"),
+	});
+	const source = new AreaMap("AR1000", new TileMap());
+	const dest = new AreaMap("AR2000", new TileMap());
+	dest.addEntrance("gate", new Point(100, 100), Orient.S);
+	game.addMap(source);
+	game.addMap(dest);
+	const add = (map, name, roster, ea, selected) => {
+		const actor = actorAt(map);
+		actor.setBase(IE.IE_EA, ea);
+		actor.Selected = selected;
+		actor.movementCommand = (command) => events.push([name, command]);
+		roster.push(actor);
+		return actor;
+	};
+	const pc = add(source, "pc1", game.pcs, IE.EA_PC, 1);
+	add(source, "pc2", game.pcs, IE.EA_PC, 0);
+	add(dest, "remote", game.pcs, IE.EA_PC, 1);
+	add(source, "familiar", game.npcs, IE.EA_FAMILIAR, 1);
+	add(source, "neutral", game.npcs, IE.EA_NEUTRAL, 1);
+	add(source, "cutoff", game.npcs, IE.EA_GOODCUTOFF, 0);
+	const command = 'LeaveArea("AR2000",[132.100],0)';
+	source.moveToNewArea("AR2000", "gate", 0, CT.WHOLE, pc, game);
+	assert.deepEqual(events, ["autosave", ["pc2", command], ["pc1", command], ["familiar", command]]);
+	assert.equal(game.worldMapArea, "AR2000");
+	events.length = 0;
+	source.moveToNewArea("AR2000", "gate", 0, CT.MOVE_SELECTED, pc, game);
+	assert.deepEqual(events, [
+		["pc1", command],
+		["neutral", command],
+		["familiar", command],
+	]);
+	events.length = 0;
+	dest.AreaFlags = 1;
+	source.moveToNewArea("AR2000", "gate", 0, CT.WHOLE, pc, game);
+	assert.equal(events[0][0], "pc2");
+});
+
+test("travel links apply loading art, entries table coordinates, movement effect and IWD2 guards", () => {
+	const calls = [];
+	const game = new Game({
+		loadTable: (name) => (name === "entries" ? new Table("2DA V1.0\n*\nGATE\nAR2000 45.54") : null),
+		createMovementEffect: (...args) => {
+			calls.push(args);
+			return true;
+		},
+	});
+	const source = new AreaMap("AR1000", new TileMap());
+	const dest = new AreaMap("AR2000", new TileMap());
+	game.addMap(source);
+	game.addMap(dest);
+	const pc = actorAt(source, 1);
+	const npc = actorAt(source);
+	game.pcs.push(pc);
+	const rt = { variables: { game }, matching: { getScriptableFromObject: () => npc } };
+	const action = {
+		string0Parameter: "AR2000",
+		string1Parameter: "GATE",
+		pointParameter: new Point(1, 2),
+		int0Parameter: -1,
+	};
+	handlers.leavearealuapanic(pc, action, rt);
+	assert.equal(game.loadMos, "gate");
+	assert.equal(pc.getCurrentArea(), source);
+	handlers.forceleavearealua(pc, action, rt);
+	assert.deepEqual(calls, [[npc, "ar2000", action.pointParameter, -1]]);
+	assert.equal(npc.getCurrentArea(), source);
+	pc.CurrentAction = action;
+	handlers.leavearealuaentry(pc, action, rt);
+	assert.deepEqual(pc.Pos, new Point(45, 54));
+	assert.equal(pc.getCurrentArea(), dest);
+	assert.equal(pc.CurrentAction, null);
+	assert.deepEqual(action.pointParameter, new Point(45, 54));
+	assert.equal(action.string1Parameter, "");
+	game.services.hasFeature = (flag) => flag === GFFlags.RULES_3ED;
+	game.services.saveAsOriginal = true;
+	handlers.movebetweenareaseffect(npc, action, rt);
+	assert.equal(calls.length, 1);
+	assert.equal(npc.getCurrentArea(), source);
+});
+
+test("a mounted travel region moves the party through the real LeaveArea script dispatcher", () => {
+	const services = {};
+	const game = new Game(services);
+	const symbols = {
+		action: parseIds("IDS\n91 LeaveArea(S:Area*,P:Point*,I:Face*)"),
+		trigger: parseIds("IDS\n0x23 True()"),
+		object: parseIds("IDS\n1 Myself"),
+		instant: parseIds("IDS\n9 NoAction"),
+	};
+	const layout = new Table("2DA V1.0\n0\nDATA 1\nOBJECT_IDS_COUNT 1 ea\nMAX_OBJECT_NESTING 1");
+	const { runtime } = initializeIEScript({
+		game,
+		loadSymbol: (name) => symbols[name],
+		loadTable: () => layout,
+	});
+	services.scriptRuntime = runtime;
+	const tiles = new TileMap();
+	const source = new AreaMap("AR1000", tiles, services);
+	const dest = new AreaMap("AR2000", new TileMap());
+	dest.addEntrance("Gate", new Point(400, 200), Orient.N);
+	services.loadMap = () => dest;
+	game.addMap(source);
+	game.getMap("AR1000", true);
+	const pc = actorAt(source, 1);
+	const familiar = actorAt(source);
+	familiar.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+	game.pcs.push(pc);
+	game.npcs.push(familiar);
+	const exit = tiles.addInfoPoint(
+		{
+			name: "exit",
+			type: 2,
+			flags: TRAVEL_PARTY,
+			destination: "AR2000",
+			entrance: "Gate",
+			bbox: { x: 100, y: 100, w: 30, h: 30 },
+		},
+		source,
+	);
+	pc.useExit(exit.getGlobalID());
+	game.updateScripts();
+	assert.equal(game.getCurrentArea(), source);
+	assert.deepEqual(dest.actors, [pc, familiar]);
+	assert.deepEqual(source.actors, []);
+	assert.equal(pc.InternalFlags & IF.USEEXIT, 0);
+	assert.equal(pc.UsedExit, "exit");
+	assert.equal(pc.CurrentAction, null);
+	assert.deepEqual(pc.Pos, new Point(368, 200));
+	assert.deepEqual(familiar.Pos, pc.Pos);
+	assert.equal(pc.getOrientation(), Orient.N);
+});

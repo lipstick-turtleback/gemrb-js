@@ -6,7 +6,9 @@ import { InfoPoint } from "./Scriptable/InfoPoint.js";
 import { IF, INFO_DOOR, PORTAL_CURSOR, TRAP } from "./Scriptable/Scriptable.js";
 
 export class TileMap {
-	constructor({ doors = [], containers = [] } = {}) {
+	constructor({ doors = [], containers = [], XCellCount = 0, YCellCount = 0 } = {}) {
+		this.XCellCount = XCellCount;
+		this.YCellCount = YCellCount;
 		this.doors = doors;
 		this.containers = containers;
 		this.infoPoints = [];

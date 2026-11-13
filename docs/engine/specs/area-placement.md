@@ -104,9 +104,32 @@ actors with an area must be on the source map within 400 pixels. Whole-party
 travel also checks familiars; PST team movement bypasses gathering.
 `UseExit` rate-limits gather feedback and clears the reset bit when every PC
 stops. A destinationless region with slot zero emits `entered` and immediately
-runs that slot and its actions. Destination transfers still use the
-`MoveToNewArea` service (`Game.cpp:1273–1327`, `InfoPoint.cpp:62–87`,
+runs that slot and its actions. Destination exits call the direct
+`AreaMap.moveToNewArea` (`Game.cpp:1273–1327`, `InfoPoint.cpp:62–87`,
 `Map.cpp:357–395`).
+
+The direct transfer loads the destination without changing the current map.
+For whole-party travel it records the nearest world-map entry and requests
+an autosave before issuing commands when the destination allows saving.
+It then visits local PCs in reverse roster order, followed by local NPCs
+with EA strictly below the good cutoff. Selected travel uses the selected
+local actors from both rosters. Single-actor travel uses the triggering
+actor. Each actor clears the exit latch and its current orders, queues
+the generated `LeaveArea` action, and processes it immediately
+(`Map.cpp:258–354`, `Actor.cpp:11545–11551`).
+
+`LeaveArea`, `LeaveAreaLUA`, and `ForceLeaveAreaLUA` share the transfer
+behavior. The second string sets loading art when present. The entry
+variant first treats that string as loading art and then reads
+`entries.2da` at the destination row and entry column. Its parsed
+coordinates replace the action's point before transfer. The panic
+variants only set loading art. `MoveBetweenAreas` and its effect alias
+request the optional travel visual and share the same move or defer gate.
+Nonpersistent movement effects use a service. IWD2 original-save mode
+reports deferred success for nonparty actors crossing to a different area.
+A successful `LeaveArea` for the first PC also transfers familiars with
+an area (`Actions.cpp:2671–2684,3194–3275`, `GSUtils.cpp:1365–1417,2005–2016`,
+`Game.cpp:2597–2604`).
 
 `MoveBetweenAreasCore` loads the destination without changing the current
 map, removes and reattaches the existing actor, then calls `SetPosition`
@@ -117,6 +140,12 @@ keeps actions that may be valid after the move (`Map.cpp:2588–2600`).
 (`Map.cpp:1742–1752`). The area's backlink and initial equipment setup are
 separate concerns (`Actor.cpp:5080–5121`), and `SetPosition` clears the path
 and can adjust the landing point (`Actor.cpp:5139–5156`).
+The direct engine keeps the authored pixel if position adjustment leaves
+the search-map cell unchanged, and uses the new cell's center otherwise.
+The transfer updates the actor registries and search-map coordinates, marks
+previously unvisited world-map entries visible and visited for party
+crossings, and requests host centering. A failed load leaves the actor and
+its path in the source area.
 
 The browser stages the destination view and, on first entry, calls
 `bootArea({ mount: false })`. During asynchronous loading the source remains
@@ -172,11 +201,11 @@ The host's single-area session retains protagonist-only crossing
 for unflagged exits. Selected-only travel, familiars and allied NPCs
 outside the party are pending.
 
-### Deviation — snap to the nearest passable searchmap cell
+### Legacy host — snap to the nearest passable searchmap cell
 
-`Map::MoveToNewArea` just `SetPos` (`Map.cpp:312`): shipped areas author
-every entrance and WMP point on walkable ground. Our emulated CENTER spawn
-does not have that guarantee — measured on the demo disc, AR0601 (2560×1920
+GemRB passes the arrival point through `Actor::SetPosition` with adjustment
+enabled (`GSUtils.cpp:1410`, `Actor.cpp:5139–5156`). On the demo disc,
+AR0601 (2560×1920
 map px) has its exact center cell `(1280, 960)` **impassable**, while both
 entrances and their ±32 offset points are free. An impassable spawn freezes
 the PC because `packages/sim/src/pathfinder.js` `cellBlocked` refuses every

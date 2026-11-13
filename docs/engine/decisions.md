@@ -8079,3 +8079,21 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   Destination transfer, trap disarm actions, and the full ARE loader
   remain separate ports. The browser still runs the legacy sim.
 - Added eleven tests, including an original BG2 demo ARE mounting check.
+
+## 2026-11-14 — round 364: cross-area travel (waves 2, 4 and 5)
+
+- Ported `Map::MoveToNewArea`, entrance resolution, and actor removal
+  (`Map.cpp:258–354,2558–2604`). Whole-party and selected exits issue
+  generated `LeaveArea` actions through the direct script runtime.
+- Ported eight travel action links and `MoveBetweenAreasCore`
+  (`Actions.cpp:2671–2684,3194–3275`, `GSUtils.cpp:1365–1417,2005–2016`).
+  An unavailable destination leaves the actor in the source area.
+  Loading, autosave, landing-cell adjustment, travel VFX, and the deferred
+  `MoveToArea` effect use services.
+- Ported position reset and movement-command order
+  (`Actor.cpp:5139–5156,11545–11551`, `Movable.cpp:931–941`), familiar
+  transfer (`Game.cpp:2597–2604`), and case-insensitive world-map resref
+  lookup (`WorldMap.cpp:171–203`, `includes/ie_types.h:104`).
+- Five tests cover entrance fallbacks, transfer state, roster order, action
+  variants, and a travel region executing through the real dispatcher.
+  The browser continues to use the legacy sim.

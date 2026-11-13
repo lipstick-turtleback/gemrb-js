@@ -7,6 +7,7 @@ import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { GFFlags } from "./globals.js";
 import { RESREF_SIZE } from "./ie_types.js";
+import { Orient } from "./Orientation.js";
 import { Point } from "./Region.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
@@ -22,6 +23,8 @@ import {
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
+export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
+const AF_NOSAVE = 1; // Map.h:56
 
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
@@ -37,6 +40,8 @@ export class AreaMap extends Scriptable {
 		this.masterArea = services.masterArea ?? services.game?.masterArea(name) ?? false; // Map.cpp:198
 		// Map.h — the area type flags (AT_*), loaded from the ARE header.
 		this.AreaType = services.AreaType ?? 0;
+		this.AreaFlags = services.AreaFlags ?? 0;
+		this.entrances = [];
 	}
 
 	/** GetScriptRef (Map.h:434). */
@@ -168,7 +173,7 @@ export class AreaMap extends Scriptable {
 		const actor = this.actors[index];
 		actor.stop();
 		this.services.leaveParty?.(actor, game);
-		this.services.clearSearchMapFor?.(actor);
+		this.clearSearchMapFor(actor);
 		actor.setMap(null);
 		actor.AreaName = "";
 		this.actors.splice(index, 1);
@@ -259,7 +264,78 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** UseExit (Map.cpp:357–395). MoveToNewArea remains the area-transfer service. */
+	/** AddEntrance / GetEntrance (Map.cpp:2558–2578). */
+	addEntrance(name, pos, face) {
+		this.entrances.push({ name, pos: new Point(pos.x, pos.y), face: face & 0xffff });
+	}
+
+	getEntrance(name) {
+		return this.entrances.find((entrance) => entrance.name === name) ?? null;
+	}
+
+	/** Entrance placement (Map.cpp:284–330). */
+	resolveEntrance(name, direction) {
+		const entrance = name ? this.getEntrance(name) : null;
+		if (entrance) {
+			const { face, pos } = entrance;
+			let x = pos.x;
+			if (face > Orient.W && face < Orient.E) x -= 32;
+			else if (face < Orient.W || face > Orient.E) x += 32;
+			return { pos: new Point(x, pos.y), face };
+		}
+		const { log } = this.services;
+		if (name) log?.("error", "Invalid entrance", name, this.getScriptRef());
+		const width = (this.tileMap?.XCellCount ?? 0) * 64;
+		const height = (this.tileMap?.YCellCount ?? 0) * 64;
+		let pos;
+		if (direction & ADIRF.NORTH) pos = new Point(width / 2, 64);
+		else if (direction & ADIRF.EAST) pos = new Point(width, height / 2);
+		else if (direction & ADIRF.SOUTH) pos = new Point(width / 2, height - 64);
+		else if (direction & ADIRF.WEST) pos = new Point(0, height / 2);
+		else if (direction & ADIRF.CENTER) pos = new Point(width / 2, height / 2);
+		else {
+			log?.("warning", "Missing entrance and invalid direction", name, direction);
+			pos = new Point(width, height);
+		}
+		return { pos, face: -1 };
+	}
+
+	/** MoveToNewArea (Map.cpp:258–354). Loading, autosave and logging use services. */
+	moveToNewArea(newArea, entrance, direction, travel, actor, game) {
+		const destination = game.getMap(newArea, false);
+		if (travel & CT.GO_CLOSER) {
+			const entry = game.services.getWorldMap?.()?.findNearestEntry(newArea);
+			if (entry) game.worldMapArea = entry.AreaName;
+			if (destination && !(destination.AreaFlags & AF_NOSAVE)) game.services.autosaveTravel?.();
+		}
+		if (!destination) {
+			this.services.log?.("error", "Invalid map", newArea);
+			return;
+		}
+		const { pos, face } = destination.resolveEntrance(entrance, direction);
+		const command = `LeaveArea("${newArea}",[${pos.x}.${pos.y}],${face})`;
+		const runtime = this.services.scriptRuntime ?? game.services.scriptRuntime;
+		if (!(travel & (CT.GO_CLOSER | CT.SELECTED))) {
+			actor.movementCommand(command, runtime);
+			return;
+		}
+		for (const roster of [game.pcs, game.npcs]) {
+			for (let i = roster.length - 1; i >= 0; i--) {
+				const member = roster[i];
+				if (member.getCurrentArea() !== this) continue;
+				if (travel & CT.SELECTED && !member.isSelected()) continue;
+				if (
+					roster === game.npcs &&
+					travel & CT.GO_CLOSER &&
+					member.getStat(IE.IE_EA) >= IE.EA_GOODCUTOFF
+				)
+					continue;
+				member.movementCommand(command, runtime);
+			}
+		}
+	}
+
+	/** UseExit (Map.cpp:357–395). */
 	useExit(actor, info, game) {
 		const travel = info.checkTravel(actor, game);
 		if (travel === CT.GO_CLOSER) {
@@ -272,7 +348,7 @@ export class AreaMap extends Scriptable {
 		}
 		if (travel === CT.CANTMOVE || travel === CT.SELECTED) return;
 		if (info.Destination) {
-			this.services.moveToNewArea?.(info.Destination, info.EntranceName, 0, travel, actor);
+			this.moveToNewArea(info.Destination, info.EntranceName, 0, travel, actor, game);
 		} else if (info.Scripts[0]) {
 			info.addTrigger(new TriggerEntry(TRIGGER.entered, actor.getGlobalID()));
 			info.executeScript(1);
@@ -311,6 +387,33 @@ export class AreaMap extends Scriptable {
 			actor.setMap(this);
 			this.services.markVisited?.(actor, this);
 		}
+	}
+
+	/** RemoveActor (Map.cpp:2588–2604). Queued actions survive the area change. */
+	removeActor(actor) {
+		const index = this.actors.lastIndexOf(actor);
+		if (index < 0) {
+			this.services.log?.("warning", "RemoveActor: actor not found", actor);
+			return;
+		}
+		actor.clearPath(true);
+		this.clearSearchMapFor(actor);
+		actor.setMap(null);
+		actor.AreaName = "";
+		this.actors.splice(index, 1);
+	}
+
+	// Map.cpp:703–711,2680–2683. Tile-property and pathfinder seams.
+	clearSearchMapFor(actor) {
+		this.services.clearSearchMapFor?.(actor);
+	}
+
+	blockSearchMapFor(actor) {
+		this.services.blockSearchMapFor?.(actor);
+	}
+
+	adjustPosition(point, radius, size) {
+		this.services.adjustPosition?.(point, radius, size);
 	}
 
 	/** GetActor name and index overloads (Map.cpp:1969–1985,2084–2096). */

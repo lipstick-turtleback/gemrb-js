@@ -3,13 +3,39 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { ScriptableType, squaredDistance, withinRange } from "../Core.js";
-import { GFFlags } from "../globals.js";
-import { DiffMode } from "../ie_types.js";
+import { BitOp, GFFlags } from "../globals.js";
+import { DiffMode, RESREF_SIZE } from "../ie_types.js";
+import { clampToOrientation } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
+import { IE_ANI } from "../Scriptable/Movable.js";
 import { Scriptable } from "../Scriptable/Scriptable.js";
+import { WMP_ENTRY } from "../WorldMap.js";
 
 const { ST_ACTOR } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+/** MoveBetweenAreasCore (GSUtils.cpp:1382–1417). A failed load keeps the source intact. */
+export function moveBetweenAreasCore(game, actor, area, position, face, adjust) {
+	const source = actor.getCurrentArea();
+	const destination = area.slice(0, RESREF_SIZE).toLowerCase();
+	if (destination && destination !== source?.getScriptRef().toLowerCase()) {
+		const map = game.getMap(area, false);
+		if (!map) return false;
+		source?.removeActor(actor);
+		map.addActor(actor, true);
+		if (actor.InParty) {
+			const worldMap = game.services.getWorldMap?.(area);
+			const entry = worldMap?.getArea(destination);
+			if (entry && !(entry.getAreaStatus(false, worldMap.svc()) & WMP_ENTRY.VISITED))
+				entry.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.VISITED, BitOp.OR);
+		}
+	}
+	actor.setPosition(position, adjust);
+	actor.setStance(IE_ANI.READY);
+	if (face !== -1) actor.setOrientation(clampToOrientation(face), false);
+	if (actor.InParty) game.services.centerOnActor?.(actor);
+	return true;
+}
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 

@@ -203,10 +203,10 @@ test("region updates follow doors and containers, with portal, trap and travel g
 			drawPortal: (_, enable) => trace.push(["portal", enable]),
 			playEnterSound: () => trace.push("sound"),
 			dialogNoAreaMove: () => trace.push("dialog"),
-			moveToNewArea: () => trace.push("exit"),
 			updateSpawns: () => trace.push("spawns"),
 		},
 	);
+	map.moveToNewArea = () => trace.push("exit");
 	const pc = addActor(map, "pc", 0, { InParty: 1 });
 	pc.activate();
 	pc.useExit(travel.getGlobalID());

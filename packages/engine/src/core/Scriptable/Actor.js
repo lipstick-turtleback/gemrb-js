@@ -14,6 +14,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { bg2TimeStruct, ScriptableType, schedule } from "../Core.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
+import { Point, SearchmapPoint, Size } from "../Region.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { Movable } from "./Movable.js";
 import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
@@ -259,6 +260,48 @@ export class Actor extends Movable {
 
 	getDisarmingTrap() {
 		return this.disarmTrap;
+	}
+
+	/** Persistent (Actor.cpp:6332–6338). */
+	persistent() {
+		return Boolean(this.InParty || this.InternalFlags & IF.FROMGAME);
+	}
+
+	/** BlocksSearchMap (Actor.cpp:10815–10821). */
+	blocksSearchMap() {
+		return (
+			this.getStat(IE.IE_DONOTJUMP) < DNJ.UNHINDERED &&
+			!(this.InternalFlags & (IF.REALLYDIED | IF.JUSTDIED)) &&
+			!this.getStat(IE.IE_AVATARREMOVAL)
+		);
+	}
+
+	/** SetPosition (Actor.cpp:5139–5156) and MoveTo (Movable.cpp:931–941). */
+	setPosition(position, jump, radius = new Size(), size = -1) {
+		this.resetPathTries();
+		this.clearPath(true);
+		const area = this.getCurrentArea();
+		const exact = new Point(position.x, position.y);
+		const tile = new SearchmapPoint(exact);
+		const original = new SearchmapPoint(tile.x, tile.y);
+		if (jump && !(this.getStat(IE.IE_DONOTJUMP) & DNJ.FIT) && size && area) {
+			area.clearSearchMapFor(this);
+			area.adjustPosition(tile, radius, size);
+		}
+		const dest = tile.equals(original) ? exact : tile.toNavmapCenter();
+		area?.clearSearchMapFor(this);
+		this.setPos(dest);
+		this.oldPos = new Point(dest.x, dest.y);
+		this.Destination = new Point(dest.x, dest.y);
+		if (this.blocksSearchMap()) area?.blockSearchMapFor(this);
+	}
+
+	/** MovementCommand (Actor.cpp:11545–11551). */
+	movementCommand(command, runtime = this.services.scriptRuntime) {
+		this.useExit(0);
+		this.stop();
+		this.addAction(runtime.generateAction(command), runtime);
+		this.processActions(runtime);
 	}
 
 	releaseCurrentAction() {
