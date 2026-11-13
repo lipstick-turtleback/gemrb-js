@@ -903,6 +903,14 @@
 			"notes": "Round 278: last AdvanceTime >= 1h limb. nextComment = GameTime + Roll(5,1000,boredTimeout/2) with a Bored Timeout config, else nextBored=0 + GameTime + Roll(10,500,150). Runs for every PC (incl. dead) before the heal. UpdateComment audible-range consumer (Actor.cpp:3888-3926) unported; timer set faithfully. Completes the AdvanceTime block with r272/r273/r274. 5 pins.",
 			"tests": ["packages/sim/test/reset-comment-time.test.js"],
 			"round": 278
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:6557-6614 (SetModal); core/Scriptable/Actor.h:50-58 (Modal enum), :293 (Modal struct); plugins/FXOpcodes/FXOpcodes.cpp:607 (ModalStateCheck op 0x16b)",
+			"target": "packages/sim/src/modal.js (MODAL + setModal + makeModalState + OPCODE_MODAL_STATE_CHECK) + packages/sim/src/effects.js (hasEffectByOpcode + removeAllEffectsBySource)",
+			"status": "ported",
+			"notes": "Round 279: foundational modal-ability state machine. Validate the six-value enum; FirstApply on change; None transition drops the ModalStateCheck source spell; selected-actor toggle law (same state twice !force → None). LingeringSong feat / ModalStates table / SetModalSpell / per-tick modal processing / IsSelected+display unported (follow-ups). 8 pins.",
+			"tests": ["packages/sim/test/modal.test.js"],
+			"round": 279
 		}
 	]
 }

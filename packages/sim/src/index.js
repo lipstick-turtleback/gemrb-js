@@ -274,6 +274,7 @@ export {
 } from "./journal.js";
 export { goldForClass, hpTableName, maxHpAtLevel, thac0AtLevel } from "./levelup.js";
 export { AreaMap, refreshActorEffects } from "./map.js";
+export { MODAL, makeModalState, OPCODE_MODAL_STATE_CHECK, setModal } from "./modal.js";
 export { DEFAULT_STEP_TIME, IF_RUNNING, Movable, PATH_RETRY_TICKS } from "./movable.js";
 // GemRB orient_t law (Orientation.h); ORIENT rides the entrance.js re-export above.
 export { clampOrientation, getOrient, MAX_ORIENT } from "./orientation.js";

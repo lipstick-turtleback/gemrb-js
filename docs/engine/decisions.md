@@ -5986,3 +5986,23 @@ GetDictionary().Get("Bored Timeout", 3000), Game.cpp:2467). Wired into advanceTi
 > (both roll branches, custom timeout, >= 1h resets all PCs incl. dead, < 1h no reset).
 > Verify: unit 1208 (1149 disc-gated-off), GRB_TEST_DATA=1 1208/1208, biome 12 baseline
 > warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 279: modal ability state machine (Actor::SetModal, Actor.cpp:6557)
+
+Ported the foundational modal-ability state layer the P2 modal abilities (bard song /
+detect traps / stealth / turn undead / shaman dance) build on — the sim had no modal
+model (SetModal was a documented deviation in script-actions/spells). setModal(actor,
+newstate, {force, selected, game}) (modal.js) ports Actor.cpp:6557–6614: validate the
+six-value Modal enum (Actor.h:50–58, default → no-op); on a state change arm
+Modal.FirstApply and, for the None transition, drop the ModalStateCheck effect's whole
+source spell (op 363 fx_modal_movement_check, :6580–6585); the selected-actor toggle law
+(same state twice with !force → None, :6605–6610); not-selected always sets the state.
+New infra: MODAL enum + OPCODE_MODAL_STATE_CHECK=363 + makeModalState (the Modal struct);
+EffectQueue.hasEffectByOpcode + removeAllEffectsBySource (tombstone live effects by
+SourceRef, EffectQueue.cpp RemoveAllEffects(const ResRef&)). Deviations/follow-ups
+(specs/modal-states.md): the LingeringSong feat limb (:6588–6591, no feat system), the
+ModalStates table + SetModalSpell, the per-tick modal-spell processing, the
+RemoveAllEffects non-persistent tail (clab), and IsSelected/leaving-message (the
+`selected` option + onModalChange host seam). 8 pins in modal.test.js. Verify: unit
+1216 (1157 disc-gated-off), GRB_TEST_DATA=1 1216/1216, biome 12 baseline warnings,
+build:web ok. e2e skipped per ruleset.

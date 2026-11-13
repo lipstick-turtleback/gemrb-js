@@ -230,6 +230,35 @@ export class EffectQueue {
 	}
 
 	/**
+	 * EffectQueue::RemoveAllEffects(const ResRef&) (EffectQueue.cpp): mark every
+	 * live effect whose SourceRef matches JUST_EXPIRED. SetModal's None transition
+	 * uses it to drop the ModalStateCheck effect's whole source spell (Actor.cpp:6584).
+	 * Deviation: the upstream tail also re-undoes the source spell's non-persistent
+	 * effects (the multi-header clab case) — unported (no clab system).
+	 */
+	removeAllEffectsBySource(sourceRef) {
+		const want = String(sourceRef ?? "").toUpperCase();
+		for (const fx of this.effects) {
+			if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue; // MATCH_LIVE_FX
+			if (String(fx.sourceRef ?? "").toUpperCase() === want) {
+				fx.timingMode = FX_DURATION.JUST_EXPIRED;
+			}
+		}
+	}
+
+	/**
+	 * EffectQueue::HasEffect(const EffectRef&) (EffectQueue.cpp): the first live
+	 * effect of `opcode`, or null. SetModal reads the ModalStateCheck record to
+	 * find its SourceRef (Actor.cpp:6581).
+	 */
+	hasEffectByOpcode(opcode) {
+		for (const fx of this.effects) {
+			if (fx.opcode === opcode && (fx.timingMode & 0xff) !== FX_DURATION.JUST_EXPIRED) return fx;
+		}
+		return null;
+	}
+
+	/**
 	 * EffectQueue::CountEffects (EffectQueue.cpp): the number of live effects of
 	 * `opcode`. Used by the charm family to suppress all but the newest charm.
 	 */

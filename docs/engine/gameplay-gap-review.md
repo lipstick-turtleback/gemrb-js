@@ -109,9 +109,12 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   spawn-on-rest.
 - ✅ **Travel time** (round 192) + **random encounters / ambush** (round 194,
   synthetic monster AI). ❌ authored encounter-area loading (retail data).
-- ❌ **Turn undead / bard song**.
-- 🟡 **Stealth / hide / detect illusion**: backstab + invis exist; hide-in-shadows /
-  move-silently / detect-illusion toggles partial.
+- 🟡 **Turn undead / bard song**: the modal state machine foundation landed r279
+  (SetModal Actor.cpp:6557, MODAL enum, specs/modal-states.md); the per-tick modal-spell
+  processing + ModalStates table + the turn-undead/bard-song behavior remain unported.
+- 🟡 **Stealth / hide / detect illusion**: backstab + invis exist; the modal state layer
+  landed r279 (MODAL.STEALTH/DETECT_TRAPS); hide-in-shadows / move-silently /
+  detect-illusion behavior (the modal-spell processing) remains unported.
 - 🟡 **Traps**: detect/disarm exist; trap trigger damage + firing VVC partial.
 - 🟡 **Dialogue companion checks / reputation reactions**: reputation feeds prices
   - donation; interjections / companion approval ❌.
