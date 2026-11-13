@@ -2457,13 +2457,37 @@ export async function castSpellNow(game, caster, resRef, target) {
 	if (!loader) return { ok: false, reason: "no spell backend" };
 	const spell = await loader.load(resRef);
 	if (!spell) return { ok: false, reason: "unknown spell" };
-	const level = caster?.level ?? 1;
-	const headerIndex = getHeaderIndexFromLevel(spell.extHeaders, level, spell.flags);
-	applySpellEffects(caster, spell, headerIndex, level, target ?? caster, game);
-	// Same host seam as script casts so burst / audio / overhead cues fire.
-	game?.onCastSpell?.({ caster, resRef, target: target ?? caster });
+	const tgt = target ?? caster;
+	// No action system (headless callers): instant delivery, the pre-window law.
+	if (!caster?.queueActions) {
+		const level = caster?.level ?? 1;
+		const headerIndex = getHeaderIndexFromLevel(spell.extHeaders, level, spell.flags);
+		applySpellEffects(caster, spell, headerIndex, level, tgt, game);
+		// Same host seam as script casts so burst / audio / overhead cues fire.
+		game?.onCastSpell?.({ caster, resRef, target: tgt });
+		depleteMemorizedSpell(caster, resRef);
+		return { ok: true, name: spell.name ?? resRef };
+	}
+	// Casting window (round 261, option B): deplete at cast start (a disrupted
+	// cast stays lost, HandleCastingStance Scriptable.cpp:1311), queue the
+	// interruptible SpellbookCast action, and resolve on delivery — the host's
+	// .then() fires when the cast completes, preserving the {ok,name} contract.
+	// onCastSpell fires at delivery in castSpellEnd, not here.
 	depleteMemorizedSpell(caster, resRef);
-	return { ok: true, name: spell.name ?? resRef };
+	return new Promise((resolve) => {
+		caster.queueActions(
+			[
+				{
+					name: "SpellbookCast",
+					str0: resRef,
+					int0: caster.level ?? 1,
+					objects: [tgt.globalId],
+					_completion: { resolve },
+				},
+			],
+			game,
+		);
+	});
 }
 
 /** Spellbook.cpp:950 DepleteSpell: casting spends one usable memorized copy
@@ -2803,7 +2827,7 @@ export function spellCoreAction(flags) {
 			target = null;
 		}
 		if (!target) {
-			owner.currentSpell = null;
+			releaseCast(owner, { ok: false, reason: "no target" });
 			return "done";
 		}
 		const cast = owner.currentSpell;
@@ -2824,10 +2848,11 @@ export function spellCoreAction(flags) {
 			const cached = loader?.peek?.(resRef);
 			if (cached !== undefined && cached !== null) {
 				owner.currentSpell = makeCast(resRef, level, target, cached);
+				owner.currentSpell._completion = action._completion;
 				return spellCorePass(owner, action, world, flags);
 			}
 			if (!loader) return "done"; // no resource backend → Exists false
-			const placeholder = { pending: true, resRef, level };
+			const placeholder = { pending: true, resRef, level, _completion: action._completion };
 			owner.currentSpell = placeholder;
 			loader
 				.load(resRef)
@@ -2846,10 +2871,11 @@ export function spellCoreAction(flags) {
 			if (!cast.settled) return undefined; // resource still resolving
 			if (!cast.loaded?.extHeaders?.length) {
 				// Exists false / unparseable → ReleaseCurrentAction.
-				owner.currentSpell = null;
+				releaseCast(owner, { ok: false, reason: "unknown spell" });
 				return "done";
 			}
 			owner.currentSpell = makeCast(cast.resRef, cast.level, target, cast.loaded);
+			owner.currentSpell._completion = cast._completion;
 			return spellCorePass(owner, action, world, flags);
 		}
 		cast.target = target; // re-resolved this pass (see above)
@@ -2872,12 +2898,12 @@ function spellCorePass(owner, action, world, flags) {
 		const strings = world?.thieving?.strings ?? ((hc) => hc);
 		const hc = owner.isPC ? 6 : 156; // HC.SpellDisrupted / HC.SpellFailed
 		displayStringCore(world, owner, { strref: strings(hc), flags: DS_CONSOLE });
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: false, reason: "interrupted" });
 		return "done";
 	}
 	// GSUtils.cpp:2283: an Immobile sender releases the action.
 	if (immobileTarget(owner)) {
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: false, reason: "immobile" });
 		return "done";
 	}
 	// GSUtils.cpp:2299–2317: non-forced casts to a target that is invisible
@@ -2894,7 +2920,7 @@ function spellCorePass(owner, action, world, flags) {
 		isInvisibleTo(cast.target, owner)
 	) {
 		owner.addTrigger?.(TRIGGER_TARGETUNREACHABLE, cast.target.globalId);
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: false, reason: "target unreachable" });
 		return "done";
 	}
 	// GSUtils.cpp:2319–2337 SC_RANGE_CHECK: walk to the casting distance,
@@ -2937,7 +2963,7 @@ function spellCorePass(owner, action, world, flags) {
 			cast.resRef,
 		);
 		castSpellEnd(owner, cast, world);
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: true, name: cast.spell.name ?? cast.resRef });
 		return "done";
 	}
 	return continueCast(owner, world, flags);
@@ -3028,6 +3054,20 @@ function makeCast(resRef, level, target, spell) {
 }
 
 /**
+ * Release the current cast, resolving its completion promise when present
+ * (round 261, casting-window option B). castSpellNow attaches
+ * action._completion={resolve}; it is copied onto the cast (and the pending
+ * placeholder) so the host's .then() fires on delivery ({ok:true,name}) or on
+ * any abort ({ok:false,reason}). Script casts carry no _completion, so this is
+ * a plain `currentSpell = null` for them.
+ */
+function releaseCast(owner, result) {
+	const cast = owner.currentSpell;
+	if (cast?._completion) cast._completion.resolve(result);
+	owner.currentSpell = null;
+}
+
+/**
  * The "spell is available, start the cast" arm (Scriptable::CastSpell,
  * Scriptable.cpp:1301–1340). Returns the action's verdict for this pass.
  */
@@ -3036,14 +3076,14 @@ function continueCast(owner, world, flags) {
 	// Scriptable.cpp:1311 HandleCastingStance — deplete only (never set by
 	// the registered wrappers): aborts without a spellbook (Actor.cpp:4203).
 	if (handleCastingStance(owner, Boolean(flags & SC.DEPLETE))) {
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: false, reason: "not memorized" });
 		return "done";
 	}
 	// Scriptable.cpp:1315 AuraCooldown is skipped by GemRB itself: every
 	// registered wrapper passes SC_NOINTERRUPT (`!instant && !noInterrupt`
 	// never holds).
 	if (!canCast(owner, cast.spell, world)) {
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: false, reason: "cannot cast" });
 		return "done";
 	}
 	// Scriptable.cpp:1332 LastSpellTarget = target->GetGlobalID().
@@ -3084,7 +3124,7 @@ function continueCast(owner, world, flags) {
 	// duration 0 → CastSpellEnd on this same pass (GSUtils.cpp:2373–2377,
 	// the instant/CastingTime-0 arm).
 	castSpellEnd(owner, cast, world);
-	owner.currentSpell = null;
+	releaseCast(owner, { ok: true, name: cast.spell.name ?? cast.resRef });
 	return "done";
 }
 
@@ -3144,7 +3184,7 @@ export function spellPointCoreAction(flags) {
 			if (!cast.settled) return undefined; // resource still resolving
 			if (!cast.loaded?.extHeaders?.length) {
 				// Exists false / unparseable → ReleaseCurrentAction.
-				owner.currentSpell = null;
+				releaseCast(owner, { ok: false, reason: "unknown spell" });
 				return "done";
 			}
 			owner.currentSpell = makeCast(cast.resRef, cast.level, null, cast.loaded);
@@ -3166,7 +3206,7 @@ function spellPointPass(owner, action, world, flags) {
 	const cast = owner.currentSpell;
 	// GSUtils.cpp:2442–2446: an Immobile sender releases the action.
 	if (immobileTarget(owner)) {
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: false, reason: "immobile" });
 		return "done";
 	}
 	if (flags & SC.RANGE_CHECK) {
@@ -3223,7 +3263,7 @@ function continueCastPoint(owner, world, flags) {
 	// Scriptable.cpp:1269–1272 HandleCastingStance — deplete only (never set
 	// by the registered wrappers): aborts without a spellbook.
 	if (handleCastingStance(owner, Boolean(flags & SC.DEPLETE))) {
-		owner.currentSpell = null;
+		releaseCast(owner, { ok: false, reason: "not memorized" });
 		return "done";
 	}
 	// Scriptable.cpp:1266/1284: LastSpellTarget = 0, LastTargetPos = point

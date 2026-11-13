@@ -11,31 +11,41 @@
 			"source": "core/Streams/FileStream.h (reader semantics)",
 			"target": "packages/core/src/binary/reader.js",
 			"status": "ported",
-			"tests": ["packages/core/test/reader.test.js"]
+			"tests": [
+				"packages/core/test/reader.test.js"
+			]
 		},
 		{
 			"source": "core/ResourceManager.cpp (TypeExt table)",
 			"target": "packages/core/src/resources/resource-types.js",
 			"status": "ported",
-			"tests": ["packages/core/test/resource-types.test.js"]
+			"tests": [
+				"packages/core/test/resource-types.test.js"
+			]
 		},
 		{
 			"source": "plugins/KEYImporter/KEYImporter.cpp",
 			"target": "packages/core/src/formats/key.js",
 			"status": "ported",
-			"tests": ["packages/core/test/key.test.js"]
+			"tests": [
+				"packages/core/test/key.test.js"
+			]
 		},
 		{
 			"source": "plugins/BIFImporter/BIFImporter.cpp",
 			"target": "packages/core/src/formats/bif.js",
 			"status": "ported",
-			"tests": ["packages/core/test/bif.test.js"]
+			"tests": [
+				"packages/core/test/bif.test.js"
+			]
 		},
 		{
 			"source": "plugins/TLKImporter/TLKImporter.cpp",
 			"target": "packages/core/src/formats/tlk.js",
 			"status": "ported",
-			"tests": ["packages/core/test/tlk.test.js"]
+			"tests": [
+				"packages/core/test/tlk.test.js"
+			]
 		},
 		{
 			"source": "plugins/TreeLoader2DA/TableMgr.cpp",
@@ -60,14 +70,19 @@
 			"source": "plugins/IDSImporter/IDSImporter.cpp",
 			"target": "packages/core/src/formats/ids.js",
 			"status": "ported",
-			"tests": ["packages/core/test/ids.test.js", "packages/core/test/gemrb-oracle-ids.test.js"]
+			"tests": [
+				"packages/core/test/ids.test.js",
+				"packages/core/test/gemrb-oracle-ids.test.js"
+			]
 		},
 		{
 			"source": "core/ResourceManager.cpp + plugins/DirectoryImporter + KEYImporter combination",
 			"target": "packages/core/src/resources/scheduler.js (directory-source.js, key-source.js)",
 			"status": "in-progress",
 			"notes": "override > loose data dir > chitin.key ordering per Interface.cpp:InitAddResourceSources",
-			"tests": ["packages/core/test/encr.test.js"]
+			"tests": [
+				"packages/core/test/encr.test.js"
+			]
 		},
 		{
 			"source": "plugins/GAMImporter / SAVImporter",
@@ -119,35 +134,47 @@
 			"source": "core/CharAnimations.{h,cpp}:55–218 (LoadTable + bloodclr/stances merges), 615–641 (AnimID floor lookup), 1779–1879 (AddVHRSuffix), 1490–1566 (AddVHR2Suffix), 2369–2503 (AddLR/LR3Suffix), 2015–2142 (AddMHRSuffix)",
 			"target": "packages/core/src/avatars.js",
 			"status": "in-progress",
-			"tests": ["packages/core/test/avatars.test.js", "apps/web/sprites.test.js"],
+			"tests": [
+				"packages/core/test/avatars.test.js",
+				"apps/web/sprites.test.js"
+			],
 			"notes": "avatar table load + stance→(file,cycle) laws for types 0/2/4/5/6; weapon-stance equipment refs, unported types → null (host structural fallback) — specs/avatar-animation.md"
 		},
 		{
 			"source": "core/CharAnimations.cpp:496–553 (SetupColors), 2930–2986 (SetupPaperdollColours); Interface.h:643–662 (LoadPalette), 400 (GetPalette16); CREImporter.cpp:849–858 (body colors at 0x2C8)",
 			"target": "packages/core/src/formats/paperdoll.js + apps/web/sprites.js (palettes16/bodyPaletteFor) + packages/sim/src/area-boot.js (actor.colors)",
 			"status": "in-progress",
-			"tests": ["packages/core/test/paperdoll.test.js", "apps/web/sprites.test.js"],
+			"tests": [
+				"packages/core/test/paperdoll.test.js",
+				"apps/web/sprites.test.js"
+			],
 			"notes": "USE_PALETTE=0 bodies rebuild the 256-entry palette from CRE colors via mpalette.bmp row-per-gradient (top-down, no flip); {Base4}_{pal2} special-palette branch, MaybeUpdateMainPalette reseed and randcolr SetupColor skipped — specs/avatar-animation.md"
 		},
 		{
 			"source": "core/Orientation.h:16–45 (orient_t: S=0 W=4 N=8 E=12, clockwise through the west), :99–109 (GetOrient) + core/Movable.cpp:540 (facing set per committed step) + core/CharAnimations.cpp:1281 (BAM sector = orient enum directly)",
 			"target": "packages/sim/src/orientation.js (ORIENT, clampOrientation, getOrient) — consumers: movable.js, script-actions.js faceTarget, spells.js, entrance.js (ARE values raw passthrough)",
 			"status": "ported",
-			"tests": ["packages/sim/test/orientation.test.js"],
+			"tests": [
+				"packages/sim/test/orientation.test.js"
+			],
 			"notes": "round 77: the old atan2 formula was the correct value ^8 (actors faced 180° backwards — user-reported); slow-turn NewOrientation unmodelled, renderer indexes BAM sectors by the enum directly; specs/actor-animations.md §Orientation"
 		},
 		{
 			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393–401 (source priority bottom)",
 			"target": "packages/core/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/core/src/resources/unhardcoded-source.js (StaticSource)",
 			"status": "ported",
-			"tests": ["packages/core/test/unhardcoded.test.js"],
+			"tests": [
+				"packages/core/test/unhardcoded.test.js"
+			],
 			"notes": "text tables latin1, binaries {b64} lazy-decoded; .pal skipped; game-shipped overrides win over vendored copy"
 		},
 		{
 			"source": "(no upstream equivalent — host-free helper for the vendored {b64} blobs; AGENTS.md #4 forbids node:*/browser APIs in core)",
 			"target": "packages/core/src/binary/base64.js",
 			"status": "ported",
-			"tests": ["packages/core/test/unhardcoded.test.js"]
+			"tests": [
+				"packages/core/test/unhardcoded.test.js"
+			]
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:2669–2699 (ResetStats), 3404–3512 (NewStat/NewBase), Actor.h:62–73 (MOD_*), FXOpcodes.cpp:1564 (Haste)",
@@ -177,35 +204,46 @@
 			"source": "Interface.cpp:938–950 (LoadTable dmginfo) + includes/damages.h (DAMAGE_* bits) + Actor.cpp:4729–4782 (ConvertDamageType) + Actor.cpp:7811–7871 (Actor::HandleDamageTypeMods: guard :7857, trunc :7862, DR_IMMUNE :7867)",
 			"target": "packages/sim/src/dmginfo.js (parseDamageInfoTable, ensureDmgInfo, convertDamageType, DAMAGE_TYPE) + spells.js damageActor reduction + combat.js melee routing",
 			"status": "ported",
-			"tests": ["packages/sim/test/damage-resistance.test.js"],
+			"tests": [
+				"packages/sim/test/damage-resistance.test.js"
+			],
 			"notes": "dmginfo.2da (vendored, UNHARDCODED_SHARED) keyed by base-16 VALUE; RESIST_STAT 0 rows skip; heal uncapped (Heal() :8166 unported); 'Unhandled damagetype' logged once not per-hit (:7821) — specs/stat-mods.md"
 		},
 		{
 			"source": "plugins/CREImporter/CREImporter.cpp:1303–1305 (APR ×2/fold-11 law + N/2 display) + ReadV1Header decomposition; rest is a web-host diagnostic surface with no upstream equivalent (closest: debug mode text)",
 			"target": "apps/web/creature-info.js + apps/web/ui/overlays.jsx (InspectWindow) + apps/web/ui/store.js (inspect) + packages/sim/src/area-boot.js (actor.cre diagnostic projection)",
 			"status": "ported",
-			"tests": ["apps/web/creature-info.test.js", "e2e/viewer.spec.js (creature inspector)"],
+			"tests": [
+				"apps/web/creature-info.test.js",
+				"e2e/viewer.spec.js (creature inspector)"
+			],
 			"notes": "i, left click, or the object menu; IDS names via scheduler with numeric fallback; 500 ms engine→snapshot re-push"
 		},
 		{
 			"source": "core/Scriptable/Scriptable.cpp:120–136 (\"NONE\" script-slot law) + core/Scriptable/ParseBCS.cpp:127 (TF_CONDITION mask) — the resolution rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
 			"target": "apps/web/scripts-harness.js + apps/web/scripts-harness.html + header #scripts button",
 			"status": "ported",
-			"tests": ["e2e/scripts-harness.spec.js"],
+			"tests": [
+				"e2e/scripts-harness.spec.js"
+			],
 			"notes": "decodes every BCS an area references (area script, ARE actor overrides, CRE script slots); TRIGGER.ids/ACTION.ids resolution tries rawId then masked id (ids tables bake 0x4000 into condition values); unresolved ids tallied per area with counts"
 		},
 		{
 			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/core/src/formats/dlg.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
 			"target": "apps/web/dlg-harness.js + apps/web/dlg-harness.html + header #dlgs button",
 			"status": "ported",
-			"tests": ["e2e/dlg-harness.spec.js"],
+			"tests": [
+				"e2e/dlg-harness.spec.js"
+			],
 			"notes": "lists DLGs referenced by ARE actor dialog slots per area (demo census: only AR0700/AR1201/AR2201/AR2401), or any resref via ?dlg=; renders states with raw script triggers, TLK-resolved lines, transitions with IE_DLG_TR_* decode and cross-dialog/state targets; INVALID_STRREF rendered as em-dash, excluded from TLK totals"
 		},
 		{
 			"source": "core/TileMap.cpp:175–197 (GetContainer pick law) + core/Scriptable/Container.h:19–24 (flags) + plugins/AREImporter/AREImporter.cpp:755–790 (pile bbox + ITEM-as-contents) + includes/TileMap.h IE_CONTAINER_PILE",
 			"target": "packages/sim/src/containers.js (GroundContainer, containerAt) + packages/sim/src/map.js (AreaMap.containerAt) + packages/sim/src/area-boot.js (mount)",
 			"status": "ported",
-			"tests": ["packages/sim/test/containers.test.js"],
+			"tests": [
+				"packages/sim/test/containers.test.js"
+			],
 			"notes": "half-open bbox, even-odd polygon, pile skip-if-empty, insertion order; specs/containers.md; opened-state ours (OpenContainer trade UI unported) Round 235: CON regen (applyConRegen) moved inside the isPC limb of refreshActorEffects — upstream it is PC-only (RefreshPCStats, HasPlayerClass gate Actor.cpp:2808); monsters no longer CON-regen.",
 			"round": 235
 		},
@@ -213,7 +251,9 @@
 			"source": "core/Interface.cpp:3158–3407 (ReadItemTable/ReadRandomItems/ResolveRandomItem/ReadItem random-treasure law, WeightOdds, gold→MISC07, no_drop)",
 			"target": "packages/sim/src/random-treasure.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/containers.test.js (random-treasure suite)"],
+			"tests": [
+				"packages/sim/test/containers.test.js (random-treasure suite)"
+			],
 			"notes": "resolved at ARE mount (same moment as GemRB's ReadItem-at-load); hasItem probe replaces the GameScript::Items registry; IWD UP/gold-bonus/nightmare-difflev paths kept or noted"
 		},
 		{
@@ -274,14 +314,19 @@
 			"source": "no upstream C++ — the numeric laws live in the Python GUIScripts: LUCommon.py:262–295/331–455 (SetupThaco/SetupHP), bg2/CharGenEnd.py:23/56–71 (numAttacks/gold), GUICommon.py:137–205 (CLAB, fallback unported); selection remains a deviation (no CharGen GUI screen in this port)",
 			"target": "packages/sim/src/levelup.js (thac0AtLevel header-str(L) law via 2DAImporter.cpp:131 exact-name columns + hpTableName + maxHpAtLevel average-die path + goldForClass with the CharGenEnd.py:59–65 multiplier==0 closest-class guard) + packages/sim/src/chargen.js (makeDefaultPC v2: random FIGHTER/THIEF/MAGE at level 3–5, 3d6×6 + prime +2, table-driven hpMax/thac0/gold with demo-row-proven fallbacks, thief level-scaled thieving spread cap 95, mage SPWI112/+SPWI212, kit SW1H01/LEAT01/MISC01x3/POTN54x2/AMUL01, animId 0x6100/0x6110 + colors[7], loadChargenTables via game.tableLoader + demo HPROC→HPROG alias) + apps/web/main.js (boot applyChargen seam + #regen reroll button, travel never rerolls)",
 			"status": "ported",
-			"tests": ["packages/sim/test/levelup.test.js", "packages/sim/test/chargen.test.js"],
+			"tests": [
+				"packages/sim/test/levelup.test.js",
+				"packages/sim/test/chargen.test.js"
+			],
 			"notes": "round 83 (user request: testable fighting/thieving/casting). THAC0 column law: GemRB resolves 2DA columns by exact header name (TableMgr.h:51–53 → 2DAImporter.cpp:131–138); headers \"1\"..\"40\" = 1-based levels under the internal-0-based + caller-offset −1 read (LUCommon.py:268, CharGen3.py:18) → row[L−1]. Max HP = Σ max(1, round(rolls·sides+bonus)) — the Difficulty<3 average-die path (LUCommon.py:431–447); dice branch unmodelled. Gold = Roll(ROLLS,SIDES,MODIFIER)×MULTIPLIER, MONK→FIGHTER/SORCERER→MAGE swap on multiplier 0 (dead on this disc). Deviations: multi/dual-class Levels arrays unmodelled; CONMOD.2DA absent → no CON bonus; thieving spread pseudo-random (no BG2 per-level writer exists — IE_THIEFSKILL read only for IWD2, Actor.cpp:1726); mage spell list hardcoded (CLABMAGE absent from demo KEY). Demo census: THAC0/HPCLASS/HPWAR/HPWIZ/HPROG/STRTGOLD KEY-resolvable; hpclass THIEF→HPROC but disc ships HPROG (alias table). xorshift32 first-draw correlation across adjacent small seeds — property tests stride their seeds"
 		},
 		{
 			"source": "core/GameScript.cpp DisplayString (seam pattern) + GUIWindow click swallow (deviated: dialog stays click-through; DF_FREEZE_SCRIPTS already freezes the world) + DialogHandler.cpp speaker panel",
 			"target": "packages/sim/src/combat.js (game.onCombatEvent seam: miss/hit/kill) + apps/web/ui/store.js (gameLog categories) + apps/web/ui/overlays.jsx (Game Log chips/timestamps + anchored DialogWindow w/ name·race·type header) + apps/web/ui/windows.jsx (viewport clamp + resize re-clamp + centerSeq + sideLabel) + apps/web/creature-info.js (creatureIdentity via IDS)",
 			"status": "in-progress",
-			"tests": ["e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"],
+			"tests": [
+				"e2e/viewer.spec.js (dialog anchor/auto-bar, game-log categories)"
+			],
 			"notes": "game log carries world events only (story/dialog/combat/world/trade/status) — engine errors stay in the #log debug console; regen+revive in main.js frame loop is a stated viewer deviation (no rest screen); dialog click-through is a documented deviation"
 		},
 		{
@@ -322,7 +367,9 @@
 			"target": "packages/sim/src/area-boot.js (ARE boot seeds the four STAT.AC*MOD slots from cre.acMods via the raw signed StatTable.seedBase import write, beside the APR/resist/saves seeds; cre.js acMods decode unchanged)",
 			"status": "ported",
 			"notes": "Consumer side (op-0 damage-type bits → the same four slots, GetDefense per weapon damage type in the hit check) landed in round 43; this entry lands the second, itemless writer — baked-in creature AC mods. seedBase not setBase: signed raw-import writes bypass ClampStat (same law as resists/saves/luck/APR). Disc facts (probed): 99 of 3,155 CREs carry non-zero mods ({0,-2,0,0}×40, {20,20,20,20}×15 beholder-props, {0,0,1,2}×9 ankyr group); the demo boots none of the beholder/ankyrs areas, only AR0702 places AMWYVERN (missile −2) — pinned by the boot test, with street-mate RIBALD asserted 0/0/0/0. Deviations: none; natural-vs-effective AC word skip documented as already matching our STAT.AC = effectiveAc seed.",
-			"tests": ["packages/sim/test/area-boot-real-disc.test.js"]
+			"tests": [
+				"packages/sim/test/area-boot-real-disc.test.js"
+			]
 		},
 		{
 			"source": "core/Scriptable/Actor.cpp:7162–7216 (GetTHAbilityBonus — STR row gated by WEAPON_USESTRENGTH|WEAPON_USESTRENGTH_HIT, result negated for BG2 :7213; finesse DEX branch :7175–7189 requires HasFeat :10442–10450 reading IE_FEATS1..3), core/Inventory.cpp:1527/1529 (header flags → weapon flags), core/Item.h:55/58 (IE_ITEM_USESTRENGTH, IE_ITEM_USESTRENGTH_HIT), core/Interface.cpp:3955–3970 (GetStrengthBonus: Clamp(value,0,MaximumAbility); strmodex only at value==18; flat column-major), core/Interface.cpp:140–162 (ReadAbilityTable: signed flatten, row-0 fix hack duplicating row 0 into slot fix), core/Interface.cpp:99/104 (strmod/strmodex load), core/Interface.cpp:1581 (MaximumAbility default 25); plugins/ITMImporter/ITMImporter.cpp:301 (dagger/shortsword USEDEXTERITY XOR — feeds the dead finesse branch); plugins/CREImporter/CREImporter.cpp:1521–1524 (IE_FEATS1..3 written only for IWD2)",
@@ -426,7 +473,9 @@
 			"source": "plugins/AREImporter/AREImporter.cpp:802–993 (GetDoor, stride 0xC8; lockRemoval@140 ⇒ LockDifficulty :990; openStrRef 0 → 0xffffffff :986; outdoor forces DOOR_TRANSPARENT :846), core/Scriptable/Door.cpp: SetDoorLocked :144–160, GetClosestApproach :352–361, TryBashLock :317–324, Door.h:24–35 (flags), core/Scriptable/Highlightable.cpp:134–167 (BG2 TryBashLock), core/GameScript/Actions.cpp:6594–6641 (BashDoor) + GameScript.cpp:533 (ids) + :53 (MAX_OPERATING_DISTANCE 40), core/GameScript/GSUtils.cpp:1569–1571/1590–1597 (AttackCore lock-mount limb) + MoveNearerTo Point overload :1650–1680, core/Core.cpp:78–96 (Point PersonalDistance), core/TileMap.cpp:96–102 (GetDoor case-sensitive), includes/ie_types.h:198–209 (MakeVariable case-preserved), core/Scriptable/Scriptable.h:106–114 (ST_* values), core/Map/Map.cpp:424/575 (door ticking)",
 			"target": "packages/core/src/formats/are.js (door record decode) + packages/sim/src/doors.js (Door model) + packages/sim/src/thieving.js (tryBashDoor over shared highlightableBash) + packages/sim/src/script-actions.js (BashDoor action, AttackCore door/container limb) + packages/sim/src/area-boot.js (door boot + closedImpeded stamping) + packages/sim/src/game.js (resolveObject finds doors/containers by name/globalId)",
 			"status": "ported",
-			"tests": ["packages/sim/test/doors.test.js"],
+			"tests": [
+				"packages/sim/test/doors.test.js"
+			],
 			"discEvidence": "AR0700 (outdoor): 8 doors all decode (TRANSPARENT, toOpen[0]==toOpen[1], failStr 0xffffffff); Door0708/DOOR0710 flags 578 (TRANSPARENT|LINKED|LOCKED) lockDifficulty 60 boots resolvable+locked; GemRB-demo fixture ar0100.are door 'Swirldoor' pinned",
 			"notes": "specs/bcs-interpreter.md §13, specs/are-entities.md §3.10, specs/containers.md §7; TYPE table corrected to upstream (ST_DOOR 4, ST_CONTAINER 5); deviations: host resolveObject case-insensitive (upstream case-sensitive), Door.update() no-op (open/close/reset timer law + WED tiles unported; upstream ticks doors in Map::UpdateScripts), door ARE script stored not installed, TRIGGER_UNLOCKED queued on the door for the future script, degraded thieving tables fallback ({maximumAbility:25, strmod:[]}) when host has none, ResetTargetMode via world.onResetTargetMode seam, Door::Pos uses closedBBox center for closed doors (no WED polygons), Door::TryPickLock/SetDoorOpen/LinkedInfo/DoorTrigger unported"
 		},
@@ -447,7 +496,9 @@
 			"source": "core/GameScript/Actions.cpp: ToggleDoor :2612–2655 (door lookup by global ID :2622, null door releases :2624–2627, out-of-range MoveNearerTo Point MNT::None :2651–2652, unlock refusal: DOOR_LOCKEDINFOTEXT custom LockedStrRef SOUND|SPEECH :2634–2636 else HCStrings::DoorLocked FT_MISC :2638, trigger_failedtoopen 0xaf on the DOOR :2640, release :2645; success SetDoorOpen(!IsOpen(), TRUE, actorGID) :2647, SetWait(1) :2653) + PickLock :2520–2569 (non-actor/unresolved release :2523–2531, open door silent release :2536–2541, ST_DOOR pos GetClosestApproach :2542, ST_CONTAINER plain Distance Point overload :2543–2546 — no radius term, unlike BashDoor :6625, pick only under IsLocked() :2558–2561, same walk branch :2563–2566, SetWait(1) :2567) + RemoveTraps :2439–2518 (dug, deferred); GameScript.cpp:834 (\"nidspecial9\" AF_BLOCKING, table index 772, no ACTION.ids name) + :844 (\"picklock\") + :894; GameControl.cpp:2036–2064 (HandleDoor → trigger_clicked 0x70 + NIDSpecial9) + :1826–1832 (TryToPick → RemoveTraps/PickLock/PickPockets); Door.h:33 (DOOR_LOCKEDINFOTEXT 0x8000), Scriptable.h:165/:182 (trigger_clicked 0x70, trigger_failedtoopen 0xaf); Core.cpp:36–42 (Distance Point overload, no radius); Door has NO Trigger() override — Map.cpp:573–576 = base Scriptable::Update only",
 			"target": "packages/sim/src/script-actions.js (ToggleDoor + PickLock actions through the real registry, pickLockMount helper dispatching tryPickDoorLock/tryPickLock triggers/display/onResetTargetMode events) + packages/sim/src/spells.js (distancePx — Core.cpp:36–42 plain hypot) + packages/sim/src/constants.js (TRIGGER_CLICKED 0x70, TRIGGER_FAILEDTOOPEN 0xaf) + packages/sim/src/doors.js (DOOR_LOCKEDINFOTEXT)",
 			"status": "ported",
-			"tests": ["packages/sim/test/doors.test.js"],
+			"tests": [
+				"packages/sim/test/doors.test.js"
+			],
 			"discEvidence": "none new (actions exercised by synthetic worlds; RemoveTraps deferred pending the trap subsystem)",
 			"notes": "specs/doors.md §8 (ToggleDoor/PickLock laws) + §9 (state-change authority — correction: there is NO Door::Trigger auto-close timer upstream; doors change state only via scripts/GUI/boot/BG1 AutoLockDoors) + §10 backlog; specs/bcs-interpreter.md §13 extended; decisions.md 2026-11-10 round 71. Deviations: SetModal/SetOrientation visual; refusal DS_OPEN_FAIL/DS_CLOSE_FAIL + pick DS_PICKLOCK sounds ride unported audio; pick XP events wait for Game::PartyGiveXP (Game.cpp:1228–1248); DOOR_LOCKEDINFOTEXT color is host presentation via displayStringCore. GUI click path landed round 73 (next entry)."
 		},
@@ -534,7 +585,10 @@
 			"source": "core/GlobalTimer.cpp:122–191 (Update order), :17–31 (Freeze/RealTime), :108–120 (UpdateViewport accumulator); core/Interface.h:101 (defaultTicksPerSec 15); core/Interface.cpp:895–915 (ReadGameTimeTable)",
 			"target": "packages/sim/src/time.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/tick-loop.test.js", "packages/sim/test/tick-spine.test.js"],
+			"tests": [
+				"packages/sim/test/tick-loop.test.js",
+				"packages/sim/test/tick-spine.test.js"
+			],
 			"spec": "docs/engine/specs/tick-loop.md",
 			"notes": "Pure accumulator (no rAF/Date.now); ref-counted freeze + hard pause; realTimeMs always advances. Deviations: fade/shake/viewport-pan limbs (GlobalTimer.cpp:157–164, DoStep/DoFadeStep) are host presentation, unmodelled in sim. Round 233 pass-1 branch diff verified the tick order + freeze gate against game.js worldTick.",
 			"round": 233
@@ -543,7 +597,9 @@
 			"source": "core/Interface.cpp:1892 (GameLoop) / :2466 (GSUpdate) — host-loop binding; no upstream class (sim host seam)",
 			"target": "packages/sim/src/world.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/tick-loop.test.js"],
+			"tests": [
+				"packages/sim/test/tick-loop.test.js"
+			],
 			"spec": "docs/engine/specs/tick-loop.md",
 			"notes": "step(deltaMs) = GlobalTimer.update → Game.advanceTicks; wall time only chooses HOW MANY ticks run, never which (determinism contract).",
 			"round": 233
@@ -552,7 +608,9 @@
 			"source": "core/GameScript/GameScript.cpp:2020 (Condition::Evaluate), :2095 (ResponseSet::Execute) + Update/continuing block machinery",
 			"target": "packages/sim/src/script-runner.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/script-runner.test.js"],
+			"tests": [
+				"packages/sim/test/script-runner.test.js"
+			],
 			"spec": "docs/engine/specs/bcs-interpreter.md",
 			"notes": "Compiled BCS half: response blocks in order, condition pass → response set; actions queued on the owner (AddAction semantics), not executed synchronously.",
 			"round": 233
@@ -598,7 +656,9 @@
 			"source": "core/PathFinder.cpp:611–640 (ScaleDeltas/NormalizeDeltas verbatim) + :458–465 (PF_SIGHT goal filter)",
 			"target": "packages/sim/src/pathfinder.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/pathfinder.test.js"],
+			"tests": [
+				"packages/sim/test/pathfinder.test.js"
+			],
 			"spec": "docs/engine/specs/movement-pathfinding.md",
 			"notes": "Deviation: synchronous A* on searchmap cells vs upstream Theta* + PathFinderScheduler async workers (movement spec §0); drainCompletedPaths keeps the Game::UpdateScripts seam.",
 			"round": 233
@@ -607,7 +667,9 @@
 			"source": "core/RNG.cpp (RAND) — replaced by seeded splitmix64/xorshift32 for determinism (implementation-plan §3.4)",
 			"target": "packages/sim/src/rng.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/chargen.test.js"],
+			"tests": [
+				"packages/sim/test/chargen.test.js"
+			],
 			"notes": "Deviation: the engine RNG stream is not bit-identical to upstream; same-seed reruns ARE byte-identical (golden traces). Math.random/Date.now banned in packages/sim.",
 			"round": 233
 		},
@@ -628,7 +690,10 @@
 			"source": "core/Game.h:109–115 (JournalSection) + core/Game.cpp (AddJournalEntry/RemoveJournalEntry) + plugins/GAMImporter (GAMJournalEntry)",
 			"target": "packages/sim/src/journal.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/journal.test.js", "packages/sim/test/quest-actions.test.js"],
+			"tests": [
+				"packages/sim/test/journal.test.js",
+				"packages/sim/test/quest-actions.test.js"
+			],
 			"spec": "docs/engine/mechanics/index.md",
 			"notes": "Plain numeric sections (GAM stores the raw byte); quest journal add/remove/solve.",
 			"round": 233
@@ -637,7 +702,9 @@
 			"source": "no upstream equivalent — GemRB loads authored encounter areas (core/IniSpawn.cpp / Map spawns); the demo ships none, so the sim spawns a synthetic ambush + lightweight monster AI (deviation, TRAVEL-02)",
 			"target": "packages/sim/src/encounters.js",
 			"status": "ported",
-			"tests": ["packages/sim/test/encounters.test.js"],
+			"tests": [
+				"packages/sim/test/encounters.test.js"
+			],
 			"notes": "monsterAiTick runs inside the Map::UpdateScripts run loop (map.js): idle ambush creatures acquire + attack the nearest living party member in visual range.",
 			"round": 233
 		},
@@ -658,7 +725,10 @@
 			"source": "plugins/GAMImporter (GAM actor block) + plugins/CREImporter (CRE serialize/parse round-trip)",
 			"target": "packages/sim/src/actor-save.js",
 			"status": "ported",
-			"tests": ["packages/core/test/cre.test.js", "e2e/viewer.spec.js"],
+			"tests": [
+				"packages/core/test/cre.test.js",
+				"e2e/viewer.spec.js"
+			],
 			"spec": "docs/engine/specs/savegame.md",
 			"notes": "captureActorCre/restore; loaded corpses keep IF_REALLYDIED without IF_JUSTDIED (no post-load script chance).",
 			"round": 233
@@ -687,7 +757,9 @@
 			"target": "packages/sim/src/spells.js (LoreModifier op21)",
 			"status": "ported",
 			"notes": "Round 246: NewBase/NewStat(IE_LORE, p1, p2) by timing mode, FX_PERMANENT; Parameter2==2 = guaranteed identification (absolute 100).",
-			"tests": ["packages/sim/test/lore-modifier.test.js"],
+			"tests": [
+				"packages/sim/test/lore-modifier.test.js"
+			],
 			"round": 246
 		},
 		{
@@ -695,7 +767,9 @@
 			"target": "packages/sim/src/spells.js (MagicResistanceModifier op166) + packages/sim/src/stats.js (RESISTMAGIC writer note)",
 			"status": "ported",
 			"notes": "Round 247: STAT_MOD(IE_RESISTMAGIC), FX_APPLIED, always Modified stack; closes the MR loop (CheckMagicResistance reader predates it, rounds 216-231). IWD2 Diamond Soul branch dead on BG2.",
-			"tests": ["packages/sim/test/magic-resistance-modifier.test.js"],
+			"tests": [
+				"packages/sim/test/magic-resistance-modifier.test.js"
+			],
 			"round": 247
 		},
 		{
@@ -703,7 +777,9 @@
 			"target": "packages/sim/src/spells.js (Protection:Projectile op83 + applySpellEffects opts.projectile gate + onImpact wiring)",
 			"status": "ported",
 			"notes": "Round 248: live op-83 record (Parameter2=PRO index) blocks the matching projectile payload; IMM_PROJECTILE stat bit is presentation. Self-target effects carry projectile 0 and skip the gate.",
-			"tests": ["packages/sim/test/protection-projectile.test.js"],
+			"tests": [
+				"packages/sim/test/protection-projectile.test.js"
+			],
 			"round": 248
 		},
 		{
@@ -711,7 +787,9 @@
 			"target": "packages/sim/src/game.js (isProtectedFromCreature + nearest filter) + packages/sim/src/script-triggers.js (seeCore gate) + packages/sim/src/spells.js (Protection:Creature op100) + packages/sim/src/stats.js (STAT.CLASS=232/EA=234)",
 			"status": "ported",
 			"notes": "Round 250: source 7 IDS stats (EA/GENERAL/RACE/CLASS/SPECIFIC/SEX/ALIGNMENT) matched vs live op-100 record Parameter1+Parameter2 (i+2); EA reads actor.allegiance. Wired into See/Detect + Nearest.",
-			"tests": ["packages/sim/test/protection-creature.test.js"],
+			"tests": [
+				"packages/sim/test/protection-creature.test.js"
+			],
 			"round": 250
 		},
 		{
@@ -730,7 +808,9 @@
 			"target": "packages/sim/src/combat.js (resurrectActor) + packages/sim/src/spells.js (Cure:Death op32)",
 			"status": "ported",
 			"notes": "Round 254: Raise Dead / Resurrect — gate IF_REALLYDIED, clear death flags + STATE_DEAD, HP=1, reposition. Inter-area limb + morale/stance/GEN_HUMANOID/KAPUTZ unported. The gap-review 57/58 numbers were wrong; real opcode 0x20=32.",
-			"tests": ["packages/sim/test/raise-dead.test.js"],
+			"tests": [
+				"packages/sim/test/raise-dead.test.js"
+			],
 			"round": 254
 		},
 		{
@@ -738,7 +818,9 @@
 			"target": "packages/sim/src/spells.js (Spell:Cast op146 → ForceSpell/ReallyForceSpell action bridge)",
 			"status": "ported",
 			"notes": "Round 256: fxCastSpell queues the existing ForceSpell/ReallyForceSpell actions on the caster (sync handler → async cast via the action system); target by globalId; level 0 → caster level; dead-caster/empty-resource gates. Non-actor-target limb unported.",
-			"tests": ["packages/sim/test/spell-cast-opcode.test.js"],
+			"tests": [
+				"packages/sim/test/spell-cast-opcode.test.js"
+			],
 			"round": 256
 		},
 		{
@@ -746,7 +828,9 @@
 			"target": "packages/sim/src/scriptable.js (handlerFor name lowercase)",
 			"status": "ported",
 			"notes": "Round 256: fixed latent case bug — actionsByName keys are lowercase but handlerFor looked up the raw-case name, so mixed-case name-based actions never resolved. Now lowercases (matches registration + trigger lookup).",
-			"tests": ["packages/sim/test/spell-cast-opcode.test.js"],
+			"tests": [
+				"packages/sim/test/spell-cast-opcode.test.js"
+			],
 			"round": 256
 		},
 		{
@@ -754,8 +838,20 @@
 			"target": "packages/sim/src/spells.js (Spell:CastPoint op148 + fx.position carry) + packages/sim/src/script-actions.js (ReallyForceSpellPoint)",
 			"status": "ported",
 			"notes": "Round 257: fxCastSpellPoint queues ForceSpellPoint/ReallyForceSpellPoint on the caster (point by action.x/y); no dead-caster gate + level-from-int1 asymmetries kept verbatim; caster-fallback payload. Registered ReallyForceSpellPoint (NOINTERRUPT|SETLEVEL|INSTANT).",
-			"tests": ["packages/sim/test/spell-cast-point-opcode.test.js"],
+			"tests": [
+				"packages/sim/test/spell-cast-point-opcode.test.js"
+			],
 			"round": 257
+		},
+		{
+			"source": "core/GameScript/GSUtils.cpp:2236 (SpellCore); core/Scriptable/Scriptable.cpp:1301/1346 (CastSpell/SpellCast, level fallback :1353, deplete :1311)",
+			"target": "packages/sim/src/spells.js (castSpellNow casting window + releaseCast + _completion threading) + packages/sim/src/script-actions.js (SpellbookCast action)",
+			"status": "ported",
+			"notes": "Round 261: spellbook casting window (option B) — deplete at cast start, interruptible SpellbookCast(SETLEVEL|NO_DEAD), completion promise resolves on delivery/abort (host .then() contract kept); headless fallback instant. releaseCast at all release points; script casts unaffected.",
+			"tests": [
+				"packages/sim/test/spell-casting.test.js"
+			],
+			"round": 261
 		}
 	]
 }

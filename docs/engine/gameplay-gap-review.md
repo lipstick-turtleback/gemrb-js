@@ -35,12 +35,13 @@ brawl, party brawl, spell mid-fight).
   interrupted on BG2 (GetHit → CheckSpellDisruption `!third → true`,
   Actor.cpp:4135/4181); the flag aborts the cast's next SpellCore pass
   (GSUtils.cpp:2197) and resets each Update (Scriptable.cpp:184). Applies to casts
-  with a casting window (script casts); instant spellbook casts have no window yet.
+  with a casting window (script casts); spellbook casts now ride the window too (round 261).
 - 🟡 **Casting time / initiative**: script casts honor header casting time,
   mental speed (signed IE_MENTALSPEED subtract) and the CastingSpeedModifier cap
   (op 189, round 238 — Scriptable.cpp:1346–1390); Slow now lengthens casts.
-  Spellbook casts (`castSpellNow`) still resolve instantly — no casting window;
-  design mapped r259 (specs/casting-window.md), port deferred (host-contract change).
+  Spellbook casts (`castSpellNow`) now ride the casting window (round 261, option B —
+  specs/casting-window.md): deplete at start, interruptible SpellbookCast action, promise
+  resolves on delivery (host contract kept).
   The EE/IWD2 concentration roll (concentr.2da) is dead on BG2 — not ported.
 - ❌ **Spell failure / wild magic** (`fx_spell_failure`, `fx_wild_surge`).
 

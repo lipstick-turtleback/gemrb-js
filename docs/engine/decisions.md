@@ -5668,3 +5668,27 @@ without re-digging:
   fires at delivery in castSpellEnd (:2354).
   Decision: still deferred — a host-contract change with 7 release points + level/target
   wiring; recorded so the next session implements it directly. No behavior change (docs only).
+
+## 2026-11-13 — round 261: spellbook casting window LANDED (option B, host contract kept)
+
+Implemented the P0 casting window for spellbook casts (the round-259/260 design, option
+B). castSpellNow no longer delivers instantly: it depletes the memorized copy at cast
+start (a disrupted cast stays lost, HandleCastingStance Scriptable.cpp:1311), queues the
+new interruptible SpellbookCast action (spellCoreAction(SETLEVEL|NO_DEAD), caster level
+from int0, target by globalId), and returns a promise that resolves on delivery — the
+host's .then() {ok,name} contract is preserved (onCastSpell fires at delivery in
+castSpellEnd). Headless callers without an action system keep instant delivery.
+
+Wiring: releaseCast(owner,result) resolves cast._completion at every release point
+(delivery → {ok:true,name}; target-null/load-fail/interrupt/immobile/invisible/
+not-memorized/cannot-cast → {ok:false,reason}); script casts carry no _completion so they
+are unaffected. The completion promise is threaded action._completion → cast at makeCast
+(hot-cache + from-placeholder) and onto the pending placeholder so it survives the async
+load. Registered SpellbookCast in script-actions.js.
+
+Test gotcha pinned: castSpellNow awaits loader.load (a microtask), so a synchronous
+processActions loop must first yield a macrotask (await setTimeout 0) or the action never
+queues — the real host's rAF loop is async and unaffected. Updated the instant-delivery
+pin to a casting-window pin + added headless-instant and disruption pins (3 total).
+Verify: unit 1103 (1044 disc-gated-off), GRB_TEST_DATA=1 1103/1103, biome baseline,
+build:web ok.

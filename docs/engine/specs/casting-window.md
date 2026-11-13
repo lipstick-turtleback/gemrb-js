@@ -1,10 +1,10 @@
-# Spec: spellbook casting window (design — port deferred)
+# Spec: spellbook casting window (option B — ported round 261)
 
 Oracle: `core/GameScript/GSUtils.cpp` (SpellCore), `core/Scriptable/Scriptable.cpp`
 (CastSpell / HandleCastingStance / casting time), `core/Scriptable/Actor.cpp`
-(GetHit / CheckSpellDisruption). Status: **design mapped round 259, port deferred** —
-a host-contract change. The script-cast machinery is already ported; the gap is routing
-spellbook casts through it.
+(GetHit / CheckSpellDisruption). Status: **ported round 261 (option B)** — the host
+`.then()` contract is kept. The design options below are retained for the record; option
+B was implemented (delivery-return via a completion promise).
 
 ## Current state
 

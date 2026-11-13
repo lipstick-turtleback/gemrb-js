@@ -371,11 +371,36 @@ test("canCast allows (stat gates pending); deplete casts are refused", () => {
 	assert.equal(canCast({}, {}, {}), true);
 });
 
-test("castSpellNow delivers the payload instantly to the target", async () => {
+test("castSpellNow casts through the casting window and delivers on completion", async () => {
 	const { game, caster, pc } = setup({ SPIN938: spell938() });
+	const p = castSpellNow(game, caster, "SPIN938", pc);
+	await new Promise((r) => setTimeout(r, 0)); // let the async load queue the cast
+	assert.equal(pc.hp, 20, "no damage before the cast completes");
+	for (let i = 0; i < 12; i++) caster.processActions();
+	const r = await p;
+	assert.equal(r.ok, true);
+	assert.ok(pc.hp < 20, "op12 damage applied on delivery");
+});
+
+test("castSpellNow without an action system delivers instantly (headless)", async () => {
+	const { game, pc } = setup({ SPIN938: spell938() });
+	const caster = { level: 1 }; // no queueActions → the instant path
 	const r = await castSpellNow(game, caster, "SPIN938", pc);
 	assert.equal(r.ok, true);
-	assert.ok(pc.hp < 20, "op12 damage applied to the target");
+	assert.ok(pc.hp < 20, "instant delivery");
+});
+
+test("a damaging hit disrupts the spellbook cast (promise resolves not-ok)", async () => {
+	const { game, caster, pc } = setup({ SPIN938: spell938() });
+	const p = castSpellNow(game, caster, "SPIN938", pc);
+	await new Promise((r) => setTimeout(r, 0)); // let the async load queue the cast
+	caster.processActions(); // arm the countdown
+	damageActor(caster, 3, 1, pc, 0, game); // damaging hit → interruptCasting
+	caster.processActions(); // the cast aborts
+	const r = await p;
+	assert.equal(r.ok, false);
+	assert.equal(r.reason, "interrupted");
+	assert.equal(pc.hp, 20, "disrupted cast deals no damage");
 });
 
 test("castSpellNow gates on a missing backend or unknown spell", async () => {

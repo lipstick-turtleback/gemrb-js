@@ -1265,6 +1265,12 @@ export function registerCoreActions(registry) {
 		"SpellNoDec",
 		spellCoreAction(SC.NO_DEAD | SC.RANGE_CHECK | SC.AURA_CHECK),
 	);
+	// Spellbook casting window (round 261): castSpellNow queues this instead of
+	// delivering instantly. SETLEVEL reads the caster level from int0; NO_DEAD
+	// re-resolves the target per pass; NO SC.NOINTERRUPT → a damaging hit disrupts
+	// the cast (the window). No RANGE_CHECK (the host validated the target) and no
+	// DEPLETE (castSpellNow depletes at cast start, lost on disruption).
+	registerAction(registry, "SpellbookCast", spellCoreAction(SC.SETLEVEL | SC.NO_DEAD));
 	// GameScript::ApplySpell (160, non-blocking, Actions.cpp:6485): resolve
 	// the spell (str0 resref else int0 spell number — ResolveSpellName) and
 	// the object operand; ST_ACTOR → core->ApplySpell(res, tar, Sender,
