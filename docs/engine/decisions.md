@@ -7193,3 +7193,25 @@ dispatch → handler → Actor.NewStat.
   handler → NewStat/NewBase) and asserts the stat deltas, the INSTANT_PERMANENT
   base write + tombstone, the unknown-opcode ABORT, and the immunity bit. This
   is the first test that exercises the complete faithful effect system.
+
+## 2026-11-13 — round 330: FXOpcodes resistance family (wave 3)
+
+The handler batch grows from 10 to 23 (259 engine pins) — the full damage-
+resistance family, all proven end-to-end through the registry/dispatch pipeline.
+
+- **The 10 elemental/physical resistances** (Acid 27 / Cold 28 / Electricity 29 /
+  Fire 30 / MagicalFire 84 / MagicalCold 85 / Slashing 86 / Crushing 87 /
+  Piercing 88 / Missiles 89) share one `makeResistanceModifier(stat)` factory:
+  INSTANT_PERMANENT → BASE_MOD, else STAT_MOD, FX_PERMANENT, registered with
+  EFFECT_SPECIAL_UNDO (matching the upstream EffectDesc flags). They write
+  IE_RESISTACID/COLD/ELECTRICITY/FIRE/MAGICFIRE/MAGICCOLD/SLASHING/CRUSHING/
+  PIERCING/MISSILE.
+- **The three FX_APPLIED resistances** (no saved base variant): MagicDamage (31,
+  IE_MAGICDAMAGERESISTANCE, always STAT_MOD), Magic (166, IE_RESISTMAGIC + the
+  iwd2 monk Diamond Soul `Parameter1 += monkLevel × IsVariable` on first apply
+  under RULES_3ED), Poison (173, IE_RESISTPOISON — EE always increments additive
+  under HAS_EE_EFFECTS, else STAT_MOD). These return FX_APPLIED, not PERMANENT.
+- All 13 pinned end-to-end (registry bind → applyEffect → handler → NewStat/
+  NewBase) incl. the timed-vs-permanent base/modified split, the monk and EE
+  feature branches. The resistance stats feed the dmginfo damage-reduction rows
+  (the Actor Damage pipeline, a later slice).

@@ -32,10 +32,23 @@ const BG2_EFFECTS_IDS = {
 	10: "ConstitutionModifier",
 	15: "DexterityModifier",
 	19: "IntelligenceModifier",
+	27: "AcidResistanceModifier",
+	28: "ColdResistanceModifier",
+	29: "ElectricityResistanceModifier",
+	30: "FireResistanceModifier",
+	31: "MagicDamageResistanceModifier",
 	44: "StrengthModifier",
 	49: "WisdomModifier",
 	59: "StealthModifier",
+	84: "MagicalFireResistanceModifier",
+	85: "MagicalColdResistanceModifier",
+	86: "SlashingResistanceModifier",
+	87: "CrushingResistanceModifier",
+	88: "PiercingResistanceModifier",
+	89: "MissilesResistanceModifier",
 	101: "Protection:Opcode",
+	166: "MagicResistanceModifier",
+	173: "PoisonResistanceModifier",
 	219: "ACVsCreatureType",
 };
 
@@ -175,6 +188,160 @@ test("END-TO-END: all six ability modifiers target their own stat", () => {
 	for (const stat of [IE.IE_STR, IE.IE_INT, IE.IE_WIS, IE.IE_DEX, IE.IE_CON, IE.IE_CHR]) {
 		assert.equal(a.getStat(stat), 11, `stat ${stat} +1`);
 	}
+});
+
+test("END-TO-END: elemental/physical resistances (BASE_MOD/STAT_MOD, FX_PERMANENT)", () => {
+	const reg = buildRegistry();
+	// opcode → stat for the EFFECT_SPECIAL_UNDO resistance family
+	const cases = [
+		[27, IE.IE_RESISTACID],
+		[28, IE.IE_RESISTCOLD],
+		[29, IE.IE_RESISTELECTRICITY],
+		[30, IE.IE_RESISTFIRE],
+		[84, IE.IE_RESISTMAGICFIRE],
+		[85, IE.IE_RESISTMAGICCOLD],
+		[86, IE.IE_RESISTSLASHING],
+		[87, IE.IE_RESISTCRUSHING],
+		[88, IE.IE_RESISTPIERCING],
+		[89, IE.IE_RESISTMISSILE],
+	];
+	for (const [opcode, stat] of cases) {
+		const a = wiredActor(reg, {}, { [stat]: 0 });
+		const q = spellQueue(reg);
+		// timed → STAT_MOD (Modified only)
+		const res = q.applyEffect(
+			a,
+			fx({
+				Opcode: opcode,
+				Parameter1: 50,
+				Parameter2: MOD_TYPE.ADDITIVE,
+				TimingMode: FX_DURATION.INSTANT_LIMITED,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		);
+		assert.equal(res, FX_RESULT.PERMANENT, `op ${opcode} → FX_PERMANENT`);
+		assert.equal(a.getStat(stat), 50, `op ${opcode} STAT_MOD`);
+		assert.equal(a.getBase(stat), 0, `op ${opcode} base untouched`);
+	}
+	// permanent → BASE_MOD
+	const a2 = wiredActor(reg, {}, { [IE.IE_RESISTFIRE]: 0 });
+	const q2 = spellQueue(reg);
+	q2.applyEffect(
+		a2,
+		fx({
+			Opcode: 30,
+			Parameter1: 25,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a2.getBase(IE.IE_RESISTFIRE), 25, "permanent → BASE_MOD");
+});
+
+test("END-TO-END: MagicDamage/Magic/Poison resistance are FX_APPLIED (no base variant)", () => {
+	const reg = buildRegistry();
+	// magic damage resistance (op 31) — always STAT_MOD, FX_APPLIED
+	const a = wiredActor(reg, {}, { [IE.IE_MAGICDAMAGERESISTANCE]: 0 });
+	const q = spellQueue(reg);
+	let res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 31,
+			Parameter1: 20,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED, "magic damage resist → APPLIED even when permanent");
+	assert.equal(a.getStat(IE.IE_MAGICDAMAGERESISTANCE), 20);
+	// magic resistance (op 166)
+	const b = wiredActor(reg, {}, { [IE.IE_RESISTMAGIC]: 0 });
+	res = spellQueue(reg).applyEffect(
+		b,
+		fx({
+			Opcode: 166,
+			Parameter1: 30,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(b.getStat(IE.IE_RESISTMAGIC), 30);
+	// poison resistance (op 173), non-EE → STAT_MOD
+	const c = wiredActor(reg, {}, { [IE.IE_RESISTPOISON]: 0 });
+	res = spellQueue(reg).applyEffect(
+		c,
+		fx({
+			Opcode: 173,
+			Parameter1: 40,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(c.getStat(IE.IE_RESISTPOISON), 40);
+});
+
+test("END-TO-END: MagicResistance iwd2 monk Diamond Soul (RULES_3ED first apply)", () => {
+	const ctx = { hasFeature: (f) => f === GFFlags.RULES_3ED, getMonkLevel: () => 7 };
+	const reg = buildRegistry(ctx);
+	const a = wiredActor(reg, ctx, { [IE.IE_RESISTMAGIC]: 0 });
+	const q = spellQueue(reg, ctx);
+	// FirstApply=1, IsVariable=2 (rate/level) → Parameter1 += 7*2 = 14
+	const f = fx({
+		Opcode: 166,
+		Parameter1: 10,
+		Parameter2: MOD_TYPE.ADDITIVE,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		FirstApply: 1,
+		IsVariable: 2,
+		ProbabilityRangeMax: 100,
+		RandomValue: 50,
+	});
+	q.applyEffect(a, f, 1, 0);
+	assert.equal(f.Parameter1, 24, "10 + monkLevel(7)*IsVariable(2)");
+	assert.equal(a.getStat(IE.IE_RESISTMAGIC), 24);
+});
+
+test("END-TO-END: PoisonResistance EE always increments (HAS_EE_EFFECTS)", () => {
+	const ctx = { hasFeature: (f) => f === GFFlags.HAS_EE_EFFECTS };
+	const reg = buildRegistry(ctx);
+	const a = wiredActor(reg, ctx, { [IE.IE_RESISTPOISON]: 5 });
+	const q = spellQueue(reg, ctx);
+	// EE path: NewStat additive regardless of Parameter2
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 173,
+			Parameter1: 10,
+			Parameter2: MOD_TYPE.ABSOLUTE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_RESISTPOISON), 15, "EE additive: 5 + 10 (not absolute)");
 });
 
 test("END-TO-END: Protection:Opcode sets the IE_IMMUNITY bit", () => {

@@ -15,7 +15,7 @@
 // modifiers. The remaining ~366 handlers land in subsequent slices.
 
 import { FX_DURATION } from "../../core/Effect.js";
-import { FX_RESULT, IMM } from "../../core/EffectQueue.js";
+import { EFFECT_FLAGS, FX_RESULT, IMM } from "../../core/EffectQueue.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
@@ -141,8 +141,48 @@ function fxAcVsDamageTypePerType(_owner, target, fx, _ctx) {
 }
 
 /**
+ * The elemental/physical resistance modifier pattern (FXOpcodes.cpp:2066+):
+ * INSTANT_PERMANENT → BASE_MOD, else STAT_MOD, FX_PERMANENT. Registered with
+ * EFFECT_SPECIAL_UNDO. One factory covers fire/cold/electricity/acid/magical-
+ * fire/magical-cold/slashing/crushing/piercing/missiles.
+ */
+function makeResistanceModifier(stat) {
+	return (_owner, target, fx) => {
+		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, stat, fx);
+		else STAT_MOD(target, stat, fx);
+		return FX_RESULT.PERMANENT;
+	};
+}
+
+// fx_magic_damage_resistance_modifier (op 31, FXOpcodes.cpp:2118) — no saved
+// base variant, so always STAT_MOD + FX_APPLIED (not PERMANENT).
+function fxMagicDamageResistance(_owner, target, fx) {
+	STAT_MOD(target, IE.IE_MAGICDAMAGERESISTANCE, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_magic_resistance_modifier (op 166, FXOpcodes.cpp) — STAT_MOD + FX_APPLIED;
+// iwd2 monk Diamond Soul adds level×IsVariable on first apply.
+function fxMagicResistance(_owner, target, fx, ctx) {
+	if (ctx.hasFeature(GFFlags.RULES_3ED) && fx.FirstApply) {
+		fx.Parameter1 += (ctx.getMonkLevel ? ctx.getMonkLevel(target) : 0) * fx.IsVariable;
+	}
+	STAT_MOD(target, IE.IE_RESISTMAGIC, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_poison_resistance_modifier (op 173, FXOpcodes.cpp) — EE always increments
+// (additive), else STAT_MOD; FX_APPLIED.
+function fxPoisonResistance(_owner, target, fx, ctx) {
+	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS))
+		target.newStat(IE.IE_RESISTPOISON, fx.Parameter1, MOD_TYPE.ADDITIVE);
+	else STAT_MOD(target, IE.IE_RESISTPOISON, fx);
+	return FX_RESULT.APPLIED;
+}
+
+/**
  * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
- * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect }.
+ * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel }.
  * Returns EffectDesc[] ready for OpcodeRegistry.registerOpcodes.
  */
 export function buildFxOpcodes(ctx = {}) {
@@ -150,11 +190,13 @@ export function buildFxOpcodes(ctx = {}) {
 		hasFeature: () => false,
 		roll: (d, _s, adj) => (adj | 0) + d,
 		getSpellAbilityDie: () => 6,
+		getMonkLevel: () => 0,
 		resolveEffect: () => -1,
 		...ctx,
 	};
 	// wrap each handler to inject ctx as the 4th arg (dispatch calls 3)
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
+	const UNDO = EFFECT_FLAGS.SPECIAL_UNDO;
 
 	return [
 		makeEffectDesc("ACVsDamageTypeModifier", wrap(fxAcVsDamageTypePerType), 0),
@@ -188,5 +230,48 @@ export function buildFxOpcodes(ctx = {}) {
 			}),
 			0,
 		),
+		// --- resistance family (elemental/physical: BASE_MOD/STAT_MOD + UNDO) ---
+		makeEffectDesc("AcidResistanceModifier", wrap(makeResistanceModifier(IE.IE_RESISTACID)), UNDO),
+		makeEffectDesc("ColdResistanceModifier", wrap(makeResistanceModifier(IE.IE_RESISTCOLD)), UNDO),
+		makeEffectDesc(
+			"ElectricityResistanceModifier",
+			wrap(makeResistanceModifier(IE.IE_RESISTELECTRICITY)),
+			UNDO,
+		),
+		makeEffectDesc("FireResistanceModifier", wrap(makeResistanceModifier(IE.IE_RESISTFIRE)), UNDO),
+		makeEffectDesc(
+			"MagicalFireResistanceModifier",
+			wrap(makeResistanceModifier(IE.IE_RESISTMAGICFIRE)),
+			UNDO,
+		),
+		makeEffectDesc(
+			"MagicalColdResistanceModifier",
+			wrap(makeResistanceModifier(IE.IE_RESISTMAGICCOLD)),
+			UNDO,
+		),
+		makeEffectDesc(
+			"SlashingResistanceModifier",
+			wrap(makeResistanceModifier(IE.IE_RESISTSLASHING)),
+			UNDO,
+		),
+		makeEffectDesc(
+			"CrushingResistanceModifier",
+			wrap(makeResistanceModifier(IE.IE_RESISTCRUSHING)),
+			UNDO,
+		),
+		makeEffectDesc(
+			"PiercingResistanceModifier",
+			wrap(makeResistanceModifier(IE.IE_RESISTPIERCING)),
+			UNDO,
+		),
+		makeEffectDesc(
+			"MissilesResistanceModifier",
+			wrap(makeResistanceModifier(IE.IE_RESISTMISSILE)),
+			UNDO,
+		),
+		// --- the FX_APPLIED resistances (no saved base variant) ---
+		makeEffectDesc("MagicDamageResistanceModifier", wrap(fxMagicDamageResistance), 0),
+		makeEffectDesc("MagicResistanceModifier", wrap(fxMagicResistance), 0),
+		makeEffectDesc("PoisonResistanceModifier", wrap(fxPoisonResistance), 0),
 	];
 }
