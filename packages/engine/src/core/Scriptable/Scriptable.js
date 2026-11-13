@@ -4,13 +4,19 @@
 //
 // Scriptable is the base for Actor/Door/Container/InfoPoint/Area. This slice
 // ports the state fields, the constant vocabularies, and the non-executor
-// methods. The script-execution (Update/TickScripting/ExecuteScript/
-// ProcessActions) and spellcasting methods ride on GameScript (wave 4) and
-// Actor (wave 2) — they are abstract here, filled by subclasses/later slices.
+// methods. ProcessActions uses the GameScript dispatcher. The outer
+// Update/TickScripting/ExecuteScript and spellcasting arrive in later slices.
 // Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
 
 import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
+import {
+	ACF_OVERRIDE,
+	AF_DLG_INSTANT,
+	AF_IWD2_OVERRIDE,
+	AF_SCR_INSTANT,
+	AF_SCRIPTLEVEL,
+} from "../GameScript/ScriptFlags.js";
 import { GFFlags, setBits } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
@@ -399,10 +405,39 @@ export class Scriptable {
 	}
 
 	// --- action queue (Scriptable.cpp:371–505) ---
-	addAction(aC) {
+	/** AddAction (Scriptable.cpp:377–411). */
+	addAction(aC, runtime = this.services.scriptRuntime) {
+		if (!aC) {
+			runtime?.log("warning", `AA: NULL action encountered for ${this.scriptName}!`);
+			return;
+		}
+		this.InternalFlags |= IF.ACTIVE;
+		if (this.startActive) this.InternalFlags &= ~IF.IDLE;
+		const flags = runtime?.actionFlags[aC.actionID] ?? 0;
+		if (flags & AF_SCRIPTLEVEL) aC.int0Parameter = this.scriptLevel;
+		const next = this.getNextAction();
+		const ignoreQueue = !next || (this.third && next.objects?.[0]);
+		if (!this.CurrentAction && ignoreQueue && this.area && runtime) {
+			const instant = runtime.inDialog() ? AF_DLG_INSTANT : AF_SCR_INSTANT;
+			if (flags & instant) {
+				this.CurrentAction = aC;
+				runtime.executeAction(this, aC);
+				return;
+			}
+		}
 		this.actionQueue.push(aC);
 	}
+
+	/** AddActionInFront (Scriptable.cpp:413–421). */
 	addActionInFront(aC) {
+		if (!aC) {
+			this.services.scriptRuntime?.log(
+				"warning",
+				`AAIF: null action encountered for ${this.scriptName}!`,
+			);
+			return;
+		}
+		this.InternalFlags |= IF.ACTIVE;
 		this.actionQueue.unshift(aC);
 	}
 	getCurrentAction() {
@@ -422,24 +457,33 @@ export class Scriptable {
 		this.CurrentActionTicks = 0;
 	}
 	/** ClearActions (Scriptable.cpp:439–487) — skipFlags preservation law. */
-	clearActions(skipFlags = 0) {
+	clearActions(skipFlags = 0, runtime = this.services.scriptRuntime) {
+		if (this.CurrentAction?.actionID === 70) this.services.clearDialogTarget?.();
 		let savedCurrentAction = false;
-		if (this.pst_flags && this.CurrentAction && this.CurrentAction.actionID === ClearActionsID) {
+		const current = this.CurrentAction;
+		const preserve = (action) => {
+			if (skipFlags === 1) return Boolean(action?.flags & ACF_OVERRIDE);
+			return skipFlags === 2 && Boolean(runtime?.actionFlags[action?.actionID] & AF_IWD2_OVERRIDE);
+		};
+
+		if (this.pst_flags && current?.actionID === ClearActionsID) {
 			this.releaseCurrentAction();
 		} else {
-			if (
-				skipFlags === 3 &&
-				(this.CurrentActionInterruptible === false || this.InternalFlags & IF.NOINT)
-			) {
-				savedCurrentAction = true;
-			} else {
-				this.releaseCurrentAction();
-			}
-			for (let i = 0; i < this.actionQueue.length; i++) {
-				const aC = this.actionQueue[i];
-				if (skipFlags === 3 && aC === this.CurrentAction && savedCurrentAction) continue;
-				this.actionQueue.splice(i, 1);
-				i--;
+			savedCurrentAction =
+				preserve(current) ||
+				(skipFlags === 3 &&
+					(!this.CurrentActionInterruptible || Boolean(this.InternalFlags & IF.NOINT)));
+			if (!savedCurrentAction) this.releaseCurrentAction();
+			// Upstream repeatedly inspects front(), even when it preserves a
+			// queue entry. This leaves the entire suffix at the first protected action.
+			while (this.actionQueue.length) {
+				const next = this.actionQueue[0];
+				if (
+					preserve(next) ||
+					(skipFlags === 3 && next === this.CurrentAction && savedCurrentAction)
+				)
+					break;
+				this.actionQueue.shift();
 			}
 		}
 		if (savedCurrentAction) return;
@@ -447,11 +491,39 @@ export class Scriptable {
 		this.objects.LastTarget = 0;
 		this.objects.LastTargetPos.invalidate();
 		this.objects.LastSpellTarget = 0;
-		if (this.Type === ScriptableType.ST_ACTOR) this.interrupt();
-		else this.noInterrupt();
+		if (this.Type === ScriptableType.ST_ACTOR) {
+			this.interrupt();
+			if (skipFlags !== 4) this.services.resetAttackProjectile?.(this);
+		} else {
+			this.noInterrupt();
+		}
 	}
 	stop(flags = 0) {
 		this.clearActions(flags);
+	}
+
+	/** ProcessActions (Scriptable.cpp:506–554). One invocation advances one tick. */
+	processActions(runtime = this.services.scriptRuntime) {
+		if (this.WaitCounter && --this.WaitCounter) return;
+		let lastAction = -1;
+		while (true) {
+			this.CurrentActionInterruptible = true;
+			if (this.CurrentAction) {
+				this.CurrentActionTicks++;
+			} else {
+				if (this.CurrentActionTicks !== 0 || this.CurrentActionState !== 0) {
+					throw new Error(`Stale state after script action ${lastAction}`);
+				}
+				this.CurrentAction = this.popNextAction();
+			}
+			if (!this.CurrentAction) {
+				this.clearActions(4, runtime);
+				break;
+			}
+			lastAction = this.CurrentAction.actionID;
+			runtime.executeAction(this, this.CurrentAction);
+			if (this.WaitCounter || this.CurrentAction || runtime.isFading() || this.inMove()) break;
+		}
 	}
 
 	/** InMove (Scriptable.cpp:556–565) — Actor movement state. */

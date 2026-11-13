@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Script record constants from GemRB core/GameScript/GameScript.h.
+
+export const ACF_MISSING_OBJECT = 0x2000; // GameScript.h:71
+export const ACF_PRECOMPILED = 0x4000; // GameScript.h:72
+export const TF_MISSING_OBJECT = 8; // GameScript.h:83
+export const TF_PRECOMPILED = 16; // GameScript.h:84
+export const MAX_OBJECT_FIELDS = 10; // GameScript.h:86
+export const MAX_NESTING = 5; // GameScript.h:87
+export const STRING_PARAM_SIZE = 64; // GameScript.h:89
+
+export const TF_HAS_OBJECT = 16; // GameScript.h:256 (trigger metadata)
+export const AF_SCRIPTLEVEL = 64; // GameScript.h:302 (action metadata)
+export const AF_HAS_OBJECT = 32768; // GameScript.h:313 (action metadata)
+export const MAX_TRIGGERS = 300; // GameScript.h:337
+export const MAX_ACTIONS = 500; // GameScript.h:338
+
+export const ACF_OVERRIDE = 1; // GameScript.h:69
+export const ACF_REALLOW_SCRIPTS = 0x1000; // GameScript.h:70
+export const TF_NEGATE = 1; // GameScript.h:80
+export const AF_NONE = 0; // GameScript.h:292
+export const AF_IMMEDIATE = 1;
+export const AF_CONTINUE = 2;
+export const AF_MASK = AF_IMMEDIATE | AF_CONTINUE;
+export const AF_BLOCKING = 4;
+export const AF_ALIVE = 512; // GameScript.h:305
+export const AF_SLEEP = 2048;
+export const AF_DLG_INSTANT = 4096;
+export const AF_SCR_INSTANT = 8192;
+export const AF_INSTANT = AF_DLG_INSTANT | AF_SCR_INSTANT;
+export const AF_IWD2_OVERRIDE = 16384;

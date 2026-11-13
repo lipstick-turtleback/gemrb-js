@@ -7570,3 +7570,25 @@ layouts, trigger and action metadata, and the limits on malformed input.
   for response weights and action IDs. The structural reader bounds
   strings and terminates truncated responses at EOF
   (`ParseBCS.cpp:218–270`, `GameScript.h:89`).
+
+## 2026-11-13 — round 340: GameScript execution and action queue (waves 2, 4)
+
+Ported condition and trigger evaluation, response weighting, Continue flow,
+cutscene evaluation and action dispatch in `GameScript.cpp:1859–2316`.
+`GameScript` holds per-slot update state, while `ScriptRuntime` holds the
+game's shared opcode dispatch and random value. Callers supply opcode
+handlers, text generation and game-control services. The
+[BCS interpreter spec](specs/bcs-interpreter.md) records the execution rules.
+
+- Ported `AddAction`, `AddActionInFront` and `ProcessActions` against the
+  same dispatcher. `ClearActions` preserves the queue suffix beginning
+  at the first protected action because the native loop repeatedly
+  inspects the front. The PST self-clearing action keeps the queue
+  (`Scriptable.cpp:377–554`).
+- `ParamCopyNoOverride` copies the inner operands and point by value.
+  Its new action starts with zero flags, then the dispatcher sets
+  `ACF_OVERRIDE` (`GSUtils.cpp:1737–1751`,
+  `GameScript.cpp:2180–2207`).
+- A compiled-script test runs decoded records through block selection and
+  queue processing across a wait. The outer scriptable tick, opcode
+  registration and resource caching remain separate slices.

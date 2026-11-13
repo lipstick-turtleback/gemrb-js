@@ -10,7 +10,7 @@ import {
 	TF_HAS_OBJECT,
 	TF_MISSING_OBJECT,
 	TF_PRECOMPILED,
-} from "../src/core/GameScript/GameScript.js";
+} from "../src/core/GameScript/ScriptFlags.js";
 import {
 	Matching,
 	MemoryStream,

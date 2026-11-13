@@ -1,16 +1,320 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Script record constants from GemRB core/GameScript/GameScript.h.
+// GemRB GameScript.cpp runtime. One GameScript per owner and script slot, with
+// the dispatch tables and RandomNumValue shared by a game's ScriptRuntime.
 
-export const ACF_MISSING_OBJECT = 0x2000; // GameScript.h:71
-export const ACF_PRECOMPILED = 0x4000; // GameScript.h:72
-export const TF_MISSING_OBJECT = 8; // GameScript.h:83
-export const TF_PRECOMPILED = 16; // GameScript.h:84
-export const MAX_OBJECT_FIELDS = 10; // GameScript.h:86
-export const MAX_NESTING = 5; // GameScript.h:87
-export const STRING_PARAM_SIZE = 64; // GameScript.h:89
+import { GA, IE } from "../../includes/ie_stats.js";
+import { ScriptableType } from "../Core.js";
+import { BitOp, GFFlags } from "../globals.js";
+import { RAND } from "../RNG.js";
+import { IF } from "../Scriptable/Scriptable.js";
+import { paramCopyNoOverride } from "./GSUtils.js";
+import {
+	ACF_OVERRIDE,
+	ACF_REALLOW_SCRIPTS,
+	AF_ALIVE,
+	AF_BLOCKING,
+	AF_CONTINUE,
+	AF_IMMEDIATE,
+	AF_INSTANT,
+	AF_MASK,
+	AF_NONE,
+	AF_SCR_INSTANT,
+	AF_SLEEP,
+	MAX_TRIGGERS,
+	TF_NEGATE,
+} from "./ScriptFlags.js";
 
-export const TF_HAS_OBJECT = 16; // GameScript.h:256 (trigger metadata)
-export const AF_SCRIPTLEVEL = 64; // GameScript.h:302 (action metadata)
-export const AF_HAS_OBJECT = 32768; // GameScript.h:313 (action metadata)
-export const MAX_TRIGGERS = 300; // GameScript.h:337
-export const MAX_ACTIONS = 500; // GameScript.h:338
+const { ST_ACTOR } = ScriptableType;
+const falseTrigger = () => 0;
+const noAction = () => {}; // Actions.cpp:98–101
+
+/** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
+export class ScriptRuntime {
+	constructor({
+		triggers = [],
+		actions = [],
+		actionFlags = [],
+		hasFeature = () => false,
+		rand = RAND,
+		log = () => {},
+		getTriggerName = () => "",
+		getActionName = () => "",
+		matching,
+		inDialog = () => false,
+		isFading = () => false,
+		reallowScripts = () => {},
+		setCutSceneRunner = () => {},
+		generateAction,
+		generateTrigger,
+	} = {}) {
+		this.triggers = triggers;
+		this.actions = actions;
+		this.actionFlags = actionFlags;
+		this.hasFeature = hasFeature;
+		this.rand = rand;
+		this.log = log;
+		this.getTriggerName = getTriggerName;
+		this.getActionName = getActionName;
+		this.matching = matching;
+		this.inDialog = inDialog;
+		this.isFading = isFading;
+		this.reallowScripts = reallowScripts;
+		this.setCutSceneRunner = setCutSceneRunner;
+		this.generateAction = generateAction;
+		this.generateTrigger = generateTrigger;
+		this.randomNumValue = 0;
+	}
+
+	/** Condition::Evaluate (GameScript.cpp:2020–2064). */
+	evaluateCondition(condition, sender) {
+		let remaining = 0;
+		let result = 0;
+		let matched = true;
+		for (const trigger of condition.triggers) {
+			if (!this.hasFeature(GFFlags.EFFICIENT_OR) || !remaining || !matched) {
+				result = this.evaluateTrigger(trigger, sender) >>> 0;
+			}
+			if (result > 1) {
+				if (remaining) {
+					this.log("warning", "Unfinished OR block encountered! 1");
+					if (!matched) return false;
+				}
+				remaining = result | 0;
+				matched = false;
+				continue;
+			}
+			if (remaining) {
+				matched ||= result !== 0;
+				if (--remaining) continue;
+				result = Number(matched);
+			}
+			if (!result) return false;
+		}
+		if (remaining) {
+			this.log("warning", "Unfinished OR block encountered! 2");
+			return matched;
+		}
+		return true;
+	}
+
+	/** Trigger::Evaluate (GameScript.cpp:2067–2093). */
+	evaluateTrigger(trigger, sender) {
+		const id = trigger.triggerID;
+		if (id >= MAX_TRIGGERS) {
+			this.log("error", `Corrupted (too high) trigger code: ${id}`);
+			return 0;
+		}
+		const evaluate = this.triggers[id];
+		if (!evaluate) {
+			this.triggers[id] = falseTrigger;
+			const name = this.getTriggerName(id) || this.getTriggerName(id | 0x4000);
+			this.log("warning", `Unhandled trigger code: 0x${id.toString(16)} ${name}`);
+			return 0;
+		}
+		const result = evaluate(sender, trigger, this) | 0;
+		return trigger.flags & TF_NEGATE ? Number(!result) : result;
+	}
+
+	/** ResponseSet::Execute (GameScript.cpp:2095–2135). */
+	executeResponseSet(responseSet, sender) {
+		const { responses } = responseSet;
+		if (!responses.length) return 0;
+		if (responses.length === 1) return this.executeResponse(responses[0], sender);
+		if (sender.weightsAsCases) {
+			const response = responses.find((entry) => entry.weight === sender.weightsAsCases);
+			sender.weightsAsCases = 0;
+			return response ? this.executeResponse(response, sender) : 0;
+		}
+		const total = responses.reduce((sum, response) => sum + response.weight, 0);
+		let weight = total ? this.rand(0, total - 1) : 0;
+		for (const response of responses) {
+			if (response.weight > weight) return this.executeResponse(response, sender);
+			weight -= response.weight;
+		}
+		return 0;
+	}
+
+	/** Response::Execute (GameScript.cpp:2142–2173). */
+	executeResponse(response, sender) {
+		const { actions } = response;
+		if (!actions.length) return 0;
+		const lastFlags = this.actionFlags[actions.at(-1).actionID];
+		const iwd2Continue = this.hasFeature(GFFlags.EFFICIENT_OR) && lastFlags & AF_CONTINUE;
+		let result = 0;
+		for (const action of actions) {
+			const flags = this.actionFlags[action.actionID];
+			const flow = flags & AF_MASK;
+			if (flow === AF_IMMEDIATE || (iwd2Continue && flags & AF_SCR_INSTANT)) {
+				sender.setInternalFlag(IF.ACTIVE, BitOp.OR);
+				if (this.hasFeature(GFFlags.START_ACTIVE)) sender.setInternalFlag(IF.IDLE, BitOp.NAND);
+				this.executeAction(sender, action);
+				result = 0;
+			} else if (flow === AF_NONE) {
+				sender.addAction(action, this);
+				result = 0;
+			} else if (flow === AF_MASK) {
+				result = 1;
+			}
+		}
+		return result;
+	}
+
+	/** HandleActionOverride (GameScript.cpp:2180–2207). */
+	#handleActionOverride(target, action, flags) {
+		const next = paramCopyNoOverride(action);
+		next.flags |= ACF_OVERRIDE;
+		if (this.hasFeature(GFFlags.CLEARING_ACTIONOVERRIDE)) {
+			target.clearActions(1, this);
+		} else if (!this.hasFeature(GFFlags.RULES_3ED) || target.CurrentActionInterruptible) {
+			target.releaseCurrentAction();
+		}
+		target.addAction(next, this);
+		if (!(flags & AF_INSTANT)) target.CurrentActionInterruptible = false;
+	}
+
+	/** CheckSleepException (GameScript.cpp:2209–2220). */
+	#sleepException(sender, flags) {
+		return (
+			sender.Type === ST_ACTOR &&
+			!(flags & AF_SLEEP) &&
+			Boolean(sender.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP)
+		);
+	}
+
+	/** ExecuteAction (GameScript.cpp:2234–2316). */
+	executeAction(sender, action) {
+		const id = action.actionID;
+		const flags = this.actionFlags[id];
+		if (action.flags & ACF_REALLOW_SCRIPTS) this.reallowScripts();
+		const overrider = action.objects[0];
+		if (overrider) {
+			let target = this.matching.getScriptableFromObject(sender, overrider);
+			// CheckDeadException (GameScript.cpp:2223–2232) applies only to the override lookup.
+			if (
+				target?.Type === ST_ACTOR &&
+				target.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD &&
+				!(flags & AF_INSTANT)
+			) {
+				target = this.matching.getScriptableFromObject(sender, overrider, GA.NO_DEAD);
+			}
+			sender.releaseCurrentAction();
+			if (target) {
+				if (!this.#sleepException(target, flags)) this.#handleActionOverride(target, action, flags);
+			} else {
+				const filter = overrider.objectFilters[0];
+				if (!(filter >= 21 && filter < 27))
+					this.log("error", "ActionOverride failed for object and action", overrider, action);
+			}
+			return;
+		}
+		if (this.#sleepException(sender, flags)) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		const execute = this.actions[id];
+		if (!execute) {
+			this.actions[id] = noAction;
+			this.log("warning", `Unknown Action: ${this.getActionName(id)}`);
+			sender.releaseCurrentAction();
+			return;
+		}
+		if (sender.Type === ST_ACTOR) {
+			sender.activate();
+			if (flags & AF_ALIVE && sender.getInternalFlag() & IF.STOPATTACK) {
+				this.log("warning", "Aborted action due to death!");
+				sender.releaseCurrentAction();
+				return;
+			}
+		}
+		execute(sender, action, this);
+		if (!(flags & (AF_IMMEDIATE | AF_BLOCKING))) sender.releaseCurrentAction();
+	}
+
+	/** ExecuteString / EvaluateString (GameScript.cpp:1994–2018). Text generation is injected. */
+	executeString(sender, text) {
+		if (!text) return;
+		const action = this.generateAction(text);
+		if (action) sender.addActionInFront(action);
+	}
+
+	evaluateString(sender, text) {
+		if (!text) return 0;
+		const trigger = this.generateTrigger(text);
+		return trigger ? this.evaluateTrigger(trigger, sender) : 0;
+	}
+}
+
+export class GameScript {
+	constructor(name, owner, script, runtime) {
+		this.name = name;
+		this.owner = owner;
+		this.script = script;
+		this.runtime = runtime;
+		this.lastResponseBlock = -1;
+		this.running = false;
+		this.dead = false;
+	}
+
+	/** Update (GameScript.cpp:1859–1927). The optional objects carry bool* output values. */
+	update(continuing, done) {
+		const sender = this.owner;
+		if (!sender || !this.script || !(sender.getInternalFlag() & IF.ACTIVE)) return false;
+		let keepGoing = continuing?.value ?? false;
+		this.runtime.randomNumValue = this.runtime.rand();
+		for (const [index, block] of this.script.responseBlocks.entries()) {
+			if (!this.runtime.evaluateCondition(block.condition, sender)) continue;
+			if (!keepGoing) {
+				if (sender.getCurrentAction() || sender.getNextAction()) {
+					if (sender.getInternalFlag() & IF.NOINT || this.lastResponseBlock === index) {
+						if (done) done.value = true;
+						return false;
+					}
+					sender.stop();
+				}
+				this.lastResponseBlock = index;
+			}
+			this.running = true;
+			try {
+				keepGoing = this.runtime.executeResponseSet(block.responseSet, sender) !== 0;
+			} finally {
+				this.running = false;
+			}
+			if (continuing) continuing.value = keepGoing;
+			if (!keepGoing) {
+				if (done) done.value = true;
+				return true;
+			}
+		}
+		return keepGoing;
+	}
+
+	/** EvaluateAllBlocks (GameScript.cpp:1936–1992). */
+	evaluateAllBlocks(testConditions = false) {
+		const sender = this.owner;
+		if (!sender || !(sender.getInternalFlag() & IF.ACTIVE) || !this.script) return;
+		for (const { condition, responseSet } of this.script.responseBlocks) {
+			if (testConditions) {
+				if (condition && responseSet && this.runtime.evaluateCondition(condition, sender)) {
+					this.runtime.executeResponseSet(responseSet, sender);
+				}
+				continue;
+			}
+			const response = responseSet.responses[0];
+			const firstAction = response?.actions[0];
+			if (!firstAction) continue;
+			const target = this.runtime.matching.getScriptableFromObject(sender, firstAction.objects[1]);
+			if (!target) {
+				this.runtime.log("error", "Failed to find CutSceneID target!", firstAction.objects[1]);
+				continue;
+			}
+			this.runtime.setCutSceneRunner(target);
+			if (target.Type !== ST_ACTOR) {
+				// GemRB inserts these into the shared response itself on each run.
+				response.actions.unshift(this.runtime.generateAction("SetInterrupt(FALSE)"));
+				response.actions.push(this.runtime.generateAction("SetInterrupt(TRUE)"));
+			}
+			this.runtime.executeResponse(response, target);
+			target.releaseCurrentAction();
+		}
+	}
+}

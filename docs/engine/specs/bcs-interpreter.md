@@ -93,64 +93,83 @@ cutscenes suppress non-cutscene slots. `IF_NOINT` (set by
 `SetInterrupt(FALSE)`) blocks **new** blocks from starting, never cancels
 the running action except via `Stop()`.
 
-## 3. Per-tick evaluation (`GameScript::Update`, GameScript.cpp:1859)
+## 3. Per-tick evaluation
 
-```
-update(continuing, done):
-  if not IF_ACTIVE: return
-  RandomNumValue = rand()          # once per tick, per scriptable:
-                                   # RandomNum/NLS/RandomState resolve stably
-  for i, block in script.responseBlocks:        # file order
-      if block.condition and !block.condition.Evaluate(MySelf): continue
-      if !continuing:
-          if MySelf.CurrentAction or MySelf.NextAction:
-              if IF_NOINT or i == lastResponseBlock: return done
-              MySelf.Stop()
-          lastResponseBlock = i
-      continuing = block.responseSet.Execute(MySelf) != 0
-      if !continuing: return done
-  # Continue at the end of this slot carries into the next slot.
-```
+Each active `GameScript::Update` with a loaded script draws
+`RandomNumValue` once. Trigger handlers share it across the blocks evaluated
+by that invocation. A fresh block can replace a busy queue only when
+the sender is interruptible and the block differs from the last one selected.
+Otherwise the update sets `done` and returns false. A continued block leaves
+the queue and the recorded block index alone. The continue value can carry
+into the next script slot (`GameScript.cpp:1859–1927`).
 
-Condition evaluation = all `TR` lines must be true (`OR(N)` is a trigger
-that aggregates the next N). A fired trigger appends to the scriptable's
-trigger list **and** wakes the actor (`TriggerCountdown=5`).
-`NextTriggerObject` replaces the evaluation object of the following trigger
-(`ParseBCS.cpp:155-166`).
+`Trigger::Evaluate` returns an integer. Negation converts it to a boolean.
+The first encounter with an unimplemented trigger warns, returns zero and
+installs the false handler. A subsequent negated call can therefore return
+true. A result greater than one starts an OR group of that many operands.
+BG2 evaluates all operands even after a success. IWD2 skips the remaining
+evaluations under `EFFICIENT_OR`. A second OR opener while one is pending
+warns and fails if the earlier group has no match. At the end of an
+unfinished group, warn and return its accumulated result
+(`GameScript.cpp:2020–2093`).
 
-### Response set (GameScript.cpp:2095)
+### Responses and cutscenes
 
-- one response → execute directly;
-- multiple: EE `Switch`-as-case mode, else **weighted random** over `RE`
-  weights (`response->weight`);
-- `Response::Execute` (GameScript.cpp:2142): per action, game table flags:
-  `AF_IMMEDIATE` (and IWD2 `AF_SCR_INSTANT` when the response ends in
-  `Continue`) → execute **now**; `AF_NONE` → `AddAction` (queued); the block
-  ends in `Continue()` → returns 1 so the _next script slot_ may run blocks
-  this same tick with `continuing=true`.
+A set with a single response executes it regardless of its weight. A set
+with several responses draws from the sum of their weights unless the sender
+has a nonzero `weightsAsCases` value. That value selects the first exact weight
+match and is reset on either a match or a miss, with no random fallback
+(`GameScript.cpp:2095–2135`).
 
-## 4. Action queue (`Scriptable::ProcessActions`, Scriptable.cpp:506)
+Actions marked immediate execute during the response. Normal actions enter
+the sender's queue. `Continue()` affects flow when it is the final action.
+When it ends an IWD2 response, script-instant actions run directly even if
+the queue is busy (`GameScript.cpp:2142–2173`).
 
-One `CurrentAction` at a time:
+Default cutscene evaluation skips conditions, takes the first response in
+each block and resolves its runner from the first action's second object.
+GemRB inserts `SetInterrupt(FALSE)` and `SetInterrupt(TRUE)` into the shared
+response when the runner is a non-actor. It executes the response on the
+runner and then releases its current action. The PST and EE conditional mode
+evaluates blocks and uses ordinary response selection on the original sender
+(`GameScript.cpp:1936–1992`).
 
-```
-processActions(ticks):
-  while (not WaitCounter) and (CurrentAction == null) and queue not empty:
-      CurrentAction = queue.shift(); CurrentActionTicks = 0
-      target = resolve object spec → Scriptable|item (or action fails)
-      run action implementation (Actions.cpp switch → ActionXXXX)
-      # blocking actions (movement, cast, attack) stay CurrentAction and
-      # self-release when their animation/state ends (ReleaseCurrentAction)
-  if WaitCounter: WaitCounter -= ticks; return
-  if CurrentAction: CurrentActionTicks += ticks
-  # loop breaks on: fade start, InMove(), blocking action
-```
+## 4. Action dispatch and queue
 
-`Wait(n)` sets `WaitCounter = n` ticks — the only _time_ primitive scripts
-have (everything else is state: animation done, path arrived). Non-blocking
-actions complete instantly (e.g. `SetGlobal`, `DisplayStringHead`, `DestroySelf`).
-An unresolved object spec **at start** cancels the action (so scripts are
-resilient to missing actors).
+- Dispatch handles slot-zero `ActionOverride` before the sender's sleep
+  check. A dead override target is looked up again with `GA_NO_DEAD` for
+  non-instant actions. The sender releases its current action even if the
+  target is missing. The override copy clears slot zero, copies the remaining
+  operands, and starts with only `ACF_OVERRIDE` set. BG2 clears the target's
+  earlier actions with skip flag 1. IWD2 releases its current action only
+  if interruptible. A queued non-instant override marks the target
+  uninterruptible (`GameScript.cpp:2180–2269`, `GSUtils.cpp:1737–1751`).
+- Direct dispatch skips sleeping actors unless the opcode allows sleep.
+  Actor dispatch activates the sender before testing `AF_ALIVE` against
+  `IF_STOPATTACK`. Unknown actions warn, install a no-op and release the
+  current action. Immediate actions leave the current action alone.
+  Blocking actions release themselves
+  (`GameScript.cpp:2271–2316`).
+- Adding an action activates the sender, fills its script-level operand
+  when required and may execute a script or dialog instant if there is an
+  area and the queue permits it. IWD2 can bypass a queued override. Adding
+  at the front activates and queues directly. When `ClearActions` reaches
+  a protected queue entry, GemRB keeps rechecking the front, which
+  preserves the suffix beginning there. A protected current action skips
+  the wait and target resets. PST's self-clearing action releases itself and
+  preserves the queue (`Scriptable.cpp:377–487`).
+- Each `ProcessActions` call decrements a nonzero wait by one. It continues
+  in the same tick when the wait reaches zero. A newly popped action begins
+  at tick zero. An action that stayed current gets its tick count incremented
+  before its next execution. Processing stops on a new wait, a still-current
+  action, a fade or movement. Empty queues clear state with skip flag 4,
+  preserving the attack projectile (`Scriptable.cpp:506–554`).
+
+The structural runner consumes decoded BCS records and receives the
+opcode handlers, text generators and game-control services from the caller.
+The outer scriptable tick and script-table initialization are separate
+slices. Existing headless tests drive decoded records through both
+`GameScript.update` and `Scriptable.processActions`.
 
 ## 5. Trigger/action implementation surface (what to port first)
 

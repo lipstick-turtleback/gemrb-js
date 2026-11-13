@@ -54,6 +54,7 @@ export {
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
+export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
 export { GroupType, getGroup, isInObjectRect } from "./core/GameScript/GSUtils.js";
 export {
 	getActorObject,

@@ -18,7 +18,7 @@ import {
 	TF_HAS_OBJECT,
 	TF_MISSING_OBJECT,
 	TF_PRECOMPILED,
-} from "./GameScript.js";
+} from "./ScriptFlags.js";
 
 const decimal = /^[ \t\n\r\f\v]*([+-]?\d+)/;
 const whitespace = /^[ \t\n\r\f\v]*/;

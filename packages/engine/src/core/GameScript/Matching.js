@@ -6,8 +6,8 @@
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { GFFlags } from "../globals.js";
-import { ACF_MISSING_OBJECT, TF_MISSING_OBJECT } from "./GameScript.js";
 import { GroupType, getGroup, isInObjectRect } from "./GSUtils.js";
+import { ACF_MISSING_OBJECT, TF_MISSING_OBJECT } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";
 
 const { ST_ACTOR, ST_ANY, ST_DOOR } = ScriptableType;

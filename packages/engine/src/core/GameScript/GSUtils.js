@@ -3,6 +3,7 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { squaredDistance } from "../Core.js";
+import { Point, Region } from "../Region.js";
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 
@@ -20,4 +21,40 @@ export function getGroup(actor) {
 	if (allegiance <= IE.EA_GOODCUTOFF) return GroupType.PC;
 	if (allegiance >= IE.EA_EVILCUTOFF) return GroupType.Enemy;
 	return GroupType.Neutral;
+}
+
+/** ParamCopyNoOverride (GSUtils.cpp:1737–1751). A new action starts with zero flags. */
+export function paramCopyNoOverride(action) {
+	const {
+		actionID,
+		int0Parameter,
+		int1Parameter,
+		int2Parameter,
+		pointParameter,
+		string0Parameter,
+		string1Parameter,
+	} = action;
+	const objects = [
+		null,
+		...action.objects.slice(1).map(
+			(object) =>
+				object && {
+					...object,
+					objectFields: [...object.objectFields],
+					objectFilters: [...object.objectFilters],
+					objectRect: new Region(object.objectRect),
+				},
+		),
+	];
+	return {
+		actionID,
+		int0Parameter,
+		int1Parameter,
+		int2Parameter,
+		pointParameter: new Point(pointParameter.x, pointParameter.y),
+		string0Parameter,
+		string1Parameter,
+		objects,
+		flags: 0,
+	};
 }
