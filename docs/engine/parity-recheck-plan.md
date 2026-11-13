@@ -161,8 +161,9 @@ Protection:Projectile (op 83, live-record projectile-immunity gate), and **round
 nearest), and **round 252** the weapon-enchantment/item-flags model +
 Protection:Weapons (op 120, specs/weapon-immunity.md) — the protection family is
 complete — and **round 254** Cure:Death (op 32, Raise Dead / Resurrect,
-specs/resurrection.md). Remaining P0 combat depth is a casting window for instant
-spellbook casts.
+specs/resurrection.md), and **round 256** Spell:Cast (op 146, via the
+ForceSpell/ReallyForceSpell action bridge + the name-dispatch case fix). Remaining P0
+combat depth is a casting window for instant spellbook casts.
 
 ## 6. Known starting findings (seed the queue)
 

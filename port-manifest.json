@@ -732,6 +732,22 @@
 			"notes": "Round 254: Raise Dead / Resurrect — gate IF_REALLYDIED, clear death flags + STATE_DEAD, HP=1, reposition. Inter-area limb + morale/stance/GEN_HUMANOID/KAPUTZ unported. The gap-review 57/58 numbers were wrong; real opcode 0x20=32.",
 			"tests": ["packages/sim/test/raise-dead.test.js"],
 			"round": 254
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4741 (fx_cast_spell); core/GameScript/GSUtils.cpp:2236 (SpellCore)",
+			"target": "packages/sim/src/spells.js (Spell:Cast op146 → ForceSpell/ReallyForceSpell action bridge)",
+			"status": "ported",
+			"notes": "Round 256: fxCastSpell queues the existing ForceSpell/ReallyForceSpell actions on the caster (sync handler → async cast via the action system); target by globalId; level 0 → caster level; dead-caster/empty-resource gates. Non-actor-target limb unported.",
+			"tests": ["packages/sim/test/spell-cast-opcode.test.js"],
+			"round": 256
+		},
+		{
+			"source": "core/GameScript/Actions.cpp (name-based action dispatch); script-actions.js:101 registration",
+			"target": "packages/sim/src/scriptable.js (handlerFor name lowercase)",
+			"status": "ported",
+			"notes": "Round 256: fixed latent case bug — actionsByName keys are lowercase but handlerFor looked up the raw-case name, so mixed-case name-based actions never resolved. Now lowercases (matches registration + trigger lookup).",
+			"tests": ["packages/sim/test/spell-cast-opcode.test.js"],
+			"round": 256
 		}
 	]
 }

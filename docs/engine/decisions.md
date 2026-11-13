@@ -5553,3 +5553,26 @@ are sync, so it needs an action-queue bridge (queue a ForceSpell action on the o
 or a sync cast path — a complex integration, not a drop-in handler. Recorded so the
 next session can wire op 146/148 to the existing ForceSpell actions without re-digging.
 No behavior change this round (docs only).
+
+## 2026-11-13 — round 256: Spell:Cast (op 146) via the ForceSpell action bridge + name-dispatch case fix
+
+Ported Spell:Cast (op 146, fx_cast_spell FXOpcodes.cpp:4741, EFFECT_NO_ACTOR), resolving
+the round-255 deferral. The effect handler is sync while the spellLoader is async, so
+the cast rides the SpellCore action system: fxCastSpell queues the existing ForceSpell
+(Parameter2==0, no deplete/interrupt) / ReallyForceSpell (==1 at fx.casterLevel, ==2 EE
+at Parameter1, both SC_INSTANT) actions on the caster. The target rides objects as its
+globalId (resolveObject has no raw-actor passthrough; GAMEID_MIN=1000, addActor assigns
+from there). level 0 → caster.level. Dead caster / empty resource → FX_NOT_APPLIED, no
+action. The non-actor-target limb (container/door/infopoint at fx.Pos) is unported.
+Added OPCODE_SPELL_CAST export; 4 pins in spell-cast-opcode.test.js.
+
+**Latent bug fixed (exposed by op 146):** name-based action dispatch was case-broken —
+script-actions.js:101 registers actionsByName with name.toLowerCase() keys, but
+scriptable.js handlerFor looked up actionsByName.get(action.name) with the raw case, so
+a mixed-case {name:"ReallyForceSpell"} never resolved ("no handler … action dropped").
+The panic tests only asserted the queue, not execution, so it lay hidden. handlerFor now
+lowercases the name (matching the registration and the trigger lookup, script-actions.js:137).
+
+gap-review Spell:Cast row updated (op 146 landed, 147 Learn / 148 CastPoint remain);
+manifest dedicated round-256 entries; implementation-plan pin 256. Verify: unit 1098
+(1039 disc-gated-off), GRB_TEST_DATA=1 1098/1098, biome baseline, build:web ok.

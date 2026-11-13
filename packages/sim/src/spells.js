@@ -257,6 +257,17 @@ export const OPCODE_PROTECTION_WEAPONS = 120;
 export const OPCODE_CURE_DEATH = 32;
 
 /**
+ * Spell:Cast #146 (`//0x92`, FXOpcodes.cpp:4741 fx_cast_spell, EFFECT_NO_ACTOR)
+ * — cast another spell (sequencers / procs). Parameter2==0 queues a ForceSpellRES
+ * action (no deplete, no interrupt, caster-or-provided level); ==1 DirectlyCastSpell
+ * at fx.CasterLevel (instant); ==2 (EE) at Parameter1 (instant). Ported by queuing
+ * the existing ForceSpell / ReallyForceSpell actions on the caster (the async cast
+ * rides the SpellCore action system). The non-actor-target limb (container/door/
+ * infopoint at fx.Pos) is unported.
+ */
+export const OPCODE_SPELL_CAST = 146;
+
+/**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
  * 27–30 + 84–89; upstream prototypes tagged `//1b`–`//1e`, `//54`–`//59`,
  * FXOpcodes.cpp:74–77, 132–137). All ten handlers share the identical
@@ -1532,6 +1543,42 @@ function fxCureDeadState(fx, _caster, target) {
 	return FX_RESULT.NOT_APPLIED; // :2135
 }
 
+/**
+ * Spell:Cast, op 146 (FXOpcodes.cpp:4741 fx_cast_spell): cast another spell by
+ * queuing the existing ForceSpell / ReallyForceSpell actions on the caster — the
+ * async cast rides the SpellCore action system (the effect handler is sync, the
+ * spellLoader async, so the action queue is the bridge). Parameter2==0 →
+ * ForceSpellRES (no deplete/interrupt, caster-or-provided level); ==1 →
+ * DirectlyCastSpell at fx.CasterLevel (instant); ==2 (EE) at Parameter1 (instant).
+ * The target rides objects as its globalId (resolveObject has no raw-actor
+ * passthrough). The non-actor-target limb (container/door/infopoint at fx.Pos) is
+ * unported. FX_NOT_APPLIED (instant, does not stick).
+ */
+function fxCastSpell(fx, caster, target, game) {
+	// :4744–4749 owner-actor !ValidTarget(GA_NO_DEAD) → NOT_APPLIED (stops e.g.
+	// True Sight continuing after death).
+	if (!caster || (caster.internalFlags ?? 0) & IF_REALLYDIED) return FX_RESULT.NOT_APPLIED;
+	if (!fx.resource || !caster.queueActions) return FX_RESULT.NOT_APPLIED;
+	const tgt = target ?? caster;
+	const instant = fx.parameter2 === 1 || fx.parameter2 === 2;
+	let level = fx.parameter2 === 1 ? (fx.casterLevel ?? 0) : (fx.parameter1 ?? 0);
+	if (!level) level = caster.level ?? 1; // ForceSpellRES level 0 → caster level
+	caster.queueActions(
+		[
+			{
+				name: instant ? "ReallyForceSpell" : "ForceSpell",
+				str0: fx.resource,
+				int0: level,
+				int1: 0,
+				int2: 0,
+				objects: [tgt.globalId],
+			},
+		],
+		game,
+	);
+	return FX_RESULT.NOT_APPLIED; // :4784
+}
+
 const OPCODE_DIMENSION_DOOR = 124;
 const OPCODE_DISINTEGRATE = 238;
 
@@ -1937,6 +1984,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_PROTECTION_CREATURE]: fxProtectionCreature, // :3557, FX_APPLIED
 	[OPCODE_PROTECTION_WEAPONS]: fxImmuneToWeapon, // :3922, FX_APPLIED
 	[OPCODE_CURE_DEATH]: fxCureDeadState, // :2128, FX_NOT_APPLIED
+	[OPCODE_SPELL_CAST]: fxCastSpell, // :4741, FX_NOT_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,

@@ -479,9 +479,12 @@ export class Scriptable {
 		}
 		// Text-compiled dialog actions have no numeric id (GemRB resolves
 		// names like EndDialogue through its GUIScript override table, not
-		// ACTION.ids); the name binding is the fallback dispatch key.
+		// ACTION.ids); the name binding is the fallback dispatch key. The name is
+		// lowercased to match the registration key (script-actions.js:101
+		// `actionsByName.set(name.toLowerCase(), …)`), like the trigger lookup.
 		const handlerFor = (registry, action) =>
-			registry?.actionsById.get(action.id) ?? registry?.actionsByName.get(action.name);
+			registry?.actionsById.get(action.id) ??
+			registry?.actionsByName.get(action.name?.toLowerCase());
 		// A fake/placeholder currentAction without an action record (tests use
 		// {busy:true}) just holds the slot, like GemRB's unowned action.
 		if (this.currentAction?.action) {
