@@ -22,6 +22,7 @@ const mkFx = (o) => ({
 
 test("firstApply is 1 on first apply, 0 on refresh, cleared after the handler", () => {
 	const seen = [];
+	const owner = { pos: { x: 10, y: 20 } };
 	const q = new EffectQueue(
 		{
 			500: (fx) => {
@@ -29,9 +30,8 @@ test("firstApply is 1 on first apply, 0 on refresh, cleared after the handler", 
 				return FX_RESULT.APPLIED;
 			},
 		},
-		null,
+		owner,
 	);
-	const owner = { pos: { x: 10, y: 20 } };
 	const fx = mkFx();
 	q.applyEffectOnTarget(fx, owner, game(0));
 	assert.equal(seen[0], 1, "first-apply handler sees firstApply=1");

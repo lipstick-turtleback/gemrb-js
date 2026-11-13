@@ -141,9 +141,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   Actor.cpp:2721→Spellbook.cpp:660, mxsplwis.2da) needs the
   SlotCount/SlotCountWithBonus slot model — the port uses copy-based memorization,
   so this is an architectural prerequisite, not a drop-in handler.
-- ❌ **Targetless EFFECT_NO_ACTOR gate** (EffectQueue.cpp:1235–1238): upstream
-  skips opcodes lacking EFFECT_NO_ACTOR when target is null; the port applies
-  to the preset target directly (no targetless fan-out yet).
+- ✅ **Targetless EFFECT_NO_ACTOR gate** (EffectQueue.cpp:1235–1238): upstream
+  skips opcodes lacking EFFECT_NO_ACTOR when target is null; Landed r267: _applyStep returns NOT_APPLIED when target is null and the opcode lacks EFFECT_NO_ACTOR; NO_ACTOR set resolved from bg2/effects.ids (see decisions r267 opcode-numbering dig).
 
 ## P3 — polish
 

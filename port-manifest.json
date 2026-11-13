@@ -807,6 +807,14 @@
 			"notes": "Round 266: on save load re-run firstApply=1 for REINIT opcodes {120,186,215} to rebuild decoded state the CRE record does not carry (op120 Parameter3/4). Probability/resistance not re-rolled. Only op120 ported (186/215 presentation).",
 			"tests": ["packages/sim/test/effect-reinit.test.js"],
 			"round": 266
+		},
+		{
+			"source": "core/EffectQueue.cpp:1235-1238 (targetless NO_ACTOR gate); core/EffectQueue.cpp:65-106 (Globals::Init opcode numbering via effects symbol table); gemrb/unhardcoded/bg2/effects.ids",
+			"target": "packages/sim/src/effects.js (NO_ACTOR set + _applyStep targetless gate)",
+			"status": "ported",
+			"notes": "Round 267: targetless apply of a non-NO_ACTOR opcode returns NOT_APPLIED. NO_ACTOR BG2 set {67,117,120,125,127,146,152,168,174,177,180,253,254,265,269,273,298,304,320} resolved from bg2/effects.ids (hex) cross-referenced with EffectDesc EFFECT_NO_ACTOR flags. Dig: effectnames[] is alphabetical with opcode=-1; numbers assigned by Globals::Init from the effects.ids symbol table.",
+			"tests": ["packages/sim/test/effect-noactor.test.js"],
+			"round": 267
 		}
 	]
 }

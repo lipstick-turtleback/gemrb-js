@@ -194,6 +194,7 @@ export {
 	FX_RESULT,
 	isEquippedTiming,
 	MAX_EFFECTS,
+	NO_ACTOR,
 	needPrepare,
 	prepareDuration,
 	triggeredEffect,

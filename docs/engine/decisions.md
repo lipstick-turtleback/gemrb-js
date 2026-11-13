@@ -5755,3 +5755,24 @@ rebuilding the decoded state; probability/resistance gates are not re-rolled. Wi
 restoreActorCreState after the effect re-queue. Only op120 is ported (186/215 presentation).
 3 pins in effect-reinit.test.js. Verify: unit 1125 (1066 disc-gated-off),
 GRB_TEST_DATA=1 1125/1125, biome baseline, build:web ok.
+
+## 2026-11-13 — round 267: targetless EFFECT_NO_ACTOR gate + opcode-numbering dig
+
+Ported the pass-2 targetless EFFECT_NO_ACTOR gate (EffectQueue.cpp:1235-1238): _applyStep
+now returns FX_NOT_APPLIED when target is null and the opcode lacks EFFECT_NO_ACTOR.
+Added the NO_ACTOR set (effects.js) + export; 4 pins in effect-noactor.test.js; the
+firstApply refresh pin now gives its queue a non-null owner (the gate correctly skips a
+targetless refresh of a non-NO_ACTOR opcode).
+
+DIG (rule 10) — how GemRB numbers opcodes: the FXOpcodes.cpp effectnames[] table is
+ALPHABETICAL (sorted by RegisterOpcodes for bsearch) and every EffectDesc.opcode is -1 in
+source; the index is NOT the opcode number. Globals::Init (EffectQueue.cpp:65-106) loads
+the "effects" symbol table (LoadSymbol("effects") = effects.ids, HEX opcode → name) and
+for each i sets Opcodes[i]=*FindEffect(name); poi->opcode=i. So the authoritative
+opcode→name map is gemrb/unhardcoded/bg2/effects.ids (0xc=Damage, 0x78=Protection:Weapons,
+0x92=Spell:Cast). The BG2 NO_ACTOR set resolved by cross-referencing the EffectDesc
+EFFECT_NO_ACTOR flags with bg2/effects.ids: {67,117,120,125,127,146,152,168,174,177,180,
+253,254,265,269,273,298,304,320}. Crash/AlterAnimation/Unknown are not BG2 opcodes
+(op0 in BG2 is ACVsDamageTypeModifier, not Crash). opcode_params.h holds only parameter
+constants (RPD_*), not opcode numbers. Verify: unit 1129 (1070 disc-gated-off),
+GRB_TEST_DATA=1 1129/1129, biome baseline, build:web ok.

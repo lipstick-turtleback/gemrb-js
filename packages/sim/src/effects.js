@@ -71,6 +71,15 @@ export const MAX_EFFECTS = 512;
  * op120's Parameter3/4) is not part of the CRE effect record. Only op120 is ported. */
 export const REINIT_ON_LOAD = new Set([120, 186, 215]);
 
+/** EFFECT_NO_ACTOR opcodes (EffectQueue.h:150 flag) — the BG2 set, resolved from
+ * gemrb/unhardcoded/bg2/effects.ids (the `effects` symbol table, hex opcode → name,
+ * Globals::Init EffectQueue.cpp:85-106) cross-referenced with the FXOpcodes.cpp
+ * EffectDesc EFFECT_NO_ACTOR flags. A targetless apply of any other opcode is skipped
+ * (EffectQueue.cpp:1235-1238). Crash/AlterAnimation/Unknown are not BG2 opcodes. */
+export const NO_ACTOR = new Set([
+	67, 117, 120, 125, 127, 146, 152, 168, 174, 177, 180, 253, 254, 265, 269, 273, 298, 304, 320,
+]);
+
 // fx_relative[MAX_TIMING_MODE] — "duration is relative and must be prepared"
 // (EffectQueue.cpp:260; modes 0, 3, 4, 5, 10). Indexed by the *full* word so
 // FX_DURATION_ABSOLUTE (0x1000 ≥ 12) is out of range → false (:263-266
@@ -454,6 +463,9 @@ export class EffectQueue {
 			fx.firstApply = 1;
 			if (target?.pos && !fx.position) fx.position = { x: target.pos.x, y: target.pos.y };
 		}
+		// EffectQueue.cpp:1235-1238: a targetless opcode without EFFECT_NO_ACTOR is
+		// skipped ("Targetless opcode without EFFECT_NO_ACTOR").
+		if (!target && !NO_ACTOR.has(fx.opcode)) return FX_RESULT.NOT_APPLIED;
 		// Opcode dispatch (EffectQueue.cpp:1224-1233): `globals.Opcodes[fx->Opcode]`.
 		const handler = this.handlers[fx.opcode];
 		const res = handler ? handler(fx, fx.caster ?? null, target, game) : FX_RESULT.ABORT;
