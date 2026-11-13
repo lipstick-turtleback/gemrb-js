@@ -6703,3 +6703,43 @@ engine now has its I/O foundation, and wave 1 (data classes) is next.
   → `replaced` (JS template literals). plugindef.h → replaced (ESM imports).
   This is ledger honesty, not porting: the must-port denominator dropped and
   the percentage rose accordingly.
+
+## 2026-11-13 — round 313: WAVE 1 begins — Effect + Item records (the data-class core)
+
+First wave-1 slice: `core/Effect.h/.cpp` + `core/Item.h/.cpp` verified
+(113 engine pins; ledger advances). These are the records every importer fills
+and every subsystem reads.
+
+- **Effect** (the spell-like effect record, == ITMFeature == SPLFeature): all
+  ~45 fields verbatim, the FX_TARGET/FX_DURATION/FX_RESIST/SF vocabularies
+  (JUST_EXPIRED 11, ABSOLUTE 0x1000, MAX_TIMING_MODE 12). The C++ union
+  (ResourceGroup overlaying VariableName) becomes two fields with IsVariable
+  deciding which is authoritative — copy/equals branch exactly as upstream
+  (and both skip unknown2). SetPosition/SetSourcePosition only write an INVALID
+  point; the class defaults Pos/Source to (0,0) and the IMPORTERS invalidate
+  (EFFImporter.cpp:112–113, EffectQueue.cpp:320) — dug, not assumed.
+  HasDuration is modes 0/3/4 only (not 10/ticks). Persistent: StoreLocalVariable
+  (0xbb, bg2/effects.ids:189) always saves; equipped/delay-unsaved/permanent-
+  unsaved/just-expired never; ABSOLUTE with Duration==gameTime+1 is the
+  continuously-reapplied instant (bg1 helm04) — not saved. PrepareDuration's
+  +1 zero-duration quirk (apply once) kept.
+- **Item + ITMExtHeader**: the 56-byte extended header record (DamageBonus
+  signed — "this must be signed!!!"), all flag/recharge/location/attack/target/
+  charge vocabularies (UNSELLABLE=CRITICAL|STOLEN, ADAMANTINE=INV_USABLE shared
+  bit). Pure methods exact: name/desc signed-strref fallback, weapon/equipment
+  header selection (0xffff invalid, -1 melee/-2 ranged dispatch), average
+  damage int division, GetCastingDistance. **UseCharge dug**: GetExtHeader is
+  checked FIRST (out-of-range header → 0, no consumption); the slot clamp
+  (header≥3 / <0 / MaxStackAmount → slot 0) only runs for a valid header — the
+  negative-header case is the weapon dispatch. Two test drafts got this wrong;
+  the port was right.
+- **Service injection for the global-core reads**: GetEffectBlock /
+  GetProjectile / BuildGlowEffect / GetDamageOpcodesDetails read `core` /
+  EffectQueue / ProjectileServer upstream (waves 2–3/6). Ported 1:1 with an
+  injected `services` object (casterLevel=miscrule ITEM_CASTERLEVEL 10,
+  overrideTarget, applyEffectQueue, makeQueue, getProjectileByIndex,
+  getPalette32, createEffect, resolveEffect, damageInfoMap, getString); default
+  resolvers use the BG2 effects.ids values (Damage 0xc, Color:PulseRGB 0x9)
+  until EffectQueue::ResolveEffect lands. The SELF-vs-projectile split, the
+  RechargeFlags→SourceFlags stamp, and the PST pulse glow (PAL32[16]→RGB,
+  speed 128<<16) are pinned with stub services.

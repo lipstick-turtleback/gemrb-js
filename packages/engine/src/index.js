@@ -25,6 +25,15 @@ export {
 	withinRange,
 } from "./core/Core.js";
 export { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
+export {
+	Effect,
+	FX_DURATION,
+	FX_RESIST,
+	FX_TARGET,
+	FX_VARIABLE_STORE_LOCAL,
+	MAX_TIMING_MODE,
+	SF,
+} from "./core/Effect.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export {
 	angleFromPoints,
@@ -49,6 +58,17 @@ export {
 	validSignedNumber,
 	validUnsignedNumber,
 } from "./core/globals.js";
+export {
+	CHG,
+	IE_ITEM,
+	IE_ITEM_RECHARGE,
+	ITEM_AT,
+	ITEM_LOC,
+	ITEM_TARGET,
+	ITMExtHeader,
+	Item,
+	PROJ,
+} from "./core/Item.js";
 export {
 	DiffMode,
 	IE_VARIABLE_SIZE,

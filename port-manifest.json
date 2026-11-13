@@ -1479,14 +1479,22 @@
 			"functions": 5,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Effect.js",
+			"tests": ["packages/engine/test/effect.test.js"],
+			"round": 313,
+			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos"
 		},
 		"core/Effect.h": {
 			"loc": 179,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Effect.js",
+			"tests": ["packages/engine/test/effect.test.js"],
+			"round": 313,
+			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos"
 		},
 		"core/EffectMgr.h": {
 			"loc": 41,
@@ -2183,14 +2191,22 @@
 			"functions": 13,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Item.js",
+			"tests": ["packages/engine/test/item.test.js"],
+			"round": 313,
+			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)"
 		},
 		"core/Item.h": {
 			"loc": 253,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Item.js",
+			"tests": ["packages/engine/test/item.test.js"],
+			"round": 313,
+			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)"
 		},
 		"core/ItemMgr.cpp": {
 			"loc": 19,
