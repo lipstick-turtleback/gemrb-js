@@ -5576,3 +5576,19 @@ lowercases the name (matching the registration and the trigger lookup, script-ac
 gap-review Spell:Cast row updated (op 146 landed, 147 Learn / 148 CastPoint remain);
 manifest dedicated round-256 entries; implementation-plan pin 256. Verify: unit 1098
 (1039 disc-gated-off), GRB_TEST_DATA=1 1098/1098, biome baseline, build:web ok.
+
+## 2026-11-13 — round 257: Spell:CastPoint (op 148) via the ForceSpellPoint action bridge
+
+Ported Spell:CastPoint (op 148, fx_cast_spell_point FXOpcodes.cpp:4799), the point-target
+twin of Spell:Cast (round 256). fxCastSpellPoint queues ForceSpellPoint (Parameter2==0) /
+ReallyForceSpellPoint (==1 at fx.casterLevel, ==2 at Parameter1, both instant) on the
+caster; the point rides action.x/y. Registered ReallyForceSpellPoint
+(spellPointCoreAction(NOINTERRUPT|SETLEVEL|INSTANT), the upstream Actions.cpp:2751 wrapper).
+Two upstream asymmetries kept verbatim: (1) NO dead-caster gate (unlike op 146);
+(2) SpellPointCore's resref form reads the level from int1 (not int0). Also added
+OPCODE_SPELL_CAST_POINT to applyEffect's fx.position-carrying condition (Spell.cpp:265–277)
+so the cast destination reaches the handler. With no projectile server the payload follows
+Projectile::Payload()'s caster-fallback (Projectile.cpp:436–441). Added
+OPCODE_SPELL_CAST_POINT export; 3 pins in spell-cast-point-opcode.test.js. Spell:Learn
+(op 147) remains. Verify: unit 1101 (1042 disc-gated-off), GRB_TEST_DATA=1 1101/1101,
+biome baseline, build:web ok.

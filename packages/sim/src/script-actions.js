@@ -1234,6 +1234,13 @@ export function registerCoreActions(registry) {
 	// payload lands per the projectile caster-fallback law
 	// (Projectile.cpp:436–441).
 	registerAction(registry, "ForceSpellPoint", spellPointCoreAction(SC.NOINTERRUPT | SC.SETLEVEL));
+	// GameScript::ReallyForceSpellPoint (Actions.cpp:2751): the instant point-cast
+	// twin (adds SC_INSTANT) — the op-148 Spell:CastPoint instant bridge.
+	registerAction(
+		registry,
+		"ReallyForceSpellPoint",
+		spellPointCoreAction(SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT),
+	);
 	registerAction(
 		registry,
 		"ForceSpellPointRange",

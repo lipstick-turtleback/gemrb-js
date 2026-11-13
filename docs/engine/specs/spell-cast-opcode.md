@@ -19,9 +19,17 @@ Parameter2 == 2 (EE): DirectlyCastSpell(target, Resource, Parameter1, instant)
 return FX_NOT_APPLIED                                     # :4784 (instant)
 ```
 
-Related: **Spell:Learn = 0x93 = 147** (`fx_learn_spell`, LearnSpell) and
-**Spell:CastPoint = 0x94 = 148** (`fx_cast_spell_point`, ForceSpellPointRES /
-DirectlyCastSpellPoint at fx.Pos) — both unported.
+Related: **Spell:Learn = 0x93 = 147** (`fx_learn_spell`, LearnSpell) — unported.
+**Spell:CastPoint = 0x94 = 148** (`fx_cast_spell_point`, FXOpcodes.cpp:4799) — ported
+round 257 as the point-target twin: `fxCastSpellPoint` queues `ForceSpellPoint`
+(Parameter2==0) / `ReallyForceSpellPoint` (==1 at fx.casterLevel, ==2 at Parameter1,
+both instant; registered round 257 as spellPointCoreAction(NOINTERRUPT|SETLEVEL|INSTANT),
+the Actions.cpp:2751 wrapper). The point rides `action.x/y`. Two upstream asymmetries
+kept verbatim: **no dead-caster gate** (unlike op 146), and SpellPointCore's resref form
+reads the level from **int1** (not int0). op 148 is also in applyEffect's
+`fx.position`-carrying condition (Spell.cpp:265–277) so the destination reaches the
+handler. With no projectile server the payload follows Projectile::Payload()'s
+caster-fallback (Projectile.cpp:436–441). Pinned by spell-cast-point-opcode.test.js.
 
 ## Port — the action-queue bridge
 

@@ -268,6 +268,17 @@ export const OPCODE_CURE_DEATH = 32;
 export const OPCODE_SPELL_CAST = 146;
 
 /**
+ * Spell:CastPoint #148 (`//0x94`, FXOpcodes.cpp:4799 fx_cast_spell_point) — the
+ * point-target twin of Spell:Cast. Parameter2==0 queues ForceSpellPointRES at
+ * fx.Pos; ==1 DirectlyCastSpellPoint at fx.CasterLevel (instant); ==2 at
+ * Parameter1 (instant). Ported by queuing ForceSpellPoint / ReallyForceSpellPoint
+ * on the caster (the point rides action.x/y). Unlike op 146 there is NO dead-caster
+ * gate (upstream asymmetry). SpellPointCore's resref form reads the level from
+ * int1 (not int0) — the genuine upstream asymmetry, kept verbatim.
+ */
+export const OPCODE_SPELL_CAST_POINT = 148;
+
+/**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
  * 27–30 + 84–89; upstream prototypes tagged `//1b`–`//1e`, `//54`–`//59`,
  * FXOpcodes.cpp:74–77, 132–137). All ten handlers share the identical
@@ -1579,6 +1590,37 @@ function fxCastSpell(fx, caster, target, game) {
 	return FX_RESULT.NOT_APPLIED; // :4784
 }
 
+/**
+ * Spell:CastPoint, op 148 (FXOpcodes.cpp:4799 fx_cast_spell_point): the point-target
+ * twin of Spell:Cast — queue ForceSpellPoint (Parameter2==0) / ReallyForceSpellPoint
+ * (==1 at fx.casterLevel, ==2 at Parameter1, both instant) on the caster, the point
+ * riding action.x/y. Unlike op 146 there is NO dead-caster gate (upstream asymmetry).
+ * The level rides int1 (SpellPointCore's resref form reads int1, not int0 — the
+ * genuine upstream asymmetry, spells.js spellPointCoreAction). FX_NOT_APPLIED.
+ */
+function fxCastSpellPoint(fx, caster, _target, game) {
+	if (!caster || !fx.resource || !caster.queueActions) return FX_RESULT.NOT_APPLIED;
+	const instant = fx.parameter2 === 1 || fx.parameter2 === 2;
+	let level = fx.parameter2 === 1 ? (fx.casterLevel ?? 0) : (fx.parameter1 ?? 0);
+	if (!level) level = caster.level ?? 1; // ForceSpellPointRES level 0 → caster level
+	const point = fx.position ?? { x: 0, y: 0 };
+	caster.queueActions(
+		[
+			{
+				name: instant ? "ReallyForceSpellPoint" : "ForceSpellPoint",
+				str0: fx.resource,
+				int0: 0,
+				int1: level,
+				int2: 0,
+				x: point.x,
+				y: point.y,
+			},
+		],
+		game,
+	);
+	return FX_RESULT.NOT_APPLIED; // :4819
+}
+
 const OPCODE_DIMENSION_DOOR = 124;
 const OPCODE_DISINTEGRATE = 238;
 
@@ -1985,6 +2027,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_PROTECTION_WEAPONS]: fxImmuneToWeapon, // :3922, FX_APPLIED
 	[OPCODE_CURE_DEATH]: fxCureDeadState, // :2128, FX_NOT_APPLIED
 	[OPCODE_SPELL_CAST]: fxCastSpell, // :4741, FX_NOT_APPLIED
+	[OPCODE_SPELL_CAST_POINT]: fxCastSpellPoint, // :4799, FX_NOT_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,
@@ -2504,7 +2547,11 @@ export function applySpellEffects(caster, spell, headerIndex, level, target, wor
  */
 function applyEffect(caster, spell, raw, level, target, randomValue, world, position) {
 	const fx = { ...raw };
-	if (fx.opcode === OPCODE_DIMENSION_DOOR || fx.opcode === 141) {
+	if (
+		fx.opcode === OPCODE_DIMENSION_DOOR ||
+		fx.opcode === 141 ||
+		fx.opcode === OPCODE_SPELL_CAST_POINT
+	) {
 		// Spell.cpp:265–277 carries the cast destination into the effect.
 		const point = position ?? target?.pos;
 		if (point) fx.position = { ...point };

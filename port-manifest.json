@@ -748,6 +748,14 @@
 			"notes": "Round 256: fixed latent case bug — actionsByName keys are lowercase but handlerFor looked up the raw-case name, so mixed-case name-based actions never resolved. Now lowercases (matches registration + trigger lookup).",
 			"tests": ["packages/sim/test/spell-cast-opcode.test.js"],
 			"round": 256
+		},
+		{
+			"source": "plugins/FXOpcodes/FXOpcodes.cpp:4799 (fx_cast_spell_point); core/GameScript/Actions.cpp:2751 (ReallyForceSpellPoint); core/GameScript/GSUtils.cpp:2405 (SpellPointCore)",
+			"target": "packages/sim/src/spells.js (Spell:CastPoint op148 + fx.position carry) + packages/sim/src/script-actions.js (ReallyForceSpellPoint)",
+			"status": "ported",
+			"notes": "Round 257: fxCastSpellPoint queues ForceSpellPoint/ReallyForceSpellPoint on the caster (point by action.x/y); no dead-caster gate + level-from-int1 asymmetries kept verbatim; caster-fallback payload. Registered ReallyForceSpellPoint (NOINTERRUPT|SETLEVEL|INSTANT).",
+			"tests": ["packages/sim/test/spell-cast-point-opcode.test.js"],
+			"round": 257
 		}
 	]
 }
