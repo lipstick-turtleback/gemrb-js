@@ -185,8 +185,9 @@ triggers update directly. Proximity regions test entry, record the one-based
 trap index, and play the enter sound when used. Travel regions check entrance
 eligibility and dialog before testing entry and using the exit. Spawn updates
 are followed by queue regeneration and sorting (`Map.cpp:573–646`).
-The direct pass calls injected actor-state, movement, region entry and exit,
-spawn, bestiary, and presentation operations. Queue removal handles
+The direct pass uses the mounted region's entry and travel rules. Destination
+transfers, most actor-state work, movement, spawns, bestiary and presentation
+use injected operations. Queue removal handles
 `IF_CLEANUP`, stops and detaches actors, and delegates death finalization,
 party demotion and search-map cleanup (`Actor.cpp:5788–5856`,
 `Map.cpp:1773–1795`).

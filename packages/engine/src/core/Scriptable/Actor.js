@@ -192,6 +192,7 @@ export class Actor extends Movable {
 		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
 		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
 		this.InTrap = 0;
+		this.disarmTrap = 0;
 		this.lastExit = 0;
 		this.walkScale = 0;
 		this.TalkCount = services.TalkCount ?? 0;
@@ -249,6 +250,20 @@ export class Actor extends Movable {
 		this.InTrap = index;
 		if (index) this.InternalFlags |= IF.INTRAP;
 		else this.InternalFlags &= ~IF.INTRAP;
+	}
+
+	/** Actor.h:1092–1093 and Actor.cpp:11574–11578. */
+	setDisarmingTrap(id) {
+		this.disarmTrap = id >>> 0;
+	}
+
+	getDisarmingTrap() {
+		return this.disarmTrap;
+	}
+
+	releaseCurrentAction() {
+		this.disarmTrap = 0xffffffff;
+		super.releaseCurrentAction();
 	}
 
 	/** CannotPassEntrance / UseExit (Actor.cpp:10823–10859). */

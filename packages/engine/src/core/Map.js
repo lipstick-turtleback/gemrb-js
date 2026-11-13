@@ -9,7 +9,15 @@ import { GFFlags } from "./globals.js";
 import { RESREF_SIZE } from "./ie_types.js";
 import { Point } from "./Region.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
-import { IF, PORTAL_TRAVEL, Scriptable, TRAP } from "./Scriptable/Scriptable.js";
+import {
+	CT,
+	IF,
+	PORTAL_TRAVEL,
+	Scriptable,
+	TRAP,
+	TRIGGER,
+	TriggerEntry,
+} from "./Scriptable/Scriptable.js";
 
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
@@ -25,6 +33,7 @@ export class AreaMap extends Scriptable {
 		this.runQueue = [];
 		this.displayQueue = [];
 		this.hostilesVisible = false;
+		this.lastGoCloser = 0;
 		this.masterArea = services.masterArea ?? services.game?.masterArea(name) ?? false; // Map.cpp:198
 		// Map.h — the area type flags (AT_*), loaded from the ARE header.
 		this.AreaType = services.AreaType ?? 0;
@@ -69,6 +78,8 @@ export class AreaMap extends Scriptable {
 				continue;
 			}
 			actor.update();
+			// First limb of UpdateActorState (Actor.cpp:7877–7881).
+			if (actor.InTrap) actor.getCurrentArea()?.clearTrap(actor, actor.InTrap - 1);
 			this.services.updateActorState?.(actor);
 			actor.setSpeed(false);
 			this.#updateMovement(actor, time, game, control);
@@ -78,7 +89,7 @@ export class AreaMap extends Scriptable {
 			this.displayQueue[index].fxqueue?.cleanup();
 		for (const door of this.tileMap?.getDoors() ?? []) door.update();
 		for (const container of this.tileMap?.getContainers() ?? []) container.update();
-		this.#updateInfoPoints(runQueue, control);
+		this.#updateInfoPoints(runQueue, control, game);
 		this.services.updateSpawns?.(this);
 		this.generateQueues(game);
 		this.sortQueues();
@@ -221,7 +232,7 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** InfoPoint script phase (Map.cpp:586–642). */
-	#updateInfoPoints(runQueue, control) {
+	#updateInfoPoints(runQueue, control, game) {
 		const infoPoints = this.tileMap?.getInfoPoints() ?? [];
 		for (let index = 0; infoPoints[index]; index++) {
 			const info = infoPoints[index];
@@ -239,13 +250,40 @@ export class AreaMap extends Scriptable {
 					} else if (!actor.cannotPassEntrance(info.getGlobalID())) {
 						if (control?.getDialogueFlags?.() & DF_IN_DIALOG)
 							this.services.dialogNoAreaMove?.(actor);
-						else if (info.entered?.(actor)) this.services.useExit?.(actor, info);
+						else if (info.entered(actor)) this.useExit(actor, info, game);
 					}
 				}
 				if (enteredTrap) this.services.playEnterSound?.(info);
 			}
 			info.update();
 		}
+	}
+
+	/** UseExit (Map.cpp:357–395). MoveToNewArea remains the area-transfer service. */
+	useExit(actor, info, game) {
+		const travel = info.checkTravel(actor, game);
+		if (travel === CT.GO_CLOSER) {
+			if (this.lastGoCloser < game.Ticks) {
+				this.services.gatherPartyFeedback?.();
+				this.lastGoCloser = game.Ticks + game.time.round_size;
+			}
+			if (game.everyoneStopped()) info.Flags &= ~TRAP.RESET;
+			return;
+		}
+		if (travel === CT.CANTMOVE || travel === CT.SELECTED) return;
+		if (info.Destination) {
+			this.services.moveToNewArea?.(info.Destination, info.EntranceName, 0, travel, actor);
+		} else if (info.Scripts[0]) {
+			info.addTrigger(new TriggerEntry(TRIGGER.entered, actor.getGlobalID()));
+			info.executeScript(1);
+			info.processActions();
+		}
+	}
+
+	/** ClearTrap (Map.cpp:3386–3397). A bbox-only region clears on the next actor-state pass. */
+	clearTrap(actor, index) {
+		const trap = this.tileMap?.getInfoPoints()[index];
+		if (!trap?.outline?.pointIn(actor.Pos)) actor.setInTrap(0);
 	}
 
 	/** CanFree (Map.cpp:2607–2636). */

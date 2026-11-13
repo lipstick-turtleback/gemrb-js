@@ -143,12 +143,13 @@ holds no per-tick detector behind it.
 
 ## Triggering — `Highlightable::TriggerTrap` (`Highlightable.cpp:53–79`)
 
-- Returns false unless `Trapped && Scripts[0]`.
+- Requires `Trapped` and either script slot zero or a validated enter WAV.
 - `TrapResets()` (`flags & CONT_RESETS`, `Container.h:44`) →
-  `TRIGGER_RESET (0x55)`; else if script name ≠ "muck" → `Trapped = 0`.
+  `TRIGGER_RESET (0x55)`. Otherwise clear `Trapped`, except for the
+  classic `muck` lava trap. Third-edition rules clear it for `muck` too.
 - Always: `TRIGGER_ENTERED (0x4c)` + `TRIGGER_TRAP_TRIGGERED (0x87)`.
 
-## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:185–211`, ported round 285)
+## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
 The ST_PROXIMITY (type 1) trap-region arm, run each map tick after movement
 (`AreaMap.checkTrapRegions`, map.js). For each trap region whose polygon (or bbox
@@ -165,11 +166,14 @@ for the small clickable-radius regions) contains the actor:
 - `IF_INTRAP` is set on a spring and cleared once the actor leaves every trap
   region.
 
-Deviations: the travel-region / `TRAP_USEPOINT` distance arms (`:171–184`) are
-travel-only and unported here; the trap spell itself is script-driven (the sim
-fires the triggers, the script casts). `region.globalId` is mounted at area boot
-(area-boot.js) so the reset-trigger param resolves. Constants: `TRAP_NPC=64`,
-`TRAP_USEPOINT=1024` (Scriptable.h:54/58), `IF_INTRAP` (sim private bit).
+The legacy sim clears the latch after leaving its trap regions. The direct
+engine clears it at the start of actor-state bookkeeping when the specific
+latched region lacks a polygon or the actor has left that polygon
+(`Actor.cpp:7877–7881`, `Map.cpp:3386–3397`). It allows the authored use-point
+distance fallback for proximity regions and sends `harmlessentered` when
+the region is unarmed (`InfoPoint.cpp:131–149,171–184`). Armed payloads remain
+script-driven. Releasing an actor's current action clears the disarming ID
+to unsigned −1 (`Actor.cpp:11574–11578`).
 
 ## Opening — `UseContainer` tail (`GameScript/Actions.cpp:5820–5862`)
 

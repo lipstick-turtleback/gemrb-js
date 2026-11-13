@@ -2,16 +2,17 @@
 // Game.cpp world, registry and current-area slices.
 
 import { IE } from "../includes/ie_stats.js";
-import { bg2TimeStruct, ScriptableType } from "./Core.js";
+import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
 import { GFFlags, setBits } from "./globals.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
-import { IF, Scriptable } from "./Scriptable/Scriptable.js";
+import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.js";
 
 const EF_CONTROL = 1; // Interface.h:154
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
+export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
 const resref = (name) => name.slice(0, RESREF_SIZE).toLowerCase();
 const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD); // Game.cpp:145–151
 
@@ -115,6 +116,31 @@ export class Game extends Scriptable {
 
 	getNPC(index) {
 		return this.npcs[index] ?? null;
+	}
+
+	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1273–1327). */
+	everyoneStopped() {
+		return this.pcs.every((actor) => !actor.inMove());
+	}
+
+	everyoneNearPoint(area, point, flags) {
+		const nearPoint = (actor) => {
+			if (flags & ENP.OnlySelect && !actor.Selected) return true;
+			const state = actor.getStat(IE.IE_STATE_ID);
+			if (state & IE.STATE_DEAD) return true;
+			if (
+				flags & ENP.CanMove &&
+				(actor.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF || state & IE.STATE_CANTMOVE)
+			)
+				return false;
+			const map = actor.getCurrentArea();
+			return !map || (map === area && distance(point, actor) <= MAX_TRAVELING_DISTANCE);
+		};
+		if (!this.pcs.every(nearPoint)) return false;
+		return (
+			!(flags & ENP.Familiars) ||
+			this.npcs.every((actor) => actor.getBase(IE.IE_EA) !== IE.EA_FAMILIAR || nearPoint(actor))
+		);
 	}
 
 	/** GetGlobalActorByGlobalID / GetActorByGlobalID (Game.cpp:207–220,2413–2420). */

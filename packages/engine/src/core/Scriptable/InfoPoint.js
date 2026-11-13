@@ -1,0 +1,193 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// InfoPoint.cpp / InfoPoint.h, mounted from the decoded ARE record.
+
+import { personalDistance, ScriptableType } from "../Core.js";
+import { ENP } from "../Game.js";
+import { GFFlags } from "../globals.js";
+import { ieStrRef } from "../ie_types.js";
+import { GemPolygon } from "../Polygon.js";
+import { Point, Region } from "../Region.js";
+import { Highlightable } from "./Highlightable.js";
+import {
+	_TRAP_USEPOINT,
+	_TRAVEL_NONPC,
+	CT,
+	IF,
+	TRAP,
+	TRAVEL_PARTY,
+	TRIGGER,
+	TriggerEntry,
+} from "./Scriptable.js";
+
+const Cursor = Object.freeze({
+	Walk: 4,
+	Door: 30,
+	Stealth: 36,
+	Trap: 38,
+	Pass: 42,
+	Portal: 48,
+	Gray: 128,
+});
+const ARE_TYPES = [
+	ScriptableType.ST_PROXIMITY,
+	ScriptableType.ST_TRIGGER,
+	ScriptableType.ST_TRAVEL,
+];
+const toPoint = (p) => new Point(p?.x ?? -1, p?.y ?? -1);
+
+export class InfoPoint extends Highlightable {
+	constructor(services = {}) {
+		super(ScriptableType.ST_TRIGGER, services);
+		this.Flags = 0;
+		this.Destination = "";
+		this.EntranceName = "";
+		this.StrRef = ieStrRef.INVALID;
+		this.UsePoint = toPoint();
+		this.TalkPos = toPoint();
+		this.AltPoint = toPoint();
+
+		// InfoPoint.cpp:20–37. Keep the campaign feature choice local to the engine instance.
+		const { hasFeature } = this.svc();
+		this.usePointFlag = hasFeature(GFFlags.USEPOINT_400)
+			? _TRAP_USEPOINT
+			: hasFeature(GFFlags.USEPOINT_200)
+				? _TRAVEL_NONPC
+				: 0;
+	}
+
+	/** TileMap.cpp:242–266, AREImporter.cpp:615–699. */
+	static fromARE(record, map, services = map.services) {
+		if (record.bogus) return null;
+		const info = new InfoPoint(services);
+		info.Type = ARE_TYPES[record.type] ?? ScriptableType.ST_PROXIMITY;
+		info.setMap(map);
+		info.setScriptName(record.name);
+		info.OriginalName = record.name;
+		const { x, y, w, h } = record.bbox;
+		const bbox = new Region(x, y, w, h);
+		if (record.polygon)
+			info.outline = new GemPolygon(record.polygon, bbox.size.isInvalid() ? null : bbox);
+		info.BBox = info.outline?.BBox ?? bbox;
+		info.TrapDetectionDiff = record.trapDetectionDifficulty;
+		info.TrapRemovalDiff = record.trapRemovalDifficulty;
+		info.Trapped = record.trapped;
+		info.TrapDetected = record.trapDetected;
+		info.TrapLaunch = toPoint(record.infoLaunchPoint);
+		info.Cursor = record.cursor === Cursor.Door ? Cursor.Pass : record.cursor;
+		info.StrRef = record.overheadText;
+		info.overHead.SetText(services.getString?.(info.StrRef) ?? "", false);
+		info.Flags = record.flags;
+		info.UsePoint = toPoint(record.usePoint);
+		info.AltPoint = toPoint(record.altPoint);
+		info.Pos = info.getUsePoint() ? toPoint(info.UsePoint) : info.BBox.center();
+		info.Destination = record.destination;
+		info.EntranceName = record.entrance;
+		info.KeyResRef = record.keyResRef;
+		info.TalkPos = toPoint(record.talkPos);
+		info.DialogName = record.dialogName ?? ieStrRef.INVALID;
+		if (record.dialog && /^[\x20-\x7e]+$/.test(record.dialog)) info.setDialog(record.dialog);
+		if (record.enterWav && /^[\x20-\x7e]+$/.test(record.enterWav)) info.setEnter(record.enterWav);
+		if (record.script) info.setScript(record.script, 0);
+		return info;
+	}
+
+	/** SetEnter / GetUsePoint (InfoPoint.cpp:44–55). */
+	setEnter(name) {
+		if (this.services.hasWav?.(name)) this.EnterWav = name;
+	}
+
+	getUsePoint() {
+		return this.Flags & this.usePointFlag;
+	}
+
+	/** CheckTravel (InfoPoint.cpp:62–87). */
+	checkTravel(actor, game) {
+		if (this.Flags & TRAP.DEACTIVATED) return CT.CANTMOVE;
+		const extendedParty = actor.isInExtendedParty();
+		if (this.usePointFlag !== _TRAVEL_NONPC && !extendedParty && this.Flags & _TRAVEL_NONPC)
+			return CT.CANTMOVE;
+		const teamMove = this.svc().hasFeature(GFFlags.TEAM_MOVEMENT);
+		const area = actor.getCurrentArea();
+		if (extendedParty && (teamMove || this.Flags & TRAVEL_PARTY)) {
+			return teamMove || game.everyoneNearPoint(area, actor.Pos, ENP.CanMove | ENP.Familiars)
+				? CT.WHOLE
+				: CT.GO_CLOSER;
+		}
+		if (actor.isSelected()) {
+			return game.everyoneNearPoint(area, actor.Pos, ENP.CanMove | ENP.OnlySelect)
+				? CT.MOVE_SELECTED
+				: CT.SELECTED;
+		}
+		return CT.ACTIVE;
+	}
+
+	/** Trap/cursor predicates (InfoPoint.cpp:90–127, InfoPoint.h:29). */
+	trapResets() {
+		return this.Flags & TRAP.RESET;
+	}
+
+	canDetectTrap() {
+		return Boolean(this.Flags & TRAP.DETECTABLE) && !(this.Flags & TRAP.DEACTIVATED);
+	}
+
+	possibleToSeeTrap() {
+		return this.Type === ScriptableType.ST_PROXIMITY && this.canDetectTrap();
+	}
+
+	isPortal() {
+		return (
+			this.Type === ScriptableType.ST_TRAVEL &&
+			this.Cursor === Cursor.Portal &&
+			this.svc().hasFeature(GFFlags.REVERSE_DOOR)
+		);
+	}
+
+	getCursor(targetMode) {
+		if (targetMode === 5) return this.visibleTrap() ? Cursor.Trap : Cursor.Stealth | Cursor.Gray; // GameControlDefs.h:37–44
+		return this.Type === ScriptableType.ST_PROXIMITY ? Cursor.Walk : this.Cursor;
+	}
+
+	/** TriggerTrap (InfoPoint.cpp:131–149). */
+	triggerTrap(skill, actorID) {
+		if (this.Type !== ScriptableType.ST_PROXIMITY) return true;
+		if (this.Flags & TRAP.DEACTIVATED) return false;
+		if (this.Trapped) return super.triggerTrap(skill, actorID);
+		this.addTrigger(new TriggerEntry(TRIGGER.harmlessentered, actorID));
+		return true;
+	}
+
+	/** Entered (InfoPoint.cpp:151–211). */
+	entered(actor) {
+		const travel = this.Type === ScriptableType.ST_TRAVEL;
+		const range =
+			this.services.scriptRuntime?.maxOperatingDistance ??
+			(this.svc().hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40); // GameScript.cpp:53,1744
+		const bbox = this.outline?.BBox ?? this.BBox;
+		const inside = this.outline
+			? (travel && bbox.pointInside(actor.Pos)) || this.outline.pointIn(actor.Pos)
+			: !bbox.size.isInvalid() && bbox.pointInside(actor.Pos);
+		if (
+			!inside &&
+			!(
+				travel &&
+				(personalDistance(this.TrapLaunch, actor) < range ||
+					personalDistance(this.TalkPos, actor) < range)
+			) &&
+			!(this.getUsePoint() && personalDistance(this.UsePoint, actor) < range)
+		)
+			return false;
+		if (!travel) {
+			if (actor.getInternalFlag() & IF.INTRAP) return false;
+			if (
+				this.Type === ScriptableType.ST_PROXIMITY &&
+				actor.getDisarmingTrap() === this.getGlobalID()
+			)
+				return false;
+			// Keep the bitwise XOR: TRAP.NPC is 64, so a set flag permits either allegiance.
+			if (!((this.Flags & TRAP.NPC) ^ Number(actor.isInExtendedParty()))) return false;
+			if (!this.triggerTrap(0, actor.getGlobalID())) return false;
+		}
+		actor.objects.LastMarked = this.getGlobalID();
+		return true;
+	}
+}

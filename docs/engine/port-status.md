@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 138 files · 27,625 LOC · **21.1%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 42 files · 79,097 LOC · 60.4%                         |
-| Not started                                                   | 141 files · 24,292 LOC                                |
+| Faithful counterparts done (ported + verified)                | 140 files · 28,080 LOC · **21.4%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 45 files · 79,306 LOC · 60.5%                         |
+| Not started                                                   | 136 files · 23,628 LOC                                |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
@@ -38,11 +38,11 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
 | 0    | Foundations (streams, RNG, geometry, utils)               | 72    | 22,335 | 35   | 0       | 0           | 37            | 21.2%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 8       | 16          | 7             | 60.8%    |
-| 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 8    | 12      | 4           | 0             | 6.8%     |
+| 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 8    | 14      | 2           | 0             | 6.8%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 1    | 7       | 1           | 0             | 4.1%     |
-| 6    | Projectiles & animation law                               | 36    | 12,011 | 0    | 4       | 32          | 0             | 0.0%     |
+| 6    | Projectiles & animation law                               | 36    | 12,011 | 2    | 5       | 29          | 0             | 3.8%     |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
 | 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 7    | 2       | 85          | 5             | 3.3%     |
 
@@ -51,18 +51,18 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 The canonical "what is left" list. Detail/analysis lives in the linked docs;
 status changes happen here (port-manifest.json → pending).
 
-| Priority | Item                                                     | Detail                                                                                                                                                                                          | Source                    |
-| -------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| P1       | **Wild surge case 3 recursive reroll**                   | HandleHardcodedSurge case 3 (recursive reroll) unported; cases 0/1/2/4/5/6/7/8/+ landed r277/r304. (Scriptable.cpp:1573+)                                                                       | gameplay-gap-review.md P0 |
-| P1       | **Full spellbook slot model (book type/level/slots)**    | Copy-based memorization stands in for SlotCount/SlotCountWithBonus; prerequisite for AddBonusSpells application (Spellbook.cpp:660-688; WIS table lookup landed r297). (Spellbook.cpp:660)      | gameplay-gap-review.md P2 |
-| P2       | **Detect-illusion resolution (skill vs illusion level)** | Modal layer + thieving skill bonuses landed r279-294; the resolution roll remains. (Actor.cpp (TryToHide/ModalStates))                                                                          | gameplay-gap-review.md P2 |
-| P2       | **Authored encounter-area loading (retail data)**        | Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.                                                                                             | gameplay-gap-review.md P2 |
-| P2       | **Rest-interrupt CRE load from rest header**             | CheckRestInterruptsAndPassTime landed r286 with a synthetic spawn seam; load the authored CRE. (Map.cpp:2943)                                                                                   | gameplay-gap-review.md P2 |
-| P2       | **StateOverride morale and charm gates**                 | Game and Map handle the timed helpless override. Actor.cpp:840/4004 still need the override for morale and charm. (Actor.cpp:840; Actor.cpp:4004)                                               | gameplay-gap-review.md P2 |
-| P3       | **Area script pass dependencies**                        | AreaMap dispatches actor and region updates. Port actor state/death, WalkTo/DoStep, fog, InfoPoint entry and travel, and spawn primitives. (Map.cpp:424–646; Actor.cpp:5788; InfoPoint.cpp:151) | gameplay-gap-review.md P2 |
-| P3       | **VVC rotated/sequenced/area overlays**                  | One-shot unrotated/blended subset renders; full ScriptedAnimation port is wave 6.                                                                                                               | gameplay-gap-review.md P1 |
-| P3       | **Remaining preservation parsers**                       | TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).                                                                                                                        | format-coverage.md gaps   |
-| P3       | **Re-pin e2e after core parity**                         | Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.                                                                            | AGENTS.md rule 8          |
+| Priority | Item                                                     | Detail                                                                                                                                                                                        | Source                    |
+| -------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| P1       | **Wild surge case 3 recursive reroll**                   | HandleHardcodedSurge case 3 (recursive reroll) unported; cases 0/1/2/4/5/6/7/8/+ landed r277/r304. (Scriptable.cpp:1573+)                                                                     | gameplay-gap-review.md P0 |
+| P1       | **Full spellbook slot model (book type/level/slots)**    | Copy-based memorization stands in for SlotCount/SlotCountWithBonus; prerequisite for AddBonusSpells application (Spellbook.cpp:660-688; WIS table lookup landed r297). (Spellbook.cpp:660)    | gameplay-gap-review.md P2 |
+| P2       | **Detect-illusion resolution (skill vs illusion level)** | Modal layer + thieving skill bonuses landed r279-294; the resolution roll remains. (Actor.cpp (TryToHide/ModalStates))                                                                        | gameplay-gap-review.md P2 |
+| P2       | **Authored encounter-area loading (retail data)**        | Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.                                                                                           | gameplay-gap-review.md P2 |
+| P2       | **Rest-interrupt CRE load from rest header**             | CheckRestInterruptsAndPassTime landed r286 with a synthetic spawn seam; load the authored CRE. (Map.cpp:2943)                                                                                 | gameplay-gap-review.md P2 |
+| P2       | **StateOverride morale and charm gates**                 | Game and Map handle the timed helpless override. Actor.cpp:840/4004 still need the override for morale and charm. (Actor.cpp:840; Actor.cpp:4004)                                             | gameplay-gap-review.md P2 |
+| P3       | **Area script pass dependencies**                        | AreaMap runs the area pass and direct region entry. Port actor state/death, WalkTo/DoStep, fog, destination transfer and spawn primitives. (Map.cpp:258–354; Map.cpp:424–646; Actor.cpp:5788) | gameplay-gap-review.md P2 |
+| P3       | **VVC rotated/sequenced/area overlays**                  | One-shot unrotated/blended subset renders; full ScriptedAnimation port is wave 6.                                                                                                             | gameplay-gap-review.md P1 |
+| P3       | **Remaining preservation parsers**                       | TOH/TOT, BIO, INI/SRC, MVE/WBM, OGG/PVRZ/TTF, CHR, MUS/WAV (host audio).                                                                                                                      | format-coverage.md gaps   |
+| P3       | **Re-pin e2e after core parity**                         | Owner decision r233/r275: e2e skipped until parity; re-pin the settled host layer once the faithful engine swaps in.                                                                          | AGENTS.md rule 8          |
 
 ## Biggest remaining files (LOC-ordered work queue)
 
@@ -77,7 +77,7 @@ these notes are the fine-grained view for the giant files).
 | `core/GameScript/Actions.cpp`       | 7,955  | 515 | 4    | partial     | Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, Increment |
 | `core/GameScript/Triggers.cpp`      | 4,908  | 378 | 4    | partial     | Direct False/True/OR/OnCreation + a 75-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state + 29 event triggers + See/Detect/LOS perception |
 | `core/Interface.cpp`                | 4,292  | 156 | 5    | partial     | / ReadDamageTypeTable (dmginfo) ported into GameData                                                                                                             |
-| `core/Map.cpp`                      | 3,518  | 148 | 5    | partial     | Actor attachment and scriptable lookup, area script pass and queue ordering, movement and region dispatch, and CanFree. Fog, death finalization, movement primit |
+| `core/Map.cpp`                      | 3,518  | 148 | 5    | partial     | Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Destination transfer, fog, death finalization and movement primitives r |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373  | 0   | 3    | not-started |                                                                                                                                                                  |
 | `core/CharAnimations.cpp`           | 3,031  | 58  | 6    | partial     | stance/animation selection law (sim-side); raster is host                                                                                                        |
 | `core/GUI/GameControl.cpp`          | 2,931  | 89  | 7    | partial     | interaction/cursor/default-action law is behavior — port; window chrome stays DOM                                                                                |

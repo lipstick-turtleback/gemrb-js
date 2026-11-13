@@ -55,7 +55,7 @@ export {
 	triggeredEffect,
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
-export { Game, ProtagonistMode } from "./core/Game.js";
+export { ENP, Game, ProtagonistMode } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
 export {
@@ -161,6 +161,7 @@ export {
 	SixteenToNine,
 } from "./core/Orientation.js";
 export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
+export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
 export {
 	BasePoint,
 	Point,
@@ -234,6 +235,8 @@ export {
 	WEAPON,
 } from "./core/Scriptable/Actor.js";
 export { ArmorClass, setBonusInternal, ToHitStats } from "./core/Scriptable/CombatInfo.js";
+export { Highlightable } from "./core/Scriptable/Highlightable.js";
+export { InfoPoint } from "./core/Scriptable/InfoPoint.js";
 export {
 	IE_ANI,
 	MAX_ANIMS,
@@ -302,6 +305,7 @@ export {
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
+export { TileMap } from "./core/TileMap.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,

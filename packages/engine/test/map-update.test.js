@@ -187,7 +187,9 @@ test("region updates follow doors and containers, with portal, trap and travel g
 	const trap = makeObject("trap", ScriptableType.ST_PROXIMITY);
 	const inactive = makeObject("inactive", ScriptableType.ST_PROXIMITY);
 	const travel = makeObject("travel", ScriptableType.ST_TRAVEL);
-	inactive.Flags = travel.Flags = TRAP.DEACTIVATED;
+	inactive.Flags = TRAP.DEACTIVATED;
+	travel.checkTravel = () => 1; // CT_ACTIVE
+	travel.Destination = "other";
 	travel.isPortal = () => true;
 	travel.Trapped = PORTAL_TRAVEL;
 	const map = new AreaMap(
@@ -201,7 +203,7 @@ test("region updates follow doors and containers, with portal, trap and travel g
 			drawPortal: (_, enable) => trace.push(["portal", enable]),
 			playEnterSound: () => trace.push("sound"),
 			dialogNoAreaMove: () => trace.push("dialog"),
-			useExit: () => trace.push("exit"),
+			moveToNewArea: () => trace.push("exit"),
 			updateSpawns: () => trace.push("spawns"),
 		},
 	);

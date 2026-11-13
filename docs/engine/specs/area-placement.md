@@ -88,6 +88,26 @@ or the triggering actor (`Map.cpp:265–283/332–354`). The current browser
 exercises the single-player crossing. The full selection, whole-party,
 familiar and worldmap policies are separate ports.
 
+The direct engine mounts decoded ARE records with
+`TileMap.addInfoPoint` and runs their entry checks in the area script pass.
+Raw ARE types 0, 1 and 2 map to proximity, generic and travel scriptables.
+An authored polygon uses GemRB's raster hit test. A travel region can also
+accept its polygon's bounding box, launch point or talk point. Where the
+campaign enables the use-point flag, both travel and proximity regions
+can use the authored use point. The limit is strictly below the operating
+distance using personal distance (`TileMap.cpp:242–266`,
+`AREImporter.cpp:615–699`, `InfoPoint.cpp:20–37,151–188`).
+
+The direct travel check skips dead party members and, in the selected branch,
+unselected members. Living movers must be controllable and mobile, and
+actors with an area must be on the source map within 400 pixels. Whole-party
+travel also checks familiars; PST team movement bypasses gathering.
+`UseExit` rate-limits gather feedback and clears the reset bit when every PC
+stops. A destinationless region with slot zero emits `entered` and immediately
+runs that slot and its actions. Destination transfers still use the
+`MoveToNewArea` service (`Game.cpp:1273–1327`, `InfoPoint.cpp:62–87`,
+`Map.cpp:357–395`).
+
 `MoveBetweenAreasCore` loads the destination without changing the current
 map, removes and reattaches the existing actor, then calls `SetPosition`
 and selects READY and the supplied facing (`GSUtils.cpp:1382–1417`).

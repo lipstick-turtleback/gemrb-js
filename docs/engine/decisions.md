@@ -8062,3 +8062,20 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 - Eight headless tests pin area sequencing, queue membership, time stop,
   movement gates, region dispatch and eviction. The browser continues to
   use the legacy sim. See [the tick spec](specs/tick-loop.md#map-script-pass).
+
+## 2026-11-14 — round 363: direct InfoPoint and polygon behavior (waves 2, 5 and 6)
+
+- Ported GemRB polygon rasterization, hit testing, rectangle intersections,
+  and wall baseline and disable flags (`Polygon.cpp:15–368`). The first
+  matching span and final-row clipping are preserved.
+- Added the direct Highlightable trap state and InfoPoint ARE mounting,
+  cursor lookup, entry gates and trigger ordering
+  (`Highlightable.cpp:18–79,242–269`, `InfoPoint.cpp:20–211`,
+  `TileMap.cpp:242–323`, `AREImporter.cpp:615–699`). Feature-dependent
+  use-point flags live on the engine object.
+- Connected Map's script pass to the direct travel check, party gather,
+  destinationless scripts and trap-latch clearing
+  (`Map.cpp:357–395,3386–3397`, `Game.cpp:1273–1327`).
+  Destination transfer, trap disarm actions, and the full ARE loader
+  remain separate ports. The browser still runs the legacy sim.
+- Added eleven tests, including an original BG2 demo ARE mounting check.

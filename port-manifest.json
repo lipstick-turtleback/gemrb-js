@@ -1646,7 +1646,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 362,
+			"round": 363,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1654,10 +1654,11 @@
 				"packages/engine/test/game-state-triggers.test.js",
 				"packages/engine/test/gold-actions.test.js",
 				"packages/engine/test/game-update.test.js",
-				"packages/engine/test/map-update.test.js"
+				"packages/engine/test/map-update.test.js",
+				"packages/engine/test/info-point.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -2517,13 +2518,14 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor attachment and scriptable lookup, area script pass and queue ordering, movement and region dispatch, and CanFree. Fog, death finalization, movement primitives, area loading and region mechanics remain partial.",
-			"round": 362,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Destination transfer, fog, death finalization and movement primitives remain pending.",
+			"round": 363,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/area-xp-triggers.test.js",
-				"packages/engine/test/map-update.test.js"
+				"packages/engine/test/map-update.test.js",
+				"packages/engine/test/info-point.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2533,13 +2535,14 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor attachment and scriptable lookup, area script pass and queue ordering, movement and region dispatch, and CanFree. Fog, death finalization, movement primitives, area loading and region mechanics remain partial.",
-			"round": 362,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Destination transfer, fog, death finalization and movement primitives remain pending.",
+			"round": 363,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/area-xp-triggers.test.js",
-				"packages/engine/test/map-update.test.js"
+				"packages/engine/test/map-update.test.js",
+				"packages/engine/test/info-point.test.js"
 			]
 		},
 		"core/MapMgr.h": {
@@ -2749,14 +2752,22 @@
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Polygon.js",
+			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/Polygon.h": {
 			"loc": 85,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Polygon.js",
+			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/PolymorphCache.h": {
 			"loc": 20,
@@ -2952,10 +2963,11 @@
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/token-actions.test.js",
-				"packages/engine/test/map-update.test.js"
+				"packages/engine/test/map-update.test.js",
+				"packages/engine/test/info-point.test.js"
 			],
-			"round": 362,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial."
+			"round": 363,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3033,28 +3045,44 @@
 			"functions": 12,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
+			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/Scriptable/Highlightable.h": {
 			"loc": 64,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
+			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/Scriptable/InfoPoint.cpp": {
 			"loc": 261,
 			"functions": 11,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
+			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/Scriptable/InfoPoint.h": {
 			"loc": 50,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
+			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/Scriptable/Movable.cpp": {
 			"loc": 994,
@@ -3636,14 +3664,22 @@
 			"functions": 26,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/TileMap.js",
+			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/TileMap.h": {
 			"loc": 95,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/TileMap.js",
+			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending.",
+			"tests": ["packages/engine/test/info-point.test.js"],
+			"round": 363
 		},
 		"core/TileOverlay.cpp": {
 			"loc": 96,
@@ -5321,8 +5357,8 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap dispatches actor and region updates. Port actor state/death, WalkTo/DoStep, fog, InfoPoint entry and travel, and spawn primitives.",
-			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "InfoPoint.cpp:151"],
+			"detail": "AreaMap runs the area pass and direct region entry. Port actor state/death, WalkTo/DoStep, fog, destination transfer and spawn primitives.",
+			"cites": ["Map.cpp:258–354", "Map.cpp:424–646", "Actor.cpp:5788"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

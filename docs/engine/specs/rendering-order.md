@@ -80,6 +80,14 @@ matches it. Bottom → top:
     `Map.cpp:1182–1199`).
 11. Debug wall polygons, last of all (`Map.cpp:1175–1180`).
 
+The direct `GemPolygon` port sorts scanline intersections at the bottom
+of each trapezoid, including vertex and self-intersection Y levels. It
+clips raster spans to the authored bounding box, leaves the final scanline
+empty, and tests the first span whose left edge is at or before the queried
+X. That final rule can reject points in a later span of a concave polygon.
+`WallPolygon` orders baseline endpoints by X then Y and suppresses
+occlusion when disabled (`Polygon.cpp:33–171,177–368`).
+
 ## What one actor draw contains (`Actor::Draw`, `Scriptable/Actor.cpp:8670–8848`)
 
 Inside its depth slot, bottom → top:
