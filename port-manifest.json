@@ -2184,7 +2184,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/Inventory.js",
+			"tests": ["packages/engine/test/store.test.js"],
+			"round": 315,
+			"notes": "record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp slices)"
 		},
 		"core/Item.cpp": {
 			"loc": 294,
@@ -2986,14 +2990,22 @@
 			"functions": 18,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Store.js",
+			"tests": ["packages/engine/test/store.test.js"],
+			"round": 315,
+			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected"
 		},
 		"core/Store.h": {
 			"loc": 202,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Store.js",
+			"tests": ["packages/engine/test/store.test.js"],
+			"round": 315,
+			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected"
 		},
 		"core/StoreMgr.h": {
 			"loc": 38,

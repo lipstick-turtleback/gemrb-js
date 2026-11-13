@@ -6775,3 +6775,33 @@ Effect/Item/Spell data-class trio every importer and subsystem reads.
   selection, op 140 ABSOLUTE glow); GetProjectile (the iwd scorcher 108/PEF_LINE
   3d6 payload hardcode). Defaults use BG2 effects.ids values until the wave-3
   EffectQueue resolver lands.
+
+## 2026-11-13 — round 315: Store complete + Inventory record layer (wave 1)
+
+`core/Store.h/.cpp` verified; `core/Inventory.h` partial (record layer) —
+131 engine pins, ledger advances.
+
+- **Store** (shops/temples/pubs/bags): StoreType/StoreActionType/
+  StoreActionFlags enums, STOItem/STODrink/STOCure records. All methods 1:1:
+  the **AcceptableItemType** flag matrix (undroppable→None, unstealable→~Steal,
+  unidentified→|ID, store Buy/Sell gates, pc-only destructible/critical/stolen
+  rules, BuyCrits/Fence overrides, SELLABLE_CRITS_NO_CONV feature, purchased-
+  category filter that still allows ID); trigger-aware stock (IsItemAvailable
+  evaluates the Condition against the selected PC, GetRealStockSize/GetItem/
+  FindItem honor it); the **RechargeItem bag/flag truth table** (bag XOR
+  ~ReCharge flag, SHOP_RECHARGE feature, missing header zeroes the usage);
+  IdentifyItem (LoreToID <= store Lore, bags never identify); the **AddItem
+  stack-merge law** (infinite supply no-op, non-stack ++, same-size ++,
+  differing-size round-up division, new stacks stored as count=charges/usage=1
+  — the bg2 behavior); RemoveItemByName partial-count vs full-remove.
+  GetOwner() is declared upstream but never defined (dead declaration) —
+  GetOwnerID/SetOwnerID are the live accessors.
+- **Inventory record layer**: CREItem (Weight −1 invalid default, Usages[3],
+  CopySTOItem, ResolveExpiry's days→hour+255 marker with the >255
+  already-converted guard) + the IE_INV_ITEM flag bits (EQUIPPED=SELECTED=0x40
+  shared bit, the gemrb-extension flags), SLOT bitfield (ANY 32767/INVENTORY
+  32768/ALL 65535/UMD), ASI return codes, EQUIP flags, ieInventoryType. The
+  full Inventory class (Inventory.cpp, 2236 LOC) is the next wave-1 slices.
+- Service injection continues the Item/Spell pattern: gamedata GetItem/
+  FreeItem, HasFeature, getSelectedPC arrive via `services`; the logic is
+  ported verbatim and pinned with stubs.

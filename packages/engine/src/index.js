@@ -59,6 +59,18 @@ export {
 	validUnsignedNumber,
 } from "./core/globals.js";
 export {
+	ASI,
+	CREItem,
+	EQUIP,
+	IE_INV_DEPLETABLE,
+	IE_INV_ITEM,
+	IW_NO_EQUIPPED,
+	ieInventoryType,
+	SLOT,
+	SLOT_AUTOEQUIP,
+	SLOT_ONLYINVENTORY,
+} from "./core/Inventory.js";
+export {
 	CHG,
 	IE_ITEM,
 	IE_ITEM_RECHARGE,
@@ -125,6 +137,15 @@ export {
 	Spell,
 	TAMING_OPCODES,
 } from "./core/Spell.js";
+export {
+	STOCure,
+	STODrink,
+	STOItem,
+	Store,
+	StoreActionFlags,
+	StoreActionType,
+	StoreType,
+} from "./core/Store.js";
 export {
 	DataStream,
 	GEM_CURRENT_POS,

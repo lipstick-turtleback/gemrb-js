@@ -1,0 +1,378 @@
+// Faithful 1:1 port of GemRB core/Store.h + core/Store.cpp (round 315, wave 1).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Shops, temples, pubs, bags (BG2/IWD2 containers are stores). The global-core
+// reads (gamedata->GetItem/FreeItem, core->HasFeature, the selected PC for
+// triggers) arrive via an injected `services` object; the logic is 1:1.
+// GetOwner() is declared upstream but never defined (dead declaration) —
+// GetOwnerID/SetOwnerID are the live accessors.
+
+import { CHARGE_COUNTERS, GFFlags } from "./globals.js";
+import { IE_INV_ITEM } from "./Inventory.js";
+import { IE_ITEM_RECHARGE } from "./Item.js";
+import { ieStrRef } from "./ie_types.js";
+
+/** StoreType (Store.h:30–38). */
+export const StoreType = Object.freeze({
+	Store: 0,
+	Tavern: 1,
+	Inn: 2,
+	Temple: 3,
+	BG2Cont: 4,
+	IWD2Cont: 5,
+	Bag: 6,
+	count: 7,
+});
+
+/** StoreActionType (Store.h:40–49). */
+export const StoreActionType = Object.freeze({
+	Optional: 0x80,
+	None: 0x7f,
+	BuySell: 0,
+	Identify: 1,
+	Steal: 2,
+	Cure: 3,
+	Donate: 4,
+	Drink: 5,
+	RoomRent: 6,
+	count: 7,
+});
+
+/** StoreActionFlags (Store.h:51–68). */
+export const StoreActionFlags = Object.freeze({
+	None: 0,
+	Buy: 1,
+	Sell: 2,
+	ID: 4,
+	Steal: 8,
+	Donate: 16, // gemrb extension
+	Cure: 32,
+	Drink: 64,
+	Rent: 128, // gemrb extension
+	Fence: 0x1000,
+	NoRepAdj: 0x2000, // BGEE: reputation doesn't affect prices
+	ReCharge: 0x4000, // gemrb ext: if set, store won't recharge
+	BuyCrits: 0x8000, // BGEE: may sell critical items
+	Capacity: 0x10000, // error reporting
+	Select: 0x20000,
+});
+
+/** STOItem (Store.h:74–92) — a store item with stock/charges. */
+export class STOItem {
+	constructor(creItem = null) {
+		this.ItemResRef = "";
+		this.PurchasedAmount = 0;
+		this.Usages = [0, 0, 0];
+		this.Flags = 0;
+		this.Weight = 0; // cached, LEAVE IT SIGNED
+		this.MaxStackAmount = 0;
+		this.AmountInStock = 0;
+		this.InfiniteSupply = 0; // ieDwordSigned; -1 = infinite
+		this.triggers = null; // Condition (V1.1); { evaluate(shopper) }
+		this.unknown2 = new Uint8Array(56);
+		if (creItem) this.copyCREItem(creItem);
+	}
+
+	/** CopyCREItem (Store.cpp:24–34). */
+	copyCREItem(item) {
+		this.ItemResRef = item.ItemResRef;
+		this.PurchasedAmount = 0; // Expired in STOItem
+		this.Usages = [...item.Usages];
+		this.Flags = item.Flags;
+		this.Weight = item.Weight;
+		this.MaxStackAmount = item.MaxStackAmount;
+		this.AmountInStock = 0;
+		this.InfiniteSupply = 0;
+		this.triggers = null;
+	}
+}
+
+/** STODrink (Store.h:99–104). */
+export class STODrink {
+	constructor() {
+		this.RumourResRef = "";
+		this.DrinkName = ieStrRef.INVALID;
+		this.Price = 0;
+		this.Strength = 0;
+	}
+}
+
+/** STOCure (Store.h:110–113). */
+export class STOCure {
+	constructor() {
+		this.CureResRef = "";
+		this.Price = 0;
+	}
+}
+
+/** Store (Store.h:119–201). */
+export class Store {
+	constructor() {
+		this.items = []; // STOItem[]
+		this.drinks = []; // STODrink[]
+		this.cures = []; // STOCure[]
+		this.purchased_categories = [];
+		this.Name = "";
+		this.Type = StoreType.Store;
+		this.StoreName = ieStrRef.INVALID;
+		this.Flags = StoreActionFlags.None;
+		this.SellMarkup = 0;
+		this.BuyMarkup = 0;
+		this.DepreciationRate = 0;
+		this.StealFailureChance = 0;
+		this.Capacity = 0;
+		this.unknown = new Uint8Array(8);
+		this.PurchasedCategoriesOffset = 0;
+		this.PurchasedCategoriesCount = 0;
+		this.ItemsOffset = 0;
+		this.Lore = 0;
+		this.IDPrice = 0;
+		this.RumoursTavern = "";
+		this.DrinksOffset = 0;
+		this.DrinksCount = 0;
+		this.RumoursTemple = "";
+		this.AvailableRooms = 0;
+		this.RoomPrices = [0, 0, 0, 0];
+		this.CuresOffset = 0;
+		this.CuresCount = 0;
+		this.HasTriggers = false;
+		this.unknown2 = new Uint8Array(36);
+		this.unknown3 = new Uint8Array(80); // IWD2
+		this.version = 0;
+		this.StoreOwnerID = 0;
+	}
+
+	/** IsBag (Store.cpp:62–65) — BG2/IWD2 containers. */
+	isBag() {
+		return this.Type === StoreType.BG2Cont || this.Type === StoreType.IWD2Cont;
+	}
+
+	/**
+	 * IsItemAvailable (Store.cpp:44–56) — infinite/conditional stock: triggers
+	 * evaluate against the selected PC. `services.getSelectedPC()`.
+	 */
+	isItemAvailable(item, services = {}) {
+		if (item.triggers) {
+			const shopper = services.getSelectedPC ? services.getSelectedPC() : null;
+			return item.triggers.evaluate(shopper) !== 0;
+		}
+		return true;
+	}
+
+	/** GetRealStockSize (Store.cpp:58–69). */
+	getRealStockSize(services = {}) {
+		let count = this.items.length;
+		if (!this.HasTriggers) return count;
+		for (const item of this.items) {
+			if (!this.isItemAvailable(item, services)) count--;
+		}
+		return count;
+	}
+
+	/**
+	 * AcceptableItemType (Store.cpp:71–137) — the buy/sell/steal/ID flag law.
+	 * `services.hasFeature` for SELLABLE_CRITS_NO_CONV.
+	 */
+	acceptableItemType(type, invflags, pc, services = {}) {
+		const hasFeature = services.hasFeature ?? (() => false);
+		const F = StoreActionFlags;
+		let ret;
+		if (invflags & IE_INV_ITEM.UNDROPPABLE) {
+			ret = F.None;
+		} else {
+			ret = F.Buy | F.Sell | F.Steal;
+		}
+		if (invflags & IE_INV_ITEM.UNSTEALABLE) ret &= ~F.Steal;
+		if (!(invflags & IE_INV_ITEM.IDENTIFIED)) ret |= F.ID;
+		if (!(this.Flags & F.Sell)) ret &= ~F.Sell;
+		if (!(this.Flags & F.Buy)) ret &= ~F.Buy;
+
+		if (pc && this.Type < StoreType.BG2Cont) {
+			if (!(invflags & IE_INV_ITEM.DESTRUCTIBLE)) ret &= ~F.Sell;
+			const critical = invflags & IE_INV_ITEM.CRITICAL;
+			if (critical && !(this.Flags & F.BuyCrits)) ret &= ~F.Sell;
+			// some games determine sellability differently
+			const sellable = critical && !(invflags & IE_INV_ITEM.CONVERSABLE);
+			if (sellable && hasFeature(GFFlags.SELLABLE_CRITS_NO_CONV)) ret |= F.Sell;
+			if (invflags & IE_INV_ITEM.STOLEN && !(this.Flags & F.Fence)) ret &= ~F.Sell;
+		}
+
+		if (!pc) return ret;
+		for (const category of this.purchased_categories) {
+			if (type === category) return ret;
+		}
+		// even if the store doesn't purchase, it can still ID
+		return ret & ~F.Sell;
+	}
+
+	/** GetCure (Store.cpp:139–145). */
+	getCure(idx) {
+		if (idx >= this.CuresCount) return null;
+		return this.cures[idx];
+	}
+
+	/** GetDrink (Store.cpp:147–153). */
+	getDrink(idx) {
+		if (idx >= this.DrinksCount) return null;
+		return this.drinks[idx];
+	}
+
+	/** GetItem (Store.cpp:155–174) — the PST trigger-aware lookup. */
+	getItem(idx, usetrigger, services = {}) {
+		if (!this.HasTriggers || !usetrigger) {
+			if (idx >= this.items.length) return null;
+			return this.items[idx];
+		}
+		let remaining = idx;
+		for (const item of this.items) {
+			if (this.isItemAvailable(item, services)) {
+				if (!remaining) return item;
+				remaining--;
+			}
+		}
+		return null;
+	}
+
+	/** FindItem(name, usetrigger) (Store.cpp:176–191) — index or -1. */
+	findItem(itemname, usetrigger, services = {}) {
+		for (let i = 0; i < this.items.length; i++) {
+			const temp = this.items[i];
+			if (usetrigger && !this.isItemAvailable(temp, services)) continue;
+			if (itemname === temp.ItemResRef) return i;
+		}
+		return -1;
+	}
+
+	/** FindItem(CREItem, exact) (Store.cpp:193–214) — mergeable stock item. */
+	findItemExact(item, exact, services = {}) {
+		for (const temp of this.items) {
+			if (!this.isItemAvailable(temp, services)) continue;
+			if (item.ItemResRef !== temp.ItemResRef) continue;
+			if (exact) {
+				if (temp.InfiniteSupply === -1) return temp;
+				if (!item.MaxStackAmount && !usagesEqual(temp.Usages, item.Usages)) continue;
+			}
+			return temp;
+		}
+		return null;
+	}
+
+	/** CountItems (Store.cpp:216–224). */
+	countItems(itemRef) {
+		let count = 0;
+		for (const storeItem of this.items) {
+			if (itemRef === storeItem.ItemResRef) count += storeItem.AmountInStock;
+		}
+		return count;
+	}
+
+	/**
+	 * RechargeItem (Store.cpp:226–250) — the bag/flag truth table:
+	 * bag 0 1 0 1 / flag 0 0 1 1 / recharge 1 0 0 1.
+	 * `services.getItem(resref)`, `services.hasFeature(SHOP_RECHARGE)`.
+	 */
+	rechargeItem(item, services = {}) {
+		const getItem = services.getItem ?? (() => null);
+		const hasFeature = services.hasFeature ?? (() => false);
+		const itm = getItem(item.ItemResRef);
+		if (!itm) return;
+		if (this.isBag() !== !(this.Flags & StoreActionFlags.ReCharge)) {
+			const feature = hasFeature(GFFlags.SHOP_RECHARGE);
+			for (let i = 0; i < item.Usages.length; i++) {
+				const h = itm.getExtHeader(i);
+				if (!h) {
+					item.Usages[i] = 0;
+					continue;
+				}
+				if (
+					(feature || h.RechargeFlags & IE_ITEM_RECHARGE.RECHARGE) &&
+					item.Usages[i] < h.Charges
+				) {
+					item.Usages[i] = h.Charges;
+				}
+			}
+		}
+	}
+
+	/** IdentifyItem (Store.cpp:252–268) — store lore vs item LoreToID. */
+	identifyItem(item, services = {}) {
+		if (item.Flags & IE_INV_ITEM.IDENTIFIED || this.isBag()) return;
+		const getItem = services.getItem ?? (() => null);
+		const itm = getItem(item.ItemResRef);
+		if (!itm) return;
+		if (itm.LoreToID <= this.Lore) {
+			item.Flags |= IE_INV_ITEM.IDENTIFIED;
+		}
+	}
+
+	/** AddItem (Store.cpp:270–313) — selling: merge or add, the stack law. */
+	addItem(item, services = {}) {
+		this.identifyItem(item, services);
+		this.rechargeItem(item, services);
+		let temp = this.findItemExact(item, true, services);
+		if (temp) {
+			if (temp.InfiniteSupply === -1) return;
+			if (!item.MaxStackAmount) {
+				temp.AmountInStock++;
+				return;
+			}
+			// stacked: increase usages
+			let newAmount = 1;
+			if (!temp.Usages[0]) temp.Usages[0] = 1;
+			if (item.Usages[0] === temp.Usages[0] || item.Usages[0] === 0) {
+				temp.AmountInStock += newAmount;
+				return;
+			}
+			// stack sizes differ — bg2 rounds up
+			newAmount = Math.trunc(item.Usages[0] / temp.Usages[0]);
+			if (item.Usages[0] % temp.Usages[0]) newAmount++;
+			temp.AmountInStock += newAmount;
+			return;
+		}
+		temp = new STOItem(item);
+		temp.AmountInStock = 1;
+		if (temp.MaxStackAmount && temp.Usages[0] > 1) {
+			// bg2 adds new items in stacks of 1
+			temp.AmountInStock = item.Usages[0];
+			temp.Usages[0] = 1;
+		}
+		this.items.push(temp);
+	}
+
+	/** RemoveItem (Store.cpp:315–324) — erase by identity, reverse scan. */
+	removeItem(itm) {
+		for (let i = this.items.length - 1; i >= 0; i--) {
+			if (this.items[i] === itm) {
+				this.items.splice(i, 1);
+				break;
+			}
+		}
+	}
+
+	/** RemoveItemByName (Store.cpp:326–336). */
+	removeItemByName(itemName, count = 0, services = {}) {
+		const idx = this.findItem(itemName, false, services);
+		if (idx === -1) return;
+		const si = this.getItem(idx, false, services);
+		if (count && si.AmountInStock > count) {
+			si.AmountInStock -= count;
+		} else {
+			this.removeItem(si);
+		}
+	}
+
+	getOwnerID() {
+		return this.StoreOwnerID;
+	}
+
+	setOwnerID(owner) {
+		this.StoreOwnerID = owner;
+	}
+}
+
+function usagesEqual(a, b) {
+	for (let i = 0; i < CHARGE_COUNTERS; i++) {
+		if (a[i] !== b[i]) return false;
+	}
+	return true;
+}
