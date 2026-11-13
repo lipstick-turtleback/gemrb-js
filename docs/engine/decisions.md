@@ -7903,3 +7903,23 @@ Second whole-file `verified` promotion: core/Scriptable/PCStatStruct.{h,cpp}
 - Integration note: Actor's simplified portraitStates Set (round 331) can later be
   replaced by PCStatsStruct.States; the AddPortraitIcon/DisablePortraitIcon seams
   already gate on hasPCStats.
+
+## 2026-11-13 — round 355: second action batch (wave 4)
+
+Mechanical sweep: +8 actions (517 engine pins, 21 in ActionLinks.js).
+
+- **SetFaction / SetTeam / SetHP** (Actions.cpp:438,501,452): SetBase on the target,
+  using the objects[1]-or-self rule (matching resolves objects[1] for actions).
+- **SetSavedLocation** (Actions.cpp:981–998): the iwd2 zero-point branch saves the
+  actor's current Pos + orientation; the pst branch saves the given point + int0
+  facing (IE_SAVEDXPOS/YPOS/FACE).
+- **SetAreaScript** (Actions.cpp:936): map.setScript(resref, slot, false) — the
+  resref rides string0Parameter (the engine's resref convention).
+- **SetMusic** (Actions.cpp:1922): map.SongList[int0]=int1, guarded int0<10 and
+  map-present; SongList lazily created.
+- **StartCutSceneMode / EndCutSceneMode** (Actions.cpp:840–848): a new
+  runtime.setCutSceneMode host seam (default no-op).
+- **Tests**: 8 pins — self vs objects[1] targeting, both SetSavedLocation branches,
+  SetAreaScript/SetMusic guards, the cutscene toggle, and one end-to-end SetFaction
+  through initializeIEScript + executeAction. One lint fix (??= assignment-in-
+  expression split into a statement).

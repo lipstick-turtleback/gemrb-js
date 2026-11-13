@@ -1706,11 +1706,12 @@
 				"packages/engine/test/dialog-handler.test.js",
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/journal.test.js",
-				"packages/engine/test/action-links.test.js"
+				"packages/engine/test/action-links.test.js",
+				"packages/engine/test/action-links-batch2.test.js"
 			],
-			"round": 351,
+			"round": 355,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 13-action batch (ActionLinks.js): DisplayString/Head/NoName/NoNameHead/Message/Wait, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound. Presentation rides runtime displayString/playSound host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 21-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode. Presentation rides displayString/playSound/setCutSceneMode host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1725,9 +1726,10 @@
 				"packages/engine/test/script-tick.test.js",
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/stat-trigger-links.test.js",
-				"packages/engine/test/action-links.test.js"
+				"packages/engine/test/action-links.test.js",
+				"packages/engine/test/action-links-batch2.test.js"
 			],
-			"round": 351,
+			"round": 355,
 			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open."
 		},
 		"core/GameScript/GameScript.h": {

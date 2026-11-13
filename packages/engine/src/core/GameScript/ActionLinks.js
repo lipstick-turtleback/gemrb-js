@@ -20,6 +20,12 @@ function displayTarget(sender, action, runtime) {
 	return runtime.matching.getScriptableFromObject(sender, action) ?? sender;
 }
 
+/** The SetFaction/SetTeam/SetHP target rule: objects[1] if present, else sender. */
+function statTarget(sender, action, runtime) {
+	const scr = action.objects[1] ? runtime.matching.getScriptableFromObject(sender, action) : sender;
+	return asActor(scr);
+}
+
 export const actionLinksBatch = [
 	// DisplayString (Actions.cpp:1750–1765)
 	[
@@ -194,4 +200,71 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// SetFaction / SetTeam / SetHP (Actions.cpp:438,501,452) — objects[1] or self.
+	[
+		"setfaction",
+		(sender, action, runtime) => {
+			statTarget(sender, action, runtime)?.setBase(IE.IE_FACTION, action.int0Parameter);
+		},
+		0,
+	],
+	[
+		"setteam",
+		(sender, action, runtime) => {
+			statTarget(sender, action, runtime)?.setBase(IE.IE_TEAM, action.int0Parameter);
+		},
+		0,
+	],
+	[
+		"sethp",
+		(sender, action, runtime) => {
+			statTarget(sender, action, runtime)?.setBase(IE.IE_HITPOINTS, action.int0Parameter);
+		},
+		0,
+	],
+	// SetSavedLocation (Actions.cpp:981–998) — iwd2 (zero point) vs pst.
+	[
+		"setsavedlocation",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (action.pointParameter.isZero()) {
+				// iwd2: save the current position/facing
+				actor.setBase(IE.IE_SAVEDXPOS, actor.Pos.x);
+				actor.setBase(IE.IE_SAVEDYPOS, actor.Pos.y);
+				actor.setBase(IE.IE_SAVEDFACE, actor.getOrientation());
+				return;
+			}
+			// pst: save the given point + facing
+			actor.setBase(IE.IE_SAVEDXPOS, action.pointParameter.x);
+			actor.setBase(IE.IE_SAVEDYPOS, action.pointParameter.y);
+			actor.setBase(IE.IE_SAVEDFACE, action.int0Parameter);
+		},
+		0,
+	],
+	// SetAreaScript (Actions.cpp:936–941) — resref rides string0Parameter.
+	[
+		"setareascript",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			map.setScript(action.string0Parameter, action.int0Parameter, false);
+		},
+		0,
+	],
+	// SetMusic (Actions.cpp:1922–1930) — int0 is the song slot (<10).
+	[
+		"setmusic",
+		(sender, action) => {
+			if (action.int0Parameter >= 10) return;
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			if (!map.SongList) map.SongList = [];
+			map.SongList[action.int0Parameter] = action.int1Parameter;
+		},
+		0,
+	],
+	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:840–848).
+	["startcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(true), 0],
+	["endcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(false), 0],
 ];

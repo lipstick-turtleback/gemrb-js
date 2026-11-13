@@ -66,6 +66,7 @@ export class ScriptRuntime {
 		displayString = () => {},
 		playSound = () => {},
 		setCutSceneRunner = () => {},
+		setCutSceneMode = () => {},
 		generateAction,
 		generateTrigger,
 		readScriptStream = () => null,
@@ -106,6 +107,7 @@ export class ScriptRuntime {
 			reallowScripts ??
 			(() => this.dialogHandler?.gameControl?.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.NAND));
 		this.setCutSceneRunner = setCutSceneRunner;
+		this.setCutSceneMode = setCutSceneMode;
 		this.generateAction = generateAction;
 		this.generateTrigger = generateTrigger;
 		this.randomNumValue = 0;
