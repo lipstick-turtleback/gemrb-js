@@ -1,0 +1,96 @@
+// Faithful 1:1 port of GemRB core/TableMgr.h + plugins/2DAImporter (round 318,
+// wave 1). The decode path is already ported byte-exact in @grb/core
+// (Table2da/parse2da, mirrored from 2DAImporter.cpp); this class is the faithful
+// TableMgr QUERY interface over it — the typed accessors (QueryFieldUnsigned/
+// Signed/AsStrRef via the engine's strtounsigned/strtosigned) and the named
+// overloads. Reuse, don't duplicate (roadmap §2).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import { parse2da, Table2da } from "@grb/core";
+import { strtosigned, strtounsigned } from "./globals.js";
+
+/** TableMgr::npos (TableMgr.h:30). */
+export const TABLE_NPOS = -1;
+
+/** Table — the faithful TableMgr interface over a core Table2da. */
+export class Table {
+	/** Accepts a core Table2da, raw 2DA text, or (name, text). */
+	constructor(tableOrText, name = "<memory>") {
+		if (tableOrText instanceof Table2da) {
+			this.t = tableOrText;
+		} else {
+			this.t = parse2da(tableOrText, name);
+		}
+	}
+
+	/** GetRowCount (2DAImporter.cpp:88–91). */
+	getRowCount() {
+		return this.t.rowCount;
+	}
+
+	/** GetColNamesCount (2DAImporter.cpp:93–96). */
+	getColNamesCount() {
+		return this.t.columnCountHeader;
+	}
+
+	/** GetColumnCount(row=0) (2DAImporter.cpp:98–105). */
+	getColumnCount(row = 0) {
+		return this.t.columnCount(row);
+	}
+
+	/**
+	 * QueryField (2DAImporter.cpp:107–118) — numeric (row, column) or named
+	 * (rowName, colName) overload; "*" / out-of-range → default.
+	 */
+	queryField(row, column) {
+		if (typeof row === "string") {
+			return this.queryField(this.getRowIndex(row), this.getColumnIndex(column));
+		}
+		return this.t.queryField(row, column);
+	}
+
+	/** QueryDefault (2DAImporter.cpp:120–123). */
+	queryDefault() {
+		return this.t.defaultValue;
+	}
+
+	/** GetColumnIndex (2DAImporter.cpp:131–140) — npos when absent. */
+	getColumnIndex(colname) {
+		return this.t.columnIndex(colname);
+	}
+
+	/** GetRowIndex (2DAImporter.cpp:120–129) — npos when absent. */
+	getRowIndex(rowname) {
+		return this.t.rowIndex(rowname);
+	}
+
+	/** GetColumnName (2DAImporter.cpp:143–149) — "" out of range. */
+	getColumnName(index) {
+		return this.t.columnNameAt(index);
+	}
+
+	/** GetRowName (2DAImporter.cpp:151–157) — "" out of range. */
+	getRowName(index) {
+		return this.t.rowNameAt(index);
+	}
+
+	/** FindTableValue (2DAImporter.cpp:159–183) — numeric or string, by index or name. */
+	findTableValue(column, value, start = 0) {
+		return this.t.findTableValue(column, value, start);
+	}
+
+	/** QueryFieldUnsigned<RET_T> (TableMgr.h:60–64) — strtounsigned, default uint32. */
+	queryFieldUnsigned(row, column, bits = 32) {
+		return strtounsigned(this.queryField(row, column), bits).val;
+	}
+
+	/** QueryFieldSigned<RET_T> (TableMgr.h:66–70) — strtosigned, default int32. */
+	queryFieldSigned(row, column, bits = 32) {
+		return strtosigned(this.queryField(row, column), bits).val;
+	}
+
+	/** QueryFieldAsStrRef (TableMgr.h:72–77) — unsigned dword as strref. */
+	queryFieldAsStrRef(row, column) {
+		return this.queryFieldUnsigned(row, column);
+	}
+}

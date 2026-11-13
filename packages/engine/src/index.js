@@ -107,6 +107,16 @@ export {
 	Size,
 } from "./core/Region.js";
 export {
+	ActorMgr,
+	AnimationMgr,
+	EffectMgr,
+	ImporterBase,
+	ItemMgr,
+	SpellMgr,
+	StoreMgr,
+	WorldMapMgr,
+} from "./core/ResourceMgr.js";
+export {
 	Color,
 	ColorBlack,
 	ColorBlue,
@@ -160,6 +170,7 @@ export {
 } from "./core/Streams/DataStream.js";
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
+export { TABLE_NPOS, Table } from "./core/Table.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export { DAMAGE } from "./includes/damages.js";
 export { DS } from "./includes/defsounds.js";

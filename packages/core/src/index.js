@@ -121,7 +121,7 @@ export {
 	spellResRefToNumber,
 } from "./formats/spl.js";
 export { parseSto, STO_V1, STO_V1_1, STORE_FLAGS, STORE_TYPE } from "./formats/sto.js";
-export { parse2da, queryRow } from "./formats/table-2da.js";
+export { parse2da, queryRow, Table2da } from "./formats/table-2da.js";
 export { parseTis, Tis } from "./formats/tis.js";
 export { parseTlk, TLK_FLAG_SOUND } from "./formats/tlk.js";
 export { parseVar, VAR_RECORD_SIZE } from "./formats/var.js";

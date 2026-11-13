@@ -1143,7 +1143,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"core/Animation.cpp": {
 			"loc": 195,
@@ -1178,7 +1182,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"core/ArchiveImporter.h": {
 			"loc": 27,
@@ -1509,7 +1517,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"core/EffectQueue.cpp": {
 			"loc": 2521,
@@ -2237,14 +2249,22 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"core/ItemMgr.h": {
 			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"core/KeyMap.cpp": {
 			"loc": 136,
@@ -2968,7 +2988,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"core/Sprite2D.cpp": {
 			"loc": 142,
@@ -3032,7 +3056,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"core/Streams/DataStream.cpp": {
 			"loc": 159,
@@ -3305,7 +3333,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Table.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads"
 		},
 		"core/Tile.h": {
 			"loc": 56,
@@ -3452,7 +3484,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceMgr.js",
+			"tests": ["packages/engine/test/table.test.js"],
+			"round": 318,
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
 		},
 		"includes/attributes.h": {
 			"loc": 27,

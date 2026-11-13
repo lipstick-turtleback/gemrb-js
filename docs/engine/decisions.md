@@ -6869,3 +6869,26 @@ The real-time clock foundation the tick loop rides.
   scripts, else fog/effects/projectiles + AdvanceTime + banter/comment/bored.
   Host reads (GameControl viewport, WindowManager fadeColor, Game/Map updates,
   GetMilliseconds, TimeStruct) injected via services; the counter law is 1:1.
+
+## 2026-11-13 — round 318: the 2DA Table API + resource-loader contracts (wave 1)
+
+`core/TableMgr.h` + the seven resource-loader headers verified (158 engine
+pins). The 2DA decode path was already ported byte-exact in @grb/core
+(Table2da/parse2da, mirrored from 2DAImporter.cpp); this round adds the
+faithful QUERY interface and the loader contracts.
+
+- **Table** (Table.js): the TableMgr interface over a core Table2da — reuse,
+  don't duplicate (roadmap §2). GetRowCount/GetColNamesCount/GetColumnCount,
+  QueryField (numeric + named overloads, "*"→default), QueryDefault,
+  GetRow/ColumnIndex (case-insensitive, npos), GetRow/ColumnName (""→oob),
+  FindTableValue (numeric strict / string case-insensitive), and the typed
+  QueryFieldUnsigned/Signed/AsStrRef routed through the engine's
+  strtounsigned/strtosigned (with bit-width clamping). @grb/core now exports
+  Table2da (minimal public addition).
+- **Resource-loader contracts** (ResourceMgr.js): ImporterBase + ItemMgr/
+  SpellMgr/StoreMgr/EffectMgr/ActorMgr/AnimationMgr/WorldMapMgr. These are
+  abstract interfaces (Plugin subclasses); the concrete decode lives in the
+  core importer parsers. ItemMgr is the only one with data members — the
+  tooltip/itemexcl/itemdial AutoTables (ItemMgr.cpp:14–19). Abstract methods
+  are prototype methods that throw (class fields would shadow subclass
+  overrides — caught by the test).
