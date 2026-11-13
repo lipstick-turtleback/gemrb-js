@@ -7005,3 +7005,25 @@ inheritance chain is now in place for Actor.
   node + (8,6)). The pathfinding behavioral methods (DoStep/WalkTo/
   ScheduleFindPath/OnPathCalculated/BumpAway/RandomWalk) ride on the PathFinder
   and land in the movement slice.
+
+## 2026-11-13 — round 323: Actor stat-system slice (wave 2)
+
+`core/Scriptable/Actor.h/.cpp` partial — the stat-storage + accessor slice
+verified (202 engine pins). Actor extends Movable; the PCF bodies,
+RefreshEffects, combat, and the rest of Actor land in subsequent slices.
+
+- **Stat storage**: BaseStats/Modified/PrevStats arrays (MAX_STATS 256,
+  stat_t = ieDword unsigned, MAX_LEVEL 128, MAX_FEATV 0xFFFFFFFF).
+- **Accessors 1:1**: GetStat (Modified, oob→0), GetSafeStat (PrevStats wins
+  when present — the "final not partial" law), ClampStat (maximum_values
+  table, IE_SANCTUARY bitfield exception, negative-not-clamped via the signed
+  compare), SetStat (clamp + PCF dispatch on change), GetBase (oob→0xffff),
+  SetBase (preserve the Modified−Base diff, PCF gated on IF_INITIALIZED),
+  SetBaseNoPCF, SetBaseBit.
+- **Tables transcribed mechanically**: maximum_values (256 entries,
+  Actor.cpp:1504–1521) and the PCF name registry (51 named functions,
+  Actor.cpp:1525–1556). PCFs are registered via registerPCF — the PCF slice
+  wires the bodies (pcf_hitpoint, pcf_stat_str, pcf_ea, …).
+- **Unsigned law**: stat_t is ieDword, so ClampStat coerces Value >>> 0 at
+  entry (C++ converts at the call site); a −5 input becomes 4294967291 and is
+  not clamped (the (signed)Value > 0 guard). Caught by the test.

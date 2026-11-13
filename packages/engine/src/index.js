@@ -160,6 +160,14 @@ export {
 	seedInstance,
 } from "./core/RNG.js";
 export {
+	Actor,
+	MAX_FEATV,
+	MAX_LEVEL,
+	MAX_STATS,
+	MAXIMUM_VALUES,
+	PCF_NAMES,
+} from "./core/Scriptable/Actor.js";
+export {
 	IE_ANI,
 	MAX_ANIMS,
 	MAX_PATH_TRIES,
