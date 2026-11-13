@@ -158,7 +158,9 @@ LoreModifier (op 21, mode 2 = guaranteed identify), and **round 247**
 MagicResistanceModifier (op 166, closes the MR loop), and **round 248**
 Protection:Projectile (op 83, live-record projectile-immunity gate), and **round
 250** Protection:Creature (op 100, isProtectedFromCreature wired into seeCore /
-nearest). Remaining P0 combat depth is a casting window for instant spellbook casts.
+nearest), and **round 252** the weapon-enchantment/item-flags model +
+Protection:Weapons (op 120, specs/weapon-immunity.md) — the protection family is
+complete. Remaining P0 combat depth is a casting window for instant spellbook casts.
 
 ## 6. Known starting findings (seed the queue)
 

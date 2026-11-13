@@ -290,8 +290,11 @@ test("equip-to-swing: shield cannot mask the weapon; projection keeps every comb
 
 	// P09's second half: the web projection copied dice but dropped `range`,
 	// `rechargeFlags` and the `altDice*` triplet that combat.js consumes.
-	// One full-shape pin proves the shared writer carries them all.
-	const w = weaponInfoFromHeader(findWeaponExtHeader(await load("SW1H01")), "SW1H01");
+	// One full-shape pin proves the shared writer carries them all. Round 252
+	// adds enchantment + itemflags (Protection:Weapons op 120 prerequisite):
+	// SW1H01 on disc is enchantment 0, flags 0x2c → itemflags 0x2c00 (<<8).
+	const sw1h01 = await load("SW1H01");
+	const w = weaponInfoFromHeader(findWeaponExtHeader(sw1h01), "SW1H01", sw1h01);
 	assert.deepEqual(w, {
 		resRef: "SW1H01",
 		diceThrown: 2,
@@ -304,6 +307,8 @@ test("equip-to-swing: shield cannot mask the weapon; projection keeps every comb
 		altDiceThrown: 0,
 		altDamageBonus: 0,
 		rechargeFlags: 3, // USESTRENGTH|USESTRENGTH_DMG (Item.h:55/57)
+		enchantment: 0,
+		itemflags: 0x2c00,
 	});
 	// Reach law: the greatsword header carries range 2 (Inventory.cpp:1515
 	// +1 → 3 feet), so an equipped reach weapon swings before fists would walk.

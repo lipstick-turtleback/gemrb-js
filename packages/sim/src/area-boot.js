@@ -743,7 +743,7 @@ async function loadWeapon(scheduler, cre, log, slot = 9) {
 		// P09 caught the player projection silently dropping range,
 		// rechargeFlags and the altDice triplet (combat.js
 		// weaponInfoFromHeader). null = no weapon header → fists.
-		return weaponInfoFromHeader(findWeaponExtHeader(itm), resRef);
+		return weaponInfoFromHeader(findWeaponExtHeader(itm), resRef, itm);
 	} catch (err) {
 		// GemRB keeps walking a creature whose weapon cannot be read.
 		log(`itm ${resRef} failed to parse: ${err.message}`);

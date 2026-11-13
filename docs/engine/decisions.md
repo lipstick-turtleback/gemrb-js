@@ -5452,3 +5452,29 @@ model (AdjustEnchantment / ModifyWeaponDamage / wi.itemflags), which the port's
 combat.js does not yet have — a prerequisite subsystem, not a drop-in handler.
 Recorded here so the next session can port the weapon-enchantment model and then
 wire WeaponImmunity without re-digging. No behavior change this round (docs only).
+
+## 2026-11-13 — round 252: weapon enchantment / item-flags model + Protection:Weapons (op 120)
+
+Resolved the round-251 deferral by porting the prerequisite weapon-enchantment model
+and then Protection:Weapons, completing the protection family. New spec
+docs/engine/specs/weapon-immunity.md.
+
+- **Core parser**: ITM enchantment @0x60 (ITMImporter.cpp:182) now parsed (was
+  skipped); added to the Itm typedef.
+- **Weapon model**: combat.js weaponInfoFromHeader(header, resRef, itm) carries
+  enchantment (Inventory.cpp:1506) + itemflags = ITM flags <<8 (Interface.cpp:3336,
+  IE_INV_ITEM_* space — bit values differ from IE_ITEM_* by 256). Added IE_INV_ITEM
+  constants. Both the boot path (area-boot.js) and the web equip projection
+  (main.js syncEquippedWeapon + itemFor cache enchantment) pass the general header.
+- **op 120**: fxImmuneToWeapon (FXOpcodes.cpp:3922) decodes Parameter2 into
+  (level,mask,value) stored as Parameter1/3/4 on FirstApply (port uses a
+  _weaponDecoded record marker); FX_APPLIED. Added OPCODE_PROTECTION_WEAPONS export.
+- **The block**: combat.js weaponImmunity (EffectQueue.cpp:1988) — enchantment
+  threshold + (itemflags & mask)==value; wired into the melee damage path
+  (Actor.cpp:9621/9671, damage=0 when immune). AdjustEnchantment (op 217/190)
+  unported — base enchantment used (documented deviation).
+
+8 pins in protection-weapons.test.js; the P09 full-shape pin updated to pass the
+itm and assert enchantment/itemflags (SW1H01 disc: enchantment 0, flags 0x2c →
+itemflags 0x2c00). Verify: unit 1088 (1029 disc-gated-off), GRB_TEST_DATA=1
+1088/1088, biome baseline, build:web ok.

@@ -1,0 +1,74 @@
+# Spec: weapon enchantment, item flags, and Protection:Weapons (op 120)
+
+Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
+`core/EffectQueue.cpp` (WeaponImmunity), `core/Scriptable/Actor.cpp`
+(ModifyWeaponDamage / AdjustEnchantment), `plugins/FXOpcodes/FXOpcodes.cpp`
+(fx_immune_to_weapon). Status: ported round 252 (pass-3 recheck), pinned by
+`protection-weapons.test.js` + the P09 full-shape pin in `equip-real-disc.test.js`.
+
+## The weapon enchantment + item-flags model (op 120 prerequisite)
+
+- **Enchantment** — ITM general header `0x60` dword (`ITMImporter.cpp:182`), parsed
+  by `packages/core/src/formats/itm.js` (was skipped before round 252).
+  `wi.enchantment = item->Enchantment` (`Inventory.cpp:1506`; launcher/ammo takes
+  the max, `:1494` — unported, melee only).
+- **Item flags** — `wi.itemflags = weapon->Flags` (`Inventory.cpp:1444`), the
+  CREItem inventory flags. They are the ITM general flags (`0x18`) **shifted <<8**
+  into the `IE_INV_ITEM_*` space (`Interface.cpp:3336`, BG2 no-MAGICBIT branch:
+  `item->Flags |= itm->Flags << 8`). So the bit values differ from the ITM
+  `IE_ITEM_*` space by a factor of 256:
+
+  | meaning    | ITM `IE_ITEM_*` (Item.h) | inventory `IE_INV_ITEM_*` (Inventory.h) |
+  | ---------- | ------------------------ | --------------------------------------- |
+  | two-handed | 0x02                     | 0x200                                   |
+  | cursed     | 0x10                     | 0x1000                                  |
+  | magical    | 0x40                     | 0x4000                                  |
+  | silver     | 0x100                    | 0x10000                                 |
+  | cold-iron  | 0x200                    | 0x20000                                 |
+
+  `combat.js weaponInfoFromHeader(header, resRef, itm)` carries
+  `enchantment: itm.enchantment` and `itemflags: itm.flags << 8`. Both the boot
+  path (`area-boot.js`) and the web equip projection (`main.js syncEquippedWeapon`,
+  whose `itemFor` cache now stores `enchantment`) pass the general header.
+
+## op 120 Protection:Weapons — `FXOpcodes.cpp:3922`
+
+`fx_immune_to_weapon` (EFFECT_NO_ACTOR | EFFECT_REINIT_ON_LOAD): on **FirstApply**
+decode `Parameter2` into `(level, mask, value)` and store them back as
+`Parameter1 / Parameter3 / Parameter4`; `FX_APPLIED` (record stays live). The port
+tracks FirstApply with a `_weaponDecoded` record marker (it does not carry
+`fx.FirstApply`). Modes (fallthrough pairs collapsed):
+
+| Parameter2 | level      | mask           | value         | blocks                    |
+| ---------- | ---------- | -------------- | ------------- | ------------------------- |
+| 0          | Parameter1 | 0              | 0             | enchantment ≤ Parameter1  |
+| 1 / 2      | -1         | MAGICAL        | MAGICAL / 0   | magical / non-magical     |
+| 3 / 4      | -1         | SILVER         | SILVER / 0    | silver / non-silver       |
+| 5          | 0          | SILVER         | SILVER        | enchantment-0 silver      |
+| 6 / 7      | -1         | TWOHANDED      | TWOHANDED / 0 | two-handed / not          |
+| 8 / 9      | -1         | CURSED         | CURSED / 0    | cursed / non-cursed       |
+| 10 / 11    | -1         | COLDIRON       | COLDIRON / 0  | cold-iron / non           |
+| 12 / 13    | -1         | Parameter1 / 0 | Parameter1    | custom mask+value / value |
+
+## The block — `EffectQueue::WeaponImmunity` (`EffectQueue.cpp:1988`)
+
+For each live op-120 record: `magic=Parameter1`, `mask=Parameter3`,
+`value=Parameter4`. The weapon is blocked when the enchantment passes the threshold
+(`magic==0` blocks only enchantment 0; `magic>0` blocks `enchantment<=magic`;
+`magic==-1` blocks any) **AND** `(itemflags & mask)==value`. Ported as
+`combat.js weaponImmunity(target, enchantment, itemflags)`.
+
+Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9621`) calls
+`WeaponImmunity(adjustedEnchantment, wi.itemflags)`; when true it sets `damage=0`
+and returns early (`Actor.cpp:9671-9680`, "WeaponIneffective" feedback for party).
+The port applies `weaponImmunity(...) ? 0 : damage` before `damageActor`.
+
+## Deviations
+
+- **AdjustEnchantment unported** — the sim uses the base weapon enchantment; the
+  enchantment-vs-creature-type (op 217) and EnchantmentBonus (op 190) adjustments
+  (`Actor.cpp:9552`) are not wired. Base enchantment is correct when neither is
+  present.
+- Launcher/ammo enchantment max (`Inventory.cpp:1494`) unported (melee only).
+- The "WeaponIneffective" verbal-constant feedback is presentation (rule 5),
+  unported; the damage=0 law is ported.

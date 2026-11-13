@@ -1922,7 +1922,14 @@ async function startSim(resume = null) {
 				const itemFor = (resref) => {
 					let entry = itmCache.get(resref);
 					if (!entry) {
-						entry = { itemType: -1, flags: 0, equippingEffects: [], weapon: null, ready: null };
+						entry = {
+							itemType: -1,
+							flags: 0,
+							enchantment: 0,
+							equippingEffects: [],
+							weapon: null,
+							ready: null,
+						};
 						entry.ready = install.scheduler
 							.getBytes(resref, TYPE_BY_EXT.itm)
 							.then((bytes) => {
@@ -1934,6 +1941,7 @@ async function startSim(resume = null) {
 								// deviation note in equip.js — upstream's auto
 								// loop sees CREItem.Flags, Inventory.h:89/101).
 								entry.flags = itm.flags ?? 0;
+								entry.enchantment = itm.enchantment ?? 0;
 								entry.equippingEffects = itm.equippingEffects ?? [];
 								// The melee extended header the combat rolls with
 								// (Item::GetWeaponHeaderNumber, Item.cpp:119–138).
@@ -4337,12 +4345,12 @@ function bindTradeUi() {
 		const item = carried ? ctx.itemFor(carried.resref) : null;
 		// The header table only exists after the ITM parse (cached promise).
 		await item?.ready?.catch(() => {});
-		owner.weapon = weaponInfoFromHeader(item?.weapon, carried?.resref);
+		owner.weapon = weaponInfoFromHeader(item?.weapon, carried?.resref, item);
 		// Dual-wield: project the off-hand weapon (null for a shield / empty).
 		const { entry: off } = equippedOffHand(ctx, mainSlot);
 		const offItem = off ? ctx.itemFor(off.resref) : null;
 		await offItem?.ready?.catch(() => {});
-		owner.offhandWeapon = weaponInfoFromHeader(offItem?.weapon, off?.resref);
+		owner.offhandWeapon = weaponInfoFromHeader(offItem?.weapon, off?.resref, offItem);
 	};
 	// The "New hero" reroll re-derives the melee dice too; expose the seam
 	// without hoisting the whole trade binder.

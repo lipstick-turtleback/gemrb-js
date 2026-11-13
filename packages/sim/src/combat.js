@@ -42,11 +42,49 @@ import {
 } from "./constants.js";
 import { describeActor } from "./debug-label.js";
 import { convertDamageType, DAMAGE_TYPE } from "./dmginfo.js";
+import { FX_DURATION } from "./effects.js";
 import { circleSize2Radius, damageActor, personalDistancePx } from "./spells.js";
 import { isImmobile, STAT, STATE } from "./stats.js";
 
 /** Bare-fists fallback when no weapon ITM is equipped (dice, sides, bonus). */
 export const FIST = { diceThrown: 1, diceSides: 2, damageBonus: 0, damageType: 1 };
+
+/** Inventory item-flag bits (Inventory.h:88-97) — the ITM general flags shifted
+ * <<8 (Interface.cpp:3336). Used by Protection:Weapons (op 120) mask/value. */
+export const IE_INV_ITEM = Object.freeze({
+	TWOHANDED: 0x200, // :89
+	CURSED: 0x1000, // :92
+	MAGICAL: 0x4000, // :94
+	SILVER: 0x10000, // :96
+	COLDIRON: 0x20000, // :97
+});
+
+/**
+ * EffectQueue::WeaponImmunity (EffectQueue.cpp:1988) — Protection:Weapons (op 120).
+ * For each live op-120 record: magic=Parameter1 (enchantment threshold),
+ * mask=Parameter3, value=Parameter4. The weapon is blocked when the enchantment
+ * passes the threshold (magic==0 blocks only enchantment 0; magic>0 blocks
+ * enchantment<=magic) AND (itemflags & mask)==value. The caller passes the
+ * adjusted enchantment (Actor.cpp:9621); the sim uses the base weapon enchantment
+ * (AdjustEnchantment's enchantment-vs-creature/bonus effects are unported).
+ * @returns {boolean} true when the target is immune to this weapon
+ */
+export function weaponImmunity(target, enchantment, itemflags) {
+	const queue = target?.fxqueue;
+	if (!queue) return false;
+	for (const fx of queue.effects) {
+		if (fx.opcode !== 120) continue;
+		if ((fx.timingMode & 0xff) === FX_DURATION.JUST_EXPIRED) continue;
+		const magic = fx.parameter1 | 0;
+		const mask = fx.parameter3 ?? 0;
+		const value = fx.parameter4 ?? 0;
+		if (magic === 0 && enchantment) continue; // :1997 only non-magical
+		if (magic > 0 && enchantment > magic) continue; // :1999 too enchanted
+		if ((itemflags & mask) !== value) continue; // :2003 material mismatch
+		return true;
+	}
+	return false;
+}
 
 /** Defaults when an actor predates combat stats (synthetic PCs in hosts). */
 const DEFAULT_THAC0 = 20;
@@ -127,7 +165,7 @@ export function consumeAmmo(actor) {
  * @param {string} resRef
  * @returns {object|null} null when the header has no dice (fists)
  */
-export function weaponInfoFromHeader(header, resRef) {
+export function weaponInfoFromHeader(header, resRef, itm) {
 	if (!header?.diceSides) return null;
 	return {
 		resRef, // creature-info.js shows `weapon?.resRef || "fists"`
@@ -153,6 +191,13 @@ export function weaponInfoFromHeader(header, resRef) {
 		// dagger/shortsword finesse XOR (ITMImporter.cpp:301, bit 16)
 		// is deliberately ignored — dead in BG2, ability-bonuses.js.
 		rechargeFlags: header.rechargeFlags,
+		// Weapon enchantment + inventory item flags (round 252, Protection:Weapons
+		// op 120 prerequisite). wi.enchantment = item->Enchantment
+		// (Inventory.cpp:1506); wi.itemflags = weapon->Flags (Inventory.cpp:1444),
+		// the ITM general flags shifted <<8 into the IE_INV_ITEM_* space
+		// (Interface.cpp:3336, BG2 no-MAGICBIT branch).
+		enchantment: itm?.enchantment ?? 0,
+		itemflags: (itm?.flags ?? 0) << 8,
 	};
 }
 
@@ -733,8 +778,15 @@ export function attackRoll({ game, attacker, target }) {
 	// and the dmginfo resistance reduction happens inside Actor::Damage.
 	// This replaces round 40's direct-HP deviation: damageActor is again
 	// the sim's only HP write on the damage path (die() rides with it).
+	// Protection:Weapons (op 120, Actor.cpp:9671-9680): an immune target takes no
+	// weapon damage — the swing connects but the weapon is ineffective (damage=0,
+	// ModifyWeaponDamage returns early). Base enchantment used (AdjustEnchantment
+	// unported, see weaponImmunity).
+	const effectiveDamage = weaponImmunity(target, weapon.enchantment ?? 0, weapon.itemflags ?? 0)
+		? 0
+		: damage;
 	const damageType = convertDamageType(weapon.damageType ?? 1, target, game?.dmgInfo);
-	const dealt = damageActor(target, damage, damageType, attacker, 0, game);
+	const dealt = damageActor(target, effectiveDamage, damageType, attacker, 0, game);
 	// `dealt` can be ≤ 0: ≥ 100 % resistance to the weapon's damage bit
 	// absorbs the blow outright (and > 100 % reverses it into a heal,
 	// HealOn100Plus) — the swing connected, yet nothing was lost.

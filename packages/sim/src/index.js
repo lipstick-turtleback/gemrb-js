@@ -63,6 +63,7 @@ export {
 	feetToPixels,
 	getDefense,
 	getWeaponRange,
+	IE_INV_ITEM,
 	isInvisibleTo,
 	LR_CRITICAL,
 	LR_DAMAGELUCK,
@@ -73,6 +74,7 @@ export {
 	refreshDexterityAc,
 	WEAPON_BYPASS,
 	WEAPON_MELEE,
+	weaponImmunity,
 	weaponInfoFromHeader,
 	withinPersonalRangeFeet,
 } from "./combat.js";
@@ -358,6 +360,7 @@ export {
 	OPCODE_POISONED,
 	OPCODE_PROTECTION_CREATURE,
 	OPCODE_PROTECTION_PROJECTILE,
+	OPCODE_PROTECTION_WEAPONS,
 	OPCODE_REGENERATION,
 	OPCODE_SHIELD_GLOBE,
 	OPCODE_SLOW,

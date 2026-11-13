@@ -52,7 +52,14 @@ import {
 	spellResRefToNumber,
 } from "@grb/core";
 import { CON_HP_REGEN_COLUMN, ensureHpConMod } from "./ability-bonuses.js";
-import { die, feetToPixels, immobileTarget, isInvisibleTo, luckyRoll } from "./combat.js";
+import {
+	die,
+	feetToPixels,
+	IE_INV_ITEM,
+	immobileTarget,
+	isInvisibleTo,
+	luckyRoll,
+} from "./combat.js";
 import {
 	DS_CONSOLE,
 	EA,
@@ -228,6 +235,16 @@ export const OPCODE_PROTECTION_PROJECTILE = 83;
  * un-matchable. The port reads the live record via Game.isProtectedFromCreature.
  */
 export const OPCODE_PROTECTION_CREATURE = 100;
+
+/**
+ * Protection:Weapons #120 (`//0x78`, FXOpcodes.cpp:3922 fx_immune_to_weapon,
+ * EFFECT_NO_ACTOR | EFFECT_REINIT_ON_LOAD). On FirstApply it decodes Parameter2
+ * into (level, mask, value) and stores them back as Parameter1/3/4; the block is
+ * EffectQueue::WeaponImmunity (EffectQueue.cpp:1988), ported as combat.js
+ * weaponImmunity and wired into the melee damage path. The IE_INV_ITEM_* mask /
+ * value bits are the inventory-flag space (ITM flags <<8, Interface.cpp:3336).
+ */
+export const OPCODE_PROTECTION_WEAPONS = 120;
 
 /**
  * Damage-resistance opcodes → resist slots (BG2 `unhardcoded/bg2/effects.ids`
@@ -1416,6 +1433,82 @@ function fxProtectionCreature(_fx, _caster, target) {
 	return FX_RESULT.APPLIED; // :3560
 }
 
+/**
+ * Protection:Weapons, op 120 (FXOpcodes.cpp:3922 fx_immune_to_weapon). On
+ * FirstApply decode Parameter2 into (level, mask, value) and store them back as
+ * Parameter1/3/4; the record stays live (FX_APPLIED) and combat.js weaponImmunity
+ * reads it on the melee damage path. The port tracks FirstApply with a record
+ * marker (it does not carry fx.FirstApply). Fallthrough pairs collapsed to their
+ * combined effect (case 1→2, 3→4, 6→7, 8→9, 10→11, 12→13).
+ */
+function fxImmuneToWeapon(fx, _caster, target) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if (fx._weaponDecoded) return FX_RESULT.APPLIED; // :3924 FirstApply gate
+	fx._weaponDecoded = true;
+	const param1 = fx.parameter1 ?? 0;
+	let level = -1;
+	let mask = 0;
+	let value = 0;
+	switch (fx.parameter2) {
+		case 0: // enchantment level
+			level = param1;
+			break;
+		case 1: // all magical weapons
+			value = IE_INV_ITEM.MAGICAL;
+			mask = IE_INV_ITEM.MAGICAL;
+			break;
+		case 2: // all nonmagical weapons
+			mask = IE_INV_ITEM.MAGICAL;
+			break;
+		case 3: // all silver weapons
+			value = IE_INV_ITEM.SILVER;
+			mask = IE_INV_ITEM.SILVER;
+			break;
+		case 4: // all non-silver weapons
+			mask = IE_INV_ITEM.SILVER;
+			break;
+		case 5:
+			value = IE_INV_ITEM.SILVER;
+			mask = IE_INV_ITEM.SILVER;
+			level = 0;
+			break;
+		case 6: // all twohanded
+			value = IE_INV_ITEM.TWOHANDED;
+			mask = IE_INV_ITEM.TWOHANDED;
+			break;
+		case 7: // all not twohanded
+			mask = IE_INV_ITEM.TWOHANDED;
+			break;
+		case 8: // all cursed
+			value = IE_INV_ITEM.CURSED;
+			mask = IE_INV_ITEM.CURSED;
+			break;
+		case 9: // all non-cursed
+			mask = IE_INV_ITEM.CURSED;
+			break;
+		case 10: // all cold-iron
+			value = IE_INV_ITEM.COLDIRON;
+			mask = IE_INV_ITEM.COLDIRON;
+			break;
+		case 11: // all non cold-iron
+			mask = IE_INV_ITEM.COLDIRON;
+			break;
+		case 12: // custom mask + value
+			mask = param1;
+			value = param1;
+			break;
+		case 13: // custom value
+			value = param1;
+			break;
+		default:
+			break;
+	}
+	fx.parameter1 = level; // :3977 putting the corrected value back
+	fx.parameter3 = mask; // :3978
+	fx.parameter4 = value; // :3979
+	return FX_RESULT.APPLIED; // :3980
+}
+
 const OPCODE_DIMENSION_DOOR = 124;
 const OPCODE_DISINTEGRATE = 238;
 
@@ -1819,6 +1912,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_MAGIC_RESISTANCE]: fxMagicResistanceModifier, // :5169, FX_APPLIED
 	[OPCODE_PROTECTION_PROJECTILE]: fxProtectionFromProjectile, // :3317, FX_APPLIED
 	[OPCODE_PROTECTION_CREATURE]: fxProtectionCreature, // :3557, FX_APPLIED
+	[OPCODE_PROTECTION_WEAPONS]: fxImmuneToWeapon, // :3922, FX_APPLIED
 	[OPCODE_REGENERATION]: fxRegeneration,
 	[OPCODE_CURE_POISON]: fxCurePoisonedState,
 	[OPCODE_POISONED]: fxSetPoisonedState,

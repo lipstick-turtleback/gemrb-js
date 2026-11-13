@@ -64,7 +64,7 @@ export const ITEM_AT_MELEE = 1;
 
 /** @typedef {{ attackType: number, idReq: number, location: number, altDiceSides: number, useIcon: string, target: number, targetNumber: number, range: number, projectileType: number, altDiceThrown: number, speed: number, altDamageBonus: number, thac0Bonus: number, diceSides: number, diceThrown: number, damageBonus: number, damageType: number, featureCount: number, featureOffset: number, charges: number, chargeDepletion: number, rechargeFlags: number, projectileAnimation: number }} ItmExtHeader */
 
-/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, price: number, stackAmount: number, inventoryIcon: string, groundIcon: string, weight: number, itemType: number, extHeadersOffset: number, extHeaders: ItmExtHeader[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
+/** @typedef {{ version: string, longNameStrRef: number, identifiedNameStrRef: number, flags: number, price: number, stackAmount: number, inventoryIcon: string, groundIcon: string, weight: number, itemType: number, enchantment: number, extHeadersOffset: number, extHeaders: ItmExtHeader[], featuresOffset: number, equippingOffset: number, equippingCount: number, equippingEffects: import("./effect.js").EffectV1[] }} Itm */
 
 /** @param {{ bytes: Uint8Array, name?: string }} source */
 export function parseItm({ bytes, name = "itm" }) {
@@ -97,7 +97,8 @@ export function parseItm({ bytes, name = "itm" }) {
 	// IESDP itm_v1: 0x50 unidentified / 0x54 identified description strrefs.
 	itm.descUnidentified = reader.readU32(); // 0x50
 	itm.descIdentified = reader.readU32(); // 0x54
-	reader.skip(0x64 - 0x58); // description icon, enchantment
+	reader.skip(0x60 - 0x58); // 0x58 description icon (resref, unused)
+	itm.enchantment = reader.readU32(); // 0x60 (ITMImporter.cpp:182) — weapon enchantment level
 	itm.extHeadersOffset = reader.readU32(); // 0x64
 	const extHeaderCount = reader.readU16(); // 0x68
 	// Feature (effect) block offset — an unaligned dword read mid-stream,
