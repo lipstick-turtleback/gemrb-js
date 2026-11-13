@@ -6920,3 +6920,31 @@ faithful QUERY interface and the loader contracts.
   InsertAreaLink's global index shift, **WorldMapArray** (FindAndSetCurrentMap).
   Host reads (GetString/HasFeature/worlde/game globals/icon BAM/encounter RNG)
   injected via services.
+
+## 2026-11-13 — round 320: GameData facade (caching/table slice) — wave-1 data foundation complete
+
+`core/GameData.h/.cpp` partial (the caching + 2DA-rule slice verified, 176
+engine pins); the I/O plumbing files dispositioned to their core/platform
+counterparts. **Wave 1's data-class foundation is now complete** — the
+remaining partials (Spellbook, Inventory-equip, EffectQueue, GameData-animation,
+SaveGameIterator) are behavioral depth that rides on Actor (wave 2).
+
+- **GameData** (GameData.js): the central data-access facade. RCCache for
+  items/spells (GetItem/FreeItem refcount semantics), Maps for
+  effects/tables/stores; LoadTable caching; GetEffect returns a fresh clone of
+  the cached effect; GetStore/SaveStore/SaveAllStores. The 2DA rule helpers:
+  GetMiscRule, GetReputationMod (reputation/10−1 clamped 0..19), GetSpecialSpell
+  /CheckSpecialSpell (splspec flags: Identify always disabled, Silence gate,
+  Surge nesting guard), GetSurgeSpell (wildmag), GetWeaponStyleBonus (stylbonu
+  row "<STYLE>-<stars>"), GetWSpecialBonus (wspecial, stars clamped),
+  GetBonusSpells (mxsplwis/mxsplbon by RULES_3ED), GetWeaponStyleAPRBonus
+  (wspatck ×2 encoding: negative −2x−1, positive 2x), GetItemAnimation. The
+  upstream "static ignore" latches become per-instance fields. Resource
+  transport injected (loadTable/Item/Spell/Effect/Store, getReputation,
+  hasFeature, getMaximumAbility). Vocabularies: SevenEyes, WS/WSB weapon
+  styles, SpecialSpell flags.
+- **I/O plumbing dispositioned** (reuse, don't duplicate): ResourceManager +
+  DataFileMgr → @grb/core scheduler.js + platform adapters (seam);
+  SaveGameIterator → platform fs + core sav.js (seam); DirectoryImporter →
+  core directory-source.js (seam). These are the resource pipeline already
+  ported behaviorally in core.

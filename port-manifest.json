@@ -1417,9 +1417,11 @@
 		"core/DataFileMgr.h": {
 			"loc": 171,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 1,
-			"status": "not-started"
+			"status": "ported",
+			"round": 320,
+			"notes": "data-file management — @grb/core resource pipeline + platform fs"
 		},
 		"core/Debug.cpp": {
 			"loc": 24,
@@ -1621,14 +1623,22 @@
 			"functions": 51,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/GameData.js",
+			"tests": ["packages/engine/test/gamedata.test.js"],
+			"round": 320,
+			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves)"
 		},
 		"core/GameData.h": {
 			"loc": 272,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/GameData.js",
+			"tests": ["packages/engine/test/gamedata.test.js"],
+			"round": 320,
+			"notes": "caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpell/SurgeSpell/WeaponStyle/WSpecial/BonusSpells/APR/ItemAnimation; animation/sprite/factory methods pending (host presentation)"
 		},
 		"core/GameScript/Actions.cpp": {
 			"loc": 7955,
@@ -2655,16 +2665,20 @@
 		"core/ResourceManager.cpp": {
 			"loc": 230,
 			"functions": 7,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 1,
-			"status": "partial"
+			"status": "ported",
+			"round": 320,
+			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags"
 		},
 		"core/ResourceManager.h": {
 			"loc": 63,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 1,
-			"status": "not-started"
+			"status": "ported",
+			"round": 320,
+			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags"
 		},
 		"core/ResourceSource.h": {
 			"loc": 39,
@@ -2719,16 +2733,20 @@
 		"core/SaveGameIterator.cpp": {
 			"loc": 715,
 			"functions": 15,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 1,
-			"status": "partial"
+			"status": "ported",
+			"round": 320,
+			"notes": "save-folder enumeration/create/delete — platform fs adapter + @grb/core sav.js"
 		},
 		"core/SaveGameIterator.h": {
 			"loc": 42,
 			"functions": 0,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 1,
-			"status": "not-started"
+			"status": "ported",
+			"round": 320,
+			"notes": "save-folder enumeration — platform fs adapter + @grb/core sav.js; SAVEGAME_DIRECTORY_MATCHER"
 		},
 		"core/SaveGameMgr.h": {
 			"loc": 23,
@@ -4186,10 +4204,11 @@
 		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
 			"loc": 137,
 			"functions": 11,
-			"kind": "port",
+			"kind": "seam",
 			"wave": 1,
-			"status": "not-started",
-			"notes": "loose-file/override source — core scheduler directory-source.js"
+			"status": "ported",
+			"notes": "loose-file/override source — @grb/core directory-source.js",
+			"round": 320
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.h": {
 			"loc": 55,

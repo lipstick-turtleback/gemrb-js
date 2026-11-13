@@ -14,11 +14,11 @@ the only place progress is reported; other docs link here instead of duplicating
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 327 (132,372 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 119 files · 23,613 LOC · **17.8%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 48 files · 81,789 LOC · 61.8%                         |
-| Not started                                                   | 160 files · 26,970 LOC                                |
-| Host seams (GUI/Video/Audio boundaries)                       | 71 files — interface ported, implementation host-side |
+| Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 119 files · 23,613 LOC · **18.0%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 47 files · 81,116 LOC · 61.9%                         |
+| Not started                                                   | 155 files · 26,285 LOC                                |
+| Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
 Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core, no structural 1:1 counterpart) → `ported` (faithful counterpart) → `verified` (+ unit tests pinning the law).
@@ -32,7 +32,7 @@ Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core,
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
 | 0    | Foundations (streams, RNG, geometry, utils)               | 72    | 22,335 | 35   | 0       | 0           | 37            | 21.2%    |
-| 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 9       | 21          | 1             | 60.8%    |
+| 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 8       | 16          | 7             | 60.8%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 0    | 12      | 12          | 0             | 0.0%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 0    | 9       | 4           | 0             | 0.0%     |

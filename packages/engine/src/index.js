@@ -36,6 +36,7 @@ export {
 	SF,
 } from "./core/Effect.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
+export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export {
 	angleFromPoints,
 	area2,

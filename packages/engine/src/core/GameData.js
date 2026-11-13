@@ -1,0 +1,377 @@
+// Faithful 1:1 port of GemRB core/GameData.h + the caching/table slice of
+// core/GameData.cpp (round 320, wave 1).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// GameData is the central data-access facade: resource caches (RCCache for
+// items/spells, Maps for effects/tables/stores) + the 2DA-driven rule helpers.
+// The resource transport (GetResourceStream + importers) is the platform/core
+// pipeline, injected here as services {loadTable, loadItem, loadSpell,
+// loadEffect, loadStore, saveStore, getReputation, hasFeature,
+// getMaximumAbility}. The "static ignore" latches upstream become per-instance
+// fields. The animation/sprite/factory methods are host presentation (later
+// waves); this slice is the data + rules core.
+
+import { RCCache } from "./Cache.js";
+import { GFFlags } from "./globals.js";
+import { Table } from "./Table.js";
+
+/** SevenEyes spell resrefs (GameData.h:38). */
+export const SevenEyes = [
+	"spin126",
+	"spin127",
+	"spin128",
+	"spin129",
+	"spin130",
+	"spin131",
+	"spin132",
+];
+
+/** WS — weapon styles (GameData.h:62–70). */
+export const WS = Object.freeze({
+	None: 0,
+	TwoHanded: 1,
+	SingleWeapon: 2,
+	SwordAndShield: 3,
+	TwoWeapons: 4,
+	count: 5,
+});
+/** WSB — weapon-style bonus types (GameData.h:71–81). */
+export const WSB = Object.freeze({
+	DamageRight: 0,
+	DamageLeft: 1,
+	THAC0Left: 2,
+	THAC0Right: 3,
+	ACBase: 4,
+	ACMissile: 5,
+	Speed: 6,
+	CriticalRoll: 7,
+	count: 8,
+});
+/** SpecialSpell flags (GameData.h:50–59). */
+export const SpecialSpell = Object.freeze({
+	Identify: 1,
+	Silence: 2,
+	Surge: 4,
+	Rest: 8,
+	HealAll: 16,
+	AreaTarget: 32,
+	DeadTarget: 64,
+	NoClone: 128,
+});
+
+const STYLE_NAMES = ["", "TWOHANDED", "SINGLEWEAPON", "SWORDANDSHIELD", "TWOWEAPON"];
+const BONUS_NAMES = [
+	"DAMAGE_RIGHT",
+	"DAMAGE_LEFT",
+	"THAC0_RIGHT",
+	"THAC0_LEFT",
+	"AC_BASE",
+	"AC_MISSILE",
+	"SPEED",
+	"CRITICALROLL",
+];
+const NO_BONUS = new Array(9).fill(0);
+
+/** GameData (GameData.h:130–271). */
+export class GameData {
+	constructor(services = {}) {
+		this.services = services;
+		this.ItemCache = new RCCache();
+		this.SpellCache = new RCCache();
+		this.EffectCache = new Map();
+		this.tables = new Map();
+		this.stores = new Map();
+		this.SpecialSpells = [];
+		this.SurgeSpells = [];
+		this.bonusSpells = [];
+		this.itemAnims = new Map();
+		this.weaponStyleAPRBonus = [];
+		this.weaponStyleAPRBonusMax = { w: 0, h: 0 };
+		this.stepTime = 0;
+		this.TextScreenSpeed = 0;
+		// per-instance "static ignore" latches
+		this._ignoreSpecial = false;
+		this._ignoreStyle = false;
+		this._ignoreWSpecial = false;
+		this._ignoreBonus = false;
+		this._ignoreItemAnim = false;
+		// public presentation tables (host-filled)
+		this.defaultSounds = [];
+		this.castingGlows = [];
+		this.castingHits = [];
+		this.castingSounds = [];
+		this.spellHits = [];
+	}
+
+	svc() {
+		return {
+			loadTable: () => null,
+			loadItem: () => null,
+			loadSpell: () => null,
+			loadEffect: () => null,
+			loadStore: () => null,
+			saveStore: () => {},
+			getReputation: () => 0,
+			hasFeature: () => false,
+			getMaximumAbility: () => 25,
+			...this.services,
+		};
+	}
+
+	/** LoadTable (GameData.cpp:108–129) — cached 2DA access. */
+	loadTable(tableRef, silent = false) {
+		if (this.tables.has(tableRef)) return this.tables.get(tableRef);
+		const { loadTable } = this.svc();
+		const raw = loadTable(tableRef, silent);
+		if (!raw) return null;
+		const tm = raw instanceof Table ? raw : new Table(raw, tableRef);
+		this.tables.set(tableRef, tm);
+		return tm;
+	}
+
+	/** GetItem (GameData.cpp:150–172) — RCCache + loader. */
+	getItem(resname, silent = false) {
+		if (resname === "") return null;
+		const cached = this.ItemCache.getResource(resname);
+		if (cached) return cached;
+		const { loadItem } = this.svc();
+		const loaded = loadItem(resname, silent);
+		if (!loaded) return null;
+		const { value: newItem } = this.ItemCache.setAt(resname, loaded);
+		newItem.Name = resname;
+		return newItem;
+	}
+
+	/** FreeItem (GameData.cpp:174–177). */
+	freeItem(_itm, name, free = false) {
+		this.ItemCache.decRef(name, free);
+	}
+
+	/** GetSpell (GameData.cpp:179–204). */
+	getSpell(resname, silent = false) {
+		if (resname === "") return null;
+		const cached = this.SpellCache.getResource(resname);
+		if (cached) return cached;
+		const { loadSpell } = this.svc();
+		const loaded = loadSpell(resname, silent);
+		if (!loaded) return null;
+		const { value: newSpell } = this.SpellCache.setAt(resname, loaded);
+		newSpell.Name = resname;
+		return newSpell;
+	}
+
+	/** FreeSpell (GameData.cpp:206–209). */
+	freeSpell(_spl, name, free = false) {
+		this.SpellCache.decRef(name, free);
+	}
+
+	/** GetEffect (GameData.cpp:211–235) — returns a fresh copy of a cached effect. */
+	getEffect(resname) {
+		if (this.EffectCache.has(resname)) return this.EffectCache.get(resname).clone();
+		const { loadEffect } = this.svc();
+		const fx = loadEffect(resname);
+		if (!fx) return null;
+		this.EffectCache.set(resname, fx);
+		return fx.clone();
+	}
+
+	/** GetStore (GameData.cpp:351–376). */
+	getStore(resRef) {
+		if (this.stores.has(resRef)) return this.stores.get(resRef);
+		const { loadStore } = this.svc();
+		const store = loadStore(resRef);
+		if (!store) return null;
+		store.Name = resRef;
+		this.stores.set(store.Name, store);
+		return store;
+	}
+
+	/** SaveStore (GameData.cpp:378–400) — persist a cached store. */
+	saveStore(store) {
+		if (!store) return;
+		if (!this.stores.has(store.Name))
+			throw new Error("GameData: Saving a store that wasn't cached.");
+		this.svc().saveStore(store);
+	}
+
+	/** SaveAllStores. */
+	saveAllStores() {
+		for (const store of this.stores.values()) this.saveStore(store);
+	}
+
+	/** GetMiscRule (GameData.cpp:995–1001). */
+	getMiscRule(rowName) {
+		const miscRule = this.loadTable("miscrule", true);
+		if (!miscRule) return 0;
+		return miscRule.queryFieldSigned(rowName, "VALUE");
+	}
+
+	/** GetReputationMod (GameData.cpp:672–686). */
+	getReputationMod(column) {
+		const reputationMod = this.loadTable("reputati", true);
+		if (!reputationMod) return 0;
+		let reputation = Math.trunc(this.svc().getReputation() / 10) - 1;
+		if (reputation > 19) reputation = 19;
+		else if (reputation < 0) reputation = 0;
+		return reputationMod.queryFieldSigned(reputation, column);
+	}
+
+	/** GetSpecialSpell (GameData.cpp:717–748) — splspec.2da flags. */
+	getSpecialSpell(resref) {
+		if (this._ignoreSpecial) return -1;
+		if (this.SpecialSpells.length === 0) {
+			const table = this.loadTable("splspec");
+			if (!table) {
+				this._ignoreSpecial = true;
+				return 0;
+			}
+			for (let i = 0; i < table.getRowCount(); i++) {
+				this.SpecialSpells.push({
+					resref: table.getRowName(i),
+					flags: table.queryFieldSigned(i, 0),
+					amount: table.queryFieldSigned(i, 1),
+					bonus_limit: table.queryFieldSigned(i, 2),
+				});
+			}
+		}
+		for (const spell of this.SpecialSpells) {
+			if (resref === spell.resref) return spell.flags;
+		}
+		return 0;
+	}
+
+	/** CheckSpecialSpell (GameData.cpp:750–770). */
+	checkSpecialSpell(resRef, actor) {
+		const sp = this.getSpecialSpell(resRef);
+		if (sp & SpecialSpell.Identify) return SpecialSpell.Identify;
+		if (!(sp & SpecialSpell.Silence) && actor.checkSilenced()) return SpecialSpell.Silence;
+		if (sp & SpecialSpell.Surge) return SpecialSpell.Surge;
+		return 0;
+	}
+
+	/** GetSurgeSpell (GameData.cpp:772–790) — wildmag.2da. */
+	getSurgeSpell(idx) {
+		if (this.SurgeSpells.length === 0) {
+			const table = this.loadTable("wildmag");
+			if (!table) return null;
+			for (let i = 0; i < table.getRowCount(); i++) {
+				this.SurgeSpells.push({
+					spell: table.queryField(i, 0),
+					message: table.queryFieldAsStrRef(i, 1),
+				});
+			}
+		}
+		return this.SurgeSpells[idx] ?? null;
+	}
+
+	/** GetWeaponStyleBonus (GameData.cpp:858–875) — stylbonu.2da. */
+	getWeaponStyleBonus(style, stars, bonusType) {
+		if (this._ignoreStyle || style === WS.None) return 0;
+		const styleTable = this.loadTable("stylbonu", true);
+		if (!styleTable) {
+			this._ignoreStyle = true;
+			return 0;
+		}
+		const rowName = `${STYLE_NAMES[style]}-${stars}`;
+		return styleTable.queryFieldSigned(rowName, BONUS_NAMES[bonusType]);
+	}
+
+	/** GetWSpecialBonus (GameData.cpp:877–894) — wspecial.2da. */
+	getWSpecialBonus(bonusType, stars) {
+		if (this._ignoreWSpecial) return 0;
+		const wSpecial = this.loadTable("wspecial", true);
+		if (!wSpecial) {
+			this._ignoreWSpecial = true;
+			return 0;
+		}
+		const rows = wSpecial.getRowCount();
+		let s = stars;
+		if (s >= rows) s = rows - 1;
+		return wSpecial.queryFieldSigned(s, bonusType);
+	}
+
+	/** GetBonusSpells (GameData.cpp:896–933) — mxsplwis/mxsplbon.2da. */
+	getBonusSpells(ability) {
+		if (this._ignoreBonus || !ability) return NO_BONUS;
+		if (this.bonusSpells.length === 0) {
+			const { hasFeature, getMaximumAbility } = this.svc();
+			const mxSplBon = hasFeature(GFFlags.RULES_3ED)
+				? this.loadTable("mxsplbon")
+				: this.loadTable("mxsplwis");
+			if (!mxSplBon) {
+				this._ignoreBonus = true;
+				return NO_BONUS;
+			}
+			const splLevels = mxSplBon.getColumnCount();
+			const maxStat = getMaximumAbility();
+			this.bonusSpells = new Array(maxStat);
+			for (let row = 0; row < mxSplBon.getRowCount(); row++) {
+				const statValue = (parseInt(mxSplBon.getRowName(row), 10) || 0) - 1;
+				const bonuses = new Array(splLevels);
+				for (let i = 0; i < splLevels; i++) bonuses[i] = mxSplBon.queryFieldSigned(row, i);
+				this.bonusSpells[statValue] = bonuses;
+			}
+		}
+		return this.bonusSpells[ability - 1] ?? NO_BONUS;
+	}
+
+	/** GetWeaponStyleAPRBonus (GameData.cpp:579–617) — wspatck.2da, ×2 encoding. */
+	getWeaponStyleAPRBonus(row, col) {
+		if (this.weaponStyleAPRBonusMax.w === 0) {
+			const bonusTable = this.loadTable("wspatck", true);
+			if (!bonusTable) {
+				this.weaponStyleAPRBonusMax.w = -1;
+				return 0;
+			}
+			const rows = bonusTable.getRowCount();
+			const cols = bonusTable.getColumnCount();
+			this.weaponStyleAPRBonusMax.h = rows;
+			this.weaponStyleAPRBonusMax.w = cols;
+			this.weaponStyleAPRBonus = new Array(rows * cols);
+			for (let i = 0; i < rows; i++) {
+				for (let j = 0; j < cols; j++) {
+					let tmp = bonusTable.queryFieldSigned(i, j);
+					// negative → x/2 encoding; positive → x (times 2)
+					tmp = tmp < 0 ? -2 * tmp - 1 : tmp * 2;
+					this.weaponStyleAPRBonus[i * cols + j] = tmp;
+				}
+			}
+		} else if (this.weaponStyleAPRBonusMax.w === -1) {
+			return 0;
+		}
+		let r = row;
+		let c = col;
+		if (r >= this.weaponStyleAPRBonusMax.h) r = this.weaponStyleAPRBonusMax.h - 1;
+		if (c >= this.weaponStyleAPRBonusMax.w) c = this.weaponStyleAPRBonusMax.w - 1;
+		return this.weaponStyleAPRBonus[r * this.weaponStyleAPRBonusMax.w + c];
+	}
+
+	/** GetItemAnimation (GameData.cpp:935–958) — itemanim.2da. */
+	getItemAnimation(itemRef) {
+		if (this._ignoreItemAnim) return 0;
+		if (this.itemAnims.size === 0) {
+			const table = this.loadTable("itemanim");
+			if (!table) {
+				this._ignoreItemAnim = true;
+				return 0;
+			}
+			for (let i = 0; i < table.getRowCount(); i++) {
+				this.itemAnims.set(table.getRowName(i), table.queryFieldUnsigned(i, 0, 8));
+			}
+		}
+		return this.itemAnims.get(itemRef) ?? 0;
+	}
+
+	getStepTime() {
+		return this.stepTime;
+	}
+	setStepTime(st) {
+		this.stepTime = st;
+	}
+	getTextSpeed() {
+		return this.TextScreenSpeed;
+	}
+	setTextSpeed(speed) {
+		this.TextScreenSpeed = speed;
+	}
+}
