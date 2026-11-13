@@ -20,6 +20,7 @@ import {
 	IF,
 	IMM,
 	MOD_TYPE,
+	matchIds,
 	OpcodeParams,
 	OpcodeRegistry,
 	PI,
@@ -33,6 +34,7 @@ const BG2_EFFECTS_IDS = {
 	6: "CharismaModifier",
 	10: "ConstitutionModifier",
 	15: "DexterityModifier",
+	17: "CurrentHPModifier",
 	19: "IntelligenceModifier",
 	27: "AcidResistanceModifier",
 	28: "ColdResistanceModifier",
@@ -61,8 +63,12 @@ const BG2_EFFECTS_IDS = {
 	101: "Protection:Opcode",
 	109: "State:HoldNoIcon",
 	142: "Icon:Display",
+	162: "Cure:Hold",
 	166: "MagicResistanceModifier",
+	169: "Icon:Disable",
 	173: "PoisonResistanceModifier",
+	175: "State:Hold",
+	185: "State:Hold2",
 	219: "ACVsCreatureType",
 };
 
@@ -822,4 +828,284 @@ test("END-TO-END: Eye of Fortitude prelude aborts a state setter", () => {
 	assert.ok(!a2.extstateGet(IE.EXTSTATE_EYE_FORT), "eye bit cleared");
 	assert.ok(!a2.stateGet(IE.STATE_STUNNED), "stun not applied");
 	assert.equal(removedSpell, "spin131", "SevenEyes[EYE_FORT] removed from spellbook");
+});
+
+// --- match_ids + Icon/HP/Hold batch (round 332) ---
+
+test("matchIds: table-driven IDS targeting (EffectQueue.cpp:180–243)", () => {
+	const a = wiredActor(
+		buildRegistry(),
+		{},
+		{
+			[IE.IE_FACTION]: 5,
+			[IE.IE_RACE]: 6,
+			[IE.IE_SEX]: 1,
+			[IE.IE_ALIGNMENT]: 0x31,
+			[IE.IE_GENERAL]: 3,
+		},
+	);
+	assert.ok(matchIds(a, 0, 5), "faction match");
+	assert.ok(!matchIds(a, 0, 9), "faction mismatch");
+	assert.ok(matchIds(a, 0, 0), "value 0 always matches");
+	assert.ok(matchIds(a, 4, 6), "race match");
+	assert.ok(matchIds(a, 7, 1), "gender match");
+	// alignment: low nibble (law/chaos) + high nibble (good/evil)
+	assert.ok(matchIds(a, 8, 0x31), "full alignment");
+	assert.ok(matchIds(a, 8, 0x01), "law/chaos only");
+	assert.ok(matchIds(a, 8, 0x30), "good/evil only");
+	assert.ok(!matchIds(a, 8, 0x02), "wrong law/chaos");
+	// GENERAL dead-only hack (PST)
+	const dead = wiredActor(buildRegistry(), {}, { [IE.IE_GENERAL]: 1 });
+	dead.stateSet(IE.STATE_DEAD);
+	assert.ok(matchIds(dead, 3, IE.GEN_DEAD), "dead target matches GEN_DEAD");
+	// EA delegates to idAllegiance; class to getActiveClass; classmask to getClassMask
+	assert.ok(matchIds(a, 2, 99, { idAllegiance: (_t, v) => v === 99 }));
+	assert.ok(matchIds(a, 5, 7, { getActiveClass: () => 7 }));
+	assert.ok(matchIds(a, 9, 0b10, { getClassMask: () => 0b11 }));
+	assert.ok(!matchIds(a, 9, 0b100, { getClassMask: () => 0b11 }));
+	assert.ok(!matchIds(a, 99, 1), "unknown table → false");
+});
+
+test("END-TO-END: Icon:Display adds, Icon:Disable suppresses (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const q = spellQueue(reg);
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 142,
+			Parameter2: PI.HELD,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(a.portraitStates.has(PI.HELD), "icon displayed");
+	// Icon:Disable present → Display is suppressed
+	const b = wiredActor(reg);
+	b.fxqueue.addEffect(
+		fx({ Opcode: 169, Parameter2: PI.HELD, TimingMode: FX_DURATION.INSTANT_LIMITED }),
+	);
+	spellQueue(reg).applyEffect(
+		b,
+		fx({
+			Opcode: 142,
+			Parameter2: PI.HELD,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(!b.portraitStates.has(PI.HELD), "suppressed by Icon:Disable");
+	// Icon:Disable removes an existing icon
+	a.portraitStates.add(PI.SLEEP);
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 169,
+			Parameter2: PI.SLEEP,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.ok(!a.portraitStates.has(PI.SLEEP), "icon disabled");
+});
+
+test("END-TO-END: CurrentHPModifier heal/damage via NewBase + pcf_hitpoint clamp", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 10, [IE.IE_MAXHITPOINTS]: 20 });
+	a.registerDefaultPCFs();
+	const q = spellQueue(reg);
+	// damage: additive -5 → 5 HP
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 17,
+			Parameter1: -5,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 5, "10 - 5");
+	// heal: additive +30 clamps to max 20 (pcf_hitpoint)
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 17,
+			Parameter1: 30,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 20, "clamped to max HP");
+	// percent: 50% of max (20) = 10, absolute
+	q.applyEffect(
+		a,
+		fx({
+			Opcode: 17,
+			Parameter1: 50,
+			Parameter2: MOD_TYPE.PERCENT,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 10, "50% of max");
+	// bloodrage blocks healing
+	const raging = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 5, [IE.IE_MAXHITPOINTS]: 20 });
+	raging.registerDefaultPCFs();
+	raging.setSpellState(OpcodeParams.SS_BLOODRAGE);
+	const r = spellQueue(reg).applyEffect(
+		raging,
+		fx({
+			Opcode: 17,
+			Parameter1: 10,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(r, FX_RESULT.NOT_APPLIED);
+	assert.equal(raging.getStat(IE.IE_HITPOINTS), 5, "bloodrage: no heal");
+});
+
+test("END-TO-END: State:Hold (ids-gated) + Cure:Hold", () => {
+	// match_ids table 0 (faction), value 5 — target must have faction 5
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_FACTION]: 5 });
+	const q = spellQueue(reg);
+	// matching ids → held
+	let res = q.applyEffect(
+		a,
+		fx({
+			Opcode: 175,
+			Parameter1: 5,
+			Parameter2: 0,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.hasSpellState(OpcodeParams.SS_HELD));
+	assert.equal(a.getStat(IE.IE_HELD), 1);
+	assert.ok(a.portraitStates.has(PI.HELD), "hold portrait icon");
+	// non-matching ids → NOT_APPLIED
+	const b = wiredActor(reg, {}, { [IE.IE_FACTION]: 9 });
+	res = spellQueue(reg).applyEffect(
+		b,
+		fx({
+			Opcode: 175,
+			Parameter1: 5,
+			Parameter2: 0,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.ok(!b.hasSpellState(OpcodeParams.SS_HELD));
+	// free action blocks hold
+	const c = wiredActor(reg, {}, { [IE.IE_FACTION]: 5 });
+	c.setSpellState(OpcodeParams.SS_FREEACTION);
+	assert.equal(
+		spellQueue(reg).applyEffect(
+			c,
+			fx({
+				Opcode: 175,
+				Parameter1: 5,
+				Parameter2: 0,
+				TimingMode: FX_DURATION.INSTANT_LIMITED,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// Cure:Hold removes State:Hold + the HELD icon
+	a.fxqueue.addEffect(fx({ Opcode: 175, TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	a.fxqueue.addEffect(
+		fx({ Opcode: 142, Parameter2: PI.HELD, TimingMode: FX_DURATION.INSTANT_LIMITED }),
+	);
+	spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 162,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(a.fxqueue.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED, "State:Hold removed");
+	assert.equal(a.fxqueue.effects[1].TimingMode, FX_DURATION.JUST_EXPIRED, "HELD icon removed");
+});
+
+test("END-TO-END: State:HoldNoIcon sets HELPLESS + no portrait (FXOpcodes.cpp:5319)", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_FACTION]: 5 });
+	const res = spellQueue(reg).applyEffect(
+		a,
+		fx({
+			Opcode: 109,
+			Parameter1: 5,
+			Parameter2: 0,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			ProbabilityRangeMax: 100,
+			RandomValue: 50,
+		}),
+		1,
+		0,
+	);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.stateGet(IE.STATE_HELPLESS), "STATE_HELPLESS set");
+	assert.ok(a.hasSpellState(OpcodeParams.SS_HELD));
+	assert.equal(a.getStat(IE.IE_HELD), 1);
+	assert.ok(!a.portraitStates.has(PI.HELD), "no portrait icon (the 'no icon' variant)");
+	// dead target → NOT_APPLIED
+	const dead = wiredActor(reg, {}, { [IE.IE_FACTION]: 5 });
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(
+		spellQueue(reg).applyEffect(
+			dead,
+			fx({
+				Opcode: 109,
+				Parameter1: 5,
+				Parameter2: 0,
+				TimingMode: FX_DURATION.INSTANT_LIMITED,
+				ProbabilityRangeMax: 100,
+				RandomValue: 50,
+			}),
+			1,
+			0,
+		),
+		FX_RESULT.NOT_APPLIED,
+	);
 });

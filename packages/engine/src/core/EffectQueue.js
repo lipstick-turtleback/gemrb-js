@@ -184,6 +184,65 @@ export function isEquipped(timingmode) {
 	return fx_equipped[t];
 }
 
+/**
+ * match_ids (EffectQueue.cpp:180–243) — the IDS targeting matcher used by
+ * hold/charm/sleep/kill etc. `table` selects the .ids category, `value` is the
+ * required value (0 = always match). The EA case (table 2) delegates to
+ * GameScript::ID_Allegiance; class (5) to GetActiveClass; classmask (9) to
+ * GetClassMask — injected via ctx. ALIGNMENT (8) masks law/chaos + good/evil.
+ */
+export function matchIds(target, table, value, ctx = {}) {
+	if (value === 0) return true;
+	const idAllegiance = ctx.idAllegiance ?? (() => false);
+	let stat;
+	switch (table) {
+		case 0:
+			stat = IE.IE_FACTION;
+			break;
+		case 1:
+			stat = IE.IE_TEAM;
+			break;
+		case 2:
+			return idAllegiance(target, value); // EA
+		case 3: // GENERAL — PST dead-only projectile hack
+			if (value === IE.GEN_DEAD && target.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return true;
+			stat = IE.IE_GENERAL;
+			break;
+		case 4:
+			stat = IE.IE_RACE;
+			break;
+		case 5:
+			stat = IE.IE_CLASS;
+			break;
+		case 6:
+			stat = IE.IE_SPECIFIC;
+			break;
+		case 7:
+			stat = IE.IE_SEX;
+			break;
+		case 8: {
+			// ALIGNMENT — match law/chaos (low nibble) + good/evil (high nibble)
+			const s = target.getStat(IE.IE_ALIGNMENT);
+			let a = value & 15;
+			if (a && a !== (s & 15)) return false;
+			a = value & 0xf0;
+			if (a && a !== (s & 0xf0)) return false;
+			return true;
+		}
+		case 9: {
+			// class mask
+			const mask = ctx.getClassMask ? ctx.getClassMask(target) : 0;
+			return (value & mask) !== 0;
+		}
+		default:
+			return false;
+	}
+	if (stat === IE.IE_CLASS) {
+		return (ctx.getActiveClass ? ctx.getActiveClass(target) : 0) === value;
+	}
+	return target.getStat(stat) === value;
+}
+
 /** EffectQueue (EffectQueue.h:225–387). */
 export class EffectQueue {
 	constructor(services = {}) {

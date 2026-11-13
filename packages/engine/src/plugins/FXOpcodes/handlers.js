@@ -15,7 +15,7 @@
 // modifiers. The remaining ~366 handlers land in subsequent slices.
 
 import { FX_DURATION } from "../../core/Effect.js";
-import { EFFECT_FLAGS, FX_RESULT, IMM } from "../../core/EffectQueue.js";
+import { EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
@@ -277,10 +277,91 @@ function fxCureFeeblemind(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_display_portrait_icon (op 0x8e) / fx_disable_portrait_icon (op 0xa9)
+function fxDisplayPortraitIcon(_o, target, fx, ctx) {
+	// Icon:Disable suppresses a matching icon
+	if (!target.fxqueue.hasEffectWithParam(ctx.resolveEffect("Icon:Disable"), fx.Parameter2)) {
+		target.addPortraitIcon(fx.Parameter2);
+	}
+	return FX_RESULT.APPLIED;
+}
+function fxDisablePortraitIcon(_o, target, fx) {
+	target.disablePortraitIcon(fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_current_hp_modifier (op 0x11) — heal/damage. Resurrect (0x10000 bit),
+// RemoveAllNonPermanentEffects (0x20000 bit), bloodrage block, then the
+// additive/absolute/percent/special-heal NewBase on IE_HITPOINTS. FX_NOT_APPLIED.
+function fxCurrentHpModifier(owner, target, fx, ctx) {
+	if (fx.Parameter2 & 0x10000 && ctx.resurrect) ctx.resurrect(owner, target, fx, fx.Pos);
+	if (fx.Parameter2 & 0x20000) target.fxqueue.removeAllNonPermanentEffects();
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	const type = fx.Parameter2 & 0xffff;
+	switch (type) {
+		case MOD_TYPE.ADDITIVE:
+		case MOD_TYPE.ABSOLUTE:
+			target.newBase(IE.IE_HITPOINTS, fx.Parameter1, type);
+			break;
+		case MOD_TYPE.PERCENT:
+			target.newBase(
+				IE.IE_HITPOINTS,
+				Math.trunc((target.getSafeStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100),
+				MOD_TYPE.ABSOLUTE,
+			);
+			break;
+		default: {
+			// lay on hands / wholeness of body / lathander's renewal
+			const amount = ctx.getSpecialHealAmount
+				? ctx.getSpecialHealAmount(type, ctx.getCasterObject(fx))
+				: 0;
+			target.newBase(IE.IE_HITPOINTS, amount, MOD_TYPE.ADDITIVE);
+			break;
+		}
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_hold_creature_no_icon (op 0x6d) — held without the portrait icon.
+function fxHoldCreatureNoIcon(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD) || ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
+	const matchIDS = matchIds(target, fx.Parameter2, fx.Parameter1, ctx);
+	if (!matchIDS && !ctx.useAsLibrary) return FX_RESULT.NOT_APPLIED;
+	if (!matchIDS && ctx.useAsLibrary) return FX_RESULT.APPLIED;
+	target.setSpellState(OpcodeParams.SS_HELD);
+	target.stateSet(IE.STATE_HELPLESS);
+	target.setStat(IE.IE_HELD, 1, 0);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_hold_creature (op 0xaf / State:Hold, 0xb9 / State:Hold2) — with icon.
+function fxHoldCreature(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	// iwd2 free action / blood rage / aegis disable this effect
+	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
+	if (!matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) return FX_RESULT.NOT_APPLIED;
+	target.setSpellState(OpcodeParams.SS_HELD);
+	target.setStat(IE.IE_HELD, 1, 0);
+	target.addPortraitIcon(PI.HELD);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_cure_hold_state (op 0xa2) — removes both hold effects + the HELD icon.
+function fxCureHold(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Hold"));
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:HoldNoIcon"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.HELD);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /**
  * buildFxOpcodes(ctx) — the EffectDesc registration table for this batch.
  * ctx: { hasFeature, roll, getSpellAbilityDie, resolveEffect, getMonkLevel,
- *        inCutSceneMode, spellbookRemoveSpell, powerWordStunIwd2 }.
+ *        inCutSceneMode, spellbookRemoveSpell, powerWordStunIwd2, idAllegiance,
+ *        getActiveClass, getClassMask, useAsLibrary, resurrect,
+ *        getSpecialHealAmount, getCasterObject }.
  * Returns EffectDesc[] ready for OpcodeRegistry.registerOpcodes.
  */
 export function buildFxOpcodes(ctx = {}) {
@@ -293,6 +374,13 @@ export function buildFxOpcodes(ctx = {}) {
 		inCutSceneMode: () => false,
 		spellbookRemoveSpell: null,
 		powerWordStunIwd2: null,
+		idAllegiance: () => false,
+		getActiveClass: () => 0,
+		getClassMask: () => 0,
+		useAsLibrary: false,
+		resurrect: null,
+		getSpecialHealAmount: null,
+		getCasterObject: () => null,
 		...ctx,
 	};
 	// wrap each handler to inject ctx as the 4th arg (dispatch calls 3)
@@ -385,5 +473,14 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),
 		makeEffectDesc("Cure:Feeblemind", wrap(fxCureFeeblemind), 0),
+		// --- portrait icons ---
+		makeEffectDesc("Icon:Display", wrap(fxDisplayPortraitIcon), 0),
+		makeEffectDesc("Icon:Disable", wrap(fxDisablePortraitIcon), 0),
+		// --- HP / hold ---
+		makeEffectDesc("CurrentHPModifier", wrap(fxCurrentHpModifier), EFFECT_FLAGS.DICED),
+		makeEffectDesc("State:HoldNoIcon", wrap(fxHoldCreatureNoIcon), 0),
+		makeEffectDesc("State:Hold", wrap(fxHoldCreature), 0),
+		makeEffectDesc("State:Hold2", wrap(fxHoldCreature), 0),
+		makeEffectDesc("Cure:Hold", wrap(fxCureHold), 0),
 	];
 }

@@ -46,6 +46,7 @@ export {
 	isLive,
 	isRemovable,
 	MAX_EFFECTS,
+	matchIds,
 	needPrepare,
 	RL,
 	TimingType,

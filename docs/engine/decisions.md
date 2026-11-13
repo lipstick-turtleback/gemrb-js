@@ -7221,7 +7221,7 @@ resistance family, all proven end-to-end through the registry/dispatch pipeline.
 The handler batch grows from 23 to 33 (266 engine pins): the state setters/cures,
 plus the Actor primitives they ride.
 
-- **Actor STATE_* accessors** (the EffectQueue.h:96–114 macros): stateGet/
+- _*Actor STATE_* accessors_* (the EffectQueue.h:96–114 macros): stateGet/
   stateSet/stateCure on Modified[IE_STATE_ID], extstateGet/extstateSet on
   IE_EXTSTATE_ID, baseStateSet/baseStateCure via SetBaseBit. **Spell states**:
   the spellStates bit array + SetSpellState (returns true if already set) /
@@ -7247,3 +7247,34 @@ plus the Actor primitives they ride.
   RemoveAllEffectsWithParam(Icon:Display, …) resolve to −2 until those opcodes
   are registered, so they no-op exactly as upstream would with an unresolved ref
   — the test documents this rather than asserting a removal that can't happen yet.
+
+## 2026-11-13 — round 332: match_ids + Icon/HP/Hold handlers (wave 3)
+
+The handler batch grows from 33 to 40 (271 engine pins). match_ids unlocks the
+whole IDS-targeted effect family (hold/charm/sleep/kill).
+
+- **match_ids** (EffectQueue.cpp:180–243): the IDS targeting matcher. table 0–9
+  (FACTION/TEAM/EA/GENERAL/RACE/CLASS/SPECIFIC/GENDER/ALIGNMENT/classmask),
+  value 0 always matches. EA (table 2) delegates to GameScript::ID_Allegiance
+  (injected — wave 4); GENERAL has the PST dead-only projectile hack
+  (GEN_DEAD + STATE_DEAD); ALIGNMENT masks law/chaos (low nibble) + good/evil
+  (high nibble) independently; CLASS → GetActiveClass, classmask (9) →
+  GetClassMask (both injected). Exported as a standalone (upstream static).
+- **Icon:Display (0x8e) / Icon:Disable (0xa9)**: AddPortraitIcon unless an
+  Icon:Disable for the same icon is queued (HasEffectWithParam gate). Registering
+  Icon:Display ACTIVATES round 331's Cure:Stun/Cure:Hold icon removals (the ref
+  now resolves).
+- **CurrentHPModifier (0x11)**: the heal/damage core — Resurrect (0x10000 bit) +
+  RemoveAllNonPermanentEffects (0x20000 bit) injected, SS_BLOODRAGE block, then
+  NewBase(IE_HITPOINTS) by type (ADDITIVE/ABSOLUTE direct, PERCENT = maxHP×p1/100,
+  default = special-heal amount injected). FX_NOT_APPLIED (never sticks). The
+  NewBase rides pcf_hitpoint (round 328) so the max/min clamp + Die fire — pinned
+  end-to-end (damage 10→5, heal clamps to max, percent, bloodrage block).
+  Registered with EFFECT_DICED (matches upstream).
+- **Hold family**: State:Hold (0xaf) / State:Hold2 (0xb9) → fx_hold_creature
+  (dead + SS_FREEACTION/BLOODRAGE/AEGIS guards, match_ids gate, SS_HELD +
+  IE_HELD=1 + PI.HELD icon); State:HoldNoIcon (0x6d) → the no-icon variant
+  (adds STATE_HELPLESS, the useAsLibrary test-mode branch); Cure:Hold (0xa2)
+  removes State:Hold + State:HoldNoIcon + the Icon:Display(HELD). Registration
+  names match bg2 effects.ids exactly (State:HoldNoIcon, not HoldCreatureNoIcon —
+  caught against the .ids).
