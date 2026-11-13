@@ -54,6 +54,15 @@ export {
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
+export { GroupType, getGroup, isInObjectRect } from "./core/GameScript/GSUtils.js";
+export {
+	getActorObject,
+	getMyTarget,
+	Matching,
+	xthNearestDoor,
+	xthNearestMyGroupOfType,
+	xthNearestOf,
+} from "./core/GameScript/Matching.js";
 export { Targets } from "./core/GameScript/Targets.js";
 export {
 	angleFromPoints,

@@ -4,7 +4,7 @@
 // EVERY core/plugin source file in port-manifest.json under `files`, with LOC,
 // an approximate function count, a wave assignment and a disposition
 // (port | parser | seam | replaced). Regeneration preserves any recorded
-// status/target/tests/notes per file, so the ledger is durable across runs.
+// disposition and port progress per file, so the ledger is durable across runs.
 //
 // The curated `entries` layer (behavioral source→target mappings) is untouched;
 // files covered by an entry are auto-seeded `partial` when no explicit status
@@ -306,14 +306,15 @@ const manifest = existsSync(MANIFEST)
 	: { reference: { project: "gemrb" }, entries: [] };
 
 const prev = manifest.files ?? {};
+const durable = new Set(["kind", "wave", "status", "target", "tests", "round", "notes"]);
 let preserved = 0;
 for (const [rel, rec] of Object.entries(files)) {
 	const old = prev[rel];
 	if (!old) continue;
 	preserved++;
 	// Durable fields win over regenerated defaults.
-	for (const k of ["status", "target", "tests", "round", "notes"]) {
-		if (old[k] !== undefined) rec[k] = old[k];
+	for (const [key, value] of Object.entries(old)) {
+		if (durable.has(key)) rec[key] = value;
 	}
 }
 

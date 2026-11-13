@@ -1892,28 +1892,52 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "partial",
+			"target": "packages/engine/src/core/GameScript/GSUtils.js",
+			"tests": [
+				"packages/engine/test/matching.test.js"
+			],
+			"round": 338,
+			"notes": "IsInObjectRect and GetGroup ported for Matching. Other GSUtils functions and declarations remain open."
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/GameScript/GSUtils.js",
+			"tests": [
+				"packages/engine/test/matching.test.js"
+			],
+			"round": 338,
+			"notes": "IsInObjectRect and GetGroup ported for Matching. Other GSUtils functions and declarations remain open."
 		},
 		"core/GameScript/Matching.cpp": {
 			"loc": 773,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/GameScript/Matching.js",
+			"tests": [
+				"packages/engine/test/matching.test.js"
+			],
+			"round": 338,
+			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected."
 		},
 		"core/GameScript/Matching.h": {
 			"loc": 59,
 			"functions": 0,
 			"kind": "port",
 			"wave": 4,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/GameScript/Matching.js",
+			"tests": [
+				"packages/engine/test/matching.test.js"
+			],
+			"round": 338,
+			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected."
 		},
 		"core/GameScript/Objects.cpp": {
 			"loc": 1389,

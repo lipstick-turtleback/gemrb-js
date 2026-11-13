@@ -818,9 +818,9 @@ headless clock, then verifies the actor targets and damages the PC.
   `Matching.cpp:721–769`, `ie_stats.h:20–40`). The sim applies the
   same-area, living, visible and in-range checks, then ranks by pixel
   distance. Its LOS query uses the available pixel-ray map method.
-  Scheduled targets and creature-protection effect exclusions from
-  `Matching.cpp:96–137/747–748` remain pending. The player uses the
-  standard 28-foot visual range (`CREImporter.cpp:827`).
+  The direct port applies schedule and creature-protection exclusions as
+  described in [Script object matching](./script-object-matching.md). The
+  player uses the standard 28-foot visual range (`CREImporter.cpp:827`).
 
 ### Deactivation
 

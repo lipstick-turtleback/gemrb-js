@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h) | 492 |
 | Oracle lines of code | 192,072 |
 | Must-port files (kind port + parser) | 321 (131,014 LOC) |
-| Faithful counterparts done (ported + verified) | 126 files · 24,569 LOC · **18.8%** |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 46 files · 81,019 LOC · 61.8% |
-| Not started | 149 files · 25,426 LOC |
+| Faithful counterparts done (ported + verified) | 128 files · 25,401 LOC · **19.4%** |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 46 files · 80,388 LOC · 61.4% |
+| Not started | 147 files · 25,225 LOC |
 | Host seams (GUI/Video/Audio boundaries) | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger |
 
@@ -40,7 +40,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 1 | Data & formats (items, spells, stores, timers, importers) | 112 | 29,936 | 81 | 8 | 16 | 7 | 60.8% |
 | 2 | Scriptables (Actor, Movable, doors/containers/infopoints) | 24 | 19,159 | 4 | 13 | 7 | 0 | 3.2% |
 | 3 | Effects (EffectQueue + all opcode plugins) | 3 | 13,308 | 0 | 1 | 2 | 0 | 0.0% |
-| 4 | GameScript (actions, triggers, objects, matching) | 13 | 22,822 | 2 | 8 | 3 | 0 | 0.8% |
+| 4 | GameScript (actions, triggers, objects, matching) | 13 | 22,822 | 4 | 8 | 1 | 0 | 4.5% |
 | 5 | Orchestration (Game, Map, Interface, world map) | 9 | 13,913 | 1 | 7 | 1 | 0 | 4.1% |
 | 6 | Projectiles & animation law | 36 | 12,011 | 0 | 4 | 32 | 0 | 0.0% |
 | 7 | Host seams (GUI/Video/Audio boundaries, input) | 124 | 29,435 | 0 | 1 | 1 | 122 | 0.0% |
@@ -81,7 +81,7 @@ these notes are the fine-grained view for the giant files).
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373 | 0 | 3 | not-started |  |
 | `core/CharAnimations.cpp` | 3,031 | 58 | 6 | partial | stance/animation selection law (sim-side); raster is host |
 | `core/GUI/GameControl.cpp` | 2,931 | 89 | 7 | partial | interaction/cursor/default-action law is behavior — port; window chrome stays DOM |
-| `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |
+| `core/GameScript/GSUtils.cpp` | 2,726 | 0 | 4 | partial | IsInObjectRect and GetGroup ported for Matching. Other GSUtils functions and declarations remain open. |
 | `core/Game.cpp` | 2,622 | 101 | 5 | partial | _sim behavioral coverage only — faithful engine not started_ |
 | `core/EffectQueue.cpp` | 2,521 | 85 | 1 | partial | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |
 | `core/GameScript/GameScript.cpp` | 2,405 | 15 | 4 | partial | _sim behavioral coverage only — faithful engine not started_ |

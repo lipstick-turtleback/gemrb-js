@@ -7520,3 +7520,30 @@ targeting action and every `GetAllActorsInRadius` consumer depends on.
 - **Test-side bugs caught (port correct, tests wrong), three:** comparing a
   cursor/`GetLastTarget` **entry** against a raw actor twice, and asserting the
   sleep-xor blocked TALK when it deliberately un-blocks it.
+
+## 2026-11-13 — round 338: GameScript object matching (wave 4)
+
+Ported `Matching.cpp` and `Matching.h` into the platform-independent engine,
+using the existing `Targets`, geometry, `Actor.validTarget` and effect queue.
+The [script object matching spec](specs/script-object-matching.md) records the
+upstream order for local and global lookups, IDS qualification, rectangle and
+visibility checks, filter dispatch, stored action targets and ranked selectors.
+
+- Bound GameScript's globals to a `Matching` instance so games can supply their
+  own IDS and object tables and script settings (`GameScript.cpp:1670–1692`).
+  Game, Map and TileMap lookups use engine interfaces. Actor schedule and
+  invisibility use existing services. Active class and XP level are injected
+  until the actor class system lands (`Actor.cpp:5162–5187, 11655–11680`).
+- Preserved three easily missed behaviors. `[ANYONE]` pops the first accepted
+  target even if the sender already failed a flag check
+  (`Matching.cpp:227–240`). `ClosestEnemySummoned` keeps the last scheduled
+  summon passing its allegiance checks (`Matching.cpp:640–667`).
+  `FarthestEnemyOf` negates a squared distance before unsigned insertion,
+  leaving distance zero first (`Matching.cpp:753–765`, `Targets.h:37`).
+- Added the `GSUtils` slice for allegiance groups and object rectangles.
+  The radial rectangle form applies to `MatchActor` but is skipped by the
+  final `Targets` rectangle pass (`GSUtils.cpp:1684–1708`,
+  `Matching.cpp:406–408`, `Targets.cpp:126–138`).
+- Report regeneration now preserves recorded file kinds and wave assignments
+  alongside status and notes. It continues to recalculate the source size and
+  approximate function count.
