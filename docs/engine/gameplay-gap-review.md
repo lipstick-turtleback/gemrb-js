@@ -161,9 +161,9 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   charmer reverts EA and drops the plain charm fx. Dependent on the charm family
   (op 5 fx_set_charmed_state), which landed r268 (EA flip + STATE_CHARMED); snap-out landed r269 (damageActor attackedby limb; plain charm 1/1001 removed, dire stays).
 - 🟡 **RefreshEffects tail limbs** (Actor.cpp:2740–2888): **checkHP delayed-HP hack +
-  op 18 MaximumHPModifier** landed r287 (max-HP modes + next-tick current-HP re-clamp,
-  stat-mods.md). PCF post-change loop (optional hook only) + sanctuary overlay re-assert
-  (presentation) remain. **AddBonusSpells** (cleric/druid WIS bonus priest slots,
+  op 18 MaximumHPModifier** landed r287, **charm-break** r295, **PCF post-change loop**
+  r296 (game.pcfRegistry dispatch, stat-mods.md). Sanctuary overlay re-assert
+  (presentation) remains. **AddBonusSpells** (cleric/druid WIS bonus priest slots,
   Actor.cpp:2721→Spellbook.cpp:660, mxsplwis.2da) needs the
   SlotCount/SlotCountWithBonus slot model — the port uses copy-based memorization,
   so this is an architectural prerequisite, not a drop-in handler.

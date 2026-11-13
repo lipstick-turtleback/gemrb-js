@@ -6262,3 +6262,16 @@ instead of iterating the attackedby trigger list + GetActorByGlobalID; the attac
 PC-only LastAttacker filter + InParty Autopause remain as the existing helper documents.
 6 pins in charm-break.test.js. Verify: unit 1327 (1268 disc-gated-off),
 GRB_TEST_DATA=1 1327/1327, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 296: RefreshEffects PCF post-change loop (Actor.cpp:2858)
+
+Ported the PCF post-change dispatch loop. refreshActorEffects (map.js) captures the
+pre-recompute Modified snapshot (stats.prevStats) before endPass() clears it, then —
+after ALL modifiers (effects + RefreshPCStats + checkHP) — walks game.pcfRegistry (a
+Map stat → handler(actor, old, new, game)) and fires each handler whose stat's Modified
+value changed from the snapshot. This stands in for the post_change_functions table
+(Actor.cpp:1527+); only registered PCFs fire (the individual gameplay PCFs — pcf_xp,
+pcf_reputation, pcf_sanctuary, etc. — land with their subsystems). Deviation: the
+`first` all-PCF-fire on actor creation is unported (changed-stat only). 5 pins in
+pcf-loop.test.js. Verify: unit 1332 (1273 disc-gated-off), GRB_TEST_DATA=1 1332/1332,
+biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.

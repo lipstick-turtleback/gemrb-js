@@ -861,6 +861,18 @@ base/permanent mode is exact); the chargen RealTime<1000 lastConBonus limb (:283
 is unported; the sim reads actor.hp (the base-HP stand-in). 13 pins in
 maxhp-modifier.test.js.
 
+### PCF post-change loop (Actor.cpp:2858–2864 — ported round 296)
+
+After ALL modifiers (effects + RefreshPCStats + checkHP), RefreshEffects walks every
+stat: `if (first || Modified[i] != previous[i])` dispatch `post_change_functions[i]`
+(the PCF table, :1527+). **Port:** `refreshActorEffects` (map.js) captures the
+pre-recompute Modified snapshot (`stats.prevStats`) before `endPass()` clears it, then
+walks `game.pcfRegistry` (a Map stat → `handler(actor, old, new, game)`) and fires each
+handler whose stat changed. Only registered PCFs fire — the individual gameplay PCFs
+(pcf_xp, pcf_reputation, pcf_sanctuary, …) land with their subsystems. Deviation: the
+`first` all-PCF-fire on actor creation is unported (changed-stat only). 5 pins in
+pcf-loop.test.js.
+
 ### Charm-break (Actor.cpp:2780–2801 — ported round 295)
 
 After `fxqueue.ApplyAllEffects`, RefreshEffects walks the attackedby triggers: if the

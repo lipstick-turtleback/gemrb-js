@@ -86,6 +86,9 @@ export function getSkillBonus(actor, col, game) {
 
 export function refreshActorEffects(actor, game) {
 	actor.stats?.resetStats();
+	// Capture the pre-recompute Modified snapshot before endPass() clears it — the
+	// PCF post-change loop (Actor.cpp:2858) compares against it after ALL modifiers.
+	const previous = actor.stats?.prevStats ?? null;
 	actor.fxqueue?.refresh(game);
 	actor.stats?.endPass();
 	// RefreshEffects charm-break (Actor.cpp:2780–2801): the charmer hurt us
@@ -227,6 +230,19 @@ export function refreshActorEffects(actor, game) {
 			// :2833
 			if (newHP <= 0) die(actor);
 			else actor.hp = newHP;
+		}
+	}
+	// PCF post-change loop (Actor.cpp:2858–2864): after ALL modifiers (including
+	// RefreshPCStats), dispatch the post-change function for each stat whose
+	// Modified value changed from the pre-recompute snapshot. game.pcfRegistry
+	// (a Map stat → handler(actor, old, new, game)) stands in for the
+	// post_change_functions table — only registered PCFs fire. Deviation: the
+	// `first` all-PCF-fire on actor creation is unported (changed-stat only).
+	if (actor.stats && previous && game?.pcfRegistry) {
+		for (const [stat, handler] of game.pcfRegistry) {
+			const prev = previous[stat] ?? 0;
+			const cur = actor.stats.getStat(stat);
+			if (cur !== prev) handler(actor, prev, cur, game);
 		}
 	}
 }

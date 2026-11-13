@@ -1039,6 +1039,14 @@
 			"notes": "Round 295: charm-break. Charmed target hurt by its charmer snaps out of plain charm (EA_CHARMED+good→ENEMY, EA_CHARMEDPC+evil→PC, remove op5 p2=1/1001). damageActor calls attackedBy on the damage path. Reads lastAttacker reference (deviation from trigger-list iteration). 6 pins charm-break.test.js.",
 			"tests": ["packages/sim/test/charm-break.test.js"],
 			"round": 295
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:2858-2864 (RefreshEffects PCF post-change loop), :1527+ (post_change_functions table)",
+			"target": "packages/sim/src/map.js (refreshActorEffects PCF dispatch via game.pcfRegistry, prevStats snapshot capture)",
+			"status": "ported",
+			"notes": "Round 296: PCF post-change loop. Captures pre-recompute Modified snapshot before endPass; after ALL modifiers dispatches game.pcfRegistry handlers for changed stats. Stands in for post_change_functions table; individual gameplay PCFs land with their subsystems. 'first' all-PCF-fire unported. 5 pins pcf-loop.test.js.",
+			"tests": ["packages/sim/test/pcf-loop.test.js"],
+			"round": 296
 		}
 	]
 }
