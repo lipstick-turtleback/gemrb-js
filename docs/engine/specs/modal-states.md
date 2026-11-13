@@ -3,10 +3,11 @@
 Oracle: `core/Scriptable/Actor.cpp` (`SetModal` :6557–6614, `SetModalSpell`
 :6616–6631), `core/Scriptable/Actor.h` (Modal enum :50–58, Modal struct :293),
 `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_modal_movement_check` :8643, op 0x16b).
-Status: **state machine ported round 279** — the foundational layer the modal
-abilities (bard song / detect traps / stealth / turn undead / shaman dance) build
-on. The per-tick modal-spell processing, the ModalStates table, and the
-LingeringSong feat are follow-ups.
+Status: **state machine ported round 279; SetModalSpell + the modal.2da table
+ported round 280** — the foundational layer the modal abilities (bard song /
+detect traps / stealth / turn undead / shaman dance) build on. The per-tick
+modal-spell processing (UpdateModalState) and the LingeringSong feat are
+follow-ups.
 
 ## The Modal enum (Actor.h:50–58)
 
@@ -46,13 +47,19 @@ else BattleSong uses the actor's BardSong, otherwise `ModalStates[state].spell`.
   EffectQueue.cpp `RemoveAllEffects(const ResRef&)`).
 - `selected` is an option (selection is host-side); the leaving message /
   action-bar refresh ride the `onModalChange` host seam.
+- **Round 280:** `ensureModalStates(game)` parses the vendored modal.2da
+  (ReadModalStates, Actor.cpp:1634–1651) into `game.modalStates` indexed by the
+  Modal enum (SPELL / ACTION / STR_ON / STR_OFF / STR_FAIL / AOESPELL /
+  REPEAT_MSG). The table ships 5 rows (NONE..TURNUNDEAD); ShamanDance reads the
+  "*" default. `setModalSpell(actor, state, spell, game)` ports SetModalSpell
+  (:6616–6631): explicit spell wins; out-of-range state resets; BattleSong uses
+  `actor.bardSong` when set; else the table row's SPELL. `makeModalState` carries
+  `lastApplyTime` (the ModalState struct, Actor.h:292–299).
 
 ## Deviations / unported follow-ups
 
 - **LingeringSong feat limb** (:6588–6591): no feat system (`HasFeat` reads
   IE_FEATS1..3) — unported.
-- **ModalStates table + SetModalSpell**: the per-state modal spell / leaving
-  string table and the modal-spell resolution are unported.
 - **Per-tick modal processing**: the modal ability's recurring spell application
   (the `ApplyModalSpell` / modal state tick) is unported — the state machine is
   the foundation; stealth / turn undead / bard song behavior lands on top.

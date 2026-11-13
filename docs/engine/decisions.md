@@ -6006,3 +6006,19 @@ RemoveAllEffects non-persistent tail (clab), and IsSelected/leaving-message (the
 `selected` option + onModalChange host seam). 8 pins in modal.test.js. Verify: unit
 1216 (1157 disc-gated-off), GRB_TEST_DATA=1 1216/1216, biome 12 baseline warnings,
 build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 280: SetModalSpell + the modal.2da table (Actor.cpp:6616 / 1634)
+
+Continued the modal-ability foundation (round 279). setModalSpell(actor, state, spell,
+game) (modal.js) ports Actor::SetModalSpell (:6616–6631): an explicit spell wins
+(:6619); an out-of-range state resets Modal.Spell (:6622, size_t(state) >= Modal::count);
+BattleSong uses actor.bardSong when set (:6625); else the modal.2da row's SPELL (:6628).
+ensureModalStates(game) ports ReadModalStates (:1634–1651): parses the vendored modal.2da
+into game.modalStates indexed by the Modal enum (SPELL/ACTION/STR_ON/STR_OFF/STR_FAIL/
+AOESPELL/REPEAT_MSG). The table ships 5 rows (NONE..TURNUNDEAD); ShamanDance (row 5) is
+absent → the "*" QueryField default (faithful). modal.2da vendored (GemRB engine table,
+rule 2) via the vendor-script allowlist. makeModalState gains lastApplyTime (the
+ModalState struct, Actor.h:292–299). The per-tick UpdateModalState modal-spell processing
+remains the follow-up that turns this state layer into stealth/turn-undead/bard-song
+behavior. 6 new pins in modal.test.js (14 total). Verify: unit 1222 (1163 disc-gated-off),
+GRB_TEST_DATA=1 1222/1222, biome 12 baseline warnings, build:web ok. e2e skipped.

@@ -51,6 +51,18 @@ BAG        0          0          0          0          0          0          0  
 BOOK       0          0          0          0          0          0          0          0          0          0          0          0          0          0          0          
 FAMILIAR   0          0          0          0          0          0          0          0          0          0          0          0          0          0          0          
 `,
+	"modal.2da": `2DA V1.0
+*
+             SPELL      ACTION       STR_ON     STR_OFF     STR_FAIL    AOESPELL  REPEAT_MSG
+NONE         *          *            0          0           0           0         0
+BARDSONG     BARDSONG   BattleSong   50705      50706       -1          1         1
+DETECTTRAPS  FINDTRAP   FindTraps    50699      50700       -1          1         0
+STEALTH      SNEAK      Hide         19944      4188        17120       0         0
+TURNUNDEAD   TURN       Turn         50702      50703       -1          1         1
+
+# table of modal actions
+# SPELL is the spell to apply, ACTION the GameScript action to run, while REPEAT_MSG toggles feedback every round
+`,
 	"wildmag.2da": `2DA V1.0
 *
            SPELL      STRREF     COMMENT

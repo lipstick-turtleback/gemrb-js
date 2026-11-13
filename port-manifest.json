@@ -911,6 +911,14 @@
 			"notes": "Round 279: foundational modal-ability state machine. Validate the six-value enum; FirstApply on change; None transition drops the ModalStateCheck source spell; selected-actor toggle law (same state twice !force → None). LingeringSong feat / ModalStates table / SetModalSpell / per-tick modal processing / IsSelected+display unported (follow-ups). 8 pins.",
 			"tests": ["packages/sim/test/modal.test.js"],
 			"round": 279
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:6616-6631 (SetModalSpell), :1634-1651 (ReadModalStates/modal.2da); core/Scriptable/Actor.h:292-299 (ModalState struct)",
+			"target": "packages/sim/src/modal.js (setModalSpell + ensureModalStates + makeModalState.lastApplyTime) + packages/core/src/data/unhardcoded/bg2.js (modal.2da vendored)",
+			"status": "ported",
+			"notes": "Round 280: modal-spell resolution + the modal.2da table. Explicit spell wins; out-of-range state resets; BattleSong uses actor.bardSong; else the table SPELL. modal.2da parses to game.modalStates (5 rows; ShamanDance reads the '*' default). Per-tick UpdateModalState processing remains the follow-up. 6 new pins (14 total modal).",
+			"tests": ["packages/sim/test/modal.test.js"],
+			"round": 280
 		}
 	]
 }

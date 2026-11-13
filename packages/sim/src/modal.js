@@ -1,8 +1,12 @@
-// Modal ability state machine — Actor::SetModal (Actor.cpp:6557–6614) and the
-// Modal enum (Actor.h:50–58). The foundational state layer the modal abilities
-// (bard song / detect traps / stealth / turn undead / shaman dance) build on;
-// the per-tick modal-spell processing and the ModalStates table are follow-ups.
+// Modal ability state machine — Actor::SetModal (Actor.cpp:6557–6614),
+// SetModalSpell (:6616–6631), the Modal enum (Actor.h:50–58) and the modal.2da
+// table (ReadModalStates, Actor.cpp:1634–1651). The foundational state layer the
+// modal abilities (bard song / detect traps / stealth / turn undead / shaman
+// dance) build on; the per-tick modal-spell processing (UpdateModalState) is a
+// follow-up.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+import { parse2da, UNHARDCODED_BG2 } from "@grb/core";
 
 /** Modal enum (Actor.h:50–58). */
 export const MODAL = {
@@ -17,8 +21,8 @@ export const MODAL = {
 /** ModalStateCheck opcode (fx_modal_movement_check, FXOpcodes.cpp:607 — 0x16b). */
 export const OPCODE_MODAL_STATE_CHECK = 363;
 
-/** The Modal struct (Actor.h:293 + the FirstApply/Spell/Lingering fields),
- * zero-initialized. Stored on actor.modal. */
+/** The ModalState struct (Actor.h:292–299), zero-initialized. Stored on
+ * actor.modal. (FirstApply starts true upstream; setModal arms it on a change.) */
 export function makeModalState() {
 	return {
 		state: MODAL.NONE,
@@ -26,7 +30,64 @@ export function makeModalState() {
 		spell: null,
 		lingeringSpell: null,
 		lingeringCount: 0,
+		lastApplyTime: 0,
 	};
+}
+
+/**
+ * ReadModalStates (Actor.cpp:1634–1651): parse the modal.2da engine table
+ * (vendored under core data/) into game.modalStates, indexed by the Modal enum.
+ * Columns: SPELL / ACTION / STR_ON / STR_OFF / STR_FAIL / AOESPELL / REPEAT_MSG.
+ * The table ships 5 rows (NONE..TURNUNDEAD); ShamanDance (row 5) is absent, so it
+ * reads the "*" default — faithful to QueryField past the row count. A host may
+ * inject game.modalStates to override.
+ */
+export function ensureModalStates(game) {
+	if (!game || game.modalStates) return;
+	const text = UNHARDCODED_BG2["modal.2da"];
+	if (!text) return;
+	const table = parse2da(text, "modal");
+	const states = [];
+	for (let i = 0; i <= MODAL.SHAMAN_DANCE; i++) {
+		const row = table.getRowByIndex(i) ?? [];
+		states.push({
+			spell: row[0] ?? "*",
+			action: row[1] ?? "*",
+			entering_str: row[2] ?? "0",
+			leaving_str: row[3] ?? "0",
+			failed_str: row[4] ?? "0",
+			aoe_spell: Number.parseInt(row[5] ?? "0", 10) || 0,
+			repeat_msg: Number.parseInt(row[6] ?? "0", 10) || 0,
+		});
+	}
+	game.modalStates = states;
+}
+
+/**
+ * Actor::SetModalSpell (Actor.cpp:6616–6631). Resolves the modal spell to apply
+ * once per round: an explicit spell wins (:6618–6619); an out-of-range state
+ * resets it (:6621–6622); BattleSong uses the actor's BardSong when set
+ * (:6624–6626); otherwise the modal.2da row's SPELL (:6628).
+ * @param {object} actor
+ * @param {number} state a MODAL value
+ * @param {string|null} spell an explicit modal spell resref (or null)
+ * @param {object} [game]
+ */
+export function setModalSpell(actor, state, spell, game) {
+	if (!actor.modal) actor.modal = makeModalState();
+	const modal = actor.modal;
+	if (spell) {
+		modal.spell = spell; // :6619
+	} else if (!Number.isInteger(state) || state < MODAL.NONE || state > MODAL.SHAMAN_DANCE) {
+		modal.spell = null; // :6622 (size_t(state) >= Modal::count)
+	} else {
+		if (state === MODAL.BATTLE_SONG && actor.bardSong) {
+			modal.spell = actor.bardSong; // :6625
+			return;
+		}
+		ensureModalStates(game);
+		modal.spell = game?.modalStates?.[state]?.spell ?? null; // :6628
+	}
 }
 
 /**

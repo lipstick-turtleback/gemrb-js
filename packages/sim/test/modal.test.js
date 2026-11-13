@@ -10,11 +10,14 @@ import test from "node:test";
 
 import {
 	ensureFxqueue,
+	ensureModalStates,
 	FX_DURATION,
+	Game,
 	MODAL,
 	OPCODE_MODAL_STATE_CHECK,
 	Scriptable,
 	setModal,
+	setModalSpell,
 } from "@grb/sim";
 
 const liveFx = (opcode, sourceRef) => ({
@@ -88,4 +91,52 @@ test("switching between two modal states arms firstApply", () => {
 	setModal(a, MODAL.TURN_UNDEAD);
 	assert.equal(a.modal.state, MODAL.TURN_UNDEAD);
 	assert.equal(a.modal.firstApply, true);
+});
+
+// ── SetModalSpell + the modal.2da table (round 280) ─────────────────────────
+
+test("ensureModalStates parses the vendored modal.2da (6 entries)", () => {
+	const g = new Game({});
+	ensureModalStates(g);
+	assert.equal(g.modalStates.length, MODAL.SHAMAN_DANCE + 1);
+	assert.equal(g.modalStates[MODAL.BATTLE_SONG].spell, "BARDSONG");
+	assert.equal(g.modalStates[MODAL.STEALTH].spell, "SNEAK");
+	assert.equal(g.modalStates[MODAL.TURN_UNDEAD].spell, "TURN");
+	assert.equal(g.modalStates[MODAL.STEALTH].action, "Hide");
+	// ShamanDance (row 5) is absent from the table → the "*" default.
+	assert.equal(g.modalStates[MODAL.SHAMAN_DANCE].spell, "*");
+});
+
+test("setModalSpell: an explicit spell wins", () => {
+	const a = new Scriptable({});
+	setModalSpell(a, MODAL.STEALTH, "CUSTOM", new Game({}));
+	assert.equal(a.modal.spell, "CUSTOM");
+});
+
+test("setModalSpell: an out-of-range state resets the spell", () => {
+	const a = new Scriptable({});
+	setModalSpell(a, 99, null, new Game({}));
+	assert.equal(a.modal.spell, null);
+});
+
+test("setModalSpell: BattleSong uses the actor's BardSong when set", () => {
+	const a = new Scriptable({});
+	a.bardSong = "MYSONG";
+	setModalSpell(a, MODAL.BATTLE_SONG, null, new Game({}));
+	assert.equal(a.modal.spell, "MYSONG");
+});
+
+test("setModalSpell: BattleSong without BardSong falls back to the table", () => {
+	const a = new Scriptable({});
+	setModalSpell(a, MODAL.BATTLE_SONG, null, new Game({}));
+	assert.equal(a.modal.spell, "BARDSONG");
+});
+
+test("setModalSpell: Stealth / TurnUndead resolve from the table", () => {
+	const g = new Game({});
+	const a = new Scriptable({});
+	setModalSpell(a, MODAL.STEALTH, null, g);
+	assert.equal(a.modal.spell, "SNEAK");
+	setModalSpell(a, MODAL.TURN_UNDEAD, null, g);
+	assert.equal(a.modal.spell, "TURN");
 });
