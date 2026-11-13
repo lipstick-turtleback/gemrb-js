@@ -4,6 +4,7 @@
 
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
+export { Calendar } from "./core/Calendar.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
 export {
 	bg2TimeStruct,
@@ -48,6 +49,7 @@ export {
 	rotatePoint,
 	squaredDistance as pointSquaredDistance,
 } from "./core/Geometry.js";
+export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
 export {
 	BitOp,
 	CHARGE_COUNTERS,

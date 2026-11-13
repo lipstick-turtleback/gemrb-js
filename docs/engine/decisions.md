@@ -6844,3 +6844,28 @@ methods are the next slice.
   (whyCantEquip/equipItem/breakItemSlot/removeSlotEffects/cacheAllWeaponInfo)
   arrive via `services` with permissive defaults; the equip slice fills them.
   CREItem↔STOItem circular import (Store↔Inventory) resolves at call time.
+
+## 2026-11-13 — round 317: the time subsystem — Calendar + GlobalTimer (wave 1)
+
+`core/Calendar.h/.cpp` + `core/GlobalTimer.h/.cpp` verified (152 engine pins).
+The real-time clock foundation the tick loop rides.
+
+- **Calendar**: months.2da-driven (days-per-month + name strrefs, daysInYear
+  sum). GetCalendarDay = date % daysInYear then subtract month lengths (+1).
+  GetMonthName sets the DAY/MONTHNAME/MONTH script tokens. **Quirk kept**: the
+  month counter increments only when days[i] != 1, so a single-day festival
+  does not advance the number — the festival day and the following month share
+  the same MONTH value (the festival "borrows" the next month's number).
+- **GlobalTimer**: the fade/shake/viewport state machine. IsFading (fadeTo ||
+  fadeFrom != fadeFromMax), ViewportIsMoving (shake || goal != currentVP),
+  SetMoveViewPort (center offset, instant when speed 0), DoStep (pan lerp
+  magnitude = count*speed, snap when d <= magnitude; shake additive and
+  unbounded by map edges, RandomPoint), UpdateViewport (ms interval =
+  1000/ticksPerSec gating), DoFadeStep (the fade-to/from alpha math +
+  fadeOutFallback expiry), SetFadeToColor/SetFadeFromColor (0 reuses
+  lastFadeDuration), SetScreenShake (abs vec, count+1, goal init at speed
+  1000). Update orchestrates the tick: fading/shaking blocks script updates
+  (but still fog/projectiles + realTime), DF_FREEZE_SCRIPTS (8) dialog blocks
+  scripts, else fog/effects/projectiles + AdvanceTime + banter/comment/bored.
+  Host reads (GameControl viewport, WindowManager fadeColor, Game/Map updates,
+  GetMilliseconds, TimeStruct) injected via services; the counter law is 1:1.

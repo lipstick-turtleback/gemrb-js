@@ -1,0 +1,265 @@
+// Faithful 1:1 port of GemRB core/GlobalTimer.h + GlobalTimer.cpp (round 317, wave 1).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The real-time fade/shake/viewport state machine that drives the game tick.
+// The host/orchestration reads (GameControl viewport, WindowManager fade color,
+// Game/Map update calls, platform milliseconds, TimeStruct) arrive via an
+// injected `services` object; the counter/interpolation law is 1:1. The
+// fade-alpha math keeps the upstream double-precision expression.
+
+import { distance } from "./Core.js";
+import { Point, Region } from "./Region.js";
+import { RandomPoint } from "./RNG.js";
+
+/** DF_FREEZE_SCRIPTS (GameControlDefs.h:12). */
+export const DF_FREEZE_SCRIPTS = 8;
+
+export class GlobalTimer {
+	constructor(services = {}) {
+		this.services = services;
+		this.startTime = 0; // forcing an update
+		this.lastFadeDuration = 0;
+		this.fadeToCounter = 0;
+		this.fadeToMax = 0;
+		this.fadeOutFallback = 0;
+		this.fadeFromCounter = 0;
+		this.fadeFromMax = 0;
+		this.fadeToFactor = 1; // divisor limiting max target opacity
+		this.fadeFromFactor = 1; // divisor limiting starting opacity
+		this.shakeCounter = 0;
+		this.shakeVec = new Point(0, 0);
+		this.goal = new Point(-1, -1); // move viewport to this coordinate
+		this.speed = 0;
+		this.currentVP = new Region();
+	}
+
+	svc() {
+		return {
+			getMilliseconds: () => 0,
+			time: { ticksPerSec: 15, fade_default: 20, fade_reset: 150 },
+			gameControl: null,
+			windowManager: { fadeColor: { a: 0 } },
+			game: null,
+			...this.services,
+		};
+	}
+
+	/** Freeze (GlobalTimer.cpp:18–31). */
+	freeze() {
+		const { getMilliseconds, game } = this.svc();
+		const thisTime = getMilliseconds();
+		if (this.updateViewport(thisTime) === false) return;
+		this.startTime = thisTime;
+		if (!game) return;
+		game.realTime++;
+	}
+
+	/** IsFading (GlobalTimer.cpp:33–36). */
+	isFading() {
+		return this.fadeToCounter || this.fadeFromCounter !== this.fadeFromMax;
+	}
+
+	/** ViewportIsMoving (GlobalTimer.cpp:38–41). */
+	viewportIsMoving() {
+		return (
+			this.shakeCounter || (!this.goal.isInvalid() && !this.goal.equals(this.currentVP.origin))
+		);
+	}
+
+	/** SetMoveViewPort (GlobalTimer.cpp:43–60). */
+	setMoveViewPort(p, spd, center) {
+		const { gameControl } = this.svc();
+		this.currentVP = gameControl.viewport();
+		const target = new Point(p.x, p.y);
+		if (center) {
+			target.x -= Math.trunc(this.currentVP.w / 2);
+			target.y -= Math.trunc(this.currentVP.h / 2);
+		}
+		if (this.goal.equals(target)) return;
+		this.goal = target;
+		this.speed = spd;
+		if (this.speed === 0) {
+			gameControl.moveViewportTo(this.goal, false);
+			this.currentVP = gameControl.viewport();
+		}
+	}
+
+	/** DoStep (GlobalTimer.cpp:62–104) — pan + shake interpolation. */
+	doStep(count) {
+		if (!this.viewportIsMoving()) {
+			this.goal.invalidate();
+			return;
+		}
+		const { gameControl } = this.svc();
+		let p = new Point(this.currentVP.origin.x, this.currentVP.origin.y);
+		if (!p.equals(this.goal) && !this.goal.isInvalid()) {
+			const d = distance(this.goal, p);
+			const magnitude = count * this.speed;
+			if (d <= magnitude) {
+				p = new Point(this.goal.x, this.goal.y);
+			} else {
+				const r = magnitude / d;
+				p.x = Math.trunc((1 - r) * p.x + r * this.goal.x);
+				p.y = Math.trunc((1 - r) * p.y + r * this.goal.y);
+			}
+		}
+		if (!gameControl.moveViewportTo(p, false)) {
+			this.goal = gameControl.viewport().origin;
+		}
+		// shake is unbounded by map boundaries, additive to the pan
+		if (this.shakeCounter > 0) {
+			this.shakeCounter = Math.max(0, this.shakeCounter - count);
+			if (this.shakeCounter) {
+				const shakeP = gameControl.viewport().origin;
+				const rnd = RandomPoint(
+					-this.shakeVec.x,
+					this.shakeVec.x,
+					-this.shakeVec.y,
+					this.shakeVec.y,
+				);
+				shakeP.x += rnd.x;
+				shakeP.y += rnd.y;
+				gameControl.moveViewportUnlockedTo(shakeP, false);
+			}
+		}
+		this.currentVP = gameControl.viewport();
+	}
+
+	/** UpdateViewport (GlobalTimer.cpp:106–117). */
+	updateViewport(thisTime) {
+		const { time } = this.svc();
+		const advance = thisTime - this.startTime;
+		const interval = Math.trunc(1000 / time.ticksPerSec); // ms per tick
+		if (advance < interval) return false;
+		const count = Math.trunc(advance / interval);
+		this.doStep(count);
+		this.doFadeStep(count);
+		return true;
+	}
+
+	/** Update (GlobalTimer.cpp:119–184) — the real-time game tick. */
+	update() {
+		const { getMilliseconds, gameControl, game, time } = this.svc();
+		const thisTime = getMilliseconds();
+		if (!this.startTime) {
+			this.startTime = thisTime;
+			return true;
+		}
+		if (!gameControl) {
+			this.startTime = thisTime;
+			return true;
+		}
+		if (this.lastFadeDuration === 0) {
+			this.lastFadeDuration = time.fade_default;
+		}
+		if (this.updateViewport(thisTime) === false) return false;
+		if (!game) {
+			this.startTime = thisTime;
+			return true;
+		}
+		const map = game.getCurrentArea();
+		if (!map) {
+			this.startTime = thisTime;
+			return true;
+		}
+		// don't update scripts while fading/shaking
+		if (this.isFading() || this.shakeCounter) {
+			if (!this.fadeToCounter) map.updateFog();
+			if (this.shakeCounter) map.updateProjectiles();
+			if (thisTime) game.realTime++;
+			return false;
+		}
+		if (!gameControl.inDialog() || !(gameControl.getDialogueFlags() & DF_FREEZE_SCRIPTS)) {
+			map.updateFog();
+			map.updateEffects();
+			map.updateProjectiles();
+			if (thisTime) {
+				game.advanceTime(1);
+				if (!game.checkPartyBanter()) game.checkAreaComment();
+				game.checkBored();
+			}
+		}
+		if (thisTime) game.realTime++;
+		this.startTime = thisTime;
+		return true;
+	}
+
+	/** DoFadeStep (GlobalTimer.cpp:186–227). */
+	doFadeStep(count) {
+		const { windowManager } = this.svc();
+		if (this.fadeOutFallback > 0) {
+			--this.fadeOutFallback;
+			if (this.fadeOutFallback === 0) {
+				windowManager.fadeColor.a = 0;
+				return;
+			}
+		}
+		if (this.fadeToCounter) {
+			if (this.fadeOutFallback > 0) ++this.fadeOutFallback;
+			if (count > this.fadeToCounter) {
+				this.fadeToCounter = 0;
+				this.fadeToFactor = 1;
+			} else {
+				this.fadeToCounter -= count;
+			}
+			windowManager.fadeColor.a = Math.trunc(
+				255 * ((this.fadeToMax - this.fadeToCounter) / this.fadeToMax / this.fadeToFactor),
+			);
+		} else if (this.fadeFromCounter !== this.fadeFromMax) {
+			if (this.fadeFromCounter > this.fadeFromMax) {
+				this.fadeFromCounter -= count;
+				if (this.fadeFromCounter < this.fadeFromMax) {
+					this.fadeFromCounter = this.fadeFromMax;
+					this.fadeFromFactor = 1;
+				}
+			} else {
+				this.fadeFromCounter += count;
+				if (this.fadeToCounter > this.fadeFromMax) {
+					this.fadeToCounter = this.fadeFromMax;
+					this.fadeToFactor = 1;
+				}
+			}
+			windowManager.fadeColor.a = Math.trunc(
+				255 * ((this.fadeFromMax - this.fadeFromCounter) / this.fadeFromMax / this.fadeFromFactor),
+			);
+		}
+	}
+
+	/** SetFadeToColor (GlobalTimer.cpp:229–243) — 0 reuses last duration. */
+	setFadeToColor(count, factor = 1) {
+		const { time } = this.svc();
+		let c = count;
+		if (c) this.lastFadeDuration = c;
+		else c = this.lastFadeDuration;
+		this.fadeToCounter = c;
+		this.fadeToMax = this.fadeToCounter;
+		this.fadeOutFallback = time.fade_reset;
+		this.fadeFromCounter = 0;
+		this.fadeFromMax = 0;
+		this.fadeToFactor = factor;
+	}
+
+	/** SetFadeFromColor (GlobalTimer.cpp:245–256). */
+	setFadeFromColor(count, factor = 1) {
+		let c = count;
+		if (c) this.lastFadeDuration = c;
+		else c = this.lastFadeDuration;
+		this.fadeOutFallback = 0;
+		this.fadeFromCounter = 0;
+		this.fadeFromMax = c;
+		this.fadeFromFactor = factor;
+	}
+
+	/** SetScreenShake (GlobalTimer.cpp:258–270). */
+	setScreenShake(shake, count) {
+		this.shakeVec.x = Math.abs(shake.x);
+		this.shakeVec.y = Math.abs(shake.y);
+		this.shakeCounter = Math.max(0, count + 1);
+		if (this.goal.isInvalid()) {
+			const { gameControl } = this.svc();
+			this.currentVP = gameControl.viewport();
+			this.goal = new Point(this.currentVP.origin.x, this.currentVP.origin.y);
+			this.speed = 1000;
+		}
+	}
+}

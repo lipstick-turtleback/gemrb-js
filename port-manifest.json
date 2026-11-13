@@ -1347,14 +1347,22 @@
 			"functions": 2,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Calendar.js",
+			"tests": ["packages/engine/test/time.test.js"],
+			"round": 317,
+			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk"
 		},
 		"core/Calendar.h": {
 			"loc": 32,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/Calendar.js",
+			"tests": ["packages/engine/test/time.test.js"],
+			"round": 317,
+			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk"
 		},
 		"core/Callback.h": {
 			"loc": 31,
@@ -1726,14 +1734,22 @@
 			"functions": 11,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/GlobalTimer.js",
+			"tests": ["packages/engine/test/time.test.js"],
+			"round": 317,
+			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)"
 		},
 		"core/GlobalTimer.h": {
 			"loc": 57,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/GlobalTimer.js",
+			"tests": ["packages/engine/test/time.test.js"],
+			"round": 317,
+			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)"
 		},
 		"core/GUI/Button.cpp": {
 			"loc": 725,
