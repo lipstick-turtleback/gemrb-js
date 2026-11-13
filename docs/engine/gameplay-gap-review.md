@@ -129,7 +129,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
   BCS script); firing VVC partial.
 - 🟡 **Dialogue companion checks / reputation reactions**: reputation feeds prices +
   donation; **GetReaction + GetHappiness** landed r291 (GSUtils.cpp:69/100 — rmodrep/
-  rmodchr/happy injectable tables, specs/dialog.md). Interjections / companion approval ❌.
+  rmodchr/happy injectable tables, specs/dialog.md). Interjections: the 0x20 flag is
+  unknown/dead in GemRB itself (Dialog.h:22, no core consumer) — nothing to port.
 - ✅ **Store steal / pickpocket**: the success/chance law is ported (thieving.js
   pickpocket — skill−victim + LuckyRoll vs checkDC 50, the 255 undroppable sentinel,
   evil gate, u32 gold/item draw, FT_MISC feedback; SLTSTEAL/ppbehave tables absent on
@@ -163,10 +164,10 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - 🟡 **RefreshEffects tail limbs** (Actor.cpp:2740–2888): **checkHP delayed-HP hack +
   op 18 MaximumHPModifier** landed r287, **charm-break** r295, **PCF post-change loop**
   r296 (game.pcfRegistry dispatch, stat-mods.md). Sanctuary overlay re-assert
-  (presentation) remains. **AddBonusSpells** (cleric/druid WIS bonus priest slots,
-  Actor.cpp:2721→Spellbook.cpp:660, mxsplwis.2da) needs the
-  SlotCount/SlotCountWithBonus slot model — the port uses copy-based memorization,
-  so this is an architectural prerequisite, not a drop-in handler.
+  (presentation) remains. **AddBonusSpells**: the **GetBonusSpells WIS table lookup**
+  landed r297 (GameData.cpp:896, game.mxsplWis seam); the BonusSpells application
+  (Spellbook.cpp:660) needs the SlotCount/SlotCountWithBonus slot model — the port uses
+  copy-based memorization, so this is an architectural prerequisite, not a drop-in handler.
 - ✅ **Targetless EFFECT_NO_ACTOR gate** (EffectQueue.cpp:1235–1238): upstream
   skips opcodes lacking EFFECT_NO_ACTOR when target is null; Landed r267: _applyStep returns NOT_APPLIED when target is null and the opcode lacks EFFECT_NO_ACTOR; NO_ACTOR set resolved from bg2/effects.ids (see decisions r267 opcode-numbering dig).
 

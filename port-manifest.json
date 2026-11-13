@@ -1047,6 +1047,14 @@
 			"notes": "Round 296: PCF post-change loop. Captures pre-recompute Modified snapshot before endPass; after ALL modifiers dispatches game.pcfRegistry handlers for changed stats. Stands in for post_change_functions table; individual gameplay PCFs land with their subsystems. 'first' all-PCF-fire unported. 5 pins pcf-loop.test.js.",
 			"tests": ["packages/sim/test/pcf-loop.test.js"],
 			"round": 296
+		},
+		{
+			"source": "core/GameData.cpp:896-933 (GetBonusSpells, mxsplwis.2da); core/Spellbook.cpp:660-674 (BonusSpells application, slot-model follow-up)",
+			"target": "packages/sim/src/ability-bonuses.js (getBonusSpells WIS bonus table lookup)",
+			"status": "ported",
+			"notes": "Round 297: GetBonusSpells WIS bonus priest-slot table lookup (ability 0/no table → 9-zero NoBonus, else row for ability score). mxsplwis retail table injected (game.mxsplWis). BonusSpells application needs SlotCount/SlotCountWithBonus slot model (architectural follow-up). Interjection flag dug dead/unknown in GemRB (Dialog.h:22). 4 pins bonus-spells.test.js.",
+			"tests": ["packages/sim/test/bonus-spells.test.js"],
+			"round": 297
 		}
 	]
 }

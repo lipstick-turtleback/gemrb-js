@@ -10,6 +10,7 @@ export {
 	ensureHpConMod,
 	ensureLoreMod,
 	ensureStrMods,
+	getBonusSpells,
 	hpConModTables,
 	loreBonus,
 	loreModTables,

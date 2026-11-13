@@ -6275,3 +6275,21 @@ pcf_reputation, pcf_sanctuary, etc. — land with their subsystems). Deviation: 
 `first` all-PCF-fire on actor creation is unported (changed-stat only). 5 pins in
 pcf-loop.test.js. Verify: unit 1332 (1273 disc-gated-off), GRB_TEST_DATA=1 1332/1332,
 biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 297: GetBonusSpells WIS bonus table (GameData.cpp:896) + digs
+
+Ported getBonusSpells (ability-bonuses.js), the cleric/druid WIS bonus priest-slot
+table lookup (GameData.cpp:896–933): ability 0 / no table → the 9-zero NoBonus; else
+the row for the ability score (the upstream indexes bonusSpells[ability−1], the row
+named by the stat value). mxsplwis.2da is retail data — injected via game.mxsplWis
+(stat value → per-level bonus array); the 3ed mxsplbon twin is dead on BG2. The
+BonusSpells application (Spellbook.cpp:660, SlotCountWithBonus += bonuses[i]) needs
+the SlotCount/SlotCountWithBonus slot model — an architectural follow-up, not a
+drop-in. 4 pins in bonus-spells.test.js.
+
+Digs (rule 10): (1) the dialog interjection flag is **unknown/dead in GemRB itself** —
+Dialog.h:22 "unknown 0x20 ('Interrupt is an interjection'; only [so far] visible result
+is duplication of responses)", no consumer in core; the gap-review interjection note is
+corrected accordingly. (2) BonusSpells/ClearBonus (Spellbook.cpp:660/678) confirmed to
+require the slot model. Verify: unit 1336 (1277 disc-gated-off), GRB_TEST_DATA=1
+1336/1336, biome 12 baseline warnings, build:web ok. e2e skipped per ruleset.

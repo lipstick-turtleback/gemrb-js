@@ -75,6 +75,23 @@ export function loreModTables(parsed, maximumAbility = 25) {
 	return { maximumAbility, lorebon: readAbilityTable(parsed, maximumAbility + 1) };
 }
 
+/**
+ * GameData::GetBonusSpells (GameData.cpp:896–933) — the cleric/druid WIS bonus
+ * priest slots per spell level (mxsplwis.2da; the 3ed mxsplbon twin is dead on
+ * BG2). ability 0 / no table → the 9-zero NoBonus; else the row for the ability
+ * score (the upstream indexes bonusSpells[ability−1], the row named by the stat
+ * value). The table is retail data — injected via game.mxsplWis (a map of stat
+ * value → per-level bonus array). The BonusSpells application (Spellbook.cpp:660)
+ * needs the SlotCount/SlotCountWithBonus slot model — a follow-up.
+ */
+export function getBonusSpells(ability, game) {
+	const noBonus = [0, 0, 0, 0, 0, 0, 0, 0, 0]; // :899 NoBonus(9, 0)
+	if (!ability) return noBonus; // :900
+	const table = game?.mxsplWis;
+	if (!table) return noBonus; // :913 absent table
+	return table[ability] ?? noBonus; // :932 bonusSpells[ability−1]
+}
+
 /** Lazy lorebon.2da load (demo ships an empty table → lore bonus silent). */
 export function ensureLoreMod(game) {
 	if (!game || game.loreMod || !game.tableLoader || game._loreModLoading) return;
