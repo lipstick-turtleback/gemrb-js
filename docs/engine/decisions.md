@@ -5478,3 +5478,27 @@ docs/engine/specs/weapon-immunity.md.
 itm and assert enchantment/itemflags (SW1H01 disc: enchantment 0, flags 0x2c →
 itemflags 0x2c00). Verify: unit 1088 (1029 disc-gated-off), GRB_TEST_DATA=1
 1088/1088, biome baseline, build:web ok.
+
+## 2026-11-13 — round 253: doc-integrity repair (gap-review / implementation-plan / manifest)
+
+Audit found that several round-244→252 doc updates had SILENTLY FAILED, leaving the
+living docs out of sync with the (correct, tested) code:
+
+- **gap-review P1 table**: the `.replace()` edits for the globe-overlay (r245),
+  identify/lore (r246), resistance (r247) and protection (r248/250/252) rows never
+  matched — the table is biome-padded, so the minimally-spaced search strings missed.
+  Rewrote the stale rows by line-prefix match: globe overlays landed r245, resistance
+  family (27-31/84-89/166), protection family complete (83/100/120), identify/lore
+  149/21 (LoreModifier r246, Identify deferred).
+- **implementation-plan §0 round pin**: stuck at round 243 (the r244 docs round never
+  bumped it, so every later `.replace("round N-1 → N")` missed). Fixed to round 253.
+- **port-manifest.json**: the `.find(e => e.target.includes(mod))` substring match hit
+  compound-target entries (combat.js→onCombatEvent, area-boot→paperdoll, game.js→
+  thieving, itm.js→effect-record), appending notes and overwriting their rounds.
+  Restored the manifest from round 243 (04a53c9, 74 clean entries) and added six
+  dedicated, accurately-cited entries for rounds 245/246/247/248/250/252 (80 total).
+
+Lesson recorded: edit formatted docs by exact/line-prefix match (or the edit tool),
+never fragile substring `.replace()`/`.includes()` against biome-padded tables or
+compound manifest targets; verify the edit landed (grep) in the same round. No code
+change; tests unchanged (unit 1088, disc 1088/1088).
