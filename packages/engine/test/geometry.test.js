@@ -21,7 +21,7 @@ import {
 	Region,
 	rotatePoint,
 	squaredDistance,
-} from "../src/index.js";
+} from "../src/core/Geometry.js";
 
 const PI_2 = Math.fround(Math.PI / 2);
 

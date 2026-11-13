@@ -1384,7 +1384,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/Core.js",
+			"tests": ["packages/engine/test/core.test.js"],
+			"round": 310,
+			"notes": "distance/range family + Feet2Pixels + EARelation + Schedule + TimeStruct; pseudoAtan2 chain + float32 boundary quirk kept"
 		},
 		"core/DataFileMgr.h": {
 			"loc": 171,
@@ -3501,7 +3505,7 @@
 			"target": "packages/engine/src/core/globals.js",
 			"tests": ["packages/engine/test/globals.test.js"],
 			"round": 309,
-			"notes": "GFFlags registry + BitOp/SetBits + strto*; Distance/Feet2Pixels family implemented in Core.cpp (pending)"
+			"notes": "GFFlags registry + BitOp/SetBits + strto*; Distance/Feet2Pixels family ported in Core.js (round 310)"
 		},
 		"includes/ie_cursors.h": {
 			"loc": 48,
@@ -3522,7 +3526,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 0,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/includes/ie_stats.js",
+			"tests": ["packages/engine/test/core.test.js"],
+			"round": 310,
+			"notes": "486 constants mechanically transcribed (EA/GEN/GENDER/SEX/STATE/EXTSTATE/MC/AL + all IE_* stat ids); composites >>> 0"
 		},
 		"includes/ie_types.h": {
 			"loc": 257,

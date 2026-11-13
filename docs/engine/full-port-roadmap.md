@@ -193,9 +193,11 @@ complete when the port is.
    reference-vector pinned) + globals/GFFlags + Debug + ie_types + versions +
    errors, all `verified` (51 engine pins); C++ infrastructure dispositions
    recorded. Ledger at 11.3%.
-4. **Next**: Core.cpp (Distance/PersonalDistance/Feet2Pixels/WithinRange/
-   EARelation/Schedule — the globals.h-declared family; sim has behavioral
-   versions in combat.js to re-point), then the remaining wave-0 constants
-   (damages.h, overlays.h, ie_feats.h, ie_cursors.h, defsounds.h, voodooconst.h,
-   SClassID.h, RGBAColor.h, Palette) and Streams audit; then wave 1 data classes
-   (Item/Spell/Effect).
+4. ~~**Next**: Core.cpp~~ — **done round 310**: Core.cpp (distance/range
+   family, Feet2Pixels, EARelation, Schedule, TimeStruct) + the full
+   ie_stats.h registry (486 constants) verified; float32 boundary quirk
+   pinned. Ledger at 11.9%.
+5. **Next**: remaining wave-0 constants (damages.h, overlays.h, ie_feats.h,
+   ie_cursors.h, defsounds.h, voodooconst.h, SClassID.h, RGBAColor.h,
+   Palette.cpp/h, CircularBuffer.h, Predicates.h, Cache.h) + Streams audit;
+   then wave 1 data classes (Item/Spell/Effect).

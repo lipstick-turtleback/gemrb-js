@@ -77,7 +77,7 @@ test("MakeVariable strips whitespace within a 32-SOURCE-char budget (ie_types.h:
 	// 40 chars, no whitespace → first 32 kept
 	assert.equal(makeVariable("x".repeat(40)), "x".repeat(32));
 	// whitespace consumes budget: 30 spaces + 5 letters → only 2 letters fit
-	assert.equal(makeVariable(" ".repeat(30) + "abcde"), "ab");
+	assert.equal(makeVariable(`${" ".repeat(30)}abcde`), "ab");
 });
 
 test("IsStar + DiffMode values (ie_types.h:188–225)", () => {

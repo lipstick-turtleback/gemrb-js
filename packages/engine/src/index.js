@@ -2,20 +2,39 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export {
+	bg2TimeStruct,
+	distance,
+	EARelationResult,
+	eaRelation,
+	feet2Pixels,
+	personalDistance,
+	personalDistanceScriptables,
+	personalLineDistance,
+	ScriptableType,
+	schedule,
+	squaredDistance,
+	squaredPersonalDistance,
+	squaredPersonalDistanceScriptables,
+	TimeStruct,
+	withinAudibleRange,
+	withinPersonalRange,
+	withinRange,
+} from "./core/Core.js";
 export { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export {
 	angleFromPoints,
 	area2,
 	collinear,
-	distance,
+	distance as pointDistance,
 	intersectSegmentScanline,
 	intersectSegments,
 	left,
 	plotCircle,
 	plotEllipse,
 	rotatePoint,
-	squaredDistance,
+	squaredDistance as pointSquaredDistance,
 } from "./core/Geometry.js";
 export {
 	BitOp,
@@ -56,3 +75,4 @@ export {
 	seedInstance,
 } from "./core/RNG.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
+export { IE } from "./includes/ie_stats.js";

@@ -1,0 +1,286 @@
+// Faithful 1:1 port of GemRB core/Core.cpp (round 310, wave 0).
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The globals.h-declared distance/range family. Scriptable shape expected:
+// { Pos: Point, Type: ScriptableType }; ST_ACTOR additionally provides
+// CircleSize2Radius(), GetVisualRange(), GetStat(id) (the wave-2 Actor will).
+//
+// Conventions/deviations:
+// - C++ overloads (Point vs Scriptable first argument) merge into one function
+//   dispatching on `.Pos` — same call sites, same math.
+// - Distance here is std::hypot truncated (Core.cpp:38) — NOT Geometry.h's
+//   sqrt form (they agree at IE map scales; the upstream comment says so).
+// - WithinRange's angle rides AngleFromPoints' DEFAULT pseudoAtan2
+//   approximation (Core.cpp:202, exact=false) — the sim's behavioral version
+//   uses exact atan2 + the ellipse inequality; the engine keeps the upstream
+//   approximation chain (decisions.md round 310).
+// - PersonalLineDistance's float out-param becomes a { distance, proj } result.
+// - WithinAudibleRange/Schedule take the services they read from the global
+//   `core` upstream (hasFeature / TimeStruct) — injected, not global.
+
+import { IE } from "../includes/ie_stats.js";
+import { angleFromPoints, squaredDistance as pointSquaredDistance } from "./Geometry.js";
+import { GFFlags } from "./globals.js";
+
+const f = Math.fround;
+
+/** ScriptableType (Scriptable.h:106–114) — provisional home until Scriptable.h lands. */
+export const ScriptableType = Object.freeze({
+	ST_ACTOR: 0,
+	ST_PROXIMITY: 1,
+	ST_TRIGGER: 2,
+	ST_TRAVEL: 3,
+	ST_DOOR: 4,
+	ST_CONTAINER: 5,
+	ST_AREA: 6,
+	ST_GLOBAL: 7,
+	ST_ANY: 8,
+});
+
+/** EA relation results (Interface.h:189–191). */
+export const EARelationResult = Object.freeze({
+	EAR_FRIEND: 0,
+	EAR_NEUTRAL: 1,
+	EAR_HOSTILE: 2,
+});
+
+const isScriptable = (a) => a != null && a.Pos !== undefined;
+const posOf = (a) => (isScriptable(a) ? a.Pos : a);
+
+/** Distance(Point, Scriptable) / Distance(Scriptable, Scriptable) (Core.cpp:36–42, 70–76). */
+export function distance(a, b) {
+	const p = posOf(a);
+	const q = posOf(b);
+	return Math.trunc(Math.hypot(p.x - q.x, p.y - q.y));
+}
+
+/** SquaredDistance(Scriptable, Scriptable) (Core.cpp:78–81) → the Geometry point form. */
+export function squaredDistance(a, b) {
+	return pointSquaredDistance(posOf(a), posOf(b));
+}
+
+const DistanceFactor = 4; // ignore angle, go for the bigger size between [3, 4] (Core.cpp:44)
+
+/** PersonalDistance(Point, Scriptable) (Core.cpp:45–56). */
+export function personalDistance(a, b) {
+	const p = posOf(a);
+	const q = posOf(b);
+	let ret = Math.hypot(p.x - q.x, p.y - q.y);
+	if (b.Type === ScriptableType.ST_ACTOR) {
+		ret -= b.CircleSize2Radius() * DistanceFactor;
+	}
+	if (ret < 0) return 0;
+	return Math.trunc(ret);
+}
+
+const SquaredDistanceFactor = 14; // roughly middle of an elliptic [9, 16] (Core.cpp:58)
+
+/** SquaredPersonalDistance(Point, Scriptable) (Core.cpp:59–69) — int32 cast kept. */
+export function squaredPersonalDistance(a, b) {
+	const p = posOf(a);
+	const q = posOf(b);
+	const x = p.x - q.x;
+	const y = p.y - q.y;
+	let ret = (x * x + y * y) | 0; // static_cast<int>
+	if (b.Type === ScriptableType.ST_ACTOR) {
+		ret -= b.CircleSize2Radius() * SquaredDistanceFactor;
+	}
+	if (ret < 0) return 0;
+	return ret >>> 0;
+}
+
+/** PersonalDistance(Scriptable, Scriptable) (Core.cpp:83–98) — both circles. */
+export function personalDistanceScriptables(a, b) {
+	let ret = Math.hypot(a.Pos.x - b.Pos.x, a.Pos.y - b.Pos.y);
+	if (a.Type === ScriptableType.ST_ACTOR) ret -= a.CircleSize2Radius() * DistanceFactor;
+	if (b.Type === ScriptableType.ST_ACTOR) ret -= b.CircleSize2Radius() * DistanceFactor;
+	if (ret < 0) return 0;
+	return Math.trunc(ret);
+}
+
+/** SquaredPersonalDistance(Scriptable, Scriptable) (Core.cpp:100–113). */
+export function squaredPersonalDistanceScriptables(a, b) {
+	const x = a.Pos.x - b.Pos.x;
+	const y = a.Pos.y - b.Pos.y;
+	let ret = (x * x + y * y) | 0;
+	if (a.Type === ScriptableType.ST_ACTOR) ret -= a.CircleSize2Radius() * SquaredDistanceFactor;
+	if (b.Type === ScriptableType.ST_ACTOR) ret -= b.CircleSize2Radius() * SquaredDistanceFactor;
+	if (ret < 0) return 0;
+	return ret >>> 0;
+}
+
+/**
+ * PersonalLineDistance (Core.cpp:115–146) — distance from s to the segment
+ * v–w via projection; returns { distance, proj } (the C++ float out-param).
+ */
+export function personalLineDistance(v, w, s) {
+	let t;
+	let p;
+	const len = pointSquaredDistance(w, v);
+	if (len === 0) {
+		t = 0.0; // that's a short line...
+		p = v;
+	} else {
+		t = ((s.Pos.x - v.x) * (w.x - v.x) + (s.Pos.y - v.y) * (w.y - v.y)) / len;
+		if (t < 0.0) {
+			p = v; // projection beyond the v end
+		} else if (t > 1.0) {
+			p = w; // projection beyond the w end
+		} else {
+			p = {
+				x: Math.trunc(v.x + (w.x - v.x) * t),
+				y: Math.trunc(v.y + (w.y - v.y) * t),
+			};
+		}
+	}
+	return { distance: personalDistance(p, s), proj: t };
+}
+
+/**
+ * Feet2Pixels (Core.cpp:175–181) — the BG2 iso ellipse: 16 px/foot horizontal,
+ * 12 vertical; radius at angle = sqrt(1/(cos²/16² + sin²/12²)) × feet.
+ * Float32 at each C++ float step (std::sin/cos/pow/sqrt on float_t).
+ * The Kjeron range notes (Core.cpp:148–173) are the law behind the constants:
+ * visual/script range 448h/336v = 28 feet; casting range 1 foot per unit.
+ */
+export function feet2Pixels(feet, angle) {
+	const sin2 = f(f(f(Math.sin(angle)) / 12) ** 2);
+	const cos2 = f(f(f(Math.cos(angle)) / 16) ** 2);
+	const r = f(Math.sqrt(f(1 / f(cos2 + sin2))));
+	return f(r * feet);
+}
+
+/**
+ * WithinAudibleRange (Core.cpp:188–199) — bg1 fixed 28; bg2/iwds 1.5× visual
+ * range (int division); pst visual range. `core` = { hasFeature(flag) }.
+ */
+export function withinAudibleRange(actor, dest, core) {
+	let dist;
+	if (core.hasFeature(GFFlags.BETTER_OF_HEARING)) {
+		dist = Math.trunc((3 * actor.GetVisualRange()) / 2);
+	} else if (core.hasFeature(GFFlags.PST_STATE_FLAGS)) {
+		dist = actor.GetVisualRange();
+	} else {
+		dist = 28;
+	}
+	return withinRange(actor, dest, dist);
+}
+
+/** WithinRange (Core.cpp:201–205) — pseudoAtan2 angle + truncated hypot. */
+export function withinRange(actor, dest, dist) {
+	const angle = angleFromPoints(actor.Pos, dest);
+	return distance(dest, actor) <= feet2Pixels(dist, angle);
+}
+
+/** WithinPersonalRange (Core.cpp:207–217) — point and scriptable overloads. */
+export function withinPersonalRange(a, b, dist) {
+	if (isScriptable(b)) {
+		const angle = angleFromPoints(a.Pos, b.Pos);
+		return personalDistanceScriptables(b, a) <= feet2Pixels(dist, angle);
+	}
+	const angle = angleFromPoints(a.Pos, b);
+	return personalDistance(b, a) <= feet2Pixels(dist, angle);
+}
+
+/**
+ * EARelation (Core.cpp:221–252) — non-actors are always enemies (EA_ENEMY).
+ * Used for projectile targeting / iwd ids targeting too (upstream comment).
+ */
+export function eaRelation(owner, target) {
+	let eao = IE.EA_ENEMY;
+	if (owner.Type === ScriptableType.ST_ACTOR) {
+		eao = owner.GetStat(IE.IE_EA);
+	}
+	const eat = target.GetStat(IE.IE_EA);
+
+	if (eao <= IE.EA_GOODCUTOFF) {
+		if (eat <= IE.EA_GOODCUTOFF) return EARelationResult.EAR_FRIEND;
+		if (eat >= IE.EA_EVILCUTOFF) return EARelationResult.EAR_HOSTILE;
+		return EARelationResult.EAR_NEUTRAL;
+	}
+	if (eao >= IE.EA_EVILCUTOFF) {
+		if (eat <= IE.EA_GOODCUTOFF) return EARelationResult.EAR_HOSTILE;
+		if (eat >= IE.EA_EVILCUTOFF) return EARelationResult.EAR_FRIEND;
+		return EARelationResult.EAR_NEUTRAL;
+	}
+	return EARelationResult.EAR_NEUTRAL;
+}
+
+/**
+ * TimeStruct (Interface.h:100–117) — the game clock constants. GetHour is
+ * integer division throughout; note it uses defaultTicksPerSec (15), NOT the
+ * configurable ticksPerSec.
+ */
+export class TimeStruct {
+	constructor() {
+		this.defaultTicksPerSec = 15;
+		this.ticksPerSec = 15;
+		this.round_sec = 0;
+		this.turn_sec = 0;
+		this.round_size = 0;
+		this.rounds_per_turn = 0;
+		this.attack_round_size = 0;
+		this.hour_sec = 0;
+		this.hour_size = 0;
+		this.day_sec = 0;
+		this.day_size = 0;
+		this.fade_default = 20;
+		this.fade_reset = 0;
+	}
+
+	/** GetHour (Interface.h:115). */
+	getHour(time) {
+		return Math.trunc((Math.trunc(time / this.defaultTicksPerSec) % this.day_sec) / this.hour_sec);
+	}
+
+	/** Ticks2Ms (Interface.h:116). */
+	ticks2Ms(ticks) {
+		return Math.trunc((ticks * 1000) / this.defaultTicksPerSec);
+	}
+
+	/**
+	 * ReadGameTimeTable (Interface.cpp:895–914) — `query(row, col)` reads the
+	 * gametime.2da DURATION column; hour/day are hardcoded 300s/24h upstream.
+	 */
+	readGameTimeTable(query) {
+		this.round_sec = query("ROUND_SECONDS", "DURATION");
+		this.turn_sec = query("TURN_SECONDS", "DURATION");
+		this.round_size = this.round_sec * this.defaultTicksPerSec;
+		this.rounds_per_turn = Math.trunc(this.turn_sec / this.round_sec);
+		this.attack_round_size = query("ATTACK_ROUND", "DURATION");
+		this.hour_sec = 300; // move to table if pst turns out to be different
+		this.hour_size = this.hour_sec * this.defaultTicksPerSec;
+		this.day_sec = this.hour_sec * 24;
+		this.day_size = this.day_sec * this.defaultTicksPerSec;
+		this.fade_reset = query("FADE_RESET", "DURATION");
+		this.fade_default = query("FADE_DEFAULT", "DURATION");
+		return true;
+	}
+}
+
+/**
+ * BG2 TimeStruct — gametime.2da values measured from
+ * unhardcoded/bg2/gametime.2da (ROUND_SECONDS 6, TURN_SECONDS 60,
+ * ATTACK_ROUND 100, FADE_RESET 150, FADE_DEFAULT 20).
+ */
+export function bg2TimeStruct() {
+	const t = new TimeStruct();
+	const table = {
+		ROUND_SECONDS: 6,
+		TURN_SECONDS: 60,
+		ATTACK_ROUND: 100,
+		FADE_RESET: 150,
+		FADE_DEFAULT: 20,
+	};
+	t.readGameTimeTable((row) => table[row]);
+	return t;
+}
+
+/**
+ * Schedule (Core.cpp:257–260) + SCHEDULE_MASK (globals.h:150) — hours are
+ * offset by half an hour: bit 0 covers 00:30–01:29, bit 1 01:30–02:29, etc.
+ */
+export function schedule(scheduleBits, time, timeStruct) {
+	const mask = 1 << timeStruct.getHour(time - Math.trunc(timeStruct.hour_size / 2));
+	return (scheduleBits & mask) !== 0;
+}

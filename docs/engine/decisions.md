@@ -6585,3 +6585,42 @@ Second pass through the per-file loop; six more oracle files `verified`
   Callback.h, PosixFile → `replaced` with per-file reasons (JS bitwise ops,
   template literals, ESM, GC, platform adapters); File.h + the Plugins/*
   interfaces → `seam` (platform fs / ESM-import contracts).
+
+## 2026-11-13 — round 310: Core.cpp distance/range family + the full ie_stats registry (486 constants)
+
+Wave 0 continues: `core/Core.cpp` and `includes/ie_stats.h` verified (ledger
+11.3% → 11.9%; 64 engine pins).
+
+- **ie_stats.h transcribed mechanically** — all 486 active defines (the 4
+  commented-out iwd2 unknowns skipped), upstream order preserved, composite
+  expressions (`STATE_CANTMOVE`, `_DEAD_STATES`, `AL_TRUE_NEUTRAL`, …) get
+  `>>> 0` because JS bitwise ops yield signed int32 while the ie* stats are
+  unsigned. Spot-pinned: STATE_MINDLESS stays 0x80102025 (positive),
+  STATE_CANTMOVE 0x180fe9, _DEAD_STATES 0x0fc0. This is the stat vocabulary
+  every later wave reads (IE_EA 234, IE_HITPOINTS 0, IE_MINHITPOINTS 83, …).
+- **Core.cpp ported with the upstream approximation chain**: WithinRange's
+  angle rides `AngleFromPoints`' DEFAULT pseudoAtan2 (Core.cpp:202), Distance
+  is truncated `std::hypot` (:38 — not Geometry.h's sqrt form; they agree at
+  map scales per the upstream comment), circle factors 4 (PersonalDistance)
+  and 14 (SquaredPersonalDistance) with the int32 cast kept. The sim's
+  behavioral versions (combat.js feetToPixels/withinRangeFeet) use exact atan2
+  - the ellipse inequality — a documented sim deviation; the engine keeps the
+    upstream chain, so engine-vs-sim range checks can differ by sub-pixel
+    rounding at boundaries. Overloads (Point vs Scriptable first arg) merge into
+    one function dispatching on `.Pos`; PersonalLineDistance's float out-param
+    becomes `{distance, proj}`.
+- **Float32 boundary quirk found and pinned**: at exactly 12px vertical,
+  `Feet2Pixels(1, 3π/2)` = 11.999999 (1/144 is inexact in float32), so
+  WithinRange is FALSE at the vertical 1-foot boundary while the horizontal
+  16px boundary is inclusive (1/256 is exact). Upstream has the same asymmetry;
+  the port reproduces it and the test pins it (core.test.js).
+- **TimeStruct ported** (Interface.h:100–117 + ReadGameTimeTable
+  Interface.cpp:895–914): GetHour uses defaultTicksPerSec (15), NOT the
+  configurable ticksPerSec; hour/day hardcoded 300s/24h upstream. BG2 factory
+  values measured from unhardcoded/bg2/gametime.2da (ROUND 6, TURN 60,
+  ATTACK_ROUND 100, FADE_RESET 150, FADE_DEFAULT 20). Schedule's half-hour
+  offset pinned: bit 0 = game clock 00:30–01:29, 00:00 wraps to bit 0 via
+  negative-modulo truncation (C++ semantics, JS matches).
+- **EARelation matrix pinned** incl. the non-actor-owner = EA_ENEMY rule and
+  the 30/200 cutoff edges; ScriptableType + EAR_* constants land in Core.js
+  provisionally (they move when Scriptable.h/Interface.h port).
