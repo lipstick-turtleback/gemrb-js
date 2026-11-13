@@ -847,6 +847,14 @@
 			"notes": "Round 271: surge stat modifiers. ForceSurge STAT_MOD_VAR quirk (value=MOD_ABSOLUTE, mode=Parameter2); WildSurge STAT_MOD (value=Parameter1, mode=Parameter2). Both FX_APPLIED. Surge mechanic (tables/random effects) unported.",
 			"tests": ["packages/sim/test/surge-modifier.test.js"],
 			"round": 271
+		},
+		{
+			"source": "core/Game.cpp:1459-1476 (AdvanceTime >= hour_size heal); core/Scriptable/Actor.cpp:3158-3169 (GetConHealAmount), :8162 (Heal)",
+			"target": "packages/sim/src/game.js (advanceTime >= hourSize heal limb) + packages/sim/src/spells.js (getConHealAmount)",
+			"status": "ported",
+			"notes": "Round 272: time skip >= 1h heals living party — regen effect heal-to-full, else CON regen floor(ticks/rate) clamped. getConHealAmount = hpconbon.2da col3 seconds × tps. ResetCommentTime/AutoLockDoors/MoveFamiliars unported; dead PCs skipped.",
+			"tests": ["packages/sim/test/advancetime-heal.test.js"],
+			"round": 272
 		}
 	]
 }

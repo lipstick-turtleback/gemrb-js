@@ -866,6 +866,24 @@ function fxRegeneration(fx, _caster, target, game) {
  * Dead actors are not healed and the HP stay clamped to hpMax (same
  * deviation as fxRegeneration's).
  */
+/**
+ * Actor::GetConHealAmount (Actor.cpp:3158-3169): the CON regeneration rate in
+ * ticks-per-HP — hpconbon.2da column 3 ("regen hp", seconds) × tps. The PST TNO
+ * branch (AREA_OVERRIDE + protagonist) is dead data on BG2. Returns 0 when there
+ * is no table / no CON regen. Feeds the AdvanceTime rest fast-forward heal.
+ */
+export function getConHealAmount(target, game) {
+	if (!game) return 0;
+	ensureHpConMod(game);
+	const conmod = game.hpConMod;
+	if (!conmod) return 0;
+	const max = game.maximumAbility ?? 25; // Interface.cpp:1581 (BG2)
+	const con = Math.max(0, Math.min(target.stats?.getStat(STAT.CON) ?? 0, max));
+	const seconds = conmod[CON_HP_REGEN_COLUMN * (max + 1) + con] ?? 0;
+	const tps = game.time?.ticksPerSec ?? DEFAULT_TICKS_PER_SEC;
+	return seconds * tps; // :3166 rate *= defaultTicksPerSec
+}
+
 export function applyConRegen(target, game) {
 	if (!game) return;
 	ensureHpConMod(game); // lazy hpconbon.2da (GemRB loads it at interface init, Interface.cpp:112)

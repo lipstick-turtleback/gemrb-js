@@ -28,6 +28,7 @@ import { hpTableName, maxHpAtLevel, thac0AtLevel } from "./levelup.js";
 import { info } from "./log.js";
 import { createRng } from "./rng.js";
 import { Scriptable, TYPE } from "./scriptable.js";
+import { getConHealAmount, OPCODE_REGENERATION } from "./spells.js";
 import { STAT, STATE } from "./stats.js";
 import { getHour, timeStruct } from "./time.js";
 
@@ -856,6 +857,23 @@ export class Game extends Scriptable {
 		this.lastHour = getHour(this.gameTime, this.time);
 		if (this.dayNightChange)
 			info("Game", "hour rolls over to {} (gameTime {})", this.lastHour, this.gameTime);
+		// Game.cpp:1459-1476: a skip of at least an hour fast-forward-heals the
+		// party — a regeneration effect heals-to-full (Heal(0), Actor.cpp:8162),
+		// else CON regen heals ticks/rate HP. Deviations: ResetCommentTime,
+		// AutoLockDoors (BG1) and MoveFamiliars (AT_DAYNIGHT) are unported; dead
+		// PCs are skipped (the applyConRegen convention — rest revival is separate).
+		if (ticks >= (this.time?.hourSize ?? 0)) {
+			for (const pc of this.party) {
+				if ((pc.hp ?? 0) <= 0) continue;
+				if ((pc.fxqueue?.countEffects(OPCODE_REGENERATION) ?? 0) > 0) {
+					pc.hp = pc.hpMax ?? pc.hp;
+				} else {
+					const rate = getConHealAmount(pc, this);
+					const amount = rate ? Math.floor(ticks / rate) : 0;
+					if (amount > 0) pc.hp = Math.min((pc.hp ?? 0) + amount, pc.hpMax ?? pc.hp);
+				}
+			}
+		}
 		return this.dayNightChange;
 	}
 

@@ -5837,3 +5837,18 @@ Parameter2). Both FX_APPLIED. New STAT.FORCESURGE=153 / SURGEMOD=154 (ie_stats.h
 The stats feed the wild-magic surge check; the surge mechanic itself (surge tables /
 random effects) remains unported. 5 pins in surge-modifier.test.js. Verify: unit 1152
 (1093 disc-gated-off), GRB_TEST_DATA=1 1152/1152, biome baseline, build:web ok.
+
+## 2026-11-13 — round 272: AdvanceTime >= 1h rest fast-forward heal (Game.cpp:1459-1476) landed
+
+Ported the AdvanceTime >= hour_size healing limb (the applyConRegen comment's documented
+"rest fast-forward consumer" gap). advanceTime(ticks) now, when ticks >= time.hourSize,
+heals each living party member: a live regeneration effect (op 98) heals-to-full
+(Heal(0), Actor.cpp:8162), else CON regen heals floor(ticks / GetConHealAmount) HP
+clamped to hpMax. New getConHealAmount(target, game) (Actor.cpp:3158-3169: hpconbon.2da
+column 3 seconds × tps) extracted beside applyConRegen. Deviations: ResetCommentTime,
+AutoLockDoors (BG1) and MoveFamiliars (AT_DAYNIGHT) unported; dead PCs skipped (the
+applyConRegen convention — rest revival is separate); the healOnly early-return is a
+rest-loop concern. Test gotcha pinned: the limb always skips >= hourSize, so a
+proportional (unclamped) heal needs a slow CON rate (60s/HP → 5 HP/hour). 5 pins in
+advancetime-heal.test.js. Verify: unit 1157 (1098 disc-gated-off), GRB_TEST_DATA=1
+1157/1157, biome baseline, build:web ok.
