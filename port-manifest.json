@@ -1670,14 +1670,26 @@
 			"functions": 13,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial"
+			"status": "verified",
+			"target": "packages/engine/src/core/DialogHandler.js",
+			"tests": [
+				"packages/engine/test/dialog-handler.test.js"
+			],
+			"round": 346,
+			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected."
 		},
 		"core/DialogHandler.h": {
 			"loc": 62,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/DialogHandler.js",
+			"tests": [
+				"packages/engine/test/dialog-handler.test.js"
+			],
+			"round": 346,
+			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected."
 		},
 		"core/DialogMgr.h": {
 			"loc": 23,
@@ -1886,11 +1898,12 @@
 			"status": "partial",
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
-				"packages/engine/test/script-variables.test.js"
+				"packages/engine/test/script-variables.test.js",
+				"packages/engine/test/dialog-handler.test.js"
 			],
-			"round": 343,
+			"round": 346,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js."
+			"notes": "Direct NoAction, Continue, Wait, WaitSync, SmallWait and SetInterrupt handlers registered; remaining handlers open. Variable writes, increments and timer handlers in VariableLinks.js. BreakInstants registered for dialog action queues."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,

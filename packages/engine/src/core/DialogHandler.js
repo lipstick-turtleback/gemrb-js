@@ -1,0 +1,370 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB core/DialogHandler.{h,cpp}. Presentation crosses the emit seam as
+// state, string references and option indices. The host projects them to UI.
+
+import {
+	DLG_TR_FINAL,
+	DLG_TR_IMMEDIATE,
+	DLG_TR_JOURNAL,
+	DLG_TR_SOLVED,
+	DLG_TR_TRIGGER,
+	DLG_TR_UNSOLVED,
+} from "@grb/core";
+import { ScriptableType } from "./Core.js";
+import {
+	DF_FREEZE_SCRIPTS,
+	DF_IN_DIALOG,
+	DF_INTERACT,
+	DF_OPENCONTINUEWINDOW,
+	DF_OPENENDWINDOW,
+	DF_POSTPONE_SCRIPTS,
+	DF_TALKCOUNT,
+	DF_UNBREAKABLE,
+} from "./DialogFlags.js";
+import { ACF_REALLOW_SCRIPTS } from "./GameScript/ScriptFlags.js";
+import { BitOp, GFFlags } from "./globals.js";
+import { ieStrRef } from "./ie_types.js";
+import { Point } from "./Region.js";
+import { IF } from "./Scriptable/Scriptable.js";
+
+const DIALOG_MOVE_SPEED = 75; // DialogHandler.cpp:25
+const CS_DIALOG = 8; // Game.h:72
+const EF_PORTRAIT = 4; // Interface.h:156
+const GAME_TOB = 5; // Game.h:198
+const { ST_ACTOR } = ScriptableType;
+const sameRef = (a, b) => a.toLowerCase() === b.toLowerCase();
+const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+export class DialogHandler {
+	constructor({
+		game,
+		gameControl,
+		runtime,
+		loadDialog,
+		loadTable = () => null,
+		dictionary = new Map(),
+		emit = () => {},
+		setCircleSize = () => {},
+		toggleViewsEnabled = () => {},
+		setCutSceneMode = () => {},
+		setEventFlag = () => {},
+		hasMessageArea = () => true,
+	}) {
+		Object.assign(this, {
+			game,
+			gameControl,
+			runtime,
+			loadDialog,
+			loadTable,
+			dictionary,
+			emit,
+			setCircleSize,
+			toggleViewsEnabled,
+			setCutSceneMode,
+			setEventFlag,
+			hasMessageArea,
+		});
+		// JournalSection { Main, Unsolved, Solved, User, UserBit } (Game.h:109–115).
+		this.sectionMap = runtime.hasFeature(GFFlags.JOURNAL_HAS_SECTIONS)
+			? [4, 1, 2, 0]
+			: [0, 0, 0, 0];
+		this.dlg = null;
+		this.ds = null;
+		this.speakerID = 0;
+		this.targetID = 0;
+		this.originalTargetID = 0;
+		this.initialState = -1;
+		this.prevViewPortLoc = new Point();
+	}
+
+	/** InitDialog (DialogHandler.cpp:51–128). */
+	initDialog(speaker, target, dialogRef, stateIndex = -1) {
+		this.dlg = null;
+		if (!dialogRef || dialogRef.startsWith("*")) return false;
+		this.dlg = this.loadDialog(dialogRef);
+		if (!this.dlg) {
+			this.runtime.log(
+				"error",
+				`Cannot start dialog (${dialogRef}): ${speaker.getName()} with ${target.getName()}`,
+			);
+			return false;
+		}
+		this.dlg.resRef = dialogRef;
+		const oldTarget = this.#getLocalActor(this.targetID);
+		this.setSpeaker(speaker);
+		this.setTarget(target);
+		if (!this.originalTargetID) this.originalTargetID = this.targetID;
+		if (asActor(target)) {
+			speaker.objects.LastTalker = this.targetID;
+			target.objects.LastTalker = this.speakerID;
+			this.setCircleSize(target);
+		}
+		if (oldTarget) this.setCircleSize(oldTarget);
+		if (!this.gameControl) return false;
+
+		const continuing = this.initialState !== -1;
+		if (continuing && this.originalTargetID !== this.targetID) {
+			this.initialState = stateIndex | 0;
+		} else {
+			this.initialState = this.dlg.findFirstState(target, this.runtime);
+			if (continuing && this.initialState < 0) this.initialState = stateIndex | 0;
+		}
+		if (this.initialState < 0) {
+			this.runtime.log("debug", "Could not find a proper state");
+			return false;
+		}
+		this.toggleViewsEnabled(false, "NOT_DLG");
+		const { origin } = this.gameControl.viewport();
+		this.prevViewPortLoc = new Point(origin.x, origin.y);
+		this.gameControl.moveViewportTo(target.Pos, true, DIALOG_MOVE_SPEED);
+		const freeze = this.dlg.Flags & 7 ? 0 : DF_FREEZE_SCRIPTS;
+		this.gameControl.setDialogueFlags(DF_IN_DIALOG | freeze, BitOp.OR);
+		return true;
+	}
+
+	/** EndDialog (DialogHandler.cpp:131–175). */
+	endDialog(tryToBreak = false) {
+		if (!this.dlg || (tryToBreak && this.gameControl.getDialogueFlags() & DF_UNBREAKABLE)) return;
+		this.emit({ type: "clear" });
+		const speaker = this.getSpeaker();
+		const target = asActor(this.getTarget());
+		this.setTarget(null);
+		this.setSpeaker(null);
+		this.originalTargetID = 0;
+		speaker?.leftDialog();
+		if (target) {
+			target.leftDialog();
+			this.setCircleSize(target);
+		}
+		this.ds = null;
+		this.dlg = null;
+		this.toggleViewsEnabled(true, "NOT_DLG");
+		this.emit({ type: "ended" });
+		this.game.setControlStatus(CS_DIALOG, BitOp.NAND);
+		this.gameControl.setDialogueFlags(0, BitOp.SET);
+		this.gameControl.moveViewportTo(this.prevViewPortLoc, false, DIALOG_MOVE_SPEED);
+		this.setEventFlag(EF_PORTRAIT);
+	}
+
+	/** DialogChooseInitial (DialogHandler.cpp:230–257). */
+	#chooseInitial(target) {
+		if (asActor(target)) {
+			const flags = this.gameControl.getDialogueFlags();
+			if (flags & DF_TALKCOUNT) {
+				this.gameControl.setDialogueFlags(DF_TALKCOUNT, BitOp.NAND);
+				target.TalkCount = (target.TalkCount + 1) >>> 0;
+			} else if (flags & DF_INTERACT) {
+				this.gameControl.setDialogueFlags(DF_INTERACT, BitOp.NAND);
+				target.InteractCount = (target.InteractCount + 1) >>> 0;
+			}
+		}
+		if (!this.runtime.hasFeature(GFFlags.RULES_3ED) && !(target.getInternalFlag() & IF.NOINT))
+			target.stop();
+	}
+
+	/** UpdateJournalForTransition (DialogHandler.cpp:35–48). */
+	#updateJournal(transition) {
+		if (!(transition.Flags & DLG_TR_JOURNAL)) return;
+		const index =
+			Number(Boolean(transition.Flags & DLG_TR_UNSOLVED)) |
+			(Number(Boolean(transition.Flags & DLG_TR_SOLVED)) << 1);
+		this.game.addJournalEntry(
+			transition.journalStrRef,
+			this.sectionMap[index],
+			(transition.Flags >>> 16) & 0xff,
+		);
+	}
+
+	/** FindBanter and external target lookup (DialogHandler.cpp:180–193,313–350). */
+	#redirectTarget(target, ref) {
+		const original = this.#getLocalActor(this.originalTargetID);
+		if (original && sameRef(original.getDialog(), ref)) return original;
+		const area = target.getCurrentArea();
+		if (!area) return null;
+		const byDialog = area.getScriptableByDialog(ref);
+		if (byDialog) return byDialog;
+		const table = this.loadTable("interdia");
+		if (table) {
+			const col = table.getColumnIndex(this.game.expansion === GAME_TOB ? "25FILE" : "FILE");
+			const row = table.findTableValue(col, ref);
+			const banter = row >= 0 ? area.getActorByScriptName(table.getRowName(row)) : null;
+			if (banter) return banter;
+		}
+		return this.runtime.hasFeature(GFFlags.AREA_OVERRIDE) ? area.getItemByDialog(ref) : null;
+	}
+
+	/** DialogChooseTransition (DialogHandler.cpp:259–367). */
+	#chooseTransition(transition, target, speaker) {
+		this.#updateJournal(transition);
+		if (transition.textStrRef !== ieStrRef.INVALID) {
+			this.emit({
+				type: "line",
+				entity: speaker,
+				strRef: transition.textStrRef,
+				reply: true,
+				allowZero: true,
+			});
+		}
+		target.immediateEvent();
+		target.processActions(this.runtime);
+		const { actions } = transition;
+		if (actions.length) {
+			if (!(target.getInternalFlag() & IF.NOINT)) target.releaseCurrentAction();
+			target.addAction(this.runtime.generateAction("SetInterrupt(FALSE)"), this.runtime);
+			if (
+				!this.runtime.hasFeature(GFFlags.AREA_OVERRIDE) &&
+				!this.runtime.hasFeature(GFFlags.RULES_3ED) &&
+				!(transition.Flags & DLG_TR_IMMEDIATE)
+			) {
+				target.addAction(this.runtime.generateAction("BreakInstants()"), this.runtime);
+			}
+			for (const [i, action] of actions.entries()) {
+				if (i === actions.length - 1) action.flags |= ACF_REALLOW_SCRIPTS;
+				target.addAction(action, this.runtime);
+			}
+			target.addAction(this.runtime.generateAction("SetInterrupt(TRUE)"), this.runtime);
+		}
+		if (transition.Flags & DLG_TR_FINAL) {
+			if (actions.length) this.gameControl.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.OR);
+			this.endDialog();
+			this.emit({ type: "separator" });
+			return -1;
+		}
+
+		this.setCutSceneMode(false);
+		const index = transition.stateIndex | 0;
+		const ref = transition.Dialog;
+		if (!ref || sameRef(ref, this.dlg.resRef)) return index;
+		target.leftDialog();
+		const next = this.#redirectTarget(target, ref);
+		if (!next) {
+			this.runtime.log("warning", "Can't redirect dialog");
+			this.endDialog();
+			return -1;
+		}
+		const old = this.#getLocalActor(this.targetID);
+		this.setTarget(next);
+		if (asActor(next)) this.setCircleSize(next);
+		if (old) this.setCircleSize(old);
+		if (!this.initDialog(speaker, next, ref, index)) {
+			this.endDialog();
+			return -1;
+		}
+		return index;
+	}
+
+	/** GetDialogOptions (DialogHandler.cpp:195–228). */
+	#presentOptions(target) {
+		const options = [];
+		let count = 0;
+		for (let i = this.ds.transitionsCount - 1; i >= 0; i--) {
+			const transition = this.ds.transitions[i];
+			if (!transition) continue; // Missing importer records are skipped.
+			const passes = () =>
+				!(transition.Flags & DLG_TR_TRIGGER) ||
+				!transition.condition ||
+				this.runtime.evaluateCondition(transition.condition, target);
+			if (!passes()) continue;
+			count++;
+			if (transition.textStrRef !== ieStrRef.INVALID) {
+				options.push({ index: i, strRef: transition.textStrRef });
+				continue;
+			}
+			this.dictionary.set("DialogOption", i);
+			if (transition.Flags & DLG_TR_FINAL) {
+				this.gameControl.setDialogueFlags(DF_OPENENDWINDOW, BitOp.OR);
+				break;
+			}
+			if (!passes()) continue; // GemRB rechecks a textless Continue condition.
+			this.gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW, BitOp.OR);
+			break;
+		}
+		this.emit({ type: "options", options: options.reverse() });
+		if (!count) {
+			this.runtime.log("warning", "There were no valid dialog options!");
+			this.gameControl.setDialogueFlags(DF_OPENENDWINDOW, BitOp.OR);
+		}
+	}
+
+	/** DialogChoose (DialogHandler.cpp:369–449). */
+	dialogChoose(choice = -1) {
+		const speaker = this.getSpeaker();
+		let target = this.getTarget();
+		if (!this.hasMessageArea() || !speaker || !target) {
+			this.runtime.log("error", "Dialog aborted: missing message area or participant");
+			this.endDialog();
+			return false;
+		}
+		let index;
+		if (choice >>> 0 === 0xffffffff) {
+			index = this.initialState;
+			if (index < 0) {
+				this.endDialog();
+				return false;
+			}
+			this.#chooseInitial(target);
+		} else {
+			const transition = this.ds?.transitions[choice >>> 0];
+			if (!transition) return false;
+			index = this.#chooseTransition(transition, target, speaker);
+			if (index < 0) return false;
+			target = this.getTarget();
+		}
+		this.ds = this.dlg?.getState(index);
+		if (!this.ds) {
+			this.runtime.log("warning", "Can't find next dialog");
+			this.endDialog();
+			return false;
+		}
+		this.emit({ type: "state", index, target });
+		this.emit({
+			type: "line",
+			entity: target,
+			strRef: this.ds.StrRef,
+			reply: false,
+			allowZero: false,
+		});
+		this.#presentOptions(target);
+		return true;
+	}
+
+	/** Current-area participant lookups (DialogHandler.cpp:451–480). */
+	#getLocalActor(id) {
+		return id ? (this.game?.getCurrentArea()?.getActorByGlobalID(id) ?? null) : null;
+	}
+
+	getSpeaker() {
+		return this.#getLocalActor(this.speakerID);
+	}
+
+	getTarget() {
+		return this.targetID
+			? (this.game?.getCurrentArea()?.getScriptableByGlobalID(this.targetID) ?? null)
+			: null;
+	}
+
+	/** Participant checks and dictionary state (DialogHandler.h:30, DialogHandler.cpp:482–517). */
+	isSpeaker(entity) {
+		return this.speakerID === entity.getGlobalID();
+	}
+
+	isTarget(entity) {
+		return this.targetID === entity.getGlobalID();
+	}
+
+	inDialog(entity) {
+		return this.isSpeaker(entity) || this.isTarget(entity);
+	}
+
+	setSpeaker(entity) {
+		this.dictionary.set("DLG_SPEAKER", Number(asActor(entity)?.InParty ?? 0));
+		this.speakerID = entity?.getGlobalID() ?? 0;
+		return this.speakerID;
+	}
+
+	setTarget(entity) {
+		this.dictionary.set("DLG_TARGET", Number(asActor(entity)?.InParty ?? 0));
+		this.targetID = entity?.getGlobalID() ?? 0;
+		return this.targetID;
+	}
+}

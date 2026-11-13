@@ -1,0 +1,343 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+	DLG_TR_FINAL,
+	DLG_TR_IMMEDIATE,
+	DLG_TR_JOURNAL,
+	DLG_TR_TRIGGER,
+	DLG_TR_UNSOLVED,
+	parseIds,
+} from "@grb/core";
+import {
+	DF_FREEZE_SCRIPTS,
+	DF_IN_DIALOG,
+	DF_INTERACT,
+	DF_OPENCONTINUEWINDOW,
+	DF_OPENENDWINDOW,
+	DF_POSTPONE_SCRIPTS,
+	DF_TALKCOUNT,
+	DF_UNBREAKABLE,
+} from "../src/core/DialogFlags.js";
+import { ACF_REALLOW_SCRIPTS } from "../src/core/GameScript/ScriptFlags.js";
+import {
+	Actor,
+	Dialog,
+	DialogHandler,
+	GFFlags,
+	IF,
+	ieStrRef,
+	initializeIEScript,
+	Point,
+	Region,
+	ScriptRuntime,
+	setBits,
+	Table,
+	TRIGGER,
+} from "../src/index.js";
+
+const action = (actionID) => ({ actionID, flags: 0, objects: [null, null, null] });
+const transition = (overrides = {}) => ({
+	Flags: 0,
+	textStrRef: ieStrRef.INVALID,
+	journalStrRef: ieStrRef.INVALID,
+	condition: null,
+	actions: [],
+	Dialog: "",
+	stateIndex: 0,
+	...overrides,
+});
+const state = (...transitions) => ({
+	StrRef: 100,
+	condition: { triggers: [] },
+	transitions,
+	transitionsCount: transitions.length,
+});
+const dialog = (...states) =>
+	new Dialog(
+		"",
+		0,
+		states.map((_, i) => i),
+		states,
+	);
+
+function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
+	const speaker = new Actor({ InParty: 2 });
+	const target = new Actor();
+	const redirect = new Actor();
+	const actors = [speaker, target, redirect];
+	const events = [];
+	const journal = [];
+	const dialogs = new Map();
+	const logs = [];
+	const area = {
+		getActorByGlobalID: (id) => actors.find((actor) => actor.getGlobalID() === id),
+		getScriptableByGlobalID: (id) => area.getActorByGlobalID(id),
+		getScriptableByDialog: (ref) => actors.find((actor) => actor.getDialog() === ref),
+		getActorByScriptName: (name) =>
+			actors.find((actor) => actor.getScriptName().toLowerCase() === name.toLowerCase()),
+		getItemByDialog: () => null,
+	};
+	for (const actor of actors) actor.setMap(area);
+	target.setPos(new Point(10, 20));
+	const game = {
+		getCurrentArea: () => area,
+		addJournalEntry: (...entry) => journal.push(entry),
+		setControlStatus: (value) => events.push({ type: "control", value }),
+	};
+	const gameControl = {
+		viewport: () => new Region(7, 8, 100, 80),
+		moveViewportTo: (point, center, speed) =>
+			events.push({ type: "viewport", point, center, speed }),
+		getDialogueFlags: () => flags,
+		setDialogueFlags: (value, op) => {
+			flags = setBits(flags, value, op);
+		},
+	};
+	const runtime = new ScriptRuntime({
+		hasFeature: (flag) => features.includes(flag),
+		triggers: { 1: () => 0 },
+		generateAction: (text) =>
+			action(["SetInterrupt(FALSE)", "BreakInstants()", "SetInterrupt(TRUE)"].indexOf(text) + 1),
+		actions: { 1: () => {}, 2: () => {}, 3: () => {}, 9: () => events.push({ type: "prior" }) },
+		log: (...entry) => logs.push(entry),
+	});
+	const handler = new DialogHandler({
+		game,
+		gameControl,
+		runtime,
+		loadTable,
+		loadDialog: (ref) => dialogs.get(ref),
+		emit: (event) => events.push(event),
+		setCircleSize: (actor) => events.push({ type: "circle", actor }),
+		toggleViewsEnabled: (enabled) => events.push({ type: "views", enabled }),
+		setCutSceneMode: (enabled) => events.push({ type: "cutscene", enabled }),
+		setEventFlag: (flag) => events.push({ type: "event", flag }),
+	});
+	return {
+		speaker,
+		target,
+		redirect,
+		actors,
+		area,
+		game,
+		gameControl,
+		runtime,
+		handler,
+		dialogs,
+		events,
+		journal,
+		logs,
+	};
+}
+
+test("opening a dialogue sets participants and flags before consuming TalkCount", () => {
+	const { speaker, target, dialogs, handler, events, gameControl, runtime } = scene();
+	const opening = dialog(state());
+	opening.initialStates[0].condition = { triggers: [{ triggerID: 2 }] };
+	runtime.triggers[2] = (actor) => Number(actor.TalkCount === 0);
+	dialogs.set("intro", opening);
+	target.addAction(action(9));
+	assert.equal(handler.initDialog(speaker, target, "*invalid"), false);
+	assert.equal(handler.initDialog(speaker, target, "intro"), true);
+	assert.equal(target.TalkCount, 0);
+	assert.equal(handler.dictionary.get("DLG_SPEAKER"), 2);
+	assert.equal(handler.dictionary.get("DLG_TARGET"), 0);
+	assert.equal(target.objects.LastTalker, speaker.getGlobalID());
+	assert.equal(speaker.objects.LastTalker, target.getGlobalID());
+	assert.equal(handler.inDialog(target), true);
+	assert.equal(gameControl.getDialogueFlags(), DF_TALKCOUNT | DF_IN_DIALOG | DF_FREEZE_SCRIPTS);
+	assert.equal(handler.dialogChoose(), true);
+	assert.equal(target.TalkCount, 1);
+	assert.equal(target.getNextAction(), null);
+	assert.ok(gameControl.getDialogueFlags() & DF_OPENENDWINDOW);
+	assert.ok(events.some((e) => e.type === "line" && e.entity === target));
+});
+
+test("IWD2 consumes InteractCount and keeps preexisting actions on opening", () => {
+	const { speaker, target, dialogs, handler, gameControl } = scene({
+		features: [GFFlags.RULES_3ED],
+		flags: DF_INTERACT,
+	});
+	const opening = dialog(state());
+	opening.Flags = 1;
+	dialogs.set("intro", opening);
+	target.addAction(action(9));
+	assert.ok(handler.initDialog(speaker, target, "intro"));
+	assert.ok(handler.dialogChoose());
+	assert.equal(target.InteractCount, 1);
+	assert.equal(gameControl.getDialogueFlags() & (DF_INTERACT | DF_FREEZE_SCRIPTS), 0);
+	assert.equal(target.getNextAction().actionID, 9);
+});
+
+test("option scanning is descending, rechecks a textless Continue, and publishes ascending visible replies", () => {
+	const { speaker, target, dialogs, handler, events, gameControl, runtime } = scene();
+	let calls = 0;
+	runtime.triggers[2] = () => ++calls && 1;
+	dialogs.set(
+		"intro",
+		dialog(
+			state(
+				transition({ textStrRef: 5 }),
+				transition({ Flags: DLG_TR_TRIGGER, condition: { triggers: [{ triggerID: 2 }] } }),
+				transition({ textStrRef: 6 }),
+				transition({ textStrRef: 7 }),
+				transition({
+					Flags: DLG_TR_TRIGGER,
+					textStrRef: 8,
+					condition: { triggers: [{ triggerID: 1 }] },
+				}),
+			),
+		),
+	);
+	handler.initDialog(speaker, target, "intro");
+	handler.dialogChoose();
+	assert.equal(calls, 2);
+	assert.equal(handler.dictionary.get("DialogOption"), 1);
+	assert.ok(gameControl.getDialogueFlags() & DF_OPENCONTINUEWINDOW);
+	assert.deepEqual(events.findLast((event) => event.type === "options").options, [
+		{ index: 2, strRef: 6 },
+		{ index: 3, strRef: 7 },
+	]);
+	assert.equal(handler.dialogChoose(99), false);
+	assert.ok(handler.dlg);
+});
+
+test("final transitions drain prior work, queue dialogue actions, write the journal and restore views", () => {
+	const { speaker, target, dialogs, handler, events, journal, gameControl } = scene({
+		features: [GFFlags.JOURNAL_HAS_SECTIONS],
+	});
+	const payload = action(8);
+	dialogs.set(
+		"intro",
+		dialog(
+			state(
+				transition({
+					Flags: DLG_TR_FINAL | DLG_TR_JOURNAL | DLG_TR_UNSOLVED | (23 << 16),
+					journalStrRef: 44,
+					textStrRef: 0,
+					actions: [payload],
+				}),
+			),
+		),
+	);
+	handler.initDialog(speaker, target, "intro");
+	handler.dialogChoose();
+	target.addAction(action(9));
+	assert.equal(handler.dialogChoose(0), false);
+	assert.deepEqual(journal, [[44, 1, 23]]);
+	assert.deepEqual(
+		target.actionQueue.map((a) => a.actionID),
+		[1, 2, 8, 3],
+	);
+	assert.ok(payload.flags & ACF_REALLOW_SCRIPTS);
+	assert.ok(events.some((e) => e.type === "prior"));
+	assert.ok(events.some((e) => e.reply && e.strRef === 0 && e.allowZero));
+	assert.equal(handler.dlg, null);
+	assert.equal(handler.getSpeaker(), null);
+	assert.equal(handler.dictionary.get("DLG_TARGET"), 0);
+	assert.equal(gameControl.getDialogueFlags() & DF_POSTPONE_SCRIPTS, 0);
+	assert.ok(speaker.matchTrigger(TRIGGER.wasindialog));
+	assert.ok(target.matchTrigger(TRIGGER.wasindialog));
+	assert.deepEqual(
+		events.findLast((e) => e.type === "viewport"),
+		{
+			type: "viewport",
+			point: new Point(7, 8),
+			center: false,
+			speed: 75,
+		},
+	);
+});
+
+test("unbreakable dialogue resists a break attempt and immediate actions omit BreakInstants", () => {
+	const { speaker, target, dialogs, handler } = scene({ flags: DF_UNBREAKABLE });
+	dialogs.set(
+		"intro",
+		dialog(state(transition({ Flags: DLG_TR_FINAL | DLG_TR_IMMEDIATE, actions: [action(8)] }))),
+	);
+	handler.initDialog(speaker, target, "intro");
+	handler.endDialog(true);
+	assert.ok(handler.dlg);
+	handler.dialogChoose();
+	handler.dialogChoose(0);
+	assert.equal(handler.dlg, null);
+	assert.deepEqual(
+		target.actionQueue.map((a) => a.actionID),
+		[1, 8, 3],
+	);
+});
+
+test("external links switch target, prefer the original actor on return and present the explicit state", () => {
+	const { speaker, target, redirect, dialogs, handler, events } = scene();
+	target.setDialog("intro");
+	redirect.setDialog("other");
+	dialogs.set("intro", dialog(state(transition({ Dialog: "other", stateIndex: 1 })), state()));
+	const linkedState = state(transition({ Dialog: "intro", stateIndex: 1 }));
+	linkedState.condition = null;
+	dialogs.set("other", dialog(state(), linkedState));
+	handler.initDialog(speaker, target, "intro");
+	handler.dialogChoose();
+	assert.ok(handler.dialogChoose(0));
+	assert.equal(handler.getTarget(), redirect);
+	assert.equal(handler.initialState, 1);
+	assert.ok(target.matchTrigger(TRIGGER.wasindialog));
+	assert.ok(handler.dialogChoose(0));
+	assert.equal(handler.getTarget(), target);
+	assert.equal(handler.initialState, 0);
+	assert.equal(events.findLast((e) => e.type === "state").index, 1);
+});
+
+test("external links try banter then PST items and end when the target disappears", () => {
+	const table = new Table("2DA V1.0\n0\nFILE 25FILE\nBanterNPC base banter");
+	const { speaker, target, redirect, dialogs, handler, game, area, actors } = scene({
+		features: [GFFlags.AREA_OVERRIDE],
+		loadTable: () => table,
+	});
+	game.expansion = 5;
+	redirect.setScriptName("BanterNPC");
+	area.getItemByDialog = (ref) => (ref === "item" ? target : null);
+	dialogs.set("intro", dialog(state(transition({ Dialog: "banter" }))));
+	dialogs.set("banter", dialog(state(transition({ Dialog: "item" }))));
+	dialogs.set("item", dialog(state()));
+	handler.initDialog(speaker, target, "intro");
+	handler.dialogChoose();
+	assert.ok(handler.dialogChoose(0));
+	assert.equal(handler.getTarget(), redirect);
+	assert.ok(handler.dialogChoose(0));
+	assert.equal(handler.getTarget(), target);
+	actors.splice(actors.indexOf(speaker), 1);
+	assert.equal(handler.dialogChoose(0), false);
+	assert.equal(handler.dlg, null);
+	assert.equal(target.getInternalFlag() & IF.ACTIVE, 0);
+});
+
+test("registered BreakInstants keeps later dialogue instants queued until processing", () => {
+	const symbols = {
+		trigger: parseIds("IDS"),
+		action: parseIds("IDS\n1 BreakInstants()\n2 SetInterrupt(I:State*boolean)"),
+		object: parseIds("IDS"),
+		instant: parseIds("IDS\n2 SetInterrupt"),
+		boolean: parseIds("IDS\n0 False\n1 True"),
+	};
+	const { runtime } = initializeIEScript({
+		loadSymbol: (name) => symbols[name],
+		loadTable: () => new Table("2DA V1.0\n0\nDATA\nOBJECT_IDS_COUNT 0\nMAX_OBJECT_NESTING 5"),
+		inDialog: () => true,
+	});
+	const actor = new Actor({ scriptRuntime: runtime });
+	actor.setMap({});
+	actor.addAction(runtime.generateAction("SetInterrupt(FALSE)"));
+	assert.ok(actor.InternalFlags & IF.NOINT);
+	actor.addAction(runtime.generateAction("BreakInstants()"));
+	actor.addAction(runtime.generateAction("SetInterrupt(TRUE)"));
+	assert.ok(actor.InternalFlags & IF.NOINT);
+	assert.deepEqual(
+		actor.actionQueue.map((entry) => entry.actionID),
+		[1, 2],
+	);
+	actor.processActions();
+	assert.equal(actor.InternalFlags & IF.NOINT, 0);
+	assert.equal(actor.getNextAction(), null);
+});

@@ -27,6 +27,7 @@ export {
 } from "./core/Core.js";
 export { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
 export { Dialog } from "./core/Dialog.js";
+export { DialogHandler } from "./core/DialogHandler.js";
 export {
 	Effect,
 	FX_DURATION,

@@ -16,6 +16,7 @@ const noAction = () => {}; // Actions.cpp:98–101
 
 export const actionLinks = [
 	["actionoverride", noAction, AF_INVALID], // GameScript.cpp:488
+	["breakinstants", (sender) => sender.releaseCurrentAction(), AF_BLOCKING], // Actions.cpp:6531–6537
 	["continue", () => {}, AF_IMMEDIATE | AF_CONTINUE], // Actions.cpp:1957
 	["noaction", noAction, 0],
 	[

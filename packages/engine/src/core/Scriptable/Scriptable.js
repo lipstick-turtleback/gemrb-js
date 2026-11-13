@@ -10,6 +10,7 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
+import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import {
 	ACF_OVERRIDE,
 	AF_DLG_INSTANT,
@@ -40,7 +41,6 @@ export const AI_SCRIPT_LEVEL = 4; // GameScript.h:340
 const CS_PARTY_AI = 1; // Game.h:68
 const SELECT_QUIET = 2; // Game.h:58
 const EF_PORTRAIT = 4; // Interface.h:156
-const DF_POSTPONE_SCRIPTS = 256; // GameControlDefs.h:17
 const BATTLE_SONG = 1; // Actor.h:50–56
 const SHAMAN_DANCE = 5;
 

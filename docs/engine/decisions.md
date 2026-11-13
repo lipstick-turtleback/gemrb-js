@@ -7688,3 +7688,23 @@ conditions and empty transition conditions
   and condition presence rules. Tests cover both format versions and
   import an original AJANTI transition before running its compiled action.
   Conversation lifecycle remains in the DialogHandler work.
+
+## 2026-11-13 — round 346: structural dialogue lifecycle (wave 8)
+
+Ported DialogHandler initialization, state presentation, transition action
+queues, journal routing, external redirects, and teardown
+(`DialogHandler.cpp:24–517`). The handler uses the structural Dialog model
+and script runtime. It emits string references and options to the host
+and uses injected game-control and area services. The
+[dialog spec](specs/dialog.md#5-executing-a-transition-dialogchoosetransition-259)
+records the lifecycle details.
+
+- Preserved the recheck of conditional textless Continue, the explicit
+  linked state on redirect, and the full dialogue-flag reset at teardown
+  (`DialogHandler.cpp:195–228,294–367,170–174`).
+- Ported `BreakInstants` as a release-only blocking opcode. Its position
+  in the queue prevents later instants from executing at admission
+  (`Actions.cpp:6531–6537`, `Scriptable.cpp:392–410`).
+- Guarded missing transition records and missing banter rows in the JS
+  handler. StartDialogue action routing and host UI integration remain
+  separate work.

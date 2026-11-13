@@ -8,11 +8,11 @@
 // fade-alpha math keeps the upstream double-precision expression.
 
 import { distance } from "./Core.js";
+import { DF_FREEZE_SCRIPTS } from "./DialogFlags.js";
 import { Point, Region } from "./Region.js";
 import { RandomPoint } from "./RNG.js";
 
-/** DF_FREEZE_SCRIPTS (GameControlDefs.h:12). */
-export const DF_FREEZE_SCRIPTS = 8;
+export { DF_FREEZE_SCRIPTS };
 
 export class GlobalTimer {
 	constructor(services = {}) {

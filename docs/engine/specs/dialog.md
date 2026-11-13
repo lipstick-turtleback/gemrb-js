@@ -153,7 +153,7 @@ GUI: show options; player pick → DialogChoose(x); END/CONTINUE windows
 
 ```
 tr = ds->transitions[choose]
-journal: if TR_JOURNAL → AddJournalEntry(journalStrRef, section, time)
+journal: if TR_JOURNAL → AddJournalEntry(journalStrRef, section, group)
          section = unsolved|solved bits → 1|2 (+ADDJOURNAL at flags>>16)
 display player's text (DIALOGPARTY color, ALLOW_ZERO for PST)
 target.ImmediateEvent(); target.ProcessActions()    # drain queue first
@@ -176,10 +176,22 @@ if tr.dialog not empty && != current dialog:      # EXTERNAL LINK
     InitDialog(speaker, newTarget, tr.dialog, si)   # recursion
 ```
 
-`EndDialog(try_to_break)`: restores viewport enable, clears
-`DF_IN_DIALOG`/`DF_OPEN*WINDOW`, releases `DF_FREEZE_SCRIPTS`, actors
-resume (`ACF_REALLOW_SCRIPTS` on the final action gates the NPC
-re-enabling its scripts).
+`EndDialog(try_to_break)` honors `DF_UNBREAKABLE` for a break attempt.
+It clears the participant IDs and dialogue flags, sends the actor
+`LeftDialog` triggers and restores the saved viewport. The final transition
+sets `DF_POSTPONE_SCRIPTS` before ending and the native end path then resets
+the full flag word to zero. The last queued action still carries
+`ACF_REALLOW_SCRIPTS` (`DialogHandler.cpp:131–175,273–299`).
+
+The structural handler resolves participants by ID in the current area.
+It emits state, line and reply-option events with string references for
+presentation. During option scanning a conditional textless Continue
+evaluates its condition again after storing its index. For external links,
+the initial-state lookup may run again when returning to the original
+target, but the state displayed by the transition is the linked index.
+Banter links use `interdia`'s `25FILE` column for ToB and `FILE` elsewhere.
+A missing banter row proceeds to the next fallback, and missing transition
+records are skipped (`DialogHandler.cpp:73–110,180–228,306–367,451–517`).
 
 ## 6. Interlocks with the rest of the engine
 

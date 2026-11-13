@@ -179,6 +179,8 @@ export class Actor extends Movable {
 		// Timers (Actor.h) — the delayed-HP hack state
 		this.Timers = { checkHP: 0, checkHPTime: 0, lastConBonus: 0 };
 		this.InParty = services.InParty ?? false; // Actor.h:466
+		this.TalkCount = services.TalkCount ?? 0;
+		this.InteractCount = services.InteractCount ?? 0;
 		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
 		this.lastSave = { savingThrow: [0, 0, 0, 0, 0], prevType: -1, prevRoll: 0 };
 		// LastDamageType (Actor.h:519) — the damage bits of the most recent hit
