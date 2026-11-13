@@ -983,6 +983,14 @@
 			"notes": "Round 288: turn-undead resolution. NOTURNABLE/self gate, turnlevel+RAND(0,3) vs level+death(7)/panic(3) thresholds, undead destroy/panic, non-undead evil-cleric+paladin gate. CanSee simplified; evil-cleric control effect + GetPaladinLevel follow-ups. 9 pins turn-undead.test.js.",
 			"tests": ["packages/sim/test/turn-undead.test.js"],
 			"round": 288
+		},
+		{
+			"source": "core/Scriptable/Actor.cpp:5434-5446 (Turn evil-cleric control); plugins/FXOpcodes/FXOpcodes.cpp:476 (ControlCreature op 241 = charm handler)",
+			"target": "packages/sim/src/spells.js (turnUndead evil-cleric control branch + op 241 → fxSetCharmedState)",
+			"status": "ported",
+			"notes": "Round 289: evil-cleric turn-undead control. Evil cleric at/above death threshold controls (op 241 charm, GEN_UNDEAD gate, dire charm p2=3, 10 rounds) instead of destroying; good cleric destroys. control_undead fallback also maps to charm. 2 new pins (11 total turn-undead).",
+			"tests": ["packages/sim/test/turn-undead.test.js"],
+			"round": 289
 		}
 	]
 }

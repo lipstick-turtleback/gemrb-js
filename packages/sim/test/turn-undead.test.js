@@ -141,3 +141,23 @@ test("op 110 self-target is refused", () => {
 	ensureFxqueue(cleric).applyEffectOnTarget(effect, cleric, g);
 	assert.ok(!isDead(cleric), "self-turn refused");
 });
+
+test("an evil cleric controls (not destroys) an undead at the death threshold", () => {
+	const g = setup();
+	const cleric = makeActor({ general: GEN_HUMANOID, ea: 255 }); // evil
+	const target = makeActor({ level: 1, ea: 255 });
+	turnUndead(target, cleric, 8, g); // 8 >= 1 + 7
+	assert.ok(!isDead(target), "controlled, not destroyed");
+	const control = target.fxqueue.effects.find((f) => f.opcode === 241);
+	assert.ok(control, "control_creature (op 241) effect queued");
+	assert.equal(control.parameter1, GEN_UNDEAD, "GEN_UNDEAD race gate");
+	assert.equal(control.parameter2, 3, "dire charm");
+});
+
+test("a good cleric still destroys an undead at the death threshold", () => {
+	const g = setup();
+	const cleric = makeActor({ general: GEN_HUMANOID, ea: 2 }); // good
+	const target = makeActor({ level: 1, ea: 255 });
+	turnUndead(target, cleric, 8, g);
+	assert.ok(isDead(target), "good cleric destroys");
+});

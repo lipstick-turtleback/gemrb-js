@@ -6168,3 +6168,15 @@ Deviations: CanSee simplified to "cleric alive + not invisible to the target" (L
 unported); the evil-cleric control effect + GetPaladinLevel are follow-ups (paladinLevel
 seam). 9 pins in turn-undead.test.js. Verify: unit 1289 (1230 disc-gated-off),
 GRB_TEST_DATA=1 1289/1289, biome 12 baseline warnings, build:web ok. e2e skipped.
+
+## 2026-11-13 — round 289: evil-cleric turn-undead control (ControlCreature op 241)
+
+Completed the turn-undead evil-cleric branch (the round-288 follow-up). An evil cleric
+at/above the death threshold now CONTROLS the undead instead of destroying it: turnUndead
+applies a control_creature effect (op 241, the charm handler) with the GEN_UNDEAD race
+gate (Parameter1), dire charm (Parameter2=3), 10 rounds (Actor.cpp:5434–5446).
+ControlCreature (op 241, effects.ids 0xf1) maps to the same fxSetCharmedState handler as
+op 5 (FXOpcodes.cpp:476 "same as charm"); control_undead (the fallback when
+control_creature is absent) also maps to charm. A good cleric still destroys (:5448).
+2 new pins in turn-undead.test.js (11 total). Verify: unit 1291 (1232 disc-gated-off),
+GRB_TEST_DATA=1 1291/1291, biome 12 baseline warnings, build:web ok. e2e skipped.

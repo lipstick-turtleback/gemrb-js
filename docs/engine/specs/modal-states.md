@@ -217,11 +217,14 @@ IE_TURNUNDEADLEVEL (:3688–3695).
 - non-undead (GENERAL ≠ GEN_UNDEAD=4): only an evil cleric with a paladin level
   turns; at/above paladinLevel + TURN_DEATH_LVL_MOD → panic (:5412–5424).
 - undead: AddTrigger(TRIGGER_TURNEDBY=0x8); at/above level + TURN_DEATH_LVL_MOD(7)
-  → destroy (the evil-cleric control_creature/control_undead effect is an unported
-  follow-up, so it falls through to Die like BG1, :5448); at/above level +
-  TURN_PANIC_LVL_MOD(3) → panic (:5449).
+  → an evil cleric controls (control_creature op 241, the charm handler, GEN_UNDEAD
+  gate + dire-charm Parameter2=3, 10 rounds, :5434–5446 — landed round 289), a good
+  cleric destroys (:5448); at/above level + TURN_PANIC_LVL_MOD(3) → panic (:5449).
 
 The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
 TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fxSetPanicState (op 24).
-Deviations: CanSee LOS/range legs unported; the evil-cleric control effect and
-GetPaladinLevel (paladinLevel seam) are follow-ups. 9 pins in turn-undead.test.js.
+ControlCreature (op 241, effects.ids 0xf1) maps to the same fxSetCharmedState handler
+as op 5 (FXOpcodes.cpp:476 "same as charm"). Deviations: CanSee LOS/range legs
+unported; GetPaladinLevel (paladinLevel seam) is a follow-up; control_undead (the
+fallback when control_creature is absent) also maps to charm. 11 pins in
+turn-undead.test.js.

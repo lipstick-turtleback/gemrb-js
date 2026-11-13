@@ -1396,9 +1396,32 @@ export function turnUndead(target, cleric, baseTurn, game) {
 	// :5428 undead.
 	target.addTrigger?.(TRIGGER_TURNEDBY, cleric.globalId);
 	if (turnlevel >= level + TURN_DEATH_LVL_MOD) {
-		// :5434 evil cleric controls (control_creature/control_undead) — unported
-		// follow-up; without the effect GemRB falls through for BG1 → Die (:5448).
-		die(target);
+		if (evilcleric) {
+			// :5434–5446 an evil cleric controls the undead instead of destroying
+			// it: control_creature (op 241, the charm handler) with the GEN_UNDEAD
+			// race gate, dire-charm Parameter2=3, 10 rounds. control_undead is the
+			// fallback when control_creature is absent (both map to charm here).
+			const controlFx = {
+				opcode: 241,
+				target: 2,
+				parameter1: GEN_UNDEAD,
+				parameter2: 3,
+				timingMode: FX_DURATION.INSTANT_LIMITED,
+				duration: (game?.time?.roundSec ?? 6) * 10, // :5441 round_sec * 10
+				resistance: 0,
+				probabilityRangeMin: 0,
+				probabilityRangeMax: 100,
+				diceThrown: 0,
+				diceSides: 0,
+				savingThrowType: 0,
+				savingThrowBonus: 0,
+				isVariable: 0,
+				caster: cleric,
+			};
+			ensureFxqueue(target).applyEffectOnTarget(controlFx, target, game);
+			return;
+		}
+		die(target); // :5448 good cleric destroys
 	} else if (turnlevel >= level + TURN_PANIC_LVL_MOD) {
 		// :5449 panic.
 		fxSetPanicState({ timingMode: FX_DURATION.INSTANT_LIMITED }, cleric, target, game);
@@ -2598,6 +2621,7 @@ const OPCODE_HANDLERS = {
 	[OPCODE_PANIC]: fxSetPanicState, // :1868, FX_PERMANENT
 	110: fxTurnUndead, // :3683 fx_turn_undead (BG2 0x6e RetreatFrom2), FX_APPLIED
 	[OPCODE_CHARM]: fxSetCharmedState, // :1141, FX_PERMANENT
+	241: fxSetCharmedState, // :1140 ControlCreature (0xf1) — same charm handler
 	[OPCODE_FEEBLEMIND]: fxSetFeeblemindedState, // :3126, FX_APPLIED
 	[OPCODE_WEB]: fxSetWebState, // :5051, FX_APPLIED
 	[OPCODE_MINOR_GLOBE]: fxSetMinorglobeState, // :5027, FX_APPLIED

@@ -114,8 +114,8 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - 🟡 **Turn undead / bard song**: the modal state machine foundation landed r279
   (SetModal Actor.cpp:6557, MODAL enum, specs/modal-states.md); the per-tick modal-spell
   processing + ModalStates table landed r280–282. **Turn-undead resolution** landed r288
-  (op 110 fx_turn_undead + Actor::Turn destroy/panic thresholds, specs/modal-states.md).
-  The evil-cleric control effect + bard-song behavior remain unported.
+  (op 110 fx_turn_undead + Actor::Turn destroy/panic thresholds) + **evil-cleric control**
+  r289 (ControlCreature op 241, specs/modal-states.md). Bard-song behavior remains unported.
 - 🟡 **Stealth / hide / detect illusion**: backstab + invis exist; the modal state layer
   landed r279 (MODAL.STEALTH/DETECT_TRAPS); hide-in-shadows / move-silently /
   detect-illusion behavior (the modal-spell processing) remains unported.
