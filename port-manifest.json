@@ -951,6 +951,14 @@
 			"notes": "Round 284: Stealth modal hide-in-shadows skill check (BG2 non-3ed). Disabled-button gate, LuckyRoll(1,100,0) critical-failure 1, SeeAnyOne detection, IE_STEALTH skill, shadowdancer kit, light-level chance, roll>chance failure. GetLightLevel/GetThiefLevel seams; GA_NO_UNSCHEDULED unported; 3ed dead on BG2. Effect duration in seconds (roundSec). 12 pins stealth.test.js.",
 			"tests": ["packages/sim/test/stealth.test.js"],
 			"round": 284
+		},
+		{
+			"source": "core/Scriptable/InfoPoint.cpp:185-211 (InfoPoint::Entered ST_PROXIMITY trap arm); core/Scriptable/Scriptable.h:54/58/75 (TRAP_NPC/TRAP_USEPOINT/IF_INTRAP)",
+			"target": "packages/sim/src/map.js (AreaMap.checkTrapRegions + pointInRegion, wired into the map tick) + packages/sim/src/area-boot.js (region.globalId) + packages/sim/src/constants.js (TRAP_NPC/TRAP_USEPOINT/IF_INTRAP)",
+			"status": "ported",
+			"notes": "Round 285: walk-triggered trap regions. Point-in-polygon/bbox, IF_INTRAP guard, disarm exemption, TRAP_NPC XOR extended-party, TriggerTrap triggers → region scriptable (trap spell is script-driven). Travel/TRAP_USEPOINT distance arms unported (travel-only). 9 pins trap-walk.test.js.",
+			"tests": ["packages/sim/test/trap-walk.test.js"],
+			"round": 285
 		}
 	]
 }

@@ -115,7 +115,10 @@ registry above is the fix path; an ITM-equipping-opcode census test is still TOD
 - 🟡 **Stealth / hide / detect illusion**: backstab + invis exist; the modal state layer
   landed r279 (MODAL.STEALTH/DETECT_TRAPS); hide-in-shadows / move-silently /
   detect-illusion behavior (the modal-spell processing) remains unported.
-- 🟡 **Traps**: detect/disarm exist; trap trigger damage + firing VVC partial.
+- 🟡 **Traps**: detect/disarm exist; **walk-triggered trap regions** landed r285
+  (InfoPoint::Entered ST_PROXIMITY arm, TRAP_NPC XOR party, IF_INTRAP guard, triggers →
+  region script; specs/thieving.md). The trap spell damage is script-driven (fires via the
+  BCS script); firing VVC partial.
 - 🟡 **Dialogue companion checks / reputation reactions**: reputation feeds prices
   - donation; interjections / companion approval ❌.
 - 🟡 **Store steal / pickpocket**: action present; success/chance law thin.

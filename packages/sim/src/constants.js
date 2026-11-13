@@ -49,6 +49,11 @@ export const IF_JUSTDIED = 0x2;
 export const IF_FORCEUPDATE = 0x4; // Scriptable.cpp:214
 export const IF_NOINT = 0x8; // Scriptable.cpp:288 — non-interruptible action
 export const IF_USEEXIT = 0x1000; // Scriptable.h:74 — using an exit, blocks map eviction
+export const IF_INTRAP = 0x20; // Scriptable.h:75 — actor currently in a trap (sim private bit)
+
+// InfoPoint region flags (Scriptable.h:54–58) — ARE data values.
+export const TRAP_NPC = 64; // Scriptable.h:54 — "trap set off by NPC"
+export const TRAP_USEPOINT = 1024; // Scriptable.h:58 — override usage point
 
 // State bits used by the scheduler (ie_stats.h); full STATE_* table comes
 // with the effects/actor port.

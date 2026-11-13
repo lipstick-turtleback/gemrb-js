@@ -6099,3 +6099,20 @@ pinned: effect duration is in SECONDS (prepareDuration ×tps), so HideFailed use
 (6) not roundSize. 12 pins in stealth.test.js; the r281 modal seam test updated to the
 real check. Verify: unit 1250 (1191 disc-gated-off), GRB_TEST_DATA=1 1250/1250, biome 12
 baseline warnings, build:web ok. e2e skipped per ruleset.
+
+## 2026-11-13 — round 285: walk-triggered trap regions (InfoPoint::Entered, InfoPoint.cpp:185)
+
+Ported the ST_PROXIMITY trap-region arm of InfoPoint::Entered, wired into the map tick
+after movement (AreaMap.checkTrapRegions, map.js). Each tick, an actor standing in a
+trapped type-1 region (point-in-polygon, or bbox for the small clickable-radius regions)
+springs it unless IF_INTRAP is already set (:191), it is disarming this very trap (:196),
+or (Flags & TRAP_NPC) ^ IsInExtendedParty (:201, verbatim bitwise XOR — a normal trap
+fires for extended-party actors, a TRAP_NPC trap for everyone). TriggerTrap's triggers
+land on the region's scriptable (the BCS script fires the trap spell — the damage is
+script-driven). IF_INTRAP is set on a spring and cleared once the actor leaves every trap
+region. New constants: TRAP_NPC=64 / TRAP_USEPOINT=1024 (Scriptable.h:54/58), IF_INTRAP
+(sim private bit 0x20). region.globalId mounted at area boot for the reset-trigger param.
+Deviations: the travel-region / TRAP_USEPOINT distance arms (:171–184) are travel-only and
+unported here; the trap spell is script-driven. 9 pins in trap-walk.test.js. Verify: unit
+1259 (1200 disc-gated-off), GRB_TEST_DATA=1 1259/1259, biome 12 baseline warnings,
+build:web ok. e2e skipped per ruleset.

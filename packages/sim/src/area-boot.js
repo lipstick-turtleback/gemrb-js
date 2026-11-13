@@ -688,6 +688,7 @@ export async function bootArea({
 		};
 		owner.addScript(0, script);
 		region.scriptable = owner;
+		region.globalId = owner.globalId; // TriggerTrap's reset-trigger param (r285)
 	}
 
 	emit(

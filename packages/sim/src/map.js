@@ -11,10 +11,12 @@ import { CON_FATIGUE_COLUMN, ensureLoreMod, loreBonus } from "./ability-bonuses.
 import { applyHasteApr, reevaluateTargets, refreshDexterityAc } from "./combat.js";
 import {
 	EA,
+	IF_INTRAP,
 	IF_JUSTDIED,
 	IF_USEEXIT,
 	MC_LIMBO_CREATURE,
 	STATE_HELPLESS,
+	TRAP_NPC,
 	TRAVEL_DEACTIVATED,
 	TRIGGER_CLICKED,
 } from "./constants.js";
@@ -29,6 +31,7 @@ import { isVisibleLOS, isVisibleLOSFromCells } from "./pathfinder.js";
 import { Scriptable } from "./scriptable.js";
 import { applyConRegen } from "./spells.js";
 import { STAT } from "./stats.js";
+import { triggerTrap } from "./thieving.js";
 
 // Party sight radius in searchmap cells (≈ GemRB Explore::MaxVisibility on
 // the 16×12 nav grid). Cells beyond this are fogged until approached.
@@ -223,6 +226,63 @@ export class AreaMap {
 			if (inside) return t;
 		}
 		return null;
+	}
+
+	/** Point-in-region test: the polygon (even-odd ray cast) when present, else
+	 * the bounding box (the small clickable-radius regions, are.js:301–308). */
+	pointInRegion(pos, ip) {
+		const poly = ip.polygon;
+		if (poly && poly.length >= 3) {
+			let inside = false;
+			for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+				const a = poly[i];
+				const b = poly[j];
+				if (
+					a.y > pos.y !== b.y > pos.y &&
+					pos.x < ((b.x - a.x) * (pos.y - a.y)) / (b.y - a.y) + a.x
+				) {
+					inside = !inside;
+				}
+			}
+			return inside;
+		}
+		const b = ip.bbox;
+		return b && pos.x >= b.x && pos.x <= b.x + b.w && pos.y >= b.y && pos.y <= b.y + b.h;
+	}
+
+	/**
+	 * Walk-triggered traps — InfoPoint::Entered (InfoPoint.cpp:185–211), the
+	 * ST_PROXIMITY trap-region arm. Each tick, an actor standing in a trapped
+	 * region springs it unless it is already in a trap (IF_INTRAP, :191), is
+	 * disarming this very trap (:196), or the TRAP_NPC flag XOR its
+	 * extended-party membership says the trap is not for it (:201). The trap's
+	 * triggers land on its scriptable (the BCS script fires the trap spell).
+	 * IF_INTRAP is cleared once the actor leaves every trap region. Deviations:
+	 * the travel-region / TRAP_USEPOINT distance arms (:171–184) are travel-only
+	 * and unported here; the trap spell itself is script-driven (the sim fires
+	 * the triggers, the script casts).
+	 */
+	checkTrapRegions(actor, game) {
+		if (!actor.pos || actor.dead) return;
+		let inTrap = false;
+		for (const ip of this.infoPoints) {
+			if (ip.type !== 1 || ip.bogus) continue; // ST_PROXIMITY only
+			if (!this.pointInRegion(actor.pos, ip)) continue;
+			inTrap = true;
+			if (!ip.trapped) continue;
+			if ((actor.internalFlags ?? 0) & IF_INTRAP) continue; // :191
+			if (actor.disarmingTrap != null && actor.disarmingTrap === ip.globalId) continue; // :196
+			const ea = actor.allegiance ?? actor.stats?.getStat(STAT.EA) ?? 0;
+			const inExtParty = ea <= EA.FAMILIAR || actor.isPC || game.party?.includes(actor);
+			// :201 (Flags & TRAP_NPC) ^ IsInExtendedParty (verbatim bitwise XOR).
+			if (!((ip.flags & TRAP_NPC) ^ (inExtParty ? 1 : 0))) continue;
+			const res = triggerTrap(ip, actor.globalId); // :205
+			if (res.triggered) {
+				for (const t of res.triggers) ip.scriptable?.addTrigger?.(t.id, t.param);
+				actor.internalFlags = (actor.internalFlags ?? 0) | IF_INTRAP;
+			}
+		}
+		if (!inTrap) actor.internalFlags = (actor.internalFlags ?? 0) & ~IF_INTRAP;
 	}
 
 	/**
@@ -574,6 +634,7 @@ export class AreaMap {
 			// animation/state update, once per tick (round 283).
 			updateModalState(a, game.gameTime, game);
 			doStepForActor(a, game.gameTime); // DoStepForActor (Map.cpp:678)
+			this.checkTrapRegions(a, game); // InfoPoint::Entered walk-triggered traps (r285)
 		}
 		// Map.cpp:566–571: display-only (dead/twitching) actors still get
 		// their effect queues cleaned up — "clean up effects on dead actors too".

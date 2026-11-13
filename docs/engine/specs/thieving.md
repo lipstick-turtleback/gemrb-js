@@ -148,6 +148,29 @@ holds no per-tick detector behind it.
   `TRIGGER_RESET (0x55)`; else if script name ≠ "muck" → `Trapped = 0`.
 - Always: `TRIGGER_ENTERED (0x4c)` + `TRIGGER_TRAP_TRIGGERED (0x87)`.
 
+## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:185–211`, ported round 285)
+
+The ST_PROXIMITY (type 1) trap-region arm, run each map tick after movement
+(`AreaMap.checkTrapRegions`, map.js). For each trap region whose polygon (or bbox
+for the small clickable-radius regions) contains the actor:
+
+- `IF_INTRAP` already set → skip (`:191`, prevents re-triggering while inside).
+- the actor is disarming this very trap (`disarmingTrap == region.globalId`) →
+  skip (`:196`, allow entering to disarm).
+- `(Flags & TRAP_NPC) ^ IsInExtendedParty` (`:201`, verbatim bitwise XOR): a
+  normal trap fires for extended-party actors; a `TRAP_NPC` (64) trap fires for
+  everyone. `IsInExtendedParty` = EA ≤ FAMILIAR(3) || InParty.
+- `TriggerTrap(0, globalID)` (`:205`); the triggers land on the region's
+  scriptable (the BCS script fires the trap spell — the damage is script-driven).
+- `IF_INTRAP` is set on a spring and cleared once the actor leaves every trap
+  region.
+
+Deviations: the travel-region / `TRAP_USEPOINT` distance arms (`:171–184`) are
+travel-only and unported here; the trap spell itself is script-driven (the sim
+fires the triggers, the script casts). `region.globalId` is mounted at area boot
+(area-boot.js) so the reset-trigger param resolves. Constants: `TRAP_NPC=64`,
+`TRAP_USEPOINT=1024` (Scriptable.h:54/58), `IF_INTRAP` (sim private bit).
+
 ## Opening — `UseContainer` tail (`GameScript/Actions.cpp:5820–5862`)
 
 - Reach precondition (`PersonalDistance`, `GSUtils.cpp:65` / caller
