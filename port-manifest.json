@@ -4615,10 +4615,13 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/TraversabilityCache.js",
-			"notes": "Footprint bounds and token snapshot construction. Incremental invalidation remains pending.",
-			"tests": ["packages/engine/test/find-path.test.js"],
-			"round": 367,
-			"portPercent": null
+			"notes": "actor footprint + token snapshot + TraversabilityCache class (validate size/update once-per-frame/getCell); incremental CachedActorsState diff is a perf optimization, engine rebuilds snapshot",
+			"tests": [
+				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/batch68-traversability.test.js"
+			],
+			"round": 533,
+			"portPercent": 60
 		},
 		"core/TraversabilityCache.h": {
 			"loc": 209,
@@ -4629,8 +4632,8 @@
 			"target": "packages/engine/src/core/TraversabilityCache.js",
 			"notes": "Actor footprint and cell tokens. Incremental cache state remains pending.",
 			"tests": ["packages/engine/test/find-path.test.js"],
-			"round": 367,
-			"portPercent": null
+			"round": 533,
+			"portPercent": 65
 		},
 		"core/TypeID.h": {
 			"loc": 18,

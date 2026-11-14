@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/TraversabilityCache.cpp core/TraversabilityCache.h
 // Purpose: TraversabilityCache implementation for core engine behavior.
-// Readiness: partial, unmeasured
+// Readiness: 60% (partial) / 65% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -61,4 +61,48 @@ export function buildTraversabilitySnapshot(actors, size, game) {
 		}
 	}
 	return data;
+}
+
+/** TraversabilityCache (TraversabilityCache.cpp) — per-frame token grid.
+ * The upstream incremental actor-state diff is a performance optimization; the
+ * engine rebuilds the equivalent snapshot once per frame on demand. */
+export class TraversabilityCache {
+	constructor(map, game) {
+		this.map = map;
+		this.game = game;
+		this.traversabilityData = new Uint8Array(0);
+		this.hasBeenUpdatedThisFrame = false;
+	}
+
+	/** ValidateTraversabilityCacheSize (TraversabilityCache.cpp) — +1 dumpster cell. */
+	validateTraversabilityCacheSize() {
+		const size = this.map.tileProps.getSize();
+		const expectedSize = size.h * size.w + 1;
+		if (this.traversabilityData.length !== expectedSize) {
+			this.traversabilityData = new Uint8Array(expectedSize);
+		}
+	}
+
+	/** Update (TraversabilityCache.cpp) — once per frame, only when requested. */
+	update() {
+		if (this.hasBeenUpdatedThisFrame) return false;
+		this.hasBeenUpdatedThisFrame = true;
+		this.validateTraversabilityCacheSize();
+		const size = this.map.tileProps.getSize();
+		const snapshot = buildTraversabilitySnapshot(this.map.actors, size, this.game);
+		this.traversabilityData.set(snapshot);
+		return true;
+	}
+
+	/** Reset the per-frame latch (host calls at frame start). */
+	resetFrame() {
+		this.hasBeenUpdatedThisFrame = false;
+	}
+
+	/** Read a cell token; out-of-range reads hit the dumpster cell (0). */
+	getCell(x, y) {
+		const size = this.map.tileProps.getSize();
+		if (x < 0 || y < 0 || x >= size.w || y >= size.h) return 0;
+		return this.traversabilityData[y * size.w + x];
+	}
 }

@@ -1695,3 +1695,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   TryBashLock (marks broken)/TryPickLock/TryUnlock (pst keeps key) overrides —
   9 more pins. Fixed the unset ledger target; assessed Door.cpp at 70%
   (tile-overlay/wall-polygon rendering + impeded blocks host-side).
+
+## 2026-11-14 — round 533: TraversabilityCache class (Batch 157)
+
+- Ported the `TraversabilityCache` class wrapper: ValidateTraversabilityCacheSize
+  (+1 dumpster cell), Update (once-per-frame latch, rebuilds the token snapshot),
+  resetFrame, getCell (out-of-range reads hit the dumpster) — 4 more pins. The
+  upstream incremental CachedActorsState diff is a performance optimization; the
+  engine rebuilds the equivalent snapshot. Assessed TraversabilityCache.cpp at 60%.
