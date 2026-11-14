@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/IniSpawn.cpp core/IniSpawn.h
 // Purpose: INI-driven area spawn scripts and creature placement.
-// Readiness: 55% (partial) / 95% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,8 +17,11 @@
 // SpawnCreature, InitialSpawn, CheckSpawn, ...) are stage 2 (they need the
 // Map/DataFileMgr/Actor services).
 
+import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
+import { diffCore } from "./GameScript/GSUtils.js";
 import { DiffMode } from "./ie_types.js";
+import { clampToOrientation } from "./Orientation.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
 
@@ -104,6 +107,34 @@ export const CF = Object.freeze({
 // Death counter indices (Actor.h:214–217).
 const DC_GOOD = 0;
 const DC_MURDER = 3;
+
+// Appearance flags (Actor.h:200–211).
+const APP = Object.freeze({
+	DEATHVAR: 16,
+	FACTION: 128,
+	TEAM: 0x100,
+	GOOD: 0x400,
+	LAW: 0x800,
+	LADY: 0x1000,
+	MURDER: 0x2000,
+	BUDDY: 0x8000,
+});
+
+// Script slots (Scriptable.h:33–40).
+const SCR = Object.freeze({
+	OVERRIDE: 0,
+	AREA: 1,
+	SPECIFICS: 2,
+	CLASS: 4,
+	RACE: 5,
+	GENERAL: 6,
+	DEFAULT: 7,
+});
+
+/** SetScript (IniSpawn.cpp:622–627). */
+function setScript(cre, script, slot) {
+	if (script !== "") cre.setScript(script, slot);
+}
 
 /** AssignScripts (IniSpawn.cpp:280–356) — script/dialog overrides. */
 function assignScripts(inifile, critter, critterName) {
@@ -498,5 +529,155 @@ export class IniSpawn {
 	/** CheckSpawn (IniSpawn.cpp:843–848). */
 	checkSpawn() {
 		for (const event of this.eventspawns) this.spawnGroup(event);
+	}
+
+	/** SpawnCreature (IniSpawn.cpp:628–785) — create one creature. The
+	 * variable/object-count/creature-factory services are injected. */
+	spawnCreature(critter) {
+		if (critter.CreFile.length === 0) return;
+		const specvar = this.services.checkVariable(this.map, critter.SpecVar, critter.SpecContext);
+		if (critter.SpecVar !== "") {
+			if (critter.SpecVarOperator !== DiffMode.NO_OPERATION) {
+				if (!diffCore(specvar, critter.SpecVarValue, critter.SpecVarOperator)) return;
+			} else if (!specvar) {
+				return; // ar0203 respawns only if specvar is 1
+			}
+		}
+		if (!(critter.Flags & CF.IGNORECANSEE) && this.map?.isVisible?.(critter.SpawnPoint)) return;
+		if (critter.Flags & CF.NO_DIFF_MASK) {
+			let diff_bit;
+			switch (this.map?.AreaDifficulty) {
+				case 1:
+					diff_bit = CF.NO_DIFF_1;
+					break;
+				case 2:
+					diff_bit = CF.NO_DIFF_2;
+					break;
+				case 4:
+					diff_bit = CF.NO_DIFF_3;
+					break;
+				default:
+					diff_bit = 0;
+			}
+			if (critter.Flags & diff_bit) return;
+		}
+		if (critter.ScriptName !== "" && critter.Flags & CF.CHECK_NAME) {
+			if (this.map?.getActor?.(critter.ScriptName, 0)) return;
+		} else {
+			const object = { objectFields: critter.Spec.slice(0, 9) };
+			const cnt = this.services.getObjectCount(this.map, object, false);
+			if (cnt >= critter.TotalQuantity) return;
+		}
+		const x = RAND(0, critter.CreFile.length - 1); // Roll(1, size, -1)
+		const cre = this.services.getCreature(critter.CreFile[x]);
+		if (!cre) return;
+		if (critter.Flags & CF.DISABLE_RENDERER) cre.setBase(IE.IE_AVATARREMOVAL, 1);
+		if (critter.Flags & CF.INC_INDEX) {
+			const value = this.services.checkVariable(
+				this.map,
+				critter.PointSelectVar,
+				critter.PointSelectContext,
+			);
+			this.services.setVariable(
+				this.map,
+				critter.PointSelectVar,
+				value + 1,
+				critter.PointSelectContext,
+			);
+		}
+		this.services.setVariable(
+			this.map,
+			critter.SpecVar,
+			(specvar + critter.SpecVarInc) >>> 0,
+			critter.SpecContext,
+		);
+		this.map.addActor(cre, true);
+		const StatValues = [
+			IE.IE_EA,
+			IE.IE_FACTION,
+			IE.IE_TEAM,
+			IE.IE_GENERAL,
+			IE.IE_RACE,
+			IE.IE_CLASS,
+			IE.IE_SPECIFIC,
+			IE.IE_SEX,
+			IE.IE_ALIGNMENT,
+		];
+		for (let i = 0; i < 9; i++) {
+			if (critter.SetSpec[i]) cre.setBase(StatValues[i], critter.SetSpec[i]);
+		}
+		cre.setPosition(critter.SpawnPoint, true);
+		cre.setOrientation(clampToOrientation(critter.Orientation), false);
+		if (critter.ScriptName !== "") cre.setScriptName(critter.ScriptName);
+		if (critter.Flags & CF.DEATHVAR) cre.AppearanceFlags |= APP.DEATHVAR;
+		if (critter.Flags & CF.FACTION) cre.AppearanceFlags |= APP.FACTION;
+		if (critter.Flags & CF.TEAM) cre.AppearanceFlags |= APP.TEAM;
+		if (critter.Flags & CF.GOOD) {
+			cre.DeathCounters[DC_GOOD] = critter.DeathCounters[DC_GOOD];
+			cre.AppearanceFlags |= APP.GOOD;
+		}
+		if (critter.Flags & CF.LAW) {
+			cre.DeathCounters[1] = critter.DeathCounters[1];
+			cre.AppearanceFlags |= APP.LAW;
+		}
+		if (critter.Flags & CF.LADY) {
+			cre.DeathCounters[2] = critter.DeathCounters[2];
+			cre.AppearanceFlags |= APP.LADY;
+		}
+		if (critter.Flags & CF.MURDER) {
+			cre.DeathCounters[DC_MURDER] = critter.DeathCounters[DC_MURDER];
+			cre.AppearanceFlags |= APP.MURDER;
+		}
+		if (critter.Flags & CF.BUDDY) cre.AppearanceFlags |= APP.BUDDY;
+		setScript(cre, critter.OverrideScript, SCR.OVERRIDE);
+		setScript(cre, critter.ClassScript, SCR.CLASS);
+		setScript(cre, critter.RaceScript, SCR.RACE);
+		setScript(cre, critter.GeneralScript, SCR.GENERAL);
+		setScript(cre, critter.DefaultScript, SCR.DEFAULT);
+		setScript(cre, critter.AreaScript, SCR.AREA);
+		setScript(cre, critter.SpecificScript, SCR.SPECIFICS);
+		cre.setDialog(critter.Dialog);
+	}
+
+	/** SetNamelessDeath (IniSpawn.cpp:557–562). */
+	setNamelessDeath(area, pos, state) {
+		this.NamelessSpawnArea = area;
+		this.NamelessSpawnPoint = pos;
+		this.NamelessState = state;
+	}
+
+	/** SetNamelessDeathParty (IniSpawn.cpp:565–568). */
+	setNamelessDeathParty(pos) {
+		this.PartySpawnPoint = pos;
+	}
+
+	/** RespawnNameless (IniSpawn.cpp:573–620) — PST nameless respawn. The game
+	 * services are injected. */
+	respawnNameless() {
+		const game = this.game;
+		const nameless = game.getPC(0, false);
+		const finale = game.getGlobal("Transcendent_Final_Speech", 0);
+		if (finale) {
+			nameless.die(null);
+			this.services.runFunction?.("GUICommonWindows", "OpenPSTDeathWindow");
+			return;
+		}
+		if (this.NamelessSpawnPoint.x === 0 && this.NamelessSpawnPoint.y === 0) {
+			game.joinParty(nameless, this.services.JP_INITPOS);
+			this.NamelessSpawnPoint = nameless.Pos;
+			this.NamelessSpawnArea = nameless.AreaName;
+		}
+		nameless.resurrect(this.NamelessSpawnPoint);
+		game.selectActor(nameless, true, this.services.SELECT_NORMAL);
+		if (this.NamelessState === 36) nameless.setStance(this.services.IE_ANI_PST_START);
+		if (this.NamelessSpawnArea !== nameless.AreaName) {
+			nameless.fxqueue.removeEquippingEffects(0xffffffff);
+		}
+		game.movePCs(this.NamelessSpawnArea, this.NamelessSpawnPoint, -1);
+		nameless.heal(0);
+		for (const v of this.NamelessVar) {
+			this.services.setVariable(game, v.Name, v.Value, "GLOBAL");
+		}
+		this.services.changeMap?.(nameless, true);
 	}
 }

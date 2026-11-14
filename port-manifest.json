@@ -2597,25 +2597,25 @@
 			"functions": 13,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial",
+			"status": "verified",
 			"purpose": "INI-driven area spawn scripts and creature placement.",
-			"round": 404,
+			"round": 415,
 			"target": "packages/engine/src/core/IniSpawn.js",
 			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
-			"notes": "INI-read pipeline + spawn scheduling (SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn) ported; SpawnCreature creature-creation + RespawnNameless/SetNamelessDeath remain (injected/Map-Actor services)",
-			"portPercent": 55
+			"notes": "full INI spawn system: data shapes + GetDiffMode/ParsePointDef + SelectSpawnPoint + ReadCreature/ReadSpawnEntry/PrepareSpawnPoints/AssignScripts + SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn + SpawnCreature + nameless respawn; Map/Actor/game services injected",
+			"portPercent": 100
 		},
 		"core/IniSpawn.h": {
 			"loc": 154,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/IniSpawn.js",
 			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
-			"round": 404,
-			"notes": "stages 1-5: data shapes + helpers + SelectSpawnPoint + INI-read pipeline + SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn; SpawnCreature (creature creation) injected, nameless-respawn logic remains",
-			"portPercent": 95
+			"round": 415,
+			"notes": "full INI spawn system: data shapes + GetDiffMode/ParsePointDef + SelectSpawnPoint + ReadCreature/ReadSpawnEntry/PrepareSpawnPoints/AssignScripts + SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn + SpawnCreature + nameless respawn; Map/Actor/game services injected",
+			"portPercent": 100
 		},
 		"core/Interface.cpp": {
 			"loc": 4292,

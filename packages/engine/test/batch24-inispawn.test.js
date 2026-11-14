@@ -332,3 +332,90 @@ test("CheckSpawn iterates eventspawns; ExitSpawn uses exitspawn (IniSpawn.cpp:83
 	ini.exitSpawn();
 	assert.equal(calls, 2);
 });
+
+// ── stage 6: SpawnCreature + nameless respawn ───────────────────────────────
+
+const mkCre = () => ({
+	AppearanceFlags: 0,
+	DeathCounters: [0, 0, 0, 0],
+	setBase() {},
+	setPosition() {},
+	setOrientation() {},
+	setScriptName() {},
+	setScript() {},
+	setDialog() {},
+});
+
+test("SpawnCreature creates + adds a creature (IniSpawn.cpp:628–785)", () => {
+	const added = [];
+	const cre = mkCre();
+	const map = { isVisible: () => false, addActor: (c) => added.push(c), AreaDifficulty: 0 };
+	const ini = new IniSpawn(map, "", {
+		checkVariable: () => 0,
+		getObjectCount: () => 0,
+		getCreature: () => cre,
+		setVariable: () => {},
+	});
+	const c = new CritterEntry();
+	c.CreFile = ["CRE01"];
+	c.TotalQuantity = 1;
+	ini.spawnCreature(c);
+	assert.equal(added.length, 1);
+	assert.equal(added[0], cre);
+});
+
+test("SpawnCreature specvar gate blocks (IniSpawn.cpp:632–645)", () => {
+	const added = [];
+	const map = { isVisible: () => false, addActor: (c) => added.push(c) };
+	const ini = new IniSpawn(map, "", {
+		checkVariable: () => 0,
+		getObjectCount: () => 0,
+		getCreature: () => mkCre(),
+		setVariable: () => {},
+	});
+	const c = new CritterEntry();
+	c.CreFile = ["CRE01"];
+	c.SpecVar = "Var";
+	c.SpecVarOperator = DiffMode.EQUALS;
+	c.SpecVarValue = 1; // 0 != 1 → blocked
+	ini.spawnCreature(c);
+	assert.equal(added.length, 0);
+});
+
+test("SpawnCreature visible-point gate (IniSpawn.cpp:646–648)", () => {
+	const added = [];
+	const map = { isVisible: () => true, addActor: (c) => added.push(c) };
+	const ini = new IniSpawn(map, "", {
+		checkVariable: () => 0,
+		getObjectCount: () => 0,
+		getCreature: () => mkCre(),
+		setVariable: () => {},
+	});
+	const c = new CritterEntry();
+	c.CreFile = ["CRE01"];
+	ini.spawnCreature(c);
+	assert.equal(added.length, 0, "visible point blocks spawn");
+});
+
+test("SetNamelessDeath / SetNamelessDeathParty (IniSpawn.cpp:557–568)", () => {
+	const ini = new IniSpawn();
+	ini.setNamelessDeath("AR0100", { x: 10, y: 20 }, 36);
+	assert.equal(ini.NamelessSpawnArea, "AR0100");
+	assert.equal(ini.NamelessState, 36);
+	ini.setNamelessDeathParty({ x: 5, y: 6 });
+	assert.equal(ini.PartySpawnPoint.x, 5);
+});
+
+test("RespawnNameless finale is fatal (IniSpawn.cpp:577–582)", () => {
+	let died = false;
+	let opened = null;
+	const nameless = { die: () => (died = true) };
+	const game = { getPC: () => nameless, getGlobal: () => 1 };
+	const ini = new IniSpawn(null, "", {
+		game,
+		runFunction: (mod, fn) => (opened = [mod, fn]),
+	});
+	ini.respawnNameless();
+	assert.equal(died, true);
+	assert.deepEqual(opened, ["GUICommonWindows", "OpenPSTDeathWindow"]);
+});

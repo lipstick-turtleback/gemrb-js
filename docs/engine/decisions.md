@@ -662,3 +662,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (ResourceManager streams via SClassID IE_GAM/SAV/WMP_CLASS_ID) — 2 more pins.
   The ResourceManager (getResourceHolder/getResourceStream) and WorldMapName
   are injected.
+
+## 2026-11-14 — round 415: IniSpawn complete (Batch 39)
+
+- Completed `IniSpawn` (`verified`): SpawnCreature (the full creature-creation
+  path — specvar/DiffCore gate, visibility + area-difficulty gates, script-name
+  vs object-count quantity check, creature factory, AI-stat overrides, position/
+  orientation, appearance flags + death counters, the seven script slots and
+  dialog) and the nameless-respawn logic (SetNamelessDeath/SetNamelessDeathParty/
+  RespawnNameless with the PST finale fatal branch) — 5 more pins.
+- Added the APP_* appearance flags (Actor.h:200–211) and SCR_* script slots
+  (Scriptable.h:33–40). The Map/Actor/game/variable services are injected.
+- The full INI-driven area spawn system is now ported.
