@@ -3430,12 +3430,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/SaveGame.js",
 			"tests": ["packages/engine/test/batch30-savegame.test.js"],
-			"round": 406,
-			"notes": "data shape + inline getters + constructor (fs/manager injected) + lazy GetGameDate; resource accessors (GetPortrait/GetPreview/GetGame/GetWmap/GetSave) stage 2 (SaveGameIterator.cpp)",
-			"portPercent": 50
+			"round": 414,
+			"notes": "data shape + getters + constructor + resource accessors (GetPortrait/GetPreview/GetGame/GetWmap/GetSave); fs/manager injected",
+			"portPercent": 100
 		},
 		"core/SaveGameAREExtractor.cpp": {
 			"loc": 161,
@@ -3468,7 +3468,8 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 320,
-			"notes": "save-folder enumeration/create/delete — platform fs adapter + @grb/core sav.js",
+			"notes": "save-folder enumeration/create/delete — platform fs adapter + @grb/core sav.js | SaveGame resource accessors ported (round 414)",
+			"tests": ["packages/engine/test/batch30-savegame.test.js"],
 			"portPercent": 100
 		},
 		"core/SaveGameIterator.h": {

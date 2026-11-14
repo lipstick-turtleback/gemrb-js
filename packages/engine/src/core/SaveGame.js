@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/SaveGame.h
 // Purpose: SaveGame declarations for core engine behavior.
-// Readiness: 50% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,6 +19,7 @@
 // ResourceManager source registration are injected via services (the host
 // owns the filesystem). Name is already a JS string (StringFromUtf8 collapse).
 
+import { SClassID } from "../includes/SClassID.js";
 import { TypeID } from "./TypeID.js";
 
 /** SaveGame (SaveGame.h:14–76). */
@@ -84,8 +85,33 @@ export class SaveGame {
 		return this.GameDate;
 	}
 
-	/** GetGame (SaveGameIterator.cpp) — stage 2 (ResourceManager stream). */
+	/** GetPortrait (SaveGameIterator.cpp:131–141). */
+	getPortrait(index) {
+		if (index > this.PortraitCount) return null;
+		const nPath = `PORTRT${index}`;
+		const im = this.manager?.getResourceHolder?.(nPath, true);
+		return im?.getSprite2D?.() ?? null;
+	}
+
+	/** GetPreview (SaveGameIterator.cpp:143–150). */
+	getPreview() {
+		const im = this.manager?.getResourceHolder?.(this.Prefix, true);
+		return im?.getSprite2D?.() ?? null;
+	}
+
+	/** GetGame (SaveGameIterator.cpp:152–155). */
 	getGame() {
-		return this.manager?.getResource?.(this.Prefix, "gam") ?? null;
+		return this.manager?.getResourceStream?.(this.Prefix, SClassID.IE_GAM_CLASS_ID, true) ?? null;
+	}
+
+	/** GetWmap (SaveGameIterator.cpp:157–160) — WorldMapName injected. */
+	getWmap(idx) {
+		const name = this.services.worldMapName?.[idx];
+		return this.manager?.getResourceStream?.(name, SClassID.IE_WMP_CLASS_ID, true) ?? null;
+	}
+
+	/** GetSave (SaveGameIterator.cpp:162–165). */
+	getSave() {
+		return this.manager?.getResourceStream?.(this.Prefix, SClassID.IE_SAV_CLASS_ID, true) ?? null;
 	}
 }

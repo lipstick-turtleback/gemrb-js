@@ -62,7 +62,7 @@ their ledger disposition.
 
 ## Partial
 
-55 files.
+54 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -95,7 +95,6 @@ their ledger disposition.
 | [core/Projectile.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Projectile.cpp)                             | [Projectile.js](../../packages/engine/src/core/Projectile.js)                   | —                                                                          | port | partial | 25%        |
 | [core/Projectile.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Projectile.h)                                 | [Projectile.js](../../packages/engine/src/core/Projectile.js)                   | —                                                                          | port | partial | 25%        |
 | [core/ProjectileServer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.cpp)                 | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)       | —                                                                          | port | partial | Unmeasured |
-| [core/SaveGame.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGame.h)                                     | [SaveGame.js](../../packages/engine/src/core/SaveGame.js)                       | —                                                                          | port | partial | 50%        |
 | [core/Scriptable/Actor.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Actor.cpp)                 | [Actor.js](../../packages/engine/src/core/Scriptable/Actor.js)                  | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Actor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Actor.h)                     | [Actor.js](../../packages/engine/src/core/Scriptable/Actor.js)                  | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Container.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Container.cpp)         | [Container.js](../../packages/engine/src/core/Scriptable/Container.js)          | —                                                                          | port | partial | Unmeasured |
@@ -124,7 +123,7 @@ their ledger disposition.
 
 ## Complete
 
-228 files.
+229 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -225,6 +224,7 @@ their ledger disposition.
 | [core/ResourceSource.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ResourceSource.h)                                   | [ResourceSource.js](../../packages/engine/src/core/ResourceSource.js)                | —                                                                     | port   | verified | 100%   |
 | [core/RNG.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/RNG.cpp)                                                     | [RNG.js](../../packages/engine/src/core/RNG.js)                                      | —                                                                     | port   | verified | 100%   |
 | [core/RNG.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/RNG.h)                                                         | [RNG.js](../../packages/engine/src/core/RNG.js)                                      | —                                                                     | port   | verified | 100%   |
+| [core/SaveGame.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGame.h)                                               | [SaveGame.js](../../packages/engine/src/core/SaveGame.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/SaveGameAREExtractor.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.cpp)                   | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                                                                     | port   | verified | 100%   |
 | [core/SaveGameAREExtractor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.h)                       | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                                                                     | port   | verified | 100%   |
 | [core/SaveGameMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameMgr.h)                                         | [SaveGameMgr.js](../../packages/engine/src/core/SaveGameMgr.js)                      | —                                                                     | port   | verified | 100%   |

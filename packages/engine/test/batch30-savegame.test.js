@@ -45,3 +45,36 @@ test("SaveGame GetGameDate lazy parse (SaveGameIterator.cpp:167–172)", () => {
 test("SaveGame ID tag (SaveGameIterator.cpp:39)", () => {
 	assert.equal(SaveGame.ID.description, "SaveGame");
 });
+
+// ── stage 2: resource accessors ─────────────────────────────────────────────
+
+test("GetPortrait bounds + sprite (SaveGameIterator.cpp:131–141)", () => {
+	const sprite = { id: "portrait" };
+	const sg = new SaveGame("/s", "N", "P", "s", 2, 1, {
+		manager: {
+			getResourceHolder: (name) => (name === "PORTRT1" ? { getSprite2D: () => sprite } : null),
+		},
+	});
+	assert.equal(sg.getPortrait(1), sprite);
+	assert.equal(sg.getPortrait(3), null, "index > PortraitCount");
+	assert.equal(sg.getPortrait(2), null, "missing resource");
+});
+
+test("GetPreview / GetGame / GetSave / GetWmap streams (SaveGameIterator.cpp:143–165)", () => {
+	const streams = [];
+	const sg = new SaveGame("/s", "N", "BALDUR", "s", 1, 1, {
+		worldMapName: ["worldmap"],
+		manager: {
+			getResourceHolder: (name) => (name === "BALDUR" ? { getSprite2D: () => "preview" } : null),
+			getResourceStream: (name, classId) => {
+				streams.push([name, classId]);
+				return { name };
+			},
+		},
+	});
+	assert.equal(sg.getPreview(), "preview");
+	assert.equal(sg.getGame().name, "BALDUR");
+	assert.equal(sg.getSave().name, "BALDUR");
+	assert.equal(sg.getWmap(0).name, "worldmap");
+	assert.equal(streams.length, 3);
+});

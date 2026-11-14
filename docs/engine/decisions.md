@@ -654,3 +654,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The full message dispatcher is now ported: GUIColors, markup formats, color/
   speaker lookup, StrRefs HCStrings table, the DisplayConstantString family and
   the location/centered/roll dispatch. GUI sink + core services injected.
+
+## 2026-11-14 — round 414: SaveGame complete (Batch 38)
+
+- Completed `SaveGame` (`verified`): the resource accessors GetPortrait
+  (PORTRT{n} bounds + ImageMgr sprite), GetPreview, GetGame/GetSave/GetWmap
+  (ResourceManager streams via SClassID IE_GAM/SAV/WMP_CLASS_ID) — 2 more pins.
+  The ResourceManager (getResourceHolder/getResourceStream) and WorldMapName
+  are injected.
