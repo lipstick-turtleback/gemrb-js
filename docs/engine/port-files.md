@@ -17,11 +17,10 @@ their ledger disposition.
 
 ## Zero
 
-19 files.
+18 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
-| [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [plugins/INIImporter/INIImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/INIImporter/INIImporter.cpp)       | [INIImporter.js](../../packages/engine/src/plugins/INIImporter/INIImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/INIImporter/INIImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/INIImporter/INIImporter.h)           | [INIImporter.js](../../packages/engine/src/plugins/INIImporter/INIImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/IWDOpcodes/IWDOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/IWDOpcodes/IWDOpcodes.cpp)           | [IWDOpcodes.js](../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js)          | —                | port   | not-started | 0%     |
@@ -356,7 +355,7 @@ their ledger disposition.
 
 ## Host seams and replacements
 
-174 files.
+175 files.
 
 | GemRB source                                                                                                                                                                          | Mirror                                                                                           | Alternate target | Kind     | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------- | -------- | ----------- | ------ |
@@ -444,6 +443,7 @@ their ledger disposition.
 | [core/Streams/PosixFile.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Streams/PosixFile.cpp)                                           | [PosixFile.js](../../packages/engine/src/core/Streams/PosixFile.js)                              | —                | replaced | ported      | —      |
 | [core/Streams/PosixFile.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Streams/PosixFile.h)                                               | [PosixFile.js](../../packages/engine/src/core/Streams/PosixFile.js)                              | —                | replaced | ported      | —      |
 | [core/Strings/Iconv.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/Iconv.h)                                                       | [Iconv.js](../../packages/engine/src/core/Strings/Iconv.js)                                      | —                | replaced | ported      | —      |
+| [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                                         | [VFS.js](../../packages/engine/src/core/System/VFS.js)                                           | —                | seam     | not-started | —      |
 | [includes/attributes.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/includes/attributes.h)                                                     | [attributes.js](../../packages/engine/src/includes/attributes.js)                                | —                | replaced | ported      | —      |
 | [includes/CocoaWrapper.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/includes/CocoaWrapper.h)                                                 | [CocoaWrapper.js](../../packages/engine/src/includes/CocoaWrapper.js)                            | —                | replaced | ported      | —      |
 | [includes/exports.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/includes/exports.h)                                                           | [exports.js](../../packages/engine/src/includes/exports.js)                                      | —                | replaced | ported      | —      |

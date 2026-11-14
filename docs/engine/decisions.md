@@ -863,3 +863,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The channel expansion `(v << loss) + (v >> (8 - 2*loss))` is kept verbatim
   (JS >>> for the unsigned shift). The RGBBlender functors/pipeline remain the
   host raster seam.
+
+## 2026-11-14 — round 432: VFS.cpp reclassified as seam (Batch 56)
+
+- Reclassified `System/VFS.cpp` `port` → `seam`: it is the filesystem
+  implementation (opendir/readdir, DirExists/FileExists/FileModificationTime,
+  MakeDirectory/DelTree, HomePath/UserProfilePath/GemDataPath/BinaryPath, mmap,
+  DirectoryIterator, ResolveCase). These are owned by the @grb/platform-node /
+  @grb/platform-web filesystem adapters (packages/platform-node/src/
+  filesystem.js), which exercise the boundary contract. The pure path helpers
+  (PathAppend/PathJoin/FixPath/ExtractFileFromPath/ResolveFilePath) are already
+  ported in System/VFS.js (tracked under VFS.h).
+- With this, the only remaining `not-started` port files are the PSTOpcodes and
+  IWDOpcodes plugin handlers (IWD/PST-specific effect opcodes).

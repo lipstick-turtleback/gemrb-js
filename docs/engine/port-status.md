@@ -14,11 +14,11 @@ the only place progress is reported; other docs link here instead of duplicating
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 318 (130,733 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 237 files · 40,372 LOC · **30.9%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 62 files · 83,037 LOC · 63.5%                         |
-| Not started                                                   | 19 files · 7,324 LOC                                  |
-| Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
+| Must-port files (kind port + parser)                          | 317 (129,955 LOC)                                     |
+| Faithful counterparts done (ported + verified)                | 237 files · 40,372 LOC · **31.1%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 62 files · 83,037 LOC · 63.9%                         |
+| Not started                                                   | 18 files · 6,546 LOC                                  |
+| Host seams (GUI/Video/Audio boundaries)                       | 78 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
 
 Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core, no structural 1:1 counterpart) → `ported` (faithful counterpart) → `verified` (+ unit tests pinning the law).
@@ -36,7 +36,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
-| 0    | Foundations (streams, RNG, geometry, utils)               | 75    | 22,616 | 35   | 0       | 0           | 40            | 20.9%    |
+| 0    | Foundations (streams, RNG, geometry, utils)               | 76    | 23,394 | 35   | 0       | 0           | 41            | 20.2%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 8       | 16          | 7             | 60.8%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 10   | 14      | 0           | 0             | 7.2%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
@@ -44,7 +44,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 12      | 0           | 0             | 30.4%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 2       | 0           | 122           | 0.0%     |
-| 8    | Campaign, variants & leftovers                            | 96    | 28,872 | 78   | 12      | 1           | 5             | 31.1%    |
+| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 78   | 12      | 0           | 5             | 32.0%    |
 
 ## Pending work queue (prioritized)
 
@@ -96,7 +96,7 @@ these notes are the fine-grained view for the giant files).
 | `core/GameData.cpp`                 | 1,115  | 51  | 1    | partial     | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the  |
 | `core/PathFinder.cpp`               | 1,035  | 27  | 8    | partial     | Direct terrain queries, position adjustment, Theta*/A* routes, flee probes, random walk selection and line paths.                                                |
 | `core/Scriptable/Movable.cpp`       | 994    | 28  | 2    | partial     | Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Random walking, line movement, stepping and |
-| `core/System/VFS.cpp`               | 778    | 6   | 8    | not-started |                                                                                                                                                                  |
+| `core/Interface.h`                  | 755    | 0   | 5    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
 
 ## Curated behavioral ledger (entries)
 

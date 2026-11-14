@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/System/VFS.cpp core/System/VFS.h
-// Purpose: VFS implementation for core engine behavior.
-// Readiness: 0% (not-started) / 35% (partial)
-// Priority: wave 8
+// Purpose: filesystem implementation (opendir/readdir, DirExists/FileExists/FileModificationTime, MakeDirectory/DelTree,…
+// Readiness: seam / 35% (partial)
+// Priority: wave 0, wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
