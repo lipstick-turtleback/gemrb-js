@@ -4,8 +4,8 @@ Architecture specification · C++ → pure JavaScript · Original Baldur's Gate 
 
 > **Historical spec.** This is the original high-level architecture + milestone
 > plan, kept as the design reference. It is not the living status: for what is
-> actually built see the [README](../README.md) status tables, for execution order
-> see [implementation-plan.md](../docs/engine/implementation-plan.md), and for the
+> actually built see [port status](../docs/engine/port-status.md), for execution order
+> see the [full-port roadmap](../docs/engine/full-port-roadmap.md), and for the
 > code-vs-oracle audit see [parity-recheck-plan.md](../docs/engine/parity-recheck-plan.md).
 
 ## 1. Executive decision

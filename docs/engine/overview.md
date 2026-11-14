@@ -4,8 +4,8 @@ A behavioral description of the engine, reverse-anchored to the GemRB source
 (checked out read-only at `_blobs_/gemrb-master`, treated here by paths
 relative to its `gemrb/` directory, e.g. `core/Interface.cpp:995`).
 It is the reference document for our port: every subsystem described here
-has a concrete spec in [`specs/`](./specs/) and a porting step in
-[`implementation-plan.md`](./implementation-plan.md).
+has a concrete spec in [`specs/`](./specs/) and a place in the
+[full-port roadmap](./full-port-roadmap.md).
 
 Where GemRB knowingly deviates from the original BG2 engine (Pathfinder
 threading, Python GUI, …) the deviation is called out, because **our target
@@ -348,7 +348,24 @@ gives an audit sequence and evidence format for comparing those rules with GemRB
 | [specs/actor-animations.md](./specs/actor-animations.md)                                 | stance/facing/orientation enum, walk cycles                                  |
 | [specs/avatar-animation.md](./specs/avatar-animation.md)                                 | avatars.2da lookup, BAM blocks, horizontal reflection                        |
 | [specs/savegame.md](./specs/savegame.md)                                                 | save dir layout, GAM/ARE/WMP, compression, port round-trip                   |
+| [specs/casting-time.md](./specs/casting-time.md)                                         | casting-time initiative, speed factor, interruption window                   |
+| [specs/casting-window.md](./specs/casting-window.md)                                     | spell-cast timing/sequencer window, concentration                            |
+| [specs/spell-cast-opcode.md](./specs/spell-cast-opcode.md)                               | Spell:Cast (op 146) forced casts via the action bridge                       |
+| [specs/spell-disruption.md](./specs/spell-disruption.md)                                 | hit/damage disruption, concentration checks                                  |
+| [specs/spell-protection.md](./specs/spell-protection.md)                                 | spell protections, op 146/147 interactions, spell shield                     |
+| [specs/spellbook-learning.md](./specs/spellbook-learning.md)                             | known/memorized bookkeeping, learn/scribe rules                              |
+| [specs/wild-surge.md](./specs/wild-surge.md)                                             | wild surge roll, surge table, Nahal's reckoning                              |
+| [specs/modal-states.md](./specs/modal-states.md)                                         | modal actions (bard song, turn undead, stealth), timing                      |
+| [specs/condition-states.md](./specs/condition-states.md)                                 | STATE_* bitmask, condition application/removal                               |
+| [specs/feats.md](./specs/feats.md)                                                       | IWD2 feat table, feat effects on combat/saves                                |
+| [specs/weapon-immunity.md](./specs/weapon-immunity.md)                                   | weapon immunity, enchantment threshold, damage type                          |
+| [specs/resurrection.md](./specs/resurrection.md)                                         | raise dead / resurrection, constitution loss                                 |
+| [specs/area-spawns.md](./specs/area-spawns.md)                                           | spawn points, schedules, creature appearance                                 |
+| [specs/fog-exploration.md](./specs/fog-exploration.md)                                   | fog of war, exploration, visibility rays                                     |
+| [specs/game-area-lookup.md](./specs/game-area-lookup.md)                                 | area lookup, master area, area transitions                                   |
+| [specs/script-object-matching.md](./specs/script-object-matching.md)                     | BCS object selectors, IDS matching, target resolution                        |
+| [specs/journal.md](./specs/journal.md)                                                   | journal entries, sections, quest grouping                                    |
 | [specs/feature-audit.md](./specs/feature-audit.md)                                       | playable-slice audit, integrated opening encounter                           |
 | [specs/mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay-rule audit sequence + evidence format                               |
-| [implementation-plan.md](./implementation-plan.md)                                       | what to build/test next, in what order, with what mocks                      |
+| [archive/implementation-plan.md](./archive/implementation-plan.md)                       | (historical) early build/test order and mock boundaries                      |
 | [parity-recheck-plan.md](./parity-recheck-plan.md)                                       | recursive code-vs-GemRB parity re-audit                                      |

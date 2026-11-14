@@ -40,6 +40,42 @@ const partialLoc = mustPort
 	.reduce((s, [, r]) => s + r.loc, 0);
 const pct = (n, d) => (d ? ((100 * n) / d).toFixed(1) : "0.0");
 
+// ---------------------------------------------------------------------------
+// Realistic LOC-weighted coverage. The file-count headline overstates progress:
+// a 12k-LOC file at 68% is not "done". Weight each partial file by its assessed
+// portPercent; unassessed partials (portPercent null) are counted as 0 (a lower
+// bound) and reported separately so the range is honest.
+// ---------------------------------------------------------------------------
+const partialRecs = mustPort.filter(([, r]) => r.status === "partial");
+let assessedDoneLoc = 0;
+let unassessedLoc = 0;
+let unassessedCount = 0;
+for (const [, r] of partialRecs) {
+	if (r.portPercent == null) {
+		unassessedLoc += r.loc;
+		unassessedCount++;
+	} else {
+		assessedDoneLoc += (r.loc * r.portPercent) / 100;
+	}
+}
+const realisticDoneLoc = doneLoc + assessedDoneLoc;
+const realisticRemainingLoc = mustPortLoc - realisticDoneLoc;
+// Upper bound if every unassessed partial were already fully ported.
+const optimisticDoneLoc = realisticDoneLoc + unassessedLoc;
+
+// Prioritized remaining work: remaining LOC = loc * (1 - portPercent/100),
+// unassessed partials count their full LOC. Largest remaining effort first.
+const remainingWork = partialRecs
+	.map(([rel, r]) => ({
+		rel,
+		loc: r.loc,
+		wave: r.wave,
+		portPercent: r.portPercent,
+		remainingLoc: r.portPercent == null ? r.loc : r.loc * (1 - r.portPercent / 100),
+		notes: r.notes ?? "",
+	}))
+	.sort((a, b) => b.remainingLoc - a.remainingLoc);
+
 // Wave rollup
 const waves = {};
 for (const rec of Object.values(files)) {
@@ -78,11 +114,6 @@ const WAVE_NAMES = {
 	7: "Host seams (GUI/Video/Audio boundaries, input)",
 	8: "Campaign, variants & leftovers",
 };
-
-// Biggest remaining files (the work queue, LOC-ordered)
-const remaining = Object.entries(files)
-	.filter(([, r]) => (r.kind === "port" || r.kind === "parser") && !DONE.has(r.status))
-	.sort((a, b) => b[1].loc - a[1].loc);
 
 // ---------------------------------------------------------------------------
 // Live opcode census — TWO layers:
@@ -201,6 +232,27 @@ L.push(
 	`Status vocabulary: \`not-started\` → \`partial\` (behavioral coverage in sim/core, no structural 1:1 counterpart) → \`ported\` (faithful counterpart) → \`verified\` (+ unit tests pinning the law).`,
 );
 L.push(``);
+L.push(`### Realistic coverage (LOC-weighted)`);
+L.push(``);
+L.push(`The file-count headline overstates progress — a 12k-LOC file at 68% is not done.`);
+L.push(`Weighting each partial file by its assessed \`portPercent\` gives the honest figure:`);
+L.push(``);
+L.push(`| Measure | LOC | % of must-port |`);
+L.push(`| --- | --- | --- |`);
+L.push(
+	`| **Realistic done** (full files + assessed partial slices) | ${Math.round(realisticDoneLoc).toLocaleString("en-US")} | **${pct(realisticDoneLoc, mustPortLoc)}%** |`,
+);
+L.push(
+	`| Remaining (realistic) | ${Math.round(realisticRemainingLoc).toLocaleString("en-US")} | ${pct(realisticRemainingLoc, mustPortLoc)}% |`,
+);
+L.push(
+	`| · of which unassessed partials (${unassessedCount} files, counted as 0 above) | ${unassessedLoc.toLocaleString("en-US")} | ${pct(unassessedLoc, mustPortLoc)}% |`,
+);
+L.push(``);
+L.push(
+	`Because ${unassessedCount} partial files (${unassessedLoc.toLocaleString("en-US")} LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **${pct(realisticDoneLoc, mustPortLoc)}% (conservative) – ${pct(optimisticDoneLoc, mustPortLoc)}% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.`,
+);
+L.push(``);
 L.push(`### Effect-queue opcode census (live)`);
 L.push(``);
 L.push(`Two layers coexist during the strangler-pattern port (roadmap §2):`);
@@ -236,22 +288,23 @@ for (const p of pending) {
 	);
 }
 L.push(``);
-L.push(`## Biggest remaining files (LOC-ordered work queue)`);
+L.push(`## Prioritized remaining work (by remaining LOC)`);
 L.push(``);
-L.push(`\`partial\` files carry a progress note — the slice that has landed so far`);
-L.push(`(the file-level % above only moves when a whole file flips to verified, so`);
-L.push(`these notes are the fine-grained view for the giant files).`);
+L.push(`The canonical "what is left" queue, ordered by remaining effort`);
+L.push(`(\`loc × (1 − portPercent/100)\`; unassessed partials count their full LOC).`);
+L.push(`Assess the unassessed files first to tighten the realistic estimate.`);
 L.push(``);
-L.push(`| File | LOC | Fns | Wave | Status | Progress |`);
-L.push(`| --- | --- | --- | --- | --- | --- |`);
-for (const [rel, rec] of remaining.slice(0, 25)) {
-	let note = rec.notes ? rec.notes.replace(/\|/g, "/").slice(0, 160) : "";
-	if (!note && rec.status === "partial")
-		note = "_sim behavioral coverage only — faithful engine not started_";
+L.push(`| # | File | Remaining LOC | Total LOC | Ported | Wave | Progress |`);
+L.push(`| --- | --- | --- | --- | --- | --- | --- |`);
+remainingWork.slice(0, 30).forEach((x, i) => {
+	const note = x.notes
+		? x.notes.replace(/\|/g, "/").slice(0, 120)
+		: "_unassessed — behavioral coverage only_";
+	const pp = x.portPercent == null ? "?" : `${x.portPercent}%`;
 	L.push(
-		`| \`${rel}\` | ${rec.loc.toLocaleString("en-US")} | ${rec.functions} | ${rec.wave} | ${rec.status} | ${note} |`,
+		`| ${i + 1} | \`${x.rel}\` | ${Math.round(x.remainingLoc).toLocaleString("en-US")} | ${x.loc.toLocaleString("en-US")} | ${pp} | ${x.wave} | ${note} |`,
 	);
-}
+});
 L.push(``);
 L.push(`## Curated behavioral ledger (entries)`);
 L.push(``);
@@ -290,6 +343,6 @@ const out = join(ROOT, "docs/engine/port-status.md");
 writeFileSync(out, L.join("\n"));
 console.log(`wrote docs/engine/port-status.md (${L.length} lines)`);
 console.log(
-	`must-port: ${pct(doneLoc, mustPortLoc)}% done, ${pct(partialLoc, mustPortLoc)}% partial`,
+	`must-port: ${pct(doneLoc, mustPortLoc)}% full-file done, ${pct(partialLoc, mustPortLoc)}% partial · realistic (LOC-weighted): ${pct(realisticDoneLoc, mustPortLoc)}% done, ${unassessedCount} unassessed partials`,
 );
 if (broken.length) console.log(`hygiene: ${broken.length} broken entry paths`);

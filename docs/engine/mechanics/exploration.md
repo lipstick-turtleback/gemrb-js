@@ -14,7 +14,7 @@ disabled, recruited actors retain their override slot and execute their
 queued actions. `core/GUI/GameControl.cpp:2274–2340`,
 `core/Scriptable/Scriptable.cpp:335–337`.
 [Interaction spec](../specs/interaction.md) ·
-[Party AI and control](../decisions-through-round-373.md#2026-11-11--round-102-manual-party-control-and-the-opening-bird)
+[Party AI and control](../archive/decisions-through-round-373.md#2026-11-11--round-102-manual-party-control-and-the-opening-bird)
 
 GameTime runs scripts, movement, projectiles, effects, and combat.
 BG2's logical defaults are 15 ticks per second, 90 ticks per
@@ -25,7 +25,7 @@ time jumps in the browser expose the clock. GemRB also has area
 light-map and time-driven behavior. `core/GlobalTimer.cpp:122–170`,
 `core/Interface.cpp:895–915`.
 [Tick order and clocks](../specs/tick-loop.md) ·
-[Day/night port](../decisions-through-round-373.md#2026-11-12--round-148-daynight-ambient-tint)
+[Day/night port](../archive/decisions-through-round-373.md#2026-11-12--round-148-daynight-ambient-tint)
 
 The pending HUD patch shares pause state between the web status
 control and Space. It gives the action dock Select All for eligible
@@ -59,7 +59,7 @@ option hides unexplored terrain, shades explored terrain outside sight,
 and culls actors and overhead text outside sight. It defaults off in
 the browser, where the area map can also issue movement orders.
 `core/Map.cpp:3032–3084`, `core/FogRenderer.cpp:60–80`.
-[Fog and map behavior](../decisions-through-round-373.md#2026-11-11--round-124-terrain-fog-of-war-rendering-fogrenderer-parity)
+[Fog and map behavior](../archive/decisions-through-round-373.md#2026-11-11--round-124-terrain-fog-of-war-rendering-fogrenderer-parity)
 
 ## Doors, locks, traps, and stealth
 
@@ -109,7 +109,7 @@ are pending. The demo contains no WMP, so its browser test supplies
 synthetic map data. `core/WorldMap.cpp:248–315,361–395`,
 `plugins/GUIScript/GUIScript.cpp:2849–2919`.
 [WMP reader](../../../packages/core/src/formats/wmp.js) ·
-[World-map host integration](../decisions-through-round-373.md#2026-11-11--round-133-overland-world-map-window-on-the-wmp-codec)
+[World-map host integration](../archive/decisions-through-round-373.md#2026-11-11--round-133-overland-world-map-window-on-the-wmp-codec)
 
 ## Area encounters and rest
 

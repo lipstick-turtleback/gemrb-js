@@ -167,12 +167,12 @@ Use the [BG2 gameplay mechanics index](docs/engine/mechanics/index.md) to find p
 | [`docs/engine/port-status.md`](docs/engine/port-status.md)                 | **single source of truth for progress** (generated; `npm run port:report`)           |
 | [`docs/engine/platform-interface.md`](docs/engine/platform-interface.md)   | strict portability layer (video/audio/input/time/fs) — swap per device               |
 | [`docs/engine/correctness-audit.md`](docs/engine/correctness-audit.md)     | constant-table audit vs GemRB (found FX_RESISTANCE inversion; verified tables)       |
-| [`docs/engine/implementation-plan.md`](docs/engine/implementation-plan.md) | execution order, "where we are", mocks, exit criteria                                |
+| [`docs/engine/README.md`](docs/engine/README.md)                           | engine doc guide — themed index to status, specs, mechanics, platform, history       |
 | [`docs/engine/parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md) | recursive code-vs-GemRB parity re-audit: method, module map, pass checklist          |
-| [`docs/engine/gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md) | feature-gap view (P0–P3) vs the oracle, with cites + priorities                      |
-| [`docs/engine/format-coverage.md`](docs/engine/format-coverage.md)         | per-format parser/test coverage (recursive byte audit)                               |
-| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port)                                 |
+| [`docs/engine/mechanics/index.md`](docs/engine/mechanics/index.md)         | player-facing BG2 rules in gameplay order, with port-coverage links                  |
+| [`docs/engine/specs/`](docs/engine/specs/)                                 | per-subsystem behavior specs (the law for each port), indexed in overview.md         |
 | [`docs/engine/decisions.md`](docs/engine/decisions.md)                     | dated log of design decisions (append-only history)                                  |
+| [`docs/engine/archive/`](docs/engine/archive/README.md)                    | historical plans/audits + decision log through round 373                             |
 | [`docs/bg2-demo-data.md`](docs/bg2-demo-data.md)                           | BG2 demo data provenance + extraction                                                |
 | `_blobs_/iesdp-master`                                                     | IESDP mirror (read-only, local only)                                                 |
 | [`port-manifest.json`](port-manifest.json)                                 | **single source of truth**: completeness ledger + behavioral entries + pending queue |
@@ -220,7 +220,7 @@ Where we are right now lives in the generated report, not in this file:
   [`full-port-plan.md`](docs/engine/full-port-plan.md).
 - **Code-vs-oracle parity audit:** [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)
   (recursive subsystem → module → function → branch recheck against GemRB).
-- **Gap analysis (detail, not status):** [`gameplay-gap-review.md`](docs/engine/gameplay-gap-review.md).
+- **Gap analysis (historical detail, not status):** [archive/gameplay-gap-review.md](docs/engine/archive/gameplay-gap-review.md).
 - **Per-subsystem laws:** [`specs/`](docs/engine/specs/); **per-round history:**
   [`decisions.md`](docs/engine/decisions.md) (append-only).
 

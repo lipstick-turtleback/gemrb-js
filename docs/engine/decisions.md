@@ -1,6 +1,6 @@
 # Design decision log
 
-[Archive through round 373](decisions-through-round-373.md) preserves the
+[Archive through round 373](archive/decisions-through-round-373.md) preserves the
 original entries, dates and headings. Append new decisions at the end of this
 file. Record the reason and authority for each decision. Put behavioral detail
 in [engine specs](specs/) and use [port status](port-status.md) for progress.
@@ -1624,3 +1624,22 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Game`: GetPlaneLocationCount and GetPlaneLocationEntry (the
   planepositions array that grows on demand up to the party size) — 2 more
   pins. Added the planepositions field.
+
+## 2026-11-14 — round 526: documentation housekeeping + realistic coverage (Batch 150)
+
+- Port status now reports a REALISTIC LOC-weighted coverage, not just the
+  file-count headline: full files + each partial's assessed portPercent.
+  Current: 54.7% done (70,495 / 128,862 must-port LOC), with 34 unassessed
+  partials (46,361 LOC) bounding the true figure to 54.7–90.7%. Added a
+  prioritized remaining-work queue ordered by remaining LOC
+  (loc × (1 − portPercent/100)) to scripts/port-status.mjs. Assessing the
+  unassessed partials is the top priority to tighten the estimate.
+- Housekeeping: moved decisions-through-round-373.md (8,250 lines of early
+  history) into docs/engine/archive/ and updated the 3 referencing docs.
+  Completed the overview.md spec index (17 specs were unlisted: casting-time/
+  window, spell-cast/disruption/protection, spellbook-learning, wild-surge,
+  modal/condition states, feats, weapon-immunity, resurrection, area-spawns,
+  fog-exploration, game-area-lookup, script-object-matching, journal).
+  Repointed stale implementation-plan links to the roadmap/archive; refreshed
+  the AGENTS.md doc map to the themed hubs (engine README, mechanics index,
+  archive). No behavior change; docs + report only.
