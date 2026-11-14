@@ -1573,3 +1573,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   lightmap color), and GetLightLevel (the weighted perceived brightness with
   the global-tint darkening) — 3 more pins. The tileProps queryElevation/
   queryLighting arrive via the tileProps seam.
+
+## 2026-11-14 — round 518: EffectQueue IWD targeting (Batch 142)
+
+- Advanced `EffectQueue`: CheckIWDTargeting — the full spell-prot IDS targeting
+  switch (EA relation/allies/enemies, daytime wrap, area type, moral alignment,
+  two-rows recursion, source/circle/spellstate/summoned/chapter/evasion, the
+  watery-animation special case, and the stat-row fake2real mapping with the
+  subrace/alignment masks) — 1 more pin. Added the STITypes enum; getSpellProt
+  arrives via services, reusing diffCore/eaRelation.

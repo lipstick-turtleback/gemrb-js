@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 80% (partial)
+// Readiness: 85% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,12 +21,42 @@
 // low byte (upstream takes ieByte, truncating the ABSOLUTE 0x1000 bit).
 
 import { DAMAGE } from "../includes/damages.js";
-import { IE } from "../includes/ie_stats.js";
-import { withinRange } from "./Core.js";
+import { GA, IE } from "../includes/ie_stats.js";
+import { eaRelation, withinRange } from "./Core.js";
 import { Effect, FX_DURATION } from "./Effect.js";
+import { diffCore } from "./GameScript/GSUtils.js";
 import { GFFlags } from "./globals.js";
+import { DiffMode } from "./ie_types.js";
 import { Point } from "./Region.js";
 import { DamageFlags } from "./Scriptable/Actor.js";
+
+// STITypes (EffectQueue.h:155–183) — spell-prot IDS targeting rows.
+const STI = Object.freeze({
+	SOURCE_TARGET: 0x100,
+	SOURCE_NOT_TARGET: 0x101,
+	CIRCLESIZE: 0x102,
+	TWO_ROWS: 0x103,
+	NOT_TWO_ROWS: 0x104,
+	MORAL_ALIGNMENT: 0x105,
+	AREATYPE: 0x106,
+	DAYTIME: 0x107,
+	EA_RELATION: 0x108,
+	EVASION: 0x109,
+	EA: 0x10a,
+	GENERAL: 0x10b,
+	RACE: 0x10c,
+	CLASS: 0x10d,
+	SPECIFIC: 0x10e,
+	GENDER: 0x10f,
+	WATERY: 0x110,
+	STATE: 0x111,
+	SPELLSTATE: 0x112,
+	ALLIES: 0x113,
+	ENEMIES: 0x114,
+	SUMMONED_NUM: 0x115,
+	CHAPTER_CHECK: 0x116,
+	INVALID: 0xffff,
+});
 
 const IE_STATE_ID = IE.IE_STATE_ID;
 const IE_EA = IE.IE_EA;
@@ -572,6 +602,125 @@ export class EffectQueue {
 			}
 		}
 		return found;
+	}
+
+	/** CheckIWDTargeting (EffectQueue.cpp:2380–2470) — spell-prot IDS targeting. */
+	checkIWDTargeting(owner, target, value, type, fx) {
+		const entry = this.svc().getSpellProt?.(type);
+		if (!entry) return false;
+		const idx = entry.stat;
+		let val = entry.value;
+		const rel = entry.relation;
+		if (idx === STI.INVALID) return false; // bad entry
+		// IDS value 'anything' → the supplied value is in Parameter1.
+		if (val === 0xffffffff) val = value;
+		const STAT_GET = (s) => target.getStat(s);
+		switch (idx) {
+			case STI.EA_RELATION:
+				return diffCore(eaRelation(owner, target), val, rel);
+			case STI.ALLIES:
+				return diffCore(eaRelation(owner, target), 0 /* EAR_FRIEND */, rel);
+			case STI.ENEMIES:
+				return diffCore(eaRelation(owner, target), 2 /* EAR_HOSTILE */, rel);
+			case STI.DAYTIME: {
+				const timeofday = this.svc().getHour?.(this.svc().getGameTime()) ?? 0;
+				const limit = rel;
+				// handle the clock jumping at midnight.
+				if (val > limit) return timeofday >= val || timeofday <= limit;
+				return timeofday >= val && timeofday <= limit;
+			}
+			case STI.AREATYPE: {
+				const area = target.getCurrentArea();
+				return area && diffCore(area.AreaType, val, rel);
+			}
+			case STI.MORAL_ALIGNMENT: {
+				const ownerActor = owner?.getStat ? owner : null;
+				if (ownerActor) {
+					return diffCore(
+						ownerActor.getStat(IE.IE_ALIGNMENT) & IE.AL_GE_MASK,
+						STAT_GET(IE.IE_ALIGNMENT) & IE.AL_GE_MASK,
+						rel,
+					);
+				}
+				return diffCore(IE.AL_TRUE_NEUTRAL, STAT_GET(IE.IE_ALIGNMENT) & IE.AL_GE_MASK, rel);
+			}
+			case STI.TWO_ROWS:
+				return (
+					this.checkIWDTargeting(owner, target, value, rel, fx) ||
+					this.checkIWDTargeting(owner, target, value, val, fx)
+				);
+			case STI.NOT_TWO_ROWS:
+				return !(
+					this.checkIWDTargeting(owner, target, value, rel, fx) ||
+					this.checkIWDTargeting(owner, target, value, val, fx)
+				);
+			case STI.SOURCE_TARGET:
+				return owner === target;
+			case STI.SOURCE_NOT_TARGET:
+				return owner !== target;
+			case STI.CIRCLESIZE:
+				return diffCore(target.getAnims?.()?.getCircleSize?.() ?? 0, val, rel);
+			case STI.SPELLSTATE:
+				if (rel === DiffMode.EQUALS) return target.hasSpellState(val);
+				return !target.hasSpellState(val);
+			case STI.SUMMONED_NUM: {
+				const count = target.getCurrentArea()?.countSummons?.(GA.NO_DEAD, IE.SEX_SUMMON) ?? 0;
+				return diffCore(count, val, rel);
+			}
+			case STI.CHAPTER_CHECK: {
+				const chapter = this.svc().getGlobal?.("CHAPTER", 0) ?? 0;
+				return diffCore(chapter, val, rel);
+			}
+			case STI.EVASION:
+				if (this.svc().hasFeature?.(GFFlags.ENHANCED_EFFECTS)) {
+					if ((target.getThiefLevel?.() ?? 0) < 2 && (target.getMonkLevel?.() ?? 0) < 1)
+						return false;
+					return target.getSavingThrow(4, 0, fx); // reflex
+				}
+				if ((target.getThiefLevel?.() ?? 0) < 7) return false;
+				return target.getSavingThrow(1, 0, fx); // breath
+			case STI.WATERY:
+				if (rel === DiffMode.LESS_OR_EQUALS) {
+					// hardcoded via animation id (sahuagin/water elementals/weirds).
+					const animID = target.getSafeStat(IE.IE_ANIMATION_ID);
+					let ret = !val;
+					if ([0xf40b, 0xf41b, 0xe238, 0xe298, 0xe252].includes(animID)) ret = val;
+					return ret;
+				}
+				// EE alignment check (upstream falls through to the stat arm).
+				return this.iwdStatTarget(target, IE.IE_ALIGNMENT, val, rel);
+			default:
+				return this.iwdStatTarget(target, idx, val, rel);
+		}
+	}
+
+	/** iwdStatTarget — the stat-row arm of CheckIWDTargeting (fake2real mapping
+	 * with the subrace/alignment masks). */
+	iwdStatTarget(target, idx, val, rel) {
+		let statIdx = idx;
+		if (statIdx >= STI.EA && statIdx <= STI.STATE) {
+			const fake2real = [
+				IE.IE_EA,
+				IE.IE_GENERAL,
+				IE.IE_RACE,
+				IE.IE_CLASS,
+				IE.IE_SPECIFIC,
+				IE.IE_SEX,
+				0,
+				IE.IE_STATE_ID,
+			];
+			statIdx = fake2real[statIdx - STI.EA];
+		}
+		let stat = target.getStat(statIdx);
+		if (statIdx === IE.IE_SUBRACE) {
+			stat |= target.getStat(IE.IE_RACE) << 16;
+		} else if (statIdx === IE.IE_ALIGNMENT) {
+			let almask = 0;
+			if (val & IE.AL_GE_MASK) almask |= IE.AL_GE_MASK;
+			if (val & IE.AL_LC_MASK) almask |= IE.AL_LC_MASK;
+			stat &= almask;
+		}
+		return diffCore(stat, val, rel);
 	}
 
 	/** CountEffects (EffectQueue.cpp:2211–2228) — 0xffffffff wildcards. */

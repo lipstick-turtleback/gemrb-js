@@ -13,6 +13,7 @@ import {
 	EffectQueue,
 	FX_DURATION,
 	FX_RESULT,
+	IE,
 	isLive,
 	isRemovable,
 	Point,
@@ -323,4 +324,27 @@ test("BonusForParam2 sums Parameter1 by param2 (EffectQueue.cpp:2282–2292)", (
 	assert.equal(q.bonusForParam2(12, 7), 5);
 	assert.equal(q.bonusForParam2(12, 8), 5);
 	assert.equal(q.bonusForParam2(12, 9), 0);
+});
+
+// ── IWD targeting (round 518) ───────────────────────────────────────────────
+
+test("CheckIWDTargeting source/stat/spellstate (EffectQueue.cpp:2380–2470)", () => {
+	const target = {
+		getStat: (s) => (s === IE.IE_EA ? 250 : 0),
+		getSafeStat: () => 0,
+		hasSpellState: (ss) => ss === 5,
+		getCurrentArea: () => null,
+	};
+	const protos = {
+		1: { stat: 0x100, value: 0, relation: 1 }, // SOURCE_TARGET, EQUALS
+		2: { stat: 0x10a, value: 250, relation: 1 }, // EA, EQUALS
+		3: { stat: 0x112, value: 5, relation: 1 }, // SPELLSTATE, EQUALS
+		4: { stat: 0xffff, value: 0, relation: 0 }, // INVALID
+	};
+	const q = new EffectQueue({ getSpellProt: (t) => protos[t] });
+	assert.equal(q.checkIWDTargeting(target, target, 0, 1, {}), true, "source == target");
+	assert.equal(q.checkIWDTargeting({}, target, 0, 1, {}), false, "source != target");
+	assert.equal(q.checkIWDTargeting({}, target, 0, 2, {}), true, "EA 250 matches");
+	assert.equal(q.checkIWDTargeting({}, target, 0, 3, {}), true, "spellstate 5 set");
+	assert.equal(q.checkIWDTargeting({}, target, 0, 4, {}), false, "invalid entry");
 });
