@@ -1643,3 +1643,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   Repointed stale implementation-plan links to the roadmap/archive; refreshed
   the AGENTS.md doc map to the themed hubs (engine README, mechanics index,
   archive). No behavior change; docs + report only.
+
+## 2026-11-14 — round 527: Highlightable thieving mechanics (Batch 151)
+
+- Ported `Highlightable`: DetectTrap (search skill vs trap difficulty, BG halved
+  roll + IWD2 ×7), TryBashLock (strength/bend-bars vs lock DC), TryPickLock
+  (open-lock skill, difficulty-100 always-fail), TryUnlock (key check across the
+  party), TryDisarm (disarm skill vs trap DC, failed disarm triggers the trap) —
+  5 more pins. Assessed the previously-unmeasured Highlightable.cpp at 85%
+  (only DrawOutline rendering remains host-side), tightening the realistic
+  coverage estimate.

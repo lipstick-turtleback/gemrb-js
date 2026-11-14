@@ -3664,10 +3664,13 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
-			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
-			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363,
-			"portPercent": null
+			"notes": "trap state + IsOver/SetCursor/TriggerTrap/VisibleTrap/SetTrapDetected + DetectTrap/TryBashLock/TryPickLock/TryUnlock/TryDisarm; DrawOutline (rendering) host-side",
+			"tests": [
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/batch63-highlightable.test.js"
+			],
+			"round": 527,
+			"portPercent": 85
 		},
 		"core/Scriptable/Highlightable.h": {
 			"loc": 64,
@@ -3678,8 +3681,8 @@
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
 			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363,
-			"portPercent": null
+			"round": 527,
+			"portPercent": 90
 		},
 		"core/Scriptable/InfoPoint.cpp": {
 			"loc": 261,
