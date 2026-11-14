@@ -15,10 +15,14 @@ import {
 	AV_NO_BODY_HEAT,
 	AvatarStruct,
 	CharAnimations,
+	CycleOffset,
+	CyclePrefix,
 	MAX_ANIMS,
 	PaletteType,
 	PSTCode,
 	RangedType,
+	RGBModifier,
+	StancePrefix,
 	WeaponType,
 } from "../src/index.js";
 
@@ -171,4 +175,36 @@ test("SetColors stores + sets up all palette types (CharAnimations.cpp:462–473
 	ca.setColors(colors);
 	assert.equal(ca.Colors, colors);
 	assert.equal(setup.length, 8, "all 8 palette types");
+});
+
+// ── color mods + prefix tables ──────────────────────────────────────────────
+
+test("CheckColorMod expires finished mods (CharAnimations.cpp:475–495)", () => {
+	const ca = new CharAnimations();
+	ca.GlobalColorMod = { locked: false, type: RGBModifier.TINT, speed: 5 };
+	ca.ColorMods[0] = { phase: 0, type: RGBModifier.TINT, speed: 3 };
+	ca.ColorMods[1] = { phase: 2, type: RGBModifier.TINT, speed: 3 }; // still running
+	ca.lockPalette = true;
+	ca.checkColorMod();
+	assert.equal(ca.GlobalColorMod.type, RGBModifier.NONE);
+	assert.equal(ca.ColorMods[0].type, RGBModifier.NONE, "phase 0 expired");
+	assert.equal(ca.ColorMods[1].type, RGBModifier.TINT, "phase 2 still running");
+	assert.equal(ca.change[0], true);
+	assert.equal(ca.lockPalette, false);
+});
+
+test("CheckColorMod locked global mod untouched (CharAnimations.cpp:476)", () => {
+	const ca = new CharAnimations();
+	ca.GlobalColorMod = { locked: true, type: RGBModifier.TINT, speed: 5 };
+	ca.checkColorMod();
+	assert.equal(ca.GlobalColorMod.type, RGBModifier.TINT, "locked preserved");
+});
+
+test("Stance/Cycle prefix tables (CharAnimations.cpp:455–457)", () => {
+	assert.equal(StancePrefix.length, MAX_ANIMS);
+	assert.equal(CyclePrefix.length, MAX_ANIMS);
+	assert.equal(CycleOffset.length, MAX_ANIMS);
+	assert.equal(StancePrefix[0], "3");
+	assert.equal(CycleOffset[5], 9);
+	assert.equal(CycleOffset[9], 18);
 });

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 18% (partial) / 60% (partial)
+// Readiness: 25% (partial) / 65% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -234,6 +234,15 @@ export class CharAnimations {
 		this.stanceID = 0;
 		this.previousStanceID = 0;
 		this.nextStanceID = 0;
+		this.lockPalette = false; // CharAnimations.h
+		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
+		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, () => ({
+			phase: 0,
+			type: RGBModifier.NONE,
+			speed: 0,
+		}));
+		this.change = new Array(PaletteType.MAX).fill(false);
+		this.Colors = null;
 	}
 
 	/** GetAnimationID (CharAnimations.cpp:229–233). */
@@ -376,9 +385,72 @@ export class CharAnimations {
 		}
 	}
 
+	/** CheckColorMod (CharAnimations.cpp:475–495) — expire finished color mods. */
+	checkColorMod() {
+		if (!this.GlobalColorMod.locked && this.GlobalColorMod.type !== RGBModifier.NONE) {
+			this.GlobalColorMod.type = RGBModifier.NONE;
+			this.GlobalColorMod.speed = 0;
+			for (let i = 0; i < this.change.length; i++) this.change[i] = true;
+		}
+		for (let location = 0; location < PaletteType.MAX * 8; location++) {
+			if (!this.ColorMods[location].phase && this.ColorMods[location].type !== RGBModifier.NONE) {
+				this.ColorMods[location].type = RGBModifier.NONE;
+				this.ColorMods[location].speed = 0;
+				this.change[location >> 3] = true;
+			}
+		}
+		// set by sanctuary and stoneskin (override global colors).
+		this.lockPalette = false;
+	}
+
 	/** SetupColors — host palette setup (later stage). */
 	setupColors(_type) {}
 
 	/** DropAnims — clears the cached animations (host raster, later stage). */
 	dropAnims() {}
 }
+
+// Stance/Cycle prefix tables (CharAnimations.cpp:455–457).
+export const StancePrefix = [
+	"3",
+	"2",
+	"5",
+	"5",
+	"4",
+	"4",
+	"2",
+	"2",
+	"5",
+	"4",
+	"1",
+	"3",
+	"3",
+	"3",
+	"4",
+	"1",
+	"4",
+	"4",
+	"4",
+];
+export const CyclePrefix = [
+	"0",
+	"0",
+	"1",
+	"1",
+	"1",
+	"1",
+	"0",
+	"0",
+	"1",
+	"1",
+	"0",
+	"0",
+	"0",
+	"0",
+	"1",
+	"1",
+	"1",
+	"1",
+	"1",
+];
+export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];

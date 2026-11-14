@@ -25,9 +25,12 @@ export {
 	AV_NO_BODY_HEAT,
 	AvatarStruct,
 	CharAnimations,
+	CycleOffset,
+	CyclePrefix,
 	PaletteType,
 	PSTCode,
 	RangedType,
+	StancePrefix,
 	setupGlobalRGBModification,
 	WeaponType,
 } from "./core/CharAnimations.js";

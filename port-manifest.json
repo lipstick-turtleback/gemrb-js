@@ -1452,14 +1452,14 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"notes": "palette helpers + avatar accessors + setters + GetActorPartCount/GetTotalPartCount/SetColors; animation loading/palette setup/drawing later stages",
+			"notes": "palette helpers + avatar accessors + setters + part counts + SetColors + CheckColorMod + stance/cycle prefix tables; animation loading/palette setup/drawing later stages",
 			"target": "packages/engine/src/core/CharAnimations.js",
 			"tests": [
 				"packages/engine/test/batch16-scriptedanimation3.test.js",
 				"packages/engine/test/batch48-charanimations.test.js"
 			],
-			"round": 449,
-			"portPercent": 18
+			"round": 457,
+			"portPercent": 25
 		},
 		"core/CharAnimations.h": {
 			"loc": 305,
@@ -1469,9 +1469,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/CharAnimations.js",
 			"tests": ["packages/engine/test/batch48-charanimations.test.js"],
-			"round": 449,
+			"round": 457,
 			"notes": "stage 2: AV column indices, MAX_ANIMS, AnimCode file-layout codes, PSTCode, armor/weapon/ranged types, PaletteType, AvatarStruct; animation-selection class methods later stage",
-			"portPercent": 60
+			"portPercent": 65
 		},
 		"core/Compressor.h": {
 			"loc": 25,

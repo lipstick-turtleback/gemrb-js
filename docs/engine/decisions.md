@@ -1099,3 +1099,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   flips on each evil actor, kept verbatim) and fx_hostile_image (0xd1, the
   upstream not-implemented stub) — 2 more pins. The createEffect/applyEffect
   services arrive via ctx.
+
+## 2026-11-14 — round 457: CharAnimations color mods (Batch 81)
+
+- Advanced `CharAnimations`: CheckColorMod (expire the finished global/per-part
+  color mods, mark the change flags, clear lockPalette), the GlobalColorMod/
+  ColorMods/change/lockPalette state, and the StancePrefix/CyclePrefix/
+  CycleOffset tables — 3 more pins. The animation loading / palette setup /
+  drawing remain later stages.
