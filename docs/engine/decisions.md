@@ -1829,3 +1829,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   at 80%: the remainder is the ActorSearchMapData worker-snapshot overload
   (TraversabilityCache rebuilds the equivalent snapshot, r533) and the
   LogDebugPathfinder debug helper.
+
+## 2026-11-15 — round 542: GSUtils spell/item resolution (Batch 166)
+
+- Ported ResolveSpellName (both overloads, GSUtils.cpp:151–177),
+  ResolveSpellNumber (:178–194) and ResolveItemName (:195–204) — the
+  Spell[RES] action polymorphism and its inverse, unblocking the Scriptable
+  spell-cast pipeline's spellID resolution. Laws pinned: the numeric overload
+  folds type>4 to SPIT while the action overload FAILS; the prefix match is
+  case-insensitive (ResRef = FixedSizeString<8, strnicmp>, ie_types.h:104);
+  and the upstream strtoul base-0 quirk — leading-zero tails parse as OCTAL
+  (SPIN042 → 3034, SPWI010 → 2008, SPWI008 → 0xffffffff because octal stops
+  at 8). Existence checks use silent getSpell/getItem (same truth value as
+  gamedata->Exists, RCCache-cached) — 4 more pins. GSUtils.cpp 42% → 44%,
+  GSUtils.h 44% → 46%.

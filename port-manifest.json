@@ -1972,11 +1972,12 @@
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/batch70-nearest.test.js",
-				"packages/engine/test/batch71-reaction.test.js"
+				"packages/engine/test/batch71-reaction.test.js",
+				"packages/engine/test/batch75-spell-resolution.test.js"
 			],
-			"round": 538,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~58%: spell/item resolution, ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear.",
-			"portPercent": 42
+			"round": 542,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, ResolveSpellName (both overloads)/ResolveSpellNumber (strtoul base-0 octal quirk kept)/ResolveItemName, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~56%: ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear.",
+			"portPercent": 44
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -1988,11 +1989,12 @@
 			"tests": [
 				"packages/engine/test/matching.test.js",
 				"packages/engine/test/batch70-nearest.test.js",
-				"packages/engine/test/batch71-reaction.test.js"
+				"packages/engine/test/batch71-reaction.test.js",
+				"packages/engine/test/batch75-spell-resolution.test.js"
 			],
-			"round": 538,
-			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~32 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining: spell/item resolution + action cores (ResolveSpell*/Spell*Core/MoveItemCore/CreateItemCore/AttackCore/...), MIC/MNT vocabularies, polygons/GetPolygon2DA.",
-			"portPercent": 44
+			"round": 542,
+			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~36 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining: spell/item resolution + action cores (ResolveSpell*/Spell*Core/MoveItemCore/CreateItemCore/AttackCore/...), MIC/MNT vocabularies, polygons/GetPolygon2DA.",
+			"portPercent": 46
 		},
 		"core/GameScript/Matching.cpp": {
 			"loc": 773,
@@ -6614,7 +6616,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 541,
+		"round": 542,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

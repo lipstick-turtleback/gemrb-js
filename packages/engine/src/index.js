@@ -128,6 +128,10 @@ export {
 	isInObjectRect,
 	ORIGIN_SEES_ENEMY,
 	removeStoreItem,
+	resolveItemName,
+	resolveSpellName,
+	resolveSpellNameFromNumber,
+	resolveSpellNumber,
 	seeCore,
 	storeHasItemCore,
 } from "./core/GameScript/GSUtils.js";
