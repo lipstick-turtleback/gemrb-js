@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 169 files · 31,038 LOC · **23.7%**                    |
+| Faithful counterparts done (ported + verified)                | 176 files · 31,248 LOC · **23.9%**                    |
 | Behavioral coverage exists, 1:1 counterpart pending (partial) | 51 files · 80,839 LOC · 61.7%                         |
-| Not started                                                   | 101 files · 19,137 LOC                                |
+| Not started                                                   | 94 files · 18,927 LOC                                 |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
@@ -42,9 +42,9 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 1    | 7       | 1           | 0             | 4.1%     |
-| 6    | Projectiles & animation law                               | 36    | 12,011 | 3    | 6       | 27          | 0             | 4.0%     |
+| 6    | Projectiles & animation law                               | 36    | 12,011 | 5    | 6       | 25          | 0             | 4.3%     |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
-| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 33   | 7       | 54          | 5             | 13.1%    |
+| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 38   | 7       | 49          | 5             | 13.7%    |
 
 ## Pending work queue (prioritized)
 

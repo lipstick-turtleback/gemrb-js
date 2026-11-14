@@ -67,6 +67,7 @@ export {
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { Factory, FactoryObject } from "./core/Factory.js";
+export { FontManager } from "./core/FontManager.js";
 export { ENP, Game, ProtagonistMode, RestChecks } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
@@ -118,6 +119,7 @@ export {
 	validUnsignedNumber,
 } from "./core/globals.js";
 export { ImageFactory } from "./core/ImageFactory.js";
+export { ImageMgr } from "./core/ImageMgr.js";
 export { ImageWriter } from "./core/ImageWriter.js";
 export {
 	ASI,
@@ -177,6 +179,7 @@ export {
 	SixteenToNine,
 } from "./core/Orientation.js";
 export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
+export { PalettedImageMgr } from "./core/PalettedImageMgr.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 export { Plugin } from "./core/Plugin.js";
@@ -193,6 +196,7 @@ export {
 	SearchmapPoint,
 	Size,
 } from "./core/Region.js";
+export { Resource } from "./core/Resource.js";
 export { ResourceDesc } from "./core/ResourceDesc.js";
 export {
 	ActorMgr,

@@ -1726,16 +1726,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/FontManager.js",
+			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"round": 380,
+			"notes": "ID tag FontMgr (upstream spelling)",
+			"portPercent": 100
 		},
 		"core/FontManager.h": {
 			"loc": 29,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/FontManager.js",
+			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"round": 380,
+			"notes": "font plugin base; GetFont(pxSize, style, background) abstract",
+			"portPercent": 100
 		},
 		"core/Game.cpp": {
 			"loc": 2622,
@@ -2518,16 +2526,24 @@
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ImageMgr.js",
+			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"round": 380,
+			"notes": "ID tag ImageMgr; GetPalette -1; GetImageFactory wraps sprite",
+			"portPercent": 100
 		},
 		"core/ImageMgr.h": {
 			"loc": 55,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ImageMgr.js",
+			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"round": 380,
+			"notes": "image plugin base; GetSprite2D abstract, GetPalette default, GetImageFactory",
+			"portPercent": 100
 		},
 		"core/ImageWriter.h": {
 			"loc": 24,
@@ -2930,16 +2946,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/PalettedImageMgr.js",
+			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"round": 380,
+			"notes": "ID tag PalettedImageMgr",
+			"portPercent": 100
 		},
 		"core/PalettedImageMgr.h": {
 			"loc": 36,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/PalettedImageMgr.js",
+			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"round": 380,
+			"notes": "false-color image base; GetSprite2D(type, paletteIndex[8]) abstract",
+			"portPercent": 100
 		},
 		"core/Particles.cpp": {
 			"loc": 331,
@@ -3183,8 +3207,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Resource.js",
+			"tests": ["packages/engine/test/batch4-image-mgr.test.js"],
+			"round": 380,
+			"notes": "Resource = ImporterBase alias; ResRefMap/ResourceHolder are JS idioms",
+			"portPercent": 100
 		},
 		"core/ResourceDesc.cpp": {
 			"loc": 35,

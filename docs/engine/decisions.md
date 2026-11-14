@@ -153,3 +153,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Deferred to a dedicated strings batch: CString.h (325 loc), StringView.h
   (168), StringMap (130+43), UTF8Comparison (108) — template machinery that
   collapses to JS string/Map idioms and deserves its own focused pass.
+
+## 2026-11-14 — round 380: breadth-first Batch 4 — image-manager chain
+
+- Ported the image-plugin base classes and the Resource alias, all `verified`
+  with 7 pins ([batch4-image-mgr.test.js](../../packages/engine/test/batch4-image-mgr.test.js)):
+  `Resource` (= ImporterBase alias; ResRefMap/ResourceHolder collapse to a
+  case-insensitive Map / GC), `ImageMgr` (abstract GetSprite2D, GetPalette
+  default -1, GetImageFactory wrapping the decoded sprite), `PalettedImageMgr`
+  (false-color GetSprite2D(type, paletteIndex[8])), `FontManager` (GetFont;
+  static ID "FontMgr" — upstream spelling kept).
+- All dependencies were already in place (TypeID, ImageFactory, Size,
+  ImporterBase), so the chain ports cleanly. The concrete decode paths stay in
+  @grb/core; these are the engine-facing image-plugin contracts.
