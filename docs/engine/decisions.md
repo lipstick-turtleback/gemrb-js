@@ -876,3 +876,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ported in System/VFS.js (tracked under VFS.h).
 - With this, the only remaining `not-started` port files are the PSTOpcodes and
   IWDOpcodes plugin handlers (IWD/PST-specific effect opcodes).
+
+## 2026-11-14 — round 433: PSTOpcodes stage 1 (Batch 57)
+
+- Began `PSTOpcodes` (`partial`, stage 1): the PST-specific effect opcodes
+  fx_bless (0x82), fx_curse (0xcb), fx_embalm (0xce) + buildPstOpcodes
+  registration — 5 pins
+  ([batch57-pstopcodes.test.js](../../packages/engine/test/batch57-pstopcodes.test.js)).
+  They ride the Actor state/stat engine (stateGet/stateSet, STAT_ADD/SUB,
+  BASE_ADD) + ToHit/AC HandleFxBonus, following the FXOpcodes handler pattern
+  (ctx captured for global reads, 3-arg dispatch kept).
+- Kept the non-cumulative state gates (Bless/Curse/Embalm return NOT_APPLIED if
+  the state bit is already set) and the embalm healing roll (CasterLevel*2 with
+  Parameter2, else Roll(1,6,1)). The remaining ~27 PST handlers land in later
+  slices.

@@ -578,3 +578,4 @@ export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
 export { importDialog } from "./plugins/DLGImporter/DLGImporter.js";
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
+export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";

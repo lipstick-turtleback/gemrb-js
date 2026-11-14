@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-18 files.
+17 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -28,7 +28,6 @@ their ledger disposition.
 | [plugins/MUSImporter/MUSImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/MUSImporter/MUSImporter.h)           | [MUSImporter.js](../../packages/engine/src/plugins/MUSImporter/MUSImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/OGGReader/OGGReader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/OGGReader/OGGReader.cpp)               | [OGGReader.js](../../packages/engine/src/plugins/OGGReader/OGGReader.js)             | —                | parser | not-started | 0%     |
 | [plugins/OGGReader/OGGReader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/OGGReader/OGGReader.h)                   | [OGGReader.js](../../packages/engine/src/plugins/OGGReader/OGGReader.js)             | —                | parser | not-started | 0%     |
-| [plugins/PSTOpcodes/PSTOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PSTOpcodes/PSTOpcodes.cpp)           | [PSTOpcodes.js](../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js)          | —                | port   | not-started | 0%     |
 | [plugins/PVRZImporter/PVRZImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PVRZImporter/PVRZImporter.cpp)   | [PVRZImporter.js](../../packages/engine/src/plugins/PVRZImporter/PVRZImporter.js)    | —                | parser | not-started | 0%     |
 | [plugins/PVRZImporter/PVRZImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PVRZImporter/PVRZImporter.h)       | [PVRZImporter.js](../../packages/engine/src/plugins/PVRZImporter/PVRZImporter.js)    | —                | parser | not-started | 0%     |
 | [plugins/TTFImporter/Freetype.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/TTFImporter/Freetype.cpp)             | [Freetype.js](../../packages/engine/src/plugins/TTFImporter/Freetype.js)             | —                | parser | not-started | 0%     |
@@ -42,7 +41,7 @@ their ledger disposition.
 
 ## Partial
 
-62 files.
+63 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -108,6 +107,7 @@ their ledger disposition.
 | [core/Video/Video.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.cpp)                           | [Video.js](../../packages/engine/src/core/Video/Video.js)                       | —                                                                          | port | partial | 30%        |
 | [core/Video/Video.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.h)                               | [Video.js](../../packages/engine/src/core/Video/Video.js)                       | —                                                                          | port | partial | 30%        |
 | [plugins/FXOpcodes/FXOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/FXOpcodes/FXOpcodes.cpp)     | [FXOpcodes.js](../../packages/engine/src/plugins/FXOpcodes/FXOpcodes.js)        | [handlers.js](../../packages/engine/src/plugins/FXOpcodes/handlers.js)     | port | partial | Unmeasured |
+| [plugins/PSTOpcodes/PSTOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PSTOpcodes/PSTOpcodes.cpp) | [PSTOpcodes.js](../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js)     | —                                                                          | port | partial | 5%         |
 
 ## Complete
 

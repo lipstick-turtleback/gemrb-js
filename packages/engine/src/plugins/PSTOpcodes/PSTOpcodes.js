@@ -2,7 +2,79 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 0% (not-started)
+// Readiness: 5% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful 1:1 port of the first slice of GemRB plugins/PSTOpcodes/PSTOpcodes.cpp
+// (round 433, wave 3 — partial). The PST-specific effect opcodes: fx_bless (82),
+// fx_curse (cb), fx_embalm (ce). These ride the Actor state/stat engine + the
+// OpcodeRegistry dispatch, following the FXOpcodes handler pattern.
+//
+// The EffectFunction signature is (Owner, target, fx) → FX_RESULT; global reads
+// arrive via the ctx captured by buildPstOpcodes (the 3-arg dispatch is kept).
+// The remaining PST handlers land in subsequent slices.
+
+import { FX_DURATION } from "../../core/Effect.js";
+import { FX_RESULT } from "../../core/EffectQueue.js";
+import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
+import { RGBModifier } from "../../core/Palette.js";
+import { Color } from "../../core/RGBAColor.js";
+import { IE } from "../../includes/ie_stats.js";
+
+// STAT_ADD/SUB, BASE_ADD (EffectQueue.h:88–117) — same as the FXOpcodes slice.
+const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
+const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
+const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
+
+/** fx_bless (PSTOpcodes.cpp:1027–1048) — the PST-modified Bless. */
+function fx_bless(_owner, target, fx) {
+	if (target.stateGet(IE.STATE_BLESS)) return FX_RESULT.NOT_APPLIED; // non-cumulative
+	target.setColorMod?.(255, RGBModifier.ADD, 0x18, new Color(0xc8, 0xc8, 0xc8, 0));
+	target.stateSet(IE.STATE_BLESS);
+	target.ToHit.HandleFxBonus(-(fx.Parameter1 | 0), fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	STAT_SUB(target, IE.IE_SAVEVSDEATH, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSWANDS, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSPOLY, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSBREATH, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSSPELL, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_curse (PSTOpcodes.cpp:1050–1071). */
+function fx_curse(_owner, target, fx) {
+	if (target.stateGet(IE.STATE_PST_CURSE)) return FX_RESULT.NOT_APPLIED; // non-cumulative
+	target.stateSet(IE.STATE_PST_CURSE);
+	target.ToHit.HandleFxBonus(-(fx.Parameter1 | 0), fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	STAT_SUB(target, IE.IE_SAVEVSDEATH, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSWANDS, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSPOLY, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSBREATH, fx.Parameter1);
+	STAT_SUB(target, IE.IE_SAVEVSSPELL, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_embalm (PSTOpcodes.cpp:1119–1141) — PST healing with an AC bonus. */
+function fx_embalm(_owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_EMBALM)) return FX_RESULT.NOT_APPLIED; // non-cumulative
+	target.stateSet(IE.STATE_EMBALM);
+	if (!fx.Parameter1) {
+		fx.Parameter1 = fx.Parameter2 ? fx.CasterLevel * 2 : ctx.roll(1, 6, 1);
+	}
+	STAT_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+	BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter1);
+	target.AC.HandleFxBonus(fx.Parameter2 ? 2 : 1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	return FX_RESULT.APPLIED;
+}
+
+/** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
+export function buildPstOpcodes(ctx = {}) {
+	const c = { roll: (d, _s, adj) => (adj | 0) + d, ...ctx };
+	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
+	return [
+		makeEffectDesc("Bless", wrap(fx_bless), 0, 0x82),
+		makeEffectDesc("Curse", wrap(fx_curse), 0, 0xcb),
+		makeEffectDesc("Embalm", wrap(fx_embalm), 0, 0xce),
+	];
+}

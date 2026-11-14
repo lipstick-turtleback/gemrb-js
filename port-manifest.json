@@ -5973,8 +5973,12 @@
 			"functions": 44,
 			"kind": "port",
 			"wave": 3,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js",
+			"tests": ["packages/engine/test/batch57-pstopcodes.test.js"],
+			"round": 433,
+			"notes": "stage 1: fx_bless(82)/fx_curse(cb)/fx_embalm(ce) + buildPstOpcodes registration; remaining PST handlers (retreat_from/set_status/play_bam/transfer_hp/prayer/etc.) later slices",
+			"portPercent": 5
 		},
 		"plugins/PVRZImporter/PVRZImporter.cpp": {
 			"loc": 386,

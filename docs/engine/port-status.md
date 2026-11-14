@@ -16,8 +16,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 317 (129,955 LOC)                                     |
 | Faithful counterparts done (ported + verified)                | 237 files · 40,372 LOC · **31.1%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 62 files · 83,037 LOC · 63.9%                         |
-| Not started                                                   | 18 files · 6,546 LOC                                  |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 63 files · 84,294 LOC · 64.9%                         |
+| Not started                                                   | 17 files · 5,289 LOC                                  |
 | Host seams (GUI/Video/Audio boundaries)                       | 78 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
 
@@ -39,7 +39,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 0    | Foundations (streams, RNG, geometry, utils)               | 76    | 23,394 | 35   | 0       | 0           | 41            | 20.2%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 8       | 16          | 7             | 60.8%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 10   | 14      | 0           | 0             | 7.2%     |
-| 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
+| 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 2       | 1           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 12      | 0           | 0             | 30.4%    |
@@ -90,7 +90,7 @@ these notes are the fine-grained view for the giant files).
 | `core/Scriptable/Scriptable.cpp`    | 1,688  | 64  | 2    | partial     | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcastin |
 | `core/GameScript/GameScript.h`      | 1,457  | 0   | 4    | partial     | Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open.                    |
 | `core/GameScript/Objects.cpp`       | 1,389  | 147 | 4    | partial     | Direct Myself + simple stat-comparison IDS links; ID_Allegiance EA-cutoff matcher ported as idAllegiance (StatTriggerLinks.js). Remaining object filters and cla |
-| `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257  | 44  | 3    | not-started |                                                                                                                                                                  |
+| `plugins/PSTOpcodes/PSTOpcodes.cpp` | 1,257  | 44  | 3    | partial     | stage 1: fx_bless(82)/fx_curse(cb)/fx_embalm(ce) + buildPstOpcodes registration; remaining PST handlers (retreat_from/set_status/play_bam/transfer_hp/prayer/etc |
 | `core/Spellbook.cpp`                | 1,157  | 57  | 1    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
 | `core/Scriptable/Actor.h`           | 1,116  | 0   | 2    | partial     | Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/e |
 | `core/GameData.cpp`                 | 1,115  | 51  | 1    | partial     | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the  |
