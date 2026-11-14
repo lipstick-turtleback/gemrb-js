@@ -186,6 +186,7 @@ export { ADIRF, AreaMap } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
 export { MusicMgr } from "./core/MusicMgr.js";
+export { OccupancyBitmap } from "./core/OccupancyBitmap.js";
 export { makeEffectDesc, OpcodeRegistry } from "./core/OpcodeRegistry.js";
 export {
 	clampToOrientation,

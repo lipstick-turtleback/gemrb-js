@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-51 files.
+50 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -33,7 +33,6 @@ their ledger disposition.
 | [core/MapReverb.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MapReverb.h)                                             | [MapReverb.js](../../packages/engine/src/core/MapReverb.js)                          | —                | port   | not-started | 0%     |
 | [core/MoviePlayer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.cpp)                                     | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
 | [core/MoviePlayer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.h)                                         | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
-| [core/OccupancyBitmap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/OccupancyBitmap.h)                                 | [OccupancyBitmap.js](../../packages/engine/src/core/OccupancyBitmap.js)              | —                | port   | not-started | 0%     |
 | [core/PluginLoader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.cpp)                                   | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/PluginLoader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.h)                                       | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/ProjectileServer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.h)                               | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)            | —                | port   | not-started | 0%     |
@@ -135,7 +134,7 @@ their ledger disposition.
 
 ## Complete
 
-217 files.
+218 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -204,6 +203,7 @@ their ledger disposition.
 | [core/MurmurHash.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MurmurHash.cpp)                                       | [MurmurHash.js](../../packages/engine/src/core/MurmurHash.js)                        | —                                                                     | port   | verified | 100%   |
 | [core/MurmurHash.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MurmurHash.h)                                           | [MurmurHash.js](../../packages/engine/src/core/MurmurHash.js)                        | —                                                                     | port   | verified | 100%   |
 | [core/MusicMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MusicMgr.h)                                               | [MusicMgr.js](../../packages/engine/src/core/MusicMgr.js)                            | —                                                                     | port   | verified | 100%   |
+| [core/OccupancyBitmap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/OccupancyBitmap.h)                                 | [OccupancyBitmap.js](../../packages/engine/src/core/OccupancyBitmap.js)              | —                                                                     | port   | verified | 100%   |
 | [core/Orientation.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Orientation.h)                                         | [Orientation.js](../../packages/engine/src/core/Orientation.js)                      | —                                                                     | port   | verified | 100%   |
 | [core/Palette.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Palette.cpp)                                             | [Palette.js](../../packages/engine/src/core/Palette.js)                              | —                                                                     | port   | verified | 100%   |
 | [core/Palette.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Palette.h)                                                 | [Palette.js](../../packages/engine/src/core/Palette.js)                              | —                                                                     | port   | verified | 100%   |

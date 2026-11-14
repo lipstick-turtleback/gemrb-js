@@ -433,3 +433,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   injected predicate (default always evictable); the pointer-linked QueueItem
   becomes object references. The upstream SetAt evicts before checking key
   existence (kept verbatim).
+
+## 2026-11-14 — round 397: OccupancyBitmap (Batch 21)
+
+- Ported `OccupancyBitmap` (the three-level hierarchical occupancy bitmap),
+  `verified` with 8 pins
+  ([batch21-occupancybitmap.test.js](../../packages/engine/test/batch21-occupancybitmap.test.js)):
+  Set/Test/Reset, Clear/ClearRange, and NextSetFrom across l1-word, l2-word and
+  l3 boundaries (exercising the de Bruijn CountTrailingZeros).
+- Deviations: the C++ template <SLOTS> becomes a constructor argument; uint64_t
+  words become BigInt (masked to 64 bits); CountTrailingZeros uses the upstream
+  de Bruijn fallback (hardware intrinsics are platform-specific). Upstream
+  guards the header with _MSC_VER; the behavior is ported regardless.

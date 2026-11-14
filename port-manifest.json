@@ -2973,8 +2973,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/OccupancyBitmap.js",
+			"tests": ["packages/engine/test/batch21-occupancybitmap.test.js"],
+			"round": 397,
+			"notes": "3-level hierarchical bitmap; BigInt 64-bit words + de Bruijn CTZ; template <SLOTS> → ctor arg",
+			"portPercent": 100
 		},
 		"core/Orientation.h": {
 			"loc": 159,
