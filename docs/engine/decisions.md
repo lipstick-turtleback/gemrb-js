@@ -2010,3 +2010,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   LastSeenBy/GroupOf/MyTarget/…), Protagonist/NearestPC/Familiar, Player/
   PartySlot fills, the StrongestOf/BestAC/MostDamagedOf ranking family and
   the IDS object-field functions.
+
+## 2026-11-15 — round 552: stored-object selectors (Batch 176)
+
+- Wired the 18 stored-object selectors (Objects.cpp:156–458) into
+  objectLinks: the standard pattern (first actor operand or the actor
+  sender → StoredObjects global ID resolved in its area) factored into
+  storedSelector/storedSelectorAny helpers, plus the special shapes —
+  LastTrigger (operand's LastTrigger wins, else sender's), LastMarkedObject
+  (any-type sender fallback), LastSeenBy (iwd2 ST_PROXIMITY fallback),
+  GroupOf (same-IE_SPECIFIC map scan, enemies included), LastTargetedBy
+  (delegates to the ported GetMyTarget) — 3 more test groups. Objects.cpp
+  35% → 48%; objectLinks now carries 93 selectors + myself.

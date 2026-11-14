@@ -27,7 +27,7 @@ import {
 	xthNearestOf,
 } from "../src/index.js";
 
-const { ST_ACTOR, ST_ANY, ST_CONTAINER, ST_DOOR, ST_TRIGGER } = ScriptableType;
+const { ST_ACTOR, ST_ANY, ST_CONTAINER, ST_DOOR, ST_PROXIMITY, ST_TRIGGER } = ScriptableType;
 const anyoneTrigger = { objectParameter: null, flags: 8 };
 const ids = (...objectFields) => ({ objectFields });
 const named = (objectName) => ({ objectName });
@@ -566,7 +566,7 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
 
 test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
-	assert.equal(objectLinks.length, 76, "75 selectors + myself");
+	assert.equal(objectLinks.length, 94, "93 selectors + myself");
 	const names = objectLinks.map(([n]) => n);
 	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
 	// FindLink simulation: every name resolves to its own handler
@@ -683,4 +683,105 @@ test("nearestmygroupoftype wiring + fourth/fifth/eighth EnemyOfType quirk (GameS
 	assert.deepEqual(link("thirdnearestmygroupoftype")(pc, initial(), 0, m).objects, [
 		entry(allies[2]),
 	]);
+});
+
+test("stored-object selectors resolve StoredObjects IDs (Objects.cpp:156–458)", () => {
+	const pc = actor("pc", 0, IE.EA_PC);
+	const other = actor("other", 16, IE.EA_PC);
+	const { game } = scene([pc, other]);
+	const oid = other.getGlobalID();
+	// standard: actor sender's stored field
+	pc.objects.LastHelp = oid;
+	assert.deepEqual(link("lasthelp")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastAttacker = oid;
+	assert.deepEqual(link("lastattackerof")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastFollowed = oid;
+	assert.deepEqual(link("leaderof")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastTalker = oid;
+	assert.deepEqual(link("lasttalkedtoby")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastSummoner = oid;
+	assert.deepEqual(link("lastsummonerof")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastProtector = oid;
+	assert.deepEqual(link("protectorof")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastProtectee = oid;
+	assert.deepEqual(link("protectedby")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastCommander = oid;
+	assert.deepEqual(link("lastcommandedby")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastHitter = oid;
+	assert.deepEqual(link("lasthitter")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastHeard = oid;
+	assert.deepEqual(link("lastheardby")(pc, targets(), 0).objects, [entry(other)]);
+	pc.objects.LastSpellTarget = oid;
+	assert.deepEqual(link("spelltarget")(pc, targets(), 0).objects, [entry(other)]);
+	// operand actor overrides the sender
+	const third = actor("third", 32, IE.EA_PC);
+	scene([pc, other, third]);
+	third.objects.LastHelp = oid;
+	assert.deepEqual(link("lasthelp")(pc, targets(entry(third, 1)), 0).objects, [entry(other)]);
+	// missing stored id → empty
+	pc.objects.LastHelp = 0;
+	assert.equal(link("lasthelp")(pc, targets(), 0).Count(), 0);
+	// any-type variants work from a non-actor sender
+	const door = scriptable(ST_DOOR, "door");
+	const { map } = scene([pc, other]);
+	door.setMap(map);
+	door.objects.MyTarget = oid;
+	assert.deepEqual(link("mytarget")(door, targets(), 0).objects, [entry(other)]);
+	door.objects.LastKilled = oid;
+	assert.deepEqual(link("lastkilled")(door, targets(), 0).objects, [entry(other)]);
+	// lasttargetedby reads LastTarget via GetMyTarget
+	pc.objects.LastTarget = oid;
+	assert.deepEqual(link("lasttargetedby")(pc, targets(), 0).objects, [entry(other)]);
+});
+
+test("lasttrigger/lastmarkedobject/lastseenby special shapes (Objects.cpp:156–229)", () => {
+	const pc = actor("pc", 0, IE.EA_PC);
+	const other = actor("other", 16, IE.EA_PC);
+	const { game } = scene([pc, other]);
+	const oid = other.getGlobalID();
+	// lasttrigger: operand's LastTrigger wins over sender's
+	const operand = actor("operand", 32, IE.EA_PC);
+	scene([pc, other, operand]);
+	operand.objects.LastTrigger = oid;
+	pc.objects.LastTrigger = 999;
+	assert.deepEqual(link("lasttrigger")(pc, targets(entry(operand, 1)), 0).objects, [entry(other)]);
+	// no operand → sender's LastTrigger
+	assert.deepEqual(link("lasttrigger")(pc, targets(), 0).objects, [], "999 unresolved");
+	pc.objects.LastTrigger = oid;
+	assert.deepEqual(link("lasttrigger")(pc, targets(), 0).objects, [entry(other)]);
+	// lastmarkedobject: any-type sender fallback
+	const door = scriptable(ST_DOOR, "door");
+	const { map } = scene([pc, other]);
+	door.setMap(map);
+	door.objects.LastMarked = oid;
+	assert.deepEqual(link("lastmarkedobject")(door, targets(), 0).objects, [entry(other)]);
+	// lastseenby: actor path
+	pc.objects.LastSeen = oid;
+	assert.deepEqual(link("lastseenby")(pc, targets(), 0).objects, [entry(other)]);
+	// lastseenby: iwd2 proximity fallback for non-actor senders
+	const ip = scriptable(ST_TRIGGER, "trap");
+	ip.Type = ST_PROXIMITY;
+	const { map: m2 } = scene([pc, other]);
+	ip.setMap(m2);
+	ip.objects.LastSeen = oid;
+	assert.deepEqual(link("lastseenby")(door, targets(entry(ip, 1)), 0).objects, [entry(other)]);
+});
+
+test("groupof selects everyone with the same IE_SPECIFIC (Objects.cpp:265–285)", () => {
+	const pc = actor("pc", 0, IE.EA_PC);
+	pc.setBase(IE.IE_SPECIFIC, 4);
+	const same1 = actor("same1", 16, IE.EA_PC);
+	same1.setBase(IE.IE_SPECIFIC, 4);
+	const same2 = actor("same2", 32, IE.EA_ENEMY);
+	same2.setBase(IE.IE_SPECIFIC, 4);
+	const diff = actor("diff", 48, IE.EA_PC);
+	diff.setBase(IE.IE_SPECIFIC, 5);
+	const { game } = scene([pc, same1, same2, diff]);
+	const result = link("groupof")(pc, targets(), 0);
+	assert.equal(result.Count(), 3, "pc + same1 + same2 (specific 4)");
+	assert.ok(
+		result.objects.some((e) => e.actor === same2),
+		"enemies included",
+	);
+	assert.ok(!result.objects.some((e) => e.actor === diff), "different specific excluded");
 });

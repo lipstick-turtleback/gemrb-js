@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured / 35% (partial)
+// Readiness: partial, unmeasured / 48% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -10,8 +10,9 @@
 // Ported entries from the ordered link tables in GameScript.cpp.
 
 import { GA, IE } from "../../includes/ie_stats.js";
+import { ScriptableType } from "../Core.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
-import { xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
+import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
 import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
 
 // Actions.cpp:1076–1122. The count lives in CurrentActionState.
@@ -105,6 +106,111 @@ selectorLinks.push(
 	["eigthnearestenemyof", (_s, t, f, m) => m.xthNearestEnemyOf(t, 7, f)],
 	["eigthnearestenemyoftype", (s, t, f, m) => m.xthNearestEnemyOfType(s, t, 7, f)],
 	["eigthnearestmygroupoftype", (s, t, f, m) => m.xthNearestEnemyOfType(s, t, 7, f)],
+);
+
+// Stored-object selectors (Objects.cpp:156–458): resolve a StoredObjects
+// global ID in the operand's (or actor sender's) area.
+const { ST_ACTOR, ST_ANY, ST_PROXIMITY } = ScriptableType;
+const storedSelector = (field) => (sender, targets, flags) => {
+	let actor = targets.GetTarget(0, ST_ACTOR);
+	if (!actor && sender.Type === ST_ACTOR) actor = sender;
+	targets.Clear();
+	if (actor) {
+		const target = actor.getCurrentArea()?.getActorByGlobalID(actor.objects[field]);
+		if (target) targets.AddTarget(target, 0, flags);
+	}
+	return targets;
+};
+const storedSelectorAny = (field) => (sender, targets, flags) => {
+	const actor = targets.GetTarget(0, ST_ANY) ?? sender;
+	targets.Clear();
+	if (actor) {
+		const target = actor.getCurrentArea()?.getActorByGlobalID(actor.objects[field]);
+		if (target) targets.AddTarget(target, 0, flags);
+	}
+	return targets;
+};
+selectorLinks.push(
+	["spelltarget", storedSelector("LastSpellTarget")], // Objects.cpp:187–202
+	["lasthelp", storedSelector("LastHelp")], // :231–245
+	["lastheardby", storedSelector("LastHeard")], // :247–263
+	["protectorof", storedSelector("LastProtector")], // :287–302
+	["protectedby", storedSelector("LastProtectee")], // :304–318
+	["lastcommandedby", storedSelector("LastCommander")], // :320–334
+	["lastattackerof", storedSelector("LastAttacker")], // :376–390
+	["lasthitter", storedSelector("LastHitter")], // :392–406
+	["leaderof", storedSelector("LastFollowed")], // :408–422
+	["lasttalkedtoby", storedSelector("LastTalker")], // :424–438
+	["lastsummonerof", storedSelector("LastSummoner")], // :440–456
+	["lastkilled", storedSelectorAny("LastKilled")], // :336–352
+	["mytarget", storedSelectorAny("MyTarget")], // :354–368
+	["lasttargetedby", (s, t, f) => getMyTarget(s, t.GetTarget(0, ST_ACTOR), t, f)], // :370–374
+	[
+		"lasttrigger", // Objects.cpp:156–168 — operand's LastTrigger, else sender's
+		(sender, targets, flags) => {
+			let target = targets.GetTarget(0, ST_ANY);
+			targets.Clear();
+			if (target) {
+				target = sender.getCurrentArea()?.getActorByGlobalID(target.objects.LastTrigger);
+				targets.AddTarget(target, 0, flags);
+			} else if (sender.objects.LastTrigger) {
+				target = sender.getCurrentArea()?.getActorByGlobalID(sender.objects.LastTrigger);
+				targets.AddTarget(target, 0, flags);
+			}
+			return targets;
+		},
+	],
+	[
+		"lastmarkedobject", // Objects.cpp:170–185 — operand or sender of any type
+		(sender, targets, flags) => {
+			const src = targets.GetTarget(0, ST_ACTOR) ?? sender;
+			targets.Clear();
+			if (src) {
+				const target = src.getCurrentArea()?.getActorByGlobalID(src.objects.LastMarked);
+				if (target) targets.AddTarget(target, 0, flags);
+			}
+			return targets;
+		},
+	],
+	[
+		"lastseenby", // Objects.cpp:204–229 — actor, else iwd2 proximity fallback
+		(sender, targets, flags) => {
+			let actor = targets.GetTarget(0, ST_ACTOR);
+			if (!actor && sender.Type === ST_ACTOR) actor = sender;
+			if (actor) {
+				const target = actor.getCurrentArea()?.getActorByGlobalID(actor.objects.LastSeen);
+				targets.Clear();
+				if (target) targets.AddTarget(target, 0, flags);
+			} else {
+				const ip = targets.GetTarget(0, ST_PROXIMITY);
+				targets.Clear();
+				if (ip) {
+					const target = ip.getCurrentArea()?.getActorByGlobalID(ip.objects.LastSeen);
+					if (target) targets.AddTarget(target, 0, flags);
+				}
+			}
+			return targets;
+		},
+	],
+	[
+		"groupof", // Objects.cpp:265–285 — everyone with the same IE_SPECIFIC
+		(sender, targets, flags) => {
+			let actor = targets.GetTarget(0, ST_ACTOR);
+			if (!actor && sender.Type === ST_ACTOR) actor = sender;
+			targets.Clear();
+			if (actor) {
+				const specific = actor.getStat(IE.IE_SPECIFIC);
+				const map = sender.getCurrentArea();
+				for (let i = map.getActorCount(true) - 1; i >= 0; i--) {
+					const target = map.getActor(i, true);
+					if (target && target.getStat(IE.IE_SPECIFIC) === specific) {
+						targets.AddTarget(target, 0, flags);
+					}
+				}
+			}
+			return targets;
+		},
+	],
 );
 export const objectLinks = [
 	...selectorLinks,
