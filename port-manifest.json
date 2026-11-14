@@ -3592,10 +3592,11 @@
 				"packages/engine/test/rest-interrupt.test.js",
 				"packages/engine/test/batch62-actor.test.js",
 				"packages/engine/test/batch69-scriptable-casting.test.js",
-				"packages/engine/test/batch78-cancast.test.js"
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/batch79-casting-helpers.test.js"
 			],
-			"round": 545,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck",
+			"round": 546,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
 			"portPercent": 68
 		},
@@ -3620,10 +3621,11 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/batch62-actor.test.js",
 				"packages/engine/test/batch69-scriptable-casting.test.js",
-				"packages/engine/test/batch78-cancast.test.js"
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/batch79-casting-helpers.test.js"
 			],
-			"round": 545,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck",
+			"round": 546,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod",
 			"portPercent": 68
 		},
 		"core/Scriptable/CombatInfo.cpp": {
@@ -6633,7 +6635,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 545,
+		"round": 546,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

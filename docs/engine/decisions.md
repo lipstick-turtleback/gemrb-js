@@ -1892,3 +1892,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   priest/wizard/innate always fail the roll. getSpecialSpell seam added;
   silence escape via speldesc Silence special or SF_IGNORES_SILENCE — 10
   more pins. Scriptable.cpp 52% → 57%.
+
+## 2026-11-15 — round 546: Actor casting helpers (Batch 170)
+
+- Ported the Actor helpers the CastSpell/SpellCast chain needs:
+  HandleCastingStance (Actor.cpp:4201–4213 — depleting cast of an unknown
+  spell aborts in BG2, IWD2 casts anyway; the gate ignores `instant`, which
+  only skips the CAST stance), CureInvisibility (Actor.cpp:10922–10947 —
+  ForceVisible via the actor's fxqueue, BecameVisible trigger when the state
+  clears, improved-invisibility Parameter2 1→2 downgrade; PST reads
+  STATE_PST_INVIS via the stateInvisible CFGCache seam, Actor.cpp:111,1666),
+  ResetCommentTime (Actor.cpp:11359–11368 — boredom timer re-arm, party
+  nextBored reset when no timeout) and the WMLevelMod field (Actor.h:500) —
+  5 more pins. The wild-surge chain (CheckWildSurge/HandleHardcodedSurge)
+  and SpellCast itself remain the next cast-pipeline slices.

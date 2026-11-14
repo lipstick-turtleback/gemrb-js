@@ -23,6 +23,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams } from "../../includes/opcode_params.js";
 import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
+import { FX_DURATION } from "../Effect.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
@@ -30,10 +31,11 @@ import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IE_SPL } from "../Spell.js";
+import { HS_DEPLETE } from "../Spellbook.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
-import { MAX_PATH_TRIES, Movable } from "./Movable.js";
-import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
+import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
+import { IF, TEF_PROCESSED_EFFECTS, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
@@ -240,7 +242,9 @@ export class Actor extends Movable {
 			lastConBonus: 0,
 			lastScriptCheck: 0,
 			lastPosTicks: 0,
+			nextComment: 0, // ResetCommentTime (Actor.cpp:11359)
 		};
+		this.WMLevelMod = 0; // Actor.h:500 — wild magic caster-level modifier
 		this.creVersion = services.creVersion ?? CREVersion.V1_1;
 		this.Spawned = Boolean(services.spawned); // Actor.h — authored ARE or runtime spawn.
 		this.InParty = services.InParty ?? false; // Actor.h:466
@@ -688,6 +692,67 @@ export class Actor extends Movable {
 			else armor -= feat;
 		}
 		return base + armor * 5;
+	}
+
+	/**
+	 * HandleCastingStance (Actor.cpp:4201–4213) — true aborts the cast: a
+	 * depleting cast of an unknown/unmemorized spell (BG2 only; IWD2 casts
+	 * anyway). Otherwise sets the casting stance unless instant.
+	 */
+	handleCastingStance(spellResRef, deplete, instant) {
+		const book = this.spellbook ?? this.services.spellbook;
+		// iwd2 doesn't care, eg. Izbelah in the Volcano casts Temporal Stasis
+		// without having it AND using a normal Spell(Myself,2081)
+		if (deplete && !book?.haveSpell(spellResRef, HS_DEPLETE) && !this.third) {
+			this.setStance(IE_ANI.READY);
+			return true;
+		}
+		if (!instant) this.setStance(IE_ANI.CAST);
+		return false;
+	}
+
+	/**
+	 * CureInvisibility (Actor.cpp:10922–10947) — casting breaks invisibility:
+	 * apply ForceVisible, fire BecameVisible if it worked, and downgrade
+	 * improved invisibility (Parameter2 1 → 2) once detected.
+	 */
+	cureInvisibility() {
+		const s = this.svc();
+		const queue = this.fxqueue;
+		if (this.Modified[IE.IE_STATE_ID] & s.stateInvisible) {
+			const opcode = queue ? queue.svc().resolveEffect("ForceVisible") : 0xffffffff;
+			const newfx = queue?.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_PERMANENT);
+			if (newfx) queue.applyEffect(this, newfx);
+			// not sure, but better than nothing
+			if (!(this.Modified[IE.IE_STATE_ID] & s.stateInvisible)) {
+				this.addTrigger(new TriggerEntry(TRIGGER.becamevisible));
+			}
+		}
+		// change improved to weak invisibility once detected
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_INVIS2) {
+			const invisOpcode = queue ? queue.svc().resolveEffect("State:Invisible") : 0xffffffff;
+			for (const fx of queue?.effects ?? []) {
+				if (fx.Opcode === invisOpcode && fx.Parameter2 === 1) fx.Parameter2 = 2;
+			}
+		}
+	}
+
+	/**
+	 * ResetCommentTime (Actor.cpp:11359–11368) — re-arm the boredom comment
+	 * timer after a cast; with no bored timeout, reset the party boredom
+	 * counter instead.
+	 */
+	resetCommentTime() {
+		const game = this.services.game;
+		if (!game) return;
+		const { roll } = this.svc();
+		const boredTimeout = this.services.boredTimeout ?? 0; // CFGCache.boredTimeout
+		if (boredTimeout) {
+			this.Timers.nextComment = game.gameTime + roll(5, 1000, Math.trunc(boredTimeout / 2));
+		} else {
+			game.nextBored = 0;
+			this.Timers.nextComment = game.gameTime + roll(10, 500, 150);
+		}
 	}
 
 	/** CheckSilenced (Actor.cpp:4215–4221) — silence, minus the escape hatches. */
@@ -1410,6 +1475,8 @@ export class Actor extends Movable {
 			third: false,
 			iwd2fx: false,
 			pstflags: false,
+			// CFGCache.stateInvisible (Actor.cpp:111,1666–1670)
+			stateInvisible: this.pst_flags ? IE.STATE_PST_INVIS : IE.STATE_INVISIBLE,
 			damageInfo: () => null, // Map<damageBits, DamageInfoStruct>
 			resolveEffect: () => -1,
 			difficultyDamageMod: 0, // CFGCache.difficultyDamageMod
