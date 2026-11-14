@@ -1654,7 +1654,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 374,
+			"round": 375,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1671,7 +1671,7 @@
 				"packages/engine/test/rest-interrupt.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters; full rest orchestration remains pending."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters. Party rest eligibility, recovery, repeated passes, and completion triggers are direct. CastOnRest spell policy and dream processing remain open."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1738,11 +1738,12 @@
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/fog.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 373,
+			"round": 375,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch. Flee variants, random walk/run/turn and RandomFly dispatch. Explore, UndoExplore, ExploreMapChunk, cutscene Face and SetVisualRange use direct fog state. Spawn point controls use the direct area model."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch. Flee variants, random walk/run/turn and RandomFly dispatch. Explore, UndoExplore, ExploreMapChunk, cutscene Face and SetVisualRange use direct fog state. Spawn point controls use the direct area model. Party and actor rest actions dispatch to the direct runtime."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1764,10 +1765,11 @@
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/fog.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 373,
-			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps. Flee and random movement aliases are registered. Exploration actions dispatch to direct fog state. Spawn point actions dispatch to the area model."
+			"round": 375,
+			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps. Flee and random movement aliases are registered. Exploration actions dispatch to direct fog state. Spawn point actions dispatch to the area model. The direct rest action bindings cover the classic script variants."
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -2549,8 +2551,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection. Authored spawn activation, placement, group budget and re-arming are direct. Authored ARE rest encounters use the direct creature loader and area placement, including IWD and Heart of Fury.",
-			"round": 374,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection. Authored spawn activation, placement, group budget and re-arming are direct. Authored ARE rest encounters use the direct creature loader and area placement, including IWD and Heart of Fury. AnyEnemyNearPoint and the no-save gate support party rest checks.",
+			"round": 375,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -3052,8 +3054,8 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 374,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets. Direct Heal and Constitution regeneration rates support time skips."
+			"round": 375,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets. Direct Heal and Constitution regeneration rates support time skips. Full and partial Actor::Rest apply fatigue, detox and item recovery, with spellbook charging via the actor book interface."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -5470,8 +5472,8 @@
 		{
 			"id": "party-rest-orchestration",
 			"priority": "P2",
-			"title": "Direct party rest orchestration",
-			"detail": "The direct rest encounter resolves authored CREs. Port CanPartyRest, party recovery, repeated rest and the remaining AdvanceTime limbs.",
+			"title": "Party healing spells and rest presentation",
+			"detail": "Direct rest checks and recovery consume authored encounters. Port CastOnRest, rest dreams, healed-message protection and the remaining AdvanceTime limbs.",
 			"cites": ["Game.cpp:1429–1513", "Game.cpp:1849–1953"],
 			"source": "gameplay-gap-review.md P2"
 		},

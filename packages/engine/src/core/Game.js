@@ -12,12 +12,27 @@ import { Journal } from "./Journal.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.js";
 
+const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
 const WB_HASWEATHER = 0x200; // Game.h:97
 const regeneration = { name: "State:Regenerating", opcode: -1 };
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
 export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
+/** RestChecks (Game.h:100–107). */
+export const RestChecks = Object.freeze({
+	NoCheck: 0,
+	Area: 1,
+	Scattered: 2,
+	InControl: 4,
+	Enemies: 8,
+	NoRepeats: 16,
+});
+const disableRest = { name: "DisableRest", opcode: -1 };
+const AF_TUTORIAL = 2; // Map.h:57–58
+const AF_DEADMAGIC = 4;
+const PST_REST_PERM = 38587; // ie_types.h:53–54
+const PST_REST_NOT_HERE = 34601;
 const resref = (name) => name.slice(0, RESREF_SIZE).toLowerCase();
 const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD); // Game.cpp:145–151
 
@@ -31,6 +46,8 @@ function findRosterActor(actors, selector) {
 }
 
 export class Game extends Scriptable {
+	#restHealOnly = false;
+
 	constructor(services = {}) {
 		super(ScriptableType.ST_GLOBAL, services);
 		this.pathFinderScheduler = services.pathFinderScheduler ?? new PathFinderScheduler();
@@ -439,6 +456,128 @@ export class Game extends Scriptable {
 		return daynight >= 6 && daynight <= 20;
 	}
 
+	/** CanPartyRest (Game.cpp:1743–1846). The optional error records the string key or strref. */
+	canPartyRest(checks, error = {}) {
+		if (!checks) return true;
+		const deny = (reason) => {
+			error.reason = reason;
+			return false;
+		};
+		for (const pc of this.pcs) {
+			const effect = pc.fxqueue?.hasEffect(disableRest);
+			if (effect && effect.Parameter2 !== 1) return deny(effect.Parameter1);
+		}
+		if (
+			checks & RestChecks.InControl &&
+			this.pcs.some(
+				(pc) => pc.getStat(IE.IE_STATE_ID) & IE.STATE_MINDLESS || pc.getStat(IE.IE_CHECKFORBERSERK),
+			)
+		)
+			return deny("CantRestNoControl");
+
+		const leader = this.getPC(0, true);
+		const map = leader?.getCurrentArea();
+		if (!map) return deny("MayNotRest");
+		if (checks & RestChecks.Scattered && !this.everyoneNearPoint(map, leader.Pos, 0))
+			return deny("Scattered");
+		if (
+			checks & RestChecks.Enemies &&
+			(this.combatCounter || map.anyEnemyNearPoint(leader.Pos, this))
+		)
+			return deny("CantRestMonsters");
+		if (!(checks & RestChecks.Area)) return true;
+
+		if (map.isNoSave()) return deny("MayNotRest");
+		const { hasFeature } = this.svc();
+		const allowed = AREA_TYPE.DUNGEON | AREA_TYPE.CAN_REST_INDOORS;
+		if (hasFeature(GFFlags.AREA_OVERRIDE)) {
+			const flags = map.AreaFlags & (AF_TUTORIAL | AF_DEADMAGIC);
+			if (flags === (AF_TUTORIAL | AF_DEADMAGIC)) return deny(PST_REST_PERM);
+			if (flags & AF_TUTORIAL) return deny(PST_REST_NOT_HERE);
+			if (flags & AF_DEADMAGIC) return deny("MayNotRest");
+		} else if (!(map.AreaType & (allowed | AREA_TYPE.FOREST))) {
+			if (map.AreaType & AREA_TYPE.OUTDOOR && !hasFeature(GFFlags.AREA_VISITED_VAR)) return true;
+			return deny("MayNotRest");
+		}
+		for (const npc of this.npcs) {
+			if (npc.getBase(IE.IE_EA) !== IE.EA_FAMILIAR) continue;
+			const area = npc.getCurrentArea();
+			if (area && !(area.AreaType & (allowed | AREA_TYPE.OUTDOOR))) return deny("MayNotRest");
+		}
+		return true;
+	}
+
+	/** RestPartyInternal (Game.cpp:1849–1911). */
+	#restPartyInternal(checks, hp) {
+		const hours = 8;
+		const leader = this.getPC(0, true);
+		const map = this.getCurrentArea() ?? leader?.getCurrentArea();
+		let left = 0;
+		if (checks & RestChecks.Area) {
+			const hour = this.time.getHour(this.gameTime);
+			left = map.checkRestInterruptsAndPassTime(leader.Pos, hours, hour >= 7 && hour < 21, this);
+		} else {
+			this.advanceTime(hours * this.time.hour_size);
+		}
+		const slept = hours - left;
+		if (!slept) return { slept, repeat: false };
+		const amount = left && hp ? Math.max(1, Math.trunc((hp * slept) / hours)) : hp;
+		const count = this.getPartySize(true);
+		let repeat = false;
+		const prepare = (actor) => {
+			actor.clearPath(true);
+			actor.services.setModal?.(actor, 0, false);
+			actor.heal(amount);
+		};
+		const recover = (actor) => {
+			actor.rest(slept, this);
+			if (!left) actor.partyRested();
+		};
+		for (let index = count - 1; index >= 0; index--) {
+			// GetPC indexes original roster positions even with onlyAlive set.
+			const actor = this.getPC(index, true);
+			if (!actor) continue;
+			prepare(actor);
+			if (index === count - 1) repeat = Boolean(this.services.castOnRest?.(this));
+			recover(actor);
+		}
+		for (const npc of this.npcs) {
+			if (npc.getBase(IE.IE_EA) !== IE.EA_FAMILIAR) continue;
+			prepare(npc);
+			recover(npc);
+		}
+		return { slept, repeat: !left && repeat };
+	}
+
+	/** RestParty (Game.cpp:1920–2010). Returns whether presentation started a dream cutscene. */
+	restParty(checks = RestChecks.NoCheck, dream = 0, hp = 0) {
+		if (!this.canPartyRest(checks)) return false;
+		const first = this.#restPartyInternal(checks, hp);
+		if (first.slept !== 8) return false;
+		let hours = first.slept;
+		const repeat = hp && this.services.getHealPartyOnRest?.() && !(checks & RestChecks.NoRepeats);
+		if (first.repeat && repeat) {
+			this.#restHealOnly = true;
+			try {
+				while (this.#restPartyInternal(RestChecks.NoCheck, hp).repeat) hours += 8;
+			} finally {
+				this.#restHealOnly = false;
+			}
+			// Replay the last time transition with presentation enabled (Game.cpp:1948–1950).
+			const ticks = 8 * this.time.hour_size;
+			this.gameTime = (this.gameTime - ticks) >>> 0;
+			this.advanceTime(ticks);
+		}
+		const map = this.getCurrentArea();
+		if (!repeat || first.repeat) this.services.finishRestHealing?.(this, Boolean(repeat));
+		const cutscene = dream >= 0 && Boolean(this.services.playRestDream?.(dream, map, this));
+		this.partyRested();
+		map?.partyRested();
+		this.services.setEventFlag?.(EF_ACTION);
+		this.services.displayRested?.(hours);
+		return cutscene;
+	}
+
 	/** AdvanceTime (Game.cpp:1429–1494). Map transitions and door closing remain separate. */
 	advanceTime(ticks, fatigue = true) {
 		const hourSize = this.time.hour_size;
@@ -446,7 +585,7 @@ export class Game extends Scriptable {
 		this.gameTime = (this.gameTime + ticks) >>> 0;
 		const after = Math.trunc(this.gameTime / hourSize);
 		const map = this.getCurrentArea();
-		const healOnly = this.services.getHealPartyOnRest?.() === 99;
+		const healOnly = this.#restHealOnly || this.services.getHealPartyOnRest?.() === 99;
 		// Rest-until-healed suppresses clock transitions during the extra passes.
 		if (before !== after && !healOnly) {
 			this.weatherBits &= ~WB_HASWEATHER;

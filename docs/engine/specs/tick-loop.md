@@ -287,8 +287,43 @@ strictly below the supplied day/night chance.
 
 The direct area mounts the decoded ARE rest header and resolves the probe
 and spawned instances through GameData. An injected presentation callback
-receives the encounter strref. Full party-rest orchestration is pending.
-The legacy sim still uses its synthetic rest-spawn path.
+receives the encounter strref. The legacy sim still uses its synthetic
+rest-spawn path.
+
+`Game.canPartyRest` evaluates DisableRest effects before optional control,
+party proximity, enemy and area checks. The area check covers no-save
+flags, PST's repurposed flag combinations, area types and familiars in
+incompatible areas. Outdoors can allow rest early in games without the
+IWD visited-area feature. Nearby enemies must be scheduled, able to
+attack, visible as avatars, and above the evil cutoff. The 400-pixel
+distance comparison includes the boundary
+(`Game.cpp:1533–1539,1743–1846`, `Map.cpp:1659–1682`).
+
+The party rest pass attempts eight hours. An immediate interruption
+skips recovery. Partial rest scales a nonzero HP amount by hours slept,
+with a minimum of one. Party actors and familiars clear movement and
+modal state before healing. Partial rest detoxifies and recharges item
+uses without resetting fatigue. Upstream calls RestoreSpellLevel with
+type −1, which selects a mask that excludes every book in
+FindUnchargedSpell. A full rest resets fatigue and intoxication, updates
+fatigue timers, recharges items and the book, and emits PartyRested.
+The party pass retains GemRB's original roster indexing with the alive
+filter and skips null slots in JS
+(`Game.cpp:222–237,1849–1911`, `Actor.cpp:9290–9349`,
+`Spellbook.cpp:815–835`, `Inventory.cpp:2070–2091`).
+
+The rest wrapper repeats only when healing is enabled, HP is nonzero,
+the first pass requests more healing and the caller allows repeats.
+Extra passes skip encounter checks and suppress ordinary clock side
+effects. The final time transition is replayed for presentation. The
+display-hours counter adds eight for each repeat pass that requests
+another pass, retaining GemRB's loop boundary. Healing-spell selection,
+the temporary healed-message protection effect, dream processing, and
+spellbook charging are still service boundaries or pending ports. A
+completed rest fires the game and area triggers and updates the action
+bar. The script bindings support RestParty, RestPartyEx, RestUntilHealed,
+Rest and RestNoSpells. The actor-only forms remove fatigue without
+passing time (`Game.cpp:1920–2010`, `Actions.cpp:5520–5570`).
 
 `Game.advanceTime` increments the unsigned tick counter. Crossing an
 hour clears the weather-ready bit, refreshes the clock, checks current

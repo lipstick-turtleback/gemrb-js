@@ -293,6 +293,30 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_HITPOINTS, hp > 0 ? Math.min(max, this.getBase(IE.IE_HITPOINTS) + hp) : max);
 	}
 
+	/** Rest (Actor.cpp:9315–9349). Spellbook charging uses the actor's book interface. */
+	rest(hours, game) {
+		const inventory = this.inventory ?? this.services.inventory;
+		const book = this.spellbook ?? this.services.spellbook;
+		if (hours < 8) {
+			const data = this.services.gameData ?? game.services.gameData;
+			const intox = data?.loadTable("intoxcon", true);
+			const rate = intox?.queryFieldSigned(String(this.getStat(IE.IE_CON)), "RECOVERY_RATE");
+			const detox =
+				rate > 0 ? Math.trunc((hours * game.time.hour_sec) / Math.min(100, rate)) : hours * 25;
+			this.newBase(IE.IE_INTOXICATION, -detox, MOD_TYPE.ADDITIVE);
+			inventory?.chargeAllItems(hours * 10);
+			// RestoreSpellLevel(..., -1) passes ~0 to FindUnchargedSpell, excluding every book.
+			// Actor.cpp:9290–9308, Spellbook.cpp:815–835.
+		} else {
+			this.Timers.lastRested = this.Timers.lastFatigueCheck = game.gameTime;
+			this.setBase(IE.IE_FATIGUE, 0);
+			this.setBase(IE.IE_INTOXICATION, 0);
+			inventory?.chargeAllItems(0);
+			book?.chargeAllSpells();
+		}
+		this.services.resetCommentTime?.(this);
+	}
+
 	/** GetFindPathRequestPriority / IsInCombat (Actor.cpp:292–301,679–685). */
 	getFindPathRequestPriority() {
 		if (this.isInExtendedParty()) return FindPathRequestPriority.Highest;

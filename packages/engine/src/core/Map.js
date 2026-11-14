@@ -431,7 +431,7 @@ export class AreaMap extends Scriptable {
 		if (travel & CT.GO_CLOSER) {
 			const entry = game.services.getWorldMap?.()?.findNearestEntry(newArea);
 			if (entry) game.worldMapArea = entry.AreaName;
-			if (destination && !(destination.AreaFlags & AF_NOSAVE)) game.services.autosaveTravel?.();
+			if (destination && !destination.isNoSave()) game.services.autosaveTravel?.();
 		}
 		if (!destination) {
 			this.services.log?.("error", "Invalid map", newArea);
@@ -867,6 +867,23 @@ export class AreaMap extends Scriptable {
 	#waitForSpawn(spawn, game) {
 		spawn.nextSpawn = (game.gameTime + spawn.frequency * game.time.defaultTicksPerSec * 60) >>> 0;
 		spawn.method |= SPF.WAIT;
+	}
+
+	/** AnyEnemyNearPoint (Map.cpp:1659–1682). */
+	anyEnemyNearPoint(pos, game = this.game) {
+		return this.actors.some(
+			(actor) =>
+				actor.schedule(game.gameTime, true, game.time) &&
+				!(actor.getInternalFlag() & IF.STOPATTACK) &&
+				!actor.getStat(IE.IE_AVATARREMOVAL) &&
+				distance(actor.Pos, pos) <= SPAWN_RANGE &&
+				actor.getStat(IE.IE_EA) > IE.EA_EVILCUTOFF,
+		);
+	}
+
+	/** AF_NOSAVE gates both travel autosaves and resting (Map.h:56, Game.cpp:1801). */
+	isNoSave() {
+		return Boolean(this.AreaFlags & AF_NOSAVE);
 	}
 
 	/** CheckRestInterruptsAndPassTime (Map.cpp:2943–3005). Returns hours left. */

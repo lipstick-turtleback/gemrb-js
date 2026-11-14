@@ -153,7 +153,54 @@ function setSpawnPoint(sender, action, enabled, trigger = false) {
 	if (trigger) area.triggerSpawn(spawn);
 }
 
+/** RestParty, RestPartyEx and RestUntilHealed (Actions.cpp:5520–5537,5565–5570). */
+function restParty(sender, runtime, dream, hp, fee = 0) {
+	const game = runtime.matching.game;
+	if (game) {
+		game.partyGold = (game.partyGold - fee) >>> 0;
+		game.restParty(0, dream, hp); // RestChecks::NoCheck.
+	}
+	sender.releaseCurrentAction();
+}
+
+/** Rest and RestNoSpells (Actions.cpp:5543–5563). */
+function restActor(sender, restoreSpells) {
+	const actor = asActor(sender);
+	if (!actor) return;
+	if (restoreSpells) (actor.spellbook ?? actor.services.spellbook)?.chargeAllSpells();
+	const queue = actor.fxqueue;
+	if (queue) {
+		const fatigue = queue.svc().resolveEffect({ name: "FatigueModifier", opcode: -1 });
+		if (fatigue >= 0) queue.removeAllEffects(fatigue);
+	}
+	actor.setBase(IE.IE_FATIGUE, 0);
+}
+
 export const actionLinksBatch = [
+	["rest", (sender) => restActor(sender, true), AF_ALIVE],
+	["restnospells", (sender) => restActor(sender, false), 0],
+	[
+		"restparty",
+		(sender, action, runtime) =>
+			restParty(sender, runtime, action.int0Parameter, action.int1Parameter),
+		0,
+	],
+	[
+		"restpartyex",
+		(sender, action, runtime) => {
+			const fee = action.int0Parameter;
+			restParty(
+				sender,
+				runtime,
+				fee ? 1 : action.int2Parameter ? -1 : 0,
+				action.int1Parameter + 1,
+				fee,
+			);
+		},
+		0,
+	],
+	["restuntilhealed", (sender, _action, runtime) => restParty(sender, runtime, 0, 0), 0],
+
 	["spawnptactivate", (sender, action) => setSpawnPoint(sender, action, 1), 0],
 	["spawnptdeactivate", (sender, action) => setSpawnPoint(sender, action, 0), 0],
 	["spawnptspawn", (sender, action) => setSpawnPoint(sender, action, 1, true), 0],

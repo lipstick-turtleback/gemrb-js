@@ -1,8 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { PATH_MAP_FLAGS as F } from "@grb/core";
-import { Actor, AreaMap, Game, GameData, GFFlags, IE, Point } from "../src/index.js";
+import { AREA_TYPE, PATH_MAP_FLAGS as F, parseIds } from "@grb/core";
+import {
+	Actor,
+	AreaMap,
+	Game,
+	GameData,
+	GFFlags,
+	IE,
+	IF,
+	initializeIEScript,
+	Point,
+	RestChecks,
+	Table,
+	TRIGGER,
+} from "../src/index.js";
 
 const camp = new Point(328, 246);
 
@@ -182,4 +195,191 @@ test("hour skips apply constitution and effect regeneration during heal-only pas
 	assert.equal(enchanted.getBase(IE.IE_HITPOINTS), 30);
 	assert.equal(pc.Timers.lastFatigueCheck, undefined);
 	assert.deepEqual(trace, []);
+});
+
+function prepareParty(game, map) {
+	const [pc] = game.pcs;
+	pc.setPos(camp);
+	pc.setBase(IE.IE_MAXHITPOINTS, 30);
+	pc.setBase(IE.IE_HITPOINTS, 5);
+	pc.setBase(IE.IE_FATIGUE, 3);
+	pc.setBase(IE.IE_INTOXICATION, 60);
+	map.AreaType = AREA_TYPE.DUNGEON;
+	map.addActor(pc, true);
+	return pc;
+}
+
+test("rest gates honor opcode, control, distance, combat, area and familiar precedence", () => {
+	const { game, map } = setup();
+	const pc = prepareParty(game, map);
+	const error = {};
+	pc.fxqueue = { hasEffect: () => ({ Parameter1: 410, Parameter2: 0 }) };
+	assert.equal(game.canPartyRest(RestChecks.NoCheck), true);
+	assert.equal(game.canPartyRest(RestChecks.Area, error), false);
+	assert.equal(error.reason, 410);
+	pc.fxqueue = undefined;
+	pc.setBase(IE.IE_CHECKFORBERSERK, 1);
+	assert.equal(game.canPartyRest(RestChecks.InControl, error), false);
+	assert.equal(error.reason, "CantRestNoControl");
+	pc.setBase(IE.IE_CHECKFORBERSERK, 0);
+	const enemy = new Actor();
+	enemy.setBase(IE.IE_EA, IE.EA_ENEMY);
+	enemy.setPos(new Point(camp.x + 400, camp.y));
+	map.addActor(enemy, true);
+	assert.equal(game.canPartyRest(RestChecks.Enemies, error), false);
+	enemy.InternalFlags |= IF.STOPATTACK;
+	assert.equal(game.canPartyRest(RestChecks.Enemies, error), true);
+	game.combatCounter = 1;
+	assert.equal(game.canPartyRest(RestChecks.Enemies, error), false);
+	assert.equal(error.reason, "CantRestMonsters");
+	game.pcs.push(enemy);
+	enemy.setPos(new Point(1700, 100));
+	assert.equal(game.canPartyRest(RestChecks.Scattered, error), false);
+	assert.equal(error.reason, "Scattered");
+	game.pcs.pop();
+	map.AreaFlags = 1;
+	assert.equal(game.canPartyRest(RestChecks.Area, error), false);
+	map.AreaFlags = 0;
+	enemy.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+	game.npcs.push(enemy);
+	enemy.setMap(new AreaMap("inn"));
+	assert.equal(game.canPartyRest(RestChecks.Area, error), false);
+	map.AreaType = AREA_TYPE.OUTDOOR;
+	assert.equal(game.canPartyRest(RestChecks.Area, error), true);
+	game.services.hasFeature = (flag) => flag === GFFlags.AREA_OVERRIDE;
+	map.AreaFlags = 6;
+	assert.equal(game.canPartyRest(RestChecks.Area, error), false);
+	assert.equal(error.reason, 38587);
+});
+
+test("interrupted rest scales HP and item recovery without resetting fatigue or firing PartyRested", () => {
+	const { game, map } = setup({
+		header: { creatureNum: 2, creatureRefs: ["missing", "wolf"], strrefs: [409, 410] },
+		rolls: [30, 0, 1],
+	});
+	// 06:00 is daytime for music, but morning uses the night encounter chance.
+	game.gameTime = 6 * game.time.hour_size;
+	const pc = prepareParty(game, map);
+	const charges = [];
+	pc.inventory = { checkExpiry() {}, chargeAllItems: (n) => charges.push(n) };
+	pc.spellbook = { chargeAllSpells: () => assert.fail("partial rest charged spells") };
+	assert.equal(game.restParty(RestChecks.Area, -1, 10), false);
+	assert.equal(game.gameTime, 7 * game.time.hour_size);
+	assert.equal(pc.getBase(IE.IE_HITPOINTS), 6);
+	assert.equal(pc.getBase(IE.IE_FATIGUE), 3);
+	assert.equal(pc.getBase(IE.IE_INTOXICATION), 35);
+	assert.deepEqual(charges, [10]);
+	assert.equal(
+		pc.triggers.some((t) => t.triggerID === TRIGGER.partyrested),
+		false,
+	);
+	assert.equal(
+		map.triggers.some((t) => t.triggerID === TRIGGER.partyrested),
+		false,
+	);
+});
+
+test("full rest restores the party and familiars, then finishes the dream and triggers", () => {
+	const { game, map } = setup({ header: null });
+	const pc = prepareParty(game, map);
+	const familiar = new Actor();
+	familiar.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+	familiar.setBase(IE.IE_MAXHITPOINTS, 10);
+	familiar.setBase(IE.IE_FATIGUE, 4);
+	game.npcs.push(familiar);
+	const trace = [];
+	pc.spellbook = { chargeAllSpells: () => trace.push("spells") };
+	pc.inventory = { checkExpiry() {}, chargeAllItems: (n) => trace.push(["items", n]) };
+	game.services.playRestDream = (dream, owner) => {
+		assert.equal(owner, map);
+		trace.push(["dream", dream]);
+		return true;
+	};
+	game.services.displayRested = (hours) => trace.push(["rested", hours]);
+	assert.equal(game.restParty(RestChecks.Area, 1, 0), true);
+	assert.deepEqual(trace, [["items", 0], "spells", ["dream", 1], ["rested", 8]]);
+	assert.equal(pc.getBase(IE.IE_HITPOINTS), 30);
+	assert.equal(familiar.getBase(IE.IE_HITPOINTS), 10);
+	for (const actor of [pc, familiar]) {
+		assert.equal(actor.getBase(IE.IE_FATIGUE), 0);
+		assert.equal(actor.Timers.lastRested, game.gameTime);
+	}
+	for (const owner of [pc, familiar, game, map])
+		assert.ok(owner.triggers.some((t) => t.triggerID === TRIGGER.partyrested));
+});
+
+test("scripted RestPartyEx pays the fee, skips area checks and selects the inn dream", () => {
+	const { game, map } = setup();
+	const pc = prepareParty(game, map);
+	map.AreaFlags = 1;
+	game.partyGold = 40;
+	const ids = {
+		action: parseIds("IDS\n23 RestPartyEx(I:Gold*,I:Hp*,I:Disable*)"),
+		trigger: parseIds("IDS\n0x23 True()"),
+		object: parseIds("IDS\n1 Myself"),
+		instant: parseIds("IDS\n9 NoAction"),
+	};
+	const { runtime } = initializeIEScript({
+		game,
+		loadSymbol: (name) => ids[name],
+		loadTable: () => new Table("2DA V1.0\n0\nDATA 1\nOBJECT_IDS_COUNT 1 ea\nMAX_OBJECT_NESTING 1"),
+	});
+	game.services.playRestDream = (dream) => assert.equal(dream, 1);
+	const action = runtime.generateAction("RestPartyEx(9,2,1)");
+	pc.CurrentAction = action;
+	runtime.actions[action.actionID](pc, action, runtime);
+	assert.equal(pc.CurrentAction, null);
+	assert.equal(game.partyGold, 31);
+	assert.equal(pc.getBase(IE.IE_HITPOINTS), 8);
+});
+
+test("rest-until-healed uses heal-only passes and replays the final clock transition", () => {
+	const { game, map, trace } = setup({ header: null });
+	const pc = prepareParty(game, map);
+	let passes = 0;
+	game.services.getHealPartyOnRest = () => 1;
+	game.services.castOnRest = () => ++passes < 3;
+	game.restParty(RestChecks.Area, -1, 3);
+	assert.equal(passes, 3);
+	assert.equal(pc.getBase(IE.IE_HITPOINTS), 14);
+	assert.equal(game.gameTime, 24 * game.time.hour_size);
+	assert.deepEqual(
+		trace.filter(([event]) => event === "clock"),
+		[
+			["clock", 8],
+			["clock", 24],
+		],
+	);
+});
+
+test("actor-only rest actions clear fatigue effects without advancing the clock", () => {
+	const { game, map } = setup();
+	const pc = prepareParty(game, map);
+	const removed = [];
+	pc.fxqueue = {
+		svc: () => ({ resolveEffect: (ref) => (ref.name === "FatigueModifier" ? 252 : -1) }),
+		removeAllEffects: (opcode) => removed.push(opcode),
+	};
+	let charged = 0;
+	pc.spellbook = { chargeAllSpells: () => charged++ };
+	const ids = {
+		action: parseIds("IDS\n23 Rest()\n24 RestNoSpells()"),
+		trigger: parseIds("IDS\n0x23 True()"),
+		object: parseIds("IDS\n1 Myself"),
+		instant: parseIds("IDS\n9 NoAction"),
+	};
+	const { runtime } = initializeIEScript({
+		game,
+		loadSymbol: (name) => ids[name],
+		loadTable: () => new Table("2DA V1.0\n0\nDATA 1\nOBJECT_IDS_COUNT 1 ea\nMAX_OBJECT_NESTING 1"),
+	});
+	for (const text of ["RestNoSpells()", "Rest()"]) {
+		const action = runtime.generateAction(text);
+		pc.setBase(IE.IE_FATIGUE, 3);
+		runtime.actions[action.actionID](pc, action, runtime);
+		assert.equal(pc.getBase(IE.IE_FATIGUE), 0);
+		assert.equal(charged, Number(text === "Rest()"));
+	}
+	assert.deepEqual(removed, [252, 252]);
+	assert.equal(game.gameTime, 0);
 });

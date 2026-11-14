@@ -47,3 +47,20 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   rest orchestration remain open. Comment rescheduling and encounter
   presentation use injected services
   (`Game.cpp:1429–1513`, `Actor.cpp:3158–3171,8161–8170`).
+
+## 2026-11-14 — round 375: party rest and recovery
+
+- Ported party rest eligibility, interrupted and full recovery,
+  heal-only repeat passes and rest triggers. Rest checks report the
+  original string key or strref. JS skips missing roster slots while
+  retaining GemRB's indexing. Dream playback, healing-spell selection
+  and spellbook operations use injected interfaces
+  (`Game.cpp:1743–2010`, `Map.cpp:1659–1682`).
+- Kept the interrupted-rest spell mask as executed upstream. The
+  wildcard passed by Actor::Rest excludes every book. Partial rest still
+  reduces intoxication and restores item charges. Full rest recharges
+  the spellbook through its interface
+  (`Actor.cpp:9290–9349`, `Spellbook.cpp:815–835`).
+- Registered the five direct rest script actions. RestPartyEx uses the
+  unsigned gold subtraction and the fee-controlled inn dream
+  (`Actions.cpp:5520–5570`).
