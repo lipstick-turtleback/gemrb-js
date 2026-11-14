@@ -394,3 +394,13 @@ test("GetSoundFolder soundset/folders/override (Actor.cpp:2718–2738)", () => {
 	// override set
 	assert.equal(a.getSoundFolder(true, "MALE2"), "sounds/tlk_MALE2");
 });
+
+// ── anims accessor (round 523) ──────────────────────────────────────────────
+
+test("GetAnims returns the CharAnimations instance (Actor.cpp:2740–2743)", () => {
+	const a = new Actor();
+	assert.equal(a.getAnims(), null, "unset");
+	const anims = { getCircleSize: () => 2 };
+	a.anims = anims;
+	assert.equal(a.getAnims(), anims);
+});

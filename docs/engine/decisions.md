@@ -1606,3 +1606,8 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 
 - Advanced `EffectQueue`: HackColorEffects — the off-hand shield-slot gradient
   remap (0x10 → 0x20) for color effects — 1 more pin.
+
+## 2026-11-14 — round 523: Actor anims accessor (Batch 147)
+
+- Advanced `Actor`: GetAnims (the CharAnimations instance accessor) and the
+  anims field (host-set on load) — 1 more pin.

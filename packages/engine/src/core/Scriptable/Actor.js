@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 67% (partial)
+// Readiness: 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -241,6 +241,7 @@ export class Actor extends Movable {
 		this.AC.setOwner(this);
 		this.ToHit.setOwner(this);
 		this.StrRefs = new Array(100).fill(-1); // Verbal.count — verbal-constant strrefs
+		this.anims = null; // Actor.h — CharAnimations (set by the host on load)
 		this.timeStartStep = 0; // game->Ticks stamp for an Immobile actor
 		this.previousStates = null; // last PCStats->States key (portrait diff)
 		this.UnselectableTimer = 0; // Actor.h — the no-select countdown (ValidTarget GA_SELECT)
@@ -1020,6 +1021,11 @@ export class Actor extends Movable {
 			return full ? `${folder}/${wSet}` : folder;
 		}
 		return wSet;
+	}
+
+	/** GetAnims (Actor.cpp:2740–2743) — the CharAnimations instance. */
+	getAnims() {
+		return this.anims;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
