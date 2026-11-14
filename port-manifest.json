@@ -1665,10 +1665,10 @@
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 491,
-			"notes": "queue management + timing + apply/resist/saves + query family incl HasEffectWithResource/Power/Source, HasOpcodeWithPower/Source, HasSource, HasHostileEffects, HasAnyDispellableEffect + CreateUnsummonEffect; AffectAllInRange/DispelEffects/CheckIWDTargeting/saved-effects later stages",
+			"round": 492,
+			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + RollDispelChance/DispelEffects/AffectAllInRange; CheckIWDTargeting (spellprot IDS) + saved-effects + HackColorEffects later stages",
 			"purpose": "Effect dispatch, durations, resistance, and application order.",
-			"portPercent": 70
+			"portPercent": 75
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -1684,9 +1684,9 @@
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 491,
-			"notes": "queue management + timing + apply/resist/saves + query family incl HasEffectWithResource/Power/Source, HasOpcodeWithPower/Source, HasSource, HasHostileEffects, HasAnyDispellableEffect + CreateUnsummonEffect; AffectAllInRange/DispelEffects/CheckIWDTargeting/saved-effects later stages",
-			"portPercent": 70
+			"round": 492,
+			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + RollDispelChance/DispelEffects/AffectAllInRange; CheckIWDTargeting (spellprot IDS) + saved-effects + HackColorEffects later stages",
+			"portPercent": 75
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,

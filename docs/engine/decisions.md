@@ -1387,3 +1387,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   HasAnyDispellableEffect (FX_CAN_DISPEL) — plus CreateUnsummonEffect (the
   INSTANT_LIMITED gate, DELAY_PERMANENT retarget, SPGFLSH1 default resource,
   and ABSOLUTE duration unprepare) — 5 more pins.
+
+## 2026-11-14 — round 492: EffectQueue dispel/area (Batch 116)
+
+- Advanced `EffectQueue`: RollDispelChance (the 50% base with +5%/-10% per
+  level differential and the 1%/100% roll clamps), DispelEffects (the
+  FX_CAN_DISPEL filter + dispeller self-skip), and AffectAllInRange (the
+  range/IDS/line-of-sight actor iteration with the except skip) — 3 more pins.
+  Reused withinRange/matchIds; the roll service arrives via svc.

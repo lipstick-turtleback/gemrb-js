@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 70% (partial)
+// Readiness: 75% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,6 +22,7 @@
 
 import { DAMAGE } from "../includes/damages.js";
 import { IE } from "../includes/ie_stats.js";
+import { withinRange } from "./Core.js";
 import { Effect, FX_DURATION } from "./Effect.js";
 import { GFFlags } from "./globals.js";
 import { Point } from "./Region.js";
@@ -486,6 +487,41 @@ export class EffectQueue {
 			);
 		}
 		return newfx;
+	}
+
+	/** RollDispelChance (EffectQueue.cpp:2167–2183) — 50% base, +5%/-10% per level. */
+	rollDispelChance(casterLevel, level) {
+		let diff = level - casterLevel;
+		if (diff > 0) diff *= 5;
+		else if (diff < 0) diff *= 10;
+		diff += 50;
+		const roll = this.svc().roll(1, 100, 0);
+		if (roll === 1) return false; // always at least 1% failure
+		if (roll === 100 || roll < diff) return true;
+		return false;
+	}
+
+	/** DispelEffects (EffectQueue.cpp:2185–2198). */
+	dispelEffects(dispeller, level) {
+		for (const fx of this.effects) {
+			if (fx === dispeller) continue;
+			if (!(fx.Resistance & 1)) continue; // FX_CAN_DISPEL
+			if (!this.rollDispelChance(fx.CasterLevel, level)) continue;
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
+	/** AffectAllInRange (EffectQueue.cpp:2200–2224) — area effect application. */
+	affectAllInRange(map, pos, idstype, idsvalue, range, except) {
+		let cnt = map.getActorCount(true);
+		while (cnt--) {
+			const actor = map.getActor(cnt, true);
+			if (except === actor) continue;
+			if (!withinRange(actor, pos, range)) continue;
+			if (!matchIds(actor, idstype, idsvalue)) continue;
+			if (!map.isVisibleLOS(actor.SMPos, pos)) continue;
+			this.addAllEffects(actor, actor.Pos);
+		}
 	}
 
 	/** CountEffects (EffectQueue.cpp:2211–2228) — 0xffffffff wildcards. */

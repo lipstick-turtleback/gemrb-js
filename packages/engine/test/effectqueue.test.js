@@ -15,6 +15,7 @@ import {
 	FX_RESULT,
 	isLive,
 	isRemovable,
+	Point,
 	TimingType,
 	triggeredEffect,
 } from "../src/index.js";
@@ -228,4 +229,49 @@ test("CreateUnsummonEffect timing gate + resource (EffectQueue.cpp:390–405)", 
 	assert.equal(q.createUnsummonEffect(base2).Resource, "CUSTOM");
 	// non-limited timing → null
 	assert.equal(q.createUnsummonEffect(fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT })), null);
+});
+
+// ── DispelEffects / RollDispelChance / AffectAllInRange (round 492) ─────────
+
+test("RollDispelChance level differential (EffectQueue.cpp:2167–2183)", () => {
+	const mk = (roll) => new EffectQueue({ roll: () => roll });
+	assert.equal(mk(1).rollDispelChance(5, 5), false, "roll 1 always fails");
+	assert.equal(mk(100).rollDispelChance(5, 5), true, "roll 100 always succeeds");
+	// equal level → diff 50; roll 49 < 50 succeeds, roll 51 fails
+	assert.equal(mk(49).rollDispelChance(5, 5), true);
+	assert.equal(mk(51).rollDispelChance(5, 5), false);
+	// higher dispeller level (+2 → +10 → diff 60)
+	assert.equal(mk(55).rollDispelChance(5, 7), true);
+});
+
+test("DispelEffects expires dispellable effects (EffectQueue.cpp:2185–2198)", () => {
+	const q = new EffectQueue({ roll: () => 100 });
+	const dispeller = fx({ Resistance: 1, CasterLevel: 1 });
+	const target = fx({ Resistance: 1, CasterLevel: 1, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	const protectedFx = fx({
+		Resistance: 0,
+		CasterLevel: 1,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+	});
+	q.effects.push(dispeller, target, protectedFx);
+	q.dispelEffects(dispeller, 5);
+	assert.equal(target.TimingMode, FX_DURATION.JUST_EXPIRED, "dispelled");
+	assert.equal(protectedFx.TimingMode, FX_DURATION.INSTANT_LIMITED, "non-dispellable kept");
+	assert.notEqual(dispeller.TimingMode, FX_DURATION.JUST_EXPIRED, "dispeller skips itself");
+});
+
+test("AffectAllInRange applies to in-range actors (EffectQueue.cpp:2200–2224)", () => {
+	const applied = [];
+	const q = new EffectQueue();
+	q.addAllEffects = (actor) => applied.push(actor);
+	const near = { Pos: new Point(0, 0), SMPos: new Point(0, 0) };
+	const except = { Pos: new Point(0, 0), SMPos: new Point(0, 0) };
+	const map = {
+		getActorCount: () => 2,
+		getActor: (i) => [near, except][i],
+		isVisibleLOS: () => true,
+	};
+	q.affectAllInRange(map, new Point(0, 0), 0, 0, 100, except);
+	assert.equal(applied.length, 1);
+	assert.equal(applied[0], near);
 });
