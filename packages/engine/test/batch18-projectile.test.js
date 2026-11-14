@@ -339,3 +339,38 @@ test("CalculateTargetFlag invert + neutral caster (Projectile.cpp:940–965)", (
 	const f2 = p2.calculateTargetFlag();
 	assert.ok(f2 & GA.NO_NEUTRAL);
 });
+
+// ── stage 6: CheckTrigger ───────────────────────────────────────────────────
+
+test("CheckTrigger overlap explodes, revoked when empty (Projectile.cpp:969–1009)", () => {
+	const p = new Projectile();
+	p.Extension = new ProjectileExtension();
+	p.Extension.Delay = 7;
+	p.setState(ProjectileState.AWAITING_TRIGGER);
+	p.area = {
+		getAllActorsInRadius: () => [{ Pos: { x: 0, y: 0 } }],
+		getScriptableByGlobalID: () => null,
+	};
+	assert.equal(p.checkTrigger(160), ProjectileState.EXPLODING);
+	assert.equal(p.extensionDelay, 7);
+	// no overlap + EXPLODING + DELAYED → revoked
+	const p2 = new Projectile();
+	p2.Extension = new ProjectileExtension();
+	p2.Extension.AFlags = PAF.DELAYED;
+	p2.setState(ProjectileState.EXPLODING);
+	p2.area = { getAllActorsInRadius: () => [], getScriptableByGlobalID: () => null };
+	assert.equal(p2.checkTrigger(160), ProjectileState.AWAITING_TRIGGER);
+});
+
+test("CheckTrigger TRIGGER_D waits for animation frame 30 (Projectile.cpp:972–979)", () => {
+	const p = new Projectile();
+	p.Extension = new ProjectileExtension();
+	p.Extension.AFlags = PAF.TRIGGER_D;
+	p.setState(ProjectileState.AWAITING_TRIGGER);
+	p.Orientation = 0;
+	p.travelData.anim[0] = { getCurrentFrameIndex: () => 10 };
+	p.area = { getAllActorsInRadius: () => [{}], getScriptableByGlobalID: () => null };
+	assert.equal(p.checkTrigger(160), ProjectileState.AWAITING_TRIGGER, "frame < 30 waits");
+	p.travelData.anim[0] = { getCurrentFrameIndex: () => 30 };
+	assert.equal(p.checkTrigger(160), ProjectileState.EXPLODING, "frame >= 30 explodes");
+});

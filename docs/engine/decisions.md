@@ -1144,3 +1144,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the discrete AC-by-damage-type branches — generic HandleFxBonus, armor/
   deflection/shield bonuses, and the crushing/piercing/slashing/missile stat
   mods via HandleBonus) — 1 more pin.
+
+## 2026-11-14 — round 463: Projectile CheckTrigger (Batch 87)
+
+- Advanced `Projectile` (stage 6): CheckTrigger — the radius overlap check
+  (walls use the wall polygon PointIn, others the actor list), the
+  AWAITING_TRIGGER→EXPLODING transition with the wall/extension delay, the
+  DELAYED explosion revoke, and the TRIGGER_D animation-frame-30 gate — 2 more
+  pins. Added PAF_TRIGGER_D; area.getAllActorsInRadius is injected.

@@ -3303,9 +3303,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
 			"tests": ["packages/engine/test/batch18-projectile.test.js"],
-			"round": 461,
-			"notes": "stages 1-5: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag (GA mask); Setup/Update/MoveTo/Draw/Payload later stages",
-			"portPercent": 62
+			"round": 463,
+			"notes": "stages 1-6: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger; Setup/Update/MoveTo/Draw/Payload later stages",
+			"portPercent": 68
 		},
 		"core/Projectile.h": {
 			"loc": 459,
@@ -3315,9 +3315,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
 			"tests": ["packages/engine/test/batch18-projectile.test.js"],
-			"round": 461,
-			"notes": "stages 1-5: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag (GA mask); Setup/Update/MoveTo/Draw/Payload later stages",
-			"portPercent": 62
+			"round": 463,
+			"notes": "stages 1-6: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger; Setup/Update/MoveTo/Draw/Payload later stages",
+			"portPercent": 68
 		},
 		"core/ProjectileMgr.h": {
 			"loc": 24,

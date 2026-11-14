@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 62% (partial)
+// Readiness: 68% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -628,6 +628,41 @@ export class Projectile {
 		}
 		return flags ^ (GA.NO_ALLY | GA.NO_ENEMY);
 	}
+
+	/** CheckTrigger (Projectile.cpp:969–1009) — explode when actors overlap. */
+	checkTrigger(radius) {
+		if (this.state === ProjectileState.AWAITING_TRIGGER) {
+			// explode only if the trigger animation passed a hardcoded sequence.
+			if (this.Extension.AFlags & PAF.TRIGGER_D && this.travelData.anim[this.Orientation]) {
+				const anim = this.travelData.anim[this.Orientation].getCurrentFrameIndex();
+				if (anim < 30) return this.state;
+			}
+		}
+		// walls effectively use only half the radius.
+		const r = this.ExtFlags & PEF.WALL ? radius : Math.floor(radius / 16);
+		const actors = this.area?.getAllActorsInRadius?.(this.Pos, this.calculateTargetFlag(), r) ?? [];
+		let overlap = false;
+		if (this.ExtFlags & PEF.WALL) {
+			for (const actor of actors) {
+				if (this.Extension.wall.pointIn(actor.Pos)) {
+					overlap = true;
+					break;
+				}
+			}
+		} else {
+			overlap = actors.length > 0;
+		}
+		if (overlap) {
+			if (this.state === ProjectileState.AWAITING_TRIGGER) {
+				this.extensionDelay = this.ExtFlags & PEF.WALL ? 5 : this.Extension.Delay;
+				return ProjectileState.EXPLODING;
+			}
+		} else if (this.state === ProjectileState.EXPLODING && this.Extension.AFlags & PAF.DELAYED) {
+			// the explosion is revoked.
+			return ProjectileState.AWAITING_TRIGGER;
+		}
+		return this.state;
+	}
 }
 
 /** PAF — projectile area flags (Projectile.h:98–113). */
@@ -646,6 +681,7 @@ export const PAF = Object.freeze({
 	CONE: 2048,
 	DELAY: 0x4000,
 	NO_WALL: 0x1000,
+	TRIGGER_D: 0x2000,
 });
 
 // APF_INVERT_TARGET (Projectile.h:142).
