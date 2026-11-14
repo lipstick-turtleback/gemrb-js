@@ -1566,3 +1566,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Actor`: GetKitName (the class/kit table bit-match), GetClassName,
   and GetRaceName (the race-ID lookup) — 3 more pins. The class2kits/raceID2Name
   tables arrive via services (loaded from kits.2da/races.2da by the host).
+
+## 2026-11-14 — round 517: Map height/lighting (Batch 141)
+
+- Advanced `AreaMap`: GetHeight (the search-map elevation), GetLighting (the
+  lightmap color), and GetLightLevel (the weighted perceived brightness with
+  the global-tint darkening) — 3 more pins. The tileProps queryElevation/
+  queryLighting arrive via the tileProps seam.

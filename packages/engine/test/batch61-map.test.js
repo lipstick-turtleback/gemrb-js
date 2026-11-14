@@ -178,3 +178,14 @@ test("AddItemToLocation drops into pile (Map.cpp:459–463)", () => {
 	m.addItemToLocation(new Point(0, 0), "item1");
 	assert.deepEqual(added, ["item1"]);
 });
+
+// ── height / lighting (round 517) ───────────────────────────────────────────
+
+test("GetHeight / GetLighting / GetLightLevel (Map.cpp:465–486)", () => {
+	const m = new AreaMap("test");
+	m.tileProps = { queryElevation: () => 42, queryLighting: () => ({ r: 255, g: 255, b: 255 }) };
+	assert.equal(m.getHeight(new Point(0, 0)), 42);
+	assert.equal(m.getLightLevel(new Point(0, 0)), 100, "white = 100");
+	m.services = { game: { getGlobalTint: () => ({ r: 55, g: 55, b: 55 }) } };
+	assert.equal(m.getLightLevel(new Point(0, 0)), 78, "tinted darker");
+});

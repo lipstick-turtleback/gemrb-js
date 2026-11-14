@@ -2893,8 +2893,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + GetPile/AddItemToLocation; drawing/containers/animations/ambient/weather later stages",
-			"round": 513,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages",
+			"round": 517,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2914,7 +2914,7 @@
 				"packages/engine/test/batch61-map.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
-			"portPercent": 62
+			"portPercent": 65
 		},
 		"core/Map.h": {
 			"loc": 647,
@@ -2923,8 +2923,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + GetPile/AddItemToLocation; drawing/containers/animations/ambient/weather later stages",
-			"round": 513,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages",
+			"round": 517,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2936,7 +2936,7 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/batch61-map.test.js"
 			],
-			"portPercent": 62
+			"portPercent": 65
 		},
 		"core/MapMgr.h": {
 			"loc": 37,

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 62% (partial)
+// Readiness: 65% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -51,6 +51,7 @@ import {
 	SearchmapPoint,
 	Size,
 } from "./Region.js";
+import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
@@ -303,6 +304,30 @@ export class AreaMap extends Scriptable {
 	addItemToLocation(position, item) {
 		const container = this.getPile(position);
 		container?.addItem?.(item);
+	}
+
+	/** GetHeight (Map.cpp:465–469) — the search-map elevation at a point. */
+	getHeight(p) {
+		const tilePos = new SearchmapPoint(p.x, p.y);
+		return this.tileProps?.queryElevation?.(tilePos) ?? 0;
+	}
+
+	/** GetLighting (Map.cpp:471–475) — the lightmap color at a point. */
+	getLighting(p) {
+		const tilePos = new SearchmapPoint(p.x, p.y);
+		return this.tileProps?.queryLighting?.(tilePos) ?? new Color(255, 255, 255, 255);
+	}
+
+	/** GetLightLevel (Map.cpp:477–486) — perceived brightness (0-100). */
+	getLightLevel(p) {
+		const c = this.getLighting(p);
+		const tint = this.services.game?.getGlobalTint?.();
+		if (tint) {
+			return Math.floor(
+				((c.r - tint.r) * 114 + (c.g - tint.g) * 587 + (c.b - tint.b) * 299) / 2550,
+			);
+		}
+		return Math.floor((c.r * 114 + c.g * 587 + c.b * 299) / 2550);
 	}
 
 	getStepTime(actor, game = this.game) {
