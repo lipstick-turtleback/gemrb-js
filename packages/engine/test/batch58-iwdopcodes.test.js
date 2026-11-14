@@ -541,3 +541,24 @@ test("eye handlers set state + learn spell (IWDOpcodes.cpp:1249–1338)", () => 
 		FX_RESULT.APPLIED,
 	);
 });
+
+// ── stage 14: IWD2 skill modifiers ──────────────────────────────────────────
+
+test("IWD2 skill modifiers call NewStat (IWDOpcodes.cpp:1149–1247)", () => {
+	const calls = [];
+	const t = { newStat: (stat, mod, type) => calls.push([stat, mod, type]) };
+	const cases = [
+		["UseMagicDeviceModifier", IE.IE_MAGICDEVICE],
+		["AnimalEmpathyModifier", IE.IE_ANIMALS],
+		["BluffModifier", IE.IE_BLUFF],
+		["ConcentrationModifier", IE.IE_CONCENTRATION],
+		["DiplomacyModifier", IE.IE_DIPLOMACY],
+		["IntimidateModifier", IE.IE_INTIMIDATE],
+		["SearchModifier", IE.IE_SEARCH],
+		["SpellcraftModifier", IE.IE_SPELLCRAFT],
+	];
+	for (const [name, stat] of cases) {
+		assert.equal(getDesc(name).fn(null, t, { Parameter1: 5, Parameter2: 1 }), FX_RESULT.APPLIED);
+		assert.deepEqual(calls[calls.length - 1], [stat, 5, 1]);
+	}
+});

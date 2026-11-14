@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 72% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -38,6 +38,7 @@ const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat
 const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
 const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
 const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
+const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
 const LS_MEMO = 8; // Spellbook.h:36 — memorize instantly (add innate)
 
 /** HandleBonus (FXOpcodes.cpp:876–890) — the save-throw/bonus-stat helper. */
@@ -557,6 +558,20 @@ const fx_eye_of_the_spirit = eyeHandler(PI.SS_EYESPIRIT, IE.EXTSTATE_EYE_SPIRIT,
 const fx_eye_of_fortitude = eyeHandler(PI.SS_EYEFORTITUDE, IE.EXTSTATE_EYE_FORT, 5);
 const fx_eye_of_stone = eyeHandler(PI.SS_EYESTONE, IE.EXTSTATE_EYE_STONE, 6);
 
+// The IWD2 skill modifiers are uniform (IWDOpcodes.cpp:1149–1247): STAT_MOD.
+const skillHandler = (stat) => (_owner, target, fx) => {
+	STAT_MOD(target, stat, fx);
+	return FX_RESULT.APPLIED;
+};
+const fx_use_magic_device_modifier = skillHandler(IE.IE_MAGICDEVICE);
+const fx_animal_empathy_modifier = skillHandler(IE.IE_ANIMALS);
+const fx_bluff_modifier = skillHandler(IE.IE_BLUFF);
+const fx_concentration_modifier = skillHandler(IE.IE_CONCENTRATION);
+const fx_diplomacy_modifier = skillHandler(IE.IE_DIPLOMACY);
+const fx_intimidate_modifier = skillHandler(IE.IE_INTIMIDATE);
+const fx_search_modifier = skillHandler(IE.IE_SEARCH);
+const fx_spellcraft_modifier = skillHandler(IE.IE_SPELLCRAFT);
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -609,5 +624,13 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("EyeOfFortitude", wrap(fx_eye_of_fortitude), 0, 0x111),
 		makeEffectDesc("EyeOfStone", wrap(fx_eye_of_stone), 0, 0x112),
 		makeEffectDesc("RemoveSevenEyes", wrap(fx_remove_seven_eyes), 0, 0x113),
+		makeEffectDesc("UseMagicDeviceModifier", wrap(fx_use_magic_device_modifier), 0, 0x12a),
+		makeEffectDesc("AnimalEmpathyModifier", wrap(fx_animal_empathy_modifier), 0, 0x12b),
+		makeEffectDesc("BluffModifier", wrap(fx_bluff_modifier), 0, 0x12c),
+		makeEffectDesc("ConcentrationModifier", wrap(fx_concentration_modifier), 0, 0x12d),
+		makeEffectDesc("DiplomacyModifier", wrap(fx_diplomacy_modifier), 0, 0x12e),
+		makeEffectDesc("IntimidateModifier", wrap(fx_intimidate_modifier), 0, 0x12f),
+		makeEffectDesc("SearchModifier", wrap(fx_search_modifier), 0, 0x130),
+		makeEffectDesc("SpellcraftModifier", wrap(fx_spellcraft_modifier), 0, 0x131),
 	];
 }

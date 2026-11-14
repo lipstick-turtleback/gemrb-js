@@ -5738,9 +5738,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
 			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
-			"round": 472,
-			"notes": "stages 1-13: 23 prior handlers + avatar_removal/remove_seven_eyes/7 eye handlers (eyeHandler factory) + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/iwd2 skills/etc.) later slices",
-			"portPercent": 72
+			"round": 473,
+			"notes": "stages 1-14: 32 prior handlers + 8 IWD2 skill modifiers (skillHandler factory, STAT_MOD/NewStat) + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/iwd2 spells/etc.) later slices",
+			"portPercent": 80
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
 			"loc": 262,

@@ -1220,3 +1220,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (0x10c-0x112, uniform set-spell-state/set-ext-bit/learn-spell via an
   eyeHandler factory) — 9 more pins. Added BASE_SET + LS_MEMO; the
   useAsLibrary service arrives via ctx.
+
+## 2026-11-14 — round 473: IWDOpcodes skill modifiers (Batch 97)
+
+- Advanced `IWDOpcodes` (stage 14): the 8 IWD2 skill modifiers (0x12a-0x131 —
+  use-magic-device/animal-empathy/bluff/concentration/diplomacy/intimidate/
+  search/spellcraft), all uniform STAT_MOD→NewStat via a skillHandler factory
+  — 8 more pins. Added the STAT_MOD macro.
