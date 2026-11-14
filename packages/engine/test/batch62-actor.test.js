@@ -194,3 +194,29 @@ test("GetWisdomAC monk bonus (Actor.cpp:2390–2401)", () => {
 	a.getTotalArmorFailure = () => 1;
 	assert.equal(a.getWisdomAC(), 0, "armor negates");
 });
+
+// ── to-hit ability bonus (round 506) ────────────────────────────────────────
+
+test("GetTHAbilityBonus strength/ranged/finesse (Actor.cpp:2403–2452)", () => {
+	const a = new Actor();
+	a.services = { getStrengthBonus: () => 2, getDexterityBonus: () => 3 };
+	// melee with strength → negative (non-IWD2)
+	a.getTHAbilityBonus(1 | 32); // WEAPON_MELEE | WEAPON_USESTRENGTH
+	assert.equal(a.ToHit.boni.abilityBonus, -2);
+	// ranged → dex only, str discarded
+	a.getTHAbilityBonus(2); // WEAPON_RANGED
+	assert.equal(a.ToHit.boni.abilityBonus, -3);
+	// IWD2 → positive
+	a.third = true;
+	a.getAbilityBonus = (stat) => (stat === IE.IE_STR ? 4 : 5);
+	a.getTHAbilityBonus(1 | 32);
+	assert.equal(a.ToHit.boni.abilityBonus, 4);
+});
+
+test("GetTHAbilityBonus finesse picks higher (Actor.cpp:2414–2425)", () => {
+	const a = new Actor();
+	a.services = { getStrengthBonus: () => 2, getDexterityBonus: () => 5 };
+	a.getFeat = () => 1; // has WeaponFinesse
+	a.getTHAbilityBonus(1 | 32 | 256); // MELEE | USESTRENGTH | FINESS
+	assert.equal(a.ToHit.boni.abilityBonus, -5, "dex 5 > str 2, str discarded");
+});

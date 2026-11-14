@@ -1490,3 +1490,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   doors/containers/infopoints BBoxes) and WhichEdge (the travel-region
   world-map edge via the diagonal split) — 2 more pins. Imported Region/
   feet2Pixels/WMPDirection.
+
+## 2026-11-14 — round 506: Actor to-hit ability bonus (Batch 130)
+
+- Advanced `Actor`: GetTHAbilityBonus — the strength bonus (IWD2 ability vs
+  BG strength table), the melee weapon-finesse dex/str non-cumulative pick, the
+  ranged dex-only arm, and the IWD2 modal-feat (expertise/powerattack) penalty
+  with the sign flip — 1 more pin. Added the WEAPON_* style/usage flag
+  constants.

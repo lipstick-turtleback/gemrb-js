@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 52% (partial)
+// Readiness: 54% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -189,6 +189,14 @@ export const PCF_NAMES = Object.freeze({
 /** Actor (Actor.h) — stat-system slice. */
 export const GD_CHECK = 1;
 export const GD_FEEDBACK = 2; // Actor.h:89–91
+
+// Weapon style/usage flags (Actor.h:246–253).
+const WEAPON_MELEE = 1;
+const WEAPON_RANGED = 2;
+const WEAPON_STYLEMASK = 15;
+const WEAPON_USESTRENGTH = 32;
+const WEAPON_USESTRENGTH_HIT = 128;
+const WEAPON_FINESSE = 256;
 
 export class Actor extends Movable {
 	constructor(services = {}) {
@@ -726,6 +734,52 @@ export class Actor extends Movable {
 			bonus = this.getAbilityBonus(IE.IE_WIS);
 		}
 		return bonus;
+	}
+
+	/** GetTHAbilityBonus (Actor.cpp:2403–2452) — strength/dexterity to-hit. */
+	getTHAbilityBonus(flags) {
+		let dexbonus = 0;
+		let strbonus = 0;
+		const s = this.services;
+		// strength bonus (discarded for ranged weapons later).
+		if (flags & WEAPON_USESTRENGTH || flags & WEAPON_USESTRENGTH_HIT) {
+			if (this.third) strbonus = this.getAbilityBonus(IE.IE_STR);
+			else
+				strbonus =
+					s.getStrengthBonus?.(0, this.getStat(IE.IE_STR), this.getStat(IE.IE_STREXTRA)) ?? 0;
+		}
+		switch (flags & WEAPON_STYLEMASK) {
+			case WEAPON_MELEE:
+				if (flags & WEAPON_FINESSE && this.getFeat?.(Feat.WeaponFinesse)) {
+					if (this.third) dexbonus = this.getAbilityBonus(IE.IE_DEX);
+					else
+						dexbonus =
+							s.getDexterityBonus?.(1 /* STAT_DEX_MISSILE */, this.getStat(IE.IE_DEX)) ?? 0;
+					// weapon finesse is not cumulative.
+					if (dexbonus > strbonus) strbonus = 0;
+					else dexbonus = 0;
+				}
+				break;
+			case WEAPON_RANGED:
+				if (this.third) dexbonus = this.getAbilityBonus(IE.IE_DEX);
+				else
+					dexbonus = s.getDexterityBonus?.(1 /* STAT_DEX_MISSILE */, this.getStat(IE.IE_DEX)) ?? 0;
+				strbonus = 0;
+				break;
+			default:
+				break;
+		}
+		// both bonuses are stored positive only in iwd2.
+		if (this.third) {
+			let modalFeatBonus = 0;
+			if (this.PCStats) {
+				modalFeatBonus -= this.PCStats.ExtraSettings[3]; // ModalFeat::EXPERTISE
+				modalFeatBonus -= this.PCStats.ExtraSettings[4]; // ModalFeat::POWERATTACK
+			}
+			this.ToHit.SetAbilityBonus(dexbonus + strbonus + modalFeatBonus);
+		} else {
+			this.ToHit.SetAbilityBonus(-(dexbonus + strbonus));
+		}
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
