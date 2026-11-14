@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/MoviePlayer.cpp core/MoviePlayer.h
 // Purpose: MoviePlayer implementation for core engine behavior.
-// Readiness: 60% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,7 +19,45 @@
 // performance.now*1000); timer_wait's sleep is injected (services.sleep, default
 // no-op for headless). The Play loop's window/buffer management is host-side.
 
+import { Point, Region } from "./Region.js";
+import { Color, ColorBlack } from "./RGBAColor.js";
 import { TypeID } from "./TypeID.js";
+
+// Font alignment flags (TextSystem/Font.h:38,42).
+export const IE_FONT_ALIGN_CENTER = 0x01;
+export const IE_FONT_ALIGN_MIDDLE = 0x20;
+
+/** SubtitleSet (MoviePlayer.h:36–56) — subtitle frames rendered over the movie.
+ * The font/buffer are the host raster seam; subclasses provide the frames. */
+export class SubtitleSet {
+	constructor(font, col = new Color(255, 255, 255, 255)) {
+		this.col = col;
+		this.font = font;
+	}
+
+	/** NextSubtitleFrame (MoviePlayer.h:47) — subclasses override. */
+	nextSubtitleFrame() {
+		return 0;
+	}
+
+	/** SubtitleAtFrame (MoviePlayer.h:48) — subclasses override. */
+	subtitleAtFrame(_frame) {
+		return "";
+	}
+
+	/** RenderInBuffer (MoviePlayer.h:50–56). */
+	renderInBuffer(buffer, frame) {
+		if (frame >= this.nextSubtitleFrame()) {
+			buffer.clear();
+			const str = this.subtitleAtFrame(frame);
+			const rect = new Region(new Point(0, 0), buffer.size());
+			this.font.print?.(rect, str, IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE, {
+				col: this.col,
+				bg: ColorBlack,
+			});
+		}
+	}
+}
 
 /** MoviePlayer (MoviePlayer.h:18–104). */
 export class MoviePlayer {

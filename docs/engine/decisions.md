@@ -943,3 +943,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   state, ENHANCED_EFFECTS portrait icon) — 3 more pins.
 - The panic call is optional (target.panic?.) pending the Actor panic port;
   hasFeature arrives via ctx.
+
+## 2026-11-14 — round 439: MoviePlayer complete — SubtitleSet (Batch 63)
+
+- Completed `MoviePlayer` (`verified`): the SubtitleSet base class
+  (RenderInBuffer — clear + render the subtitle at/after NextSubtitleFrame with
+  center|middle font alignment) and the IE_FONT_ALIGN_CENTER/MIDDLE flags — 1
+  more pin. The font/buffer are the host raster seam; subclasses provide frames.
+- The full movie player is now ported: state machine, subtitle toggling, frame
+  timer, Play loop, key controls, SubtitleSet. The DecodeFrame codec and
+  VideoBuffer rendering remain the host video seam.

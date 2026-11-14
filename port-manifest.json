@@ -2972,24 +2972,24 @@
 			"functions": 10,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/MoviePlayer.js",
 			"tests": ["packages/engine/test/batch47-movieplayer.test.js"],
-			"round": 423,
-			"notes": "state machine + subtitle toggle + frame timer (frameskip) + MoviePlayerControls ported; Play loop/DecodeFrame codec/SubtitleSet buffer rendering are the host video seam (injected clock/sleep/swapBuffers)",
-			"portPercent": 60
+			"round": 439,
+			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
+			"portPercent": 100
 		},
 		"core/MoviePlayer.h": {
 			"loc": 127,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/MoviePlayer.js",
 			"tests": ["packages/engine/test/batch47-movieplayer.test.js"],
-			"round": 423,
-			"notes": "state machine + subtitle toggle + frame timer (frameskip) + MoviePlayerControls ported; Play loop/DecodeFrame codec/SubtitleSet buffer rendering are the host video seam (injected clock/sleep/swapBuffers)",
-			"portPercent": 60
+			"round": 439,
+			"notes": "state machine + subtitle toggle + frame timer (frameskip) + Play loop + MoviePlayerControls + SubtitleSet (RenderInBuffer); DecodeFrame codec / VideoBuffer rendering are the host video seam (clock/sleep/swapBuffers injected)",
+			"portPercent": 100
 		},
 		"core/MurmurHash.cpp": {
 			"loc": 53,

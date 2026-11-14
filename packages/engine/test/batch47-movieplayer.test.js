@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MoviePlayer, MoviePlayerControls } from "../src/index.js";
+import { MoviePlayer, MoviePlayerControls, SubtitleSet } from "../src/index.js";
 
 test("subtitle state (MoviePlayer.cpp:13–26)", () => {
 	const mp = new MoviePlayer();
@@ -59,4 +59,22 @@ test("MoviePlayerControls key handling (MoviePlayer.cpp:122–136)", () => {
 	mp.isPlaying = true;
 	controls.onKeyPress(27); // other → stop
 	assert.equal(mp.isPlayingNow(), false);
+});
+
+// ── SubtitleSet ─────────────────────────────────────────────────────────────
+
+test("SubtitleSet RenderInBuffer renders at/after the next frame (MoviePlayer.h:50–56)", () => {
+	const printed = [];
+	const font = { print: (_rect, str, flags, _colors) => printed.push([str, flags]) };
+	const subs = new SubtitleSet(font);
+	subs.nextSubtitleFrame = () => 10;
+	subs.subtitleAtFrame = (f) => `line ${f}`;
+	let cleared = 0;
+	const buffer = { clear: () => cleared++, size: () => ({ w: 100, h: 50 }) };
+	subs.renderInBuffer(buffer, 5);
+	assert.equal(cleared, 0, "before next frame → no render");
+	subs.renderInBuffer(buffer, 10);
+	assert.equal(cleared, 1);
+	assert.equal(printed[0][0], "line 10");
+	assert.equal(printed[0][1], 0x01 | 0x20, "center|middle align");
 });
