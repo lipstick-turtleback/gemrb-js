@@ -1777,3 +1777,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (reputation/10-1, alignment-1) with the 10..200 reputation clamp, unset
   alignment → neutral, non-actors → 0, ieWordSigned (16-bit) field read —
   6 more pins. GSUtils.cpp 40% → 42%, GSUtils.h 42% → 44%.
+
+## 2026-11-14 — round 539: GameData small table lookups + assessment (Batch 163)
+
+- Ported eight GameData table lookups (GameData.cpp:466–552,1003–1046):
+  GetRacialTHAC0Bonus (racethac, missing-table latch), HasInfravision
+  (racedata HASINFRA bit 0), GetSpellAbilityDie (clssplab, d6 default,
+  class >= rowCount → row 0; GetActiveClass via services with the non-dual
+  Actor.cpp:11657–11660 fallback), GetTrapSaveBonus (3ed gate), GetTrapLimit
+  (kit/class-name rows, 6 default — NOT the EE table's 0), GetSummoningLimit
+  (sex switch, row 1000 → table default), GetDifficultyMod (difflvls, latch),
+  GetVBData (vcdetail; upstream's assert degrades to 0 like GetMiscRule) —
+  8 more pins.
+- Assessed the previously-unmeasured GameData.cpp at 50% and GameData.h at
+  58%: the cache/table/store slice plus the small lookups are ported; the
+  remainder is LoadCreature + animation/sprite/factory (host presentation)
+  and the itemsnd/colors/areaalias/spellprot/itemuse/fist/monk readers.

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: partial, unmeasured
+// Readiness: 50% (partial) / 58% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,6 +21,7 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { RCCache } from "./Cache.js";
+import { ScriptableType } from "./Core.js";
 import { GFFlags } from "./globals.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { Table } from "./Table.js";
@@ -110,6 +111,8 @@ export class GameData {
 		this._ignoreWSpecial = false;
 		this._ignoreBonus = false;
 		this._ignoreItemAnim = false;
+		this._ignoreRacialTHAC0 = false;
+		this._ignoreDifficulty = false;
 		// public presentation tables (host-filled)
 		this.defaultSounds = [];
 		this.castingGlows = [];
@@ -271,6 +274,109 @@ export class GameData {
 		if (reputation > 19) reputation = 19;
 		else if (reputation < 0) reputation = 0;
 		return reputationMod.queryFieldSigned(reputation, column);
+	}
+
+	/** GetRacialTHAC0Bonus (GameData.cpp:466–481) — racethac.2da, optional. */
+	getRacialTHAC0Bonus(proficiency, raceName) {
+		if (this._ignoreRacialTHAC0) return 0;
+		const raceTHAC0Bonus = this.loadTable("racethac", true);
+		if (!raceTHAC0Bonus) {
+			this._ignoreRacialTHAC0 = true; // not all games have the table
+			return 0;
+		}
+		return raceTHAC0Bonus.queryFieldSigned(String(proficiency), raceName);
+	}
+
+	/** HasInfravision (GameData.cpp:483–489) — racedata.2da HASINFRA bit 0. */
+	hasInfravision(raceName) {
+		const racialInfravision = this.loadTable("racedata", true);
+		if (!racialInfravision) return false;
+		return Boolean(racialInfravision.queryFieldSigned(raceName, "HASINFRA") & 1);
+	}
+
+	/**
+	 * GetSpellAbilityDie (GameData.cpp:491–501) — clssplab.2da, default d6.
+	 * GetActiveClass arrives via services until the actor class system lands;
+	 * the fallback is its non-dual branch (Actor.cpp:11657–11660).
+	 */
+	getSpellAbilityDie(target, which) {
+		const spellAbilityDie = this.loadTable("clssplab", true);
+		if (!spellAbilityDie) return 6;
+		let cls =
+			this.svc().getActiveClass?.(target) ??
+			(target.Modified[IE.IE_CLASS] || target.BaseStats[IE.IE_CLASS]);
+		if (cls >= spellAbilityDie.getRowCount()) cls = 0;
+		return spellAbilityDie.queryFieldSigned(cls, which);
+	}
+
+	/** GetTrapSaveBonus (GameData.cpp:503–510) — 3ed only, trapsave.2da. */
+	getTrapSaveBonus(level, cls) {
+		if (!this.svc().hasFeature(GFFlags.RULES_3ED)) return 0;
+		const trapSaveBonus = this.loadTable("trapsave", true);
+		if (!trapSaveBonus) return 0;
+		return trapSaveBonus.queryFieldSigned(level - 1, cls - 1);
+	}
+
+	/**
+	 * GetTrapLimit (GameData.cpp:512–531) — traplimt.2da LIMIT by kit/class
+	 * name. Non-actors and missing tables default to 6 (NOT the table default:
+	 * the EE file ships 0 there).
+	 */
+	getTrapLimit(trapper) {
+		const trapLimit = this.loadTable("traplimt", true);
+		if (trapper.Type !== ScriptableType.ST_ACTOR || !trapLimit) return 6;
+		const kit = trapper.getStat(IE.IE_KIT);
+		let rowName;
+		if (kit !== 0x4000) {
+			// KIT_BASECLASS
+			rowName = trapper.getKitName(kit);
+		} else {
+			const cls =
+				this.svc().getActiveClass?.(trapper) ??
+				(trapper.Modified[IE.IE_CLASS] || trapper.BaseStats[IE.IE_CLASS]);
+			rowName = trapper.getClassName(cls);
+		}
+		return trapLimit.queryFieldSigned(rowName, "LIMIT");
+	}
+
+	/** GetSummoningLimit (GameData.cpp:533–552) — summlimt.2da by sex. */
+	getSummoningLimit(sex) {
+		const summoningLimit = this.loadTable("summlimt", true);
+		if (!summoningLimit) return 6;
+		let row = 1000; // out of range → table default for non-summon sex
+		switch (sex) {
+			case IE.SEX_SUMMON:
+			case IE.SEX_SUMMON_DEMON:
+				row = 0;
+				break;
+			case IE.SEX_BOTH:
+				row = 1;
+				break;
+			default:
+				break;
+		}
+		return summoningLimit.queryFieldSigned(row, 0);
+	}
+
+	/** GetDifficultyMod (GameData.cpp:1003–1017) — difflvls.2da, optional. */
+	getDifficultyMod(mod, difficulty) {
+		if (this._ignoreDifficulty) return 0;
+		const difficultyLevels = this.loadTable("difflvls");
+		if (!difficultyLevels) {
+			this._ignoreDifficulty = true;
+			return 0;
+		}
+		return difficultyLevels.queryFieldSigned(mod, difficulty);
+	}
+
+	/**
+	 * GetVBData (GameData.cpp:1040–1046) — vcdetail.2da VALUE. Upstream
+	 * asserts the table exists; the port degrades to 0 like GetMiscRule.
+	 */
+	getVBData(rowName) {
+		const vbDetails = this.loadTable("vcdetail");
+		if (!vbDetails) return 0;
+		return vbDetails.queryFieldSigned(rowName, "VALUE");
 	}
 
 	/**

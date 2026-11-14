@@ -1855,12 +1855,13 @@
 				"packages/engine/test/gamedata.test.js",
 				"packages/engine/test/fog.test.js",
 				"packages/engine/test/spawn.test.js",
-				"packages/engine/test/rest-completion.test.js"
+				"packages/engine/test/rest-completion.test.js",
+				"packages/engine/test/batch72-gamedata-lookups.test.js"
 			],
-			"round": 376,
-			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the visibility ray table in Explore.js. GameData exposes the CRE importer and caches authored spawn groups and classic class masks. GetSpecialSpells exposes the splspec cache for rest healing.",
+			"round": 539,
+			"notes": "caching/table slice (see GameData.h) + racial/infravision/spell-ability-die/trap-save/trap-limit/summoning-limit/difficulty-mod/vb-data lookups ported. Remainder: LoadCreature + animation/sprite/factory (host presentation) + itemsnd/colors/areaalias/spellprot/itemuse/fist/monk table readers.",
 			"purpose": "Cached game resource access and table-driven engine rules.",
-			"portPercent": null
+			"portPercent": 50
 		},
 		"core/GameData.h": {
 			"loc": 272,
@@ -1869,10 +1870,14 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/core/GameData.js",
-			"tests": ["packages/engine/test/gamedata.test.js", "packages/engine/test/fog.test.js"],
-			"round": 372,
-			"notes": "caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpell/SurgeSpell/WeaponStyle/WSpecial/BonusSpells/APR/ItemAnimation; animation/sprite/factory methods pending (host presentation) Explore uses the capped visibility range and ray table in Explore.js.",
-			"portPercent": null
+			"tests": [
+				"packages/engine/test/gamedata.test.js",
+				"packages/engine/test/fog.test.js",
+				"packages/engine/test/batch72-gamedata-lookups.test.js"
+			],
+			"round": 539,
+			"notes": "SevenEyes/WS/WSB/SpecialSpell/SurgeSpell vocabularies, Explore (Explore.js), cache/table/store fields and ~36 of 63 method declarations ported (incl. the 8 small lookups of r539). Remaining: sprite/factory/palette accessors, itemsnd/colors/areaalias/spellprot/itemuse/fist/monk declarations, IWDIDSEntry/ItemUseType structs, SrcManager.",
+			"portPercent": 58
 		},
 		"core/GameScript/Actions.cpp": {
 			"loc": 7955,
@@ -6607,7 +6612,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 538,
+		"round": 539,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
