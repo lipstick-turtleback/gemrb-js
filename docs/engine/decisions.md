@@ -903,3 +903,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - **Milestone: every `port`-kind file is now started** (zero not-started port
   files). The remaining work is deepening the partial stubs (the opcode-handler
   slices, CharAnimations/Projectile/Actor methods, etc.) to full parity.
+
+## 2026-11-14 — round 435: Sprite2D complete (Batch 59)
+
+- Completed `Sprite2D` (`verified`): SetPalette (non-RLE copies the palette —
+  shared palettes are an SDL2 bottleneck; RLE references it), SetColorKey, and
+  ConvertFormatTo (the RLE → paletted decode via DecodeRLEData) plus the
+  UpdatePalette/UpdateColorKey virtual no-ops — 3 more pins.
+- The full sprite is now ported: BlitFlags, data shape, copy, iterator/pixel/
+  transparency accessors, lock, and the palette/colorkey/format methods. The
+  concrete pixel iterator remains injected via format.makeIterator.

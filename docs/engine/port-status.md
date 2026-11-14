@@ -15,8 +15,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 317 (129,955 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 237 files · 40,372 LOC · **31.1%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 64 files · 87,667 LOC · 67.5%                         |
+| Faithful counterparts done (ported + verified)                | 239 files · 40,635 LOC · **31.3%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 62 files · 87,404 LOC · 67.3%                         |
 | Not started                                                   | 16 files · 1,916 LOC                                  |
 | Host seams (GUI/Video/Audio boundaries)                       | 78 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
@@ -44,7 +44,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 12      | 0           | 0             | 30.4%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 2       | 0           | 122           | 0.0%     |
-| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 78   | 12      | 0           | 5             | 32.0%    |
+| 8    | Campaign, variants & leftovers                            | 95    | 28,094 | 80   | 10      | 0           | 5             | 32.9%    |
 
 ## Pending work queue (prioritized)
 

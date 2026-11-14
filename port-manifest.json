@@ -4001,27 +4001,24 @@
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/Sprite2D.js",
 			"tests": ["packages/engine/test/batch43-sprite2d.test.js"],
-			"round": 419,
-			"notes": "GetIterator (mirror flags), GetPixel, HasTransparency, IsPixelTransparent, LockSprite ported; concrete pixel iterator injected via format.makeIterator (host raster seam)",
-			"portPercent": 70
+			"round": 435,
+			"notes": "BlitFlags + data shape + copy + GetIterator/GetPixel/HasTransparency/IsPixelTransparent/LockSprite + SetPalette/SetColorKey/ConvertFormatTo (RLE decode); pixel iterator injected via format.makeIterator",
+			"portPercent": 100
 		},
 		"core/Sprite2D.h": {
 			"loc": 121,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/Sprite2D.js",
-			"tests": [
-				"packages/engine/test/batch9-animation.test.js",
-				"packages/engine/test/batch43-sprite2d.test.js"
-			],
-			"round": 419,
-			"notes": "BlitFlags enum + Sprite2D data shape (Frame/renderFlags/copy) ported; pixel iterators/LockSprite/palette/format raster are host-side (platform-web canvas)",
-			"portPercent": 70
+			"tests": ["packages/engine/test/batch43-sprite2d.test.js"],
+			"round": 435,
+			"notes": "BlitFlags + data shape + copy + GetIterator/GetPixel/HasTransparency/IsPixelTransparent/LockSprite + SetPalette/SetColorKey/ConvertFormatTo (RLE decode); pixel iterator injected via format.makeIterator",
+			"portPercent": 100
 		},
 		"core/SpriteSheet.h": {
 			"loc": 69,

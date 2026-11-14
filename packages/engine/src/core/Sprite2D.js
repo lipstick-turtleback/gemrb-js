@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Sprite2D.cpp core/Sprite2D.h
 // Purpose: Sprite2D implementation for core engine behavior.
-// Readiness: 70% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,7 +21,7 @@
 import { Region } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { TypeID } from "./TypeID.js";
-import { Direction } from "./Video/RLE.js";
+import { Direction, decodeRLEData } from "./Video/RLE.js";
 
 /** BlitFlags (Sprite2D.h:27–52). */
 export const BlitFlags = Object.freeze({
@@ -121,5 +121,37 @@ export class Sprite2D {
 	/** LockSprite (Sprite2D.cpp:87–95). */
 	lockSprite() {
 		return this.pixels;
+	}
+
+	/** UpdatePalette (Sprite2D.h:81) — virtual no-op, host raster override. */
+	updatePalette() {}
+
+	/** UpdateColorKey (Sprite2D.h:82) — virtual no-op, host raster override. */
+	updateColorKey() {}
+
+	/** SetPalette (Sprite2D.cpp:98–112). */
+	setPalette(pal) {
+		if (this.format.Bpp !== 1 || !pal) return; // assert
+		if (pal === this.format.palette) return;
+		// non-RLE copies the palette (shared palettes are an SDL2 bottleneck).
+		this.format.palette = this.format.RLE ? pal : pal.copy();
+		this.updatePalette();
+	}
+
+	/** SetColorKey (Sprite2D.cpp:114–118). */
+	setColorKey(key) {
+		this.format.ColorKey = key;
+		this.updateColorKey();
+	}
+
+	/** ConvertFormatTo (Sprite2D.cpp:120–137) — RLE → paletted decode. */
+	convertFormatTo(newfmt) {
+		if (this.format.RLE && !newfmt.RLE && newfmt.Bpp === 1) {
+			this.pixels = decodeRLEData(this.pixels, this.Frame.size, this.format.ColorKey);
+			this.freePixels = true;
+			this.format = newfmt;
+			return true;
+		}
+		return false;
 	}
 }
