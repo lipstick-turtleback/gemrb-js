@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Pixels.cpp core/Video/Pixels.h
 // Purpose: Pixels implementation for video and raster services.
-// Readiness: 0% (not-started) / 20% (partial)
+// Readiness: 0% (not-started) / 40% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -90,5 +90,71 @@ export class Pixel24Bit {
 	/** operator uint32_t (Pixels.h:107–110). */
 	toUint32() {
 		return this.r + (this.g << 8) + (this.b << 16);
+	}
+}
+
+/** PixelIterator (Pixels.h:322–404) — raster pixel navigation over a byte
+ * buffer. The template <PIXEL> collapses to a bytes-per-pixel argument; the
+ * void* pixel becomes a byte index (dataPos). */
+export class PixelIterator {
+	constructor(data, xdir, ydir, size, pitch, bpp = 1) {
+		this.data = data;
+		this.xdir = xdir;
+		this.ydir = ydir;
+		this.size = size;
+		this.pitch = pitch;
+		this.bpp = bpp;
+		this.dataPos = 0;
+		this.pos = {
+			x: xdir === -1 /* Reverse */ ? size.w - 1 : 0,
+			y: ydir === -1 /* Reverse */ ? size.h - 1 : 0,
+		};
+	}
+
+	/** Channel (Pixels.h:352–355) — (current pixel & mask) >> shift. */
+	channel(mask, shift) {
+		let pixel = 0;
+		for (let i = 0; i < this.bpp; i++) pixel |= this.data[this.dataPos + i] << (8 * i);
+		return ((pixel & mask) >>> shift) & 0xff;
+	}
+
+	/** Clone (Pixels.h:357–360). */
+	clone() {
+		const it = new PixelIterator(this.data, this.xdir, this.ydir, this.size, this.pitch, this.bpp);
+		it.dataPos = this.dataPos;
+		it.pos = { x: this.pos.x, y: this.pos.y };
+		return it;
+	}
+
+	/** Advance (Pixels.h:362–398). */
+	advance(dx) {
+		if (dx === 0 || this.size.w <= 0 || this.size.h <= 0) return;
+		const pixelsToAdvance = this.xdir * dx;
+		let rowsToAdvance = Math.abs(Math.trunc(pixelsToAdvance / this.size.w));
+		let xToAdvance = pixelsToAdvance % this.size.w;
+		let tmpx = this.pos.x + xToAdvance;
+		if (tmpx < 0) {
+			++rowsToAdvance;
+			tmpx = this.size.w + tmpx;
+			xToAdvance = tmpx - this.pos.x;
+		} else if (tmpx >= this.size.w) {
+			++rowsToAdvance;
+			tmpx = tmpx - this.size.w;
+			xToAdvance = tmpx - this.pos.x;
+		}
+		if (dx < 0) {
+			this.dataPos -= this.pitch * rowsToAdvance * this.ydir;
+			this.pos.y -= rowsToAdvance;
+		} else {
+			this.dataPos += this.pitch * rowsToAdvance * this.ydir;
+			this.pos.y += rowsToAdvance;
+		}
+		this.dataPos += xToAdvance * this.bpp;
+		this.pos.x = tmpx;
+	}
+
+	/** Position (Pixels.h:400–403). */
+	position() {
+		return this.pos;
 	}
 }

@@ -803,3 +803,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   overloads collapse to a bpp+masks constructor + the static factories.
 - Later stages: IPixelIterator/PixelIterator (raster iteration), the RGBBlender
   functors and RGBBlendingPipeline (the host raster seam).
+
+## 2026-11-14 — round 427: Video/Pixels PixelIterator (Batch 51)
+
+- Advanced `Video/Pixels` (stage 2): the PixelIterator raster navigation —
+  position init by direction, Advance (row-wrap + pitch arithmetic), Channel
+  ((pixel & mask) >> shift), Position and Clone — 3 more pins. The template
+  <PIXEL> collapses to a bytes-per-pixel argument; the void* pixel becomes a
+  byte index (dataPos).
+- Remaining: RGBBlender functors, RGBBlendingPipeline, PixelFormatIterator
+  (the host raster seam).
