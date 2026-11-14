@@ -408,3 +408,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   EndTravel, CreateAnimations, GetStartOffset, SetupWall. The ProjectileServer,
   Map (area) and game services are injected. GA_BIGBAD (Actor.h:157) is a local
   constant pending the Actor GA flag set.
+
+## 2026-11-14 — round 395: Particles (Batch 19)
+
+- Ported `Particles` (the spark/particle system for snow/rain/explosions/
+  fountains), `verified` with 10 pins
+  ([batch19-particles.test.js](../../packages/engine/test/batch19-particles.test.js)):
+  the phase/type/path/spawn enums, AddNew slot allocation, AddParticles
+  spawning, the per-path Update physics (30 FPS gate, fall/rain/flit/expl/
+  fount), Draw (point/line/circle/bitmap), and the sprklclr.2da spark colors.
+- Deviations: Game (GameTime/ApplyGlobalTint), VideoDriver, gamedata
+  (sprklclr) and GetMilliseconds injected; the fragment CharAnimations is
+  injected via setBitmap. The dice Roll(3,5,bonus) is expanded inline
+  (3×RAND(1,5)+bonus); IE_ANI_CAST (CharAnimations.h:33) is a local constant.
+  AddNew copies the Point by value (JS object-identity avoided).

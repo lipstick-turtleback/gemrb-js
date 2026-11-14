@@ -3037,16 +3037,24 @@
 			"functions": 6,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Particles.js",
+			"tests": ["packages/engine/test/batch19-particles.test.js"],
+			"round": 395,
+			"notes": "AddNew/AddParticles/Update per-path physics (30fps), Draw, sprklclr colors; Game/VideoDriver/time/fragments injected, dice Roll inline",
+			"portPercent": 100
 		},
 		"core/Particles.h": {
 			"loc": 135,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Particles.js",
+			"tests": ["packages/engine/test/batch19-particles.test.js"],
+			"round": 395,
+			"notes": "spark enums (phase/type/path/spawn) + Element + Particles contract",
+			"portPercent": 100
 		},
 		"core/PathFinder.cpp": {
 			"loc": 1035,

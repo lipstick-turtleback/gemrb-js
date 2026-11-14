@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-54 files.
+52 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -35,8 +35,6 @@ their ledger disposition.
 | [core/MoviePlayer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.cpp)                                     | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
 | [core/MoviePlayer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.h)                                         | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
 | [core/OccupancyBitmap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/OccupancyBitmap.h)                                 | [OccupancyBitmap.js](../../packages/engine/src/core/OccupancyBitmap.js)              | —                | port   | not-started | 0%     |
-| [core/Particles.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Particles.cpp)                                         | [Particles.js](../../packages/engine/src/core/Particles.js)                          | —                | port   | not-started | 0%     |
-| [core/Particles.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Particles.h)                                             | [Particles.js](../../packages/engine/src/core/Particles.js)                          | —                | port   | not-started | 0%     |
 | [core/PluginLoader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.cpp)                                   | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/PluginLoader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.h)                                       | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/ProjectileServer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.h)                               | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)            | —                | port   | not-started | 0%     |
@@ -138,7 +136,7 @@ their ledger disposition.
 
 ## Complete
 
-214 files.
+216 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -211,6 +209,8 @@ their ledger disposition.
 | [core/Palette.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Palette.h)                                                 | [Palette.js](../../packages/engine/src/core/Palette.js)                              | —                                                                     | port   | verified | 100%   |
 | [core/PalettedImageMgr.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PalettedImageMgr.cpp)                           | [PalettedImageMgr.js](../../packages/engine/src/core/PalettedImageMgr.js)            | —                                                                     | port   | verified | 100%   |
 | [core/PalettedImageMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PalettedImageMgr.h)                               | [PalettedImageMgr.js](../../packages/engine/src/core/PalettedImageMgr.js)            | —                                                                     | port   | verified | 100%   |
+| [core/Particles.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Particles.cpp)                                         | [Particles.js](../../packages/engine/src/core/Particles.js)                          | —                                                                     | port   | verified | 100%   |
+| [core/Particles.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Particles.h)                                             | [Particles.js](../../packages/engine/src/core/Particles.js)                          | —                                                                     | port   | verified | 100%   |
 | [core/PathFinderRequest.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinderRequest.h)                             | [PathFinderRequest.js](../../packages/engine/src/core/PathFinderRequest.js)          | —                                                                     | port   | verified | 100%   |
 | [core/PathFinderScheduler.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinderScheduler.cpp)                     | [PathFinderScheduler.js](../../packages/engine/src/core/PathFinderScheduler.js)      | —                                                                     | port   | verified | 100%   |
 | [core/PathFinderScheduler.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinderScheduler.h)                         | [PathFinderScheduler.js](../../packages/engine/src/core/PathFinderScheduler.js)      | —                                                                     | port   | verified | 100%   |

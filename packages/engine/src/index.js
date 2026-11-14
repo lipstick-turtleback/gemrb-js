@@ -205,6 +205,18 @@ export {
 } from "./core/Orientation.js";
 export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
 export { PalettedImageMgr } from "./core/PalettedImageMgr.js";
+export {
+	MAX_SPARK_COLOR,
+	MAX_SPARK_PHASE,
+	P_EMPTY,
+	P_FADE,
+	P_GROW,
+	Particles,
+	SP_PATH,
+	SP_SPAWN,
+	SP_TYPE,
+	SPARK_COLOR,
+} from "./core/Particles.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 export { Plugin } from "./core/Plugin.js";
