@@ -1188,3 +1188,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `IWDOpcodes` (stage 9): fx_iwd_monster_summoning (0xf0, the 13-entry
   iwd_monster 2da) and fx_summon_shadow_monster (0xf8, the 3-entry shadow
   monster 2da) — 1 more pin. Both reuse the summonCreature service via ctx.
+
+## 2026-11-14 — round 469: IWDOpcodes burning_blood (Batch 93)
+
+- Advanced `IWDOpcodes` (stage 10): fx_burning_blood (0xf7 iwd, the fire/ice
+  blood damage + berserk check) and fx_burning_blood2 (0xf7 how/iwd2, the
+  round-tick timing + Parameter1 counter + dice damage) — 2 more pins. The
+  roundSec service arrives via ctx.

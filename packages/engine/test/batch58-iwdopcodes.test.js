@@ -376,3 +376,45 @@ test("fx_iwd_monster_summoning + fx_summon_shadow_monster (IWDOpcodes.cpp:526–
 		.fn({}, {}, { Parameter2: 99, Parameter1: 1, Pos: { x: 0, y: 0 } });
 	assert.equal(summoned[2], "SMONSTE", "out-of-range resets to 0");
 });
+
+// ── stage 10: burning_blood / burning_blood2 ────────────────────────────────
+
+test("fx_burning_blood fire/ice + berserk (IWDOpcodes.cpp:672–690)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_STATE_ID] = 0;
+	t.dmg = null;
+	t.damage = (d, type) => (t.dmg = [d, type]);
+	const bb = getDesc("BurningBlood");
+	assert.equal(
+		bb.fn({}, t, { Parameter1: 5, Parameter2: 0, IsVariable: 0, SavingThrowType: 0 }),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.deepEqual(t.dmg, [5, DAMAGE.DAMAGE_FIRE]);
+	assert.equal(t.getStat(IE.IE_CHECKFORBERSERK), 1);
+	bb.fn({}, t, { Parameter1: 5, Parameter2: 1, IsVariable: 0, SavingThrowType: 0 });
+	assert.equal(t.dmg[1], DAMAGE.DAMAGE_COLD, "Parameter2=1 → ice");
+	t.stats[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	assert.equal(bb.fn({}, t, { Parameter1: 5, Parameter2: 0 }), FX_RESULT.NOT_APPLIED);
+});
+
+test("fx_burning_blood2 counter + timing (IWDOpcodes.cpp:692–720)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_STATE_ID] = 0;
+	t.dmg = null;
+	t.damage = (d) => (t.dmg = d);
+	const descs = buildIwdOpcodes({ getGameTime: () => 6, roundSec: () => 6, roll: (d, s) => d * s });
+	const bb2 = descs.find((d) => d.name === "BurningBlood2");
+	const fx = {
+		Parameter1: 2,
+		Parameter2: 0,
+		DiceThrown: 1,
+		DiceSides: 4,
+		IsVariable: 0,
+		SavingThrowType: 0,
+	};
+	assert.equal(bb2.fn({}, t, fx), FX_RESULT.APPLIED);
+	assert.equal(fx.Parameter1, 1, "counter decremented");
+	assert.equal(t.dmg, 4);
+	// off-tick → applied without damage
+	assert.equal(bb2.fn({}, t, { ...fx, Parameter1: 1 }), FX_RESULT.APPLIED);
+});

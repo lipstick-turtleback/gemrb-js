@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 46% (partial)
+// Readiness: 52% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -378,6 +378,36 @@ function fx_summon_shadow_monster(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_burning_blood (IWDOpcodes.cpp:672–690) — iwd fire/ice blood damage. */
+function fx_burning_blood(owner, target, fx) {
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	const damage = fx.Parameter2 === 1 ? DAMAGE.DAMAGE_COLD : DAMAGE.DAMAGE_FIRE;
+	target.damage(fx.Parameter1, damage, owner, MOD_TYPE.ADDITIVE, fx.IsVariable, fx.SavingThrowType);
+	STAT_SET(target, IE.IE_CHECKFORBERSERK, 1);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_burning_blood2 (IWDOpcodes.cpp:692–720) — how/iwd2 counter-based. */
+function fx_burning_blood2(owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	if (ctx.getGameTime() % ctx.roundSec()) return FX_RESULT.APPLIED;
+	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
+	fx.Parameter1--; // Parameter1 is a counter, not a damage modifier
+	const damage = fx.Parameter2 === 1 ? DAMAGE.DAMAGE_COLD : DAMAGE.DAMAGE_FIRE;
+	target.damage(
+		ctx.roll(fx.DiceThrown, fx.DiceSides, 0),
+		damage,
+		owner,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	STAT_SET(target, IE.IE_CHECKFORBERSERK, 1);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -388,6 +418,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		getResRefFrom2DA: () => ["", "", ""],
 		createUnsummonEffect: () => ({}),
 		summonCreature: () => {},
+		roundSec: () => 6,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -410,5 +441,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SummonMonster2", wrap(fx_summon_monster2), 0, 0xf6),
 		makeEffectDesc("IWDMonsterSummoning", wrap(fx_iwd_monster_summoning), 0, 0xf0),
 		makeEffectDesc("SummonShadowMonster", wrap(fx_summon_shadow_monster), 0, 0xf8),
+		makeEffectDesc("BurningBlood", wrap(fx_burning_blood), 0, 0xf7),
+		makeEffectDesc("BurningBlood2", wrap(fx_burning_blood2), 0, 0xf7),
 	];
 }
