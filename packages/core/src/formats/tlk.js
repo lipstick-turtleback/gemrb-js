@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/TLKImporter/TLKImporter.cpp plugins/TLKImporter/TLKImporter.h plugins/TLKImporter/TlkOverride.cpp (+1 in file index)
+// Purpose: TLKImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 /**
  * TLK dialog strings — port of GemRB `plugins/TLKImporter/TLKImporter.cpp`.
  *

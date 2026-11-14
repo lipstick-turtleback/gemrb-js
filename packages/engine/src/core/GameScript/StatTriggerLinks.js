@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
+// Purpose: BCS stat, state, time, and world perception queries.
+// Readiness: partial, unmeasured
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Ported stat/state/IDS/time/count trigger handlers from the ordered link table
 // in GameScript.cpp (Triggers.cpp + the ID_* helpers in Objects.cpp). These are
 // the bread-and-butter predicates authored BG2 scripts test every tick. Each

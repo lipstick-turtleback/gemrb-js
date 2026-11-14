@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Scriptable/Movable.cpp core/Scriptable/Movable.h
+// Purpose: Actor route requests, movement steps, collision, and orientation.
+// Readiness: partial, unmeasured
+// Priority: wave 2
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Scriptable/Movable.h + the movement-state
 // slice of Movable.cpp (round 322, wave 2).
 // SPDX-License-Identifier: GPL-2.0-or-later

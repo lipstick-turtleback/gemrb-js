@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/ActorMgr.h core/AnimationMgr.h core/EffectMgr.h (+5 in file index)
+// Purpose: ActorMgr declarations for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of the GemRB resource-loader contracts (round 318, wave 1):
 // core/{ItemMgr,SpellMgr,StoreMgr,EffectMgr,ActorMgr,AnimationMgr,WorldMapMgr}.h
 // + ItemMgr.cpp.

@@ -1,17 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Game.cpp core/Game.h
+// Purpose: Party state, area orchestration, time, scripted events, and rest.
+// Readiness: partial, unmeasured
+// Priority: wave 5
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Game.cpp world, registry and current-area slices.
 
 import { AREA_TYPE } from "@grb/core";
 import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
+import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
+import { castOnRest } from "./Rest.js";
+import { RAND } from "./RNG.js";
 import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.js";
 
+const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
@@ -28,6 +40,9 @@ export const RestChecks = Object.freeze({
 	Enemies: 8,
 	NoRepeats: 16,
 });
+const restMovieAreaMask = AREA_TYPE.CITY | AREA_TYPE.FOREST | AREA_TYPE.DUNGEON;
+const learnedAndMemorized = 2 | 8; // LS_LEARN | LS_MEMO (Spellbook.h:34–36).
+const healedMessage = { name: "Protection:String", opcode: -1 };
 const disableRest = { name: "DisableRest", opcode: -1 };
 const AF_TUTORIAL = 2; // Map.h:57–58
 const AF_DEADMAGIC = 4;
@@ -538,7 +553,7 @@ export class Game extends Scriptable {
 			const actor = this.getPC(index, true);
 			if (!actor) continue;
 			prepare(actor);
-			if (index === count - 1) repeat = Boolean(this.services.castOnRest?.(this));
+			if (index === count - 1) repeat = this.castOnRest();
 			recover(actor);
 		}
 		for (const npc of this.npcs) {
@@ -547,6 +562,79 @@ export class Game extends Scriptable {
 			recover(npc);
 		}
 		return { slept, repeat: !left && repeat };
+	}
+
+	/** CastOnRest (Game.cpp:2027–2134). */
+	castOnRest() {
+		const { castRestSpell, castOnRest: legacy, gameData } = this.services;
+		if (castRestSpell) return castOnRest(this, gameData, castRestSpell);
+		return Boolean(legacy?.(this));
+	}
+
+	/** GetDream / restmov.2da (Game.cpp:86–97,1693–1703,1982–1989). */
+	getRestMovie(dream, map) {
+		if (dream < 0) return "";
+		const areaDependent = dream === 0 || dream > 7;
+		const areaMovie = areaDependent ? map?.dreams?.[Number(this.isDay())] : "";
+		if (areaMovie) return areaMovie;
+		const row = areaDependent ? ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3 : dream;
+		const table = this.services.gameData?.loadTable?.("restmov", true) ??
+			this.services.loadTable?.("restmov");
+		return table?.queryField(row, 0) ?? "********";
+	}
+
+	/** PlayerDream and TextDream (Game.cpp:1705–1741,1971–1980). */
+	playRestDream(dream, map) {
+		if (dream < 0) return false;
+		const { gameData, playMovie, playRestDream: legacy } = this.services;
+				const runtime = this.services.scriptRuntime ?? this.getPC(0, true)?.services.scriptRuntime;
+		let cutscene = false;
+		if (this.services.hasRestDreamScript?.()) {
+			const sender = this.getPC(0, true);
+			if (sender && runtime) {
+				const script = runtime.createScript("player1d", sender, 0);
+				try {
+					script.update();
+				} finally {
+					script.dispose();
+				}
+			}
+			cutscene = true;
+		} else if (gameData?.loadTable?.("drmtxt2", true)) {
+			this.#textRestDream(gameData);
+			cutscene = true;
+		} else if (legacy) {
+			cutscene = Boolean(legacy(dream, map, this));
+		}
+		playMovie?.(this.getRestMovie(dream, map));
+		return cutscene;
+	}
+
+	#textRestDream(data) {
+		const chapter = this.getGlobal("CHAPTER", 0);
+		const dream = this.getGlobal("DREAM", 1);
+		this.textScreen = `drmtxt${dream + 1}`;
+		if (chapter <= dream || (this.services.rand ?? RAND)(1, 100) > 33) return;
+		const table = data.loadTable(this.textScreen, true);
+		if (!table) return;
+		const row = table.getRowIndex(this.reputation >= 100 ? "GOOD_POWER" : "BAD_POWER");
+		const actor = this.getPC(0);
+		if (actor && row >= 0)
+			actor.services.learnSpell?.(actor, table.queryField(row, 0), learnedAndMemorized);
+		this.locals.set("DREAM", dream + 1);
+		this.services.setEventFlag?.(EF_TEXTSCREEN);
+	}
+
+	/** Suppress delayed healed messages from recovery spells (Game.cpp:1956–1967). */
+	#suppressHealedMessages() {
+		for (let index = 0; index < this.getPartySize(true); index++) {
+			const queue = this.getPC(index, true)?.fxqueue;
+			const opcode = queue?.svc().resolveEffect(healedMessage) ?? -1;
+			if (opcode < 0) continue;
+			const effect = queue.createEffect(opcode, 14022, 0, FX_DURATION.INSTANT_LIMITED);
+			effect.Duration = (this.time.round_size + this.gameTime) >>> 0;
+			queue.addEffect(effect);
+		}
 	}
 
 	/** RestParty (Game.cpp:1920–2010). Returns whether presentation started a dream cutscene. */
@@ -570,7 +658,8 @@ export class Game extends Scriptable {
 		}
 		const map = this.getCurrentArea();
 		if (!repeat || first.repeat) this.services.finishRestHealing?.(this, Boolean(repeat));
-		const cutscene = dream >= 0 && Boolean(this.services.playRestDream?.(dream, map, this));
+		this.#suppressHealedMessages();
+		const cutscene = this.playRestDream(dream, map);
 		this.partyRested();
 		map?.partyRested();
 		this.services.setEventFlag?.(EF_ACTION);

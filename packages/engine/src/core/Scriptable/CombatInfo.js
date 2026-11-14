@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Scriptable/CombatInfo.cpp core/Scriptable/CombatInfo.h
+// Purpose: CombatInfo implementation for world entities and their state.
+// Readiness: 100% (verified)
+// Priority: wave 2
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Scriptable/CombatInfo.{h,cpp} (round 336,
 // wave 2). The ArmorClass + ToHitStats combat-stat objects that Actor::AC and
 // Actor::ToHit own — they decompose the armor-class and to-hit/thac0 numbers

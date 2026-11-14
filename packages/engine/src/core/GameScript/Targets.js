@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/Targets.cpp core/GameScript/Targets.h
+// Purpose: Targets implementation for game script evaluation and dispatch.
+// Readiness: 100% (verified)
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/GameScript/Targets.{h,cpp} (round 337, wave 4).
 // The distance-sorted target list every targeting script action builds and then
 // iterates/filters. SPDX-License-Identifier: GPL-2.0-or-later

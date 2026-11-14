@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: includes/SClassID.h
+// Purpose: SClassID declarations for shared engine declarations and types.
+// Readiness: 100% (verified)
+// Priority: wave 0
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 transcription of GemRB includes/SClassID.h (round 311, wave 0).
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Plugin/resource class IDs (the upstream type registry).

@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Polygon.cpp core/Polygon.h
+// Purpose: Polygon implementation for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 6
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Gem_Polygon and WallPolygon (Polygon.cpp, Polygon.h).
 
 import { intersectSegmentScanline, intersectSegments, left } from "./Geometry.js";

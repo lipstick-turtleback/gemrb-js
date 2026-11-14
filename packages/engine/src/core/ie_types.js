@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: includes/ie_types.h
+// Purpose: ie_types declarations for shared engine declarations and types.
+// Readiness: 100% (verified)
+// Priority: wave 0
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB includes/ie_types.h (round 309, wave 0).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //

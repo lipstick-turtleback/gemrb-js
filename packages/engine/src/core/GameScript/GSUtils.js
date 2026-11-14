@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
+// Purpose: GSUtils implementation for game script evaluation and dispatch.
+// Readiness: partial, unmeasured
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Object matching helpers from GemRB core/GameScript/GSUtils.cpp.
 
 import { GA, IE } from "../../includes/ie_stats.js";

@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/Matching.cpp core/GameScript/Matching.h
+// Purpose: Matching implementation for game script evaluation and dispatch.
+// Readiness: 100% (verified)
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // GemRB core/GameScript/Matching.{h,cpp}. An instance binds the GameScript
 // globals to one game. Map, TileMap, Game and IDS/filter dispatch are engine
 // dependencies injected by callers until their structural ports land.

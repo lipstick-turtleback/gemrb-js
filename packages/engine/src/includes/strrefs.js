@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: includes/strrefs.h
+// Purpose: strrefs declarations for shared engine declarations and types.
+// Readiness: 100% (verified)
+// Priority: wave 0
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 transcription of GemRB includes/strrefs.h (round 312, wave 0).
 // SPDX-License-Identifier: GPL-2.0-or-later
 // HCStrings — indices of standard strings in strings.2da (feedback law).

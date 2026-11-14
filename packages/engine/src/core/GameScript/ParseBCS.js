@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/ParseBCS.cpp
+// Purpose: ParseBCS implementation for game script evaluation and dispatch.
+// Readiness: 100% (verified)
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // GemRB core/GameScript/ParseBCS.cpp, with the stream portion of CacheScript
 // (GameScript.cpp:1830–1847). Callers supply the stream and handle caching.
 

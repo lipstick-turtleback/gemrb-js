@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Scriptable/OverHeadText.cpp core/Scriptable/OverHeadText.h
+// Purpose: OverHeadText implementation for world entities and their state.
+// Readiness: 100% (verified)
+// Priority: wave 2
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful port of GemRB core/Scriptable/OverHeadText.{h,cpp} (round 353, wave 2).
 // The floating-text queue over an actor/area. The message queue, timing and
 // display lifecycle are engine state (model); the pixel rendering (font, colors,

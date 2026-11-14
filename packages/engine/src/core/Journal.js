@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Game.cpp core/Game.h
+// Purpose: Quest journal entries and section rules.
+// Readiness: partial, unmeasured
+// Priority: wave 5
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Journal state from GemRB core/Game.cpp:1009–1127.
 
 import { HCStrings } from "../includes/strrefs.js";

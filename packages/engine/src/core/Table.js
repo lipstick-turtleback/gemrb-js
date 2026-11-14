@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/TableMgr.h
+// Purpose: TableMgr declarations for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/TableMgr.h + plugins/2DAImporter (round 318,
 // wave 1). The decode path is already ported byte-exact in @grb/core
 // (Table2da/parse2da, mirrored from 2DAImporter.cpp); this class is the faithful

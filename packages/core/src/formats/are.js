@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/AREImporter/AREImporter.cpp plugins/AREImporter/AREImporter.h
+// Purpose: Decode area geometry, entities, encounters, and persistent exploration.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // ARE V1.0 / AREAV9.1 area headers ("AREAV1.0" container).
 // Behavioral port of GemRB AREImporter::Import — header, section
 // offsets/counts, metadata, and the entity blocks: actors, info points,

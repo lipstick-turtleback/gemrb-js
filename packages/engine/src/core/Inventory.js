@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Inventory.cpp core/Inventory.h
+// Purpose: Inventory implementation for core engine behavior.
+// Readiness: partial, unmeasured
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Inventory.h — RECORD LAYER (round 315, wave 1).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //

@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GUI/GameControl.h
+// Purpose: Dialog and world-script gating flags.
+// Readiness: 0% (not-started)
+// Priority: wave 7
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // GameControlDefs.h:10–17.
 
 export const DF_IN_DIALOG = 1;

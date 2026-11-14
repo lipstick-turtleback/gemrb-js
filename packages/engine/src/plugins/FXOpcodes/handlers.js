@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/FXOpcodes/FXOpcodes.cpp
+// Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
+// Readiness: partial, unmeasured
+// Priority: wave 3
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of the first batch of GemRB plugins/FXOpcodes handlers
 // (round 329, wave 3). These are the foundational stat-modifier opcodes that
 // ride the Actor NewStat/NewBase engine + the OpcodeRegistry dispatch.
@@ -536,6 +544,11 @@ export function buildFxOpcodes(ctx = {}) {
 	const UNDO = EFFECT_FLAGS.SPECIAL_UNDO;
 
 	return [
+		// fx_protection_from_string (FXOpcodes.cpp:7332–7336).
+		makeEffectDesc("Protection:String", wrap((_o, _t, fx) => {
+			fx.Parameter2 = 0;
+			return FX_RESULT.APPLIED;
+		})),
 		makeEffectDesc("MoveToArea", wrap(fxMoveToArea), EFFECT_FLAGS.REINIT_ON_LOAD),
 		makeEffectDesc("ACVsDamageTypeModifier", wrap(fxAcVsDamageTypePerType), 0),
 		makeEffectDesc("CharismaModifier", wrap(makeMainStatModifier(IE.IE_CHR, chrPre)), 0),

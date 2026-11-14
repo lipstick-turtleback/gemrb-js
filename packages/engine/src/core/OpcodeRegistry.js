@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/EffectQueue.cpp
+// Purpose: Effect opcode registration and name resolution.
+// Readiness: partial, unmeasured
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of the GemRB opcode registry — the Globals singleton +
 // EffectDesc + name↔opcode resolution from core/EffectQueue.cpp (round 329).
 // SPDX-License-Identifier: GPL-2.0-or-later

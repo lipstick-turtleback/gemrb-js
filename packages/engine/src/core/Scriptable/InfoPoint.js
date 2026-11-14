@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Scriptable/InfoPoint.cpp core/Scriptable/InfoPoint.h
+// Purpose: InfoPoint implementation for world entities and their state.
+// Readiness: partial, unmeasured
+// Priority: wave 2
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // InfoPoint.cpp / InfoPoint.h, mounted from the decoded ARE record.
 
 import { personalDistance, ScriptableType } from "../Core.js";

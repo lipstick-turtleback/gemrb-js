@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/GSUtils.cpp
+// Purpose: Resolve BCS variable scope and storage.
+// Readiness: partial, unmeasured
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Scoped variable operations from GemRB core/GameScript/GSUtils.cpp.
 
 import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";

@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/PathFinderScheduler.cpp
+// Purpose: Portable snapshot-based route calculation for workers.
+// Readiness: 100% (verified)
+// Priority: wave 8
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 
 import { PATH_MAP_FLAGS } from "@grb/core";
 import { squaredDistance } from "./Geometry.js";

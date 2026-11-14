@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/GameScript.h
+// Purpose: GameScript declarations for game script evaluation and dispatch.
+// Readiness: partial, unmeasured
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Script record constants from GemRB core/GameScript/GameScript.h.
 
 export const ACF_MISSING_OBJECT = 0x2000; // GameScript.h:71

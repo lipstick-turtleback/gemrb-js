@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/BMPImporter/BMPImporter.cpp plugins/BMPImporter/BMPImporter.h
+// Purpose: BMPImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // BMP decoder for game bitmaps (BI_RGB, 4/8/24/32 bpp).
 // Ported from GemRB plugins/BMPImporter/BMPImporter.cpp.
 // SPDX-License-Identifier: GPL-2.0-or-later

@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/TraversabilityCache.cpp core/TraversabilityCache.h
+// Purpose: TraversabilityCache implementation for core engine behavior.
+// Readiness: partial, unmeasured
+// Priority: wave 8
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // TraversabilityCache.cpp:36–61,68–84,305–318 and TraversabilityCache.h:54–78.
 
 import { GA } from "../includes/ie_stats.js";

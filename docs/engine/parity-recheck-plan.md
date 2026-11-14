@@ -30,9 +30,9 @@ covers yet.
 | Doc                                                                                | Axis                                          | This plan's use                                                        |
 | ---------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
 | [full-port-plan.md](./full-port-plan.md)                                           | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there                          |
-| [format-coverage.md](./format-coverage.md)                                         | per-format **byte** audit (parsers)           | core formats are ✅ there; this plan rechecks their _consumers_ in sim |
+| [Archived format audit](archive/format-coverage.md)                                         | per-format **byte** audit (parsers)           | historical audit evidence for format consumers |
 | [correctness-audit.md](./correctness-audit.md)                                     | constant **tables** vs oracle headers         | every table found in a pass gets a row there                           |
-| [gameplay-gap-review.md](./gameplay-gap-review.md)                                 | player-facing **feature** gaps (P0–P3)        | feature-level ❌ findings feed it; this plan is code-level             |
+| [Port status](port-status.md) | Current feature gaps and priorities | Record findings in the ledger pending queue |
 | [mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay **rules** evidence format            | reuse its evidence format for behavior pins                            |
 | [port-manifest.json](../../port-manifest.json)                                     | machine-readable source→target status         | every pass updates it; it is the progress ledger                       |
 
@@ -200,7 +200,7 @@ Recorded during the 2026-11-12 housekeeping; verify-and-close in pass 1:
 - **Porting choice / deviation / contest winner** → dated `decisions.md` entry
   (append at the end; never rewrite history).
 - **Constant table verdict** → `correctness-audit.md` row (clean or fixed).
-- **Feature-level gap** → `gameplay-gap-review.md` with priority + cite.
+- **Feature-level gap** → `port-manifest.json → pending` with priority and cite.
 - **Status** → the ledger (`port-manifest.json → files`, file status + tests +
   round) and the `pending` queue; regenerate the single report
   (`npm run port:report` → `port-status.md`). README/implementation-plan §0 only

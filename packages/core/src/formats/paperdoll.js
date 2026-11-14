@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/PLTImporter/PLTImporter.cpp plugins/PLTImporter/PLTImporter.h
+// Purpose: PLTImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Paperdoll body-palette assembly for creatures whose avatars.2da PALETTE
 // column is "0" (BG2 creatures — e.g. Shadow Thief CHMB1, duergar CDMB1),
 // plus the BMP row-palette loader ("palettes16") it consumes.

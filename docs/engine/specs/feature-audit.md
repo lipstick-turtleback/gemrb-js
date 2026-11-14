@@ -1,5 +1,8 @@
 # BG2 playability and feature audit
 
+> This page records early demo-route evidence and a historical subsystem audit.
+> See [port status](../port-status.md) for the current queue.
+
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 
 Audited 2026-11-10 at `fff2b0a`, using Node 26.13.0, npm 11.20.0,

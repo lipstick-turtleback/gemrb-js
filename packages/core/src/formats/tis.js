@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/TISImporter/TISImporter.cpp plugins/TISImporter/TISImporter.h
+// Purpose: TISImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // TIS tileset decoder — "TIS V1  " (64×64 paletted tiles, per-tile palette).
 // Ported from GemRB plugins/TISImporter/TISImporter.cpp.
 // SPDX-License-Identifier: GPL-2.0-or-later

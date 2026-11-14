@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Map.cpp core/Map.h
+// Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
+// Readiness: partial, unmeasured
+// Priority: wave 5
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Map.cpp area script pass and actor/scriptable registries.
 
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
@@ -81,6 +89,8 @@ export class AreaMap extends Scriptable {
 		this.spawns = (services.spawns ?? services.areaEntities?.spawns ?? []).map(
 			(record) => new Spawn(record),
 		);
+		// AREImporter.cpp:1485–1486. Slot zero is night and slot one is day.
+		this.dreams = [services.area?.dream1 ?? "", services.area?.dream2 ?? ""];
 		this.restHeader = services.restHeader ?? services.areaEntities?.restHeader ?? null;
 		const hasFeature = services.hasFeature ?? services.game?.services.hasFeature;
 		this.largeFog = !hasFeature?.(GFFlags.SMALL_FOG);

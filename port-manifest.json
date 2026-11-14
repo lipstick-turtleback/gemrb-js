@@ -2,6 +2,7 @@
 	"$comment": "Single source of truth for porting progress. `files` = mechanical completeness ledger (regenerate: npm run port:ledger; report: npm run port:status). File status: not-started | partial (behavioral coverage exists, no 1:1 counterpart) | ported (faithful counterpart) | verified (ported + unit tests). kind: port | parser | seam | replaced. `entries` = curated behavioral source→target mappings. `pending` = prioritized work queue. See docs/engine/full-port-roadmap.md.",
 	"reference": {
 		"project": "gemrb",
+		"commit": "cf82209b9b668ffb3ff888dc64080214044cc304",
 		"upstream": "https://github.com/gemrb/gemrb",
 		"checkout": "_blobs_/gemrb-master",
 		"license": "GPL-2.0-or-later"
@@ -1144,6 +1145,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -1154,28 +1156,32 @@
 			"functions": 10,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Animation.h": {
 			"loc": 84,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/AnimationFactory.cpp": {
 			"loc": 74,
 			"functions": 4,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/AnimationFactory.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/AnimationMgr.h": {
 			"loc": 33,
@@ -1183,6 +1189,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -1193,133 +1200,152 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/AreaAnimation.cpp": {
 			"loc": 186,
 			"functions": 7,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/AreaAnimation.h": {
 			"loc": 92,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/Ambient.cpp": {
 			"loc": 43,
 			"functions": 3,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/Ambient.h": {
 			"loc": 65,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/AmbientMgr.cpp": {
 			"loc": 346,
 			"functions": 20,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/AmbientMgr.h": {
 			"loc": 98,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/AudioBackend.cpp": {
 			"loc": 12,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/AudioBackend.h": {
 			"loc": 100,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/AudioSettings.cpp": {
 			"loc": 237,
 			"functions": 19,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/AudioSettings.h": {
 			"loc": 86,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/BufferCache.h": {
 			"loc": 37,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/MusicLoop.cpp": {
 			"loc": 140,
 			"functions": 7,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/MusicLoop.h": {
 			"loc": 51,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/Playback.cpp": {
 			"loc": 223,
 			"functions": 16,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/Playback.h": {
 			"loc": 67,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/PlaybackConfig.h": {
 			"loc": 52,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/SpatialMonitor.cpp": {
 			"loc": 106,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Audio/SpatialMonitor.h": {
 			"loc": 44,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Bitmap.h": {
 			"loc": 141,
@@ -1327,6 +1353,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Bitmap.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -1338,6 +1365,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/BucketPriorityQueue.js",
 			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage.",
 			"tests": ["packages/engine/test/find-path.test.js"],
@@ -1349,6 +1377,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Cache.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
@@ -1360,6 +1389,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Calendar.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
@@ -1371,6 +1401,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Calendar.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
@@ -1382,6 +1413,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "std::function/bind — JS functions",
 			"round": 309
 		},
@@ -1391,6 +1423,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
+			"portPercent": null,
 			"notes": "stance/animation selection law (sim-side); raster is host"
 		},
 		"core/CharAnimations.h": {
@@ -1398,14 +1431,16 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Compressor.h": {
 			"loc": 25,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Core.cpp": {
 			"loc": 265,
@@ -1413,6 +1448,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Core.js",
 			"tests": ["packages/engine/test/core.test.js"],
 			"round": 362,
@@ -1424,6 +1460,7 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 320,
 			"notes": "data-file management — @grb/core resource pipeline + platform fs"
 		},
@@ -1433,6 +1470,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Debug.js",
 			"tests": ["packages/engine/test/globals.test.js"],
 			"round": 309
@@ -1443,6 +1481,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Debug.js",
 			"tests": ["packages/engine/test/globals.test.js"],
 			"round": 309
@@ -1453,6 +1492,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Dialog.js",
 			"tests": ["packages/engine/test/dialog.test.js"],
 			"round": 345,
@@ -1464,6 +1504,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Dialog.js",
 			"tests": ["packages/engine/test/dialog.test.js"],
 			"round": 345,
@@ -1475,6 +1516,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/DialogHandler.js",
 			"tests": ["packages/engine/test/dialog-handler.test.js"],
 			"round": 346,
@@ -1486,6 +1528,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/DialogHandler.js",
 			"tests": ["packages/engine/test/dialog-handler.test.js"],
 			"round": 346,
@@ -1496,21 +1539,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/DisplayMessage.cpp": {
 			"loc": 403,
 			"functions": 31,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/DisplayMessage.h": {
 			"loc": 142,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Effect.cpp": {
 			"loc": 187,
@@ -1518,6 +1564,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Effect.js",
 			"tests": ["packages/engine/test/effect.test.js"],
 			"round": 313,
@@ -1529,6 +1576,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Effect.js",
 			"tests": ["packages/engine/test/effect.test.js"],
 			"round": 313,
@@ -1540,6 +1588,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -1551,6 +1600,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js",
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
@@ -1560,7 +1610,8 @@
 				"packages/engine/test/fxopcodes.test.js"
 			],
 			"round": 332,
-			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added | match_ids IDS targeting matcher (EffectQueue.cpp:180-243)"
+			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added | match_ids IDS targeting matcher (EffectQueue.cpp:180-243)",
+			"purpose": "Effect dispatch, durations, resistance, and application order."
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -1568,6 +1619,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js",
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
@@ -1585,6 +1637,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "C++ enum bit-op templates — JS native bitwise ops on numeric enums are the direct equivalent (no runtime behavior)",
 			"round": 309
 		},
@@ -1593,35 +1646,40 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Factory.cpp": {
 			"loc": 36,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Factory.h": {
 			"loc": 35,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/FactoryObject.h": {
 			"loc": 28,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/FogRenderer.cpp": {
 			"loc": 430,
 			"functions": 15,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/FogRenderer.h": {
 			"loc": 127,
@@ -1629,6 +1687,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Explore.js",
 			"round": 372,
 			"notes": "FogPoint uses signed 32-pixel conversion in Explore.js. The raster renderer declaration remains pending.",
@@ -1639,14 +1698,16 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/FontManager.h": {
 			"loc": 29,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Game.cpp": {
 			"loc": 2622,
@@ -1654,6 +1715,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
+			"portPercent": null,
 			"round": 375,
 			"tests": [
 				"packages/engine/test/journal.test.js",
@@ -1671,7 +1733,8 @@
 				"packages/engine/test/rest-interrupt.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters. Party rest eligibility, recovery, repeated passes, and completion triggers are direct. CastOnRest spell policy and dream processing remain open."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters. Party rest eligibility, recovery, repeated passes, and completion triggers are direct. CastOnRest spell policy and dream processing remain open.",
+			"purpose": "Party state, area orchestration, time, scripted events, and rest."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1679,6 +1742,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
+			"portPercent": null,
 			"round": 361,
 			"tests": [
 				"packages/engine/test/journal.test.js",
@@ -1697,6 +1761,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/GameData.js",
 			"tests": [
 				"packages/engine/test/gamedata.test.js",
@@ -1704,7 +1769,8 @@
 				"packages/engine/test/spawn.test.js"
 			],
 			"round": 373,
-			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the visibility ray table in Explore.js. GameData exposes the CRE importer and caches authored spawn groups and classic class masks."
+			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the visibility ray table in Explore.js. GameData exposes the CRE importer and caches authored spawn groups and classic class masks.",
+			"purpose": "Cached game resource access and table-driven engine rules."
 		},
 		"core/GameData.h": {
 			"loc": 272,
@@ -1712,6 +1778,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/GameData.js",
 			"tests": ["packages/engine/test/gamedata.test.js", "packages/engine/test/fog.test.js"],
 			"round": 372,
@@ -1723,6 +1790,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
+			"portPercent": null,
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -1751,6 +1819,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/GameScript.js",
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
@@ -1777,6 +1846,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/ScriptFlags.js",
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
@@ -1794,6 +1864,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/GSUtils.js",
 			"tests": [
 				"packages/engine/test/matching.test.js",
@@ -1816,6 +1887,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/GSUtils.js",
 			"tests": ["packages/engine/test/matching.test.js"],
 			"round": 338,
@@ -1827,6 +1899,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Matching.js",
 			"tests": ["packages/engine/test/matching.test.js"],
 			"round": 338,
@@ -1838,6 +1911,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Matching.js",
 			"tests": ["packages/engine/test/matching.test.js"],
 			"round": 338,
@@ -1849,6 +1923,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
+			"portPercent": null,
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/stat-trigger-links.test.js"
@@ -1863,6 +1938,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/ParseBCS.js",
 			"tests": ["packages/engine/test/parse-bcs.test.js"],
 			"round": 339,
@@ -1874,6 +1950,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/ParseText.js",
 			"tests": ["packages/engine/test/parse-text.test.js"],
 			"round": 344,
@@ -1885,6 +1962,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Targets.js",
 			"tests": ["packages/engine/test/targets-valid.test.js"],
 			"round": 337,
@@ -1896,6 +1974,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Targets.js",
 			"tests": ["packages/engine/test/targets-valid.test.js"],
 			"round": 337,
@@ -1907,6 +1986,7 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
+			"portPercent": null,
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -1927,6 +2007,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Geometry.js",
 			"tests": ["packages/engine/test/geometry.test.js"],
 			"round": 308
@@ -1937,6 +2018,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Geometry.js",
 			"tests": ["packages/engine/test/geometry.test.js"],
 			"round": 308
@@ -1947,6 +2029,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GlobalTimer.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
@@ -1958,6 +2041,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/GlobalTimer.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
@@ -1968,56 +2052,64 @@
 			"functions": 36,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Button.h": {
 			"loc": 222,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Console.cpp": {
 			"loc": 166,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Console.h": {
 			"loc": 64,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Control.cpp": {
 			"loc": 353,
 			"functions": 30,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Control.h": {
 			"loc": 232,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/EventMgr.cpp": {
 			"loc": 536,
 			"functions": 22,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/EventMgr.h": {
 			"loc": 316,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GameControl.cpp": {
 			"loc": 2931,
@@ -2025,6 +2117,7 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
+			"portPercent": null,
 			"notes": "interaction/cursor/default-action law is behavior — port; window chrome stays DOM"
 		},
 		"core/GUI/GameControl.h": {
@@ -2032,287 +2125,328 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GameControlDefs.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GUIAnimation.cpp": {
 			"loc": 85,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GUIAnimation.h": {
 			"loc": 143,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GUIFactory.cpp": {
 			"loc": 26,
 			"functions": 1,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GUIFactory.h": {
 			"loc": 45,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GUIScriptInterface.cpp": {
 			"loc": 90,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/GUIScriptInterface.h": {
 			"loc": 149,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Label.cpp": {
 			"loc": 73,
 			"functions": 5,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Label.h": {
 			"loc": 65,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/MapControl.cpp": {
 			"loc": 379,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/MapControl.h": {
 			"loc": 92,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Progressbar.cpp": {
 			"loc": 96,
 			"functions": 6,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Progressbar.h": {
 			"loc": 69,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/ScrollBar.cpp": {
 			"loc": 265,
 			"functions": 15,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/ScrollBar.h": {
 			"loc": 109,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/ScrollView.cpp": {
 			"loc": 403,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/ScrollView.h": {
 			"loc": 88,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Slider.cpp": {
 			"loc": 159,
 			"functions": 9,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Slider.h": {
 			"loc": 85,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextArea.cpp": {
 			"loc": 754,
 			"functions": 48,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextArea.h": {
 			"loc": 236,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextEdit.cpp": {
 			"loc": 141,
 			"functions": 11,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextEdit.h": {
 			"loc": 95,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextSystem/Font.cpp": {
 			"loc": 668,
 			"functions": 17,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextSystem/Font.h": {
 			"loc": 202,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextSystem/GemMarkup.cpp": {
 			"loc": 252,
 			"functions": 3,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextSystem/GemMarkup.h": {
 			"loc": 88,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextSystem/TextContainer.cpp": {
 			"loc": 1011,
 			"functions": 54,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/TextSystem/TextContainer.h": {
 			"loc": 299,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Tooltip.cpp": {
 			"loc": 129,
 			"functions": 8,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Tooltip.h": {
 			"loc": 55,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/View.cpp": {
 			"loc": 967,
 			"functions": 79,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/View.h": {
 			"loc": 269,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/ViewInterfaces.h": {
 			"loc": 104,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Window.cpp": {
 			"loc": 738,
 			"functions": 46,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/Window.h": {
 			"loc": 175,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/WindowManager.cpp": {
 			"loc": 808,
 			"functions": 29,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/WindowManager.h": {
 			"loc": 155,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/WorldMapControl.cpp": {
 			"loc": 330,
 			"functions": 11,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/GUI/WorldMapControl.h": {
 			"loc": 84,
 			"functions": 0,
 			"kind": "seam",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Holder.h": {
 			"loc": 24,
@@ -2320,6 +2454,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "shared_ptr alias — GC (full-port-plan convention)",
 			"round": 309
 		},
@@ -2328,49 +2463,57 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ImageFactory.h": {
 			"loc": 28,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ImageMgr.cpp": {
 			"loc": 24,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ImageMgr.h": {
 			"loc": 55,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ImageWriter.h": {
 			"loc": 24,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/IniSpawn.cpp": {
 			"loc": 852,
 			"functions": 13,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null,
+			"purpose": "INI-driven area spawn scripts and creature placement."
 		},
 		"core/IniSpawn.h": {
 			"loc": 154,
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Interface.cpp": {
 			"loc": 4292,
@@ -2378,6 +2521,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
+			"portPercent": null,
 			"notes": " | ReadDamageTypeTable (dmginfo) ported into GameData"
 		},
 		"core/Interface.h": {
@@ -2385,21 +2529,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 5,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/InterfaceConfig.cpp": {
 			"loc": 418,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/InterfaceConfig.h": {
 			"loc": 129,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Inventory.cpp": {
 			"loc": 2237,
@@ -2407,6 +2554,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Inventory.js",
 			"tests": ["packages/engine/test/inventory.test.js"],
 			"round": 316,
@@ -2418,6 +2566,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Inventory.js",
 			"tests": ["packages/engine/test/inventory.test.js", "packages/engine/test/store.test.js"],
 			"round": 315,
@@ -2429,6 +2578,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Item.js",
 			"tests": ["packages/engine/test/item.test.js"],
 			"round": 313,
@@ -2440,6 +2590,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Item.js",
 			"tests": ["packages/engine/test/item.test.js"],
 			"round": 313,
@@ -2451,6 +2602,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -2462,6 +2614,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -2472,77 +2625,88 @@
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/KeyMap.h": {
 			"loc": 38,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Light.cpp": {
 			"loc": 68,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Light.h": {
 			"loc": 17,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Logging/Logger.cpp": {
 			"loc": 102,
 			"functions": 6,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Logging/Logger.h": {
 			"loc": 106,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Logging/Loggers/Stdio.cpp": {
 			"loc": 173,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Logging/Loggers/Stdio.h": {
 			"loc": 45,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Logging/Logging.cpp": {
 			"loc": 120,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Logging/Logging.h": {
 			"loc": 52,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/LRUCache.h": {
 			"loc": 191,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Map.cpp": {
 			"loc": 3518,
@@ -2550,6 +2714,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Map.js",
 			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection. Authored spawn activation, placement, group budget and re-arming are direct. Authored ARE rest encounters use the direct creature loader and area placement, including IWD and Heart of Fury. AnyEnemyNearPoint and the no-save gate support party rest checks.",
 			"round": 375,
@@ -2569,7 +2734,8 @@
 				"packages/engine/test/fog.test.js",
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
-			]
+			],
+			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning."
 		},
 		"core/Map.h": {
 			"loc": 647,
@@ -2577,6 +2743,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Map.js",
 			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrances, area flags and direction flags support scripted travel. Packed area fog masks and debug flags are direct. Authored spawn flags and runtime state are direct.",
 			"round": 373,
@@ -2596,35 +2763,40 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/MapReverb.cpp": {
 			"loc": 101,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/MapReverb.h": {
 			"loc": 159,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/MoviePlayer.cpp": {
 			"loc": 144,
 			"functions": 10,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/MoviePlayer.h": {
 			"loc": 127,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/MurmurHash.cpp": {
 			"loc": 53,
@@ -2632,6 +2804,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/MurmurHash.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
@@ -2643,6 +2816,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/MurmurHash.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
@@ -2653,14 +2827,16 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/OccupancyBitmap.h": {
 			"loc": 184,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Orientation.h": {
 			"loc": 159,
@@ -2668,6 +2844,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Orientation.js",
 			"tests": ["packages/engine/test/movable.test.js"],
 			"round": 322,
@@ -2679,6 +2856,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Palette.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
@@ -2690,6 +2868,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Palette.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
@@ -2700,28 +2879,32 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/PalettedImageMgr.h": {
 			"loc": 36,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Particles.cpp": {
 			"loc": 331,
 			"functions": 6,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Particles.h": {
 			"loc": 135,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/PathFinder.cpp": {
 			"loc": 1035,
@@ -2729,6 +2912,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/PathFinder.js",
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
@@ -2744,6 +2928,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/PathFinder.js",
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
@@ -2759,6 +2944,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/PathFinderRequest.js",
 			"notes": "Copied actor and point request data, request types and priorities, wrapping numeric IDs.",
 			"tests": ["packages/engine/test/pathfinder-scheduler.test.js"],
@@ -2770,6 +2956,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
 			"notes": "Immediate, zero-worker and parallel worker modes. Engine-owned priorities, versioned snapshot publication, early drain, timeout, cancellation and teardown. Message channels replace native mutexes and worker wakeups. Route worker in PathFinderWorker.js.",
 			"tests": [
@@ -2785,6 +2972,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
 			"notes": "Engine-owned request lifecycle, 60-frame expiry and injected worker pool with zero-worker fallback and shutdown.",
 			"tests": [
@@ -2798,35 +2986,40 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/PluginLoader.cpp": {
 			"loc": 192,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/PluginLoader.h": {
 			"loc": 32,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/PluginMgr.cpp": {
 			"loc": 92,
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/PluginMgr.h": {
 			"loc": 162,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Polygon.cpp": {
 			"loc": 370,
@@ -2834,6 +3027,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
 			"tests": ["packages/engine/test/info-point.test.js"],
@@ -2845,6 +3039,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
 			"tests": ["packages/engine/test/info-point.test.js"],
@@ -2855,42 +3050,48 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Projectile.cpp": {
 			"loc": 2258,
 			"functions": 67,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/Projectile.h": {
 			"loc": 459,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ProjectileMgr.h": {
 			"loc": 24,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ProjectileServer.cpp": {
 			"loc": 244,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/ProjectileServer.h": {
 			"loc": 79,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Region.cpp": {
 			"loc": 269,
@@ -2898,6 +3099,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Region.js",
 			"tests": ["packages/engine/test/region.test.js"],
 			"round": 308
@@ -2908,6 +3110,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Region.js",
 			"tests": ["packages/engine/test/region.test.js"],
 			"round": 308
@@ -2917,21 +3120,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ResourceDesc.cpp": {
 			"loc": 35,
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ResourceDesc.h": {
 			"loc": 48,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ResourceManager.cpp": {
 			"loc": 230,
@@ -2939,6 +3145,7 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 320,
 			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags"
 		},
@@ -2948,6 +3155,7 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 320,
 			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags"
 		},
@@ -2956,7 +3164,8 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/RNG.cpp": {
 			"loc": 47,
@@ -2964,6 +3173,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/RNG.js",
 			"tests": ["packages/engine/test/rng.test.js"],
 			"round": 309,
@@ -2975,6 +3185,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/RNG.js",
 			"tests": ["packages/engine/test/rng.test.js"],
 			"round": 309,
@@ -2985,21 +3196,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SaveGameAREExtractor.cpp": {
 			"loc": 161,
 			"functions": 7,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SaveGameAREExtractor.h": {
 			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SaveGameIterator.cpp": {
 			"loc": 715,
@@ -3007,6 +3221,7 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 320,
 			"notes": "save-folder enumeration/create/delete — platform fs adapter + @grb/core sav.js"
 		},
@@ -3016,6 +3231,7 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 320,
 			"notes": "save-folder enumeration — platform fs adapter + @grb/core sav.js; SAVEGAME_DIRECTORY_MATCHER"
 		},
@@ -3024,7 +3240,8 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Scriptable/Actor.cpp": {
 			"loc": 11905,
@@ -3032,6 +3249,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
@@ -3055,7 +3273,8 @@
 				"packages/engine/test/rest-interrupt.test.js"
 			],
 			"round": 375,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets. Direct Heal and Constitution regeneration rates support time skips. Full and partial Actor::Rest apply fatigue, detox and item recovery, with spellbook charging via the actor book interface."
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets. Direct Heal and Constitution regeneration rates support time skips. Full and partial Actor::Rest apply fatigue, detox and item recovery, with spellbook charging via the actor book interface.",
+			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3063,6 +3282,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
@@ -3086,6 +3306,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/CombatInfo.js",
 			"tests": ["packages/engine/test/combat-info.test.js"],
 			"round": 336,
@@ -3097,6 +3318,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/CombatInfo.js",
 			"tests": ["packages/engine/test/combat-info.test.js"],
 			"round": 336,
@@ -3107,28 +3329,32 @@
 			"functions": 12,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/Scriptable/Container.h": {
 			"loc": 66,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/Scriptable/Door.cpp": {
 			"loc": 389,
 			"functions": 25,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/Scriptable/Door.h": {
 			"loc": 121,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/Scriptable/Highlightable.cpp": {
 			"loc": 320,
@@ -3136,6 +3362,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
 			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
 			"tests": ["packages/engine/test/info-point.test.js"],
@@ -3147,6 +3374,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
 			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
 			"tests": ["packages/engine/test/info-point.test.js"],
@@ -3158,6 +3386,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
 			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
 			"tests": ["packages/engine/test/info-point.test.js"],
@@ -3169,6 +3398,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
 			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
 			"tests": ["packages/engine/test/info-point.test.js"],
@@ -3180,6 +3410,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Movable.js",
 			"tests": [
 				"packages/engine/test/movable.test.js",
@@ -3188,7 +3419,8 @@
 				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
 			"round": 370,
-			"notes": "Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Random walking, line movement, stepping and collision are direct."
+			"notes": "Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Random walking, line movement, stepping and collision are direct.",
+			"purpose": "Actor route requests, movement steps, collision, and orientation."
 		},
 		"core/Scriptable/Movable.h": {
 			"loc": 203,
@@ -3196,6 +3428,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Movable.js",
 			"tests": [
 				"packages/engine/test/movable.test.js",
@@ -3212,6 +3445,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
 			"tests": ["packages/engine/test/overhead-text.test.js"],
 			"round": 353,
@@ -3223,6 +3457,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
 			"tests": ["packages/engine/test/overhead-text.test.js"],
 			"round": 353,
@@ -3234,6 +3469,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
 			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
 			"round": 354,
@@ -3245,6 +3481,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
 			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
 			"round": 354,
@@ -3256,6 +3493,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
 			"tests": [
 				"packages/engine/test/scriptable.test.js",
@@ -3266,7 +3504,8 @@
 				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
 			"round": 370,
-			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open. The initial ground spell target is invalid and contributes to combat priority after targeting."
+			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open. The initial ground spell target is invalid and contributes to combat priority after targeting.",
+			"purpose": "Common world-object state, action queues, triggers, and script ticks."
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3274,6 +3513,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
 			"tests": [
 				"packages/engine/test/scriptable.test.js",
@@ -3289,6 +3529,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/Selectable.js",
 			"tests": ["packages/engine/test/movable.test.js"],
 			"round": 322,
@@ -3300,6 +3541,7 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/Selectable.js",
 			"tests": ["packages/engine/test/movable.test.js"],
 			"round": 322,
@@ -3310,56 +3552,64 @@
 			"functions": 2,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Scriptable/TileObject.h": {
 			"loc": 38,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ScriptedAnimation.cpp": {
 			"loc": 747,
 			"functions": 27,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ScriptedAnimation.h": {
 			"loc": 181,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ScriptEngine.cpp": {
 			"loc": 43,
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/ScriptEngine.h": {
 			"loc": 221,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SoundMgr.cpp": {
 			"loc": 12,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SoundMgr.h": {
 			"loc": 58,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Spell.cpp": {
 			"loc": 386,
@@ -3367,6 +3617,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Spell.js",
 			"tests": ["packages/engine/test/spell.test.js"],
 			"round": 314,
@@ -3378,6 +3629,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Spell.js",
 			"tests": ["packages/engine/test/spell.test.js"],
 			"round": 314,
@@ -3388,14 +3640,17 @@
 			"functions": 57,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null,
+			"purpose": "Known and memorized spells, level slots, charging, and casting stock."
 		},
 		"core/Spellbook.h": {
 			"loc": 250,
 			"functions": 0,
 			"kind": "port",
 			"wave": 1,
-			"status": "partial"
+			"status": "partial",
+			"portPercent": null
 		},
 		"core/SpellMgr.h": {
 			"loc": 35,
@@ -3403,6 +3658,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -3413,35 +3669,40 @@
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Sprite2D.h": {
 			"loc": 121,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SpriteSheet.h": {
 			"loc": 69,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SrcMgr.cpp": {
 			"loc": 67,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SrcMgr.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Store.cpp": {
 			"loc": 360,
@@ -3449,6 +3710,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Store.js",
 			"tests": ["packages/engine/test/store.test.js"],
 			"round": 315,
@@ -3460,6 +3722,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Store.js",
 			"tests": ["packages/engine/test/store.test.js"],
 			"round": 315,
@@ -3471,6 +3734,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -3482,6 +3746,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/DataStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -3493,6 +3758,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/DataStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -3504,6 +3770,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "abstract file interface — platform fs contract (platform-interface.md)",
 			"round": 309
 		},
@@ -3513,6 +3780,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime"
 		},
@@ -3522,6 +3790,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime"
 		},
@@ -3531,6 +3800,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)"
 		},
@@ -3540,6 +3810,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)"
 		},
@@ -3549,6 +3820,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "mmap transport — platform fs reads bytes into MemoryStream"
 		},
@@ -3558,6 +3830,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "mmap transport — platform fs reads bytes into MemoryStream"
 		},
@@ -3567,6 +3840,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/MemoryStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -3578,6 +3852,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/MemoryStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -3589,6 +3864,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "POSIX file API — @grb/platform-node fs adapter",
 			"round": 309
 		},
@@ -3598,6 +3874,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "POSIX file API — @grb/platform-node fs adapter",
 			"round": 309
 		},
@@ -3607,6 +3884,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/SlicedStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -3618,6 +3896,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/SlicedStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -3628,119 +3907,136 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/CString.h": {
 			"loc": 325,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/Iconv.h": {
 			"loc": 57,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/String.h": {
 			"loc": 251,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/StringConversion.cpp": {
 			"loc": 157,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/StringConversion.h": {
 			"loc": 55,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/StringMap.cpp": {
 			"loc": 43,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/StringMap.h": {
 			"loc": 130,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/StringView.h": {
 			"loc": 169,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/UTF8Comparison.cpp": {
 			"loc": 108,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Strings/UTF8Comparison.h": {
 			"loc": 18,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/SymbolMgr.h": {
 			"loc": 45,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/System/FileFilters.h": {
 			"loc": 61,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/System/swab.cpp": {
 			"loc": 37,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/System/swab.h": {
 			"loc": 24,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/System/VFS.cpp": {
 			"loc": 778,
 			"functions": 6,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/System/VFS.h": {
 			"loc": 193,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/TableMgr.h": {
 			"loc": 95,
@@ -3748,6 +4044,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/Table.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -3758,7 +4055,8 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/TileMap.cpp": {
 			"loc": 363,
@@ -3766,6 +4064,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/TileMap.js",
 			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. GetTravelTo resolves linked travel regions for cross-area approach.",
 			"tests": [
@@ -3780,6 +4079,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/TileMap.js",
 			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. Tile cell dimensions supply direction-based arrival placement.",
 			"tests": [
@@ -3793,14 +4093,16 @@
 			"functions": 3,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/TileOverlay.h": {
 			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/TileProps.cpp": {
 			"loc": 246,
@@ -3808,6 +4110,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/TileProps.js",
 			"tests": ["packages/engine/test/search-map-runtime.test.js"],
 			"notes": "Mutable search-map flags and actor footprint painting. Material, elevation, and lighting remain pending.",
@@ -3819,6 +4122,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/TileProps.js",
 			"tests": ["packages/engine/test/search-map-runtime.test.js"],
 			"notes": "Search-map storage and query over decoded SR flags. Other tile properties remain pending.",
@@ -3829,7 +4133,8 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/TraversabilityCache.cpp": {
 			"loc": 334,
@@ -3837,6 +4142,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/TraversabilityCache.js",
 			"notes": "Footprint bounds and token snapshot construction. Incremental invalidation remains pending.",
 			"tests": ["packages/engine/test/find-path.test.js"],
@@ -3848,6 +4154,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
+			"portPercent": null,
 			"target": "packages/engine/src/core/TraversabilityCache.js",
 			"notes": "Actor footprint and cell tokens. Incremental cache state remains pending.",
 			"tests": ["packages/engine/test/find-path.test.js"],
@@ -3858,56 +4165,64 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/VEFObject.cpp": {
 			"loc": 291,
 			"functions": 12,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/VEFObject.h": {
 			"loc": 82,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Video/Pixels.cpp": {
 			"loc": 240,
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Video/Pixels.h": {
 			"loc": 497,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Video/RLE.h": {
 			"loc": 136,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Video/Video.cpp": {
 			"loc": 347,
 			"functions": 25,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/Video/Video.h": {
 			"loc": 211,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"core/WorldMap.cpp": {
 			"loc": 565,
@@ -3915,6 +4230,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/WorldMap.js",
 			"tests": [
 				"packages/engine/test/worldmap.test.js",
@@ -3929,6 +4245,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/WorldMap.js",
 			"tests": ["packages/engine/test/worldmap.test.js"],
 			"round": 319,
@@ -3940,6 +4257,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
@@ -3951,6 +4269,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "compiler attributes — no JS counterpart",
 			"round": 309
 		},
@@ -3960,6 +4279,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/CircularBuffer.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
@@ -3971,6 +4291,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "macOS glue — host-side",
 			"round": 309
 		},
@@ -3980,6 +4301,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/damages.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311
@@ -3990,6 +4312,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/defsounds.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311
@@ -4000,6 +4323,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/errors.js",
 			"tests": ["packages/engine/test/globals.test.js"],
 			"round": 309
@@ -4010,6 +4334,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "DLL export macros — ESM exports",
 			"round": 309
 		},
@@ -4019,6 +4344,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4028,6 +4354,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4037,6 +4364,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4046,6 +4374,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4055,6 +4384,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4064,6 +4394,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
 			"round": 312
 		},
@@ -4073,6 +4404,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4082,6 +4414,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4091,6 +4424,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4100,6 +4434,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4109,6 +4444,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4118,6 +4454,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4127,6 +4464,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4136,6 +4474,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
 		},
@@ -4145,6 +4484,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/globals.js",
 			"tests": ["packages/engine/test/globals.test.js"],
 			"round": 309,
@@ -4156,6 +4496,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/ie_cursors.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311
@@ -4166,6 +4507,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/ie_feats.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311,
@@ -4177,6 +4519,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/ie_stats.js",
 			"tests": ["packages/engine/test/core.test.js"],
 			"round": 337,
@@ -4188,6 +4531,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/ie_types.js",
 			"tests": ["packages/engine/test/ie-types.test.js"],
 			"round": 309,
@@ -4199,6 +4543,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/opcode_params.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -4210,6 +4555,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/overlays.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311
@@ -4220,6 +4566,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "OS detection — platform adapters (platform-interface.md)",
 			"round": 309
 		},
@@ -4229,6 +4576,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 312,
 			"notes": "plugin registration macros — plain ESM imports (AGENTS mock table)"
 		},
@@ -4238,6 +4586,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309
 		},
@@ -4247,6 +4596,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309
 		},
@@ -4256,6 +4606,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309
 		},
@@ -4265,6 +4616,7 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
 			"round": 309
 		},
@@ -4274,6 +4626,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"round": 311,
 			"notes": "C++ predicate templates (And/Or compound) — JS function composition is the direct equivalent (p1(x) && p2(x)); no runtime machinery"
 		},
@@ -4283,6 +4636,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/RGBAColor.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
@@ -4294,6 +4648,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/SClassID.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311,
@@ -4305,6 +4660,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/strrefs.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
@@ -4316,6 +4672,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/core/versions.js",
 			"tests": ["packages/engine/test/ie-types.test.js"],
 			"round": 309
@@ -4326,6 +4683,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/engine/src/includes/voodooconst.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311
@@ -4336,6 +4694,7 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "Windows type definitions — JS numbers + masking conventions",
 			"round": 309
 		},
@@ -4345,6 +4704,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/table-2da.js"
 		},
 		"plugins/2DAImporter/2DAImporter.h": {
@@ -4353,6 +4713,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/table-2da.js"
 		},
 		"plugins/ACMReader/ACMReader.cpp": {
@@ -4361,6 +4722,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/acm.js"
 		},
 		"plugins/ACMReader/ACMReader.h": {
@@ -4369,6 +4731,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/acm.js"
 		},
 		"plugins/ACMReader/decoder.cpp": {
@@ -4377,6 +4740,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/acm.js"
 		},
 		"plugins/ACMReader/decoder.h": {
@@ -4385,6 +4749,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/acm.js"
 		},
 		"plugins/ACMReader/general.h": {
@@ -4393,6 +4758,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/acm.js"
 		},
 		"plugins/ACMReader/unpacker.cpp": {
@@ -4401,6 +4767,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/acm.js"
 		},
 		"plugins/ACMReader/unpacker.h": {
@@ -4409,6 +4776,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/acm.js"
 		},
 		"plugins/AREImporter/AREImporter.cpp": {
@@ -4417,10 +4785,12 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/are.js",
 			"round": 372,
 			"notes": "Read, preserve and write the raw explored mask, with runtime clipping to WED dimensions.",
-			"tests": ["packages/core/test/are-writer.test.js"]
+			"tests": ["packages/core/test/are-writer.test.js"],
+			"purpose": "Decode area geometry, entities, encounters, and persistent exploration."
 		},
 		"plugins/AREImporter/AREImporter.h": {
 			"loc": 103,
@@ -4428,6 +4798,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/are.js"
 		},
 		"plugins/BAMImporter/BAMFontManager.cpp": {
@@ -4436,6 +4807,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bam.js"
 		},
 		"plugins/BAMImporter/BAMFontManager.h": {
@@ -4444,6 +4816,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bam.js"
 		},
 		"plugins/BAMImporter/BAMImporter.cpp": {
@@ -4452,6 +4825,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bam.js"
 		},
 		"plugins/BAMImporter/BAMImporter.h": {
@@ -4460,6 +4834,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bam.js"
 		},
 		"plugins/BIFImporter/BIFImporter.cpp": {
@@ -4468,6 +4843,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bif.js"
 		},
 		"plugins/BIFImporter/BIFImporter.h": {
@@ -4476,6 +4852,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bif.js"
 		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
@@ -4484,6 +4861,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "movie playback — host <video>/skip (PlayMovie stub, mock table)"
 		},
 		"plugins/BIKPlayer/BIKPlayer.h": {
@@ -4491,84 +4869,96 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/binkdata.h": {
 			"loc": 599,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/common.h": {
 			"loc": 42,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/dct.cpp": {
 			"loc": 77,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/dsputil.h": {
 			"loc": 213,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/fft.cpp": {
 			"loc": 371,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/GetBitContext.cpp": {
 			"loc": 306,
 			"functions": 12,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/GetBitContext.h": {
 			"loc": 96,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/mem.cpp": {
 			"loc": 63,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/rational.cpp": {
 			"loc": 70,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/rational.h": {
 			"loc": 113,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/rdft.cpp": {
 			"loc": 125,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/BMPImporter/BMPImporter.cpp": {
 			"loc": 269,
@@ -4576,6 +4966,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bmp.js"
 		},
 		"plugins/BMPImporter/BMPImporter.h": {
@@ -4584,6 +4975,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/bmp.js"
 		},
 		"plugins/BMPWriter/BMPWriter.cpp": {
@@ -4592,6 +4984,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "save-preview BMPs omitted (mock table); portraits carried as bytes"
 		},
 		"plugins/BMPWriter/BMPWriter.h": {
@@ -4599,7 +4992,8 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/CHUImporter/CHUImporter.cpp": {
 			"loc": 504,
@@ -4607,6 +5001,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/chu.js"
 		},
 		"plugins/CHUImporter/CHUImporter.h": {
@@ -4615,6 +5010,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/chu.js"
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
@@ -4623,6 +5019,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/cre.js"
 		},
 		"plugins/CREImporter/CREImporter.h": {
@@ -4631,6 +5028,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/cre.js"
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
@@ -4639,6 +5037,7 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"notes": "loose-file/override source — @grb/core directory-source.js",
 			"round": 320
 		},
@@ -4647,7 +5046,8 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/DLGImporter/DLGImporter.cpp": {
 			"loc": 363,
@@ -4655,6 +5055,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/dlg.js",
 			"tests": ["packages/core/test/dlg.test.js", "packages/engine/test/dialog.test.js"],
 			"round": 345,
@@ -4666,6 +5067,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/dlg.js",
 			"tests": ["packages/core/test/dlg.test.js", "packages/engine/test/dialog.test.js"],
 			"round": 345,
@@ -4677,6 +5079,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/effect.js"
 		},
 		"plugins/EFFImporter/EFFImporter.h": {
@@ -4685,6 +5088,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/effect.js"
 		},
 		"plugins/FXOpcodes/FXOpcodes.cpp": {
@@ -4693,13 +5097,15 @@
 			"kind": "port",
 			"wave": 3,
 			"status": "partial",
+			"portPercent": null,
 			"notes": "handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode, AC-vs-damage-type bits, 10 state setters/cures, Icon:Display/Disable, CurrentHPModifier, Hold family, + Damage (op 12) riding the Actor damage pipeline MoveToArea (186) covers deferred NPC travel and effect reinitialization.",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
 			"tests": [
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/movement-effect.test.js"
 			],
-			"round": 365
+			"round": 365,
+			"purpose": "Apply the shared Infinity Engine spell and item effect opcodes."
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
 			"loc": 1262,
@@ -4707,6 +5113,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/gam.js"
 		},
 		"plugins/GAMImporter/GAMImporter.h": {
@@ -4715,6 +5122,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/gam.js"
 		},
 		"plugins/GUIScript/GUIScript.cpp": {
@@ -4723,6 +5131,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe"
 		},
 		"plugins/GUIScript/GUIScript.h": {
@@ -4730,42 +5139,48 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonCallbacks.h": {
 			"loc": 144,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.cpp": {
 			"loc": 212,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonConversions.h": {
 			"loc": 272,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.cpp": {
 			"loc": 39,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/GUIScript/PythonErrors.h": {
 			"loc": 27,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/IDSImporter/IDSImporter.cpp": {
 			"loc": 123,
@@ -4773,6 +5188,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/ids.js"
 		},
 		"plugins/IDSImporter/IDSImporter.h": {
@@ -4781,6 +5197,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/ids.js"
 		},
 		"plugins/INIImporter/INIImporter.cpp": {
@@ -4788,14 +5205,16 @@
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/INIImporter/INIImporter.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/ITMImporter/ITMImporter.cpp": {
 			"loc": 365,
@@ -4803,6 +5222,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/itm.js"
 		},
 		"plugins/ITMImporter/ITMImporter.h": {
@@ -4811,6 +5231,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/itm.js"
 		},
 		"plugins/IWDOpcodes/IWDOpcodes.cpp": {
@@ -4818,7 +5239,8 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 3,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
 			"loc": 262,
@@ -4826,6 +5248,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/key.js"
 		},
 		"plugins/KEYImporter/KEYImporter.h": {
@@ -4834,6 +5257,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/key.js"
 		},
 		"plugins/MOSImporter/MOSImporter.cpp": {
@@ -4842,6 +5266,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/mos.js"
 		},
 		"plugins/MOSImporter/MOSImporter.h": {
@@ -4850,6 +5275,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/mos.js"
 		},
 		"plugins/MUSImporter/MUSImporter.cpp": {
@@ -4857,35 +5283,40 @@
 			"functions": 10,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
 			"loc": 73,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/MVEPlayer/gstmvedemux.h": {
 			"loc": 66,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mve.h": {
 			"loc": 46,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mveaudiodec.cpp": {
 			"loc": 66,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/MVEPlayer/MVEPlayer.cpp": {
 			"loc": 449,
@@ -4893,6 +5324,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "Interplay MVE movies — host-side/skip"
 		},
 		"plugins/MVEPlayer/MVEPlayer.h": {
@@ -4900,21 +5332,24 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mvevideodec16.cpp": {
 			"loc": 800,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/MVEPlayer/mvevideodec8.cpp": {
 			"loc": 753,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/NullSound/NullSound.cpp": {
 			"loc": 33,
@@ -4922,6 +5357,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "null driver — the headless sim's audio-recorder stands in"
 		},
 		"plugins/NullSound/NullSound.h": {
@@ -4929,7 +5365,8 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/NullSource/NullSource.cpp": {
 			"loc": 42,
@@ -4937,6 +5374,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "null video source"
 		},
 		"plugins/NullSource/NullSource.h": {
@@ -4944,21 +5382,24 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/OGGReader/OGGReader.cpp": {
 			"loc": 167,
 			"functions": 3,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/OGGReader/OGGReader.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
 			"loc": 696,
@@ -4966,6 +5407,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "OpenAL driver → platform audio adapter"
 		},
 		"plugins/OpenALAudio/OpenALAudio.h": {
@@ -4973,7 +5415,8 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/PLTImporter/PLTImporter.cpp": {
 			"loc": 81,
@@ -4981,6 +5424,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/paperdoll.js"
 		},
 		"plugins/PLTImporter/PLTImporter.h": {
@@ -4989,6 +5433,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/paperdoll.js"
 		},
 		"plugins/PNGImporter/PNGImporter.cpp": {
@@ -4997,6 +5442,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/png.js"
 		},
 		"plugins/PNGImporter/PNGImporter.h": {
@@ -5005,6 +5451,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/png.js"
 		},
 		"plugins/PROImporter/PROImporter.cpp": {
@@ -5013,6 +5460,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/pro.js"
 		},
 		"plugins/PROImporter/PROImporter.h": {
@@ -5021,6 +5469,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/pro.js"
 		},
 		"plugins/PSTOpcodes/PSTOpcodes.cpp": {
@@ -5028,21 +5477,24 @@
 			"functions": 44,
 			"kind": "port",
 			"wave": 3,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/PVRZImporter/PVRZImporter.cpp": {
 			"loc": 386,
 			"functions": 8,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/PVRZImporter/PVRZImporter.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SAVImporter/SAVImporter.cpp": {
 			"loc": 129,
@@ -5050,6 +5502,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/sav.js"
 		},
 		"plugins/SAVImporter/SAVImporter.h": {
@@ -5058,6 +5511,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/sav.js"
 		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
@@ -5065,21 +5519,24 @@
 			"functions": 4,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLAudio/ChannelManager.h": {
 			"loc": 40,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLAudio/RingBuffer.h": {
 			"loc": 133,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLAudio/SDLAudio.cpp": {
 			"loc": 438,
@@ -5087,6 +5544,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "SDL audio driver → platform audio adapter"
 		},
 		"plugins/SDLAudio/SDLAudio.h": {
@@ -5094,126 +5552,144 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.cpp": {
 			"loc": 100,
 			"functions": 9,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/DPadSoftKeyboard.h": {
 			"loc": 48,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/GamepadControl.cpp": {
 			"loc": 54,
 			"functions": 4,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/GamepadControl.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/GLSLProgram.cpp": {
 			"loc": 351,
 			"functions": 17,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/GLSLProgram.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/OpenGLEnv.h": {
 			"loc": 25,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDL12GamepadMappings.h": {
 			"loc": 46,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDL12Video.cpp": {
 			"loc": 718,
 			"functions": 33,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDL12Video.h": {
 			"loc": 238,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDL20Video.cpp": {
 			"loc": 1122,
 			"functions": 37,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDL20Video.h": {
 			"loc": 300,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLPixelIterator.h": {
 			"loc": 125,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLSpriteRendererRLE.h": {
 			"loc": 388,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLSurfaceDrawing.h": {
 			"loc": 388,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.cpp": {
 			"loc": 329,
 			"functions": 20,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLSurfaceSprite2D.h": {
 			"loc": 90,
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLVideo.cpp": {
 			"loc": 499,
@@ -5221,6 +5697,7 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "SDL/OpenGL video driver → platform-web canvas adapter (platform-interface.md)"
 		},
 		"plugins/SDLVideo/SDLVideo.h": {
@@ -5228,7 +5705,8 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/SPLImporter/SPLImporter.cpp": {
 			"loc": 238,
@@ -5236,6 +5714,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/spl.js"
 		},
 		"plugins/SPLImporter/SPLImporter.h": {
@@ -5244,6 +5723,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/spl.js"
 		},
 		"plugins/STOImporter/STOImporter.cpp": {
@@ -5252,6 +5732,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/sto.js"
 		},
 		"plugins/STOImporter/STOImporter.h": {
@@ -5260,6 +5741,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/sto.js"
 		},
 		"plugins/TISImporter/TISImporter.cpp": {
@@ -5268,6 +5750,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/tis.js"
 		},
 		"plugins/TISImporter/TISImporter.h": {
@@ -5276,6 +5759,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/tis.js"
 		},
 		"plugins/TLKImporter/TLKImporter.cpp": {
@@ -5284,6 +5768,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/tlk.js"
 		},
 		"plugins/TLKImporter/TLKImporter.h": {
@@ -5292,6 +5777,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/tlk.js"
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
@@ -5300,6 +5786,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/tlk.js"
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
@@ -5308,6 +5795,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/tlk.js"
 		},
 		"plugins/TTFImporter/Freetype.cpp": {
@@ -5315,42 +5803,48 @@
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/TTFImporter/Freetype.h": {
 			"loc": 44,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.cpp": {
 			"loc": 199,
 			"functions": 3,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.h": {
 			"loc": 32,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFontManager.cpp": {
 			"loc": 166,
 			"functions": 3,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
 			"loc": 33,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/VLCPlayer/VLCPlayer.cpp": {
 			"loc": 162,
@@ -5358,6 +5852,7 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "VLC movie backend — host-side/skip"
 		},
 		"plugins/VLCPlayer/VLCPlayer.h": {
@@ -5365,21 +5860,24 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/WAVReader/WAVReader.cpp": {
 			"loc": 185,
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/WAVReader/WAVReader.h": {
 			"loc": 48,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
 		},
 		"plugins/WEDImporter/WEDImporter.cpp": {
 			"loc": 414,
@@ -5387,6 +5885,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/wed.js"
 		},
 		"plugins/WEDImporter/WEDImporter.h": {
@@ -5395,6 +5894,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/wed.js"
 		},
 		"plugins/WMPImporter/WMPImporter.cpp": {
@@ -5403,6 +5903,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/wmp.js"
 		},
 		"plugins/WMPImporter/WMPImporter.h": {
@@ -5411,6 +5912,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
+			"portPercent": 100,
 			"target": "packages/core/src/formats/wmp.js"
 		},
 		"plugins/ZLibManager/ZLibManager.cpp": {
@@ -5419,6 +5921,7 @@
 			"kind": "replaced",
 			"wave": 1,
 			"status": "not-started",
+			"portPercent": 0,
 			"notes": "zlib wrapper → platform compression adapters (node:zlib / CompressionStream)"
 		},
 		"plugins/ZLibManager/ZLibManager.h": {
@@ -5426,7 +5929,70 @@
 			"functions": 0,
 			"kind": "replaced",
 			"wave": 7,
-			"status": "not-started"
+			"status": "not-started",
+			"portPercent": 0
+		}
+	},
+	"splitTargets": {
+		"packages/engine/src/index.js": {
+			"sources": ["core/Interface.h"],
+			"purpose": "Public JavaScript API over the portable GemRB subsystems."
+		},
+		"packages/engine/src/core/OpcodeRegistry.js": {
+			"sources": ["core/EffectQueue.cpp"],
+			"purpose": "Effect opcode registration and name resolution."
+		},
+		"packages/engine/src/core/Spawn.js": {
+			"sources": ["core/Map.h", "core/Map.cpp"],
+			"purpose": "Area spawn records and authored creature groups."
+		},
+		"packages/engine/src/core/DialogFlags.js": {
+			"sources": ["core/GUI/GameControl.h"],
+			"purpose": "Dialog and world-script gating flags."
+		},
+		"packages/engine/src/core/GameScript/VariableLinks.js": {
+			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/Triggers.cpp"],
+			"purpose": "BCS variable reads, writes, and comparisons."
+		},
+		"packages/engine/src/core/GameScript/TravelLinks.js": {
+			"sources": ["core/GameScript/Actions.cpp"],
+			"purpose": "BCS area travel and exit actions."
+		},
+		"packages/engine/src/core/Rest.js": {
+			"sources": ["core/Game.cpp"],
+			"purpose": "Selection and targeting of spells cast during party rest."
+		},
+		"packages/engine/src/core/GameScript/ScriptTables.js": {
+			"sources": ["core/GameScript/GameScript.cpp"],
+			"purpose": "Build BCS action, trigger, and object dispatch from IDS tables."
+		},
+		"packages/engine/src/core/GameScript/ScriptVariables.js": {
+			"sources": ["core/GameScript/GSUtils.cpp"],
+			"purpose": "Resolve BCS variable scope and storage."
+		},
+		"packages/engine/src/core/PathFinderWorker.js": {
+			"sources": ["core/PathFinderScheduler.cpp"],
+			"purpose": "Portable snapshot-based route calculation for workers."
+		},
+		"packages/engine/src/core/GameScript/ActionLinks.js": {
+			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/GameScript.cpp"],
+			"purpose": "Dispatch authored BCS actions to the direct engine."
+		},
+		"packages/engine/src/core/Journal.js": {
+			"sources": ["core/Game.cpp", "core/Game.h"],
+			"purpose": "Quest journal entries and section rules."
+		},
+		"packages/engine/src/core/GameScript/StatTriggerLinks.js": {
+			"sources": ["core/GameScript/Triggers.cpp", "core/GameScript/GSUtils.cpp"],
+			"purpose": "BCS stat, state, time, and world perception queries."
+		},
+		"packages/engine/src/core/GameScript/DialogLinks.js": {
+			"sources": ["core/GameScript/Actions.cpp", "core/GameScript/Triggers.cpp"],
+			"purpose": "BCS dialog initiation and dialog-state queries."
+		},
+		"packages/engine/src/core/GameScript/JournalLinks.js": {
+			"sources": ["core/GameScript/Actions.cpp"],
+			"purpose": "BCS quest journal updates."
 		}
 	},
 	"meta": {

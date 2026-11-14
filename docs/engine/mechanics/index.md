@@ -4,8 +4,7 @@ This reference follows a game from character creation through the opening
 dungeon, combat, magic, equipment, commerce, progression, and persistence.
 It covers classic BG2: Shadows of Amn as implemented by GemRB, with Throne of
 Bhaal called out where it changes the rules. Within each page, **GemRB**
-describes the upstream rule and **grb-js** describes the JavaScript port (current
-as of round 231). The real-data tests use the original BG2 demo, which has a smaller
+describes the upstream rule and **grb-js** describes the JavaScript port observed when the page was written. The real-data tests use the original BG2 demo, which has a smaller
 resource set than a full installation.
 
 ## Gameplay order
@@ -26,13 +25,7 @@ resource set than a full installation.
 The source locations use paths relative to the read-only GemRB checkout's
 `gemrb/` directory. The linked [engine specs](../overview.md#spec-index) carry
 detailed edge cases and tests. The [opening encounter audit](../specs/feature-audit.md#integrated-dungeon-encounter)
-traces a playable slice using original data. Use the port status on each page
-when deciding whether a mechanic can be exercised in the browser, through
-scripted actions, or only in synthetic fixtures.
-
-The [remaining coverage](coverage.md) page lists larger BG2 mechanics for
-which this reference has entry points or partial findings. It also points to
-presentation and data-format references for lower-priority systems.
+traces a playable slice using original data. Use [port status](../port-status.md) for current implementation priorities.
 
 The [worked examples](worked-examples.md) trace concrete starting positions,
 combat rolls, saving throws, effect clocks, merchant prices, and the Waste

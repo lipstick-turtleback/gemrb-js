@@ -1,0 +1,35 @@
+# Engine documentation
+
+| Question | Open |
+| --- | --- |
+| What is done, pending, and prioritized? | [Port status](port-status.md) |
+| How much of a specific GemRB file is ported? | [GemRB file index](port-files.md) |
+| Why do we port in this order? | [Roadmap](full-port-roadmap.md) and [port conventions](full-port-plan.md) |
+| How does a subsystem behave? | [Engine overview and spec index](overview.md#spec-index) and [BG2 mechanics](mechanics/index.md) |
+| Where do host responsibilities begin? | [Platform interface](platform-interface.md) |
+| How do I verify a rule or cite? | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md) |
+| Why was a decision made? | [Decision log](decisions.md) and [archive](archive/README.md) |
+
+## JavaScript counterparts
+
+`packages/engine/src` mirrors the oracle's `core/`, `plugins/`, and
+`includes/` directories. A C++ implementation such as `core/Game.cpp`
+maps to `core/Game.js`. Its header maps to `core/Game.h.js`, so both
+sources retain their own ledger entry. Parser implementations and shared
+or split JS modules keep their existing paths. The index links them.
+
+Each source counterpart has a short generated header. It gives the file path relative to the pinned
+GemRB checkout and shows the file's purpose, readiness, and priority wave.
+Lower waves represent earlier dependencies. Named queue items have their
+own P1–P3 priority in [port status](port-status.md).
+
+Update `port-manifest.json` to change readiness, wave, or a purpose summary.
+Use `portPercent` for a reviewed estimate from 1 to 99 on a partial file.
+Zero and 100 follow the file status. `null` identifies a partial whose
+percentage has yet to be assessed. A comment-only placeholder provides a
+navigation point. Read the linked implementation when the ledger maps the
+source to an existing parser or split module.
+
+Run `npm run port:report` to refresh the report, file index, and headers.
+Use `npm run port:files -- --seed` when the oracle gains a source file and
+`npm run port:files -- --check` to check that the index and headers are current.

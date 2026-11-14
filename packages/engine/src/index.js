@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Interface.h
+// Purpose: Public JavaScript API over the portable GemRB subsystems.
+// Readiness: partial, unmeasured
+// Priority: wave 5
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // @grb/engine — faithful 1:1 GemRB core port (docs/engine/full-port-roadmap.md).
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later

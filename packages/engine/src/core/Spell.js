@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Spell.cpp core/Spell.h
+// Purpose: Spell implementation for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Spell.h + core/Spell.cpp (round 314, wave 1).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //

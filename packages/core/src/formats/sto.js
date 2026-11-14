@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/STOImporter/STOImporter.cpp plugins/STOImporter/STOImporter.h
+// Purpose: STOImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // STO (store) reader — the shop/inn/tavern/temple description. Offsets and
 // section record sizes verified against iesdp sto_v1.txt and GemRB's
 // STOImporter::GetStore sequential read order (STOImporter.cpp:52–140).

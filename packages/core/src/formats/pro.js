@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0
+// GemRB port metadata (generated)
+// Upstream: plugins/PROImporter/PROImporter.cpp plugins/PROImporter/PROImporter.h
+// Purpose: PROImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 
 /**
  * PRO (projectile) parser for the "PRO V1.0" format used by BG2 disc data.

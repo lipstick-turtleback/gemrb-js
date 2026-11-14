@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/ITMImporter/ITMImporter.cpp plugins/ITMImporter/ITMImporter.h
+// Purpose: ITMImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // ITM (item) reader — the combat-relevant subset. GemRB's ITMImporter reads
 // the full header; this parses the header fields we can name from iesdp
 // itm_v1.txt plus every **extended header** — the per-damage/usage block that

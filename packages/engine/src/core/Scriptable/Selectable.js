@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Scriptable/Selectable.cpp core/Scriptable/Selectable.h
+// Purpose: Selectable implementation for world entities and their state.
+// Readiness: 100% (verified)
+// Priority: wave 2
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Scriptable/Selectable.h + Selectable.cpp
 // (round 322, wave 2). The selection/ground-circle layer between Scriptable
 // and Movable. DrawCircle is host presentation (omitted); the hit-test and

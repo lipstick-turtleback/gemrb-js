@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Orientation.h
+// Purpose: Orientation declarations for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 8
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Orientation.h (round 322, wave 2).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //

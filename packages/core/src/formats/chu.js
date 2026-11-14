@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: plugins/CHUImporter/CHUImporter.cpp plugins/CHUImporter/CHUImporter.h
+// Purpose: CHUImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 
 /**
  * CHU (CHUI V1) parser — the original GUI screen layout (windows + controls;

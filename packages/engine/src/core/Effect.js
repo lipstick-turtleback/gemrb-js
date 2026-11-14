@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Effect.cpp core/Effect.h
+// Purpose: Effect implementation for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Effect.h + core/Effect.cpp (round 313, wave 1).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //

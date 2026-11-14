@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Render the file index and, on request, create missing comment-only counterparts.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const engine = "packages/engine/src";
+const report = join(root, "docs/engine/port-files.md");
+const manifest = JSON.parse(readFileSync(join(root, "port-manifest.json"), "utf8"));
+const upstream = `https://github.com/gemrb/gemrb/blob/${manifest.reference.commit}/gemrb`;
+const seed = process.argv.includes("--seed");
+const check = process.argv.includes("--check");
+const groups = new Map([
+	["Zero", []],
+	["Partial", []],
+	["Complete", []],
+	["Host seams and replacements", []],
+]);
+const targets = new Map();
+const splitTargets = manifest.splitTargets ?? {};
+const start = "// GemRB port metadata (generated)";
+const end = "// End GemRB port metadata";
+const purposeByFolder = {
+	"core/Audio": "audio playback and spatial sound",
+	"core/Video": "video and raster services",
+	"core/GUI": "game controls and interface behavior",
+	"core/GameScript": "game script evaluation and dispatch",
+	"core/Scriptable": "world entities and their state",
+	"core/Streams": "binary resource stream I/O",
+	includes: "shared engine declarations and types",
+	plugins: "resource or engine plugin behavior",
+	core: "core engine behavior",
+};
+const summarize = (file, limit) => {
+	const clean = file.replace(/\s+/gu, " ").trim();
+	if (clean.length <= limit) return clean;
+	return `${clean.slice(0, limit).replace(/\s+\S*$/u, "")}…`;
+};
+const purposeFor = (source, file) => {
+	if (file.purpose) return file.purpose;
+	const parent = Object.keys(purposeByFolder).find((prefix) => source.startsWith(`${prefix}/`));
+	const name = source.split("/").at(-1).replace(/\.(cpp|h)$/u, "");
+	return `${name} ${source.endsWith(".h") ? "declarations" : "implementation"} for ${purposeByFolder[parent]}.`;
+};
+const readiness = (file) => {
+	if (file.kind === "seam" || file.kind === "replaced") return file.kind;
+	return file.portPercent === null ? "partial, unmeasured" : `${file.portPercent}% (${file.status})`;
+};
+function register(path, source, file) {
+	const records = targets.get(path) ?? [];
+	records.push({ source, file });
+	targets.set(path, records);
+}
+
+let created = 0;
+for (const [source, file] of Object.entries(manifest.files)) {
+	const mirror = `${engine}/${source.replace(/\.cpp$/u, "")}.js`;
+	const path = join(root, mirror);
+	const url = `${upstream}/${source}`;
+	const percent = file.portPercent;
+	const expected = { "not-started": [0, 0], partial: [1, 99], ported: [100, 100], verified: [100, 100] }[file.status];
+	if (!expected || (percent === null ? file.status !== "partial" :
+		!Number.isInteger(percent) || percent < expected[0] || percent > expected[1])) {
+		throw new Error(`Invalid portPercent for ${source}: ${percent} with ${file.status}`);
+	}
+	if (seed && !existsSync(path)) {
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, "// SPDX-License-Identifier: GPL-2.0-or-later\n", { flag: "wx" });
+		created++;
+	}
+	if (check && !existsSync(path)) throw new Error(`Missing counterpart: ${mirror}`);
+	if (existsSync(path)) register(mirror, source, file);
+	if (file.target?.endsWith(".js") && !file.target.includes(" ") &&
+		file.target !== mirror && existsSync(join(root, file.target))) {
+		register(file.target, source, file);
+	}
+
+	const section = file.kind === "seam" || file.kind === "replaced" ? "Host seams and replacements" :
+		percent === 0 ? "Zero" : percent === 100 ? "Complete" : "Partial";
+	const link = (target) => `[${target.split("/").at(-1)}](${relative(dirname(report), join(root, target))})`;
+	const counterpart = existsSync(path) ? link(mirror) : "—";
+	const target = file.target && file.target !== mirror && existsSync(join(root, file.target))
+		? link(file.target) : "—";
+	groups.get(section).push(`| [${source}](${url}) | ${counterpart} | ${target} | ${file.kind} | ${file.status} | ${section === "Host seams and replacements" ? "—" : (percent === null ? "Unmeasured" : `${percent}%`)} |`);
+}
+for (const [target, reference] of Object.entries(splitTargets)) {
+	if (!existsSync(join(root, target))) throw new Error(`Missing split counterpart: ${target}`);
+	for (const source of reference.sources) {
+		const file = manifest.files[source];
+		if (!file) throw new Error(`Unknown source for ${target}: ${source}`);
+		register(target, source, file);
+	}
+}
+
+let updated = 0;
+for (const [target, records] of targets) {
+	const path = join(root, target);
+	const existing = readFileSync(path, "utf8");
+	const body = existing
+		.replace(/^\/\/ GemRB counterpart placeholder[^\n]*\n\/\/ Upstream:[^\n]*\n\/\/ Progress:[^\n]*\n/mu, "")
+		.replace(/^\/\/ GemRB port metadata \(generated\)\n[\s\S]*?^\/\/ End GemRB port metadata\n(?:\n)?/mu, "");
+	const first = records[0];
+	const links = records.slice(0, 3).map(({ source }) => source);
+	const extraSources = records.length > links.length ? ` (+${records.length - links.length} in file index)` : "";
+	const alternate = !splitTargets[target] && first.file.target && first.file.target !== target ? `; target ${first.file.target}` : "";
+	const metadata = [
+		start,
+		`// Upstream: ${links.join(" ")}${extraSources}`,
+		`// Purpose: ${summarize(splitTargets[target]?.purpose ?? purposeFor(first.source, first.file), 120)}`,
+		`// Readiness: ${[...new Set(records.map(({ file }) => readiness(file)))].join(" / ")}`,
+		`// Priority: ${[...new Set(records.map(({ file }) => `wave ${file.wave}`))].join(", ")}${alternate}`,
+		"// Ledger: port-manifest.json · docs/engine/port-files.md",
+		end,
+	].join("\n");
+	const license = /^((?:#![^\n]*\n)?\/\/ SPDX-License-Identifier:[^\n]*\n)/u.exec(body);
+	const insert = license?.[0].length ?? 0;
+	const rest = body.slice(insert);
+	const output = `${body.slice(0, insert)}${metadata}\n${rest ? `\n${rest}` : ""}`;
+	if (output === existing) continue;
+	if (check) throw new Error(`Port metadata is stale: ${target}. Run npm run port:files.`);
+	writeFileSync(path, output);
+	updated++;
+}
+
+const lines = [
+	"<!-- Generated from port-manifest.json by npm run port:files. -->",
+	"",
+	"# GemRB file index",
+	"",
+	"[Port status](port-status.md) · [Engine docs](README.md)",
+	"",
+	"Each row links the original source and its JavaScript counterpart. An alternate",
+	"target identifies implementation already tracked elsewhere. A comment-only",
+	"counterpart carries navigation metadata. The ledger determines coverage.",
+	"",
+	"Partial percentages are reviewed estimates. Unmeasured partials already have",
+	"coverage and await a per-file assessment. Host seams and replacements use",
+	"their ledger disposition.",
+	"",
+	[...groups.keys()].map((name) => `[${name}](#${name.toLowerCase().replaceAll(" ", "-")})`).join(" · "),
+];
+for (const [name, rows] of groups) {
+	lines.push("", `## ${name}`, "", `${rows.length} files.`, "",
+		"| GemRB source | Mirror | Alternate target | Kind | Status | Ported |",
+		"| --- | --- | --- | --- | --- | --- |",
+		...rows,
+	);
+}
+const output = `${lines.join("\n")}\n`;
+if (check) {
+	if (readFileSync(report, "utf8") !== output) throw new Error("File index is stale. Run npm run port:files.");
+} else {
+	writeFileSync(report, output);
+}
+console.log(`file index: ${Object.keys(manifest.files).length} sources, ${created} new placeholders, ${updated} headers synchronized`);

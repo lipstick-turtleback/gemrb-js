@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
+// Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
+// Readiness: partial, unmeasured
+// Priority: wave 2
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/Scriptable/Actor.h + the stat-system slice
 // of Actor.cpp (round 323, wave 2).
 // SPDX-License-Identifier: GPL-2.0-or-later

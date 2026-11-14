@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/MurmurHash.cpp core/MurmurHash.h
+// Purpose: MurmurHash implementation for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 8
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/MurmurHash.h + MurmurHash.cpp (round 311, wave 0).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //

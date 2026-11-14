@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/DLGImporter/DLGImporter.cpp plugins/DLGImporter/DLGImporter.h
+// Purpose: DLGImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (verified)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 /**
  * DLG dialog resources — port of GemRB `plugins/DLGImporter/DLGImporter.cpp`
  * (v1.0 = BG1 style, v1.0.4 = BG2 style adds a header Flags dword).

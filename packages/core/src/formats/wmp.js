@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/WMPImporter/WMPImporter.cpp plugins/WMPImporter/WMPImporter.h
+// Purpose: WMPImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // WMP (world map) reader — the overland map array. Layout and read order
 // verified against GemRB WMPImporter (WMPImporter.cpp Open / GetWorldMap /
 // GetAreaEntry / GetAreaLink). The map bitmap (MOS) and location icons (BAM)

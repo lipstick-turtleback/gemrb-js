@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Scriptable/PCStatStruct.cpp core/Scriptable/PCStatStruct.h
+// Purpose: PCStatStruct implementation for world entities and their state.
+// Readiness: 100% (verified)
+// Priority: wave 2
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful port of GemRB core/Scriptable/PCStatStruct.{h,cpp} (round 354, wave 2).
 // The per-PC stats block: kill records, favourite spells/weapons, quick slots,
 // portrait-icon states, and the iwd2 modal-feat presets. Pure engine state.

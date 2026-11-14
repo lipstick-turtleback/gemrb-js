@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/WEDImporter/WEDImporter.cpp plugins/WEDImporter/WEDImporter.h
+// Purpose: WEDImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // WED V1.3 — area tilemap, wall geometry, and door data.
 // Behavioral port of GemRB WEDImporter: this commit covers the header,
 // overlay/tilemap sections (enough to reconstruct the tile grid), and the

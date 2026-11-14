@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: core/GameData.cpp core/GameData.h
+// Purpose: Cached game resource access and table-driven engine rules.
+// Readiness: partial, unmeasured
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 port of GemRB core/GameData.h + the caching/table slice of
 // core/GameData.cpp (round 320, wave 1).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -297,28 +305,29 @@ export class GameData {
 		return map;
 	}
 
-	/** GetSpecialSpell (GameData.cpp:717–748) — splspec.2da flags. */
+	/** GetSpecialSpells / ReadSpecialSpells (GameData.cpp:717–748). */
+	getSpecialSpells() {
+		if (this._ignoreSpecial || this.SpecialSpells.length) return this.SpecialSpells;
+		const table = this.loadTable("splspec");
+		if (!table) {
+			this._ignoreSpecial = true;
+			return this.SpecialSpells;
+		}
+		for (let i = 0; i < table.getRowCount(); i++) {
+			this.SpecialSpells.push({
+				resref: table.getRowName(i),
+				flags: table.queryFieldSigned(i, 0),
+				amount: table.queryFieldSigned(i, 1),
+				bonus_limit: table.queryFieldSigned(i, 2),
+			});
+		}
+		return this.SpecialSpells;
+	}
+
+	/** GetSpecialSpell (GameData.cpp:717–748). */
 	getSpecialSpell(resref) {
 		if (this._ignoreSpecial) return -1;
-		if (this.SpecialSpells.length === 0) {
-			const table = this.loadTable("splspec");
-			if (!table) {
-				this._ignoreSpecial = true;
-				return 0;
-			}
-			for (let i = 0; i < table.getRowCount(); i++) {
-				this.SpecialSpells.push({
-					resref: table.getRowName(i),
-					flags: table.queryFieldSigned(i, 0),
-					amount: table.queryFieldSigned(i, 1),
-					bonus_limit: table.queryFieldSigned(i, 2),
-				});
-			}
-		}
-		for (const spell of this.SpecialSpells) {
-			if (resref === spell.resref) return spell.flags;
-		}
-		return 0;
+		return this.getSpecialSpells().find((spell) => spell.resref === resref)?.flags ?? 0;
 	}
 
 	/** CheckSpecialSpell (GameData.cpp:750–770). */

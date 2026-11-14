@@ -306,7 +306,7 @@ const manifest = existsSync(MANIFEST)
 	: { reference: { project: "gemrb" }, entries: [] };
 
 const prev = manifest.files ?? {};
-const durable = new Set(["kind", "wave", "status", "target", "tests", "round", "notes"]);
+const durable = new Set(["kind", "wave", "status", "target", "tests", "round", "notes", "purpose"]);
 let preserved = 0;
 for (const [rel, rec] of Object.entries(files)) {
 	const old = prev[rel];
@@ -332,6 +332,13 @@ for (const [rel, rec] of Object.entries(files)) {
 		rec.status = "partial";
 		seeded++;
 	}
+}
+
+// Percentages are durable only for already assessed partial work. Whole-file
+// states determine their own endpoints so a status change cannot leave stale data.
+for (const [rel, rec] of Object.entries(files)) {
+	rec.portPercent = rec.status === "partial" ? (prev[rel]?.status === "partial" ? prev[rel].portPercent ?? null : null)
+		: rec.status === "not-started" ? 0 : 100;
 }
 
 manifest.$comment =

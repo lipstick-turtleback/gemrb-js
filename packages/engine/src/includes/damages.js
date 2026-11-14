@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: includes/damages.h
+// Purpose: damages declarations for shared engine declarations and types.
+// Readiness: 100% (verified)
+// Priority: wave 0
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Faithful 1:1 transcription of GemRB includes/damages.h (round 311, wave 0).
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Damage types in effects + damage levels (DL_*).

@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/GameScript.cpp
+// Purpose: GameScript implementation for game script evaluation and dispatch.
+// Readiness: partial, unmeasured
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // GemRB GameScript.cpp runtime. One GameScript per owner and script slot, with
 // the dispatch tables and RandomNumValue shared by a game's ScriptRuntime.
 

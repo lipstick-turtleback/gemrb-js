@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/TileProps.cpp core/TileProps.h
+// Purpose: TileProps implementation for core engine behavior.
+// Readiness: partial, unmeasured
+// Priority: wave 8
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // Search-map storage and actor footprint painting (TileProps.h / TileProps.cpp).
 
 import { PATH_MAP_FLAGS } from "@grb/core";

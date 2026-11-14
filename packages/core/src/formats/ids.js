@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/IDSImporter/IDSImporter.cpp plugins/IDSImporter/IDSImporter.h
+// Purpose: IDSImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 /**
  * IDS symbol tables — port of GemRB `plugins/IDSImporter/IDSImporter.cpp`.
  *

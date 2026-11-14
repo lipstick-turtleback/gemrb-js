@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: plugins/ACMReader/ACMReader.cpp plugins/ACMReader/ACMReader.h plugins/ACMReader/decoder.cpp (+4 in file index)
+// Purpose: ACMReader implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 
 import { BinaryFormatError } from "../binary/errors.js";
 import { BinaryReader } from "../binary/reader.js";

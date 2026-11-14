@@ -1,3 +1,11 @@
+// GemRB port metadata (generated)
+// Upstream: plugins/EFFImporter/EFFImporter.cpp plugins/EFFImporter/EFFImporter.h
+// Purpose: EFFImporter implementation for resource or engine plugin behavior.
+// Readiness: 100% (ported)
+// Priority: wave 1
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // The shared 48-byte effect ("feature") record — the format GemRB decodes
 // once per plugin via the EffectMgr (IE_EFF_CLASS_ID) and every importer
 // reuses: EFF files (EFFImporter), SPL/ITM feature blocks and CRE effect

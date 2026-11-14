@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/GameScript/Actions.cpp
+// Purpose: BCS area travel and exit actions.
+// Readiness: partial, unmeasured
+// Priority: wave 4
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 
 import { ScriptableType } from "../Core.js";
 import { RESREF_SIZE } from "../ie_types.js";

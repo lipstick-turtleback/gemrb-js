@@ -1,4 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// GemRB port metadata (generated)
+// Upstream: core/Dialog.cpp core/Dialog.h
+// Purpose: Dialog implementation for core engine behavior.
+// Readiness: 100% (verified)
+// Priority: wave 8
+// Ledger: port-manifest.json · docs/engine/port-files.md
+// End GemRB port metadata
+
 // GemRB core/Dialog.{h,cpp}. DialogHandler owns the conversation lifecycle.
 
 import { RAND } from "./RNG.js";
