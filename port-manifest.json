@@ -5735,9 +5735,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
 			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
-			"round": 434,
-			"notes": "stage 1: fx_draw_upon_holy_might(84)/fx_ironskins(da)/fx_cold_damage(ea)/fx_crushing_damage(ed) + buildIwdOpcodes; remaining IWD handlers later slices",
-			"portPercent": 3
+			"round": 438,
+			"notes": "stages 1-2: draw_upon_holy_might/ironskins/cold_damage/crushing_damage + vampiric_touch/chill_touch/chill_touch_panic + buildIwdOpcodes; remaining IWD handlers later slices",
+			"portPercent": 8
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
 			"loc": 262,

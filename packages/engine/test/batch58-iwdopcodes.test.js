@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildIwdOpcodes, DAMAGE, FX_RESULT, IE, PI } from "../src/index.js";
+import { buildIwdOpcodes, DAMAGE, FX_DURATION, FX_RESULT, IE, PI } from "../src/index.js";
 
 const mkTarget = () => {
 	const stats = { [IE.IE_STR]: 10, [IE.IE_CON]: 10, [IE.IE_DEX]: 10, [IE.IE_STONESKINS]: 0 };
@@ -20,6 +20,12 @@ const mkTarget = () => {
 		},
 		setStat(s, v) {
 			stats[s] = v;
+		},
+		stateGet(mod) {
+			return stats[IE.IE_STATE_ID] & mod;
+		},
+		stateSet(mod) {
+			stats[IE.IE_STATE_ID] |= mod;
 		},
 		setSpellState(ss) {
 			if (this.spellStates.has(ss)) return true;
@@ -81,4 +87,64 @@ test("fx_cold_damage / fx_crushing_damage (IWDOpcodes.cpp:474–522)", () => {
 	assert.equal(t.damageArgs[1], DAMAGE.DAMAGE_COLD);
 	assert.equal(getDesc("CrushingDamage").fn(owner, t, fx), FX_RESULT.NOT_APPLIED);
 	assert.equal(t.damageArgs[1], DAMAGE.DAMAGE_CRUSHING);
+});
+
+// ── stage 2: vampiric_touch / chill_touch / chill_touch_panic ──────────────
+
+const mkCombatant = (hp = 20) => {
+	const bases = { [IE.IE_HITPOINTS]: hp };
+	return {
+		bases,
+		damageReturn: 5,
+		getBase(s) {
+			return bases[s] ?? 0;
+		},
+		setBase(s, v) {
+			bases[s] = v;
+		},
+		damage() {
+			return this.damageReturn;
+		},
+	};
+};
+
+test("fx_vampiric_touch transfers damage to healing (IWDOpcodes.cpp:552–580)", () => {
+	const owner = mkCombatant(20);
+	const target = mkCombatant(30);
+	const res = getDesc("VampiricTouch").fn(owner, target, { Parameter1: 5, Parameter2: 0 });
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(owner.getBase(IE.IE_HITPOINTS), 25, "owner heals the damage");
+	// self-target → not applied
+	assert.equal(
+		getDesc("VampiricTouch").fn(owner, owner, { Parameter1: 5, Parameter2: 0 }),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(
+		getDesc("VampiricTouch").fn(null, target, { Parameter1: 5, Parameter2: 0 }),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("fx_chill_touch panics undead (IWDOpcodes.cpp:480–487)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_GENERAL] = IE.GEN_UNDEAD;
+	let panicked = false;
+	t.panic = () => (panicked = true);
+	getDesc("ChillTouch").fn({}, t, { Parameter1: 3, IsVariable: 0, SavingThrowType: 0 });
+	assert.equal(panicked, true);
+	assert.equal(t.damageArgs[1], DAMAGE.DAMAGE_COLD);
+});
+
+test("fx_chill_touch_panic state branches (IWDOpcodes.cpp:489–507)", () => {
+	const t = mkTarget();
+	t.baseState = 0;
+	t.baseStateSet = (m) => (t.baseState |= m);
+	const fx = { Parameter2: 1, TimingMode: FX_DURATION.INSTANT_PERMANENT };
+	assert.equal(getDesc("ChillTouchPanic").fn(null, t, fx), FX_RESULT.PERMANENT);
+	assert.ok(t.baseState & IE.STATE_HELPLESS);
+	assert.ok(t.baseState & IE.STATE_STUNNED);
+	const t2 = mkTarget();
+	t2.stats[IE.IE_STATE_ID] = 0;
+	getDesc("ChillTouchPanic").fn(null, t2, { Parameter2: 0, TimingMode: 0 });
+	assert.ok(t2.stateGet(IE.STATE_PANIC), "timed → panic state");
 });

@@ -933,3 +933,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   timer), fx_stop_all_action (0xcf, time stop via injected game) — 3 more pins.
 - The game/timer services (getCurrentArea/setMoveViewPort/timeStop) arrive via
   ctx, keeping the 3-arg dispatch faithful.
+
+## 2026-11-14 — round 438: IWDOpcodes stage 2 (Batch 62)
+
+- Advanced `IWDOpcodes` (stage 2): fx_vampiric_touch (0xf1, damage the donor and
+  heal the receiver by the returned damage, with the owner/target swap by
+  Parameter2), fx_chill_touch (0xec, cold damage + undead panic), and
+  fx_chill_touch_panic (0xec iwd2, helpless|stunned vs panic, permanent→base
+  state, ENHANCED_EFFECTS portrait icon) — 3 more pins.
+- The panic call is optional (target.panic?.) pending the Actor panic port;
+  hasFeature arrives via ctx.
