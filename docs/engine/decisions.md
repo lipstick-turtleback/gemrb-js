@@ -115,3 +115,22 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   WMLevelMod save/restore, and the correction that CastSpellPoint _does_ call
   CheckWildSurge — is documented in
   [wild-surge.md](specs/wild-surge.md) so the port need not re-dig.
+
+## 2026-11-14 — round 378: breadth-first Batch 2 — manager/loader contracts
+
+- Ported the abstract loader contracts that extend the round-318 ResourceMgr
+  pattern, all `verified` with 8 contract pins
+  ([batch2-managers.test.js](../../packages/engine/test/batch2-managers.test.js)):
+  `Plugin` (empty plugin root), `DialogMgr` (DLG), `SaveGameMgr` (GAM),
+  `MapMgr` (ARE day/night), `SymbolMgr` (IDS), `ProjectileMgr` (PRO). The
+  concrete decode paths already live in @grb/core; these express the
+  engine-facing loader contract the big modules consume.
+- Conventions: abstract methods throw until a concrete importer overrides
+  them; SymbolMgr's two C++ GetValue overloads collapse to one
+  `getValue(key)` dispatching on argument type. JS default args bind to the
+  concrete override (not the abstract base as in C++), so SaveGameMgr's
+  `GAMVersion::GemRB` default is documented as a contract value the concrete
+  loader re-declares. ImporterBase stays in ResourceMgr.js; Plugin.h's
+  stream-management limb (Open/Import/DecompressStream) is deferred until the
+  engine stream/cache layer integrates.
+- Must-port file coverage crosses 50% by count (161/321).

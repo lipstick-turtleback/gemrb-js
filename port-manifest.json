@@ -1541,8 +1541,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/DialogMgr.js",
+			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"round": 378,
+			"notes": "abstract DLG loader contract (getDialog/getCondition)",
+			"portPercent": 100
 		},
 		"core/DisplayMessage.cpp": {
 			"loc": 403,
@@ -2782,8 +2786,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/MapMgr.js",
+			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"round": 378,
+			"notes": "abstract ARE loader contract (day/night variant)",
+			"portPercent": 100
 		},
 		"core/MapReverb.cpp": {
 			"loc": 101,
@@ -3005,8 +3013,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Plugin.js",
+			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"round": 378,
+			"notes": "Plugin empty base; ImporterBase stays in ResourceMgr.js (stream limb deferred)",
+			"portPercent": 100
 		},
 		"core/PluginLoader.cpp": {
 			"loc": 192,
@@ -3097,8 +3109,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ProjectileMgr.js",
+			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"round": 378,
+			"notes": "abstract PRO loader contract (open/getProjectile)",
+			"portPercent": 100
 		},
 		"core/ProjectileServer.cpp": {
 			"loc": 244,
@@ -3271,8 +3287,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SaveGameMgr.js",
+			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"round": 378,
+			"notes": "abstract GAM loader contract; loadGame version default GAMVersion.GemRB",
+			"portPercent": 100
 		},
 		"core/Scriptable/Actor.cpp": {
 			"loc": 11905,
@@ -4035,8 +4055,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SymbolMgr.js",
+			"tests": ["packages/engine/test/batch2-managers.test.js"],
+			"round": 378,
+			"notes": "abstract IDS symbol-table contract; GetValue overloads collapse to getValue(key)",
+			"portPercent": 100
 		},
 		"core/System/FileFilters.h": {
 			"loc": 61,

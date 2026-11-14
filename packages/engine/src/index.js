@@ -36,6 +36,7 @@ export {
 export { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
 export { Dialog } from "./core/Dialog.js";
 export { DialogHandler } from "./core/DialogHandler.js";
+export { DialogMgr } from "./core/DialogMgr.js";
 export {
 	Effect,
 	FX_DURATION,
@@ -150,6 +151,7 @@ export {
 } from "./core/ie_types.js";
 export { Journal, JournalSection } from "./core/Journal.js";
 export { ADIRF, AreaMap } from "./core/Map.js";
+export { MapMgr } from "./core/MapMgr.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
 export { makeEffectDesc, OpcodeRegistry } from "./core/OpcodeRegistry.js";
 export {
@@ -172,8 +174,10 @@ export {
 export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
+export { Plugin } from "./core/Plugin.js";
 export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
 export { PolymorphCache } from "./core/PolymorphCache.js";
+export { ProjectileMgr } from "./core/ProjectileMgr.js";
 export {
 	BasePoint,
 	Point,
@@ -220,6 +224,7 @@ export {
 	RNG,
 	seedInstance,
 } from "./core/RNG.js";
+export { SaveGameMgr } from "./core/SaveGameMgr.js";
 export {
 	Actor,
 	DamageFlags,
@@ -318,6 +323,7 @@ export {
 } from "./core/Streams/DataStream.js";
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
+export { SymbolMgr } from "./core/SymbolMgr.js";
 export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { TileMap } from "./core/TileMap.js";
