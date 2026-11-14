@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 40% (partial) / 42% (partial)
+// Readiness: 42% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -147,6 +147,59 @@ export function getGroup(actor) {
 	if (allegiance <= IE.EA_GOODCUTOFF) return GroupType.PC;
 	if (allegiance >= IE.EA_EVILCUTOFF) return GroupType.Enemy;
 	return GroupType.Neutral;
+}
+
+/**
+ * GetReaction (GSUtils.cpp:69–98) — base 10 + reputation mod (rmodrep) +
+ * charisma mod (rmodchr), minus the 3ed ranger racial-enemy penalty.
+ * PC targets use the party reputation; everyone else their own IE_REPUTATION.
+ */
+export function getReaction(target, sender, gameData, game, hasFeature = () => false) {
+	let reaction = 10;
+	const repModTable = gameData.loadTable("rmodrep", true);
+	if (repModTable) {
+		let rep;
+		if (target.getStat(IE.IE_EA) === IE.EA_PC) {
+			rep = Math.trunc(game.reputation / 10) - 1;
+		} else {
+			rep = Math.trunc(target.getStat(IE.IE_REPUTATION) / 10) - 1;
+		}
+		rep = Math.max(0, Math.min(rep, repModTable.getColumnCount() - 1));
+		reaction += repModTable.queryFieldSigned(0, rep);
+	}
+	const chrModTable = gameData.loadTable("rmodchr", true);
+	if (chrModTable) {
+		// upstream quirk kept: Clamp<int>(0, CHR-1, 24) has the value/lower
+		// args swapped (globals.h:263 is max(lower, min(n, upper))), so this
+		// is max(CHR-1, 0) — there is NO upper clamp at 24.
+		const chr = Math.max(target.getStat(IE.IE_CHR) - 1, 0);
+		reaction += chrModTable.queryFieldSigned(0, chr);
+	}
+	// add -4 penalty when dealing with racial enemies (3ed rangers only)
+	const scr = asActor(sender);
+	if (scr && hasFeature(GFFlags.RULES_3ED) && (target.services.getRangerLevel?.(target) ?? 0)) {
+		reaction -= target.getRacialEnemyBonus(scr);
+	}
+	return reaction;
+}
+
+/**
+ * GetHappiness (GSUtils.cpp:100–120) — the happy.2da mood of a party member
+ * at the given reputation (×10). Non-actors are always 0; unset alignment
+ * falls back to neutral; reputation clamps to 10..200.
+ */
+export function getHappiness(sender, reputation, gameData) {
+	const ab = asActor(sender);
+	if (!ab) return 0;
+	let alignment = ab.getStat(IE.IE_ALIGNMENT) & IE.AL_GE_MASK; // good/evil
+	if (!alignment) alignment = IE.AL_GE_NEUTRAL; // handle unset alignment
+	const rep = Math.max(10, Math.min(reputation, 200));
+	const happyTable = gameData.loadTable("happy", true);
+	if (happyTable) {
+		// ieWordSigned read (TableMgr.h:66–70)
+		return happyTable.queryFieldSigned(Math.trunc(rep / 10) - 1, alignment - 1, 16);
+	}
+	return 0;
 }
 
 /**

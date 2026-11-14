@@ -1764,3 +1764,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   pinned: BOTH whoseeswho arms call CanSee in the same direction (candidate
   sees origin) — ORIGIN_SEES_ENEMY never swaps sender/target — 7 more pins.
 - GSUtils.cpp assessed 37% → 40%, GSUtils.h 40% → 42%.
+
+## 2026-11-14 — round 538: GSUtils GetReaction/GetHappiness (Batch 162)
+
+- Ported `GetReaction` (GSUtils.cpp:69–98): base 10 + rmodrep (PC targets use
+  the party reputation ×10, others their own IE_REPUTATION, column clamped)
+  - rmodchr, minus the 3ed ranger racial-enemy penalty. Upstream quirk kept
+    and pinned: `Clamp<int>(0, CHR-1, 24)` has value/lower swapped
+    (globals.h:263 = max(lower, min(n, upper))), so the charisma index is
+    max(CHR-1, 0) with NO upper clamp at 24 — CHR 26 reads column 25.
+- Ported `GetHappiness` (GSUtils.cpp:100–120): happy.2da lookup at
+  (reputation/10-1, alignment-1) with the 10..200 reputation clamp, unset
+  alignment → neutral, non-actors → 0, ieWordSigned (16-bit) field read —
+  6 more pins. GSUtils.cpp 40% → 42%, GSUtils.h 42% → 44%.
