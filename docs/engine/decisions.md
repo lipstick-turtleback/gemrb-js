@@ -1084,3 +1084,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   tables the driver overrides) — 2 more pins.
 - The drawing primitives / SwapBuffers / display driver remain the host video
   seam.
+
+## 2026-11-14 — round 455: IWDOpcodes lich_touch (Batch 79)
+
+- Advanced `IWDOpcodes` (stage 5): fx_lich_touch (0xfb, undead immunity, the
+  DICE_ROLL cold damage, and the conversion to a hold-creature effect with
+  PrepareDuration) — 1 more pin. The roll/resolveEffect/getGameTime services
+  arrive via ctx.

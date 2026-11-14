@@ -225,3 +225,36 @@ test("fx_fade_rgb color mod (IWDOpcodes.cpp:458–465)", () => {
 	assert.equal(mod[2], 5, "speed from Parameter2 high byte");
 	assert.equal(mod[4], 5);
 });
+
+// ── stage 5: lich_touch ─────────────────────────────────────────────────────
+
+test("fx_lich_touch undead immunity + hold conversion (IWDOpcodes.cpp:782–798)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_GENERAL] = IE.GEN_UNDEAD;
+	assert.equal(getDesc("LichTouch").fn({}, t, {}), FX_RESULT.NOT_APPLIED, "undead immune");
+	const t2 = mkTarget();
+	t2.stats[IE.IE_GENERAL] = 0;
+	let dmg = null;
+	t2.damage = (d, type) => (dmg = [d, type]);
+	let prepared = null;
+	const fx = {
+		DiceThrown: 2,
+		DiceSides: 6,
+		Parameter1: 30,
+		IsVariable: 0,
+		SavingThrowType: 0,
+		prepareDuration: (time) => (prepared = time),
+	};
+	const descs = buildIwdOpcodes({
+		roll: (d, s) => d * s,
+		resolveEffect: () => 175,
+		getGameTime: () => 100,
+	});
+	const res = descs.find((d) => d.name === "LichTouch").fn({}, t2, fx);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.deepEqual(dmg, [12, DAMAGE.DAMAGE_COLD]);
+	assert.equal(fx.Opcode, 175, "converted to hold");
+	assert.equal(fx.Duration, 30);
+	assert.equal(fx.TimingMode, FX_DURATION.INSTANT_LIMITED);
+	assert.equal(prepared, 100);
+});

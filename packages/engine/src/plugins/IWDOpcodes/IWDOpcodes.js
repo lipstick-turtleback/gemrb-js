@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 22% (partial)
+// Readiness: 26% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -215,9 +215,35 @@ function fx_fade_rgb(_owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_lich_touch (IWDOpcodes.cpp:782–798) — cold dice damage + hold conversion. */
+function fx_lich_touch(owner, target, fx, ctx) {
+	if (target.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) return FX_RESULT.NOT_APPLIED;
+	const damage = ctx.roll(fx.DiceThrown, fx.DiceSides, 0); // DICE_ROLL(0)
+	target.damage(
+		damage,
+		DAMAGE.DAMAGE_COLD,
+		owner,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	// convert to hold creature.
+	fx.Opcode = ctx.resolveEffect("HoldCreature");
+	fx.Duration = fx.Parameter1;
+	fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
+	fx.prepareDuration?.(ctx.getGameTime?.());
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
-	const c = { hasFeature: () => false, ...ctx };
+	const c = {
+		hasFeature: () => false,
+		roll: (d, _s, adj) => (adj | 0) + d,
+		resolveEffect: () => -1,
+		getGameTime: () => 0,
+		...ctx,
+	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
 	return [
 		makeEffectDesc("DrawUponHolyMight", wrap(fx_draw_upon_holy_might), 0, 0x84),
@@ -231,5 +257,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("RecitationBad", wrap(fx_recitation_bad), 0, 0xfa),
 		makeEffectDesc("RemoveEffects", wrap(fx_remove_effects), 0, 0xfe),
 		makeEffectDesc("FadeRGB", wrap(fx_fade_rgb), 0, 0xe8),
+		makeEffectDesc("LichTouch", wrap(fx_lich_touch), 0, 0xfb),
 	];
 }
