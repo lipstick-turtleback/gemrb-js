@@ -319,3 +319,37 @@ test("fx_ac_vs_damage_type_modifier_iwd2 branches (IWDOpcodes.cpp:371–404)", (
 	ac.fn(null, t, { Parameter1: 4, Parameter2: 4, TimingMode: 0 }); // crushing → stat mod
 	assert.equal(t.stats[IE.IE_ACCRUSHINGMOD], 4);
 });
+
+// ── stage 8: animate_dead / summon_monster2 ─────────────────────────────────
+
+test("fx_animate_dead summon gates (IWDOpcodes.cpp:587–613)", () => {
+	const summoned = [];
+	const descs = buildIwdOpcodes({
+		getResRefFrom2DA: (name) => [name, "hit", "areahit"],
+		createUnsummonEffect: () => ({ unsummon: true }),
+		summonCreature: (monster, areahit) => summoned.push([monster, areahit]),
+	});
+	const ad = descs.find((d) => d.name === "AnimateDead");
+	assert.equal(ad.fn({}, null, {}), FX_RESULT.NOT_APPLIED, "no target");
+	assert.equal(ad.fn({}, { getCurrentArea: () => null }, {}), FX_RESULT.APPLIED, "no area");
+	const target = { getCurrentArea: () => ({}) };
+	assert.equal(
+		ad.fn({}, target, { Parameter2: 0, Parameter1: 1, Pos: { x: 0, y: 0 } }),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.deepEqual(summoned[0], ["ADEAD", "areahit"]);
+});
+
+test("fx_summon_monster2 uses the 2da table (IWDOpcodes.cpp:653–670)", () => {
+	const summoned = [];
+	const descs = buildIwdOpcodes({
+		getResRefFrom2DA: (name) => [name, "hit", "areahit"],
+		createUnsummonEffect: () => ({}),
+		summonCreature: (monster) => summoned.push(monster),
+	});
+	const sm = descs.find((d) => d.name === "SummonMonster2");
+	sm.fn({}, {}, { Parameter2: 2, Parameter1: 1, Pos: { x: 0, y: 0 } });
+	assert.equal(summoned[0], "SSHADOW");
+	sm.fn({}, {}, { Parameter2: 99, Parameter1: 1, Pos: { x: 0, y: 0 } });
+	assert.equal(summoned[1], "SLIZARD", "out-of-range resets to 0");
+});

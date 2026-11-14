@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 34% (partial)
+// Readiness: 40% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -302,6 +302,46 @@ function fx_ac_vs_damage_type_modifier_iwd2(_owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
+// Summoning 2da tables (IWDOpcodes.cpp:584–651).
+const IWD_AD = 2;
+const animate_dead_2da = ["ADEAD", "ADEADL"];
+const IWD_SM2 = 11;
+const summon_monster_2da = [
+	"SLIZARD",
+	"STROLLS",
+	"SSHADOW",
+	"ISTALKE",
+	"CFELEMW",
+	"CEELEMW",
+	"CWELEMW",
+	"CFELEMP",
+	"CEELEMP",
+	"CWELEMP",
+	"CEELEMM",
+];
+const EAM_SOURCEALLY = 0; // Interface.h:197
+
+/** fx_animate_dead (IWDOpcodes.cpp:587–613). */
+function fx_animate_dead(owner, target, fx, ctx) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
+	if (fx.Parameter2 >= IWD_AD) fx.Parameter2 = 0;
+	const [monster, , areahit] = ctx.getResRefFrom2DA(animate_dead_2da[fx.Parameter2]);
+	// the monster should appear near the effect position.
+	const newfx = ctx.createUnsummonEffect(fx);
+	ctx.summonCreature(monster, areahit, owner, target, fx.Pos, EAM_SOURCEALLY, fx.Parameter1, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_summon_monster2 (IWDOpcodes.cpp:653–670). */
+function fx_summon_monster2(owner, target, fx, ctx) {
+	if (fx.Parameter2 >= IWD_SM2) fx.Parameter2 = 0;
+	const [monster, , areahit] = ctx.getResRefFrom2DA(summon_monster_2da[fx.Parameter2]);
+	const newfx = ctx.createUnsummonEffect(fx);
+	ctx.summonCreature(monster, areahit, owner, target, fx.Pos, EAM_SOURCEALLY, fx.Parameter1, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -309,6 +349,9 @@ export function buildIwdOpcodes(ctx = {}) {
 		roll: (d, _s, adj) => (adj | 0) + d,
 		resolveEffect: () => -1,
 		getGameTime: () => 0,
+		getResRefFrom2DA: () => ["", "", ""],
+		createUnsummonEffect: () => ({}),
+		summonCreature: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -327,5 +370,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("LichTouch", wrap(fx_lich_touch), 0, 0xfb),
 		makeEffectDesc("BlindingOrb", wrap(fx_blinding_orb), 0, 0xfc),
 		makeEffectDesc("ACvsDamageType", wrap(fx_ac_vs_damage_type_modifier_iwd2), 0, 0x00),
+		makeEffectDesc("AnimateDead", wrap(fx_animate_dead), 0, 0xf3),
+		makeEffectDesc("SummonMonster2", wrap(fx_summon_monster2), 0, 0xf6),
 	];
 }

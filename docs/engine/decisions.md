@@ -1175,3 +1175,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   map background swap) and fx_multiple_vvc (0xc5, the gemrb-specific VEF overlay
   attach) — 2 more pins. The getVEFObject service and the game's current-area
   accessor arrive via ctx. Only the complex overlay/tint_screen remain.
+
+## 2026-11-14 — round 467: IWDOpcodes summoning (Batch 91)
+
+- Advanced `IWDOpcodes` (stage 8): fx_animate_dead (0xf3, the ADEAD/ADEADL 2da
+  summon with the no-target/no-area gates) and fx_summon_monster2 (0xf6, the
+  11-entry summon_monster 2da with the out-of-range reset) — 2 more pins. The
+  getResRefFrom2DA/createUnsummonEffect/summonCreature services arrive via ctx.
