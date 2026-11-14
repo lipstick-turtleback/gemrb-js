@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/GameControl.cpp core/GUI/GameControl.h
 // Purpose: GameControl implementation for game controls and interface behavior.
-// Readiness: 25% (partial)
+// Readiness: 40% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -65,8 +65,9 @@ export const SCROLL_DOWN = 1 << 3;
 
 /** GameControl (GameControl.h:44–100) — the state slice. */
 export class GameControl {
-	constructor(frame = new Region()) {
+	constructor(frame = new Region(), services = {}) {
 		this.frame = frame;
+		this.services = services;
 		this.lastActorID = 0;
 		this.trackerID = 0;
 		this.distance = 0;
@@ -144,5 +145,52 @@ export class GameControl {
 	setDisplayText(text, time) {
 		this.DisplayTextTime = time;
 		this.DisplayText = text;
+	}
+
+	/** SetTracker (GameControl.cpp:94–98). */
+	setTracker(actor, dist) {
+		this.trackerID = actor.getGlobalID();
+		this.distance = dist;
+	}
+
+	/** ClearMouseState (GameControl.cpp:249–254). */
+	clearMouseState() {
+		this.isSelectionRect = false;
+		this.isFormationRotation = false;
+		this.setCursor?.(null);
+	}
+
+	/** ConvertPointFromScreen (View) — host viewport transform, injected. */
+	convertPointFromScreen(p) {
+		return this.services.convertPointFromScreen?.(p) ?? p;
+	}
+
+	/** GameMousePos (GameControl.cpp:1662–1665). */
+	gameMousePos() {
+		const conv = this.convertPointFromScreen(this.screenMousePos);
+		return { x: this.viewport.origin.x + conv.x, y: this.viewport.origin.y + conv.y };
+	}
+
+	/** Viewport (GameControl.cpp:1797–1800). */
+	getViewport() {
+		return this.viewport;
+	}
+
+	/** ToggleAlwaysRun (GameControl.cpp:2887–2891). */
+	toggleAlwaysRun() {
+		this.AlwaysRun = !this.AlwaysRun;
+		this.services.setDictionary?.("Always Run", this.AlwaysRun);
+	}
+
+	/** SetCutSceneMode (GameControl.cpp:2695–2708). */
+	setCutSceneMode(active) {
+		if (active) {
+			this.screenFlags |= 1 << ScreenFlags.Cutscene;
+			this.vpVector = { x: 0, y: 0 };
+			this.services.setCursorFeedback?.(0 /* MOUSE_NONE */);
+		} else {
+			this.screenFlags &= ~(1 << ScreenFlags.Cutscene);
+			this.services.setCursorFeedback?.(this.services.mouseFeedback ?? 0);
+		}
 	}
 }

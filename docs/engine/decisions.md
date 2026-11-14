@@ -982,3 +982,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   SetWeaponType (the TWENTYTWO prefix-exists check) — 4 more pins.
 - The gamedata.Exists check is injected; DropAnims is a host-raster stub. The
   animation loading / palette setup / drawing remain later stages.
+
+## 2026-11-14 — round 443: GameControl methods (Batch 67)
+
+- Advanced `GameControl`: SetTracker (trackerID/distance), ClearMouseState,
+  GameMousePos (viewport.origin + ConvertPointFromScreen), Viewport,
+  ToggleAlwaysRun (dictionary write), SetCutSceneMode (Cutscene screen-flag
+  set/clear + cursor feedback) — 3 more pins. The constructor now takes injected
+  services (convertPointFromScreen/setDictionary/setCursorFeedback).
+- The input handling, viewport scrolling, formation drawing and targeting
+  actions remain the host GUI seam.

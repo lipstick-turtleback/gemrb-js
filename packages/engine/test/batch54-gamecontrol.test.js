@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BitOp, DF, GameControl, ScreenFlags, SK, TargetMode } from "../src/index.js";
+import { BitOp, DF, GameControl, Region, ScreenFlags, SK, TargetMode } from "../src/index.js";
 
 test("GameControlDefs constants (GameControlDefs.h:7–44)", () => {
 	assert.equal(DF.IN_DIALOG, 1);
@@ -56,4 +56,42 @@ test("SetDisplayText (GameControl.cpp:2876–2880)", () => {
 	gc.setDisplayText("Hello", 120);
 	assert.equal(gc.DisplayText, "Hello");
 	assert.equal(gc.DisplayTextTime, 120);
+});
+
+// ── tracker / mouse / viewport / cutscene ───────────────────────────────────
+
+test("SetTracker / ClearMouseState (GameControl.cpp:94–254)", () => {
+	const gc = new GameControl();
+	gc.setTracker({ getGlobalID: () => 42 }, 100);
+	assert.equal(gc.trackerID, 42);
+	assert.equal(gc.distance, 100);
+	gc.isSelectionRect = true;
+	gc.isFormationRotation = true;
+	gc.clearMouseState();
+	assert.equal(gc.isSelectionRect, false);
+	assert.equal(gc.isFormationRotation, false);
+});
+
+test("GameMousePos / Viewport (GameControl.cpp:1662–1800)", () => {
+	const gc = new GameControl(new Region(), {
+		convertPointFromScreen: (p) => ({ x: p.x + 5, y: p.y + 5 }),
+	});
+	gc.viewport = new Region(10, 20, 100, 100);
+	gc.screenMousePos = { x: 1, y: 2 };
+	const pos = gc.gameMousePos();
+	assert.equal(pos.x, 10 + 6);
+	assert.equal(pos.y, 20 + 7);
+	assert.equal(gc.getViewport(), gc.viewport);
+});
+
+test("ToggleAlwaysRun / SetCutSceneMode (GameControl.cpp:2695–2891)", () => {
+	let dict = null;
+	const gc = new GameControl(new Region(), { setDictionary: (k, v) => (dict = [k, v]) });
+	gc.toggleAlwaysRun();
+	assert.equal(gc.AlwaysRun, true);
+	assert.deepEqual(dict, ["Always Run", true]);
+	gc.setCutSceneMode(true);
+	assert.ok(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene));
+	gc.setCutSceneMode(false);
+	assert.equal(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene), 0);
 });
