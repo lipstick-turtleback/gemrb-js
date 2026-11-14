@@ -1,13 +1,16 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: partial, unmeasured
+// Readiness: 47% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Scriptable/Scriptable.h + the state/accessor/
-// trigger/timer/action-queue slice of Scriptable.cpp (round 321, wave 2).
+// trigger/timer/action-queue slice of Scriptable.cpp (round 321, wave 2),
+// plus SendTriggerToAll and ResetCastingState (round 535). The spell-cast
+// pipeline (CanCast/SpellCast/CastSpell*End/CreateProjectile/wild surges)
+// remains pending — it needs Spell/Projectile services.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Scriptable is the base for Actor/Door/Container/InfoPoint/Area. This slice
@@ -194,6 +197,17 @@ export class TriggerEntry {
 		this.param2 = param2;
 		this.flags = 0;
 	}
+}
+
+/**
+ * Upstream passes TriggerEntry by value (Scriptable.cpp:914, 634) — every
+ * recipient stores an independent copy, so flag edits never leak across
+ * scriptables. JS objects are references; clone per recipient.
+ */
+function cloneTrigger(entry) {
+	const copy = new TriggerEntry(entry.triggerID, entry.param1, entry.param2);
+	copy.flags = entry.flags;
+	return copy;
 }
 
 /** StoredObjects (Scriptable.h:207–238). */
@@ -621,6 +635,23 @@ export class Scriptable {
 		return null;
 	}
 
+	/**
+	 * SendTriggerToAll (Scriptable.cpp:914–927).
+	 * NOTE: currently includes the sender (upstream comment).
+	 */
+	sendTriggerToAll(entry, extraFlags = 0) {
+		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | extraFlags;
+		const nearActors = this.area.getAllActorsInRadius(this.Pos, flags, 15);
+		for (const neighbour of nearActors) {
+			neighbour.addTrigger(cloneTrigger(entry));
+		}
+		const nearOthers = this.area.getScriptablesInRect(this.Pos, 15);
+		for (const neighbour of nearOthers) {
+			neighbour.addTrigger(cloneTrigger(entry));
+		}
+		this.area.addTrigger(cloneTrigger(entry));
+	}
+
 	// --- action queue (Scriptable.cpp:371–505) ---
 	/** AddAction (Scriptable.cpp:377–411). */
 	addAction(aC, runtime = this.services.scriptRuntime) {
@@ -822,10 +853,27 @@ export class Scriptable {
 		this.SMPos = new SearchmapPoint(pos);
 	}
 
-	resetCastingState() {
-		this.SpellHeader = 0;
+	/**
+	 * ResetCastingState (Scriptable.cpp:930–939). SpellHeader becomes -1 (the
+	 * "no header" sentinel CastSpell*End check), not 0. InterruptCasting is
+	 * NOT touched here — Update() clears it (Scriptable.cpp:184).
+	 */
+	resetCastingState(caster = null) {
+		this.SpellHeader = -1;
 		this.SpellResRef = "";
-		this.InterruptCasting = false;
+		this.objects.LastTargetPos.invalidate();
+		this.objects.LastSpellTarget = 0;
+		if (caster) {
+			// memset(&caster->wildSurgeMods, 0, sizeof(WildSurgeSpellMods))
+			const mods = caster.wildSurgeMods;
+			mods.num_castings = 0;
+			mods.num_wildrolls = 0;
+			mods.projectile_id = 0;
+			mods.target_change_type = 0;
+			mods.target_type = 0;
+			mods.projectile_speed_mod = 0;
+			mods.saving_throw_mod = 0;
+		}
 	}
 
 	// --- abstract: filled by Actor / later slices (GameScript wave 4) ---

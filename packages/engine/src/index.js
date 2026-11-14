@@ -389,6 +389,7 @@ export {
 	MAX_STATS,
 	MAXIMUM_VALUES,
 	MOD_TYPE,
+	makeWildSurgeMods,
 	OVERLAY_COUNT,
 	PCF_NAMES,
 	pcf_hitpoint,
@@ -404,6 +405,7 @@ export {
 	pcf_stat_wis,
 	SAVING_THROWS,
 	WEAPON,
+	WSTC,
 } from "./core/Scriptable/Actor.js";
 export { ArmorClass, setBonusInternal, ToHitStats } from "./core/Scriptable/CombatInfo.js";
 export {

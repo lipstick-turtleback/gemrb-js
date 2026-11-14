@@ -114,6 +114,29 @@ export const WEAPON = Object.freeze({
 /** ITEM_AT_MELEE (Item.h:74) — the extended-header attack type. */
 export const ITEM_AT_MELEE = 1;
 
+// wild surge target-change types (Actor.h:225–227)
+export const WSTC = Object.freeze({
+	SETTYPE: 1, // change to this target type
+	ADDTYPE: 2, // affect also this target type
+	RANDOMIZE: 3, // choose a random target
+});
+
+/**
+ * WildSurgeSpellMods (Actor.h:228–236) — zero-initialized per Actor.h:524
+ * (`WildSurgeSpellMods wildSurgeMods {};`). ResetCastingState memsets it.
+ */
+export function makeWildSurgeMods() {
+	return {
+		num_castings: 0, // number of times to cast
+		num_wildrolls: 0, // number of times to roll
+		projectile_id: 0, // new projectile id
+		target_change_type: 0, // settype, addtype, randomize
+		target_type: 0, // type to use when target_change_type is not WSTC_RANDOMIZE
+		projectile_speed_mod: 0, // factor in percents
+		saving_throw_mod: 0,
+	};
+}
+
 /** maximum_values clamp table (Actor.cpp:1504–1521) — 0 means no clamp. */
 export const MAXIMUM_VALUES = [
 	32767, 32767, 20, 100, 100, 100, 100, 25, 10, 25, 25, 25, 25, 25, 200, 200, 200, 200, 200, 200,
@@ -251,6 +274,8 @@ export class Actor extends Movable {
 		// spell states (SS_*) — a bit array of spellStatesSize dwords (Actor.h)
 		this.spellStatesSize = services.spellStatesSize ?? 8; // 256 bits
 		this.spellStates = new Array(this.spellStatesSize).fill(0);
+		// wild surge payload mods (Actor.h:524) — zero until a surge rolls
+		this.wildSurgeMods = makeWildSurgeMods();
 		// portrait-icon presentation state (PCStats-gated; full PCStats is later)
 		this.hasPCStats = services.hasPCStats ?? false;
 		this.portraitStates = new Set();

@@ -1711,3 +1711,26 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   BumpBack) are all already ported as private (#) methods. Movable is essentially
   complete; corrected the ledger from unmeasured to 95%. Assessment-only round —
   no behavior change. Lesson: compare private methods too when auditing.
+
+## 2026-11-14 — round 535: Scriptable trigger broadcast + casting-state reset (Batch 159)
+
+- Ported `Scriptable.SendTriggerToAll` (Scriptable.cpp:914–927): broadcasts a
+  TriggerEntry to all actors within 15ft (GA_NO_DEAD | GA_NO_UNSCHEDULED |
+  extraFlags), all doors/containers/infopoints in the 15ft rect, and the area
+  itself — the sender is included (upstream NOTE). Upstream passes TriggerEntry
+  by value, so each recipient gets an independent copy (flag edits never leak
+  across scriptables) — 3 more pins.
+- Fixed `ResetCastingState` to the upstream law (Scriptable.cpp:930–939): the
+  port initialized SpellHeader to 0, but the constructor's ResetCastingState
+  sets the -1 "no header" sentinel that CastSpell*End check; it also invalidates
+  LastTargetPos, clears LastSpellTarget and memsets the caster's wildSurgeMods.
+  InterruptCasting is NOT touched here (Update() clears it, Scriptable.cpp:184)
+  — 2 more pins. Added the `WildSurgeSpellMods` struct + WSTC vocabulary to
+  Actor (Actor.h:225–236,524), zero-initialized — 1 more pin.
+- Assessed the previously-unmeasured Scriptable.cpp at 47% and Scriptable.h at
+  95%: the remaining ~880 LOC are the spell-cast pipeline (CanCast/SpellCast/
+  CastSpell*End/DirectlyCast*/CreateProjectile/ModifyProjectile/
+  DisplaySpellCastMessage/SpellcraftCheck/CheckWildSurge/HandleHardcodedSurge),
+  which needs Spell/Projectile services. SetFloatingText is a dead declaration
+  upstream (no definition anywhere) — nothing to port. Refreshed the stale
+  meta.round (308 → 535) so the report header matches the decision log.
