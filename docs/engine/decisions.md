@@ -1018,3 +1018,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   fx_recitation_bad (0xfa) — 2 more pins.
 - HandleBonus is reimplemented locally (it is private to the FXOpcodes slice);
   the reverse-tohit feature arrives via ctx.hasFeature.
+
+## 2026-11-14 — round 447: FogRenderer DrawFog (Batch 71)
+
+- Advanced `FogRenderer`: DrawFog — the fog cell iteration with horizontal
+  coalescing of unexplored (opaque) and shrouded (transparent) cells, the
+  start/end clamp to the fog size, and the p0 screen origin — 3 more pins.
+- The cell drawing (FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders) is
+  the host raster seam (stubs); the iteration/coalescing logic is engine behavior.

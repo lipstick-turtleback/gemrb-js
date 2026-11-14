@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/FogRenderer.cpp core/FogRenderer.h
 // Purpose: FogRenderer implementation for core engine behavior.
-// Readiness: 30% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -105,4 +105,98 @@ export class FogRenderer {
 		if (!mask) return true;
 		return mask.getAt(p, false);
 	}
+
+	/** DrawFog (FogRenderer.cpp:46–108) — the fog cell iteration + horizontal
+	 * coalescing. The cell drawing is the host raster seam (stubs below). */
+	drawFog(mapData) {
+		const fogSize = mapData.fogSize;
+		const largeFog = mapData.largeFog;
+		this.vp = mapData.vp;
+		this.mapSize = mapData.mapSize;
+		const fogSizePoint = new FogPoint(fogSize.w, fogSize.h);
+		const clampFP = (fp) =>
+			new FogPoint(
+				Math.min(Math.max(fp.x, 0), fogSizePoint.x),
+				Math.min(Math.max(fp.y, 0), fogSizePoint.y),
+			);
+		this.start = clampFP(FogPoint.fromPoint(this.vp.origin));
+		this.end = clampFP(
+			FogPoint.fromPoint(this.vp.maximum()).add(new FogPoint(2 + largeFog, 2 + largeFog)),
+		);
+		this.p0 = new Point(
+			this.start.x * CELL_SIZE - this.vp.origin.x - (largeFog * CELL_SIZE) / 2,
+			this.start.y * CELL_SIZE - this.vp.origin.y - (largeFog * CELL_SIZE) / 2,
+		);
+		this.drawVPBorders();
+		for (let y = this.start.y; y < this.end.y; y++) {
+			let unexploredQueue = 0;
+			let shroudedQueue = 0;
+			let x = this.start.x;
+			for (; x < this.end.x; x++) {
+				const cell = new FogPoint(x, y);
+				if (this.isUncovered(cell, mapData.exploredMask)) {
+					if (unexploredQueue) {
+						this.fillFog(
+							this.convertFogPointToScreen(cell.x - unexploredQueue, cell.y),
+							unexploredQueue,
+							OPAQUE_FOG,
+						);
+						unexploredQueue = 0;
+					}
+					if (this.isUncovered(cell, mapData.visibleMask)) {
+						if (shroudedQueue) {
+							this.fillFog(
+								this.convertFogPointToScreen(cell.x - shroudedQueue, cell.y),
+								shroudedQueue,
+								TRANSPARENT_FOG,
+							);
+							shroudedQueue = 0;
+						}
+						this.drawVisibleCell(cell, mapData.visibleMask);
+					} else {
+						// coalesce horizontally adjacent shrouded cells.
+						++shroudedQueue;
+					}
+					this.drawExploredCell(cell, mapData.exploredMask);
+				} else {
+					// coalesce horizontally adjacent unexplored cells.
+					++unexploredQueue;
+					if (shroudedQueue) {
+						this.fillFog(
+							this.convertFogPointToScreen(cell.x - shroudedQueue, cell.y),
+							shroudedQueue,
+							TRANSPARENT_FOG,
+						);
+						shroudedQueue = 0;
+					}
+				}
+			}
+			if (shroudedQueue) {
+				this.fillFog(
+					this.convertFogPointToScreen(x - (shroudedQueue + unexploredQueue), y),
+					shroudedQueue,
+					TRANSPARENT_FOG,
+				);
+			}
+			if (unexploredQueue) {
+				this.fillFog(
+					this.convertFogPointToScreen(x - unexploredQueue, y),
+					unexploredQueue,
+					OPAQUE_FOG,
+				);
+			}
+		}
+	}
+
+	/** FillFog (FogRenderer.cpp:389–393) — host raster. */
+	fillFog(_p, _numRowItems, _flags) {}
+
+	/** DrawVisibleCell (FogRenderer.cpp:152–184) — host raster. */
+	drawVisibleCell(_p, _mask) {}
+
+	/** DrawExploredCell (FogRenderer.cpp:118–150) — host raster. */
+	drawExploredCell(_p, _mask) {}
+
+	/** DrawVPBorders (FogRenderer.cpp:343–387) — host raster. */
+	drawVPBorders() {}
 }

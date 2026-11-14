@@ -1755,9 +1755,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/FogRenderer.js",
 			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
-			"round": 429,
-			"notes": "FogMapData + FogPoint (32px cells) + FogDirection bitmask + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered; fog drawing (DrawFog/cells/vertices/smoothing) is the host raster seam",
-			"portPercent": 30
+			"round": 447,
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs",
+			"portPercent": 50
 		},
 		"core/FogRenderer.h": {
 			"loc": 127,
@@ -1766,10 +1766,10 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/FogRenderer.js",
-			"round": 429,
-			"notes": "FogMapData + FogPoint (32px cells) + FogDirection bitmask + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered; fog drawing (DrawFog/cells/vertices/smoothing) is the host raster seam",
+			"round": 447,
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs",
 			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
-			"portPercent": 30
+			"portPercent": 50
 		},
 		"core/FontManager.cpp": {
 			"loc": 12,

@@ -14,7 +14,9 @@ import {
 	FogMapData,
 	FogPoint,
 	FogRenderer,
+	OPAQUE_FOG,
 	Point,
+	Region,
 	TRANSPARENT_FOG,
 } from "../src/index.js";
 
@@ -60,4 +62,48 @@ test("IsUncovered mask check (FogRenderer.cpp:395–400)", () => {
 	const mask = { getAt: (p) => p.x === 1 };
 	assert.equal(fr.isUncovered(new FogPoint(1, 0), mask), true);
 	assert.equal(fr.isUncovered(new FogPoint(0, 0), mask), false);
+});
+
+// ── DrawFog cell iteration + coalescing ─────────────────────────────────────
+
+const mkMapData = (explored, visible) =>
+	new FogMapData(
+		{ getAt: () => explored },
+		{ getAt: () => visible },
+		new Region(0, 0, 64, 64),
+		{ w: 64, h: 64 },
+		{ w: 2, h: 2 },
+		0,
+	);
+
+test("DrawFog coalesces unexplored cells into opaque fills (FogRenderer.cpp:46–108)", () => {
+	const fr = new FogRenderer();
+	const fills = [];
+	fr.fillFog = (_p, n, flags) => fills.push([n, flags]);
+	fr.drawFog(mkMapData(false, false));
+	assert.equal(fills.length, 2, "one fill per row");
+	assert.deepEqual(fills[0], [2, OPAQUE_FOG]);
+});
+
+test("DrawFog visible cells draw without fills (FogRenderer.cpp:46–108)", () => {
+	const fr = new FogRenderer();
+	const fills = [];
+	let visible = 0;
+	let explored = 0;
+	fr.fillFog = (_p, n, flags) => fills.push([n, flags]);
+	fr.drawVisibleCell = () => visible++;
+	fr.drawExploredCell = () => explored++;
+	fr.drawFog(mkMapData(true, true));
+	assert.equal(fills.length, 0, "all visible → no fog fills");
+	assert.equal(visible, 4);
+	assert.equal(explored, 4);
+});
+
+test("DrawFog shrouded cells coalesce into transparent fills (FogRenderer.cpp:46–108)", () => {
+	const fr = new FogRenderer();
+	const fills = [];
+	fr.fillFog = (_p, n, flags) => fills.push([n, flags]);
+	fr.drawFog(mkMapData(true, false)); // explored but not visible → shrouded
+	assert.equal(fills.length, 2);
+	assert.deepEqual(fills[0], [2, TRANSPARENT_FOG]);
 });
