@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-38 files.
+37 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -29,7 +29,6 @@ their ledger disposition.
 | [core/MoviePlayer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.h)                                         | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
 | [core/PluginLoader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.cpp)                                   | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/PluginLoader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.h)                                       | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
-| [core/ProjectileServer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.h)                               | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)            | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.cpp)                                   | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.h)                                       | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/Sprite2D.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.cpp)                                           | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                            | —                | port   | not-started | 0%     |
@@ -62,7 +61,7 @@ their ledger disposition.
 
 ## Partial
 
-51 files.
+50 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -92,7 +91,6 @@ their ledger disposition.
 | [core/PathFinder.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinder.h)                                 | [PathFinder.js](../../packages/engine/src/core/PathFinder.js)                   | —                                                                          | port | partial | Unmeasured |
 | [core/Projectile.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Projectile.cpp)                             | [Projectile.js](../../packages/engine/src/core/Projectile.js)                   | —                                                                          | port | partial | 25%        |
 | [core/Projectile.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Projectile.h)                                 | [Projectile.js](../../packages/engine/src/core/Projectile.js)                   | —                                                                          | port | partial | 25%        |
-| [core/ProjectileServer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.cpp)                 | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)       | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Actor.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Actor.cpp)                 | [Actor.js](../../packages/engine/src/core/Scriptable/Actor.js)                  | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Actor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Actor.h)                     | [Actor.js](../../packages/engine/src/core/Scriptable/Actor.js)                  | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Container.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Container.cpp)         | [Container.js](../../packages/engine/src/core/Scriptable/Container.js)          | —                                                                          | port | partial | Unmeasured |
@@ -120,7 +118,7 @@ their ledger disposition.
 
 ## Complete
 
-232 files.
+234 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -215,6 +213,8 @@ their ledger disposition.
 | [core/Polygon.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Polygon.h)                                                 | [Polygon.js](../../packages/engine/src/core/Polygon.js)                              | —                                                                     | port   | verified | 100%   |
 | [core/PolymorphCache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PolymorphCache.h)                                   | [PolymorphCache.js](../../packages/engine/src/core/PolymorphCache.js)                | —                                                                     | port   | verified | 100%   |
 | [core/ProjectileMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileMgr.h)                                     | [ProjectileMgr.js](../../packages/engine/src/core/ProjectileMgr.js)                  | —                                                                     | port   | verified | 100%   |
+| [core/ProjectileServer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.cpp)                           | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)            | —                                                                     | port   | verified | 100%   |
+| [core/ProjectileServer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.h)                               | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)            | —                                                                     | port   | verified | 100%   |
 | [core/Region.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Region.cpp)                                               | [Region.js](../../packages/engine/src/core/Region.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/Region.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Region.h)                                                   | [Region.js](../../packages/engine/src/core/Region.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/Resource.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Resource.h)                                               | [Resource.js](../../packages/engine/src/core/Resource.js)                            | —                                                                     | port   | verified | 100%   |

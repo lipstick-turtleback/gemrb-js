@@ -278,6 +278,7 @@ export {
 	TravelData,
 } from "./core/Projectile.js";
 export { ProjectileMgr } from "./core/ProjectileMgr.js";
+export { AP_RESCNT, ProjectileServer } from "./core/ProjectileServer.js";
 export {
 	BasePoint,
 	Point,

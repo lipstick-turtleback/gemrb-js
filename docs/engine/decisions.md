@@ -685,3 +685,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - **Quirk kept verbatim:** leftward advance over literal pixels infinite-loops
   upstream too (`--pixelsToAdvance` moves away from 0 when negative and
   transQueue is 0); the test exercises forward navigation only.
+
+## 2026-11-14 — round 417: ProjectileServer (Batch 41)
+
+- Ported `ProjectileServer` (the projectile type registry), `verified` with 7
+  pins ([batch41-projectileserver.test.js](../../packages/engine/test/batch41-projectileserver.test.js)):
+  the gemprjtl/projectl IDS symbol loading (gemrb built-ins override game/mod
+  projectiles), areapro.2da explosion resources (254-row cap), PrepareSymbols/
+  AddSymbols (MAX_PROJ_IDX 0x1fff guard), GetExplosion (star/empty handling),
+  and the lazy PRO-load dispatch with the hardcoded explosion field fill
+  (Spread/VVCRes+PAF_VVC/Secondary/SoundRes/AreaSound/APFlags).
+- Deviations: core->LoadSymbol, gamedata.LoadTable/GetResourceStream, the
+  ProjectileMgr factory and Projectile factory/copy are injected (the concrete
+  PRO importer is a plugin); unique_ptr ownership collapses to JS references.

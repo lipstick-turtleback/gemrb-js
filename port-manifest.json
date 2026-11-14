@@ -3300,16 +3300,24 @@
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial",
-			"portPercent": null
+			"status": "verified",
+			"target": "packages/engine/src/core/ProjectileServer.js",
+			"tests": ["packages/engine/test/batch41-projectileserver.test.js"],
+			"round": 417,
+			"notes": "projectile registry: gemprjtl/projectl symbol loading (gemrb overrides), areapro explosions, PrepareSymbols/AddSymbols, GetExplosion, lazy PRO load + explosion field fill; symbol/table/projectile factories injected",
+			"portPercent": 100
 		},
 		"core/ProjectileServer.h": {
 			"loc": 79,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ProjectileServer.js",
+			"tests": ["packages/engine/test/batch41-projectileserver.test.js"],
+			"round": 417,
+			"notes": "projectile registry: gemprjtl/projectl symbol loading (gemrb overrides), areapro explosions, PrepareSymbols/AddSymbols, GetExplosion, lazy PRO load + explosion field fill; symbol/table/projectile factories injected",
+			"portPercent": 100
 		},
 		"core/Region.cpp": {
 			"loc": 269,
