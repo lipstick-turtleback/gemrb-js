@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/GameControl.cpp core/GUI/GameControl.h
 // Purpose: GameControl implementation for game controls and interface behavior.
-// Readiness: 50% (partial)
+// Readiness: 60% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -134,6 +134,9 @@ export class GameControl {
 	setDialogueFlags(value, mode) {
 		const updated = setBits(this.DialogueFlags, value, mode);
 		if (updated !== null) this.DialogueFlags = updated;
+		const ignore =
+			this.DialogueFlags & DF.IN_DIALOG || this.screenFlags & (1 << ScreenFlags.Cutscene);
+		this.services.setIgnoreEvents?.(ignore);
 	}
 
 	/** InDialog (GameControl.h:163). */
@@ -219,5 +222,48 @@ export class GameControl {
 	/** IsAnimated (GameControl.h:150) — always redraw unless disabled. */
 	isAnimated() {
 		return !this.isDisabled();
+	}
+
+	/** SetLastActor (GameControl.cpp:2808–2826). */
+	setLastActor(lastActor) {
+		if (this.lastActorID) {
+			const area = this.getCurrentArea();
+			if (!area) return;
+			const current = area.getActorByGlobalID(this.lastActorID);
+			if (current) current.setOver(false);
+			this.lastActorID = 0;
+		}
+		if (lastActor) {
+			this.lastActorID = lastActor.getGlobalID();
+			lastActor.setOver(true);
+		}
+	}
+
+	/** IsOverLastActor (GameControl.cpp:2828–2832). */
+	isOverLastActor(pos) {
+		const lastActor = this.lastActorID !== 0 ? this.getLastActor() : null;
+		return (
+			!!lastActor &&
+			lastActor.isOver({ x: pos.x + this.viewport.origin.x, y: pos.y + this.viewport.origin.y })
+		);
+	}
+
+	/** GetHoverObject (GameControl.cpp:2834–2838). */
+	getHoverObject() {
+		const lastActor = this.lastActorID !== 0 ? this.getLastActor() : null;
+		return lastActor !== null ? lastActor : this.overMe;
+	}
+
+	/** GetScalePercent (GameControl.cpp:2910–2913). */
+	getScalePercent() {
+		return 20 + this.zoomLevel * 5;
+	}
+
+	/** SetScalePercent (GameControl.cpp:2902–2908). */
+	setScalePercent(level, force) {
+		const oldScale = this.getScalePercent();
+		const value = Math.min(Math.max(level, 25), 160);
+		this.zoomLevel = Math.floor((value - 20) / 5);
+		this.services.scaleViewport?.(force ? oldScale : 100);
 	}
 }

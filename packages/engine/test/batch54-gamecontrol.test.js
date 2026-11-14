@@ -117,3 +117,50 @@ test("IsAnimated reflects disabled state (GameControl.h:150)", () => {
 	const gc2 = new GameControl(new Region(), { isDisabled: () => true });
 	assert.equal(gc2.isAnimated(), false);
 });
+
+// ── last actor / hover / display / scale ────────────────────────────────────
+
+test("SetLastActor toggles over state (GameControl.cpp:2808–2826)", () => {
+	const over = [];
+	const old = { getGlobalID: () => 1, setOver: (v) => over.push(["old", v]) };
+	const next = { getGlobalID: () => 2, setOver: (v) => over.push(["new", v]) };
+	const gc = new GameControl(new Region(), {
+		getCurrentArea: () => ({ getActorByGlobalID: (id) => (id === 1 ? old : null) }),
+	});
+	gc.lastActorID = 1;
+	gc.setLastActor(next);
+	assert.deepEqual(over, [
+		["old", false],
+		["new", true],
+	]);
+	assert.equal(gc.lastActorID, 2);
+});
+
+test("GetHoverObject / IsOverLastActor (GameControl.cpp:2828–2838)", () => {
+	const gc = new GameControl();
+	gc.overMe = { id: "infopoint" };
+	assert.equal(gc.getHoverObject(), gc.overMe, "no last actor → overMe");
+	const actor = { isOver: (p) => p.x === 15 };
+	const gc2 = new GameControl(new Region(), {
+		getCurrentArea: () => ({ getActorByGlobalID: () => actor }),
+	});
+	gc2.lastActorID = 5;
+	gc2.viewport = new Region(10, 0, 100, 100);
+	assert.equal(gc2.getHoverObject(), actor);
+	assert.equal(gc2.isOverLastActor({ x: 5, y: 0 }), true, "5 + viewport.x 10 = 15");
+});
+
+test("DisplayText / AlwaysRun / scale (GameControl.cpp:2876–2913)", () => {
+	const gc = new GameControl();
+	gc.setDisplayText("hello", 30);
+	assert.equal(gc.DisplayText, "hello");
+	assert.equal(gc.DisplayTextTime, 30);
+	gc.toggleAlwaysRun();
+	assert.equal(gc.AlwaysRun, true);
+	assert.equal(gc.getScalePercent(), 100, "zoomLevel 16 → 100%");
+	let scaled = null;
+	const gc2 = new GameControl(new Region(), { scaleViewport: (s) => (scaled = s) });
+	gc2.setScalePercent(200, false); // clamps to 160
+	assert.equal(gc2.getScalePercent(), 160);
+	assert.equal(scaled, 100);
+});

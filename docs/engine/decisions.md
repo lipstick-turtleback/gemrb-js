@@ -1282,3 +1282,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   AvatarStruct.StanceOverride to identity (upstream CharAnimations.cpp:81
   initializes StanceOverride[j]=j; the prior fill(0) was a porting bug). The
   animation resource loading remains the host raster seam.
+
+## 2026-11-14 — round 481: GameControl hover/scale (Batch 105)
+
+- Advanced `GameControl`: SetLastActor (the over-state toggle on the old/new
+  actor), IsOverLastActor (viewport-offset hit test), GetHoverObject (last
+  actor or overMe), SetDialogueFlags, SetDisplayText, ToggleAlwaysRun, and
+  Get/SetScalePercent (the 25-160 clamp and zoom-level math) — 7 more pins.
+  The setIgnoreEvents/setDictionary/scaleViewport services arrive via services.
