@@ -1362,3 +1362,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   spellid-based KnowSpell/HaveSpell/RemoveSpell overloads (with the resref
   numeric-suffix atoi match and sorcerer depletion) — 3 more pins. Added the
   IWD2 spell-type enum constants.
+
+## 2026-11-14 — round 489: Spellbook spellinfo (Batch 113)
+
+- Advanced `Spellbook`: the SpellExtHeader structure and the spellinfo list —
+  ClearSpellInfo, FindSpellInfo, AddSpellInfo (the ext-header RequiredLevel
+  selection + duplicate count), GenerateSpellInfo (from non-depleted memorized
+  spells), and GetSpellInfo/GetSpellInfoSize (the type-mask iteration) — 3 more
+  pins. The getSpell service arrives via services.

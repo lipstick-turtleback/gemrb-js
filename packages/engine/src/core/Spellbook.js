@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 65% (partial)
+// Readiness: 75% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -130,12 +130,34 @@ export class CRESpellMemorization {
 	}
 }
 
+/** SpellExtHeader (Spellbook.h:77–92) — a resolved memorized-spell entry. */
+export class SpellExtHeader {
+	constructor() {
+		this.level = 0;
+		this.count = 0;
+		this.type = 0;
+		this.headerindex = 0;
+		this.slot = 0;
+		this.SpellForm = 0;
+		this.memorisedIcon = "";
+		this.Target = 0;
+		this.TargetNumber = 0;
+		this.Range = 0;
+		this.Projectile = 0;
+		this.CastingTime = 0;
+		this.spellName = "";
+		this.strref = 0;
+	}
+}
+
 export class Spellbook {
-	/** @param {{hasFeature?: (f:number)=>boolean, innate?: number}} [services] */
+	/** @param {{hasFeature?: (f:number)=>boolean, innate?: number, getSpell?: Function}} [services] */
 	constructor(services = {}) {
 		this.services = services;
 		/** @type {CRESpellMemorization[][]} */
 		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);
+		/** @type {SpellExtHeader[]} */
+		this.spellinfo = [];
 		this.sorcerer = 0;
 		this.innate = services.innate ?? 0;
 	}
@@ -555,6 +577,92 @@ export class Spellbook {
 				(ms) => Number.parseInt(ms.SpellResRef.slice(4), 10) !== spellid,
 			);
 		}
+	}
+
+	/** ClearSpellInfo (Spellbook.cpp:960–963). */
+	clearSpellInfo() {
+		this.spellinfo.length = 0;
+	}
+
+	/** FindSpellInfo(level, type, name) (Spellbook.cpp:1025–1036). */
+	findSpellInfo(level, type, spellname) {
+		for (let i = this.spellinfo.length - 1; i >= 0; i--) {
+			const seh = this.spellinfo[i];
+			if (seh.level !== level || seh.type !== type || seh.spellName !== spellname) continue;
+			return seh;
+		}
+		return null;
+	}
+
+	/** AddSpellInfo (Spellbook.cpp:1038–1075) — resolve a spell's ext header. */
+	addSpellInfo(smLevel, smType, spellname, idx) {
+		const spl = this.services.getSpell?.(spellname, true);
+		if (!spl || spl.ext_headers.length < 1) return;
+		const existing = this.findSpellInfo(smLevel, smType, spellname);
+		if (existing) {
+			existing.count++;
+			return;
+		}
+		const seh = new SpellExtHeader();
+		this.spellinfo.push(seh);
+		seh.spellName = spellname;
+		// pick the highest ext header whose RequiredLevel is met.
+		let ehc = 0;
+		for (; ehc < spl.ext_headers.length - 1; ehc++) {
+			if (0 < spl.ext_headers[ehc + 1].RequiredLevel) break;
+		}
+		const eh = spl.ext_headers[ehc];
+		seh.headerindex = ehc;
+		seh.level = smLevel;
+		seh.type = smType;
+		seh.slot = idx;
+		seh.count = 1;
+		seh.SpellForm = eh.SpellForm;
+		seh.memorisedIcon = eh.memorisedIcon;
+		seh.Target = eh.Target;
+		seh.TargetNumber = eh.TargetNumber;
+		seh.Range = eh.Range;
+		seh.Projectile = eh.ProjectileAnimation;
+		seh.CastingTime = eh.CastingTime;
+		seh.strref = spl.SpellName;
+	}
+
+	/** GenerateSpellInfo (Spellbook.cpp:1109–1124) — from memorized spells. */
+	generateSpellInfo() {
+		this.clearSpellInfo();
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			for (const sm of this.spells[i]) {
+				for (let k = 0; k < sm.memorizedSpells.length; k++) {
+					const slot = sm.memorizedSpells[k];
+					if (!slot?.Flags) continue;
+					this.addSpellInfo(sm.Level, sm.Type, slot.SpellResRef, k);
+				}
+			}
+		}
+	}
+
+	/** GetSpellInfo (Spellbook.cpp:964–983) — iterate by type mask. */
+	getSpellInfo(type, startindex = 0) {
+		if (this.spellinfo.length === 0) this.generateSpellInfo();
+		let skip = startindex;
+		for (const seh of this.spellinfo) {
+			if (!(type & (1 << seh.type))) continue;
+			if (skip > 0) {
+				skip--;
+				continue;
+			}
+			return seh;
+		}
+		return null;
+	}
+
+	/** GetSpellInfoSize (Spellbook.cpp:984–1004). */
+	getSpellInfoSize(type = 0) {
+		if (this.spellinfo.length === 0) this.generateSpellInfo();
+		if (!type) return this.spellinfo.length;
+		let count = 0;
+		for (const seh of this.spellinfo) if ((1 << seh.type) & type) count++;
+		return count;
 	}
 }
 

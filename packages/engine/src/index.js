@@ -500,6 +500,7 @@ export {
 	NUM_IWD2_SPELLTYPES,
 	NUM_SPELLTYPES,
 	Spellbook,
+	SpellExtHeader,
 } from "./core/Spellbook.js";
 export { BlitFlags, Sprite2D } from "./core/Sprite2D.js";
 export { SpriteSheet } from "./core/SpriteSheet.js";

@@ -3977,10 +3977,10 @@
 			"wave": 1,
 			"status": "partial",
 			"purpose": "Known and memorized spells, level slots, charging, and casting stock.",
-			"round": 488,
+			"round": 489,
 			"tests": ["packages/engine/test/batch59-spellbook.test.js"],
-			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries (GetType/sections/alltypes) + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove; ORDERED_KNOWN_SPELLS + GenerateSpellInfo/spellinfo + CopyFrom later stages",
-			"portPercent": 65
+			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + SpellExtHeader/spellinfo (Generate/Add/Find/GetSpellInfo/GetSpellInfoSize); ORDERED_KNOWN_SPELLS + CopyFrom + SetCustomSpellInfo later stages",
+			"portPercent": 75
 		},
 		"core/Spellbook.h": {
 			"loc": 250,
@@ -3988,10 +3988,10 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"round": 488,
+			"round": 489,
 			"tests": ["packages/engine/test/batch59-spellbook.test.js"],
-			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries (GetType/sections/alltypes) + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove; ORDERED_KNOWN_SPELLS + GenerateSpellInfo/spellinfo + CopyFrom later stages",
-			"portPercent": 65
+			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + SpellExtHeader/spellinfo (Generate/Add/Find/GetSpellInfo/GetSpellInfoSize); ORDERED_KNOWN_SPELLS + CopyFrom + SetCustomSpellInfo later stages",
+			"portPercent": 75
 		},
 		"core/SpellMgr.h": {
 			"loc": 35,

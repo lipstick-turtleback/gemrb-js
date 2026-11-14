@@ -195,3 +195,59 @@ test("RemoveSpell by spellid (Spellbook.cpp:394–427)", () => {
 	sb.removeSpellById(2112);
 	assert.equal(sb.knowSpellById(2112), false);
 });
+
+// ── spellinfo (GenerateSpellInfo / AddSpellInfo / GetSpellInfo) ─────────────
+
+const mkSpell = (_name) => ({
+	SpellName: 100,
+	ext_headers: [
+		{
+			RequiredLevel: 0,
+			SpellForm: 1,
+			memorisedIcon: "icon",
+			Target: 2,
+			TargetNumber: 1,
+			Range: 30,
+			ProjectileAnimation: 5,
+			CastingTime: 3,
+		},
+	],
+});
+
+test("GenerateSpellInfo from memorized spells (Spellbook.cpp:1109–1124)", () => {
+	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
+	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
+	sb.addKnownSpell(ks);
+	sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0).SlotCountWithBonus = 2;
+	sb.memorizeSpell(ks, true);
+	sb.memorizeSpell(ks, true);
+	sb.generateSpellInfo();
+	assert.equal(sb.getSpellInfoSize(), 1, "duplicate memorized → one entry");
+	const seh = sb.getSpellInfo(1 << IE_SPELL_TYPE_WIZARD);
+	assert.equal(seh.count, 2);
+	assert.equal(seh.spellName, "SPWI112");
+	assert.equal(seh.Range, 30);
+	assert.equal(seh.Projectile, 5);
+	assert.equal(seh.CastingTime, 3);
+});
+
+test("GetSpellInfo type mask + startindex (Spellbook.cpp:964–1004)", () => {
+	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
+	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
+	sb.addKnownSpell(ks);
+	sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0).SlotCountWithBonus = 1;
+	sb.memorizeSpell(ks, true);
+	assert.equal(sb.getSpellInfoSize(1 << IE_SPELL_TYPE_WIZARD), 1);
+	assert.equal(sb.getSpellInfoSize(1 << 0), 0, "priest mask empty");
+	assert.equal(sb.getSpellInfo(1 << IE_SPELL_TYPE_WIZARD, 1), null, "startindex past end");
+});
+
+test("depleted spells excluded from spellinfo (Spellbook.cpp:1116–1118)", () => {
+	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
+	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
+	sb.addKnownSpell(ks);
+	sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0).SlotCountWithBonus = 1;
+	sb.memorizeSpell(ks, false); // not usable
+	sb.generateSpellInfo();
+	assert.equal(sb.getSpellInfoSize(), 0);
+});
