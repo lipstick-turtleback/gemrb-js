@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 50% (partial)
+// Readiness: 60% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,6 +20,23 @@
 // VideoBufferPtr shared_ptr/deque collapses to JS array references.
 
 import { Point, Region } from "../Region.js";
+import { Color } from "../RGBAColor.js";
+import { BlitFlags } from "../Sprite2D.js";
+
+// Identity gamma tables (the driver builds the real 2.2↔1.0 curves).
+const IDENTITY_GAMMA = Array.from({ length: 256 }, (_, i) => i);
+
+/** ApplyFlagsForColor (Video.cpp:267–291) — handle the color blit flags.
+ * Returns { color, flags } with the handled flags cleared. */
+export function applyFlagsForColor(inCol, flags) {
+	const outC = new Color(inCol.r, inCol.g, inCol.b, inCol.a);
+	let f = flags;
+	if (f & BlitFlags.HALFTRANS) outC.a = 128; // optimized half-transparency
+	if (f & BlitFlags.COLOR_MOD) f |= BlitFlags.MOD;
+	// clear handled flags.
+	f &= ~(BlitFlags.HALFTRANS | BlitFlags.GREY | BlitFlags.SEPIA | BlitFlags.COLOR_MOD);
+	return { color: outC, flags: f };
+}
 
 /** BufferFormat (Video.h:61–68). */
 export const BufferFormat = Object.freeze({
@@ -40,6 +57,8 @@ export class Video {
 		this.bpp = 0; // Video.h:76
 		this.fullscreen = false; // Video.h:77
 		this.EvntManager = null; // Video.h:73
+		this.Gamma10toGamma22 = IDENTITY_GAMMA; // Video.h:79
+		this.Gamma22toGamma10 = IDENTITY_GAMMA; // Video.h:80
 		this.buffers = []; // Video.h:82
 		this.drawingBuffers = []; // Video.h:86
 		this.drawingBuffer = null; // Video.h:88
@@ -139,5 +158,29 @@ export class Video {
 	/** SetEventMgr (Video.cpp:166–170). */
 	setEventMgr(evnt) {
 		this.EvntManager = evnt;
+	}
+
+	/** SpriteGetPixelSum (Video.cpp:243–265) — gamma-correct averaged downscale. */
+	spriteGetPixelSum(sprite, xbase, ybase, ratio) {
+		const count = ratio * ratio;
+		let r = 0;
+		let g = 0;
+		let b = 0;
+		let a = 0;
+		for (let x = 0; x < ratio; x++) {
+			for (let y = 0; y < ratio; y++) {
+				const c = sprite.getPixel(new Point(xbase * ratio + x, ybase * ratio + y));
+				r += this.Gamma22toGamma10[c.r];
+				g += this.Gamma22toGamma10[c.g];
+				b += this.Gamma22toGamma10[c.b];
+				a += this.Gamma22toGamma10[c.a];
+			}
+		}
+		return new Color(
+			this.Gamma10toGamma22[Math.floor(r / count)],
+			this.Gamma10toGamma22[Math.floor(g / count)],
+			this.Gamma10toGamma22[Math.floor(b / count)],
+			this.Gamma10toGamma22[Math.floor(a / count)],
+		);
 	}
 }

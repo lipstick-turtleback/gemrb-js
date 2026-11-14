@@ -575,7 +575,7 @@ export {
 	tintDst,
 } from "./core/Video/Pixels.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
-export { BufferFormat, Video } from "./core/Video/Video.js";
+export { applyFlagsForColor, BufferFormat, Video } from "./core/Video/Video.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,

@@ -4678,9 +4678,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": ["packages/engine/test/batch52-video.test.js"],
-			"round": 444,
-			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + CreateDisplay/SetScreenClip/ToggleFullscreenMode/SetFullscreenMode/GetFullscreenMode/SetEventMgr/DestroyBuffers; drawing primitives/SwapBuffers/display driver are the host video seam",
-			"portPercent": 50
+			"round": 454,
+			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables); drawing primitives/SwapBuffers/display driver are the host video seam",
+			"portPercent": 60
 		},
 		"core/Video/Video.h": {
 			"loc": 211,
@@ -4690,9 +4690,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": ["packages/engine/test/batch52-video.test.js"],
-			"round": 444,
-			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + CreateDisplay/SetScreenClip/ToggleFullscreenMode/SetFullscreenMode/GetFullscreenMode/SetEventMgr/DestroyBuffers; drawing primitives/SwapBuffers/display driver are the host video seam",
-			"portPercent": 50
+			"round": 454,
+			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables); drawing primitives/SwapBuffers/display driver are the host video seam",
+			"portPercent": 60
 		},
 		"core/WorldMap.cpp": {
 			"loc": 565,

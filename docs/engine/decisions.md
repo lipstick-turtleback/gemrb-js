@@ -1075,3 +1075,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   StopSound/UpdateSound/ApplyDefault/Payload stubs — 3 more pins.
 - The sound/payload/default-spell are host/later-stage seams; the travel state
   machine is engine behavior.
+
+## 2026-11-14 — round 454: Video color flags + pixel sum (Batch 78)
+
+- Advanced `Video`: ApplyFlagsForColor (the HALFTRANS→128 / COLOR_MOD→MOD flag
+  handling with the handled-flag clearing) and SpriteGetPixelSum (the
+  gamma-correct averaged downscale over a ratio block, with identity gamma
+  tables the driver overrides) — 2 more pins.
+- The drawing primitives / SwapBuffers / display driver remain the host video
+  seam.

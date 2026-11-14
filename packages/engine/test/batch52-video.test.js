@@ -6,7 +6,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BufferFormat, Region, Size, Video } from "../src/index.js";
+import {
+	applyFlagsForColor,
+	BlitFlags,
+	BufferFormat,
+	Color,
+	Region,
+	Size,
+	Video,
+} from "../src/index.js";
 
 const mkBuf = (w, h) => ({ size: () => new Size(w, h) });
 
@@ -94,4 +102,32 @@ test("ToggleFullscreenMode / SetEventMgr / DestroyBuffers (Video.cpp:31–170)",
 	v.buffers.push(mkBuf(1, 1));
 	v.destroyBuffers();
 	assert.equal(v.buffers.length, 0);
+});
+
+// ── color flags / pixel sum ─────────────────────────────────────────────────
+
+test("ApplyFlagsForColor halftrans + color-mod (Video.cpp:267–291)", () => {
+	const { color, flags } = applyFlagsForColor(
+		new Color(10, 20, 30, 255),
+		BlitFlags.HALFTRANS | BlitFlags.COLOR_MOD,
+	);
+	assert.equal(color.a, 128, "halftrans → 128");
+	assert.ok(flags & BlitFlags.MOD, "color-mod → MOD");
+	assert.equal(flags & BlitFlags.HALFTRANS, 0, "handled flags cleared");
+	assert.equal(flags & BlitFlags.COLOR_MOD, 0);
+});
+
+test("SpriteGetPixelSum averages a ratio block (Video.cpp:243–265)", () => {
+	const v = new Video();
+	// 2x2 sprite: pixels 10,20,30,40 → average 25
+	const pixels = new Map([
+		["0,0", 10],
+		["1,0", 20],
+		["0,1", 30],
+		["1,1", 40],
+	]);
+	const sprite = { getPixel: (p) => new Color(pixels.get(`${p.x},${p.y}`), 0, 0, 255) };
+	const sum = v.spriteGetPixelSum(sprite, 0, 0, 2);
+	assert.equal(sum.r, 25);
+	assert.equal(sum.a, 255);
 });
