@@ -1534,3 +1534,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Game`: GetDream — the day/night area dream selection with the
   area-type (forest/city/dungeon) restmovies fallback — 1 more pin. Added the
   restmovies field.
+
+## 2026-11-14 — round 512: Actor encumbrance/armor failure (Batch 136)
+
+- Advanced `Actor`: GetMaxEncumbrance (the strength-table weight limit with the
+  encmod kit percent and StrongBack +50%), GetEncumbranceFactor (the 1/2/
+  can't-move load bands), and GetArmorFailure/GetTotalArmorFailure (the IWD2
+  armor+shield spell-failure sum) — 4 more pins.

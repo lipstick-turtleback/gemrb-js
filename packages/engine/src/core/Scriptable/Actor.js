@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 60% (partial)
+// Readiness: 63% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -920,6 +920,53 @@ export class Actor extends Movable {
 		result.shield = shieldPenalty;
 		result.total = -penalty;
 		return result;
+	}
+
+	/** GetMaxEncumbrance (Actor.cpp:2609–2621) — strength-based weight limit. */
+	getMaxEncumbrance() {
+		const s = this.services;
+		let max = s.getStrengthBonus?.(3, this.getStat(IE.IE_STR), this.getStat(IE.IE_STREXTRA)) ?? 0;
+		const encMod = s.loadTable?.("encmod");
+		if (encMod) {
+			const kit = this.getStat(IE.IE_KIT);
+			const mod = encMod.queryFieldSigned?.(this.getKitName?.(kit), "ENCUMBRANCE_MOD_PERCENT") ?? 0;
+			max = Math.floor((max * (mod + 100)) / 100);
+		}
+		if (this.getFeat?.(Feat.StrongBack)) max += Math.floor(max / 2);
+		return max;
+	}
+
+	/** GetEncumbranceFactor (Actor.cpp:2623–2641) — speed divisor by load. */
+	getEncumbranceFactor(_feedback = false) {
+		const inventory = this.inventory ?? this.services.inventory;
+		const encumbrance = inventory?.getWeight?.() ?? 0;
+		const maxWeight = this.getMaxEncumbrance();
+		if (encumbrance <= maxWeight || (this.BaseStats[IE.IE_EA] > IE.EA_GOODCUTOFF && !this.third))
+			return 1;
+		if (encumbrance <= maxWeight * 2) return 2; // half speed
+		return 123456789; // large enough to round to 0 as a divisor
+	}
+
+	/** GetArmorFailure (Actor.cpp:2643–2657) — armor/shield spell failure. */
+	getArmorFailure() {
+		const result = { armor: 0, shield: 0, total: 0 };
+		if (!this.third) return result;
+		const s = this.services;
+		const inventory = this.inventory ?? s.inventory;
+		const armorType = inventory?.getArmorItemType?.() ?? 0;
+		const penalty = s.getArmorFailure?.(armorType) ?? 0;
+		result.armor = penalty;
+		const shieldType = inventory?.getShieldItemType?.() ?? 0;
+		const shieldPenalty = s.getShieldPenalty?.(shieldType) ?? 0;
+		result.shield = shieldPenalty;
+		result.total = -(penalty + shieldPenalty);
+		return result;
+	}
+
+	/** GetTotalArmorFailure (Actor.cpp:2659–2664). */
+	getTotalArmorFailure() {
+		const r = this.getArmorFailure();
+		return r.armor + r.shield;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */

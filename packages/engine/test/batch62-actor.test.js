@@ -303,3 +303,38 @@ test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:2562�
 	r = a.getArmorSkillPenalty(1);
 	assert.equal(r.armor, 3, "magical -1");
 });
+
+// ── encumbrance / armor failure (round 512) ─────────────────────────────────
+
+test("GetMaxEncumbrance strength + StrongBack (Actor.cpp:2609–2621)", () => {
+	const a = new Actor();
+	a.services = { getStrengthBonus: () => 100 };
+	a.getFeat = () => 0;
+	assert.equal(a.getMaxEncumbrance(), 100);
+	a.getFeat = () => 1; // StrongBack
+	assert.equal(a.getMaxEncumbrance(), 150, "+50%");
+});
+
+test("GetEncumbranceFactor load bands (Actor.cpp:2623–2641)", () => {
+	const a = new Actor();
+	a.services = { getStrengthBonus: () => 100, inventory: { getWeight: () => 50 } };
+	a.getFeat = () => 0;
+	assert.equal(a.getEncumbranceFactor(), 1, "under limit");
+	a.services.inventory.getWeight = () => 150;
+	assert.equal(a.getEncumbranceFactor(), 2, "half speed");
+	a.services.inventory.getWeight = () => 300;
+	assert.equal(a.getEncumbranceFactor(), 123456789, "can't move");
+});
+
+test("GetArmorFailure / GetTotalArmorFailure (Actor.cpp:2643–2664)", () => {
+	const a = new Actor();
+	assert.equal(a.getTotalArmorFailure(), 0, "non-IWD2");
+	a.third = true;
+	a.services = { getArmorFailure: () => 3, getShieldPenalty: () => 2 };
+	a.inventory = { getArmorItemType: () => 1, getShieldItemType: () => 1 };
+	const r = a.getArmorFailure();
+	assert.equal(r.armor, 3);
+	assert.equal(r.shield, 2);
+	assert.equal(r.total, -5);
+	assert.equal(a.getTotalArmorFailure(), 5);
+});
