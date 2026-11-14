@@ -13,6 +13,7 @@ import {
 	formatName,
 	formatSimple,
 	GUIColors,
+	HCStrings,
 	ScriptableType,
 } from "../src/index.js";
 
@@ -37,7 +38,7 @@ test("markup format strings (DisplayMessage.cpp:13–18)", () => {
 test("getAllColors / getColorName / getColor (DisplayMessage.cpp:228–251)", () => {
 	const colorTable = { getRowName: (i) => (i === GUIColors.WHITE ? "WHITE" : `C${i}`) };
 	const dm = new DisplayMessage({
-		loadTable: () => colorTable,
+		loadTable: (name) => (name === "colors" ? colorTable : null),
 		getColor: (name) => (name === "WHITE" ? new Color(255, 255, 255, 255) : null),
 	});
 	assert.equal(dm.getColorName(GUIColors.WHITE), "WHITE");
@@ -73,4 +74,75 @@ test("displayMarkupString / displayString dispatch to sink (DisplayMessage.cpp:1
 	const dm2 = new DisplayMessage({});
 	dm2.displayString("overhead", new Color(0, 0, 0, 255), { overHead: overhead });
 	assert.equal(overhead.text, "overhead");
+});
+
+// ── stage 2: StrRefs + DisplayConstantString family ─────────────────────────
+
+const stringsTable = {
+	queryFieldAsStrRef: (i) => 1000 + i,
+	queryField: (_i, c) => (c === 1 ? "*" : ""),
+	queryDefault: () => "*",
+};
+const colorsTable = { getRowName: (i) => `C${i}` };
+const mkDm = (extra = {}) =>
+	new DisplayMessage({
+		loadTable: (name) =>
+			name === "strings" ? stringsTable : name === "colors" ? colorsTable : null,
+		getString: (ref) => `str${ref}`,
+		getColor: () => new Color(255, 255, 255, 255),
+		displayMarkup: (t) => appended.push(t),
+		displayMessage: (t) => appended.push(t),
+		...extra,
+	});
+let appended = [];
+
+test("StrRefs loads the strings table (DisplayMessage.cpp:30–66,112–127)", () => {
+	const dm = mkDm();
+	assert.equal(dm.getStringReference(0), 1000);
+	assert.equal(dm.getStringReference(5), 1005);
+	assert.equal(dm.hasStringReference(0), true);
+	assert.equal(dm.hasStringReference(HCStrings.count + 1), false);
+});
+
+test("DisplayConstantString resolves + dispatches (DisplayMessage.cpp:186–192)", () => {
+	appended = [];
+	const dm = mkDm();
+	dm.displayConstantString(0, GUIColors.WHITE, null);
+	assert.ok(appended.some((t) => t.includes("str1000")));
+});
+
+test("DisplayConstantStringValue formats value (DisplayMessage.cpp:269–275)", () => {
+	appended = [];
+	const dm = mkDm();
+	dm.displayConstantStringValue(0, GUIColors.WHITE, 42);
+	assert.ok(appended[0].includes("str1000: 42"));
+});
+
+test("DisplayConstantStringName with speaker (DisplayMessage.cpp:292–299)", () => {
+	appended = [];
+	const dm = mkDm({
+		getPalette16: () => Array.from({ length: 16 }, () => new Color(100, 100, 100, 255)),
+	});
+	const actor = { Type: ScriptableType.ST_ACTOR, getDefaultName: () => "Bob", getBase: () => 5 };
+	dm.displayConstantStringName(0, GUIColors.WHITE, actor);
+	assert.ok(appended[0].includes("Bob"));
+	assert.ok(appended[0].includes("str1000"));
+});
+
+test("StrRefs PST personalized flags=-1 (DisplayMessage.cpp:78–84)", () => {
+	const pstTable = {
+		queryFieldAsStrRef: (i) => 2000 + i,
+		queryField: (i, c) => (c === 1 ? (i === 0 ? "5:6" : "0") : ""),
+		queryDefault: () => "*",
+	};
+	const dm = new DisplayMessage({
+		loadTable: (name) => (name === "strings" ? pstTable : null),
+	});
+	// idx 0 has flags=-1, extraRefs [5,6]; specific 8 (Annah) → first ref.
+	const annah = { Type: ScriptableType.ST_ACTOR, getStat: () => 8 };
+	assert.equal(dm.getStringReference(0, annah), 5);
+	const other = { Type: ScriptableType.ST_ACTOR, getStat: () => 3 };
+	assert.equal(dm.getStringReference(0, other), 6);
+	const tno = { Type: ScriptableType.ST_ACTOR, getStat: () => 2 };
+	assert.equal(dm.getStringReference(0, tno), 2000, "TNO uses base table");
 });

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/DisplayMessage.cpp core/DisplayMessage.h
 // Purpose: DisplayMessage implementation for core engine behavior.
-// Readiness: 35% (partial) / 40% (partial)
+// Readiness: 70% (partial) / 80% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,8 +22,11 @@
 // returns {name, color} (the C++ uses an out-param).
 
 import { IE } from "../includes/ie_stats.js";
+import { HCStrings } from "../includes/strrefs.js";
 import { ScriptableType } from "./Core.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
+
+const STRREF_INVALID = -1; // ieStrRef::INVALID
 
 /** GUIColors (DisplayMessage.h:18–47). */
 export const GUIColors = Object.freeze({
@@ -70,11 +73,87 @@ export const formatNameString = (nameColor, name, textColor, text, value) =>
 	`[color=${hex(nameColor)}]${name} - [/color][p][color=${hex(textColor)}]${text}: ${value}[/color][/p]`;
 export const formatSimple = (text) => `[p]${text}[/p]`;
 
+/** StrRefs (DisplayMessage.h:52–62, DisplayMessage.cpp:24–118) — the HCStrings
+ * verbal-constant table, with PST personalized-string flags. */
+class StrRefs {
+	constructor() {
+		this.loadedTable = "";
+		this.table = new Array(HCStrings.count).fill(STRREF_INVALID);
+		this.flags = new Array(HCStrings.count).fill(0);
+		this.extraRefs = new Map();
+	}
+
+	/** LoadTable (DisplayMessage.cpp:30–66). */
+	loadTable(name, loadTable) {
+		const tab = loadTable(name);
+		if (!tab) return false;
+		for (let i = 0; i < HCStrings.count; i++) this.table[i] = tab.queryFieldAsStrRef(i, 0);
+		this.loadedTable = name;
+		// only pst has flags and complications.
+		if (tab.queryField(0, 1) !== tab.queryDefault()) {
+			for (let i = 0; i < HCStrings.count; i++) {
+				const flag = tab.queryField(i, 1);
+				if (flag.length === 1) {
+					this.flags[i] = flag.charCodeAt(0) - 48; // '0'
+				} else {
+					this.flags[i] = -1;
+					const parts = flag.split(":");
+					this.extraRefs.set(i, [Number.parseInt(parts[0], 10), Number.parseInt(parts[1], 10)]);
+				}
+			}
+		}
+		return true;
+	}
+
+	/** Get (DisplayMessage.cpp:68–110) — PST personalized strings. */
+	get(idx, speaker) {
+		if (idx < HCStrings.count) {
+			if (this.flags[idx] === 0 || !speaker || speaker.Type !== ScriptableType.ST_ACTOR) {
+				return this.table[idx];
+			}
+			const specific = speaker.getStat?.(IE.IE_SPECIFIC);
+			if (this.flags[idx] === -1) {
+				if (specific === 2) return this.table[idx]; // TNO
+				if (specific === 8) return this.extraRefs.get(idx)[0]; // Annah
+				return this.extraRefs.get(idx)[1]; // anyone else
+			}
+			// flags mode 1 and 2: PC index → personalized feedback offset.
+			const spec2offset = [0, 7, 5, 6, 4, 3, 2, 1];
+			let pcOffset;
+			if (specific >= 2 && specific <= 9) pcOffset = spec2offset[specific - 2];
+			else if (this.flags[idx] === 2) pcOffset = spec2offset.length;
+			else pcOffset = 6; // Ignus fallback
+			return this.table[idx] + pcOffset;
+		}
+		return STRREF_INVALID;
+	}
+}
+
 /** DisplayMessage (DisplayMessage.h:50–142). */
 export class DisplayMessage {
 	constructor(services = {}) {
 		this.services = services;
+		this.SRefs = new StrRefs();
+		this.loadStringRefs(); // DisplayMessage.cpp:130
 		this.GUIColorNames = this.getAllColors(); // DisplayMessage.cpp:131
+	}
+
+	/** LoadStringRefs (DisplayMessage.cpp:112–118). */
+	loadStringRefs() {
+		const stringTableName = "strings";
+		if (this.SRefs.loadedTable !== stringTableName && this.services.loadTable) {
+			this.SRefs.loadTable(stringTableName, this.services.loadTable);
+		}
+	}
+
+	/** GetStringReference (DisplayMessage.cpp:120–123). */
+	getStringReference(idx, speaker = null) {
+		return this.SRefs.get(idx, speaker);
+	}
+
+	/** HasStringReference (DisplayMessage.cpp:124–127). */
+	hasStringReference(idx) {
+		return this.SRefs.get(idx, null) !== STRREF_INVALID;
 	}
 
 	/** GetAllColors (DisplayMessage.cpp:228–237) — colors.2da row names. */
@@ -152,9 +231,72 @@ export class DisplayMessage {
 		if (target?.overHead) target.overHead.setText(text);
 	}
 
-	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp) — name prefix. */
+	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:336–349). */
 	displayStringName(text, color, speaker) {
-		const { name, color: nameColor } = this.getSpeakerColor(speaker);
-		this.displayMarkupString(formatName(nameColor, name, color, text));
+		if (!text.length || text === " ") return;
+		const { name, color: speaker_color } = this.getSpeakerColor(speaker);
+		if (name.length === 0) {
+			this.displayString(text, color, null);
+		} else {
+			this.displayMarkupString(formatName(speaker_color, name, color, text));
+		}
+	}
+
+	/** DisplayString(stridx, color, flags) (DisplayMessage.cpp:194–198). */
+	displayStringRef(stridx, color, flags = 0) {
+		if (stridx === STRREF_INVALID) return;
+		this.displayString(this.services.getString?.(stridx, flags) ?? "", color, null);
+	}
+
+	/** DisplayConstantString (DisplayMessage.cpp:186–192). */
+	displayConstantString(stridx, color, target = null) {
+		if (stridx > HCStrings.count) return;
+		const text = this.services.getString?.(this.SRefs.get(stridx, target), 0) ?? "";
+		this.displayString(text, this.getColor(color), target);
+	}
+
+	/** DisplayConstantStringValue (DisplayMessage.cpp:269–275). */
+	displayConstantStringValue(stridx, color, value) {
+		if (stridx > HCStrings.count) return;
+		const text = this.services.getString?.(this.SRefs.get(stridx, null), 0) ?? "";
+		this.displayMarkupString(formatValue(this.getColor(color), text, value));
+	}
+
+	/** DisplayConstantStringName (DisplayMessage.cpp:292–299). */
+	displayConstantStringName(stridx, color, speaker) {
+		if (stridx > HCStrings.count || !speaker) return;
+		const text = this.services.getString?.(this.SRefs.get(stridx, speaker), 0) ?? "";
+		this.displayStringName(text, this.getColor(color), speaker);
+	}
+
+	/** DisplayConstantStringNameValue (DisplayMessage.cpp:305–312). */
+	displayConstantStringNameValue(stridx, color, speaker, value) {
+		if (stridx > HCStrings.count || !speaker) return;
+		const fmt = this.services.getString?.(this.SRefs.get(stridx, speaker), 0) ?? "";
+		this.displayStringName(fmt.replace("{}", value), this.getColor(color), speaker);
+	}
+
+	/** DisplayConstantStringAction (DisplayMessage.cpp:314–325). */
+	displayConstantStringAction(stridx, color, attacker, target) {
+		if (stridx > HCStrings.count) return;
+		const a = this.getSpeakerColor(attacker);
+		const t = this.getSpeakerColor(target);
+		const used_color = this.getColor(color);
+		const text = this.services.getString?.(this.SRefs.get(stridx, attacker), 0) ?? "";
+		this.displayMarkupString(formatAction(a.color, a.name, used_color, text, t.name));
+	}
+
+	/** DisplayConstantStringNameString (DisplayMessage.cpp:277–290). */
+	displayConstantStringNameString(stridx, color, stridx2, actor) {
+		if (stridx > HCStrings.count) return;
+		const { name, color: actor_color } = this.getSpeakerColor(actor);
+		const used_color = this.getColor(color);
+		const text = this.services.getString?.(this.SRefs.get(stridx, actor), 0) ?? "";
+		const text2 = this.services.getString?.(this.SRefs.get(stridx2, actor), 0) ?? "";
+		if (text2 !== "") {
+			this.displayMarkupString(formatNameString(actor_color, name, used_color, text, text2));
+		} else {
+			this.displayMarkupString(formatName(used_color, name, used_color, text));
+		}
 	}
 }

@@ -631,3 +631,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   rendering-layer split). GetSpeakerColor returns {name, color} (C++ out-param).
 - Stage 2 (deferred): the StrRefs HCStrings table (PST personalized strings)
   and the DisplayConstantString* family.
+
+## 2026-11-14 — round 412: DisplayMessage stage 2 — StrRefs (Batch 36)
+
+- Ported the DisplayMessage StrRefs (the HCStrings verbal-constant table):
+  LoadTable (strings.2da + the PST flags column), Get (the PST personalized
+  string logic — flags=-1 extraRefs for TNO/Annah, flags 1/2 PC-offset via
+  IE_SPECIFIC), GetStringReference/HasStringReference, and the
+  DisplayConstantString* family (Value/Name/NameValue/Action/NameString) plus
+  the full DisplayStringName (empty-name fallback) — 5 more pins.
+- The core->GetString sink is injected; the markup uses the stage-1 format
+  helpers. Remaining: DisplayMsgAtLocation/DisplayMsgCentered/
+  DisplayRollStringName and the STRING_FLAGS handling.
