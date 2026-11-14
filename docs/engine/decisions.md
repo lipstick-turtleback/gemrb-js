@@ -1477,3 +1477,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   slot removal, InParty renumbering, and move to the NPC roster) — 2 more
   pins. Added the JP_* flag constants; the kit/portrait/quickslot refreshes
   arrive via optional actor/service hooks.
+
+## 2026-11-14 — round 504: Actor ability AC bonuses (Batch 128)
+
+- Advanced `Actor`: GetDexterityAC (the non-IWD2 dex-table bonus and the IWD2
+  ability bonus with the 8-spell-failure armor cap + blindness negation) and
+  GetWisdomAC (the monk wisdom bonus, negated by armor) — 2 more pins.

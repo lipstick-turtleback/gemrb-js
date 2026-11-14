@@ -3571,10 +3571,10 @@
 				"packages/engine/test/rest-interrupt.test.js",
 				"packages/engine/test/batch62-actor.test.js"
 			],
-			"round": 502,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + GetNumberOfAttacks; class/kit tables + equipment/sound/animation getters later stages",
+			"round": 504,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + GetDexterityAC/GetWisdomAC; class/kit tables + equipment/sound/animation getters later stages",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"portPercent": 50
+			"portPercent": 52
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3597,9 +3597,9 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/batch62-actor.test.js"
 			],
-			"round": 502,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + GetNumberOfAttacks; class/kit tables + equipment/sound/animation getters later stages",
-			"portPercent": 50
+			"round": 504,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + GetDexterityAC/GetWisdomAC; class/kit tables + equipment/sound/animation getters later stages",
+			"portPercent": 52
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,

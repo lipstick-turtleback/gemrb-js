@@ -165,3 +165,32 @@ test("GetNumberOfAttacks IWD2 dual-wield + haste (Actor.cpp:2650–2677)", () =>
 	a.Modified[IE.IE_STATE_ID] = IE.STATE_HASTED;
 	assert.equal(a.getNumberOfAttacks(), 7, "+ haste 2");
 });
+
+// ── dexterity / wisdom AC (round 504) ───────────────────────────────────────
+
+test("GetDexterityAC non-IWD2 + armor cap + blind (Actor.cpp:2364–2388)", () => {
+	const a = new Actor();
+	a.services = { getDexterityBonus: (type, dex) => (type === 2 ? dex - 10 : 0) };
+	a.Modified[IE.IE_DEX] = 16;
+	assert.equal(a.getDexterityAC(), 6);
+	a.third = true;
+	a.getAbilityBonus = () => 5;
+	a.services = { getArmorFailure: () => 3 }; // cap = 8-3 = 5
+	assert.equal(a.getDexterityAC(), 5, "capped at 5");
+	a.services = { getArmorFailure: () => 6 }; // cap = 2
+	assert.equal(a.getDexterityAC(), 2, "capped at 2");
+	a.Modified[IE.IE_STATE_ID] = IE.STATE_BLIND;
+	assert.equal(a.getDexterityAC(), 0, "blind negates");
+});
+
+test("GetWisdomAC monk bonus (Actor.cpp:2390–2401)", () => {
+	const a = new Actor();
+	assert.equal(a.getWisdomAC(), 0, "non-IWD2");
+	a.third = true;
+	a.Modified[IE.IE_LEVELMONK] = 3;
+	a.getAbilityBonus = () => 4;
+	a.getTotalArmorFailure = () => 0;
+	assert.equal(a.getWisdomAC(), 4);
+	a.getTotalArmorFailure = () => 1;
+	assert.equal(a.getWisdomAC(), 0, "armor negates");
+});

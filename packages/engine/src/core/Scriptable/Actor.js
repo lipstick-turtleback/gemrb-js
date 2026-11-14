@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 50% (partial)
+// Readiness: 52% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -691,6 +691,41 @@ export class Actor extends Movable {
 			}
 		}
 		return base + bonus;
+	}
+
+	/** GetDexterityAC (Actor.cpp:2364–2388) — dex AC bonus with armor cap. */
+	getDexterityAC() {
+		const s = this.services;
+		if (!this.third) {
+			return s.getDexterityBonus?.(2 /* STAT_DEX_AC */, this.getStat(IE.IE_DEX)) ?? 0;
+		}
+		let dexbonus = this.getAbilityBonus(IE.IE_DEX);
+		if (dexbonus) {
+			// max dex bonus derived from 8-spell failure (robes have no limit).
+			const inventory = this.inventory ?? s.inventory;
+			const armtype = inventory?.getArmorItemType?.() ?? 0;
+			let armor = s.getArmorFailure?.(armtype) ?? 0;
+			if (armor) {
+				armor = 8 - armor;
+				if (dexbonus > armor) dexbonus = armor;
+			}
+			// blindness negates the dex bonus.
+			if (this.getStat(IE.IE_STATE_ID) & IE.STATE_BLIND && !this.getFeat?.(Feat.BlindFight)) {
+				dexbonus = 0;
+			}
+		}
+		return dexbonus;
+	}
+
+	/** GetWisdomAC (Actor.cpp:2390–2401) — monk wisdom AC bonus. */
+	getWisdomAC() {
+		if (!this.third || !this.getStat(IE.IE_LEVELMONK)) return 0;
+		let bonus = 0;
+		// any armor equipped negates the bonus.
+		if ((this.getTotalArmorFailure?.() ?? 0) === 0) {
+			bonus = this.getAbilityBonus(IE.IE_WIS);
+		}
+		return bonus;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
