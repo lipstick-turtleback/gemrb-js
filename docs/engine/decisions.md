@@ -1678,3 +1678,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   TryUnlock overrides that unlock on success — 6 more pins. Fixed the ledger
   target (was unset) and assessed Container.cpp at 80% (Draw/RefreshGroundIcons
   rendering host-side).
+
+## 2026-11-14 — round 531: TileMap registries/position lookups (Batch 155)
+
+- Ported `TileMap`: AddContainer/AddDoor (registry push), GetMapSize (64px per
+  cell), GetDoorByPosition (either toOpen point), GetContainerByPosition (type
+  filter + empty-pile skip), CleanupContainer (remove emptied ground pile) — 6
+  more pins. Assessed the previously-unmeasured TileMap.cpp at 65% (overlay/tile
+  rendering + AutoLockDoors/UpdateDoors remain).

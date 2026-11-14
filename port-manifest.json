@@ -4515,13 +4515,14 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. GetTravelTo resolves linked travel regions for cross-area approach.",
+			"notes": "entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer; overlays/tiles rendering + AutoLockDoors/UpdateDoors later",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
-				"packages/engine/test/walk-step.test.js"
+				"packages/engine/test/walk-step.test.js",
+				"packages/engine/test/batch66-tilemap.test.js"
 			],
-			"round": 368,
-			"portPercent": null
+			"round": 531,
+			"portPercent": 65
 		},
 		"core/TileMap.h": {
 			"loc": 95,
@@ -4535,8 +4536,8 @@
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 364,
-			"portPercent": null
+			"round": 531,
+			"portPercent": 70
 		},
 		"core/TileOverlay.cpp": {
 			"loc": 96,

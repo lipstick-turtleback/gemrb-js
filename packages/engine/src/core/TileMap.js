@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/TileMap.cpp core/TileMap.h
 // Purpose: TileMap implementation for core engine behavior.
-// Readiness: partial, unmeasured
+// Readiness: 65% (partial) / 70% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -10,6 +10,8 @@
 // TileMap.cpp entity registries and InfoPoint lookup. Tile overlays are separate.
 
 import { ScriptableType } from "./Core.js";
+import { Size } from "./Region.js";
+import { IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { InfoPoint } from "./Scriptable/InfoPoint.js";
 import { IF, INFO_DOOR, PORTAL_CURSOR, TRAP } from "./Scriptable/Scriptable.js";
 
@@ -75,5 +77,58 @@ export class TileMap {
 
 	getContainer(name) {
 		return this.containers.find((container) => container.getScriptName() === name) ?? null;
+	}
+
+	/** AddContainer / AddDoor (TileMap.cpp) — registry push (host builds the Door). */
+	addContainer(c) {
+		this.containers.push(c);
+	}
+
+	addDoor(door) {
+		this.doors.push(door);
+		return door;
+	}
+
+	/** GetMapSize (TileMap.cpp) — 64px per cell. */
+	getMapSize() {
+		return new Size(this.XCellCount * 64, this.YCellCount * 64);
+	}
+
+	/** GetDoorByPosition (TileMap.cpp) — match either toOpen point. */
+	getDoorByPosition(p) {
+		for (const door of this.doors) {
+			if (door.toOpen?.[0]?.equals?.(p) || door.toOpen?.[1]?.equals?.(p)) return door;
+		}
+		return null;
+	}
+
+	/** GetContainerByPosition (TileMap.cpp) — type filter + empty-pile skip. */
+	getContainerByPosition(position, type = -1) {
+		for (const container of this.containers) {
+			if (type !== -1 && type !== container.containerType) continue;
+			if (!container.Pos.equals(position)) continue;
+			// don't find empty piles when looking for any container.
+			if (
+				container.containerType === IE_CONTAINER_PILE &&
+				type === -1 &&
+				!container.inventory.getSlotCount()
+			) {
+				continue;
+			}
+			return container;
+		}
+		return null;
+	}
+
+	/** CleanupContainer (TileMap.cpp) — remove an emptied ground pile. */
+	cleanupContainer(container) {
+		if (container.containerType !== IE_CONTAINER_PILE) return 0;
+		if (container.inventory.getSlotCount()) return 0;
+		const i = this.containers.indexOf(container);
+		if (i >= 0) {
+			this.containers.splice(i, 1);
+			return 1;
+		}
+		return 1;
 	}
 }

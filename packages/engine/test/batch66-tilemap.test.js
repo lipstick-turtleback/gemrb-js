@@ -1,0 +1,42 @@
+// Batch 66 — TileMap registries and position lookups (round 531).
+// Pins AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/
+// CleanupContainer (TileMap.cpp).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { Container, IE_CONTAINER_PILE, Point, TileMap } from "../src/index.js";
+
+test("TileMap AddContainer/AddDoor/GetMapSize (TileMap.cpp)", () => {
+	const tm = new TileMap({ XCellCount: 2, YCellCount: 3 });
+	assert.equal(tm.getMapSize().w, 128);
+	assert.equal(tm.getMapSize().h, 192);
+	const c = new Container();
+	tm.addContainer(c);
+	assert.equal(tm.getContainers().length, 1);
+	const d = { getScriptName: () => "DOOR1" };
+	tm.addDoor(d);
+	assert.equal(tm.getDoors().length, 1);
+});
+
+test("TileMap GetDoorByPosition (TileMap.cpp)", () => {
+	const tm = new TileMap();
+	const d = { toOpen: [new Point(1, 2), new Point(3, 4)] };
+	tm.addDoor(d);
+	assert.equal(tm.getDoorByPosition(new Point(3, 4)), d);
+	assert.equal(tm.getDoorByPosition(new Point(9, 9)), null);
+});
+
+test("TileMap GetContainerByPosition + CleanupContainer (TileMap.cpp)", () => {
+	const tm = new TileMap();
+	const c = new Container();
+	c.containerType = IE_CONTAINER_PILE;
+	c.Pos = new Point(5, 5);
+	tm.addContainer(c);
+	assert.equal(tm.getContainerByPosition(new Point(5, 5)), null, "empty pile skipped for type=-1");
+	assert.equal(
+		tm.getContainerByPosition(new Point(5, 5), IE_CONTAINER_PILE),
+		c,
+		"explicit pile type",
+	);
+	assert.equal(tm.cleanupContainer(c), 1, "cleanup removes empty pile");
+	assert.equal(tm.getContainers().length, 0);
+});

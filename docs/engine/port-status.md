@@ -30,11 +30,11 @@ Weighting each partial file by its assessed `portPercent` gives the honest figur
 
 | Measure                                                       | LOC    | % of must-port |
 | ------------------------------------------------------------- | ------ | -------------- |
-| **Realistic done** (full files + assessed partial slices)     | 71,590 | **55.6%**      |
-| Remaining (realistic)                                         | 57,272 | 44.4%          |
-| · of which unassessed partials (26 files, counted as 0 above) | 45,012 | 34.9%          |
+| **Realistic done** (full files + assessed partial slices)     | 71,893 | **55.8%**      |
+| Remaining (realistic)                                         | 56,969 | 44.2%          |
+| · of which unassessed partials (24 files, counted as 0 above) | 44,554 | 34.6%          |
 
-Because 26 partial files (45,012 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **55.6% (conservative) – 90.5% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
+Because 24 partial files (44,554 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **55.8% (conservative) – 90.4% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
 
 ### Effect-queue opcode census (live)
 
@@ -109,12 +109,12 @@ Assess the unassessed files first to tighten the realistic estimate.
 | 22  | `core/Scriptable/Scriptable.h`      | 421           | 421       | ?      | 2    | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/ |
 | 23  | `core/Scriptable/Door.cpp`          | 389           | 389       | ?      | 2    | _unassessed — behavioral coverage only_                                                                                  |
 | 24  | `core/Inventory.h`                  | 373           | 373       | ?      | 1    | record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp |
-| 25  | `core/TileMap.cpp`                  | 363           | 363       | ?      | 6    | InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. GetTravelTo re |
-| 26  | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks +  |
-| 27  | `core/TraversabilityCache.cpp`      | 334           | 334       | ?      | 8    | Footprint bounds and token snapshot construction. Incremental invalidation remains pending.                              |
-| 28  | `core/EffectQueue.cpp`              | 328           | 2,521     | 87%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + par |
-| 29  | `core/GameData.h`                   | 272           | 272       | ?      | 1    | caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpe |
-| 30  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/spe |
+| 25  | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks +  |
+| 26  | `core/TraversabilityCache.cpp`      | 334           | 334       | ?      | 8    | Footprint bounds and token snapshot construction. Incremental invalidation remains pending.                              |
+| 27  | `core/EffectQueue.cpp`              | 328           | 2,521     | 87%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + par |
+| 28  | `core/GameData.h`                   | 272           | 272       | ?      | 1    | caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpe |
+| 29  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/spe |
+| 30  | `core/Map.h`                        | 226           | 647       | 65%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLev |
 
 ## Curated behavioral ledger (entries)
 
