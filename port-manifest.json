@@ -1723,11 +1723,12 @@
 				"packages/engine/test/gold-actions.test.js",
 				"packages/engine/test/token-actions.test.js",
 				"packages/engine/test/area-transfer.test.js",
-				"packages/engine/test/movement-effect.test.js"
+				"packages/engine/test/movement-effect.test.js",
+				"packages/engine/test/walk-step.test.js"
 			],
-			"round": 365,
+			"round": 368,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1745,10 +1746,11 @@
 				"packages/engine/test/action-links.test.js",
 				"packages/engine/test/action-links-batch2.test.js",
 				"packages/engine/test/token-actions.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/walk-step.test.js"
 			],
-			"round": 364,
-			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables."
+			"round": 368,
+			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps."
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -2529,8 +2531,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. AreaMap.findPath supplies synchronous direct route requests.",
-			"round": 367,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. AreaMap.findPath supplies synchronous direct route requests. SR-backed area ticks execute actor steps and repaths directly.",
+			"round": 368,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2540,7 +2542,8 @@
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/search-map-runtime.test.js",
-				"packages/engine/test/find-path.test.js"
+				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/walk-step.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -3000,10 +3003,11 @@
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/area-transfer.test.js",
-				"packages/engine/test/movement-effect.test.js"
+				"packages/engine/test/movement-effect.test.js",
+				"packages/engine/test/walk-step.test.js"
 			],
-			"round": 365,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported."
+			"round": 368,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3128,9 +3132,9 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Movable.js",
-			"tests": ["packages/engine/test/movable.test.js"],
-			"round": 322,
-			"notes": "movement state machine slice: MovementState, stance/orientation/ClearPath/Stop/Backoff/GetMostLikelyPosition; pathfinding behavioral methods pending (DoStep/WalkTo/ScheduleFindPath)"
+			"tests": ["packages/engine/test/movable.test.js", "packages/engine/test/walk-step.test.js"],
+			"round": 368,
+			"notes": "Synchronous WalkTo, path completion, waypoints, DoStep, backoff, bumping, orientation and path clearing. Worker completion, random walk, flee and line movement remain pending."
 		},
 		"core/Scriptable/Movable.h": {
 			"loc": 203,
@@ -3139,9 +3143,9 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Movable.js",
-			"tests": ["packages/engine/test/movable.test.js"],
-			"round": 322,
-			"notes": "movement state machine slice: MovementState, stance/orientation/ClearPath/Stop/Backoff/GetMostLikelyPosition; pathfinding behavioral methods pending (DoStep/WalkTo/ScheduleFindPath)"
+			"tests": ["packages/engine/test/movable.test.js", "packages/engine/test/walk-step.test.js"],
+			"round": 368,
+			"notes": "Movement state, route cursor, stance/orientation, stepping, waypoints and collision helpers. Worker and additional movement entry points remain pending."
 		},
 		"core/Scriptable/OverHeadText.cpp": {
 			"loc": 200,
@@ -3703,9 +3707,12 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending.",
-			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. GetTravelTo resolves linked travel regions for cross-area approach.",
+			"tests": [
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/walk-step.test.js"
+			],
+			"round": 368
 		},
 		"core/TileMap.h": {
 			"loc": 95,
@@ -5362,7 +5369,7 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-11-13",
+		"ledgerGenerated": "2026-11-14",
 		"round": 308,
 		"updated": "2026-11-13",
 		"strategy": "docs/engine/full-port-roadmap.md"
@@ -5419,8 +5426,8 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap has direct travel, search-map queries and synchronous route search. Port actor state/death, WalkTo/DoStep, worker scheduling, fog and spawn primitives.",
-			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "Movable.cpp:290"],
+			"detail": "AreaMap runs direct travel, synchronous walking and collisions. Port worker scheduling, flee and random walks, actor state/death, fog and spawn primitives.",
+			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "Movable.cpp:849–928"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

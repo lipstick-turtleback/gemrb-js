@@ -36,6 +36,38 @@ walks across several cells, transfers the actor, and checks the source grid.
 
 ## 2. DoStepForActor + DoStep (per tick, Map.cpp:678 → Movable.cpp)
 
+The direct engine uses synchronous `WalkTo` and repath requests against the
+area's decoded search map. It keeps the old route when a repath returns no
+replacement. A pathless failure is reported once for the same destination.
+A same-cell request clears the path and sets HEAD_TURN. Waypoints extend
+from the previous path end and mark that node until it is reached
+(`Actor.cpp:8293–8323`, `Movable.cpp:617–639,699–847`).
+
+`AreaMap.doStepForActor` applies the map, speed, immobility and death
+gates before calling the actor. The direct step uses float32 deltas and
+floor-based fraction carry, skips nodes underfoot, and clears the fractions
+on each new leg. The last leg bounds collision lookahead to its remaining
+length. If a blocker is near the only node, the mover can abandon the path
+once it is within the requested range. Otherwise it bumps an eligible actor
+or backs off. A wall abort requires all four pixels around the prospective
+position to be SIDEWALL. Cutscenes bypass this wall check. A completed
+ordinary route clears WALK or RUN to AWAKE
+(`Map.cpp:678–689`, `Movable.cpp:319–574,949–975`).
+
+Bumping scores nearby free cells in tile space, penalizing moves ahead
+of the bumper or across its path. If no candidate is free, placement
+starts the regular search one tile out. An idle bumped actor tries to
+return to its original position (`Movable.cpp:174–309`).
+
+Speed uses the inverse movement rate or the avatar's INI scales. Weight
+and capacity determine the encumbrance factor. Avatar data, capacity,
+StepTime, modal reset and comment timing still arrive through engine
+services. Worker request lifecycle, stale-result trimming, random walks
+and fleeing remain follow-up ports (`Actor.cpp:5310–5384`,
+`Movable.cpp:585–615,648–696,849–928`).
+
+The following pseudocode describes the legacy simulation.
+
 ```
 DoStepForActor(actor, ticks):
   if actor->lastTickStep == ticks: return    # shared stamp this tick

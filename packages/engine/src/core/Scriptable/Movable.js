@@ -4,17 +4,26 @@
 //
 // Movable extends Selectable with the movement state machine. This slice ports
 // the state fields + accessors + stance/orientation/clear-path law. The
-// pathfinding behavioral methods (DoStep/WalkTo/ScheduleFindPath/
-// OnPathCalculated/BumpAway/RandomWalk) ride on the PathFinder (core
-// pathfinder.js) and land in the movement slice. `path` is a PathNode array
-// here; the full Path type integrates with the pathfinder later.
+// pathfinding uses the synchronous AreaMap request. Path nodes remain in
+// the array while the current step advances, matching Path's cursor.
 //
 // The MovementState invariant (Movable.h:24–52): Moving implies a non-empty
 // path; FindPathScheduled keeps walking the previous path meanwhile;
 // PathSearchFailed survives until the next WalkTo for the same destination.
 
+import { PATH_MAP_FLAGS } from "@grb/core";
+import { GA, IE } from "../../includes/ie_stats.js";
+import { distance, feet2Pixels, personalDistance } from "../Core.js";
+import { angleFromPoints, squaredDistance } from "../Geometry.js";
 import { getNextFace as getNextFaceOrient, getOrient, Orient } from "../Orientation.js";
-import { Point } from "../Region.js";
+import { PF } from "../PathFinder.js";
+import {
+	SEARCHMAP_TILE_HEIGHT as H,
+	Point,
+	SearchmapPoint,
+	Size,
+	SEARCHMAP_TILE_WIDTH as W,
+} from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IF } from "./Scriptable.js";
 import { Selectable } from "./Selectable.js";
@@ -45,6 +54,29 @@ export const IE_ANI = Object.freeze({
 });
 
 export const MAX_PATH_TRIES = 8; // Actor.h:80
+const MAX_BUMP_BACK_TRIES = 16; // Actor.h:81
+const f = Math.fround;
+
+/** ScaleDeltas (PathFinder.cpp:612–630). */
+function scaleDeltas(dx, dy, factor) {
+	if (!dx && !dy) return [0, 0];
+	const length = f(Math.hypot(f(dx / W), f(dy / H)));
+	const scale = Math.min(f(f(2 / W / length) * factor), 1);
+	return [f(dx * scale), f(dy * scale)];
+}
+
+/** TileDistanceToSegment (Movable.cpp:174–187). */
+function tileDistanceToSegment(p, a, b) {
+	const ax = f(a.x / W);
+	const ay = f(a.y / H);
+	const dx = f(f(b.x / W) - ax);
+	const dy = f(f(b.y / H) - ay);
+	const px = f(f(p.x / W) - ax);
+	const py = f(f(p.y / H) - ay);
+	const length = f(f(dx * dx) + f(dy * dy));
+	const t = length > 0 ? Math.max(0, Math.min(1, f(f(f(px * dx) + f(py * dy)) / length))) : 0;
+	return f(Math.hypot(f(px - f(t * dx)), f(py - f(t * dy))));
+}
 
 /** MovementState (Movable.h:53–58). */
 export const MovementState = Object.freeze({
@@ -64,6 +96,7 @@ export class Movable extends Selectable {
 		this.pathRequestId = null;
 		this.movementState = MovementState.NoMovement;
 		this.path = []; // PathNode[] ({ point })
+		this.currentStep = 0;
 		this.lastFailedDestination = new Point(0, 0);
 		this.prevTicks = 0;
 		this.bumpBackTries = 0;
@@ -106,14 +139,15 @@ export class Movable extends Selectable {
 	}
 	/** Backoff (Movable.cpp:154–162). */
 	backoff() {
+		const { rand } = this.svc();
 		this.setStanceDirect(IE_ANI.READY);
 		if (this.InternalFlags & IF.RUNNING) {
-			this.randomBackoff = RAND(
+			this.randomBackoff = rand(
 				Math.trunc((MAX_PATH_TRIES * 2) / 3),
 				Math.trunc((MAX_PATH_TRIES * 4) / 3),
 			);
 		} else {
-			this.randomBackoff = RAND(MAX_PATH_TRIES, MAX_PATH_TRIES * 2);
+			this.randomBackoff = rand(MAX_PATH_TRIES, MAX_PATH_TRIES * 2);
 		}
 	}
 	decreaseBackoff() {
@@ -211,6 +245,333 @@ export class Movable extends Selectable {
 		return this.Destination;
 	}
 
+	/** WalkTo / OnPathCalculated (Movable.cpp:699–847), synchronous request path. */
+	walkTo(destination, minDistance = 0, repath = false) {
+		if (this.movementState === MovementState.FindPathScheduled) return;
+		if (
+			this.movementState === MovementState.Moving &&
+			this.prevTicks &&
+			this.Ticks < this.prevTicks + 2
+		)
+			return;
+		const dest = new Point(destination.x, destination.y);
+		if (this.movementState === MovementState.PathSearchFailed) {
+			this.setMovementState(MovementState.NoMovement);
+			if (dest.equals(this.lastFailedDestination)) {
+				this.Destination = dest;
+				return;
+			}
+		}
+		this.prevTicks = this.Ticks;
+		this.Destination = dest;
+		if (this.pathAbandoned || this.SMPos.equals(new SearchmapPoint(dest))) {
+			const abandoned = this.pathAbandoned;
+			this.clearPath(true);
+			if (!abandoned) this.setStance(IE_ANI.HEAD_TURN);
+			return;
+		}
+
+		const area = this.getCurrentArea();
+		const flags = PF.SIGHT | (repath ? 0 : PF.ACTORS_ARE_BLOCKING);
+		const retry = !repath && this.validTarget(GA.CAN_BUMP, null, area?.game);
+		const range = minDistance >>> 0;
+		const next = area?.findPath(this, dest, range, flags, retry) ?? [];
+		this.pathfindingDistance = Math.max(this.circleSize, minDistance | 0);
+		const samePath =
+			next.length === this.path.length &&
+			this.currentStep === 0 &&
+			next.every(
+				(node, i) => node.point.equals(this.path[i].point) && node.orient === this.path[i].orient,
+			);
+		if (next.length && !samePath) {
+			this.clearPath(false);
+			this.path = next;
+			if (!repath) this.requestedGoalDistance = range;
+			this.setMovementState(MovementState.Moving);
+			this.handleAnkhegStance(false);
+		} else if (this.path.length) this.setMovementState(MovementState.Moving);
+		else {
+			this.setMovementState(MovementState.PathSearchFailed);
+			this.lastFailedDestination = dest;
+			if (repath) this.incrementPathTries();
+		}
+	}
+
+	/** AddWayPoint (Movable.cpp:617–639,751–769). */
+	addWayPoint(destination) {
+		if (!this.path.length) {
+			if (this.movementState === MovementState.PathSearchFailed)
+				this.setMovementState(MovementState.NoMovement);
+			Movable.prototype.walkTo.call(this, destination);
+			return;
+		}
+		this.Destination = new Point(destination.x, destination.y);
+		const last = this.path.at(-1);
+		const extension = this.getCurrentArea().findPath(
+			this,
+			this.Destination,
+			0,
+			PF.SIGHT,
+			false,
+			last.point,
+		);
+		if (extension.length) {
+			last.waypoint = true;
+			this.path.push(...extension);
+			this.requestedGoalDistance = 0;
+		}
+	}
+
+	/** DoStep (Movable.cpp:319–546). */
+	doStep(walkScale, tick, game) {
+		if (!this.hasMovementInProgress()) {
+			if (this.bumped) this.#bumpBack(game);
+			return;
+		}
+		const time = tick || game?.Ticks || this.svc().getGameTicks();
+		if (!walkScale) {
+			this.setStanceDirect(IE_ANI.READY);
+			this.timeStartStep = time;
+			return;
+		}
+		const area = this.getCurrentArea();
+		if (time <= this.timeStartStep || !area || !this.path.length) return;
+		while (this.Pos.equals(this.path[this.currentStep].point)) {
+			if (!this.#advancePastReachedStep()) return;
+		}
+		const step = this.path[this.currentStep];
+		const stepTime =
+			area.services.stepTime ??
+			area.services.gameData?.getStepTime() ??
+			game?.services.gameData?.getStepTime() ??
+			this.services.gameData?.getStepTime() ??
+			0;
+		const startX = f(this.Pos.x + this.stepFractionX);
+		const startY = f(this.Pos.y + this.stepFractionY);
+		const remainingX = f(step.point.x - startX);
+		const remainingY = f(step.point.y - startY);
+		const [dx, dy] = scaleDeltas(remainingX, remainingY, f(stepTime / walkScale));
+		const exactX = f(startX + dx);
+		const exactY = f(startY + dy);
+		const x = Math.floor(exactX);
+		const y = Math.floor(exactY);
+		this.stepFractionX = f(exactX - x);
+		this.stepFractionY = f(exactY - y);
+		if (!dx && !dy) {
+			this.clearPath(true);
+			this.pathAbandoned = true;
+			return;
+		}
+		if (this.fxqueue?.hasEffect({ name: "ModalStateCheck", opcode: -1 }))
+			this.services.setModal?.(this, 0);
+
+		const blocks = this.blocksSearchMap();
+		const blocker = this.#findCollision(area, dx, dy, remainingX, remainingY, game);
+		if (blocks && blocker?.blocksSearchMap()) {
+			const inRange =
+				!this.requestedGoalDistance ||
+				distance(this.Destination, this) <= this.requestedGoalDistance;
+			const nearStep =
+				personalDistance(step.point, this) <= feet2Pixels(1, angleFromPoints(this.Pos, step.point));
+			if (this.path.length === 1 && inRange && nearStep) {
+				this.clearPath(true);
+				this.NewOrientation = this.Orientation;
+				this.pathAbandoned = true;
+				return;
+			}
+			if (
+				this.validTarget(GA.CAN_BUMP, null, game) &&
+				blocker.validTarget(GA.ONLY_BUMPABLE, null, game)
+			)
+				blocker.bumpAway(this, dx, dy);
+			else {
+				this.backoff();
+				return;
+			}
+		}
+		const control = area.services.gameControl ?? game?.services.gameControl;
+		const wall = (px, py) => area.getBlocked(new Point(px, py)) & PATH_MAP_FLAGS.SIDEWALL;
+		if (
+			blocks &&
+			!control?.inCutscene?.() &&
+			wall(x, y) &&
+			wall(x + 1, y) &&
+			wall(x, y + 1) &&
+			wall(x + 1, y + 1)
+		) {
+			this.clearPath(true);
+			this.releaseCurrentAction();
+			this.NewOrientation = this.Orientation;
+			return;
+		}
+		if (blocks) area.clearSearchMapFor(this);
+		this.setStanceDirect(this.InternalFlags & IF.RUNNING ? IE_ANI.RUN : IE_ANI.WALK);
+		this.setPos(new Point(x, y));
+		this.oldPos = this.Pos;
+		if (blocks)
+			area.tileProps?.paintSearchMap(
+				this.SMPos,
+				this.isInExtendedParty() ? PATH_MAP_FLAGS.PC : PATH_MAP_FLAGS.NPC,
+				this.circleSize,
+			);
+		this.setOrientation(step.orient, false);
+		this.timeStartStep = time;
+		if (this.Pos.equals(step.point)) this.#advancePastReachedStep();
+	}
+
+	#findCollision(area, dx, dy, remainingX, remainingY, game) {
+		let lookahead = (Math.max(3, this.circleSize) - 1) * 3;
+		if (this.currentStep + 1 >= this.path.length) {
+			const stepLength = f(Math.hypot(dx, dy));
+			if (stepLength > 0)
+				lookahead = Math.min(
+					lookahead,
+					Math.trunc(f(f(Math.hypot(remainingX, remainingY)) / stepLength)),
+				);
+		}
+		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
+		for (let n = lookahead; n > 0; n--) {
+			const point = new Point(
+				Math.trunc(f(this.Pos.x + f(dx * n))),
+				Math.trunc(f(this.Pos.y + f(dy * n))),
+			);
+			const blocker = area.getActorAt(point, flags, this, game);
+			if (blocker) return blocker;
+		}
+		return null;
+	}
+
+	/** AdvancePastReachedStep (Movable.cpp:548–574). */
+	#advancePastReachedStep() {
+		this.stepFractionX = this.stepFractionY = 0;
+		this.path[this.currentStep++].waypoint = false;
+		if (this.currentStep < this.path.length) return true;
+		if (this.movementState === MovementState.FindPathScheduled) {
+			this.path = [];
+			this.currentStep = 0;
+		} else this.clearPath(true);
+		this.NewOrientation = this.Orientation;
+		this.pathfindingDistance = this.circleSize;
+		return false;
+	}
+
+	/** HandleAnkhegStance (Movable.cpp:979–992). Animation type arrives from the avatar data. */
+	handleAnkhegStance(emerge) {
+		const stance = emerge ? IE_ANI.EMERGE : IE_ANI.HIDE;
+		if (
+			this.path.length &&
+			this.StanceID !== stance &&
+			this.services.getAnimationType?.(this) === 17
+		) {
+			this.setStance(stance);
+			this.setWait(15);
+		}
+	}
+
+	/** BumpAway and candidate scoring (Movable.cpp:189–268). */
+	bumpAway(bumper, dx, dy) {
+		const area = this.getCurrentArea();
+		area.clearSearchMapFor(this);
+		if (!this.bumped) this.oldPos = this.Pos;
+		this.bumped = true;
+		this.bumpBackTries = 0;
+		let next = this.#findBumpSpot(area, bumper, dx, dy);
+		if (!next) {
+			const tile = new SearchmapPoint(this.Pos);
+			area.adjustPosition(tile, new Size(1, 1));
+			next = tile.toNavmapCenter();
+		}
+		this.setPos(next);
+		if (this.blocksSearchMap()) area.blockSearchMapFor(this);
+	}
+
+	#findBumpSpot(area, bumper, dx, dy) {
+		const tileX = f(dx / W);
+		const tileY = f(dy / H);
+		const length = f(Math.hypot(tileX, tileY));
+		if (!length) return null;
+		const hx = f(tileX / length);
+		const hy = f(tileY / length);
+		const bx = f((this.Pos.x - bumper.Pos.x) / W);
+		const by = f((this.Pos.y - bumper.Pos.y) / H);
+		const side = f(f(hx * by) - f(hy * bx));
+		let best = null;
+		let bestScore = Infinity;
+		for (let y = -2; y <= 2; y++) {
+			for (let x = -2; x <= 2; x++) {
+				if (!x && !y) continue;
+				const point = new SearchmapPoint(this.SMPos.x + x, this.SMPos.y + y).toNavmapCenter();
+				if (
+					!(area.getBlockedInRadius(point, this.circleSize) & PATH_MAP_FLAGS.PASSABLE) ||
+					!this.#isOutOfTheWayOf(bumper, point) ||
+					!area.isWalkableTo(this.Pos, point, false, this)
+				)
+					continue;
+				const ahead = f(f(x * hx) + f(y * hy));
+				const cellSide = f(f(hx * y) - f(hy * x));
+				let score = f(f(Math.hypot(x, y)) + Math.max(ahead, 0));
+				if (cellSide * side < 0) score = f(score + 0.25);
+				if (score < bestScore) {
+					bestScore = score;
+					best = point;
+				}
+			}
+		}
+		return best;
+	}
+
+	#isOutOfTheWayOf(bumper, point) {
+		const clearance = Math.max(1, this.circleSize - 1);
+		let from = bumper.Pos;
+		for (let i = bumper.currentStep; i < bumper.path.length; i++) {
+			const to = bumper.path[i].point;
+			if (tileDistanceToSegment(point, from, to) <= clearance) return false;
+			from = to;
+		}
+		return tileDistanceToSegment(point, bumper.Destination, bumper.Destination) > clearance;
+	}
+
+	/** BumpBack (Movable.cpp:270–309). */
+	#bumpBack(game) {
+		const area = this.getCurrentArea();
+		if (!area) return;
+		area.clearSearchMapFor(this);
+		const flags = area.getBlocked(this.oldPos);
+		const { PASSABLE, ACTOR } = PATH_MAP_FLAGS;
+		if (
+			flags & PASSABLE ||
+			((flags & ACTOR) === ACTOR &&
+				area.getActorAt(this.oldPos, GA.NO_DEAD | GA.NO_UNSCHEDULED, null, game) === this)
+		) {
+			this.bumped = false;
+			this.moveTo(this.oldPos);
+			this.bumpBackTries = 0;
+			return;
+		}
+		area.blockSearchMapFor(this);
+		const limit = (this.circleSize * 32) ** 2;
+		if (
+			this.getStat(IE.IE_EA) < IE.EA_GOODCUTOFF &&
+			++this.bumpBackTries > MAX_BUMP_BACK_TRIES &&
+			squaredDistance(this.Pos, this.oldPos) < limit
+		) {
+			this.oldPos = this.Pos;
+			this.bumped = false;
+			this.bumpBackTries = 0;
+			if (squaredDistance(this.Pos, this.Destination) < limit) this.clearPath(true);
+		}
+	}
+
+	/** MoveTo (Movable.cpp:931–941). */
+	moveTo(point) {
+		const area = this.getCurrentArea();
+		area?.clearSearchMapFor(this);
+		this.setPos(point);
+		this.oldPos = this.Pos;
+		this.Destination = this.Pos;
+		if (this.blocksSearchMap()) area?.blockSearchMapFor(this);
+	}
+
 	/** Stop (Movable.cpp:943–947). */
 	stop(flags = 0) {
 		super.stop(flags);
@@ -225,9 +586,11 @@ export class Movable extends Selectable {
 			if (this.StanceID === IE_ANI.WALK || this.StanceID === IE_ANI.RUN) {
 				this.setStanceDirect(IE_ANI.AWAKE);
 			}
+			this.handleAnkhegStance(true);
 			this.InternalFlags &= ~IF.NORETICLE;
 		}
 		this.path = [];
+		this.currentStep = 0;
 		this.stepFractionX = 0;
 		this.stepFractionY = 0;
 		this.setMovementState(MovementState.NoMovement);
@@ -237,7 +600,7 @@ export class Movable extends Selectable {
 	svc() {
 		return {
 			...super.svc(),
-			getGameTicks: () => 0,
+			getGameTicks: () => this.getCurrentArea()?.game?.Ticks ?? this.services.game?.Ticks ?? 0,
 			rand: (min, max) => RAND(min, max),
 			...this.services,
 		};

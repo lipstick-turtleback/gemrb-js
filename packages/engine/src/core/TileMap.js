@@ -26,6 +26,16 @@ export class TileMap {
 		return this.infoPoints;
 	}
 
+	/** GetTravelTo (TileMap.cpp:325–336). */
+	getTravelTo(destination) {
+		const key = destination.toLowerCase();
+		return (
+			this.infoPoints.find(
+				(info) => info.Type === ScriptableType.ST_TRAVEL && info.Destination.toLowerCase() === key,
+			) ?? null
+		);
+	}
+
 	/** AddInfoPoint and AREImporter::GetInfoPoint (TileMap.cpp:242–266, AREImporter.cpp:615–699). */
 	addInfoPoint(record, map, services) {
 		const info = InfoPoint.fromARE(record, map, services);

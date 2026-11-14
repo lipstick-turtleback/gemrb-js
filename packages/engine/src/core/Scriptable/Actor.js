@@ -16,7 +16,7 @@ import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
-import { Movable } from "./Movable.js";
+import { MAX_PATH_TRIES, Movable } from "./Movable.js";
 import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
 
 export const MAX_STATS = 256; // Actor.h:41
@@ -308,12 +308,7 @@ export class Actor extends Movable {
 			area.clearSearchMapFor(this);
 			area.adjustPosition(tile, radius, size);
 		}
-		const dest = tile.equals(original) ? exact : tile.toNavmapCenter();
-		area?.clearSearchMapFor(this);
-		this.setPos(dest);
-		this.oldPos = new Point(dest.x, dest.y);
-		this.Destination = new Point(dest.x, dest.y);
-		if (this.blocksSearchMap()) area?.blockSearchMapFor(this);
+		this.moveTo(tile.equals(original) ? exact : tile.toNavmapCenter());
 	}
 
 	/** MovementCommand (Actor.cpp:11545–11551). */
@@ -354,13 +349,55 @@ export class Actor extends Movable {
 		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
 	}
 
-	/** GetSpeed / SetSpeed (Actor.h:718–719). Animation-derived CalculateSpeed is injected. */
+	/** GetSpeed / SetSpeed (Actor.h:718–719, Actor.cpp:5310–5384). */
 	getSpeed() {
 		return this.walkScale;
 	}
 
 	setSpeed(feedback) {
-		this.walkScale = this.services.calculateSpeed?.(this, feedback) ?? this.walkScale;
+		const supplied = this.services.calculateSpeed?.(this, feedback);
+		if (supplied !== undefined) {
+			this.walkScale = supplied;
+			return;
+		}
+		const { hasFeature } = this.svc();
+		const weight = (this.inventory ?? this.services.inventory)?.getWeight() ?? 0;
+		const maxWeight = this.services.getMaxEncumbrance?.(this) ?? Infinity;
+		const exempt = this.getBase(IE.IE_EA) > IE.EA_GOODCUTOFF && !this.third;
+		const factor = weight <= maxWeight || exempt ? 1 : weight <= maxWeight * 2 ? 2 : 123456789;
+		if (feedback && factor !== 1) this.services.encumbranceFeedback?.(this, factor === 2);
+		if (hasFeature(GFFlags.RESDATA_INI)) {
+			const { runScale = 0, walkScale = 0 } = this.services.getMovementScales?.(this) ?? {};
+			this.walkScale =
+				factor <= 2 ? ((this.InternalFlags & IF.RUNNING && runScale) || walkScale) * factor : 0;
+		} else {
+			const rate = Math.trunc(this.getStat(IE.IE_MOVEMENTRATE) / factor);
+			this.walkScale = rate ? Math.trunc(1500 / rate) : 0;
+		}
+	}
+
+	/** WalkTo / NewPath (Actor.cpp:8293–8323). */
+	walkTo(destination, flags = 0, minDistance = 0, repath = false) {
+		this.resetPathTries();
+		if (this.InternalFlags & IF.REALLYDIED || !this.walkScale) return;
+		this.InternalFlags = (this.InternalFlags & ~IF.RUNFLAGS) | (flags & IF.RUNFLAGS);
+		this.services.resetCommentTime?.(this);
+		super.walkTo(destination, minDistance, repath);
+	}
+
+	newPath() {
+		if (this.Destination.equals(this.Pos)) return;
+		if (this.pathTries > MAX_PATH_TRIES) {
+			this.clearPath(true);
+			this.resetPathTries();
+			return;
+		}
+		this.walkTo(this.Destination, this.InternalFlags, this.pathfindingDistance, true);
+	}
+
+	/** DoStep (Actor.cpp:6680–6687). */
+	doStep(speed, time, game) {
+		if (!this.svc().immobile(this, game)) super.doStep(speed, time, game);
 	}
 
 	/** Immobile (Actor.cpp:6662–6678). */

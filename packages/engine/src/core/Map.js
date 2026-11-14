@@ -229,6 +229,10 @@ export class AreaMap extends Scriptable {
 
 	/** NewPath's guards (Actor.cpp:8293–8311). */
 	#newPath(actor) {
+		if (this.tileProps) {
+			actor.newPath();
+			return;
+		}
 		if (actor.Destination.equals(actor.Pos)) return;
 		if (actor.getPathTries() > MAX_PATH_TRIES) {
 			actor.clearPath(true);
@@ -254,7 +258,8 @@ export class AreaMap extends Scriptable {
 			actor.getBase(IE.IE_STATE_ID) & IE.STATE_CANTMOVE
 		)
 			return;
-		this.services.doStep?.(actor, speed, time);
+		if (this.tileProps) actor.doStep(speed, time, game);
+		else this.services.doStep?.(actor, speed, time);
 	}
 
 	/** InfoPoint script phase (Map.cpp:586–642). */
@@ -407,7 +412,10 @@ export class AreaMap extends Scriptable {
 		if (init) {
 			actor.setMap(this);
 			// Actor::SetMap stamps after attachment (Actor.cpp:5135).
-			if (this.tileProps && actor.blocksSearchMap()) this.blockSearchMapFor(actor);
+			if (this.tileProps) {
+				actor.setSpeed(false);
+				if (actor.blocksSearchMap()) this.blockSearchMapFor(actor);
+			}
 			this.services.markVisited?.(actor, this);
 		}
 	}
@@ -459,7 +467,14 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** Synchronous requests (PathFinderScheduler.cpp:766–817). */
-	findPath(actor, destination, minDistance = 0, flags = PF.SIGHT, retryIgnoringActors = false) {
+	findPath(
+		actor,
+		destination,
+		minDistance = 0,
+		flags = PF.SIGHT,
+		retryIgnoringActors = false,
+		source = actor.Pos,
+	) {
 		if (!this.tileProps) return [];
 		const traversability = buildTraversabilitySnapshot(this.actors, this.tileProps.size, this.game);
 		const context = {
@@ -474,7 +489,7 @@ export class AreaMap extends Scriptable {
 			findPath(
 				traversability,
 				this.tileProps,
-				actor.Pos,
+				source,
 				destination,
 				context,
 				minDistance,
@@ -501,6 +516,14 @@ export class AreaMap extends Scriptable {
 			);
 		}
 		return (flagsOrAny ? this.actors : this.actors.filter(mustSave))[indexOrName] ?? null;
+	}
+
+	/** GetActor(Point, flags, checker) (Map.cpp:1922–1934). */
+	getActorAt(point, flags, checker, game = this.game) {
+		return (
+			this.actors.find((actor) => actor.isOver(point) && actor.validTarget(flags, checker, game)) ??
+			null
+		);
 	}
 
 	/** GetActorCount (Map.cpp:1987–1999). */

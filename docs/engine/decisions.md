@@ -8145,3 +8145,20 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 - Nine tests cover queue ordering, wall detours, strict approach range, actor
   blocking, facing, and a route through the original BG2 demo AR0601.
   The area can return a path. WalkTo and DoStep still need to consume it.
+
+## 2026-11-14 — round 368: direct actor walking and collision (waves 2, 4 and 5)
+
+- Connected direct WalkTo, repath and waypoint handling to synchronous
+  route requests, then consumed those routes in the area tick
+  (`Actor.cpp:6680–6687,8293–8323`, `Movable.cpp:319–574,617–847`).
+  Movement carries subpixels and retains the original route on a failed
+  repath. Worker request lifecycle and stale-result trimming remain pending.
+- Ported collision lookahead, backoff, bump-aside and return, and the
+  four-pixel SIDEWALL check (`Movable.cpp:174–309,412–543`). The map
+  uses direct movement when it has SR data and retains existing callbacks
+  for areas without it.
+- Added the point movement action family and native dialog approach on
+  SR-backed maps (`Actions.cpp:1186–1338`, `GameScript.cpp:508,816–818,926–927,1084`).
+  Movement-rate and INI speed laws use injected capacity and avatar data
+  (`Actor.cpp:5310–5384`). Seven headless tests cover script-driven walking,
+  movement state, collisions, waypoints and speed.

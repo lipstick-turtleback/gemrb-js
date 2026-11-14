@@ -9,11 +9,32 @@ import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { clampToOrientation, randomOrientation } from "../Orientation.js";
-import { Scriptable } from "../Scriptable/Scriptable.js";
-import { AF_BLOCKING, DSF } from "./ScriptFlags.js";
+import { IF, Scriptable } from "../Scriptable/Scriptable.js";
+import { paramCopyNoOverride } from "./GSUtils.js";
+import { AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+
+/** MoveToPoint and walk/run variants (Actions.cpp:1199–1272,1313–1338). */
+function moveToPoint(sender, action, flags, useHome = false) {
+	const actor = asActor(sender);
+	if (!actor) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (useHome && action.pointParameter.x < 0) action.pointParameter = actor.HomeLocation;
+	const point = action.pointParameter;
+	if (!actor.inMove() || !actor.Destination.equals(point)) {
+		if (!useHome && flags & IF.RUNNING) actor.setOrientationFromPoints(actor.Pos, point, false);
+		actor.walkTo(point, flags);
+	}
+	if (!actor.inMove()) {
+		if (!useHome && flags & IF.NOINT) actor.interrupt();
+		actor.clearPath(true);
+		actor.releaseCurrentAction();
+	}
+}
 
 /** GetScriptableFromObject with the DisplayString "fall back to Sender" rule. */
 function displayTarget(sender, action, runtime) {
@@ -27,6 +48,60 @@ function statTarget(sender, action, runtime) {
 }
 
 export const actionLinksBatch = [
+	[
+		"addwaypoint",
+		(sender, action) => {
+			asActor(sender)?.addWayPoint(action.pointParameter);
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING,
+	],
+	// TimedMoveToPoint (Actions.cpp:1275–1311).
+	[
+		"timedmovetopoint",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (actor) {
+				const point = action.pointParameter;
+				if (action.int0Parameter <= 0) {
+					if (!actor.Pos.equals(point)) actor.setPosition(point, true);
+				} else {
+					if (!actor.inMove() || !actor.Destination.equals(point))
+						actor.walkTo(point, 0, action.int1Parameter);
+					if (!actor.inMove()) actor.clearPath(true);
+					else {
+						const next = paramCopyNoOverride(action);
+						next.int0Parameter--;
+						actor.addActionInFront(next);
+						actor.setWait(1);
+					}
+				}
+			}
+			sender.releaseCurrentAction();
+		},
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"movetopoint",
+		(sender, action) => moveToPoint(sender, action, action.int0Parameter, true),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"movetopointnointerrupt",
+		(sender, action) => moveToPoint(sender, action, IF.NOINT),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"movetopointnorecticle",
+		(sender, action) => moveToPoint(sender, action, IF.NORETICLE),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	["runtopoint", (sender, action) => moveToPoint(sender, action, IF.RUNNING), AF_BLOCKING],
+	[
+		"runtopointnorecticle",
+		(sender, action) => moveToPoint(sender, action, IF.RUNNING | IF.NORETICLE),
+		AF_BLOCKING | AF_ALIVE,
+	],
 	// DisplayString (Actions.cpp:1750–1765)
 	[
 		"displaystring",
