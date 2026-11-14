@@ -30,6 +30,7 @@ export {
 	PaletteType,
 	PSTCode,
 	RangedType,
+	Stance,
 	StancePrefix,
 	setupGlobalRGBModification,
 	WeaponType,

@@ -22,6 +22,7 @@ import {
 	PSTCode,
 	RangedType,
 	RGBModifier,
+	Stance,
 	StancePrefix,
 	WeaponType,
 } from "../src/index.js";
@@ -65,7 +66,10 @@ test("AvatarStruct defaults (CharAnimations.h:113–143)", () => {
 	assert.equal(a.Prefixes.length, 4);
 	assert.equal(a.Bestiary, -1);
 	assert.equal(a.StanceOverride.length, MAX_ANIMS);
-	assert.ok(a.StanceOverride.every((v) => v === 0));
+	assert.ok(
+		a.StanceOverride.every((v, i) => v === i),
+		"identity override (CharAnimations.cpp:81)",
+	);
 	assert.equal(a.ShadowAnimation, "");
 });
 
@@ -207,4 +211,39 @@ test("Stance/Cycle prefix tables (CharAnimations.cpp:455–457)", () => {
 	assert.equal(StancePrefix[0], "3");
 	assert.equal(CycleOffset[5], 9);
 	assert.equal(CycleOffset[9], 18);
+});
+
+// ── GetAnimation stance substitution + sequencing ───────────────────────────
+
+test("GetAnimation PST stance substitution (CharAnimations.cpp:822–843)", () => {
+	const ca = mkCA();
+	ca.AvatarTable[0].AnimationType = PSTCode.STAND;
+	ca.getAnimation(Stance.READY, 0);
+	assert.equal(ca.stanceID, Stance.AWAKE, "PST stand → awake");
+	const ca2 = mkCA();
+	ca2.AvatarTable[0].AnimationType = PSTCode.ANIMATION_2; // std->stc
+	ca2.getAnimation(Stance.AWAKE, 0);
+	assert.equal(ca2.stanceID, Stance.READY);
+});
+
+test("GetAnimation cycle sequencing autoSwitch (CharAnimations.cpp:846–884)", () => {
+	const ca = mkCA();
+	ca.getAnimation(Stance.SLEEP, 0);
+	assert.equal(ca.nextStanceID, Stance.TWITCH);
+	assert.equal(ca.autoSwitchOnEnd, true);
+	const ca2 = mkCA();
+	ca2.getAnimation(Stance.ATTACK, 0);
+	assert.equal(ca2.nextStanceID, Stance.READY);
+	assert.equal(ca2.autoSwitchOnEnd, true);
+	const ca3 = mkCA();
+	ca3.getAnimation(Stance.WALK, 0);
+	assert.equal(ca3.autoSwitchOnEnd, false, "looping stance");
+});
+
+test("GetAnimation invalid stance/type returns null (CharAnimations.cpp:815–824)", () => {
+	const ca = mkCA();
+	assert.equal(ca.getAnimation(99, 0), null, "illegal stance");
+	const ca2 = mkCA();
+	ca2.AvatarTable[0].AnimationType = -1;
+	assert.equal(ca2.getAnimation(Stance.AWAKE, 0), null, "invalid anim type");
 });

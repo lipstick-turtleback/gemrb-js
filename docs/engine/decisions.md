@@ -1272,3 +1272,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   timestop gates, target re-path, and the travel/trigger/explosion/burning-down
   branches) — 3 more pins. Setup/DoStep/GetNextExplosionState/GetStartOffset are
   later-stage stubs; isFreezed/getGame arrive via ctx.
+
+## 2026-11-14 — round 480: CharAnimations GetAnimation (Batch 104)
+
+- Advanced `CharAnimations`: GetAnimation — the PST stance substitution
+  (stand/ghost/animation_2/3), the cycle-sequencing autoSwitchOnEnd logic
+  (sleep/die→twitch, attack→ready, emerge→awake), the TWO_PIECE hide case, and
+  the twitch lastFrameOnly gate — 3 more pins. Added the Stance enum and fixed
+  AvatarStruct.StanceOverride to identity (upstream CharAnimations.cpp:81
+  initializes StanceOverride[j]=j; the prior fill(0) was a porting bug). The
+  animation resource loading remains the host raster seam.

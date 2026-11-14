@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 25% (partial) / 65% (partial)
+// Readiness: 32% (partial) / 70% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,6 +15,7 @@
 // (CharAnimations.cpp:2910–2925).
 
 import { isStar } from "./ie_types.js";
+import { Orient } from "./Orientation.js";
 import { Palette, RGBModifier } from "./Palette.js";
 import { Color } from "./RGBAColor.js";
 
@@ -163,6 +164,30 @@ export const PSTCode = Object.freeze({
 	ANIMATION_3: 60,
 });
 
+// Stance IDs (CharAnimations.h:31–49).
+export const Stance = Object.freeze({
+	ATTACK: 0,
+	AWAKE: 1,
+	CAST: 2,
+	CONJURE: 3,
+	DAMAGE: 4,
+	DIE: 5,
+	HEAD_TURN: 6,
+	READY: 7,
+	SHOOT: 8,
+	TWITCH: 9,
+	WALK: 10,
+	ATTACK_SLASH: 11,
+	ATTACK_BACKSLASH: 12,
+	ATTACK_JAB: 13,
+	EMERGE: 14,
+	HIDE: 15,
+	RUN: 15, // pst has no hide
+	SLEEP: 16,
+	GET_UP: 17,
+	PST_START: 18,
+});
+
 // Armor / weapon / ranged types (CharAnimations.h:83–95).
 export const ArmorType = Object.freeze({
 	NO_ARMOR: 0,
@@ -210,7 +235,7 @@ export class AvatarStruct {
 		this.Bestiary = -1;
 		this.WalkSound = "";
 		this.WalkSoundCount = 0;
-		this.StanceOverride = new Array(MAX_ANIMS).fill(0);
+		this.StanceOverride = Array.from({ length: MAX_ANIMS }, (_, i) => i); // identity (CharAnimations.cpp:81)
 		this.ShadowAnimation = "";
 	}
 }
@@ -243,6 +268,7 @@ export class CharAnimations {
 		}));
 		this.change = new Array(PaletteType.MAX).fill(false);
 		this.Colors = null;
+		this.autoSwitchOnEnd = false;
 	}
 
 	/** GetAnimationID (CharAnimations.cpp:229–233). */
@@ -401,6 +427,84 @@ export class CharAnimations {
 		}
 		// set by sanctuary and stoneskin (override global colors).
 		this.lockPalette = false;
+	}
+
+	/** GetAnimation (CharAnimations.cpp:813–905) — stance substitution + cycle
+	 * sequencing. The animation resource loading is the host raster seam. */
+	getAnimation(stance, orient) {
+		if (stance >= MAX_ANIMS) return null; // illegal stance ID
+		let face = orient;
+		this.stanceID = this.nextStanceID = stance;
+		const animType = this.getAnimType();
+		// alter stance if it is missing and a substitute is known.
+		switch (animType) {
+			case -1: // invalid animation
+				return null;
+			case PSTCode.STAND:
+				this.stanceID = Stance.AWAKE;
+				break;
+			case PSTCode.GHOST:
+				this.stanceID = Stance.AWAKE;
+				face = Orient.S;
+				break;
+			case PSTCode.ANIMATION_3: // stc->std
+				if (this.stanceID === Stance.READY) this.stanceID = Stance.AWAKE;
+				break;
+			case PSTCode.ANIMATION_2: // std->stc
+				if (this.stanceID === Stance.AWAKE) this.stanceID = Stance.READY;
+				break;
+		}
+		// set up the sequencing of animation cycles.
+		this.autoSwitchOnEnd = false;
+		switch (this.stanceID) {
+			case Stance.SLEEP: // going to sleep
+			case Stance.DIE: // going to die
+				this.nextStanceID = Stance.TWITCH;
+				this.autoSwitchOnEnd = true;
+				break;
+			case Stance.WALK:
+			case Stance.RUN:
+			case Stance.CAST: // looping
+			case Stance.READY:
+			case Stance.AWAKE:
+			case Stance.TWITCH: // dead, sleeping
+				break;
+			case Stance.EMERGE:
+			case Stance.GET_UP:
+			case Stance.HEAD_TURN:
+			case Stance.PST_START:
+				this.nextStanceID = Stance.AWAKE;
+				this.autoSwitchOnEnd = true;
+				break;
+			case Stance.DAMAGE:
+			case Stance.CONJURE: // ending
+			case Stance.SHOOT:
+			case Stance.ATTACK:
+			case Stance.ATTACK_JAB:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_BACKSLASH:
+				this.nextStanceID = Stance.READY;
+				this.autoSwitchOnEnd = true;
+				break;
+			default:
+				break;
+		}
+		// IE_ANI_RUN == IE_ANI_HIDE; limit to anim types where it matters.
+		if (animType === AnimCode.TWO_PIECE && this.stanceID === Stance.HIDE) {
+			this.nextStanceID = Stance.READY;
+			this.autoSwitchOnEnd = true;
+		}
+		this.stanceID = this.maybeOverrideStance(this.stanceID);
+		// pst (and some other) animations lack separate sleep/die animations.
+		if (
+			stance === Stance.TWITCH &&
+			(animType >= PSTCode.ANIMATION_1 || this.maybeOverrideStance(Stance.DIE) === this.stanceID)
+		) {
+			this.lastFrameOnly = true;
+		}
+		this.previousStanceID = this.stanceID;
+		this.animOrient = face; // orientation the animation would load for
+		return null; // animation resource loading is the host raster seam
 	}
 
 	/** SetupColors — host palette setup (later stage). */
