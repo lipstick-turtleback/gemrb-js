@@ -1137,3 +1137,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   branches, APF_INVERT_TARGET, and the neutral-caster "everyone an enemy"
   special case) — 2 more pins. Reused the existing GA enum from ie_stats.js
   (added PAF_NO_WALL); the area.getScriptableByGlobalID service is injected.
+
+## 2026-11-14 — round 462: IWDOpcodes ac_vs_damage_type (Batch 86)
+
+- Advanced `IWDOpcodes` (stage 7): fx_ac_vs_damage_type_modifier_iwd2 (0x00,
+  the discrete AC-by-damage-type branches — generic HandleFxBonus, armor/
+  deflection/shield bonuses, and the crushing/piercing/slashing/missile stat
+  mods via HandleBonus) — 1 more pin.

@@ -292,3 +292,30 @@ test("fx_blinding_orb save halves damage, fail blinds (IWDOpcodes.cpp:803–832)
 	blinding.fn({}, t3, { Parameter1: 10, IsVariable: 0, SavingThrowType: 0 });
 	assert.equal(t3.dmg[0], 10, "undead 20 halved to 10");
 });
+
+// ── stage 7: ac_vs_damage_type ──────────────────────────────────────────────
+
+test("fx_ac_vs_damage_type_modifier_iwd2 branches (IWDOpcodes.cpp:371–404)", () => {
+	const calls = [];
+	const t = {
+		AC: {
+			HandleFxBonus: (mod, perm) => calls.push(["fx", mod, perm]),
+			SetArmorBonus: (b) => calls.push(["armor", b]),
+			SetDeflectionBonus: (b) => calls.push(["deflection", b]),
+			SetShieldBonus: (b) => calls.push(["shield", b]),
+		},
+		getStat: () => 0,
+		setStat: (s, v) => (t.stats[s] = v),
+		stats: {},
+	};
+	const ac = getDesc("ACvsDamageType");
+	assert.equal(
+		ac.fn(null, t, { Parameter1: 2, Parameter2: 0, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+		FX_RESULT.PERMANENT,
+	);
+	assert.deepEqual(calls[0], ["fx", 2, true]);
+	ac.fn(null, t, { Parameter1: 3, Parameter2: 1 });
+	assert.deepEqual(calls[1], ["armor", 3]);
+	ac.fn(null, t, { Parameter1: 4, Parameter2: 4, TimingMode: 0 }); // crushing → stat mod
+	assert.equal(t.stats[IE.IE_ACCRUSHINGMOD], 4);
+});

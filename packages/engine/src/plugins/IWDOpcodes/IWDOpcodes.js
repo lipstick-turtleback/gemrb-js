@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 30% (partial)
+// Readiness: 34% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -270,6 +270,38 @@ function fx_blinding_orb(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_ac_vs_damage_type_modifier_iwd2 (IWDOpcodes.cpp:371–404) — AC by type. */
+function fx_ac_vs_damage_type_modifier_iwd2(_owner, target, fx, ctx) {
+	const type = fx.Parameter2; // a bitmask, but handled as discrete cases
+	switch (type) {
+		case 0: // generic
+			target.AC.HandleFxBonus(fx.Parameter1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+			break;
+		case 1: // armor
+			target.AC.SetArmorBonus(fx.Parameter1, 0);
+			break;
+		case 2: // deflection
+			target.AC.SetDeflectionBonus(fx.Parameter1, 0);
+			break;
+		case 3: // shield
+			target.AC.SetShieldBonus(fx.Parameter1, 0);
+			break;
+		case 4: // crushing
+			handleBonus(target, IE.IE_ACCRUSHINGMOD, fx.Parameter1, fx.TimingMode, ctx);
+			break;
+		case 5: // piercing
+			handleBonus(target, IE.IE_ACPIERCINGMOD, fx.Parameter1, fx.TimingMode, ctx);
+			break;
+		case 6: // slashing
+			handleBonus(target, IE.IE_ACSLASHINGMOD, fx.Parameter1, fx.TimingMode, ctx);
+			break;
+		case 7: // missile
+			handleBonus(target, IE.IE_ACMISSILEMOD, fx.Parameter1, fx.TimingMode, ctx);
+			break;
+	}
+	return FX_RESULT.PERMANENT;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -294,5 +326,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("FadeRGB", wrap(fx_fade_rgb), 0, 0xe8),
 		makeEffectDesc("LichTouch", wrap(fx_lich_touch), 0, 0xfb),
 		makeEffectDesc("BlindingOrb", wrap(fx_blinding_orb), 0, 0xfc),
+		makeEffectDesc("ACvsDamageType", wrap(fx_ac_vs_damage_type_modifier_iwd2), 0, 0x00),
 	];
 }
