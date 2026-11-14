@@ -1588,3 +1588,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Actor`: GetVerbalConstant — the single-index StrRefs lookup and the
   random-range pick that stops at the first INVALID strref — 1 more pin. Added
   the StrRefs array (Verbal.count=100).
+
+## 2026-11-14 — round 520: Game global tint (Batch 144)
+
+- Advanced `Game`: GetGlobalTint — the dream-area tint, the outdoor/PST
+  day-night hour bands (night <2/>22, dusk >20/<4), and the weather-rain
+  no-tint arm — 1 more pin. Added the DreamTint/NightTint/DuskTint colors and
+  AF_DREAM/AT_PST_DAYNIGHT/WB_RAIN constants.

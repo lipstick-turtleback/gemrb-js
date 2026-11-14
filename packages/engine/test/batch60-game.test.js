@@ -197,3 +197,24 @@ test("Game journal methods delegate to Journal (Game.cpp:1783–1864)", () => {
 	g.deleteJournalEntry(100);
 	assert.equal(g.getJournalCount(), 0);
 });
+
+// ── global tint (round 520) ─────────────────────────────────────────────────
+
+test("GetGlobalTint dream/night/dusk (Game.cpp:2197–2224)", () => {
+	const g = new Game();
+	g.getCurrentArea = () => null;
+	assert.equal(g.getGlobalTint(), null, "no area");
+	// dream area
+	g.getCurrentArea = () => ({ AreaFlags: 8, AreaType: 0 });
+	assert.ok(g.getGlobalTint(), "dream tint");
+	// outdoor day/night at hour 23 → night
+	g.getCurrentArea = () => ({ AreaFlags: 0, AreaType: 1 | 2 });
+	g.services = { getHour: () => 23 };
+	assert.ok(g.getGlobalTint(), "night tint");
+	// hour 21 → dusk
+	g.services = { getHour: () => 21 };
+	assert.ok(g.getGlobalTint(), "dusk tint");
+	// hour 12 → no tint
+	g.services = { getHour: () => 12 };
+	assert.equal(g.getGlobalTint(), null, "daytime no tint");
+});

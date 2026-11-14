@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 67% (partial)
+// Readiness: 69% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,6 +20,7 @@ import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { castOnRest } from "./Rest.js";
+import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.js";
 
@@ -42,6 +43,13 @@ export const RestChecks = Object.freeze({
 	NoRepeats: 16,
 });
 const restMovieAreaMask = AREA_TYPE.CITY | AREA_TYPE.FOREST | AREA_TYPE.DUNGEON;
+// Global tint colors (Game.cpp:2193–2195).
+const DREAM_TINT = new Color(0xf0, 0xe0, 0xd0, 0x10); // light brown scale
+const NIGHT_TINT = new Color(0x80, 0x80, 0xe0, 0x40); // dark, bluish
+const DUSK_TINT = new Color(0xe0, 0x80, 0x80, 0x40); // dark, reddish
+const AF_DREAM = 8; // Map.h:60
+const AT_PST_DAYNIGHT = 0x400; // Map.h:77
+const WB_RAIN = 1; // Game.h:79
 const learnedAndMemorized = 2 | 8; // LS_LEARN | LS_MEMO (Spellbook.h:34–36).
 const healedMessage = { name: "Protection:String", opcode: -1 };
 const disableRest = { name: "DisableRest", opcode: -1 };
@@ -874,6 +882,32 @@ export class Game extends Scriptable {
 		if (area.dreams?.[daynight]) return area.dreams[daynight];
 		const dream = (area.AreaType & restMovieAreaMask) >> 3;
 		return this.restmovies[dream] ?? "";
+	}
+
+	/** GetGlobalTint (Game.cpp:2197–2224) — the day/night/weather tint color. */
+	getGlobalTint() {
+		const map = this.getCurrentArea();
+		if (!map) return null;
+		if (map.AreaFlags & AF_DREAM) return DREAM_TINT;
+		const pstDayNight =
+			map.AreaType & AT_PST_DAYNIGHT && this.svc().hasFeature(GFFlags.PST_STATE_FLAGS);
+		const outdoorDayNight = AREA_TYPE.OUTDOOR | AREA_TYPE.DAYNIGHT;
+		if (
+			(map.AreaType & (outdoorDayNight | AREA_TYPE.EXTENDED_NIGHT)) === outdoorDayNight ||
+			pstDayNight
+		) {
+			const daynight = this.svc().getHour?.(this.gameTime) ?? 0;
+			if (daynight < 2 || daynight > 22) return NIGHT_TINT;
+			if (daynight > 20 || daynight < 4) return DUSK_TINT;
+		}
+		if (
+			(map.AreaType & (AREA_TYPE.OUTDOOR | AREA_TYPE.WEATHER)) ===
+			(AREA_TYPE.OUTDOOR | AREA_TYPE.WEATHER)
+		) {
+			// bg1/bg2 rain has no tint.
+			if (this.weatherBits & WB_RAIN) return null;
+		}
+		return null;
 	}
 
 	/** AddJournalEntry (Game.cpp:1783–1820) — delegates to the Journal. */
