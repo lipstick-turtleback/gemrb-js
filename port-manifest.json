@@ -4636,8 +4636,12 @@
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/Video/Pixels.js",
+			"tests": ["packages/engine/test/batch50-pixels.test.js"],
+			"round": 431,
+			"notes": "PixelFormatIterator: InitImp (RLE/plain dispatch), ReadRGBA (mask/shift/loss + paletted colorkey), WriteRGBA, Advance, Position; RGBBlender pipeline remains host raster",
+			"portPercent": 80
 		},
 		"core/Video/Pixels.h": {
 			"loc": 497,
@@ -4647,9 +4651,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Pixels.js",
 			"tests": ["packages/engine/test/batch50-pixels.test.js"],
-			"round": 427,
+			"round": 431,
 			"notes": "stages 1-2: PixelFormat + factories + Pixel24Bit + PixelIterator (raster navigation, channel read, clone); RGBBlender/pipeline/PixelFormatIterator later stages (host raster)",
-			"portPercent": 40
+			"portPercent": 60
 		},
 		"core/Video/RLE.h": {
 			"loc": 136,

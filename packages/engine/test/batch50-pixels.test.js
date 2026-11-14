@@ -6,7 +6,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Pixel24Bit, PixelFormat, PixelIterator } from "../src/index.js";
+import {
+	Color,
+	Pixel24Bit,
+	PixelFormat,
+	PixelFormatIterator,
+	PixelIterator,
+} from "../src/index.js";
 
 test("PixelFormat constructor (Pixels.h:20–48)", () => {
 	const f = new PixelFormat(4, 0xff0000, 0x00ff00, 0x0000ff, 0xff000000);
@@ -90,4 +96,43 @@ test("PixelIterator clone copies state (Pixels.h:357–360)", () => {
 	assert.deepEqual(c.position(), it.position());
 	assert.equal(c.dataPos, it.dataPos);
 	assert.equal(c.channel(0xff, 0), it.channel(0xff, 0));
+});
+
+// ── stage 3: PixelFormatIterator ────────────────────────────────────────────
+
+test("PixelFormatIterator ARGB32 ReadRGBA (Pixels.cpp:150–204)", () => {
+	const fmt = PixelFormat.argb32Bit();
+	// little-endian: byte0=B, byte1=G, byte2=R, byte3=A
+	const data = Uint8Array.from([0x33, 0x22, 0x11, 0xff]);
+	const it = new PixelFormatIterator(data, 4, fmt, { x: 0, y: 0, w: 1, h: 1 });
+	const c = it.readRGBA();
+	assert.equal(c.r, 0x11);
+	assert.equal(c.g, 0x22);
+	assert.equal(c.b, 0x33);
+	assert.equal(c.a, 0xff);
+});
+
+test("PixelFormatIterator WriteRGBA round-trip (Pixels.cpp:206–231)", () => {
+	const fmt = PixelFormat.argb32Bit();
+	const data = new Uint8Array(4);
+	const it = new PixelFormatIterator(data, 4, fmt, { x: 0, y: 0, w: 1, h: 1 });
+	it.writeRGBA(0x11, 0x22, 0x33, 0xff);
+	const c = it.readRGBA();
+	assert.equal(c.r, 0x11);
+	assert.equal(c.g, 0x22);
+	assert.equal(c.b, 0x33);
+	assert.equal(c.a, 0xff);
+});
+
+test("PixelFormatIterator paletted 8-bit + colorkey (Pixels.cpp:165–180)", () => {
+	const palette = { getColorAt: (i) => new Color(i * 10, i * 20, i * 30, 255) };
+	const fmt = PixelFormat.paletted8Bit(palette, true, 0);
+	const data = Uint8Array.from([1, 0]);
+	const it = new PixelFormatIterator(data, 2, fmt, { x: 0, y: 0, w: 2, h: 1 });
+	const c0 = it.readRGBA();
+	assert.equal(c0.r, 10);
+	assert.equal(c0.a, 255);
+	it.advance(1);
+	const c1 = it.readRGBA();
+	assert.equal(c1.a, 0, "colorkey → transparent");
 });

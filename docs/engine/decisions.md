@@ -852,3 +852,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (window/cursor) is host-side; SetTargetMode's cursor update is injected. The
   input handling, viewport scrolling, formation drawing and targeting actions
   are the host GUI seam.
+
+## 2026-11-14 — round 431: Pixels PixelFormatIterator (Batch 55)
+
+- Advanced `Video/Pixels` (stage 3): the PixelFormatIterator — InitImp (RLE vs
+  plain pixel-iterator dispatch with the reverse-direction start offset),
+  ReadRGBA (the mask/shift/loss channel expansion + paletted colorkey
+  transparency), WriteRGBA (paletted write unsupported upstream), Advance and
+  Position — 3 more pins.
+- The channel expansion `(v << loss) + (v >> (8 - 2*loss))` is kept verbatim
+  (JS >>> for the unsigned shift). The RGBBlender functors/pipeline remain the
+  host raster seam.

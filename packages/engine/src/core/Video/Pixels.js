@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Pixels.cpp core/Video/Pixels.h
 // Purpose: Pixels implementation for video and raster services.
-// Readiness: 0% (not-started) / 40% (partial)
+// Readiness: 80% (partial) / 60% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,6 +17,9 @@
 //
 // Deviations: Holder<Palette> → a palette reference; the C++ multi-constructor
 // overloads collapse to a bpp+masks constructor plus the static factories.
+
+import { Color } from "../RGBAColor.js";
+import { findRLEPos, RLEIterator } from "./RLE.js";
 
 /** PixelFormat (Pixels.h:20–86). */
 export class PixelFormat {
@@ -156,5 +159,94 @@ export class PixelIterator {
 	/** Position (Pixels.h:400–403). */
 	position() {
 		return this.pos;
+	}
+}
+
+/** PixelFormatIterator (Pixels.cpp:13–239) — dispatches to an RLE or plain
+ * pixel iterator by format, and reads/writes RGBA via the format's masks. */
+export class PixelFormatIterator {
+	constructor(data, pitch, format, clip, xdir = 1, ydir = 1) {
+		this.data = data;
+		this.pitch = pitch;
+		this.format = format;
+		this.clip = clip;
+		this.xdir = xdir;
+		this.ydir = ydir;
+		this.imp = this.initImp();
+	}
+
+	/** InitImp (Pixels.cpp:13–53). */
+	initImp() {
+		const { clip, format, xdir, ydir, pitch } = this;
+		if (format.RLE) {
+			const p = { x: xdir === -1 ? clip.w - 1 : 0, y: ydir === -1 ? clip.h - 1 : 0 };
+			const pos = findRLEPos(this.data, pitch, p, format.ColorKey);
+			const it = new RLEIterator(this.data, xdir, ydir, { w: clip.w, h: clip.h }, format.ColorKey);
+			it.dataPos = pos;
+			return it;
+		}
+		let start = clip.y * pitch + clip.x * format.Bpp;
+		if (xdir === -1) start += format.Bpp * (clip.w - 1);
+		if (ydir === -1) start += pitch * (clip.h - 1);
+		const it = new PixelIterator(
+			this.data,
+			xdir,
+			ydir,
+			{ w: clip.w, h: clip.h },
+			pitch,
+			format.Bpp,
+		);
+		it.dataPos = start;
+		return it;
+	}
+
+	/** ReadRGBA (Pixels.cpp:150–204). */
+	readRGBA() {
+		const format = this.format;
+		const pos = this.imp.dataPos;
+		let pixel = 0;
+		for (let i = 0; i < format.Bpp; i++) pixel |= this.data[pos + i] << (8 * i);
+		if (format.Bpp === 1) {
+			const c = format.palette.getColorAt(pixel);
+			const a = format.HasColorKey && pixel === format.ColorKey ? 0 : c.a;
+			return new Color(c.r, c.g, c.b, a);
+		}
+		const expand = (v, loss) => ((v << loss) + (v >>> (8 - (loss << 1)))) & 0xff;
+		const r = expand((pixel & format.Rmask) >>> format.Rshift, format.Rloss);
+		const g = expand((pixel & format.Gmask) >>> format.Gshift, format.Gloss);
+		const b = expand((pixel & format.Bmask) >>> format.Bshift, format.Bloss);
+		let a;
+		if (format.Amask) {
+			a = expand((pixel & format.Amask) >>> format.Ashift, format.Aloss);
+		} else if (format.HasColorKey && pixel === format.ColorKey) {
+			a = 0;
+		} else {
+			a = 255;
+		}
+		return new Color(r, g, b, a);
+	}
+
+	/** WriteRGBA (Pixels.cpp:206–231) — paletted write is unsupported upstream. */
+	writeRGBA(r, g, b, a) {
+		const format = this.format;
+		if (format.Bpp === 1) return; // FIXME upstream: no palette reverse-map
+		const pixel =
+			(((r >> format.Rloss) << format.Rshift) |
+				((g >> format.Gloss) << format.Gshift) |
+				((b >> format.Bloss) << format.Bshift) |
+				(((a >> format.Aloss) << format.Ashift) & format.Amask)) >>>
+			0;
+		const pos = this.imp.dataPos;
+		for (let i = 0; i < format.Bpp; i++) this.data[pos + i] = (pixel >>> (8 * i)) & 0xff;
+	}
+
+	/** Advance (Pixels.cpp:145–148). */
+	advance(amt) {
+		this.imp.advance(amt);
+	}
+
+	/** Position (Pixels.cpp:233–236). */
+	position() {
+		return this.imp.position();
 	}
 }
