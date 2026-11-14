@@ -1528,3 +1528,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GetRandomEnemySeen (the group-based random visible-enemy pick with the
   GA_NO_HIDDEN/NO_DEAD/NO_UNSCHEDULED/NO_SELF radius query) — 2 more pins. The
   getGroup service arrives via services.
+
+## 2026-11-14 — round 511: Game rest dream (Batch 135)
+
+- Advanced `Game`: GetDream — the day/night area dream selection with the
+  area-type (forest/city/dungeon) restmovies fallback — 1 more pin. Added the
+  restmovies field.

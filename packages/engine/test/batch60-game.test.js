@@ -166,3 +166,18 @@ test("LeaveParty removes and renumbers (Game.cpp:1732–1770)", () => {
 	assert.equal(c.InParty, 2, "renumbered down");
 	assert.equal(a.InParty, 1, "lower slot unchanged");
 });
+
+// ── rest dream (round 511) ──────────────────────────────────────────────────
+
+test("GetDream area dream + area-type fallback (Game.cpp:1772–1781)", () => {
+	const g = new Game();
+	g.isDay = () => true;
+	const area = { dreams: ["nightdream", "daydream"], AreaType: 0 };
+	assert.equal(g.getDream(area), "daydream", "day dream");
+	g.isDay = () => false;
+	assert.equal(g.getDream(area), "nightdream", "night dream");
+	// no area dream → restmovies by area type (FOREST=0x10 → index 2)
+	const area2 = { dreams: ["", ""], AreaType: 0x10 };
+	g.restmovies = ["m0", "m1", "forestmovie"];
+	assert.equal(g.getDream(area2), "forestmovie");
+});

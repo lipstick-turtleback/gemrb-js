@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 63% (partial)
+// Readiness: 64% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -97,6 +97,7 @@ export class Game extends Scriptable {
 		this.selected = []; // Game.h — selected actors
 		this.selectedSingle = -1; // Game.h — SelectedSingle
 		this.crtable = null; // Game.h — moncrate.2da
+		this.restmovies = []; // Game.h — rest movie list by area type
 		this.npcs = [];
 		this.maps = [];
 		this.mapIndex = -1;
@@ -865,6 +866,14 @@ export class Game extends Scriptable {
 		actor.setPersistent(0);
 		this.npcs.push(actor);
 		return 0;
+	}
+
+	/** GetDream (Game.cpp:1772–1781) — the rest dream movie for an area. */
+	getDream(area) {
+		const daynight = Number(this.isDay());
+		if (area.dreams?.[daynight]) return area.dreams[daynight];
+		const dream = (area.AreaType & restMovieAreaMask) >> 3;
+		return this.restmovies[dream] ?? "";
 	}
 }
 
