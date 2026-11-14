@@ -553,3 +553,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   encode is injected (the platform adapter owns iconv-equivalent tables); the
   core->TLKEncoding global is injected. TextDecoder has no ASCII label →
   windows-1252 (its superset).
+
+## 2026-11-14 — round 406: SaveGame data shape (Batch 30)
+
+- Ported the `SaveGame` data shape (`partial`): the save-slot fields, inline
+  getters, constructor and lazy GetGameDate — 4 pins
+  ([batch30-savegame.test.js](../../packages/engine/test/batch30-savegame.test.js)).
+- Deviations: the portrait-bmp modification time + date formatting and the
+  ResourceManager source registration are injected (the host owns the
+  filesystem); Name is already a JS string (StringFromUtf8 collapse).
+- Stage 2 (deferred): the resource accessors (GetPortrait/GetPreview/GetGame/
+  GetWmap/GetSave) in SaveGameIterator.cpp, which need the ResourceManager.
+- PluginLoader.h was surveyed and skipped: it is pure dlopen/Win32 dynamic-
+  library glue (ESM imports replace it in JS) — a host seam, not engine behavior.
