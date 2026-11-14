@@ -643,3 +643,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The core->GetString sink is injected; the markup uses the stage-1 format
   helpers. Remaining: DisplayMsgAtLocation/DisplayMsgCentered/
   DisplayRollStringName and the STRING_FLAGS handling.
+
+## 2026-11-14 — round 413: DisplayMessage complete (Batch 37)
+
+- Completed `DisplayMessage` (`verified`): DisplayMsgAtLocation (feedback gate +
+  ONSCREEN_TEXT overhead vs console), DisplayMsgCentered (SetDisplayText vs
+  console), DisplayRollStringName (EnableRollFeedback gate, fmt::format collapse
+  to sequential {} substitution) and EnableRollFeedback — 3 more pins. The
+  STRING_FLAGS enum (already in StringMgr) is threaded through getString.
+- The full message dispatcher is now ported: GUIColors, markup formats, color/
+  speaker lookup, StrRefs HCStrings table, the DisplayConstantString family and
+  the location/centered/roll dispatch. GUI sink + core services injected.

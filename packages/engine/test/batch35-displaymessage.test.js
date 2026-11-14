@@ -146,3 +146,54 @@ test("StrRefs PST personalized flags=-1 (DisplayMessage.cpp:78–84)", () => {
 	const tno = { Type: ScriptableType.ST_ACTOR, getStat: () => 2 };
 	assert.equal(dm.getStringReference(0, tno), 2000, "TNO uses base table");
 });
+
+// ── stage 3: DisplayMsgAtLocation / Centered / RollStringName ───────────────
+
+test("DisplayMsgAtLocation feedback gate + overhead (DisplayMessage.cpp:368–383)", () => {
+	appended = [];
+	let overheadText = null;
+	const owner = { overHead: { setText: (t) => (overheadText = t) } };
+	const dm = mkDm({ hasFeedback: () => true, hasFeature: () => true });
+	dm.displayMsgAtLocation(0, 1, owner, null);
+	assert.equal(overheadText, "str1000", "ONSCREEN_TEXT → overhead");
+	// feedback off → nothing
+	const dm2 = mkDm({ hasFeedback: () => false });
+	appended = [];
+	dm2.displayMsgAtLocation(0, 1, owner, null);
+	assert.equal(appended.length, 0);
+});
+
+test("DisplayMsgCentered dispatch (DisplayMessage.cpp:385–395)", () => {
+	let centered = null;
+	const dm = mkDm({
+		hasFeedback: () => true,
+		hasFeature: () => true,
+		setDisplayText: (s, t) => (centered = [s, t]),
+	});
+	dm.displayMsgCentered(0, 1);
+	assert.deepEqual(centered, [0, 120]);
+	appended = [];
+	const dm2 = mkDm({ hasFeedback: () => true, hasFeature: () => false });
+	dm2.displayMsgCentered(0, 1);
+	assert.ok(
+		appended.some((t) => t.includes("str1000")),
+		"no ONSCREEN_TEXT → console",
+	);
+});
+
+test("DisplayRollStringName gated by EnableRollFeedback (DisplayMessage.h:128–137)", () => {
+	appended = [];
+	const dm = mkDm({
+		getDictionary: (k) => (k === "EnableRollFeedback" ? 1 : 0),
+		getString: (ref, flags) => (flags === 16 ? "rolled {}" : `str${ref}`),
+		getPalette16: () => Array.from({ length: 16 }, () => new Color(100, 100, 100, 255)),
+	});
+	const actor = { Type: ScriptableType.ST_ACTOR, getDefaultName: () => "Bob", getBase: () => 5 };
+	dm.displayRollStringName(99, GUIColors.WHITE, actor, 17);
+	assert.ok(appended[0].includes("rolled 17"));
+	// disabled → nothing
+	appended = [];
+	const dm2 = mkDm({ getDictionary: () => 0 });
+	dm2.displayRollStringName(99, GUIColors.WHITE, actor, 17);
+	assert.equal(appended.length, 0);
+});

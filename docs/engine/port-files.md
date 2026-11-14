@@ -62,13 +62,11 @@ their ledger disposition.
 
 ## Partial
 
-57 files.
+55 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
 | [core/CharAnimations.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.cpp)                     | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)           | —                                                                          | port | partial | 3%         |
-| [core/DisplayMessage.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.cpp)                     | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)           | —                                                                          | port | partial | 70%        |
-| [core/DisplayMessage.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.h)                         | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)           | —                                                                          | port | partial | 80%        |
 | [core/EffectQueue.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.cpp)                           | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | Unmeasured |
 | [core/EffectQueue.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.h)                               | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | Unmeasured |
 | [core/FogRenderer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.h)                               | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                 | [Explore.js](../../packages/engine/src/core/Explore.js)                    | port | partial | Unmeasured |
@@ -126,7 +124,7 @@ their ledger disposition.
 
 ## Complete
 
-226 files.
+228 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -153,6 +151,8 @@ their ledger disposition.
 | [core/DialogHandler.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DialogHandler.cpp)                                 | [DialogHandler.js](../../packages/engine/src/core/DialogHandler.js)                  | —                                                                     | port   | verified | 100%   |
 | [core/DialogHandler.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DialogHandler.h)                                     | [DialogHandler.js](../../packages/engine/src/core/DialogHandler.js)                  | —                                                                     | port   | verified | 100%   |
 | [core/DialogMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DialogMgr.h)                                             | [DialogMgr.js](../../packages/engine/src/core/DialogMgr.js)                          | —                                                                     | port   | verified | 100%   |
+| [core/DisplayMessage.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.cpp)                               | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)                | —                                                                     | port   | verified | 100%   |
+| [core/DisplayMessage.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.h)                                   | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)                | —                                                                     | port   | verified | 100%   |
 | [core/Effect.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Effect.cpp)                                               | [Effect.js](../../packages/engine/src/core/Effect.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/Effect.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Effect.h)                                                   | [Effect.js](../../packages/engine/src/core/Effect.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/EffectMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectMgr.h)                                             | —                                                                                    | [ResourceMgr.js](../../packages/engine/src/core/ResourceMgr.js)       | port   | verified | 100%   |

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/DisplayMessage.cpp core/DisplayMessage.h
 // Purpose: DisplayMessage implementation for core engine behavior.
-// Readiness: 70% (partial) / 80% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,7 +24,9 @@
 import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { ScriptableType } from "./Core.js";
+import { GFFlags } from "./globals.js";
 import { Color, ColorBlack } from "./RGBAColor.js";
+import { STRING_FLAGS } from "./StringMgr.js";
 
 const STRREF_INVALID = -1; // ieStrRef::INVALID
 
@@ -297,6 +299,46 @@ export class DisplayMessage {
 			this.displayMarkupString(formatNameString(actor_color, name, used_color, text, text2));
 		} else {
 			this.displayMarkupString(formatName(used_color, name, used_color, text));
+		}
+	}
+
+	/** EnableRollFeedback (DisplayMessage.cpp:18–21). */
+	enableRollFeedback() {
+		return this.services.getDictionary?.("EnableRollFeedback", 0) ?? 0;
+	}
+
+	/** DisplayMsgAtLocation (DisplayMessage.cpp:368–383). */
+	displayMsgAtLocation(strIdx, type, owner, trigger = null, color = GUIColors.LIGHTGREY) {
+		if (!this.services.hasFeedback?.(type)) return;
+		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
+			const msg = this.getStringReference(strIdx, trigger);
+			const colorRef = this.getColor(color);
+			owner.overHead.setText(this.services.getString?.(msg) ?? "", true, true, colorRef);
+		} else if (owner === trigger) {
+			this.displayConstantStringName(strIdx, color, owner);
+		} else {
+			this.displayConstantString(strIdx, color, owner);
+		}
+	}
+
+	/** DisplayMsgCentered (DisplayMessage.cpp:385–395). */
+	displayMsgCentered(strIdx, type, color = GUIColors.LIGHTGREY) {
+		if (!this.services.hasFeedback?.(type)) return;
+		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
+			this.services.setDisplayText?.(strIdx, 120);
+		} else {
+			this.displayConstantString(strIdx, color);
+		}
+	}
+
+	/** DisplayRollStringName (DisplayMessage.h:128–137) — fmt::format collapse
+	 * to sequential {} substitution. */
+	displayRollStringName(stridx, color, speaker, ...args) {
+		if (this.enableRollFeedback()) {
+			const fmt = this.services.getString?.(stridx, STRING_FLAGS.RESOLVE_TAGS) ?? "";
+			let formatted = fmt;
+			for (const a of args) formatted = formatted.replace("{}", a);
+			this.displayStringName(formatted, this.getColor(color), speaker);
 		}
 	}
 }

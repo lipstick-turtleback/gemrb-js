@@ -1588,24 +1588,24 @@
 			"functions": 31,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/DisplayMessage.js",
 			"tests": ["packages/engine/test/batch35-displaymessage.test.js"],
-			"round": 412,
-			"notes": "StrRefs (LoadTable/Get PST personalized), GetStringReference, DisplayConstantString* family, DisplayStringName ported; DisplayMsgAtLocation/Centered/RollString + STRING_FLAGS remain",
-			"portPercent": 70
+			"round": 413,
+			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected",
+			"portPercent": 100
 		},
 		"core/DisplayMessage.h": {
 			"loc": 142,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/DisplayMessage.js",
 			"tests": ["packages/engine/test/batch35-displaymessage.test.js"],
-			"round": 412,
-			"notes": "stages 1-2: GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings table (PST personalized) + DisplayConstantString family; DisplayMsgAtLocation/Centered/RollString remain",
-			"portPercent": 80
+			"round": 413,
+			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected",
+			"portPercent": 100
 		},
 		"core/Effect.cpp": {
 			"loc": 187,
