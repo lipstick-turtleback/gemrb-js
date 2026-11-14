@@ -8196,3 +8196,21 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   nodes only when the new line is walkable. Nine headless tests cover
   requests and their tick and movement effects
   (`Movable.cpp:319–366,577–615,644–779,949–975`).
+
+## 2026-11-14 — round 371: worker-backed pathfinding (waves 5, 7 and 8)
+
+- Ported worker slot priority claims, per-job snapshots, early result
+  drain and 60-frame expiration (`PathFinderScheduler.cpp:306–338,558–705,921–1063`,
+  `PathFinderScheduler.h:245`). Main-realm queues and host messages
+  replace cross-thread mutexes and wakeups. Each worker caches the last
+  snapshot by version and paints into a private tile copy.
+- Added Node and web transports behind an injected worker factory.
+  Numeric actor identity and plain coordinates cross the channel.
+  Node and browser workers supply their host clock and use a local
+  deterministic engine RNG. Immediate stays the default without an
+  injected worker factory. The browser build publishes a module worker
+  for the direct engine. The legacy browser sim continues to drive gameplay.
+- The owning host stops the scheduler on teardown. A failed slot makes
+  eligible work available again. Cancellation, map deletion and
+  shutdown discard late replies (`PathFinderScheduler.cpp:181–276,709–764`).
+  Seven headless tests include a live Node worker round trip.

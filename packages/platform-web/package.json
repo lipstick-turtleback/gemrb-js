@@ -11,9 +11,12 @@
 		"./video": "./src/video.js",
 		"./time": "./src/time.js",
 		"./input": "./src/input.js",
-		"./audio": "./src/audio.js"
+		"./audio": "./src/audio.js",
+		"./pathfinder-worker": "./src/pathfinder-worker.js",
+		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js"
 	},
 	"peerDependencies": {
-		"@grb/core": "*"
+		"@grb/core": "*",
+		"@grb/engine": "*"
 	}
 }

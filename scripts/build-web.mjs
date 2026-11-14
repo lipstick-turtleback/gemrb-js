@@ -10,6 +10,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import esbuild from "esbuild";
 import { scssPlugin } from "./esbuild-scss.mjs";
 
@@ -24,6 +25,10 @@ export function webOptions({ dev = false } = {}) {
 			join(WEB, "anim-harness.js"),
 			join(WEB, "scripts-harness.js"),
 			join(WEB, "dlg-harness.js"),
+			{
+				in: fileURLToPath(import.meta.resolve("@grb/platform-web/pathfinder-worker-entry")),
+				out: "pathfinder-worker",
+			},
 		],
 		bundle: true,
 		format: "esm",

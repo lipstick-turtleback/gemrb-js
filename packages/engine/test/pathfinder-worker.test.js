@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { PATH_MAP_FLAGS as F } from "@grb/core";
+import { createPathFinderWorker as createNodeWorker } from "@grb/platform-node/pathfinder-worker";
+import { createPathFinderWorker } from "../src/core/PathFinderWorker.js";
+import {
+	Actor,
+	AreaMap,
+	Game,
+	IE,
+	MovementState,
+	PathFinderScheduler,
+	Point,
+} from "../src/index.js";
+
+const pixel = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);
+
+function setup(createWorker, workerCount = 1) {
+	const scheduler = new PathFinderScheduler({ mode: "queued", createWorker, workerCount });
+	const game = new Game({ pathFinderScheduler: scheduler });
+	const map = new AreaMap("area", null, {
+		searchMap: { width: 20, height: 3, flags: new Uint8Array(60).fill(F.PASSABLE) },
+		stepTime: 566,
+	});
+	game.addMap(map);
+	return { scheduler, game, map };
+}
+
+function addActor(map, y, ea = IE.EA_NEUTRAL) {
+	const actor = new Actor({ InParty: Number(ea === IE.EA_PC) });
+	actor.setPos(pixel(1, y));
+	actor.activate();
+	actor.setBase(IE.IE_MOVEMENTRATE, 15);
+	actor.setBase(IE.IE_EA, ea);
+	map.addActor(actor, true);
+	return actor;
+}
+
+function controlledWorker() {
+	const jobs = [];
+	const calculate = createPathFinderWorker();
+	const worker = {
+		run(job) {
+			const deferred = Promise.withResolvers();
+			const input = structuredClone(job);
+			jobs.push({
+				input,
+				complete: () => deferred.resolve(structuredClone(calculate(input))),
+				fail: deferred.reject,
+			});
+			return deferred.promise;
+		},
+		stop() {},
+	};
+	return { worker, jobs };
+}
+
+test("worker results publish before actor steps and restore Point methods across a Node worker channel", {
+	timeout: 5000,
+}, async (t) => {
+	const finished = Promise.withResolvers();
+	const { scheduler, game, map } = setup(() => {
+		const worker = createNodeWorker();
+		return {
+			run(job) {
+				return worker.run(job).then(
+					(result) => {
+						finished.resolve();
+						return result;
+					},
+					(error) => {
+						finished.reject(error);
+						throw error;
+					},
+				);
+			},
+			stop: worker.stop,
+		};
+	});
+	t.after(() => scheduler.stop());
+	const actor = addActor(map, 1, IE.EA_PC);
+	game.pcs.push(actor);
+	actor.walkTo(pixel(10));
+	const id = actor.pathRequestId;
+	assert.ok(id);
+	game.updateScripts();
+	assert.equal(actor.getMovementState(), MovementState.FindPathScheduled);
+	await finished.promise;
+	await Promise.resolve(); // allow the scheduler's continuation to publish
+	assert.equal(scheduler.isRequestLive(id), true);
+	assert.equal(scheduler.takeCompletedPath(id), undefined);
+	game.updateScripts();
+	assert.equal(scheduler.isRequestLive(id), false);
+	assert.equal(actor.getMovementState(), MovementState.Moving);
+	assert.ok(actor.Pos.x > pixel(1).x);
+	assert.ok(actor.path.at(-1).point.equals(pixel(10)));
+});
+
+test("worker slots claim oldest requests by tier and reuse the same snapshot", async () => {
+	const { worker, jobs } = controlledWorker();
+	const { scheduler, game, map } = setup(() => worker);
+	const npc = addActor(map, 0);
+	const pc = addActor(map, 2, IE.EA_PC);
+	npc.walkTo(pixel(10, 0));
+	pc.walkTo(pixel(10, 2));
+	scheduler.sync(game.maps);
+	assert.equal(jobs.length, 1);
+	assert.equal(jobs[0].input.request.instigatorIdentity, pc.getGlobalID());
+	assert.ok(jobs[0].input.snapshot);
+	jobs[0].complete();
+	await Promise.resolve();
+	assert.equal(jobs[1].input.request.instigatorIdentity, npc.getGlobalID());
+	assert.equal(jobs[1].input.snapshot, undefined);
+	jobs[1].complete();
+	await Promise.resolve();
+	scheduler.drainCompletedPathsEarly();
+	assert.ok(scheduler.takeCompletedPath(npc.pathRequestId).path.length);
+	assert.ok(scheduler.takeCompletedPath(pc.pathRequestId).path.length);
+	scheduler.stop();
+});
+
+test("an idle slot starts a second job and claim time selects the latest published terrain", async () => {
+	const first = controlledWorker();
+	const second = controlledWorker();
+	const { scheduler, game, map } = setup((index) => [first, second][index].worker, 2);
+	const north = addActor(map, 0);
+	const center = addActor(map, 1);
+	const south = addActor(map, 2);
+	north.walkTo(pixel(10, 0));
+	center.walkTo(pixel(10, 1));
+	south.walkTo(pixel(10, 2));
+	scheduler.sync(game.maps);
+	assert.equal(first.jobs.length, 1);
+	assert.equal(second.jobs.length, 1);
+	map.tileProps.searchMap.fill(F.SIDEWALL);
+	north.clearPath();
+	north.walkTo(pixel(12, 0));
+	scheduler.sync(game.maps);
+	second.jobs[0].complete();
+	await Promise.resolve();
+	assert.equal(second.jobs.length, 2);
+	assert.equal(second.jobs[1].input.request.instigatorIdentity, south.getGlobalID());
+	assert.ok(second.jobs[1].input.snapshot.terrain.flags.every((flag) => flag === F.SIDEWALL));
+	scheduler.stop();
+});
+
+test("expired requests publish an empty result after 60 syncs and late paths are dropped", async () => {
+	const { worker, jobs } = controlledWorker();
+	const { scheduler, game, map } = setup(() => worker);
+	const actor = addActor(map, 1);
+	actor.walkTo(pixel(10));
+	const id = actor.pathRequestId;
+	scheduler.sync(game.maps);
+	for (let frame = 0; frame < 59; frame++) scheduler.sync(game.maps);
+	assert.equal(scheduler.takeCompletedPath(id), undefined);
+	scheduler.sync(game.maps);
+	assert.deepEqual(scheduler.takeCompletedPath(id).path, []);
+	jobs[0].complete();
+	await Promise.resolve();
+	scheduler.drainCompletedPathsEarly();
+	assert.equal(scheduler.isRequestLive(id), false);
+	scheduler.stop();
+});
+
+test("a ready result at the expiration boundary wins over timeout", async () => {
+	const { worker, jobs } = controlledWorker();
+	const { scheduler, game, map } = setup(() => worker);
+	const actor = addActor(map, 1);
+	actor.walkTo(pixel(10));
+	scheduler.sync(game.maps);
+	for (let frame = 0; frame < 59; frame++) scheduler.sync(game.maps);
+	jobs[0].complete();
+	await Promise.resolve();
+	scheduler.sync(game.maps);
+	assert.ok(scheduler.takeCompletedPath(actor.pathRequestId).path.length);
+	scheduler.stop();
+});
+
+test("map eviction, cancellation and stop discard results from running jobs", async () => {
+	const { worker, jobs } = controlledWorker();
+	const { scheduler, game, map } = setup(() => worker);
+	const actor = addActor(map, 1);
+	for (const cancel of [
+		() => scheduler.cancelPath(actor.pathRequestId),
+		() => scheduler.onMapDeletion(map),
+		() => scheduler.stop(),
+	]) {
+		actor.clearPath();
+		actor.walkTo(pixel(10));
+		const id = actor.pathRequestId;
+		scheduler.sync(game.maps);
+		cancel();
+		jobs.at(-1).complete();
+		await Promise.resolve();
+		scheduler.drainCompletedPathsEarly();
+		assert.equal(scheduler.isRequestLive(id), false);
+		assert.equal(scheduler.takeCompletedPath(id), undefined);
+	}
+	scheduler.start({ mode: "immediate" });
+	actor.clearPath();
+	actor.walkTo(pixel(11));
+	assert.equal(actor.pathRequestId, 0);
+	assert.ok(actor.path.length);
+});
+
+test("worker failures fall back to queued calculation and startup failure respects immediate mode", async () => {
+	const { worker, jobs } = controlledWorker();
+	const { scheduler, game, map } = setup(() => worker);
+	const actor = addActor(map, 1);
+	actor.walkTo(pixel(10));
+	scheduler.sync(game.maps);
+	jobs[0].fail(new Error("worker failed"));
+	await Promise.resolve();
+	scheduler.sync(game.maps);
+	assert.ok(scheduler.takeCompletedPath(actor.pathRequestId).path.length);
+	scheduler.stop();
+
+	const immediate = new PathFinderScheduler({
+		createWorker: () => {
+			throw new Error("spawn");
+		},
+	});
+	game.pathFinderScheduler = immediate;
+	actor.clearPath();
+	actor.walkTo(pixel(10));
+	assert.equal(actor.getMovementState(), MovementState.Moving);
+	assert.equal(actor.pathRequestId, 0);
+});

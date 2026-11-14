@@ -97,6 +97,26 @@ implement `UiService` with its own widget toolkit.
 - `schedule(cb, ms) → id`, `cancel(id)` — the host drives the tick loop; the sim
   exposes `advanceTicks(n)` so the engine is also drivable headlessly (tests).
 
+### pathfinding workers (optional)
+
+The direct engine accepts a `PathFinderScheduler` through the
+`Game` service `pathFinderScheduler`. Construct it with
+`{ createWorker, workerCount, mode }`. The factory is called once per slot
+and returns `{ run(job): Promise<result>, stop(): void }`. A slot accepts one
+job at a time. It receives a request and, when needed, a snapshot of the
+area. It returns a path and the final search flags. The worker entry
+supplies its own monotonic clock to the route solver. The scheduler owns
+priority, cancellation, expiration, and result publication.
+
+Node provides `createPathFinderWorker` from
+`@grb/platform-node/pathfinder-worker`. Browser hosts can call
+`pathFinderWorkerFactory(workerURL)` from `@grb/platform-web/pathfinder-worker`
+with their absolute or page-relative URL to the built
+`dist/pathfinder-worker.js` module. Both use the same portable route solver.
+Call `scheduler.stop()` when the host tears down the game. A host without a
+worker factory can select zero-worker `"immediate"` (default) or
+`"queued"` mode.
+
 ### ui (optional, deferred)
 
 `UiService` — windows/text/widgets (the DOM overlay today). A headless or SDL host

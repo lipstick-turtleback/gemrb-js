@@ -24,7 +24,8 @@ import {
 	PF,
 } from "./PathFinder.js";
 import { FindPathRequest, FindPathRequestType } from "./PathFinderRequest.js";
-import { calculateRequestedPath, PathFinderScheduler } from "./PathFinderScheduler.js";
+import { PathFinderScheduler } from "./PathFinderScheduler.js";
+import { calculateRequestedPath } from "./PathFinderWorker.js";
 import { Point, SearchmapPoint } from "./Region.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {

@@ -1,77 +1,63 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { PATH_MAP_FLAGS } from "@grb/core";
-import { squaredDistance } from "./Geometry.js";
-import { findPath, PF } from "./PathFinder.js";
 import {
 	FindPathRequestIds,
 	FindPathRequestPriority,
 	NULL_PATH_REQUEST_ID,
 } from "./PathFinderRequest.js";
-import { SEARCHMAP_TILE_WIDTH } from "./Region.js";
-import { TileProps } from "./TileProps.js";
+import { calculateQueuedPath } from "./PathFinderWorker.js";
+import { Point } from "./Region.js";
 import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
 
-const restoreRadiusSquared = (3 * 3 * SEARCHMAP_TILE_WIDTH) ** 2;
+const expirationFrames = 60; // PathFinderScheduler.h:245
 
-/** PerformPathCalculation (PathFinderScheduler.cpp:788–819). */
-export function calculateRequestedPath(traversability, tileProps, request, options) {
-	const context = {
-		circleSize: request.actorCircleSize,
-		selfBumpable: request.selfBumpable,
-	};
-	const search = (flags) =>
-		findPath(
-			traversability,
-			tileProps,
-			request.source,
-			request.destination,
-			context,
-			request.minDistance,
-			flags,
-			options,
-		);
-	let path = search(request.pathfindingFlags);
-	if (!path.length && request.canRePathIgnoringActors) {
-		request.pathfindingFlags &= ~PF.ACTORS_ARE_BLOCKING;
-		path = search(request.pathfindingFlags);
-	}
-	return path;
-}
-
-function copyTileProps(tileProps) {
-	return new TileProps({
-		width: tileProps.size.w,
-		height: tileProps.size.h,
-		flags: tileProps.searchMap,
-	});
-}
-
-/** Worker-side search-map repaint (PathFinder.cpp:682–699, PathFinderScheduler.cpp:1021–1030). */
-function calculateQueuedPath(snapshot, request) {
-	const tileProps = copyTileProps(snapshot.tileProps);
-	if (request.blocksSearchMaps) {
-		const { UNMARKED, PC, NPC } = PATH_MAP_FLAGS;
-		tileProps.paintSearchMap(request.actorSMPos, UNMARKED, request.actorCircleSize);
-		for (const actor of snapshot.actors) {
-			if (actor.identity === request.instigatorIdentity) continue;
-			if (squaredDistance(actor.pos, request.source) > restoreRadiusSquared) continue;
-			tileProps.paintSearchMap(actor.smPos, actor.isPC ? PC : NPC, actor.circleSize);
-		}
-	}
-	return calculateRequestedPath(snapshot.traversability, tileProps, request, snapshot.options);
-}
-
-/** Immediate and zero-worker queued modes (PathFinderScheduler.cpp:181–229,341–468). */
+/** Immediate, queued and worker modes (PathFinderScheduler.cpp:181–276,341–468). */
 export class PathFinderScheduler {
 	#ids = new FindPathRequestIds();
+	#frame = 0;
+	#snapshotVersion = 0;
 	#incoming = new Map();
 	#scheduled = Array.from({ length: FindPathRequestPriority.Immediate }, () => new Map());
 	#found = new Map();
+	#published = [];
 	#snapshots = new Map();
+	#workers = [];
+	#started = false;
 
-	constructor({ mode = "immediate" } = {}) {
+	/**
+	 * @param {{ mode?: "immediate" | "queued", workerCount?: number,
+	 * createWorker?: (index: number) => {run: (job: object) => Promise<object>, stop: () => void} }} [options]
+	 */
+	constructor(options = {}) {
+		this.start(options);
+	}
+
+	start({ mode = "immediate", workerCount = 3, createWorker } = {}) {
+		if (this.#started) return;
+		this.#started = true;
 		this.mode = mode;
+		if (!createWorker) return;
+		for (let index = 0; index < workerCount; index++) {
+			try {
+				this.#workers.push({ worker: createWorker(index), busy: false, snapshotVersion: 0 });
+			} catch {
+				// Keep workers already started. With none, use the configured main-thread mode.
+				break;
+			}
+		}
+	}
+
+	stop() {
+		const workers = this.#workers;
+		this.#workers = [];
+		for (const slot of workers) slot.worker.stop();
+		this.#frame = 0;
+		this.#incoming.clear();
+		for (const queue of this.#scheduled) queue.clear();
+		this.#found.clear();
+		this.#published = [];
+		this.#snapshots.clear();
+		this.#started = false;
 	}
 
 	/** RequestPath (PathFinderScheduler.cpp:65–109). */
@@ -83,10 +69,15 @@ export class PathFinderScheduler {
 		}
 
 		const id = this.#ids.next();
-		if (this.mode === "immediate" || request.priority === FindPathRequestPriority.Immediate) {
+		if (
+			(!this.#workers.length && this.mode === "immediate") ||
+			request.priority === FindPathRequestPriority.Immediate
+		) {
 			if (request.map && request.instigatorIdentity) {
-				const path = request.map.calculateImmediatePath(request);
-				request.instigatorIdentity.onPathCalculated(path, request);
+				request.instigatorIdentity.onPathCalculated(
+					request.map.calculateImmediatePath(request),
+					request,
+				);
 			}
 			return NULL_PATH_REQUEST_ID;
 		}
@@ -112,44 +103,148 @@ export class PathFinderScheduler {
 		return result;
 	}
 
-	/** Sync (PathFinderScheduler.cpp:341–468,558–705). With zero workers, the previous
-	 * frame's scheduled work completes here, before this frame's incoming requests are dispatched. */
+	/** Drain result slots ahead of actor stepping or during sync (PathFinderScheduler.cpp:306–338,558–589). */
+	drainCompletedPathsEarly() {
+		for (const { id, entry, result } of this.#published) {
+			const { request } = entry;
+			const queue = this.#scheduled[request.priority];
+			// Compare entry identity as well as ID. A cancelled task can finish after ID wraparound.
+			if (queue.get(id) !== entry) continue;
+			queue.delete(id);
+			request.pathfindingFlags = result.pathfindingFlags;
+			const path = result.path.map((node) => ({
+				...node,
+				point: new Point(node.point.x, node.point.y),
+			}));
+			this.#found.set(id, { path, request });
+		}
+		this.#published.length = 0;
+	}
+
+	/** Sync (PathFinderScheduler.cpp:341–468,558–705). */
 	sync(maps) {
-		if (this.mode === "immediate") return;
-		for (const queue of this.#scheduled) {
-			// Insertion order is oldest dispatch frame first, within a single priority.
-			for (const [id, { request }] of queue) {
-				const snapshot = this.#snapshots.get(request.map);
-				if (snapshot)
-					this.#found.set(id, { path: calculateQueuedPath(snapshot, request), request });
+		++this.#frame;
+		this.drainCompletedPathsEarly();
+		// The zero-worker pass processes the previous batch before accepting new orders.
+		if (!this.#workers.length) {
+			for (const queue of this.#scheduled) {
+				for (const [id, { request }] of queue) {
+					const snapshot = this.#snapshots.get(request.map);
+					if (snapshot) {
+						const payload = this.#workerRequest(request);
+						const path = calculateQueuedPath(snapshot, payload, request.map.pathFinderOptions());
+						request.pathfindingFlags = payload.pathfindingFlags;
+						this.#found.set(id, { path, request });
+					}
+				}
+				queue.clear();
 			}
-			queue.clear();
 		}
-		if (!this.#incoming.size) return;
-
-		for (const [id, entry] of this.#incoming) {
-			this.#scheduled[entry.request.priority].set(id, entry);
+		for (const queue of this.#scheduled) {
+			for (const [id, { request, frame }] of queue) {
+				if (this.#frame - frame < expirationFrames) continue;
+				queue.delete(id);
+				this.#found.set(id, { path: [], request });
+			}
 		}
-		this.#incoming.clear();
 
+		if (this.#incoming.size) {
+			this.#captureSnapshots(maps);
+			for (const [id, entry] of this.#incoming) {
+				entry.frame = this.#frame;
+				this.#scheduled[entry.request.priority].set(id, entry);
+			}
+			this.#incoming.clear();
+		}
+
+		for (const slot of this.#workers) this.#dispatchNext(slot);
+	}
+
+	/** Update snapshot handles at frame boundaries (PathFinderScheduler.cpp:640–689). */
+	#captureSnapshots(maps) {
 		this.#snapshots.clear();
 		for (const map of maps) {
-			if (!map.tileProps) continue;
+			const tileProps = map.tileProps;
+			if (!tileProps) continue;
 			this.#snapshots.set(map, {
-				tileProps: copyTileProps(map.tileProps),
-				traversability: buildTraversabilitySnapshot(map.actors, map.tileProps.size, map.game),
+				version: ++this.#snapshotVersion,
+				terrain: {
+					width: tileProps.size.w,
+					height: tileProps.size.h,
+					flags: tileProps.searchMap.slice(),
+				},
+				traversability: buildTraversabilitySnapshot(map.actors, tileProps.size, map.game),
 				actors: map.actors
 					.filter((actor) => actor.blocksSearchMap())
 					.map((actor) => ({
-						identity: actor,
+						identity: actor.getGlobalID(),
 						pos: { x: actor.Pos.x, y: actor.Pos.y },
 						smPos: { x: actor.SMPos.x, y: actor.SMPos.y },
 						circleSize: actor.circleSize,
 						isPC: actor.isPC(),
 					})),
-				options: map.pathFinderOptions(),
 			});
 		}
+	}
+
+	#workerRequest(request) {
+		// Node and browser message channels cannot clone a live actor or map.
+		return {
+			instigatorIdentity: request.instigatorIdentity?.getGlobalID(),
+			source: request.source,
+			destination: request.destination,
+			actorSMPos: request.actorSMPos,
+			actorCircleSize: request.actorCircleSize,
+			minDistance: request.minDistance,
+			selfBumpable: request.selfBumpable,
+			pathfindingFlags: request.pathfindingFlags,
+			canRePathIgnoringActors: request.canRePathIgnoringActors,
+			blocksSearchMaps: request.blocksSearchMaps,
+		};
+	}
+
+	/** Claim oldest untaken work from the highest nonempty priority (PathFinderScheduler.cpp:921–969). */
+	#dispatchNext(slot) {
+		if (slot.busy) return;
+		for (const queue of this.#scheduled) {
+			for (const [id, entry] of queue) {
+				if (entry.taken) continue;
+				const snapshot = this.#snapshots.get(entry.request.map);
+				if (!snapshot) {
+					queue.delete(id);
+					continue;
+				}
+				this.#run(slot, id, entry, snapshot);
+				return;
+			}
+		}
+	}
+
+	/** Private calculation and asynchronous publication (PathFinderScheduler.cpp:1021–1063). */
+	async #run(slot, id, entry, snapshot) {
+		slot.busy = true;
+		entry.taken = true;
+		try {
+			const result = await slot.worker.run({
+				request: this.#workerRequest(entry.request),
+				snapshot: slot.snapshotVersion === snapshot.version ? undefined : snapshot,
+			});
+			if (!this.#workers.includes(slot)) return;
+			slot.snapshotVersion = snapshot.version;
+			if (this.#scheduled[entry.request.priority].get(id) === entry) {
+				this.#published.push({ id, entry, result });
+			}
+		} catch {
+			const index = this.#workers.indexOf(slot);
+			if (index < 0) return;
+			this.#workers.splice(index, 1);
+			slot.worker.stop();
+			entry.taken = false;
+			for (const worker of this.#workers) this.#dispatchNext(worker);
+			return;
+		}
+		slot.busy = false;
+		this.#dispatchNext(slot);
 	}
 
 	/** OnMapDeletion (PathFinderScheduler.cpp:709–764). */
@@ -159,6 +254,7 @@ export class PathFinderScheduler {
 				if (request.map === map) queue.delete(id);
 			}
 		}
+		this.#published = this.#published.filter(({ entry }) => entry.request.map !== map);
 		this.#snapshots.delete(map);
 	}
 }

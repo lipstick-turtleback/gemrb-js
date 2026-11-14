@@ -2535,7 +2535,7 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog and death finalization remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and zero-worker queued routes share the scheduler.",
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog and death finalization remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler.",
 			"round": 370,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
@@ -2748,25 +2748,29 @@
 			"functions": 17,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
-			"notes": "Direct immediate and zero-worker queued modes with prioritization, snapshots, cancellation, deletion and actor result consumption. Worker transport, early publication, cache versioning and worker expiry remain pending.",
+			"notes": "Immediate, zero-worker and parallel worker modes. Engine-owned priorities, versioned snapshot publication, early drain, timeout, cancellation and teardown. Message channels replace native mutexes and worker wakeups. Route worker in PathFinderWorker.js.",
 			"tests": [
 				"packages/engine/test/find-path.test.js",
-				"packages/engine/test/pathfinder-scheduler.test.js"
+				"packages/engine/test/pathfinder-scheduler.test.js",
+				"packages/engine/test/pathfinder-worker.test.js"
 			],
-			"round": 370
+			"round": 371
 		},
 		"core/PathFinderScheduler.h": {
 			"loc": 417,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
-			"notes": "Engine-owned scheduler modes and request lifecycle. Parallel worker scheduling and shutdown remain pending.",
-			"tests": ["packages/engine/test/pathfinder-scheduler.test.js"],
-			"round": 370
+			"notes": "Engine-owned request lifecycle, 60-frame expiry and injected worker pool with zero-worker fallback and shutdown.",
+			"tests": [
+				"packages/engine/test/pathfinder-scheduler.test.js",
+				"packages/engine/test/pathfinder-worker.test.js"
+			],
+			"round": 371
 		},
 		"core/Plugin.h": {
 			"loc": 93,
@@ -5458,7 +5462,7 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate or zero-worker queued requests. Port worker-backed scheduling, actor state/death, fog and spawn primitives.",
+			"detail": "AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate, queued or worker-backed requests. Port actor state/death, fog and spawn primitives.",
 			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "PathFinderScheduler.cpp:823"],
 			"source": "gameplay-gap-review.md P2"
 		},

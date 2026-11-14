@@ -169,6 +169,9 @@ test("party then combat then background requests complete first within the previ
 				searchOrder.push(actor);
 				return PF.SIGHT;
 			},
+			set(value) {
+				assert.equal(value, PF.SIGHT);
+			},
 		});
 		scheduler.requestPath(request);
 	}

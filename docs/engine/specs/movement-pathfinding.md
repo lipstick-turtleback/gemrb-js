@@ -2,10 +2,10 @@
 
 Ground truth: `core/Scriptable/Movable.cpp`, `core/PathFinder.cpp`,
 `core/Map.cpp`, `core/Scriptable/Actor.cpp` (GemRB master; lines verified
-this round). The direct engine supports GemRB's immediate and zero-worker
-queued request modes. The legacy web sim still uses its own synchronous
-route implementation. The direct engine defaults to immediate mode and can
-run the queued mode headlessly through the game's scheduler service.
+this round). The direct engine supports GemRB's immediate, zero-worker
+queued, and worker-backed request modes. Immediate is the default in the
+absence of an injected worker factory. The legacy sim retains its
+synchronous route implementation.
 
 ## 1. Coordinates & maps
 
@@ -199,10 +199,34 @@ to the following actor step. Each search clears the request's original
 footprint on a private tile copy and repaints nearby captured blocking
 actors within 144 pixels. A consumed result is removed. A new request
 supersedes the actor's pending order, stopping cancels it, and area removal
-purges orders, results and snapshots. JS can remove a zero-worker order
-directly because the queue is only accessed by the engine tick
+purges orders, results and snapshots. JS can remove an order
+directly because only the game realm owns the queues
 (`Game.cpp:1608,1645–1646`, `PathFinderScheduler.cpp:112–179,341–468,614–705,709–764,1021–1030`,
 `PathFinder.cpp:682–699`, `Movable.cpp:949–975`).
+
+With workers, each idle slot claims an untaken request from the highest
+available priority, oldest dispatch frame first. JS uses insertion order
+for equal ages. The job takes the latest map snapshot at claim time and
+reuses it on that slot until a different snapshot version is needed.
+Each job receives numeric actor identity and by-value terrain, occupancy
+and actor data through a host message channel. Its search still paints a
+private tile copy. A slot publishes completed paths without touching live
+actors and takes another request. Results are reconciled at the start of
+the game tick and at the end-of-tick sync. When a request has spent 60
+syncs in the scheduled queue, it receives an empty result. A result
+already published wins over expiration. A cancelled, expired, or evicted
+request cannot be revived by a late reply, even after ID reuse
+(`PathFinderScheduler.h:245`, `PathFinderScheduler.cpp:306–338,558–705,709–764,921–1063`).
+
+Engine queues only run in one JS realm. Message delivery replaces the
+mutex, wakeup, and timed backoff used by GemRB. Workers each retain their
+last area snapshot rather than sharing C++ snapshot handles and retain
+their own engine RNG, following the JS port's deterministic seed policy.
+Spawn failure uses the configured zero-worker mode when no slot could
+start. If a running slot fails, its live request becomes available again,
+and remaining slots or the next sync process it. Stopping terminates
+slots and clears requests, results and snapshots
+(`PathFinderScheduler.cpp:181–276,362–382,1046–1063`, `RNG.cpp:40–44`).
 
 The actor steps along its old route while the new order is live. If the
 order disappears it restores movement from that route or returns to idle.

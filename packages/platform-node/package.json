@@ -6,9 +6,11 @@
 	"license": "GPL-2.0-or-later",
 	"exports": {
 		"./filesystem": "./src/filesystem.js",
-		"./compression": "./src/compression.js"
+		"./compression": "./src/compression.js",
+		"./pathfinder-worker": "./src/pathfinder-worker.js"
 	},
 	"peerDependencies": {
-		"@grb/core": "*"
+		"@grb/core": "*",
+		"@grb/engine": "*"
 	}
 }
