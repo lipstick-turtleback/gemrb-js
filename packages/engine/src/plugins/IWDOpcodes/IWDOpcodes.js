@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 80% (partial)
+// Readiness: 85% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -572,6 +572,45 @@ const fx_intimidate_modifier = skillHandler(IE.IE_INTIMIDATE);
 const fx_search_modifier = skillHandler(IE.IE_SEARCH);
 const fx_spellcraft_modifier = skillHandler(IE.IE_SPELLCRAFT);
 
+/** fx_suppress_hp (IWDOpcodes.cpp:1721–1727). */
+function fx_suppress_hp(_owner, target, _fx) {
+	if (target.setSpellState(PI.SS_NOHPINFO)) return FX_RESULT.APPLIED;
+	target.extstateSet(IE.EXTSTATE_NO_HP);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_hopelessness (IWDOpcodes.cpp:2013–2024). */
+function fx_hopelessness(_owner, target, _fx) {
+	if (target.hasSpellState(PI.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(PI.SS_HOPELESSNESS)) return FX_RESULT.NOT_APPLIED;
+	target.addPortraitIcon(PI.HOPELESS);
+	target.stateSet(IE.STATE_HELPLESS);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_nausea (IWDOpcodes.cpp:2071–2091). */
+function fx_nausea(owner, target, fx, ctx) {
+	// create the helpless effect only once (upstream FIXME: unsure part).
+	if (!fx.Parameter3 && owner) {
+		const newfx = ctx.createEffect("State:Helpless", fx.Parameter1, 1, fx.TimingMode);
+		newfx.Power = fx.Power;
+		ctx.applyEffect(newfx, target, owner);
+		fx.Parameter3 = 1;
+	}
+	if (target.setSpellState(PI.SS_NAUSEA)) return FX_RESULT.APPLIED;
+	target.addPortraitIcon(PI.NAUSEA);
+	target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_enfeeblement (IWDOpcodes.cpp:2093–2100). */
+function fx_enfeeblement(_owner, target, _fx) {
+	if (target.setSpellState(PI.SS_ENFEEBLED)) return FX_RESULT.APPLIED;
+	target.addPortraitIcon(PI.ENFEEBLEMENT);
+	STAT_ADD(target, IE.IE_STR, -15);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -632,5 +671,9 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("IntimidateModifier", wrap(fx_intimidate_modifier), 0, 0x12f),
 		makeEffectDesc("SearchModifier", wrap(fx_search_modifier), 0, 0x130),
 		makeEffectDesc("SpellcraftModifier", wrap(fx_spellcraft_modifier), 0, 0x131),
+		makeEffectDesc("SuppressHP", wrap(fx_suppress_hp), 0, 0x11a),
+		makeEffectDesc("Hopelessness", wrap(fx_hopelessness), 0, 0x400),
+		makeEffectDesc("Nausea", wrap(fx_nausea), 0, 0x404),
+		makeEffectDesc("Enfeeblement", wrap(fx_enfeeblement), 0, 0x405),
 	];
 }

@@ -562,3 +562,47 @@ test("IWD2 skill modifiers call NewStat (IWDOpcodes.cpp:1149–1247)", () => {
 		assert.deepEqual(calls[calls.length - 1], [stat, 5, 1]);
 	}
 });
+
+// ── stage 15: suppress_hp / hopelessness / nausea / enfeeblement ────────────
+
+test("fx_suppress_hp + fx_hopelessness (IWDOpcodes.cpp:1721–2024)", () => {
+	let ext = null;
+	const t = { setSpellState: () => false, extstateSet: (m) => (ext = m) };
+	assert.equal(getDesc("SuppressHP").fn(null, t, {}), FX_RESULT.APPLIED);
+	assert.equal(ext, IE.EXTSTATE_NO_HP);
+	const icons = [];
+	let state = 0;
+	const t2 = {
+		hasSpellState: (ss) => ss === PI.SS_BLOODRAGE,
+		setSpellState: () => false,
+		addPortraitIcon: (i) => icons.push(i),
+		stateSet: (m) => (state |= m),
+	};
+	assert.equal(getDesc("Hopelessness").fn(null, t2, {}), FX_RESULT.NOT_APPLIED, "bloodrage immune");
+	t2.hasSpellState = () => false;
+	assert.equal(getDesc("Hopelessness").fn(null, t2, {}), FX_RESULT.APPLIED);
+	assert.equal(state, IE.STATE_HELPLESS);
+	assert.ok(icons.includes(PI.HOPELESS));
+});
+
+test("fx_nausea helpless-once + sleep, fx_enfeeblement STR drain (IWDOpcodes.cpp:2071–2100)", () => {
+	const applied = [];
+	let state = 0;
+	const t = {
+		setSpellState: () => false,
+		addPortraitIcon: () => {},
+		stateSet: (m) => (state |= m),
+	};
+	const descs = buildIwdOpcodes({
+		createEffect: (name) => ({ name }),
+		applyEffect: (fx) => applied.push(fx.name),
+	});
+	const fx = { Parameter3: 0, Parameter1: 5, Power: 1, TimingMode: 0 };
+	assert.equal(descs.find((d) => d.name === "Nausea").fn({}, t, fx), FX_RESULT.APPLIED);
+	assert.deepEqual(applied, ["State:Helpless"]);
+	assert.equal(fx.Parameter3, 1);
+	assert.equal(state, IE.STATE_HELPLESS | IE.STATE_SLEEP);
+	const t2 = mkTarget();
+	assert.equal(getDesc("Enfeeblement").fn(null, t2, {}), FX_RESULT.APPLIED);
+	assert.equal(t2.getStat(IE.IE_STR), -5, "10 - 15");
+});

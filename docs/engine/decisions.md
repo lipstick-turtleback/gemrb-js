@@ -1227,3 +1227,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   use-magic-device/animal-empathy/bluff/concentration/diplomacy/intimidate/
   search/spellcraft), all uniform STAT_MOD→NewStat via a skillHandler factory
   — 8 more pins. Added the STAT_MOD macro.
+
+## 2026-11-14 — round 474: IWDOpcodes status effects (Batch 98)
+
+- Advanced `IWDOpcodes` (stage 15): fx_suppress_hp (0x11a, the NOHPINFO spell
+  state + NO_HP ext-state), fx_hopelessness (0x400, blood-rage immunity +
+  helpless state + portrait icon), fx_nausea (0x404, the once-only helpless
+  effect + helpless/sleep states), and fx_enfeeblement (0x405, the -15 STR
+  drain) — 4 more pins.
