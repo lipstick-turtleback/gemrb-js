@@ -1114,3 +1114,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the EE-fortitude vs spell saving throw, half damage on save, and the
   conversion to a blind effect with a 1d6 duration) — 1 more pin. The
   getSavingThrow/resolveEffect/roll/getGameTime services arrive via ctx/target.
+
+## 2026-11-14 — round 459: PSTOpcodes jumble_curse (Batch 83)
+
+- Advanced `PSTOpcodes` (stage 6): fx_jumble_curse (0xd3, the dead-state gate,
+  the every-75th-refresh hiccup with the PST_HICCUP strref fallback, and the
+  dead-magic / 100% mage/priest/innate spell-failure stats) — 1 more pin. The
+  getGame/getString services arrive via ctx.

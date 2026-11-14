@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 45% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,15 +19,18 @@
 import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
+import { ieStrRef } from "../../core/ie_types.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { IE } from "../../includes/ie_stats.js";
 
 // STAT_ADD/SUB, BASE_ADD (EffectQueue.h:88–117) — same as the FXOpcodes slice.
 const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
 const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
+const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
 const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
 
 /** fx_bless (PSTOpcodes.cpp:1027–1048) — the PST-modified Bless. */
@@ -226,12 +229,35 @@ function fx_hostile_image(_owner, _target, _fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_jumble_curse (PSTOpcodes.cpp:660–686) — hiccup + spell failure. */
+function fx_jumble_curse(_owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	const game = ctx.getGame();
+	// do a hiccup every 75th refresh.
+	if (Math.floor(fx.Parameter3 / 75) !== Math.floor(fx.Parameter4 / 75)) {
+		let tmp = fx.Parameter1;
+		if (!tmp) tmp = ieStrRef.PST_HICCUP;
+		const tmpstr = ctx.getString(tmp, STRING_FLAGS.SPEECH | STRING_FLAGS.SOUND);
+		target.overHead.setText(tmpstr);
+		target.getHit?.();
+	}
+	fx.Parameter4 = fx.Parameter3;
+	fx.Parameter3 = game.GameTime;
+	STAT_SET(target, IE.IE_DEADMAGIC, 1);
+	STAT_SET(target, IE.IE_SPELLFAILUREMAGE, 100);
+	STAT_SET(target, IE.IE_SPELLFAILUREPRIEST, 100);
+	STAT_SET(target, IE.IE_SPELLFAILUREINNATE, 100);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = {
 		roll: (d, _s, adj) => (adj | 0) + d,
 		createEffect: () => ({}),
 		applyEffect: () => {},
+		getGame: () => ({ GameTime: 0 }),
+		getString: () => "",
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -249,5 +275,6 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("SpecialEffect", wrap(fx_special_effect), 0, 0xc4),
 		makeEffectDesc("Prayer", wrap(fx_prayer), 0, 0xcc),
 		makeEffectDesc("HostileImage", wrap(fx_hostile_image), 0, 0xd1),
+		makeEffectDesc("JumbleCurse", wrap(fx_jumble_curse), 0, 0xd3),
 	];
 }

@@ -277,3 +277,26 @@ test("fx_prayer blesses/curse by alignment (PSTOpcodes.cpp:573–600)", () => {
 test("fx_hostile_image is an upstream stub (PSTOpcodes.cpp:1170–1174)", () => {
 	assert.equal(getDesc("HostileImage").fn(null, null, {}), FX_RESULT.NOT_APPLIED);
 });
+
+// ── stage 6: jumble_curse ───────────────────────────────────────────────────
+
+test("fx_jumble_curse hiccup + spell failure (PSTOpcodes.cpp:660–686)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_STATE_ID] = 0;
+	let overhead = null;
+	t.overHead = { setText: (s) => (overhead = s) };
+	t.getHit = () => {};
+	const descs = buildPstOpcodes({ getGame: () => ({ GameTime: 200 }), getString: () => "hiccup!" });
+	const jc = descs.find((d) => d.name === "JumbleCurse");
+	// Parameter3/75 != Parameter4/75 → hiccup (150/75=2, 0/75=0)
+	const fx = { Parameter1: 0, Parameter3: 150, Parameter4: 0 };
+	assert.equal(jc.fn(null, t, fx), FX_RESULT.APPLIED);
+	assert.equal(overhead, "hiccup!");
+	assert.equal(fx.Parameter4, 150);
+	assert.equal(fx.Parameter3, 200);
+	assert.equal(t.getStat(IE.IE_DEADMAGIC), 1);
+	assert.equal(t.getStat(IE.IE_SPELLFAILUREMAGE), 100);
+	// dead → not applied
+	t.stats[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	assert.equal(jc.fn(null, t, { Parameter3: 0, Parameter4: 0 }), FX_RESULT.NOT_APPLIED);
+});
