@@ -1107,3 +1107,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ColorMods/change/lockPalette state, and the StancePrefix/CyclePrefix/
   CycleOffset tables — 3 more pins. The animation loading / palette setup /
   drawing remain later stages.
+
+## 2026-11-14 — round 458: IWDOpcodes blinding_orb (Batch 82)
+
+- Advanced `IWDOpcodes` (stage 6): fx_blinding_orb (0xfc, undead double damage,
+  the EE-fortitude vs spell saving throw, half damage on save, and the
+  conversion to a blind effect with a 1d6 duration) — 1 more pin. The
+  getSavingThrow/resolveEffect/roll/getGameTime services arrive via ctx/target.

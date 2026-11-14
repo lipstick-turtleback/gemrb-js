@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 26% (partial)
+// Readiness: 30% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -235,6 +235,41 @@ function fx_lich_touch(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_blinding_orb (IWDOpcodes.cpp:803–832) — fire damage + blind on failed save. */
+function fx_blinding_orb(owner, target, fx, ctx) {
+	let damage = fx.Parameter1;
+	if (target.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) damage *= 2;
+	// check saving throw (fortitude for EE, spell otherwise).
+	const st = ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)
+		? target.getSavingThrow(2, 0, fx)
+		: target.getSavingThrow(0, 0, fx);
+	if (st) {
+		target.damage(
+			Math.floor(damage / 2),
+			DAMAGE.DAMAGE_FIRE,
+			owner,
+			MOD_TYPE.ADDITIVE,
+			fx.IsVariable,
+			fx.SavingThrowType,
+		);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	target.damage(
+		damage,
+		DAMAGE.DAMAGE_FIRE,
+		owner,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	// convert effect to a blind effect.
+	fx.Opcode = ctx.resolveEffect("State:Blind");
+	fx.Duration = ctx.roll(1, 6, 0);
+	fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
+	fx.prepareDuration?.(ctx.getGameTime());
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -258,5 +293,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("RemoveEffects", wrap(fx_remove_effects), 0, 0xfe),
 		makeEffectDesc("FadeRGB", wrap(fx_fade_rgb), 0, 0xe8),
 		makeEffectDesc("LichTouch", wrap(fx_lich_touch), 0, 0xfb),
+		makeEffectDesc("BlindingOrb", wrap(fx_blinding_orb), 0, 0xfc),
 	];
 }

@@ -258,3 +258,37 @@ test("fx_lich_touch undead immunity + hold conversion (IWDOpcodes.cpp:782–798)
 	assert.equal(fx.TimingMode, FX_DURATION.INSTANT_LIMITED);
 	assert.equal(prepared, 100);
 });
+
+// ── stage 6: blinding_orb ───────────────────────────────────────────────────
+
+test("fx_blinding_orb save halves damage, fail blinds (IWDOpcodes.cpp:803–832)", () => {
+	const mk = (save) => {
+		const t = mkTarget();
+		t.stats[IE.IE_GENERAL] = 0;
+		t.dmg = null;
+		t.damage = (d, type) => (t.dmg = [d, type]);
+		t.getSavingThrow = () => save;
+		return t;
+	};
+	const descs = buildIwdOpcodes({ resolveEffect: () => 74, roll: () => 4, getGameTime: () => 50 });
+	const blinding = descs.find((d) => d.name === "BlindingOrb");
+	// saved → half damage, not applied
+	const t1 = mk(true);
+	assert.equal(
+		blinding.fn({}, t1, { Parameter1: 10, IsVariable: 0, SavingThrowType: 0 }),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.deepEqual(t1.dmg, [5, DAMAGE.DAMAGE_FIRE]);
+	// failed → full damage + blind
+	const t2 = mk(false);
+	const fx = { Parameter1: 10, IsVariable: 0, SavingThrowType: 0, prepareDuration: () => {} };
+	assert.equal(blinding.fn({}, t2, fx), FX_RESULT.APPLIED);
+	assert.deepEqual(t2.dmg, [10, DAMAGE.DAMAGE_FIRE]);
+	assert.equal(fx.Opcode, 74);
+	assert.equal(fx.Duration, 4);
+	// undead doubles damage
+	const t3 = mk(true);
+	t3.stats[IE.IE_GENERAL] = IE.GEN_UNDEAD;
+	blinding.fn({}, t3, { Parameter1: 10, IsVariable: 0, SavingThrowType: 0 });
+	assert.equal(t3.dmg[0], 10, "undead 20 halved to 10");
+});
