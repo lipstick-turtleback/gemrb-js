@@ -3757,10 +3757,13 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/ScriptedAnimation.js",
-			"tests": ["packages/engine/test/batch14-scriptedanimation.test.js"],
-			"round": 390,
-			"notes": "stage 1: data shape + LoadAnimationFactory/PrepareAnimation + setters + GetCurrentFrame/GetSequenceDuration/DrawingRegion/DetachTwin; stage 2: VVC stream ctor, Draw/UpdateDrawingState/UpdatePhase, sound, palette",
-			"portPercent": 50
+			"tests": [
+				"packages/engine/test/batch14-scriptedanimation.test.js",
+				"packages/engine/test/batch15-scriptedanimation2.test.js"
+			],
+			"round": 391,
+			"notes": "stages 1-2: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine (UpdatePhase/IncrementPhase/UpdateDrawingState), Draw, StopSound; stage 3: UpdateSound (audio) + palette methods",
+			"portPercent": 80
 		},
 		"core/ScriptedAnimation.h": {
 			"loc": 181,
@@ -3769,10 +3772,13 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/ScriptedAnimation.js",
-			"tests": ["packages/engine/test/batch14-scriptedanimation.test.js"],
-			"round": 390,
-			"notes": "stage 1: data shape + LoadAnimationFactory/PrepareAnimation + setters + GetCurrentFrame/GetSequenceDuration/DrawingRegion/DetachTwin; stage 2: VVC stream ctor, Draw/UpdateDrawingState/UpdatePhase, sound, palette",
-			"portPercent": 50
+			"tests": [
+				"packages/engine/test/batch14-scriptedanimation.test.js",
+				"packages/engine/test/batch15-scriptedanimation2.test.js"
+			],
+			"round": 391,
+			"notes": "stages 1-2: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine (UpdatePhase/IncrementPhase/UpdateDrawingState), Draw, StopSound; stage 3: UpdateSound (audio) + palette methods",
+			"portPercent": 80
 		},
 		"core/ScriptEngine.cpp": {
 			"loc": 43,

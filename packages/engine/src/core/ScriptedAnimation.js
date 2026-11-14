@@ -2,31 +2,40 @@
 // GemRB port metadata (generated)
 // Upstream: core/ScriptedAnimation.cpp core/ScriptedAnimation.h
 // Purpose: ScriptedAnimation implementation for core engine behavior.
-// Readiness: 50% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of GemRB core/ScriptedAnimation.h + the BAM-loading /
-// configuration slice of ScriptedAnimation.cpp (round 390, wave 6 — stage 1).
+// Faithful 1:1 port of GemRB core/ScriptedAnimation.h + ScriptedAnimation.cpp
+// (rounds 390–391, wave 6 — stages 1–2).
 //
 // A VVC visual effect: three phases (onset/hold/release) of animations across
 // 16 orientations, optionally with a PST twin. LoadAnimationFactory expands a
-// BAM's cycles into the phase/orientation grid; the setters configure phase,
-// sound, duration, orientation, blend and fade.
+// BAM's cycles into the phase/orientation grid; loadVVC parses a VVC V1.0
+// resource; UpdatePhase/UpdateDrawingState drive the phase timing machine;
+// Draw blits through the video driver.
 //
-// Stage 1 covers the data shape, LoadAnimationFactory/PrepareAnimation, the
-// configuration setters, GetCurrentFrame/GetSequenceDuration/DrawingRegion and
-// DetachTwin. Deferred to stage 2: the VVC stream constructor, Draw /
-// UpdateDrawingState / UpdatePhase (need the Game), the sound methods (need
-// PlaybackHandle) and the palette methods (need gamedata/GetPalette16).
-// StopSound is a no-op stub until the sound layer lands.
+// Stages 1–2 cover the data shape, LoadAnimationFactory/PrepareAnimation, the
+// VVC parser, the configuration setters, GetCurrentFrame/GetSequenceDuration/
+// DrawingRegion/DetachTwin, UpdatePhase/IncrementPhase/UpdateDrawingState, Draw
+// and StopSound. Deferred to stage 3: UpdateSound (needs the audio layer) and
+// the palette methods (need gamedata/GetPalette16/SetupGlobalRGBModification).
+// UpdateSound is a no-op stub until the audio layer lands.
 
 import { ANI_DEFAULT_FRAMERATE, AnimationFlags } from "./Animation.js";
-import { MAX_ORIENT, Orient, SixteenToFive, SixteenToNine } from "./Orientation.js";
-import { Point, Region } from "./Region.js";
+import { createLight } from "./Light.js";
+import {
+	clampToOrientation,
+	MAX_ORIENT,
+	Orient,
+	SixteenToFive,
+	SixteenToNine,
+} from "./Orientation.js";
+import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
+import { GEM_CURRENT_POS } from "./Streams/DataStream.js";
 
 // Phase constants (ScriptedAnimation.h:82–85).
 export const P_NOTINITED = -1;
@@ -47,6 +56,16 @@ export const IE_VVC = Object.freeze({
 	NOCOVER: 0x00000040,
 	MID_BRIGHTEN: 0x00000080,
 	HIGH_BRIGHTEN: 0x00000100,
+	CLIPPED: 0x00000040,
+	_3D_BLEND: 0x00000200,
+	NOCOVER_2: 0x00000400,
+	NO_TIMESTOP: 0x00000800,
+	NO_SEPIA: 0x00001000,
+	_2D_BLEND: 0x00002000,
+	TINT: 0x00030000,
+	GREYSCALE: 0x00080000,
+	GLOWING: 0x00200000,
+	SEPIA: 0x02000000,
 	FREEZE: 0x80000000,
 	STATIC: 0x40000000,
 });
@@ -93,7 +112,12 @@ const cTypes = [
 
 /** ScriptedAnimation (ScriptedAnimation.h:86–179). */
 export class ScriptedAnimation {
-	constructor() {
+	constructor(options = {}) {
+		// Injected platform/services (upstream reads core globals).
+		this.getMilliseconds = options.getMilliseconds ?? (() => Date.now());
+		this.game = options.game ?? null;
+		this.videoDriver = options.videoDriver ?? null;
+		this.getFactoryResource = options.getFactoryResource ?? (() => null);
 		this.anims = new Array(3 * MAX_ORIENT).fill(null); // ScriptedAnimation.h:96
 		this.palette = null;
 		this.sounds = ["", "", ""]; // ScriptedAnimation.h:98
@@ -224,7 +248,12 @@ export class ScriptedAnimation {
 
 		if (twinMode) return;
 		if (type & CycleType.Double) {
-			this.twin = new ScriptedAnimation();
+			this.twin = new ScriptedAnimation({
+				getMilliseconds: this.getMilliseconds,
+				game: this.game,
+				videoDriver: this.videoDriver,
+				getFactoryResource: this.getFactoryResource,
+			});
 			this.twin.loadAnimationFactory(af, 1);
 		}
 		this.setPhase(P_ONSET);
@@ -348,6 +377,218 @@ export class ScriptedAnimation {
 		return ret;
 	}
 
-	/** StopSound — stub until the sound layer lands (stage 2). */
-	stopSound() {}
+	/** ScriptedAnimation(DataStream*) — the VVC V1.0 parser
+	 * (ScriptedAnimation.cpp:196–312). Returns false on a bad signature. */
+	loadVVC(stream) {
+		if (!stream) return false;
+		const sig = stream.read(8);
+		if (String.fromCharCode(...sig) !== "VVC V1.0") return false; // :201
+		const Anim1ResRef = stream.readResRef(); // :206
+		stream.seek(8, GEM_CURRENT_POS); // unused second resref
+		this.Transparency = stream.readDword();
+		stream.seek(4, GEM_CURRENT_POS); // m_bltInfo
+		this.SequenceFlags = stream.readDword();
+		stream.seek(4, GEM_CURRENT_POS); // m_bltInfoExtra
+		this.XOffset = stream.readDword() | 0;
+		this.YOffset = stream.readDword() | 0;
+		stream.seek(4, GEM_CURRENT_POS); // position flags
+		this.FrameRate = stream.readDword();
+		if (!this.FrameRate) this.FrameRate = ANI_DEFAULT_FRAMERATE;
+		else if (this.FrameRate > 30) this.FrameRate = 30;
+		this.NumOrientations = stream.readDword();
+		this.Orientation = clampToOrientation(stream.readDword());
+		this.OrientationFlags = stream.readDword();
+		stream.seek(8, GEM_CURRENT_POS); // m_cNewPaletteRef
+		this.ZOffset = stream.readDword() | 0;
+		this.LightX = stream.readDword();
+		this.LightY = stream.readDword();
+		this.LightZ = stream.readDword();
+		this.Duration = stream.readDword();
+		stream.seek(8, GEM_CURRENT_POS); // m_cVVCResRes
+		let seq1 = (stream.readDword() | 0) - 1; // m_nStartSequence (1-indexed)
+		let seq2 = (stream.readDword() | 0) - 1; // m_nLoopSequence
+		stream.seek(8, GEM_CURRENT_POS); // m_nCurrentSequence + flags
+		this.sounds[P_ONSET] = stream.readResRef();
+		this.sounds[P_HOLD] = stream.readResRef();
+		stream.seek(8, GEM_CURRENT_POS); // m_cAlphaBamRef
+		let seq3 = (stream.readDword() | 0) - 1; // m_nEndSequence
+		this.sounds[P_RELEASE] = stream.readResRef();
+
+		// :262–272 — fill the hold fields when there are no separate phases.
+		if (seq2 < 0 && seq3 < 0) {
+			seq2 = Math.max(seq1, 0);
+			seq1 = -1;
+		} else if (seq3 >= 0) {
+			// some files are 0-indexed instead (e.g. SPBLDTOP.VVC)
+			while (seq1 < 0 || seq2 < 0) {
+				seq1++;
+				seq2++;
+				seq3++;
+			}
+		}
+		// :273–276
+		if (
+			this.sounds[P_HOLD] === "" &&
+			this.sounds[P_RELEASE] === "" &&
+			this.SequenceFlags & IE_VVC.LOOP
+		) {
+			this.sounds[P_HOLD] = this.sounds[P_ONSET];
+			this.sounds[P_ONSET] = "";
+		}
+		if (this.SequenceFlags & IE_VVC.BAM) {
+			const af = this.getFactoryResource(Anim1ResRef);
+			if (!af) return false; // :280
+			for (let i = 0; i < MAX_ORIENT; i++) {
+				if (seq1 >= 0) this.anims[P_ONSET * MAX_ORIENT + i] = this.prepareAnimation(af, seq1, i);
+				this.anims[P_HOLD * MAX_ORIENT + i] = this.prepareAnimation(
+					af,
+					seq2,
+					i,
+					this.SequenceFlags & IE_VVC.LOOP,
+				);
+				if (seq3 >= 0) this.anims[P_RELEASE * MAX_ORIENT + i] = this.prepareAnimation(af, seq3, i);
+			}
+		}
+		this.setPhase(P_ONSET);
+		return true;
+	}
+
+	/** UpdatePhase (ScriptedAnimation.cpp:434–505) — the phase timing machine. */
+	updatePhase() {
+		const game = this.game;
+		if (this.justCreated) {
+			if (this.Phase === P_NOTINITED) return true; // :438
+			const time = this.getMilliseconds();
+			if (this.starttime === 0) this.starttime = time;
+			let inc = 0;
+			if (time - this.starttime >= Math.trunc(1000 / this.FrameRate)) {
+				inc = Math.trunc(((time - this.starttime) * this.FrameRate) / 1000);
+				this.starttime += Math.trunc((inc * 1000) / this.FrameRate);
+			}
+			if (this.Delay >= inc) {
+				this.Delay -= inc;
+				return false;
+			}
+			this.Delay = 0;
+			if (this.SequenceFlags & IE_VVC.LIGHTSPOT) {
+				this.light = createLight(new Size(this.LightX, this.LightY), this.LightZ, {
+					videoDriver: this.videoDriver,
+				});
+			}
+			if (this.Duration !== 0xffffffff) this.Duration += game.GameTime;
+			this.justCreated = false;
+		}
+		// :470 — looping forever and bumped by an effect.
+		if (
+			this.effect_owned &&
+			this.SequenceFlags & IE_VVC.LOOP &&
+			this.Duration === 0xffffffff &&
+			!this.active
+		) {
+			this.playOnce();
+		}
+		// the upstream `goto retry` loop.
+		for (;;) {
+			if (this.Phase > P_RELEASE) return true;
+			const anim = this.anims[this.Phase * MAX_ORIENT + this.Orientation];
+			if (!anim) {
+				this.incrementPhase();
+				continue;
+			}
+			if (game.isTimestopActive()) return false;
+			const frame = anim.nextFrame();
+			if (this.Phase === P_HOLD && game.GameTime > this.Duration) {
+				this.incrementPhase();
+				continue;
+			}
+			if (this.SequenceFlags & IE_VVC.FREEZE) return false;
+			if (!frame || anim.endReached) {
+				// :494 — the freeze fading effect (see ice dagger).
+				if (frame && this.Fade && this.Tint.a && this.Phase === P_HOLD) {
+					if (this.Tint.a <= this.Fade) return true;
+					this.Tint.a -= this.Fade;
+					return false;
+				}
+				this.incrementPhase();
+				continue;
+			}
+			return false;
+		}
+	}
+
+	/** IncrementPhase (ScriptedAnimation.cpp:540–548). */
+	incrementPhase() {
+		if (this.Phase === P_HOLD && this.soundHandle && this.SequenceFlags & IE_VVC.LOOP) {
+			this.soundHandle.stopLooping();
+		}
+		this.Phase++;
+	}
+
+	/** UpdateDrawingState (ScriptedAnimation.cpp:550–568). */
+	updateDrawingState(orientation) {
+		if (!(this.OrientationFlags & IE_VVC_FACE.FIXED)) this.setOrientation(orientation);
+		if (this.twin) this.twin.updateDrawingState(orientation);
+		if (this.updatePhase()) return true; // expired
+		if (this.justCreated) return false; // delayed
+		this.updateSound();
+		return false;
+	}
+
+	/** Draw (ScriptedAnimation.cpp:570–649) — through the injected video driver. */
+	draw(vp, tint, height, flags) {
+		if (this.twin) this.twin.draw(vp, tint, height, flags);
+		if (this.justCreated) return;
+		let bf = flags;
+		if (this.Transparency & IE_VVC.TRANSPARENT) bf |= BlitFlags.HALFTRANS;
+		if (this.Transparency & IE_VVC.SEPIA) bf |= BlitFlags.SEPIA;
+		if (this.Transparency & IE_VVC.NO_SEPIA) bf &= ~BlitFlags.SEPIA >>> 0;
+		if (this.Transparency & IE_VVC.TINT) bf |= BlitFlags.COLOR_MOD | BlitFlags.ALPHA_MOD;
+		if (this.Transparency & IE_VVC.BLENDED) bf |= BlitFlags.ONE_MINUS_DST;
+		if (this.Transparency & IE_VVC.NO_TIMESTOP) bf &= ~BlitFlags.GREY >>> 0;
+		else if (this.Transparency & IE_VVC.GREYSCALE) bf |= BlitFlags.GREY;
+		if (bf & BlitFlags.COLOR_MOD) {
+			// ShaderTint (Video/Pixels.h:120–125).
+			tint.r = (this.Tint.r * tint.r) >> 8;
+			tint.g = (this.Tint.g * tint.g) >> 8;
+			tint.b = (this.Tint.b * tint.b) >> 8;
+		}
+		const p = new Point(
+			this.Pos.x - vp.x + this.XOffset,
+			this.Pos.y - vp.y - this.ZOffset + this.YOffset,
+		);
+		if (this.SequenceFlags & IE_VVC.HEIGHT) p.y -= height;
+		if (this.SequenceFlags & IE_VVC.NOCOVER || this.Transparency & IE_VVC.NOCOVER_2) {
+			bf &= ~BlitFlags.STENCIL_MASK >>> 0;
+		}
+		if (this.Transparency & IE_VVC.MIRRORX && this.Orientation >= Orient.N) bf |= BlitFlags.MIRRORX;
+		if (
+			this.Transparency & IE_VVC.MIRRORY &&
+			this.Orientation >= Orient.WNW &&
+			this.Orientation < Orient.E
+		) {
+			bf |= BlitFlags.MIRRORY;
+		}
+		const anim = this.anims[this.Phase * MAX_ORIENT + this.Orientation];
+		if (anim) {
+			this.videoDriver?.blitGameSpriteWithPalette(
+				anim.currentFrame(),
+				this.palette,
+				p,
+				bf | BlitFlags.BLENDED,
+				tint,
+			);
+		}
+		if (this.light) this.videoDriver?.blitGameSprite(this.light, p, bf | BlitFlags.BLENDED, tint);
+	}
+
+	/** StopSound (ScriptedAnimation.cpp:507–513). */
+	stopSound() {
+		if (this.soundHandle) {
+			this.soundHandle.stop();
+			this.soundHandle = null;
+		}
+	}
+
+	/** UpdateSound — stub until the audio layer lands (stage 3). */
+	updateSound() {}
 }

@@ -347,3 +347,20 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the sound layer lands.
 - This round marks the shift from the breadth-first small-file pass (which
   reached 65%) to focused staged ports of the larger subsystems.
+
+## 2026-11-14 — round 391: ScriptedAnimation stage 2 (Batch 15)
+
+- Advanced `ScriptedAnimation` to ~80% (`partial`): added the VVC V1.0 parser
+  (loadVVC — signature check, field parsing, the 1-indexed sequence fixups,
+  sound fallback, BAM expansion via PrepareAnimation), the UpdatePhase timing
+  machine (the upstream `goto retry` loop as a for-loop, delay/lightspot/
+  duration handling, timestop, freeze-fade), IncrementPhase,
+  UpdateDrawingState, Draw (the full transparency-flag → BlitFlags mapping +
+  ShaderTint, injected video driver) and a real StopSound — 9 more pins
+  ([batch15-scriptedanimation2.test.js](../../packages/engine/test/batch15-scriptedanimation2.test.js)).
+- The twin now inherits the injected services (game/videoDriver/time/factory).
+- Stage 3 (deferred): UpdateSound (needs the audio playback/settings/spatial
+  layer) and the palette methods (need gamedata/GetPalette16/
+  SetupGlobalRGBModification). UpdateSound is a no-op stub until then.
+- The starttime==0 "unset" sentinel quirks (Animation and ScriptedAnimation)
+  are kept verbatim; tests use advancing non-zero clocks.
