@@ -730,3 +730,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ([batch44-enumindex.test.js](../../packages/engine/test/batch44-enumindex.test.js)).
 - The C++ SFINAE / under_t machinery has no JS runtime equivalent (numeric
   enums); the template <ENUM, BEGIN, END> becomes constructor args.
+
+## 2026-11-14 — round 421: host-glue reclassification (Batch 45)
+
+- Reclassified three host-glue files `port` → `replaced` (roadmap §0 disposition,
+  each with a reason + an exercised boundary contract):
+  - `Strings/Iconv.h` — the NetBSD/Sun iconv const-correctness wrappers; replaced
+    by TextDecoder/TextEncoder in Strings/StringConversion.js (contract exercised
+    by batch29-stringconversion.test.js).
+  - `PluginLoader.h` / `PluginLoader.cpp` — dlopen/GetProcAddress/dlclose dynamic-
+    library loading; replaced by ES module imports. The PluginDesc/Register
+    contract is the ported PluginMgr.register (batch13-pluginmgr.test.js).
+- These have no JS runtime equivalent (the platform adapter owns module loading
+  and charset conversion); keeping them as `port` would misstate the finish line.

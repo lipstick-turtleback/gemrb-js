@@ -3190,18 +3190,24 @@
 		"core/PluginLoader.cpp": {
 			"loc": 192,
 			"functions": 0,
-			"kind": "port",
-			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"kind": "replaced",
+			"wave": 0,
+			"status": "ported",
+			"notes": "dlopen/GetProcAddress/dlclose plugin loading — replaced by ES module imports; the PluginDesc/Register contract is the ported PluginMgr.register",
+			"purpose": "dlopen/GetProcAddress/dlclose plugin loading — replaced by ES module imports; the PluginDesc/Register contract is the ported PluginMgr.register",
+			"round": 421,
+			"portPercent": 100
 		},
 		"core/PluginLoader.h": {
 			"loc": 32,
 			"functions": 0,
-			"kind": "port",
-			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"kind": "replaced",
+			"wave": 0,
+			"status": "ported",
+			"notes": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
+			"purpose": "dlopen/Win32 dynamic-library loading — replaced by ES module imports; plugin registration lives in the ported PluginMgr (batch13-pluginmgr.test.js)",
+			"round": 421,
+			"portPercent": 100
 		},
 		"core/PluginMgr.cpp": {
 			"loc": 92,
@@ -4248,10 +4254,13 @@
 		"core/Strings/Iconv.h": {
 			"loc": 57,
 			"functions": 0,
-			"kind": "port",
-			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"kind": "replaced",
+			"wave": 0,
+			"status": "ported",
+			"notes": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
+			"purpose": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
+			"round": 421,
+			"portPercent": 100
 		},
 		"core/Strings/String.h": {
 			"loc": 251,

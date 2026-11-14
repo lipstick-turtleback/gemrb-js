@@ -14,12 +14,12 @@ the only place progress is reported; other docs link here instead of duplicating
 | ------------------------------------------------------------- | ----------------------------------------------------- |
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
-| Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
+| Must-port files (kind port + parser)                          | 318 (130,733 LOC)                                     |
 | Faithful counterparts done (ported + verified)                | 236 files · 40,329 LOC · **30.8%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 51 files · 80,062 LOC · 61.1%                         |
-| Not started                                                   | 34 files · 10,623 LOC                                 |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 51 files · 80,062 LOC · 61.2%                         |
+| Not started                                                   | 31 files · 10,342 LOC                                 |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
-| Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
+| Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
 
 Status vocabulary: `not-started` → `partial` (behavioral coverage in sim/core, no structural 1:1 counterpart) → `ported` (faithful counterpart) → `verified` (+ unit tests pinning the law).
 
@@ -36,7 +36,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
-| 0    | Foundations (streams, RNG, geometry, utils)               | 72    | 22,335 | 35   | 0       | 0           | 37            | 21.2%    |
+| 0    | Foundations (streams, RNG, geometry, utils)               | 75    | 22,616 | 35   | 0       | 0           | 40            | 20.9%    |
 | 1    | Data & formats (items, spells, stores, timers, importers) | 112   | 29,936 | 81   | 8       | 16          | 7             | 60.8%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 10   | 14      | 0           | 0             | 7.2%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
@@ -44,7 +44,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 6       | 6           | 0             | 30.4%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
-| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 77   | 8       | 9           | 5             | 30.7%    |
+| 8    | Campaign, variants & leftovers                            | 96    | 28,872 | 77   | 8       | 6           | 5             | 31.0%    |
 
 ## Pending work queue (prioritized)
 
