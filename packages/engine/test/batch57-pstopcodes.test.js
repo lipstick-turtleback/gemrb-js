@@ -111,3 +111,55 @@ test("fx_embalm rolls when no Parameter2 (PSTOpcodes.cpp:1127–1131)", () => {
 	assert.equal(fx.Parameter1, 2, "ctx.roll(1,6,1) default = 1+1");
 	assert.deepEqual(t.AC.args, [1, true], "no Parameter2 → AC bonus 1");
 });
+
+// ── stage 2: iron_fist / set_status / move_view / stop_all_action ──────────
+
+test("fx_iron_fist default + packed bonuses (PSTOpcodes.cpp:1156–1168)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_FISTHIT] = 0;
+	t.stats[IE.IE_FISTDAMAGE] = 0;
+	getDesc("IronFist").fn(null, t, { Parameter1: 0, Parameter2: 0 });
+	assert.equal(t.getStat(IE.IE_FISTHIT), 3);
+	assert.equal(t.getStat(IE.IE_FISTDAMAGE), 6);
+	const t2 = mkTarget();
+	t2.stats[IE.IE_FISTHIT] = 0;
+	t2.stats[IE.IE_FISTDAMAGE] = 0;
+	getDesc("IronFist").fn(null, t2, { Parameter1: (5 << 16) | 2, Parameter2: 1 });
+	assert.equal(t2.getStat(IE.IE_FISTHIT), 2);
+	assert.equal(t2.getStat(IE.IE_FISTDAMAGE), 5);
+});
+
+test("fx_set_status set/cure, permanent vs timed (PSTOpcodes.cpp:119–137)", () => {
+	const t = mkTarget();
+	t.baseStateSet = (m) => (t.baseState = (t.baseState || 0) | m);
+	t.baseStateCure = (m) => (t.baseState &= ~m);
+	t.stateCure = (m) => (t.stats[IE.IE_STATE_ID] &= ~m);
+	const fx = {
+		Parameter1: 1,
+		Parameter2: IE.STATE_PANIC,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+	};
+	assert.equal(getDesc("SetStatus").fn(null, t, fx), FX_RESULT.PERMANENT);
+	assert.ok(t.baseState & IE.STATE_PANIC, "permanent → base state");
+	fx.Parameter1 = 0;
+	getDesc("SetStatus").fn(null, t, fx);
+	assert.equal(t.baseState & IE.STATE_PANIC, 0, "cure");
+});
+
+test("fx_move_view / fx_stop_all_action inject game services (PSTOpcodes.cpp:1142–1151)", () => {
+	let moved = null;
+	let stopped = null;
+	const descs = buildPstOpcodes({
+		getCurrentArea: () => ({}),
+		setMoveViewPort: (pos, speed) => (moved = [pos, speed]),
+		timeStop: (_who, dur) => (stopped = dur),
+	});
+	const mv = descs.find((d) => d.name === "MoveView");
+	mv.fn(null, null, { Pos: { x: 1, y: 2 }, Parameter1: 5 });
+	assert.deepEqual(moved, [{ x: 1, y: 2 }, 5]);
+	const stop = descs.find((d) => d.name === "StopAllAction");
+	stop.fn(null, null, { Parameter2: 1 });
+	assert.equal(stopped, 0);
+	stop.fn(null, null, { Parameter2: 0 });
+	assert.equal(stopped, 0xffffffff);
+});

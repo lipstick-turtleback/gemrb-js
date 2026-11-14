@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 5% (partial)
+// Readiness: 15% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -68,6 +68,45 @@ function fx_embalm(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_iron_fist (PSTOpcodes.cpp:1156–1168). */
+function fx_iron_fist(_owner, target, fx) {
+	let toHitBonus = 3;
+	let damageBonus = 6;
+	if (fx.Parameter2 !== 0) {
+		toHitBonus = fx.Parameter1 & 0xffff;
+		damageBonus = fx.Parameter1 >>> 16;
+	}
+	STAT_ADD(target, IE.IE_FISTHIT, toHitBonus);
+	STAT_ADD(target, IE.IE_FISTDAMAGE, damageBonus);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_set_status (PSTOpcodes.cpp:119–137). */
+function fx_set_status(_owner, target, fx) {
+	if (fx.Parameter1) {
+		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(fx.Parameter2);
+		else target.stateSet(fx.Parameter2);
+	} else if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
+		target.baseStateCure(fx.Parameter2);
+	} else {
+		target.stateCure(fx.Parameter2);
+	}
+	return FX_RESULT.PERMANENT;
+}
+
+/** fx_move_view (PSTOpcodes.cpp:1143–1151) — viewport scroll, timer injected. */
+function fx_move_view(_owner, _target, fx, ctx) {
+	const map = ctx.getCurrentArea?.();
+	if (map) ctx.setMoveViewPort?.(fx.Pos, fx.Parameter1, true);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_stop_all_action (PSTOpcodes.cpp:1142–1150) — time stop, game injected. */
+function fx_stop_all_action(_owner, _target, fx, ctx) {
+	ctx.timeStop?.(null, fx.Parameter2 ? 0 : 0xffffffff);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = { roll: (d, _s, adj) => (adj | 0) + d, ...ctx };
@@ -76,5 +115,9 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("Bless", wrap(fx_bless), 0, 0x82),
 		makeEffectDesc("Curse", wrap(fx_curse), 0, 0xcb),
 		makeEffectDesc("Embalm", wrap(fx_embalm), 0, 0xce),
+		makeEffectDesc("IronFist", wrap(fx_iron_fist), 0, 0xd0),
+		makeEffectDesc("SetStatus", wrap(fx_set_status), 0, 0xba),
+		makeEffectDesc("MoveView", wrap(fx_move_view), 0, 0xcd),
+		makeEffectDesc("StopAllAction", wrap(fx_stop_all_action), 0, 0xcf),
 	];
 }

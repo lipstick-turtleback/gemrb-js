@@ -924,3 +924,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The full pixel layer is now ported: format descriptors, iterators, RGBA
   read/write, and the blending pipeline. The uint8 overflow in ShaderAdditive
   is masked to match the C++ wrap.
+
+## 2026-11-14 — round 437: PSTOpcodes stage 2 (Batch 61)
+
+- Advanced `PSTOpcodes` (stage 2): fx_iron_fist (0xd0, default 3/6 or the packed
+  Parameter1 hit/damage bonuses), fx_set_status (0xba, set/cure × permanent/
+  timed state branches), fx_move_view (0xcd, viewport scroll via injected
+  timer), fx_stop_all_action (0xcf, time stop via injected game) — 3 more pins.
+- The game/timer services (getCurrentArea/setMoveViewPort/timeStop) arrive via
+  ctx, keeping the 3-arg dispatch faithful.
