@@ -189,3 +189,29 @@ test("GetHeight / GetLighting / GetLightLevel (Map.cpp:465–486)", () => {
 	m.services = { game: { getGlobalTint: () => ({ r: 55, g: 55, b: 55 }) } };
 	assert.equal(m.getLightLevel(new Point(0, 0)), 78, "tinted darker");
 });
+
+// ── actor queries (round 524) ───────────────────────────────────────────────
+
+test("GetActorCount/GetActorByGlobalID/GetActorByScriptName (Map.cpp:488–522)", () => {
+	const m = new AreaMap("test");
+	const a1 = {
+		getGlobalID: () => 10,
+		getScriptName: () => "Alpha",
+		InParty: 0,
+		getInternalFlag: () => 0,
+	};
+	const a2 = {
+		getGlobalID: () => 20,
+		getScriptName: () => "Beta",
+		InParty: 1,
+		getInternalFlag: () => 0,
+	};
+	m.actors = [a1, a2];
+	assert.equal(m.getActorCount(true), 2, "any");
+	assert.equal(m.getActorCount(false), 1, "save-worthy only (a1 not in party)");
+	assert.equal(m.getActorByGlobalID(20), a2);
+	assert.equal(m.getActorByGlobalID(0), null, "zero id");
+	assert.equal(m.getActorByGlobalID(99), null);
+	assert.equal(m.getActorByScriptName("Beta"), a2);
+	assert.equal(m.getActorByScriptName("Gamma"), null);
+});

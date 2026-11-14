@@ -1611,3 +1611,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 
 - Advanced `Actor`: GetAnims (the CharAnimations instance accessor) and the
   anims field (host-set on load) — 1 more pin.
+
+## 2026-11-14 — round 524: Map actor-query test coverage (Batch 148)
+
+- Pinned the already-ported `AreaMap` GetActorCount (any vs mustSave),
+  GetActorByGlobalID, and GetActorByScriptName with unit tests — the
+  mustSave filter (InParty + IF.FROMGAME) and the zero-id/miss arms are now
+  exercised headlessly. No new behavior; coverage only.
