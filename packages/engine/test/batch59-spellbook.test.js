@@ -123,3 +123,44 @@ test("sorcerer DepleteLevel depletes one of each (Spellbook.cpp:838–848)", () 
 	assert.equal(sm.memorizedSpells[1].Flags, 1, "same resref kept (last==resref)");
 	assert.equal(sm.memorizedSpells[2].Flags, 0, "other spell depleted");
 });
+
+// ── LearnSpell / BonusSpells / slot counts ──────────────────────────────────
+
+test("LearnSpell non-IWD2 wizard/priest/innate mapping (Spellbook.cpp:486–494)", () => {
+	const sb = mkBook();
+	const wizard = { Name: "SPWI112", SpellType: 1, SpellLevel: 1 };
+	assert.equal(sb.learnSpell(wizard), 1);
+	assert.equal(sb.knowSpell("SPWI112", IE_SPELL_TYPE_WIZARD, 0), true);
+	const priest = { Name: "SPPR101", SpellType: 2, SpellLevel: 1 };
+	sb.learnSpell(priest);
+	assert.equal(sb.knowSpell("SPPR101", 0, 0), true, "priest type 0");
+	const innate = { Name: "SPIN101", SpellType: 6, SpellLevel: 1 };
+	sb.learnSpell(innate);
+	assert.equal(sb.knowSpell("SPIN101", IE_SPELL_TYPE_INNATE), true);
+});
+
+test("BonusSpells + ClearBonus (Spellbook.cpp:660–687)", () => {
+	const sb = new Spellbook({ getBonusSpells: () => [1, 2, 1] });
+	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
+	const sm1 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 1);
+	sm0.SlotCount = sm0.SlotCountWithBonus = 2;
+	sm1.SlotCount = sm1.SlotCountWithBonus = 1;
+	sb.bonusSpells(IE_SPELL_TYPE_WIZARD, 18);
+	assert.equal(sm0.SlotCountWithBonus, 3, "2 + bonuses[0]=1");
+	assert.equal(sm1.SlotCountWithBonus, 3, "1 + bonuses[1]=2");
+	sb.clearBonus();
+	assert.equal(sm0.SlotCountWithBonus, 2);
+	assert.equal(sm1.SlotCountWithBonus, 1);
+});
+
+test("Set/GetMemorizableSpellsCount base + bonus (Spellbook.cpp:714–744)", () => {
+	const sb = mkBook();
+	sb.setMemorizableSpellsCount(3, IE_SPELL_TYPE_WIZARD, 0, false);
+	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 3);
+	sb.setMemorizableSpellsCount(1, IE_SPELL_TYPE_WIZARD, 0, true);
+	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0, true), 4, "3 + 1 bonus");
+	// changing base preserves the bonus delta
+	sb.setMemorizableSpellsCount(5, IE_SPELL_TYPE_WIZARD, 0, false);
+	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0, true), 6, "5 + 1 bonus kept");
+	assert.equal(sb.getMemorizableSpellsCount(99, 0), 0, "bad type");
+});

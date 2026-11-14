@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 40% (partial)
+// Readiness: 55% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -353,4 +353,90 @@ export class Spellbook {
 			}
 		}
 	}
+
+	/** LearnSpell (Spellbook.cpp:459–501). The IWD2 FindSpellType lookup is
+	 * injected; the non-IWD2 spelltypes mapping is ported. */
+	learnSpell(spell, memo = 0, clsmsk = 0, kit = 0, level = -1) {
+		const spl = new CREKnownSpell(spell.Name, 0, 0);
+		if (IWD2Style) {
+			let lvl = level;
+			if (lvl === -1) lvl = spell.SpellLevel - 1;
+			spl.Level = lvl;
+			// a single-bit clsmsk is used directly as the book type.
+			if (clsmsk !== 0 && (clsmsk & (clsmsk - 1)) === 0) {
+				spl.Type = Math.log2(clsmsk);
+			} else {
+				spl.Type = this.services.findSpellType?.(spell.Name, spl.Level, clsmsk, kit) ?? 0;
+			}
+			// idempotent: only memo if already known at this level/type.
+			if (this.knowSpell(spl.SpellResRef, spl.Type, lvl)) {
+				const ret = this.memorizeSpell(spl, memo);
+				return ret ? spell.SpellLevel : 0;
+			}
+		} else if (spell.SpellType < 6) {
+			spl.Type = SPELLTYPES[spell.SpellType];
+			spl.Level = Math.max(1, spell.SpellLevel) - 1;
+		} else {
+			spl.Type = IE_SPELL_TYPE_INNATE;
+		}
+		const ret = this.addKnownSpell(spl, memo);
+		if (!ret) return 0;
+		return spell.SpellLevel;
+	}
+
+	/** BonusSpells (Spellbook.cpp:660–676) — priest mxsplwis-style boni. */
+	bonusSpells(type, abilityLevel) {
+		const bonuses = this.services.getBonusSpells?.(abilityLevel) ?? [];
+		if (bonuses.length === 0 || bonuses[0] === 0) return;
+		const level = this.getSpellLevelCount(type);
+		for (let i = 0; i < level; i++) {
+			const sm = this.getSpellMemorization(type, i);
+			// don't grant access to new spell levels through these boni.
+			if (sm.SlotCountWithBonus) sm.SlotCountWithBonus += bonuses[i];
+		}
+	}
+
+	/** ClearBonus (Spellbook.cpp:678–687). */
+	clearBonus() {
+		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
+			const level = this.getSpellLevelCount(type);
+			for (let i = 0; i < level; i++) {
+				const sm = this.getSpellMemorization(type, i);
+				sm.SlotCountWithBonus = sm.SlotCount;
+			}
+		}
+	}
+
+	/** SetMemorizableSpellsCount (Spellbook.cpp:714–734). */
+	setMemorizableSpellsCount(value, type, level, bonus = false) {
+		if (type >= NUM_BOOK_TYPES) return;
+		const sm = this.getSpellMemorization(type, level);
+		if (bonus) {
+			let v = value;
+			if (!v) v = sm.SlotCountWithBonus;
+			// if can't cast w/o a bonus then can't cast at all!
+			if (sm.SlotCount) sm.SlotCountWithBonus += v;
+		} else {
+			const oldBonus = sm.SlotCountWithBonus - sm.SlotCount;
+			sm.SlotCount = value;
+			sm.SlotCountWithBonus = value + oldBonus;
+		}
+	}
+
+	/** GetMemorizableSpellsCount (Spellbook.cpp:736–744). */
+	getMemorizableSpellsCount(type, level, bonus = false) {
+		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return 0;
+		const sm = this.spells[type][level];
+		return bonus ? sm.SlotCountWithBonus : sm.SlotCount;
+	}
 }
+
+// spelltypes mapping (Spellbook.cpp:23–26).
+const SPELLTYPES = [
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_WIZARD,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_SONG,
+];

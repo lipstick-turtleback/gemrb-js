@@ -1345,3 +1345,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   depletion and innate slot handling — 10 pins.
 - The spellid→type lookup (GetType/alltypes), ORDERED_KNOWN_SPELLS name
   ordering, and LearnSpell/BonusSpells remain later stages.
+
+## 2026-11-14 — round 487: Spellbook learning/slots (Batch 111)
+
+- Advanced `Spellbook`: LearnSpell (the non-IWD2 spelltypes mapping + the IWD2
+  single-bit clsmsk / injected FindSpellType path with the idempotent
+  already-known memo), BonusSpells (the mxsplwis-style per-level slot boni that
+  don't unlock new levels), ClearBonus, and Set/GetMemorizableSpellsCount (the
+  base/bonus slot delta preservation) — 3 more pins. The getBonusSpells/
+  findSpellType services arrive via services.
