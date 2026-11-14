@@ -12,6 +12,14 @@ import {
 	PixelFormat,
 	PixelFormatIterator,
 	PixelIterator,
+	RGBBlendingPipeline,
+	SHADER,
+	shaderAdditive,
+	shaderBlend,
+	shaderGreyscale,
+	shaderSepia,
+	shaderTint,
+	srcRGBA,
 } from "../src/index.js";
 
 test("PixelFormat constructor (Pixels.h:20–48)", () => {
@@ -135,4 +143,59 @@ test("PixelFormatIterator paletted 8-bit + colorkey (Pixels.cpp:165–180)", () 
 	it.advance(1);
 	const c1 = it.readRGBA();
 	assert.equal(c1.a, 0, "colorkey → transparent");
+});
+
+// ── stage 4: shaders + blenders ─────────────────────────────────────────────
+
+test("ShaderTint / Greyscale / Sepia (Pixels.h:120–143)", () => {
+	const c = new Color(200, 100, 50, 255);
+	shaderTint(new Color(128, 128, 128, 255), c);
+	assert.equal(c.r, (128 * 200) >> 8);
+	const g = new Color(200, 100, 50, 255);
+	shaderGreyscale(g);
+	assert.equal(g.r, g.g);
+	assert.equal(g.g, g.b);
+	const s = new Color(200, 100, 50, 255);
+	shaderSepia(s);
+	assert.equal(s.r, s.g + 21);
+});
+
+test("ShaderBlend alpha compositing (Pixels.h:146–158)", () => {
+	const src = new Color(255, 0, 0, 255); // opaque red
+	const dst = new Color(0, 0, 255, 255);
+	shaderBlend(src, dst);
+	assert.equal(dst.r, 255, "opaque src replaces");
+	assert.equal(dst.b, 0);
+	const half = new Color(255, 0, 0, 128);
+	const dst2 = new Color(0, 0, 255, 255);
+	shaderBlend(half, dst2);
+	assert.ok(dst2.r > 100 && dst2.r < 160, "half-alpha blend");
+});
+
+test("ShaderAdditive (Pixels.h:160–167)", () => {
+	const dst = new Color(100, 100, 100, 255);
+	shaderAdditive(new Color(50, 60, 70, 255), dst);
+	assert.equal(dst.r, 150);
+	assert.equal(dst.g, 160);
+	assert.equal(dst.b, 170);
+});
+
+test("SrcRGBA blender + masked alpha (Pixels.h:194–202)", () => {
+	const dst = new Color(0, 0, 0, 0);
+	srcRGBA(new Color(10, 20, 30, 200), dst, 0);
+	assert.equal(dst.r, 10);
+	assert.equal(dst.a, 200);
+	srcRGBA(new Color(10, 20, 30, 200), dst, 128, true);
+	assert.equal(dst.a, 255 - 128 + 200 * 128);
+});
+
+test("RGBBlendingPipeline tint + greyscale (Pixels.h:215–285)", () => {
+	const pipe = new RGBBlendingPipeline(new Color(255, 255, 255, 255), null, SHADER.GREYSCALE);
+	const dst = new Color(0, 0, 0, 255);
+	pipe.blend(new Color(200, 100, 50, 255), dst, 0);
+	assert.equal(dst.r, dst.g, "greyscale output");
+	// fully transparent src is skipped
+	const dst2 = new Color(1, 2, 3, 4);
+	pipe.blend(new Color(255, 0, 0, 0), dst2, 0);
+	assert.equal(dst2.r, 1, "src.a==0 → no-op");
 });

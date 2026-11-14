@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Pixels.cpp core/Video/Pixels.h
 // Purpose: Pixels implementation for video and raster services.
-// Readiness: 80% (partial) / 60% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -248,5 +248,123 @@ export class PixelFormatIterator {
 	/** Position (Pixels.cpp:233–236). */
 	position() {
 		return this.imp.position();
+	}
+}
+
+// ── Shaders + blenders (Pixels.h:120–285) ──────────────────────────────────
+
+/** ShaderTint (Pixels.h:120–125). */
+export function shaderTint(tint, c) {
+	c.r = (tint.r * c.r) >> 8;
+	c.g = (tint.g * c.g) >> 8;
+	c.b = (tint.b * c.b) >> 8;
+}
+
+/** ShaderGreyscale (Pixels.h:127–133). */
+export function shaderGreyscale(c) {
+	c.r >>= 2;
+	c.g >>= 2;
+	c.b >>= 2;
+	const avg = (c.r + c.g + c.b) & 0xff;
+	c.r = avg;
+	c.g = avg;
+	c.b = avg;
+}
+
+/** ShaderSepia (Pixels.h:135–143). */
+export function shaderSepia(c) {
+	c.r >>= 2;
+	c.g >>= 2;
+	c.b >>= 2;
+	const avg = (c.r + c.g + c.b) & 0xff;
+	c.r = avg + 21; // can't overflow, avg is at most 189
+	c.g = avg;
+	c.b = avg < 32 ? 0 : avg - 32;
+}
+
+// DIV255 (Pixels.h:149) — fast approximation of division by 255.
+const DIV255 = (x) => (x + 1 + (x >> 8)) >> 8;
+
+/** ShaderBlend (Pixels.h:146–158). */
+export function shaderBlend(src, dst, alpha = true) {
+	dst.r = DIV255(src.a * src.r) + DIV255((255 - src.a) * dst.r);
+	dst.g = DIV255(src.a * src.g) + DIV255((255 - src.a) * dst.g);
+	dst.b = DIV255(src.a * src.b) + DIV255((255 - src.a) * dst.b);
+	if (alpha) dst.a = src.a + DIV255((255 - src.a) * dst.a);
+}
+
+/** ShaderAdditive (Pixels.h:160–167). */
+export function shaderAdditive(src, dst) {
+	dst.r = (src.r + dst.r) & 0xff;
+	dst.g = (src.g + dst.g) & 0xff;
+	dst.b = (src.b + dst.b) & 0xff;
+}
+
+/** SHADER (Pixels.h:204–210). */
+export const SHADER = Object.freeze({ NONE: 0, BLEND: 1, TINT: 2, GREYSCALE: 3, SEPIA: 4 });
+
+// The masked-alpha adjustment shared by the blenders (Pixels.h:176,187,198).
+const maskedAlpha = (c, dst, mask) => {
+	dst.a = mask ? 255 - mask + c.a * mask : c.a;
+};
+
+/** OneMinusSrcA (Pixels.h:172–181). */
+export function oneMinusSrcA(c, dst, mask, masked = false, srcalpha = true) {
+	shaderBlend(c, dst, srcalpha);
+	if (masked) maskedAlpha(c, dst, mask);
+}
+
+/** TintDst (Pixels.h:183–192). */
+export function tintDst(c, dst, mask, masked = false) {
+	shaderTint(c, dst);
+	if (masked) maskedAlpha(c, dst, mask);
+}
+
+/** SrcRGBA (Pixels.h:194–202). */
+export function srcRGBA(c, dst, mask, masked = false) {
+	dst.r = c.r;
+	dst.g = c.g;
+	dst.b = c.b;
+	dst.a = c.a;
+	if (masked) maskedAlpha(c, dst, mask);
+}
+
+/** RGBBlendingPipeline (Pixels.h:215–285) — shader + blender composition. */
+export class RGBBlendingPipeline {
+	constructor(tint = null, blender = null, shade = SHADER.NONE, srcalpha = true) {
+		this.tint = tint ?? new Color(1, 1, 1, 0xff);
+		this.srcalpha = srcalpha;
+		this.blender = blender ?? ((s, d) => shaderBlend(s, d, srcalpha));
+		this.shade = shade;
+		this.shift = tint ? 8 : 0;
+		if (shade === SHADER.GREYSCALE || shade === SHADER.SEPIA) this.shift += 2;
+	}
+
+	/** operator() (Pixels.h:239–283). */
+	blend(src, dst, mask) {
+		if (this.srcalpha && src.a === 0) return;
+		const c = new Color(src.r, src.g, src.b, src.a);
+		c.a = mask ? 255 - mask + c.a * mask : c.a;
+		if (
+			this.shade === SHADER.TINT ||
+			this.shade === SHADER.GREYSCALE ||
+			this.shade === SHADER.SEPIA
+		) {
+			c.r = (this.tint.r * c.r) >> this.shift;
+			c.g = (this.tint.g * c.g) >> this.shift;
+			c.b = (this.tint.b * c.b) >> this.shift;
+			if (this.shade === SHADER.GREYSCALE) {
+				const avg = (c.r + c.g + c.b) & 0xff;
+				c.r = avg;
+				c.g = avg;
+				c.b = avg;
+			} else if (this.shade === SHADER.SEPIA) {
+				const avg = (c.r + c.g + c.b) & 0xff;
+				c.r = avg + 21;
+				c.g = avg;
+				c.b = avg < 32 ? 0 : avg - 32;
+			}
+		}
+		this.blender(c, dst);
 	}
 }

@@ -4636,24 +4636,24 @@
 			"functions": 9,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/Video/Pixels.js",
 			"tests": ["packages/engine/test/batch50-pixels.test.js"],
-			"round": 431,
-			"notes": "PixelFormatIterator: InitImp (RLE/plain dispatch), ReadRGBA (mask/shift/loss + paletted colorkey), WriteRGBA, Advance, Position; RGBBlender pipeline remains host raster",
-			"portPercent": 80
+			"round": 436,
+			"notes": "PixelFormat + factories + Pixel24Bit + PixelIterator + PixelFormatIterator (InitImp/ReadRGBA/WriteRGBA) + shaders (Tint/Greyscale/Sepia/Blend/Additive) + blenders (OneMinusSrcA/TintDst/SrcRGBA) + RGBBlendingPipeline",
+			"portPercent": 100
 		},
 		"core/Video/Pixels.h": {
 			"loc": 497,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/Video/Pixels.js",
 			"tests": ["packages/engine/test/batch50-pixels.test.js"],
-			"round": 431,
-			"notes": "stages 1-2: PixelFormat + factories + Pixel24Bit + PixelIterator (raster navigation, channel read, clone); RGBBlender/pipeline/PixelFormatIterator later stages (host raster)",
-			"portPercent": 60
+			"round": 436,
+			"notes": "PixelFormat + factories + Pixel24Bit + PixelIterator + PixelFormatIterator (InitImp/ReadRGBA/WriteRGBA) + shaders (Tint/Greyscale/Sepia/Blend/Additive) + blenders (OneMinusSrcA/TintDst/SrcRGBA) + RGBBlendingPipeline",
+			"portPercent": 100
 		},
 		"core/Video/RLE.h": {
 			"loc": 136,

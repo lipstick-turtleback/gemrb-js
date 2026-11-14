@@ -913,3 +913,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The full sprite is now ported: BlitFlags, data shape, copy, iterator/pixel/
   transparency accessors, lock, and the palette/colorkey/format methods. The
   concrete pixel iterator remains injected via format.makeIterator.
+
+## 2026-11-14 — round 436: Pixels complete — shaders/blenders (Batch 60)
+
+- Completed `Video/Pixels` (`verified`): the shader functions (ShaderTint/
+  Greyscale/Sepia/Blend/Additive with the DIV255 fast-division macro), the
+  RGBBlender functors (OneMinusSrcA/TintDst/SrcRGBA with the masked-alpha
+  adjustment), the SHADER enum and the RGBBlendingPipeline (shader + blender
+  composition with the tint shift) — 5 more pins.
+- The full pixel layer is now ported: format descriptors, iterators, RGBA
+  read/write, and the blending pipeline. The uint8 overflow in ShaderAdditive
+  is masked to match the C++ wrap.

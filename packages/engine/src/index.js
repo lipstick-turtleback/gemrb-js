@@ -550,10 +550,20 @@ export { Timer } from "./core/Timer.js";
 export { TypeID } from "./core/TypeID.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
 export {
+	oneMinusSrcA,
 	Pixel24Bit,
 	PixelFormat,
 	PixelFormatIterator,
 	PixelIterator,
+	RGBBlendingPipeline,
+	SHADER,
+	shaderAdditive,
+	shaderBlend,
+	shaderGreyscale,
+	shaderSepia,
+	shaderTint,
+	srcRGBA,
+	tintDst,
 } from "./core/Video/Pixels.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
 export { BufferFormat, Video } from "./core/Video/Video.js";
