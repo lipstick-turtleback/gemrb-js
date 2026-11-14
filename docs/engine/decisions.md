@@ -566,3 +566,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GetWmap/GetSave) in SaveGameIterator.cpp, which need the ResourceManager.
 - PluginLoader.h was surveyed and skipped: it is pure dlopen/Win32 dynamic-
   library glue (ESM imports replace it in JS) — a host seam, not engine behavior.
+
+## 2026-11-14 — round 407: SaveGameAREExtractor (Batch 31)
+
+- Ported `SaveGameAREExtractor` (SAV archive ARE extraction), `verified` with
+  6 pins ([batch31-savegameareextractor.test.js](../../packages/engine/test/batch31-savegameareextractor.test.js)):
+  the location registry (registerLocation/isRunningSaveGame/updateSaveGame
+  rebase), copyRetainedAREs (the SAV entry format: nameLength + name + ".are\0"
+  - declen + complen + compressed data, with offset tracking), extractARE/
+    extractByEntry and createCacheBlob.
+- Added DataStream.writeDword/writeString (the write side of the scalar/string
+  API). WriteString writes the string bytes without a terminator (a ResRef's
+  end is its strlen); the ".are" extension literal carries its own null.
+- Deviations: SaveGame.GetSave, CacheCompressedStream and cache-file creation
+  are injected (host owns fs/cache); the ResRefMap becomes a Map (insertion
+  order vs the unspecified unordered_map hash order).

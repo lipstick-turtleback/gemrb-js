@@ -307,6 +307,7 @@ export {
 	seedInstance,
 } from "./core/RNG.js";
 export { SaveGame } from "./core/SaveGame.js";
+export { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 export { SaveGameMgr } from "./core/SaveGameMgr.js";
 export {
 	Actor,

@@ -105,6 +105,22 @@ export class DataStream {
 		return this.readDword();
 	}
 
+	/** WriteScalar<uint32> — WriteDword (little-endian). */
+	writeDword(value) {
+		const v = value >>> 0;
+		return this.write(
+			Uint8Array.from([v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff]),
+		);
+	}
+
+	/** WriteString (DataStream.h:150–154) — the string bytes, no terminator
+	 * (the upstream writes end-begin; a ResRef's end is its strlen). */
+	writeString(str) {
+		const bytes = new Uint8Array(str.length);
+		for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 0xff;
+		return this.write(bytes);
+	}
+
 	// --- strings (DataStream.h:140–147) ---
 
 	/**

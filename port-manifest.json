@@ -3426,16 +3426,24 @@
 			"functions": 7,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SaveGameAREExtractor.js",
+			"tests": ["packages/engine/test/batch31-savegameareextractor.test.js"],
+			"round": 407,
+			"notes": "copyRetainedAREs SAV format, extractARE/extractByEntry, updateSaveGame, createCacheBlob; GetSave/cache/fs injected",
+			"portPercent": 100
 		},
 		"core/SaveGameAREExtractor.h": {
 			"loc": 44,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SaveGameAREExtractor.js",
+			"tests": ["packages/engine/test/batch31-savegameareextractor.test.js"],
+			"round": 407,
+			"notes": "SAV ARE-extractor contract + registry",
+			"portPercent": 100
 		},
 		"core/SaveGameIterator.cpp": {
 			"loc": 715,

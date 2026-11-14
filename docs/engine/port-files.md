@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-43 files.
+41 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -33,8 +33,6 @@ their ledger disposition.
 | [core/PluginLoader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.cpp)                                   | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/PluginLoader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.h)                                       | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/ProjectileServer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.h)                               | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)            | —                | port   | not-started | 0%     |
-| [core/SaveGameAREExtractor.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.cpp)                   | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                | port   | not-started | 0%     |
-| [core/SaveGameAREExtractor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.h)                       | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.cpp)                                   | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.h)                                       | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/Sprite2D.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.cpp)                                           | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                            | —                | port   | not-started | 0%     |
@@ -130,7 +128,7 @@ their ledger disposition.
 
 ## Complete
 
-222 files.
+224 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -227,6 +225,8 @@ their ledger disposition.
 | [core/ResourceSource.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ResourceSource.h)                                   | [ResourceSource.js](../../packages/engine/src/core/ResourceSource.js)                | —                                                                     | port   | verified | 100%   |
 | [core/RNG.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/RNG.cpp)                                                     | [RNG.js](../../packages/engine/src/core/RNG.js)                                      | —                                                                     | port   | verified | 100%   |
 | [core/RNG.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/RNG.h)                                                         | [RNG.js](../../packages/engine/src/core/RNG.js)                                      | —                                                                     | port   | verified | 100%   |
+| [core/SaveGameAREExtractor.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.cpp)                   | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                                                                     | port   | verified | 100%   |
+| [core/SaveGameAREExtractor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.h)                       | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                                                                     | port   | verified | 100%   |
 | [core/SaveGameMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameMgr.h)                                         | [SaveGameMgr.js](../../packages/engine/src/core/SaveGameMgr.js)                      | —                                                                     | port   | verified | 100%   |
 | [core/Scriptable/CombatInfo.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/CombatInfo.cpp)                 | [CombatInfo.js](../../packages/engine/src/core/Scriptable/CombatInfo.js)             | —                                                                     | port   | verified | 100%   |
 | [core/Scriptable/CombatInfo.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/CombatInfo.h)                     | [CombatInfo.js](../../packages/engine/src/core/Scriptable/CombatInfo.js)             | —                                                                     | port   | verified | 100%   |
