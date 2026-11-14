@@ -377,3 +377,20 @@ test("GetVerbalConstant single/range/invalid (Actor.cpp:2695–2716)", () => {
 	assert.ok(gapPick === 500 || gapPick === 501);
 	assert.equal(a.getVerbalConstant(50, 3), -1, "all unset");
 });
+
+// ── sound folder (round 521) ────────────────────────────────────────────────
+
+test("GetSoundFolder soundset/folders/override (Actor.cpp:2718–2738)", () => {
+	const a = new Actor();
+	a.PCStats = { SoundSet: "FEMALE1", SoundFolder: "sounds" };
+	a.services = { stringFromTLK: (s) => `tlk_${s}` };
+	// no SOUNDFOLDERS → just the TLK set
+	assert.equal(a.getSoundFolder(), "tlk_FEMALE1");
+	// SOUNDFOLDERS partial → folder only
+	a.services.hasFeature = () => true;
+	assert.equal(a.getSoundFolder(false), "sounds");
+	// SOUNDFOLDERS full → folder/set
+	assert.equal(a.getSoundFolder(true), "sounds/tlk_FEMALE1");
+	// override set
+	assert.equal(a.getSoundFolder(true, "MALE2"), "sounds/tlk_MALE2");
+});

@@ -1595,3 +1595,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   day-night hour bands (night <2/>22, dusk >20/<4), and the weather-rain
   no-tint arm — 1 more pin. Added the DreamTint/NightTint/DuskTint colors and
   AF_DREAM/AT_PST_DAYNIGHT/WB_RAIN constants.
+
+## 2026-11-14 — round 521: Actor sound folder (Batch 145)
+
+- Advanced `Actor`: GetSoundFolder — the TLK sound-set name with the IWD2
+  SOUNDFOLDERS folder prefix (full vs partial) and the override-set arm — 1
+  more pin. stringFromTLK arrives via services.

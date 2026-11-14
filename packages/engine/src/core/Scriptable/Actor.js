@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 66% (partial)
+// Readiness: 67% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1009,6 +1009,17 @@ export class Actor extends Movable {
 		}
 		if (n > 0) return this.getVerbalConstant(index + Math.floor(Math.random() * n));
 		return -1;
+	}
+
+	/** GetSoundFolder (Actor.cpp:2718–2738) — the sound-set folder path. */
+	getSoundFolder(full = false, overrideSet = "") {
+		const set = overrideSet || this.PCStats?.SoundSet || "";
+		const wSet = this.services.stringFromTLK?.(set) ?? set;
+		if (this.services.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
+			const folder = this.PCStats?.SoundFolder ?? "";
+			return full ? `${folder}/${wSet}` : folder;
+		}
+		return wSet;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
