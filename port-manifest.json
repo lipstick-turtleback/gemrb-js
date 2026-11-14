@@ -1597,8 +1597,11 @@
 			"wave": 8,
 			"status": "verified",
 			"target": "packages/engine/src/core/DisplayMessage.js",
-			"tests": ["packages/engine/test/batch35-displaymessage.test.js"],
-			"round": 413,
+			"tests": [
+				"packages/engine/test/batch35-displaymessage.test.js",
+				"packages/engine/test/batch77-spellcraft.test.js"
+			],
+			"round": 544,
 			"notes": "GUIColors + markup + color/speaker/display dispatch + StrRefs HCStrings (PST personalized) + DisplayConstantString family + DisplayMsgAtLocation/Centered/RollString; GUI sink + core services injected",
 			"portPercent": 100
 		},
@@ -3841,12 +3844,13 @@
 				"packages/engine/test/event-triggers.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/batch69-scriptable-casting.test.js",
-				"packages/engine/test/batch76-cast-message.test.js"
+				"packages/engine/test/batch76-cast-message.test.js",
+				"packages/engine/test/batch77-spellcraft.test.js"
 			],
-			"round": 543,
-			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage ported. Remaining ~880 LOC: spell-cast pipeline (CanCast/SpellCast/CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CreateProjectile/ModifyProjectile/SpellcraftCheck/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
+			"round": 544,
+			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage/SpellcraftCheck ported. Remaining ~880 LOC: spell-cast pipeline (CanCast/SpellCast/CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
-			"portPercent": 50
+			"portPercent": 52
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3860,9 +3864,10 @@
 				"packages/engine/test/game-script.test.js",
 				"packages/engine/test/script-tick.test.js",
 				"packages/engine/test/batch69-scriptable-casting.test.js",
-				"packages/engine/test/batch76-cast-message.test.js"
+				"packages/engine/test/batch76-cast-message.test.js",
+				"packages/engine/test/batch77-spellcraft.test.js"
 			],
-			"round": 543,
+			"round": 544,
 			"notes": "All vocabularies (SCR/TRAP/IF/CT/XP/TRIGGER), TriggerEntry/StoredObjects, fields and declarations ported except the spell-cast pipeline methods. SetFloatingText is a dead declaration upstream (no definition anywhere).",
 			"portPercent": 95
 		},
@@ -6056,8 +6061,11 @@
 			"wave": 3,
 			"status": "partial",
 			"target": "packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js",
-			"tests": ["packages/engine/test/batch57-pstopcodes.test.js"],
-			"round": 466,
+			"tests": [
+				"packages/engine/test/batch57-pstopcodes.test.js",
+				"packages/engine/test/batch77-spellcraft.test.js"
+			],
+			"round": 544,
 			"notes": "stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil/play_bam_blended/play_bam_not_blended/change_background/multiple_vvc + SetRGBMod + buildPstOpcodes; remaining PST handlers (overlay/tint_screen) later slices",
 			"portPercent": 80
 		},
@@ -6621,7 +6629,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 543,
+		"round": 544,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

@@ -70,7 +70,7 @@ test("displayMarkupString / displayString dispatch to sink (DisplayMessage.cpp:1
 	const dm = new DisplayMessage({ displayMarkup: (t) => appended.push(t) });
 	dm.displayStringSimple("hello");
 	assert.deepEqual(appended, ["[p]hello[/p]"]);
-	const overhead = { setText: (t) => (overhead.text = t) };
+	const overhead = { SetText: (t) => (overhead.text = t) };
 	const dm2 = new DisplayMessage({});
 	dm2.displayString("overhead", new Color(0, 0, 0, 255), { overHead: overhead });
 	assert.equal(overhead.text, "overhead");
@@ -152,7 +152,7 @@ test("StrRefs PST personalized flags=-1 (DisplayMessage.cpp:78–84)", () => {
 test("DisplayMsgAtLocation feedback gate + overhead (DisplayMessage.cpp:368–383)", () => {
 	appended = [];
 	let overheadText = null;
-	const owner = { overHead: { setText: (t) => (overheadText = t) } };
+	const owner = { overHead: { SetText: (t) => (overheadText = t) } };
 	const dm = mkDm({ hasFeedback: () => true, hasFeature: () => true });
 	dm.displayMsgAtLocation(0, 1, owner, null);
 	assert.equal(overheadText, "str1000", "ONSCREEN_TEXT → overhead");

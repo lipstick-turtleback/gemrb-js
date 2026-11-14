@@ -1860,3 +1860,20 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   remainder is the table-helper family (Get*Bonus/ResolveStatBonus, slot
   queries, CanUseItemType, GetRumour, GetListFrom2DA, item sanitizing) and
   the QF_/AUTOPAUSE/STAT_CON_/SLOT_EFFECT_ vocabularies.
+
+## 2026-11-15 — round 544: SpellcraftCheck + SetText bug fix (Batch 168)
+
+- Ported `Scriptable.SpellcraftCheck` (Scriptable.cpp:1182–1215), the IWD2
+  spell-identification mechanic: 3ed + enemy-caster gates, neighbours within
+  the caster's visual range (GA_NO_DEAD|NO_ENEMY|NO_SELF|NO_UNSCHEDULED, the
+  casting scriptable as checker), neutrals and unskilled detectives skipped,
+  d20 + Spellcraft + int mod vs spell level + 15, first success announces
+  ".:Casts spell:." overhead and logs the ROLL15 roll string, then breaks.
+  GetSkill rides the actor seam (Highlightable convention) until skillstats
+  lands; getSpell/roll seams added — 5 more pins. Scriptable.cpp 50% → 52%.
+- Fixed a latent API bug the new pins exposed: OverHeadText's method is
+  `SetText` (OverHeadText.cpp:25), but DisplayMessage.displayString's
+  overhead fallback, DisplayMsgAtLocation's ONSCREEN_TEXT arm and
+  PSTOpcodes fx_jumble_curse all called lowercase `setText` — a TypeError
+  waiting on those paths. Corrected all three call sites and the three test
+  mocks that had pinned the wrong name.

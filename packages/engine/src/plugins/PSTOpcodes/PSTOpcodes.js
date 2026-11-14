@@ -238,7 +238,7 @@ function fx_jumble_curse(_owner, target, fx, ctx) {
 		let tmp = fx.Parameter1;
 		if (!tmp) tmp = ieStrRef.PST_HICCUP;
 		const tmpstr = ctx.getString(tmp, STRING_FLAGS.SPEECH | STRING_FLAGS.SOUND);
-		target.overHead.setText(tmpstr);
+		target.overHead.SetText(tmpstr);
 		target.getHit?.();
 	}
 	fx.Parameter4 = fx.Parameter3;

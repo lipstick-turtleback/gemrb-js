@@ -242,7 +242,7 @@ export class DisplayMessage {
 			this.services.displayMessage(text, color, target);
 			return;
 		}
-		if (target?.overHead) target.overHead.setText(text);
+		if (target?.overHead) target.overHead.SetText(text);
 	}
 
 	/** DisplayStringName(text, color, speaker) (DisplayMessage.cpp:336–349). */
@@ -325,7 +325,7 @@ export class DisplayMessage {
 		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
 			const msg = this.getStringReference(strIdx, trigger);
 			const colorRef = this.getColor(color);
-			owner.overHead.setText(this.services.getString?.(msg) ?? "", true, true, colorRef);
+			owner.overHead.SetText(this.services.getString?.(msg) ?? "", true, true, colorRef);
 		} else if (owner === trigger) {
 			this.displayConstantStringName(strIdx, color, owner);
 		} else {

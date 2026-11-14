@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 50% (partial) / 95% (partial)
+// Readiness: 52% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -320,6 +320,9 @@ export class Scriptable {
 			hasFeedback: () => false,
 			getString: () => "",
 			displaymsg: null,
+			// SpellcraftCheck seams
+			getSpell: () => null,
+			roll: (dice, _sides, adj) => (adj | 0) + dice,
 			...this.services,
 		};
 	}
@@ -883,6 +886,51 @@ export class Scriptable {
 				str = `${spell} : ${this.getName()}`;
 			}
 			displaymsg.displayStringName(str, GUIColors.WHITE, this);
+		}
+	}
+
+	/**
+	 * SpellcraftCheck (Scriptable.cpp:1182–1215) — IWD2: party members near an
+	 * enemy caster may identify the spell (d20 + Spellcraft + int mod vs
+	 * spell level + 15). The first successful detective announces it overhead
+	 * and logs the roll. GetSkill arrives via the actor seam (same convention
+	 * as Highlightable) until the skillstats system lands.
+	 */
+	spellcraftCheck(caster, spellRef) {
+		if (!this.third || !caster || caster.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE || !this.area)
+			return;
+		const { getSpell, roll, getString, displaymsg } = this.svc();
+		const spl = getSpell(spellRef);
+		// upstream asserts; only a bad surge could make this fail
+		if (!spl) return;
+		const adjustedSpellLevel = spl.SpellLevel + 15;
+		const neighbours = this.area.getAllActorsInRadius(
+			caster.Pos,
+			GA.NO_DEAD | GA.NO_ENEMY | GA.NO_SELF | GA.NO_UNSCHEDULED,
+			caster.getVisualRange(),
+			this,
+		);
+		for (const detective of neighbours) {
+			// disallow neutrals from helping the party
+			if (detective.getStat(IE.IE_EA) > IE.EA_CONTROLLABLE) continue;
+			if ((detective.getSkill?.(IE.IE_SPELLCRAFT) ?? 0) <= 0) continue;
+			const spellcraft = roll(1, 20, 0) + detective.getStat(IE.IE_SPELLCRAFT);
+			const intMod = detective.getAbilityBonus(IE.IE_INT);
+			if (spellcraft + intMod > adjustedSpellLevel) {
+				// eg. .:Casts Word of Recall:.
+				const castmsg = getString(HCStrings.Casts);
+				const spellname = getString(spl.SpellName);
+				this.overHead.SetText(`.:${castmsg} ${spellname}:.`);
+				displaymsg.displayRollStringName(
+					ieStrRef.ROLL15,
+					GUIColors.LIGHTGREY,
+					detective,
+					spellcraft + intMod,
+					adjustedSpellLevel,
+					intMod,
+				);
+				break;
+			}
 		}
 	}
 
