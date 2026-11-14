@@ -63,6 +63,7 @@ export {
 	triggeredEffect,
 } from "./core/EffectQueue.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
+export { Factory, FactoryObject } from "./core/Factory.js";
 export { ENP, Game, ProtagonistMode, RestChecks } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
@@ -172,6 +173,7 @@ export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
+export { PolymorphCache } from "./core/PolymorphCache.js";
 export {
 	BasePoint,
 	Point,
@@ -182,6 +184,7 @@ export {
 	SearchmapPoint,
 	Size,
 } from "./core/Region.js";
+export { ResourceDesc } from "./core/ResourceDesc.js";
 export {
 	ActorMgr,
 	AnimationMgr,
@@ -285,6 +288,7 @@ export {
 	XP,
 } from "./core/Scriptable/Scriptable.js";
 export { Selectable } from "./core/Scriptable/Selectable.js";
+export { TileObject } from "./core/Scriptable/TileObject.js";
 export {
 	IE_SPELL_TYPE_SONG,
 	IE_SPL,
@@ -314,9 +318,11 @@ export {
 } from "./core/Streams/DataStream.js";
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
+export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { TileMap } from "./core/TileMap.js";
 export { TileProps } from "./core/TileProps.js";
+export { TypeID } from "./core/TypeID.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,

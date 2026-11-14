@@ -187,3 +187,8 @@ Use the [priority queue](port-status.md#pending-work-queue-prioritized) for
 named work. For structural work, use dependency waves and the
 [file index](port-files.md), starting with prerequisites in the earliest
 applicable wave.
+
+**Breadth-first pass (round 377, owner decision):** before resuming the deep
+behavioral ports, import the smallest, simplest files first (data records,
+registries, utilities) in coherent batches so the difficult modules land on a
+ready substrate. The file index's Zero group, ordered by LOC, is the worklist.

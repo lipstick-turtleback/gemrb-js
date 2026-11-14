@@ -1658,24 +1658,36 @@
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Factory.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "AddFactoryObject/IsLoaded/GetFactoryObject; case-insensitive ResRef match",
+			"portPercent": 100
 		},
 		"core/Factory.h": {
 			"loc": 35,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Factory.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "flat factory registry contract",
+			"portPercent": 100
 		},
 		"core/FactoryObject.h": {
 			"loc": 28,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/FactoryObject.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "factory record (resRef + SuperClassID)",
+			"portPercent": 100
 		},
 		"core/FogRenderer.cpp": {
 			"loc": 430,
@@ -3057,8 +3069,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/PolymorphCache.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "polymorph form record (ResRef + stat vector)",
+			"portPercent": 100
 		},
 		"core/Projectile.cpp": {
 			"loc": 2258,
@@ -3135,16 +3151,24 @@
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceDesc.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "getters + Create dispatch (_create field avoids method collision)",
+			"portPercent": 100
 		},
 		"core/ResourceDesc.h": {
 			"loc": 48,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceDesc.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "resource type descriptor contract",
+			"portPercent": 100
 		},
 		"core/ResourceManager.cpp": {
 			"loc": 230,
@@ -3559,16 +3583,24 @@
 			"functions": 2,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/TileObject.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "SetOpen/ClosedTiles replace arrays (free → GC)",
+			"portPercent": 100
 		},
 		"core/Scriptable/TileObject.h": {
 			"loc": 38,
 			"functions": 0,
 			"kind": "port",
 			"wave": 2,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Scriptable/TileObject.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "tiled map object data class",
+			"portPercent": 100
 		},
 		"core/ScriptedAnimation.cpp": {
 			"loc": 747,
@@ -4019,16 +4051,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/System/swab.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "swabConst/swabs/IsBigEndian ported verbatim (overlapping-safe end-walk)",
+			"portPercent": 100
 		},
 		"core/System/swab.h": {
 			"loc": 24,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/System/swab.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "byte-pair swap utilities; JS Uint8Array view",
+			"portPercent": 100
 		},
 		"core/System/VFS.cpp": {
 			"loc": 778,
@@ -4173,8 +4213,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/TypeID.js",
+			"tests": ["packages/engine/test/batch1-foundations.test.js"],
+			"round": 377,
+			"notes": "resource type tag (description string)",
+			"portPercent": 100
 		},
 		"core/VEFObject.cpp": {
 			"loc": 291,

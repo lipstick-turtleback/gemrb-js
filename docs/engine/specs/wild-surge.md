@@ -8,7 +8,8 @@ Oracle: `core/Scriptable/Scriptable.cpp` (`CheckWildSurge` :1425–1493,
 :1495–1598, `ModifyProjectile` :696–795, `CreateProjectile` :812). Status:
 **core check ported round 276; HandleHardcodedSurge + wildSurgeMods spell-shaping
 ported round 277; random-known-spell ('7') round 304.** Remaining follow-ups: the
-recursive-reroll ('3') hardcoded case (the chaos-shield counter decrement landed r305).
+recursive-reroll ('3') hardcoded case (exact law dug round 377, port pending; the
+chaos-shield counter decrement landed r305).
 
 ## The law (CheckWildSurge, Scriptable.cpp:1425–1493)
 
@@ -90,13 +91,12 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
 
 ## Deviations / unported follow-ups
 
-- **HandleHardcodedSurge cases '3' and '7'** (Scriptable.cpp:1524–1560 /
-  1573–1585): the random-known-spell-of-the-same-level ('7') landed round 304 (the
-  flat actor.spells array filtered by spellLevel via the hot cache → replacement_spell,
-  re-surged by the cast loop); the recursive surge rerolls ('3') are a no-op follow-up
-  (need the recursive-cast / spellbook
-  known-spell infrastructure). The other cases (0/1/2/4/5/6/8, '+', default) are
-  ported (round 277).
+- **HandleHardcodedSurge case '3'** (Scriptable.cpp:1524–1560): the recursive
+  surge rerolls are **fully dug (round 377) but still unported** — see the exact
+  law below. The random-known-spell ('7') landed round 304 (the flat actor.spells
+  array filtered by spellLevel via the hot cache → replacement_spell, re-surged by
+  the cast loop). The other cases (0/1/2/4/5/6/8, '+', default) are ported
+  (round 277).
 - **Chaos-shield counter decrement** (:1464 `DecreaseParam1OfEffect`): ported round
   305 — the avert (`check=0`) decrements the ChaosShieldModifier (op 299) Parameter1
   via `fxqueue.decreaseParam1OfEffect(299, 1)`; the ChaosShield message rides
@@ -165,6 +165,64 @@ follow-up (needs the
 recursive-cast / spellbook known-spell infrastructure); ADDTYPE applies the
 non-self features via one shared-roll `applySpellEffects` pass (GemRB uses
 per-feature `core->ApplyEffect`); the `+` extra cast skips a cold cache.
+
+## Case '3' exact law (dug round 377 — port pending)
+
+`HandleHardcodedSurge` case '3' (Scriptable.cpp:1524–1560) — "roll param1 more
+times". Dug verbatim so the port need not re-read upstream:
+
+1. `count = strtosigned(parts[1])` (signed; ≤0 → no iterations).
+2. Save `tmp = Modified[IE_FORCESURGE]` and `tmp3 = caster->WMLevelMod`; set
+   `Modified[IE_FORCESURGE] = 7` (the surge gate passes and the caster-level
+   bonus is skipped, :1457).
+3. Resolve the reroll target once: `LastSpellTarget` → `area->GetActorByGlobalID`,
+   else `core->GetGame()->GetActorByGlobalID` (actors only).
+4. **targetpos quirk (kept):** `Point targetpos(-1,-1); if (LastTargetPos.IsInvalid())
+   targetpos = LastTargetPos; else if (target) targetpos = target->Pos;`
+   (`IsInvalid()` = `x==-1 && y==-1`, Region.h:44). With no target, `targetpos`
+   is therefore **always (-1,-1)** — a valid `LastTargetPos` is never used. The
+   point branch always casts at the invalid point (likely an inverted-condition
+   bug upstream; parity keeps it).
+5. Loop `count` times. **The rerolls chain:** each iteration casts the current
+   `SpellResRef`, which after the first iteration is the _previous_ reroll's
+   post-surge spell, not the original:
+   - target: `CastSpell(target, /*deplete*/false, /*instant*/true, /*noInterrupt*/false, level)`;
+     point: `CastSpellPoint(targetpos, false, true, false, level)`.
+   - `newSpell = SpellResRef` (capture the post-surge ref — CheckWildSurge ran
+     inside CastSpell*).
+   - `caster->WMLevelMod = tmp3` (restore the wild level mod before End so the
+     bonus is not rerolled; Actor.cpp:5249–5274 GetWildMod caches it, CastSpellEnd
+     :1402 zeroes it).
+   - `CastSpellEnd(level, /*keepStance*/true)` / `CastSpellPointEnd(level, true)`
+     (delivers; ResetCastingState :930 clears SpellResRef/LastTargetPos/
+     LastSpellTarget and memsets wildSurgeMods).
+   - `SpellResRef = newSpell` (restore for the next iteration / the outer cast).
+     The CastSpell* return value is **ignored** (an aborting reroll still chains).
+6. After the loop: `Modified[IE_FORCESURGE] = tmp` (restore). The outer cast then
+   continues with the final `SpellResRef` (the last reroll's post-surge spell),
+   so a "3.N" row yields N reroll deliveries **plus** the outer delivery.
+
+**Signatures dug:** `CastSpell(Scriptable*, bool deplete, bool instant=false,
+bool noInterrupt=false, int level=0)` (Scriptable.h:384); `CastSpellEnd(int
+level, bool keepStance)` (:387). `SpellCast(instant=true)` only zeroes the
+casting time (Scriptable.cpp:1380–1382) — delivery is still at End.
+
+**CastSpellPoint DOES surge (correction):** `CastSpellPoint` calls
+`CheckWildSurge()` at Scriptable.cpp:1286, exactly like `CastSpell` (:1329). The
+sim's `continueCastPoint` currently skips it (its comment claiming "the Force
+wrappers bypass the wild surge upstream" is wrong — noInterrupt does not gate
+CheckWildSurge). Porting case '3''s point branch requires adding the surge check
+to `continueCastPoint` first.
+
+**Sim port shape (planned):** case '3' saves/sets FORCESURGE and parks loop state
+on `wildSurgeMods.reroll`; `continueCast`/`continueCastPoint` move it onto
+`cast._surge._reroll` and drive it (`driveSurgeRerolls`), running each reroll as a
+full inner cast (SC.INSTANT, deplete=false) through the same pipeline so async
+surge loads, case '7' and nested case '3' all ride the existing machinery. The
+inner cast's post-surge `resRef`/`spell` chain into the next iteration and finally
+into the outer cast. WMLevelMod has no sim analog (surgeCasterLevel is a fixed
+`caster.level`, no wild-mod roll) — the fixed level has the same no-reroll net
+effect; document as a deviation. keepStance is unmodelled (animation).
 
 ## Tests
 

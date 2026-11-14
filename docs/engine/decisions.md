@@ -91,3 +91,27 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   C++-infrastructure headers carry their language-equivalence note as the
   purpose. Removed all 290 comment-only `.h.js` placeholders; the ledger
   still tracks every `.h` source individually.
+
+## 2026-11-14 — round 377: breadth-first small-file pass (Batch 1)
+
+- **Strategy pivot (owner decision):** prioritize importing the smallest,
+  simplest files first — plain data records, registries and utilities with
+  little logic — so the difficult modules (Actor, Game, Map, Spellbook) land on
+  a complete, ready substrate instead of stubs. Target: lift must-port file
+  coverage from ~45% toward 50–60% by count before resuming the deep behavioral
+  ports. Work proceeds in small coherent batches, each ported 1:1 with unit
+  pins and ledger updates; the sim stays the behavioral reference.
+- **Batch 1 landed (11 sources → 7 modules, all `verified`):**
+  `System/swab` (byte-pair swap + endianness probe), `TypeID`, `PolymorphCache`,
+  `Scriptable/TileObject`, `FactoryObject` + `Factory` (resource registry,
+  case-insensitive ResRef match), `ResourceDesc` (type descriptor + Create
+  dispatch). 16 headless pins in
+  [batch1-foundations.test.js](../../packages/engine/test/batch1-foundations.test.js).
+  Conventions kept: camelCase methods, plain-string ResRef, `_create` private
+  field to avoid the Create() method collision, GC in place of free().
+- **Wild-surge case '3' deferred, dig preserved:** the in-flight case-3 edits
+  were reverted (they would have stuck FORCESURGE=7 with no loop driver). The
+  exact upstream law — the reroll chaining, the (-1,-1) targetpos quirk, the
+  WMLevelMod save/restore, and the correction that CastSpellPoint _does_ call
+  CheckWildSurge — is documented in
+  [wild-surge.md](specs/wild-surge.md) so the port need not re-dig.
