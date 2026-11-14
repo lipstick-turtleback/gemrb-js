@@ -218,3 +218,18 @@ test("GetGlobalTint dream/night/dusk (Game.cpp:2197–2224)", () => {
 	g.services = { getHour: () => 12 };
 	assert.equal(g.getGlobalTint(), null, "daytime no tint");
 });
+
+// ── plane locations (round 525) ─────────────────────────────────────────────
+
+test("GetPlaneLocationCount/Entry growth + party limit (Game.cpp:2226–2245)", () => {
+	const g = new Game();
+	g.pcs = [mkPC({}), mkPC({})]; // party size 2
+	assert.equal(g.getPlaneLocationCount(), 0);
+	const e0 = g.getPlaneLocationEntry(0);
+	assert.ok(e0);
+	assert.equal(g.getPlaneLocationCount(), 1);
+	const e2 = g.getPlaneLocationEntry(2); // grows to index 2 (<= party size)
+	assert.ok(e2);
+	assert.equal(g.getPlaneLocationCount(), 3);
+	assert.equal(g.getPlaneLocationEntry(5), null, "beyond party size");
+});

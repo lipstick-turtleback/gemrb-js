@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 69% (partial)
+// Readiness: 71% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -106,6 +106,7 @@ export class Game extends Scriptable {
 		this.selectedSingle = -1; // Game.h — SelectedSingle
 		this.crtable = null; // Game.h — moncrate.2da
 		this.restmovies = []; // Game.h — rest movie list by area type
+		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
 		this.npcs = [];
 		this.maps = [];
 		this.mapIndex = -1;
@@ -908,6 +909,23 @@ export class Game extends Scriptable {
 			if (this.weatherBits & WB_RAIN) return null;
 		}
 		return null;
+	}
+
+	/** GetPlaneLocationCount (Game.cpp:2226–2229). */
+	getPlaneLocationCount() {
+		return this.planepositions.length;
+	}
+
+	/** GetPlaneLocationEntry (Game.cpp:2231–2245) — grows up to the party size. */
+	getPlaneLocationEntry(i) {
+		let current = this.planepositions.length;
+		if (i >= current) {
+			if (i > this.pcs.length) return null;
+			while (current <= i) {
+				this.planepositions[current++] = { area: "", x: 0, y: 0 };
+			}
+		}
+		return this.planepositions[i];
 	}
 
 	/** AddJournalEntry (Game.cpp:1783–1820) — delegates to the Journal. */

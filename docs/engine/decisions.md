@@ -1618,3 +1618,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GetActorByGlobalID, and GetActorByScriptName with unit tests — the
   mustSave filter (InParty + IF.FROMGAME) and the zero-id/miss arms are now
   exercised headlessly. No new behavior; coverage only.
+
+## 2026-11-14 — round 525: Game plane locations (Batch 149)
+
+- Advanced `Game`: GetPlaneLocationCount and GetPlaneLocationEntry (the
+  planepositions array that grows on demand up to the party size) — 2 more
+  pins. Added the planepositions field.
