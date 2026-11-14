@@ -10,6 +10,7 @@ import test from "node:test";
 
 import {
 	ConeShape,
+	PAF,
 	PEF,
 	Point,
 	ProHeights,
@@ -161,4 +162,52 @@ test("Cleanup neutralizes payload and expires (Projectile.cpp:2090–2096)", () 
 	assert.equal(p.isWaitingForTrigger(), false);
 	p.setState(ProjectileState.AWAITING_TRIGGER);
 	assert.equal(p.isWaitingForTrigger(), true);
+});
+
+// ── stage 2: explosion count + animation frame accessors ───────────────────
+
+test("CalculateExplosionCount mage/cleric level + fallback (Projectile.cpp:615–631)", () => {
+	const p = new Projectile();
+	p.Extension = new ProjectileExtension();
+	p.Extension.ExplosionCount = 3;
+	p.Caster = 1;
+	p.area = { getActorByGlobalID: () => ({ getMageLevel: () => 5, getClericLevel: () => 2 }) };
+	p.Extension.AFlags = PAF.LEV_MAGE;
+	assert.equal(p.calculateExplosionCount(), 5);
+	p.Extension.AFlags = PAF.LEV_CLERIC;
+	assert.equal(p.calculateExplosionCount(), 2);
+	p.Extension.AFlags = 0;
+	assert.equal(p.calculateExplosionCount(), 3, "fallback ExplosionCount");
+	p.area = { getActorByGlobalID: () => null };
+	p.Extension.ExplosionCount = 0;
+	assert.equal(p.calculateExplosionCount(), 1, "min 1");
+});
+
+test("GetTravelPos / GetShadowPos / SetFrames (Projectile.cpp:1824–1845)", () => {
+	const p = new Projectile();
+	const anim = {
+		frame: 0,
+		getCurrentFrameIndex() {
+			return this.frame;
+		},
+		setFrame(f) {
+			this.frame = f;
+		},
+	};
+	const shadow = {
+		frame: 0,
+		getCurrentFrameIndex() {
+			return this.frame;
+		},
+		setFrame(f) {
+			this.frame = f;
+		},
+	};
+	p.travelData.anim[0] = anim;
+	p.shadowAnim[0] = shadow;
+	assert.equal(p.getTravelPos(0), 0);
+	assert.equal(p.getTravelPos(1), 0, "null anim → 0");
+	p.setFrames(0, 4, 7);
+	assert.equal(p.getTravelPos(0), 4);
+	assert.equal(p.getShadowPos(0), 7);
 });

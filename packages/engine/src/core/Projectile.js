@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 25% (partial)
+// Readiness: 35% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -415,4 +415,49 @@ export class Projectile {
 		this.tint = newtint;
 		this.travelData.flags &= ~PTF.TINT >>> 0;
 	}
+
+	/** CalculateExplosionCount (Projectile.cpp:615–631). */
+	calculateExplosionCount() {
+		let count = 0;
+		const act = this.area?.getActorByGlobalID?.(this.Caster);
+		if (act) {
+			if (this.Extension.AFlags & PAF.LEV_MAGE) count = act.getMageLevel();
+			else if (this.Extension.AFlags & PAF.LEV_CLERIC) count = act.getClericLevel();
+		}
+		if (!count) count = Math.max(1, this.Extension.ExplosionCount);
+		return count;
+	}
+
+	/** GetTravelPos (Projectile.cpp:1824–1829). */
+	getTravelPos(face) {
+		return this.travelData.anim[face] ? this.travelData.anim[face].getCurrentFrameIndex() : 0;
+	}
+
+	/** GetShadowPos (Projectile.cpp:1831–1836). */
+	getShadowPos(face) {
+		return this.shadowAnim[face] ? this.shadowAnim[face].getCurrentFrameIndex() : 0;
+	}
+
+	/** SetFrames (Projectile.cpp:1838–1845). */
+	setFrames(face, frame1, frame2) {
+		if (this.travelData.anim[face]) this.travelData.anim[face].setFrame(frame1);
+		if (this.shadowAnim[face]) this.shadowAnim[face].setFrame(frame2);
+	}
 }
+
+/** PAF — projectile area flags (Projectile.h:98–113). */
+export const PAF = Object.freeze({
+	VISIBLE: 1,
+	INANIMATE: 2,
+	TRIGGER: 4,
+	DELAYED: 8,
+	SECONDARY: 16,
+	FRAGMENT: 32,
+	ENEMY: 64,
+	PARTY: 128,
+	TARGET: 64 | 128,
+	LEV_MAGE: 256,
+	LEV_CLERIC: 512,
+	CONE: 2048,
+	DELAY: 0x4000,
+});

@@ -3300,9 +3300,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
 			"tests": ["packages/engine/test/batch18-projectile.test.js"],
-			"round": 394,
-			"notes": "stage 1: enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF), ConeShape/TravelData/ProjectileExtension, data shape, accessors + geometry (GetHeight/SetupZPos/PointInRadius/InCone/FailedIDS/SetGradient/Cleanup); stage 2: Setup/Update/MoveTo/Draw/Payload/EndTravel/CreateAnimations",
-			"portPercent": 25
+			"round": 441,
+			"notes": "stages 1-2: enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF/PAF) + ConeShape/TravelData/ProjectileExtension + data shape + accessors + CalculateExplosionCount/GetTravelPos/GetShadowPos/SetFrames; Setup/Update/MoveTo/Draw/Payload later stages",
+			"portPercent": 35
 		},
 		"core/Projectile.h": {
 			"loc": 459,
@@ -3312,9 +3312,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
 			"tests": ["packages/engine/test/batch18-projectile.test.js"],
-			"round": 394,
-			"notes": "stage 1: enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF), ConeShape/TravelData/ProjectileExtension, data shape, accessors + geometry (GetHeight/SetupZPos/PointInRadius/InCone/FailedIDS/SetGradient/Cleanup); stage 2: Setup/Update/MoveTo/Draw/Payload/EndTravel/CreateAnimations",
-			"portPercent": 25
+			"round": 441,
+			"notes": "stages 1-2: enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF/PAF) + ConeShape/TravelData/ProjectileExtension + data shape + accessors + CalculateExplosionCount/GetTravelPos/GetShadowPos/SetFrames; Setup/Update/MoveTo/Draw/Payload later stages",
+			"portPercent": 35
 		},
 		"core/ProjectileMgr.h": {
 			"loc": 24,

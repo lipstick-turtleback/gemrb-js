@@ -309,6 +309,7 @@ export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
 export { PolymorphCache } from "./core/PolymorphCache.js";
 export {
 	ConeShape,
+	PAF,
 	PEF,
 	ProHeights,
 	Projectile,

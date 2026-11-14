@@ -962,3 +962,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   and the RunFunction params overload — 3 more pins.
 - The full scripting-reference registry + parameter layer is now ported; the
   Python interpreter itself remains the host scripting seam (injected).
+
+## 2026-11-14 — round 441: Projectile stage 2 (Batch 65)
+
+- Advanced `Projectile` (stage 2): CalculateExplosionCount (mage/cleric level
+  via the caster, fallback max(1, ExplosionCount)), GetTravelPos/GetShadowPos
+  (animation frame index accessors), SetFrames, and the PAF projectile-area
+  flag enum (VISIBLE/INANIMATE/TRIGGER/.../LEV_MAGE/LEV_CLERIC/CONE/DELAY) — 2
+  more pins.
+- The area/actor services (getActorByGlobalID/getMageLevel/getClericLevel) are
+  injected. Setup/Update/MoveTo/Draw/Payload remain later stages.
