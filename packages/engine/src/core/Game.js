@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 55% (partial)
+// Readiness: 60% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -774,6 +774,46 @@ export class Game extends Scriptable {
 		for (const pc of this.pcs) {
 			if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
 			pc.addExperience?.(individual, flags & SX.COMBAT);
+		}
+	}
+
+	/** DelPC (Game.cpp:1607–1624) — remove a party member by slot. */
+	delPC(slot, _autoFree = false) {
+		if (slot >= this.pcs.length || !this.pcs[slot]) return -1;
+		this.services.selectActor?.(this.pcs[slot], false);
+		this.pcs.splice(slot, 1);
+		return 0;
+	}
+
+	/** ReversePCs (Game.cpp:1626–1632) — invert the party order. */
+	reversePCs() {
+		for (const pc of this.pcs) {
+			pc.InParty = this.pcs.length - pc.InParty + 1;
+		}
+	}
+
+	/** SwapPCs (Game.cpp:1634–1652) — swap two members' party slots. */
+	swapPCs(pc1, pc2) {
+		const idx1 = this.findPlayer(pc1);
+		const idx2 = this.findPlayer(pc2);
+		if (idx1 < 0 || idx2 < 0) return;
+		const tmp = this.pcs[idx1].InParty;
+		this.pcs[idx1].InParty = this.pcs[idx2].InParty;
+		this.pcs[idx2].InParty = tmp;
+	}
+
+	/** SelectPCSingle (Game.cpp:1654–1662). */
+	selectPCSingle(index) {
+		const actor = this.findPC(index);
+		if (!actor) return false;
+		this.selectedSingle = index;
+		return true;
+	}
+
+	/** MovePCs (Game.cpp:1664–1669) — move the whole party to a new area. */
+	movePCs(targetArea, targetPoint, orientation) {
+		for (const pc of this.pcs) {
+			moveBetweenAreasCore(this, pc, targetArea, targetPoint, orientation, true);
 		}
 	}
 }

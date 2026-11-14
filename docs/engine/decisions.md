@@ -1438,3 +1438,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   silently disabling the spell-state guards). Switched all 35 IWDOpcodes
   references and the Actor spell-failure checks to `OpcodeParams.SS_*` and
   corrected the test assertions; the guards now actually fire.
+
+## 2026-11-14 — round 498: Game party management (Batch 122)
+
+- Advanced `Game`: DelPC (the slot removal + deselect), ReversePCs (the party-
+  order inversion), SwapPCs (the InParty slot swap via FindPlayer),
+  SelectPCSingle, and MovePCs (the whole-party area transfer) — 5 more pins.

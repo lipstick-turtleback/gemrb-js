@@ -84,3 +84,50 @@ test("GetSelectedPCSingle alive filter (Game.cpp:1503–1513)", () => {
 	assert.equal(g.getSelectedPCSingle(true), null, "dead filtered");
 	assert.equal(g.getSelectedPCSingle(false), pc, "dead kept when not onlyAlive");
 });
+
+// ── party management (round 498) ────────────────────────────────────────────
+
+test("DelPC removes by slot (Game.cpp:1607–1624)", () => {
+	const g = new Game();
+	const a = mkPC({ InParty: 1 });
+	const b = mkPC({ InParty: 2 });
+	g.pcs = [a, b];
+	const deselected = [];
+	g.services = { selectActor: (actor, sel) => deselected.push([actor, sel]) };
+	assert.equal(g.delPC(0), 0);
+	assert.equal(g.pcs.length, 1);
+	assert.equal(g.pcs[0], b);
+	assert.deepEqual(deselected[0], [a, false]);
+	assert.equal(g.delPC(5), -1, "out of range");
+});
+
+test("ReversePCs inverts party order (Game.cpp:1626–1632)", () => {
+	const g = new Game();
+	g.pcs = [mkPC({ InParty: 1 }), mkPC({ InParty: 2 }), mkPC({ InParty: 3 })];
+	g.reversePCs();
+	assert.deepEqual(
+		g.pcs.map((p) => p.InParty),
+		[3, 2, 1],
+	);
+});
+
+test("SwapPCs swaps party slots (Game.cpp:1634–1652)", () => {
+	const g = new Game();
+	const a = mkPC({ InParty: 1 });
+	const b = mkPC({ InParty: 2 });
+	g.pcs = [a, b];
+	g.swapPCs(1, 2);
+	assert.equal(a.InParty, 2);
+	assert.equal(b.InParty, 1);
+	g.swapPCs(1, 99); // no-op, 99 not found
+	assert.equal(a.InParty, 2);
+});
+
+test("SelectPCSingle sets the selection (Game.cpp:1654–1662)", () => {
+	const g = new Game();
+	const pc = mkPC({ InParty: 1 });
+	g.pcs = [pc];
+	assert.equal(g.selectPCSingle(1), true);
+	assert.equal(g.selectedSingle, 1);
+	assert.equal(g.selectPCSingle(99), false, "not found");
+});
