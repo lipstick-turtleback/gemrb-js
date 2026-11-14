@@ -581,3 +581,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Deviations: SaveGame.GetSave, CacheCompressedStream and cache-file creation
   are injected (host owns fs/cache); the ResRefMap becomes a Map (insertion
   order vs the unspecified unordered_map hash order).
+
+## 2026-11-14 — round 408: InterfaceConfig CoreSettings (Batch 32)
+
+- Ported the `InterfaceConfig` data shapes (`partial`): CoreSettings (the
+  engine configuration — paths, video/audio, input, gameplay knobs — with the
+  upstream defaults), CoreInitializationException and MAX_CD — 5 pins
+  ([batch32-interfaceconfig.test.js](../../packages/engine/test/batch32-interfaceconfig.test.js)).
+- Deviations: variables_t / InterfaceConfig are StringMap aliases (the C++
+  template aliases collapse); CaseSensitive defaults to the non-WIN32 value
+  (true); GemRBPath (GemDataPath()) is host-resolved.
+- Stage 2 (deferred): the loaders (LoadFromArgs/LoadFromDictionary/LoadFromCFG)
+  and SanityCheck in InterfaceConfig.cpp.
