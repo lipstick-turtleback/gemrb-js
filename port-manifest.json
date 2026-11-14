@@ -2724,48 +2724,72 @@
 			"functions": 6,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Logging/Logger.js",
+			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"round": 384,
+			"notes": "FATAL immediate, else queue+process; LevelFormat presentation",
+			"portPercent": 100
 		},
 		"core/Logging/Logger.h": {
 			"loc": 106,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Logging/Logger.js",
+			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"round": 384,
+			"notes": "LogLevel/LogMessage/LogWriter/Logger; thread collapses to synchronous",
+			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.cpp": {
 			"loc": 173,
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Logging/Loggers/Stdio.js",
+			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"round": 384,
+			"notes": "[owner LEVEL]: message format; FILE* -> injected sink; ANSI simplified",
+			"portPercent": 100
 		},
 		"core/Logging/Loggers/Stdio.h": {
 			"loc": 45,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Logging/Loggers/Stdio.js",
+			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"round": 384,
+			"notes": "ANSIColor + StreamLogWriter contract",
+			"portPercent": 100
 		},
 		"core/Logging/Logging.cpp": {
 			"loc": 120,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Logging/Logging.js",
+			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"round": 384,
+			"notes": "main gate msg.level>=LL kept verbatim (contest vs console <=); console sink injected",
+			"portPercent": 100
 		},
 		"core/Logging/Logging.h": {
 			"loc": 52,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Logging/Logging.js",
+			"tests": ["packages/engine/test/batch8-logging.test.js"],
+			"round": 384,
+			"notes": "global logging API (Log/error fmt)",
+			"portPercent": 100
 		},
 		"core/LRUCache.h": {
 			"loc": 191,

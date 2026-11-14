@@ -222,3 +222,26 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Note: the GemRB Logging subsystem is already behaviorally ported in
   @grb/core/logging.js (the sim's logger); its engine-tree structural
   counterpart and the animation cluster remain for later waves.
+
+## 2026-11-14 — round 384: breadth-first Batch 8 — Logging structural counterpart
+
+- Ported the engine-tree Logging subsystem (the structural counterpart of the
+  behavioral port already in @grb/core/logging.js), all `verified` with 13 pins
+  ([batch8-logging.test.js](../../packages/engine/test/batch8-logging.test.js)):
+  `Logger` (LogLevel/LogMessage/LogWriter/Logger), the global `Logging` API,
+  and the `Stdio` stream writer. Must-port coverage crosses 60% (196/321).
+- Deviations: GemRB's background logging thread (mutex + condition variable)
+  collapses to synchronous queue processing (identical observable dispatch).
+  LOG_FMT terminal styling becomes a plain descriptor / simplified SGR codes
+  (presentation). FILE* becomes an injected sink (the engine imports no
+  node:*); ConsoleWinLogMsg's GUI TextArea is an injected console sink;
+  error()'s exit(1) becomes a throw.
+- **Parity contest — the main log-level gate direction.** Upstream
+  `Logging.cpp:80` gates the main logger with `msg.level >= LL`, while the
+  console-window gate in the same file (`Logging.cpp:40`) uses the opposite
+  `msg.level <= CWLL`. The @grb/core behavioral port normalized both to `<=`
+  (the conventional "threshold = max chattiness" reading). **Winner: upstream
+  verbatim** — per the GemRB-wins / keep-quirks law, the engine keeps `>=` for
+  the main gate (and `<=` for the console gate, both exactly as written); the
+  inconsistency is pinned by a test and noted here rather than silently
+  normalized. The @grb/core `<=` remains that layer's documented deviation.

@@ -157,6 +157,25 @@ export {
 } from "./core/ie_types.js";
 export { Journal, JournalSection } from "./core/Journal.js";
 export { KeyMap, KeyMapFunction } from "./core/KeyMap.js";
+export { Logger, LogLevel, LogMessage, LogWriter } from "./core/Logging/Logger.js";
+export {
+	ANSIColor,
+	createStdioLogWriter,
+	createStreamLogWriter,
+	StreamLogWriter,
+} from "./core/Logging/Loggers/Stdio.js";
+export {
+	addLogWriter,
+	error,
+	flushLogs,
+	getMainLogLevel,
+	log,
+	logMsg,
+	setConsoleSink,
+	setConsoleWindowLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "./core/Logging/Logging.js";
 export { ADIRF, AreaMap } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
