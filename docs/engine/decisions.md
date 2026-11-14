@@ -245,3 +245,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the main gate (and `<=` for the console gate, both exactly as written); the
   inconsistency is pinned by a test and noted here rather than silently
   normalized. The @grb/core `<=` remains that layer's documented deviation.
+
+## 2026-11-14 — round 385: wave-6 animation foundation (Batch 9)
+
+- Started the wave-6 animation cluster, the core sprite types the rendering
+  modules ride: `Animation` (fps-driven frame playback) and `AnimationFactory`
+  (BAM cycle store), `verified` with 14 pins
+  ([batch9-animation.test.js](../../packages/engine/test/batch9-animation.test.js)).
+  NextFrame advances by whole frame deltas (slow renders skip frames), Once
+  clamps at the last frame, looping wraps, GetSyncedNextFrame locks a slave to
+  a master's phase, MirrorAnimation flips Frame/renderFlags/animArea.
+- `Sprite2D.h` is `partial`: the BlitFlags enum and the engine data shape
+  (Frame region, renderFlags, copy) are ported; the pixel iterators,
+  LockSprite/GetPixel, palette and format conversion are host raster
+  (platform-web canvas), tracked there.
+- Deviations: GetMilliseconds (platform time), core->IsFreezed (pause) and
+  core->GetAnimationFPS (animfps.2da) are injected. The upstream `starttime==0`
+  "unset" sentinel is kept verbatim (it conflates with time-zero — tests use a
+  non-zero baseline). The MESSAGE "inactive" Log calls are presentation.

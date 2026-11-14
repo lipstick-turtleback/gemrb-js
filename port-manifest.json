@@ -1156,32 +1156,48 @@
 			"functions": 10,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Animation.js",
+			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"round": 385,
+			"notes": "fps frame-delta advance, Once/loop, synced phase, mirror; time/freeze injected; starttime==0 sentinel kept",
+			"portPercent": 100
 		},
 		"core/Animation.h": {
 			"loc": 84,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Animation.js",
+			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"round": 385,
+			"notes": "Flags enum + Animation frame-playback contract",
+			"portPercent": 100
 		},
 		"core/AnimationFactory.cpp": {
 			"loc": 74,
 			"functions": 4,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/AnimationFactory.js",
+			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"round": 385,
+			"notes": "GetCycle via FLTable, frame/cycle accessors; GetAnimationFPS injected",
+			"portPercent": 100
 		},
 		"core/AnimationFactory.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/AnimationFactory.js",
+			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"round": 385,
+			"notes": "CycleEntry + BAM frame-store contract",
+			"portPercent": 100
 		},
 		"core/AnimationMgr.h": {
 			"loc": 33,
@@ -3832,8 +3848,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/Sprite2D.js",
+			"tests": ["packages/engine/test/batch9-animation.test.js"],
+			"round": 385,
+			"notes": "BlitFlags enum + Sprite2D data shape (Frame/renderFlags/copy) ported; pixel iterators/LockSprite/palette/format raster are host-side (platform-web canvas)",
+			"portPercent": null
 		},
 		"core/SpriteSheet.h": {
 			"loc": 69,

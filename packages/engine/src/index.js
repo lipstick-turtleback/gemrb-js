@@ -10,6 +10,8 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animation.js";
+export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
@@ -335,6 +337,7 @@ export {
 	Spell,
 	TAMING_OPCODES,
 } from "./core/Spell.js";
+export { BlitFlags, Sprite2D } from "./core/Sprite2D.js";
 export { SrcMgr, SrcVector } from "./core/SrcMgr.js";
 export {
 	STOCure,
