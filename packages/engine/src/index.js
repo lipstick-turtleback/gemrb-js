@@ -208,6 +208,7 @@ export {
 	StoreMgr,
 	WorldMapMgr,
 } from "./core/ResourceMgr.js";
+export { ResourceSource, typeExt } from "./core/ResourceSource.js";
 export {
 	Color,
 	ColorBlack,
@@ -303,6 +304,7 @@ export {
 } from "./core/Scriptable/Scriptable.js";
 export { Selectable } from "./core/Scriptable/Selectable.js";
 export { TileObject } from "./core/Scriptable/TileObject.js";
+export { SoundMgr } from "./core/SoundMgr.js";
 export {
 	IE_SPELL_TYPE_SONG,
 	IE_SPL,
@@ -333,6 +335,8 @@ export {
 } from "./core/Streams/DataStream.js";
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
+export { StringMap } from "./core/Strings/StringMap.js";
+export { utf8Stricmp } from "./core/Strings/UTF8Comparison.js";
 export { SymbolMgr } from "./core/SymbolMgr.js";
 export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";

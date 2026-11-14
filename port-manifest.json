@@ -3263,8 +3263,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ResourceSource.js",
+			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"round": 381,
+			"notes": "abstract source contract + TypeExt table (from ResourceManager.cpp:17); BIOGRAPHY_RES injected",
+			"portPercent": 100
 		},
 		"core/RNG.cpp": {
 			"loc": 47,
@@ -3711,16 +3715,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SoundMgr.js",
+			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"round": 381,
+			"notes": "ID tag SoundMgr",
+			"portPercent": 100
 		},
 		"core/SoundMgr.h": {
 			"loc": 58,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SoundMgr.js",
+			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"round": 381,
+			"notes": "sound resource base; GetLengthMs integer-division duration",
+			"portPercent": 100
 		},
 		"core/Spell.cpp": {
 			"loc": 386,
@@ -4075,16 +4087,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/StringMap.js",
+			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"round": 381,
+			"notes": "Set keeps first key; Merge inserts absent only",
+			"portPercent": 100
 		},
 		"core/Strings/StringMap.h": {
 			"loc": 130,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/StringMap.js",
+			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"round": 381,
+			"notes": "case-insensitive map; HeterogeneousStringKey collapses to JS strings",
+			"portPercent": 100
 		},
 		"core/Strings/StringView.h": {
 			"loc": 169,
@@ -4099,16 +4119,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/UTF8Comparison.js",
+			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"round": 381,
+			"notes": "getCodepoint OR-mask quirk kept; locale tolower → JS toLowerCase",
+			"portPercent": 100
 		},
 		"core/Strings/UTF8Comparison.h": {
 			"loc": 18,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/UTF8Comparison.js",
+			"tests": ["packages/engine/test/batch5-strings-source.test.js"],
+			"round": 381,
+			"notes": "UTF8_stricmp declaration",
+			"portPercent": 100
 		},
 		"core/SymbolMgr.h": {
 			"loc": 45,

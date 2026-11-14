@@ -166,3 +166,23 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - All dependencies were already in place (TypeID, ImageFactory, Size,
   ImporterBase), so the chain ports cleanly. The concrete decode paths stay in
   @grb/core; these are the engine-facing image-plugin contracts.
+
+## 2026-11-14 — round 381: breadth-first Batch 5 — strings + source contracts
+
+- Ported the case-insensitive string map, UTF-8 comparison, and the resource
+  source / sound contracts, all `verified` with 15 pins
+  ([batch5-strings-source.test.js](../../packages/engine/test/batch5-strings-source.test.js)):
+  `ResourceSource` (+ the `TypeExt` class-ID→extension table from
+  ResourceManager.cpp:17, BIOGRAPHY_RES feature injected as a boolean),
+  `SoundMgr` (GetLengthMs integer-division duration), `StringMap`
+  (case-insensitive; HeterogeneousStringKey collapses to JS strings), and
+  `UTF8_stricmp`.
+- UTF8_stricmp keeps the upstream getCodepoint **OR-mask quirk** verbatim
+  (0x3F | continuation collapses every 2-byte sequence to 0xDFBF, so distinct
+  2-byte codepoints compare equal) — pinned explicitly. Deviation: the
+  en_US.UTF-8 locale tolower becomes JS toLowerCase with a valid-range guard
+  (invalid codepoints pass through, as std::tolower does for non-letters); the
+  WIN32 always-false stub is not ported.
+- The heavy fixed-width string types (CString.h 325 loc, StringView.h 168) are
+  deferred to a dedicated strings round; StringMap here implements the
+  case-insensitive behavior directly rather than riding CstrHashCI.
