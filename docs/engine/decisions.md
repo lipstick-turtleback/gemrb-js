@@ -1601,3 +1601,8 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Actor`: GetSoundFolder — the TLK sound-set name with the IWD2
   SOUNDFOLDERS folder prefix (full vs partial) and the override-set arm — 1
   more pin. stringFromTLK arrives via services.
+
+## 2026-11-14 — round 522: EffectQueue color hack (Batch 146)
+
+- Advanced `EffectQueue`: HackColorEffects — the off-hand shield-slot gradient
+  remap (0x10 → 0x20) for color effects — 1 more pin.

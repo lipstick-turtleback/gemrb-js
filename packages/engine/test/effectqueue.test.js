@@ -348,3 +348,22 @@ test("CheckIWDTargeting source/stat/spellstate (EffectQueue.cpp:2380–2470)", (
 	assert.equal(q.checkIWDTargeting({}, target, 0, 3, {}), true, "spellstate 5 set");
 	assert.equal(q.checkIWDTargeting({}, target, 0, 4, {}), false, "invalid entry");
 });
+
+// ── color hack (round 522) ──────────────────────────────────────────────────
+
+test("HackColorEffects off-hand gradient fixup (EffectQueue.cpp:2472–2482)", () => {
+	const owner = { inventory: { getShieldSlot: () => 5 } };
+	const q = new EffectQueue();
+	// shield slot + gradient 0x10 → remapped to 0x20
+	const fx1 = fx({ InventorySlot: 5, Parameter2: 0x13 });
+	q.hackColorEffects(owner, fx1);
+	assert.equal(fx1.Parameter2, 0x23);
+	// non-shield slot → untouched
+	const fx2 = fx({ InventorySlot: 2, Parameter2: 0x13 });
+	q.hackColorEffects(owner, fx2);
+	assert.equal(fx2.Parameter2, 0x13);
+	// shield slot but gradient not 0x10 → untouched
+	const fx3 = fx({ InventorySlot: 5, Parameter2: 0x33 });
+	q.hackColorEffects(owner, fx3);
+	assert.equal(fx3.Parameter2, 0x33);
+});

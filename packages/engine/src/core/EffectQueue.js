@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 85% (partial)
+// Readiness: 87% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -721,6 +721,18 @@ export class EffectQueue {
 			stat &= almask;
 		}
 		return diffCore(stat, val, rel);
+	}
+
+	/** HackColorEffects (EffectQueue.cpp:2472–2482) — off-hand gradient fixup. */
+	hackColorEffects(owner, fx) {
+		const inventory = owner.inventory ?? this.svc().inventory;
+		if (fx.InventorySlot !== inventory?.getShieldSlot?.()) return;
+		let gradienttype = fx.Parameter2 & 0xf0;
+		if (gradienttype === 0x10) {
+			gradienttype = 0x20; // off-hand
+			fx.Parameter2 &= ~0xf0;
+			fx.Parameter2 |= gradienttype;
+		}
 	}
 
 	/** CountEffects (EffectQueue.cpp:2211–2228) — 0xffffffff wildcards. */
