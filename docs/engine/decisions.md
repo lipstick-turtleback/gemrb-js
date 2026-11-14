@@ -1263,3 +1263,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   sleep states + NOAWAKE spell state) and fx_bleeding_wounds (0x416, the
   per-round/per-second/1-hp-per-N-seconds poison damage modes with the tick
   gate) — 2 more pins. Added the defaultTicksPerSec service.
+
+## 2026-11-14 — round 479: Projectile Update state machine (Batch 103)
+
+- Advanced `Projectile` (stage 7): MoveTo (the origin/pos/destination setup with
+  the casting-glow offset skipped for iterators), UpdateChildren (prune expired
+  children), and Update (the per-tick state machine — NEW→TRAVELLING, freeze/
+  timestop gates, target re-path, and the travel/trigger/explosion/burning-down
+  branches) — 3 more pins. Setup/DoStep/GetNextExplosionState/GetStartOffset are
+  later-stage stubs; isFreezed/getGame arrive via ctx.

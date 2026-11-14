@@ -374,3 +374,48 @@ test("CheckTrigger TRIGGER_D waits for animation frame 30 (Projectile.cpp:972–
 	p.travelData.anim[0] = { getCurrentFrameIndex: () => 30 };
 	assert.equal(p.checkTrigger(160), ProjectileState.EXPLODING, "frame >= 30 explodes");
 });
+
+// ── stage 7: MoveTo / Update state machine ──────────────────────────────────
+
+test("MoveTo sets origin/pos/destination (Projectile.cpp:893–906)", () => {
+	const p = new Projectile();
+	const map = {};
+	p.moveTo(map, new Point(10, 20));
+	assert.equal(p.area, map);
+	assert.equal(p.Origin.x, 10);
+	assert.equal(p.Pos.x, 10);
+	assert.equal(p.Destination.y, 20);
+});
+
+test("Update NEW→TRAVELLING, EXPIRED no-op (Projectile.cpp:1303–1343)", () => {
+	const p = new Projectile();
+	p.setState(ProjectileState.NEW);
+	p.update();
+	assert.equal(p.state, ProjectileState.TRAVELLING);
+	const p2 = new Projectile();
+	p2.setState(ProjectileState.EXPIRED);
+	p2.update();
+	assert.equal(p2.state, ProjectileState.EXPIRED);
+	// freeze blocks update
+	const p3 = new Projectile();
+	p3.setState(ProjectileState.TRAVELLING);
+	p3.update({ isFreezed: () => true });
+	assert.equal(p3.state, ProjectileState.TRAVELLING);
+});
+
+test("UpdateChildren prunes expired, BURNING_DOWN expires when empty (Projectile.cpp:1345–1356)", () => {
+	const p = new Projectile();
+	const alive = new Projectile();
+	alive.setState(ProjectileState.TRAVELLING);
+	const dead = new Projectile();
+	dead.setState(ProjectileState.EXPIRED);
+	p.children = [alive, dead];
+	p.updateChildren();
+	assert.equal(p.children.length, 1);
+	assert.equal(p.children[0], alive);
+	const p2 = new Projectile();
+	p2.setState(ProjectileState.BURNING_DOWN);
+	p2.children = [];
+	p2.update();
+	assert.equal(p2.state, ProjectileState.EXPIRED);
+});

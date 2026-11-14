@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 68% (partial)
+// Readiness: 75% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -662,6 +662,87 @@ export class Projectile {
 			return ProjectileState.AWAITING_TRIGGER;
 		}
 		return this.state;
+	}
+
+	/** GetStartOffset (Projectile.cpp:2193) — casting-glow offset, host seam. */
+	getStartOffset(_actor) {
+		return new Point(0, 0);
+	}
+
+	/** MoveTo (Projectile.cpp:893–906). */
+	moveTo(map, des) {
+		this.area = map;
+		this.Origin = des;
+		this.Pos = des;
+		// start at the casting glow offset; iterators skip it (each iteration
+		// spawns the next, so the offset would apply several times).
+		if (this.Caster > 0 && !(this.ExtFlags & PEF.ITERATION)) {
+			const off = this.getStartOffset(this.area?.getActorByGlobalID?.(this.Caster));
+			this.Pos = new Point(this.Pos.x + off.x, this.Pos.y + off.y);
+		}
+		this.Destination = des;
+	}
+
+	/** Setup (Projectile.cpp:215) — animation/path setup, later stage. */
+	setup() {}
+
+	/** DoStep (Projectile.cpp:681) — travel stepping, later stage. */
+	doStep() {
+		return this.state;
+	}
+
+	/** GetNextExplosionState — explosion sequencing, later stage. */
+	getNextExplosionState() {
+		return this.state;
+	}
+
+	/** UpdateChildren (Projectile.cpp:1345–1356). */
+	updateChildren() {
+		this.children = this.children.filter((c) => {
+			c.update();
+			return c.isStillIntact();
+		});
+	}
+
+	/** Update (Projectile.cpp:1303–1343) — the per-tick state machine. */
+	update(ctx = {}) {
+		if (this.state === ProjectileState.EXPIRED) return;
+		if (this.state === ProjectileState.NEW) {
+			this.setup();
+			this.state = ProjectileState.TRAVELLING;
+			return;
+		}
+		if (ctx.isFreezed?.()) return;
+		const game = ctx.getGame?.();
+		if (game?.isTimestopActive?.() && !(this.travelData.flags & PTF.TIMELESS)) return;
+		// recreate path if the target has moved.
+		if (this.Target) this.setTarget(this.Target, false);
+		switch (this.state) {
+			case ProjectileState.TRAVELLING:
+			case ProjectileState.HIT:
+				this.state = this.doStep();
+				break;
+			case ProjectileState.AWAITING_TRIGGER:
+				this.state = this.checkTrigger(this.Extension.TriggerRadius);
+				break;
+			case ProjectileState.EXPLODING:
+			case ProjectileState.EXPLODING_AGAIN:
+				this.state = this.checkTrigger(this.Extension.TriggerRadius);
+				// may have been revoked.
+				if (
+					this.state === ProjectileState.EXPLODING ||
+					this.state === ProjectileState.EXPLODING_AGAIN
+				) {
+					this.state = this.getNextExplosionState();
+				}
+				break;
+			case ProjectileState.BURNING_DOWN:
+				this.updateChildren();
+				if (this.children.length === 0) this.state = ProjectileState.EXPIRED;
+				break;
+			default:
+				break;
+		}
 	}
 }
 
