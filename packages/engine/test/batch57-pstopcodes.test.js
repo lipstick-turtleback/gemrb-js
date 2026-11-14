@@ -427,3 +427,30 @@ test("fx_play_bam_not_blended offsets + attach modes (PSTOpcodes.cpp:192–273)"
 	descs2.find((d) => d.name === "PlayBAM2").fn(owner, null, fx2);
 	assert.equal(sca2.ZOffset, -9999);
 });
+
+// ── stage 10: change_background / multiple_vvc ──────────────────────────────
+
+test("fx_change_background sets map background (PSTOpcodes.cpp:676–684)", () => {
+	let bg = null;
+	const descs = buildPstOpcodes({
+		getGame: () => ({ getCurrentArea: () => ({ setBackground: (res, dur) => (bg = [res, dur]) }) }),
+	});
+	assert.equal(
+		descs
+			.find((d) => d.name === "ChangeBackground")
+			.fn(null, null, { Resource: "BG", Duration: 50 }),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.deepEqual(bg, ["BG", 50]);
+});
+
+test("fx_multiple_vvc attaches VEF (PSTOpcodes.cpp:628–656)", () => {
+	const added = [];
+	const owner = { getCurrentArea: () => ({ addVVCell: (v) => added.push(v) }) };
+	const vef = { id: "vef" };
+	const descs = buildPstOpcodes({ getVEFObject: () => vef });
+	const mv = descs.find((d) => d.name === "MultipleVVC");
+	assert.equal(mv.fn({ getCurrentArea: () => null }, null, {}), FX_RESULT.NOT_APPLIED, "no area");
+	assert.equal(mv.fn(owner, null, { Resource: "VEF" }), FX_RESULT.NOT_APPLIED);
+	assert.equal(added[0], vef);
+});

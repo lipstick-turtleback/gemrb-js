@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 72% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -395,6 +395,22 @@ function fx_play_bam_not_blended(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_change_background (PSTOpcodes.cpp:676–684) — gemrb-specific. */
+function fx_change_background(_owner, _target, fx, ctx) {
+	const map = ctx.getGame().getCurrentArea?.();
+	if (map) map.setBackground(fx.Resource, fx.Duration);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_multiple_vvc (PSTOpcodes.cpp:628–656) — gemrb-specific VEF overlay. */
+function fx_multiple_vvc(owner, _target, fx, ctx) {
+	const area = owner.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	const vef = ctx.getVEFObject(fx.Resource, true);
+	if (vef) area.addVVCell(vef);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = {
@@ -406,6 +422,7 @@ export function buildPstOpcodes(ctx = {}) {
 		setVariable: () => {},
 		getScriptedAnimation: () => null,
 		randWord: () => 0,
+		getVEFObject: () => null,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -431,5 +448,7 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("PlayBAM3", wrap(fx_play_bam_not_blended), 0, 0xbd),
 		makeEffectDesc("PlayBAM4", wrap(fx_play_bam_not_blended), 0, 0xbe),
 		makeEffectDesc("PlayBAM5", wrap(fx_play_bam_not_blended), 0, 0xbf),
+		makeEffectDesc("ChangeBackground", wrap(fx_change_background), 0, 0xc7),
+		makeEffectDesc("MultipleVVC", wrap(fx_multiple_vvc), 0, 0xc5),
 	];
 }

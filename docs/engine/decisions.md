@@ -1168,3 +1168,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   foreground/background/both Z/Y offset modes, play-once vs duration, and the
   sticky-target vs area-VVC attach with random placement) — 1 more pin
   (registered for PlayBAM2-5). The randWord service arrives via ctx.
+
+## 2026-11-14 — round 466: PSTOpcodes change_background + multiple_vvc (Batch 90)
+
+- Advanced `PSTOpcodes` (stage 10): fx_change_background (0xc7, the gemrb-specific
+  map background swap) and fx_multiple_vvc (0xc5, the gemrb-specific VEF overlay
+  attach) — 2 more pins. The getVEFObject service and the game's current-area
+  accessor arrive via ctx. Only the complex overlay/tint_screen remain.
