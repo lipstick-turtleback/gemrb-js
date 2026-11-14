@@ -2,7 +2,77 @@
 // GemRB port metadata (generated)
 // Upstream: core/Light.cpp core/Light.h
 // Purpose: Light implementation for core engine behavior.
-// Readiness: 0% (not-started)
+// Readiness: 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful 1:1 port of GemRB core/Light.h + Light.cpp (round 388, wave 6).
+//
+// CreateLight builds a radial light sprite: an 8-bit intensity buffer where
+// each pixel's brightness falls off with Pythagorean distance from the center,
+// drawn over the four ellipse quadrants. The buffer is paletted (index 0
+// black, indices 1..255 white with alpha = index) and handed to the video
+// driver to create the sprite.
+//
+// Deviations: the VideoDriver (CreateSprite) is injected; PixelFormat is a
+// host raster descriptor. The light palette is built once (module cache).
+//
+// Input constraint (upstream): CreateLight assumes PlotEllipse's 4-point
+// quadrant groups (q1.y == q2.y). Square sizes delegate to PlotCircle, which
+// yields 8-octant groups the quadrant loop does not handle (upstream asserts)
+// — lights are rectangular in practice. Kept verbatim.
+
+import { plotEllipse } from "./Geometry.js";
+import { Palette } from "./Palette.js";
+import { Region } from "./Region.js";
+import { Color, ColorBlack } from "./RGBAColor.js";
+
+let lightPalette = null;
+
+/** GetLightPalette (Light.cpp:13–28) — index 0 black, 1..255 white alpha=i. */
+export function getLightPalette() {
+	if (lightPalette) return lightPalette;
+	const cols = [];
+	cols[0] = ColorBlack;
+	for (let i = 1; i < 256; i++) {
+		cols[i] = new Color(0xff, 0xff, 0xff, i); // :21–22 ColorWhite, a = i
+	}
+	lightPalette = new Palette();
+	lightPalette.copyColors(cols);
+	return lightPalette;
+}
+
+/** CreateLight (Light.cpp:31–65). */
+export function createLight(size, intensity, options = {}) {
+	const videoDriver = options.videoDriver ?? null;
+	const px = new Uint8Array(size.w * size.h); // :33 calloc
+
+	const radii = size.center(); // :35
+	const maxr = Math.max(radii.x, radii.y); // :36
+	const r = new Region(-radii.x, -radii.y, size.w, size.h); // :37 Point() - radii
+
+	const points = plotEllipse(r); // :39
+	for (let i = 0; i < points.length; i += 4) {
+		const q1 = points[i];
+		const q2 = points[i + 1];
+		const q3 = points[i + 2];
+		const q4 = points[i + 3];
+		for (let x = q1.x; x >= 0; --x) {
+			// :51–54 — by the power of Pythagoras (uint8 truncation).
+			const hyp = Math.trunc(Math.hypot(x, q1.y)) & 0xff;
+			const dist = Math.trunc((hyp / maxr) * intensity) & 0xff;
+			const light = Math.max(0, Math.min(intensity, intensity - dist));
+			px[(radii.y + q1.y) * size.w + radii.x + x] = light; // quad 1
+			px[(radii.y + q2.y) * size.w + radii.x - x] = light; // quad 2
+			px[(radii.y + q3.y) * size.w + radii.x - x] = light; // quad 3
+			px[(radii.y + q4.y) * size.w + radii.x + x] = light; // quad 4
+		}
+	}
+
+	r.x = radii.x; // :62 r.origin = radii
+	r.y = radii.y;
+	// :63 — Paletted8Bit(GetLightPalette(), true, 0); host raster descriptor.
+	const fmt = { paletted: true, palette: getLightPalette(), colorKey: 0 };
+	return videoDriver?.createSprite(r, px, fmt) ?? null; // :64
+}

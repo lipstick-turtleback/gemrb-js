@@ -1,0 +1,88 @@
+// Batch 12 wave-6 light sprite (round 388): CreateLight's radial intensity
+// buffer. Pins the light palette (index 0 black, 1..255 white alpha=i), the
+// bright center / falloff, quadrant symmetry, the origin offset, and the
+// injected CreateSprite seam. Lights are rectangular (the upstream quadrant
+// loop assumes PlotEllipse's 4-point groups, not PlotCircle's 8-octant ones).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createLight, getLightPalette, Size } from "../src/index.js";
+
+const capture = () => {
+	const calls = [];
+	return {
+		calls,
+		videoDriver: {
+			createSprite: (...a) => {
+				calls.push(a);
+				return { sprite: true };
+			},
+		},
+	};
+};
+
+test("getLightPalette: index 0 black, 1..255 white with alpha=index (Light.cpp:13–28)", () => {
+	const pal = getLightPalette();
+	assert.equal(pal.colors.length, 256);
+	const c0 = pal.getColorAt(0);
+	assert.deepEqual([c0.r, c0.g, c0.b], [0, 0, 0]);
+	const c1 = pal.getColorAt(1);
+	assert.deepEqual([c1.r, c1.g, c1.b, c1.a], [255, 255, 255, 1]);
+	const c255 = pal.getColorAt(255);
+	assert.deepEqual([c255.r, c255.g, c255.b, c255.a], [255, 255, 255, 255]);
+	assert.equal(getLightPalette(), pal, "cached");
+});
+
+test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:31–55)", () => {
+	const { calls, videoDriver } = capture();
+	const result = createLight(new Size(20, 10), 255, { videoDriver });
+	assert.deepEqual(result, { sprite: true });
+	assert.equal(calls.length, 1);
+	const [r, px, fmt] = calls[0];
+	assert.equal(px.length, 200, "20x10 buffer");
+	// radii = (10, 5); center pixel index = 5*20 + 10 = 110.
+	assert.equal(px[110], 255, "center is full intensity");
+	assert.ok(
+		px.some((v) => v < 255),
+		"intensity falls off away from center",
+	);
+	assert.equal(fmt.paletted, true);
+	assert.equal(fmt.palette, getLightPalette());
+	assert.equal(r.w, 20);
+	assert.equal(r.h, 10);
+});
+
+test("createLight sets the region origin to the radii (Light.cpp:62)", () => {
+	const { calls, videoDriver } = capture();
+	createLight(new Size(20, 10), 255, { videoDriver });
+	const [r] = calls[0];
+	assert.equal(r.x, 10);
+	assert.equal(r.y, 5);
+});
+
+test("createLight middle row is left/right symmetric (Light.cpp:55–58)", () => {
+	const { calls, videoDriver } = capture();
+	createLight(new Size(20, 10), 255, { videoDriver });
+	const [, px] = calls[0];
+	const center = 5 * 20 + 10;
+	for (let x = 1; x <= 9; x++) {
+		assert.equal(px[center + x], px[center - x], `symmetric at x=${x}`);
+	}
+});
+
+test("createLight scales with intensity (Light.cpp:52–54)", () => {
+	const { calls, videoDriver } = capture();
+	createLight(new Size(20, 10), 128, { videoDriver });
+	const [, px] = calls[0];
+	assert.equal(px[110], 128, "center equals intensity");
+	assert.ok(
+		px.every((v) => v <= 128),
+		"no pixel exceeds intensity",
+	);
+});
+
+test("createLight without a video driver returns null (Light.cpp:64)", () => {
+	assert.equal(createLight(new Size(20, 10), 255), null);
+});

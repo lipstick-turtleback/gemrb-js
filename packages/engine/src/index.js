@@ -160,6 +160,7 @@ export {
 } from "./core/ie_types.js";
 export { Journal, JournalSection } from "./core/Journal.js";
 export { KeyMap, KeyMapFunction } from "./core/KeyMap.js";
+export { createLight, getLightPalette } from "./core/Light.js";
 export { Logger, LogLevel, LogMessage, LogWriter } from "./core/Logging/Logger.js";
 export {
 	ANSIColor,

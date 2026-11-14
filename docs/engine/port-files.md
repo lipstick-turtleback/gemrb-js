@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-63 files.
+61 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -29,8 +29,6 @@ their ledger disposition.
 | [core/IniSpawn.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/IniSpawn.h)                                               | [IniSpawn.js](../../packages/engine/src/core/IniSpawn.js)                            | —                | port   | not-started | 0%     |
 | [core/InterfaceConfig.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/InterfaceConfig.cpp)                             | [InterfaceConfig.js](../../packages/engine/src/core/InterfaceConfig.js)              | —                | port   | not-started | 0%     |
 | [core/InterfaceConfig.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/InterfaceConfig.h)                                 | [InterfaceConfig.js](../../packages/engine/src/core/InterfaceConfig.js)              | —                | port   | not-started | 0%     |
-| [core/Light.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Light.cpp)                                                 | [Light.js](../../packages/engine/src/core/Light.js)                                  | —                | port   | not-started | 0%     |
-| [core/Light.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Light.h)                                                     | [Light.js](../../packages/engine/src/core/Light.js)                                  | —                | port   | not-started | 0%     |
 | [core/LRUCache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/LRUCache.h)                                               | [LRUCache.js](../../packages/engine/src/core/LRUCache.js)                            | —                | port   | not-started | 0%     |
 | [core/MapReverb.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MapReverb.cpp)                                         | [MapReverb.js](../../packages/engine/src/core/MapReverb.js)                          | —                | port   | not-started | 0%     |
 | [core/MapReverb.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MapReverb.h)                                             | [MapReverb.js](../../packages/engine/src/core/MapReverb.js)                          | —                | port   | not-started | 0%     |
@@ -146,7 +144,7 @@ their ledger disposition.
 
 ## Complete
 
-206 files.
+208 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -202,6 +200,8 @@ their ledger disposition.
 | [core/ItemMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ItemMgr.h)                                                 | [ItemMgr.js](../../packages/engine/src/core/ItemMgr.js)                              | [ResourceMgr.js](../../packages/engine/src/core/ResourceMgr.js)       | port   | verified | 100%   |
 | [core/KeyMap.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/KeyMap.cpp)                                               | [KeyMap.js](../../packages/engine/src/core/KeyMap.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/KeyMap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/KeyMap.h)                                                   | [KeyMap.js](../../packages/engine/src/core/KeyMap.js)                                | —                                                                     | port   | verified | 100%   |
+| [core/Light.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Light.cpp)                                                 | [Light.js](../../packages/engine/src/core/Light.js)                                  | —                                                                     | port   | verified | 100%   |
+| [core/Light.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Light.h)                                                     | [Light.js](../../packages/engine/src/core/Light.js)                                  | —                                                                     | port   | verified | 100%   |
 | [core/Logging/Logger.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Logging/Logger.cpp)                               | [Logger.js](../../packages/engine/src/core/Logging/Logger.js)                        | —                                                                     | port   | verified | 100%   |
 | [core/Logging/Logger.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Logging/Logger.h)                                   | [Logger.js](../../packages/engine/src/core/Logging/Logger.js)                        | —                                                                     | port   | verified | 100%   |
 | [core/Logging/Loggers/Stdio.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Logging/Loggers/Stdio.cpp)                 | [Stdio.js](../../packages/engine/src/core/Logging/Loggers/Stdio.js)                  | —                                                                     | port   | verified | 100%   |

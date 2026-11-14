@@ -2732,16 +2732,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Light.js",
+			"tests": ["packages/engine/test/batch12-light.test.js"],
+			"round": 388,
+			"notes": "radial intensity buffer via PlotEllipse quadrants + light palette; CreateSprite/PixelFormat injected; rectangular-light constraint kept",
+			"portPercent": 100
 		},
 		"core/Light.h": {
 			"loc": 17,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Light.js",
+			"tests": ["packages/engine/test/batch12-light.test.js"],
+			"round": 388,
+			"notes": "CreateLight contract",
+			"portPercent": 100
 		},
 		"core/Logging/Logger.cpp": {
 			"loc": 102,

@@ -297,3 +297,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - VEFObject (needs ScriptedAnimation) and ProjectileServer (needs Projectile)
   are deferred until those classes land; Light's pixel math gets a dedicated
   round with careful ellipse-ordering tests.
+
+## 2026-11-14 — round 388: wave-6 light sprite (Batch 12)
+
+- Ported `Light` (CreateLight), `verified` with 6 pins
+  ([batch12-light.test.js](../../packages/engine/test/batch12-light.test.js)):
+  the radial 8-bit intensity buffer (Pythagorean falloff over the four ellipse
+  quadrants), the light palette (index 0 black, 1..255 white with alpha=index),
+  the radii origin offset, and the injected CreateSprite seam.
+- **Input constraint kept verbatim:** CreateLight assumes PlotEllipse's 4-point
+  quadrant groups (q1.y == q2.y). Square sizes delegate to PlotCircle, which
+  yields 8-octant groups the quadrant loop does not handle (upstream asserts) —
+  lights are rectangular in practice. Confirmed the upstream PlotCircle has the
+  same 8-octant format (the engine port is faithful); tests use rectangular
+  lights and pin the bright center, falloff, symmetry and intensity scaling.
+- Deviations: VideoDriver.CreateSprite injected; PixelFormat is a host raster
+  descriptor; the light palette is module-cached.
