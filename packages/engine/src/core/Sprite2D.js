@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Sprite2D.cpp core/Sprite2D.h
 // Purpose: Sprite2D implementation for core engine behavior.
-// Readiness: 0% (not-started) / partial, unmeasured
+// Readiness: 70% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,7 +19,9 @@
 // seam is wired.
 
 import { Region } from "./Region.js";
+import { Color } from "./RGBAColor.js";
 import { TypeID } from "./TypeID.js";
+import { Direction } from "./Video/RLE.js";
 
 /** BlitFlags (Sprite2D.h:27–52). */
 export const BlitFlags = Object.freeze({
@@ -80,5 +82,44 @@ export class Sprite2D {
 	/** GetPalette (Sprite2D.h:108) — the format's palette (host raster). */
 	getPalette() {
 		return this.format?.palette ?? null;
+	}
+
+	/** GetIterator (Sprite2D.cpp:13–33) — mirror flags flip the direction; the
+	 * concrete pixel iterator is the format's (host raster seam). */
+	getIterator(xdir = Direction.Forward, ydir = Direction.Forward, clip = null) {
+		let dx = xdir;
+		let dy = ydir;
+		if (this.renderFlags & BlitFlags.MIRRORX) dx = -dx;
+		if (this.renderFlags & BlitFlags.MIRRORY) dy = -dy;
+		const region = clip ?? new Region(0, 0, this.Frame.w, this.Frame.h);
+		return this.format?.makeIterator?.(this.pixels, this.pitch, dx, dy, region) ?? null;
+	}
+
+	/** GetPixel (Sprite2D.cpp:62–71). */
+	getPixel(p) {
+		if (p.x >= 0 && p.x < this.Frame.w && p.y >= 0 && p.y < this.Frame.h) {
+			const it = this.getIterator();
+			if (it) {
+				it.advance(p.y * this.Frame.w + p.x);
+				return it.readRGBA();
+			}
+		}
+		return new Color(0, 0, 0, 0);
+	}
+
+	/** HasTransparency (Sprite2D.cpp:73–76). */
+	hasTransparency() {
+		return !!(this.format?.HasColorKey || this.format?.Amask);
+	}
+
+	/** IsPixelTransparent (Sprite2D.cpp:78–85). */
+	isPixelTransparent(p) {
+		if (this.hasTransparency()) return this.getPixel(p).a === 0;
+		return false;
+	}
+
+	/** LockSprite (Sprite2D.cpp:87–95). */
+	lockSprite() {
+		return this.pixels;
 	}
 }

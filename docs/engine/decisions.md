@@ -710,3 +710,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   returns a new string (immutable); npos becomes -1.
 - **Quirk kept:** Explode skips leading whitespace per element but keeps
   middle-element trailing whitespace (only the final element is rtrimmed).
+
+## 2026-11-14 — round 419: Sprite2D.cpp methods (Batch 43)
+
+- Advanced `Sprite2D` (`partial`): GetIterator (the MIRRORX/MIRRORY direction
+  flip), GetPixel (bounds + iterator advance), HasTransparency (colorkey/alpha
+  mask), IsPixelTransparent and LockSprite — 5 pins
+  ([batch43-sprite2d.test.js](../../packages/engine/test/batch43-sprite2d.test.js)).
+- The concrete pixel iterator is injected via format.makeIterator (the host
+  raster seam); the engine-facing behavior (transparency hit-testing, mirror
+  flags) is ported.

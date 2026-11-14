@@ -16,8 +16,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
 | Faithful counterparts done (ported + verified)                | 235 files · 40,120 LOC · **30.6%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 50 files · 79,920 LOC · 61.0%                         |
-| Not started                                                   | 36 files · 10,974 LOC                                 |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 51 files · 80,062 LOC · 61.1%                         |
+| Not started                                                   | 35 files · 10,832 LOC                                 |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
@@ -44,7 +44,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 6       | 6           | 0             | 30.4%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
-| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 76   | 7       | 11          | 5             | 29.9%    |
+| 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 76   | 8       | 10          | 5             | 29.9%    |
 
 ## Pending work queue (prioritized)
 

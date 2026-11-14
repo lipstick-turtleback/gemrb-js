@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-36 files.
+35 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -31,7 +31,6 @@ their ledger disposition.
 | [core/PluginLoader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.h)                                       | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.cpp)                                   | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.h)                                       | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
-| [core/Sprite2D.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.cpp)                                           | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                            | —                | port   | not-started | 0%     |
 | [core/Strings/Iconv.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/Iconv.h)                                     | [Iconv.js](../../packages/engine/src/core/Strings/Iconv.js)                          | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                           | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
@@ -60,7 +59,7 @@ their ledger disposition.
 
 ## Partial
 
-50 files.
+51 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -106,7 +105,8 @@ their ledger disposition.
 | [core/Scriptable/Scriptable.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Scriptable.h)           | [Scriptable.js](../../packages/engine/src/core/Scriptable/Scriptable.js)        | —                                                                          | port | partial | Unmeasured |
 | [core/Spellbook.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spellbook.cpp)                               | [Spellbook.js](../../packages/engine/src/core/Spellbook.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Spellbook.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spellbook.h)                                   | [Spellbook.js](../../packages/engine/src/core/Spellbook.js)                     | —                                                                          | port | partial | Unmeasured |
-| [core/Sprite2D.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.h)                                     | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                       | —                                                                          | port | partial | Unmeasured |
+| [core/Sprite2D.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.cpp)                                 | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                       | —                                                                          | port | partial | 70%        |
+| [core/Sprite2D.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.h)                                     | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                       | —                                                                          | port | partial | 70%        |
 | [core/TileMap.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileMap.cpp)                                   | [TileMap.js](../../packages/engine/src/core/TileMap.js)                         | —                                                                          | port | partial | Unmeasured |
 | [core/TileMap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileMap.h)                                       | [TileMap.js](../../packages/engine/src/core/TileMap.js)                         | —                                                                          | port | partial | Unmeasured |
 | [core/TileProps.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileProps.cpp)                               | [TileProps.js](../../packages/engine/src/core/TileProps.js)                     | —                                                                          | port | partial | Unmeasured |
