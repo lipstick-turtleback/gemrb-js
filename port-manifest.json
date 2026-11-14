@@ -3863,12 +3863,13 @@
 				"packages/engine/test/batch78-cancast.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
-				"packages/engine/test/batch82-cast-end.test.js"
+				"packages/engine/test/batch82-cast-end.test.js",
+				"packages/engine/test/batch83-wild-surge.test.js"
 			],
-			"round": 549,
-			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage/SpellcraftCheck/CanCast/SpellCast/CreateProjectile/ModifyProjectile/CastSpellPointEnd/CastSpellEnd ported. Remaining ~300 LOC: spell-cast pipeline (CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
+			"round": 550,
+			"notes": "Essentially complete: state/triggers/timers/action queue/script scheduling + the full spell-cast pipeline (CanCast/SpellCast/CastSpell/CastSpellPoint/CastSpell*End/DirectlyCast*/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge incl. case-3 recursive reroll/DisplaySpellCastMessage/SpellcraftCheck/SendTriggerToAll/ResetCastingState). Remaining: AddAction(string) overload (delegates to GameScript generateAction) + destructor semantics.",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
-			"portPercent": 78
+			"portPercent": 97
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3887,11 +3888,12 @@
 				"packages/engine/test/batch78-cancast.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
-				"packages/engine/test/batch82-cast-end.test.js"
+				"packages/engine/test/batch82-cast-end.test.js",
+				"packages/engine/test/batch83-wild-surge.test.js"
 			],
-			"round": 549,
-			"notes": "All vocabularies (SCR/TRAP/IF/CT/XP/TRIGGER), TriggerEntry/StoredObjects, fields and declarations ported except the spell-cast pipeline methods. SetFloatingText is a dead declaration upstream (no definition anywhere).",
-			"portPercent": 95
+			"round": 550,
+			"notes": "All vocabularies, TriggerEntry/StoredObjects, fields and declarations ported except AddAction(string). SetFloatingText is a dead declaration upstream.",
+			"portPercent": 98
 		},
 		"core/Scriptable/Selectable.cpp": {
 			"loc": 119,
@@ -6661,19 +6663,11 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 549,
+		"round": 550,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
 	"pending": [
-		{
-			"id": "wild-surge-3",
-			"priority": "P1",
-			"title": "Wild surge case 3 recursive reroll",
-			"detail": "HandleHardcodedSurge case 3 (recursive reroll) unported; cases 0/1/2/4/5/6/7/8/+ landed r277/r304.",
-			"cites": ["Scriptable.cpp:1573+"],
-			"source": "gameplay-gap-review.md P0"
-		},
 		{
 			"id": "spellbook-slot-model",
 			"priority": "P1",

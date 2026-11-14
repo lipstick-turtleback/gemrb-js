@@ -147,7 +147,7 @@ export function resolveSpellNumber(spellRef) {
  * can use it without the GSUtils import cycle.
  */
 export function getSpellDistance(spellRes, sender, target = new Point(), gameData = null) {
-	const spl = gameData?.getSpell(spellRes) ?? null;
+	const spl = gameData?.getSpell?.(spellRes) ?? null;
 	if (!spl) return 0;
 	const dist = spl.getCastingDistance(sender);
 	// special return values (0x7fffffff = the spell doesn't need distance)

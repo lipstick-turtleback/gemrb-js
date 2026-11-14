@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 78% (partial) / 95% (partial)
+// Readiness: 97% (partial) / 98% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -34,12 +34,13 @@ import {
 	AF_SCR_INSTANT,
 	AF_SCRIPTLEVEL,
 } from "../GameScript/ScriptFlags.js";
-import { GFFlags, setBits } from "../globals.js";
+import { GFFlags, setBits, strtosigned } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
 import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
+import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
 
@@ -207,6 +208,7 @@ const WSTC_RANDOMIZE = 3;
 const PEF_WALL = 32768; // Projectile.h — PEF_WALL
 const AUTOPAUSE_SPELLCAST = 9; // Interface.h:180
 const IE_ANI_CONJURE = 3; // Movable.h — IE_ANI_CONJURE (local: Movable import cycle)
+const IE_ANI_READY = 7; // Movable.h — IE_ANI_READY
 
 /** TriggerEntry (Scriptable.h:194–204). */
 export class TriggerEntry {
@@ -348,6 +350,8 @@ export class Scriptable {
 			makeEffectQueue: () => null,
 			// ModifyProjectile's ADDTYPE arm applies features to the caster
 			applyEffect: (fx, target, _caster) => target.fxqueue?.applyEffect(target, fx),
+			// HandleHardcodedSurge's '+' arm casts an extra spell first
+			applySpell: () => {},
 			...this.services,
 		};
 	}
@@ -1420,6 +1424,276 @@ export class Scriptable {
 		}
 		// restore LastTrigger as bg2 otygrate.bcs relies on it
 		this.objects.LastTrigger = oldLastTrigger;
+	}
+
+	/**
+	 * CheckWildSurge (Scriptable.cpp:1425–1493) — anyone with wildness has a
+	 * 5% chance of a surge when casting (most innates excluded as nonmagic).
+	 * d100 + surgemod (+ caster level unless already in a complicated surge);
+	 * chaos shield averts it; 1..99 looks up wildmag.2da and either swaps the
+	 * spell or runs the hardcoded case. Returns 1 if substitution failed.
+	 */
+	checkWildSurge() {
+		// no need to check 3ed rules: surgemod/forcesurge must be nonzero
+		if (this.Type !== ScriptableType.ST_ACTOR) return 0;
+		if (this.services.gameControl?.inCutscene?.()) return 0;
+		const { roll, getSpell, getString, displaymsg } = this.svc();
+		const dice = roll(1, 100, 0);
+		if (!((dice <= 5 && this.Modified[IE.IE_SURGEMOD]) || this.Modified[IE.IE_FORCESURGE])) {
+			return 0;
+		}
+		const oldSpellResRef = this.SpellResRef;
+		const spl = getSpell(oldSpellResRef); // this was checked before we got here
+		// ignore non-magic "spells"
+		if (spl.Flags & (SPL_FLAGS.HLA | SPL_FLAGS.TRIGGER)) return 0;
+		// some effects, if present, disable wild surges for the whole spell
+		if (spl.containsTamingOpcode(this.services)) return 0;
+		let check = dice + this.Modified[IE.IE_SURGEMOD];
+		if (this.Modified[IE.IE_FORCESURGE] !== 7) {
+			// skip the caster level bonus if we're already in a complicated surge
+			check += this.getCasterLevel(spl.SpellType);
+		}
+		if (this.Modified[IE.IE_CHAOSSHIELD]) {
+			// avert the surge and decrease the chaos shield counter
+			check = 0;
+			const opcode = this.fxqueue ? this.fxqueue.svc().resolveEffect("ChaosShieldModifier") : -1;
+			this.fxqueue?.decreaseParam1OfEffect(opcode, 1);
+			displaymsg?.displayConstantStringName(HCStrings.ChaosShield, GUIColors.LIGHTGREY, this);
+		}
+		// hundred or more means a normal cast; same for negative values
+		if (check > 0 && check < 100) {
+			const surgeSpell = this.services.gameData?.getSurgeSpell(check - 1);
+			if (!surgeSpell) return 0;
+			const s1 = getString(HCStrings.WildSurge, 0);
+			const s2 = getString(surgeSpell.message, 0);
+			displaymsg?.displayStringName(`${s1} ${s2}`, GUIColors.WHITE, this);
+			if (!getSpell(surgeSpell.spell, true)) {
+				// handle the hardcoded cases — they'll also fail here
+				if (!this.handleHardcodedSurge(surgeSpell.spell, spl, this)) return 1;
+			} else {
+				// finally change the spell (the hardcoded bunch does it on its own)
+				this.SpellResRef = surgeSpell.spell;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * HandleHardcodedSurge (Scriptable.cpp:1495–1598) — the wildmag.2da rows
+	 * that aren't real spells: format ID, ID.param1 or +SPELLREF. Cases 0/1/
+	 * 2/4/5/6/8 set wildSurgeMods, 7 picks a random known spell of the same
+	 * level, 3 rerolls the surge recursively, '+' casts an extra spell first.
+	 */
+	handleHardcodedSurge(surgeSpell, spl, caster) {
+		const { roll, applySpell } = this.svc();
+		const book = caster.spellbook ?? caster.services.spellbook;
+		const types = book?.getTypes() ?? 0;
+		const lvl = spl.SpellLevel - 1;
+		const parts = explode(surgeSpell, ".", 2);
+		const level = caster.getCasterLevel(spl.SpellType);
+		const param1 = () => strtosigned(parts[1] ?? "").val;
+		switch (surgeSpell[0]) {
+			case "+": // cast normally, but also cast SPELLREF first
+				applySpell(surgeSpell.slice(1), caster, caster, level);
+				break;
+			case "0": // cast spell param1 times
+				caster.wildSurgeMods.num_castings = param1();
+				break;
+			case "1": // change projectile (id) to param1
+				caster.wildSurgeMods.projectile_id = param1();
+				break;
+			case "2": // also target target type param1
+				caster.wildSurgeMods.target_type = param1();
+				caster.wildSurgeMods.target_change_type = WSTC_ADDTYPE;
+				break;
+			case "3": {
+				// (wild surge) roll param1 more times; force the surge roll to
+				// be < 100 so we cast a spell from the surge table
+				const count = param1();
+				const tmp = caster.Modified[IE.IE_FORCESURGE];
+				// also save caster level; the original didn't reroll the bonus
+				const tmp3 = caster.WMLevelMod;
+				caster.Modified[IE.IE_FORCESURGE] = 7;
+				let target = null;
+				let targetpos = new Point(-1, -1);
+				if (this.objects.LastSpellTarget) {
+					target = this.area.getActorByGlobalID(this.objects.LastSpellTarget);
+					if (!target)
+						target = this.services.game?.getActorByGlobalID(this.objects.LastSpellTarget);
+				}
+				// quirk kept: the invalid branch assigns the invalid position
+				if (this.objects.LastTargetPos.isInvalid()) {
+					targetpos = this.objects.LastTargetPos;
+				} else if (target) {
+					targetpos = target.Pos;
+				}
+				// SpellResRef still contains the original spell and we need to
+				// keep it that way, as any reroll could result in a normal cast
+				for (let i = 0; i < count; i++) {
+					let newSpell;
+					if (target) {
+						caster.castSpell(target, false, true, false, level);
+						newSpell = this.SpellResRef;
+						caster.WMLevelMod = tmp3;
+						caster.castSpellEnd(level, true);
+					} else {
+						caster.castSpellPoint(targetpos, false, true, false, level);
+						newSpell = this.SpellResRef;
+						caster.WMLevelMod = tmp3;
+						caster.castSpellPointEnd(level, true);
+					}
+					// reset the ref, since CastSpell*End destroyed it
+					this.SpellResRef = newSpell;
+				}
+				caster.Modified[IE.IE_FORCESURGE] = tmp;
+				break;
+			}
+			case "4": // change the target type to param1
+				caster.wildSurgeMods.target_type = param1();
+				caster.wildSurgeMods.target_change_type = WSTC_SETTYPE;
+				break;
+			case "5": // change the target to a random actor
+				caster.wildSurgeMods.target_change_type = WSTC_RANDOMIZE;
+				break;
+			case "6": // change saving throw (+param1)
+				caster.wildSurgeMods.saving_throw_mod = param1();
+				break;
+			case "7": // random spell of the same level
+				// change this if we ever want the surges to respect the original type
+				for (let i = 0; i < types; i++) {
+					const spellCount = book.getKnownSpellsCount(i, lvl);
+					if (!spellCount) continue;
+					const id = roll(1, spellCount, -1);
+					const ck = book.getKnownSpell(i, lvl, id);
+					if (ck) {
+						this.SpellResRef = ck.SpellResRef;
+						break;
+					}
+				}
+				break;
+			case "8": // set projectile speed to param1 %
+				caster.wildSurgeMods.projectile_speed_mod = param1();
+				break;
+			default:
+				this.SpellHeader = -1;
+				this.SpellResRef = "";
+				log(LogLevel.ERROR, "Scriptable", "New spell not found, aborting cast mid-surge!");
+				caster.setStance(IE_ANI_READY);
+				return false;
+		}
+		return true;
+	}
+
+	/**
+	 * CastSpellPoint (Scriptable.cpp:1264–1296) — set a ground target and
+	 * cast: stance/deplete gate, aura cooldown, CanCast, wild surge, then
+	 * SpellCast; non-instant successful casts trigger spellcraft + break
+	 * invisibility.
+	 */
+	castSpellPoint(target, deplete, instant = false, noInterrupt = false, level = 0) {
+		this.objects.LastSpellTarget = 0;
+		this.objects.LastTargetPos.invalidate();
+		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
+		if (actor?.handleCastingStance(this.SpellResRef, deplete, instant)) {
+			log(
+				LogLevel.ERROR,
+				"Scriptable",
+				`Spell ${this.SpellResRef} not known or memorized, aborting cast!`,
+			);
+			return -1;
+		}
+		if (!instant && !noInterrupt) {
+			this.AuraCooldown = this.svc().getTime()?.attack_round_size ?? 0;
+		}
+		if (!noInterrupt && !this.canCast(this.SpellResRef)) {
+			this.SpellResRef = "";
+			actor?.setStance(IE_ANI_READY);
+			return -1;
+		}
+		this.objects.LastTargetPos = target;
+		if (this.checkWildSurge()) return -1;
+		const duration = this.spellCast(instant, null, level);
+		if (!instant && duration) {
+			this.spellcraftCheck(actor, this.SpellResRef);
+			actor?.cureInvisibility();
+		}
+		return duration;
+	}
+
+	/**
+	 * CastSpell (Scriptable.cpp:1301–1344) — set an actor target and cast.
+	 * Self-targeted non-hostile spells keep invisibility (target != this).
+	 */
+	castSpell(target, deplete, instant = false, noInterrupt = false, level = 0) {
+		this.objects.LastSpellTarget = 0;
+		this.objects.LastTargetPos.invalidate();
+		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
+		if (actor?.handleCastingStance(this.SpellResRef, deplete, instant)) {
+			log(
+				LogLevel.ERROR,
+				"Scriptable",
+				`Spell ${this.SpellResRef} not known or memorized, aborting cast!`,
+			);
+			return -1;
+		}
+		if (!instant && !noInterrupt) {
+			this.AuraCooldown = this.svc().getTime()?.attack_round_size ?? 0;
+		}
+		if (!noInterrupt && !this.canCast(this.SpellResRef)) {
+			this.SpellResRef = "";
+			actor?.setStance(IE_ANI_READY);
+			return -1;
+		}
+		this.objects.LastTargetPos = target.Pos;
+		if (
+			target.Type === ScriptableType.ST_ACTOR ||
+			target.Type === ScriptableType.ST_CONTAINER ||
+			target.Type === ScriptableType.ST_DOOR
+		) {
+			this.objects.LastSpellTarget = target.getGlobalID();
+		}
+		if (this.checkWildSurge()) return -1;
+		const duration = this.spellCast(instant, target, level);
+		if (!instant && duration) {
+			this.spellcraftCheck(actor, this.SpellResRef);
+			// self-targeted spells that are not hostile maintain invisibility
+			if (actor && target !== this) actor.cureInvisibility();
+		}
+		return duration;
+	}
+
+	/**
+	 * DirectlyCastSpellPoint (Scriptable.cpp:1219–1239) — internal shortcut
+	 * with no casting time; saves/restores the casting targets so repeated
+	 * fx_cast_spell doesn't interrupt a GUI-triggered cast (true seeing).
+	 */
+	directlyCastSpellPoint(target, spellRef, level, keepStance, deplete) {
+		if (!this.svc().getSpell(spellRef, true)) return;
+		// upstream copies by value — the cast invalidates the live Point
+		const tmpPos = new Point(this.objects.LastTargetPos.x, this.objects.LastTargetPos.y);
+		const tmpTarget = this.objects.LastSpellTarget;
+		const tmpHeader = this.SpellHeader;
+		this.setSpellResRef(spellRef);
+		this.castSpellPoint(target, deplete, true, true, level);
+		this.castSpellPointEnd(level, keepStance);
+		this.objects.LastTargetPos = tmpPos;
+		this.objects.LastSpellTarget = tmpTarget;
+		this.SpellHeader = tmpHeader;
+	}
+
+	/** DirectlyCastSpell (Scriptable.cpp:1241–1262) — actor-target shortcut. */
+	directlyCastSpell(target, spellRef, level, keepStance, deplete) {
+		if (!this.svc().getSpell(spellRef, true)) return;
+		// upstream copies by value — the cast invalidates the live Point
+		const tmpPos = new Point(this.objects.LastTargetPos.x, this.objects.LastTargetPos.y);
+		const tmpTarget = this.objects.LastSpellTarget;
+		const tmpHeader = this.SpellHeader;
+		this.setSpellResRef(spellRef);
+		this.castSpell(target, deplete, true, true, level);
+		this.castSpellEnd(level, keepStance);
+		this.objects.LastTargetPos = tmpPos;
+		this.objects.LastSpellTarget = tmpTarget;
+		this.SpellHeader = tmpHeader;
 	}
 
 	/** SetPos (Scriptable.h:330–334). */

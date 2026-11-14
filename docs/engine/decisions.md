@@ -1966,3 +1966,25 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   returns 0 — CastSpellEnd's `fake` flag is therefore always false. Kept
   as-is (parity law). Also fixed a port slip caught by the pins: ST_DOOR is
   4, not the hardcoded 5 first written in GetSpellDistance's TrapLaunch arm.
+
+## 2026-11-15 — round 550: wild surge chain + CastSpell wrappers — cast pipeline complete (Batch 174)
+
+- Ported the last ~300 LOC of the Scriptable spell-cast pipeline:
+  CheckWildSurge (Scriptable.cpp:1425–1493 — 5% + surgemod d100, chaos
+  shield avert/decrement, wildmag.2da lookup, spell swap or hardcoded case),
+  HandleHardcodedSurge (:1495–1598 — all nine cases: mod-setting 0/1/2/4/5/
+  6/8, random known spell 7, extra spell '+', and the case-3 recursive
+  reroll with forcesurge=7 + WMLevelMod save/restore), CastSpell/
+  CastSpellPoint (:1264–1344 — stance/deplete gate, aura cooldown, CanCast,
+  surge, SpellCast, spellcraft + invisibility break with the self-target
+  exemption) and DirectlyCastSpell/DirectlyCastSpellPoint (:1219–1262 —
+  instant shortcuts with target save/restore) — 13 more pins. The P1
+  pending item "wild surge case 3 recursive reroll" is now closed.
+  Scriptable.cpp 78% → 97%, Scriptable.h 95% → 98%.
+- Two port bugs caught by the pins and fixed: DirectlyCast* must COPY
+  LastTargetPos (upstream Point value semantics — the cast invalidates the
+  live object), and getSpellDistance guards a partial gameData seam.
+- Upstream quirk found and pinned: case 3's targetpos branch is inverted
+  (`if (LastTargetPos.IsInvalid()) targetpos = LastTargetPos`), so
+  ground-target rerolls (no LastSpellTarget) get an invalid point and cast
+  nothing; actor-target rerolls work. Kept as-is (parity law).
