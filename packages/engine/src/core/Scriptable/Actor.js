@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 43% (partial)
+// Readiness: 45% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,7 +18,9 @@
 // via registerPCF (the PCF slice wires the 51 named functions).
 
 import { DAMAGE } from "../../includes/damages.js";
+import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
+import { OpcodeParams } from "../../includes/opcode_params.js";
 import { bg2TimeStruct, ScriptableType, schedule } from "../Core.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
@@ -609,6 +611,44 @@ export class Actor extends Movable {
 	getCasterLevel(spelltype) {
 		const level = this.getBaseCasterLevel(spelltype);
 		return level + this.castingLevelBonus(level, spelltype);
+	}
+
+	/** GetStars (Actor.cpp:2564–2569) — proficiency stars, capped. */
+	getStars(proficiency) {
+		let stars = this.getStat(proficiency) & 0x07; // PROFS_MASK
+		if (stars > 3) stars = 3; // STYLE_STAR_MAX
+		return stars;
+	}
+
+	/** GetArmorWeightClass (Actor.cpp:2571–2585) — IWD2 armor weight class. */
+	getArmorWeightClass(armorType) {
+		if (!this.third) return 0;
+		const penalty = this.services.getArmorPenalty?.(armorType) ?? 0;
+		if (penalty >= 1 && penalty < 4) return 1;
+		if (penalty >= 4 && penalty < 7) return 2;
+		if (penalty >= 7) return 3;
+		return 0;
+	}
+
+	/** GetSpellFailure (Actor.cpp:2587–2611) — arcane/priest spell failure %. */
+	getSpellFailure(arcana) {
+		let base = arcana
+			? this.Modified[IE.IE_SPELLFAILUREMAGE]
+			: this.Modified[IE.IE_SPELLFAILUREPRIEST];
+		if (this.hasSpellState(OpcodeParams.SS_DOMINATION)) base += 100;
+		// blink's malus of 20% is handled in the effect; IWD2 20, others 50.
+		if (this.hasSpellState(OpcodeParams.SS_DEAF)) {
+			base += 20;
+			if (!this.third) base += 30;
+		}
+		if (!arcana) return base;
+		let armor = this.getTotalArmorFailure?.() ?? 0;
+		if (armor) {
+			const feat = this.getFeat?.(Feat.ArmoredArcana) ?? 0;
+			if (armor < feat) armor = 0;
+			else armor -= feat;
+		}
+		return base + armor * 5;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */

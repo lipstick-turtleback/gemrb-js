@@ -6,7 +6,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildIwdOpcodes, DAMAGE, FX_DURATION, FX_RESULT, IE, PI } from "../src/index.js";
+import {
+	buildIwdOpcodes,
+	DAMAGE,
+	FX_DURATION,
+	FX_RESULT,
+	IE,
+	OpcodeParams,
+	PI,
+} from "../src/index.js";
 
 const mkTarget = () => {
 	const stats = { [IE.IE_STR]: 10, [IE.IE_CON]: 10, [IE.IE_DEX]: 10, [IE.IE_STONESKINS]: 0 };
@@ -71,7 +79,7 @@ test("fx_ironskins ironskins branch (IWDOpcodes.cpp:432–440)", () => {
 	const res = getDesc("IronSkins").fn(null, t, { Parameter1: 5, Parameter2: 1 });
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.equal(t.getStat(IE.IE_STONESKINS), 5);
-	assert.ok(t.spellStates.has(PI.SS_IRONSKIN));
+	assert.ok(t.spellStates.has(OpcodeParams.SS_IRONSKIN));
 	assert.ok(t.icons.includes(PI.IRONSKIN));
 });
 
@@ -81,7 +89,7 @@ test("fx_ironskins stoneskins branch (IWDOpcodes.cpp:442–455)", () => {
 	const res = getDesc("IronSkins").fn(null, t, fx);
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.equal(fx.Parameter3, 150, "CasterLevel*10 capped at 150");
-	assert.ok(t.spellStates.has(PI.SS_STONESKIN));
+	assert.ok(t.spellStates.has(OpcodeParams.SS_STONESKIN));
 	assert.ok(t.icons.includes(PI.STONESKIN_IWD));
 });
 
@@ -191,7 +199,7 @@ test("fx_recitation good/bad + save boni (IWDOpcodes.cpp:750–769)", () => {
 	const t = mkRecTarget();
 	const res = getDesc("Recitation").fn(null, t, { Parameter2: 0, TimingMode: 0 });
 	assert.equal(res, FX_RESULT.APPLIED);
-	assert.ok(t.spellStates.has(PI.SS_GOODRECIT));
+	assert.ok(t.spellStates.has(OpcodeParams.SS_GOODRECIT));
 	assert.ok(t.extstate & IE.EXTSTATE_RECITATION);
 	assert.deepEqual(t.ToHit.args, [2, false]);
 	assert.equal(t.getStat(IE.IE_SAVEFORTITUDE), 12, "non-reverse → +2");
@@ -573,7 +581,7 @@ test("fx_suppress_hp + fx_hopelessness (IWDOpcodes.cpp:1721–2024)", () => {
 	const icons = [];
 	let state = 0;
 	const t2 = {
-		hasSpellState: (ss) => ss === PI.SS_BLOODRAGE,
+		hasSpellState: (ss) => ss === OpcodeParams.SS_BLOODRAGE,
 		setSpellState: () => false,
 		addPortraitIcon: (i) => icons.push(i),
 		stateSet: (m) => (state |= m),
@@ -743,7 +751,7 @@ test("fx_unconsciousness helpless/sleep (IWDOpcodes.cpp:2274–2287)", () => {
 	};
 	assert.equal(getDesc("Unconsciousness").fn(null, t, { Parameter2: 1 }), FX_RESULT.APPLIED);
 	assert.equal(state, IE.STATE_HELPLESS | IE.STATE_SLEEP);
-	assert.ok(states.includes(PI.SS_NOAWAKE));
+	assert.ok(states.includes(OpcodeParams.SS_NOAWAKE));
 });
 
 test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {

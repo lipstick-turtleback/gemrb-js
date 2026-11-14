@@ -28,7 +28,7 @@ import { Color } from "../../core/RGBAColor.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { IE } from "../../includes/ie_stats.js";
-import { PI } from "../../includes/opcode_params.js";
+import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 
 // STAT_ADD/GET/SET/SUB, BASE_ADD/SUB (EffectQueue.h:88–117) — same as FXOpcodes.
@@ -68,11 +68,11 @@ function handleSaveBoni(target, value, mode, ctx) {
 function fx_recitation(_owner, target, fx, ctx) {
 	let value;
 	if (fx.Parameter2) {
-		if (target.setSpellState(PI.SS_BADRECIT)) return FX_RESULT.NOT_APPLIED;
+		if (target.setSpellState(OpcodeParams.SS_BADRECIT)) return FX_RESULT.NOT_APPLIED;
 		target.extstateSet(IE.EXTSTATE_REC_BAD);
 		value = -2;
 	} else {
-		if (target.setSpellState(PI.SS_GOODRECIT)) return FX_RESULT.NOT_APPLIED;
+		if (target.setSpellState(OpcodeParams.SS_GOODRECIT)) return FX_RESULT.NOT_APPLIED;
 		target.extstateSet(IE.EXTSTATE_RECITATION);
 		value = 2;
 	}
@@ -83,7 +83,7 @@ function fx_recitation(_owner, target, fx, ctx) {
 
 /** fx_recitation_bad (IWDOpcodes.cpp:771–780). */
 function fx_recitation_bad(_owner, target, fx, ctx) {
-	if (target.setSpellState(PI.SS_BADRECIT)) return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_BADRECIT)) return FX_RESULT.NOT_APPLIED;
 	target.extstateSet(IE.EXTSTATE_REC_BAD);
 	target.ToHit.HandleFxBonus(-2, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
 	handleSaveBoni(target, -2, fx.TimingMode, ctx);
@@ -92,7 +92,7 @@ function fx_recitation_bad(_owner, target, fx, ctx) {
 
 /** fx_draw_upon_holy_might (IWDOpcodes.cpp:416–424) — iwd2. */
 function fx_draw_upon_holy_might(_owner, target, fx) {
-	if (target.setSpellState(PI.SS_HOLYMIGHT)) return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_HOLYMIGHT)) return FX_RESULT.NOT_APPLIED;
 	STAT_ADD(target, IE.IE_STR, fx.Parameter1);
 	STAT_ADD(target, IE.IE_CON, fx.Parameter1);
 	STAT_ADD(target, IE.IE_DEX, fx.Parameter1);
@@ -105,7 +105,7 @@ function fx_ironskins(_owner, target, fx) {
 		// ironskins
 		const tmp = STAT_GET(target, IE.IE_STONESKINS);
 		if (fx.Parameter1 > tmp) STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
-		target.setSpellState(PI.SS_IRONSKIN);
+		target.setSpellState(OpcodeParams.SS_IRONSKIN);
 		target.addPortraitIcon(PI.IRONSKIN);
 		return FX_RESULT.APPLIED;
 	}
@@ -116,7 +116,7 @@ function fx_ironskins(_owner, target, fx) {
 		fx.Parameter3 = tmp;
 	}
 	if (!fx.Parameter3) return FX_RESULT.NOT_APPLIED;
-	if (target.setSpellState(PI.SS_STONESKIN)) return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_STONESKIN)) return FX_RESULT.NOT_APPLIED;
 	target.setGradient?.(14);
 	target.addPortraitIcon(PI.STONESKIN_IWD);
 	return FX_RESULT.APPLIED;
@@ -551,13 +551,13 @@ const eyeHandler = (spellState, extState, eyeIndex) => (_owner, target, fx) => {
 	if (fx.FirstApply) target.learnSpell(SevenEyes[eyeIndex], LS_MEMO);
 	return FX_RESULT.APPLIED;
 };
-const fx_eye_of_the_mind = eyeHandler(PI.SS_EYEMIND, IE.EXTSTATE_EYE_MIND, 0);
-const fx_eye_of_the_sword = eyeHandler(PI.SS_EYESWORD, IE.EXTSTATE_EYE_SWORD, 1);
-const fx_eye_of_the_mage = eyeHandler(PI.SS_EYEMAGE, IE.EXTSTATE_EYE_MAGE, 2);
-const fx_eye_of_venom = eyeHandler(PI.SS_EYEVENOM, IE.EXTSTATE_EYE_VENOM, 3);
-const fx_eye_of_the_spirit = eyeHandler(PI.SS_EYESPIRIT, IE.EXTSTATE_EYE_SPIRIT, 4);
-const fx_eye_of_fortitude = eyeHandler(PI.SS_EYEFORTITUDE, IE.EXTSTATE_EYE_FORT, 5);
-const fx_eye_of_stone = eyeHandler(PI.SS_EYESTONE, IE.EXTSTATE_EYE_STONE, 6);
+const fx_eye_of_the_mind = eyeHandler(OpcodeParams.SS_EYEMIND, IE.EXTSTATE_EYE_MIND, 0);
+const fx_eye_of_the_sword = eyeHandler(OpcodeParams.SS_EYESWORD, IE.EXTSTATE_EYE_SWORD, 1);
+const fx_eye_of_the_mage = eyeHandler(OpcodeParams.SS_EYEMAGE, IE.EXTSTATE_EYE_MAGE, 2);
+const fx_eye_of_venom = eyeHandler(OpcodeParams.SS_EYEVENOM, IE.EXTSTATE_EYE_VENOM, 3);
+const fx_eye_of_the_spirit = eyeHandler(OpcodeParams.SS_EYESPIRIT, IE.EXTSTATE_EYE_SPIRIT, 4);
+const fx_eye_of_fortitude = eyeHandler(OpcodeParams.SS_EYEFORTITUDE, IE.EXTSTATE_EYE_FORT, 5);
+const fx_eye_of_stone = eyeHandler(OpcodeParams.SS_EYESTONE, IE.EXTSTATE_EYE_STONE, 6);
 
 // The IWD2 skill modifiers are uniform (IWDOpcodes.cpp:1149–1247): STAT_MOD.
 const skillHandler = (stat) => (_owner, target, fx) => {
@@ -575,15 +575,15 @@ const fx_spellcraft_modifier = skillHandler(IE.IE_SPELLCRAFT);
 
 /** fx_suppress_hp (IWDOpcodes.cpp:1721–1727). */
 function fx_suppress_hp(_owner, target, _fx) {
-	if (target.setSpellState(PI.SS_NOHPINFO)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_NOHPINFO)) return FX_RESULT.APPLIED;
 	target.extstateSet(IE.EXTSTATE_NO_HP);
 	return FX_RESULT.APPLIED;
 }
 
 /** fx_hopelessness (IWDOpcodes.cpp:2013–2024). */
 function fx_hopelessness(_owner, target, _fx) {
-	if (target.hasSpellState(PI.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
-	if (target.setSpellState(PI.SS_HOPELESSNESS)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_HOPELESSNESS)) return FX_RESULT.NOT_APPLIED;
 	target.addPortraitIcon(PI.HOPELESS);
 	target.stateSet(IE.STATE_HELPLESS);
 	return FX_RESULT.APPLIED;
@@ -598,7 +598,7 @@ function fx_nausea(owner, target, fx, ctx) {
 		ctx.applyEffect(newfx, target, owner);
 		fx.Parameter3 = 1;
 	}
-	if (target.setSpellState(PI.SS_NAUSEA)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_NAUSEA)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.NAUSEA);
 	target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
 	return FX_RESULT.APPLIED;
@@ -606,7 +606,7 @@ function fx_nausea(owner, target, fx, ctx) {
 
 /** fx_enfeeblement (IWDOpcodes.cpp:2093–2100). */
 function fx_enfeeblement(_owner, target, _fx) {
-	if (target.setSpellState(PI.SS_ENFEEBLED)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_ENFEEBLED)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.ENFEEBLEMENT);
 	STAT_ADD(target, IE.IE_STR, -15);
 	return FX_RESULT.APPLIED;
@@ -615,11 +615,11 @@ function fx_enfeeblement(_owner, target, _fx) {
 /** fx_fireshield (IWDOpcodes.cpp:2102–2127) — fire/ice shield + hit payload. */
 function fx_fireshield(_owner, target, fx, ctx) {
 	if (fx.Parameter2) {
-		if (target.setSpellState(PI.SS_ICESHIELD)) return FX_RESULT.APPLIED;
+		if (target.setSpellState(OpcodeParams.SS_ICESHIELD)) return FX_RESULT.APPLIED;
 		target.addPortraitIcon(PI.ICESHIELD);
 		target.setOverlay(OV.OV_ICESHIELD1);
 	} else {
-		if (target.setSpellState(PI.SS_FIRESHIELD)) return FX_RESULT.APPLIED;
+		if (target.setSpellState(OpcodeParams.SS_FIRESHIELD)) return FX_RESULT.APPLIED;
 		target.addPortraitIcon(PI.FIRESHIELD);
 		target.setOverlay(OV.OV_FIRESHIELD1);
 	}
@@ -636,14 +636,14 @@ function fx_fireshield(_owner, target, fx, ctx) {
 
 /** fx_death_ward (IWDOpcodes.cpp:2129–2135). */
 function fx_death_ward(_owner, target, _fx) {
-	if (target.setSpellState(PI.SS_DEATHWARD)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_DEATHWARD)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.DEATHWARD);
 	return FX_RESULT.APPLIED;
 }
 
 /** fx_barkskin (IWDOpcodes.cpp:2216–2236) — level-scaled AC bonus. */
 function fx_barkskin(_owner, target, fx, ctx) {
-	if (target.setSpellState(PI.SS_BARKSKIN)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_BARKSKIN)) return FX_RESULT.APPLIED;
 	let bonus;
 	if (fx.CasterLevel > 6) bonus = fx.CasterLevel > 12 ? 5 : 4;
 	else bonus = 3;
@@ -657,7 +657,7 @@ function fx_barkskin(_owner, target, fx, ctx) {
 
 /** fx_free_action_iwd2 (IWDOpcodes.cpp:2255–2272). */
 function fx_free_action_iwd2(_owner, target, _fx, ctx) {
-	if (target.setSpellState(PI.SS_FREEACTION)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.APPLIED;
 	// immunity to entangle/web/grease/hold/slow/movement is coded in those effects.
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.FREEACTION);
@@ -668,7 +668,7 @@ function fx_free_action_iwd2(_owner, target, _fx, ctx) {
 
 /** fx_holy_power (IWDOpcodes.cpp:2152–2163). */
 function fx_holy_power(_owner, target, _fx, ctx) {
-	if (target.setSpellState(PI.SS_HOLYPOWER)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_HOLYPOWER)) return FX_RESULT.APPLIED;
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.HOLYPOWER);
 		target.setColorMod(0xff, RGBModifier.ADD, 20, new Color(0x80, 0x80, 0x80, 0));
@@ -680,8 +680,8 @@ function fx_holy_power(_owner, target, _fx, ctx) {
 /** fx_righteous_wrath (IWDOpcodes.cpp:2165–2183). */
 function fx_righteous_wrath(_owner, target, fx, ctx) {
 	if (fx.Parameter2) {
-		if (target.setSpellState(PI.SS_RIGHTEOUS2)) return FX_RESULT.APPLIED;
-	} else if (target.setSpellState(PI.SS_RIGHTEOUS)) return FX_RESULT.APPLIED;
+		if (target.setSpellState(OpcodeParams.SS_RIGHTEOUS2)) return FX_RESULT.APPLIED;
+	} else if (target.setSpellState(OpcodeParams.SS_RIGHTEOUS)) return FX_RESULT.APPLIED;
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.RIGHTEOUS);
 		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(0xd7, 0xb6, 0, 0));
@@ -697,7 +697,7 @@ function fx_slippery_mind(_owner, target, _fx) {
 
 /** fx_bane (IWDOpcodes.cpp:2680–2697) — the reverse of bless. */
 function fx_bane(_owner, target, fx, ctx) {
-	if (target.setSpellState(PI.SS_BANE)) return FX_RESULT.NOT_APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_BANE)) return FX_RESULT.NOT_APPLIED;
 	if (fx.FirstApply) target.fxqueue.removeAllEffects("BlessNonCumulative");
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.BANE);
@@ -714,19 +714,19 @@ function fx_lower_resistance(_owner, target, fx) {
 	let modifier;
 	switch (fx.Parameter2) {
 		case 1: // IWD2-like, stronger effects not canceled
-			target.setSpellState(PI.SS_LOWERRESIST);
+			target.setSpellState(OpcodeParams.SS_LOWERRESIST);
 			modifier = Math.min(fx.CasterLevel * 2, 50);
 			break;
 		case 2: // GemRB style, non-cumulative
-			if (target.setSpellState(PI.SS_LOWERRESIST)) return FX_RESULT.APPLIED;
+			if (target.setSpellState(OpcodeParams.SS_LOWERRESIST)) return FX_RESULT.APPLIED;
 			modifier = fx.Parameter1;
 			break;
 		case 3: // GemRB style, cumulative
-			target.setSpellState(PI.SS_LOWERRESIST);
+			target.setSpellState(OpcodeParams.SS_LOWERRESIST);
 			modifier = fx.Parameter1;
 			break;
 		default: // original IWD2 style
-			if (target.setSpellState(PI.SS_LOWERRESIST)) return FX_RESULT.APPLIED;
+			if (target.setSpellState(OpcodeParams.SS_LOWERRESIST)) return FX_RESULT.APPLIED;
 			modifier = Math.min(fx.CasterLevel * 2, 50);
 			break;
 	}
@@ -736,7 +736,7 @@ function fx_lower_resistance(_owner, target, fx) {
 
 /** fx_smite_evil (IWDOpcodes.cpp:2547–2558) — paladin CHR to-hit + level damage. */
 function fx_smite_evil(_owner, target, fx) {
-	target.setSpellState(PI.SS_SMITEEVIL);
+	target.setSpellState(OpcodeParams.SS_SMITEEVIL);
 	const chrmod = target.getAbilityBonus(IE.IE_CHR);
 	if (chrmod > 0)
 		target.ToHit.HandleFxBonus(chrmod, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
@@ -747,7 +747,7 @@ function fx_smite_evil(_owner, target, fx) {
 /** fx_unconsciousness (IWDOpcodes.cpp:2274–2287). */
 function fx_unconsciousness(_owner, target, fx, ctx) {
 	target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
-	if (fx.Parameter2) target.setSpellState(PI.SS_NOAWAKE);
+	if (fx.Parameter2) target.setSpellState(OpcodeParams.SS_NOAWAKE);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.UNCONSCIOUS);
 	return FX_RESULT.APPLIED;
 }
@@ -791,7 +791,7 @@ function fx_cutscene(_owner, _target, _fx, ctx) {
 
 /** fx_protection_from_evil (IWDOpcodes.cpp:1990–2001). */
 function fx_protection_from_evil(_owner, target, fx, ctx) {
-	if (target.setSpellState(PI.SS_PROTFROMEVIL)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_PROTFROMEVIL)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.PROTFROMEVIL);
 	// +2 to all saving throws and AC; control immunity is handled in fx_control.
 	handleSaveBoni(target, 2, fx.TimingMode, ctx);
@@ -801,7 +801,7 @@ function fx_protection_from_evil(_owner, target, fx, ctx) {
 
 /** fx_armor_of_faith (IWDOpcodes.cpp:2026–2058) — all-type damage resistance. */
 function fx_armor_of_faith(_owner, target, fx, ctx) {
-	if (target.setSpellState(PI.SS_ARMOROFFAITH)) return FX_RESULT.APPLIED;
+	if (target.setSpellState(OpcodeParams.SS_ARMOROFFAITH)) return FX_RESULT.APPLIED;
 	if (!fx.Parameter1) fx.Parameter1 = 1;
 	const resists = [
 		IE.IE_RESISTFIRE,

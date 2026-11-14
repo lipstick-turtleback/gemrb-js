@@ -1427,3 +1427,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   fallback), CastingLevelBonus (the cleric/mage/innate bonus arms), and
   GetCasterLevel (base + bonus) — 3 more pins. The class-level accessors arrive
   via services; imported IE_SPL from Spell.js.
+
+## 2026-11-14 — round 497: Actor armor/spell-failure + SS-constant fix (Batch 121)
+
+- Advanced `Actor`: GetStars (the PROFS_MASK + STYLE_STAR_MAX cap),
+  GetArmorWeightClass (the IWD2 armor-penalty bands), and GetSpellFailure (the
+  domination/deaf maluses + the ArmoredArcana-feat armor reduction) — 3 pins.
+- **Bug fix:** the IWD opcode handlers referenced spell-state constants as
+  `PI.SS_*`, but those live in `OpcodeParams`, not `PI` (they were `undefined`,
+  silently disabling the spell-state guards). Switched all 35 IWDOpcodes
+  references and the Actor spell-failure checks to `OpcodeParams.SS_*` and
+  corrected the test assertions; the guards now actually fire.

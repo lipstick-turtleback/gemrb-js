@@ -69,3 +69,42 @@ test("CastingLevelBonus + GetCasterLevel (Actor.cpp:2539–2562)", () => {
 	a.services = { getClericLevel: () => 5 };
 	assert.equal(a.getCasterLevel(2), 7, "base 5 + bonus 2");
 });
+
+// ── proficiency / armor / spell failure (round 497) ─────────────────────────
+
+test("GetStars proficiency mask + cap (Actor.cpp:2564–2569)", () => {
+	const a = new Actor();
+	a.Modified[IE.IE_PROFICIENCYBASTARDSWORD] = 5;
+	assert.equal(a.getStars(IE.IE_PROFICIENCYBASTARDSWORD), 3, "capped at 3");
+	a.Modified[IE.IE_PROFICIENCYBASTARDSWORD] = 2;
+	assert.equal(a.getStars(IE.IE_PROFICIENCYBASTARDSWORD), 2);
+	a.Modified[IE.IE_PROFICIENCYBASTARDSWORD] = 0x0a; // 0b1010 & 0x07 = 2
+	assert.equal(a.getStars(IE.IE_PROFICIENCYBASTARDSWORD), 2);
+});
+
+test("GetArmorWeightClass IWD2 penalty bands (Actor.cpp:2571–2585)", () => {
+	const a = new Actor();
+	assert.equal(a.getArmorWeightClass(5), 0, "non-IWD2");
+	a.third = true;
+	a.services = { getArmorPenalty: () => 2 };
+	assert.equal(a.getArmorWeightClass(5), 1);
+	a.services = { getArmorPenalty: () => 5 };
+	assert.equal(a.getArmorWeightClass(5), 2);
+	a.services = { getArmorPenalty: () => 8 };
+	assert.equal(a.getArmorWeightClass(5), 3);
+});
+
+test("GetSpellFailure domination/deaf/armor (Actor.cpp:2587–2611)", () => {
+	const a = new Actor();
+	a.spellStatesSize = 8;
+	a.Modified[IE.IE_SPELLFAILUREMAGE] = 10;
+	assert.equal(a.getSpellFailure(true), 10);
+	a.spellStates = [0, 0, 1 << 8]; // SS_DOMINATION=72 → pos 2, bit 8
+	assert.equal(a.getSpellFailure(true), 110, "domination +100");
+	a.spellStates = [0, 1 << 6]; // SS_DEAF=38 → pos 1, bit 6
+	assert.equal(a.getSpellFailure(true), 60, "deaf +50 non-IWD2");
+	a.spellStates = [0, 0, 0]; // clear states for the armor-only case
+	a.getTotalArmorFailure = () => 4;
+	a.getFeat = () => 1;
+	assert.equal(a.getSpellFailure(true), 25, "10 + (4-1)*5");
+});
