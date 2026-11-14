@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 52% (partial) / 95% (partial)
+// Readiness: 57% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,11 +19,13 @@
 // policy and game-control queries arrive through engine services.
 // Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
 
+import { AREA_TYPE } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { ScriptableType } from "../Core.js";
 import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
+import { SpecialSpell } from "../GameData.js";
 import {
 	ACF_OVERRIDE,
 	AF_DLG_INSTANT,
@@ -33,8 +35,10 @@ import {
 } from "../GameScript/ScriptFlags.js";
 import { GFFlags, setBits } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
+import { LogLevel } from "../Logging/Logger.js";
+import { log } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
-import { IE_SPL } from "../Spell.js";
+import { IE_SPL, SPL_FLAGS } from "../Spell.js";
 import { OverHeadText } from "./OverHeadText.js";
 
 export const MAX_GROUND_ICON_DRAWN = 3;
@@ -191,6 +195,7 @@ export const TRIGGER = Object.freeze({
 export const TEF_PROCESSED_EFFECTS = 1;
 
 const ClearActionsID = 133; // Scriptable.cpp:33
+const AF_DEADMAGIC = 4; // Map.h:58 — area dead-magic flag (see canCast quirk)
 
 /** TriggerEntry (Scriptable.h:194–204). */
 export class TriggerEntry {
@@ -323,6 +328,8 @@ export class Scriptable {
 			// SpellcraftCheck seams
 			getSpell: () => null,
 			roll: (dice, _sides, adj) => (adj | 0) + dice,
+			// CanCast seam
+			getSpecialSpell: (ref) => this.services.gameData?.getSpecialSpell(ref) ?? 0,
 			...this.services,
 		};
 	}
@@ -887,6 +894,83 @@ export class Scriptable {
 			}
 			displaymsg.displayStringName(str, GUIColors.WHITE, this);
 		}
+	}
+
+	/**
+	 * CanCast (Scriptable.cpp:1099–1180) — casting sanity: spell exists, area
+	 * and personal dead magic, indoors restriction, silence, miscast magic
+	 * (priest/wizard armor failure, innate failure), IWD2 concentration.
+	 * Non-actors skip the personal checks.
+	 *
+	 * Quirks kept: the area dead-magic arm reads InternalFlags, but
+	 * AF_DEADMAGIC is only ever set on AreaFlags (Game.cpp:1809 reads the
+	 * right field) — so that arm never fires upstream; personal dead magic
+	 * is the working check. And the miscast chance defaults to 1000, so
+	 * spell types other than priest/wizard/innate always fail the roll.
+	 */
+	canCast(spellRef, verbose = true) {
+		const { getSpell, getSpecialSpell, displaymsg } = this.svc();
+		const spl = getSpell(spellRef);
+		if (!spl) {
+			this.SpellHeader = -1;
+			log(LogLevel.ERROR, "Scriptable", "Spell not found, aborting cast!");
+			return 0;
+		}
+		// check for area dead magic (InternalFlags quirk, see above)
+		if (this.area.getInternalFlag() & AF_DEADMAGIC && !(spl.Flags & SPL_FLAGS.HLA)) {
+			displaymsg.displayConstantStringName(HCStrings.DeadmagicFail, GUIColors.WHITE, this);
+			return 0;
+		}
+		if (spl.Flags & SPL_FLAGS.NOT_INDOORS && !(this.area.AreaType & AREA_TYPE.OUTDOOR)) {
+			displaymsg.displayConstantStringName(HCStrings.IndoorFail, GUIColors.WHITE, this);
+			return 0;
+		}
+		// various individual checks
+		if (this.Type !== ScriptableType.ST_ACTOR) return 1;
+		// check for silence — only a handful of spells lack a verbal component
+		if (this.checkSilenced()) {
+			if (
+				!(getSpecialSpell(spl.Name) & SpecialSpell.Silence) &&
+				!(spl.Flags & SPL_FLAGS.IGNORES_SILENCE)
+			) {
+				log(LogLevel.WARNING, "Scriptable", "Tried to cast while silenced!");
+				return 0;
+			}
+		}
+		// check for personal dead magic
+		if (this.Modified[IE.IE_DEADMAGIC] && !(spl.Flags & SPL_FLAGS.HLA)) {
+			displaymsg.displayConstantStringName(HCStrings.DeadmagicFail, GUIColors.WHITE, this);
+			return 0;
+		}
+		// check for miscast magic and similar
+		const roll = this.luckyRoll(1, 100, 0, 0);
+		let failed = false;
+		let chance = 1000;
+		switch (spl.SpellType) {
+			case IE_SPL.PRIEST:
+				chance = this.getSpellFailure(false);
+				break;
+			case IE_SPL.WIZARD:
+				chance = this.getSpellFailure(true);
+				break;
+			case IE_SPL.INNATE:
+				chance = this.Modified[IE.IE_SPELLFAILUREINNATE];
+				break;
+			default:
+				break;
+		}
+		if (chance >= roll) failed = true;
+		if (verbose && chance && this.third) {
+			// ~Spell Failure check: Roll d100 %d vs. Spell failure chance %d~
+			displaymsg.displayRollStringName(ieStrRef.ROLL21, GUIColors.LIGHTGREY, this, roll, chance);
+		}
+		if (failed) {
+			displaymsg.displayConstantStringName(HCStrings.MiscastMagic, GUIColors.WHITE, this);
+			return 0;
+		}
+		// iwd2: make a concentration check if needed
+		if (!this.concentrationCheck()) return 0;
+		return 1;
 	}
 
 	/**

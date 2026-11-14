@@ -22,8 +22,10 @@ import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams } from "../../includes/opcode_params.js";
 import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
+import { GUIColors } from "../DisplayMessage.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
+import { ieStrRef } from "../ie_types.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
@@ -686,6 +688,67 @@ export class Actor extends Movable {
 			else armor -= feat;
 		}
 		return base + armor * 5;
+	}
+
+	/** CheckSilenced (Actor.cpp:4215–4221) — silence, minus the escape hatches. */
+	checkSilenced() {
+		if (!(this.Modified[IE.IE_STATE_ID] & IE.STATE_SILENCED)) return false;
+		if (this.getFeat?.(Feat.SubvocalCasting)) return false;
+		if (this.hasSpellState(OpcodeParams.SS_VOCALIZE)) return false;
+		return true;
+	}
+
+	/**
+	 * ConcentrationCheck (Actor.cpp:11582–11619) — IWD2: casting with an enemy
+	 * within 5ft needs d20 + Concentration (+4 Combat Casting) vs 15 + spell
+	 * level. Driven creatures auto-succeed; no enemies nearby, no check.
+	 */
+	concentrationCheck() {
+		if (!this.third) return true;
+		if (this.Modified[IE.IE_SPECFLAGS] & IE.SPECF_DRIVEN) return true;
+		// anyone in a 5' radius?
+		const neighbours =
+			this.getCurrentArea()?.getAllActorsInRadius(
+				this.Pos,
+				GA.NO_DEAD | GA.NO_NEUTRAL | GA.NO_ALLY | GA.NO_SELF | GA.NO_UNSCHEDULED | GA.NO_HIDDEN,
+				5,
+				this,
+			) ?? [];
+		if (!neighbours.length) return true;
+		const roll = this.luckyRoll(1, 20, 0);
+		const concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
+		let bonus = 0;
+		if (this.getFeat?.(Feat.CombatCasting)) bonus += 4;
+		const spl = this.services.getSpell?.(this.SpellResRef, true) ?? null;
+		if (!spl) return true;
+		const spellLevel = spl.SpellLevel;
+		const displaymsg = this.services.displaymsg;
+		if (roll + concentration + bonus < 15 + spellLevel) {
+			if (this.InParty) {
+				displaymsg?.displayRollStringName(
+					ieStrRef.ROLL4,
+					GUIColors.LIGHTGREY,
+					this,
+					roll + concentration,
+					15 + spellLevel,
+					bonus,
+				);
+			} else {
+				displaymsg?.displayRollStringName(ieStrRef.ROLL5, GUIColors.LIGHTGREY, this);
+			}
+			return false;
+		}
+		if (this.InParty) {
+			displaymsg?.displayRollStringName(
+				ieStrRef.ROLL3,
+				GUIColors.LIGHTGREY,
+				this,
+				roll + concentration,
+				15 + spellLevel,
+				bonus,
+			);
+		}
+		return true;
 	}
 
 	/** GetElevation (Actor.cpp:2613–2616). */

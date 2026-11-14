@@ -1877,3 +1877,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   PSTOpcodes fx_jumble_curse all called lowercase `setText` — a TypeError
   waiting on those paths. Corrected all three call sites and the three test
   mocks that had pinned the wrong name.
+
+## 2026-11-15 — round 545: CanCast + silence/concentration gates (Batch 169)
+
+- Ported `Scriptable.CanCast` (Scriptable.cpp:1099–1180) with its two Actor
+  gates: `CheckSilenced` (Actor.cpp:4215–4221 — STATE_SILENCED minus
+  SubvocalCasting feat / SS_VOCALIZE spell state) and `ConcentrationCheck`
+  (Actor.cpp:11582–11619 — IWD2 d20 + Concentration + CombatCasting(+4) vs
+  15 + spell level when an enemy is within 5ft; SPECF_DRIVEN auto-pass;
+  ROLL3/4/5 feedback). Two upstream quirks kept and pinned: the area
+  dead-magic arm reads InternalFlags while AF_DEADMAGIC is only ever set on
+  AreaFlags (Game.cpp:1809 reads the right field), so it never fires; and
+  the miscast chance defaults to 1000, so spell types other than
+  priest/wizard/innate always fail the roll. getSpecialSpell seam added;
+  silence escape via speldesc Silence special or SF_IGNORES_SILENCE — 10
+  more pins. Scriptable.cpp 52% → 57%.
