@@ -1377,3 +1377,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   SpecialSpell.NoClone exclusion and sorcerer-flag copy) and SetCustomSpellInfo
   (the custom-data path and the known-spells fallback that skips the spell
   itself) — 2 more pins. The getSpecialSpell service arrives via services.
+
+## 2026-11-14 — round 491: EffectQueue query family (Batch 115)
+
+- Advanced `EffectQueue`: the remaining Has* query family —
+  HasEffectWithResource/Power/Source (ref-resolving wrappers),
+  HasOpcodeWithPower (the >= power match), HasSource, HasOpcodeWithSource (with
+  the sourceFx self-skip), HasHostileEffects (SF_HOSTILE), and
+  HasAnyDispellableEffect (FX_CAN_DISPEL) — plus CreateUnsummonEffect (the
+  INSTANT_LIMITED gate, DELAY_PERMANENT retarget, SPGFLSH1 default resource,
+  and ABSOLUTE duration unprepare) — 5 more pins.

@@ -1665,10 +1665,10 @@
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 376,
-			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added | match_ids IDS targeting matcher (EffectQueue.cpp:180-243) Protection:String guards first-apply messages.",
+			"round": 491,
+			"notes": "queue management + timing + apply/resist/saves + query family incl HasEffectWithResource/Power/Source, HasOpcodeWithPower/Source, HasSource, HasHostileEffects, HasAnyDispellableEffect + CreateUnsummonEffect; AffectAllInRange/DispelEffects/CheckIWDTargeting/saved-effects later stages",
 			"purpose": "Effect dispatch, durations, resistance, and application order.",
-			"portPercent": null
+			"portPercent": 70
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -1684,9 +1684,9 @@
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 332,
-			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added | match_ids IDS targeting matcher (EffectQueue.cpp:180-243)",
-			"portPercent": null
+			"round": 491,
+			"notes": "queue management + timing + apply/resist/saves + query family incl HasEffectWithResource/Power/Source, HasOpcodeWithPower/Source, HasSource, HasHostileEffects, HasAnyDispellableEffect + CreateUnsummonEffect; AffectAllInRange/DispelEffects/CheckIWDTargeting/saved-effects later stages",
+			"portPercent": 70
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,

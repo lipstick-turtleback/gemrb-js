@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: partial, unmeasured
+// Readiness: 70% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -400,6 +400,92 @@ export class EffectQueue {
 			return fx;
 		}
 		return null;
+	}
+
+	/** HasEffectWithResource (EffectQueue.cpp:2081–2085). */
+	hasEffectWithResource(ref, resource) {
+		return this.hasOpcodeWithResource(this.svc().resolveEffect(ref), resource);
+	}
+
+	/** HasEffectWithPower (EffectQueue.cpp:2088–2092). */
+	hasEffectWithPower(ref, power) {
+		return this.hasOpcodeWithPower(this.svc().resolveEffect(ref), power);
+	}
+
+	/** HasOpcodeWithPower (EffectQueue.cpp:2094–2104) — matches >= power. */
+	hasOpcodeWithPower(opcode, power) {
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (fx.Power < power) continue; // NOTE: greater-or-equal
+			return fx;
+		}
+		return null;
+	}
+
+	/** HasSource (EffectQueue.cpp:2108–2118). */
+	hasSource(removed) {
+		for (const fx of this.effects) {
+			if (!isLive(fx.TimingMode)) continue;
+			if (removed !== fx.SourceRef) continue;
+			return fx;
+		}
+		return null;
+	}
+
+	/** HasOpcodeWithSource (EffectQueue.cpp:2122–2137). */
+	hasOpcodeWithSource(opcode, removed, sourceFx = null) {
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (removed !== fx.SourceRef) continue;
+			if (sourceFx && sourceFx === fx) continue;
+			return fx;
+		}
+		return null;
+	}
+
+	/** HasEffectWithSource (EffectQueue.cpp:2139–2143). */
+	hasEffectWithSource(ref, resource) {
+		return this.hasOpcodeWithSource(this.svc().resolveEffect(ref), resource);
+	}
+
+	/** HasHostileEffects (EffectQueue.cpp:2145–2155). */
+	hasHostileEffects() {
+		for (const fx of this.effects) {
+			if (fx.SourceFlags & 0x400) return true; // SF_HOSTILE
+		}
+		return false;
+	}
+
+	/** HasAnyDispellableEffect (EffectQueue.cpp:2157–2165). */
+	hasAnyDispellableEffect() {
+		for (const fx of this.effects) {
+			if (fx.Resistance & 1) return true; // FX_CAN_DISPEL
+		}
+		return false;
+	}
+
+	/** CreateUnsummonEffect (EffectQueue.cpp:390–405). */
+	createUnsummonEffect(fx) {
+		if ((fx.TimingMode & 0xff) !== FX_DURATION.INSTANT_LIMITED) return null;
+		const newfx = this.createEffectCopy(
+			fx,
+			this.svc().resolveEffect({ name: "UnsummonCreature", opcode: -1 }),
+			0,
+			0,
+		);
+		newfx.TimingMode = FX_DURATION.DELAY_PERMANENT;
+		newfx.Target = 2; // FX_TARGET_PRESET
+		newfx.Resource = !newfx.Resource3 ? "SPGFLSH1" : newfx.Resource3;
+		if (fx.TimingMode === FX_DURATION.ABSOLUTE) {
+			// unprepare duration.
+			const s = this.svc();
+			newfx.Duration = Math.floor(
+				(newfx.Duration - (s.getGameTime?.() ?? 0)) / (s.defaultTicksPerSec?.() ?? 15),
+			);
+		}
+		return newfx;
 	}
 
 	/** CountEffects (EffectQueue.cpp:2211–2228) — 0xffffffff wildcards. */

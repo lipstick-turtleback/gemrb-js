@@ -167,3 +167,65 @@ test("ApplyAllEffects reinit-on-load flag (EffectQueue.cpp:432–444)", () => {
 	assert.equal(FX_RESULT.APPLIED, 1);
 	assert.equal(FX_RESULT.INSERT, 4);
 });
+
+// ── Has* query family + CreateUnsummonEffect (round 491) ────────────────────
+
+test("HasOpcodeWithPower matches >= power (EffectQueue.cpp:2094–2104)", () => {
+	const q = new EffectQueue();
+	q.effects.push(fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Power: 5 }));
+	assert.ok(q.hasOpcodeWithPower(12, 5), "equal matches");
+	assert.ok(q.hasOpcodeWithPower(12, 3), "greater matches");
+	assert.equal(q.hasOpcodeWithPower(12, 6), null, "lesser power no match");
+	assert.equal(q.hasOpcodeWithPower(99, 1), null, "wrong opcode");
+});
+
+test("HasSource / HasOpcodeWithSource (EffectQueue.cpp:2108–2137)", () => {
+	const q = new EffectQueue();
+	const a = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, SourceRef: "SPELL1" });
+	q.effects.push(a);
+	assert.equal(q.hasSource("SPELL1"), a);
+	assert.equal(q.hasSource("OTHER"), null);
+	assert.equal(q.hasOpcodeWithSource(12, "SPELL1"), a);
+	assert.equal(q.hasOpcodeWithSource(12, "SPELL1", a), null, "skips sourceFx itself");
+});
+
+test("HasEffectWithResource/Power/Source resolve refs (EffectQueue.cpp:2081–2143)", () => {
+	const q = new EffectQueue({ resolveEffect: (ref) => (ref.name === "Damage" ? 12 : -1) });
+	q.effects.push(
+		fx({
+			Opcode: 12,
+			TimingMode: FX_DURATION.INSTANT_LIMITED,
+			Resource: "R1",
+			Power: 3,
+			SourceRef: "S1",
+		}),
+	);
+	assert.ok(q.hasEffectWithResource({ name: "Damage" }, "R1"));
+	assert.ok(q.hasEffectWithPower({ name: "Damage" }, 3));
+	assert.ok(q.hasEffectWithSource({ name: "Damage" }, "S1"));
+});
+
+test("HasHostileEffects / HasAnyDispellableEffect (EffectQueue.cpp:2145–2165)", () => {
+	const q = new EffectQueue();
+	q.effects.push(fx({ SourceFlags: 0x400, Resistance: 0 }));
+	assert.equal(q.hasHostileEffects(), true);
+	assert.equal(q.hasAnyDispellableEffect(), false);
+	const q2 = new EffectQueue();
+	q2.effects.push(fx({ SourceFlags: 0, Resistance: 1 }));
+	assert.equal(q2.hasHostileEffects(), false);
+	assert.equal(q2.hasAnyDispellableEffect(), true);
+});
+
+test("CreateUnsummonEffect timing gate + resource (EffectQueue.cpp:390–405)", () => {
+	const q = new EffectQueue({ resolveEffect: () => 77 });
+	const base = fx({ TimingMode: FX_DURATION.INSTANT_LIMITED, Resource3: "" });
+	const un = q.createUnsummonEffect(base);
+	assert.equal(un.Opcode, 77);
+	assert.equal(un.TimingMode, FX_DURATION.DELAY_PERMANENT);
+	assert.equal(un.Target, 2);
+	assert.equal(un.Resource, "SPGFLSH1", "default flash resource");
+	const base2 = fx({ TimingMode: FX_DURATION.INSTANT_LIMITED, Resource3: "CUSTOM" });
+	assert.equal(q.createUnsummonEffect(base2).Resource, "CUSTOM");
+	// non-limited timing → null
+	assert.equal(q.createUnsummonEffect(fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT })), null);
+});
