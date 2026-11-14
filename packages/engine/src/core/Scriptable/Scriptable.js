@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 62% (partial) / 95% (partial)
+// Readiness: 70% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -25,6 +25,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { ScriptableType } from "../Core.js";
 import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
+import { FX_TARGET } from "../Effect.js";
 import { SpecialSpell } from "../GameData.js";
 import {
 	ACF_OVERRIDE,
@@ -38,7 +39,7 @@ import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
-import { IE_SPL, SPL_FLAGS } from "../Spell.js";
+import { IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
 import { OverHeadText } from "./OverHeadText.js";
 
 export const MAX_GROUND_ICON_DRAWN = 3;
@@ -197,6 +198,13 @@ export const TEF_PROCESSED_EFFECTS = 1;
 
 const ClearActionsID = 133; // Scriptable.cpp:33
 const AF_DEADMAGIC = 4; // Map.h:58 — area dead-magic flag (see canCast quirk)
+// wild surge target-change types (Actor.h:225–227) — local copies: importing
+// Actor.js/Projectile.js here would close top-level-extends import cycles.
+const WSTC_SETTYPE = 1;
+const WSTC_ADDTYPE = 2;
+const WSTC_RANDOMIZE = 3;
+const PEF_WALL = 32768; // Projectile.h — PEF_WALL
+const AUTOPAUSE_SPELLCAST = 9; // Interface.h:180
 
 /** TriggerEntry (Scriptable.h:194–204). */
 export class TriggerEntry {
@@ -336,6 +344,8 @@ export class Scriptable {
 			// EffectQueue here would close a top-level-extends import cycle).
 			getTime: () => this.services.game?.time ?? null,
 			makeEffectQueue: () => null,
+			// ModifyProjectile's ADDTYPE arm applies features to the caster
+			applyEffect: (fx, target, _caster) => target.fxqueue?.applyEffect(target, fx),
 			...this.services,
 		};
 	}
@@ -1107,6 +1117,174 @@ export class Scriptable {
 		// in case it was cast from a quickspell slot, so we update the count
 		this.services.setEventFlag?.(EF_ACTION);
 		return duration;
+	}
+
+	/**
+	 * ModifyProjectile (Scriptable.cpp:696–795) — wild surge payload surgery
+	 * on the spell COPY: target-type changes (set/add/randomize), saving
+	 * throw bonus, projectile swap and speed factor. Returns the projectile
+	 * (upstream takes it by reference; the re-fetch arms replace it).
+	 */
+	modifyProjectile(pro, spl, tgt, level) {
+		const mods = this.wildSurgeMods;
+		const { roll, applyEffect } = this.svc();
+		let result = pro;
+		const refetch = () => {
+			const p = spl.getProjectile(
+				this,
+				this.SpellHeader,
+				level,
+				this.objects.LastTargetPos,
+				this.services,
+			);
+			p?.setCaster(this.getGlobalID(), level);
+			return p;
+		};
+		switch (mods.target_change_type) {
+			case WSTC_SETTYPE: {
+				const seh = spl.ext_headers[this.SpellHeader];
+				for (const feature of seh.features) feature.Target = mods.target_type;
+				// refetch so the effect queue is created (skipped above)
+				result = refetch();
+				break;
+			}
+			case WSTC_ADDTYPE: {
+				const seh = spl.ext_headers[this.SpellHeader];
+				for (const feature of seh.features) {
+					if (feature.Target === FX_TARGET.SELF) {
+						feature.Target = mods.target_type;
+					} else {
+						// also apply to the caster
+						applyEffect(feature.clone(), this, this);
+					}
+				}
+				result = refetch();
+				break;
+			}
+			case WSTC_RANDOMIZE: {
+				const count = this.area.getActorCount(false);
+				let newact = this.area.getActor(roll(1, count, -1), false);
+				if (count > 1 && newact === this) {
+					while (newact === this) newact = this.area.getActor(roll(1, count, -1), false);
+				}
+				if (tgt) {
+					this.objects.LastSpellTarget = newact.getGlobalID();
+					this.objects.LastTargetPos = newact.Pos;
+				} else {
+					// no better idea; I wonder if the original randomized point targets at all
+					this.objects.LastTargetPos = newact.Pos;
+				}
+				// make it also work for self-targeting spells: change the payload
+				const seh = spl.ext_headers[this.SpellHeader];
+				for (const feature of seh.features) {
+					if (feature.Target === FX_TARGET.SELF) feature.Target = FX_TARGET.PRESET;
+				}
+				result = refetch();
+				break;
+			}
+			default: // 0 — do nothing
+				break;
+		}
+		// apply the saving throw mod
+		if (mods.saving_throw_mod) {
+			const seh = spl.ext_headers[this.SpellHeader];
+			for (const feature of seh.features) feature.SavingThrowBonus += mods.saving_throw_mod;
+		}
+		// change the projectile
+		if (mods.projectile_id) {
+			spl.ext_headers[this.SpellHeader].ProjectileAnimation = mods.projectile_id;
+			// make it also work for self-targeting spells: change the payload
+			const seh = spl.ext_headers[this.SpellHeader];
+			for (const feature of seh.features) {
+				if (feature.Target === FX_TARGET.SELF) feature.Target = FX_TARGET.PRESET;
+			}
+			// refetch so the new one is used
+			result = refetch();
+		}
+		// check for the speed mod
+		if (mods.projectile_speed_mod && result) {
+			result.Speed = Math.trunc((result.Speed * mods.projectile_speed_mod) / 100);
+			if (!result.Speed) result.Speed = 1;
+		}
+		return result;
+	}
+
+	/**
+	 * CreateProjectile (Scriptable.cpp:797–879) — build the spell's projectile
+	 * (possibly several: wild surge num_castings, PST Enoll Eva duplication),
+	 * apply the surge mods, launch from the caster (traps use TrapLaunch),
+	 * then fire the spellcast triggers/feedback and the combat autopause.
+	 */
+	createProjectile(spellResRef, tgt, level, fake) {
+		const { getSpell } = this.svc();
+		const splBase = getSpell(spellResRef);
+		if (!splBase) return;
+		const spl = splBase.clone();
+		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
+		// PST has a weird effect, called Enoll Eva's duplication: it creates
+		// every projectile of the affected actor twice
+		let projectileCount = 1;
+		if (caster) {
+			if (spl.Flags & (SPL_FLAGS.HOSTILE | SPL_FLAGS.BREAK_SANCTUARY)) caster.cureSanctuary();
+			// check if a wild surge ordered us to replicate the projectile
+			projectileCount = Math.max(1, caster.wildSurgeMods.num_castings);
+			if (this.pst_flags && caster.getStat(IE.IE_STATE_ID) & IE.STATE_EE_DUPL) {
+				// seriously, wild surges and EE in the same game? anyway, it
+				// would be too many duplications
+				projectileCount = 2;
+			}
+		}
+		while (projectileCount--) {
+			let pro = null;
+			// jump through hoops to skip applying selftargeting spells to the
+			// caster if we'll be changing the target
+			const tct = caster ? caster.wildSurgeMods.target_change_type : 0;
+			if (!caster || !tct || tct === WSTC_ADDTYPE || !caster.wildSurgeMods.projectile_id) {
+				pro = spl.getProjectile(
+					this,
+					this.SpellHeader,
+					level,
+					this.objects.LastTargetPos,
+					this.services,
+				);
+				if (!pro) return;
+				pro.setCaster(this.getGlobalID(), level);
+			}
+			let origin = this.Pos;
+			if (
+				this.Type === ScriptableType.ST_TRIGGER ||
+				this.Type === ScriptableType.ST_PROXIMITY ||
+				this.Type === ScriptableType.ST_DOOR
+			) {
+				// try and make projectiles start from the right trap position
+				// (bg2 duergar/assassin battle; iwd2 ar6050 doors, ar6100 traps)
+				origin = this.TrapLaunch;
+			}
+			if (caster) pro = this.modifyProjectile(pro, spl, tgt, level);
+			if (!pro) return; // upstream asserts; a failed refetch aborts
+			// only one wall of the same type can be up at the same time
+			if (pro.ExtFlags & PEF_WALL && !this.area.isProjectileUnique(pro.getType())) {
+				// the games silently discarded the spell
+				continue;
+			}
+			if (tgt) this.area.addProjectile(pro, origin, tgt, fake);
+			else this.area.addProjectile(pro, origin, this.objects.LastTargetPos);
+		}
+		const spellnum = resolveSpellNumber(spellResRef);
+		if (spellnum !== 0xffffffff) {
+			this.area.seeSpellCast(this, spellnum);
+			// spellcasting feedback: iwd2 only displays it for party friendly
+			// creatures — enemies require a successful spellcraft check
+			if (!this.third || (caster && caster.getStat(IE.IE_EA) <= IE.EA_CONTROLLABLE)) {
+				this.displaySpellCastMessage(tgt, spl);
+			}
+		}
+		// only trigger the autopause when in combat or buffing gets very annoying
+		const game = this.services.game;
+		if (game?.combatCounter && caster && caster.isInExtendedParty()) {
+			this.services.autopause?.(AUTOPAUSE_SPELLCAST, this);
+		}
+		// upstream FreeSpell is RCCache plumbing — the engine cache owns it
 	}
 
 	/** SetPos (Scriptable.h:330–334). */

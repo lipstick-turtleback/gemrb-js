@@ -1925,3 +1925,26 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   to timing-only. Spell.js's GetEffectBlock/AddCastingGlow now accept both
   the upstream-cased owner API (GetGlobalID/GetOrientation, their existing
   mocks) and the engine's camelCase actors — two-line dual-API fix.
+
+## 2026-11-15 — round 548: CreateProjectile/ModifyProjectile (Batch 172)
+
+- Ported `Scriptable.CreateProjectile` (Scriptable.cpp:797–879) and
+  `ModifyProjectile` (:696–795): the spell-copy projectile launch with wild
+  surge replication (num_castings) and PST Enoll Eva duplication (cap 2),
+  hostile/break-sanctuary CureSanctuary, trap TrapLaunch origins, wall
+  uniqueness discard (triggers still fire after the loop), SeeSpellCast +
+  DisplaySpellCastMessage + combat autopause; and the surge payload surgery
+  (SETTYPE/ADDTYPE/RANDOMIZE target changes with refetch, saving throw
+  bonus, projectile swap, speed factor floored at 1) — 16 more pins.
+  Supporting ports: Map.AddProjectile (height-sorted, three overloads
+  collapsed) + Map.SeeSpellCast (the >=3000/<2000 trigger-split FIXME quirk
+  kept), Actor.CureSanctuary, Spell.clone() (the copy-ctor stand-in the
+  surge mutations need). Scriptable.cpp 62% → 70%.
+- Spell-number resolution (resolveSpellName/resolveSpellNameFromNumber/
+  resolveSpellNumber) moved from GSUtils.js to Spell.js (GSUtils re-exports)
+  — the cast pipeline needs it without importing GSUtils, which closes a
+  top-level-extends cycle via Movable. Spell.js getProjectile/
+  getCastingDistance now accept both upstream-cased and engine camelCase
+  owner/projectile APIs (same dual-API pattern as r547). WSTC/PEF_WALL/
+  AUTOPAUSE_SPELLCAST are local cited constants in Scriptable.js for the
+  same cycle reason.

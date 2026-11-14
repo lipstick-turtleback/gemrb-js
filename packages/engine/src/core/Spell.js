@@ -21,7 +21,7 @@
 
 import { IE } from "../includes/ie_stats.js";
 import { Effect, FX_DURATION, FX_TARGET } from "./Effect.js";
-import { GFFlags } from "./globals.js";
+import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
 
 // --- Spell usability flags (Spell.h:27–40) — exported as SPL_FLAGS to avoid
@@ -83,6 +83,59 @@ export class SPLExtHeader {
 	}
 }
 
+// spell resref prefixes by type (GSUtils.cpp:147)
+const spellSuffices = ["SPIT", "SPPR", "SPWI", "SPIN", "SPCL"];
+
+/**
+ * ResolveSpellName, numeric overload (GSUtils.cpp:167–177) — spell number →
+ * resref. Types above 4 fold back to 0 (SPIT), unlike the action overload.
+ * JS returns the string instead of writing an out-param.
+ */
+export function resolveSpellNameFromNumber(number) {
+	const n = number >>> 0;
+	let type = Math.trunc(n / 1000);
+	const spellid = n % 1000;
+	if (type > 4) type = 0;
+	return spellSuffices[type] + String(spellid).padStart(3, "0");
+}
+
+/**
+ * ResolveSpellName, action overload (GSUtils.cpp:151–166) — the Spell[RES]
+ * polymorphism: an explicit resref0 wins, otherwise int0 encodes type*1000+id
+ * and type > 4 FAILS (no fold). Existence check: upstream gamedata->Exists;
+ * the port uses a silent getSpell (same truth value, RCCache-cached).
+ */
+export function resolveSpellName(action, gameData) {
+	let spellRes = action.resref0Parameter ?? "";
+	if (spellRes === "") {
+		const int0 = action.int0Parameter >>> 0;
+		const type = Math.trunc(int0 / 1000);
+		const spellid = int0 % 1000;
+		if (type > 4) return { ok: false, spellRes: "" };
+		spellRes = spellSuffices[type] + String(spellid).padStart(3, "0");
+	}
+	return { ok: gameData.getSpell(spellRes, true) !== null, spellRes };
+}
+
+/**
+ * ResolveSpellNumber (GSUtils.cpp:178–194) — resref → spell number, the
+ * inverse mapping. The prefix must be one of the five suffices; the tail
+ * must parse to a nonzero unsigned. 0xffffffff means "not a spell number".
+ */
+export function resolveSpellNumber(spellRef) {
+	// ResRef::Format("{:.4}") truncates; ResRef compares with strnicmp
+	// (ie_types.h:104), so the prefix match is case-insensitive.
+	const prefix = spellRef.slice(0, 4).toLowerCase();
+	for (let i = 0; i < 5; i++) {
+		if (prefix === spellSuffices[i].toLowerCase()) {
+			const n = strtounsigned(spellRef.slice(4)).val;
+			if (!n) return 0xffffffff;
+			return i * 1000 + n;
+		}
+	}
+	return 0xffffffff;
+}
+
 /** Spell (Spell.h:88–163). */
 export class Spell {
 	constructor() {
@@ -127,6 +180,25 @@ export class Spell {
 		this.CastingSound = 0;
 	}
 
+	/**
+	 * Copy-ctor stand-in (Spell.cpp:1346 `Spell spl(*splBase)`) — the cast
+	 * pipeline mutates the copy (wild surge target/projectile mods), never
+	 * the cached base. Scalars copy by value; headers and features deep-copy.
+	 */
+	clone() {
+		const copy = new Spell();
+		Object.assign(copy, this);
+		copy.unknown13 = new Uint8Array(this.unknown13);
+		copy.ext_headers = this.ext_headers.map((h) => {
+			const nh = new SPLExtHeader();
+			Object.assign(nh, h);
+			nh.features = h.features.map((f) => f.clone());
+			return nh;
+		});
+		copy.casting_features = this.casting_features.map((f) => f.clone());
+		return copy;
+	}
+
 	/** GetExtHeader (Spell.h:127–137) — simplified duration always header 0. */
 	getExtHeader(which) {
 		let idx = which;
@@ -152,10 +224,11 @@ export class Spell {
 	 */
 	getCastingDistance(sender) {
 		let level = 0;
-		const limit = sender.GetVisualRange();
+		// upstream-cased mocks and the engine's camelCase actors both work
+		const limit = sender.GetVisualRange?.() ?? sender.getVisualRange();
 		if (sender.Type === 0) {
 			// ST_ACTOR
-			level = sender.GetCasterLevel(this.SpellType);
+			level = sender.GetCasterLevel?.(this.SpellType) ?? sender.getCasterLevel(this.SpellType);
 		}
 		if (level < 1) level = 1;
 		const idx = this.getHeaderIndexFromLevel(level);
@@ -370,12 +443,19 @@ export class Spell {
 		const pro = getProjectileByIndex(seh.ProjectileAnimation);
 		if (!pro) return null;
 		if (seh.features.length) {
-			pro.SetEffects(
-				this.getEffectBlock(self, target, header, level, seh.ProjectileAnimation, services),
+			const block = this.getEffectBlock(
+				self,
+				target,
+				header,
+				level,
+				seh.ProjectileAnimation,
+				services,
 			);
+			if (pro.SetEffects) pro.SetEffects(block);
+			else pro.setEffects(block);
 		}
 		if (seh.ProjectileAnimation === 108 && pro.Extension && pro.ExtFlags & PEF_LINE) {
-			const fxqueue = pro.GetEffects();
+			const fxqueue = pro.GetEffects?.() ?? pro.getEffects();
 			if (!fxqueue.hasEffect(12)) {
 				const fx = createEffect(12, 0, 0x80000, FX_DURATION.INSTANT_PERMANENT);
 				fx.DiceThrown = 3;

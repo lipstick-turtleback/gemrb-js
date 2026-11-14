@@ -158,6 +158,38 @@ export class AreaMap extends Scriptable {
 		return true;
 	}
 
+	/**
+	 * AddProjectile (Map.cpp:2475–2501) — the three overloads collapse into
+	 * one: a numeric dest is an actor ID (fake targets don't expire the
+	 * projectile), a Point is a ground target. Insertion keeps the list
+	 * sorted by ascending height.
+	 */
+	addProjectile(pro, source, dest, fake = false) {
+		if (source !== undefined) {
+			pro.moveTo(this, source);
+			pro.setupZPos();
+			pro.setTarget(dest, fake);
+		}
+		const height = pro.getHeight();
+		let i = 0;
+		while (i < this.projectiles.length && this.projectiles[i].getHeight() < height) i++;
+		this.projectiles.splice(i, 0, pro);
+		return pro;
+	}
+
+	/**
+	 * SeeSpellCast (Map.cpp:3468–3482) — the caster gets the spellcast
+	 * trigger. Quirk kept (upstream FIXME): the type split is >=3000 innate,
+	 * <2000 priest, else wizard — matching old GemRB behaviour.
+	 */
+	seeSpellCast(caster, spell) {
+		if (caster.Type !== ScriptableType.ST_ACTOR) return;
+		let triggerType = TRIGGER.spellcast;
+		if (spell >= 3000) triggerType = TRIGGER.spellcastinnate;
+		else if (spell < 2000) triggerType = TRIGGER.spellcastpriest;
+		caster.addTrigger(new TriggerEntry(triggerType, caster.getGlobalID(), spell));
+	}
+
 	/** MapNoteAtPoint (Map.cpp:292–301). */
 	mapNoteAtPoint(point, radius) {
 		for (let i = this.mapnotes.length - 1; i >= 0; i--) {

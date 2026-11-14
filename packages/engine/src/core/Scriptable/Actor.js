@@ -21,6 +21,7 @@ import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams } from "../../includes/opcode_params.js";
+import { OV } from "../../includes/overlays.js";
 import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION } from "../Effect.js";
@@ -735,6 +736,23 @@ export class Actor extends Movable {
 				if (fx.Opcode === invisOpcode && fx.Parameter2 === 1) fx.Parameter2 = 2;
 			}
 		}
+	}
+
+	/**
+	 * CureSanctuary (Actor.cpp:10951–10958) — hostile spells break sanctuary:
+	 * clear the overlay bit immediately, then apply Cure:Sanctuary.
+	 */
+	cureSanctuary() {
+		// clear the overlay immediately
+		pcf_sanctuary(
+			this,
+			this.Modified[IE.IE_SANCTUARY],
+			this.Modified[IE.IE_SANCTUARY] & ~(1 << OV.SANCTUARY),
+		);
+		const queue = this.fxqueue;
+		const opcode = queue ? queue.svc().resolveEffect("Cure:Sanctuary") : 0xffffffff;
+		const newfx = queue?.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_PERMANENT);
+		if (newfx) queue.applyEffect(this, newfx);
 	}
 
 	/**

@@ -13,7 +13,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
-import { BitOp, GFFlags, strtounsigned } from "../globals.js";
+import { BitOp, GFFlags } from "../globals.js";
 import { SLOT } from "../Inventory.js";
 import { DiffMode, RESREF_SIZE } from "../ie_types.js";
 import { clampToOrientation } from "../Orientation.js";
@@ -218,58 +218,9 @@ export function getHPPercent(sender) {
 	return Math.trunc((hp2 * 100) / hp1);
 }
 
-// spell resref prefixes by type (GSUtils.cpp:147)
-const spellSuffices = ["SPIT", "SPPR", "SPWI", "SPIN", "SPCL"];
-
-/**
- * ResolveSpellName, numeric overload (GSUtils.cpp:167–177) — spell number →
- * resref. Types above 4 fold back to 0 (SPIT), unlike the action overload.
- * JS returns the string instead of writing an out-param.
- */
-export function resolveSpellNameFromNumber(number) {
-	const n = number >>> 0;
-	let type = Math.trunc(n / 1000);
-	const spellid = n % 1000;
-	if (type > 4) type = 0;
-	return spellSuffices[type] + String(spellid).padStart(3, "0");
-}
-
-/**
- * ResolveSpellName, action overload (GSUtils.cpp:151–166) — the Spell[RES]
- * polymorphism: an explicit resref0 wins, otherwise int0 encodes type*1000+id
- * and type > 4 FAILS (no fold). Existence check: upstream gamedata->Exists;
- * the port uses a silent getSpell (same truth value, RCCache-cached).
- */
-export function resolveSpellName(action, gameData) {
-	let spellRes = action.resref0Parameter ?? "";
-	if (spellRes === "") {
-		const int0 = action.int0Parameter >>> 0;
-		const type = Math.trunc(int0 / 1000);
-		const spellid = int0 % 1000;
-		if (type > 4) return { ok: false, spellRes: "" };
-		spellRes = spellSuffices[type] + String(spellid).padStart(3, "0");
-	}
-	return { ok: gameData.getSpell(spellRes, true) !== null, spellRes };
-}
-
-/**
- * ResolveSpellNumber (GSUtils.cpp:178–194) — resref → spell number, the
- * inverse mapping. The prefix must be one of the five suffices; the tail
- * must parse to a nonzero unsigned. 0xffffffff means "not a spell number".
- */
-export function resolveSpellNumber(spellRef) {
-	// ResRef::Format("{:.4}") truncates; ResRef compares with strnicmp
-	// (ie_types.h:104), so the prefix match is case-insensitive.
-	const prefix = spellRef.slice(0, 4).toLowerCase();
-	for (let i = 0; i < 5; i++) {
-		if (prefix === spellSuffices[i].toLowerCase()) {
-			const n = strtounsigned(spellRef.slice(4)).val;
-			if (!n) return 0xffffffff;
-			return i * 1000 + n;
-		}
-	}
-	return 0xffffffff;
-}
+// Spell-number resolution lives in Spell.js (the cast pipeline needs it
+// without importing GSUtils, which would close an import cycle via Movable).
+export { resolveSpellName, resolveSpellNameFromNumber, resolveSpellNumber } from "../Spell.js";
 
 /**
  * ResolveItemName (GSUtils.cpp:195–204) — the item in the actor's slot, if
