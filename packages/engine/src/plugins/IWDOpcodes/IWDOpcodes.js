@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 93% (partial)
+// Readiness: 96% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -695,6 +695,55 @@ function fx_slippery_mind(_owner, target, _fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_bane (IWDOpcodes.cpp:2680–2697) — the reverse of bless. */
+function fx_bane(_owner, target, fx, ctx) {
+	if (target.setSpellState(PI.SS_BANE)) return FX_RESULT.NOT_APPLIED;
+	if (fx.FirstApply) target.fxqueue.removeAllEffects("BlessNonCumulative");
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.BANE);
+		target.setColorMod(0xff, RGBModifier.ADD, 20, new Color(0, 0, 0x80, 0));
+	}
+	const mod = fx.Parameter1 | 0; // signed()
+	target.ToHit.HandleFxBonus(-mod, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	STAT_ADD(target, IE.IE_MORALEBREAK, -mod);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_lower_resistance (IWDOpcodes.cpp:2640–2678) — magic resistance drain. */
+function fx_lower_resistance(_owner, target, fx) {
+	let modifier;
+	switch (fx.Parameter2) {
+		case 1: // IWD2-like, stronger effects not canceled
+			target.setSpellState(PI.SS_LOWERRESIST);
+			modifier = Math.min(fx.CasterLevel * 2, 50);
+			break;
+		case 2: // GemRB style, non-cumulative
+			if (target.setSpellState(PI.SS_LOWERRESIST)) return FX_RESULT.APPLIED;
+			modifier = fx.Parameter1;
+			break;
+		case 3: // GemRB style, cumulative
+			target.setSpellState(PI.SS_LOWERRESIST);
+			modifier = fx.Parameter1;
+			break;
+		default: // original IWD2 style
+			if (target.setSpellState(PI.SS_LOWERRESIST)) return FX_RESULT.APPLIED;
+			modifier = Math.min(fx.CasterLevel * 2, 50);
+			break;
+	}
+	STAT_SUB(target, IE.IE_RESISTMAGIC, modifier);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_smite_evil (IWDOpcodes.cpp:2547–2558) — paladin CHR to-hit + level damage. */
+function fx_smite_evil(_owner, target, fx) {
+	target.setSpellState(PI.SS_SMITEEVIL);
+	const chrmod = target.getAbilityBonus(IE.IE_CHR);
+	if (chrmod > 0)
+		target.ToHit.HandleFxBonus(chrmod, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	STAT_ADD(target, IE.IE_DAMAGEBONUS, target.getPaladinLevel?.() ?? 0);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -766,5 +815,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("HolyPower", wrap(fx_holy_power), 0, 0x408),
 		makeEffectDesc("RighteousWrath", wrap(fx_righteous_wrath), 0, 0x409),
 		makeEffectDesc("SlipperyMind", wrap(fx_slippery_mind), 0, 0x445),
+		makeEffectDesc("Bane", wrap(fx_bane), 0, 0x452),
+		makeEffectDesc("LowerResistance", wrap(fx_lower_resistance), 0, 0x451),
+		makeEffectDesc("SmiteEvil", wrap(fx_smite_evil), 0, 0x446),
 	];
 }

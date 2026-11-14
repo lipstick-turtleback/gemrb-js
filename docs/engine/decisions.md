@@ -1249,3 +1249,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   EE color-mod), fx_righteous_wrath (0x409, the allied/same-alignment spell
   states + EE color-mod), and fx_slippery_mind (0x445, the charm dispel) — 3
   more pins.
+
+## 2026-11-14 — round 477: IWDOpcodes bane/smite (Batch 101)
+
+- Advanced `IWDOpcodes` (stage 18): fx_bane (0x452, the bless-reverse to-hit/
+  morale penalty + bless dispel), fx_lower_resistance (0x451, the four
+  magic-resistance drain modes with the 50-cap), and fx_smite_evil (0x446, the
+  paladin CHR to-hit + level damage bonus) — 3 more pins.

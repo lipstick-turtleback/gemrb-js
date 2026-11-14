@@ -684,3 +684,49 @@ test("fx_slippery_mind dispels charm (IWDOpcodes.cpp:2540–2545)", () => {
 	assert.equal(getDesc("SlipperyMind").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
 	assert.deepEqual(removed, ["Charm"]);
 });
+
+// ── stage 18: bane / lower_resistance / smite_evil ──────────────────────────
+
+test("fx_bane tohit/morale penalty (IWDOpcodes.cpp:2680–2697)", () => {
+	const removed = [];
+	const tohit = [];
+	const t = mkTarget();
+	t.fxqueue = { removeAllEffects: (n) => removed.push(n) };
+	t.ToHit = { HandleFxBonus: (b, p) => tohit.push([b, p]) };
+	assert.equal(
+		getDesc("Bane").fn(null, t, { Parameter1: 2, FirstApply: true, TimingMode: 0 }),
+		FX_RESULT.APPLIED,
+	);
+	assert.deepEqual(removed, ["BlessNonCumulative"]);
+	assert.deepEqual(tohit[0], [-2, false]);
+	assert.equal(t.getStat(IE.IE_MORALEBREAK), -2);
+});
+
+test("fx_lower_resistance modes (IWDOpcodes.cpp:2640–2678)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_RESISTMAGIC] = 60;
+	// mode 0: caster level * 2 capped at 50
+	assert.equal(
+		getDesc("LowerResistance").fn(null, t, { Parameter2: 0, CasterLevel: 30 }),
+		FX_RESULT.APPLIED,
+	);
+	assert.equal(t.getStat(IE.IE_RESISTMAGIC), 10, "60 - 50");
+	// mode 2: non-cumulative, second apply is a no-op
+	const t2 = mkTarget();
+	t2.stats[IE.IE_RESISTMAGIC] = 60;
+	getDesc("LowerResistance").fn(null, t2, { Parameter2: 2, Parameter1: 15 });
+	assert.equal(t2.getStat(IE.IE_RESISTMAGIC), 45);
+	getDesc("LowerResistance").fn(null, t2, { Parameter2: 2, Parameter1: 15 });
+	assert.equal(t2.getStat(IE.IE_RESISTMAGIC), 45, "spell state blocks re-apply");
+});
+
+test("fx_smite_evil CHR tohit + paladin damage (IWDOpcodes.cpp:2547–2558)", () => {
+	const tohit = [];
+	const t = mkTarget();
+	t.getAbilityBonus = () => 3;
+	t.getPaladinLevel = () => 5;
+	t.ToHit = { HandleFxBonus: (b) => tohit.push(b) };
+	assert.equal(getDesc("SmiteEvil").fn(null, t, { TimingMode: 0 }), FX_RESULT.APPLIED);
+	assert.deepEqual(tohit, [3]);
+	assert.equal(t.getStat(IE.IE_DAMAGEBONUS), 5);
+});
