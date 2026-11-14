@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 30% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -37,6 +37,9 @@ export class Video {
 		this.services = services;
 		this.screenClip = new Region(); // Video.h:74
 		this.screenSize = { w: 0, h: 0 }; // Video.h:75
+		this.bpp = 0; // Video.h:76
+		this.fullscreen = false; // Video.h:77
+		this.EvntManager = null; // Video.h:73
 		this.buffers = []; // Video.h:82
 		this.drawingBuffers = []; // Video.h:86
 		this.drawingBuffer = null; // Video.h:88
@@ -90,5 +93,51 @@ export class Video {
 	/** SetStencilBuffer (Video.cpp:116–119). */
 	setStencilBuffer(stencil) {
 		this.stencilBuffer = stencil;
+	}
+
+	/** DestroyBuffers (Video.cpp:31–37). */
+	destroyBuffers() {
+		this.buffers.length = 0;
+	}
+
+	/** CreateDisplay (Video.cpp:39–52) — CreateDriverDisplay is the host seam. */
+	createDisplay(s, bits, fs, title, vsync) {
+		this.bpp = bits;
+		this.screenSize = s;
+		const ret = this.services.createDriverDisplay?.(title, vsync) ?? 0;
+		if (ret === 0) {
+			this.setScreenClip(null);
+			if (fs) this.toggleFullscreenMode();
+		}
+		return ret;
+	}
+
+	/** SetScreenClip (Video.cpp:148–158). */
+	setScreenClip(clip, toScreen = false) {
+		this.screenClip = new Region(0, 0, this.screenSize.w, this.screenSize.h);
+		if (clip) {
+			this.screenClip = toScreen ? this.screenClip.intersect(clip) : clip;
+		}
+	}
+
+	/** ToggleFullscreenMode (Video.cpp:160–163). */
+	toggleFullscreenMode() {
+		return this.setFullscreenMode(!this.fullscreen);
+	}
+
+	/** SetFullscreenMode (Video.h:125) — host seam, tracks the flag. */
+	setFullscreenMode(set) {
+		this.fullscreen = set;
+		return this.services.setFullscreenMode?.(set) ?? true;
+	}
+
+	/** GetFullscreenMode (Video.cpp:173–176). */
+	getFullscreenMode() {
+		return this.fullscreen;
+	}
+
+	/** SetEventMgr (Video.cpp:166–170). */
+	setEventMgr(evnt) {
+		this.EvntManager = evnt;
 	}
 }

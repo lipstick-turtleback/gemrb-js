@@ -60,3 +60,38 @@ test("SetStencilBuffer (Video.cpp:116–119)", () => {
 	v.setStencilBuffer(s);
 	assert.equal(v.stencilBuffer, s);
 });
+
+// ── display / screen clip / fullscreen ──────────────────────────────────────
+
+test("CreateDisplay sets bpp/screenSize + fullscreen (Video.cpp:39–52)", () => {
+	const v = new Video({ createDriverDisplay: () => 0 });
+	const ret = v.createDisplay({ w: 640, h: 480 }, 32, true, "title", false);
+	assert.equal(ret, 0);
+	assert.equal(v.bpp, 32);
+	assert.equal(v.screenSize.w, 640);
+	assert.equal(v.getFullscreenMode(), true);
+});
+
+test("SetScreenClip default + intersect (Video.cpp:148–158)", () => {
+	const v = new Video();
+	v.screenSize = { w: 100, h: 100 };
+	v.setScreenClip(null);
+	assert.equal(v.screenClip.size.w, 100);
+	v.setScreenClip(new Region(10, 10, 50, 50), true);
+	assert.equal(v.screenClip.size.w, 50, "intersect with screen");
+	v.setScreenClip(new Region(0, 0, 200, 200), false);
+	assert.equal(v.screenClip.size.w, 200, "toScreen=false replaces");
+});
+
+test("ToggleFullscreenMode / SetEventMgr / DestroyBuffers (Video.cpp:31–170)", () => {
+	const v = new Video();
+	assert.equal(v.getFullscreenMode(), false);
+	v.toggleFullscreenMode();
+	assert.equal(v.getFullscreenMode(), true);
+	const ev = {};
+	v.setEventMgr(ev);
+	assert.equal(v.EvntManager, ev);
+	v.buffers.push(mkBuf(1, 1));
+	v.destroyBuffers();
+	assert.equal(v.buffers.length, 0);
+});

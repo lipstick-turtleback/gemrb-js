@@ -992,3 +992,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   services (convertPointFromScreen/setDictionary/setCursorFeedback).
 - The input handling, viewport scrolling, formation drawing and targeting
   actions remain the host GUI seam.
+
+## 2026-11-14 — round 444: Video display/clip/fullscreen methods (Batch 68)
+
+- Advanced `Video`: CreateDisplay (bpp/screenSize + driver-display seam +
+  fullscreen), SetScreenClip (screen-size default, intersect vs replace),
+  ToggleFullscreenMode/SetFullscreenMode/GetFullscreenMode, SetEventMgr,
+  DestroyBuffers — 3 more pins. The driver display / fullscreen / drawing
+  primitives remain the host video seam (injected).

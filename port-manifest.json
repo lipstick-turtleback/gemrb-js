@@ -4678,9 +4678,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": ["packages/engine/test/batch52-video.test.js"],
-			"round": 428,
-			"notes": "BufferFormat + buffer stack (Create/Destroy/Push/PopDrawingBuffer) + stencil + ClippedDrawingRect; drawing primitives/SwapBuffers/display creation are the host video seam (newVideoBuffer injected)",
-			"portPercent": 30
+			"round": 444,
+			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + CreateDisplay/SetScreenClip/ToggleFullscreenMode/SetFullscreenMode/GetFullscreenMode/SetEventMgr/DestroyBuffers; drawing primitives/SwapBuffers/display driver are the host video seam",
+			"portPercent": 50
 		},
 		"core/Video/Video.h": {
 			"loc": 211,
@@ -4690,9 +4690,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": ["packages/engine/test/batch52-video.test.js"],
-			"round": 428,
-			"notes": "BufferFormat + buffer stack (Create/Destroy/Push/PopDrawingBuffer) + stencil + ClippedDrawingRect; drawing primitives/SwapBuffers/display creation are the host video seam (newVideoBuffer injected)",
-			"portPercent": 30
+			"round": 444,
+			"notes": "BufferFormat + buffer stack + stencil + ClippedDrawingRect + CreateDisplay/SetScreenClip/ToggleFullscreenMode/SetFullscreenMode/GetFullscreenMode/SetEventMgr/DestroyBuffers; drawing primitives/SwapBuffers/display driver are the host video seam",
+			"portPercent": 50
 		},
 		"core/WorldMap.cpp": {
 			"loc": 565,
