@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 import { BinaryFormatError } from "../binary/errors.js";
 import { BinaryReader } from "../binary/reader.js";
 

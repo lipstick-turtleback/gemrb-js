@@ -3,7 +3,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AREA_TYPE } from "@grb/core";
-import { Actor, AreaMap, buildFxOpcodes, EffectQueue, FX_DURATION, Game, GameData, IE, OpcodeRegistry, Table } from "../src/index.js";
+import {
+	Actor,
+	AreaMap,
+	buildFxOpcodes,
+	EffectQueue,
+	FX_DURATION,
+	Game,
+	GameData,
+	IE,
+	OpcodeRegistry,
+	Table,
+} from "../src/index.js";
 
 function party(game, needs) {
 	return needs.map((needed, index) => {
@@ -17,29 +28,54 @@ function party(game, needs) {
 
 test("rest casts group healing first, then strongest healing, then round-robin utility", () => {
 	const calls = [];
-	const data = new GameData({ loadTable: () => new Table("2DA V1.0\n0\nFLAGS AMOUNT LIMIT\nweak 8 4 0\nstrong 8 8 4\nward 8 0 0\nall 24 5 0") });
-	const stock = new Map([["weak", 2], ["strong", 1], ["ward", 2], ["all", 1]]);
-	const game = new Game({ gameData: data, castRestSpell(caster, target, ref, level, deplete, delay) {
-		assert.deepEqual([level, deplete, delay], [0, true, true]);
-		calls.push([caster.InParty, target.InParty, ref.toLowerCase()]);
-		stock.set(ref.toLowerCase(), stock.get(ref.toLowerCase()) - 1);
-		return true;
-	} });
+	const data = new GameData({
+		loadTable: () =>
+			new Table(
+				"2DA V1.0\n0\nFLAGS AMOUNT LIMIT\nweak 8 4 0\nstrong 8 8 4\nward 8 0 0\nall 24 5 0",
+			),
+	});
+	const stock = new Map([
+		["weak", 2],
+		["strong", 1],
+		["ward", 2],
+		["all", 1],
+	]);
+	const game = new Game({
+		gameData: data,
+		castRestSpell(caster, target, ref, level, deplete, delay) {
+			assert.deepEqual([level, deplete, delay], [0, true, true]);
+			calls.push([caster.InParty, target.InParty, ref.toLowerCase()]);
+			stock.set(ref.toLowerCase(), stock.get(ref.toLowerCase()) - 1);
+			return true;
+		},
+	});
 	const [, caster] = party(game, [8, 21]);
 	caster.spellbook = {
 		haveSpell: (ref) => stock.get(ref.toLowerCase()) > 0,
 		getTypes: () => 2,
-		countSpells: (ref, type) => type === 1 ? stock.get(ref.toLowerCase()) : 0,
+		countSpells: (ref, type) => (type === 1 ? stock.get(ref.toLowerCase()) : 0),
 	};
 	assert.equal(game.castOnRest(), false);
-	assert.deepEqual(calls, [[2, 2, "all"], [2, 2, "strong"], [2, 2, "weak"], [2, 1, "weak"], [2, 1, "ward"], [2, 2, "ward"]]);
+	assert.deepEqual(calls, [
+		[2, 2, "all"],
+		[2, 2, "strong"],
+		[2, 2, "weak"],
+		[2, 1, "weak"],
+		[2, 1, "ward"],
+		[2, 2, "ward"],
+	]);
 });
 
 test("a failed group cast stops that stock loop and leaves recovery pending", () => {
 	let calls = 0;
 	const game = new Game({
-		gameData: new GameData({ loadTable: () => new Table("2DA V1.0\n0\nFLAGS AMOUNT LIMIT\nall 24 8 0") }),
-		castRestSpell: () => { calls++; return false; },
+		gameData: new GameData({
+			loadTable: () => new Table("2DA V1.0\n0\nFLAGS AMOUNT LIMIT\nall 24 8 0"),
+		}),
+		castRestSpell: () => {
+			calls++;
+			return false;
+		},
 	});
 	const [actor] = party(game, [10]);
 	actor.spellbook = { haveSpell: () => true };
@@ -51,21 +87,33 @@ test("player cutscene takes priority over the text dream and ARE movies override
 	const calls = [];
 	const game = new Game({
 		hasRestDreamScript: () => true,
-		gameData: new GameData({ loadTable: (name) => name === "restmov" ? new Table("2DA V1.0\n*\nREST\nDEFAULT camp\nCITY inn\nFOREST forest") : null }),
+		gameData: new GameData({
+			loadTable: (name) =>
+				name === "restmov"
+					? new Table("2DA V1.0\n*\nREST\nDEFAULT camp\nCITY inn\nFOREST forest")
+					: null,
+		}),
 		playMovie: (name) => calls.push(name),
 	});
 	const [actor] = party(game, [0]);
-	actor.services.scriptRuntime = { createScript(name, owner, slot) {
-		assert.deepEqual([name, owner, slot], ["player1d", actor, 0]);
-		return { update: () => calls.push("script"), dispose: () => calls.push("release") };
-	} };
-	const map = new AreaMap("camp", null, { area: { dream1: "nightare", dream2: "dayare", areaType: AREA_TYPE.FOREST } });
+	actor.services.scriptRuntime = {
+		createScript(name, owner, slot) {
+			assert.deepEqual([name, owner, slot], ["player1d", actor, 0]);
+			return { update: () => calls.push("script"), dispose: () => calls.push("release") };
+		},
+	};
+	const map = new AreaMap("camp", null, {
+		area: { dream1: "nightare", dream2: "dayare", areaType: AREA_TYPE.FOREST },
+	});
 	assert.equal(game.playRestDream(0, map), true);
 	assert.deepEqual(calls, ["script", "release", "nightare"]);
 	game.gameTime = game.time.hour_size * 12;
 	assert.equal(game.getRestMovie(9, map), "dayare");
 	assert.equal(game.getRestMovie(1, map), "inn");
-	assert.equal(game.getRestMovie(0, new AreaMap("forest", null, { AreaType: AREA_TYPE.FOREST })), "forest");
+	assert.equal(
+		game.getRestMovie(0, new AreaMap("forest", null, { AreaType: AREA_TYPE.FOREST })),
+		"forest",
+	);
 	assert.equal(game.playRestDream(-1, map), false);
 	assert.equal(calls.length, 3);
 });
@@ -75,7 +123,7 @@ test("text dream advances only after its chapter and chance gates and grants the
 	const text = new Table("2DA V1.0\n*\nSPELL\nGOOD_POWER good\nBAD_POWER bad");
 	let roll = 34;
 	const game = new Game({
-		gameData: new GameData({ loadTable: (name) => name === "drmtxt2" ? text : null }),
+		gameData: new GameData({ loadTable: (name) => (name === "drmtxt2" ? text : null) }),
 		rand: () => roll,
 		setEventFlag: (flag) => events.push(flag),
 	});

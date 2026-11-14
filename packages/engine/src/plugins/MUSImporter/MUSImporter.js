@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/MUSImporter/MUSImporter.cpp
+// Upstream: plugins/MUSImporter/MUSImporter.cpp plugins/MUSImporter/MUSImporter.h
 // Purpose: MUSImporter implementation for resource or engine plugin behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 1

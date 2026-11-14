@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/NullSource/NullSource.cpp
+// Upstream: plugins/NullSource/NullSource.cpp plugins/NullSource/NullSource.h
 // Purpose: NullSource implementation for resource or engine plugin behavior.
 // Readiness: replaced
 // Priority: wave 7

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/WAVReader/WAVReader.cpp
+// Upstream: plugins/WAVReader/WAVReader.cpp plugins/WAVReader/WAVReader.h
 // Purpose: WAVReader implementation for resource or engine plugin behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 1

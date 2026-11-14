@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 /**
  * CHU (CHUI V1) parser — the original GUI screen layout (windows + controls;
  * the graphics live in MOS/BAM). Parsed in full for preservation/inspection even

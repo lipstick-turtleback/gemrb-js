@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/SDLAudio/SDLAudio.cpp
+// Upstream: plugins/SDLAudio/SDLAudio.cpp plugins/SDLAudio/SDLAudio.h
 // Purpose: SDLAudio implementation for resource or engine plugin behavior.
 // Readiness: replaced
 // Priority: wave 7

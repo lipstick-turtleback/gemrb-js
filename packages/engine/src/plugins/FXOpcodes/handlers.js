@@ -545,10 +545,13 @@ export function buildFxOpcodes(ctx = {}) {
 
 	return [
 		// fx_protection_from_string (FXOpcodes.cpp:7332–7336).
-		makeEffectDesc("Protection:String", wrap((_o, _t, fx) => {
-			fx.Parameter2 = 0;
-			return FX_RESULT.APPLIED;
-		})),
+		makeEffectDesc(
+			"Protection:String",
+			wrap((_o, _t, fx) => {
+				fx.Parameter2 = 0;
+				return FX_RESULT.APPLIED;
+			}),
+		),
 		makeEffectDesc("MoveToArea", wrap(fxMoveToArea), EFFECT_FLAGS.REINIT_ON_LOAD),
 		makeEffectDesc("ACVsDamageTypeModifier", wrap(fxAcVsDamageTypePerType), 0),
 		makeEffectDesc("CharismaModifier", wrap(makeMainStatModifier(IE.IE_CHR, chrPre)), 0),

@@ -337,8 +337,14 @@ for (const [rel, rec] of Object.entries(files)) {
 // Percentages are durable only for already assessed partial work. Whole-file
 // states determine their own endpoints so a status change cannot leave stale data.
 for (const [rel, rec] of Object.entries(files)) {
-	rec.portPercent = rec.status === "partial" ? (prev[rel]?.status === "partial" ? prev[rel].portPercent ?? null : null)
-		: rec.status === "not-started" ? 0 : 100;
+	rec.portPercent =
+		rec.status === "partial"
+			? prev[rel]?.status === "partial"
+				? (prev[rel].portPercent ?? null)
+				: null
+			: rec.status === "not-started"
+				? 0
+				: 100;
 }
 
 manifest.$comment =

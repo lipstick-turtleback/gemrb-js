@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 import {
 	FindPathRequestIds,
 	FindPathRequestPriority,

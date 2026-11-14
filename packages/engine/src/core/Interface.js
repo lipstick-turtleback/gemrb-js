@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/Interface.cpp
+// Upstream: core/Interface.cpp core/Interface.h
 // Purpose: Interface implementation for core engine behavior.
 // Readiness: partial, unmeasured
 // Priority: wave 5

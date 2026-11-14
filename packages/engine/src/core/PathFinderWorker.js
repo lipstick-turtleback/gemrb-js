@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 import { PATH_MAP_FLAGS } from "@grb/core";
 import { squaredDistance } from "./Geometry.js";
 import { findPath, PF } from "./PathFinder.js";

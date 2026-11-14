@@ -1,22 +1,24 @@
 # Engine documentation
 
-| Question | Open |
-| --- | --- |
-| What is done, pending, and prioritized? | [Port status](port-status.md) |
-| How much of a specific GemRB file is ported? | [GemRB file index](port-files.md) |
-| Why do we port in this order? | [Roadmap](full-port-roadmap.md) and [port conventions](full-port-plan.md) |
-| How does a subsystem behave? | [Engine overview and spec index](overview.md#spec-index) and [BG2 mechanics](mechanics/index.md) |
-| Where do host responsibilities begin? | [Platform interface](platform-interface.md) |
-| How do I verify a rule or cite? | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md) |
-| Why was a decision made? | [Decision log](decisions.md) and [archive](archive/README.md) |
+| Question                                     | Open                                                                                             |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| What is done, pending, and prioritized?      | [Port status](port-status.md)                                                                    |
+| How much of a specific GemRB file is ported? | [GemRB file index](port-files.md)                                                                |
+| Why do we port in this order?                | [Roadmap](full-port-roadmap.md) and [port conventions](full-port-plan.md)                        |
+| How does a subsystem behave?                 | [Engine overview and spec index](overview.md#spec-index) and [BG2 mechanics](mechanics/index.md) |
+| Where do host responsibilities begin?        | [Platform interface](platform-interface.md)                                                      |
+| How do I verify a rule or cite?              | [Reference sources](reference-sources.md) and [parity audit method](parity-recheck-plan.md)      |
+| Why was a decision made?                     | [Decision log](decisions.md) and [archive](archive/README.md)                                    |
 
 ## JavaScript counterparts
 
 `packages/engine/src` mirrors the oracle's `core/`, `plugins/`, and
 `includes/` directories. A C++ implementation such as `core/Game.cpp`
-maps to `core/Game.js`. Its header maps to `core/Game.h.js`, so both
-sources retain their own ledger entry. Parser implementations and shared
-or split JS modules keep their existing paths. The index links them.
+maps to `core/Game.js`, and its header `core/Game.h` shares that same
+module — JS has no separate declaration files. Both sources retain their
+own ledger entry. Standalone headers map to a plain `.js` of the same
+name; parser implementations and shared or split JS modules keep their
+existing paths. The index links them.
 
 Each source counterpart has a short generated header. It gives the file path relative to the pinned
 GemRB checkout and shows the file's purpose, readiness, and priority wave.

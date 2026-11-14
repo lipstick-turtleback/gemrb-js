@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/ResourceManager.cpp
+// Upstream: core/ResourceManager.cpp core/ResourceManager.h
 // Purpose: ResourceManager implementation for core engine behavior.
 // Readiness: seam
 // Priority: wave 1

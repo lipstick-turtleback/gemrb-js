@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 import { BasePoint, SearchmapPoint } from "./Region.js";
 
 export const MAX_VISIBILITY = 30; // GameData.h:104

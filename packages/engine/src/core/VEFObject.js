@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/VEFObject.cpp
+// Upstream: core/VEFObject.cpp core/VEFObject.h
 // Purpose: VEFObject implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 6

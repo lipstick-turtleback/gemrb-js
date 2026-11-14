@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/TileOverlay.cpp
+// Upstream: core/TileOverlay.cpp core/TileOverlay.h
 // Purpose: TileOverlay implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 6

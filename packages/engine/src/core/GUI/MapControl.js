@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/GUI/MapControl.cpp
+// Upstream: core/GUI/MapControl.cpp core/GUI/MapControl.h
 // Purpose: MapControl implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7

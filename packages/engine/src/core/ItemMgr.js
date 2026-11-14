@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/ItemMgr.cpp
+// Upstream: core/ItemMgr.cpp core/ItemMgr.h
 // Purpose: ItemMgr implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1; target packages/engine/src/core/ResourceMgr.js

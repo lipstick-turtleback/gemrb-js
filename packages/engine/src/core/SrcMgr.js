@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/SrcMgr.cpp
+// Upstream: core/SrcMgr.cpp core/SrcMgr.h
 // Purpose: SrcMgr implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 8

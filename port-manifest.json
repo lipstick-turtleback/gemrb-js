@@ -1145,11 +1145,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"core/Animation.cpp": {
 			"loc": 195,
@@ -1189,11 +1189,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"core/ArchiveImporter.h": {
 			"loc": 27,
@@ -1353,11 +1353,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Bitmap.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "1-bit LSB-first packing; GetAt oobval fog-edge law"
+			"notes": "1-bit LSB-first packing; GetAt oobval fog-edge law",
+			"portPercent": 100
 		},
 		"core/BucketPriorityQueue.h": {
 			"loc": 317,
@@ -1365,11 +1365,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/BucketPriorityQueue.js",
 			"notes": "Exact cost ordering, one entry per cell, same-bucket updates, and four-slot chunk tie order. Sparse JS bucket and chunk storage.",
 			"tests": ["packages/engine/test/find-path.test.js"],
-			"round": 367
+			"round": 367,
+			"portPercent": 100
 		},
 		"core/Cache.h": {
 			"loc": 106,
@@ -1377,11 +1377,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Cache.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
-			"notes": "RCCache refcount semantics; upstream RefCount typo noted"
+			"notes": "RCCache refcount semantics; upstream RefCount typo noted",
+			"portPercent": 100
 		},
 		"core/Calendar.cpp": {
 			"loc": 60,
@@ -1389,11 +1389,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Calendar.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
-			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk"
+			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk",
+			"portPercent": 100
 		},
 		"core/Calendar.h": {
 			"loc": 32,
@@ -1401,11 +1401,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Calendar.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
-			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk"
+			"notes": "months.2da calendar; GetCalendarDay + GetMonthName tokens; single-day-month quirk",
+			"portPercent": 100
 		},
 		"core/Callback.h": {
 			"loc": 31,
@@ -1413,9 +1413,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "std::function/bind — JS functions",
-			"round": 309
+			"round": 309,
+			"purpose": "std::function/bind — JS functions",
+			"portPercent": 100
 		},
 		"core/CharAnimations.cpp": {
 			"loc": 3031,
@@ -1423,8 +1424,8 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"portPercent": null,
-			"notes": "stance/animation selection law (sim-side); raster is host"
+			"notes": "stance/animation selection law (sim-side); raster is host",
+			"portPercent": null
 		},
 		"core/CharAnimations.h": {
 			"loc": 305,
@@ -1448,11 +1449,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Core.js",
 			"tests": ["packages/engine/test/core.test.js"],
 			"round": 362,
-			"notes": "distance/range family + Feet2Pixels + EARelation + Schedule + TimeStruct; pseudoAtan2 chain + float32 boundary quirk kept"
+			"notes": "distance/range family + Feet2Pixels + EARelation + Schedule + TimeStruct; pseudoAtan2 chain + float32 boundary quirk kept",
+			"portPercent": 100
 		},
 		"core/DataFileMgr.h": {
 			"loc": 171,
@@ -1460,9 +1461,10 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 320,
-			"notes": "data-file management — @grb/core resource pipeline + platform fs"
+			"notes": "data-file management — @grb/core resource pipeline + platform fs",
+			"purpose": "data-file management — @grb/core resource pipeline + platform fs",
+			"portPercent": 100
 		},
 		"core/Debug.cpp": {
 			"loc": 24,
@@ -1470,10 +1472,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Debug.js",
 			"tests": ["packages/engine/test/globals.test.js"],
-			"round": 309
+			"round": 309,
+			"portPercent": 100
 		},
 		"core/Debug.h": {
 			"loc": 33,
@@ -1481,10 +1483,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Debug.js",
 			"tests": ["packages/engine/test/globals.test.js"],
-			"round": 309
+			"round": 309,
+			"portPercent": 100
 		},
 		"core/Dialog.cpp": {
 			"loc": 56,
@@ -1492,11 +1494,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Dialog.js",
 			"tests": ["packages/engine/test/dialog.test.js"],
 			"round": 345,
-			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState."
+			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState.",
+			"portPercent": 100
 		},
 		"core/Dialog.h": {
 			"loc": 71,
@@ -1504,11 +1506,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Dialog.js",
 			"tests": ["packages/engine/test/dialog.test.js"],
 			"round": 345,
-			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState."
+			"notes": "Dialog state and transition records, GetState, FindFirstState and FindRandomState.",
+			"portPercent": 100
 		},
 		"core/DialogHandler.cpp": {
 			"loc": 520,
@@ -1516,11 +1518,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/DialogHandler.js",
 			"tests": ["packages/engine/test/dialog-handler.test.js"],
 			"round": 346,
-			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected."
+			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected.",
+			"portPercent": 100
 		},
 		"core/DialogHandler.h": {
 			"loc": 62,
@@ -1528,11 +1530,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/DialogHandler.js",
 			"tests": ["packages/engine/test/dialog-handler.test.js"],
 			"round": 346,
-			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected."
+			"notes": "Conversation state, participants, choice order, journal, actions, redirects and teardown. Presentation and game services are injected.",
+			"portPercent": 100
 		},
 		"core/DialogMgr.h": {
 			"loc": 23,
@@ -1564,11 +1566,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Effect.js",
 			"tests": ["packages/engine/test/effect.test.js"],
 			"round": 313,
-			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos"
+			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos",
+			"portPercent": 100
 		},
 		"core/Effect.h": {
 			"loc": 179,
@@ -1576,11 +1578,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Effect.js",
 			"tests": ["packages/engine/test/effect.test.js"],
 			"round": 313,
-			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos"
+			"notes": "effect record + FX_TARGET/FX_DURATION/FX_RESIST/SF; union→IsVariable branch; Persistent/PrepareDuration laws; importers invalidate Pos",
+			"portPercent": 100
 		},
 		"core/EffectMgr.h": {
 			"loc": 41,
@@ -1588,11 +1590,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"core/EffectQueue.cpp": {
 			"loc": 2521,
@@ -1600,7 +1602,26 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"portPercent": null,
+			"target": "packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js",
+			"tests": [
+				"packages/engine/test/effectqueue.test.js",
+				"packages/engine/test/effectqueue-apply.test.js",
+				"packages/engine/test/effectqueue-resist.test.js",
+				"packages/engine/test/actor-saves.test.js",
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/rest-completion.test.js"
+			],
+			"round": 376,
+			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added | match_ids IDS targeting matcher (EffectQueue.cpp:180-243) Protection:String guards first-apply messages.",
+			"purpose": "Effect dispatch, durations, resistance, and application order.",
+			"portPercent": null
+		},
+		"core/EffectQueue.h": {
+			"loc": 388,
+			"functions": 0,
+			"kind": "port",
+			"wave": 1,
+			"status": "partial",
 			"target": "packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js",
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
@@ -1611,25 +1632,7 @@
 			],
 			"round": 332,
 			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added | match_ids IDS targeting matcher (EffectQueue.cpp:180-243)",
-			"purpose": "Effect dispatch, durations, resistance, and application order."
-		},
-		"core/EffectQueue.h": {
-			"loc": 388,
-			"functions": 0,
-			"kind": "port",
-			"wave": 1,
-			"status": "partial",
-			"portPercent": null,
-			"target": "packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js",
-			"tests": [
-				"packages/engine/test/effectqueue.test.js",
-				"packages/engine/test/effectqueue-apply.test.js",
-				"packages/engine/test/effectqueue-resist.test.js",
-				"packages/engine/test/actor-saves.test.js",
-				"packages/engine/test/fxopcodes.test.js"
-			],
-			"round": 332,
-			"notes": "queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreature + AddAllEffects + AddEffect FX_TARGET dispatch; opcode handlers (FXOpcodes) injected | + opcode registry (Globals/EffectDesc/ResolveEffect/FindEffect, EffectQueue.cpp:34-160) + MaxParam1 | removal family: RemoveAllEffectsWithParam/WithResource added | match_ids IDS targeting matcher (EffectQueue.cpp:180-243)"
+			"portPercent": null
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,
@@ -1637,9 +1640,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "C++ enum bit-op templates — JS native bitwise ops on numeric enums are the direct equivalent (no runtime behavior)",
-			"round": 309
+			"round": 309,
+			"purpose": "C++ enum bit-op templates — JS native bitwise ops on numeric enums are the direct equivalent (no runtime behavior)",
+			"portPercent": 100
 		},
 		"core/EnumIndex.h": {
 			"loc": 209,
@@ -1687,11 +1691,11 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Explore.js",
 			"round": 372,
 			"notes": "FogPoint uses signed 32-pixel conversion in Explore.js. The raster renderer declaration remains pending.",
-			"tests": ["packages/engine/test/fog.test.js"]
+			"tests": ["packages/engine/test/fog.test.js"],
+			"portPercent": null
 		},
 		"core/FontManager.cpp": {
 			"loc": 12,
@@ -1715,8 +1719,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"portPercent": null,
-			"round": 375,
+			"round": 376,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1730,11 +1733,13 @@
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/spawn.test.js",
-				"packages/engine/test/rest-interrupt.test.js"
+				"packages/engine/test/rest-interrupt.test.js",
+				"packages/engine/test/rest-completion.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters. Party rest eligibility, recovery, repeated passes, and completion triggers are direct. CastOnRest spell policy and dream processing remain open.",
-			"purpose": "Party state, area orchestration, time, scripted events, and rest."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters. Party rest eligibility, recovery, repeated passes, and completion triggers are direct. CastOnRest spell policy (Rest.js), rest dreams and healed-message suppression are direct.",
+			"purpose": "Party state, area orchestration, time, scripted events, and rest.",
+			"portPercent": null
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1742,7 +1747,6 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"portPercent": null,
 			"round": 361,
 			"tests": [
 				"packages/engine/test/journal.test.js",
@@ -1753,7 +1757,8 @@
 				"packages/engine/test/game-update.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Game.js also holds world-pass state: combat, overrides, party limits, timed events and time-stop owner/expiry."
+			"notes": "Game.js also holds world-pass state: combat, overrides, party limits, timed events and time-stop owner/expiry.",
+			"portPercent": null
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,
@@ -1761,16 +1766,17 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/GameData.js",
 			"tests": [
 				"packages/engine/test/gamedata.test.js",
 				"packages/engine/test/fog.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 373,
-			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the visibility ray table in Explore.js. GameData exposes the CRE importer and caches authored spawn groups and classic class masks.",
-			"purpose": "Cached game resource access and table-driven engine rules."
+			"round": 376,
+			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the visibility ray table in Explore.js. GameData exposes the CRE importer and caches authored spawn groups and classic class masks. GetSpecialSpells exposes the splspec cache for rest healing.",
+			"purpose": "Cached game resource access and table-driven engine rules.",
+			"portPercent": null
 		},
 		"core/GameData.h": {
 			"loc": 272,
@@ -1778,11 +1784,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/GameData.js",
 			"tests": ["packages/engine/test/gamedata.test.js", "packages/engine/test/fog.test.js"],
 			"round": 372,
-			"notes": "caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpell/SurgeSpell/WeaponStyle/WSpecial/BonusSpells/APR/ItemAnimation; animation/sprite/factory methods pending (host presentation) Explore uses the capped visibility range and ray table in Explore.js."
+			"notes": "caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpell/SurgeSpell/WeaponStyle/WSpecial/BonusSpells/APR/ItemAnimation; animation/sprite/factory methods pending (host presentation) Explore uses the capped visibility range and ray table in Explore.js.",
+			"portPercent": null
 		},
 		"core/GameScript/Actions.cpp": {
 			"loc": 7955,
@@ -1790,7 +1796,6 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
-			"portPercent": null,
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -1811,7 +1816,8 @@
 			],
 			"round": 375,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch. Flee variants, random walk/run/turn and RandomFly dispatch. Explore, UndoExplore, ExploreMapChunk, cutscene Face and SetVisualRange use direct fog state. Spawn point controls use the direct area model. Party and actor rest actions dispatch to the direct runtime."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch. Flee variants, random walk/run/turn and RandomFly dispatch. Explore, UndoExplore, ExploreMapChunk, cutscene Face and SetVisualRange use direct fog state. Spawn point controls use the direct area model. Party and actor rest actions dispatch to the direct runtime.",
+			"portPercent": null
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1819,7 +1825,6 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/GameScript.js",
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
@@ -1838,7 +1843,8 @@
 				"packages/engine/test/rest-interrupt.test.js"
 			],
 			"round": 375,
-			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps. Flee and random movement aliases are registered. Exploration actions dispatch to direct fog state. Spawn point actions dispatch to the area model. The direct rest action bindings cover the classic script variants."
+			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps. Flee and random movement aliases are registered. Exploration actions dispatch to direct fog state. Spawn point actions dispatch to the area model. The direct rest action bindings cover the classic script variants.",
+			"portPercent": null
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -1846,7 +1852,6 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/ScriptFlags.js",
 			"tests": [
 				"packages/engine/test/parse-bcs.test.js",
@@ -1856,7 +1861,8 @@
 				"packages/engine/test/action-links.test.js"
 			],
 			"round": 351,
-			"notes": "Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open."
+			"notes": "Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open.",
+			"portPercent": null
 		},
 		"core/GameScript/GSUtils.cpp": {
 			"loc": 2726,
@@ -1864,7 +1870,6 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/GSUtils.js",
 			"tests": [
 				"packages/engine/test/matching.test.js",
@@ -1879,7 +1884,8 @@
 				"packages/engine/test/secondary-movement.test.js"
 			],
 			"round": 369,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open. MoveBetweenAreasCore and the entries-table lookup support direct travel actions. CreateMovementEffect generates the registry-bound self effect. RunAwayFromCore behavior is wired through ActionLinks.js."
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open. MoveBetweenAreasCore and the entries-table lookup support direct travel actions. CreateMovementEffect generates the registry-bound self effect. RunAwayFromCore behavior is wired through ActionLinks.js.",
+			"portPercent": null
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -1887,11 +1893,11 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/GameScript/GSUtils.js",
 			"tests": ["packages/engine/test/matching.test.js"],
 			"round": 338,
-			"notes": "IsInObjectRect and GetGroup ported for Matching. Other GSUtils functions and declarations remain open."
+			"notes": "IsInObjectRect and GetGroup ported for Matching. Other GSUtils functions and declarations remain open.",
+			"portPercent": null
 		},
 		"core/GameScript/Matching.cpp": {
 			"loc": 773,
@@ -1899,11 +1905,11 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Matching.js",
 			"tests": ["packages/engine/test/matching.test.js"],
 			"round": 338,
-			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected."
+			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected.",
+			"portPercent": 100
 		},
 		"core/GameScript/Matching.h": {
 			"loc": 59,
@@ -1911,11 +1917,11 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Matching.js",
 			"tests": ["packages/engine/test/matching.test.js"],
 			"round": 338,
-			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected."
+			"notes": "All matching entry points ported: actor/IDS/name/ID resolution, GameScript filter dispatch, stored targets, counts and ranked selectors. Game/Map/TileMap, script tables and actor class-level methods injected.",
+			"portPercent": 100
 		},
 		"core/GameScript/Objects.cpp": {
 			"loc": 1389,
@@ -1923,14 +1929,14 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
-			"portPercent": null,
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
 			"round": 350,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct Myself + simple stat-comparison IDS links; ID_Allegiance EA-cutoff matcher ported as idAllegiance (StatTriggerLinks.js). Remaining object filters and class predicates open."
+			"notes": "Direct Myself + simple stat-comparison IDS links; ID_Allegiance EA-cutoff matcher ported as idAllegiance (StatTriggerLinks.js). Remaining object filters and class predicates open.",
+			"portPercent": null
 		},
 		"core/GameScript/ParseBCS.cpp": {
 			"loc": 275,
@@ -1938,11 +1944,11 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/ParseBCS.js",
 			"tests": ["packages/engine/test/parse-bcs.test.js"],
 			"round": 339,
-			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus."
+			"notes": "Complete stream decoder with per-game object and trigger layouts, metadata flags, response hierarchy and NextTriggerObject; synthetic tests and BG2 demo corpus.",
+			"portPercent": 100
 		},
 		"core/GameScript/ParseText.cpp": {
 			"loc": 547,
@@ -1950,11 +1956,11 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/ParseText.js",
 			"tests": ["packages/engine/test/parse-text.test.js"],
 			"round": 344,
-			"notes": "Structural GenerateAction/GenerateTrigger and direct action compiler, including merged strings, dialogue IDS layouts and ActionOverride. Synthetic and BG2 dialogue coverage."
+			"notes": "Structural GenerateAction/GenerateTrigger and direct action compiler, including merged strings, dialogue IDS layouts and ActionOverride. Synthetic and BG2 dialogue coverage.",
+			"portPercent": 100
 		},
 		"core/GameScript/Targets.cpp": {
 			"loc": 141,
@@ -1962,11 +1968,11 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Targets.js",
 			"tests": ["packages/engine/test/targets-valid.test.js"],
 			"round": 337,
-			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m))."
+			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m)).",
+			"portPercent": 100
 		},
 		"core/GameScript/Targets.h": {
 			"loc": 45,
@@ -1974,11 +1980,11 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GameScript/Targets.js",
 			"tests": ["packages/engine/test/targets-valid.test.js"],
 			"round": 337,
-			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m))."
+			"notes": "full class ported: Count/Pop/RemoveTargetAt/GetFirst/GetNext/GetLastTarget/GetTarget/AddTarget(distance-sorted insert, ValidTarget gate, GLOBAL/ANY refusal)/Clear/FilterObjectRect/dump. std::list iterators become a mutable {index} cursor box; erase-at-cursor keeps the index (matches m = erase(m)).",
+			"portPercent": 100
 		},
 		"core/GameScript/Triggers.cpp": {
 			"loc": 4908,
@@ -1986,7 +1992,6 @@
 			"kind": "port",
 			"wave": 4,
 			"status": "partial",
-			"portPercent": null,
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -1999,7 +2004,8 @@
 			],
 			"round": 360,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct False/True/OR/OnCreation + a 75-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state + 29 event triggers + See/Detect/LOS perception + AreaCheck/AreaType/XP/XPGT/XPLT. Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open."
+			"notes": "Direct False/True/OR/OnCreation + a 75-handler batch (StatTriggerLinks.js): stat/state/IDS/time/count/game-state + 29 event triggers + See/Detect/LOS perception + AreaCheck/AreaType/XP/XPGT/XPLT. Scoped comparisons/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open.",
+			"portPercent": null
 		},
 		"core/Geometry.cpp": {
 			"loc": 253,
@@ -2007,10 +2013,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Geometry.js",
 			"tests": ["packages/engine/test/geometry.test.js"],
-			"round": 308
+			"round": 308,
+			"portPercent": 100
 		},
 		"core/Geometry.h": {
 			"loc": 80,
@@ -2018,10 +2024,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Geometry.js",
 			"tests": ["packages/engine/test/geometry.test.js"],
-			"round": 308
+			"round": 308,
+			"portPercent": 100
 		},
 		"core/GlobalTimer.cpp": {
 			"loc": 281,
@@ -2029,11 +2035,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GlobalTimer.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
-			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)"
+			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)",
+			"portPercent": 100
 		},
 		"core/GlobalTimer.h": {
 			"loc": 57,
@@ -2041,11 +2047,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/GlobalTimer.js",
 			"tests": ["packages/engine/test/time.test.js"],
 			"round": 317,
-			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)"
+			"notes": "real-time fade/shake/viewport state machine; host services injected (GameControl/WindowManager/Game/Map/time)",
+			"portPercent": 100
 		},
 		"core/GUI/Button.cpp": {
 			"loc": 725,
@@ -2117,8 +2123,8 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"portPercent": null,
-			"notes": "interaction/cursor/default-action law is behavior — port; window chrome stays DOM"
+			"notes": "interaction/cursor/default-action law is behavior — port; window chrome stays DOM",
+			"portPercent": null
 		},
 		"core/GUI/GameControl.h": {
 			"loc": 260,
@@ -2454,9 +2460,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "shared_ptr alias — GC (full-port-plan convention)",
-			"round": 309
+			"round": 309,
+			"purpose": "shared_ptr alias — GC (full-port-plan convention)",
+			"portPercent": 100
 		},
 		"core/ImageFactory.cpp": {
 			"loc": 17,
@@ -2504,8 +2511,8 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"portPercent": null,
-			"purpose": "INI-driven area spawn scripts and creature placement."
+			"purpose": "INI-driven area spawn scripts and creature placement.",
+			"portPercent": null
 		},
 		"core/IniSpawn.h": {
 			"loc": 154,
@@ -2521,8 +2528,8 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"portPercent": null,
-			"notes": " | ReadDamageTypeTable (dmginfo) ported into GameData"
+			"notes": " | ReadDamageTypeTable (dmginfo) ported into GameData",
+			"portPercent": null
 		},
 		"core/Interface.h": {
 			"loc": 755,
@@ -2554,11 +2561,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Inventory.js",
 			"tests": ["packages/engine/test/inventory.test.js"],
 			"round": 316,
-			"notes": "core storage slice done: slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, equipped-slot arithmetic, copyFrom. Equip/weapon-animation slice pending (EquipItem/UnEquipItem/WhyCantEquip/AddSlotEffects/CacheWeaponInfo/DropItemAtLocation/GetUsedWeapon/FindRanged*)"
+			"notes": "core storage slice done: slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, equipped-slot arithmetic, copyFrom. Equip/weapon-animation slice pending (EquipItem/UnEquipItem/WhyCantEquip/AddSlotEffects/CacheWeaponInfo/DropItemAtLocation/GetUsedWeapon/FindRanged*)",
+			"portPercent": null
 		},
 		"core/Inventory.h": {
 			"loc": 373,
@@ -2566,11 +2573,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Inventory.js",
 			"tests": ["packages/engine/test/inventory.test.js", "packages/engine/test/store.test.js"],
 			"round": 315,
-			"notes": "record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp slices)"
+			"notes": "record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp slices)",
+			"portPercent": null
 		},
 		"core/Item.cpp": {
 			"loc": 294,
@@ -2578,11 +2585,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Item.js",
 			"tests": ["packages/engine/test/item.test.js"],
 			"round": 313,
-			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)"
+			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)",
+			"portPercent": 100
 		},
 		"core/Item.h": {
 			"loc": 253,
@@ -2590,11 +2597,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Item.js",
 			"tests": ["packages/engine/test/item.test.js"],
 			"round": 313,
-			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)"
+			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services (waves 2-3 plug in)",
+			"portPercent": 100
 		},
 		"core/ItemMgr.cpp": {
 			"loc": 19,
@@ -2602,11 +2609,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"core/ItemMgr.h": {
 			"loc": 41,
@@ -2614,11 +2621,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"core/KeyMap.cpp": {
 			"loc": 136,
@@ -2714,7 +2721,6 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Map.js",
 			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection. Authored spawn activation, placement, group budget and re-arming are direct. Authored ARE rest encounters use the direct creature loader and area placement, including IWD and Heart of Fury. AnyEnemyNearPoint and the no-save gate support party rest checks.",
 			"round": 375,
@@ -2735,7 +2741,8 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning."
+			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
+			"portPercent": null
 		},
 		"core/Map.h": {
 			"loc": 647,
@@ -2743,7 +2750,6 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Map.js",
 			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrances, area flags and direction flags support scripted travel. Packed area fog masks and debug flags are direct. Authored spawn flags and runtime state are direct.",
 			"round": 373,
@@ -2756,7 +2762,8 @@
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/fog.test.js",
 				"packages/engine/test/spawn.test.js"
-			]
+			],
+			"portPercent": null
 		},
 		"core/MapMgr.h": {
 			"loc": 37,
@@ -2804,11 +2811,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/MurmurHash.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
-			"notes": "incremental Murmur3_32; BigInt cross-check pinned"
+			"notes": "incremental Murmur3_32; BigInt cross-check pinned",
+			"portPercent": 100
 		},
 		"core/MurmurHash.h": {
 			"loc": 42,
@@ -2816,11 +2823,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/MurmurHash.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
-			"notes": "incremental Murmur3_32; BigInt cross-check pinned"
+			"notes": "incremental Murmur3_32; BigInt cross-check pinned",
+			"portPercent": 100
 		},
 		"core/MusicMgr.h": {
 			"loc": 38,
@@ -2844,11 +2851,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Orientation.js",
 			"tests": ["packages/engine/test/movable.test.js"],
 			"round": 322,
-			"notes": "16-orient compass + GetOrient/GetNextFace/OrientedOffset/helpers"
+			"notes": "16-orient compass + GetOrient/GetNextFace/OrientedOffset/helpers",
+			"portPercent": 100
 		},
 		"core/Palette.cpp": {
 			"loc": 108,
@@ -2856,11 +2863,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Palette.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
-			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier"
+			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier",
+			"portPercent": 100
 		},
 		"core/Palette.h": {
 			"loc": 83,
@@ -2868,11 +2875,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Palette.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
-			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier"
+			"notes": "gradient ctor transparent-green index 0; Murmur versioning; RGBModifier",
+			"portPercent": 100
 		},
 		"core/PalettedImageMgr.cpp": {
 			"loc": 12,
@@ -2912,7 +2919,6 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/PathFinder.js",
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
@@ -2920,7 +2926,8 @@
 				"packages/engine/test/secondary-movement.test.js"
 			],
 			"notes": "Direct terrain queries, position adjustment, Theta*/A* routes, flee probes, random walk selection and line paths.",
-			"round": 369
+			"round": 369,
+			"portPercent": null
 		},
 		"core/PathFinder.h": {
 			"loc": 456,
@@ -2928,7 +2935,6 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/PathFinder.js",
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
@@ -2936,7 +2942,8 @@
 				"packages/engine/test/secondary-movement.test.js"
 			],
 			"notes": "Search-map fixups, GridRayCast, path flags and FindPath are direct. Full Path API and remaining path helpers are pending. Line flags and movement path helpers are direct.",
-			"round": 369
+			"round": 369,
+			"portPercent": null
 		},
 		"core/PathFinderRequest.h": {
 			"loc": 282,
@@ -2944,11 +2951,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/PathFinderRequest.js",
 			"notes": "Copied actor and point request data, request types and priorities, wrapping numeric IDs.",
 			"tests": ["packages/engine/test/pathfinder-scheduler.test.js"],
-			"round": 370
+			"round": 370,
+			"portPercent": 100
 		},
 		"core/PathFinderScheduler.cpp": {
 			"loc": 1067,
@@ -2956,7 +2963,6 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
 			"notes": "Immediate, zero-worker and parallel worker modes. Engine-owned priorities, versioned snapshot publication, early drain, timeout, cancellation and teardown. Message channels replace native mutexes and worker wakeups. Route worker in PathFinderWorker.js.",
 			"tests": [
@@ -2964,7 +2970,8 @@
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/pathfinder-worker.test.js"
 			],
-			"round": 371
+			"round": 371,
+			"portPercent": 100
 		},
 		"core/PathFinderScheduler.h": {
 			"loc": 417,
@@ -2972,14 +2979,14 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/PathFinderScheduler.js",
 			"notes": "Engine-owned request lifecycle, 60-frame expiry and injected worker pool with zero-worker fallback and shutdown.",
 			"tests": [
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/pathfinder-worker.test.js"
 			],
-			"round": 371
+			"round": 371,
+			"portPercent": 100
 		},
 		"core/Plugin.h": {
 			"loc": 93,
@@ -3027,11 +3034,11 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"round": 363,
+			"portPercent": 100
 		},
 		"core/Polygon.h": {
 			"loc": 85,
@@ -3039,11 +3046,11 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"round": 363,
+			"portPercent": 100
 		},
 		"core/PolymorphCache.h": {
 			"loc": 20,
@@ -3099,10 +3106,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Region.js",
 			"tests": ["packages/engine/test/region.test.js"],
-			"round": 308
+			"round": 308,
+			"portPercent": 100
 		},
 		"core/Region.h": {
 			"loc": 268,
@@ -3110,10 +3117,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Region.js",
 			"tests": ["packages/engine/test/region.test.js"],
-			"round": 308
+			"round": 308,
+			"portPercent": 100
 		},
 		"core/Resource.h": {
 			"loc": 42,
@@ -3145,9 +3152,9 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 320,
-			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags"
+			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags",
+			"portPercent": 100
 		},
 		"core/ResourceManager.h": {
 			"loc": 63,
@@ -3155,9 +3162,9 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 320,
-			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags"
+			"notes": "resource search-path pipeline — @grb/core scheduler.js (directory/key sources) + platform adapters; RM_* flags",
+			"portPercent": 100
 		},
 		"core/ResourceSource.h": {
 			"loc": 39,
@@ -3173,11 +3180,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/RNG.js",
 			"tests": ["packages/engine/test/rng.test.js"],
 			"round": 309,
-			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed"
+			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed",
+			"portPercent": 100
 		},
 		"core/RNG.h": {
 			"loc": 102,
@@ -3185,11 +3192,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/RNG.js",
 			"tests": ["packages/engine/test/rng.test.js"],
 			"round": 309,
-			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed"
+			"notes": "mt19937_64 + libstdc++ uniform_int_distribution; reference vectors pinned; time-hash seeding replaced by injected seed",
+			"portPercent": 100
 		},
 		"core/SaveGame.h": {
 			"loc": 77,
@@ -3221,9 +3228,9 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 320,
-			"notes": "save-folder enumeration/create/delete — platform fs adapter + @grb/core sav.js"
+			"notes": "save-folder enumeration/create/delete — platform fs adapter + @grb/core sav.js",
+			"portPercent": 100
 		},
 		"core/SaveGameIterator.h": {
 			"loc": 42,
@@ -3231,9 +3238,9 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 320,
-			"notes": "save-folder enumeration — platform fs adapter + @grb/core sav.js; SAVEGAME_DIRECTORY_MATCHER"
+			"notes": "save-folder enumeration — platform fs adapter + @grb/core sav.js; SAVEGAME_DIRECTORY_MATCHER",
+			"portPercent": 100
 		},
 		"core/SaveGameMgr.h": {
 			"loc": 23,
@@ -3249,7 +3256,6 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
@@ -3274,7 +3280,8 @@
 			],
 			"round": 375,
 			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets. Direct Heal and Constitution regeneration rates support time skips. Full and partial Actor::Rest apply fatigue, detox and item recovery, with spellbook charging via the actor book interface.",
-			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery."
+			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
+			"portPercent": null
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3282,7 +3289,6 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Actor.js",
 			"tests": [
 				"packages/engine/test/actor-stats.test.js",
@@ -3298,7 +3304,8 @@
 				"packages/engine/test/spawn.test.js"
 			],
 			"round": 373,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Position reset and movement-command entry points support travel. The Spawned marker distinguishes actors that prevent re-arming."
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Position reset and movement-command entry points support travel. The Spawned marker distinguishes actors that prevent re-arming.",
+			"portPercent": null
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
@@ -3306,11 +3313,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/CombatInfo.js",
 			"tests": ["packages/engine/test/combat-info.test.js"],
 			"round": 336,
-			"notes": "ArmorClass + ToHitStats + SetBonusInternal fully ported; totals mirror into Modified[IE_ARMORCLASS]/[IE_TOHIT], natural/base into BaseStats"
+			"notes": "ArmorClass + ToHitStats + SetBonusInternal fully ported; totals mirror into Modified[IE_ARMORCLASS]/[IE_TOHIT], natural/base into BaseStats",
+			"portPercent": 100
 		},
 		"core/Scriptable/CombatInfo.h": {
 			"loc": 121,
@@ -3318,11 +3325,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/CombatInfo.js",
 			"tests": ["packages/engine/test/combat-info.test.js"],
 			"round": 336,
-			"notes": "ArmorClass + ToHitStats + SetBonusInternal fully ported; totals mirror into Modified[IE_ARMORCLASS]/[IE_TOHIT], natural/base into BaseStats"
+			"notes": "ArmorClass + ToHitStats + SetBonusInternal fully ported; totals mirror into Modified[IE_ARMORCLASS]/[IE_TOHIT], natural/base into BaseStats",
+			"portPercent": 100
 		},
 		"core/Scriptable/Container.cpp": {
 			"loc": 181,
@@ -3362,11 +3369,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
 			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"round": 363,
+			"portPercent": null
 		},
 		"core/Scriptable/Highlightable.h": {
 			"loc": 64,
@@ -3374,11 +3381,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Highlightable.js",
 			"notes": "Outline state and hit test, trap dispatch, detection state and visibility. Lock, disarm and outline rendering are pending.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"round": 363,
+			"portPercent": null
 		},
 		"core/Scriptable/InfoPoint.cpp": {
 			"loc": 261,
@@ -3386,11 +3393,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
 			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"round": 363,
+			"portPercent": null
 		},
 		"core/Scriptable/InfoPoint.h": {
 			"loc": 50,
@@ -3398,11 +3405,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
 			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363
+			"round": 363,
+			"portPercent": null
 		},
 		"core/Scriptable/Movable.cpp": {
 			"loc": 994,
@@ -3410,7 +3417,6 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Movable.js",
 			"tests": [
 				"packages/engine/test/movable.test.js",
@@ -3420,7 +3426,8 @@
 			],
 			"round": 370,
 			"notes": "Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Random walking, line movement, stepping and collision are direct.",
-			"purpose": "Actor route requests, movement steps, collision, and orientation."
+			"purpose": "Actor route requests, movement steps, collision, and orientation.",
+			"portPercent": null
 		},
 		"core/Scriptable/Movable.h": {
 			"loc": 203,
@@ -3428,7 +3435,6 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Movable.js",
 			"tests": [
 				"packages/engine/test/movable.test.js",
@@ -3437,7 +3443,8 @@
 				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
 			"round": 370,
-			"notes": "Movement state, route cursor, stance/orientation, stepping, waypoints and collision helpers. Worker and additional movement entry points remain pending. Flee, random walking and line movement state are direct. Movement tracks a pending request ID and consumes results on step."
+			"notes": "Movement state, route cursor, stance/orientation, stepping, waypoints and collision helpers. Worker and additional movement entry points remain pending. Flee, random walking and line movement state are direct. Movement tracks a pending request ID and consumes results on step.",
+			"portPercent": null
 		},
 		"core/Scriptable/OverHeadText.cpp": {
 			"loc": 200,
@@ -3445,11 +3452,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
 			"tests": ["packages/engine/test/overhead-text.test.js"],
 			"round": 353,
-			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292)."
+			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292).",
+			"portPercent": 100
 		},
 		"core/Scriptable/OverHeadText.h": {
 			"loc": 50,
@@ -3457,11 +3464,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/OverHeadText.js",
 			"tests": ["packages/engine/test/overhead-text.test.js"],
 			"round": 353,
-			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292)."
+			"notes": "Full state port: OverHeadMsg queue + SetText (PST ONSCREEN_TEXT append/scroll/minGap spacing), Display lifecycle, FixPos, GetHeightOffset, Draw timing/expiry cleanup. Pixel rendering (font/color/viewport/background) is the host renderMessage seam (rule 5). Wired as Scriptable.overHead (Scriptable.h:292).",
+			"portPercent": 100
 		},
 		"core/Scriptable/PCStatStruct.cpp": {
 			"loc": 275,
@@ -3469,11 +3476,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
 			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
 			"round": 354,
-			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it)."
+			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it).",
+			"portPercent": 100
 		},
 		"core/Scriptable/PCStatStruct.h": {
 			"loc": 168,
@@ -3481,11 +3488,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/PCStatStruct.js",
 			"tests": ["packages/engine/test/pc-stat-struct.test.js"],
 			"round": 354,
-			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it)."
+			"notes": "Full port: kill records (NotifyKill/IncrementChapter), quick item/weapon slots (InitQuickSlot/GetSlotAndIndex/GetHeaderForSlot, offhand slot+1 pairing), favourite spell/weapon usage-swap logic, portrait-icon States (Enable/Disable/GetStateString), ACT_* button IDs + ModalFeat + Favourite enums. C++ first-element aggregate-init quirk reproduced (QuickWeaponSlots[0]=0xffff, rest 0; Actor.cpp:5770 relies on it).",
+			"portPercent": 100
 		},
 		"core/Scriptable/Scriptable.cpp": {
 			"loc": 1688,
@@ -3493,7 +3500,6 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
 			"tests": [
 				"packages/engine/test/scriptable.test.js",
@@ -3505,7 +3511,8 @@
 			],
 			"round": 370,
 			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open. The initial ground spell target is invalid and contributes to combat priority after targeting.",
-			"purpose": "Common world-object state, action queues, triggers, and script ticks."
+			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
+			"portPercent": null
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3513,7 +3520,6 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/Scriptable/Scriptable.js",
 			"tests": [
 				"packages/engine/test/scriptable.test.js",
@@ -3521,7 +3527,8 @@
 				"packages/engine/test/script-tick.test.js"
 			],
 			"round": 341,
-			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open."
+			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open.",
+			"portPercent": null
 		},
 		"core/Scriptable/Selectable.cpp": {
 			"loc": 119,
@@ -3529,11 +3536,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/Selectable.js",
 			"tests": ["packages/engine/test/movable.test.js"],
 			"round": 322,
-			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation"
+			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation",
+			"portPercent": 100
 		},
 		"core/Scriptable/Selectable.h": {
 			"loc": 45,
@@ -3541,11 +3548,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Scriptable/Selectable.js",
 			"tests": ["packages/engine/test/movable.test.js"],
 			"round": 322,
-			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation"
+			"notes": "selection/ground-circle: CircleSize2Radius, IsOverCircle, Select guard, SetCircle; DrawCircle host presentation",
+			"portPercent": 100
 		},
 		"core/Scriptable/TileObject.cpp": {
 			"loc": 38,
@@ -3617,11 +3624,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Spell.js",
 			"tests": ["packages/engine/test/spell.test.js"],
 			"round": 314,
-			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept"
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept",
+			"portPercent": 100
 		},
 		"core/Spell.h": {
 			"loc": 163,
@@ -3629,11 +3636,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Spell.js",
 			"tests": ["packages/engine/test/spell.test.js"],
 			"round": 314,
-			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept"
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept",
+			"portPercent": 100
 		},
 		"core/Spellbook.cpp": {
 			"loc": 1157,
@@ -3641,8 +3648,8 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"portPercent": null,
-			"purpose": "Known and memorized spells, level slots, charging, and casting stock."
+			"purpose": "Known and memorized spells, level slots, charging, and casting stock.",
+			"portPercent": null
 		},
 		"core/Spellbook.h": {
 			"loc": 250,
@@ -3658,11 +3665,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"core/Sprite2D.cpp": {
 			"loc": 142,
@@ -3710,11 +3717,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Store.js",
 			"tests": ["packages/engine/test/store.test.js"],
 			"round": 315,
-			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected"
+			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected",
+			"portPercent": 100
 		},
 		"core/Store.h": {
 			"loc": 202,
@@ -3722,11 +3729,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Store.js",
 			"tests": ["packages/engine/test/store.test.js"],
 			"round": 315,
-			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected"
+			"notes": "Store + STOItem/STODrink/STOCure + type/action/flag enums; AcceptableItemType matrix, trigger stock, recharge truth table, lore ID, AddItem stack law; services injected",
+			"portPercent": 100
 		},
 		"core/StoreMgr.h": {
 			"loc": 38,
@@ -3734,11 +3741,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"core/Streams/DataStream.cpp": {
 			"loc": 159,
@@ -3746,11 +3753,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/DataStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)"
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)",
+			"portPercent": 100
 		},
 		"core/Streams/DataStream.h": {
 			"loc": 212,
@@ -3758,11 +3765,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/DataStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)"
+			"notes": "scalar/string/geometry read laws + encryption; key reused from @grb/core encr.js; signed readers null-on-error (sentinel collision deviation)",
+			"portPercent": 100
 		},
 		"core/Streams/File.h": {
 			"loc": 30,
@@ -3770,9 +3777,10 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
-			"portPercent": 0,
 			"notes": "abstract file interface — platform fs contract (platform-interface.md)",
-			"round": 309
+			"round": 309,
+			"purpose": "abstract file interface — platform fs contract (platform-interface.md)",
+			"portPercent": 0
 		},
 		"core/Streams/FileCache.cpp": {
 			"loc": 46,
@@ -3780,9 +3788,9 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime"
+			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime",
+			"portPercent": 100
 		},
 		"core/Streams/FileCache.h": {
 			"loc": 17,
@@ -3790,9 +3798,9 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime"
+			"notes": "file-read caching — the core resource scheduler already caches (scheduler.js); GC lifetime",
+			"portPercent": 100
 		},
 		"core/Streams/FileStream.cpp": {
 			"loc": 195,
@@ -3800,9 +3808,9 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)"
+			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)",
+			"portPercent": 100
 		},
 		"core/Streams/FileStream.h": {
 			"loc": 72,
@@ -3810,9 +3818,9 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)"
+			"notes": "stdio file transport — platform fs adapter fetches bytes; engine wraps them in MemoryStream (no sync file I/O in browsers)",
+			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.cpp": {
 			"loc": 114,
@@ -3820,9 +3828,9 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "mmap transport — platform fs reads bytes into MemoryStream"
+			"notes": "mmap transport — platform fs reads bytes into MemoryStream",
+			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.h": {
 			"loc": 34,
@@ -3830,9 +3838,9 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "mmap transport — platform fs reads bytes into MemoryStream"
+			"notes": "mmap transport — platform fs reads bytes into MemoryStream",
+			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.cpp": {
 			"loc": 85,
@@ -3840,11 +3848,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/MemoryStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "Uint8Array transport; no partial reads; seek END subtracts"
+			"notes": "Uint8Array transport; no partial reads; seek END subtracts",
+			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.h": {
 			"loc": 31,
@@ -3852,11 +3860,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/MemoryStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "Uint8Array transport; no partial reads; seek END subtracts"
+			"notes": "Uint8Array transport; no partial reads; seek END subtracts",
+			"portPercent": 100
 		},
 		"core/Streams/PosixFile.cpp": {
 			"loc": 83,
@@ -3864,9 +3872,9 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "POSIX file API — @grb/platform-node fs adapter",
-			"round": 309
+			"round": 309,
+			"portPercent": 100
 		},
 		"core/Streams/PosixFile.h": {
 			"loc": 40,
@@ -3874,9 +3882,9 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "POSIX file API — @grb/platform-node fs adapter",
-			"round": 309
+			"round": 309,
+			"portPercent": 100
 		},
 		"core/Streams/SlicedStream.cpp": {
 			"loc": 102,
@@ -3884,11 +3892,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/SlicedStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold"
+			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold",
+			"portPercent": 100
 		},
 		"core/Streams/SlicedStream.h": {
 			"loc": 35,
@@ -3896,11 +3904,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Streams/SlicedStream.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold"
+			"notes": "BIF window; CURRENT/START seek only; SliceStream 16384 threshold",
+			"portPercent": 100
 		},
 		"core/StringMgr.h": {
 			"loc": 71,
@@ -4044,11 +4052,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/Table.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads"
+			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads",
+			"portPercent": 100
 		},
 		"core/Tile.h": {
 			"loc": 56,
@@ -4064,14 +4072,14 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/TileMap.js",
 			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. GetTravelTo resolves linked travel regions for cross-area approach.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/walk-step.test.js"
 			],
-			"round": 368
+			"round": 368,
+			"portPercent": null
 		},
 		"core/TileMap.h": {
 			"loc": 95,
@@ -4079,14 +4087,14 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/TileMap.js",
 			"notes": "InfoPoint registry and index, name and cursor lookup. Overlay and other tile-map behavior remain pending. Tile cell dimensions supply direction-based arrival placement.",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/area-transfer.test.js"
 			],
-			"round": 364
+			"round": 364,
+			"portPercent": null
 		},
 		"core/TileOverlay.cpp": {
 			"loc": 96,
@@ -4110,11 +4118,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/TileProps.js",
 			"tests": ["packages/engine/test/search-map-runtime.test.js"],
 			"notes": "Mutable search-map flags and actor footprint painting. Material, elevation, and lighting remain pending.",
-			"round": 366
+			"round": 366,
+			"portPercent": null
 		},
 		"core/TileProps.h": {
 			"loc": 161,
@@ -4122,11 +4130,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/TileProps.js",
 			"tests": ["packages/engine/test/search-map-runtime.test.js"],
 			"notes": "Search-map storage and query over decoded SR flags. Other tile properties remain pending.",
-			"round": 366
+			"round": 366,
+			"portPercent": null
 		},
 		"core/Timer.h": {
 			"loc": 81,
@@ -4142,11 +4150,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/TraversabilityCache.js",
 			"notes": "Footprint bounds and token snapshot construction. Incremental invalidation remains pending.",
 			"tests": ["packages/engine/test/find-path.test.js"],
-			"round": 367
+			"round": 367,
+			"portPercent": null
 		},
 		"core/TraversabilityCache.h": {
 			"loc": 209,
@@ -4154,11 +4162,11 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"portPercent": null,
 			"target": "packages/engine/src/core/TraversabilityCache.js",
 			"notes": "Actor footprint and cell tokens. Incremental cache state remains pending.",
 			"tests": ["packages/engine/test/find-path.test.js"],
-			"round": 367
+			"round": 367,
+			"portPercent": null
 		},
 		"core/TypeID.h": {
 			"loc": 18,
@@ -4230,14 +4238,14 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/WorldMap.js",
 			"tests": [
 				"packages/engine/test/worldmap.test.js",
 				"packages/engine/test/area-transfer.test.js"
 			],
 			"round": 364,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core ResRef area lookup is case-insensitive."
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core ResRef area lookup is case-insensitive.",
+			"portPercent": 100
 		},
 		"core/WorldMap.h": {
 			"loc": 203,
@@ -4245,11 +4253,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/WorldMap.js",
 			"tests": ["packages/engine/test/worldmap.test.js"],
 			"round": 319,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core"
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in @grb/core",
+			"portPercent": 100
 		},
 		"core/WorldMapMgr.h": {
 			"loc": 38,
@@ -4257,11 +4265,11 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ResourceMgr.js",
 			"tests": ["packages/engine/test/table.test.js"],
 			"round": 318,
-			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial"
+			"notes": "abstract loader contract; concrete decode in @grb/core parsers; ItemMgr loads tooltip/itemexcl/itemdial",
+			"portPercent": 100
 		},
 		"includes/attributes.h": {
 			"loc": 27,
@@ -4269,9 +4277,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "compiler attributes — no JS counterpart",
-			"round": 309
+			"round": 309,
+			"purpose": "compiler attributes — no JS counterpart",
+			"portPercent": 100
 		},
 		"includes/CircularBuffer.h": {
 			"loc": 72,
@@ -4279,11 +4288,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/CircularBuffer.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
-			"notes": "unique move-to-back, front eviction, newest-first Retrieve"
+			"notes": "unique move-to-back, front eviction, newest-first Retrieve",
+			"portPercent": 100
 		},
 		"includes/CocoaWrapper.h": {
 			"loc": 42,
@@ -4291,9 +4300,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "macOS glue — host-side",
-			"round": 309
+			"round": 309,
+			"purpose": "macOS glue — host-side",
+			"portPercent": 100
 		},
 		"includes/damages.h": {
 			"loc": 45,
@@ -4301,10 +4311,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/damages.js",
 			"tests": ["packages/engine/test/constants.test.js"],
-			"round": 311
+			"round": 311,
+			"portPercent": 100
 		},
 		"includes/defsounds.h": {
 			"loc": 49,
@@ -4312,10 +4322,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/defsounds.js",
 			"tests": ["packages/engine/test/constants.test.js"],
-			"round": 311
+			"round": 311,
+			"portPercent": 100
 		},
 		"includes/errors.h": {
 			"loc": 17,
@@ -4323,10 +4333,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/errors.js",
 			"tests": ["packages/engine/test/globals.test.js"],
-			"round": 309
+			"round": 309,
+			"portPercent": 100
 		},
 		"includes/exports.h": {
 			"loc": 68,
@@ -4334,9 +4344,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "DLL export macros — ESM exports",
-			"round": 309
+			"round": 309,
+			"purpose": "DLL export macros — ESM exports",
+			"portPercent": 100
 		},
 		"includes/fmt/args.h": {
 			"loc": 221,
@@ -4344,9 +4355,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/base.h": {
 			"loc": 3011,
@@ -4354,9 +4366,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/chrono.h": {
 			"loc": 2247,
@@ -4364,9 +4377,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/color.h": {
 			"loc": 638,
@@ -4374,9 +4388,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/compile.h": {
 			"loc": 589,
@@ -4384,9 +4399,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/core.h": {
 			"loc": 6,
@@ -4394,9 +4410,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
-			"round": 312
+			"round": 312,
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/format-inl.h": {
 			"loc": 1949,
@@ -4404,9 +4421,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/format.h": {
 			"loc": 4396,
@@ -4414,9 +4432,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/os.h": {
 			"loc": 428,
@@ -4424,9 +4443,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/ostream.h": {
 			"loc": 168,
@@ -4434,9 +4454,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/printf.h": {
 			"loc": 625,
@@ -4444,9 +4465,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/ranges.h": {
 			"loc": 852,
@@ -4454,9 +4476,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/std.h": {
 			"loc": 728,
@@ -4464,9 +4487,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/fmt/xchar.h": {
 			"loc": 357,
@@ -4474,9 +4498,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent"
+			"notes": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"purpose": "vendored fmtlib (Victor Zverovich, MIT) — third-party formatting infrastructure, not GemRB behavior; JS template literals are the equivalent",
+			"portPercent": 100
 		},
 		"includes/globals.h": {
 			"loc": 324,
@@ -4484,11 +4509,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/globals.js",
 			"tests": ["packages/engine/test/globals.test.js"],
 			"round": 309,
-			"notes": "GFFlags registry + BitOp/SetBits + strto*; Distance/Feet2Pixels family ported in Core.js (round 310)"
+			"notes": "GFFlags registry + BitOp/SetBits + strto*; Distance/Feet2Pixels family ported in Core.js (round 310)",
+			"portPercent": 100
 		},
 		"includes/ie_cursors.h": {
 			"loc": 48,
@@ -4496,10 +4521,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/ie_cursors.js",
 			"tests": ["packages/engine/test/constants.test.js"],
-			"round": 311
+			"round": 311,
+			"portPercent": 100
 		},
 		"includes/ie_feats.h": {
 			"loc": 95,
@@ -4507,11 +4532,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/ie_feats.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311,
-			"notes": "75 feat indices + count 96"
+			"notes": "75 feat indices + count 96",
+			"portPercent": 100
 		},
 		"includes/ie_stats.h": {
 			"loc": 565,
@@ -4519,11 +4544,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/ie_stats.js",
 			"tests": ["packages/engine/test/core.test.js"],
 			"round": 337,
-			"notes": "486 constants mechanically transcribed (EA/GEN/GENDER/SEX/STATE/EXTSTATE/MC/AL + all IE_* stat ids); composites >>> 0"
+			"notes": "486 constants mechanically transcribed (EA/GEN/GENDER/SEX/STATE/EXTSTATE/MC/AL + all IE_* stat ids); composites >>> 0",
+			"portPercent": 100
 		},
 		"includes/ie_types.h": {
 			"loc": 257,
@@ -4531,11 +4556,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/ie_types.js",
 			"tests": ["packages/engine/test/ie-types.test.js"],
 			"round": 309,
-			"notes": "ieStrRef + ieVarsMap + MakeVariable + DiffMode; ie* aliases are the masking conventions"
+			"notes": "ieStrRef + ieVarsMap + MakeVariable + DiffMode; ie* aliases are the masking conventions",
+			"portPercent": 100
 		},
 		"includes/opcode_params.h": {
 			"loc": 290,
@@ -4543,11 +4568,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/opcode_params.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "RPD/COND/EYE/SS vocabularies (174) + PI portrait icons (73)"
+			"notes": "RPD/COND/EYE/SS vocabularies (174) + PI portrait icons (73)",
+			"portPercent": 100
 		},
 		"includes/overlays.h": {
 			"loc": 51,
@@ -4555,10 +4580,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/overlays.js",
 			"tests": ["packages/engine/test/constants.test.js"],
-			"round": 311
+			"round": 311,
+			"portPercent": 100
 		},
 		"includes/Platform.h": {
 			"loc": 29,
@@ -4566,9 +4591,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "OS detection — platform adapters (platform-interface.md)",
-			"round": 309
+			"round": 309,
+			"purpose": "OS detection — platform adapters (platform-interface.md)",
+			"portPercent": 100
 		},
 		"includes/plugindef.h": {
 			"loc": 210,
@@ -4576,9 +4602,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 312,
-			"notes": "plugin registration macros — plain ESM imports (AGENTS mock table)"
+			"notes": "plugin registration macros — plain ESM imports (AGENTS mock table)",
+			"purpose": "plugin registration macros — plain ESM imports (AGENTS mock table)",
+			"portPercent": 100
 		},
 		"includes/Plugins/ImporterPlugin.h": {
 			"loc": 41,
@@ -4586,9 +4613,10 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
-			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
-			"round": 309
+			"round": 309,
+			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"portPercent": 0
 		},
 		"includes/Plugins/IndexedArchive.h": {
 			"loc": 24,
@@ -4596,9 +4624,10 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
-			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
-			"round": 309
+			"round": 309,
+			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"portPercent": 0
 		},
 		"includes/Plugins/TileMapMgr.h": {
 			"loc": 33,
@@ -4606,9 +4635,10 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
-			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
-			"round": 309
+			"round": 309,
+			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"portPercent": 0
 		},
 		"includes/Plugins/TileSetMgr.h": {
 			"loc": 27,
@@ -4616,9 +4646,10 @@
 			"kind": "seam",
 			"wave": 0,
 			"status": "not-started",
-			"portPercent": 0,
 			"notes": "plugin interfaces — plain ESM imports (AGENTS mock table)",
-			"round": 309
+			"round": 309,
+			"purpose": "plugin interfaces — plain ESM imports (AGENTS mock table)",
+			"portPercent": 0
 		},
 		"includes/Predicates.h": {
 			"loc": 68,
@@ -4626,9 +4657,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"round": 311,
-			"notes": "C++ predicate templates (And/Or compound) — JS function composition is the direct equivalent (p1(x) && p2(x)); no runtime machinery"
+			"notes": "C++ predicate templates (And/Or compound) — JS function composition is the direct equivalent (p1(x) && p2(x)); no runtime machinery",
+			"purpose": "C++ predicate templates (And/Or compound) — JS function composition is the direct equivalent (p1(x) && p2(x)); no runtime machinery",
+			"portPercent": 100
 		},
 		"includes/RGBAColor.h": {
 			"loc": 112,
@@ -4636,11 +4668,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/RGBAColor.js",
 			"tests": ["packages/engine/test/color-palette.test.js"],
 			"round": 311,
-			"notes": "g/b swap quirk in +,-,/ kept; +=/*= member-wise; uchar wrap; ColorOrange=yellow"
+			"notes": "g/b swap quirk in +,-,/ kept; +=/*= member-wise; uchar wrap; ColorOrange=yellow",
+			"portPercent": 100
 		},
 		"includes/SClassID.h": {
 			"loc": 93,
@@ -4648,11 +4680,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/SClassID.js",
 			"tests": ["packages/engine/test/constants.test.js"],
 			"round": 311,
-			"notes": "resource class IDs + PLUGIN enum"
+			"notes": "resource class IDs + PLUGIN enum",
+			"portPercent": 100
 		},
 		"includes/strrefs.h": {
 			"loc": 229,
@@ -4660,11 +4692,11 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/strrefs.js",
 			"tests": ["packages/engine/test/streams.test.js"],
 			"round": 312,
-			"notes": "HCStrings strings.2da indices (201)"
+			"notes": "HCStrings strings.2da indices (201)",
+			"portPercent": 100
 		},
 		"includes/versions.h": {
 			"loc": 34,
@@ -4672,10 +4704,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/core/versions.js",
 			"tests": ["packages/engine/test/ie-types.test.js"],
-			"round": 309
+			"round": 309,
+			"portPercent": 100
 		},
 		"includes/voodooconst.h": {
 			"loc": 53,
@@ -4683,10 +4715,10 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/engine/src/includes/voodooconst.js",
 			"tests": ["packages/engine/test/constants.test.js"],
-			"round": 311
+			"round": 311,
+			"portPercent": 100
 		},
 		"includes/win32def.h": {
 			"loc": 32,
@@ -4694,9 +4726,10 @@
 			"kind": "replaced",
 			"wave": 0,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "Windows type definitions — JS numbers + masking conventions",
-			"round": 309
+			"round": 309,
+			"purpose": "Windows type definitions — JS numbers + masking conventions",
+			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.cpp": {
 			"loc": 200,
@@ -4704,8 +4737,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/table-2da.js"
+			"target": "packages/core/src/formats/table-2da.js",
+			"portPercent": 100
 		},
 		"plugins/2DAImporter/2DAImporter.h": {
 			"loc": 56,
@@ -4713,8 +4746,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/table-2da.js"
+			"target": "packages/core/src/formats/table-2da.js",
+			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.cpp": {
 			"loc": 133,
@@ -4722,8 +4755,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/acm.js"
+			"target": "packages/core/src/formats/acm.js",
+			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.h": {
 			"loc": 62,
@@ -4731,8 +4764,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/acm.js"
+			"target": "packages/core/src/formats/acm.js",
+			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.cpp": {
 			"loc": 177,
@@ -4740,8 +4773,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/acm.js"
+			"target": "packages/core/src/formats/acm.js",
+			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.h": {
 			"loc": 34,
@@ -4749,8 +4782,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/acm.js"
+			"target": "packages/core/src/formats/acm.js",
+			"portPercent": 100
 		},
 		"plugins/ACMReader/general.h": {
 			"loc": 21,
@@ -4758,8 +4791,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/acm.js"
+			"target": "packages/core/src/formats/acm.js",
+			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.cpp": {
 			"loc": 430,
@@ -4767,8 +4800,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/acm.js"
+			"target": "packages/core/src/formats/acm.js",
+			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.h": {
 			"loc": 80,
@@ -4776,8 +4809,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/acm.js"
+			"target": "packages/core/src/formats/acm.js",
+			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.cpp": {
 			"loc": 2621,
@@ -4785,12 +4818,12 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
 			"target": "packages/core/src/formats/are.js",
 			"round": 372,
 			"notes": "Read, preserve and write the raw explored mask, with runtime clipping to WED dimensions.",
 			"tests": ["packages/core/test/are-writer.test.js"],
-			"purpose": "Decode area geometry, entities, encounters, and persistent exploration."
+			"purpose": "Decode area geometry, entities, encounters, and persistent exploration.",
+			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.h": {
 			"loc": 103,
@@ -4798,8 +4831,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/are.js"
+			"target": "packages/core/src/formats/are.js",
+			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMFontManager.cpp": {
 			"loc": 106,
@@ -4807,8 +4840,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bam.js"
+			"target": "packages/core/src/formats/bam.js",
+			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMFontManager.h": {
 			"loc": 36,
@@ -4816,8 +4849,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bam.js"
+			"target": "packages/core/src/formats/bam.js",
+			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMImporter.cpp": {
 			"loc": 298,
@@ -4825,8 +4858,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bam.js"
+			"target": "packages/core/src/formats/bam.js",
+			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMImporter.h": {
 			"loc": 78,
@@ -4834,8 +4867,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bam.js"
+			"target": "packages/core/src/formats/bam.js",
+			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.cpp": {
 			"loc": 195,
@@ -4843,8 +4876,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bif.js"
+			"target": "packages/core/src/formats/bif.js",
+			"portPercent": 100
 		},
 		"plugins/BIFImporter/BIFImporter.h": {
 			"loc": 55,
@@ -4852,8 +4885,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bif.js"
+			"target": "packages/core/src/formats/bif.js",
+			"portPercent": 100
 		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
 			"loc": 1469,
@@ -4861,8 +4894,8 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "movie playback — host <video>/skip (PlayMovie stub, mock table)"
+			"notes": "movie playback — host <video>/skip (PlayMovie stub, mock table)",
+			"portPercent": 0
 		},
 		"plugins/BIKPlayer/BIKPlayer.h": {
 			"loc": 277,
@@ -4966,8 +4999,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bmp.js"
+			"target": "packages/core/src/formats/bmp.js",
+			"portPercent": 100
 		},
 		"plugins/BMPImporter/BMPImporter.h": {
 			"loc": 51,
@@ -4975,8 +5008,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/bmp.js"
+			"target": "packages/core/src/formats/bmp.js",
+			"portPercent": 100
 		},
 		"plugins/BMPWriter/BMPWriter.cpp": {
 			"loc": 57,
@@ -4984,8 +5017,8 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "save-preview BMPs omitted (mock table); portraits carried as bytes"
+			"notes": "save-preview BMPs omitted (mock table); portraits carried as bytes",
+			"portPercent": 0
 		},
 		"plugins/BMPWriter/BMPWriter.h": {
 			"loc": 16,
@@ -5001,8 +5034,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/chu.js"
+			"target": "packages/core/src/formats/chu.js",
+			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.h": {
 			"loc": 35,
@@ -5010,8 +5043,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/chu.js"
+			"target": "packages/core/src/formats/chu.js",
+			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.cpp": {
 			"loc": 2794,
@@ -5019,8 +5052,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/cre.js"
+			"target": "packages/core/src/formats/cre.js",
+			"portPercent": 100
 		},
 		"plugins/CREImporter/CREImporter.h": {
 			"loc": 104,
@@ -5028,8 +5061,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/cre.js"
+			"target": "packages/core/src/formats/cre.js",
+			"portPercent": 100
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.cpp": {
 			"loc": 137,
@@ -5037,9 +5070,9 @@
 			"kind": "seam",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
 			"notes": "loose-file/override source — @grb/core directory-source.js",
-			"round": 320
+			"round": 320,
+			"portPercent": 100
 		},
 		"plugins/DirectoryImporter/DirectoryImporter.h": {
 			"loc": 55,
@@ -5055,11 +5088,11 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/core/src/formats/dlg.js",
 			"tests": ["packages/core/test/dlg.test.js", "packages/engine/test/dialog.test.js"],
 			"round": 345,
-			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js."
+			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js.",
+			"portPercent": 100
 		},
 		"plugins/DLGImporter/DLGImporter.h": {
 			"loc": 47,
@@ -5067,11 +5100,11 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"portPercent": 100,
 			"target": "packages/core/src/formats/dlg.js",
 			"tests": ["packages/core/test/dlg.test.js", "packages/engine/test/dialog.test.js"],
 			"round": 345,
-			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js."
+			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js.",
+			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.cpp": {
 			"loc": 292,
@@ -5079,8 +5112,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/effect.js"
+			"target": "packages/core/src/formats/effect.js",
+			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.h": {
 			"loc": 36,
@@ -5088,8 +5121,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/effect.js"
+			"target": "packages/core/src/formats/effect.js",
+			"portPercent": 100
 		},
 		"plugins/FXOpcodes/FXOpcodes.cpp": {
 			"loc": 8678,
@@ -5097,15 +5130,16 @@
 			"kind": "port",
 			"wave": 3,
 			"status": "partial",
-			"portPercent": null,
-			"notes": "handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode, AC-vs-damage-type bits, 10 state setters/cures, Icon:Display/Disable, CurrentHPModifier, Hold family, + Damage (op 12) riding the Actor damage pipeline MoveToArea (186) covers deferred NPC travel and effect reinitialization.",
+			"notes": "handler batch 57 of ~376: 6 main-ability mods, 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy, Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode, AC-vs-damage-type bits, 10 state setters/cures, Icon:Display/Disable, CurrentHPModifier, Hold family, + Damage (op 12) riding the Actor damage pipeline MoveToArea (186) covers deferred NPC travel and effect reinitialization. Protection:String (267) clears Parameter2.",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
 			"tests": [
 				"packages/engine/test/fxopcodes.test.js",
-				"packages/engine/test/movement-effect.test.js"
+				"packages/engine/test/movement-effect.test.js",
+				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 365,
-			"purpose": "Apply the shared Infinity Engine spell and item effect opcodes."
+			"round": 376,
+			"purpose": "Apply the shared Infinity Engine spell and item effect opcodes.",
+			"portPercent": null
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
 			"loc": 1262,
@@ -5113,8 +5147,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/gam.js"
+			"target": "packages/core/src/formats/gam.js",
+			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.h": {
 			"loc": 74,
@@ -5122,8 +5156,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/gam.js"
+			"target": "packages/core/src/formats/gam.js",
+			"portPercent": 100
 		},
 		"plugins/GUIScript/GUIScript.cpp": {
 			"loc": 13588,
@@ -5131,8 +5165,8 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe"
+			"notes": "Python GUI layer replaced by direct JS hosts (AGENTS.md mock table); behavioral equivalence for what scripts observe",
+			"portPercent": 0
 		},
 		"plugins/GUIScript/GUIScript.h": {
 			"loc": 69,
@@ -5188,8 +5222,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/ids.js"
+			"target": "packages/core/src/formats/ids.js",
+			"portPercent": 100
 		},
 		"plugins/IDSImporter/IDSImporter.h": {
 			"loc": 40,
@@ -5197,8 +5231,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/ids.js"
+			"target": "packages/core/src/formats/ids.js",
+			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.cpp": {
 			"loc": 108,
@@ -5222,8 +5256,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/itm.js"
+			"target": "packages/core/src/formats/itm.js",
+			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.h": {
 			"loc": 37,
@@ -5231,8 +5265,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/itm.js"
+			"target": "packages/core/src/formats/itm.js",
+			"portPercent": 100
 		},
 		"plugins/IWDOpcodes/IWDOpcodes.cpp": {
 			"loc": 3373,
@@ -5248,8 +5282,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/key.js"
+			"target": "packages/core/src/formats/key.js",
+			"portPercent": 100
 		},
 		"plugins/KEYImporter/KEYImporter.h": {
 			"loc": 88,
@@ -5257,8 +5291,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/key.js"
+			"target": "packages/core/src/formats/key.js",
+			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.cpp": {
 			"loc": 179,
@@ -5266,8 +5300,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/mos.js"
+			"target": "packages/core/src/formats/mos.js",
+			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.h": {
 			"loc": 59,
@@ -5275,8 +5309,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/mos.js"
+			"target": "packages/core/src/formats/mos.js",
+			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.cpp": {
 			"loc": 287,
@@ -5324,8 +5358,8 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "Interplay MVE movies — host-side/skip"
+			"notes": "Interplay MVE movies — host-side/skip",
+			"portPercent": 0
 		},
 		"plugins/MVEPlayer/MVEPlayer.h": {
 			"loc": 65,
@@ -5357,8 +5391,8 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "null driver — the headless sim's audio-recorder stands in"
+			"notes": "null driver — the headless sim's audio-recorder stands in",
+			"portPercent": 0
 		},
 		"plugins/NullSound/NullSound.h": {
 			"loc": 72,
@@ -5374,8 +5408,8 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "null video source"
+			"notes": "null video source",
+			"portPercent": 0
 		},
 		"plugins/NullSource/NullSource.h": {
 			"loc": 24,
@@ -5407,8 +5441,8 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "OpenAL driver → platform audio adapter"
+			"notes": "OpenAL driver → platform audio adapter",
+			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.h": {
 			"loc": 123,
@@ -5424,8 +5458,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/paperdoll.js"
+			"target": "packages/core/src/formats/paperdoll.js",
+			"portPercent": 100
 		},
 		"plugins/PLTImporter/PLTImporter.h": {
 			"loc": 30,
@@ -5433,8 +5467,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/paperdoll.js"
+			"target": "packages/core/src/formats/paperdoll.js",
+			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.cpp": {
 			"loc": 203,
@@ -5442,8 +5476,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/png.js"
+			"target": "packages/core/src/formats/png.js",
+			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.h": {
 			"loc": 35,
@@ -5451,8 +5485,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/png.js"
+			"target": "packages/core/src/formats/png.js",
+			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.cpp": {
 			"loc": 151,
@@ -5460,8 +5494,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/pro.js"
+			"target": "packages/core/src/formats/pro.js",
+			"portPercent": 100
 		},
 		"plugins/PROImporter/PROImporter.h": {
 			"loc": 35,
@@ -5469,8 +5503,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/pro.js"
+			"target": "packages/core/src/formats/pro.js",
+			"portPercent": 100
 		},
 		"plugins/PSTOpcodes/PSTOpcodes.cpp": {
 			"loc": 1257,
@@ -5502,8 +5536,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/sav.js"
+			"target": "packages/core/src/formats/sav.js",
+			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.h": {
 			"loc": 26,
@@ -5511,8 +5545,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/sav.js"
+			"target": "packages/core/src/formats/sav.js",
+			"portPercent": 100
 		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
 			"loc": 68,
@@ -5544,8 +5578,8 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "SDL audio driver → platform audio adapter"
+			"notes": "SDL audio driver → platform audio adapter",
+			"portPercent": 0
 		},
 		"plugins/SDLAudio/SDLAudio.h": {
 			"loc": 133,
@@ -5697,8 +5731,8 @@
 			"kind": "replaced",
 			"wave": 7,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "SDL/OpenGL video driver → platform-web canvas adapter (platform-interface.md)"
+			"notes": "SDL/OpenGL video driver → platform-web canvas adapter (platform-interface.md)",
+			"portPercent": 0
 		},
 		"plugins/SDLVideo/SDLVideo.h": {
 			"loc": 108,
@@ -5714,8 +5748,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/spl.js"
+			"target": "packages/core/src/formats/spl.js",
+			"portPercent": 100
 		},
 		"plugins/SPLImporter/SPLImporter.h": {
 			"loc": 35,
@@ -5723,8 +5757,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/spl.js"
+			"target": "packages/core/src/formats/spl.js",
+			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.cpp": {
 			"loc": 376,
@@ -5732,8 +5766,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/sto.js"
+			"target": "packages/core/src/formats/sto.js",
+			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.h": {
 			"loc": 48,
@@ -5741,8 +5775,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/sto.js"
+			"target": "packages/core/src/formats/sto.js",
+			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.cpp": {
 			"loc": 217,
@@ -5750,8 +5784,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/tis.js"
+			"target": "packages/core/src/formats/tis.js",
+			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.h": {
 			"loc": 50,
@@ -5759,8 +5793,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/tis.js"
+			"target": "packages/core/src/formats/tis.js",
+			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.cpp": {
 			"loc": 453,
@@ -5768,8 +5802,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/tlk.js"
+			"target": "packages/core/src/formats/tlk.js",
+			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.h": {
 			"loc": 66,
@@ -5777,8 +5811,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/tlk.js"
+			"target": "packages/core/src/formats/tlk.js",
+			"portPercent": 100
 		},
 		"plugins/TLKImporter/TlkOverride.cpp": {
 			"loc": 339,
@@ -5786,8 +5820,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/tlk.js"
+			"target": "packages/core/src/formats/tlk.js",
+			"portPercent": 100
 		},
 		"plugins/TLKImporter/TlkOverride.h": {
 			"loc": 68,
@@ -5795,8 +5829,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/tlk.js"
+			"target": "packages/core/src/formats/tlk.js",
+			"portPercent": 100
 		},
 		"plugins/TTFImporter/Freetype.cpp": {
 			"loc": 45,
@@ -5852,8 +5886,8 @@
 			"kind": "replaced",
 			"wave": 8,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "VLC movie backend — host-side/skip"
+			"notes": "VLC movie backend — host-side/skip",
+			"portPercent": 0
 		},
 		"plugins/VLCPlayer/VLCPlayer.h": {
 			"loc": 62,
@@ -5885,8 +5919,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/wed.js"
+			"target": "packages/core/src/formats/wed.js",
+			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.h": {
 			"loc": 74,
@@ -5894,8 +5928,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/wed.js"
+			"target": "packages/core/src/formats/wed.js",
+			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.cpp": {
 			"loc": 399,
@@ -5903,8 +5937,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/wmp.js"
+			"target": "packages/core/src/formats/wmp.js",
+			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.h": {
 			"loc": 53,
@@ -5912,8 +5946,8 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"portPercent": 100,
-			"target": "packages/core/src/formats/wmp.js"
+			"target": "packages/core/src/formats/wmp.js",
+			"portPercent": 100
 		},
 		"plugins/ZLibManager/ZLibManager.cpp": {
 			"loc": 133,
@@ -5921,8 +5955,8 @@
 			"kind": "replaced",
 			"wave": 1,
 			"status": "not-started",
-			"portPercent": 0,
-			"notes": "zlib wrapper → platform compression adapters (node:zlib / CompressionStream)"
+			"notes": "zlib wrapper → platform compression adapters (node:zlib / CompressionStream)",
+			"portPercent": 0
 		},
 		"plugins/ZLibManager/ZLibManager.h": {
 			"loc": 24,
@@ -5993,6 +6027,19 @@
 		"packages/engine/src/core/GameScript/JournalLinks.js": {
 			"sources": ["core/GameScript/Actions.cpp"],
 			"purpose": "BCS quest journal updates."
+		},
+		"packages/engine/src/core/ResourceMgr.js": {
+			"sources": [
+				"core/ActorMgr.h",
+				"core/AnimationMgr.h",
+				"core/EffectMgr.h",
+				"core/ItemMgr.cpp",
+				"core/ItemMgr.h",
+				"core/SpellMgr.h",
+				"core/StoreMgr.h",
+				"core/WorldMapMgr.h"
+			],
+			"purpose": "Resource-loader contracts for the manager singletons; concrete decode lives in the @grb/core parsers."
 		}
 	},
 	"meta": {
@@ -6000,7 +6047,7 @@
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
 		"round": 308,
-		"updated": "2026-11-13",
+		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
 	"pending": [
@@ -6038,9 +6085,9 @@
 		{
 			"id": "party-rest-orchestration",
 			"priority": "P2",
-			"title": "Party healing spells and rest presentation",
-			"detail": "Direct rest checks and recovery consume authored encounters. Port CastOnRest, rest dreams, healed-message protection and the remaining AdvanceTime limbs.",
-			"cites": ["Game.cpp:1429–1513", "Game.cpp:1849–1953"],
+			"title": "AdvanceTime limbs: door closing and map transitions",
+			"detail": "CastOnRest, rest dreams and healed-message protection landed r376 (Rest.js, Game.js). AdvanceTime still defers door closing and map/tileset transitions (Game.cpp:1429–1513).",
+			"cites": ["Game.cpp:1429–1513"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

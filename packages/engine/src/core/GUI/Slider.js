@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/GUI/Slider.cpp
+// Upstream: core/GUI/Slider.cpp core/GUI/Slider.h
 // Purpose: Slider implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7

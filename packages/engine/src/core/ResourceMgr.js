@@ -1,6 +1,6 @@
 // GemRB port metadata (generated)
 // Upstream: core/ActorMgr.h core/AnimationMgr.h core/EffectMgr.h (+5 in file index)
-// Purpose: ActorMgr declarations for core engine behavior.
+// Purpose: Resource-loader contracts for the manager singletons; concrete decode lives in the @grb/core parsers.
 // Readiness: 100% (verified)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md

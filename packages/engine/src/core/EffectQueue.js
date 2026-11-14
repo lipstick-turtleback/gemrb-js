@@ -1,5 +1,5 @@
 // GemRB port metadata (generated)
-// Upstream: core/EffectQueue.cpp
+// Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
 // Readiness: partial, unmeasured
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
@@ -588,7 +588,9 @@ export class EffectQueue {
 			// Protection:String (EffectQueue.cpp:1242). Retain the injected lookup for hosts.
 			const protection = s.resolveEffect({ name: "Protection:String", opcode: -1 });
 			if (
-				!(protection >= 0 && target.fxqueue?.hasOpcodeWithParamPair(protection, fx.Parameter1, 0)) &&
+				!(
+					protection >= 0 && target.fxqueue?.hasOpcodeWithParamPair(protection, fx.Parameter1, 0)
+				) &&
 				!s.hasEffectWithParamPair(target, fx.Parameter1, 0)
 			) {
 				s.displayString(ed.strref, target);

@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 /**
  * SPL (spell) parser for the "SPL V1  " format used by BG2 disc data.
  *

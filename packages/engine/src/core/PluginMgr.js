@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/PluginMgr.cpp
+// Upstream: core/PluginMgr.cpp core/PluginMgr.h
 // Purpose: PluginMgr implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 8

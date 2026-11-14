@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/BAMImporter/BAMImporter.cpp
+// Upstream: plugins/BAMImporter/BAMImporter.cpp plugins/BAMImporter/BAMImporter.h
 // Purpose: BAMImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 1; target packages/core/src/formats/bam.js

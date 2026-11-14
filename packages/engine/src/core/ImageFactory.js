@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/ImageFactory.cpp
+// Upstream: core/ImageFactory.cpp core/ImageFactory.h
 // Purpose: ImageFactory implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 8

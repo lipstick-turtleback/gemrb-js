@@ -27,14 +27,14 @@ covers yet.
 
 ### Relationship to the sibling audits
 
-| Doc                                                                                | Axis                                          | This plan's use                                                        |
-| ---------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------- |
-| [full-port-plan.md](./full-port-plan.md)                                           | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there                          |
-| [Archived format audit](archive/format-coverage.md)                                         | per-format **byte** audit (parsers)           | historical audit evidence for format consumers |
-| [correctness-audit.md](./correctness-audit.md)                                     | constant **tables** vs oracle headers         | every table found in a pass gets a row there                           |
-| [Port status](port-status.md) | Current feature gaps and priorities | Record findings in the ledger pending queue |
-| [mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay **rules** evidence format            | reuse its evidence format for behavior pins                            |
-| [port-manifest.json](../../port-manifest.json)                                     | machine-readable source→target status         | every pass updates it; it is the progress ledger                       |
+| Doc                                                                                | Axis                                          | This plan's use                                  |
+| ---------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------ |
+| [full-port-plan.md](./full-port-plan.md)                                           | strategy + C++→JS conventions + subsystem map | the L0 map and priority order come from there    |
+| [Archived format audit](archive/format-coverage.md)                                | per-format **byte** audit (parsers)           | historical audit evidence for format consumers   |
+| [correctness-audit.md](./correctness-audit.md)                                     | constant **tables** vs oracle headers         | every table found in a pass gets a row there     |
+| [Port status](port-status.md)                                                      | Current feature gaps and priorities           | Record findings in the ledger pending queue      |
+| [mechanics-verification-checklist.md](./specs/mechanics-verification-checklist.md) | gameplay **rules** evidence format            | reuse its evidence format for behavior pins      |
+| [port-manifest.json](../../port-manifest.json)                                     | machine-readable source→target status         | every pass updates it; it is the progress ledger |
 
 ## 2. The recursion
 

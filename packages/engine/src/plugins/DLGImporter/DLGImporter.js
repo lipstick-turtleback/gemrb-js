@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/DLGImporter/DLGImporter.cpp
+// Upstream: plugins/DLGImporter/DLGImporter.cpp plugins/DLGImporter/DLGImporter.h
 // Purpose: DLGImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1; target packages/core/src/formats/dlg.js

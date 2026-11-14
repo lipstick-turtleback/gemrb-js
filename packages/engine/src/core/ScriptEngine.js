@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/ScriptEngine.cpp
+// Upstream: core/ScriptEngine.cpp core/ScriptEngine.h
 // Purpose: ScriptEngine implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 8

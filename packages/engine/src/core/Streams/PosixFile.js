@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/Streams/PosixFile.cpp
+// Upstream: core/Streams/PosixFile.cpp core/Streams/PosixFile.h
 // Purpose: PosixFile implementation for binary resource stream I/O.
 // Readiness: replaced
 // Priority: wave 0

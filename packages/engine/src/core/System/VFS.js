@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/System/VFS.cpp
+// Upstream: core/System/VFS.cpp core/System/VFS.h
 // Purpose: VFS implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 8

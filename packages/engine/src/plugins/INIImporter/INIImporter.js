@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/INIImporter/INIImporter.cpp
+// Upstream: plugins/INIImporter/INIImporter.cpp plugins/INIImporter/INIImporter.h
 // Purpose: INIImporter implementation for resource or engine plugin behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 1

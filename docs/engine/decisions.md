@@ -64,3 +64,30 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Registered the five direct rest script actions. RestPartyEx uses the
   unsigned gold subtraction and the fee-controlled inn dream
   (`Actions.cpp:5520–5570`).
+
+## 2026-11-14 — round 376: rest completion; file index and merged header counterparts
+
+- Completed the party-rest presentation chain: CastOnRest spell selection
+  (group heal-all first, then strongest single-target healing, then
+  round-robin utility; splspec flags/amount/limit with the caster-level
+  bonus cap), rest dreams (player1d cutscene priority, drmtxt2
+  chapter/chance gates and the reputation power grant, restmov.2da with
+  ARE dream overrides) and the healed-message Protection:String window
+  (strref 14022, one round, instant/limited) plus the opcode's Parameter2
+  clear (`Game.cpp:1705–1741,1956–1989,2014–2134`,
+  `FXOpcodes.cpp:7332–7336`). Cast delivery, dream scripts and movie
+  playback stay injected until the direct casting/presentation pipelines
+  land. AdvanceTime still defers door closing and map transitions.
+- The file-index pass landed in the same commit: every oracle source has a
+  ledger entry with readiness (`portPercent`), wave and purpose;
+  `npm run port:files` renders [port-files.md](port-files.md) and
+  synchronizes a compact generated header (upstream link, purpose,
+  readiness, wave) into each counterpart. Stale status docs moved to
+  [archive/](archive/README.md).
+- **Merged `.h.js` counterparts into their `.js` modules** (owner
+  decision): JS has no separate declaration files, so `X.cpp` + `X.h`
+  share `X.js`; the mirror convention strips both extensions. Standalone
+  headers keep a plain `X.js` (or their recorded target);
+  C++-infrastructure headers carry their language-equivalence note as the
+  purpose. Removed all 290 comment-only `.h.js` placeholders; the ledger
+  still tracks every `.h` source individually.

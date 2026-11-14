@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/OGGReader/OGGReader.cpp
+// Upstream: plugins/OGGReader/OGGReader.cpp plugins/OGGReader/OGGReader.h
 // Purpose: OGGReader implementation for resource or engine plugin behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 1

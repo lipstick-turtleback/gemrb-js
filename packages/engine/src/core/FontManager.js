@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/FontManager.cpp
+// Upstream: core/FontManager.cpp core/FontManager.h
 // Purpose: FontManager implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 6

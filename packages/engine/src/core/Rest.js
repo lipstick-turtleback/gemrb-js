@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 import { IE } from "../includes/ie_stats.js";
 import { SpecialSpell } from "./GameData.js";
 

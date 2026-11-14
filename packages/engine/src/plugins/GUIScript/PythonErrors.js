@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/GUIScript/PythonErrors.cpp
+// Upstream: plugins/GUIScript/PythonErrors.cpp plugins/GUIScript/PythonErrors.h
 // Purpose: PythonErrors implementation for resource or engine plugin behavior.
 // Readiness: replaced
 // Priority: wave 7

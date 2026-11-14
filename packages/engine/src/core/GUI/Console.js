@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/GUI/Console.cpp
+// Upstream: core/GUI/Console.cpp core/GUI/Console.h
 // Purpose: Console implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7

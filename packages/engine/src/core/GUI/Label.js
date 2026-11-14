@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/GUI/Label.cpp
+// Upstream: core/GUI/Label.cpp core/GUI/Label.h
 // Purpose: Label implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7

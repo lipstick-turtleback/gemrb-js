@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/Light.cpp
+// Upstream: core/Light.cpp core/Light.h
 // Purpose: Light implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 6

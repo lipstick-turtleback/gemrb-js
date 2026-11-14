@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 import { GFFlags } from "../globals.js";
 import { AF_MERGESTRINGS, TF_MERGESTRINGS } from "./ScriptFlags.js";
 

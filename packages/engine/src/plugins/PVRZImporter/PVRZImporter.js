@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: plugins/PVRZImporter/PVRZImporter.cpp
+// Upstream: plugins/PVRZImporter/PVRZImporter.cpp plugins/PVRZImporter/PVRZImporter.h
 // Purpose: PVRZImporter implementation for resource or engine plugin behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 1

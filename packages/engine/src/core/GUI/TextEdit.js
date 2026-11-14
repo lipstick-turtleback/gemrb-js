@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/GUI/TextEdit.cpp
+// Upstream: core/GUI/TextEdit.cpp core/GUI/TextEdit.h
 // Purpose: TextEdit implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7

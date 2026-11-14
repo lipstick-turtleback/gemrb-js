@@ -578,8 +578,8 @@ export class Game extends Scriptable {
 		const areaMovie = areaDependent ? map?.dreams?.[Number(this.isDay())] : "";
 		if (areaMovie) return areaMovie;
 		const row = areaDependent ? ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3 : dream;
-		const table = this.services.gameData?.loadTable?.("restmov", true) ??
-			this.services.loadTable?.("restmov");
+		const table =
+			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
 		return table?.queryField(row, 0) ?? "********";
 	}
 
@@ -587,7 +587,7 @@ export class Game extends Scriptable {
 	playRestDream(dream, map) {
 		if (dream < 0) return false;
 		const { gameData, playMovie, playRestDream: legacy } = this.services;
-				const runtime = this.services.scriptRuntime ?? this.getPC(0, true)?.services.scriptRuntime;
+		const runtime = this.services.scriptRuntime ?? this.getPC(0, true)?.services.scriptRuntime;
 		let cutscene = false;
 		if (this.services.hasRestDreamScript?.()) {
 			const sender = this.getPC(0, true);

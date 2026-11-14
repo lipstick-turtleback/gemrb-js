@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/Animation.cpp
+// Upstream: core/Animation.cpp core/Animation.h
 // Purpose: Animation implementation for core engine behavior.
 // Readiness: 0% (not-started)
 // Priority: wave 6

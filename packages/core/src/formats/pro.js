@@ -7,7 +7,6 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-
 /**
  * PRO (projectile) parser for the "PRO V1.0" format used by BG2 disc data.
  *
