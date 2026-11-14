@@ -1793,3 +1793,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   58%: the cache/table/store slice plus the small lookups are ported; the
   remainder is LoadCreature + animation/sprite/factory (host presentation)
   and the itemsnd/colors/areaalias/spellprot/itemuse/fist/monk readers.
+
+## 2026-11-14 — round 540: Inventory equip-state queries + assessment (Batch 164)
+
+- Ported seven Inventory leaves (Inventory.cpp): FistsEquipped (:1546),
+  MagicSlotEquipped (:1551), the private GetItemPointer (:66, JS returns a
+  {creItem,item} pair instead of an out-param), GetShieldItemType (:1674) /
+  GetArmorItemType (:1690) (0xffff when absent), GetEquipExclusion (:1896),
+  ProvidesCriticalAversion (:2123 — TOGGLE_CRITS xor isHelmet: a plain helmet
+  averts crits, a toggle helmet disables aversion), FindStealableItem (:2095 —
+  random start, odd→up/even→down walk, slot-flag bit 1, wielded/shield
+  exclusion, ITM_STEALING mask :2094). New svc seams: roll/querySlotFlags/
+  querySlot with deterministic defaults. Upstream FreeItem calls are RCCache
+  plumbing — the engine cache owns item lifetime (same convention as the
+  storage slice) — 5 more test groups.
+- Assessed the previously-unmeasured Inventory.cpp at 54% and Inventory.h at
+  57%: the storage slice plus these queries are ported; the remainder is the
+  equip/weapon-animation family (EquipItem/WhyCantEquip/CacheWeaponInfo/
+  GetUsedWeapon/FindRanged*/DropItemAtLocation/GetEquipmentInfo/…).

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Inventory.cpp core/Inventory.h
 // Purpose: Inventory implementation for core engine behavior.
-// Readiness: partial, unmeasured
+// Readiness: 54% (partial) / 57% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -131,7 +131,7 @@ export class CREItem {
 import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { GFFlags, setBits } from "./globals.js";
-import { IE_ITEM_RECHARGE } from "./Item.js";
+import { IE_ITEM, IE_ITEM_RECHARGE } from "./Item.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
@@ -288,6 +288,9 @@ export class Inventory {
 			breakItemSlot: (slot) => this.killSlot(slot),
 			removeSlotEffects: () => {},
 			cacheAllWeaponInfo: () => {},
+			roll: (dice, _sides, adj) => (adj | 0) + dice, // FindStealableItem start pick
+			querySlotFlags: () => 0, // slottypes flags; bit 1 = stealable slot
+			querySlot: (slot) => slot, // inventory index → real equip slot
 			...this.services,
 		};
 	}
@@ -797,6 +800,113 @@ export class Inventory {
 		this.Equipped = source.getEquipped();
 		this.EquippedHeader = source.getEquippedHeader();
 		this.calculateWeight();
+	}
+
+	// --- equip-state queries + thieving/critical helpers (round 540) ---
+	// Upstream frees the loaded Item via gamedata->FreeItem after each read;
+	// that is RCCache plumbing — the engine cache owns the lifetime, so the
+	// port only loads (same convention as killSlot/countItems above).
+
+	/** FistsEquipped (Inventory.cpp:1546–1549). */
+	fistsEquipped() {
+		return this.Equipped === IW_NO_EQUIPPED;
+	}
+
+	/** MagicSlotEquipped (Inventory.cpp:1551–1557). */
+	magicSlotEquipped() {
+		const slot = Inventory.getMagicSlot();
+		if (slot !== -1) return this.Slots[slot] != null;
+		return false;
+	}
+
+	/**
+	 * GetItemPointer (Inventory.cpp:66–72) — the slot's CREItem plus its
+	 * loaded Item, or null when the slot is empty / resref-less / unloadable.
+	 * JS has no out-params, so both come back in one object.
+	 */
+	#getItemPointer(slot) {
+		const creItem = this.getSlotItem(slot);
+		if (!creItem || creItem.ItemResRef === "") return null;
+		const item = this.svc().getItem(creItem.ItemResRef);
+		if (!item) return null;
+		return { creItem, item };
+	}
+
+	/** GetShieldItemType (Inventory.cpp:1674–1689) — 0xffff when absent. */
+	getShieldItemType() {
+		const slotNum = this.getShieldSlot();
+		if (slotNum < 0) return 0xffff;
+		const ptr = this.#getItemPointer(slotNum);
+		if (!ptr) return 0xffff;
+		return ptr.item.ItemType;
+	}
+
+	/** GetArmorItemType (Inventory.cpp:1690–1705) — 0xffff when absent. */
+	getArmorItemType() {
+		const slotNum = Inventory.getArmorSlot();
+		if (slotNum < 0) return 0xffff;
+		const ptr = this.#getItemPointer(slotNum);
+		if (!ptr) return 0xffff;
+		return ptr.item.ItemType;
+	}
+
+	/** GetEquipExclusion (Inventory.cpp:1896–1910). */
+	getEquipExclusion(index) {
+		if (index < 0) return this.ItemExcl;
+		const ptr = this.#getItemPointer(index);
+		if (!ptr) return this.ItemExcl;
+		return this.ItemExcl & ~ptr.item.ItemExcl;
+	}
+
+	/**
+	 * ProvidesCriticalAversion (Inventory.cpp:2123–2151) — an item with
+	 * TOGGLE_CRITS averts criticals in a non-helmet slot, but DISABLES
+	 * aversion when worn on the head (togglesCrits ^ isHelmet).
+	 */
+	providesCriticalAversion() {
+		const { getItem } = this.svc();
+		const maxSlot = this.Slots.length;
+		for (let i = 0; i < maxSlot; i++) {
+			const item = this.Slots[i];
+			if (!item || this.inBackpack(i)) continue; // ignore backpack items
+			// weapon, but not equipped
+			if (i !== Inventory.getArmorSlot() && i !== Inventory.getHeadSlot()) {
+				if (!(item.Flags & IE_INV_ITEM.EQUIPPED)) continue;
+			}
+			const itm = getItem(item.ItemResRef);
+			if (!itm) continue;
+			const togglesCrits = Boolean(itm.Flags & IE_ITEM.TOGGLE_CRITS);
+			const isHelmet = i === Inventory.getHeadSlot();
+			if (togglesCrits !== isHelmet) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * FindStealableItem (Inventory.cpp:2095–2122) — random start slot, then
+	 * walk up or down (start odd → +1, even → -1) looking for a stealable
+	 * slot: non-empty, slot flag bit 1, not the wielded/shield weapon, and
+	 * flags MOVABLE without UNSTEALABLE/EQUIPPED (ITM_STEALING, :2094).
+	 */
+	findStealableItem() {
+		const { roll, querySlotFlags, querySlot } = this.svc();
+		const slotcnt = this.Slots.length;
+		if (!slotcnt) return -1;
+		const start = roll(1, slotcnt, -1);
+		const inc = start & 1 ? 1 : -1;
+		const ITM_STEALING = IE_INV_ITEM.UNSTEALABLE | IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
+		for (let i = 0; i < slotcnt; i++) {
+			const slot = (slotcnt - 1 + start + i * inc) % slotcnt;
+			const item = this.Slots[slot];
+			if (!item) continue; // can't steal empty slot
+			if (!(querySlotFlags(slot) & 1)) continue; // bit 1 is stealable slot
+			const realslot = querySlot(slot);
+			if (this.getEquippedSlot() === realslot) continue; // wielded weapon
+			if (this.getShieldSlot() === realslot) continue;
+			if ((item.Flags & ITM_STEALING) !== IE_INV_ITEM.MOVABLE) continue;
+			return slot;
+		}
+		return -1;
 	}
 }
 

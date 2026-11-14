@@ -11,6 +11,7 @@ import {
 	CREItem,
 	IE_INV_DEPLETABLE,
 	IE_INV_ITEM,
+	IE_ITEM,
 	IE_ITEM_RECHARGE,
 	Inventory,
 	ITMExtHeader,
@@ -324,4 +325,93 @@ test("copyFrom marks undroppable + preserves equipped (Inventory.cpp:99–128)",
 	assert.ok(dst.Slots[3].Flags & IE_INV_ITEM.UNDROPPABLE);
 	assert.equal(dst.getEquipped(), 0);
 	assert.equal(dst.getEquippedHeader(), 1);
+});
+
+// ── equip-state queries + thieving/critical helpers (round 540) ─────────────
+
+test("FistsEquipped / MagicSlotEquipped (Inventory.cpp:1546–1557)", () => {
+	const i = inv(10);
+	assert.equal(i.fistsEquipped(), true, "IW_NO_EQUIPPED initially");
+	i.setEquipped(0, 0);
+	assert.equal(i.fistsEquipped(), false);
+	assert.equal(i.magicSlotEquipped(), false, "magic slot 9 empty");
+	i.Slots[9] = cre({ ItemResRef: "MISC01" });
+	assert.equal(i.magicSlotEquipped(), true);
+	Inventory.init(); // magic slot back to -1
+	assert.equal(i.magicSlotEquipped(), false, "no magic slot in this game");
+	configSlots();
+});
+
+test("GetShieldItemType / GetArmorItemType (Inventory.cpp:1674–1705)", () => {
+	const items = { SHLD01: { ItemType: 12 }, PLAT01: { ItemType: 7 } };
+	const i = inv(10, { getItem: (ref) => items[ref] ?? null });
+	assert.equal(i.getShieldItemType(), 0xffff, "empty shield slot");
+	assert.equal(i.getArmorItemType(), 0xffff, "empty armor slot");
+	i.Slots[2] = cre({ ItemResRef: "SHLD01" });
+	i.Slots[1] = cre({ ItemResRef: "PLAT01" });
+	assert.equal(i.getShieldItemType(), 12);
+	assert.equal(i.getArmorItemType(), 7);
+	i.Slots[2] = cre({ ItemResRef: "" });
+	assert.equal(i.getShieldItemType(), 0xffff, "empty resref");
+	i.Slots[1] = cre({ ItemResRef: "NOPE" });
+	assert.equal(i.getArmorItemType(), 0xffff, "unloadable item");
+});
+
+test("GetEquipExclusion (Inventory.cpp:1896–1910)", () => {
+	const i = inv(10, { getItem: () => ({ ItemExcl: 0x0f }) });
+	i.ItemExcl = 0xff;
+	assert.equal(i.getEquipExclusion(-1), 0xff, "negative index → raw bits");
+	assert.equal(i.getEquipExclusion(0), 0xff, "empty slot → raw bits");
+	i.Slots[0] = cre({ ItemResRef: "HELM01" });
+	assert.equal(i.getEquipExclusion(0), 0xf0, "item exclusion cleared");
+});
+
+test("ProvidesCriticalAversion: TOGGLE_CRITS xor helmet (Inventory.cpp:2123–2151)", () => {
+	const items = {
+		TOGGLE: { Flags: IE_ITEM.TOGGLE_CRITS },
+		PLAIN: { Flags: 0 },
+	};
+	const i = inv(10, { getItem: (ref) => items[ref] ?? null });
+	assert.equal(i.providesCriticalAversion(), false, "nothing equipped");
+	i.Slots[0] = cre({ ItemResRef: "TOGGLE" });
+	assert.equal(i.providesCriticalAversion(), false, "toggle on head DISABLES aversion");
+	i.Slots[0] = cre({ ItemResRef: "PLAIN" });
+	assert.equal(i.providesCriticalAversion(), true, "plain helmet averts crits");
+	i.Slots[0] = null;
+	i.Slots[1] = cre({ ItemResRef: "TOGGLE" });
+	assert.equal(i.providesCriticalAversion(), true, "armor slot needs no EQUIPPED flag");
+	i.Slots[1] = null;
+	i.Slots[3] = cre({ ItemResRef: "TOGGLE", Flags: IE_INV_ITEM.EQUIPPED });
+	assert.equal(i.providesCriticalAversion(), true, "equipped weapon toggles");
+	i.Slots[3].Flags = 0;
+	assert.equal(i.providesCriticalAversion(), false, "unequipped weapon ignored");
+	i.Slots[3] = null;
+	i.Slots[4] = cre({ ItemResRef: "TOGGLE", Flags: IE_INV_ITEM.EQUIPPED });
+	assert.equal(i.providesCriticalAversion(), false, "backpack items ignored");
+});
+
+test("FindStealableItem: slot walk + flag gates (Inventory.cpp:2095–2122)", () => {
+	// default roll → start 0, inc -1: scans 9,8,...,0; only inventory slots stealable
+	const services = { querySlotFlags: (slot) => (slot >= 4 && slot <= 7 ? 1 : 0) };
+	const i = inv(10, services);
+	assert.equal(i.findStealableItem(), -1, "empty inventory");
+	i.Slots[5] = cre({ ItemResRef: "GOLD01", Flags: IE_INV_ITEM.MOVABLE });
+	assert.equal(i.findStealableItem(), 5);
+	i.Slots[7] = cre({ ItemResRef: "GOLD02", Flags: IE_INV_ITEM.MOVABLE });
+	assert.equal(i.findStealableItem(), 7, "walks down from the top");
+	i.Slots[7].Flags = IE_INV_ITEM.MOVABLE | IE_INV_ITEM.UNSTEALABLE;
+	assert.equal(i.findStealableItem(), 5, "UNSTEALABLE skipped");
+	i.Slots[7].Flags = IE_INV_ITEM.MOVABLE | IE_INV_ITEM.EQUIPPED;
+	assert.equal(i.findStealableItem(), 5, "EQUIPPED skipped");
+	i.Slots[7].Flags = 0;
+	assert.equal(i.findStealableItem(), 5, "non-MOVABLE skipped");
+	// wielded weapon and shield are never stealable even in flagged slots
+	const j = inv(10, { querySlotFlags: () => 1 });
+	j.Slots[3] = cre({ ItemResRef: "SW1H01", Flags: IE_INV_ITEM.MOVABLE });
+	j.setEquipped(0, 0); // weapon slot 3
+	assert.equal(j.findStealableItem(), -1, "wielded weapon excluded");
+	j.setEquipped(1000, 0);
+	j.Slots[3] = null;
+	j.Slots[2] = cre({ ItemResRef: "SHLD01", Flags: IE_INV_ITEM.MOVABLE });
+	assert.equal(j.findStealableItem(), -1, "shield excluded");
 });
