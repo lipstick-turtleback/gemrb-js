@@ -1235,3 +1235,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   helpless state + portrait icon), fx_nausea (0x404, the once-only helpless
   effect + helpless/sleep states), and fx_enfeeblement (0x405, the -15 STR
   drain) — 4 more pins.
+
+## 2026-11-14 — round 475: IWDOpcodes shields (Batch 99)
+
+- Advanced `IWDOpcodes` (stage 16): fx_fireshield (0x406, fire/ice overlay +
+  the CastSpellOnCondition hit payload), fx_death_ward (0x407), fx_barkskin
+  (0x415, the level-scaled 3/4/5 AC bonus + EE gradient), and
+  fx_free_action_iwd2 (0x418, the EE color-mod) — 4 more pins. Imported OV.

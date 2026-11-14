@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 85% (partial)
+// Readiness: 90% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -29,6 +29,7 @@ import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { IE } from "../../includes/ie_stats.js";
 import { PI } from "../../includes/opcode_params.js";
+import { OV } from "../../includes/overlays.js";
 
 // STAT_ADD/GET/SET/SUB, BASE_ADD/SUB (EffectQueue.h:88–117) — same as FXOpcodes.
 const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
@@ -611,6 +612,60 @@ function fx_enfeeblement(_owner, target, _fx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_fireshield (IWDOpcodes.cpp:2102–2127) — fire/ice shield + hit payload. */
+function fx_fireshield(_owner, target, fx, ctx) {
+	if (fx.Parameter2) {
+		if (target.setSpellState(PI.SS_ICESHIELD)) return FX_RESULT.APPLIED;
+		target.addPortraitIcon(PI.ICESHIELD);
+		target.setOverlay(OV.OV_ICESHIELD1);
+	} else {
+		if (target.setSpellState(PI.SS_FIRESHIELD)) return FX_RESULT.APPLIED;
+		target.addPortraitIcon(PI.FIRESHIELD);
+		target.setOverlay(OV.OV_FIRESHIELD1);
+	}
+	// a CastSpellOnCondition effect for the payload (bg2 style).
+	if (fx.FirstApply) {
+		const fx2 = ctx.createEffect("CastSpellOnCondition", 1, PI.COND_GOTHIT, FX_DURATION.ABSOLUTE);
+		fx2.Duration = fx.Duration;
+		fx2.Source = fx.Source;
+		fx2.Resource = fx.Resource;
+		ctx.applyEffect(fx2, target, target);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_death_ward (IWDOpcodes.cpp:2129–2135). */
+function fx_death_ward(_owner, target, _fx) {
+	if (target.setSpellState(PI.SS_DEATHWARD)) return FX_RESULT.APPLIED;
+	target.addPortraitIcon(PI.DEATHWARD);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_barkskin (IWDOpcodes.cpp:2216–2236) — level-scaled AC bonus. */
+function fx_barkskin(_owner, target, fx, ctx) {
+	if (target.setSpellState(PI.SS_BARKSKIN)) return FX_RESULT.APPLIED;
+	let bonus;
+	if (fx.CasterLevel > 6) bonus = fx.CasterLevel > 12 ? 5 : 4;
+	else bonus = 3;
+	target.AC.HandleFxBonus(bonus, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.BARKSKIN);
+		target.setGradient(2);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_free_action_iwd2 (IWDOpcodes.cpp:2255–2272). */
+function fx_free_action_iwd2(_owner, target, _fx, ctx) {
+	if (target.setSpellState(PI.SS_FREEACTION)) return FX_RESULT.APPLIED;
+	// immunity to entangle/web/grease/hold/slow/movement is coded in those effects.
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.FREEACTION);
+		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(0x80, 0x60, 0x60, 0));
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -675,5 +730,9 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Hopelessness", wrap(fx_hopelessness), 0, 0x400),
 		makeEffectDesc("Nausea", wrap(fx_nausea), 0, 0x404),
 		makeEffectDesc("Enfeeblement", wrap(fx_enfeeblement), 0, 0x405),
+		makeEffectDesc("FireShield", wrap(fx_fireshield), 0, 0x406),
+		makeEffectDesc("DeathWard", wrap(fx_death_ward), 0, 0x407),
+		makeEffectDesc("BarkSkin", wrap(fx_barkskin), 0, 0x415),
+		makeEffectDesc("FreeAction2", wrap(fx_free_action_iwd2), 0, 0x418),
 	];
 }

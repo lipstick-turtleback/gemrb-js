@@ -606,3 +606,54 @@ test("fx_nausea helpless-once + sleep, fx_enfeeblement STR drain (IWDOpcodes.cpp
 	assert.equal(getDesc("Enfeeblement").fn(null, t2, {}), FX_RESULT.APPLIED);
 	assert.equal(t2.getStat(IE.IE_STR), -5, "10 - 15");
 });
+
+// ── stage 16: fireshield / death_ward / barkskin / free_action ──────────────
+
+test("fx_fireshield fire/ice + payload, fx_death_ward (IWDOpcodes.cpp:2102–2135)", () => {
+	const overlays = [];
+	const applied = [];
+	const t = {
+		setSpellState: () => false,
+		addPortraitIcon: () => {},
+		setOverlay: (o) => overlays.push(o),
+	};
+	const descs = buildIwdOpcodes({
+		createEffect: (name) => ({ name }),
+		applyEffect: (fx) => applied.push(fx.name),
+	});
+	const fx = { Parameter2: 0, FirstApply: true, Duration: 50, Source: "s", Resource: "r" };
+	assert.equal(descs.find((d) => d.name === "FireShield").fn(null, t, fx), FX_RESULT.APPLIED);
+	assert.deepEqual(applied, ["CastSpellOnCondition"]);
+	assert.equal(overlays.length, 1);
+	const t2 = { setSpellState: () => false, addPortraitIcon: () => {} };
+	assert.equal(getDesc("DeathWard").fn(null, t2, {}), FX_RESULT.APPLIED);
+});
+
+test("fx_barkskin level-scaled AC, fx_free_action (IWDOpcodes.cpp:2216–2272)", () => {
+	const ac = [];
+	const t = {
+		setSpellState: () => false,
+		AC: { HandleFxBonus: (b, p) => ac.push([b, p]) },
+		addPortraitIcon: () => {},
+		setGradient: () => {},
+	};
+	const descs = buildIwdOpcodes({ hasFeature: () => true });
+	descs.find((d) => d.name === "BarkSkin").fn(null, t, { CasterLevel: 1, TimingMode: 0 });
+	assert.deepEqual(ac[0], [3, false]);
+	descs
+		.find((d) => d.name === "BarkSkin")
+		.fn(null, { ...t, setSpellState: () => false }, { CasterLevel: 8, TimingMode: 0 });
+	assert.equal(ac[1][0], 4);
+	descs
+		.find((d) => d.name === "BarkSkin")
+		.fn(null, { ...t, setSpellState: () => false }, { CasterLevel: 13, TimingMode: 0 });
+	assert.equal(ac[2][0], 5);
+	let mod = null;
+	const t2 = {
+		setSpellState: () => false,
+		addPortraitIcon: () => {},
+		setColorMod: (...a) => (mod = a),
+	};
+	assert.equal(descs.find((d) => d.name === "FreeAction2").fn(null, t2, {}), FX_RESULT.APPLIED);
+	assert.equal(mod[2], 30, "colormod speed");
+});
