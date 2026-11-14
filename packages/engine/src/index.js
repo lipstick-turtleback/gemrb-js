@@ -138,7 +138,12 @@ export {
 	VariableSpec,
 	varHasContext,
 } from "./core/IniSpawn.js";
-export { CoreInitializationException, CoreSettings, MAX_CD } from "./core/InterfaceConfig.js";
+export {
+	CoreInitializationException,
+	CoreSettings,
+	loadFromDictionary,
+	MAX_CD,
+} from "./core/InterfaceConfig.js";
 export {
 	ASI,
 	CREItem,

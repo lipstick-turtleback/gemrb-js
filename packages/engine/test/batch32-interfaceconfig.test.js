@@ -6,7 +6,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CoreInitializationException, CoreSettings, MAX_CD, StringMap } from "../src/index.js";
+import {
+	CoreInitializationException,
+	CoreSettings,
+	loadFromDictionary,
+	MAX_CD,
+	StringMap,
+} from "../src/index.js";
 
 test("CoreSettings path defaults (InterfaceConfig.h:27–47)", () => {
 	const c = new CoreSettings();
@@ -60,4 +66,59 @@ test("CoreInitializationException is an Error (InterfaceConfig.h:13–16)", () =
 	assert.ok(e instanceof Error);
 	assert.equal(e.name, "CoreInitializationException");
 	assert.equal(e.message, "bad config");
+});
+
+// ── stage 2: LoadFromDictionary ─────────────────────────────────────────────
+
+const cfgOf = (obj) => {
+	const m = new StringMap();
+	for (const [k, v] of Object.entries(obj)) m.set(k, String(v));
+	return m;
+};
+
+test("LoadFromDictionary maps int + string keys (InterfaceConfig.cpp:154–224)", () => {
+	const cfg = loadFromDictionary(
+		cfgOf({ Width: "1024", Height: "768", GameType: "bg2", Bpp: "16" }),
+	);
+	assert.equal(cfg.Width, 1024);
+	assert.equal(cfg.Height, 768);
+	assert.equal(cfg.Bpp, 16);
+	assert.equal(cfg.GameType, "bg2");
+});
+
+test("LoadFromDictionary clamps MaxPartySize to [1,10] (InterfaceConfig.cpp:175)", () => {
+	assert.equal(loadFromDictionary(cfgOf({ MaxPartySize: "0" })).MaxPartySize, 1);
+	assert.equal(loadFromDictionary(cfgOf({ MaxPartySize: "99" })).MaxPartySize, 10);
+	assert.equal(loadFromDictionary(cfgOf({ MaxPartySize: "6" })).MaxPartySize, 6);
+});
+
+test("LoadFromDictionary GamePath guessing via chitin.key (InterfaceConfig.cpp:249–281)", () => {
+	const cfg = loadFromDictionary(cfgOf({ GamePath: "/bad" }), {
+		fileExists: (p) => p === "../chitin.key",
+		pathJoin: (...p) => p.join("/"),
+	});
+	assert.equal(cfg.GamePath, "..");
+});
+
+test("LoadFromDictionary pathfinder threads + mode (InterfaceConfig.cpp:305–326)", () => {
+	const cfg = loadFromDictionary(
+		cfgOf({ PathfinderThreadsCount: "-1", PathfinderMainThreadMode: "bogus" }),
+		{
+			detectPathfinderThreadsCount: () => 4,
+		},
+	);
+	assert.equal(cfg.PathfinderThreadsCount, 4, "auto-detect");
+	assert.equal(cfg.PathfinderMainThreadMode, "immediate", "invalid mode reset");
+	assert.equal(
+		loadFromDictionary(cfgOf({ PathfinderThreadsCount: "99999" })).PathfinderThreadsCount,
+		65535,
+	);
+});
+
+test("LoadFromDictionary CD defaults + remaining vars (InterfaceConfig.cpp:328–358)", () => {
+	const cfg = loadFromDictionary(cfgOf({ GamePath: "/game", MyVar: "42" }), {
+		pathJoin: (...p) => p.join("/"),
+	});
+	assert.deepEqual(cfg.CD[0], ["/game/CD1", "/game/data/CD1"]);
+	assert.equal(cfg.vars.get("MyVar"), 42);
 });

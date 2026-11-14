@@ -593,3 +593,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (true); GemRBPath (GemDataPath()) is host-resolved.
 - Stage 2 (deferred): the loaders (LoadFromArgs/LoadFromDictionary/LoadFromCFG)
   and SanityCheck in InterfaceConfig.cpp.
+
+## 2026-11-14 — round 409: InterfaceConfig LoadFromDictionary (Batch 33)
+
+- Ported `LoadFromDictionary` (InterfaceConfig.cpp:154–360) — the config-key →
+  CoreSettings mapping: CONFIG_INT/STRING/PATH helpers, the MaxPartySize [1,10]
+  clamp, GamePath guessing from chitin.key, pathfinder thread auto-detect +
+  65535 clamp + main-thread-mode validation, ModPath/CD1..CD6 path lists, and
+  the remaining-keys → vars fallthrough — 5 more pins. Added the missed
+  CheatFlag field. The filesystem helpers (fileExists/pathJoin/resolveFilePath/
+  detectPathfinderThreadsCount) and path-list separator are injected.
+- Kept the upstream quirk: ModPath/CD keys use Get (no erase) so they also fall
+  through into vars.
+- Remaining: LoadFromArgs, LoadFromCFG, SanityCheck.

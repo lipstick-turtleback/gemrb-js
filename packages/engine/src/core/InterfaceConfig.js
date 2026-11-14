@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/InterfaceConfig.cpp core/InterfaceConfig.h
 // Purpose: InterfaceConfig implementation for core engine behavior.
-// Readiness: 0% (not-started) / 40% (partial)
+// Readiness: 40% (partial) / 70% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -87,6 +87,7 @@ export class CoreSettings {
 		this.LogColor = -1; // -1 = auto-determine
 		this.MaxPartySize = 6;
 		this.GUIEnhancements = 23;
+		this.CheatFlag = true; // InterfaceConfig.h:91
 
 		this.KeepCache = false;
 		this.MultipleQuickSaves = false;
@@ -109,4 +110,152 @@ export class CoreSettings {
 
 		this.vars = new StringMap(); // variables_t
 	}
+}
+
+/** LoadFromDictionary (InterfaceConfig.cpp:154–360) — map config keys onto
+ * CoreSettings. The filesystem helpers (fileExists/pathJoin/resolveFilePath/
+ * detectPathfinderThreadsCount) and the path-list separator are injected. */
+export function loadFromDictionary(cfg, services = {}) {
+	const config = new CoreSettings();
+	const fileExists = services.fileExists ?? (() => false);
+	const pathJoin = services.pathJoin ?? ((...p) => p.join("/"));
+	const resolveFilePath = services.resolveFilePath ?? ((p) => p);
+	const detectThreads = services.detectPathfinderThreadsCount ?? (() => 1);
+	const pathListSeparator = services.pathListSeparator ?? ":";
+
+	const configInt = (key, field) => {
+		if (cfg.contains(key)) {
+			config[field] = Number.parseInt(cfg.get(key), 10) || 0;
+			cfg.erase(key);
+		}
+	};
+	const configString = (key, field) => {
+		if (cfg.contains(key)) {
+			config[field] = cfg.get(key);
+			cfg.erase(key);
+		}
+	};
+	const configPath = (key, field, fallback = "") => {
+		configString(key, field);
+		if (config[field] === "") config[field] = fallback;
+		config[field] = resolveFilePath(config[field]);
+	};
+
+	configInt("Bpp", "Bpp");
+	configInt("CaseSensitive", "CaseSensitive");
+	configInt("DoubleClickDelay", "DoubleClickDelay");
+	configInt("DrawFPS", "DrawFPS");
+	configInt("CapFPS", "CapFPS");
+	configInt("FullScreen", "FullScreen");
+	configInt("EnableCheatKeys", "CheatFlag");
+	configInt("GCDebug", "DebugFlags");
+	configInt("GUIEnhancements", "GUIEnhancements");
+	configInt("Height", "Height");
+	configInt("KeepCache", "KeepCache");
+	configInt("MaxPartySize", "MaxPartySize");
+	config.MaxPartySize = Math.min(Math.max(1, config.MaxPartySize), 10); // :175
+	configInt("MouseFeedback", "MouseFeedback");
+	configInt("MultipleQuickSaves", "MultipleQuickSaves");
+	configInt("UseAsLibrary", "UseAsLibrary");
+	configInt("RepeatKeyDelay", "ActionRepeatDelay");
+	configInt("SaveAsOriginal", "SaveAsOriginal");
+	configInt("SpriteFogOfWar", "SpriteFoW");
+	configInt("DebugMode", "debugMode");
+	configInt("TouchInput", "TouchInput");
+	configInt("Width", "Width");
+	configInt("EdgeScrollOffset", "EdgeScrollOffset");
+	configInt("NumFingScroll", "NumFingScroll");
+	configInt("NumFingKboard", "NumFingKboard");
+	configInt("NumFingInfo", "NumFingInfo");
+	configInt("GamepadSupport", "GamepadSupport");
+	configInt("GamepadPointerSpeed", "GamepadPointerSpeed");
+	configInt("GamepadPointerAccel", "GamepadPointerAccel");
+	configInt("GamepadLDeadZone", "GamepadLDeadZone");
+	configInt("GamepadRDeadZone", "GamepadRDeadZone");
+	configInt("Logging", "Logging");
+	configInt("LogColor", "LogColor");
+
+	configPath("CustomFontPath", "CustomFontPath");
+	configPath("GameCharactersPath", "GameCharactersPath");
+	configPath("GameDataPath", "GameDataPath");
+	configPath("GameOverridePath", "GameOverridePath");
+	configPath("GamePortraitsPath", "GamePortraitsPath");
+	configPath("GameScriptsPath", "GameScriptsPath");
+	configPath("GameSoundsPath", "GameSoundsPath");
+	configPath("GameLanguagePath", "GameLanguagePath");
+	configPath("GameMoviesPath", "GameMoviesPath");
+	configPath("GemRBPath", "GemRBPath");
+	configPath("CachePath", "CachePath");
+	configString("GameType", "GameType");
+	configPath("GUIScriptsPath", "GUIScriptsPath", config.GemRBPath);
+	configPath("GamePath", "GamePath");
+
+	// :249–281 — guess GamePath from chitin.key if the configured one is bad.
+	let gameFound = true;
+	let testPath = pathJoin(config.GamePath, "chitin.key");
+	if (!fileExists(testPath)) {
+		testPath = pathJoin("..", "chitin.key");
+		if (fileExists(testPath)) {
+			config.GamePath = "..";
+		} else {
+			testPath = pathJoin("..", "..", "chitin.key");
+			if (fileExists(testPath)) config.GamePath = pathJoin("..", "..");
+			else gameFound = false;
+		}
+	}
+	if (!gameFound) {
+		testPath = pathJoin("..", "demo", "chitin.key");
+		if (fileExists(testPath)) {
+			config.GamePath = pathJoin("..", "demo");
+			config.GameType = "demo";
+		} else {
+			testPath = pathJoin(config.GemRBPath, "demo", "chitin.key");
+			if (fileExists(testPath)) {
+				config.GamePath = pathJoin(config.GemRBPath, "demo");
+				config.GameType = "demo";
+			}
+		}
+	}
+
+	configPath("GemRBOverridePath", "GemRBOverridePath", config.GemRBPath);
+	configPath("GemRBUnhardcodedPath", "GemRBUnhardcodedPath", config.GemRBPath);
+	configPath("PluginsPath", "PluginsPath", "");
+	if (config.PluginsPath === "") config.PluginsPath = pathJoin(config.GemRBPath, "plugins");
+	configPath("SavePath", "SavePath", config.GamePath);
+	configString("AudioDriver", "AudioDriverName");
+	configString("VideoDriver", "VideoDriverName");
+	configString("SkipPlugin", "SkipPlugin");
+	configString("DelayPlugin", "DelayPlugin");
+	configString("Encoding", "Encoding");
+	configString("ScaleQuality", "ScaleQuality");
+
+	configInt("PathfinderThreadsCount", "PathfinderThreadsCount");
+	if (config.PathfinderThreadsCount < 0) config.PathfinderThreadsCount = detectThreads();
+	if (config.PathfinderThreadsCount > 65535) config.PathfinderThreadsCount = 65535;
+	configString("PathfinderMainThreadMode", "PathfinderMainThreadMode");
+	if (
+		config.PathfinderMainThreadMode !== "immediate" &&
+		config.PathfinderMainThreadMode !== "queued"
+	) {
+		config.PathfinderMainThreadMode = "immediate";
+	}
+
+	// :328–353 — ModPath + CD1..CD6 (Get does not erase, so these also fall
+	// through into vars below — kept verbatim).
+	const modValue = cfg.getOr("ModPath", "");
+	if (modValue.length) config.ModPath = modValue.split(pathListSeparator).map(resolveFilePath);
+	for (let i = 0; i < MAX_CD; i++) {
+		const keyname = `CD${i + 1}`;
+		const value = cfg.getOr(keyname, "");
+		if (value.length) {
+			config.CD[i] = value.split(pathListSeparator).map(resolveFilePath);
+		} else {
+			config.CD[i].push(pathJoin(config.GamePath, keyname));
+			config.CD[i].push(pathJoin(config.GamePath, config.GameDataPath, keyname));
+		}
+	}
+
+	// :355–358 — everything remaining becomes a game variable.
+	for (const [key, val] of cfg) config.vars.set(key, Number.parseInt(val, 10) || 0);
+	return config;
 }
