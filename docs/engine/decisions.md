@@ -1703,3 +1703,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   resetFrame, getCell (out-of-range reads hit the dumpster) — 4 more pins. The
   upstream incremental CachedActorsState diff is a performance optimization; the
   engine rebuilds the equivalent snapshot. Assessed TraversabilityCache.cpp at 60%.
+
+## 2026-11-14 — round 534: Movable assessment correction (Batch 158)
+
+- Re-audited `Movable`: the five methods a public-name diff flagged as missing
+  (AdvancePastReachedStep, TrimStaleLeadingSteps, FindBumpSpot, IsOutOfTheWayOf,
+  BumpBack) are all already ported as private (#) methods. Movable is essentially
+  complete; corrected the ledger from unmeasured to 95%. Assessment-only round —
+  no behavior change. Lesson: compare private methods too when auditing.

@@ -30,11 +30,11 @@ Weighting each partial file by its assessed `portPercent` gives the honest figur
 
 | Measure                                                       | LOC    | % of must-port |
 | ------------------------------------------------------------- | ------ | -------------- |
-| **Realistic done** (full files + assessed partial slices)     | 72,592 | **56.3%**      |
-| Remaining (realistic)                                         | 56,270 | 43.7%          |
-| · of which unassessed partials (20 files, counted as 0 above) | 43,501 | 33.8%          |
+| **Realistic done** (full files + assessed partial slices)     | 73,729 | **57.2%**      |
+| Remaining (realistic)                                         | 55,133 | 42.8%          |
+| · of which unassessed partials (18 files, counted as 0 above) | 42,304 | 32.8%          |
 
-Because 20 partial files (43,501 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **56.3% (conservative) – 90.1% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
+Because 18 partial files (42,304 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **57.2% (conservative) – 90.0% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
 
 ### Effect-queue opcode census (live)
 
@@ -101,20 +101,20 @@ Assess the unassessed files first to tighten the realistic estimate.
 | 14  | `core/GUI/GameControl.cpp`          | 1,172         | 2,931     | 60%    | 7    | DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOv |
 | 15  | `core/GameData.cpp`                 | 1,115         | 1,115     | ?      | 1    | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves |
 | 16  | `core/PathFinder.cpp`               | 1,035         | 1,035     | ?      | 8    | Direct terrain queries, position adjustment, Theta*/A* routes, flee probes, random walk selection and line paths.        |
-| 17  | `core/Scriptable/Movable.cpp`       | 994           | 994       | ?      | 2    | Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Ran |
-| 18  | `core/Game.cpp`                     | 760           | 2,622     | 71%    | 5    | party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal de |
-| 19  | `core/Interface.h`                  | 755           | 755       | ?      | 5    | _unassessed — behavioral coverage only_                                                                                  |
-| 20  | `core/PathFinder.h`                 | 456           | 456       | ?      | 8    | Search-map fixups, GridRayCast, path flags and FindPath are direct. Full Path API and remaining path helpers are pending |
-| 21  | `core/Projectile.cpp`               | 452           | 2,258     | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + tr |
-| 22  | `core/Scriptable/Scriptable.h`      | 421           | 421       | ?      | 2    | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/ |
-| 23  | `core/Inventory.h`                  | 373           | 373       | ?      | 1    | record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp |
-| 24  | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks +  |
-| 25  | `core/EffectQueue.cpp`              | 328           | 2,521     | 87%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + par |
-| 26  | `core/GameData.h`                   | 272           | 272       | ?      | 1    | caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpe |
-| 27  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/spe |
-| 28  | `core/Map.h`                        | 226           | 647       | 65%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLev |
-| 29  | `core/FogRenderer.cpp`              | 215           | 430       | 50%    | 6    | FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horiz |
-| 30  | `core/Scriptable/Movable.h`         | 203           | 203       | ?      | 2    | Movement state, route cursor, stance/orientation, stepping, waypoints and collision helpers. Worker and additional movem |
+| 17  | `core/Game.cpp`                     | 760           | 2,622     | 71%    | 5    | party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal de |
+| 18  | `core/Interface.h`                  | 755           | 755       | ?      | 5    | _unassessed — behavioral coverage only_                                                                                  |
+| 19  | `core/PathFinder.h`                 | 456           | 456       | ?      | 8    | Search-map fixups, GridRayCast, path flags and FindPath are direct. Full Path API and remaining path helpers are pending |
+| 20  | `core/Projectile.cpp`               | 452           | 2,258     | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + tr |
+| 21  | `core/Scriptable/Scriptable.h`      | 421           | 421       | ?      | 2    | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/ |
+| 22  | `core/Inventory.h`                  | 373           | 373       | ?      | 1    | record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp |
+| 23  | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks +  |
+| 24  | `core/EffectQueue.cpp`              | 328           | 2,521     | 87%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + par |
+| 25  | `core/GameData.h`                   | 272           | 272       | ?      | 1    | caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpe |
+| 26  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/spe |
+| 27  | `core/Map.h`                        | 226           | 647       | 65%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLev |
+| 28  | `core/FogRenderer.cpp`              | 215           | 430       | 50%    | 6    | FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horiz |
+| 29  | `core/Spellbook.cpp`                | 174           | 1,157     | 85%    | 1    | data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot  |
+| 30  | `core/Game.h`                       | 147           | 508       | 71%    | 5    | party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal de |
 
 ## Curated behavioral ledger (entries)
 

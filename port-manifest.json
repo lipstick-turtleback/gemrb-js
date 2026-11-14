@@ -3736,10 +3736,10 @@
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
-			"round": 370,
-			"notes": "Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Random walking, line movement, stepping and collision are direct.",
+			"round": 534,
+			"notes": "full movement state machine: walk/run/randomWalk/doStep/bumpAway + private advancePastReachedStep/trimStaleLeadingSteps/findBumpSpot/isOutOfTheWayOf/bumpBack + path scheduling; all upstream methods ported",
 			"purpose": "Actor route requests, movement steps, collision, and orientation.",
-			"portPercent": null
+			"portPercent": 95
 		},
 		"core/Scriptable/Movable.h": {
 			"loc": 203,
@@ -3754,9 +3754,9 @@
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
-			"round": 370,
+			"round": 534,
 			"notes": "Movement state, route cursor, stance/orientation, stepping, waypoints and collision helpers. Worker and additional movement entry points remain pending. Flee, random walking and line movement state are direct. Movement tracks a pending request ID and consumes results on step.",
-			"portPercent": null
+			"portPercent": 95
 		},
 		"core/Scriptable/OverHeadText.cpp": {
 			"loc": 200,
