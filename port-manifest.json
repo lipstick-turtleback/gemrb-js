@@ -4468,16 +4468,24 @@
 			"functions": 12,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/VEFObject.js",
+			"tests": ["packages/engine/test/batch17-vefobject.test.js"],
+			"round": 393,
+			"notes": "single-VVC wrap, AddEntry, Load2DA/LoadVEF/ReadEntry, lazy create fallthrough, UpdateDrawingState/Draw, GetSingleObject; gamedata/game/time injected",
+			"portPercent": 100
 		},
 		"core/VEFObject.h": {
 			"loc": 82,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/VEFObject.js",
+			"tests": ["packages/engine/test/batch17-vefobject.test.js"],
+			"round": 393,
+			"notes": "VEFTypes + ScheduleEntry + composite-effect contract",
+			"portPercent": 100
 		},
 		"core/Video/Pixels.cpp": {
 			"loc": 240,

@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-57 files.
+55 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -53,8 +53,6 @@ their ledger disposition.
 | [core/Strings/StringConversion.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/StringConversion.h)               | [StringConversion.js](../../packages/engine/src/core/Strings/StringConversion.js)    | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                           | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
-| [core/VEFObject.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/VEFObject.cpp)                                         | [VEFObject.js](../../packages/engine/src/core/VEFObject.js)                          | —                | port   | not-started | 0%     |
-| [core/VEFObject.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/VEFObject.h)                                             | [VEFObject.js](../../packages/engine/src/core/VEFObject.js)                          | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.cpp)                                   | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.h)                                       | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
 | [core/Video/RLE.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/RLE.h)                                             | [RLE.js](../../packages/engine/src/core/Video/RLE.js)                                | —                | port   | not-started | 0%     |
@@ -140,7 +138,7 @@ their ledger disposition.
 
 ## Complete
 
-212 files.
+214 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -278,6 +276,8 @@ their ledger disposition.
 | [core/TileOverlay.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileOverlay.h)                                         | [TileOverlay.js](../../packages/engine/src/core/TileOverlay.js)                      | —                                                                     | port   | verified | 100%   |
 | [core/Timer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Timer.h)                                                     | [Timer.js](../../packages/engine/src/core/Timer.js)                                  | —                                                                     | port   | verified | 100%   |
 | [core/TypeID.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TypeID.h)                                                   | [TypeID.js](../../packages/engine/src/core/TypeID.js)                                | —                                                                     | port   | verified | 100%   |
+| [core/VEFObject.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/VEFObject.cpp)                                         | [VEFObject.js](../../packages/engine/src/core/VEFObject.js)                          | —                                                                     | port   | verified | 100%   |
+| [core/VEFObject.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/VEFObject.h)                                             | [VEFObject.js](../../packages/engine/src/core/VEFObject.js)                          | —                                                                     | port   | verified | 100%   |
 | [core/WorldMap.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/WorldMap.cpp)                                           | [WorldMap.js](../../packages/engine/src/core/WorldMap.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/WorldMap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/WorldMap.h)                                               | [WorldMap.js](../../packages/engine/src/core/WorldMap.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/WorldMapMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/WorldMapMgr.h)                                         | —                                                                                    | [ResourceMgr.js](../../packages/engine/src/core/ResourceMgr.js)       | port   | verified | 100%   |

@@ -380,3 +380,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   dynamic-BRIGHTEN quirk verbatim (r uses `+` while g/b use `*`,
   CharAnimations.cpp:2825–2833). The full creature-animation selection class
   is a later wave.
+
+## 2026-11-14 — round 393: VEFObject (Batch 17)
+
+- Ported `VEFObject` (the composite video effect), `verified` with 11 pins
+  ([batch17-vefobject.test.js](<../../packages/engine/test/batch17-vefobject.test.js>)):
+  the single-VVC wrap, AddEntry timing math, the 2DA table loader and the
+  binary VEF V1.0 loader (ReadEntry), the lazy CreateObjectFromEntry
+  fallthrough chain (2DA → VEF → BAM/VVC), UpdateDrawingState cycle gating,
+  Draw dispatch, and GetSingleObject/GetSingleObjectUptr. Unblocked by the
+  completed ScriptedAnimation.
+- Deviations: gamedata (GetScriptedAnimation/Exists/GetResourceStream/
+  LoadTable), the Game (GameTime) and core->Time (defaultTicksPerSec) are
+  injected. The 2DA loader uses the Table's data columns (the first 2DA
+  column is the row name, per the engine Table convention).
