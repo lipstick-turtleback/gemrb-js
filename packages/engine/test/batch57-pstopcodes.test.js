@@ -212,3 +212,38 @@ test("fx_transfer_hp swap + transfer (PSTOpcodes.cpp:321–373)", () => {
 	getDesc("TransferHP").fn(o2, t2, { Parameter2: 0, Parameter1: 3, IsVariable: 0 });
 	assert.equal(t2.getBase(IE.IE_HITPOINTS), 8, "target healed by 3");
 });
+
+// ── stage 4: flash_screen / special_effect ──────────────────────────────────
+
+test("fx_flash_screen sets fade color (PSTOpcodes.cpp:375–384)", () => {
+	let fade = null;
+	let from = null;
+	const descs = buildPstOpcodes({
+		setFadeColor: (c) => (fade = c),
+		setFadeFromColor: (n) => (from = n),
+	});
+	const res = descs
+		.find((d) => d.name === "FlashScreen")
+		.fn(null, null, { Parameter1: 0x00332211 });
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(fade.r, 0x11);
+	assert.equal(fade.g, 0x22);
+	assert.equal(fade.b, 0x33);
+	assert.equal(fade.a, 0xff);
+	assert.equal(from, 2);
+});
+
+test("fx_special_effect casts the special spell (PSTOpcodes.cpp:602–625)", () => {
+	const cast = [];
+	const owner = {
+		SpellResRef: "OLDSPELL",
+		directlyCastSpell: (_t, res, lvl) => cast.push([res, lvl]),
+		setSpellResRef: (r) => (owner.SpellResRef = r),
+	};
+	const fx = { Parameter2: 1, CasterLevel: 5 };
+	const res = getDesc("SpecialEffect").fn(owner, {}, fx);
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(fx.Resource, "BALL");
+	assert.deepEqual(cast[0], ["BALL", 5]);
+	assert.equal(owner.SpellResRef, "OLDSPELL", "spell resref restored");
+});

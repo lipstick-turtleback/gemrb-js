@@ -1051,3 +1051,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   all timing branches via fxqueue.RemoveAllEffects) and fx_fade_rgb (0xe8, the
   ADD color-mod with the speed from Parameter2's high byte and Color.fromBGRA)
   — 2 more pins.
+
+## 2026-11-14 — round 451: PSTOpcodes stage 4 (Batch 75)
+
+- Advanced `PSTOpcodes` (stage 4): fx_flash_screen (0xc2, the window-manager
+  fade color from Parameter1's little-endian bytes + SetFadeFromColor(2)) and
+  fx_special_effect (0xc4, the ADDER/BALL/RDEAD projectile-spell cast with the
+  spell-resref save/restore) — 2 more pins. The window-manager/timer and
+  directlyCastSpell services are injected.

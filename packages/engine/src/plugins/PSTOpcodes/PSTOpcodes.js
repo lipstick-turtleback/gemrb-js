@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 25% (partial)
+// Readiness: 35% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -164,6 +164,35 @@ function fx_transfer_hp(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_flash_screen (PSTOpcodes.cpp:375–384) — window-manager fade, injected. */
+function fx_flash_screen(_owner, _target, fx, ctx) {
+	const p1 = fx.Parameter1 >>> 0;
+	const c = new Color(p1 & 0xff, (p1 >>> 8) & 0xff, (p1 >>> 16) & 0xff, 0xff);
+	ctx.setFadeColor?.(c);
+	ctx.setFadeFromColor?.(2); // needs to be at least 2 for any effect
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_special_effect (PSTOpcodes.cpp:602–625) — cast a special projectile spell. */
+function fx_special_effect(owner, target, fx) {
+	switch (fx.Parameter2) {
+		case 0:
+			fx.Resource = "ADDER"; // adder's kiss
+			break;
+		case 1:
+			fx.Resource = "BALL"; // ball lightning
+			break;
+		case 2:
+			fx.Resource = "RDEAD"; // raise dead
+			break;
+	}
+	const oldSpellResRef = owner.SpellResRef;
+	// flags: no deplete, instant, no interrupt.
+	owner.directlyCastSpell?.(target, fx.Resource, fx.CasterLevel, true, false);
+	owner.setSpellResRef?.(oldSpellResRef);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = { roll: (d, _s, adj) => (adj | 0) + d, ...ctx };
@@ -178,5 +207,7 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("StopAllAction", wrap(fx_stop_all_action), 0, 0xcf),
 		makeEffectDesc("RetreatFrom", wrap(fx_retreat_from), 0, 0x6e),
 		makeEffectDesc("TransferHP", wrap(fx_transfer_hp), 0, 0xc0),
+		makeEffectDesc("FlashScreen", wrap(fx_flash_screen), 0, 0xc2),
+		makeEffectDesc("SpecialEffect", wrap(fx_special_effect), 0, 0xc4),
 	];
 }
