@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 45% (partial)
+// Readiness: 55% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -98,6 +98,7 @@ export const PEF = Object.freeze({
 	NOTIDS: 0x2000000,
 	NOTIDS2: 0x4000000,
 	BOTH: 0x8000000,
+	DELAY: 0x10000000,
 });
 
 /** TravelData::PTF_* travel flags (Projectile.h:160–176). */
@@ -514,6 +515,72 @@ export class Projectile {
 		if (target.Pos.x !== this.Destination.x || target.Pos.y !== this.Destination.y) {
 			this.nextTarget(target.Pos);
 		}
+	}
+
+	/** StopSound (Projectile.cpp:528–533) — host audio seam. */
+	stopSound() {}
+
+	/** UpdateSound (Projectile.cpp:535–553) — host audio seam. */
+	updateSound() {}
+
+	/** ApplyDefault (Projectile.cpp:518–526) — default spell on miss, later stage. */
+	applyDefault() {}
+
+	/** Payload (Projectile.cpp:411–493) — effect application, later stage. */
+	payload() {}
+
+	/** EndTravel (Projectile.cpp:633–648). */
+	endTravel() {
+		this.stopSound();
+		this.updateSound();
+		if (!this.Extension) return ProjectileState.EXPIRED;
+		// explosion only when triggered.
+		if (this.Extension.AFlags & PAF.TRIGGER) return ProjectileState.AWAITING_TRIGGER;
+		return ProjectileState.EXPLODING;
+	}
+
+	/** GetNextTravelState (Projectile.cpp:555–613). */
+	getNextTravelState() {
+		if (this.Target) {
+			const target = this.area?.getActorByGlobalID?.(this.Target);
+			if (!target) return ProjectileState.EXPIRED;
+		}
+		if (
+			this.state === ProjectileState.TRAVELLING &&
+			this.ExtFlags & PEF.DELAY &&
+			this.extensionDelay
+		) {
+			this.extensionDelay--;
+			this.updateSound();
+			return this.state;
+		}
+		// reached target, explodes now.
+		if (this.Extension) return this.endTravel();
+		// no-effect projectiles (missed arrows); Payload may redirect.
+		if (this.state === ProjectileState.TRAVELLING) {
+			if (this.ExtFlags & PEF.DEFSPELL) this.applyDefault();
+			if (this.ArrivalSound !== "") this.stopSound();
+			this.payload();
+			return ProjectileState.HIT;
+		}
+		// freeze on target (child projectiles).
+		if (this.ExtFlags & PEF.FREEZE && this.extensionDelay) {
+			if (this.extensionDelay > 0) {
+				this.extensionDelay--;
+				this.updateSound();
+			}
+			return this.state;
+		}
+		if (this.state === ProjectileState.HIT && this.extensionDelay) {
+			this.extensionDelay--;
+			return this.state;
+		}
+		if (this.ExtFlags & PEF.FADE) {
+			this.travelData.flags &= ~PTF.TINT; // turn off area tint
+			this.tint.a--;
+			if (this.tint.a > 0) return this.state;
+		}
+		return this.endTravel();
 	}
 }
 

@@ -1066,3 +1066,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   by lastActorID), GetOverheadOffset (the actor's overhead height offset), and
   IsAnimated/IsDisabled — 2 more pins. The input handling, viewport scrolling,
   formation drawing and targeting actions remain the host GUI seam.
+
+## 2026-11-14 — round 453: Projectile travel state machine (Batch 77)
+
+- Advanced `Projectile` (stage 4): EndTravel (trigger vs exploding vs expired)
+  and GetNextTravelState (the DELAY countdown, travelling→HIT payload, freeze,
+  fade tint decrement, extension→endTravel), plus the PEF_DELAY flag and the
+  StopSound/UpdateSound/ApplyDefault/Payload stubs — 3 more pins.
+- The sound/payload/default-spell are host/later-stage seams; the travel state
+  machine is engine behavior.

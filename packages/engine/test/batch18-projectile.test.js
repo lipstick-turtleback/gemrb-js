@@ -256,3 +256,41 @@ test("SetTarget fake + missing target (Projectile.cpp:835–891)", () => {
 	p2.setTarget(42, false);
 	assert.equal(p2.state, ProjectileState.EXPIRED);
 });
+
+// ── stage 4: endTravel / getNextTravelState ─────────────────────────────────
+
+test("EndTravel trigger vs exploding (Projectile.cpp:633–648)", () => {
+	const p = new Projectile();
+	assert.equal(p.endTravel(), ProjectileState.EXPIRED, "no extension");
+	p.Extension = new ProjectileExtension();
+	p.Extension.AFlags = PAF.TRIGGER;
+	assert.equal(p.endTravel(), ProjectileState.AWAITING_TRIGGER);
+	p.Extension.AFlags = 0;
+	assert.equal(p.endTravel(), ProjectileState.EXPLODING);
+});
+
+test("GetNextTravelState travelling → HIT, extension → endTravel (Projectile.cpp:555–613)", () => {
+	const p = new Projectile();
+	p.setState(ProjectileState.TRAVELLING);
+	let payloadCalled = false;
+	p.payload = () => (payloadCalled = true);
+	assert.equal(p.getNextTravelState(), ProjectileState.HIT, "no-effect projectile");
+	assert.equal(payloadCalled, true);
+	const p2 = new Projectile();
+	p2.setState(ProjectileState.TRAVELLING);
+	p2.Extension = new ProjectileExtension();
+	assert.equal(p2.getNextTravelState(), ProjectileState.EXPLODING);
+	const p3 = new Projectile();
+	p3.Target = 5;
+	p3.area = { getActorByGlobalID: () => null };
+	assert.equal(p3.getNextTravelState(), ProjectileState.EXPIRED, "missing target");
+});
+
+test("GetNextTravelState DELAY countdown (Projectile.cpp:563–568)", () => {
+	const p = new Projectile();
+	p.setState(ProjectileState.TRAVELLING);
+	p.ExtFlags = PEF.DELAY;
+	p.extensionDelay = 2;
+	assert.equal(p.getNextTravelState(), ProjectileState.TRAVELLING);
+	assert.equal(p.extensionDelay, 1);
+});
