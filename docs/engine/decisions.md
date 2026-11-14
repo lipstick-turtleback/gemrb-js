@@ -1256,3 +1256,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   morale penalty + bless dispel), fx_lower_resistance (0x451, the four
   magic-resistance drain modes with the 50-cap), and fx_smite_evil (0x446, the
   paladin CHR to-hit + level damage bonus) — 3 more pins.
+
+## 2026-11-14 — round 478: IWDOpcodes bleeding (Batch 102)
+
+- Advanced `IWDOpcodes` (stage 19): fx_unconsciousness (0x419, the helpless/
+  sleep states + NOAWAKE spell state) and fx_bleeding_wounds (0x416, the
+  per-round/per-second/1-hp-per-N-seconds poison damage modes with the tick
+  gate) — 2 more pins. Added the defaultTicksPerSec service.

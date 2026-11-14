@@ -730,3 +730,49 @@ test("fx_smite_evil CHR tohit + paladin damage (IWDOpcodes.cpp:2547–2558)", ()
 	assert.deepEqual(tohit, [3]);
 	assert.equal(t.getStat(IE.IE_DAMAGEBONUS), 5);
 });
+
+// ── stage 19: unconsciousness / bleeding_wounds ─────────────────────────────
+
+test("fx_unconsciousness helpless/sleep (IWDOpcodes.cpp:2274–2287)", () => {
+	let state = 0;
+	const states = [];
+	const t = {
+		stateSet: (m) => (state |= m),
+		setSpellState: (ss) => states.push(ss),
+		addPortraitIcon: () => {},
+	};
+	assert.equal(getDesc("Unconsciousness").fn(null, t, { Parameter2: 1 }), FX_RESULT.APPLIED);
+	assert.equal(state, IE.STATE_HELPLESS | IE.STATE_SLEEP);
+	assert.ok(states.includes(PI.SS_NOAWAKE));
+});
+
+test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
+	const dmg = [];
+	const t = { damage: (d, type) => dmg.push([d, type]), addPortraitIcon: () => {} };
+	const descs = buildIwdOpcodes({
+		getGameTime: () => 90,
+		roundSec: () => 6,
+		defaultTicksPerSec: () => 15,
+	});
+	const bw = descs.find((d) => d.name === "BleedingWounds");
+	// mode 0: per round (6*15=90), GameTime 90 % 90 == 0 → damage
+	assert.equal(
+		bw.fn({}, t, { Parameter1: 3, Parameter2: 0, IsVariable: 0, SavingThrowType: 0 }),
+		FX_RESULT.APPLIED,
+	);
+	assert.deepEqual(dmg[0], [3, DAMAGE.DAMAGE_POISON]);
+	// mode 2: 1 hp each Parameter1 seconds (2*15=30), 90 % 30 == 0 → 1 damage
+	bw.fn({}, t, { Parameter1: 2, Parameter2: 2, IsVariable: 0, SavingThrowType: 0 });
+	assert.deepEqual(dmg[1], [1, DAMAGE.DAMAGE_POISON]);
+	// off-tick → no damage
+	const descs2 = buildIwdOpcodes({
+		getGameTime: () => 91,
+		roundSec: () => 6,
+		defaultTicksPerSec: () => 15,
+	});
+	const before = dmg.length;
+	descs2
+		.find((d) => d.name === "BleedingWounds")
+		.fn({}, t, { Parameter1: 3, Parameter2: 0, IsVariable: 0, SavingThrowType: 0 });
+	assert.equal(dmg.length, before, "off-tick no damage");
+});

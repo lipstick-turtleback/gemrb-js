@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 96% (partial)
+// Readiness: 98% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -744,6 +744,44 @@ function fx_smite_evil(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_unconsciousness (IWDOpcodes.cpp:2274–2287). */
+function fx_unconsciousness(_owner, target, fx, ctx) {
+	target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
+	if (fx.Parameter2) target.setSpellState(PI.SS_NOAWAKE);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.UNCONSCIOUS);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_bleeding_wounds (IWDOpcodes.cpp:2383–2414) — periodic poison damage. */
+function fx_bleeding_wounds(owner, target, fx, ctx) {
+	let damage = fx.Parameter1;
+	let tmp;
+	switch (fx.Parameter2) {
+		case 1: // Parameter1 per second
+			tmp = 1;
+			break;
+		case 2: // 1 hitpoint each Parameter1 seconds
+			tmp = fx.Parameter1;
+			damage = 1;
+			break;
+		default: // Parameter1 per round (0 and unknown)
+			tmp = ctx.roundSec();
+			break;
+	}
+	tmp *= ctx.defaultTicksPerSec();
+	if (tmp && ctx.getGameTime() % tmp) return FX_RESULT.APPLIED;
+	target.damage(
+		damage,
+		DAMAGE.DAMAGE_POISON,
+		owner,
+		MOD_TYPE.ADDITIVE,
+		fx.IsVariable,
+		fx.SavingThrowType,
+	);
+	target.addPortraitIcon(PI.BLEEDING);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -755,6 +793,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		createUnsummonEffect: () => ({}),
 		summonCreature: () => {},
 		roundSec: () => 6,
+		defaultTicksPerSec: () => 15,
 		createEffect: () => ({}),
 		applyEffect: () => {},
 		checkIWDTargeting: () => false,
@@ -818,5 +857,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("Bane", wrap(fx_bane), 0, 0x452),
 		makeEffectDesc("LowerResistance", wrap(fx_lower_resistance), 0, 0x451),
 		makeEffectDesc("SmiteEvil", wrap(fx_smite_evil), 0, 0x446),
+		makeEffectDesc("Unconsciousness", wrap(fx_unconsciousness), 0, 0x419),
+		makeEffectDesc("BleedingWounds", wrap(fx_bleeding_wounds), 0, 0x416),
 	];
 }
