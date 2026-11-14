@@ -149,6 +149,17 @@ export {
 } from "./core/Geometry.js";
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
 export {
+	DF,
+	GameControl,
+	SCROLL_DOWN,
+	SCROLL_LEFT,
+	SCROLL_RIGHT,
+	SCROLL_UP,
+	ScreenFlags,
+	SK,
+	TargetMode,
+} from "./core/GUI/GameControl.js";
+export {
 	BitOp,
 	CHARGE_COUNTERS,
 	GFFlags,

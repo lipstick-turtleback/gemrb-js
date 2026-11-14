@@ -17,11 +17,10 @@ their ledger disposition.
 
 ## Zero
 
-21 files.
+20 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
-| [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.cpp)                                   | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
 | [plugins/INIImporter/INIImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/INIImporter/INIImporter.cpp)       | [INIImporter.js](../../packages/engine/src/plugins/INIImporter/INIImporter.js)       | —                | parser | not-started | 0%     |
@@ -45,7 +44,7 @@ their ledger disposition.
 
 ## Partial
 
-60 files.
+61 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -66,7 +65,8 @@ their ledger disposition.
 | [core/GameScript/GSUtils.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GameScript/GSUtils.h)                 | [GSUtils.js](../../packages/engine/src/core/GameScript/GSUtils.js)              | —                                                                          | port | partial | Unmeasured |
 | [core/GameScript/Objects.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GameScript/Objects.cpp)             | [Objects.js](../../packages/engine/src/core/GameScript/Objects.js)              | [ScriptLinks.js](../../packages/engine/src/core/GameScript/ScriptLinks.js) | port | partial | Unmeasured |
 | [core/GameScript/Triggers.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GameScript/Triggers.cpp)           | [Triggers.js](../../packages/engine/src/core/GameScript/Triggers.js)            | [ScriptLinks.js](../../packages/engine/src/core/GameScript/ScriptLinks.js) | port | partial | Unmeasured |
-| [core/GUI/GameControl.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.cpp)                   | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)             | —                                                                          | port | partial | Unmeasured |
+| [core/GUI/GameControl.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.cpp)                   | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)             | —                                                                          | port | partial | 25%        |
+| [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                       | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)             | —                                                                          | port | partial | 25%        |
 | [core/Interface.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Interface.cpp)                               | [Interface.js](../../packages/engine/src/core/Interface.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Interface.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Interface.h)                                   | [Interface.js](../../packages/engine/src/core/Interface.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Inventory.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Inventory.cpp)                               | [Inventory.js](../../packages/engine/src/core/Inventory.js)                     | —                                                                          | port | partial | Unmeasured |

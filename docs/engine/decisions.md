@@ -839,3 +839,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   becomes a plain array indexed by the Direction value. The fog drawing
   (DrawFog/DrawExploredCell/DrawVisibleCell/vertices/smoothing) is the host
   raster seam.
+
+## 2026-11-14 — round 430: GameControl state (Batch 54)
+
+- Ported the `GameControl` state slice (`partial`; GameControlDefs.h verified):
+  the DF_* dialogue flags, SK_* scroll bits, ScreenFlags/TargetMode enums,
+  SCROLL_* direction bits, the control state (zoom/spell-targeting/mouse), and
+  the flag accessors SetTargetMode/SetScreenFlags/SetDialogueFlags/InDialog/
+  SetDisplayText — 6 pins
+  ([batch54-gamecontrol.test.js](../../packages/engine/test/batch54-gamecontrol.test.js)).
+- Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; the View base
+  (window/cursor) is host-side; SetTargetMode's cursor update is injected. The
+  input handling, viewport scrolling, formation drawing and targeting actions
+  are the host GUI seam.

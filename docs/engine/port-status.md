@@ -16,8 +16,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 318 (130,733 LOC)                                     |
 | Faithful counterparts done (ported + verified)                | 237 files · 40,372 LOC · **30.9%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 60 files · 82,537 LOC · 63.1%                         |
-| Not started                                                   | 21 files · 7,824 LOC                                  |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 61 files · 82,797 LOC · 63.3%                         |
+| Not started                                                   | 20 files · 7,564 LOC                                  |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
 
@@ -43,7 +43,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
 | 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 11      | 1           | 0             | 30.4%    |
-| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
+| 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 2       | 0           | 122           | 0.0%     |
 | 8    | Campaign, variants & leftovers                            | 96    | 28,872 | 78   | 12      | 1           | 5             | 31.1%    |
 
 ## Pending work queue (prioritized)
@@ -80,7 +80,7 @@ these notes are the fine-grained view for the giant files).
 | `core/Map.cpp`                      | 3,518  | 148 | 5    | partial     | Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal a |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373  | 0   | 3    | not-started |                                                                                                                                                                  |
 | `core/CharAnimations.cpp`           | 3,031  | 58  | 6    | partial     | palette-mod slice only: applyMod + SetupGlobalRGBModification (the creature-animation selection class is a later wave)                                           |
-| `core/GUI/GameControl.cpp`          | 2,931  | 89  | 7    | partial     | interaction/cursor/default-action law is behavior — port; window chrome stays DOM                                                                                |
+| `core/GUI/GameControl.cpp`          | 2,931  | 89  | 7    | partial     | DF dialogue flags + SK scroll bits + ScreenFlags + TargetMode + GameControl state + flag accessors (SetTargetMode/SetScreenFlags/SetDialogueFlags/InDialog/SetDi |
 | `core/GameScript/GSUtils.cpp`       | 2,726  | 0   | 4    | partial     | IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors us |
 | `core/Game.cpp`                     | 2,622  | 101 | 5    | partial     | Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time sto |
 | `core/EffectQueue.cpp`              | 2,521  | 85  | 1    | partial     | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |

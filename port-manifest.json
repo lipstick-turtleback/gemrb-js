@@ -2202,16 +2202,23 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "interaction/cursor/default-action law is behavior — port; window chrome stays DOM",
-			"portPercent": null
+			"notes": "DF dialogue flags + SK scroll bits + ScreenFlags + TargetMode + GameControl state + flag accessors (SetTargetMode/SetScreenFlags/SetDialogueFlags/InDialog/SetDisplayText); input/viewport/formation/targeting actions are the host GUI seam",
+			"target": "packages/engine/src/core/GUI/GameControl.js",
+			"tests": ["packages/engine/test/batch54-gamecontrol.test.js"],
+			"round": 430,
+			"portPercent": 25
 		},
 		"core/GUI/GameControl.h": {
 			"loc": 260,
 			"functions": 0,
 			"kind": "port",
 			"wave": 7,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/GUI/GameControl.js",
+			"tests": ["packages/engine/test/batch54-gamecontrol.test.js"],
+			"round": 430,
+			"notes": "DF dialogue flags + SK scroll bits + ScreenFlags + TargetMode + GameControl state + flag accessors (SetTargetMode/SetScreenFlags/SetDialogueFlags/InDialog/SetDisplayText); input/viewport/formation/targeting actions are the host GUI seam",
+			"portPercent": 25
 		},
 		"core/GUI/GameControlDefs.h": {
 			"loc": 47,
