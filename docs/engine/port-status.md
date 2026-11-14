@@ -30,11 +30,11 @@ Weighting each partial file by its assessed `portPercent` gives the honest figur
 
 | Measure                                                       | LOC    | % of must-port |
 | ------------------------------------------------------------- | ------ | -------------- |
-| **Realistic done** (full files + assessed partial slices)     | 71,893 | **55.8%**      |
-| Remaining (realistic)                                         | 56,969 | 44.2%          |
-| · of which unassessed partials (24 files, counted as 0 above) | 44,554 | 34.6%          |
+| **Realistic done** (full files + assessed partial slices)     | 72,256 | **56.1%**      |
+| Remaining (realistic)                                         | 56,606 | 43.9%          |
+| · of which unassessed partials (22 files, counted as 0 above) | 44,044 | 34.2%          |
 
-Because 24 partial files (44,554 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **55.8% (conservative) – 90.4% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
+Because 22 partial files (44,044 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **56.1% (conservative) – 90.3% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
 
 ### Effect-queue opcode census (live)
 
@@ -107,14 +107,14 @@ Assess the unassessed files first to tighten the realistic estimate.
 | 20  | `core/PathFinder.h`                 | 456           | 456       | ?      | 8    | Search-map fixups, GridRayCast, path flags and FindPath are direct. Full Path API and remaining path helpers are pending |
 | 21  | `core/Projectile.cpp`               | 452           | 2,258     | 80%    | 6    | stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + tr |
 | 22  | `core/Scriptable/Scriptable.h`      | 421           | 421       | ?      | 2    | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/ |
-| 23  | `core/Scriptable/Door.cpp`          | 389           | 389       | ?      | 2    | _unassessed — behavioral coverage only_                                                                                  |
-| 24  | `core/Inventory.h`                  | 373           | 373       | ?      | 1    | record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp |
-| 25  | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks +  |
-| 26  | `core/TraversabilityCache.cpp`      | 334           | 334       | ?      | 8    | Footprint bounds and token snapshot construction. Incremental invalidation remains pending.                              |
-| 27  | `core/EffectQueue.cpp`              | 328           | 2,521     | 87%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + par |
-| 28  | `core/GameData.h`                   | 272           | 272       | ?      | 1    | caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpe |
-| 29  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/spe |
-| 30  | `core/Map.h`                        | 226           | 647       | 65%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLev |
+| 23  | `core/Inventory.h`                  | 373           | 373       | ?      | 1    | record layer done: CREItem + IE_INV_ITEM/SLOT/ASI/EQUIP vocabularies; Inventory class declaration pending (Inventory.cpp |
+| 24  | `core/Scriptable/Actor.h`           | 357           | 1,116     | 68%    | 2    | stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks +  |
+| 25  | `core/TraversabilityCache.cpp`      | 334           | 334       | ?      | 8    | Footprint bounds and token snapshot construction. Incremental invalidation remains pending.                              |
+| 26  | `core/EffectQueue.cpp`              | 328           | 2,521     | 87%    | 1    | queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + par |
+| 27  | `core/GameData.h`                   | 272           | 272       | ?      | 1    | caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpe |
+| 28  | `plugins/PSTOpcodes/PSTOpcodes.cpp` | 251           | 1,257     | 80%    | 3    | stages 1-10: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/spe |
+| 29  | `core/Map.h`                        | 226           | 647       | 65%    | 5    | actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLev |
+| 30  | `core/FogRenderer.cpp`              | 215           | 430       | 50%    | 6    | FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horiz |
 
 ## Curated behavioral ledger (entries)
 

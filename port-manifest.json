@@ -3653,7 +3653,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null
+			"target": "packages/engine/src/core/Scriptable/Door.js",
+			"round": 532,
+			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap; tile-overlay/wall-polygon rendering + impeded blocks host-side",
+			"tests": ["packages/engine/test/batch67-door.test.js"],
+			"portPercent": 70
 		},
 		"core/Scriptable/Door.h": {
 			"loc": 121,
@@ -3661,7 +3665,9 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null
+			"target": "packages/engine/src/core/Scriptable/Door.js",
+			"round": 532,
+			"portPercent": 75
 		},
 		"core/Scriptable/Highlightable.cpp": {
 			"loc": 320,

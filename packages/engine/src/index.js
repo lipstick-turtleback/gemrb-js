@@ -413,6 +413,21 @@ export {
 	Container,
 	IE_CONTAINER_PILE,
 } from "./core/Scriptable/Container.js";
+export {
+	DOOR_BROKEN,
+	DOOR_CANTCLOSE,
+	DOOR_DETECTABLE,
+	DOOR_FOUND,
+	DOOR_HIDDEN,
+	DOOR_KEY,
+	DOOR_LINKED,
+	DOOR_LOCKED,
+	DOOR_OPEN,
+	DOOR_RESET,
+	DOOR_SECRET,
+	DOOR_TRANSPARENT,
+	Door,
+} from "./core/Scriptable/Door.js";
 export { Highlightable } from "./core/Scriptable/Highlightable.js";
 export { InfoPoint } from "./core/Scriptable/InfoPoint.js";
 export {

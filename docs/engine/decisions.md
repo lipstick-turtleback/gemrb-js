@@ -1686,3 +1686,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   filter + empty-pile skip), CleanupContainer (remove emptied ground pile) — 6
   more pins. Assessed the previously-unmeasured TileMap.cpp at 65% (overlay/tile
   rendering + AutoLockDoors/UpdateDoors remain).
+
+## 2026-11-14 — round 532: Door class (Batch 156)
+
+- Ported the `Door` class (was an 8-line stub): DOOR_* flags, IsOpen/SetDoorOpen
+  (REVERSE_DOOR inversion), SetDoorLocked, Visible (secret/found/hidden),
+  TryDetectSecret, GetCursor, HitTest, CanDetectTrap/TrapResets, and the
+  TryBashLock (marks broken)/TryPickLock/TryUnlock (pst keeps key) overrides —
+  9 more pins. Fixed the unset ledger target; assessed Door.cpp at 70%
+  (tile-overlay/wall-polygon rendering + impeded blocks host-side).
