@@ -481,3 +481,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Stage 2 (deferred): the IniSpawn class methods (ReadCreature, SpawnCreature,
   InitialSpawn, ExitSpawn, CheckSpawn, spawn-point selection) which need the
   Map/DataFileMgr/Actor services.
+
+## 2026-11-14 — round 401: IniSpawn stage 2 (Batch 25)
+
+- Advanced `IniSpawn`: added the IniSpawn class shape, GetDiffMode (keyword →
+  DiffMode mapping), ParsePointDef ("[x,y:orient]" / "[x,y]" parser) and
+  VarHasContext (the "::" context separator) — 3 more pins
+  ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+  The CF_* critter flags are exported.
+- Stage 3 (deferred): the spawn pipeline (ReadCreature, SpawnCreature,
+  InitialSpawn, ExitSpawn, CheckSpawn, SelectSpawnPoint) which needs the
+  Map/DataFileMgr/Actor services and the game variable helpers.

@@ -7,7 +7,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CritterEntry, DiffMode, SpawnEntry, VariableSpec } from "../src/index.js";
+import {
+	CritterEntry,
+	DiffMode,
+	getDiffMode,
+	IniSpawn,
+	parsePointDef,
+	SpawnEntry,
+	VariableSpec,
+	varHasContext,
+} from "../src/index.js";
 
 test("CritterEntry defaults (IniSpawn.h:18–56)", () => {
 	const c = new CritterEntry();
@@ -58,4 +67,33 @@ test("VariableSpec name/value (IniSpawn.h:68–75)", () => {
 	const empty = new VariableSpec();
 	assert.equal(empty.Name, "");
 	assert.equal(empty.Value, 0);
+});
+
+// ── stage 2: GetDiffMode / ParsePointDef / VarHasContext ─────────────────────
+
+test("GetDiffMode keyword mapping (IniSpawn.cpp:123–135)", () => {
+	assert.equal(getDiffMode("equal_to"), DiffMode.EQUALS);
+	assert.equal(getDiffMode("less_than"), DiffMode.LESS_THAN);
+	assert.equal(getDiffMode("greater_than"), DiffMode.GREATER_THAN);
+	assert.equal(getDiffMode("not_equal_to"), DiffMode.NOT_EQUALS);
+	assert.equal(getDiffMode("less_or_equal_to"), DiffMode.LESS_OR_EQUALS);
+	assert.equal(getDiffMode("greater_or_equal_to"), DiffMode.GREATER_OR_EQUALS);
+	assert.equal(getDiffMode("bogus"), DiffMode.NO_OPERATION);
+	assert.equal(getDiffMode(""), DiffMode.NO_OPERATION);
+	assert.equal(new IniSpawn().getDiffMode("equal_to"), DiffMode.EQUALS);
+});
+
+test("ParsePointDef parses [x,y:orient] and [x,y] (IniSpawn.cpp:141–150)", () => {
+	const a = parsePointDef("[100,200:5]");
+	assert.deepEqual([a.point.x, a.point.y], [100, 200]);
+	assert.equal(a.orient, 5);
+	const b = parsePointDef("[10.20]");
+	assert.deepEqual([b.point.x, b.point.y], [10, 20]);
+	assert.equal(b.orient, -1, "absent orient");
+	assert.equal(parsePointDef("malformed"), null);
+});
+
+test("VarHasContext detects the :: context separator (IniSpawn.cpp:137–140)", () => {
+	assert.equal(varHasContext("GLOBAL::SpawnPoint"), true);
+	assert.equal(varHasContext("short"), false);
 });

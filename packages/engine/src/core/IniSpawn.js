@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/IniSpawn.cpp core/IniSpawn.h
 // Purpose: INI-driven area spawn scripts and creature placement.
-// Readiness: partial, unmeasured / 30% (partial)
+// Readiness: 5% (partial) / 45% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -74,5 +74,73 @@ export class VariableSpec {
 	constructor(name = "", value = 0) {
 		this.Name = name;
 		this.Value = value;
+	}
+}
+
+// Critter flags (IniSpawn.h:31–50).
+export const CF = Object.freeze({
+	DEATHVAR: 2,
+	SAFEST_POINT: 0x20000,
+});
+
+/** GetDiffMode (IniSpawn.cpp:123–135) — keyword → DiffMode. */
+export function getDiffMode(keyword) {
+	if (!keyword || keyword[0] === 0 || keyword === "") return DiffMode.NO_OPERATION;
+	switch (keyword) {
+		case "less_or_equal_to":
+			return DiffMode.LESS_OR_EQUALS; // gemrb extension
+		case "equal_to":
+			return DiffMode.EQUALS;
+		case "less_than":
+			return DiffMode.LESS_THAN;
+		case "greater_than":
+			return DiffMode.GREATER_THAN;
+		case "greater_or_equal_to":
+			return DiffMode.GREATER_OR_EQUALS; // gemrb extension
+		case "not_equal_to":
+			return DiffMode.NOT_EQUALS;
+		default:
+			return DiffMode.NO_OPERATION;
+	}
+}
+
+/** VarHasContext (IniSpawn.cpp:137–140). */
+export function varHasContext(str) {
+	return str.length > 9 && str[6] === ":" && str[7] === ":";
+}
+
+/** ParsePointDef (IniSpawn.cpp:141–150) — "[x,y:orient]" or "[x,y]".
+ * Returns { point, orient } (orient -1 when absent) or null on malformed. */
+export function parsePointDef(pointString) {
+	const m = /^\[\s*(-?\d+)\s*[,.]\s*(-?\d+)\s*(?::\s*(-?\d+))?\s*\]/.exec(pointString);
+	if (!m) return null;
+	return {
+		point: new Point(Number.parseInt(m[1], 10), Number.parseInt(m[2], 10)),
+		orient: m[3] !== undefined ? Number.parseInt(m[3], 10) : -1,
+	};
+}
+
+/** IniSpawn (IniSpawn.h:77–120) — stage 2 adds getDiffMode; the spawn methods
+ * (ReadCreature/SpawnCreature/InitialSpawn/CheckSpawn/SelectSpawnPoint) are
+ * stage 3 (they need the Map/DataFileMgr/Actor services). */
+export class IniSpawn {
+	constructor(owner = null, defaultArea = "") {
+		this.map = owner;
+		this.NamelessSpawnArea = defaultArea;
+		this.NamelessVar = [];
+		this.Locals = [];
+		this.NamelessSpawnPoint = new Point(0, 0);
+		this.PartySpawnPoint = new Point(0, 0);
+		this.PartySpawnArea = "";
+		this.NamelessState = 35;
+		this.enterspawn = new SpawnEntry();
+		this.exitspawn = new SpawnEntry();
+		this.eventspawns = [];
+		this.detail_level = 2;
+	}
+
+	/** GetDiffMode (IniSpawn.cpp:123). */
+	getDiffMode(keyword) {
+		return getDiffMode(keyword);
 	}
 }

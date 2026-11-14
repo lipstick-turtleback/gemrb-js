@@ -2591,7 +2591,11 @@
 			"wave": 5,
 			"status": "partial",
 			"purpose": "INI-driven area spawn scripts and creature placement.",
-			"portPercent": null
+			"round": 401,
+			"target": "packages/engine/src/core/IniSpawn.js",
+			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
+			"notes": "GetDiffMode/ParsePointDef/VarHasContext ported; the spawn pipeline (ReadCreature/SpawnCreature/InitialSpawn/CheckSpawn) remains",
+			"portPercent": 5
 		},
 		"core/IniSpawn.h": {
 			"loc": 154,
@@ -2601,9 +2605,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/IniSpawn.js",
 			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
-			"round": 400,
-			"notes": "stage 1: CritterEntry/SpawnEntry/VariableSpec data shapes; IniSpawn class methods (ReadCreature/SpawnCreature/InitialSpawn/CheckSpawn) are stage 2",
-			"portPercent": 30
+			"round": 401,
+			"notes": "stages 1-2: CritterEntry/SpawnEntry/VariableSpec data shapes + IniSpawn class shape + GetDiffMode/ParsePointDef/VarHasContext; spawn methods (ReadCreature/SpawnCreature/InitialSpawn/CheckSpawn/SelectSpawnPoint) stage 3",
+			"portPercent": 45
 		},
 		"core/Interface.cpp": {
 			"loc": 4292,

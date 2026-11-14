@@ -125,7 +125,16 @@ export {
 export { ImageFactory } from "./core/ImageFactory.js";
 export { ImageMgr } from "./core/ImageMgr.js";
 export { ImageWriter } from "./core/ImageWriter.js";
-export { CritterEntry, SpawnEntry, VariableSpec } from "./core/IniSpawn.js";
+export {
+	CF,
+	CritterEntry,
+	getDiffMode,
+	IniSpawn,
+	parsePointDef,
+	SpawnEntry,
+	VariableSpec,
+	varHasContext,
+} from "./core/IniSpawn.js";
 export {
 	ASI,
 	CREItem,
