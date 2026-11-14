@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-47 files.
+46 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -26,7 +26,6 @@ their ledger disposition.
 | [core/EnumIndex.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EnumIndex.h)                                             | [EnumIndex.js](../../packages/engine/src/core/EnumIndex.js)                          | —                | port   | not-started | 0%     |
 | [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                                     | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                      | —                | port   | not-started | 0%     |
 | [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
-| [core/IniSpawn.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/IniSpawn.h)                                               | [IniSpawn.js](../../packages/engine/src/core/IniSpawn.js)                            | —                | port   | not-started | 0%     |
 | [core/InterfaceConfig.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/InterfaceConfig.cpp)                             | [InterfaceConfig.js](../../packages/engine/src/core/InterfaceConfig.js)              | —                | port   | not-started | 0%     |
 | [core/InterfaceConfig.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/InterfaceConfig.h)                                 | [InterfaceConfig.js](../../packages/engine/src/core/InterfaceConfig.js)              | —                | port   | not-started | 0%     |
 | [core/MoviePlayer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.cpp)                                     | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
@@ -71,7 +70,7 @@ their ledger disposition.
 
 ## Partial
 
-54 files.
+55 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -93,6 +92,7 @@ their ledger disposition.
 | [core/GameScript/Triggers.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GameScript/Triggers.cpp)           | [Triggers.js](../../packages/engine/src/core/GameScript/Triggers.js)            | [ScriptLinks.js](../../packages/engine/src/core/GameScript/ScriptLinks.js) | port | partial | Unmeasured |
 | [core/GUI/GameControl.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.cpp)                   | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)             | —                                                                          | port | partial | Unmeasured |
 | [core/IniSpawn.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/IniSpawn.cpp)                                 | [IniSpawn.js](../../packages/engine/src/core/IniSpawn.js)                       | —                                                                          | port | partial | Unmeasured |
+| [core/IniSpawn.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/IniSpawn.h)                                     | [IniSpawn.js](../../packages/engine/src/core/IniSpawn.js)                       | —                                                                          | port | partial | 30%        |
 | [core/Interface.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Interface.cpp)                               | [Interface.js](../../packages/engine/src/core/Interface.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Interface.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Interface.h)                                   | [Interface.js](../../packages/engine/src/core/Interface.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Inventory.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Inventory.cpp)                               | [Inventory.js](../../packages/engine/src/core/Inventory.js)                     | —                                                                          | port | partial | Unmeasured |

@@ -470,3 +470,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   base (Video/Pixels.h) and lands with that port.
 - Deviations: uint8_t* pointers become Uint8Array + index; FindRLEPos returns
   the byte index (the upstream pointer position).
+
+## 2026-11-14 — round 400: IniSpawn data structures (Batch 24)
+
+- Began the wave-5 `IniSpawn` port (INI-driven area spawning) — stage 1
+  (`partial`): the CritterEntry (spawn resources, IDS qualifiers, script
+  overrides, spawn-point selection), SpawnEntry (critter group + interval) and
+  VariableSpec (name/value condition) data shapes — 4 pins
+  ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+- Stage 2 (deferred): the IniSpawn class methods (ReadCreature, SpawnCreature,
+  InitialSpawn, ExitSpawn, CheckSpawn, spawn-point selection) which need the
+  Map/DataFileMgr/Actor services.
