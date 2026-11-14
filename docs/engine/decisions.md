@@ -1152,3 +1152,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   AWAITING_TRIGGER→EXPLODING transition with the wall/extension delay, the
   DELAYED explosion revoke, and the TRIGGER_D animation-frame-30 gate — 2 more
   pins. Added PAF_TRIGGER_D; area.getAllActorsInRadius is injected.
+
+## 2026-11-14 — round 464: PSTOpcodes play_bam_blended (Batch 88)
+
+- Advanced `PSTOpcodes` (stage 8): fx_play_bam_blended (0xbb, the blended BAM
+  VVC — SetBlend, the palette tint via SetRGBMod, play-once vs default
+  duration, and the area-VVC vs target-attach with the twin detach) and the
+  SetRGBMod static-tint helper — 1 more pin. The getScriptedAnimation service
+  arrives via ctx.

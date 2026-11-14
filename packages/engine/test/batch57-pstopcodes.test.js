@@ -339,3 +339,37 @@ test("fx_detect_evil duration fix + periodic pulse (PSTOpcodes.cpp:702–727)", 
 	assert.equal(pulses.length, 1, "GameTime 30 % speed 30 == 0");
 	assert.equal(pulses[0][6].name, "Color:BriefRGB");
 });
+
+// ── stage 8: play_bam_blended ───────────────────────────────────────────────
+
+test("fx_play_bam_blended VVC attach (PSTOpcodes.cpp:148–190)", () => {
+	const added = [];
+	const sca = {
+		setBlend() {},
+		playOnce() {
+			this.once = true;
+		},
+		setDefaultDuration() {},
+		setPos() {},
+		detachTwin: () => null,
+		alterPalette() {},
+	};
+	const target = { addVVCell: (s) => added.push(s) };
+	const owner = { getCurrentArea: () => ({ addVVCell: (s) => added.push(s) }) };
+	const descs = buildPstOpcodes({ getScriptedAnimation: () => sca });
+	const play = descs.find((d) => d.name === "PlayBAM1");
+	assert.equal(play.fn(null, null, {}), FX_RESULT.NOT_APPLIED, "no owner/target");
+	assert.equal(play.fn({ getCurrentArea: () => null }, null, {}), FX_RESULT.APPLIED, "no area");
+	const fx = {
+		Resource: "BAM",
+		Parameter1: 0,
+		Parameter2: 0,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		Duration: 100,
+		Pos: { x: 0, y: 0 },
+	};
+	assert.equal(play.fn(owner, target, fx), FX_RESULT.NOT_APPLIED);
+	assert.equal(sca.once, true, "playonce for permanent");
+	assert.equal(added.length, 1);
+	assert.equal(added[0], sca);
+});

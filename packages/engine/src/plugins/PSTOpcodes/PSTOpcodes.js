@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 60% (partial)
+// Readiness: 65% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -292,15 +292,49 @@ function fx_detect_evil(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** SetRGBMod (PSTOpcodes.cpp:139–146) — static tint on a scripted animation. */
+function setRGBMod(color, sca) {
+	const rgb = { speed: -1, rgb: Color.fromABGR(color), type: RGBModifier.TINT };
+	sca.alterPalette(rgb);
+}
+
+/** fx_play_bam_blended (PSTOpcodes.cpp:148–190) — blended BAM VVC. */
+function fx_play_bam_blended(owner, target, fx, ctx) {
+	const src = owner || target;
+	if (!src) return FX_RESULT.NOT_APPLIED;
+	const area = src.getCurrentArea();
+	if (!area) return FX_RESULT.APPLIED;
+	const sca = ctx.getScriptedAnimation(fx.Resource, true);
+	if (!sca) return FX_RESULT.NOT_APPLIED;
+	sca.setBlend();
+	// transparency based on the original palette.
+	if (fx.Parameter1) setRGBMod(fx.Parameter1, sca);
+	const playonce = !(fx.TimingMode === FX_DURATION.INSTANT_LIMITED && fx.Parameter2 & 1);
+	if (playonce) sca.playOnce();
+	else sca.setDefaultDuration(fx.Duration - ctx.getGame().Ticks);
+	// convert it to an area VVC.
+	if (!target) fx.Parameter2 |= 2;
+	if (fx.Parameter2 & 2) {
+		sca.setPos(fx.Pos);
+		area.addVVCell(sca);
+	} else {
+		const twin = sca.detachTwin();
+		if (twin) target.addVVCell(twin);
+		target.addVVCell(sca);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = {
 		roll: (d, _s, adj) => (adj | 0) + d,
 		createEffect: () => ({}),
 		applyEffect: () => {},
-		getGame: () => ({ GameTime: 0 }),
+		getGame: () => ({ GameTime: 0, Ticks: 0 }),
 		getString: () => "",
 		setVariable: () => {},
+		getScriptedAnimation: () => null,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -321,5 +355,6 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("JumbleCurse", wrap(fx_jumble_curse), 0, 0xd3),
 		makeEffectDesc("SpeakWithDead", wrap(fx_speak_with_dead), 0, 0xd4),
 		makeEffectDesc("DetectEvil", wrap(fx_detect_evil), 0, 0xd2),
+		makeEffectDesc("PlayBAM1", wrap(fx_play_bam_blended), 0, 0xbb),
 	];
 }

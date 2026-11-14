@@ -5980,9 +5980,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js",
 			"tests": ["packages/engine/test/batch57-pstopcodes.test.js"],
-			"round": 460,
-			"notes": "stages 1-7: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil + buildPstOpcodes; remaining PST handlers (play_bam/tint_screen/overlay/etc.) later slices",
-			"portPercent": 60
+			"round": 464,
+			"notes": "stages 1-8: bless/curse/embalm/iron_fist/set_status/move_view/stop_all_action/retreat_from/transfer_hp/flash_screen/special_effect/prayer/hostile_image/jumble_curse/speak_with_dead/detect_evil/play_bam_blended + SetRGBMod + buildPstOpcodes; remaining PST handlers (overlay/tint_screen/play_bam_not_blended/etc.) later slices",
+			"portPercent": 65
 		},
 		"plugins/PVRZImporter/PVRZImporter.cpp": {
 			"loc": 386,
