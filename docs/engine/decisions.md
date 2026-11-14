@@ -1483,3 +1483,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Actor`: GetDexterityAC (the non-IWD2 dex-table bonus and the IWD2
   ability bonus with the 8-spell-failure armor cap + blindness negation) and
   GetWisdomAC (the monk wisdom bonus, negated by armor) — 2 more pins.
+
+## 2026-11-14 — round 505: Map scriptables/edge queries (Batch 129)
+
+- Advanced `AreaMap`: GetScriptablesInRect (the feet→pixels expanded rect over
+  doors/containers/infopoints BBoxes) and WhichEdge (the travel-region
+  world-map edge via the diagonal split) — 2 more pins. Imported Region/
+  feet2Pixels/WMPDirection.

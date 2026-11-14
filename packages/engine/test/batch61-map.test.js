@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AreaMap, GA, GFFlags, IE, Point, Region } from "../src/index.js";
+import { AreaMap, GA, GFFlags, IE, Point, Region, SearchmapPoint } from "../src/index.js";
 
 const mkActor = (o = {}) => ({
 	InParty: false,
@@ -94,4 +94,33 @@ test("GetAllActorsInRadius range + LOS (Map.cpp:339–358)", () => {
 	const list = m.getAllActorsInRadius(new Point(0, 0), GA.NO_LOS, 100);
 	assert.equal(list.length, 1);
 	assert.equal(list[0], near);
+});
+
+// ── scriptables in rect / which edge (round 505) ────────────────────────────
+
+test("GetScriptablesInRect collects doors/containers/infopoints (Map.cpp:360–378)", () => {
+	const mkObj = (inside) => ({ BBox: { intersectsRegion: () => inside } });
+	const door = mkObj(true);
+	const cont = mkObj(false);
+	const ip = mkObj(true);
+	const m = new AreaMap("test", {
+		getDoors: () => [door],
+		getContainers: () => [cont],
+		getInfoPoints: () => [ip],
+	});
+	const list = m.getScriptablesInRect(new Point(0, 0), 10);
+	assert.equal(list.length, 2);
+	assert.ok(list.includes(door));
+	assert.ok(list.includes(ip));
+});
+
+test("WhichEdge travel-region direction (Map.cpp:380–402)", () => {
+	const m = new AreaMap("test");
+	m.tileProps = { size: { w: 10, h: 10 } };
+	m.getBlocked = () => 0; // no TRAVEL
+	assert.equal(m.whichEdge(new SearchmapPoint(0, 0)), 0xff, "NONE when not travel");
+	m.getBlocked = () => 2; // PATH_MAP_FLAGS.TRAVEL
+	// tileP.x = x*h, tileP.y = y*w; pick x=9,y=1 → 90 > 10, 100 > 100? no → EAST
+	assert.equal(m.whichEdge(new SearchmapPoint(9, 1)), 3, "EAST");
+	assert.equal(m.whichEdge(new SearchmapPoint(1, 9)), 1, "WEST");
 });

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 53% (partial)
+// Readiness: 56% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,7 +12,14 @@
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../includes/ie_stats.js";
 import { Bitmap } from "./Bitmap.js";
-import { distance, personalDistance, ScriptableType, schedule, withinRange } from "./Core.js";
+import {
+	distance,
+	feet2Pixels,
+	personalDistance,
+	ScriptableType,
+	schedule,
+	withinRange,
+} from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
@@ -38,6 +45,7 @@ import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { calculateRequestedPath } from "./PathFinderWorker.js";
 import {
 	Point,
+	Region,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 	SearchmapPoint,
@@ -57,6 +65,7 @@ import {
 import { SPF, Spawn } from "./Spawn.js";
 import { TileProps } from "./TileProps.js";
 import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
+import { WMPDirection } from "./WorldMap.js";
 
 const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
@@ -198,6 +207,43 @@ export class AreaMap extends Scriptable {
 			neighbours.push(actor);
 		}
 		return neighbours;
+	}
+
+	/** GetScriptablesInRect (Map.cpp:360–378) — doors/containers/infopoints. */
+	getScriptablesInRect(p, radius) {
+		const neighbours = [];
+		const rect = new Region(p, new Size(0, 0));
+		const r = feet2Pixels(radius, 0);
+		rect.expandAllSides(r);
+		rect.y += Math.floor(r / 4);
+		rect.h -= Math.floor(r / 2);
+		for (const door of this.tileMap?.getDoors() ?? []) {
+			if (door.BBox.intersectsRegion(rect)) neighbours.push(door);
+		}
+		for (const cont of this.tileMap?.getContainers() ?? []) {
+			if (cont.BBox.intersectsRegion(rect)) neighbours.push(cont);
+		}
+		for (const ip of this.tileMap?.getInfoPoints() ?? []) {
+			if (ip.BBox.intersectsRegion(rect)) neighbours.push(ip);
+		}
+		return neighbours;
+	}
+
+	/** WhichEdge (Map.cpp:380–402) — the world-map edge of a travel region. */
+	whichEdge(s) {
+		if (!(this.getBlocked(s) & PATH_MAP_FLAGS.TRAVEL)) return WMPDirection.NONE;
+		const mapSize = this.tileProps.size;
+		const tileP = new SearchmapPoint(s.x, s.y);
+		tileP.x *= mapSize.h;
+		tileP.y *= mapSize.w;
+		if (tileP.x > tileP.y) {
+			// north or east
+			if (mapSize.w * mapSize.h > tileP.x + tileP.y) return WMPDirection.NORTH;
+			return WMPDirection.EAST;
+		}
+		// south or west
+		if (mapSize.w * mapSize.h < tileP.x + tileP.y) return WMPDirection.SOUTH;
+		return WMPDirection.WEST;
 	}
 
 	getStepTime(actor, game = this.game) {
