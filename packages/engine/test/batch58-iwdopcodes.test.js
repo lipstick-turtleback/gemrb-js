@@ -451,3 +451,38 @@ test("fx_salamander_aura area damage + resistance (IWDOpcodes.cpp:853–905)", (
 	assert.equal(applied[0], near);
 	assert.equal(fx.Parameter4, 6, "last-tick recorded");
 });
+
+// ── stage 12: umberhulk_gaze / zombielord_aura ──────────────────────────────
+
+test("fx_umberhulk_gaze confusion + protection (IWDOpcodes.cpp:907–950)", () => {
+	const applied = [];
+	const victim = { Pos: { x: 5, y: 0 } };
+	const t = mkTarget();
+	t.stats[IE.IE_STATE_ID] = 0;
+	t.Pos = { x: 0, y: 0 };
+	t.getCurrentArea = () => ({ getActorCount: () => 1, getActor: () => victim });
+	const descs = buildIwdOpcodes({
+		getGameTime: () => 6,
+		roundSec: () => 6,
+		createEffectCopy: (_fx, name) => ({ name }),
+		applyEffect: (fx) => applied.push(fx.name),
+	});
+	const fx = { Parameter1: 30, SourceRef: "src" };
+	assert.equal(descs.find((d) => d.name === "UmberHulkGaze").fn({}, t, fx), FX_RESULT.APPLIED);
+	assert.deepEqual(applied, ["State:Confused", "Protection:Spell2"]);
+	assert.equal(fx.TimingMode, FX_DURATION.AFTER_EXPIRES);
+});
+
+test("fx_zombielord_aura eye-of-mind dispel (IWDOpcodes.cpp:952–1000)", () => {
+	const removed = [];
+	const t = mkTarget();
+	t.stats[IE.IE_STATE_ID] = 0;
+	t.stats[IE.IE_EXTSTATE_ID] = IE.EXTSTATE_EYE_MIND;
+	t.fxqueue = { removeAllEffects: (name) => removed.push(name) };
+	t.spellbook = { removeSpell: (s) => removed.push(s) };
+	t.setBaseBit = () => {};
+	const descs = buildIwdOpcodes({});
+	assert.equal(descs.find((d) => d.name === "ZombieLordAura").fn({}, t, {}), FX_RESULT.ABORT);
+	assert.ok(removed.includes("EyeOfTheMind"));
+	assert.ok(removed.includes("spin126"), "EYE_MIND spell removed");
+});

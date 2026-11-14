@@ -1203,3 +1203,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   personal-distance filter, 100%-resistance immunity, and the Damage opcode
   applied to each victim) — 1 more pin. The createEffect/applyEffect services
   arrive via ctx; personalDistance is reused from Core.
+
+## 2026-11-14 — round 471: IWDOpcodes gaze/aura (Batch 95)
+
+- Advanced `IWDOpcodes` (stage 12): fx_umberhulk_gaze (0x100, the confusion gaze
+  with the golem/umber-hulk/minotaur/blind immunity checks and the
+  confusion+spell-protection effect pair) and fx_zombielord_aura (0x101, the
+  eye-of-the-mind dispel ABORT branch and the fear aura) — 2 more pins. The
+  checkIWDTargeting/createEffectCopy services arrive via ctx.

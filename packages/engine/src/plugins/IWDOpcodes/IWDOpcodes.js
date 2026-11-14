@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 56% (partial)
+// Readiness: 62% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,6 +20,7 @@
 import { personalDistance } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
+import { SevenEyes } from "../../core/GameData.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
@@ -431,7 +432,6 @@ function fx_salamander_aura(owner, target, fx, ctx) {
 			damage = DAMAGE.DAMAGE_ACID;
 			mystat = IE.IE_RESISTACID;
 			break;
-		case 0:
 		default:
 			damage = DAMAGE.DAMAGE_FIRE;
 			mystat = IE.IE_RESISTFIRE;
@@ -460,6 +460,71 @@ function fx_salamander_aura(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_umberhulk_gaze (IWDOpcodes.cpp:907–950) — confusion gaze. */
+function fx_umberhulk_gaze(owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	fx.TimingMode = FX_DURATION.AFTER_EXPIRES;
+	fx.Duration = ctx.getGameTime() + ctx.roundSec();
+	const area = target.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		if (target === victim) continue;
+		if (personalDistance(target, victim) > 300) continue;
+		// golem/umber hulk/minotaur/blind are immune.
+		if (ctx.checkIWDTargeting(owner, victim, 0, 17, fx)) continue;
+		if (ctx.checkIWDTargeting(owner, victim, 0, 27, fx)) continue;
+		if (ctx.checkIWDTargeting(owner, victim, 0, 29, fx)) continue;
+		if (ctx.checkIWDTargeting(owner, victim, 0, 23, fx)) continue;
+		const newfx1 = ctx.createEffectCopy(fx, "State:Confused", 0, 0);
+		newfx1.TimingMode = FX_DURATION.INSTANT_LIMITED;
+		newfx1.Duration = fx.Parameter1;
+		const newfx2 = ctx.createEffectCopy(fx, "Protection:Spell2", 0, 0);
+		newfx2.TimingMode = FX_DURATION.INSTANT_LIMITED;
+		newfx2.Duration = fx.Parameter1;
+		newfx2.Resource = fx.SourceRef;
+		ctx.applyEffect(newfx1, victim, owner);
+		ctx.applyEffect(newfx2, victim, owner);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_zombielord_aura (IWDOpcodes.cpp:952–1000) — fear aura, eye-of-mind dispel. */
+function fx_zombielord_aura(owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MIND) {
+		target.fxqueue.removeAllEffects("EyeOfTheMind");
+		target.spellbook.removeSpell(SevenEyes[0]); // EYE_MIND
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		return FX_RESULT.ABORT;
+	}
+	fx.TimingMode = FX_DURATION.AFTER_EXPIRES;
+	fx.Duration = ctx.getGameTime() + ctx.roundSec();
+	const area = target.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		if (target === victim) continue;
+		if (personalDistance(target, victim) > 20) continue;
+		if (ctx.checkIWDTargeting(owner, victim, 0, 27, fx)) continue; // golem
+		if (ctx.checkIWDTargeting(owner, victim, 0, 1, fx)) continue; // undead
+		const newfx1 = ctx.createEffectCopy(fx, "State:Panic", 0, 0);
+		newfx1.TimingMode = FX_DURATION.INSTANT_LIMITED;
+		newfx1.Duration = fx.Parameter1;
+		const newfx2 = ctx.createEffectCopy(fx, "Protection:Spell2", 0, 0);
+		newfx2.TimingMode = FX_DURATION.INSTANT_LIMITED;
+		newfx2.Duration = fx.Parameter1;
+		newfx2.Resource = fx.SourceRef;
+		ctx.applyEffect(newfx1, victim, owner);
+		ctx.applyEffect(newfx2, victim, owner);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -473,6 +538,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		roundSec: () => 6,
 		createEffect: () => ({}),
 		applyEffect: () => {},
+		checkIWDTargeting: () => false,
+		createEffectCopy: () => ({}),
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -498,5 +565,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("BurningBlood", wrap(fx_burning_blood), 0, 0xf7),
 		makeEffectDesc("BurningBlood2", wrap(fx_burning_blood2), 0, 0xf7),
 		makeEffectDesc("SalamanderAura", wrap(fx_salamander_aura), 0, 0xff),
+		makeEffectDesc("UmberHulkGaze", wrap(fx_umberhulk_gaze), 0, 0x100),
+		makeEffectDesc("ZombieLordAura", wrap(fx_zombielord_aura), 0, 0x101),
 	];
 }
