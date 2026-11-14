@@ -698,3 +698,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Deviations: core->LoadSymbol, gamedata.LoadTable/GetResourceStream, the
   ProjectileMgr factory and Projectile factory/copy are injected (the concrete
   PRO importer is a plugin); unique_ptr ownership collapses to JS references.
+
+## 2026-11-14 — round 418: Strings/String helpers (Batch 42)
+
+- Ported the `Strings/String.h` helpers (`verified`): FindFirstOf/
+  FindFirstNotOf/FindLastNotOf (the reverse-iterator logic translated to
+  indices), the RTrim/LTrim/TrimString family, Explode, SubStr, ASCII case
+  fold, Count and AsRanges (consecutive-range formatting) — 7 pins
+  ([batch42-string.test.js](../../packages/engine/test/batch42-string.test.js)).
+- Deviations: String is std::u16string upstream → native JS string; trim
+  returns a new string (immutable); npos becomes -1.
+- **Quirk kept:** Explode skips leading whitespace per element but keeps
+  middle-element trailing whitespace (only the final element is rtrimmed).

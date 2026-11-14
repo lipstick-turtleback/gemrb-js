@@ -458,6 +458,22 @@ export {
 	strnicmp,
 } from "./core/Strings/CString.js";
 export {
+	asRanges,
+	count,
+	explode,
+	findFirstNotOf,
+	findFirstOf,
+	findLastNotOf,
+	ltrim,
+	rtrim,
+	rtrimCopy,
+	stringToLower,
+	stringToUpper,
+	substr,
+	trimString,
+	WHITESPACE,
+} from "./core/Strings/String.js";
+export {
 	EncodingStruct,
 	mbStringFromString,
 	recodedStringFromString,

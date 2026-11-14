@@ -4247,8 +4247,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/String.js",
+			"tests": ["packages/engine/test/batch42-string.test.js"],
+			"round": 418,
+			"notes": "string helpers: FindFirstOf/FindFirstNotOf/FindLastNotOf, trim family, Explode, SubStr, case fold, Count, AsRanges; u16string -> native JS string, trim returns new string, npos=-1",
+			"portPercent": 100
 		},
 		"core/Strings/StringConversion.cpp": {
 			"loc": 157,

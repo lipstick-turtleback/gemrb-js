@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-37 files.
+36 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -33,7 +33,6 @@ their ledger disposition.
 | [core/ScriptEngine.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.h)                                       | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/Sprite2D.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.cpp)                                           | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                            | —                | port   | not-started | 0%     |
 | [core/Strings/Iconv.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/Iconv.h)                                     | [Iconv.js](../../packages/engine/src/core/Strings/Iconv.js)                          | —                | port   | not-started | 0%     |
-| [core/Strings/String.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/String.h)                                   | [String.js](../../packages/engine/src/core/Strings/String.js)                        | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                           | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.cpp)                                   | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
@@ -118,7 +117,7 @@ their ledger disposition.
 
 ## Complete
 
-234 files.
+235 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -258,6 +257,7 @@ their ledger disposition.
 | [core/Streams/SlicedStream.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Streams/SlicedStream.h)                       | [SlicedStream.js](../../packages/engine/src/core/Streams/SlicedStream.js)            | —                                                                     | port   | verified | 100%   |
 | [core/StringMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/StringMgr.h)                                             | [StringMgr.js](../../packages/engine/src/core/StringMgr.js)                          | —                                                                     | port   | verified | 100%   |
 | [core/Strings/CString.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/CString.h)                                 | [CString.js](../../packages/engine/src/core/Strings/CString.js)                      | —                                                                     | port   | verified | 100%   |
+| [core/Strings/String.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/String.h)                                   | [String.js](../../packages/engine/src/core/Strings/String.js)                        | —                                                                     | port   | verified | 100%   |
 | [core/Strings/StringConversion.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/StringConversion.cpp)           | [StringConversion.js](../../packages/engine/src/core/Strings/StringConversion.js)    | —                                                                     | port   | verified | 100%   |
 | [core/Strings/StringConversion.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/StringConversion.h)               | [StringConversion.js](../../packages/engine/src/core/Strings/StringConversion.js)    | —                                                                     | port   | verified | 100%   |
 | [core/Strings/StringMap.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Strings/StringMap.cpp)                         | [StringMap.js](../../packages/engine/src/core/Strings/StringMap.js)                  | —                                                                     | port   | verified | 100%   |
