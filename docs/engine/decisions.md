@@ -1752,3 +1752,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   unblocked — CanSee/GetGroup/Targets/Distance all ported; note the upstream
   quirk that both whoseeswho arms call the same CanSee direction), LoadSrc/
   FreeSrc, MIC/MNT/ENEMY_SEES vocabularies.
+
+## 2026-11-14 — round 537: GSUtils GetNearestOf/GetNearestEnemyOf (Batch 161)
+
+- Ported `GetNearestOf` and `GetNearestEnemyOf` (GSUtils.cpp:1930–2003) plus
+  the ENEMY_SEES_ORIGIN/ORIGIN_SEES_ENEMY vocabulary (GSUtils.h:23–25):
+  mustSave actor scan, origin skipped, distance-sorted Targets pick. Enemy-of
+  classifies by GetGroup — PC origins hunt EA >= EVILCUTOFF, enemy origins hunt
+  EA <= GOODCUTOFF, neutral origins have no enemies; GA_NO_DEAD|NO_UNSCHEDULED
+  gate both the visibility checks and AddTarget. Upstream quirk kept and
+  pinned: BOTH whoseeswho arms call CanSee in the same direction (candidate
+  sees origin) — ORIGIN_SEES_ENEMY never swaps sender/target — 7 more pins.
+- GSUtils.cpp assessed 37% → 40%, GSUtils.h 40% → 42%.

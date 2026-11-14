@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: 37% (partial) / 40% (partial)
+// Readiness: 40% (partial) / 42% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -10,7 +10,7 @@
 // Object matching helpers from GemRB core/GameScript/GSUtils.cpp.
 
 import { GA, IE } from "../../includes/ie_stats.js";
-import { ScriptableType, squaredDistance, withinRange } from "../Core.js";
+import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags } from "../globals.js";
@@ -21,6 +21,7 @@ import { Point, Region } from "../Region.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { Scriptable } from "../Scriptable/Scriptable.js";
 import { WMP_ENTRY } from "../WorldMap.js";
+import { Targets } from "./Targets.js";
 
 const { ST_ACTOR } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
@@ -162,6 +163,63 @@ export function getHPPercent(sender) {
 	const hp2 = ab.getBase(IE.IE_HITPOINTS) | 0;
 	if (hp2 < 1) return 0;
 	return Math.trunc((hp2 * 100) / hp1);
+}
+
+// whoseeswho for GetNearestEnemy (GSUtils.h:23–25)
+export const ENEMY_SEES_ORIGIN = 1;
+export const ORIGIN_SEES_ENEMY = 2;
+
+/**
+ * GetNearestEnemyOf (GSUtils.cpp:1930–1974) — nearest actor of the opposing
+ * allegiance group; neutral origins have no enemies. Quirk kept: BOTH
+ * whoseeswho arms call CanSee in the same direction (candidate sees origin) —
+ * upstream never swaps sender/target for ORIGIN_SEES_ENEMY.
+ */
+export function getNearestEnemyOf(map, origin, whoseeswho, hasFeature = () => false) {
+	const type = getGroup(origin);
+	if (type === GroupType.Neutral) return null;
+	const tgts = new Targets();
+	let i = map.getActorCount(true);
+	while (i--) {
+		const ac = map.getActor(i, true);
+		if (ac === origin) continue;
+		if (whoseeswho & ENEMY_SEES_ORIGIN) {
+			if (!canSee(ac, origin, true, GA.NO_DEAD | GA.NO_UNSCHEDULED, hasFeature)) continue;
+		}
+		if (whoseeswho & ORIGIN_SEES_ENEMY) {
+			if (!canSee(ac, origin, true, GA.NO_DEAD | GA.NO_UNSCHEDULED, hasFeature)) continue;
+		}
+		const dist = distance(ac, origin);
+		if (type === GroupType.PC) {
+			if (ac.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) {
+				tgts.AddTarget(ac, dist, GA.NO_DEAD | GA.NO_UNSCHEDULED);
+			}
+		} else {
+			// GroupType.Enemy
+			if (ac.getStat(IE.IE_EA) <= IE.EA_GOODCUTOFF) {
+				tgts.AddTarget(ac, dist, GA.NO_DEAD | GA.NO_UNSCHEDULED);
+			}
+		}
+	}
+	return tgts.GetTarget(0, ST_ACTOR);
+}
+
+/** GetNearestOf (GSUtils.cpp:1976–2003) — nearest actor, any allegiance. */
+export function getNearestOf(map, origin, whoseeswho, hasFeature = () => false) {
+	const tgts = new Targets();
+	let i = map.getActorCount(true);
+	while (i--) {
+		const ac = map.getActor(i, true);
+		if (ac === origin) continue;
+		if (whoseeswho & ENEMY_SEES_ORIGIN) {
+			if (!canSee(ac, origin, true, GA.NO_DEAD | GA.NO_UNSCHEDULED, hasFeature)) continue;
+		}
+		if (whoseeswho & ORIGIN_SEES_ENEMY) {
+			if (!canSee(ac, origin, true, GA.NO_DEAD | GA.NO_UNSCHEDULED, hasFeature)) continue;
+		}
+		tgts.AddTarget(ac, distance(ac, origin), GA.NO_DEAD | GA.NO_UNSCHEDULED);
+	}
+	return tgts.GetTarget(0, ST_ACTOR);
 }
 
 /**

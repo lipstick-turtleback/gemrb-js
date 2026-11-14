@@ -1965,11 +1965,12 @@
 				"packages/engine/test/perception.test.js",
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/movement-effect.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/batch70-nearest.test.js"
 			],
-			"round": 536,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~63%: reaction/happiness, spell/item resolution, ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, GetNearestOf/GetNearestEnemyOf, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear.",
-			"portPercent": 37
+			"round": 537,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~63%: reaction/happiness, spell/item resolution, ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear.",
+			"portPercent": 40
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -1978,10 +1979,13 @@
 			"wave": 4,
 			"status": "partial",
 			"target": "packages/engine/src/core/GameScript/GSUtils.js",
-			"tests": ["packages/engine/test/matching.test.js"],
-			"round": 536,
-			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~28 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining: spell/item resolution + action cores (ResolveSpell*/Spell*Core/MoveItemCore/CreateItemCore/AttackCore/...), GetNearestOf/GetNearestEnemyOf, MIC/MNT/ENEMY_SEES vocabularies, polygons/GetPolygon2DA.",
-			"portPercent": 40
+			"tests": [
+				"packages/engine/test/matching.test.js",
+				"packages/engine/test/batch70-nearest.test.js"
+			],
+			"round": 537,
+			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~30 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining: spell/item resolution + action cores (ResolveSpell*/Spell*Core/MoveItemCore/CreateItemCore/AttackCore/...), MIC/MNT vocabularies, polygons/GetPolygon2DA.",
+			"portPercent": 42
 		},
 		"core/GameScript/Matching.cpp": {
 			"loc": 773,
@@ -6601,7 +6605,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 536,
+		"round": 537,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
