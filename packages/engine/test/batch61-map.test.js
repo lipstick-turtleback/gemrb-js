@@ -1,0 +1,75 @@
+// AreaMap query tests — port of GemRB core/Map.cpp (round 494).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { AreaMap, GFFlags, IE, Point } from "../src/index.js";
+
+const mkActor = (o = {}) => ({
+	InParty: false,
+	stats: { [IE.IE_SEX]: 1 },
+	scriptName: "actor",
+	getStat(s) {
+		return this.stats[s] ?? 0;
+	},
+	validTarget() {
+		return true;
+	},
+	getScriptName() {
+		return this.scriptName;
+	},
+	...o,
+});
+
+test("HasActor / GetActorByResource (Map.cpp:250–323)", () => {
+	const m = new AreaMap("test");
+	const a = mkActor({ scriptName: "guard01" });
+	m.actors.push(a);
+	assert.equal(m.hasActor(a), true);
+	assert.equal(m.hasActor(mkActor()), false);
+	assert.equal(m.getActorByResource("guard"), a, "prefix match");
+	assert.equal(m.getActorByResource("mage"), null);
+});
+
+test("CountSummons by sex (Map.cpp:260–272)", () => {
+	const m = new AreaMap("test");
+	m.actors.push(
+		mkActor({ stats: { [IE.IE_SEX]: 5 } }),
+		mkActor({ stats: { [IE.IE_SEX]: 5 } }),
+		mkActor({ stats: { [IE.IE_SEX]: 1 } }),
+	);
+	assert.equal(m.countSummons(0, 5), 2);
+	assert.equal(m.countSummons(0, 1), 1);
+});
+
+test("projectile count / uniqueness (Map.cpp:274–290)", () => {
+	const m = new AreaMap("test");
+	assert.equal(m.getProjectileCount(), 0);
+	assert.equal(m.isProjectileUnique(3), true);
+	m.projectiles.push({ getType: () => 3 });
+	assert.equal(m.getProjectileCount(), 1);
+	assert.equal(m.isProjectileUnique(3), false);
+	assert.equal(m.isProjectileUnique(4), true);
+});
+
+test("MapNoteAtPoint radius search (Map.cpp:292–301)", () => {
+	const m = new AreaMap("test");
+	const note = { Pos: new Point(10, 10) };
+	m.mapnotes.push(note);
+	assert.equal(m.mapNoteAtPoint(new Point(12, 10), 5), note);
+	assert.equal(m.mapNoteAtPoint(new Point(100, 100), 5), null);
+});
+
+test("MarkVisited sets the area global (Map.cpp:303–313)", () => {
+	const locals = new Map();
+	const m = new AreaMap("ar0100", null, {
+		hasFeature: (f) => f === GFFlags.AREA_VISITED_VAR,
+		game: { locals, masterArea: () => false },
+	});
+	m.markVisited(mkActor({ InParty: true }));
+	assert.equal(locals.get("ar0100_visited"), 1);
+	// non-party actor does not mark
+	m.markVisited(mkActor({ InParty: false }));
+	assert.equal(locals.size, 1);
+});

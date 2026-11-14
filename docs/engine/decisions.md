@@ -1404,3 +1404,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   average-level lookup with the halving tweak), and ShareXP (the SX_DIVIDE/
   SX_CR resolution + dead-PC skip) — 6 more pins. Added the selected/
   selectedSingle/crtable fields and MAX_CRLEVEL; reused the existing SX enum.
+
+## 2026-11-14 — round 494: Map queries (Batch 118)
+
+- Advanced `AreaMap`: GetSize, HasActor, CountSummons (the ValidTarget + IE_SEX
+  filter), GetProjectileCount, IsProjectileUnique, MapNoteAtPoint (the radius
+  search), MarkVisited (the AREA_VISITED_VAR global), and GetActorByResource
+  (the script-name prefix match) — 5 more pins. Added the projectiles/mapnotes
+  fields.

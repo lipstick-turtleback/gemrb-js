@@ -2893,8 +2893,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection. Authored spawn activation, placement, group budget and re-arming are direct. Authored ARE rest encounters use the direct creature loader and area placement, including IWD and Heart of Fury. AnyEnemyNearPoint and the no-save gate support party rest checks.",
-			"round": 375,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries (GetSize/HasActor/CountSummons/GetProjectileCount/IsProjectileUnique/MapNoteAtPoint/MarkVisited/GetActorByResource); drawing/containers/animations/ambient/weather later stages",
+			"round": 494,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2910,10 +2910,11 @@
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/fog.test.js",
 				"packages/engine/test/spawn.test.js",
-				"packages/engine/test/rest-interrupt.test.js"
+				"packages/engine/test/rest-interrupt.test.js",
+				"packages/engine/test/batch61-map.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
-			"portPercent": null
+			"portPercent": 50
 		},
 		"core/Map.h": {
 			"loc": 647,
@@ -2922,8 +2923,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrances, area flags and direction flags support scripted travel. Packed area fog masks and debug flags are direct. Authored spawn flags and runtime state are direct.",
-			"round": 373,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries (GetSize/HasActor/CountSummons/GetProjectileCount/IsProjectileUnique/MapNoteAtPoint/MarkVisited/GetActorByResource); drawing/containers/animations/ambient/weather later stages",
+			"round": 494,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2932,9 +2933,10 @@
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/fog.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/batch61-map.test.js"
 			],
-			"portPercent": null
+			"portPercent": 50
 		},
 		"core/MapMgr.h": {
 			"loc": 37,

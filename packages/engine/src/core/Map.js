@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: partial, unmeasured
+// Readiness: 50% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -77,6 +77,8 @@ export class AreaMap extends Scriptable {
 		this.tileMap = tileMap;
 		this.tileProps = services.searchMap ? new TileProps(services.searchMap) : null;
 		this.actors = [];
+		this.projectiles = []; // Map.h — active projectiles
+		this.mapnotes = []; // Map.h — map notes
 		this.runQueue = [];
 		this.displayQueue = [];
 		this.hostilesVisible = false;
@@ -111,6 +113,64 @@ export class AreaMap extends Scriptable {
 
 	getTileMap() {
 		return this.tileMap;
+	}
+
+	/** GetSize (Map.cpp:245–248). */
+	getSize() {
+		return this.tileMap?.getMapSize?.() ?? null;
+	}
+
+	/** HasActor (Map.cpp:250–258). */
+	hasActor(actor) {
+		return this.actors.includes(actor);
+	}
+
+	/** CountSummons (Map.cpp:260–272). */
+	countSummons(flags, sex) {
+		let count = 0;
+		for (const actor of this.actors) {
+			if (!actor.validTarget(flags)) continue;
+			if (actor.getStat(IE.IE_SEX) === sex) count++;
+		}
+		return count;
+	}
+
+	/** GetProjectileCount (Map.cpp:274–278). */
+	getProjectileCount() {
+		return this.projectiles.length;
+	}
+
+	/** IsProjectileUnique (Map.cpp:280–290). */
+	isProjectileUnique(proType) {
+		for (const pro of this.projectiles) {
+			if (pro.getType() === proType) return false;
+		}
+		return true;
+	}
+
+	/** MapNoteAtPoint (Map.cpp:292–301). */
+	mapNoteAtPoint(point, radius) {
+		for (let i = this.mapnotes.length - 1; i >= 0; i--) {
+			if (distance(point, this.mapnotes[i].Pos) < radius) return this.mapnotes[i];
+		}
+		return null;
+	}
+
+	/** MarkVisited (Map.cpp:303–313). */
+	markVisited(actor) {
+		const hasFeature = this.services.hasFeature ?? this.services.game?.services.hasFeature;
+		if (actor.InParty && hasFeature?.(GFFlags.AREA_VISITED_VAR)) {
+			const key = `${this.getScriptName()}_visited`;
+			this.services.game?.locals?.set(key, 1);
+		}
+	}
+
+	/** GetActorByResource (Map.cpp:315–323). */
+	getActorByResource(resref) {
+		for (const actor of this.actors) {
+			if (actor.getScriptName().startsWith(resref)) return actor; // temporarily!
+		}
+		return null;
 	}
 
 	getStepTime(actor, game = this.game) {
