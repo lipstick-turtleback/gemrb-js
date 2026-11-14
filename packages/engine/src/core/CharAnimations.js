@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 3% (partial) / 0% (not-started)
+// Readiness: 3% (partial) / 30% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -108,4 +108,108 @@ export function setupGlobalRGBModification(src, mod) {
 	for (let i = 2; i < 256; i++) applyMod(srcData[i], buffer[i], mod);
 	pal.copyColors(buffer);
 	return pal;
+}
+
+// ── CharAnimations.h constants + data shapes (round 424, stage 2) ──────────
+
+// Avatar table column indices (CharAnimations.h:20–27).
+export const AV = Object.freeze({
+	PREFIX1: 0,
+	PREFIX2: 1,
+	PREFIX3: 2,
+	PREFIX4: 3,
+	ANIMTYPE: 4,
+	CIRCLESIZE: 5,
+	USE_PALETTE: 6,
+	SIZE: 7,
+});
+
+export const MAX_ANIMS = 19; // CharAnimations.h:29
+
+// Animation file-layout codes (CharAnimations.h:52–75).
+export const AnimCode = Object.freeze({
+	CODE_MIRROR: 0,
+	ONE_FILE: 1,
+	FOUR_FILES: 2,
+	TWO_FILES: 3,
+	CODE_MIRROR_2: 4,
+	SIX_FILES_2: 5, // MOGR
+	TWENTYTWO: 6,
+	BIRD: 7,
+	SIX_FILES: 8, // MCAR/MWYV
+	TWO_FILES_3: 9, // iwd
+	TWO_FILES_2: 10, // low res bg1
+	FOUR_FRAMES: 11, // wyvern
+	NINE_FRAMES: 12, // dragon
+	FRAGMENT: 13,
+	FOUR_FILES_2: 14, // METT
+	CODE_MIRROR_3: 15, // MSPS
+	TWO_FILES_3B: 16, // iwd (MBBM)
+	TWO_PIECE: 17, // MAKH
+	FOUR_FILES_3: 18, // civilians
+	TWO_FILES_4: 19,
+	FOUR_FRAMES_2: 20, // MDEM
+	TWO_FILES_5: 21, // MMEL
+	TWO_FILES_3C: 22, // iwd (MWDR)
+});
+
+// PST animation codes (CharAnimations.h:77–81).
+export const PSTCode = Object.freeze({
+	ANIMATION_1: 56,
+	GHOST: 57,
+	STAND: 58,
+	ANIMATION_2: 59,
+	ANIMATION_3: 60,
+});
+
+// Armor / weapon / ranged types (CharAnimations.h:83–95).
+export const ArmorType = Object.freeze({
+	NO_ARMOR: 0,
+	LIGHT_ARMOR: 1,
+	MEDIUM_ARMOR: 2,
+	HEAVY_ARMOR: 3,
+});
+export const WeaponType = Object.freeze({
+	WEAPON_1H: 0,
+	WEAPON_2H: 1,
+	WEAPON_2W: 2,
+	WEAPON_INVALID: 100,
+});
+export const RangedType = Object.freeze({ RANGED_BOW: 0, RANGED_XBOW: 1, RANGED_THROW: 2 });
+
+// Avatar flags (CharAnimations.h:97–98).
+export const AV_NO_BODY_HEAT = 1;
+export const AV_BUFFET_IMMUNITY = 0x1000;
+
+/** PaletteType (CharAnimations.h:100–111). */
+export const PaletteType = Object.freeze({
+	MAIN: 0,
+	MAIN_2: 1,
+	MAIN_3: 2,
+	MAIN_4: 3,
+	MAIN_5: 4,
+	WEAPON: 5,
+	OFFHAND: 6,
+	HELMET: 7,
+	MAX: 8,
+	count: 8,
+});
+
+/** AvatarStruct (CharAnimations.h:113–143) — one avatars.2da row. */
+export class AvatarStruct {
+	constructor() {
+		this.AnimID = 0;
+		this.PaletteType = "";
+		this.Prefixes = ["", "", "", ""];
+		this.AnimationType = 0;
+		this.CircleSize = 0;
+		this.Size = 0;
+		this.BloodColor = 0;
+		this.Flags = 0;
+		this.Bestiary = -1;
+		this.WalkSound = "";
+		this.WalkSoundCount = 0;
+		this.StanceOverride = new Array(MAX_ANIMS).fill(0);
+		this.ShadowAnimation = "";
+	}
 }

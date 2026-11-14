@@ -768,3 +768,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   timer sleep is injected (headless no-op); the blocking Play loop's window/
   buffer management, DecodeFrame (codec) and SubtitleSet rendering are the host
   video seam.
+
+## 2026-11-14 — round 424: CharAnimations.h constants (Batch 48)
+
+- Advanced `CharAnimations.h` (`partial`, stage 2): the AV avatar-table column
+  indices, MAX_ANIMS, the AnimCode file-layout codes (ONE_FILE/FOUR_FILES/
+  FRAGMENT/NINE_FRAMES/...), PSTCode, armor/weapon/ranged type enums,
+  AV_NO_BODY_HEAT/AV_BUFFET_IMMUNITY flags, PaletteType and AvatarStruct
+  (one avatars.2da row) — 5 pins
+  ([batch48-charanimations.test.js](../../packages/engine/test/batch48-charanimations.test.js)).
+- MAX_ANIMS is already exported from Movable.js (same value 19) — the duplicate
+  export was dropped. The animation-selection class methods are a later stage.

@@ -1463,8 +1463,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/CharAnimations.js",
+			"tests": ["packages/engine/test/batch48-charanimations.test.js"],
+			"round": 424,
+			"notes": "stage 2: AV column indices, MAX_ANIMS, AnimCode file-layout codes, PSTCode, armor/weapon/ranged types, PaletteType, AvatarStruct; animation-selection class methods later stage",
+			"portPercent": 30
 		},
 		"core/Compressor.h": {
 			"loc": 25,

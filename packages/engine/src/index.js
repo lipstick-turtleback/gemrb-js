@@ -17,7 +17,19 @@ export { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "./core/Ar
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
 export { Calendar } from "./core/Calendar.js";
-export { setupGlobalRGBModification } from "./core/CharAnimations.js";
+export {
+	AnimCode,
+	ArmorType,
+	AV,
+	AV_BUFFET_IMMUNITY,
+	AV_NO_BODY_HEAT,
+	AvatarStruct,
+	PaletteType,
+	PSTCode,
+	RangedType,
+	setupGlobalRGBModification,
+	WeaponType,
+} from "./core/CharAnimations.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
 export { Compressor } from "./core/Compressor.js";
 export {
