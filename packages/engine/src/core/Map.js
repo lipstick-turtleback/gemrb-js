@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 50% (partial)
+// Readiness: 53% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,7 +12,7 @@
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../includes/ie_stats.js";
 import { Bitmap } from "./Bitmap.js";
-import { distance, personalDistance, ScriptableType, schedule } from "./Core.js";
+import { distance, personalDistance, ScriptableType, schedule, withinRange } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
@@ -171,6 +171,33 @@ export class AreaMap extends Scriptable {
 			if (actor.getScriptName().startsWith(resref)) return actor; // temporarily!
 		}
 		return null;
+	}
+
+	/** GetActorsInRect (Map.cpp:325–337). */
+	getActorsInRect(rgn, excludeFlags = 0) {
+		const list = [];
+		for (const actor of this.actors) {
+			if (!actor.validTarget(excludeFlags)) continue;
+			// imagine a tiny box inside the circle, but not over the center.
+			if (!rgn.pointInside(actor.Pos) && !actor.isOver(rgn.origin)) continue;
+			list.push(actor);
+		}
+		return list;
+	}
+
+	/** GetAllActorsInRadius (Map.cpp:339–358). */
+	getAllActorsInRadius(p, flags, radius, see = null) {
+		const neighbours = [];
+		for (const actor of this.actors) {
+			if (!withinRange(actor, p, radius)) continue;
+			if (!actor.validTarget(flags, see)) continue;
+			// line-of-sight visibility.
+			const isLosRequired = !(flags & GA.NO_LOS);
+			const isOutOfSight = isLosRequired && !this.isVisibleLOS(actor.Pos, p);
+			if (isOutOfSight) continue;
+			neighbours.push(actor);
+		}
+		return neighbours;
 	}
 
 	getStepTime(actor, game = this.game) {

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AreaMap, GFFlags, IE, Point } from "../src/index.js";
+import { AreaMap, GA, GFFlags, IE, Point, Region } from "../src/index.js";
 
 const mkActor = (o = {}) => ({
 	InParty: false,
@@ -72,4 +72,26 @@ test("MarkVisited sets the area global (Map.cpp:303–313)", () => {
 	// non-party actor does not mark
 	m.markVisited(mkActor({ InParty: false }));
 	assert.equal(locals.size, 1);
+});
+
+// ── area queries (round 499) ────────────────────────────────────────────────
+
+test("GetActorsInRect region filter (Map.cpp:325–337)", () => {
+	const m = new AreaMap("test");
+	const inside = mkActor({ Pos: new Point(5, 5), isOver: () => false });
+	const outside = mkActor({ Pos: new Point(50, 50), isOver: () => false });
+	m.actors.push(inside, outside);
+	const list = m.getActorsInRect(new Region(0, 0, 10, 10));
+	assert.equal(list.length, 1);
+	assert.equal(list[0], inside);
+});
+
+test("GetAllActorsInRadius range + LOS (Map.cpp:339–358)", () => {
+	const m = new AreaMap("test");
+	const near = mkActor({ Pos: new Point(1, 0) });
+	const far = mkActor({ Pos: new Point(5000, 5000) });
+	m.actors.push(near, far);
+	const list = m.getAllActorsInRadius(new Point(0, 0), GA.NO_LOS, 100);
+	assert.equal(list.length, 1);
+	assert.equal(list[0], near);
 });

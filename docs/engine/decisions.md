@@ -1444,3 +1444,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Game`: DelPC (the slot removal + deselect), ReversePCs (the party-
   order inversion), SwapPCs (the InParty slot swap via FindPlayer),
   SelectPCSingle, and MovePCs (the whole-party area transfer) — 5 more pins.
+
+## 2026-11-14 — round 499: Map area queries (Batch 123)
+
+- Advanced `AreaMap`: GetActorsInRect (the ValidTarget + point-inside/over
+  filter) and GetAllActorsInRadius (the within-range + ValidTarget + GA_NO_LOS
+  line-of-sight iteration) — 2 more pins. Imported withinRange from Core.
