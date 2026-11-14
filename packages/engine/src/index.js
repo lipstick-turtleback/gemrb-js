@@ -17,6 +17,7 @@ export { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "./core/Ar
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
 export { Calendar } from "./core/Calendar.js";
+export { setupGlobalRGBModification } from "./core/CharAnimations.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
 export { Compressor } from "./core/Compressor.js";
 export {
@@ -337,6 +338,7 @@ export {
 	P_ONSET,
 	P_RELEASE,
 	ScriptedAnimation,
+	setTranslucentShadows,
 } from "./core/ScriptedAnimation.js";
 export { SoundMgr } from "./core/SoundMgr.js";
 export {

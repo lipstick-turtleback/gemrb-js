@@ -364,3 +364,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   SetupGlobalRGBModification). UpdateSound is a no-op stub until then.
 - The starttime==0 "unset" sentinel quirks (Animation and ScriptedAnimation)
   are kept verbatim; tests use advancing non-zero clocks.
+
+## 2026-11-14 — round 392: ScriptedAnimation complete (Batch 16)
+
+- Completed `ScriptedAnimation` (`verified`): added UpdateSound (injected audio
+  playback/settings/spatial — the audio layer is a host seam), GetPaletteCopy,
+  SetPalette (gradient slot), SetFullPalette (ResRef + name/index overloads)
+  and AlterPalette — 8 more pins
+  ([batch16-scriptedanimation3.test.js](../../packages/engine/test/batch16-scriptedanimation3.test.js)).
+  Added Sprite2D.getPalette and the VVC constructor's TranslucentShadows
+  dictionary read (injected). ScriptedAnimation now fully unblocks VEFObject.
+- Ported the palette-modification slice into its upstream home
+  `CharAnimations.js` (`partial`, ~3%): applyMod (the static/pulsing
+  TINT/BRIGHTEN/ADD branches) and SetupGlobalRGBModification. Kept the
+  dynamic-BRIGHTEN quirk verbatim (r uses `+` while g/b use `*`,
+  CharAnimations.cpp:2825–2833). The full creature-animation selection class
+  is a later wave.

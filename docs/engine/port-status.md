@@ -15,8 +15,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 210 files · 34,416 LOC · **26.3%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 54 files · 81,888 LOC · 62.5%                         |
+| Faithful counterparts done (ported + verified)                | 212 files · 35,344 LOC · **27.0%**                    |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 52 files · 80,960 LOC · 61.8%                         |
 | Not started                                                   | 57 files · 14,710 LOC                                 |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
@@ -42,7 +42,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 1    | 7       | 1           | 0             | 4.1%     |
-| 6    | Projectiles & animation law                               | 36    | 12,011 | 15   | 8       | 13          | 0             | 11.8%    |
+| 6    | Projectiles & animation law                               | 36    | 12,011 | 17   | 6       | 13          | 0             | 19.6%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
 | 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 62   | 8       | 24          | 5             | 21.5%    |
 
@@ -79,7 +79,7 @@ these notes are the fine-grained view for the giant files).
 | `core/Interface.cpp`                | 4,292  | 156 | 5    | partial     | / ReadDamageTypeTable (dmginfo) ported into GameData                                                                                                             |
 | `core/Map.cpp`                      | 3,518  | 148 | 5    | partial     | Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal a |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | 3,373  | 0   | 3    | not-started |                                                                                                                                                                  |
-| `core/CharAnimations.cpp`           | 3,031  | 58  | 6    | partial     | stance/animation selection law (sim-side); raster is host                                                                                                        |
+| `core/CharAnimations.cpp`           | 3,031  | 58  | 6    | partial     | palette-mod slice only: applyMod + SetupGlobalRGBModification (the creature-animation selection class is a later wave)                                           |
 | `core/GUI/GameControl.cpp`          | 2,931  | 89  | 7    | partial     | interaction/cursor/default-action law is behavior — port; window chrome stays DOM                                                                                |
 | `core/GameScript/GSUtils.cpp`       | 2,726  | 0   | 4    | partial     | IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors us |
 | `core/Game.cpp`                     | 2,622  | 101 | 5    | partial     | Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time sto |

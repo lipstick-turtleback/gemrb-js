@@ -76,4 +76,9 @@ export class Sprite2D {
 	getPitch() {
 		return this.pitch;
 	}
+
+	/** GetPalette (Sprite2D.h:108) — the format's palette (host raster). */
+	getPalette() {
+		return this.format?.palette ?? null;
+	}
 }

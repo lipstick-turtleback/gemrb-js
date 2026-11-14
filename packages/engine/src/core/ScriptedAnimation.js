@@ -2,28 +2,28 @@
 // GemRB port metadata (generated)
 // Upstream: core/ScriptedAnimation.cpp core/ScriptedAnimation.h
 // Purpose: ScriptedAnimation implementation for core engine behavior.
-// Readiness: 80% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/ScriptedAnimation.h + ScriptedAnimation.cpp
-// (rounds 390–391, wave 6 — stages 1–2).
+// (rounds 390–392, wave 6 — complete).
 //
 // A VVC visual effect: three phases (onset/hold/release) of animations across
 // 16 orientations, optionally with a PST twin. LoadAnimationFactory expands a
 // BAM's cycles into the phase/orientation grid; loadVVC parses a VVC V1.0
 // resource; UpdatePhase/UpdateDrawingState drive the phase timing machine;
-// Draw blits through the video driver.
+// Draw blits through the video driver; UpdateSound plays the phase sounds;
+// the palette methods tint/modify the effect palette.
 //
-// Stages 1–2 cover the data shape, LoadAnimationFactory/PrepareAnimation, the
-// VVC parser, the configuration setters, GetCurrentFrame/GetSequenceDuration/
-// DrawingRegion/DetachTwin, UpdatePhase/IncrementPhase/UpdateDrawingState, Draw
-// and StopSound. Deferred to stage 3: UpdateSound (needs the audio layer) and
-// the palette methods (need gamedata/GetPalette16/SetupGlobalRGBModification).
-// UpdateSound is a no-op stub until the audio layer lands.
+// Deviations: the platform/services are injected (game, videoDriver, audio
+// playback/settings/spatial, gamedata getPalette/getFactoryResource,
+// GetPalette16, GetDictionary). SetupGlobalRGBModification lives in
+// CharAnimations.js (its upstream home). The audio layer is a host seam.
 
 import { ANI_DEFAULT_FRAMERATE, AnimationFlags } from "./Animation.js";
+import { setupGlobalRGBModification } from "./CharAnimations.js";
 import { createLight } from "./Light.js";
 import {
 	clampToOrientation,
@@ -36,6 +36,16 @@ import { Point, Region, Size } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 import { GEM_CURRENT_POS } from "./Streams/DataStream.js";
+
+// TranslucentShadows (ScriptedAnimation.cpp:41) — the global "Translucent
+// Shadows" dictionary setting, read by the VVC constructor.
+let translucentShadows = 0;
+export function setTranslucentShadows(value) {
+	translucentShadows = value;
+}
+
+// SFXChannel::Hits (AudioSettings.h:33) — the channel VVC sounds play on.
+const SFX_CHANNEL_HITS = 11;
 
 // Phase constants (ScriptedAnimation.h:82–85).
 export const P_NOTINITED = -1;
@@ -118,6 +128,10 @@ export class ScriptedAnimation {
 		this.game = options.game ?? null;
 		this.videoDriver = options.videoDriver ?? null;
 		this.getFactoryResource = options.getFactoryResource ?? (() => null);
+		this.getPalette = options.getPalette ?? (() => null);
+		this.getPalette16 = options.getPalette16 ?? (() => []);
+		this.audio = options.audio ?? null;
+		this.getDictionary = options.getDictionary ?? null;
 		this.anims = new Array(3 * MAX_ORIENT).fill(null); // ScriptedAnimation.h:96
 		this.palette = null;
 		this.sounds = ["", "", ""]; // ScriptedAnimation.h:98
@@ -253,6 +267,10 @@ export class ScriptedAnimation {
 				game: this.game,
 				videoDriver: this.videoDriver,
 				getFactoryResource: this.getFactoryResource,
+				getPalette: this.getPalette,
+				getPalette16: this.getPalette16,
+				audio: this.audio,
+				getDictionary: this.getDictionary,
 			});
 			this.twin.loadAnimationFactory(af, 1);
 		}
@@ -450,6 +468,8 @@ export class ScriptedAnimation {
 			}
 		}
 		this.setPhase(P_ONSET);
+		// :310 — TranslucentShadows = core->GetDictionary().Get("Translucent Shadows", 0).
+		if (this.getDictionary) translucentShadows = this.getDictionary().get("Translucent Shadows", 0);
 		return true;
 	}
 
@@ -589,6 +609,71 @@ export class ScriptedAnimation {
 		}
 	}
 
-	/** UpdateSound — stub until the audio layer lands (stage 3). */
-	updateSound() {}
+	/** UpdateSound (ScriptedAnimation.cpp:515–538) — through the injected audio. */
+	updateSound() {
+		if (this.Delay > 0 || this.SoundPhase > P_RELEASE) return;
+		if (!this.audio) return; // audio layer not injected
+		const currentSoundPos = new Point(this.Pos.x + this.XOffset, this.Pos.y + this.YOffset);
+		if (!this.soundHandle?.isPlaying()) {
+			while (this.SoundPhase <= P_RELEASE && this.sounds[this.SoundPhase] === "") this.SoundPhase++;
+			if (this.SoundPhase <= P_RELEASE) {
+				const loop = this.SoundPhase === P_HOLD && this.SequenceFlags & IE_VVC.LOOP;
+				const config = this.audio.settings.configPresetByChannel(SFX_CHANNEL_HITS, currentSoundPos);
+				config.loop = loop;
+				this.soundHandle = this.audio.playback.play(this.sounds[this.SoundPhase], config);
+				this.SoundPhase++;
+			}
+		} else if (this.soundPos.x !== currentSoundPos.x || this.soundPos.y !== currentSoundPos.y) {
+			this.soundHandle.setPosition(currentSoundPos);
+			this.audio.spatialMonitor.updateSoundForHandle(this.soundHandle);
+			this.soundPos = currentSoundPos;
+		}
+	}
+
+	/** GetPaletteCopy (ScriptedAnimation.cpp:704–718). */
+	getPaletteCopy() {
+		if (this.palette) return;
+		// the first position may not hold a resource, hence the cycle.
+		for (const anim of this.anims) {
+			if (!anim) continue;
+			const spr = anim.getFrame(0);
+			if (!spr) continue;
+			const sprPal = spr.getPalette();
+			if (!sprPal) continue;
+			this.palette = sprPal.copy();
+			this.palette.translucentShadowColor(translucentShadows);
+			break;
+		}
+	}
+
+	/** SetFullPalette(ResRef) (ScriptedAnimation.cpp:349–355). */
+	setFullPalette(paletteResRef) {
+		this.palette = this.getPalette(paletteResRef);
+		if (this.twin) this.twin.setFullPalette(paletteResRef);
+	}
+
+	/** SetFullPalette(int) (ScriptedAnimation.cpp:357–363) — own name + index. */
+	setFullPaletteIdx(idx) {
+		// Format("{:.7}{}", ResName, idx) — first 7 chars of ResName + idx.
+		this.setFullPalette(`${this.ResName.slice(0, 7)}${idx}`);
+	}
+
+	/** SetPalette (ScriptedAnimation.cpp:365–383) — gradient slot. */
+	setPalette(gradient, start = -1) {
+		this.getPaletteCopy();
+		if (!this.palette) return;
+		const slot = start === -1 ? 4 : start; // local; upstream mutates start
+		const PALSIZE = 12;
+		const pal16 = this.getPalette16(gradient);
+		this.palette.copyColors(slot, pal16.slice(0, PALSIZE));
+		if (this.twin) this.twin.setPalette(gradient, start);
+	}
+
+	/** AlterPalette (ScriptedAnimation.cpp:720–731). */
+	alterPalette(mod) {
+		this.getPaletteCopy();
+		if (!this.palette) return;
+		this.palette = setupGlobalRGBModification(this.palette, mod);
+		if (this.twin) this.twin.alterPalette(mod);
+	}
 }

@@ -1452,8 +1452,11 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"notes": "stance/animation selection law (sim-side); raster is host",
-			"portPercent": null
+			"notes": "palette-mod slice only: applyMod + SetupGlobalRGBModification (the creature-animation selection class is a later wave)",
+			"target": "packages/engine/src/core/CharAnimations.js",
+			"tests": ["packages/engine/test/batch16-scriptedanimation3.test.js"],
+			"round": 392,
+			"portPercent": 3
 		},
 		"core/CharAnimations.h": {
 			"loc": 305,
@@ -3755,30 +3758,32 @@
 			"functions": 27,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/ScriptedAnimation.js",
 			"tests": [
 				"packages/engine/test/batch14-scriptedanimation.test.js",
-				"packages/engine/test/batch15-scriptedanimation2.test.js"
+				"packages/engine/test/batch15-scriptedanimation2.test.js",
+				"packages/engine/test/batch16-scriptedanimation3.test.js"
 			],
-			"round": 391,
-			"notes": "stages 1-2: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine (UpdatePhase/IncrementPhase/UpdateDrawingState), Draw, StopSound; stage 3: UpdateSound (audio) + palette methods",
-			"portPercent": 80
+			"round": 392,
+			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16)",
+			"portPercent": 100
 		},
 		"core/ScriptedAnimation.h": {
 			"loc": 181,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/ScriptedAnimation.js",
 			"tests": [
 				"packages/engine/test/batch14-scriptedanimation.test.js",
-				"packages/engine/test/batch15-scriptedanimation2.test.js"
+				"packages/engine/test/batch15-scriptedanimation2.test.js",
+				"packages/engine/test/batch16-scriptedanimation3.test.js"
 			],
-			"round": 391,
-			"notes": "stages 1-2: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine (UpdatePhase/IncrementPhase/UpdateDrawingState), Draw, StopSound; stage 3: UpdateSound (audio) + palette methods",
-			"portPercent": 80
+			"round": 392,
+			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16)",
+			"portPercent": 100
 		},
 		"core/ScriptEngine.cpp": {
 			"loc": 43,
