@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 70% (partial) / 95% (partial)
+// Readiness: 78% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -39,8 +39,9 @@ import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { LogLevel } from "../Logging/Logger.js";
 import { log } from "../Logging/Logging.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
-import { IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
+import { getSpellDistance, IE_SPL, resolveSpellNumber, SPL_FLAGS } from "../Spell.js";
 import { OverHeadText } from "./OverHeadText.js";
+import { Favourite } from "./PCStatStruct.js";
 
 export const MAX_GROUND_ICON_DRAWN = 3;
 export const MAX_TRAVELING_DISTANCE = 400;
@@ -205,6 +206,7 @@ const WSTC_ADDTYPE = 2;
 const WSTC_RANDOMIZE = 3;
 const PEF_WALL = 32768; // Projectile.h — PEF_WALL
 const AUTOPAUSE_SPELLCAST = 9; // Interface.h:180
+const IE_ANI_CONJURE = 3; // Movable.h — IE_ANI_CONJURE (local: Movable import cycle)
 
 /** TriggerEntry (Scriptable.h:194–204). */
 export class TriggerEntry {
@@ -1285,6 +1287,139 @@ export class Scriptable {
 			this.services.autopause?.(AUTOPAUSE_SPELLCAST, this);
 		}
 		// upstream FreeSpell is RCCache plumbing — the engine cache owns it
+	}
+
+	/**
+	 * CastSpellPointEnd (Scriptable.cpp:941–1019) — finish a ground-targeted
+	 * cast: conjure stance, level fallback, header/target validity gates,
+	 * favourite registration, completion sound, the projectile, the
+	 * spellcast trigger broadcast + spellcastonme on the target scriptable,
+	 * then reset. LastTrigger is saved/restored (bg2 otygrate.bcs relies on
+	 * it; the broadcast mangles it for the caster).
+	 */
+	castSpellPointEnd(level, keepStance) {
+		const { getSpell } = this.svc();
+		const spl = getSpell(this.SpellResRef); // this was checked before we got here
+		if (!spl) return;
+		const nSpellType = spl.SpellType;
+		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
+		if (caster && !keepStance) caster.setStance(IE_ANI_CONJURE);
+		let casterLevel = level;
+		if (casterLevel === 0) {
+			// default caster level is 1
+			casterLevel = caster ? caster.getCasterLevel(nSpellType) : 1;
+		}
+		if (this.SpellHeader === -1) {
+			this.objects.LastTargetPos.invalidate();
+			return;
+		}
+		if (this.objects.LastTargetPos.isInvalid()) {
+			this.SpellHeader = -1;
+			return;
+		}
+		if (this.SpellResRef === "") return;
+		if (!this.area) {
+			log(
+				LogLevel.ERROR,
+				"Scriptable",
+				`CastSpellPointEnd: lost area, skipping ${this.SpellResRef}!`,
+			);
+			this.resetCastingState(caster);
+			return;
+		}
+		// a candidate for favourite spell? Not if we're forced cast (fx_cast_spell)
+		if (caster?.PCStats && !keepStance) {
+			caster.PCStats.RegisterFavourite(this.SpellResRef, Favourite.Spell);
+		}
+		if (!keepStance) {
+			// yep, the original didn't use the casting channel for this!
+			this.services.playSound?.(spl.CompletionSound, this.Pos);
+		}
+		this.createProjectile(this.SpellResRef, 0, casterLevel, false);
+		this.#finishCast(nSpellType, () =>
+			this.area.getScriptable(this.objects.LastTargetPos, GA.NO_UNSCHEDULED | GA.NO_HIDDEN),
+		);
+		this.resetCastingState(caster);
+	}
+
+	/**
+	 * CastSpellEnd (Scriptable.cpp:1021–1097) — finish an actor-targeted cast.
+	 * Same shape as CastSpellPointEnd, but the projectile follows the stored
+	 * target unless the spell needs no distance (fake = targeting mode 3).
+	 */
+	castSpellEnd(level, keepStance) {
+		const { getSpell } = this.svc();
+		const spl = getSpell(this.SpellResRef); // this was checked before we got here
+		if (!spl) return;
+		const nSpellType = spl.SpellType;
+		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
+		if (caster && !keepStance) caster.setStance(IE_ANI_CONJURE);
+		let casterLevel = level;
+		if (casterLevel === 0) {
+			casterLevel = caster ? caster.getCasterLevel(nSpellType) : 1;
+		}
+		if (this.SpellHeader === -1) {
+			this.objects.LastSpellTarget = 0;
+			return;
+		}
+		if (!this.objects.LastSpellTarget) {
+			this.SpellHeader = -1;
+			return;
+		}
+		if (this.SpellResRef === "") return;
+		if (!this.area) {
+			log(LogLevel.ERROR, "Scriptable", `CastSpellEnd: lost area, skipping ${this.SpellResRef}!`);
+			this.resetCastingState(caster);
+			return;
+		}
+		if (caster?.PCStats && !keepStance) {
+			caster.PCStats.RegisterFavourite(this.SpellResRef, Favourite.Spell);
+		}
+		if (!keepStance) {
+			this.services.playSound?.(spl.CompletionSound, this.Pos);
+		}
+		// if the projectile doesn't need to follow the target, use its position
+		const fake =
+			getSpellDistance(this.SpellResRef, this, new Point(), this.services.gameData) === 0x7fffffff;
+		this.createProjectile(this.SpellResRef, this.objects.LastSpellTarget, casterLevel, fake);
+		this.#finishCast(nSpellType, () =>
+			this.area.getScriptableByGlobalID(this.objects.LastSpellTarget),
+		);
+		this.resetCastingState(caster);
+	}
+
+	/**
+	 * The shared tail of CastSpell*End (Scriptable.cpp:993–1017,1071–1095):
+	 * spellcast trigger broadcast by spell type, spellcastonme on the target,
+	 * LastTrigger save/restore.
+	 */
+	#finishCast(nSpellType, findTarget) {
+		// the original engine saves lasttrigger only in case of SpellCast
+		const oldLastTrigger = this.objects.LastTrigger;
+		// NOTE: unused in iwd2, so no stored spelltype is of no consequence
+		const spellID = resolveSpellNumber(this.SpellResRef);
+		switch (nSpellType) {
+			case IE_SPL.WIZARD:
+				this.sendTriggerToAll(new TriggerEntry(TRIGGER.spellcast, this.getGlobalID(), spellID));
+				break;
+			case IE_SPL.PRIEST:
+				this.sendTriggerToAll(
+					new TriggerEntry(TRIGGER.spellcastpriest, this.getGlobalID(), spellID),
+				);
+				break;
+			default:
+				this.sendTriggerToAll(
+					new TriggerEntry(TRIGGER.spellcastinnate, this.getGlobalID(), spellID),
+				);
+				break;
+		}
+		const target = findTarget();
+		if (target) {
+			target.addTrigger(new TriggerEntry(TRIGGER.spellcastonme, this.getGlobalID(), spellID));
+			target.objects.LastSpellOnMe = spellID;
+		}
+		// restore LastTrigger as bg2 otygrate.bcs relies on it
+		this.objects.LastTrigger = oldLastTrigger;
 	}
 
 	/** SetPos (Scriptable.h:330–334). */

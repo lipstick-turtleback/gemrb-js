@@ -502,6 +502,7 @@ export {
 } from "./core/ScriptedAnimation.js";
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
+	getSpellDistance,
 	IE_SPELL_TYPE_SONG,
 	IE_SPL,
 	NUM_SPELL_TYPES,

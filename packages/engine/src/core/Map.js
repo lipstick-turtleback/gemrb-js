@@ -945,6 +945,22 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
+	/** GetScriptable(Point, flags, checker) (Map.cpp:1878–1896). */
+	getScriptable(p, flags, checker = null) {
+		const actor = this.getActorAt(p, flags, checker);
+		if (actor) return actor;
+		for (const door of this.tileMap?.getDoors() ?? []) {
+			if (door.isOver(p)) return door;
+		}
+		for (const cont of this.tileMap?.getContainers() ?? []) {
+			if (cont.isOver(p)) return cont;
+		}
+		for (const ip of this.tileMap?.getInfoPoints() ?? []) {
+			if (ip.isOver(p)) return ip;
+		}
+		return null;
+	}
+
 	/** GetScriptableByDialog (Map.cpp:2098–2126). */
 	getScriptableByDialog(name) {
 		const matches = (entity) => sameName(entity.getDialog(), name);

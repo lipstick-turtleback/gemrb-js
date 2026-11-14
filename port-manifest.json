@@ -1977,9 +1977,10 @@
 				"packages/engine/test/batch70-nearest.test.js",
 				"packages/engine/test/batch71-reaction.test.js",
 				"packages/engine/test/batch75-spell-resolution.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
-			"round": 548,
+			"round": 549,
 			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, ResolveSpellName (both overloads)/ResolveSpellNumber (strtoul base-0 octal quirk kept)/ResolveItemName, GetReaction (rmodchr swapped-Clamp quirk kept)/GetHappiness, GetNearestOf/GetNearestEnemyOf (both whoseeswho arms keep the same CanSee direction), store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~56%: ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear.",
 			"portPercent": 44
 		},
@@ -1995,9 +1996,10 @@
 				"packages/engine/test/batch70-nearest.test.js",
 				"packages/engine/test/batch71-reaction.test.js",
 				"packages/engine/test/batch75-spell-resolution.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
-			"round": 548,
+			"round": 549,
 			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~36 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining: spell/item resolution + action cores (ResolveSpell*/Spell*Core/MoveItemCore/CreateItemCore/AttackCore/...), MIC/MNT vocabularies, polygons/GetPolygon2DA.",
 			"portPercent": 46
 		},
@@ -2914,8 +2916,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages + AddProjectile/SeeSpellCast",
-			"round": 548,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages + AddProjectile/SeeSpellCast + GetScriptable(Point)",
+			"round": 549,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2933,7 +2935,8 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js",
 				"packages/engine/test/batch61-map.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
 			"portPercent": 65
@@ -2946,7 +2949,7 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
 			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages",
-			"round": 548,
+			"round": 549,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2957,7 +2960,8 @@
 				"packages/engine/test/fog.test.js",
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/batch61-map.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
 			"portPercent": 65
 		},
@@ -3858,12 +3862,13 @@
 				"packages/engine/test/batch77-spellcraft.test.js",
 				"packages/engine/test/batch78-cancast.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
-			"round": 548,
-			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage/SpellcraftCheck/CanCast/SpellCast/CreateProjectile/ModifyProjectile ported. Remaining ~460 LOC: spell-cast pipeline (CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
+			"round": 549,
+			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage/SpellcraftCheck/CanCast/SpellCast/CreateProjectile/ModifyProjectile/CastSpellPointEnd/CastSpellEnd ported. Remaining ~300 LOC: spell-cast pipeline (CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
-			"portPercent": 70
+			"portPercent": 78
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3881,9 +3886,10 @@
 				"packages/engine/test/batch77-spellcraft.test.js",
 				"packages/engine/test/batch78-cancast.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
-			"round": 548,
+			"round": 549,
 			"notes": "All vocabularies (SCR/TRAP/IF/CT/XP/TRIGGER), TriggerEntry/StoredObjects, fields and declarations ported except the spell-cast pipeline methods. SetFloatingText is a dead declaration upstream (no definition anywhere).",
 			"portPercent": 95
 		},
@@ -4025,10 +4031,11 @@
 			"tests": [
 				"packages/engine/test/spell.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
-			"round": 548,
-			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs",
+			"round": 549,
+			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept + clone() + spell-number resolution (moved from GSUtils) + dual-cased owner APIs + GetSpellDistance (moved from GSUtils)",
 			"portPercent": 100
 		},
 		"core/Spell.h": {
@@ -4041,9 +4048,10 @@
 			"tests": [
 				"packages/engine/test/spell.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
-				"packages/engine/test/batch81-create-projectile.test.js"
+				"packages/engine/test/batch81-create-projectile.test.js",
+				"packages/engine/test/batch82-cast-end.test.js"
 			],
-			"round": 548,
+			"round": 549,
 			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept",
 			"portPercent": 100
 		},
@@ -6653,7 +6661,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 548,
+		"round": 549,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

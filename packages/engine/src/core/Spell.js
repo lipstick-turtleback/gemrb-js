@@ -20,9 +20,12 @@
 // not songs. Upstream bug, GemRB is the oracle — kept and pinned.
 
 import { IE } from "../includes/ie_stats.js";
+import { feet2Pixels, ScriptableType } from "./Core.js";
 import { Effect, FX_DURATION, FX_TARGET } from "./Effect.js";
+import { angleFromPoints } from "./Geometry.js";
 import { GFFlags, strtounsigned } from "./globals.js";
 import { ieStrRef } from "./ie_types.js";
+import { Point } from "./Region.js";
 
 // --- Spell usability flags (Spell.h:27–40) — exported as SPL_FLAGS to avoid
 // colliding with Effect.js's SF save-flag registry (upstream uses SF_ for both).
@@ -134,6 +137,27 @@ export function resolveSpellNumber(spellRef) {
 		}
 	}
 	return 0xffffffff;
+}
+
+/**
+ * GetSpellDistance (GSUtils.cpp:2019–2046) — the spell's casting distance
+ * for the sender; 0x7fffffff marks "no distance needed" (targeting mode 3).
+ * With a nonzero target the distance is angle-adjusted to pixels (doors
+ * measure from TrapLaunch). Lives here, not GSUtils, so the cast pipeline
+ * can use it without the GSUtils import cycle.
+ */
+export function getSpellDistance(spellRes, sender, target = new Point(), gameData = null) {
+	const spl = gameData?.getSpell(spellRes) ?? null;
+	if (!spl) return 0;
+	const dist = spl.getCastingDistance(sender);
+	// special return values (0x7fffffff = the spell doesn't need distance)
+	if (dist > 0xff000000) return 0x7fffffff;
+	if (!target.isZero()) {
+		const pos = sender.Type === ScriptableType.ST_DOOR ? sender.TrapLaunch : sender.Pos;
+		return feet2Pixels(dist, angleFromPoints(pos, target));
+	}
+	// none of the callers not passing a target care about this
+	return 0;
 }
 
 /** Spell (Spell.h:88–163). */

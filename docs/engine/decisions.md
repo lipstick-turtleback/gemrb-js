@@ -1948,3 +1948,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   owner/projectile APIs (same dual-API pattern as r547). WSTC/PEF_WALL/
   AUTOPAUSE_SPELLCAST are local cited constants in Scriptable.js for the
   same cycle reason.
+
+## 2026-11-15 — round 549: CastSpellPointEnd/CastSpellEnd (Batch 173)
+
+- Ported `CastSpellPointEnd` and `CastSpellEnd` (Scriptable.cpp:941–1097)
+  with the shared #finishCast tail: conjure stance, level fallback (non-actor
+  default 1), header/target validity gates, PCStats favourite registration,
+  completion sound (host seam), CreateProjectile, the spellcast trigger
+  broadcast by spell type + spellcastonme/LastSpellOnMe on the target,
+  LastTrigger save/restore (bg2 otygrate.bcs), ResetCastingState — 9 more
+  pins. Supporting ports: Map.GetScriptable(Point) (actors first, then
+  doors/containers/infopoints) and GetSpellDistance (moved to Spell.js like
+  the other spell resolution helpers). Scriptable.cpp 70% → 78%.
+- Upstream quirk found and pinned: GetSpellDistance's special-value test
+  `dist > 0xff000000` never fires for GetCastingDistance's TARGET_DEAD
+  sentinel 0x7fffffff (it's smaller), so with the default zero target it
+  returns 0 — CastSpellEnd's `fake` flag is therefore always false. Kept
+  as-is (parity law). Also fixed a port slip caught by the pins: ST_DOOR is
+  4, not the hardcoded 5 first written in GetSpellDistance's TrapLaunch arm.
