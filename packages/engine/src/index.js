@@ -335,9 +335,24 @@ export {
 } from "./core/Streams/DataStream.js";
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
+export {
+	cstrEq,
+	cstrEqCI,
+	cstrHash,
+	cstrHashCI,
+	cstrLess,
+	cstrLessCI,
+	FixedSizeString,
+	noTransform,
+	stricmp,
+	strncmp,
+	strnicmp,
+} from "./core/Strings/CString.js";
 export { StringMap } from "./core/Strings/StringMap.js";
+export { StringView } from "./core/Strings/StringView.js";
 export { utf8Stricmp } from "./core/Strings/UTF8Comparison.js";
 export { SymbolMgr } from "./core/SymbolMgr.js";
+export { EndsWithFilter, ExtFilter } from "./core/System/FileFilters.js";
 export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { TileMap } from "./core/TileMap.js";

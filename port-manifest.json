@@ -4047,8 +4047,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/CString.js",
+			"tests": ["packages/engine/test/batch6-cstring-view.test.js"],
+			"round": 382,
+			"notes": "stricmp/strnicmp + CstrHash/Eq/Less CI functors + FixedSizeString; 32-bit hash deviation",
+			"portPercent": 100
 		},
 		"core/Strings/Iconv.h": {
 			"loc": 57,
@@ -4111,8 +4115,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/StringView.js",
+			"tests": ["packages/engine/test/batch6-cstring-view.test.js"],
+			"round": 382,
+			"notes": "string_view (data+begin+len); erase truncates the view",
+			"portPercent": 100
 		},
 		"core/Strings/UTF8Comparison.cpp": {
 			"loc": 108,
@@ -4155,8 +4163,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/System/FileFilters.js",
+			"tests": ["packages/engine/test/batch6-cstring-view.test.js"],
+			"round": 382,
+			"notes": "ExtFilter/EndsWithFilter predicates (Predicate base replaced); CI match",
+			"portPercent": 100
 		},
 		"core/System/swab.cpp": {
 			"loc": 37,

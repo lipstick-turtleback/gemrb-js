@@ -2,7 +2,196 @@
 // GemRB port metadata (generated)
 // Upstream: core/Strings/CString.h
 // Purpose: CString declarations for core engine behavior.
-// Readiness: 0% (not-started)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful 1:1 port of GemRB core/Strings/CString.h (round 382, wave 8).
+//
+// The case-insensitive string primitives and the fixed-width string type that
+// ResRef (FixedSizeString<8, strnicmp>) and ieVariable (FixedSizeString<32,
+// strnicmp>) ride upstream. stricmp/strnicmp are the POSIX strcasecmp/
+// strncasecmp aliases (CString.h:27–28).
+//
+// Deviations: C++ size_t hash arithmetic is 64-bit; JS bitwise ops are 32-bit,
+// so cstrHash keeps a uint32 (it only feeds hash bucketing, never behavior).
+// std::tolower in the C locale is ASCII A-Z lowering. The FixedSizeString
+// template parameters <LEN, CMP> become constructor arguments (size, cmp).
+
+/** C-locale ASCII tolower (CString.h:31–34). */
+function asciiToLower(c) {
+	return c >= 65 && c <= 90 ? c + 32 : c;
+}
+
+/** strnicmp / strncasecmp (CString.h:28) — case-insensitive, up to n bytes,
+ * treating end-of-string as the null terminator. */
+export function strnicmp(a, b, n) {
+	for (let i = 0; i < n; i++) {
+		const ca = i < a.length ? asciiToLower(a.charCodeAt(i)) : 0;
+		const cb = i < b.length ? asciiToLower(b.charCodeAt(i)) : 0;
+		if (ca !== cb) return ca - cb;
+		if (ca === 0) return 0;
+	}
+	return 0;
+}
+
+/** stricmp / strcasecmp (CString.h:27) — full case-insensitive compare. */
+export function stricmp(a, b) {
+	return strnicmp(a, b, Number.MAX_SAFE_INTEGER);
+}
+
+/** strncmp — case-sensitive, up to n bytes (the FixedSizeString default CMP). */
+export function strncmp(a, b, n) {
+	for (let i = 0; i < n; i++) {
+		const ca = i < a.length ? a.charCodeAt(i) : 0;
+		const cb = i < b.length ? b.charCodeAt(i) : 0;
+		if (ca !== cb) return ca - cb;
+		if (ca === 0) return 0;
+	}
+	return 0;
+}
+
+/** NoTransform (CString.h:11–14). */
+export function noTransform(c) {
+	return c;
+}
+
+/** CstrHash (CString.h:16–25) — nHash = (nHash << 5) ^ TRANS(c). */
+export function cstrHash(str, transform = noTransform) {
+	let nHash = 0;
+	for (let i = 0; i < str.length; i++) {
+		nHash = ((nHash << 5) ^ transform(str.charCodeAt(i))) >>> 0;
+	}
+	return nHash;
+}
+
+/** CstrHashCI (CString.h:36). */
+export function cstrHashCI(str) {
+	return cstrHash(str, asciiToLower);
+}
+
+/** CstrLess (CString.h:38–50) — min-length compare, then length tiebreak. */
+export function cstrLess(lhs, rhs, cmp = strncmp) {
+	const len = Math.min(lhs.length, rhs.length);
+	const ret = cmp(lhs, rhs, len);
+	if (ret === 0 && lhs.length < rhs.length) return true;
+	return ret < 0;
+}
+
+/** CstrLessCI (CString.h:52). */
+export function cstrLessCI(lhs, rhs) {
+	return cstrLess(lhs, rhs, strnicmp);
+}
+
+/** CstrEq (CString.h:54–62) — length match + compare == 0. */
+export function cstrEq(lhs, rhs, cmp = strncmp) {
+	if (lhs.length !== rhs.length) return false;
+	return cmp(lhs, rhs, lhs.length) === 0;
+}
+
+/** CstrEqCI (CString.h:64). */
+export function cstrEqCI(lhs, rhs) {
+	return cstrEq(lhs, rhs, strnicmp);
+}
+
+/** FixedSizeString (CString.h:66–308) — a null-padded fixed-width string.
+ * @param value initial string @param size LEN @param cmp compare function */
+export class FixedSizeString {
+	constructor(value = "", size, cmp = strncmp) {
+		this.size = size; // static Size (CString.h:90)
+		this.cmp = cmp;
+		this.buf = "\0".repeat(size);
+		this.assign(value);
+	}
+
+	/** CopyFrom (CString.h:71–84) — copy min(srcLen, LEN), null-pad the rest. */
+	assign(value) {
+		const s = value == null ? "" : String(value);
+		const n = Math.min(s.length, this.size);
+		this.buf = s.slice(0, n) + "\0".repeat(this.size - n);
+		return this;
+	}
+
+	/** length (CString.h:213–216) — strnlen up to the first null. */
+	get length() {
+		const nul = this.buf.indexOf("\0");
+		return nul === -1 ? this.size : nul;
+	}
+
+	/** empty (CString.h:217–220). */
+	empty() {
+		return this.length === 0;
+	}
+
+	/** c_str (CString.h:231–234) / format_as — the null-terminated string. */
+	cStr() {
+		return this.buf.slice(0, this.length);
+	}
+
+	toString() {
+		return this.cStr();
+	}
+
+	/** clear / Reset (CString.h:221–229). */
+	clear() {
+		this.buf = "\0".repeat(this.size);
+	}
+
+	reset() {
+		this.clear();
+	}
+
+	/** erase (CString.h:142–148) — null-fill len chars from pos. */
+	erase(pos, len = this.size) {
+		const count = Math.min(len, this.size - pos);
+		this.buf = this.buf.slice(0, pos) + "\0".repeat(count) + this.buf.slice(pos + count);
+		return this;
+	}
+
+	/** Append (CString.h:168–172) — copy s after the current length. */
+	append(s) {
+		const len = this.length;
+		const room = this.size - len;
+		const add = String(s).slice(0, room);
+		this.buf = this.buf.slice(0, len) + add + "\0".repeat(room - add.length);
+	}
+
+	/** operator[] (CString.h:173–180). */
+	charAt(i) {
+		return this.buf[i];
+	}
+
+	/** operator== (CString.h:181–188). */
+	equals(sv) {
+		const s = sv instanceof FixedSizeString ? sv.cStr() : String(sv);
+		if (s.length !== this.length) return false;
+		return this.cmp(this.buf, s, this.length) === 0;
+	}
+
+	notEquals(sv) {
+		return !this.equals(sv);
+	}
+
+	/** operator< (CString.h:193–197). */
+	less(sv) {
+		const s = sv instanceof FixedSizeString ? sv.cStr() : String(sv);
+		const max = Math.min(s.length, this.size);
+		return this.cmp(this.buf, s, max) < 0;
+	}
+
+	/** BeginsWith (CString.h:198–204). */
+	beginsWith(sv) {
+		const s = sv instanceof FixedSizeString ? sv.cStr() : String(sv);
+		if (s.length > this.size) return false;
+		return this.cmp(this.buf, s, s.length) === 0;
+	}
+
+	/** IsASCII (CString.h:300–303) — no high-bit (signed char < 0) bytes. */
+	isASCII() {
+		for (let i = 0; i < this.length; i++) {
+			if (this.buf.charCodeAt(i) > 127) return false;
+		}
+		return true;
+	}
+}

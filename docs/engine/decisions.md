@@ -186,3 +186,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The heavy fixed-width string types (CString.h 325 loc, StringView.h 168) are
   deferred to a dedicated strings round; StringMap here implements the
   case-insensitive behavior directly rather than riding CstrHashCI.
+
+## 2026-11-14 — round 382: breadth-first Batch 6 — string foundation
+
+- Ported the core string types and file-filter predicates, all `verified` with
+  13 pins ([batch6-cstring-view.test.js](../../packages/engine/test/batch6-cstring-view.test.js)):
+  `CString` (stricmp/strnicmp with null-terminated semantics, the CstrHash /
+  CstrEq / CstrLess case-insensitive functors, and FixedSizeString — the type
+  ResRef `<8, strnicmp>` and ieVariable `<32, strnicmp>` ride upstream),
+  `StringView` (data+begin+len view; erase truncates the view, not the buffer),
+  and `FileFilters` (ExtFilter / EndsWithFilter; the Predicate base is the
+  round-311 `replaced` JS-function idiom).
+- Deviations: C++ size_t hash arithmetic is 64-bit; JS bitwise ops are 32-bit,
+  so cstrHash keeps a uint32 (hash bucketing only, never behavior). The
+  FixedSizeString template parameters <LEN, CMP> become constructor arguments.
+  std::tolower (C locale) is ASCII A-Z lowering.
+- This completes the string foundation begun in Batch 5 (StringMap,
+  UTF8_stricmp). Remaining string files (StringConversion, Iconv) are
+  encoding-conversion / platform glue, deferred.
