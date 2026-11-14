@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 75% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -691,9 +691,56 @@ export class Projectile {
 		return this.state;
 	}
 
-	/** GetNextExplosionState — explosion sequencing, later stage. */
-	getNextExplosionState() {
-		return this.state;
+	/** LineTarget (Projectile.cpp:1034) — line AoE targeting, later stage. */
+	lineTarget() {}
+
+	/** SpawnFragments/SpawnFragment (Projectile.cpp) — fragment projectiles, later stage. */
+	spawnFragments() {}
+
+	/** SpawnChildren (Projectile.cpp) — spread child projectiles, later stage. */
+	spawnChildren() {}
+
+	/** InitExplodingPhase1 (Projectile.cpp) — explosion VVC, host raster seam. */
+	initExplodingPhase1() {}
+
+	/** GetNextExplosionState (Projectile.cpp:1363–1430) — explosion sequencing. */
+	getNextExplosionState(ctx = {}) {
+		if (!this.Extension) return ProjectileState.EXPIRED;
+		this.stopSound();
+		this.updateChildren();
+		// delay explosion; it can even be revoked with PAF_DELAYED (skull trap).
+		if (this.extensionDelay) {
+			this.extensionDelay--;
+			// scorchers hit at the start then have a delayed hit at the end.
+			if (this.ExtFlags & PEF.LINE && (ctx.getGameTime?.() ?? 0) % 5 === 0) this.lineTarget();
+			return this.state;
+		}
+		// 0 and 1 have the same effect (1 explosion).
+		if (this.extensionExplosionCount) this.extensionExplosionCount--;
+		// line targets are actors between source and destination.
+		if (this.ExtFlags & PEF.LINE) {
+			if (this.Target) this.setTarget(this.Target, false);
+			this.lineTarget();
+		}
+		if (this.Extension.FragProjIdx) this.spawnFragments();
+		// the explosion center is based on the hardcoded explosion type (areapro.2da).
+		let nextState = this.state;
+		if (this.state === ProjectileState.EXPLODING) {
+			if (!(this.ExtFlags & PEF.WALL)) this.initExplodingPhase1(); // walls init immediately
+			nextState = ProjectileState.EXPLODING_AGAIN;
+		} else {
+			ctx.playAreaSound?.(this.Extension.AreaSound, this.Pos);
+		}
+		if (this.Extension.Spread) this.spawnChildren();
+		if (this.ExtFlags & PEF.WALL) {
+			this.extensionDelay = 5; // check more often; limiting is per-actor
+			if (this.duration < (ctx.getGameTime?.() ?? 0)) nextState = ProjectileState.BURNING_DOWN;
+		} else if (this.extensionExplosionCount) {
+			this.extensionDelay = this.Extension.Delay;
+		} else {
+			nextState = ProjectileState.BURNING_DOWN;
+		}
+		return nextState;
 	}
 
 	/** UpdateChildren (Projectile.cpp:1345–1356). */
@@ -733,7 +780,7 @@ export class Projectile {
 					this.state === ProjectileState.EXPLODING ||
 					this.state === ProjectileState.EXPLODING_AGAIN
 				) {
-					this.state = this.getNextExplosionState();
+					this.state = this.getNextExplosionState(ctx);
 				}
 				break;
 			case ProjectileState.BURNING_DOWN:

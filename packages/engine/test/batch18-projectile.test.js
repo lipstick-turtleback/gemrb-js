@@ -419,3 +419,46 @@ test("UpdateChildren prunes expired, BURNING_DOWN expires when empty (Projectile
 	p2.update();
 	assert.equal(p2.state, ProjectileState.EXPIRED);
 });
+
+// ── stage 8: GetNextExplosionState ──────────────────────────────────────────
+
+test("GetNextExplosionState no-extension / delay countdown (Projectile.cpp:1363–1380)", () => {
+	const p = new Projectile();
+	assert.equal(p.getNextExplosionState(), ProjectileState.EXPIRED, "no extension");
+	p.Extension = new ProjectileExtension();
+	p.setState(ProjectileState.EXPLODING);
+	p.extensionDelay = 2;
+	assert.equal(p.getNextExplosionState(), ProjectileState.EXPLODING, "delay holds state");
+	assert.equal(p.extensionDelay, 1);
+});
+
+test("GetNextExplosionState EXPLODING→EXPLODING_AGAIN→BURNING_DOWN (Projectile.cpp:1400–1430)", () => {
+	const p = new Projectile();
+	p.Extension = new ProjectileExtension();
+	p.Extension.Delay = 0; // no delay re-arm
+	p.setState(ProjectileState.EXPLODING);
+	p.extensionExplosionCount = 2;
+	p.state = p.getNextExplosionState();
+	assert.equal(p.state, ProjectileState.EXPLODING_AGAIN, "count 2→1 keeps exploding");
+	p.state = p.getNextExplosionState();
+	assert.equal(p.state, ProjectileState.BURNING_DOWN, "count 1→0 burns down");
+	// with explosion count → delay re-armed
+	const p2 = new Projectile();
+	p2.Extension = new ProjectileExtension();
+	p2.Extension.Delay = 7;
+	p2.setState(ProjectileState.EXPLODING_AGAIN);
+	p2.extensionExplosionCount = 2;
+	assert.equal(p2.getNextExplosionState(), ProjectileState.EXPLODING_AGAIN);
+	assert.equal(p2.extensionDelay, 7);
+	assert.equal(p2.extensionExplosionCount, 1);
+});
+
+test("GetNextExplosionState wall burning-down on duration expiry (Projectile.cpp:1418–1424)", () => {
+	const p = new Projectile();
+	p.Extension = new ProjectileExtension();
+	p.ExtFlags = PEF.WALL;
+	p.setState(ProjectileState.EXPLODING_AGAIN);
+	p.duration = 50;
+	assert.equal(p.getNextExplosionState({ getGameTime: () => 100 }), ProjectileState.BURNING_DOWN);
+	assert.equal(p.extensionDelay, 5);
+});

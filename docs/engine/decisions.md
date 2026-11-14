@@ -1324,3 +1324,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   local), fx_protection_from_evil (0x401, +2 saves/deflection), and
   fx_armor_of_faith (0x403, the 12-stat all-type damage resistance with the
   Parameter1→1 default) — 3 more pins. The getGame service arrives via ctx.
+
+## 2026-11-14 — round 485: Projectile explosion sequencing (Batch 109)
+
+- Advanced `Projectile` (stage 8): GetNextExplosionState — the explosion-delay
+  countdown (with the line-scorcher throttled LineTarget), the explosion-count
+  decrement, the EXPLODING→EXPLODING_AGAIN phase transition, the wall
+  burning-down on duration expiry, and the delay re-arm — 3 more pins.
+  LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 are later-stage
+  stubs; getGameTime/playAreaSound arrive via ctx.

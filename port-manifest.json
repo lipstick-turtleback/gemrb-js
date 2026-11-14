@@ -3303,9 +3303,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
 			"tests": ["packages/engine/test/batch18-projectile.test.js"],
-			"round": 479,
-			"notes": "stages 1-7: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update (Setup/DoStep/GetNextExplosionState/GetStartOffset stubs); Draw/Payload later stages",
-			"portPercent": 75
+			"round": 485,
+			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState (LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 stubs); Setup/DoStep/Draw/Payload later stages",
+			"portPercent": 80
 		},
 		"core/Projectile.h": {
 			"loc": 459,
@@ -3315,9 +3315,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Projectile.js",
 			"tests": ["packages/engine/test/batch18-projectile.test.js"],
-			"round": 479,
-			"notes": "stages 1-7: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update (Setup/DoStep/GetNextExplosionState/GetStartOffset stubs); Draw/Payload later stages",
-			"portPercent": 75
+			"round": 485,
+			"notes": "stages 1-8: enums/flags + data shape + accessors + explosion count/frame accessors + intact/hit-recency/target/path + travel state machine + CalculateTargetFlag + CheckTrigger + MoveTo/UpdateChildren/Update + GetNextExplosionState (LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 stubs); Setup/DoStep/Draw/Payload later stages",
+			"portPercent": 80
 		},
 		"core/ProjectileMgr.h": {
 			"loc": 24,
