@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 10% (partial) / 50% (partial)
+// Readiness: 18% (partial) / 60% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -14,6 +14,7 @@
 // applyMod (CharAnimations.cpp:2774–2853) and SetupGlobalRGBModification
 // (CharAnimations.cpp:2910–2925).
 
+import { isStar } from "./ie_types.js";
 import { Palette, RGBModifier } from "./Palette.js";
 import { Color } from "./RGBAColor.js";
 
@@ -320,6 +321,63 @@ export class CharAnimations {
 			this.dropAnims();
 		}
 	}
+
+	/** GetActorPartCount (CharAnimations.cpp:307–332). */
+	getActorPartCount() {
+		if (this.AvatarsRowNum === NO_ROW) return -1;
+		const av = this.AvatarTable[this.AvatarsRowNum];
+		switch (av.AnimationType) {
+			case AnimCode.NINE_FRAMES: // dragon
+				return 9;
+			case AnimCode.FOUR_FRAMES: // wyvern
+			case AnimCode.FOUR_FRAMES_2: // demogorgon
+				return 4;
+			case AnimCode.TWO_PIECE: // ankheg
+				return 2;
+			case PSTCode.GHOST: // special pst anims
+				if (isStar(av.Prefixes[1])) return 1;
+				if (isStar(av.Prefixes[2])) return 2;
+				if (isStar(av.Prefixes[3])) return 3;
+				return 4;
+			default:
+				return 1;
+		}
+	}
+
+	/** GetTotalPartCount (CharAnimations.cpp:334–348). */
+	getTotalPartCount() {
+		if (this.AvatarsRowNum === NO_ROW) return -1;
+		switch (this.AvatarTable[this.AvatarsRowNum].AnimationType) {
+			case AnimCode.FOUR_FILES:
+			case AnimCode.FOUR_FILES_2:
+				return this.getActorPartCount() + 1; // only weapon
+			case AnimCode.CODE_MIRROR:
+			case AnimCode.TWENTYTWO:
+				return this.getActorPartCount() + 3; // equipment
+			default:
+				return this.getActorPartCount();
+		}
+	}
+
+	/** SetColors (CharAnimations.cpp:462–473). */
+	setColors(arg) {
+		this.Colors = arg;
+		for (const pt of [
+			PaletteType.MAIN,
+			PaletteType.MAIN_2,
+			PaletteType.MAIN_3,
+			PaletteType.MAIN_4,
+			PaletteType.MAIN_5,
+			PaletteType.WEAPON,
+			PaletteType.OFFHAND,
+			PaletteType.HELMET,
+		]) {
+			this.setupColors(pt);
+		}
+	}
+
+	/** SetupColors — host palette setup (later stage). */
+	setupColors(_type) {}
 
 	/** DropAnims — clears the cached animations (host raster, later stage). */
 	dropAnims() {}

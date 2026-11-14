@@ -1036,3 +1036,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   missing-target expiry) — 3 more pins.
 - The area.getLinePath/getActorByGlobalID services are injected; the
   PEF_CONTINUE range projection and line-source reorientation are deferred.
+
+## 2026-11-14 — round 449: CharAnimations part counts + colors (Batch 73)
+
+- Advanced `CharAnimations`: GetActorPartCount (the animation-type part counts —
+  dragon 9 / wyvern 4 / ankheg 2 / PST-ghost star-prefix scan), GetTotalPartCount
+  (the weapon/equipment offsets), and SetColors (all 8 palette types) — 4 more
+  pins. SetupColors is a host-palette stub; the animation loading / drawing
+  remain later stages.

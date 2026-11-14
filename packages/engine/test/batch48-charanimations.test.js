@@ -126,3 +126,49 @@ test("SetArmourLevel PST ghost forces level 0 (CharAnimations.cpp:350–369)", (
 	ca.setArmourLevel(2);
 	assert.equal(ca.ResRefBase, "p0", "ghost ignores armour level");
 });
+
+// ── part counts + colors ────────────────────────────────────────────────────
+
+test("GetActorPartCount by animation type (CharAnimations.cpp:307–332)", () => {
+	const ca = mkCA();
+	ca.AvatarTable[0].AnimationType = AnimCode.NINE_FRAMES;
+	assert.equal(ca.getActorPartCount(), 9);
+	ca.AvatarTable[0].AnimationType = AnimCode.FOUR_FRAMES;
+	assert.equal(ca.getActorPartCount(), 4);
+	ca.AvatarTable[0].AnimationType = AnimCode.TWO_PIECE;
+	assert.equal(ca.getActorPartCount(), 2);
+	ca.AvatarTable[0].AnimationType = AnimCode.FOUR_FILES;
+	assert.equal(ca.getActorPartCount(), 1, "default");
+	assert.equal(new CharAnimations().getActorPartCount(), -1, "no row");
+});
+
+test("GetActorPartCount PST ghost star prefixes (CharAnimations.cpp:318–327)", () => {
+	const ca = mkCA();
+	ca.AvatarTable[0].AnimationType = PSTCode.GHOST;
+	ca.AvatarTable[0].Prefixes = ["p0", "*", "p2", "p3"];
+	assert.equal(ca.getActorPartCount(), 1);
+	ca.AvatarTable[0].Prefixes = ["p0", "p1", "*", "p3"];
+	assert.equal(ca.getActorPartCount(), 2);
+	ca.AvatarTable[0].Prefixes = ["p0", "p1", "p2", "p3"];
+	assert.equal(ca.getActorPartCount(), 4);
+});
+
+test("GetTotalPartCount equipment offsets (CharAnimations.cpp:334–348)", () => {
+	const ca = mkCA();
+	ca.AvatarTable[0].AnimationType = AnimCode.FOUR_FILES;
+	assert.equal(ca.getTotalPartCount(), 2, "1 + weapon");
+	ca.AvatarTable[0].AnimationType = AnimCode.CODE_MIRROR;
+	assert.equal(ca.getTotalPartCount(), 4, "1 + equipment");
+	ca.AvatarTable[0].AnimationType = AnimCode.NINE_FRAMES;
+	assert.equal(ca.getTotalPartCount(), 9, "default = actor parts");
+});
+
+test("SetColors stores + sets up all palette types (CharAnimations.cpp:462–473)", () => {
+	const ca = mkCA();
+	const setup = [];
+	ca.setupColors = (t) => setup.push(t);
+	const colors = [1, 2, 3];
+	ca.setColors(colors);
+	assert.equal(ca.Colors, colors);
+	assert.equal(setup.length, 8, "all 8 palette types");
+});
