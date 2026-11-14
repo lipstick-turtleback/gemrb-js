@@ -124,3 +124,32 @@ test("WhichEdge travel-region direction (Map.cpp:380–402)", () => {
 	assert.equal(m.whichEdge(new SearchmapPoint(9, 1)), 3, "EAST");
 	assert.equal(m.whichEdge(new SearchmapPoint(1, 9)), 1, "WEST");
 });
+
+// ── enemy visibility (round 510) ────────────────────────────────────────────
+
+test("AnyPCSeesEnemy visible scheduled enemy (Map.cpp:404–415)", () => {
+	const m = new AreaMap("test");
+	m.services = { game: { gameTime: 100, time: {} } };
+	m.isVisible = () => true;
+	const enemy = {
+		Modified: { [IE.IE_EA]: IE.EA_EVILCUTOFF },
+		Pos: new Point(0, 0),
+		schedule: () => true,
+	};
+	const ally = { Modified: { [IE.IE_EA]: 0 }, Pos: new Point(0, 0), schedule: () => true };
+	m.actors = [ally, enemy];
+	assert.equal(m.anyPCSeesEnemy(), true);
+	m.isVisible = () => false;
+	assert.equal(m.anyPCSeesEnemy(), false, "not visible");
+});
+
+test("GetRandomEnemySeen pc group picks evil (Map.cpp:417–438)", () => {
+	const m = new AreaMap("test");
+	const evil = { getStat: () => IE.EA_EVILCUTOFF, Pos: new Point(0, 0) };
+	m.services = { getGroup: () => "pc" };
+	m.getAllActorsInRadius = () => [evil];
+	const origin = { Pos: new Point(0, 0), getVisualRange: () => 30 };
+	assert.equal(m.getRandomEnemySeen(origin), evil);
+	m.services = { getGroup: () => "neutral" };
+	assert.equal(m.getRandomEnemySeen(origin), null, "neutral has no enemies");
+});

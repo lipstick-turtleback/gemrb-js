@@ -1521,3 +1521,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the weight-class proficiency exemption, the magical-armor -1 reduction, and
   the shield penalty with ShieldProf exemption — 1 more pin. Completes the
   armor-penalty arm GetToHit calls. Actor crosses 60%.
+
+## 2026-11-14 — round 510: Map enemy visibility (Batch 134)
+
+- Advanced `AreaMap`: AnyPCSeesEnemy (the visible + scheduled evil-EA scan) and
+  GetRandomEnemySeen (the group-based random visible-enemy pick with the
+  GA_NO_HIDDEN/NO_DEAD/NO_UNSCHEDULED/NO_SELF radius query) — 2 more pins. The
+  getGroup service arrives via services.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 56% (partial)
+// Readiness: 59% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -244,6 +244,39 @@ export class AreaMap extends Scriptable {
 		// south or west
 		if (mapSize.w * mapSize.h < tileP.x + tileP.y) return WMPDirection.SOUTH;
 		return WMPDirection.WEST;
+	}
+
+	/** AnyPCSeesEnemy (Map.cpp:404–415) — a visible scheduled enemy exists. */
+	anyPCSeesEnemy() {
+		const game = this.services.game;
+		const gametime = game?.gameTime ?? 0;
+		for (const actor of this.actors) {
+			if (actor.Modified[IE.IE_EA] >= IE.EA_EVILCUTOFF) {
+				if (this.isVisible(actor.Pos) && actor.schedule(gametime, true, game?.time)) return true;
+			}
+		}
+		return false;
+	}
+
+	/** GetRandomEnemySeen (Map.cpp:417–438) — a random visible enemy of origin. */
+	getRandomEnemySeen(origin) {
+		const type = this.services.getGroup?.(origin) ?? "neutral";
+		if (type === "neutral") return null; // no enemies
+		const flags = GA.NO_HIDDEN | GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
+		const neighbours = this.getAllActorsInRadius(
+			origin.Pos,
+			flags,
+			origin.getVisualRange(),
+			origin,
+		);
+		if (neighbours.length === 0) return null;
+		const victim = neighbours[Math.floor(Math.random() * neighbours.length)];
+		if (type === "pc") {
+			if (victim.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return victim;
+		} else if (victim.getStat(IE.IE_EA) <= IE.EA_GOODCUTOFF) {
+			return victim;
+		}
+		return null;
 	}
 
 	getStepTime(actor, game = this.game) {
