@@ -2205,11 +2205,11 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + SetTracker/ClearMouseState/GameMousePos/Viewport/ToggleAlwaysRun/SetCutSceneMode; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
+			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
 			"target": "packages/engine/src/core/GUI/GameControl.js",
 			"tests": ["packages/engine/test/batch54-gamecontrol.test.js"],
-			"round": 443,
-			"portPercent": 40
+			"round": 452,
+			"portPercent": 50
 		},
 		"core/GUI/GameControl.h": {
 			"loc": 260,
@@ -2219,9 +2219,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/GUI/GameControl.js",
 			"tests": ["packages/engine/test/batch54-gamecontrol.test.js"],
-			"round": 443,
-			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + SetTracker/ClearMouseState/GameMousePos/Viewport/ToggleAlwaysRun/SetCutSceneMode; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
-			"portPercent": 40
+			"round": 452,
+			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
+			"portPercent": 50
 		},
 		"core/GUI/GameControlDefs.h": {
 			"loc": 47,

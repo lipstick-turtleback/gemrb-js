@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GUI/GameControl.cpp core/GUI/GameControl.h
 // Purpose: GameControl implementation for game controls and interface behavior.
-// Readiness: 40% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 7
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -192,5 +192,32 @@ export class GameControl {
 			this.screenFlags &= ~(1 << ScreenFlags.Cutscene);
 			this.services.setCursorFeedback?.(this.services.mouseFeedback ?? 0);
 		}
+	}
+
+	/** CurrentArea (GameControl.cpp:2789) — the game's current area, injected. */
+	getCurrentArea() {
+		return this.services.getCurrentArea?.() ?? null;
+	}
+
+	/** GetLastActor (GameControl.cpp:2798–2806). */
+	getLastActor() {
+		const area = this.getCurrentArea();
+		return area ? (area.getActorByGlobalID(this.lastActorID) ?? null) : null;
+	}
+
+	/** GetOverheadOffset (GameControl.cpp:2893–2900). */
+	getOverheadOffset() {
+		const actor = this.getLastActor();
+		return actor ? actor.overHead.getHeightOffset() : 0;
+	}
+
+	/** IsDisabled — host View state (later stage). */
+	isDisabled() {
+		return this.services.isDisabled?.() ?? false;
+	}
+
+	/** IsAnimated (GameControl.h:150) — always redraw unless disabled. */
+	isAnimated() {
+		return !this.isDisabled();
 	}
 }

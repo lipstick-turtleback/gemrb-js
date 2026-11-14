@@ -1059,3 +1059,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   fx_special_effect (0xc4, the ADDER/BALL/RDEAD projectile-spell cast with the
   spell-resref save/restore) — 2 more pins. The window-manager/timer and
   directlyCastSpell services are injected.
+
+## 2026-11-14 — round 452: GameControl actor/overhead accessors (Batch 76)
+
+- Advanced `GameControl`: CurrentArea (injected), GetLastActor (the area lookup
+  by lastActorID), GetOverheadOffset (the actor's overhead height offset), and
+  IsAnimated/IsDisabled — 2 more pins. The input handling, viewport scrolling,
+  formation drawing and targeting actions remain the host GUI seam.

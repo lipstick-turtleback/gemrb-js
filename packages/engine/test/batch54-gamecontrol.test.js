@@ -95,3 +95,25 @@ test("ToggleAlwaysRun / SetCutSceneMode (GameControl.cpp:2695–2891)", () => {
 	gc.setCutSceneMode(false);
 	assert.equal(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene), 0);
 });
+
+// ── last actor / overhead / animated ────────────────────────────────────────
+
+test("GetLastActor / GetOverheadOffset (GameControl.cpp:2798–2900)", () => {
+	const actor = { overHead: { getHeightOffset: () => 42 } };
+	const gc = new GameControl(new Region(), {
+		getCurrentArea: () => ({ getActorByGlobalID: (id) => (id === 7 ? actor : null) }),
+	});
+	gc.lastActorID = 7;
+	assert.equal(gc.getLastActor(), actor);
+	assert.equal(gc.getOverheadOffset(), 42);
+	gc.lastActorID = 99;
+	assert.equal(gc.getLastActor(), null);
+	assert.equal(gc.getOverheadOffset(), 0);
+});
+
+test("IsAnimated reflects disabled state (GameControl.h:150)", () => {
+	const gc = new GameControl();
+	assert.equal(gc.isAnimated(), true);
+	const gc2 = new GameControl(new Region(), { isDisabled: () => true });
+	assert.equal(gc2.isAnimated(), false);
+});
