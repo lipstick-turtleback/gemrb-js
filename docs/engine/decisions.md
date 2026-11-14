@@ -1412,3 +1412,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   search), MarkVisited (the AREA_VISITED_VAR global), and GetActorByResource
   (the script-name prefix match) — 5 more pins. Added the projectiles/mapnotes
   fields.
+
+## 2026-11-14 — round 495: Actor getters (Batch 119)
+
+- Advanced `Actor`: GetHighestLevel (the max of the three warrior levels),
+  GetSubRace (the IWD2 race/subrace mangling), GetCGGender (the illusionary
+  puppet-master gender lookup), and GetSkillStat (the IWD2 skill→stat table) —
+  4 more pins. The class/kit/caster-level table getters remain later stages.

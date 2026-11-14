@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: partial, unmeasured
+// Readiness: 40% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -527,6 +527,41 @@ export class Actor extends Movable {
 		if (StatIndex >= MAX_STATS) return 0;
 		if (this.PrevStats) return this.PrevStats[StatIndex];
 		return this.Modified[StatIndex];
+	}
+
+	/** GetHighestLevel (Actor.cpp:2469–2477) — max of the three warrior levels. */
+	getHighestLevel() {
+		return Math.max(
+			this.BaseStats[IE.IE_LEVEL],
+			this.BaseStats[IE.IE_LEVEL2],
+			this.BaseStats[IE.IE_LEVEL3],
+		);
+	}
+
+	/** GetSubRace (Actor.cpp:2479–2489) — race mangled with subrace for IWD2. */
+	getSubRace() {
+		let lookup = this.Modified[IE.IE_RACE];
+		if (this.third) {
+			const subrace = this.Modified[IE.IE_SUBRACE];
+			if (subrace) lookup = (lookup << 16) | subrace;
+		}
+		return lookup;
+	}
+
+	/** GetCGGender (Actor.cpp:2491–2501) — illusionary gender from the master. */
+	getCGGender() {
+		let gender = this.Modified[IE.IE_SEX];
+		if (gender === IE.SEX_ILLUSION) {
+			const master = this.services.game?.getActorByGlobalID?.(this.Modified[IE.IE_PUPPETMASTERID]);
+			if (master) gender = master.Modified[IE.IE_SEX];
+		}
+		return gender;
+	}
+
+	/** GetSkillStat (Actor.cpp:2503–2507) — the stat backing an IWD2 skill. */
+	getSkillStat(skill) {
+		if (!this.skillstats || skill >= this.skillstats.length) return -1;
+		return this.skillstats[skill][0];
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */

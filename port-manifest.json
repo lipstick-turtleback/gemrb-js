@@ -3568,12 +3568,13 @@
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/spawn.test.js",
-				"packages/engine/test/rest-interrupt.test.js"
+				"packages/engine/test/rest-interrupt.test.js",
+				"packages/engine/test/batch62-actor.test.js"
 			],
-			"round": 375,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets. Direct Heal and Constitution regeneration rates support time skips. Full and partial Actor::Rest apply fatigue, detox and item recovery, with spellbook charging via the actor book interface.",
+			"round": 495,
+			"notes": "stats/combat/damage/saves/effects + getters (GetHighestLevel/GetSubRace/GetCGGender/GetSkillStat); class/kit/caster-level tables + equipment/sound/animation getters later stages",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"portPercent": null
+			"portPercent": 40
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3593,11 +3594,12 @@
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/area-transfer.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/batch62-actor.test.js"
 			],
-			"round": 373,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Position reset and movement-command entry points support travel. The Spawned marker distinguishes actors that prevent re-arming.",
-			"portPercent": null
+			"round": 495,
+			"notes": "stats/combat/damage/saves/effects + getters (GetHighestLevel/GetSubRace/GetCGGender/GetSkillStat); class/kit/caster-level tables + equipment/sound/animation getters later stages",
+			"portPercent": 40
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,
