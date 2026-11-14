@@ -1843,3 +1843,20 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   at 8). Existence checks use silent getSpell/getItem (same truth value as
   gamedata->Exists, RCCache-cached) — 4 more pins. GSUtils.cpp 42% → 44%,
   GSUtils.h 44% → 46%.
+
+## 2026-11-15 — round 543: DisplaySpellCastMessage + Interface.h assessment (Batch 167)
+
+- Ported `Scriptable.DisplaySpellCastMessage` (Scriptable.cpp:881–912), the
+  first leaf of the spell-cast pipeline: FT_CASTING-gated "Casts spell :
+  target" feedback, actors only, target resolved in the caster's area first
+  then party-wide, innate spells skip the "Casts " prefix (upstream comment:
+  the originals erroneously left the space in). Added the FeedbackType (FT)
+  vocabulary to DisplayMessage.js (Interface.h:243–253) and the
+  hasFeedback/getString/displaymsg service seams to Scriptable (feedback off
+  unless the host enables it) — 4 more pins. Scriptable.cpp 47% → 50%.
+- Assessed the previously-unmeasured Interface.h at 35%: the central hub's
+  behavioral declarations are distributed across the engine modules and its
+  host seams (GUI/audio/video, main loop, fonts/cursors) stay host-side; the
+  remainder is the table-helper family (Get*Bonus/ResolveStatBonus, slot
+  queries, CanUseItemType, GetRumour, GetListFrom2DA, item sanitizing) and
+  the QF_/AUTOPAUSE/STAT_CON_/SLOT_EFFECT_ vocabularies.

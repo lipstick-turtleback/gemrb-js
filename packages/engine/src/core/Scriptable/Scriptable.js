@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 47% (partial) / 95% (partial)
+// Readiness: 50% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,8 +20,10 @@
 // Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
 
 import { GA, IE } from "../../includes/ie_stats.js";
+import { HCStrings } from "../../includes/strrefs.js";
 import { ScriptableType } from "../Core.js";
 import { DF_POSTPONE_SCRIPTS } from "../DialogFlags.js";
+import { FT, GUIColors } from "../DisplayMessage.js";
 import {
 	ACF_OVERRIDE,
 	AF_DLG_INSTANT,
@@ -32,6 +34,7 @@ import {
 import { GFFlags, setBits } from "../globals.js";
 import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
 import { Point, Region, SearchmapPoint } from "../Region.js";
+import { IE_SPL } from "../Spell.js";
 import { OverHeadText } from "./OverHeadText.js";
 
 export const MAX_GROUND_ICON_DRAWN = 3;
@@ -312,6 +315,11 @@ export class Scriptable {
 			defaultTicksPerSec: 15,
 			triggerSaved: (id) => this.services.scriptRuntime?.isSavedTrigger(id) ?? false,
 			getScriptableByGlobalID: () => null,
+			// DisplaySpellCastMessage seams: feedback off unless the host enables
+			// it (then it must also supply getString + displaymsg).
+			hasFeedback: () => false,
+			getString: () => "",
+			displaymsg: null,
 			...this.services,
 		};
 	}
@@ -844,6 +852,37 @@ export class Scriptable {
 				return this.getLongName();
 			default:
 				return "NONE";
+		}
+	}
+
+	/**
+	 * DisplaySpellCastMessage (Scriptable.cpp:881–912) — "Casts spell : target"
+	 * feedback, actors only, gated on FT_CASTING. Innate spells skip the
+	 * "Casts " prefix (the originals erroneously left the space in). The
+	 * target resolves in the caster's area first, then party-wide.
+	 */
+	displaySpellCastMessage(tgt, spl) {
+		const { hasFeedback, getString, displaymsg } = this.svc();
+		if (!hasFeedback(FT.CASTING)) return;
+		let target = null;
+		if (tgt) {
+			target = this.area?.getActorByGlobalID(tgt) ?? null;
+			if (!target) target = this.services.game?.getActorByGlobalID(tgt) ?? null;
+		}
+		const spell = getString(spl.SpellName) ?? "";
+		if (spell !== "" && this.Type === ScriptableType.ST_ACTOR) {
+			let str;
+			if (target) {
+				if (spl.SpellType === IE_SPL.INNATE) {
+					str = `${spell} : ${target.getName()}`;
+				} else {
+					const msg = getString(HCStrings.ActionCast, 0);
+					str = `${msg} ${spell} : ${target.getName()}`;
+				}
+			} else {
+				str = `${spell} : ${this.getName()}`;
+			}
+			displaymsg.displayStringName(str, GUIColors.WHITE, this);
 		}
 	}
 

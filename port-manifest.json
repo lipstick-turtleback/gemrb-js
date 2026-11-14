@@ -2669,7 +2669,10 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"portPercent": null
+			"round": 543,
+			"tests": ["packages/engine/test/batch76-cast-message.test.js"],
+			"notes": "Central hub: behavioral declarations distributed across engine modules (HasFeature/GetString/Roll/GetGame/GetWorldMap/SummonCreature/ApplySpell/ApplyEffect/ReadDamageTypeTable/TranslateStat/GetResRefFrom2DA/LoadSymbol/cutscene/RegisterOpcodes/SetTimer etc.), EF_/EAM_/EAR_/MAX_CIRCLE_SIZE/TimeStruct/DamageInfoStruct/FT vocabularies ported (FT in DisplayMessage.js, r543). Remainder is host seams (GUI/audio/video drivers, WindowManager, main loop, fonts/palettes/cursors, save/load UI) plus unported table helpers (Get*Bonus/ResolveStatBonus, slot queries, CanUseItemType, GetRumour, GetListFrom2DA, ReadItem/SanitizeItem/ResolveRandomItem, pause/autopause, QF_/AUTOPAUSE/STAT_CON_/STAT_INT_/SLOT_EFFECT_ vocabularies).",
+			"portPercent": 35
 		},
 		"core/InterfaceConfig.cpp": {
 			"loc": 418,
@@ -3837,12 +3840,13 @@
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/event-triggers.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
-				"packages/engine/test/batch69-scriptable-casting.test.js"
+				"packages/engine/test/batch69-scriptable-casting.test.js",
+				"packages/engine/test/batch76-cast-message.test.js"
 			],
-			"round": 535,
-			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState ported. Remaining ~880 LOC: spell-cast pipeline (CanCast/SpellCast/CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CreateProjectile/ModifyProjectile/DisplaySpellCastMessage/SpellcraftCheck/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
+			"round": 543,
+			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage ported. Remaining ~880 LOC: spell-cast pipeline (CanCast/SpellCast/CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CreateProjectile/ModifyProjectile/SpellcraftCheck/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
-			"portPercent": 47
+			"portPercent": 50
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3855,9 +3859,10 @@
 				"packages/engine/test/scriptable.test.js",
 				"packages/engine/test/game-script.test.js",
 				"packages/engine/test/script-tick.test.js",
-				"packages/engine/test/batch69-scriptable-casting.test.js"
+				"packages/engine/test/batch69-scriptable-casting.test.js",
+				"packages/engine/test/batch76-cast-message.test.js"
 			],
-			"round": 535,
+			"round": 543,
 			"notes": "All vocabularies (SCR/TRAP/IF/CT/XP/TRIGGER), TriggerEntry/StoredObjects, fields and declarations ported except the spell-cast pipeline methods. SetFloatingText is a dead declaration upstream (no definition anywhere).",
 			"portPercent": 95
 		},
@@ -6616,7 +6621,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 542,
+		"round": 543,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

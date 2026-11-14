@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Interface.h
 // Purpose: Public JavaScript API over the portable GemRB subsystems.
-// Readiness: partial, unmeasured
+// Readiness: 35% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -62,6 +62,7 @@ export { DialogHandler } from "./core/DialogHandler.js";
 export { DialogMgr } from "./core/DialogMgr.js";
 export {
 	DisplayMessage,
+	FT,
 	format,
 	formatAction,
 	formatName,

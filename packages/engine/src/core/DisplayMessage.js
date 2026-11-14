@@ -30,6 +30,18 @@ import { STRING_FLAGS } from "./StringMgr.js";
 
 const STRREF_INVALID = -1; // ieStrRef::INVALID
 
+/** FeedbackType (Interface.h:243–253) — the HasFeedback bitmask. */
+export const FT = Object.freeze({
+	TOHIT: 1,
+	COMBAT: 2,
+	ACTIONS: 4, // handled by Actor::CommandActor
+	STATES: 8,
+	SELECTION: 16, // handled by Actor::PlaySelectionSound
+	MISC: 32,
+	CASTING: 64,
+	ANY: 0xffff,
+});
+
 /** GUIColors (DisplayMessage.h:18–47). */
 export const GUIColors = Object.freeze({
 	TOOLTIP: 0,
