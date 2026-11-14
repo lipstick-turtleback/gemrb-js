@@ -2957,16 +2957,24 @@
 			"functions": 10,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/MoviePlayer.js",
+			"tests": ["packages/engine/test/batch47-movieplayer.test.js"],
+			"round": 423,
+			"notes": "state machine + subtitle toggle + frame timer (frameskip) + MoviePlayerControls ported; Play loop/DecodeFrame codec/SubtitleSet buffer rendering are the host video seam (injected clock/sleep/swapBuffers)",
+			"portPercent": 60
 		},
 		"core/MoviePlayer.h": {
 			"loc": 127,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/MoviePlayer.js",
+			"tests": ["packages/engine/test/batch47-movieplayer.test.js"],
+			"round": 423,
+			"notes": "state machine + subtitle toggle + frame timer (frameskip) + MoviePlayerControls ported; Play loop/DecodeFrame codec/SubtitleSet buffer rendering are the host video seam (injected clock/sleep/swapBuffers)",
+			"portPercent": 60
 		},
 		"core/MurmurHash.cpp": {
 			"loc": 53,

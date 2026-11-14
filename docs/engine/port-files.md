@@ -17,15 +17,13 @@ their ledger disposition.
 
 ## Zero
 
-29 files.
+27 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
 | [core/CharAnimations.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.h)                                   | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)                | —                | port   | not-started | 0%     |
 | [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                                     | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                      | —                | port   | not-started | 0%     |
 | [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
-| [core/MoviePlayer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.cpp)                                     | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
-| [core/MoviePlayer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.h)                                         | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                           | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.cpp)                                   | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
@@ -53,7 +51,7 @@ their ledger disposition.
 
 ## Partial
 
-52 files.
+54 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -79,6 +77,8 @@ their ledger disposition.
 | [core/Inventory.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Inventory.h)                                   | [Inventory.js](../../packages/engine/src/core/Inventory.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Map.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Map.cpp)                                           | [Map.js](../../packages/engine/src/core/Map.js)                                 | —                                                                          | port | partial | Unmeasured |
 | [core/Map.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Map.h)                                               | [Map.js](../../packages/engine/src/core/Map.js)                                 | —                                                                          | port | partial | Unmeasured |
+| [core/MoviePlayer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.cpp)                           | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                 | —                                                                          | port | partial | 60%        |
+| [core/MoviePlayer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.h)                               | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                 | —                                                                          | port | partial | 60%        |
 | [core/PathFinder.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinder.cpp)                             | [PathFinder.js](../../packages/engine/src/core/PathFinder.js)                   | —                                                                          | port | partial | Unmeasured |
 | [core/PathFinder.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinder.h)                                 | [PathFinder.js](../../packages/engine/src/core/PathFinder.js)                   | —                                                                          | port | partial | Unmeasured |
 | [core/Projectile.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Projectile.cpp)                             | [Projectile.js](../../packages/engine/src/core/Projectile.js)                   | —                                                                          | port | partial | 25%        |

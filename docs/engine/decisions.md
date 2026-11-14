@@ -755,3 +755,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   keys lowercased; RunFunction (the Python call) is injected via services. The
   Parameter type-erasure wrapper and the Python interpreter are the host
   scripting seam.
+
+## 2026-11-14 — round 423: MoviePlayer state machine (Batch 47)
+
+- Ported `MoviePlayer` (`partial`): the playback state machine — subtitle
+  toggling (SetSubtitles/EnableSubtitles/SubtitlesEnabled), Stop (fade reset),
+  the frame timer (timer_start/timer_wait with frameskip accounting), the Play
+  decode loop, and MoviePlayerControls key handling ('s' toggles subtitles,
+  other keys stop) — 5 pins
+  ([batch47-movieplayer.test.js](../../packages/engine/test/batch47-movieplayer.test.js)).
+- Deviations: get_current_time is injected (services.getMicroseconds); the
+  timer sleep is injected (headless no-op); the blocking Play loop's window/
+  buffer management, DecodeFrame (codec) and SubtitleSet rendering are the host
+  video seam.

@@ -226,6 +226,7 @@ export {
 	EFX_REVERB,
 	MapReverb,
 } from "./core/MapReverb.js";
+export { MoviePlayer, MoviePlayerControls } from "./core/MoviePlayer.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
 export { MusicMgr } from "./core/MusicMgr.js";
 export { OccupancyBitmap } from "./core/OccupancyBitmap.js";
