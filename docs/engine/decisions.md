@@ -1514,3 +1514,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GetRacialEnemyBonus (the BG +4 and the IWD2 (ranger-level+4)/5 with the
   seven-slot secondary hated-race progression) — 2 more pins. These fill the
   target-relative arms GetToHit calls.
+
+## 2026-11-14 — round 509: Actor armor skill penalty (Batch 133)
+
+- Advanced `Actor`: GetArmorSkillPenalty — the IWD2 armor check penalty with
+  the weight-class proficiency exemption, the magical-armor -1 reduction, and
+  the shield penalty with ShieldProf exemption — 1 more pin. Completes the
+  armor-penalty arm GetToHit calls. Actor crosses 60%.

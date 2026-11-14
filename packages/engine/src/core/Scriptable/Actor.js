@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 58% (partial)
+// Readiness: 60% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -883,6 +883,43 @@ export class Actor extends Movable {
 		}
 		if (this.Modified[IE.IE_HATEDRACE] === target.Modified[IE.IE_RACE]) return 4;
 		return 0;
+	}
+
+	/** GetArmorSkillPenalty (Actor.cpp:2562–2607) — armor/shield check penalty. */
+	getArmorSkillPenalty(profcheck = 0) {
+		const result = { armor: 0, shield: 0, total: 0 };
+		if (!this.third) return result;
+		const s = this.services;
+		const inventory = this.inventory ?? s.inventory;
+		const armorType = inventory?.getArmorItemType?.() ?? 0;
+		let penalty = s.getArmorPenalty?.(armorType) ?? 0;
+		const weightClass = this.getArmorWeightClass(armorType);
+		// ignore the penalty if proficient.
+		if (profcheck && (this.getFeat?.(Feat.ArmourProficiency) ?? 0) >= weightClass) penalty = 0;
+		let magical = false;
+		const armorSlot = inventory?.getArmorSlot?.() ?? 0;
+		const armorItem = inventory?.getSlotItem?.(armorSlot);
+		if (armorItem) magical = armorItem.Flags & 0x4000; // IE_INV_ITEM_MAGICAL
+		if (magical) {
+			penalty -= 1;
+			if (penalty < 0) penalty = 0;
+		}
+		result.armor = penalty;
+		// shield penalty.
+		const shieldType = inventory?.getShieldItemType?.() ?? 0;
+		let shieldPenalty = s.getShieldPenalty?.(shieldType) ?? 0;
+		magical = false;
+		const shieldSlot = inventory?.getShieldSlot?.() ?? -1;
+		if (shieldSlot !== -1) {
+			const shieldItem = inventory?.getSlotItem?.(shieldSlot);
+			if (shieldItem) magical = shieldItem.Flags & 0x4000;
+		}
+		if (magical) shieldPenalty = Math.max(0, shieldPenalty - 1);
+		if (profcheck && this.hasFeat?.(Feat.ShieldProf)) shieldPenalty = 0;
+		penalty += shieldPenalty;
+		result.shield = shieldPenalty;
+		result.total = -penalty;
+		return result;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */

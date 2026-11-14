@@ -273,3 +273,33 @@ test("GetRacialEnemyBonus BG/IWD2 (Actor.cpp:2536–2560)", () => {
 	a.Modified[IE.IE_HATEDRACE2] = 5; // first secondary enemy
 	assert.equal(a.getRacialEnemyBonus(target), 1, "2 - 0 - 1");
 });
+
+// ── armor skill penalty (round 509) ─────────────────────────────────────────
+
+test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:2562–2607)", () => {
+	const a = new Actor();
+	assert.deepEqual(a.getArmorSkillPenalty(1), { armor: 0, shield: 0, total: 0 }, "non-IWD2");
+	a.third = true;
+	a.services = { getArmorPenalty: () => 4, getShieldPenalty: () => 2 };
+	a.inventory = {
+		getArmorItemType: () => 1,
+		getShieldItemType: () => 1,
+		getArmorSlot: () => 0,
+		getShieldSlot: () => 1,
+		getSlotItem: () => null,
+	};
+	a.getFeat = () => 0; // not proficient
+	let r = a.getArmorSkillPenalty(1);
+	assert.equal(r.armor, 4);
+	assert.equal(r.shield, 2);
+	assert.equal(r.total, -6);
+	// proficient → armor penalty zeroed
+	a.getFeat = () => 3;
+	r = a.getArmorSkillPenalty(1);
+	assert.equal(r.armor, 0, "proficiency negates armor");
+	// magical armor reduces penalty by 1
+	a.getFeat = () => 0;
+	a.inventory.getSlotItem = (slot) => (slot === 0 ? { Flags: 0x4000 } : null);
+	r = a.getArmorSkillPenalty(1);
+	assert.equal(r.armor, 3, "magical -1");
+});
