@@ -1121,3 +1121,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the every-75th-refresh hiccup with the PST_HICCUP strref fallback, and the
   dead-magic / 100% mage/priest/innate spell-failure stats) — 1 more pin. The
   getGame/getString services arrive via ctx.
+
+## 2026-11-14 — round 460: PSTOpcodes speak_with_dead + detect_evil (Batch 84)
+
+- Advanced `PSTOpcodes` (stage 7): fx_speak_with_dead (0xd4, the dead-state gate
+  and the duration countdown that clears the Speak_with_Dead global at 1) and
+  fx_detect_evil (0xd2, the 50+25/level duration fix capped at 300, and the
+  periodic Color:BriefRGB pulse in range via AffectAllInRange) — 2 more pins.
+  The setVariable/convertTiming/affectAllInRange services arrive via ctx.

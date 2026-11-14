@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 50% (partial)
+// Readiness: 60% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -250,6 +250,48 @@ function fx_jumble_curse(_owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_speak_with_dead (PSTOpcodes.cpp:688–700). */
+function fx_speak_with_dead(_owner, target, fx, ctx) {
+	if (!target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	if (fx.FirstApply) fx.Parameter4 = fx.Duration - ctx.getGame().GameTime;
+	if (fx.Parameter4 === 1) ctx.setVariable(target, "Speak_with_Dead", 0, "GLOBAL");
+	fx.Parameter4--;
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_detect_evil (PSTOpcodes.cpp:702–727) — periodic color pulse in range. */
+function fx_detect_evil(_owner, target, fx, ctx) {
+	if (fx.FirstApply) {
+		// fix duration (50 + 25/level, max 5 min), hardcoded in the original.
+		ctx.convertTiming?.(fx, Math.min(50 + 25 * fx.CasterLevel, 300));
+	}
+	let type = fx.Parameter2;
+	if (!type) type = 0x08031e0a; // alignment/evil/speed 30/range 10
+	let speed = (type & 0xff00) >> 8;
+	if (!speed) speed = 30;
+	if (!(ctx.getGame().GameTime % speed)) {
+		let color = fx.Parameter1;
+		if (!color) color = 0xff00ff00; // magenta
+		const newfx = ctx.createEffect(
+			"Color:BriefRGB",
+			color,
+			speed << 16,
+			FX_DURATION.INSTANT_PERMANENT_AFTER_BONUSES,
+		);
+		newfx.Target = 2; // FX_TARGET_PRESET
+		ctx.affectAllInRange?.(
+			target.getCurrentArea(),
+			target.Pos,
+			(type & 0xff000000) >>> 24,
+			(type & 0xff0000) >> 16,
+			(type & 0xff) * 10,
+			target,
+			newfx,
+		);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = {
@@ -258,6 +300,7 @@ export function buildPstOpcodes(ctx = {}) {
 		applyEffect: () => {},
 		getGame: () => ({ GameTime: 0 }),
 		getString: () => "",
+		setVariable: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -276,5 +319,7 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("Prayer", wrap(fx_prayer), 0, 0xcc),
 		makeEffectDesc("HostileImage", wrap(fx_hostile_image), 0, 0xd1),
 		makeEffectDesc("JumbleCurse", wrap(fx_jumble_curse), 0, 0xd3),
+		makeEffectDesc("SpeakWithDead", wrap(fx_speak_with_dead), 0, 0xd4),
+		makeEffectDesc("DetectEvil", wrap(fx_detect_evil), 0, 0xd2),
 	];
 }

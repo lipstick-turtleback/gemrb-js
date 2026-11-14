@@ -300,3 +300,42 @@ test("fx_jumble_curse hiccup + spell failure (PSTOpcodes.cpp:660–686)", () => 
 	t.stats[IE.IE_STATE_ID] = IE.STATE_DEAD;
 	assert.equal(jc.fn(null, t, { Parameter3: 0, Parameter4: 0 }), FX_RESULT.NOT_APPLIED);
 });
+
+// ── stage 7: speak_with_dead / detect_evil ──────────────────────────────────
+
+test("fx_speak_with_dead countdown + variable (PSTOpcodes.cpp:688–700)", () => {
+	const t = mkTarget();
+	t.stats[IE.IE_STATE_ID] = 0;
+	assert.equal(getDesc("SpeakWithDead").fn(null, t, {}), FX_RESULT.NOT_APPLIED, "not dead");
+	t.stats[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	let setVar = null;
+	const descs = buildPstOpcodes({
+		getGame: () => ({ GameTime: 100 }),
+		setVariable: (_tgt, name, val) => (setVar = [name, val]),
+	});
+	const swd = descs.find((d) => d.name === "SpeakWithDead");
+	const fx = { FirstApply: true, Duration: 101, Parameter4: 0 };
+	swd.fn(null, t, fx);
+	assert.equal(fx.Parameter4, 0, "101-100=1, setVariable, then --");
+	assert.deepEqual(setVar, ["Speak_with_Dead", 0]);
+});
+
+test("fx_detect_evil duration fix + periodic pulse (PSTOpcodes.cpp:702–727)", () => {
+	let timing = null;
+	const pulses = [];
+	const t = mkTarget();
+	t.getCurrentArea = () => ({});
+	t.Pos = { x: 0, y: 0 };
+	const descs = buildPstOpcodes({
+		getGame: () => ({ GameTime: 30 }),
+		convertTiming: (_fx, d) => (timing = d),
+		createEffect: (name, color) => ({ name, color }),
+		affectAllInRange: (...args) => pulses.push(args),
+	});
+	const de = descs.find((d) => d.name === "DetectEvil");
+	const fx = { FirstApply: true, CasterLevel: 4, Parameter2: 0, Parameter1: 0 };
+	assert.equal(de.fn(null, t, fx), FX_RESULT.APPLIED);
+	assert.equal(timing, 150, "50 + 25*4");
+	assert.equal(pulses.length, 1, "GameTime 30 % speed 30 == 0");
+	assert.equal(pulses[0][6].name, "Color:BriefRGB");
+});
