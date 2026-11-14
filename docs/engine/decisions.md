@@ -1548,3 +1548,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   search-square-centered create + bounding box) and AddItemToLocation (the
   item drop into the pile) — 2 more pins. The addContainer service arrives via
   services.
+
+## 2026-11-14 — round 514: EffectQueue param ops (Batch 138)
+
+- Advanced `EffectQueue`: DecreaseParam1OfEffect (the live-effect Parameter1
+  decrement with clamp-to-zero) — 1 more pin; added test coverage for the
+  already-ported BonusForParam2. EffectQueue crosses 80%.

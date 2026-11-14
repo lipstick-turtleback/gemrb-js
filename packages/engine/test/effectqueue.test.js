@@ -299,3 +299,28 @@ test("GetEffectOrder 1-based position (EffectQueue.cpp:2250–2261)", () => {
 	assert.equal(q.getEffectOrder({ name: "Damage" }, a), 1);
 	assert.equal(q.getEffectOrder({ name: "Damage" }, b), 2);
 });
+
+// ── param decrease / bonus (round 514) ──────────────────────────────────────
+
+test("DecreaseParam1OfEffect decrease + clamp (EffectQueue.cpp:2263–2280)", () => {
+	const q = new EffectQueue();
+	const fx1 = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 10 });
+	const fx2 = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 3 });
+	q.effects.push(fx1, fx2);
+	assert.equal(q.decreaseParam1OfEffect(12, 5), true);
+	assert.equal(fx1.Parameter1, 5, "10 - 5");
+	assert.equal(fx2.Parameter1, 0, "3 clamped to 0");
+	assert.equal(q.decreaseParam1OfEffect(99, 5), false, "no match");
+});
+
+test("BonusForParam2 sums Parameter1 by param2 (EffectQueue.cpp:2282–2292)", () => {
+	const q = new EffectQueue();
+	q.effects.push(
+		fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 2, Parameter2: 7 }),
+		fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 3, Parameter2: 7 }),
+		fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 5, Parameter2: 8 }),
+	);
+	assert.equal(q.bonusForParam2(12, 7), 5);
+	assert.equal(q.bonusForParam2(12, 8), 5);
+	assert.equal(q.bonusForParam2(12, 9), 0);
+});

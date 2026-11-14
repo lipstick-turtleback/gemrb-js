@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 78% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -555,6 +555,23 @@ export class EffectQueue {
 			cnt++;
 		}
 		return cnt;
+	}
+
+	/** DecreaseParam1OfEffect (EffectQueue.cpp:2263–2280). */
+	decreaseParam1OfEffect(opcode, amount) {
+		let found = false;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (fx.Parameter1 > amount) {
+				fx.Parameter1 -= amount;
+				found = true;
+			} else if (fx.Parameter1 > 0) {
+				fx.Parameter1 = 0;
+				found = true;
+			}
+		}
+		return found;
 	}
 
 	/** CountEffects (EffectQueue.cpp:2211–2228) — 0xffffffff wildcards. */
