@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 75% (partial)
+// Readiness: 78% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -522,6 +522,39 @@ export class EffectQueue {
 			if (!map.isVisibleLOS(actor.SMPos, pos)) continue;
 			this.addAllEffects(actor, actor.Pos);
 		}
+	}
+
+	/** GetSavedEffectsCount (EffectQueue.cpp:2226–2234). */
+	getSavedEffectsCount() {
+		const gameTime = this.svc().getGameTime();
+		const resolve = (ref) => this.svc().resolveEffect(ref);
+		let cnt = 0;
+		for (const fx of this.effects) if (fx.persistent(gameTime, resolve)) cnt++;
+		return cnt;
+	}
+
+	/** GetNextSavedEffect (EffectQueue.cpp:2236–2248) — iterator-style scan. */
+	getNextSavedEffect(startIndex = 0) {
+		const gameTime = this.svc().getGameTime();
+		const resolve = (ref) => this.svc().resolveEffect(ref);
+		for (let i = startIndex; i < this.effects.length; i++) {
+			if (this.effects[i].persistent(gameTime, resolve))
+				return { effect: this.effects[i], next: i + 1 };
+		}
+		return null;
+	}
+
+	/** GetEffectOrder (EffectQueue.cpp:2250–2261) — 1-based position of fx2. */
+	getEffectOrder(ref, fx2) {
+		let cnt = 1;
+		const opcode = this.svc().resolveEffect(ref);
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (fx === fx2) break;
+			cnt++;
+		}
+		return cnt;
 	}
 
 	/** CountEffects (EffectQueue.cpp:2211–2228) — 0xffffffff wildcards. */

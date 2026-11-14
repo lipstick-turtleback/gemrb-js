@@ -275,3 +275,27 @@ test("AffectAllInRange applies to in-range actors (EffectQueue.cpp:2200–2224)"
 	assert.equal(applied.length, 1);
 	assert.equal(applied[0], near);
 });
+
+// ── saved effects / effect order (round 500) ────────────────────────────────
+
+test("GetSavedEffectsCount / GetNextSavedEffect (EffectQueue.cpp:2226–2248)", () => {
+	const q = new EffectQueue({ getGameTime: () => 100, resolveEffect: () => -1 });
+	const saved = fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT });
+	const unsaved = fx({ TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED });
+	q.effects.push(unsaved, saved);
+	assert.equal(q.getSavedEffectsCount(), 1);
+	const first = q.getNextSavedEffect(0);
+	assert.equal(first.effect, saved);
+	assert.equal(first.next, 2);
+	assert.equal(q.getNextSavedEffect(2), null, "past end");
+});
+
+test("GetEffectOrder 1-based position (EffectQueue.cpp:2250–2261)", () => {
+	const q = new EffectQueue({ resolveEffect: (ref) => (ref.name === "Damage" ? 12 : -1) });
+	const a = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	const b = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	const other = fx({ Opcode: 99, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	q.effects.push(other, a, b);
+	assert.equal(q.getEffectOrder({ name: "Damage" }, a), 1);
+	assert.equal(q.getEffectOrder({ name: "Damage" }, b), 2);
+});

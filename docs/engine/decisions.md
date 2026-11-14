@@ -1450,3 +1450,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `AreaMap`: GetActorsInRect (the ValidTarget + point-inside/over
   filter) and GetAllActorsInRadius (the within-range + ValidTarget + GA_NO_LOS
   line-of-sight iteration) — 2 more pins. Imported withinRange from Core.
+
+## 2026-11-14 — round 500: EffectQueue saved effects (Batch 124)
+
+- Advanced `EffectQueue`: GetSavedEffectsCount and GetNextSavedEffect (the
+  Persistent(gameTime) filter for save-game serialization, iterator-style
+  scan) and GetEffectOrder (the 1-based live-effect position of a given
+  effect) — 3 more pins.

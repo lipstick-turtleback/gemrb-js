@@ -1665,10 +1665,10 @@
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 492,
-			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + RollDispelChance/DispelEffects/AffectAllInRange; CheckIWDTargeting (spellprot IDS) + saved-effects + HackColorEffects later stages",
+			"round": 500,
+			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + GetSavedEffectsCount/GetNextSavedEffect/GetEffectOrder; CheckIWDTargeting (spellprot IDS) + HackColorEffects later stages",
 			"purpose": "Effect dispatch, durations, resistance, and application order.",
-			"portPercent": 75
+			"portPercent": 78
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -1684,9 +1684,9 @@
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
-			"round": 492,
-			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + RollDispelChance/DispelEffects/AffectAllInRange; CheckIWDTargeting (spellprot IDS) + saved-effects + HackColorEffects later stages",
-			"portPercent": 75
+			"round": 500,
+			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + GetSavedEffectsCount/GetNextSavedEffect/GetEffectOrder; CheckIWDTargeting (spellprot IDS) + HackColorEffects later stages",
+			"portPercent": 78
 		},
 		"core/EnumFlags.h": {
 			"loc": 96,
