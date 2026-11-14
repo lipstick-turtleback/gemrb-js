@@ -2,7 +2,417 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: partial, unmeasured / 0% (not-started)
+// Readiness: 25% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful 1:1 port of GemRB core/Projectile.h + the data-shape / geometry
+// slice of Projectile.cpp (round 394, wave 6 — stage 1).
+//
+// A projectile: the .pro resource fields, the travel/extension data, and the
+// cone/radius geometry used to select targets. Stage 1 covers the enums and
+// flags (ProHeights, ProjectileState, PSF/PEF/PTF), ConeShape/TravelData/
+// ProjectileExtension, the Projectile data shape, and the simple accessors /
+// geometry (SetCaster, GetHeight, SetupZPos, PointInRadius, InCone, FailedIDS,
+// SetGradient, StaticTint, Cleanup, ...).
+//
+// Stage 2 (deferred): Setup/Update/MoveTo/NextTarget (path), Draw, Payload,
+// EndTravel, CreateAnimations, GetStartOffset, SetupWall. The ProjectileServer,
+// Map (area) and game services are injected.
+
+import { distance } from "./Core.js";
+import { EffectQueue, matchIds } from "./EffectQueue.js";
+import { ieStrRef } from "./ie_types.js";
+import { getMathyOrientation, MAX_ORIENT, Orient } from "./Orientation.js";
+import { Point } from "./Region.js";
+import { Color } from "./RGBAColor.js";
+
+// GA_BIGBAD (Actor.h:157).
+const GA_BIGBAD = 131072;
+
+/** ProHeights (Projectile.h:14–20). */
+export const ProHeights = Object.freeze({
+	None: 0,
+	Flying: 50,
+	Normal: 0x23,
+	Dragon: 0x90,
+	Background: 50,
+});
+
+/** ProjectileState (Projectile.h:22–31). */
+export const ProjectileState = Object.freeze({
+	NEW: 0,
+	TRAVELLING: 1,
+	AWAITING_TRIGGER: 2,
+	HIT: 3,
+	EXPLODING: 4,
+	EXPLODING_AGAIN: 5,
+	BURNING_DOWN: 6,
+	EXPIRED: 7,
+});
+
+/** PSF_* spark flags (Projectile.h:55–61). */
+export const PSF = Object.freeze({
+	SPARKS: 1,
+	FLYING: 2,
+	LOOPING: 4,
+	LOOPING2: 8,
+	IGNORE_CENTER: 16,
+	BACKGROUND: 32,
+	SOUND2: 0x80000000,
+});
+
+/** PEF_* extension flags (Projectile.h:63–94). */
+export const PEF = Object.freeze({
+	BOUNCE: 1,
+	CONTINUE: 2,
+	FREEZE: 4,
+	NO_TRAVEL: 8,
+	TRAIL: 16,
+	CURVE: 32,
+	RANDOM: 64,
+	PILLAR: 128,
+	HALFTRANS: 256,
+	TINT: 512,
+	ITERATION: 1024,
+	DEFSPELL: 2048,
+	FALLING: 4096,
+	INCOMING: 8192,
+	LINE: 16384,
+	WALL: 32768,
+	BACKGROUND: 0x10000,
+	POP: 0x20000,
+	UNPOP: 0x40000,
+	FADE: 0x80000,
+	TEXT: 0x100000,
+	WANDERING: 0x200000,
+	CYCLE: 0x400000,
+	RGB: 0x800000,
+	NOTIDS: 0x2000000,
+	NOTIDS2: 0x4000000,
+	BOTH: 0x8000000,
+});
+
+/** TravelData::PTF_* travel flags (Projectile.h:160–176). */
+export const PTF = Object.freeze({
+	COLOUR: 1,
+	SMOKE: 2,
+	TINT: 8,
+	SHADOW: 32,
+	LIGHT: 64,
+	TRANS: 128,
+	BRIGHTEN: 256,
+	BLEND: 512,
+	TRANS_BLEND: 128 | 512,
+	TIMELESS: 0x4000,
+});
+
+/** ConeShape (Projectile.h:147–152). */
+export class ConeShape {
+	constructor() {
+		this.minDeg = 0;
+		this.maxDeg = 0;
+		this.degOffset = 0;
+	}
+
+	/** SetupCone (Projectile.cpp:1104–1119). */
+	setupCone(width, orientation) {
+		const saneOrientation = getMathyOrientation(orientation);
+		this.minDeg = Math.trunc((saneOrientation * (720 / MAX_ORIENT) - width) / 2);
+		if (this.minDeg < 0) {
+			this.degOffset = -this.minDeg;
+		} else if (this.minDeg + width > 360) {
+			this.degOffset = -(this.minDeg - 360 + width);
+		}
+		this.minDeg += this.degOffset;
+		this.maxDeg = this.minDeg + width;
+	}
+}
+
+/** TravelData (Projectile.h:156–177). */
+export class TravelData {
+	constructor() {
+		this.flags = 0;
+		this.anim = [];
+		this.VVC = "";
+		this.trailBAM = ["", "", ""];
+		this.trailSpeed = [0, 0, 0];
+		this.sound = null;
+	}
+}
+
+/** ProjectileExtension (Projectile.h:179–203). */
+export class ProjectileExtension {
+	constructor() {
+		this.AFlags = 0;
+		this.TriggerRadius = 0;
+		this.ExplosionRadius = 0;
+		this.SoundRes = "";
+		this.Delay = 0;
+		this.FragAnimID = 0;
+		this.FragProjIdx = 0;
+		this.ExplosionCount = 0;
+		this.ExplType = 0;
+		this.ExplColor = 0;
+		this.ExplProjIdx = 0;
+		this.VVCRes = "";
+		this.ConeWidth = 0;
+		this.APFlags = 0;
+		this.Spread = "";
+		this.Secondary = "";
+		this.AreaSound = "";
+		this.DiceCount = 0;
+		this.DiceSize = 0;
+		this.tileCoord = new Point(0, 0);
+		this.wall = null;
+	}
+}
+
+/** Projectile (Projectile.h:205–458). */
+export class Projectile {
+	constructor(options = {}) {
+		this.server = options.server ?? null; // Projectile.cpp:38 (injected)
+		this.area = options.area ?? null;
+
+		// public .pro fields (Projectile.h:227–262)
+		this.Speed = 20;
+		this.SFlags = PSF.FLYING;
+		this.FiringSound = "";
+		this.ArrivalSound = "";
+		this.SparkColor = 0;
+		this.ExtFlags = 0;
+		this.StrRef = ieStrRef.INVALID;
+		this.RGB = new Color();
+		this.ColorSpeed = 0;
+		this.Shake = 0;
+		this.IDSType = 0;
+		this.IDSValue = 0;
+		this.IDSType2 = 0;
+		this.IDSValue2 = 0;
+		this.failureSpell = "";
+		this.successSpell = "";
+		this.travelData = new TravelData();
+		this.BAMRes1 = "";
+		this.BAMRes2 = "";
+		this.Seq1 = 0;
+		this.Seq2 = 0;
+		this.LightX = 0;
+		this.LightY = 0;
+		this.LightZ = 0;
+		this.PaletteRes = "";
+		this.Gradients = [0, 0, 0, 0, 0, 0, 0];
+		this.SmokeSpeed = 0;
+		this.SmokeGrad = [0, 0, 0, 0, 0, 0, 0];
+		this.Aim = 0;
+		this.SmokeAnimID = 0;
+		this.Range = 0;
+		this.Extension = null;
+		this.palette = null;
+		this.form = 0;
+
+		// private state (Projectile.h:264–303)
+		this.smokebam = "";
+		this.timeStartStep = 0;
+		this.Orientation = Orient.S;
+		this.NewOrientation = Orient.S;
+		this.path = null;
+		this.Pos = new Point(-1, -1);
+		this.ZPos = 0;
+		this.Destination = new Point(-1, -1);
+		this.Origin = new Point(0, 0);
+		this.Caster = 0;
+		this.Level = 0;
+		this.Target = 0;
+		this.FakeTarget = 0;
+		this.lineTargets = new Map();
+		this.state = ProjectileState.NEW;
+		this.projectileName = "";
+		this.type = 0;
+		this.extensionDelay = 0;
+		this.extensionExplosionCount = 0;
+		this.extensionTargetCount = 0;
+		this.tint = new Color();
+		this.shadowAnim = [];
+		this.light = null;
+		this.effects = new EffectQueue();
+		this.children = [];
+		this.childLocations = [];
+		this.pathcounter = 0x7fff;
+		this.bend = 0;
+		this.drawSpark = 0;
+		this.duration = 0;
+
+		// Projectile.cpp:41–42
+		this.travelData.anim = new Array(MAX_ORIENT).fill(null);
+		this.shadowAnim = new Array(MAX_ORIENT).fill(null);
+	}
+
+	/** SetCaster (Projectile.cpp:794–798). */
+	setCaster(caster, level) {
+		this.Caster = caster;
+		this.Level = level;
+	}
+
+	/** GetCaster (Projectile.cpp:800–803). */
+	getCaster() {
+		return this.Caster;
+	}
+
+	/** SetState (Projectile.h:311). */
+	setState(newState) {
+		this.state = newState;
+	}
+
+	/** GetPos (Projectile.h:316). */
+	getPos() {
+		return this.Pos;
+	}
+
+	/** GetZPos (Projectile.cpp:2024–2027). */
+	getZPos() {
+		return this.ZPos;
+	}
+
+	/** GetDestination (Projectile.h:318). */
+	getDestination() {
+		return this.Destination;
+	}
+
+	/** GetName (Projectile.h:319). */
+	getName() {
+		return this.projectileName;
+	}
+
+	/** GetType (Projectile.h:320). */
+	getType() {
+		return this.type;
+	}
+
+	/** GetEffects (Projectile.h:323–331). */
+	getEffects() {
+		return this.effects;
+	}
+
+	/** SetEffects (Projectile.h:356–359). */
+	setEffects(fx) {
+		this.effects = fx;
+	}
+
+	/** GetOrientation (Projectile.h:333–336). */
+	getOrientation() {
+		return this.Orientation;
+	}
+
+	/** GetHeight (Projectile.h:338–349). */
+	getHeight() {
+		if (this.SFlags & PSF.BACKGROUND) return 0;
+		if (this.ExtFlags & PEF.BACKGROUND) return this.Pos.y - ProHeights.Background;
+		return this.Pos.y + this.ZPos;
+	}
+
+	/** SetOrientation (Projectile.h:361–368). */
+	setOrientation(value, slow) {
+		this.NewOrientation = value;
+		if (!slow) this.Orientation = this.NewOrientation;
+	}
+
+	/** SetDelay (Projectile.cpp:382–386). */
+	setDelay(delay) {
+		this.extensionDelay = delay;
+		this.ExtFlags |= PEF.FREEZE;
+	}
+
+	/** SetupZPos (Projectile.cpp:2029–2042). */
+	setupZPos() {
+		const act = this.area?.getActorByGlobalID?.(this.Caster);
+		if (act) {
+			this.ZPos = ProHeights.Normal;
+			if (act.validTarget(GA_BIGBAD)) this.ZPos = ProHeights.Dragon;
+		}
+		if (this.ZPos !== ProHeights.Dragon && this.SFlags & PSF.FLYING) {
+			this.ZPos = ProHeights.Flying;
+		}
+	}
+
+	/** SetIdentifiers (Projectile.cpp:2044–2048). */
+	setIdentifiers(resref, idx) {
+		this.projectileName = resref;
+		this.type = idx;
+	}
+
+	/** PointInRadius (Projectile.cpp:2050–2066). */
+	pointInRadius(p) {
+		const samePos = p.x === this.Pos.x && p.y === this.Pos.y;
+		switch (this.state) {
+			case ProjectileState.NEW:
+			case ProjectileState.EXPIRED:
+				return false;
+			case ProjectileState.TRAVELLING:
+				return samePos;
+			default:
+				if (samePos) return true;
+				if (!this.Extension) return false;
+				if (distance(p, this.Pos) < this.Extension.ExplosionRadius) return true;
+		}
+		return false;
+	}
+
+	/** InCone (Projectile.cpp:1121–1147). */
+	inCone(actor, cone) {
+		if (this.Caster === actor.globalId) return false; // never affects the caster
+		const xDiff = actor.Pos.x - this.Pos.x;
+		const yDiff = this.Pos.y - actor.Pos.y;
+		let deg;
+		if (yDiff) {
+			deg = Math.trunc((Math.atan2(yDiff, xDiff) * 180) / Math.PI);
+			deg = ((deg % 360) + 360 + cone.degOffset) % 360;
+		} else if (xDiff < 0) {
+			deg = 180;
+		} else {
+			deg = 0;
+		}
+		if (cone.minDeg > deg || cone.maxDeg < deg) return false;
+		return true;
+	}
+
+	/** FailedIDS (Projectile.cpp:388–410). */
+	failedIDS(target) {
+		let fail = !matchIds(target, this.IDSType, this.IDSValue);
+		if (this.ExtFlags & PEF.NOTIDS) fail = !fail;
+		if (this.ExtFlags & PEF.BOTH) {
+			if (!fail) {
+				fail = !matchIds(target, this.IDSType2, this.IDSValue2);
+				if (this.ExtFlags & PEF.NOTIDS2) fail = !fail;
+			}
+		} else if (fail && this.IDSType2) {
+			fail = !matchIds(target, this.IDSType2, this.IDSValue2);
+			if (this.ExtFlags & PEF.NOTIDS2) fail = !fail;
+		}
+		return fail;
+	}
+
+	/** IsWaitingForTrigger (Projectile.cpp:2085–2088). */
+	isWaitingForTrigger() {
+		return this.state === ProjectileState.AWAITING_TRIGGER;
+	}
+
+	/** Cleanup (Projectile.cpp:2090–2096). */
+	cleanup() {
+		this.effects = new EffectQueue();
+		this.state = ProjectileState.EXPIRED;
+	}
+
+	/** SetGradient (Projectile.cpp:2068–2076). */
+	setGradient(gradient, tinted) {
+		this.Gradients.fill(gradient);
+		if (tinted) this.ExtFlags |= PEF.TINT;
+		else this.travelData.flags |= PTF.COLOUR;
+	}
+
+	/** StaticTint (Projectile.cpp:2078–2083). */
+	staticTint(newtint) {
+		this.tint = newtint;
+		this.travelData.flags &= ~PTF.TINT >>> 0;
+	}
+}

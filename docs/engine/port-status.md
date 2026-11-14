@@ -16,8 +16,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 321 (131,014 LOC)                                     |
 | Faithful counterparts done (ported + verified)                | 214 files · 35,717 LOC · **27.3%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 52 files · 80,960 LOC · 61.8%                         |
-| Not started                                                   | 55 files · 14,337 LOC                                 |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 53 files · 81,419 LOC · 62.1%                         |
+| Not started                                                   | 54 files · 13,878 LOC                                 |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 94 files — reasons in the ledger                      |
 
@@ -42,7 +42,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 1    | 7       | 1           | 0             | 4.1%     |
-| 6    | Projectiles & animation law                               | 36    | 12,011 | 19   | 6       | 11          | 0             | 22.7%    |
+| 6    | Projectiles & animation law                               | 36    | 12,011 | 19   | 7       | 10          | 0             | 22.7%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
 | 8    | Campaign, variants & leftovers                            | 99    | 29,153 | 62   | 8       | 24          | 5             | 21.5%    |
 
@@ -85,7 +85,7 @@ these notes are the fine-grained view for the giant files).
 | `core/Game.cpp`                     | 2,622  | 101 | 5    | partial     | Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time sto |
 | `core/EffectQueue.cpp`              | 2,521  | 85  | 1    | partial     | queue/query + ApplyEffect dispatch + full resistance pipeline (CheckProbability/Level/OpcodeImmunity/MagicResistance/Saves) + BonusForParam2/BonusAgainstCreatur |
 | `core/GameScript/GameScript.cpp`    | 2,405  | 15  | 4    | partial     | Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeS |
-| `core/Projectile.cpp`               | 2,258  | 67  | 6    | partial     | _sim behavioral coverage only — faithful engine not started_                                                                                                     |
+| `core/Projectile.cpp`               | 2,258  | 67  | 6    | partial     | stage 1: enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF), ConeShape/TravelData/ProjectileExtension, data shape, accessors + geometry (GetHeight/SetupZPos/P |
 | `core/Inventory.cpp`                | 2,237  | 91  | 1    | partial     | core storage slice done: slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, equipped-slot arithmetic |
 | `core/Scriptable/Scriptable.cpp`    | 1,688  | 64  | 2    | partial     | Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcastin |
 | `core/GameScript/GameScript.h`      | 1,457  | 0   | 4    | partial     | Compiled record and runtime flags, script instance, cache, execution and table metadata ported. Remaining opcode declarations and links open.                    |

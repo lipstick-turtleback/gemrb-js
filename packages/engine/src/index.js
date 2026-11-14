@@ -211,6 +211,17 @@ export { Plugin } from "./core/Plugin.js";
 export { PluginMgr } from "./core/PluginMgr.js";
 export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
 export { PolymorphCache } from "./core/PolymorphCache.js";
+export {
+	ConeShape,
+	PEF,
+	ProHeights,
+	Projectile,
+	ProjectileExtension,
+	ProjectileState,
+	PSF,
+	PTF,
+	TravelData,
+} from "./core/Projectile.js";
 export { ProjectileMgr } from "./core/ProjectileMgr.js";
 export {
 	BasePoint,

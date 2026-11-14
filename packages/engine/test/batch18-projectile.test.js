@@ -1,0 +1,164 @@
+// Batch 18 wave-6 Projectile stage 1 (round 394): the .pro data shape, the
+// enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF), ConeShape geometry,
+// and the simple accessors/geometry (GetHeight, SetupZPos, PointInRadius,
+// InCone, FailedIDS, SetGradient, StaticTint, Cleanup). Movement/explosion/
+// drawing are stage 2.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+	ConeShape,
+	PEF,
+	Point,
+	ProHeights,
+	Projectile,
+	ProjectileExtension,
+	ProjectileState,
+	PSF,
+	PTF,
+} from "../src/index.js";
+
+// ── data shape ──────────────────────────────────────────────────────────────
+
+test("Projectile defaults (Projectile.h:227–303, .cpp:36–43)", () => {
+	const p = new Projectile();
+	assert.equal(p.Speed, 20);
+	assert.equal(p.SFlags, PSF.FLYING);
+	assert.equal(p.state, ProjectileState.NEW);
+	assert.equal(p.travelData.anim.length, 16, "MAX_ORIENT anims");
+	assert.equal(p.shadowAnim.length, 16);
+	assert.deepEqual([p.Pos.x, p.Pos.y], [-1, -1]);
+});
+
+test("SetCaster / GetCaster / SetIdentifiers (Projectile.cpp:794,2044)", () => {
+	const p = new Projectile();
+	p.setCaster(42, 7);
+	assert.equal(p.getCaster(), 42);
+	assert.equal(p.Level, 7);
+	p.setIdentifiers("FIREBALL", 3);
+	assert.equal(p.getName(), "FIREBALL");
+	assert.equal(p.getType(), 3);
+});
+
+// ── GetHeight / SetOrientation / SetDelay ───────────────────────────────────
+
+test("GetHeight honors BACKGROUND flags (Projectile.h:338–349)", () => {
+	const p = new Projectile();
+	p.Pos = new Point(0, 100);
+	p.ZPos = 20;
+	assert.equal(p.getHeight(), 120, "Pos.y + ZPos");
+	p.SFlags = PSF.BACKGROUND;
+	assert.equal(p.getHeight(), 0);
+	p.SFlags = 0;
+	p.ExtFlags = PEF.BACKGROUND;
+	assert.equal(p.getHeight(), 100 - ProHeights.Background);
+});
+
+test("SetOrientation slow vs fast (Projectile.h:361–368)", () => {
+	const p = new Projectile();
+	p.setOrientation(5, true);
+	assert.equal(p.NewOrientation, 5);
+	assert.notEqual(p.Orientation, 5, "slow defers");
+	p.setOrientation(6, false);
+	assert.equal(p.Orientation, 6);
+});
+
+test("SetDelay sets FREEZE (Projectile.cpp:382–386)", () => {
+	const p = new Projectile();
+	p.setDelay(30);
+	assert.equal(p.extensionDelay, 30);
+	assert.ok(p.ExtFlags & PEF.FREEZE);
+});
+
+// ── SetupZPos ───────────────────────────────────────────────────────────────
+
+test("SetupZPos: flying vs bigbad (Projectile.cpp:2029–2042)", () => {
+	const area = { getActorByGlobalID: () => ({ validTarget: () => false }) };
+	const p = new Projectile({ area });
+	p.setCaster(1, 1);
+	p.setupZPos();
+	assert.equal(p.ZPos, ProHeights.Flying, "flying non-bigbad");
+	const bigbad = new Projectile({
+		area: { getActorByGlobalID: () => ({ validTarget: () => true }) },
+	});
+	bigbad.setCaster(1, 1);
+	bigbad.setupZPos();
+	assert.equal(bigbad.ZPos, ProHeights.Dragon);
+});
+
+// ── PointInRadius ───────────────────────────────────────────────────────────
+
+test("PointInRadius by state (Projectile.cpp:2050–2066)", () => {
+	const p = new Projectile();
+	p.Pos = new Point(10, 10);
+	assert.equal(p.pointInRadius(new Point(10, 10)), false, "NEW never triggers");
+	p.setState(ProjectileState.TRAVELLING);
+	assert.equal(p.pointInRadius(new Point(10, 10)), true);
+	assert.equal(p.pointInRadius(new Point(11, 10)), false);
+	p.setState(ProjectileState.HIT);
+	p.Extension = new ProjectileExtension();
+	p.Extension.ExplosionRadius = 50;
+	assert.equal(p.pointInRadius(new Point(20, 10)), true, "within explosion radius");
+	assert.equal(p.pointInRadius(new Point(200, 200)), false);
+});
+
+// ── InCone / ConeShape ──────────────────────────────────────────────────────
+
+test("ConeShape SetupCone normalizes to [0,360] (Projectile.cpp:1104–1119)", () => {
+	const c = new ConeShape();
+	c.setupCone(90, 0);
+	assert.equal(c.maxDeg, c.minDeg + 90);
+	assert.ok(c.minDeg >= 0, "degOffset normalizes negative minDeg");
+});
+
+test("InCone excludes the caster and gates by angle (Projectile.cpp:1121–1147)", () => {
+	const p = new Projectile();
+	p.Pos = new Point(0, 0);
+	p.setCaster(1, 1);
+	const cone = new ConeShape();
+	cone.minDeg = 0;
+	cone.maxDeg = 90;
+	cone.degOffset = 0;
+	assert.equal(p.inCone({ globalId: 1, Pos: new Point(100, 0) }, cone), false, "caster excluded");
+	assert.equal(p.inCone({ globalId: 2, Pos: new Point(100, 0) }, cone), true, "deg 0 in [0,90]");
+	assert.equal(p.inCone({ globalId: 2, Pos: new Point(-100, 0) }, cone), false, "deg 180 outside");
+});
+
+// ── FailedIDS ───────────────────────────────────────────────────────────────
+
+test("FailedIDS negation flags (Projectile.cpp:388–410)", () => {
+	const p = new Projectile();
+	// IDSType/Value 0 → match_ids true → not failed.
+	assert.equal(p.failedIDS({}), false);
+	p.ExtFlags = PEF.NOTIDS;
+	assert.equal(p.failedIDS({}), true, "NOTIDS negates");
+});
+
+// ── SetGradient / StaticTint / Cleanup ──────────────────────────────────────
+
+test("SetGradient fills gradients and sets tint/colour flag (Projectile.cpp:2068–2076)", () => {
+	const p = new Projectile();
+	p.setGradient(7, true);
+	assert.deepEqual(p.Gradients, [7, 7, 7, 7, 7, 7, 7]);
+	assert.ok(p.ExtFlags & PEF.TINT);
+	p.setGradient(3, false);
+	assert.ok(p.travelData.flags & PTF.COLOUR);
+});
+
+test("StaticTint clears area tint (Projectile.cpp:2078–2083)", () => {
+	const p = new Projectile();
+	p.travelData.flags = PTF.TINT;
+	p.staticTint({ r: 1, g: 2, b: 3, a: 4 });
+	assert.equal(p.travelData.flags & PTF.TINT, 0);
+});
+
+test("Cleanup neutralizes payload and expires (Projectile.cpp:2090–2096)", () => {
+	const p = new Projectile();
+	p.cleanup();
+	assert.equal(p.state, ProjectileState.EXPIRED);
+	assert.equal(p.isWaitingForTrigger(), false);
+	p.setState(ProjectileState.AWAITING_TRIGGER);
+	assert.equal(p.isWaitingForTrigger(), true);
+});

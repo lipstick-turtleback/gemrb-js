@@ -3217,15 +3217,23 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"portPercent": null
+			"target": "packages/engine/src/core/Projectile.js",
+			"tests": ["packages/engine/test/batch18-projectile.test.js"],
+			"round": 394,
+			"notes": "stage 1: enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF), ConeShape/TravelData/ProjectileExtension, data shape, accessors + geometry (GetHeight/SetupZPos/PointInRadius/InCone/FailedIDS/SetGradient/Cleanup); stage 2: Setup/Update/MoveTo/Draw/Payload/EndTravel/CreateAnimations",
+			"portPercent": 25
 		},
 		"core/Projectile.h": {
 			"loc": 459,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/Projectile.js",
+			"tests": ["packages/engine/test/batch18-projectile.test.js"],
+			"round": 394,
+			"notes": "stage 1: enums/flags (ProHeights/ProjectileState/PSF/PEF/PTF), ConeShape/TravelData/ProjectileExtension, data shape, accessors + geometry (GetHeight/SetupZPos/PointInRadius/InCone/FailedIDS/SetGradient/Cleanup); stage 2: Setup/Update/MoveTo/Draw/Payload/EndTravel/CreateAnimations",
+			"portPercent": 25
 		},
 		"core/ProjectileMgr.h": {
 			"loc": 24,

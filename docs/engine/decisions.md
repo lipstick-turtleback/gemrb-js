@@ -394,3 +394,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   LoadTable), the Game (GameTime) and core->Time (defaultTicksPerSec) are
   injected. The 2DA loader uses the Table's data columns (the first 2DA
   column is the row name, per the engine Table convention).
+
+## 2026-11-14 — round 394: Projectile stage 1 (Batch 18)
+
+- Began the wave-6 `Projectile` port (the core combat projectile, 2715 loc
+  upstream) — stage 1 (`partial`, ~25%): the enums/flags (ProHeights,
+  ProjectileState, PSF/PEF/PTF), ConeShape (+SetupCone), TravelData,
+  ProjectileExtension, the full .pro data shape, and the simple accessors /
+  target geometry (SetCaster, GetHeight, SetupZPos, PointInRadius, InCone,
+  FailedIDS, SetGradient, StaticTint, Cleanup) — 13 pins
+  ([batch18-projectile.test.js](../../packages/engine/test/batch18-projectile.test.js)).
+- Stage 2 (deferred): Setup/Update/MoveTo/NextTarget (path), Draw, Payload,
+  EndTravel, CreateAnimations, GetStartOffset, SetupWall. The ProjectileServer,
+  Map (area) and game services are injected. GA_BIGBAD (Actor.h:157) is a local
+  constant pending the Actor GA flag set.
