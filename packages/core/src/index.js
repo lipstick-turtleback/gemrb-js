@@ -76,6 +76,7 @@ export {
 export { FNT_HEADER_SIZE, parseFnt } from "./formats/fnt.js";
 export { parseGam, parseGamControlStatus, parseGamNpcRoster, serializeGam } from "./formats/gam.js";
 export { parseIds } from "./formats/ids.js";
+export { IniFile, KeyValueGroup, parseIni } from "./formats/ini.js";
 export {
 	findWeaponExtHeader,
 	ITEM_AT_MELEE,
@@ -127,6 +128,7 @@ export { parseTlk, TLK_FLAG_SOUND } from "./formats/tlk.js";
 export { parseVar, VAR_RECORD_SIZE } from "./formats/var.js";
 export { parseVef, VEF_COMPONENT_SIZE, VEF_HEADER_SIZE, VEF_RESOURCE } from "./formats/vef.js";
 export { parseVvc, VVC_SIZE } from "./formats/vvc.js";
+export { parseWavHeader } from "./formats/wav.js";
 export {
 	parseWed,
 	readDoor,

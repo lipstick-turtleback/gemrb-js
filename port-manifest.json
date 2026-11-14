@@ -5701,16 +5701,24 @@
 			"functions": 9,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"round": 482,
+			"target": "packages/core/src/formats/ini.js",
+			"tests": ["packages/core/test/ini.test.js"],
+			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept",
+			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.h": {
 			"loc": 49,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"round": 482,
+			"target": "packages/core/src/formats/ini.js",
+			"tests": ["packages/core/test/ini.test.js"],
+			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/core; empty-section quirk kept",
+			"portPercent": 100
 		},
 		"plugins/ITMImporter/ITMImporter.cpp": {
 			"loc": 365,
@@ -5781,17 +5789,21 @@
 		"plugins/MUSImporter/MUSImporter.cpp": {
 			"loc": 287,
 			"functions": 10,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "ID MUS music needs a synth; host audio seam, not a JS port",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
 			"loc": 73,
 			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "ID MUS music needs a synth; host audio seam",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/MVEPlayer/gstmvedemux.h": {
@@ -5888,17 +5900,21 @@
 		"plugins/OGGReader/OGGReader.cpp": {
 			"loc": 167,
 			"functions": 3,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "OGG/Vorbis decoding is native in the browser (AudioContext.decodeAudioData); host audio seam, not a JS codec port",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/OGGReader/OGGReader.h": {
 			"loc": 47,
 			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "OGG/Vorbis decoding is native in the browser; host audio seam",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/OpenALAudio/OpenALAudio.cpp": {
@@ -6305,49 +6321,61 @@
 		"plugins/TTFImporter/Freetype.cpp": {
 			"loc": 45,
 			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "TTF rasterization is native in the browser (CSS fonts); host font seam, not a JS Freetype port",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/Freetype.h": {
 			"loc": 44,
 			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "TTF rasterization is native in the browser; host font seam",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.cpp": {
 			"loc": 199,
 			"functions": 3,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "TTF font rendering is native in the browser; host font seam",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.h": {
 			"loc": 32,
 			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "TTF font rendering is native in the browser; host font seam",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFontManager.cpp": {
 			"loc": 166,
 			"functions": 3,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "TTF font management is native in the browser; host font seam",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
 			"loc": 33,
 			"functions": 0,
-			"kind": "parser",
-			"wave": 1,
+			"kind": "seam",
+			"wave": 0,
 			"status": "not-started",
+			"notes": "TTF font management is native in the browser; host font seam",
+			"round": 482,
 			"portPercent": 0
 		},
 		"plugins/VLCPlayer/VLCPlayer.cpp": {
@@ -6372,16 +6400,24 @@
 			"functions": 4,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"round": 482,
+			"target": "packages/core/src/formats/wav.js",
+			"tests": ["packages/core/test/wav.test.js"],
+			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam",
+			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.h": {
 			"loc": 48,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"round": 482,
+			"target": "packages/core/src/formats/wav.js",
+			"tests": ["packages/core/test/wav.test.js"],
+			"notes": "WAV RIFF header parser ported to packages/core; PCM sample reading is a host audio seam",
+			"portPercent": 100
 		},
 		"plugins/WEDImporter/WEDImporter.cpp": {
 			"loc": 414,

@@ -1290,3 +1290,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   actor or overMe), SetDialogueFlags, SetDisplayText, ToggleAlwaysRun, and
   Get/SetScalePercent (the 25-160 clamp and zoom-level math) — 7 more pins.
   The setIgnoreEvents/setDictionary/scaleViewport services arrive via services.
+
+## 2026-11-14 — round 482: resource importers triage (Batch 106)
+
+- Owner decision: of the 16 not-started parser/importer files, port the small
+  data parsers into `packages/core` and seam the native-media ones.
+- Reclassified to `seam` (browser handles natively, no JS codec/rasterizer port):
+  OGGReader (decodeAudioData), TTFImporter/Freetype/TTFFont/TTFFontManager (CSS
+  fonts), MUSImporter (host synth) — 10 files.
+- Ported `INIImporter` → `packages/core/src/formats/ini.js` (KeyValueGroup +
+  IniFile, the empty-section drop quirk kept verbatim, atoi/atof/bool GetAs
+  semantics) — 8 pins.
+- Ported `WAVReader` header → `packages/core/src/formats/wav.js` (RIFF/fmt/data
+  parse, fact-chunk skip, PCM-only; the RawPCMReader sample loops are a host
+  audio seam) — 3 pins.
+- PVRZImporter remains for a later round. The engine behavioral core (port-kind)
+  still has 0 not-started; parity work continues on the partial stubs.

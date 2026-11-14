@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/TTFImporter/Freetype.cpp plugins/TTFImporter/Freetype.h
 // Purpose: Freetype implementation for resource or engine plugin behavior.
-// Readiness: 0% (not-started)
-// Priority: wave 1
+// Readiness: seam
+// Priority: wave 0
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
