@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 65% (partial)
+// Readiness: 72% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -325,6 +325,76 @@ function fx_play_bam_blended(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_play_bam_not_blended (PSTOpcodes.cpp:192–273) — non-blended BAM VVC. */
+function fx_play_bam_not_blended(owner, target, fx, ctx) {
+	const src = owner || target;
+	if (!src) return FX_RESULT.NOT_APPLIED;
+	const area = src.getCurrentArea();
+	if (!area) return FX_RESULT.APPLIED;
+	const doublehint = (fx.Parameter2 & 0x30000) === 0x30000;
+	const sca = ctx.getScriptedAnimation(fx.Resource, doublehint);
+	if (!sca) return FX_RESULT.NOT_APPLIED;
+	switch (fx.Parameter2 & 0x300000) {
+		case 0x300000: // per-pixel transparency
+			sca.setBlend();
+			break;
+		case 0x200000: // an insane combo
+			sca.setBlend();
+			sca.setFade(fx.Parameter1 & 0xff, fx.DiceSides);
+			break;
+		case 0x100000: // per-surface transparency
+			sca.setFade(fx.Parameter1 & 0xff, fx.DiceSides);
+			break;
+		default:
+			if (fx.Parameter1) setRGBMod(fx.Parameter1, sca);
+	}
+	const playonce = fx.TimingMode !== FX_DURATION.INSTANT_LIMITED;
+	switch (fx.Parameter2 & 0x30000) {
+		case 0x20000: // foreground
+			sca.ZOffset += 9999;
+			sca.YOffset += 9999;
+			break;
+		case 0x30000: // both
+			sca.ZOffset += 9999;
+			sca.YOffset += 9999;
+			if (sca.twin) {
+				sca.twin.ZOffset -= 9999;
+				sca.twin.YOffset -= 9999;
+			}
+			break;
+		default: // background
+			sca.ZOffset -= 9999;
+			sca.YOffset -= 9999;
+	}
+	if (playonce) sca.playOnce();
+	else sca.setDefaultDuration(fx.Duration - ctx.getGame().Ticks);
+	const twin = sca.detachTwin();
+	if (target && fx.Parameter2 & 4096) {
+		if (twin) target.addVVCell(twin);
+		target.addVVCell(sca);
+	} else {
+		// random placement works only when not sticky.
+		let x = 0;
+		let y = 0;
+		if (fx.Parameter2 & 1) {
+			const tmp = ctx.randWord();
+			x = tmp & 31;
+			y = (tmp >> 5) & 31;
+		}
+		sca.setPos(fx.Pos);
+		sca.XOffset -= x;
+		sca.YOffset -= y;
+		if (twin) {
+			twin.setPos(fx.Pos);
+			twin.XOffset -= x;
+			twin.YOffset -= y;
+			area.addVVCell(twin);
+		}
+		area.addVVCell(sca);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = {
@@ -335,6 +405,7 @@ export function buildPstOpcodes(ctx = {}) {
 		getString: () => "",
 		setVariable: () => {},
 		getScriptedAnimation: () => null,
+		randWord: () => 0,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -356,5 +427,9 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("SpeakWithDead", wrap(fx_speak_with_dead), 0, 0xd4),
 		makeEffectDesc("DetectEvil", wrap(fx_detect_evil), 0, 0xd2),
 		makeEffectDesc("PlayBAM1", wrap(fx_play_bam_blended), 0, 0xbb),
+		makeEffectDesc("PlayBAM2", wrap(fx_play_bam_not_blended), 0, 0xbc),
+		makeEffectDesc("PlayBAM3", wrap(fx_play_bam_not_blended), 0, 0xbd),
+		makeEffectDesc("PlayBAM4", wrap(fx_play_bam_not_blended), 0, 0xbe),
+		makeEffectDesc("PlayBAM5", wrap(fx_play_bam_not_blended), 0, 0xbf),
 	];
 }

@@ -373,3 +373,57 @@ test("fx_play_bam_blended VVC attach (PSTOpcodes.cpp:148–190)", () => {
 	assert.equal(added.length, 1);
 	assert.equal(added[0], sca);
 });
+
+// ── stage 9: play_bam_not_blended ───────────────────────────────────────────
+
+test("fx_play_bam_not_blended offsets + attach modes (PSTOpcodes.cpp:192–273)", () => {
+	const mkSca = () => ({
+		ZOffset: 0,
+		YOffset: 0,
+		XOffset: 0,
+		twin: null,
+		setBlend() {},
+		setFade() {},
+		playOnce() {
+			this.once = true;
+		},
+		setDefaultDuration() {},
+		setPos() {},
+		detachTwin: () => null,
+		alterPalette() {},
+	});
+	const added = [];
+	const target = { addVVCell: (s) => added.push(s) };
+	const owner = { getCurrentArea: () => ({ addVVCell: (s) => added.push(s) }) };
+	const sca = mkSca();
+	const descs = buildPstOpcodes({ getScriptedAnimation: () => sca });
+	const play = descs.find((d) => d.name === "PlayBAM2");
+	// foreground (0x20000) + sticky (4096) → target attach, +9999 offsets
+	const fx = {
+		Resource: "BAM",
+		Parameter1: 0,
+		Parameter2: 0x20000 | 4096,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		Duration: 100,
+		Pos: { x: 0, y: 0 },
+		DiceSides: 0,
+	};
+	assert.equal(play.fn(owner, target, fx), FX_RESULT.NOT_APPLIED);
+	assert.equal(sca.ZOffset, 9999);
+	assert.equal(sca.YOffset, 9999);
+	assert.equal(added[0], sca);
+	// background default → -9999, area VVC
+	const sca2 = mkSca();
+	const descs2 = buildPstOpcodes({ getScriptedAnimation: () => sca2 });
+	const fx2 = {
+		Resource: "BAM",
+		Parameter1: 0,
+		Parameter2: 0,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		Duration: 100,
+		Pos: { x: 0, y: 0 },
+		DiceSides: 0,
+	};
+	descs2.find((d) => d.name === "PlayBAM2").fn(owner, null, fx2);
+	assert.equal(sca2.ZOffset, -9999);
+});

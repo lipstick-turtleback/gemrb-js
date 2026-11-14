@@ -1160,3 +1160,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   duration, and the area-VVC vs target-attach with the twin detach) and the
   SetRGBMod static-tint helper — 1 more pin. The getScriptedAnimation service
   arrives via ctx.
+
+## 2026-11-14 — round 465: PSTOpcodes play_bam_not_blended (Batch 89)
+
+- Advanced `PSTOpcodes` (stage 9): fx_play_bam_not_blended (0xbc-0xbf, the
+  non-blended BAM VVC — per-pixel/per-surface transparency modes, the
+  foreground/background/both Z/Y offset modes, play-once vs duration, and the
+  sticky-target vs area-VVC attach with random placement) — 1 more pin
+  (registered for PlayBAM2-5). The randWord service arrives via ctx.
