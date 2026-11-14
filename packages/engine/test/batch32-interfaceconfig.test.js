@@ -9,9 +9,13 @@ import test from "node:test";
 import {
 	CoreInitializationException,
 	CoreSettings,
+	loadFromArgs,
+	loadFromCFG,
 	loadFromDictionary,
+	loadFromStream,
 	MAX_CD,
 	StringMap,
+	sanityCheck,
 } from "../src/index.js";
 
 test("CoreSettings path defaults (InterfaceConfig.h:27–47)", () => {
@@ -121,4 +125,51 @@ test("LoadFromDictionary CD defaults + remaining vars (InterfaceConfig.cpp:328�
 	});
 	assert.deepEqual(cfg.CD[0], ["/game/CD1", "/game/data/CD1"]);
 	assert.equal(cfg.vars.get("MyVar"), 42);
+});
+
+// ── stage 3: LoadFromStream / LoadFromCFG / LoadFromArgs / SanityCheck ──────
+
+test("LoadFromStream parses key=value, skips comments (InterfaceConfig.cpp:41–70)", () => {
+	const s = loadFromStream(
+		"# comment\nWidth = 800\n\nHeight=600\nbad line\nGameType = bg2 = extra",
+	);
+	assert.equal(s.get("Width"), "800");
+	assert.equal(s.get("Height"), "600");
+	assert.equal(s.get("GameType"), "bg2 = extra", "split on first = only");
+	assert.equal(s.contains("bad line"), false);
+});
+
+test("LoadFromCFG reads via injected reader, throws when missing (InterfaceConfig.cpp:406–414)", () => {
+	const s = loadFromCFG("gemrb.cfg", { readFile: () => "Width=1024" });
+	assert.equal(s.get("Width"), "1024");
+	assert.throws(
+		() => loadFromCFG("missing.cfg", { readFile: () => null }),
+		CoreInitializationException,
+	);
+});
+
+test("LoadFromArgs parses CLI flags (InterfaceConfig.cpp:362–404)", () => {
+	const cfg = loadFromArgs(["/usr/bin/gemrb", "-q", "-f", "--color", "3", "/game"], {
+		pathJoin: (...p) => p.join("/"),
+	});
+	assert.equal(cfg.AudioDriverName, "none", "-q");
+	assert.equal(cfg.FullScreen, true, "-f");
+	assert.equal(cfg.LogColor, 3, "--color");
+	assert.equal(cfg.GamePath, "/game");
+	// AbsoluteGemRBPath is set by LoadFromArgs but not mapped by
+	// LoadFromDictionary — it falls through into vars (kept verbatim).
+	assert.equal(cfg.AbsoluteGemRBPath, "");
+});
+
+test("LoadFromArgs -c loads CFG (InterfaceConfig.cpp:380–384)", () => {
+	const cfg = loadFromArgs(["gemrb", "-c", "my.cfg"], {
+		readFile: (f) => (f === "my.cfg" ? "Width=320" : null),
+		pathJoin: (...p) => p.join("/"),
+	});
+	assert.equal(cfg.Width, 320);
+});
+
+test("SanityCheck version match (InterfaceConfig.cpp:35–40)", () => {
+	assert.doesNotThrow(() => sanityCheck("0.9.0", "0.9.0"));
+	assert.throws(() => sanityCheck("0.8.0", "0.9.0"), /Version check failed/);
 });

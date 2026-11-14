@@ -141,8 +141,12 @@ export {
 export {
 	CoreInitializationException,
 	CoreSettings,
+	loadFromArgs,
+	loadFromCFG,
 	loadFromDictionary,
+	loadFromStream,
 	MAX_CD,
+	sanityCheck,
 } from "./core/InterfaceConfig.js";
 export {
 	ASI,

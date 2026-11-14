@@ -606,3 +606,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Kept the upstream quirk: ModPath/CD keys use Get (no erase) so they also fall
   through into vars.
 - Remaining: LoadFromArgs, LoadFromCFG, SanityCheck.
+
+## 2026-11-14 — round 410: InterfaceConfig complete (Batch 34)
+
+- Completed `InterfaceConfig` (`verified`): LoadFromStream (key=value CFG parse,
+  # comments, split on first =), LoadFromCFG (injected reader, throws
+
+  CoreInitializationException when missing), LoadFromArgs (-c/-q/-f/--color/path
+  CLI parsing + default-CFG merge) and SanityCheck (version match) — 5 more
+  pins. LoadDefaultCFG (platform path search) is injected.
+- Fixed CONFIG_INT to cast to the field's type (bool fields become bool, matching
+  INT(atoi(...))). Kept the quirk: AbsoluteGemRBPath is set by LoadFromArgs but
+  not mapped by LoadFromDictionary, so it falls through into vars.

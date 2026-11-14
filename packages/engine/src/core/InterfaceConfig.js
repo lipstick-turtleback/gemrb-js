@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/InterfaceConfig.cpp core/InterfaceConfig.h
 // Purpose: InterfaceConfig implementation for core engine behavior.
-// Readiness: 40% (partial) / 70% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -125,7 +125,9 @@ export function loadFromDictionary(cfg, services = {}) {
 
 	const configInt = (key, field) => {
 		if (cfg.contains(key)) {
-			config[field] = Number.parseInt(cfg.get(key), 10) || 0;
+			const v = Number.parseInt(cfg.get(key), 10) || 0;
+			// INT(atoi(...)) casts to the field's type — bool fields become bool.
+			config[field] = typeof config[field] === "boolean" ? v !== 0 : v;
 			cfg.erase(key);
 		}
 	};
@@ -258,4 +260,73 @@ export function loadFromDictionary(cfg, services = {}) {
 	// :355–358 — everything remaining becomes a game variable.
 	for (const [key, val] of cfg) config.vars.set(key, Number.parseInt(val, 10) || 0);
 	return config;
+}
+
+/** LoadFromStream (InterfaceConfig.cpp:41–70) — parse "key = value" CFG lines,
+ * skipping blanks and # comments. */
+export function loadFromStream(text) {
+	const settings = new StringMap();
+	for (const line of text.split(/\r?\n/)) {
+		const pos = line.search(/\S/);
+		if (pos === -1 || line[pos] === "#") continue;
+		const eq = line.indexOf("=");
+		if (eq === -1) continue; // invalid line (< 2 parts)
+		settings.set(line.slice(0, eq).trim(), line.slice(eq + 1).trim());
+	}
+	return settings;
+}
+
+/** LoadFromCFG (InterfaceConfig.cpp:406–414) — read a CFG file (injected). */
+export function loadFromCFG(file, services = {}) {
+	const text = services.readFile?.(file);
+	if (text == null) {
+		throw new CoreInitializationException(`File not found: ${file}`);
+	}
+	return loadFromStream(text);
+}
+
+/** LoadFromArgs (InterfaceConfig.cpp:362–404) — CLI parsing. The default-CFG
+ * lookup is injected (LoadDefaultCFG is platform path search). */
+export function loadFromArgs(argv, services = {}) {
+	const settings = new StringMap();
+	const argv0 = argv[0] ?? "";
+	const lastSlash = Math.max(argv0.lastIndexOf("/"), argv0.lastIndexOf("\\"));
+	let appName = argv0;
+	if (lastSlash !== -1) {
+		appName = argv0.slice(lastSlash + 1);
+		settings.set("AbsoluteGemRBPath", argv0.slice(0, lastSlash));
+	}
+	const merge = (other) => {
+		for (const [k, v] of other) settings.set(k, v);
+	};
+	let loadedCFG = false;
+	for (let i = 1; i < argv.length; i++) {
+		const arg = argv[i].toLowerCase();
+		if (arg === "-c") {
+			merge(loadFromCFG(argv[++i], services)); // CLI overrides file
+			loadedCFG = true;
+		} else if (arg === "-q") {
+			settings.set("AudioDriver", "none");
+		} else if (arg === "-f") {
+			settings.set("FullScreen", "1");
+		} else if (arg === "--color") {
+			if (i < argv.length - 1) settings.set("LogColor", argv[++i]);
+		} else {
+			settings.set("GamePath", argv[i]); // assume a path
+		}
+	}
+	if (!loadedCFG) {
+		const def = services.loadDefaultCFG?.(appName);
+		if (def) merge(def);
+	}
+	return loadFromDictionary(settings, services);
+}
+
+/** SanityCheck (InterfaceConfig.cpp:35–40) — core/caller version must match. */
+export function sanityCheck(ver, expected) {
+	if (ver !== expected) {
+		throw new Error(
+			`Version check failed: core version ${expected} doesn't match caller's version ${ver}!`,
+		);
+	}
 }

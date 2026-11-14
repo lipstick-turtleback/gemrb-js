@@ -2631,24 +2631,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/InterfaceConfig.js",
 			"tests": ["packages/engine/test/batch32-interfaceconfig.test.js"],
-			"round": 409,
-			"notes": "LoadFromDictionary ported (int/string/path key mapping, MaxPartySize clamp, GamePath guessing, pathfinder threads/mode, CD paths, vars); LoadFromArgs/LoadFromCFG/SanityCheck remain",
-			"portPercent": 40
+			"round": 410,
+			"notes": "CoreSettings + CoreInitializationException + LoadFromDictionary/Stream/CFG/Args + SanityCheck; LoadDefaultCFG (platform path search) injected",
+			"portPercent": 100
 		},
 		"core/InterfaceConfig.h": {
 			"loc": 129,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/InterfaceConfig.js",
 			"tests": ["packages/engine/test/batch32-interfaceconfig.test.js"],
-			"round": 409,
-			"notes": "CoreSettings data shape + CoreInitializationException + MAX_CD + LoadFromDictionary (config mapping, fs injected); LoadFromArgs/LoadFromCFG/SanityCheck remain",
-			"portPercent": 70
+			"round": 410,
+			"notes": "CoreSettings + CoreInitializationException + LoadFromDictionary/Stream/CFG/Args + SanityCheck; LoadDefaultCFG (platform path search) injected",
+			"portPercent": 100
 		},
 		"core/Inventory.cpp": {
 			"loc": 2237,
