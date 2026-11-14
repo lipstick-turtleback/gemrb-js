@@ -3691,10 +3691,13 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
-			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
-			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363,
-			"portPercent": null
+			"notes": "fromARE mount + SetEnter/GetUsePoint/CheckTravel/Entered/GetCursor/IsPortal/TriggerTrap/CanDetectTrap/PossibleToSeeTrap/Reset + use-point feature choice; dump (debug) host-side",
+			"tests": [
+				"packages/engine/test/info-point.test.js",
+				"packages/engine/test/batch63-highlightable.test.js"
+			],
+			"round": 528,
+			"portPercent": 90
 		},
 		"core/Scriptable/InfoPoint.h": {
 			"loc": 50,
@@ -3705,8 +3708,8 @@
 			"target": "packages/engine/src/core/Scriptable/InfoPoint.js",
 			"notes": "ARE mounting, region entry, cursor, trap and travel behavior. Native logging and debugger dump remain outside this slice.",
 			"tests": ["packages/engine/test/info-point.test.js"],
-			"round": 363,
-			"portPercent": null
+			"round": 528,
+			"portPercent": 90
 		},
 		"core/Scriptable/Movable.cpp": {
 			"loc": 994,

@@ -1653,3 +1653,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   5 more pins. Assessed the previously-unmeasured Highlightable.cpp at 85%
   (only DrawOutline rendering remains host-side), tightening the realistic
   coverage estimate.
+
+## 2026-11-14 — round 528: InfoPoint Reset + assessment (Batch 152)
+
+- Ported `InfoPoint.Reset` (re-evaluates the use-point feature flag; upstream
+  clears a static one-time-init latch, the engine keeps the choice per instance
+  so reset recomputes it) — 1 more pin. Assessed the previously-unmeasured
+  InfoPoint.cpp at 90% (only the debug dump remains host-side), tightening the
+  realistic coverage estimate.

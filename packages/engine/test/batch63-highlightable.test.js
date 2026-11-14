@@ -3,7 +3,7 @@
 // (Highlightable.cpp:81–246).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Highlightable } from "../src/index.js";
+import { GFFlags, Highlightable, InfoPoint } from "../src/index.js";
 
 function mkH(services = {}) {
 	const h = new Highlightable();
@@ -79,4 +79,13 @@ test("TryDisarm success removes trap, fail triggers it (Highlightable.cpp:226–
 	h2.trapResets = () => false; // subclass hook (Door/Container/InfoPoint)
 	h2.tryDisarm(mkActor()); // 50 < 100 → failed disarm triggers the trap
 	assert.equal(h2.Trapped, 0, "failed disarm triggers the trap (clears it)");
+});
+
+test("InfoPoint Reset re-evaluates use-point flag (InfoPoint.cpp:42–45)", () => {
+	let mode = GFFlags.USEPOINT_400;
+	const ip = new InfoPoint({ hasFeature: (f) => f === mode });
+	assert.equal(ip.usePointFlag, 1024, "_TRAP_USEPOINT");
+	mode = GFFlags.USEPOINT_200;
+	ip.reset();
+	assert.equal(ip.usePointFlag, 512, "_TRAVEL_NONPC after reset");
 });

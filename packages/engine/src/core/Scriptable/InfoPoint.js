@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/InfoPoint.cpp core/Scriptable/InfoPoint.h
 // Purpose: InfoPoint implementation for world entities and their state.
-// Readiness: partial, unmeasured
+// Readiness: 90% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -55,6 +55,18 @@ export class InfoPoint extends Highlightable {
 		this.AltPoint = toPoint();
 
 		// InfoPoint.cpp:20–37. Keep the campaign feature choice local to the engine instance.
+		const { hasFeature } = this.svc();
+		this.usePointFlag = hasFeature(GFFlags.USEPOINT_400)
+			? _TRAP_USEPOINT
+			: hasFeature(GFFlags.USEPOINT_200)
+				? _TRAVEL_NONPC
+				: 0;
+	}
+
+	/** Reset (InfoPoint.cpp:42–45) — re-evaluate the use-point feature flag.
+	 * Upstream clears a static one-time-init latch; the engine keeps the choice
+	 * per instance, so reset recomputes it. */
+	reset() {
 		const { hasFeature } = this.svc();
 		this.usePointFlag = hasFeature(GFFlags.USEPOINT_400)
 			? _TRAP_USEPOINT
