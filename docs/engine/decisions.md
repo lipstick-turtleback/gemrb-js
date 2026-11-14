@@ -1354,3 +1354,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   don't unlock new levels), ClearBonus, and Set/GetMemorizableSpellsCount (the
   base/bonus slot delta preservation) — 3 more pins. The getBonusSpells/
   findSpellType services arrive via services.
+
+## 2026-11-14 — round 488: Spellbook spellid lookup (Batch 112)
+
+- Advanced `Spellbook`: the GetType spellid→book-type mapping (the non-IWD2
+  sections table and the IWD2 divine/arcane multi-book alltypes lookup) and the
+  spellid-based KnowSpell/HaveSpell/RemoveSpell overloads (with the resref
+  numeric-suffix atoi match and sorcerer depletion) — 3 more pins. Added the
+  IWD2 spell-type enum constants.

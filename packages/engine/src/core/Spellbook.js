@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 55% (partial)
+// Readiness: 65% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -42,7 +42,57 @@ export const IE_SPELL_TYPE_INNATE = 2;
 export const IE_SPELL_TYPE_SONG = 3; // not in spellbook
 export const NUM_SPELLTYPES = 3;
 export const NUM_IWD2_SPELLTYPES = 11;
+export const IE_IWD2_SPELL_BARD = 0;
+export const IE_IWD2_SPELL_CLERIC = 1;
+export const IE_IWD2_SPELL_DRUID = 2;
+export const IE_IWD2_SPELL_PALADIN = 3;
+export const IE_IWD2_SPELL_RANGER = 4;
+export const IE_IWD2_SPELL_SORCERER = 5;
+export const IE_IWD2_SPELL_WIZARD = 6;
+export const IE_IWD2_SPELL_DOMAIN = 7;
+export const IE_IWD2_SPELL_INNATE = 8;
 export const IE_IWD2_SPELL_SONG = 9;
+export const IE_IWD2_SPELL_SHAPE = 10;
+
+// spellid→book-type tables (Spellbook.cpp:105–113).
+const SECTIONS = [3, 0, 1, 2, 2];
+const ARCANETYPES = [
+	IE_IWD2_SPELL_BARD,
+	IE_IWD2_SPELL_SORCERER,
+	IE_IWD2_SPELL_WIZARD,
+	IE_IWD2_SPELL_DOMAIN,
+];
+const DIVINETYPES = [
+	IE_IWD2_SPELL_CLERIC,
+	IE_IWD2_SPELL_DRUID,
+	IE_IWD2_SPELL_PALADIN,
+	IE_IWD2_SPELL_RANGER,
+	IE_IWD2_SPELL_DOMAIN,
+];
+const ALLTYPES = [DIVINETYPES, ARCANETYPES];
+
+/** GetType (Spellbook.cpp:115–141) — spellid → book type / multi-book lookup. */
+export function getSpellType(spellid, iwd2Style = IWD2Style) {
+	let type = Math.floor(spellid / 1000);
+	if (type > 4) return { type: -1, bookcount: 0, idx: -1 };
+	let idx = -1;
+	let bookcount = 0;
+	if (iwd2Style) {
+		if (type === 1) {
+			idx = 0;
+			bookcount = DIVINETYPES.length;
+		} else if (type === 2) {
+			idx = 1;
+			bookcount = ARCANETYPES.length;
+		} else if (type === 3) {
+			type = IE_IWD2_SPELL_INNATE;
+		}
+	} else {
+		type = SECTIONS[type];
+		if (type >= NUM_BOOK_TYPES) return { type: -1, bookcount: 0, idx: -1 };
+	}
+	return { type, bookcount, idx };
+}
 
 // Module-level book configuration (Spellbook.cpp statics).
 let NUM_BOOK_TYPES = NUM_SPELLTYPES;
@@ -428,6 +478,83 @@ export class Spellbook {
 		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return 0;
 		const sm = this.spells[type][level];
 		return bonus ? sm.SlotCountWithBonus : sm.SlotCount;
+	}
+
+	/** KnowSpell(spellid) (Spellbook.cpp:217–237). */
+	knowSpellById(spellid) {
+		const { type, bookcount, idx } = getSpellType(spellid);
+		if (type === -1) return false;
+		const id = spellid % 1000;
+		if (idx === -1) return this.knowSpellIdType(id, type);
+		for (let book = 0; book < bookcount; book++) {
+			if (this.knowSpellIdType(id, ALLTYPES[idx][book])) return true;
+		}
+		return false;
+	}
+
+	/** KnowSpell(spellid, type) (Spellbook.cpp:239–251). */
+	knowSpellIdType(spellid, type) {
+		for (let j = 0; j < this.getSpellLevelCount(type); j++) {
+			for (const ks of this.spells[type][j].knownSpells) {
+				if (Number.parseInt(ks.SpellResRef.slice(4), 10) === spellid) return true;
+			}
+		}
+		return false;
+	}
+
+	/** HaveSpell(spellid, flags) (Spellbook.cpp:144–164). */
+	haveSpellById(spellid, flags = 0) {
+		const { type, bookcount, idx } = getSpellType(spellid);
+		if (type === -1) return false;
+		const id = spellid % 1000;
+		if (idx === -1) return this.haveSpellIdType(id, type, flags);
+		for (let book = 0; book < bookcount; book++) {
+			if (this.haveSpellIdType(id, ALLTYPES[idx][book], flags)) return true;
+		}
+		return false;
+	}
+
+	/** HaveSpell(spellid, type, flags) (Spellbook.cpp:166–185). */
+	haveSpellIdType(spellid, type, flags) {
+		const count = this.getSpellLevelCount(type);
+		for (let j = 0; j < count; j++) {
+			const sm = this.spells[type][j];
+			for (const ms of sm.memorizedSpells) {
+				if (!ms.Flags) continue;
+				if (Number.parseInt(ms.SpellResRef.slice(4), 10) !== spellid) continue;
+				if (!(flags & HS_DEPLETE)) return true;
+				if (this.depleteSpell(ms) && this.sorcerer & (1 << type)) {
+					this.depleteLevel(sm, ms.SpellResRef);
+				}
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** RemoveSpell(spellid) (Spellbook.cpp:394–411). */
+	removeSpellById(spellid) {
+		const { type, bookcount, idx } = getSpellType(spellid);
+		if (type === -1) return;
+		const id = spellid % 1000;
+		if (idx === -1) {
+			this.removeSpellIdType(id, type);
+			return;
+		}
+		for (let book = 0; book < bookcount; book++) this.removeSpellIdType(id, ALLTYPES[idx][book]);
+	}
+
+	/** RemoveSpell(spellid, type) (Spellbook.cpp:413–427). */
+	removeSpellIdType(spellid, type) {
+		for (let j = 0; j < this.getSpellLevelCount(type); j++) {
+			const sm = this.spells[type][j];
+			sm.knownSpells = sm.knownSpells.filter(
+				(ks) => Number.parseInt(ks.SpellResRef.slice(4), 10) !== spellid,
+			);
+			sm.memorizedSpells = sm.memorizedSpells.filter(
+				(ms) => Number.parseInt(ms.SpellResRef.slice(4), 10) !== spellid,
+			);
+		}
 	}
 }
 

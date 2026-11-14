@@ -479,6 +479,7 @@ export {
 	CREKnownSpell,
 	CREMemorizedSpell,
 	CRESpellMemorization,
+	getSpellType,
 	HS_DEPLETE,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,

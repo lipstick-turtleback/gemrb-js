@@ -7,6 +7,7 @@ import test from "node:test";
 import {
 	CREKnownSpell,
 	CRESpellMemorization,
+	getSpellType,
 	HS_DEPLETE,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_WIZARD,
@@ -163,4 +164,34 @@ test("Set/GetMemorizableSpellsCount base + bonus (Spellbook.cpp:714–744)", () 
 	sb.setMemorizableSpellsCount(5, IE_SPELL_TYPE_WIZARD, 0, false);
 	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0, true), 6, "5 + 1 bonus kept");
 	assert.equal(sb.getMemorizableSpellsCount(99, 0), 0, "bad type");
+});
+
+// ── GetType + spellid-based lookup ──────────────────────────────────────────
+
+test("getSpellType non-IWD2 sections mapping (Spellbook.cpp:115–141)", () => {
+	assert.equal(getSpellType(2112).type, IE_SPELL_TYPE_WIZARD, "2xxx → wizard");
+	assert.equal(getSpellType(1101).type, 0, "1xxx → priest");
+	assert.equal(getSpellType(3101).type, IE_SPELL_TYPE_INNATE, "3xxx → innate");
+	assert.equal(getSpellType(5000).type, -1, "5xxx invalid");
+	assert.equal(getSpellType(100).type, -1, "0xxx → song, out of book range");
+});
+
+test("KnowSpell/HaveSpell by spellid (Spellbook.cpp:144–251)", () => {
+	const sb = mkBook();
+	sb.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
+	assert.equal(sb.knowSpellById(2112), true);
+	assert.equal(sb.knowSpellById(2999), false);
+	const sm = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
+	sm.SlotCountWithBonus = 1;
+	sb.memorizeSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD), true);
+	assert.equal(sb.haveSpellById(2112), true);
+	assert.equal(sb.haveSpellById(2112, HS_DEPLETE), true);
+	assert.equal(sb.haveSpellById(2112), false, "depleted");
+});
+
+test("RemoveSpell by spellid (Spellbook.cpp:394–427)", () => {
+	const sb = mkBook();
+	sb.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
+	sb.removeSpellById(2112);
+	assert.equal(sb.knowSpellById(2112), false);
 });
