@@ -163,8 +163,7 @@ test("script exploration actions update the masks and the real timer refreshes t
 	let cutscene = false;
 	const control = { inDialog: () => false, inCutscene: () => cutscene };
 	const game = new Game({ gameControl: control });
-	// The timer's remaining time, banter and projectile callbacks are separate ports.
-	game.advanceTime = () => {};
+	// The timer's banter and projectile callbacks are separate ports.
 	game.checkPartyBanter = () => true;
 	game.checkBored = () => {};
 	const map = mapWithFog();
@@ -209,6 +208,7 @@ test("script exploration actions update the masks and the real timer refreshes t
 	timer.update();
 	now += 100;
 	timer.update();
+	assert.equal(game.gameTime, 1);
 	assert.equal(map.isVisible(remote), false);
 	assert.ok(map.isExplored(remote));
 	assert.ok(map.isVisible(actor.Pos));

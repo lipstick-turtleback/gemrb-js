@@ -160,7 +160,7 @@ ledger tracks the file `partial` until the last slice lands.
 - **`docs/engine/port-status.md`** is its generated human view — the ONLY place
   progress is reported. README, implementation-plan §0, gap-review and the
   mechanics pages link here; they no longer carry their own status tables.
-- **`decisions.md`** stays the append-only history (why, not what-status).
+- **`decisions.md`** is the current append-only decision log and links to archived volumes.
 - **`specs/`** stay the behavioral law (what, not what-status). Stale status
   claims inside specs are swept during each file's pass (parity-recheck §6).
 - Regenerate after every round: `npm run port:report`. The ledger generator

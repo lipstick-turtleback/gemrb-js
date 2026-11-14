@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Game.cpp world, registry and current-area slices.
 
+import { AREA_TYPE } from "@grb/core";
 import { IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
@@ -13,6 +14,8 @@ import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.
 
 const EF_CONTROL = 1; // Interface.h:154
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
+const WB_HASWEATHER = 0x200; // Game.h:97
+const regeneration = { name: "State:Regenerating", opcode: -1 };
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
 export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
 const resref = (name) => name.slice(0, RESREF_SIZE).toLowerCase();
@@ -32,6 +35,7 @@ export class Game extends Scriptable {
 		super(ScriptableType.ST_GLOBAL, services);
 		this.pathFinderScheduler = services.pathFinderScheduler ?? new PathFinderScheduler();
 		this.gameTime = 0;
+		this.weatherBits = 0; // Game.h:259
 		this.realTime = 0;
 		this.controlStatus = 0;
 		this.expansion = 0;
@@ -433,6 +437,44 @@ export class Game extends Scriptable {
 	isDay(hour = -1) {
 		const daynight = hour === -1 ? this.time.getHour(this.gameTime) : hour % 24;
 		return daynight >= 6 && daynight <= 20;
+	}
+
+	/** AdvanceTime (Game.cpp:1429–1494). Map transitions and door closing remain separate. */
+	advanceTime(ticks, fatigue = true) {
+		const hourSize = this.time.hour_size;
+		const before = Math.trunc(this.gameTime / hourSize);
+		this.gameTime = (this.gameTime + ticks) >>> 0;
+		const after = Math.trunc(this.gameTime / hourSize);
+		const map = this.getCurrentArea();
+		const healOnly = this.services.getHealPartyOnRest?.() === 99;
+		// Rest-until-healed suppresses clock transitions during the extra passes.
+		if (before !== after && !healOnly) {
+			this.weatherBits &= ~WB_HASWEATHER;
+			this.services.updateClock?.();
+			for (const actor of map?.actors ?? []) {
+				(actor.inventory ?? actor.services.inventory)?.checkExpiry(after);
+			}
+			if (this.isDay(before) !== this.isDay(after)) this.services.changeSong?.(false, true);
+		}
+		if (ticks >= hourSize) {
+			for (const pc of this.pcs) {
+				pc.services.resetCommentTime?.(pc);
+				const conRate = pc.getConHealAmount(this);
+				if (pc.fxqueue?.hasEffect(regeneration)) pc.heal(0);
+				else if (conRate) pc.heal(Math.trunc(ticks / conRate));
+			}
+			if (healOnly) return;
+			if (map?.AreaType & AREA_TYPE.DAYNIGHT && this.pcs[0]) {
+				this.moveFamiliars(map.getScriptRef(), this.pcs[0].Pos, -1);
+			}
+		}
+		// Game.cpp:1488–1494. A scripted time change can preserve fatigue.
+		if (!fatigue) {
+			for (const pc of this.pcs) {
+				pc.Timers.lastRested = ((pc.Timers.lastRested ?? 0) + ticks) >>> 0;
+				pc.Timers.lastFatigueCheck = ((pc.Timers.lastFatigueCheck ?? 0) + ticks) >>> 0;
+			}
+		}
 	}
 
 	/** Game.h:490. */

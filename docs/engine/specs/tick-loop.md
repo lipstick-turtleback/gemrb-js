@@ -260,50 +260,46 @@ The engine takes the viewport, dialog and cutscene state from its game-control
 interface. Actor circle, modal, hardcoded override and idle behavior use
 injected services pending their direct ports.
 
-## 6. Spawn points & rest interrupts
+## 6. Spawn points and rest interruptions
 
-`Map::UpdateSpawns` (Map.cpp:2915): reactivates `SPF_WAIT` spawn points only
-when the area has no live spawns, party can't see the point, and no PC within
-`SPAWN_RANGE*2`. Rest: `CheckRestInterruptsAndPassTime` (Map.cpp ~2944)
-rolls the area's day/night rest-header chance, spawns CREs under a difficulty
-budget `partyLevel * RestHeader.Difficulty`, and advances `GameTime` by the
-hours slept (10-minute steps, healing on top — ported in the rest work).
+See [area spawn points](area-spawns.md) for fog-triggered encounters.
+The current area's `CheckRestInterruptsAndPassTime` returns the hours left
+unslept (`Map.cpp:2943–3005`). A disabled, empty or zero-maximum rest
+header advances the whole interval. Otherwise one 0–99 roll must be
+strictly below the supplied day/night chance.
 
-### CheckRestInterruptsAndPassTime law (dug round 285 — ported round 286)
+- **BG2** starts with a budget of at least one, otherwise header difficulty
+  multiplied by total living party level. For each hour it picks a rest
+  header entry and probes that CRE resource. Missing resources advance the
+  clock one hour and retry without rerolling chance. A successful probe
+  displays the entry's gold text with sound, then uses the shared creature
+  placement path with a 20×20 search radius, the authored walk distance,
+  and the shared budget and count. The loop stops at zero budget, the
+  maximum, or a failed placement. It returns the remaining hours even if
+  the probe succeeded but placement produced no actor.
+- **IWD** advances one hour before one probe. A missing CRE returns zero
+  after that hour. A successful probe displays the entry's message and
+  spawns up to `max(1, maximum + RAND(-2,2))` times, plus one in Heart
+  of Fury mode. Each placement uses the ordinary first-spawn rule.
+- **Caller** supplies the daytime flag. GemRB's party rest caller chooses
+  07:00–20:59 using the script trigger day band
+  (`Game.cpp:1849–1859`, `Triggers.cpp:3965–3978`).
 
-`Map::CheckRestInterruptsAndPassTime(pos, hours, day)` (Map.cpp:2943–3005), called
-by `Game::RestPartyInternal` (Game.cpp:1849, :1859) per rest hour-block:
+The direct area mounts the decoded ARE rest header and resolves the probe
+and spawned instances through GameData. An injected presentation callback
+receives the encounter strref. Full party-rest orchestration is pending.
+The legacy sim still uses its synthetic rest-spawn path.
 
-1. No rest header (`!RestHeader.CreatureNum || !Enabled || !Maximum`) →
-   `AdvanceTime(hours * hour_size)`, return 0 (no interrupt).
-2. `chance = day ? RestHeader.DayChance : RestHeader.NightChance`;
-   `interrupt = RAND(0,99) < chance`. Not interrupted → `AdvanceTime(hours *
-   hour_size)`, return 0.
-3. BG2 branch (the `IWD_REST_SPAWNS` branch :2962 is dead on BG2):
-   `spawnamount = GetTotalPartyLevel(true) * RestHeader.Difficulty` (min 1).
-   For each hour `i` in `0..hours`: pick `idx = RAND(0, CreatureNum-1)`, load
-   `RestHeader.CreResRef[idx]` (missing → AdvanceTime(1h), continue); display
-   `RestHeader.Strref[idx]`; spawn while `spawnamount > 0 && spawncount <
-   RestHeader.Maximum` via `SpawnCreature(pos, CreResRef[idx], Size(20,20),
-   RandomWalkDistance, &spawnamount, &spawncount)`; **return `hours - i`** (the
-   hours NOT slept — the rest is interrupted). Return 0 if the loop completes.
-
-`Game::RestParty` (Game.cpp:1920) loops `RestPartyInternal` until it returns 0
-(interrupted) or the hours are consumed; `RestPartyInternal` heals on top. The
-RestHeader fields (CreatureNum/Enabled/Maximum/DayChance/NightChance/CreResRef[]/
-Strref[]/Difficulty/RandomWalkDistance) come from the ARE rest header.
-
-**Port (round 286):** `AreaMap.checkRestInterruptsAndPassTime(pos, hours, day,
-game)` (map.js) ports the law; `Game.restParty(hours=8)` runs it (the interrupt
-shortens the sleep) and `Game.getTotalPartyLevel()` sums the party levels. The ARE
-restHeader (already parsed, are.js:673) is mounted on the map at area boot.
-`spawnRestCreature` is the SpawnCreature seam: the host/test may override via
-`map.onSpawnRestCreature`; the default mounts a synthetic hostile creature (the
-spawnAmbush pattern, cost 1). Deviations: the actual CRE load from
-restHeader.creatureRefs (gamedata->GetCreature + AddActor) and SpawnGroups
-(spawns.2da) are follow-ups; the sim heals the full amount up front (the upstream
-heals per slept hour); the IWD_REST_SPAWNS branch is dead on BG2. 8 pins in
-rest-spawn.test.js.
+`Game.advanceTime` increments the unsigned tick counter. Crossing an
+hour clears the weather-ready bit, refreshes the clock, checks current
+area inventory expiry and changes music if the day band changed. A skip
+of at least one hour applies Constitution or effect-based regeneration
+and recalls familiars in a day/night area. Heal-only mode keeps
+regeneration while suppressing the other hour-skip work. Scripted time
+changes can shift the party fatigue timers forward. BG1 auto-close and
+tileset/movie transitions are separate pending limbs
+(`Game.cpp:1429–1513`, `Actor.cpp:3158–3171,8161–8170`,
+`Interface.cpp:140–162,3996–4011`).
 
 ## 7. Port mapping
 

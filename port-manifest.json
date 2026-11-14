@@ -1654,7 +1654,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 373,
+			"round": 374,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1667,10 +1667,11 @@
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters; full rest orchestration remains pending."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -2548,8 +2549,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection. Authored spawn activation, placement, group budget and re-arming are direct.",
-			"round": 373,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection. Authored spawn activation, placement, group budget and re-arming are direct. Authored ARE rest encounters use the direct creature loader and area placement, including IWD and Heart of Fury.",
+			"round": 374,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2564,7 +2565,8 @@
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/fog.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -3047,10 +3049,11 @@
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/secondary-movement.test.js",
 				"packages/engine/test/pathfinder-scheduler.test.js",
-				"packages/engine/test/spawn.test.js"
+				"packages/engine/test/spawn.test.js",
+				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 373,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets."
+			"round": 374,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority. Experience level averages and IWD2 class sums feed spawn budgets. Direct Heal and Constitution regeneration rates support time skips."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -5465,11 +5468,11 @@
 			"source": "gameplay-gap-review.md P2"
 		},
 		{
-			"id": "rest-spawn-cre",
+			"id": "party-rest-orchestration",
 			"priority": "P2",
-			"title": "Rest-interrupt CRE load from rest header",
-			"detail": "CheckRestInterruptsAndPassTime landed r286 with a synthetic spawn seam; load the authored CRE.",
-			"cites": ["Map.cpp:2943"],
+			"title": "Direct party rest orchestration",
+			"detail": "The direct rest encounter resolves authored CREs. Port CanPartyRest, party recovery, repeated rest and the remaining AdvanceTime limbs.",
+			"cites": ["Game.cpp:1429–1513", "Game.cpp:1849–1953"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

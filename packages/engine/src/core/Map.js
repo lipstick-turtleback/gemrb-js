@@ -81,6 +81,7 @@ export class AreaMap extends Scriptable {
 		this.spawns = (services.spawns ?? services.areaEntities?.spawns ?? []).map(
 			(record) => new Spawn(record),
 		);
+		this.restHeader = services.restHeader ?? services.areaEntities?.restHeader ?? null;
 		const hasFeature = services.hasFeature ?? services.game?.services.hasFeature;
 		this.largeFog = !hasFeature?.(GFFlags.SMALL_FOG);
 		const fogSize = this.fogMapSize();
@@ -866,6 +867,59 @@ export class AreaMap extends Scriptable {
 	#waitForSpawn(spawn, game) {
 		spawn.nextSpawn = (game.gameTime + spawn.frequency * game.time.defaultTicksPerSec * 60) >>> 0;
 		spawn.method |= SPF.WAIT;
+	}
+
+	/** CheckRestInterruptsAndPassTime (Map.cpp:2943–3005). Returns hours left. */
+	checkRestInterruptsAndPassTime(pos, hours, day, game = this.game) {
+		const header = this.restHeader;
+		const hourSize = game.time.hour_size;
+		const rand = this.services.rand ?? game.services.rand ?? RAND;
+		if (
+			!header?.creatureNum ||
+			!header.enabled ||
+			!header.maximum ||
+			rand(0, 99) >= (day ? header.dayChance : header.nightChance)
+		) {
+			game.advanceTime(hours * hourSize);
+			return 0;
+		}
+
+		const data = this.services.gameData ?? game.services.gameData;
+		const announce = this.services.displayRestEncounter ?? game.services.displayRestEncounter;
+		const radius = new Size(20, 20); // Map.cpp:2975,2998.
+		const hasFeature = this.services.hasFeature ?? game.services.hasFeature;
+		if (hasFeature?.(GFFlags.IWD_REST_SPAWNS)) {
+			game.advanceTime(hourSize);
+			const index = rand(0, header.creatureNum - 1);
+			const ref = header.creatureRefs[index];
+			if (!data?.getCreature(ref)) return 0;
+			announce?.(header.strrefs[index]);
+			const attempts = Math.max(1, header.maximum + rand(-2, 2)) + Number(Boolean(game.hofMode));
+			for (let i = 0; i < attempts; i++) {
+				if (!this.spawnCreature(pos, ref, radius, header.randomWalkDistance)) break;
+			}
+			return hours - 1;
+		}
+
+		const budget = {
+			difficulty: Math.max(1, game.getTotalPartyLevel(true) * header.difficulty),
+			count: 0,
+		};
+		for (let slept = 0; slept < hours; slept++) {
+			const index = rand(0, header.creatureNum - 1);
+			const ref = header.creatureRefs[index];
+			// GemRB probes the raw CRE before attempting the possibly grouped spawn.
+			if (!data?.getCreature(ref)) {
+				game.advanceTime(hourSize);
+				continue;
+			}
+			announce?.(header.strrefs[index]);
+			while (budget.difficulty > 0 && budget.count < header.maximum) {
+				if (!this.spawnCreature(pos, ref, radius, header.randomWalkDistance, budget)) break;
+			}
+			return hours - slept;
+		}
+		return 0;
 	}
 
 	/** SpawnsAlive and UpdateSpawns (Map.cpp:2210–2219,2915–2932). */

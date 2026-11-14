@@ -274,6 +274,25 @@ export class Actor extends Movable {
 		return Math.trunc(Math.fround(Math.fround(total) / count) + 0.5) >>> 0;
 	}
 
+	/** GetConHealAmount (Actor.cpp:3158–3171, Interface.cpp:3996–4011). */
+	getConHealAmount(game) {
+		if (game.svc().hasFeature(GFFlags.RULES_3ED)) return 0;
+		const data = this.services.gameData ?? game.services.gameData;
+		const table = data?.loadTable("hpconbon", true);
+		if (!table) return 0;
+		const first = Number.parseInt(table.getRowName(0), 10) || 0;
+		const row = Math.max(0, this.getStat(IE.IE_CON) - first);
+		const nameless = game.svc().hasFeature(GFFlags.AREA_OVERRIDE) && game.getPC(0) === this;
+		const rate = table.queryFieldSigned(row, nameless ? 4 : 3, 16);
+		return nameless ? rate : rate * game.time.defaultTicksPerSec;
+	}
+
+	/** Heal (Actor.cpp:8161–8170). Nonpositive amounts restore full health. */
+	heal(hp) {
+		const max = this.getStat(IE.IE_MAXHITPOINTS);
+		this.setBase(IE.IE_HITPOINTS, hp > 0 ? Math.min(max, this.getBase(IE.IE_HITPOINTS) + hp) : max);
+	}
+
 	/** GetFindPathRequestPriority / IsInCombat (Actor.cpp:292–301,679–685). */
 	getFindPathRequestPriority() {
 		if (this.isInExtendedParty()) return FindPathRequestPriority.Highest;
