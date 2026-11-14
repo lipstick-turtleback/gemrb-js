@@ -263,3 +263,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   core->GetAnimationFPS (animfps.2da) are injected. The upstream `starttime==0`
   "unset" sentinel is kept verbatim (it conflates with time-zero — tests use a
   non-zero baseline). The MESSAGE "inactive" Log calls are presentation.
+
+## 2026-11-14 — round 386: wave-6 tile + area animation (Batch 10)
+
+- Continued the animation cluster: `Tile` (dual-animation map tile with the
+  tileIndex slot-0 fallback) and `AreaAnimation` (BAM-backed area animation),
+  `verified` with 12 pins
+  ([batch10-tile-areaanim.test.js](../../packages/engine/test/batch10-tile-areaanim.test.js)).
+  AreaAnimation ports InitAnimation (per-cycle pieces, AllCycles, Mirror),
+  Schedule (appearance bits via Core.schedule), GetHeight (Background →
+  ANI_PRI_BACKGROUND), DrawingRegion, Update (Sync master/first) and Draw.
+- Deviations: gamedata (GetFactoryResourceAs/GetPalette), the global time
+  struct and the VideoDriver are injected; Draw dispatches to the injected
+  blit seam (the raster is the host's). The flags/animFlags C++ union becomes
+  one `flags` field. Added Palette.copy() (the implicit C++ copy ctor) for the
+  AreaAnimation copy.
+- **Upstream quirk kept:** AreaAnimation operator= copies `animation` then
+  InitAnimation's non-AllCycles branch push_backs without clearing, so a copy
+  appends a piece (1 copied + 1 appended) — pinned verbatim.

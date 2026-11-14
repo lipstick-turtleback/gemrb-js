@@ -13,6 +13,7 @@
 export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animation.js";
 export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";
+export { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "./core/AreaAnimation.js";
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
 export { Calendar } from "./core/Calendar.js";
@@ -379,6 +380,7 @@ export { SymbolMgr } from "./core/SymbolMgr.js";
 export { EndsWithFilter, ExtFilter } from "./core/System/FileFilters.js";
 export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
+export { Tile } from "./core/Tile.js";
 export { TileMap } from "./core/TileMap.js";
 export { TileProps } from "./core/TileProps.js";
 export { Timer } from "./core/Timer.js";

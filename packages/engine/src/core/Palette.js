@@ -59,6 +59,14 @@ export class Palette {
 		}
 	}
 
+	/** copy — the implicit C++ copy ctor: deep-copy colors, carry named/version. */
+	copy() {
+		const p = new Palette(this.named);
+		p.colors = this.colors.map((c) => new Color(c.r, c.g, c.b, c.a));
+		p.version = this.version;
+		return p;
+	}
+
 	/** HasAlpha (Palette.h:44) — always true ("Drop when SDL1 is gone"). */
 	hasAlpha() {
 		return true;

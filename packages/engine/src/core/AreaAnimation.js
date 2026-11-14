@@ -2,7 +2,209 @@
 // GemRB port metadata (generated)
 // Upstream: core/AreaAnimation.cpp core/AreaAnimation.h
 // Purpose: AreaAnimation implementation for core engine behavior.
-// Readiness: 0% (not-started)
+// Readiness: 100% (verified)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful 1:1 port of GemRB core/AreaAnimation.h + AreaAnimation.cpp
+// (round 386, wave 6). An area-placed animation: a BAM resource expanded into
+// per-cycle Animation pieces, scheduled by the appearance bits, optionally
+// synced to a master, mirrored, tinted and drawn through the video driver.
+//
+// Deviations: gamedata (GetFactoryResourceAs / GetPalette), the global time
+// struct (Schedule) and the VideoDriver (Draw) are injected via options. The
+// flags/animFlags C++ union becomes a single `flags` field (same bits). The
+// ERROR Log calls are presentation (omitted).
+
+import { AnimationFlags } from "./Animation.js";
+import { bg2TimeStruct, schedule } from "./Core.js";
+import { Point, Region } from "./Region.js";
+import { BlitFlags } from "./Sprite2D.js";
+
+/** ANI_PRI_BACKGROUND (AreaAnimation.h:18). */
+export const ANI_PRI_BACKGROUND = -9999;
+
+/** AreaAnimation::Flags (AreaAnimation.h:23–44). */
+export const AreaAnimationFlags = Object.freeze({
+	None: 0,
+	Active: 1, // Animation::Flags::Active
+	BlendBlack: 2, // Animation::Flags::BlendBlack
+	NoShadow: 4,
+	Once: 8, // Animation::Flags::Once
+	Sync: 16, // Animation::Flags::Sync
+	RandStart: 32, // Animation::Flags::RandStart
+	NoWall: 64,
+	NotInFog: 0x80,
+	Background: 0x100,
+	AllCycles: 0x200,
+	Palette: 0x400,
+	Mirror: 0x800,
+	Combat: 0x1000,
+	PSTBit14: 0x2000,
+});
+
+/** AreaAnimation (AreaAnimation.h:20–90). */
+export class AreaAnimation {
+	constructor(src = null, options = {}) {
+		this.getFactoryResource = options.getFactoryResource ?? (() => null);
+		this.getPalette = options.getPalette ?? (() => null);
+		this.timeStruct = options.timeStruct ?? bg2TimeStruct();
+		this.videoDriver = options.videoDriver ?? null;
+
+		this.animation = []; // AreaAnimation.h:46
+		this.Pos = new Point(0, 0); // AreaAnimation.h:48
+		this.appearance = 0; // AreaAnimation.h:49
+		this.flags = AreaAnimationFlags.None; // AreaAnimation.h:53 (union)
+		this.originalFlags = AreaAnimationFlags.None; // AreaAnimation.h:57
+		this.sequence = 0; // AreaAnimation.h:59
+		this.frame = 0; // AreaAnimation.h:60
+		this.transparency = 0; // AreaAnimation.h:62
+		this.height = 0; // AreaAnimation.h:63
+		this.startFrameRange = 0; // AreaAnimation.h:65
+		this.skipcycle = 0; // AreaAnimation.h:66
+		this.startchance = 0; // AreaAnimation.h:67
+		this.unknown48 = 0; // AreaAnimation.h:68
+		this.Name = ""; // AreaAnimation.h:70
+		this.BAM = ""; // AreaAnimation.h:71
+		this.PaletteRef = ""; // AreaAnimation.h:72
+		this.palette = null; // AreaAnimation.h:74
+
+		if (src) this.copyFrom(src); // copy ctor (AreaAnimation.cpp:38–41)
+	}
+
+	/** operator= (AreaAnimation.cpp:11–36). */
+	copyFrom(src) {
+		this.animation = src.animation;
+		this.sequence = src.sequence;
+		this.flags = src.flags;
+		this.originalFlags = src.originalFlags;
+		this.Pos = src.Pos;
+		this.appearance = src.appearance;
+		this.frame = src.frame;
+		this.transparency = src.transparency;
+		this.height = src.height;
+		this.startFrameRange = src.startFrameRange;
+		this.skipcycle = src.skipcycle;
+		this.startchance = src.startchance;
+		this.unknown48 = 0; // :27 — reset, not copied
+		this.PaletteRef = src.PaletteRef;
+		this.Name = src.Name;
+		this.BAM = src.BAM;
+		this.palette = src.palette ? src.palette.copy() : null;
+		this.initAnimation(); // :33 — handles the rest, resets animCount
+		return this;
+	}
+
+	/** InitAnimation (AreaAnimation.cpp:43–95). */
+	initAnimation() {
+		const af = this.getFactoryResource(this.BAM);
+		if (!af) return; // :45–48
+		const animCount = af.getCycleCount();
+		if (!animCount) return; // :50–53
+
+		const getAnimationPiece = (animCycle) => {
+			let anim = af.getCycle(animCycle);
+			if (!anim) anim = af.getCycle(0); // :58–59
+			anim.gameAnimation = true; // :64 — stops when the game is stopped
+			anim.setFrame(this.frame); // :65
+			// :66 — animFlags is the union alias of flags; drop the AnimMask bits.
+			anim.flags = (this.flags & (~AnimationFlags.AnimMask >>> 0)) >>> 0;
+			anim.pos = this.Pos; // :67
+			if (this.flags & AreaAnimationFlags.Mirror) {
+				anim.mirrorAnimation(BlitFlags.MIRRORX); // :69
+			}
+			return anim;
+		};
+
+		const existingcount = Math.min(this.animation.length, animCount);
+		if (this.flags & AreaAnimationFlags.AllCycles && animCount > 0) {
+			let i = 0;
+			for (; i < existingcount; i++) this.animation[i] = getAnimationPiece(i);
+			for (; i < animCount; i++) this.animation.push(getAnimationPiece(i));
+		} else if (animCount) {
+			this.animation.push(getAnimationPiece(this.sequence));
+		}
+		if (this.flags & AreaAnimationFlags.Palette) this.setPalette(this.PaletteRef);
+	}
+
+	/** SetPalette (AreaAnimation.cpp:97–102). */
+	setPalette(pal) {
+		this.flags |= AreaAnimationFlags.Palette;
+		this.PaletteRef = pal;
+		this.palette = this.getPalette(this.PaletteRef);
+	}
+
+	/** Schedule (AreaAnimation.cpp:104–112) — the appearance bits vs gametime. */
+	schedule(gametime) {
+		if (!(this.flags & AreaAnimationFlags.Active)) return false;
+		return schedule(this.appearance, gametime, this.timeStruct);
+	}
+
+	/** GetHeight (AreaAnimation.cpp:114–117). */
+	getHeight() {
+		return this.flags & AreaAnimationFlags.Background ? ANI_PRI_BACKGROUND : this.height;
+	}
+
+	/** DrawingRegion (AreaAnimation.cpp:119–131). */
+	drawingRegion() {
+		const r = new Region(this.Pos.x, this.Pos.y, 0, 0);
+		let ac = this.animation.length;
+		while (ac--) {
+			const anim = this.animation[ac];
+			const animRgn = new Region(
+				anim.animArea.x,
+				anim.animArea.y,
+				anim.animArea.w,
+				anim.animArea.h,
+			);
+			animRgn.x += this.Pos.x;
+			animRgn.y += this.Pos.y;
+			r.expandToRegion(animRgn);
+		}
+		return r;
+	}
+
+	/** Draw (AreaAnimation.cpp:133–156) — through the injected video driver. */
+	draw(viewport, tint, bf) {
+		let flags = bf; // local copy; upstream mutates the bf parameter
+		if (this.transparency) {
+			tint.a = 255 - this.transparency;
+			flags |= BlitFlags.ALPHA_MOD;
+		} else {
+			tint.a = 255;
+		}
+		if (this.flags & AreaAnimationFlags.BlendBlack) flags |= BlitFlags.ONE_MINUS_DST;
+		let ac = this.animation.length;
+		while (ac--) {
+			const anim = this.animation[ac];
+			const p = new Point(this.Pos.x - viewport.x, this.Pos.y - viewport.y);
+			this.videoDriver?.blitGameSpriteWithPalette(
+				anim.currentFrame(),
+				this.palette,
+				p,
+				flags,
+				tint,
+			);
+		}
+	}
+
+	/** Update (AreaAnimation.cpp:158–184). */
+	update(master) {
+		if (this.animation.length === 0) return;
+		const firstAnim = this.animation[0];
+		if (master && firstAnim.flags & AnimationFlags.Sync) {
+			firstAnim.getSyncedNextFrame(master.animation[0]);
+		} else {
+			firstAnim.nextFrame();
+		}
+		for (let idx = 1; idx < this.animation.length; idx++) {
+			const anim = this.animation[idx];
+			if (anim.flags & AnimationFlags.Sync) {
+				anim.getSyncedNextFrame(firstAnim);
+			} else {
+				anim.nextFrame();
+			}
+		}
+	}
+}

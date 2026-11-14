@@ -1228,16 +1228,24 @@
 			"functions": 7,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/AreaAnimation.js",
+			"tests": ["packages/engine/test/batch10-tile-areaanim.test.js"],
+			"round": 386,
+			"notes": "InitAnimation/Schedule/GetHeight/DrawingRegion/Update/Draw; gamedata/timeStruct/videoDriver injected; copy append quirk kept",
+			"portPercent": 100
 		},
 		"core/AreaAnimation.h": {
 			"loc": 92,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/AreaAnimation.js",
+			"tests": ["packages/engine/test/batch10-tile-areaanim.test.js"],
+			"round": 386,
+			"notes": "Flags enum + area-animation data shape; flags/animFlags union → one field",
+			"portPercent": 100
 		},
 		"core/Audio/Ambient.cpp": {
 			"loc": 43,
@@ -4283,8 +4291,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Tile.js",
+			"tests": ["packages/engine/test/batch10-tile-areaanim.test.js"],
+			"round": 386,
+			"notes": "dual-animation map tile; GetAnimation tileIndex fallback + indexed overload collapse",
+			"portPercent": 100
 		},
 		"core/TileMap.cpp": {
 			"loc": 363,
