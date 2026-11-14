@@ -442,6 +442,7 @@ export {
 export { Selectable } from "./core/Scriptable/Selectable.js";
 export { TileObject } from "./core/Scriptable/TileObject.js";
 export {
+	Parameter,
 	ScriptEngine,
 	ScriptingRef,
 	ScriptingRefBase,

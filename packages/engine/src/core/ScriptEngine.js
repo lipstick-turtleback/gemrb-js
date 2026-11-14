@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/ScriptEngine.cpp core/ScriptEngine.h
 // Purpose: ScriptEngine implementation for core engine behavior.
-// Readiness: 100% (verified) / 50% (partial)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -87,8 +87,66 @@ export class ScriptEngine {
 		this.services = services;
 	}
 
-	/** RunFunction (ScriptEngine.cpp:39–42) — the host scripting call. */
-	runFunction(moduleName, functionName, reportError = true) {
-		return this.services.runFunction?.(moduleName, functionName, {}, reportError) ?? null;
+	/** Init (ScriptEngine.h:196) — host scripting engine init. */
+	init() {
+		return this.services.init?.() ?? false;
+	}
+
+	/** LoadScript (ScriptEngine.h:197) — host scripting engine. */
+	loadScript(filename) {
+		return this.services.loadScript?.(filename) ?? false;
+	}
+
+	/** ExecString (ScriptEngine.h:213) — host scripting engine. */
+	execString(string, feedback = false) {
+		return this.services.execString?.(string, feedback) ?? false;
+	}
+
+	/** RunFunction (ScriptEngine.cpp:39–42, ScriptEngine.h:198–211) — the host
+	 * scripting call; params is a FunctionParameters array. */
+	runFunction(moduleName, functionName, params = [], reportError = true) {
+		return (
+			this.services.runFunction?.(moduleName, functionName, params, reportError) ?? new Parameter()
+		);
+	}
+}
+
+/** Parameter (ScriptEngine.h:92–189) — the C++ type-erasure wrapper collapses
+ * to a JS value holder (JS is dynamically typed). */
+export class Parameter {
+	constructor(value = null) {
+		this._value = value ?? null;
+		this._null = value === null || value === undefined;
+	}
+
+	/** IsNull (ScriptEngine.h:174–177). */
+	isNull() {
+		return this._null;
+	}
+
+	/** Value<T> (ScriptEngine.h:179–188) — the held value (null when empty). */
+	value() {
+		return this._null ? null : this._value;
+	}
+
+	/** Type (ScriptEngine.h:169–172) — the JS type name ("void" when empty). */
+	type() {
+		return this._null ? "void" : typeof this._value;
+	}
+
+	/** Swap (ScriptEngine.h:153–157). */
+	swap(rhs) {
+		const v = this._value;
+		const n = this._null;
+		this._value = rhs._value;
+		this._null = rhs._null;
+		rhs._value = v;
+		rhs._null = n;
+		return this;
+	}
+
+	/** copy ctor (ScriptEngine.h:147–150). */
+	copy() {
+		return new Parameter(this._null ? null : this._value);
 	}
 }

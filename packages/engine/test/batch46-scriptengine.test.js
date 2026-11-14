@@ -6,7 +6,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ScriptEngine, ScriptingRef, ScriptingRefBase, scriptingRefCast } from "../src/index.js";
+import {
+	Parameter,
+	ScriptEngine,
+	ScriptingRef,
+	ScriptingRefBase,
+	scriptingRefCast,
+} from "../src/index.js";
 
 class TestRef extends ScriptingRefBase {
 	constructor(id, group) {
@@ -61,4 +67,45 @@ test("RunFunction delegates to the host seam (ScriptEngine.cpp:39–42)", () => 
 	const se = new ScriptEngine({ runFunction: (m, f) => (called = [m, f]) });
 	se.runFunction("GUICommonWindows", "OpenDeathWindow");
 	assert.deepEqual(called, ["GUICommonWindows", "OpenDeathWindow"]);
+});
+
+// ── Parameter (type-erasure collapse) ───────────────────────────────────────
+
+test("Parameter value / type / isNull (ScriptEngine.h:92–189)", () => {
+	const p = new Parameter(42);
+	assert.equal(p.isNull(), false);
+	assert.equal(p.value(), 42);
+	assert.equal(p.type(), "number");
+	const empty = new Parameter();
+	assert.equal(empty.isNull(), true);
+	assert.equal(empty.value(), null);
+	assert.equal(empty.type(), "void");
+	assert.equal(new Parameter("hi").type(), "string");
+	assert.equal(new Parameter(true).type(), "boolean");
+});
+
+test("Parameter swap / copy (ScriptEngine.h:147–157)", () => {
+	const a = new Parameter(1);
+	const b = new Parameter(2);
+	a.swap(b);
+	assert.equal(a.value(), 2);
+	assert.equal(b.value(), 1);
+	const c = a.copy();
+	assert.equal(c.value(), 2);
+});
+
+test("ScriptEngine init/loadScript/execString delegate to host (ScriptEngine.h:196–213)", () => {
+	const calls = [];
+	const se = new ScriptEngine({
+		init: () => true,
+		loadScript: (f) => calls.push(["load", f]),
+		execString: (s) => calls.push(["exec", s]),
+	});
+	assert.equal(se.init(), true);
+	se.loadScript("gui.py");
+	se.execString("print(1)");
+	assert.deepEqual(calls, [
+		["load", "gui.py"],
+		["exec", "print(1)"],
+	]);
 });

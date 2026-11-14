@@ -953,3 +953,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The full movie player is now ported: state machine, subtitle toggling, frame
   timer, Play loop, key controls, SubtitleSet. The DecodeFrame codec and
   VideoBuffer rendering remain the host video seam.
+
+## 2026-11-14 — round 440: ScriptEngine complete — Parameter (Batch 64)
+
+- Completed `ScriptEngine.h` (`verified`): the Parameter type-erasure wrapper
+  collapses to a JS value holder (value/type/isNull/swap/copy — JS is
+  dynamically typed), plus the Init/LoadScript/ExecString host-seam delegates
+  and the RunFunction params overload — 3 more pins.
+- The full scripting-reference registry + parameter layer is now ported; the
+  Python interpreter itself remains the host scripting seam (injected).

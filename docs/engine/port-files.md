@@ -40,7 +40,7 @@ their ledger disposition.
 
 ## Partial
 
-58 files.
+57 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -87,7 +87,6 @@ their ledger disposition.
 | [core/Scriptable/Movable.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Movable.h)                 | [Movable.js](../../packages/engine/src/core/Scriptable/Movable.js)              | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Scriptable.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Scriptable.cpp)       | [Scriptable.js](../../packages/engine/src/core/Scriptable/Scriptable.js)        | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Scriptable.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Scriptable.h)           | [Scriptable.js](../../packages/engine/src/core/Scriptable/Scriptable.js)        | —                                                                          | port | partial | Unmeasured |
-| [core/ScriptEngine.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.h)                             | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)               | —                                                                          | port | partial | 50%        |
 | [core/Spellbook.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spellbook.cpp)                               | [Spellbook.js](../../packages/engine/src/core/Spellbook.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Spellbook.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spellbook.h)                                   | [Spellbook.js](../../packages/engine/src/core/Spellbook.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                 | [VFS.js](../../packages/engine/src/core/System/VFS.js)                          | —                                                                          | port | partial | 35%        |
@@ -105,7 +104,7 @@ their ledger disposition.
 
 ## Complete
 
-243 files.
+244 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -230,6 +229,7 @@ their ledger disposition.
 | [core/ScriptedAnimation.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptedAnimation.cpp)                         | [ScriptedAnimation.js](../../packages/engine/src/core/ScriptedAnimation.js)          | —                                                                     | port   | verified | 100%   |
 | [core/ScriptedAnimation.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptedAnimation.h)                             | [ScriptedAnimation.js](../../packages/engine/src/core/ScriptedAnimation.js)          | —                                                                     | port   | verified | 100%   |
 | [core/ScriptEngine.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.cpp)                                   | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                                                                     | port   | verified | 100%   |
+| [core/ScriptEngine.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.h)                                       | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                                                                     | port   | verified | 100%   |
 | [core/SoundMgr.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SoundMgr.cpp)                                           | [SoundMgr.js](../../packages/engine/src/core/SoundMgr.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/SoundMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SoundMgr.h)                                               | [SoundMgr.js](../../packages/engine/src/core/SoundMgr.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/Spell.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spell.cpp)                                                 | [Spell.js](../../packages/engine/src/core/Spell.js)                                  | —                                                                     | port   | verified | 100%   |

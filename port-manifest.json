@@ -3912,12 +3912,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/ScriptEngine.js",
 			"tests": ["packages/engine/test/batch46-scriptengine.test.js"],
-			"round": 422,
-			"notes": "registry + ScriptingRef/ScriptingRefCast ported; Parameter type-erasure + Python interpreter interface are the host scripting seam",
-			"portPercent": 50
+			"round": 440,
+			"notes": "registry (Register/Unregister/GetScriptingRef) + ScriptingRef/ScriptingRefCast + Parameter (type-erasure collapse) + RunFunction/init/loadScript/execString; the Python interpreter is the host scripting seam (injected)",
+			"portPercent": 100
 		},
 		"core/SoundMgr.cpp": {
 			"loc": 12,
