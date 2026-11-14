@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 35% (partial)
+// Readiness: 45% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,7 +24,13 @@
 import { distance } from "./Core.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
 import { ieStrRef } from "./ie_types.js";
-import { getMathyOrientation, MAX_ORIENT, Orient } from "./Orientation.js";
+import {
+	getMathyOrientation,
+	getOrient,
+	MAX_ORIENT,
+	Orient,
+	orientedOffset,
+} from "./Orientation.js";
 import { Point } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 
@@ -442,6 +448,72 @@ export class Projectile {
 	setFrames(face, frame1, frame2) {
 		if (this.travelData.anim[face]) this.travelData.anim[face].setFrame(frame1);
 		if (this.shadowAnim[face]) this.shadowAnim[face].setFrame(frame2);
+	}
+
+	/** IsStillIntact (Projectile.cpp:1358–1361). */
+	isStillIntact() {
+		return this.state !== ProjectileState.EXPIRED;
+	}
+
+	/** HasBeenHitRecently (Projectile.cpp:1018–1032). */
+	hasBeenHitRecently(targetID, time) {
+		if (!(this.ExtFlags & (PEF.LINE | PEF.WALL))) return false; // not relevant
+		const targeted = this.lineTargets.get(targetID);
+		if (targeted === undefined) return false; // not hit
+		let threshold = targeted + this.Extension.Delay;
+		if (this.ExtFlags & PEF.LINE) threshold -= Math.floor(this.Extension.Delay / 2);
+		return threshold > time;
+	}
+
+	/** NextTarget (Projectile.cpp:805–833) — (re)plan the travel path. */
+	nextTarget(p) {
+		this.path = null; // path.Clear()
+		this.Destination = p;
+		if (!this.Speed) {
+			this.Pos = this.Destination;
+			return;
+		}
+		this.NewOrientation = this.Orientation = getOrient(this.Pos, this.Destination);
+		let fakeDestination = { x: this.Destination.x, y: this.Destination.y };
+		if (this.ExtFlags & PEF.NO_TRAVEL) {
+			this.Target = 0;
+			this.Destination = this.Pos;
+			return;
+		} else if (this.ExtFlags & PEF.LINE && !this.Extension) {
+			// reduce distance by ~a bam width for single-target scorchers.
+			const offset = orientedOffset(this.Orientation, 48);
+			fakeDestination = { x: fakeDestination.x - offset.x, y: fakeDestination.y - offset.y };
+		}
+		const flags = this.ExtFlags & PEF.BOUNCE ? 2 : 1; // GL_REBOUND : GL_PASS
+		const stepping = this.ExtFlags & PEF.LINE ? this.Speed : 1;
+		this.path =
+			this.area?.getLinePath?.(this.Pos, fakeDestination, stepping, this.Orientation, flags) ??
+			null;
+	}
+
+	/** SetTarget (Projectile.cpp:835–891) — Point or global-ID overload. The
+	 * PEF_CONTINUE range projection and line-source reorientation are deferred. */
+	setTarget(tar, fake = false) {
+		if (typeof tar === "object") {
+			this.Target = 0;
+			this.nextTarget(tar);
+			return;
+		}
+		if (fake) {
+			this.Target = 0;
+			this.FakeTarget = tar;
+			return;
+		}
+		this.Target = tar;
+		const target = this.area?.getActorByGlobalID?.(tar);
+		if (!target) {
+			this.state = ProjectileState.EXPIRED;
+			return;
+		}
+		// replan the path in case the target moved.
+		if (target.Pos.x !== this.Destination.x || target.Pos.y !== this.Destination.y) {
+			this.nextTarget(target.Pos);
+		}
 	}
 }
 

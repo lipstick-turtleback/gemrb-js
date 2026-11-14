@@ -1026,3 +1026,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   start/end clamp to the fog size, and the p0 screen origin — 3 more pins.
 - The cell drawing (FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders) is
   the host raster seam (stubs); the iteration/coalescing logic is engine behavior.
+
+## 2026-11-14 — round 448: Projectile stage 3 (Batch 72)
+
+- Advanced `Projectile` (stage 3): IsStillIntact, HasBeenHitRecently (the
+  line/wall hit-recency threshold with the half-delay for lines), NextTarget
+  (the travel-path replan with the NO_TRAVEL/LINE branches and GL_REBOUND/
+  GL_PASS flags), and SetTarget (Point + global-ID overloads, fake target,
+  missing-target expiry) — 3 more pins.
+- The area.getLinePath/getActorByGlobalID services are injected; the
+  PEF_CONTINUE range projection and line-source reorientation are deferred.

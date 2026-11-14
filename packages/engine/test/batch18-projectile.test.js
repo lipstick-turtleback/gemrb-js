@@ -211,3 +211,48 @@ test("GetTravelPos / GetShadowPos / SetFrames (Projectile.cpp:1824–1845)", () 
 	assert.equal(p.getTravelPos(0), 4);
 	assert.equal(p.getShadowPos(0), 7);
 });
+
+// ── stage 3: intact / hit-recency / target / path ───────────────────────────
+
+test("IsStillIntact / HasBeenHitRecently (Projectile.cpp:1018–1361)", () => {
+	const p = new Projectile();
+	p.setState(ProjectileState.EXPIRED);
+	assert.equal(p.isStillIntact(), false);
+	p.setState(ProjectileState.TRAVELING);
+	assert.equal(p.isStillIntact(), true);
+	// no LINE/WALL → not relevant
+	assert.equal(p.hasBeenHitRecently(1, 100), false);
+	p.ExtFlags = PEF.LINE;
+	p.Extension = new ProjectileExtension();
+	p.Extension.Delay = 10;
+	p.lineTargets.set(5, 90);
+	assert.equal(p.hasBeenHitRecently(5, 94), true, "90+10-5=95 > 94");
+	assert.equal(p.hasBeenHitRecently(5, 96), false);
+	assert.equal(p.hasBeenHitRecently(99, 0), false, "not hit");
+});
+
+test("NextTarget zero-speed + NO_TRAVEL (Projectile.cpp:805–833)", () => {
+	const p = new Projectile();
+	p.Speed = 0;
+	p.nextTarget(new Point(50, 60));
+	assert.equal(p.Pos.x, 50);
+	assert.equal(p.Destination.x, 50);
+	const p2 = new Projectile();
+	p2.Speed = 20;
+	p2.ExtFlags = PEF.NO_TRAVEL;
+	p2.Pos = new Point(1, 2);
+	p2.nextTarget(new Point(50, 60));
+	assert.equal(p2.Target, 0);
+	assert.equal(p2.Destination.x, 1, "NO_TRAVEL keeps Pos");
+});
+
+test("SetTarget fake + missing target (Projectile.cpp:835–891)", () => {
+	const p = new Projectile();
+	p.setTarget(42, true);
+	assert.equal(p.FakeTarget, 42);
+	assert.equal(p.Target, 0);
+	const p2 = new Projectile();
+	p2.area = { getActorByGlobalID: () => null };
+	p2.setTarget(42, false);
+	assert.equal(p2.state, ProjectileState.EXPIRED);
+});
