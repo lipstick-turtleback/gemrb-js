@@ -458,3 +458,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   standalone class; the macro preset tables become numeric arrays. The audio
   rendering of the properties is the host's (OpenAL/EFX seam). The 2DA loader
   uses data columns (the first 2DA column is the row name).
+
+## 2026-11-14 — round 399: Video/RLE decoders (Batch 23)
+
+- Ported the standalone RLE decoders (`partial`, ~50%): DecodeRLEData (literal
+  pixels + colorKey runs, clamped to the buffer) and FindRLEPos (skip to a
+  pixel coordinate in the compressed stream) — 7 pins
+  ([batch23-rle.test.js](../../packages/engine/test/batch23-rle.test.js)). These
+  are the BAM/MOS sprite-decode foundation.
+- The RLEIterator (RLE-aware pixel navigation) depends on the PixelIterator
+  base (Video/Pixels.h) and lands with that port.
+- Deviations: uint8_t* pointers become Uint8Array + index; FindRLEPos returns
+  the byte index (the upstream pointer position).

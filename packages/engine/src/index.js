@@ -434,6 +434,7 @@ export { TileProps } from "./core/TileProps.js";
 export { Timer } from "./core/Timer.js";
 export { TypeID } from "./core/TypeID.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
+export { decodeRLEData, findRLEPos } from "./core/Video/RLE.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,
