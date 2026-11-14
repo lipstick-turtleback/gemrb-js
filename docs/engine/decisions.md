@@ -422,3 +422,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   injected via setBitmap. The dice Roll(3,5,bonus) is expanded inline
   (3×RAND(1,5)+bonus); IE_ANI_CAST (CharAnimations.h:33) is a local constant.
   AddNew copies the Point by value (JS object-identity avoided).
+
+## 2026-11-14 — round 396: LRUCache (Batch 20)
+
+- Ported `LRUCache` (the generic linked-list LRU cache), `verified` with 6
+  pins ([batch20-lrucache.test.js](../../packages/engine/test/batch20-lrucache.test.js)):
+  SetAt/Lookup, capacity eviction (front oldest, evictionNotice), Touch
+  recency, Remove, and the eviction predicate.
+- Deviations: the C++ template <T, PRED> becomes a value-accepting setAt + an
+  injected predicate (default always evictable); the pointer-linked QueueItem
+  becomes object references. The upstream SetAt evicts before checking key
+  existence (kept verbatim).

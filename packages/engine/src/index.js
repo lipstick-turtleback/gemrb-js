@@ -181,6 +181,7 @@ export {
 	setMainLogLevel,
 	toggleLogging,
 } from "./core/Logging/Logging.js";
+export { LRUCache } from "./core/LRUCache.js";
 export { ADIRF, AreaMap } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";

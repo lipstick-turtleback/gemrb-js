@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-52 files.
+51 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -29,7 +29,6 @@ their ledger disposition.
 | [core/IniSpawn.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/IniSpawn.h)                                               | [IniSpawn.js](../../packages/engine/src/core/IniSpawn.js)                            | —                | port   | not-started | 0%     |
 | [core/InterfaceConfig.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/InterfaceConfig.cpp)                             | [InterfaceConfig.js](../../packages/engine/src/core/InterfaceConfig.js)              | —                | port   | not-started | 0%     |
 | [core/InterfaceConfig.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/InterfaceConfig.h)                                 | [InterfaceConfig.js](../../packages/engine/src/core/InterfaceConfig.js)              | —                | port   | not-started | 0%     |
-| [core/LRUCache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/LRUCache.h)                                               | [LRUCache.js](../../packages/engine/src/core/LRUCache.js)                            | —                | port   | not-started | 0%     |
 | [core/MapReverb.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MapReverb.cpp)                                         | [MapReverb.js](../../packages/engine/src/core/MapReverb.js)                          | —                | port   | not-started | 0%     |
 | [core/MapReverb.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MapReverb.h)                                             | [MapReverb.js](../../packages/engine/src/core/MapReverb.js)                          | —                | port   | not-started | 0%     |
 | [core/MoviePlayer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.cpp)                                     | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
@@ -136,7 +135,7 @@ their ledger disposition.
 
 ## Complete
 
-216 files.
+217 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -200,6 +199,7 @@ their ledger disposition.
 | [core/Logging/Loggers/Stdio.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Logging/Loggers/Stdio.h)                     | [Stdio.js](../../packages/engine/src/core/Logging/Loggers/Stdio.js)                  | —                                                                     | port   | verified | 100%   |
 | [core/Logging/Logging.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Logging/Logging.cpp)                             | [Logging.js](../../packages/engine/src/core/Logging/Logging.js)                      | —                                                                     | port   | verified | 100%   |
 | [core/Logging/Logging.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Logging/Logging.h)                                 | [Logging.js](../../packages/engine/src/core/Logging/Logging.js)                      | —                                                                     | port   | verified | 100%   |
+| [core/LRUCache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/LRUCache.h)                                               | [LRUCache.js](../../packages/engine/src/core/LRUCache.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/MapMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MapMgr.h)                                                   | [MapMgr.js](../../packages/engine/src/core/MapMgr.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/MurmurHash.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MurmurHash.cpp)                                       | [MurmurHash.js](../../packages/engine/src/core/MurmurHash.js)                        | —                                                                     | port   | verified | 100%   |
 | [core/MurmurHash.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MurmurHash.h)                                           | [MurmurHash.js](../../packages/engine/src/core/MurmurHash.js)                        | —                                                                     | port   | verified | 100%   |

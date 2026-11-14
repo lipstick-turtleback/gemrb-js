@@ -2831,8 +2831,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/LRUCache.js",
+			"tests": ["packages/engine/test/batch20-lrucache.test.js"],
+			"round": 396,
+			"notes": "linked-list LRU cache: SetAt/Lookup/Touch/Remove/evict + predicate; template <T,PRED> → value + injected predicate",
+			"portPercent": 100
 		},
 		"core/Map.cpp": {
 			"loc": 3518,
