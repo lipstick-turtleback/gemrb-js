@@ -706,6 +706,11 @@ export function parseAreEntities(bytes, are) {
 		ambients,
 		notes,
 		variables,
+		// AREImporter.cpp:1621–1624. AreaMap clips these bytes to its fog dimensions.
+		exploredBitmap: bytes.slice(
+			are.exploredBitmapOffset,
+			are.exploredBitmapOffset + are.exploredBitmapSize,
+		),
 		songs,
 		restHeader,
 	};

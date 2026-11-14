@@ -33,6 +33,7 @@ area.
   requested (`Map.cpp:178–186,1742–1753,1969–1999,2084–2126,2184–2192`,
   `Actor.cpp:6332–6337`).
 
-Fog, line-of-sight and PST item dialogue remain injected on the area map.
+Area fog uses the direct [exploration masks](fog-exploration.md).
+PST item dialogue remains injected on the area map.
 Area loading and entry effects remain with the caller until their direct
 ports land.

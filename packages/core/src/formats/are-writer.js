@@ -4,8 +4,7 @@
 // synthetic fixture. Only V1.0/BG2 is supported; original layout quirks
 // (garbage fields, max-corner bboxes, dword enums) are re-encoded exactly.
 //
-// Unused-by-decode fields (variable types, note ids, tile objects, explored
-// bitmap, traps) are emitted as zeros with zero counts; a later phase that
+// Unused-by-decode fields (variable types, note ids, tile objects, traps) are emitted as zeros with zero counts; a later phase that
 // decodes them will extend this writer in lockstep with the reader so
 // decode(encode(x)) == x keeps holding. Doors (0xC8 records) landed in
 // lockstep with their reader (round 69).
@@ -26,7 +25,7 @@ const region = (w, bbox) => {
 };
 
 /**
- * Serialize a V1.0 ARE (empty explored bitmap, tiles and traps).
+ * Serialize a V1.0 ARE (empty tiles and traps).
  *
  * @param {object} input
  * @param {string} [input.name] logical resource name
@@ -95,7 +94,8 @@ export function serializeAre(input) {
 	off.vertex = place(e.vertices.length * 4);
 	off.ambient = place(e.ambients.length * 212);
 	off.variable = place(e.variables.length * ARE_VARIABLE_SIZE);
-	off.explored = p; // empty bitmap
+	const exploredBitmap = e.exploredBitmap ?? new Uint8Array();
+	off.explored = place(exploredBitmap.length);
 	off.doors = place(e.doors.length * 0xc8);
 	off.anim = place(e.animations.length * 76);
 	off.tiles = p;
@@ -128,7 +128,7 @@ export function serializeAre(input) {
 	w.u32(off.variable).u32(e.variables.length);
 	w.u32(0); // unused TiledObjectFlagCount/Offset (reader consumes one dword)
 	fixed(w, input.scriptName ?? "", 8);
-	w.u32(0).u32(off.explored); // explored size 0
+	w.u32(exploredBitmap.length).u32(off.explored); // AREImporter.cpp:1858–1859
 	w.u32(e.doors.length).u32(off.doors); // doors
 	w.u32(e.animations.length).u32(off.anim);
 	w.u32(0).u32(off.tiles); // tiles (count 0, offset kept for tidiness)
@@ -273,6 +273,8 @@ export function serializeAre(input) {
 			.u32(v.value ?? 0)
 			.pad(40); // AREImporter.cpp:2328–2337
 	}
+	at("explored", off.explored);
+	w.bytes(exploredBitmap); // AREImporter.cpp:2489–2490
 	at("doors", off.doors);
 	for (const d of e.doors) {
 		// 0xC8 record, the exact mirror of GetDoor (AREImporter.cpp:802–993).

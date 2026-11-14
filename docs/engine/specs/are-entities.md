@@ -33,8 +33,9 @@ The `SongHeader` block is 80 B: `SongList` = **10 dwords** (`MAX_RESCOUNT`,
 `core/Map.h:122`), then day `{Ambient1, Ambient2, Volume}` and night
 `{Ambient1, Ambient2, Volume}`.
 
-`Map::UpdateFog`/explored bit: explored bitmap is 1 bit per searchmap
-16×12 cell; the save writes it back.
+The explored bitmap uses one bit per 32×32 fog cell. The ARE writer
+preserves the explored bytes. See [fog and exploration](fog-exploration.md)
+for mask dimensions and loading rules.
 
 ## 2. Verified record strides (BG2 V1.0)
 

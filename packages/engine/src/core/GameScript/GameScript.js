@@ -77,6 +77,7 @@ export class ScriptRuntime {
 		playSound = () => {},
 		setCutSceneRunner = () => {},
 		setCutSceneMode = () => {},
+		inCutSceneMode,
 		generateAction,
 		generateTrigger,
 		readScriptStream = () => null,
@@ -120,6 +121,14 @@ export class ScriptRuntime {
 			(() => this.dialogHandler?.gameControl?.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.NAND));
 		this.setCutSceneRunner = setCutSceneRunner;
 		this.setCutSceneMode = setCutSceneMode;
+		this.inCutSceneMode =
+			inCutSceneMode ??
+			(() => {
+				const game = this.variables.game;
+				const control =
+					game?.getCurrentArea?.()?.services.gameControl ?? game?.services.gameControl;
+				return control?.inCutscene?.() ?? false;
+			});
 		this.generateAction = generateAction;
 		this.generateTrigger = generateTrigger;
 		this.randomNumValue = 0;

@@ -14,6 +14,7 @@ import {
 	prevOrientation,
 	randomOrientation,
 } from "../Orientation.js";
+import { SearchmapPoint } from "../Region.js";
 import { IF, Scriptable } from "../Scriptable/Scriptable.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
 import { AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
@@ -316,11 +317,9 @@ export const actionLinksBatch = [
 			}
 			if (action.int0Parameter === -1) actor.setOrientation(randomOrientation(), false);
 			else actor.setOrientation(clampToOrientation(action.int0Parameter), false);
-			// PST cutscene visibility hack (1500cs14) — inert on BG2; the map seam is
-			// optional until ExploreMapChunk lands.
-			if (runtime.inCutSceneMode?.() && actor.getCurrentArea()) {
-				actor.getCurrentArea().exploreMapChunk?.(actor.SMPos ?? actor.Pos, 10, 1);
-			}
+			// PST cutscene visibility hack (1500cs14), Actions.cpp:1812–1816.
+			if (runtime.inCutSceneMode?.())
+				actor.getCurrentArea()?.exploreMapChunk?.(actor.SMPos, 10, true);
 			actor.setWait(1);
 			sender.releaseCurrentAction();
 		},
@@ -378,6 +377,17 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
+	// Explore, UndoExplore and ExploreMapChunk (Actions.cpp:5406–5426).
+	["explore", (sender) => sender.getCurrentArea()?.fillExplored(true), 0],
+	["undoexplore", (sender) => sender.getCurrentArea()?.fillExplored(false), 0],
+	[
+		"exploremapchunk",
+		(sender, action) =>
+			sender
+				.getCurrentArea()
+				?.exploreMapChunk(new SearchmapPoint(action.pointParameter), action.int1Parameter, false),
+		0,
+	],
 	// SetVisualRange (Actions.cpp:3780–3799) — 0 resets to the voodoo default.
 	[
 		"setvisualrange",
@@ -388,7 +398,7 @@ export const actionLinksBatch = [
 			if (range === 0) range = Scriptable.VOODOO_VISUAL_RANGE;
 			actor.setBase(IE.IE_VISUALRANGE, range);
 			if (actor.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF) actor.setBase(IE.IE_EXPLORE, 1);
-			// ensure the fog update happens this tick (map seam until UpdateFog lands)
+			// Ensure the fog update happens this tick (Actions.cpp:3796–3799).
 			sender.getCurrentArea()?.updateFog?.();
 		},
 		0,

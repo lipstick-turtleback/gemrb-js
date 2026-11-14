@@ -1628,7 +1628,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/Explore.js",
+			"round": 372,
+			"notes": "FogPoint uses signed 32-pixel conversion in Explore.js. The raster renderer declaration remains pending.",
+			"tests": ["packages/engine/test/fog.test.js"]
 		},
 		"core/FontManager.cpp": {
 			"loc": 12,
@@ -1692,9 +1696,9 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/core/GameData.js",
-			"tests": ["packages/engine/test/gamedata.test.js"],
-			"round": 334,
-			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves)"
+			"tests": ["packages/engine/test/gamedata.test.js", "packages/engine/test/fog.test.js"],
+			"round": 372,
+			"notes": "caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the visibility ray table in Explore.js."
 		},
 		"core/GameData.h": {
 			"loc": 272,
@@ -1703,9 +1707,9 @@
 			"wave": 1,
 			"status": "partial",
 			"target": "packages/engine/src/core/GameData.js",
-			"tests": ["packages/engine/test/gamedata.test.js"],
-			"round": 320,
-			"notes": "caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpell/SurgeSpell/WeaponStyle/WSpecial/BonusSpells/APR/ItemAnimation; animation/sprite/factory methods pending (host presentation)"
+			"tests": ["packages/engine/test/gamedata.test.js", "packages/engine/test/fog.test.js"],
+			"round": 372,
+			"notes": "caching/table slice done: RCCache item/spell, effect/table/store caches, LoadTable, GetMiscRule/ReputationMod/SpecialSpell/SurgeSpell/WeaponStyle/WSpecial/BonusSpells/APR/ItemAnimation; animation/sprite/factory methods pending (host presentation) Explore uses the capped visibility range and ray table in Explore.js."
 		},
 		"core/GameScript/Actions.cpp": {
 			"loc": 7955,
@@ -1726,11 +1730,12 @@
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/walk-step.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/fog.test.js"
 			],
-			"round": 369,
+			"round": 372,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch. Flee variants, random walk/run/turn and RandomFly dispatch."
+			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch. Flee variants, random walk/run/turn and RandomFly dispatch. Explore, UndoExplore, ExploreMapChunk, cutscene Face and SetVisualRange use direct fog state."
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -1750,10 +1755,11 @@
 				"packages/engine/test/token-actions.test.js",
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/walk-step.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/fog.test.js"
 			],
-			"round": 369,
-			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps. Flee and random movement aliases are registered."
+			"round": 372,
+			"notes": "Script cache, compiled stream loop, execution, cutscene, text wrappers, IDS initialization and the ordered link tables ported; ScriptRuntime now carries a timeStruct (bg2TimeStruct default) for the Time triggers. Remaining orchestration open. Travel links dispatch through the normal action tables. Dialog approach uses direct movement on SR-backed maps. Flee and random movement aliases are registered. Exploration actions dispatch to direct fog state."
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -2535,8 +2541,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog and death finalization remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler.",
-			"round": 370,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Death finalization remains pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and queued routes share the scheduler. Direct fog masks, visibility queries, exploration rays and nearby spawn selection; spawn execution remains injected.",
+			"round": 372,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2549,7 +2555,8 @@
 				"packages/engine/test/find-path.test.js",
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/secondary-movement.test.js",
-				"packages/engine/test/pathfinder-scheduler.test.js"
+				"packages/engine/test/pathfinder-scheduler.test.js",
+				"packages/engine/test/fog.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2559,15 +2566,16 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrances, area flags and direction flags support scripted travel.",
-			"round": 364,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrances, area flags and direction flags support scripted travel. Packed area fog masks and debug flags are direct.",
+			"round": 372,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/area-xp-triggers.test.js",
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/info-point.test.js",
-				"packages/engine/test/area-transfer.test.js"
+				"packages/engine/test/area-transfer.test.js",
+				"packages/engine/test/fog.test.js"
 			]
 		},
 		"core/MapMgr.h": {
@@ -4393,7 +4401,10 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/core/src/formats/are.js"
+			"target": "packages/core/src/formats/are.js",
+			"round": 372,
+			"notes": "Read, preserve and write the raw explored mask, with runtime clipping to WED dimensions.",
+			"tests": ["packages/core/test/are-writer.test.js"]
 		},
 		"plugins/AREImporter/AREImporter.h": {
 			"loc": 103,
@@ -5462,7 +5473,7 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate, queued or worker-backed requests. Port actor state/death, fog and spawn primitives.",
+			"detail": "AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate, queued or worker-backed requests. Fog exploration owns the explored and visible masks. Port actor state/death and spawn primitives.",
 			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "PathFinderScheduler.cpp:823"],
 			"source": "gameplay-gap-review.md P2"
 		},

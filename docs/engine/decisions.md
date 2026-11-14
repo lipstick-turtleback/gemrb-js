@@ -8214,3 +8214,21 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   eligible work available again. Cancellation, map deletion and
   shutdown discard late replies (`PathFinderScheduler.cpp:181–276,709–764`).
   Seven headless tests include a live Node worker round trip.
+
+## 2026-11-14 — round 372: direct fog and exploration (waves 1, 4, 5 and 6)
+
+- Ported packed explored and visible masks, 32-pixel fog coordinates,
+  small/large visibility rays, wall and door behavior, debug overrides and
+  the timer-driven refresh (`GameData.cpp:1048–1112`,
+  `FogRenderer.h:44–54`, `Map.cpp:711–725,2711–2719,3012–3118`).
+- Routed exploration actions, cutscene facing and visual-range updates
+  through the direct area model (`Actions.cpp:1800–1819,3780–3799,5406–5426`).
+  Spawn execution and spatial audio are injected. The direct actor circle
+  is the fallback until the avatar model is ported. JS uses actor
+  traversal order to dispatch deduplicated spawn candidates.
+- Read and serialize the ARE explored bytes (`AREImporter.cpp:1621–1624,
+  1858–1859,2489–2490`). Corrected the ARE spec's previous search-grid
+  claim: the mask uses the 32-pixel fog grid in `FogRenderer.h:44–54`.
+  Headless tests cover both fog modes, timer and script updates, fixture
+  round trips, and the original BG2 AR0601 WED and ARE. Raster fog in the
+  direct renderer remains pending.

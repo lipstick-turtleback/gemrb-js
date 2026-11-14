@@ -28,6 +28,7 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 	];
 	const entities = {
 		vertices,
+		exploredBitmap: Uint8Array.of(0x81, 0x04, 0xff),
 		actors: [
 			{
 				name: "Actor One",
@@ -253,7 +254,7 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 	assert.equal(are.wedResRef, "AR9000");
 	assert.equal(are.scriptName, "AR9000");
 	assert.equal(are.areaType, 7);
-	assert.equal(are.exploredBitmapSize, 0); // writer emits no explored bitmap
+	assert.equal(are.exploredBitmapSize, 3);
 	assert.deepEqual(back, entities);
 	const variableView = new DataView(bytes.buffer);
 	assert.equal(variableView.getUint32(are.variablesOffset + 40, true), 42);

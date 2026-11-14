@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Map.cpp area script pass and actor/scriptable registries.
 
-import { PATH_MAP_FLAGS } from "@grb/core";
+import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../includes/ie_stats.js";
-import { personalDistance, ScriptableType } from "./Core.js";
+import { Bitmap } from "./Bitmap.js";
+import { distance, personalDistance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
+import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { GFFlags } from "./globals.js";
 import { RESREF_SIZE } from "./ie_types.js";
@@ -26,7 +28,13 @@ import {
 import { FindPathRequest, FindPathRequestType } from "./PathFinderRequest.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { calculateRequestedPath } from "./PathFinderWorker.js";
-import { Point, SearchmapPoint } from "./Region.js";
+import {
+	Point,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+	SearchmapPoint,
+	Size,
+} from "./Region.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
 	CT,
@@ -45,6 +53,9 @@ const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FRO
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
 const immediatePathFinder = new PathFinderScheduler();
+const SPAWN_RANGE = 400; // Map.h:47
+const DEBUG_SHOW_FOG_UNEXPLORED = 0x0800; // Map.h:243–244
+const DEBUG_SHOW_FOG_INVISIBLE = 0x1000;
 const AF_NOSAVE = 1; // Map.h:56
 
 export class AreaMap extends Scriptable {
@@ -61,9 +72,20 @@ export class AreaMap extends Scriptable {
 		this.lastGoCloser = 0;
 		this.masterArea = services.masterArea ?? services.game?.masterArea(name) ?? false; // Map.cpp:198
 		// Map.h — the area type flags (AT_*), loaded from the ARE header.
-		this.AreaType = services.AreaType ?? 0;
-		this.AreaFlags = services.AreaFlags ?? 0;
+		this.AreaType = services.AreaType ?? services.area?.areaType ?? 0;
+		this.AreaFlags = services.AreaFlags ?? services.area?.areaFlags ?? 0;
 		this.entrances = [];
+		this.spawns = services.spawns ?? services.areaEntities?.spawns ?? [];
+		const hasFeature = services.hasFeature ?? services.game?.services.hasFeature;
+		this.largeFog = !hasFeature?.(GFFlags.SMALL_FOG);
+		const fogSize = this.fogMapSize();
+		this.exploredBitmap = fogSize ? new Bitmap(fogSize) : null;
+		this.visibleBitmap = fogSize ? new Bitmap(fogSize) : null;
+		const explored = services.exploredBitmap ?? services.areaEntities?.exploredBitmap;
+		if (this.exploredBitmap && explored) {
+			// AREImporter.cpp:1621–1624. Copy only the bytes that fit this map.
+			this.exploredBitmap.data().set(explored.subarray(0, this.exploredBitmap.getBytes()));
+		}
 	}
 
 	/** GetScriptRef (Map.h:434). */
@@ -668,13 +690,110 @@ export class AreaMap extends Scriptable {
 		);
 	}
 
-	// Map.cpp fog, search map, and PST item-dialog implementations land separately.
+	/** FogMapSize (Map.cpp:711–717). Synthetic maps can derive the extent from their search grid. */
+	fogMapSize() {
+		const w =
+			this.tileMap?.XCellCount * 2 ||
+			Math.ceil(((this.tileProps?.size.w ?? 0) * SEARCHMAP_TILE_WIDTH) / 32);
+		const h =
+			this.tileMap?.YCellCount * 2 ||
+			Math.ceil(((this.tileProps?.size.h ?? 0) * SEARCHMAP_TILE_HEIGHT) / 32);
+		return w && h ? new Size(w + Number(this.largeFog), h + Number(this.largeFog)) : null;
+	}
+
+	/** IsVisible and IsExplored (Map.cpp:720–725,2711–2719). */
 	isVisible(pos) {
-		return this.services.isVisible?.(pos) ?? false;
+		return Boolean(
+			this.services.getDebugFlags?.() & DEBUG_SHOW_FOG_INVISIBLE ||
+				(this.visibleBitmap?.getAt(new FogPoint(pos), false) ?? this.services.isVisible?.(pos)),
+		);
 	}
 
 	isExplored(pos) {
-		return this.services.isExplored?.(pos) ?? false;
+		return Boolean(
+			this.services.getDebugFlags?.() & DEBUG_SHOW_FOG_UNEXPLORED ||
+				(this.exploredBitmap?.getAt(new FogPoint(pos), false) ?? this.services.isExplored?.(pos)),
+		);
+	}
+
+	/** FillExplored and ExploreTile (Map.cpp:3012–3030). */
+	fillExplored(explored) {
+		this.exploredBitmap?.fill(explored ? 0xff : 0);
+	}
+
+	exploreTile(point, fogOnly) {
+		if (!this.exploredBitmap?.size.pointInside(point)) return false;
+		this.exploredBitmap.setPoint(point, true);
+		if (!fogOnly) this.visibleBitmap.setPoint(point, true);
+		return true;
+	}
+
+	/** ExploreMapChunk (Map.cpp:3032–3084). A blocked ray explores one more sample. */
+	exploreMapChunk(pos, range, los, updateSFX = true) {
+		if (!this.exploredBitmap) return false;
+		const rays = VISIBILITY_RAYS[Number(this.largeFog)];
+		const end = Math.min(range, MAX_VISIBILITY);
+		const outdoorDoorFog =
+			(this.AreaType & (AREA_TYPE.OUTDOOR | AREA_TYPE.CITY)) === AREA_TYPE.OUTDOOR;
+		let explored = false;
+		for (let ray = rays.length - 1; ray >= 0; ray--) {
+			let passes = 2;
+			let blocked = false;
+			let sidewall = false;
+			let fogOnly = false;
+			for (let i = 0; i < end; i++) {
+				const tile = pos.add(rays[ray][i]);
+				if (los && !blocked) {
+					const type = this.getBlockedTile(tile);
+					if (type & PATH_MAP_FLAGS.NO_SEE) blocked = true;
+					else if (type & PATH_MAP_FLAGS.SIDEWALL) sidewall = true;
+					else if (sidewall) blocked = true;
+					else if (type & PATH_MAP_FLAGS.DOOR_IMPASSABLE && outdoorDoorFog) fogOnly = true;
+				}
+				if (blocked && --passes === 0) break;
+				if (this.exploreTile(new FogPoint(tile), fogOnly)) explored = true;
+			}
+		}
+		if (explored && updateSFX) this.updateFogSoundEffects();
+		return explored;
+	}
+
+	updateFogSoundEffects() {
+		const update = this.services.updateSoundEffects ?? this.game?.services.updateSoundEffects;
+		update?.();
+	}
+
+	/** UpdateFog (Map.cpp:3086–3118). Spawn execution is injected until TriggerSpawn is ported. */
+	updateFog() {
+		if (!this.visibleBitmap) {
+			this.services.updateFog?.();
+			return;
+		}
+		const control = this.services.gameControl ?? this.game?.services.gameControl;
+		if (!control?.inCutscene?.()) this.visibleBitmap.fill(0);
+		let explored = false;
+		const potentialSpawns = new Set();
+		for (const actor of this.actors) {
+			if (!actor.getStat(IE.IE_EXPLORE)) continue;
+			const state = actor.getStat(IE.IE_STATE_ID);
+			if (state & IE.STATE_CANTSEE) continue;
+			// Until CharAnimations lands, use the actor's circle by default.
+			// The injected avatar lookup can return null for an actor without animations.
+			const avatarCircle = actor.services.getFogAvatarCircleSize;
+			const circle = avatarCircle ? avatarCircle(actor) : actor.circleSize;
+			if (circle == null) continue;
+			const visualRange = state & IE.STATE_BLIND ? 2 : Math.max(2, actor.getVisualRange());
+			if (this.exploreMapChunk(actor.SMPos, visualRange + circle, true, false)) explored = true;
+			const spawn = this.getSpawnRadius(actor.Pos, SPAWN_RANGE);
+			if (spawn) potentialSpawns.add(spawn);
+		}
+		if (explored) this.updateFogSoundEffects();
+		for (const spawn of potentialSpawns) this.services.triggerSpawn?.(spawn, this);
+	}
+
+	/** GetSpawnRadius (Map.cpp:3131–3139). First authored spawn inside the strict radius. */
+	getSpawnRadius(pos, radius) {
+		return this.spawns.find((spawn) => distance(pos, spawn.pos) < radius) ?? null;
 	}
 
 	isVisibleLOS(from, to) {
