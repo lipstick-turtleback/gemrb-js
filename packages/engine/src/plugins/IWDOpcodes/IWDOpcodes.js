@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 62% (partial)
+// Readiness: 72% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -37,6 +37,8 @@ const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
 const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
 const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
 const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
+const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
+const LS_MEMO = 8; // Spellbook.h:36 — memorize instantly (add innate)
 
 /** HandleBonus (FXOpcodes.cpp:876–890) — the save-throw/bonus-stat helper. */
 function handleBonus(target, stat, mod, timingMode, ctx) {
@@ -525,6 +527,36 @@ function fx_zombielord_aura(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_avatar_removal (IWDOpcodes.cpp:1071–1076). */
+function fx_avatar_removal(_owner, target, _fx, ctx) {
+	BASE_SET(target, IE.IE_AVATARREMOVAL, 1);
+	if (ctx.useAsLibrary()) return FX_RESULT.APPLIED; // avoid expiry in resave tests
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_remove_seven_eyes (IWDOpcodes.cpp:1340–1352). */
+function fx_remove_seven_eyes(_owner, target, _fx) {
+	for (let i = 0; i < 7; i++) target.spellbook.removeSpell(SevenEyes[i]);
+	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_SEVEN_EYES, false);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// The seven eye handlers are uniform (IWDOpcodes.cpp:1249–1338): set the spell
+// state, set the ext-state bit, and learn the eye spell on first apply.
+const eyeHandler = (spellState, extState, eyeIndex) => (_owner, target, fx) => {
+	if (target.setSpellState(spellState)) return FX_RESULT.APPLIED;
+	target.setBaseBit(IE.IE_EXTSTATE_ID, extState, true);
+	if (fx.FirstApply) target.learnSpell(SevenEyes[eyeIndex], LS_MEMO);
+	return FX_RESULT.APPLIED;
+};
+const fx_eye_of_the_mind = eyeHandler(PI.SS_EYEMIND, IE.EXTSTATE_EYE_MIND, 0);
+const fx_eye_of_the_sword = eyeHandler(PI.SS_EYESWORD, IE.EXTSTATE_EYE_SWORD, 1);
+const fx_eye_of_the_mage = eyeHandler(PI.SS_EYEMAGE, IE.EXTSTATE_EYE_MAGE, 2);
+const fx_eye_of_venom = eyeHandler(PI.SS_EYEVENOM, IE.EXTSTATE_EYE_VENOM, 3);
+const fx_eye_of_the_spirit = eyeHandler(PI.SS_EYESPIRIT, IE.EXTSTATE_EYE_SPIRIT, 4);
+const fx_eye_of_fortitude = eyeHandler(PI.SS_EYEFORTITUDE, IE.EXTSTATE_EYE_FORT, 5);
+const fx_eye_of_stone = eyeHandler(PI.SS_EYESTONE, IE.EXTSTATE_EYE_STONE, 6);
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -540,6 +572,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		applyEffect: () => {},
 		checkIWDTargeting: () => false,
 		createEffectCopy: () => ({}),
+		useAsLibrary: () => false,
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -567,5 +600,14 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SalamanderAura", wrap(fx_salamander_aura), 0, 0xff),
 		makeEffectDesc("UmberHulkGaze", wrap(fx_umberhulk_gaze), 0, 0x100),
 		makeEffectDesc("ZombieLordAura", wrap(fx_zombielord_aura), 0, 0x101),
+		makeEffectDesc("AvatarRemoval", wrap(fx_avatar_removal), 0, 0x104),
+		makeEffectDesc("EyeOfTheMind", wrap(fx_eye_of_the_mind), 0, 0x10c),
+		makeEffectDesc("EyeOfTheSword", wrap(fx_eye_of_the_sword), 0, 0x10d),
+		makeEffectDesc("EyeOfTheMage", wrap(fx_eye_of_the_mage), 0, 0x10e),
+		makeEffectDesc("EyeOfVenom", wrap(fx_eye_of_venom), 0, 0x10f),
+		makeEffectDesc("EyeOfTheSpirit", wrap(fx_eye_of_the_spirit), 0, 0x110),
+		makeEffectDesc("EyeOfFortitude", wrap(fx_eye_of_fortitude), 0, 0x111),
+		makeEffectDesc("EyeOfStone", wrap(fx_eye_of_stone), 0, 0x112),
+		makeEffectDesc("RemoveSevenEyes", wrap(fx_remove_seven_eyes), 0, 0x113),
 	];
 }

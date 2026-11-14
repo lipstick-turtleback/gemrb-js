@@ -10,6 +10,7 @@ import { buildIwdOpcodes, DAMAGE, FX_DURATION, FX_RESULT, IE, PI } from "../src/
 
 const mkTarget = () => {
 	const stats = { [IE.IE_STR]: 10, [IE.IE_CON]: 10, [IE.IE_DEX]: 10, [IE.IE_STONESKINS]: 0 };
+	const bases = {};
 	return {
 		stats,
 		spellStates: new Set(),
@@ -20,6 +21,12 @@ const mkTarget = () => {
 		},
 		setStat(s, v) {
 			stats[s] = v;
+		},
+		getBase(s) {
+			return bases[s] ?? 0;
+		},
+		setBase(s, v) {
+			bases[s] = v;
 		},
 		stateGet(mod) {
 			return stats[IE.IE_STATE_ID] & mod;
@@ -485,4 +492,52 @@ test("fx_zombielord_aura eye-of-mind dispel (IWDOpcodes.cpp:952–1000)", () => 
 	assert.equal(descs.find((d) => d.name === "ZombieLordAura").fn({}, t, {}), FX_RESULT.ABORT);
 	assert.ok(removed.includes("EyeOfTheMind"));
 	assert.ok(removed.includes("spin126"), "EYE_MIND spell removed");
+});
+
+// ── stage 13: avatar_removal / seven eyes ───────────────────────────────────
+
+test("fx_avatar_removal sets the base stat (IWDOpcodes.cpp:1071–1076)", () => {
+	const t = mkTarget();
+	assert.equal(getDesc("AvatarRemoval").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
+	assert.equal(t.getBase(IE.IE_AVATARREMOVAL), 1);
+	const descs = buildIwdOpcodes({ useAsLibrary: () => true });
+	assert.equal(
+		descs.find((d) => d.name === "AvatarRemoval").fn(null, mkTarget(), {}),
+		FX_RESULT.APPLIED,
+	);
+});
+
+test("fx_remove_seven_eyes removes all 7 spells (IWDOpcodes.cpp:1340–1352)", () => {
+	const removed = [];
+	let bit = null;
+	const t = {
+		spellbook: { removeSpell: (s) => removed.push(s) },
+		setBaseBit: (_stat, v, set) => (bit = [v, set]),
+	};
+	assert.equal(getDesc("RemoveSevenEyes").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
+	assert.equal(removed.length, 7);
+	assert.deepEqual(bit, [IE.EXTSTATE_SEVEN_EYES, false]);
+});
+
+test("eye handlers set state + learn spell (IWDOpcodes.cpp:1249–1338)", () => {
+	const learned = [];
+	let bit = null;
+	const t = {
+		setSpellState: () => false,
+		setBaseBit: (_stat, v, set) => (bit = [v, set]),
+		learnSpell: (s, mode) => learned.push([s, mode]),
+	};
+	const descs = buildIwdOpcodes({});
+	assert.equal(
+		descs.find((d) => d.name === "EyeOfTheMind").fn(null, t, { FirstApply: true }),
+		FX_RESULT.APPLIED,
+	);
+	assert.deepEqual(bit, [IE.EXTSTATE_EYE_MIND, true]);
+	assert.deepEqual(learned[0], ["spin126", 8]);
+	// already-set spell state → applied without re-learning
+	const t2 = { setSpellState: () => true, setBaseBit: () => {}, learnSpell: () => {} };
+	assert.equal(
+		descs.find((d) => d.name === "EyeOfStone").fn(null, t2, { FirstApply: true }),
+		FX_RESULT.APPLIED,
+	);
 });

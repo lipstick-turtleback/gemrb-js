@@ -1211,3 +1211,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   confusion+spell-protection effect pair) and fx_zombielord_aura (0x101, the
   eye-of-the-mind dispel ABORT branch and the fear aura) — 2 more pins. The
   checkIWDTargeting/createEffectCopy services arrive via ctx.
+
+## 2026-11-14 — round 472: IWDOpcodes seven eyes (Batch 96)
+
+- Advanced `IWDOpcodes` (stage 13): fx_avatar_removal (0x104, the avatar-removal
+  base stat + UseAsLibrary resave gate), fx_remove_seven_eyes (0x113, removes
+  all 7 eye spells + clears the ext-state), and the 7 eye handlers
+  (0x10c-0x112, uniform set-spell-state/set-ext-bit/learn-spell via an
+  eyeHandler factory) — 9 more pins. Added BASE_SET + LS_MEMO; the
+  useAsLibrary service arrives via ctx.
