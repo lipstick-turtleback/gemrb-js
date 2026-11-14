@@ -338,3 +338,23 @@ test("GetArmorFailure / GetTotalArmorFailure (Actor.cpp:2643–2664)", () => {
 	assert.equal(r.total, -5);
 	assert.equal(a.getTotalArmorFailure(), 5);
 });
+
+// ── kit/class/race names (round 516) ────────────────────────────────────────
+
+test("GetKitName/GetClassName/GetRaceName (Actor.cpp:2666–2693)", () => {
+	const a = new Actor();
+	a.services = {
+		class2kits: [
+			{ className: "Fighter", ids: [0x4000, 0x8000], kitNames: ["Berserker", "WizardSlayer"] },
+		],
+		raceID2Name: { 1: "Human", 2: "Elf" },
+	};
+	assert.equal(a.getKitName(0x8000), "WizardSlayer");
+	assert.equal(a.getKitName(0x1), "", "no kit match");
+	assert.equal(a.getClassName(0), "Fighter");
+	assert.equal(a.getClassName(99), "");
+	a.BaseStats[IE.IE_RACE] = 2;
+	assert.equal(a.getRaceName(), "Elf");
+	a.BaseStats[IE.IE_RACE] = 99;
+	assert.equal(a.getRaceName(), "");
+});

@@ -1560,3 +1560,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Game`: the journal facade — AddJournalEntry/GetJournalCount/
   FindJournalEntry/GetJournalEntry/DeleteJournalEntry/DeleteJournalGroup
   delegating to the already-ported Journal — 6 more pins.
+
+## 2026-11-14 — round 516: Actor kit/class/race names (Batch 140)
+
+- Advanced `Actor`: GetKitName (the class/kit table bit-match), GetClassName,
+  and GetRaceName (the race-ID lookup) — 3 more pins. The class2kits/raceID2Name
+  tables arrive via services (loaded from kits.2da/races.2da by the host).

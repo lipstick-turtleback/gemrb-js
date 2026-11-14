@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 63% (partial)
+// Readiness: 65% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -967,6 +967,31 @@ export class Actor extends Movable {
 	getTotalArmorFailure() {
 		const r = this.getArmorFailure();
 		return r.armor + r.shield;
+	}
+
+	/** GetKitName (Actor.cpp:2666–2679) — kit name from the class/kit table. */
+	getKitName(kitID) {
+		const class2kits = this.services.class2kits ?? [];
+		for (const clsKitPair of class2kits) {
+			let kitIdx = 0;
+			for (const kit of clsKitPair.ids ?? []) {
+				if (kitID & kit) return clsKitPair.kitNames?.[kitIdx] ?? "";
+				kitIdx++;
+			}
+		}
+		return "";
+	}
+
+	/** GetClassName (Actor.cpp:2681–2684). */
+	getClassName(classID) {
+		const class2kits = this.services.class2kits ?? [];
+		return class2kits[classID]?.className ?? "";
+	}
+
+	/** GetRaceName (Actor.cpp:2686–2693). */
+	getRaceName() {
+		const raceID2Name = this.services.raceID2Name ?? {};
+		return raceID2Name[this.BaseStats[IE.IE_RACE]] ?? "";
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
