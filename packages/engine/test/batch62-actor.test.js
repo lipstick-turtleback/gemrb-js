@@ -45,3 +45,27 @@ test("GetSkillStat skill table lookup (Actor.cpp:2503–2507)", () => {
 	assert.equal(a.getSkillStat(1), IE.IE_DEX);
 	assert.equal(a.getSkillStat(5), -1, "out of range");
 });
+
+// ── caster level (round 496) ────────────────────────────────────────────────
+
+test("GetBaseCasterLevel priest/wizard class resolution (Actor.cpp:2509–2537)", () => {
+	const a = new Actor();
+	a.services = { getClericLevel: () => 5, getMageLevel: () => 0 };
+	assert.equal(a.getBaseCasterLevel(2), 5, "priest → cleric"); // IE_SPL.PRIEST
+	a.services = { getClericLevel: () => 0, getDruidLevel: () => 3 };
+	assert.equal(a.getBaseCasterLevel(2), 3, "priest → druid fallback");
+	a.services = { getMageLevel: () => 7 };
+	a.getMageLevel = () => 7;
+	assert.equal(a.getBaseCasterLevel(1), 7, "wizard → mage"); // IE_SPL.WIZARD
+});
+
+test("CastingLevelBonus + GetCasterLevel (Actor.cpp:2539–2562)", () => {
+	const a = new Actor();
+	a.Modified[IE.IE_CASTINGLEVELBONUSCLERIC] = 2;
+	assert.equal(a.castingLevelBonus(5, 2), 2, "priest bonus stat");
+	a.Modified[IE.IE_CASTINGLEVELBONUSMAGE] = 1;
+	a.getWildMod = () => 3;
+	assert.equal(a.castingLevelBonus(5, 1), 4, "wizard wildmod + stat");
+	a.services = { getClericLevel: () => 5 };
+	assert.equal(a.getCasterLevel(2), 7, "base 5 + bonus 2");
+});

@@ -1419,3 +1419,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GetSubRace (the IWD2 race/subrace mangling), GetCGGender (the illusionary
   puppet-master gender lookup), and GetSkillStat (the IWD2 skill→stat table) —
   4 more pins. The class/kit/caster-level table getters remain later stages.
+
+## 2026-11-14 — round 496: Actor caster levels (Batch 120)
+
+- Advanced `Actor`: GetBaseCasterLevel (the priest cleric→druid→paladin→ranger→
+  shaman and wizard mage→sorcerer→bard resolution with the average-level
+  fallback), CastingLevelBonus (the cleric/mage/innate bonus arms), and
+  GetCasterLevel (base + bonus) — 3 more pins. The class-level accessors arrive
+  via services; imported IE_SPL from Spell.js.

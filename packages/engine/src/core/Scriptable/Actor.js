@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 40% (partial)
+// Readiness: 43% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -25,6 +25,7 @@ import { GFFlags } from "../globals.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
+import { IE_SPL } from "../Spell.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { MAX_PATH_TRIES, Movable } from "./Movable.js";
@@ -562,6 +563,52 @@ export class Actor extends Movable {
 	getSkillStat(skill) {
 		if (!this.skillstats || skill >= this.skillstats.length) return -1;
 		return this.skillstats[skill][0];
+	}
+
+	/** GetBaseCasterLevel (Actor.cpp:2509–2537) — class level by spell type. */
+	getBaseCasterLevel(spelltype, flags = 0) {
+		const s = this.services;
+		let level = 0;
+		switch (spelltype) {
+			case IE_SPL.PRIEST:
+				level = s.getClericLevel?.(this) ?? 0;
+				if (!level) level = s.getDruidLevel?.(this) ?? 0;
+				if (!level) level = s.getPaladinLevel?.(this) ?? 0;
+				// cleric/rangers: can't tell which class a spell is from, so ignore the distinction.
+				if (!level) level = s.getRangerLevel?.(this) ?? 0;
+				if (!level) level = s.getShamanLevel?.(this) ?? 0;
+				break;
+			case IE_SPL.WIZARD:
+				level = this.getMageLevel();
+				if (!level) level = s.getSorcererLevel?.(this) ?? 0;
+				if (!level) level = s.getBardLevel?.(this) ?? 0;
+				break;
+			default:
+				break;
+		}
+		// if nothing was found, use the average level.
+		if (!level && !flags) level = this.getXPLevel(true);
+		return level;
+	}
+
+	/** CastingLevelBonus (Actor.cpp:2539–2556). */
+	castingLevelBonus(level, type) {
+		switch (type) {
+			case IE_SPL.PRIEST:
+				return this.getStat(IE.IE_CASTINGLEVELBONUSCLERIC);
+			case IE_SPL.WIZARD:
+				return (this.getWildMod?.(level) ?? 0) + this.getStat(IE.IE_CASTINGLEVELBONUSMAGE);
+			case IE_SPL.INNATE:
+				return this.services.getIWD2BoonBonus?.(this) ?? 0;
+			default:
+				return 0;
+		}
+	}
+
+	/** GetCasterLevel (Actor.cpp:2558–2562). */
+	getCasterLevel(spelltype) {
+		const level = this.getBaseCasterLevel(spelltype);
+		return level + this.castingLevelBonus(level, spelltype);
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
