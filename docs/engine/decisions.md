@@ -134,3 +134,22 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   stream-management limb (Open/Import/DecompressStream) is deferred until the
   engine stream/cache layer integrates.
 - Must-port file coverage crosses 50% by count (161/321).
+
+## 2026-11-14 — round 379: breadth-first Batch 3 — I/O contracts + SRC tables
+
+- Ported the abstract I/O plugin contracts and the SRC weighted-string tables,
+  all `verified` with 11 pins
+  ([batch3-io-src.test.js](../../packages/engine/test/batch3-io-src.test.js)):
+  `Compressor`, `ArchiveImporter`, `ImageWriter`, `MusicMgr` (abstract Plugin
+  subclasses), `ImageFactory` (FactoryObject tagging IE_BMP_CLASS_ID), and
+  `SrcMgr`/`SrcVector`.
+- SrcMgr faithfulness notes: the constructor fills the pair array backwards
+  (`while (size--)`), so it is **reversed relative to stream order** — kept
+  verbatim because RandomRef's cumulative walk depends on it. RandomRef keeps
+  the uniform-weight fast path and the before-add `choice <= sum` break.
+  Deviation: the global gamedata resource stream is injected via
+  `services.getResourceStream` (platform-injection convention); RandomRef uses
+  the global RAND exactly upstream.
+- Deferred to a dedicated strings batch: CString.h (325 loc), StringView.h
+  (168), StringMap (130+43), UTF8Comparison (108) — template machinery that
+  collapses to JS string/Map idioms and deserves its own focused pass.

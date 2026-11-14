@@ -1200,8 +1200,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ArchiveImporter.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "abstract BIF/SAV/CBF archive contract",
+			"portPercent": 100
 		},
 		"core/AreaAnimation.cpp": {
 			"loc": 186,
@@ -1440,8 +1444,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Compressor.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "abstract compression plugin contract (decompress/compress)",
+			"portPercent": 100
 		},
 		"core/Core.cpp": {
 			"loc": 265,
@@ -2486,16 +2494,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ImageFactory.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "ctor tags IE_BMP_CLASS_ID; getSprite2D getter",
+			"portPercent": 100
 		},
 		"core/ImageFactory.h": {
 			"loc": 28,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ImageFactory.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "FactoryObject wrapping a decoded bitmap",
+			"portPercent": 100
 		},
 		"core/ImageMgr.cpp": {
 			"loc": 24,
@@ -2518,8 +2534,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ImageWriter.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "abstract image-writer contract (putImage)",
+			"portPercent": 100
 		},
 		"core/IniSpawn.cpp": {
 			"loc": 852,
@@ -2854,8 +2874,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/MusicMgr.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "abstract playlist music manager contract (9 methods)",
+			"portPercent": 100
 		},
 		"core/OccupancyBitmap.h": {
 			"loc": 184,
@@ -3752,16 +3776,24 @@
 			"functions": 2,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SrcMgr.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "reversed-fill parse + RandomRef weighted choice; stream loader injected",
+			"portPercent": 100
 		},
 		"core/SrcMgr.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SrcMgr.js",
+			"tests": ["packages/engine/test/batch3-io-src.test.js"],
+			"round": 379,
+			"notes": "SrcVector weighted string table + SrcMgr cache contract",
+			"portPercent": 100
 		},
 		"core/Store.cpp": {
 			"loc": 360,

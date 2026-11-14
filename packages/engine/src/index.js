@@ -10,10 +10,12 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+export { ArchiveImporter } from "./core/ArchiveImporter.js";
 export { Bitmap } from "./core/Bitmap.js";
 export { RCCache } from "./core/Cache.js";
 export { Calendar } from "./core/Calendar.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
+export { Compressor } from "./core/Compressor.js";
 export {
 	bg2TimeStruct,
 	distance,
@@ -115,6 +117,8 @@ export {
 	validSignedNumber,
 	validUnsignedNumber,
 } from "./core/globals.js";
+export { ImageFactory } from "./core/ImageFactory.js";
+export { ImageWriter } from "./core/ImageWriter.js";
 export {
 	ASI,
 	CREItem,
@@ -153,6 +157,7 @@ export { Journal, JournalSection } from "./core/Journal.js";
 export { ADIRF, AreaMap } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
+export { MusicMgr } from "./core/MusicMgr.js";
 export { makeEffectDesc, OpcodeRegistry } from "./core/OpcodeRegistry.js";
 export {
 	clampToOrientation,
@@ -304,6 +309,7 @@ export {
 	Spell,
 	TAMING_OPCODES,
 } from "./core/Spell.js";
+export { SrcMgr, SrcVector } from "./core/SrcMgr.js";
 export {
 	STOCure,
 	STODrink,
