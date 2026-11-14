@@ -1,0 +1,86 @@
+// Game selection/reputation/XP tests — port of GemRB core/Game.cpp (round 493).
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { Game, IE, SX } from "../src/index.js";
+
+const mkPC = (o = {}) => ({
+	stats: { [IE.IE_SEX]: 1, [IE.IE_STATE_ID]: 0, ...o.stats },
+	getStat(s) {
+		return this.stats[s] ?? 0;
+	},
+	setBase(s, v) {
+		this.stats[s] = v;
+	},
+	xp: 0,
+	addExperience(v) {
+		this.xp += v;
+	},
+	...o,
+});
+
+test("OnlyNPCsSelected / AnyPCInCombat (Game.cpp:1515–1534)", () => {
+	const g = new Game();
+	g.selected = [mkPC({ stats: { [IE.IE_SEX]: 1 } })]; // male PC
+	assert.equal(g.onlyNPCsSelected(), false);
+	g.selected = [mkPC({ stats: { [IE.IE_SEX]: IE.SEX_BOTH } })]; // NPC
+	assert.equal(g.onlyNPCsSelected(), true);
+	assert.equal(g.anyPCInCombat(), false);
+	g.combatCounter = 5;
+	assert.equal(g.anyPCInCombat(), true);
+});
+
+test("SetReputation clamps and syncs PCs (Game.cpp:1536–1551)", () => {
+	const g = new Game();
+	const pc = mkPC();
+	g.pcs = [pc];
+	g.setReputation(250);
+	assert.equal(g.reputation, 200, "clamped to 200");
+	assert.equal(pc.getStat(IE.IE_REPUTATION), 200);
+	g.setReputation(-5, 10);
+	assert.equal(g.reputation, 10, "clamped to min");
+});
+
+test("GetXPFromCR moncrate lookup (Game.cpp:1553–1571)", () => {
+	const g = new Game();
+	assert.equal(g.getXPFromCR(1), 0, "no crtable");
+	g.pcs = [mkPC(), mkPC()];
+	g.getTotalPartyLevel = () => 10; // avg level 5
+	g.crtable = Array.from({ length: 32 }, () => new Array(32).fill(0));
+	g.crtable[4][0] = 100; // level 5, cr 1
+	assert.equal(g.getXPFromCR(1), 50, "halved");
+	assert.equal(g.getXPFromCR(0), 50, "cr clamped to 1");
+});
+
+test("ShareXP divide among alive PCs (Game.cpp:1573–1605)", () => {
+	const g = new Game();
+	const a = mkPC();
+	const b = mkPC();
+	const dead = mkPC({ stats: { [IE.IE_STATE_ID]: IE.STATE_DEAD } });
+	g.pcs = [a, b, dead];
+	g.shareXP(100, SX.DIVIDE);
+	assert.equal(a.xp, 50, "100 / 2 alive");
+	assert.equal(b.xp, 50);
+	assert.equal(dead.xp, 0, "dead skipped");
+});
+
+test("ShareXP no-divide gives full to each (Game.cpp:1573–1605)", () => {
+	const g = new Game();
+	const a = mkPC();
+	g.pcs = [a];
+	g.shareXP(30, 0);
+	assert.equal(a.xp, 30);
+});
+
+test("GetSelectedPCSingle alive filter (Game.cpp:1503–1513)", () => {
+	const g = new Game();
+	const pc = mkPC({ InParty: 0 });
+	g.pcs = [pc];
+	g.selectedSingle = 0;
+	assert.equal(g.getSelectedPCSingle(), pc);
+	pc.stats[IE.IE_STATE_ID] = IE.STATE_DEAD;
+	assert.equal(g.getSelectedPCSingle(true), null, "dead filtered");
+	assert.equal(g.getSelectedPCSingle(false), pc, "dead kept when not onlyAlive");
+});

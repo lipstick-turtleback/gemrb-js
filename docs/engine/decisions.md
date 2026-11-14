@@ -1395,3 +1395,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   FX_CAN_DISPEL filter + dispeller self-skip), and AffectAllInRange (the
   range/IDS/line-of-sight actor iteration with the except skip) — 3 more pins.
   Reused withinRange/matchIds; the roll service arrives via svc.
+
+## 2026-11-14 — round 493: Game selection/XP (Batch 117)
+
+- Advanced `Game`: GetSelectedPCSingle (the alive filter), OnlyNPCsSelected
+  (the IE_SEX < SEX_BOTH PC check), AnyPCInCombat (the combat-counter gate),
+  SetReputation (the 0-200 clamp + PC base sync), GetXPFromCR (the moncrate.2da
+  average-level lookup with the halving tweak), and ShareXP (the SX_DIVIDE/
+  SX_CR resolution + dead-PC skip) — 6 more pins. Added the selected/
+  selectedSingle/crtable fields and MAX_CRLEVEL; reused the existing SX enum.

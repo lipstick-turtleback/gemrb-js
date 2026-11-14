@@ -1801,7 +1801,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 376,
+			"round": 493,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1816,12 +1816,13 @@
 				"packages/engine/test/pathfinder-scheduler.test.js",
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js",
-				"packages/engine/test/rest-completion.test.js"
+				"packages/engine/test/rest-completion.test.js",
+				"packages/engine/test/batch60-game.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler. Total living or whole-party base experience level feeds spawn budgets. AdvanceTime updates clock, weather, item expiry, day music, regeneration, familiar placement and fatigue counters. Party rest eligibility, recovery, repeated passes, and completion triggers are direct. CastOnRest spell policy (Rest.js), rest dreams and healed-message suppression are direct.",
+			"notes": "party/map/time/rest/timestop + selection (GetSelectedPCSingle/OnlyNPCsSelected/AnyPCInCombat) + SetReputation + GetXPFromCR/ShareXP; journal/plane-locations/banter/weather/JoinParty/LeaveParty later stages",
 			"purpose": "Party state, area orchestration, time, scripted events, and rest.",
-			"portPercent": null
+			"portPercent": 55
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1829,18 +1830,19 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 361,
+			"round": 493,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
 				"packages/engine/test/game-state-triggers.test.js",
 				"packages/engine/test/gold-actions.test.js",
-				"packages/engine/test/game-update.test.js"
+				"packages/engine/test/game-update.test.js",
+				"packages/engine/test/batch60-game.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Game.js also holds world-pass state: combat, overrides, party limits, timed events and time-stop owner/expiry.",
-			"portPercent": null
+			"notes": "party/map/time/rest/timestop + selection (GetSelectedPCSingle/OnlyNPCsSelected/AnyPCInCombat) + SetReputation + GetXPFromCR/ShareXP; journal/plane-locations/banter/weather/JoinParty/LeaveParty later stages",
+			"portPercent": 55
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,

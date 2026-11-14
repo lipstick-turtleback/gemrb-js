@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: partial, unmeasured
+// Readiness: 55% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -94,6 +94,9 @@ export class Game extends Scriptable {
 		this.nextBored = 0;
 		this.kaputz = new ieVarsMap();
 		this.pcs = [];
+		this.selected = []; // Game.h — selected actors
+		this.selectedSingle = -1; // Game.h — SelectedSingle
+		this.crtable = null; // Game.h — moncrate.2da
 		this.npcs = [];
 		this.maps = [];
 		this.mapIndex = -1;
@@ -710,4 +713,70 @@ export class Game extends Scriptable {
 	getGlobal(key, fallback) {
 		return this.getLocal(key, fallback);
 	}
+
+	/** GetSelectedPCSingle (Game.cpp:1503–1513) — the selected actor. */
+	getSelectedPCSingle(onlyAlive = false) {
+		const pc = this.findPC(this.selectedSingle);
+		if (!pc) return null;
+		if (onlyAlive && !isAlive(pc)) return null;
+		return pc;
+	}
+
+	/** OnlyNPCsSelected (Game.cpp:1515–1526). */
+	onlyNPCsSelected() {
+		let hasPC = false;
+		for (const selectee of this.selected) {
+			if (selectee.getStat(IE.IE_SEX) < IE.SEX_BOTH) {
+				hasPC = true;
+				break;
+			}
+		}
+		return !hasPC;
+	}
+
+	/** AnyPCInCombat (Game.cpp:1528–1534). */
+	anyPCInCombat() {
+		return this.combatCounter !== 0;
+	}
+
+	/** SetReputation (Game.cpp:1536–1551). */
+	setReputation(r, min = 0) {
+		const clamped = Math.min(Math.max(r, min), 200);
+		// feedback messages are a host seam (displaymsg).
+		this.reputation = clamped;
+		for (const pc of this.pcs) pc.setBase(IE.IE_REPUTATION, this.reputation);
+	}
+
+	/** GetXPFromCR (Game.cpp:1553–1571) — moncrate.2da lookup. */
+	getXPFromCR(cr) {
+		if (!this.crtable) return 0;
+		const size = this.getPartySize(true);
+		if (!size) return 0;
+		const level = Math.floor(this.getTotalPartyLevel(true) / size);
+		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
+		// average of averages; the original halved as a rebalancing tweak.
+		return Math.floor(this.crtable[level - 1][c - 1] / 2);
+	}
+
+	/** ShareXP (Game.cpp:1573–1605) — divide/CR xp among the party. */
+	shareXP(xp, flags = 0) {
+		let amount = xp;
+		if (flags & SX.CR) amount = this.getXPFromCR(amount);
+		let individual;
+		if (flags & SX.DIVIDE) {
+			const partySize = this.getPartySize(true);
+			if (partySize < 1) return;
+			individual = Math.floor(amount / partySize);
+		} else {
+			individual = amount;
+		}
+		if (!individual) return;
+		for (const pc of this.pcs) {
+			if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
+			pc.addExperience?.(individual, flags & SX.COMBAT);
+		}
+	}
 }
+
+// moncrate cap (Game.h:195).
+export const MAX_CRLEVEL = 32;
