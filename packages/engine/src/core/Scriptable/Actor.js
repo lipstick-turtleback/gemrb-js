@@ -14,6 +14,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { bg2TimeStruct, ScriptableType, schedule } from "../Core.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
+import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { MAX_PATH_TRIES, Movable } from "./Movable.js";
@@ -245,6 +246,18 @@ export class Actor extends Movable {
 	/** IsInExtendedParty (Actor.cpp:11353–11357). */
 	isInExtendedParty() {
 		return this.getStat(IE.IE_EA) <= IE.EA_FAMILIAR || this.InParty > 0;
+	}
+
+	/** GetFindPathRequestPriority / IsInCombat (Actor.cpp:292–301,679–685). */
+	getFindPathRequestPriority() {
+		if (this.isInExtendedParty()) return FindPathRequestPriority.Highest;
+		const { LastTarget, LastSpellTarget, LastTargetPos } = this.objects;
+		const inCombat =
+			LastTarget ||
+			LastSpellTarget ||
+			!LastTargetPos.isInvalid() ||
+			this.getStat(IE.IE_STATE_ID) & IE.STATE_PANIC;
+		return inCombat ? FindPathRequestPriority.High : FindPathRequestPriority.Normal;
 	}
 
 	/** SetInTrap (Actor.cpp:8277–8285). */

@@ -208,7 +208,7 @@ export class StoredObjects {
 		this.LastKilled = 0;
 		this.LastMarkedSpell = 0;
 		this.LastSpellTarget = 0;
-		this.LastTargetPos = new Point(0, 0);
+		this.LastTargetPos = new Point(-1, -1); // ResetCastingState, Scriptable.cpp:60,930–935.
 		this.LastTarget = 0;
 		this.LastTargetPersistent = 0;
 		this.LastSpellOnMe = 0xffffffff;

@@ -2,12 +2,10 @@
 
 Ground truth: `core/Scriptable/Movable.cpp`, `core/PathFinder.cpp`,
 `core/Map.cpp`, `core/Scriptable/Actor.cpp` (GemRB master; lines verified
-this round). GemRB runs the pathfinder **asynchronously** (worker thread +
-per-tick request queue) to offload big maps — that is a performance
-deviation; the original engine solved the path synchronously inside the
-move action. For grb-js the **synchronous model is the spec** (determinism
-first; JS is single-threaded anyway) and the async machinery is only worth
-porting if profiling ever demands it (Web Worker + same queue shape).
+this round). The direct engine supports GemRB's immediate and zero-worker
+queued request modes. The legacy web sim still uses its own synchronous
+route implementation. The direct engine defaults to immediate mode and can
+run the queued mode headlessly through the game's scheduler service.
 
 ## 1. Coordinates & maps
 
@@ -36,9 +34,10 @@ walks across several cells, transfers the actor, and checks the source grid.
 
 ## 2. DoStepForActor + DoStep (per tick, Map.cpp:678 → Movable.cpp)
 
-The direct engine uses synchronous `WalkTo` and repath requests against the
-area's decoded search map. It keeps the old route when a repath returns no
-replacement. A pathless failure is reported once for the same destination.
+The direct engine sends `WalkTo` and repath requests against the area's
+decoded search map through the path scheduler. It keeps walking an old
+route while a request is pending and keeps the route if the repath returns
+no replacement. A pathless failure is reported once for the same destination.
 A same-cell request clears the path and sets HEAD_TURN. Waypoints extend
 from the previous path end and mark that node until it is reached
 (`Actor.cpp:8293–8323`, `Movable.cpp:617–639,699–847`).
@@ -178,13 +177,41 @@ the farthest candidate within the requested distance, the nearest when all
 are outside, or falls back to the perimeter scan. Equal-distance candidates
 overwrite earlier candidates (`PathFinder.cpp:869–1034`).
 
-### Direct route search
+### Direct path scheduling and route search
 
-`AreaMap.findPath` takes a synchronous actor request. It builds a
-traversability snapshot, clears the requester's search-map stamp for the
-search, restores that stamp on exit, and can retry a failed blocking search
-with bumping enabled (`PathFinderScheduler.cpp:766–817`). Snapshot cells
-sum one token per bumpable actor and 15 per non-bumpable actor. Bounds come
+A request snapshots source, goal, search-map position, speed, collision
+size, bumpability and search flags. WalkTo starts with blocking actors and
+may retry with bumping, while repath, waypoint and flee requests use their
+own flags. IDs start at 2, wrap from 65534 to 1, and reserve 0 as null
+(`PathFinderRequest.h:39–59,78–174,184–247`, `Movable.cpp:644–697`).
+Extended party requests have highest priority. For NPCs, an attack target,
+spell target, ground target or panic state marks a combat request, followed
+by background requests (`Actor.cpp:292–301,679–685`). The initial ground
+target is invalid (`Scriptable.cpp:60,930–935`).
+
+Immediate requests calculate and apply a result inside submission, returning
+the null ID. They build a traversability snapshot, clear the requester's
+live stamp, and restore it on exit (`PathFinderScheduler.cpp:65–109,766–819`).
+Queued mode dispatches incoming requests during the post-script sync and
+copies tile flags, traversability and actor marks. With zero workers, the
+next sync processes that batch in priority order and exposes its results
+to the following actor step. Each search clears the request's original
+footprint on a private tile copy and repaints nearby captured blocking
+actors within 144 pixels. A consumed result is removed. A new request
+supersedes the actor's pending order, stopping cancels it, and area removal
+purges orders, results and snapshots. JS can remove a zero-worker order
+directly because the queue is only accessed by the engine tick
+(`Game.cpp:1608,1645–1646`, `PathFinderScheduler.cpp:112–179,341–468,614–705,709–764,1021–1030`,
+`PathFinder.cpp:682–699`, `Movable.cpp:949–975`).
+
+The actor steps along its old route while the new order is live. If the
+order disappears it restores movement from that route or returns to idle.
+When a walk or repath result arrives, a leading node behind the actor can
+be trimmed only if it moved since submission and can walk straight to the
+next node. The first remaining node is reoriented from the current
+position (`Movable.cpp:319–366,577–615,699–779`).
+
+Snapshot cells sum one token per bumpable actor and 15 per non-bumpable actor. Bounds come
 from the actor's exact pixel ellipse, including the far edge for size two
 and above. The search subtracts the mover's token inside its footprint.
 With bumping enabled, line queries still reject non-bumpable occupants
@@ -273,7 +300,7 @@ step time and bounds the final retreat on wholly blocked maps.
 
 `RunAwayFrom` normalizes the away vector, probes at triple the step, and
 randomly flips each axis after a blocked probe. It uses the last successful
-point as the target of a synchronous route request with the circle size
+point as the target of a route request with the circle size
 as approach distance and optional `PF_BACKAWAY`. Its action countdown
 continues independently of route completion. The leave-area variants can
 reset morale to 20, subject to PST and Heart of Fury policy. GemRB's

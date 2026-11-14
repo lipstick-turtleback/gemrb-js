@@ -1650,7 +1650,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 365,
+			"round": 370,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1661,10 +1661,11 @@
 				"packages/engine/test/map-update.test.js",
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/area-transfer.test.js",
-				"packages/engine/test/movement-effect.test.js"
+				"packages/engine/test/movement-effect.test.js",
+				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel."
+			"notes": "Party and NPC lookup, maps, control status, daylight, world script dispatch, eviction, timed events, combat/music transitions, party end conditions and time stop in Game.js. Journal in Journal.js. Game dispatches the direct Map script pass and CanFree predicate. Party proximity and movement checks support the direct travel rules. Familiar transfer and loading-art state support scripted travel. NPC roster changes and persistent actor placement support deferred travel. World script ticks and area eviction drive the engine-owned path scheduler."
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -2534,8 +2535,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog, death finalization and movement primitives remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. AreaMap.findPath supplies synchronous direct route requests. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries.",
-			"round": 369,
+			"notes": "Actor and scriptable registries, area pass, CanFree, trap-latch clear and UseExit rules. Fog and death finalization remain pending. Entrance placement, actor removal and generated travel actions are direct. Reverse actor effect refresh completes deferred arrivals. Direct search-map occupancy, terrain and LOS queries and landing adjustment use decoded SR flags. SR-backed area ticks execute actor steps and repaths directly. Direct flee and random-walk routes and line-path queries. Immediate and zero-worker queued routes share the scheduler.",
+			"round": 370,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2547,7 +2548,8 @@
 				"packages/engine/test/search-map-runtime.test.js",
 				"packages/engine/test/find-path.test.js",
 				"packages/engine/test/walk-step.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/pathfinder-scheduler.test.js"
 			]
 		},
 		"core/Map.h": {
@@ -2735,7 +2737,11 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "verified",
+			"target": "packages/engine/src/core/PathFinderRequest.js",
+			"notes": "Copied actor and point request data, request types and priorities, wrapping numeric IDs.",
+			"tests": ["packages/engine/test/pathfinder-scheduler.test.js"],
+			"round": 370
 		},
 		"core/PathFinderScheduler.cpp": {
 			"loc": 1067,
@@ -2743,17 +2749,24 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"target": "packages/engine/src/core/Map.js",
-			"notes": "Synchronous requests snapshot traversability, clear and restore the mover stamp, and retry with bumping. Worker orchestration remains pending.",
-			"tests": ["packages/engine/test/find-path.test.js"],
-			"round": 367
+			"target": "packages/engine/src/core/PathFinderScheduler.js",
+			"notes": "Direct immediate and zero-worker queued modes with prioritization, snapshots, cancellation, deletion and actor result consumption. Worker transport, early publication, cache versioning and worker expiry remain pending.",
+			"tests": [
+				"packages/engine/test/find-path.test.js",
+				"packages/engine/test/pathfinder-scheduler.test.js"
+			],
+			"round": 370
 		},
 		"core/PathFinderScheduler.h": {
 			"loc": 417,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started"
+			"status": "partial",
+			"target": "packages/engine/src/core/PathFinderScheduler.js",
+			"notes": "Engine-owned scheduler modes and request lifecycle. Parallel worker scheduling and shutdown remain pending.",
+			"tests": ["packages/engine/test/pathfinder-scheduler.test.js"],
+			"round": 370
 		},
 		"core/Plugin.h": {
 			"loc": 93,
@@ -3011,10 +3024,11 @@
 				"packages/engine/test/area-transfer.test.js",
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/walk-step.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
-			"round": 369,
-			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions."
+			"round": 370,
+			"notes": "Stat system, PCFs, saves, effects, damage, AC/ToHit, defense, target validity and dialog. Actor schedules, forced checks, extended party, immobility, and trap/exit state are ported. Attack execution, death finalization and class levels remain partial. Trap disarm bookkeeping resets on action release. SetPosition, BlocksSearchMap, Persistent and MovementCommand support travel. Persistence mutation and projectile immunity gates are ported. WalkTo/NewPath, stepping and rate/INI speed calculation are direct. ShouldModifyMorale supports flee actions. Party and combat state determine route priority."
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3142,10 +3156,11 @@
 			"tests": [
 				"packages/engine/test/movable.test.js",
 				"packages/engine/test/walk-step.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
-			"round": 369,
-			"notes": "Synchronous walk, repath, waypoint, flee, random walk and line movement, stepping and collision. Worker completion remains pending."
+			"round": 370,
+			"notes": "Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Random walking, line movement, stepping and collision are direct."
 		},
 		"core/Scriptable/Movable.h": {
 			"loc": 203,
@@ -3157,10 +3172,11 @@
 			"tests": [
 				"packages/engine/test/movable.test.js",
 				"packages/engine/test/walk-step.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
-			"round": 369,
-			"notes": "Movement state, route cursor, stance/orientation, stepping, waypoints and collision helpers. Worker and additional movement entry points remain pending. Flee, random walking and line movement state are direct."
+			"round": 370,
+			"notes": "Movement state, route cursor, stance/orientation, stepping, waypoints and collision helpers. Worker and additional movement entry points remain pending. Flee, random walking and line movement state are direct. Movement tracks a pending request ID and consumes results on step."
 		},
 		"core/Scriptable/OverHeadText.cpp": {
 			"loc": 200,
@@ -3218,10 +3234,11 @@
 				"packages/engine/test/game-script.test.js",
 				"packages/engine/test/script-tick.test.js",
 				"packages/engine/test/script-variables.test.js",
-				"packages/engine/test/event-triggers.test.js"
+				"packages/engine/test/event-triggers.test.js",
+				"packages/engine/test/pathfinder-scheduler.test.js"
 			],
-			"round": 356,
-			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open."
+			"round": 370,
+			"notes": "Base state, triggers, timers, visual range, action queue and outer script scheduling ported, including SetScript/Update/TickScripting/ExecuteScript. Spellcasting and remaining methods open. The initial ground spell target is invalid and contributes to combat priority after targeting."
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -5441,7 +5458,7 @@
 			"id": "area-script-primitives",
 			"priority": "P3",
 			"title": "Area script pass dependencies",
-			"detail": "AreaMap runs direct travel, synchronous movement, collisions, fleeing and random walks. Port worker scheduling, actor state/death, fog and spawn primitives.",
+			"detail": "AreaMap runs direct travel, movement, collisions, fleeing and random walks with immediate or zero-worker queued requests. Port worker-backed scheduling, actor state/death, fog and spawn primitives.",
 			"cites": ["Map.cpp:424–646", "Actor.cpp:5788", "PathFinderScheduler.cpp:823"],
 			"source": "gameplay-gap-review.md P2"
 		},

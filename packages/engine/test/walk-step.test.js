@@ -102,18 +102,19 @@ test("WalkTo reports same-cell and failed searches once, and appends a waypoint"
 	assert.equal(pc.getStance(), IE_ANI.HEAD_TURN);
 	assert.equal(pc.inMove(), false);
 	const target = pixel(8, 3);
-	const findPath = map.findPath.bind(map);
+	const calculateImmediatePath = map.calculateImmediatePath.bind(map);
 	let calls = 0;
-	map.findPath = () => {
+	map.calculateImmediatePath = (request) => {
 		calls++;
-		return [];
+		return calculateImmediatePath(request);
 	};
+	for (let y = 0; y < 12; y++) map.tileProps.paintSearchMap(cell(5, y), F.SIDEWALL);
 	pc.walkTo(target);
 	assert.equal(pc.getMovementState(), MovementState.PathSearchFailed);
 	pc.walkTo(target);
 	assert.equal(calls, 1);
 	assert.equal(pc.getMovementState(), MovementState.NoMovement);
-	map.findPath = findPath;
+	for (let y = 0; y < 12; y++) map.tileProps.paintSearchMap(cell(5, y), F.PASSABLE);
 	pc.walkTo(target, IF.RUNNING);
 	pc.addWayPoint(pixel(8, 7));
 	assert.equal(pc.path.length, 2);

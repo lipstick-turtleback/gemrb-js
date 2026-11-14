@@ -17,13 +17,14 @@ import {
 	calculateRandomWalkPoint,
 	calculateRunAwayPoint,
 	clearSearchMapFor,
-	findPath,
 	getBlockedInRadiusTile,
 	getBlockedTile,
 	isVisibleLOS,
 	isWalkableTo,
 	PF,
 } from "./PathFinder.js";
+import { FindPathRequest, FindPathRequestType } from "./PathFinderRequest.js";
+import { calculateRequestedPath, PathFinderScheduler } from "./PathFinderScheduler.js";
 import { Point, SearchmapPoint } from "./Region.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
@@ -42,6 +43,7 @@ const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
 const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FROMGAME); // Map.cpp:178–186, Actor.cpp:6332–6337
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
+const immediatePathFinder = new PathFinderScheduler();
 const AF_NOSAVE = 1; // Map.h:56
 
 export class AreaMap extends Scriptable {
@@ -83,8 +85,8 @@ export class AreaMap extends Scriptable {
 	}
 
 	/** RunAway / RandomWalk (Map.cpp:2686–2699). */
-	findFleePath(actor, threat, length, backAway) {
-		if (!this.tileProps) return [];
+	runAway(actor, threat, length, backAway) {
+		if (!this.tileProps || !actor.getSpeed()) return;
 		const point = calculateRunAwayPoint(
 			this.tileProps,
 			actor.Pos,
@@ -95,9 +97,15 @@ export class AreaMap extends Scriptable {
 			this.getStepTime(actor),
 			this.services.randomFlip,
 		);
-		return point
-			? this.findPath(actor, point, actor.circleSize, PF.SIGHT | (backAway ? PF.BACKAWAY : 0))
-			: [];
+		if (point) {
+			actor.scheduleFindPath(
+				FindPathRequestType.RunAway,
+				actor.Pos,
+				point,
+				actor.circleSize,
+				backAway ? PF.BACKAWAY : 0,
+			);
+		}
 	}
 
 	randomWalkStep(actor, radius, rand) {
@@ -528,7 +536,37 @@ export class AreaMap extends Scriptable {
 			: PATH_MAP_FLAGS.IMPASSABLE;
 	}
 
-	/** Synchronous requests (PathFinderScheduler.cpp:766–817). */
+	getPathFinderScheduler() {
+		const scheduler = this.game?.pathFinderScheduler;
+		return scheduler?.requestPath ? scheduler : immediatePathFinder;
+	}
+
+	pathFinderOptions() {
+		return {
+			randomFlip: this.services.randomFlip,
+			getMilliseconds: this.services.getMilliseconds,
+		};
+	}
+
+	/** Immediate search against live tile flags (PathFinderScheduler.cpp:766–786). */
+	calculateImmediatePath(request) {
+		if (!this.tileProps) return [];
+		const traversability = buildTraversabilitySnapshot(this.actors, this.tileProps.size, this.game);
+		const actor = request.instigatorIdentity;
+		if (request.blocksSearchMaps) this.clearSearchMapFor(actor);
+		try {
+			return calculateRequestedPath(
+				traversability,
+				this.tileProps,
+				request,
+				this.pathFinderOptions(),
+			);
+		} finally {
+			if (request.blocksSearchMaps) this.blockSearchMapFor(actor);
+		}
+	}
+
+	/** Direct query for callers that need the route without submitting a movement order. */
 	findPath(
 		actor,
 		destination,
@@ -537,35 +575,21 @@ export class AreaMap extends Scriptable {
 		retryIgnoringActors = false,
 		source = actor.Pos,
 	) {
-		if (!this.tileProps) return [];
-		const traversability = buildTraversabilitySnapshot(this.actors, this.tileProps.size, this.game);
-		const context = {
-			circleSize: actor.circleSize,
-			selfBumpable: actor.validTarget(GA.ONLY_BUMPABLE, null, this.game),
-		};
-		const options = {
-			randomFlip: this.services.randomFlip,
-			getMilliseconds: this.services.getMilliseconds,
-		};
-		const search = (pathFlags) =>
-			findPath(
-				traversability,
-				this.tileProps,
+		return this.calculateImmediatePath(
+			new FindPathRequest({
+				instigatorIdentity: actor,
+				map: this,
 				source,
 				destination,
-				context,
+				actorSMPos: actor.SMPos,
+				actorCircleSize: actor.circleSize,
 				minDistance,
-				pathFlags,
-				options,
-			);
-		const blocks = actor.blocksSearchMap();
-		if (blocks) this.clearSearchMapFor(actor);
-		try {
-			const path = search(flags);
-			return path.length || !retryIgnoringActors ? path : search(flags & ~PF.ACTORS_ARE_BLOCKING);
-		} finally {
-			if (blocks) this.blockSearchMapFor(actor);
-		}
+				pathfindingFlags: flags,
+				canRePathIgnoringActors: retryIgnoringActors,
+				blocksSearchMaps: actor.blocksSearchMap(),
+				selfBumpable: actor.validTarget(GA.ONLY_BUMPABLE, null, this.game),
+			}),
+		);
 	}
 
 	/** GetActor name and index overloads (Map.cpp:1969–1985,2084–2096). */

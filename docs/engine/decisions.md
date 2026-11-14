@@ -8177,3 +8177,22 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   `GSUtils.cpp:2617–2679`). Eight headless tests pin movement and
   script lifecycle. Worker scheduling and the legacy browser migration
   remain separate.
+
+## 2026-11-14 — round 370: path request scheduling (waves 2, 5 and 8)
+
+- Ported typed path operations, actor request snapshots, priority and
+  wrapping request IDs (`PathFinderRequest.h:39–59,78–174,184–247`,
+  `Actor.cpp:292–301,679–685`).
+- Added engine-owned immediate and zero-worker queued modes. Queued mode
+  uses the post-script sync to snapshot the area and dispatch requests.
+  The following sync calculates those routes on private tile copies.
+  Model cancellation and map teardown apply to queued and delivered
+  results. Immediate remains the default for existing engine callers.
+  Worker transport, early publication and expiration of in-flight worker
+  requests remain pending (`Game.cpp:1608,1645–1646`,
+  `PathFinderScheduler.cpp:65–179,341–468,614–819,1021–1030`).
+- Walking, repaths, waypoints and fleeing now share the request lifecycle.
+  A pending replacement leaves the old route usable and trims stale lead
+  nodes only when the new line is walkable. Nine headless tests cover
+  requests and their tick and movement effects
+  (`Movable.cpp:319–366,577–615,644–779,949–975`).

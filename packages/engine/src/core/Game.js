@@ -8,6 +8,7 @@ import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
+import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.js";
 
 const EF_CONTROL = 1; // Interface.h:154
@@ -29,6 +30,7 @@ function findRosterActor(actors, selector) {
 export class Game extends Scriptable {
 	constructor(services = {}) {
 		super(ScriptableType.ST_GLOBAL, services);
+		this.pathFinderScheduler = services.pathFinderScheduler ?? new PathFinderScheduler();
 		this.gameTime = 0;
 		this.realTime = 0;
 		this.controlStatus = 0;
@@ -283,7 +285,7 @@ export class Game extends Scriptable {
 		this.services.purgeArea?.(map);
 		this.services.unselectAreaActors?.(map);
 		this.services.swapOutArea?.(map);
-		this.services.pathFinderScheduler?.onMapDeletion?.(map);
+		this.pathFinderScheduler.onMapDeletion?.(map);
 		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
 		// Keep each GAM actor's area name so it can attach to a fresh map later.
 		for (const actor of [...map.actors]) {
@@ -335,7 +337,7 @@ export class Game extends Scriptable {
 	/** UpdateScripts (Game.cpp:1599–1671). */
 	updateScripts() {
 		this.update();
-		const { pathFinderScheduler } = this.services;
+		const { pathFinderScheduler } = this;
 		pathFinderScheduler?.drainCompletedPathsEarly?.();
 		this.partyAttack = false;
 		for (let index = 0; index < this.maps.length; index++) {

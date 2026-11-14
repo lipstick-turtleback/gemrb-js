@@ -161,6 +161,8 @@ export {
 	SixteenToNine,
 } from "./core/Orientation.js";
 export { PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
+export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
+export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
 export {
 	BasePoint,

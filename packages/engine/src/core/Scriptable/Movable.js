@@ -18,6 +18,12 @@ import { angleFromPoints, squaredDistance } from "../Geometry.js";
 import { getNextFace as getNextFaceOrient, getOrient, Orient } from "../Orientation.js";
 import { PF, scaleDeltas } from "../PathFinder.js";
 import {
+	FindPathRequest,
+	FindPathRequestPriority,
+	FindPathRequestType,
+	NULL_PATH_REQUEST_ID,
+} from "../PathFinderRequest.js";
+import {
 	SEARCHMAP_TILE_HEIGHT as H,
 	Point,
 	SearchmapPoint,
@@ -86,7 +92,7 @@ export class Movable extends Selectable {
 		this.Orientation = Orient.S;
 		this.NewOrientation = Orient.S;
 		this.AttackMovements = [100, 0, 0];
-		this.pathRequestId = null;
+		this.pathRequestId = NULL_PATH_REQUEST_ID;
 		this.movementState = MovementState.NoMovement;
 		this.path = []; // PathNode[] ({ point })
 		this.currentStep = 0;
@@ -238,7 +244,7 @@ export class Movable extends Selectable {
 		return this.Destination;
 	}
 
-	/** WalkTo / OnPathCalculated (Movable.cpp:699–847), synchronous request path. */
+	/** WalkTo (Movable.cpp:781–847). */
 	walkTo(destination, minDistance = 0, repath = false) {
 		if (this.movementState === MovementState.FindPathScheduled) return;
 		if (
@@ -264,33 +270,11 @@ export class Movable extends Selectable {
 			return;
 		}
 
-		const area = this.getCurrentArea();
-		const flags = PF.SIGHT | (repath ? 0 : PF.ACTORS_ARE_BLOCKING);
-		const retry = !repath && this.validTarget(GA.CAN_BUMP, null, area?.game);
-		const range = minDistance >>> 0;
-		const next = area?.findPath(this, dest, range, flags, retry) ?? [];
-		this.pathfindingDistance = Math.max(this.circleSize, minDistance | 0);
-		const samePath =
-			next.length === this.path.length &&
-			this.currentStep === 0 &&
-			next.every(
-				(node, i) => node.point.equals(this.path[i].point) && node.orient === this.path[i].orient,
-			);
-		if (next.length && !samePath) {
-			this.clearPath(false);
-			this.path = next;
-			if (!repath) this.requestedGoalDistance = range;
-			this.setMovementState(MovementState.Moving);
-			this.handleAnkhegStance(false);
-		} else if (this.path.length) this.setMovementState(MovementState.Moving);
-		else {
-			this.setMovementState(MovementState.PathSearchFailed);
-			this.lastFailedDestination = dest;
-			if (repath) this.incrementPathTries();
-		}
+		const type = repath ? FindPathRequestType.WalkToFromNewPath : FindPathRequestType.WalkTo;
+		this.scheduleFindPath(type, this.Pos, dest, minDistance);
 	}
 
-	/** AddWayPoint (Movable.cpp:617–639,751–769). */
+	/** AddWayPoint (Movable.cpp:617–642). */
 	addWayPoint(destination) {
 		if (!this.path.length) {
 			if (this.movementState === MovementState.PathSearchFailed)
@@ -299,29 +283,115 @@ export class Movable extends Selectable {
 			return;
 		}
 		this.Destination = new Point(destination.x, destination.y);
-		const last = this.path.at(-1);
-		const extension = this.getCurrentArea().findPath(
-			this,
-			this.Destination,
-			0,
-			PF.SIGHT,
-			false,
-			last.point,
-		);
-		if (extension.length) {
-			last.waypoint = true;
-			this.path.push(...extension);
-			this.requestedGoalDistance = 0;
-		}
+		this.scheduleFindPath(FindPathRequestType.AddWaypoint, this.path.at(-1).point, destination, 0);
 	}
 
-	/** RunAwayFrom and synchronous RunAway completion (Movable.cpp:772–777,849–853). */
+	/** RunAwayFrom (Movable.cpp:849–853). */
 	runAwayFrom(threat, length, noBackAway = false) {
 		this.clearPath(true);
-		this.path = this.getCurrentArea()?.findFleePath(this, threat, length, !noBackAway) ?? [];
-		this.requestedGoalDistance = 0;
-		this.handleAnkhegStance(false);
-		this.setMovementState(this.path.length ? MovementState.Moving : MovementState.NoMovement);
+		this.getCurrentArea()?.runAway(this, threat, length, !noBackAway);
+	}
+
+	/** GetFindPathRequestPriority (Movable.cpp:149–152). */
+	getFindPathRequestPriority() {
+		return FindPathRequestPriority.Normal;
+	}
+
+	/** ScheduleFindPath (Movable.cpp:644–697). */
+	scheduleFindPath(requestType, source, destination, minDistance, extraFlags = 0) {
+		const map = this.getCurrentArea();
+		const walking = requestType === FindPathRequestType.WalkTo;
+		this.cancelPathRequest();
+		const request = new FindPathRequest({
+			requestType,
+			priority: this.getFindPathRequestPriority(),
+			instigatorIdentity: this,
+			instigatorScriptName: this.getScriptName(),
+			map,
+			source,
+			destination,
+			actorSMPos: this.SMPos,
+			actorCircleSize: this.circleSize,
+			minDistance,
+			actorSpeed: this.getSpeed?.() ?? 0,
+			pathfindingFlags: PF.SIGHT | extraFlags | (walking ? PF.ACTORS_ARE_BLOCKING : 0),
+			canRePathIgnoringActors: walking && this.validTarget(GA.CAN_BUMP, null, map?.game),
+			blocksSearchMaps: this.blocksSearchMap(),
+			selfBumpable: this.validTarget(GA.ONLY_BUMPABLE, null, map?.game),
+		});
+		this.setMovementState(MovementState.FindPathScheduled);
+		if (map) this.pathRequestId = map.getPathFinderScheduler().requestPath(request);
+		else this.onPathCalculated([], request);
+	}
+
+	cancelPathRequest() {
+		if (this.pathRequestId) {
+			this.getCurrentArea()?.getPathFinderScheduler().cancelPath(this.pathRequestId);
+		}
+		this.pathRequestId = NULL_PATH_REQUEST_ID;
+	}
+
+	/** TrimStaleLeadingSteps (Movable.cpp:577–615). */
+	#trimStaleLeadingSteps(path, source) {
+		if (this.Pos.equals(source)) return path;
+		let dropped = 0;
+		while (path.length - dropped >= 2) {
+			const first = path[dropped].point;
+			const second = path[dropped + 1].point;
+			const dot =
+				(first.x - this.Pos.x) * (second.x - first.x) +
+				(first.y - this.Pos.y) * (second.y - first.y);
+			if (dot >= 0 || !this.getCurrentArea().isWalkableTo(this.Pos, second, false, this)) break;
+			dropped++;
+		}
+		if (!dropped) return path;
+		const remaining = path.slice(dropped);
+		remaining[0].orient = getOrient(this.Pos, remaining[0].point);
+		return remaining;
+	}
+
+	/** OnPathCalculated (Movable.cpp:699–779). */
+	onPathCalculated(next, request) {
+		this.pathRequestId = NULL_PATH_REQUEST_ID;
+		const { requestType, minDistance, source, destination } = request;
+		if (requestType === FindPathRequestType.RunAway) {
+			this.path = next;
+			this.requestedGoalDistance = 0;
+			this.handleAnkhegStance(false);
+			this.setMovementState(next.length ? MovementState.Moving : MovementState.NoMovement);
+			return;
+		}
+		if (requestType === FindPathRequestType.AddWaypoint) {
+			if (next.length) {
+				const last = this.path.at(-1);
+				if (last) last.waypoint = true;
+				this.path.push(...next);
+				this.requestedGoalDistance = minDistance;
+			}
+			this.setMovementState(this.path.length ? MovementState.Moving : MovementState.NoMovement);
+			return;
+		}
+
+		const path = this.#trimStaleLeadingSteps(next, source);
+		this.pathfindingDistance = Math.max(this.circleSize, minDistance | 0);
+		const samePath =
+			path.length === this.path.length &&
+			this.currentStep === 0 &&
+			path.every(
+				(node, i) => node.point.equals(this.path[i].point) && node.orient === this.path[i].orient,
+			);
+		if (path.length && !samePath) {
+			this.clearPath(false);
+			this.path = path;
+			if (requestType === FindPathRequestType.WalkTo) this.requestedGoalDistance = minDistance;
+			this.setMovementState(MovementState.Moving);
+			this.handleAnkhegStance(false);
+		} else if (this.path.length) this.setMovementState(MovementState.Moving);
+		else {
+			this.setMovementState(MovementState.PathSearchFailed);
+			this.lastFailedDestination = destination;
+			if (requestType === FindPathRequestType.WalkToFromNewPath) this.incrementPathTries();
+		}
 	}
 
 	/** MoveLine (Movable.cpp:117–130). */
@@ -398,7 +468,17 @@ export class Movable extends Selectable {
 			return;
 		}
 		const area = this.getCurrentArea();
-		if (time <= this.timeStartStep || !area || !this.path.length) return;
+		if (time <= this.timeStartStep || !area) return;
+		if (this.movementState === MovementState.FindPathScheduled) {
+			const scheduler = area.getPathFinderScheduler();
+			const result = scheduler.takeCompletedPath(this.pathRequestId);
+			if (result) this.onPathCalculated(result.path, result.request);
+			else if (!scheduler.isRequestLive(this.pathRequestId)) {
+				this.pathRequestId = NULL_PATH_REQUEST_ID;
+				this.setMovementState(this.path.length ? MovementState.Moving : MovementState.NoMovement);
+			}
+		}
+		if (!this.path.length) return;
 		while (this.Pos.equals(this.path[this.currentStep].point)) {
 			if (!this.#advancePastReachedStep()) return;
 		}
@@ -652,7 +732,7 @@ export class Movable extends Selectable {
 		this.stepFractionX = 0;
 		this.stepFractionY = 0;
 		this.setMovementState(MovementState.NoMovement);
-		this.pathRequestId = null;
+		this.cancelPathRequest();
 	}
 
 	svc() {
