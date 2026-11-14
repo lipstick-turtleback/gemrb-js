@@ -776,3 +776,31 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 		.fn({}, t, { Parameter1: 3, Parameter2: 0, IsVariable: 0, SavingThrowType: 0 });
 	assert.equal(dmg.length, before, "off-tick no damage");
 });
+
+// ── stage 20: cutscene / protection_from_evil / armor_of_faith ──────────────
+
+test("fx_cutscene sets GEM_ACTIVE (IWDOpcodes.cpp:1735–1741)", () => {
+	const game = { locals: {} };
+	const descs = buildIwdOpcodes({ getGame: () => game });
+	assert.equal(descs.find((d) => d.name === "CutScene").fn(null, null, {}), FX_RESULT.NOT_APPLIED);
+	assert.equal(game.locals.GEM_ACTIVE, 1);
+});
+
+test("fx_protection_from_evil +2 saves/AC (IWDOpcodes.cpp:1990–2001)", () => {
+	const defl = [];
+	const t = mkTarget();
+	t.AC = { SetDeflectionBonus: (b, m) => defl.push([b, m]) };
+	assert.equal(getDesc("ProtectionFromEvil").fn(null, t, { TimingMode: 0 }), FX_RESULT.APPLIED);
+	assert.deepEqual(defl[0], [2, 0]);
+});
+
+test("fx_armor_of_faith all-type resistance (IWDOpcodes.cpp:2026–2058)", () => {
+	const t = mkTarget();
+	assert.equal(getDesc("ArmorOfFaith").fn(null, t, { Parameter1: 0 }), FX_RESULT.APPLIED);
+	assert.equal(t.getStat(IE.IE_RESISTFIRE), 1, "Parameter1 defaults to 1");
+	assert.equal(t.getStat(IE.IE_RESISTSLASHING), 1);
+	assert.equal(t.getStat(IE.IE_MAGICDAMAGERESISTANCE), 1);
+	const t2 = mkTarget();
+	getDesc("ArmorOfFaith").fn(null, t2, { Parameter1: 5 });
+	assert.equal(t2.getStat(IE.IE_RESISTCOLD), 5);
+});

@@ -1317,3 +1317,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GetBlockPixelMask for sub-region reads) — 6 pins. The zlib DecompressStream
   path is injected (`inflate`). This completes the 6 small data-parser ports;
   all 16 former not-started importers are now ported (6) or seamed (10).
+
+## 2026-11-14 — round 484: IWDOpcodes protection/faith (Batch 108)
+
+- Advanced `IWDOpcodes` (stage 20): fx_cutscene (0x121, the GEM_ACTIVE game
+  local), fx_protection_from_evil (0x401, +2 saves/deflection), and
+  fx_armor_of_faith (0x403, the 12-stat all-type damage resistance with the
+  Parameter1→1 default) — 3 more pins. The getGame service arrives via ctx.

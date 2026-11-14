@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 98% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -782,6 +782,46 @@ function fx_bleeding_wounds(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_cutscene (IWDOpcodes.cpp:1735–1741) — set the GEM_ACTIVE local. */
+function fx_cutscene(_owner, _target, _fx, ctx) {
+	const game = ctx.getGame();
+	game.locals.GEM_ACTIVE = 1;
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_protection_from_evil (IWDOpcodes.cpp:1990–2001). */
+function fx_protection_from_evil(_owner, target, fx, ctx) {
+	if (target.setSpellState(PI.SS_PROTFROMEVIL)) return FX_RESULT.APPLIED;
+	target.addPortraitIcon(PI.PROTFROMEVIL);
+	// +2 to all saving throws and AC; control immunity is handled in fx_control.
+	handleSaveBoni(target, 2, fx.TimingMode, ctx);
+	target.AC.SetDeflectionBonus(2, 0);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_armor_of_faith (IWDOpcodes.cpp:2026–2058) — all-type damage resistance. */
+function fx_armor_of_faith(_owner, target, fx, ctx) {
+	if (target.setSpellState(PI.SS_ARMOROFFAITH)) return FX_RESULT.APPLIED;
+	if (!fx.Parameter1) fx.Parameter1 = 1;
+	const resists = [
+		IE.IE_RESISTFIRE,
+		IE.IE_RESISTCOLD,
+		IE.IE_RESISTELECTRICITY,
+		IE.IE_RESISTACID,
+		IE.IE_MAGICDAMAGERESISTANCE,
+		IE.IE_RESISTSLASHING,
+		IE.IE_RESISTCRUSHING,
+		IE.IE_RESISTPIERCING,
+		IE.IE_RESISTMISSILE,
+		IE.IE_RESISTPOISON,
+		IE.IE_RESISTMAGICCOLD,
+		IE.IE_RESISTMAGICFIRE,
+	];
+	for (const stat of resists) STAT_ADD(target, stat, fx.Parameter1);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.FAITHARMOR);
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -789,6 +829,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		roll: (d, _s, adj) => (adj | 0) + d,
 		resolveEffect: () => -1,
 		getGameTime: () => 0,
+		getGame: () => ({ locals: {} }),
 		getResRefFrom2DA: () => ["", "", ""],
 		createUnsummonEffect: () => ({}),
 		summonCreature: () => {},
@@ -859,5 +900,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SmiteEvil", wrap(fx_smite_evil), 0, 0x446),
 		makeEffectDesc("Unconsciousness", wrap(fx_unconsciousness), 0, 0x419),
 		makeEffectDesc("BleedingWounds", wrap(fx_bleeding_wounds), 0, 0x416),
+		makeEffectDesc("CutScene", wrap(fx_cutscene), 0, 0x121),
+		makeEffectDesc("ProtectionFromEvil", wrap(fx_protection_from_evil), 0, 0x401),
+		makeEffectDesc("ArmorOfFaith", wrap(fx_armor_of_faith), 0, 0x403),
 	];
 }
