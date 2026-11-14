@@ -117,8 +117,11 @@ ledger tracks the file `partial` until the last slice lands.
 
 ## 4. The per-file loop (every round)
 
-1. **Pick** the next file from the ledger (wave order, or pull-forward for a
-   behavior). Read the upstream file once; dig findings into the spec same-session
+1. **Pick** the next file from the ledger — **simple-first** (§9): among
+   not-started/partial files, take the simplest unblocked leaf (fewest unported
+   dependencies, then smallest LOC); finish partial stubs before opening new
+   large files. Waves order the default queue; a behavior may pull a file
+   forward. Read the upstream file once; dig findings into the spec same-session
    (rule 10).
 2. **Translate** 1:1 per §1 conventions into `@grb/engine`, citing every behavior.
 3. **Test**: port the relevant spec laws + sim tests; add branch tests for limbs
@@ -188,7 +191,28 @@ named work. For structural work, use dependency waves and the
 [file index](port-files.md), starting with prerequisites in the earliest
 applicable wave.
 
-**Breadth-first pass (round 377, owner decision):** before resuming the deep
-behavioral ports, import the smallest, simplest files first (data records,
-registries, utilities) in coherent batches so the difficult modules land on a
-ready substrate. The file index's Zero group, ordered by LOC, is the worklist.
+**Simple-first is the standing selection rule (round 377, reaffirmed and
+extended by the owner, round 404):** always port the smallest, simplest
+unblocked files first (data records, registries, utilities, leaf Scriptables)
+so the difficult modules (Actor, Map, Interface, GameScript) land on a ready
+substrate. Concretely, each round:
+
+1. List not-started/partial ledger files; drop any whose dependencies are not
+   yet ported (or port the missing dependency first — it is simpler by
+   construction).
+2. Prefer completing a partial stub over starting a new file; among candidates
+   take the fewest-dependencies, then smallest-LOC one. The file index's Zero
+   group, ordered by LOC, is the default worklist.
+3. A hard file advances only in slices that its now-ready infrastructure
+   supports; never stub a dependency to make a hard file "fit".
+
+**The closed self-improving loop:** every round ends by updating the ledger
+(`port-manifest.json`), appending the decision, and regenerating
+`port-status.md` — and the _next_ round's pick is derived from that refreshed
+ledger, not from memory. Pick → port → test → record → regenerate → pick again,
+repeating until the §0 completeness contract holds: zero not-started/partial
+files, every seam justified, and the whole GemRB engine running as an
+independent, dependency-free JS core (`@grb/engine` + `@grb/core`) on any host.
+The loop is self-improving because each landed leaf shrinks the dependency
+frontier of the remaining hard files, and the regenerated report re-ranks the
+queue automatically.

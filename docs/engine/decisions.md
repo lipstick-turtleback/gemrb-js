@@ -521,3 +521,20 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Remaining: the spawn execution (SpawnCreature/SpawnGroup/InitialSpawn/
   ExitSpawn/CheckSpawn) and the nameless-respawn logic, which need the
   Map/Actor creature-creation services.
+
+## 2026-11-14 — round 404: IniSpawn spawn scheduling + lock/trap infra (Batch 28)
+
+- Completed the IniSpawn spawn scheduling: SpawnGroup (interval + Schedule
+  gating, SpawnCount loop, CF_HOLD_POINT point reuse), InitialSpawn (enter
+  spawn + LOCALS variables + party relocation), ExitSpawn, CheckSpawn — 5 more
+  pins ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+  SpawnCreature (creature creation) is injected; the nameless-respawn logic
+  remains. IniSpawn is now ~95% (header) / ~55% (cpp).
+- Also landed (external tool, this tree): the lock/trap infrastructure —
+  Actor.luckyRoll (Actor.cpp:10866–10920, the LR_CRITICAL/DAMAGELUCK/NEGATIVE
+  luck rules), GSUtils storeHasItemCore/hasItemCore/removeStoreItem
+  (GSUtils.cpp:217–408, bag recursion), GameData.getXPBonus
+  (GameData.cpp:1019–1038) — pinned by lock-trap-infra.test.js (15 tests).
+- The owner codified the simple-files-first selection rule in AGENTS.md
+  (r377/r404): pick the simplest unblocked leaf, finish partial stubs before
+  new large files, as a closed pick→port→test→record→regenerate loop.

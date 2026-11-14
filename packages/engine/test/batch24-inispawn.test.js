@@ -264,3 +264,71 @@ test("ReadSpawnEntry interval lower bound + critter list (IniSpawn.cpp:526–545
 	assert.equal(entry.name, "spawn");
 	assert.equal(entry.critters.length, 2);
 });
+
+// ── stage 5: SpawnGroup / InitialSpawn / ExitSpawn / CheckSpawn ─────────────
+
+const spawnCritter = () => {
+	const c = new CritterEntry();
+	c.CreFile = ["X"];
+	c.SpawnCount = 1;
+	c.TimeOfDay = 0xffffffff; // always scheduled
+	c.SpawnPointsDef = "[1.2]";
+	c.SpawnMode = 115; // 's'
+	return c;
+};
+
+test("SpawnGroup empty critters → no spawn (IniSpawn.cpp:789–791)", () => {
+	let calls = 0;
+	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	ini.spawnGroup(new SpawnEntry());
+	assert.equal(calls, 0);
+});
+
+test("SpawnGroup interval gating (IniSpawn.cpp:795–799)", () => {
+	let calls = 0;
+	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const e = new SpawnEntry();
+	e.interval = 50;
+	e.lastSpawndate = 60; // 60 + 50 >= 100 → not yet
+	e.critters.push(spawnCritter());
+	ini.spawnGroup(e);
+	assert.equal(calls, 0);
+});
+
+test("SpawnGroup spawns SpawnCount times (IniSpawn.cpp:800–812)", () => {
+	let calls = 0;
+	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const e = new SpawnEntry();
+	const c = spawnCritter();
+	c.SpawnCount = 3;
+	e.critters.push(c);
+	ini.spawnGroup(e);
+	assert.equal(calls, 3);
+	assert.equal(e.lastSpawndate, 100);
+});
+
+test("SpawnGroup schedule gating — TimeOfDay 0 never spawns (IniSpawn.cpp:801)", () => {
+	let calls = 0;
+	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const e = new SpawnEntry();
+	const c = spawnCritter();
+	c.TimeOfDay = 0;
+	e.critters.push(c);
+	ini.spawnGroup(e);
+	assert.equal(calls, 0);
+});
+
+test("CheckSpawn iterates eventspawns; ExitSpawn uses exitspawn (IniSpawn.cpp:837–848)", () => {
+	let calls = 0;
+	const ini = new IniSpawn(null, "", { game: { GameTime: 100 }, spawnCreature: () => calls++ });
+	const e = new SpawnEntry();
+	e.critters.push(spawnCritter());
+	ini.eventspawns.push(e);
+	ini.checkSpawn();
+	assert.equal(calls, 1);
+	const ex = new SpawnEntry();
+	ex.critters.push(spawnCritter());
+	ini.exitspawn = ex;
+	ini.exitSpawn();
+	assert.equal(calls, 2);
+});

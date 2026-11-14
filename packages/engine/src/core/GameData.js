@@ -82,6 +82,10 @@ const BONUS_NAMES = [
 ];
 const NO_BONUS = new Array(9).fill(0);
 
+// GetXPBonus's static ignore flag (GameData.cpp:1021): once xpbonus is missing,
+// never try to load it again.
+let xpBonusIgnore = false;
+
 /** GameData (GameData.h:130–271). */
 export class GameData {
 	constructor(services = {}) {
@@ -237,6 +241,19 @@ export class GameData {
 	/** SaveAllStores. */
 	saveAllStores() {
 		for (const store of this.stores.values()) this.saveStore(store);
+	}
+
+	/** GetXPBonus (GameData.cpp:1019–1038) — xpbonus table lookup; levels past
+	 * the table use the highest column. A missing table is ignored forever. */
+	getXPBonus(bonusType, level) {
+		if (xpBonusIgnore) return 0;
+		const xpBonus = this.loadTable("xpbonus");
+		if (!xpBonus) {
+			xpBonusIgnore = true;
+			return 0;
+		}
+		const col = Math.min(level, xpBonus.getColumnCount());
+		return xpBonus.queryFieldSigned(bonusType, col - 1);
 	}
 
 	/** GetMiscRule (GameData.cpp:995–1001). */

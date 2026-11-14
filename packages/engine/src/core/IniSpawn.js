@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/IniSpawn.cpp core/IniSpawn.h
 // Purpose: INI-driven area spawn scripts and creature placement.
-// Readiness: 40% (partial) / 85% (partial)
+// Readiness: 55% (partial) / 95% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -451,5 +451,52 @@ export class IniSpawn {
 			const critter = this.readCreature(inifile, critters[crittercount]);
 			if (critter.CreFile.length > 0) entry.critters.push(critter);
 		}
+	}
+
+	/** SpawnGroup (IniSpawn.cpp:787–815) — interval + schedule gating, then
+	 * spawn each critter SpawnCount times. SpawnCreature is injected. */
+	spawnGroup(event) {
+		if (event.critters.length === 0) return;
+		const interval = event.interval;
+		const gameTime = this.game?.GameTime ?? 0;
+		// gameTime can be 0 for the first area; don't exit prematurely.
+		if (interval && gameTime && event.lastSpawndate + interval >= gameTime) return;
+		for (const critter of event.critters) {
+			if (!schedule(critter.TimeOfDay, event.lastSpawndate, this.timeStruct)) continue;
+			for (let j = 0; j < critter.SpawnCount; j++) {
+				// try a potentially different location unless specified.
+				if (j === 0 || !(critter.Flags & CF.HOLD_POINT)) this.selectSpawnPoint(critter);
+				this.services.spawnCreature?.(critter);
+			}
+			event.lastSpawndate = gameTime;
+		}
+	}
+
+	/** InitialSpawn (IniSpawn.cpp:817–835). */
+	initialSpawn() {
+		this.spawnGroup(this.enterspawn);
+		for (const local of this.Locals) {
+			this.services.setVariable(this.map, local.Name, local.Value, "LOCALS");
+		}
+		// move the rest of the party if needed.
+		if (!(this.PartySpawnPoint.x === 0 && this.PartySpawnPoint.y === 0)) {
+			const game = this.game;
+			while (game.getPartySize(false) > 1) {
+				const pc = game.getPC(1, false); // skip TNO
+				pc.stop();
+				this.services.moveBetweenAreasCore(pc, this.PartySpawnArea, this.PartySpawnPoint, -1, true);
+				game.leaveParty(pc, false);
+			}
+		}
+	}
+
+	/** ExitSpawn (IniSpawn.cpp:837–840). */
+	exitSpawn() {
+		this.spawnGroup(this.exitspawn);
+	}
+
+	/** CheckSpawn (IniSpawn.cpp:843–848). */
+	checkSpawn() {
+		for (const event of this.eventspawns) this.spawnGroup(event);
 	}
 }

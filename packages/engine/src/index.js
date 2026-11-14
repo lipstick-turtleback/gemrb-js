@@ -72,7 +72,7 @@ export {
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { Factory, FactoryObject } from "./core/Factory.js";
 export { FontManager } from "./core/FontManager.js";
-export { ENP, Game, ProtagonistMode, RestChecks } from "./core/Game.js";
+export { ENP, Game, ProtagonistMode, RestChecks, SX } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
 export { GameScript, ScriptRuntime } from "./core/GameScript/GameScript.js";
 export {
@@ -80,8 +80,11 @@ export {
 	diffCore,
 	GroupType,
 	getGroup,
+	hasItemCore,
 	isInObjectRect,
+	removeStoreItem,
 	seeCore,
+	storeHasItemCore,
 } from "./core/GameScript/GSUtils.js";
 export {
 	getActorObject,
@@ -310,6 +313,7 @@ export {
 	DNJ,
 	DR_IMMUNE,
 	ITEM_AT_MELEE,
+	LR,
 	MAX_FEATV,
 	MAX_LEVEL,
 	MAX_STATS,

@@ -203,6 +203,14 @@ sim stays the behavioral reference until the faithful core swaps in (strangler
 pattern — the demo must play after every round). The web build is the primary
 surface; the engine stays headless-safe.
 
+**Selection rule — simple files first (owner, r377/r404):** each round picks the
+simplest unblocked leaf from the ledger (fewest unported dependencies, then
+smallest LOC; finish partial stubs before new large files) so the difficult
+modules land on ready infrastructure. This runs as a **closed self-improving
+loop** — pick → port → test → record in the ledger → regenerate the report →
+pick again from the refreshed ledger — until the whole engine is an independent,
+dependency-free JS core (roadmap §0 contract, §9).
+
 Where we are right now lives in the generated report, not in this file:
 
 - **Progress (single source of truth):** [`port-status.md`](docs/engine/port-status.md)

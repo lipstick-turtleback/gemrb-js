@@ -24,6 +24,7 @@ import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
+import { RAND } from "../RNG.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { MAX_PATH_TRIES, Movable } from "./Movable.js";
@@ -32,6 +33,9 @@ import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
 export const MAX_STATS = 256; // Actor.h:41
 export const MAX_LEVEL = 128; // Actor.h:42
 export const MAX_FEATV = 4294967295; // Actor.cpp:54 (1<<32 - 1)
+
+// LuckyRoll flags (Actor.h:45–47).
+export const LR = Object.freeze({ CRITICAL: 1, DAMAGELUCK: 2, NEGATIVE: 4 });
 const defaultScheduleTime = bg2TimeStruct();
 
 /** MOD_TYPE — stat modifier types (Actor.h:61–71). */
@@ -762,6 +766,48 @@ export class Actor extends Movable {
 			}
 			this.InternalFlags &= ~IF.USEDSAVE;
 		}
+	}
+
+	/**
+	 * LuckyRoll (Actor.cpp:10866–10920) — luck raises each die's minimum but
+	 * never creates criticals: with LR_CRITICAL an all-1s roll returns 1 and an
+	 * all-max roll returns size*dice; overbearing luck is capped one below the
+	 * critical total. Callers with LR_CRITICAL check for 1 or size*dice.
+	 */
+	luckyRoll(dice, size, add, flags = LR.CRITICAL, opponent = null) {
+		let luck = this.getSafeStat(IE.IE_LUCK) | 0;
+		// damageluck is additive with regular luck (maximized damage, righteous magic)
+		if (flags & LR.DAMAGELUCK) luck += this.getSafeStat(IE.IE_DAMAGELUCK) | 0;
+		// it is always the opponent's luck that decreases the roll
+		if (opponent) luck = (luck - opponent.getSafeStat(IE.IE_LUCK)) | 0;
+		if (flags & LR.NEGATIVE) luck = -luck;
+		if (dice < 1 || size < 1) return Math.max(add + luck, 1);
+
+		let result = 0;
+		let misses = 0;
+		let hits = 0;
+		for (let i = 0; i < dice; i++) {
+			let roll = RAND(1, size);
+			if (roll === 1) misses++;
+			else if (roll === size) hits++;
+			roll += luck;
+			if (roll > size) roll = size;
+			else if (roll < 1) roll = 1;
+			result += roll;
+		}
+
+		const critical = flags & LR.CRITICAL;
+		if (critical && dice === misses) return 1;
+		if (critical && dice === hits) return size * dice;
+		// hack for critical mode: overbearing luck must not cause a critical hit
+		if (critical && result + add >= size * dice) return size * dice - 1;
+		return result + add;
+	}
+
+	/** FaceTarget (Actor.cpp:6644–6648). */
+	faceTarget(target) {
+		if (!target) return;
+		this.setOrientationFromPoints(this.Pos, target.Pos, false);
 	}
 
 	/**

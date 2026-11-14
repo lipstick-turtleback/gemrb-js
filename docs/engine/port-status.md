@@ -96,7 +96,7 @@ these notes are the fine-grained view for the giant files).
 | `core/GameData.cpp`                 | 1,115  | 51  | 1    | partial     | caching/table slice (see GameData.h); remainder is animation/sprite/factory + table init (host presentation, later waves) Explore::Init and AddLOS generate the  |
 | `core/PathFinder.cpp`               | 1,035  | 27  | 8    | partial     | Direct terrain queries, position adjustment, Theta*/A* routes, flee probes, random walk selection and line paths.                                                |
 | `core/Scriptable/Movable.cpp`       | 994    | 28  | 2    | partial     | Walking, repaths, waypoints and fleeing consume scheduler results. Old routes survive while a replacement is queued. Random walking, line movement, stepping and |
-| `core/IniSpawn.cpp`                 | 852    | 13  | 5    | partial     | INI-read pipeline ported (ReadCreature/ReadSpawnEntry/PrepareSpawnPoints/AssignScripts/SelectSpawnPoint/GetDiffMode); spawn execution (SpawnCreature/SpawnGroup/ |
+| `core/IniSpawn.cpp`                 | 852    | 13  | 5    | partial     | INI-read pipeline + spawn scheduling (SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn) ported; SpawnCreature creature-creation + RespawnNameless/SetNamelessDeath r |
 
 ## Curated behavioral ledger (entries)
 

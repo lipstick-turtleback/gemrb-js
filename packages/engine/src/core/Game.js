@@ -31,6 +31,7 @@ const WB_HASWEATHER = 0x200; // Game.h:97
 const regeneration = { name: "State:Regenerating", opcode: -1 };
 export const ProtagonistMode = Object.freeze({ No: 0, Yes: 1, Team: 2 }); // Game.h:48–52
 export const ENP = Object.freeze({ CanMove: 1, OnlySelect: 2, Familiars: 4 }); // Game.h:61–65
+export const SX = Object.freeze({ DIVIDE: 1, CR: 2, COMBAT: 4 }); // ShareXP flags (Game.h:38–40)
 /** RestChecks (Game.h:100–107). */
 export const RestChecks = Object.freeze({
 	NoCheck: 0,

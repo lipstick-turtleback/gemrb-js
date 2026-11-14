@@ -14,6 +14,7 @@ import { ScriptableType, squaredDistance, withinRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags } from "../globals.js";
+import { SLOT } from "../Inventory.js";
 import { DiffMode, RESREF_SIZE } from "../ie_types.js";
 import { clampToOrientation } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
@@ -77,6 +78,59 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 }
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
+
+/** StoreHasItemCore (GSUtils.cpp:217–232). Triggers are deliberately not used
+ * (pst style) — they could create infinite loops. The store stays cached: no
+ * SaveStore since nothing changed. */
+export function storeHasItemCore(storename, itemname, gameData, log = () => {}) {
+	const store = gameData.getStore(storename);
+	if (!store) {
+		log("error", "Store cannot be opened!");
+		return false;
+	}
+	return store.findItem(itemname, false) !== -1;
+}
+
+/** HasItemCore (GSUtils.cpp:370–399) — inventory search, recursing into bags
+ * (a bag's store has the same name as the item). checkItemType is injected
+ * (Interface::CheckItemType, slotmatrix lookup). */
+export function hasItemCore(
+	inventory,
+	itemname,
+	flags,
+	gameData,
+	checkItemType,
+	itemFlags = 0,
+	negate = 0,
+) {
+	if (inventory.hasItem(itemname, flags, itemFlags, negate)) return true;
+	let i = inventory.getSlotCount();
+	while (i--) {
+		const itemslot = inventory.getSlotItem(i);
+		if (!itemslot) continue;
+		const item = gameData.getItem(itemslot.ItemResRef);
+		if (!item) continue;
+		let ret = false;
+		if (checkItemType(item, SLOT.BAG)) {
+			ret = storeHasItemCore(itemslot.ItemResRef, itemname, gameData);
+		}
+		gameData.freeItem(item, itemslot.ItemResRef);
+		if (ret) return true;
+	}
+	return false;
+}
+
+/** RemoveStoreItem (GSUtils.cpp:401–408) — the store changed, so save it. */
+export function removeStoreItem(storeName, itemName, gameData, count = 0, log = () => {}) {
+	const store = gameData.getStore(storeName);
+	if (!store) {
+		log("error", "Store cannot be opened!");
+		return false;
+	}
+	store.removeItemByName(itemName, count);
+	gameData.saveStore(store);
+	return true;
+}
 
 /** IsInObjectRect (GSUtils.cpp:1684–1708). */
 export function isInObjectRect(pos, rect, hasAdditionalRect, third) {
