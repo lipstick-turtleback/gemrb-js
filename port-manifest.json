@@ -5738,9 +5738,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
 			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
-			"round": 467,
-			"notes": "stages 1-8: draw_upon_holy_might/ironskins/cold/crushing/vampiric/chill_touch/chill_touch_panic/recitation/recitation_bad/remove_effects/fade_rgb/lich_touch/blinding_orb/ac_vs_damage_type/animate_dead/summon_monster2 + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers later slices",
-			"portPercent": 40
+			"round": 468,
+			"notes": "stages 1-9: draw_upon_holy_might/ironskins/cold/crushing/vampiric/chill_touch/chill_touch_panic/recitation/recitation_bad/remove_effects/fade_rgb/lich_touch/blinding_orb/ac_vs_damage_type/animate_dead/summon_monster2/iwd_monster_summoning/summon_shadow_monster + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers later slices",
+			"portPercent": 46
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
 			"loc": 262,

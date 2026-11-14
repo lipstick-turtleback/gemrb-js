@@ -353,3 +353,26 @@ test("fx_summon_monster2 uses the 2da table (IWDOpcodes.cpp:653–670)", () => {
 	sm.fn({}, {}, { Parameter2: 99, Parameter1: 1, Pos: { x: 0, y: 0 } });
 	assert.equal(summoned[1], "SLIZARD", "out-of-range resets to 0");
 });
+
+// ── stage 9: iwd_monster_summoning / summon_shadow_monster ──────────────────
+
+test("fx_iwd_monster_summoning + fx_summon_shadow_monster (IWDOpcodes.cpp:526–747)", () => {
+	const summoned = [];
+	const descs = buildIwdOpcodes({
+		getResRefFrom2DA: (name) => [name, "hit", "areahit"],
+		createUnsummonEffect: () => ({}),
+		summonCreature: (monster) => summoned.push(monster),
+	});
+	descs
+		.find((d) => d.name === "IWDMonsterSummoning")
+		.fn({}, {}, { Parameter2: 10, Parameter1: 1, Pos: { x: 0, y: 0 } });
+	assert.equal(summoned[0], "GINSECT");
+	descs
+		.find((d) => d.name === "SummonShadowMonster")
+		.fn({}, {}, { Parameter2: 2, Parameter1: 1, Pos: { x: 0, y: 0 } });
+	assert.equal(summoned[1], "SHADES");
+	descs
+		.find((d) => d.name === "SummonShadowMonster")
+		.fn({}, {}, { Parameter2: 99, Parameter1: 1, Pos: { x: 0, y: 0 } });
+	assert.equal(summoned[2], "SMONSTE", "out-of-range resets to 0");
+});

@@ -1182,3 +1182,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   summon with the no-target/no-area gates) and fx_summon_monster2 (0xf6, the
   11-entry summon_monster 2da with the out-of-range reset) — 2 more pins. The
   getResRefFrom2DA/createUnsummonEffect/summonCreature services arrive via ctx.
+
+## 2026-11-14 — round 468: IWDOpcodes more summoning (Batch 92)
+
+- Advanced `IWDOpcodes` (stage 9): fx_iwd_monster_summoning (0xf0, the 13-entry
+  iwd_monster 2da) and fx_summon_shadow_monster (0xf8, the 3-entry shadow
+  monster 2da) — 1 more pin. Both reuse the summonCreature service via ctx.

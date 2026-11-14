@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 40% (partial)
+// Readiness: 46% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -319,6 +319,24 @@ const summon_monster_2da = [
 	"CWELEMP",
 	"CEELEMM",
 ];
+const IWD_MSC = 13;
+const iwd_monster_2da = [
+	"MSUMMO1",
+	"MSUMMO2",
+	"MSUMMO3",
+	"MSUMMO4",
+	"MSUMMO5",
+	"MSUMMO6",
+	"MSUMMO7",
+	"ASUMMO1",
+	"ASUMMO2",
+	"ASUMMO3",
+	"GINSECT",
+	"CDOOM",
+	"MSUMMOM",
+];
+const IWD_SSM = 3;
+const summon_shadow_monster_2da = ["SMONSTE", "DSMONST", "SHADES"];
 const EAM_SOURCEALLY = 0; // Interface.h:197
 
 /** fx_animate_dead (IWDOpcodes.cpp:587–613). */
@@ -337,6 +355,24 @@ function fx_animate_dead(owner, target, fx, ctx) {
 function fx_summon_monster2(owner, target, fx, ctx) {
 	if (fx.Parameter2 >= IWD_SM2) fx.Parameter2 = 0;
 	const [monster, , areahit] = ctx.getResRefFrom2DA(summon_monster_2da[fx.Parameter2]);
+	const newfx = ctx.createUnsummonEffect(fx);
+	ctx.summonCreature(monster, areahit, owner, target, fx.Pos, EAM_SOURCEALLY, fx.Parameter1, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_iwd_monster_summoning (IWDOpcodes.cpp:526–543). */
+function fx_iwd_monster_summoning(owner, target, fx, ctx) {
+	if (fx.Parameter2 >= IWD_MSC) fx.Parameter2 = 0;
+	const [monster, , areahit] = ctx.getResRefFrom2DA(iwd_monster_2da[fx.Parameter2]);
+	const newfx = ctx.createUnsummonEffect(fx);
+	ctx.summonCreature(monster, areahit, owner, target, fx.Pos, EAM_SOURCEALLY, fx.Parameter1, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_summon_shadow_monster (IWDOpcodes.cpp:730–747). */
+function fx_summon_shadow_monster(owner, target, fx, ctx) {
+	if (fx.Parameter2 >= IWD_SSM) fx.Parameter2 = 0;
+	const [monster, , areahit] = ctx.getResRefFrom2DA(summon_shadow_monster_2da[fx.Parameter2]);
 	const newfx = ctx.createUnsummonEffect(fx);
 	ctx.summonCreature(monster, areahit, owner, target, fx.Pos, EAM_SOURCEALLY, fx.Parameter1, newfx);
 	return FX_RESULT.NOT_APPLIED;
@@ -372,5 +408,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ACvsDamageType", wrap(fx_ac_vs_damage_type_modifier_iwd2), 0, 0x00),
 		makeEffectDesc("AnimateDead", wrap(fx_animate_dead), 0, 0xf3),
 		makeEffectDesc("SummonMonster2", wrap(fx_summon_monster2), 0, 0xf6),
+		makeEffectDesc("IWDMonsterSummoning", wrap(fx_iwd_monster_summoning), 0, 0xf0),
+		makeEffectDesc("SummonShadowMonster", wrap(fx_summon_shadow_monster), 0, 0xf8),
 	];
 }
