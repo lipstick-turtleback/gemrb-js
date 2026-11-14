@@ -1457,3 +1457,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   Persistent(gameTime) filter for save-game serialization, iterator-style
   scan) and GetEffectOrder (the 1-based live-effect position of a given
   effect) — 3 more pins.
+
+## 2026-11-14 — round 501: Actor elevation/script/dialog (Batch 125)
+
+- Advanced `Actor`: GetElevation (the area height lookup), GetScript (the
+  none/empty/skipNone handling), and GetDialog (the evil-EA and NOINT-busy
+  gates) — 3 more pins.

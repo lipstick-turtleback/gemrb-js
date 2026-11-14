@@ -108,3 +108,36 @@ test("GetSpellFailure domination/deaf/armor (Actor.cpp:2587–2611)", () => {
 	a.getFeat = () => 1;
 	assert.equal(a.getSpellFailure(true), 25, "10 + (4-1)*5");
 });
+
+// ── elevation / script / dialog (round 501) ─────────────────────────────────
+
+test("GetElevation from area height (Actor.cpp:2613–2616)", () => {
+	const a = new Actor();
+	assert.equal(a.getElevation(), 0, "no area");
+	a.getCurrentArea = () => ({ getHeight: () => 42 });
+	assert.equal(a.getElevation(), 42);
+});
+
+test("GetScript none/empty handling (Actor.cpp:2618–2629)", () => {
+	const a = new Actor();
+	assert.equal(a.getScript(0), "None", "no script, not empty");
+	assert.equal(a.getScript(0, true), "", "empty flag");
+	a.Scripts[0] = { getName: () => "none" };
+	assert.equal(a.getScript(0, false, true), "", "skipNone");
+	a.Scripts[0] = { getName: () => "myscript" };
+	assert.equal(a.getScript(0), "myscript");
+});
+
+test("GetDialog evil/NOINT gates (Actor.cpp:2631–2648)", () => {
+	const a = new Actor();
+	a.Dialog = "mydialog";
+	assert.equal(a.getDialog(0), "mydialog", "no flags");
+	a.Modified[IE.IE_EA] = IE.EA_EVILCUTOFF;
+	assert.equal(a.getDialog(1), "", "evil blocked");
+	a.Modified[IE.IE_EA] = 0;
+	a.InternalFlags = 32; // IF.NOINT
+	a.CurrentAction = {};
+	assert.equal(a.getDialog(1), "", "busy blocked");
+	a.CurrentAction = null;
+	assert.equal(a.getDialog(1), "mydialog", "not busy");
+});

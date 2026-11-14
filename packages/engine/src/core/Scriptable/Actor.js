@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 45% (partial)
+// Readiness: 48% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -649,6 +649,22 @@ export class Actor extends Movable {
 			else armor -= feat;
 		}
 		return base + armor * 5;
+	}
+
+	/** GetElevation (Actor.cpp:2613–2616). */
+	getElevation() {
+		const area = this.getCurrentArea();
+		return area ? area.getHeight(this.Pos) : 0;
+	}
+
+	/** GetScript (Actor.cpp:2618–2629). */
+	getScript(scriptIndex, empty = false, skipNone = false) {
+		if (this.Scripts[scriptIndex]) {
+			const scriptRef = this.Scripts[scriptIndex].getName();
+			if (skipNone && scriptRef === "none") return "";
+			return scriptRef;
+		}
+		return empty ? "" : "None";
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
