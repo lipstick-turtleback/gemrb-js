@@ -153,3 +153,28 @@ test("GetRandomEnemySeen pc group picks evil (Map.cpp:417–438)", () => {
 	m.services = { getGroup: () => "neutral" };
 	assert.equal(m.getRandomEnemySeen(origin), null, "neutral has no enemies");
 });
+
+// ── ground piles (round 513) ────────────────────────────────────────────────
+
+test("GetPile existing + created container (Map.cpp:440–457)", () => {
+	const m = new AreaMap("test");
+	const existing = { name: "heap_0.0" };
+	m.tileMap = { getContainer: (name) => (name === "heap_0.0" ? existing : null) };
+	assert.equal(m.getPile(new Point(0, 0)), existing);
+	// no existing → create via addContainer
+	const created = { setPos: () => {}, addItem: () => {} };
+	m.tileMap = { getContainer: () => null };
+	m.services = { addContainer: () => created };
+	const pile = m.getPile(new Point(0, 0));
+	assert.equal(pile, created);
+	assert.ok(pile.BBox, "bbox set");
+});
+
+test("AddItemToLocation drops into pile (Map.cpp:459–463)", () => {
+	const m = new AreaMap("test");
+	const added = [];
+	const pile = { addItem: (item) => added.push(item) };
+	m.tileMap = { getContainer: () => pile };
+	m.addItemToLocation(new Point(0, 0), "item1");
+	assert.deepEqual(added, ["item1"]);
+});

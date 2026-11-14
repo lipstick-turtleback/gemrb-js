@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 59% (partial)
+// Readiness: 62% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -277,6 +277,32 @@ export class AreaMap extends Scriptable {
 			return victim;
 		}
 		return null;
+	}
+
+	/** GetPile (Map.cpp:440–457) — the ground pile container at a position. */
+	getPile(position) {
+		const smPos = new SearchmapPoint(position.x, position.y);
+		const pileName = `heap_${smPos.x}.${smPos.y}`;
+		const center = smPos.toNavmapCenter();
+		let container = this.tileMap?.getContainer?.(pileName);
+		if (!container) {
+			container = this.services.addContainer?.(pileName, 4 /* IE_CONTAINER_PILE */, null);
+			if (!container) return null;
+			container.setPos?.(center);
+			// bounding box covers the search square.
+			const upperLeft = smPos.toNavmapOrigin();
+			container.BBox = Region.regionFromPoints(
+				upperLeft,
+				new Point(upperLeft.x + SEARCHMAP_TILE_WIDTH, upperLeft.y + SEARCHMAP_TILE_HEIGHT),
+			);
+		}
+		return container;
+	}
+
+	/** AddItemToLocation (Map.cpp:459–463) — drop an item into the ground pile. */
+	addItemToLocation(position, item) {
+		const container = this.getPile(position);
+		container?.addItem?.(item);
 	}
 
 	getStepTime(actor, game = this.game) {

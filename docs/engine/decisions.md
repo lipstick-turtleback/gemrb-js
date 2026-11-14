@@ -1541,3 +1541,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   encmod kit percent and StrongBack +50%), GetEncumbranceFactor (the 1/2/
   can't-move load bands), and GetArmorFailure/GetTotalArmorFailure (the IWD2
   armor+shield spell-failure sum) — 4 more pins.
+
+## 2026-11-14 — round 513: Map ground piles (Batch 137)
+
+- Advanced `AreaMap`: GetPile (the heap_<x>.<y> pile container lookup with the
+  search-square-centered create + bounding box) and AddItemToLocation (the
+  item drop into the pile) — 2 more pins. The addContainer service arrives via
+  services.

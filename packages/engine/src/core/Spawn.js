@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.h core/Map.cpp
 // Purpose: Area spawn records and authored creature groups.
-// Readiness: 59% (partial)
+// Readiness: 62% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
