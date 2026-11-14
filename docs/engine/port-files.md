@@ -17,13 +17,12 @@ their ledger disposition.
 
 ## Zero
 
-17 files.
+16 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
 | [plugins/INIImporter/INIImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/INIImporter/INIImporter.cpp)       | [INIImporter.js](../../packages/engine/src/plugins/INIImporter/INIImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/INIImporter/INIImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/INIImporter/INIImporter.h)           | [INIImporter.js](../../packages/engine/src/plugins/INIImporter/INIImporter.js)       | —                | parser | not-started | 0%     |
-| [plugins/IWDOpcodes/IWDOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/IWDOpcodes/IWDOpcodes.cpp)           | [IWDOpcodes.js](../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js)          | —                | port   | not-started | 0%     |
 | [plugins/MUSImporter/MUSImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/MUSImporter/MUSImporter.cpp)       | [MUSImporter.js](../../packages/engine/src/plugins/MUSImporter/MUSImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/MUSImporter/MUSImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/MUSImporter/MUSImporter.h)           | [MUSImporter.js](../../packages/engine/src/plugins/MUSImporter/MUSImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/OGGReader/OGGReader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/OGGReader/OGGReader.cpp)               | [OGGReader.js](../../packages/engine/src/plugins/OGGReader/OGGReader.js)             | —                | parser | not-started | 0%     |
@@ -41,7 +40,7 @@ their ledger disposition.
 
 ## Partial
 
-63 files.
+64 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -107,6 +106,7 @@ their ledger disposition.
 | [core/Video/Video.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.cpp)                           | [Video.js](../../packages/engine/src/core/Video/Video.js)                       | —                                                                          | port | partial | 30%        |
 | [core/Video/Video.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.h)                               | [Video.js](../../packages/engine/src/core/Video/Video.js)                       | —                                                                          | port | partial | 30%        |
 | [plugins/FXOpcodes/FXOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/FXOpcodes/FXOpcodes.cpp)     | [FXOpcodes.js](../../packages/engine/src/plugins/FXOpcodes/FXOpcodes.js)        | [handlers.js](../../packages/engine/src/plugins/FXOpcodes/handlers.js)     | port | partial | Unmeasured |
+| [plugins/IWDOpcodes/IWDOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/IWDOpcodes/IWDOpcodes.cpp) | [IWDOpcodes.js](../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js)     | —                                                                          | port | partial | 3%         |
 | [plugins/PSTOpcodes/PSTOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PSTOpcodes/PSTOpcodes.cpp) | [PSTOpcodes.js](../../packages/engine/src/plugins/PSTOpcodes/PSTOpcodes.js)     | —                                                                          | port | partial | 5%         |
 
 ## Complete

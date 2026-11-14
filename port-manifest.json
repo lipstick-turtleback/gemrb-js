@@ -5735,8 +5735,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 3,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
+			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
+			"round": 434,
+			"notes": "stage 1: fx_draw_upon_holy_might(84)/fx_ironskins(da)/fx_cold_damage(ea)/fx_crushing_damage(ed) + buildIwdOpcodes; remaining IWD handlers later slices",
+			"portPercent": 3
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
 			"loc": 262,

@@ -890,3 +890,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the state bit is already set) and the embalm healing roll (CasterLevel*2 with
   Parameter2, else Roll(1,6,1)). The remaining ~27 PST handlers land in later
   slices.
+
+## 2026-11-14 — round 434: IWDOpcodes stage 1 (Batch 58)
+
+- Began `IWDOpcodes` (`partial`, stage 1): fx_draw_upon_holy_might (0x84),
+  fx_ironskins (0xda, both the ironskins and iwd2-stoneskins branches with the
+  CasterLevel*10 cap at 150), fx_cold_damage (0xea), fx_crushing_damage (0xed) +
+  buildIwdOpcodes registration — 5 pins
+  ([batch58-iwdopcodes.test.js](../../packages/engine/test/batch58-iwdopcodes.test.js)).
+  They ride the Actor setSpellState/stat/damage engine, following the FXOpcodes
+  handler pattern.
+- **Milestone: every `port`-kind file is now started** (zero not-started port
+  files). The remaining work is deepening the partial stubs (the opcode-handler
+  slices, CharAnimations/Projectile/Actor methods, etc.) to full parity.

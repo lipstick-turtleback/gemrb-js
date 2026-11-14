@@ -1,0 +1,84 @@
+// Batch 58 IWDOpcodes stage 1 (round 434): fx_draw_upon_holy_might (84),
+// fx_ironskins (da), fx_cold_damage (ea), fx_crushing_damage (ed) — the
+// IWD-specific effect opcodes riding the Actor state/stat/damage engine.
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { buildIwdOpcodes, DAMAGE, FX_RESULT, IE, PI } from "../src/index.js";
+
+const mkTarget = () => {
+	const stats = { [IE.IE_STR]: 10, [IE.IE_CON]: 10, [IE.IE_DEX]: 10, [IE.IE_STONESKINS]: 0 };
+	return {
+		stats,
+		spellStates: new Set(),
+		icons: [],
+		damageArgs: null,
+		getStat(s) {
+			return stats[s] ?? 0;
+		},
+		setStat(s, v) {
+			stats[s] = v;
+		},
+		setSpellState(ss) {
+			if (this.spellStates.has(ss)) return true;
+			this.spellStates.add(ss);
+			return false;
+		},
+		addPortraitIcon(i) {
+			this.icons.push(i);
+		},
+		damage(...args) {
+			this.damageArgs = args;
+		},
+	};
+};
+const getDesc = (name) => buildIwdOpcodes().find((d) => d.name === name);
+
+test("IWD opcode registration (IWDOpcodes.cpp)", () => {
+	assert.equal(getDesc("DrawUponHolyMight").opcode, 0x84);
+	assert.equal(getDesc("IronSkins").opcode, 0xda);
+	assert.equal(getDesc("ColdDamage").opcode, 0xea);
+	assert.equal(getDesc("CrushingDamage").opcode, 0xed);
+});
+
+test("fx_draw_upon_holy_might adds STR/CON/DEX (IWDOpcodes.cpp:416–424)", () => {
+	const t = mkTarget();
+	const res = getDesc("DrawUponHolyMight").fn(null, t, { Parameter1: 2 });
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(t.getStat(IE.IE_STR), 12);
+	assert.equal(t.getStat(IE.IE_CON), 12);
+	assert.equal(t.getStat(IE.IE_DEX), 12);
+	assert.equal(getDesc("DrawUponHolyMight").fn(null, t, { Parameter1: 2 }), FX_RESULT.NOT_APPLIED);
+});
+
+test("fx_ironskins ironskins branch (IWDOpcodes.cpp:432–440)", () => {
+	const t = mkTarget();
+	const res = getDesc("IronSkins").fn(null, t, { Parameter1: 5, Parameter2: 1 });
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(t.getStat(IE.IE_STONESKINS), 5);
+	assert.ok(t.spellStates.has(PI.SS_IRONSKIN));
+	assert.ok(t.icons.includes(PI.IRONSKIN));
+});
+
+test("fx_ironskins stoneskins branch (IWDOpcodes.cpp:442–455)", () => {
+	const t = mkTarget();
+	const fx = { Parameter1: 0, Parameter2: 0, FirstApply: true, CasterLevel: 20, Parameter3: 0 };
+	const res = getDesc("IronSkins").fn(null, t, fx);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(fx.Parameter3, 150, "CasterLevel*10 capped at 150");
+	assert.ok(t.spellStates.has(PI.SS_STONESKIN));
+	assert.ok(t.icons.includes(PI.STONESKIN_IWD));
+});
+
+test("fx_cold_damage / fx_crushing_damage (IWDOpcodes.cpp:474–522)", () => {
+	const t = mkTarget();
+	const owner = {};
+	const fx = { Parameter1: 7, IsVariable: 0, SavingThrowType: 0 };
+	assert.equal(getDesc("ColdDamage").fn(owner, t, fx), FX_RESULT.NOT_APPLIED);
+	assert.equal(t.damageArgs[0], 7);
+	assert.equal(t.damageArgs[1], DAMAGE.DAMAGE_COLD);
+	assert.equal(getDesc("CrushingDamage").fn(owner, t, fx), FX_RESULT.NOT_APPLIED);
+	assert.equal(t.damageArgs[1], DAMAGE.DAMAGE_CRUSHING);
+});
