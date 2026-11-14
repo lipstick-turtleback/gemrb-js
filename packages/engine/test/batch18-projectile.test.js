@@ -10,6 +10,7 @@ import test from "node:test";
 
 import {
 	ConeShape,
+	GA,
 	PAF,
 	PEF,
 	Point,
@@ -19,6 +20,7 @@ import {
 	ProjectileState,
 	PSF,
 	PTF,
+	ScriptableType,
 } from "../src/index.js";
 
 // ── data shape ──────────────────────────────────────────────────────────────
@@ -293,4 +295,47 @@ test("GetNextTravelState DELAY countdown (Projectile.cpp:563–568)", () => {
 	p.extensionDelay = 2;
 	assert.equal(p.getNextTravelState(), ProjectileState.TRAVELLING);
 	assert.equal(p.extensionDelay, 1);
+});
+
+// ── stage 5: CalculateTargetFlag ────────────────────────────────────────────
+
+test("CalculateTargetFlag base + enemy/party targeting (Projectile.cpp:908–966)", () => {
+	const p = new Projectile();
+	p.area = {
+		getScriptableByGlobalID: () => ({ Type: ScriptableType.ST_ACTOR, getStat: () => 10 }),
+	};
+	assert.equal(
+		p.calculateTargetFlag(),
+		GA.NO_DEAD | GA.NO_UNSCHEDULED,
+		"no extension, good caster",
+	);
+	p.Extension = new ProjectileExtension();
+	p.Extension.AFlags = PAF.ENEMY;
+	const f = p.calculateTargetFlag();
+	assert.ok(f & GA.NO_NEUTRAL);
+	assert.ok(f & GA.NO_ALLY);
+	p.Extension.AFlags = PAF.INANIMATE;
+	assert.equal(p.calculateTargetFlag() & GA.NO_DEAD, 0, "inanimate affects dead");
+});
+
+test("CalculateTargetFlag invert + neutral caster (Projectile.cpp:940–965)", () => {
+	const p = new Projectile();
+	p.Extension = new ProjectileExtension();
+	p.Extension.AFlags = PAF.ENEMY;
+	p.Extension.APFlags = 2048; // APF_INVERT_TARGET
+	p.area = {
+		getScriptableByGlobalID: () => ({ Type: ScriptableType.ST_ACTOR, getStat: () => 10 }),
+	};
+	const f = p.calculateTargetFlag();
+	assert.ok(f & GA.NO_ENEMY, "invert flips ally/enemy");
+	// neutral caster casting enemy-target → everyone an enemy
+	const p2 = new Projectile();
+	p2.Extension = new ProjectileExtension();
+	p2.Extension.AFlags = PAF.ENEMY;
+	p2.Caster = 1;
+	p2.area = {
+		getScriptableByGlobalID: () => ({ Type: ScriptableType.ST_ACTOR, getStat: () => 100 }),
+	};
+	const f2 = p2.calculateTargetFlag();
+	assert.ok(f2 & GA.NO_NEUTRAL);
 });

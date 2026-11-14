@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 55% (partial)
+// Readiness: 62% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,7 +21,8 @@
 // EndTravel, CreateAnimations, GetStartOffset, SetupWall. The ProjectileServer,
 // Map (area) and game services are injected.
 
-import { distance } from "./Core.js";
+import { GA, IE } from "../includes/ie_stats.js";
+import { distance, ScriptableType } from "./Core.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
 import { ieStrRef } from "./ie_types.js";
 import {
@@ -582,6 +583,51 @@ export class Projectile {
 		}
 		return this.endTravel();
 	}
+
+	/** CalculateTargetFlag (Projectile.cpp:908–966) — the GA target-selection mask. */
+	calculateTargetFlag() {
+		let flags = GA.NO_DEAD | GA.NO_UNSCHEDULED;
+		let checkingEA = false;
+		if (this.Extension) {
+			if (this.Extension.AFlags & PAF.NO_WALL) flags |= GA.NO_LOS;
+			// projectiles don't affect dead/inanimate normally.
+			if (this.Extension.AFlags & PAF.INANIMATE) flags &= ~GA.NO_DEAD;
+			switch (this.Extension.AFlags & PAF.TARGET) {
+				case PAF.ENEMY:
+					flags |= GA.NO_NEUTRAL | GA.NO_ALLY;
+					break;
+				case PAF.PARTY: // doesn't exist in IE
+					flags |= GA.NO_ENEMY;
+					break;
+				case PAF.TARGET:
+					flags |= GA.NO_NEUTRAL | GA.NO_ENEMY;
+					break;
+				default:
+					return flags;
+			}
+			if (this.Extension.AFlags & PAF.TARGET) checkingEA = true;
+			// the only way to affect neutrals and enemies.
+			if (this.Extension.APFlags & APF_INVERT_TARGET) flags ^= GA.NO_ALLY | GA.NO_ENEMY;
+		}
+		const caster = this.area?.getScriptableByGlobalID?.(this.Caster);
+		const act = caster && caster.Type === ScriptableType.ST_ACTOR ? caster : null;
+		if (caster && (!checkingEA || (act && act.getStat(IE.IE_EA) < IE.EA_GOODCUTOFF))) return flags;
+		// iwd2 ar6050 has doors casting chain lightning; doors have no enemies.
+		if (caster && caster.Type === ScriptableType.ST_DOOR && checkingEA) return flags;
+		// make everyone an enemy of neutrals.
+		if (
+			act &&
+			checkingEA &&
+			act.getStat(IE.IE_EA) > IE.EA_GOODCUTOFF &&
+			act.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF
+		) {
+			if ((this.Extension.AFlags & PAF.TARGET) === PAF.ENEMY)
+				return GA.NO_NEUTRAL | (flags & GA.NO_LOS);
+			if ((this.Extension.AFlags & PAF.TARGET) === PAF.TARGET)
+				return GA.NO_ALLY | GA.NO_ENEMY | (flags & GA.NO_LOS);
+		}
+		return flags ^ (GA.NO_ALLY | GA.NO_ENEMY);
+	}
 }
 
 /** PAF — projectile area flags (Projectile.h:98–113). */
@@ -599,4 +645,8 @@ export const PAF = Object.freeze({
 	LEV_CLERIC: 512,
 	CONE: 2048,
 	DELAY: 0x4000,
+	NO_WALL: 0x1000,
 });
+
+// APF_INVERT_TARGET (Projectile.h:142).
+const APF_INVERT_TARGET = 2048;

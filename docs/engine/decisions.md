@@ -1129,3 +1129,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   fx_detect_evil (0xd2, the 50+25/level duration fix capped at 300, and the
   periodic Color:BriefRGB pulse in range via AffectAllInRange) — 2 more pins.
   The setVariable/convertTiming/affectAllInRange services arrive via ctx.
+
+## 2026-11-14 — round 461: Projectile CalculateTargetFlag (Batch 85)
+
+- Advanced `Projectile` (stage 5): CalculateTargetFlag — the GA target-selection
+  mask (NO_DEAD/NO_UNSCHEDULED base, the NO_WALL/INANIMATE/ENEMY/PARTY/TARGET
+  branches, APF_INVERT_TARGET, and the neutral-caster "everyone an enemy"
+  special case) — 2 more pins. Reused the existing GA enum from ie_stats.js
+  (added PAF_NO_WALL); the area.getScriptableByGlobalID service is injected.
