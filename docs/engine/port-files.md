@@ -17,12 +17,11 @@ their ledger disposition.
 
 ## Zero
 
-39 files.
+38 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
 | [core/CharAnimations.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.h)                                   | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)                | —                | port   | not-started | 0%     |
-| [core/DisplayMessage.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.h)                                   | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)                | —                | port   | not-started | 0%     |
 | [core/EnumIndex.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EnumIndex.h)                                             | [EnumIndex.js](../../packages/engine/src/core/EnumIndex.js)                          | —                | port   | not-started | 0%     |
 | [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                                     | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                      | —                | port   | not-started | 0%     |
 | [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
@@ -63,12 +62,13 @@ their ledger disposition.
 
 ## Partial
 
-56 files.
+57 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
 | [core/CharAnimations.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.cpp)                     | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)           | —                                                                          | port | partial | 3%         |
-| [core/DisplayMessage.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.cpp)                     | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)           | —                                                                          | port | partial | Unmeasured |
+| [core/DisplayMessage.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.cpp)                     | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)           | —                                                                          | port | partial | 35%        |
+| [core/DisplayMessage.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/DisplayMessage.h)                         | [DisplayMessage.js](../../packages/engine/src/core/DisplayMessage.js)           | —                                                                          | port | partial | 40%        |
 | [core/EffectQueue.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.cpp)                           | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | Unmeasured |
 | [core/EffectQueue.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.h)                               | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | Unmeasured |
 | [core/FogRenderer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.h)                               | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                 | [Explore.js](../../packages/engine/src/core/Explore.js)                    | port | partial | Unmeasured |

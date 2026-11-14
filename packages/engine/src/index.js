@@ -44,6 +44,16 @@ export { Dialog } from "./core/Dialog.js";
 export { DialogHandler } from "./core/DialogHandler.js";
 export { DialogMgr } from "./core/DialogMgr.js";
 export {
+	DisplayMessage,
+	format,
+	formatAction,
+	formatName,
+	formatNameString,
+	formatSimple,
+	formatValue,
+	GUIColors,
+} from "./core/DisplayMessage.js";
+export {
 	Effect,
 	FX_DURATION,
 	FX_RESIST,

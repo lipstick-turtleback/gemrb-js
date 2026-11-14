@@ -618,3 +618,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Fixed CONFIG_INT to cast to the field's type (bool fields become bool, matching
   INT(atoi(...))). Kept the quirk: AbsoluteGemRBPath is set by LoadFromArgs but
   not mapped by LoadFromDictionary, so it falls through into vars.
+
+## 2026-11-14 — round 411: DisplayMessage stage 1 (Batch 35)
+
+- Began `DisplayMessage` (the console/overhead message dispatcher) — stage 1
+  (`partial`): GUIColors (27 colors), the markup format strings, GetAllColors/
+  GetColorName/GetColor (colors.2da), GetSpeakerColor (the speaker's major
+  color with the too-dark clamp), and the display dispatch — 6 pins
+  ([batch35-displaymessage.test.js](../../packages/engine/test/batch35-displaymessage.test.js)).
+- Deviations: the GUI sink (TextArea/Label), GetPalette16/GetString/GetColor and
+  gamedata.LoadTable are injected (the host renders to DOM/canvas per the
+  rendering-layer split). GetSpeakerColor returns {name, color} (C++ out-param).
+- Stage 2 (deferred): the StrRefs HCStrings table (PST personalized strings)
+  and the DisplayConstantString* family.

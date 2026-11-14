@@ -1589,15 +1589,23 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "partial",
-			"portPercent": null
+			"target": "packages/engine/src/core/DisplayMessage.js",
+			"tests": ["packages/engine/test/batch35-displaymessage.test.js"],
+			"round": 411,
+			"notes": "GetAllColors/GetColorName/GetColor/GetSpeakerColor/DisplayMarkupString/DisplayString ported; StrRefs + DisplayConstantString family remain",
+			"portPercent": 35
 		},
 		"core/DisplayMessage.h": {
 			"loc": 142,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/DisplayMessage.js",
+			"tests": ["packages/engine/test/batch35-displaymessage.test.js"],
+			"round": 411,
+			"notes": "stage 1: GUIColors + markup formats + color lookup + speaker color + display dispatch (GUI sink injected); StrRefs HCStrings table + DisplayConstantString family stage 2",
+			"portPercent": 40
 		},
 		"core/Effect.cpp": {
 			"loc": 187,
