@@ -3631,7 +3631,11 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null
+			"target": "packages/engine/src/core/Scriptable/Container.js",
+			"round": 530,
+			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw/RefreshGroundIcons rendering host-side",
+			"tests": ["packages/engine/test/batch65-container.test.js"],
+			"portPercent": 80
 		},
 		"core/Scriptable/Container.h": {
 			"loc": 66,
@@ -3639,7 +3643,9 @@
 			"kind": "port",
 			"wave": 2,
 			"status": "partial",
-			"portPercent": null
+			"target": "packages/engine/src/core/Scriptable/Container.js",
+			"round": 530,
+			"portPercent": 85
 		},
 		"core/Scriptable/Door.cpp": {
 			"loc": 389,

@@ -1669,3 +1669,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GetSize, and the per-channel elevation/lighting/material storage — 5 more
   pins. These back Map.getHeight/getLighting. Assessed the previously-unmeasured
   TileProps.cpp at 70% (CopyFrom/MakeEmpty/OwningTileProps image plumbing remains).
+
+## 2026-11-14 — round 530: Container class (Batch 154)
+
+- Ported the `Container` class (was an 8-line stub): lock flags (CONT_LOCKED/
+  RESET/DISABLED), AddItem/RemoveItem with ground-pile icon refresh, GetCursor
+  (disabled/pick/locked arms), CanDetectTrap, and the TryPickLock/TryBashLock/
+  TryUnlock overrides that unlock on success — 6 more pins. Fixed the ledger
+  target (was unset) and assessed Container.cpp at 80% (Draw/RefreshGroundIcons
+  rendering host-side).

@@ -406,6 +406,13 @@ export {
 	WEAPON,
 } from "./core/Scriptable/Actor.js";
 export { ArmorClass, setBonusInternal, ToHitStats } from "./core/Scriptable/CombatInfo.js";
+export {
+	CONT_DISABLED,
+	CONT_LOCKED,
+	CONT_RESET,
+	Container,
+	IE_CONTAINER_PILE,
+} from "./core/Scriptable/Container.js";
 export { Highlightable } from "./core/Scriptable/Highlightable.js";
 export { InfoPoint } from "./core/Scriptable/InfoPoint.js";
 export {

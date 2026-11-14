@@ -30,11 +30,11 @@ Weighting each partial file by its assessed `portPercent` gives the honest figur
 
 | Measure                                                       | LOC    | % of must-port |
 | ------------------------------------------------------------- | ------ | -------------- |
-| **Realistic done** (full files + assessed partial slices)     | 71,389 | **55.4%**      |
-| Remaining (realistic)                                         | 57,473 | 44.6%          |
-| · of which unassessed partials (28 files, counted as 0 above) | 45,259 | 35.1%          |
+| **Realistic done** (full files + assessed partial slices)     | 71,590 | **55.6%**      |
+| Remaining (realistic)                                         | 57,272 | 44.4%          |
+| · of which unassessed partials (26 files, counted as 0 above) | 45,012 | 34.9%          |
 
-Because 28 partial files (45,259 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **55.4% (conservative) – 90.5% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
+Because 26 partial files (45,012 LOC) have behavioral coverage but no assessed faithful-port percentage, the true figure lies in the range **55.6% (conservative) – 90.5% (if all unassessed partials were complete)**. Assessing those files is the top priority to tighten the estimate.
 
 ### Effect-queue opcode census (live)
 
