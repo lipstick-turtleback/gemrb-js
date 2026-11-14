@@ -1507,3 +1507,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ranged penalty, the ReverseToHit sign flip, and the rapid-shot full-BAB
   attack — 1 more pin. Added WEAPON_FIST/WEAPON_LEFTHAND and imported
   withinPersonalRange.
+
+## 2026-11-14 — round 508: Actor melee/racial bonuses (Batch 132)
+
+- Advanced `Actor`: MeleePenalty (the monk exemption + unarmed -4) and
+  GetRacialEnemyBonus (the BG +4 and the IWD2 (ranger-level+4)/5 with the
+  seven-slot secondary hated-race progression) — 2 more pins. These fill the
+  target-relative arms GetToHit calls.

@@ -247,3 +247,29 @@ test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2478–2481)", () =
 	a.meleePenalty = () => 0;
 	assert.equal(a.getToHit(1, target), 4, "melee vs ranged +4");
 });
+
+// ── melee penalty / racial enemy (round 508) ────────────────────────────────
+
+test("MeleePenalty monk/fists (Actor.cpp:2529–2534)", () => {
+	const a = new Actor();
+	a.services = { getMonkLevel: () => 3, inventory: { fistsEquipped: () => true } };
+	assert.equal(a.meleePenalty(), 0, "monk no penalty");
+	a.services = { getMonkLevel: () => 0, inventory: { fistsEquipped: () => true } };
+	assert.equal(a.meleePenalty(), -4, "unarmed non-monk");
+	a.services = { getMonkLevel: () => 0, inventory: { fistsEquipped: () => false } };
+	assert.equal(a.meleePenalty(), 0);
+});
+
+test("GetRacialEnemyBonus BG/IWD2 (Actor.cpp:2536–2560)", () => {
+	const a = new Actor();
+	a.Modified[IE.IE_HATEDRACE] = 5;
+	const target = { Modified: { [IE.IE_RACE]: 5 } };
+	assert.equal(a.getRacialEnemyBonus(target), 4, "BG +4");
+	assert.equal(a.getRacialEnemyBonus(null), 0);
+	a.third = true;
+	a.services = { getRangerLevel: () => 6 };
+	assert.equal(a.getRacialEnemyBonus(target), 2, "(6+4)/5 = 2");
+	a.Modified[IE.IE_HATEDRACE] = 0;
+	a.Modified[IE.IE_HATEDRACE2] = 5; // first secondary enemy
+	assert.equal(a.getRacialEnemyBonus(target), 1, "2 - 0 - 1");
+});

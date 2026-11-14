@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 56% (partial)
+// Readiness: 58% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -853,6 +853,36 @@ export class Actor extends Movable {
 			else if (rapid) attacknum = 0; // get max to hit
 		}
 		return this.ToHit.GetTotalForAttackNum(attacknum);
+	}
+
+	/** MeleePenalty (Actor.cpp:2529–2534) — unarmed non-monk penalty. */
+	meleePenalty() {
+		const s = this.services;
+		if (s.getMonkLevel?.(this)) return 0;
+		const inventory = this.inventory ?? s.inventory;
+		if (inventory?.fistsEquipped?.()) return -4;
+		return 0;
+	}
+
+	/** GetRacialEnemyBonus (Actor.cpp:2536–2560) — ranger hated-race bonus. */
+	getRacialEnemyBonus(target) {
+		if (!target) return 0;
+		const s = this.services;
+		if (this.third) {
+			const level = s.getRangerLevel?.(this) ?? 0;
+			if (this.Modified[IE.IE_HATEDRACE] === target.Modified[IE.IE_RACE]) {
+				return Math.floor((level + 4) / 5);
+			}
+			// iwd2 supports multiple racial enemies via level progression.
+			for (let i = 0; i < 7; i++) {
+				if (this.Modified[IE.IE_HATEDRACE2 + i] === target.Modified[IE.IE_RACE]) {
+					return Math.floor((level + 4) / 5) - i - 1;
+				}
+			}
+			return 0;
+		}
+		if (this.Modified[IE.IE_HATEDRACE] === target.Modified[IE.IE_RACE]) return 4;
+		return 0;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
