@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { decodeRLEData, findRLEPos } from "../src/index.js";
+import { Direction, decodeRLEData, findRLEPos, RLEIterator } from "../src/index.js";
 
 test("DecodeRLEData literal pixels (RLE.h:27–31)", () => {
 	const out = decodeRLEData(Uint8Array.from([1, 2, 3]), { w: 3, h: 1 }, 0);
@@ -46,4 +46,48 @@ test("FindRLEPos skips a colorKey run (RLE.h:43–45)", () => {
 	// run of 3 zeros (pixels 0..2), then pixel 3 at byte index 2.
 	const data = Uint8Array.from([0, 2, 5]);
 	assert.equal(findRLEPos(data, 4, { x: 3, y: 0 }, 0), 2);
+});
+
+// ── RLEIterator (RLE.h:52–135) ──────────────────────────────────────────────
+
+const mkIter = (xdir = Direction.Forward, ydir = Direction.Forward) =>
+	new RLEIterator(Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]), xdir, ydir, { w: 4, h: 2 }, 0);
+
+test("RLEIterator position init (RLE.h:55–60, Pixels.h:329–341)", () => {
+	assert.deepEqual(mkIter().position(), { x: 0, y: 0 });
+	assert.deepEqual(mkIter(Direction.Reverse, Direction.Reverse).position(), { x: 3, y: 1 });
+});
+
+test("RLEIterator advance navigation + wrap (RLE.h:66–92)", () => {
+	const it = mkIter();
+	it.advance(1);
+	assert.equal(it.position().x, 1);
+	it.advance(3);
+	assert.deepEqual(it.position(), { x: 0, y: 1 }, "row wrap");
+	it.advance(0);
+	assert.deepEqual(it.position(), { x: 0, y: 1 }, "no-op");
+	// NOTE: leftward advance over literal pixels loops in upstream too
+	// (--pixelsToAdvance moves away from 0); only forward is exercised here.
+});
+
+test("RLEIterator advance across a colorKey run (RLE.h:93–122)", () => {
+	// 8 transparent pixels (colorkey 0, count 7) then a literal.
+	const it = new RLEIterator(
+		Uint8Array.from([0, 7, 9]),
+		Direction.Forward,
+		Direction.Forward,
+		{ w: 8, h: 1 },
+		0,
+	);
+	it.advance(5);
+	assert.equal(it.position().x, 5);
+	assert.ok(it.transQueue > 0, "inside the run");
+});
+
+test("RLEIterator clone copies state (RLE.h:62–65)", () => {
+	const it = mkIter();
+	it.advance(2);
+	const c = it.clone();
+	assert.deepEqual(c.position(), it.position());
+	assert.equal(c.dataPos, it.dataPos);
 });

@@ -4585,12 +4585,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "partial",
+			"status": "verified",
 			"target": "packages/engine/src/core/Video/RLE.js",
 			"tests": ["packages/engine/test/batch23-rle.test.js"],
-			"round": 399,
-			"notes": "DecodeRLEData + FindRLEPos decoders ported (BAM/MOS foundation); RLEIterator deferred to the PixelIterator base (Video/Pixels.h)",
-			"portPercent": 50
+			"round": 416,
+			"notes": "DecodeRLEData + FindRLEPos decoders + RLEIterator (RLE-aware pixel navigation, PixelIterator base fields inlined); leftward-over-literals advance loops (upstream quirk kept)",
+			"portPercent": 100
 		},
 		"core/Video/Video.cpp": {
 			"loc": 347,

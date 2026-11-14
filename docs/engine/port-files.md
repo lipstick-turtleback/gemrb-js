@@ -62,7 +62,7 @@ their ledger disposition.
 
 ## Partial
 
-52 files.
+51 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -116,12 +116,11 @@ their ledger disposition.
 | [core/TileProps.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileProps.h)                                   | [TileProps.js](../../packages/engine/src/core/TileProps.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/TraversabilityCache.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TraversabilityCache.cpp)           | [TraversabilityCache.js](../../packages/engine/src/core/TraversabilityCache.js) | —                                                                          | port | partial | Unmeasured |
 | [core/TraversabilityCache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TraversabilityCache.h)               | [TraversabilityCache.js](../../packages/engine/src/core/TraversabilityCache.js) | —                                                                          | port | partial | Unmeasured |
-| [core/Video/RLE.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/RLE.h)                                   | [RLE.js](../../packages/engine/src/core/Video/RLE.js)                           | —                                                                          | port | partial | 50%        |
 | [plugins/FXOpcodes/FXOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/FXOpcodes/FXOpcodes.cpp)     | [FXOpcodes.js](../../packages/engine/src/plugins/FXOpcodes/FXOpcodes.js)        | [handlers.js](../../packages/engine/src/plugins/FXOpcodes/handlers.js)     | port | partial | Unmeasured |
 
 ## Complete
 
-231 files.
+232 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -278,6 +277,7 @@ their ledger disposition.
 | [core/TypeID.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TypeID.h)                                                   | [TypeID.js](../../packages/engine/src/core/TypeID.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/VEFObject.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/VEFObject.cpp)                                         | [VEFObject.js](../../packages/engine/src/core/VEFObject.js)                          | —                                                                     | port   | verified | 100%   |
 | [core/VEFObject.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/VEFObject.h)                                             | [VEFObject.js](../../packages/engine/src/core/VEFObject.js)                          | —                                                                     | port   | verified | 100%   |
+| [core/Video/RLE.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/RLE.h)                                             | [RLE.js](../../packages/engine/src/core/Video/RLE.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/WorldMap.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/WorldMap.cpp)                                           | [WorldMap.js](../../packages/engine/src/core/WorldMap.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/WorldMap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/WorldMap.h)                                               | [WorldMap.js](../../packages/engine/src/core/WorldMap.js)                            | —                                                                     | port   | verified | 100%   |
 | [core/WorldMapMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/WorldMapMgr.h)                                         | —                                                                                    | [ResourceMgr.js](../../packages/engine/src/core/ResourceMgr.js)       | port   | verified | 100%   |

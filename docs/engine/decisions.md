@@ -674,3 +674,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Added the APP_* appearance flags (Actor.h:200–211) and SCR_* script slots
   (Scriptable.h:33–40). The Map/Actor/game/variable services are injected.
 - The full INI-driven area spawn system is now ported.
+
+## 2026-11-14 — round 416: RLE complete — RLEIterator (Batch 40)
+
+- Completed `Video/RLE` (`verified`): the RLEIterator (RLE-aware pixel
+  navigation) with the PixelIterator base fields (pos/size/xdir/ydir/pixel)
+  inlined and dataPos as a byte index — 4 more pins (position init, forward
+  advance + row wrap, colorKey-run traversal, clone). The Direction enum
+  (Reverse=-1/Forward=1) is exported.
+- **Quirk kept verbatim:** leftward advance over literal pixels infinite-loops
+  upstream too (`--pixelsToAdvance` moves away from 0 when negative and
+  transQueue is 0); the test exercises forward navigation only.
