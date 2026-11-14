@@ -4,17 +4,24 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 import { GA } from "../includes/ie_stats.js";
 import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
-import { withinRange } from "./Core.js";
+import { distance, withinRange } from "./Core.js";
 import { area2, squaredDistance } from "./Geometry.js";
-import { getOrient, nextOrientation, orientedOffset, prevOrientation } from "./Orientation.js";
+import {
+	getOrient,
+	nextOrientation,
+	orientedOffset,
+	prevOrientation,
+	reflectOrientation,
+} from "./Orientation.js";
 import {
 	Point,
+	SEARCHMAP_TILE_DIAGONAL,
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 	SearchmapPoint,
 	Size,
 } from "./Region.js";
-import { RandomFlip } from "./RNG.js";
+import { RAND, RandomFlip } from "./RNG.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
 import { ACTOR_TOKEN, computeActorFootprint, SOLID_ACTOR_TOKEN } from "./TraversabilityCache.js";
 
@@ -31,6 +38,201 @@ const neighbors = [
 ];
 const COST_SCALE = 256; // PathFinder.cpp:42–50
 const f = Math.fround;
+// biome-ignore lint/suspicious/noApproximativeNumericConstant: GemRB stores the rounded component (PathFinder.cpp:53–54).
+const DIAGONAL_COMPONENT = 0.707;
+const randomX = [
+	0,
+	-0.383,
+	-DIAGONAL_COMPONENT,
+	-0.924,
+	-1,
+	-0.924,
+	-DIAGONAL_COMPONENT,
+	-0.383,
+	0,
+	0.383,
+	DIAGONAL_COMPONENT,
+	0.924,
+	1,
+	0.924,
+	DIAGONAL_COMPONENT,
+	0.383,
+];
+const randomY = [
+	1,
+	0.924,
+	DIAGONAL_COMPONENT,
+	0.383,
+	0,
+	-0.383,
+	-DIAGONAL_COMPONENT,
+	-0.924,
+	-1,
+	-0.924,
+	-DIAGONAL_COMPONENT,
+	-0.383,
+	0,
+	0.383,
+	DIAGONAL_COMPONENT,
+	0.924,
+];
+export const GL = Object.freeze({ NORMAL: 0, PASS: 1, REBOUND: 2 }); // Map.h:111–114
+
+/** ScaleDeltas and NormalizeDeltas (PathFinder.cpp:612–637). */
+export function scaleDeltas(dx, dy, factor) {
+	if (!dx && !dy) return [0, 0];
+	const length = f(Math.hypot(f(dx / SEARCHMAP_TILE_WIDTH), f(dy / SEARCHMAP_TILE_HEIGHT)));
+	const scale = Math.min(f(f(2 / SEARCHMAP_TILE_WIDTH / length) * factor), 1);
+	return [f(dx * scale), f(dy * scale)];
+}
+
+function normalizeDeltas(dx, dy, factor) {
+	return scaleDeltas(dx, dy, factor).map((value) => Math.sign(value) * Math.ceil(Math.abs(value)));
+}
+
+const limitSquared = (length) => {
+	const pixels = Math.imul(length, SEARCHMAP_TILE_DIAGONAL);
+	return Math.imul(pixels, pixels) >>> 0;
+};
+const roundAway = (value) => Math.sign(value) * Math.round(Math.abs(value));
+const pathNode = (point, orient) => ({ point, orient, waypoint: false });
+
+/** CalculateRunAwayPoint (PathFinder.cpp:133–166). null is failure, including zero speed. */
+export function calculateRunAwayPoint(
+	tileProps,
+	source,
+	threat,
+	length,
+	speed,
+	circleSize,
+	stepTime,
+	flip = RandomFlip,
+) {
+	if (!speed) return null;
+	const [dx, dy] = normalizeDeltas(source.x - threat.x, source.y - threat.y, f(stepTime / speed));
+	if (!dx && !dy) return null;
+	let point = new Point(source.x, source.y);
+	let sx = 1;
+	let sy = 1;
+	let tries = 0;
+	const limit = limitSquared(length);
+	while (squaredDistance(point, source) < limit) {
+		const probe = new Point(roundAway(point.x + 3 * sx * dx), roundAway(point.y + 3 * sy * dy));
+		if (getBlockedInRadiusTile(tileProps, new SearchmapPoint(probe), circleSize) & PASSABLE)
+			point = probe;
+		else {
+			if (++tries > 16) break;
+			sx = flip() ? -1 : 1;
+			sy = flip() ? -1 : 1;
+		}
+	}
+	return point;
+}
+
+function clampLinePoint(tileProps, point) {
+	const last = new SearchmapPoint(tileProps.size.w - 1, tileProps.size.h - 1).toNavmapOrigin();
+	return new Point(Math.max(1, Math.min(point.x, last.x)), Math.max(1, Math.min(point.y, last.y)));
+}
+
+/** CalculateRandomWalkPoint (PathFinder.cpp:170–210). */
+export function calculateRandomWalkPoint(
+	tileProps,
+	source,
+	size,
+	radius,
+	speed,
+	stepTime,
+	rand = RAND,
+) {
+	if (!speed || !stepTime) return null; // Avoid GemRB's unbounded zero-delta loop.
+	const factor = f(stepTime / speed);
+	const choose = () => {
+		const i = rand(0, 15);
+		return normalizeDeltas(f(3 * f(randomX[i])), f(3 * f(randomY[i])), factor);
+	};
+	let [dx, dy] = choose();
+	let point = new Point(source.x, source.y);
+	let tries = 0;
+	const limit = limitSquared(radius);
+	const ahead = () =>
+		getBlockedInRadiusTile(
+			tileProps,
+			new SearchmapPoint(new Point(point.x + dx, point.y + dy)),
+			size,
+		);
+	while (squaredDistance(point, source) < limit) {
+		if (ahead() & PASSABLE) {
+			point.x += dx;
+			point.y += dy;
+		} else {
+			if (++tries > 16) return null;
+			[dx, dy] = choose();
+			point = new Point(source.x, source.y);
+		}
+	}
+	// A wholly blocked ray otherwise retreats forever after leaving the map.
+	const retreatLimit =
+		tileProps.size.w * SEARCHMAP_TILE_WIDTH + tileProps.size.h * SEARCHMAP_TILE_HEIGHT + 2;
+	let retreat = 0;
+	while (!(ahead() & (PASSABLE | ACTOR))) {
+		if (++retreat > retreatLimit) return null;
+		point.x -= dx;
+		point.y -= dy;
+	}
+	return pathNode(clampLinePoint(tileProps, point), getOrient(source, point));
+}
+
+/** CalculateLinePath (PathFinder.cpp:212–259). */
+export function calculateLinePath(
+	tileProps,
+	source,
+	destination,
+	speed,
+	orientation,
+	flags = GL.NORMAL,
+) {
+	const path = [pathNode(new Point(source.x, source.y), orientation)];
+	const max = distance(source, destination);
+	const { w, h } = tileProps.size;
+	const dx = destination.x - source.x;
+	const dy = destination.y - source.y;
+	let count = 0;
+	let facing = orientation;
+	for (let i = 0; i < max; i++) {
+		const p = new Point(
+			source.x + Math.trunc((dx * i) / max),
+			source.y + Math.trunc((dy * i) / max),
+		);
+		if (p.x < 0 || p.y < 0 || p.x > w * SEARCHMAP_TILE_WIDTH || p.y > h * SEARCHMAP_TILE_HEIGHT)
+			break;
+		const next = pathNode(p, facing);
+		if (!count) {
+			path.push(next);
+			count = speed;
+		} else {
+			count--;
+			path[path.length - 1] = next;
+		}
+		if (getBlockedTile(tileProps, new SearchmapPoint(p)) & (DOOR_IMPASSABLE | SIDEWALL)) {
+			if (flags === GL.REBOUND) facing = reflectOrientation(facing);
+			else if (flags !== GL.PASS) break;
+		}
+	}
+	return path;
+}
+
+/** CalculateLineEnd (PathFinder.cpp:261–272). */
+export function calculateLineEnd(tileProps, source, steps, orientation) {
+	const length = steps * SEARCHMAP_TILE_DIAGONAL;
+	const point = clampLinePoint(
+		tileProps,
+		new Point(
+			Math.trunc(f(source.x + f(length * f(randomX[orientation])))),
+			Math.trunc(f(source.y + f(length * f(randomY[orientation])))),
+		),
+	);
+	return pathNode(point, getOrient(source, point));
+}
 
 function fixedDistance(a, b, weight = 1) {
 	const dx = a.x - b.x;

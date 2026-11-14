@@ -8,13 +8,108 @@
 import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
 import { GFFlags } from "../globals.js";
-import { clampToOrientation, randomOrientation } from "../Orientation.js";
+import {
+	clampToOrientation,
+	nextOrientation,
+	prevOrientation,
+	randomOrientation,
+} from "../Orientation.js";
 import { IF, Scriptable } from "../Scriptable/Scriptable.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
 import { AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
+const FLEE = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
+
+/** RunAwayFromCore (GSUtils.cpp:2617–2679). LeaveArea currently only controls morale. */
+function flee(sender, action, runtime, flags) {
+	const actor = asActor(sender);
+	if (!actor || sender.getInternalFlag() & IF.STOPATTACK) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const noInterrupt = action.int1Parameter || flags & FLEE.NoInterrupt;
+	if (actor.CurrentActionState > 0) {
+		actor.CurrentActionState--;
+		return;
+	}
+	if (actor.CurrentActionTicks > 0) {
+		if (noInterrupt) actor.interrupt();
+		actor.releaseCurrentAction();
+		return;
+	}
+	actor.CurrentActionState = action.int0Parameter;
+	const threat =
+		flags & FLEE.UsePoint
+			? action.pointParameter
+			: runtime.matching.getStoredActorFromObject(actor, action)?.Pos;
+	if (!threat) {
+		actor.releaseCurrentAction();
+		return;
+	}
+	const speed = actor.getSpeed();
+	const area = actor.getCurrentArea();
+	const length =
+		speed && area
+			? Math.trunc(Math.fround(Math.imul(action.int0Parameter, area.getStepTime(actor)) / speed))
+			: action.int0Parameter;
+	if (noInterrupt) actor.noInterrupt();
+	actor.runAwayFrom(threat, length);
+	if (flags & FLEE.LeaveArea && actor.shouldModifyMorale()) actor.setBase(IE.IE_MORALE, 20);
+}
+
+/** RandomWalk/Run and continuous aliases (Actions.cpp:5730–5778). */
+function randomWalk(sender, runtime, run) {
+	const actor = asActor(sender);
+	if (actor) actor.randomWalk(true, run, runtime);
+	else sender.releaseCurrentAction();
+}
+
+function randomWalkContinuous(sender, _action, runtime) {
+	const actor = asActor(sender);
+	const area = actor?.getCurrentArea();
+	const step = area?.randomWalkStep(actor, Math.max(5, actor.maxWalkDistance), runtime.rand);
+	if (step) {
+		const move = runtime.generateAction("MoveToPoint()");
+		const repeat = runtime.generateAction("RandomWalkContinuous()");
+		if (move && repeat) {
+			move.pointParameter = step.point;
+			actor.addActionInFront(repeat);
+			actor.addActionInFront(move);
+		}
+	}
+	sender.releaseCurrentAction();
+}
+
+/** RandomTurn (Actions.cpp:6089–6110). */
+function randomTurn(sender, action, runtime) {
+	const actor = asActor(sender);
+	if (action.int0Parameter > 1) action.int0Parameter--;
+	if (!actor || action.int0Parameter === 1) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const area = actor.getCurrentArea();
+	const control = area?.services.gameControl ?? area?.game?.services.gameControl;
+	const visible = control?.viewport?.().pointInside(actor.Pos);
+	actor.setOrientation(runtime.rand(0, 15), true);
+	actor.setWait(actor.svc().defaultTicksPerSec * runtime.rand(1, visible ? 10 : 40));
+}
+
+/** RandomFly (Actions.cpp:5781–5796). */
+function randomFly(sender, _action, runtime) {
+	const actor = asActor(sender);
+	if (!actor) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const heading = actor.getOrientation();
+	const roll = runtime.rand(0, 31);
+	if (roll < 10) actor.setOrientation(prevOrientation(heading), false);
+	else if (roll > 20) actor.setOrientation(nextOrientation(heading), false);
+	actor.moveLine(20, actor.getOrientation());
+}
 
 /** MoveToPoint and walk/run variants (Actions.cpp:1199–1272,1313–1338). */
 function moveToPoint(sender, action, flags, useHome = false) {
@@ -48,6 +143,37 @@ function statTarget(sender, action, runtime) {
 }
 
 export const actionLinksBatch = [
+	...[
+		["runawayfrom", FLEE.LeaveArea],
+		["runawayfromex", FLEE.LeaveArea],
+		["runawayfromnointerrupt", FLEE.NoInterrupt | FLEE.LeaveArea],
+		["runawayfromnoleavearea", 0],
+		["runawayfromnointerruptnoleavearea", FLEE.NoInterrupt],
+		["runawayfrompoint", FLEE.LeaveArea | FLEE.UsePoint],
+	].map(([name, flags]) => [
+		name,
+		(sender, action, runtime) => flee(sender, action, runtime, flags),
+		AF_BLOCKING | AF_ALIVE,
+	]),
+	[
+		"randomwalk",
+		(sender, _action, runtime) => randomWalk(sender, runtime, false),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"randomwalktime",
+		(sender, _action, runtime) => randomWalk(sender, runtime, false),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	[
+		"randomrun",
+		(sender, _action, runtime) => randomWalk(sender, runtime, true),
+		AF_BLOCKING | AF_ALIVE,
+	],
+	["randomwalkcontinuous", randomWalkContinuous, AF_BLOCKING | AF_ALIVE],
+	["randomwalkcontinuoustime", randomWalkContinuous, AF_BLOCKING | AF_ALIVE],
+	["randomturn", randomTurn, AF_BLOCKING],
+	["randomfly", randomFly, AF_BLOCKING | AF_ALIVE],
 	[
 		"addwaypoint",
 		(sender, action) => {

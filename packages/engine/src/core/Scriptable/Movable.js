@@ -16,7 +16,7 @@ import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, feet2Pixels, personalDistance } from "../Core.js";
 import { angleFromPoints, squaredDistance } from "../Geometry.js";
 import { getNextFace as getNextFaceOrient, getOrient, Orient } from "../Orientation.js";
-import { PF } from "../PathFinder.js";
+import { PF, scaleDeltas } from "../PathFinder.js";
 import {
 	SEARCHMAP_TILE_HEIGHT as H,
 	Point,
@@ -55,15 +55,8 @@ export const IE_ANI = Object.freeze({
 
 export const MAX_PATH_TRIES = 8; // Actor.h:80
 const MAX_BUMP_BACK_TRIES = 16; // Actor.h:81
+const MAX_RAND_WALK = 10; // Actor.h:82
 const f = Math.fround;
-
-/** ScaleDeltas (PathFinder.cpp:612–630). */
-function scaleDeltas(dx, dy, factor) {
-	if (!dx && !dy) return [0, 0];
-	const length = f(Math.hypot(f(dx / W), f(dy / H)));
-	const scale = Math.min(f(f(2 / W / length) * factor), 1);
-	return [f(dx * scale), f(dy * scale)];
-}
 
 /** TileDistanceToSegment (Movable.cpp:174–187). */
 function tileDistanceToSegment(p, a, b) {
@@ -322,6 +315,76 @@ export class Movable extends Selectable {
 		}
 	}
 
+	/** RunAwayFrom and synchronous RunAway completion (Movable.cpp:772–777,849–853). */
+	runAwayFrom(threat, length, noBackAway = false) {
+		this.clearPath(true);
+		this.path = this.getCurrentArea()?.findFleePath(this, threat, length, !noBackAway) ?? [];
+		this.requestedGoalDistance = 0;
+		this.handleAnkhegStance(false);
+		this.setMovementState(this.path.length ? MovementState.Moving : MovementState.NoMovement);
+	}
+
+	/** MoveLine (Movable.cpp:117–130). */
+	moveLine(steps, orientation) {
+		if (this.hasMovementInProgress() || !steps) return;
+		const step = this.getCurrentArea()?.getLineEnd(this.Pos, steps, orientation);
+		if (!step) return;
+		this.path.push(step);
+		this.setMovementState(MovementState.Moving);
+	}
+
+	/** RandomWalk (Movable.cpp:855–928). */
+	randomWalk(canStop, run, runtime) {
+		const area = this.getCurrentArea();
+		if (!area || this.hasMovementInProgress()) return;
+		const { defaultTicksPerSec, rand: actorRand } = this.svc();
+		const rand = runtime.rand ?? actorRand;
+		if (canStop) {
+			const control = area.services.gameControl ?? area.game?.services.gameControl;
+			const viewport = control?.viewport?.();
+			if (viewport && !viewport.pointInside(this.Pos)) {
+				this.setWait(defaultTicksPerSec * rand(1, 40));
+				return;
+			}
+			if (rand(0, 1)) {
+				// ExecuteAction has already resolved any ActionOverride.
+				const action = { ...this.CurrentAction, flags: 0 };
+				const turn = runtime.generateAction?.("RandomTurn()");
+				if (turn) {
+					turn.int0Parameter = 3;
+					this.releaseCurrentAction();
+					this.clearPath(false);
+					this.addActionInFront(action);
+					this.addActionInFront(turn);
+				}
+				return;
+			}
+		}
+		const action = this.CurrentAction;
+		if (action.int0Parameter && !action.int1Parameter) {
+			action.int1Parameter = 1;
+			action.int0Parameter++;
+		}
+		if (action.int0Parameter) action.int0Parameter--;
+		if (action.int1Parameter && !action.int0Parameter) {
+			this.releaseCurrentAction();
+			return;
+		}
+		if (++this.randomWalkCounter <= MAX_RAND_WALK) {
+			if (run) this.InternalFlags |= IF.RUNNING;
+			const step = area.randomWalkStep(this, this.maxWalkDistance || 5, rand);
+			if (step) {
+				this.Destination = step.point;
+				this.path.unshift(step);
+				this.requestedGoalDistance = 0;
+				this.setMovementState(MovementState.Moving);
+				return;
+			}
+		}
+		this.randomWalkCounter = 0;
+		Movable.prototype.walkTo.call(this, this.HomeLocation);
+	}
+
 	/** DoStep (Movable.cpp:319–546). */
 	doStep(walkScale, tick, game) {
 		if (!this.hasMovementInProgress()) {
@@ -340,12 +403,7 @@ export class Movable extends Selectable {
 			if (!this.#advancePastReachedStep()) return;
 		}
 		const step = this.path[this.currentStep];
-		const stepTime =
-			area.services.stepTime ??
-			area.services.gameData?.getStepTime() ??
-			game?.services.gameData?.getStepTime() ??
-			this.services.gameData?.getStepTime() ??
-			0;
+		const stepTime = area.getStepTime(this, game);
 		const startX = f(this.Pos.x + this.stepFractionX);
 		const startY = f(this.Pos.y + this.stepFractionY);
 		const remainingX = f(step.point.x - startX);

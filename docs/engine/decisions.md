@@ -8162,3 +8162,18 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   Movement-rate and INI speed laws use injected capacity and avatar data
   (`Actor.cpp:5310–5384`). Seven headless tests cover script-driven walking,
   movement state, collisions, waypoints and speed.
+
+## 2026-11-14 — round 369: fleeing, random walks and line movement (waves 2, 4 and 8)
+
+- Ported pathfinding's flee probes, random-walk sampling and line path
+  helpers (`PathFinder.cpp:133–272,612–637`). Zero step time and an
+  exhausted backward probe terminate random walks instead of looping.
+- Connected these paths to the area and actor movement state
+  (`Map.cpp:2686–2709`, `Movable.cpp:117–130,772–777,849–928`).
+  Fleeing uses synchronous route search. Line rebound reflects facing
+  while keeping the original ray, as upstream does.
+- Registered the flee variants, timed/continuous random walking, turning
+  and flying (`Actions.cpp:1597–1623,5730–5796,6089–6110`,
+  `GSUtils.cpp:2617–2679`). Eight headless tests pin movement and
+  script lifecycle. Worker scheduling and the legacy browser migration
+  remain separate.

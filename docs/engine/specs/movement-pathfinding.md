@@ -62,9 +62,8 @@ return to its original position (`Movable.cpp:174–309`).
 Speed uses the inverse movement rate or the avatar's INI scales. Weight
 and capacity determine the encumbrance factor. Avatar data, capacity,
 StepTime, modal reset and comment timing still arrive through engine
-services. Worker request lifecycle, stale-result trimming, random walks
-and fleeing remain follow-up ports (`Actor.cpp:5310–5384`,
-`Movable.cpp:585–615,648–696,849–928`).
+services. Worker request lifecycle and stale-result trimming remain
+follow-up ports (`Actor.cpp:5310–5384`, `Movable.cpp:585–615,648–696`).
 
 The following pseudocode describes the legacy simulation.
 
@@ -260,13 +259,35 @@ sync port replaces all of that with a direct call at `WalkTo` time;
 
 ## 5. RandomWalk / RunAway
 
-`Movable::RandomWalk` (Movable.cpp:855): only when nothing in progress;
-off-screen or 50/50 → `RandomTurn()` action (spin); counts moves, after
-`MAX_RAND_WALK` → `WalkTo(HomeLocation)`; else `Map::RandomWalk(Pos,
-circleSize, maxWalkDistance|5)` picks a random reachable node **one step**
-away (prepending a single node — no A*), clears own stamp first.
-`RunAwayFrom` → `Map::RunAway` (PathFinder.cpp:808): walk `PathLength`
-away from source, preferring the away direction, no path (direct steps).
+Occasional random walking waits off-screen. On-screen it can queue a turn
+ahead of a copy of the walk action. Timed variants count moves, and after
+ten moves the next attempt calls `WalkTo(HomeLocation)`. Otherwise the
+engine clears the actor stamp, chooses from 16 directions, and samples the
+normalized ray until it reaches the pixel radius. A blocked sample picks
+a new direction and restarts from the origin, up to 16 retries. It then
+backs up until the next cell is passable or actor-occupied and installs
+one route node. Continuous walking queues a `MoveToPoint` followed by a
+fresh continuous action (`Movable.cpp:855–928`, `PathFinder.cpp:170–210`,
+`Actions.cpp:5730–5778,6089–6110`). The JS port returns failure for zero
+step time and bounds the final retreat on wholly blocked maps.
+
+`RunAwayFrom` normalizes the away vector, probes at triple the step, and
+randomly flips each axis after a blocked probe. It uses the last successful
+point as the target of a synchronous route request with the circle size
+as approach distance and optional `PF_BACKAWAY`. Its action countdown
+continues independently of route completion. The leave-area variants can
+reset morale to 20, subject to PST and Heart of Fury policy. GemRB's
+actual travel-region escape branch is still a TODO
+(`PathFinder.cpp:133–166`, `Map.cpp:2686–2699`,
+`GSUtils.cpp:2617–2679`, `Actor.cpp:11820–11833`).
+
+Line paths retain the source node and stop on the last sampled pixel
+before the destination. They can stop at walls, pass through, or reflect
+the orientation at each wall sample while keeping the original ray.
+Line endpoints clamp to the last tile origin. `RandomFly` turns by one
+orientation or keeps its heading, then uses a single line endpoint for
+20 steps (`PathFinder.cpp:212–272`, `Movable.cpp:117–130`,
+`Actions.cpp:5781–5796`).
 
 ## 6. Blocking / personal space
 

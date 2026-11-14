@@ -354,6 +354,13 @@ export class Actor extends Movable {
 		return this.walkScale;
 	}
 
+	/** ShouldModifyMorale (Actor.cpp:11820–11833). */
+	shouldModifyMorale(game = this.getCurrentArea()?.game ?? this.services.game) {
+		const pc = this.getStat(IE.IE_EA) === IE.EA_PC;
+		if (this.pst_flags) return !pc;
+		return !game?.hofMode || (pc && !(this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_DRIVEN));
+	}
+
 	setSpeed(feedback) {
 		const supplied = this.services.calculateSpeed?.(this, feedback);
 		if (supplied !== undefined) {

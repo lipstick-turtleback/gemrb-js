@@ -12,6 +12,10 @@ import { Orient } from "./Orientation.js";
 import {
 	adjustPosition,
 	blockSearchMapFor,
+	calculateLineEnd,
+	calculateLinePath,
+	calculateRandomWalkPoint,
+	calculateRunAwayPoint,
 	clearSearchMapFor,
 	findPath,
 	getBlockedInRadiusTile,
@@ -66,6 +70,64 @@ export class AreaMap extends Scriptable {
 
 	getTileMap() {
 		return this.tileMap;
+	}
+
+	getStepTime(actor, game = this.game) {
+		return (
+			this.services.stepTime ??
+			this.services.gameData?.getStepTime() ??
+			game?.services.gameData?.getStepTime() ??
+			actor.services.gameData?.getStepTime() ??
+			0
+		);
+	}
+
+	/** RunAway / RandomWalk (Map.cpp:2686–2699). */
+	findFleePath(actor, threat, length, backAway) {
+		if (!this.tileProps) return [];
+		const point = calculateRunAwayPoint(
+			this.tileProps,
+			actor.Pos,
+			threat,
+			length,
+			actor.getSpeed(),
+			actor.circleSize,
+			this.getStepTime(actor),
+			this.services.randomFlip,
+		);
+		return point
+			? this.findPath(actor, point, actor.circleSize, PF.SIGHT | (backAway ? PF.BACKAWAY : 0))
+			: [];
+	}
+
+	randomWalkStep(actor, radius, rand) {
+		if (!this.tileProps) return null;
+		const blocks = actor.blocksSearchMap();
+		if (blocks) this.clearSearchMapFor(actor);
+		try {
+			return calculateRandomWalkPoint(
+				this.tileProps,
+				actor.Pos,
+				actor.circleSize,
+				radius,
+				actor.getSpeed(),
+				this.getStepTime(actor),
+				rand,
+			);
+		} finally {
+			if (blocks) this.blockSearchMapFor(actor);
+		}
+	}
+
+	/** GetLinePath / GetLineEnd (Map.cpp:2701–2709). */
+	getLinePath(start, dest, speed, orientation, flags) {
+		return this.tileProps
+			? calculateLinePath(this.tileProps, start, dest, speed, orientation, flags)
+			: [];
+	}
+
+	getLineEnd(point, steps, orientation) {
+		return this.tileProps ? calculateLineEnd(this.tileProps, point, steps, orientation) : null;
 	}
 
 	/** UpdateEffects (Map.cpp:1602–1609). An effect can detach its own actor. */
