@@ -3571,10 +3571,10 @@
 				"packages/engine/test/rest-interrupt.test.js",
 				"packages/engine/test/batch62-actor.test.js"
 			],
-			"round": 506,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + GetTHAbilityBonus; GetToHit + class/kit tables + equipment/sound/animation getters later stages",
+			"round": 507,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + GetTHAbilityBonus/GetToHit; class/kit tables + equipment/sound/animation getters later stages",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"portPercent": 54
+			"portPercent": 56
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -3597,9 +3597,9 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/batch62-actor.test.js"
 			],
-			"round": 506,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + GetTHAbilityBonus; GetToHit + class/kit tables + equipment/sound/animation getters later stages",
-			"portPercent": 54
+			"round": 507,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + GetTHAbilityBonus/GetToHit; class/kit tables + equipment/sound/animation getters later stages",
+			"portPercent": 56
 		},
 		"core/Scriptable/CombatInfo.cpp": {
 			"loc": 326,

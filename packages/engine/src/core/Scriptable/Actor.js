@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 54% (partial)
+// Readiness: 56% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,7 +21,7 @@ import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams } from "../../includes/opcode_params.js";
-import { bg2TimeStruct, ScriptableType, schedule } from "../Core.js";
+import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
@@ -190,10 +190,12 @@ export const PCF_NAMES = Object.freeze({
 export const GD_CHECK = 1;
 export const GD_FEEDBACK = 2; // Actor.h:89–91
 
-// Weapon style/usage flags (Actor.h:246–253).
+// Weapon style/usage flags (Actor.h:245–253).
+const WEAPON_FIST = 0;
 const WEAPON_MELEE = 1;
 const WEAPON_RANGED = 2;
 const WEAPON_STYLEMASK = 15;
+const WEAPON_LEFTHAND = 16;
 const WEAPON_USESTRENGTH = 32;
 const WEAPON_USESTRENGTH_HIT = 128;
 const WEAPON_FINESSE = 256;
@@ -780,6 +782,77 @@ export class Actor extends Movable {
 		} else {
 			this.ToHit.SetAbilityBonus(-(dexbonus + strbonus));
 		}
+	}
+
+	/** GetToHit (Actor.cpp:2454–2527) — the full to-hit roll for an attack. */
+	getToHit(flags, target = null) {
+		let generic = 0;
+		let attacknum = this.attackcount ?? 0;
+		const s = this.services;
+		// dual-wielding modifier.
+		if (s.isDualWielding?.(this)) {
+			if (flags & WEAPON_LEFTHAND) {
+				generic = this.getStat(IE.IE_HITBONUSLEFT);
+				attacknum = 1;
+			} else {
+				generic = this.getStat(IE.IE_HITBONUSRIGHT);
+				attacknum--;
+			}
+		}
+		this.getTHAbilityBonus(flags);
+		// armor unproficiency penalty.
+		const pen = this.getArmorSkillPenalty?.(1) ?? { armor: 0, shield: 0 };
+		this.ToHit.SetArmorBonus(-pen.armor);
+		this.ToHit.SetShieldBonus(-pen.shield);
+		switch (flags & WEAPON_STYLEMASK) {
+			case WEAPON_MELEE:
+				generic += this.getStat(IE.IE_MELEETOHIT);
+				break;
+			case WEAPON_FIST:
+				generic += this.getStat(IE.IE_FISTHIT);
+				break;
+			case WEAPON_RANGED:
+				generic += this.getStat(IE.IE_MISSILEHITBONUS);
+				break;
+			default:
+				break;
+		}
+		if (target) {
+			// +4 when meleeing a ranged target.
+			const twflags = target.weaponInfo?.[target.usedLeftHand ?? 0]?.wflags ?? 0;
+			if ((flags & WEAPON_STYLEMASK) !== WEAPON_RANGED && twflags & WEAPON_RANGED) generic += 4;
+			// melee vs. unarmed.
+			generic += (target.meleePenalty?.() ?? 0) - (this.meleePenalty?.() ?? 0);
+			// +4 vs racial enemies.
+			if (s.getRangerLevel?.(this)) generic += this.getRacialEnemyBonus?.(target) ?? 0;
+			generic +=
+				this.fxqueue?.bonusAgainstCreature({ name: "ToHitVsCreature", opcode: -1 }, target) ?? 0;
+			// close-quarter ranged penalties (~2 feet).
+			if (
+				this.third &&
+				(flags & WEAPON_STYLEMASK) === WEAPON_RANGED &&
+				withinPersonalRange(target, this, 2)
+			) {
+				generic -= 4;
+				if (!this.getFeat?.(Feat.PreciseShot)) generic -= 4;
+			}
+		}
+		generic += this.getStat(IE.IE_HITBONUS);
+		const reverse = s.isReverseToHit?.(this) ?? s.hasFeature?.(GFFlags.REVERSE_TOHIT);
+		if (reverse) {
+			this.ToHit.SetGenericBonus(-generic);
+			return this.ToHit.GetTotal();
+		}
+		this.ToHit.SetGenericBonus(generic);
+		// rapid shot gives an extra attack at full BAB.
+		let rapid = this.hasSpellState(OpcodeParams.SS_RAPIDSHOT);
+		rapid = rapid && (flags & WEAPON_STYLEMASK) === WEAPON_RANGED;
+		if (rapid) {
+			rapid = (this.attackcount ?? 0) + 1 === (this.attacksperround ?? 0);
+			if (!rapid && (this.attacksperround ?? 0) > 2 && attacknum > 2) attacknum--;
+			else if (rapid) attacknum = 0; // get max to hit
+		}
+		return this.ToHit.GetTotalForAttackNum(attacknum);
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */

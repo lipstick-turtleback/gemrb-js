@@ -1498,3 +1498,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ranged dex-only arm, and the IWD2 modal-feat (expertise/powerattack) penalty
   with the sign flip — 1 more pin. Added the WEAPON_* style/usage flag
   constants.
+
+## 2026-11-14 — round 507: Actor to-hit roll (Batch 131)
+
+- Advanced `Actor`: GetToHit — the dual-wield hand bonus, ability/armor/shield
+  boni, the melee/fist/ranged style stat, the +4-vs-ranged-target and
+  melee-penalty and racial-enemy and vs-creature effect arms, the close-quarter
+  ranged penalty, the ReverseToHit sign flip, and the rapid-shot full-BAB
+  attack — 1 more pin. Added WEAPON_FIST/WEAPON_LEFTHAND and imported
+  withinPersonalRange.

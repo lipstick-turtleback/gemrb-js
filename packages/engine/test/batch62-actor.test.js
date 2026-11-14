@@ -220,3 +220,30 @@ test("GetTHAbilityBonus finesse picks higher (Actor.cpp:2414–2425)", () => {
 	a.getTHAbilityBonus(1 | 32 | 256); // MELEE | USESTRENGTH | FINESS
 	assert.equal(a.ToHit.boni.abilityBonus, -5, "dex 5 > str 2, str discarded");
 });
+
+// ── to-hit roll (round 507) ─────────────────────────────────────────────────
+
+test("GetToHit melee generic + reverse (Actor.cpp:2454–2527)", () => {
+	const a = new Actor();
+	a.services = { getStrengthBonus: () => 0, getDexterityBonus: () => 0 };
+	a.ToHit.SetBase(10);
+	a.Modified[IE.IE_MELEETOHIT] = 2;
+	a.Modified[IE.IE_HITBONUS] = 1;
+	// non-reverse: base 10 + melee 2 + hitbonus 1 = 13
+	assert.equal(a.getToHit(1), 13);
+	a.services = {
+		getStrengthBonus: () => 0,
+		getDexterityBonus: () => 0,
+		isReverseToHit: () => true,
+	};
+	assert.equal(a.getToHit(1), 7, "reverse negates generic: base 10 - 3");
+});
+
+test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2478–2481)", () => {
+	const a = new Actor();
+	a.services = { getStrengthBonus: () => 0, getDexterityBonus: () => 0 };
+	a.ToHit.SetBase(0);
+	const target = { weaponInfo: [{ wflags: 2 }], usedLeftHand: 0, meleePenalty: () => 0 };
+	a.meleePenalty = () => 0;
+	assert.equal(a.getToHit(1, target), 4, "melee vs ranged +4");
+});
