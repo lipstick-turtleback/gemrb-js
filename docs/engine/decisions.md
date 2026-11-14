@@ -743,3 +743,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
     contract is the ported PluginMgr.register (batch13-pluginmgr.test.js).
 - These have no JS runtime equivalent (the platform adapter owns module loading
   and charset conversion); keeping them as `port` would misstate the finish line.
+
+## 2026-11-14 — round 422: ScriptEngine registry (Batch 46)
+
+- Ported the `ScriptEngine` scripting-reference registry (`ScriptEngine.cpp`
+  verified, `.h` partial): Register/UnregisterScriptingRef (group + id, duplicate
+  rejection), GetScriptingGroup/GetScriptingRef (case-insensitive groups),
+  ScriptingRef/ScriptingRefCast, and the RunFunction dispatch — 5 pins
+  ([batch46-scriptengine.test.js](../../packages/engine/test/batch46-scriptengine.test.js)).
+- Deviations: ScriptingGroup_t is a case-insensitive FixedSizeString → group
+  keys lowercased; RunFunction (the Python call) is injected via services. The
+  Parameter type-erasure wrapper and the Python interpreter are the host
+  scripting seam.

@@ -402,6 +402,12 @@ export {
 export { Selectable } from "./core/Scriptable/Selectable.js";
 export { TileObject } from "./core/Scriptable/TileObject.js";
 export {
+	ScriptEngine,
+	ScriptingRef,
+	ScriptingRefBase,
+	scriptingRefCast,
+} from "./core/ScriptEngine.js";
+export {
 	IE_VVC,
 	IE_VVC_FACE,
 	P_HOLD,

@@ -3877,16 +3877,24 @@
 			"functions": 3,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/ScriptEngine.js",
+			"tests": ["packages/engine/test/batch46-scriptengine.test.js"],
+			"round": 422,
+			"notes": "Register/UnregisterScriptingRef + RunFunction dispatch; GUIDict registry, case-insensitive groups; Python call injected",
+			"portPercent": 100
 		},
 		"core/ScriptEngine.h": {
 			"loc": 221,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/ScriptEngine.js",
+			"tests": ["packages/engine/test/batch46-scriptengine.test.js"],
+			"round": 422,
+			"notes": "registry + ScriptingRef/ScriptingRefCast ported; Parameter type-erasure + Python interpreter interface are the host scripting seam",
+			"portPercent": 50
 		},
 		"core/SoundMgr.cpp": {
 			"loc": 12,
