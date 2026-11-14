@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { objectLinks } from "../src/core/GameScript/ScriptLinks.js";
 import {
 	Actor,
 	EffectQueue,
@@ -558,4 +559,128 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 	assert.equal(getHPPercent(a), 0, "maxHP < 1");
 	assert.equal(getHPPercent(scriptable(ST_DOOR, "door")), 0, "non-actor");
 	assert.equal(getHPPercent(null), 0, "null sender");
+});
+
+// ── object selector link wiring (round 551) ─────────────────────────────────
+
+const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
+
+test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
+	assert.equal(objectLinks.length, 76, "75 selectors + myself");
+	const names = objectLinks.map(([n]) => n);
+	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
+	// FindLink simulation: every name resolves to its own handler
+	for (const [name, handler] of objectLinks) {
+		const found = objectLinks.find(([n]) => n.startsWith(name));
+		assert.equal(found[1], handler, `${name} resolves to itself`);
+	}
+	assert.ok(link("eigthnearestenemyof"), "iwd typo alias");
+	assert.ok(link("eigthnearestenemyoftype"), "bg2 typo alias");
+	assert.ok(link("eigthnearestmygroupoftype"), "bg2 typo alias");
+	assert.ok(link("myself"));
+});
+
+test("nearest/farthest/allyof/door families index the sorted targets (Objects.cpp:795–1141)", () => {
+	const a = actor("a", 0);
+	const b = actor("b", 16);
+	const c = actor("c", 32);
+	const sorted = () => targets(entry(a, 1), entry(b, 2), entry(c, 3));
+	assert.deepEqual(link("nearest")(null, sorted(), 0).objects, [entry(a)]);
+	assert.deepEqual(link("secondnearest")(null, sorted(), 0).objects, [entry(b)]);
+	assert.deepEqual(link("thirdnearest")(null, sorted(), 0).objects, [entry(c)]);
+	assert.deepEqual(link("farthest")(null, sorted(), 0).objects, [entry(c)], "last target");
+	// allyof adds NO_ENEMY|NO_NEUTRAL to AddTarget's validTarget check — the
+	// picked target must pass (XthNearestOf picks first, then validates)
+	const pc = actor("pc", 0, IE.EA_PC);
+	const enemy = actor("enemy", 16, IE.EA_ENEMY);
+	assert.deepEqual(link("nearestallyof")(null, targets(entry(pc, 1), entry(enemy, 2)), 0).objects, [
+		entry(pc),
+	]);
+	assert.equal(
+		link("nearestallyof")(null, targets(entry(enemy, 1), entry(pc, 2)), 0).Count(),
+		0,
+		"picked enemy rejected",
+	);
+	// door family — the origin (first target) supplies the map's doors
+	const doorPC = actor("doorPC", 0);
+	const d1 = scriptable(ST_DOOR, "d1", 16);
+	const d2 = scriptable(ST_DOOR, "d2", 32);
+	scene([doorPC], { doors: [d1, d2] });
+	const doorTargets = () => targets(entry(doorPC, 0), entry(d1, 1), entry(d2, 2));
+	assert.deepEqual(link("nearestdoor")(doorPC, doorTargets(), 0).objects, [entry(d1)]);
+	assert.deepEqual(link("secondnearestdoor")(doorPC, doorTargets(), 0).objects, [entry(d2)]);
+});
+
+test("nearestenemyof/farthestenemyof wire the Matching enemy scan (Objects.cpp:805–903)", () => {
+	const pc = actor("pc", 0, IE.EA_PC);
+	const near = actor("near", 16, IE.EA_ENEMY);
+	const far = actor("far", 48, IE.EA_ENEMY);
+	const { game } = scene([pc, near, far]);
+	const m = new Matching({ game });
+	const initial = () => targets(entry(pc, 0));
+	assert.deepEqual(link("nearestenemyof")(pc, initial(), 0, m).objects, [entry(near)]);
+	assert.deepEqual(link("secondnearestenemyof")(pc, initial(), 0, m).objects, [entry(far)]);
+	assert.deepEqual(link("farthestenemyof")(pc, initial(), 0, m).objects, [entry(far)]);
+	assert.deepEqual(
+		link("eigthnearestenemyof")(pc, initial(), 0, m).objects,
+		[],
+		"8th enemy absent",
+	);
+});
+
+test("nearestenemyoftype + nearestenemysummoned wiring (Objects.cpp:905–958)", () => {
+	const pc = actor("pc", 0, IE.EA_PC);
+	const enemy = actor("enemy", 16, IE.EA_ENEMY);
+	const { game } = scene([pc, enemy]);
+	const m = new Matching({ game });
+	const initial = () => targets(entry(enemy, 1), entry(pc, 2));
+	assert.deepEqual(link("nearestenemyoftype")(pc, initial(), 0, m).objects, [entry(enemy)]);
+	// summoned: a SEX_SUMMON evil near the PC
+	const summon = actor("summon", 16, IE.EA_ENEMY);
+	summon.setBase(IE.IE_SEX, IE.SEX_SUMMON);
+	const s2 = scene([pc, summon]);
+	const m2 = new Matching({ game: s2.game });
+	assert.deepEqual(link("nearestenemysummoned")(pc, targets(entry(summon, 1)), 0, m2).objects, [
+		entry(summon),
+	]);
+});
+
+test("nearestmygroupoftype wiring + fourth/fifth/eighth EnemyOfType quirk (GameScript.cpp:1111,1121,1131)", () => {
+	const pc = actor("pc", 0, IE.EA_PC);
+	pc.setBase(IE.IE_SPECIFIC, 4);
+	const allies = [16, 32, 48, 64].map((x, i) => {
+		const a = actor(`ally${i}`, x, IE.EA_PC);
+		a.setBase(IE.IE_SPECIFIC, 4);
+		return a;
+	});
+	const enemy = actor("enemy", 80, IE.EA_ENEMY);
+	enemy.setBase(IE.IE_SPECIFIC, 4);
+	const { game } = scene([pc, ...allies, enemy]);
+	const m = new Matching({ game });
+	const initial = () => targets(...allies.map((a, i) => entry(a, i + 1)), entry(enemy, 5));
+	// the real MyGroupOfType picks the nearest same-specific (an ally)
+	assert.deepEqual(link("nearestmygroupoftype")(pc, initial(), 0, m).objects, [entry(allies[0])]);
+	// the quirky fourth row maps to EnemyOfType: only one enemy → index 3 empty
+	assert.equal(
+		link("fourthnearestmygroupoftype")(pc, initial(), 0, m).Count(),
+		0,
+		"quirk: EnemyOfType",
+	);
+	assert.equal(
+		link("fifthnearestmygroupoftype")(pc, initial(), 0, m).Count(),
+		0,
+		"quirk: EnemyOfType",
+	);
+	assert.equal(
+		link("eighthnearestmygroupoftype")(pc, initial(), 0, m).Count(),
+		0,
+		"quirk: EnemyOfType",
+	);
+	// second/third rows use the real helper
+	assert.deepEqual(link("secondnearestmygroupoftype")(pc, initial(), 0, m).objects, [
+		entry(allies[1]),
+	]);
+	assert.deepEqual(link("thirdnearestmygroupoftype")(pc, initial(), 0, m).objects, [
+		entry(allies[2]),
+	]);
 });

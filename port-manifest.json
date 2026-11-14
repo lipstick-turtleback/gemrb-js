@@ -2035,12 +2035,13 @@
 			"status": "partial",
 			"tests": [
 				"packages/engine/test/script-tables.test.js",
-				"packages/engine/test/stat-trigger-links.test.js"
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/matching.test.js"
 			],
-			"round": 350,
+			"round": 551,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct Myself + simple stat-comparison IDS links; ID_Allegiance EA-cutoff matcher ported as idAllegiance (StatTriggerLinks.js). Remaining object filters and class predicates open.",
-			"portPercent": null
+			"notes": "Myself + the full xth-nearest selector families wired into objectLinks (ScriptLinks.js): Nearest/NearestDoor/NearestAllyOf/NearestEnemyOf/FarthestEnemyOf/NearestEnemyOfType/NearestMyGroupOfType (10 each, incl. the fourth/fifth/eighth mygroupoftype→EnemyOfType copy-paste quirk and the eigth typo aliases), Farthest, NearestEnemySummoned; idsLinks stat comparators + avclass + idAllegiance. Remaining: stored-object selectors (LastTrigger/LastSeenBy/LastHelp/GroupOf/ProtectorOf/MyTarget/LastAttackerOf/LeaderOf/LastTalkedToBy/LastSummonerOf/etc.), Protagonist/Gabber/NearestPC/SelectedCharacter/Familiar, Player1-10/PartySlot1-10, StrongestOf/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf, Nothing, and the IDS object-field functions.",
+			"portPercent": 35
 		},
 		"core/GameScript/ParseBCS.cpp": {
 			"loc": 275,
@@ -6663,7 +6664,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 550,
+		"round": 551,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

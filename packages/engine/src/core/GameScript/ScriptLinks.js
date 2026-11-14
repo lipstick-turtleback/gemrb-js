@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured
+// Readiness: partial, unmeasured / 35% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -11,6 +11,7 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
+import { xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
 import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
 
 // Actions.cpp:1076–1122. The count lives in CurrentActionState.
@@ -59,7 +60,54 @@ export const triggerLinks = [
 	["true", () => 1, 0], // Triggers.cpp:1341
 ];
 
+// Objects.cpp selector families — thin wrappers over the ported Matching
+// helpers (GameScript.cpp:1090–1280 link table). Ordinal prefixes index the
+// xth-nearest helpers; the table is alphabetical because FindLink matches
+// by prefix (GameScript.cpp:1284–1298), so a name must precede its extensions.
+const ordinals = [
+	"",
+	"second",
+	"third",
+	"fourth",
+	"fifth",
+	"sixth",
+	"seventh",
+	"eighth",
+	"ninth",
+	"tenth",
+];
+const selectorLinks = [];
+for (let i = 0; i < 10; i++) {
+	const ord = ordinals[i];
+	selectorLinks.push(
+		[`${ord}nearest`, (_s, t, f) => xthNearestOf(t, i, f)], // Objects.cpp:1041–1091
+		[`${ord}nearestallyof`, (_s, t, f) => xthNearestOf(t, i, f | GA.NO_ENEMY | GA.NO_NEUTRAL)], // :1094–1141
+		[`${ord}nearestdoor`, (_s, t) => xthNearestDoor(t, i)], // :44–94
+		[`${ord}nearestenemyof`, (_s, t, f, m) => m.xthNearestEnemyOf(t, i, f)], // :855–903
+		[`${ord}farthestenemyof`, (_s, t, f, m) => m.xthNearestEnemyOf(t, i, f, true)], // :805–853
+		[`${ord}nearestenemyoftype`, (s, t, f, m) => m.xthNearestEnemyOfType(s, t, i, f)], // :910–958
+		// upstream quirk kept: fourth/fifth/eighth "mygroupoftype" rows map to
+		// EnemyOfType (GameScript.cpp:1111,1121,1131 copy-paste); the rest use
+		// the real MyGroupOfType helper.
+		[
+			`${ord}nearestmygroupoftype`,
+			(s, t, f, m) =>
+				i === 3 || i === 4 || i === 7
+					? m.xthNearestEnemyOfType(s, t, i, f)
+					: xthNearestMyGroupOfType(s, t, i, f),
+		], // :960–1008
+	);
+}
+selectorLinks.push(
+	["farthest", (_s, t, f) => xthNearestOf(t, -1, f)], // Objects.cpp:795–803
+	["nearestenemysummoned", (s, t, f, m) => m.closestEnemySummoned(s, t, f)], // Objects.cpp:905–908
+	// iwd/bg2 typo aliases (GameScript.cpp:1132–1134)
+	["eigthnearestenemyof", (_s, t, f, m) => m.xthNearestEnemyOf(t, 7, f)],
+	["eigthnearestenemyoftype", (s, t, f, m) => m.xthNearestEnemyOfType(s, t, 7, f)],
+	["eigthnearestmygroupoftype", (s, t, f, m) => m.xthNearestEnemyOfType(s, t, 7, f)],
+);
 export const objectLinks = [
+	...selectorLinks,
 	[
 		"myself",
 		(sender, targets, flags, matching) => {
@@ -73,7 +121,7 @@ export const objectLinks = [
 			return targets;
 		},
 	], // Objects.cpp:27–42
-];
+].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
 
 // Objects.cpp:1339–1386. The inactive AVClass selector always succeeds.
 export const idsLinks = [

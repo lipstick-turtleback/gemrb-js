@@ -1988,3 +1988,25 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (`if (LastTargetPos.IsInvalid()) targetpos = LastTargetPos`), so
   ground-target rerolls (no LastSpellTarget) get an invalid point and cast
   nothing; actor-target rerolls work. Kept as-is (parity law).
+
+## 2026-11-15 — round 551: object selector wiring + Objects.cpp assessment (Batch 175)
+
+- Wired 75 object selectors into objectLinks (ScriptLinks.js), all thin
+  wrappers over the already-ported Matching helpers: the ten-member
+  Nearest/NearestDoor/NearestAllyOf/NearestEnemyOf/FarthestEnemyOf/
+  NearestEnemyOfType/NearestMyGroupOfType families, Farthest,
+  NearestEnemySummoned, plus the three "eigth" iwd/bg2 typo aliases — 5 more
+  test groups. The table is sorted alphabetically because FindLink matches
+  by prefix (GameScript.cpp:1284–1298): a name must precede its extensions
+  or "Nearest" would resolve to "nearestenemyof".
+- Upstream quirk kept and pinned: the fourth/fifth/eighth
+  "nearestmygroupoftype" rows map to NearestEnemyOfType, not MyGroupOfType
+  (GameScript.cpp:1111,1121,1131 copy-paste); the other ordinals use the
+  real helper. Also pinned: XthNearestOf picks the i-th target FIRST then
+  validates via AddTarget (so NearestAllyOf on an enemy-first list returns
+  empty rather than skipping to the ally).
+- Assessed Objects.cpp at 35%: the selector families + IDS comparators are
+  ported; the remainder is the stored-object selectors (LastTrigger/
+  LastSeenBy/GroupOf/MyTarget/…), Protagonist/NearestPC/Familiar, Player/
+  PartySlot fills, the StrongestOf/BestAC/MostDamagedOf ranking family and
+  the IDS object-field functions.
