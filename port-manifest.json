@@ -1801,7 +1801,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 511,
+			"round": 515,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1820,9 +1820,9 @@
 				"packages/engine/test/batch60-game.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream; journal/plane-locations/banter/weather later stages",
+			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation; plane-locations/banter/weather later stages",
 			"purpose": "Party state, area orchestration, time, scripted events, and rest.",
-			"portPercent": 64
+			"portPercent": 67
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -1830,7 +1830,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 511,
+			"round": 515,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1841,8 +1841,8 @@
 				"packages/engine/test/batch60-game.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream; journal/plane-locations/banter/weather later stages",
-			"portPercent": 64
+			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation; plane-locations/banter/weather later stages",
+			"portPercent": 67
 		},
 		"core/GameData.cpp": {
 			"loc": 1115,

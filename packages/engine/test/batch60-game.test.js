@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Game, IE, SX } from "../src/index.js";
+import { Game, IE, JournalSection, SX } from "../src/index.js";
 
 const mkPC = (o = {}) => ({
 	stats: { [IE.IE_SEX]: 1, [IE.IE_STATE_ID]: 0, ...o.stats },
@@ -180,4 +180,20 @@ test("GetDream area dream + area-type fallback (Game.cpp:1772–1781)", () => {
 	const area2 = { dreams: ["", ""], AreaType: 0x10 };
 	g.restmovies = ["m0", "m1", "forestmovie"];
 	assert.equal(g.getDream(area2), "forestmovie");
+});
+
+// ── journal delegation (round 515) ──────────────────────────────────────────
+
+test("Game journal methods delegate to Journal (Game.cpp:1783–1864)", () => {
+	const g = new Game();
+	assert.equal(g.getJournalCount(), 0);
+	assert.equal(g.addJournalEntry(100, JournalSection.Unsolved, 0), true);
+	assert.equal(g.getJournalCount(), 1);
+	const entry = g.findJournalEntry(100);
+	assert.ok(entry);
+	assert.equal(entry.strRef, 100);
+	// same section again → false
+	assert.equal(g.addJournalEntry(100, JournalSection.Unsolved, 0), false);
+	g.deleteJournalEntry(100);
+	assert.equal(g.getJournalCount(), 0);
 });

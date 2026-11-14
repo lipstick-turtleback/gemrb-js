@@ -1554,3 +1554,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `EffectQueue`: DecreaseParam1OfEffect (the live-effect Parameter1
   decrement with clamp-to-zero) — 1 more pin; added test coverage for the
   already-ported BonusForParam2. EffectQueue crosses 80%.
+
+## 2026-11-14 — round 515: Game journal delegation (Batch 139)
+
+- Advanced `Game`: the journal facade — AddJournalEntry/GetJournalCount/
+  FindJournalEntry/GetJournalEntry/DeleteJournalEntry/DeleteJournalGroup
+  delegating to the already-ported Journal — 6 more pins.

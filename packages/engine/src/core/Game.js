@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 64% (partial)
+// Readiness: 67% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -874,6 +874,36 @@ export class Game extends Scriptable {
 		if (area.dreams?.[daynight]) return area.dreams[daynight];
 		const dream = (area.AreaType & restMovieAreaMask) >> 3;
 		return this.restmovies[dream] ?? "";
+	}
+
+	/** AddJournalEntry (Game.cpp:1783–1820) — delegates to the Journal. */
+	addJournalEntry(strRef, section, group, feedback) {
+		return this.journal.addJournalEntry(strRef, section, group, feedback);
+	}
+
+	/** GetJournalCount (Game.cpp:1822–1825). */
+	getJournalCount() {
+		return this.journal.getJournalCount();
+	}
+
+	/** FindJournalEntry (Game.cpp:1827–1835). */
+	findJournalEntry(strRef) {
+		return this.journal.findJournalEntry(strRef);
+	}
+
+	/** GetJournalEntry (Game.cpp:1837–1844). */
+	getJournalEntry(index) {
+		return this.journal.getJournalEntry(index);
+	}
+
+	/** DeleteJournalEntry (Game.cpp:1846–1854). */
+	deleteJournalEntry(strRef) {
+		this.journal.deleteJournalEntry(strRef);
+	}
+
+	/** DeleteJournalGroup (Game.cpp:1856–1864). */
+	deleteJournalGroup(group) {
+		this.journal.deleteJournalGroup(group);
 	}
 }
 
