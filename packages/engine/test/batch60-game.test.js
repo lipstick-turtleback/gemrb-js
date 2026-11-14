@@ -131,3 +131,38 @@ test("SelectPCSingle sets the selection (Game.cpp:1654–1662)", () => {
 	assert.equal(g.selectedSingle, 1);
 	assert.equal(g.selectPCSingle(99), false, "not found");
 });
+
+// ── join/leave party (round 503) ────────────────────────────────────────────
+
+test("JoinParty adds actor and assigns InParty (Game.cpp:1671–1730)", () => {
+	const g = new Game();
+	const a = mkPC({ InParty: 0 });
+	a.setBase = () => {};
+	a.setPersistent = () => {};
+	const slot = g.joinParty(a, 0);
+	assert.equal(slot, 0, "returns prior size");
+	assert.equal(g.pcs.length, 1);
+	assert.equal(a.InParty, 1);
+	// already in party → returns existing slot
+	assert.equal(g.joinParty(a, 0), 0);
+	assert.equal(g.pcs.length, 1);
+});
+
+test("LeaveParty removes and renumbers (Game.cpp:1732–1770)", () => {
+	const g = new Game();
+	const a = mkPC({ InParty: 1 });
+	const b = mkPC({ InParty: 2 });
+	const c = mkPC({ InParty: 3 });
+	for (const p of [a, b, c]) {
+		p.setBase = () => {};
+		p.setPersistent = () => {};
+	}
+	g.pcs = [a, b, c];
+	g.services = { selectActor: () => {} };
+	assert.equal(g.leaveParty(b), 0);
+	assert.equal(g.pcs.length, 2);
+	assert.equal(g.npcs.length, 1);
+	assert.equal(g.npcs[0], b);
+	assert.equal(c.InParty, 2, "renumbered down");
+	assert.equal(a.InParty, 1, "lower slot unchanged");
+});

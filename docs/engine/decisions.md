@@ -1469,3 +1469,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Actor`: GetNumberOfAttacks — the IWD2 base-APR + dual-wield offhand
   - disease slow/contagion penalties + haste bonus, and the non-IWD2 base +
     monk fist bonus — 1 more pin. Actor crosses 50%.
+
+## 2026-11-14 — round 503: Game join/leave party (Batch 127)
+
+- Advanced `Game`: JoinParty (the explore flag, JP_INITPOS/JP_JOIN/JP_SELECT
+  arms, NPC-roster removal, InParty assignment) and LeaveParty (the deselect,
+  slot removal, InParty renumbering, and move to the NPC roster) — 2 more
+  pins. Added the JP_* flag constants; the kit/portrait/quickslot refreshes
+  arrive via optional actor/service hooks.

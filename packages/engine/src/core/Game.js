@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 60% (partial)
+// Readiness: 63% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -816,7 +816,62 @@ export class Game extends Scriptable {
 			moveBetweenAreasCore(this, pc, targetArea, targetPoint, orientation, true);
 		}
 	}
+
+	/** JoinParty (Game.cpp:1671–1730) — add an actor to the party. */
+	joinParty(actor, join = 0) {
+		actor.createStats?.();
+		actor.initButtons?.(actor.getActiveClass?.(), false);
+		actor.setBase(IE.IE_EXPLORE, 1);
+		if (join & JP_INITPOS) this.services.initActorPos?.(actor);
+		let slot = this.inParty(actor);
+		if (slot !== -1) return slot;
+		const size = this.pcs.length;
+		if (join & JP_JOIN) {
+			const baseclass = this.services.hasFeature?.(GFFlags.LEVELSLOT_PER_CLASS)
+				? actor.getBase(IE.IE_CLASS)
+				: 0;
+			actor.applyKit?.(false, baseclass);
+			actor.reinitQuickSlots?.();
+			if (actor.PCStats) actor.PCStats.JoinDate = this.gameTime;
+		}
+		// JP_OVERRIDE (replace an existing actor) is a later stage.
+		slot = this.inStore(actor);
+		if (slot >= 0) this.npcs.splice(slot, 1);
+		this.pcs.push(actor);
+		if (!actor.InParty) actor.InParty = size + 1;
+		if (join & (JP_INITPOS | JP_SELECT)) {
+			actor.Selected = 0; // don't confuse SelectActor!
+			this.services.selectActor?.(actor, true);
+		}
+		return size;
+	}
+
+	/** LeaveParty (Game.cpp:1732–1770) — remove an actor to the NPC roster. */
+	leaveParty(actor, _returnCriticalItems = false) {
+		actor.createStats?.();
+		actor.setBase(IE.IE_EXPLORE, 0);
+		this.services.selectActor?.(actor, false);
+		const slot = this.inParty(actor);
+		if (slot < 0) return slot;
+		this.pcs.splice(slot, 1);
+		// if it was the last selected creature, select someone else.
+		if (this.selected.length === 0 && this.pcs.length)
+			this.services.selectActor?.(this.pcs[0], true);
+		if (!this.getSelectedPCSingle(false)) this.selectPCSingle(1);
+		for (const pc of this.pcs) {
+			if (pc.InParty > actor.InParty) pc.InParty--;
+		}
+		// removing from party, but the actor remains in the game.
+		actor.setPersistent(0);
+		this.npcs.push(actor);
+		return 0;
+	}
 }
 
 // moncrate cap (Game.h:195).
 export const MAX_CRLEVEL = 32;
+// JoinParty flags (Game.h:43–46).
+export const JP_JOIN = 1;
+export const JP_INITPOS = 2;
+export const JP_SELECT = 4;
+export const JP_OVERRIDE = 8;
