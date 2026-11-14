@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 15% (partial)
+// Readiness: 22% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,6 +21,8 @@ import { FX_DURATION } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
+import { RGBModifier } from "../../core/Palette.js";
+import { Color } from "../../core/RGBAColor.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { IE } from "../../includes/ie_stats.js";
@@ -191,6 +193,28 @@ function fx_chill_touch_panic(_owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
+/** fx_remove_effects (IWDOpcodes.cpp:834–851). */
+function fx_remove_effects(_owner, target, fx) {
+	switch (fx.Parameter2) {
+		case 1:
+			target.fxqueue.removeAllEffects(fx.Resource, FX_DURATION.INSTANT_WHILE_EQUIPPED);
+			break;
+		case 2:
+			target.fxqueue.removeAllEffects(fx.Resource, FX_DURATION.INSTANT_LIMITED);
+			break;
+		default:
+			target.fxqueue.removeAllEffects(fx.Resource);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+/** fx_fade_rgb (IWDOpcodes.cpp:458–465). */
+function fx_fade_rgb(_owner, target, fx) {
+	const speed = (fx.Parameter2 >> 16) & 0xff;
+	target.setColorMod(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), speed);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = { hasFeature: () => false, ...ctx };
@@ -205,5 +229,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("ChillTouchPanic", wrap(fx_chill_touch_panic), 0, 0xec),
 		makeEffectDesc("Recitation", wrap(fx_recitation), 0, 0xf9),
 		makeEffectDesc("RecitationBad", wrap(fx_recitation_bad), 0, 0xfa),
+		makeEffectDesc("RemoveEffects", wrap(fx_remove_effects), 0, 0xfe),
+		makeEffectDesc("FadeRGB", wrap(fx_fade_rgb), 0, 0xe8),
 	];
 }

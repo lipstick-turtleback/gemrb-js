@@ -202,3 +202,26 @@ test("fx_recitation_bad applies -2 (IWDOpcodes.cpp:771–780)", () => {
 	assert.deepEqual(t.ToHit.args, [-2, true]);
 	assert.equal(t.getBase(IE.IE_SAVEFORTITUDE), 8, "permanent → base -2");
 });
+
+// ── stage 4: remove_effects / fade_rgb ──────────────────────────────────────
+
+test("fx_remove_effects timing branches (IWDOpcodes.cpp:834–851)", () => {
+	const calls = [];
+	const t = { fxqueue: { removeAllEffects: (res, timing) => calls.push([res, timing]) } };
+	getDesc("RemoveEffects").fn(null, t, { Resource: "SPIN", Parameter2: 1 });
+	assert.deepEqual(calls[0], ["SPIN", FX_DURATION.INSTANT_WHILE_EQUIPPED]);
+	getDesc("RemoveEffects").fn(null, t, { Resource: "SPIN", Parameter2: 2 });
+	assert.deepEqual(calls[1], ["SPIN", FX_DURATION.INSTANT_LIMITED]);
+	getDesc("RemoveEffects").fn(null, t, { Resource: "SPIN", Parameter2: 0 });
+	assert.deepEqual(calls[2], ["SPIN", undefined]);
+});
+
+test("fx_fade_rgb color mod (IWDOpcodes.cpp:458–465)", () => {
+	let mod = null;
+	const t = { setColorMod: (...args) => (mod = args) };
+	const res = getDesc("FadeRGB").fn(null, t, { Parameter1: 0xff0000ff, Parameter2: 5 << 16 });
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(mod[0], 0xff);
+	assert.equal(mod[2], 5, "speed from Parameter2 high byte");
+	assert.equal(mod[4], 5);
+});

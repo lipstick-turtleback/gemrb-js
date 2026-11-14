@@ -1044,3 +1044,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (the weapon/equipment offsets), and SetColors (all 8 palette types) — 4 more
   pins. SetupColors is a host-palette stub; the animation loading / drawing
   remain later stages.
+
+## 2026-11-14 — round 450: IWDOpcodes stage 4 (Batch 74)
+
+- Advanced `IWDOpcodes` (stage 4): fx_remove_effects (0xfe, the equipped/limited/
+  all timing branches via fxqueue.RemoveAllEffects) and fx_fade_rgb (0xe8, the
+  ADD color-mod with the speed from Parameter2's high byte and Color.fromBGRA)
+  — 2 more pins.
