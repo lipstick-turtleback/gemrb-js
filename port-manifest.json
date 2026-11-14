@@ -4439,8 +4439,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/System/VFS.js",
+			"tests": ["packages/engine/test/batch49-vfs.test.js"],
+			"round": 425,
+			"notes": "path helpers: PathDelimiter/PathListSeparator, PathAppend/PathJoin/PathJoinExt/FixPath/ExtractFileFromPath/ResolveFilePath; fs ops (FileExists/DirExists/HomePath/DirectoryIterator/ResolveCase) are the platform seam",
+			"portPercent": 35
 		},
 		"core/TableMgr.h": {
 			"loc": 95,

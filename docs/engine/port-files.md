@@ -17,14 +17,13 @@ their ledger disposition.
 
 ## Zero
 
-26 files.
+25 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
 | [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                                     | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                      | —                | port   | not-started | 0%     |
 | [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
-| [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                           | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.cpp)                                   | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.h)                                       | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
 | [core/Video/Video.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.cpp)                                     | [Video.js](../../packages/engine/src/core/Video/Video.js)                            | —                | port   | not-started | 0%     |
@@ -50,7 +49,7 @@ their ledger disposition.
 
 ## Partial
 
-55 files.
+56 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -102,6 +101,7 @@ their ledger disposition.
 | [core/Spellbook.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spellbook.h)                                   | [Spellbook.js](../../packages/engine/src/core/Spellbook.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Sprite2D.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.cpp)                                 | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                       | —                                                                          | port | partial | 70%        |
 | [core/Sprite2D.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.h)                                     | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                       | —                                                                          | port | partial | 70%        |
+| [core/System/VFS.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.h)                                 | [VFS.js](../../packages/engine/src/core/System/VFS.js)                          | —                                                                          | port | partial | 35%        |
 | [core/TileMap.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileMap.cpp)                                   | [TileMap.js](../../packages/engine/src/core/TileMap.js)                         | —                                                                          | port | partial | Unmeasured |
 | [core/TileMap.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileMap.h)                                       | [TileMap.js](../../packages/engine/src/core/TileMap.js)                         | —                                                                          | port | partial | Unmeasured |
 | [core/TileProps.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TileProps.cpp)                               | [TileProps.js](../../packages/engine/src/core/TileProps.js)                     | —                                                                          | port | partial | Unmeasured |

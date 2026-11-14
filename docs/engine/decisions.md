@@ -779,3 +779,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ([batch48-charanimations.test.js](../../packages/engine/test/batch48-charanimations.test.js)).
 - MAX_ANIMS is already exported from Movable.js (same value 19) — the duplicate
   export was dropped. The animation-selection class methods are a later stage.
+
+## 2026-11-14 — round 425: VFS path helpers (Batch 49)
+
+- Ported the `VFS` path-manipulation slice (`partial`): PathDelimiter/
+  PathListSeparator (POSIX), PathAppend, PathJoin, PathJoinExt, FixPath
+  (collapse consecutive delimiters + drop trailing), ExtractFileFromPath and
+  ResolveFilePath (~ expansion with injected home) — 5 pins
+  ([batch49-vfs.test.js](../../packages/engine/test/batch49-vfs.test.js)).
+- Deviations: path_t → JS string (helpers return new strings); ResolveCase is a
+  host no-op. The filesystem operations (FileExists/DirExists/
+  FileModificationTime/MakeDirectory/DelTree/HomePath/DirectoryIterator) are the
+  platform seam — the @grb/platform-* adapters own them.

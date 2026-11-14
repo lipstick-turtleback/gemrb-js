@@ -510,6 +510,16 @@ export { utf8Stricmp } from "./core/Strings/UTF8Comparison.js";
 export { SymbolMgr } from "./core/SymbolMgr.js";
 export { EndsWithFilter, ExtFilter } from "./core/System/FileFilters.js";
 export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
+export {
+	extractFileFromPath,
+	fixPath,
+	PathDelimiter,
+	PathListSeparator,
+	pathAppend,
+	pathJoin,
+	pathJoinExt,
+	resolveFilePath,
+} from "./core/System/VFS.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { Tile } from "./core/Tile.js";
 export { TileMap } from "./core/TileMap.js";
