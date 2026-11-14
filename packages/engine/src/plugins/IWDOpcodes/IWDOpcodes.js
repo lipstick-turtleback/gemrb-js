@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 90% (partial)
+// Readiness: 93% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -666,6 +666,35 @@ function fx_free_action_iwd2(_owner, target, _fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_holy_power (IWDOpcodes.cpp:2152–2163). */
+function fx_holy_power(_owner, target, _fx, ctx) {
+	if (target.setSpellState(PI.SS_HOLYPOWER)) return FX_RESULT.APPLIED;
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.HOLYPOWER);
+		target.setColorMod(0xff, RGBModifier.ADD, 20, new Color(0x80, 0x80, 0x80, 0));
+	}
+	STAT_ADD(target, IE.IE_DAMAGEBONUS, 4);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_righteous_wrath (IWDOpcodes.cpp:2165–2183). */
+function fx_righteous_wrath(_owner, target, fx, ctx) {
+	if (fx.Parameter2) {
+		if (target.setSpellState(PI.SS_RIGHTEOUS2)) return FX_RESULT.APPLIED;
+	} else if (target.setSpellState(PI.SS_RIGHTEOUS)) return FX_RESULT.APPLIED;
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.RIGHTEOUS);
+		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(0xd7, 0xb6, 0, 0));
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_slippery_mind (IWDOpcodes.cpp:2540–2545) — dispel charm. */
+function fx_slippery_mind(_owner, target, _fx) {
+	target.fxqueue.removeAllEffects("Charm");
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -734,5 +763,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("DeathWard", wrap(fx_death_ward), 0, 0x407),
 		makeEffectDesc("BarkSkin", wrap(fx_barkskin), 0, 0x415),
 		makeEffectDesc("FreeAction2", wrap(fx_free_action_iwd2), 0, 0x418),
+		makeEffectDesc("HolyPower", wrap(fx_holy_power), 0, 0x408),
+		makeEffectDesc("RighteousWrath", wrap(fx_righteous_wrath), 0, 0x409),
+		makeEffectDesc("SlipperyMind", wrap(fx_slippery_mind), 0, 0x445),
 	];
 }

@@ -5738,9 +5738,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js",
 			"tests": ["packages/engine/test/batch58-iwdopcodes.test.js"],
-			"round": 475,
-			"notes": "stages 1-16: 44 prior handlers + fireshield/death_ward/barkskin/free_action_iwd2 + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/holy_power/iwd2 combat feats/etc.) later slices",
-			"portPercent": 90
+			"round": 476,
+			"notes": "stages 1-17: 48 prior handlers + holy_power/righteous_wrath/slippery_mind + HandleSaveBoni + buildIwdOpcodes; remaining IWD handlers (overlay_iwd/control_undead/modal combat feats/day_blindness/etc.) later slices",
+			"portPercent": 93
 		},
 		"plugins/KEYImporter/KEYImporter.cpp": {
 			"loc": 262,

@@ -1242,3 +1242,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the CastSpellOnCondition hit payload), fx_death_ward (0x407), fx_barkskin
   (0x415, the level-scaled 3/4/5 AC bonus + EE gradient), and
   fx_free_action_iwd2 (0x418, the EE color-mod) — 4 more pins. Imported OV.
+
+## 2026-11-14 — round 476: IWDOpcodes holy power (Batch 100)
+
+- Advanced `IWDOpcodes` (stage 17): fx_holy_power (0x408, the +4 damage bonus +
+  EE color-mod), fx_righteous_wrath (0x409, the allied/same-alignment spell
+  states + EE color-mod), and fx_slippery_mind (0x445, the charm dispel) — 3
+  more pins.

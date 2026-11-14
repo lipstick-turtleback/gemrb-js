@@ -657,3 +657,30 @@ test("fx_barkskin level-scaled AC, fx_free_action (IWDOpcodes.cpp:2216–2272)",
 	assert.equal(descs.find((d) => d.name === "FreeAction2").fn(null, t2, {}), FX_RESULT.APPLIED);
 	assert.equal(mod[2], 30, "colormod speed");
 });
+
+// ── stage 17: holy_power / righteous_wrath / slippery_mind ──────────────────
+
+test("fx_holy_power damage bonus, fx_righteous_wrath (IWDOpcodes.cpp:2152–2183)", () => {
+	const t = mkTarget();
+	assert.equal(getDesc("HolyPower").fn(null, t, {}), FX_RESULT.APPLIED);
+	assert.equal(t.getStat(IE.IE_DAMAGEBONUS), 4);
+	const t2 = { setSpellState: () => false, addPortraitIcon: () => {}, setColorMod: () => {} };
+	const descs = buildIwdOpcodes({ hasFeature: () => true });
+	assert.equal(
+		descs.find((d) => d.name === "RighteousWrath").fn(null, t2, { Parameter2: 0 }),
+		FX_RESULT.APPLIED,
+	);
+	assert.equal(
+		descs
+			.find((d) => d.name === "RighteousWrath")
+			.fn(null, { ...t2, setSpellState: () => false }, { Parameter2: 1 }),
+		FX_RESULT.APPLIED,
+	);
+});
+
+test("fx_slippery_mind dispels charm (IWDOpcodes.cpp:2540–2545)", () => {
+	const removed = [];
+	const t = { fxqueue: { removeAllEffects: (name) => removed.push(name) } };
+	assert.equal(getDesc("SlipperyMind").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
+	assert.deepEqual(removed, ["Charm"]);
+});
