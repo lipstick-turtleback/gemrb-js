@@ -585,7 +585,7 @@ export { TABLE_NPOS, Table } from "./core/Table.js";
 export { Tile } from "./core/Tile.js";
 export { TileMap } from "./core/TileMap.js";
 export { TileOverlay } from "./core/TileOverlay.js";
-export { TileProps } from "./core/TileProps.js";
+export { TileProperty, TileProps } from "./core/TileProps.js";
 export { Timer } from "./core/Timer.js";
 export { TypeID } from "./core/TypeID.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";

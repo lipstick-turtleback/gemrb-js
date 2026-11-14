@@ -1661,3 +1661,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   so reset recomputes it) — 1 more pin. Assessed the previously-unmeasured
   InfoPoint.cpp at 90% (only the debug dump remains host-side), tightening the
   realistic coverage estimate.
+
+## 2026-11-14 — round 529: TileProps elevation/lighting channels (Batch 153)
+
+- Ported `TileProps`: QueryTileProp/QueryElevation (greyscale heightmap → -7..+7),
+  QueryLighting (lightmap index via palette, greyscale fallback), SetTileProp,
+  GetSize, and the per-channel elevation/lighting/material storage — 5 more
+  pins. These back Map.getHeight/getLighting. Assessed the previously-unmeasured
+  TileProps.cpp at 70% (CopyFrom/MakeEmpty/OwningTileProps image plumbing remains).

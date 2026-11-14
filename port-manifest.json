@@ -4563,10 +4563,13 @@
 			"wave": 8,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileProps.js",
-			"tests": ["packages/engine/test/search-map-runtime.test.js"],
-			"notes": "Mutable search-map flags and actor footprint painting. Material, elevation, and lighting remain pending.",
-			"round": 366,
-			"portPercent": null
+			"tests": [
+				"packages/engine/test/search-map-runtime.test.js",
+				"packages/engine/test/batch64-tileprops.test.js"
+			],
+			"notes": "search-map storage + PaintSearchMap footprint + QueryTileProp/QueryElevation/QueryLighting/SetTileProp/GetSize; CopyFrom/MakeEmpty/OwningTileProps image plumbing later",
+			"round": 529,
+			"portPercent": 70
 		},
 		"core/TileProps.h": {
 			"loc": 161,
@@ -4577,8 +4580,8 @@
 			"target": "packages/engine/src/core/TileProps.js",
 			"tests": ["packages/engine/test/search-map-runtime.test.js"],
 			"notes": "Search-map storage and query over decoded SR flags. Other tile properties remain pending.",
-			"round": 366,
-			"portPercent": null
+			"round": 529,
+			"portPercent": 70
 		},
 		"core/Timer.h": {
 			"loc": 81,

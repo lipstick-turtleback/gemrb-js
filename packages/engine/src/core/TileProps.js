@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/TileProps.cpp core/TileProps.h
 // Purpose: TileProps implementation for core engine behavior.
-// Readiness: partial, unmeasured
+// Readiness: 70% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,8 +12,16 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 import { plotCircle } from "./Geometry.js";
 import { Point, Size } from "./Region.js";
+import { Color } from "./RGBAColor.js";
 
 export const MAX_CIRCLESIZE = 8; // TileProps.h:22
+// TileProps.h Property enum — the packed per-tile channels.
+export const TileProperty = Object.freeze({
+	SEARCH_MAP: 0,
+	MATERIAL: 1,
+	ELEVATION: 2,
+	LIGHTING: 3,
+});
 const { ACTOR, IMPASSABLE, PASSABLE, TRAVEL } = PATH_MAP_FLAGS;
 
 // PlotCircle emits right/left pairs for each row (Geometry.cpp:132–194).
@@ -32,9 +40,71 @@ export function* circleSpans(point, radius) {
 
 export class TileProps {
 	/** Own the mutable flags while retaining the decoded terrain data for reuse. */
-	constructor({ width, height, flags }) {
+	constructor({ width, height, flags, elevation, lighting, material }) {
 		this.size = new Size(width, height);
 		this.searchMap = Uint8Array.from(flags);
+		this.elevation = elevation ? Uint8Array.from(elevation) : null;
+		this.lighting = lighting ? Uint8Array.from(lighting) : null;
+		this.material = material ? Uint8Array.from(material) : null;
+		this.palette = null; // host-set palette for lighting-index resolution
+	}
+
+	/** GetSize (TileProps.cpp). */
+	getSize() {
+		return this.size;
+	}
+
+	/** QueryTileProp (TileProps.h) — read one packed channel. */
+	queryTileProp(point, prop) {
+		if (!this.size.pointInside(point)) return 0;
+		const idx = point.y * this.size.w + point.x;
+		switch (prop) {
+			case TileProperty.SEARCH_MAP:
+				return this.searchMap[idx];
+			case TileProperty.MATERIAL:
+				return this.material?.[idx] ?? 0;
+			case TileProperty.ELEVATION:
+				return this.elevation?.[idx] ?? 0;
+			case TileProperty.LIGHTING:
+				return this.lighting?.[idx] ?? 0;
+			default:
+				return 0;
+		}
+	}
+
+	/** QueryElevation (TileProps.cpp) — greyscale heightmap mapped to -7..+7. */
+	queryElevation(point) {
+		const val = this.queryTileProp(point, TileProperty.ELEVATION);
+		return Math.floor((val * 14) / 255) - 7;
+	}
+
+	/** QueryLighting (TileProps.cpp) — lightmap index resolved via the palette. */
+	queryLighting(point) {
+		const val = this.queryTileProp(point, TileProperty.LIGHTING);
+		if (this.palette) return this.palette.getColorAt?.(val) ?? new Color();
+		return new Color(val, val, val, 255); // greyscale fallback (no palette)
+	}
+
+	/** SetTileProp (TileProps.cpp) — write one packed channel. */
+	setTileProp(point, prop, val) {
+		if (!this.size.pointInside(point)) return;
+		const idx = point.y * this.size.w + point.x;
+		switch (prop) {
+			case TileProperty.SEARCH_MAP:
+				this.searchMap[idx] = val;
+				break;
+			case TileProperty.MATERIAL:
+				if (this.material) this.material[idx] = val;
+				break;
+			case TileProperty.ELEVATION:
+				if (this.elevation) this.elevation[idx] = val;
+				break;
+			case TileProperty.LIGHTING:
+				if (this.lighting) this.lighting[idx] = val;
+				break;
+			default:
+				break;
+		}
 	}
 
 	/** QuerySearchMap (TileProps.h:103–121). */
