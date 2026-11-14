@@ -17,6 +17,7 @@
 // SpawnCreature, InitialSpawn, CheckSpawn, ...) are stage 2 (they need the
 // Map/DataFileMgr/Actor services).
 
+import { bg2TimeStruct, schedule } from "./Core.js";
 import { DiffMode } from "./ie_types.js";
 import { Point } from "./Region.js";
 import { RAND } from "./RNG.js";
@@ -174,6 +175,8 @@ export class IniSpawn {
 	constructor(owner = null, defaultArea = "", services = {}) {
 		this.map = owner;
 		this.services = services;
+		this.game = services.game ?? null;
+		this.timeStruct = services.timeStruct ?? bg2TimeStruct();
 		this.NamelessSpawnArea = defaultArea;
 		this.NamelessVar = [];
 		this.Locals = [];
