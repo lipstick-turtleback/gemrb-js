@@ -103,6 +103,7 @@ export {
 	PTF_FLAGS,
 	parsePro,
 } from "./formats/pro.js";
+export { decodePvrz, getBlockPixelMask, PVRZFormat, parsePvrz } from "./formats/pvrz.js";
 export { decodeRLEData, findRLEPos } from "./formats/rle.js";
 export { parseSav, serializeSav } from "./formats/sav.js";
 export {

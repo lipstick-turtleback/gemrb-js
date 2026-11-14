@@ -6005,16 +6005,24 @@
 			"functions": 8,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"round": 483,
+			"target": "packages/core/src/formats/pvrz.js",
+			"tests": ["packages/core/test/pvrz.test.js"],
+			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept",
+			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.h": {
 			"loc": 47,
 			"functions": 0,
 			"kind": "parser",
 			"wave": 1,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "ported",
+			"round": 483,
+			"target": "packages/core/src/formats/pvrz.js",
+			"tests": ["packages/core/test/pvrz.test.js"],
+			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/core; zlib DecompressStream injected; block pixel-mask kept",
+			"portPercent": 100
 		},
 		"plugins/SAVImporter/SAVImporter.cpp": {
 			"loc": 129,

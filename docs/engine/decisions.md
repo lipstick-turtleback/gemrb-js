@@ -1306,3 +1306,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   audio seam) — 3 pins.
 - PVRZImporter remains for a later round. The engine behavioral core (port-kind)
   still has 0 not-started; parity work continues on the partial stubs.
+
+## 2026-11-14 — round 483: PVRZImporter (Batch 107)
+
+- Ported `PVRZImporter` → `packages/core/src/formats/pvrz.js`: the PVRv3 header
+  parse (LE/BE signature, DXT1/DXT5 format, h-before-w dimensions, the
+  depth/faces/surfaces/mipmaps==1 checks, metadata skip) and the DXT1/DXT5
+  block decode to ARGB32 (RGB565 palette extraction, the 2/3-1/3 color
+  interpolation, DXT1 1-bit alpha, DXT5 8-value alpha block, and the 4x4
+  GetBlockPixelMask for sub-region reads) — 6 pins. The zlib DecompressStream
+  path is injected (`inflate`). This completes the 6 small data-parser ports;
+  all 16 former not-started importers are now ported (6) or seamed (10).

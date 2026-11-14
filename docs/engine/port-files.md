@@ -17,12 +17,10 @@ their ledger disposition.
 
 ## Zero
 
-2 files.
+0 files.
 
-| GemRB source                                                                                                                                                      | Mirror                                                                            | Alternate target | Kind   | Status      | Ported |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ---------------- | ------ | ----------- | ------ |
-| [plugins/PVRZImporter/PVRZImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PVRZImporter/PVRZImporter.cpp) | [PVRZImporter.js](../../packages/engine/src/plugins/PVRZImporter/PVRZImporter.js) | —                | parser | not-started | 0%     |
-| [plugins/PVRZImporter/PVRZImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PVRZImporter/PVRZImporter.h)     | [PVRZImporter.js](../../packages/engine/src/plugins/PVRZImporter/PVRZImporter.js) | —                | parser | not-started | 0%     |
+| GemRB source | Mirror | Alternate target | Kind | Status | Ported |
+| ------------ | ------ | ---------------- | ---- | ------ | ------ |
 
 ## Partial
 
@@ -90,7 +88,7 @@ their ledger disposition.
 
 ## Complete
 
-248 files.
+250 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -324,6 +322,8 @@ their ledger disposition.
 | [plugins/PNGImporter/PNGImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PNGImporter/PNGImporter.h)           | [PNGImporter.js](../../packages/engine/src/plugins/PNGImporter/PNGImporter.js)       | [png.js](../../packages/core/src/formats/png.js)                      | parser | ported   | 100%   |
 | [plugins/PROImporter/PROImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PROImporter/PROImporter.cpp)       | [PROImporter.js](../../packages/engine/src/plugins/PROImporter/PROImporter.js)       | [pro.js](../../packages/core/src/formats/pro.js)                      | parser | ported   | 100%   |
 | [plugins/PROImporter/PROImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PROImporter/PROImporter.h)           | [PROImporter.js](../../packages/engine/src/plugins/PROImporter/PROImporter.js)       | [pro.js](../../packages/core/src/formats/pro.js)                      | parser | ported   | 100%   |
+| [plugins/PVRZImporter/PVRZImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PVRZImporter/PVRZImporter.cpp)   | [PVRZImporter.js](../../packages/engine/src/plugins/PVRZImporter/PVRZImporter.js)    | [pvrz.js](../../packages/core/src/formats/pvrz.js)                    | parser | ported   | 100%   |
+| [plugins/PVRZImporter/PVRZImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/PVRZImporter/PVRZImporter.h)       | [PVRZImporter.js](../../packages/engine/src/plugins/PVRZImporter/PVRZImporter.js)    | [pvrz.js](../../packages/core/src/formats/pvrz.js)                    | parser | ported   | 100%   |
 | [plugins/SAVImporter/SAVImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/SAVImporter/SAVImporter.cpp)       | [SAVImporter.js](../../packages/engine/src/plugins/SAVImporter/SAVImporter.js)       | [sav.js](../../packages/core/src/formats/sav.js)                      | parser | ported   | 100%   |
 | [plugins/SAVImporter/SAVImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/SAVImporter/SAVImporter.h)           | [SAVImporter.js](../../packages/engine/src/plugins/SAVImporter/SAVImporter.js)       | [sav.js](../../packages/core/src/formats/sav.js)                      | parser | ported   | 100%   |
 | [plugins/SPLImporter/SPLImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/SPLImporter/SPLImporter.cpp)       | [SPLImporter.js](../../packages/engine/src/plugins/SPLImporter/SPLImporter.js)       | [spl.js](../../packages/core/src/formats/spl.js)                      | parser | ported   | 100%   |

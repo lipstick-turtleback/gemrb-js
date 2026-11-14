@@ -15,9 +15,9 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle source files (core + plugins + includes, .cpp/.h)      | 492                                                   |
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 307 (128,862 LOC)                                     |
-| Faithful counterparts done (ported + verified)                | 248 files · 42,254 LOC · **32.8%**                    |
+| Faithful counterparts done (ported + verified)                | 250 files · 42,687 LOC · **33.1%**                    |
 | Behavioral coverage exists, 1:1 counterpart pending (partial) | 57 files · 86,175 LOC · 66.9%                         |
-| Not started                                                   | 2 files · 433 LOC                                     |
+| Not started                                                   | 0 files · 0 LOC                                       |
 | Host seams (GUI/Video/Audio boundaries)                       | 88 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
 
@@ -37,7 +37,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | Wave | Scope                                                     | Files | LOC    | Done | Partial | Not started | Seam/replaced | LOC done |
 | ---- | --------------------------------------------------------- | ----- | ------ | ---- | ------- | ----------- | ------------- | -------- |
 | 0    | Foundations (streams, RNG, geometry, utils)               | 86    | 24,487 | 35   | 0       | 0           | 51            | 19.3%    |
-| 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 85   | 8       | 2           | 7             | 64.5%    |
+| 1    | Data & formats (items, spells, stores, timers, importers) | 102   | 28,843 | 87   | 8       | 0           | 7             | 66.0%    |
 | 2    | Scriptables (Actor, Movable, doors/containers/infopoints) | 24    | 19,159 | 10   | 14      | 0           | 0             | 7.2%     |
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 3       | 0           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
