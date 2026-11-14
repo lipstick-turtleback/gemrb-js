@@ -492,3 +492,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Stage 3 (deferred): the spawn pipeline (ReadCreature, SpawnCreature,
   InitialSpawn, ExitSpawn, CheckSpawn, SelectSpawnPoint) which needs the
   Map/DataFileMgr/Actor services and the game variable helpers.
+
+## 2026-11-14 — round 402: IniSpawn stage 3 — SelectSpawnPoint (Batch 26)
+
+- Ported `SelectSpawnPoint` (IniSpawn.cpp:152–208): the 'e' preset no-op, the
+  SAFEST_POINT invisible-point search, 'r' random / 'i' indexed / 's' single
+  selection, the orientation fallback chain, and the save-point/save-facing
+  variable writes — 5 more pins. The map visibility test and game variable
+  helpers (checkVariable/setVariable/setPointVariable) are injected.
+- **Format detail:** spawn_point definitions use period separators
+  (`[x.y:orient]`) so Explode's default comma delimiter splits points without
+  breaking the x,y pair (ParsePointDef accepts both `[,.]`).
+- Stage 4 (deferred): ReadCreature/ReadSpawnEntry (INI parsing) and the spawn
+  pipeline (SpawnCreature/InitialSpawn/ExitSpawn/CheckSpawn).

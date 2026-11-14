@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+	CF,
 	CritterEntry,
 	DiffMode,
 	getDiffMode,
@@ -84,7 +85,7 @@ test("GetDiffMode keyword mapping (IniSpawn.cpp:123–135)", () => {
 });
 
 test("ParsePointDef parses [x,y:orient] and [x,y] (IniSpawn.cpp:141–150)", () => {
-	const a = parsePointDef("[100,200:5]");
+	const a = parsePointDef("[100.200:5]");
 	assert.deepEqual([a.point.x, a.point.y], [100, 200]);
 	assert.equal(a.orient, 5);
 	const b = parsePointDef("[10.20]");
@@ -96,4 +97,66 @@ test("ParsePointDef parses [x,y:orient] and [x,y] (IniSpawn.cpp:141–150)", () 
 test("VarHasContext detects the :: context separator (IniSpawn.cpp:137–140)", () => {
 	assert.equal(varHasContext("GLOBAL::SpawnPoint"), true);
 	assert.equal(varHasContext("short"), false);
+});
+
+// ── stage 3: SelectSpawnPoint ───────────────────────────────────────────────
+
+test("SelectSpawnPoint 's' mode uses the single point + orient (IniSpawn.cpp:152–208)", () => {
+	const ini = new IniSpawn();
+	const c = new CritterEntry();
+	c.SpawnPointsDef = "[100.200:5]";
+	c.SpawnMode = 115; // 's'
+	ini.selectSpawnPoint(c);
+	assert.deepEqual([c.SpawnPoint.x, c.SpawnPoint.y], [100, 200]);
+	assert.equal(c.Orientation, 5);
+});
+
+test("SelectSpawnPoint 'e' mode is a no-op (IniSpawn.cpp:154–157)", () => {
+	const ini = new IniSpawn();
+	const c = new CritterEntry();
+	c.SpawnPointsDef = "[100.200:5]";
+	c.SpawnMode = 101; // 'e'
+	ini.selectSpawnPoint(c);
+	assert.deepEqual([c.SpawnPoint.x, c.SpawnPoint.y], [0, 0], "unchanged");
+});
+
+test("SelectSpawnPoint 'i' mode picks by variable index (IniSpawn.cpp:181–184)", () => {
+	const ini = new IniSpawn(null, "", { checkVariable: () => 1 });
+	const c = new CritterEntry();
+	c.SpawnPointsDef = "[10.20],[30.40]";
+	c.SpawnMode = 105; // 'i'
+	c.PointSelectVar = "SpawnIdx";
+	ini.selectSpawnPoint(c);
+	assert.deepEqual([c.SpawnPoint.x, c.SpawnPoint.y], [30, 40]);
+});
+
+test("SelectSpawnPoint SAFEST_POINT avoids visible points (IniSpawn.cpp:163–172)", () => {
+	const map = { isVisible: (p) => p.x === 10 }; // first point visible
+	const ini = new IniSpawn(map);
+	const c = new CritterEntry();
+	c.SpawnPointsDef = "[10.20],[30.40]";
+	c.SpawnMode = 115;
+	c.Flags = CF.SAFEST_POINT;
+	ini.selectSpawnPoint(c);
+	assert.deepEqual([c.SpawnPoint.x, c.SpawnPoint.y], [30, 40]);
+});
+
+test("SelectSpawnPoint Orientation2 fallback + save variables (IniSpawn.cpp:194–207)", () => {
+	const saved = [];
+	const ini = new IniSpawn(null, "", {
+		setPointVariable: (_m, name, pt) => saved.push(["point", name, pt.x]),
+		setVariable: (_m, name, val) => saved.push(["face", name, val]),
+	});
+	const c = new CritterEntry();
+	c.SpawnPointsDef = "[100.200]"; // no orient
+	c.SpawnMode = 115;
+	c.Orientation2 = 7;
+	c.SaveSelectedPoint = "SelPoint";
+	c.SaveSelectedFacing = "SelFace";
+	ini.selectSpawnPoint(c);
+	assert.equal(c.Orientation, 7, "Orientation2 fallback");
+	assert.deepEqual(saved, [
+		["point", "SelPoint", 100],
+		["face", "SelFace", 7],
+	]);
 });

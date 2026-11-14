@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/IniSpawn.cpp core/IniSpawn.h
 // Purpose: INI-driven area spawn scripts and creature placement.
-// Readiness: 5% (partial) / 45% (partial)
+// Readiness: 10% (partial) / 60% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,6 +19,7 @@
 
 import { DiffMode } from "./ie_types.js";
 import { Point } from "./Region.js";
+import { RAND } from "./RNG.js";
 
 /** CritterEntry (IniSpawn.h:18–56). */
 export class CritterEntry {
@@ -120,12 +121,13 @@ export function parsePointDef(pointString) {
 	};
 }
 
-/** IniSpawn (IniSpawn.h:77–120) — stage 2 adds getDiffMode; the spawn methods
- * (ReadCreature/SpawnCreature/InitialSpawn/CheckSpawn/SelectSpawnPoint) are
- * stage 3 (they need the Map/DataFileMgr/Actor services). */
+/** IniSpawn (IniSpawn.h:77–120) — stages 2–3 add getDiffMode and
+ * selectSpawnPoint; the INI-read / spawn pipeline (ReadCreature/SpawnCreature/
+ * InitialSpawn/CheckSpawn) is stage 4 (needs the DataFileMgr/Actor services). */
 export class IniSpawn {
-	constructor(owner = null, defaultArea = "") {
+	constructor(owner = null, defaultArea = "", services = {}) {
 		this.map = owner;
+		this.services = services;
 		this.NamelessSpawnArea = defaultArea;
 		this.NamelessVar = [];
 		this.Locals = [];
@@ -142,5 +144,65 @@ export class IniSpawn {
 	/** GetDiffMode (IniSpawn.cpp:123). */
 	getDiffMode(keyword) {
 		return getDiffMode(keyword);
+	}
+
+	/** SelectSpawnPoint (IniSpawn.cpp:152–208). The map visibility test and the
+	 * game variable helpers are injected via services. */
+	selectSpawnPoint(critter) {
+		if (critter.SpawnMode === 101 /* 'e' */) return; // point stored in the var on read
+		const spawnPointStrings = critter.SpawnPointsDef.split(",")
+			.map((s) => s.trim())
+			.filter((s) => s.length > 0);
+		const spawnCount = spawnPointStrings.length;
+		let chosenPoint = new Point(0, 0);
+		let orient = -1;
+		if (critter.Flags & CF.SAFEST_POINT) {
+			// try to find an invisible point; otherwise retry normally.
+			for (const point of spawnPointStrings) {
+				const parsed = parsePointDef(point);
+				if (!parsed) continue;
+				orient = parsed.orient;
+				if (this.map?.isVisible?.(parsed.point)) continue;
+				chosenPoint = parsed.point;
+			}
+		}
+		if (chosenPoint.x === 0 && chosenPoint.y === 0) {
+			let idx = 0;
+			if (critter.SpawnMode === 114 /* 'r' */) {
+				idx = RAND(0, spawnCount - 1); // Roll(1, spawnCount, -1)
+			} else if (critter.SpawnMode === 105 /* 'i' */ && critter.PointSelectVar) {
+				idx =
+					this.services.checkVariable(
+						this.map,
+						critter.PointSelectVar,
+						critter.PointSelectContext,
+					) % spawnCount;
+			} // else 's' mode — single
+			const parsed = parsePointDef(spawnPointStrings[idx]);
+			if (parsed) {
+				chosenPoint = parsed.point;
+				orient = parsed.orient;
+			}
+		}
+		critter.SpawnPoint = chosenPoint;
+		if (orient !== -1) critter.Orientation = orient;
+		else if (critter.Orientation2 !== -1) critter.Orientation = critter.Orientation2;
+		else critter.Orientation = RAND(0, 15); // Roll(1, 16, -1)
+		if (critter.SaveSelectedPoint !== "") {
+			this.services.setPointVariable(
+				this.map,
+				critter.SaveSelectedPoint,
+				critter.SpawnPoint,
+				critter.SaveSelectedPointContext,
+			);
+		}
+		if (critter.SaveSelectedFacing !== "") {
+			this.services.setVariable(
+				this.map,
+				critter.SaveSelectedFacing,
+				critter.Orientation,
+				critter.SaveSelectedFacingContext,
+			);
+		}
 	}
 }
