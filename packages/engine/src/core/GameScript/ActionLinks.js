@@ -143,7 +143,20 @@ function statTarget(sender, action, runtime) {
 	return asActor(scr);
 }
 
+/** SpawnPtActivate, SpawnPtDeactivate and SpawnPtSpawn (Actions.cpp:6451–6483). */
+function setSpawnPoint(sender, action, enabled, trigger = false) {
+	const name = action.objects[1]?.objectName;
+	const area = sender.getCurrentArea();
+	const spawn = name && area?.getSpawn(name);
+	if (!spawn) return;
+	spawn.enabled = enabled;
+	if (trigger) area.triggerSpawn(spawn);
+}
+
 export const actionLinksBatch = [
+	["spawnptactivate", (sender, action) => setSpawnPoint(sender, action, 1), 0],
+	["spawnptdeactivate", (sender, action) => setSpawnPoint(sender, action, 0), 0],
+	["spawnptspawn", (sender, action) => setSpawnPoint(sender, action, 1, true), 0],
 	...[
 		["runawayfrom", FLEE.LeaveArea],
 		["runawayfromex", FLEE.LeaveArea],

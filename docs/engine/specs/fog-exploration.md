@@ -33,7 +33,8 @@ The area updates spatial sound once if any sample reached a fog cell. It
 then triggers each selected spawn once. JS uses actor traversal order for
 spawn dispatch in place of C++ pointer order. Until the direct avatar
 model is available, the area uses the actor circle or an injected avatar
-circle lookup. Spawn execution and spatial audio use service hooks
+circle lookup. The area executes [spawn points](area-spawns.md) directly.
+Spatial sound uses a service hook
 (`GlobalTimer.cpp:151–171`, `Map.h:47`, `Map.cpp:3086–3118,3131–3139`).
 
 `Explore()` and `UndoExplore()` fill or clear the explored mask only.

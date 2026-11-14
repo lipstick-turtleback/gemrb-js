@@ -14,6 +14,7 @@
 import { IE } from "../includes/ie_stats.js";
 import { RCCache } from "./Cache.js";
 import { GFFlags } from "./globals.js";
+import { readSpawnGroups } from "./Spawn.js";
 import { Table } from "./Table.js";
 
 /** SevenEyes spell resrefs (GameData.h:38). */
@@ -118,6 +119,35 @@ export class GameData {
 			getMaximumAbility: () => 25,
 			...this.services,
 		};
+	}
+
+	/** GetCreature (GameData.cpp:49–58). The injected CRE importer returns a fresh actor. */
+	getCreature(ref) {
+		return ref ? (this.services.loadCreature?.(ref) ?? null) : null;
+	}
+
+	/** Spawns::Get (Map.cpp:49–84), cached per game data instance. */
+	getSpawnGroup(ref) {
+		this.spawnGroups ??= readSpawnGroups(this.loadTable("spawngrp", true));
+		return this.spawnGroups.get(ref.toLowerCase());
+	}
+
+	/** Class IDs and MULTI masks (Actor.cpp:1678–1683,1975–2014,10570–10581). */
+	getClassLevelInfo(classId) {
+		if (!this.classLevels) {
+			const classes = this.loadTable("classes", true);
+			const classIds = this.loadTable("clastext", true);
+			const count = this.loadTable("clskills", true)?.getRowCount() ?? 0;
+			const masks = new Map();
+			for (let row = 0; classes && row < count; row++) {
+				const name = classes.getRowName(row);
+				const id = classIds?.queryFieldUnsigned(name, "CLASSID");
+				if (id && !masks.has(id)) masks.set(id, classes.queryFieldUnsigned(name, "MULTI"));
+			}
+			this.classLevels = { count, masks };
+		}
+		const { count, masks } = this.classLevels;
+		return { playerClass: classId > 0 && classId < count, multiclass: masks.get(classId) ?? 0 };
 	}
 
 	/** LoadTable (GameData.cpp:108–129) — cached 2DA access. */

@@ -4,7 +4,7 @@
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../includes/ie_stats.js";
 import { Bitmap } from "./Bitmap.js";
-import { distance, personalDistance, ScriptableType } from "./Core.js";
+import { distance, personalDistance, ScriptableType, schedule } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
@@ -35,6 +35,7 @@ import {
 	SearchmapPoint,
 	Size,
 } from "./Region.js";
+import { RAND } from "./RNG.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
 	CT,
@@ -45,6 +46,7 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "./Scriptable/Scriptable.js";
+import { SPF, Spawn } from "./Spawn.js";
 import { TileProps } from "./TileProps.js";
 import { buildTraversabilitySnapshot } from "./TraversabilityCache.js";
 
@@ -53,6 +55,7 @@ const mustSave = (actor) => !actor.InParty && !(actor.getInternalFlag() & IF.FRO
 const Priority = Object.freeze({ RunScripts: 0, Display: 1, Ignore: 2 });
 export const ADIRF = Object.freeze({ NORTH: 1, EAST: 2, SOUTH: 4, WEST: 8, CENTER: 16 }); // Map.h:105–109
 const immediatePathFinder = new PathFinderScheduler();
+const WAITING_SPAWN = SPF.NOSPAWN | SPF.WAIT;
 const SPAWN_RANGE = 400; // Map.h:47
 const DEBUG_SHOW_FOG_UNEXPLORED = 0x0800; // Map.h:243–244
 const DEBUG_SHOW_FOG_INVISIBLE = 0x1000;
@@ -75,7 +78,9 @@ export class AreaMap extends Scriptable {
 		this.AreaType = services.AreaType ?? services.area?.areaType ?? 0;
 		this.AreaFlags = services.AreaFlags ?? services.area?.areaFlags ?? 0;
 		this.entrances = [];
-		this.spawns = services.spawns ?? services.areaEntities?.spawns ?? [];
+		this.spawns = (services.spawns ?? services.areaEntities?.spawns ?? []).map(
+			(record) => new Spawn(record),
+		);
 		const hasFeature = services.hasFeature ?? services.game?.services.hasFeature;
 		this.largeFog = !hasFeature?.(GFFlags.SMALL_FOG);
 		const fogSize = this.fogMapSize();
@@ -209,7 +214,7 @@ export class AreaMap extends Scriptable {
 		for (const door of this.tileMap?.getDoors() ?? []) door.update();
 		for (const container of this.tileMap?.getContainers() ?? []) container.update();
 		this.#updateInfoPoints(runQueue, control, game);
-		this.services.updateSpawns?.(this);
+		this.updateSpawns(game);
 		this.generateQueues(game);
 		this.sortQueues();
 	}
@@ -763,7 +768,7 @@ export class AreaMap extends Scriptable {
 		update?.();
 	}
 
-	/** UpdateFog (Map.cpp:3086–3118). Spawn execution is injected until TriggerSpawn is ported. */
+	/** UpdateFog (Map.cpp:3086–3118). */
 	updateFog() {
 		if (!this.visibleBitmap) {
 			this.services.updateFog?.();
@@ -788,7 +793,101 @@ export class AreaMap extends Scriptable {
 			if (spawn) potentialSpawns.add(spawn);
 		}
 		if (explored) this.updateFogSoundEffects();
-		for (const spawn of potentialSpawns) this.services.triggerSpawn?.(spawn, this);
+		for (const spawn of potentialSpawns) this.triggerSpawn(spawn);
+	}
+
+	/** SpawnCreature (Map.cpp:2819–2866). The budget and count are shared by the spawn point. */
+	spawnCreature(pos, ref, radius, walkDistance, budget) {
+		const data = this.services.gameData ?? this.game?.services.gameData;
+		if (!data) return 0;
+		const group = data.getSpawnGroup(ref);
+		const first = !budget?.count;
+		const level = budget?.difficulty ?? this.game?.getTotalPartyLevel(true) ?? 0;
+		if (group && !first && level < group.level) return 0;
+
+		const refs = group?.creatures ?? [ref];
+		let spawned = 0;
+		for (let index = refs.length - 1; index >= 0; index--) {
+			const creature = data.getCreature(refs[index]);
+			if (!creature) continue;
+			const power = creature.getStat(IE.IE_XP) || 1;
+			if (!group && !first && level < power) continue;
+
+			this.addActor(creature, true);
+			creature.setPosition(pos, true, radius);
+			creature.HomeLocation = new Point(pos.x, pos.y);
+			creature.maxWalkDistance = walkDistance;
+			creature.Spawned = true;
+			creature.refreshEffects();
+			if (budget) {
+				budget.count++;
+				if (!group) budget.difficulty -= power;
+			}
+			spawned = creature.getGlobalID();
+		}
+		if (spawned && group && budget) budget.difficulty -= group.level;
+		return spawned;
+	}
+
+	/** TriggerSpawn (Map.cpp:2868–2913). */
+	triggerSpawn(spawn, game = this.game) {
+		if (!game || !spawn.enabled || (spawn.method & WAITING_SPAWN) === WAITING_SPAWN) return;
+		const time = game.gameTime;
+		if (!schedule(spawn.appearance, time, game.time)) return;
+		const rand = this.services.rand ?? game.services.rand ?? RAND;
+		const chance = game.isDay() ? spawn.dayChance : spawn.nightChance;
+		if (rand(0, 99) > chance) {
+			this.#waitForSpawn(spawn, game);
+			return;
+		}
+		const budget = { difficulty: spawn.difficulty * game.getTotalPartyLevel(true), count: 0 };
+		const { creatures } = spawn;
+		// Empty records have no valid random index (Map.cpp:2897).
+		if (creatures.length) {
+			let index = rand(0, creatures.length - 1);
+			while (budget.difficulty >= 0 && budget.count < spawn.maximum) {
+				if (
+					!this.spawnCreature(
+						spawn.pos,
+						creatures[index],
+						new Size(),
+						spawn.randomWalkDistance,
+						budget,
+					)
+				)
+					break;
+				index = (index + 1) % creatures.length;
+			}
+		}
+		if (spawn.method & SPF.ONCE || !(spawn.method & SPF.NOSPAWN)) spawn.enabled = 0;
+		else this.#waitForSpawn(spawn, game);
+	}
+
+	#waitForSpawn(spawn, game) {
+		spawn.nextSpawn = (game.gameTime + spawn.frequency * game.time.defaultTicksPerSec * 60) >>> 0;
+		spawn.method |= SPF.WAIT;
+	}
+
+	/** SpawnsAlive and UpdateSpawns (Map.cpp:2210–2219,2915–2932). */
+	updateSpawns(game = this.game) {
+		if (!game || !this.spawns.length) return;
+		const living = GA.NO_DEAD | GA.NO_UNSCHEDULED;
+		if (this.actors.some((actor) => actor.Spawned && actor.validTarget(living, null, game))) return;
+		const nearby = living | GA.NO_ENEMY | GA.NO_NEUTRAL;
+		for (const spawn of this.spawns) {
+			if ((spawn.method & WAITING_SPAWN) !== WAITING_SPAWN) continue;
+			if (
+				spawn.nextSpawn < game.gameTime &&
+				!this.isVisible(spawn.pos) &&
+				!this.getActorInRadius(spawn.pos, nearby, SPAWN_RANGE * 2, null, game)
+			)
+				spawn.method &= ~SPF.WAIT;
+		}
+	}
+
+	/** GetSpawn (Map.cpp:3121–3129, ie_types.h:103). */
+	getSpawn(name) {
+		return this.spawns.find((spawn) => sameName(spawn.name, name)) ?? null;
 	}
 
 	/** GetSpawnRadius (Map.cpp:3131–3139). First authored spawn inside the strict radius. */

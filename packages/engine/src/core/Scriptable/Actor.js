@@ -16,6 +16,7 @@ import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
+import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { MAX_PATH_TRIES, Movable } from "./Movable.js";
 import { IF, TEF_PROCESSED_EFFECTS, TRIGGER } from "./Scriptable.js";
@@ -190,6 +191,8 @@ export class Actor extends Movable {
 			lastScriptCheck: 0,
 			lastPosTicks: 0,
 		};
+		this.creVersion = services.creVersion ?? CREVersion.V1_1;
+		this.Spawned = Boolean(services.spawned); // Actor.h — authored ARE or runtime spawn.
 		this.InParty = services.InParty ?? false; // Actor.h:466
 		this.AppearanceFlags = services.AppearanceFlags ?? 0; // Actor.h:469
 		this.appearance = services.appearance ?? 0xffffff; // Actor.h:487 — hourly schedule
@@ -246,6 +249,29 @@ export class Actor extends Movable {
 	/** IsInExtendedParty (Actor.cpp:11353–11357). */
 	isInExtendedParty() {
 		return this.getStat(IE.IE_EA) <= IE.EA_FAMILIAR || this.InParty > 0;
+	}
+
+	/** GetXPLevel (Actor.cpp:5162–5190,10649–10662,11742–11748). */
+	getXPLevel(modified = false, gameData = this.getCurrentArea()?.game?.services.gameData) {
+		const stats = modified ? this.Modified : this.BaseStats;
+		if (this.creVersion === CREVersion.V2_2) return stats[IE.IE_CLASSLEVELSUM] >>> 0;
+		const data = this.services.gameData ?? gameData;
+		const info = data?.getClassLevelInfo?.(this.getBase(IE.IE_CLASS));
+		const formerClass = this.getStat(IE.IE_MC_FLAGS) & IE.MC_WAS_ANY;
+		const dual = info?.playerClass && formerClass && !(formerClass & (formerClass - 1));
+		let total = stats[IE.IE_LEVEL];
+		let count = 1;
+		if (dual) {
+			if (stats[IE.IE_LEVEL2] > 0) {
+				count++;
+				total += stats[IE.IE_LEVEL2];
+			}
+		} else if (info?.multiclass) {
+			count = info.multiclass.toString(2).replaceAll("0", "").length;
+			if (count >= 2) total += stats[IE.IE_LEVEL2];
+			if (count >= 3) total += stats[IE.IE_LEVEL3];
+		}
+		return Math.trunc(Math.fround(Math.fround(total) / count) + 0.5) >>> 0;
 	}
 
 	/** GetFindPathRequestPriority / IsInCombat (Actor.cpp:292–301,679–685). */

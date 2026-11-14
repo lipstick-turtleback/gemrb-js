@@ -132,10 +132,8 @@ word, spawningFrequency word (`0 → 1`!), method word (`SPF_NOSPAWN`/
 `SPF_WAIT`/`SPF_BGT`…), `sduration` dword (despawn time), `rwdist`
 word (hunting walk), `owdist` word (follow), `Maximum` word, `Enabled`
 word, `appearance` dword, DayChance word, NightChance word, 14 reserved
-dwords. Reactivation: `UpdateSpawns` (Map.cpp:2915) — only when no
-`SpawnsAlive()`, then per-spawn: skip if `SPF_NOSPAWN`/`SPF_WAIT`, and
-reactivate (`Method &= ~SPF_WAIT`) only when
-`NextSpawn < GameTime && !IsVisible(Pos) && no actor within SPAWN_RANGE*2`.
+dwords. Runtime normalization, activation, and re-arming are specified in
+[area spawn points](area-spawns.md).
 
 ### 3.5 Entrance (:1567, 104 B)
 

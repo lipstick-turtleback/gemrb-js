@@ -147,6 +147,15 @@ export class Game extends Scriptable {
 		return this.npcs[index] ?? null;
 	}
 
+	/** GetTotalPartyLevel (Game.cpp:648–662), using base experience levels. */
+	getTotalPartyLevel(onlyAlive = false) {
+		let total = 0;
+		for (const pc of this.pcs) {
+			if (!onlyAlive || isAlive(pc)) total += pc.getXPLevel(false, this.services.gameData);
+		}
+		return total;
+	}
+
 	/** MoveFamiliars (Game.cpp:2597–2604). */
 	moveFamiliars(area, position, face) {
 		for (const npc of this.npcs) {

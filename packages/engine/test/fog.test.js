@@ -132,9 +132,9 @@ test("fog refresh updates spatial audio once and triggers each first nearby spaw
 	const map = mapWithFog({
 		spawns,
 		updateSoundEffects: () => calls.push("audio"),
-		triggerSpawn: (spawn) => calls.push(spawn.name),
 	});
-	assert.equal(map.getSpawnRadius(new Point(), 400), spawns[1]);
+	map.triggerSpawn = (spawn) => calls.push(spawn.name);
+	assert.equal(map.getSpawnRadius(new Point(), 400), map.spawns[1]);
 	explorer(map, 0, 0);
 	explorer(map, 0, 1);
 	explorer(map, 51, 0);

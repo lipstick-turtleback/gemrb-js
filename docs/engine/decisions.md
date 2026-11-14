@@ -8232,3 +8232,19 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   Headless tests cover both fog modes, timer and script updates, fixture
   round trips, and the original BG2 AR0601 WED and ARE. Raster fog in the
   direct renderer remains pending.
+
+## 2026-11-14 — round 373: authored area spawn points (waves 1, 2, 4 and 5)
+
+- Wired fog and the area script pass to the direct authored spawn
+  lifecycle. Spawn records are area-owned copies with ARE frequency and
+  BGT difficulty normalization. Ported the schedule, day/night chance,
+  placement, budget and re-arming rules, including group overshoot and
+  strict visibility, proximity and time checks
+  (`Map.cpp:49–84,2210–2219,2819–2932`, `AREImporter.cpp:996–1036`).
+- Added script controls for named spawn points and party base experience
+  levels for spawn budgets. Classic class-table metadata and IWD2 class
+  sums use the direct engine. Six headless tests cover these behaviors
+  (`Actions.cpp:6451–6483`, `Actor.cpp:5162–5190`, `Game.cpp:648–662`).
+- The game data service supplies fresh Actors through its CRE importer.
+  An empty authored creature list skips the indexed creation pass.
+  INI spawning and the rest-interruption pipeline are separate ports.
