@@ -118,6 +118,7 @@ export {
 	diffCore,
 	GroupType,
 	getGroup,
+	getHPPercent,
 	hasItemCore,
 	isInObjectRect,
 	removeStoreItem,

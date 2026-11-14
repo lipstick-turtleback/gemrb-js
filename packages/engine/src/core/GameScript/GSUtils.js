@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GSUtils.cpp core/GameScript/GSUtils.h
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured
+// Readiness: 37% (partial) / 40% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -146,6 +146,22 @@ export function getGroup(actor) {
 	if (allegiance <= IE.EA_GOODCUTOFF) return GroupType.PC;
 	if (allegiance >= IE.EA_EVILCUTOFF) return GroupType.Enemy;
 	return GroupType.Neutral;
+}
+
+/**
+ * GetHPPercent (GSUtils.cpp:121–136) — current HP as an integer percent of
+ * max. Non-actors, maxHP < 1 and current HP < 1 all yield 0. Reads the BASE
+ * hitpoints (not Modified) and truncates like C++ int division.
+ */
+export function getHPPercent(sender) {
+	const ab = asActor(sender);
+	if (!ab) return 0;
+	// upstream reads both into int — signed wrap on the unsigned stat store
+	const hp1 = ab.getStat(IE.IE_MAXHITPOINTS) | 0;
+	if (hp1 < 1) return 0;
+	const hp2 = ab.getBase(IE.IE_HITPOINTS) | 0;
+	if (hp2 < 1) return 0;
+	return Math.trunc((hp2 * 100) / hp1);
 }
 
 /**

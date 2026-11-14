@@ -1967,9 +1967,9 @@
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/secondary-movement.test.js"
 			],
-			"round": 369,
-			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee and SeeCore ported. CanSee: validity+same-area+visual-range+LOS (non-actors use voodoo range, LOS only under 3ed). SeeCore: See/Detect/LOS perception core marking LastSeen/LastMarked/LastTrigger. Other GSUtils functions remain open. MoveBetweenAreasCore and the entries-table lookup support direct travel actions. CreateMovementEffect generates the registry-bound self effect. RunAwayFromCore behavior is wired through ActionLinks.js.",
-			"portPercent": null
+			"round": 536,
+			"notes": "IsInObjectRect, GetGroup, ParamCopyNoOverride, OverrideStatsIDS, DiffCore, CanSee, SeeCore, GetHPPercent, store helpers (StoreCountItems/StoreHasItemCore/HasItemCore/RemoveStoreItem), BeginDialog (+MoveNearerTo arms, GetTalkPositionFromScriptable), CreateMovementEffect, MoveBetweenAreasCore, SetVariable/SetPointVariable/CheckVariable/CheckPointVariable/VariableExists, GetEntryPoint, RunAwayFromCore ported. DisplayStringCore/VC is a documented host presentation seam. Remaining ~63%: reaction/happiness, spell/item resolution, ClickCore/PlaySequenceCore/TransformItemCore/CreateCreatureCore/PolymorphCopyCore/ChangeAnimationCore, MoveItemCore/MoveToObjectCore/CreateItemCore/AttackCore, GetNearestOf/GetNearestEnemyOf, LoadSrc/FreeSrc, GetSpellDistance/GetItemDistance, SetupWishCore/AmbientActivateCore/SpellCore/SpellPointCore, AddXPCore/NumItemsCore/NumBouncing*/NumImmune*, MoveGlobalObjectCore, EscapeAreaCore/GoNear.",
+			"portPercent": 37
 		},
 		"core/GameScript/GSUtils.h": {
 			"loc": 142,
@@ -1979,9 +1979,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/GameScript/GSUtils.js",
 			"tests": ["packages/engine/test/matching.test.js"],
-			"round": 338,
-			"notes": "IsInObjectRect and GetGroup ported for Matching. Other GSUtils functions and declarations remain open.",
-			"portPercent": null
+			"round": 536,
+			"notes": "Global table/flag/IDS-layout declarations ported via ScriptTables.js/GameScript.js/ParseBCS.js (triggers/actions/objects/idtargets, actionflags/triggerflags, BcsCache, ObjectIDSCount/layout, NoCreate/HasKaputz); ~28 of 69 function declarations have faithful counterparts (incl. GetHPPercent). Remaining: spell/item resolution + action cores (ResolveSpell*/Spell*Core/MoveItemCore/CreateItemCore/AttackCore/...), GetNearestOf/GetNearestEnemyOf, MIC/MNT/ENEMY_SEES vocabularies, polygons/GetPolygon2DA.",
+			"portPercent": 40
 		},
 		"core/GameScript/Matching.cpp": {
 			"loc": 773,
@@ -6601,7 +6601,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 535,
+		"round": 536,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

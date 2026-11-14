@@ -11,6 +11,7 @@ import {
 	GroupType,
 	getActorObject,
 	getGroup,
+	getHPPercent,
 	getMyTarget,
 	IE,
 	isInObjectRect,
@@ -535,4 +536,26 @@ test("IWD2 nearest-enemy re-enables hidden filtering and clears the origin's tru
 	assert.equal(m.xthNearestEnemyOf(targets(entry(origin)), 0, 0).Count(), 0);
 	assert.equal(origin.getBase(IE.IE_MC_FLAGS), IE.MC_NO_TALK);
 	assert.equal(origin.getStat(IE.IE_MC_FLAGS), IE.MC_NO_TALK);
+});
+
+test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–136)", () => {
+	const a = actor("hp", 0);
+	a.setBase(IE.IE_MAXHITPOINTS, 30);
+	a.setBase(IE.IE_HITPOINTS, 10);
+	assert.equal(getHPPercent(a), 33, "integer truncation of 33.33");
+	// reads BASE hitpoints, not Modified
+	a.Modified[IE.IE_HITPOINTS] = 1;
+	assert.equal(getHPPercent(a), 33, "GetBase, not GetStat, for current HP");
+	a.setBase(IE.IE_HITPOINTS, 60);
+	assert.equal(getHPPercent(a), 200, "no clamp above 100");
+	// zero arms
+	a.setBase(IE.IE_HITPOINTS, 0);
+	assert.equal(getHPPercent(a), 0, "current HP < 1");
+	a.setBase(IE.IE_HITPOINTS, -5);
+	assert.equal(getHPPercent(a), 0, "negative current HP");
+	a.setBase(IE.IE_HITPOINTS, 10);
+	a.setBase(IE.IE_MAXHITPOINTS, 0);
+	assert.equal(getHPPercent(a), 0, "maxHP < 1");
+	assert.equal(getHPPercent(scriptable(ST_DOOR, "door")), 0, "non-actor");
+	assert.equal(getHPPercent(null), 0, "null sender");
 });

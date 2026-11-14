@@ -1734,3 +1734,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   which needs Spell/Projectile services. SetFloatingText is a dead declaration
   upstream (no definition anywhere) — nothing to port. Refreshed the stale
   meta.round (308 → 535) so the report header matches the decision log.
+
+## 2026-11-14 — round 536: GSUtils GetHPPercent + assessment (Batch 160)
+
+- Ported `GetHPPercent` (GSUtils.cpp:121–136): current HP as integer percent of
+  max — non-actor / maxHP<1 / currentHP<1 all yield 0, no clamp above 100,
+  C++ int truncation. Reads BASE hitpoints (GetBase, not GetStat) and wraps
+  both reads signed (`| 0`, the Actor.js:1426 convention) because upstream
+  assigns the unsigned stat store into `int` — 1 more pin (matching.test.js).
+- Assessed the previously-unmeasured GSUtils.cpp at 37% and GSUtils.h at 40%:
+  the global table/flag/IDS-layout declarations are ported via ScriptTables.js
+  (link tables, actionflags/triggerflags, BcsCache, object IDS layout,
+  NoCreate/HasKaputz); ~28 of 69 function declarations have faithful
+  counterparts. DisplayStringCore/VC is a documented host presentation seam
+  (GameScript.js:82). Remaining: spell/item resolution cores, CreateCreature/
+  Polymorph/Attack/MoveItem cores, GetNearestOf/GetNearestEnemyOf (both fully
+  unblocked — CanSee/GetGroup/Targets/Distance all ported; note the upstream
+  quirk that both whoseeswho arms call the same CanSee direction), LoadSrc/
+  FreeSrc, MIC/MNT/ENEMY_SEES vocabularies.
