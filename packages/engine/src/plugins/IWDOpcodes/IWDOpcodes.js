@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 52% (partial)
+// Readiness: 56% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,6 +17,7 @@
 // arrive via the ctx captured by buildIwdOpcodes. The remaining IWD handlers
 // land in subsequent slices.
 
+import { personalDistance } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { GFFlags } from "../../core/globals.js";
@@ -408,6 +409,57 @@ function fx_burning_blood2(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+/** fx_salamander_aura (IWDOpcodes.cpp:853–905) — periodic area damage aura. */
+function fx_salamander_aura(owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
+		return FX_RESULT.NOT_APPLIED;
+	const time = ctx.getGameTime();
+	if (fx.Parameter4 === time || time % ctx.roundSec()) return FX_RESULT.APPLIED;
+	fx.Parameter4 = time;
+	let damage;
+	let mystat;
+	switch (fx.Parameter2) {
+		case 1:
+			damage = DAMAGE.DAMAGE_COLD;
+			mystat = IE.IE_RESISTCOLD;
+			break;
+		case 2:
+			damage = DAMAGE.DAMAGE_ELECTRICITY;
+			mystat = IE.IE_RESISTELECTRICITY;
+			break;
+		case 3:
+			damage = DAMAGE.DAMAGE_ACID;
+			mystat = IE.IE_RESISTACID;
+			break;
+		case 0:
+		default:
+			damage = DAMAGE.DAMAGE_FIRE;
+			mystat = IE.IE_RESISTFIRE;
+			break;
+	}
+	const area = target.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	let i = area.getActorCount(true);
+	while (i--) {
+		const victim = area.getActor(i, true);
+		if (personalDistance(target, victim) > 20) continue;
+		if (victim.getSafeStat(mystat) >= 100) continue; // 100% resistance immune
+		const newfx = ctx.createEffect(
+			"Damage",
+			fx.Parameter1,
+			damage << 16,
+			FX_DURATION.INSTANT_PERMANENT,
+		);
+		newfx.Target = 2; // FX_TARGET_PRESET
+		newfx.Power = fx.Power;
+		newfx.DiceThrown = fx.DiceThrown;
+		newfx.DiceSides = fx.DiceSides;
+		newfx.Resource = fx.Resource;
+		ctx.applyEffect(newfx, victim, owner);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 /** buildIwdOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildIwdOpcodes(ctx = {}) {
 	const c = {
@@ -419,6 +471,8 @@ export function buildIwdOpcodes(ctx = {}) {
 		createUnsummonEffect: () => ({}),
 		summonCreature: () => {},
 		roundSec: () => 6,
+		createEffect: () => ({}),
+		applyEffect: () => {},
 		...ctx,
 	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
@@ -443,5 +497,6 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("SummonShadowMonster", wrap(fx_summon_shadow_monster), 0, 0xf8),
 		makeEffectDesc("BurningBlood", wrap(fx_burning_blood), 0, 0xf7),
 		makeEffectDesc("BurningBlood2", wrap(fx_burning_blood2), 0, 0xf7),
+		makeEffectDesc("SalamanderAura", wrap(fx_salamander_aura), 0, 0xff),
 	];
 }

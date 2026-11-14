@@ -1195,3 +1195,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   blood damage + berserk check) and fx_burning_blood2 (0xf7 how/iwd2, the
   round-tick timing + Parameter1 counter + dice damage) — 2 more pins. The
   roundSec service arrives via ctx.
+
+## 2026-11-14 — round 470: IWDOpcodes salamander_aura (Batch 94)
+
+- Advanced `IWDOpcodes` (stage 11): fx_salamander_aura (0xff, the periodic
+  fire/ice/electric/acid area damage aura — round-tick timing, the 20-foot
+  personal-distance filter, 100%-resistance immunity, and the Damage opcode
+  applied to each victim) — 1 more pin. The createEffect/applyEffect services
+  arrive via ctx; personalDistance is reused from Core.

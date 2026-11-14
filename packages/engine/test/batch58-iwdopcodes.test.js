@@ -418,3 +418,36 @@ test("fx_burning_blood2 counter + timing (IWDOpcodes.cpp:692–720)", () => {
 	// off-tick → applied without damage
 	assert.equal(bb2.fn({}, t, { ...fx, Parameter1: 1 }), FX_RESULT.APPLIED);
 });
+
+// ── stage 11: salamander_aura ───────────────────────────────────────────────
+
+test("fx_salamander_aura area damage + resistance (IWDOpcodes.cpp:853–905)", () => {
+	const applied = [];
+	const near = { Pos: { x: 5, y: 0 }, getSafeStat: () => 0 };
+	const immune = { Pos: { x: 5, y: 0 }, getSafeStat: () => 100 };
+	const far = { Pos: { x: 500, y: 0 }, getSafeStat: () => 0 };
+	const t = mkTarget();
+	t.stats[IE.IE_STATE_ID] = 0;
+	t.Pos = { x: 0, y: 0 };
+	t.getCurrentArea = () => ({ getActorCount: () => 3, getActor: (i) => [near, immune, far][i] });
+	const descs = buildIwdOpcodes({
+		getGameTime: () => 6,
+		roundSec: () => 6,
+		createEffect: (name, p1, p2) => ({ name, p1, p2 }),
+		applyEffect: (_fx, victim) => applied.push(victim),
+	});
+	const sa = descs.find((d) => d.name === "SalamanderAura");
+	const fx = {
+		Parameter4: 0,
+		Parameter2: 0,
+		Parameter1: 3,
+		Power: 1,
+		DiceThrown: 1,
+		DiceSides: 6,
+		Resource: "R",
+	};
+	assert.equal(sa.fn({}, t, fx), FX_RESULT.APPLIED);
+	assert.equal(applied.length, 1, "only near non-immune victim");
+	assert.equal(applied[0], near);
+	assert.equal(fx.Parameter4, 6, "last-tick recorded");
+});
