@@ -281,3 +281,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - **Upstream quirk kept:** AreaAnimation operator= copies `animation` then
   InitAnimation's non-AllCycles branch push_backs without clearing, so a copy
   appends a piece (1 copied + 1 appended) — pinned verbatim.
+
+## 2026-11-14 — round 387: wave-6 tile overlay + sprite atlas (Batch 11)
+
+- Continued the rendering cluster: `TileOverlay` (the 64px tile grid drawn over
+  an area, with om-mask overlay layers) and `SpriteSheet` (a sprite atlas),
+  `verified` with 10 pins
+  ([batch11-tileoverlay-spritesheet.test.js](../../packages/engine/test/batch11-tileoverlay-spritesheet.test.js)).
+  TileOverlay ports the visible-tile range, the BG1-vs-layered-water overlay
+  blending (HALFTRANS + slot-1 mask vs terrain blend) and the global tint;
+  SpriteSheet ports MapSheetSegment (clip to sheet, cache once, null region).
+- Deviations: the VideoDriver (BlitGameSprite/BlitSprite), Game global tint and
+  core->HasFeature are injected; the raster is the host's. SpriteSheet's
+  template KeyType becomes a JS Map key.
+- VEFObject (needs ScriptedAnimation) and ProjectileServer (needs Projectile)
+  are deferred until those classes land; Light's pixel math gets a dedicated
+  round with careful ellipse-ordering tests.

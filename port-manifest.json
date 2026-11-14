@@ -3868,8 +3868,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/SpriteSheet.js",
+			"tests": ["packages/engine/test/batch11-tileoverlay-spritesheet.test.js"],
+			"round": 387,
+			"notes": "sprite atlas; MapSheetSegment clip+cache, null region; template KeyType → Map; videoDriver injected",
+			"portPercent": 100
 		},
 		"core/SrcMgr.cpp": {
 			"loc": 67,
@@ -4333,16 +4337,24 @@
 			"functions": 3,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/TileOverlay.js",
+			"tests": ["packages/engine/test/batch11-tileoverlay-spritesheet.test.js"],
+			"round": 387,
+			"notes": "visible-tile range, om-mask overlay blending (BG1 vs layered water), global tint; videoDriver/game/hasFeature injected",
+			"portPercent": 100
 		},
 		"core/TileOverlay.h": {
 			"loc": 41,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/TileOverlay.js",
+			"tests": ["packages/engine/test/batch11-tileoverlay-spritesheet.test.js"],
+			"round": 387,
+			"notes": "64px tile grid + overlay contract",
+			"portPercent": 100
 		},
 		"core/TileProps.cpp": {
 			"loc": 246,

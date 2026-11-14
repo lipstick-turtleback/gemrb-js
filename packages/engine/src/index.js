@@ -339,6 +339,7 @@ export {
 	TAMING_OPCODES,
 } from "./core/Spell.js";
 export { BlitFlags, Sprite2D } from "./core/Sprite2D.js";
+export { SpriteSheet } from "./core/SpriteSheet.js";
 export { SrcMgr, SrcVector } from "./core/SrcMgr.js";
 export {
 	STOCure,
@@ -382,6 +383,7 @@ export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { Tile } from "./core/Tile.js";
 export { TileMap } from "./core/TileMap.js";
+export { TileOverlay } from "./core/TileOverlay.js";
 export { TileProps } from "./core/TileProps.js";
 export { Timer } from "./core/Timer.js";
 export { TypeID } from "./core/TypeID.js";
