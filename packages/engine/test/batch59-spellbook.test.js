@@ -251,3 +251,32 @@ test("depleted spells excluded from spellinfo (Spellbook.cpp:1116–1118)", () =
 	sb.generateSpellInfo();
 	assert.equal(sb.getSpellInfoSize(), 0);
 });
+
+// ── CopyFrom / SetCustomSpellInfo ───────────────────────────────────────────
+
+test("CopyFrom clones book, skips NoClone spells (Spellbook.cpp:67–104)", () => {
+	const src = mkBook();
+	src.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
+	src.addKnownSpell(new CREKnownSpell("SPWI999", 0, IE_SPELL_TYPE_WIZARD));
+	src.sorcerer = 2;
+	const dst = new Spellbook({ getSpecialSpell: (ref) => (ref === "SPWI999" ? 128 : 0) });
+	dst.copyFrom({ spellbook: src });
+	assert.equal(dst.knowSpell("SPWI112"), true);
+	assert.equal(dst.knowSpell("SPWI999"), false, "NoClone excluded");
+	assert.equal(dst.sorcerer, 2);
+	dst.copyFrom(null); // no-op, keeps book
+	assert.equal(dst.knowSpell("SPWI112"), true);
+});
+
+test("SetCustomSpellInfo custom data + known-spell fallback (Spellbook.cpp:1077–1098)", () => {
+	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
+	sb.setCustomSpellInfo(["SPWI112", "SPWI103"], "", 0);
+	assert.equal(sb.getSpellInfoSize(), 2);
+	// fallback to known spells, skipping the spell itself
+	const sb2 = new Spellbook({ getSpell: (name) => mkSpell(name) });
+	sb2.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
+	sb2.addKnownSpell(new CREKnownSpell("SPWI103", 0, IE_SPELL_TYPE_WIZARD));
+	sb2.setCustomSpellInfo([], "SPWI112", 1 << IE_SPELL_TYPE_WIZARD);
+	assert.equal(sb2.getSpellInfoSize(), 1, "skips the spell itself");
+	assert.equal(sb2.spellinfo[0].spellName, "SPWI103");
+});

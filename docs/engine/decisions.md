@@ -1370,3 +1370,10 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   selection + duplicate count), GenerateSpellInfo (from non-depleted memorized
   spells), and GetSpellInfo/GetSpellInfoSize (the type-mask iteration) — 3 more
   pins. The getSpell service arrives via services.
+
+## 2026-11-14 — round 490: Spellbook CopyFrom (Batch 114)
+
+- Advanced `Spellbook`: CopyFrom (the simulacrum spellbook clone with the
+  SpecialSpell.NoClone exclusion and sorcerer-flag copy) and SetCustomSpellInfo
+  (the custom-data path and the known-spells fallback that skips the spell
+  itself) — 2 more pins. The getSpecialSpell service arrives via services.

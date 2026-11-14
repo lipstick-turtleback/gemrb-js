@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 75% (partial)
+// Readiness: 85% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,6 +17,7 @@
  * queries and the page/slot bookkeeping are ported here.
  */
 
+import { SpecialSpell } from "./GameData.js";
 import { GFFlags } from "./globals.js";
 
 export const MAX_SPELL_LEVEL = 16; // Spellbook.h:20
@@ -663,6 +664,51 @@ export class Spellbook {
 		let count = 0;
 		for (const seh of this.spellinfo) if ((1 << seh.type) & type) count++;
 		return count;
+	}
+
+	/** CopyFrom (Spellbook.cpp:67–104) — clone a source spellbook (simulacra). */
+	copyFrom(source) {
+		if (!source) return;
+		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);
+		this.clearSpellInfo();
+		const cannotCopy = (ref) => (this.services.getSpecialSpell?.(ref) ?? 0) & SpecialSpell.NoClone;
+		const wikipedia = source.spellbook;
+		for (let t = 0; t < NUM_BOOK_TYPES; t++) {
+			for (const wm of wikipedia.spells[t]) {
+				const sm = new CRESpellMemorization(wm.Type, wm.Level);
+				this.spells[t].push(sm);
+				sm.SlotCount = wm.SlotCount;
+				sm.SlotCountWithBonus = wm.SlotCountWithBonus;
+				for (const ks of wm.knownSpells) {
+					if (cannotCopy(ks.SpellResRef)) continue;
+					sm.knownSpells.push(ks);
+				}
+				for (const ms of wm.memorizedSpells) {
+					if (cannotCopy(ms.SpellResRef)) continue;
+					sm.memorizedSpells.push(ms);
+				}
+			}
+		}
+		this.sorcerer = wikipedia.sorcerer;
+	}
+
+	/** SetCustomSpellInfo (Spellbook.cpp:1077–1098) — custom or known-spell list. */
+	setCustomSpellInfo(data, spell, type) {
+		this.clearSpellInfo();
+		if (data.length > 0) {
+			for (const datum of data) this.addSpellInfo(0, 0, datum, -1);
+			return;
+		}
+		// use the known spells list to set up the spellinfo list.
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			if (!((1 << i) & type)) continue;
+			for (const sm of this.spells[i]) {
+				for (const slot of sm.knownSpells) {
+					if (!slot || slot.SpellResRef === spell) continue;
+					this.addSpellInfo(sm.Level, sm.Type, slot.SpellResRef, -1);
+				}
+			}
+		}
 	}
 }
 
