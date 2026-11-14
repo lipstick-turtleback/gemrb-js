@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/PathFinder.cpp core/PathFinder.h
 // Purpose: PathFinder implementation for core engine behavior.
-// Readiness: partial, unmeasured
+// Readiness: 85% (partial) / 80% (partial)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -474,20 +474,69 @@ export function isVisibleLOS(tileProps, from, to) {
 	return true;
 }
 
-/** IsWalkableTo and line accumulation (PathFinder.cpp:766–795,837–867). */
-export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0, occupied) {
-	let result = IMPASSABLE;
-	for (const tile of gridRayCast(from, to)) {
-		if (occupied?.(tile)) return false;
-		const flags = circleSize
-			? getBlockedInRadiusTile(tileProps, tile, circleSize)
-			: getBlockedTile(tileProps, tile);
-		if (flags === IMPASSABLE) return false;
-		result |= flags;
+/**
+ * GetBlockedInLine / GetBlockedInLineTile (PathFinder.cpp:796–814) — both are
+ * AccumulateAlongTheLine (:766–795) over a GridRayCast; the engine raycast
+ * dispatches on point type, so the tile overload is the same walk.
+ * `occupied` stands in for upstream's LineActorBlockingData: a solid occupant
+ * blocks the line like a wall (walkability only; sight lines pass null).
+ * The size<=2 RadiusFixupTable fast path (PathFinder.h:245–251) folds into
+ * getBlockedInRadiusTile's single-tile radius-0 case plus its final fixup.
+ */
+export function getBlockedInLine(
+	tileProps,
+	s,
+	d,
+	stopOnImpassable,
+	circleSize = 0,
+	occupied = null,
+) {
+	let ret = IMPASSABLE;
+	// do a wider check for bigger actors (for the common case it's the same)
+	const useBigSize = stopOnImpassable && circleSize;
+	for (const tile of gridRayCast(s, d)) {
+		const flags =
+			stopOnImpassable && occupied?.(tile)
+				? IMPASSABLE
+				: useBigSize
+					? getBlockedInRadiusTile(tileProps, tile, circleSize)
+					: getBlockedTile(tileProps, tile);
+		if (stopOnImpassable && flags === IMPASSABLE) return IMPASSABLE;
+		ret |= flags;
 	}
-	if (result & (SIDEWALL | DOOR_IMPASSABLE)) return false;
-	if (result & ACTOR) result &= ~PASSABLE;
-	return Boolean(result & (PASSABLE | (actorsAreBlocking ? 0 : ACTOR)));
+	if (ret & (DOOR_IMPASSABLE | ACTOR | SIDEWALL)) ret &= ~PASSABLE;
+	if (ret & DOOR_OPAQUE) ret = SIDEWALL;
+	return ret;
+}
+
+/** GetBlockedInLineTile (PathFinder.cpp:806–814) — searchmap-point endpoints. */
+export function getBlockedInLineTile(
+	tileProps,
+	s,
+	d,
+	stopOnImpassable,
+	circleSize = 0,
+	occupied = null,
+) {
+	return getBlockedInLine(tileProps, s, d, stopOnImpassable, circleSize, occupied);
+}
+
+/**
+ * IsLineWalkable (PathFinder.cpp:837–849) — geometry first: SIDEWALL or
+ * DOOR_IMPASSABLE anywhere on the line kills it (ignoring actors must not
+ * ignore walls). Then PASSABLE must survive, with ACTOR tolerated only when
+ * actors are not blocking.
+ */
+export function isLineWalkable(accumulatedFlags, areActorsBlocking) {
+	if (accumulatedFlags & (SIDEWALL | DOOR_IMPASSABLE)) return false;
+	const mask = PASSABLE | (areActorsBlocking ? UNMARKED : ACTOR);
+	return Boolean(accumulatedFlags & mask);
+}
+
+/** IsWalkableTo (PathFinder.cpp:851–867) — accumulate the line, then judge it. */
+export function isWalkableTo(tileProps, from, to, actorsAreBlocking, circleSize = 0, occupied) {
+	const flags = getBlockedInLine(tileProps, from, to, true, circleSize, occupied);
+	return isLineWalkable(flags, actorsAreBlocking);
 }
 
 /** BlockSearchMapFor / ClearSearchMapFor (PathFinder.cpp:640–680). */

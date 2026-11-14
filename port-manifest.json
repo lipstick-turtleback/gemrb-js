@@ -3151,11 +3151,12 @@
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
 				"packages/engine/test/find-path.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/batch74-line-queries.test.js"
 			],
-			"notes": "Direct terrain queries, position adjustment, Theta*/A* routes, flee probes, random walk selection and line paths.",
-			"round": 369,
-			"portPercent": null
+			"notes": "Direct terrain queries, position adjustment (X/Y as scanEdges), Theta*/A* routes, flee probes, random walk selection, line paths, ScaleDeltas/NormalizeDeltas, Block/ClearSearchMapFor, GetBlockedInLine/Tile (AccumulateAlongTheLine) + IsLineWalkable + IsWalkableTo composition ported. Remaining: ActorSearchMapData worker-snapshot ClearSearchMapFor overload (engine rebuilds the snapshot in TraversabilityCache) and the LineActorBlockingData plumbing beyond the occupied callback.",
+			"round": 541,
+			"portPercent": 85
 		},
 		"core/PathFinder.h": {
 			"loc": 456,
@@ -3167,11 +3168,12 @@
 			"tests": [
 				"packages/engine/test/search-map-runtime.test.js",
 				"packages/engine/test/find-path.test.js",
-				"packages/engine/test/secondary-movement.test.js"
+				"packages/engine/test/secondary-movement.test.js",
+				"packages/engine/test/batch74-line-queries.test.js"
 			],
-			"notes": "Search-map fixups, GridRayCast, path flags and FindPath are direct. Full Path API and remaining path helpers are pending. Line flags and movement path helpers are direct.",
-			"round": 369,
-			"portPercent": null
+			"notes": "PF flags, PathNode/Path (in Movable.js), SearchMapFixupTable (RadiusFixup folded into getBlockedInRadiusTile), GridRayCast, all Calculate*/FindPath/terrain-query declarations ported. Remaining: ActorSearchMapData struct (worker-thread snapshot; engine equivalent in TraversabilityCache) and LogDebugPathfinder debug helper.",
+			"round": 541,
+			"portPercent": 80
 		},
 		"core/PathFinderRequest.h": {
 			"loc": 282,
@@ -6612,7 +6614,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 540,
+		"round": 541,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

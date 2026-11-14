@@ -1811,3 +1811,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   57%: the storage slice plus these queries are ported; the remainder is the
   equip/weapon-animation family (EquipItem/WhyCantEquip/CacheWeaponInfo/
   GetUsedWeapon/FindRanged*/DropItemAtLocation/GetEquipmentInfo/…).
+
+## 2026-11-15 — round 541: PathFinder line queries + assessment (Batch 165)
+
+- Ported the structural line-query family: GetBlockedInLine/GetBlockedInLineTile
+  (PathFinder.cpp:796–814 → AccumulateAlongTheLine :766–795) and IsLineWalkable
+  (:837–849), and refactored IsWalkableTo to compose them (:851–867) — the
+  accumulation was previously fused into isWalkableTo. Behavior preserved
+  (full suite green): the occupied() callback stands in for
+  LineActorBlockingData, the size<=2 RadiusFixupTable fast path folds into
+  getBlockedInRadiusTile's radius-0 case, and the DOOR_OPAQUE→SIDEWALL final
+  fixup is redundant with the per-tile fixup but kept for parity — 6 more
+  pins. IsLineWalkable law: SIDEWALL|DOOR_IMPASSABLE kill the line first
+  (ignoring actors must not ignore walls), then PASSABLE | (blocking ?
+  UNMARKED : ACTOR) must intersect.
+- Assessed the previously-unmeasured PathFinder.cpp at 85% and PathFinder.h
+  at 80%: the remainder is the ActorSearchMapData worker-snapshot overload
+  (TraversabilityCache rebuilds the equivalent snapshot, r533) and the
+  LogDebugPathfinder debug helper.
