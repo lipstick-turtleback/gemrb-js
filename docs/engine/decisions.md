@@ -720,3 +720,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The concrete pixel iterator is injected via format.makeIterator (the host
   raster seam); the engine-facing behavior (transparency hit-testing, mirror
   flags) is ported.
+
+## 2026-11-14 — round 420: EnumIndex (Batch 44)
+
+- Ported `EnumIndex.h` (`verified`): the enum helper templates collapse to JS —
+  enumIndex (clamp to [0, count]), formatAs (identity for numeric enums),
+  EnumIterator (a [begin, end) range iterator with distance) and EnumArray (a
+  fixed-size array keyed by enum value, with keyIterator) — 4 pins
+  ([batch44-enumindex.test.js](../../packages/engine/test/batch44-enumindex.test.js)).
+- The C++ SFINAE / under_t machinery has no JS runtime equivalent (numeric
+  enums); the template <ENUM, BEGIN, END> becomes constructor args.

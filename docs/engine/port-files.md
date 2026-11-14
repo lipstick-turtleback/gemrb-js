@@ -17,12 +17,11 @@ their ledger disposition.
 
 ## Zero
 
-35 files.
+34 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
 | [core/CharAnimations.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.h)                                   | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)                | —                | port   | not-started | 0%     |
-| [core/EnumIndex.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EnumIndex.h)                                             | [EnumIndex.js](../../packages/engine/src/core/EnumIndex.js)                          | —                | port   | not-started | 0%     |
 | [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                                     | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                      | —                | port   | not-started | 0%     |
 | [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
 | [core/MoviePlayer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/MoviePlayer.cpp)                                     | [MoviePlayer.js](../../packages/engine/src/core/MoviePlayer.js)                      | —                | port   | not-started | 0%     |
@@ -117,7 +116,7 @@ their ledger disposition.
 
 ## Complete
 
-235 files.
+236 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -149,6 +148,7 @@ their ledger disposition.
 | [core/Effect.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Effect.cpp)                                               | [Effect.js](../../packages/engine/src/core/Effect.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/Effect.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Effect.h)                                                   | [Effect.js](../../packages/engine/src/core/Effect.js)                                | —                                                                     | port   | verified | 100%   |
 | [core/EffectMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectMgr.h)                                             | —                                                                                    | [ResourceMgr.js](../../packages/engine/src/core/ResourceMgr.js)       | port   | verified | 100%   |
+| [core/EnumIndex.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EnumIndex.h)                                             | [EnumIndex.js](../../packages/engine/src/core/EnumIndex.js)                          | —                                                                     | port   | verified | 100%   |
 | [core/Factory.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Factory.cpp)                                             | [Factory.js](../../packages/engine/src/core/Factory.js)                              | —                                                                     | port   | verified | 100%   |
 | [core/Factory.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Factory.h)                                                 | [Factory.js](../../packages/engine/src/core/Factory.js)                              | —                                                                     | port   | verified | 100%   |
 | [core/FactoryObject.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FactoryObject.h)                                     | [FactoryObject.js](../../packages/engine/src/core/FactoryObject.js)                  | —                                                                     | port   | verified | 100%   |

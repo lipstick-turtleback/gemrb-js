@@ -1697,8 +1697,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/EnumIndex.js",
+			"tests": ["packages/engine/test/batch44-enumindex.test.js"],
+			"round": 420,
+			"notes": "enum helpers collapsed to JS: enumIndex clamp, formatAs identity, EnumIterator range, EnumArray keyed array; SFINAE/under_t has no JS equivalent",
+			"portPercent": 100
 		},
 		"core/Factory.cpp": {
 			"loc": 36,

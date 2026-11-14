@@ -79,6 +79,7 @@ export {
 	TimingType,
 	triggeredEffect,
 } from "./core/EffectQueue.js";
+export { EnumArray, EnumIterator, enumIndex, formatAs } from "./core/EnumIndex.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { Factory, FactoryObject } from "./core/Factory.js";
 export { FontManager } from "./core/FontManager.js";
