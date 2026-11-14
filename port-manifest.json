@@ -4633,8 +4633,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/Video/Pixels.js",
+			"tests": ["packages/engine/test/batch50-pixels.test.js"],
+			"round": 426,
+			"notes": "stage 1: PixelFormat descriptor + Paletted8Bit/RLE8Bit/ARGB32Bit factories + Pixel24Bit; IPixelIterator/PixelIterator/RGBBlender/pipeline later stages (host raster)",
+			"portPercent": 20
 		},
 		"core/Video/RLE.h": {
 			"loc": 136,

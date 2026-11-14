@@ -791,3 +791,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   host no-op. The filesystem operations (FileExists/DirExists/
   FileModificationTime/MakeDirectory/DelTree/HomePath/DirectoryIterator) are the
   platform seam — the @grb/platform-* adapters own them.
+
+## 2026-11-14 — round 426: Video/Pixels data shapes (Batch 50)
+
+- Began `Video/Pixels` (`partial`, stage 1): PixelFormat (the pixel-format
+  descriptor — loss/shift/mask fields, Bpp/Depth, ColorKey/HasColorKey/RLE,
+  palette) with the Paletted8Bit/RLE8Bit/ARGB32Bit static factories, and
+  Pixel24Bit (the little-endian 3-byte pixel with uint32 round-trip) — 4 pins
+  ([batch50-pixels.test.js](../../packages/engine/test/batch50-pixels.test.js)).
+- Deviations: Holder<Palette> → a palette reference; the C++ multi-constructor
+  overloads collapse to a bpp+masks constructor + the static factories.
+- Later stages: IPixelIterator/PixelIterator (raster iteration), the RGBBlender
+  functors and RGBBlendingPipeline (the host raster seam).
