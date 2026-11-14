@@ -538,3 +538,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The owner codified the simple-files-first selection rule in AGENTS.md
   (r377/r404): pick the simplest unblocked leaf, finish partial stubs before
   new large files, as a closed pick→port→test→record→regenerate loop.
+
+## 2026-11-14 — round 405: StringConversion (Batch 29)
+
+- Ported `StringConversion` (encoding conversion between game byte encodings
+  and JS strings), `verified` with 9 pins
+  ([batch29-stringconversion.test.js](../../packages/engine/test/batch29-stringconversion.test.js)):
+  EncodingStruct, the decode direction (UTF-8/ASCII/ISO-8859-1/TLK widechar),
+  MBStringFromString (UTF-8 encode + null truncation), and the reverse
+  direction (UTF-8 TextEncoder, latin1 fallback, injected encoder for other
+  charsets).
+- Deviations: GemRB uses iconv to/from UTF-16; JS strings are already UTF-16,
+  so decode is TextDecoder(encoding) and UTF-8 encode is TextEncoder. Non-UTF-8
+  encode is injected (the platform adapter owns iconv-equivalent tables); the
+  core->TLKEncoding global is injected. TextDecoder has no ASCII label →
+  windows-1252 (its superset).

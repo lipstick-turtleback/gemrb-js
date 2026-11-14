@@ -434,6 +434,17 @@ export {
 	strncmp,
 	strnicmp,
 } from "./core/Strings/CString.js";
+export {
+	EncodingStruct,
+	mbStringFromString,
+	recodedStringFromString,
+	stringFromASCII,
+	stringFromEncodedData,
+	stringFromEncodedView,
+	stringFromTLK,
+	stringFromUtf8,
+	tlkStringFromString,
+} from "./core/Strings/StringConversion.js";
 export { StringMap } from "./core/Strings/StringMap.js";
 export { StringView } from "./core/Strings/StringView.js";
 export { utf8Stricmp } from "./core/Strings/UTF8Comparison.js";

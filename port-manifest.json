@@ -4218,16 +4218,24 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/StringConversion.js",
+			"tests": ["packages/engine/test/batch29-stringconversion.test.js"],
+			"round": 405,
+			"notes": "decode via TextDecoder, UTF-8 encode via TextEncoder; non-UTF-8 encode injected; TLK encoding injected",
+			"portPercent": 100
 		},
 		"core/Strings/StringConversion.h": {
 			"loc": 55,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Strings/StringConversion.js",
+			"tests": ["packages/engine/test/batch29-stringconversion.test.js"],
+			"round": 405,
+			"notes": "EncodingStruct + conversion declarations",
+			"portPercent": 100
 		},
 		"core/Strings/StringMap.cpp": {
 			"loc": 43,

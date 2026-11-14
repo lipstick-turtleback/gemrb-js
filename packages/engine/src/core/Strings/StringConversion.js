@@ -2,7 +2,95 @@
 // GemRB port metadata (generated)
 // Upstream: core/Strings/StringConversion.cpp core/Strings/StringConversion.h
 // Purpose: StringConversion implementation for core engine behavior.
-// Readiness: 0% (not-started)
+// Readiness: 100% (verified)
 // Priority: wave 8
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+// Faithful 1:1 port of GemRB core/Strings/StringConversion.h +
+// StringConversion.cpp (round 405, wave 8). Encoding conversion between the
+// game's byte encodings (TLK/INI) and JS strings.
+//
+// Deviations: GemRB uses iconv to/from UTF-16; JS strings are already UTF-16,
+// so the decode direction is TextDecoder(encoding) and the UTF-8 encode
+// direction is TextEncoder. Encoding to a non-UTF-8 charset (the reverse
+// direction) is injected via an encode function (the platform adapter owns
+// iconv-equivalent tables). The core->TLKEncoding global is injected.
+
+/** EncodingStruct (StringConversion.h:13–18). */
+export class EncodingStruct {
+	constructor(encoding = "ISO-8859-1", widechar = false, multibyte = false, zerospace = false) {
+		this.encoding = encoding;
+		this.widechar = widechar;
+		this.multibyte = multibyte;
+		this.zerospace = zerospace;
+	}
+}
+
+// TextDecoder has no "ASCII" label; windows-1252 is its superset.
+function decoderFor(encoding) {
+	const label = encoding.toUpperCase() === "ASCII" ? "windows-1252" : encoding;
+	return new TextDecoder(label);
+}
+
+/** StringFromEncodedData (StringConversion.cpp:11–47) — bytes → string. */
+export function stringFromEncodedData(bytes, encoding) {
+	if (!bytes || bytes.length === 0) return "";
+	try {
+		return decoderFor(encoding).decode(bytes);
+	} catch {
+		return ""; // iconv_open / iconv failure → empty
+	}
+}
+
+/** StringFromEncodedView (StringConversion.cpp:49–58). */
+export function stringFromEncodedView(bytes, encoding) {
+	return stringFromEncodedData(bytes, encoding.encoding ?? encoding);
+}
+
+/** StringFromASCII (StringConversion.cpp:60–64). */
+export function stringFromASCII(bytes) {
+	return stringFromEncodedData(bytes, "ASCII");
+}
+
+/** StringFromUtf8 (StringConversion.cpp:83–91). */
+export function stringFromUtf8(bytes) {
+	return stringFromEncodedData(bytes, "UTF-8");
+}
+
+/** StringFromTLK (StringConversion.cpp:66–81) — TLK encoding injected. */
+export function stringFromTLK(bytes, tlkEncoding) {
+	if (tlkEncoding.widechar) {
+		// wchar_t bytes → UTF-16 (platform LE).
+		return new TextDecoder("utf-16le").decode(bytes);
+	}
+	return stringFromEncodedData(bytes, tlkEncoding.encoding);
+}
+
+/** MBStringFromString (StringConversion.cpp:138–148) — string → UTF-8 bytes,
+ * truncated at the first null. */
+export function mbStringFromString(str) {
+	const bytes = new TextEncoder().encode(str);
+	const zero = bytes.indexOf(0);
+	return zero === -1 ? bytes : bytes.slice(0, zero);
+}
+
+/** RecodedStringFromWideStringBytes (StringConversion.cpp:93–123) — string →
+ * bytes in the target encoding. UTF-8 uses TextEncoder; other charsets use the
+ * injected encode(str, encoding) (platform iconv-equivalent). */
+export function recodedStringFromString(str, encoding, encode = null) {
+	if (str.length === 0) return new Uint8Array(0);
+	if (encoding.toUpperCase() === "UTF-8") return new TextEncoder().encode(str);
+	if (encode) return encode(str, encoding);
+	// latin1 fallback: low byte of each code unit.
+	const out = new Uint8Array(str.length);
+	for (let i = 0; i < str.length; i++) out[i] = str.charCodeAt(i) & 0xff;
+	return out;
+}
+
+/** TLKStringFromString (StringConversion.cpp:150–157) — string → TLK bytes. */
+export function tlkStringFromString(str, tlkEncoding, encode = null) {
+	const bytes = recodedStringFromString(str, tlkEncoding.encoding, encode);
+	const zero = bytes.indexOf(0);
+	return zero === -1 ? bytes : bytes.slice(0, zero);
+}
