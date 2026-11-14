@@ -445,3 +445,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   words become BigInt (masked to 64 bits); CountTrailingZeros uses the upstream
   de Bruijn fallback (hardware intrinsics are platform-specific). Upstream
   guards the header with _MSC_VER; the behavior is ported regardless.
+
+## 2026-11-14 — round 398: MapReverb (Batch 22)
+
+- Ported `MapReverb` (Map::MapReverb — the area EAX reverb profile loader),
+  `verified` with 6 pins
+  ([batch22-mapreverb.test.js](../../packages/engine/test/batch22-mapreverb.test.js)):
+  the 26 EFX_REVERB presets, reverbID=0 disable, name→preset selection + decay
+  override, the area-type fallback (outside/dungeon/default), and obtainProfile
+  (area resref → profile index from reverbs.2da).
+- Deviations: gamedata.LoadTable injected; the nested Map::MapReverb becomes a
+  standalone class; the macro preset tables become numeric arrays. The audio
+  rendering of the properties is the host's (OpenAL/EFX seam). The 2DA loader
+  uses data columns (the first 2DA column is the row name).

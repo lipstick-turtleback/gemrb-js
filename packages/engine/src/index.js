@@ -184,6 +184,14 @@ export {
 export { LRUCache } from "./core/LRUCache.js";
 export { ADIRF, AreaMap } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
+export {
+	EFX_PROFILE_DEFAULT,
+	EFX_PROFILE_DUNGEON,
+	EFX_PROFILE_OUTSIDE,
+	EFX_PROFILE_REVERB_INVALID,
+	EFX_REVERB,
+	MapReverb,
+} from "./core/MapReverb.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
 export { MusicMgr } from "./core/MusicMgr.js";
 export { OccupancyBitmap } from "./core/OccupancyBitmap.js";

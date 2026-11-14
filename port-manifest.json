@@ -2905,16 +2905,24 @@
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/MapReverb.js",
+			"tests": ["packages/engine/test/batch22-mapreverb.test.js"],
+			"round": 398,
+			"notes": "Map::MapReverb profile loading: name->preset + decay override, area-type fallback, obtainProfile; gamedata injected",
+			"portPercent": 100
 		},
 		"core/MapReverb.h": {
 			"loc": 159,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/MapReverb.js",
+			"tests": ["packages/engine/test/batch22-mapreverb.test.js"],
+			"round": 398,
+			"notes": "EFX reverb presets (26) + MapReverbProperties + profile constants",
+			"portPercent": 100
 		},
 		"core/MoviePlayer.cpp": {
 			"loc": 144,
