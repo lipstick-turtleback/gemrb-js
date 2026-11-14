@@ -813,3 +813,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   byte index (dataPos).
 - Remaining: RGBBlender functors, RGBBlendingPipeline, PixelFormatIterator
   (the host raster seam).
+
+## 2026-11-14 — round 428: Video buffer management (Batch 52)
+
+- Ported the `Video` buffer-management slice (`partial`): BufferFormat
+  (DISPLAY/RGBPAL8/RGB555/RGBA8888/YV12), the drawing-buffer stack
+  (CreateBuffer/DestroyBuffer/PushDrawingBuffer/PopDrawingBuffer — can't pop the
+  last), SetStencilBuffer, and ClippedDrawingRect (screen ∩ buffer ∩ clip, with
+  the safe zero-size fallback) — 5 pins
+  ([batch52-video.test.js](../../packages/engine/test/batch52-video.test.js)).
+- Deviations: NewVideoBuffer is injected; the VideoBufferPtr shared_ptr/deque
+  collapses to JS array references. The drawing primitives (DrawRectImp/
+  DrawLineImp/...), SwapBuffers and display creation are abstract — the host
+  video plugin (platform-web canvas) implements them.

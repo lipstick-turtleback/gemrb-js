@@ -4657,16 +4657,24 @@
 			"functions": 25,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/Video/Video.js",
+			"tests": ["packages/engine/test/batch52-video.test.js"],
+			"round": 428,
+			"notes": "BufferFormat + buffer stack (Create/Destroy/Push/PopDrawingBuffer) + stencil + ClippedDrawingRect; drawing primitives/SwapBuffers/display creation are the host video seam (newVideoBuffer injected)",
+			"portPercent": 30
 		},
 		"core/Video/Video.h": {
 			"loc": 211,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/Video/Video.js",
+			"tests": ["packages/engine/test/batch52-video.test.js"],
+			"round": 428,
+			"notes": "BufferFormat + buffer stack (Create/Destroy/Push/PopDrawingBuffer) + stencil + ClippedDrawingRect; drawing primitives/SwapBuffers/display creation are the host video seam (newVideoBuffer injected)",
+			"portPercent": 30
 		},
 		"core/WorldMap.cpp": {
 			"loc": 565,

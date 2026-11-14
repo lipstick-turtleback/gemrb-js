@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-24 files.
+22 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -25,8 +25,6 @@ their ledger disposition.
 | [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.cpp)                                   | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
-| [core/Video/Video.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.cpp)                                     | [Video.js](../../packages/engine/src/core/Video/Video.js)                            | —                | port   | not-started | 0%     |
-| [core/Video/Video.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.h)                                         | [Video.js](../../packages/engine/src/core/Video/Video.js)                            | —                | port   | not-started | 0%     |
 | [plugins/INIImporter/INIImporter.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/INIImporter/INIImporter.cpp)       | [INIImporter.js](../../packages/engine/src/plugins/INIImporter/INIImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/INIImporter/INIImporter.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/INIImporter/INIImporter.h)           | [INIImporter.js](../../packages/engine/src/plugins/INIImporter/INIImporter.js)       | —                | parser | not-started | 0%     |
 | [plugins/IWDOpcodes/IWDOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/IWDOpcodes/IWDOpcodes.cpp)           | [IWDOpcodes.js](../../packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js)          | —                | port   | not-started | 0%     |
@@ -48,7 +46,7 @@ their ledger disposition.
 
 ## Partial
 
-57 files.
+59 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -108,6 +106,8 @@ their ledger disposition.
 | [core/TraversabilityCache.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TraversabilityCache.cpp)           | [TraversabilityCache.js](../../packages/engine/src/core/TraversabilityCache.js) | —                                                                          | port | partial | Unmeasured |
 | [core/TraversabilityCache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/TraversabilityCache.h)               | [TraversabilityCache.js](../../packages/engine/src/core/TraversabilityCache.js) | —                                                                          | port | partial | Unmeasured |
 | [core/Video/Pixels.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.h)                             | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                     | —                                                                          | port | partial | 40%        |
+| [core/Video/Video.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.cpp)                           | [Video.js](../../packages/engine/src/core/Video/Video.js)                       | —                                                                          | port | partial | 30%        |
+| [core/Video/Video.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Video.h)                               | [Video.js](../../packages/engine/src/core/Video/Video.js)                       | —                                                                          | port | partial | 30%        |
 | [plugins/FXOpcodes/FXOpcodes.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/plugins/FXOpcodes/FXOpcodes.cpp)     | [FXOpcodes.js](../../packages/engine/src/plugins/FXOpcodes/FXOpcodes.js)        | [handlers.js](../../packages/engine/src/plugins/FXOpcodes/handlers.js)     | port | partial | Unmeasured |
 
 ## Complete

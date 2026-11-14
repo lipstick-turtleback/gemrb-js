@@ -530,6 +530,7 @@ export { TypeID } from "./core/TypeID.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
 export { Pixel24Bit, PixelFormat, PixelIterator } from "./core/Video/Pixels.js";
 export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
+export { BufferFormat, Video } from "./core/Video/Video.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
 	WMP_ENTRY,
