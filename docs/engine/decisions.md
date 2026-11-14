@@ -1091,3 +1091,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   DICE_ROLL cold damage, and the conversion to a hold-creature effect with
   PrepareDuration) — 1 more pin. The roll/resolveEffect/getGameTime services
   arrive via ctx.
+
+## 2026-11-14 — round 456: PSTOpcodes prayer (Batch 80)
+
+- Advanced `PSTOpcodes` (stage 5): fx_prayer (0xcc, the alignment-based
+  bless/curse applied to all actors in range — the running type toggle that
+  flips on each evil actor, kept verbatim) and fx_hostile_image (0xd1, the
+  upstream not-implemented stub) — 2 more pins. The createEffect/applyEffect
+  services arrive via ctx.

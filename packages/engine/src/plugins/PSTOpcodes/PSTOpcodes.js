@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 35% (partial)
+// Readiness: 45% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -193,9 +193,47 @@ function fx_special_effect(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_prayer (PSTOpcodes.cpp:573–600) — bless/curse all in range by alignment. */
+function fx_prayer(owner, target, fx, ctx) {
+	let ea = target.getStat(IE.IE_EA);
+	let type;
+	if (ea > IE.EA_EVILCUTOFF) type = 1;
+	else if (ea < IE.EA_GOODCUTOFF) type = 0;
+	else return FX_RESULT.NOT_APPLIED; // neutral
+	const map = target.getCurrentArea();
+	let i = map.getActorCount(true);
+	while (i--) {
+		const tar = map.getActor(i, true);
+		ea = tar.getStat(IE.IE_EA);
+		if (ea > IE.EA_EVILCUTOFF) type ^= 1;
+		else if (ea > IE.EA_GOODCUTOFF) continue;
+		// not a real perma effect — apply now, never resisted.
+		const newfx = ctx.createEffect(
+			type ? "Curse" : "Bless",
+			fx.Parameter1,
+			fx.Parameter2,
+			FX_DURATION.INSTANT_LIMITED,
+		);
+		newfx.Source = fx.Source;
+		newfx.Duration = 60;
+		ctx.applyEffect(newfx, tar, owner);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_hostile_image (PSTOpcodes.cpp:1170–1174) — not implemented upstream. */
+function fx_hostile_image(_owner, _target, _fx) {
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
-	const c = { roll: (d, _s, adj) => (adj | 0) + d, ...ctx };
+	const c = {
+		roll: (d, _s, adj) => (adj | 0) + d,
+		createEffect: () => ({}),
+		applyEffect: () => {},
+		...ctx,
+	};
 	const wrap = (fn) => (owner, target, fx) => fn(owner, target, fx, c);
 	return [
 		makeEffectDesc("Bless", wrap(fx_bless), 0, 0x82),
@@ -209,5 +247,7 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("TransferHP", wrap(fx_transfer_hp), 0, 0xc0),
 		makeEffectDesc("FlashScreen", wrap(fx_flash_screen), 0, 0xc2),
 		makeEffectDesc("SpecialEffect", wrap(fx_special_effect), 0, 0xc4),
+		makeEffectDesc("Prayer", wrap(fx_prayer), 0, 0xcc),
+		makeEffectDesc("HostileImage", wrap(fx_hostile_image), 0, 0xd1),
 	];
 }

@@ -247,3 +247,33 @@ test("fx_special_effect casts the special spell (PSTOpcodes.cpp:602–625)", () 
 	assert.deepEqual(cast[0], ["BALL", 5]);
 	assert.equal(owner.SpellResRef, "OLDSPELL", "spell resref restored");
 });
+
+// ── stage 5: prayer / hostile_image ─────────────────────────────────────────
+
+test("fx_prayer blesses/curse by alignment (PSTOpcodes.cpp:573–600)", () => {
+	const applied = [];
+	const ally1 = { getStat: () => 10 }; // good
+	const ally2 = { getStat: () => 10 }; // good
+	const target = {
+		getStat: () => 10,
+		getCurrentArea: () => ({ getActorCount: () => 2, getActor: (i) => [ally1, ally2][i] }),
+	};
+	const descs = buildPstOpcodes({
+		createEffect: (name) => ({ name }),
+		applyEffect: (fx, tar) => applied.push([fx.name, tar]),
+	});
+	const res = descs
+		.find((d) => d.name === "Prayer")
+		.fn({}, target, { Parameter1: 1, Parameter2: 0, Source: "src" });
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(applied.length, 2);
+	assert.equal(applied[0][0], "Bless", "good target blesses good allies");
+	assert.equal(applied[1][0], "Bless");
+	// neutral target → not applied
+	const neutral = { getStat: () => 100, getCurrentArea: () => ({ getActorCount: () => 0 }) };
+	assert.equal(descs.find((d) => d.name === "Prayer").fn({}, neutral, {}), FX_RESULT.NOT_APPLIED);
+});
+
+test("fx_hostile_image is an upstream stub (PSTOpcodes.cpp:1170–1174)", () => {
+	assert.equal(getDesc("HostileImage").fn(null, null, {}), FX_RESULT.NOT_APPLIED);
+});
