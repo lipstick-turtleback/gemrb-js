@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildPstOpcodes, FX_DURATION, FX_RESULT, IE } from "../src/index.js";
+import { buildPstOpcodes, FX_DURATION, FX_RESULT, IE, ScriptableType } from "../src/index.js";
 
 // A minimal Actor-like target with the state/stat/combat surface the handlers use.
 const mkTarget = () => {
@@ -162,4 +162,53 @@ test("fx_move_view / fx_stop_all_action inject game services (PSTOpcodes.cpp:114
 	assert.equal(stopped, 0);
 	stop.fn(null, null, { Parameter2: 0 });
 	assert.equal(stopped, 0xffffffff);
+});
+
+// ── stage 3: retreat_from / transfer_hp ─────────────────────────────────────
+
+test("fx_retreat_from run/walk/backs-away (PSTOpcodes.cpp:88–113)", () => {
+	const t = mkTarget();
+	const away = [];
+	t.runAwayFrom = (_pos, dist, noBack) => away.push([dist, noBack]);
+	let runFlags = 0;
+	t.setRunFlags = (f) => (runFlags = f);
+	const owner = { Pos: { x: 0, y: 0 } };
+	assert.equal(
+		getDesc("RetreatFrom").fn(null, t, { Parameter2: 0 }),
+		FX_RESULT.NOT_APPLIED,
+		"no owner",
+	);
+	const fx = { Parameter2: 8, Parameter3: 0 };
+	assert.equal(getDesc("RetreatFrom").fn(owner, t, fx), FX_RESULT.NOT_APPLIED);
+	assert.equal(fx.Parameter3, 100, "default distance");
+	assert.deepEqual(away[0], [100, false], "backs away one-shot");
+	const fx2 = { Parameter2: 0, Parameter3: 50 };
+	assert.equal(getDesc("RetreatFrom").fn(owner, t, fx2), FX_RESULT.APPLIED);
+	assert.equal(runFlags, 128, "IF_RUNNING");
+});
+
+test("fx_transfer_hp swap + transfer (PSTOpcodes.cpp:321–373)", () => {
+	const mk = (hp, max) => {
+		const bases = { [IE.IE_HITPOINTS]: hp };
+		const stats = { [IE.IE_HITPOINTS]: hp, [IE.IE_MAXHITPOINTS]: max };
+		return {
+			Type: ScriptableType.ST_ACTOR,
+			getBase: (s) => bases[s],
+			setBase: (s, v) => (bases[s] = v),
+			getStat: (s) => stats[s],
+			newBase: (s, v) => (bases[s] += v),
+			damage: (d) => d,
+		};
+	};
+	const owner = mk(10, 20);
+	const target = mk(5, 20);
+	// swap (Parameter2=2)
+	assert.equal(getDesc("TransferHP").fn(owner, target, { Parameter2: 2 }), FX_RESULT.NOT_APPLIED);
+	assert.equal(owner.getBase(IE.IE_HITPOINTS), 5);
+	assert.equal(target.getBase(IE.IE_HITPOINTS), 10);
+	// transfer (Parameter2=0): receiver=target, donor=owner
+	const o2 = mk(10, 20);
+	const t2 = mk(5, 20);
+	getDesc("TransferHP").fn(o2, t2, { Parameter2: 0, Parameter1: 3, IsVariable: 0 });
+	assert.equal(t2.getBase(IE.IE_HITPOINTS), 8, "target healed by 3");
 });

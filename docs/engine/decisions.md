@@ -1000,3 +1000,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ToggleFullscreenMode/SetFullscreenMode/GetFullscreenMode, SetEventMgr,
   DestroyBuffers — 3 more pins. The driver display / fullscreen / drawing
   primitives remain the host video seam (injected).
+
+## 2026-11-14 — round 445: PSTOpcodes stage 3 (Batch 69)
+
+- Advanced `PSTOpcodes` (stage 3): fx_retreat_from (0x6e, backs-away one-shot vs
+  walk/run with IF_RUNNING, default distance 100) and fx_transfer_hp (0xc0,
+  blood-bridge HP swap for Parameter2=2 and the donor→receiver transfer capped
+  by the receiver's missing HP, variable-level drain) — 2 more pins.
+- The getCasterObject service arrives via ctx; runAwayFrom/newBase ride the
+  Movable/Actor engine; setRunFlags is optional pending the Actor port.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/PSTOpcodes/PSTOpcodes.cpp
 // Purpose: PSTOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 15% (partial)
+// Readiness: 25% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,11 +16,13 @@
 // arrive via the ctx captured by buildPstOpcodes (the 3-arg dispatch is kept).
 // The remaining PST handlers land in subsequent slices.
 
+import { ScriptableType } from "../../core/Core.js";
 import { FX_DURATION } from "../../core/Effect.js";
 import { FX_RESULT } from "../../core/EffectQueue.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { RGBModifier } from "../../core/Palette.js";
 import { Color } from "../../core/RGBAColor.js";
+import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE } from "../../includes/ie_stats.js";
 
 // STAT_ADD/SUB, BASE_ADD (EffectQueue.h:88–117) — same as the FXOpcodes slice.
@@ -107,6 +109,61 @@ function fx_stop_all_action(_owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+/** fx_retreat_from (PSTOpcodes.cpp:88–113) — run/walk away from the owner. */
+function fx_retreat_from(owner, target, fx) {
+	if (!owner) return FX_RESULT.NOT_APPLIED;
+	if (!fx.Parameter3) fx.Parameter3 = 100; // distance to run
+	if (fx.Parameter2 === 8) {
+		target.runAwayFrom(owner.Pos, fx.Parameter3, false); // backs away, one shot
+		return FX_RESULT.NOT_APPLIED;
+	}
+	target.runAwayFrom(owner.Pos, fx.Parameter3, true);
+	if (fx.Parameter2 !== 7) target.setRunFlags?.(128 /* IF_RUNNING */);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_transfer_hp (PSTOpcodes.cpp:321–373) — blood bridge HP transfer/swap. */
+function fx_transfer_hp(owner, target, fx, ctx) {
+	if (owner.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
+	const caster = ctx.getCasterObject?.() ?? owner;
+	if (caster === target || !caster || !target) return FX_RESULT.NOT_APPLIED;
+	if (fx.IsVariable) {
+		fx.Parameter1 += fx.CasterLevel;
+		fx.IsVariable = 0;
+	}
+	let receiver;
+	let donor;
+	switch (fx.Parameter2) {
+		case 3:
+		case 0:
+			receiver = target;
+			donor = caster;
+			break;
+		case 4:
+		case 1:
+			receiver = caster;
+			donor = target;
+			break;
+		case 2: {
+			// swap HP, then fall through to the NOT_APPLIED return.
+			const a = caster.getBase(IE.IE_HITPOINTS);
+			const b = target.getBase(IE.IE_HITPOINTS);
+			caster.setBase(IE.IE_HITPOINTS, b);
+			target.setBase(IE.IE_HITPOINTS, a);
+			return FX_RESULT.NOT_APPLIED;
+		}
+		default:
+			return FX_RESULT.NOT_APPLIED;
+	}
+	let damage = receiver.getStat(IE.IE_MAXHITPOINTS) - receiver.getStat(IE.IE_HITPOINTS);
+	if (damage > (fx.Parameter1 | 0)) damage = fx.Parameter1 | 0;
+	if (damage) {
+		damage = donor.damage(damage, fx.Parameter2, caster, MOD_TYPE.ADDITIVE, fx.SavingThrowType);
+		receiver.newBase(IE.IE_HITPOINTS, damage, MOD_TYPE.ADDITIVE);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 /** buildPstOpcodes(ctx) — the EffectDesc registration table for this slice. */
 export function buildPstOpcodes(ctx = {}) {
 	const c = { roll: (d, _s, adj) => (adj | 0) + d, ...ctx };
@@ -119,5 +176,7 @@ export function buildPstOpcodes(ctx = {}) {
 		makeEffectDesc("SetStatus", wrap(fx_set_status), 0, 0xba),
 		makeEffectDesc("MoveView", wrap(fx_move_view), 0, 0xcd),
 		makeEffectDesc("StopAllAction", wrap(fx_stop_all_action), 0, 0xcf),
+		makeEffectDesc("RetreatFrom", wrap(fx_retreat_from), 0, 0x6e),
+		makeEffectDesc("TransferHP", wrap(fx_transfer_hp), 0, 0xc0),
 	];
 }
