@@ -2591,11 +2591,11 @@
 			"wave": 5,
 			"status": "partial",
 			"purpose": "INI-driven area spawn scripts and creature placement.",
-			"round": 402,
+			"round": 403,
 			"target": "packages/engine/src/core/IniSpawn.js",
 			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
-			"notes": "GetDiffMode/ParsePointDef/VarHasContext/SelectSpawnPoint ported; spawn_point uses period separators ([x.y:orient]) so Explode comma-split works; ReadCreature/SpawnCreature/InitialSpawn/CheckSpawn remain",
-			"portPercent": 10
+			"notes": "INI-read pipeline ported (ReadCreature/ReadSpawnEntry/PrepareSpawnPoints/AssignScripts/SelectSpawnPoint/GetDiffMode); spawn execution (SpawnCreature/SpawnGroup/InitialSpawn/ExitSpawn/CheckSpawn/RespawnNameless/SetNamelessDeath) remains",
+			"portPercent": 40
 		},
 		"core/IniSpawn.h": {
 			"loc": 154,
@@ -2605,9 +2605,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/IniSpawn.js",
 			"tests": ["packages/engine/test/batch24-inispawn.test.js"],
-			"round": 402,
-			"notes": "stages 1-3: data shapes + IniSpawn class + GetDiffMode/ParsePointDef/VarHasContext + SelectSpawnPoint (map/variable services injected); INI-read/spawn pipeline (ReadCreature/SpawnCreature/InitialSpawn/CheckSpawn) stage 4",
-			"portPercent": 60
+			"round": 403,
+			"notes": "stages 1-4: data shapes + GetDiffMode/ParsePointDef/VarHasContext + SelectSpawnPoint + PrepareSpawnPoints/ReadCreature/ReadSpawnEntry/AssignScripts (INI parsing); spawn execution (SpawnCreature/InitialSpawn/CheckSpawn/RespawnNameless) remains",
+			"portPercent": 85
 		},
 		"core/Interface.cpp": {
 			"loc": 4292,

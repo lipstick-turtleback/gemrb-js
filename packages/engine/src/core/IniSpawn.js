@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/IniSpawn.cpp core/IniSpawn.h
 // Purpose: INI-driven area spawn scripts and creature placement.
-// Readiness: 10% (partial) / 60% (partial)
+// Readiness: 40% (partial) / 85% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -80,9 +80,55 @@ export class VariableSpec {
 
 // Critter flags (IniSpawn.h:31–50).
 export const CF = Object.freeze({
+	IGNORECANSEE: 1,
 	DEATHVAR: 2,
+	NO_DIFF_1: 4,
+	NO_DIFF_2: 8,
+	NO_DIFF_3: 16,
+	INC_INDEX: 64,
+	HOLD_POINT: 128,
+	NO_DIFF_MASK: 28,
+	CHECK_NAME: 256,
+	GOOD: 512,
+	LAW: 1024,
+	LADY: 2048,
+	MURDER: 4096,
+	FACTION: 8192,
+	TEAM: 16384,
+	BUDDY: 0x8000,
+	DISABLE_RENDERER: 0x10000,
 	SAFEST_POINT: 0x20000,
 });
+
+// Death counter indices (Actor.h:214–217).
+const DC_GOOD = 0;
+const DC_MURDER = 3;
+
+/** AssignScripts (IniSpawn.cpp:280–356) — script/dialog overrides. */
+function assignScripts(inifile, critter, critterName) {
+	const set = (key, field) => {
+		const v = inifile.getKeyAsString(critterName, key);
+		if (v) critter[field] = v;
+	};
+	set("script_name", "ScriptName");
+	set("dialog", "Dialog");
+	// iwd2 script names (special 1=area, 2=class, 3=general, team=specific,
+	// combat=race, movement=default).
+	set("script_special_1", "AreaScript");
+	set("script_special_2", "ClassScript");
+	set("script_special_3", "GeneralScript");
+	set("script_team", "SpecificScript");
+	set("script_combat", "RaceScript");
+	set("script_movement", "DefaultScript");
+	// pst script names.
+	set("script_override", "OverrideScript");
+	set("script_class", "ClassScript");
+	set("script_race", "RaceScript");
+	set("script_general", "GeneralScript");
+	set("script_default", "DefaultScript");
+	set("script_area", "AreaScript");
+	set("script_specifics", "SpecificScript");
+}
 
 /** GetDiffMode (IniSpawn.cpp:123–135) — keyword → DiffMode. */
 export function getDiffMode(keyword) {
@@ -203,6 +249,204 @@ export class IniSpawn {
 				critter.Orientation,
 				critter.SaveSelectedFacingContext,
 			);
+		}
+	}
+
+	/** PrepareSpawnPoints (IniSpawn.cpp:210–290). */
+	prepareSpawnPoints(inifile, critterName, critter) {
+		const pointSelect = inifile.getKeyAsString(critterName, "point_select");
+		critter.SpawnMode = pointSelect ? pointSelect.charCodeAt(0) : 0;
+		const spawnPoints = inifile.getKeyAsString(critterName, "spawn_point");
+		if (!spawnPoints) return;
+		critter.SpawnPointsDef = spawnPoints;
+		const pointSelectVar = inifile.getKeyAsString(critterName, "point_select_var");
+		if (pointSelectVar) {
+			critter.PointSelectContext = pointSelectVar;
+			critter.PointSelectVar = pointSelectVar.slice(8);
+		}
+		if (
+			inifile.getKeyAsBool(critterName, "inc_spawn_point_index", false) &&
+			critter.SpawnMode === 105 /* 'i' */
+		) {
+			critter.Flags |= CF.INC_INDEX;
+		}
+		const ignoreCanSee = inifile.getKeyAsBool(critterName, "ignore_can_see", false);
+		if (ignoreCanSee) critter.Flags |= CF.IGNORECANSEE;
+		if (inifile.getKeyAsBool(critterName, "find_safest_point", false) && !ignoreCanSee) {
+			critter.Flags |= CF.SAFEST_POINT;
+		}
+		const spawnPointGlobal = inifile.getKeyAsString(critterName, "spawn_point_global");
+		if (spawnPointGlobal && critter.SpawnMode === 101 /* 'e' */) {
+			critter.SpawnPoint = this.services.checkPointVariable(
+				this.map,
+				spawnPointGlobal.slice(8),
+				spawnPointGlobal,
+			);
+		}
+		const spawnFacingGlobal = inifile.getKeyAsString(critterName, "spawn_facing_global");
+		if (spawnFacingGlobal && critter.SpawnMode === 101 /* 'e' */) {
+			critter.Orientation = this.services.checkVariable(
+				this.map,
+				spawnFacingGlobal.slice(8),
+				spawnFacingGlobal,
+			);
+		}
+	}
+
+	/** ReadCreature (IniSpawn.cpp:357–524) — parse one critter's INI section. */
+	readCreature(inifile, crittername) {
+		const critter = new CritterEntry();
+		const lookup = inifile.find(crittername);
+		if (!lookup || lookup.size === 0) return critter;
+		critter.TimeOfDay = inifile.getKeyAsInt(crittername, "time_of_day", 0xffffffff);
+		let s = inifile.getKeyAsString(crittername, "time_of_day");
+		if (s && s.length >= 24) {
+			// a 24-char schedule string clears the marked hour bits.
+			let value = 0;
+			let j = 1;
+			for (let i = 0; i < 24 && s[i]; i++) {
+				if (s[i] === "0" || s[i] === "o") value |= j;
+				j <<= 1;
+			}
+			critter.TimeOfDay = (critter.TimeOfDay ^ value) >>> 0;
+		}
+		if (inifile.getKeyAsBool(crittername, "do_not_spawn", false)) return critter;
+		s = inifile.getKeyAsString(crittername, "detail_level");
+		if (s) {
+			let level;
+			switch (s[0]) {
+				case "h":
+				case "H":
+					level = 2;
+					break;
+				case "m":
+				case "M":
+					level = 1;
+					break;
+				default:
+					level = 0;
+			}
+			if (level > this.detail_level) return critter;
+		}
+		if (inifile.getKeyAsBool(crittername, "disable_renderer", false))
+			critter.Flags |= CF.DISABLE_RENDERER;
+		s = inifile.getKeyAsString(crittername, "spec_var");
+		if (s) {
+			if (varHasContext(s)) {
+				critter.SpecContext = s.slice(0, 6);
+				critter.SpecVar = s.slice(8);
+			} else {
+				critter.SpecContext = "GLOBAL";
+				critter.SpecVar = s;
+			}
+		}
+		critter.SpecVarInc = inifile.getKeyAsInt(crittername, "spec_var_inc", 0);
+		critter.SpecVarValue = inifile.getKeyAsInt(crittername, "spec_var_value", 0);
+		s = inifile.getKeyAsString(crittername, "spec_var_operation", "");
+		critter.SpecVarOperator = getDiffMode(s);
+		critter.TotalQuantity = inifile.getKeyAsInt(crittername, "spec_qty", 1);
+		critter.SpawnCount = inifile.getKeyAsInt(crittername, "create_qty", critter.TotalQuantity);
+		s = inifile.getKeyAsString(crittername, "cre_file");
+		if (s) {
+			critter.CreFile = s
+				.split(",")
+				.map((x) => x.trim())
+				.filter((x) => x.length > 0);
+		} else {
+			return critter;
+		}
+		this.prepareSpawnPoints(inifile, crittername, critter);
+		s = inifile.getKeyAsString(crittername, "save_selected_point");
+		if (s) {
+			if (varHasContext(s)) {
+				critter.SaveSelectedPointContext = s;
+				critter.SaveSelectedPoint = s.slice(8);
+			} else {
+				critter.SaveSelectedPoint = s;
+			}
+		}
+		s = inifile.getKeyAsString(crittername, "save_selected_facing");
+		if (s) {
+			if (varHasContext(s)) {
+				critter.SaveSelectedFacingContext = s;
+				critter.SaveSelectedFacing = s.slice(8);
+			} else {
+				critter.SaveSelectedFacing = s;
+			}
+		}
+		critter.Orientation2 = inifile.getKeyAsInt(crittername, "facing", -1);
+		const aiStats = [
+			"ai_ea",
+			"ai_faction",
+			"ai_team",
+			"ai_general",
+			"ai_race",
+			"ai_class",
+			"ai_specifics",
+			"ai_gender",
+			"ai_alignment",
+		];
+		for (let i = 0; i < 9; i++) {
+			const ps = inifile.getKeyAsInt(crittername, aiStats[i], -1);
+			if (ps !== -1) critter.SetSpec[i] = ps;
+		}
+		s = inifile.getKeyAsString(crittername, "spec");
+		if (s) {
+			const m = /^\[(\d+(?:\.\d+)*)\]/.exec(s);
+			if (!m) {
+				critter.ScriptName = s;
+				critter.Flags |= CF.CHECK_NAME;
+				critter.Spec.fill(255);
+			} else {
+				const bytes = m[1].split(".").map(Number);
+				for (let i = 0; i < bytes.length && i < 9; i++) critter.Spec[i] = bytes[i];
+			}
+		}
+		assignScripts(inifile, critter, crittername);
+		const flagNames = [
+			[CF.DEATHVAR, "death_scriptname"],
+			[CF.FACTION, "death_faction"],
+			[CF.TEAM, "death_team"],
+			[CF.BUDDY, "auto_buddy"],
+		];
+		for (const [flag, key] of flagNames) {
+			if (inifile.getKeyAsBool(crittername, key, false)) critter.Flags |= flag;
+		}
+		const flagNames2 = [
+			[CF.NO_DIFF_1, "area_diff_1"],
+			[CF.NO_DIFF_2, "area_diff_2"],
+			[CF.NO_DIFF_3, "area_diff_3"],
+		];
+		for (const [flag, key] of flagNames2) {
+			if (!inifile.getKeyAsBool(crittername, key, true)) critter.Flags |= flag;
+		}
+		const deathCounters = ["good_mod", "law_mod", "lady_mod", "murder_mod"];
+		for (let i = DC_GOOD; i <= DC_MURDER; i++) {
+			const ps = inifile.getKeyAsInt(crittername, deathCounters[i], 0);
+			if (ps) {
+				critter.Flags |= CF.GOOD << i;
+				critter.DeathCounters[i] = ps;
+			}
+		}
+		return critter;
+	}
+
+	/** ReadSpawnEntry (IniSpawn.cpp:526–545) — interval + critter list. */
+	readSpawnEntry(inifile, entryname, entry) {
+		entry.name = entryname;
+		entry.interval = inifile.getKeyAsInt(entryname, "interval", 0);
+		if (entry.interval < 15) entry.interval = 15; // lower bound from the original
+		const s = inifile.getKeyAsString(entryname, "critters");
+		const critters = s
+			? s
+					.split(",")
+					.map((x) => x.trim())
+					.filter((x) => x.length > 0)
+			: [];
+		let crittercount = critters.length;
+		while (crittercount--) {
+			const critter = this.readCreature(inifile, critters[crittercount]);
+			if (critter.CreFile.length > 0) entry.critters.push(critter);
 		}
 	}
 }

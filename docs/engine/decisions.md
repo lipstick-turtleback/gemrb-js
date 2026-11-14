@@ -505,3 +505,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   breaking the x,y pair (ParsePointDef accepts both `[,.]`).
 - Stage 4 (deferred): ReadCreature/ReadSpawnEntry (INI parsing) and the spawn
   pipeline (SpawnCreature/InitialSpawn/ExitSpawn/CheckSpawn).
+
+## 2026-11-14 — round 403: IniSpawn stage 4 — INI-read pipeline (Batch 27)
+
+- Ported the IniSpawn INI-read pipeline: ReadCreature (the full critter section
+  parse — time-of-day schedule bits, detail level, spec_var context, quantities,
+  cre_file list, spec numeric/name, AI stats, script overrides, death counters
+  and flags), ReadSpawnEntry (interval lower bound + critter list),
+  PrepareSpawnPoints (point_select mode + spawn-point flags) and AssignScripts
+  — 8 more pins ([batch24-inispawn.test.js](../../packages/engine/test/batch24-inispawn.test.js)).
+  The DataFileMgr is injected (find/getKeyAsInt/getKeyAsString/getKeyAsBool).
+- Expanded the CF_* flag set to the full IniSpawn.h table; DC_GOOD..DC_MURDER
+  death-counter indices. The spec parse keeps the numeric "[a.b.c]" vs name
+  (CF_CHECK_NAME, Spec filled 255) distinction.
+- Remaining: the spawn execution (SpawnCreature/SpawnGroup/InitialSpawn/
+  ExitSpawn/CheckSpawn) and the nameless-respawn logic, which need the
+  Map/Actor creature-creation services.

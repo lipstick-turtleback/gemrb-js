@@ -160,3 +160,107 @@ test("SelectSpawnPoint Orientation2 fallback + save variables (IniSpawn.cpp:194�
 		["face", "SelFace", 7],
 	]);
 });
+
+// ── stage 4: ReadCreature / ReadSpawnEntry / PrepareSpawnPoints ─────────────
+
+const mockIni = (sections) => ({
+	find: (name) => (sections[name] ? { size: Object.keys(sections[name]).length } : null),
+	getKeyAsString: (name, key) => sections[name]?.[key] ?? null,
+	getKeyAsInt: (name, key, def) => {
+		const v = sections[name]?.[key];
+		return v === undefined ? def : Number.parseInt(v, 10);
+	},
+	getKeyAsBool: (name, key, def) => {
+		const v = sections[name]?.[key];
+		return v === undefined ? def : v === "1" || v === "true";
+	},
+});
+
+test("ReadCreature missing section returns empty entry (IniSpawn.cpp:361–366)", () => {
+	const ini = new IniSpawn();
+	const c = ini.readCreature(mockIni({}), "ghost");
+	assert.deepEqual(c.CreFile, []);
+});
+
+test("ReadCreature parses cre_file + quantities (IniSpawn.cpp:418–427)", () => {
+	const ini = new IniSpawn();
+	const c = ini.readCreature(
+		mockIni({ critter: { cre_file: "CRE01,CRE02", spec_qty: "3", create_qty: "2" } }),
+		"critter",
+	);
+	assert.deepEqual(c.CreFile, ["CRE01", "CRE02"]);
+	assert.equal(c.TotalQuantity, 3);
+	assert.equal(c.SpawnCount, 2);
+});
+
+test("ReadCreature do_not_spawn skips (IniSpawn.cpp:382–385)", () => {
+	const ini = new IniSpawn();
+	const c = ini.readCreature(
+		mockIni({ critter: { cre_file: "CRE01", do_not_spawn: "1" } }),
+		"critter",
+	);
+	assert.deepEqual(c.CreFile, []);
+});
+
+test("ReadCreature spec_var context split (IniSpawn.cpp:399–408)", () => {
+	const ini = new IniSpawn();
+	const c = ini.readCreature(
+		mockIni({ critter: { cre_file: "CRE01", spec_var: "GLOBAL::MyVar" } }),
+		"critter",
+	);
+	assert.equal(c.SpecContext, "GLOBAL");
+	assert.equal(c.SpecVar, "MyVar");
+});
+
+test("ReadCreature spec numeric vs name (IniSpawn.cpp:489–503)", () => {
+	const ini = new IniSpawn();
+	const num = ini.readCreature(
+		mockIni({ critter: { cre_file: "CRE01", spec: "[1.2.3]" } }),
+		"critter",
+	);
+	assert.deepEqual(num.Spec.slice(0, 3), [1, 2, 3]);
+	const named = ini.readCreature(
+		mockIni({ critter: { cre_file: "CRE01", spec: "MYNAME" } }),
+		"critter",
+	);
+	assert.equal(named.ScriptName, "MYNAME");
+	assert.ok(named.Flags & CF.CHECK_NAME);
+	assert.ok(named.Spec.every((v) => v === 255));
+});
+
+test("ReadCreature death counters + flags (IniSpawn.cpp:513–522)", () => {
+	const ini = new IniSpawn();
+	const c = ini.readCreature(
+		mockIni({ critter: { cre_file: "CRE01", good_mod: "2", death_scriptname: "1" } }),
+		"critter",
+	);
+	assert.equal(c.DeathCounters[0], 2);
+	assert.ok(c.Flags & CF.GOOD);
+	assert.ok(c.Flags & CF.DEATHVAR);
+});
+
+test("PrepareSpawnPoints sets mode + spawn points (IniSpawn.cpp:210–232)", () => {
+	const ini = new IniSpawn();
+	const c = new CritterEntry();
+	ini.prepareSpawnPoints(
+		mockIni({ critter: { point_select: "s", spawn_point: "[100.200]" } }),
+		"critter",
+		c,
+	);
+	assert.equal(c.SpawnMode, 115);
+	assert.equal(c.SpawnPointsDef, "[100.200]");
+});
+
+test("ReadSpawnEntry interval lower bound + critter list (IniSpawn.cpp:526–545)", () => {
+	const ini = new IniSpawn();
+	const entry = new SpawnEntry();
+	const sections = {
+		spawn: { interval: "5", critters: "a,b" },
+		a: { cre_file: "CREA" },
+		b: { cre_file: "CREB" },
+	};
+	ini.readSpawnEntry(mockIni(sections), "spawn", entry);
+	assert.equal(entry.interval, 15, "lower bound");
+	assert.equal(entry.name, "spawn");
+	assert.equal(entry.critters.length, 2);
+});
