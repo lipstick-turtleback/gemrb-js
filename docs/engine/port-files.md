@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-61 files.
+59 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -39,8 +39,6 @@ their ledger disposition.
 | [core/Particles.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Particles.h)                                             | [Particles.js](../../packages/engine/src/core/Particles.js)                          | —                | port   | not-started | 0%     |
 | [core/PluginLoader.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.cpp)                                   | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
 | [core/PluginLoader.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginLoader.h)                                       | [PluginLoader.js](../../packages/engine/src/core/PluginLoader.js)                    | —                | port   | not-started | 0%     |
-| [core/PluginMgr.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginMgr.cpp)                                         | [PluginMgr.js](../../packages/engine/src/core/PluginMgr.js)                          | —                | port   | not-started | 0%     |
-| [core/PluginMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginMgr.h)                                             | [PluginMgr.js](../../packages/engine/src/core/PluginMgr.js)                          | —                | port   | not-started | 0%     |
 | [core/Projectile.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Projectile.h)                                           | [Projectile.js](../../packages/engine/src/core/Projectile.js)                        | —                | port   | not-started | 0%     |
 | [core/ProjectileServer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ProjectileServer.h)                               | [ProjectileServer.js](../../packages/engine/src/core/ProjectileServer.js)            | —                | port   | not-started | 0%     |
 | [core/SaveGame.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGame.h)                                               | [SaveGame.js](../../packages/engine/src/core/SaveGame.js)                            | —                | port   | not-started | 0%     |
@@ -144,7 +142,7 @@ their ledger disposition.
 
 ## Complete
 
-208 files.
+210 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target                                                      | Kind   | Status   | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------- | ------ | -------- | ------ |
@@ -221,6 +219,8 @@ their ledger disposition.
 | [core/PathFinderScheduler.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinderScheduler.cpp)                     | [PathFinderScheduler.js](../../packages/engine/src/core/PathFinderScheduler.js)      | —                                                                     | port   | verified | 100%   |
 | [core/PathFinderScheduler.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PathFinderScheduler.h)                         | [PathFinderScheduler.js](../../packages/engine/src/core/PathFinderScheduler.js)      | —                                                                     | port   | verified | 100%   |
 | [core/Plugin.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Plugin.h)                                                   | [Plugin.js](../../packages/engine/src/core/Plugin.js)                                | —                                                                     | port   | verified | 100%   |
+| [core/PluginMgr.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginMgr.cpp)                                         | [PluginMgr.js](../../packages/engine/src/core/PluginMgr.js)                          | —                                                                     | port   | verified | 100%   |
+| [core/PluginMgr.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PluginMgr.h)                                             | [PluginMgr.js](../../packages/engine/src/core/PluginMgr.js)                          | —                                                                     | port   | verified | 100%   |
 | [core/Polygon.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Polygon.cpp)                                             | [Polygon.js](../../packages/engine/src/core/Polygon.js)                              | —                                                                     | port   | verified | 100%   |
 | [core/Polygon.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Polygon.h)                                                 | [Polygon.js](../../packages/engine/src/core/Polygon.js)                              | —                                                                     | port   | verified | 100%   |
 | [core/PolymorphCache.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/PolymorphCache.h)                                   | [PolymorphCache.js](../../packages/engine/src/core/PolymorphCache.js)                | —                                                                     | port   | verified | 100%   |

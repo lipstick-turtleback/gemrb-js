@@ -313,3 +313,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   lights and pin the bright center, falloff, symmetry and intensity scaling.
 - Deviations: VideoDriver.CreateSprite injected; PixelFormat is a host raster
   descriptor; the light palette is module-cached.
+
+## 2026-11-14 — round 389: plugin registry (Batch 13)
+
+- Ported `PluginMgr` (the singleton plugin/resource/driver registry),
+  `verified` with 9 pins
+  ([batch13-pluginmgr.test.js](../../packages/engine/test/batch13-pluginmgr.test.js)):
+  plugin registration with duplicate rejection, ResourceDesc lists keyed by
+  TypeID, initializer/cleanup lifecycle hooks, and driver lookup.
+- **Parity detail kept:** GetDriver's fallback uses std::map::begin() — the
+  lexicographically-first driver name, not insertion order — reproduced by
+  sorting the JS Map keys (pinned by a test registering "zeta" before "alpha").
+- Deviations: the MakePluginHolder/GetImporter C++ template helpers collapse to
+  getPlugin calls (no static_pointer_cast); PluginHolder is GC.
+- The easy small-file vein is now exhausted (coverage 65%); remaining work is
+  medium/large subsystems (ScriptedAnimation 926 loc, Projectile 2715 loc) and
+  the partial behavioral files, ported in focused stages.

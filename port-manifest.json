@@ -3153,16 +3153,24 @@
 			"functions": 12,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/PluginMgr.js",
+			"tests": ["packages/engine/test/batch13-pluginmgr.test.js"],
+			"round": 389,
+			"notes": "register/get plugins, resources, drivers, lifecycle hooks; GetDriver std::map lexicographic fallback kept",
+			"portPercent": 100
 		},
 		"core/PluginMgr.h": {
 			"loc": 162,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/PluginMgr.js",
+			"tests": ["packages/engine/test/batch13-pluginmgr.test.js"],
+			"round": 389,
+			"notes": "singleton plugin/resource/driver registry contract; template helpers collapse to getPlugin",
+			"portPercent": 100
 		},
 		"core/Polygon.cpp": {
 			"loc": 370,

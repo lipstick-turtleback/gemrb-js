@@ -207,6 +207,7 @@ export { PalettedImageMgr } from "./core/PalettedImageMgr.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 export { Plugin } from "./core/Plugin.js";
+export { PluginMgr } from "./core/PluginMgr.js";
 export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
 export { PolymorphCache } from "./core/PolymorphCache.js";
 export { ProjectileMgr } from "./core/ProjectileMgr.js";
