@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/IWDOpcodes/IWDOpcodes.cpp
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
-// Readiness: 8% (partial)
+// Readiness: 15% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -26,10 +26,61 @@ import { DAMAGE } from "../../includes/damages.js";
 import { IE } from "../../includes/ie_stats.js";
 import { PI } from "../../includes/opcode_params.js";
 
-// STAT_ADD/GET/SET (EffectQueue.h:88–117) — same as the FXOpcodes slice.
+// STAT_ADD/GET/SET/SUB, BASE_ADD/SUB (EffectQueue.h:88–117) — same as FXOpcodes.
 const STAT_ADD = (target, stat, mod) => target.setStat(stat, target.getStat(stat) + mod, 0);
 const STAT_GET = (target, stat) => target.getStat(stat);
 const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
+const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat) - mod, 0);
+const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
+const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
+
+/** HandleBonus (FXOpcodes.cpp:876–890) — the save-throw/bonus-stat helper. */
+function handleBonus(target, stat, mod, timingMode, ctx) {
+	const reverse = ctx.hasFeature(GFFlags.REVERSE_TOHIT);
+	if (timingMode === FX_DURATION.INSTANT_PERMANENT) {
+		if (reverse) BASE_SUB(target, stat, mod);
+		else BASE_ADD(target, stat, mod);
+		return;
+	}
+	if (reverse) STAT_SUB(target, stat, mod);
+	else STAT_ADD(target, stat, mod);
+}
+
+/** HandleSaveBoni (IWDOpcodes.cpp:362–370) — bonus to all saves (iwd2 + 2ed). */
+function handleSaveBoni(target, value, mode, ctx) {
+	handleBonus(target, IE.IE_SAVEFORTITUDE, value, mode, ctx);
+	handleBonus(target, IE.IE_SAVEREFLEX, value, mode, ctx);
+	handleBonus(target, IE.IE_SAVEWILL, value, mode, ctx);
+	// make it compatible with 2nd edition.
+	handleBonus(target, IE.IE_SAVEVSBREATH, value, mode, ctx);
+	handleBonus(target, IE.IE_SAVEVSSPELL, value, mode, ctx);
+}
+
+/** fx_recitation (IWDOpcodes.cpp:750–769). */
+function fx_recitation(_owner, target, fx, ctx) {
+	let value;
+	if (fx.Parameter2) {
+		if (target.setSpellState(PI.SS_BADRECIT)) return FX_RESULT.NOT_APPLIED;
+		target.extstateSet(IE.EXTSTATE_REC_BAD);
+		value = -2;
+	} else {
+		if (target.setSpellState(PI.SS_GOODRECIT)) return FX_RESULT.NOT_APPLIED;
+		target.extstateSet(IE.EXTSTATE_RECITATION);
+		value = 2;
+	}
+	target.ToHit.HandleFxBonus(value, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	handleSaveBoni(target, value, fx.TimingMode, ctx);
+	return FX_RESULT.APPLIED;
+}
+
+/** fx_recitation_bad (IWDOpcodes.cpp:771–780). */
+function fx_recitation_bad(_owner, target, fx, ctx) {
+	if (target.setSpellState(PI.SS_BADRECIT)) return FX_RESULT.NOT_APPLIED;
+	target.extstateSet(IE.EXTSTATE_REC_BAD);
+	target.ToHit.HandleFxBonus(-2, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	handleSaveBoni(target, -2, fx.TimingMode, ctx);
+	return FX_RESULT.APPLIED;
+}
 
 /** fx_draw_upon_holy_might (IWDOpcodes.cpp:416–424) — iwd2. */
 function fx_draw_upon_holy_might(_owner, target, fx) {
@@ -152,5 +203,7 @@ export function buildIwdOpcodes(ctx = {}) {
 		makeEffectDesc("VampiricTouch", wrap(fx_vampiric_touch), 0, 0xf1),
 		makeEffectDesc("ChillTouch", wrap(fx_chill_touch), 0, 0xec),
 		makeEffectDesc("ChillTouchPanic", wrap(fx_chill_touch_panic), 0, 0xec),
+		makeEffectDesc("Recitation", wrap(fx_recitation), 0, 0xf9),
+		makeEffectDesc("RecitationBad", wrap(fx_recitation_bad), 0, 0xfa),
 	];
 }

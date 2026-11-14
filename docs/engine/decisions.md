@@ -1009,3 +1009,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   by the receiver's missing HP, variable-level drain) — 2 more pins.
 - The getCasterObject service arrives via ctx; runAwayFrom/newBase ride the
   Movable/Actor engine; setRunFlags is optional pending the Actor port.
+
+## 2026-11-14 — round 446: IWDOpcodes stage 3 (Batch 70)
+
+- Advanced `IWDOpcodes` (stage 3): HandleSaveBoni (the iwd2 fortitude/reflex/
+  will + 2ed breath/spell save bonus via the HandleBonus reverse-tohit helper)
+  and fx_recitation (0xf9, good/bad spell-state + extstate + ToHit/save boni) /
+  fx_recitation_bad (0xfa) — 2 more pins.
+- HandleBonus is reimplemented locally (it is private to the FXOpcodes slice);
+  the reverse-tohit feature arrives via ctx.hasFeature.

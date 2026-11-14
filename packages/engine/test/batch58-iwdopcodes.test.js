@@ -148,3 +148,57 @@ test("fx_chill_touch_panic state branches (IWDOpcodes.cpp:489–507)", () => {
 	getDesc("ChillTouchPanic").fn(null, t2, { Parameter2: 0, TimingMode: 0 });
 	assert.ok(t2.stateGet(IE.STATE_PANIC), "timed → panic state");
 });
+
+// ── stage 3: recitation / recitation_bad (HandleSaveBoni) ──────────────────
+
+const mkRecTarget = () => {
+	const stats = { [IE.IE_SAVEFORTITUDE]: 10, [IE.IE_SAVEVSBREATH]: 10 };
+	const bases = { [IE.IE_SAVEFORTITUDE]: 10 };
+	return {
+		stats,
+		bases,
+		spellStates: new Set(),
+		extstate: 0,
+		toHit: null,
+		getStat: (s) => stats[s] ?? 0,
+		setStat: (s, v) => (stats[s] = v),
+		getBase: (s) => bases[s] ?? 0,
+		setBase: (s, v) => (bases[s] = v),
+		setSpellState(ss) {
+			if (this.spellStates.has(ss)) return true;
+			this.spellStates.add(ss);
+			return false;
+		},
+		extstateSet(m) {
+			this.extstate |= m;
+		},
+		ToHit: {
+			HandleFxBonus(mod, perm) {
+				this.args = [mod, perm];
+			},
+		},
+	};
+};
+
+test("fx_recitation good/bad + save boni (IWDOpcodes.cpp:750–769)", () => {
+	const t = mkRecTarget();
+	const res = getDesc("Recitation").fn(null, t, { Parameter2: 0, TimingMode: 0 });
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(t.spellStates.has(PI.SS_GOODRECIT));
+	assert.ok(t.extstate & IE.EXTSTATE_RECITATION);
+	assert.deepEqual(t.ToHit.args, [2, false]);
+	assert.equal(t.getStat(IE.IE_SAVEFORTITUDE), 12, "non-reverse → +2");
+	assert.equal(
+		getDesc("Recitation").fn(null, t, { Parameter2: 0, TimingMode: 0 }),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("fx_recitation_bad applies -2 (IWDOpcodes.cpp:771–780)", () => {
+	const t = mkRecTarget();
+	const res = getDesc("RecitationBad").fn(null, t, { TimingMode: FX_DURATION.INSTANT_PERMANENT });
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(t.extstate & IE.EXTSTATE_REC_BAD);
+	assert.deepEqual(t.ToHit.args, [-2, true]);
+	assert.equal(t.getBase(IE.IE_SAVEFORTITUDE), 8, "permanent → base -2");
+});
