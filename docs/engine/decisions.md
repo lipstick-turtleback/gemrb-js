@@ -826,3 +826,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   collapses to JS array references. The drawing primitives (DrawRectImp/
   DrawLineImp/...), SwapBuffers and display creation are abstract — the host
   video plugin (platform-web canvas) implements them.
+
+## 2026-11-14 — round 429: FogRenderer data shapes (Batch 53)
+
+- Ported the `FogRenderer` data shapes + coordinate/mask logic (`partial`):
+  FogMapData, FogPoint (32px fog cells, fromPoint division + add), the
+  FogDirection compass bitmask (N/W/S/E + diagonals), BAM_FLAGS (per-direction
+  mirror), OPAQUE_FOG/TRANSPARENT_FOG, ConvertFogPointToScreen and IsUncovered
+  (mask getAt) — 5 pins
+  ([batch53-fogrenderer.test.js](../../packages/engine/test/batch53-fogrenderer.test.js)).
+- Deviations: the Bitmap mask is injected (getAt); EnumArray<Direction, T>
+  becomes a plain array indexed by the Direction value. The fog drawing
+  (DrawFog/DrawExploredCell/DrawVisibleCell/vertices/smoothing) is the host
+  raster seam.

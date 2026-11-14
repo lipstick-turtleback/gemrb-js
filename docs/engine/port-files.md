@@ -17,11 +17,10 @@ their ledger disposition.
 
 ## Zero
 
-22 files.
+21 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
-| [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                                     | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                      | —                | port   | not-started | 0%     |
 | [core/GUI/GameControl.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GUI/GameControl.h)                                 | [GameControl.js](../../packages/engine/src/core/GUI/GameControl.js)                  | —                | port   | not-started | 0%     |
 | [core/System/VFS.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/System/VFS.cpp)                                       | [VFS.js](../../packages/engine/src/core/System/VFS.js)                               | —                | port   | not-started | 0%     |
 | [core/Video/Pixels.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Video/Pixels.cpp)                                   | [Pixels.js](../../packages/engine/src/core/Video/Pixels.js)                          | —                | port   | not-started | 0%     |
@@ -46,7 +45,7 @@ their ledger disposition.
 
 ## Partial
 
-59 files.
+60 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -54,7 +53,8 @@ their ledger disposition.
 | [core/CharAnimations.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/CharAnimations.h)                         | [CharAnimations.js](../../packages/engine/src/core/CharAnimations.js)           | —                                                                          | port | partial | 30%        |
 | [core/EffectQueue.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.cpp)                           | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | Unmeasured |
 | [core/EffectQueue.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/EffectQueue.h)                               | [EffectQueue.js](../../packages/engine/src/core/EffectQueue.js)                 | —                                                                          | port | partial | Unmeasured |
-| [core/FogRenderer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.h)                               | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                 | [Explore.js](../../packages/engine/src/core/Explore.js)                    | port | partial | Unmeasured |
+| [core/FogRenderer.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.cpp)                           | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                 | —                                                                          | port | partial | 30%        |
+| [core/FogRenderer.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/FogRenderer.h)                               | [FogRenderer.js](../../packages/engine/src/core/FogRenderer.js)                 | —                                                                          | port | partial | 30%        |
 | [core/Game.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Game.cpp)                                         | [Game.js](../../packages/engine/src/core/Game.js)                               | —                                                                          | port | partial | Unmeasured |
 | [core/Game.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Game.h)                                             | [Game.js](../../packages/engine/src/core/Game.js)                               | —                                                                          | port | partial | Unmeasured |
 | [core/GameData.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/GameData.cpp)                                 | [GameData.js](../../packages/engine/src/core/GameData.js)                       | —                                                                          | port | partial | Unmeasured |

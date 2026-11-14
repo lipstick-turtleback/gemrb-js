@@ -1749,8 +1749,12 @@
 			"functions": 15,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/FogRenderer.js",
+			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
+			"round": 429,
+			"notes": "FogMapData + FogPoint (32px cells) + FogDirection bitmask + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered; fog drawing (DrawFog/cells/vertices/smoothing) is the host raster seam",
+			"portPercent": 30
 		},
 		"core/FogRenderer.h": {
 			"loc": 127,
@@ -1758,11 +1762,11 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"target": "packages/engine/src/core/Explore.js",
-			"round": 372,
-			"notes": "FogPoint uses signed 32-pixel conversion in Explore.js. The raster renderer declaration remains pending.",
-			"tests": ["packages/engine/test/fog.test.js"],
-			"portPercent": null
+			"target": "packages/engine/src/core/FogRenderer.js",
+			"round": 429,
+			"notes": "FogMapData + FogPoint (32px cells) + FogDirection bitmask + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered; fog drawing (DrawFog/cells/vertices/smoothing) is the host raster seam",
+			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
+			"portPercent": 30
 		},
 		"core/FontManager.cpp": {
 			"loc": 12,

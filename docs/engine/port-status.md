@@ -16,8 +16,8 @@ the only place progress is reported; other docs link here instead of duplicating
 | Oracle lines of code                                          | 192,072                                               |
 | Must-port files (kind port + parser)                          | 318 (130,733 LOC)                                     |
 | Faithful counterparts done (ported + verified)                | 237 files · 40,372 LOC · **30.9%**                    |
-| Behavioral coverage exists, 1:1 counterpart pending (partial) | 59 files · 82,107 LOC · 62.8%                         |
-| Not started                                                   | 22 files · 8,254 LOC                                  |
+| Behavioral coverage exists, 1:1 counterpart pending (partial) | 60 files · 82,537 LOC · 63.1%                         |
+| Not started                                                   | 21 files · 7,824 LOC                                  |
 | Host seams (GUI/Video/Audio boundaries)                       | 77 files — interface ported, implementation host-side |
 | Deliberately replaced (drivers, Python GUI, movies, profiler) | 97 files — reasons in the ledger                      |
 
@@ -42,7 +42,7 @@ Unregistered opcodes stay queued inert in both — upstream ABORT parity (Effect
 | 3    | Effects (EffectQueue + all opcode plugins)                | 3     | 13,308 | 0    | 1       | 2           | 0             | 0.0%     |
 | 4    | GameScript (actions, triggers, objects, matching)         | 13    | 22,822 | 6    | 7       | 0           | 0             | 8.1%     |
 | 5    | Orchestration (Game, Map, Interface, world map)           | 9     | 13,913 | 3    | 6       | 0           | 0             | 11.3%    |
-| 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 10      | 2           | 0             | 30.4%    |
+| 6    | Projectiles & animation law                               | 36    | 12,011 | 24   | 11      | 1           | 0             | 30.4%    |
 | 7    | Host seams (GUI/Video/Audio boundaries, input)            | 124   | 29,435 | 0    | 1       | 1           | 122           | 0.0%     |
 | 8    | Campaign, variants & leftovers                            | 96    | 28,872 | 78   | 12      | 1           | 5             | 31.1%    |
 

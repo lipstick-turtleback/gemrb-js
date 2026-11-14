@@ -94,6 +94,16 @@ export {
 export { EnumArray, EnumIterator, enumIndex, formatAs } from "./core/EnumIndex.js";
 export { GEM_EOF, GEM_ERROR, GEM_OK } from "./core/errors.js";
 export { Factory, FactoryObject } from "./core/Factory.js";
+export {
+	BAM_FLAGS,
+	CELL_SIZE,
+	FogDirection,
+	FogMapData,
+	FogPoint,
+	FogRenderer,
+	OPAQUE_FOG,
+	TRANSPARENT_FOG,
+} from "./core/FogRenderer.js";
 export { FontManager } from "./core/FontManager.js";
 export { ENP, Game, ProtagonistMode, RestChecks, SX } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
