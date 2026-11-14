@@ -1452,11 +1452,14 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "partial",
-			"notes": "palette-mod slice only: applyMod + SetupGlobalRGBModification (the creature-animation selection class is a later wave)",
+			"notes": "palette helpers (applyMod/SetupGlobalRGBModification) + CharAnimations avatar accessors (GetAnimationID/CircleSize/AnimType/etc.) + SetArmourLevel/SetRangedType/SetWeaponType; animation loading/palette setup/drawing later stages",
 			"target": "packages/engine/src/core/CharAnimations.js",
-			"tests": ["packages/engine/test/batch16-scriptedanimation3.test.js"],
-			"round": 392,
-			"portPercent": 3
+			"tests": [
+				"packages/engine/test/batch16-scriptedanimation3.test.js",
+				"packages/engine/test/batch48-charanimations.test.js"
+			],
+			"round": 442,
+			"portPercent": 10
 		},
 		"core/CharAnimations.h": {
 			"loc": 305,
@@ -1466,9 +1469,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/CharAnimations.js",
 			"tests": ["packages/engine/test/batch48-charanimations.test.js"],
-			"round": 424,
+			"round": 442,
 			"notes": "stage 2: AV column indices, MAX_ANIMS, AnimCode file-layout codes, PSTCode, armor/weapon/ranged types, PaletteType, AvatarStruct; animation-selection class methods later stage",
-			"portPercent": 30
+			"portPercent": 50
 		},
 		"core/Compressor.h": {
 			"loc": 25,

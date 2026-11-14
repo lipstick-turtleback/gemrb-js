@@ -24,6 +24,7 @@ export {
 	AV_BUFFET_IMMUNITY,
 	AV_NO_BODY_HEAT,
 	AvatarStruct,
+	CharAnimations,
 	PaletteType,
 	PSTCode,
 	RangedType,

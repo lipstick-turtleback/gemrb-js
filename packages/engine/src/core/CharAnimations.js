@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 3% (partial) / 30% (partial)
+// Readiness: 10% (partial) / 50% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -212,4 +212,115 @@ export class AvatarStruct {
 		this.StanceOverride = new Array(MAX_ANIMS).fill(0);
 		this.ShadowAnimation = "";
 	}
+}
+
+// Weapon animation prefixes (CharAnimations.cpp:376–380).
+const SlashPrefix = ["a1", "a2", "a7"];
+
+const NO_ROW = 0xffffffff; // AvatarsRowNum == ~0u sentinel
+
+/** CharAnimations (CharAnimations.h:148–305) — the avatar accessor slice. The
+ * animation loading / palette setup / drawing are later stages (host raster). */
+export class CharAnimations {
+	constructor(services = {}) {
+		this.services = services;
+		this.AvatarsRowNum = NO_ROW;
+		this.AvatarTable = [];
+		this.ArmorType = 0;
+		this.WeaponType = 0;
+		this.RangedType = 0;
+		this.ResRefBase = "";
+		this.stanceID = 0;
+		this.previousStanceID = 0;
+		this.nextStanceID = 0;
+	}
+
+	/** GetAnimationID (CharAnimations.cpp:229–233). */
+	getAnimationID() {
+		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].AnimID;
+	}
+
+	/** GetCircleSize (CharAnimations.cpp:235–239). */
+	getCircleSize() {
+		return this.AvatarsRowNum === NO_ROW ? -1 : this.AvatarTable[this.AvatarsRowNum].CircleSize;
+	}
+
+	/** GetPaletteType (CharAnimations.cpp:242–246). */
+	getPaletteType() {
+		return this.AvatarsRowNum === NO_ROW ? "" : this.AvatarTable[this.AvatarsRowNum].PaletteType;
+	}
+
+	/** GetAnimType (CharAnimations.cpp:248–252). */
+	getAnimType() {
+		return this.AvatarsRowNum === NO_ROW ? -1 : this.AvatarTable[this.AvatarsRowNum].AnimationType;
+	}
+
+	/** GetSize (CharAnimations.cpp:254–258). */
+	getSize() {
+		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].Size;
+	}
+
+	/** GetBloodColor (CharAnimations.cpp:260–264). */
+	getBloodColor() {
+		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].BloodColor;
+	}
+
+	/** GetFlags (CharAnimations.cpp:266–270). */
+	getFlags() {
+		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].Flags;
+	}
+
+	/** MaybeOverrideStance (CharAnimations.cpp:272–276). */
+	maybeOverrideStance(stance) {
+		return this.AvatarsRowNum === NO_ROW
+			? stance
+			: this.AvatarTable[this.AvatarsRowNum].StanceOverride[stance];
+	}
+
+	/** GetWalkSound (CharAnimations.cpp:295–299). */
+	getWalkSound() {
+		return this.AvatarsRowNum === NO_ROW ? "" : this.AvatarTable[this.AvatarsRowNum].WalkSound;
+	}
+
+	/** GetWalkSoundCount (CharAnimations.cpp:301–305). */
+	getWalkSoundCount() {
+		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].WalkSoundCount;
+	}
+
+	/** GetArmourLevel (CharAnimations.cpp:350–357). */
+	getArmourLevel(level) {
+		// ignore ArmourLevel for the static pst anims.
+		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
+		return this.AvatarTable[this.AvatarsRowNum].Prefixes[lvl];
+	}
+
+	/** SetArmourLevel (CharAnimations.cpp:359–369). */
+	setArmourLevel(level) {
+		if (this.AvatarsRowNum === NO_ROW) return;
+		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
+		this.ResRefBase = this.AvatarTable[this.AvatarsRowNum].Prefixes[lvl];
+		this.dropAnims();
+	}
+
+	/** SetRangedType (CharAnimations.cpp:371–374). */
+	setRangedType(rt) {
+		this.RangedType = Math.min(Math.max(rt, 0), 2);
+	}
+
+	/** SetWeaponType (CharAnimations.cpp:388–405). */
+	setWeaponType(wt) {
+		if (wt === WeaponType.WEAPON_INVALID) return;
+		let w = wt;
+		if (this.getAnimType() === AnimCode.TWENTYTWO) {
+			const test = this.ResRefBase + SlashPrefix[w];
+			if (!this.services.exists?.(test)) w = 0;
+		}
+		if (w !== this.WeaponType) {
+			this.WeaponType = w;
+			this.dropAnims();
+		}
+	}
+
+	/** DropAnims — clears the cached animations (host raster, later stage). */
+	dropAnims() {}
 }

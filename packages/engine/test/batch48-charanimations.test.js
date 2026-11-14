@@ -14,6 +14,7 @@ import {
 	AV_BUFFET_IMMUNITY,
 	AV_NO_BODY_HEAT,
 	AvatarStruct,
+	CharAnimations,
 	MAX_ANIMS,
 	PaletteType,
 	PSTCode,
@@ -62,4 +63,66 @@ test("AvatarStruct defaults (CharAnimations.h:113–143)", () => {
 	assert.equal(a.StanceOverride.length, MAX_ANIMS);
 	assert.ok(a.StanceOverride.every((v) => v === 0));
 	assert.equal(a.ShadowAnimation, "");
+});
+
+// ── CharAnimations class accessors ──────────────────────────────────────────
+
+const mkCA = () => {
+	const ca = new CharAnimations();
+	const av = new AvatarStruct();
+	av.AnimID = 0x1234;
+	av.CircleSize = 3;
+	av.AnimationType = AnimCode.FOUR_FILES;
+	av.Size = 2;
+	av.BloodColor = 1;
+	av.Flags = 0x10;
+	av.Prefixes = ["p0", "p1", "p2", "p3"];
+	av.WalkSound = "walk";
+	av.WalkSoundCount = 2;
+	av.StanceOverride[IE_ANI_WALK] = 9;
+	ca.AvatarTable = [av];
+	ca.AvatarsRowNum = 0;
+	return ca;
+};
+const IE_ANI_WALK = 10;
+
+test("CharAnimations accessors read the avatar row (CharAnimations.cpp:229–305)", () => {
+	const ca = mkCA();
+	assert.equal(ca.getAnimationID(), 0x1234);
+	assert.equal(ca.getCircleSize(), 3);
+	assert.equal(ca.getAnimType(), AnimCode.FOUR_FILES);
+	assert.equal(ca.getSize(), 2);
+	assert.equal(ca.getBloodColor(), 1);
+	assert.equal(ca.getFlags(), 0x10);
+	assert.equal(ca.getWalkSound(), "walk");
+	assert.equal(ca.getWalkSoundCount(), 2);
+	assert.equal(ca.maybeOverrideStance(IE_ANI_WALK), 9);
+});
+
+test("CharAnimations no-row sentinel defaults (CharAnimations.cpp:229–305)", () => {
+	const ca = new CharAnimations();
+	assert.equal(ca.getAnimationID(), 0);
+	assert.equal(ca.getCircleSize(), -1);
+	assert.equal(ca.getAnimType(), -1);
+	assert.equal(ca.getPaletteType(), "");
+	assert.equal(ca.maybeOverrideStance(5), 5);
+});
+
+test("SetArmourLevel / SetRangedType / SetWeaponType (CharAnimations.cpp:359–405)", () => {
+	const ca = mkCA();
+	ca.setArmourLevel(1);
+	assert.equal(ca.ResRefBase, "p1");
+	ca.setRangedType(5);
+	assert.equal(ca.RangedType, 2, "clamped to 2");
+	ca.setWeaponType(1);
+	assert.equal(ca.WeaponType, 1);
+	ca.setWeaponType(WeaponType.WEAPON_INVALID);
+	assert.equal(ca.WeaponType, 1, "invalid ignored");
+});
+
+test("SetArmourLevel PST ghost forces level 0 (CharAnimations.cpp:350–369)", () => {
+	const ca = mkCA();
+	ca.AvatarTable[0].AnimationType = PSTCode.GHOST;
+	ca.setArmourLevel(2);
+	assert.equal(ca.ResRefBase, "p0", "ghost ignores armour level");
 });

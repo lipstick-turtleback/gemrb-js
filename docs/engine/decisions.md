@@ -972,3 +972,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   more pins.
 - The area/actor services (getActorByGlobalID/getMageLevel/getClericLevel) are
   injected. Setup/Update/MoveTo/Draw/Payload remain later stages.
+
+## 2026-11-14 — round 442: CharAnimations class accessors (Batch 66)
+
+- Advanced `CharAnimations`: the avatar-row accessors (GetAnimationID/
+  CircleSize/PaletteType/AnimType/Size/BloodColor/Flags/WalkSound/
+  WalkSoundCount/MaybeOverrideStance with the ~0u no-row sentinel) and
+  SetArmourLevel (PST ghost forces level 0), SetRangedType (clamp 0–2),
+  SetWeaponType (the TWENTYTWO prefix-exists check) — 4 more pins.
+- The gamedata.Exists check is injected; DropAnims is a host-raster stub. The
+  animation loading / palette setup / drawing remain later stages.
