@@ -17,7 +17,7 @@ their ledger disposition.
 
 ## Zero
 
-59 files.
+57 files.
 
 | GemRB source                                                                                                                                                        | Mirror                                                                               | Alternate target | Kind   | Status      | Ported |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------- | ------ | ----------- | ------ |
@@ -44,8 +44,6 @@ their ledger disposition.
 | [core/SaveGame.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGame.h)                                               | [SaveGame.js](../../packages/engine/src/core/SaveGame.js)                            | —                | port   | not-started | 0%     |
 | [core/SaveGameAREExtractor.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.cpp)                   | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                | port   | not-started | 0%     |
 | [core/SaveGameAREExtractor.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/SaveGameAREExtractor.h)                       | [SaveGameAREExtractor.js](../../packages/engine/src/core/SaveGameAREExtractor.js)    | —                | port   | not-started | 0%     |
-| [core/ScriptedAnimation.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptedAnimation.cpp)                         | [ScriptedAnimation.js](../../packages/engine/src/core/ScriptedAnimation.js)          | —                | port   | not-started | 0%     |
-| [core/ScriptedAnimation.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptedAnimation.h)                             | [ScriptedAnimation.js](../../packages/engine/src/core/ScriptedAnimation.js)          | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.cpp)                                   | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/ScriptEngine.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptEngine.h)                                       | [ScriptEngine.js](../../packages/engine/src/core/ScriptEngine.js)                    | —                | port   | not-started | 0%     |
 | [core/Sprite2D.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.cpp)                                           | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                            | —                | port   | not-started | 0%     |
@@ -83,7 +81,7 @@ their ledger disposition.
 
 ## Partial
 
-52 files.
+54 files.
 
 | GemRB source                                                                                                                                              | Mirror                                                                          | Alternate target                                                           | Kind | Status  | Ported     |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- | ------- | ---------- |
@@ -129,6 +127,8 @@ their ledger disposition.
 | [core/Scriptable/Movable.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Movable.h)                 | [Movable.js](../../packages/engine/src/core/Scriptable/Movable.js)              | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Scriptable.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Scriptable.cpp)       | [Scriptable.js](../../packages/engine/src/core/Scriptable/Scriptable.js)        | —                                                                          | port | partial | Unmeasured |
 | [core/Scriptable/Scriptable.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Scriptable/Scriptable.h)           | [Scriptable.js](../../packages/engine/src/core/Scriptable/Scriptable.js)        | —                                                                          | port | partial | Unmeasured |
+| [core/ScriptedAnimation.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptedAnimation.cpp)               | [ScriptedAnimation.js](../../packages/engine/src/core/ScriptedAnimation.js)     | —                                                                          | port | partial | 50%        |
+| [core/ScriptedAnimation.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/ScriptedAnimation.h)                   | [ScriptedAnimation.js](../../packages/engine/src/core/ScriptedAnimation.js)     | —                                                                          | port | partial | 50%        |
 | [core/Spellbook.cpp](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spellbook.cpp)                               | [Spellbook.js](../../packages/engine/src/core/Spellbook.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Spellbook.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Spellbook.h)                                   | [Spellbook.js](../../packages/engine/src/core/Spellbook.js)                     | —                                                                          | port | partial | Unmeasured |
 | [core/Sprite2D.h](https://github.com/gemrb/gemrb/blob/cf82209b9b668ffb3ff888dc64080214044cc304/gemrb/core/Sprite2D.h)                                     | [Sprite2D.js](../../packages/engine/src/core/Sprite2D.js)                       | —                                                                          | port | partial | Unmeasured |

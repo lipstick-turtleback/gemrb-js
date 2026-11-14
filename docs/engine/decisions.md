@@ -329,3 +329,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - The easy small-file vein is now exhausted (coverage 65%); remaining work is
   medium/large subsystems (ScriptedAnimation 926 loc, Projectile 2715 loc) and
   the partial behavioral files, ported in focused stages.
+
+## 2026-11-14 — round 390: ScriptedAnimation stage 1 (Batch 14)
+
+- Began the wave-6 `ScriptedAnimation` (VVC visual effect) port — the class
+  that unblocks VEFObject. Stage 1 (`partial`, ~50%) ports the data shape, the
+  phase/VVC flag constants, the CycleType table, LoadAnimationFactory (BAM
+  cycle expansion into the 3-phase × 16-orientation grid, PST twins, the
+  onset→hold fallback), PrepareAnimation, the configuration setters
+  (SetPhase/SetSound/PlayOnce/SetDelay/SetDefaultDuration/SetOrientation/
+  SetBlend/SetFade/SetPos/SetEffectOwned), GetCurrentFrame,
+  GetSequenceDuration, DrawingRegion and DetachTwin — `verified` behavior with
+  11 pins ([batch14-scriptedanimation.test.js](../../packages/engine/test/batch14-scriptedanimation.test.js)).
+- Stage 2 (deferred): the VVC stream constructor, Draw / UpdateDrawingState /
+  UpdatePhase (need the Game), the sound methods (need PlaybackHandle) and the
+  palette methods (need gamedata/GetPalette16). StopSound is a no-op stub until
+  the sound layer lands.
+- This round marks the shift from the breadth-first small-file pass (which
+  reached 65%) to focused staged ports of the larger subsystems.

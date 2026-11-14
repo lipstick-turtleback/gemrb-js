@@ -329,6 +329,15 @@ export {
 } from "./core/Scriptable/Scriptable.js";
 export { Selectable } from "./core/Scriptable/Selectable.js";
 export { TileObject } from "./core/Scriptable/TileObject.js";
+export {
+	IE_VVC,
+	IE_VVC_FACE,
+	P_HOLD,
+	P_NOTINITED,
+	P_ONSET,
+	P_RELEASE,
+	ScriptedAnimation,
+} from "./core/ScriptedAnimation.js";
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
 	IE_SPELL_TYPE_SONG,

@@ -3755,16 +3755,24 @@
 			"functions": 27,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/ScriptedAnimation.js",
+			"tests": ["packages/engine/test/batch14-scriptedanimation.test.js"],
+			"round": 390,
+			"notes": "stage 1: data shape + LoadAnimationFactory/PrepareAnimation + setters + GetCurrentFrame/GetSequenceDuration/DrawingRegion/DetachTwin; stage 2: VVC stream ctor, Draw/UpdateDrawingState/UpdatePhase, sound, palette",
+			"portPercent": 50
 		},
 		"core/ScriptedAnimation.h": {
 			"loc": 181,
 			"functions": 0,
 			"kind": "port",
 			"wave": 6,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "partial",
+			"target": "packages/engine/src/core/ScriptedAnimation.js",
+			"tests": ["packages/engine/test/batch14-scriptedanimation.test.js"],
+			"round": 390,
+			"notes": "stage 1: data shape + LoadAnimationFactory/PrepareAnimation + setters + GetCurrentFrame/GetSequenceDuration/DrawingRegion/DetachTwin; stage 2: VVC stream ctor, Draw/UpdateDrawingState/UpdatePhase, sound, palette",
+			"portPercent": 50
 		},
 		"core/ScriptEngine.cpp": {
 			"loc": 43,
