@@ -2684,16 +2684,24 @@
 			"functions": 4,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/KeyMap.js",
+			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"round": 383,
+			"notes": "INI parse (reserved/unmappable/multi-char skips), group-gated resolve; table/INI/runFunction injected",
+			"portPercent": 100
 		},
 		"core/KeyMap.h": {
 			"loc": 38,
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/KeyMap.js",
+			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"round": 383,
+			"notes": "keymap Function record + KeyMap contract",
+			"portPercent": 100
 		},
 		"core/Light.cpp": {
 			"loc": 68,
@@ -4039,8 +4047,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/StringMgr.js",
+			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"round": 383,
+			"notes": "TLK string-manager contract + StringBlock + STRING_FLAGS",
+			"portPercent": 100
 		},
 		"core/Strings/CString.h": {
 			"loc": 325,
@@ -4305,8 +4317,12 @@
 			"functions": 0,
 			"kind": "port",
 			"wave": 8,
-			"status": "not-started",
-			"portPercent": 0
+			"status": "verified",
+			"target": "packages/engine/src/core/Timer.js",
+			"tests": ["packages/engine/test/batch7-timer-keymap.test.js"],
+			"round": 383,
+			"notes": "repeating/one-shot timer; GetMilliseconds platform time injected",
+			"portPercent": 100
 		},
 		"core/TraversabilityCache.cpp": {
 			"loc": 334,

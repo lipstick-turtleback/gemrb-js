@@ -204,3 +204,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - This completes the string foundation begun in Batch 5 (StringMap,
   UTF8_stricmp). Remaining string files (StringConversion, Iconv) are
   encoding-conversion / platform glue, deferred.
+
+## 2026-11-14 — round 383: breadth-first Batch 7 — timer, TLK contract, keymap
+
+- Ported three service classes, all `verified` with 13 pins
+  ([batch7-timer-keymap.test.js](../../packages/engine/test/batch7-timer-keymap.test.js)):
+  `Timer` (repeats=-1 forever / >0 countdown / 0 one-shot; SetInterval shifts
+  the fire date by the delta), `StringMgr` (the TLK string-manager contract +
+  StringBlock + STRING_FLAGS), and `KeyMap` (INI keymap parse with the
+  reserved/unmappable/multi-char skips, registration by key char and name,
+  group-gated ResolveKey/ResolveName).
+- Deviations: Timer's GetMilliseconds (globals.h:161) is platform time,
+  injected (default Date.now). KeyMap's gamedata table load, INI stream and
+  GUI script engine are injected via services (loadTable / getIniLines /
+  runFunction); the MESSAGE Log calls are presentation. ResolveKey keeps the
+  upstream low-byte-only FIXME.
+- Note: the GemRB Logging subsystem is already behaviorally ported in
+  @grb/core/logging.js (the sim's logger); its engine-tree structural
+  counterpart and the animation cluster remain for later waves.

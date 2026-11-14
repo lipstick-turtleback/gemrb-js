@@ -156,6 +156,7 @@ export {
 	RESREF_SIZE,
 } from "./core/ie_types.js";
 export { Journal, JournalSection } from "./core/Journal.js";
+export { KeyMap, KeyMapFunction } from "./core/KeyMap.js";
 export { ADIRF, AreaMap } from "./core/Map.js";
 export { MapMgr } from "./core/MapMgr.js";
 export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
@@ -335,6 +336,7 @@ export {
 } from "./core/Streams/DataStream.js";
 export { MemoryStream } from "./core/Streams/MemoryStream.js";
 export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
+export { STRING_FLAGS, StringBlock, StringMgr } from "./core/StringMgr.js";
 export {
 	cstrEq,
 	cstrEqCI,
@@ -357,6 +359,7 @@ export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
 export { TileMap } from "./core/TileMap.js";
 export { TileProps } from "./core/TileProps.js";
+export { Timer } from "./core/Timer.js";
 export { TypeID } from "./core/TypeID.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
 export {
