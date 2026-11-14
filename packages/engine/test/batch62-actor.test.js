@@ -141,3 +141,27 @@ test("GetDialog evil/NOINT gates (Actor.cpp:2631–2648)", () => {
 	a.CurrentAction = null;
 	assert.equal(a.getDialog(1), "mydialog", "not busy");
 });
+
+// ── number of attacks (round 502) ───────────────────────────────────────────
+
+test("GetNumberOfAttacks non-IWD2 base + monk bonus (Actor.cpp:2650–2677)", () => {
+	const a = new Actor();
+	a.Modified[IE.IE_NUMBEROFATTACKS] = 2;
+	assert.equal(a.getNumberOfAttacks(), 2);
+	a.services = {
+		inventory: { fistsEquipped: () => true },
+		getMonkBonus: () => 3,
+		getMonkLevel: () => 5,
+	};
+	assert.equal(a.getNumberOfAttacks(), 5, "2 + monk 3");
+});
+
+test("GetNumberOfAttacks IWD2 dual-wield + haste (Actor.cpp:2650–2677)", () => {
+	const a = new Actor();
+	a.third = true;
+	a.services = { setBaseAPRandAB: () => 3, isDualWielding: () => true };
+	a.Modified[IE.IE_NUMBEROFATTACKS] = 1;
+	assert.equal(a.getNumberOfAttacks(), 5, "base 3 + dual 2");
+	a.Modified[IE.IE_STATE_ID] = IE.STATE_HASTED;
+	assert.equal(a.getNumberOfAttacks(), 7, "+ haste 2");
+});

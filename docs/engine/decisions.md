@@ -1463,3 +1463,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Advanced `Actor`: GetElevation (the area height lookup), GetScript (the
   none/empty/skipNone handling), and GetDialog (the evil-EA and NOINT-busy
   gates) — 3 more pins.
+
+## 2026-11-14 — round 502: Actor attacks per round (Batch 126)
+
+- Advanced `Actor`: GetNumberOfAttacks — the IWD2 base-APR + dual-wield offhand
+  - disease slow/contagion penalties + haste bonus, and the non-IWD2 base +
+    monk fist bonus — 1 more pin. Actor crosses 50%.

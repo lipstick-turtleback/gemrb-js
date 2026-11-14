@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 48% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -665,6 +665,32 @@ export class Actor extends Movable {
 			return scriptRef;
 		}
 		return empty ? "" : "None";
+	}
+
+	/** GetNumberOfAttacks (Actor.cpp:2650–2677) — base APR + dual-wield/haste. */
+	getNumberOfAttacks() {
+		let base = 0;
+		let bonus = 0;
+		const s = this.services;
+		if (this.third) {
+			base = s.setBaseAPRandAB?.(this, true) ?? 0;
+			// effects are stored with double values.
+			const modified = this.getStat(IE.IE_NUMBEROFATTACKS);
+			if (modified > base) base = modified;
+			bonus = 2 * (s.isDualWielding?.(this) ? 1 : 0);
+			const diseased = { name: "State:Diseased", opcode: -1 };
+			if (this.fxqueue?.hasEffectWithParam(diseased, OpcodeParams.RPD_SLOW)) bonus -= 2;
+			if (this.fxqueue?.hasEffectWithParam(diseased, OpcodeParams.RPD_CONTAGION)) bonus -= 2;
+			// iwd2 uses only regular haste.
+			if (this.getStat(IE.IE_STATE_ID) & IE.STATE_HASTED) bonus += 2;
+		} else {
+			base = this.getStat(IE.IE_NUMBEROFATTACKS);
+			const inventory = this.inventory ?? s.inventory;
+			if (inventory?.fistsEquipped?.()) {
+				bonus = s.getMonkBonus?.(0, s.getMonkLevel?.(this) ?? 0, this) ?? 0;
+			}
+		}
+		return base + bonus;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
