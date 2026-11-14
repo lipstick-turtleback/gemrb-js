@@ -1582,3 +1582,9 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   watery-animation special case, and the stat-row fake2real mapping with the
   subrace/alignment masks) — 1 more pin. Added the STITypes enum; getSpellProt
   arrives via services, reusing diffCore/eaRelation.
+
+## 2026-11-14 — round 519: Actor verbal constants (Batch 143)
+
+- Advanced `Actor`: GetVerbalConstant — the single-index StrRefs lookup and the
+  random-range pick that stops at the first INVALID strref — 1 more pin. Added
+  the StrRefs array (Verbal.count=100).

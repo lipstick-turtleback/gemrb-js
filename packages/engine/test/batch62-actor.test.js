@@ -358,3 +358,22 @@ test("GetKitName/GetClassName/GetRaceName (Actor.cpp:2666–2693)", () => {
 	a.BaseStats[IE.IE_RACE] = 99;
 	assert.equal(a.getRaceName(), "");
 });
+
+// ── verbal constants (round 519) ────────────────────────────────────────────
+
+test("GetVerbalConstant single/range/invalid (Actor.cpp:2695–2716)", () => {
+	const a = new Actor();
+	a.StrRefs[9] = 500; // BattleCry
+	a.StrRefs[10] = 501;
+	assert.equal(a.getVerbalConstant(9), 500);
+	assert.equal(a.getVerbalConstant(100), -1, "out of range");
+	assert.equal(a.getVerbalConstant(50), -1, "unset");
+	// range [9,11) both set → picks one of them
+	const picked = a.getVerbalConstant(9, 2);
+	assert.ok(picked === 500 || picked === 501);
+	// range with a gap → stops at first INVALID (index 11), picks 500/501
+	a.StrRefs[11] = -1;
+	const gapPick = a.getVerbalConstant(9, 5);
+	assert.ok(gapPick === 500 || gapPick === 501);
+	assert.equal(a.getVerbalConstant(50, 3), -1, "all unset");
+});

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 65% (partial)
+// Readiness: 66% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -240,6 +240,7 @@ export class Actor extends Movable {
 		// Actor.cpp:288–289 — bind the owner so the totals mirror into the arrays
 		this.AC.setOwner(this);
 		this.ToHit.setOwner(this);
+		this.StrRefs = new Array(100).fill(-1); // Verbal.count — verbal-constant strrefs
 		this.timeStartStep = 0; // game->Ticks stamp for an Immobile actor
 		this.previousStates = null; // last PCStats->States key (portrait diff)
 		this.UnselectableTimer = 0; // Actor.h — the no-select countdown (ValidTarget GA_SELECT)
@@ -992,6 +993,22 @@ export class Actor extends Movable {
 	getRaceName() {
 		const raceID2Name = this.services.raceID2Name ?? {};
 		return raceID2Name[this.BaseStats[IE.IE_RACE]] ?? "";
+	}
+
+	/** GetVerbalConstant (Actor.cpp:2695–2716) — single or random-range pick. */
+	getVerbalConstant(index, count = -1) {
+		if (count < 0) {
+			if (index >= 100) return -1; // Verbal.count → ieStrRef.INVALID
+			return this.StrRefs[index] ?? -1;
+		}
+		// find the first INVALID in [index, index+count), then pick at random.
+		let n = 0;
+		for (let i = 0; i < count; i++) {
+			if (this.getVerbalConstant(index + i) === -1) break;
+			n++;
+		}
+		if (n > 0) return this.getVerbalConstant(index + Math.floor(Math.random() * n));
+		return -1;
 	}
 
 	/** ClampStat (Actor.cpp:2505–2522) — IE_SANCTUARY is a bitfield, no clamp. */
