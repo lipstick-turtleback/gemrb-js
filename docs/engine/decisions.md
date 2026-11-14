@@ -1333,3 +1333,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   burning-down on duration expiry, and the delay re-arm — 3 more pins.
   LineTarget/SpawnFragments/SpawnChildren/InitExplodingPhase1 are later-stage
   stubs; getGameTime/playAreaSound arrive via ctx.
+
+## 2026-11-14 — round 486: Spellbook core (Batch 110)
+
+- Found `Spellbook.js` was a bare 8-line stub (wave-1 gap). Ported the core:
+  the CREKnownSpell/CREMemorizedSpell/CRESpellMemorization data structures, the
+  HS_DEPLETE/LS_*/LSR_* constants and spell-type enums, the spells[type][level]
+  page bookkeeping (AddSpellMemorization gap-fill, GetSpellMemorization
+  get-or-create), and KnowSpell/HaveSpell/CountSpells/MemorizeSpell/
+  UnmemorizeSpell/DepleteSpell/DepleteLevel/RemoveSpell with the sorcerer
+  depletion and innate slot handling — 10 pins.
+- The spellid→type lookup (GetType/alltypes), ORDERED_KNOWN_SPELLS name
+  ordering, and LearnSpell/BonusSpells remain later stages.

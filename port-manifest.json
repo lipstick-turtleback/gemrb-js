@@ -3977,7 +3977,10 @@
 			"wave": 1,
 			"status": "partial",
 			"purpose": "Known and memorized spells, level slots, charging, and casting stock.",
-			"portPercent": null
+			"round": 486,
+			"tests": ["packages/engine/test/batch59-spellbook.test.js"],
+			"notes": "data structures (CREKnownSpell/CREMemorizedSpell/CRESpellMemorization) + constants + page/slot bookkeeping + KnowSpell/HaveSpell/CountSpells/MemorizeSpell/UnmemorizeSpell/DepleteSpell/DepleteLevel/RemoveSpell; GetType/alltypes spellid lookup + ORDERED_KNOWN_SPELLS + LearnSpell/BonusSpells later stages",
+			"portPercent": 40
 		},
 		"core/Spellbook.h": {
 			"loc": 250,
@@ -3985,7 +3988,10 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "partial",
-			"portPercent": null
+			"round": 486,
+			"tests": ["packages/engine/test/batch59-spellbook.test.js"],
+			"notes": "data structures (CREKnownSpell/CREMemorizedSpell/CRESpellMemorization) + constants + page/slot bookkeeping + KnowSpell/HaveSpell/CountSpells/MemorizeSpell/UnmemorizeSpell/DepleteSpell/DepleteLevel/RemoveSpell; GetType/alltypes spellid lookup + ORDERED_KNOWN_SPELLS + LearnSpell/BonusSpells later stages",
+			"portPercent": 40
 		},
 		"core/SpellMgr.h": {
 			"loc": 35,

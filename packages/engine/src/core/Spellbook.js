@@ -2,7 +2,355 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: partial, unmeasured
+// Readiness: 40% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
+
+/**
+ * Spellbook — port of GemRB `core/Spellbook.cpp` / `core/Spellbook.h`.
+ *
+ * Known and memorized spells organized as spells[type][level] pages
+ * (CRESpellMemorization), with slot counts, sorcerer-style depletion, and
+ * innate handling. The spellid→type lookup (GetType/alltypes) and the
+ * ORDERED_KNOWN_SPELLS name ordering are later stages; the resref-based
+ * queries and the page/slot bookkeeping are ported here.
+ */
+
+import { GFFlags } from "./globals.js";
+
+export const MAX_SPELL_LEVEL = 16; // Spellbook.h:20
+export const HS_DEPLETE = 1; // Spellbook.h:21
+// LearnSpell flags (Spellbook.h:22–26).
+export const LS_ADDXP = 1;
+export const LS_LEARN = 2;
+export const LS_STATS = 4;
+export const LS_MEMO = 8;
+export const LS_NOXP = 16;
+// LearnSpell results (Spellbook.h:27–33).
+export const LSR_OK = 0;
+export const LSR_KNOWN = 1;
+export const LSR_INVALID = 2;
+export const LSR_FAILED = 3;
+export const LSR_STAT = 4;
+export const LSR_LEVEL = 5;
+export const LSR_FULL = 6;
+
+export const IE_SPELL_TYPE_PRIEST = 0;
+export const IE_SPELL_TYPE_WIZARD = 1;
+export const IE_SPELL_TYPE_INNATE = 2;
+export const IE_SPELL_TYPE_SONG = 3; // not in spellbook
+export const NUM_SPELLTYPES = 3;
+export const NUM_IWD2_SPELLTYPES = 11;
+export const IE_IWD2_SPELL_SONG = 9;
+
+// Module-level book configuration (Spellbook.cpp statics).
+let NUM_BOOK_TYPES = NUM_SPELLTYPES;
+let IWD2Style = false;
+let SBInitialized = false;
+
+/** CREKnownSpell (Spellbook.h:60–64). */
+export class CREKnownSpell {
+	constructor(resref = "", level = 0, type = 0) {
+		this.SpellResRef = resref;
+		this.Level = level;
+		this.Type = type;
+	}
+}
+
+/** CREMemorizedSpell (Spellbook.h:65–68). */
+export class CREMemorizedSpell {
+	constructor(resref = "", flags = 0) {
+		this.SpellResRef = resref;
+		this.Flags = flags;
+	}
+}
+
+/** CRESpellMemorization (Spellbook.h:69–76) — one spell page. */
+export class CRESpellMemorization {
+	constructor(type = 0, level = 0) {
+		this.Level = level;
+		this.SlotCount = 0;
+		this.SlotCountWithBonus = 0;
+		this.Type = type;
+		/** @type {CREKnownSpell[]} */
+		this.knownSpells = [];
+		/** @type {CREMemorizedSpell[]} */
+		this.memorizedSpells = [];
+	}
+}
+
+export class Spellbook {
+	/** @param {{hasFeature?: (f:number)=>boolean, innate?: number}} [services] */
+	constructor(services = {}) {
+		this.services = services;
+		/** @type {CRESpellMemorization[][]} */
+		this.spells = Array.from({ length: NUM_BOOK_TYPES }, () => []);
+		this.sorcerer = 0;
+		this.innate = services.innate ?? 0;
+	}
+
+	/** InitializeSpellbook (Spellbook.cpp:42–55). */
+	static initializeSpellbook(hasFeature = () => false) {
+		if (!SBInitialized) {
+			SBInitialized = true;
+			if (hasFeature(GFFlags.HAS_SPELLLIST)) {
+				NUM_BOOK_TYPES = NUM_IWD2_SPELLTYPES;
+				IWD2Style = true;
+			} else {
+				NUM_BOOK_TYPES = NUM_SPELLTYPES;
+				if (hasFeature(GFFlags.IWD_MAP_DIMENSIONS)) NUM_BOOK_TYPES++; // iwd songs full members
+				IWD2Style = false;
+			}
+		}
+	}
+
+	getTypes() {
+		return NUM_BOOK_TYPES;
+	}
+
+	isIWDSpellBook() {
+		return IWD2Style;
+	}
+
+	/** GetSpellLevelCount (Spellbook.cpp:313–317). */
+	getSpellLevelCount(type) {
+		return this.spells[type]?.length ?? 0;
+	}
+
+	/** GetTotalPageCount (Spellbook.cpp:319–326). */
+	getTotalPageCount() {
+		let total = 0;
+		for (let type = 0; type < NUM_BOOK_TYPES; type++) total += this.getSpellLevelCount(type);
+		return total;
+	}
+
+	/** GetKnownSpellsCount (Spellbook.cpp:353–360). */
+	getKnownSpellsCount(type, level) {
+		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return 0;
+		return this.spells[type][level].knownSpells.length;
+	}
+
+	/** GetTotalKnownSpellsCount (Spellbook.cpp:328–338). */
+	getTotalKnownSpellsCount() {
+		let total = 0;
+		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
+			let level = this.getSpellLevelCount(type);
+			while (level--) total += this.getKnownSpellsCount(type, level);
+		}
+		return total;
+	}
+
+	/** GetMemorizedSpellsCount(type, real) (Spellbook.cpp:563–577). */
+	getMemorizedSpellsCount(type, levelOrReal, maybeReal) {
+		// (type, real) overload
+		if (typeof levelOrReal === "boolean" || levelOrReal === undefined) {
+			const real = levelOrReal ?? false;
+			let count = 0;
+			for (const sm of this.spells[type] ?? []) {
+				if (!real) {
+					count += sm.memorizedSpells.length;
+					continue;
+				}
+				for (const m of sm.memorizedSpells) if (m.Flags) count++;
+			}
+			return count;
+		}
+		// (type, level, real) overload
+		const level = levelOrReal;
+		const real = maybeReal ?? false;
+		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return 0;
+		if (real) {
+			let count = 0;
+			for (const m of this.spells[type][level].memorizedSpells) if (m.Flags) count++;
+			return count;
+		}
+		return this.spells[type][level].memorizedSpells.length;
+	}
+
+	/** GetTotalMemorizedSpellsCount (Spellbook.cpp:340–351). */
+	getTotalMemorizedSpellsCount() {
+		let total = 0;
+		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
+			let level = this.getSpellLevelCount(type);
+			while (level--) total += this.getMemorizedSpellsCount(type, level, false);
+		}
+		return total;
+	}
+
+	/** GetKnownSpell (Spellbook.cpp:552–561). */
+	getKnownSpell(type, level, index) {
+		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return null;
+		return this.spells[type][level].knownSpells[index] ?? null;
+	}
+
+	/** GetMemorizedSpell (Spellbook.cpp:619–629). */
+	getMemorizedSpell(type, level, index) {
+		if (type >= NUM_BOOK_TYPES || level >= this.getSpellLevelCount(type)) return null;
+		return this.spells[type][level].memorizedSpells[index] ?? null;
+	}
+
+	/** AddSpellMemorization (Spellbook.cpp:631–658) — append a page, filling gaps. */
+	addSpellMemorization(sm) {
+		if (sm.Type >= NUM_BOOK_TYPES) return false;
+		const s = this.spells[sm.Type];
+		const level = sm.Level;
+		if (level > MAX_SPELL_LEVEL) return false;
+		while (s.length < level) {
+			const newsm = new CRESpellMemorization(sm.Type, s.length);
+			s.push(newsm);
+		}
+		s.push(sm);
+		return true;
+	}
+
+	/** GetSpellMemorization (Spellbook.cpp:689–712) — get or create a page. */
+	getSpellMemorization(type, level) {
+		if (type >= NUM_BOOK_TYPES) return null;
+		if (level >= this.getSpellLevelCount(type)) {
+			const sm = new CRESpellMemorization(type, level);
+			if (!this.addSpellMemorization(sm)) return null;
+			return sm;
+		}
+		return this.spells[type][level];
+	}
+
+	/** AddKnownSpell (Spellbook.cpp:503–550) — the non-ordered path. */
+	addKnownSpell(spl, flg = 0) {
+		const type = spl.Type;
+		if (type >= NUM_BOOK_TYPES) return false;
+		const level = spl.Level;
+		if (level >= this.getSpellLevelCount(type)) {
+			const sm = new CRESpellMemorization(type, level);
+			if (!this.addSpellMemorization(sm)) return false;
+		}
+		// ORDERED_KNOWN_SPELLS name ordering is a later stage; append.
+		this.spells[type][level].knownSpells.push(spl);
+		if (1 << type === this.innate || type === IE_IWD2_SPELL_SONG || type === IE_SPELL_TYPE_SONG) {
+			this.spells[type][level].SlotCount++;
+			this.spells[type][level].SlotCountWithBonus++;
+		}
+		if (flg) this.memorizeSpell(spl, true);
+		return true;
+	}
+
+	/** KnowSpell(resref, type, level) (Spellbook.cpp:253–279). */
+	knowSpell(resref, type = -1, level = -1) {
+		const subKnow = (i) => {
+			for (const sm of this.spells[i] ?? []) {
+				for (const ks of sm.knownSpells) {
+					if (level !== -1 && ks.Level !== level) continue;
+					if (ks.SpellResRef !== resref) continue;
+					return true;
+				}
+			}
+			return false;
+		};
+		if (type === -1) {
+			for (let i = 0; i < NUM_BOOK_TYPES; i++) if (subKnow(i)) return true;
+		} else if (subKnow(type)) return true;
+		return false;
+	}
+
+	/** HaveSpell(resref, flags) (Spellbook.cpp:281–301). */
+	haveSpell(resref, flags = 0) {
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			for (const sm of this.spells[i]) {
+				for (const ms of sm.memorizedSpells) {
+					if (!ms.Flags) continue;
+					if (ms.SpellResRef !== resref) continue;
+					if (!(flags & HS_DEPLETE)) return true;
+					if (this.depleteSpell(ms) && this.sorcerer & (1 << i)) {
+						this.depleteLevel(sm, ms.SpellResRef);
+					}
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** CountSpells (Spellbook.cpp:187–215). */
+	countSpells(resref, type = 0xffffffff, flag = 0) {
+		if (!resref) return 0;
+		let i = type;
+		let max = i + 1;
+		let count = 0;
+		if (type === 0xffffffff) {
+			i = 0;
+			max = NUM_BOOK_TYPES;
+		}
+		while (i < max) {
+			for (const sm of this.spells[i] ?? []) {
+				for (const spell of sm.memorizedSpells) {
+					if (spell.SpellResRef !== resref) continue;
+					if (flag || spell.Flags) count++;
+				}
+			}
+			i++;
+		}
+		return count;
+	}
+
+	/** MemorizeSpell (Spellbook.cpp:746–763). */
+	memorizeSpell(spell, usable) {
+		const spellType = spell.Type;
+		const sm = this.spells[spellType][spell.Level];
+		if (sm.SlotCountWithBonus <= sm.memorizedSpells.length && !(this.innate & (1 << spellType))) {
+			if (!(this.sorcerer & (1 << spellType))) return false;
+		}
+		const memSpl = new CREMemorizedSpell(spell.SpellResRef, usable ? 1 : 0);
+		sm.memorizedSpells.push(memSpl);
+		return true;
+	}
+
+	/** UnmemorizeSpell(resref, deplete, flags) (Spellbook.cpp:782–813). */
+	unmemorizeSpell(spellRef, deplete = false, flags = 0) {
+		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
+			for (const sm of this.spells[type]) {
+				for (let s = 0; s < sm.memorizedSpells.length; s++) {
+					const ms = sm.memorizedSpells[s];
+					if (spellRef !== ms.SpellResRef) continue;
+					if (flags === 1 && ms.Flags !== 0) continue; // only depleted
+					if (flags === 2 && ms.Flags === 0) continue; // only non-depleted
+					if (deplete) ms.Flags = 0;
+					else sm.memorizedSpells.splice(s, 1);
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/** DepleteSpell(CREMemorizedSpell) (Spellbook.cpp:872–880). */
+	depleteSpell(spl) {
+		if (spl.Flags) {
+			spl.Flags = 0;
+			return true;
+		}
+		return false;
+	}
+
+	/** DepleteLevel (Spellbook.cpp:838–848) — sorcerer page depletion. */
+	depleteLevel(sm, except) {
+		let last = "";
+		for (const cms of sm.memorizedSpells) {
+			if (cms.Flags && last !== cms.SpellResRef && except !== cms.SpellResRef) {
+				last = cms.SpellResRef;
+				cms.Flags = 0;
+			}
+		}
+	}
+
+	/** RemoveSpell(resref, onlyknown) (Spellbook.cpp:429–444). */
+	removeSpell(resRef, onlyknown = false) {
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			for (const sm of this.spells[i]) {
+				sm.knownSpells = sm.knownSpells.filter((ks) => ks.SpellResRef !== resRef);
+				if (!onlyknown) {
+					sm.memorizedSpells = sm.memorizedSpells.filter((ms) => ms.SpellResRef !== resRef);
+				}
+			}
+		}
+	}
+}

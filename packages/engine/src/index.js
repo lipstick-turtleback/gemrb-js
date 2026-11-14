@@ -475,6 +475,31 @@ export {
 	Spell,
 	TAMING_OPCODES,
 } from "./core/Spell.js";
+export {
+	CREKnownSpell,
+	CREMemorizedSpell,
+	CRESpellMemorization,
+	HS_DEPLETE,
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_WIZARD,
+	LS_ADDXP,
+	LS_LEARN,
+	LS_MEMO,
+	LS_NOXP,
+	LS_STATS,
+	LSR_FAILED,
+	LSR_FULL,
+	LSR_INVALID,
+	LSR_KNOWN,
+	LSR_LEVEL,
+	LSR_OK,
+	LSR_STAT,
+	MAX_SPELL_LEVEL,
+	NUM_IWD2_SPELLTYPES,
+	NUM_SPELLTYPES,
+	Spellbook,
+} from "./core/Spellbook.js";
 export { BlitFlags, Sprite2D } from "./core/Sprite2D.js";
 export { SpriteSheet } from "./core/SpriteSheet.js";
 export { SrcMgr, SrcVector } from "./core/SrcMgr.js";
