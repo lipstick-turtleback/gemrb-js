@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Scriptable.cpp core/Scriptable/Scriptable.h
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
-// Readiness: 57% (partial) / 95% (partial)
+// Readiness: 62% (partial) / 95% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -60,6 +60,7 @@ export const AI_SCRIPT_LEVEL = 4; // GameScript.h:340
 const CS_PARTY_AI = 1; // Game.h:68
 const SELECT_QUIET = 2; // Game.h:58
 const EF_PORTRAIT = 4; // Interface.h:156
+const EF_ACTION = 8; // Interface.h:157
 const BATTLE_SONG = 1; // Actor.h:50–56
 const SHAMAN_DANCE = 5;
 
@@ -330,6 +331,11 @@ export class Scriptable {
 			roll: (dice, _sides, adj) => (adj | 0) + dice,
 			// CanCast seam
 			getSpecialSpell: (ref) => this.services.gameData?.getSpecialSpell(ref) ?? 0,
+			// SpellCast seams — the live TimeStruct (Game.time) and the queue
+			// factory (same injection pattern as Actor.fxqueue; importing
+			// EffectQueue here would close a top-level-extends import cycle).
+			getTime: () => this.services.game?.time ?? null,
+			makeEffectQueue: () => null,
 			...this.services,
 		};
 	}
@@ -1016,6 +1022,91 @@ export class Scriptable {
 				break;
 			}
 		}
+	}
+
+	/**
+	 * SpellCast (Scriptable.cpp:1346–1423) — the common cast-start: resolve
+	 * level/header, compute the casting time (mental speed, casting-speed
+	 * modifier cap), apply the casting glow and the casting feature block,
+	 * clear the one-shot force-surge, re-arm comments. Returns the duration
+	 * in ticks (0 when instant). Upstream copies the cached spell; this slice
+	 * only reads it — the copy matters for ModifyProjectile (a later slice).
+	 */
+	spellCast(instant, target = null, level = 0) {
+		const { getSpell, getTime } = this.svc();
+		const spl = getSpell(this.SpellResRef); // this was checked before we got here
+		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
+		let casterLevel = level;
+		if (actor) {
+			// the ext. index is here to calculate the casting time
+			if (!casterLevel) casterLevel = actor.getCasterLevel(spl.SpellType);
+			this.SpellHeader = spl.getHeaderIndexFromLevel(casterLevel);
+		} else {
+			this.SpellHeader = 0;
+		}
+		const header = spl.getExtHeader(this.SpellHeader);
+		let castingTime = header.CastingTime;
+		if (actor) {
+			// mental speed shortens/lengthens; a special maximum may cap it
+			const fx = actor.fxqueue?.hasEffectWithParam("CastingSpeedModifier", 2) ?? null;
+			let max = 1000;
+			if (fx) max = fx.Parameter1;
+			if (max < 10 && castingTime > max) castingTime = max;
+			else castingTime -= actor.Modified[IE.IE_MENTALSPEED];
+			castingTime = Math.max(0, Math.min(castingTime, 10));
+		}
+		// approximately right (same as the bg2 manual, except it may be a
+		// combat round instead)
+		let duration = Math.trunc((castingTime * (getTime()?.round_size ?? 0)) / 10);
+		if (instant) duration = 0;
+		if (actor) {
+			const { makeEffectQueue } = this.svc();
+			// cfb: the casting glow is always on the caster
+			if (!(actor.Modified[IE.IE_AVATARREMOVAL] || instant)) {
+				const glowQueue = makeEffectQueue();
+				if (glowQueue) {
+					const gender = actor.getCGGender();
+					glowQueue.setOwner(actor);
+					spl.addCastingGlow(glowQueue, duration, gender, this.services);
+					glowQueue.addAllEffects(actor, new Point());
+				}
+			}
+			// actual cfb (getEffectBlock builds its own queues via makeQueue;
+			// without a real factory the plain fallback carries no setOwner,
+			// so application is skipped — same degradation as the glow)
+			const fxqueue = spl.getEffectBlock(this, this.Pos, -1, casterLevel, 0, {
+				...this.services,
+				makeQueue: () =>
+					makeEffectQueue() ?? {
+						effects: [],
+						addEffect(fx) {
+							this.effects.push(fx);
+						},
+						getEffectsCount() {
+							return this.effects.length;
+						},
+					},
+			});
+			if (typeof fxqueue.setOwner === "function") {
+				fxqueue.setOwner(actor);
+				if (target && target.Type === ScriptableType.ST_ACTOR) {
+					fxqueue.addAllEffects(target, target.Pos);
+				} else {
+					fxqueue.addAllEffects(actor, actor.Pos);
+				}
+			}
+			actor.WMLevelMod = 0;
+			if (actor.Modified[IE.IE_FORCESURGE] === 1) {
+				// affects only the next spell cast, but the timing is permanent,
+				// so we have to remove it manually
+				const opcode = actor.fxqueue ? actor.fxqueue.svc().resolveEffect("ForceSurgeModifier") : -1;
+				actor.fxqueue?.removeAllEffectsWithParam(opcode, 1);
+			}
+			actor.resetCommentTime();
+		}
+		// in case it was cast from a quickspell slot, so we update the count
+		this.services.setEventFlag?.(EF_ACTION);
+		return duration;
 	}
 
 	/** SetPos (Scriptable.h:330–334). */

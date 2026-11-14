@@ -13,7 +13,7 @@ import {
 	isLineWalkable,
 	isWalkableTo,
 } from "../src/core/PathFinder.js";
-import { Point, SearchmapPoint, TileProps } from "../src/index.js";
+import { SearchmapPoint, TileProps } from "../src/index.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);
 const grid = (width, height, fill = F.PASSABLE) => ({

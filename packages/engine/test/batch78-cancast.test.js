@@ -11,7 +11,6 @@ import { AREA_TYPE } from "@grb/core";
 import {
 	Actor,
 	Feat,
-	GA,
 	GFFlags,
 	GUIColors,
 	HCStrings,

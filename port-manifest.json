@@ -3850,12 +3850,13 @@
 				"packages/engine/test/batch69-scriptable-casting.test.js",
 				"packages/engine/test/batch76-cast-message.test.js",
 				"packages/engine/test/batch77-spellcraft.test.js",
-				"packages/engine/test/batch78-cancast.test.js"
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/batch80-spellcast.test.js"
 			],
-			"round": 545,
-			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage/SpellcraftCheck/CanCast ported. Remaining ~800 LOC: spell-cast pipeline (SpellCast/CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
+			"round": 547,
+			"notes": "Base state, triggers, timers, visual range, action queue, outer script scheduling (SetScript/Update/TickScripting/ExecuteScript) + SendTriggerToAll/ResetCastingState/DisplaySpellCastMessage/SpellcraftCheck/CanCast/SpellCast ported. Remaining ~720 LOC: spell-cast pipeline (CastSpell*End/DirectlyCast*/CastSpellPoint/CastSpell/CreateProjectile/ModifyProjectile/CheckWildSurge/HandleHardcodedSurge) + AddAction(string).",
 			"purpose": "Common world-object state, action queues, triggers, and script ticks.",
-			"portPercent": 57
+			"portPercent": 62
 		},
 		"core/Scriptable/Scriptable.h": {
 			"loc": 421,
@@ -3871,9 +3872,10 @@
 				"packages/engine/test/batch69-scriptable-casting.test.js",
 				"packages/engine/test/batch76-cast-message.test.js",
 				"packages/engine/test/batch77-spellcraft.test.js",
-				"packages/engine/test/batch78-cancast.test.js"
+				"packages/engine/test/batch78-cancast.test.js",
+				"packages/engine/test/batch80-spellcast.test.js"
 			],
-			"round": 545,
+			"round": 547,
 			"notes": "All vocabularies (SCR/TRAP/IF/CT/XP/TRIGGER), TriggerEntry/StoredObjects, fields and declarations ported except the spell-cast pipeline methods. SetFloatingText is a dead declaration upstream (no definition anywhere).",
 			"portPercent": 95
 		},
@@ -4012,8 +4014,11 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Spell.js",
-			"tests": ["packages/engine/test/spell.test.js"],
-			"round": 314,
+			"tests": [
+				"packages/engine/test/spell.test.js",
+				"packages/engine/test/batch80-spellcast.test.js"
+			],
+			"round": 547,
 			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept",
 			"portPercent": 100
 		},
@@ -4024,8 +4029,11 @@
 			"wave": 1,
 			"status": "verified",
 			"target": "packages/engine/src/core/Spell.js",
-			"tests": ["packages/engine/test/spell.test.js"],
-			"round": 314,
+			"tests": [
+				"packages/engine/test/spell.test.js",
+				"packages/engine/test/batch80-spellcast.test.js"
+			],
+			"round": 547,
 			"notes": "Spell + SPLExtHeader + SPL_FLAGS/IE_SPL; header-by-level, casting distance, damage/taming scans; GetEffectBlock/AddCastingGlow/GetProjectile via injected services; IE_SPELL_TYPE_SONG=3 psion quirk kept",
 			"portPercent": 100
 		},
@@ -6635,7 +6643,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-14",
-		"round": 546,
+		"round": 547,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

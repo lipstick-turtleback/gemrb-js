@@ -1906,3 +1906,22 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   nextBored reset when no timeout) and the WMLevelMod field (Actor.h:500) —
   5 more pins. The wild-surge chain (CheckWildSurge/HandleHardcodedSurge)
   and SpellCast itself remain the next cast-pipeline slices.
+
+## 2026-11-15 — round 547: Scriptable SpellCast (Batch 171)
+
+- Ported `Scriptable.SpellCast` (Scriptable.cpp:1346–1423), the common
+  cast-start: level/header resolution (GetCasterLevel →
+  GetHeaderIndexFromLevel), casting-time math (CastingSpeedModifier param2=2
+  caps below 10, else mental speed subtracted, clamped 0..10; duration =
+  time × round_size / 10, instant → 0), the casting glow (skipped for
+  avatar removal/instant) and casting-feature block applied to the actor
+  target or the caster, one-shot ForceSurge cleanup, WMLevelMod reset,
+  ResetCommentTime and EF_ACTION — 6 more pins. Scriptable.cpp 57% → 62%.
+- Integration decisions: queue creation arrives via a `makeEffectQueue`
+  service seam (the same injection pattern as Actor.fxqueue) — importing
+  EffectQueue into Scriptable closes a top-level-extends import cycle
+  (Scriptable→EffectQueue→Actor/GSUtils→Movable→Scriptable) that breaks
+  class initialization; without a factory the glow/cfb application degrades
+  to timing-only. Spell.js's GetEffectBlock/AddCastingGlow now accept both
+  the upstream-cased owner API (GetGlobalID/GetOrientation, their existing
+  mocks) and the engine's camelCase actors — two-line dual-API fix.

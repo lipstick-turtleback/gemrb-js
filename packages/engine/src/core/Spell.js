@@ -252,7 +252,8 @@ export class Spell {
 			if (fx.Opcode === damageOpcode && !pstFriendly) {
 				fx.SourceFlags |= SPL_FLAGS.HOSTILE;
 			}
-			fx.CasterID = self ? self.GetGlobalID() : 0;
+			// upstream-cased mocks and the engine's camelCase actors both work
+			fx.CasterID = self ? (self.GetGlobalID?.() ?? self.getGlobalID()) : 0;
 			fx.SpellLevel = this.SpellLevel;
 
 			// stat-based spell duration modifier
@@ -341,7 +342,8 @@ export class Spell {
 			}
 			const caster = fxqueue.getOwner();
 			if (caster) {
-				caster.castingSound = playDirectional(resource, caster.Pos, caster.GetOrientation());
+				const orient = caster.GetOrientation?.() ?? caster.getOrientation();
+				caster.castingSound = playDirectional(resource, caster.Pos, orient);
 			}
 		}
 		// CastingGlow = op 140 (bg2/effects.ids), ABSOLUTE timing
