@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 96% (partial) / 68% (partial)
+// Readiness: 97% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3907,10 +3907,31 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** GetStyleExtraAPR (Actor.cpp) — STUB, not yet ported. */
+	/** GetStyleExtraAPR (Actor.cpp:3000–3029) — mechanical port, unverified (returns {apr, isEligible}). */
 	getStyleExtraAPR(isEligible) {
-		console.warn("not implemented: Actor.GetStyleExtraAPR");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetStyleExtraAPR");
+		// out-param isEligible returned alongside apr
+		let eligible = false;
+		if (this.third || this.weaponInfo[0].wflags & 2 /* WEAPON_RANGED */)
+			return { apr: 0, isEligible: eligible };
+		let stars = this.getProficiency(this.weaponInfo[0].prof) & 0x07; // PROFS_MASK
+		// tenser's transformation ensures the actor is at least proficient with any weapon
+		if (!stars && this.hasSpellState(OpcodeParams.SS_TENSER)) stars = 1;
+		if (!stars) return { apr: 0, isEligible: eligible };
+		// except monks are marked as receiving the warrior apr bonus, but don't actually get it
+		if (this.weaponInfo[0].prof === 254) return { apr: 0, isEligible: eligible };
+		const weaponMisc = this.services.gameData?.loadTable?.("clswpbon", true);
+		// if a kit is not present in the table, check its class
+		const className = this.getClassName(this.getActiveClass());
+		eligible = (weaponMisc?.queryFieldSigned?.(className, "GETS_PROF_APR") ?? 0) !== 0;
+		if (this.BaseStats[IE.IE_KIT] !== 0x4000 /* KIT_BASECLASS */) {
+			const kitName = this.getKitName(this.BaseStats[IE.IE_KIT]);
+			eligible = eligible || (weaponMisc?.queryFieldSigned?.(kitName, "GETS_PROF_APR") ?? 0) !== 0;
+		}
+		const apr = eligible
+			? (this.services.gameData?.getWeaponStyleAPRBonus?.(stars, this.getHighestLevel() - 1) ?? 0)
+			: (this.services.gameData?.getWeaponStyleAPRBonus?.(stars, 0) ?? 0);
+		return { apr, isEligible: eligible };
 	}
 
 	/** GetVVCCells (Actor.cpp:9252–9256) — mechanical port, unverified (vfxDict multimap range). */
@@ -4246,10 +4267,24 @@ export class Actor extends Movable {
 		this.verbalConstant(start, choices, queue ? 8 /* DS_QUEUE */ : 0);
 	}
 
-	/** InvalidSpellTarget (Actor.cpp) — STUB, not yet ported. */
+	/** InvalidSpellTarget (Actor.cpp:11256–11278) — mechanical port, unverified (both overloads merged). */
 	invalidSpellTarget(spellnum, caster, range) {
-		console.warn("not implemented: Actor.InvalidSpellTarget");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.InvalidSpellTarget");
+		// no-arg overload: dead/sanctuary
+		if (spellnum === undefined) {
+			if (this.getSafeStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return true;
+			if (this.hasSpellState(OpcodeParams.SS_SANCTUARY)) return true;
+			return false;
+		}
+		const spellRes = { ref: "" };
+		this.services.resolveSpellName?.(spellRes, spellnum);
+		// cheap substitute: returns true if already affected by the exact spell
+		if (this.fxqueue.hasSource?.(spellRes.ref)) return true;
+		// return true if caster cannot cast
+		if (!caster.canCast?.(spellRes.ref, false)) return true;
+		if (!range) return false;
+		const srange = this.services.getSpellDistance?.(spellRes.ref, caster, this.Pos) ?? 0;
+		return srange < range;
 	}
 
 	/** IsBehind (Actor.cpp:10970–10980) — mechanical port, unverified (backstab positioning). */
@@ -4358,15 +4393,136 @@ export class Actor extends Movable {
 		return levels;
 	}
 
-	/** ModalSpellSkillCheck (Actor.cpp) — STUB, not yet ported. */
+	/** ModalSpellSkillCheck (Actor.cpp:11009–11033) — mechanical port, unverified (modal state skill gate). */
 	modalSpellSkillCheck() {
-		console.warn("not implemented: Actor.ModalSpellSkillCheck");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.ModalSpellSkillCheck");
+		switch (this.Modal.State) {
+			case Modal.BattleSong:
+				if (this.services.getBardLevel?.(this)) {
+					const silenced = this.checkSilenced();
+					if (silenced) this.services.displayConstantStringName?.(HCStrings.BardSongSilenced, this);
+					return !silenced;
+				}
+				return false;
+			case Modal.DetectTraps:
+				return this.Modified[IE.IE_TRAPS] > 0;
+			case Modal.TurnUndead:
+				return this.Modified[IE.IE_TURNUNDEADLEVEL] > 0;
+			case Modal.Stealth:
+				return this.tryToHide();
+			case Modal.ShamanDance:
+				return true; // nothing to check
+			case Modal.None:
+			default:
+				return false;
+		}
 	}
 
-	/** ModifyWeaponDamage (Actor.cpp) — STUB, not yet ported. */
+	/** ModifyWeaponDamage (Actor.cpp:9617–9704) — mechanical port, unverified (returns {damage, critical}). */
 	modifyWeaponDamage(wi, target, damage, critical) {
-		console.warn("not implemented: Actor.ModifyWeaponDamage");
+		console.warn("unverified, mechanically translated: Actor.ModifyWeaponDamage");
+		// out-params damage/critical returned as an object
+		let dmg = damage;
+		let crit = critical;
+		// calculate weapon based damage bonuses (strength bonus, dexterity bonus, backstab)
+		const adjustedEnchantment =
+			this.services.adjustEnchantment?.(this, target, wi) ?? wi.enchantment;
+		const weaponImmunity = target.fxqueue.weaponImmunity?.(adjustedEnchantment, wi.itemflags);
+		const multiplier = this.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER];
+		let extraDamage = 0; // damage unaffected by the critical multiplier
+		const level = this.getXPLevel(false);
+		if (this.third) {
+			// 3ed sneak attack
+			if (multiplier > 0) {
+				const r = this.getSneakAttackDamage(target, wi, multiplier, weaponImmunity);
+				extraDamage = r?.damage ?? r ?? 0;
+			}
+		} else if (multiplier > 1) {
+			if (this.svc().preferSneakAttack) {
+				const sneakTable = this.services.gameData?.loadTable?.("sneakatt", true);
+				if (sneakTable) {
+					const rowName = this.getClassName(this.getActiveClass());
+					const rowIdx = sneakTable.getRowIndex(rowName);
+					const dice = sneakTable.queryFieldSigned(rowIdx, level - 1);
+					extraDamage = this.luckyRoll(dice, 6, 0, 0, target);
+				} else {
+					extraDamage = this.luckyRoll(Math.floor(level / 4) + 1, 6, 0, 0, target); // 1d6 + 1d6 per 4 levels
+				}
+			} else {
+				// aDnD backstabbing
+				dmg = this.getBackstabDamage(target, wi, multiplier, dmg);
+			}
+			// crippling strike HoW or EE-style
+			let spellPower = level;
+			if (this.BackstabResRef) {
+				const cripTable = this.services.gameData?.loadTable?.("crippstr", true);
+				if (cripTable && this.svc().preferSneakAttack) {
+					const rowName = this.getClassName(this.getActiveClass());
+					const rowIdx = cripTable.getRowIndex(rowName);
+					spellPower = cripTable.queryFieldSigned(rowIdx, level - 1) + 1;
+				}
+				// extra spell delivery via fx_change_backstab
+				this.services.applySpell?.(this.BackstabResRef, target, this, spellPower);
+			} else if (this.svc().preferSneakAttack) {
+				// Crippling Strike: -1 to hit and damage rolls, expires one turn later
+				const malus = -Math.floor((level - 1) / 4);
+				let fx = this.fxqueue.createEffect?.(
+					this.services.fxToHitModifierRef,
+					malus,
+					MOD_TYPE.ADDITIVE,
+					FX_DURATION.INSTANT_LIMITED,
+				);
+				if (fx) {
+					fx.Duration = this.services.turnSec ?? 60;
+					this.services.applyEffect?.(fx, target, this);
+				}
+				fx = this.fxqueue.createEffect?.(
+					this.services.fxDamageBonusModifier1Ref,
+					malus,
+					MOD_TYPE.ADDITIVE,
+					FX_DURATION.INSTANT_LIMITED,
+				);
+				if (fx) {
+					fx.Duration = this.services.turnSec ?? 60;
+					this.services.applyEffect?.(fx, target, this);
+				}
+			}
+		}
+		dmg += this.weaponDamageBonus(wi);
+		if (weaponImmunity) {
+			// 'my weapon has no effect'
+			dmg = 0;
+			crit = false;
+			if (this.InParty) {
+				if (this.services.hasFeedback?.(this.services.ftCombat)) {
+					this.displayStringOrVerbalConstant(
+						HCStrings.WeaponIneffective,
+						this.services.verbalWeaponIneffective,
+					);
+				}
+				this.services.autopause?.(this.services.autopauseUnusable, this);
+			}
+			return { damage: dmg, critical: crit };
+		}
+		// critical protection a la PST
+		if (this.svc().pstflags && target.Modified[IE.IE_STATE_ID] & IE.STATE_CRIT_PROT) crit = false;
+		if (crit) {
+			if (target.inventory.providesCriticalAversion?.()) {
+				// critical hit is averted by helmet
+				if (this.services.hasFeedback?.(this.services.ftCombat))
+					this.services.displayConstantStringName?.(HCStrings.NoCritical, target);
+				crit = false;
+			} else {
+				// multiply the damage with the critical multiplier
+				dmg *= wi.critmulti;
+				// apply the dirty fighting spell
+				if (this.hasFeat(Feat.DirtyFighting))
+					this.services.applySpell?.("dirty", target, this, multiplier);
+			}
+		}
+		// add damage that is unaffected by criticals
+		dmg += extraDamage;
+		return { damage: dmg, critical: crit };
 	}
 
 	/** PerformAttack (Actor.cpp) — STUB, not yet ported. */
@@ -5798,9 +5954,28 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.UpdateActorState");
 	}
 
-	/** UpdateAnimationID (Actor.cpp) — STUB, not yet ported. */
+	/** UpdateAnimationID (Actor.cpp:11514–11543) — mechanical port, unverified (avatar prefix modifiers). */
 	updateAnimationID(derived) {
-		console.warn("not implemented: Actor.UpdateAnimationID");
+		console.warn("unverified, mechanically translated: Actor.UpdateAnimationID");
+		// the base animation id
+		let newAnimID = this.avBase ?? 0;
+		const curAnimID = derived ? this.getSafeStat(IE.IE_ANIMATION_ID) : (this.avBase ?? 0);
+		if (newAnimID === 0 || curAnimID < newAnimID || curAnimID > newAnimID + 0x1000) return 1; // no change
+		if (!this.InParty) return 1; // too many bugs caused by buggy game data, we change only PCs
+		// tables for additive modifiers of the animation id (race, gender, class)
+		for (const av of this.avPrefix ?? []) {
+			const tm = av.avtable;
+			if (!tm) return -3;
+			const animModStat = derived ? this.getSafeStat(av.stat) : this.getBase(av.stat);
+			newAnimID += tm.queryFieldUnsigned(animModStat, 0);
+		}
+		if (this.BaseStats[IE.IE_ANIMATION_ID] !== newAnimID)
+			this.setBase(IE.IE_ANIMATION_ID, newAnimID);
+		if (!derived) {
+			this.setAnimationID(newAnimID);
+			// setting PST's starting stance to 18 (IE_ANI_PST_START)
+			if (this.avStance !== -1 && this.avStance != null) this.setStance(this.avStance);
+		}
 		return 0;
 	}
 

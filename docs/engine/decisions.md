@@ -1642,3 +1642,16 @@ silently checks vs observers), Turn (turn undead panic/destroy/control), SetAnim
 (avatar swap + palette recovery + movement rate). GEN_UNDEAD/DNJ_BIRD/IE_ANI/TriggerEntry
 used with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
 95→96. Running totals: 393 mechanical ports, 40 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 700: bulk mechanical translation — Actor (batch 17, spell/anim/damage)
+
+Continued the Actor bulk translation (owner strategy). **5 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): InvalidSpellTarget (both overloads merged — dead/sanctuary + spell
+source/cast/range), UpdateAnimationID (avatar prefix modifiers race/gender/class),
+ModalSpellSkillCheck (modal state skill gate), GetStyleExtraAPR (returns {apr,
+isEligible}; clswpbon GETS_PROF_APR), ModifyWeaponDamage (returns {damage, critical};
+sneak/backstab/crippling-strike + weapon immunity + critical aversion). Out-params
+converted to returned objects per the bulk convention. Full suite (3195) + lint + web
+build stay green. Actor.cpp portPercent 96→97. Running totals: 398 mechanical ports, 35
+untouched stubs (all in Actor.js).
