@@ -20,6 +20,8 @@ import {
 	bg2TimeStruct,
 	Container,
 	CREItem,
+	DOOR_LOCKED,
+	Door,
 	GFFlags,
 	IE,
 	IE_INV_ITEM,
@@ -810,4 +812,131 @@ test("DamageTaken/HPLost families (Triggers.cpp:1975–2061)", () => {
 	assert.equal(handlers.hplostgt(actor, trig({ int0Parameter: 15 }), r), 1);
 	assert.equal(handlers.hplostlt(actor, trig({ int0Parameter: 25 }), r), 1);
 	assert.equal(handlers.hplost(actor, trig({ int0Parameter: 10 }), r), 0);
+});
+
+// ── HPPercent/CheckSkill/RandomNum/Level/interaction batch (round 564) ──────
+
+test("HPPercent/CheckSkill/Level families (Triggers.cpp:2062,2143,2680)", () => {
+	const target = mkActor({ [IE.IE_MAXHITPOINTS]: 40 });
+	target.setBase(IE.IE_HITPOINTS, 20); // 50%
+	target.getXPLevel = () => 7;
+	target.getSkill = (skill, ids) => (skill === 100 ? 15 : -1);
+	const sender = mkSender();
+	const r = rt({ target });
+	assert.equal(handlers.hppercent(sender, trig({ int0Parameter: 50 }), r), 1);
+	assert.deepEqual(sender.lastTriggers.at(-1), [TRIGGER.hpgt, target.getGlobalID()]);
+	assert.equal(handlers.hppercentgt(sender, trig({ int0Parameter: 40 }), r), 1);
+	assert.equal(handlers.hppercentlt(sender, trig({ int0Parameter: 60 }), r), 1);
+	assert.equal(handlers.hppercent(sender, trig({ int0Parameter: 99 }), r), 0);
+	// CheckSkill via the getSkill seam
+	assert.equal(handlers.checkskill(sender, trig({ int0Parameter: 15, int1Parameter: 100 }), r), 1);
+	assert.equal(
+		handlers.checkskillgt(sender, trig({ int0Parameter: 10, int1Parameter: 100 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.checkskilllt(sender, trig({ int0Parameter: 20, int1Parameter: 100 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.checkskill(sender, trig({ int0Parameter: 15, int1Parameter: 999 }), r),
+		0,
+		"unknown skill → -1 → 0",
+	);
+	// Level
+	assert.equal(handlers.level(sender, trig({ int0Parameter: 7 }), r), 1);
+	assert.equal(handlers.levelgt(sender, trig({ int0Parameter: 6 }), r), 1);
+	assert.equal(handlers.levellt(sender, trig({ int0Parameter: 8 }), r), 1);
+});
+
+test("RandomNum/OpenState/IsLocked (Triggers.cpp:2611,2635,2663)", () => {
+	// RandomNum: randomNumValue % int0 vs int1-1
+	const r = { randomNumValue: 7 };
+	assert.equal(
+		handlers.randomnum(null, trig({ int0Parameter: 10, int1Parameter: 8 }), r),
+		1,
+		"7%10=7 == 8-1",
+	);
+	assert.equal(
+		handlers.randomnumgt(null, trig({ int0Parameter: 10, int1Parameter: 5 }), r),
+		1,
+		"7 > 4",
+	);
+	assert.equal(
+		handlers.randomnumlt(null, trig({ int0Parameter: 10, int1Parameter: 9 }), r),
+		1,
+		"7 < 8",
+	);
+	assert.equal(
+		handlers.randomnum(null, trig({ int0Parameter: 0, int1Parameter: 1 }), r),
+		0,
+		"int0<=0",
+	);
+	assert.equal(
+		handlers.randomnum(null, trig({ int0Parameter: 10, int1Parameter: 0 }), r),
+		0,
+		"int1<=0",
+	);
+	// OpenState: door open
+	const door = new Door();
+	const rd = rt({ target: door });
+	door.setDoorOpen(true, false, 0, false);
+	assert.equal(handlers.openstate(null, trig({ int0Parameter: 1 }), rd), 1, "open == 1");
+	assert.equal(handlers.openstate(null, trig({ int0Parameter: 0 }), rd), 0);
+	// IsLocked
+	assert.equal(handlers.islocked(null, trig({}), rd), 0, "unlocked");
+	door.Flags |= DOOR_LOCKED;
+	assert.equal(handlers.islocked(null, trig({}), rd), 1, "locked");
+	// OpenState on a container: !IsLocked()==!int0 reduces to IsLocked()==int0,
+	// so an unlocked container (IsLocked 0) matches int0=0 (upstream formula).
+	const cont = new Container();
+	const rc = rt({ target: cont });
+	assert.equal(handlers.openstate(null, trig({ int0Parameter: 0 }), rc), 1, "unlocked matches 0");
+	assert.equal(handlers.openstate(null, trig({ int0Parameter: 1 }), rc), 0);
+});
+
+test("NumTimesInteracted family (Triggers.cpp:1391–1442)", () => {
+	const actor = mkActor({});
+	actor.PCStats = { Interact: new Array(24).fill(0) };
+	actor.PCStats.Interact[3] = 5;
+	const sender = mkSender();
+	const r = rt({ target: actor });
+	assert.equal(
+		handlers.numtimesinteracted(sender, trig({ int0Parameter: 3, int1Parameter: 5 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.numtimesinteractedgt(sender, trig({ int0Parameter: 3, int1Parameter: 4 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.numtimesinteractedlt(sender, trig({ int0Parameter: 3, int1Parameter: 6 }), r),
+		1,
+	);
+	assert.equal(
+		handlers.numtimesinteracted(sender, trig({ int0Parameter: 24, int1Parameter: 0 }), r),
+		0,
+		"npcid >= MAX_INTERACT",
+	);
+	// no PCStats → 0
+	const bare = mkActor({});
+	assert.equal(
+		handlers.numtimesinteracted(
+			sender,
+			trig({ int0Parameter: 3, int1Parameter: 5 }),
+			rt({ target: bare }),
+		),
+		0,
+	);
+	// no object → falls back to sender
+	sender.PCStats = { Interact: new Array(24).fill(0) };
+	sender.PCStats.Interact[2] = 9;
+	assert.equal(
+		handlers.numtimesinteracted(
+			sender,
+			trig({ int0Parameter: 2, int1Parameter: 9 }),
+			rt({ target: null }),
+		),
+		1,
+	);
 });

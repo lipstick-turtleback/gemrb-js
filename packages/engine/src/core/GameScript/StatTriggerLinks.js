@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 47% (partial) / 44% (partial)
+// Readiness: 52% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,11 +17,13 @@ import { ScriptableType, schedule, squaredDistance } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../Inventory.js";
 import { DiffMode } from "../ie_types.js";
+import { MAX_INTERACT } from "../Scriptable/PCStatStruct.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../Spell.js";
 import {
 	diffCore,
 	getHappiness,
+	getHPPercent,
 	getReaction,
 	hasItemCore,
 	seeCore,
@@ -329,6 +331,12 @@ function deathVar(sender, trigger, runtime) {
 	const fmt = runtime.hasFeature(GFFlags.IWD2_DEATHVARFORMAT) ? "_DEAD{}" : "SPRITE_IS_DEAD{}";
 	const name = fmt.replace("{}", trigger.string0Parameter);
 	return runtime.variables.checkVariable(sender, name, "GLOBAL") >>> 0;
+}
+
+/** RandomNum core (Triggers.cpp:2611–2633) — (int1-1) vs RandomNumValue % int0. */
+function randNumCmp(trigger, runtime, cmp) {
+	if (trigger.int0Parameter <= 0 || trigger.int1Parameter <= 0) return 0;
+	return cmp(trigger.int1Parameter - 1, runtime.randomNumValue % trigger.int0Parameter) ? 1 : 0;
 }
 
 /** The game clock the Time triggers read (core->GetGame()->GameTime). */
@@ -1144,6 +1152,102 @@ export const statTriggerLinks = [
 				if (!actor) return 0;
 				const lost = (actor.getStat(IE.IE_MAXHITPOINTS) | 0) - (actor.getBase(IE.IE_HITPOINTS) | 0);
 				return cmp(lost, trigger.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// HPPercent / GT / LT (Triggers.cpp:2062–2101) — GetHPPercent, marks hpgt.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`hppercent${suffix}`,
+			(sender, trigger, runtime) => {
+				const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+				if (!scr) return 0;
+				if (cmp(getHPPercent(scr), trigger.int0Parameter)) {
+					sender.setLastTrigger(TRIGGER.hpgt, scr.getGlobalID());
+					return 1;
+				}
+				return 0;
+			},
+			0,
+		];
+	}),
+	// CheckSkill / GT / LT (Triggers.cpp:2143–2268) — GetSkill(ids=true); the
+	// skillstats system rides the actor seam until ported (absent → -1 → 0).
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`checkskill${suffix}`,
+			(sender, trigger, runtime) => {
+				const actor = resolveActor(sender, trigger, runtime);
+				if (!actor) return 0;
+				const sk = actor.getSkill?.(trigger.int1Parameter, true) ?? -1;
+				if (sk < 0) return 0;
+				return cmp(sk, trigger.int0Parameter) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// RandomNum / GT / LT (Triggers.cpp:2611–2633) — the per-tick random value.
+	// upstream compares (int1-1) against RandomNumValue % int0.
+	["randomnum", (s, t, r) => randNumCmp(t, r, (a, b) => a === b), 0],
+	["randomnumgt", (s, t, r) => randNumCmp(t, r, (a, b) => a < b), 0],
+	["randomnumlt", (s, t, r) => randNumCmp(t, r, (a, b) => a > b), 0],
+	// OpenState (Triggers.cpp:2635–2661) — door open / container unlocked.
+	[
+		"openstate",
+		(sender, trigger, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!tar) return 0;
+			if (tar.Type === ScriptableType.ST_DOOR)
+				return !tar.isOpen() === !trigger.int0Parameter ? 1 : 0;
+			if (tar.Type === ScriptableType.ST_CONTAINER)
+				return !tar.isLocked() === !trigger.int0Parameter ? 1 : 0;
+			return 0;
+		},
+		0,
+	],
+	// IsLocked (Triggers.cpp:2663–2678) — Highlightable lock state.
+	[
+		"islocked",
+		(sender, trigger, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			return tar?.isLocked?.() ? 1 : 0;
+		},
+		0,
+	],
+	// Level / GT / LT (Triggers.cpp:2680–2778) — GetXPLevel(true), unsigned.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`level${suffix}`,
+			(sender, trigger, runtime) => {
+				const actor = resolveActor(sender, trigger, runtime);
+				if (!actor) return 0;
+				return cmp(actor.getXPLevel(true), trigger.int0Parameter >>> 0) ? 1 : 0;
+			},
+			0,
+		];
+	}),
+	// NumTimesInteracted / GT / LT (Triggers.cpp:1391–1442) — PCStats.Interact.
+	...["", "gt", "lt"].map((suffix) => {
+		const cmp =
+			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
+		return [
+			`numtimesinteracted${suffix}`,
+			(sender, trigger, runtime) => {
+				let scr = runtime.matching.getScriptableFromObject(sender, trigger);
+				if (!scr) scr = sender;
+				const actor = asActor(scr);
+				if (!actor) return 0;
+				const npcid = trigger.int0Parameter;
+				if (npcid >= MAX_INTERACT) return 0;
+				if (!actor.PCStats) return 0;
+				return cmp(actor.PCStats.Interact[npcid], trigger.int1Parameter >>> 0) ? 1 : 0;
 			},
 			0,
 		];

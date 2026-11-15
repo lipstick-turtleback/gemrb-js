@@ -2169,3 +2169,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   variable is absent), consistent with the ported Global family. g/glt/ggt
   were already wired (the earlier census miscounted them by function name).
   Triggers.cpp 44% → 47%.
+
+## 2026-11-15 — round 564: HPPercent/CheckSkill/RandomNum/Level/interaction triggers (Batch 188)
+
+- Ported 17 triggers: HPPercent/GT/LT (GetHPPercent, marks hpgt), CheckSkill/
+  GT/LT (GetSkill ids=true via the actor seam — skillstats pending, absent →
+  -1 → 0), RandomNum/GT/LT (the per-tick randomNumValue), OpenState (door
+  IsOpen / container IsLocked), IsLocked, Level/GT/LT (GetXPLevel(true)) and
+  NumTimesInteracted/GT/LT (PCStats.Interact, MAX_INTERACT guard) — 3 more
+  test groups. Added Highlightable.isLocked (base false) and Door.isLocked
+  (Flags & DOOR_LOCKED) per Highlightable.h:25/Door.h:108. Triggers.cpp
+  47% → 52%.
+- Upstream formula quirk pinned: OpenState's `!X == !int0` reduces to
+  `X == int0`, so for containers (X=IsLocked) OpenState(1) means LOCKED, not
+  open — counterintuitive but kept. ClassLevel/LevelInClass deferred (need
+  GetLevelInClass → the IWD2 class system, same blocker as ID_ClassMask).

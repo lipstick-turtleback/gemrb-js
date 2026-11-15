@@ -31,6 +31,11 @@ export class Highlightable extends Scriptable {
 		return this.outline?.pointIn(point) ?? false;
 	}
 
+	/** IsLocked (Highlightable.h:25) — base default; Door/Container override. */
+	isLocked() {
+		return false;
+	}
+
 	setCursor(index) {
 		this.Cursor = index & 0xff;
 	}
