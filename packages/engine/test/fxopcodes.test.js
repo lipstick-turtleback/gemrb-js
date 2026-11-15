@@ -2456,3 +2456,69 @@ test("Protection:SchoolDec/SecondaryTypeDec decrement guard (FXOpcodes.cpp:6337,
 		.fn(c, c, fx({ Parameter1: 2 }));
 	assert.ok(c.getStat(IE.IE_SANCTUARY) & (1 << 24), "sectype-dec bounce overlay");
 });
+
+// ── bounce spell-protection family (round 594) ──────────────────────────────
+
+test("Bounce:Opcode/SpellLevel/School/SecondaryType/Spell set IE_BOUNCE bits (FXOpcodes.cpp:5808–5934)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	for (const [name, bit, icon] of [
+		["Bounce:Opcode", 2, PI.BOUNCE2],
+		["Bounce:SpellLevel", 4, PI.BOUNCE2],
+		["Bounce:School", 8, PI.BOUNCE2],
+		["Bounce:SecondaryType", 0x10, PI.BOUNCE2],
+		["Bounce:Spell", 0x20, null],
+	]) {
+		const a = wiredActor(reg);
+		const res = buildFxOpcodes(ctx)
+			.find((d) => d.name === name)
+			.fn(a, a, fx({}));
+		assert.equal(res, FX_RESULT.APPLIED, name);
+		assert.ok(a.getStat(IE.IE_BOUNCE) & bit, `${name} bounce bit`);
+		if (icon != null) assert.ok(a.portraitStates.has(icon), `${name} icon`);
+	}
+});
+
+test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6409)", () => {
+	const reg = buildRegistry();
+	let removed = 0;
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playRemoveEffect: () => removed++ };
+	// SpellLevelDec: Parameter1<1 → remove + NOT_APPLIED
+	const a = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "Bounce:SpellLevelDec")
+			.fn(a, a, fx({ Parameter1: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(removed, 1);
+	// SpellLevelDec: dead → NOT_APPLIED even with Parameter1>=1
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "Bounce:SpellLevelDec")
+			.fn(dead, dead, fx({ Parameter1: 3 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// SpellLevelDec: alive + Parameter1>=1 → APPLIED + BOUNCE icon
+	const b = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "Bounce:SpellLevelDec")
+			.fn(b, b, fx({ Parameter1: 3 })),
+		FX_RESULT.APPLIED,
+	);
+	assert.ok(b.portraitStates.has(PI.BOUNCE), "decrementing bounce icon");
+	// SchoolDec/SecondaryTypeDec/SpellDec guards
+	for (const name of ["Bounce:SchoolDec", "Bounce:SecondaryTypeDec", "Bounce:SpellDec"]) {
+		const c = wiredActor(reg);
+		assert.equal(
+			buildFxOpcodes(ctx)
+				.find((d) => d.name === name)
+				.fn(c, c, fx({ Parameter1: 0 })),
+			FX_RESULT.NOT_APPLIED,
+			name,
+		);
+	}
+});

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 38% (partial)
+// Readiness: 41% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -23,7 +23,7 @@
 // modifiers. The remaining ~366 handlers land in subsequent slices.
 
 import { FX_DURATION } from "../../core/Effect.js";
-import { EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQueue.js";
+import { BNC, EFFECT_FLAGS, FX_RESULT, IMM, matchIds } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
@@ -1187,6 +1187,86 @@ function fxProtectionSecondaryTypeDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// STAT_BIT_OR_PCF (EffectQueue.h:93) — NewStat(stat, mod, MOD_BITOR).
+const STAT_BIT_OR_PCF = (target, stat, mod) => target.newStat(stat, mod, MOD_TYPE.BITOR);
+
+// fx_bounce_opcode (op 0xc6, FXOpcodes.cpp:5808).
+function fxBounceOpcode(_o, target) {
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.OPCODE);
+	target.addPortraitIcon(PI.BOUNCE2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_spelllevel (op 0xc7, FXOpcodes.cpp:5817).
+function fxBounceSpellLevel(_o, target) {
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.LEVEL);
+	target.addPortraitIcon(PI.BOUNCE2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_spelllevel_dec (op 0xc8, FXOpcodes.cpp:5826).
+function fxBounceSpellLevelDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1 || target.stateGet(IE.STATE_DEAD)) {
+		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.LEVEL_DEC);
+	target.addPortraitIcon(PI.BOUNCE);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_school (op 0xc9, FXOpcodes.cpp:5854).
+function fxBounceSchool(_o, target) {
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SCHOOL);
+	target.addPortraitIcon(PI.BOUNCE2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_secondary_type (op 0xca, FXOpcodes.cpp:5863).
+function fxBounceSecondaryType(_o, target) {
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SECTYPE);
+	target.addPortraitIcon(PI.BOUNCE2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_spell (op 0xcf, FXOpcodes.cpp:5934).
+function fxBounceSpell(_o, target) {
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.RESOURCE);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_spell_dec (FXOpcodes.cpp:5943) — fictional opcode (not in the original).
+function fxBounceSpellDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1) {
+		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.RESOURCE_DEC);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_school_dec (op 0xe1, FXOpcodes.cpp:6395).
+function fxBounceSchoolDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1) {
+		ctx.playRemoveEffect?.(target, fx);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SCHOOL_DEC);
+	target.addPortraitIcon(PI.BOUNCE2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_bounce_secondary_type_dec (op 0xe2, FXOpcodes.cpp:6409).
+function fxBounceSecondaryTypeDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1) {
+		ctx.playRemoveEffect?.(target, fx);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SECTYPE_DEC);
+	target.addPortraitIcon(PI.BOUNCE2);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1602,6 +1682,15 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Protection:Spell", wrap(fxResistSpell), 0),
 		makeEffectDesc("Protection:SchoolDec", wrap(fxProtectionSchoolDec), 0),
 		makeEffectDesc("Protection:SecondaryTypeDec", wrap(fxProtectionSecondaryTypeDec), 0),
+		makeEffectDesc("Bounce:Opcode", wrap(fxBounceOpcode), 0),
+		makeEffectDesc("Bounce:SpellLevel", wrap(fxBounceSpellLevel), 0),
+		makeEffectDesc("Bounce:SpellLevelDec", wrap(fxBounceSpellLevelDec), 0),
+		makeEffectDesc("Bounce:School", wrap(fxBounceSchool), 0),
+		makeEffectDesc("Bounce:SecondaryType", wrap(fxBounceSecondaryType), 0),
+		makeEffectDesc("Bounce:Spell", wrap(fxBounceSpell), 0),
+		makeEffectDesc("Bounce:SpellDec", wrap(fxBounceSpellDec), 0),
+		makeEffectDesc("Bounce:SchoolDec", wrap(fxBounceSchoolDec), 0),
+		makeEffectDesc("Bounce:SecondaryTypeDec", wrap(fxBounceSecondaryTypeDec), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

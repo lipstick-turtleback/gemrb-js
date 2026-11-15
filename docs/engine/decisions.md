@@ -2546,3 +2546,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Faithful clamp pinned: IE_IMMUNITY clamps to MAXIMUM_VALUES[203]=255 (verified
   against the upstream table), so the high decrementing-protection bits
   (SCHOOL_DEC=0x800) clamp away — the tests assert the overlay, not the bit.
+
+## 2026-11-15 — round 594: bounce spell-protection family (Batch 218)
+
+- Ported the bounce family (9 opcodes): Bounce:Opcode/SpellLevel/School/
+  SecondaryType/Spell (the non-decrementing BNC_* bits on IE_BOUNCE via
+  STAT_BIT_OR_PCF = NewStat MOD_BITOR, with the BOUNCE2 portrait icon) and
+  Bounce:SpellLevelDec/SchoolDec/SecondaryTypeDec/SpellDec (the Parameter1 < 1
+  remove-effect guard; SpellLevelDec also vetoes dead targets and uses the
+  BOUNCE icon). Added the BNC import and the STAT_BIT_OR_PCF helper — 2 more
+  test groups. FXOpcodes.cpp 38% → 41% (117/377).
