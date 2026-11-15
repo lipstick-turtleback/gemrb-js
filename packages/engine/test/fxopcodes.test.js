@@ -3764,3 +3764,46 @@ test("RemoveEffect/RemoveImmunity/Dispel handlers (FXOpcodes.cpp:8538,7323,6306)
 	D("DispelSchoolOne").fn(b, b, fx({ Parameter1: 5, Parameter2: 2 }));
 	assert.deepEqual(dispelCalls.at(-1), [5, 2 | 8, 2], "MATCHSCHOOL|REMOVEFIRST");
 });
+
+// ── protection opcodes (round 615) ──────────────────────────────────────────
+
+test("Protection:SpellLevel/SpellLevelDec/Backstab/Tracking/Opcode2 (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// SpellLevel: level 3 → minor globe bit 3 + IMM_LEVEL
+	const a = wiredActor(reg);
+	assert.equal(D("Protection:SpellLevel").fn(a, a, fx({ Parameter1: 3 })), FX_RESULT.APPLIED);
+	assert.ok(a.getStat(IE.IE_MINORGLOBE) & (1 << 3), "globe bit 3");
+	assert.ok(a.getStat(IE.IE_IMMUNITY) & IMM.LEVEL, "level immunity");
+	assert.equal(D("Protection:SpellLevel").fn(a, a, fx({ Parameter1: 10 })), FX_RESULT.NOT_APPLIED);
+	// SpellLevelDec: zero → NOT_APPLIED; else immunity + icon + overlay
+	assert.equal(
+		D("Protection:SpellLevelDec").fn(a, a, fx({ Parameter1: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	const b = wiredActor(reg);
+	D("Protection:SpellLevelDec").fn(b, b, fx({ Parameter1: 2 }));
+	// IMM.LEVEL_DEC=0x400 clamps away (IE_IMMUNITY max 255, faithful upstream);
+	// assert the icon + overlay instead.
+	assert.ok(b.portraitStates.has(PI.BOUNCE2));
+	assert.ok(b.getStat(IE.IE_SANCTUARY) & (1 << 2), "spelltrap overlay");
+	// Backstab: stat + extstate + spell state
+	const c = wiredActor(reg);
+	D("Protection:Backstab").fn(c, c, fx({ Parameter2: 1 }));
+	assert.equal(c.getStat(IE.IE_DISABLEBACKSTAB), 1);
+	assert.ok(c.extstateGet(IE.EXTSTATE_NO_BACKSTAB));
+	assert.ok(c.hasSpellState(OpcodeParams.SS_NOBACKSTAB));
+	// Tracking: STAT_MOD
+	const d = wiredActor(reg, {}, { [IE.IE_NOTRACKING]: 2 });
+	D("Protection:Tracking").fn(
+		d,
+		d,
+		fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+	);
+	assert.equal(d.getStat(IE.IE_NOTRACKING), 5);
+	// Opcode2: IMM_OPCODE
+	const e = wiredActor(reg);
+	D("Protection:Opcode2").fn(e, e, fx({}));
+	assert.ok(e.getStat(IE.IE_IMMUNITY) & IMM.OPCODE);
+});

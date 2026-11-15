@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 78% (partial)
+// Readiness: 80% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2426,6 +2426,45 @@ function fxDispelSecondaryTypeOne(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_protection_spelllevel (op 0x66, FXOpcodes.cpp:3572) — minor-globe bit per
+// level (<= 9) + the level immunity.
+function fxProtectionSpellLevel(_o, target, fx) {
+	const value = fx.Parameter1;
+	if (value <= 9) {
+		STAT_BIT_OR(target, IE.IE_MINORGLOBE, 1 << value);
+		STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.LEVEL);
+		return FX_RESULT.APPLIED;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_protection_spelllevel_dec (op 0xc8, FXOpcodes.cpp:5840) — decrementing
+// spell-level protection.
+function fxProtectionSpellLevelDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1) {
+		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.LEVEL_DEC);
+	target.addPortraitIcon(PI.BOUNCE2);
+	target.setOverlay(OV.OV_SPELLTRAP);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_no_backstab_modifier (op 0x124 "Protection:Backstab", FXOpcodes.cpp:7720).
+function fxProtectionBackstab(_o, target, fx) {
+	STAT_SET(target, IE.IE_DISABLEBACKSTAB, fx.Parameter2); // bg2
+	target.extstateSet(IE.EXTSTATE_NO_BACKSTAB); // how
+	target.setSpellState(OpcodeParams.SS_NOBACKSTAB); // iwd2
+	return FX_RESULT.APPLIED;
+}
+
+// fx_protection_from_tracking (op 0x134, FXOpcodes.cpp:7927).
+function fxProtectionTracking(_o, target, fx) {
+	STAT_MOD(target, IE.IE_NOTRACKING, fx);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2947,6 +2986,20 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("DispelSecondaryType", wrap(fxDispelSecondaryType), 0),
 		makeEffectDesc("DispelSchoolOne", wrap(fxDispelSchoolOne), 0),
 		makeEffectDesc("DispelSecondaryTypeOne", wrap(fxDispelSecondaryTypeOne), 0),
+		makeEffectDesc("Protection:SpellLevel", wrap(fxProtectionSpellLevel), 0),
+		makeEffectDesc("Protection:SpellLevelDec", wrap(fxProtectionSpellLevelDec), 0),
+		makeEffectDesc("Protection:Backstab", wrap(fxProtectionBackstab), 0),
+		makeEffectDesc("Protection:Tracking", wrap(fxProtectionTracking), 0),
+		makeEffectDesc("Protection:Animation", wrap(fxGenericEffect), 0),
+		makeEffectDesc("Protection:Creature", wrap(fxGenericEffect), 0),
+		makeEffectDesc(
+			"Protection:Opcode2",
+			wrap((_o, t) => {
+				STAT_BIT_OR(t, IE.IE_IMMUNITY, IMM.OPCODE);
+				return FX_RESULT.APPLIED;
+			}),
+			0,
+		),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

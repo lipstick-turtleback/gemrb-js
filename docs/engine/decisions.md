@@ -2775,3 +2775,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (0xdc), DispelSecondaryType (0xdd), DispelSchoolOne (0xe5), and
   DispelSecondaryTypeOne (0xe6) — 2 more test groups. FXOpcodes.cpp 76% → 78%
   (213/377).
+
+## 2026-11-15 — round 615: protection opcodes (Batch 239)
+
+- Ported 7 protection opcodes: Protection:SpellLevel (0x66, minor-globe bit per
+  level <= 9 + IMM_LEVEL), Protection:SpellLevelDec (0xc8, decrementing, the
+  Parameter1 < 1 remove guard + BOUNCE2 icon + spelltrap overlay),
+  Protection:Backstab (0x124, IE_DISABLEBACKSTAB + EXTSTATE_NO_BACKSTAB +
+  SS_NOBACKSTAB across bg2/how/iwd2), Protection:Tracking (0x134),
+  Protection:Animation/Creature (generic), and Protection:Opcode2 (IMM_OPCODE)
+  — 1 more test group. FXOpcodes.cpp 78% → 80% (220/377). The high immunity bits
+  (IMM.LEVEL_DEC=0x400) clamp away under IE_IMMUNITY's 255 max (faithful).
