@@ -1262,3 +1262,15 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   `GetMonkBonus`: blocked on unported tables (`dualSwap`, `classesiwd2`,
   `mcwasflags`), deferred.
 - Game.cpp portPercent 74 → 75 (stubs 18 → 17).
+
+## 2026-11-15 — round 673: Game SendHotKey + IncrementChapter (Batch 296)
+
+- Ported `SendHotKey` (`Game.cpp:1333–1340`, queues a `TRIGGER.hotkey` TriggerEntry
+  on every selected actor) and `IncrementChapter` (`Game.cpp:1378–1388`, bumps the
+  CHAPTER global via `locals.incrementOrCreate` honoring `NO_NEW_VARIABLES`, and
+  clears each PC's per-chapter kill stats via `PCStats.IncrementChapter`). Five
+  headless tests (`batch296-game-hotkey-chapter.test.js`) pin them.
+- `locals` is inherited from Scriptable; `PCStats.IncrementChapter` was already
+  ported (PCStatStruct.js). Used the real `PCStatsStruct` in the test to verify
+  total kill stats are preserved while chapter stats reset.
+- Game.cpp portPercent 75 → 76 (stubs 17 → 15).

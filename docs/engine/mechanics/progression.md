@@ -82,6 +82,14 @@ of the living party's levels, clamps the CR to `1..MAX_CRLEVEL`, and returns
 0 when the table is missing or the party is empty. Pinned by
 `batch292-game-crtable.test.js`.
 
+**Chapter advancement (round 673).** `Game::IncrementChapter`
+(`Game.cpp:1378–1388`) bumps the `CHAPTER` global via
+`locals.incrementOrCreate("CHAPTER", 1, NO_NEW_VARIABLES)` (the prologue sets it
+to 0 at load) and clears each PC's per-chapter kill statistics
+(`PCStats.IncrementChapter` resets `KillsChapterXP`/`KillsChapterCount`, keeping
+the totals). `Game::SendHotKey` (`Game.cpp:1333–1340`) queues a `trigger_hotkey`
+entry on every selected actor. Pinned by `batch296-game-hotkey-chapter.test.js`.
+
 ## Reputation
 
 GemRB stores reputation in tenths. For example, 135 represents

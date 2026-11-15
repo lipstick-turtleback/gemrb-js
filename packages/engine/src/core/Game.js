@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 75% (partial) / 88% (partial)
+// Readiness: 76% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -23,7 +23,13 @@ import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
 import { MAX_LEVEL } from "./Scriptable/Actor.js";
-import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.js";
+import {
+	IF,
+	MAX_TRAVELING_DISTANCE,
+	Scriptable,
+	TRIGGER,
+	TriggerEntry,
+} from "./Scriptable/Scriptable.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_ACTION = 8; // Interface.h:157
@@ -1160,9 +1166,15 @@ export class Game extends Scriptable {
 		return this.familiars[index];
 	}
 
-	/** IncrementChapter (Game.cpp) — STUB, not yet ported. */
+	/**
+	 * IncrementChapter (Game.cpp:1378–1388) — bump the CHAPTER global (created at
+	 * 0 by the GAM importer) and clear each PC's per-chapter kill statistics.
+	 */
 	incrementChapter() {
-		console.warn("not implemented: Game.IncrementChapter");
+		this.locals.incrementOrCreate("CHAPTER", 1, this.svc().hasFeature(GFFlags.NO_NEW_VARIABLES));
+		for (const pc of this.pcs) {
+			pc.PCStats?.IncrementChapter();
+		}
 	}
 
 	/**
@@ -1328,9 +1340,13 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** SendHotKey (Game.cpp) — STUB, not yet ported. */
+	/** SendHotKey (Game.cpp:1333–1340) — queue a hotkey trigger on every selected actor. */
 	sendHotKey(key) {
-		console.warn("not implemented: Game.SendHotKey");
+		for (const actor of this.selected) {
+			if (actor.isSelected()) {
+				actor.addTrigger(new TriggerEntry(TRIGGER.hotkey, key));
+			}
+		}
 	}
 
 	/** SetFamiliar (Game.cpp:1184–1187) — store the familiar resref at a slot. */
