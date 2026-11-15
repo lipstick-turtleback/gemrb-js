@@ -14,7 +14,7 @@ import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.
 import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { BitOp, GFFlags } from "../globals.js";
-import { SLOT } from "../Inventory.js";
+import { CREItem, SLOT } from "../Inventory.js";
 import { DiffMode, RESREF_SIZE } from "../ie_types.js";
 import { clampToOrientation } from "../Orientation.js";
 import { Point, Region } from "../Region.js";
@@ -417,4 +417,33 @@ export function paramCopyNoOverride(action) {
 		objects,
 		flags: 0,
 	};
+}
+
+/**
+ * CreateItemCore (GSUtils.cpp:1485–1509) — fill a CREItem from a resref with
+ * charge counts (a=-1 uses the item defaults); the random-item resolution and
+ * sanitization ride seams.
+ */
+export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
+	item.ItemResRef = resref;
+	if (svc.resolveRandomItem && !svc.resolveRandomItem(item)) return false;
+	if (a === -1) {
+		// use the default charge counts of the item
+		const origitem = svc.getItem?.(item.ItemResRef);
+		if (origitem) {
+			for (let i = 0; i < 3; i++) {
+				const e = origitem.getExtHeader?.(i);
+				item.Usages[i] = e ? e.Charges : 0;
+			}
+			svc.freeItem?.(origitem, item.ItemResRef, false);
+		}
+	} else {
+		item.Usages[0] = a;
+		item.Usages[1] = b;
+		item.Usages[2] = c;
+	}
+	item.Flags = 0;
+	item.Expired = expiry;
+	svc.sanitizeItem?.(item);
+	return true;
 }

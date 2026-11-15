@@ -5585,3 +5585,85 @@ test("Usability:ItemUsability/ModalStateCheck/FindTraps/crash opcodes (FXOpcodes
 		assert.equal(D(n).fn(c, c, fx({})), FX_RESULT.NOT_APPLIED, n);
 	}
 });
+
+// ── item-creation infrastructure + item opcodes (round 645) ─────────────────
+
+test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInventory/Equip (FXOpcodes.cpp)", async () => {
+	const { createItemCore } = await import("../src/core/GameScript/GSUtils.js");
+	const { CREItem } = await import("../src/index.js");
+	// createItemCore: explicit charges
+	const it = new CREItem();
+	assert.ok(createItemCore(it, "SW1H01", 5, 3, 1, 0, {}));
+	assert.equal(it.ItemResRef, "SW1H01");
+	assert.deepEqual(it.Usages, [5, 3, 1]);
+	// createItemCore: a=-1 uses item defaults
+	const it2 = new CREItem();
+	createItemCore(it2, "SW1H01", -1, 0, 0, 0, {
+		getItem: () => ({ getExtHeader: (i) => (i === 0 ? { Charges: 7 } : null) }),
+	});
+	assert.deepEqual(it2.Usages, [7, 0, 0]);
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Item:CreateDays: expiry = Duration - gameTime
+	const created = [];
+	const a = wiredActor(reg);
+	a.inventory = { addSlotItemRes: (...args) => created.push(args) };
+	const actx = { ...ctx, game: { gameTime: 100 } };
+	buildFxOpcodes(actx)
+		.find((d) => d.name === "Item:CreateDays")
+		.fn(
+			a,
+			a,
+			fx({ Resource: "SW1H01", Duration: 300, Parameter1: 1, Parameter3: 0, Parameter4: 0 }),
+		);
+	assert.equal(created[0][0], "SW1H01");
+	assert.equal(created[0][5], 200, "expiry 300-100");
+	// Item:CreateInSlot: setSlotItemRes + transform (INSTANT_LIMITED → remove)
+	const set = [];
+	const b = wiredActor(reg);
+	b.inventory = { setSlotItemRes: (...args) => set.push(args) };
+	const bfx = fx({ Resource: "SW1H01", Parameter2: 3, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	const bctx = { ...ctx, querySlot: (s) => s + 10 };
+	const res = buildFxOpcodes(bctx)
+		.find((d) => d.name === "Item:CreateInSlot")
+		.fn(b, b, bfx);
+	assert.equal(set[0][1], 13, "querySlot");
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(bfx.Opcode, reg.resolveEffect("Item:Remove"));
+	assert.equal(bfx.TimingMode, FX_DURATION.DELAY_PERMANENT);
+	// Item:Remove: destroyItem + reinit
+	let destroyed = null,
+		reinited = 0;
+	const c = wiredActor(reg);
+	c.inventory = {
+		destroyItem: (r, f, n) => {
+			destroyed = [r, f, n];
+			return true;
+		},
+	};
+	c.reinitQuickSlots = () => reinited++;
+	D("Item:Remove").fn(c, c, fx({ Resource: "SW1H01" }));
+	assert.deepEqual(destroyed, ["SW1H01", 0, 1]);
+	assert.equal(reinited, 1);
+	// Item:RemoveInventory: selective bitfield
+	const d = wiredActor(reg);
+	d.inventory = {
+		destroyItem: (r, f, n) => {
+			destroyed = [r, f, n];
+			return true;
+		},
+	};
+	D("Item:RemoveInventory").fn(d, d, fx({ Resource: "SW1H01", Parameter2: 1, Parameter1: 5 }));
+	assert.deepEqual(destroyed, ["SW1H01", 5, 0]);
+	// Item:Equip: melee effect → setEquippedSlot
+	const equipped = [];
+	const e = wiredActor(reg);
+	e.inventory = { setEquippedSlot: (...args) => equipped.push(args), equipItem: () => {} };
+	e.reinitQuickSlots = () => {};
+	const ectx = { ...ctx, querySlotEffects: () => 1 };
+	buildFxOpcodes(ectx)
+		.find((x) => x.name === "Item:Equip")
+		.fn(e, e, fx({ Parameter2: 2, Parameter1: 0 }));
+	assert.deepEqual(equipped.at(-1), [2, 0]);
+});

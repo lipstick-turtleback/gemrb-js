@@ -130,6 +130,7 @@ export class CREItem {
 
 import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
+import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { IE_ITEM, IE_ITEM_RECHARGE } from "./Item.js";
 import { StoreActionType } from "./Store.js";
@@ -611,6 +612,33 @@ export class Inventory {
 			if (part === ASI.PARTIAL) res = ASI.PARTIAL;
 		}
 		return res;
+	}
+
+	/** AddSlotItemRes (Inventory.cpp:1638–1657) — create from resref, remainder to ground. */
+	addSlotItemRes(itemResRef, slotID, charge0, charge1, charge2, expiry = 0) {
+		const s = this.svc();
+		const tmpItem = new CREItem();
+		if (createItemCore(tmpItem, itemResRef, charge0, charge1, charge2, expiry, s)) {
+			const ret = this.addSlotItem(tmpItem, slotID);
+			if (ret !== ASI.SUCCESS) {
+				// put the remainder on the ground
+				const area = s.game?.getCurrentArea();
+				if (area) area.addItemToLocation(this.Owner.Pos, tmpItem);
+			}
+		}
+	}
+
+	/** SetSlotItemRes (Inventory.cpp:1659–1675) — create from resref into a slot. */
+	setSlotItemRes(itemResRef, slotID, charge0, charge1, charge2) {
+		if (itemResRef) {
+			const tmpItem = new CREItem();
+			if (createItemCore(tmpItem, itemResRef, charge0, charge1, charge2, 0, this.svc())) {
+				this.setSlotItem(tmpItem, slotID);
+			}
+		} else {
+			// if the item isn't creatable, we still destroy the old item
+			this.killSlot(slotID);
+		}
 	}
 
 	/** TryEquipAll (Inventory.cpp:658–675). */

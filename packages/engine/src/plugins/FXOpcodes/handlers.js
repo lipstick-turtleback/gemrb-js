@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 97% (partial)
+// Readiness: 98% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -37,7 +37,7 @@ import {
 import { SevenEyes } from "../../core/GameData.js";
 import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
-import { ASI, IE_INV_ITEM, Inventory } from "../../core/Inventory.js";
+import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
@@ -4285,6 +4285,118 @@ function fxCrash() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// MaybeTransformTo (FXOpcodes.cpp:3701) — an expiring create-item effect becomes
+// a delayed remove-item effect inheriting the parameters.
+function maybeTransformTo(fx, ref, ctx) {
+	if ((fx.TimingMode & 0xff) === FX_DURATION.INSTANT_LIMITED) {
+		fx.Opcode = ctx.resolveEffect(ref);
+		fx.TimingMode = FX_DURATION.DELAY_PERMANENT;
+		return FX_RESULT.APPLIED;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_create_item_days (op 0xff, FXOpcodes.cpp:7140) — create with a day expiry.
+function fxCreateItemDays(_o, target, fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	let receiver = target;
+	if (target.getBase(IE.IE_EA) === IE.EA_FAMILIAR) receiver = game?.findPC(1);
+	const expiry = fx.Duration - (game?.gameTime ?? 0);
+	receiver.inventory.addSlotItemRes(
+		fx.Resource,
+		SLOT_ONLYINVENTORY,
+		fx.Parameter1,
+		fx.Parameter3,
+		fx.Parameter4,
+		expiry,
+	);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_create_magic_item (op 0x6f, FXOpcodes.cpp:3713) — create in the magic slot;
+// IWD blocks two-handed creation when the shield slot is filled.
+function fxCreateMagicItem(_o, target, fx, ctx) {
+	if (!fx.Parameter3) fx.Parameter3 = fx.Parameter1;
+	if (!fx.Parameter4) fx.Parameter4 = fx.Parameter1;
+	const slot = Inventory.getMagicSlot();
+	target.inventory.setSlotItemRes(fx.Resource, slot, fx.Parameter1, fx.Parameter3, fx.Parameter4);
+	if (!fx.Parameter2) {
+		if (target.inventory.getItemFlag(slot) & IE_INV_ITEM.TWOHANDED) {
+			if (!target.inventory.isSlotEmpty(target.inventory.getShieldSlot())) {
+				target.inventory.removeItem(slot);
+				ctx.displaySpellFailedOffhand?.(target);
+				return FX_RESULT.NOT_APPLIED;
+			}
+		}
+	}
+	// equip the weapon (don't add new effects if there are none — wild mage fix)
+	const itm = ctx.gameData?.getItem?.(fx.Resource, true);
+	if (!itm) return FX_RESULT.NOT_APPLIED;
+	target.inventory.setEquippedSlot?.(
+		slot - Inventory.getWeaponSlot(),
+		0,
+		itm.EquippingFeatureCount === 0,
+	);
+	ctx.gameData?.freeItem?.(itm, fx.Resource);
+	return maybeTransformTo(fx, "Item:Remove", ctx);
+}
+
+// fx_create_item_in_slot (op 0x8f, FXOpcodes.cpp:4659).
+function fxCreateItemInSlot(_o, target, fx, ctx) {
+	const slot = ctx.querySlot?.(fx.Parameter2) ?? fx.Parameter2;
+	target.inventory.setSlotItemRes(fx.Resource, slot, fx.Parameter1, fx.Parameter3, fx.Parameter4);
+	return maybeTransformTo(fx, "Item:Remove", ctx);
+}
+
+// fx_create_inventory_item (op 0x7a, FXOpcodes.cpp:3992) — EE random choice of
+// up to 3 resources; familiar items go to the protagonist.
+function fxCreateInventoryItem(_o, target, fx, ctx) {
+	const refs = [fx.Resource, fx.Resource2, fx.Resource3];
+	let count = 1;
+	if (fx.Resource2) count++;
+	if (fx.Resource3) count++;
+	const choice = Math.trunc(ctx.roll(1, count, 0)) - 1;
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	let receiver = target;
+	if (target.getBase(IE.IE_EA) === IE.EA_FAMILIAR) receiver = game?.findPC(1);
+	receiver.inventory.addSlotItemRes(
+		refs[choice],
+		SLOT_ONLYINVENTORY,
+		fx.Parameter1,
+		fx.Parameter3,
+		fx.Parameter4,
+	);
+	const ret = maybeTransformTo(fx, "Item:RemoveInventory", ctx);
+	if (ret === FX_RESULT.APPLIED) fx.Resource = refs[choice];
+	return ret;
+}
+
+// fx_equip_item (op 0x71, FXOpcodes.cpp:3763) — equip by slot effect type.
+function fxEquipItem(_o, target, fx, ctx) {
+	const eff = ctx.querySlotEffects?.(fx.Parameter2) ?? 0;
+	// SLOT_EFFECT_NONE (0) / SLOT_EFFECT_MELEE (1) → set the equipped header
+	if (eff === 0 || eff === 1) target.inventory.setEquippedSlot?.(fx.Parameter2, fx.Parameter1);
+	else target.inventory.equipItem?.(fx.Parameter2);
+	target.reinitQuickSlots?.();
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_item (op 0x70, FXOpcodes.cpp:3743) — destroy the first item + sound.
+function fxRemoveItem(_o, target, fx, ctx) {
+	if (target.inventory.destroyItem(fx.Resource, 0, 1)) {
+		target.reinitQuickSlots?.();
+		ctx.playItemGoneSound?.(fx.Parameter1, fx.Resource2);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_inventory_item (op 0x7b, FXOpcodes.cpp:4015) — works on any item;
+// selective destruction via Parameter2/Parameter1 bitfield (gemrb extension).
+function fxRemoveInventoryItem(_o, target, fx) {
+	target.inventory.destroyItem(fx.Resource, fx.Parameter2 ? fx.Parameter1 : 0, 0);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4972,6 +5084,13 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Spell:ApplySpellOnMove", wrap(fxCrash), 0),
 		makeEffectDesc("DisplayEyesOverlay", wrap(fxCrash), 0),
 		makeEffectDesc("Unknown", wrap(fxCrash), 0),
+		makeEffectDesc("Item:CreateDays", wrap(fxCreateItemDays), 0),
+		makeEffectDesc("Item:CreateMagic", wrap(fxCreateMagicItem), 0),
+		makeEffectDesc("Item:CreateInSlot", wrap(fxCreateItemInSlot), 0),
+		makeEffectDesc("Item:CreateInventory", wrap(fxCreateInventoryItem), 0),
+		makeEffectDesc("Item:Equip", wrap(fxEquipItem), 0),
+		makeEffectDesc("Item:Remove", wrap(fxRemoveItem), 0),
+		makeEffectDesc("Item:RemoveInventory", wrap(fxRemoveInventoryItem), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

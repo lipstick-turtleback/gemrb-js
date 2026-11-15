@@ -3077,3 +3077,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   rides a seam), and the safe no-op crash slots (_Crash_, MakeUnselectable,
   Spell:ApplySpellOnMove, DisplayEyesOverlay, Unknown — unimplemented EE slots)
   — 1 more test group. FXOpcodes.cpp 364/377 (97%).
+
+## 2026-11-15 — round 645: item-creation infrastructure + Item:* opcodes (Batch 269)
+
+- Ported the item-creation infrastructure: GSUtils.createItemCore (GSUtils.cpp:
+  1485, resref→CREItem with charge counts, a=-1 uses item defaults, random-item/
+  sanitize seams) and Inventory.addSlotItemRes/setSlotItemRes (Inventory.cpp:
+  1638,1659, remainder-to-ground / kill-slot on empty). Then 7 opcodes:
+  Item:CreateDays (0xff, day expiry), Item:CreateMagic (0x6f, magic slot + the
+  IWD two-handed/shield block + equip), Item:CreateInSlot (0x8f), Item:
+  CreateInventory (0x7a, EE random 3-resource choice + familiar→protagonist),
+  Item:Equip (0x71), Item:Remove (0x70), Item:RemoveInventory (0x7b, selective
+  bitfield), with the MaybeTransformTo expiring-create→delayed-remove helper —
+  1 more test group. FXOpcodes.cpp 371/377 (98%).
