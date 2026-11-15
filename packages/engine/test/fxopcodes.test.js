@@ -2853,3 +2853,92 @@ test("Death eye-of-spirit abort + death-ward guard + damage/die (FXOpcodes.cpp:1
 		.fn(b, b, fx({ Parameter2: 512 }));
 	assert.equal(b.damages[0][1], DAMAGE.DAMAGE_DISINTEGRATE, "disintegrate damage");
 });
+
+// ── PowerWordKill/KillCreatureType/PowerWordSleep/Alignment (round 601) ─────
+
+test("PowerWordKill kills below the HP limit (FXOpcodes.cpp:5966)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), getCasterObject: () => null };
+	const mk = (hp) => {
+		const a = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: hp });
+		a.died = [];
+		a.die = (k) => a.died.push(k);
+		return a;
+	};
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "PowerWordKill");
+	// hp 30 < 60 → die
+	const a = mk(30);
+	desc.fn(a, a, fx({ Parameter1: 0, Parameter2: IE.IE_HITPOINTS }));
+	assert.equal(a.died.length, 1, "killed below limit");
+	// hp 70 >= 60 → no die
+	const b = mk(70);
+	desc.fn(b, b, fx({ Parameter1: 0, Parameter2: IE.IE_HITPOINTS }));
+	assert.equal(b.died.length, 0, "survives above limit");
+	// custom limit 20: hp 30 >= 20 → no die
+	const c = mk(30);
+	desc.fn(c, c, fx({ Parameter1: 20, Parameter2: IE.IE_HITPOINTS }));
+	assert.equal(c.died.length, 0, "custom limit");
+});
+
+test("KillCreatureType converts to Death on IDS match (FXOpcodes.cpp:2583)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const a = wiredActor(reg);
+	const fx0 = fx({ Parameter1: 0, Parameter2: 0 }); // value 0 matches all
+	const res = buildFxOpcodes(ctx)
+		.find((d) => d.name === "KillCreatureType")
+		.fn(a, a, fx0);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(fx0.Opcode, reg.resolveEffect("Death"), "converted to Death");
+	assert.equal(fx0.Parameter2, 4, "normal death mode");
+	assert.equal(fx0.TimingMode, FX_DURATION.INSTANT_PERMANENT);
+});
+
+test("PowerWordSleep translates to State:Sleep below limit (FXOpcodes.cpp:6241)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime: 0 },
+		time: { round_size: 60, defaultTicksPerSec: 15 },
+		hasFeature: () => false,
+	};
+	const a = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 10 });
+	const fx0 = fx({ Parameter1: 0, Parameter2: IE.IE_HITPOINTS, FirstApply: 0 });
+	const res = buildFxOpcodes(ctx)
+		.find((d) => d.name === "PowerWordSleep")
+		.fn(a, a, fx0);
+	assert.equal(fx0.Opcode, reg.resolveEffect("State:Sleep"), "translated to sleep");
+	assert.ok(a.stateGet(IE.STATE_SLEEP), "sleep state set");
+	// above limit → NOT_APPLIED, no translation
+	const b = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 50 });
+	const fx1 = fx({ Parameter1: 0, Parameter2: IE.IE_HITPOINTS });
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "PowerWordSleep")
+			.fn(b, b, fx1),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("Alignment:Invert/Change (FXOpcodes.cpp:2601,2636)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	// lawful good 0x11 → chaotic evil 0x33 (both)
+	const a = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: 0x11 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Alignment:Invert")
+		.fn(a, a, fx({ Parameter2: 0 }));
+	assert.equal(a.getStat(IE.IE_ALIGNMENT), 0x33, "LG → CE");
+	// unset alignment → unchanged
+	const b = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: 0 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Alignment:Invert")
+		.fn(b, b, fx({ Parameter2: 0 }));
+	assert.equal(b.getStat(IE.IE_ALIGNMENT), 0, "unset unchanged");
+	// Alignment:Change sets Parameter2
+	const c = wiredActor(reg);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Alignment:Change")
+		.fn(c, c, fx({ Parameter2: 0x22 }));
+	assert.equal(c.getStat(IE.IE_ALIGNMENT), 0x22);
+});

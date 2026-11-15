@@ -2622,3 +2622,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   DeathWindowPlot rides an onEveryoneDead seam). Aligned Actor.die to the
   upstream (killer, grantXP) signature — 2 more test groups. FXOpcodes.cpp
   48% → 50% (133/377).
+
+## 2026-11-15 — round 601: power-word + alignment opcodes (Batch 225)
+
+- Ported fx_power_word_kill (op 0xd1 — eye-of-the-spirit abort, the stat-below-
+  limit kill, default 60 HP, gemrb any-stat extension), fx_kill_creature_type
+  (op 0x37 — IDS match converts the effect into a normal Death), fx_power_word_
+  sleep (op 0xd9 — stat-below-limit sleep translated into a State:Sleep effect
+  with the round-based duration), fx_alignment_invert (op 0x38 — the compressed
+  GNE/LNC alignment lookup tables for both/good-evil/lawful-chaotic switching)
+  and fx_alignment_change (op 0x39) — 4 more test groups. FXOpcodes.cpp
+  50% → 52% (138/377).

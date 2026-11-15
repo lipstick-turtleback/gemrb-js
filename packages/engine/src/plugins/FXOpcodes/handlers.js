@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 50% (partial)
+// Readiness: 52% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1531,6 +1531,85 @@ function fxDeath(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_power_word_kill (op 0xd1, FXOpcodes.cpp:5966) — kill if a stat is below a
+// limit (default 60 HP); eye-of-the-spirit aborts.
+function fxPowerWordKill(owner, target, fx, ctx) {
+	let limit = 60;
+	if (target.extstateGet(IE.EXTSTATE_EYE_SPIRIT)) {
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheSpirit"));
+		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_SPIRIT]);
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
+		return FX_RESULT.ABORT;
+	}
+	if (fx.Parameter1) limit = fx.Parameter1;
+	// normally hitpoints, but gemrb allows any stat
+	const stat = target.getStat(fx.Parameter2 & 0xffff);
+	if (stat < limit) target.die(owner);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_kill_creature_type (op 0x37, FXOpcodes.cpp:2583) — IDS match converts this
+// effect into a normal Death (Parameter2 4).
+function fxKillCreatureType(_o, target, fx, ctx) {
+	if (matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) {
+		fx.Opcode = ctx.resolveEffect("Death");
+		fx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+		fx.Parameter1 = 0;
+		fx.Parameter2 = 4;
+		return FX_RESULT.APPLIED;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_power_word_sleep (op 0xd9, FXOpcodes.cpp:6241) — sleep if a stat is below a
+// limit (default 20), translated into a State:Sleep effect.
+function fxPowerWordSleep(owner, target, fx, ctx) {
+	let limit = 20;
+	if (fx.Parameter1) limit = fx.Parameter1;
+	const stat = target.getStat(fx.Parameter2 & 0xffff);
+	let x = fx.Parameter2 >> 16; // rounds
+	if (!x) x = 5;
+	if (stat > limit) return FX_RESULT.NOT_APPLIED;
+	const gameTime = ctx.game?.gameTime ?? 0;
+	const roundSize = ctx.time?.round_size ?? 0;
+	fx.Duration = gameTime + x * roundSize;
+	fx.TimingMode = FX_DURATION.ABSOLUTE;
+	fx.Opcode = ctx.resolveEffect("State:Sleep");
+	if (!ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) fx.Parameter2 = 0;
+	return fxSetUnconscious(owner, target, fx, ctx);
+}
+
+// fx_alignment_invert (op 0x38, FXOpcodes.cpp:2601) — switch good/evil and/or
+// lawful/chaotic via the compressed alignment lookup tables.
+const AL_SWITCH_BOTH = [0, 0x33, 0x32, 0x31, 0, 0x23, 0x22, 0x21, 0, 0x13, 0x12, 0x11];
+const AL_SWITCH_LAW = [0, 0x31, 0x32, 0x33, 0, 0x21, 0x22, 0x23, 0, 0x11, 0x12, 0x13];
+const AL_SWITCH_GOOD = [0, 0x13, 0x12, 0x11, 0, 0x23, 0x22, 0x21, 0, 0x33, 0x32, 0x31];
+function fxAlignmentInvert(_o, target, fx) {
+	let newalign = target.getStat(IE.IE_ALIGNMENT);
+	if (!newalign) return FX_RESULT.APPLIED; // unset, do nothing
+	// compress: GNE is the first 2 bits, LNC the 4/5 bits
+	newalign = (newalign & IE.AL_GE_MASK) | (((newalign & IE.AL_LC_MASK) - 0x10) >> 2);
+	switch (fx.Parameter2) {
+		default:
+			newalign = AL_SWITCH_BOTH[newalign];
+			break;
+		case 1: // switch good/evil
+			newalign = AL_SWITCH_GOOD[newalign];
+			break;
+		case 2: // switch lawful/chaotic
+			newalign = AL_SWITCH_LAW[newalign];
+			break;
+	}
+	STAT_SET(target, IE.IE_ALIGNMENT, newalign);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_alignment_change (op 0x39, FXOpcodes.cpp:2636).
+function fxAlignmentChange(_o, target, fx) {
+	STAT_SET(target, IE.IE_ALIGNMENT, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1971,6 +2050,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Death", wrap(fxDeath), 0),
 		makeEffectDesc("Death2", wrap(fxDeath), 0),
 		makeEffectDesc("Death3", wrap(fxDeath), 0),
+		makeEffectDesc("PowerWordKill", wrap(fxPowerWordKill), 0),
+		makeEffectDesc("KillCreatureType", wrap(fxKillCreatureType), 0),
+		makeEffectDesc("PowerWordSleep", wrap(fxPowerWordSleep), 0),
+		makeEffectDesc("Alignment:Invert", wrap(fxAlignmentInvert), 0),
+		makeEffectDesc("Alignment:Change", wrap(fxAlignmentChange), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
