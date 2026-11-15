@@ -2742,3 +2742,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   encumbrance, 387+ → damage-bonus-type via DamageBonusModifier2, the 256-386
   gap rejected), and State:Helpless (alias of the unconscious setter) — 2 more
   test groups. FXOpcodes.cpp 69% → 71% (191/377).
+
+## 2026-11-15 — round 612: overlay opcodes (Batch 236)
+
+- Ported the six overlay opcodes: Overlay:Sanctuary (0x99, SS_SANCTUARY
+  non-stacking + IE_SANCTUARY, the locked-palette presentation rides a seam
+  gated by ENHANCED_EFFECTS), Overlay:Entangle (0x9a), Overlay:MinorGlobe
+  (0x9b, globe bit 0), Overlay:ShieldGlobe (0x9c), Overlay:Web (0x9d, web +
+  held + helpless), Overlay:Grease (0x9e). The globes veto dead targets; the
+  entangle/grease/web veto free action/aegis. Added the STAT_SET_PCF helper —
+  2 more test groups. FXOpcodes.cpp 71% → 73% (197/377).

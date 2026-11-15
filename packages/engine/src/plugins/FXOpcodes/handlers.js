@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 71% (partial)
+// Readiness: 73% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2232,6 +2232,65 @@ function fxSetStat(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// STAT_SET_PCF (EffectQueue.h) — SetStat with the PCF run immediately.
+const STAT_SET_PCF = (target, stat, value) => target.setStat(stat, value, 1);
+
+// fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:4991) — the sanctuary overlay;
+// the locked-palette presentation rides a seam.
+function fxSetSanctuary(_o, target, fx, ctx) {
+	if (target.setSpellState(OpcodeParams.SS_SANCTUARY)) return FX_RESULT.NOT_APPLIED;
+	if (!fx.Parameter2) fx.Parameter2 = 1;
+	STAT_SET(target, IE.IE_SANCTUARY, fx.Parameter2);
+	// bg2 gives more than iwd2, so the EE flag gates the locked palette
+	if (!ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.setLockedPalette?.("fullwhite");
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_entangle_state (op 0x9a, FXOpcodes.cpp:5013).
+function fxSetEntangle(_o, target, fx) {
+	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
+	if (!fx.Parameter2) fx.Parameter2 = 1;
+	STAT_SET_PCF(target, IE.IE_ENTANGLE, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_minorglobe_state (op 0x9b, FXOpcodes.cpp:5027) — globe bit 0, resisted
+// levels in bits 2+.
+function fxSetMinorGlobe(_o, target) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	STAT_BIT_OR_PCF(target, IE.IE_MINORGLOBE, 1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_shieldglobe_state (op 0x9c, FXOpcodes.cpp:5040).
+function fxSetShieldGlobe(_o, target) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	STAT_SET_PCF(target, IE.IE_SHIELDGLOBE, 1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_web_state (op 0x9d, FXOpcodes.cpp:5051) — web + held + helpless.
+function fxSetWeb(_o, target) {
+	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
+	target.setSpellState(OpcodeParams.SS_WEB);
+	STAT_SET_PCF(target, IE.IE_WEB, 1); // attack penalty in IWD2
+	STAT_SET(target, IE.IE_HELD, 1);
+	target.stateSet(IE.STATE_HELPLESS);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_grease_state (op 0x9e, FXOpcodes.cpp:5066) — movement rate is set by
+// separate opcodes in all engines.
+function fxSetGrease(_o, target) {
+	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
+	target.setSpellState(OpcodeParams.SS_GREASE);
+	STAT_SET_PCF(target, IE.IE_GREASE, 1);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2731,6 +2790,12 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Blur", wrap(fxSetBlur), 0),
 		makeEffectDesc("Stat:SetStat", wrap(fxSetStat), 0),
 		makeEffectDesc("State:Helpless", wrap(fxSetUnconscious), 0),
+		makeEffectDesc("Overlay:Sanctuary", wrap(fxSetSanctuary), 0),
+		makeEffectDesc("Overlay:Entangle", wrap(fxSetEntangle), 0),
+		makeEffectDesc("Overlay:MinorGlobe", wrap(fxSetMinorGlobe), 0),
+		makeEffectDesc("Overlay:ShieldGlobe", wrap(fxSetShieldGlobe), 0),
+		makeEffectDesc("Overlay:Web", wrap(fxSetWeb), 0),
+		makeEffectDesc("Overlay:Grease", wrap(fxSetGrease), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

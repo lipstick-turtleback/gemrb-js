@@ -3571,3 +3571,54 @@ test("State:Blur dead veto + Stat:SetStat translation (FXOpcodes.cpp:2808,8128)"
 	D("Stat:SetStat").fn(c, c, fx({ Parameter1: 50, Parameter2: 400 | (MOD_TYPE.ABSOLUTE << 16) }));
 	assert.equal(c.getStat(IE.IE_ENCUMBRANCE), 50);
 });
+
+// ── overlay opcodes (round 612) ─────────────────────────────────────────────
+
+test("Overlay globes dead veto + entangle/grease/web free-action veto (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ShieldGlobe / MinorGlobe: dead veto
+	for (const [name, stat] of [
+		["Overlay:ShieldGlobe", IE.IE_SHIELDGLOBE],
+		["Overlay:MinorGlobe", IE.IE_MINORGLOBE],
+	]) {
+		const dead = wiredActor(reg);
+		dead.stateSet(IE.STATE_DEAD);
+		assert.equal(D(name).fn(dead, dead, fx({})), FX_RESULT.NOT_APPLIED, `${name} dead veto`);
+		const a = wiredActor(reg);
+		D(name).fn(a, a, fx({}));
+		assert.ok(a.getStat(stat) & 1, `${name} bit set`);
+	}
+	// Entangle: free action veto + stat
+	const fa = wiredActor(reg);
+	fa.setSpellState(OpcodeParams.SS_FREEACTION);
+	assert.equal(D("Overlay:Entangle").fn(fa, fa, fx({})), FX_RESULT.NOT_APPLIED);
+	const e = wiredActor(reg);
+	D("Overlay:Entangle").fn(e, e, fx({ Parameter2: 0 }));
+	assert.equal(e.getStat(IE.IE_ENTANGLE), 1, "entangle defaults to 1");
+	// Grease: spell state + stat
+	const g = wiredActor(reg);
+	D("Overlay:Grease").fn(g, g, fx({}));
+	assert.ok(g.hasSpellState(OpcodeParams.SS_GREASE));
+	assert.equal(g.getStat(IE.IE_GREASE), 1);
+	// Web: held + helpless
+	const w = wiredActor(reg);
+	D("Overlay:Web").fn(w, w, fx({}));
+	assert.ok(w.hasSpellState(OpcodeParams.SS_WEB));
+	assert.equal(w.getStat(IE.IE_HELD), 1);
+	assert.ok(w.stateGet(IE.STATE_HELPLESS), "helpless");
+});
+
+test("Overlay:Sanctuary non-stacking + stat (FXOpcodes.cpp:4991)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => true };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "Overlay:Sanctuary");
+	const a = wiredActor(reg);
+	const res = D.fn(a, a, fx({ Parameter2: 0 }));
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.hasSpellState(OpcodeParams.SS_SANCTUARY));
+	assert.equal(a.getStat(IE.IE_SANCTUARY), 1, "defaults to 1");
+	// second apply → NOT_APPLIED (already set)
+	assert.equal(D.fn(a, a, fx({ Parameter2: 1 })), FX_RESULT.NOT_APPLIED);
+});
