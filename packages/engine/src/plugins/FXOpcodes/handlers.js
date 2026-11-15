@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 81% (partial)
+// Readiness: 82% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3475,6 +3475,100 @@ function fxApplyEffectRepeat(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_add_effects_list (op 0x146 "ApplyEffectsList", FXOpcodes.cpp:8273) — IWD
+// targeting then apply the spell (point-targeted for demon summoning).
+function fxAddEffectsList(owner, target, fx, ctx) {
+	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.Target !== FX_TARGET.SELF) {
+		ctx.applySpell?.(fx.Resource, target, owner, fx.Power);
+	} else {
+		ctx.applySpellPoint?.(fx.Resource, target.getCurrentArea(), fx.Pos, owner, fx.Power);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_activate_spell_sequencer (op 0x102, FXOpcodes.cpp:7197) — cast the 1-4
+// stored spells then expire the sequencer store effect.
+function fxActivateSpellSequencer(owner, target, fx) {
+	if (owner?.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
+	const sequencer = owner.fxqueue.hasEffect("Sequencer:Store");
+	if (!sequencer) return FX_RESULT.NOT_APPLIED;
+	for (const res of [
+		sequencer.Resource,
+		sequencer.Resource2,
+		sequencer.Resource3,
+		sequencer.Resource4,
+	]) {
+		owner.directlyCastSpell(target, res, fx.CasterLevel, false, false);
+	}
+	sequencer.TimingMode = FX_DURATION.JUST_EXPIRED;
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_projectile (op 0x111, FXOpcodes.cpp:7466) — clean up projectiles in
+// radius; mode 2 a single type, 0/1 a 2da list (clearair default).
+function fxRemoveProjectile(owner, target, fx, ctx) {
+	const area = target ? target.getCurrentArea() : owner.getCurrentArea();
+	if (!area) return FX_RESULT.NOT_APPLIED;
+	const handle = (projectile) => {
+		ctx.cleanupProjectile?.(area, fx.Pos, projectile);
+		if (target) target.fxqueue.removeAllEffectsWithProjectile(projectile);
+	};
+	let listref;
+	switch (fx.Parameter2) {
+		case 0:
+			listref = "clearair";
+			break;
+		case 1:
+			listref = fx.Resource;
+			break;
+		case 2:
+			handle(fx.Parameter1);
+			return FX_RESULT.NOT_APPLIED;
+		default:
+			return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.Resource) listref = fx.Resource; // ee additional 2da
+	const list = ctx.getProjectileList?.(listref) ?? [];
+	for (const projectile of list) handle(projectile);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_monster_summoning (op 0x7f, FXOpcodes.cpp:4130) — the MONSUM/ANISUM 2da
+// table by Parameter2; 5-9 hostile, else friendly.
+const MONSTER_SUMMONING_2DA = [
+	"MONSUM01",
+	"MONSUM02",
+	"MONSUM03",
+	"ANISUM01",
+	"ANISUM02",
+	"MONSUM01",
+	"MONSUM02",
+	"MONSUM03",
+	"ANISUM01",
+	"ANISUM02",
+];
+function fxMonsterSummoning(owner, target, fx, ctx) {
+	if (!owner) return FX_RESULT.NOT_APPLIED;
+	if (!owner.getCurrentArea()) return FX_RESULT.APPLIED;
+	const level = fx.Parameter1;
+	let table;
+	if (fx.Resource) table = fx.Resource;
+	else if (fx.Parameter2 >= MONSTER_SUMMONING_2DA.length) table = "ANISUM03";
+	else table = MONSTER_SUMMONING_2DA[fx.Parameter2];
+	const refs = ctx.gameData?.getResRefFrom2DA?.(table) ?? {};
+	const monster = refs.monster ?? "";
+	let hit = refs.hit ?? "";
+	if (!hit) hit = fx.Resource2;
+	const newfx = target?.fxqueue?.createUnsummonEffect?.(fx) ?? null;
+	const eamod = fx.Parameter2 >= 5 && fx.Parameter2 <= 9 ? EAM_ENEMY : EAM_ALLY;
+	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+	ctx.summonCreature?.(monster, hit, caster, target, fx.Pos, eamod, level, newfx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4097,6 +4191,14 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ApplyEffect", wrap(fxApplyEffect), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("ApplyEffectCurse", wrap(fxApplyEffectCurse), 0),
 		makeEffectDesc("ApplyEffectRepeat", wrap(fxApplyEffectRepeat), 0),
+		makeEffectDesc("ApplyEffectsList", wrap(fxAddEffectsList), 0),
+		makeEffectDesc(
+			"Sequencer:Activate",
+			wrap(fxActivateSpellSequencer),
+			EFFECT_FLAGS.PRESET_TARGET,
+		),
+		makeEffectDesc("RemoveProjectile", wrap(fxRemoveProjectile), 0),
+		makeEffectDesc("MonsterSummoning", wrap(fxMonsterSummoning), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

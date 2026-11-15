@@ -4873,3 +4873,72 @@ test("ApplyEffect/ApplyEffectCurse/ApplyEffectRepeat (FXOpcodes.cpp:5372,7618,74
 		.fn(f, f, fx({ Resource: "X", Parameter2: 0, Duration: 50 }));
 	assert.equal(repeats.length, 1, "applied at tick 0");
 });
+
+// ── effects-list/sequencer-activate/remove-projectile/monster-summoning (r634) ─
+
+test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ApplyEffectsList: targeting fail → NOT_APPLIED
+	const a = wiredActor(reg);
+	a.fxqueue = { checkIWDTargeting: () => false };
+	assert.equal(D("ApplyEffectsList").fn(a, a, fx({})), FX_RESULT.NOT_APPLIED);
+	// ApplyEffectsList: Target != SELF → applySpell
+	const spells = [];
+	const b = wiredActor(reg);
+	b.fxqueue = { checkIWDTargeting: () => true };
+	const actx = { ...ctx, applySpell: (res) => spells.push(res) };
+	buildFxOpcodes(actx)
+		.find((d) => d.name === "ApplyEffectsList")
+		.fn(b, b, fx({ Resource: "SPWI1", Target: 2 }));
+	assert.deepEqual(spells, ["SPWI1"]);
+	// Sequencer:Activate: no sequencer → NOT_APPLIED
+	const owner = wiredActor(reg);
+	owner.fxqueue = { hasEffect: () => null };
+	assert.equal(D("Sequencer:Activate").fn(owner, owner, fx({})), FX_RESULT.NOT_APPLIED);
+	// Sequencer:Activate: casts 4 spells + expires
+	const casts = [];
+	const seq = { Resource: "S1", Resource2: "S2", Resource3: "S3", Resource4: "S4", TimingMode: 0 };
+	owner.fxqueue = { hasEffect: () => seq };
+	owner.directlyCastSpell = (t, res) => casts.push(res);
+	D("Sequencer:Activate").fn(owner, owner, fx({ CasterLevel: 5 }));
+	assert.deepEqual(casts, ["S1", "S2", "S3", "S4"]);
+	assert.equal(seq.TimingMode, FX_DURATION.JUST_EXPIRED);
+	// RemoveProjectile: no area → NOT_APPLIED
+	const noArea = wiredActor(reg);
+	assert.equal(D("RemoveProjectile").fn(noArea, noArea, fx({})), FX_RESULT.NOT_APPLIED);
+	// RemoveProjectile: mode 2 single projectile
+	const cleaned = [];
+	const c = wiredActor(reg);
+	c.setMap({});
+	c.fxqueue = { removeAllEffectsWithProjectile: (p) => cleaned.push(p) };
+	const pctx = { ...ctx, cleanupProjectile: (area, pos, p) => cleaned.push(p) };
+	buildFxOpcodes(pctx)
+		.find((d) => d.name === "RemoveProjectile")
+		.fn(c, c, fx({ Parameter2: 2, Parameter1: 7, Pos: { x: 1, y: 2 } }));
+	assert.ok(cleaned.includes(7));
+	// MonsterSummoning: no owner → NOT_APPLIED
+	assert.equal(D("MonsterSummoning").fn(null, null, fx({})), FX_RESULT.NOT_APPLIED);
+	// MonsterSummoning: no area → APPLIED
+	const noAreaOwner = wiredActor(reg);
+	assert.equal(D("MonsterSummoning").fn(noAreaOwner, noAreaOwner, fx({})), FX_RESULT.APPLIED);
+	// MonsterSummoning: summon with hostile eamod (Parameter2=5)
+	const summons = [];
+	const so = wiredActor(reg);
+	so.setMap({});
+	const st = wiredActor(reg);
+	st.fxqueue = { createUnsummonEffect: () => null };
+	const sctx = {
+		...ctx,
+		gameData: { getResRefFrom2DA: () => ({ monster: "MON1", hit: "HIT1" }) },
+		summonCreature: (...args) => summons.push(args),
+		getCasterObject: () => null,
+	};
+	buildFxOpcodes(sctx)
+		.find((d) => d.name === "MonsterSummoning")
+		.fn(so, st, fx({ Parameter2: 5, Parameter1: 3 }));
+	assert.equal(summons[0][0], "MON1");
+	assert.equal(summons[0][5], 2, "EAM_ENEMY for Parameter2 5");
+	assert.equal(summons[0][6], 3, "level");
+});

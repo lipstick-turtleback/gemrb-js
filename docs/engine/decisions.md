@@ -2965,3 +2965,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   bypasses), ApplyEffectRepeat (0x110, the frequency modes 0-4 with the
   shorter-duration-duplicate suppression and the IsVariable portrait icon) —
   1 more test group. FXOpcodes.cpp 307/377 (81%).
+
+## 2026-11-15 — round 634: effects-list/sequencer/projectile/monster-summoning (Batch 258)
+
+- Ported 4 opcodes: ApplyEffectsList (0x146, IWD targeting then ApplySpell, or
+  ApplySpellPoint for the SELF demon-summoning case), Sequencer:Activate (0x102,
+  casts the 1-4 stored spells via DirectlyCastSpell then expires the store
+  effect), RemoveProjectile (0x111, the clearair/2da/single-projectile modes with
+  the cleanup + RemoveAllEffectsWithProjectile), MonsterSummoning (0x7f, the
+  MONSUM/ANISUM 2da table by Parameter2 with the 5-9 hostile / else friendly
+  allegiance and the unsummon companion) — 1 more test group. FXOpcodes.cpp
+  311/377 (82%).
