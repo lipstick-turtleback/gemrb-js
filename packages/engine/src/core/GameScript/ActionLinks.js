@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 60% (partial) / 91% (partial)
+// Readiness: 61% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -31,7 +31,14 @@ import {
 import { SearchmapPoint } from "../Region.js";
 import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
-import { DOOR_FOUND, DOOR_SECRET } from "../Scriptable/Door.js";
+import {
+	DOOR_FOUND,
+	DOOR_KEY,
+	DOOR_LOCKED,
+	DOOR_OPEN,
+	DOOR_SECRET,
+	DOOR_TRANSPARENT,
+} from "../Scriptable/Door.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { IF, MAX_SCRIPTS, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { SPL_FLAGS } from "../Spell.js";
@@ -56,7 +63,8 @@ import {
 } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
-const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL, ST_TRAVEL } = ScriptableType;
+const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL, ST_TRAVEL, ST_PROXIMITY, ST_TRIGGER } =
+	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 const FLEE = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
 
@@ -3224,6 +3232,71 @@ export const actionLinksBatch = [
 		"savelocation",
 		(sender, action, runtime) => {
 			runtime.variables.setPointVariable(sender, action.string0Parameter, action.pointParameter);
+		},
+		0,
+	],
+	// SetDoorFlag (Actions.cpp:2403–2436) — unverified, mechanically translated:
+	[
+		"setdoorflag",
+		(sender, action, runtime) => {
+			const door = runtime.matching.getScriptableFromObject(sender, action);
+			if (door?.Type !== ST_DOOR) return;
+			let flag = action.int0Parameter;
+			// special flags handled via their setters
+			if (flag & DOOR_LOCKED) {
+				flag &= ~DOOR_LOCKED;
+				door.setDoorLocked(action.int1Parameter !== 0, false);
+			}
+			if (flag & DOOR_OPEN) {
+				flag &= ~DOOR_OPEN;
+				door.setDoorOpen(action.int1Parameter !== 0, false, 0);
+			}
+			// iwd2 flag bit difference (FixIWD2DoorFlags): DOOR_KEY requests SEETHROUGH
+			if (runtime.hasFeature(GFFlags.RULES_3ED) && flag === DOOR_KEY) flag = DOOR_TRANSPARENT;
+			if (action.int1Parameter) door.Flags |= flag;
+			else door.Flags &= ~flag;
+			if (flag & DOOR_TRANSPARENT) door.updateDoor();
+		},
+		0,
+	],
+	// Activate (Actions.cpp:2764–2788) — unverified, mechanically translated:
+	[
+		"activate",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return; // area-animation AmbientActivateCore deferred
+			if (tar.Type === ST_ACTOR) {
+				tar.unhide();
+				return;
+			}
+			if (tar.Type === ST_CONTAINER) {
+				tar.Flags &= ~CONT_DISABLED; // PST
+				return;
+			}
+			if (tar.Type === ST_PROXIMITY || tar.Type === ST_TRAVEL || tar.Type === ST_TRIGGER) {
+				tar.Flags &= ~256 /* TRAP_DEACTIVATED */;
+			}
+		},
+		0,
+	],
+	// Deactivate (Actions.cpp:2790–2815) — unverified, mechanically translated:
+	[
+		"deactivate",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return; // area-animation AmbientActivateCore deferred
+			if (tar.Type === ST_ACTOR) {
+				tar.hide();
+				return;
+			}
+			// PST deactivates containers, IWD doesn't (ar9705 chests)
+			if (tar.Type === ST_CONTAINER && !runtime.hasFeature(GFFlags.SPECIFIC_DMG_BONUS)) {
+				tar.Flags |= CONT_DISABLED;
+				return;
+			}
+			if (tar.Type === ST_PROXIMITY || tar.Type === ST_TRAVEL || tar.Type === ST_TRIGGER) {
+				tar.Flags |= 256 /* TRAP_DEACTIVATED */;
+			}
 		},
 		0,
 	],

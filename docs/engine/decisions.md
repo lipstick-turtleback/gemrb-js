@@ -2283,3 +2283,11 @@ clampToOrientation), SetSavedLocation (iwd2 zero-point→current pos, pst given 
 TeleportParty (game.movePCs + moveFamiliars), SaveLocation (setPointVariable). Verified no
 dupes/prefix-order. Actions.cpp portPercent 59→60 (~297/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-15 — round 757: transcription push — door-flag/activate batch (+3)
+
+Transcribed +3 unchecked handlers: SetDoorFlag (DOOR_LOCKED/DOOR_OPEN via setters, iwd2
+DOOR_KEY→DOOR_TRANSPARENT, Flags set/clear + updateDoor), Activate / Deactivate (actor
+unhide/hide, container CONT_DISABLED with SPECIFIC_DMG_BONUS guard, region TRAP_DEACTIVATED=256;
+area-animation AmbientActivateCore arm deferred). Verified no dupes/prefix-order. Actions.cpp
+portPercent 60→61 (~300/511). Full suite (3195) + real-data + lint + web green.
