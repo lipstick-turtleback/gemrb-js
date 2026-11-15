@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 89% (partial) / 68% (partial)
+// Readiness: 90% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2970,9 +2970,36 @@ export class Actor extends Movable {
 		this.currentStance.shadow = [];
 	}
 
-	/** CommandActor (Actor.cpp) — STUB, not yet ported. */
+	/** CommandActor (Actor.cpp:3808–3840) — mechanical port, unverified (GUI command + command sound). */
 	commandActor(action, clearPath) {
-		console.warn("not implemented: Actor.CommandActor");
+		console.warn("unverified, mechanically translated: Actor.CommandActor");
+		this.clearActions(); // stop what you were doing
+		if (clearPath) this.clearPath(true);
+		this.addAction(action); // now do this new thing
+		// pst uses a slider in lieu of buttons, so the frequency value is off by 1
+		const freq = (this.svc().commandSndFreq ?? 0) + (this.svc().pstflags ? 1 : 0);
+		switch (freq) {
+			case 1:
+				return;
+			case 2:
+				if (this.playedCommandSound) return;
+				this.playedCommandSound = true;
+				break; // intentional fallthrough in upstream; PST check below
+			case 3:
+				// PST has 4 states and rare sounds
+				if (this.svc().pstflags && RAND(1, 100) > 50) return;
+				break;
+			case 4:
+				if (this.svc().pstflags && RAND(1, 100) > 80) return;
+				break;
+			default:
+				break;
+		}
+		if (this.services.getFirstSelectedPC?.(false) === this) {
+			// bg2 uses up the traditional space for rare select sound slots for more command sounds
+			const numCommands = this.services.gameData?.getVBData?.("COMMAND_COUNT") ?? 0;
+			this.verbalConstant(this.services.verbalCommand, numCommands, 4 /* DS_CIRCLE */);
+		}
 	}
 
 	/** CopyPortrait (Actor.cpp:6478–6485) — mechanical port, unverified. */
@@ -3821,9 +3848,42 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.InitStatsOnLoad");
 	}
 
-	/** Interact (Actor.cpp) — STUB, not yet ported. */
+	/** Interact (Actor.cpp:3514–3551) — mechanical port, unverified (insult/compliment banter). */
 	interact(type) {
-		console.warn("not implemented: Actor.Interact");
+		console.warn("unverified, mechanically translated: Actor.Interact");
+		let start;
+		let queue = false;
+		switch (type & 0xff) {
+			case 1: // I_INSULT
+				start = this.services.verbalInsult;
+				break;
+			case 2: // I_COMPLIMENT
+				start = this.services.verbalCompliment;
+				break;
+			case 3: // I_SPECIAL
+				start = this.services.verbalSpecial;
+				break;
+			case 4: // I_INSULT_RESP
+				start = this.services.verbalResp2Insult;
+				queue = true;
+				break;
+			case 5: // I_COMPL_RESP
+				start = this.services.verbalResp2Compliment;
+				queue = true;
+				break;
+			default:
+				return;
+		}
+		let choices;
+		if (type & 0xff00) {
+			// PST style fixed slots
+			start += ((type & 0xff00) >> 8) - 1;
+			choices = 1;
+		} else {
+			// BG1 style random slots
+			choices = 3;
+		}
+		this.verbalConstant(start, choices, queue ? 8 /* DS_QUEUE */ : 0);
 	}
 
 	/** InvalidSpellTarget (Actor.cpp) — STUB, not yet ported. */
@@ -4147,9 +4207,84 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.RefreshPCStats");
 	}
 
-	/** ReinitQuickSlots (Actor.cpp) — STUB, not yet ported. */
+	/** ReinitQuickSlots (Actor.cpp:5993–6099) — mechanical port, unverified (refill/reset quickslots). */
 	reinitQuickSlots() {
-		console.warn("not implemented: Actor.ReinitQuickSlots");
+		console.warn("unverified, mechanically translated: Actor.ReinitQuickSlots");
+		if (!this.PCStats) return;
+		const Inv = this.inventory.constructor;
+		const quickSlot = Inv.getQuickSlot();
+		const qslots = this.PCStats.QSlots ?? [];
+		let i = qslots.length;
+		while (i--) {
+			let slot;
+			const which = this.iWD2GemrbQslot(i);
+			switch (which) {
+				case 16:
+				case 17:
+				case 18:
+				case 19: // ACT_WEAPON1-4
+					this.checkWeaponQuickSlot(which - 16);
+					slot = 0;
+					break;
+				case 9: // ACT_QSLOT1
+					slot = quickSlot;
+					break;
+				case 11: // ACT_QSLOT2
+					slot = quickSlot + 1;
+					break;
+				case 12: // ACT_QSLOT3
+					slot = quickSlot + 2;
+					break;
+				case 10: // ACT_QSLOT4
+					slot = quickSlot + 3;
+					break;
+				case 31: // ACT_QSLOT5
+					slot = quickSlot + 4;
+					break;
+				case 60: // ACT_IWDQITEM
+					slot = quickSlot;
+					break;
+				case 61:
+					slot = quickSlot + 1;
+					break;
+				case 62:
+					slot = quickSlot + 2;
+					break;
+				case 63:
+					slot = quickSlot + 3;
+					break;
+				case 64:
+					slot = quickSlot + 4;
+					break;
+				default:
+					slot = 0;
+			}
+			if (!slot) continue;
+			// if magic items are equipped the equipping info doesn't change (afaik)
+			// if slot is empty, reset quickslot to 0xffff/0xffff
+			if (this.inventory.isSlotEmpty(slot)) {
+				this.setupQuickSlot(which, 0xffff, 0xffff);
+			} else {
+				const si = this.PCStats.getSlotAndIndex?.(which) ?? { idx: 0, headerIndex: 0 };
+				if (si.idx !== slot || si.headerIndex === 0xffff) {
+					// if slot just became filled, set it to filled
+					this.setupQuickSlot(which, slot, 0);
+				}
+			}
+		}
+		// these are always present
+		this.checkWeaponQuickSlot(0);
+		this.checkWeaponQuickSlot(1);
+		const weapSlotCount = this.services.weapSlotCount ?? 2;
+		if (weapSlotCount > 2) {
+			for (let j = 2; j < weapSlotCount; j++) this.checkWeaponQuickSlot(j);
+		} else {
+			// disabling quick weapon slots for certain classes
+			for (let j = 0; j < 2; j++) {
+				const which = 18 + j; // ACT_WEAPON3 + i
+				if (qslots[j + 3] !== which) this.setupQuickSlot(which, 0xffff, 0xffff);
+			}
+		}
 	}
 
 	/** RemoveVVCells (Actor.cpp:9258–9268) — mechanical port, unverified. */
@@ -4795,10 +4930,42 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.UpdateDrawingRegion");
 	}
 
-	/** UpdateDrawingState (Actor.cpp) — STUB, not yet ported. */
+	/** UpdateDrawingState (Actor.cpp:8568–8604) — mechanical port, unverified (VVC queue advance). */
 	updateDrawingState() {
-		console.warn("not implemented: Actor.UpdateDrawingState");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.UpdateDrawingState");
+		const queue = this.vfxQueue ?? [];
+		for (let i = 0; i < queue.length; ) {
+			const vvc = queue[i];
+			// skip two overlays if fx_disable_overlay_modifier is in effect (bg2 demi-liches)
+			if (
+				this.Modified[IE.IE_DISABLEOVERLAY] &&
+				(vvc.ResName === this.services.overrideVVC?.(this, 1 /* OV_BOUNCE */) ||
+					vvc.ResName === this.services.overrideVVC?.(this, 2 /* OV_SPELLTRAP */))
+			) {
+				i++;
+				continue;
+			}
+			if ((vvc.SequenceFlags & 1) /* IE_VVC_STATIC */ === 0) {
+				vvc.setPos?.(this.Pos);
+			}
+			const endReached = vvc.updateDrawingState?.(this.getOrientation());
+			if (endReached) {
+				// make sure to delete only one element from the multimap
+				const arr = this.vfxDict.get(vvc.ResName);
+				if (arr) {
+					const k = arr.indexOf(vvc);
+					if (k >= 0) arr.splice(k, 1);
+					if (!arr.length) this.vfxDict.delete(vvc.ResName);
+				}
+				queue.splice(i, 1);
+				continue;
+			}
+			if (!vvc.active) vvc.setPhase?.(2 /* P_RELEASE */);
+			i++;
+		}
+		if (!this.advanceAnimations?.()) return false;
+		this.updateDrawingRegion();
+		return true;
 	}
 
 	/** UpdateFatigue (Actor.cpp) — STUB, not yet ported. */
@@ -4823,10 +4990,48 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** VerbalConstant (Actor.cpp) — STUB, not yet ported. */
+	/** VerbalConstant (Actor.cpp:3577–3611) — mechanical port, unverified (soundset wav vs strref). */
 	verbalConstant(start, count, flags) {
-		console.warn("not implemented: Actor.VerbalConstant");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.VerbalConstant");
+		const vcMap = this.services.vcMap ?? [];
+		const vb = vcMap[start] ?? start;
+		if (vb !== (this.services.verbalDie ?? 0)) {
+			// can't talk when dead
+			if (this.Modified[IE.IE_STATE_ID] & IE.STATE_CANTLISTEN) return false;
+		}
+		const f = flags ^ (1 | 2 | 4); // DS_CONSOLE | DS_SPEECH | DS_CIRCLE
+		// if we are main character (has SoundSet) we have to check a corresponding wav file exists
+		let found = false;
+		if (this.PCStats?.SoundSet) {
+			const soundRef = { ref: "" };
+			let n = count;
+			do {
+				n--;
+				const firstVB = vb;
+				this.getVerbalConstantSound(soundRef, firstVB + n);
+				const soundFolder = this.getSoundFolder(1, soundRef.ref);
+				if (
+					this.services.gameData?.exists?.(soundFolder, this.services.ieWavClassId, true) ||
+					this.services.gameData?.exists?.(soundFolder, this.services.ieOggClassId, true)
+				) {
+					this.services.displayStringCoreVC?.(
+						this,
+						firstVB + RAND(0, n),
+						f | 16 | 32 /* DS_CONST | DS_RESOLVED */,
+					);
+					found = true;
+					break;
+				}
+			} while (n > 0);
+		} else {
+			// if we are anyone else we have to check there is a corresponding strref
+			const str = this.getVerbalConstant(vb, count);
+			if (str != null && str !== -1) {
+				this.services.displayStringCore?.(this, str, f);
+				found = true;
+			}
+		}
+		return found;
 	}
 
 	/** WasClass (Actor.cpp:11640–11652) — mechanical port, unverified. */

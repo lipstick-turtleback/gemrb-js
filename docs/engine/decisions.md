@@ -1562,3 +1562,16 @@ excuse checks), IdleActions (idle fidget / existence sounds), CheckSpellDisrupti
 (concentration check — simple/EE/IWD2 modes). IE_ANI/IF/MC_IGNORE_INHIBIT_AI constants
 used with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
 88→89. Running totals: 360 mechanical ports, 73 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 693: bulk mechanical translation — Actor (batch 10, interact/verbal)
+
+Continued the Actor bulk translation (owner strategy). **5 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): Interact (insult/compliment banter, PST fixed vs BG1 random slots),
+VerbalConstant (soundset wav vs strref dispatch), CommandActor (GUI command + command
+sound), ReinitQuickSlots (refill/reset quickslots with the ACT_QSLOT/ACT_WEAPON/
+ACT_IWDQITEM mapping), UpdateDrawingState (VVC queue advance + overlay disable). ACT_*
+quickslot constants dug from PCStatStruct.h and inlined with cites. Fixed a
+noParameterAssign lint error in VerbalConstant. Full suite (3195) + lint + web build stay
+green. Actor.cpp portPercent 89→90. Running totals: 365 mechanical ports, 68 untouched
+stubs (all in Actor.js).
