@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Inventory.cpp core/Inventory.h
 // Purpose: Inventory implementation for core engine behavior.
-// Readiness: 62% (partial) / 57% (partial)
+// Readiness: 68% (partial) / 57% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1029,59 +1029,401 @@ export class Inventory {
 		return SLOT_FIST;
 	}
 
-	/** AddSlotEffects (Inventory.cpp) — STUB, not yet ported. */
+	/** AddSlotEffects (Inventory.cpp:173–200) — mechanical port, unverified. */
 	addSlotEffects(index) {
-		console.warn("not implemented: Inventory.AddSlotEffects");
+		console.warn("unverified, mechanically translated: Inventory.AddSlotEffects");
+		const ptr = this.#getItemPointer(index);
+		if (!ptr) return; // invalid item equipped
+		const { item: itm } = ptr;
+		this.ItemExcl |= itm.ItemExcl;
+		const pos = Math.floor(itm.ItemType / 32);
+		const bit = itm.ItemType % 32;
+		if (pos < 8) this.ItemTypes[pos] |= 1 << bit;
+		const gradient = itm.getWieldedGradient?.() ?? 0xffff;
+		if (gradient !== 0xffff) this.Owner?.setBase(IE.IE_COLORS, gradient);
+		// equipping effects — always refresh (eqfx may be null but self-applied block exists)
+		this.Owner?.addEffects?.(itm.getEffectBlock?.(this.Owner, this.Owner.Pos, -1, index, 0));
+		// gui paperdoll animation changes
+		if (this.Owner?.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** BreakItemSlot (Inventory.cpp) — STUB, not yet ported. */
+	/** BreakItemSlot (Inventory.cpp:1706–1732) — mechanical port, unverified. */
 	breakItemSlot(slot) {
-		console.warn("not implemented: Inventory.BreakItemSlot");
+		console.warn("unverified, mechanically translated: Inventory.BreakItemSlot");
+		const ptr = this.#getItemPointer(slot);
+		if (!ptr) return;
+		const { item: itm } = ptr;
+		let newItem;
+		// magic weapon slot / pst (no breaking) / ranged weapons: just remove, don't break
+		if (
+			slot === SLOT_MAGIC ||
+			this.svc().hasFeature(GFFlags.HAS_PICK_SOUND) ||
+			this.Owner?.weaponInfo[this.Owner.usedLeftHand]?.wflags & 2 /* WEAPON_RANGED */
+		) {
+			newItem = "";
+		} else {
+			newItem = itm.ReplacementItem;
+		}
+		// depends on setSlotItemRes using setSlotItem
+		this.setSlotItemRes(newItem, slot, 0, 0, 0);
+		const slotEffects = this.svc().querySlotEffects(slot);
+		let replaced = false;
+		if (slotEffects === SLOT_EFFECT.MELEE) {
+			replaced = this.equipBestWeapon(EQUIP.MELEE);
+		} else if (slotEffects === SLOT_EFFECT.MISSILE) {
+			replaced = this.equipBestWeapon(EQUIP.RANGED);
+		}
+		if (!replaced) this.cacheAllWeaponInfo();
 	}
 
-	/** CacheAllWeaponInfo (Inventory.cpp) — STUB, not yet ported. */
+	/** CacheAllWeaponInfo (Inventory.cpp:1406–1417) — mechanical port, unverified. */
 	cacheAllWeaponInfo() {
-		console.warn("not implemented: Inventory.CacheAllWeaponInfo");
+		console.warn("unverified, mechanically translated: Inventory.CacheAllWeaponInfo");
+		this.cacheWeaponInfo(false);
+		if (this.Owner?.isDualWielding?.()) {
+			this.cacheWeaponInfo(true);
+		} else {
+			const wi = this.Owner.weaponInfo[1];
+			wi.extHeader = null;
+			wi.item = null;
+			wi.wflags = 0;
+		}
 	}
 
-	/** CacheWeaponInfo (Inventory.cpp) — STUB, not yet ported. */
+	/** CacheWeaponInfo (Inventory.cpp:1419–1548) — mechanical port, unverified. */
 	cacheWeaponInfo(leftOrRight) {
-		console.warn("not implemented: Inventory.CacheWeaponInfo");
+		console.warn("unverified, mechanically translated: Inventory.CacheWeaponInfo");
+		const wi = this.Owner.weaponInfo[leftOrRight ? 1 : 0];
+		wi.slot = this.getEquippedSlot();
+		let ranged =
+			(this.svc().querySlotEffects(wi.slot) & SLOT_EFFECT.MISSILE) === SLOT_EFFECT.MISSILE;
+		wi.extHeader = null;
+		wi.item = null;
+		wi.wflags = 0;
+		let weapon;
+		if (ranged) {
+			weapon = this.getSlotItem(wi.slot); // actually the projectile
+		} else {
+			const used = this.getUsedWeapon(leftOrRight);
+			weapon = used.item;
+			wi.slot = used.slot;
+		}
+		if (!weapon) return;
+		const item = this.svc().getItem(weapon.ItemResRef);
+		if (!item) return;
+		wi.item = item;
+		wi.itemflags = weapon.Flags;
+		wi.critmulti = this.services.getCriticalMultiplier?.(item.ItemType) ?? 2;
+		wi.critrange = this.services.getCriticalRange?.(item.ItemType) ?? 20;
+		// fetch info from the selected weapon/ammo header
+		let headerIdx = 0;
+		if (item.getExtHeaderCount() > 1) {
+			if (this.Owner.PCStats) {
+				headerIdx = this.Owner.PCStats.getHeaderForSlot?.(wi.slot) ?? -1;
+				if (headerIdx === -1) headerIdx = 0; // not a quickslot (offhand/shield)
+			} else {
+				headerIdx = this.EquippedHeader;
+				if (!item.getExtHeader(headerIdx)) headerIdx = 0;
+			}
+		}
+		const hittingHeader = item.getExtHeader(headerIdx);
+		if (!hittingHeader) return; // e.g. moonblade with no headers
+		if (hittingHeader.AttackType === ITEM_AT.PROJECTILE) ranged = true; // throwing weapon
+		if (ranged) {
+			wi.backstabbing = hittingHeader.RechargeFlags & 0x01000000; // IE_ITEM_BACKSTAB
+			wi.wflags = 2; // WEAPON_RANGED
+			// data we need from the launcher (range/bonuses come from the bow)
+			const launcher = this.getUsedWeapon(false).item;
+			const launcherItem = launcher ? this.svc().getItem(launcher.ItemResRef) : null;
+			const launcherHeader = launcherItem?.getExtHeader(0);
+			if (launcherHeader) {
+				wi.range = launcherHeader.Range + 1;
+				if (launcher.ItemResRef !== weapon.ItemResRef) {
+					wi.launcherDmgBonus = launcherHeader.DamageBonus;
+					wi.launcherTHAC0Bonus = launcherHeader.THAC0Bonus;
+				} else {
+					wi.launcherDmgBonus = 0;
+					wi.launcherTHAC0Bonus = 0;
+				}
+				wi.itemtype = launcherItem.ItemType;
+				wi.prof = launcherItem.WeaProf;
+				wi.enchantment = Math.max(item.Enchantment, launcherItem.Enchantment);
+				if (launcherHeader.RechargeFlags & 0x20000 /* IE_ITEM_KEEN */) wi.critrange--;
+			}
+		} else {
+			wi.wflags = 1; // WEAPON_MELEE
+			if (leftOrRight && this.Owner.isDualWielding?.()) wi.wflags |= 16; // WEAPON_LEFTHAND
+			wi.enchantment = item.Enchantment;
+			wi.itemtype = item.ItemType;
+			wi.prof = item.WeaProf;
+			wi.launcherDmgBonus = 0;
+			wi.launcherTHAC0Bonus = 0;
+			wi.backstabbing =
+				!(item.UsabilityBitmask & 0x400000) || Boolean(hittingHeader.RechargeFlags & 0x01000000);
+			wi.range = hittingHeader.Range + 1;
+			if (IWD2) wi.backstabbing = true; // iwd2 doesn't set the usability mask
+		}
+		// these flags are set by the launcher, not ammo
+		if (hittingHeader.RechargeFlags & 1) wi.wflags |= 32; // USESTRENGTH
+		if (hittingHeader.RechargeFlags & 4) wi.wflags |= 64; // USESTRENGTH_DMG
+		if (hittingHeader.RechargeFlags & 8) wi.wflags |= 128; // USESTRENGTH_HIT
+		if (hittingHeader.RechargeFlags & 16) wi.wflags |= 256; // FINESSE
+		if (hittingHeader.RechargeFlags & 2) wi.wflags |= 0x40000; // BREAKABLE
+		wi.wflags |= hittingHeader.RechargeFlags & (0x20000 | 0x10000); // KEEN | BYPASS
+		if (hittingHeader.RechargeFlags & 0x20000 /* IE_ITEM_KEEN */) wi.critrange--;
+		if (hittingHeader.Location !== ITEM_LOC.WEAPON) return;
+		wi.extHeader = hittingHeader;
 	}
 
-	/** CanEquipRanged (Inventory.cpp) — STUB, not yet ported. */
+	/**
+	 * CanEquipRanged (Inventory.cpp:1754–1782) — mechanical port, unverified.
+	 * The upstream `int& maxDamage` / `ieDword& bestSlot` out-params become the
+	 * returned `{ maxDamage, bestSlot, ok }`.
+	 */
 	canEquipRanged(maxDamage, bestSlot) {
-		console.warn("not implemented: Inventory.CanEquipRanged");
-		return false;
+		console.warn("unverified, mechanically translated: Inventory.CanEquipRanged");
+		let md = maxDamage;
+		let bs = bestSlot;
+		const maxSlot = this.Slots.length;
+		for (let i = 0; i < maxSlot; i++) {
+			// only ranged weapons and ranged melee weapons (throwing daggers)
+			if (!(i >= SLOT_RANGED && i < LAST_RANGED) && !(i >= SLOT_MELEE && i < LAST_MELEE)) continue;
+			const ptr = this.#getItemPointer(i);
+			if (!ptr) continue;
+			const { creItem: slot, item: itm } = ptr;
+			// cannot change equipment when holding a cursed weapon
+			if (slot.Flags & IE_INV_ITEM.CURSED) {
+				return { maxDamage: md, bestSlot: SLOT_FIST, ok: false };
+			}
+			const damage = itm.getDamagePotential?.(true) ?? -1;
+			if (damage > md) {
+				bs = i;
+				md = damage;
+			}
+		}
+		return { maxDamage: md, bestSlot: bs, ok: md !== -1 };
 	}
 
-	/** CanUseShieldSlot (Inventory.cpp) — STUB, not yet ported. */
+	/** CanUseShieldSlot (Inventory.cpp:2002–2015) — mechanical port, unverified. */
 	canUseShieldSlot(slot, ranged) {
-		console.warn("not implemented: Inventory.CanUseShieldSlot");
-		return 0;
+		console.warn("unverified, mechanically translated: Inventory.CanUseShieldSlot");
+		const item = this.getSlotItem(slot);
+		if (!item) return HCStrings.count;
+		if (item.Flags & IE_INV_ITEM.TWOHANDED) return HCStrings.TwohandedUsed;
+		if (item.Flags & IE_INV_ITEM.NOT_OFFHAND) return HCStrings.TwohandedUsed;
+		if (ranged) return HCStrings.NoRangedOffhand;
+		return HCStrings.count;
 	}
 
-	/** DropItemAtLocation (Inventory.cpp) — STUB, not yet ported. */
+	/** DropItemAtLocation (Inventory.cpp:794–838) — mechanical port, unverified. */
 	dropItemAtLocation(slot, flags, map, loc) {
-		console.warn("not implemented: Inventory.DropItemAtLocation");
-		return false;
+		console.warn("unverified, mechanically translated: Inventory.DropItemAtLocation");
+		if (!map) return false;
+		const isSlotDroppable = (aSlot) => {
+			// these slots never drop the item
+			if (aSlot === SLOT_FIST || aSlot === SLOT_MAGIC) return false;
+			const item = this.Slots[aSlot];
+			if (!item) return false;
+			// to drop undroppable items, set IE_INV_UNDROPPABLE in flags
+			if (((flags ^ IE_INV_ITEM.UNDROPPABLE) & item.Flags) !== flags) return false;
+			return true;
+		};
+		let s = slot;
+		if (s === -1) {
+			// pick the first available item (slots.ids order)
+			for (let idx = 0; idx < this.Slots.length; idx++) {
+				if (isSlotDroppable(idx)) {
+					s = idx;
+					break;
+				}
+			}
+			if (s === -1) return false;
+		} else if (s >= this.Slots.length) {
+			return false;
+		} else if (!isSlotDroppable(s)) {
+			return false;
+		}
+		const item = this.Slots[s];
+		map.addItemToLocation?.(loc, item);
+		this.killSlot(s);
+		return true;
 	}
 
-	/** EnforceUsability (Inventory.cpp) — STUB, not yet ported. */
+	/** EnforceUsability (Inventory.cpp:2187–2215) — mechanical port, unverified. */
 	enforceUsability() {
-		console.warn("not implemented: Inventory.EnforceUsability");
+		console.warn("unverified, mechanically translated: Inventory.EnforceUsability");
+		const maxSlot = this.Slots.length;
+		for (let i = 0; i < maxSlot; i++) {
+			let itm = this.Slots[i];
+			if (!itm) continue;
+			if (this.inBackpack(i)) continue;
+			const item = this.svc().getItem(itm.ItemResRef);
+			if (!item) continue;
+			const idx = this.Owner?.unusable?.(item) ?? HCStrings.count;
+			if (idx === HCStrings.count) continue;
+			// pst-only feedback: unusable item placed in backpack or on the ground
+			itm = this.removeItem(i);
+			if (this.addSlotItem(itm, SLOT_ONLYINVENTORY) === ASI.SUCCESS) {
+				this.Owner?.overHead?.setText?.(
+					this.services.getString?.(HCStrings.UnusableDroppedBag),
+					true,
+					true,
+				);
+			} else {
+				this.dropItemAtLocation(i, 0, this.Owner?.getCurrentArea(), this.Owner?.Pos);
+				this.Owner?.overHead?.setText?.(
+					this.services.getString?.(HCStrings.UnusableDroppedGround),
+					true,
+					true,
+				);
+			}
+		}
 	}
 
-	/** EquipBestWeapon (Inventory.cpp) — STUB, not yet ported. */
+	/** EquipBestWeapon (Inventory.cpp:1784–1826) — mechanical port, unverified. */
 	equipBestWeapon(flags) {
-		console.warn("not implemented: Inventory.EquipBestWeapon");
-		return false;
+		console.warn("unverified, mechanically translated: Inventory.EquipBestWeapon");
+		let damage = -1;
+		let bestSlot = SLOT_FIST;
+		const checkAll = (flags & (EQUIP.MELEE | EQUIP.RANGED)) === (EQUIP.MELEE | EQUIP.RANGED);
+		// cannot change equipment when holding magic weapons
+		if (this.Equipped === SLOT_MAGIC - SLOT_MELEE && !(flags & EQUIP.FORCE)) return false;
+		if (flags & EQUIP.RANGED) {
+			const r = this.canEquipRanged(damage, bestSlot);
+			damage = r.maxDamage;
+			bestSlot = r.bestSlot;
+			if (bestSlot === SLOT_FIST && !checkAll) return false;
+		}
+		if (flags & EQUIP.MELEE) {
+			for (let i = SLOT_MELEE; i <= LAST_MELEE; i++) {
+				const ptr = this.#getItemPointer(i);
+				if (!ptr) continue;
+				const { creItem: slot, item: itm } = ptr;
+				if (slot.Flags & IE_INV_ITEM.CURSED) return false;
+				if (slot.Flags & IE_INV_ITEM.BOW) continue;
+				const tmp = itm.getDamagePotential?.(false) ?? -1;
+				if (tmp > damage) {
+					bestSlot = i;
+					damage = tmp;
+				}
+			}
+		}
+		return this.equipItem(bestSlot);
 	}
 
-	/** EquipItem (Inventory.cpp) — STUB, not yet ported. */
+	/** EquipItem (Inventory.cpp:923–1064) — mechanical port, unverified. */
 	equipItem(slot) {
-		console.warn("not implemented: Inventory.EquipItem");
-		return false;
+		console.warn("unverified, mechanically translated: Inventory.EquipItem");
+		if (!this.Owner) return false; // called on a pile
+		let s = slot;
+		const item = this.getSlotItem(s);
+		if (!item) return false;
+		let effect = this.svc().querySlotEffects(s);
+		const itm = this.svc().getItem(item.ItemResRef);
+		if (!itm) return false;
+		const armorLevel = (itm.AnimationType?.[0]?.charCodeAt(0) ?? 49) - 49; // '1'
+		let weaponslot;
+		let equip = IW_NO_EQUIPPED;
+		let newHeader;
+		let ret = true;
+		switch (effect) {
+			case SLOT_EFFECT.FIST:
+				if (this.Equipped !== IW_NO_EQUIPPED || this.EquippedHeader !== 0) {
+					this.setEquippedSlot(IW_NO_EQUIPPED, 0);
+					effect = 0; // SetEquippedSlot already calls AddSlotEffects
+				} else {
+					return false;
+				}
+				break;
+			case SLOT_EFFECT.LEFT:
+				// offhand style: right-hand style is dominant
+				if (this.updateShieldAnimation(itm)) {
+					this.cacheAllWeaponInfo();
+				} else {
+					ret = false;
+				}
+				break;
+			case SLOT_EFFECT.MELEE: {
+				// if weapon is a bow, find its quiver and equip that
+				weaponslot = Inventory.getWeaponQuickSlot(s);
+				newHeader = 0;
+				if (this.Owner.PCStats) {
+					const eheader = this.Owner.PCStats.getHeaderForSlot?.(s) ?? -1;
+					if (eheader >= 0) newHeader = eheader;
+				}
+				const header = itm.getExtHeader(newHeader);
+				if (!header) return false; // broken saves
+				if (
+					header.AttackType === ITEM_AT.BOW ||
+					(header.AttackType === ITEM_AT.PROJECTILE && !header.Charges)
+				) {
+					equip = this.findRangedProjectile(header.ProjectileQualifier);
+					s = equip + SLOT_MELEE; // real item slot of the quiver
+				}
+				if (header.AttackType !== ITEM_AT.BOW && equip === IW_NO_EQUIPPED) {
+					equip = weaponslot; // always 0-3
+					s = Inventory.getWeaponSlotFromQuick(weaponslot);
+				}
+				if (equip === this.Equipped && newHeader === this.EquippedHeader) {
+					if (!this.Owner.weaponInfo[0].extHeader) this.cacheAllWeaponInfo();
+					return false;
+				}
+				if (equip !== IW_NO_EQUIPPED) {
+					this.Owner.setupQuickSlot?.(16 /* ACT_WEAPON1 */ + weaponslot, s, newHeader);
+				}
+				this.setEquippedSlot(equip, newHeader);
+				effect = 0;
+				break;
+			}
+			case SLOT_EFFECT.MISSILE: {
+				// ranged header of the projectile (allows throwing daggers)
+				newHeader = itm.getWeaponHeaderNumber(true);
+				const header = itm.getExtHeader(newHeader);
+				if (!header) return false;
+				weaponslot = this.findTypedRangedWeapon(header.ProjectileQualifier);
+				if (
+					weaponslot === SLOT_FIST ||
+					(this.Equipped === s - SLOT_MELEE && this.EquippedHeader === newHeader)
+				) {
+					return false;
+				}
+				if (IWD2) {
+					// iwd2 didn't switch weapons on ammo equip
+					const item2 = this.getSlotItem(s);
+					item2.Flags |= IE_INV_ITEM.EQUIPPED;
+				} else {
+					this.setEquippedSlot(s - SLOT_MELEE, newHeader);
+					effect = 0;
+					this.Owner.setupQuickSlot?.(16 /* ACT_WEAPON1 */ + weaponslot - SLOT_MELEE, s, 0);
+				}
+				break;
+			}
+			case SLOT_EFFECT.HEAD:
+				if (itm.AnimationType === this.Owner.HelmetRef) {
+					ret = false;
+				} else {
+					this.Owner.setUsedHelmet?.(itm.AnimationType);
+				}
+				break;
+			case SLOT_EFFECT.ITEM:
+				// adjusting armour level if needed
+				if (armorLevel >= 0 /* IE_ANI_NO_ARMOR */ && armorLevel <= 3 /* IE_ANI_HEAVY_ARMOR */) {
+					if (this.Owner.getBase(IE.IE_ARMOR_TYPE) === armorLevel) {
+						ret = false;
+					} else {
+						this.Owner.setBase(IE.IE_ARMOR_TYPE, armorLevel);
+						this.Owner.clearCurrentStanceAnims?.();
+					}
+				} else if (!this.updateShieldAnimation(itm)) {
+					ret = false;
+				}
+				break;
+			default: // none, SLOT_EFFECT_MAGIC (handled elsewhere) or alias
+				break;
+		}
+		// final:
+		if (effect) this.addSlotEffects(s);
+		return ret;
 	}
 
 	/**
@@ -1187,38 +1529,165 @@ export class Inventory {
 		return { item: ret ?? null, slot };
 	}
 
-	/** RemoveSlotEffects (Inventory.cpp) — STUB, not yet ported. */
+	/** RemoveSlotEffects (Inventory.cpp:206–215) — mechanical port, unverified. */
 	removeSlotEffects(index) {
-		console.warn("not implemented: Inventory.RemoveSlotEffects");
+		console.warn("unverified, mechanically translated: Inventory.RemoveSlotEffects");
+		if (this.Owner?.fxqueue?.removeEquippingEffects?.(index)) {
+			this.Owner.refreshEffects?.();
+			if (this.Owner.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
+		}
 	}
 
-	/** SetEquippedSlot (Inventory.cpp) — STUB, not yet ported. */
+	/** SetEquippedSlot (Inventory.cpp:1311–1375) — mechanical port, unverified. */
 	setEquippedSlot(slotcode, header, noFX) {
-		console.warn("not implemented: Inventory.SetEquippedSlot");
-		return false;
+		console.warn("unverified, mechanically translated: Inventory.SetEquippedSlot");
+		this.EquippedHeader = header;
+		// doesn't work if the magic slot is used; refresh it just in case
+		if (this.magicSlotEquipped() && slotcode !== SLOT_MAGIC - SLOT_MELEE) {
+			this.Equipped = SLOT_MAGIC - SLOT_MELEE;
+			this.cacheAllWeaponInfo();
+			this.updateWeaponAnimation();
+			return false;
+		}
+		// if it is an illegal code, make it fist
+		let sc = slotcode;
+		if (Inventory.getWeaponSlotFromQuick(sc) > this.Slots.length) {
+			sc = IW_NO_EQUIPPED;
+			this.EquippedHeader = 0;
+		}
+		const oldslot = this.getEquippedSlot();
+		const newslot = Inventory.getWeaponSlotFromQuick(sc);
+		// remove previous slot effects
+		if (this.Equipped !== IW_NO_EQUIPPED) {
+			this.removeSlotEffects(oldslot);
+			// for projectiles we may need to remove the launcher effects too
+			const oldeffects = this.svc().querySlotEffects(oldslot);
+			if (oldeffects === SLOT_EFFECT.MISSILE) {
+				const launcher = this.findSlotRangedWeapon(oldslot);
+				if (launcher !== SLOT_FIST) this.removeSlotEffects(launcher);
+			}
+		}
+		// unequipping (fist slot will be used now)
+		if (sc === IW_NO_EQUIPPED || this.isSlotEmpty(newslot)) {
+			this.Equipped = IW_NO_EQUIPPED;
+			this.addSlotEffects(SLOT_FIST);
+			this.cacheAllWeaponInfo();
+			this.updateWeaponAnimation();
+			return true;
+		}
+		// equipping a weapon
+		this.Equipped = sc;
+		const effects = this.svc().querySlotEffects(newslot);
+		if (effects) {
+			const item = this.getSlotItem(newslot);
+			item.Flags |= IE_INV_ITEM.EQUIPPED;
+			if (!noFX) {
+				this.addSlotEffects(newslot);
+				// in case of missiles also look for an appropriate launcher
+				if (effects === SLOT_EFFECT.MISSILE) {
+					this.addSlotEffects(this.findRangedWeapon());
+				}
+			}
+		}
+		this.cacheAllWeaponInfo();
+		this.updateWeaponAnimation();
+		return true;
 	}
 
-	/** UpdateShieldAnimation (Inventory.cpp) — STUB, not yet ported. */
+	/** UpdateShieldAnimation (Inventory.cpp:1911–1934) — mechanical port, unverified. */
 	updateShieldAnimation(it) {
-		console.warn("not implemented: Inventory.UpdateShieldAnimation");
+		console.warn("unverified, mechanically translated: Inventory.UpdateShieldAnimation");
+		let animationType = "";
+		let weaponType = 0; // IE_ANI_WEAPON_1H
+		if (it) {
+			animationType = it.AnimationType;
+			if (this.services.checkItemType?.(it, SLOT.WEAPON)) weaponType = 2; // IE_ANI_WEAPON_2W
+		}
+		if (animationType[0] === " " || animationType[0] === undefined || animationType[0] === "\0") {
+			if (weaponType === 2) weaponType = 0; // 2W → 1H
+		}
+		const anims = this.Owner?.getAnims?.();
+		if (animationType !== this.Owner?.ShieldRef || (anims && anims.WeaponType !== weaponType)) {
+			this.Owner?.setUsedShield?.(animationType, weaponType);
+			return true;
+		}
 		return false;
 	}
 
-	/** UpdateWeaponAnimation (Inventory.cpp) — STUB, not yet ported. */
+	/** UpdateWeaponAnimation (Inventory.cpp:1936–1988) — mechanical port, unverified. */
 	updateWeaponAnimation() {
-		console.warn("not implemented: Inventory.UpdateWeaponAnimation");
+		console.warn("unverified, mechanically translated: Inventory.UpdateWeaponAnimation");
+		let slot = this.getEquippedSlot();
+		const effect = this.svc().querySlotEffects(slot);
+		if (effect === SLOT_EFFECT.MISSILE) slot = this.findRangedWeapon(); // ranged weapon
+		let meleeAnimation = [100, 0, 0];
+		const ptr = this.#getItemPointer(slot);
+		if (!ptr) return;
+		const { creItem: slotItem, item: itm } = ptr;
+		const animationType = itm.AnimationType;
+		let weaponType = 100; // IE_ANI_WEAPON_INVALID
+		// for the twohanded flag you don't need itm
+		if (slotItem.Flags & IE_INV_ITEM.TWOHANDED) {
+			weaponType = 1; // IE_ANI_WEAPON_2H
+		} else {
+			// examine the shield slot to check if we're using two weapons
+			const shieldSlot = this.getShieldSlot();
+			const si = shieldSlot > 0 ? this.getSlotItem(shieldSlot) : null;
+			if (si) {
+				const it = this.svc().getItem(si.ItemResRef);
+				if (it && this.services.checkItemType?.(it, SLOT.WEAPON)) weaponType = 2; // 2W
+			}
+			if (weaponType === 100) weaponType = 0; // 1H
+		}
+		const header = itm.getWeaponHeader?.(false);
+		if (header?.MeleeAnimation) meleeAnimation = header.MeleeAnimation;
+		this.Owner?.setUsedWeapon?.(animationType, meleeAnimation, weaponType);
 	}
 
-	/** WhyCantEquip (Inventory.cpp) — STUB, not yet ported. */
+	/** WhyCantEquip (Inventory.cpp:2017–2062) — mechanical port, unverified. */
 	whyCantEquip(slot, twohanded, ranged) {
-		console.warn("not implemented: Inventory.WhyCantEquip");
-		return 0;
+		console.warn("unverified, mechanically translated: Inventory.WhyCantEquip");
+		// check only for hand slots
+		if (IWD2) {
+			if (slot < SLOT_MELEE || slot > LAST_MELEE + 1) return HCStrings.count; // up to adjacent shield slot
+		} else if ((slot < SLOT_MELEE || slot > LAST_MELEE) && slot !== SLOT_LEFT) {
+			return HCStrings.count;
+		}
+		// magic items have the highest priority
+		if (this.magicSlotEquipped()) return HCStrings.MagicWeapon;
+		// can't equip in shield slot if a weapon slot is twohanded or ranged
+		for (let i = SLOT_MELEE; i <= LAST_MELEE; i++) {
+			const otherslot = IWD2 ? i + 1 : SLOT_LEFT; // see GetShieldSlot
+			if (slot !== otherslot) continue;
+			const shieldSlotUsable = this.canUseShieldSlot(otherslot, ranged);
+			if (shieldSlotUsable !== HCStrings.count) return shieldSlotUsable;
+		}
+		if (twohanded) {
+			if (IWD2) {
+				if (slot >= SLOT_MELEE && slot <= LAST_MELEE + 1 && (slot - SLOT_MELEE) & 1) {
+					return HCStrings.NotInOffhand;
+				}
+			} else if (slot === SLOT_LEFT) {
+				return HCStrings.NotInOffhand;
+			}
+			if (this.isSlotBlocked(slot)) return HCStrings.OffhandUsed; // shield slot in use
+		}
+		return HCStrings.count;
 	}
 
-	/** dump (Inventory.cpp) — STUB, not yet ported. */
+	/** dump (Inventory.cpp:1734–1752) — mechanical port, unverified. */
 	dump(print) {
-		console.warn("not implemented: Inventory.dump");
-		return "";
+		console.warn("unverified, mechanically translated: Inventory.dump");
+		let buffer = "INVENTORY:\n";
+		for (let i = 0; i < this.Slots.length; i++) {
+			const itm = this.Slots[i];
+			if (!itm) continue;
+			buffer += `${i}: ${itm.ItemResRef} - ${itm.Usages} Flags: 0x${itm.Flags.toString(16)} `;
+			buffer += `Wt: ${itm.Usages[0] && itm.MaxStackAmount ? itm.Usages[0] : 1} x ${itm.Weight}Lb\n`;
+		}
+		buffer += `Equipped: ${this.Equipped}       EquippedHeader: ${this.EquippedHeader}\n`;
+		buffer += `Total weight: ${this.Weight}\n`;
+		return buffer;
 	}
 }
 

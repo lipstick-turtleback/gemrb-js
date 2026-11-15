@@ -1328,3 +1328,18 @@ GetScriptedAnimation, GetVEFObject, LoadCreature). Host-presentation/resource
 methods delegate to injected services. Full suite (3195) + lint + web build stay
 green. portPercent nudged to reflect bodies-in-place (unverified): EffectQueue
 92→95, Game 77→81, Door 76→80, GameData 63→70.
+
+## 2026-11-15 — round 678: bulk mechanical translation — Inventory equip/weapon slice
+
+Continued the bulk mechanical translation (owner strategy): **16 Inventory
+methods** translated (signatures preserved, bodies best-effort, all marked
+`unverified, mechanically translated:`): AddSlotEffects, RemoveSlotEffects,
+CacheAllWeaponInfo, CacheWeaponInfo, CanEquipRanged, CanUseShieldSlot,
+DropItemAtLocation, EnforceUsability, EquipBestWeapon, EquipItem, SetEquippedSlot,
+UpdateShieldAnimation, UpdateWeaponAnimation, WhyCantEquip, BreakItemSlot, dump.
+The `goto final` in EquipItem became a plain `break`; `CanEquipRanged`'s
+`int&`/`ieDword&` out-params became a returned `{ maxDamage, bestSlot, ok }`.
+Weapon/anim/recharge flag constants inlined as numeric literals with cites
+(WEAPON_*, IE_ANI_WEAPON_*, IE_ITEM_*). Full suite (3195) + lint + web build stay
+green. Inventory.cpp portPercent 62→68. Running totals: 47 mechanical ports,
+386 untouched stubs.
