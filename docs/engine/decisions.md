@@ -1904,3 +1904,12 @@ switch after `Interact(type)` that makes the target reply — I_COMPLIMENT → t
 (I_COMPL_RESP), I_INSULT → target.Interact(I_INSULT_RESP); restored it so banter is
 two-sided. Interact/HandleInteractV1/CopySelf otherwise matched upstream. Full suite
 (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 722: verification — Actor animation-ID/setup ports (clean batch)
+
+Continued the verification phase. Reviewed 5 ports side-by-side with Actor.cpp:
+SetAnimationID (locked-palette transfer + PST no-palette hack), UpdateAnimationID
+(avBase/avPrefix additive race/gender/class modifiers + PC-only guard), SetCircleSize
+(selection/panic/berserk color + oscillation), SetSoundFolder (SOUNDFOLDERS *01 prefix
+derivation), GetSoundFolder (TLK + folder path). **All matched upstream — no bugs found.**
+No code changes; full suite (3195) + real-data + lint + web build stay green.
