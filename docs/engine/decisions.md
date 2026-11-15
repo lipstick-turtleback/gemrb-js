@@ -1701,3 +1701,14 @@ ApplyClab2MC (multiclass clab application with dual-class reactivation handling)
 IF_INITIALIZED/CREVersion/class2kits used with cites. Full suite (3195) + lint + web
 build stay green. Actor.cpp portPercent stays 99. Running totals: 415 mechanical ports,
 18 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 705: bulk mechanical translation — Actor (batch 22, clab/kit/derived)
+
+Continued the Actor bulk translation (owner strategy). **6 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): ApplyClab (clab apply/remove), ApplyKit (kit clab application, BG + IWD2
+multikit), CreateStats (ensure PCStats), InitStatsOnLoad (load-time stat/stance setup),
+CreateDerivedStatsBG (BG turn/backstab/monk/lay-on-hands), CreateDerivedStatsIWD2 (3rd
+edition turn/backstab). CREVersion/IE_*/class2kits/turnLevelOffset used with cites. Full
+suite (3195) + lint + web build stay green. Actor.cpp portPercent stays 99. Running
+totals: 421 mechanical ports, 12 untouched stubs (all in Actor.js).

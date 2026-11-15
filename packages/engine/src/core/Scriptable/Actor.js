@@ -2793,9 +2793,14 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** ApplyClab (Actor.cpp) — STUB, not yet ported. */
+	/** ApplyClab (Actor.cpp:814–826) — mechanical port, unverified (clab apply/remove). */
 	applyClab(clab, max, remove, diff) {
-		console.warn("not implemented: Actor.ApplyClab");
+		console.warn("unverified, mechanically translated: Actor.ApplyClab");
+		if (clab && !isStar(clab) && max) {
+			// singleclass
+			if (remove !== 2) this.services.applyClabInternal?.(this, clab, max, true, diff);
+			if (remove !== 1) this.services.applyClabInternal?.(this, clab, max, false, 0);
+		}
 	}
 
 	/** ApplyClab2MC (Actor.cpp:734–760) — mechanical port, unverified (multiclass clab application). */
@@ -2847,10 +2852,42 @@ export class Actor extends Movable {
 		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
 	}
 
-	/** ApplyKit (Actor.cpp) — STUB, not yet ported. */
+	/** ApplyKit (Actor.cpp:762–812) — mechanical port, unverified (kit clab application). */
 	applyKit(remove, baseclass, diff) {
-		console.warn("not implemented: Actor.ApplyKit");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.ApplyKit");
+		const kit = this.getStat(IE.IE_KIT);
+		let kitclass = 0;
+		const row = this.getKitIndex(kit, baseclass);
+		let cls = this.getStat(IE.IE_CLASS);
+		// iwd2 has support for multikit characters, so we have more work
+		let clab = "";
+		if (this.creVersion === CREVersion.V2_2) {
+			clab = this.getClabIWD2?.(kit, baseclass) ?? "";
+			cls = baseclass;
+		} else if (row) {
+			// bg2 kit abilities
+			const r = this.getClab?.(row, kitclass) ?? { clab: "", kitclass: 0 };
+			clab = r.clab;
+			kitclass = r.kitclass;
+			if (!clab) return false;
+		}
+		// a negative level diff happens when dualclassing due to three level stats being used
+		let d = diff;
+		if (d < 0) d = 0;
+		// multi class
+		if (this.multiclass) {
+			this.applyClab2MC(clab, d, remove, kitclass);
+			return true;
+		}
+		// single class
+		const classcount = this.services.classcount ?? 0;
+		if (cls >= classcount) return false;
+		const max = this.getLevelInClass(cls);
+		// iwd2 has clabs for kits and classes in the same table
+		if (kitclass === cls || this.creVersion === CREVersion.V2_2)
+			this.applyClab(clab, max, remove, d);
+		else this.applyClab((this.services.class2kits ?? [])[cls]?.clab, max, remove, d);
+		return true;
 	}
 
 	/** ApplyModal (Actor.cpp:8062–8078) — mechanical port, unverified (aoe point / neighbours / self). */
@@ -3417,19 +3454,92 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.CreateDerivedStats");
 	}
 
-	/** CreateDerivedStatsBG (Actor.cpp) — STUB, not yet ported. */
+	/** CreateDerivedStatsBG (Actor.cpp:10468–10534) — mechanical port, unverified (BG turn/backstab/monk/lay). */
 	createDerivedStatsBG() {
-		console.warn("not implemented: Actor.CreateDerivedStatsBG");
+		console.warn("unverified, mechanically translated: Actor.CreateDerivedStatsBG");
+		let turnundeadlevel = 0;
+		const classid = this.BaseStats[IE.IE_CLASS];
+		const defaultAC = this.services.gameData?.getMiscRule?.("DEFAULT_AC") ?? 10;
+		// this works only for PC classes
+		const classcount = this.services.classcount ?? 0;
+		if (classid >= classcount) return;
+		// recalculate all level based changes
+		this.services.pcfLevel?.(this, 0, 0);
+		// barbarian immunity to backstab was hardcoded
+		if (this.services.getBarbarianLevel?.(this)) this.BaseStats[IE.IE_DISABLEBACKSTAB] = 1;
+		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			const cls = (this.services.classesiwd2 ?? [])[i];
+			if (cls >= classcount) continue;
+			const tl = (this.services.turnLevelOffset ?? [])[cls] ?? 0;
+			if (!tl) continue;
+			const adjustedTL = this.getClassLevel(i) + 1 - tl;
+			// adding up turn undead levels, but this is probably moot
+			if (adjustedTL > 0) turnundeadlevel += adjustedTL;
+		}
+		let backstabdamagemultiplier = this.services.getThiefLevel?.(this) ?? 0;
+		if (backstabdamagemultiplier) {
+			// swashbucklers can't backstab, but backstab.2da only has THIEF in it
+			if (this.BaseStats[IE.IE_KIT] === (this.services.kitSwashbuckler ?? 0x4009)) {
+				backstabdamagemultiplier = 1;
+			} else {
+				const tm = this.services.gameData?.loadTable?.("backstab");
+				// fallback to a general algorithm (bg2 backstab.2da version) if we can't find backstab.2da
+				if (tm) {
+					backstabdamagemultiplier = Math.min(backstabdamagemultiplier, tm.getColumnCount?.() ?? 0);
+					backstabdamagemultiplier = tm.queryFieldUnsigned(0, backstabdamagemultiplier);
+				} else {
+					backstabdamagemultiplier = Math.floor((backstabdamagemultiplier + 7) / 4);
+				}
+				backstabdamagemultiplier = Math.min(backstabdamagemultiplier, 5);
+			}
+		}
+		this.weapSlotCount = (this.services.numWeaponSlots ?? [])[this.getActiveClass()] ?? 2;
+		this.reinitQuickSlots();
+		// monk's level dictated ac and ac vs missiles bonus (apr bonus handled elsewhere)
+		if ((this.services.isclass?.[10 /* ISMONK */] ?? 0) & (1 << classid)) {
+			const level = this.services.getMonkLevel?.(this) ?? 0;
+			this.AC?.SetNatural?.(defaultAC - (this.services.gameData?.getMonkBonus?.(1, level) ?? 0));
+			this.BaseStats[IE.IE_ACMISSILEMOD] = -(this.services.gameData?.getMonkBonus?.(2, level) ?? 0);
+		}
+		this.BaseStats[IE.IE_TURNUNDEADLEVEL] = turnundeadlevel;
+		this.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER] = backstabdamagemultiplier;
+		this.BaseStats[IE.IE_LAYONHANDSAMOUNT] = (this.services.getPaladinLevel?.(this) ?? 0) * 2;
 	}
 
-	/** CreateDerivedStatsIWD2 (Actor.cpp) — STUB, not yet ported. */
+	/** CreateDerivedStatsIWD2 (Actor.cpp:10536–10570) — mechanical port, unverified (3rd edition rules). */
 	createDerivedStatsIWD2() {
-		console.warn("not implemented: Actor.CreateDerivedStatsIWD2");
+		console.warn("unverified, mechanically translated: Actor.CreateDerivedStatsIWD2");
+		const classid = this.BaseStats[IE.IE_CLASS];
+		// this works only for PC classes
+		const classcount = this.services.classcount ?? 0;
+		if (classid >= classcount) return;
+		// recalculate all level based changes
+		this.services.pcfLevel?.(this, 0, 0, classid);
+		// iwd2 does have backstab.2da but it is both unused and with bad data
+		let backstabdamagemultiplier = 0;
+		const level = this.services.getThiefLevel?.(this) ?? 0;
+		if (level) {
+			// +1d6 for each odd level
+			backstabdamagemultiplier = Math.floor((level + 1) / 2);
+		}
+		let turnundeadlevel = 0;
+		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			const cls = (this.services.classesiwd2 ?? [])[i];
+			if (cls >= classcount) continue;
+			const tl = (this.services.turnLevelOffset ?? [])[cls] ?? 0;
+			if (tl) {
+				const adjustedTL = this.getClassLevel(i) + 1 - tl;
+				if (adjustedTL > 0) turnundeadlevel += adjustedTL; // the levels add up (checked)
+			}
+		}
+		this.BaseStats[IE.IE_TURNUNDEADLEVEL] = turnundeadlevel;
+		this.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER] = backstabdamagemultiplier;
 	}
 
-	/** CreateStats (Actor.cpp) — STUB, not yet ported. */
+	/** CreateStats (Actor.cpp:6522–6527) — mechanical port, unverified (ensure PCStats). */
 	createStats() {
-		console.warn("not implemented: Actor.CreateStats");
+		console.warn("unverified, mechanically translated: Actor.CreateStats");
+		if (!this.PCStats) this.PCStats = this.services.createPCStats?.() ?? {};
 	}
 
 	/** DestroySelf (Actor.cpp:5778–5786) — mechanical port, unverified (cleanup flag + searchmap clear). */
@@ -4746,9 +4856,34 @@ export class Actor extends Movable {
 			this.services.autopause?.(this.services.autopauseEndRound, this);
 	}
 
-	/** InitStatsOnLoad (Actor.cpp) — STUB, not yet ported. */
+	/** InitStatsOnLoad (Actor.cpp:6177–6211) — mechanical port, unverified (load-time stat/stance setup). */
 	initStatsOnLoad() {
-		console.warn("not implemented: Actor.InitStatsOnLoad");
+		console.warn("unverified, mechanically translated: Actor.InitStatsOnLoad");
+		const animID = this.BaseStats[IE.IE_ANIMATION_ID];
+		// this is required so the actor has animation already
+		this.setAnimationID(animID);
+		// setting up derived stats
+		if (this.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD) {
+			this.setStance(IE_ANI.TWITCH);
+			this.deactivate?.();
+			this.InternalFlags |= IF.REALLYDIED;
+		} else if (this.BaseStats[IE.IE_STATE_ID] & IE.STATE_SLEEP) {
+			this.setStance(IE_ANI.SLEEP);
+		} else if (this.getAnims?.()?.getAnimType?.() === 17 /* IE_ANI_TWO_PIECE */) {
+			this.setStance(IE_ANI.EMERGE);
+			this.setWait?.(15); // wait for it to play out
+		} else {
+			this.setStance(IE_ANI.AWAKE);
+		}
+		this.createDerivedStats();
+		this.Modified[IE.IE_CON] = this.BaseStats[IE.IE_CON]; // used by GetHpAdjustment
+		const hp = this.BaseStats[IE.IE_HITPOINTS] + this.getHpAdjustment(this.getXPLevel(false));
+		this.setBaseHP(hp);
+		this.setupFist();
+		// initial setup of modified stats
+		this.Modified = [...this.BaseStats];
+		// add wisdom/casting_ability bonus spells (typically done by RefreshEffects)
+		this.services.addBonusSpells?.(this);
 	}
 
 	/** Interact (Actor.cpp:3514–3551) — mechanical port, unverified (insult/compliment banter). */
