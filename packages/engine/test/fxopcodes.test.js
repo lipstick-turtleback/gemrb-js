@@ -3171,3 +3171,73 @@ test("Cure:Petrification cures state + iwd2 auto-join (FXOpcodes.cpp:2322)", () 
 	assert.equal(joined, 1, "auto-joined");
 	assert.equal(b.getBase(IE.IE_EA), IE.EA_PC, "EA set to PC");
 });
+
+// ── non-cumulative buffs Aid/Bless/Chant/Holy (round 606) ───────────────────
+
+test("AidNonCumulative temp HP + saves + non-cumulative (FXOpcodes.cpp:4212)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		roll: (d, s) => d * s,
+		hasFeature: () => false,
+	};
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "AidNonCumulative");
+	const a = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 20, [IE.IE_HITPOINTS]: 20 });
+	// Parameter2=0 → roll Parameter1 d8 = 1*8 = 8
+	const res = desc.fn(a, a, fx({ Parameter1: 1, Parameter2: 0, FirstApply: 1, TimingMode: 0 }));
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.stateGet(IE.STATE_AID), "aid state");
+	assert.equal(a.getStat(IE.IE_MAXHITPOINTS), 28, "maxhp +8");
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 28, "current hp +8 on first apply");
+	// non-cumulative: second apply → NOT_APPLIED
+	assert.equal(
+		desc.fn(a, a, fx({ Parameter1: 1, Parameter2: 8, FirstApply: 0, TimingMode: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("BlessNonCumulative removes Bane + to-hit/morale (FXOpcodes.cpp:4244)", () => {
+	const reg = buildRegistry();
+	const t = cureTarget(reg);
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const res = buildFxOpcodes(ctx)
+		.find((d) => d.name === "BlessNonCumulative")
+		.fn(t.a, t.a, fx({ Parameter1: 1, FirstApply: 1, TimingMode: 0 }));
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(t.a.stateGet(IE.STATE_BLESS), "bless state");
+	assert.ok(t.removed.includes(reg.resolveEffect("Bane")), "bane removed");
+	// non-cumulative
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "BlessNonCumulative")
+			.fn(t.a, t.a, fx({ Parameter1: 1, FirstApply: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("ChantNonCumulative/HolyNonCumulative (FXOpcodes.cpp:4268,4281)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	// Chant: luck add
+	const a = wiredActor(reg, {}, { [IE.IE_LUCK]: 0 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "ChantNonCumulative")
+		.fn(a, a, fx({ Parameter1: 2 }));
+	assert.ok(a.stateGet(IE.STATE_CHANT), "chant state");
+	assert.equal(a.getStat(IE.IE_LUCK), 2, "luck +2");
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "ChantNonCumulative")
+			.fn(a, a, fx({ Parameter1: 2 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// Holy: STR/CON/DEX add
+	const b = wiredActor(reg, {}, { [IE.IE_STR]: 10, [IE.IE_CON]: 10, [IE.IE_DEX]: 10 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "HolyNonCumulative")
+		.fn(b, b, fx({ Parameter1: 3 }));
+	assert.ok(b.stateGet(IE.STATE_HOLY), "holy state");
+	assert.equal(b.getStat(IE.IE_STR), 13, "STR +3");
+	assert.equal(b.getStat(IE.IE_CON), 13, "CON +3");
+	assert.equal(b.getStat(IE.IE_DEX), 13, "DEX +3");
+});

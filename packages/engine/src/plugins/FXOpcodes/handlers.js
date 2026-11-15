@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 58% (partial)
+// Readiness: 60% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1824,6 +1824,74 @@ function fxCurePetrification(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_set_aid_state (op 0x81 "AidNonCumulative", FXOpcodes.cpp:4212) — temporary
+// HP + saves + to-hit/damage; non-cumulative.
+function fxSetAid(_o, target, fx, ctx) {
+	if (!fx.Parameter2) fx.Parameter2 = ctx.roll(fx.Parameter1, 8, 0);
+	if (target.stateGet(IE.STATE_AID)) return FX_RESULT.NOT_APPLIED; // aid is non cumulative
+	target.stateSet(IE.STATE_AID);
+	target.setSpellState(OpcodeParams.SS_AID);
+	STAT_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter2);
+	// this better happens after increasing maxhitpoints
+	if (fx.FirstApply) BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter2);
+	handleBonus(target, IE.IE_SAVEVSDEATH, fx.Parameter1, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSWANDS, fx.Parameter1, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSPOLY, fx.Parameter1, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSBREATH, fx.Parameter1, fx.TimingMode, ctx);
+	handleBonus(target, IE.IE_SAVEVSSPELL, fx.Parameter1, fx.TimingMode, ctx);
+	// bless effect too
+	target.ToHit.HandleFxBonus(fx.Parameter1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	STAT_ADD(target, IE.IE_DAMAGEBONUS, fx.Parameter1);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.AID);
+		target.setColorMod?.(0xff, "ADD", 30, [50, 50, 50, 0]);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_bless_state (op 0x82 "BlessNonCumulative", FXOpcodes.cpp:4244) —
+// to-hit/damage/morale; non-cumulative, removes Bane on first apply.
+function fxSetBless(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_BLESS)) return FX_RESULT.NOT_APPLIED; // bless is non cumulative
+	if (fx.FirstApply) target.fxqueue.removeAllEffects(ctx.resolveEffect("Bane"));
+	target.stateSet(IE.STATE_BLESS);
+	target.setSpellState(OpcodeParams.SS_BLESS);
+	target.ToHit.HandleFxBonus(fx.Parameter1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	STAT_ADD(target, IE.IE_DAMAGEBONUS, fx.Parameter1);
+	if (target.shouldModifyMorale()) STAT_ADD(target, IE.IE_MORALE, fx.Parameter1);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.BLESS);
+		target.setColorMod?.(0xff, "ADD", 30, [0xc0, 0x80, 0, 0]);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_chant_state (op 0x83 "ChantNonCumulative", FXOpcodes.cpp:4268).
+function fxSetChant(_o, target, fx) {
+	if (target.stateGet(IE.STATE_CHANT)) return FX_RESULT.NOT_APPLIED; // chant is non cumulative
+	target.stateSet(IE.STATE_CHANT);
+	target.setSpellState(OpcodeParams.SS_GOODCHANT);
+	STAT_ADD(target, IE.IE_LUCK, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_holy_state (op 0x84 "HolyNonCumulative", FXOpcodes.cpp:4281) — holy
+// power: STR/CON/DEX; non-cumulative.
+function fxSetHoly(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_HOLY)) return FX_RESULT.NOT_APPLIED; // holy power is non cumulative
+	target.stateSet(IE.STATE_HOLY);
+	// setting the spell state to be compatible with iwd2
+	target.setSpellState(OpcodeParams.SS_HOLYMIGHT);
+	STAT_ADD(target, IE.IE_STR, fx.Parameter1);
+	STAT_ADD(target, IE.IE_CON, fx.Parameter1);
+	STAT_ADD(target, IE.IE_DEX, fx.Parameter1);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		target.addPortraitIcon(PI.HOLY);
+		target.setColorMod?.(0xff, "ADD", 30, [0x80, 0x80, 0x80, 0]);
+	}
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2283,6 +2351,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Cure:CasterHold", wrap(fxCureCasterHold), 0),
 		makeEffectDesc("DamageLuckModifier", wrap(fxDamageLuck), 0),
 		makeEffectDesc("Cure:Petrification", wrap(fxCurePetrification), 0),
+		makeEffectDesc("AidNonCumulative", wrap(fxSetAid), 0),
+		makeEffectDesc("BlessNonCumulative", wrap(fxSetBless), 0),
+		makeEffectDesc("ChantNonCumulative", wrap(fxSetChant), 0),
+		makeEffectDesc("HolyNonCumulative", wrap(fxSetHoly), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

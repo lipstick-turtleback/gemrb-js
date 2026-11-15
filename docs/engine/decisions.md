@@ -2679,3 +2679,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   auto-join of exportable non-party actors: joinParty, EA_PC, the DEFAULT/
   DPLAYER2 script slots, and the PETRIFIED icon removal) — 3 more test groups.
   FXOpcodes.cpp 56% → 58% (151/377).
+
+## 2026-11-15 — round 606: non-cumulative buff opcodes (Batch 230)
+
+- Ported the four non-cumulative buffs: AidNonCumulative (0x81 — the Parameter1
+  d8 temp-HP roll, max-HP + first-apply current-HP add, the five save bonuses,
+  to-hit + damage bonus), BlessNonCumulative (0x82 — removes Bane on first
+  apply, to-hit/damage/morale), ChantNonCumulative (0x83 — luck), and
+  HolyNonCumulative (0x84 — STR/CON/DEX). Each guards against re-application via
+  its STATE_* bit; the EE portrait icon + color mod ride seams — 3 more test
+  groups. FXOpcodes.cpp 58% → 60% (155/377).
