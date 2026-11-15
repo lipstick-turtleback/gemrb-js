@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured / 56% (partial)
+// Readiness: partial, unmeasured / 68% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -10,7 +10,7 @@
 // Ported entries from the ordered link tables in GameScript.cpp.
 
 import { GA, IE } from "../../includes/ie_stats.js";
-import { ScriptableType } from "../Core.js";
+import { distance, ScriptableType } from "../Core.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
 import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
@@ -250,6 +250,59 @@ selectorLinks.push(
 	["worstac", partyRankSelector(acOf, (v, b) => b < v)], // :726–747
 	["mostdamagedof", partyRankSelector(damageOf, (v, b) => v > b)], // :749–771
 	["leastdamagedof", partyRankSelector(damageOf, (v, b) => b < v)], // :773–793
+);
+
+// PlayerN / PlayerNFill / PartySlotN (Objects.cpp:460–631) — the PlayerX
+// helper: PlayerN indexes the portrait array, Fill/PartySlot look up by
+// 1-based party ID (FindPC). The two are usually the same; the engine keeps
+// the distinction faithful.
+const playerX = (slot, mode) => (_sender, targets, flags, matching) => {
+	targets.Clear();
+	const game = matching.game;
+	const pc = mode === 0 ? game.getPC(slot, false) : game.findPC(slot + 1);
+	targets.AddTarget(pc, 0, flags);
+	return targets;
+};
+for (let i = 0; i < 10; i++) {
+	selectorLinks.push(
+		[`player${i + 1}`, playerX(i, 0)],
+		[`player${i + 1}fill`, playerX(i, 1)],
+		[`partyslot${i + 1}`, playerX(i, 2)],
+	);
+}
+selectorLinks.push(
+	[
+		"nothing",
+		(_s, t) => {
+			t.Clear();
+			return t;
+		},
+	], // Objects.cpp:1194–1198
+	[
+		"nearestpc", // Objects.cpp:1011–1039 — nearest living PC, never self
+		(sender, targets, flags, matching) => {
+			targets.Clear();
+			const map = sender.getCurrentArea();
+			const game = matching.game;
+			let i = game.getPartySize(true);
+			let mindist = -1;
+			let ac = null;
+			while (i--) {
+				const newactor = game.getPC(i, true);
+				if (!newactor) continue;
+				// NearestPC for PCs will not give themselves as a result
+				if (sender.Type === ST_ACTOR && newactor === sender) continue;
+				if (newactor.getCurrentArea() !== map) continue;
+				const dist = distance(sender, newactor);
+				if (mindist === -1 || dist < mindist) {
+					ac = newactor;
+					mindist = dist;
+				}
+			}
+			if (ac) targets.AddTarget(ac, 0, flags);
+			return targets;
+		},
+	],
 );
 export const objectLinks = [
 	...selectorLinks,

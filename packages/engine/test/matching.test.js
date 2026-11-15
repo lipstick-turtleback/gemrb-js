@@ -566,7 +566,7 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
 
 test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
-	assert.equal(objectLinks.length, 101, "100 selectors + myself");
+	assert.equal(objectLinks.length, 133, "132 selectors + myself");
 	const names = objectLinks.map(([n]) => n);
 	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
 	// FindLink simulation: every name resolves to its own handler
@@ -819,4 +819,47 @@ test("party ranking selectors: StrongestOf/WeakestOf/BestAC/WorstAC/damaged (Obj
 	assert.equal(run("leastdamagedof"), weak, "quirk: same as mostdamagedof");
 	// outsider (100 HP, other area) never wins
 	assert.notEqual(run("strongestof"), outsider);
+});
+
+test("PlayerN/PlayerNFill/PartySlotN + Nothing + NearestPC (Objects.cpp:460–631,1011–1039,1194)", () => {
+	const area = {};
+	const mk = (name, x, pid, { dead = false, map = area } = {}) => {
+		const a = actor(name, x, IE.EA_PC);
+		a.InParty = pid;
+		a.setMap(map);
+		if (dead) a.Modified[IE.IE_STATE_ID] |= IE.STATE_DEAD;
+		return a;
+	};
+	const p0 = mk("p0", 0, 1);
+	const p1 = mk("p1", 16, 2);
+	const p2 = mk("p2", 48, 3);
+	const dead = mk("dead", 4, 4, { dead: true });
+	const away = mk("away", 1, 5, { map: {} });
+	const pcs = [p0, p1, p2, dead, away];
+	const living = pcs.filter((p) => !(p.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD));
+	const game = {
+		gameTime: 0,
+		getPC: (i, alive) => (alive ? living : pcs)[i] ?? null,
+		getPartySize: (alive) => (alive ? living : pcs).length,
+		findPC: (id) => pcs.find((p) => p.InParty === id) ?? null,
+	};
+	const m = new Matching({ game });
+	const run = (name, sender = p0) => link(name)(sender, targets(), 0, m).GetTarget(0, ST_ANY);
+	// PlayerN indexes the portrait array
+	assert.equal(run("player1"), p0);
+	assert.equal(run("player2"), p1);
+	assert.equal(run("player10"), null, "sparse slot");
+	// Fill/PartySlot look up by 1-based party ID
+	assert.equal(run("player1fill"), p0);
+	assert.equal(run("player2fill"), p1);
+	assert.equal(run("partyslot3"), p2);
+	// Nothing clears
+	assert.equal(link("nothing")(p0, targets(entry(p1, 1)), 0, m).Count(), 0);
+	// NearestPC: nearest living PC in area, never self
+	assert.equal(run("nearestpc", p0), p1, "p1 at 16 beats p2 at 48; dead/away excluded");
+	assert.equal(run("nearestpc", p1), p0, "p0 at 0 is nearest to p1");
+	// non-actor sender can resolve to itself-slot PC
+	const door = scriptable(ST_DOOR, "door");
+	door.setMap(area);
+	assert.equal(run("nearestpc", door), p0, "door at 0 → p0 nearest");
 });

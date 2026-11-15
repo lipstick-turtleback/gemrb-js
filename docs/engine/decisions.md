@@ -2034,3 +2034,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Upstream bug kept and pinned: LeastDamagedOf compares `besthp < hp`
   (Objects.cpp:784), selecting the MOST damaged — identical to
   MostDamagedOf. Kept as-is (parity law). Objects.cpp 48% → 56%.
+
+## 2026-11-15 — round 554: Player/PartySlot fills + NearestPC + Nothing (Batch 178)
+
+- Wired the 30 PlayerN/PlayerNFill/PartySlotN selectors (Objects.cpp:460–
+  631) via the PlayerX helper: PlayerN indexes the portrait array
+  (GetPC(slot,false)), Fill/PartySlot look up by 1-based party ID (FindPC) —
+  the engine's findRosterActor already dispatches numeric selectors to
+  InParty. Plus Nothing (clears) and NearestPC (nearest living PC in the
+  sender's area, never self) — 1 more test group. objectLinks now 132
+  selectors + myself. Objects.cpp 56% → 68%.
