@@ -3090,3 +3090,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   Item:Equip (0x71), Item:Remove (0x70), Item:RemoveInventory (0x7b, selective
   bitfield), with the MaybeTransformTo expiring-create→delayed-remove helper —
   1 more test group. FXOpcodes.cpp 371/377 (98%).
+
+## 2026-11-15 — round 646: final FXOpcodes — ALL 375 active opcodes ported (Batch 270)
+
+- Ported the last 4 opcodes: Polymorph (0x87, the exists-fail cleanup + the
+  polymorph-cache stat copy with the animation-only mode), ProjectImage (0xec,
+  the mislead/project-image/simulacrum CopySelf modes with the half-HP /
+  illusion-sex / half-level-drain rules), StaticCharge (0x108/0x14d, the
+  dead/petrified/frozen dissipate + charge decrement + delayed random-enemy
+  strike), WingBuffet (0xeb, the 16-direction push with the large-creature
+  immunity) — 1 more test group.
+- **MILESTONE: all 375 active FXOpcodes.cpp opcodes are now ported.** The only
+  unregistered name is Cure:ImprovedInvisible, which is commented out in the
+  upstream effect table (FXOpcodes.cpp:496) and thus not an active opcode.
+  FXOpcodes.cpp portPercent 98 → 99.

@@ -5667,3 +5667,68 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 		.fn(e, e, fx({ Parameter2: 2, Parameter1: 0 }));
 	assert.deepEqual(equipped.at(-1), [2, 0]);
 });
+
+// ── polymorph/project-image/static-charge/wing-buffet (round 646) ───────────
+
+test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Polymorph: exists fail → remove effects + magic slot
+	const removed = [];
+	const a = wiredActor(reg);
+	a.fxqueue = {
+		removeAllEffectsWithParam: (op, p) => removed.push([op, p]),
+		removeAllEffects: () => {},
+	};
+	a.inventory = { removeItem: (s) => removed.push(["slot", s]) };
+	const actx = { ...ctx, gameData: { exists: () => false } };
+	assert.equal(
+		buildFxOpcodes(actx)
+			.find((d) => d.name === "Polymorph")
+			.fn(a, a, fx({ Resource: "NOPE", Parameter2: 1 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.ok(removed.some((r) => r[0] === "slot"));
+	// Polymorph: normal → animation ID copy (Parameter2 set)
+	const b = wiredActor(reg);
+	b.fxqueue = { removeAllEffects: () => {} };
+	const bctx = { ...ctx, gameData: { exists: () => true }, getPolymorphStats: () => ({ 23: 99 }) };
+	buildFxOpcodes(bctx)
+		.find((d) => d.name === "Polymorph")
+		.fn(b, b, fx({ Resource: "CRE1", Parameter2: 1, FirstApply: 1 }));
+	assert.equal(b.getStat(IE.IE_ANIMATION_ID), 99);
+	// ProjectImage: copySelf + mislead
+	const copies = [];
+	const c = wiredActor(reg);
+	c.fxqueue = { createUnsummonEffect: () => null, createEffect: () => null };
+	const copy = wiredActor(reg);
+	copy.applyEffectCopy = () => {};
+	const cctx = { ...ctx, copySelf: () => copy, applySpell: (res) => copies.push(res) };
+	buildFxOpcodes(cctx)
+		.find((d) => d.name === "ProjectImage")
+		.fn(c, c, fx({ Parameter2: 1 }));
+	assert.deepEqual(copies, ["mislead"]);
+	assert.equal(copy.getBase(IE.IE_SEX), IE.SEX_ILLUSION);
+	// StaticCharge: dead veto
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D("StaticCharge").fn(dead, dead, fx({ Parameter1: 3 })), FX_RESULT.NOT_APPLIED);
+	// StaticCharge: charge 0 → NOT_APPLIED (no underflow)
+	const d = wiredActor(reg);
+	assert.equal(D("StaticCharge").fn(d, d, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
+	// WingBuffet: large creature immune
+	const big = wiredActor(reg);
+	big.getCircleSize = () => 6;
+	assert.equal(D("WingBuffet").fn(big, big, fx({})), FX_RESULT.NOT_APPLIED);
+	// WingBuffet: FirstApply → Parameter4 = gameTime
+	const e = wiredActor(reg);
+	e.getCircleSize = () => 1;
+	e.setMap({});
+	const ectx = { ...ctx, game: { gameTime: 500 } };
+	const efx = fx({ FirstApply: 1 });
+	buildFxOpcodes(ectx)
+		.find((x) => x.name === "WingBuffet")
+		.fn(e, e, efx);
+	assert.equal(efx.Parameter4, 500);
+});

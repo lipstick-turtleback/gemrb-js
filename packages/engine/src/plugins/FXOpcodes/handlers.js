@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 98% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -39,7 +39,7 @@ import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory, SLOT_ONLYINVENTORY } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
-import { clampToOrientation } from "../../core/Orientation.js";
+import { clampToOrientation, getOrient, reflectOrientation } from "../../core/Orientation.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { IF } from "../../core/Scriptable/Scriptable.js";
@@ -4397,6 +4397,161 @@ function fxRemoveInventoryItem(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_polymorph (op 0x87, FXOpcodes.cpp:4400) — the polymorph cache + stat copy;
+// the creature-stat lookup rides a seam.
+function fxPolymorph(_o, target, fx, ctx) {
+	if (!ctx.gameData?.exists?.(fx.Resource, 0x3f1 /* IE_CRE_CLASS_ID */)) {
+		// kill all polymorph effects + destroy the magic item slot
+		target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Polymorph"), fx.Parameter2);
+		target.inventory.removeItem(Inventory.getMagicSlot());
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.FirstApply) target.fxqueue.removeAllEffects(ctx.resolveEffect("Polymorph"));
+	const stats = ctx.getPolymorphStats?.(target, fx.Resource);
+	if (!stats) return FX_RESULT.NOT_APPLIED;
+	if (!fx.Parameter2) {
+		STAT_SET(target, IE.IE_POLYMORPHED, 1);
+		STAT_BIT_OR(target, IE.IE_CASTING, 6); // disable mage and cleric spells
+		STAT_BIT_OR(target, IE.IE_DISABLEDBUTTON, (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5));
+	}
+	if (fx.Parameter2) {
+		// copy only the animation ID (line 23 in polystat.2da)
+		target.setStat(IE.IE_ANIMATION_ID, stats[23], 1);
+	} else {
+		ctx.applyPolymorphStats?.(target, stats);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_puppet_master (op 0xec "ProjectImage", FXOpcodes.cpp:6827) — mislead /
+// project image / simulacrum copies; CopySelf rides a seam.
+function fxProjectImage(_o, target, fx, ctx) {
+	const copy = ctx.copySelf?.(target, fx.Parameter2 === 1);
+	if (!copy) return FX_RESULT.NOT_APPLIED;
+	let newfx = target.fxqueue.createUnsummonEffect(fx);
+	if (newfx) ctx.applyEffect?.(newfx, copy, copy);
+	let puppetRef;
+	switch (fx.Parameter2) {
+		case 1: // mislead
+			puppetRef = "mislead";
+			copy.setBase(IE.IE_SEX, IE.SEX_ILLUSION);
+			copy.setBase(IE.IE_MAXHITPOINTS, Math.trunc(copy.getBase(IE.IE_MAXHITPOINTS) / 2));
+			break;
+		case 2: // project image
+			puppetRef = "projimg";
+			copy.setBase(IE.IE_SEX, IE.SEX_ILLUSION);
+			break;
+		case 3: {
+			// simulacrum: healable level drain at half the copy's level
+			puppetRef = "simulacr";
+			newfx = target.fxqueue.createEffect(
+				ctx.resolveEffect("LevelDrain"),
+				Math.trunc(copy.getXPLevel(1) / 2),
+				0,
+				FX_DURATION.INSTANT_PERMANENT,
+			);
+			if (newfx) ctx.applyEffect?.(newfx, copy, copy);
+			break;
+		}
+		default:
+			puppetRef = fx.Resource;
+			break;
+	}
+	if (puppetRef) ctx.applySpell?.(puppetRef, copy, copy, 0);
+	copy.applyEffectCopy(fx, "PuppetMarker", copy, fx.CasterID, fx.Parameter2);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_static_charge (op 0x108/0x14d, FXOpcodes.cpp:8458) — a delayed charge that
+// strikes a random seen enemy; the damage spell rides a seam.
+function fxStaticCharge(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN)) {
+		ctx.displayStaticDissipate?.(target);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	let ret = FX_RESULT.APPLIED;
+	if (fx.Parameter1 <= 1) {
+		ret = FX_RESULT.NOT_APPLIED;
+		if (fx.Parameter1 === 0) return ret; // prevent underflow
+	}
+	const delay =
+		fx.IsVariable * 10 || (ctx.time?.rounds_per_turn ?? 0) * (ctx.time?.round_size ?? 0);
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	fx.TimingMode = FX_DURATION.DELAY_PERMANENT;
+	fx.Duration = (game?.gameTime ?? 0) + delay;
+	fx.Parameter1--;
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	const victim = ctx.getRandomEnemySeen?.(map, target);
+	if (!victim) {
+		ctx.displayStaticDissipate?.(target);
+		return FX_RESULT.APPLIED;
+	}
+	victim.Modified[IE.IE_EXTSTATE_ID] |= IE.EXTSTATE_STATIC_CHARGE;
+	ctx.staticChargeStrike?.(target, victim, fx);
+	return ret;
+}
+
+// fx_wing_buffet (op 0xeb, FXOpcodes.cpp:6748) — push actors by the wing-buffet
+// direction/strength; large creatures are immune.
+const WING_BUFFET_COORDS = [
+	[0, 12],
+	[-4, 9],
+	[-8, 6],
+	[-12, 3],
+	[-16, 0],
+	[-12, -3],
+	[-8, -6],
+	[-4, -9],
+	[0, -12],
+	[4, -9],
+	[8, -6],
+	[12, -3],
+	[16, 0],
+	[12, 3],
+	[8, 6],
+	[4, 9],
+];
+function fxWingBuffet(_o, target, fx, ctx) {
+	if ((target.getCircleSize?.() ?? 0) > 5 || ctx.buffetImmune?.(target))
+		return FX_RESULT.NOT_APPLIED;
+	if (!target.getCurrentArea()) return FX_RESULT.APPLIED;
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (fx.FirstApply) {
+		fx.Parameter4 = game?.gameTime ?? 0;
+		return FX_RESULT.APPLIED;
+	}
+	const ticks = (game?.gameTime ?? 0) - fx.Parameter4;
+	if (!ticks) return FX_RESULT.APPLIED;
+	let dir;
+	switch (fx.Parameter2) {
+		default:
+		case 2: // away
+			dir = getOrient(fx.Source, target.Pos);
+			break;
+		case 4: // towards
+			dir = getOrient(target.Pos, fx.Source);
+			break;
+		case 5: // fixed direction
+			dir = clampToOrientation(fx.Parameter3);
+			break;
+		case 6: // own direction
+			dir = target.getOrientation();
+			break;
+		case 7: // back away in own direction
+			dir = reflectOrientation(target.getOrientation());
+			break;
+	}
+	const newpos = {
+		x: target.Pos.x + Math.trunc((WING_BUFFET_COORDS[dir][0] * (fx.Parameter1 | 0) * ticks) / 16),
+		y: target.Pos.y + Math.trunc((WING_BUFFET_COORDS[dir][1] * (fx.Parameter1 | 0) * ticks) / 12),
+	};
+	if (newpos.x === target.Pos.x && newpos.y === target.Pos.y) return FX_RESULT.APPLIED;
+	target.setPosition(newpos, true);
+	fx.Parameter4 = game?.gameTime ?? 0;
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -5091,6 +5246,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Item:Equip", wrap(fxEquipItem), 0),
 		makeEffectDesc("Item:Remove", wrap(fxRemoveItem), 0),
 		makeEffectDesc("Item:RemoveInventory", wrap(fxRemoveInventoryItem), 0),
+		makeEffectDesc("Polymorph", wrap(fxPolymorph), 0),
+		makeEffectDesc("ProjectImage", wrap(fxProjectImage), 0),
+		makeEffectDesc("StaticCharge", wrap(fxStaticCharge), EFFECT_FLAGS.NO_LEVEL_CHECK),
+		makeEffectDesc("WingBuffet", wrap(fxWingBuffet), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
