@@ -1303,3 +1303,28 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   first editable note at the point, readonly survives). Five headless tests
   (`batch299-map-cursor-notes.test.js`) pin them.
 - Map.cpp portPercent 66 → 67 (stubs 62 → 59).
+
+## 2026-11-15 — round 677: bulk mechanical translation (owner strategy change)
+
+**Owner direction:** move faster by mechanically translating the remaining stub
+bodies in bulk — keep each method's input/output signature, keep a console.warn,
+write **no tests yet**, and only afterwards hunt for which bodies actually work.
+Bodies may carry bugs to fix later; the point is to get the code in place.
+
+**Marker convention (owner):** untouched stubs keep `console.warn("not
+implemented: …")` so they stay greppable; a mechanically-translated body is marked
+`console.warn("unverified, mechanically translated: …")` so the two populations
+are searchable separately. Verification later removes the warning.
+
+This batch mechanically translated **31 methods** (signatures preserved, bodies
+best-effort, all marked unverified): EffectQueue 5 (AddWeaponEffects,
+CheckImmunity, RemoveBonusMemorizations + #removeMemo, dump, match_ids), Game 14
+(AllocateMazeData, ChangeSong, CheckAreaComment, CheckBored,
+CheckForReplacementActor, CheckPartyBanter, ConsolidateParty, DrawWeather,
+InitActorPos, LoadMap, PartyMemberDied, PlayerDream, RandomEncounter, TextDream),
+Door 4 (BlockedOpen, ClosedTriggerArea, ImpedeBlocks, OpenTriggerArea), GameData 8
+(GetAnySprite, GetBAMSprite, GetFactoryResource, GetMonkBonus, GetPalette,
+GetScriptedAnimation, GetVEFObject, LoadCreature). Host-presentation/resource
+methods delegate to injected services. Full suite (3195) + lint + web build stay
+green. portPercent nudged to reflect bodies-in-place (unverified): EffectQueue
+92→95, Game 77→81, Door 76→80, GameData 63→70.

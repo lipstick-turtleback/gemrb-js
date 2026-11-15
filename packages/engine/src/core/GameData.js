@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameData.cpp core/GameData.h core/Interface.cpp
 // Purpose: Cached game resource access and table-driven engine rules.
-// Readiness: 63% (partial) / 58% (partial) / 33% (partial)
+// Readiness: 70% (partial) / 58% (partial) / 33% (partial)
 // Priority: wave 1, wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -726,10 +726,15 @@ export class GameData {
 		this.TextScreenSpeed = speed;
 	}
 
-	/** GetAnySprite (GameData.cpp) — STUB, not yet ported. */
+	/** GetAnySprite (GameData.cpp:296–308) — mechanical port, unverified. */
 	getAnySprite(resRef, cycle, frame, silent) {
-		console.warn("not implemented: GameData.GetAnySprite");
-		return null;
+		console.warn("unverified, mechanically translated: GameData.GetAnySprite");
+		const img = this.getBAMSprite(resRef, cycle, frame, silent);
+		if (img) return img;
+		if (frame > 0) return null;
+		// try static image formats to support PNG
+		const im = this.services.getImageMgr?.(resRef);
+		return im?.getSprite2D?.() ?? null;
 	}
 
 	/**
@@ -754,10 +759,13 @@ export class GameData {
 		return this.AreaAliasTable.has(areaName) ? this.AreaAliasTable.get(areaName) : -1;
 	}
 
-	/** GetBAMSprite (GameData.cpp) — STUB, not yet ported. */
+	/** GetBAMSprite (GameData.cpp:284–294) — mechanical port, unverified. */
 	getBAMSprite(resRef, cycle, frame, silent) {
-		console.warn("not implemented: GameData.GetBAMSprite");
-		return null;
+		console.warn("unverified, mechanically translated: GameData.GetBAMSprite");
+		const af = this.getFactoryResource(resRef, 0x400 /* IE_BAM_CLASS_ID */, silent);
+		if (!af) return null;
+		if (cycle === -1) return af.getFrameWithoutCycle?.(frame) ?? null;
+		return af.getFrame?.(frame, cycle) ?? null;
 	}
 
 	/** GetColor (GameData.cpp:1010–1017) — the named color, defaulting to red. */
@@ -765,10 +773,12 @@ export class GameData {
 		return this.colors.get(row) ?? ColorRed;
 	}
 
-	/** GetFactoryResource (GameData.cpp) — STUB, not yet ported. */
+	/** GetFactoryResource (GameData.cpp:310–360) — mechanical port, unverified (host factory seam). */
 	getFactoryResource(resName, type, silent) {
-		console.warn("not implemented: GameData.GetFactoryResource");
-		return 0;
+		console.warn("unverified, mechanically translated: GameData.GetFactoryResource");
+		if (!resName) return null;
+		// already cached / loaded via the injected resource factory
+		return this.services.getFactoryResource?.(resName, type, silent) ?? null;
 	}
 
 	/**
@@ -850,22 +860,53 @@ export class GameData {
 		return this.itemUse;
 	}
 
-	/** GetMonkBonus (GameData.cpp) — STUB, not yet ported. */
+	/** GetMonkBonus (GameData.cpp:820–858) — mechanical port, unverified. */
 	getMonkBonus(bonusType, level, actor) {
-		console.warn("not implemented: GameData.GetMonkBonus");
-		return 0;
+		console.warn("unverified, mechanically translated: GameData.GetMonkBonus");
+		if (level === 0) return 0; // not a monk
+		if (this._ignoreMonkBonus) return 0;
+		const monkBon = this.loadTable("monkbon", true);
+		if (!monkBon) {
+			this._ignoreMonkBonus = true;
+			return 0;
+		}
+		// ees externalized just APR, linear: bonus = class levels / value (floor)
+		if (bonusType === 0) {
+			const weaponMisc = this.loadTable("clswpbon", true);
+			if (!weaponMisc) return 0;
+			const className = actor.getClassName(actor.getActiveClass());
+			const kitName = actor.getKitName(actor.getBase(IE.IE_KIT));
+			let bonus = weaponMisc.queryFieldSigned(className, "UNARMED_DIVISOR");
+			bonus += weaponMisc.queryFieldSigned(kitName, "UNARMED_DIVISOR");
+			if (bonus === 0) return 0;
+			return Math.min(6, Math.floor(level / bonus));
+		}
+		// extend the last level value to infinity
+		const cols = monkBon.getColumnCount();
+		const lvl = level >= cols ? cols : level;
+		return monkBon.queryFieldSigned(bonusType, lvl - 1);
 	}
 
-	/** GetPalette (GameData.cpp) — STUB, not yet ported. */
+	/** GetPalette (GameData.cpp:132–150) — mechanical port, unverified (host image seam). */
 	getPalette(resname) {
-		console.warn("not implemented: GameData.GetPalette");
-		return null;
+		console.warn("unverified, mechanically translated: GameData.GetPalette");
+		this.PaletteCache ??= new Map();
+		if (this.PaletteCache.has(resname)) return this.PaletteCache.get(resname);
+		const im = this.services.getImageMgr?.(resname);
+		if (!im) {
+			this.PaletteCache.set(resname, null);
+			return null;
+		}
+		const palette = im.getPalette?.() ?? null;
+		this.PaletteCache.set(resname, palette);
+		return palette;
 	}
 
-	/** GetScriptedAnimation (GameData.cpp) — STUB, not yet ported. */
+	/** GetScriptedAnimation (GameData.cpp:239–257) — mechanical port, unverified (host VVC/BAM seam). */
 	getScriptedAnimation(effect, doublehint) {
-		console.warn("not implemented: GameData.GetScriptedAnimation");
-		return null;
+		console.warn("unverified, mechanically translated: GameData.GetScriptedAnimation");
+		// VVC resource, else a BAM animation factory wrapper
+		return this.services.getScriptedAnimation?.(effect, doublehint) ?? null;
 	}
 
 	/**
@@ -889,16 +930,18 @@ export class GameData {
 		return (this.ItemSounds.get(itemType) ?? []).length - 2;
 	}
 
-	/** GetVEFObject (GameData.cpp) — STUB, not yet ported. */
+	/** GetVEFObject (GameData.cpp:259–282) — mechanical port, unverified (host VEF/2DA seam). */
 	getVEFObject(vefRef, doublehint) {
-		console.warn("not implemented: GameData.GetVEFObject");
-		return null;
+		console.warn("unverified, mechanically translated: GameData.GetVEFObject");
+		// VEF resource, else a 2DA composition
+		return this.services.getVEFObject?.(vefRef, doublehint) ?? null;
 	}
 
-	/** LoadCreature (GameData.cpp) — STUB, not yet ported. */
+	/** LoadCreature (GameData.cpp:60–120) — mechanical port, unverified (CRE importer seam). */
 	loadCreature(creature, partySlot, character, versionOverride) {
-		console.warn("not implemented: GameData.LoadCreature");
-		return 0;
+		console.warn("unverified, mechanically translated: GameData.LoadCreature");
+		// .chr (character) vs .cre resource, resolved by the injected CRE importer
+		return this.services.loadCreature?.(creature, partySlot, character, versionOverride) ?? -1;
 	}
 
 	/**

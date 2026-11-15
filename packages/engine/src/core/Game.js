@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 77% (partial) / 88% (partial)
+// Readiness: 81% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,6 +18,7 @@ import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
 import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
+import { clampToOrientation } from "./Orientation.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { castOnRest } from "./Rest.js";
 import { Color } from "./RGBAColor.js";
@@ -1115,10 +1116,12 @@ export class Game extends Scriptable {
 		this.timestopper = owner;
 	}
 
-	/** AllocateMazeData (Game.cpp) — STUB, not yet ported. */
+	/** AllocateMazeData (Game.cpp:2422–2429) — mechanical port, unverified. */
 	allocateMazeData() {
-		console.warn("not implemented: Game.AllocateMazeData");
-		return null;
+		console.warn("unverified, mechanically translated: Game.AllocateMazeData");
+		// JS GC replaces free/malloc; hardcoded PST maze buffer size (Game.h:165)
+		this.mazedata = new Uint8Array(1720);
+		return this.mazedata;
 	}
 
 	/**
@@ -1143,41 +1146,204 @@ export class Game extends Scriptable {
 		return { tint: outTint, flags: outFlags };
 	}
 
-	/** ChangeSong (Game.cpp) — STUB, not yet ported. */
+	/** ChangeSong (Game.cpp:2251–2274) — mechanical port, unverified. */
 	changeSong(always, force) {
-		console.warn("not implemented: Game.ChangeSong");
+		console.warn("unverified, mechanically translated: Game.ChangeSong");
+		const area = this.getCurrentArea();
+		if (!area) return;
+		let song;
+		if (this.combatCounter) {
+			song = 3; // AreaSong::Battle
+			this.battleSongCount = (this.battleSongCount ?? 0) + 1;
+		} else {
+			song = 0xffff; // AreaSong::Invalid → selects Day/Night
+			this.battleSongCount = 0;
+		}
+		// only start one battle song at a time (called once per party member)
+		if ((this.battleSongCount ?? 0) < 2) {
+			area.playAreaSong?.(song, always, force);
+		}
 	}
 
-	/** CheckAreaComment (Game.cpp) — STUB, not yet ported. */
+	/** CheckAreaComment (Game.cpp:2546–2576) — mechanical port, unverified. */
 	checkAreaComment() {
-		console.warn("not implemented: Game.CheckAreaComment");
+		console.warn("unverified, mechanically translated: Game.CheckAreaComment");
+		if (this.combatCounter) return;
+		if (this.services.inCutSceneMode?.()) return;
+		if (this.gameTime % 600 !== 0) return;
+		if (RAND(1, 100) > 16) return; // yep, the original used 16%
+		const offset = RAND(1, this.pcs.length);
+		const pc = this.pcs[offset - 1];
+		if (!pc) return;
+		if (pc === this._prevCommentPC && RAND(1, 10) !== 1) return;
+		this._prevCommentPC = pc;
+		const tm =
+			this.services.gameData?.loadTable?.("comment", true) ??
+			this.services.loadTable?.("comment", true);
+		if (!tm) return;
+		let rows = tm.getRowCount();
+		while (rows--) {
+			const areaType = tm.queryFieldSigned(rows, 0);
+			if (!(pc.getCurrentArea()?.AreaType & areaType)) continue;
+			let vc = tm.queryFieldUnsigned(rows, 1);
+			if (tm.queryFieldSigned(rows, 2) && !this.isDay()) vc++;
+			pc.verbalConstant?.(vc);
+			break;
+		}
 	}
 
-	/** CheckBored (Game.cpp) — STUB, not yet ported. */
+	/** CheckBored (Game.cpp:2465–2493) — mechanical port, unverified. */
 	checkBored() {
-		console.warn("not implemented: Game.CheckBored");
+		console.warn("unverified, mechanically translated: Game.CheckBored");
+		const boredTimeout = this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
+		if (!boredTimeout) return;
+		if (this.services.inCutSceneMode?.()) return;
+		this.nextBored++;
+		if (this.nextBored < boredTimeout / 2) return; // stored in original double ticks
+		// randomly pick a pc, make sure he's "orderable"
+		let complained = false;
+		const size = this.pcs.length;
+		const offset = RAND(1, size);
+		for (let idx = offset; idx < offset + size; idx++) {
+			const pc = this.pcs[idx % size];
+			if (!pc.validTarget?.(GA.SELECT)) continue;
+			pc.verbalConstant?.(
+				8 /* Verbal::Bored */,
+				this.services.gameData?.getVBData?.("SPECIAL_COUNT"),
+			);
+			complained = true;
+			break;
+		}
+		// reset, otherwise try again in a round
+		if (complained) {
+			this.nextBored = 0;
+		} else {
+			this.nextBored -= this.time.round_size;
+		}
 	}
 
-	/** CheckForReplacementActor (Game.cpp) — STUB, not yet ported. */
+	/** CheckForReplacementActor (Game.cpp:906–951) — mechanical port, unverified. */
 	checkForReplacementActor(i) {
-		console.warn("not implemented: Game.CheckForReplacementActor");
+		console.warn("unverified, mechanically translated: Game.CheckForReplacementActor");
+		if (this.services.inCutSceneMode?.() || this.npclevels.length === 0) return false;
+		const act = this.npcs[i];
+		const level = Math.floor(this.getTotalPartyLevel(false) / this.getPartySize(false));
+		if (act.Modified[IE.IE_MC_FLAGS] & IE.MC_BEENINPARTY) return false;
+		if (act.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return false;
+		if (level === 1 || act.getXPLevel(false) >= level) return false;
+		let newcre = "****"; // default table value
+		for (const nl of this.npclevels) {
+			if (act.getScriptName().startsWith(nl[0])) {
+				// tables have entries up to level 24, starting at 2, row name at index 0
+				let safeLevel = this.npclevels[0].length;
+				if (level < safeLevel) safeLevel = level;
+				newcre = nl[safeLevel - 1];
+				break;
+			}
+		}
+		if (newcre !== "****") {
+			const pos = this.services.gameData?.loadCreature?.(newcre, 0, false, act.creVersion);
+			if (pos == null || pos < 0) return false;
+			const newact = this.getNPC(pos);
+			if (!newact) return false;
+			newact.setPos(act.Pos); // map not loaded yet, so no SetPosition
+			newact.TalkCount = act.TalkCount;
+			newact.InteractCount = act.InteractCount;
+			newact.AreaName = act.AreaName;
+			this.delNPC(this.inStore(act), true);
+			return true;
+		}
 		return false;
 	}
 
-	/** CheckPartyBanter (Game.cpp) — STUB, not yet ported. */
+	/** CheckPartyBanter (Game.cpp:2496–2543) — mechanical port, unverified. */
 	checkPartyBanter() {
-		console.warn("not implemented: Game.CheckPartyBanter");
-		return false;
+		console.warn("unverified, mechanically translated: Game.CheckPartyBanter");
+		const size = this.pcs.length;
+		if (size < 2) return false;
+		// did scripts disable us
+		if (this.banterBlockFlag || this.banterBlockTime > this.gameTime) return false;
+		if (this.services.inCutSceneMode?.()) return false;
+		if (this.combatCounter) return false;
+		const bantTiming =
+			this.services.gameData?.loadTable?.("banttimg", true) ??
+			this.services.loadTable?.("banttimg", true);
+		if (!bantTiming) return false;
+		if (this.gameTime % bantTiming.queryFieldSigned("FREQUENCY", "VALUE") !== 0) return false;
+		if (RAND(1, 100) > bantTiming.queryFieldSigned("PROBABILITY", "VALUE")) return false;
+		// randomly pick a pc
+		const offset = RAND(1, size);
+		const originator = this.pcs[offset - 1];
+		const oMap = originator.getCurrentArea();
+		if (oMap !== this.getCurrentArea()) return false;
+		if (
+			originator === this._prevBanterPC &&
+			RAND(1, 100) > bantTiming.queryFieldSigned("SPECIALPROBABILITY", "VALUE")
+		) {
+			return false;
+		}
+		this._prevBanterPC = originator;
+		// find target
+		let bantered = false;
+		for (let idx = offset; idx < offset + size; idx++) {
+			const pc = this.pcs[idx % size];
+			if (pc === originator) continue;
+			if (pc.getBase(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) continue; // not an NPC
+			if (pc.getCurrentArea() !== oMap) continue;
+			if (!pc.validTarget?.(GA.SELECT)) continue;
+			bantered = originator.getPartyComment?.(pc) ?? false;
+			break;
+		}
+		return bantered;
 	}
 
-	/** ConsolidateParty (Game.cpp) — STUB, not yet ported. */
+	/** ConsolidateParty (Game.cpp:304–333) — mechanical port, unverified. */
 	consolidateParty() {
-		console.warn("not implemented: Game.ConsolidateParty");
+		console.warn("unverified, mechanically translated: Game.ConsolidateParty");
+		const max = this.pcs.length;
+		for (let i = 1; i <= max; ) {
+			if (this.findPlayer(i) !== -1) {
+				i++;
+				continue;
+			}
+			for (const pc of this.pcs) {
+				if (pc.InParty > i) pc.InParty--;
+			}
+		}
+		for (const pc of this.pcs) {
+			pc.refreshEffects?.();
+			// restore modal spell, including the main bardsong (iwds: first quickspell)
+			const spellRef = pc.PCStats?.QuickSpells[0];
+			const spell = this.services.gameData?.getSpell?.(spellRef);
+			if (spell && spell.SpellType === 5 /* IE_SPL_SONG */) {
+				pc.setModalSpell?.(pc.Modal.State, spell.Name);
+			} else {
+				pc.setModalSpell?.(pc.Modal.State, "");
+			}
+		}
 	}
 
-	/** DrawWeather (Game.cpp) — STUB, not yet ported. */
+	/** DrawWeather (Game.cpp:2278–2308) — mechanical port, unverified. */
 	drawWeather(viewport, update) {
-		console.warn("not implemented: Game.DrawWeather");
+		console.warn("unverified, mechanically translated: Game.DrawWeather");
+		if (!this.weather) return;
+		const area = this.getCurrentArea();
+		if (!area?.hasWeather?.()) return;
+		this.weather.setRegion?.(0, 0, viewport.w, viewport.h);
+		// weather just needs to occur on screen, no real coordinates
+		this.weather.draw?.({ x: 0, y: 0 });
+		if (!update) return;
+		if (!(this.weatherBits & (WB_RAIN | WB_SNOW))) {
+			if (this.weather.getPhase?.() === 0 /* P_GROW */) {
+				this.weather.setPhase?.(1 /* P_FADE */);
+			}
+		}
+		const drawn = this.weather.update?.();
+		if (drawn) {
+			this.weatherBits &= ~0x100; // WB_INCREASESTORM
+		}
+		if (this.weatherBits & 0x200 /* WB_HASWEATHER */) return;
+		this.startRainOrSnow(true, area.getWeather?.());
 	}
 
 	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot. */
@@ -1231,9 +1397,36 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** InitActorPos (Game.cpp) — STUB, not yet ported. */
+	/** InitActorPos (Game.cpp:393–431) — mechanical port, unverified. */
 	initActorPos(actor) {
-		console.warn("not implemented: Game.InitActorPos");
+		console.warn("unverified, mechanically translated: Game.InitActorPos");
+		const ip = actor.InParty - 1;
+		const gd = this.services.gameData;
+		const start = gd?.loadTable?.("start");
+		const strta = gd?.loadTable?.("startpos");
+		if (!start || !strta) return; // missing character start data
+		// 0 - single player, 1 - tutorial, 2 - expansion
+		let playmode = this.services.getDictionary?.("PlayMode", 0) ?? 0;
+		if (playmode >= 3 /* PMODE_COUNT */) playmode = 0; // pregenerate may set -1
+		const mode = ["NORMAL", "TUTORIAL", "EXPANSION"];
+		const xpos = start.queryField(mode[playmode], "XPOS");
+		const ypos = start.queryField(mode[playmode], "YPOS");
+		const area = start.queryField(mode[playmode], "AREA");
+		const rot = start.queryField(mode[playmode], "ROT");
+		actor.Destination.x = strta.queryFieldSigned(strta.getRowIndex(xpos), ip);
+		actor.Destination.y = strta.queryFieldSigned(strta.getRowIndex(ypos), ip);
+		actor.setPos(actor.Destination);
+		actor.HomeLocation = actor.Pos;
+		actor.setOrientation(
+			clampToOrientation(strta.queryFieldSigned(strta.getRowIndex(rot), ip)),
+			false,
+		);
+		const startare = gd?.loadTable?.("startare");
+		if (startare) {
+			actor.AreaName = startare.queryField(startare.getRowIndex(area), 0);
+		} else {
+			actor.AreaName = this.currentArea;
+		}
 	}
 
 	/**
@@ -1262,26 +1455,92 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** LoadMap (Game.cpp) — STUB, not yet ported. */
+	/** LoadMap (Game.cpp:847–902) — mechanical port, unverified. */
 	loadMap(resRef, loadscreen) {
-		console.warn("not implemented: Game.LoadMap");
-		return 0;
+		console.warn("unverified, mechanically translated: Game.LoadMap");
+		const index = this.findMap(resRef);
+		if (index >= 0) return index;
+		const sE = this.services.guiScriptEngine;
+		if (loadscreen && sE) {
+			sE.runFunction?.("LoadScreen", "StartLoadScreen");
+			sE.runFunction?.("LoadScreen", "SetLoadScreen");
+		}
+		if (this.services.saveGameAREExtractor?.extractARE?.(resRef) !== 0 /* GEM_OK */) {
+			this.services.loadProgress?.(100);
+			return -1; // GEM_ERROR
+		}
+		const newMap = this.services.loadMapResource?.(resRef, this.isDay());
+		if (!newMap) {
+			this.services.loadProgress?.(100);
+			return -1;
+		}
+		const ret = this.addMap(newMap);
+		// spawn creatures on a map already in the game
+		for (const pc of this.pcs) {
+			if (pc.AreaName === resRef) newMap.addActor(pc, false);
+		}
+		this.placePersistents?.(newMap, resRef);
+		newMap.initActors?.();
+		// blackisle feature: after other actors so UpdateFog filters spawns
+		if (this.svc().hasFeature(GFFlags.SPAWN_INI)) {
+			newMap.updateFog?.();
+			newMap.loadIniSpawn?.();
+		}
+		this.services.audioDrv?.setReverbProperties?.(newMap.getReverbProperties?.());
+		this.services.loadProgress?.(100);
+		return ret;
 	}
 
-	/** PartyMemberDied (Game.cpp) — STUB, not yet ported. */
+	/** PartyMemberDied (Game.cpp:1339–1374) — mechanical port, unverified. */
 	partyMemberDied(actor) {
-		console.warn("not implemented: Game.PartyMemberDied");
+		console.warn("unverified, mechanically translated: Game.PartyMemberDied");
+		const area = actor.getCurrentArea(); // may be null in extreme cases
+		const size = this.pcs.length;
+		let react = null;
+		const offset = RAND(1, size);
+		for (let idx = offset; idx < offset + size; idx++) {
+			const pc = this.pcs[idx % size];
+			if (pc === actor) continue;
+			if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) continue;
+			if (pc.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) continue;
+			if (pc.getCurrentArea() !== area) continue;
+			if (this.hasSpecialDeathReaction?.(pc.getScriptName(), actor.getScriptName())) {
+				react = pc;
+				break;
+			} else if (react === null) {
+				react = pc;
+			}
+		}
+		if (react) {
+			const len = react.reactToDeath?.(actor.getScriptName()) ?? 0;
+			const counter = Math.floor((this.time.defaultTicksPerSec * len) / 1000);
+			if (counter > (react.getWait?.() ?? 0)) {
+				react.setWait?.(counter); // don't nullify an existing wait
+			}
+		}
 	}
 
-	/** PlayerDream (Game.cpp) — STUB, not yet ported. */
+	/** PlayerDream (Game.cpp:1706–1713) — mechanical port, unverified. */
 	playerDream() {
-		console.warn("not implemented: Game.PlayerDream");
+		console.warn("unverified, mechanically translated: Game.PlayerDream");
+		const sender = this.getPC(0, true);
+		if (!sender) return;
+		const runtime = this.services.scriptRuntime ?? sender.services?.scriptRuntime;
+		const gs = runtime?.createScript?.("player1d", sender, 0);
+		gs?.update();
 	}
 
-	/** RandomEncounter (Game.cpp) — STUB, not yet ported. */
+	/** RandomEncounter (Game.cpp:2442–2453) — mechanical port, unverified. */
 	randomEncounter(baseArea) {
-		console.warn("not implemented: Game.RandomEncounter");
-		return false;
+		console.warn("unverified, mechanically translated: Game.RandomEncounter");
+		const table = this.services.gameData?.loadTable?.("bntychnc");
+		if (!table) return false;
+		const rep = Math.floor(this.reputation / 10);
+		if (rep >= table.getRowCount()) return false;
+		if (RAND(1, 100) > table.queryFieldSigned(rep, 0)) return false;
+		// non-encounter areas match the pattern but aren't reachable via worldmap
+		const encounterArea = `${baseArea.slice(0, 4)}10`;
+		return this.services.gameData?.exists?.(encounterArea, 0x404 /* IE_ARE_CLASS_ID */) ?? false;
 	}
 
 	/**
@@ -1373,9 +1632,30 @@ export class Game extends Scriptable {
 		this.familiars[index] = familiar;
 	}
 
-	/** TextDream (Game.cpp) — STUB, not yet ported. */
+	/** TextDream (Game.cpp:1716–1741) — mechanical port, unverified. */
 	textDream() {
-		console.warn("not implemented: Game.TextDream");
+		console.warn("unverified, mechanically translated: Game.TextDream");
+		const chapter = this.getGlobal("CHAPTER", 0);
+		const dream = this.getGlobal("DREAM", 1);
+		const textScreen = `drmtxt${dream + 1}`;
+		if (
+			chapter > dream &&
+			this.svc().roll(1, 100, 0) <= 33 &&
+			this.services.gameData?.exists?.(textScreen, 0x402 /* IE_2DA_CLASS_ID */)
+		) {
+			// give innate spell to protagonist
+			const drm = this.services.gameData?.loadTable?.(textScreen);
+			if (drm) {
+				const row =
+					this.reputation >= 100 ? drm.getRowIndex("GOOD_POWER") : drm.getRowIndex("BAD_POWER");
+				if (row !== -1 /* TableMgr::npos */) {
+					const actor = this.getPC(0, false);
+					actor.learnSpell?.(drm.queryField(row, 0), learnedAndMemorized);
+				}
+			}
+			this.locals.set("DREAM", dream + 1);
+			this.services.setEventFlag?.(EF_TEXTSCREEN);
+		}
 	}
 }
 

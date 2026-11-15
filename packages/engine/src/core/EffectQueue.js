@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 92% (partial) / 87% (partial)
+// Readiness: 95% (partial) / 87% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -23,7 +23,7 @@
 import { DAMAGE } from "../includes/damages.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { eaRelation, withinRange } from "./Core.js";
-import { Effect, FX_DURATION, FX_RESIST } from "./Effect.js";
+import { Effect, FX_DURATION, FX_RESIST, FX_TARGET } from "./Effect.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { GFFlags } from "./globals.js";
 import { DiffMode } from "./ie_types.js";
@@ -1570,31 +1570,160 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** AddWeaponEffects (EffectQueue.cpp) — STUB, not yet ported. */
+	/** AddWeaponEffects (EffectQueue.cpp:2020–2040) — mechanical port, unverified. */
 	addWeaponEffects(fxqueue, fxRef, param2) {
-		console.warn("not implemented: EffectQueue.AddWeaponEffects");
+		console.warn("unverified, mechanically translated: EffectQueue.AddWeaponEffects");
+		const opcode = this.svc().resolveEffect(fxRef);
+		if (opcode < 0) return;
+		const p = new Point(-1, -1);
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			if (!param2 && fx.Parameter2 !== param2) continue;
+			const fx2 = this.svc().getEffect?.(fx.Resource, fx.Power, p);
+			if (!fx2) continue;
+			fx2.Target = FX_TARGET.PRESET;
+			fxqueue.addEffect(fx2, true);
+		}
 	}
 
-	/** CheckImmunity (EffectQueue.cpp) — STUB, not yet ported. */
+	/** CheckImmunity (EffectQueue.cpp:2277–2303) — mechanical port, unverified. */
 	checkImmunity(target) {
-		console.warn("not implemented: EffectQueue.CheckImmunity");
-		return 0;
+		console.warn("unverified, mechanically translated: EffectQueue.CheckImmunity");
+		// don't resist if target is non living
+		if (!target) return 1;
+		if (this.effects.length === 0) return 0;
+		// projectile immunity
+		const fx = this.effects[0];
+		if (target.immuneToProjectile?.(fx.Projectile)) return 0;
+		// check level resistances / specific spell immunity / school/sectype immunity
+		const ret = this.checkType?.(target, fx) ?? 0;
+		if (ret < 0 && target.Modified[IE.IE_SANCTUARY] & (1 << 24) /* OV_BOUNCE */) {
+			target.Modified[IE.IE_SANCTUARY] |= 1 << 25; // OV_BOUNCE2
+		}
+		return ret;
 	}
 
-	/** RemoveBonusMemorizations (EffectQueue.cpp) — STUB, not yet ported. */
+	/** RemoveMemo (EffectQueue.cpp:1331–1344) — mechanical port, unverified. */
+	#removeMemo(ownerActor, type, idx, bonus = 0) {
+		const sm = ownerActor.spellbook.getSpellMemorization(type, idx);
+		let diff = sm.SlotCountWithBonus - sm.SlotCount;
+		if (diff === 0) return false;
+		if (sm.SlotCount >= sm.memorizedSpells.length) return false;
+		diff = Math.min(diff, sm.memorizedSpells.length);
+		if (bonus) diff = Math.min(diff, bonus);
+		for (let j = 0; j < diff; j++) {
+			sm.memorizedSpells.pop();
+		}
+		return true;
+	}
+
+	/** RemoveBonusMemorizations (EffectQueue.cpp:1346–1392) — mechanical port, unverified. */
 	removeBonusMemorizations(fx) {
-		console.warn("not implemented: EffectQueue.RemoveBonusMemorizations");
+		console.warn("unverified, mechanically translated: EffectQueue.RemoveBonusMemorizations");
+		const wizOpcode = this.svc().resolveEffect({ name: "WizardSpellSlotsModifier", opcode: -1 });
+		const priestOpcode = this.svc().resolveEffect({ name: "PriestSpellSlotsModifier", opcode: -1 });
+		const ownerActor = this.Owner;
+		if (!ownerActor?.spellbook) return;
+		let type;
+		if (fx.Opcode === wizOpcode)
+			type = 1; // IE_SPELL_TYPE_WIZARD
+		else if (fx.Opcode === priestOpcode)
+			type = 0; // IE_SPELL_TYPE_PRIEST
+		else return;
+		// delete granted memorizations
+		if (fx.Parameter2 === 0) {
+			// doubled counts up to fx.Parameter1 level
+			const level = Math.min(fx.Parameter1, ownerActor.spellbook.getSpellLevelCount(type));
+			for (let i = 0; i < level; i++) {
+				this.#removeMemo(ownerActor, type, i);
+			}
+		} else if (fx.Parameter2 === 0x200) {
+			// doubled counts at fx.Parameter1 level
+			const level = fx.Parameter1;
+			if (level > ownerActor.spellbook.getSpellLevelCount(type)) return;
+			this.#removeMemo(ownerActor, type, level);
+		} else {
+			// fx.Parameter1 bonus to all levels in param2 mask
+			const level = ownerActor.spellbook.getSpellLevelCount(type);
+			let mask = 1;
+			for (let i = 0; i < level; i++) {
+				if (!(fx.Parameter2 & mask)) {
+					mask <<= 1;
+					continue;
+				}
+				this.#removeMemo(ownerActor, type, i, fx.Parameter1);
+				mask <<= 1;
+			}
+		}
 	}
 
-	/** dump (EffectQueue.cpp) — STUB, not yet ported. */
+	/** dump (EffectQueue.cpp:2155–2171) — mechanical port, unverified. */
 	dump(print) {
-		console.warn("not implemented: EffectQueue.dump");
-		return "";
+		console.warn("unverified, mechanically translated: EffectQueue.dump");
+		let buffer = "EFFECT QUEUE:\n";
+		let i = 0;
+		for (const fx of this.effects) {
+			if (fx.Opcode >= MAX_EFFECTS) return buffer;
+			const desc = this.svc().getOpcodeDesc(fx.Opcode);
+			const opcodeName = desc?.name ?? "unknown opcode";
+			buffer += ` ${i++}: 0x${fx.Opcode.toString(16)}: ${opcodeName} (${fx.Parameter1}, ${fx.Parameter2}) S:${fx.SourceRef}\n`;
+		}
+		return buffer;
 	}
 
-	/** match_ids (EffectQueue.cpp) — STUB, not yet ported. */
+	/** match_ids (EffectQueue.cpp:180–240) — mechanical port, unverified. */
 	match_ids(target, table, value) {
-		console.warn("not implemented: EffectQueue.match_ids");
-		return false;
+		console.warn("unverified, mechanically translated: EffectQueue.match_ids");
+		if (value === 0) return true;
+		let stat;
+		switch (table) {
+			case 0:
+				stat = IE.IE_FACTION;
+				break;
+			case 1:
+				stat = IE.IE_TEAM;
+				break;
+			case 2: // EA
+				return this.svc().idAllegiance?.(target, value) ?? false;
+			case 3: // GENERAL
+				// hack to support dead-only projectiles in PST
+				if (value === 5 /* GEN_DEAD */ && target.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
+					return true;
+				}
+				stat = IE.IE_GENERAL;
+				break;
+			case 4:
+				stat = IE.IE_RACE;
+				break;
+			case 5:
+				stat = IE.IE_CLASS;
+				break;
+			case 6:
+				stat = IE.IE_SPECIFIC;
+				break;
+			case 7:
+				stat = IE.IE_SEX;
+				break;
+			case 8: {
+				// ALIGNMENT
+				const a = target.getStat(IE.IE_ALIGNMENT);
+				let m = value & 15;
+				if (m && m !== (a & 15)) return false;
+				m = value & 0xf0;
+				if (m && m !== (a & 0xf0)) return false;
+				return true;
+			}
+			case 9: {
+				const mask = target.getClassMask?.() ?? 0;
+				return Boolean(value & mask);
+			}
+			default:
+				return false;
+		}
+		if (stat === IE.IE_CLASS) {
+			return target.getActiveClass?.() === value;
+		}
+		return target.getStat(stat) === value;
 	}
 }

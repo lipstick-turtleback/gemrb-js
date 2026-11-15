@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Door.cpp core/Scriptable/Door.h
 // Purpose: Door implementation for world entities and their state.
-// Readiness: 76% (partial) / 75% (partial)
+// Readiness: 80% (partial) / 75% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -10,11 +10,13 @@
 // Door.cpp / Door.h — open/close/lock state, secret doors, and the lock picks.
 // Tile-overlay rendering and wall-polygon impeded blocks are host-side seams.
 
+import { PATH_MAP_FLAGS } from "@grb/core";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
+import { GA, IE } from "../../includes/ie_stats.js";
 import { distance } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
-import { Point, Region } from "../Region.js";
+import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { Highlightable } from "./Highlightable.js";
 import { TRIGGER, TriggerEntry } from "./Scriptable.js";
 
@@ -195,16 +197,35 @@ export class Door extends Highlightable {
 		this.services.updateDoor?.(this);
 	}
 
-	/** BlockedOpen (Door.cpp) — STUB, not yet ported. */
+	/** BlockedOpen (Door.cpp:201–229) — mechanical port, unverified. */
 	blockedOpen(open, forceOpen) {
-		console.warn("not implemented: Door.BlockedOpen");
-		return false;
+		console.warn("unverified, mechanically translated: Door.BlockedOpen");
+		const points = open ? this.open_ib : this.closed_ib;
+		let blocked = false;
+		const area = this.getCurrentArea();
+		if (!area?.tileProps) return false;
+		// getting all impeded actors flagged for jump
+		const rgn = new Region(0, 0, SEARCHMAP_TILE_WIDTH, SEARCHMAP_TILE_HEIGHT);
+		for (const p of points) {
+			rgn.origin = p.toNavmapOrigin?.();
+			const tmp = area.tileProps.querySearchMap(p) & PATH_MAP_FLAGS.ACTOR;
+			if (tmp !== PATH_MAP_FLAGS.IMPASSABLE) {
+				const actors = area.getActorsInRect?.(rgn, GA.NO_DEAD | GA.NO_UNSCHEDULED) ?? [];
+				for (const actor of actors) {
+					if (actor.getBase(IE.IE_DONOTJUMP)) continue;
+					actor.setBase(IE.IE_DONOTJUMP, 4 /* DNJ_JUMP */);
+					blocked = true;
+				}
+			}
+		}
+		if (this.Flags & 2048 /* DOOR_SLIDE */ || forceOpen) return false;
+		return blocked;
 	}
 
-	/** ClosedTriggerArea (Door.cpp) — STUB, not yet ported. */
+	/** ClosedTriggerArea (Door.cpp:195–198) — mechanical port, unverified. */
 	closedTriggerArea() {
-		console.warn("not implemented: Door.ClosedTriggerArea");
-		return 0;
+		console.warn("unverified, mechanically translated: Door.ClosedTriggerArea");
+		return this.doorTrigger?.statePolygon?.(false) ?? null;
 	}
 
 	/**
@@ -224,15 +245,21 @@ export class Door extends Highlightable {
 		return { point: p, distance: dist };
 	}
 
-	/** ImpedeBlocks (Door.cpp) — STUB, not yet ported. */
+	/** ImpedeBlocks (Door.cpp:57–63) — mechanical port, unverified. */
 	impedeBlocks(points, value) {
-		console.warn("not implemented: Door.ImpedeBlocks");
+		console.warn("unverified, mechanically translated: Door.ImpedeBlocks");
+		const tileProps = this.getCurrentArea()?.tileProps;
+		if (!tileProps) return;
+		for (const point of points) {
+			const tmp = tileProps.querySearchMap(point) & 207; // NOTDOOR = ACTOR|AREAMASK
+			tileProps.paintSearchMap(point, tmp | value);
+		}
 	}
 
-	/** OpenTriggerArea (Door.cpp) — STUB, not yet ported. */
+	/** OpenTriggerArea (Door.cpp:190–193) — mechanical port, unverified. */
 	openTriggerArea() {
-		console.warn("not implemented: Door.OpenTriggerArea");
-		return 0;
+		console.warn("unverified, mechanically translated: Door.OpenTriggerArea");
+		return this.doorTrigger?.statePolygon?.(true) ?? null;
 	}
 
 	/** SetName (Door.cpp:127–130) — the door's script name is its ID. */
