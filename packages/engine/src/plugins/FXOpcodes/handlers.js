@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 73% (partial)
+// Readiness: 76% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2291,6 +2291,87 @@ function fxSetGrease(_o, target) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_mirror_image_modifier (op 0x9f, FXOpcodes.cpp:5079) — mirror images;
+// Parameter2 selects the reflection spell state.
+function fxMirrorImage(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
+	if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS)) target.stateSet(IE.STATE_PST_MIRROR);
+	else target.stateSet(IE.STATE_MIRROR);
+	if (fx.Parameter2) target.setSpellState(OpcodeParams.SS_REFLECTION);
+	else target.setSpellState(OpcodeParams.SS_MIRRORIMAGE);
+	// no such stat in the original IE
+	STAT_SET(target, IE.IE_MIRRORIMAGES, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_stoneskin_modifier (op 0xd7, FXOpcodes.cpp:6267) — stoneskin/ironskin;
+// the gradient presentation rides a seam.
+function fxStoneskin(_o, target, fx, ctx) {
+	if (!fx.Parameter1) {
+		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	// bg2 style stoneskin; EE supports hybrid games via spell states
+	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+		if (fx.Parameter2) fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1);
+		target.setSpellState(OpcodeParams.SS_STONESKIN);
+		target.setLockedPalette?.("fullstone");
+	} else if (fx.Parameter2) {
+		target.setSpellState(OpcodeParams.SS_IRONSKIN); // iwds differentiate iron skins
+	} else {
+		target.setSpellState(OpcodeParams.SS_STONESKIN);
+		target.setLockedPalette?.("fullstone");
+	}
+	STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
+	target.addPortraitIcon(PI.STONESKIN);
+	return FX_RESULT.APPLIED;
+}
+
+// The color opcodes (FXOpcodes.cpp:1295–2513) — SetColorMod/SetColor are
+// presentation seams; HackColorEffects is the off-hand gradient fixup.
+function fxSetColorGradient(_o, target, fx) {
+	target.fxqueue?.hackColorEffects?.(target, fx);
+	target.setColor?.(fx.Parameter2, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+function fxSetColorRGB(_o, target, fx) {
+	target.fxqueue?.hackColorEffects?.(target, fx);
+	target.setColorMod?.(fx.Parameter2 & 0xff, "ADD", -1, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+function fxSetColorRGBGlobal(_o, target, fx) {
+	target.setColorMod?.(0xff, "ADD", -1, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+function fxSetColorPulseRGB(_o, target, fx) {
+	target.fxqueue?.hackColorEffects?.(target, fx);
+	const speed = (fx.Parameter2 >> 16) & 0xff;
+	target.setColorMod?.(fx.Parameter2 & 0xff, "ADD", speed, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+function fxSetColorPulseRGBGlobal(_o, target, fx) {
+	const speed = (fx.Parameter2 >> 16) & 0xff;
+	target.setColorMod?.(0xff, "ADD", speed, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+function fxBriefRGB(_o, target, fx) {
+	const speed = (fx.Parameter2 >> 16) & 0xff;
+	target.setColorMod?.(0xff, "ADD", speed, fx.Parameter1, 0);
+	return FX_RESULT.NOT_APPLIED;
+}
+function fxDarkenRGB(_o, target, fx) {
+	target.fxqueue?.hackColorEffects?.(target, fx);
+	target.setColorMod?.(fx.Parameter2 & 0xff, "TINT", -1, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+function fxGlowRGB(_o, target, fx) {
+	target.fxqueue?.hackColorEffects?.(target, fx);
+	target.setColorMod?.(fx.Parameter2 & 0xff, "BRIGHTEN", -1, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2796,6 +2877,16 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Overlay:ShieldGlobe", wrap(fxSetShieldGlobe), 0),
 		makeEffectDesc("Overlay:Web", wrap(fxSetWeb), 0),
 		makeEffectDesc("Overlay:Grease", wrap(fxSetGrease), 0),
+		makeEffectDesc("MirrorImageModifier", wrap(fxMirrorImage), 0),
+		makeEffectDesc("StoneSkinModifier", wrap(fxStoneskin), 0),
+		makeEffectDesc("Color:SetPalette", wrap(fxSetColorGradient), 0),
+		makeEffectDesc("Color:SetRGB", wrap(fxSetColorRGB), 0),
+		makeEffectDesc("Color:SetRGBGlobal", wrap(fxSetColorRGBGlobal), 0),
+		makeEffectDesc("Color:PulseRGB", wrap(fxSetColorPulseRGB), 0),
+		makeEffectDesc("Color:PulseRGBGlobal", wrap(fxSetColorPulseRGBGlobal), 0),
+		makeEffectDesc("Color:BriefRGB", wrap(fxBriefRGB), 0),
+		makeEffectDesc("Color:DarkenRGB", wrap(fxDarkenRGB), 0),
+		makeEffectDesc("Color:GlowRGB", wrap(fxGlowRGB), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

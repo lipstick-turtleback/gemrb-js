@@ -2752,3 +2752,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   held + helpless), Overlay:Grease (0x9e). The globes veto dead targets; the
   entangle/grease/web veto free action/aegis. Added the STAT_SET_PCF helper —
   2 more test groups. FXOpcodes.cpp 71% → 73% (197/377).
+
+## 2026-11-15 — round 613: mirror image / stoneskin / color opcodes (Batch 237)
+
+- Ported MirrorImageModifier (0x9f, dead/zero veto, PST mirror state, the
+  reflection/mirror-image spell states, IE_MIRRORIMAGES), StoneSkinModifier
+  (0xd7, zero/dead veto, the EE dice-roll + stoneskin/ironskin spell states,
+  IE_STONESKINS + icon, the gradient rides a seam), and the 8 color opcodes
+  (Color:SetPalette/SetRGB/SetRGBGlobal/PulseRGB/PulseRGBGlobal/BriefRGB/
+  DarkenRGB/GlowRGB — SetColorMod/SetColor presentation seams with the
+  HackColorEffects off-hand gradient fixup; BriefRGB is instant) — 3 more test
+  groups. Crossed 200 registered opcodes and 3000 unit tests. FXOpcodes.cpp
+  73% → 76% (207/377).

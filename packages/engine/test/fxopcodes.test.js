@@ -3622,3 +3622,74 @@ test("Overlay:Sanctuary non-stacking + stat (FXOpcodes.cpp:4991)", () => {
 	// second apply → NOT_APPLIED (already set)
 	assert.equal(D.fn(a, a, fx({ Parameter2: 1 })), FX_RESULT.NOT_APPLIED);
 });
+
+// ── mirror image / stoneskin / color opcodes (round 613) ────────────────────
+
+test("MirrorImageModifier dead/zero veto + images (FXOpcodes.cpp:5079)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "MirrorImageModifier");
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D.fn(dead, dead, fx({ Parameter1: 3 })), FX_RESULT.NOT_APPLIED);
+	const zero = wiredActor(reg);
+	assert.equal(D.fn(zero, zero, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
+	const a = wiredActor(reg);
+	D.fn(a, a, fx({ Parameter1: 4, Parameter2: 0 }));
+	assert.ok(a.stateGet(IE.STATE_MIRROR), "mirror state");
+	assert.ok(a.hasSpellState(OpcodeParams.SS_MIRRORIMAGE));
+	assert.equal(a.getStat(IE.IE_MIRRORIMAGES), 4);
+	// Parameter2 → reflection
+	const b = wiredActor(reg);
+	D.fn(b, b, fx({ Parameter1: 2, Parameter2: 1 }));
+	assert.ok(b.hasSpellState(OpcodeParams.SS_REFLECTION));
+});
+
+test("StoneSkinModifier zero/dead veto + skins (FXOpcodes.cpp:6267)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		roll: (d, s, a) => a,
+	};
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "StoneSkinModifier");
+	assert.equal(
+		D.fn(wiredActor(reg), wiredActor(reg), fx({ Parameter1: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D.fn(dead, dead, fx({ Parameter1: 3 })), FX_RESULT.NOT_APPLIED);
+	const a = wiredActor(reg);
+	D.fn(a, a, fx({ Parameter1: 5, Parameter2: 0 }));
+	assert.ok(a.hasSpellState(OpcodeParams.SS_STONESKIN));
+	assert.equal(a.getStat(IE.IE_STONESKINS), 5);
+	assert.ok(a.portraitStates.has(PI.STONESKIN));
+	// ironskin (Parameter2, non-EE)
+	const b = wiredActor(reg);
+	D.fn(b, b, fx({ Parameter1: 3, Parameter2: 1 }));
+	assert.ok(b.hasSpellState(OpcodeParams.SS_IRONSKIN));
+});
+
+test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1295–2513)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const calls = [];
+	const a = wiredActor(reg);
+	a.setColorMod = (...args) => calls.push(args);
+	a.fxqueue = { hackColorEffects: () => {} };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	D("Color:SetRGB").fn(a, a, fx({ Parameter1: 0xff0000, Parameter2: 2 }));
+	assert.deepEqual(calls.at(-1), [2, "ADD", -1, 0xff0000]);
+	D("Color:GlowRGB").fn(a, a, fx({ Parameter1: 0x00ff00, Parameter2: 3 }));
+	assert.deepEqual(calls.at(-1), [3, "BRIGHTEN", -1, 0x00ff00]);
+	D("Color:DarkenRGB").fn(a, a, fx({ Parameter1: 0x0000ff, Parameter2: 4 }));
+	assert.deepEqual(calls.at(-1), [4, "TINT", -1, 0x0000ff]);
+	D("Color:PulseRGB").fn(a, a, fx({ Parameter1: 0xffffff, Parameter2: 5 | (30 << 16) }));
+	assert.deepEqual(calls.at(-1), [5, "ADD", 30, 0xffffff]);
+	// BriefRGB returns NOT_APPLIED
+	assert.equal(
+		D("Color:BriefRGB").fn(a, a, fx({ Parameter1: 1, Parameter2: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
