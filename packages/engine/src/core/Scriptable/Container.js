@@ -116,4 +116,9 @@ export class Container extends Highlightable {
 	tryUnlock(actor) {
 		return super.tryUnlock(actor, false);
 	}
+
+	/** Draw (Container.cpp) — STUB, not yet ported. */
+	draw(highlight, vp, tint, flags) {
+		console.warn("not implemented: Container.Draw");
+	}
 }

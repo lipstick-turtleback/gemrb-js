@@ -208,4 +208,9 @@ export class Highlightable extends Scriptable {
 		}
 		this.immediateEvent();
 	}
+
+	/** DrawOutline (Highlightable.cpp) — STUB, not yet ported. */
+	drawOutline(origin) {
+		console.warn("not implemented: Highlightable.DrawOutline");
+	}
 }

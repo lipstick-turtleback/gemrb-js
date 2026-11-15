@@ -1738,6 +1738,12 @@ export class Scriptable {
 	dump() {
 		throw new Error("Scriptable.dump is abstract");
 	}
+
+	/** Scriptable (Scriptable.cpp) — STUB, not yet ported. */
+	scriptable(type) {
+		console.warn("not implemented: Scriptable.Scriptable");
+		return 0;
+	}
 }
 
 Scriptable.VOODOO_VISUAL_RANGE = 28; // Scriptable.cpp:34

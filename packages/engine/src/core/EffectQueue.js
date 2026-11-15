@@ -1368,4 +1368,95 @@ export class EffectQueue {
 				return FX_RESULT.ABORT;
 		}
 	}
+
+	/** AddWeaponEffects (EffectQueue.cpp) — STUB, not yet ported. */
+	addWeaponEffects(fxqueue, fxRef, param2) {
+		console.warn("not implemented: EffectQueue.AddWeaponEffects");
+	}
+
+	/** CheckImmunity (EffectQueue.cpp) — STUB, not yet ported. */
+	checkImmunity(target) {
+		console.warn("not implemented: EffectQueue.CheckImmunity");
+		return 0;
+	}
+
+	/** DecreaseParam3OfEffect (EffectQueue.cpp) — STUB, not yet ported. */
+	decreaseParam3OfEffect(opcode, amount, param2) {
+		console.warn("not implemented: EffectQueue.DecreaseParam3OfEffect");
+		return 0;
+	}
+
+	/** GetNextEffect (EffectQueue.cpp) — STUB, not yet ported. */
+	getNextEffect(f) {
+		console.warn("not implemented: EffectQueue.GetNextEffect");
+		return null;
+	}
+
+	/** HasEffectWithParamPair (EffectQueue.cpp) — STUB, not yet ported. */
+	hasEffectWithParamPair(effectReference, param1, param2) {
+		console.warn("not implemented: EffectQueue.HasEffectWithParamPair");
+		return null;
+	}
+
+	/** IsTamingOpcode (EffectQueue.cpp) — STUB, not yet ported. */
+	isTamingOpcode(opcode) {
+		console.warn("not implemented: EffectQueue.IsTamingOpcode");
+		return false;
+	}
+
+	/** ModifyEffectPoint (EffectQueue.cpp) — STUB, not yet ported. */
+	modifyEffectPoint(effectReference, x, y) {
+		console.warn("not implemented: EffectQueue.ModifyEffectPoint");
+	}
+
+	/** OverrideTarget (EffectQueue.cpp) — STUB, not yet ported. */
+	overrideTarget(fx) {
+		console.warn("not implemented: EffectQueue.OverrideTarget");
+		return false;
+	}
+
+	/** RemoveAllDetrimentalEffects (EffectQueue.cpp) — STUB, not yet ported. */
+	removeAllDetrimentalEffects(opcode, current) {
+		console.warn("not implemented: EffectQueue.RemoveAllDetrimentalEffects");
+	}
+
+	/** RemoveAllEffectsWithParam1 (EffectQueue.cpp) — STUB, not yet ported. */
+	removeAllEffectsWithParam1(effectReference, param1) {
+		console.warn("not implemented: EffectQueue.RemoveAllEffectsWithParam1");
+	}
+
+	/** RemoveBonusMemorizations (EffectQueue.cpp) — STUB, not yet ported. */
+	removeBonusMemorizations(fx) {
+		console.warn("not implemented: EffectQueue.RemoveBonusMemorizations");
+	}
+
+	/** ResolveEffect (EffectQueue.cpp) — STUB, not yet ported. */
+	resolveEffect(effectReference) {
+		console.warn("not implemented: EffectQueue.ResolveEffect");
+		return 0;
+	}
+
+	/** SumDamageReduction (EffectQueue.cpp) — STUB, not yet ported. */
+	sumDamageReduction(effectReference, weaponEnchantment, total) {
+		console.warn("not implemented: EffectQueue.SumDamageReduction");
+		return 0;
+	}
+
+	/** WeaponImmunity (EffectQueue.cpp) — STUB, not yet ported. */
+	weaponImmunity(opcode, enchantment, weapontype) {
+		console.warn("not implemented: EffectQueue.WeaponImmunity");
+		return false;
+	}
+
+	/** dump (EffectQueue.cpp) — STUB, not yet ported. */
+	dump(print) {
+		console.warn("not implemented: EffectQueue.dump");
+		return "";
+	}
+
+	/** match_ids (EffectQueue.cpp) — STUB, not yet ported. */
+	match_ids(target, table, value) {
+		console.warn("not implemented: EffectQueue.match_ids");
+		return false;
+	}
 }

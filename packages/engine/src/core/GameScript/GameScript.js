@@ -429,4 +429,10 @@ export class GameScript {
 			target.releaseCurrentAction();
 		}
 	}
+
+	/** CacheScript (GameScript.cpp) — STUB, not yet ported. */
+	cacheScript(resRef, aIScript) {
+		console.warn("not implemented: GameScript.CacheScript");
+		return null;
+	}
 }

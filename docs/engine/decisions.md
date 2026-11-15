@@ -881,3 +881,22 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   with real signatures + "not implemented" markers for an exact count, then
   mechanically fill bodies (marking untested copies "not tested yet"), prioritizing
   80–90%+ ready files.
+
+## 2026-11-15 — round 650: compilable not-implemented stub skeleton (Batch 274)
+
+- Built scripts/port-stubs.mjs: extracts real upstream C++ signatures (return type
+  - param names, overload with the most params), generates camelCase JS stubs that
+    console.warn("not implemented: Class.method") and return a type-appropriate
+    default, and inserts them into the class counterpart. **Inheritance-aware** — a
+    method present in any ancestor class counts as implemented (first attempt
+    overrode inherited Actor.SetMap and broke 98 tests; reverted and fixed).
+- Inserted **500 not-implemented stubs** across 19 class-based partial files
+  (Actor 178, GameControl 67, Map 67, CharAnimations 37, Game 25, Inventory 24,
+  Projectile 23, GameData 20, EffectQueue 16, Video 12, Door 9, TileMap 8,
+  FogRenderer 8, Movable 5, Container 2, GameScript/Highlightable/InfoPoint/
+  Scriptable 1 each). All 3058 unit tests + biome + web build stay green — the
+  skeleton is compilable and gives an exact, greppable count of the class-method
+  gap (`grep -r "not implemented:"`). Link-table methods (Actions/Triggers/Objects)
+  are tracked separately by the census. Next: mechanically fill stub bodies
+  (marking untested copies "not tested yet"), prioritizing 80–90%+ ready files,
+  and test public methods with no undefined dependencies.

@@ -1283,4 +1283,368 @@ export class AreaMap extends Scriptable {
 	getItemByDialog(name) {
 		return this.services.getItemByDialog?.(name) ?? null;
 	}
+
+	/** ActorSpottedByPlayer (Map.cpp) — STUB, not yet ported. */
+	actorSpottedByPlayer(actor) {
+		console.warn("not implemented: Map.ActorSpottedByPlayer");
+	}
+
+	/** AddAnimation (Map.cpp) — STUB, not yet ported. */
+	addAnimation(anim) {
+		console.warn("not implemented: Map.AddAnimation");
+	}
+
+	/** AddContainer (Map.cpp) — STUB, not yet ported. */
+	addContainer(name, cType, outline) {
+		console.warn("not implemented: Map.AddContainer");
+		return null;
+	}
+
+	/** AddMapNote (Map.cpp) — STUB, not yet ported. */
+	addMapNote(point, color, text, readonly, unknowns) {
+		console.warn("not implemented: Map.AddMapNote");
+	}
+
+	/** AddSpawn (Map.cpp) — STUB, not yet ported. */
+	addSpawn(name, p, creatures) {
+		console.warn("not implemented: Map.AddSpawn");
+		return null;
+	}
+
+	/** AddVVCell (Map.cpp) — STUB, not yet ported. */
+	addVVCell(vvc) {
+		console.warn("not implemented: Map.AddVVCell");
+	}
+
+	/** AdjustPositionNavmap (Map.cpp) — STUB, not yet ported. */
+	adjustPositionNavmap(goal, radius) {
+		console.warn("not implemented: Map.AdjustPositionNavmap");
+	}
+
+	/** BehindWall (Map.cpp) — STUB, not yet ported. */
+	behindWall(pos, r) {
+		console.warn("not implemented: Map.BehindWall");
+		return false;
+	}
+
+	/** ConsolidateContainers (Map.cpp) — STUB, not yet ported. */
+	consolidateContainers() {
+		console.warn("not implemented: Map.ConsolidateContainers");
+		return 0;
+	}
+
+	/** DeleteActor (Map.cpp) — STUB, not yet ported. */
+	deleteActor(idx) {
+		console.warn("not implemented: Map.DeleteActor");
+	}
+
+	/** DisplayTrackString (Map.cpp) — STUB, not yet ported. */
+	displayTrackString(target) {
+		console.warn("not implemented: Map.DisplayTrackString");
+		return false;
+	}
+
+	/** DrawDebugOverlay (Map.cpp) — STUB, not yet ported. */
+	drawDebugOverlay(vp, dFlags) {
+		console.warn("not implemented: Map.DrawDebugOverlay");
+	}
+
+	/** DrawHighlightables (Map.cpp) — STUB, not yet ported. */
+	drawHighlightables(viewport) {
+		console.warn("not implemented: Map.DrawHighlightables");
+	}
+
+	/** DrawMap (Map.cpp) — STUB, not yet ported. */
+	drawMap(viewport, fogRenderer, dFlags) {
+		console.warn("not implemented: Map.DrawMap");
+	}
+
+	/** DrawOverheadText (Map.cpp) — STUB, not yet ported. */
+	drawOverheadText() {
+		console.warn("not implemented: Map.DrawOverheadText");
+	}
+
+	/** DrawPortal (Map.cpp) — STUB, not yet ported. */
+	drawPortal(ip, enable) {
+		console.warn("not implemented: Map.DrawPortal");
+	}
+
+	/** DrawStencil (Map.cpp) — STUB, not yet ported. */
+	drawStencil(stencilBuffer, vp, walls) {
+		console.warn("not implemented: Map.DrawStencil");
+	}
+
+	/** DrawWallPolygons (Map.cpp) — STUB, not yet ported. */
+	drawWallPolygons(viewport) {
+		console.warn("not implemented: Map.DrawWallPolygons");
+	}
+
+	/** FadeSparkle (Map.cpp) — STUB, not yet ported. */
+	fadeSparkle(pos, forced) {
+		console.warn("not implemented: Map.FadeSparkle");
+	}
+
+	/** FogTileUncovered (Map.cpp) — STUB, not yet ported. */
+	fogTileUncovered(p, mask) {
+		console.warn("not implemented: Map.FogTileUncovered");
+		return false;
+	}
+
+	/** GetAnimation (Map.cpp) — STUB, not yet ported. */
+	getAnimation(name) {
+		console.warn("not implemented: Map.GetAnimation");
+		return null;
+	}
+
+	/** GetContainerByGlobalID (Map.cpp) — STUB, not yet ported. */
+	getContainerByGlobalID(objectID) {
+		console.warn("not implemented: Map.GetContainerByGlobalID");
+		return null;
+	}
+
+	/** GetCursor (Map.cpp) — STUB, not yet ported. */
+	getCursor(p) {
+		console.warn("not implemented: Map.GetCursor");
+		return 0;
+	}
+
+	/** GetDoorByGlobalID (Map.cpp) — STUB, not yet ported. */
+	getDoorByGlobalID(objectID) {
+		console.warn("not implemented: Map.GetDoorByGlobalID");
+		return null;
+	}
+
+	/** GetNextActor (Map.cpp) — STUB, not yet ported. */
+	getNextActor(q, index) {
+		console.warn("not implemented: Map.GetNextActor");
+		return null;
+	}
+
+	/** GetNextAreaAnimation (Map.cpp) — STUB, not yet ported. */
+	getNextAreaAnimation(iter, gametime) {
+		console.warn("not implemented: Map.GetNextAreaAnimation");
+		return null;
+	}
+
+	/** GetNextPile (Map.cpp) — STUB, not yet ported. */
+	getNextPile(index) {
+		console.warn("not implemented: Map.GetNextPile");
+		return null;
+	}
+
+	/** GetNextProjectile (Map.cpp) — STUB, not yet ported. */
+	getNextProjectile(iter) {
+		console.warn("not implemented: Map.GetNextProjectile");
+		return null;
+	}
+
+	/** GetNextScriptedAnimation (Map.cpp) — STUB, not yet ported. */
+	getNextScriptedAnimation(iter) {
+		console.warn("not implemented: Map.GetNextScriptedAnimation");
+		return null;
+	}
+
+	/** GetNextSpark (Map.cpp) — STUB, not yet ported. */
+	getNextSpark(iter) {
+		console.warn("not implemented: Map.GetNextSpark");
+		return null;
+	}
+
+	/** GetNextTrap (Map.cpp) — STUB, not yet ported. */
+	getNextTrap(iter, flags) {
+		console.warn("not implemented: Map.GetNextTrap");
+		return null;
+	}
+
+	/** GetReverbProperties (Map.cpp) — STUB, not yet ported. */
+	getReverbProperties() {
+		console.warn("not implemented: Map.GetReverbProperties");
+		return 0;
+	}
+
+	/** GetTrapCount (Map.cpp) — STUB, not yet ported. */
+	getTrapCount(iter) {
+		console.warn("not implemented: Map.GetTrapCount");
+		return 0;
+	}
+
+	/** GetTraversabilityCacheData (Map.cpp) — STUB, not yet ported. */
+	getTraversabilityCacheData() {
+		console.warn("not implemented: Map.GetTraversabilityCacheData");
+		return 0;
+	}
+
+	/** GetWeather (Map.cpp) — STUB, not yet ported. */
+	getWeather() {
+		console.warn("not implemented: Map.GetWeather");
+		return 0;
+	}
+
+	/** HandleAutopauseForVisible (Map.cpp) — STUB, not yet ported. */
+	handleAutopauseForVisible(actor, doPause) {
+		console.warn("not implemented: Map.HandleAutopauseForVisible");
+		return false;
+	}
+
+	/** HasVVCCell (Map.cpp) — STUB, not yet ported. */
+	hasVVCCell(resource, p) {
+		console.warn("not implemented: Map.HasVVCCell");
+		return 0;
+	}
+
+	/** HasWeather (Map.cpp) — STUB, not yet ported. */
+	hasWeather() {
+		console.warn("not implemented: Map.HasWeather");
+		return false;
+	}
+
+	/** InitActors (Map.cpp) — STUB, not yet ported. */
+	initActors() {
+		console.warn("not implemented: Map.InitActors");
+	}
+
+	/** JumpActors (Map.cpp) — STUB, not yet ported. */
+	jumpActors(jump) {
+		console.warn("not implemented: Map.JumpActors");
+	}
+
+	/** LoadIniSpawn (Map.cpp) — STUB, not yet ported. */
+	loadIniSpawn() {
+		console.warn("not implemented: Map.LoadIniSpawn");
+	}
+
+	/** MoveVisibleGroundPiles (Map.cpp) — STUB, not yet ported. */
+	moveVisibleGroundPiles(pos) {
+		console.warn("not implemented: Map.MoveVisibleGroundPiles");
+	}
+
+	/** PlayAreaSong (Map.cpp) — STUB, not yet ported. */
+	playAreaSong(songType, restart, hard) {
+		console.warn("not implemented: Map.PlayAreaSong");
+	}
+
+	/** PurgeArea (Map.cpp) — STUB, not yet ported. */
+	purgeArea(items) {
+		console.warn("not implemented: Map.PurgeArea");
+	}
+
+	/** RandomWalk (Map.cpp) — STUB, not yet ported. */
+	randomWalk(s, size, radius, caller, outStep) {
+		console.warn("not implemented: Map.RandomWalk");
+		return false;
+	}
+
+	/** RedrawScreenStencil (Map.cpp) — STUB, not yet ported. */
+	redrawScreenStencil(vp, walls) {
+		console.warn("not implemented: Map.RedrawScreenStencil");
+	}
+
+	/** RemoveMapNote (Map.cpp) — STUB, not yet ported. */
+	removeMapNote(point) {
+		console.warn("not implemented: Map.RemoveMapNote");
+	}
+
+	/** ResolveTerrainSound (Map.cpp) — STUB, not yet ported. */
+	resolveTerrainSound(resref, p) {
+		console.warn("not implemented: Map.ResolveTerrainSound");
+		return "";
+	}
+
+	/** SelectActors (Map.cpp) — STUB, not yet ported. */
+	selectActors() {
+		console.warn("not implemented: Map.SelectActors");
+	}
+
+	/** SetAmbients (Map.cpp) — STUB, not yet ported. */
+	setAmbients(ambs, id) {
+		console.warn("not implemented: Map.SetAmbients");
+	}
+
+	/** SetBackground (Map.cpp) — STUB, not yet ported. */
+	setBackground(bgResRef, duration) {
+		console.warn("not implemented: Map.SetBackground");
+	}
+
+	/** SetDrawingStencilForAreaAnimation (Map.cpp) — STUB, not yet ported. */
+	setDrawingStencilForAreaAnimation(anim, vp) {
+		console.warn("not implemented: Map.SetDrawingStencilForAreaAnimation");
+		return 0;
+	}
+
+	/** SetDrawingStencilForObject (Map.cpp) — STUB, not yet ported. */
+	setDrawingStencilForObject(object, objectRgn, walls, viewPortOrigin) {
+		console.warn("not implemented: Map.SetDrawingStencilForObject");
+	}
+
+	/** SetDrawingStencilForProjectile (Map.cpp) — STUB, not yet ported. */
+	setDrawingStencilForProjectile(pro, viewPort) {
+		console.warn("not implemented: Map.SetDrawingStencilForProjectile");
+		return 0;
+	}
+
+	/** SetDrawingStencilForScriptable (Map.cpp) — STUB, not yet ported. */
+	setDrawingStencilForScriptable(scriptable, vp) {
+		console.warn("not implemented: Map.SetDrawingStencilForScriptable");
+		return 0;
+	}
+
+	/** SetDrawingStencilForScriptedAnimation (Map.cpp) — STUB, not yet ported. */
+	setDrawingStencilForScriptedAnimation(anim, viewPort, height) {
+		console.warn("not implemented: Map.SetDrawingStencilForScriptedAnimation");
+		return 0;
+	}
+
+	/** SetPriority (Map.cpp) — STUB, not yet ported. */
+	setPriority(actor, hostilesNew, gameTime) {
+		console.warn("not implemented: Map.SetPriority");
+		return 0;
+	}
+
+	/** SetTileMapProps (Map.cpp) — STUB, not yet ported. */
+	setTileMapProps(props) {
+		console.warn("not implemented: Map.SetTileMapProps");
+	}
+
+	/** SetTrackString (Map.cpp) — STUB, not yet ported. */
+	setTrackString(strref, flg, difficulty) {
+		console.warn("not implemented: Map.SetTrackString");
+	}
+
+	/** SetupAmbients (Map.cpp) — STUB, not yet ported. */
+	setupAmbients() {
+		console.warn("not implemented: Map.SetupAmbients");
+	}
+
+	/** Shout (Map.cpp) — STUB, not yet ported. */
+	shout(actor, shoutID, global) {
+		console.warn("not implemented: Map.Shout");
+	}
+
+	/** Sparkle (Map.cpp) — STUB, not yet ported. */
+	sparkle(duration, color, type, pos, fragAnimID, zpos) {
+		console.warn("not implemented: Map.Sparkle");
+	}
+
+	/** SpawnsAlive (Map.cpp) — STUB, not yet ported. */
+	spawnsAlive() {
+		console.warn("not implemented: Map.SpawnsAlive");
+		return false;
+	}
+
+	/** UpdateProjectiles (Map.cpp) — STUB, not yet ported. */
+	updateProjectiles() {
+		console.warn("not implemented: Map.UpdateProjectiles");
+	}
+
+	/** UpdateTraversabilityCache (Map.cpp) — STUB, not yet ported. */
+	updateTraversabilityCache() {
+		console.warn("not implemented: Map.UpdateTraversabilityCache");
+		return false;
+	}
+
+	/** WallsIntersectingRegion (Map.cpp) — STUB, not yet ported. */
+	wallsIntersectingRegion(r, includeDisabled, loc) {
+		console.warn("not implemented: Map.WallsIntersectingRegion");
+		return 0;
+	}
 }

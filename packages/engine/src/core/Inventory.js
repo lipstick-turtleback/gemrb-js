@@ -948,6 +948,143 @@ export class Inventory {
 		}
 		return -1;
 	}
+
+	/** AddSlotEffects (Inventory.cpp) — STUB, not yet ported. */
+	addSlotEffects(index) {
+		console.warn("not implemented: Inventory.AddSlotEffects");
+	}
+
+	/** BreakItemSlot (Inventory.cpp) — STUB, not yet ported. */
+	breakItemSlot(slot) {
+		console.warn("not implemented: Inventory.BreakItemSlot");
+	}
+
+	/** CacheAllWeaponInfo (Inventory.cpp) — STUB, not yet ported. */
+	cacheAllWeaponInfo() {
+		console.warn("not implemented: Inventory.CacheAllWeaponInfo");
+	}
+
+	/** CacheWeaponInfo (Inventory.cpp) — STUB, not yet ported. */
+	cacheWeaponInfo(leftOrRight) {
+		console.warn("not implemented: Inventory.CacheWeaponInfo");
+	}
+
+	/** CanEquipRanged (Inventory.cpp) — STUB, not yet ported. */
+	canEquipRanged(maxDamage, bestSlot) {
+		console.warn("not implemented: Inventory.CanEquipRanged");
+		return false;
+	}
+
+	/** CanUseShieldSlot (Inventory.cpp) — STUB, not yet ported. */
+	canUseShieldSlot(slot, ranged) {
+		console.warn("not implemented: Inventory.CanUseShieldSlot");
+		return 0;
+	}
+
+	/** DropItemAtLocation (Inventory.cpp) — STUB, not yet ported. */
+	dropItemAtLocation(slot, flags, map, loc) {
+		console.warn("not implemented: Inventory.DropItemAtLocation");
+		return false;
+	}
+
+	/** EnforceUsability (Inventory.cpp) — STUB, not yet ported. */
+	enforceUsability() {
+		console.warn("not implemented: Inventory.EnforceUsability");
+	}
+
+	/** EquipBestWeapon (Inventory.cpp) — STUB, not yet ported. */
+	equipBestWeapon(flags) {
+		console.warn("not implemented: Inventory.EquipBestWeapon");
+		return false;
+	}
+
+	/** EquipItem (Inventory.cpp) — STUB, not yet ported. */
+	equipItem(slot) {
+		console.warn("not implemented: Inventory.EquipItem");
+		return false;
+	}
+
+	/** FindRangedProjectile (Inventory.cpp) — STUB, not yet ported. */
+	findRangedProjectile(type) {
+		console.warn("not implemented: Inventory.FindRangedProjectile");
+		return 0;
+	}
+
+	/** FindRangedWeapon (Inventory.cpp) — STUB, not yet ported. */
+	findRangedWeapon() {
+		console.warn("not implemented: Inventory.FindRangedWeapon");
+		return 0;
+	}
+
+	/** FindSlotRangedWeapon (Inventory.cpp) — STUB, not yet ported. */
+	findSlotRangedWeapon(slot) {
+		console.warn("not implemented: Inventory.FindSlotRangedWeapon");
+		return 0;
+	}
+
+	/** FindTypedRangedWeapon (Inventory.cpp) — STUB, not yet ported. */
+	findTypedRangedWeapon(type) {
+		console.warn("not implemented: Inventory.FindTypedRangedWeapon");
+		return 0;
+	}
+
+	/** GetEquipmentInfo (Inventory.cpp) — STUB, not yet ported. */
+	getEquipmentInfo(headerList, startindex, count) {
+		console.warn("not implemented: Inventory.GetEquipmentInfo");
+		return false;
+	}
+
+	/** GetEquippedExtHeader (Inventory.cpp) — STUB, not yet ported. */
+	getEquippedExtHeader(header) {
+		console.warn("not implemented: Inventory.GetEquippedExtHeader");
+		return null;
+	}
+
+	/** GetItemPointer (Inventory.cpp) — STUB, not yet ported. */
+	getItemPointer(slot, item) {
+		console.warn("not implemented: Inventory.GetItemPointer");
+		return null;
+	}
+
+	/** GetUsedWeapon (Inventory.cpp) — STUB, not yet ported. */
+	getUsedWeapon(leftorright, slot) {
+		console.warn("not implemented: Inventory.GetUsedWeapon");
+		return null;
+	}
+
+	/** RemoveSlotEffects (Inventory.cpp) — STUB, not yet ported. */
+	removeSlotEffects(index) {
+		console.warn("not implemented: Inventory.RemoveSlotEffects");
+	}
+
+	/** SetEquippedSlot (Inventory.cpp) — STUB, not yet ported. */
+	setEquippedSlot(slotcode, header, noFX) {
+		console.warn("not implemented: Inventory.SetEquippedSlot");
+		return false;
+	}
+
+	/** UpdateShieldAnimation (Inventory.cpp) — STUB, not yet ported. */
+	updateShieldAnimation(it) {
+		console.warn("not implemented: Inventory.UpdateShieldAnimation");
+		return false;
+	}
+
+	/** UpdateWeaponAnimation (Inventory.cpp) — STUB, not yet ported. */
+	updateWeaponAnimation() {
+		console.warn("not implemented: Inventory.UpdateWeaponAnimation");
+	}
+
+	/** WhyCantEquip (Inventory.cpp) — STUB, not yet ported. */
+	whyCantEquip(slot, twohanded, ranged) {
+		console.warn("not implemented: Inventory.WhyCantEquip");
+		return 0;
+	}
+
+	/** dump (Inventory.cpp) — STUB, not yet ported. */
+	dump(print) {
+		console.warn("not implemented: Inventory.dump");
+		return "";
+	}
 }
 
 // weight helper: stack count multiplies (Usages[0] when stacked)

@@ -193,4 +193,48 @@ export class Door extends Highlightable {
 	updateDoor() {
 		this.services.updateDoor?.(this);
 	}
+
+	/** BlockedOpen (Door.cpp) — STUB, not yet ported. */
+	blockedOpen(open, forceOpen) {
+		console.warn("not implemented: Door.BlockedOpen");
+		return false;
+	}
+
+	/** ClosedTriggerArea (Door.cpp) — STUB, not yet ported. */
+	closedTriggerArea() {
+		console.warn("not implemented: Door.ClosedTriggerArea");
+		return 0;
+	}
+
+	/** GetClosestApproach (Door.cpp) — STUB, not yet ported. */
+	getClosestApproach(src, distance) {
+		console.warn("not implemented: Door.GetClosestApproach");
+		return null;
+	}
+
+	/** ImpedeBlocks (Door.cpp) — STUB, not yet ported. */
+	impedeBlocks(points, value) {
+		console.warn("not implemented: Door.ImpedeBlocks");
+	}
+
+	/** OpenTriggerArea (Door.cpp) — STUB, not yet ported. */
+	openTriggerArea() {
+		console.warn("not implemented: Door.OpenTriggerArea");
+		return 0;
+	}
+
+	/** SetName (Door.cpp) — STUB, not yet ported. */
+	setName(name) {
+		console.warn("not implemented: Door.SetName");
+	}
+
+	/** SetNewOverlay (Door.cpp) — STUB, not yet ported. */
+	setNewOverlay(overlay) {
+		console.warn("not implemented: Door.SetNewOverlay");
+	}
+
+	/** SetTiles (Door.cpp) — STUB, not yet ported. */
+	setTiles(tiles) {
+		console.warn("not implemented: Door.SetTiles");
+	}
 }

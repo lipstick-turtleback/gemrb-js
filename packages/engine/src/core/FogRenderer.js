@@ -199,4 +199,47 @@ export class FogRenderer {
 
 	/** DrawVPBorders (FogRenderer.cpp:343–387) — host raster. */
 	drawVPBorders() {}
+
+	/** DrawFogCellBAM (FogRenderer.cpp) — STUB, not yet ported. */
+	drawFogCellBAM(p, direction, flags) {
+		console.warn("not implemented: FogRenderer.DrawFogCellBAM");
+	}
+
+	/** DrawFogCellByDirection (FogRenderer.cpp) — STUB, not yet ported. */
+	drawFogCellByDirection(p, direction, flags) {
+		console.warn("not implemented: FogRenderer.DrawFogCellByDirection");
+		return false;
+	}
+
+	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp) — STUB, not yet ported. */
+	drawFogCellByDirectionBAMs(p, direction, flags) {
+		console.warn("not implemented: FogRenderer.DrawFogCellByDirectionBAMs");
+		return false;
+	}
+
+	/** DrawFogCellVertices (FogRenderer.cpp) — STUB, not yet ported. */
+	drawFogCellVertices(p, direction, flags) {
+		console.warn("not implemented: FogRenderer.DrawFogCellVertices");
+	}
+
+	/** DrawFogSmoothing (FogRenderer.cpp) — STUB, not yet ported. */
+	drawFogSmoothing(p, direction, flags, adjacentDir) {
+		console.warn("not implemented: FogRenderer.DrawFogSmoothing");
+	}
+
+	/** DrawVPBorder (FogRenderer.cpp) — STUB, not yet ported. */
+	drawVPBorder(p, direction, r, flags) {
+		console.warn("not implemented: FogRenderer.DrawVPBorder");
+	}
+
+	/** LoadFogSprites (FogRenderer.cpp) — STUB, not yet ported. */
+	loadFogSprites() {
+		console.warn("not implemented: FogRenderer.LoadFogSprites");
+		return null;
+	}
+
+	/** SetFogVerticesByOrigin (FogRenderer.cpp) — STUB, not yet ported. */
+	setFogVerticesByOrigin(p) {
+		console.warn("not implemented: FogRenderer.SetFogVerticesByOrigin");
+	}
 }

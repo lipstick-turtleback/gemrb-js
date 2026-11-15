@@ -751,4 +751,32 @@ export class Movable extends Selectable {
 			...this.services,
 		};
 	}
+
+	/** AdvancePastReachedStep (Movable.cpp) — STUB, not yet ported. */
+	advancePastReachedStep() {
+		console.warn("not implemented: Movable.AdvancePastReachedStep");
+		return false;
+	}
+
+	/** BumpBack (Movable.cpp) — STUB, not yet ported. */
+	bumpBack() {
+		console.warn("not implemented: Movable.BumpBack");
+	}
+
+	/** FindBumpSpot (Movable.cpp) — STUB, not yet ported. */
+	findBumpSpot(bumper, dirX, dirY, spot) {
+		console.warn("not implemented: Movable.FindBumpSpot");
+		return false;
+	}
+
+	/** IsOutOfTheWayOf (Movable.cpp) — STUB, not yet ported. */
+	isOutOfTheWayOf(bumper, cell) {
+		console.warn("not implemented: Movable.IsOutOfTheWayOf");
+		return false;
+	}
+
+	/** TrimStaleLeadingSteps (Movable.cpp) — STUB, not yet ported. */
+	trimStaleLeadingSteps(newPath, requestSource) {
+		console.warn("not implemented: Movable.TrimStaleLeadingSteps");
+	}
 }

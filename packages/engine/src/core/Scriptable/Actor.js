@@ -2710,6 +2710,982 @@ export class Actor extends Movable {
 	dump() {
 		return `Actor ${this.getScriptName()}`;
 	}
+
+	/** AddAnimation (Actor.cpp) — STUB, not yet ported. */
+	addAnimation(resource, gradient, height, flags) {
+		console.warn("not implemented: Actor.AddAnimation");
+	}
+
+	/** AddEffects (Actor.cpp) — STUB, not yet ported. */
+	addEffects(fx) {
+		console.warn("not implemented: Actor.AddEffects");
+	}
+
+	/** AddExperience (Actor.cpp) — STUB, not yet ported. */
+	addExperience(exp, combat) {
+		console.warn("not implemented: Actor.AddExperience");
+	}
+
+	/** AddVVCell (Actor.cpp) — STUB, not yet ported. */
+	addVVCell(vvc) {
+		console.warn("not implemented: Actor.AddVVCell");
+	}
+
+	/** AdvanceAnimations (Actor.cpp) — STUB, not yet ported. */
+	advanceAnimations() {
+		console.warn("not implemented: Actor.AdvanceAnimations");
+		return false;
+	}
+
+	/** ApplyClab (Actor.cpp) — STUB, not yet ported. */
+	applyClab(clab, max, remove, diff) {
+		console.warn("not implemented: Actor.ApplyClab");
+	}
+
+	/** ApplyClab2MC (Actor.cpp) — STUB, not yet ported. */
+	applyClab2MC(clab, diff, remove, kitclass) {
+		console.warn("not implemented: Actor.ApplyClab2MC");
+	}
+
+	/** ApplyExtraSettings (Actor.cpp) — STUB, not yet ported. */
+	applyExtraSettings() {
+		console.warn("not implemented: Actor.ApplyExtraSettings");
+	}
+
+	/** ApplyFeats (Actor.cpp) — STUB, not yet ported. */
+	applyFeats() {
+		console.warn("not implemented: Actor.ApplyFeats");
+	}
+
+	/** ApplyKit (Actor.cpp) — STUB, not yet ported. */
+	applyKit(remove, baseclass, diff) {
+		console.warn("not implemented: Actor.ApplyKit");
+		return false;
+	}
+
+	/** ApplyModal (Actor.cpp) — STUB, not yet ported. */
+	applyModal(modalSpell) {
+		console.warn("not implemented: Actor.ApplyModal");
+	}
+
+	/** AttackedBy (Actor.cpp) — STUB, not yet ported. */
+	attackedBy(attacker) {
+		console.warn("not implemented: Actor.AttackedBy");
+	}
+
+	/** BAB2APR (Actor.cpp) — STUB, not yet ported. */
+	bAB2APR(pBAB, pBABDecrement, checkRapidShot) {
+		console.warn("not implemented: Actor.BAB2APR");
+		return 0;
+	}
+
+	/** CalculateSpeed (Actor.cpp) — STUB, not yet ported. */
+	calculateSpeed(feedback) {
+		console.warn("not implemented: Actor.CalculateSpeed");
+		return 0;
+	}
+
+	/** CalculateSpeedFromINI (Actor.cpp) — STUB, not yet ported. */
+	calculateSpeedFromINI(feedback) {
+		console.warn("not implemented: Actor.CalculateSpeedFromINI");
+		return 0;
+	}
+
+	/** CalculateSpeedFromRate (Actor.cpp) — STUB, not yet ported. */
+	calculateSpeedFromRate(feedback) {
+		console.warn("not implemented: Actor.CalculateSpeedFromRate");
+		return 0;
+	}
+
+	/** ChangeSorcererType (Actor.cpp) — STUB, not yet ported. */
+	changeSorcererType(classIdx) {
+		console.warn("not implemented: Actor.ChangeSorcererType");
+	}
+
+	/** ChargeItem (Actor.cpp) — STUB, not yet ported. */
+	chargeItem(slot, header, item, itm, silent, expend) {
+		console.warn("not implemented: Actor.ChargeItem");
+	}
+
+	/** CheckCleave (Actor.cpp) — STUB, not yet ported. */
+	checkCleave() {
+		console.warn("not implemented: Actor.CheckCleave");
+	}
+
+	/** CheckOnDeath (Actor.cpp) — STUB, not yet ported. */
+	checkOnDeath() {
+		console.warn("not implemented: Actor.CheckOnDeath");
+		return false;
+	}
+
+	/** CheckPuppet (Actor.cpp) — STUB, not yet ported. */
+	checkPuppet(puppet, type) {
+		console.warn("not implemented: Actor.CheckPuppet");
+	}
+
+	/** CheckSpellDisruption (Actor.cpp) — STUB, not yet ported. */
+	checkSpellDisruption(damage) {
+		console.warn("not implemented: Actor.CheckSpellDisruption");
+		return false;
+	}
+
+	/** CheckUsability (Actor.cpp) — STUB, not yet ported. */
+	checkUsability(item) {
+		console.warn("not implemented: Actor.CheckUsability");
+		return 0;
+	}
+
+	/** CheckWeaponQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	checkWeaponQuickSlot(which) {
+		console.warn("not implemented: Actor.CheckWeaponQuickSlot");
+	}
+
+	/** ClearCurrentStanceAnims (Actor.cpp) — STUB, not yet ported. */
+	clearCurrentStanceAnims() {
+		console.warn("not implemented: Actor.ClearCurrentStanceAnims");
+	}
+
+	/** CommandActor (Actor.cpp) — STUB, not yet ported. */
+	commandActor(action, clearPath) {
+		console.warn("not implemented: Actor.CommandActor");
+	}
+
+	/** CopyPortrait (Actor.cpp) — STUB, not yet ported. */
+	copyPortrait(which) {
+		console.warn("not implemented: Actor.CopyPortrait");
+		return null;
+	}
+
+	/** CopySelf (Actor.cpp) — STUB, not yet ported. */
+	copySelf(mislead, effects) {
+		console.warn("not implemented: Actor.CopySelf");
+		return null;
+	}
+
+	/** CreateDerivedStats (Actor.cpp) — STUB, not yet ported. */
+	createDerivedStats() {
+		console.warn("not implemented: Actor.CreateDerivedStats");
+	}
+
+	/** CreateDerivedStatsBG (Actor.cpp) — STUB, not yet ported. */
+	createDerivedStatsBG() {
+		console.warn("not implemented: Actor.CreateDerivedStatsBG");
+	}
+
+	/** CreateDerivedStatsIWD2 (Actor.cpp) — STUB, not yet ported. */
+	createDerivedStatsIWD2() {
+		console.warn("not implemented: Actor.CreateDerivedStatsIWD2");
+	}
+
+	/** CreateStats (Actor.cpp) — STUB, not yet ported. */
+	createStats() {
+		console.warn("not implemented: Actor.CreateStats");
+	}
+
+	/** DestroySelf (Actor.cpp) — STUB, not yet ported. */
+	destroySelf() {
+		console.warn("not implemented: Actor.DestroySelf");
+	}
+
+	/** Disabled (Actor.cpp) — STUB, not yet ported. */
+	disabled(name, type) {
+		console.warn("not implemented: Actor.Disabled");
+		return 0;
+	}
+
+	/** DisplayCombatFeedback (Actor.cpp) — STUB, not yet ported. */
+	displayCombatFeedback(damage, resisted, damagetype, hitter) {
+		console.warn("not implemented: Actor.DisplayCombatFeedback");
+	}
+
+	/** DisplayHeadHPRatio (Actor.cpp) — STUB, not yet ported. */
+	displayHeadHPRatio(showName) {
+		console.warn("not implemented: Actor.DisplayHeadHPRatio");
+	}
+
+	/** DisplayStringOrVerbalConstant (Actor.cpp) — STUB, not yet ported. */
+	displayStringOrVerbalConstant(str, vcStat, vcCount) {
+		console.warn("not implemented: Actor.DisplayStringOrVerbalConstant");
+	}
+
+	/** Draw (Actor.cpp) — STUB, not yet ported. */
+	draw(vp, baseTint, tint, flags) {
+		console.warn("not implemented: Actor.Draw");
+	}
+
+	/** DrawActorSprite (Actor.cpp) — STUB, not yet ported. */
+	drawActorSprite(p, flags, animParts, tint) {
+		console.warn("not implemented: Actor.DrawActorSprite");
+	}
+
+	/** DropItem (Actor.cpp) — STUB, not yet ported. */
+	dropItem(resref, flags) {
+		console.warn("not implemented: Actor.DropItem");
+	}
+
+	/** FindOverlay (Actor.cpp) — STUB, not yet ported. */
+	findOverlay(index) {
+		console.warn("not implemented: Actor.FindOverlay");
+		return null;
+	}
+
+	/** Gemrb2IWD2Qslot (Actor.cpp) — STUB, not yet ported. */
+	gemrb2IWD2Qslot(actslot, slotindex) {
+		console.warn("not implemented: Actor.Gemrb2IWD2Qslot");
+		return 0;
+	}
+
+	/** GetActionButtonRow (Actor.cpp) — STUB, not yet ported. */
+	getActionButtonRow(ar) {
+		console.warn("not implemented: Actor.GetActionButtonRow");
+	}
+
+	/** GetActiveClass (Actor.cpp) — STUB, not yet ported. */
+	getActiveClass() {
+		console.warn("not implemented: Actor.GetActiveClass");
+		return 0;
+	}
+
+	/** GetActorNameByID (Actor.cpp) — STUB, not yet ported. */
+	getActorNameByID(iD) {
+		console.warn("not implemented: Actor.GetActorNameByID");
+		return 0;
+	}
+
+	/** GetArmorCode (Actor.cpp) — STUB, not yet ported. */
+	getArmorCode() {
+		console.warn("not implemented: Actor.GetArmorCode");
+		return 0;
+	}
+
+	/** GetArmorSound (Actor.cpp) — STUB, not yet ported. */
+	getArmorSound() {
+		console.warn("not implemented: Actor.GetArmorSound");
+		return "";
+	}
+
+	/** GetBackstabDamage (Actor.cpp) — STUB, not yet ported. */
+	getBackstabDamage(target, wi, multiplier, damage) {
+		console.warn("not implemented: Actor.GetBackstabDamage");
+		return 0;
+	}
+
+	/** GetBookMask (Actor.cpp) — STUB, not yet ported. */
+	getBookMask() {
+		console.warn("not implemented: Actor.GetBookMask");
+		return 0;
+	}
+
+	/** GetClassID (Actor.cpp) — STUB, not yet ported. */
+	getClassID(isClass) {
+		console.warn("not implemented: Actor.GetClassID");
+		return 0;
+	}
+
+	/** GetClassLevel (Actor.cpp) — STUB, not yet ported. */
+	getClassLevel(isClass) {
+		console.warn("not implemented: Actor.GetClassLevel");
+		return 0;
+	}
+
+	/** GetClassMask (Actor.cpp) — STUB, not yet ported. */
+	getClassMask() {
+		console.warn("not implemented: Actor.GetClassMask");
+		return 0;
+	}
+
+	/** GetCombatDetails (Actor.cpp) — STUB, not yet ported. */
+	getCombatDetails(toHit, leftOrRight, damageBonus, speed, criticalBonus, style, target) {
+		console.warn("not implemented: Actor.GetCombatDetails");
+		return false;
+	}
+
+	/** GetCriticalType (Actor.cpp) — STUB, not yet ported. */
+	getCriticalType() {
+		console.warn("not implemented: Actor.GetCriticalType");
+		return 0;
+	}
+
+	/** GetDamageReduction (Actor.cpp) — STUB, not yet ported. */
+	getDamageReduction(resistStat, weaponEnchantment) {
+		console.warn("not implemented: Actor.GetDamageReduction");
+		return 0;
+	}
+
+	/** GetFavoredPenalties (Actor.cpp) — STUB, not yet ported. */
+	getFavoredPenalties() {
+		console.warn("not implemented: Actor.GetFavoredPenalties");
+		return 0;
+	}
+
+	/** GetFeat (Actor.cpp) — STUB, not yet ported. */
+	getFeat(idx) {
+		console.warn("not implemented: Actor.GetFeat");
+		return 0;
+	}
+
+	/** GetHit (Actor.cpp) — STUB, not yet ported. */
+	getHit(damage, killingBlow) {
+		console.warn("not implemented: Actor.GetHit");
+	}
+
+	/** GetHpAdjustment (Actor.cpp) — STUB, not yet ported. */
+	getHpAdjustment(multiplier, modified) {
+		console.warn("not implemented: Actor.GetHpAdjustment");
+		return 0;
+	}
+
+	/** GetItemSlotInfo (Actor.cpp) — STUB, not yet ported. */
+	getItemSlotInfo(item, which, header) {
+		console.warn("not implemented: Actor.GetItemSlotInfo");
+	}
+
+	/** GetKitIndex (Actor.cpp) — STUB, not yet ported. */
+	getKitIndex(kit, baseclass) {
+		console.warn("not implemented: Actor.GetKitIndex");
+		return 0;
+	}
+
+	/** GetLevelInClass (Actor.cpp) — STUB, not yet ported. */
+	getLevelInClass(classid) {
+		console.warn("not implemented: Actor.GetLevelInClass");
+		return 0;
+	}
+
+	/** GetNextAnimation (Actor.cpp) — STUB, not yet ported. */
+	getNextAnimation() {
+		console.warn("not implemented: Actor.GetNextAnimation");
+	}
+
+	/** GetNextStance (Actor.cpp) — STUB, not yet ported. */
+	getNextStance() {
+		console.warn("not implemented: Actor.GetNextStance");
+	}
+
+	/** GetNonProficiencyPenalty (Actor.cpp) — STUB, not yet ported. */
+	getNonProficiencyPenalty(stars) {
+		console.warn("not implemented: Actor.GetNonProficiencyPenalty");
+		return 0;
+	}
+
+	/** GetPartyComment (Actor.cpp) — STUB, not yet ported. */
+	getPartyComment(target) {
+		console.warn("not implemented: Actor.GetPartyComment");
+		return false;
+	}
+
+	/** GetPrevAnimation (Actor.cpp) — STUB, not yet ported. */
+	getPrevAnimation() {
+		console.warn("not implemented: Actor.GetPrevAnimation");
+	}
+
+	/** GetProficiencyBonus (Actor.cpp) — STUB, not yet ported. */
+	getProficiencyBonus(style, leftOrRight, damageBonus, speedBonus, criticalBonus) {
+		console.warn("not implemented: Actor.GetProficiencyBonus");
+		return 0;
+	}
+
+	/** GetQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	getQuickSlot(slot) {
+		console.warn("not implemented: Actor.GetQuickSlot");
+		return 0;
+	}
+
+	/** GetSkill (Actor.cpp) — STUB, not yet ported. */
+	getSkill(skill, ids) {
+		console.warn("not implemented: Actor.GetSkill");
+		return 0;
+	}
+
+	/** GetSkillBonus (Actor.cpp) — STUB, not yet ported. */
+	getSkillBonus(col) {
+		console.warn("not implemented: Actor.GetSkillBonus");
+		return 0;
+	}
+
+	/** GetSneakAttackDamage (Actor.cpp) — STUB, not yet ported. */
+	getSneakAttackDamage(target, wi, multiplier, weaponImmunity) {
+		console.warn("not implemented: Actor.GetSneakAttackDamage");
+		return 0;
+	}
+
+	/** GetSoundFrom2DA (Actor.cpp) — STUB, not yet ported. */
+	getSoundFrom2DA(sound, index) {
+		console.warn("not implemented: Actor.GetSoundFrom2DA");
+		return false;
+	}
+
+	/** GetSoundFromFile (Actor.cpp) — STUB, not yet ported. */
+	getSoundFromFile(sound, index) {
+		console.warn("not implemented: Actor.GetSoundFromFile");
+		return false;
+	}
+
+	/** GetSoundFromINI (Actor.cpp) — STUB, not yet ported. */
+	getSoundFromINI(sound, index) {
+		console.warn("not implemented: Actor.GetSoundFromINI");
+		return false;
+	}
+
+	/** GetStyleExtraAPR (Actor.cpp) — STUB, not yet ported. */
+	getStyleExtraAPR(isEligible) {
+		console.warn("not implemented: Actor.GetStyleExtraAPR");
+		return 0;
+	}
+
+	/** GetVVCCells (Actor.cpp) — STUB, not yet ported. */
+	getVVCCells(resource) {
+		console.warn("not implemented: Actor.GetVVCCells");
+		return 0;
+	}
+
+	/** GetVerbalConstantSound (Actor.cpp) — STUB, not yet ported. */
+	getVerbalConstantSound(sound, index, resolved) {
+		console.warn("not implemented: Actor.GetVerbalConstantSound");
+	}
+
+	/** GetWeapon (Actor.cpp) — STUB, not yet ported. */
+	getWeapon(leftOrRight) {
+		console.warn("not implemented: Actor.GetWeapon");
+		return null;
+	}
+
+	/** GetWeaponRange (Actor.cpp) — STUB, not yet ported. */
+	getWeaponRange(leftOrRight) {
+		console.warn("not implemented: Actor.GetWeaponRange");
+		return 0;
+	}
+
+	/** GetWildMod (Actor.cpp) — STUB, not yet ported. */
+	getWildMod(level) {
+		console.warn("not implemented: Actor.GetWildMod");
+		return 0;
+	}
+
+	/** HandleActorStance (Actor.cpp) — STUB, not yet ported. */
+	handleActorStance() {
+		console.warn("not implemented: Actor.HandleActorStance");
+		return false;
+	}
+
+	/** HandleInteractV1 (Actor.cpp) — STUB, not yet ported. */
+	handleInteractV1(target) {
+		console.warn("not implemented: Actor.HandleInteractV1");
+	}
+
+	/** HasBodyHeat (Actor.cpp) — STUB, not yet ported. */
+	hasBodyHeat() {
+		console.warn("not implemented: Actor.HasBodyHeat");
+		return false;
+	}
+
+	/** HasFeat (Actor.cpp) — STUB, not yet ported. */
+	hasFeat(feat) {
+		console.warn("not implemented: Actor.HasFeat");
+		return false;
+	}
+
+	/** HasVVCCell (Actor.cpp) — STUB, not yet ported. */
+	hasVVCCell(resource) {
+		console.warn("not implemented: Actor.HasVVCCell");
+		return false;
+	}
+
+	/** HibernateIfAble (Actor.cpp) — STUB, not yet ported. */
+	hibernateIfAble() {
+		console.warn("not implemented: Actor.HibernateIfAble");
+		return false;
+	}
+
+	/** IWD2GemrbQslot (Actor.cpp) — STUB, not yet ported. */
+	iWD2GemrbQslot(slotIndex) {
+		console.warn("not implemented: Actor.IWD2GemrbQslot");
+		return 0;
+	}
+
+	/** IdleActions (Actor.cpp) — STUB, not yet ported. */
+	idleActions(nonidle) {
+		console.warn("not implemented: Actor.IdleActions");
+	}
+
+	/** IncrementDeathVariable (Actor.cpp) — STUB, not yet ported. */
+	incrementDeathVariable(vars, format, name) {
+		console.warn("not implemented: Actor.IncrementDeathVariable");
+	}
+
+	/** InitButtons (Actor.cpp) — STUB, not yet ported. */
+	initButtons(cls, forced) {
+		console.warn("not implemented: Actor.InitButtons");
+	}
+
+	/** InitRound (Actor.cpp) — STUB, not yet ported. */
+	initRound(gameTime) {
+		console.warn("not implemented: Actor.InitRound");
+	}
+
+	/** InitStatsOnLoad (Actor.cpp) — STUB, not yet ported. */
+	initStatsOnLoad() {
+		console.warn("not implemented: Actor.InitStatsOnLoad");
+	}
+
+	/** Interact (Actor.cpp) — STUB, not yet ported. */
+	interact(type) {
+		console.warn("not implemented: Actor.Interact");
+	}
+
+	/** InvalidSpellTarget (Actor.cpp) — STUB, not yet ported. */
+	invalidSpellTarget(spellnum, caster, range) {
+		console.warn("not implemented: Actor.InvalidSpellTarget");
+		return false;
+	}
+
+	/** IsBehind (Actor.cpp) — STUB, not yet ported. */
+	isBehind(target) {
+		console.warn("not implemented: Actor.IsBehind");
+		return false;
+	}
+
+	/** IsDualInactive (Actor.cpp) — STUB, not yet ported. */
+	isDualInactive() {
+		console.warn("not implemented: Actor.IsDualInactive");
+		return false;
+	}
+
+	/** IsDualSwap (Actor.cpp) — STUB, not yet ported. */
+	isDualSwap() {
+		console.warn("not implemented: Actor.IsDualSwap");
+		return false;
+	}
+
+	/** IsDualWielding (Actor.cpp) — STUB, not yet ported. */
+	isDualWielding() {
+		console.warn("not implemented: Actor.IsDualWielding");
+		return 0;
+	}
+
+	/** IsInvisibleTo (Actor.cpp) — STUB, not yet ported. */
+	isInvisibleTo(checker, flags) {
+		console.warn("not implemented: Actor.IsInvisibleTo");
+		return false;
+	}
+
+	/** IsKitInactive (Actor.cpp) — STUB, not yet ported. */
+	isKitInactive() {
+		console.warn("not implemented: Actor.IsKitInactive");
+		return false;
+	}
+
+	/** IsReverseToHit (Actor.cpp) — STUB, not yet ported. */
+	isReverseToHit() {
+		console.warn("not implemented: Actor.IsReverseToHit");
+		return 0;
+	}
+
+	/** ListLevels (Actor.cpp) — STUB, not yet ported. */
+	listLevels() {
+		console.warn("not implemented: Actor.ListLevels");
+		return 0;
+	}
+
+	/** ModalSpellSkillCheck (Actor.cpp) — STUB, not yet ported. */
+	modalSpellSkillCheck() {
+		console.warn("not implemented: Actor.ModalSpellSkillCheck");
+		return false;
+	}
+
+	/** ModifyWeaponDamage (Actor.cpp) — STUB, not yet ported. */
+	modifyWeaponDamage(wi, target, damage, critical) {
+		console.warn("not implemented: Actor.ModifyWeaponDamage");
+	}
+
+	/** PerformAttack (Actor.cpp) — STUB, not yet ported. */
+	performAttack(gameTime) {
+		console.warn("not implemented: Actor.PerformAttack");
+	}
+
+	/** PlayArmorSound (Actor.cpp) — STUB, not yet ported. */
+	playArmorSound() {
+		console.warn("not implemented: Actor.PlayArmorSound");
+	}
+
+	/** PlayCritDamageAnimation (Actor.cpp) — STUB, not yet ported. */
+	playCritDamageAnimation(type) {
+		console.warn("not implemented: Actor.PlayCritDamageAnimation");
+	}
+
+	/** PlayDamageAnimation (Actor.cpp) — STUB, not yet ported. */
+	playDamageAnimation(type, hit) {
+		console.warn("not implemented: Actor.PlayDamageAnimation");
+	}
+
+	/** PlayExistenceSounds (Actor.cpp) — STUB, not yet ported. */
+	playExistenceSounds() {
+		console.warn("not implemented: Actor.PlayExistenceSounds");
+	}
+
+	/** PlayHitSound (Actor.cpp) — STUB, not yet ported. */
+	playHitSound(resdata, damagetype, suffix) {
+		console.warn("not implemented: Actor.PlayHitSound");
+	}
+
+	/** PlaySelectionSound (Actor.cpp) — STUB, not yet ported. */
+	playSelectionSound(force) {
+		console.warn("not implemented: Actor.PlaySelectionSound");
+	}
+
+	/** PlaySwingSound (Actor.cpp) — STUB, not yet ported. */
+	playSwingSound(wi) {
+		console.warn("not implemented: Actor.PlaySwingSound");
+	}
+
+	/** PlayWalkSound (Actor.cpp) — STUB, not yet ported. */
+	playWalkSound() {
+		console.warn("not implemented: Actor.PlayWalkSound");
+	}
+
+	/** PlayWarCry (Actor.cpp) — STUB, not yet ported. */
+	playWarCry(range) {
+		console.warn("not implemented: Actor.PlayWarCry");
+	}
+
+	/** ProcessKillXP (Actor.cpp) — STUB, not yet ported. */
+	processKillXP(killerActor, grantXP) {
+		console.warn("not implemented: Actor.ProcessKillXP");
+		return false;
+	}
+
+	/** ReactToDeath (Actor.cpp) — STUB, not yet ported. */
+	reactToDeath(deadname) {
+		console.warn("not implemented: Actor.ReactToDeath");
+		return 0;
+	}
+
+	/** RefreshHP (Actor.cpp) — STUB, not yet ported. */
+	refreshHP() {
+		console.warn("not implemented: Actor.RefreshHP");
+	}
+
+	/** RefreshPCStats (Actor.cpp) — STUB, not yet ported. */
+	refreshPCStats() {
+		console.warn("not implemented: Actor.RefreshPCStats");
+	}
+
+	/** ReinitQuickSlots (Actor.cpp) — STUB, not yet ported. */
+	reinitQuickSlots() {
+		console.warn("not implemented: Actor.ReinitQuickSlots");
+	}
+
+	/** RemoveVVCells (Actor.cpp) — STUB, not yet ported. */
+	removeVVCells(vvcIdx) {
+		console.warn("not implemented: Actor.RemoveVVCells");
+	}
+
+	/** RequiresUMD (Actor.cpp) — STUB, not yet ported. */
+	requiresUMD(item) {
+		console.warn("not implemented: Actor.RequiresUMD");
+		return false;
+	}
+
+	/** ResetMC (Actor.cpp) — STUB, not yet ported. */
+	resetMC() {
+		console.warn("not implemented: Actor.ResetMC");
+	}
+
+	/** ResetState (Actor.cpp) — STUB, not yet ported. */
+	resetState() {
+		console.warn("not implemented: Actor.ResetState");
+	}
+
+	/** RestoreSpellLevel (Actor.cpp) — STUB, not yet ported. */
+	restoreSpellLevel(maxlevel, type) {
+		console.warn("not implemented: Actor.RestoreSpellLevel");
+		return 0;
+	}
+
+	/** SeeAnyOne (Actor.cpp) — STUB, not yet ported. */
+	seeAnyOne(enemy, seenby) {
+		console.warn("not implemented: Actor.SeeAnyOne");
+		return false;
+	}
+
+	/** SetActionButtonRow (Actor.cpp) — STUB, not yet ported. */
+	setActionButtonRow(ar) {
+		console.warn("not implemented: Actor.SetActionButtonRow");
+	}
+
+	/** SetAnimatedTalking (Actor.cpp) — STUB, not yet ported. */
+	setAnimatedTalking(length) {
+		console.warn("not implemented: Actor.SetAnimatedTalking");
+	}
+
+	/** SetAnimationID (Actor.cpp) — STUB, not yet ported. */
+	setAnimationID(animID) {
+		console.warn("not implemented: Actor.SetAnimationID");
+	}
+
+	/** SetBaseAPRandAB (Actor.cpp) — STUB, not yet ported. */
+	setBaseAPRandAB(checkRapidShot) {
+		console.warn("not implemented: Actor.SetBaseAPRandAB");
+		return 0;
+	}
+
+	/** SetCircleSize (Actor.cpp) — STUB, not yet ported. */
+	setCircleSize() {
+		console.warn("not implemented: Actor.SetCircleSize");
+	}
+
+	/** SetColor (Actor.cpp) — STUB, not yet ported. */
+	setColor(idx, grd) {
+		console.warn("not implemented: Actor.SetColor");
+	}
+
+	/** SetColorMod (Actor.cpp) — STUB, not yet ported. */
+	setColorMod(location, type, speed, color, phase) {
+		console.warn("not implemented: Actor.SetColorMod");
+	}
+
+	/** SetDefaultActions (Actor.cpp) — STUB, not yet ported. */
+	setDefaultActions(qslot, slot1, slot2, slot3) {
+		console.warn("not implemented: Actor.SetDefaultActions");
+	}
+
+	/** SetEquippedQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	setEquippedQuickSlot(slot, header) {
+		console.warn("not implemented: Actor.SetEquippedQuickSlot");
+		return 0;
+	}
+
+	/** SetFeat (Actor.cpp) — STUB, not yet ported. */
+	setFeat(idx, mode) {
+		console.warn("not implemented: Actor.SetFeat");
+	}
+
+	/** SetFeatValue (Actor.cpp) — STUB, not yet ported. */
+	setFeatValue(idx, value, init) {
+		console.warn("not implemented: Actor.SetFeatValue");
+	}
+
+	/** SetFistStat (Actor.cpp) — STUB, not yet ported. */
+	setFistStat(stat) {
+		console.warn("not implemented: Actor.SetFistStat");
+	}
+
+	/** SetGradient (Actor.cpp) — STUB, not yet ported. */
+	setGradient(gradient) {
+		console.warn("not implemented: Actor.SetGradient");
+	}
+
+	/** SetLeader (Actor.cpp) — STUB, not yet ported. */
+	setLeader(actor, offset) {
+		console.warn("not implemented: Actor.SetLeader");
+	}
+
+	/** SetLockedPalette (Actor.cpp) — STUB, not yet ported. */
+	setLockedPalette(gradients) {
+		console.warn("not implemented: Actor.SetLockedPalette");
+	}
+
+	/** SetMCFlag (Actor.cpp) — STUB, not yet ported. */
+	setMCFlag(arg, op) {
+		console.warn("not implemented: Actor.SetMCFlag");
+	}
+
+	/** SetModal (Actor.cpp) — STUB, not yet ported. */
+	setModal(newstate, force) {
+		console.warn("not implemented: Actor.SetModal");
+	}
+
+	/** SetModalSpell (Actor.cpp) — STUB, not yet ported. */
+	setModalSpell(state, spell) {
+		console.warn("not implemented: Actor.SetModalSpell");
+	}
+
+	/** SetName (Actor.cpp) — STUB, not yet ported. */
+	setName(str, type) {
+		console.warn("not implemented: Actor.SetName");
+	}
+
+	/** SetPortrait (Actor.cpp) — STUB, not yet ported. */
+	setPortrait(portraitRef, which) {
+		console.warn("not implemented: Actor.SetPortrait");
+	}
+
+	/** SetRunFlags (Actor.cpp) — STUB, not yet ported. */
+	setRunFlags(flags) {
+		console.warn("not implemented: Actor.SetRunFlags");
+	}
+
+	/** SetSoundFolder (Actor.cpp) — STUB, not yet ported. */
+	setSoundFolder(soundset) {
+		console.warn("not implemented: Actor.SetSoundFolder");
+	}
+
+	/** SetUsedHelmet (Actor.cpp) — STUB, not yet ported. */
+	setUsedHelmet(animationType) {
+		console.warn("not implemented: Actor.SetUsedHelmet");
+	}
+
+	/** SetUsedShield (Actor.cpp) — STUB, not yet ported. */
+	setUsedShield(animationType, wt) {
+		console.warn("not implemented: Actor.SetUsedShield");
+	}
+
+	/** SetUsedWeapon (Actor.cpp) — STUB, not yet ported. */
+	setUsedWeapon(animationType, meleeAnimation, wt) {
+		console.warn("not implemented: Actor.SetUsedWeapon");
+	}
+
+	/** SetupFist (Actor.cpp) — STUB, not yet ported. */
+	setupFist() {
+		console.warn("not implemented: Actor.SetupFist");
+	}
+
+	/** SetupQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	setupQuickSlot(which, slot, headerIndex) {
+		console.warn("not implemented: Actor.SetupQuickSlot");
+	}
+
+	/** ShouldDrawCircle (Actor.cpp) — STUB, not yet ported. */
+	shouldDrawCircle() {
+		console.warn("not implemented: Actor.ShouldDrawCircle");
+		return false;
+	}
+
+	/** ShouldDrawReticle (Actor.cpp) — STUB, not yet ported. */
+	shouldDrawReticle() {
+		console.warn("not implemented: Actor.ShouldDrawReticle");
+		return false;
+	}
+
+	/** ShouldStopAttack (Actor.cpp) — STUB, not yet ported. */
+	shouldStopAttack() {
+		console.warn("not implemented: Actor.ShouldStopAttack");
+		return false;
+	}
+
+	/** StopAttack (Actor.cpp) — STUB, not yet ported. */
+	stopAttack() {
+		console.warn("not implemented: Actor.StopAttack");
+	}
+
+	/** TouchAttack (Actor.cpp) — STUB, not yet ported. */
+	touchAttack(pro) {
+		console.warn("not implemented: Actor.TouchAttack");
+		return false;
+	}
+
+	/** TryToHide (Actor.cpp) — STUB, not yet ported. */
+	tryToHide() {
+		console.warn("not implemented: Actor.TryToHide");
+		return false;
+	}
+
+	/** TryToHideIWD2 (Actor.cpp) — STUB, not yet ported. */
+	tryToHideIWD2() {
+		console.warn("not implemented: Actor.TryToHideIWD2");
+		return false;
+	}
+
+	/** TryUsingMagicDevice (Actor.cpp) — STUB, not yet ported. */
+	tryUsingMagicDevice(item, header) {
+		console.warn("not implemented: Actor.TryUsingMagicDevice");
+		return false;
+	}
+
+	/** Turn (Actor.cpp) — STUB, not yet ported. */
+	turn(cleric, turnlevel) {
+		console.warn("not implemented: Actor.Turn");
+	}
+
+	/** UnlockPalette (Actor.cpp) — STUB, not yet ported. */
+	unlockPalette() {
+		console.warn("not implemented: Actor.UnlockPalette");
+	}
+
+	/** Untargetable (Actor.cpp) — STUB, not yet ported. */
+	untargetable(spellRef, source) {
+		console.warn("not implemented: Actor.Untargetable");
+		return false;
+	}
+
+	/** Unusable (Actor.cpp) — STUB, not yet ported. */
+	unusable(item) {
+		console.warn("not implemented: Actor.Unusable");
+		return 0;
+	}
+
+	/** UpdateActorState (Actor.cpp) — STUB, not yet ported. */
+	updateActorState() {
+		console.warn("not implemented: Actor.UpdateActorState");
+	}
+
+	/** UpdateAnimationID (Actor.cpp) — STUB, not yet ported. */
+	updateAnimationID(derived) {
+		console.warn("not implemented: Actor.UpdateAnimationID");
+		return 0;
+	}
+
+	/** UpdateDrawingRegion (Actor.cpp) — STUB, not yet ported. */
+	updateDrawingRegion() {
+		console.warn("not implemented: Actor.UpdateDrawingRegion");
+	}
+
+	/** UpdateDrawingState (Actor.cpp) — STUB, not yet ported. */
+	updateDrawingState() {
+		console.warn("not implemented: Actor.UpdateDrawingState");
+		return false;
+	}
+
+	/** UpdateFatigue (Actor.cpp) — STUB, not yet ported. */
+	updateFatigue() {
+		console.warn("not implemented: Actor.UpdateFatigue");
+	}
+
+	/** UpdateModalState (Actor.cpp) — STUB, not yet ported. */
+	updateModalState(gameTime) {
+		console.warn("not implemented: Actor.UpdateModalState");
+	}
+
+	/** UseItem (Actor.cpp) — STUB, not yet ported. */
+	useItem(slot, header, target, flags, damage) {
+		console.warn("not implemented: Actor.UseItem");
+		return false;
+	}
+
+	/** UseItemPoint (Actor.cpp) — STUB, not yet ported. */
+	useItemPoint(slot, header, target, flags) {
+		console.warn("not implemented: Actor.UseItemPoint");
+		return false;
+	}
+
+	/** VerbalConstant (Actor.cpp) — STUB, not yet ported. */
+	verbalConstant(start, count, flags) {
+		console.warn("not implemented: Actor.VerbalConstant");
+		return false;
+	}
+
+	/** WasClass (Actor.cpp) — STUB, not yet ported. */
+	wasClass(oldClassID) {
+		console.warn("not implemented: Actor.WasClass");
+		return false;
+	}
+
+	/** WeaponDamageBonus (Actor.cpp) — STUB, not yet ported. */
+	weaponDamageBonus(wi) {
+		console.warn("not implemented: Actor.WeaponDamageBonus");
+		return 0;
+	}
+
+	/** dumpMaxValues (Actor.cpp) — STUB, not yet ported. */
+	dumpMaxValues() {
+		console.warn("not implemented: Actor.dumpMaxValues");
+	}
+
+	/** getSizeCategory (Actor.cpp) — STUB, not yet ported. */
+	getSizeCategory() {
+		console.warn("not implemented: Actor.getSizeCategory");
+		return 0;
+	}
 }
 
 /** AdjustSaveVsSchool (Actor.cpp:3245–3257) — SaveVsSchoolModifier effect. */

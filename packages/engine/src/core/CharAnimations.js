@@ -512,6 +512,198 @@ export class CharAnimations {
 
 	/** DropAnims — clears the cached animations (host raster, later stage). */
 	dropAnims() {}
+
+	/** AddFF2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addFF2Suffix(dest, stance, cycle, orient, part) {
+		console.warn("not implemented: CharAnimations.AddFF2Suffix");
+	}
+
+	/** AddFFSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addFFSuffix(dest, stance, cycle, orient, part) {
+		console.warn("not implemented: CharAnimations.AddFFSuffix");
+	}
+
+	/** AddHLSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addHLSuffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddHLSuffix");
+	}
+
+	/** AddLR2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addLR2Suffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddLR2Suffix");
+	}
+
+	/** AddLR3Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addLR3Suffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddLR3Suffix");
+	}
+
+	/** AddLRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addLRSuffix(dest, stance, cycle, orient, equipData) {
+		console.warn("not implemented: CharAnimations.AddLRSuffix");
+	}
+
+	/** AddLRSuffix2 (CharAnimations.cpp) — STUB, not yet ported. */
+	addLRSuffix2(dest, stance, cycle, orient, equipData) {
+		console.warn("not implemented: CharAnimations.AddLRSuffix2");
+	}
+
+	/** AddMHRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addMHRSuffix(dest, stance, cycle, orient, equipData) {
+		console.warn("not implemented: CharAnimations.AddMHRSuffix");
+	}
+
+	/** AddMMR2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addMMR2Suffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddMMR2Suffix");
+	}
+
+	/** AddMMRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addMMRSuffix(dest, stance, cycle, orient, mirror) {
+		console.warn("not implemented: CharAnimations.AddMMRSuffix");
+	}
+
+	/** AddNFSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addNFSuffix(dest, stance, cycle, orient, part) {
+		console.warn("not implemented: CharAnimations.AddNFSuffix");
+	}
+
+	/** AddPSTSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addPSTSuffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddPSTSuffix");
+	}
+
+	/** AddSixSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addSixSuffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddSixSuffix");
+	}
+
+	/** AddTwoFileSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addTwoFileSuffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddTwoFileSuffix");
+	}
+
+	/** AddTwoFiles5Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addTwoFiles5Suffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddTwoFiles5Suffix");
+	}
+
+	/** AddTwoPieceSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addTwoPieceSuffix(dest, stance, cycle, orient, part) {
+		console.warn("not implemented: CharAnimations.AddTwoPieceSuffix");
+	}
+
+	/** AddVHR2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addVHR2Suffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddVHR2Suffix");
+	}
+
+	/** AddVHR3Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addVHR3Suffix(dest, stance, cycle, orient) {
+		console.warn("not implemented: CharAnimations.AddVHR3Suffix");
+	}
+
+	/** AddVHRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	addVHRSuffix(dest, stance, cycle, orient, equipData) {
+		console.warn("not implemented: CharAnimations.AddVHRSuffix");
+	}
+
+	/** CharAnimations (CharAnimations.cpp) — STUB, not yet ported. */
+	charAnimations(animID, armourLevel) {
+		console.warn("not implemented: CharAnimations.CharAnimations");
+		return 0;
+	}
+
+	/** GetAnimResRef (CharAnimations.cpp) — STUB, not yet ported. */
+	getAnimResRef(stance, orient, newResRef, cycle, part, equipData) {
+		console.warn("not implemented: CharAnimations.GetAnimResRef");
+	}
+
+	/** GetAvatarStruct (CharAnimations.cpp) — STUB, not yet ported. */
+	getAvatarStruct(rowNum) {
+		console.warn("not implemented: CharAnimations.GetAvatarStruct");
+		return 0;
+	}
+
+	/** GetAvatarsCount (CharAnimations.cpp) — STUB, not yet ported. */
+	getAvatarsCount() {
+		console.warn("not implemented: CharAnimations.GetAvatarsCount");
+		return 0;
+	}
+
+	/** GetEquipmentResRef (CharAnimations.cpp) — STUB, not yet ported. */
+	getEquipmentResRef(equipRef, offhand, dest, cycle, equip) {
+		console.warn("not implemented: CharAnimations.GetEquipmentResRef");
+	}
+
+	/** GetLREquipmentRef (CharAnimations.cpp) — STUB, not yet ported. */
+	getLREquipmentRef(dest, cycle, equipRef, offhand, equip) {
+		console.warn("not implemented: CharAnimations.GetLREquipmentRef");
+	}
+
+	/** GetMHREquipmentRef (CharAnimations.cpp) — STUB, not yet ported. */
+	getMHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
+		console.warn("not implemented: CharAnimations.GetMHREquipmentRef");
+	}
+
+	/** GetPartPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	getPartPalette(part) {
+		console.warn("not implemented: CharAnimations.GetPartPalette");
+		return null;
+	}
+
+	/** GetShadowAnimation (CharAnimations.cpp) — STUB, not yet ported. */
+	getShadowAnimation(stance, orientation) {
+		console.warn("not implemented: CharAnimations.GetShadowAnimation");
+		return null;
+	}
+
+	/** GetShadowPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	getShadowPalette() {
+		console.warn("not implemented: CharAnimations.GetShadowPalette");
+		return null;
+	}
+
+	/** GetVHREquipmentRef (CharAnimations.cpp) — STUB, not yet ported. */
+	getVHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
+		console.warn("not implemented: CharAnimations.GetVHREquipmentRef");
+	}
+
+	/** GetZOrder (CharAnimations.cpp) — STUB, not yet ported. */
+	getZOrder(orient) {
+		console.warn("not implemented: CharAnimations.GetZOrder");
+		return null;
+	}
+
+	/** LockPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	lockPalette(gradients) {
+		console.warn("not implemented: CharAnimations.LockPalette");
+	}
+
+	/** MaybeUpdateMainPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	maybeUpdateMainPalette(anim) {
+		console.warn("not implemented: CharAnimations.MaybeUpdateMainPalette");
+	}
+
+	/** PulseRGBModifiers (CharAnimations.cpp) — STUB, not yet ported. */
+	pulseRGBModifiers() {
+		console.warn("not implemented: CharAnimations.PulseRGBModifiers");
+	}
+
+	/** SetHelmetRef (CharAnimations.cpp) — STUB, not yet ported. */
+	setHelmetRef(ref) {
+		console.warn("not implemented: CharAnimations.SetHelmetRef");
+	}
+
+	/** SetOffhandRef (CharAnimations.cpp) — STUB, not yet ported. */
+	setOffhandRef(ref) {
+		console.warn("not implemented: CharAnimations.SetOffhandRef");
+	}
+
+	/** SetWeaponRef (CharAnimations.cpp) — STUB, not yet ported. */
+	setWeaponRef(ref) {
+		console.warn("not implemented: CharAnimations.SetWeaponRef");
+	}
 }
 
 // Stance/Cycle prefix tables (CharAnimations.cpp:455–457).

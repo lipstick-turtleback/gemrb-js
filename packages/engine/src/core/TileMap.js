@@ -141,4 +141,47 @@ export class TileMap {
 		}
 		return 1;
 	}
+
+	/** AddOverlay (TileMap.cpp) — STUB, not yet ported. */
+	addOverlay(overlay) {
+		console.warn("not implemented: TileMap.AddOverlay");
+	}
+
+	/** AddRainOverlay (TileMap.cpp) — STUB, not yet ported. */
+	addRainOverlay(overlay) {
+		console.warn("not implemented: TileMap.AddRainOverlay");
+	}
+
+	/** AddTile (TileMap.cpp) — STUB, not yet ported. */
+	addTile(iD, name, flags, openindices, opencount, closeindices, closecount) {
+		console.warn("not implemented: TileMap.AddTile");
+		return null;
+	}
+
+	/** AdjustNearestTravel (TileMap.cpp) — STUB, not yet ported. */
+	adjustNearestTravel(p) {
+		console.warn("not implemented: TileMap.AdjustNearestTravel");
+		return null;
+	}
+
+	/** ClearOverlays (TileMap.cpp) — STUB, not yet ported. */
+	clearOverlays() {
+		console.warn("not implemented: TileMap.ClearOverlays");
+	}
+
+	/** DrawOverlays (TileMap.cpp) — STUB, not yet ported. */
+	drawOverlays(viewport, rain, flags) {
+		console.warn("not implemented: TileMap.DrawOverlays");
+	}
+
+	/** GetTile (TileMap.cpp) — STUB, not yet ported. */
+	getTile(idx) {
+		console.warn("not implemented: TileMap.GetTile");
+		return null;
+	}
+
+	/** UpdateDoors (TileMap.cpp) — STUB, not yet ported. */
+	updateDoors() {
+		console.warn("not implemented: TileMap.UpdateDoors");
+	}
 }

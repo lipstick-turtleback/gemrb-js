@@ -791,6 +791,127 @@ export class Projectile {
 				break;
 		}
 	}
+
+	/** AddTrail (Projectile.cpp) — STUB, not yet ported. */
+	addTrail(bAM, pal) {
+		console.warn("not implemented: Projectile.AddTrail");
+		return 0;
+	}
+
+	/** BendPosition (Projectile.cpp) — STUB, not yet ported. */
+	bendPosition(pos) {
+		console.warn("not implemented: Projectile.BendPosition");
+	}
+
+	/** CreateAnimations (Projectile.cpp) — STUB, not yet ported. */
+	createAnimations(bam, seq) {
+		console.warn("not implemented: Projectile.CreateAnimations");
+		return 0;
+	}
+
+	/** CreateCompositeAnimation (Projectile.cpp) — STUB, not yet ported. */
+	createCompositeAnimation(af, seq) {
+		console.warn("not implemented: Projectile.CreateCompositeAnimation");
+		return 0;
+	}
+
+	/** CreateIteration (Projectile.cpp) — STUB, not yet ported. */
+	createIteration() {
+		console.warn("not implemented: Projectile.CreateIteration");
+	}
+
+	/** CreateOrientedAnimations (Projectile.cpp) — STUB, not yet ported. */
+	createOrientedAnimations(af, seq) {
+		console.warn("not implemented: Projectile.CreateOrientedAnimations");
+		return 0;
+	}
+
+	/** Draw (Projectile.cpp) — STUB, not yet ported. */
+	draw(spr, p, flags, overrideTint) {
+		console.warn("not implemented: Projectile.Draw");
+	}
+
+	/** DrawChildren (Projectile.cpp) — STUB, not yet ported. */
+	drawChildren(vp, flags) {
+		console.warn("not implemented: Projectile.DrawChildren");
+	}
+
+	/** DrawExplosion (Projectile.cpp) — STUB, not yet ported. */
+	drawExplosion(vp, flags) {
+		console.warn("not implemented: Projectile.DrawExplosion");
+	}
+
+	/** DrawLine (Projectile.cpp) — STUB, not yet ported. */
+	drawLine(vp, face, flag) {
+		console.warn("not implemented: Projectile.DrawLine");
+	}
+
+	/** DrawPopping (Projectile.cpp) — STUB, not yet ported. */
+	drawPopping(face, pos, flags, popTint) {
+		console.warn("not implemented: Projectile.DrawPopping");
+	}
+
+	/** DrawTravel (Projectile.cpp) — STUB, not yet ported. */
+	drawTravel(viewport, flags) {
+		console.warn("not implemented: Projectile.DrawTravel");
+	}
+
+	/** DrawingRegion (Projectile.cpp) — STUB, not yet ported. */
+	drawingRegion(viewPort) {
+		console.warn("not implemented: Projectile.DrawingRegion");
+		return 0;
+	}
+
+	/** GetPaletteCopy (Projectile.cpp) — STUB, not yet ported. */
+	getPaletteCopy(anims, pal) {
+		console.warn("not implemented: Projectile.GetPaletteCopy");
+	}
+
+	/** GetSmokeAnim (Projectile.cpp) — STUB, not yet ported. */
+	getSmokeAnim() {
+		console.warn("not implemented: Projectile.GetSmokeAnim");
+	}
+
+	/** GetTarget (Projectile.cpp) — STUB, not yet ported. */
+	getTarget() {
+		console.warn("not implemented: Projectile.GetTarget");
+		return null;
+	}
+
+	/** ProcessEffects (Projectile.cpp) — STUB, not yet ported. */
+	processEffects(projQueue, owner, target, apply) {
+		console.warn("not implemented: Projectile.ProcessEffects");
+	}
+
+	/** SecondaryTarget (Projectile.cpp) — STUB, not yet ported. */
+	secondaryTarget() {
+		console.warn("not implemented: Projectile.SecondaryTarget");
+	}
+
+	/** SetEffectsCopy (Projectile.cpp) — STUB, not yet ported. */
+	setEffectsCopy(eq, source) {
+		console.warn("not implemented: Projectile.SetEffectsCopy");
+	}
+
+	/** SetupPalette (Projectile.cpp) — STUB, not yet ported. */
+	setupPalette(anim, pal, gradients) {
+		console.warn("not implemented: Projectile.SetupPalette");
+	}
+
+	/** SetupWall (Projectile.cpp) — STUB, not yet ported. */
+	setupWall() {
+		console.warn("not implemented: Projectile.SetupWall");
+	}
+
+	/** SpawnChild (Projectile.cpp) — STUB, not yet ported. */
+	spawnChild(idx, firstExplosion, offset) {
+		console.warn("not implemented: Projectile.SpawnChild");
+	}
+
+	/** SpawnFragment (Projectile.cpp) — STUB, not yet ported. */
+	spawnFragment(dest) {
+		console.warn("not implemented: Projectile.SpawnFragment");
+	}
 }
 
 /** PAF — projectile area flags (Projectile.h:98–113). */

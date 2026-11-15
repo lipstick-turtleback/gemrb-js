@@ -707,4 +707,120 @@ export class GameData {
 	setTextSpeed(speed) {
 		this.TextScreenSpeed = speed;
 	}
+
+	/** GetAnySprite (GameData.cpp) — STUB, not yet ported. */
+	getAnySprite(resRef, cycle, frame, silent) {
+		console.warn("not implemented: GameData.GetAnySprite");
+		return null;
+	}
+
+	/** GetAreaAlias (GameData.cpp) — STUB, not yet ported. */
+	getAreaAlias(areaName) {
+		console.warn("not implemented: GameData.GetAreaAlias");
+		return 0;
+	}
+
+	/** GetBAMSprite (GameData.cpp) — STUB, not yet ported. */
+	getBAMSprite(resRef, cycle, frame, silent) {
+		console.warn("not implemented: GameData.GetBAMSprite");
+		return null;
+	}
+
+	/** GetColor (GameData.cpp) — STUB, not yet ported. */
+	getColor(row) {
+		console.warn("not implemented: GameData.GetColor");
+		return 0;
+	}
+
+	/** GetFactoryResource (GameData.cpp) — STUB, not yet ported. */
+	getFactoryResource(resName, type, silent) {
+		console.warn("not implemented: GameData.GetFactoryResource");
+		return 0;
+	}
+
+	/** GetFist (GameData.cpp) — STUB, not yet ported. */
+	getFist(cls, level) {
+		console.warn("not implemented: GameData.GetFist");
+		return "";
+	}
+
+	/** GetItemSound (GameData.cpp) — STUB, not yet ported. */
+	getItemSound(sound, itemType, iD, col) {
+		console.warn("not implemented: GameData.GetItemSound");
+		return false;
+	}
+
+	/** GetItemUse (GameData.cpp) — STUB, not yet ported. */
+	getItemUse() {
+		console.warn("not implemented: GameData.GetItemUse");
+		return 0;
+	}
+
+	/** GetMonkBonus (GameData.cpp) — STUB, not yet ported. */
+	getMonkBonus(bonusType, level, actor) {
+		console.warn("not implemented: GameData.GetMonkBonus");
+		return 0;
+	}
+
+	/** GetPalette (GameData.cpp) — STUB, not yet ported. */
+	getPalette(resname) {
+		console.warn("not implemented: GameData.GetPalette");
+		return null;
+	}
+
+	/** GetScriptedAnimation (GameData.cpp) — STUB, not yet ported. */
+	getScriptedAnimation(effect, doublehint) {
+		console.warn("not implemented: GameData.GetScriptedAnimation");
+		return null;
+	}
+
+	/** GetSpellProt (GameData.cpp) — STUB, not yet ported. */
+	getSpellProt(idx) {
+		console.warn("not implemented: GameData.GetSpellProt");
+		return 0;
+	}
+
+	/** GetSwingCount (GameData.cpp) — STUB, not yet ported. */
+	getSwingCount(itemType) {
+		console.warn("not implemented: GameData.GetSwingCount");
+		return 0;
+	}
+
+	/** GetVEFObject (GameData.cpp) — STUB, not yet ported. */
+	getVEFObject(vefRef, doublehint) {
+		console.warn("not implemented: GameData.GetVEFObject");
+		return null;
+	}
+
+	/** LoadCreature (GameData.cpp) — STUB, not yet ported. */
+	loadCreature(creature, partySlot, character, versionOverride) {
+		console.warn("not implemented: GameData.LoadCreature");
+		return 0;
+	}
+
+	/** ModifyColor (GameData.cpp) — STUB, not yet ported. */
+	modifyColor(idx, newColor) {
+		console.warn("not implemented: GameData.ModifyColor");
+	}
+
+	/** PreloadColors (GameData.cpp) — STUB, not yet ported. */
+	preloadColors() {
+		console.warn("not implemented: GameData.PreloadColors");
+	}
+
+	/** ReadItemSounds (GameData.cpp) — STUB, not yet ported. */
+	readItemSounds() {
+		console.warn("not implemented: GameData.ReadItemSounds");
+	}
+
+	/** ReadResRefTable (GameData.cpp) — STUB, not yet ported. */
+	readResRefTable(tableName, data) {
+		console.warn("not implemented: GameData.ReadResRefTable");
+		return false;
+	}
+
+	/** ReadSpellProtTable (GameData.cpp) — STUB, not yet ported. */
+	readSpellProtTable() {
+		console.warn("not implemented: GameData.ReadSpellProtTable");
+	}
 }

@@ -1045,6 +1045,134 @@ export class Game extends Scriptable {
 	deleteJournalGroup(group) {
 		this.journal.deleteJournalGroup(group);
 	}
+
+	/** AllocateMazeData (Game.cpp) — STUB, not yet ported. */
+	allocateMazeData() {
+		console.warn("not implemented: Game.AllocateMazeData");
+		return null;
+	}
+
+	/** ApplyGlobalTint (Game.cpp) — STUB, not yet ported. */
+	applyGlobalTint(tint, flags) {
+		console.warn("not implemented: Game.ApplyGlobalTint");
+	}
+
+	/** ChangeSong (Game.cpp) — STUB, not yet ported. */
+	changeSong(always, force) {
+		console.warn("not implemented: Game.ChangeSong");
+	}
+
+	/** CheckAreaComment (Game.cpp) — STUB, not yet ported. */
+	checkAreaComment() {
+		console.warn("not implemented: Game.CheckAreaComment");
+	}
+
+	/** CheckBored (Game.cpp) — STUB, not yet ported. */
+	checkBored() {
+		console.warn("not implemented: Game.CheckBored");
+	}
+
+	/** CheckForReplacementActor (Game.cpp) — STUB, not yet ported. */
+	checkForReplacementActor(i) {
+		console.warn("not implemented: Game.CheckForReplacementActor");
+		return false;
+	}
+
+	/** CheckPartyBanter (Game.cpp) — STUB, not yet ported. */
+	checkPartyBanter() {
+		console.warn("not implemented: Game.CheckPartyBanter");
+		return false;
+	}
+
+	/** ConsolidateParty (Game.cpp) — STUB, not yet ported. */
+	consolidateParty() {
+		console.warn("not implemented: Game.ConsolidateParty");
+	}
+
+	/** DrawWeather (Game.cpp) — STUB, not yet ported. */
+	drawWeather(viewport, update) {
+		console.warn("not implemented: Game.DrawWeather");
+	}
+
+	/** GetFamiliar (Game.cpp) — STUB, not yet ported. */
+	getFamiliar(index) {
+		console.warn("not implemented: Game.GetFamiliar");
+		return "";
+	}
+
+	/** IncrementChapter (Game.cpp) — STUB, not yet ported. */
+	incrementChapter() {
+		console.warn("not implemented: Game.IncrementChapter");
+	}
+
+	/** Infravision (Game.cpp) — STUB, not yet ported. */
+	infravision() {
+		console.warn("not implemented: Game.Infravision");
+	}
+
+	/** InitActorPos (Game.cpp) — STUB, not yet ported. */
+	initActorPos(actor) {
+		console.warn("not implemented: Game.InitActorPos");
+	}
+
+	/** LoadCRTable (Game.cpp) — STUB, not yet ported. */
+	loadCRTable() {
+		console.warn("not implemented: Game.LoadCRTable");
+	}
+
+	/** LoadMap (Game.cpp) — STUB, not yet ported. */
+	loadMap(resRef, loadscreen) {
+		console.warn("not implemented: Game.LoadMap");
+		return 0;
+	}
+
+	/** PartyMemberDied (Game.cpp) — STUB, not yet ported. */
+	partyMemberDied(actor) {
+		console.warn("not implemented: Game.PartyMemberDied");
+	}
+
+	/** PlayerDream (Game.cpp) — STUB, not yet ported. */
+	playerDream() {
+		console.warn("not implemented: Game.PlayerDream");
+	}
+
+	/** RandomEncounter (Game.cpp) — STUB, not yet ported. */
+	randomEncounter(baseArea) {
+		console.warn("not implemented: Game.RandomEncounter");
+		return false;
+	}
+
+	/** ResolveItemExpiry (Game.cpp) — STUB, not yet ported. */
+	resolveItemExpiry() {
+		console.warn("not implemented: Game.ResolveItemExpiry");
+	}
+
+	/** RestPartyInternal (Game.cpp) — STUB, not yet ported. */
+	restPartyInternal(checks, hp, hours) {
+		console.warn("not implemented: Game.RestPartyInternal");
+		return false;
+	}
+
+	/** SelectActor (Game.cpp) — STUB, not yet ported. */
+	selectActor(actor, select, flags) {
+		console.warn("not implemented: Game.SelectActor");
+		return false;
+	}
+
+	/** SendHotKey (Game.cpp) — STUB, not yet ported. */
+	sendHotKey(key) {
+		console.warn("not implemented: Game.SendHotKey");
+	}
+
+	/** SetFamiliar (Game.cpp) — STUB, not yet ported. */
+	setFamiliar(familiar, index) {
+		console.warn("not implemented: Game.SetFamiliar");
+	}
+
+	/** TextDream (Game.cpp) — STUB, not yet ported. */
+	textDream() {
+		console.warn("not implemented: Game.TextDream");
+	}
 }
 
 // moncrate cap (Game.h:195).

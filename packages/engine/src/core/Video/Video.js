@@ -183,4 +183,66 @@ export class Video {
 			this.Gamma10toGamma22[Math.floor(a / count)],
 		);
 	}
+
+	/** BlitGameSpriteWithPalette (Video.cpp) — STUB, not yet ported. */
+	blitGameSpriteWithPalette(spr, pal, p, flags, tint) {
+		console.warn("not implemented: Video.BlitGameSpriteWithPalette");
+	}
+
+	/** BlitSprite (Video.cpp) — STUB, not yet ported. */
+	blitSprite(spr, p, clip, flags) {
+		console.warn("not implemented: Video.BlitSprite");
+	}
+
+	/** DrawCircle (Video.cpp) — STUB, not yet ported. */
+	drawCircle(origin, r, color, flags) {
+		console.warn("not implemented: Video.DrawCircle");
+	}
+
+	/** DrawEllipse (Video.cpp) — STUB, not yet ported. */
+	drawEllipse(rect, color, flags) {
+		console.warn("not implemented: Video.DrawEllipse");
+	}
+
+	/** DrawLine (Video.cpp) — STUB, not yet ported. */
+	drawLine(p1, p2, color, flags) {
+		console.warn("not implemented: Video.DrawLine");
+	}
+
+	/** DrawLines (Video.cpp) — STUB, not yet ported. */
+	drawLines(points, color, flags) {
+		console.warn("not implemented: Video.DrawLines");
+	}
+
+	/** DrawPoint (Video.cpp) — STUB, not yet ported. */
+	drawPoint(p, color, flags) {
+		console.warn("not implemented: Video.DrawPoint");
+	}
+
+	/** DrawPoints (Video.cpp) — STUB, not yet ported. */
+	drawPoints(points, color, flags) {
+		console.warn("not implemented: Video.DrawPoints");
+	}
+
+	/** DrawPolygon (Video.cpp) — STUB, not yet ported. */
+	drawPolygon(poly, origin, color, fill, flags) {
+		console.warn("not implemented: Video.DrawPolygon");
+	}
+
+	/** DrawRect (Video.cpp) — STUB, not yet ported. */
+	drawRect(rgn, color, fill, flags) {
+		console.warn("not implemented: Video.DrawRect");
+	}
+
+	/** SpriteScaleDown (Video.cpp) — STUB, not yet ported. */
+	spriteScaleDown(sprite, ratio) {
+		console.warn("not implemented: Video.SpriteScaleDown");
+		return null;
+	}
+
+	/** SwapBuffers (Video.cpp) — STUB, not yet ported. */
+	swapBuffers(fpscap) {
+		console.warn("not implemented: Video.SwapBuffers");
+		return 0;
+	}
 }
