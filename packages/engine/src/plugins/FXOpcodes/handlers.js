@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 35% (partial)
+// Readiness: 36% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1125,6 +1125,20 @@ function fxSetUnconscious(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
+// fx_animation_stance (op 0x8a "AnimationStateChange", FXOpcodes.cpp:4508) —
+// works only on living actors.
+function fxAnimationStance(_o, target, fx) {
+	if (!target.stateGet(IE.STATE_DEAD)) target.setStance(fx.Parameter2);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_panic_state (op 0xa1, FXOpcodes.cpp:5115).
+function fxCurePanic(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_PANIC);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Panic"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1533,6 +1547,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Blind", wrap(fxSetBlind), 0),
 		makeEffectDesc("State:Invisible", wrap(fxSetInvisible), 0),
 		makeEffectDesc("State:Sleep", wrap(fxSetUnconscious), 0),
+		makeEffectDesc("AnimationStateChange", wrap(fxAnimationStance), 0),
+		makeEffectDesc("Cure:Panic", wrap(fxCurePanic), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

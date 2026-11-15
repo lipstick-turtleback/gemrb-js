@@ -2483,3 +2483,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   prone spell states and the sleep icon. Wired the improved-invisibility branch
   to the real createEffectCopy + applyEffect — 2 more test groups.
   FXOpcodes.cpp 34% → 35% (101/377), Actor.cpp 69% → 70%.
+
+## 2026-11-15 — round 589: AnimationStateChange + Cure:Panic (Batch 213)
+
+- Ported fx_animation_stance (op 0x8a AnimationStateChange, FXOpcodes.cpp:4508
+  — living-only setStance) and fx_cure_panic_state (op 0xa1, base state cure +
+  State:Panic effect removal). AnimationStateChange unblocks the State:Sleep
+  sleep/stand-up stance effects end-to-end (verified by an integration test
+  wiring getOpcodeDesc into the fxqueue so applyEffect dispatches) — 2 more
+  test groups. FXOpcodes.cpp 35% → 36% (103/377).

@@ -2343,3 +2343,53 @@ test("Actor.applyEffectCopy resets probability/level/resistance (Actor.cpp:11622
 	assert.equal(applied.SavingThrowType, 0);
 	assert.equal(applied.Resistance, 3, "NO_RESIST_CAN_DISPEL");
 });
+
+// ── AnimationStateChange / Cure:Panic (round 589) ───────────────────────────
+
+test("AnimationStateChange living-only stance / Cure:Panic (FXOpcodes.cpp:4508,5115)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	// AnimationStateChange: living → stance set
+	const a = wiredActor(reg);
+	const res = buildFxOpcodes(ctx)
+		.find((d) => d.name === "AnimationStateChange")
+		.fn(a, a, fx({ Parameter2: 16 }));
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(a.getStance(), 16, "stance set");
+	// dead → no stance change
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	dead.setStance(5);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "AnimationStateChange")
+		.fn(dead, dead, fx({ Parameter2: 16 }));
+	assert.equal(dead.getStance(), 5, "dead stance unchanged");
+	// Cure:Panic
+	const p = cureTarget(reg);
+	p.a.stateSet(IE.STATE_PANIC);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Cure:Panic")
+		.fn(p.a, p.a, fx({}));
+	assert.equal(p.a.stateGet(IE.STATE_PANIC), 0, "panic cured");
+	assert.ok(p.removed.includes(reg.resolveEffect("State:Panic")));
+});
+
+test("State:Sleep first-apply now sets the sleep stance via AnimationStateChange (FXOpcodes.cpp:2217)", () => {
+	const reg = buildRegistry();
+	reg.init({ ...BG2_EFFECTS_IDS, 138: "AnimationStateChange" }, { clear: true });
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime: 0 },
+		time: { defaultTicksPerSec: 15 },
+		hasFeature: () => false,
+	};
+	const a = wiredActor(reg, {
+		getOpcodeDesc: (op) => reg.getOpcodeDesc(op),
+		opcodeFlags: (op) => reg.getOpcodeFlags(op),
+		getGameTime: () => 0,
+	});
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "State:Sleep")
+		.fn(a, a, fx({ FirstApply: 1, TimingMode: 0, Duration: 30 }));
+	assert.equal(a.getStance(), 16, "sleep stance (IE_ANI.SLEEP) applied");
+});
