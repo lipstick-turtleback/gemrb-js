@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 56% (partial) / 91% (partial)
+// Readiness: 57% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2997,6 +2997,55 @@ export const actionLinksBatch = [
 				?.getTileMap()
 				?.getInfoPoint(action.objects[1]?.objectNameVar);
 			if (ip && ip.Type === ST_TRAVEL) ip.Destination = action.resref0Parameter;
+		},
+		0,
+	],
+	// IncInternal (Actions.cpp:3886–3901) — unverified, mechanically translated:
+	[
+		"incinternal",
+		(sender, action, runtime) => {
+			const idx = action.int0Parameter;
+			if (idx > 15) return;
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			const stat = IE.IE_INTERNAL_0 + idx;
+			target.setBase(stat, target.getBase(stat) + action.int1Parameter);
+		},
+		0,
+	],
+	// SetNamelessClass (Actions.cpp:267–274) — same as protagonist; unverified, mechanically translated:
+	[
+		"setnamelessclass",
+		(sender, action, runtime) => {
+			const actor = runtime.matching.game?.getPC(0, false);
+			if (!actor) return;
+			actor.setBase(IE.IE_CLASS, action.int0Parameter);
+			actor.inventory.enforceUsability(); // dump newly incompatible items
+		},
+		0,
+	],
+	// HideGUI (Actions.cpp:2020–2024) — unverified, mechanically translated:
+	[
+		"hidegui",
+		(sender, action, runtime) => {
+			runtime.matching.game?.setControlStatus(16 /* CS_HIDEGUI */, BitOp.OR);
+		},
+		0,
+	],
+	// UnhideGUI (Actions.cpp:2014–2018) — unverified, mechanically translated:
+	[
+		"unhidegui",
+		(sender, action, runtime) => {
+			runtime.matching.game?.setControlStatus(16 /* CS_HIDEGUI */, BitOp.NAND);
+		},
+		0,
+	],
+	// SetMyTarget (Actions.cpp:2154–2163) — Nothing invalidates; unverified, mechanically translated:
+	[
+		"setmytarget",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			sender.objects.MyTarget = tar ? tar.getGlobalID() : 0;
 		},
 		0,
 	],

@@ -2250,3 +2250,11 @@ removeExpiredEffects(0xffffffff)), ClearSpriteEffects (target removeExpiredEffec
 ChangeDestination (travel-region InfoPoint.Destination via getTileMap().getInfoPoint, ST_TRAVEL).
 Verified no dupes/prefix-order. Actions.cpp portPercent 55→56 (~278/511). Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-15 — round 753: transcription push — internal/class/GUI/target batch (+5)
+
+Transcribed +5 unchecked handlers: IncInternal (IE_INTERNAL_0+idx, idx≤15), SetNamelessClass
+(protagonist IE_CLASS + inventory.enforceUsability), HideGUI / UnhideGUI (CS_HIDEGUI=16
+setControlStatus OR/NAND), SetMyTarget (objects.MyTarget, Nothing→0). Hide already registered
+(r727), skipped. Verified no dupes/prefix-order. Actions.cpp portPercent 56→57 (~283/511).
+Full suite (3195) + real-data + lint + web green.
