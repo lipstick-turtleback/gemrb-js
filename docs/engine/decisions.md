@@ -1667,3 +1667,15 @@ PlayHitSound (hit sound by damage/armor type, IWD2 vs BG naming). DAMAGE_*/SS_*/
 HCStrings constants used with cites. Full suite (3195) + lint + web build stay green.
 Actor.cpp portPercent 97→98. Running totals: 402 mechanical ports, 31 untouched stubs
 (all in Actor.js).
+
+## 2026-11-15 — round 702: bulk mechanical translation — Actor (batch 19, proficiency/combat)
+
+Continued the Actor bulk translation (owner strategy). **4 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): AttackedBy (attackedby trigger + autopause), CalculateSpeedFromINI (avatar
+walk/run scale + encumbrance), GetProficiencyBonus (returns {prof, style, damageBonus,
+speedBonus, criticalBonus}; IWD2 dwmods + BG weapon-style WS/WSB), GetCombatDetails
+(returns {ok, toHit, damageBonus, speed, criticalBonus, style}; the full to-hit/damage
+assembly). WS/WSB/IE_PROFICIENCY*/Feat constants used with cites. Full suite (3195) +
+lint + web build stay green. Actor.cpp portPercent 98→99. Running totals: 406 mechanical
+ports, 27 untouched stubs (all in Actor.js).

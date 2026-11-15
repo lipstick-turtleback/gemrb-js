@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 98% (partial) / 68% (partial)
+// Readiness: 99% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2833,9 +2833,14 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** AttackedBy (Actor.cpp) — STUB, not yet ported. */
+	/** AttackedBy (Actor.cpp:6633–6642) — mechanical port, unverified (attackedby trigger + autopause). */
 	attackedBy(attacker) {
-		console.warn("not implemented: Actor.AttackedBy");
+		console.warn("unverified, mechanically translated: Actor.AttackedBy");
+		this.addTrigger(new TriggerEntry(TRIGGER.attackedby, attacker.getGlobalID()));
+		if (attacker.getStat(IE.IE_EA) !== IE.EA_PC && this.Modified[IE.IE_EA] !== IE.EA_PC) {
+			this.objects.LastAttacker = attacker.getGlobalID();
+		}
+		if (this.InParty) this.services.autopause?.(this.services.autopauseAttacked, this);
 	}
 
 	/** BAB2APR (Actor.cpp:6786–6808) — mechanical port, unverified (IWD2 BAB to attacks/round). */
@@ -2869,10 +2874,21 @@ export class Actor extends Movable {
 		return this.calculateSpeedFromRate(feedback);
 	}
 
-	/** CalculateSpeedFromINI (Actor.cpp) — STUB, not yet ported. */
+	/** CalculateSpeedFromINI (Actor.cpp:5360–5385) — mechanical port, unverified (avatar walk/run scale). */
 	calculateSpeedFromINI(feedback) {
-		console.warn("not implemented: Actor.CalculateSpeedFromINI");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.CalculateSpeedFromINI");
+		const encumbranceFactor = this.getEncumbranceFactor(feedback);
+		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
+		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
+		const avatar = this.services.getAvatarStruct?.(animid) ?? {};
+		let newSpeed = 0;
+		if (avatar.RunScale && this.getInternalFlag() & IF.RUNNING) newSpeed = avatar.RunScale;
+		else if (avatar.WalkScale) newSpeed = avatar.WalkScale;
+		// 3 pst animations don't have a walkscale set, but they're immobile, so the default of 0 is fine
+		// the speeds are already inverted, so we need to increase them to slow down
+		if (encumbranceFactor <= 2) newSpeed *= encumbranceFactor;
+		else newSpeed = 0;
+		return newSpeed;
 	}
 
 	/** CalculateSpeedFromRate (Actor.cpp:5343–5358) — mechanical port, unverified (movement rate / encumbrance). */
@@ -3444,10 +3460,64 @@ export class Actor extends Movable {
 		return classmask;
 	}
 
-	/** GetCombatDetails (Actor.cpp) — STUB, not yet ported. */
+	/** GetCombatDetails (Actor.cpp:6985–7058) — mechanical port, unverified (returns {ok, toHit, damageBonus, speed, criticalBonus, style}). */
 	getCombatDetails(toHit, leftOrRight, damageBonus, speed, criticalBonus, style, target) {
-		console.warn("not implemented: Actor.GetCombatDetails");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.GetCombatDetails");
+		// out-params returned as an object
+		this.setBaseAPRandAB(true);
+		const dualwielding = this.isDualWielding();
+		const wi = this.weaponInfo[leftOrRight && dualwielding ? 1 : 0];
+		const hittingheader = wi.extHeader;
+		if (!hittingheader) return { ok: false, toHit, damageBonus, speed, criticalBonus, style }; // item unsuitable for a fight
+		let THAC0Bonus = hittingheader.THAC0Bonus + wi.launcherTHAC0Bonus;
+		if (this.ReverseToHit) THAC0Bonus = -THAC0Bonus;
+		this.toHit?.setWeaponBonus?.(THAC0Bonus);
+		let dmg = hittingheader.DamageBonus + wi.launcherDmgBonus;
+		// get our dual wielding modifier
+		if (dualwielding)
+			dmg += this.getStat(leftOrRight ? IE.IE_DAMAGEBONUSLEFT : IE.IE_DAMAGEBONUSRIGHT);
+		dmg += this.getStat(IE.IE_DAMAGEBONUS);
+		// add in proficiency bonuses
+		let stars = this.getProficiency(wi.prof) & 0x07; // PROFS_MASK
+		// tenser's transformation makes the actor proficient in any weapons; conjured weapons wielded without penalties
+		if (
+			!stars &&
+			(this.hasSpellState(OpcodeParams.SS_TENSER) || this.inventory.magicSlotEquipped?.())
+		)
+			stars = 1;
+		wi.profdmgbon = this.services.gameData?.getWSpecialBonus?.(1, stars) ?? 0;
+		dmg += wi.profdmgbon;
+		let spd = -this.getStat(IE.IE_PHYSICALSPEED);
+		// only bg2 wspecial.2da has this column, but all have 0 as the default
+		spd += this.services.gameData?.getWSpecialBonus?.(2, stars) ?? 0;
+		// racial enemies suffer 4hp more in all games
+		const favoredEnemy = this.getRacialEnemyBonus(target);
+		if (this.services.getRangerLevel?.(this) && favoredEnemy) dmg += favoredEnemy;
+		let st = 0;
+		let crit = 0;
+		let prof = this.getNonProficiencyPenalty(stars);
+		const pb = this.getProficiencyBonus(st, leftOrRight, dmg, spd, crit);
+		prof += pb.prof;
+		st = pb.style;
+		dmg = pb.damageBonus;
+		spd = pb.speedBonus;
+		crit = pb.criticalBonus;
+		if (this.ReverseToHit) prof = -prof;
+		const classBonus = this.services.gameData?.loadTable?.("clasthac", true);
+		if (classBonus) {
+			// bonuses are stored negative, so we apply them after the inversion above
+			const kit = this.Modified[IE.IE_KIT];
+			const className = this.getClassName(this.getActiveClass());
+			prof += classBonus.queryFieldSigned("BONUS", this.getKitName(kit)) ?? 0;
+			prof += classBonus.queryFieldSigned("BONUS", className) ?? 0;
+		}
+		this.toHit?.setProficiencyBonus?.(prof);
+		if (this.third) dmg += this.PCStats?.ExtraSettings?.[this.services.modalFeatPowerAttack] ?? 0;
+		// get the remaining boni
+		const th = this.getToHit(wi.wflags, target);
+		// pst increased critical hits
+		if (this.svc().pstflags && this.Modified[IE.IE_STATE_ID] & IE.STATE_CRIT_ENH) crit++;
+		return { ok: true, toHit: th, damageBonus: dmg, speed: spd, criticalBonus: crit, style: st };
 	}
 
 	/** GetCriticalType (Actor.cpp:2409–2417) — mechanical port, unverified (crits.2da by specifics). */
@@ -3743,10 +3813,96 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_ANIMATION_ID, newAnimID);
 	}
 
-	/** GetProficiencyBonus (Actor.cpp) — STUB, not yet ported. */
+	/** GetProficiencyBonus (Actor.cpp:6890–6983) — mechanical port, unverified (returns {prof, style, damageBonus, speedBonus, criticalBonus}). */
 	getProficiencyBonus(style, leftOrRight, damageBonus, speedBonus, criticalBonus) {
-		console.warn("not implemented: Actor.GetProficiencyBonus");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetProficiencyBonus");
+		// out-params style/damageBonus/speedBonus/criticalBonus returned alongside prof
+		let st = style;
+		let dmg = damageBonus;
+		let spd = speedBonus;
+		let crit = criticalBonus;
+		const dualWielding = this.isDualWielding();
+		const wi = this.weaponInfo[leftOrRight && dualWielding ? 1 : 0];
+		// elves get a racial THAC0 bonus with swords and bows, halflings with slings
+		let prof = this.services.gameData?.getRacialTHAC0Bonus?.(wi.prof, this.getRaceName()) ?? 0;
+		if (this.third) {
+			if (!dualWielding)
+				return { prof, style: st, damageBonus: dmg, speedBonus: spd, criticalBonus: crit };
+			// rangers wearing light or no armor gain ambidexterity and two-weapon-fighting feats for free
+			let ambidextrous = this.hasFeat(Feat.Ambidexterity);
+			let twoWeaponFighting = this.hasFeat(Feat.TwoWeaponFighting);
+			if (this.services.getRangerLevel?.(this)) {
+				const armorType = this.inventory.getArmorItemType?.();
+				if (this.getArmorWeightClass(armorType) <= 1) {
+					ambidextrous = true;
+					twoWeaponFighting = true;
+				}
+			}
+			// penalties and boni for both hands (dwmods.2da)
+			const modifierTable = this.services.gameData?.loadTable?.("dwmods");
+			const hand = wi.wflags & 16 /* WEAPON_LEFTHAND */ ? "LEFT" : "RIGHT";
+			prof += modifierTable?.queryFieldSigned?.("BASE", hand) ?? 0;
+			if (ambidextrous) prof += modifierTable?.queryFieldSigned?.("AMBIDEXTERITY", hand) ?? 0;
+			if (twoWeaponFighting) prof += modifierTable?.queryFieldSigned?.("2WFIGHTING", hand) ?? 0;
+			// this bonus is limited to shortswords and daggers (WEAPON_FINESSE)
+			if (this.weaponInfo[1].wflags & 64 /* WEAPON_FINESSE */) {
+				prof += modifierTable?.queryFieldSigned?.("SIMPLEWEAPONS", hand) ?? 0;
+			}
+			return { prof, style: st, damageBonus: dmg, speedBonus: spd, criticalBonus: crit };
+		}
+		let styleIdx = WS.None;
+		let stars = 0;
+		if (dualWielding) {
+			// add dual wielding penalty
+			stars = this.getStars(IE.IE_PROFICIENCY2WEAPON);
+			st = 1000 * stars + IE.IE_PROFICIENCY2WEAPON;
+			styleIdx = WS.TwoWeapons;
+			prof +=
+				this.services.gameData?.getWeaponStyleBonus?.(
+					styleIdx,
+					stars,
+					leftOrRight ? WSB.THAC0Left : WSB.THAC0Right,
+				) ?? 0;
+			dmg +=
+				this.services.gameData?.getWeaponStyleBonus?.(
+					styleIdx,
+					stars,
+					leftOrRight ? WSB.DamageLeft : WSB.DamageRight,
+				) ?? 0;
+		} else if (
+			wi.itemflags & 0x200 /* IE_INV_ITEM_TWOHANDED */ &&
+			wi.wflags & 1 /* WEAPON_MELEE */
+		) {
+			// add two handed profs bonus
+			stars = this.getStars(IE.IE_PROFICIENCY2HANDED);
+			st = 1000 * stars + IE.IE_PROFICIENCY2HANDED;
+			styleIdx = WS.TwoHanded;
+		} else if (wi.wflags & 1 /* WEAPON_MELEE */) {
+			const used = this.inventory.getUsedWeapon(true);
+			if (!used.item) {
+				// no weapon means no shield slot
+				stars = this.getStars(IE.IE_PROFICIENCYSINGLEWEAPON);
+				st = 1000 * stars + IE.IE_PROFICIENCYSINGLEWEAPON;
+				styleIdx = WS.SingleWeapon;
+			} else {
+				// sword and shield
+				stars = this.getStars(IE.IE_PROFICIENCYSWORDANDSHIELD);
+				st = 1000 * stars + IE.IE_PROFICIENCYSWORDANDSHIELD;
+				styleIdx = WS.SwordAndShield;
+			}
+		}
+		// else ranged - no bonus
+		if (styleIdx !== WS.None) {
+			dmg += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.DamageLeft) ?? 0;
+			spd += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.Speed) ?? 0;
+			crit = this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.CriticalRoll) ?? 0;
+			if (styleIdx !== WS.TwoWeapons) {
+				// right hand bonus; dualwielding was already considered above
+				prof += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.THAC0Right) ?? 0;
+				dmg += this.services.gameData?.getWeaponStyleBonus?.(styleIdx, stars, WSB.DamageRight) ?? 0;
+			}
+		}
+		return { prof, style: st, damageBonus: dmg, speedBonus: spd, criticalBonus: crit };
 	}
 
 	/** GetQuickSlot (Actor.cpp:9352–9362) — mechanical port, unverified. */
