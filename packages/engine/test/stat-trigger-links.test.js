@@ -30,6 +30,7 @@ import {
 	INFO_DOOR,
 	Inventory,
 	initializeIEScript,
+	Point,
 	SLOT,
 	Table,
 	TRIGGER,
@@ -1027,4 +1028,108 @@ test("CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (Triggers.cpp:
 	// ExtendedStateCheck
 	assert.equal(handlers.extendedstatecheck(sender, trig({ int0Parameter: 0b0100 }), r), 1);
 	assert.equal(handlers.extendedstatecheck(sender, trig({ int0Parameter: 0b0001 }), r), 0);
+});
+
+// ── location/visibility trigger batch (round 566) ───────────────────────────
+
+test("PersonalSpaceDistance/AtLocation/NearLocation (Triggers.cpp:1522,1619,1635)", () => {
+	const sender = mkSender();
+	sender.setPos(new Point(0, 0));
+	const near = mkActor({});
+	near.setPos(new Point(10, 0));
+	const r = rt({ target: near });
+	assert.equal(
+		handlers.personalspacedistance(sender, trig({ int0Parameter: 5 }), r),
+		1,
+		"within 5ft",
+	);
+	// far actor: personal space exceeds 0ft
+	const far = mkActor({});
+	far.setPos(new Point(5000, 0));
+	assert.equal(
+		handlers.personalspacedistance(sender, trig({ int0Parameter: 0 }), rt({ target: far })),
+		0,
+	);
+	// AtLocation: strict equality
+	assert.equal(handlers.atlocation(sender, trig({ pointParameter: new Point(10, 0) }), r), 1);
+	assert.equal(handlers.atlocation(sender, trig({ pointParameter: new Point(11, 0) }), r), 0);
+	// NearLocation: coordinate form (int0>=0 → Point(int0,int1), range int2)
+	assert.equal(
+		handlers.nearlocation(
+			sender,
+			trig({
+				pointParameter: new Point(0, 0),
+				int0Parameter: 10,
+				int1Parameter: 0,
+				int2Parameter: 5,
+			}),
+			r,
+		),
+		1,
+	);
+	// NearLocation: int0<0 → sender's position
+	assert.equal(
+		handlers.nearlocation(
+			sender,
+			trig({ pointParameter: new Point(0, 0), int0Parameter: -1, int2Parameter: 5 }),
+			r,
+		),
+		1,
+	);
+});
+
+test("Trigger/CreatureHidden/BecameVisible (Triggers.cpp:1694,1848,1868)", () => {
+	const sender = mkSender();
+	// Trigger: matchTrigger(trigger, int0)
+	sender.addTrigger({ triggerID: TRIGGER.trigger, param1: 7, param2: 0, flags: 0 });
+	assert.equal(handlers.trigger(sender, trig({ int0Parameter: 7 })), 1);
+	assert.equal(handlers.trigger(sender, trig({ int0Parameter: 8 })), 0);
+	// BecameVisible
+	assert.equal(handlers.becamevisible(sender, trig({})), 0);
+	sender.addTrigger({ triggerID: TRIGGER.becamevisible, param1: 0, param2: 0, flags: 0 });
+	assert.equal(handlers.becamevisible(sender, trig({})), 1);
+	// CreatureHidden: avatarremoval → hidden
+	const actor = mkActor({ [IE.IE_AVATARREMOVAL]: 1 });
+	assert.equal(handlers.creaturehidden(sender, trig({}), rt({ target: actor })), 1);
+	// visible flag → not hidden
+	const vis = mkActor({});
+	vis.InternalFlags |= IF.VISIBLE;
+	assert.equal(handlers.creaturehidden(sender, trig({}), rt({ target: vis })), 0);
+	// no avatarremoval, no visible flag → hidden
+	const hid = mkActor({});
+	hid.InternalFlags &= ~IF.VISIBLE;
+	assert.equal(handlers.creaturehidden(sender, trig({}), rt({ target: hid })), 1);
+});
+
+test("NearSavedLocation/InLine (Triggers.cpp:1661,1583)", () => {
+	const sender = mkSender();
+	sender.setPos(new Point(0, 0));
+	// NearSavedLocation: saved pos
+	const actor = mkActor({ [IE.IE_SAVEDXPOS]: 10, [IE.IE_SAVEDYPOS]: 0 });
+	actor.setPos(new Point(0, 0));
+	const r = rt({ target: actor });
+	assert.equal(
+		handlers.nearsavedlocation(actor, trig({ int0Parameter: 5 }), r),
+		1,
+		"within 5ft of saved (10,0)",
+	);
+	// no saved pos → HomeLocation (0,0)
+	const home = mkActor({});
+	home.HomeLocation = new Point(0, 0);
+	assert.equal(
+		handlers.nearsavedlocation(home, trig({ int0Parameter: 1 }), rt({ target: home })),
+		1,
+	);
+	// InLine: sender at origin, scr1 and scr2 along the same ray
+	const scr1 = mkActor({});
+	scr1.setPos(new Point(10, 0));
+	const scr2 = mkActor({});
+	scr2.setPos(new Point(20, 0));
+	const map = { getActor: () => scr2, getTileMap: () => null };
+	sender.setMap(map);
+	const ri = { matching: { getScriptableFromObject: () => scr1 } };
+	assert.equal(handlers.inline(sender, trig({}), ri), 1, "collinear → angle 0");
+	// scr2 off the ray → angle >= 30
+	scr2.setPos(new Point(0, 20));
+	assert.equal(handlers.inline(sender, trig({}), ri), 0);
 });

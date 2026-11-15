@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 56% (partial) / 44% (partial)
+// Readiness: 59% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,10 +13,17 @@
 // handler is (sender, trigger, runtime) => 0|1, matching ScriptLinks.js.
 
 import { GA, IE } from "../../includes/ie_stats.js";
-import { ScriptableType, schedule, squaredDistance } from "../Core.js";
+import {
+	ScriptableType,
+	schedule,
+	squaredDistance,
+	withinPersonalRange,
+	withinRange,
+} from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../Inventory.js";
 import { DiffMode } from "../ie_types.js";
+import { Point } from "../Region.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { MAX_INTERACT } from "../Scriptable/PCStatStruct.js";
 import { IF, INFO_DOOR, TRAP, TRIGGER } from "../Scriptable/Scriptable.js";
@@ -30,6 +37,7 @@ import {
 	seeCore,
 	storeHasItemCore,
 } from "./GSUtils.js";
+import { getActorObject } from "./Matching.js";
 import { TF_PRECOMPILED } from "./ScriptFlags.js";
 
 const { ST_ACTOR } = ScriptableType;
@@ -1397,6 +1405,138 @@ export const statTriggerLinks = [
 		(sender, trigger, runtime) => {
 			const actor = resolveActor(sender, trigger, runtime);
 			return actor && actor.getStat(IE.IE_EXTSTATE_ID) & trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// PersonalSpaceDistance (Triggers.cpp:1522–1533).
+	[
+		"personalspacedistance",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			return scr && withinPersonalRange(scr, sender, trigger.int0Parameter) ? 1 : 0;
+		},
+		0,
+	],
+	// AtLocation (Triggers.cpp:1619–1633) — strict position equality.
+	[
+		"atlocation",
+		(sender, trigger, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			return tar && tar.Pos.equals(trigger.pointParameter) ? 1 : 0;
+		},
+		0,
+	],
+	// NearLocation (Triggers.cpp:1635–1659) — point or coordinate form.
+	[
+		"nearlocation",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!scr) return 0;
+			if (trigger.pointParameter.isZero()) {
+				const p =
+					trigger.int0Parameter < 0
+						? sender.Pos
+						: new Point(trigger.int0Parameter, trigger.int1Parameter);
+				return withinPersonalRange(scr, p, trigger.int2Parameter) ? 1 : 0;
+			}
+			// PST modron constructs need personal distance
+			return withinPersonalRange(scr, trigger.pointParameter, trigger.int0Parameter) ? 1 : 0;
+		},
+		0,
+	],
+	// TriggerTrigger (Triggers.cpp:1694–1697) — link name "trigger".
+	[
+		"trigger",
+		(sender, trigger) => (sender.matchTrigger(TRIGGER.trigger, trigger.int0Parameter) ? 1 : 0),
+		0,
+	],
+	// CreatureHidden (Triggers.cpp:1848–1866) — avatarremoval or not IF_VISIBLE.
+	[
+		"creaturehidden",
+		(sender, trigger, runtime) => {
+			const act = resolveActor(sender, trigger, runtime);
+			if (!act) return 0;
+			if (act.getStat(IE.IE_AVATARREMOVAL)) return 1;
+			return act.getInternalFlag() & IF.VISIBLE ? 0 : 1;
+		},
+		0,
+	],
+	// BecameVisible (Triggers.cpp:1868–1871).
+	["becamevisible", (sender) => (sender.matchTrigger(TRIGGER.becamevisible) ? 1 : 0), 0],
+	// IsOverMe (Triggers.cpp:1779–1808) — a proximity trap with an actor over it.
+	[
+		"isoverme",
+		(sender, trigger, runtime) => {
+			if (sender.Type !== ScriptableType.ST_PROXIMITY) return 0;
+			const tgts = runtime.matching.getAllObjects(
+				sender.getCurrentArea(),
+				sender,
+				trigger,
+				GA.NO_DEAD | GA.NO_UNSCHEDULED,
+			);
+			let ret = 0;
+			if (tgts) {
+				const cursor = { index: -1 };
+				let tt = tgts.GetFirstTarget(cursor, ScriptableType.ST_ACTOR);
+				while (tt) {
+					if (sender.isOver(tt.actor.Pos)) {
+						ret = tt.actor.getGlobalID();
+						break;
+					}
+					tt = tgts.GetNextTarget(cursor, ScriptableType.ST_ACTOR);
+				}
+			}
+			// manually set LastTrigger — IsOverMe is not in svtriobj
+			if (ret !== 0) {
+				sender.objects.LastTrigger = ret;
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// InLine (Triggers.cpp:1583–1617) — sender/scr1/scr2 angle < 30 degrees.
+	[
+		"inline",
+		(sender, trigger, runtime) => {
+			const map = sender.getCurrentArea();
+			if (!map) return 0;
+			const scr1 = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!scr1) return 0;
+			const scr2 =
+				map.getActor(trigger.variable0Parameter, 0) ??
+				getActorObject(map.getTileMap(), trigger.string0Parameter);
+			if (!scr2) return 0;
+			const fdm1 = squaredDistance(sender, scr1);
+			const fdm2 = squaredDistance(sender, scr2);
+			const fd12 = squaredDistance(scr1, scr2);
+			if (fdm1 > fdm2 || fd12 > fdm2) return 0;
+			const dm1 = Math.sqrt(fdm1);
+			const dm2 = Math.sqrt(fdm2);
+			const angle = Math.acos((fdm2 + fdm1 - fd12) / (2 * dm1 * dm2));
+			return angle * (180.0 / Math.PI) < 30.0 ? 1 : 0;
+		},
+		0,
+	],
+	// NearSavedLocation (Triggers.cpp:1661–1692) — saved pos / HomeLocation / point var.
+	[
+		"nearsavedlocation",
+		(sender, trigger, runtime) => {
+			let actor = asActor(sender);
+			if (trigger.objectParameter) {
+				actor = asActor(runtime.matching.getScriptableFromObject(sender, trigger));
+			}
+			if (!actor) return 0;
+			let p;
+			if ((actor.getStat(IE.IE_SAVEDXPOS) | 0) <= 0 && (actor.getStat(IE.IE_SAVEDYPOS) | 0) <= 0) {
+				p = actor.HomeLocation;
+			} else if (trigger.string0Parameter !== "") {
+				p = runtime.variables.checkPointVariable(actor, trigger.string0Parameter);
+			} else {
+				p = new Point(actor.getStat(IE.IE_SAVEDXPOS), actor.getStat(IE.IE_SAVEDYPOS));
+			}
+			// PST had a bug and checked non-isometric range
+			return withinRange(sender, p, trigger.int0Parameter) ? 1 : 0;
 		},
 		0,
 	],

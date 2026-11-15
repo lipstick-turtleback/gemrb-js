@@ -2196,3 +2196,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (spellStates bit, >255 veto), StateCheck/NotStateCheck (IE_STATE_ID, marks
   statecheck) and ExtendedStateCheck (IE_EXTSTATE_ID) — 3 more test groups.
   Triggers.cpp 52% → 56%. OnIsland deferred (GetPolygon2DA polygon system).
+
+## 2026-11-15 — round 566: location/visibility triggers (Batch 190)
+
+- Ported 9 triggers: PersonalSpaceDistance (WithinPersonalRange), AtLocation
+  (strict Pos equality), NearLocation (point/coordinate forms, personal
+  distance for PST modrons), Trigger (MatchTrigger trigger_trigger),
+  CreatureHidden (avatarremoval or not IF_VISIBLE), BecameVisible, IsOverMe
+  (proximity trap + GetAllObjects actor scan, manual LastTrigger since not in
+  svtriobj), InLine (the <30-degree collinearity angle test) and
+  NearSavedLocation (saved pos / HomeLocation / point variable, PST
+  non-isometric range bug kept) — 3 more test groups. Triggers.cpp 56% → 59%.
