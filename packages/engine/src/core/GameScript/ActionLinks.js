@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 52% (partial) / 91% (partial)
+// Readiness: 53% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,7 +13,7 @@
 // displayString / playSound host seams (rule 5) — the actions resolve the target
 // and compute the flags; the host renders.
 
-import { PATH_MAP_FLAGS } from "@grb/core";
+import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
@@ -2819,6 +2819,54 @@ export const actionLinksBatch = [
 			}
 			door.setDoorOpen(true, false, gid, false);
 			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// SetScriptName (Actions.cpp:5484–5491) — unverified, mechanically translated:
+	[
+		"setscriptname",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type === ST_ACTOR) tar.setScriptName(action.variable0Parameter);
+		},
+		0,
+	],
+	// SetBeenInPartyFlags (Actions.cpp:3731–3739) — bit 15 of MC flags; unverified, mechanically translated:
+	[
+		"setbeeninpartyflags",
+		(sender) => {
+			const actor = asActor(sender);
+			if (actor) actor.setMCFlag(IE.MC_BEENINPARTY, BitOp.OR);
+		},
+		0,
+	],
+	// SetMasterArea (Actions.cpp:5033–5036) — unverified, mechanically translated:
+	[
+		"setmasterarea",
+		(sender, action, runtime) => {
+			runtime.matching.game?.setMasterArea(action.resref0Parameter);
+		},
+		0,
+	],
+	// SetExtendedNight (Actions.cpp:45–53) — unverified, mechanically translated:
+	[
+		"setextendednight",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			if (action.int0Parameter) map.AreaType |= AREA_TYPE.EXTENDED_NIGHT;
+			else map.AreaType &= ~AREA_TYPE.EXTENDED_NIGHT;
+		},
+		0,
+	],
+	// SetInternal (Actions.cpp:3871–3884) — unverified, mechanically translated:
+	[
+		"setinternal",
+		(sender, action, runtime) => {
+			const idx = action.int0Parameter;
+			if (idx > 15) return;
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (target) target.setBase(IE.IE_INTERNAL_0 + idx, action.int1Parameter);
 		},
 		0,
 	],

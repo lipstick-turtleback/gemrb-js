@@ -2220,3 +2220,11 @@ MakeUnselectable (UnselectableTimer/Type), Lock / Unlock (door.setDoorLocked /
 container.setContainerLocked), OpenDoor (modal clear + tryUnlock + setDoorOpen). Verified no
 dupes/prefix-order. Actions.cpp portPercent 51→52 (~260/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-15 — round 749: transcription push — set* batch (+5)
+
+Transcribed +5 unchecked set* handlers: SetScriptName (variable0), SetBeenInPartyFlags
+(MC_BEENINPARTY bit 15), SetMasterArea (game.setMasterArea), SetExtendedNight
+(AREA_TYPE.EXTENDED_NIGHT set/clear), SetInternal (IE_INTERNAL_0+idx, idx≤15). Verified no
+dupes/prefix-order. Actions.cpp portPercent 52→53 (~265/511). Full suite (3195) + real-data +
+lint + web green.
