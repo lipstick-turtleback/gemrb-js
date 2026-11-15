@@ -2073,3 +2073,11 @@ name already first). Actions.cpp portPercent 34→35 (~179/511); ActionLinks.js 
 markers. Full suite (3195) + lint + web green; real-data 3195/3195 on 2 consecutive runs
 (one transient flake did not reproduce — pre-existing, unrelated). Remaining attack work:
 ForceAttack/GroupAttack (need NIDSpecial3 / specific-value targeting).
+
+## 2026-11-15 — round 734: transcription push — store/area/mapnote batch (+5)
+
+Transcribed +5 unchecked handlers: SetAreaFlags (setBits BitOp mod), RemoveStoreItem &
+AddStoreItem (GSUtils removeStoreItem / createItemCore + Store.addItem stacking +
+GameData.saveStore), AddMapnote (strref/color note, color clamped 0–8) & RemoveMapnote.
+Verified no dupes/prefix-shadow. Actions.cpp portPercent 35→36 (~184/511). Full suite
+(3195) + real-data + lint + web build green.

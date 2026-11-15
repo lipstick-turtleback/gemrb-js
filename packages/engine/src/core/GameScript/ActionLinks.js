@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 35% (partial) / 91% (partial)
+// Readiness: 36% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -18,7 +18,8 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
-import { GFFlags } from "../globals.js";
+import { GFFlags, setBits } from "../globals.js";
+import { CREItem } from "../Inventory.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -28,7 +29,13 @@ import {
 import { SearchmapPoint } from "../Region.js";
 import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { IF, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
-import { canSee, paramCopyNoOverride, resolveSpellName } from "./GSUtils.js";
+import {
+	canSee,
+	createItemCore,
+	paramCopyNoOverride,
+	removeStoreItem,
+	resolveSpellName,
+} from "./GSUtils.js";
 import { AC, ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
@@ -1430,5 +1437,69 @@ export const actionLinksBatch = [
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING | AF_ALIVE,
+	],
+	// SetAreaFlags (Actions.cpp:78–84) — unverified, mechanically translated:
+	[
+		"setareaflags",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			const v = setBits(map.AreaFlags, action.int0Parameter, action.int1Parameter);
+			if (v !== null) map.AreaFlags = v;
+		},
+		0,
+	],
+	// RemoveStoreItem (Actions.cpp:7811–7814) — unverified, mechanically translated:
+	[
+		"removestoreitem",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			removeStoreItem(
+				action.resref0Parameter,
+				action.resref1Parameter,
+				gameData,
+				action.int0Parameter,
+				runtime.log,
+			);
+		},
+		0,
+	],
+	// AddStoreItem (Actions.cpp:7816–7838) — unverified, mechanically translated:
+	[
+		"addstoreitem",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const store = gameData?.getStore(action.resref0Parameter);
+			if (!store) return;
+			const itm = new CREItem();
+			if (!createItemCore(itm, action.resref1Parameter, 1, 0, 0)) return;
+			itm.Flags |= action.int1Parameter;
+			let n = action.int0Parameter;
+			while (n--) store.addItem(itm); // AddItem handles stacking
+			gameData.saveStore(store); // store changed, save it
+		},
+		0,
+	],
+	// AddMapnote (Actions.cpp:5185–5189) — unverified, mechanically translated:
+	[
+		"addmapnote",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			map.addMapNote(action.pointParameter, {
+				strref: action.int0Parameter,
+				color: Math.max(0, Math.min(8, action.int1Parameter)),
+				readonly: false,
+			});
+		},
+		0,
+	],
+	// RemoveMapnote (Actions.cpp:5191–5195) — unverified, mechanically translated:
+	[
+		"removemapnote",
+		(sender, action) => {
+			sender.getCurrentArea()?.removeMapNote(action.pointParameter);
+		},
+		0,
 	],
 ];
