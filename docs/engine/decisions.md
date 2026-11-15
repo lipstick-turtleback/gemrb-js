@@ -3007,3 +3007,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   glow VVC with the animation/offset presentation riding a seam), and
   IWDVisualSpellHit (0xe9, the spell-hit projectile with the projectile server
   riding a seam) — 1 more test group. FXOpcodes.cpp 330/377 (88%).
+
+## 2026-11-15 — round 638: drain/remove-creature/familiar-bond/dispel (Batch 262)
+
+- Ported 5 opcodes: DrainItems (0xf3, bg2-only magic-item deplete), DrainSpells
+  (0xf4, deplete Parameter1 priest/wizard spells until failure), RemoveCreature
+  (0x96, destroy the target or the Resource-named actor), FamiliarBond (0xc3,
+  on STATE_NOSAVE familiar death the protagonist loses 1 CON via a created
+  ConstitutionModifier effect), DispelEffects (0x3a, the TobEx/EE magic-weapon
+  dispel upper-word modes + the level-based RemoveLevelEffects/DispelEffects) —
+  1 more test group. FXOpcodes.cpp 335/377 (89%).

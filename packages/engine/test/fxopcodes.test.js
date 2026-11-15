@@ -30,6 +30,7 @@ import {
 	OpcodeParams,
 	OpcodeRegistry,
 	PI,
+	RL,
 } from "../src/index.js";
 
 const fx = (o) => Object.assign(new Effect(), o);
@@ -5166,4 +5167,80 @@ test("DropWeapon/Unlock/CastingGlow/IWDVisualSpellHit (FXOpcodes.cpp)", () => {
 	// IWDVisualSpellHit: no map → NOT_APPLIED
 	const e = wiredActor(reg);
 	assert.equal(D("IWDVisualSpellHit").fn(e, e, fx({})), FX_RESULT.NOT_APPLIED);
+});
+
+// ── drain/remove-creature/familiar-bond/dispel-effects (round 638) ──────────
+
+test("DrainItems/DrainSpells/RemoveCreature/FamiliarBond/DispelEffects (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// DrainItems: bg2 veto
+	const bg2 = { ...ctx, hasFeature: (f) => f === GFFlags.FIXED_MORALE_OPCODE };
+	const a = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(bg2)
+			.find((d) => d.name === "DrainItems")
+			.fn(a, a, fx({})),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// DrainItems: deplete
+	const depleted = [];
+	const b = wiredActor(reg);
+	b.inventory = { depleteItem: (f) => depleted.push(f) };
+	D("DrainItems").fn(b, b, fx({ Parameter1: 1 }));
+	assert.deepEqual(depleted, [1]);
+	// DrainSpells: deplete Parameter1 wizard spells
+	let spellDepletes = 0;
+	const c = wiredActor(reg);
+	c.spellbook = {
+		depleteSpell: (type) => {
+			spellDepletes++;
+			return type === 1 && spellDepletes <= 3;
+		},
+	};
+	D("DrainSpells").fn(c, c, fx({ Parameter1: 5, Parameter2: 0 }));
+	assert.equal(spellDepletes, 4, "stops when deplete fails");
+	// RemoveCreature: destroySelf
+	let destroyed = 0;
+	const d = wiredActor(reg);
+	d.destroySelf = () => destroyed++;
+	D("RemoveCreature").fn(d, d, fx({ Resource: "" }));
+	assert.equal(destroyed, 1);
+	// FamiliarBond: no STATE_NOSAVE → APPLIED
+	const e = wiredActor(reg);
+	assert.equal(D("FamiliarBond").fn(e, e, fx({})), FX_RESULT.APPLIED);
+	// FamiliarBond: STATE_NOSAVE → CON -1 on protagonist
+	const applied = [];
+	const f = wiredActor(reg);
+	f.stateSet(IE.STATE_NOSAVE);
+	const master = wiredActor(reg);
+	f.fxqueue = { createEffect: (op, p1) => ({ op, p1 }) };
+	const fctx = {
+		...ctx,
+		game: { findPC: () => master },
+		applyEffect: (fx2, m) => applied.push([fx2.p1, m]),
+	};
+	buildFxOpcodes(fctx)
+		.find((x) => x.name === "FamiliarBond")
+		.fn(f, f, fx({}));
+	assert.equal(applied[0][0], -1, "CON -1");
+	assert.equal(applied[0][1], master);
+	// DispelEffects: mode 0 → removeLevelEffects
+	const dispels = [];
+	const g = wiredActor(reg);
+	g.inventory = { isSlotEmpty: () => true };
+	g.fxqueue = {
+		removeLevelEffects: (lvl, flags) => dispels.push([lvl, flags]),
+		dispelEffects: () => {},
+	};
+	D("DispelEffects").fn(g, g, fx({ Parameter2: 0 }));
+	assert.deepEqual(dispels.at(-1), [0xffffffff, RL.DISPELLABLE]);
+	// DispelEffects: mode 1 → dispelEffects
+	const g2 = wiredActor(reg);
+	g2.inventory = { isSlotEmpty: () => true };
+	const dispelCalls = [];
+	g2.fxqueue = { removeLevelEffects: () => {}, dispelEffects: (fx2, lvl) => dispelCalls.push(lvl) };
+	D("DispelEffects").fn(g2, g2, fx({ Parameter2: 1, CasterLevel: 7 }));
+	assert.deepEqual(dispelCalls, [7]);
 });

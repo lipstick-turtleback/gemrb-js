@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 88% (partial)
+// Readiness: 89% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -37,7 +37,7 @@ import {
 import { SevenEyes } from "../../core/GameData.js";
 import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
-import { ASI, IE_INV_ITEM } from "../../core/Inventory.js";
+import { ASI, IE_INV_ITEM, Inventory } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { clampToOrientation } from "../../core/Orientation.js";
 import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
@@ -3799,6 +3799,92 @@ function fxIwdVisualSpellHit(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_drain_items (op 0xf3, FXOpcodes.cpp:6978) — deplete magic items (bg2 only).
+function fxDrainItems(_o, target, fx, ctx) {
+	if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) return FX_RESULT.NOT_APPLIED;
+	target.inventory.depleteItem(fx.Parameter1);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_drain_spells (op 0xf4, FXOpcodes.cpp:6989) — deplete Parameter1 spells of
+// the priest/wizard type.
+function fxDrainSpells(_o, target, fx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	let i = fx.Parameter1;
+	const type = fx.Parameter2 ? IE_SPELL_TYPE_PRIEST : IE_SPELL_TYPE_WIZARD;
+	while (i--) {
+		if (!book.depleteSpell(type)) break;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_creature (op 0x96, FXOpcodes.cpp:5196) — destroy the target (or the
+// actor named by Resource); leave-party is handled automagically.
+function fxRemoveCreature(_o, target, fx, ctx) {
+	const map = target
+		? target.getCurrentArea()
+		: (ctx.game ?? target?.services?.game)?.getCurrentArea();
+	let actor = target;
+	if (fx.Resource) actor = map ? map.getActorByResource(fx.Resource) : null;
+	if (actor) actor.destroySelf?.();
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_familiar_constitution_loss (op 0xc3 "FamiliarBond", FXOpcodes.cpp:5735) —
+// when the familiar dies (STATE_NOSAVE), the protagonist loses 1 CON.
+function fxFamiliarBond(_o, target, _fx, ctx) {
+	if (!target.stateGet(IE.STATE_NOSAVE)) return FX_RESULT.APPLIED;
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	const master = game?.findPC(1);
+	if (!master) return FX_RESULT.NOT_APPLIED;
+	const newfx = target.fxqueue.createEffect(
+		ctx.resolveEffect("ConstitutionModifier"),
+		-1,
+		MOD_TYPE.ADDITIVE,
+		FX_DURATION.INSTANT_PERMANENT,
+	);
+	ctx.applyEffect?.(newfx, master, master);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_dispel_effects (op 0x3a, FXOpcodes.cpp:2645) — the magic-weapon dispel
+// (TobEx/EE upper word) then the level-based effect dispel.
+function fxDispelEffects(_o, target, fx, ctx) {
+	const slot = Inventory.getMagicSlot();
+	if (fx.Parameter2 > 2 && !target.inventory.isSlotEmpty(slot)) {
+		switch (fx.Parameter2 >> 16) {
+			default: // always dispel, ignore undispellable
+			case 0:
+				if (!(target.inventory.getItemFlag(slot) & IE_INV_ITEM.NO_DISPEL))
+					target.inventory.removeItem(slot);
+				break;
+			case 1: // never dispel
+				break;
+			case 2: {
+				// use caster level, ignore undispellable
+				if (target.inventory.getItemFlag(slot) & IE_INV_ITEM.NO_DISPEL) break;
+				const itemLevel = Math.max(1, target.getAnyActiveCasterLevel?.() ?? 0);
+				if (target.fxqueue.rollDispelChance(fx.CasterLevel, itemLevel))
+					target.inventory.removeItem(slot);
+				break;
+			}
+		}
+	}
+	switch (fx.Parameter2 & 3) {
+		default:
+		case 0: // dispel everything
+			target.fxqueue.removeLevelEffects(0xffffffff, RL.DISPELLABLE, 0, target);
+			break;
+		case 1: // same level: 50% success, +/- level diff modifies it
+			target.fxqueue.dispelEffects(fx, fx.CasterLevel);
+			break;
+		case 2: // same level: 50% success, positive diff +5%, negative -10%
+			target.fxqueue.dispelEffects(fx, fx.Parameter1);
+			break;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4448,6 +4534,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("CastingGlow", wrap(fxCastingGlow), 0),
 		makeEffectDesc("CastingGlow2", wrap(fxCastingGlow), 0),
 		makeEffectDesc("IWDVisualSpellHit", wrap(fxIwdVisualSpellHit), 0),
+		makeEffectDesc("DrainItems", wrap(fxDrainItems), 0),
+		makeEffectDesc("DrainSpells", wrap(fxDrainSpells), 0),
+		makeEffectDesc("RemoveCreature", wrap(fxRemoveCreature), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("FamiliarBond", wrap(fxFamiliarBond), 0),
+		makeEffectDesc("DispelEffects", wrap(fxDispelEffects), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
