@@ -1750,3 +1750,16 @@ ledger keeps status "partial" — the report validator caps partial at 99; 100 r
 Full suite (3195) + lint + web build stay green. Per the owner strategy (r677), the bulk
 import phase is done for Actor; the next phase is verifying which mechanical ports
 actually work (signatures/params were preserved; bodies may have bugs to fix).
+
+## 2026-11-15 — round 709: verification phase begins — Actor class/kit getters
+
+Confirmed the bulk-import phase is complete engine-wide: **0 `not implemented:` stubs
+remain anywhere** (433 mechanical ports total). Started the verification phase per the
+owner strategy (r677): review mechanical ports against upstream C++ and fix body bugs.
+Reviewed ~15 Actor class/kit/proficiency methods side-by-side with Actor.cpp:
+GetClassLevel, GetActiveClass, GetLevelInClass, GetKitIndex, GetClassName, GetRaceName,
+GetClassMask, GetBookMask, GetKitName, IsDualSwap, IsDualInactive, GetSubRace, GetStars,
+GetProficiency, GetXPLevel. **Found + fixed 1 bug:** GetActiveClass read
+`this.services.multiclass` but upstream `multiclass` is the member set by ResetMC
+(`this.multiclass`); corrected to the member. All others matched upstream. Full suite
+(3195) + real-data + lint + web build stay green.

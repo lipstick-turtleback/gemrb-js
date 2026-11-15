@@ -3897,7 +3897,7 @@ export class Actor extends Movable {
 			oldclass = classesiwd2[isClass];
 			if (mcwas === mcwasflags[isClass]) break;
 		}
-		const multiclass = this.services.multiclass ?? 0;
+		const multiclass = this.multiclass ?? 0;
 		const newclassmask = multiclass & ~(1 << (oldclass - 1));
 		for (let newclass = 1, mask = 1; mask <= newclassmask; newclass++, mask <<= 1) {
 			if (newclassmask === mask) return newclass;
