@@ -2211,3 +2211,12 @@ Transcribed +5 unchecked handlers: FullHeal (target.heal(0)), SendTrigger
 distance). Deferred GetItem (MoveItemCore), RemovePaladinHood (fallen-paladin kit + button
 disable effects), SetNamelessDeath (INISpawn signature). Verified no dupes/prefix-order.
 Actions.cpp portPercent 50→51 (~253/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 748: transcription push — proficiency/global/lock batch (+7)
+
+Transcribed +7 unchecked handlers: IncrementExtraProficiency (IE_FREESLOTS), IncrementProficiency
+(IE_PROFICIENCYBASTARDSWORD+idx, idx≤31, newBase ADDITIVE), MakeGlobal (game.addNPC),
+MakeUnselectable (UnselectableTimer/Type), Lock / Unlock (door.setDoorLocked /
+container.setContainerLocked), OpenDoor (modal clear + tryUnlock + setDoorOpen). Verified no
+dupes/prefix-order. Actions.cpp portPercent 51→52 (~260/511). Full suite (3195) + real-data +
+lint + web green.

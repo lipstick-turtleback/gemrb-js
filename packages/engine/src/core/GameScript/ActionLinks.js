@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 51% (partial) / 91% (partial)
+// Readiness: 52% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2741,6 +2741,84 @@ export const actionLinksBatch = [
 		(sender) => {
 			const actor = asActor(sender);
 			if (actor) sender.getCurrentArea()?.shout(actor, 0, false);
+		},
+		0,
+	],
+	// IncrementExtraProficiency (Actions.cpp:3842–3850) — unverified, mechanically translated:
+	[
+		"incrementextraproficiency",
+		(sender, action, runtime) => {
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			target.setBase(IE.IE_FREESLOTS, target.getBase(IE.IE_FREESLOTS) + action.int0Parameter);
+		},
+		0,
+	],
+	// IncrementProficiency (Actions.cpp:3827–3840) — unverified, mechanically translated:
+	[
+		"incrementproficiency",
+		(sender, action, runtime) => {
+			const idx = action.int0Parameter;
+			if (idx > 31) return;
+			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!target) return;
+			target.newBase(IE.IE_PROFICIENCYBASTARDSWORD + idx, action.int1Parameter, MOD_TYPE.ADDITIVE);
+		},
+		0,
+	],
+	// MakeGlobal (Actions.cpp:2817–2824) — unverified, mechanically translated:
+	[
+		"makeglobal",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (act) runtime.matching.game?.addNPC(act);
+		},
+		0,
+	],
+	// MakeUnselectable (Actions.cpp:3802–3812) — unverified, mechanically translated:
+	[
+		"makeunselectable",
+		(sender, action, runtime) => {
+			sender.UnselectableTimer =
+				action.int0Parameter * (runtime.matching.game?.time?.defaultTicksPerSec ?? 15);
+			sender.UnselectableType = action.int1Parameter; // hidden EE mode option
+		},
+		0,
+	],
+	// Lock (Actions.cpp:2351–2367) — unverified, mechanically translated:
+	[
+		"lock",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type === ST_DOOR) tar.setDoorLocked(true, true);
+			else if (tar?.Type === ST_CONTAINER) tar.setContainerLocked(true);
+		},
+		0,
+	],
+	// Unlock (Actions.cpp:2369–2385) — unverified, mechanically translated:
+	[
+		"unlock",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type === ST_DOOR) tar.setDoorLocked(false, true);
+			else if (tar?.Type === ST_CONTAINER) tar.setContainerLocked(false);
+		},
+		0,
+	],
+	// OpenDoor (Actions.cpp:2572–2591) — unverified, mechanically translated:
+	[
+		"opendoor",
+		(sender, action, runtime) => {
+			const door = runtime.matching.getScriptableFromObject(sender, action);
+			if (door?.Type !== ST_DOOR) return;
+			const gid = sender.getGlobalID();
+			const actor = asActor(sender);
+			if (actor) {
+				actor.setModal(Modal.None);
+				if (!door.tryUnlock(actor)) return;
+			}
+			door.setDoorOpen(true, false, gid, false);
+			sender.releaseCurrentAction();
 		},
 		0,
 	],
