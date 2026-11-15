@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 85% (partial) / 68% (partial)
+// Readiness: 86% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -30,7 +30,7 @@ import { WS, WSB } from "../GameData.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
 import { ITEM_AT } from "../Item.js";
-import { ieStrRef } from "../ie_types.js";
+import { ieStrRef, isStar } from "../ie_types.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
@@ -3787,9 +3787,21 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.PerformAttack");
 	}
 
-	/** PlayArmorSound (Actor.cpp) — STUB, not yet ported. */
+	/** PlayArmorSound (Actor.cpp:11800–11818) — mechanical port, unverified. */
 	playArmorSound() {
-		console.warn("not implemented: Actor.PlayArmorSound");
+		console.warn("unverified, mechanically translated: Actor.PlayArmorSound");
+		// don't try immediately upon loading
+		if (!this.Ticks) return;
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_SILENCED) return;
+		// peculiar original behaviour: always for pcs, the rest only clank if footstep sounds are on
+		if (!this.svc().footstepSnds && !this.InParty) return;
+		// pst is missing the resources
+		if (this.svc().pstflags) return;
+		const game = this.services.game;
+		if (!game) return;
+		if (game.combatCounter) return;
+		const armorSound = this.getArmorSound();
+		if (armorSound) this.services.playSound?.(armorSound, this.Pos);
 	}
 
 	/** PlayCritDamageAnimation (Actor.cpp:2420–2430) — mechanical port, unverified (PST PC melee crit). */
@@ -3820,19 +3832,117 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.PlayHitSound");
 	}
 
-	/** PlaySelectionSound (Actor.cpp) — STUB, not yet ported. */
+	/** PlaySelectionSound (Actor.cpp:3745–3792) — mechanical port, unverified (rare-select + soundset fallback). */
 	playSelectionSound(force) {
-		console.warn("not implemented: Actor.PlaySelectionSound");
+		console.warn("unverified, mechanically translated: Actor.PlaySelectionSound");
+		this.playedCommandSound = false;
+		// pst uses a slider in lieu of buttons, so the frequency value is off by 1
+		let frequency = (this.svc().selectionSndFreq ?? 0) + (this.svc().pstflags ? 1 : 0);
+		if (force || (!this.svc().pstflags && frequency > 2)) frequency = 5;
+		switch (frequency) {
+			case 1:
+				return;
+			case 2:
+				if (RAND(1, 100) > 20) return;
+				break;
+			case 3: // pst-only
+				if (RAND(1, 100) > 50) return;
+				break;
+			case 4:
+				if (RAND(1, 100) > 80) return;
+				break;
+			default:
+				break;
+		}
+		// drop the rare selection comment a small % of the time
+		let found = false;
+		const rareSelectChance = this.services.gameData?.getMiscRule?.("RARE_SELECT_CHANCE") ?? 5;
+		if (this.InParty && RAND(1, 100) <= rareSelectChance) {
+			const numRareSelects = this.services.gameData?.getVBData?.("RARE_SELECT_SOUNDS") ?? 0;
+			found = this.verbalConstant(
+				this.services.verbalSelectRare,
+				numRareSelects,
+				4 /* DS_CIRCLE */,
+			);
+		} else {
+			// in some games there are fewer soundset slots/files than the VBs
+			const key = this.PCStats?.SoundSet ? "MC_SELECT_SOUNDS" : "SELECT_SOUNDS";
+			const numSelects = this.services.gameData?.getVBData?.(key) ?? 0;
+			found = this.verbalConstant(this.services.verbalSelect, numSelects, 4 /* DS_CIRCLE */);
+		}
+		// if nothing was found, fall back to 2da/ini sounds
+		if (!found) {
+			const sound = { ref: "" };
+			this.getSoundFromFile(sound, this.services.verbalSelect);
+			this.services.playSound?.(sound.ref, this.Pos);
+		}
 	}
 
-	/** PlaySwingSound (Actor.cpp) — STUB, not yet ported. */
+	/** PlaySwingSound (Actor.cpp:4931–4975) — mechanical port, unverified (attack VB by stance). */
 	playSwingSound(wi) {
-		console.warn("not implemented: Actor.PlaySwingSound");
+		console.warn("unverified, mechanically translated: Actor.PlaySwingSound");
+		// VBs: there's the 4 attack ones, but there's 5 in the 2da (attack + 3x melee + shoot)
+		const sound = { ref: "" };
+		this.getSoundFrom2DA(sound, this.services.verbalAttack0);
+		this.services.playSound?.(sound.ref, this.Pos);
+		// the CRE attack was played only if the itemtype was 0/misc (TobEx/Infinity Sounds prefer both)
+		const stance = this.getStance?.();
+		let vb = -1; // Verbal::count
+		switch (stance) {
+			case 11: // IE_ANI_ATTACK_SLASH
+				vb = this.services.verbalAttack1;
+				break;
+			case 12: // IE_ANI_ATTACK_BACKSLASH
+				vb = this.services.verbalAttack2;
+				break;
+			case 13: // IE_ANI_ATTACK_JAB
+				vb = this.services.verbalAttack3;
+				break;
+			case 8: // IE_ANI_SHOOT
+				vb = this.services.verbalAttack4;
+				break;
+			default:
+				break;
+		}
+		if (vb !== -1 && vb != null) {
+			// limit to once per round so high APR actors don't spam
+			if (!this.InParty || this.attackcount === this.attacksperround) {
+				this.verbalConstant(vb);
+			}
+			// retry with 2da for soundsets, since they only checked one thing
+			const sound2 = { ref: "" };
+			this.getSoundFromFile(sound2, vb);
+			if (sound.ref !== sound2.ref) this.services.playSound?.(sound2.ref, this.Pos);
+		}
 	}
 
-	/** PlayWalkSound (Actor.cpp) — STUB, not yet ported. */
+	/** PlayWalkSound (Actor.cpp:4682–4716) — mechanical port, unverified (terrain sound + suffix). */
 	playWalkSound() {
-		console.warn("not implemented: Actor.PlayWalkSound");
+		console.warn("unverified, mechanically translated: Actor.PlayWalkSound");
+		const thisTime = this.services.getMilliseconds?.() ?? 0;
+		if (thisTime < (this.Timers.nextWalkSound ?? 0)) return;
+		let chosenWalkSnd = this.getAnims?.()?.getWalkSoundCount?.() ?? 0;
+		if (!chosenWalkSnd) return;
+		chosenWalkSnd = this.services.roll?.(1, chosenWalkSnd, -1) ?? 0;
+		const walkSound = this.getAnims?.()?.getWalkSound?.() ?? "";
+		let Sound = this.area?.resolveTerrainSound?.(walkSound, this.Pos) ?? "";
+		if (!Sound) Sound = walkSound;
+		if (!Sound || isStar(Sound)) return;
+		const soundBase = Sound;
+		let suffix = "";
+		const l = Sound.length;
+		// IWD1, HOW, IWD2 sometimes append numbers here, not letters
+		if (this.services.hasFeature?.(GFFlags.SOUNDFOLDERS) && Sound.startsWith("FS_")) {
+			suffix = String.fromCharCode(chosenWalkSnd + 0x31);
+		} else if (chosenWalkSnd) {
+			suffix = String.fromCharCode(chosenWalkSnd + 0x60); // 'a'-'g'
+		}
+		if (l < 8 && suffix) {
+			Sound = `${soundBase.slice(0, 8)}${suffix}`;
+		}
+		const handle = this.services.playSound?.(Sound, this.Pos);
+		const length = handle?.getLengthMs?.() ?? 0;
+		this.Timers.nextWalkSound = thisTime + length;
 	}
 
 	/** PlayWarCry (Actor.cpp:3794–3804) — mechanical port, unverified. */
@@ -4045,9 +4155,14 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetDefaultActions (Actor.cpp) — STUB, not yet ported. */
+	/** SetDefaultActions (Actor.cpp:308–314) — mechanical port, unverified (CFGCache default buttons). */
 	setDefaultActions(qslot, slot1, slot2, slot3) {
-		console.warn("not implemented: Actor.SetDefaultActions");
+		console.warn("unverified, mechanically translated: Actor.SetDefaultActions");
+		this.svc().qSlotTranslation = qslot;
+		this.DefaultButtons ??= [0, 0, 0];
+		this.DefaultButtons[0] = slot1;
+		this.DefaultButtons[1] = slot2;
+		this.DefaultButtons[2] = slot3;
 	}
 
 	/** SetEquippedQuickSlot (Actor.cpp:9365–9401) — mechanical port, unverified (marks quickslot equipped). */
@@ -4274,15 +4389,63 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.SetupQuickSlot");
 	}
 
-	/** ShouldDrawCircle (Actor.cpp) — STUB, not yet ported. */
+	/** ShouldDrawCircle (Actor.cpp:8481–8544) — mechanical port, unverified (marker feedback levels). */
 	shouldDrawCircle() {
-		console.warn("not implemented: Actor.ShouldDrawCircle");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.ShouldDrawCircle");
+		if (this.Modified[IE.IE_NOCIRCLE]) return false;
+		const State = this.Modified[IE.IE_STATE_ID];
+		if (State & IE.STATE_DEAD || this.InternalFlags & IF.REALLYDIED) return false;
+		// adjust invisibility for enemies
+		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
+			return false;
+		const gc = this.services.gameControl;
+		if (gc?.getScreenFlags?.() & 1 /* ScreenFlags::Cutscene */) {
+			// ground circles are not drawn in cutscenes, except for the speaker
+			if (!gc.dialogHandler?.isTarget?.(this)) return false;
+		}
+		// underground ankhegs
+		if (
+			this.getStance?.() === 10 /* IE_ANI_WALK */ &&
+			this.getAnims?.()?.getAnimType?.() === 17 /* IE_ANI_TWO_PIECE */
+		) {
+			return false;
+		}
+		let drawcircle = true; // we always show circle/target on pause
+		if (gc?.inDialog?.() && gc.dialogHandler?.isTarget?.(this)) return true;
+		if (!((gc?.getDialogueFlags?.() & 8) /* DF_FREEZE_SCRIPTS */)) {
+			// check marker feedback level (bg2 had one level more)
+			const extraLevel = this.services.hasFeature?.(GFFlags.JOURNAL_HAS_SECTIONS) ? 1 : 0;
+			const markerfeedback = this.services.getDictionary?.("GUI Feedback Level", 4) ?? 4;
+			if (this.Over)
+				drawcircle = markerfeedback >= 1; // hovered creature
+			else if (this.Selected)
+				drawcircle = markerfeedback >= 2; // selected creature
+			else if (this.isPC?.())
+				drawcircle = markerfeedback >= 3; // selectable
+			else if (
+				this.Modified[IE.IE_EA] >= 200 /* EA_EVILCUTOFF */ &&
+				this.services.game?.isTargeted?.(this.getGlobalID())
+			) {
+				drawcircle = markerfeedback >= 4; // hostile targeted
+			} else if (this.Modified[IE.IE_EA] >= 200 /* EA_EVILCUTOFF */ && extraLevel) {
+				drawcircle = markerfeedback >= 5; // hostile
+			} else {
+				drawcircle = markerfeedback >= 5 + extraLevel; // all
+			}
+		}
+		return drawcircle;
 	}
 
-	/** ShouldDrawReticle (Actor.cpp) — STUB, not yet ported. */
+	/** ShouldDrawReticle (Actor.cpp:8546–8552) — mechanical port, unverified. */
 	shouldDrawReticle() {
-		console.warn("not implemented: Actor.ShouldDrawReticle");
+		console.warn("unverified, mechanically translated: Actor.ShouldDrawReticle");
+		if (this.shouldDrawCircle()) {
+			return (
+				!(this.InternalFlags & IF.NORETICLE) &&
+				this.Modified[IE.IE_EA] <= IE.EA_CONTROLLABLE &&
+				(this.Destination.x !== this.Pos.x || this.Destination.y !== this.Pos.y)
+			);
+		}
 		return false;
 	}
 
@@ -4436,15 +4599,21 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** dumpMaxValues (Actor.cpp) — STUB, not yet ported. */
+	/** dumpMaxValues (Actor.cpp:4991–5000) — mechanical port, unverified (debug stat clamp dump). */
 	dumpMaxValues() {
-		console.warn("not implemented: Actor.dumpMaxValues");
+		console.warn("unverified, mechanically translated: Actor.dumpMaxValues");
+		const sym = this.services.loadSymbol?.("stats");
+		if (sym != null && sym !== -1) {
+			for (let i = 0; i < MAX_STATS; i++) {
+				console.debug(`${i}(${sym.getValue?.(i)}) ${this.maximum_values?.[i]}`);
+			}
+		}
 	}
 
-	/** getSizeCategory (Actor.cpp) — STUB, not yet ported. */
+	/** getSizeCategory (Actor.cpp:11899–11902) — mechanical port, unverified. */
 	getSizeCategory() {
-		console.warn("not implemented: Actor.getSizeCategory");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.getSizeCategory");
+		return this.circleSize;
 	}
 }
 

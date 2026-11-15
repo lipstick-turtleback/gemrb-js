@@ -1515,3 +1515,15 @@ check), GetSoundFromFile (INI vs 2DA soundset dispatch), PlayWarCry (verbal cons
 monster 2da/ini fallback). EA cutoffs/GA flags/DS_CIRCLE inlined with cites. Full suite
 (3195) + lint + web build stay green. Actor.cpp portPercent 84→85. Running totals: 332
 mechanical ports, 101 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 689: bulk mechanical translation — Actor (batch 6, draw/sound)
+
+Continued the Actor bulk translation (owner strategy). **9 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): SetDefaultActions (CFGCache default buttons), getSizeCategory,
+dumpMaxValues (debug stat clamp dump), ShouldDrawCircle (marker feedback levels +
+cutscene/ankheg/invisibility suppression), ShouldDrawReticle, PlayArmorSound,
+PlaySelectionSound (rare-select + soundset fallback), PlayWalkSound (terrain sound +
+letter/number suffix), PlaySwingSound (attack VB by stance). Added isStar import. Full
+suite (3195) + lint + web build stay green. Actor.cpp portPercent 85→86. Running totals:
+341 mechanical ports, 92 untouched stubs (all in Actor.js).
