@@ -5286,3 +5286,57 @@ test("Proficiency/ChangeBackstab/CriticalHitModifier/HLA (FXOpcodes.cpp)", () =>
 	const e = wiredActor(reg);
 	assert.equal(D("HLA").fn(e, e, fx({})), FX_RESULT.APPLIED);
 });
+
+// ── bardsong/cast-from-list/cast-on-condition/wish (round 640) ──────────────
+
+test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ChangeBardSong: removes other song effects + sets BardSong
+	const removed = [];
+	const a = wiredActor(reg);
+	a.fxqueue = { countEffects: () => 2, removeAllEffectsWithParam: (op, p) => removed.push(p) };
+	a.spellbook = { getSpellInfoSize: () => 3 };
+	D("ChangeBardSong").fn(a, a, fx({ Resource: "SONG1", Parameter2: 1 }));
+	assert.deepEqual(removed, [0, 2], "removes songs except Parameter2");
+	assert.equal(a.BardSong, "SONG1");
+	// CastFromList: Parameter2 → ActionLevel 5
+	const dict = [];
+	const cctx = { ...ctx, setDictionary: (d) => dict.push(d) };
+	const b = wiredActor(reg);
+	buildFxOpcodes(cctx)
+		.find((d) => d.name === "CastFromList")
+		.fn(b, b, fx({ Parameter2: 1 }));
+	assert.deepEqual(dict.at(-1), { ActionLevel: 5 });
+	// CastFromList: else → setCustomSpellInfo + ActionLevel 11
+	const custom = [];
+	const c = wiredActor(reg);
+	c.spellbook = { setCustomSpellInfo: (data, src) => custom.push([data, src]) };
+	const c2ctx = { ...cctx, gameData: { readResRefTable: () => ["S1", "S2"] } };
+	buildFxOpcodes(c2ctx)
+		.find((d) => d.name === "CastFromList")
+		.fn(c, c, fx({ Parameter2: 0, Resource: "LIST", SourceRef: "SRC" }));
+	assert.deepEqual(custom.at(-1), [["S1", "S2"], "SRC"]);
+	assert.deepEqual(dict.at(-1), { ActionLevel: 11 });
+	// CastSpellOnCondition: no map → APPLIED
+	const d = wiredActor(reg);
+	assert.equal(D("CastSpellOnCondition").fn(d, d, fx({})), FX_RESULT.APPLIED);
+	// CastSpellOnCondition: Myself → checkCastCondition
+	const checks = [];
+	const e = wiredActor(reg);
+	e.setMap({});
+	const ectx = { ...ctx, checkCastCondition: (o, t, actor) => checks.push(actor) };
+	buildFxOpcodes(ectx)
+		.find((x) => x.name === "CastSpellOnCondition")
+		.fn(e, e, fx({ Parameter1: 0 }));
+	assert.equal(checks[0], e, "Myself target");
+	// GenerateWish: defaults
+	const wishes = [];
+	const f = wiredActor(reg);
+	const wctx = { ...ctx, rollWish: (t, fx2) => wishes.push([fx2.Parameter2, fx2.Resource]) };
+	buildFxOpcodes(wctx)
+		.find((x) => x.name === "GenerateWish")
+		.fn(f, f, fx({ Parameter2: 0, Resource: "" }));
+	assert.deepEqual(wishes[0], [IE.IE_WIS, "wishcode"]);
+});

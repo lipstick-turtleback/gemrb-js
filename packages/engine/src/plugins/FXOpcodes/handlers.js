@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 90% (partial)
+// Readiness: 91% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -48,6 +48,7 @@ import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_INNATE,
 	IE_IWD2_SPELL_SHAPE,
+	IE_IWD2_SPELL_SONG,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
@@ -3908,6 +3909,81 @@ function fxCriticalHit(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_change_bardsong (op 0xfb, FXOpcodes.cpp:7042) — remove the other song
+// effects (permanent timing) then set the new song.
+function fxChangeBardSong(_o, target, fx, ctx) {
+	const songType = ctx.hasFeature(GFFlags.RULES_3ED) ? IE_IWD2_SPELL_SONG : IE_SPL.SONG;
+	const book = target.spellbook ?? target.services.spellbook;
+	const count = target.fxqueue.countEffects(ctx.resolveEffect("ChangeBardSong"), -1, -1);
+	const songCount = book.getSpellInfoSize(1 << songType);
+	if (count > 0 && songCount > 0) {
+		for (let i = 0; i < songCount; i++) {
+			if (i === fx.Parameter2) continue;
+			target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("ChangeBardSong"), i);
+		}
+	}
+	target.BardSong = fx.Resource;
+	return FX_RESULT.APPLIED;
+}
+
+// fx_select_spell (op 0xd6 "CastFromList", FXOpcodes.cpp:6093) — the UAW
+// all-mage vs 2da-spells action level; the GUI dictionary rides a seam.
+function fxSelectSpell(_o, target, fx, ctx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	if (fx.Parameter2) {
+		ctx.setDictionary?.({ ActionLevel: 5 }); // UAW_ALLMAGE
+	} else {
+		const data = ctx.gameData?.readResRefTable?.(fx.Resource) ?? [];
+		book.setCustomSpellInfo(data, fx.SourceRef, 0);
+		ctx.setDictionary?.({ ActionLevel: 11 }); // UAW_2DASPELLS
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_cast_spell_on_condition (op 0xe8, FXOpcodes.cpp:6448) — Fire Shield /
+// contingency: deplete the stored spells, pick the cast target, then the
+// trigger-condition check rides a seam.
+function fxCastSpellOnCondition(owner, target, fx, ctx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	const exists = ctx.gameData?.exists?.bind(ctx.gameData);
+	if (fx.FirstApply && fx.Parameter3) {
+		for (const res of [fx.Resource, fx.Resource2, fx.Resource3, fx.Resource4]) {
+			if (exists?.(res, 0x3ee /* IE_SPL_CLASS_ID */)) book.haveSpell(res, HS_DEPLETE);
+		}
+	}
+	if (fx.Parameter3) target.addPortraitIcon(PI.CONTINGENCY);
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	let actor = null;
+	switch (fx.Parameter1) {
+		case 0: // Myself
+			actor = target;
+			break;
+		case 1: // LastHitter (but don't attack yourself)
+			actor = map.getActorByGlobalID(target.objects?.LastHitter);
+			if (actor && actor.getGlobalID() === owner.getGlobalID()) return FX_RESULT.APPLIED;
+			break;
+		case 2: // NearestEnemyOf
+			actor = ctx.getNearestEnemyOf?.(map, target) ?? null;
+			break;
+		default: // Nearest
+			actor = ctx.getNearestOf?.(map, target) ?? null;
+			break;
+	}
+	if (!actor) return FX_RESULT.APPLIED;
+	ctx.checkCastCondition?.(owner, target, actor, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_generate_wish (op 0x137, FXOpcodes.cpp:7966) — the wishcode table WIS
+// check; the table roll rides a seam.
+function fxGenerateWish(_o, target, fx, ctx) {
+	if (!fx.Parameter2) fx.Parameter2 = IE.IE_WIS;
+	if (!fx.Resource) fx.Resource = "wishcode";
+	ctx.rollWish?.(target, fx);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4566,6 +4642,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ChangeBackstab", wrap(fxChangeBackstab), 0),
 		makeEffectDesc("CriticalHitModifier", wrap(fxCriticalHit), 0),
 		makeEffectDesc("HLA", wrap(fxGenericEffect), 0),
+		makeEffectDesc("ChangeBardSong", wrap(fxChangeBardSong), 0),
+		makeEffectDesc("CastFromList", wrap(fxSelectSpell), EFFECT_FLAGS.TAMING),
+		makeEffectDesc("CastSpellOnCondition", wrap(fxCastSpellOnCondition), EFFECT_FLAGS.TAMING),
+		makeEffectDesc("GenerateWish", wrap(fxGenerateWish), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

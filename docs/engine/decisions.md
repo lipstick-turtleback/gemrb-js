@@ -3026,3 +3026,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   smaller, MAX_STATS guard), ChangeBackstab (0x154, sets BackstabResRef),
   CriticalHitModifier (0x12d, the eligibility filters then the critical-hit
   bonus), and HLA (generic) — 1 more test group. FXOpcodes.cpp 339/377 (90%).
+
+## 2026-11-15 — round 640: bardsong/cast-from-list/cast-on-condition/wish (Batch 264)
+
+- Ported 4 opcodes: ChangeBardSong (0xfb, removes the other permanent song
+  effects except Parameter2 then sets BardSong), CastFromList (0xd6, the UAW
+  all-mage vs 2da-spells ActionLevel with SetCustomSpellInfo), CastSpellOnCondition
+  (0xe8, Fire Shield/contingency — deplete the stored spells, the CONTINGENCY
+  icon, the Myself/LastHitter/NearestEnemyOf/Nearest target selection, the
+  trigger-condition check rides a seam), GenerateWish (0x137, the wishcode WIS
+  table roll rides a seam) — 1 more test group. FXOpcodes.cpp 343/377 (91%).
