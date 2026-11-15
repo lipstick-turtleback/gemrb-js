@@ -364,3 +364,15 @@ fade, stays host-side in JS).
   regeneration still accrues, movement halts).
 - eviction: `MAX_MAPS_LOADED+1` maps → eligible non-current map swapped out
   (assert save-hook called exactly once).
+
+## 9. Game familiar slots + item-expiry resolution (round 664, Batch 287)
+
+Pinned by `batch287-game-familiar-expiry.test.js`:
+
+- `GetFamiliar` / `SetFamiliar` (`Game.cpp:1179–1187`) read/write the fixed
+  `Familiars[9]` resref array (`Game.h:228`); slots default to empty.
+- `ResolveItemExpiry` (`Game.cpp:292–300`) computes the current hour
+  (`GameTime / hour_size`, integer division) and calls
+  `Inventory.ResolveItemExpiry(hour)` on **every PC then every NPC** inventory,
+  converting relative create-item-for-days delays to absolute hours. An empty
+  party is a no-op.

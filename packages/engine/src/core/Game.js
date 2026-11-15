@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 71% (partial)
+// Readiness: 72% (partial) / 71% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -113,6 +113,7 @@ export class Game extends Scriptable {
 		this.planepositions = []; // Game.h — plane location entries (GAMLocationEntry)
 		this.savedpositions = []; // Game.h:219 — saved location entries (GAMLocationEntry)
 		this.npcs = [];
+		this.familiars = new Array(9).fill(""); // Game.h:228 — ResRef Familiars[9]
 		this.maps = [];
 		this.mapIndex = -1;
 		this.currentArea = "";
@@ -1094,10 +1095,9 @@ export class Game extends Scriptable {
 		console.warn("not implemented: Game.DrawWeather");
 	}
 
-	/** GetFamiliar (Game.cpp) — STUB, not yet ported. */
+	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot. */
 	getFamiliar(index) {
-		console.warn("not implemented: Game.GetFamiliar");
-		return "";
+		return this.familiars[index];
 	}
 
 	/** IncrementChapter (Game.cpp) — STUB, not yet ported. */
@@ -1142,9 +1142,14 @@ export class Game extends Scriptable {
 		return false;
 	}
 
-	/** ResolveItemExpiry (Game.cpp) — STUB, not yet ported. */
+	/**
+	 * ResolveItemExpiry (Game.cpp:292–300) — convert relative item-expiry delays
+	 * to absolute hours across every PC and NPC inventory, at the current hour.
+	 */
 	resolveItemExpiry() {
-		console.warn("not implemented: Game.ResolveItemExpiry");
+		const hour = Math.trunc(this.gameTime / this.time.hour_size);
+		for (const pc of this.pcs) pc.inventory?.resolveItemExpiry(hour);
+		for (const npc of this.npcs) npc.inventory?.resolveItemExpiry(hour);
 	}
 
 	// RestPartyInternal is ported as the private #restPartyInternal above
@@ -1161,9 +1166,9 @@ export class Game extends Scriptable {
 		console.warn("not implemented: Game.SendHotKey");
 	}
 
-	/** SetFamiliar (Game.cpp) — STUB, not yet ported. */
+	/** SetFamiliar (Game.cpp:1184–1187) — store the familiar resref at a slot. */
 	setFamiliar(familiar, index) {
-		console.warn("not implemented: Game.SetFamiliar");
+		this.familiars[index] = familiar;
 	}
 
 	/** TextDream (Game.cpp) — STUB, not yet ported. */

@@ -1129,3 +1129,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Deferred `AddTile` (the largely-unused `TileObject` class) and `UpdateDoors`
   (needs `Door.SetNewOverlay`).
 - TileMap.cpp portPercent 65 → 70 (stubs 8 → 4).
+
+## 2026-11-15 — round 664: Game familiar slots + item-expiry resolution (Batch 287)
+
+- Ported `GetFamiliar` / `SetFamiliar` (`Game.cpp:1179–1187`, the fixed
+  `Familiars[9]` resref array, `Game.h:228`) and `ResolveItemExpiry`
+  (`Game.cpp:292–300`, current hour = `GameTime / hour_size` integer division,
+  applied to every PC then NPC inventory). Added the `familiars` field to the
+  constructor. Four headless tests (`batch287-game-familiar-expiry.test.js`) pin
+  them; law recorded in `specs/tick-loop.md`.
+- Scouted `IncrementChapter` (needs `locals` + `PCStats.incrementChapter`) and
+  `EffectQueue.RemoveBonusMemorizations` (needs the `RemoveMemo` helper) — both
+  longer chains, deferred.
+- Game.cpp portPercent 71 → 72 (stubs 23 → 20).
