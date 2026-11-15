@@ -2393,3 +2393,66 @@ test("State:Sleep first-apply now sets the sleep stance via AnimationStateChange
 		.fn(a, a, fx({ FirstApply: 1, TimingMode: 0, Duration: 30 }));
 	assert.equal(a.getStance(), 16, "sleep stance (IE_ANI.SLEEP) applied");
 });
+
+// ── spell-protection family (round 593) ─────────────────────────────────────
+
+test("Protection:School/SecondaryType set immunity + spelltrap overlay (FXOpcodes.cpp:5872,5881)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const a = wiredActor(reg);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Protection:School")
+		.fn(a, a, fx({}));
+	assert.ok(a.getStat(IE.IE_IMMUNITY) & IMM.SCHOOL, "school immunity");
+	assert.ok(a.getStat(IE.IE_SANCTUARY) & (1 << 2), "spelltrap overlay (OV_SPELLTRAP=2)");
+	const b = wiredActor(reg);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Protection:SecondaryType")
+		.fn(b, b, fx({}));
+	assert.ok(b.getStat(IE.IE_IMMUNITY) & IMM.SECTYPE, "sectype immunity");
+});
+
+test("Protection:Spell first-apply abort vs resource immunity (FXOpcodes.cpp:5890)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "Protection:Spell");
+	// Resource == SourceRef → ABORT (stops the incoming spell)
+	const a = wiredActor(reg);
+	assert.equal(desc.fn(a, a, fx({ Resource: "SPWI101", SourceRef: "SPWI101" })), FX_RESULT.ABORT);
+	// Resource != SourceRef → resource immunity + APPLIED
+	const b = wiredActor(reg);
+	assert.equal(desc.fn(b, b, fx({ Resource: "SPWI101", SourceRef: "SPWI999" })), FX_RESULT.APPLIED);
+	assert.ok(b.getStat(IE.IE_IMMUNITY) & IMM.RESOURCE, "resource immunity");
+});
+
+test("Protection:SchoolDec/SecondaryTypeDec decrement guard (FXOpcodes.cpp:6337,6350)", () => {
+	const reg = buildRegistry();
+	let removed = 0;
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playRemoveEffect: () => removed++ };
+	// Parameter1 < 1 → remove effect, NOT_APPLIED
+	const a = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "Protection:SchoolDec")
+			.fn(a, a, fx({ Parameter1: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(removed, 1, "playRemoveEffect called");
+	// Parameter1 >= 1 → APPLIED + overlay. NOTE: IE_IMMUNITY clamps to
+	// MAXIMUM_VALUES[203]=255 (faithful upstream), so the high dec bits
+	// (SCHOOL_DEC=0x800) clamp away — assert the overlay instead.
+	const b = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "Protection:SchoolDec")
+			.fn(b, b, fx({ Parameter1: 3 })),
+		FX_RESULT.APPLIED,
+	);
+	assert.ok(b.getStat(IE.IE_SANCTUARY) & (1 << 2), "school-dec spelltrap overlay");
+	// sectype-dec uses OV_BOUNCE (bit 24)
+	const c = wiredActor(reg);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Protection:SecondaryTypeDec")
+		.fn(c, c, fx({ Parameter1: 2 }));
+	assert.ok(c.getStat(IE.IE_SANCTUARY) & (1 << 24), "sectype-dec bounce overlay");
+});

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 36% (partial)
+// Readiness: 38% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -34,6 +34,7 @@ import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
+import { OV } from "../../includes/overlays.js";
 
 // STAT_MOD / BASE_MOD / STAT_BIT_OR (EffectQueue.h:87–118)
 const STAT_MOD = (target, stat, fx) => target.newStat(stat, fx.Parameter1, fx.Parameter2);
@@ -1139,6 +1140,53 @@ function fxCurePanic(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_protection_school (op 0xcc, FXOpcodes.cpp:5872).
+function fxProtectionSchool(_o, target) {
+	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SCHOOL);
+	target.setOverlay(OV.OV_SPELLTRAP);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_protection_secondary_type (op 0xcd, FXOpcodes.cpp:5881).
+function fxProtectionSecondaryType(_o, target) {
+	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SECTYPE);
+	target.setOverlay(OV.OV_SPELLTRAP);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_resist_spell (op 0xce "Protection:Spell", FXOpcodes.cpp:5890) — only the
+// first apply (Resource == SourceRef) aborts the incoming spell.
+function fxResistSpell(_o, target, fx) {
+	if (fx.Resource !== fx.SourceRef) {
+		STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.RESOURCE);
+		return FX_RESULT.APPLIED;
+	}
+	return FX_RESULT.ABORT;
+}
+
+// fx_protection_school_dec (op 0xdf, FXOpcodes.cpp:6337) — decrementing school
+// protection; Parameter1 < 1 plays the remove effect and drops.
+function fxProtectionSchoolDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1) {
+		ctx.playRemoveEffect?.(target, fx);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SCHOOL_DEC);
+	target.setOverlay(OV.OV_SPELLTRAP);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_protection_secondary_type_dec (op 0xe0, FXOpcodes.cpp:6350).
+function fxProtectionSecondaryTypeDec(_o, target, fx, ctx) {
+	if (fx.Parameter1 < 1) {
+		ctx.playRemoveEffect?.(target, fx);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SECTYPE_DEC);
+	target.setOverlay(OV.OV_BOUNCE);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1549,6 +1597,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Sleep", wrap(fxSetUnconscious), 0),
 		makeEffectDesc("AnimationStateChange", wrap(fxAnimationStance), 0),
 		makeEffectDesc("Cure:Panic", wrap(fxCurePanic), 0),
+		makeEffectDesc("Protection:School", wrap(fxProtectionSchool), 0),
+		makeEffectDesc("Protection:SecondaryType", wrap(fxProtectionSecondaryType), 0),
+		makeEffectDesc("Protection:Spell", wrap(fxResistSpell), 0),
+		makeEffectDesc("Protection:SchoolDec", wrap(fxProtectionSchoolDec), 0),
+		makeEffectDesc("Protection:SecondaryTypeDec", wrap(fxProtectionSecondaryTypeDec), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

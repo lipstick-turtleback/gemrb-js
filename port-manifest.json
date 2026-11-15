@@ -3619,10 +3619,10 @@
 				"packages/engine/test/batch215-morale.test.js",
 				"packages/engine/test/batch216-override.test.js"
 			],
-			"round": 592,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590). pcf_morale/pcf_morale_break (Actor.cpp:827-868, panic/recovery + state-override/cutscene/ACF_OVERRIDE suppression) + Panic seam (r591). OverrideActions/CheckCharmOverride/CheckConfusionOverride/ForceOverrideAction (Actor.cpp:3929-4035) wired as the default overrideActions seam (r592).",
+			"round": 593,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590). pcf_morale/pcf_morale_break (Actor.cpp:827-868, panic/recovery + state-override/cutscene/ACF_OVERRIDE suppression) + Panic seam (r591). OverrideActions/CheckCharmOverride/CheckConfusionOverride/ForceOverrideAction (Actor.cpp:3929-4035) wired as the default overrideActions seam (r592). SetOverlay (Actor.cpp:10340, IE_SANCTUARY overlay bit, r593).",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"portPercent": 73
+			"portPercent": 74
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -5716,16 +5716,16 @@
 			"kind": "port",
 			"wave": 3,
 			"status": "partial",
-			"notes": "103 of 377 registered opcodes ported (handlers.js, buildFxOpcodes): the 6 main-ability modifiers (HandleMainStatBonus 3ed rule), 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy/Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode/String/Projectile, SetAIScript, MaximumHPModifier (add/set/multiply types + current-HP latch), AC-vs-damage-type bits, state/icon families + the cure family (Berserk/Blind/Infravision/Poison/Disease/Confusion/Defrost, r576) + State:Infravision/State:Confused setters (r577) + VisualRange/Sex/AIIdentifier/Morale/DamageBonus modifiers (r578) + AttackSpeed/MissileHit/MissileDamage/DisableChunk/CanUseAnyItem/AlwaysBackstab (r579) + AttacksPerRoundModifier/Cure:Sleep (r580) + Cure:Invisible/Protection:Turn/NoCircleState/FistHit/FistDamage (r581) + HandlePercentageDamage DoT helper (r582) + State:Slowed/State:Diseased DoT handlers (r583) + State:Poisoned DoT (r584) + State:Hasted/Haste2/State:Regenerating (r585) + State:Blind/State:Invisible (r586) + Backstab/CastingLevel/SpellDuration modifiers + RPD_ENVENOM wired (r587) + State:Sleep + improved-invisibility wired (r588) + AnimationStateChange/Cure:Panic (r589, 103 opcodes). Remaining ~84%: the combat/damage/heal core opcodes, summoning/creation, the decrementing protection overlays, and the long tail of misc opcodes. IWDOpcodes (99%) and PSTOpcodes (80%) tracked separately.",
+			"notes": "108 of 377 registered opcodes ported (handlers.js, buildFxOpcodes): the 6 main-ability modifiers (HandleMainStatBonus 3ed rule), 13 resistances, 5 save-throw mods, 10 skill mods, Alchemy/Stealth/HideInShadows/DetectIllusions, generic, Protection:Opcode/String/Projectile, SetAIScript, MaximumHPModifier (add/set/multiply types + current-HP latch), AC-vs-damage-type bits, state/icon families + the cure family (Berserk/Blind/Infravision/Poison/Disease/Confusion/Defrost, r576) + State:Infravision/State:Confused setters (r577) + VisualRange/Sex/AIIdentifier/Morale/DamageBonus modifiers (r578) + AttackSpeed/MissileHit/MissileDamage/DisableChunk/CanUseAnyItem/AlwaysBackstab (r579) + AttacksPerRoundModifier/Cure:Sleep (r580) + Cure:Invisible/Protection:Turn/NoCircleState/FistHit/FistDamage (r581) + HandlePercentageDamage DoT helper (r582) + State:Slowed/State:Diseased DoT handlers (r583) + State:Poisoned DoT (r584) + State:Hasted/Haste2/State:Regenerating (r585) + State:Blind/State:Invisible (r586) + Backstab/CastingLevel/SpellDuration modifiers + RPD_ENVENOM wired (r587) + State:Sleep + improved-invisibility wired (r588) + AnimationStateChange/Cure:Panic (r589) + spell-protection family Protection:School/SecondaryType/Spell/SchoolDec/SecondaryTypeDec (r593, 108 opcodes). Remaining ~84%: the combat/damage/heal core opcodes, summoning/creation, the decrementing protection overlays, and the long tail of misc opcodes. IWDOpcodes (99%) and PSTOpcodes (80%) tracked separately.",
 			"target": "packages/engine/src/plugins/FXOpcodes/handlers.js",
 			"tests": [
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/movement-effect.test.js",
 				"packages/engine/test/rest-completion.test.js"
 			],
-			"round": 589,
+			"round": 593,
 			"purpose": "Apply the shared Infinity Engine spell and item effect opcodes.",
-			"portPercent": 36
+			"portPercent": 38
 		},
 		"plugins/GAMImporter/GAMImporter.cpp": {
 			"loc": 1262,
@@ -6687,7 +6687,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 592,
+		"round": 593,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

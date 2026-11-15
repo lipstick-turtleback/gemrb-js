@@ -2531,3 +2531,18 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   lastOverrideCheck. Made getAdjustedTime/checkCharmOverride defensive against
   partial fxqueue mocks (optional method calls) — 5 new tests. Actor.cpp
   72% → 73%. Removed state-override-limbs from pending.
+
+## 2026-11-15 — round 593: spell-protection opcode family (Batch 217)
+
+- Ported the spell-protection family: Protection:School (0xcc, IMM_SCHOOL +
+  spelltrap overlay), Protection:SecondaryType (0xcd, IMM_SECTYPE), Protection:
+  Spell (0xce — Resource != SourceRef grants IMM_RESOURCE, else first-apply
+  ABORTs the incoming spell), Protection:SchoolDec (0xdf) and Protection:
+  SecondaryTypeDec (0xe0 — the Parameter1 < 1 remove-effect guard, the latter
+  uses the bounce overlay). Added Actor.setOverlay (Actor.cpp:10340 — sets the
+  IE_SANCTUARY overlay bit through the PCF) and the OV import; PlayRemoveEffect
+  rides a playRemoveEffect seam — 3 more test groups. FXOpcodes.cpp 36% → 38%
+  (108/377), Actor.cpp 73% → 74%.
+- Faithful clamp pinned: IE_IMMUNITY clamps to MAXIMUM_VALUES[203]=255 (verified
+  against the upstream table), so the high decrementing-protection bits
+  (SCHOOL_DEC=0x800) clamp away — the tests assert the overlay, not the bit.

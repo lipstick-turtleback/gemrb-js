@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 73% (partial) / 68% (partial)
+// Readiness: 74% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -816,6 +816,12 @@ export class Actor extends Movable {
 			newfx.Resistance = FX_RESIST.NO_RESIST_CAN_DISPEL;
 			queue.applyEffect(this, newfx);
 		}
+	}
+
+	/** SetOverlay (Actor.cpp:10340–10345) — set an IE_SANCTUARY overlay bit (runs the PCF). */
+	setOverlay(overlay) {
+		if (overlay >= OVERLAY_COUNT) return;
+		this.setStat(IE.IE_SANCTUARY, this.Modified[IE.IE_SANCTUARY] | (1 << overlay), 0);
 	}
 
 	/**
