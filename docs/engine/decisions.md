@@ -1221,3 +1221,17 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
 - Reused the existing `MAX_LEVEL` from `Actor.js` (imported, not redefined — it was
   already exported via index, so a re-export would have been a duplicate).
 - Game.cpp portPercent 72 → 73 (stubs 20 → 19).
+
+## 2026-11-15 — round 670: Game Infravision (Batch 293)
+
+- Ported `Infravision` (`Game.cpp:2156–2188`): sets `hasInfra` from the living
+  party members in the current area. With the `"infravision"` dictionary option
+  on, any member with the `STATE_INFRA` state bit **or** racial infravision
+  (`GameData.HasInfravision(GetRaceName())`) suffices; with it off, every selected
+  member must have it and at least one must be selected. Dead / out-of-area
+  members are skipped. Eight headless tests (`batch293-game-infravision.test.js`)
+  pin the branches.
+- Used the established `services.getDictionary?.(key, fallback)` seam
+  (`DisplayMessage.js:319` pattern) for the option; `hasInfra` was already a Game
+  field (round 666) read by `PartyHasInfravision`.
+- Game.cpp portPercent 73 → 74 (stubs 19 → 18).

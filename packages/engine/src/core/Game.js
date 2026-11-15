@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 73% (partial) / 88% (partial)
+// Readiness: 74% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1164,9 +1164,39 @@ export class Game extends Scriptable {
 		console.warn("not implemented: Game.IncrementChapter");
 	}
 
-	/** Infravision (Game.cpp) — STUB, not yet ported. */
+	/**
+	 * Infravision (Game.cpp:2156–2188) — set hasInfra from the party's infravision.
+	 * With the "infravision" dictionary option on, any living party member in the
+	 * current area with (state-bit or racial) infravision suffices; with it off,
+	 * every selected member must have it (and at least one be selected).
+	 */
 	infravision() {
-		console.warn("not implemented: Game.Infravision");
+		this.hasInfra = false;
+		const map = this.getCurrentArea();
+		if (!map) return;
+		const tmp = this.services.getDictionary?.("infravision", 0) ?? 0;
+		let someoneWithInfravision = false;
+		let allSelectedWithInfravision = true;
+		let someoneSelected = false;
+		for (const actor of this.pcs) {
+			if (!isAlive(actor)) continue;
+			if (actor.getCurrentArea() !== map) continue;
+			let hasInfravision = Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_INFRA);
+			// sigh, racial infravision wasn't stored as the state bit
+			hasInfravision =
+				hasInfravision || Boolean(this.services.gameData?.hasInfravision(actor.getRaceName()));
+			someoneWithInfravision = someoneWithInfravision || hasInfravision;
+			someoneSelected = someoneSelected || Boolean(actor.Selected);
+			if (actor.Selected) {
+				allSelectedWithInfravision = allSelectedWithInfravision && hasInfravision;
+			}
+			if ((someoneWithInfravision && tmp) || (!tmp && !allSelectedWithInfravision)) {
+				break;
+			}
+		}
+		this.hasInfra = Boolean(
+			(tmp && someoneWithInfravision) || (allSelectedWithInfravision && someoneSelected),
+		);
 	}
 
 	/** InitActorPos (Game.cpp) — STUB, not yet ported. */
