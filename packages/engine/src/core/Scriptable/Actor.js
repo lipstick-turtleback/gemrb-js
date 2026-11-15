@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 94% (partial) / 68% (partial)
+// Readiness: 95% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4871,15 +4871,120 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.SetAnimationID");
 	}
 
-	/** SetBaseAPRandAB (Actor.cpp) — STUB, not yet ported. */
+	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — mechanical port, unverified (IWD2 BAB/APR from classes). */
 	setBaseAPRandAB(checkRapidShot) {
-		console.warn("not implemented: Actor.SetBaseAPRandAB");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.SetBaseAPRandAB");
+		let pBAB = 0;
+		let pBABDecrement = this.BaseAttackBonusDecrement ?? 0;
+		let monkLevel = 0;
+		let levelSum = 0;
+		if (!this.third) {
+			this.toHit?.setBase?.(this.BaseStats[IE.IE_TOHIT]);
+			return 0;
+		}
+		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			const level = this.getClassLevel(i);
+			if (!level) continue;
+			// silly monks, always wanting to be special
+			if (i === 10 /* ISMONK */) {
+				monkLevel = level;
+				if (monkLevel + levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) break;
+				continue;
+			}
+			pBAB += this.setLevelBAB?.(level, i) ?? 0;
+			levelSum += level;
+			if (levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) {
+				this.toHit?.setBase?.(pBAB);
+				this.toHit?.setBABDecrement?.(pBABDecrement);
+				return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
+			}
+		}
+		if (monkLevel) {
+			// act as a rogue unless barefisted and without armor
+			if (!this.inventory.fistsEquipped() || this.getTotalArmorFailure()) {
+				pBAB += this.setLevelBAB?.(monkLevel, 4 /* ISTHIEF */) ?? 0;
+			} else {
+				pBABDecrement = 3;
+				pBAB = this.setLevelBAB?.(monkLevel, 10 /* ISMONK */) ?? 0;
+			}
+			levelSum += monkLevel;
+		}
+		this.toHit?.setBase?.(pBAB);
+		this.toHit?.setBABDecrement?.(pBABDecrement);
+		return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
 	}
 
-	/** SetCircleSize (Actor.cpp) — STUB, not yet ported. */
+	/** SetCircleSize (Actor.cpp:470–528) — mechanical port, unverified (ground circle color by EA/state). */
 	setCircleSize() {
-		console.warn("not implemented: Actor.SetCircleSize");
+		console.warn("unverified, mechanically translated: Actor.SetCircleSize");
+		const anims = this.getAnims?.();
+		if (!anims) return;
+		const gc = this.services.gameControl;
+		let oscillationFactor = 1.0;
+		let color;
+		let normalIdx;
+		const EA = this.services.ea ?? {};
+		if (this.UnselectableTimer) {
+			color = this.services.colorMagenta;
+			normalIdx = 4;
+		} else if (
+			this.Modified[IE.IE_STATE_ID] & IE.STATE_PANIC ||
+			(this.Modified[IE.IE_STATE_ID] & IE.STATE_BERSERK && this.Modified[IE.IE_CHECKFORBERSERK])
+		) {
+			color = this.services.colorYellow;
+			normalIdx = 5;
+		} else if (
+			gc &&
+			((gc.inDialog?.() && gc.dialogHandler?.isTarget?.(this)) ||
+				this.Timers.remainingTalkSoundTime > 0)
+		) {
+			color = this.services.colorWhite;
+			normalIdx = 3;
+			if (this.Timers.remainingTalkSoundTime > 0) {
+				// approximation: pulsating at about 2Hz over a notable radius growth
+				oscillationFactor =
+					1.1 + Math.sin((this.Timers.remainingTalkSoundTime * 4 * Math.PI) / 1000) * 0.1;
+			}
+		} else {
+			switch (this.Modified[IE.IE_EA]) {
+				case EA.PC:
+				case EA.FAMILIAR:
+				case EA.ALLY:
+				case EA.CONTROLLED:
+				case EA.CHARMED:
+				case EA.EVILBUTGREEN:
+				case EA.GOODCUTOFF:
+					color = this.services.colorGreen;
+					normalIdx = 0;
+					break;
+				case EA.EVILCUTOFF:
+					color = this.services.colorYellow;
+					normalIdx = 5;
+					break;
+				case EA.ENEMY:
+				case EA.GOODBUTRED:
+				case EA.CHARMEDPC:
+					color = this.services.colorRed;
+					normalIdx = 1;
+					break;
+				default:
+					color = this.services.colorCyan;
+					normalIdx = 2;
+					break;
+			}
+		}
+		// circle size 0 won't display, so we can ignore it when clamping
+		const csize =
+			Math.max(1, Math.min(anims.getCircleSize?.() ?? 1, this.services.maxCircleSize ?? 10)) - 1;
+		const selectedIdx = normalIdx === 0 ? 3 : normalIdx;
+		const circles = this.services.groundCircles ?? [];
+		this.setCircle?.(
+			anims.getCircleSize?.() ?? 1,
+			oscillationFactor,
+			color,
+			circles[csize]?.[normalIdx],
+			circles[csize]?.[selectedIdx],
+		);
 	}
 
 	/** SetColor (Actor.cpp:8083–8118) — mechanical port, unverified. */
@@ -5177,9 +5282,24 @@ export class Actor extends Movable {
 		this.InternalFlags |= flags & IF.RUNFLAGS;
 	}
 
-	/** SetSoundFolder (Actor.cpp) — STUB, not yet ported. */
+	/** SetSoundFolder (Actor.cpp:9190–9216) — mechanical port, unverified (IWD soundset folder scan). */
 	setSoundFolder(soundset) {
-		console.warn("not implemented: Actor.SetSoundFolder");
+		console.warn("unverified, mechanically translated: Actor.SetSoundFolder");
+		if (!this.services.hasFeature?.(GFFlags.SOUNDFOLDERS)) {
+			this.PCStats.SoundSet = soundset;
+			return;
+		}
+		this.PCStats.SoundFolder = soundset;
+		// scan the sounds folder for a "*01" file to derive the soundset prefix
+		const names = this.services.listSoundFolder?.(soundset) ?? [];
+		for (const name of names) {
+			const end = name.indexOf(".");
+			if (end !== -1) {
+				// truncate the "01" from the name, eg. HaFT_01.wav -> HaFT
+				this.PCStats.SoundSet = name.slice(0, end - 2);
+				break;
+			}
+		}
 	}
 
 	/** SetUsedHelmet (Actor.cpp:10084–10095) — mechanical port, unverified. */
@@ -5333,16 +5453,93 @@ export class Actor extends Movable {
 		if (this.InParty) this.services.autopause?.(this.services.autopauseNoTarget, this);
 	}
 
-	/** TouchAttack (Actor.cpp) — STUB, not yet ported. */
+	/** TouchAttack (Actor.cpp:11853–11897) — mechanical port, unverified (touch attack roll vs defense). */
 	touchAttack(pro) {
-		console.warn("not implemented: Actor.TouchAttack");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.TouchAttack");
+		if (!(pro.ExtFlags & this.services.pefTouch)) return false;
+		const caster = this.services.game?.getActorByGlobalID?.(pro.getCaster?.());
+		if (!caster) return false;
+		const attackRollDiceSides =
+			this.services.gameData?.getMiscRule?.("ATTACK_ROLL_DICE_SIDES") ?? 20;
+		const roll = caster.luckyRoll(1, attackRollDiceSides, 0);
+		if (roll === 1) return false; // critical failure
+		if (!(this.getStat(IE.IE_STATE_ID) & IE.STATE_CRIT_PROT)) {
+			if (roll >= attackRollDiceSides - caster.getStat(IE.IE_CRITICALHITBONUS)) return true; // critical success
+		}
+		// handle attack type here, weapon depends on it too
+		let attackType = 0; // WEAPON_FIST
+		if (pro.form === ITEM_AT.MELEE)
+			attackType = 1; // WEAPON_MELEE
+		else if (pro.form % 2 === 0) attackType = 2; // WEAPON_RANGED
+		const toHit = caster.getToHit(attackType, this);
+		// damage type, should be generic? ignore the armor bonus
+		const defense = this.getDefense(0, this.services.weaponBypass, caster);
+		let fail;
+		if (this.services.isReverseToHit?.()) fail = roll + defense < toHit;
+		else fail = toHit + roll < defense;
+		return !fail;
 	}
 
-	/** TryToHide (Actor.cpp) — STUB, not yet ported. */
+	/** TryToHide (Actor.cpp:11099–11169) — mechanical port, unverified (hide in shadows skill check). */
 	tryToHide() {
-		console.warn("not implemented: Actor.TryToHide");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.TryToHide");
+		if (this.Modified[IE.IE_DISABLEDBUTTON] & (1 << 3) /* ACT_STEALTH */) {
+			this.services.hideFailed?.(this);
+			return false;
+		}
+		// iwd2 is like the others only when trying to hide for the first time
+		const continuation = this.Modified[IE.IE_STATE_ID] & this.svc().stateInvisible;
+		if (this.third && continuation) return this.tryToHideIWD2();
+		let roll = 0;
+		if (this.third) {
+			roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
+		} else {
+			roll = this.luckyRoll(1, 100, this.getArmorSkillPenalty(0));
+			if (roll === 1) {
+				// critical failure
+				this.services.hideFailed?.(this);
+				return false;
+			}
+		}
+		const seen = this.seeAnyOne(true, true);
+		let skill;
+		if (this.services.hasFeature?.(GFFlags.HAS_HIDE_IN_SHADOWS)) {
+			skill = Math.floor((this.getStat(IE.IE_HIDEINSHADOWS) + this.getStat(IE.IE_STEALTH)) / 2);
+		} else {
+			skill = this.getStat(IE.IE_STEALTH);
+		}
+		// hide in plain sight: a shadowdancer may hide in shadows even while being observed
+		const shadow = this.getThiefLevel?.() && (this.BaseStats[IE.IE_KIT] & 0xffffbfff) === 0x21;
+		if (seen && !shadow) this.services.hideFailed?.(this, 1);
+		const game = this.services.game;
+		// check how bright our spot is
+		const lightness = game?.getCurrentArea?.()?.getLightLevel?.(this.Pos) ?? 0;
+		const refLightness = this.services.refLightness ?? 0;
+		const lightDiff = Math.floor(
+			Math.floor(((lightness - refLightness) * 100) / (100 - refLightness)) / 2,
+		);
+		let chance = Math.floor(((100 - lightDiff) * skill) / 100);
+		if (this.third) {
+			const creLight = this.services.gameData?.loadTable?.("crelight", true);
+			const hideMod = creLight?.queryFieldSigned?.(this.getRaceName(), "LIGHTMOD") ?? 0;
+			chance = skill - Math.floor((lightness * hideMod * skill) / 10000) + 10;
+			skill = chance; // improve feedback
+			roll = roll + 1;
+		}
+		if (roll > chance) {
+			this.services.hideFailed?.(this, 0, skill, roll);
+			return false;
+		}
+		if (!continuation) this.verbalConstant(this.services.verbalHide);
+		if (!this.third) return true;
+		this.services.displayRollStringName?.(
+			this.services.roll9,
+			this,
+			skill,
+			roll,
+			this.getAbilityBonus(IE.IE_DEX),
+		);
+		return true;
 	}
 
 	/** TryToHideIWD2 (Actor.cpp) — STUB, not yet ported. */

@@ -1619,3 +1619,15 @@ use-magic-device class usability check), RestoreSpellLevel (recharge a spell lev
 mage/cleric/any typemask). SX_*/EA_*/DS_QUEUE constants inlined with cites. Full suite
 (3195) + lint + web build stay green. Actor.cpp portPercent 93→94. Running totals: 383
 mechanical ports, 50 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 698: bulk mechanical translation — Actor (batch 15, APR/circle/hide)
+
+Continued the Actor bulk translation (owner strategy). **5 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): SetBaseAPRandAB (IWD2 BAB/APR from classes with monk special case),
+SetCircleSize (ground circle color by EA/state + talk oscillation), SetSoundFolder (IWD
+soundset folder scan), TouchAttack (touch attack roll vs defense), TryToHide (hide in
+shadows skill check with lightness/shadowdancer/crelight). ISMONK/ISTHIEF/EA_*/STATE_*/
+ACT_STEALTH constants inlined with cites. Full suite (3195) + lint + web build stay green.
+Actor.cpp portPercent 94→95. Running totals: 388 mechanical ports, 45 untouched stubs
+(all in Actor.js).
