@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 22% (partial)
+// Readiness: 23% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -29,6 +29,7 @@ import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 
@@ -548,6 +549,32 @@ function fxAlwaysBackstab(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_attacks_per_round_modifier (op 0x01, FXOpcodes.cpp:1039) — the APR encoding:
+// non-percent values clamp to [-10,10], double, then fold back by 11.
+function fxAttacksPerRound(_o, target, fx) {
+	let tmp = fx.Parameter1 | 0;
+	if (fx.Parameter2 !== MOD_TYPE.PERCENT) {
+		if (tmp > 10) tmp = 10;
+		else if (tmp < -10) tmp = -10;
+		tmp <<= 1;
+		if (tmp > 10) tmp -= 11;
+		else if (tmp < -10) tmp += 11;
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT)
+		target.newBase(IE.IE_NUMBEROFATTACKS, tmp, fx.Parameter2);
+	else target.newStat(IE.IE_NUMBEROFATTACKS, tmp, fx.Parameter2);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_cure_sleep_state (op 0x02 "Cure:Sleep"/Awaken, FXOpcodes.cpp:1064).
+function fxCureSleep(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_SLEEP);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Sleep"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.SLEEP);
+	target.setStance(IE_ANI.GET_UP);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -956,6 +983,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Cure:Disease", wrap(fxCureDisease), 0),
 		makeEffectDesc("Cure:Confusion", wrap(fxCureConfused), 0),
 		makeEffectDesc("Cure:Defrost", wrap(fxCureFrozen), 0),
+		makeEffectDesc("Cure:Sleep", wrap(fxCureSleep), 0),
 		// --- portrait icons ---
 		makeEffectDesc("Icon:Display", wrap(fxDisplayPortraitIcon), 0),
 		makeEffectDesc("Icon:Disable", wrap(fxDisablePortraitIcon), 0),
@@ -988,6 +1016,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("DisableChunk", wrap(fxDisableChunk), 0),
 		makeEffectDesc("CanUseAnyItem", wrap(fxCanUseAnyItem), 0),
 		makeEffectDesc("AlwaysBackstab", wrap(fxAlwaysBackstab), 0),
+		makeEffectDesc("AttacksPerRoundModifier", wrap(fxAttacksPerRound), 0),
 		makeEffectDesc("OpenLocksModifier", wrap(makeBaseOrStatModifier(IE.IE_LOCKPICKING)), UNDO),
 		makeEffectDesc("FindTrapsModifier", wrap(makeBaseOrStatModifier(IE.IE_TRAPS)), UNDO),
 		makeEffectDesc("PickPocketsModifier", wrap(makeBaseOrStatModifier(IE.IE_PICKPOCKET)), UNDO),

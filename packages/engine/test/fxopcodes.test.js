@@ -1801,3 +1801,53 @@ test("DisableChunk/CanUseAnyItem/AlwaysBackstab STAT_SET param2 (FXOpcodes.cpp:7
 		assert.equal(a.getStat(stat), 1, `${name} sets param2 (not param1)`);
 	}
 });
+
+// ── AttacksPerRoundModifier / Cure:Sleep (round 580) ────────────────────────
+
+test("AttacksPerRoundModifier APR encoding (FXOpcodes.cpp:1039)", () => {
+	const reg = buildRegistry();
+	const apr = (p1, p2 = MOD_TYPE.ADDITIVE) => {
+		const a = wiredActor(reg, {}, { [IE.IE_NUMBEROFATTACKS]: 0 });
+		stateDesc("AttacksPerRoundModifier").fn(
+			a,
+			a,
+			fx({ Parameter1: p1, Parameter2: p2, TimingMode: 0 }),
+		);
+		return a.getStat(IE.IE_NUMBEROFATTACKS) | 0; // APR is interpreted signed
+	};
+	// non-percent: clamp [-10,10], <<1, fold by 11
+	assert.equal(apr(1), 2, "1 → 2");
+	assert.equal(apr(5), 10, "5 → 10");
+	assert.equal(apr(6), 1, "6 → 12 → 1");
+	assert.equal(apr(-1), -2, "-1 → -2");
+	assert.equal(apr(-6), -1, "-6 → -12 → -1");
+	assert.equal(apr(99), 9, "clamp 10 → 20 → 9");
+	// percent: the clamp/shift encoding is skipped (tmp stays 5), then PERCENT
+	// applies base*tmp/100 = 100*5/100 = 5. If the encoding ran, tmp would be 10
+	// (5<<1) and the result 10 — so 5 proves the bypass. (APR stat clamps to 10.)
+	const pct = wiredActor(reg, {}, { [IE.IE_NUMBEROFATTACKS]: 100 });
+	stateDesc("AttacksPerRoundModifier").fn(
+		pct,
+		pct,
+		fx({ Parameter1: 5, Parameter2: MOD_TYPE.PERCENT, TimingMode: 0 }),
+	);
+	assert.equal(pct.getStat(IE.IE_NUMBEROFATTACKS), 5, "percent bypasses encoding");
+});
+
+test("Cure:Sleep cures state + removes effect/icon + GET_UP stance (FXOpcodes.cpp:1064)", () => {
+	const reg = buildRegistry();
+	const { a, removed, removedParam } = cureTarget(reg);
+	a.stateSet(IE.STATE_SLEEP);
+	let stance = -1;
+	a.setStance = (s) => {
+		stance = s;
+	};
+	const res = cureDesc("Cure:Sleep", reg).fn(a, a, fx({}));
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(a.stateGet(IE.STATE_SLEEP), 0, "sleep cured");
+	assert.ok(removed.includes(reg.resolveEffect("State:Sleep")));
+	assert.ok(
+		removedParam.some(([op, p]) => op === reg.resolveEffect("Icon:Display") && p === PI.SLEEP),
+	);
+	assert.equal(stance, 17, "GET_UP stance (IE_ANI.GET_UP=17)");
+});

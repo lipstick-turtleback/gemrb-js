@@ -2370,3 +2370,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (82/377). ChaosShieldModifier deferred (needs SetOverlay, a host seam);
   CriticalHitModifier deferred (IsCriticalEffectEligible + weaponInfo);
   AttacksPerRoundModifier deferred (the clamp/shift APR encoding).
+
+## 2026-11-15 — round 580: AttacksPerRoundModifier + Cure:Sleep (Batch 204)
+
+- Ported fx_attacks_per_round_modifier (op 0x01, FXOpcodes.cpp:1039): the APR
+  encoding (non-percent values clamp to [-10,10], double, fold back by 11;
+  percent bypasses the encoding) then BASE_MOD_VAR/STAT_MOD_VAR on
+  IE_NUMBEROFATTACKS. Also fx_cure_sleep_state (op 0x02 Cure:Sleep/Awaken,
+  FXOpcodes.cpp:1064): base state cure + State:Sleep effect + SLEEP portrait
+  icon removal + the GET_UP stance — 2 more test groups. FXOpcodes.cpp
+  22% → 23% (84/377).
+- Test pins: IE_NUMBEROFATTACKS clamps to MAXIMUM_VALUES[8]=10 and is
+  interpreted signed (the APR stat stores half-attacks); the percent path was
+  verified with base 100 / value 5 → 5 (encoding would give 10).
