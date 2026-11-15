@@ -1443,3 +1443,91 @@ test("SetAIScript calls setScript(Resource, Parameter2) + spin101 quirk (FXOpcod
 	desc.fn(null, target, { Resource: "", SourceRef: "spin999", Parameter2: 1 });
 	assert.deepEqual(calls.at(-1), ["", 1]);
 });
+
+// ── MaximumHPModifier (round 575, FXOpcodes.cpp:1645–1716) ──────────────────
+
+test("MaximumHPModifier add/set/multiply types (FXOpcodes.cpp:1645)", () => {
+	const desc = buildFxOpcodes().find((d) => d.name === "MaximumHPModifier");
+	const reg = buildRegistry();
+	const mk = () => {
+		const a = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 40, [IE.IE_HITPOINTS]: 20 });
+		return a;
+	};
+	const perm = FX_DURATION.INSTANT_PERMANENT;
+	// type 0 base: add to max AND current
+	let a = mk();
+	const res = desc.fn(a, a, {
+		Parameter1: 10,
+		Parameter2: 0,
+		TimingMode: perm,
+		FirstApply: 1,
+		IsVariable: 0,
+	});
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.equal(a.getBase(IE.IE_MAXHITPOINTS), 50);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 30);
+	// type 3 base: add to max only
+	a = mk();
+	desc.fn(a, a, { Parameter1: 10, Parameter2: 3, TimingMode: perm, FirstApply: 1, IsVariable: 0 });
+	assert.equal(a.getBase(IE.IE_MAXHITPOINTS), 50);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 20, "no current bonus");
+	// type 1 base: set max
+	a = mk();
+	desc.fn(a, a, { Parameter1: 60, Parameter2: 1, TimingMode: perm, FirstApply: 1, IsVariable: 0 });
+	assert.equal(a.getBase(IE.IE_MAXHITPOINTS), 60);
+	// type 1 adds Parameter1 to current HP, clamped to the new max by pcf_hitpoint
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 60, "type 1 grants current, clamped to max");
+	// type 2 base: multiply max AND current by 150%
+	a = mk();
+	desc.fn(a, a, { Parameter1: 150, Parameter2: 2, TimingMode: perm, FirstApply: 1, IsVariable: 0 });
+	assert.equal(a.getBase(IE.IE_MAXHITPOINTS), 60);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 30);
+	// type 5 base: multiply max only
+	a = mk();
+	desc.fn(a, a, { Parameter1: 200, Parameter2: 5, TimingMode: perm, FirstApply: 1, IsVariable: 0 });
+	assert.equal(a.getBase(IE.IE_MAXHITPOINTS), 80);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 20);
+});
+
+test("MaximumHPModifier non-permanent + death/zero-hp vetoes (FXOpcodes.cpp:1650–1656)", () => {
+	const desc = buildFxOpcodes().find((d) => d.name === "MaximumHPModifier");
+	const reg = buildRegistry();
+	// non-permanent type 0: modified max +10, current base +10 once (IsVariable latch)
+	const a = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 40, [IE.IE_HITPOINTS]: 20 });
+	const fx = {
+		Parameter1: 10,
+		Parameter2: 0,
+		TimingMode: FX_DURATION.INSTANT_LIMITED,
+		FirstApply: 1,
+		IsVariable: 0,
+	};
+	desc.fn(a, a, fx);
+	assert.equal(a.getStat(IE.IE_MAXHITPOINTS), 50, "modified max +10");
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 30, "current base +10");
+	assert.equal(fx.IsVariable & 1, 1, "latch set");
+	// dead → NOT_APPLIED
+	const dead = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 40, [IE.IE_HITPOINTS]: 20 });
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(
+		desc.fn(dead, dead, {
+			Parameter1: 10,
+			Parameter2: 0,
+			TimingMode: 1,
+			FirstApply: 1,
+			IsVariable: 0,
+		}),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// zero hp → NOT_APPLIED
+	const zero = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 40, [IE.IE_HITPOINTS]: 0 });
+	assert.equal(
+		desc.fn(zero, zero, {
+			Parameter1: 10,
+			Parameter2: 0,
+			TimingMode: 1,
+			FirstApply: 1,
+			IsVariable: 0,
+		}),
+		FX_RESULT.NOT_APPLIED,
+	);
+});

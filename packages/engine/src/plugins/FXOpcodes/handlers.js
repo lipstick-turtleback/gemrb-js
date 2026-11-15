@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 16% (partial)
+// Readiness: 17% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -43,6 +43,11 @@ const STAT_SUB = (target, stat, mod) => target.setStat(stat, target.getStat(stat
 const STAT_SET = (target, stat, mod) => target.setStat(stat, mod, 0);
 const BASE_ADD = (target, stat, mod) => target.setBase(stat, target.getBase(stat) + mod);
 const BASE_SUB = (target, stat, mod) => target.setBase(stat, target.getBase(stat) - mod);
+const BASE_SET = (target, stat, mod) => target.setBase(stat, mod);
+const BASE_MUL = (target, stat, mod) =>
+	target.setBase(stat, Math.trunc((target.getBase(stat) * mod) / 100));
+const STAT_MUL = (target, stat, mod) =>
+	target.setStat(stat, Math.trunc((target.getStat(stat) * mod) / 100), 0);
 
 /**
  * HandleBonus (FXOpcodes.cpp:876–890) — the save-throw / bonus-stat helper.
@@ -412,6 +417,74 @@ function fxCurrentHpModifier(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_maximum_hp_modifier (op 0x12, FXOpcodes.cpp:1645–1716). Types 0/3 add,
+// 1/4 set, 2/5 multiply; 3/4/5 skip the current-HP bonus. The non-permanent
+// add arms grant current HP once (IsVariable bit 0 latch).
+function fxMaximumHpModifier(_o, target, fx) {
+	if (
+		target.stateGet(
+			IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN | IE.STATE_ACID | IE.STATE_FLAME,
+		)
+	) {
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (target.getBase(IE.IE_HITPOINTS) <= 0) return FX_RESULT.NOT_APPLIED;
+	const base = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
+	switch (fx.Parameter2) {
+		case 0:
+			if (base) {
+				BASE_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+				BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter1);
+			} else {
+				STAT_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+				if (fx.FirstApply && !(fx.IsVariable & 1)) {
+					BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter1);
+					fx.IsVariable |= 1;
+				}
+			}
+			break;
+		case 3: // no current hp bonus
+			if (base) BASE_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+			else STAT_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+			break;
+		case 1: // with current hp bonus, but unimplemented in the original
+		case 4:
+			if (base) BASE_SET(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+			else STAT_SET(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+			// seems to be fine (testing with bg2 helm of balduran)
+			if (fx.Parameter2 === 1 && fx.FirstApply && !(fx.IsVariable & 1)) {
+				BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter1);
+				fx.IsVariable |= 1;
+			}
+			break;
+		case 2:
+			if (base) {
+				BASE_MUL(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+				BASE_MUL(target, IE.IE_HITPOINTS, fx.Parameter1);
+			} else {
+				target.newStat(
+					IE.IE_MAXHITPOINTS,
+					Math.trunc((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100),
+					MOD_TYPE.ABSOLUTE,
+				);
+				if (fx.FirstApply && !(fx.IsVariable & 1)) {
+					target.newBase(
+						IE.IE_HITPOINTS,
+						Math.trunc((target.getSafeStat(IE.IE_HITPOINTS) * fx.Parameter1) / 100),
+						MOD_TYPE.ABSOLUTE,
+					);
+					fx.IsVariable |= 1;
+				}
+			}
+			break;
+		case 5: // no current hp bonus
+			if (base) BASE_MUL(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+			else STAT_MUL(target, IE.IE_MAXHITPOINTS, fx.Parameter1);
+			break;
+	}
+	return FX_RESULT.PERMANENT;
+}
+
 // fx_hold_creature_no_icon (op 0x6d) — held without the portrait icon.
 function fxHoldCreatureNoIcon(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD) || ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
@@ -663,6 +736,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Icon:Disable", wrap(fxDisablePortraitIcon), 0),
 		// --- HP / hold ---
 		makeEffectDesc("CurrentHPModifier", wrap(fxCurrentHpModifier), EFFECT_FLAGS.DICED),
+		makeEffectDesc("MaximumHPModifier", wrap(fxMaximumHpModifier), 0),
 		makeEffectDesc("State:HoldNoIcon", wrap(fxHoldCreatureNoIcon), 0),
 		makeEffectDesc("State:Hold", wrap(fxHoldCreature), 0),
 		makeEffectDesc("State:Hold2", wrap(fxHoldCreature), 0),

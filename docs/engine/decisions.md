@@ -2310,3 +2310,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   synthetic 2DA tables. These ride the existing Actor service seams
   (getStrengthBonus/getDexterityBonus/getArmorFailure etc.), so wiring them is
   a host concern. Interface.cpp 30% → 33%, GameData.cpp 50% → 52%.
+
+## 2026-11-15 — round 575: MaximumHPModifier opcode (Batch 199)
+
+- Ported fx_maximum_hp_modifier (op 0x12, FXOpcodes.cpp:1645–1716): the six
+  Parameter2 types (0/3 add, 1/4 set, 2/5 multiply max HP; 3/4/5 skip the
+  current-HP bonus), the base-vs-modified split on INSTANT_PERMANENT, the
+  once-only current-HP grant latched in IsVariable bit 0, and the dead/
+  petrified/frozen/acid/flame + zero-HP vetoes. Added the BASE_SET/BASE_MUL/
+  STAT_MUL macros (EffectQueue.h:91–107). 2 more test groups. FXOpcodes.cpp
+  16% → 17%.
+- Test pins: INSTANT_PERMANENT=1 vs INSTANT_LIMITED=0 (the non-permanent arm);
+  type-1's current-HP add clamps to the new max via pcf_hitpoint (the helm of
+  balduran case the upstream comment notes).
