@@ -2661,3 +2661,22 @@ test("CastingSpeedModifier STAT_MOD IE_MENTALSPEED (FXOpcodes.cpp:5557)", () => 
 		.fn(a, a, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
 	assert.equal(a.getStat(IE.IE_MENTALSPEED), 7);
 });
+
+// ── MinimumHP/SetTraps/ToHitBonus modifiers (round 597) ─────────────────────
+
+test("MinimumHPModifier/SetTrapsModifier/ToHitBonusModifier STAT_MOD (FXOpcodes.cpp:5957,7563,7570)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	for (const [name, stat] of [
+		["MinimumHPModifier", IE.IE_MINHITPOINTS],
+		["SetTrapsModifier", IE.IE_SETTRAPS],
+		["ToHitBonusModifier", IE.IE_HITBONUS],
+	]) {
+		const a = wiredActor(reg, {}, { [stat]: 10 });
+		const res = buildFxOpcodes(ctx)
+			.find((d) => d.name === name)
+			.fn(a, a, fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+		assert.equal(res, FX_RESULT.APPLIED, name);
+		assert.equal(a.getStat(stat), 13, `${name} +3`);
+	}
+});

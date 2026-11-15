@@ -2577,3 +2577,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   stacking percentage, and the HASTED icon on increase), and
   fx_castingspeed_modifier (op 0xbd, IE_MENTALSPEED STAT_MOD) — 3 more test
   groups. FXOpcodes.cpp 43% → 45% (124/377).
+
+## 2026-11-15 — round 597: MinimumHP/SetTraps/ToHitBonus modifiers (Batch 221)
+
+- Ported 3 more simple STAT_MOD modifiers: MinimumHPModifier (op 0xd0,
+  IE_MINHITPOINTS), SetTrapsModifier (op 0x115, IE_SETTRAPS), ToHitBonusModifier
+  (op 0x116, IE_HITBONUS, SPECIAL_UNDO) — 1 more test group. FXOpcodes.cpp
+  45% → 46% (127/377). RemoveCurse/MassRaiseDead deferred (need the unported
+  Inventory.UnEquipItem / Actor.Resurrect infrastructure). A transient
+  GRB_TEST_DATA failure did not reproduce across two consecutive clean runs.

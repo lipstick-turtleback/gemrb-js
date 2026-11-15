@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 45% (partial)
+// Readiness: 46% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1383,6 +1383,24 @@ function fxCastingSpeed(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_minimum_hp_modifier (op 0xd0, FXOpcodes.cpp:5957).
+function fxMinimumHP(_o, target, fx) {
+	STAT_MOD(target, IE.IE_MINHITPOINTS, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_traps_modifier (op 0x115, FXOpcodes.cpp:7563).
+function fxSetTraps(_o, target, fx) {
+	STAT_MOD(target, IE.IE_SETTRAPS, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_to_hit_bonus_modifier (op 0x116 "ToHitBonusModifier", FXOpcodes.cpp:7570).
+function fxToHitBonus(_o, target, fx) {
+	STAT_MOD(target, IE.IE_HITBONUS, fx);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1814,6 +1832,9 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ToHitModifier", wrap(fxToHit), EFFECT_FLAGS.SPECIAL_UNDO),
 		makeEffectDesc("MovementRateModifier", wrap(fxMovementRate), 0),
 		makeEffectDesc("CastingSpeedModifier", wrap(fxCastingSpeed), 0),
+		makeEffectDesc("MinimumHPModifier", wrap(fxMinimumHP), 0),
+		makeEffectDesc("SetTrapsModifier", wrap(fxSetTraps), 0),
+		makeEffectDesc("ToHitBonusModifier", wrap(fxToHitBonus), EFFECT_FLAGS.SPECIAL_UNDO),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
