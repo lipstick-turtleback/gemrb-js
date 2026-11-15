@@ -96,6 +96,7 @@ export class AreaMap extends Scriptable {
 		this.masterArea = services.masterArea ?? services.game?.masterArea(name) ?? false; // Map.cpp:198
 		// Map.h — the area type flags (AT_*), loaded from the ARE header.
 		this.AreaType = services.AreaType ?? services.area?.areaType ?? 0;
+		this.DayNight = services.DayNight ?? false; // Map.h — current day/night tileset
 		this.AreaFlags = services.AreaFlags ?? services.area?.areaFlags ?? 0;
 		this.entrances = [];
 		this.spawns = (services.spawns ?? services.areaEntities?.spawns ?? []).map(
@@ -1000,6 +1001,30 @@ export class AreaMap extends Scriptable {
 	/** FillExplored and ExploreTile (Map.cpp:3012–3030). */
 	fillExplored(explored) {
 		this.exploredBitmap?.fill(explored ? 0xff : 0);
+	}
+
+	/** AutoLockDoors (Map.cpp) — delegate to the tilemap. */
+	autoLockDoors(svc = {}) {
+		this.tileMap?.autoLockDoors(svc);
+	}
+
+	/**
+	 * ChangeMap (Map.cpp:3449–3468) — swap the day/night tileset for extended-
+	 * night areas; the lightmap/minimap/tileset reload rides a seam. Returns true
+	 * only when the area truly changed its tileset.
+	 */
+	changeMap(dayOrNight) {
+		// no need of change if the area is not extended night
+		if (!(this.AreaType & AREA_TYPE.EXTENDED_NIGHT)) return false;
+		// no need of change if the area already has the right tilemap
+		if (this.DayNight === dayOrNight && this.tileMap) return false;
+		const ok = this.services.changeMapTileset?.(this, dayOrNight);
+		if (!ok && !dayOrNight) {
+			// invalid night lightmap, fall back to day lightmap
+			this.services.changeMapTileset?.(this, true);
+		}
+		this.DayNight = dayOrNight;
+		return true;
 	}
 
 	exploreTile(point, fogOnly) {

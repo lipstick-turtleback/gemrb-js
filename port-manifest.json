@@ -1804,7 +1804,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 643,
+			"round": 648,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1821,10 +1821,11 @@
 				"packages/engine/test/rest-interrupt.test.js",
 				"packages/engine/test/rest-completion.test.js",
 				"packages/engine/test/batch60-game.test.js",
-				"packages/engine/test/fxopcodes.test.js"
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/batch272-rest-doors-map.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643).",
+			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648).",
 			"purpose": "Party state, area orchestration, time, scripted events, and rest.",
 			"portPercent": 71
 		},
@@ -2929,8 +2930,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages + AddProjectile/SeeSpellCast + GetScriptable(Point)",
-			"round": 549,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages + AddProjectile/SeeSpellCast + GetScriptable(Point) AutoLockDoors/ChangeMap (Map.cpp:3449, r648).",
+			"round": 648,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2949,7 +2950,8 @@
 				"packages/engine/test/rest-interrupt.test.js",
 				"packages/engine/test/batch61-map.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
-				"packages/engine/test/batch82-cast-end.test.js"
+				"packages/engine/test/batch82-cast-end.test.js",
+				"packages/engine/test/batch272-rest-doors-map.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
 			"portPercent": 65
@@ -3709,11 +3711,12 @@
 			"wave": 2,
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Door.js",
-			"round": 564,
+			"round": 648,
 			"notes": "open/close/lock state + REVERSE_DOOR + Visible/secret detection + GetCursor/HitTest + TryBashLock/TryPickLock/TryUnlock + CanDetectTrap; tile-overlay/wall-polygon rendering + impeded blocks host-side",
 			"tests": [
 				"packages/engine/test/batch67-door.test.js",
-				"packages/engine/test/stat-trigger-links.test.js"
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/batch272-rest-doors-map.test.js"
 			],
 			"portPercent": 70
 		},
@@ -4617,9 +4620,10 @@
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/walk-step.test.js",
-				"packages/engine/test/batch66-tilemap.test.js"
+				"packages/engine/test/batch66-tilemap.test.js",
+				"packages/engine/test/batch272-rest-doors-map.test.js"
 			],
-			"round": 531,
+			"round": 648,
 			"portPercent": 65
 		},
 		"core/TileMap.h": {
@@ -6692,7 +6696,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 647,
+		"round": 648,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
@@ -6702,14 +6706,6 @@
 			"priority": "P2",
 			"title": "Authored encounter-area loading (retail data)",
 			"detail": "Random encounters spawn synthetic monsters; retail WMP encounter areas need the real ARE load path.",
-			"source": "gameplay-gap-review.md P2"
-		},
-		{
-			"id": "party-rest-orchestration",
-			"priority": "P2",
-			"title": "AdvanceTime limbs: door closing and map transitions",
-			"detail": "CastOnRest, rest dreams and healed-message protection landed r376 (Rest.js, Game.js). AdvanceTime still defers door closing and map/tileset transitions (Game.cpp:1429–1513).",
-			"cites": ["Game.cpp:1429–1513"],
 			"source": "gameplay-gap-review.md P2"
 		},
 		{

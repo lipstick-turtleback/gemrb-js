@@ -600,6 +600,14 @@ export class Game extends Scriptable {
 		return table?.queryField(row, 0) ?? "********";
 	}
 
+	/** Day/night transition movie (Game.cpp:86–97,1496–1513) — restmov cols 1/2. */
+	getDayNightMovie(map, day) {
+		const areatype = ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3;
+		const table =
+			this.services.gameData?.loadTable?.("restmov", true) ?? this.services.loadTable?.("restmov");
+		return table?.queryField(areatype, day ? 1 : 2) ?? "********";
+	}
+
 	/** PlayerDream and TextDream (Game.cpp:1705–1741,1971–1980). */
 	playRestDream(dream, map) {
 		if (dream < 0) return false;
@@ -684,7 +692,7 @@ export class Game extends Scriptable {
 		return cutscene;
 	}
 
-	/** AdvanceTime (Game.cpp:1429–1494). Map transitions and door closing remain separate. */
+	/** AdvanceTime (Game.cpp:1429–1513) — incl. door closing + day/night tileset transition. */
 	advanceTime(ticks, fatigue = true) {
 		const hourSize = this.time.hour_size;
 		const before = Math.trunc(this.gameTime / hourSize);
@@ -709,6 +717,9 @@ export class Game extends Scriptable {
 				else if (conRate) pc.heal(Math.trunc(ticks / conRate));
 			}
 			if (healOnly) return;
+			// bg1 also closed doors
+			map?.autoLockDoors(this.svc());
+			// teleport the familiar to the protagonist, sometimes
 			if (map?.AreaType & AREA_TYPE.DAYNIGHT && this.pcs[0]) {
 				this.moveFamiliars(map.getScriptRef(), this.pcs[0].Pos, -1);
 			}
@@ -719,6 +730,12 @@ export class Game extends Scriptable {
 				pc.Timers.lastRested = ((pc.Timers.lastRested ?? 0) + ticks) >>> 0;
 				pc.Timers.lastFatigueCheck = ((pc.Timers.lastFatigueCheck ?? 0) + ticks) >>> 0;
 			}
+		}
+		// change the tileset if needed; play the daylight transition movie only
+		// when the area truly changed its tileset (not for scripted DayNight)
+		if (map?.changeMap(this.isDay())) {
+			if (!fatigue) return;
+			this.services.playMovie?.(this.getDayNightMovie(map, this.isDay()));
 		}
 	}
 

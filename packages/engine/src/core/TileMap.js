@@ -28,6 +28,16 @@ export class TileMap {
 		return this.doors;
 	}
 
+	/** AutoLockDoors (TileMap.cpp:113–122) — bg1 random door closing on rest. */
+	autoLockDoors(svc = {}) {
+		if (!svc.hasFeature?.(75 /* GFFlags.RANDOM_BANTER_DIALOGS */)) return;
+		for (const door of this.doors) {
+			if (door.cantAutoClose?.()) continue;
+			if (svc.roll?.(1, 2, -1)) continue; // just a guess
+			door.setDoorOpen?.(false, false, 0);
+		}
+	}
+
 	getContainers() {
 		return this.containers;
 	}

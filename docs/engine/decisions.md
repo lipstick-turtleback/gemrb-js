@@ -3115,3 +3115,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   LR_NEGATIVE lucky roll vs the detect-illusion skill, then CureInvisibility +
   RemoveLevelEffects over levels 0-8 for the illusion school (5). The earlier
   FindTraps seam test was updated to the new door seam — 1 new test group.
+
+## 2026-11-15 — round 648: rest door-closing + tileset transition (Batch 272, P2 leaf)
+
+- Completed the P2 party-rest-orchestration leaf: Door.cantAutoClose (Door.h:110),
+  TileMap.autoLockDoors (TileMap.cpp:113, the bg1 RANDOM_BANTER_DIALOGS random
+  closing), Map.autoLockDoors/changeMap (Map.cpp:3449, the extended-night tileset
+  swap with the day-lightmap fallback, the reload rides a seam), and wired
+  Game.advanceTime to close doors + play the day/night transition movie
+  (restmov.2da cols 1/2 via getDayNightMovie), suppressed for scripted changes —
+  1 new test group (batch272).

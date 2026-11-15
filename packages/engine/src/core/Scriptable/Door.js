@@ -74,6 +74,11 @@ export class Door extends Highlightable {
 		return Boolean(this.Flags & DOOR_LOCKED);
 	}
 
+	/** CantAutoClose (Door.h:110). */
+	cantAutoClose() {
+		return Boolean(this.Flags & (DOOR_CANTCLOSE | DOOR_LOCKED));
+	}
+
 	/** SetDoorOpen (Door.cpp) — the blocking-actor push is a host seam. */
 	setDoorOpen(open, playsound = false, openerID = 0, addTrigger = true) {
 		if (open) this.Flags |= DOOR_OPEN;
