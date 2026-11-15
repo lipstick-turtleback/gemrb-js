@@ -3988,3 +3988,80 @@ test("Spell:Learn handler toggles LS_STATS (FXOpcodes.cpp:4787)", async () => {
 		.fn(a, a, fx({ Resource: "SPWI112", Parameter1: LS_STATS }));
 	assert.deepEqual(calls.at(-1), ["SPWI112", 0], "Parameter1 LS_STATS → off");
 });
+
+// ── presentation opcodes (round 619) ────────────────────────────────────────
+
+test("PlaySound/DisplayString dead veto + seams (FXOpcodes.cpp:5299,4522)", () => {
+	const reg = buildRegistry();
+	const sounds = [];
+	const strings = [];
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		playSound: (r) => sounds.push(r),
+		displayStringName: (s) => strings.push(s),
+	};
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// PlaySound: dead veto
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D("PlaySound").fn(dead, dead, fx({ Resource: "GORE" })), FX_RESULT.NOT_APPLIED);
+	assert.equal(sounds.length, 0);
+	// PlaySound: alive → sound
+	const a = wiredActor(reg);
+	D("PlaySound").fn(a, a, fx({ Resource: "GORE" }));
+	assert.deepEqual(sounds, ["GORE"]);
+	// DisplayString: dead veto
+	assert.equal(D("DisplayString").fn(dead, dead, fx({ Parameter1: 100 })), FX_RESULT.NOT_APPLIED);
+	// DisplayString: alive → display
+	D("DisplayString").fn(a, a, fx({ Parameter1: 100, Resource: "" }));
+	assert.deepEqual(strings, [100]);
+	// DisplayString: protection guard suppresses
+	const b = wiredActor(reg);
+	b.fxqueue = { hasEffectWithParamPair: () => true };
+	D("DisplayString").fn(b, b, fx({ Parameter1: 200, Resource: "" }));
+	assert.deepEqual(strings, [100], "guarded display suppressed");
+});
+
+test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const shakes = [];
+	const sparkles = [];
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime: 0 },
+		time: { round_size: 60 },
+		setScreenShake: (x, y, c) => shakes.push([x, y, c]),
+		sparkle: (...a) => sparkles.push(a),
+	};
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ScreenShake mode 0: x=y=Parameter1
+	const a = wiredActor(reg);
+	D("ScreenShake").fn(
+		a,
+		a,
+		fx({ Parameter1: 5, Parameter2: 0, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+	);
+	assert.deepEqual(shakes.at(-1), [5, 5, 60]);
+	// ScreenShake mode 2: split x/y
+	D("ScreenShake").fn(
+		a,
+		a,
+		fx({ Parameter1: (3 << 16) | 7, Parameter2: 2, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+	);
+	assert.deepEqual(shakes.at(-1), [7, 3, 60]);
+	// Sparkle: no map → APPLIED, no sparkle
+	const noMap = wiredActor(reg);
+	assert.equal(D("Sparkle").fn(noMap, noMap, fx({})), FX_RESULT.APPLIED);
+	assert.equal(sparkles.length, 0);
+	// Sparkle: with map → sparkle seam
+	const withMap = wiredActor(reg);
+	withMap.setMap({});
+	D("Sparkle").fn(withMap, withMap, fx({ Parameter1: 1 }));
+	assert.equal(sparkles.length, 1);
+	// PlayVisualEffect: dead veto
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D("PlayVisualEffect").fn(dead, dead, fx({})), FX_RESULT.NOT_APPLIED);
+	// VisualSpellHit: no map → NOT_APPLIED
+	assert.equal(D("VisualSpellHit").fn(noMap, noMap, fx({})), FX_RESULT.NOT_APPLIED);
+});

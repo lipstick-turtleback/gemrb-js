@@ -2814,3 +2814,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   learn display + XP reward via shareXP; the IWD2 kit/book-mask lookups and the
   presentation ride seams) and fx_learn_spell (op 0x92 Spell:Learn, Parameter1
   XOR LS_STATS) — 2 more test groups. FXOpcodes.cpp 84% → 85% (234/377).
+
+## 2026-11-15 — round 619: presentation opcodes (Batch 243)
+
+- Ported 6 presentation opcodes riding host seams (rule 5): PlaySound (0xac,
+  dead veto + spatial sound), DisplayString (0x8b, dead veto + the
+  protection-from-display-string guard + the src/2da random-text seams),
+  ScreenShake (0x10d, the shake vector by mode 0/1/2), Sparkle (0x29, map
+  sparkle), PlayVisualEffect (0xd6, dead veto + Protection:Animation suppression
+  - VVC playback), VisualSpellHit (0x8d, the shtable VVC) — 2 more test groups.
+    FXOpcodes.cpp 85% → 87% (240/377).

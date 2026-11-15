@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 85% (partial)
+// Readiness: 87% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2589,6 +2589,100 @@ function fxLearnSpell(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_playsound (op 0xac, FXOpcodes.cpp:5299) — spatial sound; instant.
+function fxPlaySound(_o, target, fx, ctx) {
+	if (target && target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	ctx.playSound?.(fx.Resource, target);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_display_string (op 0x8b, FXOpcodes.cpp:4522) — the strref display with the
+// protection-from-display-string guard; the src/2da random text rides seams.
+function fxDisplayString(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	if (fx.Resource) {
+		const str = ctx.getRandomSrcRef?.(fx.Resource);
+		if (str != null) {
+			if (fx.IsVariable) {
+				ctx.playSound?.(str, target); // mrttaunt: sound only
+			} else {
+				fx.Parameter1 = str;
+				ctx.displayStringCore?.(target, str);
+			}
+			return FX_RESULT.NOT_APPLIED;
+		}
+		const rnd = ctx.getRandomListRef?.(fx.Resource);
+		if (rnd != null) fx.Parameter1 = rnd;
+	}
+	const guarded = target.fxqueue?.hasEffectWithParamPair?.(
+		ctx.resolveEffect("Protection:DisplayString"),
+		fx.Parameter1,
+		0,
+	);
+	if (!guarded) ctx.displayStringName?.(fx.Parameter1, target);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_screenshake (op 0x10d, FXOpcodes.cpp:7351) — the shake vector by mode.
+function fxScreenShake(_o, target, fx, ctx) {
+	const game = ctx.game ?? target?.services?.game;
+	const count =
+		fx.TimingMode !== FX_DURATION.INSTANT_PERMANENT
+			? fx.Duration - (game?.gameTime ?? 0)
+			: (ctx.time?.round_size ?? 0);
+	let x;
+	let y;
+	switch (fx.Parameter2) {
+		default:
+		case 0:
+			x = fx.Parameter1;
+			y = fx.Parameter1;
+			break;
+		case 1:
+			x = fx.Parameter1;
+			y = -(fx.Parameter1 | 0);
+			break;
+		case 2: // gemrb addition
+			x = fx.Parameter1 & 0xffff;
+			y = fx.Parameter1 >> 16;
+			break;
+	}
+	ctx.setScreenShake?.(x, y, count);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_sparkle (op 0x29, FXOpcodes.cpp:2274) — map sparkle (presentation seam).
+function fxSparkle(_o, target, fx, ctx) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	ctx.sparkle?.(map, fx.Duration, fx.Parameter1, fx.Parameter2, fx.Pos, fx.Parameter3);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_play_visual_effect (op 0xd6, FXOpcodes.cpp:6123) — VVC playback; dead
+// actors lose it, the sticky mode reactivates existing cells.
+function fxPlayVisualEffect(_o, target, fx, ctx) {
+	if (!target || target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	if (
+		target.fxqueue?.hasEffectWithResource?.(ctx.resolveEffect("Protection:Animation"), fx.Resource)
+	) {
+		return FX_RESULT.APPLIED; // suppressed by opcode 0x128
+	}
+	ctx.playVVC?.(target, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_visual_spell_hit (op 0x8d, FXOpcodes.cpp:4610) — the shtable VVC by type.
+function fxVisualSpellHit(_o, target, fx, ctx) {
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	ctx.playSpellHit?.(target, fx.Parameter2, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3138,6 +3232,12 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Spell:Remove", wrap(fxRemoveSpell), 0),
 		makeEffectDesc("Spell:Learn", wrap(fxLearnSpell), 0),
 		makeEffectDesc("TimelessState", wrap(fxTimeless), 0),
+		makeEffectDesc("PlaySound", wrap(fxPlaySound), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("DisplayString", wrap(fxDisplayString), 0),
+		makeEffectDesc("ScreenShake", wrap(fxScreenShake), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("Sparkle", wrap(fxSparkle), 0),
+		makeEffectDesc("PlayVisualEffect", wrap(fxPlayVisualEffect), EFFECT_FLAGS.REINIT_ON_LOAD),
+		makeEffectDesc("VisualSpellHit", wrap(fxVisualSpellHit), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
