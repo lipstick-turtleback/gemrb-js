@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Highlightable.cpp core/Scriptable/Highlightable.h
 // Purpose: Highlightable implementation for world entities and their state.
-// Readiness: 85% (partial) / 90% (partial)
+// Readiness: 87% (partial) / 90% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 import { IE } from "../../includes/ie_stats.js";
 import { GFFlags } from "../globals.js";
 import { Point } from "../Region.js";
+import { BlitFlags } from "../Sprite2D.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
 
 export class Highlightable extends Scriptable {
@@ -209,8 +210,22 @@ export class Highlightable extends Scriptable {
 		this.immediateEvent();
 	}
 
-	/** DrawOutline (Highlightable.cpp) — STUB, not yet ported. */
+	/** DrawOutline (Highlightable.cpp:26–44) — mechanical port, unverified (host polygon). */
 	drawOutline(origin) {
-		console.warn("not implemented: Highlightable.DrawOutline");
+		console.warn("unverified, mechanically translated: Highlightable.DrawOutline");
+		if (!this.outline) return;
+		const o = new Point(
+			this.outline.BBox.origin.x - origin.x,
+			this.outline.BBox.origin.y - origin.y,
+		);
+		const highlightOutlineOnly = this.svc().hasFeature(GFFlags.HIGHLIGHT_OUTLINE_ONLY);
+		const pstStateFlags = this.svc().hasFeature(GFFlags.PST_STATE_FLAGS);
+		if (!highlightOutlineOnly) {
+			const flag = BlitFlags.HALFTRANS | (pstStateFlags ? BlitFlags.MOD : BlitFlags.BLENDED);
+			this.services.drawPolygon?.(this.outline, o, this.outlineColor, true, flag);
+		}
+		if (highlightOutlineOnly || !pstStateFlags) {
+			this.services.drawPolygon?.(this.outline, o, this.outlineColor, false);
+		}
 	}
 }

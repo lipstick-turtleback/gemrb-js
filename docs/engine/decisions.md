@@ -1343,3 +1343,23 @@ Weapon/anim/recharge flag constants inlined as numeric literals with cites
 (WEAPON_*, IE_ANI_WEAPON_*, IE_ITEM_*). Full suite (3195) + lint + web build stay
 green. Inventory.cpp portPercent 62→68. Running totals: 47 mechanical ports,
 386 untouched stubs.
+
+## 2026-11-15 — round 679: bulk mechanical translation — rendering/host seams
+
+Continued the bulk mechanical translation (owner strategy): **23 methods** across
+the smaller remaining files, all marked `unverified, mechanically translated:`:
+
+- Video 12 — the drawing primitives (DrawRect/DrawCircle/DrawEllipse/DrawLine/
+  DrawLines/DrawPoint/DrawPoints/DrawPolygon) apply `ApplyFlagsForColor` then
+  delegate to the host `*Imp`; BlitSprite does the clip math then delegates;
+  BlitGameSpriteWithPalette swaps the palette around BlitGameSprite;
+  SpriteScaleDown uses the ported SpriteGetPixelSum; SwapBuffers drains the
+  buffer stack + fps cap.
+- FogRenderer 8 — LoadFogSprites, DrawFogCellBAM, DrawFogCellByDirection,
+  DrawFogCellByDirectionBAMs (the direction switch), DrawFogCellVertices,
+  DrawFogSmoothing, DrawVPBorder, SetFogVerticesByOrigin (24-vertex triangle fan).
+  Added a `services` ctor param + Color import for the host raster delegations.
+- GameScript.CacheScript, Container.Draw, Highlightable.DrawOutline (1 each).
+  Full suite (3195) + lint + web build stay green. portPercent nudged: Video 78→85,
+  FogRenderer 50→62, Container 80→82, Highlightable 85→87, GameScript 90→91.
+  Running totals: 70 mechanical ports, 363 untouched stubs.

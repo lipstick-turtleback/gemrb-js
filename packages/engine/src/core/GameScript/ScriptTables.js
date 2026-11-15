@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.cpp
 // Purpose: Build BCS action, trigger, and object dispatch from IDS tables.
-// Readiness: 90% (partial)
+// Readiness: 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

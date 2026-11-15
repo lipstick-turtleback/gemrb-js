@@ -1761,9 +1761,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/FogRenderer.js",
 			"tests": ["packages/engine/test/batch53-fogrenderer.test.js"],
-			"round": 447,
-			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs",
-			"portPercent": 50
+			"round": 679,
+			"notes": "FogMapData + FogPoint + FogDirection + BAM_FLAGS + ConvertFogPointToScreen/IsUncovered + DrawFog (cell iteration + horizontal coalescing); FillFog/DrawVisibleCell/DrawExploredCell/DrawVPBorders are host raster stubs. DrawFogCellBAM/DrawFogCellByDirection/DrawFogCellByDirectionBAMs/DrawFogCellVertices/DrawFogSmoothing/DrawVPBorder/LoadFogSprites/SetFogVerticesByOrigin mechanically translated (unverified, r679).",
+			"portPercent": 62
 		},
 		"core/FogRenderer.h": {
 			"loc": 127,
@@ -1952,9 +1952,9 @@
 				"packages/engine/test/rest-interrupt.test.js",
 				"packages/engine/test/script-variables.test.js"
 			],
-			"round": 563,
-			"notes": "Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym, SetupTriggers/Actions/Objects/OverrideActions/OverrideTriggers/SavedTriggers, InitializeObjectIDS/DialogObjectIDS (ScriptTables.js); GameScript ctor/Update/EvaluateAllBlocks/ExecuteString/EvaluateString/ExecuteAction with HandleActionOverride/CheckSleep/CheckDead exceptions (GameScript.js); Condition::Evaluate (OR blocks + EFFICIENT_OR)/Trigger::Evaluate (TF_NEGATE)/ResponseSet::Execute/Response::Execute; CacheScript + record parsing + Object::isNull (ParseBCS.js); GenerateAction/Trigger/Direct (ParseText.js). Remaining: Trigger::dump/Action::dump/printFunction/PrintAction debug dumps + CleanupIEScript (host/debug).",
-			"portPercent": 90
+			"round": 679,
+			"notes": "Essentially complete: FindLink/FindIdentifier/LoadActionFlags/CheckSynonym, SetupTriggers/Actions/Objects/OverrideActions/OverrideTriggers/SavedTriggers, InitializeObjectIDS/DialogObjectIDS (ScriptTables.js); GameScript ctor/Update/EvaluateAllBlocks/ExecuteString/EvaluateString/ExecuteAction with HandleActionOverride/CheckSleep/CheckDead exceptions (GameScript.js); Condition::Evaluate (OR blocks + EFFICIENT_OR)/Trigger::Evaluate (TF_NEGATE)/ResponseSet::Execute/Response::Execute; CacheScript + record parsing + Object::isNull (ParseBCS.js); GenerateAction/Trigger/Direct (ParseText.js). GameScript::CacheScript mechanically translated (unverified, r679). Remaining: Trigger::dump/Action::dump/printFunction/PrintAction debug dumps + CleanupIEScript (host/debug).",
+			"portPercent": 91
 		},
 		"core/GameScript/GameScript.h": {
 			"loc": 1457,
@@ -3714,9 +3714,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Scriptable/Container.js",
 			"round": 530,
-			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw/RefreshGroundIcons rendering host-side",
+			"notes": "lock flags + AddItem/RemoveItem ground-pile refresh + GetCursor + CanDetectTrap + TryPickLock/TryBashLock/TryUnlock overrides; Draw mechanically translated (unverified, r679); RefreshGroundIcons rendering host-side",
 			"tests": ["packages/engine/test/batch65-container.test.js"],
-			"portPercent": 80
+			"portPercent": 82
 		},
 		"core/Scriptable/Container.h": {
 			"loc": 66,
@@ -3770,8 +3770,8 @@
 				"packages/engine/test/batch63-highlightable.test.js",
 				"packages/engine/test/stat-trigger-links.test.js"
 			],
-			"round": 564,
-			"portPercent": 85
+			"round": 679,
+			"portPercent": 87
 		},
 		"core/Scriptable/Highlightable.h": {
 			"loc": 64,
@@ -4842,9 +4842,9 @@
 			"status": "partial",
 			"target": "packages/engine/src/core/Video/Video.js",
 			"tests": ["packages/engine/test/batch52-video.test.js"],
-			"round": 665,
-			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; not unported engine behavior.",
-			"portPercent": 78
+			"round": 679,
+			"notes": "COMPLETE on the engine side (re-assessed r665): BufferFormat + buffer stack + stencil + ClippedDrawingRect + display/clip/fullscreen + ApplyFlagsForColor/SpriteGetPixelSum (gamma tables) all ported. The 12 drawing primitives (Blit*/Draw*/SpriteScaleDown/SwapBuffers) are the host video-driver seam (rule 5) — GemRB implements them in the SDLVideo plugin, the port in the host canvas; mechanically translated as host-driver delegations (unverified, r679).",
+			"portPercent": 85
 		},
 		"core/Video/Video.h": {
 			"loc": 211,
@@ -6727,7 +6727,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 678,
+		"round": 679,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

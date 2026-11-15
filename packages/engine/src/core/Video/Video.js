@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Video/Video.cpp core/Video/Video.h
 // Purpose: Video implementation for video and raster services.
-// Readiness: 78% (partial) / 60% (partial)
+// Readiness: 85% (partial) / 60% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -184,65 +184,136 @@ export class Video {
 		);
 	}
 
-	/** BlitGameSpriteWithPalette (Video.cpp) — STUB, not yet ported. */
+	/** BlitGameSpriteWithPalette (Video.cpp:204–215) — mechanical port, unverified. */
 	blitGameSpriteWithPalette(spr, pal, p, flags, tint) {
-		console.warn("not implemented: Video.BlitGameSpriteWithPalette");
+		console.warn("unverified, mechanically translated: Video.BlitGameSpriteWithPalette");
+		if (pal) {
+			const oldpal = spr.getPalette?.();
+			spr.setPalette?.(pal);
+			this.blitGameSprite?.(spr, p, flags, tint);
+			spr.setPalette?.(oldpal);
+		} else {
+			this.blitGameSprite?.(spr, p, flags, tint);
+		}
 	}
 
-	/** BlitSprite (Video.cpp) — STUB, not yet ported. */
+	/** BlitSprite (Video.cpp:178–202) — mechanical port, unverified (host BlitSpriteImp). */
 	blitSprite(spr, p, clip, flags) {
-		console.warn("not implemented: Video.BlitSprite");
+		console.warn("unverified, mechanically translated: Video.BlitSprite");
+		const dst = new Region(
+			p.x - spr.Frame.origin.x,
+			p.y - spr.Frame.origin.y,
+			spr.Frame.size.w,
+			spr.Frame.size.h,
+		);
+		const fClip = this.clippedDrawingRect(dst, clip);
+		if (fClip.size.isInvalid()) return; // already know the blit fails
+		const src = new Region(0, 0, spr.Frame.w, spr.Frame.h);
+		// adjust the src region to account for the clipping
+		src.x += fClip.x - dst.x; // left edge
+		src.w -= dst.w - fClip.w; // right edge
+		src.y += fClip.y - dst.y; // top edge
+		src.h -= dst.h - fClip.h; // bottom edge
+		// re-add the Pos because the next (public) stage removes it again
+		fClip.x += spr.Frame.x;
+		fClip.y += spr.Frame.y;
+		this.services.blitSpriteImp?.(spr, src, fClip, flags | BlitFlags.BLENDED);
 	}
 
-	/** DrawCircle (Video.cpp) — STUB, not yet ported. */
+	/** DrawCircle (Video.cpp:316–320) — mechanical port, unverified (host DrawCircleImp). */
 	drawCircle(origin, r, color, flags) {
-		console.warn("not implemented: Video.DrawCircle");
+		console.warn("unverified, mechanically translated: Video.DrawCircle");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawCircleImp?.(origin, r, c.color, c.flags);
 	}
 
-	/** DrawEllipse (Video.cpp) — STUB, not yet ported. */
+	/** DrawEllipse (Video.cpp:322–326) — mechanical port, unverified (host DrawEllipseImp). */
 	drawEllipse(rect, color, flags) {
-		console.warn("not implemented: Video.DrawEllipse");
+		console.warn("unverified, mechanically translated: Video.DrawEllipse");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawEllipseImp?.(rect, c.color, c.flags);
 	}
 
-	/** DrawLine (Video.cpp) — STUB, not yet ported. */
+	/** DrawLine (Video.cpp:334–338) — mechanical port, unverified (host DrawLineImp). */
 	drawLine(p1, p2, color, flags) {
-		console.warn("not implemented: Video.DrawLine");
+		console.warn("unverified, mechanically translated: Video.DrawLine");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawLineImp?.(p1, p2, c.color, c.flags);
 	}
 
-	/** DrawLines (Video.cpp) — STUB, not yet ported. */
+	/** DrawLines (Video.cpp:340–344) — mechanical port, unverified (host DrawLinesImp). */
 	drawLines(points, color, flags) {
-		console.warn("not implemented: Video.DrawLines");
+		console.warn("unverified, mechanically translated: Video.DrawLines");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawLinesImp?.(points, c.color, c.flags);
 	}
 
-	/** DrawPoint (Video.cpp) — STUB, not yet ported. */
+	/** DrawPoint (Video.cpp:304–308) — mechanical port, unverified (host DrawPointImp). */
 	drawPoint(p, color, flags) {
-		console.warn("not implemented: Video.DrawPoint");
+		console.warn("unverified, mechanically translated: Video.DrawPoint");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawPointImp?.(p, c.color, c.flags);
 	}
 
-	/** DrawPoints (Video.cpp) — STUB, not yet ported. */
+	/** DrawPoints (Video.cpp:310–314) — mechanical port, unverified (host DrawPointsImp). */
 	drawPoints(points, color, flags) {
-		console.warn("not implemented: Video.DrawPoints");
+		console.warn("unverified, mechanically translated: Video.DrawPoints");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawPointsImp?.(points, c.color, c.flags);
 	}
 
-	/** DrawPolygon (Video.cpp) — STUB, not yet ported. */
+	/** DrawPolygon (Video.cpp:328–332) — mechanical port, unverified (host DrawPolygonImp). */
 	drawPolygon(poly, origin, color, fill, flags) {
-		console.warn("not implemented: Video.DrawPolygon");
+		console.warn("unverified, mechanically translated: Video.DrawPolygon");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawPolygonImp?.(poly, origin, c.color, fill, c.flags);
 	}
 
-	/** DrawRect (Video.cpp) — STUB, not yet ported. */
+	/** DrawRect (Video.cpp:298–302) — mechanical port, unverified (host DrawRectImp). */
 	drawRect(rgn, color, fill, flags) {
-		console.warn("not implemented: Video.DrawRect");
+		console.warn("unverified, mechanically translated: Video.DrawRect");
+		const c = applyFlagsForColor(color, flags);
+		this.services.drawRectImp?.(rgn, c.color, fill, c.flags);
 	}
 
-	/** SpriteScaleDown (Video.cpp) — STUB, not yet ported. */
+	/** SpriteScaleDown (Video.cpp:217–240) — mechanical port, unverified (host CreateSprite). */
 	spriteScaleDown(sprite, ratio) {
-		console.warn("not implemented: Video.SpriteScaleDown");
-		return null;
+		console.warn("unverified, mechanically translated: Video.SpriteScaleDown");
+		const scaledFrame = new Region(sprite.Frame);
+		scaledFrame.w = Math.floor(scaledFrame.w / ratio);
+		scaledFrame.h = Math.floor(scaledFrame.h / ratio);
+		const pixels = new Uint32Array(scaledFrame.w * scaledFrame.h);
+		let i = 0;
+		for (let y = 0; y < scaledFrame.h; y++) {
+			for (let x = 0; x < scaledFrame.w; x++) {
+				const c = this.spriteGetPixelSum(sprite, x, y, ratio);
+				pixels[i++] = c.r + (c.g << 8) + (c.b << 16) + (c.a << 24);
+			}
+		}
+		return this.services.createSprite?.(scaledFrame, pixels) ?? null;
 	}
 
-	/** SwapBuffers (Video.cpp) — STUB, not yet ported. */
+	/** SwapBuffers (Video.cpp:121–146) — mechanical port, unverified (host SwapBuffersImp). */
 	swapBuffers(fpscap) {
-		console.warn("not implemented: Video.SwapBuffers");
-		return 0;
+		console.warn("unverified, mechanically translated: Video.SwapBuffers");
+		this.services.swapBuffersImp?.(this.drawingBuffers);
+		this.drawingBuffers.length = 0;
+		this.drawingBuffer = null;
+		this.setScreenClip(null);
+		let cap = fpscap;
+		const deviceCap = this.services.getVirtualRefreshCap?.() ?? 0;
+		if (deviceCap > 0) cap = cap > 0 ? Math.min(deviceCap, cap) : deviceCap;
+		if (cap > 0) {
+			const lim = Math.floor(1000 / cap);
+			let time = this.services.getMilliseconds?.() ?? 0;
+			if (time - (this._lastTime ?? 0) < lim) {
+				this.services.wait?.(lim - (time - (this._lastTime ?? 0)));
+				time = this.services.getMilliseconds?.() ?? 0;
+			}
+			this._lastTime = time;
+		} else {
+			this._lastTime = this.services.getMilliseconds?.() ?? 0;
+		}
+		return this.services.pollEvents?.() ?? 0;
 	}
 }

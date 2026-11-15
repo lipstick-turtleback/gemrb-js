@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/FogRenderer.cpp core/FogRenderer.h
 // Purpose: FogRenderer implementation for core engine behavior.
-// Readiness: 50% (partial)
+// Readiness: 62% (partial) / 50% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,6 +20,7 @@
 // becomes a plain array indexed by the Direction value.
 
 import { BasePoint, Point } from "./Region.js";
+import { Color } from "./RGBAColor.js";
 import { BlitFlags } from "./Sprite2D.js";
 
 /** FogMapData (FogRenderer.h:20–42). */
@@ -86,7 +87,8 @@ export const TRANSPARENT_FOG = BlitFlags.HALFTRANS | BlitFlags.BLENDED; // FogRe
 
 /** FogRenderer (FogRenderer.h:62–120) — the coordinate/mask slice. */
 export class FogRenderer {
-	constructor(doBAMRendering = false) {
+	constructor(doBAMRendering = false, services = {}) {
+		this.services = services;
 		this.videoCanRenderGeometry = !doBAMRendering; // FogRenderer.cpp:38–44
 		this.start = new FogPoint(0, 0);
 		this.p0 = new Point(0, 0);
@@ -200,46 +202,172 @@ export class FogRenderer {
 	/** DrawVPBorders (FogRenderer.cpp:343–387) — host raster. */
 	drawVPBorders() {}
 
-	/** DrawFogCellBAM (FogRenderer.cpp) — STUB, not yet ported. */
+	/** DrawFogCellBAM (FogRenderer.cpp:186–189) — mechanical port, unverified (host blit). */
 	drawFogCellBAM(p, direction, flags) {
-		console.warn("not implemented: FogRenderer.DrawFogCellBAM");
+		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellBAM");
+		this.services.blitGameSprite?.(this.fogSprites?.[direction], p, flags | BAM_FLAGS[direction]);
 	}
 
-	/** DrawFogCellByDirection (FogRenderer.cpp) — STUB, not yet ported. */
+	/** DrawFogCellByDirection (FogRenderer.cpp:280–289) — mechanical port, unverified. */
 	drawFogCellByDirection(p, direction, flags) {
-		console.warn("not implemented: FogRenderer.DrawFogCellByDirection");
-		return false;
+		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellByDirection");
+		if (this.videoCanRenderGeometry) {
+			this.drawFogCellVertices(p, direction, flags);
+			// accepts any adjacent-direction setup in one call
+			return true;
+		}
+		return this.drawFogCellByDirectionBAMs(p, direction, flags);
 	}
 
-	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp) — STUB, not yet ported. */
+	/** DrawFogCellByDirectionBAMs (FogRenderer.cpp:291–332) — mechanical port, unverified. */
 	drawFogCellByDirectionBAMs(p, direction, flags) {
-		console.warn("not implemented: FogRenderer.DrawFogCellByDirectionBAMs");
-		return false;
+		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellByDirectionBAMs");
+		const D = FogDirection;
+		switch (direction & 0xf) {
+			case D.N:
+			case D.W:
+			case D.NW:
+			case D.S:
+			case D.SW:
+			case D.E:
+			case D.NE:
+			case D.SE:
+				this.drawFogCellBAM(p, direction, flags);
+				return true;
+			case D.N | D.S:
+				this.drawFogCellBAM(p, D.N, flags);
+				this.drawFogCellBAM(p, D.S, flags);
+				return true;
+			case D.NW | D.SW:
+				this.drawFogCellBAM(p, D.NW, flags);
+				this.drawFogCellBAM(p, D.SW, flags);
+				return true;
+			case D.W | D.E:
+				this.drawFogCellBAM(p, D.W, flags);
+				this.drawFogCellBAM(p, D.E, flags);
+				return true;
+			case D.NW | D.NE:
+				this.drawFogCellBAM(p, D.NW, flags);
+				this.drawFogCellBAM(p, D.NE, flags);
+				return true;
+			case D.NE | D.SE:
+				this.drawFogCellBAM(p, D.NE, flags);
+				this.drawFogCellBAM(p, D.SE, flags);
+				return true;
+			case D.SW | D.SE:
+				this.drawFogCellBAM(p, D.SW, flags);
+				this.drawFogCellBAM(p, D.SE, flags);
+				return true;
+			default: // a fully surrounded tile is filled
+				return false;
+		}
 	}
 
-	/** DrawFogCellVertices (FogRenderer.cpp) — STUB, not yet ported. */
+	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — mechanical port, unverified (host geometry). */
 	drawFogCellVertices(p, direction, flags) {
-		console.warn("not implemented: FogRenderer.DrawFogCellVertices");
+		console.warn("unverified, mechanically translated: FogRenderer.DrawFogCellVertices");
+		this.setFogVerticesByOrigin(p);
+		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
+		// don't always make center vertices dark, see below
+		const halvingBits = 1 | (1 << 3) | (1 << 6) | (1 << 9);
+		let fillBits = halvingBits;
+		const D = FogDirection;
+		if ((direction & D.N) !== D.O) fillBits |= (3 << 1) | (1 << 4) | (1 << 11);
+		if ((direction & D.S) !== D.O) fillBits |= (3 << 7) | (1 << 5) | (1 << 10);
+		if ((direction & D.E) !== D.O) fillBits |= (3 << 4) | (1 << 2) | (1 << 7);
+		if ((direction & D.W) !== D.O) fillBits |= (3 << 10) | (1 << 1) | (1 << 8);
+		const baseColor =
+			flags & BlitFlags.HALFTRANS ? new Color(0, 0, 0, 128) : new Color(0, 0, 0, 255);
+		for (let i = 0; i < this.fogColors.length; i++) {
+			this.fogColors[i] = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a);
+			if ((fillBits & (1 << i)) === 0) {
+				// 0xDB6 means all outer vertices are requested (fill); else reduce alpha
+				if (halvingBits & (1 << i) && fillBits !== 0xdb6) {
+					this.fogColors[i].a = Math.floor(baseColor.a / 2);
+				} else {
+					this.fogColors[i].a = 0;
+				}
+			}
+		}
+		this.services.drawRawGeometry?.(this.fogVertices, this.fogColors, BlitFlags.BLENDED);
 	}
 
-	/** DrawFogSmoothing (FogRenderer.cpp) — STUB, not yet ported. */
+	/** DrawFogSmoothing (FogRenderer.cpp:234–278) — mechanical port, unverified (host geometry). */
 	drawFogSmoothing(p, direction, flags, adjacentDir) {
-		console.warn("not implemented: FogRenderer.DrawFogSmoothing");
+		console.warn("unverified, mechanically translated: FogRenderer.DrawFogSmoothing");
+		this.setFogVerticesByOrigin(p);
+		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
+		let fillBits = 0;
+		const D = FogDirection;
+		// adjacentDir checks whether corners were used in the last edge-adjacent pass,
+		// preventing over-blending when a cell has one edge and one corner cover
+		if ((direction & D.NW) === D.NW && !(adjacentDir & D.NW)) fillBits |= (1 << 1) | (1 << 11);
+		if ((direction & D.NE) === D.NE && !(adjacentDir & D.NE)) fillBits |= (1 << 2) | (1 << 4);
+		if ((direction & D.SE) === D.SE && !(adjacentDir & D.SE)) fillBits |= (1 << 5) | (1 << 7);
+		if ((direction & D.SW) === D.SW && !(adjacentDir & D.SW)) fillBits |= (1 << 8) | (1 << 10);
+		const baseColor =
+			flags & BlitFlags.HALFTRANS ? new Color(0, 0, 0, 128) : new Color(0, 0, 0, 255);
+		for (let i = 0; i < this.fogColors.length; i++) {
+			this.fogColors[i] = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a);
+			if ((fillBits & (1 << i)) === 0) this.fogColors[i].a = 0;
+		}
+		this.services.drawRawGeometry?.(this.fogVertices, this.fogColors, BlitFlags.BLENDED);
 	}
 
-	/** DrawVPBorder (FogRenderer.cpp) — STUB, not yet ported. */
+	/** DrawVPBorder (FogRenderer.cpp:334–341) — mechanical port, unverified (host raster). */
 	drawVPBorder(p, direction, r, flags) {
-		console.warn("not implemented: FogRenderer.DrawVPBorder");
+		console.warn("unverified, mechanically translated: FogRenderer.DrawVPBorder");
+		if (this.videoCanRenderGeometry) {
+			this.drawFogCellVertices(p, direction, OPAQUE_FOG);
+		} else {
+			this.services.blitSprite?.(this.fogSprites?.[direction], p, r, flags);
+		}
 	}
 
-	/** LoadFogSprites (FogRenderer.cpp) — STUB, not yet ported. */
+	/** LoadFogSprites (FogRenderer.cpp:17–35) — mechanical port, unverified (host BAM factory). */
 	loadFogSprites() {
-		console.warn("not implemented: FogRenderer.LoadFogSprites");
-		return null;
+		console.warn("unverified, mechanically translated: FogRenderer.LoadFogSprites");
+		const anim = this.services.getFactoryResource?.("fogowar", 0x400 /* IE_BAM_CLASS_ID */, true);
+		if (!anim) return [];
+		const sprites = [];
+		sprites[FogDirection.N] = anim.getFrame?.(0, 0); // horizontal edge
+		sprites[FogDirection.W] = anim.getFrame?.(1, 0); // vertical edge
+		sprites[FogDirection.NW] = anim.getFrame?.(2, 0); // corner
+		sprites[FogDirection.S] = sprites[FogDirection.N];
+		sprites[FogDirection.SW] = sprites[FogDirection.NW];
+		sprites[FogDirection.E] = sprites[FogDirection.W];
+		sprites[FogDirection.NE] = sprites[FogDirection.NW];
+		sprites[FogDirection.SE] = sprites[FogDirection.NE];
+		return sprites;
 	}
 
-	/** SetFogVerticesByOrigin (FogRenderer.cpp) — STUB, not yet ported. */
+	/** SetFogVerticesByOrigin (FogRenderer.cpp:402–428) — mechanical port, unverified. */
 	setFogVerticesByOrigin(p) {
-		console.warn("not implemented: FogRenderer.SetFogVerticesByOrigin");
+		console.warn("unverified, mechanically translated: FogRenderer.SetFogVerticesByOrigin");
+		this.fogVertices ??= new Array(24);
+		const v = this.fogVertices;
+		// triangle fan of 4: center
+		v[0] = v[6] = v[12] = v[18] = p.x + CELL_SIZE / 2;
+		v[1] = v[7] = v[13] = v[19] = p.y + CELL_SIZE / 2;
+		// top (l, r)
+		v[2] = p.x;
+		v[3] = p.y;
+		v[4] = p.x + CELL_SIZE;
+		v[5] = p.y;
+		// right (t, b)
+		v[8] = p.x + CELL_SIZE;
+		v[9] = p.y;
+		v[10] = p.x + CELL_SIZE;
+		v[11] = p.y + CELL_SIZE;
+		// bottom (r, l)
+		v[14] = p.x + CELL_SIZE;
+		v[15] = p.y + CELL_SIZE;
+		v[16] = p.x;
+		v[17] = p.y + CELL_SIZE;
+		// left (b, t)
+		v[20] = p.x;
+		v[21] = p.y + CELL_SIZE;
+		v[22] = p.x;
+		v[23] = p.y;
 	}
 }

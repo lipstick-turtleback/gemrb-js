@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/GameScript.cpp core/GameScript/GameScript.h
 // Purpose: GameScript implementation for game script evaluation and dispatch.
-// Readiness: 90% (partial) / 40% (partial)
+// Readiness: 91% (partial) / 40% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -430,9 +430,23 @@ export class GameScript {
 		}
 	}
 
-	/** CacheScript (GameScript.cpp) — STUB, not yet ported. */
+	/** CacheScript (GameScript.cpp:1816–1849) — mechanical port, unverified (BCS cache seam). */
 	cacheScript(resRef, aIScript) {
-		console.warn("not implemented: GameScript.CacheScript");
-		return null;
+		console.warn("unverified, mechanically translated: GameScript.CacheScript");
+		const type = aIScript ? 0x40a /* IE_BS_CLASS_ID */ : 0x405 /* IE_BCS_CLASS_ID */;
+		const cachedScript = this.services.bcsCache?.getResource?.(resRef);
+		if (cachedScript) return cachedScript;
+		const stream = this.services.getResourceStream?.(resRef, type);
+		if (!stream) return null;
+		const line = stream.readLine?.(10) ?? "";
+		if (!line.startsWith("SC")) return null; // not a compiled script file
+		const newScript = this.services.bcsCache?.setAt?.(resRef) ?? { responseBlocks: [] };
+		while (true) {
+			const rB = this.readResponseBlock?.(stream);
+			if (!rB) break;
+			newScript.responseBlocks.push(rB);
+			stream.readLine?.(10);
+		}
+		return newScript;
 	}
 }

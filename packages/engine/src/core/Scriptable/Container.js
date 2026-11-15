@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Container.cpp core/Scriptable/Container.h
 // Purpose: Container implementation for world entities and their state.
-// Readiness: 80% (partial) / 85% (partial)
+// Readiness: 82% (partial) / 85% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -117,8 +117,22 @@ export class Container extends Highlightable {
 		return super.tryUnlock(actor, false);
 	}
 
-	/** Draw (Container.cpp) — STUB, not yet ported. */
+	/** Draw (Container.cpp:45–62) — mechanical port, unverified (host blit). */
 	draw(highlight, vp, tint, flags) {
-		console.warn("not implemented: Container.Draw");
+		console.warn("unverified, mechanically translated: Container.Draw");
+		for (const icon of this.groundicons ?? []) {
+			if (!icon) continue;
+			const p = { x: this.Pos.x - vp.origin.x, y: this.Pos.y - vp.origin.y };
+			if (highlight) {
+				this.services.blitGameSprite?.(icon, p, flags, tint);
+			} else {
+				// hide palette index 1 (the outline color) while blitting
+				const pal = icon.getPalette?.();
+				const tmpc = pal?.getColorAt?.(1);
+				pal?.setColor?.(1, { r: 0, g: 0, b: 0, a: 0 });
+				this.services.blitGameSprite?.(icon, p, flags, tint);
+				pal?.setColor?.(1, tmpc);
+			}
+		}
 	}
 }
