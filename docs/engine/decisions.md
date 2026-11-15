@@ -2110,3 +2110,12 @@ drop-at-feet addItemToLocation fallback + InventoryFull/GotItem feedback). Asses
 (GSUtils.cpp:2236) — large casting helper, deferred. Verified no dupes/prefix-shadow
 (createitem shorter name first). Actions.cpp portPercent 38→39 (~202/511). Full suite
 (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 738: transcription push — fade/move batch (+4)
+
+Transcribed +4 unchecked handlers: FadeToColor / FadeFromColor / FadeToAndFromColor
+(GlobalTimer.setFadeToColor/setFadeFromColor + releaseCurrentAction), MoveGlobal
+(persistent check → createMovementEffect else moveBetweenAreasCore). Deferred
+AddWorldmapAreaFlag (JS WorldMap.setAreaStatus is a per-entry setter, not the upstream
+per-area-status signature — needs a dedicated look). Verified no dupes/prefix-shadow.
+Actions.cpp portPercent 39→40 (~206/511). Full suite (3195) + real-data + lint + web green.

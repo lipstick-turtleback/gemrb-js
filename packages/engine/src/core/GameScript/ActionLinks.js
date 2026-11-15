@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 39% (partial) / 91% (partial)
+// Readiness: 40% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -32,6 +32,8 @@ import { IF, MAX_SCRIPTS, Scriptable, TRIGGER, TriggerEntry } from "../Scriptabl
 import {
 	canSee,
 	createItemCore,
+	createMovementEffect,
+	moveBetweenAreasCore,
 	paramCopyNoOverride,
 	removeStoreItem,
 	resolveSpellName,
@@ -1766,6 +1768,50 @@ export const actionLinksBatch = [
 			}
 			if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
 				sender.getCurrentArea()?.addItemToLocation(sender.Pos, item); // drop at feet
+			}
+		},
+		0,
+	],
+	// FadeToColor (Actions.cpp:562–566) — unverified, mechanically translated:
+	[
+		"fadetocolor",
+		(sender, action, runtime) => {
+			runtime.timer?.setFadeToColor(action.pointParameter.x);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// FadeFromColor (Actions.cpp:568–572) — unverified, mechanically translated:
+	[
+		"fadefromcolor",
+		(sender, action, runtime) => {
+			runtime.timer?.setFadeFromColor(action.pointParameter.x);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// FadeToAndFromColor (Actions.cpp:574–579) — unverified, mechanically translated:
+	[
+		"fadetoandfromcolor",
+		(sender, action, runtime) => {
+			runtime.timer?.setFadeToColor(action.pointParameter.x);
+			runtime.timer?.setFadeFromColor(action.pointParameter.x);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// MoveGlobal (Actions.cpp:732–743) — unverified, mechanically translated:
+	[
+		"moveglobal",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const game = runtime.matching.game;
+			if (
+				actor.persistent() ||
+				!createMovementEffect(game, actor, action.resref0Parameter, action.pointParameter, 0)
+			) {
+				moveBetweenAreasCore(game, actor, action.resref0Parameter, action.pointParameter, -1, true);
 			}
 		},
 		0,
