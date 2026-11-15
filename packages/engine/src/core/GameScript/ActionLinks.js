@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 58% (partial) / 91% (partial)
+// Readiness: 59% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3097,6 +3097,58 @@ export const actionLinksBatch = [
 				);
 				tar.objects.LastCommander = sender.getGlobalID();
 			}
+		},
+		0,
+	],
+	// ForceAIScript (Actions.cpp:906–919) — unverified, mechanically translated:
+	[
+		"forceaiscript",
+		(sender, action, runtime) => {
+			if (action.int0Parameter >= MAX_SCRIPTS) return;
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (actor) actor.setScript(action.resref0Parameter, action.int0Parameter, false);
+		},
+		0,
+	],
+	// SetStartPos (Actions.cpp:1020–1027) — unverified, mechanically translated:
+	[
+		"setstartpos",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (actor) actor.HomeLocation = action.pointParameter;
+		},
+		0,
+	],
+	// SetHomeLocation (Actions.cpp:5021–5030) — unverified, mechanically translated:
+	[
+		"sethomelocation",
+		(sender, action, runtime) => {
+			const movable = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (movable) movable.HomeLocation = action.pointParameter;
+		},
+		0,
+	],
+	// JumpToPoint (Actions.cpp:581–596) — unverified, mechanically translated:
+	[
+		"jumptopoint",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.setPosition(action.pointParameter, true);
+			const game = runtime.matching.game;
+			// familiars jump to the protagonist instantly
+			if (actor === game?.getPC(0, false)) {
+				game.moveFamiliars(actor.AreaName, actor.Pos, -1);
+			}
+		},
+		0,
+	],
+	// JumpToPointInstant (Actions.cpp:598–606) — unverified, mechanically translated:
+	[
+		"jumptopointinstant",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (actor) actor.setPosition(action.pointParameter, true);
 		},
 		0,
 	],

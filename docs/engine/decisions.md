@@ -2266,3 +2266,11 @@ SetOriginalClass (MC_WAS_ANY classBit, int1==0 resets via NAND then OR), SetName
 (APPEARANCE global variable + EF_UPDATEANIM), GiveOrder (receivedorder TriggerEntry +
 objects.LastCommander). Verified no dupes/prefix-order. Actions.cpp portPercent 57→58
 (~287/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 755: transcription push — AI-script/home/jump batch (+5)
+
+Transcribed +5 unchecked handlers: ForceAIScript (MAX_SCRIPTS guard + setScript), SetStartPos /
+SetHomeLocation (HomeLocation point), JumpToPoint (setPosition jump + protagonist moveFamiliars),
+JumpToPointInstant (target setPosition jump). Verified no dupes/prefix-order (jumptopoint before
+jumptopointinstant). Actions.cpp portPercent 58→59 (~292/511). Full suite (3195) + real-data +
+lint + web green.
