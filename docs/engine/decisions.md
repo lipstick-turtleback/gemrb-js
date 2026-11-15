@@ -2348,3 +2348,10 @@ MoveToPointNoRecticle + addAction), FollowCreature (objects.LastFollowed + Follo
 - walkTo when not already moving to the target). ForceLeaveAreaLUA already registered (skipped).
   Occurrence-count dup check + prefix audit clean; real-data flake cleared on re-run. Actions.cpp
   portPercent 67→68 (~323/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 765: transcription push — run-follow/ankheg batch (+3)
+
+Transcribed +3 unchecked handlers: RunFollow (FollowCreature variant with walkTo IF.RUNNING),
+AnkhegEmerge / AnkhegHide (IE_ANI.EMERGE=14 / IE_ANI.HIDE=15 stance guard + setWait(1)).
+Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 68→69 (~326/511).
+Full suite (3195) + real-data + lint + web green.

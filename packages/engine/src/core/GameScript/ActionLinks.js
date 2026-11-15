@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 68% (partial) / 91% (partial)
+// Readiness: 69% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3656,6 +3656,54 @@ export const actionLinksBatch = [
 			scr.FollowOffset = { x: -1, y: -1 }; // invalidate
 			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
 				scr.walkTo(actor.Pos, 0, 1);
+			}
+		},
+		0,
+	],
+	// RunFollow (Actions.cpp:7163–7182) — unverified, mechanically translated:
+	[
+		"runfollow",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const actor = asActor(runtime.matching.getStoredActorFromObject(sender, action));
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			scr.objects.LastFollowed = actor.getGlobalID();
+			scr.FollowOffset = { x: -1, y: -1 }; // invalidate
+			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
+				scr.walkTo(actor.Pos, IF.RUNNING, 1);
+			}
+		},
+		0,
+	],
+	// AnkhegEmerge (Actions.cpp:3379–3389) — unverified, mechanically translated:
+	[
+		"ankhegemerge",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (actor.getStance() !== IE_ANI.EMERGE) {
+				actor.setStance(IE_ANI.EMERGE);
+				actor.setWait(1);
+			}
+		},
+		0,
+	],
+	// AnkhegHide (Actions.cpp:3391–3401) — unverified, mechanically translated:
+	[
+		"ankheghide",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (actor.getStance() !== IE_ANI.HIDE) {
+				actor.setStance(IE_ANI.HIDE);
+				actor.setWait(1);
 			}
 		},
 		0,
