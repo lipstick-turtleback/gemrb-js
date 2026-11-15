@@ -7399,8 +7399,8 @@ export class Actor extends Movable {
 	/** UpdateDrawingRegion (Actor.cpp:8606–8662) — mechanical port, unverified (BBox + mirror/blur/VVC). */
 	updateDrawingRegion() {
 		console.warn("unverified, mechanically translated: Actor.UpdateDrawingRegion");
-		const sz = this.size?.() ?? { w: 0, h: 0 };
-		const box = { x: this.Pos.x, y: this.Pos.y, w: sz.w, h: sz.h };
+		// Region box(Pos, Size()) — Size() is a default-constructed Size (0,0), expanded below
+		const box = { x: this.Pos.x, y: this.Pos.y, w: 0, h: 0 };
 		const expandForParts = (parts) => {
 			for (const part of parts ?? []) {
 				const anim = part.first ?? part[0];

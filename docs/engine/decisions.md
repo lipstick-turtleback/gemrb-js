@@ -1778,3 +1778,16 @@ fighter||barbarian||ranger||paladin per Actor.h:1024), RequiresUMD (thief/bard),
 reader). Confirmed STATE_NOSAVE === _DEAD_STATES (GetHpAdjustment dead-check correct) and
 that all object-returning ports' callers destructure correctly. Full suite (3195) +
 real-data + lint + web build stay green.
+
+## 2026-11-15 — round 711: verification — Actor sound/verbal ports + undefined-method sweep
+
+Continued the verification phase. Reviewed VerbalConstant, GetVerbalConstantSound,
+GetSoundFrom2DA, PlayWalkSound against Actor.cpp — all match (note: anisndex row uses
+upstream `{:4X}` space-pad vs JS zero-pad, a rare ToBExAL-override edge case for anim IDs
+< 0x1000; main no-override path correct). Ran a systematic sweep for undefined no-arg
+`this.method?.()` calls across Actor + parent classes: confirmed `isSelected` is inherited
+from Selectable (Actor→Movable→Selectable→Scriptable), and **fixed one mistranslation** —
+UpdateDrawingRegion called `this.size?.()` but upstream `Region box(Pos, Size())` uses a
+default-constructed Size (0,0), not a method; replaced with the literal {w:0,h:0}. After
+the fix, no undefined no-arg method calls remain. Full suite (3195) + real-data + lint +
+web build stay green.
