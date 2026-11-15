@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 21% (partial)
+// Readiness: 22% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -512,6 +512,42 @@ function fxDamageBonus(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_attackspeed_modifier (op 0xbe, FXOpcodes.cpp:5570).
+function fxAttackSpeed(_o, target, fx) {
+	STAT_MOD(target, IE.IE_PHYSICALSPEED, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_missile_to_hit_modifier (op 0x11e, FXOpcodes.cpp:5185).
+function fxMissileHit(_o, target, fx) {
+	STAT_MOD(target, IE.IE_MISSILEHITBONUS, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_missile_damage_modifier (op 0x120, FXOpcodes.cpp:7664).
+function fxMissileDamage(_o, target, fx) {
+	STAT_MOD(target, IE.IE_MISSILEDAMAGE, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_disable_chunk_modifier (op 0x127, FXOpcodes.cpp:7750).
+function fxDisableChunk(_o, target, fx) {
+	STAT_SET(target, IE.IE_DISABLECHUNKING, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_can_use_any_item_modifier (op 0x12e, FXOpcodes.cpp:7851).
+function fxCanUseAnyItem(_o, target, fx) {
+	STAT_SET(target, IE.IE_CANUSEANYITEM, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_always_backstab_modifier (op 0x12f, FXOpcodes.cpp:7861).
+function fxAlwaysBackstab(_o, target, fx) {
+	STAT_SET(target, IE.IE_ALWAYSBACKSTAB, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -946,6 +982,12 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("AIIdentifierModifier", wrap(fxIds), 0),
 		makeEffectDesc("MoraleModifier", wrap(fxMorale), 0),
 		makeEffectDesc("DamageBonusModifier", wrap(fxDamageBonus), 0),
+		makeEffectDesc("AttackSpeedModifier", wrap(fxAttackSpeed), 0),
+		makeEffectDesc("MissileHitModifier", wrap(fxMissileHit), 0),
+		makeEffectDesc("MissileDamageModifier", wrap(fxMissileDamage), 0),
+		makeEffectDesc("DisableChunk", wrap(fxDisableChunk), 0),
+		makeEffectDesc("CanUseAnyItem", wrap(fxCanUseAnyItem), 0),
+		makeEffectDesc("AlwaysBackstab", wrap(fxAlwaysBackstab), 0),
 		makeEffectDesc("OpenLocksModifier", wrap(makeBaseOrStatModifier(IE.IE_LOCKPICKING)), UNDO),
 		makeEffectDesc("FindTrapsModifier", wrap(makeBaseOrStatModifier(IE.IE_TRAPS)), UNDO),
 		makeEffectDesc("PickPocketsModifier", wrap(makeBaseOrStatModifier(IE.IE_PICKPOCKET)), UNDO),

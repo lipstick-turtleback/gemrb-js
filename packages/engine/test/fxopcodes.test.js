@@ -1767,3 +1767,37 @@ test("DamageBonusModifier BG2 flat + iwd2 typed (FXOpcodes.cpp:3008,3021)", () =
 		FX_RESULT.NOT_APPLIED,
 	);
 });
+
+// ── combat/misc stat modifiers (round 579) ──────────────────────────────────
+
+test("AttackSpeed/MissileHit/MissileDamage STAT_MOD (FXOpcodes.cpp:5570,5185,7664)", () => {
+	const reg = buildRegistry();
+	for (const [name, stat] of [
+		["AttackSpeedModifier", IE.IE_PHYSICALSPEED],
+		["MissileHitModifier", IE.IE_MISSILEHITBONUS],
+		["MissileDamageModifier", IE.IE_MISSILEDAMAGE],
+	]) {
+		const a = wiredActor(reg, {}, { [stat]: 10 });
+		const res = stateDesc(name).fn(
+			a,
+			a,
+			fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+		);
+		assert.equal(res, FX_RESULT.APPLIED, name);
+		assert.equal(a.getStat(stat), 13, `${name} +3`);
+	}
+});
+
+test("DisableChunk/CanUseAnyItem/AlwaysBackstab STAT_SET param2 (FXOpcodes.cpp:7750,7851,7861)", () => {
+	const reg = buildRegistry();
+	for (const [name, stat] of [
+		["DisableChunk", IE.IE_DISABLECHUNKING],
+		["CanUseAnyItem", IE.IE_CANUSEANYITEM],
+		["AlwaysBackstab", IE.IE_ALWAYSBACKSTAB],
+	]) {
+		const a = wiredActor(reg);
+		const res = stateDesc(name).fn(a, a, fx({ Parameter1: 99, Parameter2: 1 }));
+		assert.equal(res, FX_RESULT.APPLIED, name);
+		assert.equal(a.getStat(stat), 1, `${name} sets param2 (not param1)`);
+	}
+});

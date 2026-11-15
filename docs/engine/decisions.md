@@ -2359,3 +2359,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (0x49 — BG2 flat STAT_MOD; the IWD2_SCRIPTNAME branch routes to
   fx_damage_bonus_modifier2 where only type 0 has a stat, typed boni apply at
   damage time) — 4 more test groups. FXOpcodes.cpp 20% → 21% (76/377).
+
+## 2026-11-15 — round 579: combat/misc stat modifiers (Batch 203)
+
+- Ported 6 more stat-modifier opcodes: AttackSpeedModifier (0xbe,
+  IE_PHYSICALSPEED), MissileHitModifier (0x11e, IE_MISSILEHITBONUS),
+  MissileDamageModifier (0x120, IE_MISSILEDAMAGE) — all STAT_MOD; and
+  DisableChunk (0x127), CanUseAnyItem (0x12e), AlwaysBackstab (0x12f) — all
+  STAT_SET from Parameter2 — 2 more test groups. FXOpcodes.cpp 21% → 22%
+  (82/377). ChaosShieldModifier deferred (needs SetOverlay, a host seam);
+  CriticalHitModifier deferred (IsCriticalEffectEligible + weaponInfo);
+  AttacksPerRoundModifier deferred (the clamp/shift APR encoding).
