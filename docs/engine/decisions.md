@@ -1763,3 +1763,18 @@ GetProficiency, GetXPLevel. **Found + fixed 1 bug:** GetActiveClass read
 `this.services.multiclass` but upstream `multiclass` is the member set by ResetMC
 (`this.multiclass`); corrected to the member. All others matched upstream. Full suite
 (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 710: verification — Actor combat/stat getters (service-form bugs)
+
+Continued the verification phase. Reviewed GetAbilityBonus, GetNumberOfAttacks,
+GetHpAdjustment, SetBaseAPRandAB/BAB2APR, RequiresUMD, TryToHide, and the callers of the
+object-returning ports (GetCombatDetails/GetProficiencyBonus/GetSneakAttackDamage/
+GetStyleExtraAPR/ModifyWeaponDamage). **Found + fixed a recurring bug class:** several
+mechanical ports called class-level getters as methods (`this.getThiefLevel?.()`) when
+the JS architecture provides them as injected services (`this.services.getThiefLevel?.(this)`).
+Fixed: GetHpAdjustment (GetFighterLevel/GetThiefLevel → service form; IsWarrior inlined as
+fighter||barbarian||ranger||paladin per Actor.h:1024), RequiresUMD (thief/bard), TryToHide
+(shadowdancer thief check), SetBaseAPRandAB (SetLevelBAB → service, an IWD2HitTable/BABClassMap
+reader). Confirmed STATE_NOSAVE === _DEAD_STATES (GetHpAdjustment dead-check correct) and
+that all object-returning ports' callers destructure correctly. Full suite (3195) +
+real-data + lint + web build stay green.

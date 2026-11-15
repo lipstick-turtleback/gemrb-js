@@ -4258,14 +4258,20 @@ export class Actor extends Movable {
 			val =
 				this.services.getConstitutionBonus?.(this.services.statConHpWarrior, stats[IE.IE_CON]) ?? 0;
 			const levels = [
-				this.getFighterLevel?.() ?? 0,
-				this.getMageLevel?.() ?? 0,
-				this.getThiefLevel?.() ?? 0,
+				this.services.getFighterLevel?.(this) ?? 0,
+				this.getMageLevel(),
+				this.services.getThiefLevel?.(this) ?? 0,
 			];
 			return val * Math.max(...levels);
 		}
 		// GetClassLevel/IsWarrior takes inactive dual-classes into account, so those would fail here
-		if (this.isWarrior?.()) {
+		// IsWarrior() = GetFighterLevel() || GetBarbarianLevel() || GetRangerLevel() || GetPaladinLevel() (Actor.h:1024)
+		const isWarrior =
+			(this.services.getFighterLevel?.(this) ?? 0) ||
+			(this.services.getBarbarianLevel?.(this) ?? 0) ||
+			(this.services.getRangerLevel?.(this) ?? 0) ||
+			(this.services.getPaladinLevel?.(this) ?? 0);
+		if (isWarrior) {
 			val =
 				this.services.getConstitutionBonus?.(this.services.statConHpWarrior, stats[IE.IE_CON]) ?? 0;
 		} else {
@@ -6238,7 +6244,8 @@ export class Actor extends Movable {
 		if (item.ItemType !== this.services.itWand && item.ItemType !== this.services.itScroll)
 			return false;
 		// repeat usability checks in case a thief/bard got access via multiclassing
-		if (!this.getThiefLevel?.() && !this.getBardLevel?.()) return false;
+		if (!(this.services.getThiefLevel?.(this) ?? 0) && !(this.services.getBardLevel?.(this) ?? 0))
+			return false;
 		// go through each class and check again
 		let levelSum = this.BaseStats[IE.IE_CLASSLEVELSUM];
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
@@ -6440,7 +6447,7 @@ export class Actor extends Movable {
 				if (monkLevel + levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) break;
 				continue;
 			}
-			pBAB += this.setLevelBAB?.(level, i) ?? 0;
+			pBAB += this.services.setLevelBAB?.(level, i) ?? 0;
 			levelSum += level;
 			if (levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) {
 				this.toHit?.setBase?.(pBAB);
@@ -6451,10 +6458,10 @@ export class Actor extends Movable {
 		if (monkLevel) {
 			// act as a rogue unless barefisted and without armor
 			if (!this.inventory.fistsEquipped() || this.getTotalArmorFailure()) {
-				pBAB += this.setLevelBAB?.(monkLevel, 4 /* ISTHIEF */) ?? 0;
+				pBAB += this.services.setLevelBAB?.(monkLevel, 4 /* ISTHIEF */) ?? 0;
 			} else {
 				pBABDecrement = 3;
-				pBAB = this.setLevelBAB?.(monkLevel, 10 /* ISMONK */) ?? 0;
+				pBAB = this.services.setLevelBAB?.(monkLevel, 10 /* ISMONK */) ?? 0;
 			}
 			levelSum += monkLevel;
 		}
@@ -7058,7 +7065,9 @@ export class Actor extends Movable {
 			skill = this.getStat(IE.IE_STEALTH);
 		}
 		// hide in plain sight: a shadowdancer may hide in shadows even while being observed
-		const shadow = this.getThiefLevel?.() && (this.BaseStats[IE.IE_KIT] & 0xffffbfff) === 0x21;
+		const shadow =
+			(this.services.getThiefLevel?.(this) ?? 0) &&
+			(this.BaseStats[IE.IE_KIT] & 0xffffbfff) === 0x21;
 		if (seen && !shadow) this.services.hideFailed?.(this, 1);
 		const game = this.services.game;
 		// check how bright our spot is
