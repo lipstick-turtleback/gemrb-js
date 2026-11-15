@@ -1002,3 +1002,23 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - EffectQueue.cpp portPercent 91 → 92. Five stubs remain (AddWeaponEffects,
   CheckImmunity, RemoveBonusMemorizations, dump, match_ids) — all need Actor /
   GameScript / memorization dependencies, so the next ready slice moves elsewhere.
+
+## 2026-11-15 — round 656: Spellbook charging / sorcerer memory (Batch 279)
+
+- Moved to Spellbook (85%, no warning stubs — the gap was un-stubbed methods).
+  Ported the charging family: `ChargeSpell` (both overloads merged by first-arg
+  type), `ChargeAllSpells`, `CreateSorcererMemory` and `FindUnchargedSpell`
+  (`Spellbook.cpp:931–948,853–869,840–851,815–837`). Six headless tests
+  (`batch279-spellbook-charging.test.js`) pin them on the existing
+  memorizeSpell/clearSpellInfo.
+- **Law kept:** `FindUnchargedSpell`'s `type` is an _exclusion_ bitmask (set bits
+  skip that book type) and `level` is 1-based; `ChargeSpell(resref,type)` charges
+  only the first match per page (inner break); `CreateSorcererMemory` rebuilds a
+  page as `knownSpells × SlotCountWithBonus` usable copies (the sorcerer bit lets
+  memorizeSpell exceed the slot cap); `ChargeAllSpells` rebuilds sorcerer pages and
+  charges the rest.
+- **Found a port discrepancy:** the JS `depleteSpell(record)` omits the upstream
+  `ClearSpellInfo()` call (`Spellbook.cpp:955–963`); noted in the spec to reconcile
+  when the deplete path is next exercised (not changed this round to keep scope).
+- Spellbook.cpp portPercent 85 → 88. Remaining: RemoveMemorization/SetBookType/
+  ReleaseMemory + ORDERED_KNOWN_SPELLS ordering + dump.

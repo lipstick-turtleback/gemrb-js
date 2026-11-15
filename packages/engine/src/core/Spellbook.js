@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 85% (partial)
+// Readiness: 88% (partial) / 85% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -413,6 +413,93 @@ export class Spellbook {
 				cms.Flags = 0;
 			}
 		}
+	}
+
+	// --- charging / sorcerer memory (round 656, Batch 279) ---
+
+	/**
+	 * ChargeSpell (Spellbook.cpp:931–948) — both overloads merged by first-arg
+	 * type. A CREMemorizedSpell is marked usable (Flags=1) and the spellinfo
+	 * cache cleared; a resref+type charges the first matching memorized spell
+	 * on each page of that type (the inner break leaves other pages scanned).
+	 */
+	chargeSpell(splOrRef, type) {
+		if (typeof splOrRef === "string") {
+			for (const sm of this.spells[type]) {
+				for (const ms of sm.memorizedSpells) {
+					if (ms.SpellResRef === splOrRef) {
+						this.chargeSpell(ms);
+						break;
+					}
+				}
+			}
+			return;
+		}
+		splOrRef.Flags = 1;
+		this.clearSpellInfo();
+		return true;
+	}
+
+	/**
+	 * CreateSorcererMemory (Spellbook.cpp:840–851) — rebuild a sorcerer-style
+	 * page: clear the memorized list, then memorize each known spell
+	 * SlotCountWithBonus times (usable). The sorcerer bit lets memorizeSpell
+	 * exceed the normal slot cap.
+	 */
+	createSorcererMemory(type) {
+		for (const sm of this.spells[type]) {
+			sm.memorizedSpells.length = 0;
+			for (const ck of sm.knownSpells) {
+				let cnt = sm.SlotCountWithBonus;
+				while (cnt--) {
+					this.memorizeSpell(ck, true);
+				}
+			}
+		}
+	}
+
+	/**
+	 * ChargeAllSpells (Spellbook.cpp:853–869) — restock every book type: a
+	 * sorcerer-like page is rebuilt via CreateSorcererMemory, otherwise each
+	 * memorized spell is charged. `j` walks the sorcerer bitmask (1,2,4,…).
+	 */
+	chargeAllSpells() {
+		let j = 1;
+		for (let i = 0; i < NUM_BOOK_TYPES; j += j, i++) {
+			if (this.sorcerer & j) {
+				this.createSorcererMemory(i);
+				continue;
+			}
+			for (const sm of this.spells[i]) {
+				for (const ms of sm.memorizedSpells) {
+					this.chargeSpell(ms);
+				}
+			}
+		}
+	}
+
+	/**
+	 * FindUnchargedSpell (Spellbook.cpp:815–837) — first memorized spell with
+	 * Flags==0 (depleted). `type` is an EXCLUSION bitmask (set bits skip that
+	 * book type); `level` is 1-based (0 = any level). Returns the record or null.
+	 */
+	findUnchargedSpell(type, level) {
+		let mask = 1;
+		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
+			if (type & mask) {
+				mask <<= 1;
+				continue;
+			}
+			mask <<= 1;
+			for (const sm of this.spells[i]) {
+				if (level && sm.Level !== level - 1) continue;
+				for (const ms of sm.memorizedSpells) {
+					if (ms.Flags !== 0) continue;
+					return ms;
+				}
+			}
+		}
+		return null;
 	}
 
 	/** RemoveSpell(resref, onlyknown) (Spellbook.cpp:429–444). */

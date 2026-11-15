@@ -62,3 +62,34 @@ The port's spellbook is a simplified model: `actor.spells` (known-resref array) 
 - **GetBookMask** (which spellbooks the actor has).
   Porting op 147 faithfully needs that subsystem first; the opcode handler itself is a
   thin wrapper over LearnSpell.
+
+> Note (round 656): the faithful `Spellbook` class (`packages/engine/src/core/Spellbook.js`)
+> now exists with book types / levels / memorization and `LearnSpell`; the simplified
+> `actor.spells` model above is the legacy sim layer being replaced (strangler pattern).
+
+## Charging and sorcerer memory (Spellbook.cpp)
+
+The memorized-spell restock family, ported round 656 (Batch 279) and pinned by
+`batch279-spellbook-charging.test.js`:
+
+- `ChargeSpell` has two overloads (`Spellbook.cpp:931–948`). The record form sets
+  `Flags = 1` (usable) and calls `ClearSpellInfo()`, returning true. The
+  resref+type form charges the **first** matching memorized spell on each page of
+  that type — the inner `break` stops at the first per page, other pages are still
+  scanned. The JS port merges them by first-arg type.
+- `CreateSorcererMemory(type)` (`Spellbook.cpp:840–851`) rebuilds a sorcerer-style
+  page: clear `memorizedSpells`, then for each known spell memorize
+  `SlotCountWithBonus` usable copies. The sorcerer bit lets `MemorizeSpell` exceed
+  the normal slot cap, so the page ends with `knownSpells × SlotCountWithBonus`
+  entries.
+- `ChargeAllSpells()` (`Spellbook.cpp:853–869`) walks every book type with a doubling
+  bitmask `j` (1,2,4,…): a sorcerer-like page (`sorcerer & j`) is rebuilt via
+  `CreateSorcererMemory`, otherwise every memorized spell is charged.
+- `FindUnchargedSpell(type, level)` (`Spellbook.cpp:815–837`) returns the first
+  memorized spell with `Flags == 0` (depleted). **`type` is an exclusion bitmask** —
+  set bits skip that book type; `level` is 1-based (`level - 1` vs the 0-based page
+  `Level`), 0 meaning any level. Returns null when none.
+
+**Open port discrepancy (found round 656):** the JS `depleteSpell(record)` omits the
+upstream `ClearSpellInfo()` call (`Spellbook.cpp:955–963`); `chargeSpell` keeps it.
+Reconcile when the deplete path is next exercised.

@@ -4102,13 +4102,14 @@
 			"wave": 1,
 			"status": "partial",
 			"purpose": "Known and memorized spells, level slots, charging, and casting stock.",
-			"round": 610,
+			"round": 656,
 			"tests": [
 				"packages/engine/test/batch59-spellbook.test.js",
-				"packages/engine/test/fxopcodes.test.js"
+				"packages/engine/test/fxopcodes.test.js",
+				"packages/engine/test/batch279-spellbook-charging.test.js"
 			],
-			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo; ORDERED_KNOWN_SPELLS name ordering + dump debug later stages",
-			"portPercent": 85
+			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo + charging family ChargeSpell/ChargeAllSpells/CreateSorcererMemory/FindUnchargedSpell; remaining RemoveMemorization/SetBookType/ReleaseMemory + ORDERED_KNOWN_SPELLS name ordering + dump debug later stages. ChargeSpell both overloads, ChargeAllSpells, CreateSorcererMemory, FindUnchargedSpell (Spellbook.cpp:931,853,840,815, r656).",
+			"portPercent": 88
 		},
 		"core/Spellbook.h": {
 			"loc": 250,
@@ -6705,7 +6706,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 655,
+		"round": 656,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
