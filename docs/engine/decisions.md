@@ -2988,3 +2988,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   summon), RetreatFrom2 (alias of TurnUndead), and the generics CantUseItem/
   CantUseItemType/CastSpellOnCriticalHit/CastSpellOnCriticalMiss — 1 more test
   group. FXOpcodes.cpp 321/377 (85%).
+
+## 2026-11-15 — round 636: teleport/seven-eyes opcodes (Batch 260)
+
+- Ported 4 opcodes: RandomTeleport (0xde, random point within Parameter1 of the
+  effect position), DimensionDoor (0x7c, the four modes: target-to-point,
+  owner-to-target, target-to-saved-location with orientation, owner/target swap),
+  SevenEyes (0x14f, the eye spell state + the EXTSTATE_EYE_MIND<<IsVariable bit +
+  learn the eye spell on first apply), TeleportToTarget (0x112, jump to a random
+  enemy farther than 20 with the white flash, enemy targeting rides a seam) —
+  1 more test group. FXOpcodes.cpp 325/377 (86%).

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 85% (partial)
+// Readiness: 86% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -39,6 +39,7 @@ import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
+import { clampToOrientation } from "../../core/Orientation.js";
 import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { IF } from "../../core/Scriptable/Scriptable.js";
@@ -3672,6 +3673,74 @@ function fxReplaceCreature(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_teleport_field (op 0xde "RandomTeleport", FXOpcodes.cpp:6319) — random point
+// within Parameter1 of the effect position.
+function fxRandomTeleport(_o, target, fx, ctx) {
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	const d = fx.Parameter1;
+	const p = {
+		x: ctx.roll(1, d * 2, -(d | 0)) + fx.Pos.x,
+		y: ctx.roll(1, d * 2, -(d | 0)) + fx.Pos.y,
+	};
+	target.setPosition(p, true);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_dimension_door (op 0x7c, FXOpcodes.cpp:4026) — the four teleport modes.
+function fxDimensionDoor(owner, target, fx) {
+	let p;
+	let mover = target;
+	switch (fx.Parameter2) {
+		case 0: // target to point
+			p = fx.Pos;
+			break;
+		case 1: // owner to target
+			if (owner?.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
+			p = target.Pos;
+			mover = owner;
+			break;
+		case 2: // target to saved location
+			p = { x: target.getStat(IE.IE_SAVEDXPOS), y: target.getStat(IE.IE_SAVEDYPOS) };
+			target.setOrientation(clampToOrientation(target.getStat(IE.IE_SAVEDFACE)), false);
+			break;
+		case 3: // owner swapped with target
+			if (owner?.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
+			p = target.Pos;
+			target.setPosition(owner.Pos, true);
+			mover = owner;
+			break;
+	}
+	mover.setPosition(p, true);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_seven_eyes (op 0x14f, FXOpcodes.cpp:8519) — the eye spell state + extstate
+// bit; learns the eye spell on first apply.
+function fxSevenEyes(_o, target, fx) {
+	if (target.setSpellState(fx.Parameter1)) return FX_RESULT.APPLIED;
+	// ees may not set the extstate bits, but our drawing is tied to it
+	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND << fx.IsVariable, true);
+	if (fx.FirstApply) target.learnSpell(fx.Resource, LS_MEMO);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_teleport_to_target (op 0x112, FXOpcodes.cpp:7519) — jump to a random enemy
+// farther than 20; the enemy targeting rides a seam.
+function fxTeleportToTarget(_o, target, _fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	const enemies = ctx.getEnemies?.(map, target) ?? [];
+	if (!enemies.length) return FX_RESULT.NOT_APPLIED;
+	const victim = enemies[Math.trunc(ctx.roll(1, enemies.length, 0)) - 1];
+	if (victim && ctx.personalDistance?.(victim, target) > 20) {
+		target.setPosition(victim.Pos, true);
+		target.setColorMod?.(0xff, "ADD", 0x50, [0xff, 0xff, 0xff, 0], 0);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4312,6 +4381,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("CantUseItemType", wrap(fxGenericEffect), 0),
 		makeEffectDesc("CastSpellOnCriticalHit", wrap(fxGenericEffect), 0),
 		makeEffectDesc("CastSpellOnCriticalMiss", wrap(fxGenericEffect), 0),
+		makeEffectDesc("RandomTeleport", wrap(fxRandomTeleport), 0),
+		makeEffectDesc("DimensionDoor", wrap(fxDimensionDoor), 0),
+		makeEffectDesc("SevenEyes", wrap(fxSevenEyes), 0),
+		makeEffectDesc("TeleportToTarget", wrap(fxTeleportToTarget), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

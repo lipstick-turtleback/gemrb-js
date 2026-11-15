@@ -5032,3 +5032,64 @@ test("RestoreSpells/IWDEEMonsterSummoning/Sequencer:Create/Protection:Spell3/Rep
 	const nt = wiredActor(reg, {}, { [IE.IE_NOTURNABLE]: 1 });
 	assert.equal(D("RetreatFrom2").fn(nt, nt, fx({ Parameter1: 5 })), FX_RESULT.NOT_APPLIED);
 });
+
+// ── random-teleport/dimension-door/seven-eyes/teleport-to-target (round 636) ─
+
+test("RandomTeleport/DimensionDoor/SevenEyes/TeleportToTarget (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), roll: (d, s, a) => a };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// RandomTeleport: no map → NOT_APPLIED
+	const noMap = wiredActor(reg);
+	assert.equal(D("RandomTeleport").fn(noMap, noMap, fx({ Parameter1: 10 })), FX_RESULT.NOT_APPLIED);
+	// RandomTeleport: setPosition (roll returns add=-10 → pos-10)
+	const a = wiredActor(reg);
+	a.setMap({});
+	const positions = [];
+	a.setPosition = (p) => positions.push(p);
+	D("RandomTeleport").fn(a, a, fx({ Parameter1: 10, Pos: { x: 100, y: 200 } }));
+	assert.deepEqual(positions.at(-1), { x: 90, y: 190 });
+	// DimensionDoor mode 0: target to point
+	const b = wiredActor(reg);
+	const bpos = [];
+	b.setPosition = (p) => bpos.push(p);
+	D("DimensionDoor").fn(b, b, fx({ Parameter2: 0, Pos: { x: 5, y: 6 } }));
+	assert.deepEqual(bpos.at(-1), { x: 5, y: 6 });
+	// DimensionDoor mode 2: saved location
+	const c = wiredActor(
+		reg,
+		{},
+		{ [IE.IE_SAVEDXPOS]: 11, [IE.IE_SAVEDYPOS]: 22, [IE.IE_SAVEDFACE]: 0 },
+	);
+	const cpos = [];
+	c.setPosition = (p) => cpos.push(p);
+	c.setOrientation = () => {};
+	D("DimensionDoor").fn(c, c, fx({ Parameter2: 2 }));
+	assert.deepEqual(cpos.at(-1), { x: 11, y: 22 });
+	// SevenEyes: already set → APPLIED (no extstate)
+	const d = wiredActor(reg);
+	d.setSpellState(5);
+	assert.equal(D("SevenEyes").fn(d, d, fx({ Parameter1: 5 })), FX_RESULT.APPLIED);
+	// SevenEyes: normal → extstate bit + learnSpell
+	const e = wiredActor(reg);
+	const learns = [];
+	e.learnSpell = (res) => learns.push(res);
+	D("SevenEyes").fn(e, e, fx({ Parameter1: 6, IsVariable: 0, FirstApply: 1, Resource: "SPWI1" }));
+	assert.ok(e.extstateGet(IE.EXTSTATE_EYE_MIND));
+	assert.deepEqual(learns, ["SPWI1"]);
+	// TeleportToTarget: dead veto
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D("TeleportToTarget").fn(dead, dead, fx({})), FX_RESULT.NOT_APPLIED);
+	// TeleportToTarget: enemy > 20 → jump
+	const f = wiredActor(reg);
+	f.setMap({});
+	const fpos = [];
+	f.setPosition = (p) => fpos.push(p);
+	const enemy = { Pos: { x: 50, y: 50 } };
+	const tctx = { ...ctx, getEnemies: () => [enemy], personalDistance: () => 30, roll: () => 1 };
+	buildFxOpcodes(tctx)
+		.find((x) => x.name === "TeleportToTarget")
+		.fn(f, f, fx({}));
+	assert.deepEqual(fpos.at(-1), { x: 50, y: 50 });
+});
