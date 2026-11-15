@@ -1909,3 +1909,42 @@ test("Cure:Invisible nondetection/override guards + PST branch (FXOpcodes.cpp:24
 		.fn(pst.a, pst.a, fx({}));
 	assert.equal(pst.a.stateGet(IE.STATE_PST_INVIS), 0, "PST invis cured");
 });
+
+// ── DoT infrastructure: GetAdjustedTime + HandlePercentageDamage (round 582) ──
+
+test("Actor.getAdjustedTime haste halves / slow doubles (Actor.cpp:11699)", () => {
+	const mk = (hasteParam, slow) => {
+		const a = new Actor({});
+		a.fxqueue = {
+			hasEffectWithParam: (ref, p) => (ref === "State:Hasted" && hasteParam === p ? {} : null),
+			hasEffect: (ref) => (ref === "State:Slowed" && slow ? {} : null),
+		};
+		return a;
+	};
+	assert.equal(mk(null, false).getAdjustedTime(30), 30, "no effect");
+	assert.equal(mk(0, false).getAdjustedTime(30), 15, "haste mode 0 halves");
+	assert.equal(mk(1, false).getAdjustedTime(30), 15, "haste mode 1 halves");
+	assert.equal(mk(2, false).getAdjustedTime(30), 30, "haste mode 2 (walk) no effect");
+	assert.equal(mk(null, true).getAdjustedTime(30), 60, "slow doubles");
+	assert.equal(mk(0, true).getAdjustedTime(30), 15, "haste wins over slow");
+});
+
+test("handlePercentageDamage spreads percent DoT across seconds (FXOpcodes.cpp:958)", async () => {
+	const { handlePercentageDamage } = await import("../src/plugins/FXOpcodes/handlers.js");
+	const reg = buildRegistry();
+	const a = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 100 });
+	const ctx = { game: { gameTime: 0 }, time: { defaultTicksPerSec: 15 } };
+	// 50% of 100 maxHP = 50 total, over 30 ticks = 2 seconds → 25/tick
+	const fx = { Parameter1: 50, Parameter2: OpcodeParams.RPD_PERCENT, FirstApply: 1, Duration: 30 };
+	const total = handlePercentageDamage(fx, a, ctx);
+	assert.equal(total, 50, "total damage");
+	assert.equal(fx.Parameter1, 25, "per-tick amount");
+	// non-percent → no change
+	const fx2 = { Parameter1: 7, Parameter2: OpcodeParams.RPD_POINTS, FirstApply: 1, Duration: 30 };
+	assert.equal(handlePercentageDamage(fx2, a, ctx), 0);
+	assert.equal(fx2.Parameter1, 7, "points unchanged");
+	// not first apply → no change
+	const fx3 = { Parameter1: 50, Parameter2: OpcodeParams.RPD_PERCENT, FirstApply: 0, Duration: 30 };
+	assert.equal(handlePercentageDamage(fx3, a, ctx), 0);
+	assert.equal(fx3.Parameter1, 50, "first-apply only");
+});

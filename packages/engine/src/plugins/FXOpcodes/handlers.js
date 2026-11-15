@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 24% (partial)
+// Readiness: 25% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -65,6 +65,24 @@ function handleBonus(target, stat, mod, timingMode, ctx) {
 	}
 	if (reverse) STAT_SUB(target, stat, mod);
 	else STAT_ADD(target, stat, mod);
+}
+
+/**
+ * HandlePercentageDamage (FXOpcodes.cpp:958–968) — on first apply of a percent
+ * DoT, spread the total (% of max HP) across the remaining one-second intervals
+ * by rewriting Parameter1 to the per-tick amount. Returns the total damage.
+ */
+export function handlePercentageDamage(fx, target, ctx) {
+	let damage = 0;
+	if (fx.Parameter2 === OpcodeParams.RPD_PERCENT && fx.FirstApply) {
+		const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+		const gameTime = ctx.game?.gameTime ?? 0;
+		const seconds = Math.trunc((fx.Duration - gameTime) / ticksPerSec);
+		damage = Math.trunc((target.getStat(IE.IE_MAXHITPOINTS) * fx.Parameter1) / 100);
+		// seconds is >= 1 for a live duration; guard 0 to avoid a divide-by-zero
+		fx.Parameter1 = Math.trunc(damage / (seconds || 1));
+	}
+	return damage;
 }
 
 /** The save-throw modifiers (ops 33–37): HandleBonus + FX_PERMANENT. */

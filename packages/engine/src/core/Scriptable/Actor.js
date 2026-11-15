@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 68% (partial)
+// Readiness: 69% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -575,6 +575,20 @@ export class Actor extends Movable {
 		if (StatIndex >= MAX_STATS) return 0;
 		if (this.PrevStats) return this.PrevStats[StatIndex];
 		return this.Modified[StatIndex];
+	}
+
+	/**
+	 * GetAdjustedTime (Actor.cpp:11699–11710) — haste halves, slow doubles the
+	 * interval. Haste mode 2 (walk speed) has no effect, so check the opcode
+	 * param indirectly (the haste/slow effect may be later in the queue).
+	 */
+	getAdjustedTime(time) {
+		const q = this.fxqueue;
+		if (q?.hasEffectWithParam("State:Hasted", 0) || q?.hasEffectWithParam("State:Hasted", 1)) {
+			return Math.trunc(time / 2);
+		}
+		if (q?.hasEffect("State:Slowed")) return time * 2;
+		return time;
 	}
 
 	/** GetHighestLevel (Actor.cpp:2469–2477) — max of the three warrior levels. */

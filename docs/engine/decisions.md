@@ -2392,3 +2392,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   Protection:Turn (0x129, IE_NOTURNABLE), NoCircleState (0x11f, IE_NOCIRCLE),
   FistHitModifier (0x120, IE_FISTHIT) and FistDamageModifier (0x121,
   IE_FISTDAMAGE) — 2 more test groups. FXOpcodes.cpp 23% → 24% (89/377).
+
+## 2026-11-15 — round 582: DoT infrastructure (Batch 206)
+
+- Ported the damage-over-time infrastructure that unblocks the Poisoned/
+  Diseased opcodes: Actor.getAdjustedTime (Actor.cpp:11699 — haste mode 0/1
+  halves the interval, slow doubles it, haste mode 2 walk-speed has no effect;
+  checked indirectly via the fxqueue since the haste/slow effect may be later
+  in the queue) and HandlePercentageDamage (FXOpcodes.cpp:958 — on first apply
+  of a percent DoT, spreads the total % of max HP across the remaining
+  one-second intervals by rewriting Parameter1 to the per-tick amount) — 2 more
+  test groups. FXOpcodes.cpp 24% → 25%, Actor.cpp 68% → 69%. The full
+  Poisoned/Diseased handlers (CountEffects/GetEffectOrder + the RPD timing
+  switch + the slow-state fallthrough) land next on this infrastructure.
