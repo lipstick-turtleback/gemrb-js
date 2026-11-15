@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 28% (partial) / 91% (partial)
+// Readiness: 30% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -791,6 +791,106 @@ export const actionLinksBatch = [
 			const actor = asActor(sender);
 			if (!actor) return;
 			if (actor.tryToHide()) actor.setModal(Modal.Stealth);
+		},
+		0,
+	],
+	// AddAreaFlag (Actions.cpp:66–70) — unverified, mechanically translated:
+	[
+		"addareaflag",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (map) map.AreaFlags |= action.int0Parameter;
+		},
+		0,
+	],
+	// RemoveAreaFlag (Actions.cpp:72–76) — unverified, mechanically translated:
+	[
+		"removeareaflag",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (map) map.AreaFlags &= ~action.int0Parameter;
+		},
+		0,
+	],
+	// AddAreaType (Actions.cpp:86–90) — unverified, mechanically translated:
+	[
+		"addareatype",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (map) map.AreaType |= action.int0Parameter; // MapEnv cast
+		},
+		0,
+	],
+	// RemoveAreaType (Actions.cpp:92–96) — unverified, mechanically translated:
+	[
+		"removeareatype",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (map) map.AreaType &= ~action.int0Parameter;
+		},
+		0,
+	],
+	// AddSuperKit (Actions.cpp:7047–7056) — doesn't remove old kit; unverified, mechanically translated:
+	[
+		"addsuperkit",
+		(sender, action) => {
+			const scr = asActor(sender);
+			if (!scr) return;
+			scr.setBase(IE.IE_KIT, action.int0Parameter);
+			scr.applyKit(false);
+		},
+		0,
+	],
+	// BitClear (Actions.cpp:3543–3549) — unverified, mechanically translated:
+	[
+		"bitclear",
+		(sender, action, runtime) => {
+			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v & ~action.int0Parameter);
+		},
+		0,
+	],
+	// BitSet → GlobalBOr (Actions.cpp) — unverified, mechanically translated:
+	[
+		"bitset",
+		(sender, action, runtime) => {
+			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v | action.int0Parameter);
+		},
+		0,
+	],
+	// SG (Actions.cpp:105–108) — set global; unverified, mechanically translated:
+	[
+		"sg",
+		(sender, action, runtime) => {
+			runtime.variables.setVariable(
+				sender,
+				action.string0Parameter,
+				action.int0Parameter,
+				"GLOBAL",
+			);
+		},
+		0,
+	],
+	// GlobalShL (Actions.cpp:3551–3562) — unverified, mechanically translated:
+	[
+		"globalshl",
+		(sender, action, runtime) => {
+			let v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const n = action.int0Parameter;
+			v = n > 31 ? 0 : v << n;
+			runtime.variables.setVariable(sender, action.string0Parameter, v);
+		},
+		0,
+	],
+	// ApplyDamage (Actions.cpp:4943–4958) — unverified, mechanically translated:
+	[
+		"applydamage",
+		(sender, action, runtime) => {
+			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!damagee) return;
+			const damager = asActor(sender) ?? damagee;
+			damagee.damage(action.int0Parameter, action.int1Parameter >> 16, damager);
 		},
 		0,
 	],

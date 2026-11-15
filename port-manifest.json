@@ -1923,10 +1923,10 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 727,
+			"round": 728,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "~143 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team/HP/SetTeamBit/ChangeStat/ChangeStatGlobal/SetHPPercent/AddHP (r571). r727 began the finish-all-transcription push (owner directive): +9 unchecked mechanical handlers AddFeat/AddKit/AddGlobals/AdvanceTime/Ally/Calm/BattleSong/FindTraps/Hide. Remaining ~72%: creature creation (CreateCreature* family), area flags/rest, familiar, fade/teleport, MoveGlobal*, attack/spell actions, and the long tail of object-manipulation actions.",
-			"portPercent": 28
+			"notes": "~153 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team/HP/SetTeamBit/ChangeStat/ChangeStatGlobal/SetHPPercent/AddHP (r571). Finish-all-transcription push (owner directive): r727 +9 (AddFeat/AddKit/AddGlobals/AdvanceTime/Ally/Calm/BattleSong/FindTraps/Hide); r728 +10 (AddAreaFlag/RemoveAreaFlag/AddAreaType/RemoveAreaType/AddSuperKit/BitClear/BitSet/SG/GlobalShL/ApplyDamage). Remaining ~70%: creature creation (CreateCreature* family), area rest, familiar, fade/teleport, MoveGlobal*, attack/spell actions, and the long tail of object-manipulation actions.",
+			"portPercent": 30
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -6727,7 +6727,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 727,
+		"round": 728,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

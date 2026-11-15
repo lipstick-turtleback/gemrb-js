@@ -1989,3 +1989,14 @@ unchecked action handlers** (AddFeat, AddKit, AddGlobals, AdvanceTime, Ally, Cal
 BattleSong, FindTraps, Hide) into ActionLinks.js, each marked `unverified, mechanically
 translated:`. Actions.cpp portPercent 26→28. Full suite (3195) + real-data + lint + web
 build stay green. Next: continue the biggest-first transcription batches.
+
+## 2026-11-15 — round 728: transcription push — Actions.cpp batch 2 (+10 handlers)
+
+Continued the finish-all-transcription push (owner directive). Transcribed +10 unchecked
+action handlers into ActionLinks.js: AddAreaFlag, RemoveAreaFlag, AddAreaType,
+RemoveAreaType (map AreaFlags/AreaType bit sets), AddSuperKit (setBase kit + applyKit
+without removing old), BitClear, BitSet→GlobalBOr, SG (set global), GlobalShL (variable
+shift-left with >31 guard), ApplyDamage (target.damage with int1>>16 damage type). Each
+marked `unverified, mechanically translated:`. Actions.cpp portPercent 28→30 (~153/511).
+ActionLinks.js now carries 19 unchecked mechanical handlers. Full suite (3195) +
+real-data + lint + web build stay green.
