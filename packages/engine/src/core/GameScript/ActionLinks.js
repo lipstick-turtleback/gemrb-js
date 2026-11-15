@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 38% (partial) / 91% (partial)
+// Readiness: 39% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -19,7 +19,7 @@ import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } fr
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
 import { GFFlags, setBits } from "../globals.js";
-import { CREItem } from "../Inventory.js";
+import { ASI, CREItem, SLOT_ONLYINVENTORY } from "../Inventory.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -1648,6 +1648,124 @@ export const actionLinksBatch = [
 			// needed in pst #532, but softly breaks bg2 #1179
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS) && runtime.cutSceneRunner === actor) {
 				runtime.setCutSceneMode?.(false);
+			}
+		},
+		0,
+	],
+	// CreatePartyGold (Actions.cpp:2879–2882) — unverified, mechanically translated:
+	[
+		"createpartygold",
+		(sender, action, runtime) => {
+			runtime.matching.game?.addGold(action.int0Parameter);
+		},
+		0,
+	],
+	// DestroyGold (Actions.cpp:3945–3955) — unverified, mechanically translated:
+	[
+		"destroygold",
+		(sender, action) => {
+			const act = asActor(sender);
+			if (!act) return;
+			let max = act.getStat(IE.IE_GOLD);
+			if (action.int0Parameter !== 0 && max > action.int0Parameter) max = action.int0Parameter;
+			act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - max);
+		},
+		0,
+	],
+	// ScreenShake (Actions.cpp:2004–2012) — unverified, mechanically translated:
+	[
+		"screenshake",
+		(sender, action, runtime) => {
+			const p = action.int1Parameter
+				? { x: action.int1Parameter, y: action.int2Parameter }
+				: action.pointParameter;
+			runtime.timer?.setScreenShake?.(p, action.int0Parameter);
+		},
+		0,
+	],
+	// DestroyItem (Actions.cpp:3921–3927) — unverified, mechanically translated:
+	[
+		"destroyitem",
+		(sender, action) => {
+			const inv =
+				sender.Type === ST_ACTOR
+					? asActor(sender)?.inventory
+					: sender.Type === ST_CONTAINER
+						? sender.inventory
+						: null;
+			inv?.destroyItem(action.resref0Parameter, 0, 1); // destroy one
+		},
+		0,
+	],
+	// CreateItem (Actions.cpp:4209–4259) — unverified, mechanically translated:
+	[
+		"createitem",
+		(sender, action, runtime) => {
+			let tar;
+			if (action.objects[1]) {
+				tar = runtime.matching.getScriptableFromObject(sender, action);
+				// originals fell back to Player1 if Player1-6 failed to match
+				const f0 = action.objects[1].objectFilters?.[0];
+				if (!tar && f0 >= 21 && f0 < 27) tar = runtime.matching.game?.getPC(0, false);
+			} else {
+				tar = sender;
+			}
+			if (!tar) return;
+			const myinv =
+				tar.Type === ST_ACTOR
+					? asActor(tar)?.inventory
+					: tar.Type === ST_CONTAINER
+						? tar.inventory
+						: null;
+			if (!myinv) return;
+			const item = new CREItem();
+			if (
+				!createItemCore(
+					item,
+					action.resref0Parameter,
+					action.int0Parameter,
+					action.int1Parameter,
+					action.int2Parameter,
+				)
+			)
+				return;
+			if (tar.Type === ST_CONTAINER) {
+				myinv.addItem(item);
+				return;
+			}
+			const act = asActor(tar);
+			if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
+				tar.getCurrentArea()?.addItemToLocation(tar.Pos, item); // drop at feet
+				if (act?.InParty) {
+					act.verbalConstant(runtime.verbalInventoryFull, 1);
+					runtime.displayMsgCentered?.(HCStrings.InventoryFullItemDrop);
+				}
+			} else if (act?.InParty) {
+				runtime.displayMsgCentered?.(HCStrings.GotItem);
+			}
+		},
+		0,
+	],
+	// CreateItemNumGlobal (Actions.cpp:4261–4292) — unverified, mechanically translated:
+	[
+		"createitemnumglobal",
+		(sender, action, runtime) => {
+			const myinv =
+				sender.Type === ST_ACTOR
+					? asActor(sender)?.inventory
+					: sender.Type === ST_CONTAINER
+						? sender.inventory
+						: null;
+			if (!myinv) return;
+			const value = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const item = new CREItem();
+			if (!createItemCore(item, action.resref1Parameter, value, 0, 0)) return;
+			if (sender.Type === ST_CONTAINER) {
+				myinv.addItem(item);
+				return;
+			}
+			if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
+				sender.getCurrentArea()?.addItemToLocation(sender.Pos, item); // drop at feet
 			}
 		},
 		0,

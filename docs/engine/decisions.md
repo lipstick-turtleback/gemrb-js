@@ -2099,3 +2099,14 @@ prefix, SX_DIVIDE) and +5 unchecked handlers: AddXP2DA, AddXPVar (AF_INSTANT), A
 (addExperience + GotQuestXP/GotXP feedback), ChangeAIScript (MAX_SCRIPTS guard + setScript),
 DestroySelf (actor.destroySelf + PST cutscene-runner seam). Verified no dupes/prefix-shadow.
 Actions.cpp portPercent 37→38 (~196/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 737: transcription push — item/gold batch (+6)
+
+Transcribed +6 unchecked handlers: CreatePartyGold (game.addGold), DestroyGold (min-clamped
+IE_GOLD setBase), ScreenShake (GlobalTimer.setScreenShake seam, IWD2 point profile),
+DestroyItem (inventory.destroyItem one), CreateItem & CreateItemNumGlobal (createItemCore +
+container addItem / actor addSlotItem(SLOT_ONLYINVENTORY) with ASI.SUCCESS check and
+drop-at-feet addItemToLocation fallback + InventoryFull/GotItem feedback). Assessed SpellCore
+(GSUtils.cpp:2236) — large casting helper, deferred. Verified no dupes/prefix-shadow
+(createitem shorter name first). Actions.cpp portPercent 38→39 (~202/511). Full suite
+(3195) + real-data + lint + web green.

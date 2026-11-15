@@ -1923,10 +1923,10 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 736,
+			"round": 737,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "~174 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family (r571). Finish-all-transcription push (owner directive): r727 +9 (feat/kit/modal/interact); r728 +9 (area flags/type, superkit, bit ops, ApplyDamage); r729 +8 (rest flag, global add/sub, DayNight, XP party); r730 +6 morale family; r731 +3 attack family + AttackCore/MoveNearerTo helpers; r732 +5 (ApplySpell/ApplySpellPoint via resolveSpellName + applySpell host seams, GetStat, SetGlobalRandom, ApplyDamagePercent). KEY LESSON (r732): ScriptTables.findLink is a startsWith PREFIX match and arrays combine actionLinks→actionLinksBatch→variableActionLinks→…, so a longer name in an earlier array shadows a shorter later one (SetGlobalRandom in ActionLinks shadowed SetGlobal in VariableLinks, breaking area-local scope). Fixed by placing SetGlobalRandom in VariableLinks after SetGlobal; also removed a dead duplicate EnvSubGlobal. Before adding: check exact dupes AND prefix-shadow across all link files. r733 +5 attack/bash family (AttackOneRound/AttackReevaluate action-state, RunningAttack/RunningAttackNoSound, BashDoor); r734 +5 store/area/mapnote (SetAreaFlags, RemoveStoreItem/AddStoreItem, AddMapnote/RemoveMapnote); r735 +7 (AddSpecialAbility, BanterBlockFlag/Time, ClearActions/ClearAllActions, AddPartyExperience/AddXPWorthOnce synonyms); r736 +5 (AddXP2DA/AddXPVar via AddXPCore exptable/xplist helper, AddXPObject addExperience, ChangeAIScript, DestroySelf). Remaining ~62%: creature creation, familiar, fade/teleport, MoveGlobal*, ForceAttack, GroupAttack, Spell/SpellPoint casting (SpellCore), and the long tail.",
-			"portPercent": 38
+			"notes": "~174 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family (r571). Finish-all-transcription push (owner directive): r727 +9 (feat/kit/modal/interact); r728 +9 (area flags/type, superkit, bit ops, ApplyDamage); r729 +8 (rest flag, global add/sub, DayNight, XP party); r730 +6 morale family; r731 +3 attack family + AttackCore/MoveNearerTo helpers; r732 +5 (ApplySpell/ApplySpellPoint via resolveSpellName + applySpell host seams, GetStat, SetGlobalRandom, ApplyDamagePercent). KEY LESSON (r732): ScriptTables.findLink is a startsWith PREFIX match and arrays combine actionLinks→actionLinksBatch→variableActionLinks→…, so a longer name in an earlier array shadows a shorter later one (SetGlobalRandom in ActionLinks shadowed SetGlobal in VariableLinks, breaking area-local scope). Fixed by placing SetGlobalRandom in VariableLinks after SetGlobal; also removed a dead duplicate EnvSubGlobal. Before adding: check exact dupes AND prefix-shadow across all link files. r733 +5 attack/bash family (AttackOneRound/AttackReevaluate action-state, RunningAttack/RunningAttackNoSound, BashDoor); r734 +5 store/area/mapnote (SetAreaFlags, RemoveStoreItem/AddStoreItem, AddMapnote/RemoveMapnote); r735 +7 (AddSpecialAbility, BanterBlockFlag/Time, ClearActions/ClearAllActions, AddPartyExperience/AddXPWorthOnce synonyms); r736 +5 (AddXP2DA/AddXPVar via AddXPCore, AddXPObject, ChangeAIScript, DestroySelf); r737 +6 item/gold (CreatePartyGold, DestroyGold, ScreenShake, DestroyItem, CreateItem/CreateItemNumGlobal via createItemCore+addSlotItem+addItemToLocation drop-at-feet). Remaining ~61%: creature creation, familiar, fade/teleport, MoveGlobal*, ForceAttack, GroupAttack, Spell/SpellPoint casting (SpellCore), and the long tail.",
+			"portPercent": 39
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -6727,7 +6727,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 736,
+		"round": 737,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
