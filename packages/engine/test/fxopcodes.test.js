@@ -5565,14 +5565,18 @@ test("Usability:ItemUsability/ModalStateCheck/FindTraps/crash opcodes (FXOpcodes
 	// FindTraps: no map → APPLIED
 	const c = wiredActor(reg);
 	assert.equal(D("FindTraps").fn(c, c, fx({})), FX_RESULT.APPLIED);
-	// FindTraps: with map → seam
+	// FindTraps: with map, auto mode → NOT_APPLIED, door seam called
 	const detected = [];
 	const d = wiredActor(reg);
-	d.setMap({});
-	const dctx = { ...ctx, detectTraps: (t) => detected.push(t) };
-	buildFxOpcodes(dctx)
-		.find((x) => x.name === "FindTraps")
-		.fn(d, d, fx({}));
+	d.setMap({ getAllActorsInRadius: () => [] });
+	d.getVisualRange = () => 30;
+	const dctx = { ...ctx, detectDoors: (t) => detected.push(t) };
+	assert.equal(
+		buildFxOpcodes(dctx)
+			.find((x) => x.name === "FindTraps")
+			.fn(d, d, fx({ Parameter2: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
 	assert.equal(detected.length, 1);
 	// crash opcodes: NOT_APPLIED
 	for (const n of [
@@ -5731,4 +5735,48 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 		.find((x) => x.name === "WingBuffet")
 		.fn(e, e, efx);
 	assert.equal(efx.Parameter4, 500);
+});
+
+// ── detect-illusion resolution (round 647, P2 detect-illusion leaf) ─────────
+
+test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.cpp:4893)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "FindTraps");
+	const mkNeighbour = (sex, roll) => {
+		const n = wiredActor(reg);
+		n.getSafeStat = (s) => (s === IE.IE_SEX ? sex : 0);
+		n.luckyRoll = () => roll;
+		n.cured = 0;
+		n.cureInvisibility = () => n.cured++;
+		n.removed = [];
+		n.fxqueue = {
+			removeLevelEffects: (lvl, flags, school) => n.removed.push([lvl, flags, school]),
+		};
+		n.destroyed = 0;
+		n.destroySelf = () => n.destroyed++;
+		return n;
+	};
+	const mkTarget = (diSkill, neighbours) => {
+		const t = wiredActor(reg, {}, { [IE.IE_TRAPS]: 50, [IE.IE_DETECTILLUSIONS]: diSkill });
+		t.getVisualRange = () => 30;
+		t.setMap({ getAllActorsInRadius: () => neighbours });
+		return t;
+	};
+	// illusion-sex neighbour → destroyed
+	const illus = mkNeighbour(IE.SEX_ILLUSION, 50);
+	D.fn(mkTarget(100, [illus]), mkTarget(100, [illus]), fx({ Parameter2: 1 }));
+	assert.equal(illus.destroyed, 1, "illusion destroyed");
+	// real neighbour, diSkill >= check → cure invis + remove illusion-school effects
+	const real = mkNeighbour(1 /* not illusion */, 50);
+	const t = mkTarget(100, [real]);
+	D.fn(t, t, fx({ Parameter2: 1 }));
+	assert.equal(real.cured, 1, "invisibility cured");
+	assert.equal(real.removed.length, 9, "9 illusion-school levels removed");
+	assert.deepEqual(real.removed[0], [0, RL.MATCHSCHOOL, 5], "school 5 = illusion");
+	// real neighbour, diSkill < check → no cure
+	const hidden = mkNeighbour(1, 90);
+	const t2 = mkTarget(50, [hidden]);
+	D.fn(t2, t2, fx({ Parameter2: 1 }));
+	assert.equal(hidden.cured, 0, "skill too low, no cure");
 });

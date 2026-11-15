@@ -4271,12 +4271,66 @@ function fxModalStateCheck(_o, target, fx) {
 }
 
 // fx_find_traps (op 0x96, FXOpcodes.cpp:4840) — reveal trapped doors/containers/
-// triggers + secret doors + illusions in range; the detection rides a seam.
+// triggers + secret doors + dispel illusions in range. The door/container/trap
+// detection rides seams; the detect-illusion resolution is ported here.
 function fxFindTraps(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
-	ctx.detectTraps?.(target, fx, map);
-	return FX_RESULT.APPLIED;
+	const id = target.getGlobalID();
+	const range = Math.trunc((target.getVisualRange?.() ?? 0) / 2);
+	let skill;
+	let diSkill = 9999;
+	let detecttraps = true;
+	switch (fx.Parameter2) {
+		case 1: // find traps
+			if (ctx.hasFeature(GFFlags.RULES_3ED)) {
+				skill = target.getSkill?.(IE.IE_SEARCH) ?? target.getStat(IE.IE_SEARCH);
+				diSkill = skill * 7;
+			} else {
+				skill = target.getStat(IE.IE_TRAPS);
+				diSkill = target.getStat(IE.IE_DETECTILLUSIONS);
+			}
+			break;
+		case 3: // detect secret doors
+			skill = target.luckyRoll(1, 100, 0, 0) + (ctx.resolveStatBonus?.(target, "dstable") ?? 0);
+			detecttraps = false;
+			break;
+		case 2: // automatic secret door detection
+			detecttraps = false;
+			skill = 256;
+			break;
+		default: // automatic find traps
+			skill = 256;
+			break;
+	}
+	// doors: secret detection + trap notice
+	ctx.detectDoors?.(target, map, skill, id, range, detecttraps);
+	// detect illusions?
+	if (diSkill !== 9999) {
+		const diRange = Math.min(15, range); // in case we were blinded; value a guess
+		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_ALLY | GA.NO_SELF;
+		const neighbours = map.getAllActorsInRadius(target.Pos, flags, diRange, target);
+		for (const neighbour of neighbours) {
+			if (neighbour.getSafeStat(IE.IE_SEX) === IE.SEX_ILLUSION) {
+				// project image etc. get destroyed
+				neighbour.destroySelf?.();
+				continue;
+			}
+			const check = neighbour.luckyRoll(1, 100, 0, LR.NEGATIVE);
+			if (diSkill < check) continue;
+			// remove all illusion effects, not just invisibility
+			neighbour.cureInvisibility();
+			for (let level = 0; level < 9; level++) {
+				// won't work in bg1, since the spells don't have their school set
+				neighbour.fxqueue.removeLevelEffects(level, RL.MATCHSCHOOL, 5, neighbour);
+			}
+		}
+	}
+	if (!detecttraps) return FX_RESULT.NOT_APPLIED;
+	// containers + trap regions
+	ctx.detectContainers?.(target, map, skill, id, range);
+	ctx.detectTrapRegions?.(target, map, skill, id, range);
+	return FX_RESULT.NOT_APPLIED;
 }
 
 // fx_crash (op 0x104/0x138 + the unimplemented EE slots, FXOpcodes.cpp:7240) —

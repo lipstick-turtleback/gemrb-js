@@ -3104,3 +3104,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   unregistered name is Cure:ImprovedInvisible, which is commented out in the
   upstream effect table (FXOpcodes.cpp:496) and thus not an active opcode.
   FXOpcodes.cpp portPercent 98 → 99.
+
+## 2026-11-15 — round 647: detect-illusion resolution (Batch 271, P2 leaf)
+
+- Completed the P2 detect-illusion leaf: replaced the FindTraps seam with the
+  faithful resolution (FXOpcodes.cpp:4840–4937) — the find-traps/secret-door/
+  auto skill setup (3ED search×7 vs bg2 traps/detect-illusions stats), the
+  door/container/trap detection seams, and the detect-illusion core: neighbours
+  in half-visual-range (capped 15), SEX_ILLUSION copies destroyed, otherwise a
+  LR_NEGATIVE lucky roll vs the detect-illusion skill, then CureInvisibility +
+  RemoveLevelEffects over levels 0-8 for the illusion school (5). The earlier
+  FindTraps seam test was updated to the new door seam — 1 new test group.
