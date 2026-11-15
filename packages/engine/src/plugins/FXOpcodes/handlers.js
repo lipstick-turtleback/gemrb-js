@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 65% (partial)
+// Readiness: 68% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2032,6 +2032,85 @@ function fxNPCBump(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_generic_effect (FXOpcodes.cpp:5962) — handled in the most appropriate place
+// elsewhere in the engine; the effect just sticks.
+function fxGenericEffect() {
+	return FX_RESULT.APPLIED;
+}
+
+// fx_level_modifier (op 0x61, FXOpcodes.cpp:3457).
+function fxLevel(_o, target, fx) {
+	STAT_MOD(target, IE.IE_LEVEL, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_force_surge_modifier (op 0x118, FXOpcodes.cpp:7587) — absolute set.
+function fxForceSurge(_o, target, fx) {
+	target.newStat(IE.IE_FORCESURGE, fx.Parameter1, MOD_TYPE.ABSOLUTE);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_wild_surge_modifier (op 0x119, FXOpcodes.cpp:7595).
+function fxWildSurge(_o, target, fx) {
+	STAT_MOD(target, IE.IE_SURGEMOD, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_turnlevel_modifier (op 0x121, FXOpcodes.cpp:8207).
+function fxTurnLevel(_o, target, fx) {
+	STAT_MOD(target, IE.IE_TURNUNDEADLEVEL, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_concealment (op 0x123, FXOpcodes.cpp:8069) — melee (low byte) or
+// ranged (high byte) concealment on IE_ETHEREALNESS.
+function fxSetConcealment(_o, target, fx) {
+	const concealment = fx.Parameter1 & 0x64;
+	if (fx.Parameter2 === 0) STAT_ADD(target, IE.IE_ETHEREALNESS, concealment);
+	else STAT_ADD(target, IE.IE_ETHEREALNESS, concealment << 8);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_miscast_magic_modifier (op 0x3c, FXOpcodes.cpp:2695) — spell failure /
+// dead magic by caster type, with the gemrb set-value extensions (6/7/8).
+function fxMiscastMagic(_o, target, fx) {
+	switch (fx.Parameter2) {
+		case 3:
+			STAT_SET(target, IE.IE_DEADMAGIC, 1);
+			STAT_ADD(target, IE.IE_SPELLFAILUREMAGE, fx.Parameter1);
+			break;
+		case 0:
+			STAT_ADD(target, IE.IE_SPELLFAILUREMAGE, fx.Parameter1);
+			break;
+		case 4:
+			STAT_SET(target, IE.IE_DEADMAGIC, 1);
+			STAT_ADD(target, IE.IE_SPELLFAILUREPRIEST, fx.Parameter1);
+			break;
+		case 1:
+			STAT_ADD(target, IE.IE_SPELLFAILUREPRIEST, fx.Parameter1);
+			break;
+		case 5:
+			STAT_SET(target, IE.IE_DEADMAGIC, 1);
+			STAT_ADD(target, IE.IE_SPELLFAILUREINNATE, fx.Parameter1);
+			break;
+		case 2:
+			STAT_ADD(target, IE.IE_SPELLFAILUREINNATE, fx.Parameter1);
+			break;
+		case 6:
+			STAT_SET(target, IE.IE_SPELLFAILUREMAGE, fx.Parameter1);
+			break;
+		case 7:
+			STAT_SET(target, IE.IE_SPELLFAILUREPRIEST, fx.Parameter1);
+			break;
+		case 8:
+			STAT_SET(target, IE.IE_SPELLFAILUREINNATE, fx.Parameter1);
+			break;
+		default:
+			return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2512,6 +2591,16 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("OffscreenAIModifier", wrap(fxOffscreenAI), 0),
 		makeEffectDesc("ExistanceDelayModifier", wrap(fxExistenceDelay), 0),
 		makeEffectDesc("NPCBump", wrap(fxNPCBump), 0),
+		makeEffectDesc("EnchantmentBonus", wrap(fxGenericEffect), 0),
+		makeEffectDesc("MinimumBaseStats", wrap(fxGenericEffect), 0),
+		makeEffectDesc("SpellFocus", wrap(fxGenericEffect), 0),
+		makeEffectDesc("SpellResistance", wrap(fxGenericEffect), 0),
+		makeEffectDesc("LevelModifier", wrap(fxLevel), 0),
+		makeEffectDesc("ForceSurgeModifier", wrap(fxForceSurge), 0),
+		makeEffectDesc("WildSurgeModifier", wrap(fxWildSurge), 0),
+		makeEffectDesc("TurnLevelModifier", wrap(fxTurnLevel), 0),
+		makeEffectDesc("SetConcealment", wrap(fxSetConcealment), 0),
+		makeEffectDesc("MiscastMagicModifier", wrap(fxMiscastMagic), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

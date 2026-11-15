@@ -2710,3 +2710,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (0xb8), OffscreenAIModifier (0x125, also activates), ExistanceDelayModifier
   (0x126, upstream IE_EXISTANCEDELAY typo kept), NPCBump (0x12c) — 1 more test
   group. FXOpcodes.cpp 62% → 65% (172/377).
+
+## 2026-11-15 — round 609: generic/level/surge/concealment/miscast (Batch 233)
+
+- Ported 10 opcodes: the four generic effects (EnchantmentBonus,
+  MinimumBaseStats, SpellFocus, SpellResistance — handled elsewhere, just
+  stick), LevelModifier (0x61), ForceSurgeModifier (0x118, absolute set),
+  WildSurgeModifier (0x119), TurnLevelModifier (0x121), SetConcealment (0x123,
+  melee low-byte / ranged high-byte on IE_ETHEREALNESS), and MiscastMagicModifier
+  (0x3c — the mage/priest/innate spell-failure + dead-magic modes with the gemrb
+  set-value extensions 6/7/8; the upstream fallthroughs written explicitly) —
+  2 more test groups. FXOpcodes.cpp 65% → 68% (182/377).

@@ -3373,3 +3373,65 @@ test("Melee/StrengthBonus/NPCBump STAT_MOD + berserk/misc STAT_SET (FXOpcodes.cp
 	assert.equal(d.getStat(IE.IE_ENABLEOFFSCREENAI), 1);
 	assert.equal(activated, 1, "activated");
 });
+
+// ── generic/level/surge/concealment/miscast (round 609) ─────────────────────
+
+test("Generic effects + Level/ForceSurge/WildSurge/TurnLevel modifiers (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// generic effects just stick
+	for (const n of ["EnchantmentBonus", "MinimumBaseStats", "SpellFocus", "SpellResistance"]) {
+		const a = wiredActor(reg);
+		assert.equal(D(n).fn(a, a, fx({})), FX_RESULT.APPLIED, n);
+	}
+	// LevelModifier
+	const a = wiredActor(reg, {}, { [IE.IE_LEVEL]: 5 });
+	D("LevelModifier").fn(a, a, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_LEVEL), 7);
+	// ForceSurgeModifier absolute
+	const b = wiredActor(reg);
+	D("ForceSurgeModifier").fn(b, b, fx({ Parameter1: 1 }));
+	assert.equal(b.getStat(IE.IE_FORCESURGE), 1);
+	// WildSurgeModifier
+	const c = wiredActor(reg, {}, { [IE.IE_SURGEMOD]: 3 });
+	D("WildSurgeModifier").fn(
+		c,
+		c,
+		fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+	);
+	assert.equal(c.getStat(IE.IE_SURGEMOD), 5);
+	// TurnLevelModifier
+	const d = wiredActor(reg, {}, { [IE.IE_TURNUNDEADLEVEL]: 4 });
+	D("TurnLevelModifier").fn(
+		d,
+		d,
+		fx({ Parameter1: 1, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+	);
+	assert.equal(d.getStat(IE.IE_TURNUNDEADLEVEL), 5);
+});
+
+test("SetConcealment melee/ranged + MiscastMagicModifier (FXOpcodes.cpp:8069,2695)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// SetConcealment melee (Parameter2=0): low byte
+	const a = wiredActor(reg, {}, { [IE.IE_ETHEREALNESS]: 0 });
+	D("SetConcealment").fn(a, a, fx({ Parameter1: 50, Parameter2: 0 }));
+	assert.equal(a.getStat(IE.IE_ETHEREALNESS), 50 & 0x64, "melee concealment");
+	// MiscastMagic: mage failure (0)
+	const b = wiredActor(reg, {}, { [IE.IE_SPELLFAILUREMAGE]: 10 });
+	D("MiscastMagicModifier").fn(b, b, fx({ Parameter1: 5, Parameter2: 0 }));
+	assert.equal(b.getStat(IE.IE_SPELLFAILUREMAGE), 15);
+	// MiscastMagic: dead magic + mage (3)
+	const c = wiredActor(reg);
+	D("MiscastMagicModifier").fn(c, c, fx({ Parameter1: 5, Parameter2: 3 }));
+	assert.equal(c.getStat(IE.IE_DEADMAGIC), 1, "dead magic set");
+	assert.equal(c.getStat(IE.IE_SPELLFAILUREMAGE), 5);
+	// MiscastMagic: set-value extension (6)
+	const d = wiredActor(reg, {}, { [IE.IE_SPELLFAILUREMAGE]: 99 });
+	D("MiscastMagicModifier").fn(d, d, fx({ Parameter1: 20, Parameter2: 6 }));
+	assert.equal(d.getStat(IE.IE_SPELLFAILUREMAGE), 20, "set value");
+	// bad mode → NOT_APPLIED
+	assert.equal(D("MiscastMagicModifier").fn(d, d, fx({ Parameter2: 99 })), FX_RESULT.NOT_APPLIED);
+});
