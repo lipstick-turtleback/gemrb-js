@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 69% (partial) / 91% (partial)
+// Readiness: 70% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3705,6 +3705,52 @@ export const actionLinksBatch = [
 				actor.setStance(IE_ANI.HIDE);
 				actor.setWait(1);
 			}
+		},
+		0,
+	],
+	// ProtectPoint (Actions.cpp:7185–7198) — unverified, mechanically translated:
+	[
+		"protectpoint",
+		(sender, action) => {
+			const scr = asActor(sender);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (
+				!scr.inMove() ||
+				scr.Destination.x !== action.pointParameter.x ||
+				scr.Destination.y !== action.pointParameter.y
+			) {
+				scr.walkTo(action.pointParameter, 0, 1);
+			}
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// ProtectObject (Actions.cpp:7200–7226) — unverified, mechanically translated:
+	[
+		"protectobject",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action);
+			const actor = asActor(tar);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			scr.objects.LastFollowed = actor.getGlobalID();
+			scr.objects.LastProtectee = actor.getGlobalID();
+			actor.objects.LastProtector = scr.getGlobalID();
+			scr.FollowOffset = { x: action.int0Parameter, y: action.int0Parameter }; // not exactly range
+			if (!scr.inMove() || scr.Destination.x !== tar.Pos.x || scr.Destination.y !== tar.Pos.y) {
+				scr.walkTo(tar.Pos, 0, runtime.maxOperatingDistance ?? 40);
+			}
+			sender.releaseCurrentAction();
 		},
 		0,
 	],

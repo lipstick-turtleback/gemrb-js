@@ -2355,3 +2355,11 @@ Transcribed +3 unchecked handlers: RunFollow (FollowCreature variant with walkTo
 AnkhegEmerge / AnkhegHide (IE_ANI.EMERGE=14 / IE_ANI.HIDE=15 stance guard + setWait(1)).
 Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 68→69 (~326/511).
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 766: transcription push — protect batch (+2)
+
+Transcribed +2 unchecked handlers: ProtectPoint (walkTo point when not already moving),
+ProtectObject (objects.LastFollowed/LastProtectee + target LastProtector, FollowOffset=int0,
+walkTo with runtime.maxOperatingDistance=40/120). GlobalSetGlobal already registered (skipped).
+Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 69→70 (~328/511).
+Full suite (3195) + real-data + lint + web green.
