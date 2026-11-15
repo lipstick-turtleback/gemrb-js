@@ -1293,3 +1293,13 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   short-circuits to null). Three headless tests (`batch298-map-globalid.test.js`)
   pin them.
 - Map.cpp portPercent 65 → 66 (stubs 64 → 62).
+
+## 2026-11-15 — round 676: Map cursor + map notes (Batch 299)
+
+- Ported `GetCursor` (`Map.cpp:1090–1102`, unexplored → invalid, else
+  blocked/walk/travel from the searchmap `PASSABLE|TRAVEL` bits), `AddMapNote`
+  (`Map.cpp:277–282`, the note-object overload: replace any editable note at the
+  point then append anchored) and `RemoveMapNote` (`Map.cpp:284–292`, drop the
+  first editable note at the point, readonly survives). Five headless tests
+  (`batch299-map-cursor-notes.test.js`) pin them.
+- Map.cpp portPercent 66 → 67 (stubs 62 → 59).

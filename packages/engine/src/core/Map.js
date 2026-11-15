@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 66% (partial) / 65% (partial)
+// Readiness: 67% (partial) / 65% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -10,6 +10,7 @@
 // Map.cpp area script pass and actor/scriptable registries.
 
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
+import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
 import { Bitmap } from "./Bitmap.js";
 import {
@@ -1300,9 +1301,15 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** AddMapNote (Map.cpp) — STUB, not yet ported. */
-	addMapNote(point, color, text, readonly, unknowns) {
-		console.warn("not implemented: Map.AddMapNote");
+	/**
+	 * AddMapNote(point, note) (Map.cpp:277–282) — replace any editable note at the
+	 * point, then append the note anchored there. (The text/strref convenience
+	 * overloads construct a MapNote and delegate here.)
+	 */
+	addMapNote(point, note) {
+		this.removeMapNote(point);
+		this.mapnotes.push(note);
+		this.mapnotes[this.mapnotes.length - 1].Pos = point;
 	}
 
 	/** AddSpawn (Map.cpp) — STUB, not yet ported. */
@@ -1401,10 +1408,20 @@ export class AreaMap extends Scriptable {
 			: null;
 	}
 
-	/** GetCursor (Map.cpp) — STUB, not yet ported. */
+	/**
+	 * GetCursor (Map.cpp:1090–1102) — the cursor for a point: invalid when
+	 * unexplored, else blocked/walk/travel from the searchmap passable|travel bits.
+	 */
 	getCursor(p) {
-		console.warn("not implemented: Map.GetCursor");
-		return 0;
+		if (!this.isExplored(p)) return IE_CURSOR.IE_CURSOR_INVALID;
+		switch (this.getBlocked(p) & (PATH_MAP_FLAGS.PASSABLE | PATH_MAP_FLAGS.TRAVEL)) {
+			case PATH_MAP_FLAGS.IMPASSABLE:
+				return IE_CURSOR.IE_CURSOR_BLOCKED;
+			case PATH_MAP_FLAGS.PASSABLE:
+				return IE_CURSOR.IE_CURSOR_WALK;
+			default:
+				return IE_CURSOR.IE_CURSOR_TRAVEL;
+		}
 	}
 
 	/** GetDoorByGlobalID (Map.cpp:1825–1834) — door lookup by global ID. */
@@ -1539,9 +1556,15 @@ export class AreaMap extends Scriptable {
 		console.warn("not implemented: Map.RedrawScreenStencil");
 	}
 
-	/** RemoveMapNote (Map.cpp) — STUB, not yet ported. */
+	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */
 	removeMapNote(point) {
-		console.warn("not implemented: Map.RemoveMapNote");
+		for (let i = 0; i < this.mapnotes.length; i++) {
+			const note = this.mapnotes[i];
+			if (!note.readonly && note.Pos.equals(point)) {
+				this.mapnotes.splice(i, 1);
+				break;
+			}
+		}
 	}
 
 	/** ResolveTerrainSound (Map.cpp) — STUB, not yet ported. */

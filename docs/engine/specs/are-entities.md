@@ -243,3 +243,13 @@ open/close state machine: `specs/doors.md`.
   raw; original saves byte-identical.
 - V9.1 (IWD2) variants only when IWD2 support starts — all our specs are
   V1.0/BG2.
+
+## 4. Runtime automap notes + cursor (round 676, Batch 299)
+
+Pinned by `batch299-map-cursor-notes.test.js`. The loaded automap notes live in
+`Map.mapnotes`; `AddMapNote(point, note)` (`Map.cpp:277–282`) replaces any
+**editable** note at the point then appends the note anchored there (`Pos`),
+while `RemoveMapNote(point)` (`Map.cpp:284–292`) drops only the first editable
+note — readonly notes survive. `GetCursor(p)` (`Map.cpp:1090–1102`) returns
+`IE_CURSOR_INVALID` for unexplored points, else blocked/walk/travel from the
+searchmap `PASSABLE|TRAVEL` bits.
