@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 47% (partial) / 91% (partial)
+// Readiness: 48% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -20,7 +20,7 @@ import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
-import { GFFlags, setBits } from "../globals.js";
+import { BitOp, GFFlags, setBits } from "../globals.js";
 import { ASI, CREItem, SLOT_ONLYINVENTORY } from "../Inventory.js";
 import {
 	clampToOrientation,
@@ -2578,5 +2578,45 @@ export const actionLinksBatch = [
 			if (!sender.CurrentActionState) sender.releaseCurrentAction();
 		},
 		AF_BLOCKING | AF_ALIVE,
+	],
+	// AddFamiliar (Actions.cpp:193–200) — unverified, mechanically translated:
+	[
+		"addfamiliar",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor || !actor.persistent()) return;
+			actor.setBase(IE.IE_EA, IE.EA_FAMILIAR);
+		},
+		0,
+	],
+	// RemoveFamiliar (Actions.cpp:202–209) — unverified, mechanically translated:
+	[
+		"removefamiliar",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+		},
+		0,
+	],
+	// AddWorldmapAreaFlag (Actions.cpp:5113–5120) — unverified, mechanically translated:
+	[
+		"addworldmapareaflag",
+		(sender, action, runtime) => {
+			runtime.worldmap
+				?.getArea(action.resref0Parameter)
+				?.setAreaStatus(action.int0Parameter, BitOp.OR);
+		},
+		0,
+	],
+	// RemoveWorldmapAreaFlag (Actions.cpp:5122–5129) — unverified, mechanically translated:
+	[
+		"removeworldmapareaflag",
+		(sender, action, runtime) => {
+			runtime.worldmap
+				?.getArea(action.resref0Parameter)
+				?.setAreaStatus(action.int0Parameter, BitOp.NAND);
+		},
+		0,
 	],
 ];

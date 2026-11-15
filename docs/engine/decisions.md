@@ -2186,3 +2186,12 @@ the exact `createcreatureobject` must precede `createcreatureobjectdoor/copy/…
 (findLink is startsWith), so moved it before createcreatureobjectdoor. Added a prefix-order
 audit over actionLinksBatch (no violations). Actions.cpp portPercent 46→47 (~236/511). Full
 suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 745: transcription push — familiar/worldmap-flag batch (+4)
+
+Transcribed +4 unchecked handlers: AddFamiliar (persistent guard + EA_FAMILIAR), RemoveFamiliar
+(EA_NEUTRAL), AddWorldmapAreaFlag / RemoveWorldmapAreaFlag. Resolved the earlier worldmap
+defer: upstream WorldMap::SetAreaStatus(areaName,Bits,Op) = GetArea(areaName)→entry.SetAreaStatus,
+which maps to the JS worldmap.getArea(resref).setAreaStatus(bits, BitOp.OR/NAND) (host worldmap
+seam). Verified no dupes/prefix-shadow. Actions.cpp portPercent 47→48 (~240/511). Full suite
+(3195) + real-data + lint + web green.
