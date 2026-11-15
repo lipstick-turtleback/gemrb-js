@@ -1380,3 +1380,19 @@ arc math (BendPosition), wall polygon (SetupWall), and AOE targeting
 delegate to injected services. Full suite (3195) + lint + web build stay green.
 Projectile.cpp portPercent 80→88. Running totals: 93 mechanical ports, 340
 untouched stubs.
+
+## 2026-11-15 — round 681: bulk mechanical translation — CharAnimations
+
+Continued the bulk mechanical translation (owner strategy): **36 CharAnimations
+methods** translated (signatures preserved, bodies best-effort, all marked
+`unverified, mechanically translated:`): all 19 Add*Suffix resref builders
+(FF/FF2/NF/VHR/VHR2/VHR3/Six/LR/LR2/LR3/MHR/MMR/MMR2/HL/TwoFile/TwoFiles5/
+TwoPiece/PST), the GetAnimResRef dispatcher, GetEquipmentResRef +
+GetLR/MHR/VHREquipmentRef, GetPartPalette/GetShadowPalette/GetShadowAnimation/
+GetZOrder/GetAvatarsCount/GetAvatarStruct, SetHelmetRef/SetWeaponRef/SetOffhandRef,
+LockPalette/MaybeUpdateMainPalette/PulseRGBModifiers. The suffix builders return
+`{dest, cycle[, equipData]}` (upstream ResRef&/ieByte& out-params); stance switches
+use the ported Stance enum, orientation tables SixteenToFive/Nine, and the
+Slash/Back/Jab/Ranged prefix arrays inlined with cites. Added SixteenToFive/Nine
+imports. Full suite (3195) + lint + web build stay green. CharAnimations.cpp
+portPercent 32→55. Running totals: 129 mechanical ports, 304 untouched stubs.

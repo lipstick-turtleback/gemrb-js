@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/CharAnimations.cpp core/CharAnimations.h
 // Purpose: CharAnimations implementation for core engine behavior.
-// Readiness: 32% (partial) / 70% (partial)
+// Readiness: 55% (partial) / 70% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,7 +15,7 @@
 // (CharAnimations.cpp:2910–2925).
 
 import { isStar } from "./ie_types.js";
-import { Orient } from "./Orientation.js";
+import { Orient, SixteenToFive, SixteenToNine } from "./Orientation.js";
 import { Palette, RGBModifier } from "./Palette.js";
 import { Color } from "./RGBAColor.js";
 
@@ -513,193 +513,1625 @@ export class CharAnimations {
 	/** DropAnims — clears the cached animations (host raster, later stage). */
 	dropAnims() {}
 
-	/** AddFF2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — mechanical port, unverified (demogorgon 4-part). Returns {dest, cycle}. */
 	addFF2Suffix(dest, stance, cycle, orient, part) {
-		console.warn("not implemented: CharAnimations.AddFF2Suffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddFF2Suffix");
+		let c = SixteenToNine[orient];
+		let d = dest;
+		switch (stance) {
+			case Stance.HEAD_TURN:
+				d += "g101";
+				break;
+			case Stance.READY:
+			case Stance.AWAKE:
+				d += "g102";
+				c += 9;
+				break;
+			case Stance.WALK:
+				d += "g101";
+				break;
+			case Stance.CAST:
+			case Stance.CONJURE:
+				d += "g205";
+				c += 45;
+				break;
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+				d += "g206";
+				c += 54;
+				break;
+			case Stance.ATTACK_BACKSLASH:
+				d += "g202";
+				break;
+			case Stance.ATTACK_JAB:
+				d += "g203";
+				c += 18;
+				break;
+			case Stance.DIE:
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+				d += "g104";
+				c += 36;
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+			case Stance.DAMAGE:
+				d += "g103";
+				c += 27;
+				break;
+			default:
+				break;
+		}
+		// change the placeholder 0 to a part number
+		const idx = d.length - 2;
+		d = d.slice(0, idx) + String.fromCharCode(part + 49) + d.slice(idx + 1);
+		return { dest: d, cycle: c };
 	}
 
-	/** AddFFSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddFFSuffix (CharAnimations.cpp:1640–1702) — mechanical port, unverified. Returns {dest, cycle}. */
 	addFFSuffix(dest, stance, cycle, orient, part) {
-		console.warn("not implemented: CharAnimations.AddFFSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddFFSuffix");
+		let c = SixteenToNine[orient];
+		let d = dest;
+		switch (stance) {
+			case Stance.WALK:
+				d += "g1";
+				break;
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+			case Stance.SHOOT:
+				d += "g3";
+				break;
+			case Stance.ATTACK_BACKSLASH:
+				d += "g3";
+				c += 16;
+				break;
+			case Stance.ATTACK_JAB:
+			case Stance.CAST:
+			case Stance.CONJURE:
+				d += "g3";
+				c += 32;
+				break;
+			case Stance.HEAD_TURN: // could be wrong
+			case Stance.HIDE: // could be wrong
+			case Stance.AWAKE:
+				d += "g2";
+				break;
+			case Stance.READY:
+				d += "g2";
+				c += 16;
+				break;
+			case Stance.DAMAGE:
+				d += "g2";
+				c += 32;
+				break;
+			case Stance.DIE:
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+				d += "g2";
+				c += 48;
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				d += "g2";
+				c += 64;
+				break;
+			default:
+				break; // unhandled stance
+		}
+		d += String.fromCharCode(part + 49); // '1'
+		return { dest: d, cycle: c };
 	}
 
-	/** AddHLSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddHLSuffix (CharAnimations.cpp:2662–2721) — mechanical port, unverified. Returns {dest, cycle}. */
 	addHLSuffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddHLSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddHLSuffix");
+		// even orientations in 'h', odd in 'l'; WALK (fewer orientations) is first in h,
+		// so all other stances in that file are offset by those cycles
+		let offset = ((orient % 2) ^ 1) * 8;
+		const h = Math.floor(orient / 2);
+		let c = cycle;
+		switch (stance) {
+			case Stance.WALK: // only 8 orientations instead of the usual 16
+				c = h;
+				offset = 1;
+				break;
+			case Stance.HEAD_TURN:
+				c = offset + h;
+				break;
+			case Stance.AWAKE:
+			case Stance.READY:
+			// the following are not available
+			case Stance.CAST:
+			case Stance.CONJURE:
+			case Stance.HIDE:
+			case Stance.SHOOT:
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_BACKSLASH:
+			case Stance.ATTACK_JAB:
+				c = 8 + offset + h;
+				break;
+			case Stance.DAMAGE:
+				c = 16 + offset + h;
+				break;
+			case Stance.DIE:
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+				c = 24 + offset + h;
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				c = 32 + offset + h;
+				break;
+			default:
+				break;
+		}
+		let d = dest + (offset ? "hg1" : "lg1");
+		if (orient > 9) d += "e";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddLR2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddLR2Suffix (CharAnimations.cpp:1966–2013) — mechanical port, unverified. Returns {dest, cycle}. */
 	addLR2Suffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddLR2Suffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddLR2Suffix");
+		const o = Math.floor(orient / 2);
+		let c = cycle;
+		let d = dest;
+		switch (stance) {
+			case Stance.READY:
+			case Stance.CAST: // looping
+			case Stance.CONJURE: // ending
+			case Stance.HIDE:
+			case Stance.WALK:
+			case Stance.AWAKE:
+				c = o;
+				break;
+			case Stance.SHOOT:
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_BACKSLASH:
+			case Stance.ATTACK_JAB:
+			case Stance.HEAD_TURN:
+				c = 8 + o;
+				break;
+			case Stance.DIE:
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+				c = 24 + o;
+				break;
+			case Stance.DAMAGE:
+				c = 16 + o;
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				c = 32 + o;
+				break;
+			default:
+				break;
+		}
+		d += o >= 4 ? "g1e" : "g1";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddLR3Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddLR3Suffix (CharAnimations.cpp:2447–2510) — mechanical port, unverified (ogre MOGR). Returns {dest, cycle}. */
 	addLR3Suffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddLR3Suffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddLR3Suffix");
+		const h = Math.floor(orient / 2);
+		let c = cycle;
+		let d = dest;
+		switch (stance) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_BACKSLASH:
+				d += "g2";
+				c = h;
+				break;
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_JAB: // no third attack animation
+				d += "g2";
+				c = 8 + h;
+				break;
+			case Stance.CAST:
+			case Stance.CONJURE:
+			case Stance.SHOOT:
+				d += "g3";
+				c = h;
+				break;
+			case Stance.WALK:
+				d += "g1";
+				c = 16 + h;
+				break;
+			case Stance.READY:
+				d += "g1";
+				c = 8 + h;
+				break;
+			case Stance.HEAD_TURN: // could be wrong
+			case Stance.AWAKE:
+			case Stance.HIDE:
+				d += "g1";
+				c = h;
+				break;
+			case Stance.DAMAGE:
+				d += "g3";
+				c = 8 + h;
+				break;
+			case Stance.DIE:
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+			case Stance.SLEEP:
+				d += "g3";
+				c = 16 + h;
+				break;
+			case Stance.TWITCH:
+				d += "g3";
+				c = 24 + h;
+				break;
+			default:
+				break;
+		}
+		if (orient > 9) d += "e";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddLRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddLRSuffix (CharAnimations.cpp:2369–2436) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addLRSuffix(dest, stance, cycle, orient, equipData) {
-		console.warn("not implemented: CharAnimations.AddLRSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddLRSuffix");
+		const h = Math.floor(orient / 2);
+		let c = cycle;
+		let d = dest;
+		const ed = equipData ?? {};
+		switch (stance) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_BACKSLASH:
+				d += "g2";
+				ed.Suffix = "g2";
+				c = h;
+				break;
+			case Stance.ATTACK_SLASH:
+			case Stance.CAST:
+			case Stance.CONJURE:
+				d += "g2";
+				ed.Suffix = "g2";
+				c = 8 + h;
+				break;
+			case Stance.ATTACK_JAB:
+			case Stance.SHOOT:
+				d += "g2";
+				ed.Suffix = "g2";
+				c = 16 + h;
+				break;
+			case Stance.WALK:
+			case Stance.HIDE: // unknown, just a guess
+				d += "g1";
+				ed.Suffix = "g1";
+				c = h;
+				break;
+			case Stance.AWAKE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 8 + h;
+				break;
+			case Stance.READY:
+			case Stance.HEAD_TURN: // could be wrong
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 16 + h;
+				break;
+			case Stance.DAMAGE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 24 + h;
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+			case Stance.DIE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 32 + h;
+				break;
+			case Stance.TWITCH:
+			case Stance.SLEEP:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 40 + h;
+				break;
+			default:
+				break;
+		}
+		if (orient > 9) {
+			d += "e";
+			ed.Suffix = (ed.Suffix ?? "") + "e";
+		}
+		ed.Cycle = c;
+		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddLRSuffix2 (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addLRSuffix2(dest, stance, cycle, orient, equipData) {
-		console.warn("not implemented: CharAnimations.AddLRSuffix2");
+		console.warn("unverified, mechanically translated: CharAnimations.AddLRSuffix2");
+		const h = Math.floor(orient / 2);
+		let c = cycle;
+		let d = dest;
+		const ed = equipData ?? {};
+		switch (stance) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_BACKSLASH:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_JAB:
+				d += "g2";
+				ed.Suffix = "g2";
+				c = h;
+				break;
+			case Stance.CAST:
+			case Stance.CONJURE:
+			case Stance.SHOOT:
+				d += "g2";
+				ed.Suffix = "g2";
+				c = 8 + h;
+				break;
+			case Stance.WALK:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = h;
+				break;
+			case Stance.READY:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 8 + h;
+				break;
+			case Stance.HEAD_TURN: // could be wrong
+			case Stance.AWAKE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 16 + h;
+				break;
+			case Stance.DAMAGE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 24 + h;
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+			case Stance.DIE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 32 + h;
+				break;
+			case Stance.SLEEP:
+			case Stance.HIDE:
+			case Stance.TWITCH:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 40 + h;
+				break;
+			default:
+				break;
+		}
+		if (orient > 9) {
+			d += "e";
+			ed.Suffix = (ed.Suffix ?? "") + "e";
+		}
+		ed.Cycle = c;
+		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMHRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddMHRSuffix (CharAnimations.cpp:2015–2128) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addMHRSuffix(dest, stance, cycle, orient, equipData) {
-		console.warn("not implemented: CharAnimations.AddMHRSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddMHRSuffix");
+		const SlashPrefix = ["a1", "a2", "a7"];
+		const BackPrefix = ["a3", "a4", "a8"];
+		const JabPrefix = ["a5", "a6", "a9"];
+		const RangedPrefixOld = ["sa", "sx", "a1"];
+		const o = Math.floor(orient / 2);
+		let c = cycle;
+		let d = dest;
+		const ed = equipData ?? {};
+		switch (stance) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+				d += SlashPrefix[this.WeaponType];
+				ed.Suffix = SlashPrefix[this.WeaponType];
+				c = o;
+				break;
+			case Stance.ATTACK_BACKSLASH:
+				d += BackPrefix[this.WeaponType];
+				ed.Suffix = BackPrefix[this.WeaponType];
+				c = o;
+				break;
+			case Stance.ATTACK_JAB:
+				d += JabPrefix[this.WeaponType];
+				ed.Suffix = JabPrefix[this.WeaponType];
+				c = o;
+				break;
+			case Stance.READY:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = this.WeaponType === 2 /* WEAPON_2W */ ? 24 + o : 8 + o;
+				break;
+			case Stance.CAST: // looping
+				d += "ca";
+				ed.Suffix = "ca";
+				c = o;
+				break;
+			case Stance.CONJURE: // ending
+				d += "ca";
+				ed.Suffix = "ca";
+				c = 8 + o;
+				break;
+			case Stance.DAMAGE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 40 + o;
+				break;
+			case Stance.DIE:
+			case Stance.GET_UP:
+			case Stance.PST_START:
+			case Stance.EMERGE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 48 + o;
+				break;
+			case Stance.HEAD_TURN:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 32 + o;
+				break;
+			case Stance.HIDE: // maybe only a transparency effect
+				break;
+			case Stance.AWAKE:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 16 + o;
+				break;
+			case Stance.SHOOT: // depends on the ranged weapon equipped
+				d += RangedPrefixOld[this.RangedType];
+				ed.Suffix = RangedPrefixOld[this.RangedType];
+				c = o;
+				break;
+			case Stance.SLEEP:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 64 + o;
+				break;
+			case Stance.TWITCH:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = 56 + o;
+				break;
+			case Stance.WALK:
+				d += "g1";
+				ed.Suffix = "g1";
+				c = o;
+				break;
+			default:
+				break;
+		}
+		if (o >= 5) {
+			d += "e";
+			ed.Suffix = (ed.Suffix ?? "") + "e";
+		}
+		ed.Cycle = c;
+		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMMR2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — mechanical port, unverified. Returns {dest, cycle}. */
 	addMMR2Suffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddMMR2Suffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddMMR2Suffix");
+		const h = Math.floor(orient / 2);
+		let c = cycle;
+		let d = dest;
+		switch (stance) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_BACKSLASH:
+			case Stance.ATTACK_JAB:
+			case Stance.CONJURE:
+			case Stance.CAST:
+				d += "a1";
+				c = h;
+				break;
+			case Stance.SHOOT:
+				d += "a4";
+				c = h;
+				break;
+			case Stance.AWAKE:
+			case Stance.READY:
+				d += "sd";
+				c = h;
+				break;
+			case Stance.HEAD_TURN:
+				d += "sc";
+				c = h;
+				break;
+			case Stance.DAMAGE:
+				d += "gh";
+				c = h;
+				break;
+			case Stance.DIE:
+				d += "de";
+				c = h;
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+				d += "gu";
+				c = h;
+				break;
+			case Stance.HIDE: // maybe only a transparency effect
+				break;
+			case Stance.SLEEP:
+				d += "sl";
+				c = h;
+				break;
+			case Stance.TWITCH:
+				d += "tw";
+				c = h;
+				break;
+			case Stance.WALK:
+				d += "wk";
+				c = h;
+				break;
+			default:
+				break;
+		}
+		if (orient > 9) d += "e";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddMMRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddMMRSuffix (CharAnimations.cpp:2585–2660) — mechanical port, unverified. Returns {dest, cycle}. */
 	addMMRSuffix(dest, stance, cycle, orient, mirror) {
-		console.warn("not implemented: CharAnimations.AddMMRSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddMMRSuffix");
+		const c = mirror ? SixteenToFive[orient] : Math.floor(orient / 2);
+		let d = dest;
+		switch (stance) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_BACKSLASH:
+				d += "a1";
+				break;
+			case Stance.SHOOT:
+				d += "a4";
+				break;
+			case Stance.ATTACK_JAB:
+				d += "a2";
+				break;
+			case Stance.AWAKE:
+			case Stance.READY:
+				d += "sd";
+				break;
+			case Stance.CONJURE:
+				d += "ca";
+				break;
+			case Stance.CAST:
+				d += "sp";
+				break;
+			case Stance.HEAD_TURN:
+				d += "sc";
+				break;
+			case Stance.DAMAGE:
+				d += "gh";
+				break;
+			case Stance.DIE:
+				d += "de";
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+				d += "gu";
+				break;
+			case Stance.HIDE: // maybe only a transparency effect
+				break;
+			case Stance.SLEEP:
+				d += "sl";
+				break;
+			case Stance.TWITCH:
+				d += "tw";
+				break;
+			case Stance.WALK:
+				d += "wk";
+				break;
+			default:
+				break;
+		}
+		if (!mirror && orient > 9) d += "e";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddNFSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — mechanical port, unverified (dragon 9-frame). Returns {dest, cycle}. */
 	addNFSuffix(dest, stance, cycle, orient, part) {
-		console.warn("not implemented: CharAnimations.AddNFSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddNFSuffix");
+		const StancePrefix = [
+			"3",
+			"2",
+			"5",
+			"5",
+			"4",
+			"4",
+			"2",
+			"2",
+			"5",
+			"4",
+			"1",
+			"3",
+			"3",
+			"3",
+			"4",
+			"1",
+			"4",
+			"4",
+			"4",
+		];
+		const CyclePrefix = [
+			"0",
+			"0",
+			"1",
+			"1",
+			"1",
+			"1",
+			"0",
+			"0",
+			"1",
+			"1",
+			"0",
+			"0",
+			"0",
+			"0",
+			"1",
+			"1",
+			"1",
+			"1",
+			"1",
+		];
+		const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];
+		let c = SixteenToNine[orient];
+		let prefix = `${dest}${StancePrefix[stance]}${(part + 1) % 100}${CyclePrefix[stance]}${c}`;
+		if (prefix.length > 8) prefix = prefix.slice(0, 8);
+		const d = prefix.toLowerCase();
+		c = (c + CycleOffset[stance]) & 0xff;
+		return { dest: d, cycle: c };
 	}
 
-	/** AddPSTSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddPSTSuffix (CharAnimations.cpp:1406–1488) — mechanical port, unverified. Returns {dest, cycle}. */
 	addPSTSuffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddPSTSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddPSTSuffix");
+		const prefixes = ["sf2", "sf1"];
+		const flip = this.services.randomFlip?.() ?? 0;
+		let s = stance;
+		if (s === Stance.RUN && !this.AvatarTable[this.AvatarsRowNum]?.RunScale) s = Stance.WALK;
+		let c = cycle;
+		let prefix;
+		switch (s) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_JAB:
+			case Stance.ATTACK_BACKSLASH:
+				c = SixteenToFive[orient];
+				prefix = "at1";
+				break;
+			case Stance.DAMAGE:
+				c = SixteenToFive[orient];
+				prefix = "hit";
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+				c = SixteenToFive[orient];
+				prefix = "gup";
+				break;
+			case Stance.AWAKE:
+				c = SixteenToFive[orient];
+				prefix = "std";
+				break;
+			case Stance.READY:
+				c = SixteenToFive[orient];
+				prefix = "stc";
+				break;
+			case Stance.DIE:
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				c = SixteenToFive[orient];
+				prefix = "dfb";
+				break;
+			case Stance.RUN:
+				c = SixteenToNine[orient];
+				prefix = "run";
+				break;
+			case Stance.WALK:
+				c = SixteenToNine[orient];
+				prefix = "wlk";
+				break;
+			case Stance.CAST:
+				c = SixteenToFive[orient];
+				prefix = "sp1";
+				break;
+			case Stance.CONJURE:
+				c = SixteenToFive[orient];
+				prefix = "sp2";
+				break;
+			case Stance.HEAD_TURN: {
+				c = SixteenToFive[orient];
+				for (let i = flip; i < 2 + flip; i++) {
+					const d = `${this.ResRefBase[0]}${prefixes[i % 2]}${this.ResRefBase.slice(1)}`;
+					if (this.services.exists?.(d, 0x400 /* IE_BAM_CLASS_ID */, true)) {
+						return { dest: d, cycle: c };
+					}
+				}
+				// nothing was found, try with READY
+				const ns = this.maybeOverrideStance(Stance.READY);
+				return this.addPSTSuffix(dest, ns, c, orient);
+			}
+			case Stance.PST_START:
+				c = 0;
+				prefix = "ms1";
+				break;
+			default: // just in case
+				c = SixteenToFive[orient];
+				prefix = "stc";
+				break;
+		}
+		const d = `${this.ResRefBase[0]}${prefix}${this.ResRefBase.slice(1)}`;
+		return { dest: d, cycle: c };
 	}
 
-	/** AddSixSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddSixSuffix (CharAnimations.cpp:1900–1964) — mechanical port, unverified. Returns {dest, cycle}. */
 	addSixSuffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddSixSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddSixSuffix");
+		let c = cycle;
+		let d = dest;
+		switch (stance) {
+			case Stance.WALK:
+				d += "g1";
+				c = orient;
+				break;
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+				d += "g3";
+				c = orient;
+				break;
+			case Stance.ATTACK_BACKSLASH:
+				d += "g3";
+				c = 16 + orient;
+				break;
+			case Stance.ATTACK_JAB:
+				d += "g3";
+				c = 32 + orient;
+				break;
+			case Stance.HEAD_TURN: // could be wrong
+			case Stance.AWAKE:
+			case Stance.CAST: // could be wrong
+			case Stance.CONJURE:
+				d += "g2";
+				c = orient;
+				break;
+			case Stance.READY:
+			case Stance.HIDE: // could be wrong
+				d += "g2";
+				c = 16 + orient;
+				break;
+			case Stance.DAMAGE:
+				d += "g2";
+				c = 32 + orient;
+				break;
+			case Stance.DIE:
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+				d += "g2";
+				c = 48 + orient;
+				break;
+			case Stance.TWITCH:
+			case Stance.SLEEP:
+				d += "g2";
+				c = 64 + orient;
+				break;
+			default:
+				break;
+		}
+		if (orient > 9) d += "e";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFileSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddTwoFileSuffix (CharAnimations.cpp:2143–2174) — mechanical port, unverified. Returns {dest, cycle}. */
 	addTwoFileSuffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddTwoFileSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddTwoFileSuffix");
+		const h = Math.floor(orient / 2);
+		let c;
+		switch (stance) {
+			case Stance.HEAD_TURN:
+				c = 16 + h;
+				break;
+			case Stance.DAMAGE:
+				c = 24 + h;
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				c = 40 + h;
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.DIE:
+			case Stance.PST_START:
+				c = 32 + h;
+				break;
+			case Stance.WALK:
+				c = h;
+				break;
+			default:
+				c = 8 + h;
+				break;
+		}
+		let d = dest + "g1";
+		if (orient > 9) d += "e";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFiles5Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddTwoFiles5Suffix (CharAnimations.cpp:2176–2244) — mechanical port, unverified. Returns {dest, cycle}. */
 	addTwoFiles5Suffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddTwoFiles5Suffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddTwoFiles5Suffix");
+		let c = SixteenToNine[orient];
+		let d = dest;
+		switch (stance) {
+			case Stance.WALK:
+				d += "g1";
+				break;
+			case Stance.READY:
+				c += 9;
+				d += "g1";
+				break;
+			case Stance.DAMAGE:
+				c += 27;
+				d += "g1";
+				break;
+			case Stance.DIE:
+				c += 36;
+				d += "g1";
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				c += 45;
+				d += "g1";
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+				c += 63;
+				d += "g1";
+				break;
+			case Stance.ATTACK:
+				d += "g2";
+				break;
+			case Stance.SHOOT:
+				c += 9;
+				d += "g2";
+				break;
+			case Stance.ATTACK_BACKSLASH:
+				c += 27;
+				d += "g2";
+				break;
+			case Stance.ATTACK_JAB:
+				c += 36;
+				d += "g2";
+				break;
+			case Stance.CONJURE:
+				c += 45;
+				d += "g2";
+				break;
+			case Stance.ATTACK_SLASH:
+			case Stance.CAST:
+				c += 54;
+				d += "g2";
+				break;
+			case Stance.HEAD_TURN:
+			default:
+				c += 18;
+				d += "g1";
+				break;
+		}
+		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoPieceSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddTwoPieceSuffix (CharAnimations.cpp:2311–2367) — mechanical port, unverified (ankheg). Returns {dest, cycle}. */
 	addTwoPieceSuffix(dest, stance, cycle, orient, part) {
-		console.warn("not implemented: CharAnimations.AddTwoPieceSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddTwoPieceSuffix");
+		let d = dest;
+		if (part === 1) d += "d";
+		const h = Math.floor(orient / 2);
+		let c = cycle;
+		switch (stance) {
+			case Stance.DIE:
+				d += "g1";
+				c = 8 + h;
+				break;
+			case Stance.TWITCH:
+			case Stance.SLEEP:
+				d += "g1";
+				c = 16 + h;
+				break;
+			case Stance.READY:
+			case Stance.HEAD_TURN:
+			case Stance.AWAKE:
+			case Stance.DAMAGE:
+				d += "g1";
+				c = 24 + h;
+				break;
+			case Stance.WALK: // more like AWAKE/READY when underground
+				d += "g2";
+				c = h;
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+				d += "g2";
+				c = 8 + h;
+				break;
+			case Stance.HIDE:
+				d += "g2";
+				c = 16 + h;
+				break;
+			case Stance.ATTACK:
+			case Stance.ATTACK_BACKSLASH:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_JAB:
+				d += "g3";
+				c = h;
+				break;
+			case Stance.CAST:
+			case Stance.CONJURE:
+			case Stance.SHOOT:
+				d += "g3";
+				c = 8 + h;
+				break;
+			default:
+				break;
+		}
+		if (orient > 9) d += "e";
+		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR2Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddVHR2Suffix (CharAnimations.cpp:1490–1566) — mechanical port, unverified. Returns {dest, cycle}. */
 	addVHR2Suffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddVHR2Suffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddVHR2Suffix");
+		let c = SixteenToNine[orient];
+		let d = dest;
+		switch (stance) {
+			case Stance.ATTACK: // temporarily
+			case Stance.ATTACK_BACKSLASH:
+				d += "g21";
+				c += 9;
+				break;
+			case Stance.ATTACK_SLASH:
+				d += "g2";
+				break;
+			case Stance.ATTACK_JAB:
+				d += "g22";
+				c += 18;
+				break;
+			case Stance.CAST: // looping
+				d += "g25";
+				c += 45;
+				break;
+			case Stance.CONJURE: // ending
+				d += "g26";
+				c += 54;
+				break;
+			case Stance.SHOOT:
+				d += "g24";
+				c += 27;
+				break;
+			case Stance.HEAD_TURN:
+			case Stance.AWAKE:
+				d += "g12";
+				c += 18;
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				d += "g15";
+				c += 45;
+				break;
+			case Stance.DIE:
+			case Stance.EMERGE:
+			case Stance.GET_UP:
+			case Stance.PST_START:
+				d += "g14";
+				c += 36;
+				break;
+			case Stance.DAMAGE:
+				d += "g13";
+				c += 27;
+				break;
+			case Stance.READY:
+				d += "g1";
+				c += 9;
+				break;
+			case Stance.WALK:
+				d += "g11";
+				break;
+			case Stance.HIDE:
+				d += "g22";
+				break;
+			default:
+				break;
+		}
+		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR3Suffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddVHR3Suffix (CharAnimations.cpp:1568–1638) — mechanical port, unverified. Returns {dest, cycle}. */
 	addVHR3Suffix(dest, stance, cycle, orient) {
-		console.warn("not implemented: CharAnimations.AddVHR3Suffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddVHR3Suffix");
+		let c = SixteenToNine[orient];
+		let d = dest;
+		switch (stance) {
+			case Stance.ATTACK: // temporarily
+			case Stance.ATTACK_BACKSLASH:
+				d += "g21";
+				c += 9;
+				break;
+			case Stance.ATTACK_SLASH:
+				d += "g2";
+				break;
+			case Stance.ATTACK_JAB:
+			case Stance.CONJURE: // ending
+				d += "g22";
+				c += 18;
+				break;
+			case Stance.CAST: // looping
+				d += "g22";
+				c += 27;
+				break;
+			case Stance.SHOOT:
+				d += "g23";
+				c += 27;
+				break;
+			case Stance.HEAD_TURN:
+			case Stance.AWAKE:
+			case Stance.HIDE:
+				d += "g12";
+				c += 18;
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				d += "g15";
+				c += 45;
+				break;
+			case Stance.DIE:
+			case Stance.EMERGE:
+			case Stance.GET_UP:
+			case Stance.PST_START:
+				d += "g14";
+				c += 36;
+				break;
+			case Stance.DAMAGE:
+				d += "g13";
+				c += 27;
+				break;
+			case Stance.READY:
+				d += "g1";
+				c += 9;
+				break;
+			case Stance.WALK:
+				d += "g11";
+				break;
+			default:
+				break;
+		}
+		return { dest: d, cycle: c };
 	}
 
-	/** AddVHRSuffix (CharAnimations.cpp) — STUB, not yet ported. */
+	/** AddVHRSuffix (CharAnimations.cpp:1779–1885) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	addVHRSuffix(dest, stance, cycle, orient, equipData) {
-		console.warn("not implemented: CharAnimations.AddVHRSuffix");
+		console.warn("unverified, mechanically translated: CharAnimations.AddVHRSuffix");
+		const SlashPrefix = ["a1", "a2", "a7"];
+		const BackPrefix = ["a3", "a4", "a8"];
+		const JabPrefix = ["a5", "a6", "a9"];
+		const RangedPrefix = ["sa", "sx", "ss"];
+		let c = SixteenToNine[orient];
+		let d = dest;
+		const ed = equipData ?? {};
+		switch (stance) {
+			case Stance.ATTACK:
+			case Stance.ATTACK_SLASH:
+				d += SlashPrefix[this.WeaponType];
+				ed.Suffix = SlashPrefix[this.WeaponType];
+				break;
+			case Stance.ATTACK_BACKSLASH:
+				d += BackPrefix[this.WeaponType];
+				ed.Suffix = BackPrefix[this.WeaponType];
+				break;
+			case Stance.ATTACK_JAB:
+				d += JabPrefix[this.WeaponType];
+				ed.Suffix = JabPrefix[this.WeaponType];
+				break;
+			case Stance.AWAKE:
+				d += "g17";
+				ed.Suffix = "g1";
+				c += 63;
+				break;
+			case Stance.CAST: // looping
+				d += "ca";
+				ed.Suffix = "ca";
+				break;
+			case Stance.CONJURE: // ending
+				d += "ca";
+				ed.Suffix = "ca";
+				c += 9;
+				break;
+			case Stance.DAMAGE:
+				d += "g14";
+				ed.Suffix = "g1";
+				c += 36;
+				break;
+			case Stance.DIE:
+				d += "g15";
+				ed.Suffix = "g1";
+				c += 45;
+				break;
+			case Stance.GET_UP:
+			case Stance.EMERGE:
+			case Stance.PST_START:
+				d += "g19";
+				ed.Suffix = "g1";
+				c += 81;
+				break;
+			case Stance.HEAD_TURN:
+				if (this.services.randomFlip?.()) {
+					d += "g12";
+					c += 18;
+				} else {
+					d += "g18";
+					c += 72;
+				}
+				ed.Suffix = "g1";
+				break;
+			case Stance.HIDE: // maybe only a transparency effect
+				break;
+			case Stance.READY:
+				if (this.WeaponType === 1 /* WEAPON_2H */) {
+					d += "g13";
+					c += 27;
+				} else {
+					d += "g1";
+					c += 9;
+				}
+				ed.Suffix = "g1";
+				break;
+			case Stance.SHOOT: // depends on the ranged weapon equipped
+				d += RangedPrefix[this.RangedType];
+				ed.Suffix = RangedPrefix[this.RangedType];
+				break;
+			case Stance.SLEEP:
+			case Stance.TWITCH:
+				d += "g16";
+				ed.Suffix = "g1";
+				c += 54;
+				break;
+			case Stance.WALK:
+				d += "g11";
+				ed.Suffix = "g1";
+				break;
+			default:
+				break;
+		}
+		ed.Cycle = c;
+		return { dest: d, cycle: c, equipData: ed };
 	}
 
 	// The CharAnimations constructor is ported as `constructor` above; the
 	// round-650 generator emitted a `Class::Class` duplicate stub (removed r659).
 
-	/** GetAnimResRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetAnimResRef (CharAnimations.cpp:1244–1367) — mechanical port, unverified. Returns {dest, cycle, equipData}. */
 	getAnimResRef(stance, orient, newResRef, cycle, part, equipData) {
-		console.warn("not implemented: CharAnimations.GetAnimResRef");
+		console.warn("unverified, mechanically translated: CharAnimations.GetAnimResRef");
+		let d = newResRef;
+		let c = cycle;
+		let ed = equipData ?? {};
+		const one_file = [2, 1, 0, 0, 2, 3, 0, 1, 0, 4, 1, 0, 0, 0, 3, 1, 4, 4, 4];
+		const dispatch = (r) => {
+			d = r.dest;
+			c = r.cycle;
+			if (r.equipData) ed = r.equipData;
+		};
+		switch (this.getAnimType()) {
+			case AnimCode.FOUR_FRAMES:
+				dispatch(this.addFFSuffix(d, stance, c, orient, part));
+				break;
+			case AnimCode.FOUR_FRAMES_2:
+				dispatch(this.addFF2Suffix(d, stance, c, orient, part));
+				break;
+			case AnimCode.NINE_FRAMES:
+				dispatch(this.addNFSuffix(d, stance, c, orient, part));
+				break;
+			case AnimCode.CODE_MIRROR:
+				dispatch(this.addVHRSuffix(d, stance, c, orient, ed));
+				break;
+			case AnimCode.BIRD: // TODO: use 0-8 for gliding (single frame)
+				c = 9 + SixteenToNine[orient];
+				break;
+			case AnimCode.FRAGMENT:
+				if ((this.getAnimationID() & 0xf200) === 0x0200) {
+					c = Math.floor((this.getAnimationID() - 0x200) / 0x10);
+				} else if (this.getAnimationID() === 0x0100) {
+					c = this.services.rand?.(0, 8) ?? 0;
+				} else {
+					c = SixteenToFive[orient];
+				}
+				break;
+			case AnimCode.ONE_FILE:
+				c = (one_file[stance] * 16 + orient) & 0xff;
+				break;
+			case AnimCode.SIX_FILES:
+				dispatch(this.addSixSuffix(d, stance, c, orient));
+				break;
+			case AnimCode.TWENTYTWO: // 5+3 animations
+				dispatch(this.addMHRSuffix(d, stance, c, orient, ed));
+				break;
+			case AnimCode.TWO_FILES_2: // 4+4 animations
+				dispatch(this.addLR2Suffix(d, stance, c, orient));
+				break;
+			case AnimCode.TWO_FILES_3: // IWD style anims
+				dispatch(this.addMMRSuffix(d, stance, c, orient, false));
+				break;
+			case AnimCode.TWO_FILES_3B: // IWD style anims
+				dispatch(this.addMMR2Suffix(d, stance, c, orient));
+				break;
+			case AnimCode.TWO_FILES_3C: // IWD style anims
+				dispatch(this.addMMRSuffix(d, stance, c, orient, true));
+				break;
+			case AnimCode.TWO_FILES_4:
+				d += "g1";
+				c = 0;
+				break;
+			case AnimCode.TWO_FILES_5:
+				dispatch(this.addTwoFiles5Suffix(d, stance, c, orient));
+				break;
+			case AnimCode.TWO_FILES:
+				dispatch(this.addTwoFileSuffix(d, stance, c, orient));
+				break;
+			case AnimCode.FOUR_FILES:
+				dispatch(this.addLRSuffix(d, stance, c, orient, ed));
+				break;
+			case AnimCode.FOUR_FILES_2:
+				dispatch(this.addLRSuffix2(d, stance, c, orient, ed));
+				break;
+			case AnimCode.FOUR_FILES_3:
+				dispatch(this.addHLSuffix(d, stance, c, orient));
+				break;
+			case AnimCode.SIX_FILES_2: // MOGR (variant of FOUR_FILES)
+				dispatch(this.addLR3Suffix(d, stance, c, orient));
+				break;
+			case AnimCode.TWO_PIECE: // MAKH
+				dispatch(this.addTwoPieceSuffix(d, stance, c, orient, part));
+				break;
+			case AnimCode.CODE_MIRROR_2: // 9 orientations
+				dispatch(this.addVHR2Suffix(d, stance, c, orient));
+				break;
+			case AnimCode.CODE_MIRROR_3: // like CODE_MIRROR_2 but fewer cycles in g26
+				dispatch(this.addVHR3Suffix(d, stance, c, orient));
+				break;
+			case PSTCode.ANIMATION_1:
+			case PSTCode.ANIMATION_2:
+			case PSTCode.ANIMATION_3:
+				dispatch(this.addPSTSuffix(d, stance, c, orient));
+				break;
+			case PSTCode.STAND:
+				d = `${this.ResRefBase[0]}STD${this.ResRefBase[1]}${this.ResRefBase[2]}${this.ResRefBase[3]}${this.ResRefBase[4]}`;
+				c = SixteenToFive[orient];
+				break;
+			case PSTCode.GHOST: // pst static animations
+				c = 0;
+				d = this.AvatarTable[this.AvatarsRowNum]?.Prefixes[part] ?? "";
+				break;
+			default:
+				break; // unknown animation type in avatars.2da row
+		}
+		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** GetAvatarStruct (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetAvatarStruct (CharAnimations.cpp:224–227) — mechanical port, unverified (avatars.2da row). */
 	getAvatarStruct(rowNum) {
-		console.warn("not implemented: CharAnimations.GetAvatarStruct");
-		return 0;
+		console.warn("unverified, mechanically translated: CharAnimations.GetAvatarStruct");
+		return this.services.getAvatarStruct?.(rowNum) ?? this.AvatarTable[rowNum] ?? null;
 	}
 
-	/** GetAvatarsCount (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetAvatarsCount (CharAnimations.cpp:219–222) — mechanical port, unverified. */
 	getAvatarsCount() {
-		console.warn("not implemented: CharAnimations.GetAvatarsCount");
-		return 0;
+		console.warn("unverified, mechanically translated: CharAnimations.GetAvatarsCount");
+		return this.services.getAvatarsCount?.() ?? this.AvatarTable.length;
 	}
 
-	/** GetEquipmentResRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetEquipmentResRef (CharAnimations.cpp:1369–1387) — mechanical port, unverified. Returns {dest, cycle}. */
 	getEquipmentResRef(equipRef, offhand, dest, cycle, equip) {
-		console.warn("not implemented: CharAnimations.GetEquipmentResRef");
+		console.warn("unverified, mechanically translated: CharAnimations.GetEquipmentResRef");
+		switch (this.getAnimType()) {
+			case AnimCode.FOUR_FILES:
+			case AnimCode.FOUR_FILES_2:
+				return this.getLREquipmentRef(dest, cycle, equipRef, offhand, equip);
+			case AnimCode.CODE_MIRROR:
+				return this.getVHREquipmentRef(dest, cycle, equipRef, offhand, equip);
+			case AnimCode.TWENTYTWO:
+				return this.getMHREquipmentRef(dest, cycle, equipRef, offhand, equip);
+			default:
+				return { dest, cycle }; // unsupported animation type for equipment
+		}
 	}
 
-	/** GetLREquipmentRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetLREquipmentRef (CharAnimations.cpp:2438–2445) — mechanical port, unverified. Returns {dest, cycle}. */
 	getLREquipmentRef(dest, cycle, equipRef, offhand, equip) {
-		console.warn("not implemented: CharAnimations.GetLREquipmentRef");
+		console.warn("unverified, mechanically translated: CharAnimations.GetLREquipmentRef");
+		const c = equip.Cycle;
+		const d = `${this.ResRefBase}${equipRef}${equip.Suffix}`;
+		return { dest: d, cycle: c };
 	}
 
-	/** GetMHREquipmentRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetMHREquipmentRef (CharAnimations.cpp:2130–2141) — mechanical port, unverified. Returns {dest, cycle}. */
 	getMHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
-		console.warn("not implemented: CharAnimations.GetMHREquipmentRef");
+		console.warn("unverified, mechanically translated: CharAnimations.GetMHREquipmentRef");
+		const c = equip.Cycle;
+		// no offhand stuff for bg1; use the bg2 equivalent
+		const d = offhand
+			? `wq${this.getSize()}${equipRef}o${equip.Suffix}`
+			: `wp${this.getSize()}${equipRef}${equip.Suffix}`;
+		return { dest: d, cycle: c };
 	}
 
-	/** GetPartPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetPartPalette (CharAnimations.cpp:585–608) — mechanical port, unverified. */
 	getPartPalette(part) {
-		console.warn("not implemented: CharAnimations.GetPartPalette");
-		return null;
+		console.warn("unverified, mechanically translated: CharAnimations.GetPartPalette");
+		const actorPartCount = this.getActorPartCount?.() ?? 0;
+		let type = PaletteType.MAIN;
+		const animType = this.getAnimType();
+		const StancePrefix = [
+			"3",
+			"2",
+			"5",
+			"5",
+			"4",
+			"4",
+			"2",
+			"2",
+			"5",
+			"4",
+			"1",
+			"3",
+			"3",
+			"3",
+			"4",
+			"1",
+			"4",
+			"4",
+			"4",
+		];
+		if (animType === AnimCode.NINE_FRAMES) {
+			// these animations use several palettes
+			type = StancePrefix[this.stanceID].charCodeAt(0) - 49; // NINE_FRAMES_PALETTE
+		} else if (animType === AnimCode.FOUR_FRAMES_2) {
+			return null;
+		} else if (animType === AnimCode.TWO_PIECE && part === 1) {
+			// always use unmodified BAM palette for the supporting part
+			return null;
+		} else if (part === actorPartCount) {
+			type = PaletteType.WEAPON;
+		} else if (part === actorPartCount + 1) {
+			type = PaletteType.OFFHAND;
+		} else if (part === actorPartCount + 2) {
+			type = PaletteType.HELMET;
+		}
+		this.ModPartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		if (this.ModPartPalettes[type]) return this.ModPartPalettes[type];
+		return this.PartPalettes[type];
 	}
 
-	/** GetShadowAnimation (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetShadowAnimation (CharAnimations.cpp:1152–1242) — mechanical port, unverified (host BAM factory). */
 	getShadowAnimation(stance, orientation) {
-		console.warn("not implemented: CharAnimations.GetShadowAnimation");
-		return null;
+		console.warn("unverified, mechanically translated: CharAnimations.GetShadowAnimation");
+		if (this.getTotalPartCount() <= 0 || this.getAnimType() !== AnimCode.TWENTYTWO) return null;
+		const newStanceID = this.maybeOverrideStance(stance);
+		switch (newStanceID) {
+			case Stance.WALK:
+			case Stance.RUN:
+			case Stance.CAST:
+			case Stance.SHOOT:
+			case Stance.ATTACK:
+			case Stance.ATTACK_JAB:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_BACKSLASH:
+			case Stance.AWAKE:
+			case Stance.HEAD_TURN:
+			case Stance.DIE:
+			case Stance.READY:
+			case Stance.CONJURE:
+			case Stance.DAMAGE:
+			case Stance.TWITCH:
+				break;
+			default:
+				return null;
+		}
+		this.shadowAnimations ??= [];
+		if (this.shadowAnimations[newStanceID]?.[orientation]?.length) {
+			return this.shadowAnimations[newStanceID][orientation];
+		}
+		if (!this.AvatarTable[this.AvatarsRowNum]?.ShadowAnimation) return null;
+		const partCount = this.getTotalPartCount();
+		const newparts = new Array(partCount).fill(null);
+		let shadowName = this.AvatarTable[this.AvatarsRowNum].ShadowAnimation;
+		const dummy = {};
+		const r = this.addMHRSuffix(shadowName, newStanceID, 0, orientation, dummy);
+		shadowName = r.dest;
+		const cycle = r.cycle;
+		const af = this.services.getFactoryResource?.(shadowName, 0x400 /* IE_BAM_CLASS_ID */);
+		if (!af) return null;
+		const animation = af.getCycle?.(cycle);
+		if (!animation) return null;
+		newparts[0] = animation;
+		if (!this.shadowPalette) {
+			this.shadowPalette = animation.getFrame?.(0)?.getPalette?.() ?? null;
+		}
+		switch (newStanceID) {
+			case Stance.DAMAGE:
+			case Stance.TWITCH:
+			case Stance.DIE:
+			case Stance.HEAD_TURN:
+			case Stance.CONJURE:
+			case Stance.SHOOT:
+			case Stance.ATTACK:
+			case Stance.ATTACK_JAB:
+			case Stance.ATTACK_SLASH:
+			case Stance.ATTACK_BACKSLASH:
+				animation.flags = (animation.flags ?? 0) | 1; // Animation::Flags::Once
+				break;
+			default:
+				break;
+		}
+		animation.gameAnimation = true;
+		animation.setFrame?.(0);
+		newparts[0].addAnimArea?.(animation);
+		const half = Math.floor(orientation / 2); // ReduceToHalf
+		this.shadowAnimations[newStanceID] ??= [];
+		this.shadowAnimations[newStanceID][half] = newparts;
+		this.shadowAnimations[newStanceID][half + 1] = newparts;
+		return this.shadowAnimations[newStanceID][half];
 	}
 
-	/** GetShadowPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetShadowPalette (CharAnimations.cpp:610–613) — mechanical port, unverified. */
 	getShadowPalette() {
-		console.warn("not implemented: CharAnimations.GetShadowPalette");
-		return null;
+		console.warn("unverified, mechanically translated: CharAnimations.GetShadowPalette");
+		return this.shadowPalette ?? null;
 	}
 
-	/** GetVHREquipmentRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetVHREquipmentRef (CharAnimations.cpp:1887–1898) — mechanical port, unverified. Returns {dest, cycle}. */
 	getVHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
-		console.warn("not implemented: CharAnimations.GetVHREquipmentRef");
+		console.warn("unverified, mechanically translated: CharAnimations.GetVHREquipmentRef");
+		const c = equip.Cycle;
+		let d = `wq${this.getSize()}${equipRef}`;
+		if (offhand) d += "o";
+		d += equip.Suffix;
+		return { dest: d, cycle: c };
 	}
 
-	/** GetZOrder (CharAnimations.cpp) — STUB, not yet ported. */
+	/** GetZOrder (CharAnimations.cpp:1389–1404) — mechanical port, unverified. */
 	getZOrder(orient) {
-		console.warn("not implemented: CharAnimations.GetZOrder");
-		return null;
+		console.warn("unverified, mechanically translated: CharAnimations.GetZOrder");
+		const zOrder_TwoPiece = [1, 0];
+		switch (this.getAnimType()) {
+			case AnimCode.CODE_MIRROR:
+				return this.services.zOrderMirror16?.(orient) ?? null;
+			case AnimCode.TWENTYTWO:
+				return this.services.zOrder8?.(Math.floor(orient / 2)) ?? null;
+			case AnimCode.FOUR_FILES:
+				return null; // FIXME upstream
+			case AnimCode.TWO_PIECE:
+				return zOrder_TwoPiece;
+			default:
+				return null;
+		}
 	}
 
-	/** LockPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	/** LockPalette (CharAnimations.cpp:439–452) — mechanical port, unverified. */
 	lockPalette(gradients) {
-		console.warn("not implemented: CharAnimations.LockPalette");
+		console.warn("unverified, mechanically translated: CharAnimations.LockPalette");
+		if (this.lockPalette) return;
+		// cannot lock colors for PST animations
+		if (this.getAnimType() >= PSTCode.ANIMATION_1) return;
+		// force initialisation of animation
+		this.setColors(gradients);
+		this.getAnimation(this.stanceID, Orient.S);
+		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		if (this.PartPalettes[PaletteType.MAIN]) this.lockPalette = true;
 	}
 
-	/** MaybeUpdateMainPalette (CharAnimations.cpp) — STUB, not yet ported. */
+	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — mechanical port, unverified (Arundel/FFG/fire giants). */
 	maybeUpdateMainPalette(anim) {
-		console.warn("not implemented: CharAnimations.MaybeUpdateMainPalette");
+		console.warn("unverified, mechanically translated: CharAnimations.MaybeUpdateMainPalette");
+		if (this.previousStanceID !== this.stanceID && this.getAnimType() !== AnimCode.TWO_PIECE) {
+			// test if the palette in question is actually different to the one loaded
+			const palette = anim.getFrame?.(0)?.getPalette?.();
+			this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
+			this.PaletteResRef ??= new Array(PaletteType.MAX).fill("");
+			const main = this.PartPalettes[PaletteType.MAIN];
+			if (!main || !main.equals?.(palette)) {
+				this.PaletteResRef[PaletteType.MAIN] = "";
+				if (palette) this.PartPalettes[PaletteType.MAIN] = palette;
+				this.setupColors(PaletteType.MAIN);
+			}
+		}
 	}
 
-	/** PulseRGBModifiers (CharAnimations.cpp) — STUB, not yet ported. */
+	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — mechanical port, unverified. */
 	pulseRGBModifiers() {
-		console.warn("not implemented: CharAnimations.PulseRGBModifiers");
+		console.warn("unverified, mechanically translated: CharAnimations.PulseRGBModifiers");
+		const time = this.services.getMilliseconds?.() ?? 0;
+		this.lastModUpdate ??= 0;
+		if (time - this.lastModUpdate <= 40) return;
+		if (time - this.lastModUpdate > 400) this.lastModUpdate = time - 40;
+		const inc = Math.floor((time - this.lastModUpdate) / 40);
+		if (this.GlobalColorMod.type !== RGBModifier.NONE && this.GlobalColorMod.speed > 0) {
+			this.GlobalColorMod.phase += inc;
+			for (let i = 0; i < this.change.length; i++) this.change[i] = true;
+			// reset if done
+			if (this.GlobalColorMod.phase > 2 * this.GlobalColorMod.speed) {
+				this.GlobalColorMod.type = RGBModifier.NONE;
+				this.GlobalColorMod.phase = 0;
+				this.GlobalColorMod.speed = 0;
+				this.GlobalColorMod.locked = false;
+			}
+		}
+		for (let i = 0; i < PaletteType.MAX * 8; i++) {
+			if (this.ColorMods[i].type !== RGBModifier.NONE && this.ColorMods[i].speed > 0) {
+				this.change[i >> 3] = true;
+				this.ColorMods[i].phase += inc;
+				if (this.ColorMods[i].phase > 2 * this.ColorMods[i].speed) {
+					this.ColorMods[i].type = RGBModifier.NONE;
+					this.ColorMods[i].phase = 0;
+					this.ColorMods[i].speed = 0;
+					this.ColorMods[i].locked = false;
+				}
+			}
+		}
+		for (let i = 0; i < PaletteType.MAX; i++) {
+			if (this.change[i]) {
+				this.change[i] = false;
+				this.setupColors(i);
+			}
+		}
+		this.lastModUpdate += inc * 40;
 	}
 
-	/** SetHelmetRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** SetHelmetRef (CharAnimations.cpp:407–417) — mechanical port, unverified. */
 	setHelmetRef(ref) {
-		console.warn("not implemented: CharAnimations.SetHelmetRef");
+		console.warn("unverified, mechanically translated: CharAnimations.SetHelmetRef");
+		this.HelmetRef = ref;
+		// only drop helmet anims? (doesn't happen often, not a bottleneck)
+		this.dropAnims();
+		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		this.ModPartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		this.PartPalettes[PaletteType.HELMET] = null;
+		this.ModPartPalettes[PaletteType.HELMET] = null;
 	}
 
-	/** SetOffhandRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** SetOffhandRef (CharAnimations.cpp:429–437) — mechanical port, unverified. */
 	setOffhandRef(ref) {
-		console.warn("not implemented: CharAnimations.SetOffhandRef");
+		console.warn("unverified, mechanically translated: CharAnimations.SetOffhandRef");
+		this.OffhandRef = ref;
+		// TODO: only drop shield/offhand anims?
+		this.dropAnims();
+		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		this.ModPartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		this.PartPalettes[PaletteType.OFFHAND] = null;
+		this.ModPartPalettes[PaletteType.OFFHAND] = null;
 	}
 
-	/** SetWeaponRef (CharAnimations.cpp) — STUB, not yet ported. */
+	/** SetWeaponRef (CharAnimations.cpp:419–427) — mechanical port, unverified. */
 	setWeaponRef(ref) {
-		console.warn("not implemented: CharAnimations.SetWeaponRef");
+		console.warn("unverified, mechanically translated: CharAnimations.SetWeaponRef");
+		this.WeaponRef = ref;
+		// TODO: only drop weapon anims?
+		this.dropAnims();
+		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		this.ModPartPalettes ??= new Array(PaletteType.MAX).fill(null);
+		this.PartPalettes[PaletteType.WEAPON] = null;
+		this.ModPartPalettes[PaletteType.WEAPON] = null;
 	}
 }
 
