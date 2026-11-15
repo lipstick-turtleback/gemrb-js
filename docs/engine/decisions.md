@@ -1597,3 +1597,14 @@ translated:`): CheckPuppet (projected image / simulacrum), CheckWeaponQuickSlot
 (IWD2 favored-class XP penalty). STATE_*/IE_*/FX_DURATION/ACT_WEAPON1 constants used with
 cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent 91→92.
 Running totals: 375 mechanical ports, 58 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 696: bulk mechanical translation — Actor (batch 13, soundset resolution)
+
+Continued the Actor bulk translation (owner strategy). **4 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): GetSoundFrom2DA (animation sound 2da with anisndex override + VB→row
+mapping), GetSoundFromINI (monster sound ini, IWD vs PST keys), GetVerbalConstantSound
+(soundset resolution — bg1 "main" suffix table, csound, icewind style), PlayExistenceSounds
+(ambient existence comments with audible-range check). Verbal enum/VCMap/csound accessed
+via services. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
+92→93. Running totals: 379 mechanical ports, 54 untouched stubs (all in Actor.js).

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 92% (partial) / 68% (partial)
+// Readiness: 93% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3784,10 +3784,64 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetSoundFrom2DA (Actor.cpp) — STUB, not yet ported. */
+	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — mechanical port, unverified (animation sound 2da). */
 	getSoundFrom2DA(sound, index) {
-		console.warn("not implemented: Actor.GetSoundFrom2DA");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.GetSoundFrom2DA");
+		const anims = this.getAnims?.();
+		if (!anims) return false;
+		// check if there is an override (ToBExAL), otherwise use the base animation prefix
+		let prefix = anims.ResRefBase;
+		const aniSndOverride = this.services.gameData?.loadTable?.("anisndex", true);
+		const row = `0x${this.Modified[IE.IE_ANIMATION_ID].toString(16).toUpperCase().padStart(4, "0")}`;
+		const file = aniSndOverride?.queryField?.(row, "File");
+		if (file && !isStar(file)) prefix = file;
+		const tab = this.services.gameData?.loadTable?.(prefix);
+		if (!tab) return false;
+		let idx = 0;
+		const V = this.services.verbal ?? {};
+		switch (index) {
+			case V.Attack0:
+				idx = 0;
+				break;
+			case V.Damage:
+				idx = 8;
+				break;
+			case V.Die:
+				idx = 10;
+				break;
+			case V.BattleCry:
+				idx = 34; // Battle_Cry
+				break;
+			case V.Dialog:
+			case V.Select:
+			case V.Select2:
+			case V.Select3:
+			case V.Select4:
+			case V.Select5:
+			case V.Select6:
+			case V.Select7:
+				idx = 36; // Selection
+				break;
+			case V.Attack4:
+				idx = 16; // SHOOT
+				break;
+			case V.Attack1:
+				idx = 22; // ATTACK_SLASH
+				break;
+			case V.Attack2:
+				idx = 24; // ATTACK_BACKSLASH
+				break;
+			case V.Attack3:
+				idx = 26; // ATTACK_JAB
+				break;
+			default:
+				return false;
+		}
+		const col = RAND(0, (tab.getColumnCount?.(idx) ?? 1) - 1);
+		let s = tab.queryField(idx, col);
+		if (isStar(s) || s === "nosound") s = "";
+		sound.ref = s;
+		return true;
 	}
 
 	/** GetSoundFromFile (Actor.cpp:8883–8895) — mechanical port, unverified (INI vs 2DA soundset). */
@@ -3803,10 +3857,54 @@ export class Actor extends Movable {
 		return this.getSoundFrom2DA(sound, index);
 	}
 
-	/** GetSoundFromINI (Actor.cpp) — STUB, not yet ported. */
+	/** GetSoundFromINI (Actor.cpp:8966–9035) — mechanical port, unverified (monster sound ini). */
 	getSoundFromINI(sound, index) {
-		console.warn("not implemented: Actor.GetSoundFromINI");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.GetSoundFromINI");
+		let animid = this.BaseStats[IE.IE_ANIMATION_ID];
+		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
+		const section = String(animid);
+		const IWDSound = this.svc().iwdSound;
+		const resdata = this.services.getResDataINI?.();
+		let resource = "";
+		const V = this.services.verbal ?? {};
+		switch (index) {
+			case V.Attack0:
+				// disabled by design in ees
+				if (!this.services.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) {
+					resource = resdata?.getKeyAsString?.(section, IWDSound ? "att1" : "at1sound") ?? "";
+				}
+				break;
+			case V.Damage:
+				resource = resdata?.getKeyAsString?.(section, IWDSound ? "damage" : "hitsound") ?? "";
+				break;
+			case V.Die:
+				resource = resdata?.getKeyAsString?.(section, IWDSound ? "death" : "dfbsound") ?? "";
+				break;
+			case V.Select:
+				// this isn't in PST, apparently
+				if (IWDSound) resource = resdata?.getKeyAsString?.(section, "selected") ?? "";
+				break;
+			case V.BattleCry:
+				if (IWDSound) resource = resdata?.getKeyAsString?.(section, "btlcry") ?? "";
+				break;
+			case V.Attack1:
+			case V.Attack2:
+			case V.Attack3:
+			case V.Attack4:
+				resource = resdata?.getKeyAsString?.(section, IWDSound ? "att2" : "at2sound") ?? "";
+				break;
+			default:
+				return false;
+		}
+		const elements = resource.split(/\s+/).filter(Boolean);
+		const soundCount = elements.length;
+		if (soundCount === 0) return false;
+		const choice = this.services.roll?.(1, soundCount, -1) ?? 0;
+		let s = elements[choice];
+		// highly unlikely, but this way we match the expectations from GetSoundFrom2DA
+		if (isStar(s) || s === "nosound") s = "";
+		sound.ref = s;
+		return true;
 	}
 
 	/** GetStyleExtraAPR (Actor.cpp) — STUB, not yet ported. */
@@ -3823,9 +3921,59 @@ export class Actor extends Movable {
 		return dict.get(resource) ?? [];
 	}
 
-	/** GetVerbalConstantSound (Actor.cpp) — STUB, not yet ported. */
+	/** GetVerbalConstantSound (Actor.cpp:9037–9078) — mechanical port, unverified (soundset resolution). */
 	getVerbalConstantSound(sound, index, resolved) {
-		console.warn("not implemented: Actor.GetVerbalConstantSound");
+		console.warn("unverified, mechanically translated: Actor.GetVerbalConstantSound");
+		let idx = index;
+		if (this.PCStats?.SoundSet) {
+			// resolving soundset (bg1/bg2 style)
+			// handle nonstandard bg1 "default" soundsets first
+			if (this.PCStats.SoundSet === "main") {
+				const suffixes = [
+					"03",
+					"08",
+					"09",
+					"10",
+					"11",
+					"17",
+					"18",
+					"19",
+					"20",
+					"21",
+					"22",
+					"38",
+					"39",
+				];
+				const VB2Suffix = [9, 6, 7, 8, 20, 26, 27, 28, 32, 33, 34, 18, 19];
+				let found = false;
+				for (let i = 0; i < 13; i++) {
+					if (VB2Suffix[i] === idx) {
+						idx = i;
+						found = true;
+						break;
+					}
+				}
+				if (!found) {
+					sound.ref = "";
+					return;
+				}
+				sound.ref = `${this.PCStats.SoundSet.slice(0, 5)}${suffixes[idx]}`;
+				return;
+			} else if (this.services.csound?.[idx]) {
+				sound.ref = `${this.PCStats.SoundSet}${this.services.csound[idx]}`;
+				return;
+			}
+			// icewind style
+			const vb = resolved ? idx : ((this.services.vcMap ?? [])[idx] ?? idx);
+			sound.ref = `${this.PCStats.SoundSet}${String(vb).padStart(2, "0")}`;
+			return;
+		}
+		sound.ref = "";
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
+			this.getSoundFromINI(sound, idx);
+		} else {
+			this.getSoundFrom2DA(sound, idx);
+		}
 	}
 
 	/** GetWeapon (Actor.cpp:6389–6394) — mechanical port, unverified (weapon header, arrow for bow+arrow). */
@@ -4261,9 +4409,43 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.PlayDamageAnimation");
 	}
 
-	/** PlayExistenceSounds (Actor.cpp) — STUB, not yet ported. */
+	/** PlayExistenceSounds (Actor.cpp:3881–3928) — mechanical port, unverified (ambient existence comments). */
 	playExistenceSounds() {
-		console.warn("not implemented: Actor.PlayExistenceSounds");
+		console.warn("unverified, mechanically translated: Actor.PlayExistenceSounds");
+		// only non-joinable chars can have existence sounds
+		if (this.persistent()) return;
+		const game = this.services.game;
+		const time = game?.gameTime ?? 0;
+		if (Math.floor(time / (this.Timers.nextComment || 1)) > 1) {
+			// first run, not adjusted for game time yet
+			this.Timers.nextComment += time;
+		}
+		if (this.Timers.nextComment >= time) return;
+		let delay = this.Modified[IE.IE_EXISTANCEDELAY];
+		if (delay === 0xffffffff) return;
+		if (delay === 0) delay = this.services.voodooExistenceDelayDefault ?? 30;
+		const listener = this.services.getListenerPosition?.() ?? { x: 0, y: 0 };
+		const nextDelay = () => time + RAND(Math.floor(delay / 4), Math.floor((delay * 7) / 4));
+		if (
+			this.Timers.nextComment &&
+			!this.immobile() &&
+			this.services.withinAudibleRange?.(this, listener)
+		) {
+			const strref = this.getVerbalConstant(this.services.verbalExistence1, 5);
+			if (strref == null || strref === -1) {
+				this.Timers.nextComment = nextDelay();
+				return;
+			}
+			const sb = this.services.getStringBlock?.(strref);
+			if (!sb?.Sound) {
+				this.Timers.nextComment = nextDelay();
+				return;
+			}
+			const handle = this.services.playSound?.(sb.Sound, this.Pos);
+			const length = handle?.getLengthMs?.() ?? 0;
+			if (length > 0) this.setAnimatedTalking(length);
+		}
+		this.Timers.nextComment = nextDelay();
 	}
 
 	/** PlayHitSound (Actor.cpp) — STUB, not yet ported. */
