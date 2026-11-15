@@ -5093,3 +5093,77 @@ test("RandomTeleport/DimensionDoor/SevenEyes/TeleportToTarget (FXOpcodes.cpp)", 
 		.fn(f, f, fx({}));
 	assert.deepEqual(fpos.at(-1), { x: 50, y: 50 });
 });
+
+// ── drop-weapon/unlock/casting-glow/iwd-visual (round 637) ──────────────────
+
+test("DropWeapon/Unlock/CastingGlow/IWDVisualSpellHit (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// DropWeapon: by resource
+	const drops = [];
+	const a = wiredActor(reg);
+	a.dropItem = (r, f) => drops.push([r, f]);
+	D("DropWeapon").fn(a, a, fx({ Resource: "SW1H01" }));
+	assert.deepEqual(drops.at(-1), ["SW1H01", 0]);
+	// DropWeapon: mode 1 equipped slot
+	a.inventory = { getEquippedSlot: () => 3 };
+	D("DropWeapon").fn(a, a, fx({ Parameter2: 1 }));
+	assert.deepEqual(drops.at(-1), [3, 0]);
+	// Unlock: no map → NOT_APPLIED
+	const noMap = wiredActor(reg);
+	assert.equal(D("Unlock").fn(noMap, noMap, fx({})), FX_RESULT.NOT_APPLIED);
+	// Unlock: door unlock
+	let doorLocked = null;
+	const b = wiredActor(reg);
+	b.setMap({
+		tileMap: {
+			getDoorByPosition: () => ({
+				LockDifficulty: 50,
+				setDoorLocked: (v) => {
+					doorLocked = v;
+				},
+			}),
+			getContainerByPosition: () => null,
+		},
+	});
+	D("Unlock").fn(b, b, fx({ Pos: { x: 1, y: 2 } }));
+	assert.equal(doorLocked, false);
+	// Unlock: container unlock (difficulty >= 100 stays locked)
+	let contLocked = "unchanged";
+	const c = wiredActor(reg);
+	c.setMap({
+		tileMap: {
+			getDoorByPosition: () => null,
+			getContainerByPosition: () => ({
+				LockDifficulty: 100,
+				setContainerLocked: (v) => {
+					contLocked = v;
+				},
+			}),
+		},
+	});
+	D("Unlock").fn(c, c, fx({ Pos: { x: 1, y: 2 } }));
+	assert.equal(contLocked, "unchanged", "difficulty 100 not unlocked");
+	// CastingGlow: out of range → APPLIED, no seam
+	const glows = [];
+	const gctx = { ...ctx, gameData: { castingGlows: ["G1"] }, playCastingGlow: () => glows.push(1) };
+	const d = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(gctx)
+			.find((x) => x.name === "CastingGlow")
+			.fn(d, d, fx({ Parameter2: 5 })),
+		FX_RESULT.APPLIED,
+	);
+	assert.equal(glows.length, 0);
+	// CastingGlow: in range → seam
+	buildFxOpcodes(gctx)
+		.find((x) => x.name === "CastingGlow")
+		.fn(d, d, fx({ Parameter2: 0 }));
+	assert.equal(glows.length, 1);
+	// IWDVisualSpellHit: no owner → NOT_APPLIED
+	assert.equal(D("IWDVisualSpellHit").fn(null, null, fx({})), FX_RESULT.NOT_APPLIED);
+	// IWDVisualSpellHit: no map → NOT_APPLIED
+	const e = wiredActor(reg);
+	assert.equal(D("IWDVisualSpellHit").fn(e, e, fx({})), FX_RESULT.NOT_APPLIED);
+});

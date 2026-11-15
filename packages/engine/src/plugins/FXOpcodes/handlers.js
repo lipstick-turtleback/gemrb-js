@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 86% (partial)
+// Readiness: 88% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3741,6 +3741,64 @@ function fxTeleportToTarget(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_drop_weapon (op 0x108, FXOpcodes.cpp:7275) — drop by resource, equipped
+// slot, or the given slot.
+function fxDropWeapon(_o, target, fx) {
+	if (fx.Resource) {
+		target.dropItem?.(fx.Resource, 0);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	switch (fx.Parameter2) {
+		case 0:
+			target.dropItem?.(-1, 0);
+			break;
+		case 1:
+			target.dropItem?.(target.inventory.getEquippedSlot(), 0);
+			break;
+		default:
+			target.dropItem?.(fx.Parameter1, 0);
+			break;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_knock (op 0x7d "Unlock", FXOpcodes.cpp:4061) — unlock the door/container at
+// the effect position if its lock difficulty is below 100.
+function fxKnock(owner, _target, fx) {
+	const map = owner.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	const door = map.tileMap?.getDoorByPosition(fx.Pos);
+	if (door) {
+		if (door.LockDifficulty < 100) door.setDoorLocked?.(false, true);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	const container = map.tileMap?.getContainerByPosition(fx.Pos);
+	if (container) {
+		if (container.LockDifficulty < 100) container.setContainerLocked?.(false);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_casting_glow (op 0x8c, FXOpcodes.cpp:4561) — the casting glow VVC; the
+// animation/offset presentation rides a seam.
+function fxCastingGlow(_o, target, fx, ctx) {
+	const glows = ctx.gameData?.castingGlows ?? [];
+	if (fx.Parameter2 >= glows.length) return FX_RESULT.APPLIED;
+	ctx.playCastingGlow?.(target, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_iwd_visual_spell_hit (op 0xe9, FXOpcodes.cpp:8289) — the spell-hit
+// projectile; the projectile server rides a seam.
+function fxIwdVisualSpellHit(owner, target, fx, ctx) {
+	if (!owner) return FX_RESULT.NOT_APPLIED;
+	const map = owner.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	ctx.playIwdSpellHit?.(owner, target, fx, map);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4385,6 +4443,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("DimensionDoor", wrap(fxDimensionDoor), 0),
 		makeEffectDesc("SevenEyes", wrap(fxSevenEyes), 0),
 		makeEffectDesc("TeleportToTarget", wrap(fxTeleportToTarget), 0),
+		makeEffectDesc("DropWeapon", wrap(fxDropWeapon), 0),
+		makeEffectDesc("Unlock", wrap(fxKnock), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("CastingGlow", wrap(fxCastingGlow), 0),
+		makeEffectDesc("CastingGlow2", wrap(fxCastingGlow), 0),
+		makeEffectDesc("IWDVisualSpellHit", wrap(fxIwdVisualSpellHit), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

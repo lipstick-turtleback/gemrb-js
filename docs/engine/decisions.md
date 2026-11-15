@@ -2998,3 +2998,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   learn the eye spell on first apply), TeleportToTarget (0x112, jump to a random
   enemy farther than 20 with the white flash, enemy targeting rides a seam) —
   1 more test group. FXOpcodes.cpp 325/377 (86%).
+
+## 2026-11-15 — round 637: drop-weapon/unlock/casting-glow/iwd-visual (Batch 261)
+
+- Ported 5 opcodes: DropWeapon (0x108, drop by resource / equipped slot / given
+  slot), Unlock (0x7d, unlock the door/container at the effect position when its
+  lock difficulty is below 100), CastingGlow + CastingGlow2 (0x8c, the casting
+  glow VVC with the animation/offset presentation riding a seam), and
+  IWDVisualSpellHit (0xe9, the spell-hit projectile with the projectile server
+  riding a seam) — 1 more test group. FXOpcodes.cpp 330/377 (88%).
