@@ -4217,3 +4217,66 @@ test("UnsummonCreature non-party destroy vs party keep (FXOpcodes.cpp:2899)", ()
 	const c = wiredActor(reg);
 	assert.equal(D.fn(c, c, fx({})), FX_RESULT.APPLIED);
 });
+
+// ── pause/state-set/berserk/petrification (round 623) ───────────────────────
+
+test("PauseTarget/State:Set/State:Berserk (FXOpcodes.cpp:5156,8324,1078)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// PauseTarget: Parameter1 defaults to 1
+	const a = wiredActor(reg, {}, { [IE.IE_CASTERHOLD]: 0 });
+	D("PauseTarget").fn(a, a, fx({ Parameter1: 0, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_CASTERHOLD), 1);
+	// State:Set: IsVariable → spell state
+	const b = wiredActor(reg);
+	D("State:Set").fn(b, b, fx({ Parameter2: 5, IsVariable: 1 }));
+	assert.ok(b.hasSpellState(5));
+	// State:Set: SS_KAI → damageluck 255
+	const c = wiredActor(reg);
+	D("State:Set").fn(c, c, fx({ Parameter2: OpcodeParams.SS_KAI, IsVariable: 1 }));
+	assert.equal(c.Modified[IE.IE_DAMAGELUCK], 255);
+	// State:Berserk: non-party veto (non-3ED)
+	const np = wiredActor(reg);
+	assert.equal(D("State:Berserk").fn(np, np, fx({ FirstApply: 0 })), FX_RESULT.NOT_APPLIED);
+	// State:Berserk: party → berserk state + icon
+	const p = wiredActor(reg);
+	p.InParty = true;
+	D("State:Berserk").fn(p, p, fx({ Parameter2: 1, FirstApply: 0, TimingMode: 0 }));
+	assert.ok(p.stateGet(IE.STATE_BERSERK));
+	assert.ok(p.hasSpellState(OpcodeParams.SS_BERSERK));
+	assert.ok(p.portraitStates.has(PI.BERSERK));
+	// State:Berserk: blood rage
+	const br = wiredActor(reg);
+	br.InParty = true;
+	D("State:Berserk").fn(br, br, fx({ Parameter2: 2, FirstApply: 0, TimingMode: 0 }));
+	assert.ok(br.hasSpellState(OpcodeParams.SS_BLOODRAGE));
+	assert.ok(br.portraitStates.has(PI.BLOODRAGE));
+});
+
+test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4328)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		game: {
+			leaveParty: () => {},
+			protagonist: 1,
+			setProtagonistMode: () => {},
+			everyoneDead: () => false,
+		},
+	};
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "State:Petrification");
+	// eye-of-stone abort
+	const eye = wiredActor(reg);
+	eye.extstateSet(IE.EXTSTATE_EYE_STONE);
+	assert.equal(D.fn(eye, eye, fx({})), FX_RESULT.ABORT);
+	assert.equal(eye.extstateGet(IE.EXTSTATE_EYE_STONE), 0, "eye cleared");
+	// normal petrify
+	const a = wiredActor(reg);
+	let died = 0;
+	a.sendDiedTrigger = () => died++;
+	assert.equal(D.fn(a, a, fx({})), FX_RESULT.PERMANENT);
+	assert.ok(a.stateGet(IE.STATE_PETRIFIED));
+	assert.equal(died, 1);
+});

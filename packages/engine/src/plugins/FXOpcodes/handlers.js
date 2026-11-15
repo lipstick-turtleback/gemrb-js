@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 91% (partial)
+// Readiness: 93% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2801,6 +2801,74 @@ function fxUnsummonCreature(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_pause_target (op 0xa5, FXOpcodes.cpp:5156) — the actual pausing is elsewhere.
+function fxPauseTarget(_o, target, fx) {
+	if (!fx.Parameter1) fx.Parameter1 = 1;
+	STAT_MOD(target, IE.IE_CASTERHOLD, fx);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_set_state (op 0xe9 "State:Set", FXOpcodes.cpp:8324) — IWD2/EE spell state
+// vs the HoW extstate bits; SS_KAI maximizes damage luck.
+function fxSetState(_o, target, fx, ctx) {
+	if (fx.IsVariable || ctx.hasFeature(GFFlags.RULES_3ED)) {
+		target.setSpellState(fx.Parameter2);
+	} else if (fx.Parameter2 < 11 && !fx.IsVariable) {
+		target.extstateSet(0x40000 << fx.Parameter2);
+	}
+	if (fx.Parameter2 === OpcodeParams.SS_KAI) target.Modified[IE.IE_DAMAGELUCK] = 255;
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_berserk_state (op 0x03, FXOpcodes.cpp:1078) — how/bg2 only on PCs;
+// Parameter2 1 always-berserk, 2 blood rage.
+function fxSetBerserk(_o, target, fx, ctx) {
+	if (!ctx.hasFeature(GFFlags.RULES_3ED) && !target.InParty) return FX_RESULT.NOT_APPLIED;
+	if (fx.FirstApply) target.inventory?.equipBestWeapon?.(1 /* EQUIP_MELEE */);
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_BERSERK);
+	else target.stateSet(IE.STATE_BERSERK);
+	switch (fx.Parameter2) {
+		case 1: // always berserk
+			target.setSpellState(OpcodeParams.SS_BERSERK);
+			target.extstateSet(IE.EXTSTATE_BERSERK);
+			STAT_SET(target, IE.IE_BERSERKSTAGE2, 1);
+			target.addPortraitIcon(PI.BERSERK);
+			break;
+		case 2: // blood rage
+			target.setSpellState(OpcodeParams.SS_BERSERK);
+			target.setSpellState(OpcodeParams.SS_BLOODRAGE);
+			target.setSpellState(OpcodeParams.SS_NOHPINFO);
+			target.setColorMod?.(0xff, "ADD", 15, [128, 0, 0, 0]);
+			target.addPortraitIcon(PI.BLOODRAGE);
+			break;
+		default:
+			target.addPortraitIcon(PI.BERSERK);
+			break;
+	}
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_set_petrified_state (op 0x87, FXOpcodes.cpp:4328) — eye-of-the-stone abort;
+// petrification leaves the party and can end the game.
+function fxSetPetrified(_o, target, _fx, ctx) {
+	if (target.extstateGet(IE.EXTSTATE_EYE_STONE)) {
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheStone"));
+		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_STONE]);
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_STONE, false);
+		return FX_RESULT.ABORT;
+	}
+	target.baseStateSet(IE.STATE_PETRIFIED);
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (target.InParty) game?.leaveParty(target);
+	target.sendDiedTrigger();
+	// end the game if everyone in the party gets petrified
+	const oldPM = game?.protagonist;
+	game?.setProtagonistMode?.(2 /* ProtagonistMode.Team */);
+	if (game?.everyoneDead()) ctx.onEveryoneDead?.();
+	game?.setProtagonistMode?.(oldPM);
+	return FX_RESULT.PERMANENT;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3370,6 +3438,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("EnchantmentVsCreatureType", wrap(fxGenericEffect), 0),
 		makeEffectDesc("SummonCreature", wrap(fxSummonCreature), 0),
 		makeEffectDesc("UnsummonCreature", wrap(fxUnsummonCreature), 0),
+		makeEffectDesc("PauseTarget", wrap(fxPauseTarget), 0),
+		makeEffectDesc("State:Set", wrap(fxSetState), 0),
+		makeEffectDesc("State:Berserk", wrap(fxSetBerserk), 0),
+		makeEffectDesc("State:Petrification", wrap(fxSetPetrified), 0),
+		makeEffectDesc("DamageBonusModifier2", wrap(fxDamageBonus2), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

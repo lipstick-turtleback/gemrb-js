@@ -2852,3 +2852,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   DestroySelf, otherwise the effect is kept for later) — 2 more test groups.
   State:Nondetection was already ported (avoided a duplicate). FXOpcodes.cpp
   90% → 91% (254/377).
+
+## 2026-11-15 — round 623: pause/state-set/berserk/petrification (Batch 247)
+
+- Ported 5 opcodes: PauseTarget (0xa5, caster-hold stat, Parameter1 defaults 1),
+  State:Set (0xe9, IWD2/EE spell state vs HoW extstate bits + the SS_KAI
+  damage-luck maximization), State:Berserk (0x03, how/bg2 PC-only veto,
+  EquipBestWeapon seam, always-berserk/blood-rage modes), State:Petrification
+  (0x87, eye-of-the-stone abort, leave-party + SendDiedTrigger + the
+  protagonist-mode party-wipe check), and registered DamageBonusModifier2
+  (the per-type damage handler) — 2 more test groups. FXOpcodes.cpp 91% → 93%
+  (259/377).
