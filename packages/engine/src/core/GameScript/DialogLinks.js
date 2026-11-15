@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Triggers.cpp
 // Purpose: BCS dialog initiation and dialog-state queries.
-// Readiness: partial, unmeasured / 52% (partial)
+// Readiness: partial, unmeasured / 56% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

@@ -18,6 +18,7 @@ import {
 import {
 	Actor,
 	bg2TimeStruct,
+	CONT_DISABLED,
 	Container,
 	CREItem,
 	DOOR_LOCKED,
@@ -25,6 +26,8 @@ import {
 	GFFlags,
 	IE,
 	IE_INV_ITEM,
+	IF,
+	INFO_DOOR,
 	Inventory,
 	initializeIEScript,
 	SLOT,
@@ -939,4 +942,89 @@ test("NumTimesInteracted family (Triggers.cpp:1391–1442)", () => {
 		),
 		1,
 	);
+});
+
+// ── state/actor-status trigger batch (round 565) ────────────────────────────
+
+test("IsTeamBitOn/InPartySlot/IsAClown/IsGabber/School (Triggers.cpp:242,336,353,362,436)", () => {
+	const actor = mkActor({ [IE.IE_TEAM]: 4, [IE.IE_KIT]: 0x20 << 3 });
+	const sender = mkSender();
+	const r = rt({ target: actor });
+	// objectParameter present → resolves to the target actor
+	assert.equal(handlers.isteambiton(sender, trig({ int0Parameter: 4, objectParameter: {} }), r), 1);
+	assert.equal(handlers.isteambiton(sender, trig({ int0Parameter: 2, objectParameter: {} }), r), 0);
+	// no object → uses sender's own team
+	sender.setBase(IE.IE_TEAM, 4);
+	assert.equal(handlers.isteambiton(sender, trig({ int0Parameter: 4 }), r), 1);
+	// IsAClown: actor yes, door no
+	assert.equal(handlers.isaclown(sender, trig({}), r), 1);
+	assert.equal(handlers.isaclown(sender, trig({}), rt({ target: new Door() })), 0);
+	// School: kit == 0x20 << int0
+	assert.equal(handlers.school(sender, trig({ int0Parameter: 3 }), r), 1);
+	assert.equal(handlers.school(sender, trig({ int0Parameter: 2 }), r), 0);
+	// InPartySlot: game.getPC + matchActor
+	const game = { getPC: (i) => (i === 2 ? actor : null) };
+	const rp = {
+		matching: { ...r.matching, game, matchActor: (s, gid, obj) => gid === actor.getGlobalID() },
+	};
+	assert.equal(handlers.inpartyslot(sender, trig({ int0Parameter: 2 }), rp), 1);
+	assert.equal(handlers.inpartyslot(sender, trig({ int0Parameter: 5 }), rp), 0, "empty slot");
+	// IsGabber: dialog speaker
+	const dh = { isSpeaker: (e) => e === actor };
+	sender.services.gameControl = { dialogHandler: dh };
+	assert.equal(handlers.isgabber(sender, trig({}), r), 1);
+	assert.equal(handlers.isgabber(sender, trig({}), rt({ target: new Door() })), 0);
+});
+
+test("IsActive/InTrap/ActionListEmpty (Triggers.cpp:377,408,1493)", () => {
+	// IsActive: actor schedule
+	const actor = mkActor({});
+	actor.schedule = () => true;
+	const sender = mkSender();
+	assert.equal(handlers.isactive(sender, trig({}), rt({ target: actor })), 1);
+	actor.schedule = () => false;
+	assert.equal(handlers.isactive(sender, trig({}), rt({ target: actor })), 0);
+	// IsActive: container disabled flag
+	const cont = new Container();
+	assert.equal(handlers.isactive(sender, trig({}), rt({ target: cont })), 1);
+	cont.Flags |= CONT_DISABLED;
+	assert.equal(handlers.isactive(sender, trig({}), rt({ target: cont })), 0);
+	// InTrap
+	actor.InternalFlags |= IF.INTRAP;
+	assert.equal(handlers.intrap(sender, trig({}), rt({ target: actor })), 1);
+	// ActionListEmpty
+	assert.equal(handlers.actionlistempty(sender, trig({})), 1, "no actions");
+	sender.CurrentAction = { actionID: 1 };
+	assert.equal(handlers.actionlistempty(sender, trig({})), 0);
+	sender.CurrentAction = null;
+	sender.actionQueue.push({ actionID: 2 });
+	assert.equal(handlers.objectactionlistempty(sender, trig({}), rt({ target: sender })), 0);
+});
+
+test("CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (Triggers.cpp:2547–2610)", () => {
+	const actor = mkActor({ [IE.IE_STATE_ID]: 0b1010, [IE.IE_EXTSTATE_ID]: 0b0100 });
+	actor.spellStates[0] = 0b100; // bit 2
+	const sender = mkSender();
+	const r = rt({ target: actor });
+	assert.equal(handlers.checkspellstate(sender, trig({ int0Parameter: 2 }), r), 1);
+	assert.equal(handlers.checkspellstate(sender, trig({ int0Parameter: 3 }), r), 0);
+	assert.equal(handlers.checkspellstate(sender, trig({ int0Parameter: 256 }), r), 0, ">255 veto");
+	// StateCheck marks statecheck
+	assert.equal(handlers.statecheck(sender, trig({ int0Parameter: 0b1000 }), r), 1);
+	assert.deepEqual(sender.lastTriggers.at(-1), [TRIGGER.statecheck, actor.getGlobalID()]);
+	assert.equal(handlers.statecheck(sender, trig({ int0Parameter: 0b0100 }), r), 0);
+	// NotStateCheck: state & ~int0 (any other bit set)
+	assert.equal(
+		handlers.notstatecheck(sender, trig({ int0Parameter: 0b1000 }), r),
+		1,
+		"bit 0b0010 still set",
+	);
+	assert.equal(
+		handlers.notstatecheck(sender, trig({ int0Parameter: 0b1010 }), r),
+		0,
+		"all bits masked",
+	);
+	// ExtendedStateCheck
+	assert.equal(handlers.extendedstatecheck(sender, trig({ int0Parameter: 0b0100 }), r), 1);
+	assert.equal(handlers.extendedstatecheck(sender, trig({ int0Parameter: 0b0001 }), r), 0);
 });

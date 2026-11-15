@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 52% (partial) / 44% (partial)
+// Readiness: 56% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -17,8 +17,9 @@ import { ScriptableType, schedule, squaredDistance } from "../Core.js";
 import { GFFlags } from "../globals.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../Inventory.js";
 import { DiffMode } from "../ie_types.js";
+import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { MAX_INTERACT } from "../Scriptable/PCStatStruct.js";
-import { TRIGGER } from "../Scriptable/Scriptable.js";
+import { IF, INFO_DOOR, TRAP, TRIGGER } from "../Scriptable/Scriptable.js";
 import { resolveSpellNameFromNumber } from "../Spell.js";
 import {
 	diffCore,
@@ -1252,4 +1253,151 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
+	// IsTeamBitOn (Triggers.cpp:242–256) — sender or object's IE_TEAM bit.
+	[
+		"isteambiton",
+		(sender, trigger, runtime) => {
+			const scr = trigger.objectParameter
+				? runtime.matching.getScriptableFromObject(sender, trigger)
+				: sender;
+			const actor = asActor(scr);
+			return actor && actor.getStat(IE.IE_TEAM) & trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// InPartySlot (Triggers.cpp:336–340) — the PC in slot int0 matches the object.
+	[
+		"inpartyslot",
+		(sender, trigger, runtime) => {
+			const actor = runtime.matching.game?.getPC(trigger.int0Parameter, false);
+			if (!actor) return 0;
+			return runtime.matching.matchActor(sender, actor.getGlobalID(), trigger.objectParameter)
+				? 1
+				: 0;
+		},
+		0,
+	],
+	// IsAClown (Triggers.cpp:353–360) — object is an actor.
+	[
+		"isaclown",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			return scr?.Type === ScriptableType.ST_ACTOR ? 1 : 0;
+		},
+		0,
+	],
+	// IsGabber (Triggers.cpp:362–375) — object is the current dialog speaker.
+	[
+		"isgabber",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (scr?.Type !== ScriptableType.ST_ACTOR) return 0;
+			const dh = sender.services.gameControl?.dialogHandler;
+			return dh?.isSpeaker(scr) ? 1 : 0;
+		},
+		0,
+	],
+	// IsActive (Triggers.cpp:377–406) — actor schedule / container enabled /
+	// infopoint active. The ambient-source fallback is a host seam (absent → 0).
+	[
+		"isactive",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!scr) return 0;
+			switch (scr.Type) {
+				case ScriptableType.ST_ACTOR:
+					return scr.schedule(runtime.matching.game?.gameTime ?? 0, true) ? 1 : 0;
+				case ScriptableType.ST_CONTAINER:
+					return scr.Flags & CONT_DISABLED ? 0 : 1;
+				case ScriptableType.ST_PROXIMITY:
+				case ScriptableType.ST_TRIGGER:
+				case ScriptableType.ST_TRAVEL:
+					return scr.Flags & (TRAP.DEACTIVATED | INFO_DOOR) ? 0 : 1;
+				default:
+					return 0;
+			}
+		},
+		0,
+	],
+	// InTrap (Triggers.cpp:408–421) — IF_INTRAP internal flag.
+	[
+		"intrap",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			return scr && scr.getInternalFlag() & IF.INTRAP ? 1 : 0;
+		},
+		0,
+	],
+	// School (Triggers.cpp:436–450) — IE_KIT == 0x20 << int0.
+	[
+		"school",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && actor.getStat(IE.IE_KIT) === 0x20 << trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
+	// ObjectActionListEmpty / ActionListEmpty (Triggers.cpp:1493–1518).
+	[
+		"objectactionlistempty",
+		(sender, trigger, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
+			return scr && !scr.getCurrentAction() && !scr.getNextAction() ? 1 : 0;
+		},
+		0,
+	],
+	[
+		"actionlistempty",
+		(sender) => (!sender.getCurrentAction() && !sender.getNextAction() ? 1 : 0),
+		0,
+	],
+	// CheckSpellState (Triggers.cpp:2547–2564) — spellStates bit, index <= 255.
+	[
+		"checkspellstate",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (trigger.int0Parameter > 255) return 0;
+			const position = trigger.int0Parameter >> 5;
+			const bit = 1 << (trigger.int0Parameter & 31);
+			return actor.spellStates[position] & bit ? 1 : 0;
+		},
+		0,
+	],
+	// StateCheck / NotStateCheck (Triggers.cpp:2566–2610) — IE_STATE_ID, marks statecheck.
+	[
+		"statecheck",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (actor.getStat(IE.IE_STATE_ID) & trigger.int0Parameter) {
+				sender.setLastTrigger(TRIGGER.statecheck, actor.getGlobalID());
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	[
+		"notstatecheck",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			if (actor.getStat(IE.IE_STATE_ID) & ~trigger.int0Parameter) {
+				sender.setLastTrigger(TRIGGER.statecheck, actor.getGlobalID());
+				return 1;
+			}
+			return 0;
+		},
+		0,
+	],
+	// ExtendedStateCheck (Triggers.cpp:2580–2594) — IE_EXTSTATE_ID, no mark.
+	[
+		"extendedstatecheck",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && actor.getStat(IE.IE_EXTSTATE_ID) & trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
 ];

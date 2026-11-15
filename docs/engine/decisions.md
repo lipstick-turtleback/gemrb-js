@@ -2184,3 +2184,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   `X == int0`, so for containers (X=IsLocked) OpenState(1) means LOCKED, not
   open — counterintuitive but kept. ClassLevel/LevelInClass deferred (need
   GetLevelInClass → the IWD2 class system, same blocker as ID_ClassMask).
+
+## 2026-11-15 — round 565: state/actor-status triggers (Batch 189)
+
+- Ported 13 triggers: IsTeamBitOn (sender or object's IE_TEAM bit), InPartySlot
+  (game.GetPC + MatchActor), IsAClown (object is an actor), IsGabber (the
+  dialog speaker via gameControl.dialogHandler.isSpeaker), IsActive (actor
+  schedule / container CONT_DISABLED / infopoint TRAP_DEACTIVATED|INFO_DOOR;
+  the ambient-source fallback is a host seam), InTrap (IF_INTRAP), School
+  (IE_KIT == 0x20<<int0), ObjectActionListEmpty/ActionListEmpty, CheckSpellState
+  (spellStates bit, >255 veto), StateCheck/NotStateCheck (IE_STATE_ID, marks
+  statecheck) and ExtendedStateCheck (IE_EXTSTATE_ID) — 3 more test groups.
+  Triggers.cpp 52% → 56%. OnIsland deferred (GetPolygon2DA polygon system).
