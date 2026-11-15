@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 17% (partial)
+// Readiness: 19% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -302,6 +302,68 @@ function fxSetNondetection(_o, target, fx) {
 function fxCureNondetection(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_NONDET);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Nondetection"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_berserk_state (0x04, FXOpcodes.cpp:1131).
+function fxCureBerserk(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_BERSERK);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Berserk"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_blind_state (0x4b, FXOpcodes.cpp:3117).
+function fxCureBlind(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_BLIND);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Blind"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_infravision_state (0x40, FXOpcodes.cpp:2799).
+function fxCureInfravision(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_INFRA);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Infravision"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_poisoned_state (0x0b, FXOpcodes.cpp:1360) — all three steps in bg2/iwd2.
+function fxCurePoison(_o, target, _fx, ctx) {
+	target.baseStateCure(IE.STATE_POISONED);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Poisoned"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.POISONED);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_diseased_state (0x4f, FXOpcodes.cpp:3263) — the disease bit is really
+// STATE_DEACTIVATED, so it removes the effect directly; also cures feeblemind.
+function fxCureDisease(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Diseased"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.DISEASED);
+	// also cures feeblemind, duplicating fx_cure_feebleminded_state
+	target.baseStateCure(IE.STATE_FEEBLE);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Feeblemind"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.FEEBLEMIND);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_confused_state (0xf2, FXOpcodes.cpp:6960) — HoW removes the confused
+// icon; param2 disables icon removal (rigid thinking too).
+function fxCureConfused(_o, target, fx, ctx) {
+	target.baseStateCure(IE.STATE_CONFUSED);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Confused"));
+	if (!fx.Parameter2) {
+		target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.CONFUSED);
+		target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.RIGID);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cure_frozen_state (0x0e, FXOpcodes.cpp:1515) — defrost revives to 1 HP.
+function fxCureFrozen(_o, target, _fx) {
+	if (target.stateGet(IE.STATE_FROZEN) && target.getStat(IE.IE_HITPOINTS) < 1) {
+		target.setBase(IE.IE_HITPOINTS, 1);
+	}
+	target.baseStateCure(IE.STATE_FROZEN);
 	return FX_RESULT.NOT_APPLIED;
 }
 
@@ -731,6 +793,13 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),
 		makeEffectDesc("Cure:Feeblemind", wrap(fxCureFeeblemind), 0),
+		makeEffectDesc("Cure:Berserk", wrap(fxCureBerserk), 0),
+		makeEffectDesc("Cure:Blind", wrap(fxCureBlind), 0),
+		makeEffectDesc("Cure:Infravision", wrap(fxCureInfravision), 0),
+		makeEffectDesc("Cure:Poison", wrap(fxCurePoison), 0),
+		makeEffectDesc("Cure:Disease", wrap(fxCureDisease), 0),
+		makeEffectDesc("Cure:Confusion", wrap(fxCureConfused), 0),
+		makeEffectDesc("Cure:Defrost", wrap(fxCureFrozen), 0),
 		// --- portrait icons ---
 		makeEffectDesc("Icon:Display", wrap(fxDisplayPortraitIcon), 0),
 		makeEffectDesc("Icon:Disable", wrap(fxDisablePortraitIcon), 0),

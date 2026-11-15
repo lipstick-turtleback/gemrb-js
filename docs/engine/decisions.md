@@ -2323,3 +2323,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Test pins: INSTANT_PERMANENT=1 vs INSTANT_LIMITED=0 (the non-permanent arm);
   type-1's current-HP add clamps to the new max via pcf_hitpoint (the helm of
   balduran case the upstream comment notes).
+
+## 2026-11-15 — round 576: cure opcode family (Batch 200)
+
+- Ported 7 cure opcodes: Cure:Berserk (0x04), Cure:Blind (0x4b),
+  Cure:Infravision (0x40), Cure:Poison (0x0b, the three-step state cure +
+  effect + portrait-icon removal), Cure:Disease (0x4f — the disease bit is
+  really STATE_DEACTIVATED so it removes the effect directly, and it also
+  cures feeblemind), Cure:Confusion (0xf2 — param2 gates the confused/rigid
+  icon removal) and Cure:Defrost (0x0e — revives a frozen target to 1 HP) —
+  4 more test groups. FXOpcodes.cpp 17% → 19% (69/377 opcodes).
+- Test harness note: the buildFxOpcodes wrap captures ctx at build time, so
+  the resolveEffect seam must be wired when building the descriptors, not
+  passed at call time.

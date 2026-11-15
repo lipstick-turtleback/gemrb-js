@@ -1531,3 +1531,88 @@ test("MaximumHPModifier non-permanent + death/zero-hp vetoes (FXOpcodes.cpp:1650
 		FX_RESULT.NOT_APPLIED,
 	);
 });
+
+// ── cure family (round 576, FXOpcodes.cpp) ──────────────────────────────────
+
+// A target with real state methods but a spy fxqueue recording removals.
+function cureTarget(reg, stats = {}) {
+	const a = wiredActor(reg, {}, stats);
+	const removed = [];
+	const removedParam = [];
+	a.fxqueue = {
+		removeAllEffects: (op) => removed.push(op),
+		removeAllEffectsWithParam: (op, p) => removedParam.push([op, p]),
+	};
+	return { a, removed, removedParam };
+}
+const cureDesc = (name, reg) =>
+	buildFxOpcodes({ resolveEffect: (n) => reg.resolveEffect(n) }).find((d) => d.name === name);
+
+test("Cure:Berserk/Blind/Infravision cure state + remove effect (FXOpcodes.cpp:1131,3117,2799)", () => {
+	const reg = buildRegistry();
+	for (const [name, state, ref] of [
+		["Cure:Berserk", IE.STATE_BERSERK, "State:Berserk"],
+		["Cure:Blind", IE.STATE_BLIND, "State:Blind"],
+		["Cure:Infravision", IE.STATE_INFRA, "State:Infravision"],
+	]) {
+		const { a, removed } = cureTarget(reg);
+		a.stateSet(state);
+		const res = cureDesc(name, reg).fn(a, a, fx({}));
+		assert.equal(res, FX_RESULT.NOT_APPLIED, name);
+		assert.equal(a.stateGet(state), 0, `${name} state cured`);
+		assert.ok(removed.includes(reg.resolveEffect(ref)), `${name} removed ${ref}`);
+	}
+});
+
+test("Cure:Poison/Cure:Disease remove effect + portrait icon (FXOpcodes.cpp:1360,3263)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	// Poison
+	let t = cureTarget(reg);
+	t.a.stateSet(IE.STATE_POISONED);
+	cureDesc("Cure:Poison", reg).fn(t.a, t.a, fx({}));
+	assert.equal(t.a.stateGet(IE.STATE_POISONED), 0);
+	assert.ok(t.removed.includes(reg.resolveEffect("State:Poisoned")));
+	assert.ok(
+		t.removedParam.some(([op, p]) => op === reg.resolveEffect("Icon:Display") && p === PI.POISONED),
+	);
+	// Disease also cures feeblemind
+	t = cureTarget(reg);
+	t.a.stateSet(IE.STATE_FEEBLE);
+	cureDesc("Cure:Disease", reg).fn(t.a, t.a, fx({}));
+	assert.equal(t.a.stateGet(IE.STATE_FEEBLE), 0, "disease cures feeblemind");
+	assert.ok(t.removed.includes(reg.resolveEffect("State:Diseased")));
+	assert.ok(t.removed.includes(reg.resolveEffect("State:Feeblemind")));
+	assert.ok(t.removedParam.some(([, p]) => p === PI.DISEASED));
+	assert.ok(t.removedParam.some(([, p]) => p === PI.FEEBLEMIND));
+});
+
+test("Cure:Confusion icon removal gated by param2 (FXOpcodes.cpp:6960)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	// param2=0 → removes confused + rigid icons
+	let t = cureTarget(reg);
+	t.a.stateSet(IE.STATE_CONFUSED);
+	cureDesc("Cure:Confusion", reg).fn(t.a, t.a, fx({ Parameter2: 0 }));
+	assert.equal(t.a.stateGet(IE.STATE_CONFUSED), 0);
+	assert.ok(t.removedParam.some(([, p]) => p === PI.CONFUSED));
+	assert.ok(t.removedParam.some(([, p]) => p === PI.RIGID));
+	// param2=1 → no icon removal
+	t = cureTarget(reg);
+	cureDesc("Cure:Confusion", reg).fn(t.a, t.a, fx({ Parameter2: 1 }));
+	assert.equal(t.removedParam.length, 0, "param2 disables icon removal");
+});
+
+test("Cure:Defrost revives frozen target to 1 HP (FXOpcodes.cpp:1515)", () => {
+	const reg = buildRegistry();
+	const { a } = cureTarget(reg, { [IE.IE_HITPOINTS]: 0 });
+	a.stateSet(IE.STATE_FROZEN);
+	cureDesc("Cure:Defrost", reg).fn(a, a, fx({}));
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 1, "revived to 1 HP");
+	assert.equal(a.stateGet(IE.STATE_FROZEN), 0, "defrosted");
+	// frozen but alive → HP unchanged
+	const { a: b } = cureTarget(reg, { [IE.IE_HITPOINTS]: 10 });
+	b.stateSet(IE.STATE_FROZEN);
+	cureDesc("Cure:Defrost", reg).fn(b, b, fx({}));
+	assert.equal(b.getBase(IE.IE_HITPOINTS), 10, "alive HP unchanged");
+});
