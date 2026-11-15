@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 72% (partial) / 68% (partial)
+// Readiness: 73% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -232,6 +232,8 @@ const WEAPON_FINESSE = 256;
 export class Actor extends Movable {
 	constructor(services = {}) {
 		super(ScriptableType.ST_ACTOR, services);
+		// default the forced-action AI to the faithful OverrideActions port
+		this.services.overrideActions ??= (actor) => actor.overrideActions();
 		this.BaseStats = new Array(MAX_STATS).fill(0);
 		this.Modified = new Array(MAX_STATS).fill(0);
 		this.PrevStats = null;
@@ -245,6 +247,7 @@ export class Actor extends Movable {
 			lastScriptCheck: 0,
 			lastPosTicks: 0,
 			nextComment: 0, // ResetCommentTime (Actor.cpp:11359)
+			lastOverrideCheck: 0, // OverrideActions confusion round gate (Actor.cpp:4023)
 		};
 		this.WMLevelMod = 0; // Actor.h:500 — wild magic caster-level modifier
 		this.creVersion = services.creVersion ?? CREVersion.V1_1;
@@ -586,10 +589,10 @@ export class Actor extends Movable {
 	 */
 	getAdjustedTime(time) {
 		const q = this.fxqueue;
-		if (q?.hasEffectWithParam("State:Hasted", 0) || q?.hasEffectWithParam("State:Hasted", 1)) {
+		if (q?.hasEffectWithParam?.("State:Hasted", 0) || q?.hasEffectWithParam?.("State:Hasted", 1)) {
 			return Math.trunc(time / 2);
 		}
-		if (q?.hasEffect("State:Slowed")) return time * 2;
+		if (q?.hasEffect?.("State:Slowed")) return time * 2;
 		return time;
 	}
 
@@ -1727,6 +1730,93 @@ export class Actor extends Movable {
 	/** Panic (Actor.cpp:4040) — the forced flee action; rides a seam (RunAway AI). */
 	panic(attacker, mode, extraFeedback) {
 		this.services.panic?.(this, attacker, mode, extraFeedback);
+	}
+
+	/** ForceOverrideAction (Actor.cpp:3929–3936) — clear the queue, stop, queue the action. */
+	forceOverrideAction(actionString, runtime = this.services.scriptRuntime) {
+		const action = runtime?.generateAction(actionString);
+		if (!action) return;
+		this.stop();
+		this.addAction(action, runtime);
+	}
+
+	/** CheckCharmOverride (Actor.cpp:3938–3966) — domination/dire charm trivial AI. */
+	checkCharmOverride(runtime = this.services.scriptRuntime) {
+		if (!(this.getStat(IE.IE_STATE_ID) & IE.STATE_CHARMED)) return false;
+		if (this.getBase(IE.IE_EA) > IE.EA_GOODCUTOFF) return false;
+		if (this.getStat(IE.IE_EA) !== IE.EA_CHARMEDPC) return false;
+		// already running AttackReevaluate? (actionID 134)
+		const cur = this.getCurrentAction();
+		if (cur && cur.actionID === 134) return false;
+		const charm = this.fxqueue?.hasEffect?.("State:Charmed");
+		if (!charm) return false;
+		// skip regular charm — only the domination/dire-charm modes force attacks
+		switch (charm.Parameter2) {
+			case 2:
+			case 3:
+			case 5:
+			case 1002:
+			case 1003:
+			case 1005:
+				this.forceOverrideAction("AttackReevaluate([GOODCUTOFF],10)", runtime);
+				return true;
+			default:
+				return false;
+		}
+	}
+
+	/** CheckConfusionOverride (Actor.cpp:3968–3994) — random confused action each round. */
+	checkConfusionOverride(runtime = this.services.scriptRuntime) {
+		if (!(this.getStat(IE.IE_STATE_ID) & IE.STATE_CONFUSED)) return false;
+		let actionString;
+		switch (RAND(1, 3)) {
+			case 1:
+				actionString = "Attack([ANYONE])";
+				break;
+			case 2:
+				actionString = this.svc().hasFeature(GFFlags.HAS_EE_EFFECTS)
+					? "RunAwayFromNoInterruptNoLeaveArea(Nearest,99999999)"
+					: "RandomWalk()";
+				break;
+			default:
+				actionString = "NoAction()";
+				break;
+		}
+		this.forceOverrideAction(actionString, runtime);
+		return true;
+	}
+
+	/**
+	 * OverrideActions (Actor.cpp:3998–4035) — forced actions that mess with
+	 * scripting (charm/berserk/confusion/feeblemind). The state-override flag+time
+	 * suppresses all of them.
+	 */
+	overrideActions(runtime = this.services.scriptRuntime) {
+		const game = this.services.game ?? this.getCurrentArea()?.game;
+		if (game?.stateOverrideFlag && game?.stateOverrideTime) return false;
+		// domination and dire charm: force the actors to be useful (trivial ai)
+		if (this.checkCharmOverride(runtime)) return true;
+		// berserking
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_BERSERK) {
+			if (this.BaseStats[IE.IE_CHECKFORBERSERK]) this.BaseStats[IE.IE_CHECKFORBERSERK]--;
+			if (this.Modified[IE.IE_CHECKFORBERSERK] && !this.objects.LastTarget) {
+				this.forceOverrideAction("Berserk()", runtime);
+				return true;
+			}
+		}
+		// each round also re-confuse the actor (combat round size, like skald song)
+		const roundSize = this.svc().getTime?.()?.attack_round_size ?? 0;
+		const gameTime = game?.gameTime ?? 0;
+		const roundPassed = gameTime - this.Timers.lastOverrideCheck > this.getAdjustedTime(roundSize);
+		if (roundPassed && this.checkConfusionOverride(runtime)) {
+			this.Timers.lastOverrideCheck = gameTime;
+			return true;
+		}
+		// feeblemind
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_FEEBLE) {
+			this.forceOverrideAction("NoAction()", runtime);
+		}
+		return false;
 	}
 
 	/** applyHasteApr — the RefreshEffects haste tail (Actor.cpp:2837–2855). */

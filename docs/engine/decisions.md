@@ -2518,3 +2518,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   lands the morale half of the state-override-limbs P2 item — 5 new tests.
   Actor.cpp 71% → 72%. The charm/dire-charm OverrideActions gate (Actor.cpp:4004)
   remains (overrideActions is a host seam).
+
+## 2026-11-15 — round 592: OverrideActions forced-action AI (Batch 216)
+
+- Completed the state-override-limbs P2 item: ported OverrideActions
+  (Actor.cpp:3998–4035) with CheckCharmOverride (3938 — domination/dire charm
+  Parameter2 modes force AttackReevaluate), CheckConfusionOverride (3968 — the
+  random Attack/RandomWalk/NoAction per round), ForceOverrideAction (3929 —
+  generateAction + stop + addAction), the berserk and feeblemind arms, and the
+  state-override flag+time suppression gate. Wired as the default for the
+  services.overrideActions seam (Scriptable.update). Added Timers.
+  lastOverrideCheck. Made getAdjustedTime/checkCharmOverride defensive against
+  partial fxqueue mocks (optional method calls) — 5 new tests. Actor.cpp
+  72% → 73%. Removed state-override-limbs from pending.
