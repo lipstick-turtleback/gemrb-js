@@ -2269,3 +2269,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   ChangeStat (OverrideStatsIDS + optional additive), ChangeStatGlobal (value
   from a variable), SetHPPercent (percent-of-current vs of-max) and AddHP —
   3 more test groups. Reused Actor.newBase/MOD_TYPE and overrideStatsIDS.
+
+## 2026-11-15 — round 572: FXOpcodes.cpp assessment + 2 opcodes (Batch 196)
+
+- Assessed FXOpcodes.cpp at 16% (61 of 377 registered opcodes in handlers.js):
+  the main-ability/resistance/save/skill/state/cure/icon families are ported;
+  the remainder is the combat/damage/heal core, summoning/creation, the
+  decrementing protection overlays and the misc long tail. IWDOpcodes (99%)
+  and PSTOpcodes (80%) are tracked as separate manifest files.
+- Ported 2 simple opcodes: Protection:Projectile (IE_IMMUNITY |= IMM_PROJECTILE,
+  FXOpcodes.cpp:3317) and SetAIScript (SetScript(Resource, Parameter2) with the
+  spin101-litany Resource fallback, FXOpcodes.cpp:3306) — 2 more test groups.

@@ -1412,3 +1412,34 @@ test("END-TO-END: HideInShadows/DetectIllusions STAT_MOD + FX_APPLIED", () => {
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.equal(a.getStat(IE.IE_DETECTILLUSIONS), 20);
 });
+
+// ── Protection:Projectile / SetAIScript (round 572) ─────────────────────────
+
+test("Protection:Projectile sets IMM_PROJECTILE (FXOpcodes.cpp:3317)", () => {
+	const descs = buildFxOpcodes();
+	const desc = descs.find((d) => d.name === "Protection:Projectile");
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const before = a.getStat(IE.IE_IMMUNITY);
+	const fx = { Opcode: 83, Parameter1: 0, Parameter2: 0, TimingMode: 1 };
+	const res = desc.fn(a, a, fx);
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.ok(a.getStat(IE.IE_IMMUNITY) & IMM.PROJECTILE, "projectile immunity bit set");
+	assert.equal(a.getStat(IE.IE_IMMUNITY), before | IMM.PROJECTILE);
+});
+
+test("SetAIScript calls setScript(Resource, Parameter2) + spin101 quirk (FXOpcodes.cpp:3306)", () => {
+	const desc = buildFxOpcodes().find((d) => d.name === "SetAIScript");
+	const calls = [];
+	const target = { setScript: (name, idx) => calls.push([name, idx]) };
+	// normal: Resource + Parameter2 as index
+	let res = desc.fn(null, target, { Resource: "WTASIGHT", SourceRef: "", Parameter2: 2 });
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.deepEqual(calls.at(-1), ["WTASIGHT", 2]);
+	// spin101 quirk: empty Resource fills from SourceRef
+	res = desc.fn(null, target, { Resource: "", SourceRef: "spin101", Parameter2: 0 });
+	assert.deepEqual(calls.at(-1), ["spin101", 0]);
+	// empty Resource, other source → stays empty
+	desc.fn(null, target, { Resource: "", SourceRef: "spin999", Parameter2: 1 });
+	assert.deepEqual(calls.at(-1), ["", 1]);
+});

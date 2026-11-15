@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: partial, unmeasured
+// Readiness: 16% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -572,6 +572,26 @@ export function buildFxOpcodes(ctx = {}) {
 			wrap((_o, t) => {
 				STAT_BIT_OR(t, IE.IE_IMMUNITY, IMM.OPCODE);
 				return FX_RESULT.APPLIED;
+			}),
+			0,
+		),
+		// fx_protection_from_projectile (FXOpcodes.cpp:3317) — IE_IMMUNITY |= IMM_PROJECTILE
+		makeEffectDesc(
+			"Protection:Projectile",
+			wrap((_o, t) => {
+				STAT_BIT_OR(t, IE.IE_IMMUNITY, IMM.PROJECTILE);
+				return FX_RESULT.APPLIED;
+			}),
+			0,
+		),
+		// fx_set_ai_script (FXOpcodes.cpp:3306) — SetScript(Resource, Parameter2).
+		makeEffectDesc(
+			"SetAIScript",
+			wrap((_o, t, fx) => {
+				// spin101 litany sics enemies at Morte but didn't set the field
+				if (!fx.Resource && fx.SourceRef === "spin101") fx.Resource = fx.SourceRef;
+				t.setScript(fx.Resource, fx.Parameter2);
+				return FX_RESULT.NOT_APPLIED;
 			}),
 			0,
 		),
