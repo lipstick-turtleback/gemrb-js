@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 91% (partial) / 68% (partial)
+// Readiness: 92% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2894,9 +2894,45 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.ChangeSorcererType");
 	}
 
-	/** ChargeItem (Actor.cpp) — STUB, not yet ported. */
+	/** ChargeItem (Actor.cpp:9924–9971) — mechanical port, unverified (item charge use + break). */
 	chargeItem(slot, header, item, itm, silent, expend) {
-		console.warn("not implemented: Actor.ChargeItem");
+		console.warn("unverified, mechanically translated: Actor.ChargeItem");
+		let creItem = item;
+		let itemObj = itm;
+		if (!itemObj) {
+			creItem = this.inventory.getSlotItem(slot);
+			if (!creItem) return;
+			itemObj = this.services.gameData?.getItem(creItem.ItemResRef, true);
+		}
+		if (!itemObj) return; // quick item slot contains invalid item resref
+		if (this.isSelected?.()) this.services.setEventFlag?.(8 /* EF_ACTION */);
+		if (!silent) {
+			let stance = this.services.gameData?.getItemAnimation?.(creItem.ItemResRef) ?? 0;
+			if (!stance) stance = this.AttackStance;
+			if (stance !== 0xff) {
+				this.setStance(stance);
+				// play only one cycle of animations
+				const anims = this.getAnims?.();
+				if (anims) {
+					anims.nextStanceID = IE_ANI.READY;
+					anims.autoSwitchOnEnd = true;
+				}
+			}
+		}
+		const chg = itemObj.useCharge?.(creItem.Usages, header, expend) ?? 0;
+		switch (chg) {
+			case 1: // CHG_DAY
+				break;
+			case 2: // CHG_BREAK (both)
+				if (!silent) this.services.playDefaultSound?.(this.services.dsItemGone);
+				this.inventory.breakItemSlot?.(slot);
+				break;
+			case 3: // CHG_NOSOUND (remove item)
+				this.inventory.breakItemSlot?.(slot);
+				break;
+			default: // don't do anything
+				break;
+		}
 	}
 
 	/** CheckCleave (Actor.cpp:4223–4238) — mechanical port, unverified (IWD2 cleave feat). */
@@ -2925,9 +2961,32 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** CheckPuppet (Actor.cpp) — STUB, not yet ported. */
+	/** CheckPuppet (Actor.cpp:2638–2668) — mechanical port, unverified (projected image / simulacrum). */
 	checkPuppet(puppet, type) {
-		console.warn("not implemented: Actor.CheckPuppet");
+		console.warn("unverified, mechanically translated: Actor.CheckPuppet");
+		if (!puppet) return;
+		if (puppet.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) return;
+		switch (type) {
+			case 1:
+				this.Modified[IE.IE_STATE_ID] |= this.svc().stateInvisible;
+				// also set the improved invisibility flag where available
+				if (!this.svc().pstflags) this.Modified[IE.IE_STATE_ID] |= IE.STATE_INVIS2;
+				break;
+			case 2:
+				if (this.InterruptCasting) {
+					// dispel the projected image if there is any
+					puppet.destroySelf();
+					return;
+				}
+				this.Modified[IE.IE_HELD] = 1;
+				this.addPortraitIcon(this.services.piProjImage);
+				this.Modified[IE.IE_STATE_ID] |= IE.STATE_HELPLESS;
+				break;
+			default:
+				break;
+		}
+		this.Modified[IE.IE_PUPPETTYPE] = type;
+		this.Modified[IE.IE_PUPPETID] = puppet.getGlobalID();
 	}
 
 	/** CheckSpellDisruption (Actor.cpp:4144–4200) — mechanical port, unverified (concentration check). */
@@ -2975,9 +3034,32 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** CheckWeaponQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — mechanical port, unverified (quiver-dry fallback to fist). */
 	checkWeaponQuickSlot(which) {
-		console.warn("not implemented: Actor.CheckWeaponQuickSlot");
+		console.warn("unverified, mechanically translated: Actor.CheckWeaponQuickSlot");
+		if (!this.PCStats) return;
+		const Inv = this.inventory.constructor;
+		let empty = false;
+		// if current quickweaponslot doesn't contain an item, reset it to fist
+		const slot = this.PCStats.QuickWeaponSlots[which];
+		const header = this.PCStats.QuickWeaponHeaders[which];
+		if (this.inventory.isSlotEmpty(slot) || header === 0xffff) {
+			// a quiver just went dry, falling back to fist
+			empty = true;
+		} else if (this.services.querySlotEffects?.(slot) === this.services.slotEffectMissile) {
+			// if current quickweaponslot contains ammo, and bow not found, reset
+			const slotitm = this.inventory.getSlotItem(slot);
+			const itm = this.services.gameData?.getItem(slotitm.ItemResRef, true);
+			const ext_header = itm?.getExtHeader?.(header);
+			if (ext_header) {
+				const type = ext_header.ProjectileQualifier;
+				const weaponslot = this.inventory.findTypedRangedWeapon?.(type);
+				if (weaponslot === Inv.getFistSlot()) empty = true;
+			} else {
+				empty = true;
+			}
+		}
+		if (empty) this.setupQuickSlot(16 + which, Inv.getFistSlot(), 0); // ACT_WEAPON1 + which
 	}
 
 	/** ClearCurrentStanceAnims (Actor.cpp:10033–10037) — mechanical port, unverified. */
@@ -3357,10 +3439,45 @@ export class Actor extends Movable {
 		return resisted + remaining;
 	}
 
-	/** GetFavoredPenalties (Actor.cpp) — STUB, not yet ported. */
+	/** GetFavoredPenalties (Actor.cpp:8212–8263) — mechanical port, unverified (IWD2 favored-class XP penalty). */
 	getFavoredPenalties() {
-		console.warn("not implemented: Actor.GetFavoredPenalties");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetFavoredPenalties");
+		if (!this.third) return 0;
+		let classLevels = this.listLevels();
+		let classCount = classLevels.length;
+		if (classCount === 1) return 0;
+		const race = this.getSubRace();
+		let favored = (this.services.favoredMap ?? {})[race] ?? -1;
+		// shortcuts for special case - "any" favored class
+		if (favored === -1 && classCount === 2) return 0;
+		let flevel = -1;
+		if (favored !== -1) {
+			// get the favored class index from ID (different for (fe)males for some races)
+			if (this.getStat(IE.IE_SEX) === 1) favored = favored & 15;
+			else favored = (favored >> 8) & 15;
+			flevel = this.getLevelInClass(favored);
+		}
+		classLevels.sort((a, b) => a - b); // ascending
+		if (flevel === -1) {
+			// any class - just remove the highest level
+			classLevels.pop();
+			classCount--;
+		} else {
+			// remove all elements with the favored level, then re-add all but one
+			const before = classLevels.length;
+			classLevels = classLevels.filter((l) => l !== flevel);
+			const diff = before - classLevels.length;
+			if (diff === classCount) return 0; // all classes were at the same level
+			for (let i = 1; i < diff; i++) classLevels.push(flevel);
+			classCount = classLevels.length;
+			if (classCount === 1) return 0; // only one class besides favored
+		}
+		// finally compare adjacent levels - if they're more than 1 apart
+		let penalty = 0;
+		for (let i = 1; i < classLevels.length; i++) {
+			if (classLevels[i] - classLevels[i - 1] > 1) penalty++;
+		}
+		return -20 * penalty;
 	}
 
 	/** GetFeat (Actor.cpp:10423–10440) — mechanical port, unverified (numeric feat value). */
@@ -3378,9 +3495,35 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetHit (Actor.cpp) — STUB, not yet ported. */
+	/** GetHit (Actor.cpp:4116–4139) — mechanical port, unverified (damage stance + wake + disruption). */
 	getHit(damage, killingBlow) {
-		console.warn("not implemented: Actor.GetHit");
+		console.warn("unverified, mechanically translated: Actor.GetHit");
+		if (!this.immobile() && !(this.InternalFlags & IF.REALLYDIED) && !killingBlow) {
+			this.setStance(IE_ANI.DAMAGE);
+			const beingHitCount = this.services.gameData?.getVBData?.("BEING_HIT_COUNT") ?? 0;
+			if (!this.verbalConstant(this.services.verbalDamage, beingHitCount)) {
+				const sound = { ref: "" };
+				this.getSoundFromFile(sound, this.services.verbalDamage);
+				this.services.playSound?.(sound.ref, this.Pos);
+			}
+		}
+		if (this.Modified[IE.IE_STATE_ID] & IE.STATE_SLEEP) {
+			if (
+				this.Modified[IE.IE_EXTSTATE_ID] &
+					(this.services.extstateNoWakeup | this.services.extstateDoesntAwakenOnDamage) ||
+				this.hasSpellState(OpcodeParams.SS_NOAWAKE)
+			) {
+				return;
+			}
+			const fx = this.fxqueue.createEffect?.(
+				this.services.fxCureSleepRef,
+				0,
+				0,
+				FX_DURATION.INSTANT_PERMANENT,
+			);
+			if (fx) this.fxqueue.addEffect(fx);
+		}
+		if (this.checkSpellDisruption(damage)) this.InterruptCasting = true;
 	}
 
 	/** GetHpAdjustment (Actor.cpp:6137–6173) — mechanical port, unverified (CON HP bonus per level). */
@@ -3421,9 +3564,33 @@ export class Actor extends Movable {
 		return val * multiplier;
 	}
 
-	/** GetItemSlotInfo (Actor.cpp) — STUB, not yet ported. */
+	/** GetItemSlotInfo (Actor.cpp:5955–5991) — mechanical port, unverified (quick item header copy). */
 	getItemSlotInfo(item, which, header) {
-		console.warn("not implemented: Actor.GetItemSlotInfo");
+		console.warn("unverified, mechanically translated: Actor.GetItemSlotInfo");
+		let idx;
+		let headerindex;
+		if (header < 0) {
+			if (!this.PCStats) return; // not a player character
+			const si = this.PCStats.getSlotAndIndex?.(which) ?? { idx: 0, headerIndex: 0xffff };
+			idx = si.idx;
+			headerindex = si.headerIndex;
+			if (headerindex === 0xffff) return; // headerindex is invalid
+		} else {
+			idx = which;
+			headerindex = header;
+		}
+		const slot = this.inventory.getSlotItem(idx);
+		if (!slot) return; // quick item slot is empty
+		const itm = this.services.gameData?.getItem(slot.ItemResRef, true);
+		if (!itm) return; // quick item slot contains invalid item resref
+		const ext_header = itm.getExtHeader?.(headerindex);
+		// item has no extended header, or header index is wrong
+		if (!ext_header) return;
+		item.copyITMExtHeader?.(ext_header);
+		item.itemName = slot.ItemResRef;
+		item.slot = idx;
+		item.headerindex = headerindex;
+		item.Charges = headerindex >= (slot.Usages?.length ?? 0) ? 0 : slot.Usages[headerindex];
 	}
 
 	/** GetKitIndex (Actor.cpp:656–677) — mechanical port, unverified. */

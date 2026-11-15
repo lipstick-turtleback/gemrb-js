@@ -1586,3 +1586,14 @@ luck mod + tired complaint), HandleActorStance (stance auto-switch). IE_ANI/MOD_
 IE_MIRRORIMAGES/STATE_BLUR constants used with cites. Full suite (3195) + lint + web build
 stay green. Actor.cpp portPercent 90→91. Running totals: 369 mechanical ports, 64
 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 695: bulk mechanical translation — Actor (batch 12, puppet/hit/charge)
+
+Continued the Actor bulk translation (owner strategy). **6 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): CheckPuppet (projected image / simulacrum), CheckWeaponQuickSlot
+(quiver-dry fallback to fist), GetHit (damage stance + wake + disruption), ChargeItem
+(item charge use + break), GetItemSlotInfo (quick item header copy), GetFavoredPenalties
+(IWD2 favored-class XP penalty). STATE_*/IE_*/FX_DURATION/ACT_WEAPON1 constants used with
+cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent 91→92.
+Running totals: 375 mechanical ports, 58 untouched stubs (all in Actor.js).
