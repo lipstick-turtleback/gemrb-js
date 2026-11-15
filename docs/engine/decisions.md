@@ -1679,3 +1679,14 @@ speedBonus, criticalBonus}; IWD2 dwmods + BG weapon-style WS/WSB), GetCombatDeta
 assembly). WS/WSB/IE_PROFICIENCY*/Feat constants used with cites. Full suite (3195) +
 lint + web build stay green. Actor.cpp portPercent 98→99. Running totals: 406 mechanical
 ports, 27 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 703: bulk mechanical translation — Actor (batch 20, usability/death)
+
+Continued the Actor bulk translation (owner strategy). **5 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): HandleInteractV1 (PST random banter), CheckUsability (itemuse table +
+kit/class masks with IWD2 UMD), ChangeSorcererType (sorcerer-style book type), CopySelf
+(mislead/project image clone), CheckOnDeath (loot drop + death vars + corpse handling).
+CREVersion/IF/DAMAGE/MC_*/APP_* constants used with cites. Full suite (3195) + lint + web
+build stay green. Actor.cpp portPercent stays 99. Running totals: 411 mechanical ports,
+22 untouched stubs (all in Actor.js).

@@ -2905,9 +2905,32 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** ChangeSorcererType (Actor.cpp) — STUB, not yet ported. */
+	/** ChangeSorcererType (Actor.cpp:1063–1092) — mechanical port, unverified (sorcerer-style book type). */
 	changeSorcererType(classIdx) {
-		console.warn("not implemented: Actor.ChangeSorcererType");
+		console.warn("unverified, mechanically translated: Actor.ChangeSorcererType");
+		let sorcerer = 0;
+		const classcount = this.services.classcount ?? 0;
+		if (classIdx < classcount) {
+			switch ((this.services.bookTypes ?? [])[classIdx]) {
+				case 2:
+					// arcane sorcerer-style
+					if (this.third) sorcerer = 1 << (this.services.iwd2SPLTypes ?? [])[classIdx];
+					else sorcerer = 1 << 0; // IE_SPELL_TYPE_WIZARD
+					break;
+				case 3:
+					// divine caster with sorc. style spells
+					if (this.third) sorcerer = 1 << (this.services.iwd2SPLTypes ?? [])[classIdx];
+					else sorcerer = 1 << 1; // IE_SPELL_TYPE_PRIEST
+					break;
+				case 5:
+					sorcerer = 1 << 4; // IE_IWD2_SPELL_SHAPE (iwd2 druid)
+					break;
+				default:
+					break;
+			}
+		}
+		const book = this.spellbook ?? this.services.spellbook;
+		book?.setBookType?.(sorcerer);
 	}
 
 	/** ChargeItem (Actor.cpp:9924–9971) — mechanical port, unverified (item charge use + break). */
@@ -2971,9 +2994,129 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** CheckOnDeath (Actor.cpp) — STUB, not yet ported. */
+	/** CheckOnDeath (Actor.cpp:5788–5922) — mechanical port, unverified (loot drop + death vars + corpse). */
 	checkOnDeath() {
-		console.warn("not implemented: Actor.CheckOnDeath");
+		console.warn("unverified, mechanically translated: Actor.CheckOnDeath");
+		if (this.InternalFlags & IF.CLEANUP) return true;
+		// drop loot ASAP, in case scripts will DestroySelf the actor before we can clean up
+		const game = this.services.game;
+		const disintegrated = this.LastDamageType & DAMAGE.DAMAGE_DISINTEGRATE;
+		if (this.InternalFlags & IF.JUSTDIED && !(this.InternalFlags & IF.DUMPED)) {
+			// disintegration destroys normal items if difficulty level is high enough
+			if (disintegrated && (this.svc().gameDifficulty ?? 0) > 1 /* Difficulty::Core */) {
+				this.inventory.destroyItem?.("", 0x40 /* IE_INV_ITEM_DESTRUCTIBLE */, ~0);
+			}
+			// drop everything remaining, but ignore TNO, as he needs to keep his gear
+			if (
+				game?.protagonist !== 0 /* ProtagonistMode::No */ ||
+				this.getScriptName() !== game?.getPC(0, false)?.getScriptName()
+			) {
+				this.dropItem("", 0);
+			}
+			this.InternalFlags |= IF.DUMPED;
+			this.clearCurrentStanceAnims();
+		}
+		if (
+			this.InternalFlags & IF.JUSTDIED ||
+			this.CurrentAction ||
+			this.getNextAction() ||
+			this.getStance?.() === IE_ANI.DIE
+		) {
+			return false; // actor is currently dying, let him die first
+		}
+		if (!(this.InternalFlags & IF.REALLYDIED)) return false;
+		// don't mess with the already deceased
+		if (this.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD) {
+			// delayed cleanup of chunked actors
+			if (
+				this.LastDamageType & DAMAGE.DAMAGE_CHUNKING &&
+				this.Timers.removalTime < (game?.gameTime ?? 0)
+			)
+				return true;
+			return false;
+		}
+		// don't destroy actors currently in a dialog
+		const gc = this.services.gameControl;
+		if (gc?.dialogHandler?.inDialog?.(this)) return false;
+		this.clearActions();
+		// missed the opportunity of Died()
+		this.InternalFlags &= ~IF.JUSTDIED;
+		// remove all effects that are not 'permanent after death' here (type 9)
+		this.setBaseBit(IE.IE_STATE_ID, IE.STATE_DEAD, true);
+		// death variables are updated at the moment of death in the original
+		if (this.services.hasFeature?.(GFFlags.HAS_KAPUTZ)) {
+			const format = this.AppearanceFlags & 8 /* APP_ADDKILL */ ? "KILL_{}" : "{}";
+			if (this.AppearanceFlags & 4 /* APP_DEATHTYPE */)
+				this.incrementDeathVariable(game.kaputz, format, this.KillVar);
+			if (this.AppearanceFlags & 1 /* APP_FACTION */)
+				this.incrementDeathVariable(
+					game.kaputz,
+					format,
+					this.getVarName?.("faction", this.BaseStats[IE.IE_FACTION]),
+				);
+			if (this.AppearanceFlags & 2 /* APP_TEAM */)
+				this.incrementDeathVariable(
+					game.kaputz,
+					format,
+					this.getVarName?.("team", this.BaseStats[IE.IE_TEAM]),
+				);
+			if (this.AppearanceFlags & 16 /* APP_DEATHVAR */)
+				this.incrementDeathVariable(game.kaputz, "{}_DEAD", this.getScriptName());
+		} else {
+			this.services.updateOrCreateVariable?.(game.locals, this.KillVar, 1); // always set to 1, not beyond
+			this.incrementDeathVariable(
+				game.locals,
+				this.services.deathVarFormat ?? "{}_DEAD",
+				this.getScriptName(),
+			);
+		}
+		this.incrementDeathVariable(game.locals, "{}", this.IncKillVar);
+		if (this.getScriptName() && this.SetDeathVar) {
+			const varname = `${this.getScriptName()}_DEAD`;
+			this.services.updateOrCreateVariable?.(game.locals, varname, 1);
+			this.incrementDeathVariable(game.locals, "{}_KILL_CNT", this.getScriptName());
+		}
+		if (this.IncKillCount) {
+			// racial dead count
+			const race = this.services.loadSymbol?.("race");
+			if (race != null && race !== -1)
+				this.incrementDeathVariable(
+					game.locals,
+					"KILL_{}_CNT",
+					race.getValue?.(this.Modified[IE.IE_RACE]),
+				);
+		}
+		// death counters for PST: APP_GOOD, APP_LAW, APP_LADY, APP_MURDER
+		const CounterNames = ["GOOD", "LAW", "LADY", "MURDER"];
+		let j = 32; // APP_GOOD
+		for (let i = 0; i < (this.DeathCounters?.length ?? 0); i++) {
+			if (this.AppearanceFlags & j)
+				this.services.incrementOrCreateVariable?.(
+					game.locals,
+					CounterNames[i],
+					this.DeathCounters[i],
+				);
+			j += j;
+		}
+		if (disintegrated) return true;
+		// party actors are never removed
+		if (this.persistent()) {
+			// hide the corpse artificially
+			this.deadArea = this.AreaName;
+			return false;
+		}
+		const time = game?.gameTime ?? 0;
+		if (!this.svc().pstflags && this.Modified[IE.IE_MC_FLAGS] & IE.MC_REMOVE_CORPSE) {
+			this.Timers.removalTime = time;
+			return true;
+		}
+		if (this.Modified[IE.IE_MC_FLAGS] & IE.MC_KEEP_CORPSE) return false;
+		this.Timers.removalTime = time + (this.services.daySize ?? 0); // keep corpse around for a day
+		// if chunked death, don't return true either, so delayed effects and scripts have more time
+		if (this.LastDamageType & DAMAGE.DAMAGE_CHUNKING) {
+			this.Timers.removalTime = time + 2 * (this.services.defaultTicksPerSec ?? 15);
+			return false;
+		}
 		return false;
 	}
 
@@ -3044,10 +3187,65 @@ export class Actor extends Movable {
 		return roll - 1 - concentration < spellLevel + damage;
 	}
 
-	/** CheckUsability (Actor.cpp) — STUB, not yet ported. */
+	/** CheckUsability (Actor.cpp:10167–10246) — mechanical port, unverified (itemuse table + kit/class masks). */
 	checkUsability(item) {
-		console.warn("not implemented: Actor.CheckUsability");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.CheckUsability");
+		const itembits = [item.UsabilityBitmask, item.KitUsability];
+		let kitignore = 0;
+		const itemUse = this.services.gameData?.getItemUse?.() ?? [];
+		for (let i = 0; i < itemUse.length; i++) {
+			const itemvalue = itembits[itemUse[i].which];
+			let stat = this.getStat(itemUse[i].stat);
+			let mcol = itemUse[i].mcol;
+			let noResolve = false;
+			// if we have a kit, we just use its index for the lookup
+			if (itemUse[i].stat === IE.IE_KIT) {
+				if (this.creVersion !== CREVersion.V2_2) {
+					if (this.isKitInactive?.()) continue;
+					stat = this.getKitIndex(stat);
+					mcol = 0xff;
+				} else {
+					// iwd2: the kit value IS usability; skip undesired kits
+					stat &= ~kitignore;
+					noResolve = true;
+				}
+			}
+			if (!noResolve) {
+				if (this.creVersion !== CREVersion.V2_2 && itemUse[i].stat === IE.IE_CLASS) {
+					// account for inactive duals
+					stat = this.getActiveClass();
+				}
+				if (this.creVersion === CREVersion.V2_2 && itemUse[i].stat === IE.IE_CLASS) {
+					// in iwd2 any class mixin can enable the use, but the stat only holds the first class
+					stat = this.getClassMask();
+					// UMD only on wands/scrolls, only by bards/thieves (skilcost.2da restriction)
+					if (
+						(item.ItemType === this.services.itWand || item.ItemType === this.services.itScroll) &&
+						this.getSkill(IE.IE_MAGICDEVICE) > 0
+					) {
+						continue;
+					}
+					// check everyone else
+					if (stat & ~itemvalue) {
+						if (this.Modified[IE.IE_KIT] === 0) continue;
+					} else {
+						return HCStrings.CantUseItem;
+					}
+					// classes checked out, but we're kitted; ignore kits from "unusable" classes
+					for (let j = 0; j < 13 /* ISCLASSES */; j++) {
+						if (this.Modified[(this.services.levelslotsiwd2 ?? [])[j]] === 0) continue;
+						const cls = (this.services.classesiwd2 ?? [])[j];
+						if ((1 << (cls - 1)) & ~itemvalue) continue;
+						for (const kit of (this.services.class2kits ?? [])[cls]?.ids ?? []) kitignore |= kit;
+					}
+					continue;
+				}
+				stat =
+					this.services.resolveTableValue?.(itemUse[i].table, stat, mcol, itemUse[i].vcol) ?? stat;
+			}
+			if (stat & itemvalue) return HCStrings.CantUseItem;
+		}
+		return HCStrings.count;
 	}
 
 	/** CheckWeaponQuickSlot (Actor.cpp:6102–6135) — mechanical port, unverified (quiver-dry fallback to fist). */
@@ -3127,10 +3325,48 @@ export class Actor extends Movable {
 		return im?.getSprite2D?.() ?? null;
 	}
 
-	/** CopySelf (Actor.cpp) — STUB, not yet ported. */
+	/** CopySelf (Actor.cpp:10664–10720) — mechanical port, unverified (mislead/project image clone). */
 	copySelf(mislead, effects) {
-		console.warn("not implemented: Actor.CopySelf");
-		return null;
+		console.warn("unverified, mechanically translated: Actor.CopySelf");
+		const newActor = this.services.createActor?.() ?? Object.create(Object.getPrototypeOf(this));
+		newActor.setName(this.getShortName(), 0);
+		newActor.setName(this.getName?.() ?? "", 1);
+		newActor.setScriptName?.("COPY");
+		newActor.creVersion = this.creVersion;
+		newActor.BaseStats = [...this.BaseStats];
+		// illusions aren't worth any xp and don't explore
+		newActor.BaseStats[IE.IE_XPVALUE] = 0;
+		newActor.BaseStats[IE.IE_EXPLORE] = 0;
+		// IF_INITIALIZED shouldn't be set here, yet
+		newActor.setMCFlag(IE.MC_EXPORTABLE, BitOp.NAND);
+		// adjust EA
+		if (newActor.BaseStats[IE.IE_EA] <= IE.EA_GOODCUTOFF) newActor.BaseStats[IE.IE_EA] = IE.EA_ALLY;
+		else if (newActor.BaseStats[IE.IE_EA] >= 200 /* EA_EVILCUTOFF */)
+			newActor.BaseStats[IE.IE_EA] = IE.EA_ENEMY;
+		else newActor.BaseStats[IE.IE_EA] = IE.EA_NEUTRAL;
+		// the creature importer does this too
+		newActor.Modified = [...newActor.BaseStats];
+		// copy the inventory, but only if it is not the Mislead illusion
+		if (mislead) {
+			// these need to be called too to have a valid inventory
+			newActor.inventory.setSlotCount?.(this.inventory.getSlotCount?.());
+		} else {
+			newActor.inventory.copyFrom?.(this);
+			if (this.PCStats) newActor.PCStats = { ...this.PCStats };
+		}
+		// copy the spellbook, if any
+		if (!mislead) {
+			const book = newActor.spellbook ?? this.services.spellbook;
+			book?.copyFrom?.(this);
+		}
+		newActor.createDerivedStats();
+		this.area?.addActor?.(newActor, true);
+		newActor.setPosition?.(this.Pos, true);
+		newActor.setOrientation?.(this.getOrientation(), false);
+		newActor.setStance?.(IE_ANI.READY);
+		// copy the running effects
+		if (effects) newActor.addEffects(this.fxqueue);
+		return newActor;
 	}
 
 	/** CreateDerivedStats (Actor.cpp) — STUB, not yet ported. */
@@ -4305,9 +4541,13 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** HandleInteractV1 (Actor.cpp) — STUB, not yet ported. */
+	/** HandleInteractV1 (Actor.cpp:3703–3708) — mechanical port, unverified (PST random banter). */
 	handleInteractV1(target) {
-		console.warn("not implemented: Actor.HandleInteractV1");
+		console.warn("unverified, mechanically translated: Actor.HandleInteractV1");
+		this.objects.LastTalker = target.getGlobalID();
+		const interAction = `Interact("${target.getScriptName()}")`;
+		const runtime = this.services.scriptRuntime;
+		this.addAction(runtime?.generateAction(interAction), runtime);
 	}
 
 	/** HasBodyHeat (Actor.cpp:8554–8560) — mechanical port, unverified. */
