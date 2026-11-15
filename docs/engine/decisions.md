@@ -2732,3 +2732,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the level-bitfield mode adding Parameter1 slots per set level, all via
   Spellbook.setMemorizableSpellsCount(bonus=true) — 2 more test groups.
   FXOpcodes.cpp 68% → 69% (184/377).
+
+## 2026-11-15 — round 611: scripting/identify/title/blur/set-stat (Batch 235)
+
+- Ported 7 opcodes: ScriptingState (0x11a, indices <= 100), IgnoreDialogPause
+  (0xc2), Identify (0x95, party identify mode + EF_IDENTIFY event seam),
+  TitleModifier (0x120, TITLE1/TITLE2), State:Blur (0x41, death veto + PST
+  non-stacking renewal), Stat:SetStat (0x124, the EE stat translation: 400 →
+  encumbrance, 387+ → damage-bonus-type via DamageBonusModifier2, the 256-386
+  gap rejected), and State:Helpless (alias of the unconscious setter) — 2 more
+  test groups. FXOpcodes.cpp 69% → 71% (191/377).

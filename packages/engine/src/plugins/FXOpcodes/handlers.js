@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 69% (partial)
+// Readiness: 71% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2164,6 +2164,74 @@ function fxBonusPriestSpells(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_scripting_state (op 0x11a, FXOpcodes.cpp:7603) — only positive indices <= 100.
+function fxScriptingState(_o, target, fx) {
+	if (fx.Parameter2 > 100) return FX_RESULT.NOT_APPLIED;
+	STAT_SET(target, IE.IE_SCRIPTINGSTATE1 + fx.Parameter2, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_ignore_dialogpause_modifier (op 0xc2, FXOpcodes.cpp:5726).
+function fxIgnoreDialogPause(_o, target, fx) {
+	STAT_SET(target, IE.IE_IGNOREDIALOGPAUSE, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_identify (op 0x95, FXOpcodes.cpp:4822) — party members start the identify screen.
+function fxIdentify(_o, target, _fx, ctx) {
+	if (target.InParty) {
+		BASE_SET(target, IE.IE_IDENTIFYMODE, 1);
+		ctx.setEventFlag?.(64 /* EF_IDENTIFY */);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_title_modifier (op 0x120, FXOpcodes.cpp:7697).
+function fxTitle(_o, target, fx) {
+	if (fx.Parameter2) STAT_SET(target, IE.IE_TITLE2, fx.Parameter1);
+	else STAT_SET(target, IE.IE_TITLE1, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_set_blur_state (op 0x41, FXOpcodes.cpp:2808) — death stops it; PST
+// non-stacking removes the old spell for renewed duration.
+function fxSetBlur(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	if (
+		ctx.hasFeature(GFFlags.PST_STATE_FLAGS) &&
+		target.stateGet(IE.STATE_BLUR) &&
+		fx.SourceType === 2
+	) {
+		const tmp = fx.SourceRef;
+		fx.SourceRef = "";
+		target.fxqueue.removeAllEffects(tmp);
+		fx.SourceRef = tmp;
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_BLUR);
+	else target.stateSet(IE.STATE_BLUR);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.BLUR);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_set_stat (op 0x124 "Stat:SetStat", FXOpcodes.cpp:8128) — generic stat set
+// with the EE stat translation (400 → encumbrance, 387+ → damage bonus type).
+const DAMAGE_MOD_MAP = [4, 2, 9, 3, 1, 8, 6, 5, 10, 7, 11, 12, 13];
+function fxSetStat(owner, target, fx, ctx) {
+	let stat = fx.Parameter2 & 0x0000ffff;
+	const type = fx.Parameter2 >> 16;
+	if ((stat > 255 && stat < 387) || stat > 400) return FX_RESULT.NOT_APPLIED;
+	if (stat === 400) {
+		stat = IE.IE_ENCUMBRANCE;
+	} else if (stat >= 387) {
+		stat = DAMAGE_MOD_MAP[stat - 387];
+		fx.Opcode = ctx.resolveEffect("DamageBonusModifier2");
+		fx.Parameter2 = stat;
+		return fxDamageBonus2(owner, target, fx);
+	}
+	target.newStat(stat, fx.Parameter1, type);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2656,6 +2724,13 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("MiscastMagicModifier", wrap(fxMiscastMagic), 0),
 		makeEffectDesc("WizardSpellSlotsModifier", wrap(fxBonusWizardSpells), 0),
 		makeEffectDesc("PriestSpellSlotsModifier", wrap(fxBonusPriestSpells), 0),
+		makeEffectDesc("ScriptingState", wrap(fxScriptingState), 0),
+		makeEffectDesc("IgnoreDialogPause", wrap(fxIgnoreDialogPause), 0),
+		makeEffectDesc("Identify", wrap(fxIdentify), 0),
+		makeEffectDesc("TitleModifier", wrap(fxTitle), 0),
+		makeEffectDesc("State:Blur", wrap(fxSetBlur), 0),
+		makeEffectDesc("Stat:SetStat", wrap(fxSetStat), 0),
+		makeEffectDesc("State:Helpless", wrap(fxSetUnconscious), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

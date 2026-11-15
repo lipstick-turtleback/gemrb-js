@@ -3507,3 +3507,67 @@ test("PriestSpellSlotsModifier double + HoW 0x200 (FXOpcodes.cpp:2755)", async (
 	D.fn(a, a, fx({ Parameter1: 2, Parameter2: 0x200 }));
 	assert.equal(sm.SlotCountWithBonus, 5, "HoW adds Parameter1");
 });
+
+// ── scripting/identify/title/blur/set-stat (round 611) ──────────────────────
+
+test("ScriptingState/IgnoreDialogPause/Identify/TitleModifier (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	let eventFlag = 0;
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		setEventFlag: (f) => {
+			eventFlag = f;
+		},
+	};
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ScriptingState
+	const a = wiredActor(reg);
+	D("ScriptingState").fn(a, a, fx({ Parameter1: 7, Parameter2: 3 }));
+	assert.equal(a.getStat(IE.IE_SCRIPTINGSTATE1 + 3), 7);
+	assert.equal(D("ScriptingState").fn(a, a, fx({ Parameter2: 101 })), FX_RESULT.NOT_APPLIED);
+	// IgnoreDialogPause
+	const b = wiredActor(reg);
+	D("IgnoreDialogPause").fn(b, b, fx({ Parameter2: 1 }));
+	assert.equal(b.getStat(IE.IE_IGNOREDIALOGPAUSE), 1);
+	// Identify: party → identify mode + event flag
+	const c = wiredActor(reg);
+	c.InParty = true;
+	D("Identify").fn(c, c, fx({}));
+	assert.equal(c.getBase(IE.IE_IDENTIFYMODE), 1);
+	assert.equal(eventFlag, 64, "EF_IDENTIFY");
+	// Identify: non-party no-op
+	const d = wiredActor(reg);
+	D("Identify").fn(d, d, fx({}));
+	assert.equal(d.getBase(IE.IE_IDENTIFYMODE), 0);
+	// TitleModifier
+	const e = wiredActor(reg);
+	D("TitleModifier").fn(e, e, fx({ Parameter1: 5, Parameter2: 0 }));
+	assert.equal(e.getStat(IE.IE_TITLE1), 5);
+	D("TitleModifier").fn(e, e, fx({ Parameter1: 9, Parameter2: 1 }));
+	assert.equal(e.getStat(IE.IE_TITLE2), 9);
+});
+
+test("State:Blur dead veto + Stat:SetStat translation (FXOpcodes.cpp:2808,8128)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Blur: dead veto
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(D("State:Blur").fn(dead, dead, fx({})), FX_RESULT.NOT_APPLIED);
+	// Blur: sets state
+	const a = wiredActor(reg);
+	D("State:Blur").fn(a, a, fx({ TimingMode: 0 }));
+	assert.ok(a.stateGet(IE.STATE_BLUR));
+	// Stat:SetStat simple (stat 8 = IE_NUMBEROFATTACKS? use IE_STR)
+	const b = wiredActor(reg);
+	const stat = IE.IE_STR;
+	D("Stat:SetStat").fn(b, b, fx({ Parameter1: 18, Parameter2: stat | (MOD_TYPE.ABSOLUTE << 16) }));
+	assert.equal(b.getStat(stat), 18);
+	// Stat:SetStat invalid range (256-386)
+	assert.equal(D("Stat:SetStat").fn(b, b, fx({ Parameter2: 300 })), FX_RESULT.NOT_APPLIED);
+	// Stat:SetStat 400 → encumbrance
+	const c = wiredActor(reg);
+	D("Stat:SetStat").fn(c, c, fx({ Parameter1: 50, Parameter2: 400 | (MOD_TYPE.ABSOLUTE << 16) }));
+	assert.equal(c.getStat(IE.IE_ENCUMBRANCE), 50);
+});
