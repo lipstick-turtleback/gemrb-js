@@ -2786,3 +2786,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   Protection:Animation/Creature (generic), and Protection:Opcode2 (IMM_OPCODE)
   — 1 more test group. FXOpcodes.cpp 78% → 80% (220/377). The high immunity bits
   (IMM.LEVEL_DEC=0x400) clamp away under IE_IMMUNITY's 255 max (faithful).
+
+## 2026-11-15 — round 616: chantbad/chaosshield/forcevisible/luck/misc (Batch 240)
+
+- Ported 9 opcodes: ChantBadNonCumulative (0x89, luck sub), ChaosShieldModifier
+  (0x12b, chaos shield stat + CSHIELD icon + bounce overlay), ForceVisible
+  (0x88, cure invisibility + remove State:Invisible param 0/2 + the mislead
+  puppet fix), LuckNonCumulative (0x86), FreeAction (0xa3, removes
+  MovementRateModifier2), Icon:Remove (0xf0), and the generics
+  CriticalMissModifier/IgnoreReputationBreakingPoint plus Cure:Invisible2
+  (alias) — 2 more test groups. FXOpcodes.cpp 80% → 82% (229/377).

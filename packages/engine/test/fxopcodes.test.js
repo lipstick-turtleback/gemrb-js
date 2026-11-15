@@ -3807,3 +3807,56 @@ test("Protection:SpellLevel/SpellLevelDec/Backstab/Tracking/Opcode2 (FXOpcodes.c
 	D("Protection:Opcode2").fn(e, e, fx({}));
 	assert.ok(e.getStat(IE.IE_IMMUNITY) & IMM.OPCODE);
 });
+
+// ── chantbad/chaosshield/forcevisible/luck/freeaction/icon-remove (round 616) ─
+
+test("ChantBad/LuckNonCumulative non-cumulative + ChaosShield (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ChantBad: luck sub + non-cumulative
+	const a = wiredActor(reg, {}, { [IE.IE_LUCK]: 5 });
+	D("ChantBadNonCumulative").fn(a, a, fx({ Parameter1: 2 }));
+	assert.ok(a.stateGet(IE.STATE_CHANTBAD));
+	assert.ok(a.hasSpellState(OpcodeParams.SS_BADCHANT));
+	assert.equal(a.getStat(IE.IE_LUCK), 3);
+	assert.equal(D("ChantBadNonCumulative").fn(a, a, fx({ Parameter1: 2 })), FX_RESULT.NOT_APPLIED);
+	// LuckNonCumulative: luck add + non-cumulative
+	const b = wiredActor(reg, {}, { [IE.IE_LUCK]: 1 });
+	D("LuckNonCumulative").fn(b, b, fx({ Parameter1: 3 }));
+	assert.ok(b.stateGet(IE.STATE_LUCK));
+	assert.equal(b.getStat(IE.IE_LUCK), 4);
+	assert.equal(D("LuckNonCumulative").fn(b, b, fx({ Parameter1: 3 })), FX_RESULT.NOT_APPLIED);
+	// ChaosShield: stat + icon + bounce overlay
+	const c = wiredActor(reg, {}, { [IE.IE_CHAOSSHIELD]: 2 });
+	D("ChaosShieldModifier").fn(c, c, fx({ Parameter1: 3, Parameter2: 1 }));
+	assert.equal(c.getStat(IE.IE_CHAOSSHIELD), 5);
+	assert.ok(c.portraitStates.has(PI.CSHIELD));
+	assert.ok(c.getStat(IE.IE_SANCTUARY) & (1 << 24), "bounce overlay");
+});
+
+test("ForceVisible/FreeAction/Icon:Remove (FXOpcodes.cpp:4461,5140,6951)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// ForceVisible: cures invisibility + removes State:Invisible param 0
+	const removedParam = [];
+	const a = wiredActor(reg);
+	a.stateSet(IE.STATE_INVISIBLE);
+	a.fxqueue = { removeAllEffectsWithParam: (op, p) => removedParam.push([op, p]) };
+	D("ForceVisible").fn(a, a, fx({}));
+	assert.equal(a.stateGet(IE.STATE_INVISIBLE), 0, "invisibility cured");
+	assert.ok(removedParam.some(([op, p]) => op === reg.resolveEffect("State:Invisible") && p === 0));
+	// FreeAction: removes MovementRateModifier2
+	const removed = [];
+	const b = wiredActor(reg);
+	b.fxqueue = { removeAllEffects: (op) => removed.push(op) };
+	D("FreeAction").fn(b, b, fx({}));
+	assert.ok(removed.includes(reg.resolveEffect("MovementRateModifier2")));
+	// Icon:Remove: removes Icon:Display param
+	const rp2 = [];
+	const c = wiredActor(reg);
+	c.fxqueue = { removeAllEffectsWithParam: (op, p) => rp2.push([op, p]) };
+	D("Icon:Remove").fn(c, c, fx({ Parameter2: 5 }));
+	assert.deepEqual(rp2.at(-1), [reg.resolveEffect("Icon:Display"), 5]);
+});

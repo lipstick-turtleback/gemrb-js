@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 80% (partial)
+// Readiness: 82% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2465,6 +2465,66 @@ function fxProtectionTracking(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_set_chantbad_state (op 0x89 "ChantBadNonCumulative", FXOpcodes.cpp:4495).
+function fxChantBad(_o, target, fx) {
+	if (target.stateGet(IE.STATE_CHANTBAD)) return FX_RESULT.NOT_APPLIED; // non cumulative
+	target.stateSet(IE.STATE_CHANTBAD);
+	target.setSpellState(OpcodeParams.SS_BADCHANT);
+	STAT_SUB(target, IE.IE_LUCK, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_chaos_shield_modifier (op 0x12b, FXOpcodes.cpp:7818).
+function fxChaosShield(_o, target, fx) {
+	STAT_ADD(target, IE.IE_CHAOSSHIELD, fx.Parameter1);
+	if (fx.Parameter2) target.addPortraitIcon(PI.CSHIELD);
+	else target.addPortraitIcon(PI.CSHIELD2);
+	target.setOverlay(OV.OV_BOUNCE);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_force_visible (op 0x88, FXOpcodes.cpp:4461) — cure invisibility + the
+// mislead puppet fix.
+function fxForceVisible(_o, target, _fx, ctx) {
+	if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS)) target.baseStateCure(IE.STATE_PST_INVIS);
+	else target.baseStateCure(IE.STATE_INVISIBLE);
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("State:Invisible"), 0);
+	if (ctx.hasFeature(GFFlags.RULES_3ED)) {
+		target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("State:Invisible"), 2);
+	}
+	// fix the hiding puppet while mislead bug
+	if (target.getSafeStat(IE.IE_PUPPETTYPE) === 1) {
+		target.Modified[IE.IE_PUPPETTYPE] = 0;
+		const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+		const puppet = game?.getActorByGlobalID?.(target.getSafeStat(IE.IE_PUPPETID));
+		const puppetmarker = puppet?.fxqueue?.hasEffect?.("PuppetMarker");
+		if (puppetmarker) puppetmarker.Parameter2 = 0;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_luck_non_cumulative (op 0x86 "LuckNonCumulative", FXOpcodes.cpp:4301).
+function fxLuckNonCumulative(_o, target, fx) {
+	if (target.stateGet(IE.STATE_LUCK)) return FX_RESULT.NOT_APPLIED; // non cumulative
+	target.stateSet(IE.STATE_LUCK);
+	target.setSpellState(OpcodeParams.SS_LUCK);
+	STAT_ADD(target, IE.IE_LUCK, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_cure_slow_state (op 0xa3 "FreeAction", FXOpcodes.cpp:5140) — removes the
+// MovementRateModifier2 effects.
+function fxFreeAction(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("MovementRateModifier2"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_portrait_icon (op 0xf0 "Icon:Remove", FXOpcodes.cpp:6951).
+function fxRemovePortraitIcon(_o, target, fx, ctx) {
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), fx.Parameter2);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3000,6 +3060,15 @@ export function buildFxOpcodes(ctx = {}) {
 			}),
 			0,
 		),
+		makeEffectDesc("ChantBadNonCumulative", wrap(fxChantBad), 0),
+		makeEffectDesc("ChaosShieldModifier", wrap(fxChaosShield), 0),
+		makeEffectDesc("ForceVisible", wrap(fxForceVisible), 0),
+		makeEffectDesc("LuckNonCumulative", wrap(fxLuckNonCumulative), 0),
+		makeEffectDesc("FreeAction", wrap(fxFreeAction), 0),
+		makeEffectDesc("Icon:Remove", wrap(fxRemovePortraitIcon), 0),
+		makeEffectDesc("CriticalMissModifier", wrap(fxGenericEffect), 0),
+		makeEffectDesc("IgnoreReputationBreakingPoint", wrap(fxGenericEffect), 0),
+		makeEffectDesc("Cure:Invisible2", wrap(fxCureInvisible), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
