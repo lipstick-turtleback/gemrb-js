@@ -4443,6 +4443,16 @@ export class Actor extends Movable {
 		}
 		// simplified interact
 		this.interact(type);
+		switch (type) {
+			case 2: // I_COMPLIMENT
+				target.interact(5); // I_COMPL_RESP
+				break;
+			case 1: // I_INSULT
+				target.interact(4); // I_INSULT_RESP
+				break;
+			default:
+				break;
+		}
 		return true;
 	}
 

@@ -1895,3 +1895,12 @@ UpdateFatigue (rest approximation + 4-hour fatigue accrual + CON bonus + luck),
 IdleActions (combat/cutscene/area gating + existence sounds), HibernateIfAble
 (off-screen AI inhibit conditions). **All matched upstream — no bugs found.** No code
 changes; full suite (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 721: verification — Actor interact/dialog ports (banter-response fix)
+
+Continued the verification phase. Reviewed Interact, HandleInteractV1, GetPartyComment,
+CopySelf against Actor.cpp. **Found + fixed 1 bug:** GetPartyComment omitted the upstream
+switch after `Interact(type)` that makes the target reply — I_COMPLIMENT → target.Interact
+(I_COMPL_RESP), I_INSULT → target.Interact(I_INSULT_RESP); restored it so banter is
+two-sided. Interact/HandleInteractV1/CopySelf otherwise matched upstream. Full suite
+(3195) + real-data + lint + web build stay green.
