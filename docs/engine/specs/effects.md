@@ -156,6 +156,34 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
   `EffectRef` overload skips absorption when resolution fails
   (`EffectQueue.cpp:1850–1883`, PST Cloak of Warding).
 
+### Weapon immunity, damage reduction, taming
+
+- `WeaponImmunity` has two overloads (`EffectQueue.cpp:1988–2018`). The
+  three-arg form scans live effects of a given opcode; the two-arg form first
+  resolves `fx_weapon_immunity_ref = "Protection:Weapons"` (`:178`) and returns
+  false if unresolved. For each live match, `Parameter1` is read as a **signed**
+  enchantment threshold: `0` blocks only non-enchanted weapons (`magic==0 &&
+  enchantment` skips), a positive value blocks while `enchantment <= magic`,
+  and a negative value (e.g. `0xffffffff`) ignores enchantment entirely. The
+  weapon-type gate is `(weapontype & Parameter3) == Parameter4`. The JS port
+  merges the overloads by arity.
+- `SumDamageReduction` resolves the reference and sums `Parameter1` over live
+  matches (`EffectQueue.cpp:2043–2067`). `total` accumulates every match;
+  `remaining` only those whose `Parameter2` is `0` (ignores enchantment) or
+  `> weaponEnchantment`. With no live match the return is `-1`. The upstream
+  `int& total` out-param becomes a returned `{ remaining, total }` object; the
+  caller is `Actor::GetDamageReduction` (`Actor.cpp:7694–7721`), which adds
+  `remaining` to the stat resistance and uses `-1` to mean "no reduction
+  effects, resistance only".
+- `IsTamingOpcode` is static upstream and returns the bound descriptor's
+  `EFFECT_TAMING` flag (`EffectQueue.cpp:2354–2358`, `EffectQueue.h:153` = 64).
+  The port reads it through the injected `svc().opcodeFlags`. `Spell.js`
+  `containsTamingOpcode` already accepts an `isTamingOpcode` service injection
+  (legacy fallback: a hardcoded opcode set).
+
+Ported round 653 (Batch 276), pinned headlessly by
+`batch276-effectqueue-immunity.test.js` on a bound `OpcodeRegistry`.
+
 ### Saving throws (EffectQueue.cpp, around ApplyEffect:1127)
 
 If `saveType != 19`: save vs spell/breath/pellet/staff with `-saveBonus`

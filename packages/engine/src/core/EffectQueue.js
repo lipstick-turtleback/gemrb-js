@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 88% (partial) / 87% (partial)
+// Readiness: 90% (partial) / 87% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1400,6 +1400,81 @@ export class EffectQueue {
 		}
 	}
 
+	// --- weapon immunity / damage reduction / taming (round 653, Batch 276) ---
+
+	/**
+	 * WeaponImmunity (EffectQueue.cpp:1988–2018) — both overloads merged by
+	 * arity. 3-arg `(opcode, enchantment, weapontype)` scans live effects of
+	 * that opcode; 2-arg `(enchantment, weapontype)` resolves
+	 * "Protection:Weapons" first (fx_weapon_immunity_ref, :178).
+	 * Parameter1 = enchantment threshold (signed: 0 blocks only non-enchanted
+	 * weapons, >0 blocks up to that enchantment, negative ignores enchantment);
+	 * Parameter3 = weapon-type mask, Parameter4 = required masked value.
+	 */
+	weaponImmunity(a, b, c) {
+		let opcode;
+		let enchantment;
+		let weapontype;
+		if (c !== undefined) {
+			opcode = a;
+			enchantment = b;
+			weapontype = c;
+		} else {
+			opcode = this.svc().resolveEffect({ name: "Protection:Weapons", opcode: -1 });
+			if (opcode < 0) return false;
+			enchantment = a;
+			weapontype = b;
+		}
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			const magic = fx.Parameter1 | 0; // (int) fx.Parameter1
+			const mask = fx.Parameter3;
+			const value = fx.Parameter4;
+			if (magic === 0 && enchantment) continue;
+			else if (magic > 0 && enchantment > magic) continue;
+			if ((weapontype & mask) !== value) continue;
+			return true;
+		}
+		return false;
+	}
+
+	/**
+	 * SumDamageReduction (EffectQueue.cpp:2043–2067) — physical damage reduction
+	 * for a weapon enchantment. Returns `{ remaining, total }`: `remaining`
+	 * sums Parameter1 of live effects whose Parameter2 is 0 (ignores
+	 * enchantment) or > weaponEnchantment; `total` sums all live matches.
+	 * `remaining` is -1 when nothing matched. The upstream `int& total`
+	 * out-param becomes the returned object (caller: Actor::GetDamageReduction,
+	 * Actor.cpp:7704–7707).
+	 */
+	sumDamageReduction(effectReference, weaponEnchantment) {
+		const opcode = this.svc().resolveEffect(effectReference);
+		let remaining = 0;
+		let total = 0;
+		let count = 0;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			count++;
+			// add up if the effect has enough enchantment (or ignores it)
+			if (!fx.Parameter2 || fx.Parameter2 > weaponEnchantment) {
+				remaining += fx.Parameter1;
+			}
+			total += fx.Parameter1;
+		}
+		return { remaining: count ? remaining : -1, total };
+	}
+
+	/**
+	 * IsTamingOpcode (EffectQueue.cpp:2354–2358) — EFFECT_TAMING flag on the
+	 * bound opcode descriptor. Static upstream (Globals::Get().Opcodes); the
+	 * port reads the injected registry via svc().opcodeFlags.
+	 */
+	isTamingOpcode(opcode) {
+		return (this.svc().opcodeFlags(opcode) & EFFECT_FLAGS.TAMING) !== 0;
+	}
+
 	/** AddWeaponEffects (EffectQueue.cpp) — STUB, not yet ported. */
 	addWeaponEffects(fxqueue, fxRef, param2) {
 		console.warn("not implemented: EffectQueue.AddWeaponEffects");
@@ -1415,12 +1490,6 @@ export class EffectQueue {
 	getNextEffect(f) {
 		console.warn("not implemented: EffectQueue.GetNextEffect");
 		return null;
-	}
-
-	/** IsTamingOpcode (EffectQueue.cpp) — STUB, not yet ported. */
-	isTamingOpcode(opcode) {
-		console.warn("not implemented: EffectQueue.IsTamingOpcode");
-		return false;
 	}
 
 	/** ModifyEffectPoint (EffectQueue.cpp) — STUB, not yet ported. */
@@ -1448,18 +1517,6 @@ export class EffectQueue {
 	resolveEffect(effectReference) {
 		console.warn("not implemented: EffectQueue.ResolveEffect");
 		return 0;
-	}
-
-	/** SumDamageReduction (EffectQueue.cpp) — STUB, not yet ported. */
-	sumDamageReduction(effectReference, weaponEnchantment, total) {
-		console.warn("not implemented: EffectQueue.SumDamageReduction");
-		return 0;
-	}
-
-	/** WeaponImmunity (EffectQueue.cpp) — STUB, not yet ported. */
-	weaponImmunity(opcode, enchantment, weapontype) {
-		console.warn("not implemented: EffectQueue.WeaponImmunity");
-		return false;
 	}
 
 	/** dump (EffectQueue.cpp) — STUB, not yet ported. */

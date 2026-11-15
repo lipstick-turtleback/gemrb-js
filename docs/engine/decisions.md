@@ -949,3 +949,24 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   whose params/imports are unused until the bodies land (917 warnings, almost
   all stub params). Re-enable once the stubs are filled. `biome.json` is strict
   JSON (no comments), so the rationale lives here. Gate stays green.
+
+## 2026-11-15 — round 653: EffectQueue weapon immunity / damage reduction / taming (Batch 276)
+
+- Ported three EffectQueue methods on the existing resolver + live-effect loop:
+  `WeaponImmunity` (both overloads merged by arity — the 3-arg opcode form and
+  the 2-arg form that resolves `"Protection:Weapons"`, `fx_weapon_immunity_ref`
+  `EffectQueue.cpp:178`), `SumDamageReduction` and `IsTamingOpcode`
+  (`EffectQueue.cpp:1988–2018,2043–2067,2354–2358`). Eight headless tests
+  (`batch276-effectqueue-immunity.test.js`) pin them on a bound `OpcodeRegistry`.
+- **WeaponImmunity law:** `Parameter1` is a _signed_ enchantment threshold — 0
+  blocks only non-enchanted weapons, positive blocks up to that enchantment,
+  negative (`0xffffffff`) ignores enchantment; the weapon gate is
+  `(weapontype & Parameter3) == Parameter4`.
+- **SumDamageReduction out-param:** the upstream `int& total` becomes a returned
+  `{ remaining, total }` object (port out-param convention). `remaining` counts
+  only effects whose `Parameter2` is 0 or `> weaponEnchantment`; `-1` when no
+  live match. Caller `Actor::GetDamageReduction` (`Actor.cpp:7694–7721`).
+- **IsTamingOpcode** reads `EFFECT_TAMING` (=64, `EffectQueue.h:153`) via the
+  injected `svc().opcodeFlags`; `Spell.js containsTamingOpcode` already has the
+  matching service-injection seam (legacy hardcoded-set fallback unchanged).
+- EffectQueue.cpp portPercent 88 → 90.
