@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 65% (partial) / 91% (partial)
+// Readiness: 66% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3504,6 +3504,85 @@ export const actionLinksBatch = [
 			actor.setOrientation(nextOrientation(actor.getOrientation(), action.int0Parameter), true);
 			actor.setWait(1);
 			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// RemovePaladinHood (Actions.cpp:4076–4089) — unverified, mechanically translated:
+	[
+		"removepaladinhood",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			act.applyKit(true, act.getClassID(8 /* ISPALADIN */));
+			act.setMCFlag(IE.MC_FALLEN_PALADIN, BitOp.OR);
+			const disableButton = act.fxqueue.svc().resolveEffect({ name: "DisableButton", opcode: -1 });
+			act.fxqueue.addEffect(
+				act.fxqueue.createEffect(disableButton, 0, 6 /* ACT_TURN */, FX_DURATION.INSTANT_PERMANENT),
+				false,
+			);
+			act.fxqueue.addEffect(
+				act.fxqueue.createEffect(disableButton, 0, 2 /* ACT_CAST */, FX_DURATION.INSTANT_PERMANENT),
+				false,
+			);
+			if (act.InParty) runtime.displayConstantStringName?.(HCStrings.PaladinFall, act);
+		},
+		0,
+	],
+	// RegainPaladinHood (Actions.cpp:4106–4120) — unverified, mechanically translated:
+	[
+		"regainpaladinhood",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const game = runtime.matching.game;
+			if (game && game.reputation < 100) game.setReputation(100); // prevent refalling
+			act.setMCFlag(IE.MC_FALLEN_PALADIN, BitOp.NAND);
+			const disableButton = act.fxqueue.svc().resolveEffect({ name: "DisableButton", opcode: -1 });
+			act.fxqueue.removeAllEffectsWithParam(disableButton, 2 /* ACT_CAST */);
+			act.fxqueue.removeAllEffectsWithParam(disableButton, 6 /* ACT_TURN */);
+			act.applyKit(false, act.getClassID(8 /* ISPALADIN */));
+		},
+		0,
+	],
+	// RemoveRangerHood (Actions.cpp:4091–4104) — unverified, mechanically translated:
+	[
+		"removerangerhood",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			act.applyKit(true, act.getClassID(9 /* ISRANGER */));
+			act.setMCFlag(IE.MC_FALLEN_RANGER, BitOp.OR);
+			const disableButton = act.fxqueue.svc().resolveEffect({ name: "DisableButton", opcode: -1 });
+			act.fxqueue.addEffect(
+				act.fxqueue.createEffect(
+					disableButton,
+					0,
+					0 /* ACT_STEALTH */,
+					FX_DURATION.INSTANT_PERMANENT,
+				),
+				false,
+			);
+			act.fxqueue.addEffect(
+				act.fxqueue.createEffect(disableButton, 0, 2 /* ACT_CAST */, FX_DURATION.INSTANT_PERMANENT),
+				false,
+			);
+			if (act.InParty) runtime.displayConstantStringName?.(HCStrings.RangerFall, act);
+		},
+		0,
+	],
+	// RegainRangerHood (Actions.cpp:4122–4136) — unverified, mechanically translated:
+	[
+		"regainrangerhood",
+		(sender, action, runtime) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const game = runtime.matching.game;
+			if (game && game.reputation < 100) game.setReputation(100); // prevent refalling
+			act.setMCFlag(IE.MC_FALLEN_RANGER, BitOp.NAND);
+			const disableButton = act.fxqueue.svc().resolveEffect({ name: "DisableButton", opcode: -1 });
+			act.fxqueue.removeAllEffectsWithParam(disableButton, 2 /* ACT_CAST */);
+			act.fxqueue.removeAllEffectsWithParam(disableButton, 0 /* ACT_STEALTH */);
+			act.applyKit(false, act.getClassID(9 /* ISRANGER */));
 		},
 		0,
 	],

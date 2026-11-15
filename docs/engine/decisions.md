@@ -2320,3 +2320,12 @@ Transcribed +3 unchecked handlers: Turn (IE_DISABLEDBUTTON ACT_TURN=6 guard + IE
 skill + Modal.TurnUndead), Weather (startRainOrSnow with WB_NORMAL/RAIN/SNOW/FOG + WB_RARELIGHTNING
 0x40), TurnAMT (nextOrientation + setWait(1)). Verified no dupes/prefix-order (turn before turnamt).
 Actions.cpp portPercent 64→65 (~313/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 762: transcription push — fallen-hood family (+4)
+
+Transcribed +4 unchecked handlers: RemovePaladinHood / RegainPaladinHood / RemoveRangerHood /
+RegainRangerHood. applyKit(remove, getClassID(ISPALADIN=8/ISRANGER=9)), MC_FALLEN_PALADIN/RANGER
+setMCFlag OR/NAND, DisableButton effects on ACT_TURN=6/ACT_CAST=2/ACT_STEALTH=0
+(createEffect INSTANT_PERMANENT / removeAllEffectsWithParam), regain sets reputation>=100 to
+prevent refalling, fall feedback PaladinFall/RangerFall. Verified no dupes/prefix-order.
+Actions.cpp portPercent 65→66 (~317/511). Full suite (3195) + real-data + lint + web green.
