@@ -2739,11 +2739,12 @@
 				"packages/engine/test/inventory.test.js",
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/batch275-inventory-ranged.test.js",
-				"packages/engine/test/batch290-inventory-usedweapon.test.js"
+				"packages/engine/test/batch290-inventory-usedweapon.test.js",
+				"packages/engine/test/batch291-inventory-equipmentinfo.test.js"
 			],
-			"round": 667,
-			"notes": "core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, copyFrom) + FistsEquipped/MagicSlotEquipped/GetItemPointer(private #helper)/GetShieldItemType/GetArmorItemType/GetEquipExclusion/ProvidesCriticalAversion/FindStealableItem + launcher/ammunition lookups FindRangedProjectile/FindRangedWeapon/FindSlotRangedWeapon/FindTypedRangedWeapon + GetUsedWeapon/GetEquippedExtHeader ported. Remaining: equip/weapon slice (EquipItem/SetEquippedSlot/WhyCantEquip/CanUseShieldSlot, AddSlotEffects/RemoveSlotEffects, CanEquipRanged/EquipBestWeapon, CacheWeaponInfo/UpdateWeaponAnimation/UpdateShieldAnimation, DropItemAtLocation, GetEquipmentInfo, BreakItemSlot, EnforceUsability, dump). UnEquipItem (Inventory.cpp:1071, remove-curse aware, r598). AddSlotItemRes/SetSlotItemRes (Inventory.cpp:1638,1659, r645). FindRanged* (Inventory.cpp:1095-1164, r652) on #getItemPointer. GetUsedWeapon({item,slot})/GetEquippedExtHeader + SLOT_EFFECT enum (Inventory.cpp:1561,1387, r667).",
-			"portPercent": 60
+			"round": 668,
+			"notes": "core storage slice (slot config statics, weight law, queries, add/remove/merge/destroy, store purchases, deplete/recharge, expiry, copyFrom) + FistsEquipped/MagicSlotEquipped/GetItemPointer(private #helper)/GetShieldItemType/GetArmorItemType/GetEquipExclusion/ProvidesCriticalAversion/FindStealableItem + launcher/ammunition lookups FindRangedProjectile/FindRangedWeapon/FindSlotRangedWeapon/FindTypedRangedWeapon + GetUsedWeapon/GetEquippedExtHeader + GetEquipmentInfo ported. Remaining: equip/weapon slice (EquipItem/SetEquippedSlot/WhyCantEquip/CanUseShieldSlot, AddSlotEffects/RemoveSlotEffects, CanEquipRanged/EquipBestWeapon, CacheWeaponInfo/UpdateWeaponAnimation/UpdateShieldAnimation, DropItemAtLocation, BreakItemSlot, EnforceUsability, dump). UnEquipItem (Inventory.cpp:1071, remove-curse aware, r598). AddSlotItemRes/SetSlotItemRes (Inventory.cpp:1638,1659, r645). FindRanged* (Inventory.cpp:1095-1164, r652) on #getItemPointer. GetUsedWeapon({item,slot})/GetEquippedExtHeader + SLOT_EFFECT enum (Inventory.cpp:1561,1387, r667). GetEquipmentInfo (IDReq/pagination/charges) (Inventory.cpp:1828, r668).",
+			"portPercent": 62
 		},
 		"core/Inventory.h": {
 			"loc": 373,
@@ -6718,7 +6719,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 667,
+		"round": 668,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

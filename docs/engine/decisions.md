@@ -1197,3 +1197,15 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
 - Added the `SLOT_EFFECT` enum (`Interface.h:220–228`) that `QuerySlotEffects`
   returns; law recorded in `specs/inventory.md`.
 - Inventory.cpp portPercent 57 → 60 (stubs 19 → 17).
+
+## 2026-11-15 — round 668: Inventory GetEquipmentInfo (Batch 291)
+
+- Ported `GetEquipmentInfo` (`Inventory.cpp:1828–1892`): enumerates the
+  equipment-location extended headers of every effect-bearing slot, gating on the
+  header's `IDReq` (0 none / 1 must-id / 2 must-not-id) vs the item's `IDENTIFIED`
+  flag, paginated by `startindex`/`count` with a "has more" return, and the
+  per-header charges rule (`0xffff` when the header has no charges, else
+  `Usages[ehc]`). The upstream pre-sized `headerList[pos]` becomes a push. Five
+  headless tests (`batch291-inventory-equipmentinfo.test.js`) pin it; law recorded
+  in `specs/inventory.md`.
+- Inventory.cpp portPercent 60 → 62 (stubs 17 → 16).

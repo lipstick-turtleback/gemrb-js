@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Inventory.cpp core/Inventory.h
 // Purpose: Inventory implementation for core engine behavior.
-// Readiness: 60% (partial) / 57% (partial)
+// Readiness: 62% (partial) / 57% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -145,7 +145,7 @@ import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
-import { IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT } from "./Item.js";
+import { IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
@@ -1084,9 +1084,52 @@ export class Inventory {
 		return false;
 	}
 
-	/** GetEquipmentInfo (Inventory.cpp) — STUB, not yet ported. */
+	/**
+	 * GetEquipmentInfo (Inventory.cpp:1828–1892) — fill `headerList` with the
+	 * equipment-location extended headers of every effect-bearing slot, honoring
+	 * the header's ID requirement vs the item's identified flag, paginated by
+	 * `startindex`/`count`. Returns true when more entries remain than `count`
+	 * allowed (a "has more" flag). Each entry records the resref, slot and header
+	 * index; charges come from the matching Usages cell (0xffff when the header
+	 * has no charges). The upstream pre-sized `headerList[pos]` becomes push.
+	 */
 	getEquipmentInfo(headerList, startindex, count) {
-		console.warn("not implemented: Inventory.GetEquipmentInfo");
+		const IDNeeded = { No: 0, Yes: 1, Never: 2 };
+		let actual = 0;
+		let remaining = count;
+		for (let idx = 0; idx < this.Slots.length; idx++) {
+			if (!this.svc().querySlotEffects(idx)) continue;
+			const ptr = this.#getItemPointer(idx);
+			if (!ptr) continue;
+			const { creItem: slot, item: itm } = ptr;
+			for (let ehc = 0; ehc < itm.extHeaders.length; ehc++) {
+				const extHeader = itm.extHeaders[ehc];
+				if (extHeader.Location !== ITEM_LOC.EQUIPMENT) continue;
+				// skipping if we cannot use the item
+				const idreq1 = slot.Flags & IE_INV_ITEM.IDENTIFIED;
+				const idreq2 = extHeader.IDReq;
+				if (idreq2 === IDNeeded.Never && idreq1) continue;
+				if (idreq2 === IDNeeded.Yes && !idreq1) continue;
+				actual++;
+				if (actual <= startindex) continue;
+				// store the item, return if we can't store more
+				if (!remaining) return true;
+				remaining--;
+				const entry = new ItemExtHeader();
+				entry.copyITMExtHeader(extHeader);
+				entry.itemName = slot.ItemResRef;
+				entry.slot = idx;
+				entry.headerindex = ehc;
+				if (!extHeader.Charges) {
+					entry.Charges = 0xffff;
+				} else if (ehc >= slot.Usages.length) {
+					entry.Charges = slot.Usages[0];
+				} else {
+					entry.Charges = slot.Usages[ehc];
+				}
+				headerList.push(entry);
+			}
+		}
 		return false;
 	}
 

@@ -231,6 +231,21 @@ Pinned by `batch290-inventory-usedweapon.test.js`:
 - Added the `SLOT_EFFECT` enum (`Interface.h:220–228`: NONE/ITEM/FIST/MAGIC/
   MELEE/MISSILE/LEFT/HEAD/ALIAS) that `QuerySlotEffects` returns.
 
+## Equipment-header enumeration (round 668, Batch 291)
+
+`GetEquipmentInfo(headerList, startindex, count)` (`Inventory.cpp:1828–1892`,
+pinned by `batch291-inventory-equipmentinfo.test.js`) fills `headerList` with the
+**equipment-location** extended headers of every effect-bearing slot
+(`QuerySlotEffects(idx) != 0`). Per header it gates on the ID requirement
+(`IDReq`: 0 = no requirement, 1 = must be identified, 2 = must NOT be identified)
+against the item's `IDENTIFIED` flag, then paginates: `startindex` skips that many
+matches and `count` caps the entries; it returns **true** when more matches remain
+than `count` allowed (a "has more" flag). Each entry copies the header and records
+`itemName` (resref), `slot` and `headerindex`; `Charges` is `0xffff` when the header
+has no charges, else the matching `Usages[ehc]` cell (falling back to `Usages[0]`
+when `ehc` is past the Usages array). The upstream pre-sized `headerList[pos]`
+becomes a push.
+
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two
