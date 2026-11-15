@@ -2280,3 +2280,19 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Ported 2 simple opcodes: Protection:Projectile (IE_IMMUNITY |= IMM_PROJECTILE,
   FXOpcodes.cpp:3317) and SetAIScript (SetScript(Resource, Parameter2) with the
   spin101-litany Resource fallback, FXOpcodes.cpp:3306) — 2 more test groups.
+
+## 2026-11-15 — round 573: Interface.cpp assessment (Batch 197)
+
+- Assessed Interface.cpp at 30% — a verification audit, no behavior change.
+  The behavioral implementations are distributed across engine modules
+  (HasFeature/GFFlags, the ApplySpell/ApplyEffect cast pipeline,
+  ReadDamageTypeTable in GameData, GetDeathVarFormat, the token dictionary,
+  TLK seams, game/world-map accessors). The bulk of the file is host seams by
+  design (rule 5 — sim is model, host is view): the main loop, GUI/
+  WindowManager, audio/video drivers, fonts/palettes/cursors/tooltips and the
+  save/load UI. The genuinely unported behavioral remainder is the table
+  helpers: Get*Bonus/ResolveStatBonus (which need the AbilityTables .dat
+  loader, Interface.cpp:75 — a separate future leaf), the slot queries,
+  CanUseItemType/CheckItemType, GetRumour, GetListFrom2DA and item resolution.
+  Consistent with Interface.h at 35% (r526). With this, every oracle source
+  file in the ledger carries an assessment.
