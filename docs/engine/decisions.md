@@ -1886,3 +1886,12 @@ HandleActorStance (autoSwitch/head-turn/ready/attack stance transitions), GetNex
 vfxDict erase), GetSoundFromINI (monster sound ini keys), GetSoundFromFile (die-only
 vocalize bypass + RESDATA_INI dispatch). **All matched upstream — no bugs found.** No code
 changes; full suite (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 720: verification — Actor AI-loop ports (clean batch)
+
+Continued the verification phase. Reviewed 5 AI-loop ports side-by-side with Actor.cpp:
+InitRound (second-round extra attack + APR halving + min-1 guard), StopAttack,
+UpdateFatigue (rest approximation + 4-hour fatigue accrual + CON bonus + luck),
+IdleActions (combat/cutscene/area gating + existence sounds), HibernateIfAble
+(off-screen AI inhibit conditions). **All matched upstream — no bugs found.** No code
+changes; full suite (3195) + real-data + lint + web build stay green.
