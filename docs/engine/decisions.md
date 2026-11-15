@@ -1723,3 +1723,13 @@ a target with weapon attack-effect delivery). MC_HOF_UPGRADED/MC_WAS_*/SPECF_DRI
 FX_DURATION constants used with cites. Full suite (3195) + lint + web build stay green.
 Actor.cpp portPercent stays 99. Running totals: 424 mechanical ports, 9 untouched stubs
 (all in Actor.js).
+
+## 2026-11-15 — round 707: bulk mechanical translation — Actor (batch 24, anim/buttons/modal)
+
+Continued the Actor bulk translation (owner strategy). **3 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): AdvanceAnimations (stance anim parts in z-order with synced frame
+advance), InitButtons (class action-button defaults), UpdateModalState (modal spell per
+round with lingering/autosearch/feedback). IE_ANI/Modal/STATE_*/GFFlags constants used
+with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent stays
+99. Running totals: 427 mechanical ports, 6 untouched stubs (all in Actor.js).

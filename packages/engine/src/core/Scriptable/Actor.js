@@ -2787,10 +2787,56 @@ export class Actor extends Movable {
 		this.vfxDict.get(key).push(vvc);
 	}
 
-	/** AdvanceAnimations (Actor.cpp) — STUB, not yet ported. */
+	/** AdvanceAnimations (Actor.cpp:8402–8473) — mechanical port, unverified (stance anim parts in z-order). */
 	advanceAnimations() {
-		console.warn("not implemented: Actor.AdvanceAnimations");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.AdvanceAnimations");
+		const anims = this.getAnims?.();
+		if (!anims) return false;
+		anims.pulseRGBModifiers?.();
+		this.clearCurrentStanceAnims();
+		const stanceID = this.getStance?.();
+		const face = this.getNextFace?.();
+		const stanceAnim = anims.getAnimation?.(stanceID, face);
+		if (!stanceAnim) return false;
+		const shadows = anims.getShadowAnimation?.(stanceID, face);
+		const partCount = anims.getTotalPartCount?.() ?? 0;
+		const zOrder = anims.getZOrder?.(face);
+		// display current frames in the right order
+		this.currentStance ??= { anim: [], shadow: [] };
+		for (let part = 0; part < partCount; part++) {
+			const partnum = zOrder ? zOrder[part] : part;
+			const anim = stanceAnim[partnum];
+			if (anim)
+				this.currentStance.anim.push({ first: anim, palette: anims.getPartPalette?.(partnum) });
+			if (shadows) {
+				const shadowAnim = shadows[partnum];
+				if (shadowAnim)
+					this.currentStance.shadow.push({
+						first: shadowAnim,
+						palette: anims.getShadowPalette?.(),
+					});
+			}
+		}
+		const first = this.currentStance.anim[0]?.first;
+		const firstShadow = this.currentStance.shadow[0]?.first ?? null;
+		// advance first (main) animation by one frame (in sync)
+		if (this.immobile()) {
+			// update animation, continue last-displayed frame
+			first?.lastFrame?.();
+			firstShadow?.lastFrame?.();
+		} else {
+			// update animation, maybe advance a frame (if enough time has passed)
+			first?.nextFrame?.();
+			firstShadow?.nextFrame?.();
+		}
+		// update all other animation parts, in sync with the first part
+		for (let i = 1; i < this.currentStance.anim.length; i++) {
+			this.currentStance.anim[i].first?.getSyncedNextFrame?.(first);
+		}
+		for (let i = 1; i < this.currentStance.shadow.length; i++) {
+			this.currentStance.shadow[i].first?.getSyncedNextFrame?.(firstShadow);
+		}
+		return true;
 	}
 
 	/** ApplyClab (Actor.cpp:814–826) — mechanical port, unverified (clab apply/remove). */
@@ -4872,9 +4918,24 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** InitButtons (Actor.cpp) — STUB, not yet ported. */
+	/** InitButtons (Actor.cpp:9978–9999) — mechanical port, unverified (class action-button defaults). */
 	initButtons(cls, forced) {
-		console.warn("not implemented: Actor.InitButtons");
+		console.warn("unverified, mechanically translated: Actor.InitButtons");
+		if (!this.PCStats) return;
+		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
+		let myrow = this.DefaultButtons;
+		const classcount = this.services.classcount ?? 0;
+		if (cls >= classcount) {
+			for (const otherButtons of this.services.otherGUIButtons ?? []) {
+				if (cls === otherButtons.clss) {
+					myrow = otherButtons.buttons;
+					break;
+				}
+			}
+		} else {
+			myrow = (this.services.guibTDefaults ?? [])[cls];
+		}
+		this.setActionButtonRow(myrow);
 	}
 
 	/** InitRound (Actor.cpp:6814–6850) — mechanical port, unverified (APR reset for the round). */
@@ -7072,9 +7133,100 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** UpdateModalState (Actor.cpp) — STUB, not yet ported. */
+	/** UpdateModalState (Actor.cpp:7975–8060) — mechanical port, unverified (modal spell per round). */
 	updateModalState(gameTime) {
-		console.warn("not implemented: Actor.UpdateModalState");
+		console.warn("unverified, mechanically translated: Actor.UpdateModalState");
+		if (this.Modal.LastApplyTime === gameTime) return;
+		// use the combat round size as the original; also skald song duration matches it
+		const roundFraction =
+			(gameTime - (this.Modal.LastApplyTime ?? 0)) %
+			this.getAdjustedTime(this.services.attackRoundSize ?? 6);
+		// iwd2 has autosearch, also useful for dayblindness; apply about every second
+		if (
+			this.InParty &&
+			this.services.hasFeature?.(GFFlags.AUTOSEARCH_HIDDEN) &&
+			(this.third || roundFraction % (this.services.defaultTicksPerSec ?? 15) === 0)
+		) {
+			this.services.applySpell?.("detect", this, this, 0);
+		}
+		// HACK: reset attacks when the target wandered away (action code should be responsible)
+		if (
+			this.objects.LastTarget &&
+			this.Timers.lastAttack &&
+			this.Timers.lastAttack < gameTime - 1
+		) {
+			const target = this.area?.getActorByGlobalID?.(this.objects.LastTarget);
+			if (
+				!target ||
+				target.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD ||
+				(target.getStance?.() === IE_ANI.WALK &&
+					target.getAnims?.()?.getAnimType?.() === 17) /* IE_ANI_TWO_PIECE */
+			) {
+				this.stopAttack();
+			}
+			this.Timers.lastAttack = 0;
+		}
+		if (this.Modal.State === Modal.None && !this.Modal.LingeringCount) return;
+		const state = this.Modified[IE.IE_STATE_ID];
+		const game = this.services.game;
+		// apply the modal effect on the beginning of each round
+		if (roundFraction === 0) {
+			// handle lingering modal spells like bardsong in iwd2
+			if (this.Modal.LingeringCount && this.Modal.LingeringSpell) {
+				this.Modal.LingeringCount--;
+				this.applyModal(this.Modal.LingeringSpell);
+			}
+			if (this.Modal.State === Modal.None) return;
+			// some states and timestop disable modal actions (original omits DISABLED/FROZEN/PETRIFIED)
+			if (
+				this.immobile() ||
+				state &
+					(IE.STATE_CONFUSED |
+						IE.STATE_DEAD |
+						IE.STATE_HELPLESS |
+						IE.STATE_PANIC |
+						IE.STATE_BERSERK |
+						IE.STATE_SLEEP)
+			) {
+				return;
+			}
+			// we can set this to 0
+			this.Modal.LastApplyTime = gameTime;
+			if (!this.Modal.Spell) {
+				this.Modal.Spell = "*";
+			} else if (!isStar(this.Modal.Spell)) {
+				if (this.modalSpellSkillCheck()) {
+					this.applyModal(this.Modal.Spell);
+					// some modals notify each round, some only initially
+					const feedback =
+						(this.services.modalStates ?? [])[this.Modal.State]?.repeat_msg ||
+						this.Modal.FirstApply;
+					this.Modal.FirstApply = false;
+					if (
+						this.isInExtendedParty() &&
+						feedback &&
+						this.services.hasFeedback?.(this.services.ftMisc)
+					) {
+						const entering = this.services.personalizePSTString?.(
+							(this.services.modalStates ?? [])[this.Modal.State]?.entering_str,
+							this,
+						);
+						this.services.displayStringName?.(entering, this);
+					}
+				} else {
+					if (this.isInExtendedParty() && this.services.hasFeedback?.(this.services.ftMisc)) {
+						const failed = this.services.personalizePSTString?.(
+							(this.services.modalStates ?? [])[this.Modal.State]?.failed_str,
+							this,
+						);
+						this.services.displayStringName?.(failed, this);
+					}
+					this.Modal.State = Modal.None;
+				}
+			}
+			// shut everyone up, so they don't whine on a long hiding-in-shadows recon mission
+			game?.resetPartyCommentTimes?.();
+		}
 	}
 
 	/** UseItem (Actor.cpp:9819–9922) — mechanical port, unverified (use quick item on a target). */
