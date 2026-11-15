@@ -2492,3 +2492,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   sleep/stand-up stance effects end-to-end (verified by an integration test
   wiring getOpcodeDesc into the fxqueue so applyEffect dispatches) — 2 more
   test groups. FXOpcodes.cpp 35% → 36% (103/377).
+
+## 2026-11-15 — round 590: wire AddBonusSpells into RefreshEffects (Batch 214)
+
+- Closed the P1 spellbook-slot-model gap: the slot model (SlotCount/
+  SlotCountWithBonus) and BonusSpells/ClearBonus were already ported and tested,
+  but AddBonusSpells was an unfilled service seam. Wired it: refreshEffects now
+  calls spellbook.clearBonus() in the cleanup head (Actor.cpp:2675) and the
+  addBonusSpells seam defaults to Actor.applyBonusSpells (Actor.cpp:2721–2738 —
+  the BG2 cleric/druid WIS priest bonus; the IWD2 per-class casting-stat path
+  rides an addBonusSpellsIWD2 seam pending the class system) at the tail
+  (Actor.cpp:2873). Verified idempotent across refreshes (clear then re-apply,
+  no accumulation) — 2 more test groups. Actor.cpp 70% → 71%. Removed
+  spellbook-slot-model from the pending queue.

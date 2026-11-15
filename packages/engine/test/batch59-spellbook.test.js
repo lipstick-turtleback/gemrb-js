@@ -5,11 +5,14 @@ import { strict as assert } from "node:assert";
 import test from "node:test";
 
 import {
+	Actor,
 	CREKnownSpell,
 	CRESpellMemorization,
 	getSpellType,
 	HS_DEPLETE,
+	IE,
 	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 	Spellbook,
 } from "../src/index.js";
@@ -279,4 +282,47 @@ test("SetCustomSpellInfo custom data + known-spell fallback (Spellbook.cpp:1077�
 	sb2.setCustomSpellInfo([], "SPWI112", 1 << IE_SPELL_TYPE_WIZARD);
 	assert.equal(sb2.getSpellInfoSize(), 1, "skips the spell itself");
 	assert.equal(sb2.spellinfo[0].spellName, "SPWI103");
+});
+
+// ── Actor.applyBonusSpells wiring (round 590, Actor.cpp:2721–2738) ──────────
+
+test("Actor.applyBonusSpells grants priest WIS bonus slots (Actor.cpp:2721)", () => {
+	const bonuses = [1, 2, 1];
+	const sb = new Spellbook({ getBonusSpells: () => bonuses });
+	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
+	const sm1 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 1);
+	sm0.SlotCount = sm0.SlotCountWithBonus = 2;
+	sm1.SlotCount = sm1.SlotCountWithBonus = 1;
+	const a = new Actor({ spellbook: sb, getClericLevel: () => 5 });
+	a.Modified[IE.IE_WIS] = 18;
+	a.applyBonusSpells();
+	assert.equal(sm0.SlotCountWithBonus, 3, "2 + WIS bonus[0]=1");
+	assert.equal(sm1.SlotCountWithBonus, 3, "1 + WIS bonus[1]=2");
+	// clearBonus resets to base
+	sb.clearBonus();
+	assert.equal(sm0.SlotCountWithBonus, 2);
+	// no cleric/druid level → no bonus
+	const sb2 = new Spellbook({ getBonusSpells: () => bonuses });
+	const sm2 = sb2.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
+	sm2.SlotCount = sm2.SlotCountWithBonus = 2;
+	const b = new Actor({ spellbook: sb2 }); // no getClericLevel → 0
+	b.Modified[IE.IE_WIS] = 18;
+	b.applyBonusSpells();
+	assert.equal(sm2.SlotCountWithBonus, 2, "no priest level → no bonus");
+});
+
+test("refreshEffects clears then re-applies bonus slots (Actor.cpp:2675,2873)", () => {
+	const bonuses = [1, 1, 1];
+	const sb = new Spellbook({ getBonusSpells: () => bonuses });
+	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
+	sm0.SlotCount = sm0.SlotCountWithBonus = 2;
+	const a = new Actor({ spellbook: sb, getClericLevel: () => 5 });
+	a.InternalFlags |= 1; // IF_INITIALIZED so refreshEffectsNow uses first=false
+	a.Modified[IE.IE_WIS] = 18;
+	a.BaseStats[IE.IE_WIS] = 18;
+	a.refreshEffectsNow();
+	// clearBonus reset to 2, then applyBonusSpells added 1 → 3 (not accumulated)
+	assert.equal(sm0.SlotCountWithBonus, 3, "cleared then re-applied once");
+	a.refreshEffectsNow();
+	assert.equal(sm0.SlotCountWithBonus, 3, "idempotent across refreshes");
 });

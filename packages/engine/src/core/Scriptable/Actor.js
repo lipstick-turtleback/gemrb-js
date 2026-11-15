@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 70% (partial) / 68% (partial)
+// Readiness: 71% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -32,7 +32,7 @@ import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IE_SPL } from "../Spell.js";
-import { HS_DEPLETE } from "../Spellbook.js";
+import { HS_DEPLETE, IE_SPELL_TYPE_PRIEST } from "../Spellbook.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
@@ -1578,7 +1578,7 @@ export class Actor extends Movable {
 			hasPlayerClass: () => false,
 			refreshPCStats: null,
 			updateAnimationID: null,
-			addBonusSpells: null,
+			addBonusSpells: (actor) => actor.applyBonusSpells(),
 			immobile: (actor, game) => actor.immobile(game),
 			checkPuppet: null,
 			// --- ValidTarget seams (Actor.cpp:6245) — game/animation law ---
@@ -1706,6 +1706,23 @@ export class Actor extends Movable {
 		return prev;
 	}
 
+	/**
+	 * AddBonusSpells (Actor.cpp:2721–2738) — priest WIS bonus spells. The IWD2
+	 * per-class casting-stat path rides a seam (the class system is a later slice).
+	 */
+	applyBonusSpells() {
+		const book = this.spellbook ?? this.services.spellbook;
+		if (!book) return;
+		const s = this.svc();
+		if (book.isIWDSpellBook()) {
+			s.addBonusSpellsIWD2?.(this, book);
+			return;
+		}
+		const cleric = s.getClericLevel?.(this) ?? 0;
+		const druid = s.getDruidLevel?.(this) ?? 0;
+		if (cleric || druid) book.bonusSpells(IE_SPELL_TYPE_PRIEST, this.Modified[IE.IE_WIS]);
+	}
+
 	/** applyHasteApr — the RefreshEffects haste tail (Actor.cpp:2837–2855). */
 	applyHasteApr() {
 		if (!(this.getStat(IE.IE_STATE_ID) & 0x8000)) return; // STATE_HASTED
@@ -1762,6 +1779,10 @@ export class Actor extends Movable {
 	refreshEffects(first = false, previous = null) {
 		const s = this.svc();
 		const prev = previous ?? this.PrevStats ?? this.BaseStats;
+
+		// 0. special cleanup (Actor.cpp:2670–2676): reset the bonus spell slots
+		// before the effects re-apply them (AddBonusSpells runs at the tail).
+		(this.spellbook ?? this.services.spellbook)?.clearBonus();
 
 		// 1. VVCs controlled by stats: effect_owned ones go inactive until re-added
 		if (s.vfxQueue) {

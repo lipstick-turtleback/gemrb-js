@@ -3614,12 +3614,13 @@
 				"packages/engine/test/batch78-cancast.test.js",
 				"packages/engine/test/batch79-casting-helpers.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
-				"packages/engine/test/stat-trigger-links.test.js"
+				"packages/engine/test/stat-trigger-links.test.js",
+				"packages/engine/test/batch59-spellbook.test.js"
 			],
-			"round": 588,
-			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588).",
+			"round": 590,
+			"notes": "stats/combat/damage/saves/effects + getters + caster levels + armor/spell-failure + elevation/script/dialog + attacks + ability AC + to-hit chain + encumbrance/armor-failure + kit/class/race names + verbal/sound/anims accessors; animation loading later stages + wildSurgeMods struct/WSTC + CheckSilenced/ConcentrationCheck + HandleCastingStance/CureInvisibility/ResetCommentTime/WMLevelMod GetAdjustedTime (haste/slow interval adjustment, Actor.cpp:11699, r582). ApplyEffectCopy (Actor.cpp:11622) + InterruptCasting field (r588). AddBonusSpells wired into RefreshEffects (clearBonus cleanup + applyBonusSpells priest WIS bonus, Actor.cpp:2675,2721,2873, r590).",
 			"purpose": "Creature stats, movement, equipment, effects, combat, and recovery.",
-			"portPercent": 70
+			"portPercent": 71
 		},
 		"core/Scriptable/Actor.h": {
 			"loc": 1116,
@@ -4085,7 +4086,7 @@
 			"wave": 1,
 			"status": "partial",
 			"purpose": "Known and memorized spells, level slots, charging, and casting stock.",
-			"round": 490,
+			"round": 590,
 			"tests": ["packages/engine/test/batch59-spellbook.test.js"],
 			"notes": "data structures + constants + page/slot bookkeeping + resref & spellid queries + LearnSpell/BonusSpells/ClearBonus/slot counts + Memorize/Unmemorize/Deplete/Remove + spellinfo + CopyFrom/SetCustomSpellInfo; ORDERED_KNOWN_SPELLS name ordering + dump debug later stages",
 			"portPercent": 85
@@ -6684,19 +6685,11 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 589,
+		"round": 590,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
 	"pending": [
-		{
-			"id": "spellbook-slot-model",
-			"priority": "P1",
-			"title": "Full spellbook slot model (book type/level/slots)",
-			"detail": "Copy-based memorization stands in for SlotCount/SlotCountWithBonus; prerequisite for AddBonusSpells application (Spellbook.cpp:660-688; WIS table lookup landed r297).",
-			"cites": ["Spellbook.cpp:660"],
-			"source": "gameplay-gap-review.md P2"
-		},
 		{
 			"id": "detect-illusion",
 			"priority": "P2",
