@@ -1246,3 +1246,19 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   `colors` map field. Four headless tests (`batch294-gamedata-colors.test.js`) pin
   them; law recorded in `specs/gamedata-tables.md`.
 - GameData.cpp portPercent 60 → 63 (stubs 11 → 8).
+
+## 2026-11-15 — round 672: Game SelectActor (Batch 295)
+
+- Ported `SelectActor` (`Game.cpp:575–640`), the engine-side selection primitive:
+  null-actor (de)select-all, single select/deselect with `SELECT_REPLACE` /
+  `SELECT_QUIET`, invalid-target rejection (`ValidTarget(GA_SELECT|GA_NO_DEAD)`),
+  NPC-area-viewer update, first-selection sound, `EF_SELECTION` (128) event and
+  the `Infravision` re-run. Added the `SELECT_NORMAL/REPLACE/QUIET` flags
+  (`Game.h:56–58`) and `EF_SELECTION`. Nine headless tests
+  (`batch295-game-selectactor.test.js`) pin it; law recorded in `specs/interaction.md`.
+- **Kept the int contract:** `Selectable.Select` takes an int upstream, so the port
+  passes `1`/`0` (not booleans) — `isSelected()` tests `Selected === 1`.
+- Scouted the dual-class chain (`GetActiveClass`→`IsDualInactive`→`IsDualSwap`) and
+  `GetMonkBonus`: blocked on unported tables (`dualSwap`, `classesiwd2`,
+  `mcwasflags`), deferred.
+- Game.cpp portPercent 74 → 75 (stubs 18 → 17).

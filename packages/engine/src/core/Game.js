@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 74% (partial) / 88% (partial)
+// Readiness: 75% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -10,7 +10,7 @@
 // Game.cpp world, registry and current-area slices.
 
 import { AREA_TYPE } from "@grb/core";
-import { IE } from "../includes/ie_stats.js";
+import { GA, IE } from "../includes/ie_stats.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FX_DURATION } from "./Effect.js";
@@ -28,6 +28,7 @@ import { IF, MAX_TRAVELING_DISTANCE, Scriptable } from "./Scriptable/Scriptable.
 const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_ACTION = 8; // Interface.h:157
 const EF_CONTROL = 1; // Interface.h:154
+const EF_SELECTION = 128; // Interface.h:161
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
 const WB_HASWEATHER = 0x200; // Game.h:97
 const regeneration = { name: "State:Regenerating", opcode: -1 };
@@ -1265,10 +1266,66 @@ export class Game extends Scriptable {
 	// RestPartyInternal is ported as the private #restPartyInternal above
 	// (private upstream); the round-650 public duplicate stub was removed (r659).
 
-	/** SelectActor (Game.cpp) — STUB, not yet ported. */
-	selectActor(actor, select, flags) {
-		console.warn("not implemented: Game.SelectActor");
-		return false;
+	/**
+	 * SelectActor (Game.cpp:575–640) — (de)select an actor, or all selectables
+	 * when `actor` is null. SELECT_REPLACE deselects the rest first; SELECT_QUIET
+	 * suppresses the selection event / sound. Updates the NPC-area viewer and
+	 * re-runs Infravision. Returns false only when the target is invalid.
+	 */
+	selectActor(actor, select, flags = SELECT_NORMAL) {
+		// actor not specified → (de)select all selectables
+		if (!actor) {
+			for (const selectee of this.selected) {
+				selectee.select(0);
+				selectee.setOver(false);
+			}
+			this.selected.length = 0;
+			if (select) {
+				this.getCurrentArea()?.selectActors();
+			}
+			if (!(flags & SELECT_QUIET)) {
+				this.services.setEventFlag?.(EF_SELECTION);
+			}
+			this.infravision();
+			return true;
+		}
+		if (select) {
+			if (!actor.validTarget(GA.SELECT | GA.NO_DEAD)) return false;
+			// deselect all actors first when exclusive
+			if (flags & SELECT_REPLACE) {
+				if (this.selected.length === 1 && actor.isSelected()) {
+					// already the only selected actor
+					return true;
+				}
+				this.selectActor(null, false, SELECT_QUIET);
+			} else if (actor.isSelected()) {
+				// already selected
+				return true;
+			}
+			actor.select(1);
+			this.selected.push(actor);
+			// potentially update the npc area index
+			const areaViewer = this.findPC(this.npcAreaViewed - 1);
+			if (areaViewer && !areaViewer.Selected) {
+				this.npcAreaViewed = actor.InParty - 1;
+			}
+			if (!(flags & SELECT_QUIET) && this.selected.length === 1) {
+				actor.playSelectionSound();
+			}
+		} else {
+			if (!actor.isSelected()) {
+				// already not selected
+				return true;
+			}
+			const i = this.selected.indexOf(actor);
+			if (i !== -1) this.selected.splice(i, 1);
+			actor.select(0);
+		}
+		if (!(flags & SELECT_QUIET)) {
+			this.services.setEventFlag?.(EF_SELECTION);
+		}
+		this.infravision();
+		return true;
 	}
 
 	/** SendHotKey (Game.cpp) — STUB, not yet ported. */
@@ -1294,3 +1351,7 @@ export const JP_JOIN = 1;
 export const JP_INITPOS = 2;
 export const JP_SELECT = 4;
 export const JP_OVERRIDE = 8;
+// SelectActor flags (Game.h:56–58).
+export const SELECT_NORMAL = 0x00;
+export const SELECT_REPLACE = 0x01; // deselect all others when selecting
+export const SELECT_QUIET = 0x02; // do not run the handler on selection change

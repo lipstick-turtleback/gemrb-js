@@ -1807,7 +1807,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "partial",
-			"round": 670,
+			"round": 672,
 			"tests": [
 				"packages/engine/test/journal.test.js",
 				"packages/engine/test/game-area.test.js",
@@ -1829,12 +1829,13 @@
 				"packages/engine/test/batch274-game-simple-methods.test.js",
 				"packages/engine/test/batch287-game-familiar-expiry.test.js",
 				"packages/engine/test/batch292-game-crtable.test.js",
-				"packages/engine/test/batch293-game-infravision.test.js"
+				"packages/engine/test/batch293-game-infravision.test.js",
+				"packages/engine/test/batch295-game-selectactor.test.js"
 			],
 			"target": "packages/engine/src/core/Game.js",
-			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations + GetFamiliar/SetFamiliar/ResolveItemExpiry + LoadCRTable (GetXPFromCR already ported) + Infravision; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648). GetFamiliar/SetFamiliar (Familiars[9]), ResolveItemExpiry (Game.cpp:1179,1184,292, r664). LoadCRTable moncrate grid (Game.cpp:1534, r669). Infravision party/racial/selection (Game.cpp:2156, r670).",
+			"notes": "party/map/time/rest/timestop + selection/reputation/XP + party management + JoinParty/LeaveParty + GetDream + journal delegation + GetGlobalTint + plane locations + GetFamiliar/SetFamiliar/ResolveItemExpiry + LoadCRTable (GetXPFromCR already ported) + Infravision + SelectActor; banter/weather later stages FamiliarOwner/familiarBlock fields (Game.h:276,283, r643). AdvanceTime door closing + day/night tileset transition + movie (Game.cpp:1480,1496, r648). GetFamiliar/SetFamiliar (Familiars[9]), ResolveItemExpiry (Game.cpp:1179,1184,292, r664). LoadCRTable moncrate grid (Game.cpp:1534, r669). Infravision party/racial/selection (Game.cpp:2156, r670). SelectActor + SELECT flags (Game.cpp:575, r672).",
 			"purpose": "Party state, area orchestration, time, scripted events, and rest.",
-			"portPercent": 74
+			"portPercent": 75
 		},
 		"core/Game.h": {
 			"loc": 508,
@@ -6722,7 +6723,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 671,
+		"round": 672,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

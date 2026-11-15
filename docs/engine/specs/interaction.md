@@ -187,3 +187,21 @@ round 74 each enabled verb queues the very opcode upstream would (Lock pick →
 `picklock`, Remove traps → the real `removetraps` opcode, Actions.cpp:2439–2518
 — law in [`doors.md`](doors.md) §12), so the queued-action stream matches
 TryToPick's dispatch whenever the menu gate is open.
+
+## 6. Engine selection law — `Game::SelectActor` (round 672, Batch 295)
+
+Pinned by `batch295-game-selectactor.test.js`. `SelectActor(actor, select, flags)`
+(`Game.cpp:575–640`) is the engine-side selection primitive the host rectangle /
+click paths drive:
+
+- **null actor** → (de)select all: clear the current selection (each `Select(0)` +
+  `SetOver(false)`), and if selecting, ask the area to `SelectActors()`.
+- **select** → reject invalid targets (`ValidTarget(GA_SELECT | GA_NO_DEAD)`);
+  `SELECT_REPLACE` first deselects the rest (a no-op if the actor is already the
+  only selection); otherwise an already-selected actor is a no-op. Then
+  `Select(1)`, push to `selected`, update the NPC-area viewer, and play the
+  selection sound only when it becomes the sole selection.
+- **deselect** → a non-selected actor is a no-op; otherwise remove from
+  `selected` and `Select(0)`.
+- Unless `SELECT_QUIET`, fire `EF_SELECTION` (128) and re-run `Infravision`.
+  `Select` takes an int (1/0), matching upstream `Selectable::Select(int)`.

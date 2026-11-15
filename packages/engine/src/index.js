@@ -118,6 +118,9 @@ export {
 	MAX_CRLEVEL,
 	ProtagonistMode,
 	RestChecks,
+	SELECT_NORMAL,
+	SELECT_QUIET,
+	SELECT_REPLACE,
 	SX,
 } from "./core/Game.js";
 export { GameData, SevenEyes, SpecialSpell, WS, WSB } from "./core/GameData.js";
