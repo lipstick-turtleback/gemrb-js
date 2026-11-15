@@ -1274,3 +1274,13 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   ported (PCStatStruct.js). Used the real `PCStatsStruct` in the test to verify
   total kill stats are preserved while chapter stats reset.
 - Game.cpp portPercent 75 → 76 (stubs 17 → 15).
+
+## 2026-11-15 — round 674: Game ApplyGlobalTint (Batch 297)
+
+- Ported `ApplyGlobalTint` (`Game.cpp:2227–2239`): folds the area global tint
+  (from the already-ported `GetGlobalTint`) into a blit tint/flags — `ShaderTint`
+  modulation when `COLOR_MOD` is set, else set `COLOR_MOD` and take the tint at
+  full alpha. The upstream `Color&`/`BlitFlags&` out-params become the returned
+  `{ tint, flags }`. Three headless tests (`batch297-game-globaltint.test.js`) pin
+  it; law recorded in `specs/rendering-order.md`.
+- Game.cpp portPercent 76 → 77 (stubs 15 → 14).

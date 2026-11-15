@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp core/Game.h
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
-// Readiness: 76% (partial) / 88% (partial)
+// Readiness: 77% (partial) / 88% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -30,6 +30,8 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "./Scriptable/Scriptable.js";
+import { BlitFlags } from "./Sprite2D.js";
+import { shaderTint } from "./Video/Pixels.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167
 const EF_ACTION = 8; // Interface.h:157
@@ -1119,9 +1121,26 @@ export class Game extends Scriptable {
 		return null;
 	}
 
-	/** ApplyGlobalTint (Game.cpp) — STUB, not yet ported. */
+	/**
+	 * ApplyGlobalTint (Game.cpp:2227–2239) — fold the area's global tint into a
+	 * blit tint/flags. With COLOR_MOD already set, modulate via ShaderTint;
+	 * otherwise set COLOR_MOD and take the global tint at full alpha. The
+	 * upstream `Color&`/`BlitFlags&` out-params become the returned
+	 * `{ tint, flags }`.
+	 */
 	applyGlobalTint(tint, flags) {
-		console.warn("not implemented: Game.ApplyGlobalTint");
+		const globalTint = this.getGlobalTint();
+		let outTint = tint;
+		let outFlags = flags;
+		if (globalTint) {
+			if (outFlags & BlitFlags.COLOR_MOD) {
+				shaderTint(globalTint, outTint);
+			} else {
+				outFlags |= BlitFlags.COLOR_MOD;
+				outTint = new Color(globalTint.r, globalTint.g, globalTint.b, 255);
+			}
+		}
+		return { tint: outTint, flags: outFlags };
 	}
 
 	/** ChangeSong (Game.cpp) — STUB, not yet ported. */

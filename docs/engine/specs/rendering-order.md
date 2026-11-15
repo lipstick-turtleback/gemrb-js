@@ -227,3 +227,12 @@ squared distance, snaps the out-param point) and `UpdateDoors`
 `Door.SetNewOverlay`, `Door.cpp:304–308`). `DrawOverlays` is the host rendering
 seam (rule 5) — the host blits the overlay lists; the engine only owns them.
 TileMap is now complete on the engine side.
+
+## Global tint application (round 674, Batch 297)
+
+`Game::ApplyGlobalTint` (`Game.cpp:2227–2239`, pinned by
+`batch297-game-globaltint.test.js`) folds the area's global tint (from
+`GetGlobalTint`: dream / night / dusk) into a blit tint + flags. If `COLOR_MOD`
+is already set it modulates via `ShaderTint` (`c = tint*c >> 8`, alpha kept);
+otherwise it sets `COLOR_MOD` and takes the global tint at full alpha (255). The
+upstream `Color&`/`BlitFlags&` out-params become the returned `{ tint, flags }`.
