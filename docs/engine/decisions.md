@@ -1944,3 +1944,14 @@ mechanical ports code-review-proven in rounds 709–723** from unchecked→revie
 353 unchecked, 80 reviewed, 0 verified.** Going forward every verification round must
   promote markers and/or fix code (no doc-only commits). Full suite (3195) + real-data +
   lint + web build stay green.
+
+## 2026-11-15 — round 725: verification — Actor combat/item/skill ports (+7 reviewed)
+
+First round under the two-tier convention. Reviewed 7 unchecked ports against Actor.cpp:
+GetWeapon, GetWeaponRange, GetHit (damage stance + being-hit VB + sleep wakeup), GetSkill
+(stat2skill + trained-skill ability bonus), GetFeat (feat bit → numeric stat),
+AddExperience (WIS/difficulty/favored bonus + TNO class XP + cap), ChargeItem
+(CHG_DAY/BREAK/NOSOUND + item animation). **All matched upstream — no bugs.** Promoted all
+7 unchecked→reviewed (removed 7 runtime warns, updated 7 JSDoc). Actor now 91 unchecked /
+87 reviewed; engine-wide 433 ports — 346 unchecked, 87 reviewed, 0 verified. Full suite
+(3195) + real-data + lint + web build stay green.

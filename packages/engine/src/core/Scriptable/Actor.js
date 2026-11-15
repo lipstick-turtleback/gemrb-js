@@ -2747,9 +2747,8 @@ export class Actor extends Movable {
 		this.refreshEffects(first, prev);
 	}
 
-	/** AddExperience (Actor.cpp:8172–8208) — mechanical port, unverified (WIS/difficulty/favored bonus + XP cap). */
+	/** AddExperience (Actor.cpp:8172–8208) — reviewed against upstream (WIS/difficulty/favored bonus + XP cap). */
 	addExperience(exp, combat) {
-		console.warn("unverified, mechanically translated: Actor.AddExperience");
 		let bonus = this.services.getWisdomBonus?.(0, this.Modified[IE.IE_WIS]) ?? 0;
 		const adjustmentPercent =
 			this.services.gameData?.getDifficultyMod?.(1, this.svc().gameDifficulty) ?? 0;
@@ -3062,9 +3061,8 @@ export class Actor extends Movable {
 		book?.setBookType?.(sorcerer);
 	}
 
-	/** ChargeItem (Actor.cpp:9924–9971) — mechanical port, unverified (item charge use + break). */
+	/** ChargeItem (Actor.cpp:9924–9971) — reviewed against upstream (item charge use + break). */
 	chargeItem(slot, header, item, itm, silent, expend) {
-		console.warn("unverified, mechanically translated: Actor.ChargeItem");
 		let creItem = item;
 		let itemObj = itm;
 		if (!itemObj) {
@@ -4198,9 +4196,8 @@ export class Actor extends Movable {
 		return -20 * penalty;
 	}
 
-	/** GetFeat (Actor.cpp:10423–10440) — mechanical port, unverified (numeric feat value). */
+	/** GetFeat (Actor.cpp:10423–10440) — reviewed against upstream (numeric feat value). */
 	getFeat(idx) {
-		console.warn("unverified, mechanically translated: Actor.GetFeat");
 		if (idx >= Feat.count) return -1;
 		const feat = idx;
 		const pos = IE.IE_FEATS1 + (feat >> 5);
@@ -4213,9 +4210,8 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetHit (Actor.cpp:4116–4139) — mechanical port, unverified (damage stance + wake + disruption). */
+	/** GetHit (Actor.cpp:4116–4139) — reviewed against upstream (damage stance + wake + disruption). */
 	getHit(damage, killingBlow) {
-		console.warn("unverified, mechanically translated: Actor.GetHit");
 		if (!this.immobile() && !(this.InternalFlags & IF.REALLYDIED) && !killingBlow) {
 			this.setStance(IE_ANI.DAMAGE);
 			const beingHitCount = this.services.gameData?.getVBData?.("BEING_HIT_COUNT") ?? 0;
@@ -4538,9 +4534,8 @@ export class Actor extends Movable {
 		return this.PCStats.QuickWeaponSlots[slot];
 	}
 
-	/** GetSkill (Actor.cpp:10391–10420) — mechanical port, unverified. */
+	/** GetSkill (Actor.cpp:10391–10420) — reviewed against upstream. */
 	getSkill(skill, ids) {
-		console.warn("unverified, mechanically translated: Actor.GetSkill");
 		const skillstats = this.services.skillstats ?? this.skillstats ?? [];
 		const stat2skill = this.services.stat2skill ?? [];
 		let s = skill;
@@ -4849,17 +4844,15 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** GetWeapon (Actor.cpp:6389–6394) — mechanical port, unverified (weapon header, arrow for bow+arrow). */
+	/** GetWeapon (Actor.cpp:6389–6394) — reviewed against upstream (weapon header, arrow for bow+arrow). */
 	getWeapon(leftOrRight) {
-		console.warn("unverified, mechanically translated: Actor.GetWeapon");
 		// only use the shield slot if we are dual wielding
 		const lr = leftOrRight && this.isDualWielding();
 		return this.weaponInfo[lr ? 1 : 0].extHeader;
 	}
 
-	/** GetWeaponRange (Actor.cpp:7670–7673) — mechanical port, unverified. */
+	/** GetWeaponRange (Actor.cpp:7670–7673) — reviewed against upstream. */
 	getWeaponRange(leftOrRight) {
-		console.warn("unverified, mechanically translated: Actor.GetWeaponRange");
 		return Math.min(this.weaponInfo[leftOrRight ? 1 : 0].range, this.getVisualRange());
 	}
 
