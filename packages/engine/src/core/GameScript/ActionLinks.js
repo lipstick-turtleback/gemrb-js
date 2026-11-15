@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: partial, unmeasured / 90% (partial)
+// Readiness: 26% (partial) / 90% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -23,9 +23,11 @@ import {
 	randomOrientation,
 } from "../Orientation.js";
 import { SearchmapPoint } from "../Region.js";
+import { MOD_TYPE } from "../Scriptable/Actor.js";
 import { IF, Scriptable } from "../Scriptable/Scriptable.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
-import { AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
+import { ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
+import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
 const { ST_ACTOR } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
@@ -613,6 +615,97 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) return;
 			runtime.tokenDictionary.set(action.string0Parameter, actor.getShortName());
+		},
+		0,
+	],
+	// Simple stat-change actions (Actions.cpp:211–540) — SetBase on the target.
+	...[
+		["changeenemyally", IE.IE_EA],
+		["changeallegiance", IE.IE_EA], // alias of ChangeEnemyAlly
+		["changegeneral", IE.IE_GENERAL],
+		["changerace", IE.IE_RACE],
+		["changeclass", IE.IE_CLASS],
+		["changespecifics", IE.IE_SPECIFIC],
+		["changegender", IE.IE_SEX],
+		["changealignment", IE.IE_ALIGNMENT],
+		["setfaction", IE.IE_FACTION],
+		["changefaction", IE.IE_FACTION], // pst alias
+		["setteam", IE.IE_TEAM],
+		["changeteam", IE.IE_TEAM], // pst alias
+		["sethp", IE.IE_HITPOINTS],
+	].map(([name, stat]) => [
+		name,
+		(sender, action, runtime) => {
+			const actor = statTarget(sender, action, runtime);
+			if (actor) actor.setBase(stat, action.int0Parameter);
+		},
+		0,
+	]),
+	// SetTeamBit (Actions.cpp:517–535) — set or clear team bits.
+	[
+		"setteambit",
+		(sender, action, runtime) => {
+			const actor = statTarget(sender, action, runtime);
+			if (!actor) return;
+			const team = actor.getStat(IE.IE_TEAM);
+			actor.setBase(
+				IE.IE_TEAM,
+				action.int1Parameter ? team | action.int0Parameter : team & ~action.int0Parameter,
+			);
+		},
+		0,
+	],
+	// ChangeStat (Actions.cpp:371–392) — OverrideStatsIDS + optional additive.
+	[
+		"changestat",
+		(sender, action, runtime) => {
+			const actor = statTarget(sender, action, runtime);
+			if (!actor) return;
+			let value = action.int1Parameter;
+			if (action.flags & ACF_PRECOMPILED) value = overrideStatsIDS(value, runtime.hasFeature);
+			if (action.int2Parameter === 1) value += actor.getBase(action.int0Parameter);
+			actor.setBase(action.int0Parameter, value);
+		},
+		0,
+	],
+	// ChangeStatGlobal (Actions.cpp:394–408) — value from a variable.
+	[
+		"changestatglobal",
+		(sender, action, runtime) => {
+			const actor = statTarget(sender, action, runtime);
+			if (!actor) return;
+			let value =
+				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
+				0;
+			if (action.int1Parameter === 1) value += actor.getBase(action.int0Parameter);
+			actor.setBase(action.int0Parameter, value);
+		},
+		0,
+	],
+	// SetHPPercent (Actions.cpp:466–483) — int1: percent of current, else of max.
+	[
+		"sethppercent",
+		(sender, action, runtime) => {
+			const actor = statTarget(sender, action, runtime);
+			if (!actor) return;
+			if (action.int1Parameter) {
+				actor.newBase(IE.IE_HITPOINTS, action.int0Parameter, MOD_TYPE.PERCENT);
+			} else {
+				actor.newBase(
+					IE.IE_HITPOINTS,
+					Math.trunc((actor.getStat(IE.IE_MAXHITPOINTS) * action.int0Parameter) / 100),
+					MOD_TYPE.ABSOLUTE,
+				);
+			}
+		},
+		0,
+	],
+	// AddHP (Actions.cpp:485–498).
+	[
+		"addhp",
+		(sender, action, runtime) => {
+			const actor = statTarget(sender, action, runtime);
+			if (actor) actor.newBase(IE.IE_HITPOINTS, action.int0Parameter, MOD_TYPE.ADDITIVE);
 		},
 		0,
 	],

@@ -2255,3 +2255,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (area-animation cycle when available, else actor stance) — 2 more test
   groups. Triggers.cpp 70% → 73%. CurrentAmmo/PCInStore/OnScreen deferred
   (QuerySlotEffects/FindSlot/current-store/viewport host seams).
+
+## 2026-11-15 — round 571: Actions.cpp assessment + stat-change actions (Batch 195)
+
+- Assessed Actions.cpp at 26% (~134 of 511 handlers wired): the movement/
+  orientation, DisplayString/PlaySound, dialog, journal, travel and variable
+  families were already ported; the remainder is creature creation, area
+  flags/rest, familiar, fade/teleport, MoveGlobal* and object manipulation.
+- Ported 18 stat-change actions (Actions.cpp:211–540) into ActionLinks.js via
+  the existing statTarget helper: ChangeEnemyAlly (+changeallegiance alias),
+  ChangeGeneral/Race/Class/Specifics/Gender/Alignment, SetFaction
+  (+changefaction), SetTeam (+changeteam), SetHP, SetTeamBit (set/clear bits),
+  ChangeStat (OverrideStatsIDS + optional additive), ChangeStatGlobal (value
+  from a variable), SetHPPercent (percent-of-current vs of-max) and AddHP —
+  3 more test groups. Reused Actor.newBase/MOD_TYPE and overrideStatsIDS.

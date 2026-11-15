@@ -1906,10 +1906,10 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 375,
+			"round": 571,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Direct NoAction/Continue/Wait/WaitSync/SmallWait/SetInterrupt + a 27-action batch (ActionLinks.js): DisplayString family, Face/FaceObject/ForceFacing, IncrementGlobal/GlobalSubGlobal, SetVisualRange, PlaySound, SetFaction/SetTeam/SetHP, SetSavedLocation, SetAreaScript, SetMusic, Start/EndCutSceneMode, GivePartyGold/DestroyPartyGold/TakePartyGold, SetToken/SetTokenGlobal/SetTokenObject. Presentation rides displayString/playSound/setCutSceneMode/goldFeedback/getString host seams. Variable writes/timers in VariableLinks.js; dialogue in DialogLinks.js. Remaining handlers open. TravelLinks.js ports LeaveArea/LUA/Force/Entry/Panic and MoveBetweenAreas aliases. Travel actions dispatch deferred NPC transfers through the effect queue. Point movement, run variants, timed movement and AddWayPoint dispatch. Flee variants, random walk/run/turn and RandomFly dispatch. Explore, UndoExplore, ExploreMapChunk, cutscene Face and SetVisualRange use direct fog state. Spawn point controls use the direct area model. Party and actor rest actions dispatch to the direct runtime.",
-			"portPercent": null
+			"notes": "~134 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team/HP/SetTeamBit/ChangeStat/ChangeStatGlobal/SetHPPercent/AddHP (r571). Remaining ~74%: creature creation (CreateCreature* family), area flags/rest, familiar, fade/teleport, MoveGlobal*, and the long tail of object-manipulation actions.",
+			"portPercent": 26
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -6681,7 +6681,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 570,
+		"round": 571,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

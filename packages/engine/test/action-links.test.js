@@ -305,3 +305,74 @@ DIALOG_IDS_ORDER 0 2 1`;
 	});
 	assert.deepEqual(calls, [[sender, 55, DSF.CONSOLE]], "DisplayString dispatched to the handler");
 });
+
+// ── stat-change action batch (round 571) ────────────────────────────────────
+
+test("ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team (Actions.cpp:211–540)", () => {
+	const a = mkActor({});
+	const r = rt({});
+	const cases = [
+		["changeenemyally", IE.IE_EA, 128],
+		["changeallegiance", IE.IE_EA, 200],
+		["changegeneral", IE.IE_GENERAL, 3],
+		["changerace", IE.IE_RACE, 5],
+		["changeclass", IE.IE_CLASS, 2],
+		["changespecifics", IE.IE_SPECIFIC, 7],
+		["changegender", IE.IE_SEX, 2],
+		["changealignment", IE.IE_ALIGNMENT, 0x11],
+		["setfaction", IE.IE_FACTION, 9],
+		["changefaction", IE.IE_FACTION, 10],
+		["setteam", IE.IE_TEAM, 4],
+		["changeteam", IE.IE_TEAM, 5],
+		["sethp", IE.IE_HITPOINTS, 30],
+	];
+	for (const [name, stat, value] of cases) {
+		handlers[name](a, act({ int0Parameter: value }), r);
+		assert.equal(a.getStat(stat), value, name);
+	}
+	// object target via objects[1]
+	const target = mkActor({});
+	const ro = rt({ target });
+	handlers.changeenemyally(a, act({ int0Parameter: 99, objects: [null, {}, null] }), ro);
+	assert.equal(target.getStat(IE.IE_EA), 99, "resolves object");
+	assert.equal(a.getStat(IE.IE_EA), 200, "sender unchanged");
+});
+
+test("SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)", () => {
+	const a = mkActor({ [IE.IE_TEAM]: 0b0010 });
+	const r = rt({});
+	// set bit 0b0100
+	handlers.setteambit(a, act({ int0Parameter: 0b0100, int1Parameter: 1 }), r);
+	assert.equal(a.getStat(IE.IE_TEAM), 0b0110);
+	// clear bit 0b0010
+	handlers.setteambit(a, act({ int0Parameter: 0b0010, int1Parameter: 0 }), r);
+	assert.equal(a.getStat(IE.IE_TEAM), 0b0100);
+	// ChangeStat absolute
+	handlers.changestat(a, act({ int0Parameter: IE.IE_STR, int1Parameter: 18, int2Parameter: 0 }), r);
+	assert.equal(a.getBase(IE.IE_STR), 18);
+	// ChangeStat additive (int2=1)
+	handlers.changestat(a, act({ int0Parameter: IE.IE_STR, int1Parameter: 2, int2Parameter: 1 }), r);
+	assert.equal(a.getBase(IE.IE_STR), 20);
+	// ChangeStatGlobal from a variable
+	const vars = mockVars();
+	vars.setVariable(null, "STRVAR", 15);
+	const rv = rt({ vars });
+	handlers.changestatglobal(
+		a,
+		act({ int0Parameter: IE.IE_STR, string0Parameter: "STRVAR", int1Parameter: 0 }),
+		rv,
+	);
+	assert.equal(a.getBase(IE.IE_STR), 15);
+});
+
+test("SetHPPercent/AddHP (Actions.cpp:466,485)", () => {
+	const a = mkActor({ [IE.IE_MAXHITPOINTS]: 40 });
+	a.setBase(IE.IE_HITPOINTS, 10);
+	const r = rt({});
+	// SetHPPercent int1=0 → absolute maxhp*int0/100 = 40*50/100 = 20
+	handlers.sethppercent(a, act({ int0Parameter: 50, int1Parameter: 0 }), r);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 20);
+	// AddHP additive +5
+	handlers.addhp(a, act({ int0Parameter: 5 }), r);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 25);
+});
