@@ -2726,9 +2726,18 @@ export class Actor extends Movable {
 		this.addVVCell(sca);
 	}
 
-	/** AddEffects (Actor.cpp) — STUB, not yet ported. */
+	/** AddEffects (Actor.cpp:2702–2718) — mechanical port, unverified (apply a moved effect queue). */
 	addEffects(fx) {
-		console.warn("not implemented: Actor.AddEffects");
+		console.warn("unverified, mechanically translated: Actor.AddEffects");
+		const first = !(this.InternalFlags & IF.INITIALIZED); // initialize base stats
+		const prev = this.resetStats(first);
+		fx.setOwner?.(this);
+		fx.addAllEffects?.(this, this.Pos);
+		this.spellStates = new Array(this.spellStatesSize).fill(0);
+		// also clear the spell bonuses just given, they will be recalculated below again
+		const book = this.spellbook ?? this.services.spellbook;
+		book?.clearBonus?.();
+		this.refreshEffects(first, prev);
 	}
 
 	/** AddExperience (Actor.cpp:8172–8208) — mechanical port, unverified (WIS/difficulty/favored bonus + XP cap). */
@@ -2789,19 +2798,53 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.ApplyClab");
 	}
 
-	/** ApplyClab2MC (Actor.cpp) — STUB, not yet ported. */
+	/** ApplyClab2MC (Actor.cpp:734–760) — mechanical port, unverified (multiclass clab application). */
 	applyClab2MC(clab, diff, remove, kitclass) {
-		console.warn("not implemented: Actor.ApplyClab2MC");
+		console.warn("unverified, mechanically translated: Actor.ApplyClab2MC");
+		let msk = 1;
+		const dualClassed = this.isDualClassed();
+		const classcount = this.services.classcount ?? 0;
+		for (let i = 1; i < classcount && msk <= this.multiclass; i++) {
+			if (!(this.multiclass & msk)) {
+				msk += msk;
+				continue;
+			}
+			const max = this.getLevelInClass(i);
+			// don't apply/remove the old kit clab if the kit is disabled
+			if (i === kitclass && !this.isKitInactive()) {
+				// in case of dc reactivation, we already removed the clabs on activation of new class
+				// so we shouldn't do it again as some of the effects could be permanent (oozemaster)
+				if (dualClassed) this.applyClab(clab, max, 2, 0);
+				else this.applyClab(clab, max, remove, diff);
+			} else {
+				this.applyClab((this.services.class2kits ?? [])[i]?.clab, max, remove, diff);
+			}
+			msk += msk;
+		}
 	}
 
-	/** ApplyExtraSettings (Actor.cpp) — STUB, not yet ported. */
+	/** ApplyExtraSettings (Actor.cpp:6225–6235) — mechanical port, unverified (modal feat spells). */
 	applyExtraSettings() {
-		console.warn("not implemented: Actor.ApplyExtraSettings");
+		console.warn("unverified, mechanically translated: Actor.ApplyExtraSettings");
+		if (!this.PCStats) return;
+		const featSpells = this.services.featSpells ?? [];
+		for (let mf = 0; mf < featSpells.length; mf++) {
+			if (featSpells[mf] && !isStar(featSpells[mf])) {
+				if (this.PCStats.ExtraSettings?.[mf]) {
+					this.services.applySpell?.(featSpells[mf], this, this, this.PCStats.ExtraSettings[mf]);
+				}
+			}
+		}
 	}
 
-	/** ApplyFeats (Actor.cpp) — STUB, not yet ported. */
+	/** ApplyFeats (Actor.cpp:6213–6223) — mechanical port, unverified (LUCommon scripted feats). */
 	applyFeats() {
-		console.warn("not implemented: Actor.ApplyFeats");
+		console.warn("unverified, mechanically translated: Actor.ApplyFeats");
+		const gui = this.services.getGUIScriptEngine?.();
+		if (!gui) return;
+		// apply scripted feats
+		if (this.InParty) gui.runFunction?.("LUCommon", "ApplyFeats", this.InParty, true);
+		else gui.runFunction?.("LUCommon", "ApplyFeats", this.getGlobalID(), true);
 	}
 
 	/** ApplyKit (Actor.cpp) — STUB, not yet ported. */

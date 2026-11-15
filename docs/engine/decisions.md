@@ -1690,3 +1690,14 @@ kit/class masks with IWD2 UMD), ChangeSorcererType (sorcerer-style book type), C
 CREVersion/IF/DAMAGE/MC_*/APP_* constants used with cites. Full suite (3195) + lint + web
 build stay green. Actor.cpp portPercent stays 99. Running totals: 411 mechanical ports,
 22 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 704: bulk mechanical translation — Actor (batch 21, effects/feats/clab)
+
+Continued the Actor bulk translation (owner strategy). **4 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): AddEffects (apply a moved effect queue + reset/refresh stats), ApplyFeats
+(LUCommon scripted feats via GUI script engine), ApplyExtraSettings (modal feat spells),
+ApplyClab2MC (multiclass clab application with dual-class reactivation handling).
+IF_INITIALIZED/CREVersion/class2kits used with cites. Full suite (3195) + lint + web
+build stay green. Actor.cpp portPercent stays 99. Running totals: 415 mechanical ports,
+18 untouched stubs (all in Actor.js).
