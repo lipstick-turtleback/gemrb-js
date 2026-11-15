@@ -3428,7 +3428,9 @@ export class Actor extends Movable {
 			case 2:
 				if (this.playedCommandSound) return;
 				this.playedCommandSound = true;
-				break; // intentional fallthrough in upstream; PST check below
+				// upstream falls through to case 3's PST check
+				if (this.svc().pstflags && RAND(1, 100) > 50) return;
+				break;
 			case 3:
 				// PST has 4 states and rare sounds
 				if (this.svc().pstflags && RAND(1, 100) > 50) return;

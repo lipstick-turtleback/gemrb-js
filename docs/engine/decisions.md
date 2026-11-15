@@ -1810,3 +1810,12 @@ calls (with args) across the Actor hierarchy, plus a review of the VVC/overlay p
    the undefined-method sweep is clean. Full suite (3195) + lint + web build green; real-data
    suite passed 8 consecutive runs (one transient assertion early on did not reproduce —
    rendering/service changes are not exercised by the headless sim tests).
+
+## 2026-11-15 — round 713: verification — Actor effect/action ports (fallthrough fix)
+
+Continued the verification phase. Reviewed AddEffects, ApplyClab, CommandActor,
+UseItemPoint, UseItem, AttackedBy, ApplyModal against Actor.cpp. **Found + fixed 1 bug:**
+CommandActor's `case 2` had a `break` that suppressed the upstream's intentional
+fallthrough into `case 3`'s PST rare-command-sound check; inlined the case-3 PST check into
+case 2 (biome noFallthroughSwitchClause forbids a bare fallthrough). All other reviewed
+ports matched upstream. Full suite (3195) + real-data + lint + web build stay green.
