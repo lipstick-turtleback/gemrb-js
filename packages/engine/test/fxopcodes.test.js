@@ -5449,3 +5449,85 @@ test("Spelltrap/AnimationIDModifier/DamageAnimation/AnimationOverrideData (FXOpc
 	// AnimationOverrideData: generic
 	assert.equal(D("AnimationOverrideData").fn(g, g, fx({})), FX_RESULT.APPLIED);
 });
+
+// ── find-familiar/familiar-marker/set-trap/alter-animation/cutscene2 (r643) ──
+
+test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), inCutSceneMode: () => false };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// FindFamiliar: no target → NOT_APPLIED
+	assert.equal(D("FindFamiliar").fn(null, null, fx({})), FX_RESULT.NOT_APPLIED);
+	// FindFamiliar: no area → APPLIED (delay)
+	const a = wiredActor(reg);
+	assert.equal(D("FindFamiliar").fn(a, a, fx({})), FX_RESULT.APPLIED);
+	// FindFamiliar: familiarBlock → NOT_APPLIED
+	const b = wiredActor(reg);
+	b.setMap({});
+	const bctx = { ...ctx, game: { familiarBlock: true } };
+	assert.equal(
+		buildFxOpcodes(bctx)
+			.find((d) => d.name === "FindFamiliar")
+			.fn(b, b, fx({})),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// FindFamiliar: alignment lookup (Parameter2=1, alignment 0)
+	const c = wiredActor(reg);
+	c.setMap({});
+	const familiars = [];
+	const cctx = {
+		...ctx,
+		game: { familiarBlock: false, protagonist: 2, getFamiliar: (al) => "FAM" + al, expansion: 0 },
+		getFamiliar: (o, t, fx2, res) => familiars.push(res),
+	};
+	buildFxOpcodes(cctx)
+		.find((d) => d.name === "FindFamiliar")
+		.fn(c, c, fx({ Parameter2: 1, Parameter1: 3 }));
+	assert.deepEqual(familiars, ["FAM3"]);
+	// FamiliarMarker: no STATE_NOSAVE → familiarBlock=true
+	const d = wiredActor(reg);
+	const dgame = { familiarBlock: false, expansion: 0 };
+	const dctx = { ...ctx, game: dgame };
+	assert.equal(
+		buildFxOpcodes(dctx)
+			.find((x) => x.name === "FamiliarMarker")
+			.fn(d, d, fx({ Parameter1: 2, FirstApply: 0 })),
+		FX_RESULT.APPLIED,
+	);
+	assert.equal(dgame.familiarBlock, true);
+	// FamiliarMarker: STATE_NOSAVE → familiarBlock=false
+	const e = wiredActor(reg);
+	e.stateSet(IE.STATE_NOSAVE);
+	const egame = { familiarBlock: true, expansion: 0 };
+	const ectx = { ...ctx, game: egame };
+	assert.equal(
+		buildFxOpcodes(ectx)
+			.find((x) => x.name === "FamiliarMarker")
+			.fn(e, e, fx({ Parameter1: 2 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(egame.familiarBlock, false);
+	// SetTrap: no map → NOT_APPLIED
+	const f = wiredActor(reg);
+	assert.equal(D("SetTrap").fn(f, f, fx({})), FX_RESULT.NOT_APPLIED);
+	// SetTrap: trap limit → NOT_APPLIED
+	const g = wiredActor(reg);
+	g.setMap({});
+	const gctx = { ...ctx, getTrapCount: () => 5, gameData: { getTrapLimit: () => 5 } };
+	assert.equal(
+		buildFxOpcodes(gctx)
+			.find((x) => x.name === "SetTrap")
+			.fn(g, g, fx({})),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// AlterAnimation: no map → NOT_APPLIED
+	assert.equal(D("AlterAnimation").fn(f, f, fx({})), FX_RESULT.NOT_APPLIED);
+	// CutScene2: cutscene → NOT_APPLIED
+	const cs = { ...ctx, inCutSceneMode: () => true };
+	assert.equal(
+		buildFxOpcodes(cs)
+			.find((x) => x.name === "CutScene2")
+			.fn(f, f, fx({})),
+		FX_RESULT.NOT_APPLIED,
+	);
+});

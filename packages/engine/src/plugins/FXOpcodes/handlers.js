@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 93% (partial)
+// Readiness: 94% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4141,6 +4141,102 @@ function fxDamageAnimation(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_find_familiar (op 0xc0, FXOpcodes.cpp:5665) — the alignment-based familiar
+// lookup; the GetFamiliar summon rides a seam.
+function fxFindFamiliar(owner, target, fx, ctx) {
+	if (!target || !owner) return FX_RESULT.NOT_APPLIED;
+	if (!target.getCurrentArea()) return FX_RESULT.APPLIED; // delay until area
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (game?.familiarBlock) {
+		ctx.displayFamiliarBlock?.(target);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	// the protagonist is ALWAYS in the first slot
+	if (game?.protagonist !== 2 /* Team */ && game?.getPC(0, false) !== target) {
+		ctx.displayFamiliarProtagonistOnly?.(target);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.Parameter2 !== 2) {
+		let alignment;
+		if (fx.Parameter2 === 1) {
+			alignment = fx.Parameter1;
+		} else {
+			alignment = target.getStat(IE.IE_ALIGNMENT);
+			alignment = ((alignment & IE.AL_LC_MASK) >> 4) * 3 + (alignment & IE.AL_GE_MASK) - 4;
+		}
+		if (alignment > 8) return FX_RESULT.NOT_APPLIED;
+		const base = game?.getFamiliar?.(alignment) ?? "";
+		// ToB familiars: appending 25 breaks the quasit/fairy dragon/dust mephit
+		fx.Resource = game?.expansion === 5 /* GAME_TOB */ ? `${base.slice(0, 6)}25` : base;
+		fx.Parameter2 = 2;
+	}
+	ctx.getFamiliar?.(owner, target, fx, fx.Resource);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_familiar_marker (op 0xc4, FXOpcodes.cpp:5762) — the ToB familiar upgrade +
+// the familiar block/owner bookkeeping.
+function fxFamiliarMarker(_o, target, fx, ctx) {
+	if (!target) return FX_RESULT.NOT_APPLIED;
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	// upgrade familiar to ToB version
+	if (fx.Parameter1 !== 2 && game?.expansion === 5 /* GAME_TOB */) {
+		const resource = `${target.getScriptName().slice(0, 6)}25`;
+		fx.Parameter1 = 2; // trigger the upgrade only once
+		const fam = ctx.getFamiliar?.(null, target, fx, resource);
+		if (fam) {
+			target.destroySelf?.();
+			return FX_RESULT.NOT_APPLIED;
+		}
+	}
+	if (!target.stateGet(IE.STATE_NOSAVE)) {
+		if (game) game.familiarBlock = true;
+		if (fx.FirstApply) {
+			const master = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+			if (master?.InParty && game) game.FamiliarOwner = master.InParty - 1;
+		}
+		return FX_RESULT.APPLIED;
+	}
+	if (game) game.familiarBlock = false;
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_area_effect (op 0xfc "SetTrap", FXOpcodes.cpp:7061) — the trap-limit /
+// under-attack guards; the trap placement rides a seam.
+function fxSetTrap(owner, target, fx, ctx) {
+	const map = target.getCurrentArea();
+	if (!map || !owner) return FX_RESULT.NOT_APPLIED;
+	if (ctx.getTrapCount?.(map) + 1 > (ctx.gameData?.getTrapLimit?.(owner) ?? 0)) {
+		ctx.displayNoMoreTraps?.(target);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (ctx.getNearestEnemyOf?.(map, target)) {
+		ctx.displayMayNotSetTrap?.(target);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	ctx.placeTrap?.(owner, target, fx, map);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_alter_animation (op 0x153, FXOpcodes.cpp:8568) — alter matching area
+// animations; the animation iteration rides a seam.
+function fxAlterAnimation(owner, _target, fx, ctx) {
+	const map = owner.getCurrentArea();
+	if (!map) return FX_RESULT.NOT_APPLIED;
+	ctx.alterAreaAnimations?.(owner, map, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_cutscene2 (op 0x152, FXOpcodes.cpp:7767) — the cutscene saved-locations
+// modes; the location handling rides a seam.
+function fxCutScene2(_o, _target, fx, ctx) {
+	if (ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
+	const game = ctx.game;
+	if (!game) return FX_RESULT.NOT_APPLIED;
+	ctx.runCutScene2?.(game, fx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4815,6 +4911,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("AnimationIDModifier", wrap(fxAnimationId), 0),
 		makeEffectDesc("DamageAnimation", wrap(fxDamageAnimation), 0),
 		makeEffectDesc("AnimationOverrideData", wrap(fxGenericEffect), 0),
+		makeEffectDesc("FindFamiliar", wrap(fxFindFamiliar), EFFECT_FLAGS.TAMING),
+		makeEffectDesc("FamiliarMarker", wrap(fxFamiliarMarker), 0),
+		makeEffectDesc("SetTrap", wrap(fxSetTrap), 0),
+		makeEffectDesc("AlterAnimation", wrap(fxAlterAnimation), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("CutScene2", wrap(fxCutScene2), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

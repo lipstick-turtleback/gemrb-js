@@ -3056,3 +3056,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   PlayDamageAnimation seam with the Parameter1 gemrb extension + PST critical
   high-byte), and AnimationOverrideData (generic) — 1 more test group.
   FXOpcodes.cpp 351/377 (93%).
+
+## 2026-11-15 — round 643: familiar/set-trap/alter-animation/cutscene (Batch 267)
+
+- Added the Game FamiliarOwner/familiarBlock fields (Game.h:276,283) and ported
+  5 opcodes: FindFamiliar (0xc0, the familiar-block/protagonist guards + the
+  alignment-based familiar lookup with the ToB "25" suffix quirk, GetFamiliar
+  seam), FamiliarMarker (0xc4, the ToB upgrade + familiar block/owner
+  bookkeeping), SetTrap (0xfc, the trap-limit/under-attack guards + placement
+  seam), AlterAnimation (0x153, the area-animation alteration seam), CutScene2
+  (0x152, the cutscene saved-locations seam) — 1 more test group. FXOpcodes.cpp
+  356/377 (94%).

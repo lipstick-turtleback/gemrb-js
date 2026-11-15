@@ -80,6 +80,9 @@ export class Game extends Scriptable {
 		this.realTime = 0;
 		this.controlStatus = 0;
 		this.expansion = 0;
+		// Game.h:276,283 — familiar ownership/block (IWDEE).
+		this.FamiliarOwner = 0;
+		this.familiarBlock = false;
 		// Game.h:238–261 — recent combat, party limits and reputation (×10).
 		this.combatCounter = 0;
 		this.partyAttack = false;
