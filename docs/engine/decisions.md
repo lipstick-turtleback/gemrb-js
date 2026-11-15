@@ -1867,3 +1867,13 @@ no-op bugs there. Reviewed GetDefense/GetTotalArmorFailure/GetArmorSkillPenalty 
 **Fixed 1 omission:** GetEncumbranceFactor dropped the upstream HalfSpeed/CantMove feedback
 messages; restored them (FT_STATES-gated displayConstantStringName). Full suite (3195) +
 real-data + lint + web build stay green.
+
+## 2026-11-15 — round 718: verification — Actor sound-playback ports (clean batch)
+
+Continued the verification phase. Reviewed 6 sound-playback ports side-by-side with
+Actor.cpp: PlayHitSound (dmgtypes SOUND column + PST resdata armor levels + IWD2 armor
+mapping), PlaySwingSound (attack VB + stance-specific melee/shoot VBs), PlayArmorSound
+(footstep/pc/combat gating), PlayWarCry, PlaySelectionSound (frequency slider + rare-select
+chance), PlayExistenceSounds (existence-delay random window + audible-range gating). **All
+matched upstream — no bugs found.** No code changes; full suite (3195) + real-data + lint +
+web build stay green.
