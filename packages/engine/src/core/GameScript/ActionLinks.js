@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 48% (partial) / 91% (partial)
+// Readiness: 50% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2616,6 +2616,84 @@ export const actionLinksBatch = [
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(action.int0Parameter, BitOp.NAND);
+		},
+		0,
+	],
+	// GlobalBOr (Actions.cpp:3503–3509) — unverified, mechanically translated:
+	[
+		"globalbor",
+		(sender, action, runtime) => {
+			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v | action.int0Parameter);
+		},
+		0,
+	],
+	// GlobalBOrGlobal (Actions.cpp:3476–3483) — unverified, mechanically translated:
+	[
+		"globalborglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 | v2);
+		},
+		0,
+	],
+	// GlobalMax (Actions.cpp:3527–3533) — unverified, mechanically translated:
+	[
+		"globalmax",
+		(sender, action, runtime) => {
+			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			if (v > action.int0Parameter)
+				runtime.variables.setVariable(sender, action.string0Parameter, v);
+		},
+		0,
+	],
+	// GlobalMaxGlobal (Actions.cpp:3577–3584) — unverified, mechanically translated:
+	[
+		"globalmaxglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			if (v1 < v2) runtime.variables.setVariable(sender, action.string0Parameter, v2);
+		},
+		0,
+	],
+	// GlobalMin (Actions.cpp:3535–3541) — unverified, mechanically translated:
+	[
+		"globalmin",
+		(sender, action, runtime) => {
+			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			if (v < action.int0Parameter)
+				runtime.variables.setVariable(sender, action.string0Parameter, v);
+		},
+		0,
+	],
+	// GlobalMinGlobal (Actions.cpp:3586–3593) — unverified, mechanically translated:
+	[
+		"globalminglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			if (v1 > v2) runtime.variables.setVariable(sender, action.string0Parameter, v2);
+		},
+		0,
+	],
+	// GlobalXor (Actions.cpp:3519–3525) — unverified, mechanically translated:
+	[
+		"globalxor",
+		(sender, action, runtime) => {
+			const v = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v ^ action.int0Parameter);
+		},
+		0,
+	],
+	// GlobalXorGlobal (Actions.cpp:3494–3501) — unverified, mechanically translated:
+	[
+		"globalxorglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 ^ v2);
 		},
 		0,
 	],

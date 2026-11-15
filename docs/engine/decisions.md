@@ -2195,3 +2195,11 @@ defer: upstream WorldMap::SetAreaStatus(areaName,Bits,Op) = GetArea(areaName)→
 which maps to the JS worldmap.getArea(resref).setAreaStatus(bits, BitOp.OR/NAND) (host worldmap
 seam). Verified no dupes/prefix-shadow. Actions.cpp portPercent 47→48 (~240/511). Full suite
 (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 746: transcription push — global variable bit/max/min/xor batch (+8)
+
+Transcribed +8 unchecked global-variable handlers: GlobalBOr/GlobalBOrGlobal (bit OR),
+GlobalXor/GlobalXorGlobal (bit XOR), GlobalMax/GlobalMaxGlobal, GlobalMin/GlobalMinGlobal
+(conditional set, faithful to the upstream's set-only-if comparisons). Ordered each shorter
+name before its *Global variant (prefix audit clean). Actions.cpp portPercent 48→50
+(~248/511) — halfway through the action table. Full suite (3195) + real-data + lint + web green.
