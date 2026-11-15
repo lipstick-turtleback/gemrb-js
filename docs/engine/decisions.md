@@ -1961,7 +1961,7 @@ AddExperience (WIS/difficulty/favored bonus + TNO class XP + cap), ChargeItem
 Owner pressed on what the numbers mean; corrected two misleading framings and made the
 report honest. (1) **No missing methods ≠ 100% structural coverage.** Confirmed 0
 `not implemented:` stubs remain, but the 33 `STUB, not yet ported` JSDoc labels
-(32 GameControl.js + 1 Map.js) were *stale* — those bodies are mechanical ports; relabeled
+(32 GameControl.js + 1 Map.js) were _stale_ — those bodies are mechanical ports; relabeled
 them `mechanical port, unverified`. Engine-wide structural coverage is **83.6% LOC, with
 21,113 LOC (16.4%) still un-transcribed** in the 57 partial files ("Remaining realistic").
 (2) **Verification ≠ the LOC figure.** Of the 433 bulk-translated methods only ~22% are
@@ -1972,3 +1972,20 @@ proven, ~78% unverified, 0 test-pinned — NOT "85% verified / 15% unverified". 
 IsInvisibleTo, IsKitInactive, IsReverseToHit, HasBodyHeat, HasFeat, CheckCleave) — all match
 upstream. Engine-wide now 433 ports — 338 unchecked, 95 reviewed, 0 verified. Full suite
 (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 727: owner directive — finish ALL transcription first, verify after
+
+**Owner directive (supersedes the verify-as-we-go flow):** finish mechanically transcribing
+100% of the code/methods first, mark every new port unchecked/unverified, and only once
+everything is transcribed start checking them one by one. Paused the Actor verification
+sweep and mapped the remaining transcription work: **21,115 LOC across 57 partial files**,
+biggest first — Actions.cpp (5887 rem, 26%), Interface.cpp (2876, 33%), GSUtils.cpp (1527,
+44%), CharAnimations.cpp (1364, 55%), Triggers.cpp (1325, 73%). Learned the partial-file
+structure differs from Actor.js: action handlers are `[name, handler, flags]` entries in
+ActionLinks.js (`actionLinksBatch`, spread by ScriptTables.js:230), not per-method stubs;
+the unported ones are simply absent. Built the authoritative upstream name→function map
+from GameScript.cpp:487–1120 and diffed against registered handlers. **Transcribed +9
+unchecked action handlers** (AddFeat, AddKit, AddGlobals, AdvanceTime, Ally, Calm,
+BattleSong, FindTraps, Hide) into ActionLinks.js, each marked `unverified, mechanically
+translated:`. Actions.cpp portPercent 26→28. Full suite (3195) + real-data + lint + web
+build stay green. Next: continue the biggest-first transcription batches.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 26% (partial) / 91% (partial)
+// Readiness: 28% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -15,6 +15,7 @@
 
 import { IE } from "../../includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
+import { FX_DURATION } from "../Effect.js";
 import { GFFlags } from "../globals.js";
 import {
 	clampToOrientation,
@@ -23,7 +24,7 @@ import {
 	randomOrientation,
 } from "../Orientation.js";
 import { SearchmapPoint } from "../Region.js";
-import { MOD_TYPE } from "../Scriptable/Actor.js";
+import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { IF, Scriptable } from "../Scriptable/Scriptable.js";
 import { paramCopyNoOverride } from "./GSUtils.js";
 import { ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
@@ -706,6 +707,90 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const actor = statTarget(sender, action, runtime);
 			if (actor) actor.newBase(IE.IE_HITPOINTS, action.int0Parameter, MOD_TYPE.ADDITIVE);
+		},
+		0,
+	],
+	// AddFeat (Actions.cpp:6977–6993) — unverified, mechanically translated:
+	[
+		"addfeat",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			let value = action.int1Parameter;
+			if (!value) value = 1; // default is increase by 1
+			const feat = action.int0Parameter;
+			value += actor.getFeat(feat);
+			actor.setFeatValue(feat, value); // SetFeatValue handles edges
+		},
+		0,
+	],
+	// AddKit (Actions.cpp:7033–7045) — unverified, mechanically translated:
+	[
+		"addkit",
+		(sender, action) => {
+			const scr = asActor(sender);
+			if (!scr) return;
+			scr.applyKit(true); // remove previous kit stuff
+			scr.setBase(IE.IE_KIT, action.int0Parameter);
+			scr.applyKit(false); // adds the current level abilities
+		},
+		0,
+	],
+	// AddGlobals (Actions.cpp:3410–3415) — unverified, mechanically translated:
+	[
+		"addglobals",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter, "GLOBAL") ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter, "GLOBAL") ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 + v2, "GLOBAL");
+		},
+		0,
+	],
+	// AdvanceTime (Actions.cpp:5496–5500) — unverified, mechanically translated:
+	[
+		"advancetime",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			game?.advanceTime?.(action.int0Parameter * (game?.time?.defaultTicksPerSec ?? 15));
+			game?.resetPartyCommentTimes?.();
+		},
+		0,
+	],
+	// Ally (Actions.cpp:885–894) — unverified, mechanically translated:
+	[
+		"ally",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor || actor.getBase(IE.IE_EA) === IE.EA_FAMILIAR) return;
+			const charm = actor.fxqueue.svc().resolveEffect({ name: "State:Charmed", opcode: -1 });
+			actor.fxqueue.removeAllEffects(charm);
+			actor.setBase(IE.IE_EA, IE.EA_ALLY);
+		},
+		0,
+	],
+	// Calm (Actions.cpp:5081–5091) — unverified, mechanically translated:
+	[
+		"calm",
+		(sender) => {
+			const act = asActor(sender);
+			if (!act) return;
+			const ref = act.fxqueue.svc().resolveEffect({ name: "Cure:Berserk", opcode: -1 });
+			const fx = act.fxqueue.createEffect(ref, 0, 0, FX_DURATION.INSTANT_PERMANENT);
+			if (fx) act.services.applyEffect?.(fx, act, sender);
+		},
+		0,
+	],
+	// BattleSong (Actions.cpp:6015–6022) — unverified, mechanically translated:
+	["battlesong", (sender) => asActor(sender)?.setModal(Modal.BattleSong), 0],
+	// FindTraps (Actions.cpp:6024–6031) — unverified, mechanically translated:
+	["findtraps", (sender) => asActor(sender)?.setModal(Modal.DetectTraps), 0],
+	// Hide (Actions.cpp:6033–6043) — unverified, mechanically translated:
+	[
+		"hide",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (actor.tryToHide()) actor.setModal(Modal.Stealth);
 		},
 		0,
 	],

@@ -1923,10 +1923,10 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 571,
+			"round": 727,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "~134 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team/HP/SetTeamBit/ChangeStat/ChangeStatGlobal/SetHPPercent/AddHP (r571). Remaining ~74%: creature creation (CreateCreature* family), area flags/rest, familiar, fade/teleport, MoveGlobal*, and the long tail of object-manipulation actions.",
-			"portPercent": 26
+			"notes": "~143 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family ChangeEnemyAlly/General/Race/Class/Specifics/Gender/Alignment/Faction/Team/HP/SetTeamBit/ChangeStat/ChangeStatGlobal/SetHPPercent/AddHP (r571). r727 began the finish-all-transcription push (owner directive): +9 unchecked mechanical handlers AddFeat/AddKit/AddGlobals/AdvanceTime/Ally/Calm/BattleSong/FindTraps/Hide. Remaining ~72%: creature creation (CreateCreature* family), area flags/rest, familiar, fade/teleport, MoveGlobal*, attack/spell actions, and the long tail of object-manipulation actions.",
+			"portPercent": 28
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -6727,7 +6727,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 726,
+		"round": 727,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},
