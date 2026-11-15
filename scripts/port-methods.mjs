@@ -62,8 +62,9 @@ function jsMethods(target) {
 		const jsPath = join(ROOT, part);
 		if (!existsSync(jsPath)) continue;
 		const src = readFileSync(jsPath, "utf8");
-		// class methods (tab-indented), incl. async/get/set/static
-		const methodRe = /^\t(?:async\s+|static\s+|get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\(/gm;
+		// class methods (tab-indented), incl. async/get/set/static and #private
+		// (private upstream methods ported as #name count as implemented)
+		const methodRe = /^\t(?:async\s+|static\s+|get\s+|set\s+)?#?([A-Za-z_$][\w$]*)\s*\(/gm;
 		for (const m of src.matchAll(methodRe)) if (!JS_KEYWORDS.has(m[1])) names.add(m[1]);
 		// exported / top-level functions
 		const fnRe = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/gm;

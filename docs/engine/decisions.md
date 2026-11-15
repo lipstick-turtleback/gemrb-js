@@ -919,3 +919,33 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   `DecreaseParam3OfEffect` with queue-order absorption and the signed `int`
   return (`EffectQueue.cpp:1850–1883`). Three headless tests exercise the
   queue with a bound `OpcodeRegistry`.
+
+## 2026-11-15 — round 652: Inventory launcher/ammunition lookups (Batch 275)
+
+- Ported the four ranged finders on the existing private `#getItemPointer`
+  helper: `FindRangedProjectile` (header-0 qualifier scan of the quiver
+  interval, relative equipped code, `IW_NO_EQUIPPED` miss), `FindTypedRangedWeapon`
+  (bow / zero-charge-projectile launcher by qualifier, absolute slot),
+  `FindSlotRangedWeapon` (ammo slot → its launcher) and `FindRangedWeapon`
+  (equipped-ammo → launcher) (`Inventory.cpp:1095–1164`). Seven headless tests
+  (`batch275-inventory-ranged.test.js`) pin them with the real BG2 slot layout.
+- **Removed the generated public `getItemPointer` stub** — upstream is private
+  (`Inventory.h:364`) and already ported as `#getItemPointer`; no public callers
+  exist. `FindRangedProjectile` is private upstream (`Inventory.h:360`) but kept
+  visible until its `KillSlot`/`EquipItem` callers land (documented in the spec).
+- **Dug the BG2 slot numbering** (`unhardcoded/bg2/slottype.2da`, dispatched by
+  `Interface.cpp:2771–2800`): quiver slots 11–14 sit _below_ melee slots 35–38,
+  so ammo equipped codes `slot − SLOT_MELEE` are negative — the sign that
+  `FindRangedWeapon`'s `Equipped >= 0 → fist` guard tests. Recorded in
+  `specs/inventory.md` with `Interface.h:222–225` EFFECT cites.
+- **Tooling fix:** the method census (`port-methods.mjs`) and stub generator
+  (`port-stubs.mjs`) now count `#private` methods as implemented (regex `#?`),
+  so private upstream helpers ported as `#name` no longer read as gaps or get
+  duplicate public stubs. Inventory census stays 87/87, 0 new stubs.
+- Inventory.cpp portPercent 54 → 57.
+- **Biome config (owner request):** silenced `correctness/noUnusedVariables`,
+  `noUnusedImports` and `noUnusedFunctionParameters` in `biome.json` for now —
+  the round-650 not-implemented stub skeleton carries real upstream signatures
+  whose params/imports are unused until the bodies land (917 warnings, almost
+  all stub params). Re-enable once the stubs are filled. `biome.json` is strict
+  JSON (no comments), so the rationale lives here. Gate stays green.

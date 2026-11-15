@@ -194,6 +194,25 @@ and `null` for misses, with lifetime owned by the resource cache.
   returns `SLOT_FIST` when `Equipped` is nonnegative and otherwise feeds
   `GetEquippedSlot()` to `FindSlotRangedWeapon` (`Inventory.cpp:1115–1138`).
 
+**Why ammo equipped codes are negative (BG2 slot numbering).** The slot
+indices come from `slottype.2da`'s row names, dispatched by the EFFECT column
+(`Interface.cpp:2771–2800`; `SLOT_EFFECT_FIST=2 / MAGIC=3 / MELEE=4 /
+MISSILE=5`, `Interface.h:222–225`). In BG2 (`unhardcoded/bg2/slottype.2da`)
+the quiver slots are rows **11–14** (EFFECT 5) while the melee weapon slots are
+rows **35–38** (EFFECT 4); fist is row 10, magic row 34. Because the quivers
+are numbered _below_ `SLOT_MELEE=35`, an ammo equipped code `slot − SLOT_MELEE`
+(e.g. `11 − 35 = −24`) is **negative**, while a melee weapon code is `0..3`.
+That sign is exactly what `FindRangedWeapon`'s `Equipped >= 0 → SLOT_FIST`
+guard tests, and `GetEquippedSlot()` adds `SLOT_MELEE` back to recover the
+quiver slot for a negative code.
+
+Ported round 652 (Batch 275): all four finders live in `Inventory.js` on the
+private `#getItemPointer` helper and are pinned headlessly by
+`batch275-inventory-ranged.test.js` using the real BG2 numbering.
+`FindRangedProjectile` is private upstream (`Inventory.h:360`) but kept visible
+in the port until its `KillSlot`/`EquipItem` callers land. The generated public
+`getItemPointer` duplicate was removed (the private helper is the counterpart).
+
 ## Creature inventories at area boot
 
 `CREImporter::ReadInventory` reads the saved item indices before the two

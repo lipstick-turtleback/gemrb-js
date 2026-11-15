@@ -45,7 +45,8 @@ const JS_KEYWORDS = new Set([
 	"function",
 	"constructor",
 ]);
-const METHOD_RE = /^\t(?:async\s+|static\s+|get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\(/gm;
+// #private methods count as implemented (private upstream → #name in the port)
+const METHOD_RE = /^\t(?:async\s+|static\s+|get\s+|set\s+)?#?([A-Za-z_$][\w$]*)\s*\(/gm;
 function methodsInSrc(src) {
 	const names = new Set();
 	for (const m of src.matchAll(METHOD_RE)) if (!JS_KEYWORDS.has(m[1])) names.add(m[1]);

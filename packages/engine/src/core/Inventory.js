@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Inventory.cpp core/Inventory.h
 // Purpose: Inventory implementation for core engine behavior.
-// Readiness: 54% (partial) / 57% (partial)
+// Readiness: 57% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -132,7 +132,7 @@ import { IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
 import { GFFlags, setBits } from "./globals.js";
-import { IE_ITEM, IE_ITEM_RECHARGE } from "./Item.js";
+import { IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT } from "./Item.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---
@@ -949,6 +949,73 @@ export class Inventory {
 		return -1;
 	}
 
+	// --- launcher/ammunition lookups (round 652, Batch 275) ---
+	// Upstream frees each loaded Item via gamedata->FreeItem after the read;
+	// that is RCCache plumbing — the engine cache owns the lifetime, so the
+	// port only loads (same convention as the round-540 queries above).
+
+	/**
+	 * FindRangedProjectile (Inventory.cpp:1095–1115) — first quiver whose
+	 * header-0 ProjectileQualifier intersects the mask; returns the equipped
+	 * code relative to SLOT_MELEE, IW_NO_EQUIPPED on a miss.
+	 * Private upstream (Inventory.h:360); kept visible so the headless pin
+	 * can exercise it until the KillSlot/EquipItem callers land.
+	 */
+	findRangedProjectile(type) {
+		for (let i = SLOT_RANGED; i <= LAST_RANGED; i++) {
+			const ptr = this.#getItemPointer(i);
+			if (!ptr) continue;
+			const extHeader = ptr.item.getExtHeader(0);
+			const weapontype = extHeader ? extHeader.ProjectileQualifier : 0;
+			if (weapontype & type) {
+				return i - SLOT_MELEE;
+			}
+		}
+		return IW_NO_EQUIPPED;
+	}
+
+	/** FindRangedWeapon (Inventory.cpp:1117–1121) — launcher of the equipped ammo. */
+	findRangedWeapon() {
+		if (this.Equipped >= 0) return SLOT_FIST;
+		return this.findSlotRangedWeapon(this.getEquippedSlot());
+	}
+
+	/** FindSlotRangedWeapon (Inventory.cpp:1123–1138) — launcher for the ammo in a slot. */
+	findSlotRangedWeapon(slot) {
+		if (slot >= SLOT_MELEE) return SLOT_FIST;
+		const ptr = this.#getItemPointer(slot);
+		if (!ptr) return SLOT_FIST;
+		// always look for a ranged header when looking for a projectile/projector
+		const extHeader = ptr.item.getWeaponHeader(true);
+		const type = extHeader ? extHeader.ProjectileQualifier : 0;
+		return this.findTypedRangedWeapon(type);
+	}
+
+	/** FindTypedRangedWeapon (Inventory.cpp:1142–1164) — bow for a projectile type. */
+	findTypedRangedWeapon(type) {
+		if (!type) {
+			return SLOT_FIST;
+		}
+		for (let i = SLOT_MELEE; i <= LAST_MELEE; i++) {
+			const ptr = this.#getItemPointer(i);
+			if (!ptr) continue;
+			// always look for a ranged header when looking for a projectile/projector
+			const extHeader = ptr.item.getWeaponHeader(true);
+			let weapontype = 0;
+			if (
+				extHeader &&
+				(extHeader.AttackType === ITEM_AT.BOW ||
+					(extHeader.AttackType === ITEM_AT.PROJECTILE && !extHeader.Charges))
+			) {
+				weapontype = extHeader.ProjectileQualifier;
+			}
+			if (weapontype & type) {
+				return i;
+			}
+		}
+		return SLOT_FIST;
+	}
+
 	/** AddSlotEffects (Inventory.cpp) — STUB, not yet ported. */
 	addSlotEffects(index) {
 		console.warn("not implemented: Inventory.AddSlotEffects");
@@ -1004,30 +1071,6 @@ export class Inventory {
 		return false;
 	}
 
-	/** FindRangedProjectile (Inventory.cpp) — STUB, not yet ported. */
-	findRangedProjectile(type) {
-		console.warn("not implemented: Inventory.FindRangedProjectile");
-		return 0;
-	}
-
-	/** FindRangedWeapon (Inventory.cpp) — STUB, not yet ported. */
-	findRangedWeapon() {
-		console.warn("not implemented: Inventory.FindRangedWeapon");
-		return 0;
-	}
-
-	/** FindSlotRangedWeapon (Inventory.cpp) — STUB, not yet ported. */
-	findSlotRangedWeapon(slot) {
-		console.warn("not implemented: Inventory.FindSlotRangedWeapon");
-		return 0;
-	}
-
-	/** FindTypedRangedWeapon (Inventory.cpp) — STUB, not yet ported. */
-	findTypedRangedWeapon(type) {
-		console.warn("not implemented: Inventory.FindTypedRangedWeapon");
-		return 0;
-	}
-
 	/** GetEquipmentInfo (Inventory.cpp) — STUB, not yet ported. */
 	getEquipmentInfo(headerList, startindex, count) {
 		console.warn("not implemented: Inventory.GetEquipmentInfo");
@@ -1040,11 +1083,9 @@ export class Inventory {
 		return null;
 	}
 
-	/** GetItemPointer (Inventory.cpp) — STUB, not yet ported. */
-	getItemPointer(slot, item) {
-		console.warn("not implemented: Inventory.GetItemPointer");
-		return null;
-	}
+	// GetItemPointer is private upstream (Inventory.h:364) and already ported
+	// as #getItemPointer above — the generated public duplicate was removed
+	// (round 652); no public callers exist.
 
 	/** GetUsedWeapon (Inventory.cpp) — STUB, not yet ported. */
 	getUsedWeapon(leftorright, slot) {

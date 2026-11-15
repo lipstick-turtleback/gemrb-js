@@ -38,6 +38,11 @@
 		"enabled": true,
 		"rules": {
 			"preset": "recommended",
+			"correctness": {
+				"noUnusedVariables": "off",
+				"noUnusedImports": "off",
+				"noUnusedFunctionParameters": "off"
+			},
 			"style": {
 				"noParameterAssign": "error",
 				"useNamingConvention": "off"
