@@ -3067,3 +3067,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   seam), AlterAnimation (0x153, the area-animation alteration seam), CutScene2
   (0x152, the cutscene saved-locations seam) — 1 more test group. FXOpcodes.cpp
   356/377 (94%).
+
+## 2026-11-15 — round 644: item-usability/modal-state/find-traps/crash (Batch 268)
+
+- Added the Actor Modal enum + Modal.State field (Actor.h:50,293) and ported 8
+  opcodes: Usability:ItemUsability (0x13f, the TobEx/EE actor-name/scripting-name/
+  IDS check with the Power 0-blocks / Power 1-restricts marker), ModalStateCheck
+  (0x16b, the modal-state eligibility query), FindTraps (0x96, the detection
+  rides a seam), and the safe no-op crash slots (_Crash_, MakeUnselectable,
+  Spell:ApplySpellOnMove, DisplayEyesOverlay, Unknown — unimplemented EE slots)
+  — 1 more test group. FXOpcodes.cpp 364/377 (97%).

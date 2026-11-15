@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 94% (partial)
+// Readiness: 97% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -40,7 +40,7 @@ import { GFFlags } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM, Inventory } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { clampToOrientation } from "../../core/Orientation.js";
-import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { IF } from "../../core/Scriptable/Scriptable.js";
 import { IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
@@ -4237,6 +4237,54 @@ function fxCutScene2(_o, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_item_usability (op 0x13f, FXOpcodes.cpp:8159) — the TobEx/EE actor-name /
+// scripting-name / IDS usability check; Power 0 blocks, Power 1 restricts.
+function fxItemUsability(_o, target, fx, ctx) {
+	const value = fx.Parameter1;
+	const type = fx.Parameter2;
+	let match = false;
+	if (type === 10) {
+		// actor name
+		if (value === 0xffffffff) match = target.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE;
+		else match = target.getLongName() === ctx.getString?.(value);
+	} else if (type === 11) {
+		// actor scripting name
+		if (!fx.Resource) match = target.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE;
+		else match = fx.Resource === target.getScriptName();
+	} else {
+		match = matchIds(target, type, value, ctx);
+	}
+	// Power 0: matching creatures cannot use; Power 1: restrict to matching
+	if (match && fx.Power === 0) fx.Parameter3 = 1;
+	else if (!match && fx.Power === 1) fx.Parameter3 = 1;
+	return FX_RESULT.APPLIED;
+}
+
+// fx_modal_movement_check (op 0x16b "ModalStateCheck", FXOpcodes.cpp:8643) —
+// queried elsewhere; any real modal state is eligible when IsVariable is None.
+function fxModalStateCheck(_o, target, fx) {
+	const state = fx.IsVariable;
+	if (target.Modal.State === Modal.None) return FX_RESULT.NOT_APPLIED;
+	if (state === Modal.None) return FX_RESULT.APPLIED;
+	if (state !== target.Modal.State) return FX_RESULT.NOT_APPLIED;
+	return FX_RESULT.APPLIED;
+}
+
+// fx_find_traps (op 0x96, FXOpcodes.cpp:4840) — reveal trapped doors/containers/
+// triggers + secret doors + illusions in range; the detection rides a seam.
+function fxFindTraps(_o, target, fx, ctx) {
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	ctx.detectTraps?.(target, fx, map);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_crash (op 0x104/0x138 + the unimplemented EE slots, FXOpcodes.cpp:7240) —
+// the original crashes / these are unimplemented; a safe no-op.
+function fxCrash() {
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4916,6 +4964,14 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("SetTrap", wrap(fxSetTrap), 0),
 		makeEffectDesc("AlterAnimation", wrap(fxAlterAnimation), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("CutScene2", wrap(fxCutScene2), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("Usability:ItemUsability", wrap(fxItemUsability), 0),
+		makeEffectDesc("ModalStateCheck", wrap(fxModalStateCheck), 0),
+		makeEffectDesc("FindTraps", wrap(fxFindTraps), 0),
+		makeEffectDesc("*Crash*", wrap(fxCrash), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("MakeUnselectable", wrap(fxCrash), 0),
+		makeEffectDesc("Spell:ApplySpellOnMove", wrap(fxCrash), 0),
+		makeEffectDesc("DisplayEyesOverlay", wrap(fxCrash), 0),
+		makeEffectDesc("Unknown", wrap(fxCrash), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

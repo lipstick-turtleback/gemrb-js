@@ -5531,3 +5531,57 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 		FX_RESULT.NOT_APPLIED,
 	);
 });
+
+// ── item-usability/modal-state/find-traps/crash (round 644) ─────────────────
+
+test("Usability:ItemUsability/ModalStateCheck/FindTraps/crash opcodes (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Usability: type 11 scripting name match + Power 0 → marker
+	const a = wiredActor(reg);
+	a.getScriptName = () => "MYCHAR";
+	const afx = fx({ Parameter2: 11, Resource: "MYCHAR", Power: 0 });
+	D("Usability:ItemUsability").fn(a, a, afx);
+	assert.equal(afx.Parameter3, 1, "match + Power 0 blocks");
+	// Usability: type 11 no match + Power 1 → marker
+	const bfx = fx({ Parameter2: 11, Resource: "OTHER", Power: 1 });
+	D("Usability:ItemUsability").fn(a, a, bfx);
+	assert.equal(bfx.Parameter3, 1, "no match + Power 1 restricts");
+	// Usability: type 11 match + Power 1 → no marker
+	const cfx = fx({ Parameter2: 11, Resource: "MYCHAR", Power: 1 });
+	D("Usability:ItemUsability").fn(a, a, cfx);
+	assert.equal(cfx.Parameter3, 0, "match + Power 1 allowed");
+	// ModalStateCheck: None → NOT_APPLIED
+	const b = wiredActor(reg);
+	assert.equal(D("ModalStateCheck").fn(b, b, fx({ IsVariable: 0 })), FX_RESULT.NOT_APPLIED);
+	// ModalStateCheck: state match → APPLIED
+	b.Modal.State = 3; // Stealth
+	assert.equal(D("ModalStateCheck").fn(b, b, fx({ IsVariable: 3 })), FX_RESULT.APPLIED);
+	// ModalStateCheck: any real state when IsVariable None → APPLIED
+	assert.equal(D("ModalStateCheck").fn(b, b, fx({ IsVariable: 0 })), FX_RESULT.APPLIED);
+	// ModalStateCheck: mismatch → NOT_APPLIED
+	assert.equal(D("ModalStateCheck").fn(b, b, fx({ IsVariable: 1 })), FX_RESULT.NOT_APPLIED);
+	// FindTraps: no map → APPLIED
+	const c = wiredActor(reg);
+	assert.equal(D("FindTraps").fn(c, c, fx({})), FX_RESULT.APPLIED);
+	// FindTraps: with map → seam
+	const detected = [];
+	const d = wiredActor(reg);
+	d.setMap({});
+	const dctx = { ...ctx, detectTraps: (t) => detected.push(t) };
+	buildFxOpcodes(dctx)
+		.find((x) => x.name === "FindTraps")
+		.fn(d, d, fx({}));
+	assert.equal(detected.length, 1);
+	// crash opcodes: NOT_APPLIED
+	for (const n of [
+		"*Crash*",
+		"MakeUnselectable",
+		"Spell:ApplySpellOnMove",
+		"DisplayEyesOverlay",
+		"Unknown",
+	]) {
+		assert.equal(D(n).fn(c, c, fx({})), FX_RESULT.NOT_APPLIED, n);
+	}
+});

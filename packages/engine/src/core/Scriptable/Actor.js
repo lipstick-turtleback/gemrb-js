@@ -142,6 +142,16 @@ export const WSTC = Object.freeze({
 	RANDOMIZE: 3, // choose a random target
 });
 
+// Modal states (Actor.h:50–58).
+export const Modal = Object.freeze({
+	None: 0,
+	BattleSong: 1,
+	DetectTraps: 2,
+	Stealth: 3,
+	TurnUndead: 4,
+	ShamanDance: 5,
+});
+
 /**
  * WildSurgeSpellMods (Actor.h:228–236) — zero-initialized per Actor.h:524
  * (`WildSurgeSpellMods wildSurgeMods {};`). ResetCastingState memsets it.
@@ -289,6 +299,7 @@ export class Actor extends Movable {
 		this.disarmTrap = 0;
 		this.lastExit = 0;
 		this.walkScale = 0;
+		this.Modal = { State: Modal.None }; // Actor.h:293
 		this.TalkCount = services.TalkCount ?? 0;
 		this.InteractCount = services.InteractCount ?? 0;
 		// lastSave (Actor.h) — the pre-rolled save dice + feedback rate-limit
