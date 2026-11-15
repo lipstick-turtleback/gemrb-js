@@ -2058,3 +2058,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - ID_ClassMask deferred: GetClassMask needs the classesiwd2 runtime init
   (the IWD2 class-system port), so it stays pending rather than returning
   a wrong mask.
+
+## 2026-11-15 — round 556: map-scan selectors (Batch 180)
+
+- Wired SelectedCharacter (IsSelected), Familiar (EA == EA_FAMILIAR) and
+  FamiliarSummoner (FamiliarMarker effect holder) via a mapScanSelector
+  helper — every mustSave actor in the sender's area matching a predicate,
+  distance-sorted (Objects.cpp:1144–1192) — 1 more test group. objectLinks
+  now 135 selectors + myself. Objects.cpp 74% → 78%.
+- Protagonist/Gabber deferred: both read the GameControl dialog handler's
+  speaker (gc->dialoghandler->GetSpeaker()), and the engine GameControl has
+  no dialog-handler property yet (the DialogHandler is service-injected);
+  they land with that seam. ID_ClassMask still awaits the IWD2 class init.

@@ -566,7 +566,7 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
 
 test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
-	assert.equal(objectLinks.length, 133, "132 selectors + myself");
+	assert.equal(objectLinks.length, 136, "135 selectors + myself");
 	const names = objectLinks.map(([n]) => n);
 	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
 	// FindLink simulation: every name resolves to its own handler
@@ -862,4 +862,34 @@ test("PlayerN/PlayerNFill/PartySlotN + Nothing + NearestPC (Objects.cpp:460–63
 	const door = scriptable(ST_DOOR, "door");
 	door.setMap(area);
 	assert.equal(run("nearestpc", door), p0, "door at 0 → p0 nearest");
+});
+
+test("map-scan selectors: SelectedCharacter/Familiar/FamiliarSummoner (Objects.cpp:1144–1192)", () => {
+	const pc = actor("pc", 0, IE.EA_PC);
+	const sel = actor("sel", 16, IE.EA_PC);
+	sel.Selected = 1;
+	const fam = actor("fam", 32, IE.EA_FAMILIAR);
+	const summoner = actor("summoner", 48, IE.EA_PC);
+	summoner.fxqueue = { hasEffect: (ref) => ref === "FamiliarMarker" };
+	const { game } = scene([pc, sel, fam, summoner]);
+	const m = new Matching({ game });
+	const run = (name) => link(name)(pc, targets(), 0, m);
+	// SelectedCharacter: only the selected actor
+	const sc = run("selectedcharacter");
+	assert.equal(sc.Count(), 1);
+	assert.equal(sc.GetTarget(0, ST_ANY), sel);
+	// Familiar: EA_FAMILIAR only
+	const f = run("familiar");
+	assert.equal(f.Count(), 1);
+	assert.equal(f.GetTarget(0, ST_ANY), fam);
+	// FamiliarSummoner: the FamiliarMarker effect holder
+	const fs = run("familiarsummoner");
+	assert.equal(fs.Count(), 1);
+	assert.equal(fs.GetTarget(0, ST_ANY), summoner);
+	// distance-sorted: a second selected actor nearer than sel
+	const sel2 = actor("sel2", 4, IE.EA_PC);
+	sel2.Selected = 1;
+	scene([pc, sel, sel2]);
+	const sc2 = link("selectedcharacter")(pc, targets(), 0, m);
+	assert.equal(sc2.GetTarget(0, ST_ANY), sel2, "nearest selected first");
 });

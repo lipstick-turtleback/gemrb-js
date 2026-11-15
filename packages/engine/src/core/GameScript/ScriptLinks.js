@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured / 74% (partial)
+// Readiness: partial, unmeasured / 78% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -271,7 +271,23 @@ for (let i = 0; i < 10; i++) {
 		[`partyslot${i + 1}`, playerX(i, 2)],
 	);
 }
+// Map-scan selectors (Objects.cpp:1144–1192): every mustSave actor in the
+// sender's area matching a predicate, distance-sorted.
+const mapScanSelector = (predicate) => (sender, targets, flags) => {
+	const map = sender.getCurrentArea();
+	targets.Clear();
+	if (!map) return targets;
+	for (let i = map.getActorCount(true) - 1; i >= 0; i--) {
+		const ac = map.getActor(i, true);
+		if (!ac || ac.getCurrentArea() !== map) continue;
+		if (predicate(ac)) targets.AddTarget(ac, distance(sender, ac), flags);
+	}
+	return targets;
+};
 selectorLinks.push(
+	["selectedcharacter", mapScanSelector((ac) => ac.isSelected())], // Objects.cpp:1144–1159
+	["familiar", mapScanSelector((ac) => ac.getStat(IE.IE_EA) === IE.EA_FAMILIAR)], // :1161–1176
+	["familiarsummoner", mapScanSelector((ac) => ac.fxqueue?.hasEffect("FamiliarMarker"))], // :1178–1192
 	[
 		"nothing",
 		(_s, t) => {
