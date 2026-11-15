@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 63% (partial) / 91% (partial)
+// Readiness: 64% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3398,6 +3398,59 @@ export const actionLinksBatch = [
 		"reputationset",
 		(sender, action, runtime) => {
 			runtime.matching.game?.setReputation(action.int0Parameter * 10);
+		},
+		0,
+	],
+	// ReputationInc (Actions.cpp:4054–4058) — unverified, mechanically translated:
+	[
+		"reputationinc",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (game) game.setReputation(game.reputation + action.int0Parameter * 10);
+		},
+		0,
+	],
+	// PlayDeadInterruptible (Actions.cpp:3326–3345) — unverified, mechanically translated:
+	[
+		"playdeadinterruptible",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (!sender.CurrentActionTicks && action.int0Parameter) {
+				sender.CurrentActionState = action.int0Parameter; // countdown on first run
+				actor.setStance(IE_ANI.DIE);
+			}
+			if (sender.CurrentActionState <= 0) {
+				actor.setStance(IE_ANI.GET_UP);
+				sender.releaseCurrentAction();
+				return;
+			}
+			sender.CurrentActionState--;
+		},
+		AF_BLOCKING,
+	],
+	// SetAreaRestFlag (Actions.cpp:55–64) — 'can rest other' bit; unverified, mechanically translated:
+	[
+		"setarearestflag",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			if (action.int0Parameter) map.AreaType |= AREA_TYPE.CAN_REST_INDOORS;
+			else map.AreaType &= ~AREA_TYPE.CAN_REST_INDOORS;
+		},
+		0,
+	],
+	// SetRestEncounterChance (Actions.cpp:4869–4874) — unverified, mechanically translated:
+	[
+		"setrestencounterchance",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (!map?.restHeader) return;
+			map.restHeader.dayChance = action.int0Parameter;
+			map.restHeader.nightChance = action.int1Parameter;
 		},
 		0,
 	],

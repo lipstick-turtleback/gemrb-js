@@ -2306,3 +2306,10 @@ Transcribed +4 unchecked handlers: ForceHide (IE_AVATARREMOVAL=1), PlayDead (DIE
 countdown, CurrentActionInterruptible=false), SetGabber (dialogHandler.setSpeaker when inDialog),
 ReputationSet (setReputation int0*10). Verified no dupes/prefix-order. Actions.cpp portPercent
 62→63 (~306/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 760: transcription push — reputation/play-dead/rest batch (+4)
+
+Transcribed +4 unchecked handlers: ReputationInc (game.reputation + int0*10), PlayDeadInterruptible
+(DIE/GET_UP countdown, interruptible variant), SetAreaRestFlag (AREA_TYPE.CAN_REST_INDOORS),
+SetRestEncounterChance (restHeader.dayChance/nightChance). Verified no dupes/prefix-order.
+Actions.cpp portPercent 63→64 (~310/511). Full suite (3195) + real-data + lint + web green.
