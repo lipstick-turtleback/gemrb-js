@@ -90,6 +90,18 @@ The memorized-spell restock family, ported round 656 (Batch 279) and pinned by
   set bits skip that book type; `level` is 1-based (`level - 1` vs the 0-based page
   `Level`), 0 meaning any level. Returns null when none.
 
-**Open port discrepancy (found round 656):** the JS `depleteSpell(record)` omits the
-upstream `ClearSpellInfo()` call (`Spellbook.cpp:955–963`); `chargeSpell` keeps it.
-Reconcile when the deplete path is next exercised.
+**Discrepancy reconciled (round 657):** the JS `depleteSpell(record)` now calls
+`clearSpellInfo()` like upstream (`Spellbook.cpp:950–958`); the earlier cite
+(872–880) pointed at the wrong overload and was corrected.
+
+## Book type and memorization cleanup (Spellbook.cpp)
+
+Ported round 657 (Batch 280), pinned by `batch280-spellbook-booktype.test.js`:
+
+- `SetBookType(bt)` (`Spellbook.cpp:446–449`) OR-accumulates the `sorcerer`
+  bitmask, marking book types as sorcerer-style (spontaneous casting).
+- `RemoveMemorization(sm, resRef)` (`Spellbook.cpp:362–371`) erases every
+  memorized copy of a resref from one page; known spells are untouched.
+- `ReleaseMemory()` (`Spellbook.cpp:57–60`, static) resets the `SBInitialized`
+  latch so `InitializeSpellbook` re-runs (e.g. on game switch). The JS port keeps
+  it static, matching `Spellbook.h:153`.

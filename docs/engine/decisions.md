@@ -1022,3 +1022,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   when the deplete path is next exercised (not changed this round to keep scope).
 - Spellbook.cpp portPercent 85 → 88. Remaining: RemoveMemorization/SetBookType/
   ReleaseMemory + ORDERED_KNOWN_SPELLS ordering + dump.
+
+## 2026-11-15 — round 657: Spellbook book type / cleanup + deplete fix (Batch 280)
+
+- Ported `SetBookType` (OR-accumulates the sorcerer bitmask, `Spellbook.cpp:446–449`),
+  `RemoveMemorization` (erase all memorized copies of a resref from a page,
+  `:362–371`) and static `ReleaseMemory` (reset the `SBInitialized` latch,
+  `:57–60`, `Spellbook.h:153`). Four headless tests
+  (`batch280-spellbook-booktype.test.js`) pin them.
+- **Reconciled the round-656 discrepancy:** `depleteSpell(record)` now calls
+  `clearSpellInfo()` like upstream (`Spellbook.cpp:950–958`); the old cite
+  (872–880) pointed at the wrong overload and was corrected. The 182 existing
+  spellbook/fxopcodes tests stay green with the fix.
+- Spellbook.cpp portPercent 88 → 90. Remaining: the two `DepleteSpell(type…)`
+  overloads + ORDERED_KNOWN_SPELLS ordering + dump.

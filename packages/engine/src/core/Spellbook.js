@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Spellbook.cpp core/Spellbook.h
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
-// Readiness: 88% (partial) / 85% (partial)
+// Readiness: 90% (partial) / 85% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -176,6 +176,11 @@ export class Spellbook {
 				IWD2Style = false;
 			}
 		}
+	}
+
+	/** ReleaseMemory (Spellbook.cpp:57–60) — reset the static init latch. */
+	static releaseMemory() {
+		SBInitialized = false;
 	}
 
 	getTypes() {
@@ -395,10 +400,11 @@ export class Spellbook {
 		return false;
 	}
 
-	/** DepleteSpell(CREMemorizedSpell) (Spellbook.cpp:872–880). */
+	/** DepleteSpell(CREMemorizedSpell) (Spellbook.cpp:950–958). */
 	depleteSpell(spl) {
 		if (spl.Flags) {
 			spl.Flags = 0;
+			this.clearSpellInfo();
 			return true;
 		}
 		return false;
@@ -500,6 +506,21 @@ export class Spellbook {
 			}
 		}
 		return null;
+	}
+
+	// --- book type / memorization cleanup (round 657, Batch 280) ---
+
+	/** SetBookType (Spellbook.cpp:446–449) — mark book types sorcerer-style. */
+	setBookType(bt) {
+		this.sorcerer |= bt;
+	}
+
+	/**
+	 * RemoveMemorization (Spellbook.cpp:362–371) — erase every memorized copy of
+	 * a resref from one page (known spells are untouched).
+	 */
+	removeMemorization(sm, resRef) {
+		sm.memorizedSpells = sm.memorizedSpells.filter((ms) => ms.SpellResRef !== resRef);
 	}
 
 	/** RemoveSpell(resref, onlyknown) (Spellbook.cpp:429–444). */
