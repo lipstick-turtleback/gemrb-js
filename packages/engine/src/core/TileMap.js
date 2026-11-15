@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/TileMap.cpp core/TileMap.h
 // Purpose: TileMap implementation for core engine behavior.
-// Readiness: 65% (partial) / 70% (partial)
+// Readiness: 70% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -22,6 +22,9 @@ export class TileMap {
 		this.doors = doors;
 		this.containers = containers;
 		this.infoPoints = [];
+		this.overlays = []; // tile overlays (TileMap.cpp:125)
+		this.rainOverlays = []; // rain overlays (TileMap.cpp:134)
+		this.tiles = []; // tiled objects (TileMap.cpp:32)
 	}
 
 	getDoors() {
@@ -142,14 +145,25 @@ export class TileMap {
 		return 1;
 	}
 
-	/** AddOverlay (TileMap.cpp) — STUB, not yet ported. */
+	/**
+	 * AddOverlay (TileMap.cpp:125–132) — append a tile overlay (NULL allowed),
+	 * growing XCellCount/YCellCount to the overlay's size.
+	 */
 	addOverlay(overlay) {
-		console.warn("not implemented: TileMap.AddOverlay");
+		if (overlay) {
+			this.XCellCount = Math.max(this.XCellCount, overlay.size.w);
+			this.YCellCount = Math.max(this.YCellCount, overlay.size.h);
+		}
+		this.overlays.push(overlay);
 	}
 
-	/** AddRainOverlay (TileMap.cpp) — STUB, not yet ported. */
+	/** AddRainOverlay (TileMap.cpp:134–141) — same, into the rain overlay list. */
 	addRainOverlay(overlay) {
-		console.warn("not implemented: TileMap.AddRainOverlay");
+		if (overlay) {
+			this.XCellCount = Math.max(this.XCellCount, overlay.size.w);
+			this.YCellCount = Math.max(this.YCellCount, overlay.size.h);
+		}
+		this.rainOverlays.push(overlay);
 	}
 
 	/** AddTile (TileMap.cpp) — STUB, not yet ported. */
@@ -164,9 +178,10 @@ export class TileMap {
 		return null;
 	}
 
-	/** ClearOverlays (TileMap.cpp) — STUB, not yet ported. */
+	/** ClearOverlays (TileMap.cpp:25–29) — drop both overlay lists. */
 	clearOverlays() {
-		console.warn("not implemented: TileMap.ClearOverlays");
+		this.overlays.length = 0;
+		this.rainOverlays.length = 0;
 	}
 
 	/** DrawOverlays (TileMap.cpp) — STUB, not yet ported. */
@@ -174,10 +189,10 @@ export class TileMap {
 		console.warn("not implemented: TileMap.DrawOverlays");
 	}
 
-	/** GetTile (TileMap.cpp) — STUB, not yet ported. */
+	/** GetTile (TileMap.cpp:45–51) — bounds-checked tiled-object accessor. */
 	getTile(idx) {
-		console.warn("not implemented: TileMap.GetTile");
-		return null;
+		if (idx < 0 || idx >= this.tiles.length) return null;
+		return this.tiles[idx];
 	}
 
 	/** UpdateDoors (TileMap.cpp) — STUB, not yet ported. */

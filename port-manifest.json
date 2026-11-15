@@ -4631,15 +4631,16 @@
 			"wave": 6,
 			"status": "partial",
 			"target": "packages/engine/src/core/TileMap.js",
-			"notes": "entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer; overlays/tiles rendering + AutoLockDoors/UpdateDoors later",
+			"notes": "entity registries + InfoPoint/door/container lookup + AddContainer/AddDoor/GetMapSize/GetDoorByPosition/GetContainerByPosition/CleanupContainer + overlay/tile storage AddOverlay/AddRainOverlay/ClearOverlays/GetTile; overlays rendering + AddTile(TileObject)/UpdateDoors later. AddOverlay, AddRainOverlay, ClearOverlays, GetTile (TileMap.cpp:125,134,25,45, r663).",
 			"tests": [
 				"packages/engine/test/info-point.test.js",
 				"packages/engine/test/walk-step.test.js",
 				"packages/engine/test/batch66-tilemap.test.js",
-				"packages/engine/test/batch272-rest-doors-map.test.js"
+				"packages/engine/test/batch272-rest-doors-map.test.js",
+				"packages/engine/test/batch286-tilemap-overlays.test.js"
 			],
-			"round": 648,
-			"portPercent": 65
+			"round": 663,
+			"portPercent": 70
 		},
 		"core/TileMap.h": {
 			"loc": 95,
@@ -6711,7 +6712,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 662,
+		"round": 663,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

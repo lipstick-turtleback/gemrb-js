@@ -1117,3 +1117,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   mcwasflags) — deferred; moved to Door instead.
 - Door.cpp portPercent 70 → 73 (stubs 8 → 5). Remaining Door stubs are host seams
   (trigger-area polygons, searchmap impeded blocks, tile overlay).
+
+## 2026-11-15 — round 663: TileMap overlay / tile storage (Batch 286)
+
+- Ported `AddOverlay` / `AddRainOverlay` (`TileMap.cpp:125–141`, separate lists,
+  NULL allowed, grow XCellCount/YCellCount to the overlay size), `ClearOverlays`
+  (`:25–29`) and `GetTile` (`:45–51`, bounds-checked). Added the
+  `overlays`/`rainOverlays`/`tiles` storage fields to the constructor. Four
+  headless tests (`batch286-tilemap-overlays.test.js`) pin them; law recorded in
+  `specs/rendering-order.md` (the data side of the DrawOverlays layer).
+- Deferred `AddTile` (the largely-unused `TileObject` class) and `UpdateDoors`
+  (needs `Door.SetNewOverlay`).
+- TileMap.cpp portPercent 65 → 70 (stubs 8 → 4).

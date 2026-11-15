@@ -206,3 +206,19 @@ previous pass excluded party actors after loading their body art. Green
 markers remain as the party fallback while art loads or is unavailable.
 The enemy debug ring still applies only to non-party actors. The browser
 regression observes a player body bitmap drawn at rest and during movement.
+
+## TileMap overlay / tile storage (round 663, Batch 286)
+
+The data side of layer 2 (`TMap->DrawOverlays`), pinned by
+`batch286-tilemap-overlays.test.js`:
+
+- `AddOverlay` / `AddRainOverlay` (`TileMap.cpp:125–141`) append to separate
+  `overlays` / `rainOverlays` lists (**NULL is allowed**) and grow
+  `XCellCount`/`YCellCount` to the overlay's `size.w`/`size.h` (max, never shrink).
+- `ClearOverlays` (`TileMap.cpp:25–29`) drops both lists.
+- `GetTile` (`TileMap.cpp:45–51`) is a bounds-checked accessor over the tiled
+  objects (`tiles`); out-of-range (incl. negative, unsigned upstream) → null.
+
+Deferred: `AddTile` (the largely-unused `TileObject` class), `UpdateDoors`
+(needs `Door.SetNewOverlay`), `DrawOverlays`/`AdjustNearestTravel` (rendering /
+travel-region seams).
