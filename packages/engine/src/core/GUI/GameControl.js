@@ -68,6 +68,8 @@ export class GameControl {
 	constructor(frame = new Region(), services = {}) {
 		this.frame = frame;
 		this.services = services;
+		// the dialog handler (host-injected) — Protagonist/Gabber read its speaker
+		this.dialogHandler = services.dialogHandler ?? null;
 		this.lastActorID = 0;
 		this.trackerID = 0;
 		this.distance = 0;

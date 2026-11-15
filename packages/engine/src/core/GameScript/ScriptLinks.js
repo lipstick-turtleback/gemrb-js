@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured / 78% (partial)
+// Readiness: partial, unmeasured / 82% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -11,6 +11,7 @@
 
 import { GA, IE } from "../../includes/ie_stats.js";
 import { distance, ScriptableType } from "../Core.js";
+import { GFFlags } from "../globals.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";
 import { AF_BLOCKING, AF_CONTINUE, AF_IMMEDIATE, AF_INSTANT, AF_INVALID } from "./ScriptFlags.js";
@@ -288,6 +289,51 @@ selectorLinks.push(
 	["selectedcharacter", mapScanSelector((ac) => ac.isSelected())], // Objects.cpp:1144–1159
 	["familiar", mapScanSelector((ac) => ac.getStat(IE.IE_EA) === IE.EA_FAMILIAR)], // :1161–1176
 	["familiarsummoner", mapScanSelector((ac) => ac.fxqueue?.hasEffect("FamiliarMarker"))], // :1178–1192
+	[
+		"gabber", // Objects.cpp:146–154 — the current dialog speaker
+		(sender, targets, flags) => {
+			targets.Clear();
+			const gc = sender.services.gameControl;
+			if (gc) targets.AddTarget(gc.dialogHandler?.getSpeaker(), 0, flags);
+			return targets;
+		},
+	],
+	[
+		"protagonist", // Objects.cpp:99–144
+		(sender, targets, flags, matching) => {
+			targets.Clear();
+			const game = matching.game;
+			// upstream caches HasFeature in a static; the flag is constant per game
+			if (!matching.hasFeature(GFFlags.CHARNAMEISGABBER)) {
+				targets.AddTarget(game.getPC(0, false), 0, flags);
+				return targets;
+			}
+			const gc = sender.services.gameControl;
+			if (gc) targets.AddTarget(gc.dialogHandler?.getSpeaker(), 0, flags);
+			if (targets.Count()) return targets;
+			if (matching.hasFeature(GFFlags.RULES_3ED)) {
+				// grab the selected pc with the lowest party ID
+				let minPID = 100;
+				let target = null;
+				for (const act of game.selected) {
+					if (act.InParty < minPID) {
+						minPID = act.InParty;
+						target = act;
+					}
+				}
+				if (target) targets.AddTarget(target, distance(sender, target), flags);
+				else targets.AddTarget(game.getPC(0, false), 0, flags); // original didn't handle this
+			} else {
+				// this will return the nearest PC in the first slot
+				let i = game.getPartySize(false);
+				while (i--) {
+					const target = game.getPC(i, false);
+					targets.AddTarget(target, distance(sender, target), flags);
+				}
+			}
+			return targets;
+		},
+	],
 	[
 		"nothing",
 		(_s, t) => {

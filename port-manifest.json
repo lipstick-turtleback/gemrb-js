@@ -2038,10 +2038,10 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/matching.test.js"
 			],
-			"round": 556,
+			"round": 557,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Myself + the full xth-nearest selector families wired into objectLinks (ScriptLinks.js): Nearest/NearestDoor/NearestAllyOf/NearestEnemyOf/FarthestEnemyOf/NearestEnemyOfType/NearestMyGroupOfType (10 each, incl. the fourth/fifth/eighth mygroupoftype→EnemyOfType copy-paste quirk and the eigth typo aliases), Farthest, NearestEnemySummoned; idsLinks stat comparators + avclass + idAllegiance. Stored-object selectors ported (LastTrigger/LastMarkedObject/SpellTarget/LastSeenBy incl. iwd2 proximity fallback/LastHelp/LastHeardBy/GroupOf/ProtectorOf/ProtectedBy/LastCommandedBy/LastKilled/MyTarget/LastTargetedBy/LastAttackerOf/LastHitter/LeaderOf/LastTalkedToBy/LastSummonerOf). Party ranking family ported (StrongestOf/StrongestOfMale/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf — the last keeps the upstream besthp<hp bug making it identical to MostDamagedOf). PlayerN/PlayerNFill/PartySlotN (30, via the PlayerX helper), Nothing and NearestPC ported. IDS functions ID_Alignment (+align/alignmen/alignmnt aliases), ID_Class (idclass *_ALL groups, BG2/IWD2 tables) and the ea→idAllegiance wiring ported. Map-scan selectors SelectedCharacter/Familiar/FamiliarSummoner ported (mapScanSelector helper). Remaining: Protagonist/Gabber/NearestPC/SelectedCharacter/Familiar, Player1-10/PartySlot1-10, StrongestOf/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf, Nothing, and ID_ClassMask (needs the IWD2 classesiwd2 init).",
-			"portPercent": 78
+			"notes": "Myself + the full xth-nearest selector families wired into objectLinks (ScriptLinks.js): Nearest/NearestDoor/NearestAllyOf/NearestEnemyOf/FarthestEnemyOf/NearestEnemyOfType/NearestMyGroupOfType (10 each, incl. the fourth/fifth/eighth mygroupoftype→EnemyOfType copy-paste quirk and the eigth typo aliases), Farthest, NearestEnemySummoned; idsLinks stat comparators + avclass + idAllegiance. Stored-object selectors ported (LastTrigger/LastMarkedObject/SpellTarget/LastSeenBy incl. iwd2 proximity fallback/LastHelp/LastHeardBy/GroupOf/ProtectorOf/ProtectedBy/LastCommandedBy/LastKilled/MyTarget/LastTargetedBy/LastAttackerOf/LastHitter/LeaderOf/LastTalkedToBy/LastSummonerOf). Party ranking family ported (StrongestOf/StrongestOfMale/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf — the last keeps the upstream besthp<hp bug making it identical to MostDamagedOf). PlayerN/PlayerNFill/PartySlotN (30, via the PlayerX helper), Nothing and NearestPC ported. IDS functions ID_Alignment (+align/alignmen/alignmnt aliases), ID_Class (idclass *_ALL groups, BG2/IWD2 tables) and the ea→idAllegiance wiring ported. Map-scan selectors SelectedCharacter/Familiar/FamiliarSummoner ported (mapScanSelector helper). Protagonist (CHARNAMEISGABBER/dialog-speaker/selected-lowest-PID/nearest-party fallbacks) and Gabber (dialog speaker) ported via the new GameControl.dialogHandler seam. Remaining: Protagonist/Gabber/NearestPC/SelectedCharacter/Familiar, Player1-10/PartySlot1-10, StrongestOf/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf, Nothing, and ID_ClassMask (needs the IWD2 classesiwd2 init).",
+			"portPercent": 82
 		},
 		"core/GameScript/ParseBCS.cpp": {
 			"loc": 275,
@@ -2230,8 +2230,11 @@
 			"status": "partial",
 			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated + SetLastActor/IsOverLastActor/GetHoverObject/SetDialogueFlags/SetDisplayText/ToggleAlwaysRun/scale; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
 			"target": "packages/engine/src/core/GUI/GameControl.js",
-			"tests": ["packages/engine/test/batch54-gamecontrol.test.js"],
-			"round": 481,
+			"tests": [
+				"packages/engine/test/batch54-gamecontrol.test.js",
+				"packages/engine/test/matching.test.js"
+			],
+			"round": 557,
 			"portPercent": 60
 		},
 		"core/GUI/GameControl.h": {
@@ -2241,8 +2244,11 @@
 			"wave": 7,
 			"status": "partial",
 			"target": "packages/engine/src/core/GUI/GameControl.js",
-			"tests": ["packages/engine/test/batch54-gamecontrol.test.js"],
-			"round": 481,
+			"tests": [
+				"packages/engine/test/batch54-gamecontrol.test.js",
+				"packages/engine/test/matching.test.js"
+			],
+			"round": 557,
 			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated + SetLastActor/IsOverLastActor/GetHoverObject/SetDialogueFlags/SetDisplayText/ToggleAlwaysRun/scale; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
 			"portPercent": 60
 		},
@@ -6664,7 +6670,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 556,
+		"round": 557,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

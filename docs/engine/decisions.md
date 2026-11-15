@@ -2070,3 +2070,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   speaker (gc->dialoghandler->GetSpeaker()), and the engine GameControl has
   no dialog-handler property yet (the DialogHandler is service-injected);
   they land with that seam. ID_ClassMask still awaits the IWD2 class init.
+
+## 2026-11-15 — round 557: Protagonist/Gabber + dialog-handler seam (Batch 181)
+
+- Added the GameControl.dialogHandler seam (host-injected DialogHandler) and
+  ported the last two object selectors: Gabber (Objects.cpp:146–154, the
+  current dialog speaker) and Protagonist (:99–144 — without CHARNAMEISGABBER
+  the first PC; with it the dialog speaker, else the 3ed selected-PC-with-
+  lowest-party-ID or the non-3ed nearest-party fallback). The upstream
+  static HasFeature latch is read live (the flag is constant per game) — 1
+  more test group. objectLinks now 137 selectors + myself — every Objects.cpp
+  selector is wired. Objects.cpp 78% → 82%; only ID_ClassMask remains (IWD2
+  class init).

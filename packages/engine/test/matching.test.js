@@ -566,7 +566,7 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
 
 test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
-	assert.equal(objectLinks.length, 136, "135 selectors + myself");
+	assert.equal(objectLinks.length, 138, "137 selectors + myself");
 	const names = objectLinks.map(([n]) => n);
 	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
 	// FindLink simulation: every name resolves to its own handler
@@ -892,4 +892,49 @@ test("map-scan selectors: SelectedCharacter/Familiar/FamiliarSummoner (Objects.c
 	scene([pc, sel, sel2]);
 	const sc2 = link("selectedcharacter")(pc, targets(), 0, m);
 	assert.equal(sc2.GetTarget(0, ST_ANY), sel2, "nearest selected first");
+});
+
+test("Gabber/Protagonist: dialog speaker + party fallbacks (Objects.cpp:99–154)", () => {
+	const pc0 = actor("pc0", 0, IE.EA_PC);
+	pc0.InParty = 1;
+	const pc1 = actor("pc1", 16, IE.EA_PC);
+	pc1.InParty = 2;
+	const speaker = actor("speaker", 32, IE.EA_PC);
+	const pcs = [pc0, pc1];
+	const game = {
+		gameTime: 0,
+		selected: [],
+		getPC: (i) => pcs[i] ?? null,
+		getPartySize: () => pcs.length,
+	};
+	const gc = { dialogHandler: { getSpeaker: () => speaker } };
+	const sender = new Actor({ gameControl: gc });
+	sender.setPos(new Point(0, 0));
+	sender.setMap({});
+	const run = (name, hasFeature = () => false, s = sender) =>
+		link(name)(s, targets(), 0, new Matching({ game, hasFeature }));
+	// Gabber: the dialog speaker
+	assert.equal(run("gabber").GetTarget(0, ST_ANY), speaker);
+	// no game control → empty
+	const bare = new Actor();
+	bare.setMap({});
+	assert.equal(link("gabber")(bare, targets(), 0, new Matching({ game })).Count(), 0);
+	// Protagonist without CHARNAMEISGABBER → first PC
+	assert.equal(run("protagonist").GetTarget(0, ST_ANY), pc0);
+	// with CHARNAMEISGABBER + speaker → speaker
+	const gab = (f) => f === GFFlags.CHARNAMEISGABBER;
+	assert.equal(run("protagonist", gab).GetTarget(0, ST_ANY), speaker);
+	// no speaker, 3ed → selected PC with lowest party ID
+	const noSpeakerGC = { dialogHandler: { getSpeaker: () => null } };
+	const s2 = new Actor({ gameControl: noSpeakerGC });
+	s2.setPos(new Point(0, 0));
+	s2.setMap({});
+	game.selected = [pc1, pc0];
+	const both = (f) => f === GFFlags.CHARNAMEISGABBER || f === GFFlags.RULES_3ED;
+	assert.equal(run("protagonist", both, s2).GetTarget(0, ST_ANY), pc0, "lowest InParty");
+	// no selection → first PC fallback
+	game.selected = [];
+	assert.equal(run("protagonist", both, s2).GetTarget(0, ST_ANY), pc0);
+	// no speaker, non-3ed → nearest party member (pc0 at 0)
+	assert.equal(run("protagonist", gab, s2).GetTarget(0, ST_ANY), pc0);
 });
