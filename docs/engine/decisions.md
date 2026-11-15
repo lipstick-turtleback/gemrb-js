@@ -2700,3 +2700,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   sign flip), and ReputationModifier (0x6c — individual reputation or the EE
   party-reputation modes with the 100 lower limit) — 2 more test groups.
   FXOpcodes.cpp 60% → 62% (162/377). IE_EXPLORE clamps to 1 (boolean flag).
+
+## 2026-11-15 — round 608: melee/strength/berserk/misc modifiers (Batch 232)
+
+- Ported 10 modifiers: MeleeHitModifier (0x11c), MeleeDamageModifier (0x11d),
+  StrengthBonusModifier (0x60, exceptional strength base/modified),
+  CheckForBerserkModifier (0xf5), BerserkStage1Modifier (0xf6),
+  BerserkStage2Modifier (0xf7, also sets STATE_BERSERK), DontJumpModifier
+  (0xb8), OffscreenAIModifier (0x125, also activates), ExistanceDelayModifier
+  (0x126, upstream IE_EXISTANCEDELAY typo kept), NPCBump (0x12c) — 1 more test
+  group. FXOpcodes.cpp 62% → 65% (172/377).

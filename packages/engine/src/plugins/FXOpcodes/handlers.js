@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 62% (partial)
+// Readiness: 65% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1969,6 +1969,69 @@ function fxReputation(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_melee_to_hit_modifier (op 0x11c, FXOpcodes.cpp:7648).
+function fxMeleeHit(_o, target, fx) {
+	STAT_MOD(target, IE.IE_MELEETOHIT, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_melee_damage_modifier (op 0x11d, FXOpcodes.cpp:7656).
+function fxMeleeDamage(_o, target, fx) {
+	STAT_MOD(target, IE.IE_MELEEDAMAGE, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_strength_bonus_modifier (op 0x60, FXOpcodes.cpp:3467) — exceptional strength.
+function fxStrengthBonus(_o, target, fx) {
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, IE.IE_STREXTRA, fx);
+	else STAT_MOD(target, IE.IE_STREXTRA, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_checkforberserk_modifier (op 0xf5, FXOpcodes.cpp:7002).
+function fxCheckForBerserk(_o, target, fx) {
+	STAT_SET(target, IE.IE_CHECKFORBERSERK, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_berserkstage1_modifier (op 0xf6, FXOpcodes.cpp:7008).
+function fxBerserkStage1(_o, target, fx) {
+	STAT_SET(target, IE.IE_BERSERKSTAGE1, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_berserkstage2_modifier (op 0xf7, FXOpcodes.cpp:7014) — also sets the berserk state.
+function fxBerserkStage2(_o, target, fx) {
+	STAT_SET(target, IE.IE_BERSERKSTAGE2, fx.Parameter2);
+	target.stateSet(IE.STATE_BERSERK);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_dontjump_modifier (op 0xb8, FXOpcodes.cpp:5483).
+function fxDontJump(_o, target, fx) {
+	STAT_SET(target, IE.IE_DONOTJUMP, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_offscreenai_modifier (op 0x125, FXOpcodes.cpp:7733) — also activates.
+function fxOffscreenAI(_o, target, fx) {
+	STAT_SET(target, IE.IE_ENABLEOFFSCREENAI, fx.Parameter2);
+	target.activate();
+	return FX_RESULT.APPLIED;
+}
+
+// fx_existence_delay_modifier (op 0x126, FXOpcodes.cpp:7740).
+function fxExistenceDelay(_o, target, fx) {
+	STAT_SET(target, IE.IE_EXISTANCEDELAY, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_npc_bump (op 0x12c, FXOpcodes.cpp:7832) — unknown effect, known stat position.
+function fxNPCBump(_o, target, fx) {
+	STAT_MOD(target, IE.IE_NPCBUMP, fx);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2439,6 +2502,16 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("MoraleBreakModifier", wrap(fxMoraleBreak), 0),
 		makeEffectDesc("GoldModifier", wrap(fxGold), 0),
 		makeEffectDesc("ReputationModifier", wrap(fxReputation), 0),
+		makeEffectDesc("MeleeHitModifier", wrap(fxMeleeHit), 0),
+		makeEffectDesc("MeleeDamageModifier", wrap(fxMeleeDamage), 0),
+		makeEffectDesc("StrengthBonusModifier", wrap(fxStrengthBonus), 0),
+		makeEffectDesc("CheckForBerserkModifier", wrap(fxCheckForBerserk), 0),
+		makeEffectDesc("BerserkStage1Modifier", wrap(fxBerserkStage1), 0),
+		makeEffectDesc("BerserkStage2Modifier", wrap(fxBerserkStage2), 0),
+		makeEffectDesc("DontJumpModifier", wrap(fxDontJump), 0),
+		makeEffectDesc("OffscreenAIModifier", wrap(fxOffscreenAI), 0),
+		makeEffectDesc("ExistanceDelayModifier", wrap(fxExistenceDelay), 0),
+		makeEffectDesc("NPCBump", wrap(fxNPCBump), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

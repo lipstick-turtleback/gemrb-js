@@ -3320,3 +3320,56 @@ test("GoldModifier party/non-party + ReputationModifier (FXOpcodes.cpp:3603,3657
 	D("ReputationModifier").fn(c, c, fx({ Parameter1: 2, Parameter2: 3 }));
 	assert.equal(game.reputation, 120, "party reputation +2*10");
 });
+
+// ── melee/strength/berserk/misc modifiers (round 608) ───────────────────────
+
+test("Melee/StrengthBonus/NPCBump STAT_MOD + berserk/misc STAT_SET (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// STAT_MOD family
+	for (const [name, stat] of [
+		["MeleeHitModifier", IE.IE_MELEETOHIT],
+		["MeleeDamageModifier", IE.IE_MELEEDAMAGE],
+		["NPCBump", IE.IE_NPCBUMP],
+	]) {
+		const a = wiredActor(reg, {}, { [stat]: 4 });
+		D(name).fn(a, a, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+		assert.equal(a.getStat(stat), 6, name);
+	}
+	// StrengthBonus permanent → base STREXTRA
+	const b = wiredActor(reg, {}, { [IE.IE_STREXTRA]: 0 });
+	D("StrengthBonusModifier").fn(
+		b,
+		b,
+		fx({
+			Parameter1: 50,
+			Parameter2: MOD_TYPE.ADDITIVE,
+			TimingMode: FX_DURATION.INSTANT_PERMANENT,
+		}),
+	);
+	assert.equal(b.getBase(IE.IE_STREXTRA), 50);
+	// STAT_SET family (Parameter2)
+	for (const [name, stat] of [
+		["CheckForBerserkModifier", IE.IE_CHECKFORBERSERK],
+		["BerserkStage1Modifier", IE.IE_BERSERKSTAGE1],
+		["DontJumpModifier", IE.IE_DONOTJUMP],
+		["ExistanceDelayModifier", IE.IE_EXISTANCEDELAY],
+	]) {
+		const a = wiredActor(reg);
+		D(name).fn(a, a, fx({ Parameter2: 1 }));
+		assert.equal(a.getStat(stat), 1, name);
+	}
+	// BerserkStage2 also sets the berserk state
+	const c = wiredActor(reg);
+	D("BerserkStage2Modifier").fn(c, c, fx({ Parameter2: 1 }));
+	assert.equal(c.getStat(IE.IE_BERSERKSTAGE2), 1);
+	assert.ok(c.stateGet(IE.STATE_BERSERK), "berserk state set");
+	// OffscreenAI sets stat + activates
+	const d = wiredActor(reg);
+	let activated = 0;
+	d.activate = () => activated++;
+	D("OffscreenAIModifier").fn(d, d, fx({ Parameter2: 1 }));
+	assert.equal(d.getStat(IE.IE_ENABLEOFFSCREENAI), 1);
+	assert.equal(activated, 1, "activated");
+});
