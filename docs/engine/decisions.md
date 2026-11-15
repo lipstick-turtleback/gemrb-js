@@ -2566,3 +2566,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   fx_cure_leveldrain (op 0xe0, restoration removes the drain effects), and the
   OffhandHitModifier/RightHitModifier (0x131/0x132, IE_HITBONUSLEFT/RIGHT
   STAT_MOD) — 2 more test groups. FXOpcodes.cpp 41% → 43% (121/377).
+
+## 2026-11-15 — round 596: ToHit/MovementRate/CastingSpeed modifiers (Batch 220)
+
+- Ported fx_to_hit_modifier (op 0x133, FXOpcodes.cpp:2551 — additive via
+  ToHit.HandleFxBonus, absolute/percent set the base when permanent else the
+  fx-bonus delta; SPECIAL_UNDO flag), fx_movement_modifier (op 0x7e,
+  FXOpcodes.cpp:4088 — free-action/aegis veto, cutscene no-op, the bg1
+  BREAKABLE_WEAPONS rate fixups 9/10→8 & 11/30→15, the EE mode-5 multiplicative
+  stacking percentage, and the HASTED icon on increase), and
+  fx_castingspeed_modifier (op 0xbd, IE_MENTALSPEED STAT_MOD) — 3 more test
+  groups. FXOpcodes.cpp 43% → 45% (124/377).

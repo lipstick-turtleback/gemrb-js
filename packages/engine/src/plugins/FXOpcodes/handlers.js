@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 43% (partial)
+// Readiness: 45% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1319,6 +1319,70 @@ function fxRightHit(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_to_hit_modifier (op 0x133 "ToHitModifier", FXOpcodes.cpp:2551) — additive
+// via HandleFxBonus, absolute/percent set the base or the fx bonus delta.
+function fxToHit(_o, target, fx) {
+	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
+	switch (fx.Parameter2) {
+		default:
+		case MOD_TYPE.ADDITIVE:
+			target.ToHit.HandleFxBonus(fx.Parameter1, permanent);
+			break;
+		case MOD_TYPE.ABSOLUTE:
+			if (permanent) target.ToHit.SetBase(fx.Parameter1);
+			else target.ToHit.SetFxBonus(fx.Parameter1 - target.ToHit.GetBase(), MOD_TYPE.ADDITIVE);
+			break;
+		case MOD_TYPE.PERCENT: {
+			const percentage = Math.trunc((target.ToHit.GetBase() * fx.Parameter1) / 100);
+			if (permanent) target.ToHit.SetBase(percentage);
+			else target.ToHit.SetFxBonus(percentage - target.ToHit.GetBase(), MOD_TYPE.ADDITIVE);
+			break;
+		}
+	}
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_movement_modifier (op 0x7e "MovementRateModifier", FXOpcodes.cpp:4088) —
+// free action/aegis veto, cutscene no-op, bg1 rate fixups, EE stacking mode 5.
+function fxMovementRate(_o, target, fx, ctx) {
+	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
+	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
+	if (ctx.inCutSceneMode()) return FX_RESULT.APPLIED;
+	// bg1 crashes on 13+; 9&10 == 8, 11 (boots of speed) ~= 15
+	if (ctx.hasFeature(GFFlags.BREAKABLE_WEAPONS) && fx.Parameter2 === MOD_TYPE.ABSOLUTE) {
+		switch (fx.Parameter1) {
+			case 9:
+			case 10:
+				fx.Parameter1 = 8;
+				break;
+			case 11:
+			case 30:
+				fx.Parameter1 = 15;
+				break;
+		}
+	}
+	const value = target.getStat(IE.IE_MOVEMENTRATE);
+	// EE mode 5: multiplicative stacking percentage (not base, so it stacks)
+	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) && fx.Parameter2 === 5) {
+		target.newStat(
+			IE.IE_MOVEMENTRATE,
+			Math.trunc((fx.Parameter1 * target.getStat(IE.IE_MOVEMENTRATE)) / 100),
+			MOD_TYPE.ABSOLUTE,
+		);
+	} else {
+		STAT_MOD(target, IE.IE_MOVEMENTRATE, fx);
+	}
+	if (value < target.getStat(IE.IE_MOVEMENTRATE)) target.addPortraitIcon(PI.HASTED);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_castingspeed_modifier (op 0xbd "CastingSpeedModifier", FXOpcodes.cpp:5557).
+function fxCastingSpeed(_o, target, fx) {
+	STAT_MOD(target, IE.IE_MENTALSPEED, fx);
+	// BGEE2 param2==2 (cap casting time) is handled in the user
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1747,6 +1811,9 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("LevelDrainModifier", wrap(fxLevelDrain), 0),
 		makeEffectDesc("OffhandHitModifier", wrap(fxOffhandHit), 0),
 		makeEffectDesc("RightHitModifier", wrap(fxRightHit), 0),
+		makeEffectDesc("ToHitModifier", wrap(fxToHit), EFFECT_FLAGS.SPECIAL_UNDO),
+		makeEffectDesc("MovementRateModifier", wrap(fxMovementRate), 0),
+		makeEffectDesc("CastingSpeedModifier", wrap(fxCastingSpeed), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

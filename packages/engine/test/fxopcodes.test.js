@@ -2580,3 +2580,84 @@ test("Cure:LevelDrain + OffhandHit/RightHit modifiers (FXOpcodes.cpp:6353,7882,7
 		assert.equal(a.getStat(stat), 5, name);
 	}
 });
+
+// ── ToHit/MovementRate/CastingSpeed modifiers (round 596) ───────────────────
+
+test("ToHitModifier additive/absolute/percent (FXOpcodes.cpp:2551)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "ToHitModifier");
+	// absolute permanent → SetBase
+	const a = wiredActor(reg);
+	a.ToHit.SetBase(10);
+	desc.fn(
+		a,
+		a,
+		fx({ Parameter1: 5, Parameter2: MOD_TYPE.ABSOLUTE, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+	);
+	assert.equal(a.ToHit.GetBase(), 5, "absolute sets base");
+	// percent permanent → base * p1 / 100
+	const b = wiredActor(reg);
+	b.ToHit.SetBase(20);
+	desc.fn(
+		b,
+		b,
+		fx({ Parameter1: 50, Parameter2: MOD_TYPE.PERCENT, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+	);
+	assert.equal(b.ToHit.GetBase(), 10, "percent 20*50/100");
+	// additive returns PERMANENT
+	const c = wiredActor(reg);
+	assert.equal(
+		desc.fn(c, c, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 })),
+		FX_RESULT.PERMANENT,
+	);
+});
+
+test("MovementRateModifier freeaction/cutscene vetoes + haste icon (FXOpcodes.cpp:4088)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		inCutSceneMode: () => false,
+	};
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "MovementRateModifier");
+	// free action veto
+	const fa = wiredActor(reg);
+	fa.setSpellState(OpcodeParams.SS_FREEACTION);
+	assert.equal(
+		desc.fn(fa, fa, fx({ Parameter1: 5, Parameter2: MOD_TYPE.ADDITIVE })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// cutscene → APPLIED but no change
+	const cs = wiredActor(reg, {}, { [IE.IE_MOVEMENTRATE]: 9 });
+	const csCtx = { ...ctx, inCutSceneMode: () => true };
+	assert.equal(
+		buildFxOpcodes(csCtx)
+			.find((d) => d.name === "MovementRateModifier")
+			.fn(cs, cs, fx({ Parameter1: 5, Parameter2: MOD_TYPE.ADDITIVE })),
+		FX_RESULT.APPLIED,
+	);
+	assert.equal(cs.getStat(IE.IE_MOVEMENTRATE), 9, "cutscene no change");
+	// additive increase → HASTED icon
+	const a = wiredActor(reg, {}, { [IE.IE_MOVEMENTRATE]: 9 });
+	desc.fn(a, a, fx({ Parameter1: 5, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_MOVEMENTRATE), 14, "movement +5");
+	assert.ok(a.portraitStates.has(PI.HASTED), "hasted icon on increase");
+	// EE mode 5 multiplicative stacking
+	const ee = wiredActor(reg, {}, { [IE.IE_MOVEMENTRATE]: 10 });
+	const eeCtx = { ...ctx, hasFeature: (f) => f === GFFlags.HAS_EE_EFFECTS };
+	buildFxOpcodes(eeCtx)
+		.find((d) => d.name === "MovementRateModifier")
+		.fn(ee, ee, fx({ Parameter1: 150, Parameter2: 5, TimingMode: 0 }));
+	assert.equal(ee.getStat(IE.IE_MOVEMENTRATE), 15, "EE mode 5: 10*150/100");
+});
+
+test("CastingSpeedModifier STAT_MOD IE_MENTALSPEED (FXOpcodes.cpp:5557)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const a = wiredActor(reg, {}, { [IE.IE_MENTALSPEED]: 5 });
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "CastingSpeedModifier")
+		.fn(a, a, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_MENTALSPEED), 7);
+});
