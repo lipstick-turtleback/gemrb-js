@@ -2274,3 +2274,12 @@ SetHomeLocation (HomeLocation point), JumpToPoint (setPosition jump + protagonis
 JumpToPointInstant (target setPosition jump). Verified no dupes/prefix-order (jumptopoint before
 jumptopointinstant). Actions.cpp portPercent 58→59 (~292/511). Full suite (3195) + real-data +
 lint + web green.
+
+## 2026-11-15 — round 756: transcription push — jump/saved-location/teleport batch (+5)
+
+Transcribed +5 unchecked handlers: JumpToObject (optional VFX + createMovementEffect/
+moveBetweenAreasCore), JumpToSavedLocation (IE_SAVEDXPOS/YPOS/FACE stats + setPosition +
+clampToOrientation), SetSavedLocation (iwd2 zero-point→current pos, pst given point),
+TeleportParty (game.movePCs + moveFamiliars), SaveLocation (setPointVariable). Verified no
+dupes/prefix-order. Actions.cpp portPercent 59→60 (~297/511). Full suite (3195) + real-data +
+lint + web green.

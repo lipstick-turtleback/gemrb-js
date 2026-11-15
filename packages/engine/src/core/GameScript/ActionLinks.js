@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 59% (partial) / 91% (partial)
+// Readiness: 60% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3149,6 +3149,81 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (actor) actor.setPosition(action.pointParameter, true);
+		},
+		0,
+	],
+	// JumpToObject (Actions.cpp:625–644) — unverified, mechanically translated:
+	[
+		"jumptoobject",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return;
+			const map = tar.getCurrentArea();
+			if (!map) return;
+			if (action.resref0Parameter) {
+				createVisualEffectCore(sender, sender.Pos, action.resref0Parameter, 0, runtime);
+			}
+			const game = runtime.matching.game;
+			if (
+				actor.persistent() ||
+				!createMovementEffect(game, actor, map.getScriptRef(), tar.Pos, 0)
+			) {
+				moveBetweenAreasCore(game, actor, map.getScriptRef(), tar.Pos, -1, true);
+			}
+		},
+		0,
+	],
+	// JumpToSavedLocation (Actions.cpp:610–623) — unverified, mechanically translated:
+	[
+		"jumptosavedlocation",
+		(sender, action, runtime) => {
+			let tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) tar = sender;
+			const actor = asActor(tar);
+			if (!actor) return;
+			const p = { x: actor.getStat(IE.IE_SAVEDXPOS), y: actor.getStat(IE.IE_SAVEDYPOS) };
+			actor.setPosition(p, true);
+			actor.setOrientation(clampToOrientation(actor.getStat(IE.IE_SAVEDFACE)), false);
+		},
+		0,
+	],
+	// SetSavedLocation (Actions.cpp:988–1005) — unverified, mechanically translated:
+	[
+		"setsavedlocation",
+		(sender, action) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			if (action.pointParameter.x === 0 && action.pointParameter.y === 0) {
+				// iwd2: save current position
+				actor.setBase(IE.IE_SAVEDXPOS, actor.Pos.x);
+				actor.setBase(IE.IE_SAVEDYPOS, actor.Pos.y);
+				actor.setBase(IE.IE_SAVEDFACE, actor.getOrientation());
+				return;
+			}
+			// pst: save the given point
+			actor.setBase(IE.IE_SAVEDXPOS, action.pointParameter.x);
+			actor.setBase(IE.IE_SAVEDYPOS, action.pointParameter.y);
+			actor.setBase(IE.IE_SAVEDFACE, action.int0Parameter);
+		},
+		0,
+	],
+	// TeleportParty (Actions.cpp:646–651) — unverified, mechanically translated:
+	[
+		"teleportparty",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			game?.movePCs(action.resref0Parameter, action.pointParameter, action.int0Parameter);
+			game?.moveFamiliars(action.resref0Parameter, action.pointParameter, action.int0Parameter);
+		},
+		0,
+	],
+	// SaveLocation (Actions.cpp:979–986) — unverified, mechanically translated:
+	[
+		"savelocation",
+		(sender, action, runtime) => {
+			runtime.variables.setPointVariable(sender, action.string0Parameter, action.pointParameter);
 		},
 		0,
 	],
