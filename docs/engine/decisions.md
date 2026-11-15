@@ -2015,3 +2015,16 @@ handler, diff its name against ALL link files (ActionLinks/VariableLinks/Dialog/
 Travel/ScriptLinks), not just the upstream table** — the earlier missing-list diff
 under-counted VariableLinks registrations. Actions.cpp portPercent 30→31 (~160/511);
 ActionLinks.js 26 unchecked handlers. Full suite (3195) + real-data + lint + web build green.
+
+## 2026-11-15 — round 730: transcription push — Actions.cpp batch 4 (morale family, +6)
+
+Continued the finish-all-transcription push. Rebuilt a reliable registered-action set from
+ALL link arrays (267 names; setglobal now correctly caught) and diffed against the upstream
+table. Transcribed +6 unchecked morale handlers: SetMoraleAI, IncMoraleAI, MoraleSet,
+MoraleInc, MoraleDec, ResetMorale. The PST_STATE_FLAGS branch (CheckKarachUpgrade) rides an
+optional host GUI-script seam (`runtime.guiScriptEngine?.runFunction`), skipped for BG2.
+Verified no duplicates before adding (per r729 lesson). Assessed AttackCore
+(GSUtils.cpp:1512) for the attack family — feasible but needs MoveNearerTo/FaceTarget/
+EquipBestWeapon/TryBashLock sub-helpers, deferred to a dedicated round. Actions.cpp
+portPercent 31→32 (~166/511); ActionLinks.js 32 unchecked handlers. Full suite (3195) +
+real-data + lint + web build green.

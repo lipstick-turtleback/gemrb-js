@@ -1923,10 +1923,10 @@
 				"packages/engine/test/spawn.test.js",
 				"packages/engine/test/rest-interrupt.test.js"
 			],
-			"round": 729,
+			"round": 730,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "~160 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family (r571). Finish-all-transcription push (owner directive): r727 +9 (AddFeat/AddKit/AddGlobals/AdvanceTime/Ally/Calm/BattleSong/FindTraps/Hide); r728 +9 (AddAreaFlag/RemoveAreaFlag/AddAreaType/RemoveAreaType/AddSuperKit/BitClear/BitSet/GlobalShL/ApplyDamage); r729 +8 (AllowAreaResting/GlobalAddGlobal/GlobalSubGlobal/DayNight/AddXPWorth/AddExperienceParty/AddExperiencePartyCR/AddExperiencePartyGlobal). r729 also REMOVED 3 duplicate registrations (SetGlobal/SG/IncrementGlobal already correct in VariableLinks.js) that broke scope handling — lesson: diff against ALL link files before adding. Remaining ~69%: creature creation (CreateCreature* family), familiar, fade/teleport, MoveGlobal*, attack/spell actions (need AttackCore/ApplySpell helpers), and the long tail of object-manipulation actions.",
-			"portPercent": 31
+			"notes": "~166 of 511 action handlers wired (ActionLinks.js + Dialog/Journal/Travel/Variable links): the movement/orientation family, DisplayString/PlaySound, dialog, journal, travel, variable arithmetic, and the stat-change family (r571). Finish-all-transcription push (owner directive): r727 +9 (AddFeat/AddKit/AddGlobals/AdvanceTime/Ally/Calm/BattleSong/FindTraps/Hide); r728 +9 (area flags/type, AddSuperKit, BitClear/BitSet, GlobalShL, ApplyDamage); r729 +8 (AllowAreaResting, GlobalAdd/SubGlobal, DayNight, AddXPWorth, AddExperienceParty*); r730 +6 morale family (SetMoraleAI/IncMoraleAI/MoraleSet/MoraleInc/MoraleDec/ResetMorale, PST CheckKarachUpgrade rides a GUI-script seam). r729 removed 3 duplicates (SetGlobal/SG/IncrementGlobal already in VariableLinks.js) — lesson: diff against ALL link files before adding. Remaining ~68%: creature creation (CreateCreature* family), familiar, fade/teleport, MoveGlobal*, attack/spell actions (need AttackCore/ApplySpell helpers), and the long tail of object-manipulation actions.",
+			"portPercent": 32
 		},
 		"core/GameScript/GameScript.cpp": {
 			"loc": 2405,
@@ -6727,7 +6727,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 729,
+		"round": 730,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

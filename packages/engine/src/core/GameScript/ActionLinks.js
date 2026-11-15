@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 31% (partial) / 91% (partial)
+// Readiness: 32% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -966,6 +966,88 @@ export const actionLinksBatch = [
 				0;
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+		},
+		0,
+	],
+	// SetMoraleAI (Actions.cpp:3009–3015) — unverified, mechanically translated:
+	[
+		"setmoraleai",
+		(sender, action) => {
+			const act = asActor(sender);
+			if (act) act.setBase(IE.IE_MORALE, action.int0Parameter);
+		},
+		0,
+	],
+	// IncMoraleAI (Actions.cpp:3017–3024) — unverified, mechanically translated:
+	[
+		"incmoraleai",
+		(sender, action) => {
+			const act = asActor(sender);
+			if (act) act.setBase(IE.IE_MORALE, action.int0Parameter + act.getBase(IE.IE_MORALE));
+		},
+		0,
+	],
+	// MoraleSet (Actions.cpp:3027–3045) — unverified, mechanically translated:
+	[
+		"moraleset",
+		(sender, action, runtime) => {
+			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!act) return;
+			const oldMorale = act.getBase(IE.IE_MORALE);
+			act.setBase(IE.IE_MORALE, action.int0Parameter);
+			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
+				// host GUI-script seam: CheckKarachUpgrade(globalID, moraleDelta, 0)
+				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
+					act.getGlobalID(),
+					act.getBase(IE.IE_MORALE) - oldMorale,
+					0,
+				]);
+			}
+		},
+		0,
+	],
+	// MoraleInc (Actions.cpp:3047–3063) — unverified, mechanically translated:
+	[
+		"moraleinc",
+		(sender, action, runtime) => {
+			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!act) return;
+			act.setBase(IE.IE_MORALE, act.getBase(IE.IE_MORALE) + action.int0Parameter);
+			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
+				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
+					act.getGlobalID(),
+					action.int0Parameter,
+					0,
+				]);
+			}
+		},
+		0,
+	],
+	// MoraleDec (Actions.cpp:3065–3081) — unverified, mechanically translated:
+	[
+		"moraledec",
+		(sender, action, runtime) => {
+			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!act) return;
+			act.setBase(IE.IE_MORALE, act.getBase(IE.IE_MORALE) - action.int0Parameter);
+			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
+				runtime.guiScriptEngine?.runFunction?.("Game", "CheckKarachUpgrade", [
+					act.getGlobalID(),
+					-action.int0Parameter,
+					0,
+				]);
+			}
+		},
+		0,
+	],
+	// ResetMorale (Actions.cpp:3084–3094) — unverified, mechanically translated:
+	[
+		"resetmorale",
+		(sender, action) => {
+			const act = asActor(sender);
+			if (!act) return;
+			act.setBase(IE.IE_MORALEBREAK, 1);
+			act.setBase(IE.IE_MORALE, action.int0Parameter ? 0 : 10);
 		},
 		0,
 	],
