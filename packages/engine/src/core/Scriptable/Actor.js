@@ -3313,8 +3313,23 @@ export class Actor extends Movable {
 		}
 		if (!this.third) return true;
 		// IWD2 concentration check
-		const concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
-		return roll - 1 - concentration < spellLevel + damage;
+		let concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
+		let bonus = 0;
+		if (this.hasFeat(Feat.CombatCasting)) bonus += 4;
+		if (this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_DRIVEN) concentration += 10;
+		// no spam for noncasters (CLASSMASK_GROUP_CASTERS 0x6ee)
+		if (this.services.idClassMask?.(this, 0x6ee)) {
+			this.services.displayRollStringName?.(
+				this.services.roll19,
+				this,
+				roll,
+				concentration,
+				bonus,
+				damage,
+				spellLevel,
+			);
+		}
+		return roll + concentration + bonus <= 10 + damage + spellLevel;
 	}
 
 	/** CheckUsability (Actor.cpp:10167–10246) — mechanical port, unverified (itemuse table + kit/class masks). */

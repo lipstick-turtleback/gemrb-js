@@ -1819,3 +1819,15 @@ CommandActor's `case 2` had a `break` that suppressed the upstream's intentional
 fallthrough into `case 3`'s PST rare-command-sound check; inlined the case-3 PST check into
 case 2 (biome noFallthroughSwitchClause forbids a bare fallthrough). All other reviewed
 ports matched upstream. Full suite (3195) + real-data + lint + web build stay green.
+
+## 2026-11-15 — round 714: verification — Actor speed/check ports (concentration fix)
+
+Continued the verification phase. Reviewed CalculateSpeedFromRate, CalculateSpeedFromINI,
+CheckSpellDisruption, CheckPuppet, CheckWeaponQuickSlot against Actor.cpp. **Found + fixed
+1 bug:** CheckSpellDisruption's IWD2 branch used a wrong formula (`roll-1-concentration <
+spellLevel+damage`) and omitted the CombatCasting feat bonus (+4) and SPECF_DRIVEN
+concentration bonus (+10); corrected to the upstream
+`(roll + concentration + bonus) <= (10 + damage + spellLevel)` with the caster-only
+ROLL19 feedback. All other reviewed ports matched upstream. Full suite (3195) + real-data
+
+- lint + web build stay green.
