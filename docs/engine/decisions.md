@@ -1733,3 +1733,20 @@ advance), InitButtons (class action-button defaults), UpdateModalState (modal sp
 round with lingering/autosearch/feedback). IE_ANI/Modal/STATE_*/GFFlags constants used
 with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent stays
 99. Running totals: 427 mechanical ports, 6 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 708: Actor bulk mechanical translation COMPLETE (batch 25)
+
+**Milestone: Actor.js has zero untouched stubs.** Translated the final **6 methods**
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): DisplayCombatFeedback (damage/immunity messages + hit sound), Draw
+(visibility + VVC + circle + sprite via host raster seam), DrawActorSprite (blit anim
+parts with palette), PerformAttack (attack round/initiative/concealment/crit roll with
+host combat seam for hit resolution), RefreshPCStats (intox/morale/APR/lore/regen),
+UpdateActorState (selection/talk/projectile/stance). Actor.cpp portPercent stays 99
+(all methods now have bodies, but they are unverified mechanical translations, so the
+ledger keeps status "partial" — the report validator caps partial at 99; 100 requires
+"ported"/"verified"). Running totals:
+433 mechanical ports, 0 untouched stubs. Actor.js alone carries 178 mechanical ports.
+Full suite (3195) + lint + web build stay green. Per the owner strategy (r677), the bulk
+import phase is done for Actor; the next phase is verifying which mechanical ports
+actually work (signatures/params were preserved; bodies may have bugs to fix).

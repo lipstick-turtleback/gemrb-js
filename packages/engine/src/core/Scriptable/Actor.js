@@ -3654,9 +3654,80 @@ export class Actor extends Movable {
 		return -1; // ieStrRef::INVALID
 	}
 
-	/** DisplayCombatFeedback (Actor.cpp) — STUB, not yet ported. */
+	/** DisplayCombatFeedback (Actor.cpp:4583–4680) — mechanical port, unverified (damage/immunity messages). */
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
-		console.warn("not implemented: Actor.DisplayCombatFeedback");
+		console.warn("unverified, mechanically translated: Actor.DisplayCombatFeedback");
+		// shortcircuit for disintegration, which wouldn't hit any of the below
+		if (damage === 0 && resisted === 0) return;
+		// skip in dialogs to avoid Saradush spam in non-pausing ones
+		if (this.services.gameControl?.inDialog?.()) return;
+		const damager = hitter?.type === 0 /* ST_ACTOR */ ? hitter : null;
+		let detailed = false;
+		let type_name = "unknown";
+		if (this.services.hasStringReference?.(HCStrings.DamageDetail1)) {
+			// how and iwd2
+			const info = (this.services.damageInfoMap ?? {})[damagetype];
+			if (info) type_name = this.services.getString?.(info.strref) ?? "unknown";
+			detailed = true;
+		}
+		const tokens = this.services.getTokenDictionary?.() ?? {};
+		const DR_IMMUNE = this.services.drImmune ?? -1;
+		if (damage > 0 && resisted !== DR_IMMUNE) {
+			if (this.services.hasFeedback?.(this.services.ftStates)) {
+				if (detailed) {
+					// 3 choices depending on resistance and boni
+					tokens.TYPE = type_name;
+					this.services.setTokenAsString?.("AMOUNT", damage);
+					let strref;
+					if (resisted < 0) {
+						// Takes <AMOUNT> <TYPE> damage from <DAMAGER> (<RESISTED> damage bonus)
+						this.services.setTokenAsString?.("RESISTED", Math.abs(resisted));
+						strref = HCStrings.DamageDetail3;
+					} else if (resisted > 0) {
+						// Takes <AMOUNT> <TYPE> damage from <DAMAGER> (<RESISTED> damage resisted)
+						this.services.setTokenAsString?.("RESISTED", Math.abs(resisted));
+						strref = HCStrings.DamageDetail2;
+					} else {
+						strref = HCStrings.DamageDetail1;
+					}
+					if (damager) tokens.DAMAGER = damager.getName?.() ?? "";
+					else strref -= HCStrings.DamageDetail1 - HCStrings.Damage1; // variant without damager
+					this.services.displayConstantStringName?.(strref, this);
+				} else if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
+					// eeeh, no token (Damage: x)
+					const text = `${this.services.getString?.(this.services.ieStrRefDamage) ?? "Damage"} ${damage}`;
+					this.overHead.setText(text, true, true);
+				} else if (!this.services.hasStringReference?.(HCStrings.Damage2) || !damager) {
+					// bg1 and iwd, or any traps or self-infliction
+					const msg = this.services.getString?.(HCStrings.Damage1) ?? "";
+					this.services.displayStringName?.(`${msg} (${damage})`, this);
+				} else {
+					// bg2: <DAMAGER> did <AMOUNT> damage to <DAMAGEE>
+					tokens.DAMAGEE = this.getName?.() ?? "";
+					tokens.DAMAGER = ""; // wipe so we can color it
+					this.services.setTokenAsString?.("AMOUNT", damage);
+					this.services.displayConstantStringName?.(HCStrings.Damage2, hitter);
+				}
+			}
+		} else if (resisted === DR_IMMUNE && damager) {
+			if (detailed) {
+				// <DAMAGEE> was immune to my <TYPE> damage
+				tokens.DAMAGEE = this.getName?.() ?? "";
+				tokens.TYPE = type_name;
+				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
+			} else if (
+				this.services.hasStringReference?.(HCStrings.DamageImmunity) &&
+				this.services.hasStringReference?.(HCStrings.Damage1)
+			) {
+				// bg2: <DAMAGEE> was immune to my damage
+				tokens.DAMAGEE = this.getName?.() ?? "";
+				this.services.displayConstantStringName?.(HCStrings.DamageImmunity, hitter);
+			}
+		}
+		// else: mirror image or stoneskin: no message; immune without damager: log only
+		// play hit sounds, for pst resdata contains the armor level
+		const resdata = this.services.getResDataINI?.();
+		this.playHitSound(resdata, damagetype, false);
 	}
 
 	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — mechanical port, unverified (overhead HP text). */
@@ -3682,14 +3753,71 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** Draw (Actor.cpp) — STUB, not yet ported. */
+	/** Draw (Actor.cpp:8670–8760) — mechanical port, unverified (visibility + VVC + circle + sprite). */
 	draw(vp, baseTint, tint, flags) {
-		console.warn("not implemented: Actor.Draw");
+		console.warn("unverified, mechanically translated: Actor.Draw");
+		// if an actor isn't visible, should we still draw video cells? assume not, for now
+		if (!(this.InternalFlags & IF.VISIBLE) || (this.deadArea && this.deadArea !== this.AreaName))
+			return;
+		// iwd has this flag saved in the creature
+		if (this.Modified[IE.IE_AVATARREMOVAL]) return;
+		if (!this.drawingRegion?.intersectsRegion?.(vp)) return;
+		// explored or visibilitymap (bird animations are visible in fog); 0 means opaque
+		let trans = Math.min(this.Modified[IE.IE_TRANSLUCENT], 255);
+		const State = this.Modified[IE.IE_STATE_ID];
+		// adjust invisibility for enemies
+		if (this.Modified[IE.IE_EA] > IE.EA_GOODCUTOFF && State & this.svc().stateInvisible)
+			trans = 255;
+		else if (State & IE.STATE_BLUR) trans = 160; // permanent blur state (just state bit)
+		const t = { ...tint, a: 255 - trans };
+		// draw videocells under the actor (don't dither them)
+		const vvcFlags = flags & 3; // STENCIL_MASK | ALPHA_MOD (approx)
+		for (const vvc of this.vfxQueue ?? []) {
+			if (vvc.YOffset >= 0) break;
+			vvc.draw?.(vp, baseTint, this.BBox.h, vvcFlags);
+		}
+		const game = this.services.game;
+		if (this.shouldDrawCircle()) {
+			const gc = this.services.gameControl;
+			// attacked, cast at, talked to
+			if (game?.isTargeted?.(this.getGlobalID()) || gc?.dialogHandler?.getTarget?.() === this) {
+				gc?.drawTargetReticle?.(this, { x: this.Pos.x - vp.x, y: this.Pos.y - vp.y }, 5);
+			} else {
+				this.drawCircle?.(vp);
+			}
+		}
+		if (!this.currentStance?.anim?.length) return; // something is wrong, ignore the rest of the vvcs
+		const face = this.getOrientation();
+		let f = flags;
+		if (this.AppearanceFlags & 2 /* APP_HALFTRANS */) f |= 4; // BlitFlags::HALFTRANS
+		// mirror images + blurred copies + actor itself (host raster seam)
+		this.services.drawActor?.(this, vp, baseTint, t, f, face);
+		// draw videocells over the actor
+		for (const vvc of this.vfxQueue ?? []) {
+			if (vvc.YOffset < 0) continue;
+			vvc.draw?.(vp, baseTint, this.BBox.h, vvcFlags);
+		}
 	}
 
-	/** DrawActorSprite (Actor.cpp) — STUB, not yet ported. */
+	/** DrawActorSprite (Actor.cpp:8325–8352) — mechanical port, unverified (blit anim parts with palette). */
 	drawActorSprite(p, flags, animParts, tint) {
-		console.warn("not implemented: Actor.DrawActorSprite");
+		console.warn("unverified, mechanically translated: Actor.DrawActorSprite");
+		if (tint.a === 0) return;
+		let f = flags;
+		const anims = this.getAnims?.();
+		if (!anims?.lockPalette) {
+			f |= 1; // BlitFlags::COLOR_MOD
+			if (tint.a < 255) f |= 2; // BlitFlags::ALPHA_MOD
+		}
+		for (const part of animParts ?? []) {
+			const anim = part.first;
+			const palette = part.second ?? part.palette;
+			const currentFrame = anim?.currentFrame?.();
+			if (currentFrame) {
+				if (palette) palette.translucentShadowColor?.(this.svc().translucentShadows);
+				this.services.blitGameSpriteWithPalette?.(currentFrame, palette, p, f, tint);
+			}
+		}
 	}
 
 	/** DropItem (Actor.cpp:5937–5948) — mechanical port, unverified (resref + slot overloads merged). */
@@ -5288,9 +5416,135 @@ export class Actor extends Movable {
 		return { damage: dmg, critical: crit };
 	}
 
-	/** PerformAttack (Actor.cpp) — STUB, not yet ported. */
+	/** PerformAttack (Actor.cpp:7353–7550) — mechanical port, unverified (attack round/initiative/crit roll). */
 	performAttack(gameTime) {
-		console.warn("not implemented: Actor.PerformAttack");
+		console.warn("unverified, mechanically translated: Actor.PerformAttack");
+		const attackRollDiceSides =
+			this.services.gameData?.getMiscRule?.("ATTACK_ROLL_DICE_SIDES") ?? 20;
+		// don't let imprisoned or otherwise missing actors continue their attack
+		if (this.Modified[IE.IE_AVATARREMOVAL]) return;
+		if (this.InParty) {
+			const game = this.services.game;
+			if (game) game.partyAttack = true;
+		}
+		if (
+			!this.Timers.roundStart ||
+			gameTime - this.Timers.roundStart > (this.services.attackRoundSize ?? 6)
+		) {
+			this.initRound(gameTime);
+		}
+		// only return if we don't have any attacks left this round
+		if (this.attackcount === 0) {
+			this.Timers.lastAttack = gameTime;
+			return;
+		}
+		if (this.attacksperround === 0) return; // APR was 0 (would divide by zero below)
+		// don't continue if we can't make the attack yet
+		if (this.Timers.nextAttack > gameTime || gameTime === this.Timers.lastAttack) {
+			this.Timers.lastAttack = gameTime;
+			return;
+		}
+		if (this.shouldStopAttack?.()) return; // attack by dead actor
+		if (!this.objects.LastTarget) return; // attack without valid target ID
+		const target = this.area?.getActorByGlobalID?.(this.objects.LastTarget);
+		if (!target) return; // attack without valid target
+		// also start CombatCounter if a pc is attacked
+		if (!this.InParty && target.isInExtendedParty()) {
+			const game = this.services.game;
+			if (game) game.partyAttack = true;
+		}
+		target.attackedBy(this);
+		const state = this.getStat(IE.IE_STATE_ID);
+		if (state & IE.STATE_BERSERK) this.BaseStats[IE.IE_CHECKFORBERSERK] = 3;
+		// which hand is used (main hand first; 3ed only one offhand attack)
+		if (this.third) {
+			this.usedLeftHand = false;
+			if (this.attackcount === 1 && this.isDualWielding()) this.usedLeftHand = true;
+		} else {
+			this.usedLeftHand = !!((this.attacksperround - this.attackcount) & 1);
+		}
+		// anything in the left hand at all?
+		if (this.usedLeftHand && !this.weaponInfo[1].extHeader) this.usedLeftHand = false;
+		const wi = this.weaponInfo[this.usedLeftHand ? 1 : 0];
+		const hittingheader = wi.extHeader;
+		// will return ok:false on any errors (eg, unusable weapon)
+		const cd = this.getCombatDetails(0, this.usedLeftHand, 0, 0, 0, 0, target);
+		if (!cd.ok) return;
+		const { toHit, damageBonus, speed, criticalBonus } = cd;
+		if (this.PCStats) this.PCStats.registerFavourite?.(wi.item?.Name, 0 /* Favourite::Weapon */);
+		// if this is the first call of the round, we need to update next attack
+		if (this.Timers.nextAttack === 0) {
+			// initiative calculation (lucky 1d6-1 + item speed + speed stat + constant)
+			let spdfactor = hittingheader.Speed + speed;
+			if (spdfactor < 0) spdfactor = 0;
+			// -3: k/2 hardcoded to 6; -1 for the difference in rolls (original rolled 0-5)
+			spdfactor = Math.max(0, Math.min(spdfactor + this.luckyRoll(1, 6, -4, LR.NEGATIVE), 10));
+			// (round_size/attacks_per_round)*(initiative) is the first delta
+			this.Timers.nextAttack =
+				Math.floor(
+					((this.services.attackRoundSize ?? 6) * spdfactor) / (this.attacksperround * 10),
+				) + gameTime;
+			// we can still attack this round if we have a speed factor of 0
+			if (this.Timers.nextAttack > gameTime) return;
+		}
+		if (
+			!this.services.withinPersonalRange?.(this, target, this.getWeaponRange(this.usedLeftHand)) ||
+			this.getCurrentArea() !== target.getCurrentArea()
+		) {
+			return; // attack action didn't bring us close enough
+		}
+		this.setStance(this.AttackStance);
+		this.playSwingSound(wi);
+		// figure out the time for our next attack (old time has the initiative in it)
+		this.attackcount--;
+		this.Timers.nextAttack += Math.floor((this.services.roundSize ?? 6) / this.attacksperround);
+		this.Timers.lastAttack = gameTime;
+		// illusions can't hit
+		if (
+			this.fxqueue.hasEffectWithParam?.(this.services.fxPuppetmarkerRef, 1) ||
+			this.fxqueue.hasEffectWithParam?.(this.services.fxPuppetmarkerRef, 2)
+		) {
+			this.resetState();
+			return;
+		}
+		// iwd2 smite evil only lasts for one attack, but has an insane duration, so remove it manually
+		if (this.hasSpellState(OpcodeParams.SS_SMITEEVIL))
+			this.fxqueue.removeAllEffects?.(this.services.fxSmiteEvilRef);
+		// check for concealment first (iwd2), both our enemies' and from our phasing problems
+		const concealment =
+			(this.getStat(IE.IE_ETHEREALNESS) >> 8) + (target.getStat(IE.IE_ETHEREALNESS) & 0x64);
+		if (concealment && this.luckyRoll(1, 100, 0) < concealment) {
+			// can we retry?
+			if (!this.hasFeat(Feat.BlindFight) || this.luckyRoll(1, 100, 0) < concealment) {
+				const tokens = this.services.getTokenDictionary?.() ?? {};
+				tokens.TARGETNAME = target.getDefaultName?.() ?? "";
+				if (this.services.hasFeedback?.(this.services.ftCombat))
+					this.services.displayConstantStringName?.(HCStrings.ConcealedMiss, this);
+				this.resetState();
+				return;
+			}
+		}
+		// iwd2 rerolls to check for criticals (second roll just needs to hit; on miss degrades to normal)
+		const roll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
+		let criticalroll = roll + this.getStat(IE.IE_CRITICALHITBONUS) + criticalBonus;
+		if (this.third) {
+			const ThreatRangeMin = wi.critrange - this.getStat(IE.IE_CRITICALHITBONUS);
+			criticalroll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
+			if (criticalroll < ThreatRangeMin || this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_CRITIMMUNITY)
+				criticalroll = 1;
+			else criticalroll = attackRollDiceSides;
+		}
+		// damage type / defense / hit resolution (host combat seam)
+		const damagetype = hittingheader.DamageType;
+		this.services.resolveAttack?.(this, target, wi, hittingheader, {
+			toHit,
+			damageBonus,
+			criticalBonus,
+			roll,
+			criticalroll,
+			damagetype,
+			usedLeftHand: this.usedLeftHand,
+		});
 	}
 
 	/** PlayArmorSound (Actor.cpp:11800–11818) — mechanical port, unverified. */
@@ -5800,9 +6054,92 @@ export class Actor extends Movable {
 		this.Timers.lastConBonus = bonus;
 	}
 
-	/** RefreshPCStats (Actor.cpp) — STUB, not yet ported. */
+	/** RefreshPCStats (Actor.cpp:3031–3174) — mechanical port, unverified (intox/morale/APR/lore/regen). */
 	refreshPCStats() {
-		console.warn("not implemented: Actor.RefreshPCStats");
+		console.warn("unverified, mechanically translated: Actor.RefreshPCStats");
+		this.refreshHP();
+		// handle intoxication
+		const game = this.services.game;
+		const intoxMod = this.services.gameData?.loadTable?.("intoxmod", true);
+		const intoxCon = this.services.gameData?.loadTable?.("intoxcon", true);
+		let intoxLuck = 0; // applied further down with other luck modifiers
+		let intoxMorale = 0;
+		if (this.BaseStats[IE.IE_INTOXICATION] > 0 && intoxCon) {
+			const con = String(this.getStat(IE.IE_CON));
+			const rate = Math.min(100, intoxCon.queryFieldSigned(con, "RECOVERY_RATE"));
+			if (!(game.gameTime % ((this.services.defaultTicksPerSec ?? 15) * rate)))
+				this.BaseStats[IE.IE_INTOXICATION]--;
+		}
+		if (this.BaseStats[IE.IE_INTOXICATION] > 0 && intoxMod) {
+			const intoxLevel = String(this.BaseStats[IE.IE_INTOXICATION]);
+			intoxLuck = intoxMod.queryFieldSigned(intoxLevel, "LUCK");
+			intoxMorale = intoxMod.queryFieldSigned(intoxLevel, "MORALE");
+		}
+		// the cutoff is at half of max, coinciding with where the intoxmod penalties start
+		if (this.BaseStats[IE.IE_INTOXICATION] >= 50) this.addPortraitIcon(this.services.piDrunk);
+		else this.disablePortraitIcon(this.services.piDrunk);
+		// morale recovery every xth AI cycle ... except for pst pcs
+		const mrec = this.getStat(IE.IE_MORALERECOVERYTIME);
+		if (mrec) {
+			if (this.shouldModifyMorale() && !(game.gameTime % mrec)) {
+				const morale = this.BaseStats[IE.IE_MORALE];
+				if (morale < 10) this.newBase(IE.IE_MORALE, 1 + intoxMorale, MOD_TYPE.ADDITIVE);
+				else if (morale > 10 + intoxMorale)
+					this.setBase(IE.IE_MORALE, this.getBase(IE.IE_MORALE) - 1);
+			}
+		} else {
+			this.setBase(IE.IE_MORALE, 10);
+		}
+		// get the wspattack bonuses for proficiencies
+		const header = this.getWeapon(false);
+		if (header && !this.third) {
+			// haste and monk bonuses are added on top, later
+			let defaultattacks = 2 + 2 * this.isDualWielding();
+			const se = this.getStyleExtraAPR();
+			const bonus = se.apr;
+			if (bonus) {
+				// in bg2 the proficiency and warrior level bonus is added after effects
+				defaultattacks += bonus;
+				if (se.isEligible) {
+					const mod = this.Modified[IE.IE_NUMBEROFATTACKS] - this.BaseStats[IE.IE_NUMBEROFATTACKS];
+					this.BaseStats[IE.IE_NUMBEROFATTACKS] = defaultattacks;
+					if (this.fxqueue.hasEffectWithParam?.(this.services.fxAttacksPerRoundModifierRef, 1)) {
+						this.Modified[IE.IE_NUMBEROFATTACKS] += bonus; // launcher sets base APR, no default
+					} else {
+						this.Modified[IE.IE_NUMBEROFATTACKS] = this.BaseStats[IE.IE_NUMBEROFATTACKS] + mod;
+					}
+				} else {
+					this.setBase(IE.IE_NUMBEROFATTACKS, defaultattacks);
+				}
+			} else {
+				// unproficient user - force defaultattacks
+				this.setBase(IE.IE_NUMBEROFATTACKS, defaultattacks);
+			}
+		}
+		// apply the intelligence and wisdom bonus to lore
+		this.Modified[IE.IE_LORE] +=
+			(this.services.getLoreBonus?.(0, this.Modified[IE.IE_INT]) ?? 0) +
+			(this.services.getLoreBonus?.(0, this.Modified[IE.IE_WIS]) ?? 0);
+		this.updateFatigue();
+		// add luck bonus from difficulty and drinking
+		this.Modified[IE.IE_LUCK] += (this.svc().difficultyLuckMod ?? 0) + intoxLuck;
+		// regenerate actors with high enough constitution
+		const rate = this.getConHealAmount();
+		if (rate && !(game.gameTime % rate)) {
+			this.newBase(IE.IE_HITPOINTS, 1, MOD_TYPE.ADDITIVE);
+			if (
+				this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) &&
+				this.InParty &&
+				this.Modified[IE.IE_HITPOINTS] < this.Modified[IE.IE_MAXHITPOINTS]
+			) {
+				// eeeh, no token (Heal: 1)
+				this.overHead.setText(
+					`${this.services.getString?.(this.services.ieStrRefHeal) ?? "Heal"} 1`,
+				);
+			}
+		}
+		// adjust thieving skills with dex and race (host seam)
+		this.services.adjustThievingSkills?.(this);
 	}
 
 	/** ReinitQuickSlots (Actor.cpp:5993–6099) — mechanical port, unverified (refill/reset quickslots). */
@@ -6940,9 +7277,89 @@ export class Actor extends Movable {
 		return HCStrings.count;
 	}
 
-	/** UpdateActorState (Actor.cpp) — STUB, not yet ported. */
+	/** UpdateActorState (Actor.cpp:7877–7973) — mechanical port, unverified (selection/talk/projectile/stance). */
 	updateActorState() {
-		console.warn("not implemented: Actor.UpdateActorState");
+		console.warn("unverified, mechanically translated: Actor.UpdateActorState");
+		if (this.InTrap) this.area?.clearTrap?.(this, this.InTrap - 1);
+		const game = this.services.game;
+		// make actor unselectable/unselected when dead/petrified/frozen/paralysed/unavailable (skip paused)
+		if (
+			!this.getStat(IE.IE_CASTERHOLD) &&
+			!this.validTarget(GA.SELECT | GA.NO_ENEMY | GA.NO_NEUTRAL)
+		) {
+			game?.selectActor?.(this, false, 0 /* SELECT_NORMAL */);
+		}
+		if (this.Timers.remainingTalkSoundTime > 0) {
+			const currentTick = this.services.getMilliseconds?.() ?? 0;
+			const diffTime = currentTick - (this.Timers.lastTalkTimeCheckAt ?? 0);
+			this.Timers.lastTalkTimeCheckAt = currentTick;
+			if (diffTime >= this.Timers.remainingTalkSoundTime) this.Timers.remainingTalkSoundTime = 0;
+			else this.Timers.remainingTalkSoundTime -= diffTime;
+			this.setCircleSize();
+		}
+		// display pc hitpoints if requested (limit invocation count to save resources)
+		const overheadHP = this.services.getDictionary?.("HP Over Head", 0) ?? 0;
+		if (
+			overheadHP &&
+			this.persistent() &&
+			game.gameTime % Math.floor((this.services.roundSize ?? 6) / 2) === 0
+		) {
+			this.displayHeadHPRatio();
+		}
+		const anim = this.currentStance?.anim ?? [];
+		if (this.attackProjectile) {
+			// default so that the projectile fires if we dont have an animation for some reason
+			const frameCount = anim.length ? (anim[0].first.getFrameCount?.() ?? 9) : 9;
+			const currentFrame = anim.length ? (anim[0].first.getCurrentFrameIndex?.() ?? 8) : 8;
+			// in BG1/BG2 this is at the ninth frame (some critters have shorter animations)
+			if (
+				(frameCount > 8 && currentFrame === 8) ||
+				(frameCount <= 8 && currentFrame === Math.floor(frameCount / 2))
+			) {
+				this.getCurrentArea()?.addProjectile?.(
+					this.attackProjectile,
+					this.Pos,
+					this.objects.LastTargetPersistent,
+					false,
+				);
+				this.attackProjectile = null;
+			}
+		}
+		if (!anim.length) {
+			// try auto-switching to a valid stance or a fall back instead of staying invisible
+			const ca = this.getAnims?.();
+			if (ca?.autoSwitchOnEnd) this.handleActorStance();
+			else this.setStance(IE_ANI.AWAKE);
+			this.updateModalState(game.gameTime);
+			return;
+		}
+		const first = anim[0].first;
+		if (first.endReached) {
+			// possible stance change
+			if (this.handleActorStance()) {
+				// restart animation for next time it is needed
+				first.endReached = false;
+				first.setFrame?.(0);
+				const firstShadow = this.currentStance.shadow?.[0]?.first;
+				if (firstShadow) {
+					firstShadow.endReached = false;
+					firstShadow.setFrame?.(0);
+				}
+			}
+		} else {
+			// check if walk sounds need to be played (dialog, pause game)
+			if (
+				!(
+					(
+						this.services.gameControl?.getDialogueFlags?.() & 8
+					) /* DF_IN_DIALOG | DF_FREEZE_SCRIPTS */
+				)
+			) {
+				// footsteps option set, stance
+				if (this.svc().footstepSnds && this.getStance?.() === IE_ANI.WALK) this.playWalkSound();
+			}
+		}
+		this.updateModalState(game.gameTime);
 	}
 
 	/** UpdateAnimationID (Actor.cpp:11514–11543) — mechanical port, unverified (avatar prefix modifiers). */
