@@ -1655,3 +1655,15 @@ sneak/backstab/crippling-strike + weapon immunity + critical aversion). Out-para
 converted to returned objects per the bulk convention. Full suite (3195) + lint + web
 build stay green. Actor.cpp portPercent 96→97. Running totals: 398 mechanical ports, 35
 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 701: bulk mechanical translation — Actor (batch 18, sneak/backstab)
+
+Continued the Actor bulk translation (owner strategy). **4 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): GetSneakAttackDamage (returns {damage, multiplier}; uncanny dodge +
+hamstring/arterial + crippling strike), GetBackstabDamage (ToBEx ALWAYSBACKSTAB +
+multiplier strref), PlayDamageAnimation (blood/spark overlays by damage type),
+PlayHitSound (hit sound by damage/armor type, IWD2 vs BG naming). DAMAGE_*/SS_*/Feat/
+HCStrings constants used with cites. Full suite (3195) + lint + web build stay green.
+Actor.cpp portPercent 97→98. Running totals: 402 mechanical ports, 31 untouched stubs
+(all in Actor.js).

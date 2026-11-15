@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 97% (partial) / 68% (partial)
+// Readiness: 98% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3328,10 +3328,47 @@ export class Actor extends Movable {
 		return `ARM_0${armorCode}${randomASCII}`;
 	}
 
-	/** GetBackstabDamage (Actor.cpp) — STUB, not yet ported. */
+	/** GetBackstabDamage (Actor.cpp:9770–9818) — mechanical port, unverified (ToBEx ALWAYSBACKSTAB). */
 	getBackstabDamage(target, wi, multiplier, damage) {
-		console.warn("not implemented: Actor.GetBackstabDamage");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetBackstabDamage");
+		const always = this.Modified[IE.IE_ALWAYSBACKSTAB];
+		const invisible = this.Modified[IE.IE_STATE_ID] & this.svc().stateInvisible;
+		let backstabDamage = damage;
+		// ToBEx compatibility in the ALWAYSBACKSTAB field (0 normal, 1 ignore both, 2 invis, 4 position)
+		if (!invisible && !(always & 0x3)) return backstabDamage;
+		if (
+			(!this.services.hasFeature?.(GFFlags.PROPER_BACKSTAB) || !this.isBehind(target)) &&
+			!(always & 0x5)
+		) {
+			return backstabDamage;
+		}
+		if (target.Modified[IE.IE_DISABLEBACKSTAB]) {
+			// the backstab seems to have failed
+			if (this.services.hasFeedback?.(this.services.ftCombat))
+				this.services.displayConstantString?.(HCStrings.BackstabFail);
+		} else if (wi.backstabbing) {
+			backstabDamage = multiplier * damage;
+			if (!this.services.hasFeedback?.(this.services.ftCombat)) return backstabDamage;
+			// generate "double", "triple", up to "sextuple" strref as needed
+			let multiplierText;
+			if (multiplier >= 7) multiplierText = (this.services.tobSeptuple ?? 0) + multiplier - 7;
+			else
+				multiplierText =
+					(this.services.getStringReference?.(HCStrings.BackstabDouble) ?? 0) + multiplier - 2;
+			if (
+				multiplier < 7 ||
+				(this.services.hasFeature?.(GFFlags.JOURNAL_HAS_SECTIONS) && multiplier < 10)
+			) {
+				this.services.displayStringName?.(multiplierText, this);
+			} else {
+				// display a simple message for all other cases
+				this.services.displayConstantStringValue?.(HCStrings.BackstabDamage, multiplier);
+			}
+		} else if (this.services.hasFeedback?.(this.services.ftCombat)) {
+			// weapon is unsuitable for backstab
+			this.services.displayConstantString?.(HCStrings.BackstabBad);
+		}
+		return backstabDamage;
 	}
 
 	/** GetBookMask (Actor.cpp:11293–11303) — mechanical port, unverified. */
@@ -3778,10 +3815,56 @@ export class Actor extends Movable {
 		return bonus;
 	}
 
-	/** GetSneakAttackDamage (Actor.cpp) — STUB, not yet ported. */
+	/** GetSneakAttackDamage (Actor.cpp:9706–9768) — mechanical port, unverified (returns {damage, multiplier}). */
 	getSneakAttackDamage(target, wi, multiplier, weaponImmunity) {
-		console.warn("not implemented: Actor.GetSneakAttackDamage");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetSneakAttackDamage");
+		// out-param multiplier returned alongside damage
+		let mult = multiplier;
+		const always = this.Modified[IE.IE_ALWAYSBACKSTAB];
+		const invisible = this.Modified[IE.IE_STATE_ID] & this.svc().stateInvisible;
+		let sneakAttackDamage = 0;
+		// rogue is hidden or flanking OR the target is immobile OR a stat override is set
+		if (!invisible && !always && !target.immobile() && !this.isBehind(target)) {
+			return { damage: 0, multiplier: mult };
+		}
+		let dodgy = target.getStat(IE.IE_UNCANNY_DODGE) & 0x200;
+		// if true, we need to be 4+ levels higher to still manage a sneak attack
+		if (dodgy && this.getStat(IE.IE_CLASSLEVELSUM) >= target.getStat(IE.IE_CLASSLEVELSUM) + 4)
+			dodgy = false;
+		if (!target.Modified[IE.IE_DISABLEBACKSTAB] && !weaponImmunity && !dodgy) {
+			if (this.services.hasFeedback?.(this.services.ftCombat))
+				this.services.displayConstantString?.(HCStrings.BackstabFail);
+			return { damage: 0, multiplier: mult };
+		}
+		if (!wi.backstabbing) {
+			// weapon is unsuitable for sneak attack
+			if (this.services.hasFeedback?.(this.services.ftCombat))
+				this.services.displayConstantString?.(HCStrings.BackstabBad);
+			return { damage: 0, multiplier: mult };
+		}
+		// feats that change the sneak dice: arterial strike (-1d6) and hamstring (-2d6)
+		if (this.BackstabResRef && !isStar(this.BackstabResRef)) {
+			if (this.hasSpellState(OpcodeParams.SS_HAMSTRING)) {
+				mult -= 2;
+				sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
+				this.services.displayRollStringName?.(this.services.roll18, this, sneakAttackDamage);
+			} else if (this.hasSpellState(OpcodeParams.SS_ARTERIAL)) {
+				mult--;
+				sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
+				this.services.displayRollStringName?.(this.services.roll17, this, sneakAttackDamage);
+			}
+			this.services.applySpell?.(this.BackstabResRef, target, this, mult);
+			this.BackstabResRef = "";
+			if (this.hasFeat(Feat.CripplingStrike))
+				this.services.applySpell?.("cripstr", target, this, mult);
+		}
+		if (!sneakAttackDamage) {
+			sneakAttackDamage = this.luckyRoll(mult, 6, 0, 0, target);
+			if (this.services.hasFeedback?.(this.services.ftCombat)) {
+				this.services.displayConstantStringValue?.(HCStrings.BackstabDamage, sneakAttackDamage);
+			}
+		}
+		return { damage: sneakAttackDamage, multiplier: mult };
 	}
 
 	/** GetSoundFrom2DA (Actor.cpp:8898–8963) — mechanical port, unverified (animation sound 2da). */
@@ -4560,9 +4643,71 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** PlayDamageAnimation (Actor.cpp) — STUB, not yet ported. */
+	/** PlayDamageAnimation (Actor.cpp:2432–2502) — mechanical port, unverified (blood/spark overlays). */
 	playDamageAnimation(type, hit) {
-		console.warn("not implemented: Actor.PlayDamageAnimation");
+		console.warn("unverified, mechanically translated: Actor.PlayDamageAnimation");
+		const anims = this.getAnims?.();
+		if (!anims) return;
+		let flags = 1; // AA_PLAYONCE
+		let height = 22;
+		if (this.svc().pstflags) height = 45; // empirical like in fx_visual_spell_hit
+		if ((this.services.damageBlendFlags ?? [])[type]) flags |= 2; // AA_BLEND
+		let sparkType = 0;
+		let gradientType = (this.services.damageGradients ?? [])[type] ?? 0;
+		switch (type & 255) {
+			case 0:
+				// PST specific personal criticals
+				if (type & 0xff00) {
+					this.playCritDamageAnimation(type >> 8);
+					break;
+				}
+				break; // fall through to blood
+			case 1:
+			case 2:
+			case 3: {
+				// blood
+				gradientType = anims.getBloodColor?.() || (this.services.damageGradients ?? [])[type] || 0;
+				const fx = this.fxqueue.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 2);
+				if (fx) gradientType = fx.Parameter1;
+				break;
+			}
+			case 4:
+			case 5:
+			case 6: // fire
+				sparkType = this.services.dlFire ?? 0;
+				break;
+			case 7:
+			case 8:
+			case 9: // electricity
+				sparkType = this.services.dlElectricity ?? 0;
+				break;
+			case 10:
+			case 11:
+			case 12: // cold
+				sparkType = this.services.dlCold ?? 0;
+				break;
+			case 13:
+			case 14:
+			case 15: // acid
+				sparkType = this.services.dlAcid ?? 0;
+				break;
+			case 16:
+			case 17:
+			case 18: // disintegrate
+				break;
+			default:
+				return;
+		}
+		if (hit)
+			this.addAnimation(
+				(this.services.damageMainResources ?? [])[type],
+				gradientType,
+				height,
+				flags,
+			);
+		for (let i = sparkType; i && i <= type; i++) {
+			this.addAnimation((this.services.damageSparks ?? [])[i], gradientType, height, flags);
+		}
 	}
 
 	/** PlayExistenceSounds (Actor.cpp:3881–3928) — mechanical port, unverified (ambient existence comments). */
@@ -4604,9 +4749,102 @@ export class Actor extends Movable {
 		this.Timers.nextComment = nextDelay();
 	}
 
-	/** PlayHitSound (Actor.cpp) — STUB, not yet ported. */
+	/** PlayHitSound (Actor.cpp:4790–4903) — mechanical port, unverified (hit sound by damage/armor type). */
 	playHitSound(resdata, damagetype, suffix) {
-		console.warn("not implemented: Actor.PlayHitSound");
+		console.warn("unverified, mechanically translated: Actor.PlayHitSound");
+		let type;
+		let levels = true;
+		// SOUND column in ee dmgtypes.2da
+		switch (damagetype) {
+			case DAMAGE.DAMAGE_PIERCING:
+				type = 1;
+				break;
+			case DAMAGE.DAMAGE_SLASHING:
+				type = 2;
+				break;
+			case DAMAGE.DAMAGE_CRUSHING:
+				type = 3;
+				break;
+			case DAMAGE.DAMAGE_MISSILE:
+				type = 4;
+				break;
+			case DAMAGE.DAMAGE_ELECTRICITY:
+				type = 5;
+				levels = false;
+				break;
+			case DAMAGE.DAMAGE_COLD:
+				type = 6;
+				levels = false;
+				break;
+			case DAMAGE.DAMAGE_MAGICCOLD: // and DAMAGE_CRUSHINGMISSILE
+				if (this.third) type = 3;
+				else {
+					type = 6;
+					levels = false;
+				}
+				break;
+			case DAMAGE.DAMAGE_MAGIC:
+				type = 7;
+				levels = false;
+				break;
+			case DAMAGE.DAMAGE_STUNNING:
+				type = -3;
+				break;
+			case DAMAGE.DAMAGE_FIRE: // the only odd one out
+				this.services.playSound?.("FIRE", this.Pos);
+				return;
+			case DAMAGE.DAMAGE_MAGICFIRE: // and DAMAGE_PIERCINGMISSILE
+				if (this.third) type = 4;
+				else {
+					this.services.playSound?.("FIRE", this.Pos);
+					return;
+				}
+				break;
+			default:
+				return; // other
+		}
+		let armor = 0;
+		if (resdata) {
+			let animid = this.BaseStats[IE.IE_ANIMATION_ID];
+			if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animid &= 0xff;
+			const section = String(animid);
+			if (type < 0) type = -type;
+			else armor = resdata.getKeyAsInt?.(section, "armor", 0) ?? 0;
+			if (armor < 0 || armor > 35) return;
+		} else {
+			// hack for stun (always first armortype)
+			if (type < 0) type = -type;
+			else armor = this.Modified[IE.IE_ARMOR_TYPE];
+		}
+		let Sound;
+		if (this.services.hasFeature?.(GFFlags.IWD2_SCRIPTNAME)) {
+			// TODO: RE and unhardcode, especially the "armor" mapping
+			if (type > 5) type = 5;
+			armor = this.Modified[IE.IE_ARMOR_TYPE];
+			switch (armor) {
+				case 0: // IE_ANI_NO_ARMOR
+					armor = 5;
+					break;
+				case 1: // IE_ANI_LIGHT_ARMOR
+					armor = this.services.roll?.(1, 2, 1) ?? 2;
+					break;
+				case 2: // IE_ANI_MEDIUM_ARMOR
+					armor = 1;
+					break;
+				case 3: // IE_ANI_HEAVY_ARMOR
+					armor = 7;
+					break;
+				default:
+					armor = 6;
+					break;
+			}
+			Sound = `H_${(this.services.dmgTypes ?? [])[type - 1]}_${(this.services.armorTypes ?? [])[armor]}${RAND(1, 3)}`;
+		} else if (levels) {
+			Sound = `HIT_0${type}${String.fromCharCode(armor + 65)}${suffix ? "1" : "0"}`;
+		} else {
+			Sound = `HIT_0${type}${suffix ? "1" : "0"}`;
+		}
+		this.services.playSound?.(Sound, this.Pos);
 	}
 
 	/** PlaySelectionSound (Actor.cpp:3745–3792) — mechanical port, unverified (rare-select + soundset fallback). */
