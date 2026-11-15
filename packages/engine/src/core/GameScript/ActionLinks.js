@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 61% (partial) / 91% (partial)
+// Readiness: 62% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -806,6 +806,24 @@ function moveGlobalObjectCore(sender, action, flags, runtime) {
 			game.moveFamiliars(map.getScriptRef(), dest, -1);
 		}
 	}
+}
+
+/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979) — unverified, mechanically translated: */
+function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
+	const area = sender.getCurrentArea();
+	if (!area) return;
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	// VEF-object branch deferred; VVC path covers the common case
+	const vvc = gameData?.getScriptedAnimation(effect, false);
+	if (!vvc) return;
+	if (iterations > 1) {
+		const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
+		vvc.setDefaultDuration?.(vvc.getSequenceDuration?.(ticks * iterations));
+	} else {
+		vvc.playOnce?.();
+	}
+	vvc.setPos?.(position);
+	area.addVVCell(vvc);
 }
 
 export const actionLinksBatch = [
@@ -3297,6 +3315,36 @@ export const actionLinksBatch = [
 			if (tar.Type === ST_PROXIMITY || tar.Type === ST_TRAVEL || tar.Type === ST_TRIGGER) {
 				tar.Flags |= 256 /* TRAP_DEACTIVATED */;
 			}
+		},
+		0,
+	],
+	// CreateVisualEffect (Actions.cpp:1986–1989) — unverified, mechanically translated:
+	[
+		"createvisualeffect",
+		(sender, action, runtime) => {
+			createVisualEffectCorePoint(
+				sender,
+				action.pointParameter,
+				action.resref0Parameter,
+				action.int0Parameter,
+				runtime,
+			);
+		},
+		0,
+	],
+	// CreateVisualEffectObject (Actions.cpp:1962–1969) — unverified, mechanically translated:
+	[
+		"createvisualeffectobject",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return;
+			createVisualEffectCorePoint(
+				tar,
+				tar.Pos,
+				action.resref0Parameter,
+				action.int0Parameter,
+				runtime,
+			);
 		},
 		0,
 	],

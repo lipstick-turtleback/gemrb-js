@@ -2291,3 +2291,11 @@ DOOR_KEY→DOOR_TRANSPARENT, Flags set/clear + updateDoor), Activate / Deactivat
 unhide/hide, container CONT_DISABLED with SPECIFIC_DMG_BONUS guard, region TRAP_DEACTIVATED=256;
 area-animation AmbientActivateCore arm deferred). Verified no dupes/prefix-order. Actions.cpp
 portPercent 60→61 (~300/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 758: transcription push — visual-effect batch (+2 & helper)
+
+Transcribed the CreateVisualEffectCore point overload (GSUtils.cpp:960–979: area.addVVCell with
+getScriptedAnimation VVC, playOnce/duration, setPos; VEF-object branch deferred) and wired +2
+unchecked handlers: CreateVisualEffect (point), CreateVisualEffectObject (target.Pos). Verified
+no dupes/prefix-order (createvisualeffect before createvisualeffectobject). Actions.cpp
+portPercent 61→62 (~302/511). Full suite (3195) + real-data + lint + web green.
