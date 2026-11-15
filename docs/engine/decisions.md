@@ -2000,3 +2000,18 @@ shift-left with >31 guard), ApplyDamage (target.damage with int1>>16 damage type
 marked `unverified, mechanically translated:`. Actions.cpp portPercent 28→30 (~153/511).
 ActionLinks.js now carries 19 unchecked mechanical handlers. Full suite (3195) +
 real-data + lint + web build stay green.
+
+## 2026-11-15 — round 729: transcription push — Actions.cpp batch 3 (+8) & duplicate fix
+
+Continued the finish-all-transcription push. Transcribed +8 unchecked action handlers:
+AllowAreaResting (AT_CAN_REST_INDOORS 0x80), GlobalAddGlobal, GlobalSubGlobal, DayNight
+(hour/day-size delta), AddXPWorth, AddExperienceParty, AddExperiencePartyCR,
+AddExperiencePartyGlobal (game.shareXP with SX_DIVIDE/SX_CR). **Caught + fixed a
+regression:** SetGlobal/SG/IncrementGlobal were ALREADY registered in VariableLinks.js
+(with correct scope handling); my duplicate ActionLinks entries overrode them and broke
+`SetGlobal("value","AR0001",3)` area-local scope (2 unit + 4 real-data test failures).
+Removed the 3 duplicates → suite green again. **Lesson recorded: before adding an action
+handler, diff its name against ALL link files (ActionLinks/VariableLinks/Dialog/Journal/
+Travel/ScriptLinks), not just the upstream table** — the earlier missing-list diff
+under-counted VariableLinks registrations. Actions.cpp portPercent 30→31 (~160/511);
+ActionLinks.js 26 unchecked handlers. Full suite (3195) + real-data + lint + web build green.

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 30% (partial) / 91% (partial)
+// Readiness: 31% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -859,19 +859,6 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SG (Actions.cpp:105–108) — set global; unverified, mechanically translated:
-	[
-		"sg",
-		(sender, action, runtime) => {
-			runtime.variables.setVariable(
-				sender,
-				action.string0Parameter,
-				action.int0Parameter,
-				"GLOBAL",
-			);
-		},
-		0,
-	],
 	// GlobalShL (Actions.cpp:3551–3562) — unverified, mechanically translated:
 	[
 		"globalshl",
@@ -891,6 +878,94 @@ export const actionLinksBatch = [
 			if (!damagee) return;
 			const damager = asActor(sender) ?? damagee;
 			damagee.damage(action.int0Parameter, action.int1Parameter >> 16, damager);
+		},
+		0,
+	],
+	// SetAreaRestFlag → AllowAreaResting (Actions.cpp:55–64) — unverified, mechanically translated:
+	[
+		"allowarearesting",
+		(sender, action) => {
+			const map = sender.getCurrentArea();
+			if (!map) return;
+			if (action.int0Parameter)
+				map.AreaType |= 0x80; // AT_CAN_REST_INDOORS (Map.h:76)
+			else map.AreaType &= ~0x80;
+		},
+		0,
+	],
+	// GlobalAddGlobal (Actions.cpp:3418–3425) — unverified, mechanically translated:
+	[
+		"globaladdglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 + v2);
+		},
+		0,
+	],
+	// GlobalSubGlobal (Actions.cpp:3449–3456) — unverified, mechanically translated:
+	[
+		"globalsubglobal",
+		(sender, action, runtime) => {
+			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, v1 - v2);
+		},
+		0,
+	],
+	// DayNight (Actions.cpp:5505–5513) — unverified, mechanically translated:
+	[
+		"daynight",
+		(sender, action, runtime) => {
+			const game = runtime.matching.game;
+			if (!game) return;
+			const hourSize = game.time.hour_size;
+			const daySize = game.time.day_size ?? 24 * hourSize;
+			let delta = action.int0Parameter * hourSize - (game.gameTime % daySize);
+			if (delta < 0) delta += daySize;
+			game.advanceTime(delta, false);
+		},
+		0,
+	],
+	// AddXPWorth (Actions.cpp:2976–2986) — unverified, mechanically translated:
+	[
+		"addxpworth",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const xp = actor.getStat(IE.IE_XPVALUE);
+			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
+			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+		},
+		0,
+	],
+	// AddExperienceParty (Actions.cpp:2988–2992) — unverified, mechanically translated:
+	[
+		"addexperienceparty",
+		(sender, action, runtime) => {
+			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+		},
+		0,
+	],
+	// AddExperiencePartyCR (Actions.cpp:2995–2998) — unverified, mechanically translated:
+	[
+		"addexperiencepartycr",
+		(sender, action, runtime) => {
+			runtime.matching.game?.shareXP(action.int0Parameter, 1 | 2 /* SX_DIVIDE | SX_CR */);
+		},
+		0,
+	],
+	// AddExperiencePartyGlobal (Actions.cpp:3000–3005) — unverified, mechanically translated:
+	[
+		"addexperiencepartyglobal",
+		(sender, action, runtime) => {
+			const xp =
+				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
+				0;
+			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
 		},
 		0,
 	],
