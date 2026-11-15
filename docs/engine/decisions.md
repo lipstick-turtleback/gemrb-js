@@ -2378,3 +2378,13 @@ unhide shuffles overlapping neighbours via getAllActorsInRadius GA_NO_DEAD|NO_LO
 NO_SELF, hide clearSearchMapFor), SetDialogueRange (IE_DIALOGRANGE=250, iwd2). Occurrence-count
 dup check + prefix audit clean. Actions.cpp portPercent 71→72 (~332/511). Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-15 — round 769: transcription push — armour/sound/tint batch (+3) & prefix-shadow catch
+
+Transcribed +3 unchecked handlers: SetArmourLevel (IE_ARMOR_TYPE, upstream Sender-quirk kept),
+SetPlayerSound (StrRefs[int1]=int0, index<100 guard), SetGlobalTint (windowManager.fadeColor).
+**Caught a cross-array prefix-shadow:** setglobaltint starts with setglobal, and actionLinksBatch
+combines BEFORE variableActionLinks, so it would have shadowed setglobal (same class as the r732
+SetGlobalRandom bug). Moved setglobaltint into VariableLinks after setglobalrandom; setglobal
+scope tests stay green. Actions.cpp portPercent 72→73 (~335/511). Full suite (3195) + real-data +
+lint + web green.

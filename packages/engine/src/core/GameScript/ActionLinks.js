@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 72% (partial) / 91% (partial)
+// Readiness: 73% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3839,6 +3839,28 @@ export const actionLinksBatch = [
 		(sender, action) => {
 			const actor = asActor(sender);
 			if (actor) actor.setBase(IE.IE_DIALOGRANGE, action.int0Parameter);
+		},
+		0,
+	],
+	// SetArmourLevel (Actions.cpp:5720–5729) — upstream uses Sender (quirk kept); unverified, mechanically translated:
+	[
+		"setarmourlevel",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_ACTOR) return;
+			const actor = asActor(sender);
+			if (actor) actor.setBase(IE.IE_ARMOR_TYPE, action.int0Parameter);
+		},
+		0,
+	],
+	// SetPlayerSound (Actions.cpp:944–957) — unverified, mechanically translated:
+	[
+		"setplayersound",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			if (action.int1Parameter >= 100) return; // invalid index
+			actor.StrRefs[action.int1Parameter] = action.int0Parameter;
 		},
 		0,
 	],
