@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 91% (partial)
+// Readiness: 92% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -43,12 +43,15 @@ import { clampToOrientation } from "../../core/Orientation.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { IF } from "../../core/Scriptable/Scriptable.js";
-import { IE_SPL } from "../../core/Spell.js";
+import { IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
 import {
 	HS_DEPLETE,
+	IE_IWD2_SPELL_BARD,
 	IE_IWD2_SPELL_INNATE,
 	IE_IWD2_SPELL_SHAPE,
 	IE_IWD2_SPELL_SONG,
+	IE_IWD2_SPELL_SORCERER,
+	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
@@ -3984,6 +3987,121 @@ function fxGenerateWish(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_immune_to_weapon (op 0x78 "Protection:Weapons", FXOpcodes.cpp:3922) — the
+// enchantment/magical/silver/twohanded/cursed/cold-iron immunity mask/value.
+function fxImmuneToWeapon(_o, _target, fx) {
+	if (!fx.FirstApply) return FX_RESULT.APPLIED;
+	let level = -1;
+	let mask = 0;
+	let value = 0;
+	switch (fx.Parameter2) {
+		case 0: // enchantment level
+			level = fx.Parameter1;
+			break;
+		case 1: // all magical weapons
+			value = IE_INV_ITEM.MAGICAL;
+			mask = IE_INV_ITEM.MAGICAL;
+			break;
+		case 2: // all nonmagical weapons
+			mask = IE_INV_ITEM.MAGICAL;
+			break;
+		case 3: // all silver weapons
+			value = IE_INV_ITEM.SILVER;
+			mask = IE_INV_ITEM.SILVER;
+			break;
+		case 4: // all non silver weapons
+			mask = IE_INV_ITEM.SILVER;
+			break;
+		case 5:
+			value = IE_INV_ITEM.SILVER;
+			mask = IE_INV_ITEM.SILVER;
+			level = 0;
+			break;
+		case 6: // all twohanded
+			value = IE_INV_ITEM.TWOHANDED;
+			mask = IE_INV_ITEM.TWOHANDED;
+			break;
+		case 7: // all not twohanded
+			mask = IE_INV_ITEM.TWOHANDED;
+			break;
+		case 8: // all cursed
+			value = IE_INV_ITEM.CURSED;
+			mask = IE_INV_ITEM.CURSED;
+			break;
+		case 9: // all non-cursed
+			mask = IE_INV_ITEM.CURSED;
+			break;
+		case 10: // all cold-iron
+			value = IE_INV_ITEM.COLDIRON;
+			mask = IE_INV_ITEM.COLDIRON;
+			break;
+		case 11: // all non cold-iron
+			mask = IE_INV_ITEM.COLDIRON;
+			break;
+		case 12:
+			mask = fx.Parameter1;
+			value = fx.Parameter1;
+			break;
+		case 13:
+			value = fx.Parameter1;
+			break;
+	}
+	fx.Parameter1 = level; // putting the corrected value back
+	fx.Parameter3 = mask;
+	fx.Parameter4 = value;
+	return FX_RESULT.APPLIED;
+}
+
+// fx_visual_animation_effect (op 0x79, FXOpcodes.cpp:3984) — doesn't work in any
+// original engine version.
+function fxVisualAnimationEffect() {
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_disable_spellcasting (op 0x91, FXOpcodes.cpp:4700) — the iwd2/bg2 casting
+// disable bitfields.
+const DSC_BITS_IWD2 = [1, 14, 6, 2, 4, 8, 16];
+const DSC_BITS_BG2 = [1, 4, 2, 8, 16, 14, 6];
+function fxDisableSpellcasting(_o, target, fx, ctx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	const mageBooks =
+		(1 << IE_IWD2_SPELL_BARD) | (1 << IE_IWD2_SPELL_SORCERER) | (1 << IE_IWD2_SPELL_WIZARD);
+	let displayWarning = false;
+	const tmp = fx.Parameter2 + 1;
+	if (book.isIWDSpellBook()) {
+		const bookMask = target.getBookMask?.() ?? 0;
+		if (fx.Parameter2 <= 2 && bookMask & mageBooks) displayWarning = true;
+		if (tmp < 7) STAT_BIT_OR(target, IE.IE_CASTING, DSC_BITS_IWD2[tmp]);
+	} else {
+		// bg2
+		if (fx.Parameter2 === 0 && book.getKnownSpellsCount(IE_SPELL_TYPE_WIZARD, 0))
+			displayWarning = true;
+		if (tmp < 7) STAT_BIT_OR(target, IE.IE_CASTING, DSC_BITS_BG2[tmp]);
+	}
+	if (fx.FirstApply && target.getStat(IE.IE_EA) < IE.EA_CONTROLLABLE) {
+		if (displayWarning) ctx.displayDisabledMageSpells?.(target);
+		ctx.setEventFlag?.(8 /* EF_ACTION */);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_create_contingency (op 0xea, FXOpcodes.cpp:6722) — cutscene veto, dupe
+// guard, then the contingency-creation GUI event.
+function fxCreateContingency(_o, target, fx, ctx) {
+	if (ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
+	if (target.fxqueue.hasEffectWithSource("CastSpellOnCondition", fx.SourceRef)) {
+		ctx.displayContingencyDupe?.(target);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (target.InParty) {
+		ctx.setDictionary?.({ P0: target.InParty, P1: fx.Parameter1, P2: fx.Parameter2 });
+		ctx.setEventFlag?.(32 /* EF_SEQUENCER */);
+		// the spell won't be normally cast, but applied
+		target.objects.LastSpellOnMe = resolveSpellNumber(fx.SourceRef);
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -4646,6 +4764,14 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("CastFromList", wrap(fxSelectSpell), EFFECT_FLAGS.TAMING),
 		makeEffectDesc("CastSpellOnCondition", wrap(fxCastSpellOnCondition), EFFECT_FLAGS.TAMING),
 		makeEffectDesc("GenerateWish", wrap(fxGenerateWish), 0),
+		makeEffectDesc(
+			"Protection:Weapons",
+			wrap(fxImmuneToWeapon),
+			EFFECT_FLAGS.NO_ACTOR | EFFECT_FLAGS.REINIT_ON_LOAD,
+		),
+		makeEffectDesc("VisualAnimationEffect", wrap(fxVisualAnimationEffect), 0),
+		makeEffectDesc("DisableCasting", wrap(fxDisableSpellcasting), 0),
+		makeEffectDesc("CreateContingency", wrap(fxCreateContingency), EFFECT_FLAGS.TAMING),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

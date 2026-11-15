@@ -3036,3 +3036,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   icon, the Myself/LastHitter/NearestEnemyOf/Nearest target selection, the
   trigger-condition check rides a seam), GenerateWish (0x137, the wishcode WIS
   table roll rides a seam) — 1 more test group. FXOpcodes.cpp 343/377 (91%).
+
+## 2026-11-15 — round 641: weapon-immunity/disable-casting/contingency (Batch 265)
+
+- Ported 4 opcodes: Protection:Weapons (0x78, the enchantment/magical/silver/
+  twohanded/cursed/cold-iron immunity mask/value/level switch, corrected value
+  put back in Parameter1), VisualAnimationEffect (0x79, never works in any
+  original engine), DisableCasting (0x91, the iwd2/bg2 casting-disable bitfields
+  with the mage-spell warning), CreateContingency (0xea, cutscene veto + dupe
+  guard + the EF_SEQUENCER creation GUI event + LastSpellOnMe) — 1 more test
+  group. FXOpcodes.cpp 347/377 (92%).

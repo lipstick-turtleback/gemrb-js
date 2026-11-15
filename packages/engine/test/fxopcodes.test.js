@@ -5340,3 +5340,66 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 		.fn(f, f, fx({ Parameter2: 0, Resource: "" }));
 	assert.deepEqual(wishes[0], [IE.IE_WIS, "wishcode"]);
 });
+
+// ── weapon-immunity/visual-animation/disable-casting/contingency (round 641) ─
+
+test("Protection:Weapons/VisualAnimationEffect/DisableCasting/CreateContingency (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		inCutSceneMode: () => false,
+	};
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Protection:Weapons mode 0: enchantment level
+	const a = wiredActor(reg);
+	const afx = fx({ Parameter2: 0, Parameter1: 3, FirstApply: 1 });
+	D("Protection:Weapons").fn(a, a, afx);
+	assert.equal(afx.Parameter1, 3, "level");
+	assert.equal(afx.Parameter3, 0, "mask");
+	// Protection:Weapons mode 1: magical
+	const bfx = fx({ Parameter2: 1, FirstApply: 1 });
+	D("Protection:Weapons").fn(a, a, bfx);
+	assert.equal(bfx.Parameter3, 0x4000, "MAGICAL mask");
+	assert.equal(bfx.Parameter4, 0x4000, "MAGICAL value");
+	// Protection:Weapons not FirstApply → APPLIED unchanged
+	const cfx = fx({ Parameter2: 0, Parameter1: 9, FirstApply: 0 });
+	D("Protection:Weapons").fn(a, a, cfx);
+	assert.equal(cfx.Parameter1, 9, "unchanged");
+	// VisualAnimationEffect: never works
+	assert.equal(D("VisualAnimationEffect").fn(a, a, fx({})), FX_RESULT.NOT_APPLIED);
+	// DisableCasting: bg2 mage (Parameter2=0 → tmp=1 → bit 4)
+	const b = wiredActor(reg);
+	b.spellbook = { isIWDSpellBook: () => false, getKnownSpellsCount: () => 0 };
+	D("DisableCasting").fn(b, b, fx({ Parameter2: 0, FirstApply: 0 }));
+	assert.ok(b.getStat(IE.IE_CASTING) & 4, "bg2 mage bit");
+	// CreateContingency: cutscene veto
+	const cs = { ...ctx, inCutSceneMode: () => true };
+	const c = wiredActor(reg);
+	assert.equal(
+		buildFxOpcodes(cs)
+			.find((d) => d.name === "CreateContingency")
+			.fn(c, c, fx({})),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// CreateContingency: dupe guard
+	c.fxqueue = { hasEffectWithSource: () => ({}) };
+	assert.equal(D("CreateContingency").fn(c, c, fx({})), FX_RESULT.NOT_APPLIED);
+	// CreateContingency: party → GUI event
+	let flag = 0;
+	const d = wiredActor(reg);
+	d.InParty = true;
+	d.objects = {};
+	d.fxqueue = { hasEffectWithSource: () => null };
+	const dctx = {
+		...ctx,
+		setEventFlag: (f) => {
+			flag = f;
+		},
+		setDictionary: () => {},
+	};
+	buildFxOpcodes(dctx)
+		.find((x) => x.name === "CreateContingency")
+		.fn(d, d, fx({ Parameter1: 1, Parameter2: 2, SourceRef: "SPWI1" }));
+	assert.equal(flag, 32, "EF_SEQUENCER");
+});
