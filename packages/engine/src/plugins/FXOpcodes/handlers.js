@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 93% (partial)
+// Readiness: 95% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2869,6 +2869,79 @@ function fxSetPetrified(_o, target, _fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
+// fx_see_invisible_modifier (op 0xc1 "InvisibleDetection", FXOpcodes.cpp:5718).
+function fxSeeInvisible(_o, target, fx) {
+	STAT_SET(target, IE.IE_SEEINVISIBLE, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_reveal_creatures (op 0x76, FXOpcodes.cpp:3877) — doesn't work in any
+// original engine version.
+function fxRevealCreatures() {
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_portrait_change (op 0x6b, FXOpcodes.cpp:3649) — gemrb swaps 2 and 0.
+function fxPortraitChange(_o, target, fx) {
+	target.setPortrait?.(fx.Resource, 2 - fx.Parameter2);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_reveal_area (op 0x75, FXOpcodes.cpp:3853) — fill the explored map.
+function fxRevealArea(_o, target, fx, ctx) {
+	const map = target
+		? target.getCurrentArea()
+		: (ctx.game ?? target?.services?.game)?.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	if (fx.Parameter2)
+		map.fillExplored(fx.Parameter1); // gemrb extension
+	else map.fillExplored(true);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_reveal_magic (op 0x78, FXOpcodes.cpp:6364) — glow if any dispellable effect.
+function fxRevealMagic(_o, target, fx) {
+	if (target.fxqueue.hasAnyDispellableEffect()) {
+		if (!fx.Parameter1) fx.Parameter1 = 0xff00; // blue
+		let speed = (fx.Parameter2 >> 16) & 0xff;
+		if (!speed) speed = 30;
+		target.setColorMod?.(0xff, "ADD", speed, fx.Parameter1, 0);
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_reveal_tracks (op 0x133, FXOpcodes.cpp:7900) — write a tracks.2da entry.
+function fxRevealTracks(_o, target, fx) {
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	if (!fx.Parameter2) {
+		fx.Parameter2 = 1;
+		if (map.displayTrackString?.(target)) return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_detect_alignment (op 0x74, FXOpcodes.cpp:3789) — the GNE/LNC alignment
+// mask check; the display/glow ride seams.
+const DETECT_GE = [
+	IE.AL_EVIL,
+	IE.AL_GE_NEUTRAL,
+	IE.AL_GOOD,
+	IE.AL_CHAOTIC,
+	IE.AL_LC_NEUTRAL,
+	IE.AL_LAWFUL,
+];
+function fxDetectAlignment(_o, target, fx, ctx) {
+	const msk = DETECT_GE[fx.Parameter2];
+	const stat =
+		fx.Parameter2 < 3
+			? target.getStat(IE.IE_ALIGNMENT) & IE.AL_GE_MASK
+			: target.getStat(IE.IE_ALIGNMENT) & IE.AL_LC_MASK;
+	if (stat !== msk) return FX_RESULT.NOT_APPLIED;
+	ctx.displayAlignment?.(target, msk, fx.Parameter1);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3443,6 +3516,14 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Berserk", wrap(fxSetBerserk), 0),
 		makeEffectDesc("State:Petrification", wrap(fxSetPetrified), 0),
 		makeEffectDesc("DamageBonusModifier2", wrap(fxDamageBonus2), 0),
+		makeEffectDesc("InvisibleDetection", wrap(fxSeeInvisible), 0),
+		makeEffectDesc("Reveal:Creatures", wrap(fxRevealCreatures), 0),
+		makeEffectDesc("PortraitChange", wrap(fxPortraitChange), 0),
+		makeEffectDesc("Reveal:Area", wrap(fxRevealArea), 0),
+		makeEffectDesc("Reveal:Magic", wrap(fxRevealMagic), 0),
+		makeEffectDesc("Reveal:Tracks", wrap(fxRevealTracks), 0),
+		makeEffectDesc("DetectAlignment", wrap(fxDetectAlignment), 0),
+		makeEffectDesc("DisableRest", wrap(fxGenericEffect), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

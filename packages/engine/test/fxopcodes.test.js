@@ -4280,3 +4280,63 @@ test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4328)", () =>
 	assert.ok(a.stateGet(IE.STATE_PETRIFIED));
 	assert.equal(died, 1);
 });
+
+// ── reveal/detect/portrait/invisible-detection (round 624) ──────────────────
+
+test("InvisibleDetection/Reveal:Creatures/PortraitChange/Reveal:Area (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// InvisibleDetection
+	const a = wiredActor(reg);
+	D("InvisibleDetection").fn(a, a, fx({ Parameter2: 1 }));
+	assert.equal(a.getStat(IE.IE_SEEINVISIBLE), 1);
+	// Reveal:Creatures: never works
+	assert.equal(D("Reveal:Creatures").fn(a, a, fx({})), FX_RESULT.NOT_APPLIED);
+	// PortraitChange: 2 - Parameter2
+	const portraits = [];
+	const b = wiredActor(reg);
+	b.setPortrait = (r, w) => portraits.push([r, w]);
+	D("PortraitChange").fn(b, b, fx({ Resource: "PORTRAIT", Parameter2: 0 }));
+	assert.deepEqual(portraits.at(-1), ["PORTRAIT", 2]);
+	// Reveal:Area: fillExplored
+	let filled = null;
+	const c = wiredActor(reg);
+	c.setMap({
+		fillExplored: (v) => {
+			filled = v;
+		},
+	});
+	D("Reveal:Area").fn(c, c, fx({ Parameter2: 0 }));
+	assert.equal(filled, true);
+	// Reveal:Area: no map → APPLIED
+	const d = wiredActor(reg);
+	assert.equal(D("Reveal:Area").fn(d, d, fx({})), FX_RESULT.APPLIED);
+});
+
+test("Reveal:Magic/DetectAlignment (FXOpcodes.cpp:6364,3789)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Reveal:Magic: dispellable → color mod
+	const colors = [];
+	const a = wiredActor(reg);
+	a.fxqueue = { hasAnyDispellableEffect: () => true };
+	a.setColorMod = (...args) => colors.push(args);
+	D("Reveal:Magic").fn(a, a, fx({ Parameter1: 0, Parameter2: 0 }));
+	assert.equal(colors.length, 1);
+	assert.equal(colors[0][3], 0xff00, "default blue");
+	// Reveal:Magic: no dispellable → no color
+	const b = wiredActor(reg);
+	b.fxqueue = { hasAnyDispellableEffect: () => false };
+	b.setColorMod = () => {
+		throw new Error("should not be called");
+	};
+	D("Reveal:Magic").fn(b, b, fx({}));
+	// DetectAlignment: evil alignment (3) detected by Parameter2=0 (AL_EVIL=3)
+	const evil = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: IE.AL_EVIL });
+	assert.equal(D("DetectAlignment").fn(evil, evil, fx({ Parameter2: 0 })), FX_RESULT.APPLIED);
+	// good alignment (1) not detected by evil detect
+	const good = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: IE.AL_GOOD });
+	assert.equal(D("DetectAlignment").fn(good, good, fx({ Parameter2: 0 })), FX_RESULT.NOT_APPLIED);
+});

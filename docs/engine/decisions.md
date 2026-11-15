@@ -2863,3 +2863,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   protagonist-mode party-wipe check), and registered DamageBonusModifier2
   (the per-type damage handler) — 2 more test groups. FXOpcodes.cpp 91% → 93%
   (259/377).
+
+## 2026-11-15 — round 624: reveal/detect/portrait opcodes (Batch 248)
+
+- Ported 8 opcodes: InvisibleDetection (0xc1, IE_SEEINVISIBLE), Reveal:Creatures
+  (0x76, never works in any original engine), PortraitChange (0x6b, the gemrb
+  2↔0 swap), Reveal:Area (0x75, FillExplored with the gemrb Parameter2
+  extension), Reveal:Magic (0x78, glow on any dispellable effect), Reveal:Tracks
+  (0x133, the tracks.2da entry), DetectAlignment (0x74, the GNE/LNC mask check
+  with display/glow seams), and DisableRest (generic) — 2 more test groups.
+  FXOpcodes.cpp 93% → 95% (267/377).
