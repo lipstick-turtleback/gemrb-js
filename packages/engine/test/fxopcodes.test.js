@@ -2078,3 +2078,57 @@ test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1921)"
 	assert.equal(pfx.Parameter5, 50, "total stored in Parameter5");
 	assert.equal(pfx.Parameter1, 25, "per-tick (50 over 2s)");
 });
+
+// ── State:Hasted / State:Regenerating (round 585) ───────────────────────────
+
+test("State:Hasted cures slow / doubles move / haste type priority (FXOpcodes.cpp:1548)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Hasted");
+	const a = wiredActor(reg, {}, { [IE.IE_MOVEMENTRATE]: 10 });
+	a.stateSet(IE.STATE_SLOWED);
+	const res = desc.fn(a, a, fx({ Parameter2: 0, TimingMode: 0 }));
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.equal(a.stateGet(IE.STATE_SLOWED), 0, "slow cured");
+	assert.ok(a.stateGet(IE.STATE_HASTED), "hasted set");
+	assert.equal(a.getStat(IE.IE_MOVEMENTRATE), 20, "move rate doubled");
+	assert.equal(a.getStat(IE.IE_IMPROVEDHASTE), 0, "normal haste type");
+	// improved haste (type 1) wins over normal
+	desc.fn(a, a, fx({ Parameter2: 1, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_IMPROVEDHASTE), 1, "improved wins");
+	// weak haste (type 2 → -1) does not downgrade
+	desc.fn(a, a, fx({ Parameter2: 2, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_IMPROVEDHASTE), 1, "weak does not downgrade");
+});
+
+test("State:Regenerating first-apply guard / points heal (FXOpcodes.cpp:3478)", () => {
+	const reg = buildRegistry();
+	const mkCtx = (gameTime) => ({
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime },
+		time: { defaultTicksPerSec: 15, round_sec: 6, rounds_per_turn: 10 },
+	});
+	const desc = (ctx) => buildFxOpcodes(ctx).find((d) => d.name === "State:Regenerating");
+	// first apply → no heal (anti cheat-heal)
+	const a = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 10, [IE.IE_MAXHITPOINTS]: 40 });
+	desc(mkCtx(0)).fn(
+		a,
+		a,
+		fx({ Parameter1: 5, Parameter2: OpcodeParams.RPD_POINTS, FirstApply: 1 }),
+	);
+	assert.equal(a.getBase(IE.IE_HITPOINTS), 10, "no heal on first apply");
+	// subsequent apply past the next-heal tick → heal
+	const b = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 10, [IE.IE_MAXHITPOINTS]: 40 });
+	const bfx = fx({
+		Parameter1: 5,
+		Parameter2: OpcodeParams.RPD_POINTS,
+		FirstApply: 0,
+		Parameter5: 0,
+	});
+	desc(mkCtx(100)).fn(b, b, bfx);
+	assert.equal(b.getBase(IE.IE_HITPOINTS), 15, "healed 5");
+	// next-heal latch blocks a same-tick reapply
+	const before = b.getBase(IE.IE_HITPOINTS);
+	desc(mkCtx(100)).fn(b, b, bfx);
+	assert.equal(b.getBase(IE.IE_HITPOINTS), before, "latch blocks reapply");
+});

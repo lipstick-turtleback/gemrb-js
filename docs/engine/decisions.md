@@ -2431,3 +2431,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   RPD_ENVENOM rides an applyEnvenomConstitution seam (CreateEffectCopy/
   ApplyEffect pending); the snakebite display string rides a host seam.
   FXOpcodes.cpp 27% → 28% (92/377).
+
+## 2026-11-15 — round 585: State:Hasted + State:Regenerating (Batch 209)
+
+- Ported fx_set_hasted_state (op 0x10, FXOpcodes.cpp:1548, also State:Haste2):
+  cures slow + its icon, base/modifies the haste state, doubles movement rate
+  (PERCENT 200), and cramps the three haste types into IE_IMPROVEDHASTE with
+  the improved>normal>weak>none priority (weak = -1 so SCS's >0 check fails).
+  And fx_set_regenerating_state (op 0x62, FXOpcodes.cpp:3478): the RPD regen
+  switch (turns→rounds→seconds timing written explicitly to avoid a lint
+  fallthrough, percent/points), the Parameter5 next-heal latch, the iwd2
+  ENHANCED_EFFECTS rounds override, and the first-apply/checkHP==2 anti
+  cheat-heal guard — 2 more test groups. FXOpcodes.cpp 28% → 30% (95/377).

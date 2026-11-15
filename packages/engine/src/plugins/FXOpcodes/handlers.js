@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 28% (partial)
+// Readiness: 30% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -845,6 +845,102 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_set_hasted_state (op 0x10, FXOpcodes.cpp:1548) — cures slow, doubles move
+// rate, and cramps the three haste types into IE_IMPROVEDHASTE (highest wins).
+function fxSetHasted(_o, target, fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Slowed"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.SLOWED);
+	let oldType = -2;
+	let newType = -2; // lowest priority by default
+	if (target.getStat(IE.IE_STATE_ID) & IE.STATE_HASTED) {
+		oldType = target.getStat(IE.IE_IMPROVEDHASTE) | 0;
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
+		target.baseStateCure(IE.STATE_SLOWED);
+		target.baseStateSet(IE.STATE_HASTED);
+	} else {
+		target.stateCure(IE.STATE_SLOWED);
+		target.stateSet(IE.STATE_HASTED);
+	}
+	target.newStat(IE.IE_MOVEMENTRATE, 200, MOD_TYPE.PERCENT);
+	// the number of attacks is handled separately after effects are applied
+	switch (fx.Parameter2) {
+		case 0: // normal haste
+			target.addPortraitIcon(PI.HASTED);
+			newType = 0;
+			STAT_ADD(target, IE.IE_PHYSICALSPEED, 2); // -2 initiative
+			break;
+		case 1: // improved haste
+			target.addPortraitIcon(PI.IMPROVEDHASTE);
+			newType = 1;
+			STAT_ADD(target, IE.IE_PHYSICALSPEED, 2);
+			break;
+		case 2: // speed haste only
+			target.addPortraitIcon(PI.HASTED);
+			newType = -1; // SCS detects imp. haste by stat > 0, so this fails
+			break;
+	}
+	if (newType > oldType) STAT_SET(target, IE.IE_IMPROVEDHASTE, newType); // improved > normal > weak > none
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_set_regenerating_state (op 0x62, FXOpcodes.cpp:3478) — the RPD regen modes:
+// timed healing (turns/rounds/seconds/percent/points) with a Parameter5 next-heal
+// latch; no heal on first apply (anti cheat-heal) or for freshly-created actors.
+function fxSetRegenerating(_o, target, fx, ctx) {
+	let tmp = fx.Parameter1;
+	const gameTime = ctx.game?.gameTime ?? 0;
+	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	const roundSec = ctx.time?.round_sec ?? 0;
+	const roundsPerTurn = ctx.time?.rounds_per_turn ?? 0;
+	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const timeStep = target.getAdjustedTime(aRound);
+
+	if (!fx.FirstApply) {
+		// multiple calls at the same gameTime → skip until the next heal tick
+		if (fx.Parameter5 >= gameTime) return FX_RESULT.APPLIED;
+	}
+	handlePercentageDamage(fx, target, ctx);
+
+	let damage;
+	switch (fx.Parameter2) {
+		case OpcodeParams.RPD_TURNS: // param3 hp every param1 turns (→rounds→seconds)
+			tmp *= roundsPerTurn;
+			tmp *= roundSec;
+			fx.Parameter5 = gameTime + tmp * timeStep;
+			damage = fx.Parameter3 ? fx.Parameter3 : 1;
+			break;
+		case OpcodeParams.RPD_ROUNDS: // param3 hp every param1 rounds (→seconds)
+			tmp *= roundSec;
+			fx.Parameter5 = gameTime + tmp * timeStep;
+			damage = fx.Parameter3 ? fx.Parameter3 : 1;
+			break;
+		case OpcodeParams.RPD_SECONDS: // param3 hp every param1 seconds
+			fx.Parameter5 = gameTime + tmp * timeStep;
+			damage = fx.Parameter3 ? fx.Parameter3 : 1;
+			break;
+		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
+		case OpcodeParams.RPD_POINTS: // param1 hp every second
+			damage = fx.Parameter1;
+			fx.Parameter5 = gameTime + timeStep;
+			break;
+		default:
+			fx.Parameter5 = gameTime + timeStep;
+			damage = fx.Parameter3 ? fx.Parameter3 : 1;
+			break;
+	}
+	// iwd2: x hp per 1 round
+	if (fx.Parameter2 === OpcodeParams.RPD_ROUNDS && ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
+		damage = fx.Parameter1;
+		fx.Parameter5 = gameTime + roundSec * timeStep;
+	}
+	// no heal on first apply (cheat-heal guard) or for just-created actors
+	if (fx.FirstApply || target.Timers.checkHP === 2) return FX_RESULT.APPLIED;
+	target.newBase(IE.IE_HITPOINTS, damage, MOD_TYPE.ADDITIVE);
+	if (fx.IsVariable) target.addPortraitIcon(fx.IsVariable);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1247,6 +1343,9 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Slowed", wrap(fxSetSlowed), 0),
 		makeEffectDesc("State:Diseased", wrap(fxSetDiseased), 0),
 		makeEffectDesc("State:Poisoned", wrap(fxSetPoisoned), 0),
+		makeEffectDesc("State:Hasted", wrap(fxSetHasted), 0),
+		makeEffectDesc("State:Haste2", wrap(fxSetHasted), 0),
+		makeEffectDesc("State:Regenerating", wrap(fxSetRegenerating), 0),
 		makeEffectDesc("State:Stun", wrap(fxSetStun), 0),
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),
