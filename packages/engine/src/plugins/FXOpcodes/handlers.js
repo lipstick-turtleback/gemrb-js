@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 98% (partial)
+// Readiness: 99% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -34,8 +34,12 @@ import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import {
 	HS_DEPLETE,
+	IE_IWD2_SPELL_INNATE,
+	IE_IWD2_SPELL_SHAPE,
+	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
+	LS_MEMO,
 	LS_STATS,
 	MAX_SPELL_LEVEL,
 } from "../../core/Spellbook.js";
@@ -3053,6 +3057,48 @@ function fxRenableButton(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_bounce_projectile (op 0xc5, FXOpcodes.cpp:5800).
+function fxBounceProjectile(_o, target) {
+	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.PROJECTILE);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_local_variable (op 0x141 "Variable:StoreLocalVariable", FXOpcodes.cpp:5539)
+// — the variable name spreads across the resources; resaved, not applied.
+function fxLocalVariable(_o, target, fx) {
+	target.locals.set(fx.VariableName, fx.Parameter1);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_add_innate (op 0xab "Spell:Add", FXOpcodes.cpp:5245) — learn as innate,
+// memorized; iwd2 forces a shape/innate lookup.
+function fxAddInnate(_o, target, fx) {
+	const book = target.spellbook ?? target.services.spellbook;
+	let bookType = 1 << IE_SPELL_TYPE_INNATE;
+	if (book?.isIWDSpellBook?.()) {
+		bookType = (1 << IE_IWD2_SPELL_INNATE) | (1 << IE_IWD2_SPELL_SHAPE);
+	}
+	target.learnSpell(fx.Resource, fx.Parameter2 | LS_MEMO, bookType);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_golem_stoneskin_modifier (op 0x13a "StoneSkin2Modifier", FXOpcodes.cpp:8013).
+function fxGolemStoneskin(_o, target, fx, ctx) {
+	if (!fx.Parameter1) {
+		ctx.playRemoveEffect?.(target, fx, "EFF_E02");
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	STAT_SET(target, IE.IE_STONESKINSGOLEM, fx.Parameter1);
+	target.setLockedPalette?.("fullstone");
+	return FX_RESULT.APPLIED;
+}
+
+// fx_dither (op 0x72, FXOpcodes.cpp:3780) — doesn't work in any original engine.
+function fxDither() {
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3647,6 +3693,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("TransparencyModifier", wrap(fxTransparency), 0),
 		makeEffectDesc("DisableButton", wrap(fxDisableButton), 0),
 		makeEffectDesc("RenableButton", wrap(fxRenableButton), 0),
+		makeEffectDesc("Bounce:Projectile", wrap(fxBounceProjectile), 0),
+		makeEffectDesc("Variable:StoreLocalVariable", wrap(fxLocalVariable), 0),
+		makeEffectDesc("Spell:Add", wrap(fxAddInnate), 0),
+		makeEffectDesc("StoneSkin2Modifier", wrap(fxGolemStoneskin), 0),
+		makeEffectDesc("Dither", wrap(fxDither), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

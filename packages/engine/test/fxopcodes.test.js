@@ -10,6 +10,7 @@ import test from "node:test";
 
 import {
 	Actor,
+	BNC,
 	buildFxOpcodes,
 	CREItem,
 	DAMAGE,
@@ -4433,4 +4434,43 @@ test("UncannyDodge/TransparencyModifier/DisableButton/RenableButton (FXOpcodes.c
 	f.fxqueue = { removeAllEffectsWithParamAndResource: (op, p, r) => calls.push([op, p, r]) };
 	D("RenableButton").fn(f, f, fx({ Parameter2: 2, Resource: "" }));
 	assert.deepEqual(calls.at(-1), [reg.resolveEffect("DisableButton"), 2, ""]);
+});
+
+// ── bounce-projectile/store-var/spell-add/golem-stoneskin/dither (round 627) ─
+
+test("Bounce:Projectile/Variable:StoreLocalVariable/Spell:Add/StoneSkin2/Dither (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Bounce:Projectile
+	const a = wiredActor(reg);
+	D("Bounce:Projectile").fn(a, a, fx({}));
+	assert.ok(a.getStat(IE.IE_BOUNCE) & BNC.PROJECTILE);
+	// Variable:StoreLocalVariable
+	const b = wiredActor(reg);
+	D("Variable:StoreLocalVariable").fn(b, b, fx({ VariableName: "MYVAR", Parameter1: 42 }));
+	assert.equal(b.locals.get("MYVAR"), 42);
+	// Spell:Add: learnSpell with LS_MEMO + innate bookType
+	const c = wiredActor(reg);
+	const learns = [];
+	c.learnSpell = (res, flags, book) => learns.push([res, flags, book]);
+	D("Spell:Add").fn(c, c, fx({ Resource: "SPIN101", Parameter2: 0 }));
+	assert.equal(learns[0][0], "SPIN101");
+	assert.ok(learns[0][1] & 8 /* LS_MEMO */, "memorized");
+	assert.equal(learns[0][2], 1 << 2, "innate bookType");
+	// StoneSkin2Modifier: zero veto
+	assert.equal(D("StoneSkin2Modifier").fn(c, c, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
+	// StoneSkin2Modifier: dead veto
+	const dead = wiredActor(reg);
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(
+		D("StoneSkin2Modifier").fn(dead, dead, fx({ Parameter1: 3 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// StoneSkin2Modifier: normal
+	const e = wiredActor(reg);
+	D("StoneSkin2Modifier").fn(e, e, fx({ Parameter1: 5 }));
+	assert.equal(e.getStat(IE.IE_STONESKINSGOLEM), 5);
+	// Dither: never works
+	assert.equal(D("Dither").fn(e, e, fx({})), FX_RESULT.NOT_APPLIED);
 });

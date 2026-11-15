@@ -2893,3 +2893,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   DisableButton (0x90, the disabled-button bitfield with the iwd2 0-5 limit +
   EF_ACTION seam), RenableButton (0x117, removes by param+resource) — 1 more
   test group. FXOpcodes.cpp 97% → 98% (279/377).
+
+## 2026-11-15 — round 627: bounce/store-var/spell-add/golem-stoneskin (Batch 251)
+
+- Ported 5 opcodes: Bounce:Projectile (0xc5, IE_BOUNCE |= BNC_PROJECTILE),
+  Variable:StoreLocalVariable (0x141, the variable name spreads across the
+  resources; resaved not applied), Spell:Add (0xab, learn as innate memorized
+  with the iwd2 shape/innate book-mask lookup), StoneSkin2Modifier (0x13a, golem
+  stoneskin with the zero/dead vetoes + gradient seam), and Dither (0x72, never
+  works in any original engine) — 1 more test group. FXOpcodes.cpp 98% → 99%
+  (284/377).
