@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 95% (partial)
+// Readiness: 97% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2942,6 +2942,45 @@ function fxDetectAlignment(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_summon_disable (op 0x10f, FXOpcodes.cpp:7394) — disable summoning + caster
+// hold; Parameter2 1 also removes the avatar.
+function fxSummonDisable(_o, target, fx) {
+	STAT_SET(target, IE.IE_SUMMONDISABLE, 1);
+	STAT_SET(target, IE.IE_CASTERHOLD, 1);
+	if (fx.Parameter2 === 1) STAT_SET(target, IE.IE_AVATARREMOVAL, 1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_magical_rest (op 0x13c, FXOpcodes.cpp:8039) — instant full rest + fatigue cure.
+function fxMagicalRest(_o, target, _fx, ctx) {
+	target.rest(8, ctx.game ?? target.services.game);
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("FatigueModifier"));
+	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), PI.FATIGUE);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_panic_state (op 0x18, FXOpcodes.cpp:1868) — bloodrage veto, eye-of-the-
+// mind abort, the panic state; the flee action/verbal ride seams.
+function fxSetPanic(owner, target, fx, ctx) {
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	if (target.extstateGet(IE.EXTSTATE_EYE_MIND)) {
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheMind"));
+		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_MIND]);
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		return FX_RESULT.ABORT;
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_PANIC);
+	else target.stateSet(IE.STATE_PANIC);
+	// run away and reevaluate every round so expiry can take effect
+	const roundSize = ctx.time?.round_size ?? 0;
+	if (fx.FirstApply || (roundSize && target.Ticks % roundSize === 0)) {
+		ctx.panicFlee?.(owner, target, fx);
+	}
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.PANIC);
+	target.setCircleSize?.();
+	return FX_RESULT.PERMANENT;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3524,6 +3563,14 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Reveal:Tracks", wrap(fxRevealTracks), 0),
 		makeEffectDesc("DetectAlignment", wrap(fxDetectAlignment), 0),
 		makeEffectDesc("DisableRest", wrap(fxGenericEffect), 0),
+		makeEffectDesc("SummonDisable", wrap(fxSummonDisable), 0),
+		makeEffectDesc("MagicalRest", wrap(fxMagicalRest), 0),
+		makeEffectDesc("State:Panic", wrap(fxSetPanic), 0),
+		makeEffectDesc("State:Hold3", wrap(fxHoldCreature), 0),
+		makeEffectDesc("State:HoldNoIcon2", wrap(fxHoldCreatureNoIcon), 0),
+		makeEffectDesc("State:HoldNoIcon3", wrap(fxHoldCreatureNoIcon), 0),
+		makeEffectDesc("SaveVsSchoolModifier", wrap(fxGenericEffect), 0),
+		makeEffectDesc("ToHitVsCreature", wrap(fxGenericEffect), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

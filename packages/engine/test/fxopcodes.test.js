@@ -4340,3 +4340,57 @@ test("Reveal:Magic/DetectAlignment (FXOpcodes.cpp:6364,3789)", () => {
 	const good = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: IE.AL_GOOD });
 	assert.equal(D("DetectAlignment").fn(good, good, fx({ Parameter2: 0 })), FX_RESULT.NOT_APPLIED);
 });
+
+// ── summon-disable/magical-rest/panic/hold-aliases (round 625) ──────────────
+
+test("SummonDisable/MagicalRest/State:Panic (FXOpcodes.cpp:7394,8039,1868)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: () => false,
+		time: { round_size: 60 },
+	};
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// SummonDisable: summon + caster hold
+	const a = wiredActor(reg);
+	D("SummonDisable").fn(a, a, fx({ Parameter2: 0 }));
+	assert.equal(a.getStat(IE.IE_SUMMONDISABLE), 1);
+	assert.equal(a.getStat(IE.IE_CASTERHOLD), 1);
+	assert.equal(a.getStat(IE.IE_AVATARREMOVAL), 0);
+	// SummonDisable Parameter2=1 → avatar removal
+	const b = wiredActor(reg);
+	D("SummonDisable").fn(b, b, fx({ Parameter2: 1 }));
+	assert.equal(b.getStat(IE.IE_AVATARREMOVAL), 1);
+	// MagicalRest: rest + fatigue cure
+	const removed = [];
+	const c = wiredActor(reg);
+	let rested = 0;
+	c.rest = (h) => {
+		rested = h;
+	};
+	c.fxqueue = {
+		removeAllEffects: (op) => removed.push(op),
+		removeAllEffectsWithParam: (op, p) => removed.push([op, p]),
+	};
+	D("MagicalRest").fn(c, c, fx({}));
+	assert.equal(rested, 8);
+	assert.ok(removed.includes(reg.resolveEffect("FatigueModifier")));
+	assert.ok(removed.some((r) => Array.isArray(r) && r[1] === PI.FATIGUE));
+	// State:Panic: bloodrage veto
+	const br = wiredActor(reg);
+	br.setSpellState(OpcodeParams.SS_BLOODRAGE);
+	assert.equal(D("State:Panic").fn(br, br, fx({})), FX_RESULT.NOT_APPLIED);
+	// State:Panic: eye-of-mind abort
+	const eye = wiredActor(reg);
+	eye.extstateSet(IE.EXTSTATE_EYE_MIND);
+	assert.equal(D("State:Panic").fn(eye, eye, fx({})), FX_RESULT.ABORT);
+	// State:Panic: normal → panic state
+	const p = wiredActor(reg);
+	let fled = 0;
+	const pctx = { ...ctx, panicFlee: () => fled++ };
+	buildFxOpcodes(pctx)
+		.find((d) => d.name === "State:Panic")
+		.fn(p, p, fx({ FirstApply: 1, TimingMode: 0 }));
+	assert.ok(p.stateGet(IE.STATE_PANIC));
+	assert.equal(fled, 1, "flee action triggered");
+});

@@ -2873,3 +2873,13 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (0x133, the tracks.2da entry), DetectAlignment (0x74, the GNE/LNC mask check
   with display/glow seams), and DisableRest (generic) — 2 more test groups.
   FXOpcodes.cpp 93% → 95% (267/377).
+
+## 2026-11-15 — round 625: summon-disable/magical-rest/panic (Batch 249)
+
+- Ported 8 opcodes: SummonDisable (0x10f, summon-disable + caster-hold, the
+  Parameter2-1 avatar removal), MagicalRest (0x13c, instant Rest(8) + the fatigue
+  effect/icon cure), State:Panic (0x18, bloodrage veto + eye-of-the-mind abort +
+  the panic state with the flee-action/verbal seams), State:Hold3 (alias of the
+  hold handler), State:HoldNoIcon2/3 (aliases of the no-icon hold), and the
+  generics SaveVsSchoolModifier/ToHitVsCreature — 1 more test group.
+  FXOpcodes.cpp 95% → 97% (275/377).
