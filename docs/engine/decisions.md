@@ -2235,3 +2235,10 @@ Transcribed +5 unchecked handlers: SetDialogue (setDialog), StopMoving (clearPat
 (Stealth modal clear + State:Invisible effect removal), SetSelection (gameControl.selectActor),
 StartCombatCounter (AreaSong.Battle playAreaSong). Verified no dupes/prefix-order. Actions.cpp
 portPercent 53→54 (~270/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 751: transcription push — equip/color batch (+4)
+
+Transcribed +4 unchecked handlers: EquipMostDamagingMelee / EquipRanged / EquipWeapon
+(inventory.equipBestWeapon with EQUIP.MELEE/RANGED flags), ChangeColor (clownrge.ids stat 9–14
+→ IE_COLORS offset, clownclr.ids low-byte replace). Verified no dupes/prefix-order. Actions.cpp
+portPercent 54→55 (~274/511). Full suite (3195) + real-data + lint + web green.

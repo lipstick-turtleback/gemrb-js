@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 54% (partial) / 91% (partial)
+// Readiness: 55% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -21,7 +21,7 @@ import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } fr
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
-import { ASI, CREItem, SLOT_ONLYINVENTORY } from "../Inventory.js";
+import { ASI, CREItem, EQUIP, SLOT_ONLYINVENTORY } from "../Inventory.js";
 import {
 	clampToOrientation,
 	nextOrientation,
@@ -2913,6 +2913,46 @@ export const actionLinksBatch = [
 		"startcombatcounter",
 		(sender) => {
 			sender.getCurrentArea()?.playAreaSong(3 /* AreaSong.Battle */, true, true);
+		},
+		0,
+	],
+	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — unverified, mechanically translated:
+	[
+		"equipmostdamagingmelee",
+		(sender) => {
+			const actor = asActor(sender);
+			if (actor) actor.inventory.equipBestWeapon(EQUIP.MELEE);
+		},
+		0,
+	],
+	// EquipRanged (Actions.cpp:6727–6734) — unverified, mechanically translated:
+	[
+		"equipranged",
+		(sender) => {
+			const actor = asActor(sender);
+			if (actor) actor.inventory.equipBestWeapon(EQUIP.RANGED);
+		},
+		0,
+	],
+	// EquipWeapon (Actions.cpp:6737–6744) — regardless of range; unverified, mechanically translated:
+	[
+		"equipweapon",
+		(sender) => {
+			const actor = asActor(sender);
+			if (actor) actor.inventory.equipBestWeapon(EQUIP.MELEE | EQUIP.RANGED);
+		},
+		0,
+	],
+	// ChangeColor (Actions.cpp:7018–7030) — clownrge/clownclr.ids; unverified, mechanically translated:
+	[
+		"changecolor",
+		(sender, action) => {
+			const scr = asActor(sender);
+			if (!scr) return;
+			let stat = action.int0Parameter;
+			if (stat < 9 || stat > 14) return;
+			stat += IE.IE_COLORS - 9;
+			scr.setBase(stat, (scr.getBase(stat) & ~255) | (action.int1Parameter & 255));
 		},
 		0,
 	],
