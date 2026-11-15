@@ -1385,3 +1385,100 @@ test("Proficiency/ExtraProficiency/ActuallyInCombat (Triggers.cpp:3074–3145,40
 		0,
 	);
 });
+
+// ── weapon/combat trigger batch (round 570) ─────────────────────────────────
+
+test("OutOfAmmo/HasWeaponEquipped/IsWeaponRanged (Triggers.cpp:3654–3706,4022)", () => {
+	Inventory.init();
+	Inventory.setFistSlot(8);
+	Inventory.setWeaponSlot(3);
+	const sender = mkSender();
+	// fist equipped (Equipped = IW_NO_EQUIPPED) → out of ammo
+	const fist = invActor([]);
+	fist.inventory.Equipped = 1000;
+	assert.equal(handlers.outofammo(sender, trig({ objectParameter: {} }), rt({ target: fist })), 1);
+	assert.equal(
+		handlers.haveusableweapon(sender, trig({ objectParameter: {} }), rt({ target: fist })),
+		1,
+		"synonym",
+	);
+	assert.equal(handlers.haveusableweaponequipped(fist, trig({})), 0);
+	assert.equal(handlers.hasweaponequipped(sender, trig({}), rt({ target: fist })), 0);
+	assert.equal(handlers.hasweaponequiped(sender, trig({}), rt({ target: fist })), 0, "typo alias");
+	// weapon equipped (Equipped = 0 → melee slot 3)
+	const armed = invActor([]);
+	armed.inventory.Equipped = 0;
+	assert.equal(handlers.outofammo(sender, trig({ objectParameter: {} }), rt({ target: armed })), 0);
+	assert.equal(handlers.haveusableweaponequipped(armed, trig({})), 1);
+	assert.equal(handlers.hasweaponequipped(sender, trig({}), rt({ target: armed })), 1);
+	// IsWeaponRanged: GetEquipped() < 0
+	const ranged = invActor([]);
+	ranged.inventory.Equipped = -1;
+	assert.equal(handlers.isweaponranged(sender, trig({}), rt({ target: ranged })), 1);
+	assert.equal(handlers.isweaponranged(sender, trig({}), rt({ target: armed })), 0);
+});
+
+test("ChargeCount/InWeaponRange/Sequence (Triggers.cpp:3795,3625,4037)", () => {
+	const sender = mkSender();
+	// ChargeCount: item Usages[0] = 5
+	const actor = invActor([
+		[0, { ItemResRef: "WAND01", Flags: 0, Usages: [5, 0, 0], MaxStackAmount: 0 }],
+	]);
+	const r = rt({ target: actor });
+	assert.equal(
+		handlers.chargecount(
+			sender,
+			trig({ resref0Parameter: "WAND01", int0Parameter: 0, int1Parameter: 5, int2Parameter: 1 }),
+			r,
+		),
+		1,
+		"EQUALS",
+	);
+	assert.equal(
+		handlers.chargecount(
+			sender,
+			trig({ resref0Parameter: "WAND01", int0Parameter: 0, int1Parameter: 6, int2Parameter: 2 }),
+			r,
+		),
+		1,
+		"LESS_THAN",
+	);
+	assert.equal(
+		handlers.chargecount(
+			sender,
+			trig({ resref0Parameter: "WAND01", int0Parameter: 0, int1Parameter: 4, int2Parameter: 3 }),
+			r,
+		),
+		1,
+		"GREATER_THAN",
+	);
+	assert.equal(
+		handlers.chargecount(
+			sender,
+			trig({ resref0Parameter: "WAND01", int0Parameter: 3, int1Parameter: 5, int2Parameter: 1 }),
+			r,
+		),
+		0,
+		"int0>2",
+	);
+	assert.equal(
+		handlers.chargecount(
+			sender,
+			trig({ resref0Parameter: "NOPE", int0Parameter: 0, int1Parameter: 5, int2Parameter: 1 }),
+			r,
+		),
+		0,
+		"no item",
+	);
+	// InWeaponRange via the getWeapon/getWeaponRange seams
+	const wr = mkActor({}, { getWeapon: () => ({}), getWeaponRange: () => 5 });
+	wr.setPos(new Point(0, 0));
+	const tar = mkActor({});
+	tar.setPos(new Point(10, 0));
+	assert.equal(handlers.inweaponrange(wr, trig({}), rt({ target: tar })), 1);
+	// Sequence: actor stance
+	const st = mkActor({});
+	st.StanceID = 7;
+	assert.equal(handlers.sequence(sender, trig({ int0Parameter: 7 }), rt({ target: st })), 1);
+	assert.equal(handlers.sequence(sender, trig({ int0Parameter: 2 }), rt({ target: st })), 0);
+});

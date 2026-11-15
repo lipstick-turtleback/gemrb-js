@@ -2243,3 +2243,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   dual-style lookup). Triggers.cpp 67% → 70%. IsSpellTargetValid and
   SetMarkedSpell_Trigger deferred (need InvalidSpellTarget / the SetMarkedSpell
   action).
+
+## 2026-11-15 — round 570: weapon/combat triggers (Batch 194)
+
+- Ported 9 weapon triggers (with aliases): OutOfAmmo (+ the haveusableweapon
+  BG2EE synonym), HaveUsableWeaponEquipped, HasWeaponEquipped (+ the
+  hasweaponequiped upstream typo alias) — all via the fist-slot test (a bow
+  out of ammo swaps to fist); IsWeaponRanged (GetEquipped() < 0), InWeaponRange
+  (max of both hands' range via the getWeapon/getWeaponRange seams),
+  ChargeCount (item Usages[int0] vs int1 by the int2 DiffMode) and Sequence
+  (area-animation cycle when available, else actor stance) — 2 more test
+  groups. Triggers.cpp 70% → 73%. CurrentAmmo/PCInStore/OnScreen deferred
+  (QuerySlotEffects/FindSlot/current-store/viewport host seams).

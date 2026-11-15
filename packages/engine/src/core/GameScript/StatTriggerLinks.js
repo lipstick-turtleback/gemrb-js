@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Triggers.cpp core/GameScript/GSUtils.cpp
 // Purpose: BCS stat, state, time, and world perception queries.
-// Readiness: 70% (partial) / 44% (partial)
+// Readiness: 73% (partial) / 44% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -346,6 +346,21 @@ function deathVar(sender, trigger, runtime) {
 function randNumCmp(trigger, runtime, cmp) {
 	if (trigger.int0Parameter <= 0 || trigger.int1Parameter <= 0) return 0;
 	return cmp(trigger.int1Parameter - 1, runtime.randomNumValue % trigger.int0Parameter) ? 1 : 0;
+}
+
+/** OutOfAmmo core (Triggers.cpp:3654–3672) — fist slot equipped == out of ammo. */
+function outOfAmmoCore(sender, trigger, runtime) {
+	const scr = trigger.objectParameter
+		? runtime.matching.getScriptableFromObject(sender, trigger)
+		: sender;
+	const actor = asActor(scr);
+	return actor && invOf(actor).getEquippedSlot() === Inventory.getFistSlot() ? 1 : 0;
+}
+
+/** HasWeaponEquipped core (Triggers.cpp:3692–3706) — not the fist slot. */
+function hasWeaponEquippedCore(sender, trigger, runtime) {
+	const actor = resolveActor(sender, trigger, runtime);
+	return actor && invOf(actor).getEquippedSlot() !== Inventory.getFistSlot() ? 1 : 0;
 }
 
 /**
@@ -1886,4 +1901,84 @@ export const statTriggerLinks = [
 	}),
 	// ActuallyInCombat (Triggers.cpp:4081–4086) — any PC in combat.
 	["actuallyincombat", (s, t, r) => (r.matching.game?.anyPCInCombat() ? 1 : 0), 0],
+	// OutOfAmmo / HaveUsableWeaponEquipped / HasWeaponEquipped (Triggers.cpp:3654–3712).
+	// A bow out of ammo swaps to fist, so "fist equipped" == out of ammo.
+	["outofammo", outOfAmmoCore, 0],
+	["haveusableweapon", outOfAmmoCore, 0], // BG2EE synonym
+	[
+		"haveusableweaponequipped",
+		(sender) => {
+			const actor = asActor(sender);
+			return actor && invOf(actor).getEquippedSlot() !== Inventory.getFistSlot() ? 1 : 0;
+		},
+		0,
+	],
+	["hasweaponequipped", hasWeaponEquippedCore, 0],
+	["hasweaponequiped", hasWeaponEquippedCore, 0], // upstream typo alias
+	// IsWeaponRanged (Triggers.cpp:4022–4034) — GetEquipped() < 0.
+	[
+		"isweaponranged",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && invOf(actor).getEquipped() < 0 ? 1 : 0;
+		},
+		0,
+	],
+	// InWeaponRange (Triggers.cpp:3625–3652) — max of both hands' weapon range.
+	[
+		"inweaponrange",
+		(sender, trigger, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return 0;
+			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
+			if (!tar) return 0;
+			let range = 0;
+			if (actor.services.getWeapon?.(actor, false))
+				range = actor.services.getWeaponRange?.(actor, false) ?? 0;
+			if (actor.services.getWeapon?.(actor, true)) {
+				range = Math.max(actor.services.getWeaponRange?.(actor, true) ?? 0, range);
+			}
+			return withinPersonalRange(actor, tar, range) ? 1 : 0;
+		},
+		0,
+	],
+	// ChargeCount (Triggers.cpp:3795–3833) — item Usages[int0] vs int1 by int2 mode.
+	[
+		"chargecount",
+		(sender, trigger, runtime) => {
+			const actor = resolveActor(sender, trigger, runtime);
+			if (!actor) return 0;
+			const inv = invOf(actor);
+			const slot = inv.findItem(trigger.resref0Parameter, 0);
+			if (slot < 0) return 0;
+			const item = inv.getSlotItem(slot);
+			if (!item) return 0;
+			if (trigger.int0Parameter > 2) return 0;
+			const charge = item.Usages[trigger.int0Parameter];
+			switch (trigger.int2Parameter) {
+				case DiffMode.EQUALS:
+					return charge === trigger.int1Parameter ? 1 : 0;
+				case DiffMode.LESS_THAN:
+					return charge < trigger.int1Parameter ? 1 : 0;
+				case DiffMode.GREATER_THAN:
+					return charge > trigger.int1Parameter ? 1 : 0;
+				default:
+					return 0;
+			}
+		},
+		0,
+	],
+	// Sequence (Triggers.cpp:4037–4062) — area animation cycle, else actor stance.
+	[
+		"sequence",
+		(sender, trigger, runtime) => {
+			if (trigger.objectParameter) {
+				const anim = sender.getCurrentArea()?.getAnimation?.(trigger.objectParameter.objectNameVar);
+				if (anim) return anim.sequence === trigger.int0Parameter ? 1 : 0;
+			}
+			const actor = resolveActor(sender, trigger, runtime);
+			return actor && actor.getStance() === trigger.int0Parameter ? 1 : 0;
+		},
+		0,
+	],
 ];
