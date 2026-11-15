@@ -1616,3 +1616,53 @@ test("Cure:Defrost revives frozen target to 1 HP (FXOpcodes.cpp:1515)", () => {
 	cureDesc("Cure:Defrost", reg).fn(b, b, fx({}));
 	assert.equal(b.getBase(IE.IE_HITPOINTS), 10, "alive HP unchanged");
 });
+
+// ── State:Infravision / State:Confused setters (round 577) ──────────────────
+
+const stateDesc = (name, ctx = {}) => buildFxOpcodes(ctx).find((d) => d.name === name);
+
+test("State:Infravision base vs modified (FXOpcodes.cpp:2786)", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	// permanent → base state
+	const res = stateDesc("State:Infravision").fn(
+		a,
+		a,
+		fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+	);
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.ok(a.stateGet(IE.STATE_INFRA), "infravision set");
+	// non-permanent on a fresh actor → modified state
+	const b = wiredActor(reg);
+	stateDesc("State:Infravision").fn(b, b, fx({ TimingMode: FX_DURATION.INSTANT_LIMITED }));
+	assert.ok(b.stateGet(IE.STATE_INFRA));
+});
+
+test("State:Confused bloodrage veto + timing + EE icon (FXOpcodes.cpp:4188)", () => {
+	const reg = buildRegistry();
+	// bloodrage → NOT_APPLIED
+	const br = wiredActor(reg);
+	br.setSpellState(OpcodeParams.SS_BLOODRAGE);
+	assert.equal(
+		stateDesc("State:Confused").fn(br, br, fx({ TimingMode: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(br.stateGet(IE.STATE_CONFUSED), 0, "bloodrage blocks confusion");
+	// DELAY_PERMANENT → base state
+	const a = wiredActor(reg);
+	const res = stateDesc("State:Confused").fn(a, a, fx({ TimingMode: FX_DURATION.DELAY_PERMANENT }));
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.ok(a.stateGet(IE.STATE_CONFUSED));
+	// ENHANCED_EFFECTS adds the confused portrait icon (stored in portraitStates)
+	const c = wiredActor(reg);
+	stateDesc("State:Confused", { hasFeature: (f) => f === GFFlags.ENHANCED_EFFECTS }).fn(
+		c,
+		c,
+		fx({ TimingMode: 0 }),
+	);
+	assert.ok(c.portraitStates.has(PI.CONFUSED), "EE adds confused icon");
+	// no EE → no icon
+	const d = wiredActor(reg);
+	stateDesc("State:Confused").fn(d, d, fx({ TimingMode: 0 }));
+	assert.ok(!d.portraitStates.has(PI.CONFUSED), "no icon without EE");
+});

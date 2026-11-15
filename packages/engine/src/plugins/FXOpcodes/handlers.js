@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 19% (partial)
+// Readiness: 20% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -392,6 +392,23 @@ function fxSetDeaf(_o, target, _fx, ctx) {
 function fxCureDeaf(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Deafness"));
 	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_infravision_state (op 0x3f, FXOpcodes.cpp:2786).
+function fxSetInfravision(_o, target, fx) {
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_INFRA);
+	else target.stateSet(IE.STATE_INFRA);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_set_confused_state (op 0x80, FXOpcodes.cpp:4188) — bloodrage veto; the
+// portrait icon only under ENHANCED_EFFECTS (rigid thinking uses a different one).
+function fxSetConfused(_o, target, fx, ctx) {
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	if (fx.TimingMode === FX_DURATION.DELAY_PERMANENT) target.baseStateSet(IE.STATE_CONFUSED);
+	else target.stateSet(IE.STATE_CONFUSED);
+	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.CONFUSED);
+	return FX_RESULT.PERMANENT;
 }
 
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
@@ -789,6 +806,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Cure:Silence", wrap(fxCureSilenced), 0),
 		makeEffectDesc("State:Deafness", wrap(fxSetDeaf), 0),
 		makeEffectDesc("Cure:Deafness", wrap(fxCureDeaf), 0),
+		makeEffectDesc("State:Infravision", wrap(fxSetInfravision), 0),
+		makeEffectDesc("State:Confused", wrap(fxSetConfused), 0),
 		makeEffectDesc("State:Stun", wrap(fxSetStun), 0),
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),

@@ -2336,3 +2336,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Test harness note: the buildFxOpcodes wrap captures ctx at build time, so
   the resolveEffect seam must be wired when building the descriptors, not
   passed at call time.
+
+## 2026-11-15 — round 577: State:Infravision/State:Confused setters (Batch 201)
+
+- Ported the two clean State setters that pair with the r576 cures:
+  State:Infravision (0x3f, base-vs-modified on INSTANT_PERMANENT) and
+  State:Confused (0x80 — the bloodrage veto, DELAY_PERMANENT base state, and
+  the ENHANCED_EFFECTS-only confused portrait icon) — 2 more test groups.
+  FXOpcodes.cpp 19% → 20% (71/377 opcodes). The Poisoned/Diseased/Blind/
+  Berserk setters are deferred — they are damage-over-time / AC-ToHit-feat
+  handlers needing HandlePercentageDamage, GetAdjustedTime and the AC bonus
+  infrastructure.
