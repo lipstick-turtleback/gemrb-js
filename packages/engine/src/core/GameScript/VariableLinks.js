@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Triggers.cpp
 // Purpose: BCS variable reads, writes, and comparisons.
-// Readiness: 37% (partial) / 73% (partial)
+// Readiness: 38% (partial) / 73% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

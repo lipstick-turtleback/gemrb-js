@@ -2091,3 +2091,11 @@ the synonyms AddPartyExperience→AddExperienceParty, AddXPWorthOnce→AddXPWort
 dupes/prefix-shadow (addxpworth shorter name already first). Actions.cpp portPercent 36→37
 (~191/511). Full suite (3195) + lint + web green; real-data 3195/3195 on 2 consecutive runs
 (one transient flake did not reproduce).
+
+## 2026-11-15 — round 736: transcription push — XP-table/AI-script/destroy batch (+5)
+
+Transcribed the AddXPCore helper (GSUtils.cpp:2519: exptable/xplist 2DA lookup, P_ party
+prefix, SX_DIVIDE) and +5 unchecked handlers: AddXP2DA, AddXPVar (AF_INSTANT), AddXPObject
+(addExperience + GotQuestXP/GotXP feedback), ChangeAIScript (MAX_SCRIPTS guard + setScript),
+DestroySelf (actor.destroySelf + PST cutscene-runner seam). Verified no dupes/prefix-shadow.
+Actions.cpp portPercent 37→38 (~196/511). Full suite (3195) + real-data + lint + web green.

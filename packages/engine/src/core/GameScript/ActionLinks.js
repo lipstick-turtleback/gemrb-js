@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 37% (partial) / 91% (partial)
+// Readiness: 38% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -28,7 +28,7 @@ import {
 } from "../Orientation.js";
 import { SearchmapPoint } from "../Region.js";
 import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
-import { IF, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
+import { IF, MAX_SCRIPTS, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import {
 	canSee,
 	createItemCore,
@@ -36,7 +36,7 @@ import {
 	removeStoreItem,
 	resolveSpellName,
 } from "./GSUtils.js";
-import { AC, ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
+import { AC, ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, AF_INSTANT, DSF } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
 const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL } = ScriptableType;
@@ -337,6 +337,22 @@ function attackAction(sender, action, runtime) {
 		return;
 	}
 	attackCore(sender, tar, 0, runtime);
+}
+
+/** AddXPCore (GSUtils.cpp:2519–2548) — unverified, mechanically translated: */
+function addXPCore(action, runtime, divide) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const game = runtime.matching.game;
+	const xptable = gameData?.loadTable(
+		runtime.hasFeature(GFFlags.HAS_EXPTABLE) ? "exptable" : "xplist",
+	);
+	if (action.int0Parameter > 0) runtime.displayString?.(action.int0Parameter); // XPCHANGE feedback
+	if (!xptable) return;
+	const xpvalue = String(xptable.queryField(action.string0Parameter, "0") ?? "0"); // level unused
+	const party = xpvalue.startsWith("P_");
+	const num = parseInt(party ? xpvalue.slice(2) : xpvalue, 10) || 0;
+	game?.shareXP(num, divide || party ? 1 /* SX_DIVIDE */ : 0);
+	runtime.playDefaultSound?.(31 /* DS_GOTXP */);
 }
 
 export const actionLinksBatch = [
@@ -1588,6 +1604,51 @@ export const actionLinksBatch = [
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
 			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+		},
+		0,
+	],
+	// AddXP2DA (Actions.cpp:2966–2969) — unverified, mechanically translated:
+	["addxp2da", (sender, action, runtime) => addXPCore(action, runtime, false), 0],
+	// AddXPVar (Actions.cpp:2971–2974) — unverified, mechanically translated:
+	["addxpvar", (sender, action, runtime) => addXPCore(action, runtime, true), AF_INSTANT],
+	// AddXPObject (Actions.cpp:2944–2964) — unverified, mechanically translated:
+	[
+		"addxpobject",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!actor) return;
+			const xp = action.int0Parameter;
+			runtime.setTokenAsString?.("EXPERIENCEAMOUNT", xp);
+			if (runtime.hasStringReference?.(HCStrings.GotQuestXP)) {
+				runtime.displayConstantStringName?.(HCStrings.GotQuestXP, actor);
+			} else {
+				runtime.displayConstantStringValue?.(HCStrings.GotXP, xp);
+			}
+			actor.addExperience(xp, action.int1Parameter);
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+		},
+		0,
+	],
+	// ChangeAIScript (Actions.cpp:897–904) — unverified, mechanically translated:
+	[
+		"changeaiscript",
+		(sender, action) => {
+			if (action.int0Parameter >= MAX_SCRIPTS) return;
+			sender.setScript(action.resref0Parameter, action.int0Parameter, false);
+		},
+		0,
+	],
+	// DestroySelf (Actions.cpp:1991–2002) — unverified, mechanically translated:
+	[
+		"destroyself",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.destroySelf();
+			// needed in pst #532, but softly breaks bg2 #1179
+			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS) && runtime.cutSceneRunner === actor) {
+				runtime.setCutSceneMode?.(false);
+			}
 		},
 		0,
 	],
