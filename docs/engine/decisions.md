@@ -2131,3 +2131,12 @@ at-feet point resolution, addActor + setPosition(impassable) + orientation, Last
 play-anim/death-var, polymorph copy). Wired +11 creature variants. Fixed noParameterAssign
 (sender→local origin). Verified no dupes/prefix-shadow (createcreature shortest first).
 Actions.cpp portPercent 40→42 (~217/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 740: transcription push — door/container/tile batch (+4)
+
+Transcribed +4 unchecked handlers: CloseDoor (tryUnlock + setDoorOpen(false)), ContainerEnable
+(CONT_DISABLED bit set/clear), DetectSecretDoor (DOOR_SECRET → DOOR_FOUND), ChangeTileState
+(door.toggleTiles). Deferred ForceAttack/GroupAttack (need generateActionDirect +
+objectFields[4] specific-targeting) and DisableFogDither (GameControl.DebugFlags not in JS).
+Verified no dupes/prefix-shadow. Actions.cpp portPercent 42→43 (~221/511). Full suite
+(3195) + real-data + lint + web green.

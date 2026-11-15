@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 42% (partial) / 91% (partial)
+// Readiness: 43% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -29,6 +29,8 @@ import {
 } from "../Orientation.js";
 import { SearchmapPoint } from "../Region.js";
 import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
+import { CONT_DISABLED } from "../Scriptable/Container.js";
+import { DOOR_FOUND, DOOR_SECRET } from "../Scriptable/Door.js";
 import { IF, MAX_SCRIPTS, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import {
 	canSee,
@@ -2080,6 +2082,50 @@ export const actionLinksBatch = [
 				CC.OFFSCREEN | CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP,
 				runtime,
 			),
+		0,
+	],
+	// CloseDoor (Actions.cpp:2593–2609) — unverified, mechanically translated:
+	[
+		"closedoor",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_DOOR) return;
+			const actor = asActor(sender);
+			if (actor && !tar.tryUnlock(actor)) return;
+			tar.setDoorOpen(false, false, 0);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// ContainerEnable (Actions.cpp:2656–2668) — unverified, mechanically translated:
+	[
+		"containerenable",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar?.Type !== ST_CONTAINER) return;
+			if (action.int0Parameter) tar.Flags &= ~CONT_DISABLED;
+			else tar.Flags |= CONT_DISABLED;
+		},
+		0,
+	],
+	// DetectSecretDoor (Actions.cpp:2337–2348) — unverified, mechanically translated:
+	[
+		"detectsecretdoor",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (tar?.Type !== ST_DOOR) return;
+			if (tar.Flags & DOOR_SECRET) tar.Flags |= DOOR_FOUND;
+		},
+		0,
+	],
+	// ChangeTileState (Actions.cpp:2073–2082) — unverified, mechanically translated:
+	[
+		"changetilestate",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (tar?.Type !== ST_DOOR) return;
+			tar.toggleTiles(action.int0Parameter); // default playsound=false
+		},
 		0,
 	],
 ];
