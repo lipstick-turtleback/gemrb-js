@@ -1831,3 +1831,13 @@ concentration bonus (+10); corrected to the upstream
 ROLL19 feedback. All other reviewed ports matched upstream. Full suite (3195) + real-data
 
 - lint + web build stay green.
+
+## 2026-11-15 — round 715: verification — Actor combat-damage ports (clean batch)
+
+Continued the verification phase. Reviewed 8 combat-damage ports side-by-side with
+Actor.cpp: GetCriticalType, GetDamageReduction, GetWildMod, GetBackstabDamage,
+GetSneakAttackDamage, ModifyWeaponDamage, GetStyleExtraAPR, GetProficiencyBonus. **All
+matched upstream — no bugs found** (the out-param→object returns, ToBEx ALWAYSBACKSTAB
+bitmasks, IWD2 dwmods/crippstr/sneakatt tables, critical-aversion/crit-protection, and
+racial THAC0 bonuses are all faithful). No code changes; full suite (3195) + real-data +
+lint + web build stay green.
