@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 46% (partial) / 91% (partial)
+// Readiness: 47% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2283,6 +2283,19 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
+	// CreateCreatureObject → CreateCreatureObjectOffset synonym (Actions.cpp) — unverified, mechanically translated:
+	// NOTE: must precede createcreatureobject* — findLink is a startsWith prefix match.
+	[
+		"createcreatureobject",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
+				runtime,
+			),
+		0,
+	],
 	// CreateCreatureObjectDoor (Actions.cpp:773–776) — unverified, mechanically translated:
 	[
 		"createcreatureobjectdoor",
@@ -2526,5 +2539,44 @@ export const actionLinksBatch = [
 		"moveglobalobjectoffscreen",
 		(sender, action, runtime) => moveGlobalObjectCore(sender, action, CC.OFFSCREEN, runtime),
 		0,
+	],
+	// CreateCreatureAtLocation (Actions.cpp:1043–1052) — point from a variable; unverified, mechanically translated:
+	[
+		"createcreatureatlocation",
+		(sender, action, runtime) => {
+			const value = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
+			action.pointParameter.y = value & 0xffff;
+			action.pointParameter.x = (value >> 16) & 0xffff;
+			createCreatureCore(sender, action, CC.CHECK_IMPASSABLE | CC.STRING1, runtime);
+		},
+		0,
+	],
+	// CreateCreatureObjectCopyEffect → CreateCreatureObjectCopy synonym (Actions.cpp) — unverified, mechanically translated:
+	[
+		"createcreatureobjectcopyeffect",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.COPY | CC.PLAY_ANIM,
+				runtime,
+			),
+		0,
+	],
+	// WaitRandom (Actions.cpp:1054–1073) — unverified, mechanically translated:
+	[
+		"waitrandom",
+		(sender, action, runtime) => {
+			if (!sender.CurrentActionState) {
+				let width = action.int1Parameter - action.int0Parameter;
+				if (width < 2) width = action.int0Parameter;
+				else width = runtime.rand(0, width - 1) + action.int0Parameter;
+				sender.CurrentActionState = width * (runtime.matching.game?.time?.defaultTicksPerSec ?? 15);
+			} else {
+				sender.CurrentActionState--;
+			}
+			if (!sender.CurrentActionState) sender.releaseCurrentAction();
+		},
+		AF_BLOCKING | AF_ALIVE,
 	],
 ];

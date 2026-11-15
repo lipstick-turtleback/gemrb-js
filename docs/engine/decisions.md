@@ -2175,3 +2175,14 @@ MoveGlobalObjectOffScreen via the MoveGlobalObjectCore helper (getScriptableFrom
 offscreen point, createMovementEffect/moveBetweenAreasCore + protagonist moveFamiliars).
 Verified no dupes/prefix-shadow (moveglobal shortest first). Actions.cpp portPercent 45→46
 (~232/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 744: transcription push — creature synonyms/WaitRandom (+4) & prefix audit
+
+Transcribed +4 unchecked handlers: CreateCreatureAtLocation (point packed in a variable,
+CC_CHECK_IMPASSABLE|CC_STRING1), CreateCreatureObject → CreateCreatureObjectOffset synonym,
+CreateCreatureObjectCopyEffect → CreateCreatureObjectCopy synonym, WaitRandom
+(CurrentActionState countdown, random width). **Caught + fixed a prefix-shadow ordering bug:**
+the exact `createcreatureobject` must precede `createcreatureobjectdoor/copy/…` in the array
+(findLink is startsWith), so moved it before createcreatureobjectdoor. Added a prefix-order
+audit over actionLinksBatch (no violations). Actions.cpp portPercent 46→47 (~236/511). Full
+suite (3195) + real-data + lint + web green.
