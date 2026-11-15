@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Projectile.cpp core/Projectile.h
 // Purpose: Projectile implementation for core engine behavior.
-// Readiness: 80% (partial)
+// Readiness: 88% (partial) / 80% (partial)
 // Priority: wave 6
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -23,17 +23,23 @@
 
 import { GA, IE } from "../includes/ie_stats.js";
 import { distance, ScriptableType } from "./Core.js";
+import { FX_TARGET } from "./Effect.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
 import { ieStrRef } from "./ie_types.js";
 import {
 	getMathyOrientation,
+	getNextFace,
 	getOrient,
 	MAX_ORIENT,
 	Orient,
 	orientedOffset,
+	SixteenToFive,
+	SixteenToNine,
 } from "./Orientation.js";
-import { Point } from "./Region.js";
+import { Point, Region } from "./Region.js";
 import { Color } from "./RGBAColor.js";
+import { RAND } from "./RNG.js";
+import { BlitFlags } from "./Sprite2D.js";
 
 // GA_BIGBAD (Actor.h:157).
 const GA_BIGBAD = 131072;
@@ -792,125 +798,641 @@ export class Projectile {
 		}
 	}
 
-	/** AddTrail (Projectile.cpp) — STUB, not yet ported. */
+	/** AddTrail (Projectile.cpp:650–680) — mechanical port, unverified (host VEF seam). */
 	addTrail(bAM, pal) {
-		console.warn("not implemented: Projectile.AddTrail");
-		return 0;
+		console.warn("unverified, mechanically translated: Projectile.AddTrail");
+		const vef = this.services.getVEFObject?.(bAM, false);
+		if (!vef) return 0;
+		const sca = vef.getSingleObject?.();
+		if (!sca) return 0;
+		if (pal) {
+			if (this.ExtFlags & PEF.TINT) {
+				const pal32 = this.services.getPalette32?.(pal[0]);
+				sca.Tint = pal32?.[128 /* PALSIZE / 2 */];
+				sca.Transparency |= BlitFlags.COLOR_MOD;
+			} else {
+				for (let i = 0; i < 7; i++) {
+					sca.setPalette?.(pal[i], 4 + i * 256 /* PALSIZE */);
+				}
+			}
+		}
+		sca.setOrientation?.(this.Orientation);
+		sca.playOnce?.();
+		sca.setBlend?.();
+		sca.setPos?.(this.Pos);
+		this.area?.addVVCell?.(vef);
+		return sca.getSequenceDuration?.(this.services.defaultTicksPerSec ?? 15) ?? 0;
 	}
 
-	/** BendPosition (Projectile.cpp) — STUB, not yet ported. */
+	/** BendPosition (Projectile.cpp:1872–1900) — mechanical port, unverified (arcing paths). */
 	bendPosition(pos) {
-		console.warn("not implemented: Projectile.BendPosition");
+		console.warn("unverified, mechanically translated: Projectile.BendPosition");
+		const totalDistance = distance(this.Origin, this.Destination);
+		const travelledDistance = distance(this.Origin, this.Pos);
+		// distance travelled along the line, 0.0 → 1.0
+		let travelled = travelledDistance / totalDistance;
+		if (travelled > 1.0) travelled = 1.0;
+		// input to sin(): 0 to pi gives us an arc
+		const arcAngle = travelled * Math.PI;
+		let lengthOfNormal =
+			travelledDistance * Math.sin(arcAngle) * 0.3 * (Math.floor(this.bend / 2) + 1);
+		if (this.bend % 2) lengthOfNormal = -lengthOfNormal;
+		// adjust the to-be-rendered point by that distance
+		const xVector = (this.Destination.x - this.Origin.x) / totalDistance;
+		const yVector = (this.Destination.y - this.Origin.y) / totalDistance;
+		pos.x += yVector * lengthOfNormal;
+		pos.y -= xVector * lengthOfNormal;
 	}
 
-	/** CreateAnimations (Projectile.cpp) — STUB, not yet ported. */
+	/** CreateAnimations (Projectile.cpp:45–70) — mechanical port, unverified (host BAM factory). */
 	createAnimations(bam, seq) {
-		console.warn("not implemented: Projectile.CreateAnimations");
-		return 0;
+		console.warn("unverified, mechanically translated: Projectile.CreateAnimations");
+		const af = this.services.getFactoryResource?.(bam, 0x400 /* IE_BAM_CLASS_ID */);
+		if (!af) return new Array(MAX_ORIENT).fill(null);
+		const maxCycle = af.getCycleCount?.() ?? 0;
+		if (!maxCycle) return new Array(MAX_ORIENT).fill(null);
+		let s = seq;
+		if (this.ExtFlags & PEF.CYCLE && !s) s = RAND(0, maxCycle - 1);
+		// bioware .pro files sometimes report a bigger face count than the animation has
+		if (this.Aim > maxCycle) this.Aim = maxCycle;
+		if (this.ExtFlags & PEF.PILLAR) {
+			this.Aim = maxCycle;
+			return this.createCompositeAnimation(af, s);
+		}
+		return this.createOrientedAnimations(af, s);
 	}
 
-	/** CreateCompositeAnimation (Projectile.cpp) — STUB, not yet ported. */
+	/** CreateCompositeAnimation (Projectile.cpp:75–95) — mechanical port, unverified. */
 	createCompositeAnimation(af, seq) {
-		console.warn("not implemented: Projectile.CreateCompositeAnimation");
-		return 0;
+		console.warn("unverified, mechanically translated: Projectile.CreateCompositeAnimation");
+		const anims = new Array(MAX_ORIENT).fill(null);
+		for (let cycle = 0; cycle < this.Aim; cycle++) {
+			const c = cycle + seq;
+			const a = af.getCycle?.(c);
+			if (!a) continue;
+			// always start from 0 unless set otherwise
+			if (!(this.ExtFlags & PEF.RANDOM)) a.setFrame?.(0);
+			a.gameAnimation = true;
+			anims[cycle] = a;
+		}
+		return anims;
 	}
 
-	/** CreateIteration (Projectile.cpp) — STUB, not yet ported. */
+	/** CreateIteration (Projectile.cpp:176–195) — mechanical port, unverified (magic missile / call lightning). */
 	createIteration() {
-		console.warn("not implemented: Projectile.CreateIteration");
+		console.warn("unverified, mechanically translated: Projectile.CreateIteration");
+		const pro = this.services.getProjectileByIndex?.(this.type - 1);
+		if (!pro || !(pro.ExtFlags & PEF.ITERATION)) return;
+		pro.setEffectsCopy(this.effects, this.Pos);
+		pro.setCaster?.(this.Caster, this.Level);
+		if (this.ExtFlags & PEF.CURVE) {
+			pro.bend = this.bend + 1;
+			pro.Speed = this.Speed; // fix MAGICMIS.pro vs SPMAGMIS.pro speed difference
+		}
+		let inserted;
+		if (this.FakeTarget) {
+			inserted = this.area?.addProjectile?.(pro, this.Pos, this.FakeTarget, true);
+		} else {
+			inserted = this.area?.addProjectile?.(pro, this.Pos, this.Target, false);
+		}
+		// added by fuzzie, to make magic missiles instant
+		inserted?.update?.();
 	}
 
-	/** CreateOrientedAnimations (Projectile.cpp) — STUB, not yet ported. */
+	/** CreateOrientedAnimations (Projectile.cpp:99–146) — mechanical port, unverified. */
 	createOrientedAnimations(af, seq) {
-		console.warn("not implemented: Projectile.CreateOrientedAnimations");
-		return 0;
+		console.warn("unverified, mechanically translated: Projectile.CreateOrientedAnimations");
+		const anims = new Array(MAX_ORIENT).fill(null);
+		for (let cycle = 0; cycle < MAX_ORIENT; cycle++) {
+			let mirrorFlags = BlitFlags.NONE;
+			let c;
+			switch (this.Aim) {
+				case 5:
+					c = SixteenToFive[cycle];
+					// orientations go counter-clockwise, starting south
+					if (cycle > 4 && cycle <= 8)
+						mirrorFlags = BlitFlags.MIRRORY; // top-left
+					else if (cycle > 8 && cycle < 12)
+						mirrorFlags = BlitFlags.MIRRORX | BlitFlags.MIRRORY; // top-right
+					else if (cycle >= 12 && cycle <= 15) mirrorFlags = BlitFlags.MIRRORX; // bottom-right
+					break;
+				case 9:
+					c = SixteenToNine[cycle];
+					if (cycle > 8) mirrorFlags = BlitFlags.MIRRORX;
+					break;
+				case 16:
+					c = cycle;
+					break;
+				default:
+					c = seq;
+					break;
+			}
+			const a = af.getCycle?.(c);
+			if (!a) continue;
+			if (!(this.ExtFlags & PEF.RANDOM)) a.setFrame?.(0);
+			a.mirrorAnimation?.(mirrorFlags);
+			a.gameAnimation = true;
+			anims[cycle] = a;
+		}
+		return anims;
 	}
 
-	/** Draw (Projectile.cpp) — STUB, not yet ported. */
+	/** Draw (Projectile.cpp:2098–2106) — mechanical port, unverified (host blit). */
 	draw(spr, p, flags, overrideTint) {
-		console.warn("not implemented: Projectile.Draw");
+		console.warn("unverified, mechanically translated: Projectile.Draw");
+		const pal = spr?.format?.()?.Bpp === 1 ? this.palette : null;
+		let f = flags;
+		if (f & BlitFlags.COLOR_MOD) f |= BlitFlags.ALPHA_MOD;
+		this.services.blitGameSpriteWithPalette?.(spr, pal, p, f | BlitFlags.BLENDED, overrideTint);
 	}
 
-	/** DrawChildren (Projectile.cpp) — STUB, not yet ported. */
+	/** DrawChildren (Projectile.cpp:1455–1461) — mechanical port, unverified. */
 	drawChildren(vp, flags) {
-		console.warn("not implemented: Projectile.DrawChildren");
+		console.warn("unverified, mechanically translated: Projectile.DrawChildren");
+		for (const child of this.children) {
+			// regardless of the state, always use this draw method
+			child.drawTravel(vp, flags);
+		}
 	}
 
-	/** DrawExplosion (Projectile.cpp) — STUB, not yet ported. */
+	/** DrawExplosion (Projectile.cpp:1808–1821) — mechanical port, unverified (host sparkle). */
 	drawExplosion(vp, flags) {
-		console.warn("not implemented: Projectile.DrawExplosion");
+		console.warn("unverified, mechanically translated: Projectile.DrawExplosion");
+		this.drawChildren(vp, flags);
+		// draw fragment graphics animation at the explosion center (flames, etc)
+		if (this.Extension?.AFlags & PAF.FRAGMENT) {
+			const pos = { x: this.Pos.x - vp.origin.x, y: this.Pos.y - vp.origin.y };
+			this.area?.sparkle?.(
+				0,
+				this.Extension.ExplColor,
+				2 /* SPARKLE_EXPLOSION */,
+				pos,
+				this.Extension.FragAnimID,
+				this.ZPos,
+			);
+		}
 	}
 
-	/** DrawLine (Projectile.cpp) — STUB, not yet ported. */
+	/** DrawLine (Projectile.cpp:1850–1870) — mechanical port, unverified (scorcher / wand of frost). */
 	drawLine(vp, face, flag) {
-		console.warn("not implemented: Projectile.DrawLine");
+		console.warn("unverified, mechanically translated: Projectile.DrawLine");
+		const game = this.services.getGame?.();
+		let f = flag;
+		let frame;
+		if (game?.isTimestopActive?.() && !(this.travelData.flags & PTF.TIMELESS)) {
+			frame = this.travelData.anim[face]?.lastFrame?.();
+			f |= BlitFlags.GREY;
+		} else {
+			frame = this.travelData.anim[face]?.nextFrame?.();
+		}
+		// line projectiles should not have the global tint applied
+		for (const seg of this.path ?? []) {
+			const pos = { x: seg.point.x - vp.origin.x, y: seg.point.y - vp.origin.y - this.ZPos };
+			this.draw(frame, pos, f, this.tint);
+		}
 	}
 
-	/** DrawPopping (Projectile.cpp) — STUB, not yet ported. */
+	/** DrawPopping (Projectile.cpp:1902–1928) — mechanical port, unverified (pop in/hold/pop out). */
 	drawPopping(face, pos, flags, popTint) {
-		console.warn("not implemented: Projectile.DrawPopping");
+		console.warn("unverified, mechanically translated: Projectile.DrawPopping");
+		const game = this.services.getGame?.();
+		let f = flags;
+		let frame;
+		if (game?.isTimestopActive?.() && !(this.travelData.flags & PTF.TIMELESS)) {
+			frame = this.travelData.anim[face]?.lastFrame?.();
+			f |= BlitFlags.GREY;
+			this.draw(frame, pos, f, popTint);
+			return;
+		}
+		if (this.ExtFlags & PEF.UNPOP) {
+			frame = this.shadowAnim[0]?.nextFrame?.();
+			if (this.shadowAnim[0]?.endReached) this.ExtFlags &= ~PEF.UNPOP;
+		} else {
+			frame = this.travelData.anim[0]?.nextFrame?.();
+			if (this.travelData.anim[0]?.endReached) {
+				this.travelData.anim[0].playReversed = true;
+				this.travelData.anim[0].setFrame?.(0);
+				this.ExtFlags |= PEF.UNPOP;
+				frame = this.shadowAnim[0]?.nextFrame?.();
+			}
+		}
+		this.draw(frame, pos, f, popTint);
 	}
 
-	/** DrawTravel (Projectile.cpp) — STUB, not yet ported. */
+	/** DrawTravel (Projectile.cpp:1930–2020) — mechanical port, unverified (host blit). */
 	drawTravel(viewport, flags) {
-		console.warn("not implemented: Projectile.DrawTravel");
+		console.warn("unverified, mechanically translated: Projectile.DrawTravel");
+		const game = this.services.getGame?.();
+		let f = flags;
+		if (this.ExtFlags & PEF.HALFTRANS) f |= BlitFlags.HALFTRANS;
+		// static tint (use the tint field)
+		if (this.ExtFlags & PEF.TINT) f |= BlitFlags.COLOR_MOD;
+		// area tint
+		if (this.travelData.flags & PTF.TINT) {
+			this.tint = this.area?.getLighting?.(this.Pos);
+			this.tint.a = 255;
+			f |= BlitFlags.COLOR_MOD;
+		}
+		const face = getNextFace(this.Orientation, this.NewOrientation);
+		if (face !== this.Orientation) {
+			this.setFrames?.(face, this.getTravelPos?.(face), this.getShadowPos?.(face));
+		}
+		const pos = { x: this.Pos.x - viewport.origin.x, y: this.Pos.y - viewport.origin.y };
+		if (
+			this.bend &&
+			this.state === ProjectileState.TRAVELLING &&
+			!this.Origin.equals(this.Destination)
+		) {
+			this.bendPosition(pos);
+		}
+		// set up the tint for the rest of the blits, but don't overwrite the saved one
+		const tint2 = new Color(this.tint.r, this.tint.g, this.tint.b, this.tint.a);
+		if (this.travelData.flags & PTF.TINT && game) {
+			const applied = game.applyGlobalTint?.(tint2, f);
+			if (applied) f = applied.flags;
+		}
+		if (this.light) this.draw(this.light, pos, BlitFlags.NONE, tint2);
+		if (this.ExtFlags & PEF.POP) {
+			this.drawPopping(face, pos, f, tint2);
+			return;
+		}
+		if (this.ExtFlags & PEF.LINE) {
+			this.drawLine(viewport, face, f);
+			return;
+		}
+		if (this.shadowAnim[face]) {
+			const frame = this.shadowAnim[face].nextFrame?.();
+			this.draw(frame, pos, f, tint2);
+		}
+		pos.y -= this.ZPos;
+		if (this.travelData.flags & PTF.TRANS) f |= BlitFlags.ONE_MINUS_DST;
+		if (this.travelData.flags & PTF.BLEND) f |= BlitFlags.DST;
+		if (this.travelData.flags & PTF.TRANS_BLEND) f |= BlitFlags.SRC;
+		if (this.ExtFlags & PEF.PILLAR) {
+			// draw all frames simultaneously on top of each other
+			for (let i = 0; i < this.Aim; i++) {
+				if (this.travelData.anim[i]) {
+					const frame = this.travelData.anim[i].nextFrame?.();
+					this.draw(frame, pos, f, tint2);
+					pos.y -= frame?.Frame?.y ?? 0;
+				}
+			}
+		} else if (this.travelData.anim[face]) {
+			let frame;
+			if (game?.isTimestopActive?.() && !(this.travelData.flags & PTF.TIMELESS)) {
+				frame = this.travelData.anim[face].lastFrame?.();
+				f |= BlitFlags.GREY;
+			} else {
+				frame = this.travelData.anim[face].nextFrame?.();
+			}
+			this.draw(frame, pos, f, tint2);
+		}
 	}
 
-	/** DrawingRegion (Projectile.cpp) — STUB, not yet ported. */
+	/** DrawingRegion (Projectile.cpp:1363–1407) — mechanical port, unverified. */
 	drawingRegion(viewPort) {
-		console.warn("not implemented: Projectile.DrawingRegion");
-		return 0;
+		console.warn("unverified, mechanically translated: Projectile.DrawingRegion");
+		// adjust position for magic missile and the like
+		const pos = { x: this.Pos.x, y: this.Pos.y };
+		if (
+			this.bend &&
+			this.state === ProjectileState.TRAVELLING &&
+			!this.Origin.equals(this.Destination)
+		) {
+			pos.x -= viewPort.origin.x;
+			pos.y -= viewPort.origin.y;
+			this.bendPosition(pos);
+			pos.x += viewPort.origin.x;
+			pos.y += viewPort.origin.y;
+		}
+		const sz = this.size?.() ?? { w: 0, h: 0 };
+		const r = new Region(pos.x, pos.y, sz.w, sz.h);
+		r.y -= this.ZPos;
+		for (const child of this.children) {
+			r.expandToRegion?.(child.drawingRegion(viewPort));
+		}
+		const face = this.getOrientation?.();
+		const travel = this.travelData.anim[face];
+		if (travel?.animArea) {
+			const r2 = new Region(travel.animArea);
+			r2.x += this.Pos.x;
+			r2.y += this.Pos.y;
+			r.expandToRegion?.(r2);
+		}
+		const shadow = this.shadowAnim[face];
+		if (shadow?.animArea) {
+			const r2 = new Region(shadow.animArea);
+			r2.x += this.Pos.x;
+			r2.y += this.Pos.y + this.ZPos; // always on the ground
+			r.expandToRegion?.(r2);
+		}
+		if (this.light?.Frame) {
+			const lightArea = new Region(this.light.Frame);
+			lightArea.x += this.Pos.x;
+			lightArea.y += this.Pos.y + this.ZPos; // always on the ground
+			r.expandToRegion?.(lightArea);
+		}
+		return r;
 	}
 
-	/** GetPaletteCopy (Projectile.cpp) — STUB, not yet ported. */
+	/** GetPaletteCopy (Projectile.cpp:162–173) — mechanical port, unverified. */
 	getPaletteCopy(anims, pal) {
-		console.warn("not implemented: Projectile.GetPaletteCopy");
-	}
-
-	/** GetSmokeAnim (Projectile.cpp) — STUB, not yet ported. */
-	getSmokeAnim() {
-		console.warn("not implemented: Projectile.GetSmokeAnim");
-	}
-
-	/** GetTarget (Projectile.cpp) — STUB, not yet ported. */
-	getTarget() {
-		console.warn("not implemented: Projectile.GetTarget");
+		console.warn("unverified, mechanically translated: Projectile.GetPaletteCopy");
+		if (pal) return pal;
+		for (const anim of anims) {
+			const spr = anim?.getFrame?.(0);
+			if (spr) {
+				return spr.getPalette?.() ?? null;
+			}
+		}
 		return null;
 	}
 
-	/** ProcessEffects (Projectile.cpp) — STUB, not yet ported. */
+	/** GetSmokeAnim (Projectile.cpp:197–213) — mechanical port, unverified. */
+	getSmokeAnim() {
+		console.warn("unverified, mechanically translated: Projectile.GetSmokeAnim");
+		const avatarsRowNum = this.services.getAvatarsCount?.() ?? 0;
+		this.SmokeAnimID &= 0xfff0; // hack: ignore the subtypes
+		for (let i = 0; i < avatarsRowNum; i++) {
+			const as = this.services.getAvatarStruct?.(i);
+			if (as?.AnimID === this.SmokeAnimID) {
+				this.smokebam = as.Prefixes[0];
+				return;
+			}
+		}
+		// turn off smoke animation if its animation was not found
+		this.travelData.flags &= PTF.SMOKE;
+	}
+
+	/** GetTarget (Projectile.cpp:340–380) — mechanical port, unverified. */
+	getTarget() {
+		console.warn("unverified, mechanically translated: Projectile.GetTarget");
+		let target;
+		if (this.Target) {
+			target = this.area?.getActorByGlobalID?.(this.Target);
+			if (!target) return null;
+			const original = this.area?.getActorByGlobalID?.(this.Caster);
+			if (!this.effects) return target;
+			if (original === target && !this.effects.hasHostileEffects?.()) {
+				this.effects.setOwner?.(target);
+				return target;
+			}
+			const res = this.effects.checkImmunity?.(target);
+			// resisted
+			if (!res) return null;
+			if (res === -1) {
+				if (original) {
+					this.Target = original.getGlobalID();
+					target = original;
+				} else {
+					return null; // caster not found, bail out
+				}
+			}
+			this.effects.setOwner?.(original);
+			return target;
+		}
+		// Target not set or dummy, using caster
+		target = this.area?.getActorByGlobalID?.(this.Caster);
+		if (target) this.effects.setOwner?.(target);
+		return target;
+	}
+
+	/** ProcessEffects (Projectile.cpp:495–516) — mechanical port, unverified. */
 	processEffects(projQueue, owner, target, apply) {
-		console.warn("not implemented: Projectile.ProcessEffects");
+		console.warn("unverified, mechanically translated: Projectile.ProcessEffects");
+		const selfQueue = new EffectQueue();
+		projQueue.setOwner(owner);
+		selfQueue.setOwner(owner);
+		for (const fx of this.effects.effects ?? []) {
+			if (fx.Target !== FX_TARGET.PRESET && fx.Target !== FX_TARGET.ORIGINAL) {
+				if (apply) selfQueue.addEffect(fx);
+			} else {
+				projQueue.addEffect(fx);
+			}
+		}
+		if (apply && selfQueue.getEffectsCount()) {
+			this.services.applyEffectQueue?.(selfQueue, target, owner);
+		}
 	}
 
-	/** SecondaryTarget (Projectile.cpp) — STUB, not yet ported. */
+	/** SecondaryTarget (Projectile.cpp:1189–1300) — mechanical port, unverified (AOE targeting). */
 	secondaryTarget() {
-		console.warn("not implemented: Projectile.SecondaryTarget");
+		console.warn("unverified, mechanically translated: Projectile.SecondaryTarget");
+		// fail becomes true if the projectile utterly failed to find a target
+		let fail =
+			Boolean(this.Extension.APFlags & 256 /* APF_SPELLFAIL */) && !(this.ExtFlags & PEF.DEFSPELL);
+		// the AOE (area of effect) is cone shaped
+		const cone = new ConeShape();
+		if (this.Extension.AFlags & 2048 /* PAF_CONE */) {
+			cone.setupCone?.(this.Extension.ConeWidth, this.Orientation);
+		}
+		if (this.Extension.DiceCount) {
+			// precalculate the max affected target count for PAF_AFFECT_ONE
+			this.extensionTargetCount =
+				this.services.roll?.(this.Extension.DiceCount, this.Extension.DiceSize, 0) ?? 0;
+		} else {
+			this.extensionTargetCount = 1; // default case (original engine)
+		}
+		const owner = this.area?.getScriptableByGlobalID?.(this.Caster);
+		let radius = Math.floor(this.Extension.ExplosionRadius / 16);
+		// with 8 we capture more candidates to avoid rounding errors with small values
+		if (this.ExtFlags & PEF.WALL) {
+			radius = Math.floor(
+				Math.max(this.Extension.ExplosionRadius, this.Extension.TriggerRadius) / 8,
+			);
+		}
+		const actors =
+			this.area?.getAllActorsInRadius?.(this.Pos, this.calculateTargetFlag(), radius) ?? [];
+		let first = true;
+		const time = this.services.getGame?.()?.gameTime ?? 0;
+		for (const actor of actors) {
+			const targetID = actor.getGlobalID();
+			// ignore the caster at the center (bg2 find traps runs on the caster)
+			if (
+				this.SFlags & 16 /* PSF_IGNORE_CENTER */ &&
+				this.Caster === targetID &&
+				!((this.Extension.AFlags & 2) /* PAF_INANIMATE */)
+			) {
+				continue;
+			}
+			// IDS targeting for area projectiles
+			if (this.failedIDS(actor)) continue;
+			if (this.Extension.AFlags & 2048 /* PAF_CONE */ && !this.inCone(actor, cone)) continue;
+			if (this.ExtFlags & PEF.WALL) {
+				this.extensionExplosionCount++;
+				if (!this.Extension.wall?.pointIn?.(actor.Pos)) continue;
+				if (this.hasBeenHitRecently?.(targetID, time)) continue;
+				this.lineTargets.set(targetID, time); // now we know it's a hit
+			}
+			const pro = this.services.getProjectileByIndex?.(this.Extension.ExplProjIdx);
+			if (!pro) continue;
+			// copy speed so visuals match the payload for slow projectiles (cone of cold)
+			pro.Speed = this.Speed;
+			// run special targeting modes on one child only
+			const projQueue = new EffectQueue();
+			this.processEffects(projQueue, owner, null, first);
+			pro.setEffectsCopy(projQueue, this.Pos);
+			first = false;
+			if (this.successSpell) pro.successSpell = this.successSpell;
+			pro.setCaster?.(this.Caster, this.Level);
+			pro.moveTo?.(this.area, this.Pos); // apply the success spell on the center point
+			pro.setTarget?.(this.Pos);
+			this.area?.addProjectile?.(pro, this.Pos, targetID, false);
+			fail = false;
+			// we already got one target affected in the AOE
+			if (this.Extension.AFlags & 0x8000 /* PAF_AFFECT_ONE */) {
+				if (this.extensionTargetCount <= 0) break;
+				if (this.Extension.APFlags & 1024 /* APF_COUNT_HD */) {
+					this.extensionTargetCount -= actor.getXPLevel?.(true) ?? 1;
+				} else {
+					this.extensionTargetCount--;
+				}
+			}
+		}
+		// in case of utter failure, apply a spell of the same name on the caster (SCHARGE/PRTL_OP/PRTL_CL)
+		if (fail) this.applyDefault();
 	}
 
-	/** SetEffectsCopy (Projectile.cpp) — STUB, not yet ported. */
+	/** SetEffectsCopy (Projectile.cpp:1011–1015) — mechanical port, unverified. */
 	setEffectsCopy(eq, source) {
-		console.warn("not implemented: Projectile.SetEffectsCopy");
+		console.warn("unverified, mechanically translated: Projectile.SetEffectsCopy");
+		this.effects = eq;
+		this.effects.modifyAllEffectSources?.(source);
 	}
 
-	/** SetupPalette (Projectile.cpp) — STUB, not yet ported. */
+	/** SetupPalette (Projectile.cpp:149–160) — mechanical port, unverified. */
 	setupPalette(anim, pal, gradients) {
-		console.warn("not implemented: Projectile.SetupPalette");
+		console.warn("unverified, mechanically translated: Projectile.SetupPalette");
+		const Colors = [];
+		for (let i = 0; i < 7; i++) Colors[i] = gradients[i];
+		const p = this.getPaletteCopy(anim, pal);
+		if (p) {
+			// *pal = SetupPaperdollColours(Colors, 0)
+			return this.services.setupPaperdollColours?.(Colors, 0) ?? p;
+		}
+		return p;
 	}
 
-	/** SetupWall (Projectile.cpp) — STUB, not yet ported. */
+	/** SetupWall (Projectile.cpp:1152–1187) — mechanical port, unverified (wall polygon). */
 	setupWall() {
-		console.warn("not implemented: Projectile.SetupWall");
+		console.warn("unverified, mechanically translated: Projectile.SetupWall");
+		const verts = [];
+		const h = this.Extension.ExplosionRadius / 2.0;
+		const w = this.Extension.TriggerRadius / 2.0;
+		// the -1 factor compensates for the inverted y axis
+		const baseAngle = (getMathyOrientation(this.Orientation) * -22.5 * Math.PI) / 180.0;
+		const cosinus = Math.cos(baseAngle);
+		const sinus = Math.sin(baseAngle);
+		const isoFactor = 0.75;
+		// empirical factor for better match between bam and aoe
+		const yCorrection = this.projectileName === "wofire" ? -20.0 * Math.abs(cosinus) : 0;
+		// A
+		let xOffset = Math.trunc(w * cosinus + h * sinus);
+		let yOffset = Math.trunc((w * sinus - h * cosinus) * isoFactor + yCorrection);
+		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		// B
+		xOffset = Math.trunc(w * cosinus - h * sinus);
+		yOffset = Math.trunc((w * sinus + h * cosinus) * isoFactor + yCorrection);
+		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		// C
+		xOffset = Math.trunc(-w * cosinus - h * sinus);
+		yOffset = Math.trunc((-w * sinus + h * cosinus) * isoFactor + yCorrection);
+		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		// D
+		xOffset = Math.trunc(-w * cosinus + h * sinus);
+		yOffset = Math.trunc((-w * sinus - h * cosinus) * isoFactor + yCorrection);
+		verts.push(new Point(this.Pos.x + xOffset, this.Pos.y + yOffset));
+		// construct the polygon for hit-testing
+		this.Extension.wall = this.services.createPolygon?.(verts) ?? { verts };
 	}
 
-	/** SpawnChild (Projectile.cpp) — STUB, not yet ported. */
+	/** SpawnChild (Projectile.cpp:1560–1655) — mechanical port, unverified. */
 	spawnChild(idx, firstExplosion, offset) {
-		console.warn("not implemented: Projectile.SpawnChild");
+		console.warn("unverified, mechanically translated: Projectile.SpawnChild");
+		const apFlags = this.Extension.APFlags;
+		let tmp = this.Extension.Spread;
+		if (apFlags & 64 /* APF_BOTH */ && this.services.randomFlip?.()) tmp = this.Extension.Secondary;
+		// create a custom projectile with a single traveling effect
+		const pro = this.services.createDefaultProjectile?.(0xffffffff);
+		if (!pro) return;
+		// not setting Caster, so we target the ground (ZPos 0)
+		pro.BAMRes1 = tmp;
+		pro.setEffects?.(new EffectQueue());
+		if (this.ExtFlags & PEF.TRAIL) pro.Aim = this.Aim;
+		// bg2 cone of cold has Aim set to "don't orient"
+		if (tmp === "SPCCOLDL") pro.Aim = 5;
+		// it spawned several children for the same direction slightly shifted
+		if (firstExplosion && tmp === "SPCCOLDL") {
+			const face = getOrient(this.Pos, this.Destination);
+			for (let i = 1; i <= 4; i++) {
+				this.spawnChild(idx, false, orientedOffset(face, 9 * i));
+			}
+		}
+		// the child's target point: a perimeter or inside point of the explosion radius
+		let rad = this.Extension.ExplosionRadius;
+		let newdest = new Point(0, 0);
+		if (apFlags & 2 /* APF_FILL */) rad = RAND(1, rad);
+		let max = 360;
+		let add = 0;
+		if (this.Extension.AFlags & 2048 /* PAF_CONE */) {
+			max = this.Extension.ConeWidth;
+			add = Math.floor((this.Orientation * 45 - max) / 2);
+		}
+		max = RAND(1, max ? max : 90) + add;
+		const degree = (max * Math.PI) / 180;
+		newdest.x = Math.trunc(-(rad * Math.sin(degree)));
+		newdest.y = Math.trunc(rad * Math.cos(degree));
+		newdest.x += this.Destination.x;
+		newdest.y += this.Destination.y;
+		// these fields and flags are always inherited by all children
+		pro.Speed = this.Speed;
+		pro.ExtFlags = this.ExtFlags & (PEF.HALFTRANS | PEF.CYCLE | PEF.RGB);
+		pro.RGB = this.RGB;
+		pro.ColorSpeed = this.ColorSpeed;
+		if (apFlags & 2 /* APF_FILL */) {
+			// a bit of difference in case crowding is needed
+			pro.Speed -= RAND(0, 7);
+			let delay = this.Extension.Delay * this.extensionExplosionCount;
+			if (apFlags & 64 /* APF_BOTH */ && delay) delay = RAND(0, delay - 1);
+			delay += this.Extension.Delay;
+			pro.setDelay?.(delay);
+			if (firstExplosion) {
+				this.childLocations.push(newdest);
+			} else {
+				newdest = this.childLocations[idx] ?? newdest;
+			}
+		}
+		if (apFlags & 4 /* APF_SCATTER */) {
+			pro.moveTo?.(this.area, newdest);
+		} else {
+			pro.moveTo?.(this.area, { x: this.Pos.x + offset.x, y: this.Pos.y + offset.y });
+		}
+		pro.setTarget?.(newdest);
+		// gradient color for the explosion animation
+		if (apFlags & (32 /* APF_PALETTE */ | 1) /* APF_TINT */) {
+			pro.setGradient?.(this.Extension.ExplColor, !((apFlags & 32) /* APF_PALETTE */));
+		}
+		pro.travelData.flags |= PTF.TRANS;
 	}
 
-	/** SpawnFragment (Projectile.cpp) — STUB, not yet ported. */
+	/** SpawnFragment (Projectile.cpp:1463–1475) — mechanical port, unverified. */
 	spawnFragment(dest) {
-		console.warn("not implemented: Projectile.SpawnFragment");
+		console.warn("unverified, mechanically translated: Projectile.SpawnFragment");
+		const pro = this.services.getProjectileByIndex?.(this.Extension.FragProjIdx);
+		if (pro) {
+			pro.setCaster?.(this.Caster, this.Level);
+			if (pro.ExtFlags & PEF.RANDOM) {
+				dest.x += RAND(
+					-Math.floor(this.Extension.tileCoord.x / 2),
+					Math.floor(this.Extension.tileCoord.x / 2),
+				);
+				dest.y += RAND(
+					-Math.floor(this.Extension.tileCoord.y / 2),
+					Math.floor(this.Extension.tileCoord.y / 2),
+				);
+			}
+			this.area?.addProjectile?.(pro, dest, dest);
+		}
 	}
 }
 

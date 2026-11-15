@@ -1363,3 +1363,20 @@ the smaller remaining files, all marked `unverified, mechanically translated:`:
   Full suite (3195) + lint + web build stay green. portPercent nudged: Video 78→85,
   FogRenderer 50→62, Container 80→82, Highlightable 85→87, GameScript 90→91.
   Running totals: 70 mechanical ports, 363 untouched stubs.
+
+## 2026-11-15 — round 680: bulk mechanical translation — Projectile
+
+Continued the bulk mechanical translation (owner strategy): **23 Projectile
+methods** translated (signatures preserved, bodies best-effort, all marked
+`unverified, mechanically translated:`): AddTrail, BendPosition, CreateAnimations,
+CreateCompositeAnimation, CreateIteration, CreateOrientedAnimations, Draw,
+DrawChildren, DrawExplosion, DrawLine, DrawPopping, DrawTravel, DrawingRegion,
+GetPaletteCopy, GetSmokeAnim, GetTarget, ProcessEffects, SecondaryTarget,
+SetEffectsCopy, SetupPalette, SetupWall, SpawnChild, SpawnFragment. Added imports
+(SixteenToFive/SixteenToNine/getNextFace, Region, RAND, BlitFlags, FX_TARGET);
+APF_* / PAF_* / PSF_IGNORE_CENTER inlined as numeric literals with cites. The
+arc math (BendPosition), wall polygon (SetupWall), and AOE targeting
+(SecondaryTarget) are faithful mechanical ports; host raster/BAM/VEF calls
+delegate to injected services. Full suite (3195) + lint + web build stay green.
+Projectile.cpp portPercent 80→88. Running totals: 93 mechanical ports, 340
+untouched stubs.
