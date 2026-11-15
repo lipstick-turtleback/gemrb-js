@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 88% (partial) / 68% (partial)
+// Readiness: 89% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2912,10 +2912,43 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.CheckPuppet");
 	}
 
-	/** CheckSpellDisruption (Actor.cpp) — STUB, not yet ported. */
+	/** CheckSpellDisruption (Actor.cpp:4144–4200) — mechanical port, unverified (concentration check). */
 	checkSpellDisruption(damage) {
-		console.warn("not implemented: Actor.CheckSpellDisruption");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.CheckSpellDisruption");
+		if (!this.objects.LastSpellTarget && this.objects.LastTargetPos.isInvalid()) {
+			// not casting, nothing to do
+			return false;
+		}
+		const spl = this.services.getSpell?.(this.SpellResRef, true);
+		if (!spl) return false;
+		const spellLevel = spl.SpellLevel;
+		const roll = this.luckyRoll(1, 20, 0);
+		if (this.services.hasFeature?.(GFFlags.SIMPLE_DISRUPTION)) {
+			return roll < damage + spellLevel;
+		} else if (this.services.hasFeature?.(GFFlags.HAS_EE_EFFECTS)) {
+			const eeConcentration = this.services.gameData?.loadTable?.("concentr", true);
+			if (!eeConcentration) return true;
+			const checkMode = eeConcentration.queryFieldSigned("CHECK_MODE", "VALUE");
+			const plainRoll = RAND(1, 20);
+			switch (checkMode) {
+				case 0:
+					return true;
+				case 1:
+					return roll - 1 < spellLevel + damage;
+				case 2:
+					return plainRoll - 1 + Math.floor(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + 15;
+				case 3:
+					return roll - 1 < spellLevel + 15;
+				case 4:
+					return plainRoll - 1 + Math.floor(this.Modified[IE.IE_CON] / 2) - 5 < spellLevel + damage;
+				default:
+					return true;
+			}
+		}
+		if (!this.third) return true;
+		// IWD2 concentration check
+		const concentration = this.getSkill?.(IE.IE_CONCENTRATION) ?? 0;
+		return roll - 1 - concentration < spellLevel + damage;
 	}
 
 	/** CheckUsability (Actor.cpp) — STUB, not yet ported. */
@@ -3003,9 +3036,16 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.DisplayCombatFeedback");
 	}
 
-	/** DisplayHeadHPRatio (Actor.cpp) — STUB, not yet ported. */
+	/** DisplayHeadHPRatio (Actor.cpp:11563–11572) — mechanical port, unverified (overhead HP text). */
 	displayHeadHPRatio(showName) {
-		console.warn("not implemented: Actor.DisplayHeadHPRatio");
+		console.warn("unverified, mechanically translated: Actor.DisplayHeadHPRatio");
+		if (!this.hasVisibleHP()) return;
+		const hp = `${this.Modified[IE.IE_HITPOINTS]}/${this.Modified[IE.IE_MAXHITPOINTS]}`;
+		if (showName) {
+			this.overHead.setText(`${this.getName?.() ?? ""}\n${hp}`, true, false);
+		} else {
+			this.overHead.setText(hp, true, false);
+		}
 	}
 
 	/** DisplayStringOrVerbalConstant (Actor.cpp:3613–3621) — mechanical port, unverified. */
@@ -3650,10 +3690,23 @@ export class Actor extends Movable {
 		return this.getVVCCells(resource).length > 0;
 	}
 
-	/** HibernateIfAble (Actor.cpp) — STUB, not yet ported. */
+	/** HibernateIfAble (Actor.cpp:8360–8386) — mechanical port, unverified (offscreen AI inhibit). */
 	hibernateIfAble() {
-		console.warn("not implemented: Actor.HibernateIfAble");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.HibernateIfAble");
+		// finding an excuse why we don't hibernate the actor
+		if (this.Modified[IE.IE_ENABLEOFFSCREENAI]) return false;
+		if (this.objects.LastTarget) return false; // currently attacking someone
+		if (!this.objects.LastTargetPos.isInvalid()) return false; // currently casting at the ground
+		if (this.objects.LastSpellTarget) return false; // currently casting at someone
+		if (this.InternalFlags & IF.JUSTDIED) return false; // didn't have a chance to run a script
+		if (this.CurrentAction) return false;
+		if (this.third && this.Modified[IE.IE_MC_FLAGS] & IE.MC_IGNORE_INHIBIT_AI) return false;
+		if (this.inMove?.()) return false;
+		if (this.getNextAction()) return false;
+		if (this.getWait()) return false; // would never stop waiting
+		// the EEs also allow only neutrals (EA < EA_EVILCUTOFF && EA_CONTROLLABLE < EA)
+		this.InternalFlags |= IF.IDLE;
+		return true;
 	}
 
 	/** IWD2GemrbQslot (Actor.cpp:9130–9165) — mechanical port, unverified (quickslot translation). */
@@ -3690,9 +3743,39 @@ export class Actor extends Movable {
 		return qslot;
 	}
 
-	/** IdleActions (Actor.cpp) — STUB, not yet ported. */
+	/** IdleActions (Actor.cpp:3842–3879) — mechanical port, unverified (idle fidget / existence sounds). */
 	idleActions(nonidle) {
-		console.warn("not implemented: Actor.IdleActions");
+		console.warn("unverified, mechanically translated: Actor.IdleActions");
+		// do we have an area
+		const map = this.getCurrentArea();
+		if (!map) return;
+		// and not in panic
+		if (this.panicMode) return; // PanicMode::None = 0
+		const game = this.services.game;
+		// there is no combat
+		if (game?.combatCounter) {
+			this.resetCommentTime();
+			return;
+		}
+		// and they are on the current area
+		if (map !== game?.getCurrentArea?.()) return;
+		// don't mess with cutscenes
+		if (this.services.inCutSceneMode?.()) {
+			this.resetCommentTime();
+			return;
+		}
+		// only party [N]PCs talk but others might play existence sounds
+		if (!this.InParty) {
+			this.playExistenceSounds?.();
+			return;
+		}
+		if (!nonidle && !this.inMove?.() && !this.immobile()) {
+			// display idle animation
+			const x = RAND(0, 24);
+			if (!x && this.getStance?.() === IE_ANI.AWAKE) {
+				this.setStance(IE_ANI.HEAD_TURN);
+			}
+		}
 	}
 
 	/** IncrementDeathVariable (Actor.cpp:5924–5934) — mechanical port, unverified (death globals). */
@@ -3709,9 +3792,28 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.InitButtons");
 	}
 
-	/** InitRound (Actor.cpp) — STUB, not yet ported. */
+	/** InitRound (Actor.cpp:6814–6850) — mechanical port, unverified (APR reset for the round). */
 	initRound(gameTime) {
-		console.warn("not implemented: Actor.InitRound");
+		console.warn("unverified, mechanically translated: Actor.InitRound");
+		this.secondround = !this.secondround;
+		// reset variables used in PerformAttack
+		this.attackcount = 0;
+		this.attacksperround = 0;
+		this.Timers.nextAttack = 0;
+		this.Timers.lastAttack = 0;
+		// add one for second round to get an extra attack only if we are x/2 attacks per round
+		this.attackcount = this.getNumberOfAttacks();
+		if (this.secondround) this.attackcount++;
+		// all numbers of attacks are stored at twice their value
+		this.attackcount >>= 1;
+		// make sure we always get at least 1apr, but only if it wasn't 0 from the start (rats in Candlekeep)
+		if (this.attackcount < 1 && this.BaseStats[IE.IE_NUMBEROFATTACKS] !== 0) this.attackcount = 1;
+		// set our apr and starting round time
+		this.attacksperround = this.attackcount;
+		this.Timers.roundStart = gameTime;
+		// this might not be the right place, but let's give it a go
+		if (this.attacksperround && this.InParty)
+			this.services.autopause?.(this.services.autopauseEndRound, this);
 	}
 
 	/** InitStatsOnLoad (Actor.cpp) — STUB, not yet ported. */

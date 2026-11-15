@@ -1551,3 +1551,14 @@ encumbrance), CheckCleave (IWD2 cleave feat), DisplayStringOrVerbalConstant, Des
 merged). FX_DURATION/Feat/IF/DS_* constants used with cites. Full suite (3195) + lint +
 web build stay green. Actor.cpp portPercent 87→88. Running totals: 355 mechanical ports,
 78 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 692: bulk mechanical translation — Actor (batch 9, round/hibernate)
+
+Continued the Actor bulk translation (owner strategy). **5 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): DisplayHeadHPRatio (overhead HP text), InitRound (APR reset for the round
+with second-round extra attack), HibernateIfAble (offscreen AI inhibit with all the
+excuse checks), IdleActions (idle fidget / existence sounds), CheckSpellDisruption
+(concentration check — simple/EE/IWD2 modes). IE_ANI/IF/MC_IGNORE_INHIBIT_AI constants
+used with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
+88→89. Running totals: 360 mechanical ports, 73 untouched stubs (all in Actor.js).
