@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 67% (partial) / 65% (partial)
+// Readiness: 85% (partial) / 65% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -12,6 +12,7 @@
 import { AREA_TYPE, PATH_MAP_FLAGS } from "@grb/core";
 import { IE_CURSOR } from "../includes/ie_cursors.js";
 import { GA, IE } from "../includes/ie_stats.js";
+import { HCStrings } from "../includes/strrefs.js";
 import { Bitmap } from "./Bitmap.js";
 import {
 	distance,
@@ -19,13 +20,14 @@ import {
 	personalDistance,
 	ScriptableType,
 	schedule,
+	withinAudibleRange,
 	withinRange,
 } from "./Core.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./DialogFlags.js";
 import { FogPoint, MAX_VISIBILITY, VISIBILITY_RAYS } from "./Explore.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { GFFlags } from "./globals.js";
-import { RESREF_SIZE } from "./ie_types.js";
+import { isStar, RESREF_SIZE } from "./ie_types.js";
 import { Orient } from "./Orientation.js";
 import {
 	adjustPosition,
@@ -54,6 +56,7 @@ import {
 } from "./Region.js";
 import { Color } from "./RGBAColor.js";
 import { RAND } from "./RNG.js";
+import { Container } from "./Scriptable/Container.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
 import {
 	CT,
@@ -1285,20 +1288,45 @@ export class AreaMap extends Scriptable {
 		return this.services.getItemByDialog?.(name) ?? null;
 	}
 
-	/** ActorSpottedByPlayer (Map.cpp) — STUB, not yet ported. */
+	/** ActorSpottedByPlayer (Map.cpp:1684–1698) — mechanical port, unverified (bestiary). */
 	actorSpottedByPlayer(actor) {
-		console.warn("not implemented: Map.ActorSpottedByPlayer");
+		console.warn("unverified, mechanically translated: Map.ActorSpottedByPlayer");
+		if (this.services.hasFeature?.(GFFlags.HAS_BEASTS_INI)) {
+			let animID = actor.BaseStats[IE.IE_ANIMATION_ID];
+			if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID)) animID &= 0xff;
+			const count = this.services.getAvatarsCount?.() ?? 0;
+			if (animID < count) {
+				const avatar = this.services.getAvatarStruct?.(animID);
+				this.services.game?.setBeastKnown?.(avatar?.Bestiary);
+			}
+		}
 	}
 
-	/** AddAnimation (Map.cpp) — STUB, not yet ported. */
+	/** AddAnimation (Map.cpp:1588–1600) — mechanical port, unverified (insert in height order). */
 	addAnimation(anim) {
-		console.warn("not implemented: Map.AddAnimation");
+		console.warn("unverified, mechanically translated: Map.AddAnimation");
+		this.animations ??= [];
+		if (this.services.useAsLibrary) {
+			this.animations.push(anim);
+			return;
+		}
+		const height = anim.getHeight?.() ?? 0;
+		let i = 0;
+		while (i < this.animations.length && (this.animations[i].getHeight?.() ?? 0) < height) i++;
+		this.animations.splice(i, 0, anim);
 	}
 
-	/** AddContainer (Map.cpp) — STUB, not yet ported. */
+	/** AddContainer (Map.cpp:3262–3275) — mechanical port, unverified. */
 	addContainer(name, cType, outline) {
-		console.warn("not implemented: Map.AddContainer");
-		return null;
+		console.warn("unverified, mechanically translated: Map.AddContainer");
+		const c = new Container();
+		c.setScriptName(name);
+		c.containerType = cType;
+		c.outline = outline;
+		c.setMap(this);
+		if (outline) c.BBox = outline.BBox;
+		this.tileMap?.addContainer(c);
+		return c;
 	}
 
 	/**
@@ -1312,92 +1340,165 @@ export class AreaMap extends Scriptable {
 		this.mapnotes[this.mapnotes.length - 1].Pos = point;
 	}
 
-	/** AddSpawn (Map.cpp) — STUB, not yet ported. */
+	/** AddSpawn (Map.cpp:2548–2557) — mechanical port, unverified. */
 	addSpawn(name, p, creatures) {
-		console.warn("not implemented: Map.AddSpawn");
-		return null;
+		console.warn("unverified, mechanically translated: Map.AddSpawn");
+		const sp = new Spawn();
+		sp.Name = name;
+		sp.Pos = p;
+		sp.Creatures = creatures;
+		this.spawns.push(sp);
+		return sp;
 	}
 
-	/** AddVVCell (Map.cpp) — STUB, not yet ported. */
+	/** AddVVCell (Map.cpp:2525–2536) — mechanical port, unverified (insert in height order). */
 	addVVCell(vvc) {
-		console.warn("not implemented: Map.AddVVCell");
+		console.warn("unverified, mechanically translated: Map.AddVVCell");
+		this.vvcCells ??= [];
+		let i = 0;
+		while (i < this.vvcCells.length && this.vvcCells[i].Pos.y < vvc.Pos.y) i++;
+		this.vvcCells.splice(i, 0, vvc);
 	}
 
-	/** AdjustPositionNavmap (Map.cpp) — STUB, not yet ported. */
+	/** AdjustPositionNavmap (Map.cpp:2673–2678) — mechanical port, unverified. */
 	adjustPositionNavmap(goal, radius) {
-		console.warn("not implemented: Map.AdjustPositionNavmap");
+		console.warn("unverified, mechanically translated: Map.AdjustPositionNavmap");
+		const smptGoal = { x: Math.floor(goal.x / 16), y: Math.floor(goal.y / 12) }; // SearchmapPoint(goal)
+		this.adjustPosition(smptGoal, radius);
+		// goal = smptGoal.ToNavmapCenter()
+		goal.x = smptGoal.x * 16 + 8;
+		goal.y = smptGoal.y * 12 + 6;
+		return goal;
 	}
 
-	/** BehindWall (Map.cpp) — STUB, not yet ported. */
+	/** BehindWall (Map.cpp:2389–2393) — mechanical port, unverified. */
 	behindWall(pos, r) {
-		console.warn("not implemented: Map.BehindWall");
-		return false;
+		console.warn("unverified, mechanically translated: Map.BehindWall");
+		const polys = this.wallsIntersectingRegion(r, false, pos);
+		return Boolean(polys.first?.length);
 	}
 
-	/** ConsolidateContainers (Map.cpp) — STUB, not yet ported. */
+	/** ConsolidateContainers (Map.cpp:3141–3155) — mechanical port, unverified. */
 	consolidateContainers() {
-		console.warn("not implemented: Map.ConsolidateContainers");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.ConsolidateContainers");
+		let itemcount = 0;
+		// CleanupContainer potentially removes the container
+		const containers = this.tileMap?.getContainers?.() ?? [];
+		let containerCount = containers.length;
+		while (containerCount--) {
+			const c = containers[containerCount];
+			if (this.tileMap?.cleanupContainer?.(c)) continue;
+			itemcount += c.inventory.getSlotCount();
+		}
+		return itemcount;
 	}
 
 	// DeleteActor is ported as the private #deleteActor above (private upstream);
 	// the round-650 public duplicate stub was removed (r659).
 
-	/** DisplayTrackString (Map.cpp) — STUB, not yet ported. */
+	/** DisplayTrackString (Map.cpp:3406–3431) — mechanical port, unverified (tracking skill check). */
 	displayTrackString(target) {
-		console.warn("not implemented: Map.DisplayTrackString");
+		console.warn("unverified, mechanically translated: Map.DisplayTrackString");
+		// this stat isn't saved; chance: +5% per three levels and +5% per point of wisdom
+		let skill = target.getStat(IE.IE_TRACKING);
+		let success;
+		if (this.services.hasFeature?.(GFFlags.RULES_3ED)) {
+			// ~Wilderness Lore check (skill + D20 + WIS modifier) vs (difficulty/5 + 10)
+			skill += (target.luckyRoll?.(1, 20, 0) ?? 0) + (target.getAbilityBonus?.(IE.IE_WIS) ?? 0);
+			success = skill > this.tracking.difficulty / 5 + 10;
+		} else {
+			skill += Math.floor(target.getStat(IE.IE_LEVEL) / 3) * 5 + target.getStat(IE.IE_WIS) * 5;
+			success = (this.services.roll?.(1, 100, this.tracking.difficulty) ?? 0) > skill;
+		}
+		if (!success) {
+			this.services.displayConstantStringName?.(HCStrings.TrackingFailed, target);
+			return true;
+		}
+		if (this.tracking.enabled) {
+			this.services.setToken?.("CREATURE", this.services.getString?.(this.tracking.text));
+			this.services.displayConstantStringName?.(HCStrings.Tracking, target);
+			return false;
+		}
+		this.services.displayStringName?.(this.tracking.text, target);
 		return false;
 	}
 
-	/** DrawDebugOverlay (Map.cpp) — STUB, not yet ported. */
+	/** DrawDebugOverlay (Map.cpp) — mechanical port, unverified (host debug raster). */
 	drawDebugOverlay(vp, dFlags) {
-		console.warn("not implemented: Map.DrawDebugOverlay");
+		console.warn("unverified, mechanically translated: Map.DrawDebugOverlay");
+		this.services.drawDebugOverlay?.(this, vp, dFlags);
 	}
 
-	/** DrawHighlightables (Map.cpp) — STUB, not yet ported. */
+	/** DrawHighlightables (Map.cpp:728–745) — mechanical port, unverified (container outlines). */
 	drawHighlightables(viewport) {
-		console.warn("not implemented: Map.DrawHighlightables");
+		console.warn("unverified, mechanically translated: Map.DrawHighlightables");
+		// NOTE: piles are drawn in the main queue
+		for (const c of this.tileMap?.getContainers?.() ?? []) {
+			if (c.containerType === 4 /* IE_CONTAINER_PILE */) continue;
+			// don't highlight containers behind closed doors (check BBox, not Pos)
+			const door = this.tileMap?.getDoor?.(c.BBox?.center?.());
+			if (door && !((door.Flags & (1 /* DOOR_OPEN */ | 512)) /* DOOR_TRANSPARENT */)) continue;
+			if (c.Highlight) c.drawOutline?.(viewport.origin);
+		}
 	}
 
-	/** DrawMap (Map.cpp) — STUB, not yet ported. */
+	/** DrawMap (Map.cpp:937+) — mechanical port, unverified (host raster: overlays/actors/animations/weather). */
 	drawMap(viewport, fogRenderer, dFlags) {
-		console.warn("not implemented: Map.DrawMap");
+		console.warn("unverified, mechanically translated: Map.DrawMap");
+		this.debugFlags = dFlags;
+		// the main area render loop is the host raster seam (rule 5)
+		this.services.drawMap?.(this, viewport, fogRenderer, dFlags);
 	}
 
-	/** DrawOverheadText (Map.cpp) — STUB, not yet ported. */
+	/** DrawOverheadText (Map.cpp) — mechanical port, unverified (host text raster). */
 	drawOverheadText() {
-		console.warn("not implemented: Map.DrawOverheadText");
+		console.warn("unverified, mechanically translated: Map.DrawOverheadText");
+		this.services.drawOverheadText?.(this);
 	}
 
-	/** DrawPortal (Map.cpp) — STUB, not yet ported. */
+	/** DrawPortal (Map.cpp) — mechanical port, unverified (host raster). */
 	drawPortal(ip, enable) {
-		console.warn("not implemented: Map.DrawPortal");
+		console.warn("unverified, mechanically translated: Map.DrawPortal");
+		this.services.drawPortal?.(this, ip, enable);
 	}
 
-	/** DrawStencil (Map.cpp) — STUB, not yet ported. */
+	/** DrawStencil (Map.cpp) — mechanical port, unverified (host stencil raster). */
 	drawStencil(stencilBuffer, vp, walls) {
-		console.warn("not implemented: Map.DrawStencil");
+		console.warn("unverified, mechanically translated: Map.DrawStencil");
+		this.services.drawStencil?.(this, stencilBuffer, vp, walls);
 	}
 
-	/** DrawWallPolygons (Map.cpp) — STUB, not yet ported. */
+	/** DrawWallPolygons (Map.cpp) — mechanical port, unverified (host wall raster). */
 	drawWallPolygons(viewport) {
-		console.warn("not implemented: Map.DrawWallPolygons");
+		console.warn("unverified, mechanically translated: Map.DrawWallPolygons");
+		this.services.drawWallPolygons?.(this, viewport);
 	}
 
-	/** FadeSparkle (Map.cpp) — STUB, not yet ported. */
+	/** FadeSparkle (Map.cpp:3315–3328) — mechanical port, unverified. */
 	fadeSparkle(pos, forced) {
-		console.warn("not implemented: Map.FadeSparkle");
+		console.warn("unverified, mechanically translated: Map.FadeSparkle");
+		for (const particle of this.particles ?? []) {
+			if (particle.matchPos?.(pos)) {
+				particle.setPhase?.(forced ? 2 /* P_EMPTY */ : 1 /* P_FADE */);
+				return;
+			}
+		}
 	}
 
-	/** FogTileUncovered (Map.cpp) — STUB, not yet ported. */
+	/** FogTileUncovered (Map.cpp:720–726) — mechanical port, unverified. */
 	fogTileUncovered(p, mask) {
-		console.warn("not implemented: Map.FogTileUncovered");
-		return false;
+		console.warn("unverified, mechanically translated: Map.FogTileUncovered");
+		if (!mask) return true;
+		// out of bounds is always foggy
+		return mask.getAt(FogPoint.fromPoint(p), false);
 	}
 
-	/** GetAnimation (Map.cpp) — STUB, not yet ported. */
+	/** GetAnimation (Map.cpp:2538–2546) — mechanical port, unverified. */
 	getAnimation(name) {
-		console.warn("not implemented: Map.GetAnimation");
+		console.warn("unverified, mechanically translated: Map.GetAnimation");
+		for (const anim of this.animations ?? []) {
+			if (anim.Name === name) return anim;
+		}
 		return null;
 	}
 
@@ -1431,129 +1532,441 @@ export class AreaMap extends Scriptable {
 			: null;
 	}
 
-	/** GetNextActor (Map.cpp) — STUB, not yet ported. */
+	/** GetNextActor (Map.cpp:790–809) — mechanical port, unverified. Returns {actor, q, index} (int&/size_t& out-params). */
 	getNextActor(q, index) {
-		console.warn("not implemented: Map.GetNextActor");
-		return null;
+		console.warn("unverified, mechanically translated: Map.GetNextActor");
+		const queue = [this.runQueue, this.displayQueue];
+		let qq = q;
+		let i = index;
+		while (true) {
+			switch (qq) {
+				case Priority.RunScripts:
+					if (i > 0) {
+						i--;
+						return { actor: queue[qq][i], q: qq, index: i };
+					}
+					qq--;
+					return { actor: null, q: qq, index: i };
+				case Priority.Display:
+					if (i > 0) {
+						i--;
+						return { actor: queue[qq][i], q: qq, index: i };
+					}
+					qq--;
+					i = queue[qq]?.length ?? 0;
+					break;
+				default:
+					return { actor: null, q: qq, index: i };
+			}
+		}
 	}
 
-	/** GetNextAreaAnimation (Map.cpp) — STUB, not yet ported. */
+	/** GetNextAreaAnimation (Map.cpp:811–843) — mechanical port, unverified. Returns {animation, iter}. */
 	getNextAreaAnimation(iter, gametime) {
-		console.warn("not implemented: Map.GetNextAreaAnimation");
-		return null;
+		console.warn("unverified, mechanically translated: Map.GetNextAreaAnimation");
+		let i = iter;
+		const anims = this.animations ?? [];
+		while (true) {
+			if (i >= anims.length) return { animation: null, iter: i };
+			const a = anims[i++];
+			if (!a.schedule?.(gametime)) continue;
+			// check drawing-region vertices (and midpoints for big ones) to avoid sudden appearances
+			let visible = false;
+			const bbox = a.drawingRegion?.();
+			if (bbox) {
+				const verts = [
+					bbox.origin,
+					bbox.maximum?.(),
+					{ x: bbox.x + bbox.w, y: bbox.y },
+					{ x: bbox.x, y: bbox.y + bbox.h },
+				];
+				if (bbox.w > 150 || bbox.h > 150) {
+					verts.push({ x: bbox.x, y: bbox.y + bbox.h / 2 });
+					verts.push({ x: bbox.x + bbox.w, y: bbox.y + bbox.h / 2 });
+					verts.push({ x: bbox.x + bbox.w / 2, y: bbox.y });
+					verts.push({ x: bbox.x + bbox.w / 2, y: bbox.y + bbox.h });
+				}
+				for (const point of verts) {
+					const vis = a.flags & 1 /* NotInFog */ ? this.isVisible?.(point) : this.isExplored(point);
+					if (vis) {
+						visible = true;
+						break;
+					}
+				}
+			}
+			if (!visible) continue;
+			return { animation: a, iter: i };
+		}
 	}
 
-	/** GetNextPile (Map.cpp) — STUB, not yet ported. */
+	/** GetNextPile (Map.cpp:777–788) — mechanical port, unverified. Returns {pile, index} (size_t& out-param). */
 	getNextPile(index) {
-		console.warn("not implemented: Map.GetNextPile");
-		return null;
+		console.warn("unverified, mechanically translated: Map.GetNextPile");
+		const containers = this.tileMap?.getContainers?.() ?? [];
+		let i = index;
+		let c = containers[i++];
+		while (c) {
+			if (c.containerType === 4 /* IE_CONTAINER_PILE */) return { pile: c, index: i };
+			c = containers[i++];
+		}
+		return { pile: null, index: i };
 	}
 
-	/** GetNextProjectile (Map.cpp) — STUB, not yet ported. */
+	/** GetNextProjectile (Map.cpp:854–861) — mechanical port, unverified (doesn't advance: may erase). */
 	getNextProjectile(iter) {
-		console.warn("not implemented: Map.GetNextProjectile");
-		return null;
+		console.warn("unverified, mechanically translated: Map.GetNextProjectile");
+		if (iter >= this.projectiles.length) return null;
+		return this.projectiles[iter];
 	}
 
-	/** GetNextScriptedAnimation (Map.cpp) — STUB, not yet ported. */
+	/** GetNextScriptedAnimation (Map.cpp:911–918) — mechanical port, unverified (doesn't advance: may erase). */
 	getNextScriptedAnimation(iter) {
-		console.warn("not implemented: Map.GetNextScriptedAnimation");
-		return null;
+		console.warn("unverified, mechanically translated: Map.GetNextScriptedAnimation");
+		if (iter >= (this.vvcCells?.length ?? 0)) return null;
+		return this.vvcCells[iter];
 	}
 
-	/** GetNextSpark (Map.cpp) — STUB, not yet ported. */
+	/** GetNextSpark (Map.cpp:845–851) — mechanical port, unverified (index-based iterator). */
 	getNextSpark(iter) {
-		console.warn("not implemented: Map.GetNextSpark");
-		return null;
+		console.warn("unverified, mechanically translated: Map.GetNextSpark");
+		if (iter >= (this.particles?.length ?? 0)) return null;
+		return this.particles[iter];
 	}
 
-	/** GetNextTrap (Map.cpp) — STUB, not yet ported. */
-	getNextTrap(iter, flags) {
-		console.warn("not implemented: Map.GetNextTrap");
-		return null;
+	/** GetNextTrap (Map.cpp:874–890) — mechanical port, unverified. Returns {trap, iter}. */
+	getNextTrap(iter, flags = 0) {
+		console.warn("unverified, mechanically translated: Map.GetNextTrap");
+		let i = iter;
+		let pro;
+		do {
+			pro = this.getNextProjectile(i);
+			if (!pro) break;
+			i++;
+			// find dormant traps (thieves', skull traps, glyphs of warding ...)
+			if (flags === 0 && pro.isWaitingForTrigger?.()) break;
+			// find AOE projectiles like stinking cloud
+			if (flags === 1 && pro.Extension && !pro.isWaitingForTrigger?.()) break;
+		} while (pro);
+		return { trap: pro ?? null, iter: i };
 	}
 
-	/** GetReverbProperties (Map.cpp) — STUB, not yet ported. */
+	/** GetReverbProperties (Map.cpp:244–251) — mechanical port, unverified. */
 	getReverbProperties() {
-		console.warn("not implemented: Map.GetReverbProperties");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.GetReverbProperties");
+		if (this.reverb) return this.reverb.properties;
+		return { type: 0 /* EFX_REVERB_GENERIC */, enabled: true };
 	}
 
-	/** GetTrapCount (Map.cpp) — STUB, not yet ported. */
+	/** GetTrapCount (Map.cpp:897–907) — mechanical port, unverified. */
 	getTrapCount(iter) {
-		console.warn("not implemented: Map.GetTrapCount");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.GetTrapCount");
+		let cnt = 0;
+		let i = 0; // iter = projectiles.begin()
+		while (true) {
+			const r = this.getNextTrap(i, 0);
+			if (!r.trap) break;
+			cnt++;
+			i = r.iter;
+		}
+		return cnt;
 	}
 
-	/** GetTraversabilityCacheData (Map.cpp) — STUB, not yet ported. */
+	/** GetTraversabilityCacheData (Map.cpp:696–699) — mechanical port, unverified. */
 	getTraversabilityCacheData() {
-		console.warn("not implemented: Map.GetTraversabilityCacheData");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.GetTraversabilityCacheData");
+		return this.traversabilityCache?.getData?.() ?? null;
 	}
 
-	/** GetWeather (Map.cpp) — STUB, not yet ported. */
+	/** GetWeather (Map.cpp:3300–3313) — mechanical port, unverified. */
 	getWeather() {
-		console.warn("not implemented: Map.GetWeather");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.GetWeather");
+		const roll = () => this.services.roll?.(1, 100, 0) ?? 50;
+		if ((this.Rain ?? 0) >= roll()) {
+			if ((this.Lightning ?? 0) >= roll()) return 0x40 | 1; // WB_RARELIGHTNING | WB_RAIN
+			return 1; // WB_RAIN
+		}
+		if ((this.Snow ?? 0) >= roll()) return 2; // WB_SNOW
+		// TODO: handle WB_FOG the same way when we start drawing it
+		return 0; // WB_NORMAL
 	}
 
-	/** HandleAutopauseForVisible (Map.cpp) — STUB, not yet ported. */
+	/** HandleAutopauseForVisible (Map.cpp:1704–1716) — mechanical port, unverified. */
 	handleAutopauseForVisible(actor, doPause) {
-		console.warn("not implemented: Map.HandleAutopauseForVisible");
+		console.warn("unverified, mechanically translated: Map.HandleAutopauseForVisible");
+		// this MC_ENABLED use looks more like MC_BEENINPARTY it replaced; leftover?
+		if (
+			actor.Modified[IE.IE_EA] > 200 /* EA_EVILCUTOFF */ &&
+			!(actor.getInternalFlag?.() & IF.STOPATTACK) &&
+			(!this.services.hasFeature?.(GFFlags.RULES_3ED) ||
+				!(actor.getSafeStat?.(IE.IE_MC_FLAGS) & IE.MC_ENABLED))
+		) {
+			if (doPause && !(actor.getInternalFlag?.() & IF.TRIGGER_AP)) {
+				this.services.autopauseEnemy?.(actor);
+			}
+			actor.setInternalFlag?.(IF.TRIGGER_AP);
+			return true;
+		}
 		return false;
 	}
 
-	/** HasVVCCell (Map.cpp) — STUB, not yet ported. */
+	/** HasVVCCell (Map.cpp:2503–2523) — mechanical port, unverified (remaining VVC duration at point). */
 	hasVVCCell(resource, p) {
-		console.warn("not implemented: Map.HasVVCCell");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.HasVVCCell");
+		let ret = 0;
+		for (const vvc of this.vvcCells ?? []) {
+			if (!p.isInvalid?.() && (vvc.Pos.x !== p.x || vvc.Pos.y !== p.y)) continue;
+			if (resource !== vvc.ResName) continue;
+			const sca = vvc.getSingleObject?.();
+			if (sca) {
+				const tmp =
+					(sca.getSequenceDuration?.(this.services.defaultTicksPerSec ?? 15) ?? 0) -
+					(sca.getCurrentFrame?.() ?? 0);
+				if (tmp > ret) ret = tmp;
+			} else {
+				ret = 1;
+			}
+		}
+		return ret;
 	}
 
-	/** HasWeather (Map.cpp) — STUB, not yet ported. */
+	/** HasWeather (Map.cpp:3292–3298) — mechanical port, unverified. */
 	hasWeather() {
-		console.warn("not implemented: Map.HasWeather");
-		return false;
+		console.warn("unverified, mechanically translated: Map.HasWeather");
+		if (
+			(this.AreaType & (AREA_TYPE.WEATHER | AREA_TYPE.OUTDOOR)) !==
+			(AREA_TYPE.WEATHER | AREA_TYPE.OUTDOOR)
+		) {
+			return false;
+		}
+		return this.services.getDictionary?.("Weather", true) ?? true;
 	}
 
-	/** InitActors (Map.cpp) — STUB, not yet ported. */
+	/** InitActors (Map.cpp:1718–1728) — mechanical port, unverified (call once after area load). */
 	initActors() {
-		console.warn("not implemented: Map.InitActors");
+		console.warn("unverified, mechanically translated: Map.InitActors");
+		if (this.services.useAsLibrary) return;
+		// setting the map can run effects; ignore any actors that might get added
+		let i = this.actors.length;
+		while (i--) {
+			const actor = this.actors[i];
+			actor.setMap(this);
+			this.markVisited(actor);
+		}
 	}
 
-	/** JumpActors (Map.cpp) — STUB, not yet ported. */
+	/** JumpActors (Map.cpp:2001–2013) — mechanical port, unverified. */
 	jumpActors(jump) {
-		console.warn("not implemented: Map.JumpActors");
+		console.warn("unverified, mechanically translated: Map.JumpActors");
+		for (const actor of this.actors) {
+			if (actor.Modified[IE.IE_DONOTJUMP] & 4 /* DNJ_JUMP */) {
+				if (jump && !((actor.getStat(IE.IE_DONOTJUMP) & 3) /* DNJ_BIRD */)) {
+					this.clearSearchMapFor(actor);
+					this.adjustPositionNavmap(actor.Pos, { w: 0, h: 0 });
+					actor.impedeBumping?.();
+				}
+				actor.setBase(IE.IE_DONOTJUMP, 0);
+			}
+		}
 	}
 
-	/** LoadIniSpawn (Map.cpp) — STUB, not yet ported. */
+	/** LoadIniSpawn (Map.cpp:2809+) — mechanical port, unverified (PST spawn.ini seam). */
 	loadIniSpawn() {
-		console.warn("not implemented: Map.LoadIniSpawn");
+		console.warn("unverified, mechanically translated: Map.LoadIniSpawn");
+		// area-specific spawn.ini files (a PST feature); host parses + spawns
+		this.services.loadIniSpawn?.(this);
 	}
 
-	/** MoveVisibleGroundPiles (Map.cpp) — STUB, not yet ported. */
+	/** MoveVisibleGroundPiles (Map.cpp:3195–3240) — mechanical port, unverified (merge explored piles). */
 	moveVisibleGroundPiles(pos) {
-		console.warn("not implemented: Map.MoveVisibleGroundPiles");
+		console.warn("unverified, mechanically translated: Map.MoveVisibleGroundPiles");
+		// creating the container at the given position
+		const othercontainer = this.getPile(pos);
+		if (!othercontainer) return;
+		const containers = this.tileMap?.getContainers?.() ?? [];
+		let containerCount = containers.length;
+		while (containerCount--) {
+			const c = containers[containerCount];
+			if (
+				c.containerType === 4 /* IE_CONTAINER_PILE */ &&
+				c !== othercontainer &&
+				this.isExplored(c.Pos)
+			) {
+				// transfer the pile to the other container
+				this.#mergePiles(c, othercontainer);
+				// remove now empty pile immediately
+				if (this.tileMap?.cleanupContainer?.(c)) continue;
+			}
+		}
+		// reshuffle the items so they are sorted
+		let i = othercontainer.inventory.getSlotCount();
+		if (i < 3) return; // nothing to do
+		// sort by removing all items that have copies and readding them at the end
+		while (i--) {
+			const item = othercontainer.inventory.getSlotItem(i);
+			let count = othercontainer.inventory.countItems(item.ItemResRef, false);
+			if (count === 1) continue;
+			while (count) {
+				const slot = othercontainer.inventory.findItem(item.ItemResRef, 0, --count);
+				if (slot === -1) continue;
+				// containers don't care about position; every new item goes to the last spot
+				const removed = othercontainer.inventory.removeItem(slot);
+				othercontainer.inventory.addSlotItem(removed, -1);
+			}
+		}
 	}
 
-	/** PlayAreaSong (Map.cpp) — STUB, not yet ported. */
+	/** MergePiles (Map.cpp:3158–3193) — mechanical port, unverified (merges pile 1 into pile 2). */
+	#mergePiles(donorPile, pile) {
+		let i = donorPile.inventory.getSlotCount();
+		while (i--) {
+			const item = donorPile.inventory.removeItem(i, 0);
+			const count = pile.inventory.countItems(item.ItemResRef, false);
+			if (count === 0) {
+				pile.addItem(item);
+				continue;
+			}
+			// ensure slots are stacked fully before adding new ones
+			let skipped = count;
+			let c = count;
+			while (c) {
+				const slot = pile.inventory.findItem(item.ItemResRef, 0, --c);
+				const otheritem = pile.inventory.getSlotItem(slot);
+				if (otheritem.Usages[0] === otheritem.MaxStackAmount) {
+					// already full (or nonstackable), nothing to do here
+					skipped--;
+					continue;
+				}
+				if (pile.inventory.mergeItems(slot, item) !== 2 /* ASI_SUCCESS */) {
+					// merge failed (add whole) or went over the limit (add remainder)
+					pile.addItem(item);
+				}
+				skipped = 1;
+				break;
+			}
+			// all found slots were unsuitable, so dump the item to a new one
+			if (!skipped) pile.addItem(item);
+		}
+	}
+
+	/** PlayAreaSong (Map.cpp:2222–2281) — mechanical port, unverified (music playlist continuation). */
 	playAreaSong(songType, restart, hard) {
-		console.warn("not implemented: Map.PlayAreaSong");
+		console.warn("unverified, mechanically translated: Map.PlayAreaSong");
+		const musicMgr = this.services.musicMgr;
+		this._silentAreas ??= new Set();
+		const scriptName = this.getScriptName();
+		if (this._silentAreas.has(scriptName)) {
+			// already gave up on this one; avoid reloading master area every script update
+			musicMgr?.end?.();
+			return;
+		}
+		let st = songType;
+		let songTypeIdx = st;
+		if (
+			st === 0xffff /* AreaSong::Invalid */ ||
+			this.SongList?.[songTypeIdx] === 0xfffffffe /* -2 */
+		) {
+			// select AreaSong::Day or AreaSong::Night (dusk/dawn/night treated as night)
+			st = this.services.timeOfDay?.() === 1 ? 0 : 1;
+			songTypeIdx = st;
+		}
+		let pl = this.SongList?.[songTypeIdx] ?? 0;
+		const hasContinuation = this.services.hasFeature?.(GFFlags.HAS_CONTINUATION);
+		const game = this.services.game;
+		// handle -1 (last master area's song); keep subareas quiet which disable music with pl=0
+		let poi = this.services.getMusicPlaylist?.(pl) ?? "";
+		if (isStar(poi) && pl && !this.masterArea && hasContinuation) {
+			const bc1Idx = 19; // fallback to first BG1 battle music, should never be hit
+			const lastMasterArea = game?.getMap?.(game.LastMasterArea, false);
+			pl = lastMasterArea ? lastMasterArea.SongList[songTypeIdx] : bc1Idx;
+			poi = this.services.getMusicPlaylist?.(pl) ?? "";
+			if (isStar(poi)) this._silentAreas.add(scriptName);
+		}
+		if (isStar(poi)) {
+			// ease off the music if possible; playlists without exit segment are forcefully ended
+			musicMgr?.end?.();
+			return;
+		}
+		// check if restart needed (either forced or the current song is different)
+		if (!restart && musicMgr?.isCurrentPlayList?.(poi)) return;
+		const ret = musicMgr?.switchPlayList?.(poi, hard);
+		if (ret) {
+			this.services.disableMusicPlaylist?.(pl); // disable the faulty musiclist entry
+			return;
+		}
+		if (st === 3 /* AreaSong::Battle */) {
+			game.combatCounter = 150;
+		}
 	}
 
-	/** PurgeArea (Map.cpp) — STUB, not yet ported. */
+	/** PurgeArea (Map.cpp:2025–2082) — mechanical port, unverified (cleanup before area write). */
 	purgeArea(items) {
-		console.warn("not implemented: Map.PurgeArea");
+		console.warn("unverified, mechanically translated: Map.PurgeArea");
+		this.InternalFlags |= IF.JUSTDIED; // area marked for swapping out
+		// 1. remove dead actors without 'keep corpse' flag
+		let i = this.actors.length;
+		while (i--) {
+			const ac = this.actors[i];
+			ac.setMap(null); // clear the reference (dropping map from memory)
+			if (ac.Modified[IE.IE_STATE_ID] & IE.STATE_NOSAVE) {
+				if (ac.Modified[IE.IE_MC_FLAGS] & IE.MC_KEEP_CORPSE) continue;
+				if ((ac.Timers?.removalTime ?? 0) > (this.services.game?.gameTime ?? 0)) continue;
+				if (ac.persistent?.()) continue; // don't delete persistent actors
+				this.#deleteActor(i, this.services.game);
+			}
+		}
+		// 2. remove any non critical items
+		if (items) {
+			const containers = this.tileMap?.getContainers?.() ?? [];
+			let containerCount = containers.length;
+			while (containerCount--) {
+				const c = containers[containerCount];
+				if (c.containerType === 4 /* IE_CONTAINER_PILE */) {
+					let j = c.inventory.getSlotCount();
+					while (j--) {
+						const itemslot = c.inventory.getSlotItem(j);
+						if (itemslot?.Flags & 0x100 /* IE_INV_ITEM_CRITICAL */) continue;
+						c.inventory.removeItem(j);
+					}
+				}
+				this.tileMap?.cleanupContainer?.(c);
+			}
+		}
+		// 3. reset living neutral actors to their HomeLocation (mirroring original behaviour)
+		for (const actor of this.actors) {
+			if (!actor.getRandomWalkCounter?.()) continue;
+			if (actor.getStat(IE.IE_MC_FLAGS) & IE.MC_IGNORE_RETURN) continue;
+			if (!actor.validTarget?.(GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_ALLY | GA.NO_ENEMY)) continue;
+			const hl = actor.HomeLocation;
+			if (
+				hl &&
+				!hl.isZero?.() &&
+				!hl.isInvalid?.() &&
+				(actor.Pos.x !== hl.x || actor.Pos.y !== hl.y)
+			) {
+				actor.setPos(hl);
+			}
+		}
 	}
 
-	/** RandomWalk (Map.cpp) — STUB, not yet ported. */
+	/** RandomWalk (Map.cpp:2696–2699) — mechanical port, unverified (PathFinder seam). */
 	randomWalk(s, size, radius, caller, outStep) {
-		console.warn("not implemented: Map.RandomWalk");
-		return false;
+		console.warn("unverified, mechanically translated: Map.RandomWalk");
+		return (
+			this.services.calculateRandomWalkPoint?.(
+				this.tileProps,
+				s,
+				size,
+				radius,
+				caller?.getSpeed?.() ?? 0,
+				outStep,
+			) ?? false
+		);
 	}
 
-	/** RedrawScreenStencil (Map.cpp) — STUB, not yet ported. */
+	/** RedrawScreenStencil (Map.cpp) — mechanical port, unverified (host stencil raster). */
 	redrawScreenStencil(vp, walls) {
-		console.warn("not implemented: Map.RedrawScreenStencil");
+		console.warn("unverified, mechanically translated: Map.RedrawScreenStencil");
+		this.services.redrawScreenStencil?.(this, vp, walls);
 	}
 
 	/** RemoveMapNote (Map.cpp:284–292) — drop the first editable note at the point. */
@@ -1567,54 +1980,91 @@ export class AreaMap extends Scriptable {
 		}
 	}
 
-	/** ResolveTerrainSound (Map.cpp) — STUB, not yet ported. */
+	/** ResolveTerrainSound (Map.cpp:648–676) — mechanical port, unverified (terrain.2da sound groups). */
 	resolveTerrainSound(resref, p) {
-		console.warn("not implemented: Map.ResolveTerrainSound");
+		console.warn("unverified, mechanically translated: Map.ResolveTerrainSound");
+		// lazy-load the terrain.2da sound groups (static in upstream)
+		if (!this._terrainSounds) {
+			this._terrainSounds = new Map();
+			const tm =
+				this.services.gameData?.loadTable?.("terrain") ?? this.services.loadTable?.("terrain");
+			if (tm) {
+				const rc = tm.getRowCount() - 2;
+				for (let r = 0; r < rc; r++) {
+					const group = tm.getRowName(r + 2);
+					const refs = [];
+					for (let i = 0; i < 16; i++) refs.push(tm.queryField(r + 2, i));
+					this._terrainSounds.set(group, refs);
+				}
+			}
+		}
+		if (this._terrainSounds.has(resref)) {
+			const sp = { x: Math.floor(p.x / 16), y: Math.floor(p.y / 12) }; // SearchmapPoint
+			const type = this.tileProps?.queryMaterial?.(sp) ?? 0;
+			return this._terrainSounds.get(resref)[type] ?? "";
+		}
 		return "";
 	}
 
-	/** SelectActors (Map.cpp) — STUB, not yet ported. */
+	/** SelectActors (Map.cpp:2015–2022) — mechanical port, unverified. */
 	selectActors() {
-		console.warn("not implemented: Map.SelectActors");
+		console.warn("unverified, mechanically translated: Map.SelectActors");
+		for (const actor of this.actors) {
+			if (actor.Modified[IE.IE_EA] < IE.EA_CONTROLLABLE) {
+				this.services.game?.selectActor(actor, true, 0x02 /* SELECT_QUIET */);
+			}
+		}
 	}
 
-	/** SetAmbients (Map.cpp) — STUB, not yet ported. */
+	/** SetAmbients (Map.cpp:2747–2761) — mechanical port, unverified (ambient/reverb seam). */
 	setAmbients(ambs, id) {
-		console.warn("not implemented: Map.SetAmbients");
+		console.warn("unverified, mechanically translated: Map.SetAmbients");
+		this.services.ambientMgr?.removeAmbients?.(this.ambients);
+		this.ambients = ambs;
+		this.reverbID = id;
+		if (id !== -1 /* EFX_PROFILE_REVERB_INVALID */) {
+			this.reverb = this.services.createMapReverb?.(this.AreaType, id);
+		} else {
+			this.reverb = this.services.createMapReverb?.(this.AreaType, this.WEDResRef);
+		}
 	}
 
-	/** SetBackground (Map.cpp) — STUB, not yet ported. */
+	/** SetBackground (Map.cpp:3484–3490) — mechanical port, unverified (host image seam). */
 	setBackground(bgResRef, duration) {
-		console.warn("not implemented: Map.SetBackground");
+		console.warn("unverified, mechanically translated: Map.SetBackground");
+		const bmp = this.services.getImageMgr?.(bgResRef);
+		this.Background = bmp?.getSprite2D?.() ?? null;
+		this.BgDuration = duration;
 	}
 
-	/** SetDrawingStencilForAreaAnimation (Map.cpp) — STUB, not yet ported. */
+	/** SetDrawingStencilForAreaAnimation (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForAreaAnimation(anim, vp) {
-		console.warn("not implemented: Map.SetDrawingStencilForAreaAnimation");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForAreaAnimation");
+		return this.services.setDrawingStencilForAreaAnimation?.(this, anim, vp) ?? 0;
 	}
 
-	/** SetDrawingStencilForObject (Map.cpp) — STUB, not yet ported. */
+	/** SetDrawingStencilForObject (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForObject(object, objectRgn, walls, viewPortOrigin) {
-		console.warn("not implemented: Map.SetDrawingStencilForObject");
+		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForObject");
+		this.services.setDrawingStencilForObject?.(this, object, objectRgn, walls, viewPortOrigin);
 	}
 
-	/** SetDrawingStencilForProjectile (Map.cpp) — STUB, not yet ported. */
+	/** SetDrawingStencilForProjectile (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForProjectile(pro, viewPort) {
-		console.warn("not implemented: Map.SetDrawingStencilForProjectile");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForProjectile");
+		return this.services.setDrawingStencilForProjectile?.(this, pro, viewPort) ?? 0;
 	}
 
-	/** SetDrawingStencilForScriptable (Map.cpp) — STUB, not yet ported. */
+	/** SetDrawingStencilForScriptable (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForScriptable(scriptable, vp) {
-		console.warn("not implemented: Map.SetDrawingStencilForScriptable");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForScriptable");
+		return this.services.setDrawingStencilForScriptable?.(this, scriptable, vp) ?? 0;
 	}
 
-	/** SetDrawingStencilForScriptedAnimation (Map.cpp) — STUB, not yet ported. */
+	/** SetDrawingStencilForScriptedAnimation (Map.cpp) — mechanical port, unverified (host stencil). */
 	setDrawingStencilForScriptedAnimation(anim, viewPort, height) {
-		console.warn("not implemented: Map.SetDrawingStencilForScriptedAnimation");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.SetDrawingStencilForScriptedAnimation");
+		return this.services.setDrawingStencilForScriptedAnimation?.(this, anim, viewPort, height) ?? 0;
 	}
 
 	// SetPriority is ported as the private #setPriority above (private upstream);
@@ -1622,49 +2072,161 @@ export class AreaMap extends Scriptable {
 
 	/** SetTileMapProps (Map.cpp) — STUB, not yet ported. */
 	setTileMapProps(props) {
-		console.warn("not implemented: Map.SetTileMapProps");
+		console.warn("unverified, mechanically translated: Map.SetTileMapProps");
+		this.tileProps = props;
 	}
 
-	/** SetTrackString (Map.cpp) — STUB, not yet ported. */
+	/** SetTrackString (Map.cpp:3399–3404) — mechanical port, unverified. */
 	setTrackString(strref, flg, difficulty) {
-		console.warn("not implemented: Map.SetTrackString");
+		console.warn("unverified, mechanically translated: Map.SetTrackString");
+		this.tracking ??= {};
+		this.tracking.text = strref;
+		this.tracking.enabled = flg;
+		this.tracking.difficulty = difficulty;
 	}
 
-	/** SetupAmbients (Map.cpp) — STUB, not yet ported. */
+	/** SetupAmbients (Map.cpp:2763–2768) — mechanical port, unverified (ambient seam). */
 	setupAmbients() {
-		console.warn("not implemented: Map.SetupAmbients");
+		console.warn("unverified, mechanically translated: Map.SetupAmbients");
+		const ambim = this.services.ambientMgr;
+		ambim?.reset?.();
+		ambim?.setAmbients?.(this.ambients);
 	}
 
-	/** Shout (Map.cpp) — STUB, not yet ported. */
+	/** Shout (Map.cpp:1623–1645) — mechanical port, unverified. */
 	shout(actor, shoutID, global) {
-		console.warn("not implemented: Map.Shout");
+		console.warn("unverified, mechanically translated: Map.Shout");
+		for (const listener of this.actors) {
+			// skip the shouter so gpshout's InMyGroup(LastHeardBy(Myself)) gets two distinct actors
+			if (listener === actor) continue;
+			if (!global && !withinAudibleRange(actor, listener.Pos, this.services)) continue;
+			if (shoutID) {
+				listener.addTrigger?.(new TriggerEntry(TRIGGER.heard, actor.getGlobalID(), shoutID));
+				listener.objects.LastHeard = actor.getGlobalID();
+			} else {
+				listener.addTrigger?.(new TriggerEntry(TRIGGER.help, actor.getGlobalID()));
+				listener.objects.LastHelp = actor.getGlobalID();
+			}
+		}
 	}
 
-	/** Sparkle (Map.cpp) — STUB, not yet ported. */
+	/** Sparkle (Map.cpp:3330–3380) — mechanical port, unverified (particle spawn). */
 	sparkle(duration, color, type, pos, fragAnimID, zpos) {
-		console.warn("not implemented: Map.Sparkle");
+		console.warn("unverified, mechanically translated: Map.Sparkle");
+		const Zpos = zpos || 30;
+		let path = 2; // SP_PATH_FLIT
+		let grow = 2; // SP_SPAWN_SOME
+		let size = 100;
+		const width = 40;
+		let ttl = duration;
+		// the high word is ignored in the original engine (compatibility hack)
+		switch (type & 0xffff) {
+			case 3: // SPARKLE_SHOWER — simple falling sparks
+				path = 0; // SP_PATH_FALL
+				grow = 1; // SP_SPAWN_FULL
+				size = 100;
+				ttl = duration;
+				break;
+			case 1: // SPARKLE_PUFF — sparks go up and down
+				path = 1; // SP_PATH_FOUNT
+				grow = 2;
+				size = 40;
+				ttl = (this.services.game?.gameTime ?? 0) + Zpos;
+				break;
+			case 2: // SPARKLE_EXPLOSION — not in the original engine, but a nice effect
+				path = 4; // SP_PATH_EXPL
+				grow = 2;
+				size = 10;
+				ttl = (this.services.game?.gameTime ?? 0) + Zpos;
+				break;
+			default:
+				break;
+		}
+		const sparkles = this.services.createParticles?.(size);
+		if (!sparkles) return;
+		sparkles.setOwner?.(this);
+		sparkles.setRegion?.(pos.x - width / 2, pos.y - Zpos, width, Zpos);
+		sparkles.setTimeToLive?.(ttl);
+		let style = 0; // SP_TYPE_POINT
+		if (fragAnimID) {
+			style = 3; // SP_TYPE_BITMAP
+			sparkles.setBitmap?.(fragAnimID);
+		}
+		sparkles.setType?.(style, path, grow);
+		sparkles.setColorIndex?.(color);
+		sparkles.setPhase?.(0); // P_GROW
+		this.particles ??= [];
+		let i = 0;
+		while (i < this.particles.length && (this.particles[i].getHeight?.() ?? 0) < pos.y) i++;
+		this.particles.splice(i, 0, sparkles);
 	}
 
-	/** SpawnsAlive (Map.cpp) — STUB, not yet ported. */
+	/** SpawnsAlive (Map.cpp:2210–2220) — mechanical port, unverified. */
 	spawnsAlive() {
-		console.warn("not implemented: Map.SpawnsAlive");
+		console.warn("unverified, mechanically translated: Map.SpawnsAlive");
+		for (const actor of this.actors) {
+			if (!actor.validTarget?.(GA.NO_DEAD | GA.NO_UNSCHEDULED)) continue;
+			if (actor.Spawned) return true;
+		}
 		return false;
 	}
 
-	/** UpdateProjectiles (Map.cpp) — STUB, not yet ported. */
+	/** UpdateProjectiles (Map.cpp:1610–1621) — mechanical port, unverified. */
 	updateProjectiles() {
-		console.warn("not implemented: Map.UpdateProjectiles");
+		console.warn("unverified, mechanically translated: Map.UpdateProjectiles");
+		for (let i = 0; i < this.projectiles.length; ) {
+			const pro = this.projectiles[i];
+			pro.update?.();
+			if (pro.isStillIntact?.()) {
+				i++;
+			} else {
+				this.projectiles.splice(i, 1);
+			}
+		}
 	}
 
-	/** UpdateTraversabilityCache (Map.cpp) — STUB, not yet ported. */
+	/** UpdateTraversabilityCache (Map.cpp:691–694) — mechanical port, unverified. */
 	updateTraversabilityCache() {
-		console.warn("not implemented: Map.UpdateTraversabilityCache");
-		return false;
+		console.warn("unverified, mechanically translated: Map.UpdateTraversabilityCache");
+		return this.traversabilityCache?.update?.() ?? false;
 	}
 
-	/** WallsIntersectingRegion (Map.cpp) — STUB, not yet ported. */
+	/** WallsIntersectingRegion (Map.cpp:1238–1288) — mechanical port, unverified (wall groups). */
 	wallsIntersectingRegion(r, includeDisabled, loc) {
-		console.warn("not implemented: Map.WallsIntersectingRegion");
-		return 0;
+		console.warn("unverified, mechanically translated: Map.WallsIntersectingRegion");
+		// WallGroups: collections of wall polygons intersecting a 640x480 region
+		const groupHeight = 480;
+		const groupWidth = 640;
+		const rr = new Region(r);
+		if (rr.x < 0) {
+			rr.w += rr.x;
+			rr.x = 0;
+		}
+		if (rr.y < 0) {
+			rr.h += rr.y;
+			rr.y = 0;
+		}
+		const ceilDiv = (a, b) => Math.ceil(a / b);
+		const pitch = ceilDiv((this.tileMap?.XCellCount ?? 0) * 64, groupWidth);
+		const ymin = Math.floor(rr.y / groupHeight);
+		const maxHeight = ceilDiv((this.tileMap?.YCellCount ?? 0) * 64, groupHeight);
+		const ymax = Math.min(maxHeight, ceilDiv(rr.y + rr.h, groupHeight));
+		const xmin = Math.floor(rr.x / groupWidth);
+		const xmax = Math.min(pitch, ceilDiv(rr.x + rr.w, groupWidth));
+		const set = { first: [], second: [] };
+		const infront = set.first;
+		const behind = set.second;
+		for (let y = ymin; y < ymax; y++) {
+			for (let x = xmin; x < xmax; x++) {
+				const group = this.wallGroups?.[y * pitch + x] ?? [];
+				for (const wp of group) {
+					if (wp.wallFlag & 1 /* WF_DISABLED */ && !includeDisabled) continue;
+					if (!rr.intersectsRegion?.(wp.BBox)) continue;
+					if (!loc || wp.pointBehind?.(loc)) infront.push(wp);
+					else behind.push(wp);
+				}
+			}
+		}
+		return set;
 	}
 }

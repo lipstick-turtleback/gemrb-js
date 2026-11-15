@@ -1396,3 +1396,24 @@ use the ported Stance enum, orientation tables SixteenToFive/Nine, and the
 Slash/Back/Jab/Ranged prefix arrays inlined with cites. Added SixteenToFive/Nine
 imports. Full suite (3195) + lint + web build stay green. CharAnimations.cpp
 portPercent 32→55. Running totals: 129 mechanical ports, 304 untouched stubs.
+
+## 2026-11-15 — round 682: bulk mechanical translation — Map (file complete)
+
+Continued the bulk mechanical translation (owner strategy): **all 59 remaining Map
+stubs** translated (signatures preserved, bodies best-effort, all marked
+`unverified, mechanically translated:`), so Map.cpp has **zero untouched stubs**.
+Highlights: the GetNext* iterators (Pile/Actor/AreaAnimation/Spark/Projectile/Trap/
+ScriptedAnimation) adapted from C++ iterators to index-based `{item, index}`
+returns; GetTrapCount/GetNextTrap; ResolveTerrainSound (lazy terrain.2da cache);
+FogTileUncovered/HasWeather/GetWeather/SpawnsAlive/HasVVCCell; Shout (trigger_heard/
+help + withinAudibleRange); ActorSpottedByPlayer (bestiary); HandleAutopauseForVisible;
+InitActors/JumpActors/SelectActors/PurgeArea (dead-actor + non-critical-item cleanup +
+neutral HomeLocation reset); PlayAreaSong (music playlist continuation); tracking
+(SetTrackString/DisplayTrackString skill check); Sparkle/FadeSparkle (particle spawn);
+SetAmbients/SetupAmbients/SetBackground/ConsolidateContainers/MoveVisibleGroundPiles
+(+#mergePiles)/LoadIniSpawn/AdjustPositionNavmap/RandomWalk/BehindWall/
+WallsIntersectingRegion (wall groups); and the Draw*/SetDrawingStencilFor* host-raster
+seams delegate to injected services. Added imports (withinAudibleRange, isStar,
+HCStrings, Container). Fixed a noUselessSwitchCase lint error in CharAnimations
+AddTwoFiles5Suffix. Full suite (3195) + lint + web build stay green. Map.cpp
+portPercent 67→85. Running totals: 188 mechanical ports, 245 untouched stubs.

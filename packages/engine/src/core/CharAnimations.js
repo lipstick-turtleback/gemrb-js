@@ -1424,8 +1424,7 @@ export class CharAnimations {
 				c += 54;
 				d += "g2";
 				break;
-			case Stance.HEAD_TURN:
-			default:
+			default: // HEAD_TURN and anything else
 				c += 18;
 				d += "g1";
 				break;
