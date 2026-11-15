@@ -1527,3 +1527,15 @@ PlaySelectionSound (rare-select + soundset fallback), PlayWalkSound (terrain sou
 letter/number suffix), PlaySwingSound (attack VB by stance). Added isStar import. Full
 suite (3195) + lint + web build stay green. Actor.cpp portPercent 85→86. Running totals:
 341 mechanical ports, 92 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 690: bulk mechanical translation — Actor (batch 7, modal/fist/interact)
+
+Continued the Actor bulk translation (owner strategy). **6 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): SetupQuickSlot (PCStats.InitQuickSlot + EF_ACTION), SetupFist (fist item
+by level with monk-multiclass workaround), GetPartyComment (V1/V2 banter interact),
+Unusable (usability + IWD2 itemabil table), SetModal (modal state toggle + lingering
+song + turning-off message), SetModalSpell (bardsong fallback). Modal enum/Feat/
+HCStrings/EF_ACTION used with cites. Full suite (3195) + lint + web build stay green.
+Actor.cpp portPercent 86→87. Running totals: 347 mechanical ports, 86 untouched stubs
+(all in Actor.js).

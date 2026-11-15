@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 86% (partial) / 68% (partial)
+// Readiness: 87% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3373,10 +3373,26 @@ export class Actor extends Movable {
 		return prof;
 	}
 
-	/** GetPartyComment (Actor.cpp) — STUB, not yet ported. */
+	/** GetPartyComment (Actor.cpp:3710–3732) — mechanical port, unverified (V1/V2 banter interact). */
 	getPartyComment(target) {
-		console.warn("not implemented: Actor.GetPartyComment");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.GetPartyComment");
+		// V1 interact
+		if (this.services.hasFeature?.(GFFlags.RANDOM_BANTER_DIALOGS)) {
+			this.handleInteractV1(target);
+			return true;
+		}
+		const type = this.services.checkInteract?.(this.getScriptName(), target.getScriptName()) ?? 0;
+		if (type === 0 /* I_NONE */) return false;
+		// V2 interact - banter dialog interaction
+		if (type === 1 /* I_DIALOG */) {
+			this.objects.LastTalker = target.getGlobalID();
+			const action = this.services.generateActionDirect?.("Interact([-1])", target);
+			this.addActionInFront?.(action);
+			return true;
+		}
+		// simplified interact
+		this.interact(type);
+		return true;
 	}
 
 	/** GetPrevAnimation (Actor.cpp:6353–6361) — mechanical port, unverified (debug avatar cycle). */
@@ -4270,14 +4286,78 @@ export class Actor extends Movable {
 		this.setBase(IE.IE_MC_FLAGS, flags);
 	}
 
-	/** SetModal (Actor.cpp) — STUB, not yet ported. */
+	/** SetModal (Actor.cpp:6557–6614) — mechanical port, unverified (modal state toggle + lingering song). */
 	setModal(newstate, force) {
-		console.warn("not implemented: Actor.SetModal");
+		console.warn("unverified, mechanically translated: Actor.SetModal");
+		switch (newstate) {
+			case Modal.None:
+			case Modal.BattleSong:
+			case Modal.DetectTraps:
+			case Modal.Stealth:
+			case Modal.TurnUndead:
+			case Modal.ShamanDance:
+				break;
+			default:
+				return;
+		}
+		if (this.Modal.State !== newstate) {
+			this.Modal.FirstApply = true;
+			// potentially remove fx_modal_movement_check and its parent spell
+			const fx = this.fxqueue.hasEffect?.(this.services.fxModalMovementCheckRef);
+			if (fx && newstate === Modal.None) {
+				// remove this effect and any other effects applied by the same spell
+				this.fxqueue.removeAllEffects?.(fx.SourceRef);
+			}
+		}
+		if (
+			this.Modal.State === Modal.BattleSong &&
+			this.Modal.State !== newstate &&
+			this.hasFeat(Feat.LingeringSong)
+		) {
+			this.Modal.LingeringSpell = this.Modal.Spell;
+			this.Modal.LingeringCount = 2;
+		}
+		if (this.isSelected?.()) {
+			// display the turning-off message
+			if (this.Modal.State !== Modal.None && this.services.hasFeedback?.(this.services.ftMisc)) {
+				const leaving = this.services.personalizePSTString?.(
+					this.services.modalStates?.[this.Modal.State]?.leaving_str,
+					this,
+				);
+				this.services.displayStringName?.(leaving, this);
+			}
+			// update the action bar
+			if (this.Modal.State !== newstate || newstate !== Modal.None) {
+				this.services.setEventFlag?.(8 /* EF_ACTION */);
+			}
+			// when called with the same state twice, toggle to MS_NONE
+			if (!force && this.Modal.State === newstate) {
+				this.Modal.State = Modal.None;
+			} else {
+				this.Modal.State = newstate;
+			}
+		} else {
+			this.Modal.State = newstate;
+		}
 	}
 
-	/** SetModalSpell (Actor.cpp) — STUB, not yet ported. */
+	/** SetModalSpell (Actor.cpp:6616–6632) — mechanical port, unverified (bardsong fallback). */
 	setModalSpell(state, spell) {
-		console.warn("not implemented: Actor.SetModalSpell");
+		console.warn("unverified, mechanically translated: Actor.SetModalSpell");
+		if (spell) {
+			this.Modal.Spell = spell;
+		} else {
+			const modalStates = this.services.modalStates ?? [];
+			if (state >= modalStates.length) {
+				this.Modal.Spell = "";
+			} else {
+				if (state === Modal.BattleSong && this.BardSong) {
+					this.Modal.Spell = this.BardSong;
+					return;
+				}
+				this.Modal.Spell = modalStates[state]?.spell ?? "";
+			}
+		}
 	}
 
 	/** SetName (Actor.cpp:316–345) — mechanical port, unverified (string + strref overloads). */
@@ -4379,14 +4459,30 @@ export class Actor extends Movable {
 		this.AttackStance = 0; // IE_ANI_ATTACK
 	}
 
-	/** SetupFist (Actor.cpp) — STUB, not yet ported. */
+	/** SetupFist (Actor.cpp:10098–10113) — mechanical port, unverified (fist item by level). */
 	setupFist() {
-		console.warn("not implemented: Actor.SetupFist");
+		console.warn("unverified, mechanically translated: Actor.SetupFist");
+		const slot = this.services.querySlot?.(0) ?? 0;
+		const row = this.getBase(this.svc().fistStat);
+		let col = this.getXPLevel(false);
+		// workaround for monk multiclasses: consider just their monk level, not the average
+		const monkLevel = this.services.getMonkLevel?.(this) ?? 0;
+		if (monkLevel) col = monkLevel;
+		col = Math.max(1, Math.min(col, MAX_LEVEL));
+		const ItemResRef = this.services.gameData?.getFist?.(row, col) ?? "";
+		const currentFist = this.inventory.getSlotItem(slot);
+		if (!currentFist || currentFist.ItemResRef !== ItemResRef) {
+			this.inventory.setSlotItemRes(ItemResRef, slot);
+		}
 	}
 
-	/** SetupQuickSlot (Actor.cpp) — STUB, not yet ported. */
+	/** SetupQuickSlot (Actor.cpp:6237–6243) — mechanical port, unverified. */
 	setupQuickSlot(which, slot, headerIndex) {
-		console.warn("not implemented: Actor.SetupQuickSlot");
+		console.warn("unverified, mechanically translated: Actor.SetupQuickSlot");
+		if (!this.PCStats) return;
+		this.PCStats.initQuickSlot?.(which, slot, headerIndex);
+		// something changed about the quick items
+		this.services.setEventFlag?.(8 /* EF_ACTION */);
 	}
 
 	/** ShouldDrawCircle (Actor.cpp:8481–8544) — mechanical port, unverified (marker feedback levels). */
@@ -4512,10 +4608,24 @@ export class Actor extends Movable {
 		return this.isInvisibleTo(source, 7);
 	}
 
-	/** Unusable (Actor.cpp) — STUB, not yet ported. */
+	/** Unusable (Actor.cpp:10265–10290) — mechanical port, unverified (usability + IWD2 itemabil). */
 	unusable(item) {
-		console.warn("not implemented: Actor.Unusable");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.Unusable");
+		// skip regular usability check if permission is granted by effect or HLA
+		const fx = this.fxqueue.hasEffectWithSource?.(this.services.fxItemUsabilityRef, item.Name);
+		if (fx && fx.Parameter3 === 1) return HCStrings.CantUseItem;
+		if (!this.getStat(IE.IE_CANUSEANYITEM) && !fx) {
+			const unusable = this.checkUsability(item);
+			if (unusable !== HCStrings.count) return unusable;
+		}
+		// iwd2 has a table that determines it for level and all 6 main stats
+		if (this.third && item.Name !== "00ax2h94") {
+			const table = this.services.gameData?.loadTable?.("itemabil", true);
+			const row = table?.getRowIndex?.(item.Name);
+			if (row === -1 /* TableMgr::npos */ || table.queryFieldSigned(row, 0) === 0)
+				return HCStrings.count;
+		}
+		return HCStrings.count;
 	}
 
 	/** UpdateActorState (Actor.cpp) — STUB, not yet ported. */
