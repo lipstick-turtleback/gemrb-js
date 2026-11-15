@@ -566,7 +566,7 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
 
 test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
-	assert.equal(objectLinks.length, 94, "93 selectors + myself");
+	assert.equal(objectLinks.length, 101, "100 selectors + myself");
 	const names = objectLinks.map(([n]) => n);
 	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
 	// FindLink simulation: every name resolves to its own handler
@@ -784,4 +784,39 @@ test("groupof selects everyone with the same IE_SPECIFIC (Objects.cpp:265–285)
 		"enemies included",
 	);
 	assert.ok(!result.objects.some((e) => e.actor === diff), "different specific excluded");
+});
+
+test("party ranking selectors: StrongestOf/WeakestOf/BestAC/WorstAC/damaged (Objects.cpp:633–793)", () => {
+	const area = { name: "here" };
+	const elsewhere = { name: "elsewhere" };
+	const mk = (name, hp, { sex = IE.SEX_MALE, ac = 0, maxhp = hp, map = area } = {}) => {
+		const a = actor(name, 0, IE.EA_PC);
+		a.setBase(IE.IE_HITPOINTS, hp);
+		a.setBase(IE.IE_MAXHITPOINTS, maxhp);
+		a.setBase(IE.IE_SEX, sex);
+		a.AC = { GetTotal: () => ac };
+		a.setMap(map);
+		return a;
+	};
+	const weak = mk("weak", 10, { ac: 5, maxhp: 30 }); // damage 20
+	const strong = mk("strong", 20, { ac: -2, maxhp: 30 }); // damage 10
+	const mid = mk("mid", 15, { ac: 8, maxhp: 30 }); // damage 15
+	const female = mk("female", 50, { sex: IE.SEX_FEMALE, ac: -10, maxhp: 62 }); // damage 12
+	const outsider = mk("outsider", 100, { map: elsewhere });
+	const pcs = [weak, strong, mid, female, outsider];
+	const game = { gameTime: 0, getPartySize: () => pcs.length, getPC: (i) => pcs[i] };
+	const m = new Matching({ game });
+	const sender = weak; // area = here
+	const run = (name) => link(name)(sender, targets(), 0, m).GetTarget(0, ST_ANY);
+	assert.equal(run("strongestof"), female, "highest HP in area (50)");
+	assert.equal(run("weakestof"), weak, "lowest HP");
+	assert.equal(run("strongestofmale"), strong, "female 50 excluded");
+	assert.equal(run("bestac"), female, "lowest AC (-10)");
+	assert.equal(run("worstac"), mid, "highest AC (8)");
+	assert.equal(run("mostdamagedof"), weak, "maxhp-basehp = 20");
+	// upstream bug kept: LeastDamagedOf uses `besthp < hp` (Objects.cpp:784),
+	// so it picks the MOST damaged, identical to MostDamagedOf.
+	assert.equal(run("leastdamagedof"), weak, "quirk: same as mostdamagedof");
+	// outsider (100 HP, other area) never wins
+	assert.notEqual(run("strongestof"), outsider);
 });

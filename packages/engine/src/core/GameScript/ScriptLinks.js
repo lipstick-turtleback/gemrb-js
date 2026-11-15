@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Objects.cpp core/GameScript/Triggers.cpp
 // Purpose: Actions implementation for game script evaluation and dispatch.
-// Readiness: partial, unmeasured / 48% (partial)
+// Readiness: partial, unmeasured / 56% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -211,6 +211,45 @@ selectorLinks.push(
 			return targets;
 		},
 	],
+);
+
+// Party ranking selectors (Objects.cpp:633–793) — "silly restriction, but
+// the dataset expects this": only party members in the sender's area count.
+// metric(actor) → value; better(value, best) decides the replacement.
+const partyRankSelector =
+	(metric, better, maleOnly = false) =>
+	(sender, targets, flags, matching) => {
+		const area = sender.getCurrentArea();
+		const game = matching.game;
+		let scr = null;
+		let best = 0;
+		let i = game.getPartySize(false);
+		while (i--) {
+			const actor = game.getPC(i, false);
+			if (!actor) continue;
+			if (maleOnly && actor.getStat(IE.IE_SEX) !== IE.SEX_MALE) continue;
+			if (actor.getCurrentArea() !== area) continue;
+			const value = metric(actor);
+			if (!scr || better(value, best)) {
+				best = value;
+				scr = actor;
+			}
+		}
+		targets.Clear();
+		targets.AddTarget(scr, 0, flags);
+		return targets;
+	};
+const hpOf = (a) => a.getStat(IE.IE_HITPOINTS);
+const acOf = (a) => a.AC.GetTotal();
+const damageOf = (a) => a.getStat(IE.IE_MAXHITPOINTS) - a.getBase(IE.IE_HITPOINTS);
+selectorLinks.push(
+	["strongestofmale", partyRankSelector(hpOf, (v, b) => b < v, true)], // Objects.cpp:633–655
+	["strongestof", partyRankSelector(hpOf, (v, b) => b < v)], // :657–678
+	["weakestof", partyRankSelector(hpOf, (v, b) => b > v)], // :680–701
+	["bestac", partyRankSelector(acOf, (v, b) => b > v)], // :703–724
+	["worstac", partyRankSelector(acOf, (v, b) => b < v)], // :726–747
+	["mostdamagedof", partyRankSelector(damageOf, (v, b) => v > b)], // :749–771
+	["leastdamagedof", partyRankSelector(damageOf, (v, b) => b < v)], // :773–793
 );
 export const objectLinks = [
 	...selectorLinks,

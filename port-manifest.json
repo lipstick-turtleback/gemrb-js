@@ -2038,10 +2038,10 @@
 				"packages/engine/test/stat-trigger-links.test.js",
 				"packages/engine/test/matching.test.js"
 			],
-			"round": 552,
+			"round": 553,
 			"target": "packages/engine/src/core/GameScript/ScriptLinks.js",
-			"notes": "Myself + the full xth-nearest selector families wired into objectLinks (ScriptLinks.js): Nearest/NearestDoor/NearestAllyOf/NearestEnemyOf/FarthestEnemyOf/NearestEnemyOfType/NearestMyGroupOfType (10 each, incl. the fourth/fifth/eighth mygroupoftype→EnemyOfType copy-paste quirk and the eigth typo aliases), Farthest, NearestEnemySummoned; idsLinks stat comparators + avclass + idAllegiance. Stored-object selectors ported (LastTrigger/LastMarkedObject/SpellTarget/LastSeenBy incl. iwd2 proximity fallback/LastHelp/LastHeardBy/GroupOf/ProtectorOf/ProtectedBy/LastCommandedBy/LastKilled/MyTarget/LastTargetedBy/LastAttackerOf/LastHitter/LeaderOf/LastTalkedToBy/LastSummonerOf). Remaining: Protagonist/Gabber/NearestPC/SelectedCharacter/Familiar, Player1-10/PartySlot1-10, StrongestOf/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf, Nothing, and the IDS object-field functions.",
-			"portPercent": 48
+			"notes": "Myself + the full xth-nearest selector families wired into objectLinks (ScriptLinks.js): Nearest/NearestDoor/NearestAllyOf/NearestEnemyOf/FarthestEnemyOf/NearestEnemyOfType/NearestMyGroupOfType (10 each, incl. the fourth/fifth/eighth mygroupoftype→EnemyOfType copy-paste quirk and the eigth typo aliases), Farthest, NearestEnemySummoned; idsLinks stat comparators + avclass + idAllegiance. Stored-object selectors ported (LastTrigger/LastMarkedObject/SpellTarget/LastSeenBy incl. iwd2 proximity fallback/LastHelp/LastHeardBy/GroupOf/ProtectorOf/ProtectedBy/LastCommandedBy/LastKilled/MyTarget/LastTargetedBy/LastAttackerOf/LastHitter/LeaderOf/LastTalkedToBy/LastSummonerOf). Party ranking family ported (StrongestOf/StrongestOfMale/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf — the last keeps the upstream besthp<hp bug making it identical to MostDamagedOf). Remaining: Protagonist/Gabber/NearestPC/SelectedCharacter/Familiar, Player1-10/PartySlot1-10, StrongestOf/WeakestOf/BestAC/WorstAC/MostDamagedOf/LeastDamagedOf, Nothing, and the IDS object-field functions.",
+			"portPercent": 56
 		},
 		"core/GameScript/ParseBCS.cpp": {
 			"loc": 275,
@@ -6663,8 +6663,8 @@
 	"meta": {
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
-		"ledgerGenerated": "2026-11-14",
-		"round": 552,
+		"ledgerGenerated": "2026-11-15",
+		"round": 553,
 		"updated": "2026-11-14",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

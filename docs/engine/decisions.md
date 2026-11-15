@@ -2022,3 +2022,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   GroupOf (same-IE_SPECIFIC map scan, enemies included), LastTargetedBy
   (delegates to the ported GetMyTarget) — 3 more test groups. Objects.cpp
   35% → 48%; objectLinks now carries 93 selectors + myself.
+
+## 2026-11-15 — round 553: party ranking selectors (Batch 177)
+
+- Wired the seven party ranking selectors (Objects.cpp:633–793) into
+  objectLinks via a partyRankSelector(metric, better, maleOnly) helper:
+  StrongestOf/StrongestOfMale (HP), WeakestOf (HP), BestAC/WorstAC
+  (AC.GetTotal), MostDamagedOf/LeastDamagedOf (maxHP − baseHP). All keep the
+  upstream "silly restriction": only party members in the sender's area
+  count — 1 more test group. objectLinks now 100 selectors + myself.
+- Upstream bug kept and pinned: LeastDamagedOf compares `besthp < hp`
+  (Objects.cpp:784), selecting the MOST damaged — identical to
+  MostDamagedOf. Kept as-is (parity law). Objects.cpp 48% → 56%.
