@@ -2951,8 +2951,8 @@
 			"wave": 5,
 			"status": "partial",
 			"target": "packages/engine/src/core/Map.js",
-			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel; drawing/containers/animations/ambient/weather later stages + AddProjectile/SeeSpellCast + GetScriptable(Point) AutoLockDoors/ChangeMap (Map.cpp:3449, r648).",
-			"round": 648,
+			"notes": "actors/pathfinding/fog/spawns/visibility + queries + enemy visibility + ground piles + GetHeight/GetLighting/GetLightLevel + GetContainerByGlobalID/GetDoorByGlobalID; drawing/containers/animations/ambient/weather later stages + AddProjectile/SeeSpellCast + GetScriptable(Point) AutoLockDoors/ChangeMap (Map.cpp:3449, r648). GetContainerByGlobalID/GetDoorByGlobalID (Map.cpp:1836,1825, r675).",
+			"round": 675,
 			"tests": [
 				"packages/engine/test/game-area.test.js",
 				"packages/engine/test/script-variables.test.js",
@@ -2972,10 +2972,11 @@
 				"packages/engine/test/batch61-map.test.js",
 				"packages/engine/test/batch81-create-projectile.test.js",
 				"packages/engine/test/batch82-cast-end.test.js",
-				"packages/engine/test/batch272-rest-doors-map.test.js"
+				"packages/engine/test/batch272-rest-doors-map.test.js",
+				"packages/engine/test/batch298-map-globalid.test.js"
 			],
 			"purpose": "Area script ticks, actors, regions, movement, exploration, and spawning.",
-			"portPercent": 65
+			"portPercent": 66
 		},
 		"core/Map.h": {
 			"loc": 647,
@@ -6725,7 +6726,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 674,
+		"round": 675,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

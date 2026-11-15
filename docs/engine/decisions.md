@@ -1284,3 +1284,12 @@ TraversabilityCache.cpp, TileMap.cpp, VFS.h.
   `{ tint, flags }`. Three headless tests (`batch297-game-globaltint.test.js`) pin
   it; law recorded in `specs/rendering-order.md`.
 - Game.cpp portPercent 76 → 77 (stubs 15 → 14).
+
+## 2026-11-15 — round 675: Map global-ID entity lookups (Batch 298)
+
+- Ported `GetContainerByGlobalID` (`Map.cpp:1836–1845`) and `GetDoorByGlobalID`
+  (`Map.cpp:1825–1834`), matching the already-ported `GetInfoPointByGlobalID`
+  pattern (`tileMap.getContainers()/getDoors().find(getGlobalID === id)`, zero ID
+  short-circuits to null). Three headless tests (`batch298-map-globalid.test.js`)
+  pin them.
+- Map.cpp portPercent 65 → 66 (stubs 64 → 62).

@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Map.cpp core/Map.h
 // Purpose: Area script ticks, actors, regions, movement, exploration, and spawning.
-// Readiness: 65% (partial)
+// Readiness: 66% (partial) / 65% (partial)
 // Priority: wave 5
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1394,10 +1394,11 @@ export class AreaMap extends Scriptable {
 		return null;
 	}
 
-	/** GetContainerByGlobalID (Map.cpp) — STUB, not yet ported. */
+	/** GetContainerByGlobalID (Map.cpp:1836–1845) — container lookup by global ID. */
 	getContainerByGlobalID(objectID) {
-		console.warn("not implemented: Map.GetContainerByGlobalID");
-		return null;
+		return objectID
+			? (this.tileMap?.getContainers().find((c) => c.getGlobalID() === objectID) ?? null)
+			: null;
 	}
 
 	/** GetCursor (Map.cpp) — STUB, not yet ported. */
@@ -1406,10 +1407,11 @@ export class AreaMap extends Scriptable {
 		return 0;
 	}
 
-	/** GetDoorByGlobalID (Map.cpp) — STUB, not yet ported. */
+	/** GetDoorByGlobalID (Map.cpp:1825–1834) — door lookup by global ID. */
 	getDoorByGlobalID(objectID) {
-		console.warn("not implemented: Map.GetDoorByGlobalID");
-		return null;
+		return objectID
+			? (this.tileMap?.getDoors().find((d) => d.getGlobalID() === objectID) ?? null)
+			: null;
 	}
 
 	/** GetNextActor (Map.cpp) — STUB, not yet ported. */
