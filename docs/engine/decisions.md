@@ -1438,3 +1438,22 @@ GFFlags, TRIGGER/TriggerEntry). ACT_*/EA_*/ST_*/TargetMode/EF_RESETTARGET inline
 numeric literals with cites. Full suite (3195) + lint + web build stay green.
 GameControl.cpp portPercent 60→82. Running totals: 255 mechanical ports, 178 untouched
 stubs (all in Actor.js).
+
+## 2026-11-15 — round 684: bulk mechanical translation — Actor (batch 1 of the last file)
+
+Began the bulk mechanical translation of **Actor.js**, the last file with untouched
+stubs (owner strategy). **26 methods** translated (signatures preserved, bodies
+best-effort, all marked `unverified, mechanically translated:`):
+
+- class/kit: GetClassID, GetClassMask, GetBookMask, GetLevelInClass, GetClassLevel,
+  IsDualInactive, IsDualSwap, WasClass, GetActiveClass, IsKitInactive, GetKitIndex.
+- feats/skills: SetFeat, SetFeatValue, GetFeat, HasFeat, GetSkill, GetSkillBonus.
+- combat-state/visibility: ShouldStopAttack, IsReverseToHit, HasBodyHeat, IsBehind,
+  Disabled, Untargetable, IsInvisibleTo, GetArmorCode, GetArmorSound.
+  The class/kit/feat/skill tables (levelslotsbg/iwd2, classesiwd2, mcwasflags, dualSwap,
+  levelStats, booksiwd2, featMax/featStats, skillstats/stat2skill/skilldex/skillrac) are
+  read from injected services; ISCLASSES/ISBARBARIAN/ISFIGHTER/BG2_KITMASK/KIT_BASECLASS/
+  SF_TARGETS_INVISIBLE/AV_NO_BODY_HEAT inlined as numeric literals with cites. Added
+  imports (BitOp/setBits, getOrient/nextOrientation). Fixed a noParameterAssign lint error
+  in GetKitIndex. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
+  75→78. Running totals: 281 mechanical ports, 152 untouched stubs (all in Actor.js).

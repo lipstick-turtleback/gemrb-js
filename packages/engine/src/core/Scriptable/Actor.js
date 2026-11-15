@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 75% (partial) / 68% (partial)
+// Readiness: 78% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -27,8 +27,9 @@ import { GUIColors } from "../DisplayMessage.js";
 import { FX_DURATION, FX_RESIST } from "../Effect.js";
 import { WS, WSB } from "../GameData.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
-import { GFFlags } from "../globals.js";
+import { BitOp, GFFlags, setBits } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
+import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
@@ -2887,10 +2888,16 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.DestroySelf");
 	}
 
-	/** Disabled (Actor.cpp) — STUB, not yet ported. */
+	/** Disabled (Actor.cpp:10245–10262) — mechanical port, unverified (item-use disable strref). */
 	disabled(name, type) {
-		console.warn("not implemented: Actor.Disabled");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.Disabled");
+		let fx = this.fxqueue?.hasEffectWithResource?.(this.services.fxCantUseItemRef, name);
+		if (fx) return fx.Parameter1;
+		fx = this.fxqueue?.hasEffectWithParam?.(this.services.fxCantUseItemTypeRef, type);
+		if (fx) return fx.Parameter1;
+		fx = this.fxqueue?.hasEffectWithSource?.(this.services.fxItemUsabilityRef, name);
+		if (fx && fx.Parameter3 === 1) return fx.IsVariable;
+		return -1; // ieStrRef::INVALID
 	}
 
 	/** DisplayCombatFeedback (Actor.cpp) — STUB, not yet ported. */
@@ -2940,10 +2947,29 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.GetActionButtonRow");
 	}
 
-	/** GetActiveClass (Actor.cpp) — STUB, not yet ported. */
+	/** GetActiveClass (Actor.cpp:11655–11682) — mechanical port, unverified (effective class, inactive dual). */
 	getActiveClass() {
-		console.warn("not implemented: Actor.GetActiveClass");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetActiveClass");
+		if (!this.isDualInactive()) {
+			// on load, Modified is not populated yet
+			if (this.Modified[IE.IE_CLASS] === 0) return this.BaseStats[IE.IE_CLASS];
+			return this.Modified[IE.IE_CLASS];
+		}
+		const mcwas = this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY;
+		const classesiwd2 = this.services.classesiwd2 ?? [];
+		const mcwasflags = this.services.mcwasflags ?? [];
+		let oldclass = 0;
+		for (let isClass = 0; isClass < 13 /* ISCLASSES */; isClass++) {
+			oldclass = classesiwd2[isClass];
+			if (mcwas === mcwasflags[isClass]) break;
+		}
+		const multiclass = this.services.multiclass ?? 0;
+		const newclassmask = multiclass & ~(1 << (oldclass - 1));
+		for (let newclass = 1, mask = 1; mask <= newclassmask; newclass++, mask <<= 1) {
+			if (newclassmask === mask) return newclass;
+		}
+		// can be hit when starting a dual class; fall back to old class
+		return oldclass;
 	}
 
 	/** GetActorNameByID (Actor.cpp) — STUB, not yet ported. */
@@ -2952,16 +2978,42 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetArmorCode (Actor.cpp) — STUB, not yet ported. */
+	/** GetArmorCode (Actor.cpp:11751–11763) — mechanical port, unverified. */
 	getArmorCode() {
-		console.warn("not implemented: Actor.GetArmorCode");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetArmorCode");
+		const mageAnimation = (this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200;
+		// IE_ARMOR_TYPE + 1 is the armor code, but robes have 3 types
+		const itm = this.inventory?.getSlotItem?.(this.inventory?.getArmorSlot?.());
+		if (!itm) return "1";
+		const item = this.services.gameData?.getItem?.(itm.ItemResRef, true);
+		if (!item) return "1";
+		const wearingRobes = item.AnimationType?.[1] === "W";
+		const code = mageAnimation !== wearingRobes ? "1" : item.AnimationType[0];
+		return code;
 	}
 
-	/** GetArmorSound (Actor.cpp) — STUB, not yet ported. */
+	/** GetArmorSound (Actor.cpp:11765–11798) — mechanical port, unverified. */
 	getArmorSound() {
-		console.warn("not implemented: Actor.GetArmorSound");
-		return "";
+		console.warn("unverified, mechanically translated: Actor.GetArmorSound");
+		// Character has mage animation or is a non-mage wearing mage robes
+		if ((this.BaseStats[IE.IE_ANIMATION_ID] & 0xf00) === 0x200) return "";
+		const armorCode = this.getArmorCode();
+		if (armorCode === "1") return "";
+		let maxChar = 6;
+		if (armorCode === "4") maxChar = 8;
+		if (this.IWDSound) {
+			// all three iwds: a_chain1-6, a_lthr1-6, a_plate1-8
+			const suffixes = "12345678";
+			const idx = RAND(0, maxChar - 1);
+			if (armorCode === "2") return `A_LTHR${suffixes[idx]}`;
+			if (armorCode === "3") return `A_CHAIN${suffixes[idx]}`;
+			return `A_PLATE${suffixes[idx]}`; // 4
+		}
+		// generate a 1 letter suffix or emulate an empty string
+		const suffixes = "abcdefgh";
+		const idx = RAND(0, maxChar);
+		const randomASCII = idx < maxChar ? suffixes[idx] : "";
+		return `ARM_0${armorCode}${randomASCII}`;
 	}
 
 	/** GetBackstabDamage (Actor.cpp) — STUB, not yet ported. */
@@ -2970,28 +3022,77 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetBookMask (Actor.cpp) — STUB, not yet ported. */
+	/** GetBookMask (Actor.cpp:11293–11303) — mechanical port, unverified. */
 	getBookMask() {
-		console.warn("not implemented: Actor.GetBookMask");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetBookMask");
+		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
+		const booksiwd2 = this.services.booksiwd2 ?? [];
+		let bookmask = 0;
+		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			if (this.Modified[levelslotsiwd2[i]] > 0 && booksiwd2[i] >= 0) {
+				bookmask |= 1 << booksiwd2[i];
+			}
+		}
+		return bookmask;
 	}
 
-	/** GetClassID (Actor.cpp) — STUB, not yet ported. */
+	/** GetClassID (Actor.cpp:11711–11714) — mechanical port, unverified. */
 	getClassID(isClass) {
-		console.warn("not implemented: Actor.GetClassID");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetClassID");
+		return this.services.classesiwd2?.[isClass] ?? 0;
 	}
 
-	/** GetClassLevel (Actor.cpp) — STUB, not yet ported. */
+	/** GetClassLevel (Actor.cpp:10743–10780) — mechanical port, unverified (isClass is an internal index). */
 	getClassLevel(isClass) {
-		console.warn("not implemented: Actor.GetClassLevel");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetClassLevel");
+		if (isClass >= 13 /* ISCLASSES */) return 0;
+		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
+		// return iwd2 value if appropriate
+		if (this.creVersion === CREVersion.V2_2) return this.BaseStats[levelslotsiwd2[isClass]];
+		// only works with PC's
+		let classID = this.BaseStats[IE.IE_CLASS] - 1;
+		if (!this.hasPlayerClass()) return 0;
+		const levelStats = this.services.levelStats ?? [];
+		// barbarians are kits, not in levelStats
+		if (
+			isClass === 3 /* ISBARBARIAN */ &&
+			levelStats[classID]?.[0 /* ISFIGHTER */] &&
+			this.BaseStats[IE.IE_KIT] === (this.services.kitBarbarian ?? 0x4000)
+		) {
+			return this.BaseStats[IE.IE_LEVEL];
+		}
+		// TNO's special case, a fake multiclass (use F/M/T to look up all three levels)
+		if (this.svc().pstflags && this.BaseStats[IE.IE_SPECIFIC] === 2) {
+			classID = 10 - 1;
+		}
+		// get the level stat (IE_LEVEL, *2, *3)
+		const levelStat = levelStats[classID]?.[isClass];
+		if (!levelStat) return 0;
+		// do dual-swap: if the old class is inactive and is the one searched, return 0
+		if (this.isDualClassed()) {
+			const mcwasflags = this.services.mcwasflags ?? [];
+			if (
+				this.isDualInactive() &&
+				(this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY) === mcwasflags[isClass]
+			) {
+				return 0;
+			}
+		}
+		return this.BaseStats[levelStat];
 	}
 
-	/** GetClassMask (Actor.cpp) — STUB, not yet ported. */
+	/** GetClassMask (Actor.cpp:11281–11291) — mechanical port, unverified. */
 	getClassMask() {
-		console.warn("not implemented: Actor.GetClassMask");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetClassMask");
+		const levelslotsiwd2 = this.services.levelslotsiwd2 ?? [];
+		const classesiwd2 = this.services.classesiwd2 ?? [];
+		let classmask = 0;
+		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			if (this.Modified[levelslotsiwd2[i]] > 0) {
+				classmask |= 1 << (classesiwd2[i] - 1);
+			}
+		}
+		return classmask;
 	}
 
 	/** GetCombatDetails (Actor.cpp) — STUB, not yet ported. */
@@ -3018,9 +3119,18 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetFeat (Actor.cpp) — STUB, not yet ported. */
+	/** GetFeat (Actor.cpp:10423–10440) — mechanical port, unverified (numeric feat value). */
 	getFeat(idx) {
-		console.warn("not implemented: Actor.GetFeat");
+		console.warn("unverified, mechanically translated: Actor.GetFeat");
+		if (idx >= Feat.count) return -1;
+		const feat = idx;
+		const pos = IE.IE_FEATS1 + (feat >> 5);
+		if (this.BaseStats[pos] & (1 << (feat & 31))) {
+			// return the numeric stat value, instead of the boolean
+			const featStats = this.services.featStats ?? [];
+			if (featStats[idx]) return this.Modified[featStats[idx]];
+			return 1;
+		}
 		return 0;
 	}
 
@@ -3040,16 +3150,40 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.GetItemSlotInfo");
 	}
 
-	/** GetKitIndex (Actor.cpp) — STUB, not yet ported. */
+	/** GetKitIndex (Actor.cpp:656–677) — mechanical port, unverified. */
 	getKitIndex(kit, baseclass) {
-		console.warn("not implemented: Actor.GetKitIndex");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetKitIndex");
+		let kitindex = 0;
+		if (this.creVersion === CREVersion.V2_2) {
+			return this.getIWD2KitIndex?.(kit, baseclass) ?? 0;
+		}
+		if ((kit & 0xffffc000) /* BG2_KITMASK */ === 0x4000 /* KIT_BASECLASS */ && !baseclass) {
+			return 0;
+		}
+		if (kitindex === 0) {
+			const bc = baseclass || this.getActiveClass();
+			kitindex = this.getIWD2KitIndex?.(kit, bc) ?? -1;
+			if (kitindex === -1 /* TableMgr::npos */) kitindex = 0;
+		}
+		return kitindex;
 	}
 
-	/** GetLevelInClass (Actor.cpp) — STUB, not yet ported. */
+	/** GetLevelInClass (Actor.cpp:10723–10741) — mechanical port, unverified. */
 	getLevelInClass(classid) {
-		console.warn("not implemented: Actor.GetLevelInClass");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetLevelInClass");
+		if (this.creVersion === CREVersion.V2_2) {
+			// iwd2
+			const classesiwd2 = this.services.classesiwd2 ?? [];
+			for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+				if (classid === classesiwd2[i]) return this.getClassLevel(i);
+			}
+			return 0;
+		}
+		const levelslotsbg = this.services.levelslotsbg ?? [];
+		let cid = classid;
+		if (cid >= levelslotsbg.length) cid = 0;
+		// other, levelslotsbg starts at 0 classid
+		return this.getClassLevel(levelslotsbg[cid]);
 	}
 
 	/** GetNextAnimation (Actor.cpp) — STUB, not yet ported. */
@@ -3091,16 +3225,57 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** GetSkill (Actor.cpp) — STUB, not yet ported. */
+	/** GetSkill (Actor.cpp:10391–10420) — mechanical port, unverified. */
 	getSkill(skill, ids) {
-		console.warn("not implemented: Actor.GetSkill");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetSkill");
+		const skillstats = this.services.skillstats ?? this.skillstats ?? [];
+		const stat2skill = this.services.stat2skill ?? [];
+		let s = skill;
+		if (!ids) s = stat2skill[skill]; // called with a stat, not a skill index
+		if (s >= skillstats.length) return -1;
+		let ret = this.getStat(skillstats[s][0]);
+		const base = this.getBase(skillstats[s][0]);
+		const modStat = skillstats[s][1];
+		// only give other boni for trained skills or those that don't require it;
+		// untrained trained skills are not usable. DEX handled separately by GetSkillBonus.
+		if (base > 0 || skillstats[s][2]) {
+			if (modStat !== IE.IE_DEX) ret += this.getAbilityBonus(modStat);
+		} else {
+			ret = 0;
+		}
+		if (ret < 0) ret = 0;
+		return ret;
 	}
 
-	/** GetSkillBonus (Actor.cpp) — STUB, not yet ported. */
+	/** GetSkillBonus (Actor.cpp:11320–11352) — mechanical port, unverified (race + DEX thieving bonus). */
 	getSkillBonus(col) {
-		console.warn("not implemented: Actor.GetSkillBonus");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.GetSkillBonus");
+		const skilldex = this.services.skilldex ?? [];
+		const skillrac = this.services.skillrac ?? [];
+		if (!skilldex.length) return 0;
+		// race
+		let lookup = this.getSubRace();
+		let bonus = 0;
+		// make sure we have a column (games have different amounts of thieving skills)
+		if (skillrac.length && col < skillrac[0].length) {
+			for (const row of skillrac) {
+				if (row[0] === lookup) {
+					bonus = row[col];
+					break;
+				}
+			}
+		}
+		// dexterity
+		lookup = this.Modified[IE.IE_DEX];
+		if (skilldex.length && col < skilldex[0].length) {
+			for (const row of skilldex) {
+				if (row[0] === lookup) {
+					bonus += row[col];
+					break;
+				}
+			}
+		}
+		return bonus;
 	}
 
 	/** GetSneakAttackDamage (Actor.cpp) — STUB, not yet ported. */
@@ -3173,16 +3348,25 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.HandleInteractV1");
 	}
 
-	/** HasBodyHeat (Actor.cpp) — STUB, not yet ported. */
+	/** HasBodyHeat (Actor.cpp:8554–8560) — mechanical port, unverified. */
 	hasBodyHeat() {
-		console.warn("not implemented: Actor.HasBodyHeat");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.HasBodyHeat");
+		const fx = this.fxqueue?.hasEffectWithParam?.(this.services.fxAnimationOverrideDataRef, 1);
+		if (fx) return Boolean(fx.Parameter1);
+		if (this.Modified[IE.IE_STATE_ID] & (IE.STATE_DEAD | IE.STATE_FROZEN | IE.STATE_PETRIFIED))
+			return false;
+		if ((this.getAnims?.()?.getFlags?.() ?? 0) & 1 /* AV_NO_BODY_HEAT */) return false;
+		return true;
 	}
 
-	/** HasFeat (Actor.cpp) — STUB, not yet ported. */
+	/** HasFeat (Actor.cpp:10442–10450) — mechanical port, unverified. */
 	hasFeat(feat) {
-		console.warn("not implemented: Actor.HasFeat");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.HasFeat");
+		if (feat >= Feat.count) return false;
+		const idx = feat;
+		const pos = IE.IE_FEATS1 + (idx >> 5);
+		const bit = 1 << (idx & 31);
+		return Boolean(this.BaseStats[pos] & bit);
 	}
 
 	/** HasVVCCell (Actor.cpp) — STUB, not yet ported. */
@@ -3239,22 +3423,38 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** IsBehind (Actor.cpp) — STUB, not yet ported. */
+	/** IsBehind (Actor.cpp:10970–10980) — mechanical port, unverified (backstab positioning). */
 	isBehind(target) {
-		console.warn("not implemented: Actor.IsBehind");
+		console.warn("unverified, mechanically translated: Actor.IsBehind");
+		const tarOrient = target.getOrientation();
+		// computed, since we don't care where we face
+		const myOrient = getOrient(this.Pos, target.Pos);
+		for (let i = -2; i <= 2; i++) {
+			const side = nextOrientation(myOrient, i);
+			if (side === tarOrient) return true;
+		}
 		return false;
 	}
 
-	/** IsDualInactive (Actor.cpp) — STUB, not yet ported. */
+	/** IsDualInactive (Actor.cpp:10782–10792) — mechanical port, unverified. */
 	isDualInactive() {
-		console.warn("not implemented: Actor.IsDualInactive");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.IsDualInactive");
+		if (!this.isDualClassed()) return false;
+		// we assume the old class is in IE_LEVEL2, unless swapped
+		const oldlevel = this.isDualSwap() ? this.BaseStats[IE.IE_LEVEL] : this.BaseStats[IE.IE_LEVEL2];
+		// GetXPLevel returns the average of the 2 levels; oldlevel only less when new class surpasses it
+		return oldlevel >= this.getXPLevel(false);
 	}
 
-	/** IsDualSwap (Actor.cpp) — STUB, not yet ported. */
+	/** IsDualSwap (Actor.cpp:10794–10801) — mechanical port, unverified. */
 	isDualSwap() {
-		console.warn("not implemented: Actor.IsDualSwap");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.IsDualSwap");
+		// the dualswap[class-1] holds the info
+		if (!this.isDualClassed()) return false;
+		const tmpclass = this.BaseStats[IE.IE_CLASS] - 1;
+		if (!this.hasPlayerClass()) return false;
+		const dualSwap = this.services.dualSwap ?? [];
+		return dualSwap[tmpclass] === (this.Modified[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY);
 	}
 
 	/** IsDualWielding (Actor.cpp) — STUB, not yet ported. */
@@ -3263,22 +3463,48 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** IsInvisibleTo (Actor.cpp) — STUB, not yet ported. */
-	isInvisibleTo(checker, flags) {
-		console.warn("not implemented: Actor.IsInvisibleTo");
+	/** IsInvisibleTo (Actor.cpp:11482–11512) — mechanical port, unverified. */
+	isInvisibleTo(checker, flags = 0) {
+		console.warn("unverified, mechanically translated: Actor.IsInvisibleTo");
+		if (this.third) {
+			if (this.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_SEENPARTY) return false;
+			// also false if the current action is a dialog one
+			if (this.services.gameControl?.inDialog?.()) return false;
+		}
+		// consider underground ankhegs completely invisible to everyone
+		if (
+			this.getStance?.() === 10 /* IE_ANI_WALK */ &&
+			this.getAnims?.()?.getAnimType?.() === 17 /* IE_ANI_TWO_PIECE */
+		) {
+			return true;
+		}
+		let canSeeInvisibles = false;
+		if (checker?.getSafeStat) canSeeInvisibles = checker.getSafeStat(IE.IE_SEEINVISIBLE);
+		if (canSeeInvisibles) return false;
+		if (flags & 1 && this.getSafeStat(IE.IE_STATE_ID) & this.svc().stateInvisible) return true;
+		if (flags & 2 && this.getSafeStat(IE.IE_STATE_ID) & IE.STATE_INVIS2) return true;
+		if (flags & 4 && this.hasSpellState(OpcodeParams.SS_SANCTUARY)) return true;
 		return false;
 	}
 
-	/** IsKitInactive (Actor.cpp) — STUB, not yet ported. */
+	/** IsKitInactive (Actor.cpp:11684–11695) — mechanical port, unverified (active class kitted). */
 	isKitInactive() {
-		console.warn("not implemented: Actor.IsKitInactive");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.IsKitInactive");
+		if (this.third) return false;
+		if (!this.isDualInactive()) return false;
+		const baseclass = this.getActiveClass();
+		const kit = this.getStat(IE.IE_KIT);
+		const class2kits = this.services.class2kits ?? [];
+		for (const aKit of class2kits[baseclass]?.ids ?? []) {
+			if (kit & aKit) return false;
+		}
+		return true;
 	}
 
-	/** IsReverseToHit (Actor.cpp) — STUB, not yet ported. */
+	/** IsReverseToHit (Actor.cpp:9973–9976) — mechanical port, unverified. */
 	isReverseToHit() {
-		console.warn("not implemented: Actor.IsReverseToHit");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.IsReverseToHit");
+		return this.ReverseToHit ?? 0;
 	}
 
 	/** ListLevels (Actor.cpp) — STUB, not yet ported. */
@@ -3455,14 +3681,31 @@ export class Actor extends Movable {
 		return 0;
 	}
 
-	/** SetFeat (Actor.cpp) — STUB, not yet ported. */
+	/** SetFeat (Actor.cpp:10001–10011) — mechanical port, unverified. */
 	setFeat(idx, mode) {
-		console.warn("not implemented: Actor.SetFeat");
+		console.warn("unverified, mechanically translated: Actor.SetFeat");
+		if (idx >= Feat.count) return;
+		const feat = idx;
+		const pos = IE.IE_FEATS1 + (feat >> 5);
+		const bit = 1 << (feat & 31);
+		this.BaseStats[pos] = setBits(this.BaseStats[pos], bit, mode);
 	}
 
-	/** SetFeatValue (Actor.cpp) — STUB, not yet ported. */
+	/** SetFeatValue (Actor.cpp:10013–10031) — mechanical port, unverified. */
 	setFeatValue(idx, value, init) {
-		console.warn("not implemented: Actor.SetFeatValue");
+		console.warn("unverified, mechanically translated: Actor.SetFeatValue");
+		if (idx >= Feat.count) return;
+		const featMax = this.services.featMax ?? [];
+		const v = Math.max(0, Math.min(value, featMax[idx] ?? 0));
+		const featStats = this.services.featStats ?? [];
+		if (v) {
+			this.setFeat(idx, BitOp.OR);
+			if (featStats[idx]) this.setBase(featStats[idx], v);
+		} else {
+			this.setFeat(idx, BitOp.NAND);
+			if (featStats[idx]) this.setBase(featStats[idx], 0);
+		}
+		if (init) this.applyFeats?.();
 	}
 
 	/** SetFistStat (Actor.cpp) — STUB, not yet ported. */
@@ -3557,10 +3800,10 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** ShouldStopAttack (Actor.cpp) — STUB, not yet ported. */
+	/** ShouldStopAttack (Actor.cpp:8476–8479) — mechanical port, unverified. */
 	shouldStopAttack() {
-		console.warn("not implemented: Actor.ShouldStopAttack");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.ShouldStopAttack");
+		return Boolean(this.InternalFlags & IF.STOPATTACK);
 	}
 
 	/** StopAttack (Actor.cpp) — STUB, not yet ported. */
@@ -3602,10 +3845,14 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.UnlockPalette");
 	}
 
-	/** Untargetable (Actor.cpp) — STUB, not yet ported. */
+	/** Untargetable (Actor.cpp:11242–11253) — mechanical port, unverified. */
 	untargetable(spellRef, source) {
-		console.warn("not implemented: Actor.Untargetable");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.Untargetable");
+		if (spellRef) {
+			const spl = this.services.gameData?.getSpell?.(spellRef, true);
+			if (spl && spl.Flags & 0x1000000 /* SF_TARGETS_INVISIBLE */) return false;
+		}
+		return this.isInvisibleTo(source, 7);
 	}
 
 	/** Unusable (Actor.cpp) — STUB, not yet ported. */
@@ -3664,10 +3911,16 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** WasClass (Actor.cpp) — STUB, not yet ported. */
+	/** WasClass (Actor.cpp:11640–11652) — mechanical port, unverified. */
 	wasClass(oldClassID) {
-		console.warn("not implemented: Actor.WasClass");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.WasClass");
+		const levelslotsbg = this.services.levelslotsbg ?? [];
+		if (oldClassID >= levelslotsbg.length) return false;
+		const mcWas = this.BaseStats[IE.IE_MC_FLAGS] & IE.MC_WAS_ANY;
+		if (!mcWas) return false; // not dualclassed
+		const OldIsClassID = levelslotsbg[oldClassID];
+		const mcwasflags = this.services.mcwasflags ?? [];
+		return mcwasflags[OldIsClassID] === mcWas;
 	}
 
 	/** WeaponDamageBonus (Actor.cpp) — STUB, not yet ported. */
