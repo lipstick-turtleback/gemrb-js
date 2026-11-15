@@ -184,6 +184,24 @@ lacked: a `JUST_EXPIRED` record returns `FX_NOT_APPLIED` before anything else
 Ported round 653 (Batch 276), pinned headlessly by
 `batch276-effectqueue-immunity.test.js` on a bound `OpcodeRegistry`.
 
+### Reference resolution, target override, effect point
+
+- `ResolveEffect` resolves the `EffectRef` in place and returns its opcode — a
+  thin wrapper over the registry resolver (`EffectQueue.cpp:2265–2269`).
+- `OverrideTarget` is a whole-block check on the first effect: true when its
+  opcode carries `EFFECT_PRESET_TARGET` (=16, `EffectQueue.h:151`). The upstream
+  comment advertises `1/0/-1` returns, but the body is a plain flag test
+  (`EffectQueue.cpp:2332–2339`); a null effect yields false.
+- `ModifyEffectPoint` (two overloads, `EffectQueue.cpp:340–347,2243–2252`) sets
+  the **first** effect of the opcode to `Point(x,y)` and zeroes its
+  `Parameter3`, then returns. It uses `MATCH_OPCODE` **only** — no live-effect
+  filter, so an expired first match is still modified, and later matches are
+  left untouched. The ref overload resolves first and bails on a negative
+  opcode. The JS port merges the overloads by first-arg type.
+
+Ported round 654 (Batch 277), pinned headlessly by
+`batch277-effectqueue-resolve.test.js`.
+
 ### Saving throws (EffectQueue.cpp, around ApplyEffect:1127)
 
 If `saveType != 19`: save vs spell/breath/pellet/staff with `-saveBonus`

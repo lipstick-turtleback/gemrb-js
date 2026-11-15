@@ -1667,12 +1667,13 @@
 				"packages/engine/test/actor-saves.test.js",
 				"packages/engine/test/fxopcodes.test.js",
 				"packages/engine/test/rest-completion.test.js",
-				"packages/engine/test/batch276-effectqueue-immunity.test.js"
+				"packages/engine/test/batch276-effectqueue-immunity.test.js",
+				"packages/engine/test/batch277-effectqueue-resolve.test.js"
 			],
-			"round": 653,
-			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + param ops + CheckIWDTargeting + HackColorEffects + WeaponImmunity/SumDamageReduction/IsTamingOpcode; remaining plugin-specific helpers later stages RemoveLevelEffects (EffectQueue.cpp:1603, dispel by power/school/sectype/dispellable/remove-first, r614). RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1587, r626). RemoveAllEffects(resource,timing) overload (EffectQueue.cpp:1473, r630). HasEffectWithParamPair, RemoveAllEffectsWithParam1 and DecreaseParam3OfEffect (EffectQueue.cpp:1594,1813,1852,1876, r651). WeaponImmunity both overloads, SumDamageReduction ({remaining,total}), IsTamingOpcode (EffectQueue.cpp:1988,2043,2354, r653).",
+			"round": 654,
+			"notes": "queue management + timing + apply/resist/saves + query family + CreateUnsummonEffect + dispel/area + saved effects + param ops + CheckIWDTargeting + HackColorEffects + WeaponImmunity/SumDamageReduction/IsTamingOpcode + ResolveEffect/OverrideTarget/ModifyEffectPoint; remaining plugin-specific helpers later stages RemoveLevelEffects (EffectQueue.cpp:1603, dispel by power/school/sectype/dispellable/remove-first, r614). RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1587, r626). RemoveAllEffects(resource,timing) overload (EffectQueue.cpp:1473, r630). HasEffectWithParamPair, RemoveAllEffectsWithParam1 and DecreaseParam3OfEffect (EffectQueue.cpp:1594,1813,1852,1876, r651). WeaponImmunity both overloads, SumDamageReduction ({remaining,total}), IsTamingOpcode (EffectQueue.cpp:1988,2043,2354, r653). ResolveEffect, OverrideTarget, ModifyEffectPoint both overloads (EffectQueue.cpp:2265,2332,340,2243, r654).",
 			"purpose": "Effect dispatch, durations, resistance, and application order.",
-			"portPercent": 90
+			"portPercent": 91
 		},
 		"core/EffectQueue.h": {
 			"loc": 388,
@@ -6703,7 +6704,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 653,
+		"round": 654,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

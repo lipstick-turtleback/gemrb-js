@@ -970,3 +970,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   injected `svc().opcodeFlags`; `Spell.js containsTamingOpcode` already has the
   matching service-injection seam (legacy hardcoded-set fallback unchanged).
 - EffectQueue.cpp portPercent 88 → 90.
+
+## 2026-11-15 — round 654: EffectQueue resolve / target-override / effect-point (Batch 277)
+
+- Ported three more EffectQueue methods: `ResolveEffect` (thin resolver wrapper,
+  `EffectQueue.cpp:2265–2269`), `OverrideTarget` (whole-block `EFFECT_PRESET_TARGET`
+  flag test, `:2332–2339`) and `ModifyEffectPoint` (both overloads merged by
+  first-arg type, `:340–347,2243–2252`). Five headless tests
+  (`batch277-effectqueue-resolve.test.js`) pin them on a bound `OpcodeRegistry`.
+- **ModifyEffectPoint quirk kept:** it uses `MATCH_OPCODE` only (no live-effect
+  filter) and stops at the **first** match — an expired first effect is still
+  moved to `Point(x,y)` with `Parameter3` zeroed, later matches untouched.
+- **OverrideTarget:** the upstream comment advertises `1/0/-1` returns but the
+  body is a plain boolean flag test; the port follows the body (null → false).
+- EffectQueue.cpp portPercent 90 → 91.

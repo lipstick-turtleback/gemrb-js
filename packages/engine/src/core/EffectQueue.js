@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 90% (partial) / 87% (partial)
+// Readiness: 91% (partial) / 87% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1475,6 +1475,47 @@ export class EffectQueue {
 		return (this.svc().opcodeFlags(opcode) & EFFECT_FLAGS.TAMING) !== 0;
 	}
 
+	// --- resolve / target-override / effect-point (round 654, Batch 277) ---
+
+	/**
+	 * ResolveEffect (EffectQueue.cpp:2265–2269) — resolve the reference in place
+	 * and return its opcode. Thin wrapper over the injected resolver.
+	 */
+	resolveEffect(effectReference) {
+		return this.svc().resolveEffect(effectReference);
+	}
+
+	/**
+	 * OverrideTarget (EffectQueue.cpp:2332–2339) — whole-block check: true when
+	 * the first effect's opcode carries EFFECT_PRESET_TARGET. (The upstream
+	 * comment mentions 0/-1 returns, but the body is a plain flag test.)
+	 */
+	overrideTarget(fx) {
+		if (!fx) return false;
+		return (this.svc().opcodeFlags(fx.Opcode) & EFFECT_FLAGS.PRESET_TARGET) !== 0;
+	}
+
+	/**
+	 * ModifyEffectPoint (EffectQueue.cpp:340–347,2243–2252) — both overloads
+	 * merged by first-arg type (number = opcode form, ref = resolve form).
+	 * Sets the FIRST effect of the opcode to Point(x,y) and zeroes Parameter3.
+	 * NOTE: MATCH_OPCODE only — no live-effect filter, and it stops at the
+	 * first match (live or expired).
+	 */
+	modifyEffectPoint(effectReference, x, y) {
+		const opcode =
+			typeof effectReference === "number"
+				? effectReference
+				: this.svc().resolveEffect(effectReference);
+		if (opcode < 0) return;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			fx.Pos = new Point(x, y);
+			fx.Parameter3 = 0;
+			return;
+		}
+	}
+
 	/** AddWeaponEffects (EffectQueue.cpp) — STUB, not yet ported. */
 	addWeaponEffects(fxqueue, fxRef, param2) {
 		console.warn("not implemented: EffectQueue.AddWeaponEffects");
@@ -1492,17 +1533,6 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** ModifyEffectPoint (EffectQueue.cpp) — STUB, not yet ported. */
-	modifyEffectPoint(effectReference, x, y) {
-		console.warn("not implemented: EffectQueue.ModifyEffectPoint");
-	}
-
-	/** OverrideTarget (EffectQueue.cpp) — STUB, not yet ported. */
-	overrideTarget(fx) {
-		console.warn("not implemented: EffectQueue.OverrideTarget");
-		return false;
-	}
-
 	/** RemoveAllDetrimentalEffects (EffectQueue.cpp) — STUB, not yet ported. */
 	removeAllDetrimentalEffects(opcode, current) {
 		console.warn("not implemented: EffectQueue.RemoveAllDetrimentalEffects");
@@ -1511,12 +1541,6 @@ export class EffectQueue {
 	/** RemoveBonusMemorizations (EffectQueue.cpp) — STUB, not yet ported. */
 	removeBonusMemorizations(fx) {
 		console.warn("not implemented: EffectQueue.RemoveBonusMemorizations");
-	}
-
-	/** ResolveEffect (EffectQueue.cpp) — STUB, not yet ported. */
-	resolveEffect(effectReference) {
-		console.warn("not implemented: EffectQueue.ResolveEffect");
-		return 0;
 	}
 
 	/** dump (EffectQueue.cpp) — STUB, not yet ported. */
