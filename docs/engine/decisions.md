@@ -2469,3 +2469,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   CastingLevelModifier (0xbf — resource key → percentual STAT_MUL else STAT_SET,
   mage/cleric), SpellDurationModifier (0x63 — mage/priest/bard-song) — 2 more
   test groups. FXOpcodes.cpp 32% → 34% — crossed 100 registered opcodes.
+
+## 2026-11-15 — round 588: State:Sleep + ApplyEffectCopy (Batch 212)
+
+- Ported Actor.applyEffectCopy (Actor.cpp:11622 — clone under a new opcode with
+  probability/level/save/resistance reset to NO_RESIST_CAN_DISPEL, then direct
+  apply; the global core->ApplyEffect immunity wrapper is approximated by the
+  queue's direct apply since these copies are self-targeted) and the
+  InterruptCasting field. Ported fx_set_unconscious_state (op 0x27 State:Sleep,
+  FXOpcodes.cpp:2205): bloodrage + iwd2 elven immunity, the sleep/stand-up
+  AnimationStateChange stance effects (the animation opcode lands later, so
+  resolveEffect degrades to a no-op), the HELPLESS|SLEEP state, the no-awaken/
+  prone spell states and the sleep icon. Wired the improved-invisibility branch
+  to the real createEffectCopy + applyEffect — 2 more test groups.
+  FXOpcodes.cpp 34% → 35% (101/377), Actor.cpp 69% → 70%.

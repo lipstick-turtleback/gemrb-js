@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 34% (partial)
+// Readiness: 35% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1004,7 +1004,9 @@ function fxSetInvisible(_o, target, fx, ctx) {
 		case 1: // improved
 			// the originals' improved invisibility spells included two opcodes
 			if (fx.FirstApply && ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
-				ctx.applyImprovedInvisibility?.(target, fx); // CreateEffectCopy/ApplyEffect seam
+				const invisOp = ctx.resolveEffect("State:Invisible");
+				const copy = target.fxqueue?.createEffectCopy(fx, invisOp, 0, 0);
+				if (copy) target.fxqueue.applyEffect(target, copy);
 			}
 			// becomes weak invisibility once detected (Actor.cureInvisibility)
 			target.stateSet(IE.STATE_INVIS2);
@@ -1081,6 +1083,46 @@ function fxSpellDuration(_o, target, fx) {
 			return FX_RESULT.NOT_APPLIED;
 	}
 	return FX_RESULT.APPLIED;
+}
+
+// fx_set_unconscious_state (op 0x27 "State:Sleep", FXOpcodes.cpp:2205) — blood
+// rage / iwd2 elven immunity, the sleep + stand-up animation stance effects,
+// the HELPLESS|SLEEP state and the no-awaken spell states.
+function fxSetUnconscious(owner, target, fx, ctx) {
+	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
+	// elven progeny is immune in iwd2
+	const race = target.getStat(IE.IE_RACE);
+	if (ctx.hasFeature(GFFlags.RULES_3ED) && (race === 2 || race === 3)) return FX_RESULT.NOT_APPLIED;
+	const gameTime = ctx.game?.gameTime ?? 0;
+	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	if (fx.FirstApply) {
+		target.applyEffectCopy(fx, "AnimationStateChange", owner, 0, IE_ANI.SLEEP);
+		const stanceOp = ctx.resolveEffect("AnimationStateChange");
+		const standUp = target.fxqueue?.createEffect(
+			stanceOp,
+			0,
+			IE_ANI.GET_UP,
+			FX_DURATION.DELAY_LIMITED,
+		);
+		if (standUp) {
+			standUp.Duration = Math.trunc((fx.Duration - gameTime) / ticksPerSec);
+			target.fxqueue.applyEffect(target, standUp);
+		}
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
+		target.baseStateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP); // don't awaken on damage
+	} else {
+		target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
+		if (fx.Parameter2 || !ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+			target.setSpellState(OpcodeParams.SS_NOAWAKE);
+			target.extstateSet(IE.EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE);
+		}
+		if (fx.IsVariable) target.setSpellState(OpcodeParams.SS_PRONE);
+		// else the creature is backlisted (original hack to avoid stun-then-death)
+		target.addPortraitIcon(PI.SLEEP);
+	}
+	target.InterruptCasting = true;
+	return FX_RESULT.PERMANENT;
 }
 
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
@@ -1490,6 +1532,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Regenerating", wrap(fxSetRegenerating), 0),
 		makeEffectDesc("State:Blind", wrap(fxSetBlind), 0),
 		makeEffectDesc("State:Invisible", wrap(fxSetInvisible), 0),
+		makeEffectDesc("State:Sleep", wrap(fxSetUnconscious), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

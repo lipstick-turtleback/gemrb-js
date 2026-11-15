@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 69% (partial) / 68% (partial)
+// Readiness: 70% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -24,7 +24,7 @@ import { OpcodeParams } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 import { bg2TimeStruct, ScriptableType, schedule, withinPersonalRange } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION } from "../Effect.js";
+import { FX_DURATION, FX_RESIST } from "../Effect.js";
 import { WS, WSB } from "../GameData.js";
 import { GFFlags } from "../globals.js";
 import { ieStrRef } from "../ie_types.js";
@@ -263,6 +263,7 @@ export class Actor extends Movable {
 		// (chunky-death / animation selection reads it).
 		this.lastDamageType = 0;
 		this.LastDamage = 0; // Actor.h:520 — the numeric damage of the most recent hit
+		this.InterruptCasting = false; // Actor.h — set by sleep/unconscious to break casting
 		// the ArmorClass + ToHitStats combat objects (Actor.h:514–515), owned by the
 		// actor and mirrored into Modified[IE_ARMORCLASS]/[IE_TOHIT]. services may
 		// inject a substitute (tests).
@@ -790,6 +791,27 @@ export class Actor extends Movable {
 		const opcode = queue ? queue.svc().resolveEffect("Cure:Sanctuary") : 0xffffffff;
 		const newfx = queue?.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_PERMANENT);
 		if (newfx) queue.applyEffect(this, newfx);
+	}
+
+	/**
+	 * ApplyEffectCopy (Actor.cpp:11622–11635) — clone an effect under a new
+	 * opcode with the probability/level/save/resistance fields reset, then apply
+	 * it directly. The global core->ApplyEffect immunity wrapper is approximated
+	 * by the queue's direct apply (these copies are self-targeted, no resist).
+	 */
+	applyEffectCopy(oldfx, ref, _owner, param1, param2) {
+		const queue = this.fxqueue;
+		const opcode = queue ? queue.svc().resolveEffect(ref) : 0xffffffff;
+		const newfx = queue?.createEffectCopy(oldfx, opcode, param1, param2);
+		if (newfx) {
+			newfx.ProbabilityRangeMin = 0;
+			newfx.ProbabilityRangeMax = 100;
+			newfx.MinAffectedLevel = 0;
+			newfx.MaxAffectedLevel = 0;
+			newfx.SavingThrowType = 0;
+			newfx.Resistance = FX_RESIST.NO_RESIST_CAN_DISPEL;
+			queue.applyEffect(this, newfx);
+		}
 	}
 
 	/**

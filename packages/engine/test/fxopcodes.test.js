@@ -2275,3 +2275,71 @@ test("State:Poisoned RPD_ENVENOM applies constitution effect (FXOpcodes.cpp:1995
 		"constitution effect applied",
 	);
 });
+
+// ── State:Sleep / ApplyEffectCopy (round 588) ───────────────────────────────
+
+test("State:Sleep bloodrage/elf veto + HELPLESS|SLEEP + no-awaken (FXOpcodes.cpp:2205)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime: 0 },
+		time: { defaultTicksPerSec: 15 },
+		hasFeature: () => false,
+	};
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Sleep");
+	// bloodrage veto
+	const br = wiredActor(reg);
+	br.setSpellState(OpcodeParams.SS_BLOODRAGE);
+	assert.equal(desc.fn(br, br, fx({ FirstApply: 0, TimingMode: 0 })), FX_RESULT.NOT_APPLIED);
+	// normal sleep: state + no-awaken + icon + InterruptCasting
+	const a = wiredActor(reg);
+	const res = desc.fn(a, a, fx({ FirstApply: 0, TimingMode: 0, Parameter2: 0 }));
+	assert.equal(res, FX_RESULT.PERMANENT);
+	assert.ok(a.stateGet(IE.STATE_SLEEP), "sleep state");
+	assert.ok(a.stateGet(IE.STATE_HELPLESS), "helpless state");
+	assert.ok(a.hasSpellState(OpcodeParams.SS_NOAWAKE), "no-awaken spell state");
+	assert.ok(a.portraitStates.has(PI.SLEEP), "sleep icon");
+	assert.equal(a.InterruptCasting, true, "casting interrupted");
+	// iwd2 elf (race 2) immune
+	const elf = wiredActor(reg, {}, { [IE.IE_RACE]: 2 });
+	const iwd2 = { ...ctx, hasFeature: (f) => f === GFFlags.RULES_3ED };
+	assert.equal(
+		buildFxOpcodes(iwd2)
+			.find((d) => d.name === "State:Sleep")
+			.fn(elf, elf, fx({ FirstApply: 0, TimingMode: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("Actor.applyEffectCopy resets probability/level/resistance (Actor.cpp:11622)", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	const oldfx = fx({
+		Opcode: 0,
+		Parameter1: 9,
+		ProbabilityRangeMin: 50,
+		ProbabilityRangeMax: 80,
+		MinAffectedLevel: 3,
+		MaxAffectedLevel: 10,
+		SavingThrowType: 2,
+		Resistance: 1,
+	});
+	let applied = null;
+	const orig = a.fxqueue.applyEffect.bind(a.fxqueue);
+	a.fxqueue.applyEffect = (target, f) => {
+		applied = f;
+		return orig(target, f);
+	};
+	// ConstitutionModifier is registered (opcode 10)
+	a.applyEffectCopy(oldfx, "ConstitutionModifier", null, 5, 0);
+	assert.ok(applied, "effect applied");
+	assert.equal(applied.Opcode, reg.resolveEffect("ConstitutionModifier"));
+	assert.equal(applied.Parameter1, 5);
+	assert.equal(applied.Parameter2, 0);
+	assert.equal(applied.ProbabilityRangeMin, 0);
+	assert.equal(applied.ProbabilityRangeMax, 100);
+	assert.equal(applied.MinAffectedLevel, 0);
+	assert.equal(applied.MaxAffectedLevel, 0);
+	assert.equal(applied.SavingThrowType, 0);
+	assert.equal(applied.Resistance, 3, "NO_RESIST_CAN_DISPEL");
+});
