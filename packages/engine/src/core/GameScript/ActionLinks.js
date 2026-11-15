@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 44% (partial) / 91% (partial)
+// Readiness: 45% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -32,7 +32,9 @@ import { SearchmapPoint } from "../Region.js";
 import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_SECRET } from "../Scriptable/Door.js";
+import { IE_ANI } from "../Scriptable/Movable.js";
 import { IF, MAX_SCRIPTS, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
+import { SPL_FLAGS } from "../Spell.js";
 import {
 	canSee,
 	createItemCore,
@@ -41,8 +43,17 @@ import {
 	paramCopyNoOverride,
 	removeStoreItem,
 	resolveSpellName,
+	resolveSpellNameFromNumber,
 } from "./GSUtils.js";
-import { AC, ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, AF_INSTANT, DSF } from "./ScriptFlags.js";
+import {
+	AC,
+	ACF_PRECOMPILED,
+	AF_ALIVE,
+	AF_BLOCKING,
+	AF_INSTANT,
+	AF_IWD2_OVERRIDE,
+	DSF,
+} from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
 const { ST_ACTOR, ST_DOOR, ST_CONTAINER, ST_GLOBAL } = ScriptableType;
@@ -504,6 +515,267 @@ function createCreatureCore(sender, action, flags, runtime) {
 		ab.setScriptName(action.variable1Parameter); // death variable if it exists (iwd2)
 	}
 	if (flags & CC.COPY) polymorphCopyCore(tmp, ab);
+}
+
+// SpellCore flags (GameScript.h:61–67).
+const SC = Object.freeze({
+	NO_DEAD: 1,
+	RANGE_CHECK: 2,
+	DEPLETE: 4,
+	SETLEVEL: 8,
+	INSTANT: 16,
+	AURA_CHECK: 32,
+	NOINTERRUPT: 64,
+});
+
+/** GetSpellDistance (GSUtils.cpp:2019–2046) — unverified, mechanically translated: */
+function getSpellDistance(spellRes, sender, target, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const spl = gameData?.getSpell(spellRes);
+	if (!spl) return 0;
+	const dist = spl.getCastingDistance(sender);
+	// special return values (0x7fffffff = spell needs no distance, targeting mode 3)
+	if (dist > 0xff000000) return 0x7fffffff;
+	if (target && !(target.x === 0 && target.y === 0)) {
+		const pos = sender.Type === ST_DOOR ? (sender.TrapLaunch ?? sender.Pos) : sender.Pos;
+		return feet2Pixels(dist, angleFromPoints(pos, target));
+	}
+	return 0;
+}
+
+/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — unverified, mechanically translated: */
+function interruptSpellcasting(sender, runtime) {
+	const caster = asActor(sender);
+	if (!caster) return false;
+	// ouch, we got hit
+	if (sender.InterruptCasting) {
+		if (caster.InParty) runtime.displayConstantString?.(HCStrings.SpellDisrupted);
+		else runtime.displayConstantStringName?.(HCStrings.SpellFailed, sender);
+		runtime.displayStringCoreVC?.(sender, runtime.verbalSpellDisrupted, 1 /* DS_CONSOLE */);
+		return true;
+	}
+	// abort casting on invisible or dead targets (some spells target the dead)
+	if (sender.objects.LastSpellTarget) {
+		const target = runtime.matching.game?.getActorByGlobalID(sender.objects.LastSpellTarget);
+		if (!target) return false;
+		const state = target.getStat(IE.IE_STATE_ID);
+		if (!(state & IE.STATE_DEAD) || (state & ~(IE.STATE_PETRIFIED | IE.STATE_FROZEN)) !== state) {
+			return false;
+		}
+		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+		const spl = gameData?.getSpell(sender.SpellResRef, true);
+		if (!spl) return false;
+		const seh = spl.getExtHeader(0);
+		const invalidTarget = seh && seh.Target !== 3 /* TARGET_DEAD */;
+		if (!invalidTarget) return false;
+		if (caster.InParty) runtime.autopause?.(runtime.autopauseNoTarget, caster);
+		caster.setStance(IE_ANI.READY);
+		return true;
+	}
+	return false;
+}
+
+/** SpellCore (GSUtils.cpp:2236–2404) — unverified, mechanically translated: */
+function spellCore(sender, action, flags, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	let spellRes = "";
+	let level = 0;
+	// iwd2 marked spell casting (MARKED_SPELL is 0)
+	if (
+		runtime.hasFeature(GFFlags.RULES_3ED) &&
+		action.int0Parameter === 0 &&
+		!action.resref0Parameter
+	) {
+		if (!sender.objects.LastMarkedSpell) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		spellRes = resolveSpellNameFromNumber(sender.objects.LastMarkedSpell);
+	}
+	if (!spellRes) {
+		const r = resolveSpellName(action, gameData);
+		if (!r.ok) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		spellRes = r.spellRes;
+	}
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) sender.setSpellResRef(spellRes);
+	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
+	if (flags & SC.SETLEVEL)
+		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
+	const act = asActor(sender);
+	if (act && act.immobile()) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	let seeflag = 0;
+	let dist = getSpellDistance(spellRes, sender, null, runtime);
+	if (flags & SC.NO_DEAD && dist !== 0x7fffffff) seeflag = GA.NO_DEAD;
+	const tar = runtime.matching.getStoredActorFromObject(sender, action, seeflag);
+	if (!tar) {
+		action.int2Parameter = 0;
+		sender.releaseCurrentAction();
+		if (act) act.setStance(IE_ANI.READY);
+		return;
+	}
+	dist = getSpellDistance(spellRes, sender, tar.Pos, runtime);
+	if (act) {
+		const target = asActor(tar);
+		const spl = gameData?.getSpell(sender.SpellResRef, true);
+		// make sure we can still see the target
+		if (
+			sender !== tar &&
+			target &&
+			!(flags & SC.NOINTERRUPT) &&
+			((!(spl?.Flags & SPL_FLAGS.TARGETS_INVISIBLE) && target.isInvisibleTo(sender, 7)) ||
+				(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE) ||
+				target.getStat(IE.IE_AVATARREMOVAL))
+		) {
+			sender.releaseCurrentAction();
+			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+			runtime.displayConstantStringName?.(HCStrings.NoSeeNoCast, sender);
+			runtime.autopause?.(runtime.autopauseNoTarget, sender);
+			return;
+		}
+		// move near to target
+		if (flags & SC.RANGE_CHECK && dist !== 0x7fffffff) {
+			if (personalDistance(tar, sender) > dist) {
+				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
+				return;
+			}
+			if (
+				!sender.getCurrentArea()?.isVisibleLOS(sender.SMPos, tar.SMPos) &&
+				!(spl?.Flags & SPL_FLAGS.NO_LOS)
+			) {
+				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
+				return;
+			}
+			if (act.inMove()) return; // finish approach before casting
+		}
+		if (tar !== sender) act.setOrientationFromPoints(act.Pos, tar.Pos, false);
+		act.setModal(Modal.None); // stop doing anything else
+	}
+	if (flags & SC.AURA_CHECK && action.int2Parameter && sender.auraPolluted()) return;
+	sender.CurrentActionInterruptible = false; // guard the casting part
+	let duration;
+	if (!action.int2Parameter) {
+		duration = sender.CurrentActionState--;
+	} else {
+		duration = sender.castSpell(
+			tar,
+			!!(flags & SC.DEPLETE),
+			!!(flags & SC.INSTANT),
+			!!(flags & SC.NOINTERRUPT),
+			level,
+		);
+	}
+	if (sender.Type === ST_DOOR) duration = 0;
+	if (duration === -1) {
+		action.int2Parameter = 0;
+		sender.releaseCurrentAction();
+		return;
+	} else if (duration > 0) {
+		if (action.int2Parameter) {
+			sender.CurrentActionState = duration;
+			action.int2Parameter = 0;
+		}
+		if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime)) {
+			action.int2Parameter = 0;
+			sender.releaseCurrentAction();
+		}
+		return;
+	}
+	if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime)) {
+		action.int2Parameter = 0;
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (sender.objects.LastSpellTarget) {
+		sender.castSpellEnd(level, !!(flags & SC.INSTANT));
+	} else if (!sender.objects.LastTargetPos.isInvalid()) {
+		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	}
+	action.int2Parameter = 0;
+	sender.releaseCurrentAction();
+}
+
+/** SpellPointCore (GSUtils.cpp:2407–2517) — unverified, mechanically translated: */
+function spellPointCore(sender, action, flags, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	let level = 0;
+	const r = resolveSpellName(action, gameData);
+	if (!r.ok) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const spellRes = r.spellRes;
+	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) sender.setSpellResRef(spellRes);
+	if (!sender.CurrentActionTicks) action.int2Parameter = 1;
+	if (flags & SC.SETLEVEL)
+		level = action.resref0Parameter ? action.int0Parameter : action.int1Parameter;
+	const act = asActor(sender);
+	if (act) {
+		if (act.immobile()) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		if (flags & SC.RANGE_CHECK) {
+			const dist = getSpellDistance(spellRes, sender, action.pointParameter, runtime);
+			if (personalDistance(action.pointParameter, sender) > dist) {
+				moveNearerToPoint(sender, action.pointParameter, dist, 2 /* MNT.FinalDistance */, runtime);
+				return;
+			}
+			const spl = gameData?.getSpell(sender.SpellResRef, true);
+			if (
+				!sender
+					.getCurrentArea()
+					?.isVisibleLOS(sender.SMPos, new SearchmapPoint(action.pointParameter)) &&
+				!(spl?.Flags & SPL_FLAGS.NO_LOS)
+			) {
+				moveNearerToPoint(sender, action.pointParameter, dist, 2 /* MNT.FinalDistance */, runtime);
+				return;
+			}
+			if (act.inMove()) return;
+		}
+		act.setOrientationFromPoints(act.Pos, action.pointParameter, false);
+		act.setModal(Modal.None);
+	}
+	if (flags & SC.AURA_CHECK && action.int2Parameter && sender.auraPolluted()) return;
+	sender.CurrentActionInterruptible = false;
+	let duration;
+	if (!action.int2Parameter) {
+		duration = sender.CurrentActionState--;
+	} else {
+		duration = sender.castSpellPoint(
+			action.pointParameter,
+			!!(flags & SC.DEPLETE),
+			!!(flags & SC.INSTANT),
+			!!(flags & SC.NOINTERRUPT),
+			level,
+		);
+	}
+	if (sender.Type === ST_DOOR) duration = 0;
+	if (duration === -1) {
+		sender.releaseCurrentAction();
+		return;
+	} else if (duration > 0) {
+		if (action.int2Parameter) {
+			sender.CurrentActionState = duration;
+			action.int2Parameter = 0;
+		}
+		if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime))
+			sender.releaseCurrentAction();
+		return;
+	}
+	if (!(flags & SC.NOINTERRUPT) && interruptSpellcasting(sender, runtime)) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!sender.objects.LastTargetPos.isInvalid()) {
+		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
+	}
+	sender.releaseCurrentAction();
 }
 
 export const actionLinksBatch = [
@@ -2172,5 +2444,33 @@ export const actionLinksBatch = [
 			actor.addActionInFront(attack);
 		},
 		0,
+	],
+	// Spell (Actions.cpp:2687–2690) — unverified, mechanically translated:
+	[
+		"spell",
+		(sender, action, runtime) =>
+			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	// SpellPoint (Actions.cpp:2693–2696) — unverified, mechanically translated:
+	[
+		"spellpoint",
+		(sender, action, runtime) =>
+			spellPointCore(sender, action, SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	// SpellNoDec (Actions.cpp:2700–2703) — not depleted; unverified, mechanically translated:
+	[
+		"spellnodec",
+		(sender, action, runtime) =>
+			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.AURA_CHECK, runtime),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
+	],
+	// SpellPointNoDec (Actions.cpp:2707–2710) — not depleted; unverified, mechanically translated:
+	[
+		"spellpointnodec",
+		(sender, action, runtime) =>
+			spellPointCore(sender, action, SC.RANGE_CHECK | SC.AURA_CHECK, runtime),
+		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
 ];

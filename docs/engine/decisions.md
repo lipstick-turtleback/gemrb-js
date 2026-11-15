@@ -2151,3 +2151,17 @@ Once bit clear/set via map.getAnimation), StartMovie (playMovie seam + release),
   ForceAttack still needs generateActionDirect exposed on the runtime (it lives on
   ParseText/textCompiler). Verified no dupes/prefix-shadow. Actions.cpp portPercent 43→44
   (~225/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 742: transcription push — spell-casting family (+4 & helpers)
+
+Dedicated SpellCore round. Transcribed the helpers: SC flag constants (GameScript.h:61–67),
+GetSpellDistance (getCastingDistance + 0x7fffffff special + feet2Pixels), InterruptSpellcasting
+(InterruptCasting feedback + dead-target abort with TARGET_DEAD header exception), SpellCore
+(marked-spell resolve, spell-resref set, SC_SETLEVEL, immobile guard, target see/invisible/
+avatar-removal check, range/LOS MoveNearerTo approach, face + modal clear, aura check,
+castSpell duration state machine + castSpellEnd/castSpellPointEnd), and SpellPointCore
+(ground-target variant). Wired +4 spell actions (Spell/SpellPoint/SpellNoDec/SpellPointNoDec,
+AF_BLOCKING|AF_ALIVE|AF_IWD2_OVERRIDE). Fixed an operator-precedence bug in the visibility
+check (grouped the || arms inside the && chain to match upstream). Verified no dupes/
+prefix-shadow (spell shortest first). Actions.cpp portPercent 44→45 (~229/511). Full suite
+(3195) + real-data + lint + web green.
