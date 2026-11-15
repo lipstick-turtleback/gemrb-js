@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 99% (partial)
+// Readiness: 77% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -32,6 +32,7 @@ import { ASI, IE_INV_ITEM } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
 import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
+import { IE_SPL } from "../../core/Spell.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_INNATE,
@@ -3099,6 +3100,83 @@ function fxDither() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_play_movie (op 0x98, FXOpcodes.cpp:4983) — presentation seam.
+function fxPlayMovie(_o, _target, fx, ctx) {
+	ctx.playMovie?.(fx.Resource);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_set_map_note (op 0xfd, FXOpcodes.cpp:7118) — delay if no map.
+function fxSetMapNote(owner, target, fx) {
+	const marker = target ?? owner;
+	const map = marker.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	map.addMapNote?.(fx.Pos, fx.Parameter2, fx.Parameter1);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_remove_map_note (op 0xfe, FXOpcodes.cpp:7129).
+function fxRemoveMapNote(owner, target, fx) {
+	const marker = target ?? owner;
+	const map = marker.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	map.removeMapNote?.(fx.Pos);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_mirror_image (op 0x77, FXOpcodes.cpp:3885) — 2-8 images by caster level
+// (reflection = 1); updates an existing MirrorImageModifier or translates to it.
+function fxMirrorImageSpell(owner, target, fx, ctx) {
+	let images;
+	if (fx.Parameter2) {
+		images = 1; // reflection
+	} else {
+		let level = target.getCasterLevel(IE_SPL.WIZARD);
+		if (!level) level = target.getAnyActiveCasterLevel?.() ?? 0;
+		images = Math.trunc(level / 3) + 2;
+		if (images > 8) images = 8;
+	}
+	const fx2 = target.fxqueue.hasEffect("MirrorImageModifier");
+	if (fx2) {
+		if (fx2.Parameter1 < images) fx2.Parameter1 = images;
+		if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT)
+			fx2.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+		return FX_RESULT.NOT_APPLIED;
+	}
+	fx.Opcode = ctx.resolveEffect("MirrorImageModifier");
+	fx.Parameter1 = images;
+	return fxMirrorImage(owner, target, fx, ctx);
+}
+
+// fx_floattext (op 0x14a, FXOpcodes.cpp:8390) — the cynicism floating text;
+// mode 1 once-per-weapon, 2 random list, 3 verbal constant, default strref.
+function fxFloatText(_o, target, fx, ctx) {
+	switch (fx.Parameter2) {
+		case 1:
+			if (target.extstateGet(IE.EXTSTATE_FLOATTEXTS)) return FX_RESULT.APPLIED;
+			target.extstateSet(IE.EXTSTATE_FLOATTEXTS);
+			if (!fx.Resource) fx.Resource = "CYNICISM";
+			if (fx.Parameter1) {
+				fx.Parameter1--;
+				return FX_RESULT.APPLIED;
+			}
+			fx.Parameter1 = ctx.roll(1, 500, 500);
+			break;
+		case 2:
+			if (target.extstateGet(IE.EXTSTATE_FLOATTEXTS)) {
+				ctx.displayRandomListRef?.(target, fx.Resource);
+			}
+			return FX_RESULT.APPLIED;
+		case 3: // gemrb extension: verbal constant
+			ctx.displayVerbalConstant?.(target, fx.Parameter1);
+			break;
+		default:
+			ctx.displayStringCore?.(target, fx.Parameter1);
+			break;
+	}
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3698,6 +3776,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Spell:Add", wrap(fxAddInnate), 0),
 		makeEffectDesc("StoneSkin2Modifier", wrap(fxGolemStoneskin), 0),
 		makeEffectDesc("Dither", wrap(fxDither), 0),
+		makeEffectDesc("PlayMovie", wrap(fxPlayMovie), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("SetMapNote", wrap(fxSetMapNote), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("RemoveMapNote", wrap(fxRemoveMapNote), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("MirrorImage", wrap(fxMirrorImageSpell), 0),
+		makeEffectDesc("FloatText", wrap(fxFloatText), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

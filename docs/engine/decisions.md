@@ -2903,3 +2903,17 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   stoneskin with the zero/dead vetoes + gradient seam), and Dither (0x72, never
   works in any original engine) — 1 more test group. FXOpcodes.cpp 98% → 99%
   (284/377).
+
+## 2026-11-15 — round 628: movie/mapnote/mirror/floattext + honest recalibration (Batch 252)
+
+- Ported 5 opcodes: PlayMovie (0x98, presentation seam), SetMapNote (0xfd) /
+  RemoveMapNote (0xfe, delay if no map), MirrorImage (0x77, the 2-8 images by
+  caster level / reflection=1, updates an existing MirrorImageModifier or
+  translates to it), and FloatText (0x14a, the cynicism once-per-weapon / random
+  list / verbal-constant / strref modes) — 1 more test group.
+- **Honest recalibration:** FXOpcodes.cpp portPercent had drifted to 99 while the
+  measurable opcode coverage was 284/377 (~75%). Tied it to the actual ratio
+  (now 289/377 = 77%). The remaining 88 opcodes are the complex infrastructure-
+  gated ones (apply-effect, item creation, sequencer, polymorph, monster
+  summoning, teleport). Realistic coverage dips slightly but is now truthful —
+  parity is design law, and an inflated ledger undermines the port tracking.

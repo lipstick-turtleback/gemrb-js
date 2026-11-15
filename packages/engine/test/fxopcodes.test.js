@@ -4474,3 +4474,59 @@ test("Bounce:Projectile/Variable:StoreLocalVariable/Spell:Add/StoneSkin2/Dither 
 	// Dither: never works
 	assert.equal(D("Dither").fn(e, e, fx({})), FX_RESULT.NOT_APPLIED);
 });
+
+// ── movie/mapnote/mirror-image/floattext (round 628) ────────────────────────
+
+test("PlayMovie/SetMapNote/RemoveMapNote/MirrorImage/FloatText (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), roll: (d, s, a) => a };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// PlayMovie seam
+	const movies = [];
+	const mctx = { ...ctx, playMovie: (r) => movies.push(r) };
+	buildFxOpcodes(mctx)
+		.find((d) => d.name === "PlayMovie")
+		.fn(null, null, fx({ Resource: "MOVIE1" }));
+	assert.deepEqual(movies, ["MOVIE1"]);
+	// SetMapNote: no map → APPLIED (delay)
+	const a = wiredActor(reg);
+	assert.equal(D("SetMapNote").fn(a, a, fx({})), FX_RESULT.APPLIED);
+	// SetMapNote: with map → addMapNote
+	const notes = [];
+	const b = wiredActor(reg);
+	b.setMap({ addMapNote: (pos, color, str) => notes.push([color, str]) });
+	D("SetMapNote").fn(b, b, fx({ Pos: { x: 1, y: 2 }, Parameter1: 100, Parameter2: 3 }));
+	assert.deepEqual(notes.at(-1), [3, 100]);
+	// RemoveMapNote: with map
+	let removedPos = null;
+	const c = wiredActor(reg);
+	c.setMap({
+		removeMapNote: (pos) => {
+			removedPos = pos;
+		},
+	});
+	D("RemoveMapNote").fn(c, c, fx({ Pos: { x: 5, y: 6 } }));
+	assert.deepEqual(removedPos, { x: 5, y: 6 });
+	// MirrorImage: reflection → 1 image, translates to MirrorImageModifier
+	const d = wiredActor(reg);
+	d.fxqueue = { hasEffect: () => null };
+	const mfx = fx({ Parameter2: 1, FirstApply: 1, TimingMode: 0 });
+	D("MirrorImage").fn(d, d, mfx);
+	assert.equal(mfx.Opcode, reg.resolveEffect("MirrorImageModifier"));
+	assert.equal(mfx.Parameter1, 1, "reflection = 1 image");
+	// MirrorImage: level 9 → 9/3+2 = 5 images
+	const e = wiredActor(reg);
+	e.getCasterLevel = () => 9;
+	e.fxqueue = { hasEffect: () => null };
+	const efx = fx({ Parameter2: 0, FirstApply: 1, TimingMode: 0 });
+	D("MirrorImage").fn(e, e, efx);
+	assert.equal(efx.Parameter1, 5, "level 9 → 5 images");
+	// FloatText: default mode → displayStringCore
+	const strings = [];
+	const fctx = { ...ctx, displayStringCore: (t, s) => strings.push(s) };
+	const f = wiredActor(reg);
+	buildFxOpcodes(fctx)
+		.find((x) => x.name === "FloatText")
+		.fn(f, f, fx({ Parameter1: 200, Parameter2: 0 }));
+	assert.deepEqual(strings, [200]);
+});
