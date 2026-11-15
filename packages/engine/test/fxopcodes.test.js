@@ -1851,3 +1851,61 @@ test("Cure:Sleep cures state + removes effect/icon + GET_UP stance (FXOpcodes.cp
 	);
 	assert.equal(stance, 17, "GET_UP stance (IE_ANI.GET_UP=17)");
 });
+
+// ── state/cure/protection/fist opcodes (round 581) ──────────────────────────
+
+test("Protection:Turn/NoCircleState/FistHit/FistDamage (FXOpcodes.cpp:7759,7672,7679,7688)", () => {
+	const reg = buildRegistry();
+	// STAT_SET param2
+	const a = wiredActor(reg);
+	stateDesc("Protection:Turn").fn(a, a, fx({ Parameter2: 1 }));
+	assert.equal(a.getStat(IE.IE_NOTURNABLE), 1);
+	const b = wiredActor(reg);
+	stateDesc("NoCircleState").fn(b, b, fx({}));
+	assert.equal(b.getStat(IE.IE_NOCIRCLE), 1);
+	// STAT_MOD
+	for (const [name, stat] of [
+		["FistHitModifier", IE.IE_FISTHIT],
+		["FistDamageModifier", IE.IE_FISTDAMAGE],
+	]) {
+		const c = wiredActor(reg, {}, { [stat]: 4 });
+		stateDesc(name).fn(c, c, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+		assert.equal(c.getStat(stat), 6, name);
+	}
+});
+
+test("Cure:Invisible nondetection/override guards + PST branch (FXOpcodes.cpp:2450)", () => {
+	const reg = buildRegistry();
+	const run = (game, extraState) => {
+		const t = cureTarget(reg);
+		t.a.stateSet(IE.STATE_INVISIBLE);
+		if (extraState) t.a.stateSet(extraState);
+		const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game };
+		buildFxOpcodes(ctx)
+			.find((d) => d.name === "Cure:Invisible")
+			.fn(t.a, t.a, fx({}));
+		return t;
+	};
+	// normal: cures invisible + removes effect
+	let t = run({ stateOverrideFlag: 0, stateOverrideTime: 0 });
+	assert.equal(t.a.stateGet(IE.STATE_INVISIBLE), 0, "invisible cured");
+	assert.ok(t.removed.includes(reg.resolveEffect("State:Invisible")));
+	// nondetection blocks the cure
+	t = run({ stateOverrideFlag: 0, stateOverrideTime: 0 }, IE.STATE_NONDET);
+	assert.ok(t.a.stateGet(IE.STATE_INVISIBLE), "nondetection blocks");
+	// state override blocks
+	t = run({ stateOverrideFlag: 1, stateOverrideTime: 0 });
+	assert.ok(t.a.stateGet(IE.STATE_INVISIBLE), "override flag blocks");
+	// PST branch cures STATE_PST_INVIS
+	const pst = cureTarget(reg);
+	pst.a.stateSet(IE.STATE_PST_INVIS);
+	const pstCtx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { stateOverrideFlag: 0, stateOverrideTime: 0 },
+		hasFeature: (f) => f === GFFlags.PST_STATE_FLAGS,
+	};
+	buildFxOpcodes(pstCtx)
+		.find((d) => d.name === "Cure:Invisible")
+		.fn(pst.a, pst.a, fx({}));
+	assert.equal(pst.a.stateGet(IE.STATE_PST_INVIS), 0, "PST invis cured");
+});

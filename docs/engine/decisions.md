@@ -2383,3 +2383,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Test pins: IE_NUMBEROFATTACKS clamps to MAXIMUM_VALUES[8]=10 and is
   interpreted signed (the APR stat stores half-attacks); the percent path was
   verified with base 100 / value 5 → 5 (encoding would give 10).
+
+## 2026-11-15 — round 581: state/cure/protection/fist opcodes (Batch 205)
+
+- Ported 5 opcodes: Cure:Invisible (0x2f — the nondetection + game
+  state-override guards, PST_STATE_FLAGS uses STATE_PST_INVIS else
+  STATE_INVISIBLE|STATE_INVIS2, removes the State:Invisible effect),
+  Protection:Turn (0x129, IE_NOTURNABLE), NoCircleState (0x11f, IE_NOCIRCLE),
+  FistHitModifier (0x120, IE_FISTHIT) and FistDamageModifier (0x121,
+  IE_FISTDAMAGE) — 2 more test groups. FXOpcodes.cpp 23% → 24% (89/377).

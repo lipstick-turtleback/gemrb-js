@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 23% (partial)
+// Readiness: 24% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -575,6 +575,42 @@ function fxCureSleep(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_cure_invisible_state (op 0x2f, FXOpcodes.cpp:2450) — nondetection and the
+// game state-override block the cure; PST uses a different invisibility bit.
+function fxCureInvisible(_o, target, _fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (!target.stateGet(IE.STATE_NONDET) && !game?.stateOverrideFlag && !game?.stateOverrideTime) {
+		if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS)) target.baseStateCure(IE.STATE_PST_INVIS);
+		else target.baseStateCure(IE.STATE_INVISIBLE | IE.STATE_INVIS2);
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Invisible"));
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_protection_from_turn (op 0x129, FXOpcodes.cpp:7759).
+function fxProtectionTurn(_o, target, fx) {
+	STAT_SET(target, IE.IE_NOTURNABLE, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_no_circle_state (op 0x11f, FXOpcodes.cpp:7672).
+function fxNoCircle(_o, target) {
+	STAT_SET(target, IE.IE_NOCIRCLE, 1);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_fist_to_hit_modifier (op 0x120, FXOpcodes.cpp:7679).
+function fxFistHit(_o, target, fx) {
+	STAT_MOD(target, IE.IE_FISTHIT, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_fist_damage_modifier (op 0x121, FXOpcodes.cpp:7688).
+function fxFistDamage(_o, target, fx) {
+	STAT_MOD(target, IE.IE_FISTDAMAGE, fx);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -984,6 +1020,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Cure:Confusion", wrap(fxCureConfused), 0),
 		makeEffectDesc("Cure:Defrost", wrap(fxCureFrozen), 0),
 		makeEffectDesc("Cure:Sleep", wrap(fxCureSleep), 0),
+		makeEffectDesc("Cure:Invisible", wrap(fxCureInvisible), 0),
 		// --- portrait icons ---
 		makeEffectDesc("Icon:Display", wrap(fxDisplayPortraitIcon), 0),
 		makeEffectDesc("Icon:Disable", wrap(fxDisablePortraitIcon), 0),
@@ -1017,6 +1054,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("CanUseAnyItem", wrap(fxCanUseAnyItem), 0),
 		makeEffectDesc("AlwaysBackstab", wrap(fxAlwaysBackstab), 0),
 		makeEffectDesc("AttacksPerRoundModifier", wrap(fxAttacksPerRound), 0),
+		makeEffectDesc("Protection:Turn", wrap(fxProtectionTurn), 0),
+		makeEffectDesc("NoCircleState", wrap(fxNoCircle), 0),
+		makeEffectDesc("FistHitModifier", wrap(fxFistHit), 0),
+		makeEffectDesc("FistDamageModifier", wrap(fxFistDamage), 0),
 		makeEffectDesc("OpenLocksModifier", wrap(makeBaseOrStatModifier(IE.IE_LOCKPICKING)), UNDO),
 		makeEffectDesc("FindTrapsModifier", wrap(makeBaseOrStatModifier(IE.IE_TRAPS)), UNDO),
 		makeEffectDesc("PickPocketsModifier", wrap(makeBaseOrStatModifier(IE.IE_PICKPOCKET)), UNDO),
