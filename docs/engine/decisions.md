@@ -1631,3 +1631,14 @@ shadows skill check with lightness/shadowdancer/crelight). ISMONK/ISTHIEF/EA_*/S
 ACT_STEALTH constants inlined with cites. Full suite (3195) + lint + web build stay green.
 Actor.cpp portPercent 94→95. Running totals: 388 mechanical ports, 45 untouched stubs
 (all in Actor.js).
+
+## 2026-11-15 — round 699: bulk mechanical translation — Actor (batch 16, UMD/turn/anim)
+
+Continued the Actor bulk translation (owner strategy). **5 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): TryUsingMagicDevice (UMD skill check with backlash damage), UseItemPoint
+(use quick item at a point with aura/charge/projectile), TryToHideIWD2 (hide + move
+silently checks vs observers), Turn (turn undead panic/destroy/control), SetAnimationID
+(avatar swap + palette recovery + movement rate). GEN_UNDEAD/DNJ_BIRD/IE_ANI/TriggerEntry
+used with cites. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
+95→96. Running totals: 393 mechanical ports, 40 untouched stubs (all in Actor.js).

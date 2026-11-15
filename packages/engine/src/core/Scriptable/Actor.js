@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 95% (partial) / 68% (partial)
+// Readiness: 96% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4866,9 +4866,74 @@ export class Actor extends Movable {
 		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
 	}
 
-	/** SetAnimationID (Actor.cpp) — STUB, not yet ported. */
+	/** SetAnimationID (Actor.cpp:347–433) — mechanical port, unverified (avatar swap + palette + speed). */
 	setAnimationID(animID) {
-		console.warn("not implemented: Actor.SetAnimationID");
+		console.warn("unverified, mechanically translated: Actor.SetAnimationID");
+		// if the palette is locked, then it will be transferred to the new animation
+		let recover = null;
+		let paletteResRef = "";
+		this.clearCurrentStanceAnims();
+		const oldAnims = this.getAnims?.();
+		if (oldAnims) {
+			if (oldAnims.lockPalette) recover = oldAnims.PartPalettes?.[0 /* PaletteType::MAIN */];
+			// take ownership so the palette won't be deleted
+			if (recover) {
+				paletteResRef = oldAnims.PaletteResRef?.[0] ?? "";
+				if (recover.isNamed?.()) recover = this.services.gameData?.getPalette?.(paletteResRef);
+			}
+		}
+		// hacking PST no palette
+		if (this.services.hasFeature?.(GFFlags.ONE_BYTE_ANIMID) && (animID & 0xf000) === 0xe000) {
+			this.BaseStats[IE.IE_COLORCOUNT] = 0;
+		}
+		const anims = this.services.createCharAnimations?.(
+			animID & 0xffff,
+			this.BaseStats[IE.IE_ARMOR_TYPE],
+		);
+		if (!anims || !anims.ResRefBase) {
+			this.anims = null;
+			return;
+		}
+		this.anims = anims;
+		anims.setOffhandRef?.(this.ShieldRef);
+		anims.setHelmetRef?.(this.HelmetRef);
+		anims.setWeaponRef?.(this.WeaponRef);
+		// if we have a recovery palette, then set it back
+		anims.PartPalettes ??= [];
+		anims.PartPalettes[0] = recover;
+		if (recover) {
+			anims.lockPalette = true;
+			anims.PaletteResRef ??= [];
+			anims.PaletteResRef[0] = paletteResRef;
+		}
+		// bird animations are not hindered by searchmap (space 0 in avatars.2da)
+		if ((anims.getCircleSize?.() ?? 0) !== 0) this.BaseStats[IE.IE_DONOTJUMP] = 0;
+		else this.BaseStats[IE.IE_DONOTJUMP] = DNJ.BIRD;
+		this.setCircleSize();
+		anims.setColors?.(this.BaseStats.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
+		// PST and EE 2.0+ use an ini to define animation data, including walk and run speed
+		this.setBase(IE.IE_MOVEMENTRATE, 9); // just a fallback
+		if (this.services.hasFeature?.(GFFlags.RESDATA_INI)) {
+			this.setSpeed(false);
+			return;
+		}
+		// handle default speed and per-animation overrides
+		let row = -1;
+		const extspeed = this.services.gameData?.loadTable?.("moverate", true);
+		if (extspeed) {
+			const animHex = `0x${animID.toString(16).padStart(4, "0")}`;
+			row = extspeed.findTableValue?.(0, animHex) ?? -1;
+			if (row !== -1) {
+				const rate = extspeed.queryFieldSigned(row, 1);
+				this.setBase(IE.IE_MOVEMENTRATE, rate);
+			}
+		}
+		if (row === -1) {
+			const anim = anims.getAnimation?.(IE_ANI.WALK, 0 /* S */);
+			if (anim) this.setBase(IE.IE_MOVEMENTRATE, anim[0]?.getFrameCount?.() ?? 9);
+		}
+		// set internal speed too, since we may need it in the same tick (eg. csgolem in the bg2 intro)
+		this.setSpeed(false);
 	}
 
 	/** SetBaseAPRandAB (Actor.cpp:6731–6784) — mechanical port, unverified (IWD2 BAB/APR from classes). */
@@ -5542,21 +5607,151 @@ export class Actor extends Movable {
 		return true;
 	}
 
-	/** TryToHideIWD2 (Actor.cpp) — STUB, not yet ported. */
+	/** TryToHideIWD2 (Actor.cpp:11171–11243) — mechanical port, unverified (hide + move silently checks). */
 	tryToHideIWD2() {
-		console.warn("not implemented: Actor.TryToHideIWD2");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.TryToHideIWD2");
+		let flags = GA.NO_DEAD | GA.NO_NEUTRAL | GA.NO_SELF | GA.NO_UNSCHEDULED;
+		const ea = this.getSafeStat(IE.IE_EA);
+		if (ea >= 200 /* EA_EVILCUTOFF */) flags |= GA.NO_ENEMY;
+		else if (ea <= IE.EA_GOODCUTOFF) flags |= GA.NO_ALLY;
+		const neighbours =
+			this.area?.getAllActorsInRadius?.(this.Pos, flags, this.getVisualRange() / 2, this) ?? [];
+		const roll = this.luckyRoll(1, 20, this.getArmorSkillPenalty(0));
+		let targetDC = 0;
+		// visibility check, you can try hiding while enemies are nearby
+		let skill = this.getSkill(IE.IE_HIDEINSHADOWS);
+		for (const toCheck of neighbours) {
+			if (toCheck.getStat(IE.IE_STATE_ID) & IE.STATE_CANTSEE) continue;
+			// additional visual range check from the perspective of the observer
+			if (!this.services.withinRange?.(toCheck, this.Pos, toCheck.getVisualRange() / 2)) continue;
+			// racial bonus (crehidemd.2da) — we use their search skill directly
+			targetDC =
+				toCheck.getStat(IE.IE_CLASSLEVELSUM) +
+				toCheck.getAbilityBonus(IE.IE_WIS) +
+				toCheck.getStat(IE.IE_SEARCH);
+			const seen = skill < roll + targetDC;
+			if (seen) {
+				this.services.hideFailed?.(this, 1, skill, roll, targetDC);
+				return false;
+			}
+			this.services.displayRollStringName?.(this.services.roll2, this, skill, targetDC, roll);
+		}
+		// we're stationary, so no need to check if we're making movement sounds
+		if (!this.inMove?.()) return true;
+		// separate move silently check
+		skill = this.getSkill(IE.IE_STEALTH);
+		for (const toCheck of neighbours) {
+			if (
+				toCheck.hasSpellState?.(OpcodeParams.SS_DEAF) ||
+				toCheck.getStat(IE.IE_STATE_ID) & IE.STATE_CANTLISTEN
+			)
+				continue;
+			// NOTE: pretending there is no hearing range, just as in the original
+			targetDC =
+				toCheck.getStat(IE.IE_CLASSLEVELSUM) +
+				toCheck.getAbilityBonus(IE.IE_WIS) +
+				toCheck.getStat(IE.IE_SEARCH);
+			const heard = skill < roll + targetDC;
+			if (heard) {
+				this.services.hideFailed?.(this, 2, skill, roll, targetDC);
+				return false;
+			}
+			this.services.displayRollStringName?.(this.services.roll0, this, skill, targetDC, roll);
+		}
+		return true;
 	}
 
-	/** TryUsingMagicDevice (Actor.cpp) — STUB, not yet ported. */
+	/** TryUsingMagicDevice (Actor.cpp:9441–9481) — mechanical port, unverified (UMD skill check). */
 	tryUsingMagicDevice(item, header) {
-		console.warn("not implemented: Actor.TryUsingMagicDevice");
+		console.warn("unverified, mechanically translated: Actor.TryUsingMagicDevice");
+		if (!this.requiresUMD(item)) return true;
+		// single class thief/bard (or useless mixin); must have positive skill to get this far
+		const skill = this.getSkill(IE.IE_MAGICDEVICE); // includes the charisma mod
+		const roll = this.luckyRoll(1, 20, 0);
+		// wands use effects directly -> fx.Power; scrolls use fx_cast_spell -> fx.Parameter1
+		const effects = item.getExtHeader?.(header)?.features ?? [];
+		const fx = effects[0];
+		let level = fx?.Parameter1 ?? 0;
+		if (fx?.Power) level = fx.Power;
+		// the string seems to be true in the original, which is also much more lenient
+		const success = skill + roll >= level + 20;
+		this.services.displayRollStringName?.(
+			this.services.roll14,
+			this,
+			skill + roll,
+			level + 20,
+			level,
+		);
+		if (success) {
+			if (this.services.hasFeedback?.(this.services.ftCasting)) {
+				this.services.displayStringName?.(this.services.mdSuccess, this);
+			}
+			return true;
+		}
+		// don't play with powers you don't comprehend!
+		if (this.services.hasFeedback?.(this.services.ftCasting)) {
+			this.services.displayStringName?.(this.services.mdFail, this);
+		}
+		this.damage(this.services.roll?.(level, 6, 0) ?? 0, DAMAGE.MAGIC, null);
 		return false;
 	}
 
-	/** Turn (Actor.cpp) — STUB, not yet ported. */
+	/** Turn (Actor.cpp:5387–5453) — mechanical port, unverified (turn undead panic/destroy/control). */
 	turn(cleric, turnlevel) {
-		console.warn("not implemented: Actor.Turn");
+		console.warn("unverified, mechanically translated: Actor.Turn");
+		if (!turnlevel) return;
+		// determine if we see the cleric (distance)
+		if (!this.services.canSee?.(cleric, this, true, GA.NO_DEAD)) return;
+		const turnPanicLevelMod = this.services.gameData?.getMiscRule?.("TURN_PANIC_LVL_MOD") ?? 0;
+		const turnDeathLevelMod = this.services.gameData?.getMiscRule?.("TURN_DEATH_LVL_MOD") ?? 0;
+		let evilcleric = false;
+		if (cleric && this.services.idAlignment?.(cleric, this.services.alEvil)) evilcleric = true;
+		let level = this.getXPLevel(true);
+		const tl = turnlevel + RAND(0, 3);
+		// this is safely hardcoded i guess
+		if (this.Modified[IE.IE_GENERAL] !== IE.GEN_UNDEAD) {
+			level = this.services.getPaladinLevel?.(this) ?? 0;
+			if (!(evilcleric && level)) return;
+			this.addTrigger(new TriggerEntry(this.services.triggerTurnedby, cleric.getGlobalID()));
+			if (tl >= level + turnDeathLevelMod) {
+				if (this.services.gameData?.exists?.("panic", this.services.ieSplClassId)) {
+					this.services.applySpell?.("panic", this, cleric, level);
+				} else {
+					this.panic(cleric, 1 /* PanicMode::RunAway */);
+				}
+			}
+			return;
+		}
+		// determine alignment (if equals, then no turning)
+		this.addTrigger(new TriggerEntry(this.services.triggerTurnedby, cleric.getGlobalID()));
+		// determine panic or destruction/control
+		if (tl >= level + turnDeathLevelMod) {
+			if (evilcleric) {
+				let fx = this.fxqueue.createEffect?.(
+					this.services.controlCreatureRef,
+					IE.GEN_UNDEAD,
+					3,
+					FX_DURATION.INSTANT_LIMITED,
+				);
+				if (!fx)
+					fx = this.fxqueue.createEffect?.(
+						this.services.controlUndeadRef,
+						IE.GEN_UNDEAD,
+						3,
+						FX_DURATION.INSTANT_LIMITED,
+					);
+				if (fx) {
+					fx.Duration = (this.services.roundSec ?? 6) * 10;
+					fx.Target = this.services.fxTargetPreset;
+					this.services.applyEffect?.(fx, this, cleric);
+					return;
+				}
+				// fallthrough for bg1
+			}
+			this.die?.(cleric);
+		} else if (tl >= level + turnPanicLevelMod) {
+			this.panic(cleric, 1 /* PanicMode::RunAway */);
+		}
 	}
 
 	/** UnlockPalette (Actor.cpp:2313–2318) — mechanical port, unverified. */
@@ -5783,9 +5978,52 @@ export class Actor extends Movable {
 		return false;
 	}
 
-	/** UseItemPoint (Actor.cpp) — STUB, not yet ported. */
+	/** UseItemPoint (Actor.cpp:9488–9537) — mechanical port, unverified (use quick item at a point). */
 	useItemPoint(slot, header, target, flags) {
-		console.warn("not implemented: Actor.UseItemPoint");
+		console.warn("unverified, mechanically translated: Actor.UseItemPoint");
+		const item = this.inventory.getSlotItem(slot);
+		if (!item) return false;
+		// HACK: disable use when stunned (remove if stunned/petrified/etc actors stop running scripts)
+		if (this.immobile()) return false;
+		// only one potion/wand per round
+		if (!(flags & this.services.uiNoAura) && this.auraPolluted?.()) return false;
+		const itemRef = item.ItemResRef;
+		const itm = this.services.gameData?.getItem(itemRef, true);
+		if (!itm) return false; // quick item slot contains invalid item resref
+		if (!this.tryUsingMagicDevice(itm, header)) {
+			this.chargeItem(
+				slot,
+				header,
+				item,
+				itm,
+				flags & this.services.uiSilent,
+				!(flags & this.services.uiNoCharge),
+			);
+			this.AuraCooldown = this.services.attackRoundSize ?? 6;
+			return false;
+		}
+		// item is depleted for today
+		if (itm.useCharge?.(item.Usages, header, false) === 1 /* CHG_DAY */) return false;
+		const pro = itm.getProjectile?.(this, header, target, slot, flags & this.services.uiMiss);
+		this.chargeItem(
+			slot,
+			header,
+			item,
+			itm,
+			flags & this.services.uiSilent,
+			!(flags & this.services.uiNoCharge),
+		);
+		if (!(flags & this.services.uiNoAura)) this.AuraCooldown = this.services.attackRoundSize ?? 6;
+		this.resetCommentTime();
+		if (pro) {
+			pro.setCaster?.(
+				this.getGlobalID(),
+				this.services.gameData?.getMiscRule?.("ITEM_CASTERLEVEL") ?? 0,
+			);
+			this.setOrientation?.(this.Pos, target, false);
+			this.getCurrentArea()?.addProjectile?.(pro, this.Pos, target);
+			return true;
+		}
 		return false;
 	}
 
