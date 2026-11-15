@@ -2647,3 +2647,14 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - Charm EA law pinned: a non-party target charmed by a GOOD caster becomes
   EA_CHARMED, but charmed by an ENEMY caster stays EA_ENEMY; party members become
   EA_CHARMEDPC/EA_CHARMED by caster allegiance.
+
+## 2026-11-15 — round 603: imprisonment opcodes (Batch 227)
+
+- Ported fx_imprisonment (op 0xd3, FXOpcodes.cpp:6020 — the (fake) familiar
+  IsVariable special-casing: 1 removes the actor, 2 kills + neutralizes,
+  3 neutralizes, else clears the game familiar block + removes; then avatar
+  removal, the PRISON icon, SendDiedTrigger, stop, and LeaveParty for party
+  members) and fx_freedom (op 0xd4 Cure:Imprisonment — removes the imprisonment
+  and maze effects). Added the Actor.sendDiedTrigger seam (the neighbour
+  notification + ally morale hit is a later slice) — 2 more test groups.
+  FXOpcodes.cpp 54% → 55% (143/377).

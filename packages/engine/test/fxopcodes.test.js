@@ -3010,3 +3010,45 @@ test("State:Charmed bloodrage veto + EA modes (FXOpcodes.cpp:1141)", () => {
 	desc.fn(owner, c, fx({ Parameter2: 3, FirstApply: 1 }));
 	assert.equal(c.getBase(IE.IE_EA), IE.EA_ENEMY, "dire charm hostile base EA");
 });
+
+// ── State:Imprisonment + Cure:Imprisonment (round 603) ──────────────────────
+
+test("State:Imprisonment avatar removal + familiar special-casing (FXOpcodes.cpp:6020)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game: { leaveParty: () => {} } };
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Imprisonment");
+	// normal imprisonment
+	const a = wiredActor(reg);
+	let died = 0,
+		stopped = 0;
+	a.sendDiedTrigger = () => died++;
+	a.stop = () => stopped++;
+	const res = desc.fn(a, a, fx({ IsVariable: 0 }));
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(a.getStat(IE.IE_AVATARREMOVAL), 1, "avatar removed");
+	assert.ok(a.portraitStates.has(PI.PRISON), "prison icon");
+	assert.equal(died, 1, "died trigger sent");
+	assert.equal(stopped, 1, "stopped");
+	// familiar IsVariable=1 → removeActor, NOT_APPLIED
+	const fam = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_FAMILIAR });
+	let removedActor = 0;
+	fam.setMap({ removeActor: () => removedActor++ });
+	assert.equal(desc.fn(fam, fam, fx({ IsVariable: 1 })), FX_RESULT.NOT_APPLIED);
+	assert.equal(removedActor, 1, "familiar removed");
+	// familiar IsVariable=2 → dead + neutral
+	const fam2 = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_FAMILIAR });
+	assert.equal(desc.fn(fam2, fam2, fx({ IsVariable: 2 })), FX_RESULT.NOT_APPLIED);
+	assert.ok(fam2.stateGet(IE.STATE_DEAD), "familiar dead");
+	assert.equal(fam2.getBase(IE.IE_EA), IE.EA_NEUTRAL, "familiar neutral");
+});
+
+test("Cure:Imprisonment frees imprisonment + maze (FXOpcodes.cpp:6051)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const t = cureTarget(reg);
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Cure:Imprisonment")
+		.fn(t.a, t.a, fx({}));
+	assert.ok(t.removed.includes(reg.resolveEffect("State:Imprisonment")));
+	assert.ok(t.removed.includes(reg.resolveEffect("Maze")));
+});

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 54% (partial)
+// Readiness: 55% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1704,6 +1704,47 @@ function fxSetCharmed(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT; // don't stick if permanent
 }
 
+// fx_imprisonment (op 0xd3, FXOpcodes.cpp:6020) — avatar removal + portrait icon;
+// odd special-casing for (fake) familiars via IsVariable.
+function fxImprisonment(_o, target, fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (target.getBase(IE.IE_EA) === IE.EA_FAMILIAR) {
+		if (fx.IsVariable === 1) {
+			target.getCurrentArea()?.removeActor(target);
+			return FX_RESULT.NOT_APPLIED;
+		} else if (fx.IsVariable === 2) {
+			target.baseStateSet(IE.STATE_DEAD);
+			target.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+			target.setPersistent(-1);
+			return FX_RESULT.NOT_APPLIED;
+		} else if (fx.IsVariable === 3) {
+			target.setBase(IE.IE_EA, IE.EA_NEUTRAL);
+			target.setPersistent(-1);
+		} else {
+			if (game) {
+				game.familiarBlock = false;
+				game.FamiliarOwner = 0;
+			}
+			target.getCurrentArea()?.removeActor(target);
+			return FX_RESULT.NOT_APPLIED;
+		}
+	}
+	STAT_SET(target, IE.IE_AVATARREMOVAL, 1);
+	target.addPortraitIcon(PI.PRISON);
+	target.sendDiedTrigger();
+	target.stop();
+	if (target.InParty) game?.leaveParty(target);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_freedom (op 0xd4 "Cure:Imprisonment", FXOpcodes.cpp:6051) — free from
+// imprisonment and maze.
+function fxFreedom(_o, target, _fx, ctx) {
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Imprisonment"));
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("Maze"));
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2152,6 +2193,8 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("PowerWordStun", wrap(fxPowerWordStun), 0),
 		makeEffectDesc("State:Charmed", wrap(fxSetCharmed), EFFECT_FLAGS.NO_LEVEL_CHECK),
 		makeEffectDesc("ControlCreature", wrap(fxSetCharmed), 0),
+		makeEffectDesc("State:Imprisonment", wrap(fxImprisonment), 0),
+		makeEffectDesc("Cure:Imprisonment", wrap(fxFreedom), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

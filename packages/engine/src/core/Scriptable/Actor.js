@@ -1739,6 +1739,11 @@ export class Actor extends Movable {
 		this.services.panic?.(this, attacker, mode, extraFeedback);
 	}
 
+	/** SendDiedTrigger (Actor.cpp:5539) — notify neighbours + ally morale hit; rides a seam. */
+	sendDiedTrigger() {
+		this.services.sendDiedTrigger?.(this);
+	}
+
 	/**
 	 * Resurrect (Actor.cpp:5455–5508) — revive a dead actor at 1 HP (the resurrect
 	 * spell sets max HP in a separate effect), reset the death variable, emerge.
