@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 80% (partial)
+// Readiness: 81% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3328,6 +3328,37 @@ function fxApplyEffectItemType(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_puppet_marker (op 0x108, FXOpcodes.cpp:6881) — link a puppet to its master;
+// selfdestruct if the master is gone/dead.
+function fxPuppetMarker(_o, target, fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	const master = game?.getActorByGlobalID(fx.Parameter1);
+	if (!master || master.Modified[IE.IE_STATE_ID] & IE.STATE_DEAD) {
+		target.destroySelf?.();
+		return FX_RESULT.NOT_APPLIED;
+	}
+	STAT_SET(target, IE.IE_PUPPETMASTERTYPE, fx.Parameter2);
+	STAT_SET(target, IE.IE_PUPPETMASTERID, fx.Parameter1);
+	// seen in PrevStats after an update in Master
+	master.setStat(IE.IE_PUPPETID, target.getGlobalID(), 0);
+	master.setStat(IE.IE_PUPPETTYPE, fx.Parameter2, 0);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_store_spell_sequencer (op 0x100 "Sequencer:Store", FXOpcodes.cpp:7153) —
+// the sequencer portrait icon + deplete the stored spells on first apply.
+function fxStoreSpellSequencer(_o, target, fx, ctx) {
+	target.addPortraitIcon(PI.SEQUENCER);
+	if (fx.FirstApply && fx.Parameter3) {
+		const book = target.spellbook ?? target.services.spellbook;
+		const exists = ctx.gameData?.exists?.bind(ctx.gameData);
+		for (const res of [fx.Resource, fx.Resource2, fx.Resource3, fx.Resource4]) {
+			if (exists?.(res, 0x3ee /* IE_SPL_CLASS_ID */)) book.haveSpell(res, HS_DEPLETE);
+		}
+	}
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3943,6 +3974,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("SwapHP", wrap(fxSwapHP), 0),
 		makeEffectDesc("ApplyEffectItem", wrap(fxApplyEffectItem), 0),
 		makeEffectDesc("ApplyEffectItemType", wrap(fxApplyEffectItemType), 0),
+		makeEffectDesc("PuppetMarker", wrap(fxPuppetMarker), 0),
+		makeEffectDesc("Sequencer:Store", wrap(fxStoreSpellSequencer), EFFECT_FLAGS.TAMING),
+		makeEffectDesc("SetMeleeEffect", wrap(fxGenericEffect), 0),
+		makeEffectDesc("SetRangedEffect", wrap(fxGenericEffect), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

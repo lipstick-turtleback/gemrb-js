@@ -2946,3 +2946,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   apply spell if the target has the item), ApplyEffectItemType (0xb7, by item
   type, immunities unchecked) — 1 more test group. Crossed 300 registered
   opcodes. FXOpcodes.cpp 300/377 (80%).
+
+## 2026-11-15 — round 632: puppet-marker/sequencer-store (Batch 256)
+
+- Ported 4 opcodes: PuppetMarker (0x108, links a puppet to its master via
+  PUPPETMASTERTYPE/ID + the master's PUPPETID/TYPE, selfdestruct if the master is
+  gone/dead), Sequencer:Store (0x100, the SEQUENCER portrait icon + deplete the
+  four stored spells on first apply via the exists check), and the generics
+  SetMeleeEffect/SetRangedEffect — 1 more test group. FXOpcodes.cpp 304/377 (81%).

@@ -4730,3 +4730,62 @@ test("SlowPoison RPD modes + SwapHP + ApplyEffectItem/ItemType (FXOpcodes.cpp)",
 	);
 	assert.deepEqual(spells, ["SPWI1", "SPWI2"]);
 });
+
+// ── puppet-marker/sequencer-store/melee-ranged-effect (round 632) ───────────
+
+test("PuppetMarker/Sequencer:Store/SetMeleeEffect/SetRangedEffect (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// PuppetMarker: master gone → destroySelf
+	const a = wiredActor(reg);
+	let destroyed = 0;
+	a.destroySelf = () => destroyed++;
+	const gctx = { ...ctx, game: { getActorByGlobalID: () => null } };
+	assert.equal(
+		buildFxOpcodes(gctx)
+			.find((d) => d.name === "PuppetMarker")
+			.fn(a, a, fx({ Parameter1: 99 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(destroyed, 1);
+	// PuppetMarker: master alive → stats linked
+	const master = wiredActor(reg);
+	const puppet = wiredActor(reg);
+	puppet.getGlobalID = () => 42;
+	const mctx = { ...ctx, game: { getActorByGlobalID: () => master } };
+	assert.equal(
+		buildFxOpcodes(mctx)
+			.find((d) => d.name === "PuppetMarker")
+			.fn(puppet, puppet, fx({ Parameter1: 7, Parameter2: 1 })),
+		FX_RESULT.APPLIED,
+	);
+	assert.equal(puppet.getStat(IE.IE_PUPPETMASTERID), 7);
+	assert.equal(master.getStat(IE.IE_PUPPETID), 42);
+	assert.equal(master.getStat(IE.IE_PUPPETTYPE), 1);
+	// Sequencer:Store: icon + deplete
+	const depleted = [];
+	const b = wiredActor(reg);
+	b.spellbook = { haveSpell: (r) => depleted.push(r) };
+	const sctx = { ...ctx, gameData: { exists: (res) => !!res } };
+	buildFxOpcodes(sctx)
+		.find((d) => d.name === "Sequencer:Store")
+		.fn(
+			b,
+			b,
+			fx({
+				FirstApply: 1,
+				Parameter3: 1,
+				Resource: "SPWI1",
+				Resource2: "SPWI2",
+				Resource3: "",
+				Resource4: "",
+			}),
+		);
+	assert.ok(b.portraitStates.has(PI.SEQUENCER));
+	assert.deepEqual(depleted, ["SPWI1", "SPWI2"]);
+	// SetMeleeEffect/SetRangedEffect: generic
+	const c = wiredActor(reg);
+	assert.equal(D("SetMeleeEffect").fn(c, c, fx({})), FX_RESULT.APPLIED);
+	assert.equal(D("SetRangedEffect").fn(c, c, fx({})), FX_RESULT.APPLIED);
+});
