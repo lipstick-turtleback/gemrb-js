@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 70% (partial) / 91% (partial)
+// Readiness: 71% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3751,6 +3751,65 @@ export const actionLinksBatch = [
 				scr.walkTo(tar.Pos, 0, runtime.maxOperatingDistance ?? 40);
 			}
 			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// FollowObjectFormation (Actions.cpp:7229–7257) — unverified, mechanically translated:
+	[
+		"followobjectformation",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (!gc) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const scr = asActor(sender);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const actor = asActor(runtime.matching.getStoredActorFromObject(sender, action));
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			scr.objects.LastFollowed = actor.getGlobalID();
+			scr.FollowOffset = gc.getFormationOffset(action.int0Parameter, action.int1Parameter);
+			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
+				scr.walkTo(actor.Pos, 0, 1);
+			}
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// Formation (Actions.cpp:7260–7284) — walk to a formation offset of target; unverified, mechanically translated:
+	[
+		"formation",
+		(sender, action, runtime) => {
+			const gc = runtime.gameControl;
+			if (!gc) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const scr = asActor(sender);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action);
+			if (!tar) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const offset = gc.getFormationOffset(action.int0Parameter, action.int1Parameter);
+			const followOffset = { x: offset.x + tar.Pos.x, y: offset.y + tar.Pos.y };
+			if (
+				!scr.inMove() ||
+				scr.Destination.x !== followOffset.x ||
+				scr.Destination.y !== followOffset.y
+			) {
+				scr.walkTo(followOffset, 0, 1);
+			}
 		},
 		0,
 	],

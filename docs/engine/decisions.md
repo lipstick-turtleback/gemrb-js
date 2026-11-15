@@ -2363,3 +2363,10 @@ ProtectObject (objects.LastFollowed/LastProtectee + target LastProtector, Follow
 walkTo with runtime.maxOperatingDistance=40/120). GlobalSetGlobal already registered (skipped).
 Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 69→70 (~328/511).
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 767: transcription push — formation batch (+2)
+
+Transcribed +2 unchecked handlers: FollowObjectFormation (gameControl.getFormationOffset into
+FollowOffset + walkTo target), Formation (getFormationOffset + target.Pos → walkTo the absolute
+offset point). Occurrence-count dup check + prefix audit clean. Actions.cpp portPercent 70→71
+(~330/511). Full suite (3195) + real-data + lint + web green.
