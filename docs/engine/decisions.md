@@ -2917,3 +2917,11 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   gated ones (apply-effect, item creation, sequencer, polymorph, monster
   summoning, teleport). Realistic coverage dips slightly but is now truthful —
   parity is design law, and an inflated ledger undermines the port tracking.
+
+## 2026-11-15 — round 629: timestop/disintegrate/farsee (Batch 253)
+
+- Ported 3 opcodes: Timestop (0xe7, halves the remaining duration then
+  Game.TimeStop), Disintegrate (0x10c, the chunking-disabled veto + IDS match
+  converting to a Death opcode with Parameter2 0x200), and Farsee (0xef, visual-
+  range map-chunk reveal with the party EF_SHOWMAP=2 window branch and the
+  unexplored-point guard) — 1 more test group. FXOpcodes.cpp 292/377 (77%).

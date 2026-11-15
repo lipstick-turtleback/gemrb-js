@@ -4530,3 +4530,67 @@ test("PlayMovie/SetMapNote/RemoveMapNote/MirrorImage/FloatText (FXOpcodes.cpp)",
 		.fn(f, f, fx({ Parameter1: 200, Parameter2: 0 }));
 	assert.deepEqual(strings, [200]);
 });
+
+// ── timestop/disintegrate/farsee (round 629) ────────────────────────────────
+
+test("Timestop/Disintegrate/Farsee (FXOpcodes.cpp:6439,6899,6919)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// Timestop: halve remaining duration
+	let stopped = null;
+	const tctx = {
+		...ctx,
+		game: {
+			gameTime: 100,
+			timeStop: (t, end) => {
+				stopped = end;
+			},
+		},
+	};
+	const a = wiredActor(reg);
+	buildFxOpcodes(tctx)
+		.find((d) => d.name === "Timestop")
+		.fn(a, a, fx({ Duration: 200 }));
+	assert.equal(stopped, 150, "(200-100)/2+100");
+	// Disintegrate: chunking veto
+	const b = wiredActor(reg, {}, { [IE.IE_DISABLECHUNKING]: 1 });
+	assert.equal(D("Disintegrate").fn(b, b, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
+	// Disintegrate: IDS match (value 0) → Death 0x200
+	const c = wiredActor(reg);
+	const cfx = fx({ Parameter1: 0, Parameter2: 0 });
+	assert.equal(D("Disintegrate").fn(c, c, cfx), FX_RESULT.APPLIED);
+	assert.equal(cfx.Opcode, reg.resolveEffect("Death"));
+	assert.equal(cfx.Parameter2, 0x200);
+	// Farsee: no map → APPLIED
+	const d = wiredActor(reg);
+	assert.equal(D("Farsee").fn(d, d, fx({})), FX_RESULT.APPLIED);
+	// Farsee: party → EF_SHOWMAP
+	let flag = 0;
+	const e = wiredActor(reg);
+	e.InParty = true;
+	e.setMap({});
+	e.getVisualRange = () => 30;
+	const ectx = {
+		...ctx,
+		setEventFlag: (f) => {
+			flag = f;
+		},
+	};
+	buildFxOpcodes(ectx)
+		.find((x) => x.name === "Farsee")
+		.fn(e, e, fx({ Parameter2: 0 }));
+	assert.equal(flag, 2, "EF_SHOWMAP");
+	// Farsee: non-party explored → exploreMapChunk
+	let explored = null;
+	const f = wiredActor(reg);
+	f.setMap({
+		isExplored: () => true,
+		exploreMapChunk: (pos, range, los) => {
+			explored = [range, los];
+		},
+	});
+	f.getVisualRange = () => 25;
+	D("Farsee").fn(f, f, fx({ Parameter2: 0, Pos: { x: 1, y: 2 } }));
+	assert.deepEqual(explored, [25, 0]);
+});

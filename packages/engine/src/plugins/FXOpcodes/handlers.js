@@ -3177,6 +3177,48 @@ function fxFloatText(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_timestop (op 0xe7, FXOpcodes.cpp:6439) — halve the remaining duration.
+function fxTimestop(_o, target, fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	const gameTime = game?.gameTime ?? 0;
+	const adjDuration = Math.trunc((fx.Duration - gameTime) / 2) + gameTime;
+	game?.timeStop(target, adjDuration);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_disintegrate (op 0x10c, FXOpcodes.cpp:6899) — chunking-disabled veto; IDS
+// match converts to a Death opcode (Parameter2 0x200).
+function fxDisintegrate(_o, target, fx, ctx) {
+	if (target.getStat(IE.IE_DISABLECHUNKING)) return FX_RESULT.NOT_APPLIED;
+	if (matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) {
+		fx.Opcode = ctx.resolveEffect("Death");
+		fx.TimingMode = FX_DURATION.INSTANT_PERMANENT;
+		fx.Parameter1 = 0;
+		fx.Parameter2 = 0x200;
+		return FX_RESULT.APPLIED;
+	}
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_farsee (op 0xef, FXOpcodes.cpp:6919) — reveal a map chunk at visual range;
+// party members open the map window instead (EF_SHOWMAP seam).
+function fxFarsee(_o, target, fx, ctx) {
+	const map = target.getCurrentArea();
+	if (!map) return FX_RESULT.APPLIED;
+	if (!(fx.Parameter2 & 2)) {
+		fx.Parameter1 = target.getVisualRange?.() ?? 0;
+		fx.Parameter2 |= 2;
+	}
+	if (target.InParty && !(fx.Parameter2 & 4)) {
+		ctx.setEventFlag?.(2 /* EF_SHOWMAP */);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	// don't explore unexplored points
+	if (!(fx.Parameter2 & 1) && !map.isExplored(fx.Pos)) return FX_RESULT.NOT_APPLIED;
+	map.exploreMapChunk(fx.Pos, fx.Parameter1, fx.Parameter2 & 8);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3781,6 +3823,9 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("RemoveMapNote", wrap(fxRemoveMapNote), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("MirrorImage", wrap(fxMirrorImageSpell), 0),
 		makeEffectDesc("FloatText", wrap(fxFloatText), 0),
+		makeEffectDesc("Timestop", wrap(fxTimestop), 0),
+		makeEffectDesc("Disintegrate", wrap(fxDisintegrate), 0),
+		makeEffectDesc("Farsee", wrap(fxFarsee), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),
