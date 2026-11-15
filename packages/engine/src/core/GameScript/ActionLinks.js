@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 32% (partial) / 91% (partial)
+// Readiness: 33% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,9 +13,11 @@
 // displayString / playSound host seams (rule 5) — the actions resolve the target
 // and compute the flags; the host renders.
 
-import { IE } from "../../includes/ie_stats.js";
-import { ScriptableType } from "../Core.js";
+import { GA, IE } from "../../includes/ie_stats.js";
+import { HCStrings } from "../../includes/strrefs.js";
+import { feet2Pixels, ScriptableType, withinPersonalRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
+import { angleFromPoints } from "../Geometry.js";
 import { GFFlags } from "../globals.js";
 import {
 	clampToOrientation,
@@ -25,12 +27,12 @@ import {
 } from "../Orientation.js";
 import { SearchmapPoint } from "../Region.js";
 import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
-import { IF, Scriptable } from "../Scriptable/Scriptable.js";
-import { paramCopyNoOverride } from "./GSUtils.js";
-import { ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
+import { IF, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
+import { canSee, paramCopyNoOverride } from "./GSUtils.js";
+import { AC, ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
-const { ST_ACTOR } = ScriptableType;
+const { ST_ACTOR, ST_DOOR, ST_CONTAINER } = ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 const FLEE = Object.freeze({ LeaveArea: 1, NoInterrupt: 2, UsePoint: 4 });
 
@@ -185,6 +187,149 @@ function restActor(sender, restoreSpells) {
 		if (fatigue >= 0) queue.removeAllEffects(fatigue);
 	}
 	actor.setBase(IE.IE_FATIGUE, 0);
+}
+
+/** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — unverified, mechanically translated: */
+function moveNearerToPoint(sender, p, distance, flags, runtime) {
+	const actor = asActor(sender);
+	if (!actor) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (!actor.inMove() || !actor.Destination.equals(p)) {
+		const f = IF.NORETICLE | (runtime.gameControl?.shouldRun?.(actor) ? IF.RUNNING : 0);
+		actor.walkTo(p, f, distance);
+	}
+	if (!actor.inMove()) {
+		if (flags & 1 /* MNT.NoRelease */) return;
+		sender.releaseCurrentAction(); // can't walk any nearer, give up
+	}
+}
+
+/** MoveNearerTo scriptable overload (GSUtils.cpp:1606–1645) — unverified, mechanically translated: */
+function moveNearerTo(sender, target, distance, flags, runtime) {
+	const mover = asActor(sender);
+	if (!mover) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	const myarea = sender.getCurrentArea();
+	const hisarea = target.getCurrentArea();
+	let dest = target;
+	if (hisarea && hisarea !== myarea) {
+		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
+		if (!dest) {
+			sender.releaseCurrentAction();
+			return;
+		}
+		mover.useExit(dest.getGlobalID());
+	} else {
+		mover.useExit(0);
+	}
+	const p = dest.Pos; // GetPositionFromScriptable(target, p, false)
+	// account for PersonalDistance (caller uses it, pathfinder doesn't)
+	let dist = distance;
+	if (!((flags & 2) /* MNT.FinalDistance */) && dist) {
+		dist += mover.circleSize2Radius() * 3;
+		if (dest.Type === ST_ACTOR) dist += dest.circleSize2Radius() * 3;
+	}
+	moveNearerToPoint(sender, p, dist, flags, runtime);
+}
+
+/** AttackCore (GSUtils.cpp:1512–1603) — unverified, mechanically translated: */
+function attackCore(sender, target, flags, runtime) {
+	const attacker = asActor(sender);
+	if (!attacker || !target) return;
+	// if held or disabled, etc, cannot start or continue attacking
+	if (attacker.immobile()) {
+		attacker.Timers.roundStart = 0;
+		sender.releaseCurrentAction();
+		return;
+	}
+	// mislead and projected images can't attack
+	const puppet = attacker.getStat(IE.IE_PUPPETMASTERTYPE);
+	if (puppet && puppet < 3) return;
+	const tar = asActor(target);
+	if (attacker === tar) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	if (tar) {
+		// release if target is invisible/dead/removed to sender
+		if (
+			tar.isInvisibleTo(sender) ||
+			tar.getSafeStat(IE.IE_STATE_ID) & IE.STATE_DEAD ||
+			(tar.getInternalFlag() & (IF.ACTIVE | IF.VISIBLE)) !== (IF.ACTIVE | IF.VISIBLE) ||
+			tar.getStat(IE.IE_AVATARREMOVAL)
+		) {
+			attacker.stopAttack();
+			sender.releaseCurrentAction();
+			attacker.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
+			return;
+		}
+	}
+	const leftOrRight = false;
+	const header = attacker.getWeapon(leftOrRight);
+	if (!header) {
+		attacker.stopAttack();
+		attacker.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
+		sender.releaseCurrentAction();
+		if (tar) attacker.addTrigger(new TriggerEntry(TRIGGER.unusable, tar.getGlobalID()));
+		return;
+	}
+	let weaponRange = attacker.getWeaponRange(leftOrRight);
+	if (target.Type === ST_DOOR || target.Type === ST_CONTAINER) weaponRange += 10;
+	if (!(flags & AC.NO_SOUND) && !sender.CurrentActionTicks && !runtime.gameControl?.inDialog?.()) {
+		// if the target changed, scream and display the attack message
+		if (target.getGlobalID() !== sender.objects.LastTargetPersistent) {
+			runtime.displayConstantStringAction?.(HCStrings.ActionAttack, sender, target);
+			attacker.playWarCry(5);
+		}
+	}
+	const angle = angleFromPoints(attacker.Pos, target.Pos);
+	if (
+		attacker.getCurrentArea() !== target.getCurrentArea() ||
+		!withinPersonalRange(attacker, target, weaponRange) ||
+		!attacker.getCurrentArea()?.isVisibleLOS(attacker.Pos, target.Pos) ||
+		!canSee(attacker, target, true, 0, runtime.hasFeature)
+	) {
+		moveNearerTo(sender, target, feet2Pixels(weaponRange, angle), 0, runtime);
+		return;
+	} else if (target.Type === ST_DOOR || target.Type === ST_CONTAINER) {
+		// forcing a lock does not launch the trap
+		if (target.isLocked?.()) target.tryBashLock?.(attacker);
+		sender.releaseCurrentAction();
+		return;
+	}
+	// action performed
+	attacker.faceTarget(target);
+	sender.objects.LastTarget = target.getGlobalID();
+	sender.objects.LastTargetPersistent = sender.objects.LastTarget;
+	attacker.performAttack(runtime.matching.game?.gameTime ?? 0);
+}
+
+/** Attack / Backstab (Actions.cpp:5295–5316) — unverified, mechanically translated: */
+function attackAction(sender, action, runtime) {
+	if (sender.Type !== ST_ACTOR) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	// using auto target
+	const tar = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+	if (
+		!tar ||
+		(tar.Type !== ST_ACTOR && tar.Type !== ST_DOOR && tar.Type !== ST_CONTAINER) ||
+		tar === sender
+	) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	// actor is already incapable of attack
+	if (sender.getInternalFlag() & IF.STOPATTACK) {
+		sender.releaseCurrentAction();
+		return;
+	}
+	attackCore(sender, tar, 0, runtime);
 }
 
 export const actionLinksBatch = [
@@ -1050,5 +1195,30 @@ export const actionLinksBatch = [
 			act.setBase(IE.IE_MORALE, action.int0Parameter ? 0 : 10);
 		},
 		0,
+	],
+	// Attack (Actions.cpp:5295–5316) — unverified, mechanically translated:
+	["attack", attackAction, AF_BLOCKING | AF_ALIVE],
+	// Backstab → Attack (Actions.cpp; actually hide+attack) — unverified, mechanically translated:
+	["backstab", attackAction, AF_BLOCKING | AF_ALIVE],
+	// AttackNoSound (Actions.cpp:5251–5271) — unverified, mechanically translated:
+	[
+		"attacknosound",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const tar = runtime.matching.getStoredActorFromObject(sender, action, GA.NO_DEAD);
+			if (!tar || (tar.Type !== ST_ACTOR && tar.Type !== ST_DOOR && tar.Type !== ST_CONTAINER)) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			if (sender.getInternalFlag() & IF.STOPATTACK) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			attackCore(sender, tar, AC.NO_SOUND, runtime);
+		},
+		AF_BLOCKING | AF_ALIVE,
 	],
 ];

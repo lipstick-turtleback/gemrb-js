@@ -2028,3 +2028,18 @@ Verified no duplicates before adding (per r729 lesson). Assessed AttackCore
 EquipBestWeapon/TryBashLock sub-helpers, deferred to a dedicated round. Actions.cpp
 portPercent 31→32 (~166/511); ActionLinks.js 32 unchecked handlers. Full suite (3195) +
 real-data + lint + web build green.
+
+## 2026-11-15 — round 731: transcription push — attack family unlocked (AttackCore +3)
+
+Dedicated AttackCore round. Confirmed all sub-helpers exist (equipBestWeapon,
+angleFromPoints, feet2Pixels, withinPersonalRange, canSee, faceTarget, tryBashLock,
+walkTo, useExit). Transcribed the **AttackCore** helper (GSUtils.cpp:1512–1603: immobile/
+puppet/self/invisible-dead-target guards, weapon-usability + EquipBestWeapon fallback,
+war-cry on target change, range/LOS/CanSee → MoveNearerTo, door/container bash, then
+FaceTarget + PerformAttack) and **MoveNearerTo** point/scriptable overloads
+(GSUtils.cpp:1648/1606, PersonalDistance accounting + cross-area exit). Wired +3 attack
+actions: Attack, Backstab (→Attack), AttackNoSound (AF_BLOCKING|AF_ALIVE). Fixed a
+noParameterAssign lint (distance→local dist). Verified no duplicates. Actions.cpp
+portPercent 32→33 (~169/511); ActionLinks.js 39 unchecked markers. Full suite (3195) +
+real-data + lint + web build green. Remaining attack variants (ForceAttack/AttackOneRound/
+AttackReevaluate) need action-state handling; spell actions need the ApplySpell helper.
