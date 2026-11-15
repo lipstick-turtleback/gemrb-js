@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 93% (partial) / 68% (partial)
+// Readiness: 94% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -4579,16 +4579,73 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** ProcessKillXP (Actor.cpp) — STUB, not yet ported. */
+	/** ProcessKillXP (Actor.cpp:5573–5611) — mechanical port, unverified (kill XP grant + share). */
 	processKillXP(killerActor, grantXP) {
-		console.warn("not implemented: Actor.ProcessKillXP");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.ProcessKillXP");
+		if (this.InParty || !grantXP || !killerActor) return false;
+		const race = this.getStat(IE.IE_RACE);
+		// exclude iwd2 kegs, war drums and the like
+		const isKeg = this.third && (race === 190 || (race === 0 && this.getStat(IE.IE_GENERAL) === 0));
+		if (isKeg) return false;
+		let grant = false;
+		// pc kills grant xp
+		if (killerActor.InParty > 0) {
+			// adjust kill statistics here
+			let xp = this.Modified[IE.IE_XPVALUE];
+			if (this.third) xp = this.services.game?.getXPFromCR?.(xp) ?? xp;
+			const stat = killerActor.PCStats;
+			if (stat) stat.notifyKill?.(xp, this.ShortStrRef);
+			grant = true;
+		}
+		// friendly party summons' kills also grant xp
+		if (
+			killerActor.Modified[IE.IE_SEX] === this.services.sexSummon &&
+			killerActor.Modified[IE.IE_EA] === this.services.eaControlled
+		) {
+			grant = true;
+		} else if (killerActor.Modified[IE.IE_EA] === IE.EA_FAMILIAR) {
+			// familiar's kills also grant xp
+			grant = true;
+		}
+		if (!grant) return false;
+		// finally give experience to party, taking CR into account if needed
+		let shareXP = 1 | 2; // SX_DIVIDE | SX_COMBAT
+		if (this.services.hasFeature?.(GFFlags.CHALLENGERATING)) shareXP |= 4; // SX_CR
+		this.services.game?.shareXP?.(this.Modified[IE.IE_XPVALUE], shareXP);
+		return true;
 	}
 
-	/** ReactToDeath (Actor.cpp) — STUB, not yet ported. */
+	/** ReactToDeath (Actor.cpp:3623–3659) — mechanical port, unverified (death.2da reaction). */
 	reactToDeath(deadname) {
-		console.warn("not implemented: Actor.ReactToDeath");
-		return 0;
+		console.warn("unverified, mechanically translated: Actor.ReactToDeath");
+		const tm = this.services.gameData?.loadTable?.("death");
+		if (!tm) {
+			// iwds don't have joinable npcs, so they don't ship a death.2da
+			this.verbalConstant(
+				this.services.verbalReact,
+				this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
+				8 /* DS_QUEUE */,
+			);
+			return 0;
+		}
+		// lookup value based on died's scriptingname and ours
+		const value = tm.queryField(this.getScriptName(), deadname);
+		if (value[0] === "0") {
+			this.verbalConstant(this.services.verbalReact, 1, 8 /* DS_QUEUE */);
+			return 0;
+		} else if (value[0] === "1") {
+			this.verbalConstant(this.services.verbalReactSpecific, 1, 8 /* DS_QUEUE */);
+			return 0;
+		}
+		// there can be several entries to choose from, eg.: NOR103,NOR104,NOR105
+		const elements = value.split(",").filter(Boolean);
+		const count = elements.length;
+		if (count <= 0) return 0;
+		const choice = this.services.roll?.(1, count, -1) ?? 0;
+		const resRef = elements[choice];
+		const handle = this.services.playSound?.(resRef, this.Pos);
+		if (!handle) return 0;
+		return handle.getLengthMs?.() ?? 0;
 	}
 
 	/** RefreshHP (Actor.cpp) — STUB, not yet ported. */
@@ -4690,10 +4747,27 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** RequiresUMD (Actor.cpp) — STUB, not yet ported. */
+	/** RequiresUMD (Actor.cpp:9405–9439) — mechanical port, unverified (IWD2 use-magic-device check). */
 	requiresUMD(item) {
-		console.warn("not implemented: Actor.RequiresUMD");
-		return false;
+		console.warn("unverified, mechanically translated: Actor.RequiresUMD");
+		if (!this.third) return false;
+		if (item.ItemType !== this.services.itWand && item.ItemType !== this.services.itScroll)
+			return false;
+		// repeat usability checks in case a thief/bard got access via multiclassing
+		if (!this.getThiefLevel?.() && !this.getBardLevel?.()) return false;
+		// go through each class and check again
+		let levelSum = this.BaseStats[IE.IE_CLASSLEVELSUM];
+		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
+			if (!levelSum) break;
+			const level = this.getClassLevel(i);
+			if (!level) continue;
+			levelSum -= level;
+			// check if this class grants usability (stolen from CheckUsability)
+			const classBit = 1 << ((this.services.classesiwd2 ?? [])[i] - 1);
+			const itemvalue = item.UsabilityBitmask;
+			if (classBit & ~itemvalue) return false;
+		}
+		return true;
 	}
 
 	/** ResetMC (Actor.cpp:10570–10581) — mechanical port, unverified (multiclass bits from class). */
@@ -4721,9 +4795,28 @@ export class Actor extends Movable {
 		this.resetCommentTime();
 	}
 
-	/** RestoreSpellLevel (Actor.cpp) — STUB, not yet ported. */
+	/** RestoreSpellLevel (Actor.cpp:9290–9312) — mechanical port, unverified (recharge a spell level). */
 	restoreSpellLevel(maxlevel, type) {
-		console.warn("not implemented: Actor.RestoreSpellLevel");
+		console.warn("unverified, mechanically translated: Actor.RestoreSpellLevel");
+		let typemask;
+		switch (type) {
+			case 0: // allow only mage
+				typemask = ~2;
+				break;
+			case 1: // allow only cleric
+				typemask = ~1;
+				break;
+			default: // allow any (including innates)
+				typemask = ~0;
+		}
+		const book = this.spellbook ?? this.services.spellbook;
+		for (let i = maxlevel; i > 0; i--) {
+			const cms = book?.findUnchargedSpell?.(typemask, maxlevel);
+			if (cms) {
+				book.chargeSpell?.(cms);
+				return i;
+			}
+		}
 		return 0;
 	}
 

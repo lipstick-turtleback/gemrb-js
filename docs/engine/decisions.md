@@ -1608,3 +1608,14 @@ mapping), GetSoundFromINI (monster sound ini, IWD vs PST keys), GetVerbalConstan
 (ambient existence comments with audible-range check). Verbal enum/VCMap/csound accessed
 via services. Full suite (3195) + lint + web build stay green. Actor.cpp portPercent
 92→93. Running totals: 379 mechanical ports, 54 untouched stubs (all in Actor.js).
+
+## 2026-11-15 — round 697: bulk mechanical translation — Actor (batch 14, death/XP/UMD)
+
+Continued the Actor bulk translation (owner strategy). **4 methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): ReactToDeath (death.2da reaction with react/react-specific/playsound
+branches), ProcessKillXP (kill XP grant + party share with CR), RequiresUMD (IWD2
+use-magic-device class usability check), RestoreSpellLevel (recharge a spell level with
+mage/cleric/any typemask). SX_*/EA_*/DS_QUEUE constants inlined with cites. Full suite
+(3195) + lint + web build stay green. Actor.cpp portPercent 93→94. Running totals: 383
+mechanical ports, 50 untouched stubs (all in Actor.js).
