@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 40% (partial) / 91% (partial)
+// Readiness: 42% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -13,6 +13,7 @@
 // displayString / playSound host seams (rule 5) — the actions resolve the target
 // and compute the flags; the host renders.
 
+import { PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
@@ -355,6 +356,151 @@ function addXPCore(action, runtime, divide) {
 	const num = parseInt(party ? xpvalue.slice(2) : xpvalue, 10) || 0;
 	game?.shareXP(num, divide || party ? 1 /* SX_DIVIDE */ : 0);
 	runtime.playDefaultSound?.(31 /* DS_GOTXP */);
+}
+
+// CreateCreature flags (GameScript.h:265–274).
+const CC = Object.freeze({
+	OFFSET: 1,
+	OBJECT: 2,
+	OFFSCREEN: 3,
+	MASK: 3,
+	CHECK_IMPASSABLE: 4,
+	PLAY_ANIM: 8,
+	STRING1: 16,
+	CHECK_OVERLAP: 32,
+	COPY: 64,
+	SCRIPTNAME: 128,
+});
+
+/** PolymorphCopyCore (GSUtils.cpp:732–744) — unverified, mechanically translated: */
+function polymorphCopyCore(src, tar) {
+	tar.setBase(IE.IE_ANIMATION_ID, src.getStat(IE.IE_ANIMATION_ID));
+	tar.setBase(IE.IE_ARMOR_TYPE, src.getStat(IE.IE_ARMOR_TYPE));
+	for (let i = 0; i < 7; i++) tar.setBase(IE.IE_COLORS + i, src.getStat(IE.IE_COLORS + i));
+	tar.setName(src.getShortName(), 0);
+	tar.setName(src.getName(), 1);
+}
+
+/** InspectEdges (GSUtils.cpp:746–788) — unverified, mechanically translated: */
+function inspectEdges(vp, currentStep, offset) {
+	switch (currentStep) {
+		case 0:
+			return offset < vp.w ? { x: vp.x + offset, y: vp.y } : null;
+		case 1:
+			return offset < vp.w ? { x: vp.x + offset, y: vp.y + vp.h } : null;
+		case 2:
+			return offset < vp.h ? { x: vp.x, y: vp.y + offset } : null;
+		case 3:
+			return offset < vp.h ? { x: vp.x + vp.w, y: vp.y + offset } : null;
+		default:
+			return null;
+	}
+}
+
+/** FindOffScreenPoint (GSUtils.cpp:790–847) — unverified, mechanically translated: */
+function findOffScreenPoint(sender, flags, phase, runtime) {
+	const vp0 = runtime.gameControl?.getViewport?.() ?? { x: 0, y: 0, w: 640, h: 480 };
+	// aim for 640x480 so large viewports interfere less with scripting
+	const vp = {
+		x: vp0.x + Math.floor((vp0.w - 640) / 2),
+		y: vp0.y + Math.floor((vp0.h - 480) / 2),
+		w: 640,
+		h: 480,
+	};
+	const vpCenter = { x: vp.x + Math.floor(vp.w / 2), y: vp.y + Math.floor(vp.h / 2) };
+	const maxRand = Math.max(vp.w, vp.h);
+	const firstRandStep = runtime.rand(0, maxRand - 1);
+	let currentStep = runtime.rand(0, 3);
+	let slowlyIncrements = 0;
+	const map = sender.getCurrentArea();
+	const walkableGoal = flags & CC.OBJECT ? sender.Pos : vpCenter;
+	do {
+		const finalRandStep = (firstRandStep + slowlyIncrements) % maxRand;
+		for (let attempt = 0; attempt < 4; attempt++) {
+			const p = inspectEdges(vp, currentStep, phase ? slowlyIncrements : finalRandStep);
+			currentStep = (currentStep + 1) % 4;
+			if (!p) continue;
+			if (!(map.getBlocked(p) & PATH_MAP_FLAGS.PASSABLE)) continue;
+			if (flags & CC.OBJECT) {
+				if (map.isWalkableTo(p, walkableGoal, true, null)) return p;
+			} else {
+				return p;
+			}
+		}
+		slowlyIncrements += 10;
+	} while (slowlyIncrements < maxRand);
+	return phase ? vpCenter : { x: 0, y: 0 };
+}
+
+/** CreateVisualEffectCore actor overload (GSUtils.cpp:952–958) — unverified, mechanically translated: */
+function createVisualEffectCore(target, position, effect, iterations, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const vvc = gameData?.getScriptedAnimation(effect, false);
+	if (!vvc) return;
+	if (iterations > 1) {
+		const ticks = runtime.matching.game?.time?.defaultTicksPerSec ?? 15;
+		vvc.setDefaultDuration?.(vvc.getSequenceDuration?.(ticks * iterations));
+	} else {
+		vvc.playOnce?.();
+	}
+	vvc.setPos?.(position);
+	target.addVVCell?.(vvc);
+}
+
+/** CreateCreatureCore (GSUtils.cpp:849–931) — unverified, mechanically translated: */
+function createCreatureCore(sender, action, flags, runtime) {
+	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+	const tmp = runtime.matching.getScriptableFromObject(sender, action);
+	// if there is nothing to copy, don't spawn anything
+	if (flags & CC.COPY && (!tmp || tmp.Type !== ST_ACTOR)) return;
+	const ab = gameData?.getCreature(
+		flags & CC.STRING1 ? action.resref1Parameter : action.resref0Parameter,
+	);
+	if (!ab) return;
+	// iwd2 allows an optional scriptname; bg2 doesn't, but this works for both
+	if (flags & CC.SCRIPTNAME && action.variable1Parameter)
+		ab.setScriptName(action.variable1Parameter);
+	let pnt;
+	let referer = sender;
+	let origin = sender; // CC_OBJECT retargets the spawn origin (upstream reassigns Sender)
+	switch (flags & CC.MASK) {
+		case CC.OFFSCREEN:
+			if (flags & CC.OBJECT && tmp) referer = tmp;
+			pnt = findOffScreenPoint(referer, flags, 0, runtime);
+			if (pnt.x === 0 && pnt.y === 0) pnt = findOffScreenPoint(referer, flags, 1, runtime);
+			break;
+		case CC.OBJECT:
+			if (tmp) origin = tmp;
+			pnt = {
+				x: action.pointParameter.x + origin.Pos.x,
+				y: action.pointParameter.y + origin.Pos.y,
+			};
+			break;
+		case CC.OFFSET:
+			pnt = {
+				x: action.pointParameter.x + origin.Pos.x,
+				y: action.pointParameter.y + origin.Pos.y,
+			};
+			break;
+		default:
+			// absolute point, but -1,-1 means AtFeet
+			pnt = action.pointParameter;
+			if (pnt && !(pnt.isInvalid?.() ?? (pnt.x < 0 || pnt.y < 0))) break;
+			pnt = origin.TrapLaunch ?? origin.Pos;
+			break;
+	}
+	const map = origin.getCurrentArea();
+	map?.addActor(ab, true);
+	ab.setPosition(pnt, !!(flags & CC.CHECK_IMPASSABLE));
+	ab.setOrientation(clampToOrientation(action.int0Parameter), false);
+	// also set as Sender's LastMarkedObject (fixes worg rider dismount killing players)
+	if (origin.Type === ST_ACTOR) origin.objects.LastMarked = ab.getGlobalID();
+	if (flags & CC.PLAY_ANIM) {
+		createVisualEffectCore(ab, ab.Pos, action.resref1Parameter, 1, runtime);
+	} else if (action.variable1Parameter) {
+		ab.setScriptName(action.variable1Parameter); // death variable if it exists (iwd2)
+	}
+	if (flags & CC.COPY) polymorphCopyCore(tmp, ab);
 }
 
 export const actionLinksBatch = [
@@ -1814,6 +1960,126 @@ export const actionLinksBatch = [
 				moveBetweenAreasCore(game, actor, action.resref0Parameter, action.pointParameter, -1, true);
 			}
 		},
+		0,
+	],
+	// CreateCreature (Actions.cpp:757–760) — unverified, mechanically translated:
+	[
+		"createcreature",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.SCRIPTNAME,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureDoor (Actions.cpp:765–768) — unverified, mechanically translated:
+	[
+		"createcreaturedoor",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureObjectDoor (Actions.cpp:773–776) — unverified, mechanically translated:
+	[
+		"createcreatureobjectdoor",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureImpassable (Actions.cpp:779–782) — unverified, mechanically translated:
+	[
+		"createcreatureimpassable",
+		(sender, action, runtime) => createCreatureCore(sender, action, CC.CHECK_OVERLAP, runtime),
+		0,
+	],
+	// CreateCreatureImpassableAllowOverlap (Actions.cpp:784–787) — unverified, mechanically translated:
+	[
+		"createcreatureimpassableallowoverlap",
+		(sender, action, runtime) => createCreatureCore(sender, action, 0, runtime),
+		0,
+	],
+	// CreateCreatureAtFeet (Actions.cpp:790–793) — unverified, mechanically translated:
+	[
+		"createcreatureatfeet",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OFFSET | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureOffScreen (Actions.cpp:795–798) — unverified, mechanically translated:
+	[
+		"createcreatureoffscreen",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OFFSCREEN | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureObjectCopy (Actions.cpp:801–804) — unverified, mechanically translated:
+	[
+		"createcreatureobjectcopy",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.COPY | CC.PLAY_ANIM,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureCopyPoint (Actions.cpp:806–809) — unverified, mechanically translated:
+	[
+		"createcreaturecopypoint",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.COPY | CC.PLAY_ANIM,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureObjectOffset (Actions.cpp:811–814) — unverified, mechanically translated:
+	[
+		"createcreatureobjectoffset",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP | CC.PLAY_ANIM,
+				runtime,
+			),
+		0,
+	],
+	// CreateCreatureObjectOffScreen (Actions.cpp:816–819) — unverified, mechanically translated:
+	[
+		"createcreatureobjectoffscreen",
+		(sender, action, runtime) =>
+			createCreatureCore(
+				sender,
+				action,
+				CC.OFFSCREEN | CC.OBJECT | CC.CHECK_IMPASSABLE | CC.CHECK_OVERLAP,
+				runtime,
+			),
 		0,
 	],
 ];

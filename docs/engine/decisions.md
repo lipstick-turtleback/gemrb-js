@@ -2119,3 +2119,15 @@ Transcribed +4 unchecked handlers: FadeToColor / FadeFromColor / FadeToAndFromCo
 AddWorldmapAreaFlag (JS WorldMap.setAreaStatus is a per-entry setter, not the upstream
 per-area-status signature — needs a dedicated look). Verified no dupes/prefix-shadow.
 Actions.cpp portPercent 39→40 (~206/511). Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 739: transcription push — creature-creation family (+11 & helpers)
+
+Dedicated CreateCreatureCore round. Transcribed the helpers: CC flag constants
+(GameScript.h:265–274), PolymorphCopyCore (animation/armor/7 colors/names), InspectEdges +
+FindOffScreenPoint (640x480-centered viewport edge search with searchmap PASSABLE +
+isWalkableTo), CreateVisualEffectCore (getScriptedAnimation + playOnce/duration + addVVCell),
+and CreateCreatureCore (CC_COPY guard, getCreature, scriptname, offscreen/object/offset/
+at-feet point resolution, addActor + setPosition(impassable) + orientation, LastMarked,
+play-anim/death-var, polymorph copy). Wired +11 creature variants. Fixed noParameterAssign
+(sender→local origin). Verified no dupes/prefix-shadow (createcreature shortest first).
+Actions.cpp portPercent 40→42 (~217/511). Full suite (3195) + real-data + lint + web green.
