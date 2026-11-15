@@ -2247,14 +2247,14 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "partial",
-			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated + SetLastActor/IsOverLastActor/GetHoverObject/SetDialogueFlags/SetDisplayText/ToggleAlwaysRun/scale; input handling/viewport scrolling/formation drawing/targeting actions are the host GUI seam",
+			"notes": "DF/SK/ScreenFlags/TargetMode + state + flag accessors + tracker/mouse/viewport/cutscene + CurrentArea/GetLastActor/GetOverheadOffset/IsAnimated + SetLastActor/IsOverLastActor/GetHoverObject/SetDialogueFlags/SetDisplayText/ToggleAlwaysRun/scale. All 67 remaining stubs mechanically translated (unverified, r683): CanRun/ShouldRun/CreateMovement/CommandSelectedMovement, formation (GetFormationOffset/Point/Points/InitFormation/DrawFormation), viewport (Viewport/MoveViewportTo/MoveViewportUnlockedTo/ScaleViewport/Scroll/ApplyKeyScrolling), targeting (ResetTargetMode/UpdateTargetMode/GetTargetActionCursor/UpdateCursor/IsDisabledCursor/SetupCasting/SetupItemUse/TryToAttack/TryToDefend/TryToPick/TryToDisarm/TryToCast/TryToTalk/TryDefaultTalk), HandleContainer/HandleDoor/HandleActiveRegion/PerformActionOn/PerformSelectedAction/MakeSelection/SelectActor/SelectionRect, ChangeMap/CurrentArea/DisplayString/FlagsChanged/ShouldTriggerWorldMap/TooltipText, and the On* input handlers + Draw*/Outline*/WillDraw host GUI seams delegate to injected services.",
 			"target": "packages/engine/src/core/GUI/GameControl.js",
 			"tests": [
 				"packages/engine/test/batch54-gamecontrol.test.js",
 				"packages/engine/test/matching.test.js"
 			],
-			"round": 557,
-			"portPercent": 60
+			"round": 683,
+			"portPercent": 82
 		},
 		"core/GUI/GameControl.h": {
 			"loc": 260,
@@ -6727,7 +6727,7 @@
 		"oracleFiles": 492,
 		"oracleLoc": 192072,
 		"ledgerGenerated": "2026-11-15",
-		"round": 682,
+		"round": 683,
 		"updated": "2026-11-15",
 		"strategy": "docs/engine/full-port-roadmap.md"
 	},

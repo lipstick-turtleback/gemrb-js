@@ -1417,3 +1417,24 @@ seams delegate to injected services. Added imports (withinAudibleRange, isStar,
 HCStrings, Container). Fixed a noUselessSwitchCase lint error in CharAnimations
 AddTwoFiles5Suffix. Full suite (3195) + lint + web build stay green. Map.cpp
 portPercent 67→85. Running totals: 188 mechanical ports, 245 untouched stubs.
+
+## 2026-11-15 — round 683: bulk mechanical translation — GameControl (file complete)
+
+Continued the bulk mechanical translation (owner strategy): **all 67 remaining
+GameControl stubs** translated (signatures preserved, bodies best-effort, all marked
+`unverified, mechanically translated:`), so GameControl.cpp has **zero untouched
+stubs**. Highlights: CanRun/ShouldRun/CreateMovement/CommandSelectedMovement (sorted
+party movement); formation math (GetFormationOffset/Point/Points with rotate +
+collision-avoidance arc sweep, InitFormation, DrawFormation); viewport
+(Viewport/MoveViewportTo clamping/MoveViewportUnlockedTo/ScaleViewport/Scroll);
+targeting (ResetTargetMode/UpdateTargetMode/GetTargetActionCursor/UpdateCursor/
+IsDisabledCursor/SetupCasting/SetupItemUse/TryToAttack/TryToDefend/TryToPick/
+TryToDisarm/TryToCast/TryToTalk/TryDefaultTalk); HandleContainer/HandleDoor/
+HandleActiveRegion/PerformActionOn/PerformSelectedAction/MakeSelection/SelectActor/
+SelectionRect; ChangeMap/CurrentArea/DisplayString/FlagsChanged/ShouldTriggerWorldMap
+(PST whitelist)/TooltipText; and the On* input handlers + Draw*/Outline*/WillDraw host
+GUI seams delegate to injected services. Added imports (GA/IE, IE_CURSOR, HCStrings,
+GFFlags, TRIGGER/TriggerEntry). ACT_*/EA_*/ST_*/TargetMode/EF_RESETTARGET inlined as
+numeric literals with cites. Full suite (3195) + lint + web build stay green.
+GameControl.cpp portPercent 60→82. Running totals: 255 mechanical ports, 178 untouched
+stubs (all in Actor.js).
