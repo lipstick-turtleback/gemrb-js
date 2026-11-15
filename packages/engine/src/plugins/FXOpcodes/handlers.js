@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 88% (partial)
+// Readiness: 90% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -2743,6 +2743,35 @@ function fxCastSpellPoint(owner, _target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_save_bonus (op 0x145 "SaveBonus", FXOpcodes.cpp:8262) — all five saves.
+function fxSaveBonus(_o, target, fx) {
+	STAT_MOD(target, IE.IE_SAVEVSDEATH, fx);
+	STAT_MOD(target, IE.IE_SAVEVSWANDS, fx);
+	STAT_MOD(target, IE.IE_SAVEVSPOLY, fx);
+	STAT_MOD(target, IE.IE_SAVEVSBREATH, fx);
+	STAT_MOD(target, IE.IE_SAVEVSSPELL, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_change_name (op 0x67, FXOpcodes.cpp:3586) — also changes the base stat.
+function fxChangeName(_o, target, fx) {
+	target.setName?.(fx.Parameter1, 0);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_change_weather (op 0x12f, FXOpcodes.cpp:8057) — rain/snow by type mask.
+function fxChangeWeather(_o, target, fx, ctx) {
+	const game = ctx.game ?? target?.services?.game;
+	game?.startRainOrSnow?.(false, fx.Parameter1 & 3 /* WB_TYPEMASK */);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_disable_overlay_modifier (op 0x123, FXOpcodes.cpp:7711).
+function fxDisableOverlay(_o, target, fx) {
+	STAT_SET(target, IE.IE_DISABLEOVERLAY, fx.Parameter2);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3300,6 +3329,16 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("VisualSpellHit", wrap(fxVisualSpellHit), 0),
 		makeEffectDesc("Spell:Cast", wrap(fxCastSpell), EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("Spell:CastPoint", wrap(fxCastSpellPoint), 0),
+		makeEffectDesc("SaveBonus", wrap(fxSaveBonus), 0),
+		makeEffectDesc("ChangeName", wrap(fxChangeName), 0),
+		makeEffectDesc("ChangeWeather", wrap(fxChangeWeather), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("DisableOverlay", wrap(fxDisableOverlay), 0),
+		makeEffectDesc("MovementRateModifier2", wrap(fxMovementRate), 0),
+		makeEffectDesc("MovementRateModifier3", wrap(fxMovementRate), 0),
+		makeEffectDesc("MovementRateModifier4", wrap(fxMovementRate), 0),
+		makeEffectDesc("ChangeCritical", wrap(fxGenericEffect), 0),
+		makeEffectDesc("DamageVsCreature", wrap(fxGenericEffect), 0),
+		makeEffectDesc("EnchantmentVsCreatureType", wrap(fxGenericEffect), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

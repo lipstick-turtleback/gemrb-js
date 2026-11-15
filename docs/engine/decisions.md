@@ -2833,3 +2833,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   mode 2 provided-level DirectlyCastSpell with the SpellResRef save/restore) and
   fx_cast_spell_point (op 0x94, the ForceSpellPointRES action + DirectlyCastSpellPoint
   modes) — 2 more test groups. FXOpcodes.cpp 87% → 88% (242/377).
+
+## 2026-11-15 — round 621: save bonus / name / weather / overlay (Batch 245)
+
+- Ported 10 opcodes: SaveBonus (0x145, all five saves), ChangeName (0x67,
+  setName seam), ChangeWeather (0x12f, StartRainOrSnow with WB_TYPEMASK=3 seam),
+  DisableOverlay (0x123), MovementRateModifier2/3/4 (aliases of the movement
+  handler — slow/forced/IWD2), and the generics ChangeCritical/DamageVsCreature/
+  EnchantmentVsCreatureType — 1 more test group. FXOpcodes.cpp 88% → 90%
+  (252/377).

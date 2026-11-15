@@ -4122,3 +4122,52 @@ test("Spell:CastPoint direct cast + action modes (FXOpcodes.cpp:4798)", () => {
 	assert.ok(o.actions.at(-1).text.includes("ForceSpellPointRES"));
 	assert.ok(o.actions.at(-1).text.includes("[3.4]"));
 });
+
+// ── save bonus / name / weather / overlay / movement aliases (round 621) ────
+
+test("SaveBonus all-five-saves + DisableOverlay + ChangeName/Weather seams (FXOpcodes.cpp)", () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
+	// SaveBonus: all five saves +2
+	const saves = [
+		IE.IE_SAVEVSDEATH,
+		IE.IE_SAVEVSWANDS,
+		IE.IE_SAVEVSPOLY,
+		IE.IE_SAVEVSBREATH,
+		IE.IE_SAVEVSSPELL,
+	];
+	const stats = Object.fromEntries(saves.map((s) => [s, 10]));
+	const a = wiredActor(reg, {}, stats);
+	D("SaveBonus").fn(a, a, fx({ Parameter1: 2, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }));
+	for (const s of saves) assert.equal(a.getStat(s), 12, `save ${s}`);
+	// DisableOverlay
+	const b = wiredActor(reg);
+	D("DisableOverlay").fn(b, b, fx({ Parameter2: 1 }));
+	assert.equal(b.getStat(IE.IE_DISABLEOVERLAY), 1);
+	// ChangeName seam
+	const c = wiredActor(reg);
+	const names = [];
+	c.setName = (str, type) => names.push([str, type]);
+	D("ChangeName").fn(c, c, fx({ Parameter1: 500 }));
+	assert.deepEqual(names.at(-1), [500, 0]);
+	// ChangeWeather seam (WB_TYPEMASK=3)
+	let weather = null;
+	const d = wiredActor(reg);
+	const wctx = {
+		...ctx,
+		game: {
+			startRainOrSnow: (a, t) => {
+				weather = [a, t];
+			},
+		},
+	};
+	buildFxOpcodes(wctx)
+		.find((x) => x.name === "ChangeWeather")
+		.fn(d, d, fx({ Parameter1: 5 }));
+	assert.deepEqual(weather, [false, 1], "5 & 3 = 1");
+	// MovementRateModifier2 alias: free action veto
+	const e = wiredActor(reg);
+	e.setSpellState(OpcodeParams.SS_FREEACTION);
+	assert.equal(D("MovementRateModifier2").fn(e, e, fx({})), FX_RESULT.NOT_APPLIED);
+});
