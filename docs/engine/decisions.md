@@ -1841,3 +1841,15 @@ matched upstream — no bugs found** (the out-param→object returns, ToBEx ALWA
 bitmasks, IWD2 dwmods/crippstr/sneakatt tables, critical-aversion/crit-protection, and
 racial THAC0 bonuses are all faithful). No code changes; full suite (3195) + real-data +
 lint + web build stay green.
+
+## 2026-11-15 — round 716: verification — Actor combat-entry ports (ToHit no-op fix)
+
+Continued the verification phase. Reviewed GetCombatDetails, GetNonProficiencyPenalty,
+GetRacialEnemyBonus, GetToHit against Actor.cpp. **Found + fixed a significant bug:** the
+mechanical ports called `this.toHit?.setWeaponBonus/setProficiencyBonus/setBase/
+setBABDecrement/HandleFxBonus` (lowercase, never initialized) — all no-ops. The Actor
+actually owns `this.ToHit` (a ToHitStats instance, CombatInfo.js:209) with capital
+methods. Corrected all 8 call sites in GetCombatDetails, SetBaseAPRandAB, and the
+opcode-40 HandleFxBonus arm to `this.ToHit.SetX(...)`. GetCombatDetails/
+GetNonProficiencyPenalty/GetRacialEnemyBonus otherwise matched upstream; AC is consistently
+`this.AC` (no analogous bug). Full suite (3195) + real-data + lint + web build stay green.

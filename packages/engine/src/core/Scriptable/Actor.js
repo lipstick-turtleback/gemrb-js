@@ -3554,7 +3554,7 @@ export class Actor extends Movable {
 				this.BaseStats[IE.IE_SPECFLAGS] |= IE.SPECF_DRIVEN;
 			} else {
 				this.BaseStats[IE.IE_NUMBEROFATTACKS] += 2; // 1 more APR
-				this.toHit?.HandleFxBonus?.(5, true);
+				this.ToHit.HandleFxBonus(5, true);
 				if (this.BaseStats[IE.IE_XPVALUE])
 					this.BaseStats[IE.IE_XPVALUE] = 2 * this.BaseStats[IE.IE_XPVALUE] + 1000;
 				if (this.BaseStats[IE.IE_GOLD]) this.BaseStats[IE.IE_GOLD] += 75;
@@ -4100,7 +4100,7 @@ export class Actor extends Movable {
 		if (!hittingheader) return { ok: false, toHit, damageBonus, speed, criticalBonus, style }; // item unsuitable for a fight
 		let THAC0Bonus = hittingheader.THAC0Bonus + wi.launcherTHAC0Bonus;
 		if (this.ReverseToHit) THAC0Bonus = -THAC0Bonus;
-		this.toHit?.setWeaponBonus?.(THAC0Bonus);
+		this.ToHit.SetWeaponBonus(THAC0Bonus);
 		let dmg = hittingheader.DamageBonus + wi.launcherDmgBonus;
 		// get our dual wielding modifier
 		if (dualwielding)
@@ -4140,7 +4140,7 @@ export class Actor extends Movable {
 			prof += classBonus.queryFieldSigned("BONUS", this.getKitName(kit)) ?? 0;
 			prof += classBonus.queryFieldSigned("BONUS", className) ?? 0;
 		}
-		this.toHit?.setProficiencyBonus?.(prof);
+		this.ToHit.SetProficiencyBonus(prof);
 		if (this.third) dmg += this.PCStats?.ExtraSettings?.[this.services.modalFeatPowerAttack] ?? 0;
 		// get the remaining boni
 		const th = this.getToHit(wi.wflags, target);
@@ -6456,7 +6456,7 @@ export class Actor extends Movable {
 		let monkLevel = 0;
 		let levelSum = 0;
 		if (!this.third) {
-			this.toHit?.setBase?.(this.BaseStats[IE.IE_TOHIT]);
+			this.ToHit.SetBase(this.BaseStats[IE.IE_TOHIT]);
 			return 0;
 		}
 		for (let i = 0; i < 13 /* ISCLASSES */; i++) {
@@ -6471,8 +6471,8 @@ export class Actor extends Movable {
 			pBAB += this.services.setLevelBAB?.(level, i) ?? 0;
 			levelSum += level;
 			if (levelSum === this.Modified[IE.IE_CLASSLEVELSUM]) {
-				this.toHit?.setBase?.(pBAB);
-				this.toHit?.setBABDecrement?.(pBABDecrement);
+				this.ToHit.SetBase(pBAB);
+				this.ToHit.SetBABDecrement(pBABDecrement);
 				return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
 			}
 		}
@@ -6486,8 +6486,8 @@ export class Actor extends Movable {
 			}
 			levelSum += monkLevel;
 		}
-		this.toHit?.setBase?.(pBAB);
-		this.toHit?.setBABDecrement?.(pBABDecrement);
+		this.ToHit.SetBase(pBAB);
+		this.ToHit.SetBABDecrement(pBABDecrement);
 		return this.bAB2APR(pBAB, pBABDecrement, checkRapidShot);
 	}
 
