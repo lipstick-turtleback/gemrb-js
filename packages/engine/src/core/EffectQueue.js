@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp core/EffectQueue.h
 // Purpose: Effect dispatch, durations, resistance, and application order.
-// Readiness: 91% (partial) / 87% (partial)
+// Readiness: 92% (partial) / 87% (partial)
 // Priority: wave 1; target packages/engine/src/core/EffectQueue.js + OpcodeRegistry.js
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1516,6 +1516,60 @@ export class EffectQueue {
 		}
 	}
 
+	// --- detrimental removal + effect iteration (round 655, Batch 278) ---
+
+	/**
+	 * RemoveAllDetrimentalEffects (EffectQueue.cpp:1535–1566) — both overloads
+	 * merged by first-arg type (number = opcode form, ref = resolve form).
+	 * Expires live effects of the opcode whose Parameter1 makes them a penalty,
+	 * judged by Parameter2 (the stat-modifier mode):
+	 *   0/3 → detrimental when Parameter1 < 0 (a negative modifier);
+	 *   1/4 → detrimental when Parameter1 < current (sets below the current value);
+	 *   2/5 → detrimental when Parameter1 < 100 (a percentage below 100);
+	 *   default → always detrimental.
+	 * Parameter1 and current are compared as signed ints.
+	 */
+	removeAllDetrimentalEffects(opcodeOrRef, current) {
+		const opcode =
+			typeof opcodeOrRef === "number" ? opcodeOrRef : this.svc().resolveEffect(opcodeOrRef);
+		const cur = current | 0;
+		for (const fx of this.effects) {
+			if (fx.Opcode !== opcode) continue;
+			if (!isLive(fx.TimingMode)) continue;
+			const p1 = fx.Parameter1 | 0; // (signed) fx.Parameter1
+			switch (fx.Parameter2) {
+				case 0:
+				case 3:
+					if (p1 >= 0) continue;
+					break;
+				case 1:
+				case 4:
+					if (p1 >= cur) continue;
+					break;
+				case 2:
+				case 5:
+					if (p1 >= 100) continue;
+					break;
+				default:
+					break;
+			}
+			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+		}
+	}
+
+	/**
+	 * GetNextEffect (EffectQueue.cpp:2199–2208) — the upstream iterator accessor
+	 * (`return &(*f++)`) becomes an index-based step, matching getNextSavedEffect:
+	 * returns `{ effect, next }` or null at the end. JS `for…of` covers most
+	 * upstream call sites; this keeps the stepped-scan contract available.
+	 */
+	getNextEffect(startIndex = 0) {
+		if (startIndex < this.effects.length) {
+			return { effect: this.effects[startIndex], next: startIndex + 1 };
+		}
+		return null;
+	}
+
 	/** AddWeaponEffects (EffectQueue.cpp) — STUB, not yet ported. */
 	addWeaponEffects(fxqueue, fxRef, param2) {
 		console.warn("not implemented: EffectQueue.AddWeaponEffects");
@@ -1525,17 +1579,6 @@ export class EffectQueue {
 	checkImmunity(target) {
 		console.warn("not implemented: EffectQueue.CheckImmunity");
 		return 0;
-	}
-
-	/** GetNextEffect (EffectQueue.cpp) — STUB, not yet ported. */
-	getNextEffect(f) {
-		console.warn("not implemented: EffectQueue.GetNextEffect");
-		return null;
-	}
-
-	/** RemoveAllDetrimentalEffects (EffectQueue.cpp) — STUB, not yet ported. */
-	removeAllDetrimentalEffects(opcode, current) {
-		console.warn("not implemented: EffectQueue.RemoveAllDetrimentalEffects");
 	}
 
 	/** RemoveBonusMemorizations (EffectQueue.cpp) — STUB, not yet ported. */

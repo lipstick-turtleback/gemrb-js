@@ -202,6 +202,24 @@ Ported round 653 (Batch 276), pinned headlessly by
 Ported round 654 (Batch 277), pinned headlessly by
 `batch277-effectqueue-resolve.test.js`.
 
+### Detrimental-effect removal and iteration
+
+- `RemoveAllDetrimentalEffects` (two overloads, `EffectQueue.cpp:1535–1566`)
+  expires live effects of the opcode whose `Parameter1` is a penalty, judged by
+  `Parameter2` (the stat-modifier mode), comparing as **signed** ints:
+  mode `0/3` → detrimental when `Parameter1 < 0`; mode `1/4` → when
+  `Parameter1 < current`; mode `2/5` → when `Parameter1 < 100`; any other mode →
+  always detrimental. Matches are marked `JUST_EXPIRED` (swept by `Cleanup`).
+  The ref overload resolves first. Used by restoration / remove-curse family
+  effects to strip only the harmful portion of a stat-modifier block.
+- `GetNextEffect` (`EffectQueue.cpp:2199–2208`) is the upstream iterator
+  accessor `return &(*f++)`. The port renders it as an index-based step
+  returning `{ effect, next }` (null at end), matching `getNextSavedEffect`;
+  JS `for…of` covers most upstream call sites.
+
+Ported round 655 (Batch 278), pinned headlessly by
+`batch278-effectqueue-detrimental.test.js`.
+
 ### Saving throws (EffectQueue.cpp, around ApplyEffect:1127)
 
 If `saveType != 19`: save vs spell/breath/pellet/staff with `-saveBonus`

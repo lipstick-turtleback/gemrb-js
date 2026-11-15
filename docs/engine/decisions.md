@@ -984,3 +984,21 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
 - **OverrideTarget:** the upstream comment advertises `1/0/-1` returns but the
   body is a plain boolean flag test; the port follows the body (null → false).
 - EffectQueue.cpp portPercent 90 → 91.
+
+## 2026-11-15 — round 655: EffectQueue detrimental removal + iteration (Batch 278)
+
+- Ported `RemoveAllDetrimentalEffects` (both overloads merged by first-arg type,
+  `EffectQueue.cpp:1535–1566`) and `GetNextEffect` (`:2199–2208`). Seven headless
+  tests (`batch278-effectqueue-detrimental.test.js`) cover all seven
+  `Parameter2` branches plus the live/opcode filters and both overloads.
+- **Detrimental law:** by `Parameter2` mode, comparing `Parameter1`/`current` as
+  signed ints — `0/3` expire when `Parameter1 < 0`, `1/4` when
+  `Parameter1 < current`, `2/5` when `Parameter1 < 100`, any other mode always.
+  Matches are marked `JUST_EXPIRED` (Cleanup sweeps). This is how restoration /
+  remove-curse effects strip only the harmful part of a stat-modifier block.
+- **GetNextEffect** is the C++ iterator accessor `return &(*f++)`; the port
+  renders it as an index step returning `{ effect, next }` (null at end),
+  consistent with `getNextSavedEffect`. JS `for…of` covers most call sites.
+- EffectQueue.cpp portPercent 91 → 92. Five stubs remain (AddWeaponEffects,
+  CheckImmunity, RemoveBonusMemorizations, dump, match_ids) — all need Actor /
+  GameScript / memorization dependencies, so the next ready slice moves elsewhere.

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/EffectQueue.cpp
 // Purpose: Effect opcode registration and name resolution.
-// Readiness: 91% (partial)
+// Readiness: 92% (partial)
 // Priority: wave 1
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
