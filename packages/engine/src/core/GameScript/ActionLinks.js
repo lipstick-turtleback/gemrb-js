@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 43% (partial) / 91% (partial)
+// Readiness: 44% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -16,6 +16,7 @@
 import { PATH_MAP_FLAGS } from "@grb/core";
 import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { AreaAnimationFlags } from "../AreaAnimation.js";
 import { feet2Pixels, personalDistance, ScriptableType, withinPersonalRange } from "../Core.js";
 import { FX_DURATION } from "../Effect.js";
 import { angleFromPoints } from "../Geometry.js";
@@ -2125,6 +2126,50 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
 			if (tar?.Type !== ST_DOOR) return;
 			tar.toggleTiles(action.int0Parameter); // default playsound=false
+		},
+		0,
+	],
+	// StaticStart (Actions.cpp:2084–2092) — unverified, mechanically translated:
+	[
+		"staticstart",
+		(sender, action) => {
+			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
+			if (!anim) return;
+			anim.flags &= ~AreaAnimationFlags.Once;
+		},
+		0,
+	],
+	// StaticStop (Actions.cpp:2094–2102) — unverified, mechanically translated:
+	[
+		"staticstop",
+		(sender, action) => {
+			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
+			if (!anim) return;
+			anim.flags |= AreaAnimationFlags.Once;
+		},
+		0,
+	],
+	// StartMovie (Actions.cpp:3670–3674) — unverified, mechanically translated:
+	[
+		"startmovie",
+		(sender, action, runtime) => {
+			runtime.playMovie?.(action.resref0Parameter);
+			sender.releaseCurrentAction();
+		},
+		0,
+	],
+	// GroupAttack (Actions.cpp:5391–5405) — attack creatures with the same specific value; unverified, mechanically translated:
+	[
+		"groupattack",
+		(sender, action, runtime) => {
+			const scr = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (scr?.Type !== ST_ACTOR) return;
+			const actor = asActor(scr);
+			const specific = actor.getStat(IE.IE_SPECIFIC);
+			sender.releaseCurrentAction(); // it's not an instant
+			const attack = runtime.generateAction("Attack()");
+			if (attack?.objects[1]) attack.objects[1].objectFields[4] = specific;
+			actor.addActionInFront(attack);
 		},
 		0,
 	],

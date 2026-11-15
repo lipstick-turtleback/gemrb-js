@@ -2140,3 +2140,14 @@ Transcribed +4 unchecked handlers: CloseDoor (tryUnlock + setDoorOpen(false)), C
 objectFields[4] specific-targeting) and DisableFogDither (GameControl.DebugFlags not in JS).
 Verified no dupes/prefix-shadow. Actions.cpp portPercent 42→43 (~221/511). Full suite
 (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 741: transcription push — static/movie/group-attack batch (+4)
+
+Transcribed +4 unchecked handlers: StaticStart / StaticStop (AreaAnimation.flags
+Once bit clear/set via map.getAnimation), StartMovie (playMovie seam + release), GroupAttack
+(specific-value targeting: generateAction("Attack()") + objects[1].objectFields[4]=IE_SPECIFIC
+
+- addActionInFront). Found StartCutSceneMode/EndCutSceneMode already registered (skipped).
+  ForceAttack still needs generateActionDirect exposed on the runtime (it lives on
+  ParseText/textCompiler). Verified no dupes/prefix-shadow. Actions.cpp portPercent 43→44
+  (~225/511). Full suite (3195) + real-data + lint + web green.
