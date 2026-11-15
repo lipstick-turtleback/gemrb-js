@@ -2024,3 +2024,57 @@ test("State:Diseased stat drain / points damage / dead veto (FXOpcodes.cpp:3151)
 		.fn(off, off, fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5 }));
 	assert.equal(off.damages.length, 0, "off-tick no damage");
 });
+
+// ── State:Poisoned DoT (round 584) ──────────────────────────────────────────
+
+test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1921)", () => {
+	const reg = buildRegistry();
+	const mkCtx = (gameTime = 0) => ({
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime },
+		time: { defaultTicksPerSec: 15, round_sec: 6, turn_sec: 60 },
+		roll: (d, s, adj) => adj + d * s,
+		getCasterObject: () => null,
+	});
+	const mkTarget = (stats) => {
+		const a = wiredActor(reg, {}, stats);
+		a.damages = [];
+		a.damage = (dmg, type, hitter) => a.damages.push([dmg, type, hitter]);
+		return a;
+	};
+	const desc = (ctx) => buildFxOpcodes(ctx).find((d) => d.name === "State:Poisoned");
+	// dead veto
+	const dead = mkTarget({});
+	dead.stateSet(IE.STATE_DEAD);
+	assert.equal(
+		desc(mkCtx()).fn(dead, dead, fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// RPD_POINTS at gameTime 0 → poison damage + state + icon
+	const pts = mkTarget({});
+	desc(mkCtx(0)).fn(pts, pts, fx({ Parameter2: OpcodeParams.RPD_POINTS, Parameter1: 5 }));
+	assert.ok(pts.stateGet(IE.STATE_POISONED), "poisoned state");
+	assert.deepEqual(pts.damages[0], [5, DAMAGE.DAMAGE_POISON, null], "5 poison damage");
+	assert.ok(pts.portraitStates.has(PI.POISONED), "poison icon");
+	// RPD_SNAKE → paralysis
+	const snake = mkTarget({});
+	desc(mkCtx(0)).fn(
+		snake,
+		snake,
+		fx({ Parameter2: OpcodeParams.RPD_SNAKE, Parameter1: 1, FirstApply: 1 }),
+	);
+	assert.equal(snake.getStat(IE.IE_HELD), 1, "held stat");
+	assert.ok(snake.hasSpellState(OpcodeParams.SS_HELD), "held spell state");
+	assert.ok(snake.stateGet(IE.STATE_HELPLESS), "helpless state");
+	// RPD_PERCENT first apply sets Parameter5 = total, per-tick Parameter1
+	const pct = mkTarget({ [IE.IE_MAXHITPOINTS]: 100 });
+	const pfx = fx({
+		Parameter2: OpcodeParams.RPD_PERCENT,
+		Parameter1: 50,
+		FirstApply: 1,
+		Duration: 30,
+	});
+	desc(mkCtx(0)).fn(pct, pct, pfx);
+	assert.equal(pfx.Parameter5, 50, "total stored in Parameter5");
+	assert.equal(pfx.Parameter1, 25, "per-tick (50 over 2s)");
+});

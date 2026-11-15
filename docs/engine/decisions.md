@@ -2418,3 +2418,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   frozen veto, effect stacking guard, and the SS_DISEASED spell state) — 2 more
   test groups. Added the game/time ctx seams and the DAMAGE import.
   FXOpcodes.cpp 25% → 27% (91/377).
+
+## 2026-11-15 — round 584: State:Poisoned DoT (Batch 208)
+
+- Ported fx_set_poisoned_state (op 0x19, FXOpcodes.cpp:1921), the sibling of
+  Diseased: the dead veto, the Eye of Venom seven-eyes prelude (eyeOfVenom
+  helper mirroring eyeOfFortitude), the CountEffects+GetEffectOrder stacking
+  guard, the poisoned state + portrait icon, the RPD_PERCENT Parameter5
+  total/per-tick bookkeeping, and the RPD switch (rounds/turns/seconds/percent/
+  points timed damage, snakebite paralysis via IE_HELD/SS_HELD/STATE_HELPLESS,
+  RPD_7, default) with the per-second damage cap — 1 more test group.
+  RPD_ENVENOM rides an applyEnvenomConstitution seam (CreateEffectCopy/
+  ApplyEffect pending); the snakebite display string rides a host seam.
+  FXOpcodes.cpp 27% → 28% (92/377).

@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 27% (partial)
+// Readiness: 28% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -753,6 +753,98 @@ function fxSetDiseased(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
+// The Eye of Venom (Seven Eyes) prelude (FXOpcodes.cpp:1928), mirroring
+// eyeOfFortitude. Returns true → the caller ABORTs.
+function eyeOfVenom(target, ctx) {
+	if (!target.extstateGet(IE.EXTSTATE_EYE_VENOM)) return false;
+	target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfVenom"));
+	if (ctx.spellbookRemoveSpell) ctx.spellbookRemoveSpell(target, SevenEyes[OpcodeParams.EYE_VENOM]);
+	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_VENOM, false);
+	return true;
+}
+
+// fx_set_poisoned_state (op 0x19, FXOpcodes.cpp:1921) — the RPD poison modes:
+// rounds/turns/seconds/percent/points timed damage, snakebite paralysis, envenom.
+function fxSetPoisoned(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
+	if (eyeOfVenom(target, ctx)) return FX_RESULT.ABORT;
+	// don't stack, only run one of the same at a time
+	const poisonedRef = ctx.resolveEffect("State:Poisoned");
+	const count = target.fxqueue.countEffects(poisonedRef, fx.Parameter1, fx.Parameter2, fx.Resource);
+	if (count > 1 && target.fxqueue.getEffectOrder(poisonedRef, fx) < count) return FX_RESULT.APPLIED;
+
+	target.stateSet(IE.STATE_POISONED);
+	target.addPortraitIcon(fx.IsVariable ? fx.IsVariable : PI.POISONED);
+
+	let damage = 0;
+	let tmp = fx.Parameter1;
+	const ticksPerSec = ctx.time?.defaultTicksPerSec ?? 15;
+	const gameTime = ctx.game?.gameTime ?? 0;
+	const aRound = (fx.Parameter4 ? fx.Parameter4 : 1) * ticksPerSec;
+	const timeStep = target.getAdjustedTime(aRound);
+	const totalDamage = handlePercentageDamage(fx, target, ctx);
+	// ensure at least 1 damage, but shorten the duration when rounding up
+	if (fx.Parameter2 === OpcodeParams.RPD_PERCENT) {
+		if (fx.FirstApply) {
+			fx.Parameter5 = totalDamage;
+			if (fx.Parameter1 === 0) fx.Parameter1++;
+		} else if (gameTime % timeStep === 0) {
+			if ((fx.Parameter5 | 0) <= 0) return FX_RESULT.ABORT;
+			fx.Parameter5 -= fx.Parameter1;
+		}
+	}
+
+	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+	const roundSec = ctx.time?.round_sec ?? 0;
+	const turnSec = ctx.time?.turn_sec ?? 0;
+	switch (fx.Parameter2) {
+		case OpcodeParams.RPD_ROUNDS:
+			tmp = roundSec;
+			damage = ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) ? fx.Parameter3 : fx.Parameter1;
+			break;
+		case OpcodeParams.RPD_TURNS:
+			tmp = turnSec;
+			damage = fx.Parameter1;
+			break;
+		case OpcodeParams.RPD_SECONDS:
+			tmp *= roundSec;
+			damage = 1;
+			break;
+		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
+		case OpcodeParams.RPD_POINTS:
+			tmp = 1; // hit points per second
+			damage = fx.Parameter1;
+			break;
+		case OpcodeParams.RPD_SNAKE: // iwd2 snakebite (poison causing paralysis)
+			STAT_SET(target, IE.IE_HELD, 1);
+			target.addPortraitIcon(PI.HELD);
+			target.setSpellState(OpcodeParams.SS_HELD);
+			target.stateSet(IE.STATE_HELPLESS);
+			if (fx.FirstApply) ctx.displayConstantStringName?.(target);
+			break;
+		case OpcodeParams.RPD_7:
+			damage = fx.Parameter1;
+			tmp = fx.Parameter3;
+			break;
+		case OpcodeParams.RPD_ENVENOM:
+			// apply the constitution effect directly (not queued); rides a seam
+			// until CreateEffectCopy/ApplyEffect land
+			ctx.applyEnvenomConstitution?.(target, fx);
+			damage = 0;
+			tmp = 1;
+			break;
+		default:
+			tmp = 1;
+			damage = 1;
+			break;
+	}
+	// all damage is at most per-second
+	tmp *= timeStep;
+	if (tmp && gameTime % tmp) return FX_RESULT.APPLIED;
+	if (damage) target.damage(damage, DAMAGE.DAMAGE_POISON, caster);
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1154,6 +1246,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("State:Confused", wrap(fxSetConfused), 0),
 		makeEffectDesc("State:Slowed", wrap(fxSetSlowed), 0),
 		makeEffectDesc("State:Diseased", wrap(fxSetDiseased), 0),
+		makeEffectDesc("State:Poisoned", wrap(fxSetPoisoned), 0),
 		makeEffectDesc("State:Stun", wrap(fxSetStun), 0),
 		makeEffectDesc("Cure:Stun", wrap(fxCureStun), 0),
 		makeEffectDesc("State:Feeblemind", wrap(fxSetFeeblemind), 0),
