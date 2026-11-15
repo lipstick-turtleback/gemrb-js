@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 48% (partial)
+// Readiness: 50% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -1455,6 +1455,82 @@ function fxMassRaiseDead(owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_cure_dead_state (op 0x20 "Cure:Death", FXOpcodes.cpp:2128) — raise dead /
+// resurrection; only when the target is dead (else variables get wrong).
+function fxCureDead(owner, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_DEAD)) resurrectCore(owner, target, fx, ctx);
+	return FX_RESULT.NOT_APPLIED;
+}
+
+// fx_death (op 0x0d "Death"/Death2/Death3, FXOpcodes.cpp:1418) — the death magic
+// damage-type switch, eye-of-the-spirit / death-ward guards, then Damage + Die.
+function fxDeath(_o, target, fx, ctx) {
+	if (target.extstateGet(IE.EXTSTATE_EYE_SPIRIT)) {
+		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheSpirit"));
+		ctx.spellbookRemoveSpell?.(target, SevenEyes[OpcodeParams.EYE_SPIRIT]);
+		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
+		return FX_RESULT.ABORT;
+	}
+	// iwd2 death magic (Death2) is blocked by an active death ward
+	if (target.fxqueue?.hasEffect?.("DeathWard")) {
+		if (fx.Opcode === ctx.resolveEffect("Death2")) return FX_RESULT.NOT_APPLIED;
+	}
+	let damagetype = 0;
+	switch (fx.Parameter2) {
+		case 1:
+			if (!target.getStat(IE.IE_DISABLECHUNKING)) target.baseStateSet(IE.STATE_FLAME);
+			damagetype = DAMAGE.DAMAGE_FIRE;
+			break;
+		case 2:
+		case 4: // "normal" death
+			damagetype = DAMAGE.DAMAGE_CRUSHING;
+			break;
+		case 8: // CheckOnDeath handles the actual chunking
+			damagetype = DAMAGE.DAMAGE_CRUSHING | DAMAGE.DAMAGE_CHUNKING;
+			ctx.playSound?.("GORE", target);
+			break;
+		case 16:
+			target.baseStateSet(IE.STATE_PETRIFIED);
+			damagetype = DAMAGE.DAMAGE_CRUSHING;
+			break;
+		case 32:
+			target.baseStateSet(IE.STATE_FROZEN);
+			damagetype = DAMAGE.DAMAGE_COLD;
+			break;
+		case 64:
+			if (!target.getStat(IE.IE_DISABLECHUNKING)) target.baseStateSet(IE.STATE_PETRIFIED);
+			damagetype = DAMAGE.DAMAGE_CRUSHING | DAMAGE.DAMAGE_CHUNKING;
+			ctx.playSound?.("GORE2", target);
+			break;
+		case 128:
+			if (!target.getStat(IE.IE_DISABLECHUNKING)) target.baseStateSet(IE.STATE_FROZEN);
+			damagetype = DAMAGE.DAMAGE_COLD | DAMAGE.DAMAGE_CHUNKING;
+			ctx.playSound?.("GORE2", target);
+			break;
+		case 256:
+			damagetype = DAMAGE.DAMAGE_ELECTRICITY;
+			break;
+		case 512: // disintegration
+			damagetype = DAMAGE.DAMAGE_DISINTEGRATE;
+			break;
+		case 1024: // destruction
+		default:
+			damagetype = DAMAGE.DAMAGE_ACID;
+	}
+	if (target.getStat(IE.IE_DISABLECHUNKING)) damagetype &= ~DAMAGE.DAMAGE_CHUNKING;
+	if (damagetype !== DAMAGE.DAMAGE_COLD) {
+		// these two bits are turned off on death
+		target.baseStateCure(IE.STATE_FROZEN | IE.STATE_PETRIFIED);
+	}
+	if (target.shouldModifyMorale()) BASE_SET(target, IE.IE_MORALE, 10);
+	const giveXP = !ctx.inCutSceneMode(); // don't give xp in cutscenes
+	const killer = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
+	target.damage(0, damagetype, killer);
+	target.die(killer, giveXP); // death has a damage type too
+	ctx.onEveryoneDead?.(); // GUIWORLD DeathWindowPlot when the party wipes
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -1891,6 +1967,10 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ToHitBonusModifier", wrap(fxToHitBonus), EFFECT_FLAGS.SPECIAL_UNDO),
 		makeEffectDesc("RemoveCurse", wrap(fxRemoveCurse), 0),
 		makeEffectDesc("MassRaiseDead", wrap(fxMassRaiseDead), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("Cure:Death", wrap(fxCureDead), EFFECT_FLAGS.TAMING),
+		makeEffectDesc("Death", wrap(fxDeath), 0),
+		makeEffectDesc("Death2", wrap(fxDeath), 0),
+		makeEffectDesc("Death3", wrap(fxDeath), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

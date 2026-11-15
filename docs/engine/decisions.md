@@ -2609,3 +2609,16 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   (resurrectCore — move to the caster's area via moveBetweenAreasCore then
   revive) and fx_mass_raise_dead (op 0x130, NO_ACTOR, revives the whole party)
   — 3 more test groups. FXOpcodes.cpp 47% → 48% (129/377), Actor.cpp 74% → 75%.
+
+## 2026-11-15 — round 600: Cure:Death + Death opcodes (Batch 224)
+
+- Ported fx_cure_dead_state (op 0x20 Cure:Death, EFFECT_TAMING — raise dead /
+  resurrection via resurrectCore, only when the target is dead) and fx_death
+  (op 0x0d Death/Death2/Death3, FXOpcodes.cpp:1418 — the eye-of-the-spirit
+  abort, the iwd2 death-ward guard on Death2, the full Parameter2 damage-type
+  switch with the flame/petrified/frozen states + GORE audio seams, the
+  disable-chunking bit clear, the non-cold frozen/petrified cure, morale 10,
+  the cutscene XP suppression, and Damage(0)+Die(killer,giveXP); the party-wipe
+  DeathWindowPlot rides an onEveryoneDead seam). Aligned Actor.die to the
+  upstream (killer, grantXP) signature — 2 more test groups. FXOpcodes.cpp
+  48% → 50% (133/377).

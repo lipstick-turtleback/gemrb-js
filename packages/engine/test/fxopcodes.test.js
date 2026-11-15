@@ -2781,3 +2781,75 @@ test("MassRaiseDead revives the whole party (FXOpcodes.cpp:7868)", () => {
 	assert.equal(dead1.getBase(IE.IE_HITPOINTS), 1, "pc1 revived");
 	assert.equal(dead2.getBase(IE.IE_HITPOINTS), 1, "pc2 revived");
 });
+
+// ── Cure:Death + Death opcodes (round 600) ──────────────────────────────────
+
+test("Cure:Death raises only dead targets (FXOpcodes.cpp:2128)", () => {
+	const reg = buildRegistry();
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: null,
+		getCasterObject: () => null,
+	};
+	const desc = buildFxOpcodes(ctx).find((d) => d.name === "Cure:Death");
+	const dead = wiredActor(reg, {}, { [IE.IE_STATE_ID]: IE.STATE_DEAD, [IE.IE_HITPOINTS]: 0 });
+	desc.fn(dead, dead, fx({ Pos: null, Parameter2: 0 }));
+	assert.equal(dead.getBase(IE.IE_HITPOINTS), 1, "dead raised to 1 HP");
+	const alive = wiredActor(reg, {}, { [IE.IE_HITPOINTS]: 20 });
+	desc.fn(alive, alive, fx({ Pos: null, Parameter2: 0 }));
+	assert.equal(alive.getBase(IE.IE_HITPOINTS), 20, "living unchanged");
+});
+
+test("Death eye-of-spirit abort + death-ward guard + damage/die (FXOpcodes.cpp:1418)", () => {
+	const reg = buildRegistry();
+	const mkCtx = (extra = {}) => ({
+		resolveEffect: (n) => reg.resolveEffect(n),
+		getCasterObject: () => null,
+		inCutSceneMode: () => false,
+		...extra,
+	});
+	const mkTarget = () => {
+		const a = wiredActor(reg, {}, { [IE.IE_MORALE]: 5 });
+		a.damages = [];
+		a.died = [];
+		a.damage = (dmg, type, killer) => a.damages.push([dmg, type, killer]);
+		a.die = (killer, giveXP) => a.died.push([killer, giveXP]);
+		return a;
+	};
+	// eye of the spirit → ABORT
+	const eye = mkTarget();
+	eye.extstateSet(IE.EXTSTATE_EYE_SPIRIT);
+	assert.equal(
+		buildFxOpcodes(mkCtx())
+			.find((d) => d.name === "Death")
+			.fn(eye, eye, fx({ Parameter2: 4 })),
+		FX_RESULT.ABORT,
+	);
+	// death ward blocks Death2
+	const ward = mkTarget();
+	ward.fxqueue = { hasEffect: (ref) => (ref === "DeathWard" ? {} : null) };
+	const wardFx = fx({ Parameter2: 4 });
+	wardFx.Opcode = reg.resolveEffect("Death2");
+	assert.equal(
+		buildFxOpcodes(mkCtx())
+			.find((d) => d.name === "Death2")
+			.fn(ward, ward, wardFx),
+		FX_RESULT.NOT_APPLIED,
+	);
+	assert.equal(ward.died.length, 0, "death ward blocks");
+	// normal death (Parameter2 4) → crushing damage + die, morale 10
+	const a = mkTarget();
+	buildFxOpcodes(mkCtx())
+		.find((d) => d.name === "Death")
+		.fn(a, a, fx({ Parameter2: 4 }));
+	assert.deepEqual(a.damages[0], [0, DAMAGE.DAMAGE_CRUSHING, null], "0 crushing damage");
+	assert.equal(a.died.length, 1, "die called");
+	assert.equal(a.died[0][1], true, "giveXP outside cutscene");
+	assert.equal(a.getBase(IE.IE_MORALE), 10, "morale reset to 10");
+	// disintegration (512)
+	const b = mkTarget();
+	buildFxOpcodes(mkCtx())
+		.find((d) => d.name === "Death")
+		.fn(b, b, fx({ Parameter2: 512 }));
+	assert.equal(b.damages[0][1], DAMAGE.DAMAGE_DISINTEGRATE, "disintegrate damage");
+});

@@ -2526,8 +2526,8 @@ export class Actor extends Movable {
 	}
 
 	/** Die — injected hook (the full Die method is a later slice). */
-	die(killer) {
-		if (this.services.die) this.services.die(this, killer);
+	die(killer, giveXP = true) {
+		if (this.services.die) this.services.die(this, killer, giveXP);
 	}
 
 	/** registerDefaultPCFs — wire the core PCFs (this slice). */
