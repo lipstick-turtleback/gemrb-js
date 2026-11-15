@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 67% (partial) / 91% (partial)
+// Readiness: 68% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3614,6 +3614,49 @@ export const actionLinksBatch = [
 			if (!actor) return;
 			actor.setStance(IE_ANI.ATTACK);
 			actor.setWait(runtime.matching.game?.time?.defaultTicksPerSec ?? 15);
+		},
+		0,
+	],
+	// Recoil (Actions.cpp:3369–3377) — unverified, mechanically translated:
+	[
+		"recoil",
+		(sender) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			actor.setStance(IE_ANI.DAMAGE);
+			actor.setWait(1);
+		},
+		0,
+	],
+	// Follow (Actions.cpp:7130–7139) — unverified, mechanically translated:
+	[
+		"follow",
+		(sender, action, runtime) => {
+			if (sender.Type !== ST_ACTOR) return;
+			const tmp = `MoveToPointNoRecticle([${action.pointParameter.x}.${action.pointParameter.y}])`;
+			sender.addAction(runtime.generateAction(tmp), runtime);
+		},
+		0,
+	],
+	// FollowCreature (Actions.cpp:7141–7161) — unverified, mechanically translated:
+	[
+		"followcreature",
+		(sender, action, runtime) => {
+			const scr = asActor(sender);
+			if (!scr) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			const actor = asActor(runtime.matching.getStoredActorFromObject(sender, action));
+			if (!actor) {
+				sender.releaseCurrentAction();
+				return;
+			}
+			scr.objects.LastFollowed = actor.getGlobalID();
+			scr.FollowOffset = { x: -1, y: -1 }; // invalidate
+			if (!scr.inMove() || scr.Destination.x !== actor.Pos.x || scr.Destination.y !== actor.Pos.y) {
+				scr.walkTo(actor.Pos, 0, 1);
+			}
 		},
 		0,
 	],

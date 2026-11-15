@@ -2339,3 +2339,12 @@ missed the intra-file second entry, which broke secondary-movement.test.js (Obje
 takes the last entry). Removed the duplicate and switched the check to count OCCURRENCES across
 all link files, not files. Actions.cpp portPercent 66→67 (~320/511). Full suite (3195) +
 real-data + lint + web green.
+
+## 2026-11-15 — round 764: transcription push — recoil/follow batch (+3)
+
+Transcribed +3 unchecked handlers: Recoil (IE_ANI.DAMAGE + setWait(1)), Follow (generateAction
+MoveToPointNoRecticle + addAction), FollowCreature (objects.LastFollowed + FollowOffset invalidate
+
+- walkTo when not already moving to the target). ForceLeaveAreaLUA already registered (skipped).
+  Occurrence-count dup check + prefix audit clean; real-data flake cleared on re-run. Actions.cpp
+  portPercent 67→68 (~323/511). Full suite (3195) + real-data + lint + web green.
