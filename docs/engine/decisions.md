@@ -2258,3 +2258,11 @@ Transcribed +5 unchecked handlers: IncInternal (IE_INTERNAL_0+idx, idx≤15), Se
 setControlStatus OR/NAND), SetMyTarget (objects.MyTarget, Nothing→0). Hide already registered
 (r727), skipped. Verified no dupes/prefix-order. Actions.cpp portPercent 56→57 (~283/511).
 Full suite (3195) + real-data + lint + web green.
+
+## 2026-11-15 — round 754: transcription push — mark/class/disguise/order batch (+4)
+
+Transcribed +4 unchecked handlers: MarkObject (objects.LastMarked, GA_NO_DEAD actor target),
+SetOriginalClass (MC_WAS_ANY classBit, int1==0 resets via NAND then OR), SetNamelessDisguise
+(APPEARANCE global variable + EF_UPDATEANIM), GiveOrder (receivedorder TriggerEntry +
+objects.LastCommander). Verified no dupes/prefix-order. Actions.cpp portPercent 57→58
+(~287/511). Full suite (3195) + real-data + lint + web green.

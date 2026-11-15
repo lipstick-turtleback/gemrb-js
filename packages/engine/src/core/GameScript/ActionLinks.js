@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 57% (partial) / 91% (partial)
+// Readiness: 58% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -3046,6 +3046,57 @@ export const actionLinksBatch = [
 		(sender, action, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			sender.objects.MyTarget = tar ? tar.getGlobalID() : 0;
+		},
+		0,
+	],
+	// MarkObject (Actions.cpp:5596–5608) — unverified, mechanically translated:
+	[
+		"markobject",
+		(sender, action, runtime) => {
+			const actor = asActor(sender);
+			if (!actor) return;
+			const tar = runtime.matching.getScriptableFromObject(sender, action, GA.NO_DEAD);
+			if (tar?.Type === ST_ACTOR) actor.objects.LastMarked = tar.getGlobalID();
+		},
+		0,
+	],
+	// SetOriginalClass (Actions.cpp:7750–7767) — unverified, mechanically translated:
+	[
+		"setoriginalclass",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			const classBit = action.int0Parameter & IE.MC_WAS_ANY;
+			if (!actor || !classBit) return;
+			let op = action.int1Parameter;
+			if (op === 0) {
+				// only reset the class bits
+				actor.setMCFlag(IE.MC_WAS_ANY, BitOp.NAND);
+				op = BitOp.OR;
+			}
+			actor.setMCFlag(classBit, op);
+		},
+		0,
+	],
+	// SetNamelessDisguise (Actions.cpp:276–280) — unverified, mechanically translated:
+	[
+		"setnamelessdisguise",
+		(sender, action, runtime) => {
+			runtime.variables.setVariable(sender, "APPEARANCE", action.int0Parameter, "GLOBAL");
+			runtime.setEventFlag?.(16 /* EF_UPDATEANIM */);
+		},
+		0,
+	],
+	// GiveOrder (Actions.cpp:5175–5183) — unverified, mechanically translated:
+	[
+		"giveorder",
+		(sender, action, runtime) => {
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (tar) {
+				tar.addTrigger(
+					new TriggerEntry(TRIGGER.receivedorder, sender.getGlobalID(), action.int0Parameter),
+				);
+				tar.objects.LastCommander = sender.getGlobalID();
+			}
 		},
 		0,
 	],
