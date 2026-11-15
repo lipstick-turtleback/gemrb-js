@@ -1666,3 +1666,104 @@ test("State:Confused bloodrage veto + timing + EE icon (FXOpcodes.cpp:4188)", ()
 	stateDesc("State:Confused").fn(d, d, fx({ TimingMode: 0 }));
 	assert.ok(!d.portraitStates.has(PI.CONFUSED), "no icon without EE");
 });
+
+// ── simple stat-modifier opcodes (round 578) ────────────────────────────────
+
+test("VisualRangeModifier/SexModifier (FXOpcodes.cpp:7254,2947)", () => {
+	const reg = buildRegistry();
+	// VisualRange: STAT_MOD
+	const a = wiredActor(reg, {}, { [IE.IE_VISUALRANGE]: 30 });
+	stateDesc("VisualRangeModifier").fn(
+		a,
+		a,
+		fx({ Parameter1: 5, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+	);
+	assert.equal(a.getStat(IE.IE_VISUALRANGE), 35);
+	// Sex: param2 sets directly
+	const b = wiredActor(reg, {}, { [IE.IE_SEX]: IE.SEX_MALE });
+	stateDesc("SexModifier").fn(b, b, fx({ Parameter1: IE.SEX_FEMALE, Parameter2: 1 }));
+	assert.equal(b.getStat(IE.IE_SEX), IE.SEX_FEMALE);
+	// Sex: toggle male → female, SEX_CHANGED latch
+	const c = wiredActor(reg, {}, { [IE.IE_SEX]: IE.SEX_MALE });
+	stateDesc("SexModifier").fn(c, c, fx({ Parameter2: 0 }));
+	assert.equal(c.getStat(IE.IE_SEX), IE.SEX_FEMALE);
+	assert.equal(c.getStat(IE.IE_SEX_CHANGED), 1);
+	// second toggle blocked by SEX_CHANGED
+	const res = stateDesc("SexModifier").fn(c, c, fx({ Parameter2: 0 }));
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(c.getStat(IE.IE_SEX), IE.SEX_FEMALE, "unchanged");
+});
+
+test("AIIdentifierModifier stat switch (FXOpcodes.cpp:2970)", () => {
+	const reg = buildRegistry();
+	const a = wiredActor(reg);
+	// param2=2 → IE_RACE, permanent → base
+	stateDesc("AIIdentifierModifier").fn(
+		a,
+		a,
+		fx({ Parameter1: 5, Parameter2: 2, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
+	);
+	assert.equal(a.getBase(IE.IE_RACE), 5);
+	// param2=0 → IE_EA, non-permanent → modified
+	stateDesc("AIIdentifierModifier").fn(a, a, fx({ Parameter1: 128, Parameter2: 0, TimingMode: 0 }));
+	assert.equal(a.getStat(IE.IE_EA), 128);
+	// bad param2 → NOT_APPLIED
+	assert.equal(
+		stateDesc("AIIdentifierModifier").fn(a, a, fx({ Parameter2: 99 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+});
+
+test("MoraleModifier berserk veto + FIXED_MORALE_OPCODE (FXOpcodes.cpp:1845)", () => {
+	const reg = buildRegistry();
+	// berserk → NOT_APPLIED
+	const br = wiredActor(reg, {}, { [IE.IE_MORALE]: 10 });
+	br.stateSet(IE.STATE_BERSERK);
+	assert.equal(
+		stateDesc("MoraleModifier").fn(br, br, fx({ Parameter1: 5, Parameter2: 0, TimingMode: 0 })),
+		FX_RESULT.NOT_APPLIED,
+	);
+	// FIXED_MORALE_OPCODE → base morale 10, NOT_APPLIED
+	const fixed = wiredActor(reg, {}, { [IE.IE_MORALE]: 5 });
+	const res = stateDesc("MoraleModifier", {
+		hasFeature: (f) => f === GFFlags.FIXED_MORALE_OPCODE,
+	}).fn(fixed, fixed, fx({ Parameter1: 99, Parameter2: 0, TimingMode: 0 }));
+	assert.equal(res, FX_RESULT.NOT_APPLIED);
+	assert.equal(fixed.getBase(IE.IE_MORALE), 10);
+});
+
+test("DamageBonusModifier BG2 flat + iwd2 typed (FXOpcodes.cpp:3008,3021)", () => {
+	const reg = buildRegistry();
+	// BG2: STAT_MOD IE_DAMAGEBONUS
+	const a = wiredActor(reg, {}, { [IE.IE_DAMAGEBONUS]: 2 });
+	stateDesc("DamageBonusModifier").fn(
+		a,
+		a,
+		fx({ Parameter1: 3, Parameter2: MOD_TYPE.ADDITIVE, TimingMode: 0 }),
+	);
+	assert.equal(a.getStat(IE.IE_DAMAGEBONUS), 5);
+	// iwd2 type 0: flat bonus
+	const b = wiredActor(reg, {}, { [IE.IE_DAMAGEBONUS]: 2 });
+	stateDesc("DamageBonusModifier", { hasFeature: (f) => f === GFFlags.IWD2_SCRIPTNAME }).fn(
+		b,
+		b,
+		fx({ Parameter1: 4, Parameter2: 0, TimingMode: 0 }),
+	);
+	assert.equal(b.getStat(IE.IE_DAMAGEBONUS), 6);
+	// iwd2 typed (fire=1): no stat change, APPLIED
+	const c = wiredActor(reg, {}, { [IE.IE_DAMAGEBONUS]: 2 });
+	const res = stateDesc("DamageBonusModifier", {
+		hasFeature: (f) => f === GFFlags.IWD2_SCRIPTNAME,
+	}).fn(c, c, fx({ Parameter1: 4, Parameter2: 1, TimingMode: 0 }));
+	assert.equal(res, FX_RESULT.APPLIED);
+	assert.equal(c.getStat(IE.IE_DAMAGEBONUS), 2, "typed bonus has no stat");
+	// iwd2 bad type → NOT_APPLIED
+	assert.equal(
+		stateDesc("DamageBonusModifier", { hasFeature: (f) => f === GFFlags.IWD2_SCRIPTNAME }).fn(
+			c,
+			c,
+			fx({ Parameter2: 99 }),
+		),
+		FX_RESULT.NOT_APPLIED,
+	);
+});

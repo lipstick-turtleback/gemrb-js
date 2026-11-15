@@ -2347,3 +2347,15 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   Berserk setters are deferred — they are damage-over-time / AC-ToHit-feat
   handlers needing HandlePercentageDamage, GetAdjustedTime and the AC bonus
   infrastructure.
+
+## 2026-11-15 — round 578: simple stat-modifier opcodes (Batch 202)
+
+- Ported 5 stat-modifier opcodes: VisualRangeModifier (0x42, STAT_MOD),
+  SexModifier (0x47 — param2 sets directly, else the male/female toggle with
+  the IE_SEX_CHANGED once-only latch), AIIdentifierModifier (0x48 — the
+  Parameter2→EA/General/Race/Class/Specific/Sex/Alignment stat switch, base vs
+  modified), MoraleModifier (0x17 — berserk veto, FIXED_MORALE_OPCODE sets
+  base 10, else ShouldModifyMorale-gated STAT_MOD) and DamageBonusModifier
+  (0x49 — BG2 flat STAT_MOD; the IWD2_SCRIPTNAME branch routes to
+  fx_damage_bonus_modifier2 where only type 0 has a stat, typed boni apply at
+  damage time) — 4 more test groups. FXOpcodes.cpp 20% → 21% (76/377).

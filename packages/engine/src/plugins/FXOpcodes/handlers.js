@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 20% (partial)
+// Readiness: 21% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -409,6 +409,107 @@ function fxSetConfused(_o, target, fx, ctx) {
 	else target.stateSet(IE.STATE_CONFUSED);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.CONFUSED);
 	return FX_RESULT.PERMANENT;
+}
+
+// fx_visual_range_modifier (op 0x42, FXOpcodes.cpp:7254).
+function fxVisualRange(_o, target, fx) {
+	STAT_MOD(target, IE.IE_VISUALRANGE, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_sex_modifier (op 0x47, FXOpcodes.cpp:2947) — param2 sets directly, else toggle.
+function fxSex(_o, target, fx) {
+	let value;
+	if (fx.Parameter2) {
+		value = fx.Parameter1;
+	} else {
+		if (target.getStat(IE.IE_SEX_CHANGED)) return FX_RESULT.NOT_APPLIED;
+		STAT_SET(target, IE.IE_SEX_CHANGED, 1);
+		value = target.getStat(IE.IE_SEX);
+		value = value === IE.SEX_MALE ? IE.SEX_FEMALE : IE.SEX_MALE;
+	}
+	STAT_SET(target, IE.IE_SEX, value);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_ids_modifier (op 0x48 "AIIdentifierModifier", FXOpcodes.cpp:2970).
+function fxIds(_o, target, fx) {
+	let stat;
+	switch (fx.Parameter2) {
+		case 0:
+			stat = IE.IE_EA;
+			break;
+		case 1:
+			stat = IE.IE_GENERAL;
+			break;
+		case 2:
+			stat = IE.IE_RACE;
+			break;
+		case 3:
+			stat = IE.IE_CLASS;
+			break;
+		case 4:
+			stat = IE.IE_SPECIFIC;
+			break;
+		case 5:
+			stat = IE.IE_SEX;
+			break;
+		case 6:
+			stat = IE.IE_ALIGNMENT;
+			break;
+		default:
+			return FX_RESULT.NOT_APPLIED;
+	}
+	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_SET(target, stat, fx.Parameter1);
+	else STAT_SET(target, stat, fx.Parameter1);
+	return FX_RESULT.PERMANENT;
+}
+
+// fx_morale_modifier (op 0x17, FXOpcodes.cpp:1845).
+function fxMorale(_o, target, fx, ctx) {
+	if (target.stateGet(IE.STATE_BERSERK)) return FX_RESULT.NOT_APPLIED;
+	// EEs toggle via fx.Special, but 0 is bg2, so they use the game flag instead
+	if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) {
+		BASE_SET(target, IE.IE_MORALE, 10);
+		return FX_RESULT.NOT_APPLIED;
+	}
+	if (target.shouldModifyMorale()) STAT_MOD(target, IE.IE_MORALE, fx);
+	return FX_RESULT.APPLIED;
+}
+
+// fx_damage_bonus_modifier2 (op 0x49 iwd/iwd2, FXOpcodes.cpp:3021) — only the
+// flat bonus (type 0) has a stat; typed boni are applied when dealing damage.
+function fxDamageBonus2(_o, target, fx) {
+	switch (fx.Parameter2) {
+		case 0:
+			STAT_MOD(target, IE.IE_DAMAGEBONUS, fx);
+			break;
+		case 1:
+		case 2:
+		case 3:
+		case 4:
+		case 5:
+		case 6:
+		case 7:
+		case 8:
+		case 9:
+		case 10:
+		case 11:
+		case 12:
+		case 13:
+			break; // no stat to save to
+		default:
+			return FX_RESULT.NOT_APPLIED;
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_damage_bonus_modifier (op 0x49, FXOpcodes.cpp:3008).
+function fxDamageBonus(_o, target, fx, ctx) {
+	if (ctx.hasFeature(GFFlags.IWD2_SCRIPTNAME)) return fxDamageBonus2(_o, target, fx);
+	STAT_MOD(target, IE.IE_DAMAGEBONUS, fx);
+	// the basestat is not saved, so no FX_PERMANENT
+	return FX_RESULT.APPLIED;
 }
 
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
@@ -840,6 +941,11 @@ export function buildFxOpcodes(ctx = {}) {
 		// --- skill modifiers (BASE_MOD/STAT_MOD + FX_PERMANENT) ---
 		makeEffectDesc("LoreModifier", wrap(fxLoreModifier), UNDO),
 		makeEffectDesc("LuckModifier", wrap(fxLuckModifier), EFFECT_FLAGS.NO_LEVEL_CHECK | UNDO),
+		makeEffectDesc("VisualRangeModifier", wrap(fxVisualRange), 0),
+		makeEffectDesc("SexModifier", wrap(fxSex), 0),
+		makeEffectDesc("AIIdentifierModifier", wrap(fxIds), 0),
+		makeEffectDesc("MoraleModifier", wrap(fxMorale), 0),
+		makeEffectDesc("DamageBonusModifier", wrap(fxDamageBonus), 0),
 		makeEffectDesc("OpenLocksModifier", wrap(makeBaseOrStatModifier(IE.IE_LOCKPICKING)), UNDO),
 		makeEffectDesc("FindTrapsModifier", wrap(makeBaseOrStatModifier(IE.IE_TRAPS)), UNDO),
 		makeEffectDesc("PickPocketsModifier", wrap(makeBaseOrStatModifier(IE.IE_PICKPOCKET)), UNDO),
