@@ -2658,3 +2658,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   and maze effects). Added the Actor.sendDiedTrigger seam (the neighbour
   notification + ally morale hit is a later slice) — 2 more test groups.
   FXOpcodes.cpp 54% → 55% (143/377).
+
+## 2026-11-15 — round 604: Maze opcode (Batch 228)
+
+- Ported fx_maze (op 0xd5, FXOpcodes.cpp:6059 — the combat-only Parameter2
+  version gated on combatCounter, the INT-based duration via
+  GameData.getIntelligenceBonus columns 3/4 + LuckyRoll LR_NEGATIVE, the
+  DELAY_PERMANENT→INSTANT_LIMITED fix for bg2 spwi813, the cutscene no-op, and
+  avatar removal + MAZE icon + stop). Added the gameData ctx seam and the LR
+  import — 1 more test group. FXOpcodes.cpp 55% → 56% (144/377).

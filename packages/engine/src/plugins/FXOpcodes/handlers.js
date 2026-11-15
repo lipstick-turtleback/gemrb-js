@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 55% (partial)
+// Readiness: 56% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -30,7 +30,7 @@ import { moveBetweenAreasCore } from "../../core/GameScript/GSUtils.js";
 import { GFFlags } from "../../core/globals.js";
 import { ASI, IE_INV_ITEM } from "../../core/Inventory.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
-import { DamageFlags, MOD_TYPE } from "../../core/Scriptable/Actor.js";
+import { DamageFlags, LR, MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
@@ -1745,6 +1745,30 @@ function fxFreedom(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
+// fx_maze (op 0xd5, FXOpcodes.cpp:6059) — combat-only version (Parameter2) or
+// the INT-based lucky-roll duration; avatar removal + MAZE icon + stop.
+function fxMaze(_o, target, fx, ctx) {
+	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
+	if (fx.Parameter2) {
+		// this version of maze works only in combat
+		if (!fx.FirstApply && !game?.combatCounter) return FX_RESULT.NOT_APPLIED;
+	} else if (fx.FirstApply) {
+		// maze dice number/size from the intelligence bonus table (columns 3/4)
+		const stat = target.getSafeStat(IE.IE_INT);
+		const size = ctx.gameData?.getIntelligenceBonus(3, stat) ?? 0;
+		const dice = ctx.gameData?.getIntelligenceBonus(4, stat) ?? 0;
+		const roundSize = ctx.time?.round_size ?? 0;
+		fx.Duration = (game?.gameTime ?? 0) + target.luckyRoll(dice, size, 0, LR.NEGATIVE) * roundSize;
+		// fix DELAY_PERMANENT to a non-oneshot (bg2 spwi813)
+		fx.TimingMode = FX_DURATION.INSTANT_LIMITED;
+	}
+	if (ctx.inCutSceneMode()) return FX_RESULT.APPLIED;
+	STAT_SET(target, IE.IE_AVATARREMOVAL, 1);
+	target.addPortraitIcon(PI.MAZE);
+	target.stop();
+	return FX_RESULT.APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -2025,6 +2049,7 @@ export function buildFxOpcodes(ctx = {}) {
 		addHitterTrigger: null,
 		game: null,
 		time: null,
+		gameData: null,
 		...ctx,
 	};
 	// wrap each handler to inject ctx as the 4th arg (dispatch calls 3)
@@ -2195,6 +2220,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ControlCreature", wrap(fxSetCharmed), 0),
 		makeEffectDesc("State:Imprisonment", wrap(fxImprisonment), 0),
 		makeEffectDesc("Cure:Imprisonment", wrap(fxFreedom), 0),
+		makeEffectDesc("Maze", wrap(fxMaze), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),
 		makeEffectDesc("SpellDurationModifier", wrap(fxSpellDuration), 0),

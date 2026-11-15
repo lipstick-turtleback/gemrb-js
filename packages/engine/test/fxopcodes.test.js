@@ -3052,3 +3052,43 @@ test("Cure:Imprisonment frees imprisonment + maze (FXOpcodes.cpp:6051)", () => {
 	assert.ok(t.removed.includes(reg.resolveEffect("State:Imprisonment")));
 	assert.ok(t.removed.includes(reg.resolveEffect("Maze")));
 });
+
+// ── Maze opcode (round 604) ─────────────────────────────────────────────────
+
+test("Maze combat-only guard + avatar removal + INT duration (FXOpcodes.cpp:6059)", () => {
+	const reg = buildRegistry();
+	const mkCtx = (extra = {}) => ({
+		resolveEffect: (n) => reg.resolveEffect(n),
+		game: { gameTime: 0, combatCounter: 0 },
+		time: { round_size: 60 },
+		gameData: { getIntelligenceBonus: (col) => (col === 3 ? 4 : 2) },
+		inCutSceneMode: () => false,
+		...extra,
+	});
+	const mkTarget = () => {
+		const a = wiredActor(reg, {}, { [IE.IE_INT]: 10 });
+		a.stopped = 0;
+		a.stop = () => a.stopped++;
+		return a;
+	};
+	const desc = (ctx) => buildFxOpcodes(ctx).find((d) => d.name === "Maze");
+	// combat-only (Parameter2=1), not first apply, no combat → NOT_APPLIED
+	const a = mkTarget();
+	assert.equal(desc(mkCtx()).fn(a, a, fx({ Parameter2: 1, FirstApply: 0 })), FX_RESULT.NOT_APPLIED);
+	// normal first apply → avatar removal + icon + stop + duration
+	const b = mkTarget();
+	const bfx = fx({ Parameter2: 0, FirstApply: 1 });
+	assert.equal(desc(mkCtx()).fn(b, b, bfx), FX_RESULT.APPLIED);
+	assert.equal(b.getStat(IE.IE_AVATARREMOVAL), 1, "avatar removed");
+	assert.ok(b.portraitStates.has(PI.MAZE), "maze icon");
+	assert.equal(b.stopped, 1, "stopped");
+	assert.equal(bfx.TimingMode, FX_DURATION.INSTANT_LIMITED, "non-oneshot timing");
+	assert.ok(bfx.Duration > 0, "duration set from INT lucky roll");
+	// cutscene → APPLIED but no avatar removal
+	const c = mkTarget();
+	assert.equal(
+		desc(mkCtx({ inCutSceneMode: () => true })).fn(c, c, fx({ Parameter2: 1, FirstApply: 1 })),
+		FX_RESULT.APPLIED,
+	);
+	assert.equal(c.getStat(IE.IE_AVATARREMOVAL), 0, "cutscene skips avatar removal");
+});
