@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/Scriptable/Actor.cpp core/Scriptable/Actor.h
 // Purpose: Creature stats, movement, equipment, effects, combat, and recovery.
-// Readiness: 80% (partial) / 68% (partial)
+// Readiness: 82% (partial) / 68% (partial)
 // Priority: wave 2
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -29,6 +29,7 @@ import { FX_DURATION, FX_RESIST } from "../Effect.js";
 import { WS, WSB } from "../GameData.js";
 import { ACF_OVERRIDE } from "../GameScript/ScriptFlags.js";
 import { BitOp, GFFlags, setBits } from "../globals.js";
+import { ITEM_AT } from "../Item.js";
 import { ieStrRef } from "../ie_types.js";
 import { getOrient, nextOrientation } from "../Orientation.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
@@ -3783,9 +3784,11 @@ export class Actor extends Movable {
 		}
 	}
 
-	/** SetAnimatedTalking (Actor.cpp) — STUB, not yet ported. */
+	/** SetAnimatedTalking (Actor.cpp:11736–11740) — mechanical port, unverified. */
 	setAnimatedTalking(length) {
-		console.warn("not implemented: Actor.SetAnimatedTalking");
+		console.warn("unverified, mechanically translated: Actor.SetAnimatedTalking");
+		this.Timers.remainingTalkSoundTime = Math.max(this.Timers.remainingTalkSoundTime ?? 0, length);
+		this.Timers.lastTalkTimeCheckAt = this.services.getMilliseconds?.() ?? 0;
 	}
 
 	/** SetAnimationID (Actor.cpp) — STUB, not yet ported. */
@@ -3804,14 +3807,66 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.SetCircleSize");
 	}
 
-	/** SetColor (Actor.cpp) — STUB, not yet ported. */
+	/** SetColor (Actor.cpp:8083–8118) — mechanical port, unverified. */
 	setColor(idx, grd) {
-		console.warn("not implemented: Actor.SetColor");
+		console.warn("unverified, mechanically translated: Actor.SetColor");
+		const gradient = grd & 255;
+		let index = idx & 15;
+		let shift = Math.floor(idx / 16);
+		// invalid value, would crash original IE
+		if (index > 6) return;
+		// don't modify the modified stats if the colors were locked (for this ai cycle)
+		const anims = this.getAnims?.();
+		if (anims && anims.lockPalette) return;
+		let value;
+		if (shift === 15) {
+			// put gradient in all four bytes of value
+			value = gradient;
+			value |= value << 8;
+			value |= value << 16;
+			for (index = 0; index < 7; index++) {
+				this.Modified[IE.IE_COLORS + index] = value;
+			}
+		} else {
+			// invalid value, would crash original IE
+			if (shift > 3) return;
+			shift *= 8;
+			value = gradient << shift;
+			value |= this.Modified[IE.IE_COLORS + index] & ~(255 << shift);
+			this.Modified[IE.IE_COLORS + index] = value;
+		}
 	}
 
-	/** SetColorMod (Actor.cpp) — STUB, not yet ported. */
+	/** SetColorMod (Actor.cpp:8120–8152) — mechanical port, unverified. */
 	setColorMod(location, type, speed, color, phase) {
-		console.warn("not implemented: Actor.SetColorMod");
+		console.warn("unverified, mechanically translated: Actor.SetColorMod");
+		const ca = this.getAnims?.();
+		if (!ca) return;
+		if (location === 0xff) {
+			if (phase && ca.GlobalColorMod.locked) return;
+			ca.GlobalColorMod.locked = !phase;
+			ca.GlobalColorMod.type = type;
+			ca.GlobalColorMod.speed = speed;
+			ca.GlobalColorMod.rgb = color;
+			if (phase >= 0) {
+				ca.GlobalColorMod.phase = phase;
+			} else if (ca.GlobalColorMod.phase > 2 * speed) {
+				ca.GlobalColorMod.phase = 0;
+			}
+			return;
+		}
+		// 00xx0yyy --> 000xxyyy
+		if (location & 0xffffffc8) return; // invalid location
+		const loc = (location & 7) | ((location >> 1) & 0x18);
+		if (phase && ca.ColorMods[loc].locked) return;
+		ca.ColorMods[loc].type = type;
+		ca.ColorMods[loc].speed = speed;
+		ca.ColorMods[loc].rgb = color;
+		if (phase >= 0) {
+			ca.ColorMods[loc].phase = phase;
+		} else if (ca.ColorMods[loc].phase > 2 * speed) {
+			ca.ColorMods[loc].phase = 0;
+		}
 	}
 
 	/** SetDefaultActions (Actor.cpp) — STUB, not yet ported. */
@@ -3883,29 +3938,45 @@ export class Actor extends Movable {
 		if (init) this.applyFeats?.();
 	}
 
-	/** SetFistStat (Actor.cpp) — STUB, not yet ported. */
+	/** SetFistStat (Actor.cpp:303–306) — mechanical port, unverified (CFGCache.fistStat). */
 	setFistStat(stat) {
-		console.warn("not implemented: Actor.SetFistStat");
+		console.warn("unverified, mechanically translated: Actor.SetFistStat");
+		this.svc().fistStat = stat;
 	}
 
-	/** SetGradient (Actor.cpp) — STUB, not yet ported. */
+	/** SetGradient (Actor.cpp:10330–10337) — mechanical port, unverified. */
 	setGradient(gradient) {
-		console.warn("not implemented: Actor.SetGradient");
+		console.warn("unverified, mechanically translated: Actor.SetGradient");
+		let g = gradient;
+		g |= g << 16;
+		g |= g << 8;
+		for (let i = 0; i < 7; i++) {
+			this.Modified[IE.IE_COLORS + i] = g;
+		}
 	}
 
-	/** SetLeader (Actor.cpp) — STUB, not yet ported. */
+	/** SetLeader (Actor.cpp:8154–8159) — mechanical port, unverified. */
 	setLeader(actor, offset) {
-		console.warn("not implemented: Actor.SetLeader");
+		console.warn("unverified, mechanically translated: Actor.SetLeader");
+		this.objects.LastFollowed = actor.getGlobalID();
+		this.FollowOffset ??= { x: 0, y: 0 };
+		this.FollowOffset.x = offset;
+		this.FollowOffset.y = offset;
 	}
 
-	/** SetLockedPalette (Actor.cpp) — STUB, not yet ported. */
+	/** SetLockedPalette (Actor.cpp:2307–2311) — mechanical port, unverified. */
 	setLockedPalette(gradients) {
-		console.warn("not implemented: Actor.SetLockedPalette");
+		console.warn("unverified, mechanically translated: Actor.SetLockedPalette");
+		const anims = this.getAnims?.();
+		if (!anims) return; // cannot apply it (yet)
+		anims.lockPalette?.(gradients);
 	}
 
-	/** SetMCFlag (Actor.cpp) — STUB, not yet ported. */
+	/** SetMCFlag (Actor.cpp:4093–4098) — mechanical port, unverified. */
 	setMCFlag(arg, op) {
-		console.warn("not implemented: Actor.SetMCFlag");
+		console.warn("unverified, mechanically translated: Actor.SetMCFlag");
+		const flags = setBits(this.BaseStats[IE.IE_MC_FLAGS], arg, op);
+		this.setBase(IE.IE_MC_FLAGS, flags);
 	}
 
 	/** SetModal (Actor.cpp) — STUB, not yet ported. */
@@ -3918,19 +3989,48 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.SetModalSpell");
 	}
 
-	/** SetName (Actor.cpp) — STUB, not yet ported. */
+	/** SetName (Actor.cpp:316–345) — mechanical port, unverified (string + strref overloads). */
 	setName(str, type) {
-		console.warn("not implemented: Actor.SetName");
+		console.warn("unverified, mechanically translated: Actor.SetName");
+		// strref overload resolves the string first
+		let value = str;
+		if (typeof str === "number") {
+			value = this.services.getString?.(str) ?? "";
+			if (type <= 1) {
+				this.LongStrRef = str;
+				if (type === 0) this.ShortStrRef = str;
+			} else {
+				this.ShortStrRef = str;
+			}
+		}
+		const name = (value ?? "").trim();
+		if (type === 1) {
+			this.LongName = name;
+		} else {
+			this.ShortName = name;
+		}
+		if (type === 0) this.LongName = this.ShortName;
 	}
 
-	/** SetPortrait (Actor.cpp) — STUB, not yet ported. */
+	/** SetPortrait (Actor.cpp:9168–9188) — mechanical port, unverified. */
 	setPortrait(portraitRef, which) {
-		console.warn("not implemented: Actor.SetPortrait");
+		console.warn("unverified, mechanically translated: Actor.SetPortrait");
+		if (!portraitRef) return;
+		if (this.InParty) this.services.setEventFlag?.(4 /* EF_PORTRAIT */);
+		if (which !== 1) this.SmallPortrait = portraitRef;
+		if (which !== 2) this.LargePortrait = portraitRef;
+		if (!which) {
+			// ensure they're properly terminated
+			this.SmallPortrait = `${this.SmallPortrait.slice(0, 7)}S`;
+			this.LargePortrait = `${this.LargePortrait.slice(0, 7)}M`;
+		}
 	}
 
-	/** SetRunFlags (Actor.cpp) — STUB, not yet ported. */
+	/** SetRunFlags (Actor.cpp:8287–8291) — mechanical port, unverified. */
 	setRunFlags(flags) {
-		console.warn("not implemented: Actor.SetRunFlags");
+		console.warn("unverified, mechanically translated: Actor.SetRunFlags");
+		this.InternalFlags &= ~IF.RUNFLAGS;
+		this.InternalFlags |= flags & IF.RUNFLAGS;
 	}
 
 	/** SetSoundFolder (Actor.cpp) — STUB, not yet ported. */
@@ -3938,19 +4038,54 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.SetSoundFolder");
 	}
 
-	/** SetUsedHelmet (Actor.cpp) — STUB, not yet ported. */
+	/** SetUsedHelmet (Actor.cpp:10084–10095) — mechanical port, unverified. */
 	setUsedHelmet(animationType) {
-		console.warn("not implemented: Actor.SetUsedHelmet");
+		console.warn("unverified, mechanically translated: Actor.SetUsedHelmet");
+		this.HelmetRef = animationType;
+		const anims = this.getAnims?.();
+		if (!anims) return;
+		anims.setHelmetRef?.(animationType);
+		this.clearCurrentStanceAnims();
+		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedShield (Actor.cpp) — STUB, not yet ported. */
+	/** SetUsedShield (Actor.cpp:10070–10082) — mechanical port, unverified. */
 	setUsedShield(animationType, wt) {
-		console.warn("not implemented: Actor.SetUsedShield");
+		console.warn("unverified, mechanically translated: Actor.SetUsedShield");
+		this.ShieldRef = animationType;
+		const anims = this.getAnims?.();
+		if (!anims) return;
+		anims.setOffhandRef?.(animationType);
+		anims.setWeaponType?.(wt);
+		this.clearCurrentStanceAnims();
+		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
 	}
 
-	/** SetUsedWeapon (Actor.cpp) — STUB, not yet ported. */
+	/** SetUsedWeapon (Actor.cpp:10039–10068) — mechanical port, unverified. */
 	setUsedWeapon(animationType, meleeAnimation, wt) {
-		console.warn("not implemented: Actor.SetUsedWeapon");
+		console.warn("unverified, mechanically translated: Actor.SetUsedWeapon");
+		this.WeaponRef = animationType;
+		const anims = this.getAnims?.();
+		if (!anims) return;
+		anims.setWeaponRef?.(animationType);
+		anims.setWeaponType?.(wt);
+		this.advanceAnimations?.(); // clear and recreate stance anims (TNO starts on the table)
+		this.setAttackMoveChances?.(meleeAnimation);
+		if (this.InParty) this.services.setEventFlag?.(16 /* EF_UPDATEANIM */);
+		const header = this.getWeapon(false);
+		if (header && header.AttackType === ITEM_AT.PROJECTILE && !header.ProjectileQualifier) {
+			this.AttackStance = 11; // IE_ANI_ATTACK_SLASH — that's it, "throw" it
+			return;
+		}
+		if (header && this.weaponInfo[0].wflags & 2 /* WEAPON_RANGED */) {
+			if (header.ProjectileQualifier === 0) return; // no ammo yet?
+			this.AttackStance = 8; // IE_ANI_SHOOT
+			anims.setRangedType?.(header.ProjectileQualifier - 1);
+			// bows ARE one handed, from an anim POV at least
+			anims.setWeaponType?.(0); // IE_ANI_WEAPON_1H
+			return;
+		}
+		this.AttackStance = 0; // IE_ANI_ATTACK
 	}
 
 	/** SetupFist (Actor.cpp) — STUB, not yet ported. */
@@ -4015,9 +4150,13 @@ export class Actor extends Movable {
 		console.warn("not implemented: Actor.Turn");
 	}
 
-	/** UnlockPalette (Actor.cpp) — STUB, not yet ported. */
+	/** UnlockPalette (Actor.cpp:2313–2318) — mechanical port, unverified. */
 	unlockPalette() {
-		console.warn("not implemented: Actor.UnlockPalette");
+		console.warn("unverified, mechanically translated: Actor.UnlockPalette");
+		const anims = this.getAnims?.();
+		if (!anims) return;
+		anims.lockPalette = false;
+		anims.setColors?.(this.Modified.slice(IE.IE_COLORS, IE.IE_COLORS + 7));
 	}
 
 	/** Untargetable (Actor.cpp:11242–11253) — mechanical port, unverified. */

@@ -1475,3 +1475,17 @@ translated:`):
   `this.inventory.constructor`. Full suite (3195) + lint + web build stay green. Actor.cpp
   portPercent 78→80. Running totals: 298 mechanical ports, 135 untouched stubs (all in
   Actor.js).
+
+## 2026-11-15 — round 686: bulk mechanical translation — Actor (batch 3, setters)
+
+Continued the Actor bulk translation (owner strategy). **15 setter methods** translated
+(signatures preserved, bodies best-effort, all marked `unverified, mechanically
+translated:`): SetFistStat, SetMCFlag, SetLockedPalette, UnlockPalette,
+SetAnimatedTalking, SetLeader, SetRunFlags, SetGradient, SetColor, SetColorMod, SetName
+(string + strref overloads merged), SetPortrait, SetUsedWeapon, SetUsedShield,
+SetUsedHelmet. The SetUsed* methods drive the CharAnimations weapon/offhand/helmet refs +
+stance-anim refresh and pick the attack stance (throw/shoot/melee) from the weapon header;
+EF_PORTRAIT/EF_UPDATEANIM/IE_ANI_* inlined as numeric literals with cites. Added ITEM_AT
+import. Fixed a noParameterAssign lint error in SetName. Full suite (3195) + lint + web
+build stay green. Actor.cpp portPercent 80→82. Running totals: 313 mechanical ports, 120
+untouched stubs (all in Actor.js).
