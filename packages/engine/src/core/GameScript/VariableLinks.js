@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/Triggers.cpp
 // Purpose: BCS variable reads, writes, and comparisons.
-// Readiness: 33% (partial) / 73% (partial)
+// Readiness: 34% (partial) / 73% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -104,6 +104,29 @@ export const variableActionLinks = [
 		"setglobaltimer",
 		(sender, action, runtime) => writeTimer(sender, action, runtime, action.int0Parameter),
 		AF_MERGESTRINGS,
+	],
+	// SetGlobalRandom (Actions.cpp:113–125) — unverified, mechanically translated:
+	// (kept in VariableLinks after setglobal: findLink is a startsWith prefix match, so a
+	//  setglobalrandom entry in an earlier array would shadow setglobal)
+	[
+		"setglobalrandom",
+		(sender, action, runtime) => {
+			const max = action.int1Parameter - action.int0Parameter + 1;
+			let value = 0;
+			if (action.int2Parameter) {
+				value =
+					runtime.roll?.(action.int0Parameter, action.int1Parameter, action.int2Parameter) ?? 0;
+			} else if (max > 0) {
+				value = runtime.rand(0, max - 1) + action.int0Parameter;
+			}
+			runtime.variables.setVariable(
+				sender,
+				action.string0Parameter,
+				value,
+				action.resref1Parameter,
+			);
+		},
+		0,
 	],
 	[
 		"setglobaltimeronce",

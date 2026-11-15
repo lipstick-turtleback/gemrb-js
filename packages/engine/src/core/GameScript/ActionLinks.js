@@ -2,7 +2,7 @@
 // GemRB port metadata (generated)
 // Upstream: core/GameScript/Actions.cpp core/GameScript/GameScript.cpp
 // Purpose: Dispatch authored BCS actions to the direct engine.
-// Readiness: 33% (partial) / 91% (partial)
+// Readiness: 34% (partial) / 91% (partial)
 // Priority: wave 4
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -28,7 +28,7 @@ import {
 import { SearchmapPoint } from "../Region.js";
 import { MOD_TYPE, Modal } from "../Scriptable/Actor.js";
 import { IF, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
-import { canSee, paramCopyNoOverride } from "./GSUtils.js";
+import { canSee, paramCopyNoOverride, resolveSpellName } from "./GSUtils.js";
 import { AC, ACF_PRECOMPILED, AF_ALIVE, AF_BLOCKING, DSF } from "./ScriptFlags.js";
 import { overrideStatsIDS } from "./StatTriggerLinks.js";
 
@@ -1048,16 +1048,6 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalSubGlobal (Actions.cpp:3449–3456) — unverified, mechanically translated:
-	[
-		"globalsubglobal",
-		(sender, action, runtime) => {
-			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
-			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
-			runtime.variables.setVariable(sender, action.string0Parameter, v1 - v2);
-		},
-		0,
-	],
 	// DayNight (Actions.cpp:5505–5513) — unverified, mechanically translated:
 	[
 		"daynight",
@@ -1220,5 +1210,72 @@ export const actionLinksBatch = [
 			attackCore(sender, tar, AC.NO_SOUND, runtime);
 		},
 		AF_BLOCKING | AF_ALIVE,
+	],
+	// ApplySpell (Actions.cpp:6485–6505) — unverified, mechanically translated:
+	[
+		"applyspell",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const { ok, spellRes } = resolveSpellName(action, gameData);
+			if (!ok) return;
+			const tar = runtime.matching.getScriptableFromObject(sender, action);
+			if (!tar) return;
+			if (tar.Type === ST_ACTOR) {
+				runtime.applySpell?.(spellRes, tar, sender, action.int1Parameter);
+			} else {
+				// apply spell on point
+				runtime.applySpellPoint?.(
+					spellRes,
+					tar.getCurrentArea(),
+					tar.Pos,
+					sender,
+					action.int1Parameter,
+				);
+			}
+		},
+		0,
+	],
+	// ApplySpellPoint (Actions.cpp:6508–6516) — unverified, mechanically translated:
+	[
+		"applyspellpoint",
+		(sender, action, runtime) => {
+			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
+			const { ok, spellRes } = resolveSpellName(action, gameData);
+			if (!ok) return;
+			runtime.applySpellPoint?.(
+				spellRes,
+				sender.getCurrentArea(),
+				action.pointParameter,
+				sender,
+				action.int1Parameter,
+			);
+		},
+		0,
+	],
+	// GetStat (Actions.cpp:6519–6530, gemrb extension) — unverified, mechanically translated:
+	[
+		"getstat",
+		(sender, action, runtime) => {
+			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			const value = actor ? actor.getStat(action.int0Parameter) : 0;
+			runtime.variables.setVariable(sender, action.string0Parameter, value);
+		},
+		0,
+	],
+	// ApplyDamagePercent (Actions.cpp:4958–4975) — unverified, mechanically translated:
+	[
+		"applydamagepercent",
+		(sender, action, runtime) => {
+			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
+			if (!damagee) return;
+			const damager = asActor(sender) ?? damagee;
+			// percent calculated from current hp
+			damagee.damage(
+				Math.trunc((action.int0Parameter * damagee.Modified[IE.IE_HITPOINTS]) / 100),
+				action.int1Parameter >> 16,
+				damager,
+			);
+		},
+		0,
 	],
 ];

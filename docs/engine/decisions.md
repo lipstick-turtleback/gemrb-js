@@ -2043,3 +2043,20 @@ noParameterAssign lint (distance→local dist). Verified no duplicates. Actions.
 portPercent 32→33 (~169/511); ActionLinks.js 39 unchecked markers. Full suite (3195) +
 real-data + lint + web build green. Remaining attack variants (ForceAttack/AttackOneRound/
 AttackReevaluate) need action-state handling; spell actions need the ApplySpell helper.
+
+## 2026-11-15 — round 732: transcription push — spell/apply batch (+5) & findLink prefix lesson
+
+Transcribed +5 unchecked handlers: ApplySpell / ApplySpellPoint (resolveSpellName +
+optional `runtime.applySpell`/`applySpellPoint` host seams), GetStat (gemrb ext),
+SetGlobalRandom, ApplyDamagePercent. **Discovered a critical dispatch subtlety:**
+`ScriptTables.findLink` matches by `link.startsWith(name)` (PREFIX, not exact), and the
+action arrays combine in order actionLinks→actionLinksBatch(ActionLinks)→variableActionLinks
+(VariableLinks)→dialog/journal/travel. So my new `SetGlobalRandom` in ActionLinks **shadowed
+`SetGlobal`** in VariableLinks (startsWith "setglobal"), breaking `SetGlobal("v","AR0001",3)`
+area-local scope (3 unit + 6 real-data failures). **Fix:** moved SetGlobalRandom into
+VariableLinks _after_ SetGlobal (exact name first), and removed a dead duplicate
+EnvSubGlobal I'd added over a pre-existing ActionLinks one. Ran a systematic prefix-shadow
+audit (no other risks; `morale` is a trigger, not an action). **Rule going forward: before
+adding a handler, check exact duplicates AND prefix-shadowing across all link files, and
+place any name that extends an existing action after that action's own array entry.**
+Actions.cpp portPercent 33→34 (~174/511). Full suite (3195) + real-data + lint + web green.
