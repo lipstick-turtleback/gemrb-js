@@ -608,11 +608,8 @@ export class CharAnimations {
 		console.warn("not implemented: CharAnimations.AddVHRSuffix");
 	}
 
-	/** CharAnimations (CharAnimations.cpp) — STUB, not yet ported. */
-	charAnimations(animID, armourLevel) {
-		console.warn("not implemented: CharAnimations.CharAnimations");
-		return 0;
-	}
+	// The CharAnimations constructor is ported as `constructor` above; the
+	// round-650 generator emitted a `Class::Class` duplicate stub (removed r659).
 
 	/** GetAnimResRef (CharAnimations.cpp) — STUB, not yet ported. */
 	getAnimResRef(stance, orient, newResRef, cycle, part, equipData) {

@@ -1333,10 +1333,8 @@ export class AreaMap extends Scriptable {
 		return 0;
 	}
 
-	/** DeleteActor (Map.cpp) — STUB, not yet ported. */
-	deleteActor(idx) {
-		console.warn("not implemented: Map.DeleteActor");
-	}
+	// DeleteActor is ported as the private #deleteActor above (private upstream);
+	// the round-650 public duplicate stub was removed (r659).
 
 	/** DisplayTrackString (Map.cpp) — STUB, not yet ported. */
 	displayTrackString(target) {
@@ -1594,11 +1592,8 @@ export class AreaMap extends Scriptable {
 		return 0;
 	}
 
-	/** SetPriority (Map.cpp) — STUB, not yet ported. */
-	setPriority(actor, hostilesNew, gameTime) {
-		console.warn("not implemented: Map.SetPriority");
-		return 0;
-	}
+	// SetPriority is ported as the private #setPriority above (private upstream);
+	// the round-650 public duplicate stub was removed (r659).
 
 	/** SetTileMapProps (Map.cpp) — STUB, not yet ported. */
 	setTileMapProps(props) {

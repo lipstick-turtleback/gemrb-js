@@ -1051,3 +1051,22 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   out-of-bounds access the dead C++ path never hits. Recorded in the spec.
 - Spellbook.cpp portPercent 90 → 92. Remaining: the deferred (type,page,slot)
   overload + ORDERED_KNOWN_SPELLS ordering + dump.
+
+## 2026-11-15 — round 659: duplicate-stub cleanup + generator constructor fix (Batch 282)
+
+- **Hygiene round (no new behavior):** removed **10 dead duplicate stubs** that the
+  round-650 stub generator emitted for methods already ported. Eight were public
+  twins of existing `#private` counterparts — `Game.RestPartyInternal`,
+  `Map.DeleteActor`/`SetPriority`, and all five Movable bump/step helpers
+  (`AdvancePastReachedStep`/`BumpBack`/`FindBumpSpot`/`IsOutOfTheWayOf`/
+  `TrimStaleLeadingSteps`); two were `Class::Class` **constructor artifacts**
+  (`CharAnimations.charAnimations`, `Scriptable.scriptable`) duplicating the real
+  `constructor`. Verified each private counterpart is a faithful, exercised port
+  (spot-checked vs upstream; full suite green) and that no public stub had callers.
+- **Root cause + fix:** round 650 predates the round-652 `#private` census regex, so
+  it stubbed already-ported private methods; and it never skipped constructors.
+  Added `if (method === className) continue;` to `port-stubs.mjs` so `Class::Class`
+  is no longer stubbed. A repo-wide scan now finds **0** duplicate stubs, and the
+  generator dry-run emits 0 for all five affected files.
+- No portPercent changes (the behavior was already ported); this corrects the
+  stub-gap census, which had been overstating the remaining work by these 10.

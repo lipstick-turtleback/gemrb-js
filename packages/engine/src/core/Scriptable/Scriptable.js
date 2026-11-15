@@ -1739,11 +1739,8 @@ export class Scriptable {
 		throw new Error("Scriptable.dump is abstract");
 	}
 
-	/** Scriptable (Scriptable.cpp) — STUB, not yet ported. */
-	scriptable(type) {
-		console.warn("not implemented: Scriptable.Scriptable");
-		return 0;
-	}
+	// The Scriptable constructor is ported as `constructor` above; the round-650
+	// generator emitted a `Class::Class` duplicate stub (removed r659).
 }
 
 Scriptable.VOODOO_VISUAL_RANGE = 28; // Scriptable.cpp:34

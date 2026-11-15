@@ -1147,11 +1147,8 @@ export class Game extends Scriptable {
 		console.warn("not implemented: Game.ResolveItemExpiry");
 	}
 
-	/** RestPartyInternal (Game.cpp) — STUB, not yet ported. */
-	restPartyInternal(checks, hp, hours) {
-		console.warn("not implemented: Game.RestPartyInternal");
-		return false;
-	}
+	// RestPartyInternal is ported as the private #restPartyInternal above
+	// (private upstream); the round-650 public duplicate stub was removed (r659).
 
 	/** SelectActor (Game.cpp) — STUB, not yet ported. */
 	selectActor(actor, select, flags) {

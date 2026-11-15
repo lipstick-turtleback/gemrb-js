@@ -231,7 +231,8 @@ for (const [rel, rec] of Object.entries(manifest.files)) {
 		upNames.add(m[1]);
 	const stubs = [];
 	for (const method of [...upNames].sort()) {
-		if (method.startsWith("~")) continue;
+		if (method.startsWith("~")) continue; // destructor
+		if (method === className) continue; // constructor → JS `constructor`, not a method
 		if (have.has(toCamel(method)) || have.has(method)) continue;
 		const sigs = signaturesFor(cppSrc, className, method);
 		if (!sigs.length) continue;
