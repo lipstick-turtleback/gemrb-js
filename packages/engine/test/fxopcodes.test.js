@@ -3929,3 +3929,62 @@ test("Spell:Remove modes + TimelessState (FXOpcodes.cpp:5259,7958)", () => {
 	D("TimelessState").fn(c, c, fx({ Parameter2: 1 }));
 	assert.equal(c.getStat(IE.IE_DISABLETIMESTOP), 1);
 });
+
+// ── Actor.learnSpell + Spell:Learn (round 618) ──────────────────────────────
+
+test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async () => {
+	const { Actor, IE, LSR_KNOWN, LSR_INVALID, LSR_OK, LSR_FAILED, LS_MEMO, LS_STATS } = await import(
+		"../src/index.js"
+	);
+	const mk = (opts = {}) => {
+		const spell = { Name: "SPWI112", SpellType: 1, PrimaryType: 0, SpellName: 100 };
+		const book = { haveSpell: () => opts.known ?? false, learnSpell: () => opts.explev ?? 1 };
+		const gameData = {
+			getSpell: () => (opts.noSpell ? null : spell),
+			freeSpell: () => {},
+			getIntelligenceBonus: () => opts.intBonus ?? 100,
+			getXPBonus: () => 50,
+		};
+		const game = {
+			difficulty: opts.difficulty ?? 0,
+			shareXP: (xp) => {
+				game.xp = (game.xp ?? 0) + xp;
+			},
+		};
+		const a = new Actor({ spellbook: book, gameData, game });
+		a.BaseStats[IE.IE_INT] = 18;
+		a.Modified = [...a.BaseStats];
+		return { a, game };
+	};
+	// known → LSR_KNOWN
+	assert.equal(mk({ known: true }).a.learnSpell("SPWI112", 0), LSR_KNOWN);
+	// invalid spell → LSR_INVALID
+	assert.equal(mk({ noSpell: true }).a.learnSpell("NOPE", 0), LSR_INVALID);
+	// successful learn (no LS_STATS) → LSR_OK
+	assert.equal(mk({}).a.learnSpell("SPWI112", 0), LSR_OK);
+	// chance-to-learn: difficulty > Normal, intBonus 0 → roll > 0 → LSR_FAILED
+	assert.equal(mk({ difficulty: 2, intBonus: 0 }).a.learnSpell("SPWI112", LS_STATS), LSR_FAILED);
+	// chance-to-learn: intBonus 100 → always passes → LSR_OK + XP
+	const { a, game } = mk({ difficulty: 2, intBonus: 100 });
+	assert.equal(a.learnSpell("SPWI112", LS_STATS | 1 /* LS_ADDXP */), LSR_OK);
+	assert.equal(game.xp, 50, "XP shared");
+	// explev 0 → LSR_INVALID
+	assert.equal(mk({ explev: 0 }).a.learnSpell("SPWI112", 0), LSR_INVALID);
+});
+
+test("Spell:Learn handler toggles LS_STATS (FXOpcodes.cpp:4787)", async () => {
+	const reg = buildRegistry();
+	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
+	const a = wiredActor(reg);
+	const calls = [];
+	a.learnSpell = (res, flags) => calls.push([res, flags]);
+	const { LS_STATS } = await import("../src/index.js");
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Spell:Learn")
+		.fn(a, a, fx({ Resource: "SPWI112", Parameter1: 0 }));
+	assert.deepEqual(calls.at(-1), ["SPWI112", LS_STATS], "Parameter1 0 → LS_STATS on");
+	buildFxOpcodes(ctx)
+		.find((d) => d.name === "Spell:Learn")
+		.fn(a, a, fx({ Resource: "SPWI112", Parameter1: LS_STATS }));
+	assert.deepEqual(calls.at(-1), ["SPWI112", 0], "Parameter1 LS_STATS → off");
+});

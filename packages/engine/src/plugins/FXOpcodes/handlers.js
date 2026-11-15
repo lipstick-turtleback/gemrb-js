@@ -1,7 +1,7 @@
 // GemRB port metadata (generated)
 // Upstream: plugins/FXOpcodes/FXOpcodes.cpp
 // Purpose: Apply the shared Infinity Engine spell and item effect opcodes.
-// Readiness: 84% (partial)
+// Readiness: 85% (partial)
 // Priority: wave 3
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
@@ -36,6 +36,7 @@ import {
 	HS_DEPLETE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
+	LS_STATS,
 	MAX_SPELL_LEVEL,
 } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
@@ -2581,6 +2582,13 @@ function fxTimeless(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// fx_learn_spell (op 0x92 "Spell:Learn", FXOpcodes.cpp:4787) — Parameter1 toggles
+// the LS_STATS chance-to-learn roll (gemrb lets you skip the XP).
+function fxLearnSpell(_o, target, fx) {
+	target.learnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS);
+	return FX_RESULT.NOT_APPLIED;
+}
+
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
 function fxSetStun(_o, target, fx, ctx) {
 	// the original engine skips this effect if the target is dead
@@ -3128,6 +3136,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ModifyGlobalVariable", wrap(fxModifyGlobalVariable), 0),
 		makeEffectDesc("ModifyLocalVariable", wrap(fxModifyLocalVariable), 0),
 		makeEffectDesc("Spell:Remove", wrap(fxRemoveSpell), 0),
+		makeEffectDesc("Spell:Learn", wrap(fxLearnSpell), 0),
 		makeEffectDesc("TimelessState", wrap(fxTimeless), 0),
 		makeEffectDesc("BackstabModifier", wrap(fxBackstab), 0),
 		makeEffectDesc("CastingLevelModifier", wrap(fxCastingLevel), 0),

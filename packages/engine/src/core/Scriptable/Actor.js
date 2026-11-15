@@ -33,7 +33,19 @@ import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { Point, SearchmapPoint, Size } from "../Region.js";
 import { RAND } from "../RNG.js";
 import { IE_SPL } from "../Spell.js";
-import { HS_DEPLETE, IE_SPELL_TYPE_PRIEST } from "../Spellbook.js";
+import {
+	HS_DEPLETE,
+	IE_SPELL_TYPE_PRIEST,
+	LS_ADDXP,
+	LS_LEARN,
+	LS_MEMO,
+	LS_NOXP,
+	LS_STATS,
+	LSR_FAILED,
+	LSR_INVALID,
+	LSR_KNOWN,
+	LSR_OK,
+} from "../Spellbook.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
 import { IE_ANI, MAX_PATH_TRIES, Movable } from "./Movable.js";
@@ -1732,6 +1744,47 @@ export class Actor extends Movable {
 		const cleric = s.getClericLevel?.(this) ?? 0;
 		const druid = s.getDruidLevel?.(this) ?? 0;
 		if (cleric || druid) book.bonusSpells(IE_SPELL_TYPE_PRIEST, this.Modified[IE.IE_WIS]);
+	}
+
+	/**
+	 * LearnSpell (Actor.cpp:6405–6476) — the chance-to-learn roll (specialist
+	 * mage adjustment), innate auto-memo, the book-mask lookup, and the XP reward.
+	 * The IWD2 kit/book-mask lookups and the presentation ride seams.
+	 */
+	learnSpell(spellname, flags, bookmask = -1, level = -1) {
+		const book = this.spellbook ?? this.services.spellbook;
+		const s = this.svc();
+		const gameData = s.gameData ?? this.services.gameData;
+		const game = s.game ?? this.getCurrentArea()?.game ?? this.services.game;
+		// don't fail if the spell is also memorized (for innates)
+		if (!(flags & LS_MEMO) && book.haveSpell(spellname, 0)) return LSR_KNOWN;
+		const spell = gameData?.getSpell(spellname);
+		if (!spell) return LSR_INVALID;
+		// innates are always memorized when gained
+		let fl = flags;
+		if (spell.SpellType === IE_SPL.INNATE) fl |= LS_MEMO;
+		const kit = this.getStat(IE.IE_KIT);
+		if (fl & LS_STATS && (game?.difficulty ?? 0) > 1 /* Difficulty::Normal */) {
+			let roll = this.luckyRoll(1, 100, 0);
+			// specialist mages: +15 for their school, -15 otherwise (not bg1)
+			const kitIndex = s.getKitIndex?.(this, kit) ?? 0;
+			if (!s.third && kitIndex && spell.PrimaryType) {
+				if (kit === 1 << (spell.PrimaryType + 5)) roll += 15;
+				else roll -= 15;
+			}
+			if (roll > (gameData?.getIntelligenceBonus(0, this.getStat(IE.IE_INT)) ?? 0))
+				return LSR_FAILED;
+		}
+		const mask = bookmask === -1 ? (s.getBookMask?.(this) ?? 0) : bookmask;
+		const explev = book.learnSpell(spell, fl & LS_MEMO, mask, kit, level);
+		if (fl & LS_LEARN) s.displayLearnSpell?.(this, spell);
+		gameData?.freeSpell(spell, spellname, false);
+		if (!explev) return LSR_INVALID;
+		if (fl & LS_ADDXP && !(fl & LS_NOXP)) {
+			const xp = gameData?.getXPBonus(2 /* XP_LEARNSPELL */, explev) ?? 0;
+			game?.shareXP(xp, 1 /* SX_DIVIDE */);
+		}
+		return LSR_OK;
 	}
 
 	/** Panic (Actor.cpp:4040) — the forced flee action; rides a seam (RunAway AI). */

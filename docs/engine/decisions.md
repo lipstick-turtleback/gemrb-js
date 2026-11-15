@@ -2805,3 +2805,12 @@ in [engine specs](specs/) and use [port status](port-status.md) for progress.
   the mode 1/2 deplete loops), and TimelessState (0x136, IE_DISABLETIMESTOP) —
   2 more test groups. Spell:Learn deferred (needs the full Actor.LearnSpell
   chance-to-learn roll). FXOpcodes.cpp 82% → 84% (233/377).
+
+## 2026-11-15 — round 618: Actor.LearnSpell + Spell:Learn (Batch 242)
+
+- Ported Actor.learnSpell (Actor.cpp:6405–6476 — the known-spell short-circuit,
+  innate auto-memo, the LS_STATS chance-to-learn roll with the specialist-mage
+  ±15 school adjustment vs the intelligence bonus, the book-mask lookup, the
+  learn display + XP reward via shareXP; the IWD2 kit/book-mask lookups and the
+  presentation ride seams) and fx_learn_spell (op 0x92 Spell:Learn, Parameter1
+  XOR LS_STATS) — 2 more test groups. FXOpcodes.cpp 84% → 85% (234/377).
